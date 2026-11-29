@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, PLAYER_RADIUS, getMaps } from '@calindra-strike/shared';
+import { CollisionWorld, PLAYER_RADIUS, ctfBases, getMaps } from '@calindra-strike/shared';
 import { STAND_TOP_UNITS, buildStand } from '../src/game/render/flags.ts';
 
 /** Matches the stand footprint radius in render/flags.ts (foot and cradle, with a margin). */
@@ -8,15 +8,19 @@ const FOOT_RADIUS_UNITS = 16;
 const SAMPLES = 16;
 const FLOOR_TOLERANCE_UNITS = 1;
 const BAG_TOP_MARGIN_UNITS = 32;
+const FLOOR_PROBE_UNITS = 1;
 
 test('every map that plays CTF has a stand that sits on the floor and clears the solids around its base', () => {
   let checked = 0;
   for (const map of getMaps()) {
     const collision = new CollisionWorld(map);
     assert.equal(map.flagBases.length, 2, `${map.id}: CTF needs two bases`);
-    map.flagBases.forEach((base, team) => {
-      const ground = collision.groundBelow(base.x, map.dropHeight, base.z, PLAYER_RADIUS);
+    ctfBases(map, (x, z) => collision.groundBelow(x, map.dropHeight, z, PLAYER_RADIUS)).forEach((base, team) => {
+      const ground = base.y;
+      // Read from just above the base: the canopy over the Mirante is far above it.
+      const floor = collision.groundBelow(base.x, base.y + FLOOR_PROBE_UNITS, base.z, PLAYER_RADIUS);
       assert.ok(Number.isFinite(ground) && ground >= 0, `${map.id} team ${team}: no floor under the base`);
+      assert.equal(floor, ground, `${map.id} team ${team}: the floor under the base is not its height`);
       const where = `${map.id} team ${team}`;
 
       for (let i = 0; i <= SAMPLES; i++) {
@@ -24,7 +28,7 @@ test('every map that plays CTF has a stand that sits on the floor and clears the
         const r = i === SAMPLES ? 0 : FOOT_RADIUS_UNITS * 0.8;
         const x = base.x + Math.cos(angle) * r;
         const z = base.z + Math.sin(angle) * r;
-        const floor = collision.groundBelow(x, map.dropHeight, z, 0);
+        const floor = collision.groundBelow(x, base.y + FLOOR_PROBE_UNITS, z, 0);
         assert.ok(Math.abs(floor - ground) <= FLOOR_TOLERANCE_UNITS, `${where}: foot point (${x.toFixed(0)}, ${z.toFixed(0)}) stands on ${floor} not ${ground}`);
       }
 

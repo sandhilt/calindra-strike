@@ -54,7 +54,7 @@ export interface BotEnv {
   players: Iterable<BotAgent>;
   carrapeta?: CarrapetaState;
   flags?: readonly FlagState[];
-  flagBases?: readonly FlagBase[];
+  ctfBases?: readonly FlagBase[];
   bomb?: BombState;
   bombPlaces?: BombPlaces;
   lunchPlaces?: { attackers: number; hold: FlagBase };
@@ -81,8 +81,8 @@ function pickCarrapetaGoal(self: BotAgent, env: BotEnv): FlagBase | null {
 /** Team-local id order keeps both roles on each team even with alternating team ids. */
 export function pickCtfGoal(self: BotAgent, env: BotEnv): FlagBase | null {
   if (env.mode !== 'ctf' || (self.team !== 0 && self.team !== 1)) return null;
-  const ownBase = env.flagBases?.[self.team];
-  const enemyBase = env.flagBases?.[1 - self.team];
+  const ownBase = env.ctfBases?.[self.team];
+  const enemyBase = env.ctfBases?.[1 - self.team];
   const own = env.flags?.[self.team];
   const enemy = env.flags?.[1 - self.team];
   if (!ownBase || !enemyBase || !own || !enemy) return null;

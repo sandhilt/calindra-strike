@@ -78,7 +78,7 @@ describe('Shopping Sul Rio: Natal', () => {
   });
 
   it('keeps every gameplay field of the base map', () => {
-    for (const field of ['bounds', 'dropArea', 'flagBases', 'dropHeight', 'airdropPoints', 'defuseBases', 'defuseSite', 'restaurants', 'floors', 'lifts', 'interiors', 'supplies'] as const) {
+    for (const field of ['bounds', 'dropArea', 'flagBases', 'dropHeight', 'airdropPoints', 'defuseBases', 'ctfBases', 'defuseSite', 'restaurants', 'floors', 'lifts', 'interiors', 'supplies'] as const) {
       assert.deepEqual(natal[field], base[field], field);
     }
   });

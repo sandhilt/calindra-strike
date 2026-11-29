@@ -1,5 +1,6 @@
 import {
   createPlayerState,
+  ctfBases,
   getMap,
   PLAYER_RADIUS,
   RF_DROP,
@@ -99,6 +100,7 @@ export class Pilot {
     // Only hunt plays the round: the brain holds USE beside a colleague, which would hijack a move_to.
     const colleagues = intent.kind === 'hunt' ? lunchColleagues(view) : undefined;
     const flagBases = map.flagBases.map(b => ({ ...b, y: world.groundBelow(b.x, map.dropHeight, b.z, PLAYER_RADIUS) }));
+    const backpacks = ctfBases(map, (x, z) => world.groundBelow(x, map.dropHeight, z, PLAYER_RADIUS));
     const cmd = this.brain.think(self, {
       world,
       nav,
@@ -118,7 +120,7 @@ export class Pilot {
       restaurants: view.lunch.length >= 3 ? map.restaurants.slice(view.lunch[2], view.lunch[2] + 1) : map.restaurants,
       interiors: map.interiors,
       supplies: map.supplies.map((stand, i) => ({ ...stand, ready: (view.supplies[i] ?? 0) === 0 })),
-      flagBases,
+      ctfBases: backpacks,
     });
     if (this.brain.directiveEnded) return idle;
     return { ...cmd, seq };

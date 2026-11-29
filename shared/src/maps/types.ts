@@ -172,6 +172,8 @@ export interface MapDef {
   dropArea: { minX: number; maxX: number; minZ: number; maxZ: number };
   /** Debug defusion bases by team, authored at their walking surface. */
   defuseBases?: readonly [BombPoint, BombPoint];
+  /** CTF backpack bases by team, authored at their walking surface; flagBases stays the ground spot for the rest. */
+  ctfBases?: readonly [BombPoint, BombPoint];
   defuseSite?: BombPoint;
   flagBases: readonly [{ x: number; z: number }, { x: number; z: number }];
   dropHeight: number;

@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BTN, CollisionWorld, createPlayerState, getMaps, spawnState, WEAPON, applyCmd, CTF_ENGAGE_DISTANCE_UNITS } from '@calindra-strike/shared';
+import { BTN, CollisionWorld, PLAYER_RADIUS, createPlayerState, ctfBases, getMaps, spawnState, WEAPON, applyCmd, CTF_ENGAGE_DISTANCE_UNITS } from '@calindra-strike/shared';
 import { BotBrain, hasLineOfSight, ctfCombatStance, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -16,21 +16,22 @@ function setup() {
   const map = getMaps()[0];
   const world = new CollisionWorld(map);
   const nav = new NavGrid(world, map);
-  const base = map.flagBases[0];
+  const bases = ctfBases(map, (x, z) => world.groundBelow(x, map.dropHeight, z, PLAYER_RADIUS));
+  const base = bases[0];
   const self: BotAgent = { id: 6, team: 0, alive: true, state: createPlayerState() };
-  spawnState(self.state, base.x, 0, base.z, 0, WEAPON.RIFLE);
-  Object.assign(self.state, { ...base, y: 0, dropping: false, yaw: 0, onGround: true });
+  spawnState(self.state, base.x, base.y, base.z, 0, WEAPON.RIFLE);
+  Object.assign(self.state, { ...base, dropping: false, yaw: 0, onGround: true });
   const enemy: BotAgent = { id: 7, team: 1, alive: true, state: createPlayerState() };
-  Object.assign(enemy.state, { ...base, z: base.z - 100, y: 0, dropping: false });
+  Object.assign(enemy.state, { ...base, z: base.z - 100, dropping: false });
   const teammates = [0, 2, 4].map(id => ({ id, team: 0, alive: true, state: createPlayerState() }));
   const env: BotEnv = { world, nav, tick: 0, now: 0, mode: 'ctf', random: () => 0.5,
-    players: [...teammates, self, enemy], airdrops: [], flags: [{ kind: 'home' }, { kind: 'home' }], flagBases: map.flagBases.map(b => ({ ...b, y: 0 })) };
+    players: [...teammates, self, enemy], airdrops: [], flags: [{ kind: 'home' }, { kind: 'home' }], ctfBases: bases };
   return { self, enemy, env };
 }
 
 it('carrier closes distance to home while an enemy remains visible and still fires', () => {
   const { self, enemy, env } = setup();
-  const base = env.flagBases![0];
+  const base = env.ctfBases![0];
   self.state.z += 300;
   self.state.yaw = -Math.PI / 2;
   enemy.state.z = self.state.z;

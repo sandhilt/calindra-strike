@@ -1,4 +1,16 @@
 import { CTF_CAPTURE_RADIUS_UNITS, CTF_PICKUP_RADIUS_UNITS, CTF_RETURN_TICKS } from './constants.ts';
+import type { MapDef } from './maps/types.ts';
+
+/** Both spots at the ground height under them: the fallback for a map that gives no walking heights. */
+export function groundedBases(spots: MapDef['flagBases'], groundY: GroundY): readonly [FlagBase, FlagBase] {
+  const [first, second] = spots;
+  return [{ ...first, y: groundY(first.x, first.z) }, { ...second, y: groundY(second.x, second.z) }];
+}
+
+/** CTF backpack bases by team: the map's explicit walking heights when set, else `flagBases` at ground height. */
+export function ctfBases(map: Pick<MapDef, 'flagBases' | 'ctfBases'>, groundY: GroundY): readonly [FlagBase, FlagBase] {
+  return map.ctfBases ?? groundedBases(map.flagBases, groundY);
+}
 
 export type FlagState =
   | { kind: 'home' }
@@ -6,6 +18,7 @@ export type FlagState =
   | { kind: 'dropped'; x: number; y: number; z: number; returnAtTick: number };
 export type FlagAction = 'take' | 'drop' | 'return' | 'capture';
 export interface FlagBase { x: number; y: number; z: number }
+export type GroundY = (x: number, z: number) => number;
 export interface FlagActor extends FlagBase { id: number; team: number; alive: boolean; dropping: boolean }
 export interface FlagEvent { k: 'flag'; what: FlagAction; team: number; by: number }
 

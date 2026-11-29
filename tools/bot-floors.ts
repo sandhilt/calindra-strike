@@ -8,7 +8,7 @@
  * A bot waiting for a lift cab is stuck like any other: the wait is the bug being counted, not an excuse.
  */
 import { parseArgs } from 'node:util';
-import { type GameMode, CollisionWorld, bombPlaces, defuseBases, inBombReach, PLAYER_RADIUS, TICK_RATE, WEAPON, getMap, getMaps, liftAt, modeFitsMap, mulberry32 } from '../shared/src/index.ts';
+import { type GameMode, CollisionWorld, bombPlaces, ctfBases, defuseBases, inBombReach, PLAYER_RADIUS, TICK_RATE, WEAPON, getMap, getMaps, liftAt, modeFitsMap, mulberry32 } from '../shared/src/index.ts';
 import { Game } from '../server/src/game.ts';
 import type { BotDiagnosis } from '../server/src/bot.ts';
 
@@ -19,6 +19,8 @@ const FLOOR_SPLITS_UNITS = [96, 296] as const;
 const STORE_DEPTH_UNITS = 880;
 /** A bot this close to an objective base or a restaurant counter is guarding it or waiting at its goal (CTF, debug defusion, hora de almoçar), which is standing still on purpose. */
 const GUARD_RADIUS_UNITS = 200;
+/** A guard stands on the floor of its base: a bot 192 units lower, on the food court deck under a Mirante backpack, is not guarding it. */
+const GUARD_FLOOR_TOLERANCE_UNITS = 24;
 const SPOT_CELL_UNITS = 96;
 const SAMPLE_TICKS = TICK_RATE;
 
@@ -67,6 +69,8 @@ function run(map: string, mode: string, bots: number, seconds: number, seed: num
   const terrain = new CollisionWorld(game.map);
   const bombBases = mode === 'defuse' ? defuseBases(game.map, (x, z) => Math.max(0, terrain.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS))) : undefined;
   const objectiveSpots = bombBases && [...bombBases, bombPlaces(game.map, bombBases, 0).site];
+  // Backpacks have walking heights, so guarding needs the base's floor as well as the radius (a bot idle on the ground under the Mirante is not guarding).
+  const ctfSpots = mode === 'ctf' ? ctfBases(game.map, (x, z) => Math.max(0, terrain.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS))) : undefined;
   const tally = newTally();
   const trails = new Map<number, Trail>();
   for (let tick = 0; tick < seconds * TICK_RATE; tick++) {
@@ -99,7 +103,9 @@ function run(map: string, mode: string, bots: number, seconds: number, seed: num
       const near = trail.samples.every((q) => Math.hypot(q.x - first.x, q.z - first.z) < STUCK_RADIUS_UNITS && Math.abs(q.y - first.y) < 24);
       const guarding = objectiveSpots
         ? objectiveSpots.some(spot => inBombReach(spot, s, GUARD_RADIUS_UNITS))
-        : [...game.map.flagBases, ...game.map.restaurants].some(spot => Math.hypot(spot.x - s.x, spot.z - s.z) < GUARD_RADIUS_UNITS);
+        : ctfSpots
+          ? ctfSpots.some(spot => Math.abs(spot.y - s.y) <= GUARD_FLOOR_TOLERANCE_UNITS && Math.hypot(spot.x - s.x, spot.z - s.z) < GUARD_RADIUS_UNITS)
+          : [...game.map.flagBases, ...game.map.restaurants].some(spot => Math.hypot(spot.x - s.x, spot.z - s.z) < GUARD_RADIUS_UNITS);
       const busy = p.using || guarding || p.brain.browsing || s.tick - s.lastFire < stuckSeconds * TICK_RATE;
       if (!near || busy) continue;
       trail.stuckAt = { x: s.x, y: s.y, z: s.z };

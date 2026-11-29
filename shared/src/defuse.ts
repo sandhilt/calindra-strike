@@ -4,14 +4,13 @@ import {
 } from './constants.ts';
 
 import type { MapDef } from './maps/types.ts';
+import { groundedBases } from './ctf.ts';
 
 export interface BombPoint { x: number; y: number; z: number }
 
 /** Resolve the objective bases against static terrain when the map omits explicit heights. */
 export function defuseBases(map: Pick<MapDef, 'flagBases' | 'defuseBases'>, groundY: (x: number, z: number) => number): readonly [BombPoint, BombPoint] {
-  if (map.defuseBases) return map.defuseBases;
-  const [first, second] = map.flagBases;
-  return [{ ...first, y: groundY(first.x, first.z) }, { ...second, y: groundY(second.x, second.z) }];
+  return map.defuseBases ?? groundedBases(map.flagBases, groundY);
 }
 export type BombState =
   | { kind: 'home' }

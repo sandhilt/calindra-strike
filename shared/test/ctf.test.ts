@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { stepFlags, dropCarried, type FlagActor, type FlagState } from '../src/ctf.ts';
+import { stepFlags, dropCarried, ctfBases, type FlagActor, type FlagState } from '../src/ctf.ts';
 import { CTF_RETURN_TICKS } from '../src/constants.ts';
 
 const bases = [{ x: 0, y: 0, z: -1000 }, { x: 0, y: 0, z: 1000 }];
@@ -41,4 +41,28 @@ it('drops carried flags and returns them exactly at the timeout', () => {
   assert.equal(flags[1].kind, 'carried');
   assert.equal(stepFlags(result.flags, bases, [], 9 + CTF_RETURN_TICKS).flags[1].kind, 'dropped');
   assert.deepEqual(stepFlags(result.flags, bases, [], 10 + CTF_RETURN_TICKS).events, [{ k: 'flag', what: 'return', team: 1, by: -1 }]);
+});
+
+it('ctfBases returns the explicit walking heights without a ground lookup', () => {
+  const explicit = [{ x: -5, y: 384, z: 6 }, { x: 5, y: 384, z: -6 }] as const;
+  const resolved = ctfBases({ flagBases: [{ x: -5, z: 6 }, { x: 5, z: -6 }], ctfBases: explicit }, () => assert.fail('unexpected ground lookup'));
+  assert.equal(resolved, explicit);
+});
+it('ctfBases falls back to flagBases at the ground height under each spot', () => {
+  const groundY = (x: number, z: number) => x + z + 30;
+  assert.deepEqual(ctfBases({ flagBases: [{ x: -10, z: -20 }, { x: 10, z: 20 }] }, groundY), [{ x: -10, y: 0, z: -20 }, { x: 10, y: 60, z: 20 }]);
+});
+it('a base at Mirante height reaches only actors on its floor, not the deck 192 units below', () => {
+  const mirante = [{ x: 0, y: 384, z: -1000 }, { x: 0, y: 384, z: 1000 }];
+  const actorAt = (team: number, base: number, y: number): FlagActor => ({ id: 7, team, ...mirante[base], y, alive: true, dropping: false });
+  const carried: FlagState[] = [home[0], { kind: 'carried', carrier: 7 }];
+  const dropped: FlagState[] = [home[0], { kind: 'dropped', ...mirante[1], returnAtTick: 100 }];
+
+  assert.deepEqual(stepFlags(home, mirante, [actorAt(0, 1, 192)], 1).flags, home);
+  assert.deepEqual(stepFlags(carried, mirante, [actorAt(0, 0, 192)], 1).captured, []);
+  assert.equal(stepFlags(dropped, mirante, [actorAt(1, 1, 192)], 1).flags[1].kind, 'dropped');
+
+  assert.equal(stepFlags(home, mirante, [actorAt(0, 1, 384)], 1).flags[1].kind, 'carried');
+  assert.deepEqual(stepFlags(carried, mirante, [actorAt(0, 0, 384)], 1).captured, [0]);
+  assert.equal(stepFlags(dropped, mirante, [actorAt(1, 1, 384)], 1).flags[1].kind, 'home');
 });

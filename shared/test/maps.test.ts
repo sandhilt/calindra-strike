@@ -20,6 +20,21 @@ for (const map of getMaps()) {
       }
     });
 
+    it('hangs the CTF backpacks on the mirrored Mirante spots of Shopping, on the walkable floor', () => {
+      if (!map.id.startsWith('shopping')) {
+        assert.equal(map.ctfBases, undefined);
+        return;
+      }
+      assert.deepEqual(map.ctfBases, map.defuseBases);
+      assert.ok(map.ctfBases);
+      for (const base of map.ctfBases) {
+        assert.equal(base.y, DECK3);
+        assert.equal(floorAt(map.floors, base.y)?.name, 'Mirante');
+        assert.equal(world.groundBelow(base.x, base.y, base.z, PLAYER_RADIUS), base.y);
+        assert.equal(world.hullOverlaps(base.x, base.y, base.z, STAND_HEIGHT), false);
+      }
+    });
+
     it('uses open, mirrored Mirante bases for Shopping defusion', () => {
       if (!map.id.startsWith('shopping')) {
         assert.equal(map.defuseBases, undefined);

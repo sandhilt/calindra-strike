@@ -6,7 +6,7 @@ import {
   eyeHeight, blastDamage, carrapetaEnemies, carrapetaKillPoints, carrapetaPointsPerSecond,
   dropCarrapeta, frenzyAtTicks, halveVitals, holdExpired, setHalvedAmmo, stepCarrapeta, stepFrenzy,
   type CarrapetaState, type CarrapetaSnapshot, type FrenzyState,
-  dropCarried, stepFlags, type FlagState, type FlagBase, PLAYER_RADIUS, isTeamMode, MODE_RULES, respawnTicksOf,
+  dropCarried, stepFlags, ctfBases, type FlagState, type FlagBase, PLAYER_RADIUS, isTeamMode, MODE_RULES, respawnTicksOf,
   BLACK_FRIDAY_WINDOW_TICKS, BOMB_PLANT_TIMEOUT_SECONDS, BTN, DEBUG_SCENARIO_COUNT, bombPlaces, bombStandBox, defuseBases, standExit, hullHeight, blackFridayDue, blackFridayMarked, dropBomb, otherVariant, startBlackFriday, stepBomb, type BombState, type BombPlaces, type BombPoint, type BombRound,
   MAX_SPECTATORS, RADIO_COOLDOWN_MS, SPECTATOR_PICK_MS, type SpectatorEntry, type SpectatorInfo,
   SUPPLY_COOLDOWN_TICKS, inSupplyReach, needsSupply, resupply,
@@ -302,6 +302,7 @@ export class Game {
   private flags: FlagState[] = [{ kind: 'home' }, { kind: 'home' }];
   private readonly bombBasesByMap = new Map<string, ReturnType<typeof defuseBases>>();
   private readonly flagBasesByMap = new Map<string, FlagBase[]>();
+  private readonly ctfBasesByMap = new Map<string, FlagBase[]>();
   private bomb: BombState = { kind: 'home' };
   /** Team that carries and plants; the other team defends. Swaps after every round. */
   private attackers: 0 | 1 = 0;
@@ -397,6 +398,16 @@ export class Game {
     if (!bases) {
       bases = this.map.flagBases.map((base) => ({ ...base, y: this.groundY(base.x, this.map.dropHeight, base.z) }));
       this.flagBasesByMap.set(this.map.id, bases);
+    }
+    return bases;
+  }
+
+  /** Backpack bases at their walking heights; the lunch hold point keeps using `flagBases()`. */
+  private ctfBases(): readonly FlagBase[] {
+    let bases = this.ctfBasesByMap.get(this.map.id);
+    if (!bases) {
+      bases = [...ctfBases(this.map, (x, z) => this.groundY(x, this.map.dropHeight, z))];
+      this.ctfBasesByMap.set(this.map.id, bases);
     }
     return bases;
   }
@@ -686,7 +697,7 @@ export class Game {
       id: p.id, team: p.team, alive: p.alive,
       x: p.state.x, y: p.state.y, z: p.state.z, dropping: p.state.dropping,
     }));
-    const result = stepFlags(this.flags, this.flagBases(), actors, this.tick);
+    const result = stepFlags(this.flags, this.ctfBases(), actors, this.tick);
     this.flags = result.flags;
     for (const event of result.events) this.emit(event);
     for (const team of result.captured) {
@@ -698,7 +709,7 @@ export class Game {
 
   private flagSnapshot(): number[][] {
     if (this.mode !== 'ctf') return [];
-    const bases = this.flagBases();
+    const bases = this.ctfBases();
     return this.flags.map((flag, team) => {
       const carrier = flag.kind === 'carried' ? this.players.get(flag.carrier) : undefined;
       const at = flag.kind === 'dropped' ? flag : carrier?.state ?? bases[team];
@@ -1103,7 +1114,7 @@ export class Game {
       airdrops: this.airdrops,
       carrapeta: this.carrapeta,
       flags: this.flags,
-      flagBases: this.flagBases(),
+      ctfBases: this.ctfBases(),
       bomb: this.bomb,
       bombPlaces: this.mode === 'defuse' ? this.bombPlaces() : undefined,
       lunchPlaces: this.mode === 'almoco' ? { attackers: this.attackers, hold: this.flagBases()[1 - this.attackers] } : undefined,

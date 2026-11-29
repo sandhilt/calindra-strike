@@ -349,6 +349,7 @@ export function renderView(
       carrierId: row[0] === 1 ? row[1] : null,
       carrierName: row[0] === 1 ? v.roster.find(r => r[0] === row[1])?.[1] ?? String(row[1]) : null,
       pos: row.slice(2, 5),
+      floor: floorAt(getMap(v.match.map).floors, row[3])?.name ?? null,
       ...describeRelative({ x: row[2], z: row[4] }),
     })),
     score: {

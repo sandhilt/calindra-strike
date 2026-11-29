@@ -135,6 +135,24 @@ describe('NavGrid', () => {
     }
   });
 
+  it('walks from each ground base and from the other team backpack up to each Mirante backpack, ending on the Mirante', () => {
+    for (const map of [shopping, getMaps().find(m => m.id === 'shopping-natal')!]) {
+      assert.ok(map.ctfBases);
+      const nav = map.id === shopping.id ? navS : new NavGrid(new CollisionWorld(map), map);
+      map.ctfBases.forEach((target, i) => {
+        const sources: [number, number, number][] = [
+          ...map.flagBases.map(b => [b.x, 0, b.z] as [number, number, number]),
+          [map.ctfBases![1 - i].x, map.ctfBases![1 - i].y, map.ctfBases![1 - i].z],
+        ];
+        for (const from of sources) {
+          const path = route(nav, from, [target.x, target.y, target.z]);
+          assert.notEqual(path, null, `${map.id}: no walk from ${from} to backpack ${i}`);
+          assert.equal(path!.at(-1)!.y, target.y, `${map.id}: backpack ${i} is not reached on its floor`);
+        }
+      });
+    }
+  });
+
   it('rides the glass lift between the atrium and the Mirante, in both directions, with one lift edge each way', () => {
     for (const side of [-1, 1]) {
       for (const [from, to] of [

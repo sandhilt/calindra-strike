@@ -9,6 +9,7 @@ import { dressDeckWalls } from './shopping-deck-walls.ts';
 import { dressStore, storeAccent, TILL_HEIGHT } from './shopping-stores.ts';
 import { LIFT_GAP_HALF, topFloor, type MiranteShops } from './shopping-top.ts';
 import type { EscalatorTravel, MapDef } from './types.ts';
+import type { BombPoint } from '../defuse.ts';
 
 /** Height of the warm glow under a shop's ceiling panels (the shop ceiling is 176). */
 /** The skydive start stays this far from the end walls, with room to steer before reaching the perimeter. */
@@ -20,6 +21,8 @@ const ESCALATORS = [
   { x1: -576, x2: -480, travel: 'down', name: 'Escada rolante que desce' },
 ] satisfies readonly { x1: number; x2: number; travel: EscalatorTravel; name: string }[];
 const ESCALATOR_FOOT_Z = -352;
+// The two Mirante spots, mirrored: the debug laptop homes and the CTF backpacks sit here.
+const MIRANTE_BASES: readonly [BombPoint, BombPoint] = [{ x: -1090, y: DECK3, z: -1020 }, { x: 1090, y: DECK3, z: 1020 }];
 const PILLAR_XS = [-760, -200, 200, 760];
 const PILLAR_Z = -696;
 /** Escalator sides rise higher still: a step two cells up must not reach the top of a lower panel with a jump. */
@@ -256,7 +259,8 @@ export function buildShopping({ displayCar = true, frozenFountain = false } = {}
     // 100 units of it horizontally (BOMB_SITE_RADIUS less 60), and the client lifts the plant ring to the rim height there.
     // The site is not on the wire, so the protocol version moves with it.
     defuseSite: frozenFountain ? { x: 0, y: FOUNTAIN.poolTop, z: 100 } : { x: 0, y: 0, z: 0 },
-    defuseBases: [{ x: -1090, y: DECK3, z: -1020 }, { x: 1090, y: DECK3, z: 1020 }],
+    defuseBases: MIRANTE_BASES,
+    ctfBases: MIRANTE_BASES,
     flagBases: [{ x: -1000, z: -480 }, { x: 1000, z: 480 }],
     dropHeight: DROP_HEIGHT,
     airdropPoints: b.points,

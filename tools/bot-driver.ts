@@ -1,6 +1,6 @@
 import {
   BTN, CollisionWorld, DEG, TICK_MS, applyCmd, clamp, wrapAngle, PLAYER_RADIUS, RF_ALIVE, RF_DROP, WEAPON, stanceFromFlags, type Stance,
-  createPlayerState, defuseBases, eyeHeight, getMap, unpackState,
+  createPlayerState, ctfBases, defuseBases, eyeHeight, getMap, unpackState,
   carrapetaEnemies, isTeamMode, type BombPoint, type Cmd, type GameMode, type ServerMsg,
 } from '../shared/src/index.ts';
 import {
@@ -66,9 +66,10 @@ function navigation(index: number): Terrain {
   const atFloor = ({ x, z }: { x: number; z: number }) => ({
     x, y: Math.max(0, world.groundBelow(x, map.dropHeight, z, PLAYER_RADIUS)), z,
   });
+  const [home, away] = ctfBases(map, (x, z) => atFloor({ x, z }).y);
   const terrain: Terrain = {
     bombBases: defuseBases(map, (x, z) => atFloor({ x, z }).y),
-    world, nav: new NavGrid(world, map), bases: [atFloor(map.flagBases[0]), atFloor(map.flagBases[1])],
+    world, nav: new NavGrid(world, map), bases: [home, away],
   };
   maps.set(index, terrain);
   return terrain;

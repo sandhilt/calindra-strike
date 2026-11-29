@@ -22,6 +22,7 @@ import {
   type MapDef,
   bombPlaces,
   BOMB_SITE_RADIUS_UNITS,
+  ctfBases,
   defuseBases,
   type MatchInfo,
   PLAYER_COLORS,
@@ -813,7 +814,7 @@ export class ClientGame {
     this.bomb = null;
     this.announcedBombRound = '';
     const groundY = (x: number, z: number) => this.collision.groundBelow(x, this.map.dropHeight, z, PLAYER_RADIUS);
-    const bases = this.map.flagBases.map(base => ({ ...base, y: groundY(base.x, base.z) }));
+    const bases = [...ctfBases(this.map, groundY)];
     this.bombBases = defuseBases(this.map, (x, z) => Math.max(0, groundY(x, z)));
     const fixedSite = this.map.defuseSite;
     this.bombSiteRingLift = fixedSite
@@ -2464,8 +2465,8 @@ export class ClientGame {
       if (at && !at.firstPerson) targets.push({ x: at.x, y: at.y + 90, z: at.z, label: `${CARRAPETA_SYMBOL} ${this.nameOf(carrapeta.holder).name}` });
     }
     if (carrying && this.myTeam >= 0) {
-      const base = this.map.flagBases[this.myTeam];
-      targets.push({ ...base, y: this.collision.groundBelow(base.x, this.map.dropHeight, base.z, PLAYER_RADIUS) + 100, label: 'sua base · capture aqui' });
+      const base = this.flagBaseSpots[this.myTeam];
+      targets.push({ ...base, y: base.y + 100, label: 'sua base · capture aqui' });
     }
     for (const a of targets) {
       v3.set(a.x, a.y, a.z);

@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, CTF_RETURN_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON, getMaps, type ServerMsg, type GameMode } from '@calindra-strike/shared';
+import { CollisionWorld, CTF_RETURN_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON, ctfBases, getMaps, type ServerMsg, type GameMode } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -15,9 +15,11 @@ function setup(count = 2, mode: GameMode = 'ctf', ctfLimit = 1) {
   }
   return { game, players, messages };
 }
+function backpackBases(game: Game) {
+  return ctfBases(game.map, (x, z) => game.world.groundBelow(x, game.map.dropHeight, z, 16));
+}
 function place(game: Game, p: ServerPlayer, base: number) {
-  const at = game.map.flagBases[base];
-  Object.assign(p.state, { ...at, y: game.world.groundBelow(at.x, game.map.dropHeight, at.z, 16), dropping: false, protect: 0 });
+  Object.assign(p.state, { ...backpackBases(game)[base], dropping: false, protect: 0 });
 }
 function snapshot(game: Game, messages: ServerMsg[]) {
   for (let i = 0; i < SNAPSHOT_EVERY_TICKS; i++) game.update();
@@ -80,7 +82,7 @@ it('publishes home positions and empty flags outside CTF', () => {
   for (const mode of ['ctf', 'tdm', 'ffa'] as const) {
     const { game, messages } = setup(2, mode);
     const fl = snapshot(game, messages).fl;
-    assert.deepEqual(fl, mode === 'ctf' ? game.map.flagBases.map((b) => [0, -1, b.x, 0, b.z, 0]) : []);
+    assert.deepEqual(fl, mode === 'ctf' ? backpackBases(game).map((b) => [0, -1, b.x, b.y, b.z, 0]) : []);
     if (mode === 'ctf') assert.deepEqual(game.publicStatus().teams, [0, 0]);
   }
 });
@@ -113,13 +115,14 @@ it('timer-only CTF ends with the capture winner or a draw', () => {
 for (const map of getMaps()) it('bots can reach both flag bases on ' + map.id, () => {
   const world = new CollisionWorld(map);
   const nav = new NavGrid(world, map);
-  const nodes = map.flagBases.map((b) => nav.nearest(b.x, 0, b.z));
+  const bases = ctfBases(map, (x, z) => world.groundBelow(x, map.dropHeight, z, 16));
+  const nodes = bases.map((b) => nav.nearest(b.x, b.y, b.z));
   const [north, south] = nodes;
   assert.ok(north && south);
   for (const [i, node] of nodes.entries()) {
     assert.ok(node);
-    assert.ok(Math.hypot(node.x - map.flagBases[i].x, node.z - map.flagBases[i].z) <= 48);
-    assert.equal(node.y, 0);
+    assert.ok(Math.hypot(node.x - bases[i].x, node.z - bases[i].z) <= 48);
+    assert.equal(node.y, bases[i].y);
   }
   assert.ok(nav.findPath(north, south));
   assert.ok(nav.findPath(south, north));

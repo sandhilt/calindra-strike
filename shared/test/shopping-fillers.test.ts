@@ -68,8 +68,8 @@ describe('mirrors in the clothing stores', () => {
     });
   }
 
-  it('hangs two mirrors per clothing store and two try-on mirrors each at Ray-Bão and Minotauro, and none anywhere else', () => {
-    assert.equal(mirrors.length, CLOTHING.length * 2 + 4);
+  it('hangs two mirrors per clothing store, two try-on mirrors each at Ray-Bão and Minotauro and four corner mirrors on the Mirante back wall, and none anywhere else', () => {
+    assert.equal(mirrors.length, CLOTHING.length * 2 + 4 + 4);
   });
 
   it('keeps every mirror clear of every other box on the map', () => {
@@ -93,7 +93,7 @@ describe('Ray-Bão, the eyewear boutique of the Mirante', () => {
 
   it('shows three shelves of frames along the back wall', () => {
     const back = lenses.filter((box) => centre(box).z < landmark.z - 130 && box.min.y < DECK3 + 120);
-    assert.equal(back.length, 3 * 13 * 2, 'two lenses for every pair, thirteen pairs on each of three shelves');
+    assert.equal(back.length, 3 * 12 * 2, 'two lenses for every pair, twelve pairs on each of three shelves (the 420 unit slot)');
   });
 
   it('lays eight pairs of glasses open on the central table', () => {
@@ -106,7 +106,8 @@ describe('Ray-Bão, the eyewear boutique of the Mirante', () => {
   });
 
   it('stands a try-on mirror on each side partition', () => {
-    const mirrorsHere = mirrors.filter((m) => inShop(m) && Math.abs(centre(m).x - cx) > 200);
+    // The try-on mirrors hang on the side partitions, far out from the central table (which stays within 60 units of the middle).
+    const mirrorsHere = mirrors.filter((m) => inShop(m) && Math.abs(centre(m).x - cx) > 100);
     assert.equal(mirrorsHere.length, 2);
     assert.deepEqual(mirrorsHere.map((m) => Math.sign(centre(m).x - cx)).sort(), [-1, 1]);
   });

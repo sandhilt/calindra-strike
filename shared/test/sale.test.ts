@@ -61,11 +61,11 @@ test('each storefront ribbon has backing at its own shop, clear of the sign and 
   }
 });
 
-test('easels keep the authored discounts and stand clear on storefront walkways', () => {
+test('easels keep the authored discounts and mirror across clear storefront walkways', () => {
   const easels = shopping.props.filter((prop) => prop.kind === 'saleEasel');
   assert.deepEqual(easels.map(({ percent }) => percent).sort(), Object.values(SALE_EASELS).sort());
   const world = new CollisionWorld(shopping);
-  for (const { x, y, z } of easels) {
+  for (const { x, y, z, yaw, percent } of easels) {
     const width = SALE_EASEL_WIDTH_UNITS / 2;
     const depth = SALE_EASEL_DEPTH_UNITS / 2;
     assert.equal(world.groundBelow(x, y + 1, z, 1), y);
@@ -73,6 +73,7 @@ test('easels keep the authored discounts and stand clear on storefront walkways'
     assert.ok(!shopping.boxes.some(({ solid, min, max }) => solid &&
       min.x < x + width && max.x > x - width && min.z < z + depth && max.z > z - depth &&
       min.y < y + 40 && max.y > y));
-
+    assert.ok(easels.some((other) => other.x === -x && other.y === y && other.z === -z &&
+      Math.abs(yaw - other.yaw) === Math.PI && other.percent === percent));
   }
 });

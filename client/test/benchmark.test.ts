@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CollisionWorld, getMaps, MAX_SPEED, STEP_SIZE, WALK_SPEED_MULT } from '@calindra-strike/shared';
+import { CollisionWorld, getMaps, MAX_SPEED, STEP_SIZE, strandBulbs, strandPoint, WALK_SPEED_MULT } from '@calindra-strike/shared';
 import { medianTiming } from '../src/benchmark/gpu-timer.ts';
 import { buildTour, groundAt, sampleTour, TOURS, TOUR_EYE_HEIGHT } from '../src/benchmark/tours.ts';
 import { parseBenchmarkParams } from '../src/benchmark/options.ts';
@@ -70,6 +70,9 @@ for (const map of getMaps().filter(({ id }) => Object.hasOwn(TOURS, id))) {
   test(`the ${map.id} tour keeps its footing and clears solid geometry`, () => {
     const world = new CollisionWorld(map);
     const tour = buildTour(TOURS[map.id]);
+    const lights = map.props.filter((prop) => prop.kind === 'twinkleLights').flatMap((strand) => [
+      ...strandBulbs(strand), ...Array.from({ length: 33 }, (_, i) => strandPoint(strand, i / 32)),
+    ]);
     for (const { from, to, start, distance } of tour.legs) {
       const steps = Math.ceil(distance / 2);
       let previousGround: number | undefined;
@@ -90,6 +93,8 @@ for (const map of getMaps().filter(({ id }) => Object.hasOwn(TOURS, id))) {
         assert.ok(!world.hullOverlaps(point.x, ground + STEP_SIZE, point.z, TOUR_EYE_HEIGHT - STEP_SIZE),
           `blocked walking corridor at ${where}`);
         const eye = sampleTour(tour, world, (start + distance * f) * 1000 / tour.speed);
+        assert.ok(lights.every((light) => Math.abs(light.x - eye.x) >= 16 || Math.abs(light.z - eye.z) >= 16 ||
+          light.y < ground - 4 || light.y > eye.y + 4), `Christmas strand in the walking corridor at ${where}`);
         const prior = previousEye ?? eye;
         // Sweep a narrow box between eye samples against movement solids, including glass.
         assert.ok(!world.overlaps(

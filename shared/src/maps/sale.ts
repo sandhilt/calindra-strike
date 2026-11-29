@@ -15,6 +15,8 @@ export const SALE_EASELS: Readonly<Partial<Record<SaleBrand, number>>> = {
   'toc-toque': 40,
   samsong: 70,
   'brinco-center': 70,
+  multishop: 30,
+  ipera: 30,
 };
 
 const brandSeeds = new Map(Object.keys(STORE_BRANDS).map((brand, index) => [brand, Math.imul(index + 1, 0x9e3779b1)]));

@@ -17,7 +17,7 @@ export type LoungeBoutique = 'pe-leve' | 'essencia';
 export type CornerBoutique = 'linha-fina' | 'papel-e-cor';
 /** The design and gift shop in the gap between the corner boutique and the first large one, one per half. */
 export type GiftBoutique = 'imaginario' | 'toc-toque';
-export type LargeBoutique = 'samsong' | 'ray-bao' | 'sentauro' | 'brinco-center';
+export type LargeBoutique = 'samsong' | 'ray-bao' | 'sentauro' | 'brinco-center' | 'multishop' | 'ipera';
 
 /** Partitions and the storefront stand this tall; the doorway is the full width between the wall returns. */
 export const SHOP_WALL_HEIGHT = 176;
@@ -230,9 +230,10 @@ function glassesFlat(r: Room, x: number, z: number, y: number, tint: Hex): void 
 }
 
 const RAY_WOOD = 0x563530;
-/** Three shelves of frames along the back wall, and a pair of glasses every `RAY_PAIR_SPACING` units. */
+/** Three shelves of frames along the back wall, with the pairs spread evenly across them. */
 const RAY_SHELF_HEIGHTS = [40, 64, 88] as const;
-const RAY_PAIR_SPACING = 30;
+/** Pairs on each back shelf, spread evenly across the wall (the 304 unit slot). */
+const RAY_PAIRS = 12;
 const RAY_SHELF_FRONT_Z = 15;
 /** The try-on mirrors stand on the side partitions, clear of the central table. */
 const RAY_MIRROR_Z = 196;
@@ -243,12 +244,12 @@ const RAY_MIRROR_Z = 196;
  */
 function rayBao(r: Room, half: number): void {
   till(r, 0, 110, 0xd71f26);
-  const span = 2 * half - 40;
-  const pairs = Math.floor(span / RAY_PAIR_SPACING);
+  const span = 2 * half - 16;
+  const spacing = span / RAY_PAIRS;
   RAY_SHELF_HEIGHTS.forEach((y, level) => {
     r.box(0, 9, span, 10, 2, y, 'wood', RAY_WOOD);
-    for (let i = 0; i < pairs; i++) {
-      glasses(r, -span / 2 + RAY_PAIR_SPACING / 2 + i * RAY_PAIR_SPACING, RAY_SHELF_FRONT_Z, y + 2, FRAMES[(i + level) % FRAMES.length]);
+    for (let i = 0; i < RAY_PAIRS; i++) {
+      glasses(r, -span / 2 + spacing / 2 + i * spacing, RAY_SHELF_FRONT_Z, y + 2, FRAMES[(i + level) % FRAMES.length]);
     }
   });
   r.solid(0, 190, 120, 46, 30, 0, 'wood', RAY_WOOD);
@@ -321,34 +322,42 @@ function waterBottles(r: Room, x: number): void {
   for (let i = 0; i < 4; i++) r.box(x + i * 7, COUNTER_Z, 4.4, 4.4, 14, 42, 'glass', 0x4fb0c6);
 }
 
+/** The dumbbell rack stands by the front of the right wall, clear of the bike, the sell table and the till. */
+const DUMBBELL_RACK_Z = 232;
+
 function sportsGoods(r: Room, half: number): void {
-  shoeTable(r, 40 - half, 70);
-  yogaMatBin(r, 40 - half, 36);
-  dumbbellRack(r, 150, 60);
-  racketPegboard(r, 18);
+  shoeTable(r, 44 - half, 70);
+  yogaMatBin(r, 44 - half, 36);
+  dumbbellRack(r, half - 48, DUMBBELL_RACK_Z);
+  racketPegboard(r, half - 52);
   backpacksAndBalls(r, 84, 80, 100);
   waterBottles(r, 26);
 }
 
+/**
+ * Minotauro on the 288 unit inside of a 304 slot: shoes on the left wall, the kit over the till, rackets on the right
+ * wall and the bike and the sell table on the right floor. The shoe wall and the rackets stand above the cashier's head.
+ */
 function sentauro(r: Room, half: number): void {
-  const displayX = half * 0.52;
-  shoeWall(r, -displayX, half - 22, [74, 102]);
+  shoeWall(r, -(half - 40), 76, [74, 102]);
   KIT.forEach((tint, i) => {
-    const x = displayX + (i - 1.5) * 38;
+    const x = (i - 1.5) * 30;
     r.box(x, 9, 20, 3, 29, 83, 'white', tint);
     for (const side of [-1, 1]) r.box(x + side * 13, 9, 7, 3, 12, 99, 'white', tint);
     r.box(x, 11, 6, 1, 8, 94, 'white', i === 2 ? KIT[1] : KIT[2]);
   });
   till(r, 0, 110, 0x161616);
+  const rackX = -(half - 49);
   for (const z of [133, 197]) {
-    r.solid(-displayX, z, 57, 42, 19, 0, 'charcoal');
-    r.box(-displayX, z + 20, 57, 3, 9, 19, 'white', 0xe4002b);
-    r.box(-displayX, z - 20, 57, 3, 9, 19, 'white', 0xe4002b);
+    r.solid(rackX, z, 57, 42, 19, 0, 'charcoal');
+    r.box(rackX, z + 20, 57, 3, 9, 19, 'white', 0xe4002b);
+    r.box(rackX, z - 20, 57, 3, 9, 19, 'white', 0xe4002b);
     for (const dx of [-16, 0, 16]) {
-      r.box(-displayX + dx, z, 13, 13, 12, 19, 'white', z === 133 ? 0xff8a29 : 0xf5f5f5);
-      r.box(-displayX + dx, z + 7, 2, 1, 10, 20, 'charcoal');
+      r.box(rackX + dx, z, 13, 13, 12, 19, 'white', z === 133 ? 0xff8a29 : 0xf5f5f5);
+      r.box(rackX + dx, z + 7, 2, 1, 10, 20, 'charcoal');
     }
   }
+  const displayX = half - 60;
   r.solid(displayX, 166, 46, 76, 9, 0, 'desk', 0x555555);
   r.box(displayX, 170, 34, 61, 1, 9, 'charcoal');
   for (const side of [-1, 1]) {
@@ -356,7 +365,7 @@ function sentauro(r: Room, half: number): void {
     r.box(displayX + side * 19, 144, 5, 19, 4, 48, 'charcoal');
   }
   displayScreen(r, displayX, 135, 48, 26, 10, 0xb5edff);
-  const bikeX = half - 30;
+  const bikeX = half - 20;
   r.solid(bikeX, 165, 28, 63, 6, 0, 'desk', 0x555555);
   r.box(bikeX, 146, 10, 20, 23, 6, 'charcoal');
   r.box(bikeX, 150, 4, 5, 17, 29, 'wood', 0xa8b1c2);
@@ -375,7 +384,7 @@ function brincoCenter(r: Room, half: number): void {
   till(r, 0, 110, 0xe4002b);
   // The lowest shelf would stand behind the cashier's head, so the cubby keeps the two above it.
   for (const y of [98, 122]) {
-    r.box(0, 14, 2 * half - 24, 20, 3, y, 'wood', 0xfff3c4);
+    r.box(0, 14, 2 * half - 16, 20, 3, y, 'wood', 0xfff3c4);
     for (const column of [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]) {
       const x = column * (half - 22) / 5;
       const tint = TOYS[(column + 5 + (y - 74) / 24) % TOYS.length];
@@ -447,6 +456,135 @@ function gifts(r: Room, half: number, shop: GiftBoutique, accent: Hex): void {
   }
 }
 
+/** iPera's phone boxes on the back shelves: white, silver, graphite and a pale blue. */
+const PHONE_BOXES: readonly Hex[] = [0xf5f5f7, 0xd9dde3, 0x2b2f36, 0x9fd3ff];
+const ALUMINIUM = 0xc9ced6;
+const LIGHT_WOOD = 0xd9b382;
+const SCREEN_BLUE = 0x9fd3ff;
+
+/** A phone standing on its edge on the table, its screen turned to the aisle (+z). */
+function phone(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 7, 1.4, 12, y, 'charcoal', 0x1b1b1b);
+  r.box(x, z + 0.8, 6, 0.4, 10, y + 1, 'screen', SCREEN_BLUE);
+}
+
+/** The pear of the iPera sign in graphite, the colour of its logo. */
+const PEAR_GRAPHITE = 0x2b2f36;
+const PEAR_THICKNESS = 0.2;
+
+/** The store's pear, as the sign draws it: a round base, a smaller top and a stem. Drawn on the face at z, towards -z, centred on x over y. */
+function pear(r: Room, x: number, z: number, y: number): void {
+  const parts = [
+    { w: 3.6, h: 2.6, y: 0 },
+    { w: 2.2, h: 1.8, y: 2.6 },
+    { w: 0.5, h: 1, y: 4.4 },
+  ];
+  for (const part of parts) r.box(x, z - PEAR_THICKNESS / 2, part.w, PEAR_THICKNESS, part.h, y + part.y, 'white', PEAR_GRAPHITE);
+}
+
+/** A laptop open on the table, its lid standing at the back edge with the screen toward the aisle and the store's pear on the back of the lid. */
+function laptop(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 20, 13, 1, y, 'metal', ALUMINIUM);
+  r.box(x, z - 6, 20, 1, 13, y + 1, 'metal', ALUMINIUM);
+  r.box(x, z - 5.4, 18, 0.4, 11, y + 2, 'screen', SCREEN_BLUE);
+  pear(r, x, z - 6.5, y + 5.2);
+}
+
+/** A tablet propped flat on the table, screen up. */
+function tablet(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 12, 8, 0.8, y, 'charcoal', 0x2b2f36);
+  r.box(x, z, 10.4, 6.4, 0.2, y + 0.8, 'screen', SCREEN_BLUE);
+}
+
+/** A watch on a slim steel stand, its face up. */
+function watchStand(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 3, 3, 12, y, 'metal', ALUMINIUM);
+  r.box(x, z, 5, 5, 1.6, y + 12, 'glass', 0x1b1b1b);
+}
+
+/** Earbuds in a tray on the table. */
+function earbuds(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 16, 10, 1, y, 'white', 0xf5f5f7);
+  for (const dx of [-4, 4]) r.box(x + dx, z, 2, 2, 2, y + 1, 'white', 0xffffff);
+}
+
+/**
+ * iPera, a white minimalist store: phones in boxes on the back shelves, light wood tables of phones and earbuds at the
+ * sides, laptops and tablets on the table in front, and watches on stands. The middle stays open for the browse spot.
+ */
+function ipera(r: Room, half: number): void {
+  wallShelves(r, 0, 10, 2 * half - 16, 14, 2, PHONE_BOXES, 71, 0xf2f3f5);
+  till(r, 0, SMALL_TILL, ALUMINIUM);
+  const table = half / 2;
+  for (const x of [-table, table]) {
+    r.solid(x, 150, 44, 56, 30, 0, 'wood', LIGHT_WOOD);
+    for (const dx of [-12, 0, 12]) phone(r, x + dx, 140, 30);
+  }
+  earbuds(r, table, 166, 30);
+  laptop(r, -table, 166, 30);
+  tablet(r, table, 128, 30);
+  for (const x of [-half + 22, half - 22]) watchStand(r, x, 110, 0);
+}
+
+const MULTISHOP_RED = 0xd71f26;
+const MULTISHOP_WHITE = 0xffffff;
+
+/** A small kitchen appliance: a white air fryer with a red lid and a window in the basket. */
+function airFryer(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 14, 12, 10, y, 'white', MULTISHOP_WHITE);
+  r.box(x, z, 14, 12, 2, y + 10, 'white', MULTISHOP_RED);
+  r.box(x, z + 6.2, 8, 0.4, 5, y + 3, 'glass', 0x1b1b1b);
+}
+
+/** A blender: a black base under a glass jar with a red lid. */
+function blender(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 9, 9, 4, y, 'charcoal', 0x1b1b1b);
+  r.box(x, z, 8, 8, 12, y + 4, 'glass', 0xcfe7ff);
+  r.box(x, z, 8.5, 8.5, 1.2, y + 16, 'white', MULTISHOP_RED);
+}
+
+/** A treadmill on the floor: a dark deck and belt, and a console with a screen at its rear end. */
+function treadmill(r: Room, x: number, z: number): void {
+  r.box(x, z, 26, 66, 4, 0, 'charcoal', 0x2b2f36);
+  r.box(x, z, 22, 60, 1, 4, 'charcoal', 0x161616);
+  r.box(x, z - 32, 26, 3, 40, 0, 'metal', ALUMINIUM);
+  r.box(x, z - 30.3, 14, 0.4, 8, 30, 'screen', SCREEN_BLUE);
+}
+
+/** An upright vacuum cleaner standing on the floor. */
+function vacuum(r: Room, x: number, z: number): void {
+  r.box(x, z, 12, 12, 40, 0, 'white', MULTISHOP_WHITE);
+  r.box(x, z, 12.6, 12.6, 6, 22, 'white', MULTISHOP_RED);
+}
+
+/** A demonstration TV hung on a side wall, its screen turned into the room. */
+function demoTv(r: Room, side: -1 | 1, z: number, y: number, half: number): void {
+  r.box(side * (half - 1), z, 2, 36, 20, y, 'charcoal', 0x161616);
+  r.box(side * (half - 2.8), z, 0.6, 32, 16, y + 2, 'screen', SCREEN_BLUE);
+}
+
+/**
+ * Multishop, a red and white gadget store: air fryers and blenders on two tables, a treadmill and a vacuum on the floor,
+ * demonstration TVs on the side walls and red and white shelves at the back.
+ */
+function multishop(r: Room, half: number): void {
+  wallShelves(r, 0, 10, 2 * half - 16, 14, 2, [MULTISHOP_RED, MULTISHOP_WHITE, 0x1b1b1b, 0xc0c4cc], 72, 0xfbfbfb);
+  till(r, 0, SMALL_TILL, MULTISHOP_RED);
+  const table = half / 2;
+  r.solid(-table, 170, 44, 50, 30, 0, 'white', 0xf2f2f2);
+  airFryer(r, -table - 10, 160, 30);
+  airFryer(r, -table + 10, 160, 30);
+  airFryer(r, -table, 180, 30);
+  r.solid(table, 170, 44, 50, 30, 0, 'white', 0xf2f2f2);
+  blender(r, table - 8, 160, 30);
+  blender(r, table + 8, 160, 30);
+  blender(r, table, 180, 30);
+  treadmill(r, -table, 100);
+  vacuum(r, table, 100);
+  demoTv(r, -1, 180, 110, half);
+  demoTv(r, 1, 120, 110, half);
+}
+
 const BOUTIQUES: Record<BoutiqueBrand, Boutique> = {
   pandorga: { paint: 0xfaf3f6, trim: 0xe77aa6, floor: 0xf4eef1, browseX: 20, dress: pandorga },
   loccitano: { paint: 0xf6e9bd, trim: 0x1c3a6b, floor: 0xe7d6a2, browseX: 0, dress: loccitano },
@@ -466,6 +604,8 @@ const BOUTIQUES: Record<BoutiqueBrand, Boutique> = {
   'brinco-center': { paint: 0xfff8d9, trim: 0x1f6fd1, floor: 0xf2c200, browseX: 0, dress: brincoCenter },
   imaginario: { paint: 0xfdfaf2, trim: 0x0f6e78, floor: 0xe9e2d3, browseX: 0, dress: (r, half) => gifts(r, half, 'imaginario', 0xffc93c) },
   'toc-toque': { paint: 0xf4efe6, trim: 0x3a3a3a, floor: 0xcfb894, browseX: 0, dress: (r, half) => gifts(r, half, 'toc-toque', 0xd9773a) },
+  multishop: { paint: 0xfbf7f7, trim: MULTISHOP_RED, floor: 0xe9e4e4, browseX: 0, dress: multishop },
+  ipera: { paint: 0xf7f8fa, trim: ALUMINIUM, floor: 0xe8e4dc, browseX: 0, dress: ipera },
 };
 
 /** Shell of the room: paint, floor, baseboard, a lamp and a ceiling slab that hides the roof gap. */

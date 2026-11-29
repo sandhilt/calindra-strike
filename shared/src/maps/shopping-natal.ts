@@ -244,9 +244,9 @@ function decorations(b: MapBuilder, base: MapDef): void {
   // Small displays along the back of the shops, clear of the doors and browse spots.
   for (const [x, y, z] of [
     [-1252, 0.5, -1500], [-484, 0.5, -1500], [484, 0.5, -1500], [1252, 0.5, -1500],
-    [-1043, DECK3 + 0.5, -1480], [-830, DECK3 + 0.5, -1500],
+    [-985, DECK3 + 0.5, -1480], [-830, DECK3 + 0.5, -1500],
     [-334, DECK3 + 0.5, -1500], [65, DECK3 + 0.5, -1500],
-    [404, DECK3 + 0.5, -1500], [1060, DECK3 + 0.5, -1500],
+    [352, DECK3 + 0.5, -1500], [1150, DECK3 + 0.5, -1500],
   ] as const) {
     tree(x, y, z, 0.32);
     box(x + 11, y, z + 9, 8, 8, 8, RED);

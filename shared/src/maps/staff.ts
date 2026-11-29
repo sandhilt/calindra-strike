@@ -55,6 +55,8 @@ export const STAFF_UNIFORMS: Readonly<Record<StaffUniform, Outfit>> = {
   'pague-pouco': outfit(0x1f4fa8, CHARCOAL, 0xf2c200),
   imaginario: outfit(0x0f6e78, BLACK, 0xffc93c),
   'toc-toque': outfit(0x3a3a3a, 0xcfb894, 0xd9773a),
+  multishop: outfit(0xd71f26, BLACK, WHITE),
+  ipera: outfit(WHITE, BLACK, 0x9aa3ad),
 };
 
 /** The colour that says which brand a uniform is: the polo, or its trim when the polo is white. */

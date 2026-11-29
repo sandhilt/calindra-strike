@@ -321,6 +321,26 @@ const SIGNS: Record<StoreBrand, (g: G, christmas?: boolean) => void> = {
     g.fillRect(70, 152, W - 140, 4);
     label(g, 'EM PROVENÇA', W / 2, 196, 34, '#1c3a6b', SERIF, W - 120, 'italic');
   },
+  ipera(g) {
+    panel(g, '#f5f6f8');
+    // A pear drawn in code, in graphite: a bigger round base, a smaller top and a stem.
+    g.fillStyle = '#2b2f36';
+    g.beginPath();
+    g.arc(96, 150, 46, 0, Math.PI * 2);
+    g.arc(96, 92, 30, 0, Math.PI * 2);
+    g.fill();
+    g.fillRect(93, 46, 6, 18);
+    label(g, 'iPera', W / 2 + 56, 104, 96, '#2b2f36', 'Arial, Helvetica, sans-serif', 300, 'bold');
+    label(g, 'CELULARES · NOTEBOOKS · ACESSÓRIOS', W / 2 + 56, 196, 22, '#6b7280', 'Arial, sans-serif', 300, 'bold');
+  },
+  multishop(g) {
+    panel(g, '#ffffff');
+    g.fillStyle = '#d71f26';
+    g.fillRect(0, 0, W, 46);
+    g.fillRect(0, H - 46, W, 46);
+    label(g, 'Multishop', W / 2, 112, 96, '#d71f26', 'Arial Black, Arial, sans-serif', W - 80, 'bold');
+    label(g, 'ELETRO  •  PORTÁTEIS  •  CASA', W / 2, 184, 26, '#3a3a3a', 'Arial, sans-serif', W - 120, 'bold');
+  },
   'piso-terreo'(g) {
     floorSign(g, 'T', 'TÉRREO', 'LOJAS · ATRIO · FONTE', '#1b4d8f');
   },

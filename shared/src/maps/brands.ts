@@ -34,6 +34,8 @@ export const STORE_BRANDS = {
   essencia: { name: 'Perfumaria Essência', kind: 'boutique' },
   imaginario: { name: 'Imaginário', kind: 'boutique' },
   'toc-toque': { name: 'Toc & Toque', kind: 'boutique' },
+  multishop: { name: 'Multishop', kind: 'boutique' },
+  ipera: { name: 'iPera', kind: 'boutique' },
   'piso-terreo': { name: 'Térreo', kind: 'floor' },
   'piso-1': { name: '1º andar', kind: 'floor' },
   'piso-mirante': { name: 'Mirante', kind: 'floor' },

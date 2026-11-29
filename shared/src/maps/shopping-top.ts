@@ -74,6 +74,12 @@ function supplyStand(b: MapBuilder): void {
   b.landmark('Suprimentos do Mirante', x, z);
 }
 
+/** Full-length corner mirrors on the back wall: the glass stops this far (units, tuning value) short of each stretch's ends. */
+const MIRROR_END_MARGIN_UNITS = 16;
+/** The glass's bottom above the gallery floor and its height (units, tuning values): a whole-length panel, clear of the floor. */
+const MIRROR_BOTTOM_UNITS = 16;
+const MIRROR_HEIGHT_UNITS = 160;
+
 function lounge(b: MapBuilder): void {
   for (const [x, z, brand] of [[-1120, -1010, 'zarra'], [-340, -1090, 'cea']] as const) {
     board(b, x, z, 168, brand);
@@ -82,10 +88,10 @@ function lounge(b: MapBuilder): void {
   sofa(b, 954, -1032, -1);
   b.block(734, -1064, 100, 60, 26, 'wood', DECK3);
   b.interior(734, DECK3, -1118);
-  // The shops dress their own back walls, so the wainscot runs only where no shop stands.
-  for (const [x1, x2] of [[-TOP_X, SMALL_SLOT[0]], [LARGE_PARTITIONS[2], TOP_X]] as const) {
-    b.deco(x1, DECK3, -Z, x2, DECK3 + 96, -Z + 2, 'white', 0xbfd8d0);
-    b.deco(x1, DECK3 + 96, -Z, x2, DECK3 + 100, -Z + 3, 'charcoal');
+  // The shops dress their own back walls, so the mirrors take only the stretches where no shop stands.
+  const back = new Room(b, 0, 0, 0);
+  for (const [x1, x2] of [[-TOP_X, SMALL_SLOT[0]], [LARGE_PARTITIONS[3], TOP_X]] as const) {
+    back.mirror((x1 + x2) / 2, -Z + 1, DECK3 + MIRROR_BOTTOM_UNITS, x2 - x1 - 2 * MIRROR_END_MARGIN_UNITS, MIRROR_HEIGHT_UNITS, 'back');
   }
   for (const x of [-1000, -500, 0, 500, 1000]) b.deco(x - 120, ROOF - 3, -Z + 40, x + 120, ROOF, -700, 'white', 0xfff6df);
   b.deco(-X + 2, DECK3 + 90, -1000, -X + 4, DECK3 + 250, -820, 'logo');
@@ -181,14 +187,14 @@ function liftShaft(b: MapBuilder): void {
   b.landmark('Elevador panorâmico', 0, (LIFT_MIN_Z + LIFT_MAX_Z) / 2);
 }
 
-/** What each half's top floor sells along its back wall: the pharmacy, a small boutique past it, one more beside the lounge and two larger ones across it. A design and gift shop fills the gap between the corner boutique and the first large one. */
+/** What each half's top floor sells along its back wall: the pharmacy, a small boutique past it, one more beside the lounge and three larger ones across it, the widest first. A design and gift shop fills the gap between the corner boutique and the first large one. */
 export interface MiranteShops {
   readonly pharmacy: ShopBrand;
   readonly small: SmallBoutique;
   readonly lounge: LoungeBoutique;
   readonly corner: CornerBoutique;
   readonly gift: GiftBoutique;
-  readonly large: readonly [LargeBoutique, LargeBoutique];
+  readonly large: readonly [LargeBoutique, LargeBoutique, LargeBoutique];
 }
 
 /** The pharmacy's middle: it fills the gallery's north-west corner between the lounge and the escalator bay. */
@@ -205,9 +211,10 @@ const WALL_FACE = STORE_HALF_WIDTH - 6;
 const PHARMACY_EDGE = STORE_HALF_WIDTH + 8;
 /** Clear walkway between the stair bay's exit and the gallery, so a shop never closes the way off the escalator. */
 const BAY_EXIT_WIDTH = 100;
-/** The small boutique stands between that walkway and the pharmacy's wall; two larger ones stand between the partitions at these x. */
+/** The small boutique stands between that walkway and the pharmacy's wall; the three larger ones stand between the partitions in LARGE_PARTITIONS. */
 const SMALL_SLOT = [-TOP_X + BAY_EXIT_WIDTH, PHARMACY_X - PHARMACY_EDGE] as const;
-const LARGE_PARTITIONS = [276, 732, 1188] as const;
+/** The partitions across the back wall: the three large slots of each half run between them, all the same width. */
+export const LARGE_PARTITIONS = [276, 580, 884, 1188] as const;
 /** Between the pharmacy's right wall and the adjacent stationery shop. */
 const LOUNGE_SLOT = [PHARMACY_X + PHARMACY_EDGE, -90] as const;
 const CORNER_SLOT_END = 90;
@@ -308,8 +315,8 @@ function boutiques(b: MapBuilder, shops: MiranteShops): void {
   boutiqueShop(b, shops.lounge, LOUNGE_SLOT[0], LOUNGE_SLOT[1], { left: false, right: true });
   boutiqueShop(b, shops.corner, LOUNGE_SLOT[1], CORNER_SLOT_END, { left: false, right: true });
   boutiqueShop(b, shops.gift, GIFT_SLOT[0], GIFT_SLOT[1], { left: false, right: false });
-  boutiqueShop(b, shops.large[0], LARGE_PARTITIONS[0], LARGE_PARTITIONS[1], { left: true, right: true });
-  boutiqueShop(b, shops.large[1], LARGE_PARTITIONS[1], LARGE_PARTITIONS[2], { left: false, right: true });
+  // The gift shop builds no walls, so the first large slot builds its left partition; each slot builds its right one.
+  shops.large.forEach((brand, slot) => boutiqueShop(b, brand, LARGE_PARTITIONS[slot], LARGE_PARTITIONS[slot + 1], { left: slot === 0, right: true }));
   planter(b, 1210, -1040, 110, 90, 58);
 }
 

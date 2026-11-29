@@ -113,6 +113,7 @@ Serve `client/dist` as static files and start the game server with `node --run s
 | `MAX_PLAYERS` | `24` | Human player limit |
 | `BOT_FILL` | `0` | Optional server bot population target |
 | `BOT_SKILL` | `50` | Bot skill, 0–100: reaction time, first-shot aim error and turn speed. The dev bots (`node --run bots`, which reads `.env`) use it too |
+| `BOT_RECONNECT` | `1` | With `1`, each dev bot (`node --run bots`) reconnects when the server restarts or drops it, waiting 1 s, then 2 s, up to 5 s between tries. `0` leaves it gone after the first drop. A protocol mismatch or a join code still stops a bot for good (`tools/bot-reconnect.ts`) |
 | `JOIN_CODE` | empty | Optional access code |
 | `AIRDROP_FIRST_SECONDS` | `25` | Seconds into a match before the first AWP airdrop (1-600) |
 | `MAX_PER_IP` | `32` | Connections allowed from one IP at once (1-128) |

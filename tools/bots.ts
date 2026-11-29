@@ -5,6 +5,8 @@
  * `passive` bots walk up to the nearest player and strafe in front of them without shooting
  * (handy for screenshots and for testing hit registration).
  * They aim like the server bots at BOT_SKILL (0-100, default 50), read from the environment or `.env`.
+ * A bot that loses its connection (a server restart, a full server) tries again with a 1 s to 5 s backoff;
+ * BOT_RECONNECT=0 keeps it gone. A protocol mismatch stops that bot (see bot-reconnect.ts).
  */
 import {
   BTN, PROTOCOL_VERSION, TICK_MS, WEAPON, encodeCmd, fillBotChat, newBotChatMemory, newTalkMemory, isTeamMode, pickBotChat, pickBotRadio, recordTalk,
@@ -15,6 +17,7 @@ import { botSkill } from '../server/src/bot.ts';
 import { BotDriver } from './bot-driver.ts';
 import { brainFor } from './brains.ts';
 import { DeathStreaks, fellLow, reactionsTo } from './bot-reaction.ts';
+import { createReconnectPolicy, parseBotReconnect, type ReconnectPolicy } from './bot-reconnect.ts';
 
 const { positionals } = parseArgs({ allowPositionals: true });
 const count = Number(positionals[0] ?? 3);
@@ -25,12 +28,14 @@ const skillText = process.env.BOT_SKILL?.trim() || '50';
 const skill = Number(skillText);
 if (!/^\d+$/.test(skillText) || skill > 100) throw new Error(`BOT_SKILL must be an integer 0-100, got "${skillText}"`);
 const NAMES = ['Brokkr', 'Sindri', 'Freya', 'Loki', 'Tyr', 'Skadi', 'Odin', 'Heimdall'];
+const reconnect = parseBotReconnect(process.env.BOT_RECONNECT);
 
 // Shared by every dev bot in this process, like the server's room-wide gate.
 let lastAnyChatAt = -Infinity;
 let lastAnyRadioAt = -Infinity;
 
-function bot(i: number): void {
+/** One connection of dev bot `i`. Every connection starts from fresh state; `policy` lives across them. */
+function bot(i: number, policy: ReconnectPolicy): void {
   const chatMemory = newBotChatMemory();
   const radioMemory = newTalkMemory<number>();
   const streaks = new DeathStreaks();
@@ -48,6 +53,7 @@ function bot(i: number): void {
   let map = -1;
   let snap: Extract<ServerMsg, { t: 'snap' }> | null = null;
   let driver: BotDriver | null = null;
+  let rejectCode: string | undefined;
   const setMatch = (match: MatchInfo) => {
     if (mode !== match.mode || map !== match.map) {
       snap = null;
@@ -81,6 +87,8 @@ function bot(i: number): void {
   ws.addEventListener('message', (e) => {
     const m: ServerMsg = JSON.parse(String(e.data));
     if (m.t === 'welcome') {
+      policy.welcomed();
+      console.log(`bot ${i} welcomed as ${m.id}`);
       ws.send(JSON.stringify({ t: 'ready' }));
       id = m.id;
       setMatch(m.match);
@@ -130,9 +138,11 @@ function bot(i: number): void {
         }
       }
     }
-    if (m.t === 'reject') console.log('rejected', m.reason);
+    if (m.t === 'reject') {
+      rejectCode = m.code;
+      console.log('rejected', m.reason);
+    }
   });
-  ws.addEventListener('close', (e) => console.log(`bot ${i} closed`, e.code, e.reason));
   const timer = setInterval(() => {
     if (ws.readyState !== WebSocket.OPEN || id < 0) return;
     t++;
@@ -182,7 +192,17 @@ function bot(i: number): void {
     }
     ws.send(JSON.stringify({ t: 'in', c: cmds }));
   }, TICK_MS * 2);
-  ws.addEventListener('close', () => clearInterval(timer));
+  ws.addEventListener('close', (e) => {
+    clearInterval(timer);
+    console.log(`bot ${i} closed`, e.code, e.reason);
+    const verdict = policy.closed(rejectCode);
+    if (!verdict.retry) {
+      console.log(`bot ${i} stopped: ${verdict.reason}`);
+      return;
+    }
+    console.log(`bot ${i} reconnecting in ${verdict.delayMs} ms`);
+    setTimeout(() => bot(i, policy), verdict.delayMs);
+  });
 }
 
-for (let i = 0; i < count; i++) setTimeout(() => bot(i), i * 300);
+for (let i = 0; i < count; i++) setTimeout(() => bot(i, createReconnectPolicy(reconnect)), i * 300);

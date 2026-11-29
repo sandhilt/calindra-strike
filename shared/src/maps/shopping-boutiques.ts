@@ -172,6 +172,127 @@ function displayScreen(r: Room, x: number, z: number, y: number, width: number, 
   r.box(x, z + 1.3, width - 2, 0.6, height - 2, y + 1, 'screen', tint);
 }
 
+/** Tints that tell the three parts of a Semsunga computer apart on the map, so a test can count them. */
+export const COMPUTER_TINTS = {
+  tower: 0x2d3038,
+  keyboard: 0xd9dde4,
+  mouse: 0xf0f0f0,
+} as const;
+
+/** Centre-to-centre distance of the three desks on a Semsunga table, and the table's centre line. */
+const COMPUTER_SLOT_SPACING = 28;
+const SEMSUNGA_TABLE_Z = 140;
+const SEMSUNGA_TABLE_TOP = 34;
+
+/** Each computer's screen colour and the accent of its power lights, so the three read as different machines. */
+interface ComputerSpec {
+  readonly screen: Hex;
+  readonly accent: Hex;
+}
+
+const SEMSUNGA_COMPUTERS: readonly ComputerSpec[] = [
+  { screen: 0xc3eeff, accent: 0x2ecc71 },
+  { screen: 0xd8d4ff, accent: 0x3b82f6 },
+  { screen: 0xb5edff, accent: 0xff7a1a },
+];
+
+/** Sizes in units. Z offsets are from the table centre line, toward the customer at +z. */
+const FACE_PROUD_UNITS = 0.4;
+const MONITOR_Z_OFFSET = -9;
+const MONITOR_DEPTH = 2;
+const MONITOR_WIDTH = 22;
+const CHIN_HEIGHT = 2.5;
+const BEZEL_HEIGHT = 15.5;
+const SCREEN_WIDTH = 20;
+const SCREEN_HEIGHT = 13.5;
+const FOOT_WIDTH = 9;
+const FOOT_DEPTH = 10;
+const FOOT_HEIGHT = 0.8;
+const NECK_WIDTH = 3;
+const NECK_HEIGHT = 5.7;
+const TOWER_Z_OFFSET = -21;
+const TOWER_WIDTH = 9;
+const TOWER_DEPTH = 10;
+const TOWER_HEIGHT = 26;
+const DRIVE_HEIGHT = 1.2;
+const DRIVE_WIDTH = 6;
+const LED_SIZE = 1.2;
+const VENT_WIDTH = 5;
+const VENT_HEIGHT = 0.5;
+const CABLE_WIDTH = 0.8;
+const CABLE_X_OFFSET = 4.9;
+const KEYBOARD_Z_OFFSET = 9;
+const KEYBOARD_X_OFFSET = -6;
+const KEYBOARD_WIDTH = 14;
+const KEYBOARD_DEPTH = 6;
+const KEYBOARD_HEIGHT = 1.2;
+const KEY_ROW_HEIGHT = 0.6;
+const KEY_ROW_DEPTH = 1.2;
+const KEY_ROW_WIDTH = 12;
+const PAD_X_OFFSET = 8;
+const PAD_WIDTH = 8;
+const PAD_DEPTH = 7;
+const PAD_HEIGHT = 0.4;
+const MOUSE_WIDTH = 3.2;
+const MOUSE_DEPTH = 5;
+const MOUSE_HEIGHT = 1.8;
+const TAG_X_OFFSET = -10;
+const TAG_Z_OFFSET = -25;
+const TAG_WIDTH = 6;
+const TAG_DEPTH = 0.6;
+const TAG_HEIGHT = 4;
+
+const BEZEL_TINT = 0x1b1d22;
+const SILVER_TINT = 0xc9ced6;
+const DRIVE_TINT = 0x0b0c0f;
+const VENT_TINT = 0x0b0c0f;
+const KEY_TINT = 0x3a3f4a;
+const PAD_TINT = 0x2b2f36;
+const TAG_TINT = 0xffe14d;
+
+/** One desk computer, standing at `x` on the table top: foot, neck, bezel with a silver chin, tower, cable, keyboard, mouse and price card. */
+function computer(r: Room, x: number, spec: ComputerSpec): void {
+  const top = SEMSUNGA_TABLE_TOP;
+  const z = SEMSUNGA_TABLE_Z;
+  const monitorZ = z + MONITOR_Z_OFFSET;
+  const monitorFront = monitorZ + MONITOR_DEPTH / 2;
+  const towerZ = z + TOWER_Z_OFFSET;
+  const towerFront = towerZ + TOWER_DEPTH / 2;
+
+  r.box(x, towerZ, TOWER_WIDTH, TOWER_DEPTH, TOWER_HEIGHT, top, 'charcoal', COMPUTER_TINTS.tower);
+  r.box(x, towerFront + FACE_PROUD_UNITS / 2, DRIVE_WIDTH, FACE_PROUD_UNITS, DRIVE_HEIGHT, top + 18, 'charcoal', DRIVE_TINT);
+  r.box(x + 3, towerFront + FACE_PROUD_UNITS / 2, LED_SIZE, FACE_PROUD_UNITS, LED_SIZE, top + 14, 'white', spec.accent);
+  for (const vent of [6, 9, 12]) {
+    r.box(x, towerFront + FACE_PROUD_UNITS / 2, VENT_WIDTH, FACE_PROUD_UNITS, VENT_HEIGHT, top + vent, 'charcoal', VENT_TINT);
+  }
+
+  r.box(x, monitorZ, FOOT_WIDTH, FOOT_DEPTH, FOOT_HEIGHT, top, 'metal');
+  r.box(x, monitorZ, NECK_WIDTH, NECK_WIDTH, NECK_HEIGHT, top + FOOT_HEIGHT, 'metal');
+  const chinY = top + NECK_HEIGHT + FOOT_HEIGHT - 0.5;
+  const bezelY = chinY + CHIN_HEIGHT;
+  r.box(x, monitorZ, MONITOR_WIDTH, MONITOR_DEPTH, CHIN_HEIGHT, chinY, 'white', SILVER_TINT);
+  r.box(x + MONITOR_WIDTH / 2 - 2, monitorFront + FACE_PROUD_UNITS / 2, LED_SIZE, FACE_PROUD_UNITS, LED_SIZE, chinY + 0.8, 'white', spec.accent);
+  r.box(x, monitorZ, MONITOR_WIDTH, MONITOR_DEPTH, BEZEL_HEIGHT, bezelY, 'charcoal', BEZEL_TINT);
+  r.box(x, monitorFront + FACE_PROUD_UNITS / 2, SCREEN_WIDTH, FACE_PROUD_UNITS, SCREEN_HEIGHT, bezelY, 'screen', spec.screen);
+
+  const cableFrom = towerFront;
+  const cableTo = monitorZ - MONITOR_DEPTH / 2;
+  r.box(x + CABLE_X_OFFSET, (cableFrom + cableTo) / 2, CABLE_WIDTH, cableTo - cableFrom, CABLE_WIDTH, top, 'charcoal', DRIVE_TINT);
+
+  const keyboardZ = z + KEYBOARD_Z_OFFSET;
+  const keyboardX = x + KEYBOARD_X_OFFSET;
+  r.box(keyboardX, keyboardZ, KEYBOARD_WIDTH, KEYBOARD_DEPTH, KEYBOARD_HEIGHT, top, 'white', COMPUTER_TINTS.keyboard);
+  for (const row of [-1.5, 0, 1.5]) {
+    r.box(keyboardX, keyboardZ + row, KEY_ROW_WIDTH, KEY_ROW_DEPTH, KEY_ROW_HEIGHT, top + KEYBOARD_HEIGHT, 'charcoal', KEY_TINT);
+  }
+
+  const padX = x + PAD_X_OFFSET;
+  r.box(padX, keyboardZ + 0.5, PAD_WIDTH, PAD_DEPTH, PAD_HEIGHT, top, 'charcoal', PAD_TINT);
+  r.box(padX, keyboardZ - 0.5, MOUSE_WIDTH, MOUSE_DEPTH, MOUSE_HEIGHT, top + PAD_HEIGHT, 'white', COMPUTER_TINTS.mouse);
+
+  r.box(x + TAG_X_OFFSET, z + TAG_Z_OFFSET, TAG_WIDTH, TAG_DEPTH, TAG_HEIGHT, top, 'white', TAG_TINT);
+}
+
 function samsong(r: Room, half: number): void {
   const tvSpacing = (2 * half - 24) / 5;
   for (const column of [-2, -1, 0, 1, 2]) {
@@ -186,12 +307,8 @@ function samsong(r: Room, half: number): void {
       displayScreen(r, -aisleDisplay + dx, z, 36, 8, 15, z === 125 ? 0xd8d4ff : 0xb5edff);
     }
   }
-  r.solid(aisleDisplay, 140, 94, 56, 34, 0, 'white', 0xf2f4f8);
-  for (const dx of [-28, 0, 28]) {
-    r.box(aisleDisplay + dx, 140, 18, 16, 2, 34, 'wood', 0xa8b1c2);
-    r.box(aisleDisplay + dx, 138, 5, 5, 8, 36, 'charcoal');
-    displayScreen(r, aisleDisplay + dx, 141, 40, 22, 15, 0xc3eeff);
-  }
+  r.solid(aisleDisplay, SEMSUNGA_TABLE_Z, 94, 56, SEMSUNGA_TABLE_TOP, 0, 'white', 0xf2f4f8);
+  SEMSUNGA_COMPUTERS.forEach((spec, i) => computer(r, aisleDisplay + (i - 1) * COMPUTER_SLOT_SPACING, spec));
   r.solid(-aisleDisplay, 210, 92, 28, 38, 0, 'desk', 0x1428a0);
   r.box(-aisleDisplay, 216, 83, 8, 2, 38, 'charcoal');
   for (const dx of [-28, 0, 28]) {

@@ -17,6 +17,8 @@ Changes made after the baseline, newest day first.
 
 - Bots on the Mirante no longer stall against a solid piece when the replanned path started on the food court floor under them: `NavGrid.nearest` takes a floor bound for grounded walkers, so a repath starts on the walker's own floor (`server/src/nav.ts`, `bot.ts`).
 
+- Seven Mirante boutiques that looked empty (Pandorga, L'Occitano, Calçados Pé Leve, Linha Fina, Papel & Cor, Multishop and iPera) now have look-only wall displays of goods on their side walls (`sideWallUnit` and `pinboard`, `shared/src/maps/shopping-boutiques.ts`, checked by `shared/test/mirante-boutique-stock.test.ts`). The displays are look only and add no solids, so the boutiques' collision and the protocol are unchanged.
+
 ### 2026-11-28
 
 - Escalator sides finish level with the floor railing. The drawn glass and dark handrail sink 16 units over the last 96 units of each escalator (tuning values), so they meet the upper floor's railing instead of standing 80 units over the landing. The step blockers keep their height, so up to 16 units of each blocker at the top stay invisible (`client/src/game/render/escalator-rail.ts`, drawn in `prop-models.ts`).

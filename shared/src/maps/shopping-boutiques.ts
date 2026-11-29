@@ -2,7 +2,7 @@ import { saleEasel, saleRibbon } from './shopping-scenery.ts';
 import { brandMat, STORE_BRANDS, type BoutiqueBrand } from './brands.ts';
 import type { MapBuilder } from './builder.ts';
 import { FACADE_Z, ROOF, DECK3, Z } from './shopping-levels.ts';
-import { Room } from './room.ts';
+import { Room, seeded } from './room.ts';
 import { wallShelves } from './shopping-stores.ts';
 import { placeStoreScreen } from './store-screens.ts';
 
@@ -71,6 +71,42 @@ function till(r: Room, x: number, width: number, tint: Hex): void {
 const SMALL_TILL = 70;
 const CHARMS = [0xe77aa6, 0xc0c4cc, 0xf2c200, 0x8a6fc0, 0xffffff, 0x4fb0c6];
 
+/** A side-wall display stands flush against the wall: a panel, then boards out into the room with goods on each. */
+const SIDE_PANEL_UNITS = 1;
+const SIDE_BOARD_DEPTH = 12;
+const SIDE_BOARD_THICK = 1.6;
+const SIDE_PITCH = 9;
+const SIDE_PANEL_TOP_UNITS = 40;
+
+/** Goods on a side-wall board, at (x, z) on the board's top at height y. `index` counts across all boards of the unit. */
+type SideItem = (r: Room, x: number, z: number, y: number, index: number) => void;
+
+/**
+ * A display on a side wall: a panel flush with the wall, a board for each height in `boards` standing out from it, and
+ * `item` on each board every `pitch` units along the wall between `z1` and `z2`. Look only: boards and goods are not solid.
+ */
+function sideWallUnit(r: Room, side: -1 | 1, half: number, z1: number, z2: number, boards: readonly number[], panel: Hex, item: SideItem, pitch = SIDE_PITCH): void {
+  const zc = (z1 + z2) / 2;
+  const xBoard = side * (half - SIDE_PANEL_UNITS - SIDE_BOARD_DEPTH / 2);
+  const bottom = boards[0] - 2;
+  const top = boards[boards.length - 1] + SIDE_PANEL_TOP_UNITS;
+  r.box(side * (half - SIDE_PANEL_UNITS / 2), zc, SIDE_PANEL_UNITS, z2 - z1, top - bottom, bottom, 'white', panel);
+  let index = 0;
+  for (const y of boards) {
+    r.box(xBoard, zc, SIDE_BOARD_DEPTH, z2 - z1, SIDE_BOARD_THICK, y, 'desk', panel);
+    for (let z = z1 + pitch / 2; z + pitch / 2 <= z2; z += pitch) item(r, xBoard, z, y + SIDE_BOARD_THICK, index++);
+  }
+}
+
+/** One box of goods per slot, its height and tint rolled from `heights` and `palette` by a seeded roll, so a seed always stocks the same shelf. */
+function goodsItem(palette: readonly Hex[], seed: number, heights: readonly number[] = [9, 12, 15]): SideItem {
+  const rnd = seeded(seed);
+  return (r, x, z, y) => {
+    const h = heights[Math.floor(rnd() * heights.length)];
+    r.box(x, z, 8, 7, h, y, 'white', palette[Math.floor(rnd() * palette.length)]);
+  };
+}
+
 function pandorga(r: Room, half: number): void {
   const spacing = half / 2;
   r.box(0, 12, 2 * half - 16, 16, 3, 74, 'wood', 0xc0c4cc);
@@ -90,6 +126,7 @@ function pandorga(r: Room, half: number): void {
       r.box(trayX + dx, z, 3, 3, 2, 41, 'glass', CHARMS[(dx + 12) / 12]);
     }
   }
+  for (const side of [-1, 1] as const) sideWallUnit(r, side, half, 60, 104, [40, 70], 0xf4eef1, goodsItem(CHARMS, 81 + side));
   r.box(0, 190, 2 * half - 20, 60, 0.8, 0, 'carpet', 0xe9c8d6);
 }
 
@@ -108,6 +145,7 @@ function loccitano(r: Room, half: number): void {
     r.box(tableX + dx, 145, 3, 3, 12, 38, 'plant', 0x6b8f4a);
     r.box(tableX + dx, 145, 6, 5, 7, 46, 'white', 0x8a6fc0);
   }
+  for (const side of [-1, 1] as const) sideWallUnit(r, side, half, 60, 130, [40, 70, 100], 0xf1e6c4, goodsItem(PROVENCE, 95 + side));
 }
 
 const SHOES = [0xf4e3b0, 0x1f3d2b, 0xd7263d, 0xf5f5f5, 0x6b4a32, 0x1b1b1b];
@@ -133,6 +171,11 @@ function shoeWall(r: Room, x: number, width: number, levels: readonly number[]):
 
 const PE_LEVE_TRIM = 0x1f3d2b;
 
+/** A shoe on a side-wall board, its pair beside it: the tint changes every two shoes. */
+const shoeItem: SideItem = (r, x, z, y, index) => shoe(r, x, z, y, SHOES[Math.floor(index / 2) % SHOES.length]);
+/** A shoe is 20 units long; the pitch leaves a gap between two shoes on a board. */
+const SHOE_PITCH = 22;
+
 function peLeve(r: Room, half: number): void {
   // The shelves start above a standing cashier's head, which is 84 units high. The backing panel is the shop's trim, and
   // the grille hangs above the top shelf (see the boutique's `vent`).
@@ -142,6 +185,7 @@ function peLeve(r: Room, half: number): void {
   const benchX = half - 34;
   r.solid(benchX, 172, 50, 90, 16, 0, 'wood', 0xb98a58);
   r.box(benchX, 172, 52, 92, 5, 16, 'sofa', 0x1f3d2b);
+  for (const side of [-1, 1] as const) sideWallUnit(r, side, half, 36, 100, [40, 70, 100], 0xdbe5dd, shoeItem, SHOE_PITCH);
   r.box(0, 190, 2 * half - 20, 60, 0.8, 0, 'carpet', 0xd9e6dc);
 }
 
@@ -572,7 +616,26 @@ function brincoCenter(r: Room, half: number): void {
   r.box(displayX + 25, 177, 3, 3, 5, 42, 'charcoal');
 }
 
-function stationery(r: Room, half: number, trim: Hex, colors: readonly Hex[]): void {
+/** A pinned note is 0.6 thick and sinks 0.3 into its cork, so it touches the board with no gap and no coplanar faces. */
+const NOTE_UNITS = 0.6;
+const NOTE_SINK_UNITS = 0.3;
+
+/** A cork pinboard on a side wall with notes pinned to it in a loose grid, about seven slots in ten. */
+function pinboard(r: Room, side: -1 | 1, half: number, z1: number, z2: number, y1: number, y2: number, notes: readonly Hex[], seed: number): void {
+  const rnd = seeded(seed);
+  const cork = 0xd9b382;
+  r.box(side * (half - SIDE_PANEL_UNITS / 2), (z1 + z2) / 2, SIDE_PANEL_UNITS, z2 - z1, y2 - y1, y1, 'white', cork);
+  const noteX = side * (half - SIDE_PANEL_UNITS - (NOTE_UNITS - NOTE_SINK_UNITS) / 2);
+  let index = 0;
+  for (let z = z1 + 8; z + 6 <= z2; z += 13) {
+    for (let y = y1 + 8; y + 6 <= y2; y += 15) {
+      if (rnd() < 0.7) r.box(noteX, z, NOTE_UNITS + NOTE_SINK_UNITS, 9, 9, y, 'white', notes[index++ % notes.length]);
+    }
+  }
+}
+
+/** Stationery: back shelves, a till, a low table of paper goods by the right wall, and a pinboard or a notebook unit on each wall. */
+function stationery(r: Room, half: number, trim: Hex, colors: readonly Hex[], pinboardOnLeft: boolean): void {
   wallShelves(r, 0, 10, 2 * half - 12, 14, 2, colors, 102, 0xf4efe4);
   till(r, 0, SMALL_TILL, trim);
   const shelfX = half - 20;
@@ -580,6 +643,9 @@ function stationery(r: Room, half: number, trim: Hex, colors: readonly Hex[]): v
   colors.forEach((color, index) => {
     r.box(shelfX, 154 + index * 12, 20, 10, 5 + index, 34, 'white', color);
   });
+  if (pinboardOnLeft) pinboard(r, -1, half, 60, 130, 40, 110, colors, 105);
+  else sideWallUnit(r, -1, half, 60, 130, [40, 70, 100], 0xf4efe4, goodsItem(colors, 103, [14, 17]));
+  sideWallUnit(r, 1, half, 60, 130, [40, 70, 100], 0xf4efe4, goodsItem(colors, 104, [14, 17]));
 }
 
 /** The gift colours on each design shop's shelves, table and stands (boxed gadgets, mugs, cushions and plush toys), and the tint of its display table. */
@@ -677,10 +743,16 @@ function ipera(r: Room, half: number): void {
   laptop(r, -table, 166, 30);
   tablet(r, table, 128, 30);
   for (const x of [-half + 22, half - 22]) watchStand(r, x, 110, 0);
+  // Phone boxes on the side walls, and a row of lit screens above the back wall's own screen and the grille.
+  for (const side of [-1, 1] as const) sideWallUnit(r, side, half, 40, 100, [40, 70, 100], 0xf2f3f5, goodsItem(PHONE_BOXES, 79 + side, [9, 12]));
+  // Centred on the back wall's front face, so each screen sinks 0.6 into the wall and shows no gap.
+  for (const x of [-112, -84, -56, 56, 84, 112]) r.box(x, BACK_WALL_DEPTH, 16, 1.2, 12, 118, 'screen', SCREEN_BLUE);
 }
 
 const MULTISHOP_RED = 0xd71f26;
 const MULTISHOP_WHITE = 0xffffff;
+/** The boxes on Multishop's shelves: red and white appliances, black and steel ones. */
+const MULTISHOP_GOODS = [MULTISHOP_RED, MULTISHOP_WHITE, 0x1b1b1b, 0xc0c4cc] as const;
 
 /** A small kitchen appliance: a white air fryer with a red lid and a window in the basket. */
 function airFryer(r: Room, x: number, z: number, y: number): void {
@@ -736,6 +808,12 @@ function multishop(r: Room, half: number): void {
   vacuum(r, table, 100);
   demoTv(r, -1, 180, 110, half);
   demoTv(r, 1, 120, 110, half);
+  // Appliances on both side walls, in front of the demonstration TVs, and a row of boxes on the upper back wall.
+  for (const side of [-1, 1] as const) sideWallUnit(r, side, half, 28, 92, [40, 70, 100], 0xfbfbfb, goodsItem(MULTISHOP_GOODS, 73 + side));
+  for (const [x1, x2] of [[-120, -26], [26, 120]] as const) {
+    r.box((x1 + x2) / 2, 9, x2 - x1, 10, 2, 128, 'desk', 0xfbfbfb);
+    for (let x = x1 + 8; x + 4 <= x2; x += 12) r.box(x, 9, 9, 8, 12, 130, 'white', MULTISHOP_GOODS[Math.floor((x - x1) / 12) % MULTISHOP_GOODS.length]);
+  }
 }
 
 const BOUTIQUES: Record<BoutiqueBrand, Boutique> = {
@@ -747,11 +825,11 @@ const BOUTIQUES: Record<BoutiqueBrand, Boutique> = {
   'ray-bao': { paint: 0xf7f4f1, trim: 0xd71f26, floor: 0xe7e1da, browseX: 0, dress: rayBao },
   'linha-fina': {
     paint: 0xf2eee4, trim: 0x30544e, floor: 0xe4e0d4, browseX: 0,
-    dress: (r, half) => stationery(r, half, 0x30544e, [0x30544e, 0xd1a465, 0xb45d53, 0xe4e0d4]),
+    dress: (r, half) => stationery(r, half, 0x30544e, [0x30544e, 0xd1a465, 0xb45d53, 0xe4e0d4], true),
   },
   'papel-e-cor': {
     paint: 0xf6efe4, trim: 0x7b3d54, floor: 0xf0dfcf, browseX: 0,
-    dress: (r, half) => stationery(r, half, 0x7b3d54, [0x7b3d54, 0xedb454, 0x448da3, 0xe58f79]),
+    dress: (r, half) => stationery(r, half, 0x7b3d54, [0x7b3d54, 0xedb454, 0x448da3, 0xe58f79], false),
   },
   sentauro: { paint: 0xefefef, trim: 0xe4002b, floor: 0xcfcfcf, browseX: 0, dress: sentauro },
   'brinco-center': { paint: 0xfff8d9, trim: 0x1f6fd1, floor: 0xf2c200, browseX: 0, dress: brincoCenter },

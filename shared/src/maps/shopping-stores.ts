@@ -282,35 +282,90 @@ const HOUSEHOLD = [0xe60014, 0xf2c200, 0x1f6fd1, 0x2f9e44, 0xffffff, 0xdcdcdc, 0
 const GONDOLA_HEIGHT = 90;
 const GONDOLA_GOODS_REACH = 4;
 
-/** Goods on shelf lips along one face of a gondola; `jars` swaps every other box for a lidded jar. */
-function gondolaFace(r: Room, x: number, faceZ: number, width: number, palette: readonly Hex[], rnd: () => number, jars: boolean): void {
-  const levels = 3;
-  const gap = (GONDOLA_HEIGHT - 8) / levels;
-  for (let l = 0; l < levels; l++) {
-    const y = 8 + l * gap;
+const SHELF_LEVELS = 3;
+
+/** Goods on one face of a gondola, at the face's z across the gondola width, with the gondola's seeded random source. */
+type GondolaGoods = (r: Room, x: number, faceZ: number, width: number, rnd: () => number) => void;
+
+/** Height of a shelf lip, one per level, from the floor up to the cap. */
+function shelfY(level: number): number {
+  return 8 + level * ((GONDOLA_HEIGHT - 8) / SHELF_LEVELS);
+}
+
+/** Shelf-lip goods in one palette; `jars` swaps every other box for a lidded jar. */
+function paletteGoods(palette: readonly Hex[], jars: boolean): GondolaGoods {
+  return (r, x, faceZ, width, rnd) => {
+    for (let l = 0; l < SHELF_LEVELS; l++) {
+      const y = shelfY(l);
+      r.box(x, faceZ, width - 2, 2 * GONDOLA_GOODS_REACH - 1, 1.6, y, 'white', AMERICAS_RED);
+      for (let i = 0; i < Math.floor((width - 6) / 9); i++) {
+        const gx = x - width / 2 + 7 + i * 9;
+        const color = palette[Math.floor(rnd() * palette.length)];
+        const h = 7 + Math.floor(rnd() * 3) * 3;
+        if (jars && (i + l) % 2 === 0) {
+          r.box(gx, faceZ, 6, 6, 11, y + 1.6, 'white', color);
+          r.box(gx, faceZ, 6.6, 6.6, 2, y + 12.6, 'white', AMERICAS_RED);
+        } else {
+          r.box(gx, faceZ, 7.6, 2 * GONDOLA_GOODS_REACH - 2, Math.min(h, shelfY(1) - shelfY(0) - 4), y + 1.6, 'white', color);
+        }
+      }
+    }
+  };
+}
+
+const KITKAT_RED = 0xd50f25;
+const KITKAT_BROWN = 0x5a2e1a;
+const KITKAT_WHITE = 0xf4efe6;
+const KITKAT_PACK_HEIGHT = 10;
+/** Share of packs left open to show the fingers (tuning value). */
+const KITKAT_OPEN_CHANCE = 0.25;
+const KITKAT_FINGERS = 4;
+const KITKAT_FINGER_WIDTH = 5.4;
+const KITKAT_FINGER_HEIGHT = 14;
+/** Cap display: a red wrapper half and a half of four bare fingers, standing on the cap. */
+const KITKAT_DISPLAY_WIDTH = 48;
+const KITKAT_DISPLAY_HEIGHT = 14;
+const KITKAT_DISPLAY_DEPTH = 4;
+
+/** KitKat bars on one shelf face: flat red packs with a white band, neat rows, a few opened to show the fingers. */
+function kitKatGoods(r: Room, x: number, faceZ: number, width: number, rnd: () => number): void {
+  for (let l = 0; l < SHELF_LEVELS; l++) {
+    const y = shelfY(l);
     r.box(x, faceZ, width - 2, 2 * GONDOLA_GOODS_REACH - 1, 1.6, y, 'white', AMERICAS_RED);
     for (let i = 0; i < Math.floor((width - 6) / 9); i++) {
       const gx = x - width / 2 + 7 + i * 9;
-      const color = palette[Math.floor(rnd() * palette.length)];
-      const h = 7 + Math.floor(rnd() * 3) * 3;
-      if (jars && (i + l) % 2 === 0) {
-        r.box(gx, faceZ, 6, 6, 11, y + 1.6, 'white', color);
-        r.box(gx, faceZ, 6.6, 6.6, 2, y + 12.6, 'white', AMERICAS_RED);
+      if (rnd() < KITKAT_OPEN_CHANCE) {
+        r.box(gx, faceZ, 7.6, 6, 2, y + 1.6, 'white', KITKAT_RED);
+        for (let k = 0; k < KITKAT_FINGERS; k++) {
+          r.box(gx - 2.85 + k * 1.9, faceZ, 1.6, 4, KITKAT_FINGER_HEIGHT, y + 3.6, 'white', KITKAT_BROWN);
+        }
       } else {
-        r.box(gx, faceZ, 7.6, 2 * GONDOLA_GOODS_REACH - 2, Math.min(h, gap - 4), y + 1.6, 'white', color);
+        r.box(gx, faceZ, 7.6, 6, KITKAT_PACK_HEIGHT, y + 1.6, 'white', KITKAT_RED);
+        r.box(gx, faceZ, 7.8, 6.2, 1.2, y + 1.6 + KITKAT_PACK_HEIGHT / 2 - 0.6, 'white', KITKAT_WHITE);
       }
     }
   }
 }
 
-/** A free-standing double-sided gondola: a white solid core, red ends and cap, goods stacked on both faces. */
-function gondola(r: Room, x: number, z: number, width: number, depth: number, palette: readonly Hex[], seed: number, jars: boolean): void {
+/** The oversized KitKat on a gondola cap: a wrapper half, then four bare fingers, readable from the aisle. */
+function kitKatDisplay(r: Room, x: number, z: number, y: number): void {
+  const half = KITKAT_DISPLAY_WIDTH / 2;
+  const left = x - half;
+  r.box(left + half / 2, z, half, KITKAT_DISPLAY_DEPTH, KITKAT_DISPLAY_HEIGHT, y, 'white', KITKAT_RED);
+  r.box(left + half / 2 + 4, z, 2, KITKAT_DISPLAY_DEPTH + 0.4, KITKAT_DISPLAY_HEIGHT, y, 'white', KITKAT_WHITE);
+  for (let i = 0; i < KITKAT_FINGERS; i++) {
+    r.box(left + half + (i + 0.5) * (half / KITKAT_FINGERS), z, KITKAT_FINGER_WIDTH, KITKAT_DISPLAY_DEPTH, KITKAT_DISPLAY_HEIGHT, y, 'white', KITKAT_BROWN);
+  }
+}
+
+/** A free-standing double-sided gondola: a white solid core, red ends and cap, goods on both faces. */
+function gondola(r: Room, x: number, z: number, width: number, depth: number, goods: GondolaGoods, seed: number): void {
   const rnd = seeded(seed);
   r.solid(x, z, width, depth - 2 * GONDOLA_GOODS_REACH, GONDOLA_HEIGHT, 0, 'white', AMERICAS_WHITE);
   r.box(x, z, width, depth - 2 * GONDOLA_GOODS_REACH + 2, 1.4, GONDOLA_HEIGHT, 'white', AMERICAS_RED);
   for (const side of [-1, 1]) {
     r.box(x + side * (width / 2 + 1.5), z, 3, depth, GONDOLA_HEIGHT + 3, 0, 'white', AMERICAS_WHITE);
-    gondolaFace(r, x, z + side * (depth / 2 - GONDOLA_GOODS_REACH), width, palette, rnd, jars);
+    goods(r, x, z + side * (depth / 2 - GONDOLA_GOODS_REACH), width, rnd);
   }
 }
 
@@ -429,7 +484,13 @@ function americas(r: Room): void {
   checkoutCandy(r, 40, 62);
   lollipopStand(r, -108, 62);
 
-  for (const z of CANDY_ROWS) gondola(r, CANDY_X, z, CANDY_LENGTH, 20, SWEETS, 52 + z, true);
+  const candyRows = [
+    [CANDY_ROWS[0], paletteGoods(SWEETS, true)],
+    [CANDY_ROWS[1], kitKatGoods],
+    [CANDY_ROWS[2], paletteGoods(SWEETS, true)],
+  ] as const;
+  for (const [z, goods] of candyRows) gondola(r, CANDY_X, z, CANDY_LENGTH, 20, goods, 52 + z);
+  kitKatDisplay(r, CANDY_X, CANDY_ROWS[1], GONDOLA_HEIGHT + 1.4);
   [122, 150, 198, 226, 254].forEach((z, i) => sweetBin(r, 329, z, 60 + i));
   bunting(r, 135, CANDY_X - CANDY_LENGTH / 2, CANDY_X + CANDY_LENGTH / 2, 150);
 
@@ -442,7 +503,7 @@ function americas(r: Room): void {
   });
   [50, 130, 210].forEach((z) => wallAirConditioner(r, -(STORE_HALF_WIDTH - 2.5), -1, z, 96));
   [-300, -255, -210, -165].forEach((x, i) => pedestalFan(r, x, 170, i % 2 ? 0xf2f2f2 : AMERICAS_RED));
-  gondola(r, -215, 235, 190, 20, HOUSEHOLD, 54, false);
+  gondola(r, -215, 235, 190, 20, paletteGoods(HOUSEHOLD, false), 54);
 
   r.rack(316, 48, 'left', 80, [AMERICAS_RED, 0xffffff, 0x222222, 0x1f6fd1]);
   r.rack(160, 40, 'front', 70, [0xffffff, AMERICAS_RED, 0xf2c200]);
@@ -528,7 +589,7 @@ function pharmacy(r: Room, p: Pharmacy, seed: number): void {
   shell(r, { floor: 'tile', floorTint: 0xf1f4f2, wall: p.wall, trim: p.trim });
   wallShelves(r, 0, 8, 320, 14, 4, PILLS, seed, 0xf5f7f6);
   counter(r, p.trim, 0xf5f5f5);
-  for (const z of CANDY_ROWS) gondola(r, CANDY_X, z, CANDY_LENGTH, 20, PILLS, seed + z, false);
+  for (const z of CANDY_ROWS) gondola(r, CANDY_X, z, CANDY_LENGTH, 20, paletteGoods(PILLS, false), seed + z);
   r.box(-(STORE_HALF_WIDTH - 2.5), 150, 1.5, 14, 44, 100, 'white', p.cross);
   r.box(-(STORE_HALF_WIDTH - 2.5), 150, 1.5, 44, 14, 115, 'white', p.cross);
   r.box(0, 30, 2 * STORE_HALF_WIDTH - 8, 1, 6, 118, 'white', p.cross);

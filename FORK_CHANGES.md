@@ -49,6 +49,8 @@ Changes made after the baseline, newest day first.
 
 - The Amerikanas store is renamed **Américas** (brand id `americas`, sign in `store-signs.ts`).
 
+- Américas sells KitKat: bars on its candy gondola, some opened to show the fingers, and an oversized one on the cap (`shopping-stores.ts`).
+
 - Dev bots reconnect after a server restart or drop. `BOT_RECONNECT` (default `1`) waits 1 s, then 2 s, up to 5 s between tries, and a protocol mismatch or a join code still stops a bot (`tools/bot-reconnect.ts`).
 
 - CTF: each backpack rests on a waist-high stand at its base. The owner's warnings are a column of alerts under the top bar (`flagAlerts` in `flags.ts`): carrying the enemy backpack, their backpack stolen, or their backpack on the ground. They replace the old carrying banner.

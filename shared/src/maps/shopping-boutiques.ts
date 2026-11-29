@@ -43,6 +43,8 @@ interface Boutique {
   /** Where along the shop's width bots browse: in the open aisle, clear of the fixtures. */
   browseX: number;
   dress(r: Room, half: number): void;
+  /** Height of the grille's centre and its height, where the shop's shelves leave room for it. */
+  vent?: { readonly y: number; readonly height: number };
 }
 
 /** The cashier's cubby: the space between the back wall and the till, closed on both sides so only the cashier stands in it. */
@@ -128,9 +130,13 @@ function shoeWall(r: Room, x: number, width: number, levels: readonly number[]):
   }
 }
 
+const PE_LEVE_TRIM = 0x1f3d2b;
+
 function peLeve(r: Room, half: number): void {
-  // The shelves start above a standing cashier's head, which is 84 units high.
-  shoeWall(r, 0, 2 * half - 20, [90, 116, 142]);
+  // The shelves start above a standing cashier's head, which is 84 units high. The backing panel is the shop's trim, and
+  // the grille hangs above the top shelf (see the boutique's `vent`).
+  r.box(0, BACK_WALL_DEPTH + 0.75, 2 * half - 20, 1.5, 66, 80, 'white', PE_LEVE_TRIM);
+  shoeWall(r, 0, 2 * half - 20, [86, 108, 130]);
   till(r, 0, 100, 0x1f3d2b);
   const benchX = half - 34;
   r.solid(benchX, 172, 50, 90, 16, 0, 'wood', 0xb98a58);
@@ -734,7 +740,7 @@ function multishop(r: Room, half: number): void {
 const BOUTIQUES: Record<BoutiqueBrand, Boutique> = {
   pandorga: { paint: 0xfaf3f6, trim: 0xe77aa6, floor: 0xf4eef1, browseX: 20, dress: pandorga },
   loccitano: { paint: 0xf6e9bd, trim: 0x1c3a6b, floor: 0xe7d6a2, browseX: 0, dress: loccitano },
-  'pe-leve': { paint: 0xeef4ef, trim: 0x1f3d2b, floor: 0xdbe5dd, browseX: 0, dress: peLeve },
+  'pe-leve': { paint: 0xeef4ef, trim: PE_LEVE_TRIM, floor: 0xdbe5dd, browseX: 0, dress: peLeve, vent: { y: 158, height: 24 } },
   essencia: { paint: 0xf8eff4, trim: 0x7a2f5a, floor: 0xeedbe5, browseX: 0, dress: essencia },
   samsong: { paint: 0xeef1f8, trim: 0x1428a0, floor: 0xdfe3ec, browseX: 0, dress: samsong },
   'ray-bao': { paint: 0xf7f4f1, trim: 0xd71f26, floor: 0xe7e1da, browseX: 0, dress: rayBao },
@@ -753,6 +759,9 @@ const BOUTIQUES: Record<BoutiqueBrand, Boutique> = {
   multishop: { paint: 0xfbf7f7, trim: MULTISHOP_RED, floor: 0xe9e4e4, browseX: 0, dress: multishop },
   ipera: { paint: 0xf7f8fa, trim: ALUMINIUM, floor: 0xe8e4dc, browseX: 0, dress: ipera },
 };
+
+/** The grille over the back wall unless a shop's shelves need its room, as `Boutique.vent` says. */
+const DEFAULT_VENT = { y: 152, height: 30 } as const;
 
 /** Shell of the room: paint, floor, baseboard, a lamp and a ceiling slab that hides the roof gap. */
 function shell(r: Room, half: number, spec: Boutique): void {
@@ -796,7 +805,8 @@ export function boutiqueShop(b: MapBuilder, brand: BoutiqueBrand, x1: number, x2
   shell(r, half, spec);
   spec.dress(r, half);
   r.staff(0, CASHIER_Z, 'front', 'cashier', brand);
-  r.vent(0, 152, BACK_WALL_DEPTH, 'front');
+  const vent = spec.vent ?? DEFAULT_VENT;
+  r.vent(0, vent.y, BACK_WALL_DEPTH, 'front', 44, vent.height);
   facade(b, x1, x2, brand, spec);
   saleEasel(b, brand, x2 - 24, DECK3);
   saleRibbon(b, brand, cx, DECK3 + DOORWAY_HEIGHT + 5, FACADE_Z + 12, 72);

@@ -47,6 +47,8 @@ export type FoodBrand = BrandsOfKind<'food'>;
 export type ShopBrand = BrandsOfKind<'shop'>;
 export type BoutiqueBrand = BrandsOfKind<'boutique'>;
 export type FloorBrand = BrandsOfKind<'floor'>;
+/** A store with a digital screen of its own: every food, ground floor and Mirante shop. Floor signs have none. */
+export type StoreScreenBrand = FoodBrand | ShopBrand | BoutiqueBrand;
 export type BrandMat = `brand:${StoreBrand}`;
 
 export function brandMat(brand: StoreBrand): BrandMat {

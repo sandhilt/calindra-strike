@@ -1,6 +1,7 @@
 import type { ShopBrand } from './brands.ts';
 import { outfit, Room, seeded } from './room.ts';
 import type { StaffRole } from './staff.ts';
+import { placeStoreScreen } from './store-screens.ts';
 
 /** A store is 688 wide between its partitions, 272 deep, and 176 under the food court floor. */
 export const STORE_HALF_WIDTH = 344;
@@ -680,6 +681,7 @@ const SIDE_MIRROR_Y = 8;
 export function dressStore(r: Room, brand: ShopBrand): void {
   STORES[brand](r);
   tillCrew(r, brand, ACCENT[brand]);
+  placeStoreScreen(r, brand);
   if (CLOTHING.has(brand)) {
     r.mirror(-SIDE_MIRROR_X, SIDE_MIRROR_Z, SIDE_MIRROR_Y, SIDE_MIRROR_WIDTH, SIDE_MIRROR_HEIGHT, 'left');
     r.mirror(SIDE_MIRROR_X, SIDE_MIRROR_Z, SIDE_MIRROR_Y, SIDE_MIRROR_WIDTH, SIDE_MIRROR_HEIGHT, 'right');

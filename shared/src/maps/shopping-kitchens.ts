@@ -2,6 +2,7 @@ import type { FoodBrand } from './brands.ts';
 import type { Box } from './types.ts';
 import { Room } from './room.ts';
 import { DECK, FOOD_CEILING } from './shopping-levels.ts';
+import { placeStoreScreen } from './store-screens.ts';
 
 /** Stainless steel, scrubbed tile and dark cooking surfaces; tints on the mats the map already has. */
 const STEEL = 0xaab1ba;
@@ -203,13 +204,6 @@ function drinks(r: Room, x: number, color: Hex): void {
   r.box(x, 20, 16, 6, 3, 18, 'charcoal', IRON);
 }
 
-function menuBoards(r: Room, x1: number, x2: number): void {
-  for (const x of [x1, x2]) {
-    r.box(x, 3, 40, 1.6, 26, 50, 'charcoal', IRON);
-    r.box(x, 4, 36, 0.6, 22, 52, 'screen');
-  }
-}
-
 /**
  * The two staff aisles: strips at both ends of every kitchen, from the platform's front edge to the serving window, where the
  * platform is cut away. The server stands in the left one at the window and the cook in the right one, both on the food court
@@ -316,7 +310,6 @@ function fastKitchen(r: Room, spec: FastSpec, brand: FoodBrand): void {
   prepTable(r, 40, 80, 62);
   prepTable(r, -60, 70, 70);
   shelf(r, -70, 56, 60, [spec.accent, 0xfff4d6, spec.accent, 0xfff4d6, spec.accent]);
-  menuBoards(r, -112, 112);
   spec.extras(r);
   kitchenStaff(r, brand);
 }
@@ -474,7 +467,6 @@ function grillKitchen(r: Room, spec: GrillSpec, brand: FoodBrand): void {
   prepTable(r, 24, 90, 66);
   hood(r, -20, 118);
   shelf(r, 88, 56, 60, [0xf2e4c4, spec.accent, 0xf2e4c4, spec.accent]);
-  menuBoards(r, -112, 112);
   spec.extras(r);
   kitchenStaff(r, brand);
 }
@@ -578,6 +570,7 @@ export function buildKitchen(r: Room, brand: FoodBrand): void {
   const kitchen = KITCHENS[brand];
   if (kitchen.kind === 'fast') fastKitchen(r, kitchen.spec, brand);
   else grillKitchen(r, kitchen.spec, brand);
+  placeStoreScreen(r, brand);
 }
 
 /** Counter front colour of a food court kitchen: the brand's accent. */

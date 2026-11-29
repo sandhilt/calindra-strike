@@ -3,7 +3,7 @@ import type { BombPoint } from '../defuse.ts';
 import type { Lift } from '../lift.ts';
 import type { SupplyPoint } from '../supply.ts';
 import type { Vec3 } from '../math.ts';
-import type { BrandMat, FoodBrand } from './brands.ts';
+import type { BrandMat, FoodBrand, StoreScreenBrand } from './brands.ts';
 import type { StaffRole, StaffUniform } from './staff.ts';
 import type { StationId } from './stations.ts';
 
@@ -82,6 +82,9 @@ export interface LiftStopDoor {
  * The client keeps one builder per kind (`PROP_BUILDERS`), so a new kind fails the typecheck until it is drawn.
  */
 export type MapProp =
+  | { kind: 'saleEasel'; x: number; y: number; z: number; yaw: number; percent: number }
+  | { kind: 'saleRibbon'; x: number; y: number; z: number; yaw: number; width: number; height: number; brand: SaleBrand }
+  | { kind: 'recycleBin'; x: number; y: number; z: number; yaw: number }
   | { kind: 'speaker'; x: number; y: number; z: number; yaw: number; station: StationId }
   | { kind: 'ceilingFan'; x: number; y: number; z: number; radius: number }
   | { kind: 'santa'; x: number; y: number; z: number; yaw: number; pose: 'standing' | 'seated' }
@@ -89,9 +92,6 @@ export type MapProp =
   /** A snowman standing on (x, y, z), facing local -z, about 80 units tall at `scale` 1. Look only, never solid. */
   | { kind: 'snowman'; x: number; y: number; z: number; yaw: number; scale: number }
   | { kind: 'mannequin'; x: number; y: number; z: number; yaw: number; outfit: Outfit }
-  | { kind: 'saleEasel'; x: number; y: number; z: number; yaw: number; percent: number }
-  | { kind: 'saleRibbon'; x: number; y: number; z: number; yaw: number; width: number; height: number; brand: SaleBrand }
-  | { kind: 'recycleBin'; x: number; y: number; z: number; yaw: number }
   /** A store employee behind a till or inside a kitchen: a mannequin in a uniform. Scenery only, never a player, bot or target. */
   | { kind: 'staff'; x: number; y: number; z: number; yaw: number; role: StaffRole; uniform: StaffUniform }
   | { kind: 'clothesRack'; x: number; y: number; z: number; yaw: number; length: number; palette: readonly number[] }
@@ -108,6 +108,8 @@ export type MapProp =
   | { kind: 'cook'; x: number; y: number; z: number; voice: CookVoice }
   /** A digital ad screen centred on (x, y, z), `width` by `height` units, facing local -z, that slides through a loop of store ads. Look only: the body behind it is a Box. */
   | { kind: 'adScreen'; x: number; y: number; z: number; yaw: number; width: number; height: number }
+  /** A store's own digital screen (menu or promotion), centred on (x, y, z) and facing local -z. Look only: its bezel is a Box. */
+  | { kind: 'storeScreen'; x: number; y: number; z: number; yaw: number; width: number; height: number; brand: StoreScreenBrand }
   /**
    * The glass cab and frame of a lift shaft, centred on its footprint. The cabs follow whoever rides (the field is `MapDef.lifts`).
    * `festive` dresses the inside of the cab for Christmas: garlands, wreaths and gifts that ride with it. Look only.

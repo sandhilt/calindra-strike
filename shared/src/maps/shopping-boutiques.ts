@@ -4,6 +4,7 @@ import type { MapBuilder } from './builder.ts';
 import { FACADE_Z, ROOF, DECK3, Z } from './shopping-levels.ts';
 import { Room } from './room.ts';
 import { wallShelves } from './shopping-stores.ts';
+import { placeStoreScreen } from './store-screens.ts';
 
 /**
  * The boutiques along the back wall of the Mirante: open storefronts like the pharmacy, smaller than a ground floor
@@ -807,6 +808,7 @@ export function boutiqueShop(b: MapBuilder, brand: BoutiqueBrand, x1: number, x2
   r.staff(0, CASHIER_Z, 'front', 'cashier', brand);
   const vent = spec.vent ?? DEFAULT_VENT;
   r.vent(0, vent.y, BACK_WALL_DEPTH, 'front', 44, vent.height);
+  placeStoreScreen(r, brand);
   facade(b, x1, x2, brand, spec);
   saleEasel(b, brand, x2 - 24, DECK3);
   saleRibbon(b, brand, cx, DECK3 + DOORWAY_HEIGHT + 5, FACADE_Z + 12, 72);

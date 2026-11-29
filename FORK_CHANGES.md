@@ -65,6 +65,8 @@ Changes made after the baseline, newest day first.
 
 - Two new Mirante boutiques: Multishop on the north half (a red and white gadget store) and iPera on the south half (a white minimalist phone store). The three large slots of each half are 304 units wide (`LARGE_PARTITIONS` in `shopping-top.ts`).
 
+- Every store has a digital screen. Food court kitchens show a priced menu, checked from the counter, and every other store a promotion. The content is in `shared/src/maps/store-screens.ts` and the screens are drawn from one shared atlas (`storeScreen` prop, `store-screen-art.ts`).
+
 - Coloured lights glow in their own tint through the `glow` material (`client/src/game/render/glow.ts`): Rudolph's nose and the baubles. The `lamp` material stays warm white and ignores its tint.
 
 - Rudolph and Dasher are the two reindeer of the sleigh (`SLEIGH_TEAM` in `shopping-natal.ts`). Rudolph has the only glowing red nose.

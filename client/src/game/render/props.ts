@@ -1,4 +1,4 @@
-import { LIFT_DOOR_CLOSE_TICKS, LIFT_DOOR_HEIGHT_UNITS, liftCab, type Lift, type MapProp, type Mat, type PropKind, type StationId, type StoreBrand, staffOutfit } from '@calindra-strike/shared';
+import { LIFT_DOOR_CLOSE_TICKS, LIFT_DOOR_HEIGHT_UNITS, liftCab, STORE_SCREEN_CONTENT, type Lift, type MapProp, type Mat, type PropKind, type StationId, type StoreBrand, staffOutfit } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -35,6 +35,7 @@ import { addCabDecor, addSnowman } from './christmas.ts';
 import { addSanta } from './santa.ts';
 import type { QualityProfile } from './quality.ts';
 import { signCanvas } from './store-signs.ts';
+import { storeScreenAtlas } from './store-screen-art.ts';
 import { buildRecycleBins, buildSaleEasels, buildSaleRibbons } from './mall-scenery.ts';
 import { buildTwinkleLights } from './twinkle-lights.ts';
 import { canvasTexture } from './textures.ts';
@@ -818,6 +819,29 @@ function buildAdScreens(items: readonly PropOf<'adScreen'>[], ctx: PropContext):
   };
 }
 
+/**
+ * Store screens: one merged mesh over the shared atlas of every store's menu or promotion. Each screen's UVs frame its brand's
+ * tile. The pictures are still, so every tier draws them in one call.
+ */
+function buildStoreScreens(items: readonly PropOf<'storeScreen'>[]): PropGroup {
+  if (items.length === 0) return still();
+  const atlas = storeScreenAtlas(STORE_SCREEN_CONTENT);
+  const planes = items.map((item) => {
+    const plane = new THREE.PlaneGeometry(item.width, item.height);
+    plane.rotateY(Math.PI + item.yaw);
+    plane.translate(item.x, item.y, item.z);
+    const rect = atlas.rect(item.brand);
+    const uv = plane.getAttribute('uv');
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, rect.u0 + uv.getX(k) * (rect.u1 - rect.u0), rect.v0 + uv.getY(k) * (rect.v1 - rect.v0));
+    return plane;
+  });
+  const geometry = mergeGeometries(planes);
+  for (const plane of planes) plane.dispose();
+  if (!geometry) return still();
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: atlas.texture }));
+  return { object: mesh, update() {}, setQuality() {} };
+}
+
 /** One builder per prop kind: a kind added to `MapProp` without one here fails the typecheck. */
 const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   ceilingFan: buildCeilingFans,
@@ -842,6 +866,7 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   cook: still,
   speaker: buildSpeakers,
   adScreen: buildAdScreens,
+  storeScreen: buildStoreScreens,
   saleEasel(items, { statics }) {
     const object = buildSaleEasels(items, statics);
     return object ? { object, update() {}, setQuality() {} } : null;

@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-11-28
+
+- Escalator sides finish level with the floor railing. The drawn glass and dark handrail sink 16 units over the last 96 units of each escalator (tuning values), so they meet the upper floor's railing instead of standing 80 units over the landing. The step blockers keep their height, so up to 16 units of each blocker at the top stay invisible (`client/src/game/render/escalator-rail.ts`, drawn in `prop-models.ts`).
+
 ### 2026-11-27
 
 - The leave-site prompt that guards Ctrl+W no longer appears when the Vite dev server reloads the page after a code change (`unload-guard.ts`, listening to `vite:beforeFullReload`). Closing the tab or reloading by hand still asks.

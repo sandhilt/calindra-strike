@@ -2,6 +2,8 @@ import { BLACK_FRIDAY_DISCOUNT_PERCENT, TEAMS, type RadioMenu } from '@calindra-
 import { type ActionId, type Bindings, actionBindingLabel } from '../game/bindings.ts';
 import { BLACK_FRIDAY_PITCH, type BombRole, type CarryNotice } from '../game/bomb.ts';
 import { CARRAPETA_BANNERS, CARRAPETA_SYMBOL, type CarrapetaBanner } from '../game/carrapeta.ts';
+import { dropEventBanner, emptyEventSlot, finishEventBanner, offerEventBanner, type EventBannerSlot, type EventSkin } from '../game/event-banner.ts';
+import type { LeadBanner } from '../game/lead-banner.ts';
 import type { LunchRow } from '../game/lunch.ts';
 import { drawLaptop } from '../game/laptop/draw.ts';
 import type { BombActivity } from '../game/spectate/activity.ts';
@@ -63,6 +65,18 @@ export interface SpectatorBar {
 /** How long the Black Friday banner stays on screen, in ms. */
 const BLACK_FRIDAY_BANNER_MS = 4500;
 
+/** How long the deathmatch lead banner stays on screen, in ms. */
+const LEAD_BANNER_MS = 4500;
+
+/** One banner in the shared slot: its skin, its content and how long it stays. */
+interface EventBanner {
+  skin: EventSkin;
+  durationMs: number;
+  /** Colour treatment of the lead skin: a gain, a keep, a loss or a plain change. */
+  tone?: LeadBanner['tone'];
+  nodes: Node[];
+}
+
 /** How long the lunch round banner stays on screen, in ms. */
 const LUNCH_BANNER_MS = 4500;
 const RANK_COLORS = ['#ffd23f', '#dfe4ea', '#e8a066'];
@@ -80,12 +94,10 @@ export class Hud {
   private readonly flagBanner = h('div', { class: 'flag-banner glass hidden', text: 'você está com a mochila, volte à base' });
   private readonly bombRole = h('div', { class: 'bomb-role glass hidden' });
   private readonly bombStatus = h('div', { class: 'bomb-status glass hidden' });
-  private readonly blackFridayBanner = h('div', { class: 'black-friday-banner hidden', role: 'alert' }, [
-    h('b', { text: 'BLACK FRIDAY' }),
-    h('strong', { class: 'black-friday-off', text: `${BLACK_FRIDAY_DISCOUNT_PERCENT}% OFF` }),
-    h('span', { text: BLACK_FRIDAY_PITCH }),
-  ]);
-  private blackFridayTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The one big centred banner, shared by Black Friday and the deathmatch lead: skins differ, the slot and the box do not. */
+  private readonly eventBanner = h('div', { class: 'event-banner hidden', role: 'alert' });
+  private eventSlot: EventBannerSlot<EventBanner> = emptyEventSlot();
+  private eventTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly lunchBanner = h('div', { class: 'lunch-banner hidden', role: 'alert' });
   private lunchBannerTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly carrapetaBanner = h('div', { class: 'lunch-banner carrapeta-banner hidden', role: 'alert' });
@@ -246,7 +258,7 @@ export class Hud {
       this.bombRole,
       this.bombStatus,
       this.bombCarry,
-      this.blackFridayBanner,
+      this.eventBanner,
       this.lunchBanner,
       this.carrapetaAura,
       this.carrapetaBanner,
@@ -440,12 +452,46 @@ export class Hud {
 
   /** Big centred banner for the moment Black Friday switches on; it restarts its animation if it fires again. */
   announceBlackFriday(durationMs = BLACK_FRIDAY_BANNER_MS): void {
-    clearTimeout(this.blackFridayTimer);
-    this.blackFridayBanner.classList.remove('hidden');
-    this.blackFridayBanner.style.animation = 'none';
-    void this.blackFridayBanner.offsetWidth;
-    this.blackFridayBanner.style.animation = '';
-    this.blackFridayTimer = setTimeout(() => this.blackFridayBanner.classList.add('hidden'), durationMs);
+    this.offerEvent({ skin: 'black-friday', durationMs, nodes: [
+      h('b', { text: 'BLACK FRIDAY' }),
+      h('strong', { class: 'black-friday-off', text: `${BLACK_FRIDAY_DISCOUNT_PERCENT}% OFF` }),
+      h('span', { text: BLACK_FRIDAY_PITCH }),
+    ] });
+  }
+
+  /** The deathmatch lead in the big banner's lead skin: whose lead it is, what happened and the score it had at the time. */
+  announceLead(banner: LeadBanner, durationMs = LEAD_BANNER_MS): void {
+    this.offerEvent({ skin: 'lead', durationMs, tone: banner.tone, nodes: [
+      h('small', { class: 'event-kicker', text: 'liderança' }),
+      h('b', { class: 'lead-big', text: banner.big, style: banner.color ? `color:${banner.color}` : '' }),
+      h('span', { class: 'lead-verb', text: banner.verb }),
+      ...(banner.detail ? [h('span', { class: 'lead-detail', text: banner.detail })] : []),
+      h('strong', { class: 'lead-score', text: banner.score }),
+    ] });
+  }
+
+  private offerEvent(next: EventBanner): void {
+    const before = this.eventSlot.shown;
+    this.eventSlot = offerEventBanner(this.eventSlot, next);
+    if (this.eventSlot.shown !== before) this.playEvent();
+  }
+
+  /** Shows the banner in the slot, restarting its animation and its own timer. */
+  private playEvent(): void {
+    clearTimeout(this.eventTimer);
+    const shown = this.eventSlot.shown;
+    this.eventBanner.classList.toggle('hidden', shown === null);
+    if (!shown) return;
+    this.eventBanner.dataset.skin = shown.skin;
+    this.eventBanner.dataset.tone = shown.tone ?? '';
+    this.eventBanner.replaceChildren(...shown.nodes);
+    this.eventBanner.style.animation = 'none';
+    void this.eventBanner.offsetWidth;
+    this.eventBanner.style.animation = '';
+    this.eventTimer = setTimeout(() => {
+      this.eventSlot = finishEventBanner(this.eventSlot);
+      this.playEvent();
+    }, shown.durationMs);
   }
 
   /** Big centred banner at the start of a lunch round: the restaurant's logo and name, and the rush hour call when it is one. */
@@ -528,9 +574,11 @@ export class Hud {
     this.lunchFollowers.replaceChildren(...dots, h('span', { text }));
   }
 
-  clearBlackFridayBanner(): void {
-    clearTimeout(this.blackFridayTimer);
-    this.blackFridayBanner.classList.add('hidden');
+  /** Drops one skin from the slot, shown or waiting (its event ended, or the match changed). */
+  clearEventBanner(skin: EventSkin): void {
+    const before = this.eventSlot.shown;
+    this.eventSlot = dropEventBanner(this.eventSlot, skin);
+    if (this.eventSlot.shown !== before) this.playEvent();
   }
 
   info(text: string, color?: string): void {

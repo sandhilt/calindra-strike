@@ -1312,14 +1312,16 @@ export class Game {
 
   private updateLead(): void {
     if (this.phase !== 'live') return;
-    const scores = isTeamMode(this.mode) ? this.teamScores.entries()
+    const scores: (readonly [number, number])[] = isTeamMode(this.mode) ? [...this.teamScores.entries()]
       : [...this.players.values()].filter(p => !isPending(p))
         .map(p => [p.id, hasPlayerPoints(this.mode) ? p.points : p.kills] as const);
     const leader = outrightLeader(scores);
     const announcement = leadAnnouncement(this.lead, leader, this.now());
     if (!announcement) return;
     this.lead = announcement;
-    this.emit({ k: 'lead', what: announcement.what, leader: announcement.announced });
+    // The score is read now, not from the throttled score broadcast, so the banner never shows a stale total.
+    const score = scores.find(([id]) => id === announcement.announced)?.[1] ?? 0;
+    this.emit({ k: 'lead', what: announcement.what, leader: announcement.announced, score });
   }
 
   startMatch(): void {

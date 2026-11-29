@@ -100,6 +100,7 @@ import { ReloadPlayback } from './reload-playback.ts';
 import type { Connection } from './net.ts';
 import { BLACK_FRIDAY_PITCH, BLACK_FRIDAY_TAG, DEFUSE_BANNER_MS, useRefusal, beepIntervalMs, bombMessage, bombRole, bombStatus, bombView, carryNotice, defuseBannerScene, defuseProgress, fuseUrgency, plantProgress, scoreUnit, type BombView, type DefuseBanner } from './bomb.ts';
 import { flagViews, flagMessage, flagStatus, type FlagView } from './flags.ts';
+import { leadBanner } from './lead-banner.ts';
 import { BombRenderer, type CarrierPose } from './render/bomb.ts';
 import { FlagsView } from './render/flags.ts';
 import { ColleaguesView } from './render/colleagues.ts';
@@ -329,6 +330,8 @@ export class ClientGame {
   private readonly remotes = new Map<number, Remote>();
   private flags: FlagView[] = [];
   private flagRenderer?: FlagsView;
+  /** The last leader the server announced in this match, in the mode's own key space (a team index in team modes). */
+  private leadHolder: number | null = null;
   private lunch: LunchView | null = null;
   private colleaguesView?: ColleaguesView;
   private lunchTargetView?: LunchTargetView;
@@ -905,10 +908,10 @@ export class ClientGame {
         this.hud.info(`${BLACK_FRIDAY_TAG}! ${BLACK_FRIDAY_PITCH}`, '#ffd54f');
         this.sfx.blackFriday();
       }
-      if (!bomb.blackFriday && this.announcedBombRound !== '') this.hud.clearBlackFridayBanner();
+      if (!bomb.blackFriday && this.announcedBombRound !== '') this.hud.clearEventBanner('black-friday');
       this.announcedBombRound = bomb.blackFriday ? key : '';
     } else {
-      if (this.announcedBombRound !== '') this.hud.clearBlackFridayBanner();
+      if (this.announcedBombRound !== '') this.hud.clearEventBanner('black-friday');
       this.announcedBombRound = '';
     }
     // drift guard: snapshots should never be "from the future"
@@ -1024,7 +1027,14 @@ export class ClientGame {
         const leader = isTeamMode(this.match.mode) ? TEAMS[e.leader] : this.nameOf(e.leader);
         const text = `${leader.name} ${e.what === 'takes' ? 'assumiu' : 'segue'} na liderança`;
         this.hud.info(text, leader.color);
-        this.hud.announce(text);
+        const banner = leadBanner({
+          mode: this.match.mode, what: e.what, leader: e.leader, score: e.score, previous: this.leadHolder,
+          viewer: this.spectator ? -1 : isTeamMode(this.match.mode) ? this.myTeam : this.myId,
+          leaderName: leader.name, leaderColor: leader.color, unit: scoreUnit(this.match.mode),
+        });
+        this.leadHolder = e.leader;
+        if (banner) this.hud.announceLead(banner);
+        else this.hud.announce(text);
         break;
       }
       case 'carrapeta':
@@ -1325,6 +1335,10 @@ export class ClientGame {
     const before = this.match;
     this.match = info;
     if (info.phase !== 'live' || info.mode !== before.mode || info.map !== before.map) this.elimination = undefined;
+    if (info.phase !== before.phase || info.mode !== before.mode || info.map !== before.map) {
+      this.leadHolder = null;
+      this.hud.clearEventBanner('lead');
+    }
     if (!this.spectator && (info.phase !== before.phase || info.mode !== before.mode || info.map !== before.map)) {
       this.deathAt = 0;
       this.resetRoundWatch();

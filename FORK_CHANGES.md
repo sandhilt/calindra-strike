@@ -47,6 +47,8 @@ Changes made after the baseline, newest day first.
 
 - Dev bots reconnect after a server restart or drop. `BOT_RECONNECT` (default `1`) waits 1 s, then 2 s, up to 5 s between tries, and a protocol mismatch or a join code still stops a bot (`tools/bot-reconnect.ts`).
 
+- Free-for-all and TDM show a big centred lead banner when the lead changes hands, with the score. Black Friday takes the same slot and beats a lead change, and one more banner can wait behind it (`event-banner.ts`, `lead-banner.ts`). The `lead` event carries the score.
+
 ### 2026-11-26
 
 - The Rener store is renamed **Brenner** (brand id `brenner`, sign in `store-signs.ts`).

@@ -88,7 +88,7 @@ it('keeps LMS casualties and late arrivals out until the next round and ends at 
   game['kill'](c, a, WEAPON.RIFLE, false);
   assert.partialDeepStrictEqual(snapshot(), { kind: 'pause', winner: a.id, alive: 1 });
   assert.equal(a.points, 1);
-  assert.ok(messages.some(m => m.t === 'ev' && m.e.some(e => e.k === 'lead' && e.what === 'takes' && e.leader === a.id)));
+  assert.ok(messages.some(m => m.t === 'ev' && m.e.some(e => e.k === 'lead' && e.what === 'takes' && e.leader === a.id && e.score === 1)));
 
   for (let round = 2; round <= ELIMINATION_WIN_ROUNDS; round++) {
     run(Math.ceil(ELIMINATION_PAUSE_MS / TICK_MS));
@@ -129,10 +129,10 @@ it('announces the current team leader after the cooldown and then reminds while 
   run(1);
   game.teamScores[1] = 2;
   run(interval - 1);
-  assert.deepEqual(leads(), [{ k: 'lead', what: 'takes', leader: 0 }]);
+  assert.deepEqual(leads(), [{ k: 'lead', what: 'takes', leader: 0, score: 1 }]);
   run(1);
   run(interval);
-  assert.deepEqual(leads().slice(1), [{ k: 'lead', what: 'takes', leader: 1 }, { k: 'lead', what: 'continues', leader: 1 }]);
+  assert.deepEqual(leads().slice(1), [{ k: 'lead', what: 'takes', leader: 1, score: 2 }, { k: 'lead', what: 'continues', leader: 1, score: 2 }]);
 });
 
 it('scores a timed-out Gincana round once for the team with more survivors', () => {

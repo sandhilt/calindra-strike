@@ -17,6 +17,7 @@ export const SURFACE_OF: Readonly<Record<BaseMat, Surface>> = {
   metal: 'metal',
   lime: 'metal',
   lamp: 'plaster',
+  glow: 'plaster',
   container: 'container',
   wood: 'wood',
   desk: 'wood',

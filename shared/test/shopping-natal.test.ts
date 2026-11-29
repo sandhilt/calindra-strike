@@ -96,11 +96,44 @@ describe('Shopping Sul Rio: Natal', () => {
     }
   });
 
+  it('lights one reindeer nose red and gives the other reindeer a dark one', () => {
+    // The sleigh stands at x 860, z -292; its reindeer sit 33 units to each side, 81 units ahead, with the nose centre 53 up and 38 forward.
+    const noses = [-1, 1].map((side) => {
+      const at = { x: 860 + side * 33, y: 61, z: -173 };
+      const centred = decor.filter((b) =>
+        Math.abs((b.min.x + b.max.x) / 2 - at.x) < 0.01 && Math.abs((b.min.y + b.max.y) / 2 - at.y) < 0.01 && Math.abs((b.min.z + b.max.z) / 2 - at.z) < 0.01);
+      assert.equal(centred.length, 1, `one nose box at x ${at.x}`);
+      return centred[0];
+    });
+    assert.equal(noses.filter((n) => n.mat === 'glow' && n.tint === 0xc32038).length, 1, 'one red glowing nose');
+    assert.equal(noses.filter((n) => n.mat !== 'glow' && n.tint === 0x25212a).length, 1, 'one dark nose');
+  });
+
+  it('never draws natal decoration on the plain lamp mat, which ignores tint', () => {
+    assert.deepEqual(decor.filter((b) => b.mat === 'lamp').map(ownKey), []);
+  });
+
   it('keeps decoration clear of every visible solid of the base map', () => {
     for (const box of decor) {
       const hit = solidScenery.find((s) => overlaps(box, s));
       assert.equal(hit, undefined, `decor ${box.mat} at ${JSON.stringify(box.min)} inside ${hit?.mat}`);
     }
+  });
+
+  it('lights every Christmas tree bauble with the glow mat, so it shines after dark', () => {
+    const trees = decor.filter(isTreeTrunk);
+    const treeScales = trees.map((t) => extentOf(t).x / TREE_TRUNK_UNITS);
+    const baubles = decor.filter((b) => isTreeBauble(b, treeScales));
+    assert.equal(baubles.length, trees.length * BAUBLES_PER_TREE, 'twenty baubles on every tree');
+    for (const tree of trees) {
+      const reach = (extentOf(tree).x / TREE_TRUNK_UNITS) * TREE_REACH_UNITS;
+      const cx = (tree.min.x + tree.max.x) / 2;
+      const cz = (tree.min.z + tree.max.z) / 2;
+      const around = baubles.filter((b) => Math.abs((b.min.x + b.max.x) / 2 - cx) <= reach
+        && Math.abs((b.min.z + b.max.z) / 2 - cz) <= reach);
+      assert.equal(around.length, BAUBLES_PER_TREE, `baubles around the tree at ${cx}, ${cz}`);
+    }
+    assert.deepEqual(baubles.filter((b) => b.mat !== 'glow').map((b) => `${b.mat} at ${JSON.stringify(b.min)}`), []);
   });
 
   it('draws the decoration in mirrored pairs, so both halves match', () => {
@@ -271,7 +304,7 @@ describe('Shopping Sul Rio: Natal', () => {
     for (const string of strings) {
       assert.ok(decor.some((bar) => bar.max.y === CANOPY_BOTTOM && bar.min.y === string.max.y &&
         bar.min.x <= string.min.x && bar.max.x >= string.max.x && bar.min.z <= string.min.z && bar.max.z >= string.max.z));
-      assert.ok(decor.some((star) => star.mat === 'lamp' && star.max.y === string.min.y &&
+      assert.ok(decor.some((star) => star.mat === 'glow' && star.max.y === string.min.y &&
         star.min.x <= string.min.x && star.max.x >= string.max.x && star.min.z <= string.min.z && star.max.z >= string.max.z));
     }
     assert.ok(snow.min.x >= base.dropArea.minX && snow.max.x <= base.dropArea.maxX);

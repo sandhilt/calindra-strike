@@ -16,6 +16,7 @@ export type BaseMat =
   | 'container'
   | 'lime'
   | 'lamp'
+  | 'glow' // coloured light: each box glows in its own tint, so a red bauble stays red
   | 'glass'
   | 'wood'
   | 'clip'

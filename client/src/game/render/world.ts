@@ -2,6 +2,7 @@ import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, type Box, type Map
 import * as THREE from 'three';
 import type { DayLook } from './day-look.ts';
 import type { QualityProfile } from './quality.ts';
+import { glowMaterial } from './glow.ts';
 import { clipHaloToBand } from './halo-clip.ts';
 import { buildProps } from './props.ts';
 import { SnowView } from './snow.ts';
@@ -57,6 +58,8 @@ function materialFor(look: Look, christmas: boolean): THREE.Material {
   const brand = brandOfMat(mat);
   if (brand) return signMaterial(brand, christmas);
   switch (mat) {
+    case 'glow':
+      return glowMaterial();
     case 'lamp':
       return new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: '#ffe7b0', emissiveIntensity: 1.5, roughness: 0.5 });
     case 'lime':
@@ -368,7 +371,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     const material = materialFor(mat, map.id === 'shopping-natal');
     materials.set(mat, material);
     const mesh = new THREE.Mesh(geo, material);
-    const caster = !isBrandMat(mat) && !['glass', 'water', 'lime', 'lamp', 'screen', 'ground', 'carpet', 'eitri', 'logo'].includes(mat);
+    const caster = !isBrandMat(mat) && !['glass', 'water', 'lime', 'lamp', 'glow', 'screen', 'ground', 'carpet', 'eitri', 'logo'].includes(mat);
     mesh.castShadow = caster;
     mesh.receiveShadow = mat !== 'lime' && mat !== 'glass' && mat !== 'water';
     if (mat === 'glass' || mat === 'water') mesh.renderOrder = 5;

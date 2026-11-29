@@ -15,6 +15,27 @@ const WHITE = 0xf2f8ff;
 const BROWN = 0x9c5c36;
 const BLACK = 0x25212a;
 const BLUE = 0x4184c4;
+const DARK_BROWN = 0x5e3a22;
+const PALE = 0xf0dcc0;
+const ANTLER = 0xd8c39a;
+const NOSE_DARK = 0x25212a;
+const NOSE_RED = 0xc32038;
+
+/**
+ * The sleigh team, left reindeer first. Rudolph's nose is the one red glowing nose; every other reindeer has a dark
+ * nose and a mark of its own (coat shade and forehead blaze), our own styling on top of the classic names.
+ */
+export interface TeamDeer {
+  readonly name: string;
+  readonly side: -1 | 1;
+  readonly coat: number;
+  readonly blaze: number | null;
+  readonly nose: { readonly mat: 'glow' | 'white'; readonly tint: number };
+}
+export const SLEIGH_TEAM: readonly TeamDeer[] = [
+  { name: 'Rudolph', side: -1, coat: BROWN, blaze: null, nose: { mat: 'glow', tint: NOSE_RED } },
+  { name: 'Dasher', side: 1, coat: DARK_BROWN, blaze: PALE, nose: { mat: 'white', tint: NOSE_DARK } },
+];
 
 /** Snow stops this far short of the solid roof on each side of the atrium (units). */
 const SNOW_EDGE_UNITS = 100;
@@ -53,9 +74,9 @@ function decorations(b: MapBuilder, base: MapDef): void {
     b.deco(x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, mat, tint);
 
   function star(x: number, y: number, z: number, size: number, tint: number): void {
-    box(x, y - size / 2, z, size / 3, size, size / 3, tint, 'lamp');
-    box(x, y - size / 6, z, size, size / 3, size / 3, tint, 'lamp');
-    box(x, y - size / 6, z, size / 3, size / 3, size, tint, 'lamp');
+    box(x, y - size / 2, z, size / 3, size, size / 3, tint, 'glow');
+    box(x, y - size / 6, z, size, size / 3, size / 3, tint, 'glow');
+    box(x, y - size / 6, z, size / 3, size / 3, size, tint, 'glow');
   }
 
   function tree(x: number, y: number, z: number, scale: number): void {
@@ -66,27 +87,32 @@ function decorations(b: MapBuilder, base: MapDef): void {
       box(x, bottom, z, width, 15 * scale, width, tier % 2 ? PINE : GREEN);
       box(x, bottom + 13 * scale, z, width - 2 * scale, 2 * scale, width - 2 * scale, WHITE);
       for (const side of [-1, 1]) {
-        box(x + side * width / 4, bottom + 5 * scale, z + side * width / 2, 5 * scale, 5 * scale, 5 * scale, tier % 2 ? GOLD : RED, 'lamp');
-        box(x + side * width / 2, bottom + 8 * scale, z - side * width / 4, 5 * scale, 5 * scale, 5 * scale, tier % 2 ? RED : GOLD, 'lamp');
+        box(x + side * width / 4, bottom + 5 * scale, z + side * width / 2, 5 * scale, 5 * scale, 5 * scale, tier % 2 ? GOLD : RED, 'glow');
+        box(x + side * width / 2, bottom + 8 * scale, z - side * width / 4, 5 * scale, 5 * scale, 5 * scale, tier % 2 ? RED : GOLD, 'glow');
       }
     }
     star(x, y + 96 * scale, z, 18 * scale, GOLD);
   }
 
-  function reindeer(x: number, y: number, z: number): void {
-    box(x, y + 21, z, 24, 22, 45, BROWN);
-    box(x, y + 33, z + 19, 14, 23, 15, BROWN);
-    box(x, y + 52, z + 25, 18, 14, 23, BROWN);
-    box(x, y + 53, z + 38, 9, 8, 7, RED, 'lamp');
-    box(x, y + 34, z - 24, 9, 8, 8, WHITE);
+  /** A reindeer of the team: coat, pale muzzle, chest and tail, a blaze, branched antlers and dark hooves. */
+  function reindeer(x: number, y: number, z: number, deer: TeamDeer): void {
+    box(x, y + 21, z, 24, 22, 45, deer.coat);
+    box(x, y + 33, z + 19, 14, 23, 15, deer.coat);
+    box(x, y + 52, z + 25, 18, 14, 23, deer.coat);
+    box(x, y + 47, z + 35, 11, 9, 9, PALE);
+    box(x, y + 30, z + 27, 9, 10, 2, PALE);
+    box(x, y + 34, z - 24, 9, 8, 8, PALE);
+    if (deer.blaze !== null) box(x, y + 55, z + 36.5, 5, 8, 2, deer.blaze);
+    box(x, y + 50, z + 38, 7, 6, 6, deer.nose.tint, deer.nose.mat);
     for (const side of [-1, 1]) {
       for (const end of [-1, 1]) {
         box(x + side * 8, y, z + end * 15, 8, 4, 9, BLACK);
-        box(x + side * 8, y + 4, z + end * 15, 6, 20, 7, BROWN);
+        box(x + side * 8, y + 4, z + end * 15, 6, 20, 7, deer.coat);
       }
-      box(x + side * 7, y + 63, z + 18, 4, 18, 4, GOLD);
-      box(x + side * 11, y + 73, z + 18, 10, 4, 4, GOLD);
-      box(x + side * 15, y + 73, z + 18, 4, 12, 4, GOLD);
+      box(x + side * 7, y + 64, z + 18, 4, 18, 4, ANTLER);
+      box(x + side * 11, y + 72, z + 18, 10, 4, 4, ANTLER);
+      box(x + side * 16, y + 80, z + 18, 4, 16, 4, ANTLER);
+      box(x + side * 12, y + 86, z + 18, 8, 4, 4, ANTLER);
       box(x + side * 10, y + 59, z + 22, 3, 3, 3, BLACK);
     }
   }
@@ -110,9 +136,9 @@ function decorations(b: MapBuilder, base: MapDef): void {
       box(x + side * 21, y + 33, z - 3, 6, 3, 59, GOLD);
       box(x + side * 21, y + 26, z + 45, 2, 2, 44, GOLD);
       box(x + side * 26, y + 26, z + 66, 16, 2, 2, GOLD);
-      reindeer(x + side * 33, y, z + 81);
       box(x + side * 33, y + 21, z + 66, 3, 21, 4, RED);
     }
+    for (const deer of SLEIGH_TEAM) reindeer(x + deer.side * 33, y, z + 81, deer);
     box(x, y + 11, z, 45, 7, 65, RED);
     box(x, y + 18, z - 31, 45, 30, 5, RED);
     box(x, y + 18, z + 25, 45, 13, 5, RED);
@@ -157,7 +183,7 @@ function decorations(b: MapBuilder, base: MapDef): void {
     const height = sign.max.y - sign.min.y;
     for (const x of [sign.min.x - SIGN_HOLLY_GAP - 4, sign.max.x + SIGN_HOLLY_GAP + 4]) {
       box(x, sign.min.y, z, 6, height, 2, PINE);
-      for (const [i, y] of [0.2, 0.5, 0.8].entries()) box(x, sign.min.y + height * y - 2.5, z + (back ? 3 : -3), 5, 5, 4, i % 2 ? GOLD : RED, 'lamp');
+      for (const [i, y] of [0.2, 0.5, 0.8].entries()) box(x, sign.min.y + height * y - 2.5, z + (back ? 3 : -3), 5, 5, 4, i % 2 ? GOLD : RED, 'glow');
       box(x, sign.max.y, z, 8, 6, 2, RED);
     }
   }

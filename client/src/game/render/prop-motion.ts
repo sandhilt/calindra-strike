@@ -249,28 +249,74 @@ function reachOf(phase: number): number {
 }
 
 /**
+ * Pitch bands for the arms at a counter (radians, tuning values). An arm is a rigid stick about 23 units long from a
+ * shoulder about 58 units up, and a till top is 50 to 51 units up, a server's sill 42. Past a counter's back edge the
+ * hand must already be above its top, which a rigid arm only manages nearly flat, so an arm cannot sweep over the
+ * counter without sinking into it. Each arm therefore works in one band: the cubby behind the counter edge, or flat
+ * over the cap. `client/test/staff-clearance.test.ts` samples every pose against every box to keep these in bounds.
+ */
+const CUBBY_PITCH_BASE = 0.135;
+const CUBBY_PITCH_SWING = 0.11;
+const HOVER_PITCH = 1.6;
+/** A hovering hand lifts from its hover pitch to HOVER_PITCH + HOVER_LIFT (about 2.0, still in front) and rolls out and in. */
+const HOVER_LIFT = 0.4;
+const HOVER_ROLL = 0.2;
+const SERVER_REACH_BASE = 0.05;
+const SERVER_REACH_SWING = 0.5;
+/** The cook's steadying hand drifts over a short band, so it is never frozen (radians, tuning values). */
+const COOK_STEADY_PITCH_BASE = 0.75;
+const COOK_STEADY_PITCH_SWING = 0.24;
+const COOK_STEADY_ROLL_BASE = -0.2;
+const COOK_STEADY_ROLL_SWING = 0.1;
+
+/** A hand working in the cubby behind a till: under the counter top, with a little roll so it is not a flat swing. */
+function cubbyPass(out: ArmPose, a: number): ArmPose {
+  out.pitch = CUBBY_PITCH_BASE + CUBBY_PITCH_SWING * Math.sin(a);
+  out.roll = 0.06 * Math.sin(a);
+  return out;
+}
+
+/**
+ * A hand hovering over the cap that lifts and rolls, asymmetric: the lift peaks sharply and eases back. `phase` sets
+ * it against the working hand (radians).
+ */
+function hoverGesture(out: ArmPose, a: number, phase: number): ArmPose {
+  const lift = 0.5 - 0.5 * Math.cos(a + phase);
+  out.pitch = HOVER_PITCH + HOVER_LIFT * lift * lift;
+  out.roll = HOVER_ROLL * Math.sin(a + phase);
+  return out;
+}
+
+/**
  * The pose of one arm (`side` 1 right, -1 left) of a working staff member at `seconds`, offset by its own `seed` (0
- * to 1) so neighbours do not move in step: a cook or cleaner stirs with the right hand and steadies with the left, a
- * cashier or stocker passes goods from the left hand to the right, a server, seller or pharmacist reaches forward with both.
+ * to 1) so neighbours do not move in step. Every arm moves over the cycle: the working hand of a till works the cubby,
+ * the other hand hovers over the cap, out of phase; a pharmacist and a cleaner work the cubby with both hands, one half a
+ * cycle behind the other (a pharmacy shelf stands on its counter, so no hand goes over it); a server reaches to the window
+ * edge and draws back; a cook stirs with the right hand and steadies with the left.
  */
 export function staffArmPose(out: ArmPose, role: StaffRole, side: 1 | -1, seconds: number, seed: number): ArmPose {
   const phase = (((seconds / STAFF_CYCLE_SECONDS[role] + seed) % 1) + 1) % 1;
   const a = phase * TAU;
   switch (role) {
     case 'cook':
-    case 'cleaner':
-      out.pitch = side > 0 ? 1 + 0.18 * Math.sin(a) : 0.75;
-      out.roll = side > 0 ? -0.12 + 0.16 * Math.cos(a) : -0.2;
+      if (side > 0) {
+        out.pitch = 1 + 0.18 * Math.sin(a);
+        out.roll = -0.12 + 0.16 * Math.cos(a);
+        return out;
+      }
+      out.pitch = COOK_STEADY_PITCH_BASE + COOK_STEADY_PITCH_SWING * (0.5 - 0.5 * Math.cos(a + Math.PI));
+      out.roll = COOK_STEADY_ROLL_BASE + COOK_STEADY_ROLL_SWING * Math.cos(a);
       return out;
+    case 'cleaner':
+    case 'pharmacist':
+      return cubbyPass(out, side > 0 ? a : a + Math.PI);
     case 'cashier':
     case 'stocker':
-      out.pitch = side > 0 ? 0.9 : 0.6 + 0.25 * Math.max(0, Math.sin(a + Math.PI));
-      out.roll = side > 0 ? -0.15 + 0.35 * Math.sin(a) : -0.1;
-      return out;
-    case 'server':
+      return side > 0 ? cubbyPass(out, a) : hoverGesture(out, a, Math.PI);
     case 'seller':
-    case 'pharmacist':
-      out.pitch = 0.35 + 0.95 * reachOf(phase);
+      return side > 0 ? cubbyPass(out, a) : hoverGesture(out, a, Math.PI / 2);
+    case 'server':
+      out.pitch = SERVER_REACH_BASE + SERVER_REACH_SWING * reachOf(phase);
       out.roll = -0.15;
       return out;
   }

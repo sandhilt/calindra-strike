@@ -24,8 +24,9 @@ test('every role repeats its work cycle', () => {
 });
 
 test('arms stay in front of the body and never swing behind or over the head', () => {
+  // A hand flat over a counter cap sits at about horizontal, a little above it (the hover band, prop-motion.ts).
   for (const role of ROLES) for (const side of SIDES) for (const p of samples(role, side)) {
-    assert.ok(p.pitch >= 0 && p.pitch <= 1.4, `${role} pitch ${p.pitch}`);
+    assert.ok(p.pitch >= 0 && p.pitch <= 2.05, `${role} pitch ${p.pitch}`);
     assert.ok(Math.abs(p.roll) <= 0.6, `${role} roll ${p.roll}`);
   }
 });
@@ -38,10 +39,25 @@ test('each role moves its working arm', () => {
   }
 });
 
-test('a server reaches over the counter and draws back each cycle', () => {
+
+/** How far one arm must swing over its cycle to read as moving: its pitch or its roll range (radians, tuning value). */
+const VISIBLE_SWING_RAD = 0.2;
+
+test('every role moves both arms visibly over the cycle, pitch or roll', () => {
+  const still: string[] = [];
+  for (const role of ROLES) for (const side of SIDES) {
+    const arm = samples(role, side);
+    const range = (key: keyof ArmPose) => Math.max(...arm.map((p) => p[key])) - Math.min(...arm.map((p) => p[key]));
+    const swing = Math.max(range('pitch'), range('roll'));
+    if (swing < VISIBLE_SWING_RAD) still.push(`${role} side ${side}: ${swing.toFixed(3)} rad`);
+  }
+  assert.deepEqual(still, []);
+});
+
+test('a server reaches to the window edge and draws back each cycle, never over the sill', () => {
   const pitches = samples('server', 1).map((p) => p.pitch);
-  assert.ok(Math.max(...pitches) > 1.2);
-  assert.ok(Math.min(...pitches) < 0.4);
+  assert.ok(Math.max(...pitches) > 0.4);
+  assert.ok(Math.min(...pitches) < 0.15);
 });
 
 test('the seed shifts the cycle so neighbours do not move in step', () => {

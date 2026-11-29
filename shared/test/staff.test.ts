@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { DECK3 } from '../src/maps/shopping-levels.ts';
-import { getMaps, STORE_BRANDS, type Box, type MapDef, type MapProp, MALL_JANITOR, STAFF_UNIFORMS, staffOutfit } from '../src/index.ts';
+import { getMaps, isKitchenFloorSkin, STORE_BRANDS, type Box, type MapDef, type MapProp, MALL_JANITOR, STAFF_UNIFORMS, staffOutfit } from '../src/index.ts';
 
 type Staff = Extract<MapProp, { kind: 'staff' }>;
 
@@ -89,7 +89,8 @@ function bodyOverlapsSolid(map: MapDef, p: Staff): Box | undefined {
 
 /** Equipment, furniture and goods a figure must not stand inside: any visible box that is not a whole room wall. */
 function bodyOverlapsScenery(map: MapDef, p: Staff): Box | undefined {
-  return map.boxes.find((box) => box.visible && box.mat !== 'clip' &&
+  /** A staff aisle's dark skin is the deck the feet stand on, not equipment they could stand inside. */
+  return map.boxes.find((box) => box.visible && box.mat !== 'clip' && !isKitchenFloorSkin(box) &&
     Math.max(box.max.x - box.min.x, box.max.z - box.min.z) <= SCENERY_SPAN_UNITS && overlapsBody(box, p));
 }
 

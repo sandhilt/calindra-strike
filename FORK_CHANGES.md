@@ -49,6 +49,10 @@ Changes made after the baseline, newest day first.
 
 - The Amerikanas store is renamed **Américas** (brand id `americas`, sign in `store-signs.ts`).
 
+- Food court kitchens have two staff aisles, one at each end: the server stands in the left one at the window and the cook in the right one, both on the deck over a dark tile skin. This replaces the single left aisle recorded above (`shopping-kitchens.ts`).
+
+- Every staff arm moves now, not only one per role. A till worker's working hand and its other hand each have their own pose, and a pharmacist or cleaner works the cubby with both hands (`staffArmPose` in `prop-motion.ts`). `client/test/staff-clearance.test.ts` checks every pose against the drawn boxes and the other staff. This replaces the one-arm motion of each role.
+
 - Américas sells KitKat: bars on its candy gondola, some opened to show the fingers, and an oversized one on the cap (`shopping-stores.ts`).
 
 - Semsunga's table holds three desks, each with its own tower, keyboard, mouse and screen colour (`shopping-boutiques.ts`).

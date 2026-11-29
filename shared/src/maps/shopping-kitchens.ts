@@ -1,4 +1,5 @@
 import type { FoodBrand } from './brands.ts';
+import type { Box } from './types.ts';
 import { Room } from './room.ts';
 import { DECK, FOOD_CEILING } from './shopping-levels.ts';
 
@@ -8,6 +9,9 @@ const STEEL_DARK = 0x7d848d;
 const TILE_WHITE = 0xf1efe8;
 const FLOOR_DARK = 0x77797d;
 const IRON = 0x75736f;
+
+/** Thickness of the dark tile laid on the deck inside each staff aisle, so the aisle reads as the platform (units, tuning value). */
+export const KITCHEN_FLOOR_SKIN_UNITS = 0.5;
 
 /** Depth of every kitchen behind its counter, from the back wall to the serving window. */
 export const KITCHEN_DEPTH = 96;
@@ -207,19 +211,28 @@ function menuBoards(r: Room, x1: number, x2: number): void {
 }
 
 /**
- * The staff aisle: a strip at the left end of every kitchen, from just in front of the fridge to the serving window, where the
- * platform is cut away. The cook and the server stand in it on the food court deck, so they are as tall as a player at the
- * counter. No kitchen keeps equipment standing in it.
+ * The two staff aisles: strips at both ends of every kitchen, from the platform's front edge to the serving window, where the
+ * platform is cut away. The server stands in the left one at the window and the cook in the right one, both on the food court
+ * deck, so they are as tall as a player at the counter. No kitchen keeps equipment standing in either aisle.
  */
-const AISLE_MAX_X = -106;
+const LEFT_AISLE_MAX_X = -106;
+const RIGHT_AISLE_MIN_X = 106;
 const AISLE_MIN_Z = 36;
 
-/** What every kitchen has: a platform with the staff aisle cut out, a tiled back wall, side walls, a lid, a front fascia above the serving window. */
+/** A dark tile skin on the deck of one staff aisle, from the side wall to the platform's edge, so the aisle reads as the platform. */
+function aisleSkin(r: Room, x1: number, x2: number): void {
+  const depth = SHELL_DEPTH - AISLE_MIN_Z;
+  r.box((x1 + x2) / 2, AISLE_MIN_Z + depth / 2, x2 - x1, depth, KITCHEN_FLOOR_SKIN_UNITS, -KITCHEN_FLOOR, 'tile', FLOOR_DARK);
+}
+
+/** What every kitchen has: a platform with both staff aisles cut out, a tiled back wall, side walls, a lid, a front fascia above the serving window. */
 function shell(r: Room, accent: Hex): void {
   r.box(0, AISLE_MIN_Z / 2, SHELL_SPAN, AISLE_MIN_Z, KITCHEN_FLOOR, -KITCHEN_FLOOR, 'tile', FLOOR_DARK);
-  const frontWidth = SHELL_SPAN / 2 - AISLE_MAX_X;
+  const frontWidth = RIGHT_AISLE_MIN_X - LEFT_AISLE_MAX_X;
   const frontDepth = SHELL_DEPTH - AISLE_MIN_Z;
-  r.box(AISLE_MAX_X + frontWidth / 2, AISLE_MIN_Z + frontDepth / 2, frontWidth, frontDepth, KITCHEN_FLOOR, -KITCHEN_FLOOR, 'tile', FLOOR_DARK);
+  r.box((LEFT_AISLE_MAX_X + RIGHT_AISLE_MIN_X) / 2, AISLE_MIN_Z + frontDepth / 2, frontWidth, frontDepth, KITCHEN_FLOOR, -KITCHEN_FLOOR, 'tile', FLOOR_DARK);
+  aisleSkin(r, -SHELL_SPAN / 2, LEFT_AISLE_MAX_X);
+  aisleSkin(r, RIGHT_AISLE_MIN_X, SHELL_SPAN / 2);
   r.box(0, 1, SHELL_SPAN, 2, 112, 18, 'tile', TILE_WHITE);
   r.box(0, 1, SHELL_SPAN, 2, 18, 0, 'white', STEEL_DARK);
   for (const side of [-1, 1]) {
@@ -231,6 +244,16 @@ function shell(r: Room, accent: Hex): void {
   r.box(0, SHELL_DEPTH - 3, SHELL_SPAN, 6, 4, FASCIA_BOTTOM - 4, 'white', STEEL_DARK);
 }
 
+/** The dark tile every kitchen floor is laid with: the platform and the aisle skins. Look only. */
+export function isKitchenFloor(box: Box): boolean {
+  return box.mat === 'tile' && box.tint === FLOOR_DARK;
+}
+
+/** The thin dark tile laid on the deck inside a staff aisle. Staff stand on it, so it is not an obstacle to their feet. */
+export function isKitchenFloorSkin(box: Box): boolean {
+  return isKitchenFloor(box) && Math.abs(box.max.y - box.min.y - KITCHEN_FLOOR_SKIN_UNITS) < 0.01;
+}
+
 /** Distance between two fryers along the kitchen. */
 const FRYER_PITCH = 28;
 
@@ -239,12 +262,16 @@ function flameGrill(r: Room, x: number): void {
   for (const dx of [-14, 14]) r.flame(x + dx, 17, 35, 13);
 }
 
-/** Where the cook stands, clear of every kitchen's equipment, and where the server stands behind the serving window. */
-const COOK_X = -120;
-const COOK_Z = 52;
-const SERVER_X = -120;
-const SERVER_Z = 84;
-/** Staff stand in the aisle on the deck, below the platform the kitchen is authored on. */
+/**
+ * Where the cook and the server stand, each in its own aisle. The cook faces the back equipment from the right aisle and
+ * keeps its arms clear of the right fridge or oven; the server stands in the left aisle behind the serving window, its
+ * arms reaching over the counter.
+ */
+const COOK_X = 123;
+const COOK_Z = 62;
+const SERVER_X = -123;
+const SERVER_Z = 76;
+/** Staff stand in their aisles on the deck, below the platform the kitchen is authored on. */
 const STAFF_Y = -KITCHEN_FLOOR;
 
 /** Top of the serving counter's cap above the kitchen platform: the cap is 42 units over the deck and reaches 4 units into the kitchen. */

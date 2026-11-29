@@ -253,8 +253,8 @@ describe('staff uniforms', () => {
   it('puts pharmacists in a white lab coat, stockers in work denim and every cleaner in the mall uniform', () => {
     assert.equal(staffOutfit('droga-raio', 'pharmacist').top, 0xfafafa);
     assert.equal(staffOutfit('droga-raio', 'pharmacist').trim, STAFF_UNIFORMS['droga-raio'].top);
-    assert.equal(staffOutfit('amerikanas', 'stocker').top, STAFF_UNIFORMS.amerikanas.top);
-    assert.notEqual(staffOutfit('amerikanas', 'stocker').legs, STAFF_UNIFORMS.amerikanas.legs);
+    assert.equal(staffOutfit('americas', 'stocker').top, STAFF_UNIFORMS.americas.top);
+    assert.notEqual(staffOutfit('americas', 'stocker').legs, STAFF_UNIFORMS.americas.legs);
     assert.deepEqual(staffOutfit('riachuela', 'cleaner'), MALL_JANITOR);
     assert.deepEqual(staffOutfit('travessura', 'cleaner'), MALL_JANITOR);
     assert.deepEqual(staffOutfit('zarra', 'seller'), STAFF_UNIFORMS.zarra);

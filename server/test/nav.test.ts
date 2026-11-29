@@ -163,8 +163,8 @@ describe('NavGrid', () => {
     }
   });
 
-  it('walks down the candy aisle of the Amerikanas store', () => {
-    const landmark = shopping.features.find((f) => f.kind === 'landmark' && f.name === 'Amerikanas');
+  it('walks down the candy aisle of the Américas store', () => {
+    const landmark = shopping.features.find((f) => f.kind === 'landmark' && f.name === 'Américas');
     assert.ok(landmark);
     const north = landmark.z < 0;
     // The aisle runs along room x 232 at depth 216 on the bot grid; the south half is the north one turned 180 degrees.

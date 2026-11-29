@@ -101,7 +101,7 @@ const TILL_MATE: Readonly<Record<ShopBrand, StaffRole>> = {
   brenner: 'stocker',
   hew: 'seller',
   'cacau-chou': 'seller',
-  amerikanas: 'stocker',
+  americas: 'stocker',
   riachuela: 'cleaner',
   travessura: 'cleaner',
   'droga-raio': 'pharmacist',
@@ -275,8 +275,8 @@ function cacauChou(r: Room): void {
 }
 
 /** The logo red; the sign in `client/src/game/render/store-signs.ts` draws the same one. */
-const AMERIKANAS_RED = 0xe60014;
-const AMERIKANAS_WHITE = 0xf8f6f2;
+const AMERICAS_RED = 0xe60014;
+const AMERICAS_WHITE = 0xf8f6f2;
 const SWEETS = [0xe60014, 0xf2c200, 0x1f9bd1, 0x2f9e44, 0xff7ab0, 0xff7a1a, 0x7a3fb0, 0xffffff];
 const HOUSEHOLD = [0xe60014, 0xf2c200, 0x1f6fd1, 0x2f9e44, 0xffffff, 0xdcdcdc, 0x8d8d8d];
 const GONDOLA_HEIGHT = 90;
@@ -288,14 +288,14 @@ function gondolaFace(r: Room, x: number, faceZ: number, width: number, palette: 
   const gap = (GONDOLA_HEIGHT - 8) / levels;
   for (let l = 0; l < levels; l++) {
     const y = 8 + l * gap;
-    r.box(x, faceZ, width - 2, 2 * GONDOLA_GOODS_REACH - 1, 1.6, y, 'white', AMERIKANAS_RED);
+    r.box(x, faceZ, width - 2, 2 * GONDOLA_GOODS_REACH - 1, 1.6, y, 'white', AMERICAS_RED);
     for (let i = 0; i < Math.floor((width - 6) / 9); i++) {
       const gx = x - width / 2 + 7 + i * 9;
       const color = palette[Math.floor(rnd() * palette.length)];
       const h = 7 + Math.floor(rnd() * 3) * 3;
       if (jars && (i + l) % 2 === 0) {
         r.box(gx, faceZ, 6, 6, 11, y + 1.6, 'white', color);
-        r.box(gx, faceZ, 6.6, 6.6, 2, y + 12.6, 'white', AMERIKANAS_RED);
+        r.box(gx, faceZ, 6.6, 6.6, 2, y + 12.6, 'white', AMERICAS_RED);
       } else {
         r.box(gx, faceZ, 7.6, 2 * GONDOLA_GOODS_REACH - 2, Math.min(h, gap - 4), y + 1.6, 'white', color);
       }
@@ -306,10 +306,10 @@ function gondolaFace(r: Room, x: number, faceZ: number, width: number, palette: 
 /** A free-standing double-sided gondola: a white solid core, red ends and cap, goods stacked on both faces. */
 function gondola(r: Room, x: number, z: number, width: number, depth: number, palette: readonly Hex[], seed: number, jars: boolean): void {
   const rnd = seeded(seed);
-  r.solid(x, z, width, depth - 2 * GONDOLA_GOODS_REACH, GONDOLA_HEIGHT, 0, 'white', AMERIKANAS_WHITE);
-  r.box(x, z, width, depth - 2 * GONDOLA_GOODS_REACH + 2, 1.4, GONDOLA_HEIGHT, 'white', AMERIKANAS_RED);
+  r.solid(x, z, width, depth - 2 * GONDOLA_GOODS_REACH, GONDOLA_HEIGHT, 0, 'white', AMERICAS_WHITE);
+  r.box(x, z, width, depth - 2 * GONDOLA_GOODS_REACH + 2, 1.4, GONDOLA_HEIGHT, 'white', AMERICAS_RED);
   for (const side of [-1, 1]) {
-    r.box(x + side * (width / 2 + 1.5), z, 3, depth, GONDOLA_HEIGHT + 3, 0, 'white', AMERIKANAS_WHITE);
+    r.box(x + side * (width / 2 + 1.5), z, 3, depth, GONDOLA_HEIGHT + 3, 0, 'white', AMERICAS_WHITE);
     gondolaFace(r, x, z + side * (depth / 2 - GONDOLA_GOODS_REACH), width, palette, rnd, jars);
   }
 }
@@ -317,8 +317,8 @@ function gondola(r: Room, x: number, z: number, width: number, depth: number, pa
 /** Open bins of loose sweets against a wall. */
 function sweetBin(r: Room, x: number, z: number, seed: number): void {
   const rnd = seeded(seed);
-  r.solid(x, z, 24, 24, 22, 0, 'white', AMERIKANAS_WHITE);
-  r.box(x, z, 24.8, 24.8, 5, 12, 'white', AMERIKANAS_RED);
+  r.solid(x, z, 24, 24, 22, 0, 'white', AMERICAS_WHITE);
+  r.box(x, z, 24.8, 24.8, 5, 12, 'white', AMERICAS_RED);
   for (let i = 0; i < 3; i++) {
     for (let j = 0; j < 3; j++) {
       r.box(x - 7 + i * 7, z - 7 + j * 7, 6, 6, 3 + Math.floor(rnd() * 4), 22, 'white', SWEETS[Math.floor(rnd() * SWEETS.length)]);
@@ -328,13 +328,13 @@ function sweetBin(r: Room, x: number, z: number, seed: number): void {
 
 /** A lollipop stand: a red base with rows of sticks topped by flat coloured heads. */
 function lollipopStand(r: Room, x: number, z: number): void {
-  r.solid(x, z, 26, 26, 14, 0, 'white', AMERIKANAS_RED);
-  r.box(x, z, 28, 28, 1.4, 14, 'white', AMERIKANAS_WHITE);
+  r.solid(x, z, 26, 26, 14, 0, 'white', AMERICAS_RED);
+  r.box(x, z, 28, 28, 1.4, 14, 'white', AMERICAS_WHITE);
   for (let i = 0; i < 5; i++) {
     for (let j = 0; j < 4; j++) {
       const gx = x - 10 + i * 5;
       const gz = z - 9 + j * 6;
-      r.box(gx, gz, 1.2, 1.2, 14, 15.4, 'white', AMERIKANAS_WHITE);
+      r.box(gx, gz, 1.2, 1.2, 14, 15.4, 'white', AMERICAS_WHITE);
       r.box(gx, gz, 4.4, 1.6, 4.4, 29.4, 'white', SWEETS[(i * 3 + j) % SWEETS.length]);
     }
   }
@@ -344,7 +344,7 @@ function lollipopStand(r: Room, x: number, z: number): void {
 function checkoutCandy(r: Room, x: number, z: number): void {
   const rnd = seeded(77);
   for (let tier = 0; tier < 3; tier++) {
-    r.box(x, z - tier * 3, 34, 6, 2, 41.4 + tier * 7, 'white', AMERIKANAS_RED);
+    r.box(x, z - tier * 3, 34, 6, 2, 41.4 + tier * 7, 'white', AMERICAS_RED);
     for (let i = 0; i < 6; i++) {
       r.box(x - 14 + i * 5.6, z - tier * 3, 4.6, 4, 5, 43.4 + tier * 7, 'white', SWEETS[Math.floor(rnd() * SWEETS.length)]);
     }
@@ -358,7 +358,7 @@ function airConditioner(r: Room, x: number, z: number, y: number): void {
   r.box(x, z, w, d, 22, y, 'white', 0xfbfbfb);
   r.box(x, z + d / 2, w - 6, 1, 2.4, y + 5, 'charcoal', 0x3a3d42);
   r.box(x + w / 2 - 10, z + d / 2, 8, 0.8, 3, y + 14, 'screen');
-  r.box(x - w / 2 + 6, z + d / 2, 4, 0.8, 1.4, y + 15, 'white', AMERIKANAS_RED);
+  r.box(x - w / 2 + 6, z + d / 2, 4, 0.8, 1.4, y + 15, 'white', AMERICAS_RED);
 }
 
 /** A white split air conditioner on a side wall, its front toward +x or -x. */
@@ -374,7 +374,7 @@ function wallAirConditioner(r: Room, wallX: number, side: -1 | 1, z: number, y: 
 function pedestalFan(r: Room, x: number, z: number, bladeTint: Hex): void {
   r.box(x, z, 22, 22, 3, 0, 'charcoal', 0x2b2b2b);
   r.box(x, z, 3, 3, 52, 3, 'metal', STEEL);
-  r.box(x, z - 5, 9, 11, 9, 53, 'white', AMERIKANAS_WHITE);
+  r.box(x, z - 5, 9, 11, 9, 53, 'white', AMERICAS_WHITE);
   const cageY = 48;
   const size = 32;
   r.box(x, z + 1, size, 1.5, 1.5, cageY, 'metal', STEEL);
@@ -391,16 +391,16 @@ function checkeredAisle(r: Room): void {
   const size = 32;
   for (let i = 0; i < 6; i++) {
     for (let j = 0; j < 5; j++) {
-      if ((i + j) % 2 === 0) r.box(-80 + i * size, 100 + j * size, size, size, 0.8, 0, 'tile', AMERIKANAS_RED);
+      if ((i + j) % 2 === 0) r.box(-80 + i * size, 100 + j * size, size, size, 0.8, 0, 'tile', AMERICAS_RED);
     }
   }
 }
 
 /** A line of red and white pennants across the candy aisle. */
 function bunting(r: Room, z: number, fromX: number, toX: number, y: number): void {
-  r.box((fromX + toX) / 2, z, toX - fromX, 0.8, 0.8, y, 'white', AMERIKANAS_WHITE);
+  r.box((fromX + toX) / 2, z, toX - fromX, 0.8, 0.8, y, 'white', AMERICAS_WHITE);
   for (let i = 0, x = fromX + 8; x < toX - 4; i++, x += 14) {
-    r.box(x, z, 8, 0.6, 9, y - 9, 'white', i % 2 ? AMERIKANAS_WHITE : AMERIKANAS_RED);
+    r.box(x, z, 8, 0.6, 9, y - 9, 'white', i % 2 ? AMERICAS_WHITE : AMERICAS_RED);
   }
 }
 
@@ -414,18 +414,18 @@ const CANDY_LENGTH = 80;
 /** A ceiling fan's rod climbs 42.5 above its mount, so this keeps the top inside the 176..192 slab under the food court. */
 const FAN_MOUNT_Y = 133;
 
-function amerikanas(r: Room): void {
-  shell(r, { floor: 'tile', floorTint: 0xeceae4, wall: AMERIKANAS_WHITE, trim: AMERIKANAS_RED });
-  r.box(0, 3, 2 * STORE_HALF_WIDTH - 4, 2, 32, 118, 'white', AMERIKANAS_RED);
-  r.box(0, 4.4, 2 * STORE_HALF_WIDTH - 4, 0.4, 3, 130, 'white', AMERIKANAS_WHITE);
-  for (const x of [-230, -80, 80, 230]) r.box(x, 150, 76, 12, 1, CEILING - 1, 'white', AMERIKANAS_RED);
+function americas(r: Room): void {
+  shell(r, { floor: 'tile', floorTint: 0xeceae4, wall: AMERICAS_WHITE, trim: AMERICAS_RED });
+  r.box(0, 3, 2 * STORE_HALF_WIDTH - 4, 2, 32, 118, 'white', AMERICAS_RED);
+  r.box(0, 4.4, 2 * STORE_HALF_WIDTH - 4, 0.4, 3, 130, 'white', AMERICAS_WHITE);
+  for (const x of [-230, -80, 80, 230]) r.box(x, 150, 76, 12, 1, CEILING - 1, 'white', AMERICAS_RED);
   checkeredAisle(r);
   r.fan(-215, 135, FAN_MOUNT_Y, 34);
   r.fan(0, 205, FAN_MOUNT_Y, 36);
 
-  wallShelves(r, 0, 8, 320, 14, 4, HOUSEHOLD, 51, AMERIKANAS_WHITE);
-  counter(r, AMERIKANAS_RED, 0xf5f5f5);
-  r.box(0, 70.7, 141.4, 1.4, 39, 0, 'white', AMERIKANAS_RED);
+  wallShelves(r, 0, 8, 320, 14, 4, HOUSEHOLD, 51, AMERICAS_WHITE);
+  counter(r, AMERICAS_RED, 0xf5f5f5);
+  r.box(0, 70.7, 141.4, 1.4, 39, 0, 'white', AMERICAS_RED);
   checkoutCandy(r, 40, 62);
   lollipopStand(r, -108, 62);
 
@@ -433,29 +433,29 @@ function amerikanas(r: Room): void {
   [122, 150, 198, 226, 254].forEach((z, i) => sweetBin(r, 329, z, 60 + i));
   bunting(r, 135, CANDY_X - CANDY_LENGTH / 2, CANDY_X + CANDY_LENGTH / 2, 150);
 
-  r.solid(-215, 100, 190, 30, 24, 0, 'white', AMERIKANAS_WHITE);
-  r.box(-215, 100, 191, 31, 6, 0, 'white', AMERIKANAS_RED);
+  r.solid(-215, 100, 190, 30, 24, 0, 'white', AMERICAS_WHITE);
+  r.box(-215, 100, 191, 31, 6, 0, 'white', AMERICAS_RED);
   [-277, -215, -153].forEach((x, i) => {
     airConditioner(r, x, 100, 24);
-    r.box(x, 115.8, 30, 0.6, 8, 10, 'white', AMERIKANAS_WHITE);
-    if (i === 1) r.box(x, 116.2, 12, 0.4, 4, 12, 'white', AMERIKANAS_RED);
+    r.box(x, 115.8, 30, 0.6, 8, 10, 'white', AMERICAS_WHITE);
+    if (i === 1) r.box(x, 116.2, 12, 0.4, 4, 12, 'white', AMERICAS_RED);
   });
   [50, 130, 210].forEach((z) => wallAirConditioner(r, -(STORE_HALF_WIDTH - 2.5), -1, z, 96));
-  [-300, -255, -210, -165].forEach((x, i) => pedestalFan(r, x, 170, i % 2 ? 0xf2f2f2 : AMERIKANAS_RED));
+  [-300, -255, -210, -165].forEach((x, i) => pedestalFan(r, x, 170, i % 2 ? 0xf2f2f2 : AMERICAS_RED));
   gondola(r, -215, 235, 190, 20, HOUSEHOLD, 54, false);
 
-  r.rack(316, 48, 'left', 80, [AMERIKANAS_RED, 0xffffff, 0x222222, 0x1f6fd1]);
-  r.rack(160, 40, 'front', 70, [0xffffff, AMERIKANAS_RED, 0xf2c200]);
+  r.rack(316, 48, 'left', 80, [AMERICAS_RED, 0xffffff, 0x222222, 0x1f6fd1]);
+  r.rack(160, 40, 'front', 70, [0xffffff, AMERICAS_RED, 0xf2c200]);
   r.solid(250, 45, 60, 36, 26, 0, 'desk', 0xf3ece0);
   for (const x of [236, 264]) {
-    r.box(x, 44, 26, 25, 9, 26, 'white', AMERIKANAS_RED);
-    r.box(x, 44, 23, 21, 2, 35, 'white', AMERIKANAS_WHITE);
+    r.box(x, 44, 26, 25, 9, 26, 'white', AMERICAS_RED);
+    r.box(x, 44, 23, 21, 2, 35, 'white', AMERICAS_WHITE);
     for (const [i, dx] of [-7, 0, 7].entries()) {
       r.box(x + dx, 45, 6, 12, 4 + i * 2, 37, 'white', HOUSEHOLD[i + 1]);
     }
   }
   r.box(250, 59, 2, 2, 20, 26, 'metal', STEEL);
-  saleSign(r, 250, 59, 46, AMERIKANAS_RED);
+  saleSign(r, 250, 59, 46, AMERICAS_RED);
 }
 
 const BOOKS = [0x8b2e2e, 0x2e5d8b, 0x2f6b3a, 0xc9a227, 0x5a3b7a, 0xd8cdb0, 0x1f3d2b, 0xb5503a];
@@ -578,7 +578,7 @@ const STORES: Record<ShopBrand, (r: Room) => void> = {
   brenner,
   hew,
   'cacau-chou': cacauChou,
-  amerikanas,
+  americas,
   riachuela,
   travessura,
   'droga-raio': drogaRaio,
@@ -592,7 +592,7 @@ const ACCENT: Record<ShopBrand, Hex> = {
   brenner: 0x6e2a22,
   hew: 0xe50010,
   'cacau-chou': 0x6a3a1c,
-  amerikanas: 0xe60014,
+  americas: 0xe60014,
   riachuela: 0x1c2a5a,
   travessura: 0x2e5a3f,
   'droga-raio': 0xd8202a,

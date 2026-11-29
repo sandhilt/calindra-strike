@@ -47,6 +47,8 @@ Changes made after the baseline, newest day first.
 - Shopping Sul Rio: the warm halo of a shop's ceiling lamps hangs on its lamp bars. The Mirante boutiques had one glow floating between the two bars and 50 units behind them, and the pharmacies one off to the side; each bar now has its own (`Room.lamp`, shared by the stores, pharmacies and boutiques), and `shared/test/lamp-halos.test.ts` fails a shop light that is not on a bar.
 - Shopping Sul Rio: a lamp's glow no longer leaks onto the level above or below. A halo is a camera-facing sprite and reached through the slab next to its lamp (the ground floor lamps lit the food court floor, the food court lamps the Mirante); each halo is now cut at the floor and ceiling of its own level (`lightBand` in `shared/src/maps/light-band.ts`, `clipHaloToBand` in `client/src/game/render/halo-clip.ts`).
 
+- The Amerikanas store is renamed **Américas** (brand id `americas`, sign in `store-signs.ts`).
+
 - Dev bots reconnect after a server restart or drop. `BOT_RECONNECT` (default `1`) waits 1 s, then 2 s, up to 5 s between tries, and a protocol mismatch or a join code still stops a bot (`tools/bot-reconnect.ts`).
 
 - CTF: each backpack rests on a waist-high stand at its base. The owner's warnings are a column of alerts under the top bar (`flagAlerts` in `flags.ts`): carrying the enemy backpack, their backpack stolen, or their backpack on the ground. They replace the old carrying banner.

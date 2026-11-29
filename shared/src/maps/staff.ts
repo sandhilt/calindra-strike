@@ -48,7 +48,7 @@ export const STAFF_UNIFORMS: Readonly<Record<StaffUniform, Outfit>> = {
   cea: outfit(0x0050a0, BLACK, WHITE),
   brenner: outfit(0x1b1b1b, 0x2a2a2a, 0xc8102e),
   hew: outfit(0xe50010, BLACK, WHITE),
-  amerikanas: outfit(0xe60014, BLACK, WHITE),
+  americas: outfit(0xe60014, BLACK, WHITE),
   riachuela: outfit(0x1c2a5a, BLACK, 0xe9dcc0),
   travessura: outfit(0x2e5a3f, CHARCOAL, 0xe9dcc0),
   'droga-raio': outfit(0xd8202a, CHARCOAL, WHITE),

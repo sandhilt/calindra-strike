@@ -261,7 +261,7 @@ function atrium(b: MapBuilder, displayCar: boolean): void {
 
   for (const [x, z, brand] of [
     [-1160, -380, 'zarra'], [-700, -600, 'hew'], [350, -360, 'travessura'],
-    [1260, -560, 'amerikanas'], [-1300, -180, 'cea'], [1250, -60, 'brenner'],
+    [1260, -560, 'americas'], [-1300, -180, 'cea'], [1250, -60, 'brenner'],
   ] as const) infoTotem(b, x, z, brand);
 }
 

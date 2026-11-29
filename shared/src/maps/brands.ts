@@ -17,7 +17,7 @@ export const STORE_BRANDS = {
   brenner: { name: 'Brenner', kind: 'shop' },
   hew: { name: 'H&W', kind: 'shop' },
   'cacau-chou': { name: 'Cacau Chou', kind: 'shop' },
-  amerikanas: { name: 'Amerikanas', kind: 'shop' },
+  americas: { name: 'Américas', kind: 'shop' },
   riachuela: { name: 'Riachuela', kind: 'shop' },
   'droga-raio': { name: 'Droga Raio', kind: 'shop' },
   'pague-pouco': { name: 'Farmácia Pague Pouco', kind: 'shop' },

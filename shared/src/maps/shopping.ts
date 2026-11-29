@@ -37,7 +37,7 @@ const MIRANTE_SHOPS: readonly MiranteShops[] = [
 ];
 const STORES: readonly (readonly ShopBrand[])[] = [
   ['zarra', 'cea', 'brenner', 'hew'],
-  ['cacau-chou', 'amerikanas', 'riachuela', 'travessura'],
+  ['cacau-chou', 'americas', 'riachuela', 'travessura'],
 ];
 
 /** Escalator rising toward -z from the atrium floor to the food court, with glass sides and a dark handrail. The client moves the steps. */

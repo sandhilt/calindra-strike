@@ -33,6 +33,8 @@ const OAK = 0x6b4a32;
 
 /** Layer depths off the wall, in units: each one a little deeper than the one under it so faces never fight. */
 const DEPTH = { paint: 1.5, wainscot: 2.5, rail: 4, pilaster: 5, cornice: 7, baseboard: 4, frame: 3, poster: 4 } as const;
+/** How far the baseboard trim stands out from the back wall: nothing standing against the wall may reach past it. */
+export const BASEBOARD_DEPTH_UNITS = DEPTH.baseboard;
 
 /** A box lying on a face between two depths, along the wall from `a1` to `a2` and from `y1` to `y2` over the deck. */
 function layer(b: MapBuilder, f: Face, a1: number, a2: number, y1: number, y2: number, depth: number, mat: Parameters<MapBuilder['deco']>[6], tint?: number): void {

@@ -13,6 +13,8 @@ Changes made after the baseline, newest day first.
 
 - Eu Entrego on Shopping Sul Rio and Natal puts the two backpacks on the Mirante, at the mirrored spots the debug laptops use, instead of the ground. A new `MapDef.ctfBases` and the shared `ctfBases(map, groundY)` resolve them, with `flagBases` as the fallback; the lunch hold point still reads `flagBases`. Bots climb there, the stands and the capture marker follow the new height, `get_state.flags` reports each bag's `floor`, and `PROTOCOL_VERSION` is 31 (`shared/src/maps/shopping.ts`, `shared/src/ctf.ts`, `server/src/game.ts`).
 
+- The Shopping recycling stations moved from beside the food court counters, about 100 units out from the back wall, to the back wall itself in the alcoves between kitchens, so they stop blocking the floor in front of the counters (`shared/src/maps/shopping.ts`). Their collision moves with them, so the protocol bump above covers it.
+
 - Bots on the Mirante no longer stall against a solid piece when the replanned path started on the food court floor under them: `NavGrid.nearest` takes a floor bound for grounded walkers, so a repath starts on the walker's own floor (`server/src/nav.ts`, `bot.ts`).
 
 ### 2026-11-28

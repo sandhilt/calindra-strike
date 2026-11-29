@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { KITCHEN_DEPTH } from '../src/maps/shopping-kitchens.ts';
+import { PLAYER_RADIUS, STAND_HEIGHT } from '../src/constants.ts';
 import { BAY_ESCALATORS, BAY_FOOT_Z, DECK, GALLERY_Z, X, Z } from '../src/maps/shopping-levels.ts';
 import { buildShoppingNatal } from '../src/maps/shopping-natal.ts';
 import { RECYCLE_BIN_DEPTH_UNITS, RECYCLE_BIN_HEIGHT_UNITS, RECYCLE_BIN_WIDTH_UNITS, TRAY_COUNTER_HEIGHT_UNITS } from '../src/maps/shopping-scenery.ts';
@@ -9,9 +9,13 @@ import type { Box } from '../src/maps/types.ts';
 import { CollisionWorld } from '../src/physics.ts';
 
 type Bounds = Pick<Box, 'min' | 'max'>;
-const MAX_COUNTER_GAP_UNITS = 12;
+/** The cabinet back stands against the back wall, past its baseboard trim. */
+const MAX_WALL_GAP_UNITS = 4;
+/** Half the width of a restaurant counter (`cx ± 150` in shopping.ts). */
+const COUNTER_HALF_WIDTH_UNITS = 150;
+/** A station sits next to a kitchen when its nearest edge is within this distance of the kitchen counter. */
+const MAX_KITCHEN_GAP_UNITS = 40;
 const CLEARANCE_UNITS = 64;
-const COUNTER_FRONT_Z = -Z + 132;
 
 function overlaps(a: Bounds, b: Bounds): boolean {
   return a.min.x < b.max.x && a.max.x > b.min.x &&
@@ -27,7 +31,7 @@ function fromNorth(direction: number, x1: number, z1: number, x2: number, z2: nu
 }
 
 for (const map of [buildShopping(), buildShoppingNatal()]) {
-  test(`${map.id} keeps every recycling cabinet at a clear food court tray station`, () => {
+  test(`${map.id} keeps every recycling cabinet against the back wall, beside a kitchen, with room in front`, () => {
     const bins = map.props.filter((prop) => prop.kind === 'recycleBin');
     const world = new CollisionWorld(map);
     assert.equal(bins.filter(({ z }) => z < 0).length, 3);
@@ -48,6 +52,10 @@ for (const map of [buildShopping(), buildShoppingNatal()]) {
       assert.ok(Math.abs(z) + RECYCLE_BIN_DEPTH_UNITS / 2 <= Z, label);
       assert.equal(world.groundBelow(x, y + 1, z, 1), y, label);
       assert.ok(-Math.cos(yaw) * direction > 0.99, label);
+
+      // The back of the cabinet stands against the wall, not out in the food court.
+      const wallGap = direction > 0 ? bounds.min.z + Z : Z - bounds.max.z;
+      assert.ok(wallGap >= 0 && wallGap <= MAX_WALL_GAP_UNITS, `${label}: ${wallGap} units from the back wall`);
 
       const hulls = solids.filter((box) => overlaps(box, bounds));
       assert.equal(hulls.length, 1, label);
@@ -73,24 +81,44 @@ for (const map of [buildShopping(), buildShoppingNatal()]) {
           min.z === tray.min.z && max.z === tray.max.z), label);
       }
 
-      const restaurants = map.restaurants.filter(({ z }) => Math.sign(z) === -direction);
-      assert.ok(restaurants.some(({ x: cx }) => {
-        const kitchenCounter = fromNorth(direction, direction * cx - 150, -Z + KITCHEN_DEPTH,
-          direction * cx + 150, COUNTER_FRONT_Z);
-        return solids.some(({ min, max }) => min.x === kitchenCounter.min.x && max.x === kitchenCounter.max.x &&
-          min.z === kitchenCounter.min.z && max.z === kitchenCounter.max.z && min.y === y && max.y === counterTop) &&
-          Math.max(kitchenCounter.min.x - bounds.max.x, bounds.min.x - kitchenCounter.max.x) <= MAX_COUNTER_GAP_UNITS &&
-          bounds.min.z < kitchenCounter.max.z && bounds.max.z > kitchenCounter.min.z;
-      }), label);
+      // Nothing else stands in the cabinet and counter's footprint: no pilaster, booth or wall fitting. Trays and their
+      // stacks on the counter top belong to the station.
+      const footprint: Bounds = {
+        min: { x: Math.min(bounds.min.x, counter.min.x), y: DECK, z: bounds.min.z },
+        max: { x: Math.max(bounds.max.x, counter.max.x), y: DECK + RECYCLE_BIN_HEIGHT_UNITS, z: bounds.max.z },
+      };
+      const onCounter = (box: Box) => box.min.y >= counterTop && box.min.x >= counter.min.x && box.max.x <= counter.max.x &&
+        box.min.z >= counter.min.z && box.max.z <= counter.max.z;
+      const crowd = map.boxes.filter((box) => box !== hulls[0] && box !== counter && !onCounter(box) && overlaps(box, footprint));
+      assert.deepEqual(crowd.map(({ min, max }) => [min, max]), [], label);
+
+      // The alcove: between two kitchens, and at least one of them close to the station.
+      const restaurants = map.restaurants.filter(({ z: rz }) => Math.sign(rz) === -direction);
+      const kitchens = restaurants.map(({ x: cx }) => cx).sort((a, b) => a - b);
+      const left = kitchens.filter((cx) => cx < x).at(-1);
+      const right = kitchens.find((cx) => cx > x);
+      assert.ok(left !== undefined && right !== undefined, `${label}: not between two kitchens`);
+      const gap = Math.min(
+        footprint.min.x - (left + COUNTER_HALF_WIDTH_UNITS),
+        right - COUNTER_HALF_WIDTH_UNITS - footprint.max.x,
+      );
+      assert.ok(gap >= 0 && gap <= MAX_KITCHEN_GAP_UNITS, `${label}: ${gap} units from the nearest kitchen counter`);
+
+      // A standing player fits in front of the cabinet and in front of the counter.
+      const front = direction > 0 ? bounds.max.z : bounds.min.z;
+      const standing = front + direction * (PLAYER_RADIUS + 1);
+      for (const spotX of [x, (counter.min.x + counter.max.x) / 2]) {
+        assert.equal(world.hullOverlaps(spotX, y + 0.1, standing, STAND_HEIGHT), false, `${label}: no room in front at ${spotX}`);
+      }
 
       const approaches = [
-        ...restaurants.map(({ x: cx }) => fromNorth(direction, direction * cx - 150, COUNTER_FRONT_Z,
-          direction * cx + 150, COUNTER_FRONT_Z + CLEARANCE_UNITS)),
+        ...restaurants.map(({ x: cx }) => fromNorth(direction, direction * cx - 150, -Z + 132,
+          direction * cx + 150, -Z + 132 + CLEARANCE_UNITS)),
         ...BAY_ESCALATORS.map(({ x1, x2 }) => fromNorth(direction, x1, BAY_FOOT_Z, x2, BAY_FOOT_Z + CLEARANCE_UNITS)),
         fromNorth(direction, -576, GALLERY_Z - CLEARANCE_UNITS, 576, GALLERY_Z),
       ];
       for (const approach of approaches) {
-        assert.ok(!overlaps(bounds, approach) && !overlaps(counter, approach), label);
+        assert.ok(!overlaps(footprint, approach) && !overlaps(counter, approach), label);
       }
     }
   });

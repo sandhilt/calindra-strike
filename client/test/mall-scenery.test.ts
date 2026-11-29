@@ -33,8 +33,8 @@ test('easels and bins share the scenery mesh and use one printed atlas per kind'
   const props = map.props.filter(({ kind }) => kind === 'saleEasel' || kind === 'recycleBin');
   const cabinets = props.filter((p): p is Extract<MapProp, { kind: 'recycleBin' }> => p.kind === 'recycleBin');
   assert.deepEqual(cabinets.map(({ x, y, z }) => [x, y, z]), [
-    [-962, 192, -1418], [198, 192, -1418], [962, 192, -1418],
-    [962, 192, 1418], [-198, 192, 1418], [-962, 192, 1418],
+    [-942, 192, -1515], [174, 192, -1515], [942, 192, -1515],
+    [942, 192, 1515], [-174, 192, 1515], [-942, 192, 1515],
   ]);
   const { group } = buildProps(props, () => undefined, QUALITY.performance);
   const meshes = group.children.filter((child) => child instanceof THREE.Mesh);

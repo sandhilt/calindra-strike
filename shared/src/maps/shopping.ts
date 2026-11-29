@@ -1,11 +1,11 @@
-import { saleEasel, saleRibbon, trayStation, TRAY_COUNTER_HEIGHT_UNITS } from './shopping-scenery.ts';
+import { RECYCLE_BIN_DEPTH_UNITS, saleEasel, saleRibbon, trayStation, TRAY_COUNTER_HEIGHT_UNITS } from './shopping-scenery.ts';
 import { brandMat, STORE_BRANDS, type FoodBrand, type ShopBrand } from './brands.ts';
 import { MapBuilder } from './builder.ts';
 import { coverShopping } from './shopping-cover.ts';
 import { Room } from './room.ts';
 import { buildKitchen, counterTint, KITCHEN_DEPTH, KITCHEN_FLOOR, KITCHEN_HEIGHT, KITCHEN_WIDTH } from './shopping-kitchens.ts';
 import { CANOPY_BOTTOM, DECK, DECK3, DROP_HEIGHT, FACADE_Z, FOOD_CEILING, GALLERY_Z, RAIL, ROOF, ROOF_CLIP_MARGIN, SLAB, WALL, X, Z } from './shopping-levels.ts';
-import { dressDeckWalls } from './shopping-deck-walls.ts';
+import { BASEBOARD_DEPTH_UNITS, dressDeckWalls } from './shopping-deck-walls.ts';
 import { dressStore, storeAccent, TILL_HEIGHT } from './shopping-stores.ts';
 import { LIFT_GAP_HALF, topFloor, type MiranteShops } from './shopping-top.ts';
 import type { EscalatorTravel, MapDef } from './types.ts';
@@ -150,10 +150,12 @@ function foodCourt(b: MapBuilder, brands: readonly FoodBrand[]): void {
     b.landmark(STORE_BRANDS[brand].name, cx, -Z + 152);
     b.restaurant(cx, DECK, -Z + 162, brand);
   });
-  const trayStationZ = -Z + 118;
-  trayStation(b, -962, DECK, trayStationZ, 1);
-  trayStation(b, 198, DECK, trayStationZ, -1);
-  trayStation(b, 962, DECK, trayStationZ, -1);
+  // Recycling stations stand against the back wall in the alcoves beside the kitchens. Each pilaster skirt reaches 2 units
+  // past its pilaster, so the outer stations sit 2 units inside those skirts (x ±942 and 174 rather than ±944 and 176).
+  const trayStationZ = -Z + BASEBOARD_DEPTH_UNITS + RECYCLE_BIN_DEPTH_UNITS / 2;
+  trayStation(b, -942, DECK, trayStationZ, 1);
+  trayStation(b, 174, DECK, trayStationZ, -1);
+  trayStation(b, 942, DECK, trayStationZ, -1);
   const tables = [
     ...[-1150, -880, -560, -200, 200, 560, 880, 1150].map((x) => [x, -Z + 272] as const),
     ...[-1136, -720, -280, 96, 496, 912].map((x) => [x, -1136] as const),

@@ -100,7 +100,7 @@ import { Input } from './input.ts';
 import { ReloadPlayback } from './reload-playback.ts';
 import type { Connection } from './net.ts';
 import { BLACK_FRIDAY_PITCH, BLACK_FRIDAY_TAG, DEFUSE_BANNER_MS, useRefusal, beepIntervalMs, bombMessage, bombRole, bombStatus, bombView, carryNotice, defuseBannerScene, defuseProgress, fuseUrgency, plantProgress, scoreUnit, type BombView, type DefuseBanner } from './bomb.ts';
-import { flagViews, flagMessage, flagStatus, type FlagView } from './flags.ts';
+import { flagViews, flagMessage, flagStatus, flagAlerts, type FlagView, type FlagViewer } from './flags.ts';
 import { leadBanner } from './lead-banner.ts';
 import { BombRenderer, type CarrierPose } from './render/bomb.ts';
 import { FlagsView } from './render/flags.ts';
@@ -333,6 +333,7 @@ export class ClientGame {
   private readonly remotes = new Map<number, Remote>();
   private flags: FlagView[] = [];
   private flagRenderer?: FlagsView;
+  private flagBaseSpots: readonly { x: number; y: number; z: number }[] = [];
   /** The last leader the server announced in this match, in the mode's own key space (a team index in team modes). */
   private leadHolder: number | null = null;
   private lunch: LunchView | null = null;
@@ -763,6 +764,24 @@ export class ClientGame {
     if (st?.kind === 'player' && st.canSwitch) this.net.send({ t: 'team', team: 1 - st.team });
   }
 
+  /** The CTF backpacks and their stands exist only in CTF matches; every other mode builds no flag view. */
+  private syncFlagView(): void {
+    const wanted = this.match.mode === 'ctf';
+    if (wanted && !this.flagRenderer) {
+      this.flagRenderer = new FlagsView(this.flagBaseSpots);
+      this.scene.add(this.flagRenderer.group);
+    } else if (!wanted && this.flagRenderer) {
+      this.flagRenderer.dispose();
+      this.flagRenderer = undefined;
+    }
+  }
+
+  /** Whom the backpack warnings are about: nobody for a spectator, before a team, or outside a live match. */
+  private flagViewer(): FlagViewer | null {
+    if (this.spectator || this.match.phase !== 'live' || this.myTeam < 0) return null;
+    return { team: this.myTeam, id: this.myId, alive: this.alive };
+  }
+
   private loadMap(index: number): void {
     if (index === this.mapIndex) return;
     this.mapIndex = index;
@@ -801,8 +820,9 @@ export class ClientGame {
       ? Math.max(0, groundY(fixedSite.x + BOMB_SITE_RADIUS_UNITS - 1, fixedSite.z) - fixedSite.y)
       : 0;
     this.flagRenderer?.dispose();
-    this.flagRenderer = new FlagsView(bases);
-    this.scene.add(this.flagRenderer.group);
+    this.flagRenderer = undefined;
+    this.flagBaseSpots = bases;
+    this.syncFlagView();
     this.clearCarrapeta();
     this.lunch = null;
     this.colleaguesView?.dispose();
@@ -1372,6 +1392,7 @@ export class ClientGame {
       this.view.setSleeveColor(this.nameOf(this.myId).color);
     }
     if (info.map !== this.mapIndex) this.loadMap(info.map);
+    this.syncFlagView();
     if (info.phase === 'podium') {
       this.enterPodium(info);
     } else {
@@ -2329,7 +2350,7 @@ export class ClientGame {
     hud.setSpectatorBar(this.spectatorBar());
     const title = `${this.map.name} · ${MODE_LABEL[this.match.mode]}`;
     hud.showScoreboard(this.watching() ? this.scoreboardOpen : this.input.down('scoreboard'), rows, title, tdm ? this.teamScores : null, scoreUnit(this.match.mode), spectatorRows(this.spectators, this.myId));
-    hud.setFlags(this.lunch ? lunchStatus(this.lunch, now, this.map.restaurants[this.lunch.target]?.name ?? 'almoço') : this.flags.map(flag => ({ team: flag.team, text: flagStatus(flag, now, id => this.nameOf(id).name) })), !this.spectator && this.flags.some(flag => flag.state === 'carried' && flag.carrier === this.myId));
+    hud.setFlags(this.lunch ? lunchStatus(this.lunch, now, this.map.restaurants[this.lunch.target]?.name ?? 'almoço') : this.flags.map(flag => ({ team: flag.team, text: flagStatus(flag, now, id => this.nameOf(id).name) })), flagAlerts(this.flags, this.flagViewer(), now, id => this.names.get(id)?.name));
     this.updateBombHud(hud, now);
     hud.setCarrapetaStatus(this.carrapeta ? carrapetaStatus(this.carrapeta, now, id => id === this.myId ? 'você está com ela' : this.nameOf(id).name) : null);
     const following = this.lunch && !this.spectator && this.alive ? followersOf(this.lunch, this.myId) : 0;

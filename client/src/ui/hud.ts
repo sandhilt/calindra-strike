@@ -2,6 +2,7 @@ import { BLACK_FRIDAY_DISCOUNT_PERCENT, TEAMS, type RadioMenu } from '@calindra-
 import { type ActionId, type Bindings, actionBindingLabel } from '../game/bindings.ts';
 import { BLACK_FRIDAY_PITCH, type BombRole, type CarryNotice } from '../game/bomb.ts';
 import { CARRAPETA_BANNERS, CARRAPETA_SYMBOL, type CarrapetaBanner } from '../game/carrapeta.ts';
+import type { FlagAlert } from '../game/flags.ts';
 import { dropEventBanner, emptyEventSlot, finishEventBanner, offerEventBanner, type EventBannerSlot, type EventSkin } from '../game/event-banner.ts';
 import type { LeadBanner } from '../game/lead-banner.ts';
 import type { LunchRow } from '../game/lunch.ts';
@@ -92,7 +93,7 @@ export class Hud {
   private readonly leadersLeft = h('div', { style: 'display:flex;gap:8px' });
   private readonly leadersRight = h('div', { style: 'display:flex;gap:8px' });
   private readonly flagStatus = h('div', { class: 'flag-status glass hidden' });
-  private readonly flagBanner = h('div', { class: 'flag-banner glass hidden', text: 'você está com a mochila, volte à base' });
+  private readonly flagAlertBox = h('div', { class: 'flag-alerts hidden', role: 'status' });
   private readonly bombRole = h('div', { class: 'bomb-role glass hidden' });
   private readonly bombStatus = h('div', { class: 'bomb-status glass hidden' });
   /** The one big centred banner, shared by Black Friday and the deathmatch lead: skins differ, the slot and the box do not. */
@@ -259,7 +260,7 @@ export class Hud {
       h('div', { class: 'topbar' }, [this.leadersLeft, this.timer, this.leadersRight]),
       this.feed,
       this.flagStatus,
-      this.flagBanner,
+      this.flagAlertBox,
       this.bombRole,
       this.bombStatus,
       this.bombCarry,
@@ -344,10 +345,15 @@ export class Hud {
     });
   }
 
-  setFlags(flags: (LunchRow | { team: number; text: string })[], carrying: boolean): void {
-    this.set('flags', JSON.stringify([flags, carrying]), () => {
+  /** Per-team status rows, plus the viewer's own backpack warnings (carrying, stolen, dropped), which the state decision in flags.ts builds. */
+  setFlags(flags: (LunchRow | { team: number; text: string })[], alerts: readonly FlagAlert[]): void {
+    this.set('flags', JSON.stringify([flags, alerts]), () => {
       this.flagStatus.classList.toggle('hidden', !flags.length);
-      this.flagBanner.classList.toggle('hidden', !carrying);
+      this.flagAlertBox.classList.toggle('hidden', !alerts.length);
+      this.flagAlertBox.replaceChildren(...alerts.map(alert => h('div', { class: 'flag-alert', 'data-kind': alert.kind }, [
+        svg(ICONS.backpack),
+        h('div', { class: 'flag-alert-text' }, [h('b', { text: alert.title }), h('span', { text: alert.detail })]),
+      ])));
       this.flagStatus.replaceChildren(...flags.map(flag => {
         const label = h('span', { text: TEAMS[flag.team].name + ': ' + flag.text });
         if (!('big' in flag)) return h('span', { style: 'color:' + TEAMS[flag.team].color }, [label]);

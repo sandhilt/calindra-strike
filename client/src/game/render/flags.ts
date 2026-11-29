@@ -5,6 +5,13 @@ import { Parts, newPropMaterial } from './prop-parts.ts';
 
 const BASE_RADIUS_UNITS = 55;
 const BASE_LIFT_UNITS = 1;
+/** Where the backpack rests on its stand, waist to chest of a standing player (tuning value, units). */
+export const STAND_TOP_UNITS = 46;
+const STAND_FOOT_RADIUS_UNITS = 14;
+const STAND_POST_UNITS = 3;
+const STAND_CRADLE_WIDTH_UNITS = 28;
+const STAND_CRADLE_DEPTH_UNITS = 10;
+const STAND_LIP_UNITS = 5;
 // The avatar's back faces local +Z. Clear the vest and keep the bag above the hips.
 const BACK_OFFSET_UNITS = 19;
 const HIP_CLEARANCE_UNITS = 2;
@@ -41,6 +48,22 @@ function buildBackpack(color: string): THREE.Group {
   return backpack;
 }
 
+/** A code-drawn backpack stand in the team colour: a foot, a post and a cradle the backpack rests on. Local origin is the ground. */
+export function buildStand(color: string): THREE.BufferGeometry | null {
+  const trim = new THREE.Color(color).getHex();
+  const metal = 0x2b3440;
+  const cradleY = STAND_TOP_UNITS - 1.5;
+  const lipY = STAND_TOP_UNITS + STAND_LIP_UNITS / 2 - 1.5;
+  const geometry = new Parts()
+    .cylinder(STAND_FOOT_RADIUS_UNITS, STAND_FOOT_RADIUS_UNITS, 3, 16, metal, { x: 0, y: 1.5, z: 0 })
+    .box(STAND_POST_UNITS, STAND_TOP_UNITS - 4, STAND_POST_UNITS, metal, { x: 0, y: (STAND_TOP_UNITS + 3) / 2, z: 0 })
+    .box(STAND_CRADLE_WIDTH_UNITS, 3, STAND_CRADLE_DEPTH_UNITS, trim, { x: 0, y: cradleY, z: 0 })
+    .box(2, STAND_LIP_UNITS, STAND_CRADLE_DEPTH_UNITS, trim, { x: -STAND_CRADLE_WIDTH_UNITS / 2, y: lipY, z: 0 })
+    .box(2, STAND_LIP_UNITS, STAND_CRADLE_DEPTH_UNITS, trim, { x: STAND_CRADLE_WIDTH_UNITS / 2, y: lipY, z: 0 })
+    .merge();
+  return geometry;
+}
+
 export class FlagsView {
   readonly group = new THREE.Group();
   private readonly items;
@@ -50,13 +73,15 @@ export class FlagsView {
     this.items = bases.map((base, team) => {
       const color = TEAMS[team].color;
       const backpack = buildBackpack(color);
+      const stand = new THREE.Mesh(buildStand(color) ?? new THREE.BufferGeometry(), newPropMaterial());
+      stand.position.set(base.x, base.y, base.z);
       const marker = new THREE.Mesh(new THREE.RingGeometry(BASE_RADIUS_UNITS - 5, BASE_RADIUS_UNITS, 40), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.7, depthWrite: false }));
       marker.rotation.x = -Math.PI / 2;
       marker.position.set(base.x, base.y + BASE_LIFT_UNITS, base.z);
       const countdown = marker.clone();
       countdown.geometry = marker.geometry.clone();
       countdown.material = marker.material.clone();
-      this.group.add(backpack, marker, countdown);
+      this.group.add(backpack, marker, countdown, stand);
       return { backpack, marker, countdown };
     });
     this.group.visible = false;
@@ -74,6 +99,7 @@ export class FlagsView {
       item.countdown.visible = view?.state === 'dropped';
       if (!view) return;
       if (back) item.backpack.position.set(0, HIP_CLEARANCE_UNITS, BACK_OFFSET_UNITS);
+      else if (view.state === 'home') item.backpack.position.set(view.x, view.y + STAND_TOP_UNITS, view.z);
       else item.backpack.position.set(view.x, view.y, view.z);
       if (view.state === 'dropped') {
         const remaining = THREE.MathUtils.clamp((view.returnAt - now) / (CTF_RETURN_TICKS * TICK_MS), 0, 1);

@@ -21,6 +21,41 @@ export function flagStatus(flag: FlagView, now: number, name: (id: number) => st
   return `no chão · ${Math.max(0, Math.ceil((flag.returnAt - now) / 1000))} s`;
 }
 
+/** The local player as the backpack indicator sees them: no team means spectator or before a team. */
+export interface FlagViewer {
+  team: number;
+  id: number;
+  alive: boolean;
+}
+
+/**
+ * The persistent CTF warnings for the viewer: (a) carrying the enemy backpack, (b) their own backpack stolen,
+ * (c) their own backpack dropped away from base. (a) ends with death, (b) and (c) end when it returns or is captured.
+ */
+export type FlagAlertKind = 'carrying' | 'stolen' | 'away';
+export interface FlagAlert {
+  kind: FlagAlertKind;
+  title: string;
+  detail: string;
+}
+
+export function flagAlerts(flags: readonly FlagView[], viewer: FlagViewer | null, now: number, name: (id: number) => string | undefined): FlagAlert[] {
+  if (!viewer) return [];
+  const alerts: FlagAlert[] = [];
+  const carrying = flags.some(flag => flag.team !== viewer.team && flag.state === 'carried' && flag.carrier === viewer.id);
+  if (viewer.alive && carrying) alerts.push({ kind: 'carrying', title: 'Você está com a mochila', detail: 'leve-a até a sua base' });
+  const own = flags.find(flag => flag.team === viewer.team);
+  if (own?.state === 'carried') {
+    const thief = name(own.carrier);
+    alerts.push({ kind: 'stolen', title: 'Sua mochila foi roubada', detail: thief ? `com ${thief}` : 'com um inimigo' });
+  }
+  if (own?.state === 'dropped') {
+    const seconds = Math.max(0, Math.ceil((own.returnAt - now) / 1000));
+    alerts.push({ kind: 'away', title: 'Sua mochila está no chão', detail: `volta sozinha em ${seconds} s` });
+  }
+  return alerts;
+}
+
 export function flagMessage(what: FlagAction, team: number, by: number, name: string): string {
   const target = `mochila dos ${TEAMS[team].name}`;
   if (by < 0) return `${target} voltou sozinha`;

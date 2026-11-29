@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { CTF_RETURN_TICKS, TEAMS, TICK_MS } from '@calindra-strike/shared';
-import { FlagsView } from '../src/game/render/flags.ts';
+import { FlagsView, STAND_TOP_UNITS } from '../src/game/render/flags.ts';
 
-test('the CTF backpack rests on the floor, follows the torso, and returns to the drop point', () => {
+test('the CTF backpack rests on its stand, follows the torso, and returns to the drop point', () => {
   const base = { x: 10, y: 20, z: 30, team: 0 };
   const view = new FlagsView([base]);
   const [backpack, marker, countdown] = view.group.children;
@@ -20,7 +20,7 @@ test('the CTF backpack rests on the floor, follows the torso, and returns to the
   back.rotation.set(-0.4, Math.PI / 2, 0);
   const carrierBack = (id: number) => id === 7 ? back : undefined;
   view.update([{ ...base, state: 'home' }], 0, carrierBack);
-  assert.equal(new THREE.Box3().setFromObject(backpack).min.y, base.y);
+  assert.equal(new THREE.Box3().setFromObject(backpack).min.y, base.y + STAND_TOP_UNITS);
   assert.equal(countdown.visible, false);
 
   const carried = { ...base, state: 'carried', carrier: 7 } as const;

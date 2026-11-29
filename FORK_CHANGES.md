@@ -49,6 +49,8 @@ Changes made after the baseline, newest day first.
 
 - Dev bots reconnect after a server restart or drop. `BOT_RECONNECT` (default `1`) waits 1 s, then 2 s, up to 5 s between tries, and a protocol mismatch or a join code still stops a bot (`tools/bot-reconnect.ts`).
 
+- CTF: each backpack rests on a waist-high stand at its base. The owner's warnings are a column of alerts under the top bar (`flagAlerts` in `flags.ts`): carrying the enemy backpack, their backpack stolen, or their backpack on the ground. They replace the old carrying banner.
+
 - Free-for-all and TDM show a big centred lead banner when the lead changes hands, with the score. Black Friday takes the same slot and beats a lead change, and one more banner can wait behind it (`event-banner.ts`, `lead-banner.ts`). The `lead` event carries the score.
 
 - The Tab board lists the spectators with the side each one watches, and its footer counts players, bots, spectators and the total (`spectate/board.ts`). The welcome message carries the spectators, and a `spectators` message keeps the list current, sent as an essential message.

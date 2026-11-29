@@ -10,7 +10,8 @@ import type { Box } from '../src/maps/types.ts';
 /** Overlaps thinner than this (units) are faces that merely touch. */
 const SLACK_UNITS = 0.5;
 
-const base = buildShopping();
+/** The Christmas map is built on the frozen fountain, so its base is too. */
+const base = buildShopping({ frozenFountain: true });
 const natal = buildShoppingNatal();
 const isDisplayCar = ({ min, max }: Box) =>
   min.y >= 5 && max.y <= 68 &&

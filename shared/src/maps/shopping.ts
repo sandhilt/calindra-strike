@@ -56,18 +56,38 @@ function escalator(b: MapBuilder, x1: number, x2: number, travel: EscalatorTrave
   }
 }
 
-function fountain(b: MapBuilder): void {
-  const R = 160;
-  const T = 24;
-  b.add(-R, 0, -R, R, 36, -R + T, 'tile');
-  b.add(-R, 0, R - T, R, 36, R, 'tile');
-  b.add(-R, 0, -R + T, -R + T, 36, R - T, 'tile');
-  b.add(R - T, 0, -R + T, R, 36, R - T, 'tile');
-  b.deco(-R + T, 24, -R + T, R - T, 28, R - T, 'water');
+/** Fountain layout (units). The Christmas dress frosts it, so it reads these too. */
+export const FOUNTAIN = {
+  /** Half the outer side of the square basin ring, and the width of its walls. */
+  ringHalf: 160,
+  ringWidth: 24,
+  /** Top of the basin walls, and the water surface inside them. */
+  ringTop: 36,
+  poolTop: 28,
+  /** The raised platform in the middle, its top, and half its side; the upper pool is a square of `upperPoolHalf`. */
+  platformTop: 106,
+  platformHalf: 84,
+  upperPoolHalf: 76,
+} as const;
+
+/**
+ * The fountain. Frozen, both pools are solid ice floors in the `ice` mat: the lower one rises from the atrium floor, so
+ * nobody can get under it, and the upper one sits on the platform. Shots still pass through them as through water. The
+ * jet is the prop's frozen state. Unfrozen, the pools are the non-solid water of the base map.
+ */
+function fountain(b: MapBuilder, frozen: boolean): void {
+  const { ringHalf: R, ringWidth: T, ringTop, poolTop, platformTop, platformHalf, upperPoolHalf } = FOUNTAIN;
+  b.add(-R, 0, -R, R, ringTop, -R + T, 'tile');
+  b.add(-R, 0, R - T, R, ringTop, R, 'tile');
+  b.add(-R, 0, -R + T, -R + T, ringTop, R - T, 'tile');
+  b.add(R - T, 0, -R + T, R, ringTop, R - T, 'tile');
+  if (frozen) b.add(-R + T, 0, -R + T, R - T, poolTop, R - T, 'ice', { shoot: true });
+  else b.deco(-R + T, 24, -R + T, R - T, poolTop, R - T, 'water');
   b.block(0, 0, 72, 72, 96, 'tile');
-  b.block(0, 0, 168, 168, 10, 'tile', 96);
-  b.deco(-76, 106, -76, 76, 108, 76, 'water');
-  b.prop({ kind: 'fountain', x: 0, y: 108, z: 0, radius: 76 });
+  b.block(0, 0, platformHalf * 2, platformHalf * 2, platformTop - 96, 'tile', 96);
+  if (frozen) b.add(-upperPoolHalf, platformTop, -upperPoolHalf, upperPoolHalf, platformTop + 2, upperPoolHalf, 'ice', { shoot: true });
+  else b.deco(-upperPoolHalf, platformTop, -upperPoolHalf, upperPoolHalf, platformTop + 2, upperPoolHalf, 'water');
+  b.prop({ kind: 'fountain', x: 0, y: platformTop + 2, z: 0, radius: upperPoolHalf, ...(frozen ? { frozen: true as const } : {}) });
   b.deco(-R, 36, -R, R, 38, -R + 3, 'lime');
   b.deco(-R, 36, R - 3, R, 38, R, 'lime');
   b.light(0, 220, 0, '#8fe3ff');
@@ -155,7 +175,7 @@ function foodCourt(b: MapBuilder, brands: readonly FoodBrand[]): void {
  * the food court upstairs, the Mirante gallery above it, escalators and a glass lift between them.
  * North half authored once and mirrored 180 degrees.
  */
-export function buildShopping({ displayCar = true } = {}): MapDef {
+export function buildShopping({ displayCar = true, frozenFountain = false } = {}): MapDef {
   const b = new MapBuilder();
 
   b.add(-X - 64, -32, -Z - 64, X + 64, 0, Z + 64, 'tile');
@@ -169,7 +189,7 @@ export function buildShopping({ displayCar = true } = {}): MapDef {
   b.add(-X - 32, WALL, -Z, -X, 3200, Z, 'clip', { visible: false, shoot: true });
   b.sealOutside(X, Z);
 
-  fountain(b);
+  fountain(b, frozenFountain);
 
   let half = 0;
   b.mirrored(() => {
@@ -232,7 +252,10 @@ export function buildShopping({ displayCar = true } = {}): MapDef {
     subtitle: 'escada rolante, chafariz e praça de alimentação',
     bounds: { minX: -X, maxX: X, minZ: -Z, maxZ: Z },
     dropArea: { minX: -X + DROP_END_MARGIN, maxX: X - DROP_END_MARGIN, minZ: -600, maxZ: 600 },
-    defuseSite: { x: 0, y: 0, z: 0 },
+    // Frozen, the site is on the top of the lower ice, between the centre column and the south rim. Bots hold USE within
+    // 100 units of it horizontally (BOMB_SITE_RADIUS less 60), and the client lifts the plant ring to the rim height there.
+    // The site is not on the wire, so the protocol version moves with it.
+    defuseSite: frozenFountain ? { x: 0, y: FOUNTAIN.poolTop, z: 100 } : { x: 0, y: 0, z: 0 },
     defuseBases: [{ x: -1090, y: DECK3, z: -1020 }, { x: 1090, y: DECK3, z: 1020 }],
     flagBases: [{ x: -1000, z: -480 }, { x: 1000, z: 480 }],
     dropHeight: DROP_HEIGHT,

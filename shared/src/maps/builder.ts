@@ -150,6 +150,7 @@ export class MapBuilder {
       case 'saleRibbon':
       case 'recycleBin':
       case 'storeScreen':
+      case 'plaque':
         return { ...p, x, z, yaw: p.yaw - turn };
       case 'flame':
       case 'steam':

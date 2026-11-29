@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md` and `AGENTS.md`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `5406091`
+- Covered through: `ee0257a`
 
 ## Log
 
@@ -71,7 +71,11 @@ Changes made after the baseline, newest day first.
 
 - Coloured lights glow in their own tint through the `glow` material (`client/src/game/render/glow.ts`): Rudolph's nose and the baubles. The `lamp` material stays warm white and ignores its tint.
 
+- Shopping Sul Rio: Natal has a frozen fountain. Both pools are solid ice that you can stand on, and shots pass through them like water. A plaque ("CHAFARIZ CONGELADO") stands in the atrium, and the debug defusion site is on the ice between the centre column and the south rim (`buildShopping({ frozenFountain })` in `shopping.ts`).
+
 - Rudolph and Dasher are the two reindeer of the sleigh (`SLEIGH_TEAM` in `shopping-natal.ts`). Rudolph has the only glowing red nose.
+
+- `PROTOCOL_VERSION` is 30, up from 28. The frozen fountain changes collision and the Natal bomb site is not on the wire, so older clients would walk through the ice or plant at the old spot (`shared/src/constants.ts`).
 
 - Dev bots reconnect after a server restart or drop. `BOT_RECONNECT` (default `1`) waits 1 s, then 2 s, up to 5 s between tries, and a protocol mismatch or a join code still stops a bot (`tools/bot-reconnect.ts`).
 

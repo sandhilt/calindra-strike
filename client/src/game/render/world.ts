@@ -99,6 +99,9 @@ function materialFor(look: Look, christmas: boolean): THREE.Material {
         metalness: 0.15,
         depthWrite: false,
       });
+    case 'ice':
+      // Frozen water: pale and frosted, and still, so nothing scrolls it.
+      return new THREE.MeshStandardMaterial({ color: '#c9ecff', emissive: '#6fbfe6', emissiveIntensity: 0.22, transparent: true, opacity: 0.9, roughness: 0.3, metalness: 0.05, depthWrite: false });
     case 'plant':
       return new THREE.MeshStandardMaterial({ map: TEX.plant(), roughness: 0.9, vertexColors: true });
     default: {
@@ -371,10 +374,10 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     const material = materialFor(mat, map.id === 'shopping-natal');
     materials.set(mat, material);
     const mesh = new THREE.Mesh(geo, material);
-    const caster = !isBrandMat(mat) && !['glass', 'water', 'lime', 'lamp', 'glow', 'screen', 'ground', 'carpet', 'eitri', 'logo'].includes(mat);
+    const caster = !isBrandMat(mat) && !['glass', 'water', 'ice', 'lime', 'lamp', 'glow', 'screen', 'ground', 'carpet', 'eitri', 'logo'].includes(mat);
     mesh.castShadow = caster;
-    mesh.receiveShadow = mat !== 'lime' && mat !== 'glass' && mat !== 'water';
-    if (mat === 'glass' || mat === 'water') mesh.renderOrder = 5;
+    mesh.receiveShadow = mat !== 'lime' && mat !== 'glass' && mat !== 'water' && mat !== 'ice';
+    if (mat === 'glass' || mat === 'water' || mat === 'ice') mesh.renderOrder = 5;
     group.add(mesh);
   }
 

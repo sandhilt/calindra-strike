@@ -35,6 +35,7 @@ import { addCabDecor, addSnowman } from './christmas.ts';
 import { addSanta } from './santa.ts';
 import type { QualityProfile } from './quality.ts';
 import { signCanvas } from './store-signs.ts';
+import { plaqueTexture } from './plaque-art.ts';
 import { storeScreenAtlas } from './store-screen-art.ts';
 import { buildRecycleBins, buildSaleEasels, buildSaleRibbons } from './mall-scenery.ts';
 import { buildTwinkleLights } from './twinkle-lights.ts';
@@ -322,8 +323,31 @@ const JET_HEIGHT_UNITS = 88;
 /** Pose the water stands in when ambient motion is off. */
 const STILL_WATER_SECONDS = 0.37;
 
+/** A frozen fountain is scenery: its jets stand as iced columns with the drops still in the air, merged with the other statics. */
+const ICE_TINT = 0xd6f1ff;
+const ICE_DROP_SIZE_UNITS = 2.6;
+function freezeFountain(f: PropOf<'fountain'>, statics: Parts): void {
+  statics.at(f.x, f.y, f.z).cylinder(1.8, 4.5, JET_HEIGHT_UNITS, 8, ICE_TINT, { x: 0, y: JET_HEIGHT_UNITS / 2, z: 0 });
+  const pose: DropPose = { r: 0, y: 0 };
+  for (const [spec, arcs, perArc, spin] of [[JET_DROP, JET_ARCS, JET_DROPS_PER_ARC, 0.3], [CASCADE_DROP, CASCADE_ARCS, CASCADE_DROPS_PER_ARC, 0.1]] as const) {
+    for (let k = 0; k < arcs; k++) {
+      const angle = (k * Math.PI * 2) / arcs + spin;
+      for (let i = 0; i < perArc; i++) {
+        dropPose(pose, spec, lifeFraction(STILL_WATER_SECONDS, spec.lifeSeconds, i / perArc + k * 0.071));
+        const s = ICE_DROP_SIZE_UNITS;
+        statics.at(f.x + Math.cos(angle) * pose.r, f.y + pose.y, f.z + Math.sin(angle) * pose.r).box(s, s, s, ICE_TINT, { x: 0, y: 0, z: 0 });
+      }
+    }
+  }
+}
+
 function buildFountains(items: readonly PropOf<'fountain'>[], ctx: PropContext): PropGroup {
-  if (items.length === 0) return still();
+  for (const f of items) if (f.frozen) freezeFountain(f, ctx.statics);
+  const running = items.filter((f) => !f.frozen);
+  return running.length === 0 ? still() : buildRunningFountains(running, ctx);
+}
+
+function buildRunningFountains(items: readonly PropOf<'fountain'>[], ctx: PropContext): PropGroup {
   const water = new THREE.MeshStandardMaterial({ color: 0xd8f3ff, emissive: 0x4aa8c8, emissiveIntensity: 0.4, transparent: true, opacity: 0.8, roughness: 0.1, depthWrite: false });
   const perFountain = JET_ARCS * JET_DROPS_PER_ARC + CASCADE_ARCS * CASCADE_DROPS_PER_ARC;
   const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(2, 5, 4), water, perFountain * items.length);
@@ -842,6 +866,32 @@ function buildStoreScreens(items: readonly PropOf<'storeScreen'>[]): PropGroup {
   return { object: mesh, update() {}, setQuality() {} };
 }
 
+/**
+ * A plaque: a board on a post, facing local -z. The post and the frame behind the board are merged scenery; the board
+ * is one still mesh drawn from its text, so every plaque costs a draw call.
+ */
+const POST_TINT = 0xbfc7cf;
+const FRAME_TINT = 0x2b3a4a;
+const FRAME_DEPTH_UNITS = 2;
+function buildPlaques(items: readonly PropOf<'plaque'>[], ctx: PropContext): PropGroup {
+  if (items.length === 0) return still();
+  const group = new THREE.Group();
+  for (const item of items) {
+    const postTop = item.y - item.height / 2;
+    ctx.statics.at(item.x, 0, item.z, item.yaw)
+      .box(3, postTop, 3, POST_TINT, { x: 0, y: postTop / 2, z: 0 })
+      .box(item.width + 4, item.height + 4, FRAME_DEPTH_UNITS, FRAME_TINT, { x: 0, y: item.y, z: 0 });
+    const board = new THREE.PlaneGeometry(item.width, item.height);
+    board.rotateY(Math.PI + item.yaw);
+    // The board stands a frame's depth in front of the frame, on the side it faces.
+    board.translate(item.x - Math.sin(item.yaw) * FRAME_DEPTH_UNITS, item.y, item.z - Math.cos(item.yaw) * FRAME_DEPTH_UNITS);
+    const texture = plaqueTexture(item.text);
+    const material = new THREE.MeshStandardMaterial({ map: texture, emissiveMap: texture, emissive: '#ffffff', emissiveIntensity: 0.2, roughness: 0.6 });
+    group.add(new THREE.Mesh(board, material));
+  }
+  return { object: group, update() {}, setQuality() {} };
+}
+
 /** One builder per prop kind: a kind added to `MapProp` without one here fails the typecheck. */
 const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   ceilingFan: buildCeilingFans,
@@ -859,6 +909,7 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   clothesRack: buildClothesRacks,
   escalator: buildEscalators,
   fountain: buildFountains,
+  plaque: buildPlaques,
   vent: buildVents,
   lift: buildLifts,
   flame: buildFlames,

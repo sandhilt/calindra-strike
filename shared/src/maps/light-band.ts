@@ -9,8 +9,8 @@ export interface LightBand {
 /** How far a halo reaches from its light: half of the 140 unit sprite the client draws. */
 export const HALO_REACH_UNITS = 70;
 
-/** Glass and water let the light through, and a lamp is itself the light, so none of them bounds a halo. */
-const PASSES_LIGHT: ReadonlySet<Box['mat']> = new Set(['glass', 'water', 'lamp']);
+/** Glass, water and ice let the light through, and a lamp is itself the light, so none of them bounds a halo. */
+const PASSES_LIGHT: ReadonlySet<Box['mat']> = new Set(['glass', 'water', 'ice', 'lamp']);
 
 function blocksLight(box: Box): boolean {
   return box.visible && !PASSES_LIGHT.has(box.mat);

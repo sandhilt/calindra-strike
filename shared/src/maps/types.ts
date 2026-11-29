@@ -31,6 +31,8 @@ export type BaseMat =
   | 'eitri' // official Eitri icon banner
   | 'logo' // Calindra Strike logo banner
   | 'water'
+  /** Frozen fountain water: pale and still, its bullets ring like glass. */
+  | 'ice'
   | 'mirror';
 
 /** A brand mat is a store sign, drawn whole on each face like the banners. */
@@ -70,6 +72,9 @@ export type CookVoice = 'fryer' | 'griddle' | 'charcoal' | 'wood' | 'boil';
 
 export type EscalatorTravel = 'up' | 'down';
 
+/** Which sign a plaque shows. The client keeps each id's text and draws it, so a new id needs a row there. */
+export type PlaqueId = 'frozen-fountain';
+
 /** A floor a lift serves and which side of the shaft its doorway is on: the front faces local -z at yaw 0. */
 export interface LiftStopDoor {
   y: number;
@@ -97,8 +102,10 @@ export type MapProp =
   | { kind: 'clothesRack'; x: number; y: number; z: number; yaw: number; length: number; palette: readonly number[] }
   /** A moving staircase over the foot-to-top `stairs` boxes: foot centre (at height `y`) and the unit direction that goes uphill. */
   | { kind: 'escalator'; travel: EscalatorTravel; y: number; x: number; z: number; dirX: number; dirZ: number; width: number; length: number; height: number }
-  /** Water jet and falling drops standing on a basin whose surface is at `y`. */
-  | { kind: 'fountain'; x: number; y: number; z: number; radius: number }
+  /** Water jet and falling drops standing on a basin whose surface is at `y`. `frozen` stops them: an iced jet and still drops, with no sound. */
+  | { kind: 'fountain'; x: number; y: number; z: number; radius: number; frozen?: true }
+  /** A sign on a post, its board centred on (x, y, z) and facing local -z. Its text is a key the client draws (`PlaqueId`). Look only. */
+  | { kind: 'plaque'; x: number; y: number; z: number; yaw: number; width: number; height: number; text: PlaqueId }
   /** A wall grille with a fan behind it, a hum nearby and a faint wisp of vapour. It faces local -z. */
   | { kind: 'vent'; x: number; y: number; z: number; yaw: number; width: number; height: number }
   /** A flickering flame of `size` units tall standing on its base point: coals, a wood oven mouth, a flame grill. Look only. */

@@ -30,7 +30,11 @@ export function ambientEmitters(props: readonly MapProp[]): Emitter[] {
     switch (prop.kind) {
       case 'ceilingFan': voice = 'fan'; break;
       case 'vent': voice = 'air'; break;
-      case 'fountain': voice = 'water'; break;
+      case 'fountain':
+        // A frozen basin is silent: no running water to hear.
+        if (prop.frozen) return [];
+        voice = 'water';
+        break;
       case 'cook': voice = prop.voice; break;
       default: return [];
     }

@@ -26,7 +26,8 @@ for (const map of getMaps()) {
         assert.equal(map.defuseSite, undefined);
         return;
       }
-      assert.deepEqual(map.defuseSite, { x: 0, y: 0, z: 0 });
+      // The Christmas fountain is ice: its site stands on the lower ice, so it is higher than the base one.
+      assert.deepEqual(map.defuseSite, map.id === 'shopping-natal' ? { x: 0, y: 28, z: 100 } : { x: 0, y: 0, z: 0 });
       assert.ok(map.defuseBases);
       const [north, south] = map.defuseBases;
       assert.deepEqual(south, { x: -north.x, y: north.y, z: -north.z });

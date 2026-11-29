@@ -1,6 +1,6 @@
 import { isBrandMat } from './brands.ts';
 import { MapBuilder } from './builder.ts';
-import { buildShopping } from './shopping.ts';
+import { buildShopping, FOUNTAIN } from './shopping.ts';
 import { SUPPLY_STAND } from './shopping-top.ts';
 import { BAY_ESCALATORS, BAY_TOP_Z, CANOPY_BOTTOM, DECK, DECK3, FACADE_Z, GALLERY_Z, RAIL, TOP_X, X, Z } from './shopping-levels.ts';
 import type { MapDef, MapProp, Mat } from './types.ts';
@@ -159,7 +159,22 @@ function decorations(b: MapBuilder, base: MapDef): void {
     box(x, y, z, w, 3, d, WHITE);
   }
 
-  // Ground floor: the atrium has no trees, only the lost-and-found gifts.
+  // The frozen fountain: snow on the basin walls and the platform, and icicles hung from the platform's two faces that
+  // look into the atrium. Authored once per pair of sides, because the mirror supplies the opposite sides.
+  const { ringHalf: R, ringWidth: W, ringTop, platformTop, platformHalf } = FOUNTAIN;
+  drift(0, ringTop, -R + (W + 1) / 2, 2 * R - 6, W - 5); // north wall, mirrored onto the south one
+  drift(-R + 2 + (W - 4) / 2, ringTop, 0, W - 4, 2 * (R - W)); // west wall, mirrored onto the east one
+  drift(platformHalf - 3, platformTop, 0, 6, 2 * platformHalf); // platform rim on the +x side
+  drift(0, platformTop, platformHalf - 3, 2 * platformHalf - 12, 6); // platform rim on the +z side
+  for (let i = 0; i < 17; i++) {
+    const at = -80 + i * 10;
+    const hang = 8 + ((i * 5) % 4) * 2;
+    b.deco(platformHalf, platformTop - hang, at - 0.8, platformHalf + 1.6, platformTop, at + 0.8, 'ice');
+    b.deco(at - 0.8, platformTop - hang, platformHalf, at + 0.8, platformTop, platformHalf + 1.6, 'ice');
+  }
+  // The fountain's sign: a board on a post on the open atrium floor, facing out to the walk round the basin. Nobody stands between it and the basin.
+  b.prop({ kind: 'plaque', x: 0, y: 74, z: 180, yaw: Math.PI, width: 76, height: 44, text: 'frozen-fountain' });
+
   gifts(-540, 0, -200);
 
   // The sleigh and its team share the former car's plinth.
@@ -309,7 +324,7 @@ function festiveLifts(props: readonly MapProp[]): MapProp[] {
  * extended, so any change to Shopping Sul Rio shows up here.
  */
 export function buildShoppingNatal(): MapDef {
-  const base = buildShopping({ displayCar: false });
+  const base = buildShopping({ displayCar: false, frozenFountain: true });
   const b = new MapBuilder();
   b.mirrored(() => decorations(b, base));
 

@@ -53,6 +53,8 @@ Changes made after the baseline, newest day first.
 
 - Semsunga's table holds three desks, each with its own tower, keyboard, mouse and screen colour (`shopping-boutiques.ts`).
 
+- Ray-Bão has four eyeglass stands against its side walls, each a metal pole on a base with three tiers of frames (`rayStands` in `shopping-boutiques.ts`).
+
 - Each Mirante has full-length mirrors at both ends of its back wall, in the stretches no shop stands on (`lounge` in `shopping-top.ts`).
 
 - Two new Mirante boutiques: Multishop on the north half (a red and white gadget store) and iPera on the south half (a white minimalist phone store). The three large slots of each half are 304 units wide (`LARGE_PARTITIONS` in `shopping-top.ts`).

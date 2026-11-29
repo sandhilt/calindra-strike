@@ -355,6 +355,34 @@ const RAY_SHELF_FRONT_Z = 15;
 /** The try-on mirrors stand on the side partitions, clear of the central table. */
 const RAY_MIRROR_Z = 196;
 
+/** Eyeglass stands against the Ray-Bão side walls, two per side: a metal pole on a base with three tiers of frames. */
+export const RAY_STAND_POLE_TINT = 0x8f96a3;
+const RAY_STAND_EDGE_INSET = 22;
+const RAY_STAND_Z = [60, 130] as const;
+const RAY_STAND_BASE_Y = 0.5;
+const RAY_STAND_BASE = { width: 20, depth: 14, height: 1.5 } as const;
+const RAY_STAND_POLE = { size: 2.5, top: 84, zOffset: -3.5 } as const;
+const RAY_STAND_TIER_Y = [28, 52, 76] as const;
+const RAY_STAND_SHELF = { width: 18, depth: 10, height: 1.5 } as const;
+
+/** One stand centred at (x, z) on the floor: base, a pole behind the frames, and a pair of frames on each tier. */
+function rayStand(r: Room, x: number, z: number, frameOffset: number): void {
+  r.box(x, z, RAY_STAND_BASE.width, RAY_STAND_BASE.depth, RAY_STAND_BASE.height, RAY_STAND_BASE_Y, 'metal');
+  const poleBase = RAY_STAND_BASE_Y + RAY_STAND_BASE.height;
+  r.box(x, z + RAY_STAND_POLE.zOffset, RAY_STAND_POLE.size, RAY_STAND_POLE.size, RAY_STAND_POLE.top - poleBase, poleBase, 'metal', RAY_STAND_POLE_TINT);
+  RAY_STAND_TIER_Y.forEach((y, tier) => {
+    r.box(x, z, RAY_STAND_SHELF.width, RAY_STAND_SHELF.depth, RAY_STAND_SHELF.height, y, 'wood', RAY_WOOD);
+    glasses(r, x, z, y + RAY_STAND_SHELF.height, FRAMES[(frameOffset + tier) % FRAMES.length]);
+  });
+}
+
+/** The four stands: two on each side wall, inset from the wall and clear of the mirrors and the central aisle. */
+function rayStands(r: Room, half: number): void {
+  for (const side of [-1, 1]) {
+    RAY_STAND_Z.forEach((z, i) => rayStand(r, side * (half - RAY_STAND_EDGE_INSET), z, i + (side > 0 ? 1 : 0)));
+  }
+}
+
 /**
  * Eyewear: frames on the back wall, a central table of glasses lying open, the till at the back and a try-on mirror
  * on each side wall. The table stands forward of the browse spot, so bots browsing at the back stay in the aisle.
@@ -376,6 +404,7 @@ function rayBao(r: Room, half: number): void {
   }
   r.mirror(-half + 1, RAY_MIRROR_Z, 6, 46, 130, 'left');
   r.mirror(half - 1, RAY_MIRROR_Z, 6, 46, 130, 'right');
+  rayStands(r, half);
 }
 
 /** Depth of the sports shop try-on mirrors, between the back displays and the bike. */

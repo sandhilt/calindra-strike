@@ -228,7 +228,7 @@ export type ServerMsg =
   | { t: 'spectate'; state: SpectatorInfo }
   // idleKickMs: how long a player in play may send no input before being kicked, null when the server never kicks idle players.
   // idleKickWarmupMs: the same during the warmup, which allows longer.
-  | { t: 'welcome'; id: number; time: number; roster: RosterEntry[]; match: MatchInfo; maxPlayers: number; token: string; spectator: SpectatorInfo | null; ready: Readiness; idleKickMs: number | null; idleKickWarmupMs: number | null }
+  | { t: 'welcome'; id: number; time: number; roster: RosterEntry[]; spectators: SpectatorEntry[]; match: MatchInfo; maxPlayers: number; token: string; spectator: SpectatorInfo | null; ready: Readiness; idleKickMs: number | null; idleKickWarmupMs: number | null }
   | { t: 'reject'; reason: string; code?: string }
   | { t: 'votes'; counts: number[] }
   // fl rows: [state, carrierId, x, y, z, returnAtMs]; x,y,z = current world position, carrier position when carried.
@@ -243,6 +243,8 @@ export type ServerMsg =
   | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; ca?: CarrapetaSnapshot; el?: EliminationSnapshot }
   | { t: 'ev'; e: GameEvent[] }
   | { t: 'roster'; roster: RosterEntry[] }
+  // The spectators the Tab board lists. Sent with the welcome and after every change: a join, a leave, a side picked or moved by the match.
+  | { t: 'spectators'; spectators: SpectatorEntry[] }
   // Score rows end in points for Carrapeta and LMS.
   | { t: 'score'; s: number[][]; ts: number[] }
   | { t: 'match'; match: MatchInfo }
@@ -260,6 +262,9 @@ export type KickReason = 'afk' | 'podium' | 'idle';
 export const KICK_CLOSE_CODE = 4004;
 
 export type RosterEntry = [id: number, name: string, color: number, team: number, bot: number];
+
+/** A spectator on the Tab board: id, name and the side it watches (0 or 1). -1 while it still picks one, or watches free-for-all. Spectators have no token, so none is listed. */
+export type SpectatorEntry = [id: number, name: string, watching: number];
 
 export const round = (v: number, k: number): number => Math.round(v * k) / k;
 

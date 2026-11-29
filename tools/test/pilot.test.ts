@@ -22,7 +22,7 @@ function fixture() {
   const world = new CollisionWorld(map);
   const nav = new NavGrid(world, map);
   const view = welcome({
-    t: 'welcome',
+    t: 'welcome', spectators: [],
     id: 1,
     time: 1000,
     roster: [[1, 'agent', 0, 0, 0]],
@@ -177,7 +177,7 @@ function mall(at: [number, number, number]) {
   const world = new CollisionWorld(map);
   const nav = new NavGrid(world, map);
   const view = welcome({
-    t: 'welcome', id: 1, time: 1000, roster: [[1, 'agent', 0, 0, 0]],
+    t: 'welcome', spectators: [], id: 1, time: 1000, roster: [[1, 'agent', 0, 0, 0]],
     match: { phase: 'live', mode: 'tdm', map: 2, endsAt: 10000, teams: [0, 0], limit: 0 },
     maxPlayers: 16, token: '', spectator: null, ready: { kind: 'confirmed' }, idleKickMs: null, idleKickWarmupMs: null,
   });

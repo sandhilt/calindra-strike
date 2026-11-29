@@ -44,6 +44,7 @@ import {
   RF_AIM,
   type ResultRow,
   type RosterEntry,
+  type SpectatorEntry,
   STAND_EYE,
   STAMINA_MAX,
   STANCES,
@@ -128,6 +129,7 @@ import { onDuct } from '@calindra-strike/shared';
 import { PodiumScene } from './render/podium.ts';
 import { FollowedViewTracker } from './render/follow-view.ts';
 import { bombActivity } from './spectate/activity.ts';
+import { spectatorRows } from './spectate/board.ts';
 import { type CameraMode, type FollowedPlayer, type Pose, NO_FREE_KEYS, chasePose, eyePose, freeKeysFrom, mouseLooks, nextCameraMode, overviewPose, stepFreeCam } from './spectate/camera.ts';
 import { type SpectatorAction, scrollsPage, spectatorAction, stepTarget } from './spectate/controls.ts';
 import { canRunSpectatorAction, canWatchEliminationRound, deathSpectateTargets, defaultWatchTeam } from './spectate/death.ts';
@@ -181,6 +183,7 @@ export interface Welcome {
   id: number;
   time: number;
   roster: RosterEntry[];
+  spectators: SpectatorEntry[];
   match: MatchInfo;
   maxPlayers: number;
   token: string;
@@ -378,6 +381,8 @@ export class ClientGame {
   private deathPos = new THREE.Vector3();
   private killerId = -1;
   private scoreboardOpen = false;
+  /** The spectators the Tab board lists, from the welcome and every spectators message. */
+  private spectators: SpectatorEntry[] = [];
   private controlLabels: ReturnType<typeof matchControlLabels>;
   private chatOpen = false;
   private radioMenu: OpenRadioMenu = null;
@@ -447,6 +452,7 @@ export class ClientGame {
     pmrem.dispose();
     if (import.meta.env.DEV) (window as unknown as { __game: ClientGame }).__game = this;
 
+    this.spectators = welcome.spectators;
     this.setRoster(welcome.roster);
     this.loadMap(this.match.map);
 
@@ -834,6 +840,9 @@ export class ClientGame {
         break;
       case 'roster':
         this.setRoster(m.roster);
+        break;
+      case 'spectators':
+        this.spectators = m.spectators;
         break;
       case 'score':
         this.scores.clear();
@@ -2318,8 +2327,8 @@ export class ClientGame {
     else hud.setLeaders(leaders, meRow, unit);
     hud.setTeamBadge(tdm ? this.myTeam : -1);
     hud.setSpectatorBar(this.spectatorBar());
-    const title = `${this.map.name} · ${MODE_LABEL[this.match.mode]} · ${rows.length} jogador${rows.length === 1 ? '' : 'es'}`;
-    hud.showScoreboard(this.watching() ? this.scoreboardOpen : this.input.down('scoreboard'), rows, title, tdm ? this.teamScores : null, scoreUnit(this.match.mode));
+    const title = `${this.map.name} · ${MODE_LABEL[this.match.mode]}`;
+    hud.showScoreboard(this.watching() ? this.scoreboardOpen : this.input.down('scoreboard'), rows, title, tdm ? this.teamScores : null, scoreUnit(this.match.mode), spectatorRows(this.spectators, this.myId));
     hud.setFlags(this.lunch ? lunchStatus(this.lunch, now, this.map.restaurants[this.lunch.target]?.name ?? 'almoço') : this.flags.map(flag => ({ team: flag.team, text: flagStatus(flag, now, id => this.nameOf(id).name) })), !this.spectator && this.flags.some(flag => flag.state === 'carried' && flag.carrier === this.myId));
     this.updateBombHud(hud, now);
     hud.setCarrapetaStatus(this.carrapeta ? carrapetaStatus(this.carrapeta, now, id => id === this.myId ? 'você está com ela' : this.nameOf(id).name) : null);

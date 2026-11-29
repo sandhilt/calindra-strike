@@ -60,7 +60,7 @@ function setup(omniscient = false, autoVote = false, log?: Log) {
 const noActions = { crouch: false, walk: false, zoom: null, sprint: false, lean: 'off', prone: false };
 const args = { name: 'agent', color: 0, primary: WEAPON.RIFLE, code: 'secret' };
 const welcome = {
-  t: 'welcome',
+  t: 'welcome', spectators: [],
   id: 1,
   time: 100,
   roster: [
@@ -1467,4 +1467,21 @@ test('hunt steers toward the perceived Carrapeta holder over a closer challenger
   advance(34);
   const glide = JSON.parse(socket.sent.at(-1) ?? '{}');
   assert.ok(glide.c.every((cmd: number[]) => cmd[2] > 0));
+});
+
+test('the agent view ignores the spectator list and keeps its state', async () => {
+  const { session, socket } = setup();
+  const joined = session.join(args);
+  socket.emit('open', {});
+  socket.message(welcome);
+  await joined;
+  const s = createPlayerState();
+  s.x = 10;
+  s.health = 75;
+  s.mag[s.weapon] = 15;
+  socket.message({ t: 'snap', time: 200, me: packState(s), ps: [[1, 10, 0, 0, 0, 0, RF_ALIVE, 2], [2, 110, 0, 0, 0, 0, RF_ALIVE, 2]], ad: [] });
+  const before = JSON.stringify(session.getState());
+  socket.message({ t: 'spectators', spectators: [[7, 'Ana', 0], [8, 'Bia', -1]] });
+  assert.equal(JSON.stringify(session.getState()), before);
+  assert.equal(socket.readyState, 1);
 });

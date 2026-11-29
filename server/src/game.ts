@@ -8,7 +8,7 @@ import {
   type CarrapetaState, type CarrapetaSnapshot, type FrenzyState,
   dropCarried, stepFlags, type FlagState, type FlagBase, PLAYER_RADIUS, isTeamMode, MODE_RULES, respawnTicksOf,
   BLACK_FRIDAY_WINDOW_TICKS, BOMB_PLANT_TIMEOUT_SECONDS, BTN, DEBUG_SCENARIO_COUNT, bombPlaces, bombStandBox, defuseBases, standExit, hullHeight, blackFridayDue, blackFridayMarked, dropBomb, otherVariant, startBlackFriday, stepBomb, type BombState, type BombPlaces, type BombPoint, type BombRound,
-  MAX_SPECTATORS, RADIO_COOLDOWN_MS, SPECTATOR_PICK_MS, type SpectatorInfo,
+  MAX_SPECTATORS, RADIO_COOLDOWN_MS, SPECTATOR_PICK_MS, type SpectatorEntry, type SpectatorInfo,
   SUPPLY_COOLDOWN_TICKS, inSupplyReach, needsSupply, resupply,
   AIRDROP_FALL_SPEED, newBotChatMemory, pickBotChat, type BotChatMemory, type BotChatTrigger,
   fillBotChat, isDeathStreakCallout, isKillStreakCallout,
@@ -121,7 +121,7 @@ function navFor(map: MapDef): NavGrid {
 }
 
 export type SpectatorView = { kind: 'choosing'; deadline: number } | { kind: 'watching'; team: number };
-export interface Spectator { id: number; name: string; view: SpectatorView; send: (data: string) => void }
+export interface Spectator { id: number; name: string; view: SpectatorView; send: (data: string, essential?: boolean) => void }
 
 interface Ghost {
   name: string;
@@ -229,7 +229,8 @@ export interface ServerPlayer {
   history: HistoryEntry[];
   histHead: number;
   events: GameEvent[];
-  send: (data: string) => void;
+  /** essential: delivered even to a client whose socket is over the soft send buffer (state that must not go stale). */
+  send: (data: string, essential?: boolean) => void;
   brain: BotBrain | null; // server bot when set
   botChat: BotChatMemory | null; // table-talk memory, bots only
   botRadio: TalkMemory<number> | null; // radio table-talk memory, bots only
@@ -774,12 +775,13 @@ export class Game {
     return s.view.kind === 'choosing' ? { kind: 'choosing', pickEndsAt: s.view.deadline } : s.view;
   }
 
-  spectate(name: string, send: (data: string) => void): Spectator | string {
+  spectate(name: string, send: (data: string, essential?: boolean) => void): Spectator | string {
     if (this.spectators.size >= MAX_SPECTATORS) return 'Sem vaga para espectadores';
     const s: Spectator = { id: this.nextId++, name, send, view: !isTeamMode(this.mode)
       ? { kind: 'watching', team: -1 } : { kind: 'choosing', deadline: this.now() + SPECTATOR_PICK_MS } };
     this.spectators.set(s.id, s);
-    send(JSON.stringify({ t: 'welcome', id: s.id, time: this.now(), roster: this.roster(), match: this.matchInfo(), maxPlayers: this.opts.maxPlayers, token: '', spectator: this.spectatorInfo(s), ready: CONFIRMED, idleKickMs: null, idleKickWarmupMs: null }));
+    send(JSON.stringify({ t: 'welcome', id: s.id, time: this.now(), roster: this.roster(), spectators: this.spectatorRoster(), match: this.matchInfo(), maxPlayers: this.opts.maxPlayers, token: '', spectator: this.spectatorInfo(s), ready: CONFIRMED, idleKickMs: null, idleKickWarmupMs: null }));
+    this.broadcastSpectators();
     return s;
   }
 
@@ -787,9 +789,22 @@ export class Game {
     if (this.spectators.get(s.id) !== s || !isTeamMode(this.mode) || (team !== 0 && team !== 1)) return;
     s.view = { kind: 'watching', team };
     this.sendSpectator(s);
+    this.broadcastSpectators();
   }
 
-  leaveSpectator(id: number): void { this.spectators.delete(id); }
+  leaveSpectator(id: number): void {
+    if (this.spectators.delete(id)) this.broadcastSpectators();
+  }
+
+  /** The spectators the Tab board lists. A side other than 0 or 1 is still being picked, or the spectator watches free-for-all. */
+  private spectatorRoster(): SpectatorEntry[] {
+    return [...this.spectators.values()].map((s): SpectatorEntry => [s.id, s.name, s.view.kind === 'watching' ? s.view.team : -1]);
+  }
+
+  private broadcastSpectators(): void {
+    const msg = JSON.stringify({ t: 'spectators', spectators: this.spectatorRoster() });
+    for (const p of this.recipients()) p.send(msg, true);
+  }
 
   private sendSpectator(s: Spectator): void {
     s.send(JSON.stringify({ t: 'spectate', state: this.spectatorInfo(s) }));
@@ -805,6 +820,7 @@ export class Game {
         this.sendSpectator(s);
       }
     }
+    if (this.spectators.size > 0) this.broadcastSpectators();
   }
 
   humanCount(): number {
@@ -813,7 +829,7 @@ export class Game {
     return n;
   }
 
-  join(name: string, color: number, primary: WeaponId, send: (data: string) => void, token = ''): ServerPlayer | string {
+  join(name: string, color: number, primary: WeaponId, send: (data: string, essential?: boolean) => void, token = ''): ServerPlayer | string {
     if (this.humanCount() >= this.opts.maxPlayers) return 'Servidor cheio';
     const ghost = token ? this.ghosts.get(token) : undefined;
     if (ghost) this.ghosts.delete(token);
@@ -879,6 +895,7 @@ export class Game {
         maxPlayers: this.opts.maxPlayers,
         token: p.token,
         spectator: null,
+        spectators: this.spectatorRoster(),
         ready: p.ready,
         idleKickMs: this.opts.idleKickMs || null,
         idleKickWarmupMs: this.idleTimeoutMs('warmup') || null,

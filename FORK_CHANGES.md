@@ -17,6 +17,8 @@ Changes made after the baseline, newest day first.
 
 - Escalator sides finish level with the floor railing. The drawn glass and dark handrail sink 16 units over the last 96 units of each escalator (tuning values), so they meet the upper floor's railing instead of standing 80 units over the landing. The step blockers keep their height, so up to 16 units of each blocker at the top stay invisible (`client/src/game/render/escalator-rail.ts`, drawn in `prop-models.ts`).
 
+- The Tab board's spectator list is a strip of icons: one per spectator, tinted by the side it watches, with your own ringed and the count in front. The icons carry the names while they fit in three rows of the board; otherwise the spectator list under the players keeps them (`client/src/game/spectate/board.ts`, `ui/hud.ts`, `styles.css`). The list is now the fallback instead of the only view.
+
 - A calm bot still holding the hammer switches back to its rifle or pistol as soon as it has rounds, and a hammer that is not rushing no longer charges at a target beyond swing reach; it walks the nav path (`server/src/bot.ts`).
 
 - A bot goal with no walk to it is dropped and not picked again for 3 seconds (`NO_ROUTE_TICKS`, `server/src/bot.ts`), so a roof with no stair no longer pins a bot in place. Restock, objective and roaming picks skip it; an attack directive skips it too.
@@ -48,6 +50,8 @@ Changes made after the baseline, newest day first.
 - Dev bots reconnect after a server restart or drop. `BOT_RECONNECT` (default `1`) waits 1 s, then 2 s, up to 5 s between tries, and a protocol mismatch or a join code still stops a bot (`tools/bot-reconnect.ts`).
 
 - Free-for-all and TDM show a big centred lead banner when the lead changes hands, with the score. Black Friday takes the same slot and beats a lead change, and one more banner can wait behind it (`event-banner.ts`, `lead-banner.ts`). The `lead` event carries the score.
+
+- The Tab board lists the spectators with the side each one watches, and its footer counts players, bots, spectators and the total (`spectate/board.ts`). The welcome message carries the spectators, and a `spectators` message keeps the list current, sent as an essential message.
 
 ### 2026-11-26
 

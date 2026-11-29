@@ -9,6 +9,7 @@ import { drawLaptop } from '../game/laptop/draw.ts';
 import type { BombActivity } from '../game/spectate/activity.ts';
 import { CAMERA_MODE_LABEL, type CameraMode } from '../game/spectate/camera.ts';
 import type { SpectatorAction } from '../game/spectate/controls.ts';
+import { boardTotals, spectatorStrip, totalsLabel, watchingLabel, watchTint, type SpectatorRow } from '../game/spectate/board.ts';
 import type { ScopeOverlay } from '../game/render/ads-view.ts';
 import type { WeaponIcon } from '../game/render/weapon-icons.ts';
 import { ICONS, h, svg } from './dom.ts';
@@ -213,15 +214,19 @@ export class Hud {
   private readonly sbBody = h('tbody');
   private readonly sbScore = h('th', { text: 'kills' });
   private readonly sbTitle = h('span', { class: 'label', text: '' });
+  private readonly sbStrip = h('div', { class: 'sb-strip hidden' });
+  private readonly sbTotals = h('div', { class: 'sb-totals' });
+  private readonly sbFoot = h('div', { class: 'sb-foot' }, [this.sbStrip, this.sbTotals]);
   readonly scoreboard = h('div', { class: 'scoreboard glass hidden' }, [
     h('header', {}, [h('h2', { text: 'placar' }), this.sbTitle]),
-    h('table', {}, [
+    h('div', { class: 'sb-scroll' }, [h('table', {}, [
       h('thead', {}, [h('tr', {}, [
         h('th', { text: '#' }), h('th', { text: 'jogador' }), this.sbScore,
         ...['mortes', 'hs', 'ping'].map((t) => h('th', { text: t })),
       ])]),
       this.sbBody,
-    ]),
+    ])]),
+    this.sbFoot,
   ]);
   private readonly netstat = h('div', { class: 'netstat hidden' });
   private dmgTimers = new Map<HTMLElement, number>();
@@ -796,10 +801,12 @@ export class Hud {
     } else this.chatInput.blur();
   }
 
-  showScoreboard(show: boolean, rows: ScoreRow[], title: string, teams: number[] | null, unit = 'kills'): void {
+  showScoreboard(show: boolean, rows: ScoreRow[], title: string, teams: number[] | null, unit = 'kills', spectators: readonly SpectatorRow[] = []): void {
     this.scoreboard.classList.toggle('hidden', !show);
     if (!show) return;
-    this.set('sb', JSON.stringify([rows, title, teams, unit]), () => {
+    // The board's inner width decides whether the strip carries the names; it is in the key, so a resize redraws.
+    const strip = spectatorStrip(spectators.length, spectators.length > 0 ? this.sbFoot.clientWidth : 0);
+    this.set('sb', JSON.stringify([rows, title, teams, unit, spectators, strip]), () => {
       this.sbTitle.textContent = title;
       this.sbScore.textContent = teams ? 'kills' : unit;
       const line = (r: ScoreRow, i: number) =>
@@ -811,21 +818,24 @@ export class Hud {
           h('td', { text: String(r.hs) }),
           h('td', { class: r.bot ? 'bot-tag' : '', text: r.bot ? 'bot' : String(r.ping) }),
         ]);
-      if (!teams) {
-        this.sbBody.replaceChildren(...rows.map(line));
-        return;
-      }
       const out: HTMLElement[] = [];
-      for (const t of [0, 1]) {
-        const mine = rows.filter((r) => r.team === t);
-        out.push(
-          h('tr', { class: 'team-row', style: `--team:${TEAMS[t].color}` }, [
-            h('td', { colspan: 6 }, [h('span', { class: 'team-name', text: TEAMS[t].name }), h('span', { class: 'team-total', text: `${teams[t] ?? 0} ${unit} · ${mine.length} jogador${mine.length === 1 ? '' : 'es'}` })]),
-          ]),
-          ...mine.map(line),
-        );
-      }
+      if (teams) {
+        for (const t of [0, 1]) {
+          const mine = rows.filter((r) => r.team === t);
+          out.push(
+            h('tr', { class: 'team-row', style: `--team:${TEAMS[t].color}` }, [
+              h('td', { colspan: 6 }, [h('span', { class: 'team-name', text: TEAMS[t].name }), h('span', { class: 'team-total', text: `${teams[t] ?? 0} ${unit} · ${mine.length} jogador${mine.length === 1 ? '' : 'es'}` })]),
+            ]),
+            ...mine.map(line),
+          );
+        }
+      } else out.push(...rows.map(line));
+      if (strip.show && !strip.names) out.push(...spectatorLines(spectators, teams !== null));
       this.sbBody.replaceChildren(...out);
+      this.sbStrip.classList.toggle('hidden', !strip.show);
+      this.sbStrip.classList.toggle('names', strip.names);
+      this.sbStrip.replaceChildren(...spectatorChips(spectators, strip.show, strip.names, teams !== null));
+      this.sbTotals.textContent = totalsLabel(boardTotals(rows, spectators.length));
     });
   }
 
@@ -838,6 +848,33 @@ export class Hud {
     this.root.style.display = v ? '' : 'none';
   }
 }
+
+/** The Tab board's spectator section: a heading with the count, then one row per spectator with the side it watches. */
+const spectatorLines = (spectators: readonly SpectatorRow[], teamMode: boolean): HTMLElement[] => [
+  h('tr', { class: 'team-row', style: '--team:var(--muted)' }, [
+    h('td', { colspan: 6 }, [h('span', { class: 'team-name', text: 'espectadores' }), h('span', { class: 'team-total', text: String(spectators.length) })]),
+  ]),
+  ...spectators.map((s) => h('tr', { class: s.me ? 'me spectator' : 'spectator' }, [
+    h('td', { text: '' }),
+    h('td', {}, [h('span', { class: 'spectator-name', text: s.name })]),
+    h('td', { class: 'spectator-watch', colspan: 4, text: watchingLabel(s.watching, teamMode, (t) => TEAMS[t].name) }),
+  ])),
+];
+
+/** The Tab board's spectator strip: the count, then one icon per spectator tinted by the side it watches, with its name when the strip carries names. */
+const spectatorChips = (spectators: readonly SpectatorRow[], show: boolean, names: boolean, teamMode: boolean): HTMLElement[] => {
+  if (!show) return [];
+  return [
+    h('b', { class: 'sb-strip-count', text: String(spectators.length) }),
+    ...spectators.map((s) => {
+      const title = `${s.me ? 'você · ' : ''}${s.name} · ${watchingLabel(s.watching, teamMode, (t) => TEAMS[t].name)}`;
+      return h('span', { class: s.me ? 'spectator-chip me' : 'spectator-chip', style: `--team:${watchTint(s.watching)}`, title }, [
+        svg(ICONS.spectator),
+        names ? h('span', { class: 'spectator-chip-name', text: s.name }) : null,
+      ]);
+    }),
+  ];
+};
 
 const hintKey = (text: string): HTMLElement => h('span', { class: 'kbd', text });
 

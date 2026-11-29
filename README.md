@@ -269,6 +269,7 @@ and key hints. Spectator controls, as in CS 1.6:
 - Free camera: `WASD` fly along the view, `Shift` faster, `E` up, `Q`/`C` down.
   Click the screen to lock the mouse for looking around and `Esc` to release it.
 - `1` / `2` watch the first or second team, `Tab` shows the scoreboard, `Esc` opens the menu.
+- `Tab` shows the spectators as a strip above the totals line: one icon each, tinted by the side it watches (grey while it picks one or watches free-for-all), your own ringed in lime, with the count in front. The icons carry each name while they fit in three rows of the board. On a phone with a full room they stand alone, and the spectator list under the players keeps the names, each with the side it watches (`assistindo` and the side, `escolhendo lado` while it picks one, `assistindo` in free-for-all). The totals line counts the players (bots in brackets), the spectators and the total.
 - `J`, the **entrar no jogo** button on the bar or the one in the Esc menu joins
   the match as a player. If the server is full you keep watching.
 

@@ -8,6 +8,8 @@ import {
   applyCmd,
   WEAPON,
   BTN,
+  MapBuilder,
+  getMaps,
 } from '@calindra-strike/shared';
 import { BotBrain, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
@@ -97,4 +99,46 @@ test('explicit null preserves autonomous behavior for the same random stream', (
     applyCmd(a.env.world, a.self.state, cmd, 1);
     applyCmd(b.env.world, b.self.state, cmd, 1);
   }
+});
+
+// A 200 unit block with no stair: its top is on the nav grid, but no walk reaches it from the ground.
+function towerTopArena() {
+  const builder = new MapBuilder();
+  builder.add(-512, -32, -512, 512, 0, 512, 'ground');
+  builder.add(100, 0, 100, 200, 200, 200, 'concrete');
+  const map = { ...getMaps()[0], boxes: builder.boxes };
+  const world = new CollisionWorld(map);
+  const nav = new NavGrid(world, map);
+  const state = createPlayerState();
+  spawnState(state, 0, 0, 0, 0, WEAPON.RIFLE);
+  state.dropping = false;
+  state.onGround = true;
+  const self: BotAgent = { id: 1, team: 0, alive: true, state };
+  const enemyState = createPlayerState();
+  spawnState(enemyState, 150, 200, 150, 0, WEAPON.RIFLE);
+  enemyState.dropping = false;
+  const enemy: BotAgent = { id: 2, team: 1, alive: true, state: enemyState };
+  let seed = 4242;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  const env: BotEnv = { world, nav, random, players: [self, enemy], airdrops: [], tick: 0, now: 0, mode: 'tdm' };
+  return { self, enemy, env, nav };
+}
+
+test('engage on an enemy with no walk to it does not re-search that goal every tick', () => {
+  const { self, enemy, env, nav } = towerTopArena();
+  const start = { x: self.state.x, z: self.state.z };
+  const findPath = nav.findPath.bind(nav);
+  let searches = 0;
+  nav.findPath = (a, b) => {
+    searches++;
+    return findPath(a, b);
+  };
+  const brain = new BotBrain(0.5);
+  brain.setDirective({ kind: 'engage', targetId: enemy.id });
+  for (env.tick = 1; env.tick <= 120; env.tick++) applyCmd(env.world, self.state, brain.think(self, env), self.id);
+  assert.ok(searches <= 10, `${searches} path searches in 120 ticks`);
+  assert.ok(Math.hypot(self.state.x - start.x, self.state.z - start.z) > 50, 'the bot stood still');
 });

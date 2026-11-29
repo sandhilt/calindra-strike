@@ -153,8 +153,11 @@ export class NavGrid {
     return true;
   }
 
-  /** Closest node at or below the given point (within a couple of cells). */
-  nearest(x: number, y: number, z: number): NavNode | null {
+  /**
+   * Closest node at or below the given point (within a couple of cells). Nodes under `minY` are not candidates: a walker
+   * standing on a floor must not be matched to the floor below it, or a search ring would stop on the wrong level.
+   */
+  nearest(x: number, y: number, z: number, minY = -Infinity): NavNode | null {
     const ci = Math.round((x - this.minX) / CELL);
     const cj = Math.round((z - this.minZ) / CELL);
     let best: NavNode | null = null;
@@ -165,7 +168,7 @@ export class NavGrid {
           if (i < 0 || j < 0 || i >= this.nx || j >= this.nz) continue;
           for (const id of this.columns[i * this.nz + j]) {
             const n = this.nodes[id];
-            if (n.y > y + 24) continue; // must be standing on or above it
+            if (n.y > y + 24 || n.y < minY) continue; // must be standing on or above it, and not far below it
             const d = Math.hypot(n.x - x, n.z - z) + Math.abs(y - n.y) * 2;
             if (d < bestD) {
               bestD = d;

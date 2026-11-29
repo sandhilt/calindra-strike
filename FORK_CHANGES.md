@@ -9,9 +9,19 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-11-29
+
+- Bots on the Mirante no longer stall against a solid piece when the replanned path started on the food court floor under them: `NavGrid.nearest` takes a floor bound for grounded walkers, so a repath starts on the walker's own floor (`server/src/nav.ts`, `bot.ts`).
+
 ### 2026-11-28
 
 - Escalator sides finish level with the floor railing. The drawn glass and dark handrail sink 16 units over the last 96 units of each escalator (tuning values), so they meet the upper floor's railing instead of standing 80 units over the landing. The step blockers keep their height, so up to 16 units of each blocker at the top stay invisible (`client/src/game/render/escalator-rail.ts`, drawn in `prop-models.ts`).
+
+- A calm bot still holding the hammer switches back to its rifle or pistol as soon as it has rounds, and a hammer that is not rushing no longer charges at a target beyond swing reach; it walks the nav path (`server/src/bot.ts`).
+
+- A bot goal with no walk to it is dropped and not picked again for 3 seconds (`NO_ROUTE_TICKS`, `server/src/bot.ts`), so a roof with no stair no longer pins a bot in place. Restock, objective and roaming picks skip it; an attack directive skips it too.
+
+- `tools/bot-floors.ts` counts a bot waiting for a lift cab as stuck. It gains `--first-seed` (start the seeds at another number) and `--episodes` (print each stuck episode with the brain's state).
 
 ### 2026-11-27
 

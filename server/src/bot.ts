@@ -32,7 +32,7 @@ import {
   weaponDef,
   wrapAngle,
 } from '@calindra-strike/shared';
-import { BOT_TEMPER, calmTemper, meleeChoice, stepTemper } from './bot-temper.ts';
+import { BOT_TEMPER, calmTemper, meleeChoice, stepTemper, type Temper } from './bot-temper.ts';
 import type { NavGrid, NavNode } from './nav.ts';
 
 export interface BotAgent {
@@ -179,6 +179,13 @@ const BOT_RESUPPLY_AMMO_SHARE = 0.4;
 /** A bot this hurt breaks off an objective to restock, unless it carries the flag or the bug. */
 const BOT_RETREAT_HEALTH = 0.35 * MAX_HEALTH;
 
+/** The slot a bot switches to from the hammer: the rifle if it has rounds for it, else the pistol, else 0 (none). */
+function bestGunSlot(s: PlayerState): number {
+  if (s.mag[s.primary] > 0 || s.reserve[s.primary] > 0) return 1;
+  if (s.mag[WEAPON.PISTOL] > 0 || s.reserve[WEAPON.PISTOL] > 0) return 2;
+  return 0;
+}
+
 function lowOnAmmo(s: PlayerState): boolean {
   const def = weaponDef(s.primary);
   return def.mag > 0 && s.mag[s.primary] + s.reserve[s.primary] < BOT_RESUPPLY_AMMO_SHARE * (def.mag + def.reserve);
@@ -258,6 +265,7 @@ const BROWSE_MIN_TICKS = 3 * TICK_RATE;
 const BROWSE_EXTRA_TICKS = 4 * TICK_RATE;
 const BROWSE_TURN_RAD_PER_S = 0.7;
 const RESTOCK_GOAL_TICKS = 20 * TICK_RATE; // a walk to a supply stand is allowed this long before the bot replans
+const NO_ROUTE_TICKS = 3 * TICK_RATE; // a goal with no walk to it from the bot is not picked again for this long (tuning value)
 const CAB_CENTRE_UNITS = 12; // a rider this close to the cell the path rides from stands still
 const WAYPOINT_RADIUS_UNITS = 26; // arrived at a nav node
 const WAYPOINT_PASSED_RADIUS_UNITS = 64; // a node this close that the bot is moving away from also counts as reached
@@ -441,6 +449,19 @@ function anglesTo(ex: number, ey: number, ez: number, x: number, y: number, z: n
  * Shared bot brain. Produces exactly one command per tick through the same
  * simulation as real players, so it moves and shoots under the same rules.
  */
+export interface BotDiagnosis {
+  temper: Temper['kind'];
+  rushing: boolean;
+  target: number;
+  goal: { x: number; y: number; z: number } | null;
+  pathLeft: number;
+  next: NavNode | null;
+  nextIsLift: boolean;
+  nextIsJump: boolean;
+  unstick: number;
+  interior: boolean;
+}
+
 export class BotBrain {
   private directive: BotDirective | null = null;
   private reached = false;
@@ -448,6 +469,15 @@ export class BotBrain {
   get arrived(): boolean { return this.reached; }
   /** Standing in a shop or room on purpose, looking around. */
   get browsing(): boolean { return this.browseUntil > 0; }
+  /** What the brain is working on, for the dev tools that report stuck bots (tools/bot-floors.ts). */
+  get diagnosis(): BotDiagnosis {
+    return {
+      temper: this.temper.kind, rushing: this.hammerRush !== null, target: this.targetId, goal: this.goal,
+      pathLeft: Math.max(0, this.path.length - this.pathIdx), next: this.path[this.pathIdx] ?? null,
+      nextIsLift: this.lifts[this.pathIdx] ?? false, nextIsJump: this.jumps[this.pathIdx] ?? false,
+      unstick: this.stuck, interior: this.goalIsInterior,
+    };
+  }
 
   /** True once after the bot picks up a new enemy, so the game can call it out on the radio. */
   takeSpotted(): boolean {
@@ -506,6 +536,8 @@ export class BotBrain {
   private temperTick = 0;
   private closeHitTick = -Infinity;
   private hammerRush: { tick: number; distanceUnits: number } | null = null;
+  /** The nav node of a goal the last repath found no walk to, and the tick until which it is avoided. */
+  private noRoute: { node: NavNode; until: number } | null = null;
 
   noteEnemyHit(distanceUnits: number): void {
     if (distanceUnits <= BOT_TEMPER.closeHitUnits) this.closeHitTick = this.temperTick;
@@ -598,8 +630,10 @@ export class BotBrain {
     if (this.directive?.kind === 'engage') {
       const id = this.directive.targetId;
       const target = [...env.players].find(p => p.id === id);
-      if (target) {
-        this.goal = { x: target.state.x, y: target.state.y, z: target.state.z };
+      const engageGoal = target ? { x: target.state.x, y: target.state.y, z: target.state.z } : null;
+      // An enemy with no walk to it falls through to the normal goals, like any other spot with no route.
+      if (engageGoal && !this.noRouteTo(engageGoal, env)) {
+        this.goal = engageGoal;
         this.goalUntil = env.tick + 90;
         this.repathAt = 0;
         return;
@@ -609,13 +643,13 @@ export class BotBrain {
     const holdsCarrapeta = env.carrapeta?.kind === 'held' && env.carrapeta.holder === self.id;
     const carrying = holdsCarrapeta || (env.mode === 'ctf' ? ctfRole(self, env) === 'carrier' : bombRole(self, env) === 'carrier');
     const restock = carrying ? null : pickSupplyGoal(self, env, objective !== null);
-    if (restock) {
+    if (restock && !this.noRouteTo(restock, env)) {
       this.goal = { x: restock.x, y: restock.y, z: restock.z };
       this.goalUntil = env.tick + RESTOCK_GOAL_TICKS;
       this.repathAt = 0;
       return;
     }
-    if (objective) {
+    if (objective && !this.noRouteTo(objective, env)) {
       this.goal = { x: objective.x, y: objective.y, z: objective.z };
       // An escort's goal is the carrier, which moves every tick: replanning each time restarted the path from the nearest
       // node and made the escort weave around its own route. Follow the old path until the goal has really moved.
@@ -636,8 +670,19 @@ export class BotBrain {
       const n = env.nav.randomNode(env.random);
       this.goal = { x: n.x, y: n.y, z: n.z };
     }
+    if (this.noRouteTo(this.goal, env)) {
+      const n = env.nav.randomNode(env.random);
+      this.goal = { x: n.x, y: n.y, z: n.z };
+      this.goalIsInterior = false;
+    }
     this.goalUntil = env.tick + (this.goalIsInterior ? INTERIOR_GOAL_TICKS : 180 + Math.floor(env.random() * 180));
     this.repathAt = 0;
+  }
+
+  /** True while a recent repath found no walk to this spot, so the bot should pick somewhere else. */
+  private noRouteTo(goal: { x: number; y: number; z: number }, env: BotEnv): boolean {
+    if (!this.noRoute || env.tick >= this.noRoute.until) return false;
+    return env.nav.nearest(goal.x, goal.y + 4, goal.z) === this.noRoute.node;
   }
 
   private repath(self: BotAgent, env: BotEnv): void {
@@ -645,13 +690,20 @@ export class BotBrain {
     this.repathAt = env.tick + 90;
     if (!this.goal) return;
     this.pathGoal = this.goal;
-    const a = env.nav.nearest(s.x, s.y, s.z);
+    // A walker on the ground keeps to the floor under it: the nearest node 192 units below (the food court under the
+    // Mirante) must not stand in for the Mirante node a column away, or the path starts on the wrong level.
+    // Nothing within reach of a floor the walker stands on (a cab between stops) falls back to the nearest node of any floor.
+    const a = (s.onGround && env.nav.nearest(s.x, s.y, s.z, s.y - REACH_MAX_HEIGHT_UNITS)) || env.nav.nearest(s.x, s.y, s.z);
     const b = env.nav.nearest(this.goal.x, this.goal.y + 4, this.goal.z);
-    if (!a || !b) {
+    const p = a && b ? env.nav.findPath(a, b) : null;
+    if (!a || !b || p === null) {
+      // No walk leads there (a roof with no stair, a spot off the walkable grid): drop the goal and pick another next tick.
+      this.noRoute = b ? { node: b, until: env.tick + NO_ROUTE_TICKS } : null;
+      this.goal = null;
       this.path = [];
+      this.repathAt = 0;
       return;
     }
-    const p = env.nav.findPath(a, b) ?? [];
     this.path = p;
     this.jumps = p.map((n, i) => {
       const prev = i === 0 ? a : p[i - 1];
@@ -772,8 +824,7 @@ export class BotBrain {
         weapon = 3;
         rushForward = true;
       } else if (choice === 'primary') {
-        const bestGun = s.mag[s.primary] > 0 || s.reserve[s.primary] > 0 ? 1
-          : s.mag[WEAPON.PISTOL] > 0 || s.reserve[WEAPON.PISTOL] > 0 ? 2 : 0;
+        const bestGun = bestGunSlot(s);
         returning = bestGun !== 0;
         if (returning && s.tick >= s.nextFire) {
           weapon = bestGun;
@@ -784,9 +835,17 @@ export class BotBrain {
       } else {
         rushForward = rushing;
       }
+    } else if (!env.manualWeaponControl && def.slot === 3 && s.reload === 0 && s.tick >= s.nextFire) {
+      // Calm with the hammer still in hand (the rush ended, or the pistol ran dry and the hammer was the fallback):
+      // go back to a gun as soon as one has rounds, rather than keep charging with the hammer.
+      const gun = bestGunSlot(s);
+      if (gun !== 0) weapon = gun;
     }
 
-    if (target) {
+    // A hammer in hand that is not rushing has no business walking at a target it cannot reach: the walk stays on the
+    // nav path (and the unstick check) unless the target is inside swing reach.
+    const hammerIdle = def.slot === 3 && !rushForward && (!target || distance3(s, target.state) >= BOT_TEMPER.swingReachUnits);
+    if (target && !hammerIdle) {
       // --- combat
       const t = target.state;
       const ex = s.x;

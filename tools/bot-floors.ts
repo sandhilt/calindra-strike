@@ -4,11 +4,13 @@
  *
  * Runs the real `Game` in-process (clock = ticks, seeded random), so a run is fast and repeatable. For every bot in
  * play it tallies time per floor, time inside the ground floor stores, and "stuck" episodes: the bot stayed within
- * STUCK_RADIUS_UNITS of one spot for `--stuck` seconds without firing or holding USE (a bot in a lift shaft is waiting for the cab).
+ * STUCK_RADIUS_UNITS of one spot for `--stuck` seconds without firing, holding USE, guarding an objective or browsing.
+ * A bot waiting for a lift cab is stuck like any other: the wait is the bug being counted, not an excuse.
  */
 import { parseArgs } from 'node:util';
 import { type GameMode, CollisionWorld, bombPlaces, defuseBases, inBombReach, PLAYER_RADIUS, TICK_RATE, WEAPON, getMap, getMaps, liftAt, modeFitsMap, mulberry32 } from '../shared/src/index.ts';
 import { Game } from '../server/src/game.ts';
+import type { BotDiagnosis } from '../server/src/bot.ts';
 
 const STUCK_RADIUS_UNITS = 64;
 const STUCK_RELEASE_UNITS = 96;
@@ -20,6 +22,19 @@ const GUARD_RADIUS_UNITS = 200;
 const SPOT_CELL_UNITS = 96;
 const SAMPLE_TICKS = TICK_RATE;
 
+interface Episode {
+  mode: string;
+  seed: number;
+  bot: number;
+  x: number;
+  y: number;
+  z: number;
+  weapon: number;
+  ammo: string;
+  foe: number | null;
+  diag: BotDiagnosis;
+}
+
 interface Tally {
   botSeconds: number;
   floorSeconds: number[];
@@ -27,12 +42,13 @@ interface Tally {
   floorChanges: number;
   stuckEpisodes: number;
   stuckSpots: Map<string, number>;
+  episodes: Episode[];
 }
 
 const floorOf = (y: number): number => FLOOR_SPLITS_UNITS.filter((split) => y > split).length;
 
 function newTally(): Tally {
-  return { botSeconds: 0, floorSeconds: [0, 0, 0], storeSeconds: 0, floorChanges: 0, stuckEpisodes: 0, stuckSpots: new Map() };
+  return { botSeconds: 0, floorSeconds: [0, 0, 0], storeSeconds: 0, floorChanges: 0, stuckEpisodes: 0, stuckSpots: new Map(), episodes: [] };
 }
 
 interface Trail {
@@ -84,13 +100,17 @@ function run(map: string, mode: string, bots: number, seconds: number, seed: num
       const guarding = objectiveSpots
         ? objectiveSpots.some(spot => inBombReach(spot, s, GUARD_RADIUS_UNITS))
         : [...game.map.flagBases, ...game.map.restaurants].some(spot => Math.hypot(spot.x - s.x, spot.z - s.z) < GUARD_RADIUS_UNITS);
-      const waitingForCab = liftAt(game.map.lifts, s.x, s.y, s.z) !== undefined;
-      const busy = p.using || guarding || waitingForCab || p.brain.browsing || s.tick - s.lastFire < stuckSeconds * TICK_RATE;
+      const busy = p.using || guarding || p.brain.browsing || s.tick - s.lastFire < stuckSeconds * TICK_RATE;
       if (!near || busy) continue;
       trail.stuckAt = { x: s.x, y: s.y, z: s.z };
       tally.stuckEpisodes++;
       const spot = [Math.round(s.x / SPOT_CELL_UNITS) * SPOT_CELL_UNITS, Math.round(s.y), Math.round(s.z / SPOT_CELL_UNITS) * SPOT_CELL_UNITS].join(',');
       tally.stuckSpots.set(spot, (tally.stuckSpots.get(spot) ?? 0) + 1);
+      const diag = p.brain.diagnosis;
+      const foeState = [...game.players.values()].find(q => q.id === diag.target)?.state;
+      const foe = foeState ? Math.round(Math.hypot(foeState.x - s.x, foeState.z - s.z)) : null;
+      const ammo = `${s.mag[s.primary]}+${s.reserve[s.primary]}/${s.mag[WEAPON.PISTOL]}+${s.reserve[WEAPON.PISTOL]}`;
+      tally.episodes.push({ mode, seed, bot: p.id, x: s.x, y: s.y, z: s.z, weapon: s.weapon, ammo, foe, diag });
     }
   }
   return tally;
@@ -103,6 +123,7 @@ function add(a: Tally, b: Tally): void {
   a.floorChanges += b.floorChanges;
   a.stuckEpisodes += b.stuckEpisodes;
   for (const [k, v] of b.stuckSpots) a.stuckSpots.set(k, (a.stuckSpots.get(k) ?? 0) + v);
+  a.episodes.push(...b.episodes);
 }
 
 const { values } = parseArgs({
@@ -111,10 +132,25 @@ const { values } = parseArgs({
     bots: { type: 'string', default: '8' },
     seconds: { type: 'string', default: '300' },
     seeds: { type: 'string', default: '3' },
+    'first-seed': { type: 'string', default: '1' },
+    episodes: { type: 'boolean', default: false },
     modes: { type: 'string', default: 'tdm,ffa,ctf,defuse,almoco' },
     stuck: { type: 'string', default: '5' },
   },
 });
+
+/** mulberry32 keeps its seed in 32 bits, so a larger seed would replay an earlier stream. */
+const MAX_SEED = 0xffffffff;
+
+/** A seed or a count the sweep runs with: plain decimal digits, at least one, else stop before any run. */
+function positiveInteger(name: string, raw: string): number {
+  const n = Number(raw);
+  if (!/^\d+$/.test(raw) || n < 1) {
+    console.error(`--${name} must be a whole number of at least 1, got "${raw}"`);
+    process.exit(1);
+  }
+  return n;
+}
 
 const pct = (part: number, whole: number) => (whole ? ((100 * part) / whole).toFixed(1) : '0.0') + '%';
 
@@ -126,14 +162,26 @@ function report(label: string, t: Tally): string {
 }
 
 const total = newTally();
+const firstSeed = positiveInteger('first-seed', values['first-seed']);
+const seeds = positiveInteger('seeds', values.seeds);
+if (firstSeed + seeds - 1 > MAX_SEED) {
+  console.error(`--first-seed plus --seeds must end at or below ${MAX_SEED}`);
+  process.exit(1);
+}
 const mapDef = getMap(Math.max(0, getMaps().findIndex((m) => m.id === values.map)));
 for (const mode of values.modes.split(',').filter((m) => modeFitsMap(m as GameMode, mapDef))) {
   const modeTally = newTally();
-  for (let seed = 1; seed <= Number(values.seeds); seed++) {
+  for (let seed = firstSeed; seed < firstSeed + seeds; seed++) {
     add(modeTally, run(values.map, mode, Number(values.bots), Number(values.seconds), seed, Number(values.stuck)));
   }
   add(total, modeTally);
   console.log(report(mode, modeTally));
+  if (values.episodes) for (const e of modeTally.episodes) {
+    const d = e.diag;
+    const next = d.next ? `${Math.round(d.next.x)},${Math.round(d.next.y)},${Math.round(d.next.z)}` : '-';
+    const goal = d.goal ? `${Math.round(d.goal.x)},${Math.round(d.goal.y)},${Math.round(d.goal.z)}` : '-';
+    console.log(`episode ${e.mode} seed=${e.seed} bot=${e.bot} x=${Math.round(e.x)} y=${Math.round(e.y)} z=${Math.round(e.z)} weapon=${e.weapon} ammo=${e.ammo} foe=${e.foe} temper=${d.temper} rush=${d.rushing} target=${d.target} pathLeft=${d.pathLeft} next=${next} lift=${d.nextIsLift} jump=${d.nextIsJump} unstick=${d.unstick} interior=${d.interior} goal=${goal}`);
+  }
 }
 console.log(report('all modes', total));
 const spots = [...total.stuckSpots].toSorted((p, q) => q[1] - p[1]).slice(0, 8);

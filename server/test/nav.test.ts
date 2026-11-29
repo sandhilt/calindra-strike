@@ -17,6 +17,14 @@ function route(nav: NavGrid, a: [number, number, number], b: [number, number, nu
 }
 
 describe('NavGrid', () => {
+  it('keeps a grounded walker on the floor it stands on, not the food court 192 units below', () => {
+    // Mirante deck over the food court, next to the ad board at the south end of the top floor's north-east bay: the
+    // column under the walker has nodes on the food court floor, and the Mirante node is one column away.
+    const n = navS.nearest(543.97, 384, 862.3, 384 - 20);
+    assert.ok(n);
+    assert.equal(n.y, 384);
+  });
+
   it('builds a reasonably sized graph', () => {
     assert.ok(navF.nodes.length > 3000, "Expected navF.nodes.length > 3000");
     assert.ok(navE.nodes.length > 2000, "Expected navE.nodes.length > 2000");

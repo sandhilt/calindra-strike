@@ -109,3 +109,48 @@ test('a laptop carrier far from the site keeps walking instead of rushing', () =
   env.tick++;
   assert.notEqual(brain.think(self, env).weapon, 3);
 });
+
+test('a calm bot that picked up the hammer switches back to its gun', () => {
+  const { brain, self, env } = arena();
+  self.state.weapon = WEAPON.HAMMER;
+  brain.think(self, env);
+  env.tick++;
+  assert.equal(brain.think(self, env).weapon, 1);
+});
+
+function ledgeArena() {
+  const builder = new MapBuilder();
+  builder.add(-512, -32, -512, 512, 0, 512, 'ground');
+  builder.add(-300, 0, -60, 300, 40, -40, 'concrete');
+  const map = { ...getMaps()[0], boxes: builder.boxes };
+  const world = new CollisionWorld(map);
+  const agent = (id: number, z: number): BotAgent => {
+    const state = createPlayerState();
+    spawnState(state, 0, 0, z, 0, WEAPON.RIFLE);
+    state.dropping = false;
+    state.onGround = true;
+    return { id, team: id, alive: true, state };
+  };
+  const self = agent(0, 0);
+  self.state.yaw = Math.PI;
+  const enemy = agent(1, -400);
+  const env: BotEnv = {
+    world, nav: new NavGrid(world, map), players: [self, enemy],
+    airdrops: [], mode: 'tdm', random: () => 0.5, tick: 0, now: 0,
+  };
+  return { brain: new BotBrain(0.5), self, enemy, env };
+}
+
+test('an unarmed bot with a hammer walks around a ledge it can see over instead of pushing into it', () => {
+  const { brain, self, env } = ledgeArena();
+  self.state.weapon = WEAPON.HAMMER;
+  for (const slot of [WEAPON.PISTOL, WEAPON.RIFLE] as const) {
+    self.state.mag[slot] = 0;
+    self.state.reserve[slot] = 0;
+  }
+  for (let i = 0; i < 900 && self.state.z > -100; i++) {
+    applyCmd(env.world, self.state, brain.think(self, env), self.id);
+    env.tick++;
+  }
+  assert.ok(self.state.z < -100, `stuck at z=${Math.round(self.state.z)}`);
+});

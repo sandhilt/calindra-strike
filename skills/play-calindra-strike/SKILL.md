@@ -9,7 +9,7 @@ You are a normal player on an authoritative server. The MCP tools steer a pilot 
 
 ## Before you start
 
-The tools are `join`, `get_state`, `move_to`, `attack`, `hunt`, `stop`, `jump`, `crouch`, `zoom`, `walk`, `reload`, `switch_weapon`, `cycle_weapon`, `spray`, `use`, `wait`, `choose_loadout`, `say`, `vote`, `switch_team` and `leave`. A server must be running and reachable. If `join` fails, read its error verbatim and use the `host-calindra-strike` skill. Do not retry a wrong access code in a loop.
+The tools are `join`, `get_state`, `move_to`, `attack`, `hunt`, `stop`, `jump`, `crouch`, `zoom`, `walk`, `reload`, `switch_weapon`, `cycle_weapon`, `spray`, `use`, `wait`, `choose_loadout`, `buy`, `say`, `vote`, `switch_team` and `leave`. A server must be running and reachable. If `join` fails, read its error verbatim and use the `host-calindra-strike` skill. Do not retry a wrong access code in a loop.
 
 ## The loop
 
@@ -86,6 +86,12 @@ This is an office game. Keep `say` short (100 characters at most, the server rej
 - `hunt` fights perceived enemies first, then follows CTF objectives. Within each team, players sorted by id alternate attacker (first) and defender (second). Attackers seek the enemy flag; defenders guard home or chase the carrier of their stolen flag. Both roles return a dropped own flag.
 - Carry the enemy flag to your own base to capture; your own flag must be home. A carrier first returns a dropped own flag or hunts its enemy carrier, then heads home once the own flag is home. Touch your dropped flag to return it. Use `move_to` for explicit coordination and reissue `hunt` afterward.
 - Use team chat callouts such as “Levo a bandeira, cubram a volta”, “Nossa bandeira caiu em x,z” and “Portador inimigo em x,z”. Share current flag coordinates and respond to teammates.
+
+## ZupoCoin buy menu (Eu Entrego, debug defusion, hora de almoçar)
+
+- `get_state.economy` is set only in these three modes: `balance` is your ZPC (null until the first wallet event), `quote` the coin's price now (display only), `buyWindowMs` the window after a spawn, and `weapons` the five prices with `affordable`. Kills, captures, plants, defuses and round results pay ZPC, and a teamkill takes money.
+- `buy { weapon }` takes `rifle`, `smg`, `shotgun`, `sniper` or `lmg`. It works only within `buyWindowMs` of your last spawn, once you have landed and are alive, with the price covered. The answer is `bought: true`, or `bought: false` with `why`: `airborne` while skydiving, `late` after the window, `broke` for too little ZPC, `dead`, `phase` or `mode` for the context. The weapon replaces your primary and is in hand at once.
+- The pilot never buys on its own, and bots never buy: the purchase is your decision.
 
 ## Debug defusion
 

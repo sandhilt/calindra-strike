@@ -31,6 +31,9 @@ export function isBuyableWeapon(v: unknown): v is WeaponId {
   return isWeaponId(v) && ZPC_PRICE[v] !== null;
 }
 
+/** The weapons the buy menu sells, in the order the number keys 1 to 5 pick them. */
+export const BUY_MENU_WEAPONS: readonly WeaponId[] = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG];
+
 /** One rule for every change to a wallet: a gain or a loss, kept between zero and the cap. */
 export function zpcBalanceAfter(balance: number, delta: number, cap: number = ZPC_BALANCE_CAP): number {
   return clamp(balance + delta, 0, cap);

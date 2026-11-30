@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { ZPC_BALANCE_CAP, ZPC_PRICE, ZPC_KILL_REWARD, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
+import { BUY_MENU_WEAPONS, ZPC_BALANCE_CAP, ZPC_PRICE, ZPC_KILL_REWARD, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
 
 const open: BuyState = {
   serverOn: true,
@@ -29,6 +29,12 @@ describe('weapon tables', () => {
     assert.equal(isBuyableWeapon(WEAPON.MGL), false);
     assert.equal(isBuyableWeapon(9), false);
     assert.equal(isBuyableWeapon('2'), false);
+  });
+
+  it('lists every buyable weapon once, in the menu order', () => {
+    assert.deepEqual(BUY_MENU_WEAPONS, [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG]);
+    assert.ok(BUY_MENU_WEAPONS.every((w) => isBuyableWeapon(w)));
+    assert.equal(new Set(BUY_MENU_WEAPONS).size, BUY_MENU_WEAPONS.length);
   });
 });
 

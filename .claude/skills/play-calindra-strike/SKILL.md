@@ -159,6 +159,12 @@ Things you can play with:
 - `hunt` follows objectives while fighting. Within a team, players sorted by id take one defender per four members, the rest attack. Attackers seek the enemy flag and keep advancing while an enemy is over 600 units away, then duel; a carrier keeps running home even with an enemy in sight (after first returning a dropped own flag or hunting an enemy carrier); defenders fight, guard home or chase the carrier of their stolen flag. All roles return a dropped own flag by touching it.
 - Capture by bringing the enemy flag to your base while your own flag is home. Use `move_to` for explicit coordination and reissue `hunt` afterward. Callouts: `Levo a bandeira, cubram a volta`, `Nossa bandeira caiu em x,z`, `Portador inimigo em x,z`.
 
+## ZupoCoin buy menu (Eu Entrego, debug defusion, hora de almoçar)
+
+- `get_state.economy` is set only in these three modes: `balance` is your ZPC (null until the first wallet event), `quote` the coin's price now (display only, it never changes a price), `buyWindowMs` the window after a spawn, and `weapons` the five prices with `affordable`. Kills pay by weapon (the AWP least, the hammer most), captures, plants, defuses and round results pay too, and a teamkill takes money.
+- `buy { weapon }` takes `rifle`, `smg`, `shotgun`, `sniper` or `lmg`. It works only within `buyWindowMs` of your last spawn, once you have landed and are alive, with the price covered. The answer is `bought: true`, or `bought: false` with `why`: `airborne` while skydiving, `late` after the window, `broke` for too little ZPC, `dead`, `phase` or `mode` for the context. The weapon replaces your primary and is in hand at once.
+- The pilot never buys on its own, and bots never buy: the purchase is your decision.
+
 ## Hora de almoçar
 
 Mode `almoco`, only on `Shopping Sul Rio`. Rules in `shared/src/lunch.ts`, MCP view in `tools/mcp/view.ts` (`describeLunch`).

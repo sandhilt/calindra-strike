@@ -20,6 +20,8 @@ export const ICONS = {
   rifle: '<svg viewBox="0 0 120 30" fill="currentColor"><path d="M4 12h30l4-4h40v3h30v4H78l-4 3H58l-3 9h-8l2-9H38l-8 6H6z"/></svg>',
   smg: '<svg viewBox="0 0 120 30" fill="currentColor"><path d="M20 10h52v-3h10v3h18v5H72l-3 3h-9v10h-7V18H40l-6 8h-8l4-8h-8l-6-3z"/></svg>',
   shotgun: '<svg viewBox="0 0 120 30" fill="currentColor"><path d="M4 14l26-4h84v4H64v4H48l-6 8h-9l4-8H30L8 22z"/><rect x="62" y="15" width="22" height="5" rx="2"/></svg>',
+  sniper: '<svg viewBox="0 0 120 30" fill="currentColor"><rect x="6" y="15" width="92" height="3"/><rect x="30" y="8" width="26" height="6" rx="2"/><path d="M96 12h20l4 8H98z"/><path d="M50 18h4l-2 8h-5z"/></svg>',
+  lmg: '<svg viewBox="0 0 120 30" fill="currentColor"><rect x="4" y="12" width="70" height="4"/><rect x="40" y="16" width="16" height="10" rx="2"/><rect x="70" y="9" width="42" height="3"/><rect x="92" y="16" width="14" height="8" rx="2"/></svg>',
   move: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>',
   jump: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6M5 22h14"/></svg>',
   crouch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M6 10l6 6 6-6M5 21h14"/></svg>',

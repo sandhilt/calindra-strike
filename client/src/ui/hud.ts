@@ -18,6 +18,8 @@ import { STANCE, type Stance } from '@calindra-strike/shared';
 import { STANCE_VIEWS, leanTilt } from './stance-view.ts';
 import { formatCountdown } from './countdown.ts';
 import { STAMINA_RESUME_FRACTION, type StaminaLevel, staminaLevel } from './stamina-meter.ts';
+import { BRAND } from '../brand.ts';
+import { formatZpc, quoteTrend, sparkPoints, type Trend } from '../game/zpc.ts';
 
 export interface LeaderRow {
   name: string;
@@ -83,6 +85,20 @@ interface EventBanner {
 const LUNCH_BANNER_MS = 4500;
 const RANK_COLORS = ['#ffd23f', '#dfe4ea', '#e8a066'];
 
+/** What the ZPC chip shows: the wallet, the quote now and the recent quotes, oldest first. */
+export interface EconomyHud { balance: number; quote: number; series: readonly number[] }
+
+const ZPC_CHART_WIDTH = 120;
+const ZPC_CHART_HEIGHT = 34;
+const ZPC_TREND_COLOR: Readonly<Record<Trend, string>> = { up: '#a5fa00', down: '#ff6b5b', flat: '#9b9b94' };
+
+interface EconomyChip {
+  root: HTMLElement;
+  balance: HTMLElement;
+  quote: HTMLElement;
+  chart: CanvasRenderingContext2D | null;
+}
+
 export class Hud {
   readonly root = h('div', { class: 'hud' });
   private readonly timerT = h('div', { class: 't', text: '--:--' });
@@ -109,6 +125,8 @@ export class Hud {
   private readonly carrapetaStatus = h('div', { class: 'lunch-followers carrapeta-status glass hidden' });
   private readonly carrapetaAura = h('div', { class: 'carrapeta-aura hidden', 'aria-hidden': 'true' });
   private readonly lunchFollowers = h('div', { class: 'lunch-followers glass hidden', role: 'status' });
+  /** Built on the first `setEconomy`, so a match without the economy never creates it. */
+  private economy: EconomyChip | null = null;
   private lunchFollowersText = '';
   private readonly bombCarry = h('div', { class: 'bomb-carry hidden', role: 'status' });
   private readonly plantFill = h('i', { style: 'width:0%' });
@@ -583,6 +601,49 @@ export class Hud {
     if (count === 0) return;
     const dots = Array.from({ length: total }, (_, i) => h('i', { class: i < count ? 'on' : '' }));
     this.lunchFollowers.replaceChildren(...dots, h('span', { text }));
+  }
+
+  /** The ZPC chip in a match with the economy: hidden with null. It is built on the first show, so other modes build nothing. */
+  setEconomy(view: EconomyHud | null): void {
+    if (view === null) {
+      if (this.economy && !this.economy.root.hidden) this.economy.root.hidden = true;
+      return;
+    }
+    const chip = this.economyChip();
+    chip.root.hidden = false;
+    const balance = formatZpc(view.balance);
+    const quote = formatZpc(view.quote);
+    this.set('zpc-balance', balance, () => { chip.balance.textContent = balance; });
+    this.set('zpc-quote', quote, () => { chip.quote.textContent = quote; });
+    this.drawQuotes(chip, view.series);
+  }
+
+  private economyChip(): EconomyChip {
+    if (this.economy) return this.economy;
+    const balance = h('b');
+    const quote = h('span');
+    const canvas = h('canvas', { class: 'zpc-chart', width: ZPC_CHART_WIDTH, height: ZPC_CHART_HEIGHT, 'aria-hidden': 'true' });
+    const root = h('div', { class: 'zpc-chip glass', role: 'status' }, [
+      h('img', { class: 'zpc-coin', src: BRAND.zupoCoin, alt: '' }),
+      h('div', { class: 'zpc-text' }, [balance, h('small', {}, ['cotação ', quote])]),
+      canvas,
+    ]);
+    this.root.append(root);
+    this.economy = { root, balance, quote, chart: canvas.getContext('2d') };
+    return this.economy;
+  }
+
+  private drawQuotes(chip: EconomyChip, series: readonly number[]): void {
+    const ctx = chip.chart;
+    if (!ctx) return;
+    ctx.clearRect(0, 0, ZPC_CHART_WIDTH, ZPC_CHART_HEIGHT);
+    const points = sparkPoints(series, ZPC_CHART_WIDTH, ZPC_CHART_HEIGHT);
+    if (points.length === 0) return;
+    ctx.strokeStyle = ZPC_TREND_COLOR[quoteTrend(series)];
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.stroke();
   }
 
   /** Drops one skin from the slot, shown or waiting (its event ended, or the match changed). */

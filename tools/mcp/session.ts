@@ -48,6 +48,10 @@ const inUseReach = (c: { x: number; y: number; z: number }, self: PlayerState) =
   Math.hypot(c.x - self.x, c.y - self.y, c.z - self.z) <= LUNCH_USE_RADIUS_UNITS;
 /** What a held USE works on: the debug defusion laptop, or a colleague of hora de almoçar. */
 type UseObjective = 'bomb' | 'lunch';
+/** How long a buy waits for the server's `buy` event (ms, tuning value; the server answers within a tick or two). */
+const BUY_ANSWER_MS = 1000;
+/** A purchase answer: `bought`, or the reason the server refused it (`no-answer` when it never came). */
+export type BuyAnswer = { bought: true } | { bought: false; why: string };
 export interface SocketLike {
   readyState: number;
   send(data: string): void;
@@ -95,6 +99,7 @@ export class GameSession {
   intent: Intent = { kind: 'idle' };
   private seq = 0;
   private using: { objective: UseObjective; finish: (outcome: string, reason: string) => void; initial: number; started: boolean } | undefined;
+  private buying: { weapon: WeaponId; finish: (answer: BuyAnswer) => void } | undefined;
   private readonly actions = new ActionOverlay();
   private names = new Map<number, string>();
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -278,6 +283,8 @@ export class GameSession {
     }
     if (m.t === 'ev')
       for (const e of m.e) {
+        if (e.k === 'wallet') v.wallet = e.zpc;
+        if (e.k === 'buy') this.answerBuy(e);
         if (e.k === 'hit' && e.to === v.id && e.by !== v.id && v.self) {
           const attacker = v.roster.find(row => row[0] === e.by);
           const self = v.roster.find(row => row[0] === v.id);
@@ -512,6 +519,31 @@ export class GameSession {
       } };
     });
   }
+  /**
+   * A buy asks the server and waits for its `buy` event, which the server sends to the buyer only. The answer
+   * normally comes within a tick; without one the purchase is reported as `no-answer` so the agent is not left waiting.
+   */
+  buy(weapon: WeaponId): Promise<BuyAnswer> {
+    const { view } = this.requirePlaying();
+    if (!view.match.economy) throw new Error('No buy menu in this match');
+    if (this.buying) throw new Error('Already buying');
+    this.send({ t: 'buy', weapon });
+    return new Promise(resolve => {
+      const startedAt = this.options.clock.now();
+      const timer = this.options.clock.setInterval(() => {
+        if (this.options.clock.now() - startedAt >= BUY_ANSWER_MS) this.buying?.finish({ bought: false, why: 'no-answer' });
+      }, 25);
+      this.buying = { weapon, finish: (answer) => {
+        this.options.clock.clearInterval(timer);
+        this.buying = undefined;
+        resolve(answer);
+      } };
+    });
+  }
+  private answerBuy(e: Extract<GameEvent, { k: 'buy' }>): void {
+    if (!this.buying || this.buying.weapon !== e.w) return;
+    this.buying.finish(e.ok === 1 ? { bought: true } : { bought: false, why: e.why ?? 'unknown' });
+  }
   private useObjective(view: WorldView, self: PlayerState): UseObjective {
     if (view.match.mode === 'defuse' && view.match.phase === 'live' && view.bomb.length) return 'bomb';
     const colleagues = lunchColleagues(view);
@@ -633,6 +665,7 @@ export class GameSession {
       return;
     }
     this.using?.finish('interrupted', reason);
+    this.buying?.finish({ bought: false, why: 'no-answer' });
     const previous = this.state;
     if (previous.phase === 'playing') this.log('leave', reason);
     this.state = { phase: 'closed', reason };

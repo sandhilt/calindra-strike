@@ -2130,6 +2130,25 @@ input:focus-visible {
   color: var(--lime);
 }
 
+/* buy menu (ZupoCoin): a line the balance cannot pay stays visible but dims */
+.cs-row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cs-row:disabled:hover,
+.cs-row:disabled:focus-visible {
+  background: transparent;
+}
+
+.buy-menu {
+  width: min(460px, 100%);
+}
+
+.buy-notice {
+  color: #ff6b5b;
+}
+
 .cs-foot {
   margin-top: 8px;
   color: var(--muted);
@@ -3004,6 +3023,25 @@ input:focus-visible {
 }
 .lunch-followers i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #ffd54f; }
 .lunch-followers i.on { background: #ffd54f; box-shadow: 0 0 8px rgba(255, 213, 79, 0.9); }
+/* ZupoCoin chip: wallet, quote and the last minute of quotes, above the vitals; built only in matches with the economy */
+.zpc-chip {
+  position: absolute;
+  left: 18px;
+  bottom: 96px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  font-family: var(--mono);
+  color: var(--text);
+  pointer-events: none;
+}
+.zpc-chip[hidden] { display: none; }
+.zpc-coin { width: 34px; height: auto; flex: none; }
+.zpc-text { display: flex; flex-direction: column; line-height: 1.2; }
+.zpc-text b { color: var(--lime); font-size: 16px; }
+.zpc-text small { color: var(--muted); font-size: 11px; }
+.zpc-chart { width: 120px; height: 34px; }
 .carrapeta-banner {
   width: min(470px, calc(100% - 24px));
   padding: 18px 24px 22px;

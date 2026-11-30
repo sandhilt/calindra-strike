@@ -1,4 +1,4 @@
-import { CARRAPETA_PICKUP_TIMEOUT_SECONDS, BOMB_PLANT_TIMEOUT_SECONDS, RESPAWN_OBJECTIVE_SECONDS, IDLE_KICK_SECONDS, IDLE_KICK_WARMUP_SECONDS, READY_KICK_SECONDS, RADIO_COOLDOWN_MS, RADIO_MAX_PER_WINDOW, RADIO_WINDOW_MS, type GameMode, GAME_MODES, getMaps } from '@calindra-strike/shared';
+import { CARRAPETA_PICKUP_TIMEOUT_SECONDS, BOMB_PLANT_TIMEOUT_SECONDS, RESPAWN_OBJECTIVE_SECONDS, IDLE_KICK_SECONDS, IDLE_KICK_WARMUP_SECONDS, READY_KICK_SECONDS, RADIO_COOLDOWN_MS, RADIO_MAX_PER_WINDOW, RADIO_WINDOW_MS, ZPC_BALANCE_CAP, ZPC_BUY_WINDOW_SECONDS, ZPC_START_BALANCE, type GameMode, GAME_MODES, getMaps } from '@calindra-strike/shared';
 
 export interface Config {
   port: number;
@@ -27,6 +27,7 @@ export interface Config {
   idleKickMs: number; // 0 = never kick idle players
   idleKickWarmupMs: number; // the same during the warmup
   radio: { cooldownMs: number; maxPerWindow: number; windowMs: number };
+  zpc: { enabled: boolean; start: number; cap: number; buyWindowMs: number };
 }
 
 function int(name: string, def: number, lo: number, hi: number): number {
@@ -91,6 +92,19 @@ export function mapList(raw: string | undefined): string[] {
   return [...new Set(items)];
 }
 
+/** The ZupoCoin buy menu (objective modes only): ZPC_ENABLED switches it off, the rest tune the wallet. */
+function zpcConfig(): Config['zpc'] {
+  const start = int('ZPC_START', ZPC_START_BALANCE, 0, 1_000_000);
+  const cap = int('ZPC_CAP', ZPC_BALANCE_CAP, 1, 1_000_000);
+  if (start > cap) throw new Error(`Invalid ZPC_START: ${start} is above ZPC_CAP (${cap})`);
+  return {
+    enabled: flag('ZPC_ENABLED', true),
+    start,
+    cap,
+    buyWindowMs: int('ZPC_BUY_WINDOW_SECONDS', ZPC_BUY_WINDOW_SECONDS, 1, 600) * 1000,
+  };
+}
+
 export function loadConfig(): Config {
   const origins = (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173')
     .split(',')
@@ -131,5 +145,6 @@ export function loadConfig(): Config {
     },
     idleKickMs: flag('IDLE_KICK', true) ? int('IDLE_KICK_SECONDS', IDLE_KICK_SECONDS, 10, 3600) * 1000 : 0,
     idleKickWarmupMs: flag('IDLE_KICK', true) ? int('IDLE_KICK_WARMUP_SECONDS', IDLE_KICK_WARMUP_SECONDS, 10, 3600) * 1000 : 0,
+    zpc: zpcConfig(),
   };
 }

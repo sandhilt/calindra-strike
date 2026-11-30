@@ -1,6 +1,38 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, BTN, BTN_MASK, RF_AIM, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags } from '../src/index.ts';
+import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, BTN, BTN_MASK, RF_AIM, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, hasEconomy, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags } from '../src/index.ts';
+
+describe('buy messages', () => {
+  it('accepts a buy of a sold weapon', () => {
+    assert.deepEqual(parseClientMessage('{"t":"buy","weapon":2}'), { t: 'buy', weapon: 2 });
+    assert.deepEqual(parseClientMessage('{"t":"buy","weapon":6}'), { t: 'buy', weapon: 6 });
+  });
+
+  for (const raw of [
+    '{"t":"buy"}',
+    '{"t":"buy","weapon":1}',
+    '{"t":"buy","weapon":0}',
+    '{"t":"buy","weapon":7}',
+    '{"t":"buy","weapon":8}',
+    '{"t":"buy","weapon":-1}',
+    '{"t":"buy","weapon":2.5}',
+    '{"t":"buy","weapon":"2"}',
+  ]) {
+    it(`rejects ${raw}`, () => {
+      assert.equal(parseClientMessage(raw), null);
+    });
+  }
+
+  it('flags the economy modes in the mode table', () => {
+    assert.equal(MODE_RULES.ctf.economy, true);
+    assert.equal(MODE_RULES.defuse.economy, true);
+    assert.equal(MODE_RULES.almoco.economy, true);
+    assert.equal(MODE_RULES.tdm.economy, false);
+    assert.equal(MODE_RULES.carrapeta.economy, false);
+    assert.equal(hasEconomy('ctf'), true);
+    assert.equal(hasEconomy('tdm'), false);
+  });
+});
 
 describe('parseClientMessage', () => {
   it('accepts a valid hello and input packet', () => {

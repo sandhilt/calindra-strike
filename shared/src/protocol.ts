@@ -3,6 +3,7 @@ import type { CarrapetaEvent, CarrapetaPosition, FrenzyEvent } from './carrapeta
 import type { FlagEvent } from './ctf.ts';
 import type { BombEvent } from './defuse.ts';
 import type { LunchEvent } from './lunch.ts';
+import { isBuyableWeapon, type BuyRefusal } from './economy.ts';
 import { BTN_MASK, CHAT_MAX_LEN, CMDS_PER_PACKET_MAX, NAME_MAX_LEN, PLAYER_COLORS, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS } from './constants.ts';
 import { radioLine } from './radio.ts';
 import type { Cmd, PlayerState } from './sim.ts';
@@ -22,6 +23,7 @@ export type ClientMsg =
   | { t: 'watch'; team: 0 | 1 }
   | { t: 'in'; c: Cmd[] }
   | { t: 'loadout'; primary: WeaponId }
+  | { t: 'buy'; weapon: WeaponId }
   | { t: 'ping'; c: number }
   | { t: 'chat'; text: string }
   | { t: 'radio'; line: number }
@@ -83,6 +85,8 @@ export function parseClientMessage(raw: string): ClientMsg | null {
     }
     case 'loadout':
       return isPrimary(o.primary) ? { t: 'loadout', primary: o.primary } : null;
+    case 'buy':
+      return isBuyableWeapon(o.weapon) ? { t: 'buy', weapon: o.weapon } : null;
     case 'chat':
       return isStr(o.text, 400) && o.text.length > 0 ? { t: 'chat', text: o.text } : null;
     case 'radio':
@@ -140,18 +144,20 @@ export const MODE_LABEL: Record<GameMode, string> = {
 };
 
 export const MODE_RULES = {
-  lms: { label: MODE_LABEL.lms, teams: false, killScore: false, objective: false },
-  gincana: { label: MODE_LABEL.gincana, teams: true, killScore: false, objective: false },
-  ffa: { label: MODE_LABEL.ffa, teams: false, killScore: false, objective: false },
-  tdm: { label: MODE_LABEL.tdm, teams: true, killScore: true, objective: false },
-  ctf: { label: MODE_LABEL.ctf, teams: true, killScore: false, objective: true },
-  defuse: { label: MODE_LABEL.defuse, teams: true, killScore: false, objective: true },
-  carrapeta: { label: MODE_LABEL.carrapeta, teams: false, killScore: false, objective: true },
-  almoco: { label: MODE_LABEL.almoco, teams: true, killScore: false, objective: true },
+  lms: { label: MODE_LABEL.lms, teams: false, killScore: false, objective: false, economy: false },
+  gincana: { label: MODE_LABEL.gincana, teams: true, killScore: false, objective: false, economy: false },
+  ffa: { label: MODE_LABEL.ffa, teams: false, killScore: false, objective: false, economy: false },
+  tdm: { label: MODE_LABEL.tdm, teams: true, killScore: true, objective: false, economy: false },
+  ctf: { label: MODE_LABEL.ctf, teams: true, killScore: false, objective: true, economy: true },
+  defuse: { label: MODE_LABEL.defuse, teams: true, killScore: false, objective: true, economy: true },
+  carrapeta: { label: MODE_LABEL.carrapeta, teams: false, killScore: false, objective: true, economy: false },
+  almoco: { label: MODE_LABEL.almoco, teams: true, killScore: false, objective: true, economy: true },
 } as const;
 export function isEliminationMode(mode: GameMode): boolean { return mode === 'lms' || mode === 'gincana'; }
 export function hasPlayerPoints(mode: GameMode): boolean { return mode === 'carrapeta' || mode === 'lms'; }
 export function isTeamMode(mode: GameMode): boolean { return MODE_RULES[mode].teams; }
+/** The ZupoCoin buy menu runs in the modes flagged here. The server can still switch it off (ZPC_ENABLED). */
+export function hasEconomy(mode: GameMode): boolean { return MODE_RULES[mode].economy; }
 /** Ticks a death costs: the objective modes wait longer, and an operator can tune that wait (`RESPAWN_OBJECTIVE_SECONDS`). */
 export function respawnTicksOf(mode: GameMode, objectiveTicks: number = RESPAWN_OBJECTIVE_TICKS): number { return MODE_RULES[mode].objective ? objectiveTicks : RESPAWN_TICKS; }
 
@@ -181,6 +187,7 @@ export interface MatchInfo {
   next?: { map: number; mode: GameMode }; // podium: upcoming match if nobody votes
   vote?: VoteInfo; // podium: map vote for the next match
   respawnMs?: number; // what a death costs in this mode on this server (older servers omit it)
+  economy?: { buyWindowMs: number }; // present when the buy menu runs in this match: buyWindowMs is the time after a spawn to buy
 }
 
 export interface VoteOption {
@@ -209,6 +216,10 @@ export type GameEvent =
   | { k: 'loot'; id: number; drop: number; w: number }
   /** A player restocked at the supply stand with this index in `MapDef.supplies`. */
   | { k: 'supply'; id: number; at: number }
+  /** Sent to its owner only: the wallet balance in ZPC after a change. */
+  | { k: 'wallet'; zpc: number }
+  /** Sent to the buyer only: ok 1 when the weapon was bought, else 0 and the reason the server refused. */
+  | { k: 'buy'; w: WeaponId; ok: 0 | 1; why?: BuyRefusal }
   | { k: 'join'; id: number }
   | { k: 'leave'; id: number }
   | { k: 'team'; id: number; team: number; auto: number };

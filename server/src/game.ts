@@ -88,6 +88,15 @@ import {
   bombSpawnScore,
   practiceRound,
   weaponDef,
+  canBuy,
+  hasEconomy,
+  killReward,
+  roundReward,
+  zpcBalanceAfter,
+  ZPC_BALANCE_CAP,
+  ZPC_BUY_WINDOW_SECONDS,
+  ZPC_OBJECTIVE_REWARD,
+  ZPC_START_BALANCE,
 } from '@calindra-strike/shared';
 import { BOT_NAMES, type BotEnv, BotBrain, botSkill } from './bot.ts';
 import { NavGrid } from './nav.ts';
@@ -131,6 +140,7 @@ interface Ghost {
   deaths: number;
   headshots: number;
   bestStreak: number;
+  wallet: number | null;
   matchId: number;
   expires: number;
 }
@@ -238,7 +248,18 @@ export interface ServerPlayer {
   lastActiveAt: number; // server ms of the last command that isActiveCommand counts
   lastCmd: Pick<Cmd, 'buttons' | 'yaw' | 'pitch'>; // what the activity rule compares the next command against
   ready: Readiness; // pending players stay out of the world until they confirm
+  wallet: number | null; // ZupoCoin balance; null for server bots, which neither earn nor buy
+  spawnTick: number; // tick of the last spawn, which starts the buy window
 }
+
+export interface ZpcOptions {
+  enabled: boolean; // ZPC_ENABLED: the buy menu and its rewards, and airdrops in its modes when off
+  start: number;
+  cap: number;
+  buyWindowMs: number;
+}
+
+const DEFAULT_ZPC: ZpcOptions = { enabled: true, start: ZPC_START_BALANCE, cap: ZPC_BALANCE_CAP, buyWindowMs: ZPC_BUY_WINDOW_SECONDS * 1000 };
 
 interface Airdrop {
   id: number;
@@ -282,6 +303,7 @@ export interface GameOptions {
   idleKickMs?: number; // players in play with no input for this long are kicked (0 or unset: never)
   idleKickWarmupMs?: number; // the same during the warmup (unset: idleKickMs)
   onKick?: (id: number, reason: KickReason) => void; // the transport closes the kicked player's connection
+  zpc?: ZpcOptions; // unset: the buy menu on, with the default balance and window
 }
 
 export class Game {
@@ -381,6 +403,7 @@ export class Game {
 
   get ctfLimit(): number { return this.opts.ctfLimit ?? 3; }
   get defuseLimit(): number { return this.opts.defuseLimit ?? 5; }
+  private get zpc(): ZpcOptions { return this.opts.zpc ?? DEFAULT_ZPC; }
   get friendlyFire(): boolean { return this.opts.friendlyFire ?? false; }
   private respawnTicks(): number { return respawnTicksOf(this.mode, this.opts.objectiveRespawnMs === undefined ? undefined : Math.round(this.opts.objectiveRespawnMs / TICK_MS)); }
   get plantTimeoutMs(): number { return this.opts.plantTimeoutMs ?? BOMB_PLANT_TIMEOUT_SECONDS * 1000; }
@@ -549,6 +572,7 @@ export class Game {
       const winner = result.outcome === 'served' ? this.attackers : 1 - this.attackers;
       this.teamScores[winner]++;
       this.scoreDirty = true;
+      this.payRound(winner);
       if (this.teamScores[winner] >= LUNCH_WIN_ROUNDS) this.endPending = true;
     }
     this.attackers = this.attackers === 0 ? 1 : 0;
@@ -634,10 +658,15 @@ export class Game {
       this.bomb = lit.bomb;
       this.bombRound = lit.round;
     }
-    for (const event of result.events) this.emit(event);
+    for (const event of result.events) {
+      this.emit(event);
+      if (event.what === 'plant' || event.what === 'defused') this.rewardObjective(event.by);
+    }
     if (!result.outcome) return;
     if (result.outcome !== 'expired' && this.phase === 'live') {
-      this.scoreBomb(result.outcome === 'defused' ? 1 - this.attackers : this.attackers);
+      const winner = result.outcome === 'defused' ? 1 - this.attackers : this.attackers;
+      this.scoreBomb(winner);
+      this.payRound(winner);
     }
     this.attackers = (1 - this.attackers) as 0 | 1;
     this.startBombRound(result.outcome === 'expired' ? this.bombRound.variant : undefined);
@@ -699,10 +728,14 @@ export class Game {
     }));
     const result = stepFlags(this.flags, this.ctfBases(), actors, this.tick);
     this.flags = result.flags;
-    for (const event of result.events) this.emit(event);
+    for (const event of result.events) {
+      this.emit(event);
+      if (event.what === 'capture') this.rewardObjective(event.by);
+    }
     for (const team of result.captured) {
       this.teamScores[team]++;
       this.scoreDirty = true;
+      this.payRound(team);
       if (this.ctfLimit > 0 && this.teamScores[team] >= this.ctfLimit) this.endPending = true;
     }
   }
@@ -884,6 +917,8 @@ export class Game {
       lastActiveAt: this.now(),
       lastCmd: { buttons: 0, yaw: 0, pitch: 0 },
       ready: this.initialReadiness(),
+      wallet: this.zpc.start,
+      spawnTick: this.tick,
     };
     if (isTeamMode(this.mode)) p.team = this.pickTeam();
     if (ghost && ghost.expires >= this.tick && ghost.matchId === this.matchId) {
@@ -893,9 +928,11 @@ export class Game {
       p.deaths = ghost.deaths;
       p.headshots = ghost.headshots;
       p.bestStreak = ghost.bestStreak;
+      p.wallet = ghost.wallet;
       if (isTeamMode(this.mode) && ghost.team >= 0 && this.teamSize(ghost.team) <= this.teamSize(1 - ghost.team)) p.team = ghost.team;
     }
     this.players.set(id, p);
+    if (p.wallet !== null) this.setWallet(p, p.wallet);
     p.send(
       JSON.stringify({
         t: 'welcome',
@@ -997,6 +1034,7 @@ export class Game {
         deaths: p.deaths,
         headshots: p.headshots,
         bestStreak: p.bestStreak,
+        wallet: p.wallet,
         matchId: this.matchId,
         expires: this.tick + GHOST_TICKS,
       });
@@ -1094,6 +1132,8 @@ export class Game {
       lastActiveAt: 0,
       lastCmd: { buttons: 0, yaw: 0, pitch: 0 },
       ready: CONFIRMED,
+      wallet: null,
+      spawnTick: 0,
     };
     this.players.set(id, p);
     this.emit({ k: 'join', id });
@@ -1257,6 +1297,7 @@ export class Game {
       next: podium ? this.rotation[(this.rotationIndex + 1) % this.rotation.length] : undefined,
       vote: podium ? { options: this.voteOptions, counts: this.voteCounts() } : undefined,
       respawnMs: this.respawnTicks() * TICK_MS,
+      economy: this.economyOn() ? { buyWindowMs: this.zpc.buyWindowMs } : undefined,
     };
   }
 
@@ -1361,6 +1402,7 @@ export class Game {
     this.airdrops = [];
     this.supplyReadyAt = this.map.supplies.map(() => 0);
     this.nextAirdropAt = this.now() + (this.opts.airdropFirstMs ?? 25_000);
+    for (const p of this.players.values()) this.setWallet(p, this.zpc.start);
     this.endPending = false;
     this.resetScores();
     this.elimination = { kind: 'waiting', number: 0, startsAt: this.now() + ELIMINATION_JOIN_MS };
@@ -1498,6 +1540,7 @@ export class Game {
     const yaw = Math.atan2(best.x, best.z);
     spawnState(p.state, best.x, this.map.dropHeight, best.z, yaw, p.primaryChoice);
     p.alive = true;
+    p.spawnTick = this.tick;
     p.sprayCharges = SPRAYS_PER_SPAWN;
     p.nextSprayTick = 0;
     p.brain?.reset();
@@ -1677,8 +1720,69 @@ export class Game {
       this.teamScores[killer.team]++;
       if (this.tdmLimit > 0 && this.teamScores[killer.team] >= this.tdmLimit) this.endPending = true;
     }
+    this.rewardKill(killer, victim, weapon, teamkill);
     this.emit({ k: 'kill', by: killer.id, to: victim.id, w: weapon, hs: head ? 1 : 0, streak: killer.streak, ...(looseDeath ? { wait: respawnTicks * TICK_MS } : {}) });
     this.scoreDirty = true;
+  }
+
+  // ------------------------------------------------------------ ZupoCoin
+
+  /** The buy menu runs when the server switch is on and the mode uses it. */
+  private economyOn(): boolean {
+    return this.zpc.enabled && hasEconomy(this.mode);
+  }
+
+  /** The one place a balance is stored, and its owner told. Bots have no wallet. */
+  private setWallet(p: ServerPlayer, zpc: number): void {
+    if (p.wallet === null) return;
+    p.wallet = zpc;
+    p.events.push({ k: 'wallet', zpc });
+  }
+
+  /** Every change to a balance (rewards, penalties, purchases) goes through the pure rule, kept between zero and the cap. */
+  private credit(p: ServerPlayer, delta: number): void {
+    if (p.wallet === null) return;
+    this.setWallet(p, zpcBalanceAfter(p.wallet, delta, this.zpc.cap));
+  }
+
+  /** A scored round or a capture: every player of the winning side earns the win, the other side the loss. */
+  private payRound(winner: number): void {
+    if (!this.economyOn() || this.phase !== 'live') return;
+    for (const p of this.players.values()) if (p.team >= 0) this.credit(p, roundReward(p.team === winner));
+  }
+
+  /** A flag capture, a plant or a defuse pays the player who did it. */
+  private rewardObjective(by: number): void {
+    const p = this.players.get(by);
+    if (p && this.economyOn() && this.phase === 'live') this.credit(p, ZPC_OBJECTIVE_REWARD);
+  }
+
+  /** A kill pays its weapon's reward; a teamkill takes money. Warmup is unscored, so it pays nothing either. */
+  private rewardKill(killer: ServerPlayer, victim: ServerPlayer, weapon: WeaponId, teamkill: boolean): void {
+    if (killer === victim || !this.economyOn() || this.phase !== 'live') return;
+    this.credit(killer, killReward(weapon, teamkill));
+  }
+
+  /** The menu asks the server; the server decides and answers the buyer with a `buy` event. */
+  buy(p: ServerPlayer, weapon: WeaponId): void {
+    if (p.wallet === null) return;
+    const result = canBuy({
+      serverOn: this.zpc.enabled,
+      modeOn: hasEconomy(this.mode),
+      phase: this.phase,
+      alive: p.alive,
+      landed: !p.state.dropping,
+      balance: p.wallet,
+      msSinceSpawn: (this.tick - p.spawnTick) * TICK_MS,
+      buyWindowMs: this.zpc.buyWindowMs,
+    }, weapon);
+    if (!result.ok) {
+      p.events.push({ k: 'buy', w: weapon, ok: 0, why: result.why });
+      return;
+    }
+    this.credit(p, -result.price);
+    giveWeapon(p.state, weapon);
+    p.events.push({ k: 'buy', w: weapon, ok: 1 });
   }
 
   // ------------------------------------------------------------ airdrops
@@ -1702,7 +1806,7 @@ export class Game {
     const now = this.now();
     if (this.phase === 'live' && now >= this.nextAirdropAt) {
       this.nextAirdropAt = now + AIRDROP_EVERY_MS;
-      if (this.airdrops.length < AIRDROP_MAX_ACTIVE) this.spawnAirdrop();
+      if (!this.economyOn() && this.airdrops.length < AIRDROP_MAX_ACTIVE) this.spawnAirdrop();
     }
     for (const d of this.airdrops) {
       if (!d.landed) {

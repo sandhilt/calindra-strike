@@ -27,3 +27,4 @@ export * from './carrapeta.ts';
 export * from './blast.ts';
 export * from './elimination.ts';
 export * from './lead.ts';
+export * from './economy.ts';

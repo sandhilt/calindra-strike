@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-02
 
+- Touchpad help: the controls page (lobby, Esc menu and weapon viewer) ends with a **touchpad** section (tap to fire, two-finger click to aim, keys for lean, scroll for weapons, sensitivity), its labels taken from the current bindings (`touchpadTips` in `client/src/ui/controls-list.ts`). Client only; no protocol or tier change.
+
 - `PROTOCOL_VERSION` is 33. The mall and map work (protocol 32 on its branch) and the ZupoCoin buy menu (also 32) were merged into `main` together, so the combined version moves one step to tell old clients from both.
 
 - Shopping Sul Rio: the four food court halos (`#ffd9a0`, one per kitchen) hung in the air 26 units under the slab with no fixture, the same defect the Mirante shop lamps had. Each kitchen now has a lamp bar (140 by 6 units) flush under the food court ceiling over its tray counter, and its halo hangs on the bar's underside. `shared/test/lamp-halos.test.ts` checks the food court colour too. The ground floor shops were already done with the Mirante (their inner pair of bars carries a halo each); the open promenade has no lights.

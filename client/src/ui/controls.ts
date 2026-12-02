@@ -1,5 +1,5 @@
 import { ACTIONS, ACTION_IDS, type ActionId, type Bindings, actionBindingLabel, bindingConflicts, canBind, effectiveBindings, mouseBinding, resetBinding, resetBindings, setBinding } from '../game/bindings.ts';
-import { CONTROL_SECTIONS, controlRows } from './controls-list.ts';
+import { CONTROL_SECTIONS, controlRows, touchpadTips } from './controls-list.ts';
 import { ICONS, type IconName, h, svg } from './dom.ts';
 
 /** One settings row: label, control (with an optional hint under it) and an optional value on the right. */
@@ -118,10 +118,19 @@ export function controlsList(initial: Bindings, changed?: (bindings: Bindings) =
           h('div', { class: 'control binding-hint' }, [h('span', { class: 'kbd', text: keys }), h('span', { text: label })])),
       ]),
     ])),
+    touchpadSection(bindings),
     ...(changed ? [dialog] : []),
   );
   draw();
   return list;
+}
+
+function touchpadSection(bindings: Bindings): HTMLElement {
+  return h('section', { class: 'controls-section touchpad-help' }, [
+    h('h4', {}, [svg(ICONS.controls), 'touchpad']),
+    h('ul', { class: 'touchpad-tips' }, touchpadTips(bindings).map(({ title, text }) =>
+      h('li', {}, [h('b', { text: title }), ` ${text}`]))),
+  ]);
 }
 
 export function rangeRow(label: string, range: { min: number; max: number; step: number }, get: () => number, set: (v: number) => void, fmt: (v: number) => string, changed: () => void): HTMLElement {

@@ -14,8 +14,12 @@ const CAR_OFFSETS_UNITS = [TRAIN_ENGINE_OFFSET_UNITS, -3, -23];
 const RAIL_HEIGHT_ABOVE_TABLE_UNITS = 4.1;
 const SMOKESTACK_X_UNITS = 6;
 const SMOKESTACK_TOP_UNITS = 15;
-const PUFF_LIFE_MS = 950;
-const PUFF_RISE_UNITS = 8;
+/** A puff leaves the stack about every 2.5 s (1.5 to 3.5 s apart), lives 2.2 s and rises 12 units; the pool holds the ones in flight. */
+const PUFF_PERIOD_MS = 2500;
+const PUFF_JITTER_MS = 1000;
+const PUFF_LIFE_MS = 2200;
+const PUFF_RISE_UNITS = 12;
+const PUFFS_IN_FLIGHT = Math.ceil((PUFF_LIFE_MS + PUFF_JITTER_MS) / PUFF_PERIOD_MS) + 1;
 
 export function trainLoopUnits(train: ToyTrain): number {
   const r = CORNER_RADIUS_UNITS;
@@ -69,7 +73,13 @@ function lastEventMs(nowMs: number, periodMs: number, jitterMs: number, salt: nu
   return (slot - 1) * periodMs + cycleRoll(slot - 1 + salt) * jitterMs;
 }
 
-export const trainPuffAt = (serverMs: number): number => lastEventMs(serverMs, 9000, 3000, 0);
+/** When the `back`th latest puff (0 is the newest) left the stack, as of `serverMs`. */
+export function trainPuffAt(serverMs: number, back = 0): number {
+  const emitted = (slot: number) => slot * PUFF_PERIOD_MS + cycleRoll(slot) * PUFF_JITTER_MS;
+  let slot = Math.floor(serverMs / PUFF_PERIOD_MS);
+  if (emitted(slot) > serverMs) slot--;
+  return emitted(slot - back);
+}
 export const trainHornAt = (serverMs: number): number => lastEventMs(serverMs, 35000, 10000, 761);
 
 function addCar(parts: Parts, engine: boolean): void {
@@ -119,14 +129,14 @@ export function buildToyTrains(
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
       const texture = smokeTexture();
-      puffs = trains.map(() => {
+      puffs = trains.flatMap(() => Array.from({ length: PUFFS_IN_FLIGHT }, () => {
         const puff = new THREE.Points(geometry, new THREE.PointsMaterial({
-          map: texture, color: 0xdbe5ed, size: 3, transparent: true, depthWrite: false,
+          map: texture, color: 0xdbe5ed, size: 4, transparent: true, depthWrite: false,
         }));
         puff.visible = false;
         object.add(puff);
         return puff;
-      });
+      }));
     } else if (!next.toyTrainMotion && puffs.length) {
       puffs[0].geometry.dispose();
       puffs[0].material.map?.dispose();
@@ -148,18 +158,18 @@ export function buildToyTrains(
     }
     engines.instanceMatrix.needsUpdate = true;
     cars.instanceMatrix.needsUpdate = true;
-    const at = trainPuffAt(now);
-    const life = (now - at) / PUFF_LIFE_MS;
     for (let i = 0; i < puffs.length; i++) {
       const puff = puffs[i];
+      const at = trainPuffAt(now, i % PUFFS_IN_FLIGHT);
+      const life = (now - at) / PUFF_LIFE_MS;
       puff.visible = life < 1;
       if (!puff.visible) continue;
-      trainPose(pose, trains[i], at, CAR_OFFSETS_UNITS[0]);
+      trainPose(pose, trains[Math.floor(i / PUFFS_IN_FLIGHT)], at, CAR_OFFSETS_UNITS[0]);
       puff.position.set(pose.x + SMOKESTACK_X_UNITS * Math.cos(pose.yaw),
         pose.y + SMOKESTACK_TOP_UNITS + life * PUFF_RISE_UNITS,
         pose.z - SMOKESTACK_X_UNITS * Math.sin(pose.yaw));
-      puff.material.opacity = 0.55 * Math.sin(Math.PI * life);
-      puff.material.size = 3 + 4 * life;
+      puff.material.opacity = 0.6 * Math.sin(Math.PI * life);
+      puff.material.size = 4 + 7 * life;
     }
   };
   setQuality(profile);

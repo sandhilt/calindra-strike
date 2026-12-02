@@ -581,6 +581,23 @@ const CHILD_FIGURE_X = [66, 112] as const;
 const CHILD_FIGURE_Z = 70;
 const TOYS = [0xe4002b, 0x1f6fd1, 0x2f9e44, 0xf2c200, 0xff7ab0, 0xff7a1a];
 
+/**
+ * A little tunnel over the far rail of the toy train: two stone walls and a roof the engine (9 wide, 15 high over the rail)
+ * passes through with room to spare, under a green hill with a tree. Look only; `client/test/toy-train.test.ts` drives the
+ * whole loop through it.
+ */
+function addToyTunnel(r: Room, x: number, railZ: number): void {
+  const length = 28;
+  const stone = 0x9aa0a8;
+  for (const side of [-1, 1]) r.box(x, railZ + side * 8, length, 3, 18, 32, 'white', stone);
+  r.box(x, railZ, length, 16, 3, 50, 'white', 0x7d838c);
+  for (const end of [-1, 1]) r.box(x + end * (length / 2 + 1), railZ, 2, 20, 6, 50, 'white', 0x6b7078);
+  r.box(x, railZ, length - 2, 20, 6, 53, 'plant', 0x3f9b4a);
+  r.box(x - 2, railZ, 16, 13, 5, 59, 'plant', 0x57b35f);
+  r.box(x - 2, railZ, 2, 2, 4, 64, 'wood', 0x6b4a32);
+  r.box(x - 2, railZ, 7, 7, 7, 68, 'plant', 0x2f8a3c);
+}
+
 function toDeBrinques(r: Room, half: number): void {
   const displayX = half * 0.57;
   till(r, 0, 110, 0xe4002b);
@@ -613,6 +630,7 @@ function toDeBrinques(r: Room, half: number): void {
     r.box(displayX + side * 40, 156, 11, 31, 1, 30, 'wood', 0x6b4a32);
     for (const rail of [-4, 4]) r.box(displayX + side * 40 + rail, 156, 1, 43, 1, 31.1, 'metal');
   }
+  addToyTunnel(r, displayX, 135);
   r.b.prop({ kind: 'toyTrain', x: r.ox + displayX, y: r.oy + 28, z: r.oz + 156, yaw: 0, halfX: 40, halfZ: 21 });
   // Children's mannequins on the open floor behind the tables, clear of the cashier's half of the till and of the browse spot.
   r.mannequin(-CHILD_FIGURE_X[1], CHILD_FIGURE_Z, 'front', outfit(0xf2c200, 0x1f6fd1, 0xe4002b), 0, CHILD_FIGURE_SCALE);

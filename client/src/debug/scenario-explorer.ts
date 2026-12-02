@@ -155,7 +155,10 @@ export function createScenarioExplorer(
         const normal = new THREE.Vector3(impact.normal.x, impact.normal.y, impact.normal.z);
         fx.impact(at, normal, impact.surface);
         audio().impact(impact.surface, impact.at);
-        if (onDuct(map, at.x, at.y, at.z)) fx.gun.leak(at, normal);
+        if (onDuct(map, at.x, at.y, at.z)) {
+          fx.gun.leak(at, normal);
+          audio().ductHiss(impact.at);
+        }
       }
     });
   }

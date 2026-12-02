@@ -1985,7 +1985,9 @@ export class ClientGame {
   }
 
   private leakDuct(at: THREE.Vector3, face: { nx: number; ny: number; nz: number }): void {
-    if (onDuct(this.map, at.x, at.y, at.z)) this.effects.gun.leak(at, new THREE.Vector3(face.nx, face.ny, face.nz));
+    if (!onDuct(this.map, at.x, at.y, at.z)) return;
+    this.effects.gun.leak(at, new THREE.Vector3(face.nx, face.ny, face.nz));
+    this.sfx.ductHiss(at);
   }
 
   /** Bullets fly through glass and water, so the first pane on the way gets its own impact before the one where the round stops. */

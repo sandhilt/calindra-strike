@@ -11,12 +11,20 @@ import type { Surface } from './surface.ts';
 import { IMPACT_SOUND } from './surface-sound.ts';
 import { SPEAKER_AUDIBLE_UNITS, trackOffsetSeconds } from './station-tracks.ts';
 import { AIR_AUDIBLE_UNITS } from './render/prop-motion.ts';
+import { DUCT_LEAK_SECONDS, ductHissCurve } from './render/duct-leak.ts';
 
 /** Longest sound (sniper tail) ends about 1.2 s after it starts; the margin covers timer jitter. */
 const VOICE_LIFETIME_MS = 2000;
 /** Two impacts closer than this are one: a shotgun's pellets land together and would stack into a burst of noise. */
 const IMPACT_GAP_SECONDS = 0.02;
 
+/** A shotgun's pellets can open several holes in one duct together; the hiss of one leak stands for them. */
+const DUCT_HISS_GAP_SECONDS = 0.25;
+/** Tuning values of the hiss of air out of a shot duct: its filter (Hz), peak gain and the distance it holds full level. */
+const DUCT_HISS_HIGHPASS_HZ = 2400;
+const DUCT_HISS_BAND_HZ = 5200;
+const DUCT_HISS_GAIN = 0.16;
+const DUCT_HISS_FULL_LEVEL_UNITS = 140;
 /** Length of the shared noise buffer, in seconds. */
 const NOISE_BUFFER_SEC = 4;
 const MUSIC_BASE_GAIN = 0.04;
@@ -43,8 +51,11 @@ interface VoiceSpec {
 
 export const AMBIENT_VOICES: Record<AmbientVoice, VoiceSpec> = {
   air: {
-    filters: [{ type: 'bandpass', hz: 380, q: 0.5 }, { type: 'lowpass', hz: 1100 }],
+    // Air through a vent, not a leak: a soft mid band that breathes slowly. 380 Hz at gain 0.05 measured 0.006 RMS and went
+    // unheard, a 3.2 kHz band at 0.065 measured 0.020 and sounded like a gas leak; this one measures 0.010.
+    filters: [{ type: 'bandpass', hz: 1100, q: 0.4 }, { type: 'lowpass', hz: 2200 }],
     gain: 0.05, fadeSeconds: AMBIENT_FADE_SECONDS, audibleUnits: AIR_AUDIBLE_UNITS,
+    lfo: { hz: 0.25, depth: 0.25 },
   },
   fan: {
     filters: [{ type: 'bandpass', hz: 110, q: 2 }, { type: 'lowpass', hz: 320 }],
@@ -112,6 +123,7 @@ export class Sfx {
   private wind: { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
   private listenerPos = { x: 0, y: 0, z: 0 };
   private lastImpactAt = -1;
+  private lastHissAt = -1;
 
   private readonly kit: SoundKit;
   private readonly packs = new Map<string, Partial<Sounds>>();
@@ -307,6 +319,33 @@ export class Sfx {
       if (layer.kind === 'noise') this.noiseBurst(out, now, layer.hz * jitter, layer.q, layer.attack ?? 0.001, layer.decay, layer.gain, layer.filter);
       else this.tone(out, now, layer.wave, layer.from * jitter, layer.to * jitter, layer.seconds, layer.gain);
     }
+  }
+
+  /** Air hissing out of a shot duct for as long as the leak lasts: bright noise that swells and fades with the puffs. */
+  ductHiss(pos: Pos): void {
+    const now = this.ctx.currentTime;
+    if (this.ctx.state !== 'running' || now - this.lastHissAt < DUCT_HISS_GAP_SECONDS) return;
+    this.lastHissAt = now;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.playbackRate.value = 0.9 + Math.random() * 0.2;
+    const high = this.ctx.createBiquadFilter();
+    high.type = 'highpass';
+    high.frequency.value = DUCT_HISS_HIGHPASS_HZ;
+    const band = this.ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = DUCT_HISS_BAND_HZ;
+    band.Q.value = 0.7;
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0;
+    gain.gain.setValueCurveAtTime(ductHissCurve().map((level) => level * DUCT_HISS_GAIN), now, DUCT_LEAK_SECONDS);
+    src.connect(high).connect(band).connect(gain).connect(this.out(pos, DUCT_HISS_FULL_LEVEL_UNITS));
+    // The shared noise buffer is 4 s and the start offset at most 1.5 s, so a 2 s leak never runs off its end.
+    src.start(now, Math.random() * 1.5);
+    src.stop(now + DUCT_LEAK_SECONDS + 0.05);
+    setTimeout(() => {
+      for (const n of [src, high, band, gain]) n.disconnect();
+    }, DUCT_LEAK_SECONDS * 1000 + VOICE_LIFETIME_MS);
   }
 
   footstep(pos: Pos, loud = 1): void {

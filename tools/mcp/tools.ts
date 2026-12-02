@@ -2,6 +2,7 @@ import { CHAT_MAX_LEN, LUNCH_USE_RADIUS_UNITS, PRONE_SWITCH_TICKS, SLIDE_MIN_SPE
 import { result, failure, type McpTool } from './jsonrpc.ts';
 import type { GameSession } from './session.ts';
 import { LEAN_SIDES, WEAPON_SLOT_REQUEST, type LeanSide, type WeaponSlot } from './actions.ts';
+import { BUY_AGENT_WEAPONS } from './view.ts';
 const isLeanSide = (side: unknown): side is LeanSide => LEAN_SIDES.some((s) => s === side);
 const isWeaponSlot = (slot: string): slot is WeaponSlot => Object.hasOwn(WEAPON_SLOT_REQUEST, slot);
 const HAMMER = weaponDef(WEAPON.HAMMER);
@@ -32,6 +33,7 @@ const primary = (a: Args): WeaponId => {
   throw new Error('Invalid primary');
 };
 const primarySchema = { type: 'string', enum: ['rifle', 'smg', 'shotgun'] };
+const isBuyAgentWeapon = (name: string): name is keyof typeof BUY_AGENT_WEAPONS => Object.hasOwn(BUY_AGENT_WEAPONS, name);
 interface Definition {
   name: string;
   description: string;
@@ -248,6 +250,17 @@ export const toolDefinitions: Definition[] = [
     run: (s, a) => {
       s.send({ t: 'loadout', primary: primary(a) });
       return 'Loadout requested';
+    },
+  },
+  {
+    name: 'buy',
+    description: `Buy a weapon with ZupoCoin (ZPC) from the buy menu. It works only where get_state.economy is set (Eu Entrego, debug defusion and hora de almoçar), while you are alive and have landed, within economy.buyWindowMs of your last spawn, and when economy.balance covers the price listed in economy.weapons. The weapon replaces your primary and is in hand at once with full ammunition. The answer is { weapon, bought: true } or { weapon, bought: false, why } where why is server-off, mode, phase, dead, airborne, late, not-for-sale, broke, or no-answer when the server did not reply within a second. Bots never buy.`,
+    properties: { weapon: { type: 'string', enum: Object.keys(BUY_AGENT_WEAPONS) } },
+    required: ['weapon'],
+    run: async (s, a) => {
+      const name = string(a, 'weapon', Infinity);
+      if (!isBuyAgentWeapon(name)) throw new Error('Invalid weapon');
+      return { weapon: name, ...(await s.buy(BUY_AGENT_WEAPONS[name])) };
     },
   },
   {

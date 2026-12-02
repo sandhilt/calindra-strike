@@ -28,3 +28,4 @@ export * from './blast.ts';
 export * from './elimination.ts';
 export * from './lead.ts';
 export * from './spawn.ts';
+export * from './economy.ts';

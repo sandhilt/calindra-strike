@@ -3,13 +3,15 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md` and `AGENTS.md`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `ee0257a`
+- Covered through: `fa8b06d`
 
 ## Log
 
 Changes made after the baseline, newest day first.
 
 ### 2026-12-02
+
+- `PROTOCOL_VERSION` is 33. The mall and map work (protocol 32 on its branch) and the ZupoCoin buy menu (also 32) were merged into `main` together, so the combined version moves one step to tell old clients from both.
 
 - Shopping Sul Rio: the four food court halos (`#ffd9a0`, one per kitchen) hung in the air 26 units under the slab with no fixture, the same defect the Mirante shop lamps had. Each kitchen now has a lamp bar (140 by 6 units) flush under the food court ceiling over its tray counter, and its halo hangs on the bar's underside. `shared/test/lamp-halos.test.ts` checks the food court colour too. The ground floor shops were already done with the Mirante (their inner pair of bars carries a halo each); the open promenade has no lights.
 
@@ -56,6 +58,16 @@ Changes made after the baseline, newest day first.
 - With `FRIENDLY_FIRE` on, team modes show a red "fogo amigo" chip beside the team badge, and the client's predicted tracers now hit teammates like the server does. `MatchInfo.friendlyFire` carries the effective flag (additive, no protocol bump; `Game.matchInfo`, `client/src/game/friendly-fire.ts`).
 
 - Carrapeta Dourada shows the left role badge (the one debug defusion and lunch hour use) with whether you can kill: red "pode matar · cada um por si" when you hold the Carrapeta or nobody does, blue "só o portador · o time faz a força" while someone else holds it (`carrapetaRole`, `client/src/game/carrapeta.ts`, wired in `ClientGame.updateBombHud`). Client-only, no protocol change.
+
+### 2026-11-30
+
+- ZupoCoin (ZPC) economy in Eu Entrego, debug defusion and hora de almoçar, the objective modes only (`MODE_RULES.economy`). Each player holds a wallet that starts at `ZPC_START` (800) and is capped at `ZPC_CAP` (16000): kills pay by weapon, captures, plants, defuses and round results pay, teamkills take money, and bots have no wallet. New settings `ZPC_ENABLED`, `ZPC_START`, `ZPC_CAP` and `ZPC_BUY_WINDOW_SECONDS` (`server/src/config.ts`, `shared/src/economy.ts`, `server/src/game.ts`). With `ZPC_ENABLED=0` those modes keep their airdrops.
+
+- Buy menu on `M` in those modes: `1`-`5` buy the rifle, SMG, shotgun, AWP or LMG at their prices, the refusal reason shows in the menu, and a bought weapon closes it. The chip at the bottom left shows the balance as `ZPC XXXXXX`, the quote and a line chart of the last minute, redrawn four times a second. The quote is display only (`client/src/game/zpc.ts`, `ui/overlays.ts`, `ui/hud.ts`, `client/src/game/client.ts`). The coin image is `client/public/brand/zupocoin.png`, a 160 px downscale of the supplied art.
+
+- Protocol 32: a `buy` client message, `wallet` and `buy` events, and `MatchInfo.economy` (`shared/src/protocol.ts`).
+
+- MCP: a `buy` tool (`rifle`, `smg`, `shotgun`, `sniper`, `lmg`) that waits for the server's answer, and `get_state.economy` with the wallet, the quote, the window and the prices (`tools/mcp/tools.ts`, `tools/mcp/session.ts`, `tools/mcp/view.ts`). The MCP pin is not bumped yet.
 
 ### 2026-11-29
 

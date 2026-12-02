@@ -29,6 +29,8 @@ import {
   radioLine,
   radioMenuById,
   TEAMS,
+  zpcQuoteAt,
+  zpcSeries,
   LUNCH_COLLEAGUES,
   ZOOM_SENSITIVITY_RATIO,
   PROTOCOL_VERSION,
@@ -95,6 +97,7 @@ import { trainHornAt, trainPose, TRAIN_ENGINE_OFFSET_UNITS, type ToyTrain, type 
 import { NearbyLoops, ambientEmitters, SAME_FLOOR_UNITS } from './nearby-loops.ts';
 import { StationTracks } from './station-tracks.ts';
 import { radioMenuKey, type OpenRadioMenu, type RadioKeyResult } from './radio-menu.ts';
+import { ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, buyMenuKey, buyRows, refusalText, type BuyMenuView } from './zpc.ts';
 import { RADIO_VOICE, createSpeaker } from './speech.ts';
 import type { StreakSound } from './sound-packs/types.ts';
 import { type Bindings, actionBindingLabel } from './bindings.ts';
@@ -217,6 +220,8 @@ export interface UiHooks {
   showClickToPlay(show: boolean): void;
   showMenu(show: boolean, panel?: TeamPanel | null): void;
   showPodium(data: PodiumData | null, next: string): void;
+  /** The ZupoCoin buy menu, or null to hide it. */
+  showBuy(view: BuyMenuView | null): void;
   updateVotes(counts: number[], mine: number): void;
   updatePodiumCountdown(seconds: number): void;
   /** Seconds left to confirm "pronto" before the server kicks the player, null once confirmed. */
@@ -393,6 +398,12 @@ export class ClientGame {
   private controlLabels: ReturnType<typeof matchControlLabels>;
   private chatOpen = false;
   private radioMenu: OpenRadioMenu = null;
+  /** The ZupoCoin balance from the server's wallet events; null until the first one, and always in a match without the economy. */
+  private wallet: number | null = null;
+  private buyOpen = false;
+  /** The server's reason for the last purchase it refused, shown in the open menu. */
+  private buyNotice = '';
+  private economyHudAt = 0;
   private readonly speakRadio = createSpeaker(RADIO_VOICE, 'radio');
   private podiumActive = false;
   /** The graphics card can run the light ray-marched lighting; cleared for good if it ever throws. */
@@ -467,6 +478,7 @@ export class ClientGame {
     net.onClose((code, reason) => {
       if (!this.running) return;
       this.running = false;
+      this.hideBuy();
       if (document.pointerLockElement) document.exitPointerLock();
       const why =
         reason === 'policy' ? 'Conexão encerrada pelo servidor (tráfego inválido).' : code === 1006 ? 'A conexão caiu.' : reason || 'Desconectado do servidor.';
@@ -538,6 +550,7 @@ export class ClientGame {
     if (!this.running) return;
     if (!this.input.locked) this.setRadioMenu(null); // losing the pointer (Esc) closes the radio menu
     if (this.input.locked) {
+      this.hideBuy();
       this.menuOpen = false;
       this.ui.showMenu(false);
       this.ui.showClickToPlay(false);
@@ -545,7 +558,7 @@ export class ClientGame {
     } else if (this.spectator || (this.deadWatchingRound() && !mouseLooks(this.cameraMode))) {
       // Switching to a fixed camera releases the pointer without opening the menu.
       this.heldKeys.clear();
-    } else if (!this.chatOpen && !this.podiumActive) {
+    } else if (!this.chatOpen && !this.podiumActive && !this.buyOpen) {
       this.heldKeys.clear();
       this.scoreboardOpen = false;
       this.menuOpen = true;
@@ -1194,6 +1207,20 @@ export class ClientGame {
           this.hud.info(`${this.nameOf(e.id).name} pegou os suprimentos do Mirante`);
         }
         break;
+      case 'wallet':
+        if (this.match.economy) this.wallet = e.zpc;
+        this.refreshBuy();
+        break;
+      case 'buy':
+        if (!this.buyOpen) break;
+        if (e.ok === 1) {
+          this.sfx.loot();
+          this.closeBuy();
+        } else {
+          this.buyNotice = e.why ? refusalText(e.why) : 'compra recusada';
+          this.refreshBuy();
+        }
+        break;
       case 'join':
         if (e.id !== this.myId) this.hud.info(`${this.nameOf(e.id).name} entrou no jogo`);
         break;
@@ -1418,6 +1445,10 @@ export class ClientGame {
     } else if (before.phase !== 'live' && info.phase === 'live') {
       this.announcedBombRound = '';
     }
+    if (!info.economy) {
+      this.wallet = null;
+      this.hideBuy();
+    }
     if (Array.isArray(info.teams)) this.teamScores = info.teams;
     if (info.mode !== before.mode) {
       this.dropAllAvatars();
@@ -1465,7 +1496,67 @@ export class ClientGame {
     this.menuOpen = false;
     this.setRadioMenu(null);
     this.ui.showMenu(false);
+    this.hideBuy();
     this.ui.showPodium({ mode: info.mode, featured, results, myId: this.myId, winner, teams: info.teams ?? [0, 0], myTeam: this.myTeam, colorFor, vote: this.spectator ? null : info.vote ?? null }, next);
+  }
+
+  // ------------------------------------------------------------------ buy menu (ZupoCoin)
+
+  /** The buy key opens the menu in a match with the economy. The pointer is freed, as the pause menu frees it. */
+  private openBuy(): void {
+    if (!this.match.economy || this.buyOpen || this.chatOpen || this.menuOpen || this.podiumActive || this.spectator) return;
+    this.buyOpen = true;
+    this.buyNotice = '';
+    this.setRadioMenu(null);
+    document.exitPointerLock();
+    this.refreshBuy();
+  }
+
+  private onBuyKey(code: string): void {
+    if (code === 'Escape' || this.input.matches('buy', code)) {
+      this.closeBuy();
+      return;
+    }
+    const weapon = buyMenuKey(code);
+    if (weapon !== null) this.buy(weapon);
+  }
+
+  /** Asks the server for a weapon; its `buy` event answers, and a bought weapon closes the menu. */
+  buy(weapon: WeaponId): void {
+    if (!this.buyOpen || this.spectator) return;
+    this.net.send({ t: 'buy', weapon });
+  }
+
+  /** Closes the menu and takes the mouse back. If the browser refuses the lock, the player clicks the screen. */
+  closeBuy(): void {
+    this.hideBuy();
+    void this.requestPlay().then(() => {
+      if (!this.input.locked && !this.menuOpen) this.hud.info('clique na tela para voltar ao jogo');
+    });
+  }
+
+  /** Hides the menu and keeps the mouse as it is: the match ended or the economy is off. */
+  private hideBuy(): void {
+    if (!this.buyOpen) return;
+    this.buyOpen = false;
+    this.buyNotice = '';
+    this.ui.showBuy(null);
+  }
+
+  private refreshBuy(): void {
+    if (!this.buyOpen) return;
+    this.ui.showBuy({ balance: this.wallet, quote: zpcQuoteAt(this.serverNow()), rows: buyRows(this.wallet ?? 0), notice: this.buyNotice });
+  }
+
+  /** The ZPC chip refreshes four times a second from the server clock, not every frame. */
+  private updateEconomyHud(now: number): void {
+    if (!this.match.economy || this.wallet === null) {
+      this.hud.setEconomy(null);
+      return;
+    }
+    if (now < this.economyHudAt) return;
+    this.economyHudAt = now + ZPC_HUD_REFRESH_MS;
+    this.hud.setEconomy({ balance: this.wallet, quote: zpcQuoteAt(now), series: zpcSeries(now, ZPC_CHART_POINTS, ZPC_CHART_STEP_MS) });
   }
 
   /** Map vote on the podium (keys 1-3 or click). */
@@ -1492,6 +1583,10 @@ export class ClientGame {
   private onKey(code: string, down: boolean, e: KeyboardEvent): boolean {
     if (this.chatOpen) return true;
     if (this.watching()) return this.onSpectatorKey(code, down, e);
+    if (this.buyOpen) {
+      if (down && !e.repeat) this.onBuyKey(code);
+      return true;
+    }
     if (this.podiumActive && down && /^(Digit|Numpad)[1-3]$/.test(code)) {
       this.vote(Number(code.slice(-1)) - 1);
       return true;
@@ -1517,6 +1612,7 @@ export class ClientGame {
   private onBoundPress(code: string): void {
     if (!this.input.locked || this.menuOpen || this.podiumActive || this.spectator) return;
     if (!this.deadWatchingRound() && this.input.matches('spray', code)) this.net.send({ t: 'spray' });
+    if (this.input.matches('buy', code)) this.openBuy();
     if (this.input.matches('screenshot', code)) this.screenshotPending = true;
     if (this.input.matches('chat', code)) this.openChat();
   }
@@ -2390,6 +2486,7 @@ export class ClientGame {
     hud.setCarrapetaStatus(this.carrapeta ? carrapetaStatus(this.carrapeta, now, id => id === this.myId ? 'você está com ela' : this.nameOf(id).name) : null);
     const following = this.lunch && !this.spectator && this.alive ? followersOf(this.lunch, this.myId) : 0;
     hud.setLunchFollowers(following, this.lunch?.colleagues.length ?? 0, followersText(following, this.lunch?.colleagues.length ?? 0));
+    this.updateEconomyHud(now);
     const showStamina = !this.spectator && this.alive && (s.sprinting || s.winded || s.stamina < STAMINA_MAX);
     hud.setStamina(s.stamina / STAMINA_MAX, showStamina, showStamina && s.winded);
     hud.setStance(s.stance, this.alive, s.lean);
@@ -2550,6 +2647,7 @@ export class ClientGame {
 
   dispose(): void {
     this.running = false;
+    this.hideBuy();
     cancelAnimationFrame(this.raf);
     document.removeEventListener('pointerlockchange', this.onLockChange);
     window.removeEventListener('resize', this.onResize);

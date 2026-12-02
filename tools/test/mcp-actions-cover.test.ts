@@ -74,6 +74,7 @@ const KEY_COVER: Record<ActionId, { by: string; why: string }> = {
   scoreboard: { by: 'get_state', why: 'scores in get_state' },
   chat: { by: 'say', why: 'chat line; radio sends the prepared lines' },
   screenshot: { by: 'browser-only', why: 'saves a picture of the browser view; an agent has no screen to save' },
+  buy: { by: 'buy', why: 'buys a weapon with ZPC by name; the key opens the browser buy menu' },
 };
 
 test('every remappable key is covered by an MCP tool or the pilot', () => {

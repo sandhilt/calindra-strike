@@ -1,0 +1,203 @@
+import { it } from 'node:test';
+import assert from 'node:assert/strict';
+import { SNAPSHOT_EVERY_TICKS, WEAPON, ctfBases, weaponDef, type GameMode, type ServerMsg } from '@calindra-strike/shared';
+import { Game, type GameOptions, type ServerPlayer, type ZpcOptions } from '../src/game.ts';
+
+const OPEN: ZpcOptions = { enabled: true, start: 800, cap: 16000, buyWindowMs: 30_000 };
+
+function setup(count = 2, mode: GameMode = 'ctf', options: Partial<GameOptions> = {}) {
+  const messages: ServerMsg[] = [];
+  const game = new Game({ maxPlayers: 16, matchMs: 120_000, podiumMs: 5000, warmupMinPlayers: 2, modes: mode, ctfLimit: 3, random: () => 0.4, ...options });
+  const players: ServerPlayer[] = [];
+  for (let i = 0; i < count; i++) {
+    const p = game.join('P' + i, 0, WEAPON.RIFLE, (data) => messages.push(JSON.parse(data)));
+    assert.notEqual(typeof p, 'string');
+    players.push(p as ServerPlayer);
+  }
+  return { game, players, messages };
+}
+
+/** The first player who has a teammate, and the enemy of that player. Teams are shuffled at match start. */
+function withTeammateAndFoe(players: ServerPlayer[]) {
+  const p = players.find((q) => players.some((m) => m !== q && m.team === q.team));
+  const mate = players.find((m) => p && m !== p && m.team === p.team);
+  const foe = players.find((q) => p && q.team !== p.team);
+  assert.ok(p && mate && foe);
+  return { p, mate, foe };
+}
+
+function land(p: ServerPlayer) {
+  p.state.dropping = false;
+}
+
+function place(game: Game, p: ServerPlayer, base: number) {
+  const at = ctfBases(game.map, (x, z) => game.world.groundBelow(x, game.map.dropHeight, z, 16))[base];
+  Object.assign(p.state, { ...at, dropping: false, protect: 0 });
+}
+
+function buyWhy(p: ServerPlayer) {
+  return p.events.flatMap((e) => (e.k === 'buy' && !e.ok ? [e.why] : []));
+}
+
+function snapshot(game: Game, messages: ServerMsg[]) {
+  for (let i = 0; i < SNAPSHOT_EVERY_TICKS; i++) game.update();
+  const snap = messages.findLast((m) => m.t === 'snap');
+  assert.ok(snap?.t === 'snap');
+  return snap;
+}
+
+it('pays a kill by its weapon, takes money for a teamkill and pays nothing in warmup', () => {
+  const { game, players } = setup(3);
+  const { p, mate, foe } = withTeammateAndFoe(players);
+  (game as any).kill(foe, p, WEAPON.SHOTGUN, false);
+  assert.equal(p.wallet, 800 + 900);
+  (game as any).kill(mate, p, WEAPON.RIFLE, false);
+  assert.equal(p.wallet, 1700 - 300);
+
+  const warm = setup(2, 'ctf', { warmupMinPlayers: 3 });
+  assert.equal(warm.game.phase, 'warmup');
+  (warm.game as any).kill(warm.players[1], warm.players[0], WEAPON.RIFLE, false);
+  assert.equal(warm.players[0].wallet, 800);
+});
+
+it('pays a flag capture to the carrier and the round to both sides', () => {
+  const { game, players } = setup(2);
+  const p = players[0];
+  const foe = players.find((q) => q.team !== p.team);
+  assert.ok(foe);
+  place(game, p, 1 - p.team);
+  game.update();
+  place(game, p, p.team);
+  game.update();
+  assert.equal(game.teamScores[p.team], 1);
+  assert.equal(p.wallet, 800 + 300 + 3250);
+  assert.equal(foe.wallet, 800 + 1400);
+});
+
+it('sells a weapon the player can afford and reports the refusal otherwise', () => {
+  const { game, players } = setup(2);
+  const [p] = players;
+  land(p);
+  game.buy(p, WEAPON.SMG);
+  assert.deepEqual(buyWhy(p), ['broke']);
+  assert.equal(p.wallet, 800);
+  p.events.length = 0;
+
+  p.wallet = 3000;
+  game.buy(p, WEAPON.RIFLE);
+  assert.deepEqual(p.events.filter((e) => e.k === 'buy'), [{ k: 'buy', w: WEAPON.RIFLE, ok: 1 }]);
+  assert.equal(p.wallet, 300);
+  assert.equal(p.state.weapon, WEAPON.RIFLE);
+  assert.equal(p.state.primary, WEAPON.RIFLE);
+  assert.equal(p.state.mag[WEAPON.RIFLE], weaponDef(WEAPON.RIFLE).mag);
+  assert.equal(p.primaryChoice, WEAPON.RIFLE);
+});
+
+it('refuses a sale for the pistol, the hammer and the Azeitadora', () => {
+  const { game, players } = setup(2);
+  const [p] = players;
+  land(p);
+  p.wallet = 99_999;
+  for (const w of [WEAPON.PISTOL, WEAPON.HAMMER, WEAPON.MGL]) game.buy(p, w);
+  assert.deepEqual(buyWhy(p), ['not-for-sale', 'not-for-sale', 'not-for-sale']);
+  assert.equal(p.wallet, 99_999);
+});
+
+it('refuses late, dead, airborne and in another mode, with the reason', () => {
+  const { game, players } = setup(2);
+  const [p] = players;
+  land(p);
+  p.wallet = 99_999;
+
+  p.spawnTick = game.tick - 2000;
+  game.buy(p, WEAPON.SMG);
+  p.spawnTick = game.tick;
+
+  p.alive = false;
+  game.buy(p, WEAPON.SMG);
+  p.alive = true;
+
+  p.state.dropping = true;
+  game.buy(p, WEAPON.SMG);
+  land(p);
+
+  assert.deepEqual(buyWhy(p), ['late', 'dead', 'airborne']);
+  assert.equal(p.wallet, 99_999);
+
+  const tdm = setup(2, 'tdm');
+  const t = tdm.players[0];
+  land(t);
+  t.wallet = 99_999;
+  tdm.game.buy(t, WEAPON.SMG);
+  assert.deepEqual(buyWhy(t), ['mode']);
+});
+
+it('sells nothing while the server has the system off, and airdrops return in its modes', () => {
+  const off = setup(2, 'ctf', { zpc: { ...OPEN, enabled: false }, airdropFirstMs: 1 });
+  const [p] = off.players;
+  land(p);
+  p.wallet = 99_999;
+  off.game.buy(p, WEAPON.SMG);
+  assert.deepEqual(buyWhy(p), ['server-off']);
+  assert.equal(snapshot(off.game, off.messages).ad.length, 1);
+  const welcome = off.messages.find((m) => m.t === 'welcome');
+  assert.ok(welcome?.t === 'welcome');
+  assert.equal(welcome.match.economy, undefined);
+});
+
+it('keeps airdrops out of the economy modes and in the others', () => {
+  const ctf = setup(2, 'ctf', { airdropFirstMs: 1 });
+  assert.equal(snapshot(ctf.game, ctf.messages).ad.length, 0);
+  const tdm = setup(2, 'tdm', { airdropFirstMs: 1 });
+  assert.equal(snapshot(tdm.game, tdm.messages).ad.length, 1);
+});
+
+it('tells the client the buy window in an economy match only, and sends the balance', () => {
+  const ctf = setup(2, 'ctf');
+  const welcome = ctf.messages.find((m) => m.t === 'welcome');
+  assert.ok(welcome?.t === 'welcome');
+  assert.deepEqual(welcome.match.economy, { buyWindowMs: 30_000 });
+  ctf.game.update();
+  const events = ctf.messages.flatMap((m) => (m.t === 'ev' ? m.e : []));
+  assert.ok(events.some((e) => e.k === 'wallet' && e.zpc === 800));
+
+  const tdm = setup(2, 'tdm');
+  const tdmWelcome = tdm.messages.find((m) => m.t === 'welcome');
+  assert.ok(tdmWelcome?.t === 'welcome');
+  assert.equal(tdmWelcome.match.economy, undefined);
+});
+
+it('keeps the balance across a death and resets it at match start', () => {
+  const { game, players } = setup(2);
+  const [p] = players;
+  const foe = players.find((q) => q.team !== p.team);
+  assert.ok(foe);
+  p.wallet = 2000;
+  (game as any).kill(p, foe, WEAPON.RIFLE, false);
+  assert.equal(p.wallet, 2000);
+  game.startMatch();
+  assert.equal(p.wallet, 800);
+  assert.equal(foe.wallet, 800);
+});
+
+it('restores the balance of a player who rejoins the same match with their token', () => {
+  const { game, players } = setup(2);
+  const [p] = players;
+  p.wallet = 1234;
+  game.leave(p.id);
+  const again = game.join('P0', 0, WEAPON.RIFLE, () => {}, p.token);
+  assert.notEqual(typeof again, 'string');
+  assert.equal((again as ServerPlayer).wallet, 1234);
+});
+
+it('gives bots no wallet and sells them nothing', () => {
+  const { game } = setup(2);
+  (game as any).addBot();
+  const bot = [...game.players.values()].find((p) => p.brain !== null);
+  assert.ok(bot);
+  assert.equal(bot.wallet, null);
+  land(bot);
+  game.buy(bot, WEAPON.RIFLE);
+  assert.equal(bot.wallet, null);
+  assert.equal(bot.state.primary, bot.primaryChoice);
+});

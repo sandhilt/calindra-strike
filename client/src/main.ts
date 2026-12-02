@@ -265,6 +265,7 @@ function start(net: Connection, s: Settings, welcome: Welcome): void {
       void game?.requestPlay();
     },
     vote: (i) => game?.vote(i),
+    buy: (weapon) => game?.buy(weapon),
   });
   if (import.meta.env.DEV) (window as unknown as { __overlays: Overlays }).__overlays = overlays;
   game = new ClientGame(root, net, s, welcome, {
@@ -272,6 +273,7 @@ function start(net: Connection, s: Settings, welcome: Welcome): void {
     showClickToPlay: (v) => overlays.showClick(v),
     showMenu: (v, panel) => overlays.showMenu(v, panel ?? game?.teamPanel() ?? null),
     showPodium: (r, next) => overlays.showPodium(r, next),
+    showBuy: (v) => overlays.showBuy(v),
     updateVotes: (counts, mine) => overlays.updateVotes(counts, mine),
     updatePodiumCountdown: (sec) => overlays.podiumCountdown(sec),
     updateReadyCountdown: (sec) => overlays.readyCountdown(sec),

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { GameSession, type SocketLike, type Clock } from '../mcp/session.ts';
 import { createTools } from '../mcp/tools.ts';
 import type { Log } from '../mcp/log.ts';
-import { KICK_CLOSE_CODE, SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
+import { BUY_AGENT_WEAPONS } from '../mcp/view.ts';
+import { BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
 class Socket implements SocketLike {
   readyState = 1;
   sent: string[] = [];
@@ -1498,4 +1499,77 @@ test('the agent view ignores the spectator list and keeps its state', async () =
   socket.message({ t: 'spectators', spectators: [[7, 'Ana', 0], [8, 'Bia', -1]] });
   assert.equal(JSON.stringify(session.getState()), before);
   assert.equal(socket.readyState, 1);
+});
+
+/** A joined session in a mode with the ZupoCoin economy, or in deathmatch when `economy` is false. */
+function joinedFor(economy: boolean) {
+  const ctx = setup();
+  const joined = ctx.session.join(args);
+  ctx.socket.emit('open', {});
+  ctx.socket.message(economy ? { ...welcome, match: { ...welcome.match, mode: 'ctf', economy: { buyWindowMs: 30000 } } } : welcome);
+  return joined.then(() => ctx);
+}
+const callTool = (session: GameSession, name: string, a: object = {}) => createTools(session).find((t) => t.name === name)!.call(a);
+
+test('get_state.economy carries the wallet, the quote and the prices of the buy menu', async () => {
+  const { session, socket } = await joinedFor(true);
+  let economy = JSON.parse((await callTool(session, 'get_state')).content[0].text).economy;
+  assert.equal(economy.balance, null, 'no wallet event yet');
+  socket.message({ t: 'ev', e: [{ k: 'wallet', zpc: 1600 }] });
+  economy = JSON.parse((await callTool(session, 'get_state')).content[0].text).economy;
+  assert.equal(economy.enabled, true);
+  assert.equal(economy.balance, 1600);
+  assert.equal(economy.buyWindowMs, 30000);
+  assert.ok(Number.isInteger(economy.quote) && economy.quote >= 100000 && economy.quote <= 999999, `quote ${economy.quote}`);
+  assert.deepEqual(economy.weapons, [
+    { weapon: 'rifle', price: 2700, affordable: false },
+    { weapon: 'smg', price: 1500, affordable: true },
+    { weapon: 'shotgun', price: 1700, affordable: false },
+    { weapon: 'sniper', price: 4750, affordable: false },
+    { weapon: 'lmg', price: 5750, affordable: false },
+  ]);
+  session.close();
+});
+
+test('a match without the economy has no economy field and refuses buy, and its wallet events are ignored', async () => {
+  const { session, socket } = await joinedFor(false);
+  socket.message({ t: 'ev', e: [{ k: 'wallet', zpc: 9000 }] });
+  assert.equal(JSON.parse((await callTool(session, 'get_state')).content[0].text).economy, null);
+  const refused = await callTool(session, 'buy', { weapon: 'smg' });
+  assert.equal(refused.isError, true);
+  assert.equal(refused.content[0].text, 'No buy menu in this match');
+  assert.ok(!socket.sent.some((m) => m.includes('"buy"')));
+  session.close();
+});
+
+test('buy sends the purchase and answers with the server reply, or no-answer after a second', async () => {
+  const { session, socket, advance } = await joinedFor(true);
+  socket.message({ t: 'ev', e: [{ k: 'wallet', zpc: 5000 }] });
+  const bought = callTool(session, 'buy', { weapon: 'smg' });
+  assert.deepEqual(JSON.parse(socket.sent.at(-1)!), { t: 'buy', weapon: WEAPON.SMG });
+  socket.message({ t: 'ev', e: [{ k: 'buy', w: WEAPON.RIFLE, ok: 1 }] });
+  socket.message({ t: 'ev', e: [{ k: 'buy', w: WEAPON.SMG, ok: 1 }] });
+  assert.deepEqual(JSON.parse((await bought).content[0].text), { weapon: 'smg', bought: true });
+
+  const refused = callTool(session, 'buy', { weapon: 'lmg' });
+  socket.message({ t: 'ev', e: [{ k: 'buy', w: WEAPON.LMG, ok: 0, why: 'late' }] });
+  assert.deepEqual(JSON.parse((await refused).content[0].text), { weapon: 'lmg', bought: false, why: 'late' });
+
+  const silent = callTool(session, 'buy', { weapon: 'sniper' });
+  advance(1000);
+  assert.deepEqual(JSON.parse((await silent).content[0].text), { weapon: 'sniper', bought: false, why: 'no-answer' });
+  session.close();
+});
+
+test('the agent buy names are the buy menu weapons, in the same set', () => {
+  assert.deepEqual(new Set(Object.values(BUY_AGENT_WEAPONS)), new Set(BUY_MENU_WEAPONS));
+});
+
+test('buy refuses a second purchase while one waits, an unknown weapon, and leaving ends a waiting buy', async () => {
+  const { session } = await joinedFor(true);
+  const first = callTool(session, 'buy', { weapon: 'rifle' });
+  assert.equal((await callTool(session, 'buy', { weapon: 'rifle' })).isError, true);
+  assert.equal((await callTool(session, 'buy', { weapon: 'pistol' })).isError, true);
+  session.close();
+  assert.deepEqual(JSON.parse((await first).content[0].text), { weapon: 'rifle', bought: false, why: 'no-answer' });
 });

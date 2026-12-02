@@ -32,6 +32,7 @@ const game = new Game({
   idleKickMs: cfg.idleKickMs,
   idleKickWarmupMs: cfg.idleKickWarmupMs,
   radio: cfg.radio,
+  zpc: cfg.zpc,
   onKick: (id, reason) => {
     log('kick', reason, `id=${id}`);
     playerSockets.get(id)?.close(KICK_CLOSE_CODE, reason);
@@ -259,6 +260,9 @@ function onConnection(ws: WebSocket, ip: string): void {
           break;
         case 'loadout':
           game.setLoadout(player, msg.primary);
+          break;
+        case 'buy':
+          game.buy(player, msg.weapon);
           break;
         case 'vote': {
           const chosen = game.vote(player, msg.option);

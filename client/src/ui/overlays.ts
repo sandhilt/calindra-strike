@@ -10,11 +10,15 @@ import type { PodiumData, TeamPanel } from '../game/client.ts';
 import { CROSSHAIR_COLORS, type Settings, saveSettings } from '../settings.ts';
 import { isReadyKey, weaponMenuKey } from '../game/weapon-menu.ts';
 import { ICONS, type IconName, gameLogo, h, svg } from './dom.ts';
+import { actionBindingLabel } from '../game/bindings.ts';
+import { type BuyMenuView, formatZpc } from '../game/zpc.ts';
 
 const WEAPON_INFO: Record<number, { icon: string; blurb: string }> = {
   [WEAPON.RIFLE]: { icon: ICONS.rifle, blurb: '1 tiro na cabeça. Spray que sobe.' },
   [WEAPON.SMG]: { icon: ICONS.smg, blurb: 'Rápida e precisa correndo.' },
   [WEAPON.SHOTGUN]: { icon: ICONS.shotgun, blurb: 'Rainha do corpo a corpo.' },
+  [WEAPON.SNIPER]: { icon: ICONS.sniper, blurb: 'Um tiro de longe. Botão direito: luneta.' },
+  [WEAPON.LMG]: { icon: ICONS.lmg, blurb: 'Recarga longa.' },
 };
 
 export interface OverlayHooks {
@@ -27,6 +31,8 @@ export interface OverlayHooks {
   switchTeam(): void;
   vote(option: number): void;
   settingsChanged(s: Settings): void;
+  /** A buy menu line was picked with the mouse. */
+  buy(weapon: WeaponId): void;
 }
 
 type OptionList<T> = readonly { v: T; label: string; style?: string; icon?: string }[];
@@ -188,6 +194,7 @@ export class Overlays {
   private nextMap = '';
   private lastSeconds = -1;
   private readonly readyCountdownEl = h('p', { class: 'ready-countdown hidden' });
+  private readonly buyBox = h('div', { class: 'overlay hidden' });
 
   constructor(
     private readonly root: HTMLElement,
@@ -233,7 +240,7 @@ export class Overlays {
       this.voteBox,
       this.finalScoreboard,
     ]);
-    root.append(this.podium, this.click, this.menu);
+    root.append(this.podium, this.click, this.menu, this.buyBox);
   }
 
   private buildMenu(): HTMLElement {
@@ -335,6 +342,28 @@ export class Overlays {
     this.click.classList.toggle('hidden', !v);
     document.removeEventListener('keydown', this.onMenuKey, true);
     if (v) document.addEventListener('keydown', this.onMenuKey, true);
+  }
+
+  /** The ZupoCoin buy menu: one line per weapon, unaffordable lines disabled. `null` hides it. Rebuilt on each change, which is rare. */
+  showBuy(view: BuyMenuView | null): void {
+    this.buyBox.classList.toggle('hidden', view === null);
+    if (view === null) return;
+    const close = actionBindingLabel(this.settings.bindings, 'buy');
+    this.buyBox.replaceChildren(
+      h('div', { class: 'cs-menu buy-menu', role: 'dialog', 'aria-label': 'Compra de armas' }, [
+        h('div', { class: 'cs-title', text: `Compra · ${view.balance === null ? '—' : formatZpc(view.balance)}` }),
+        ...view.rows.map((row) =>
+          h('button', { class: 'cs-row', type: 'button', disabled: !row.affordable, onclick: () => this.hooks.buy(row.weapon) }, [
+            h('span', { class: 'cs-key', text: `${row.key}.` }),
+            h('span', { class: 'cs-name', text: weaponDef(row.weapon).name }),
+            h('small', { text: row.affordable ? formatZpc(row.price) : `${formatZpc(row.price)} · falta ZPC` }),
+            svg(WEAPON_INFO[row.weapon].icon),
+          ]),
+        ),
+        h('div', { class: view.notice ? 'cs-foot buy-notice' : 'cs-foot', text: view.notice || `cotação ${formatZpc(view.quote)}` }),
+        h('div', { class: 'cs-foot', text: `1 a 5 compram · ${close} ou esc fecha` }),
+      ]),
+    );
   }
 
   showMenu(v: boolean, team: TeamPanel | null = null): void {

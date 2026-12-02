@@ -48,8 +48,24 @@ test('aim tip says to hold the click and every gesture tip points at the control
   for (const tip of touchpadTips({})) assert.ok(!tip.text.includes('nesta página'), tip.title);
 });
 
-test('a lean bound only to side buttons tells the player to pick a key', () => {
-  const sideOnly = setBinding({}, 'leanLeft', 'Mouse4');
-  assert.match(tipText(sideOnly, 'Inclinar'), /Troque os atalhos na aba controles do menu Esc por uma tecla\./);
-  assert.ok(!tipText(sideOnly, 'Inclinar').includes('Mouse 4'));
+test('a lean bound only to a side button names that side and keeps the other side\'s keys', () => {
+  const text = tipText(setBinding({}, 'leanLeft', 'Mouse4'), 'Inclinar');
+  assert.match(text, /^Inclinar para a esquerda está só em botão do mouse/);
+  assert.match(text, /Troque o atalho na aba controles do menu Esc por uma tecla\./);
+  assert.match(text, /Para a direita, use → \/ H\.$/);
+  assert.ok(!text.includes('Mouse 4'));
+  const both = tipText(setBinding(setBinding({}, 'leanLeft', 'Mouse4'), 'leanRight', 'Mouse5'), 'Inclinar');
+  assert.match(both, /^Inclinar para a esquerda e a direita/);
+  assert.ok(!both.includes('Para a'));
+});
+
+test('a partial wheel rebind names only the wheel that still switches weapons', () => {
+  const text = tipText(setBinding({}, 'previousWeapon', 'KeyU'), 'Trocar de arma');
+  assert.match(text, /\(Roda ↓\)/);
+  assert.ok(!text.includes('U e'));
+});
+
+test('the aim tip lists the radio keys that cannot be bound and the sensitivity tip names its tab', () => {
+  assert.match(tipText({}, 'Mirar'), /Z, X, V, B, N são do rádio/);
+  assert.match(tipText({}, 'Sensibilidade'), /aba jogo/);
 });

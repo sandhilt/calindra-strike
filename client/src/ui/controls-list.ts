@@ -17,19 +17,24 @@ function keyboardLabel(bindings: Bindings, id: ActionId): string | undefined {
 }
 
 function leanTip(bindings: Bindings): TouchpadTip {
-  const left = keyboardLabel(bindings, 'leanLeft');
-  const right = keyboardLabel(bindings, 'leanRight');
-  const text = left && right
-    ? `Os atalhos padrão incluem os botões laterais do mouse, que o touchpad não tem. Use ${left} e ${right}.`
-    : `Inclinar está só em botões do mouse, que o touchpad não tem. Troque os atalhos ${EDIT_HINT} por uma tecla.`;
+  const sides = [
+    { side: 'esquerda', label: keyboardLabel(bindings, 'leanLeft') },
+    { side: 'direita', label: keyboardLabel(bindings, 'leanRight') },
+  ];
+  const stuck = sides.filter(({ label }) => !label).map(({ side }) => side);
+  const usable = sides.flatMap(({ side, label }) => (label ? [`Para a ${side}, use ${label}.`] : []));
+  const text = stuck.length === 0
+    ? `Os atalhos padrão incluem os botões laterais do mouse, que o touchpad não tem. Use ${sides.map(({ label }) => label).join(' e ')}.`
+    : `Inclinar para a ${stuck.join(' e a ')} está só em botão do mouse, que o touchpad não tem. Troque o atalho ${EDIT_HINT} por uma tecla.${usable.map((line) => ` ${line}`).join('')}`;
   return { title: 'Inclinar', text };
 }
 
 function weaponTip(bindings: Bindings): TouchpadTip {
-  const wheel = WHEEL_ACTIONS.some((id) => effectiveBindings(bindings, id).some((code) => code.startsWith('Wheel')));
+  // Only these two codes switch weapons (Input.requestWeapon), so only they are named as the scroll.
+  const wheel = WHEEL_ACTIONS.flatMap((id) => effectiveBindings(bindings, id).filter((code) => code === 'WheelUp' || code === 'WheelDown'));
   const keys = (['primary', 'secondary', 'melee', 'lastWeapon'] as const).map((id) => actionBindingLabel(bindings, id)).join(', ');
-  const text = wheel
-    ? `Rolar com dois dedos troca de arma (${actionBindingLabel(bindings, 'previousWeapon')} e ${actionBindingLabel(bindings, 'nextWeapon')}). Se isso acontecer sem querer, troque esses atalhos ${EDIT_HINT} por uma tecla, ou use ${keys}.`
+  const text = wheel.length
+    ? `Rolar com dois dedos troca de arma (${wheel.map(bindingLabel).join(' e ')}). Se isso acontecer sem querer, troque esses atalhos ${EDIT_HINT} por uma tecla, ou use ${keys}.`
     : `Rolar com dois dedos não troca de arma. Use ${keys}.`;
   return { title: 'Trocar de arma', text };
 }

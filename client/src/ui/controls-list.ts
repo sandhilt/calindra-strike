@@ -7,20 +7,37 @@ export interface TouchpadTip {
   readonly text: string;
 }
 
-/** Keyboard keys of an action only, so a touchpad player is not told to press a side button. Every key when the action has none. */
-function keyboardLabel(bindings: Bindings, id: ActionId): string {
+const EDIT_HINT = 'na aba controles do menu Esc';
+const WHEEL_ACTIONS: readonly ActionId[] = ['previousWeapon', 'nextWeapon'];
+
+/** Keyboard keys of an action only, so a touchpad player is not told to press a side button. Undefined when it has none. */
+function keyboardLabel(bindings: Bindings, id: ActionId): string | undefined {
   const keys = effectiveBindings(bindings, id).filter((code) => !code.startsWith('Mouse'));
-  return keys.length ? keys.map(bindingLabel).join(' / ') : actionBindingLabel(bindings, id);
+  return keys.length ? keys.map(bindingLabel).join(' / ') : undefined;
+}
+
+function leanTip(bindings: Bindings): TouchpadTip {
+  const left = keyboardLabel(bindings, 'leanLeft');
+  const right = keyboardLabel(bindings, 'leanRight');
+  const text = left && right
+    ? `Os atalhos padrão incluem os botões laterais do mouse, que o touchpad não tem. Use ${left} e ${right}.`
+    : `Inclinar está só em botões do mouse, que o touchpad não tem. Troque os atalhos ${EDIT_HINT} por uma tecla.`;
+  return { title: 'Inclinar', text };
+}
+
+function weaponTip(bindings: Bindings): TouchpadTip {
+  const wheel = WHEEL_ACTIONS.some((id) => effectiveBindings(bindings, id).some((code) => code.startsWith('Wheel')));
+  const keys = (['primary', 'secondary', 'melee', 'lastWeapon'] as const).map((id) => actionBindingLabel(bindings, id)).join(', ');
+  const text = wheel
+    ? `Rolar com dois dedos troca de arma (${actionBindingLabel(bindings, 'previousWeapon')} e ${actionBindingLabel(bindings, 'nextWeapon')}). Se isso acontecer sem querer, troque esses atalhos ${EDIT_HINT} por uma tecla, ou use ${keys}.`
+    : `Rolar com dois dedos não troca de arma. Use ${keys}.`;
+  return { title: 'Trocar de arma', text };
 }
 
 /** Tips for playing on a touchpad: taps, a two-finger click and scroll stand in for the mouse. Labels follow the player's bindings. */
 export function touchpadTips(bindings: Bindings): readonly TouchpadTip[] {
   const fire = actionBindingLabel(bindings, 'fire');
   const aim = actionBindingLabel(bindings, 'aim');
-  const leanLeft = keyboardLabel(bindings, 'leanLeft');
-  const leanRight = keyboardLabel(bindings, 'leanRight');
-  const previous = actionBindingLabel(bindings, 'previousWeapon');
-  const next = actionBindingLabel(bindings, 'nextWeapon');
   const radio = RADIO_MENUS.map((menu) => bindingLabel(menu.key)).join(', ');
   // A rebound key needs no touchpad gesture, so the gesture advice only shows while the mouse button is bound.
   const fireByMouse = effectiveBindings(bindings, 'fire').includes('Mouse1');
@@ -28,12 +45,12 @@ export function touchpadTips(bindings: Bindings): readonly TouchpadTip[] {
   return [
     { title: 'Tocar', text: fireByMouse
       ? `Ative o toque para clicar nas configurações do touchpad do sistema. Um toque é ${fire}.`
-      : `Atirar está em ${fire}, então o toque no touchpad não atira. Para atirar com um toque, volte o atalho ao padrão nesta página.` },
+      : `Atirar está em ${fire}, então o toque no touchpad não atira. Para atirar com um toque, volte o atalho ao padrão ${EDIT_HINT}.` },
     { title: 'Mirar', text: aimByMouse
-      ? `${aim} é o botão direito: clique com dois dedos (em alguns sistemas, toque com dois dedos). Se for difícil acertar, clique no atalho nesta página e aperte uma tecla. ${radio} são do rádio e não podem ser usados.`
+      ? `${aim} é o botão direito: clique com dois dedos (em alguns sistemas, toque com dois dedos) e segure para mirar. Se for difícil acertar, troque o atalho ${EDIT_HINT} por uma tecla. ${radio} são do rádio e não podem ser usados.`
       : `Mirar está em ${aim}, então não precisa do clique com dois dedos. ${radio} são do rádio e não podem ser usados.` },
-    { title: 'Inclinar', text: `Os atalhos padrão incluem os botões laterais do mouse, que o touchpad não tem. Use ${leanLeft} e ${leanRight}.` },
-    { title: 'Trocar de arma', text: `Rolar com dois dedos troca de arma (${previous} e ${next}). Se isso acontecer sem querer, troque esses atalhos nesta página por uma tecla, ou use 1, 2, 3 e Q.` },
+    leanTip(bindings),
+    weaponTip(bindings),
     { title: 'Sensibilidade', text: 'A câmera recebe a entrada bruta do navegador, quando ele aceita, então a velocidade do ponteiro do sistema não entra no giro. Se ainda estiver lenta ou rápida, ajuste a sensibilidade no menu Esc, aba jogo.' },
   ];
 }

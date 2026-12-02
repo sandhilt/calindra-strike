@@ -47,7 +47,10 @@ export interface QualityProfile {
   envMapPx: number;
   /** Light ray-marched lighting, on only where the graphics card supports it. */
   lightRt: boolean;
-  /** Carrapeta aura and dropped beam. On for high and low. */
+  /**
+   * Carrapeta holder's aura and the dropped beam of light, on for high and low. The dropped spinning top is one opaque
+   * mesh that every tier draws (`CarrapetaView`), so it is not gated here.
+   */
   carrapetaAura: boolean;
   /** Full particle burst from the Azeitadora. On for high only. */
   carrapetaBlastParticles: boolean;

@@ -117,3 +117,53 @@ test('the top sits above the floor point by the hover, and only while dropped', 
   view.dispose();
   assert.equal(scene.children.length, 0, 'dispose takes the top out of the scene');
 });
+
+function topOf(scene: THREE.Scene): THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> {
+  const top = scene.children.find((child): child is THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> => child instanceof THREE.Mesh && child.geometry.type === 'LatheGeometry');
+  assert.ok(top);
+  return top;
+}
+
+test('the top turns about its own tilted axis with the pose of the moment', () => {
+  const scene = new THREE.Scene();
+  const view = new CarrapetaView(scene);
+  view.update(dropped, undefined, 1.25, false);
+  const pose = carrapetaTopPose(1.25);
+  const top = topOf(scene);
+  assert.equal(top.rotation.order, 'XYZ');
+  assert.equal(top.rotation.x, pose.tilt);
+  assert.equal(top.rotation.y, pose.spin);
+  assert.equal(top.rotation.z, 0);
+  view.dispose();
+});
+
+test('the top paints its meridians as vertex colours, one per vertex', () => {
+  const scene = new THREE.Scene();
+  const view = new CarrapetaView(scene);
+  const top = topOf(scene);
+  const colors = top.geometry.getAttribute('color');
+  assert.equal(colors.count, top.geometry.getAttribute('position').count);
+  assert.ok(top.material.vertexColors);
+  const shades = new Set(Array.from({ length: colors.count }, (_, i) => Math.round(colors.getX(i) * 1000) / 1000));
+  assert.deepEqual([...shades].sort(), [CARRAPETA_TOP_STRIPE_SHADE, 1]);
+  view.dispose();
+});
+
+test('the holder aura follows the holder only while held and the tier has it, and a tier without it builds none', () => {
+  const scene = new THREE.Scene();
+  const view = new CarrapetaView(scene);
+  const holder = new THREE.Group();
+
+  view.update(held, holder, 1, false);
+  assert.equal(holder.children.length, 0, 'performance never attaches an aura');
+  assert.equal(scene.children.length, 1, 'performance keeps the top alone in the scene');
+
+  view.update(held, holder, 1, true);
+  assert.equal(holder.children.length, 1);
+  view.update(dropped, holder, 1, true);
+  assert.equal(holder.children.length, 0, 'a dropped Carrapeta takes the aura off the holder');
+  view.update(held, holder, 1, true);
+  view.update(held, holder, 1, false);
+  assert.equal(holder.children.length, 0, 'leaving a tier with the aura takes it off');
+  view.dispose();
+});

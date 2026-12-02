@@ -9,6 +9,24 @@ const TOP_SEGMENTS = 20;
 /** A little gold of its own, so the top still reads where the scene is dark (tuning value). */
 const TOP_EMISSIVE_INTENSITY = 0.25;
 
+interface CarrapetaEffects {
+  readonly beam: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>;
+  readonly aura: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+}
+
+function buildEffects(): CarrapetaEffects {
+  return {
+    beam: new THREE.Mesh(
+      new THREE.CylinderGeometry(9, 21, BEAM_HEIGHT_UNITS, 12, 1, true).translate(0, BEAM_HEIGHT_UNITS / 2, 0),
+      new THREE.MeshBasicMaterial({ color: CARRAPETA_GOLD, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+    ),
+    aura: new THREE.Mesh(
+      new THREE.RingGeometry(AURA_RADIUS_UNITS - 7, AURA_RADIUS_UNITS, 24).rotateX(-Math.PI / 2).translate(0, 2, 0),
+      new THREE.MeshBasicMaterial({ color: CARRAPETA_GOLD, transparent: true, depthWrite: false }),
+    ),
+  };
+}
+
 function topGeometry(): THREE.LatheGeometry {
   const geometry = new THREE.LatheGeometry(CARRAPETA_TOP_PROFILE.map(([radius, height]) => new THREE.Vector2(radius, height)), TOP_SEGMENTS);
   // Lathe vertices come in rings, one per profile point, and ring i sits at i / TOP_SEGMENTS of a turn. The painted
@@ -39,14 +57,8 @@ export class CarrapetaView {
       emissiveIntensity: TOP_EMISSIVE_INTENSITY,
     }),
   );
-  private readonly beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(9, 21, BEAM_HEIGHT_UNITS, 12, 1, true).translate(0, BEAM_HEIGHT_UNITS / 2, 0),
-    new THREE.MeshBasicMaterial({ color: CARRAPETA_GOLD, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
-  );
-  private readonly aura = new THREE.Mesh(
-    new THREE.RingGeometry(AURA_RADIUS_UNITS - 7, AURA_RADIUS_UNITS, 24).rotateX(-Math.PI / 2).translate(0, 2, 0),
-    new THREE.MeshBasicMaterial({ color: CARRAPETA_GOLD, transparent: true, depthWrite: false }),
-  );
+  /** Built on the first update with `effects` on, so a tier without carrapetaAura never allocates them. */
+  private fx?: CarrapetaEffects;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
@@ -65,24 +77,28 @@ export class CarrapetaView {
       this.top.rotation.set(pose.tilt, pose.spin, 0);
     }
 
+    const fx = effects ? (this.fx ??= buildEffects()) : this.fx;
+    if (!fx) return;
     if (state?.kind === 'dropped' && effects) {
-      this.beam.position.set(state.x, state.y, state.z);
-      this.beam.material.opacity = 0.35 + 0.25 * pulse;
-      if (this.beam.parent !== this.scene) this.scene.add(this.beam);
-    } else this.beam.removeFromParent();
+      fx.beam.position.set(state.x, state.y, state.z);
+      fx.beam.material.opacity = 0.35 + 0.25 * pulse;
+      if (fx.beam.parent !== this.scene) this.scene.add(fx.beam);
+    } else fx.beam.removeFromParent();
 
     if (holder && state?.kind === 'held' && effects) {
-      if (this.aura.parent !== holder) holder.add(this.aura);
-      this.aura.material.opacity = 0.6 + 0.4 * pulse;
-      this.aura.scale.set(1 + 0.2 * pulse, 1, 1 + 0.2 * pulse);
-    } else this.aura.removeFromParent();
+      if (fx.aura.parent !== holder) holder.add(fx.aura);
+      fx.aura.material.opacity = 0.6 + 0.4 * pulse;
+      fx.aura.scale.set(1 + 0.2 * pulse, 1, 1 + 0.2 * pulse);
+    } else fx.aura.removeFromParent();
   }
 
   dispose(): void {
-    for (const mesh of [this.top, this.beam, this.aura]) {
+    const meshes = this.fx ? [this.top, this.fx.beam, this.fx.aura] : [this.top];
+    for (const mesh of meshes) {
       mesh.removeFromParent();
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
+    this.fx = undefined;
   }
 }

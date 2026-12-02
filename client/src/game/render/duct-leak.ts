@@ -2,6 +2,18 @@
 export const DUCT_LEAK_SECONDS = 2;
 /** Puffs a leak gives off per second while it lasts, tuning value. */
 const PUFFS_PER_SECOND = 10;
+/** Samples in the hiss's gain curve, and the share of the leak the hiss spends swelling before it dies away. */
+const HISS_CURVE_POINTS = 32;
+const HISS_ATTACK_SHARE = 0.06;
+
+/** The gain of a leak's hiss over its `DUCT_LEAK_SECONDS`, from 0 to 1: a quick swell, then a fade to silence as the puffs stop. */
+export function ductHissCurve(): Float32Array {
+  return Float32Array.from({ length: HISS_CURVE_POINTS }, (_, i) => {
+    const share = i / (HISS_CURVE_POINTS - 1);
+    return share < HISS_ATTACK_SHARE ? share / HISS_ATTACK_SHARE : (1 - (share - HISS_ATTACK_SHARE) / (1 - HISS_ATTACK_SHARE)) ** 2;
+  });
+}
+
 /** Leaks running at once; a new one replaces the oldest. */
 const MAX_LEAKS = 6;
 

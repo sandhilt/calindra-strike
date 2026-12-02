@@ -97,12 +97,18 @@ test('fan hum shares the loop budget and stays on the floor under the blades', (
 });
 
 test('ambient beds are about 25–33% softer and fan hum has the lowest gain', () => {
-  const previous = { air: 0.07, water: 0.10, fryer: 0.11, griddle: 0.10, charcoal: 0.10, wood: 0.09 };
+  const previous = { water: 0.10, fryer: 0.11, griddle: 0.10, charcoal: 0.10, wood: 0.09 };
   for (const [voice, gain] of Object.entries(previous)) {
     assert.ok(voice in AMBIENT_VOICES);
     const current = AMBIENT_VOICES[voice as keyof typeof previous].gain;
     assert.ok(current / gain >= 0.67 && current / gain <= 0.75, voice);
   }
+  // The vent was brought back up on purpose: at 380 Hz and gain 0.05 it measured 0.006 RMS and nobody heard it, and a
+  // bright 3.2 kHz band at 0.065 (0.020 RMS) sounded like a gas leak. A soft 1.1 kHz band that breathes measures 0.010.
+  const { air } = AMBIENT_VOICES;
+  assert.equal(air.filters[0].hz, 1100);
+  assert.ok(air.filters[1].hz <= 2500, 'no bright top that reads as a leak');
+  assert.ok(air.lfo && air.lfo.hz < 1, 'it breathes slowly');
   const { fan, boil, ...otherVoices } = AMBIENT_VOICES;
   assert.ok(boil.gain > fan.gain);
   assert.ok(Object.values(otherVoices).every(({ gain }) => gain > fan.gain));

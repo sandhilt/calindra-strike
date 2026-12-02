@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUY_MENU_WEAPONS, ZPC_BALANCE_CAP, ZPC_PRICE, ZPC_KILL_REWARD, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
+import { BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, ZPC_BALANCE_CAP, ZPC_PRICE, ZPC_KILL_REWARD, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
 
 const open: BuyState = {
   serverOn: true,
@@ -109,4 +109,55 @@ describe('ZupoCoin quote', () => {
     assert.equal(series[11], zpcQuoteAt(60_000));
     assert.equal(series[0], zpcQuoteAt(60_000 - 11 * 5000));
   });
+});
+
+it('prices all gold variants within the default cap and leaves other weapons unavailable', () => {
+  for (const { id } of WEAPONS) {
+    const standard = priceOf(id, false);
+    const gold = priceOf(id, true);
+    if (standard === null) {
+      assert.equal(gold, null);
+    } else {
+      assert.equal(gold, standard * 2);
+      assert.ok(gold !== null && gold <= ZPC_BALANCE_CAP);
+    }
+  }
+  assert.equal(priceOf(WEAPON.LMG, true), 11500);
+});
+
+it('uses the gold price after applying the same ordered refusals', () => {
+  assert.deepEqual(canBuy({ ...open, balance: 2999 }, WEAPON.SMG, true), { ok: false, why: 'broke' });
+  assert.deepEqual(canBuy({ ...open, balance: 3000 }, WEAPON.SMG, true), { ok: true, price: 3000 });
+  assert.deepEqual(canBuy({ ...open, balance: 0, msSinceSpawn: 30_001 }, WEAPON.HAMMER, true), { ok: false, why: 'late' });
+  assert.deepEqual(canBuy({ ...open, balance: 0 }, WEAPON.HAMMER, true), { ok: false, why: 'not-for-sale' });
+});
+
+it('multiplies normal golden hitscan damage and leaves heavy swings at their own damage', () => {
+  for (const weapon of BUY_MENU_WEAPONS) {
+    const def = weaponDef(weapon);
+    assert.equal(weaponDamage(def, true, false), def.damage * 1.25);
+    assert.equal(weaponDamage(def, false, false), def.damage);
+  }
+  const hammer = weaponDef(WEAPON.HAMMER);
+  assert.equal(weaponDamage(hammer, true, true), hammer.heavy?.damage);
+});
+
+it('round-trips the gold primary and clears it on a grant or spawn', () => {
+  const state = createPlayerState();
+  const copy = createPlayerState();
+  assert.equal(state.gold, false);
+  state.gold = true;
+  const packed = packState(state);
+  assert.equal(packed.length, PACKED_STATE_LEN);
+  unpackState(packed, copy);
+  assert.equal(copy.gold, true);
+  assert.equal(copy.primary, state.primary);
+  assert.deepEqual(copy.reserve, state.reserve);
+  giveWeapon(copy, WEAPON.SMG);
+  assert.equal(copy.gold, false);
+  state.gold = true;
+  spawnState(state, 0, 0, 0, 0, WEAPON.RIFLE);
+  assert.equal(state.gold, false);
+  unpackState(packState(state), copy);
+  assert.equal(copy.gold, false);
 });

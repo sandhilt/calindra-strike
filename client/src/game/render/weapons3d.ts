@@ -28,15 +28,15 @@ const mats = {
   pipOff: new THREE.MeshStandardMaterial({ color: '#17191c', roughness: 0.6 }),
 };
 
-/** `carrapeta` is the holder's gilded arsenal; `toy` is everyone else in a Carrapeta Dourada match, whose only change is the toy hammer. */
+/** `carrapeta` is the gilded finish; `toy` is everyone else in a Carrapeta Dourada match, whose only change is the toy hammer. */
 export type WeaponSkin = 'standard' | 'carrapeta' | 'toy';
 
-export function weaponSkin(mode: GameMode, holdsCarrapeta: boolean): WeaponSkin {
-  if (mode !== 'carrapeta') return 'standard';
+export function weaponSkin(mode: GameMode, holdsCarrapeta: boolean, gold = false): WeaponSkin {
+  if (mode !== 'carrapeta') return gold ? 'carrapeta' : 'standard';
   return holdsCarrapeta ? 'carrapeta' : 'toy';
 }
 
-/** In Carrapeta Dourada every gun is gilded: dark metal turns to gold, polymer to walnut, the lime accents to bright gold. */
+/** The gilded finish remaps the gun materials: dark metal turns to gold, polymer to walnut, the lime accents to bright gold. */
 const GILDED = new Map<THREE.Material, THREE.Material>([
   [mats.gun, mats.gold], [mats.gun2, mats.goldDark], [mats.steel, mats.gold], [mats.poly, mats.walnut],
   [mats.lime, mats.gold], [mats.limeDim, mats.goldDark],

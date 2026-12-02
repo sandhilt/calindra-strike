@@ -1522,11 +1522,11 @@ test('get_state.economy carries the wallet, the quote and the prices of the buy 
   assert.equal(economy.buyWindowMs, 30000);
   assert.ok(Number.isInteger(economy.quote) && economy.quote >= 100000 && economy.quote <= 999999, `quote ${economy.quote}`);
   assert.deepEqual(economy.weapons, [
-    { weapon: 'rifle', price: 2700, affordable: false },
-    { weapon: 'smg', price: 1500, affordable: true },
-    { weapon: 'shotgun', price: 1700, affordable: false },
-    { weapon: 'sniper', price: 4750, affordable: false },
-    { weapon: 'lmg', price: 5750, affordable: false },
+    { weapon: 'rifle', price: 2700, goldPrice: 5400, affordable: false, goldAffordable: false },
+    { weapon: 'smg', price: 1500, goldPrice: 3000, affordable: true, goldAffordable: false },
+    { weapon: 'shotgun', price: 1700, goldPrice: 3400, affordable: false, goldAffordable: false },
+    { weapon: 'sniper', price: 4750, goldPrice: 9500, affordable: false, goldAffordable: false },
+    { weapon: 'lmg', price: 5750, goldPrice: 11500, affordable: false, goldAffordable: false },
   ]);
   session.close();
 });
@@ -1550,6 +1550,18 @@ test('buy sends the purchase and answers with the server reply, or no-answer aft
   socket.message({ t: 'ev', e: [{ k: 'buy', w: WEAPON.RIFLE, ok: 1 }] });
   socket.message({ t: 'ev', e: [{ k: 'buy', w: WEAPON.SMG, ok: 1 }] });
   assert.deepEqual(JSON.parse((await bought).content[0].text), { weapon: 'smg', bought: true });
+
+  const golden = callTool(session, 'buy', { weapon: 'smg', gold: true });
+  assert.deepEqual(JSON.parse(socket.sent.at(-1)!), { t: 'buy', weapon: WEAPON.SMG, gold: true });
+  socket.message({ t: 'ev', e: [{ k: 'buy', w: WEAPON.SMG, ok: 1, g: 1 }] });
+  assert.deepEqual(JSON.parse((await golden).content[0].text), { weapon: 'smg', bought: true, gold: true });
+
+  const self = createPlayerState();
+  self.gold = true;
+  self.weapon = WEAPON.PISTOL;
+  socket.message({ t: 'snap', time: 200, me: packState(self), ps: [], ad: [] });
+  assert.equal(JSON.parse((await callTool(session, 'get_state')).content[0].text).you.gold, true);
+  assert.equal((await callTool(session, 'buy', { weapon: 'smg', gold: 1 })).isError, true);
 
   const refused = callTool(session, 'buy', { weapon: 'lmg' });
   socket.message({ t: 'ev', e: [{ k: 'buy', w: WEAPON.LMG, ok: 0, why: 'late' }] });

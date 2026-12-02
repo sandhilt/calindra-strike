@@ -2,7 +2,7 @@
  * World units follow the GoldSrc convention (1 unit ~ 1 inch) so movement
  * numbers read like a CS 1.6 server config.
  */
-export const PROTOCOL_VERSION = 34;
+export const PROTOCOL_VERSION = 35;
 
 export const TICK_RATE = 60;
 export const TICK_DT = 1 / TICK_RATE;
@@ -262,6 +262,8 @@ export const LEAD_ANNOUNCEMENT_INTERVAL_MS = 45_000;
 
 // ZupoCoin (ZPC) economy, in objective modes only. The balance and the prices are fixed ZPC; the quote is display only.
 export const ZPC_START_BALANCE = 800; // default ZPC_START
+export const GOLD_DAMAGE_MULT = 1.25; // Golden primary hitscan damage multiplier (tuning).
+export const GOLD_PRICE_MULT = 2; // Golden weapon price multiplier (tuning).
 export const ZPC_BALANCE_CAP = 16000; // default ZPC_CAP
 export const ZPC_BUY_WINDOW_SECONDS = 30; // default ZPC_BUY_WINDOW_SECONDS: after a spawn, time to land and still buy
 export const ZPC_OBJECTIVE_REWARD = 300; // flag capture, bomb plant, bomb defuse: to the player who did it

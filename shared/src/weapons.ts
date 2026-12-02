@@ -1,4 +1,4 @@
-import { CARRAPETA_AIRDROP_RESERVE } from './constants.ts';
+import { CARRAPETA_AIRDROP_RESERVE, GOLD_DAMAGE_MULT } from './constants.ts';
 import { DEG, clamp } from './math.ts';
 
 export const WEAPON = {
@@ -384,6 +384,12 @@ export function csSniperSpread(onGround: boolean, speed: number, lowered: boolea
   else spread = 0.001;
   if (!zoomed) spread += 0.08;
   return spread;
+}
+
+/** Base damage for a hitscan impact, before range and hit zone modifiers. */
+export function weaponDamage(def: WeaponDef, gold: boolean, heavy: boolean): number {
+  if (heavy) return def.heavy?.damage ?? def.damage;
+  return def.damage * (gold ? GOLD_DAMAGE_MULT : 1);
 }
 
 export function weaponDef(id: number): WeaponDef {

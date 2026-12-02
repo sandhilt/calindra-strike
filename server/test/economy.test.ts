@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { SNAPSHOT_EVERY_TICKS, WEAPON, ctfBases, weaponDef, type GameMode, type ServerMsg } from '@calindra-strike/shared';
+import { RF_GOLD, SNAPSHOT_EVERY_TICKS, WEAPON, ctfBases, weaponDef, type GameMode, type ServerMsg } from '@calindra-strike/shared';
 import { Game, type GameOptions, type ServerPlayer, type ZpcOptions } from '../src/game.ts';
 
 const OPEN: ZpcOptions = { enabled: true, start: 800, cap: 16000, buyWindowMs: 30_000 };
@@ -200,4 +200,59 @@ it('gives bots no wallet and sells them nothing', () => {
   game.buy(bot, WEAPON.RIFLE);
   assert.equal(bot.wallet, null);
   assert.equal(bot.state.primary, bot.primaryChoice);
+});
+
+it('buys gold at twice the standard price and reports the equipped variant', () => {
+  const { game, players: [p], messages } = setup();
+  land(p);
+  p.wallet = 8000;
+  game.buy(p, WEAPON.SMG, true);
+  assert.equal(p.wallet, 5000);
+  assert.equal(p.state.gold, true);
+  assert.equal(p.state.primary, WEAPON.SMG);
+  assert.deepEqual(p.events.filter((e) => e.k === 'buy'), [{ k: 'buy', w: WEAPON.SMG, ok: 1, g: 1 }]);
+
+  const flags = () => snapshot(game, messages).ps.find((row) => row[0] === p.id)?.[6] ?? 0;
+  assert.equal(flags() & RF_GOLD, RF_GOLD);
+  p.state.weapon = WEAPON.PISTOL;
+  assert.equal(flags() & RF_GOLD, 0);
+  assert.equal(p.state.gold, true);
+
+  const before = structuredClone(p.state);
+  game.buy(p, WEAPON.LMG, true);
+  assert.deepEqual(buyWhy(p), ['broke']);
+  assert.equal(p.wallet, 5000);
+  assert.deepEqual(p.state, before);
+
+  game.buy(p, WEAPON.SMG);
+  assert.equal(p.state.gold, false);
+  game.buy(p, WEAPON.SMG, true);
+  assert.equal(p.state.gold, true);
+  game['spawn'](p);
+  assert.equal(p.state.gold, false);
+});
+
+it('boosts only hits from the purchased golden primary', () => {
+  const { game, players: [p, target] } = setup();
+  assert.notEqual(p.team, target.team);
+  const y = game.map.dropHeight + 100;
+  Object.assign(p.state, { x: 0, y, z: 0, dropping: false, protect: 0 });
+  Object.assign(target.state, { x: 100, y, z: 0, dropping: false, protect: 0, armor: 0 });
+  p.wallet = 16000;
+
+  function hit(weapon: typeof WEAPON.SMG | typeof WEAPON.PISTOL) {
+    target.state.health = 100;
+    game['handleShot'](p, { weapon, heavy: false, ox: 0, oy: y + 40, oz: 0, dirs: [1, 0, 0], tick: game.tick }, game.now());
+    return 100 - target.state.health;
+  }
+
+  game.buy(p, WEAPON.SMG);
+  const standard = hit(WEAPON.SMG);
+  const pistol = hit(WEAPON.PISTOL);
+  assert.ok(standard > 0 && pistol > 0);
+
+  game.buy(p, WEAPON.SMG, true);
+  assert.equal(p.state.gold, true);
+  assert.ok(Math.abs(hit(WEAPON.SMG) - standard * 1.25) < 1e-9);
+  assert.equal(hit(WEAPON.PISTOL), pistol);
 });

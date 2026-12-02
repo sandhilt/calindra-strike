@@ -41,7 +41,7 @@ import {
   PLANT_MS, DEFUSE_MS, PLAYER_RADIUS, bombStandBox, BOMB_STAND_SIZE, fuseMs, type BombState,
   LUNCH_COLLEAGUES, LUNCH_SEAT_RADIUS_UNITS, LUNCH_USE_RADIUS_UNITS, colleagueFromRow, type Colleague, type LunchEvent,
   floorAt, inSupplyReach, liftAt, liftRideSeconds, needsSupply, SUPPLY_COOLDOWN_SECONDS,
-  ZPC_PRICE, zpcQuoteAt,
+  priceOf, zpcQuoteAt,
 } from '../../shared/src/index.ts';
 import type { Intent } from './pilot.ts';
 const STANCE_NAMES: Readonly<Record<Stance, 'stand' | 'crouch' | 'prone'>> = {
@@ -302,6 +302,7 @@ export function renderView(
       pos: s ? [s.x, s.y, s.z] : null,
       yawDeg,
       weapon: equipped?.name ?? null,
+      gold: s?.gold ?? false,
       slots: slots ? {
         primary: weaponDef(slots.primary).name,
         pistol: weaponDef(slots.pistol).name,
@@ -381,8 +382,13 @@ export function describeEconomy(v: WorldView) {
     quote: zpcQuoteAt(v.time),
     buyWindowMs: economy.buyWindowMs,
     weapons: Object.entries(BUY_AGENT_WEAPONS).flatMap(([weapon, id]) => {
-      const price = ZPC_PRICE[id];
-      return price === null ? [] : [{ weapon, price, affordable: balance !== null && balance >= price }];
+      const price = priceOf(id, false);
+      const goldPrice = priceOf(id, true);
+      return price === null || goldPrice === null ? [] : [{
+        weapon, price, goldPrice,
+        affordable: balance !== null && balance >= price,
+        goldAffordable: balance !== null && balance >= goldPrice,
+      }];
     }),
   };
 }

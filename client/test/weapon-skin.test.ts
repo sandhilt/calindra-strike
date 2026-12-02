@@ -50,3 +50,10 @@ test('Carrapeta Dourada swings a red and yellow toy hammer', () => {
   assert.deepEqual(toy, new Set(['e0261b', 'ffd21f']));
   assert.ok(!meshColors(weapons.buildWeapon(WEAPON.HAMMER).group).has('e0261b'), 'the standard hammer stays steel');
 });
+
+test('a purchased golden primary uses the gilded finish outside Carrapeta', () => {
+  const skin = weapons.weaponSkin('ctf', false, true);
+  assert.equal(skin, 'carrapeta');
+  assert.ok(meshColors(weapons.buildWeapon(WEAPON.RIFLE, 0, skin).group).has('d9a520'));
+  assert.equal(weapons.weaponSkin('carrapeta', false, true), 'toy');
+});

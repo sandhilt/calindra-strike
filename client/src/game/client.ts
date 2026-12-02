@@ -45,6 +45,8 @@ import {
   RF_SPRINT,
   RF_ZOOM,
   RF_AIM,
+  RF_GOLD,
+  priceOf,
   type ResultRow,
   type RosterEntry,
   type SpectatorEntry,
@@ -989,6 +991,9 @@ export class ClientGame {
     const est = this.serverNow();
     if (m.time > est + 30) this.clockOffset += (m.time - est) * 0.5;
 
+    const previousPrimary = this.serverState.primary;
+    const previousGold = this.serverState.gold;
+    const wasAlive = this.alive;
     if (m.me) {
       unpackState(m.me, this.serverState);
       this.pending = this.pending.filter((c) => c.seq > m.ack);
@@ -1031,6 +1036,7 @@ export class ClientGame {
       this.input.clearProne();
     }
 
+    if (this.alive !== wasAlive || this.serverState.primary !== previousPrimary || this.serverState.gold !== previousGold) this.refreshBuy();
     if (!wasWatchingRound && this.deadWatchingRound()) this.enterRoundWatch();
 
     const seen = new Set<number>();
@@ -1303,10 +1309,12 @@ export class ClientGame {
     this.hud.setCarrapetaAura(false);
   }
 
-  /** Gold is the Carrapeta holder's alone, like the Azeitadora. */
-  private skinOf(id: number): WeaponSkin {
+  private skinOf(id: number, flags = 0): WeaponSkin {
     const state = this.carrapeta;
-    return weaponSkin(this.match.mode, state?.kind === 'held' && state.holder === id);
+    const gold = id === this.myId
+      ? this.me.gold && this.me.weapon === this.me.primary
+      : (flags & RF_GOLD) !== 0;
+    return weaponSkin(this.match.mode, state?.kind === 'held' && state.holder === id, gold);
   }
 
   private updateCarrapetaView(): void {
@@ -1517,14 +1525,16 @@ export class ClientGame {
       this.closeBuy();
       return;
     }
-    const weapon = buyMenuKey(code);
-    if (weapon !== null) this.buy(weapon);
+    const choice = buyMenuKey(code);
+    if (choice) this.buy(choice.weapon, choice.gold);
   }
 
   /** Asks the server for a weapon; its `buy` event answers, and a bought weapon closes the menu. */
-  buy(weapon: WeaponId): void {
+  buy(weapon: WeaponId, gold: boolean): void {
     if (!this.buyOpen || this.spectator) return;
-    this.net.send({ t: 'buy', weapon });
+    const price = priceOf(weapon, gold);
+    if (price === null || (this.wallet ?? 0) < price) return;
+    this.net.send({ t: 'buy', weapon, ...(gold ? { gold } : {}) });
   }
 
   /** Closes the menu and takes the mouse back. If the browser refuses the lock, the player clicks the screen. */
@@ -1545,7 +1555,7 @@ export class ClientGame {
 
   private refreshBuy(): void {
     if (!this.buyOpen) return;
-    this.ui.showBuy({ balance: this.wallet, quote: zpcQuoteAt(this.serverNow()), rows: buyRows(this.wallet ?? 0), notice: this.buyNotice });
+    this.ui.showBuy({ balance: this.wallet, quote: zpcQuoteAt(this.serverNow()), rows: buyRows(this.wallet ?? 0, this.alive ? { weapon: this.serverState.primary, gold: this.serverState.gold } : null), notice: this.buyNotice });
   }
 
   /** The ZPC chip refreshes four times a second from the server clock, not every frame. */
@@ -2163,7 +2173,7 @@ export class ClientGame {
       performance.now(),
       dt,
     );
-    this.view.setWeapon(weapon, this.skinOf(this.followedId));
+    this.view.setWeapon(weapon, this.skinOf(this.followedId, sample.flags));
     this.view.update(pose);
     return !pose.hidden;
   }
@@ -2405,7 +2415,7 @@ export class ClientGame {
       } else if (wasVisible && wade === 'thud') this.sfx.land(r.dropping, pos);
       r.ground = ground;
       r.dropping = dropping;
-      r.avatar.setWeapon(s.w as WeaponId, this.skinOf(r.id));
+      r.avatar.setWeapon(s.w as WeaponId, this.skinOf(r.id, s.flags));
       this.remoteReloadSounds(r, s);
       const stance = stanceFromFlags(s.flags);
       r.avatar.update(dt, {

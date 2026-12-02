@@ -1,35 +1,35 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BUY_MENU_WEAPONS, WEAPON, isBuyableWeapon, type BuyRefusal } from '@calindra-strike/shared';
+import { BUY_MENU_WEAPONS, WEAPON, weaponDef, type BuyRefusal } from '@calindra-strike/shared';
 import { buyMenuKey, buyRows, formatZpc, quoteTrend, refusalText, sparkPoints } from '../src/game/zpc.ts';
 
-test('the menu lists the five weapons in key order, priced from the shared table', () => {
-  const rows = buyRows(1_000_000);
-  assert.deepEqual(rows.map((r) => r.weapon), [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG]);
-  assert.deepEqual(rows.map((r) => r.key), [1, 2, 3, 4, 5]);
-  assert.deepEqual(rows.map((r) => r.price), [2700, 1500, 1700, 4750, 5750]);
-  assert.ok(rows.every((r) => isBuyableWeapon(r.weapon)));
+test('each weapon row has stats, two prices and two shortcut badges', () => {
+  const rows = buyRows(16_000);
+  assert.deepEqual(rows.map((row) => row.weapon), BUY_MENU_WEAPONS);
+  assert.deepEqual(rows.map((row) => row.offers.map((offer) => offer.key)), [[1, 6], [2, 7], [3, 8], [4, 9], [5, 0]]);
+  assert.deepEqual(rows.map((row) => row.offers.map((offer) => offer.price)), [
+    [2700, 5400], [1500, 3000], [1700, 3400], [4750, 9500], [5750, 11500],
+  ]);
+  const shotgun = weaponDef(WEAPON.SHOTGUN);
+  assert.partialDeepStrictEqual(rows[2], { name: shotgun.name, damage: shotgun.damage, pellets: 9, mag: shotgun.mag });
 });
 
-test('a line is affordable exactly when the balance covers its price', () => {
-  const rows = buyRows(1700);
-  assert.deepEqual(rows.map((r) => r.affordable), [false, true, true, false, false]);
-  assert.equal(buyRows(5750).at(-1)?.affordable, true);
-  assert.equal(buyRows(0).some((r) => r.affordable), false);
+test('each offer shows its own shortfall and equipped status', () => {
+  const rows = buyRows(1700, { weapon: WEAPON.SHOTGUN, gold: true });
+  assert.deepEqual(rows.map((row) => row.offers.map((offer) => offer.missing)), [[1000, 3700], [0, 1300], [0, 1700], [3050, 7800], [4050, 9800]]);
+  const equipped = rows.flatMap((row) => row.offers.filter((offer) => offer.equipped).map((offer) => [row.weapon, offer.gold]));
+  assert.deepEqual(equipped, [[WEAPON.SHOTGUN, true]]);
+  assert.equal(buyRows(11500).at(-1)?.offers[1].missing, 0);
 });
 
-test('a weapon without a price is never a menu line', () => {
-  assert.deepEqual(buyRows(10_000, [WEAPON.PISTOL, WEAPON.MGL, WEAPON.RIFLE]).map((r) => r.weapon), [WEAPON.RIFLE]);
-  assert.equal(buyRows(10_000, [WEAPON.PISTOL, WEAPON.MGL, WEAPON.RIFLE])[0]?.key, 3, 'the key keeps its position in the list');
-});
-
-test('number keys 1 to 5 pick the menu line, other keys pick nothing', () => {
-  assert.equal(buyMenuKey('Digit1'), BUY_MENU_WEAPONS[0]);
-  assert.equal(buyMenuKey('Numpad5'), WEAPON.LMG);
-  assert.equal(buyMenuKey('Digit6'), null);
-  assert.equal(buyMenuKey('Digit0'), null);
+test('Digit and Numpad shortcuts pick every variant, including 0 for the gold LMG', () => {
+  for (const prefix of ['Digit', 'Numpad']) {
+    for (const [index, weapon] of BUY_MENU_WEAPONS.entries()) {
+      assert.deepEqual(buyMenuKey(prefix + (index + 1)), { weapon, gold: false });
+      assert.deepEqual(buyMenuKey(prefix + ((index + 6) % 10)), { weapon, gold: true });
+    }
+  }
   assert.equal(buyMenuKey('KeyM'), null);
-  assert.equal(buyMenuKey('Digit2', [WEAPON.SMG]), null, 'a shorter list has no line 2');
 });
 
 test('money reads as ZPC and whole numbers', () => {

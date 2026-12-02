@@ -51,7 +51,7 @@ type UseObjective = 'bomb' | 'lunch';
 /** How long a buy waits for the server's `buy` event (ms, tuning value; the server answers within a tick or two). */
 const BUY_ANSWER_MS = 1000;
 /** A purchase answer: `bought`, or the reason the server refused it (`no-answer` when it never came). */
-export type BuyAnswer = { bought: true } | { bought: false; why: string };
+export type BuyAnswer = { bought: true; gold?: true } | { bought: false; why: string };
 export interface SocketLike {
   readyState: number;
   send(data: string): void;
@@ -523,11 +523,11 @@ export class GameSession {
    * A buy asks the server and waits for its `buy` event, which the server sends to the buyer only. The answer
    * normally comes within a tick; without one the purchase is reported as `no-answer` so the agent is not left waiting.
    */
-  buy(weapon: WeaponId): Promise<BuyAnswer> {
+  buy(weapon: WeaponId, gold = false): Promise<BuyAnswer> {
     const { view } = this.requirePlaying();
     if (!view.match.economy) throw new Error('No buy menu in this match');
     if (this.buying) throw new Error('Already buying');
-    this.send({ t: 'buy', weapon });
+    this.send({ t: 'buy', weapon, ...(gold ? { gold } : {}) });
     return new Promise(resolve => {
       const startedAt = this.options.clock.now();
       const timer = this.options.clock.setInterval(() => {
@@ -542,7 +542,7 @@ export class GameSession {
   }
   private answerBuy(e: Extract<GameEvent, { k: 'buy' }>): void {
     if (!this.buying || this.buying.weapon !== e.w) return;
-    this.buying.finish(e.ok === 1 ? { bought: true } : { bought: false, why: e.why ?? 'unknown' });
+    this.buying.finish(e.ok === 1 ? { bought: true, ...(e.g === 1 ? { gold: true } : {}) } : { bought: false, why: e.why ?? 'unknown' });
   }
   private useObjective(view: WorldView, self: PlayerState): UseObjective {
     if (view.match.mode === 'defuse' && view.match.phase === 'live' && view.bomb.length) return 'bomb';

@@ -265,7 +265,7 @@ function start(net: Connection, s: Settings, welcome: Welcome): void {
       void game?.requestPlay();
     },
     vote: (i) => game?.vote(i),
-    buy: (weapon) => game?.buy(weapon),
+    buy: (weapon, gold) => game?.buy(weapon, gold),
   });
   if (import.meta.env.DEV) (window as unknown as { __overlays: Overlays }).__overlays = overlays;
   game = new ClientGame(root, net, s, welcome, {

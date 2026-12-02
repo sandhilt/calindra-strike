@@ -106,10 +106,11 @@ function cover(b: MapBuilder): void {
     [680, -980, 'mequi'], [1080, -832, 'panturrilha'],
   ];
   for (const [x, z, brand] of boards) board(b, x, z, 108, brand);
-  for (const [x, z] of [[-1000, -704], [-320, -704], [320, -704], [1000, -704]] as const) {
+  // Each sits beside its ad board (the 200 by 20 slabs in `topFloor`), never inside it: a hedge buried in a board shows as a green patch in its face.
+  for (const [x, z] of [[-940, -704], [-320, -704], [467, -704], [1075, -704]] as const) {
     planter(b, x, z, 118, 36, 58);
   }
-  for (const [x, z] of [[-880, -780], [560, -880], [880, -780]] as const) {
+  for (const [x, z] of [[-880, -796], [560, -880], [880, -796]] as const) {
     planter(b, x, z, 28, 120, 66);
   }
   for (const x of [-250, 250]) {

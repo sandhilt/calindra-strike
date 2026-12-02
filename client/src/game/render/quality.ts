@@ -60,6 +60,7 @@ export interface QualityProfile {
   waterRipples: boolean;
   /** Faint vapour drifting out of the vents. On for high and low; off for performance, where it is not even built. */
   ventSmoke: boolean;
+  toyTrainMotion: boolean;
   /** Flickering kitchen flames. On for high and low; off for performance, where they are not built. */
   kitchenFire: boolean;
   /** Store staff working (arms stirring, scanning, handing over). On for high and low; performance holds them at rest with no per-frame work. */
@@ -88,6 +89,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     ambientMotion: true,
     waterRipples: true,
     ventSmoke: true,
+    toyTrainMotion: true,
     kitchenFire: true,
     staffMotion: true,
     fallingSnow: true,
@@ -109,6 +111,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     ambientMotion: true,
     waterRipples: true,
     ventSmoke: true,
+    toyTrainMotion: false,
     kitchenFire: true,
     staffMotion: true,
     fallingSnow: true,
@@ -130,6 +133,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     ambientMotion: false,
     waterRipples: false,
     ventSmoke: false,
+    toyTrainMotion: false,
     kitchenFire: false,
     staffMotion: false,
     fallingSnow: false,

@@ -119,6 +119,8 @@ export function buildForja(): MapDef {
     b.point(400, -960);
   });
 
+  b.mirrored(() => b.supply(776, 0, -1016));
+
   // Extra cover for close-range fights.
   b.crate(880, 240, 56);
   b.crate(1140, 220, 48);
@@ -139,7 +141,7 @@ export function buildForja(): MapDef {
     restaurants: [],
     floors: [],
     lifts: [],
-    supplies: [],
+    supplies: b.supplies,
     interiors: [],
     boxes: b.boxes,
     features: b.features,

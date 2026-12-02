@@ -10,6 +10,7 @@ export function buildEscritorio(): MapDef {
   const X = 1280;
   const Z = 1024;
   const WALL = 224;
+  const PARTITION_HEIGHT_UNITS = 208;
 
   b.add(-X - 64, -32, -Z - 64, X + 64, 0, Z + 64, 'carpet');
 
@@ -57,6 +58,9 @@ export function buildEscritorio(): MapDef {
     b.add(-1080, 158, -980, -1040, 184, -976, 'screen', { solid: false });
     b.deco(-1000, 150, -Z, -700, 214, -Z + 4, 'screen');
     b.point(-900, -940);
+
+    b.add(-1000, 0, -350, 100, PARTITION_HEIGHT_UNITS, -326, 'white');
+    b.supply(-740, 0, -450);
 
     // Desk cluster A (two facing rows) + monitors
     b.add(-1000, 0, -640, -664, 30, -512, 'desk');
@@ -155,7 +159,7 @@ export function buildEscritorio(): MapDef {
     restaurants: [],
     floors: [],
     lifts: [],
-    supplies: [],
+    supplies: b.supplies,
     interiors: [],
     boxes: b.boxes,
     features: b.features,

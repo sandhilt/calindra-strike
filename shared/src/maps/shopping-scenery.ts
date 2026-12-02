@@ -15,7 +15,7 @@ const TRAY_TINTS = [0xffe4b5, 0xff963f, 0xb8372a];
 export function saleEasel(b: MapBuilder, brand: SaleBrand, x: number, y: number): void {
   const percent = SALE_EASELS[brand];
   if (percent === undefined) return;
-  b.prop({ kind: 'saleEasel', x, y, z: FACADE_Z + 90, yaw: Math.PI, percent });
+  b.prop({ kind: 'saleEasel', brand, x, y, z: FACADE_Z + 90, yaw: Math.PI, percent });
 }
 
 export function saleRibbon(b: MapBuilder, brand: SaleBrand, x: number, y: number, z: number, width: number): void {

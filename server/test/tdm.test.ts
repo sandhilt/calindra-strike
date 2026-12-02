@@ -1,7 +1,7 @@
 import { BTN, CollisionWorld, MapBuilder, WEAPON, getMaps } from '@calindra-strike/shared';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, type ServerPlayer } from '../src/game.ts';
+import { Game, type GameOptions, type ServerPlayer } from '../src/game.ts';
 
 function flatWorld(): CollisionWorld {
   const b = new MapBuilder();
@@ -9,14 +9,14 @@ function flatWorld(): CollisionWorld {
   return new CollisionWorld({ ...getMaps()[0], boxes: b.boxes });
 }
 
-function setup(n: number, opts: { tdmLimit?: number; friendlyFire?: boolean } = {}) {
+function setup(n: number, opts: Pick<GameOptions, 'tdmLimit' | 'friendlyFire' | 'modes'> = {}) {
   let r = 0.42;
   const game = new Game({
     maxPlayers: 16,
     matchMs: 120_000,
     podiumMs: 5_000,
     warmupMinPlayers: 2,
-    modes: 'mixed',
+    modes: opts.modes ?? 'mixed',
     tdmLimit: opts.tdmLimit ?? 50,
     friendlyFire: opts.friendlyFire,
     random: () => (r = ((r * 9301 + 49297) % 233280) / 233280),
@@ -44,6 +44,24 @@ function headshot(game: Game, shooter: ServerPlayer, victim: ServerPlayer) {
   game.input(shooter, [{ seq: shooter.lastSeq + 1, buttons: BTN.ATTACK, yaw: 0, pitch: 0, weapon: 0, interp: game.now() }]);
   game.update();
 }
+
+describe('friendly fire in welcome messages', () => {
+  for (const { modes, friendlyFire, expected } of [
+    { modes: 'tdm', friendlyFire: true, expected: true },
+    { modes: 'tdm', friendlyFire: false, expected: false },
+    { modes: 'ffa', friendlyFire: true, expected: false },
+  ] as const) {
+    it(`reports ${expected} in ${modes} with friendlyFire set to ${friendlyFire}`, () => {
+      const { players, inbox } = setup(2, { modes, friendlyFire });
+      for (const player of players) {
+        const welcome = inbox.get(player.id)?.find((message) => message.t === 'welcome');
+        assert.ok(welcome);
+        assert.equal(welcome.match.mode, modes);
+        assert.equal(welcome.match.friendlyFire, expected);
+      }
+    });
+  }
+});
 
 describe('Team Deathmatch', () => {
   it('opens the rotation with TDM and splits players evenly', () => {

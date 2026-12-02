@@ -9,6 +9,54 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-02
+
+- Shopping Sul Rio: the four food court halos (`#ffd9a0`, one per kitchen) hung in the air 26 units under the slab with no fixture, the same defect the Mirante shop lamps had. Each kitchen now has a lamp bar (140 by 6 units) flush under the food court ceiling over its tray counter, and its halo hangs on the bar's underside. `shared/test/lamp-halos.test.ts` checks the food court colour too. The ground floor shops were already done with the Mirante (their inner pair of bars carries a halo each); the open promenade has no lights.
+
+- Comfort for 24 players, from measurements (`tools/sightlines.ts`, `tools/bot-floors.ts`, `tools/bench.ts 23`). Escritório gets a mirrored pair of 208 unit opaque partitions between the Copa and the tables: clear bullet lines between walkable points fall from 80.8% to 46.7% and long ones (over 800 units) from 54.9% to 25.6% (`tools/test/sightlines.test.ts` pins them). Escritório and Forja get a mirrored pair of supply stands each (`shared/test/map-supplies.test.ts`). Bots: no stuck episodes before or after. `PROTOCOL_VERSION` 32 (new solids and stands).
+
+- Shopping Sul Rio and Natal get two mirrored "Sala de reuniões" under the food court deck, on the way from the landing strip to the end escalators (`shared/src/maps/shopping-offices.ts`, a table of room specs): desks with monitors and open laptops (the boutique models, exported from `shopping-boutiques.ts`), a wall screen, a projector facing a white screen and a small solid ping-pong table (32 units high). Two 96 unit doorways each. Sightlines 12.70% to 12.83% clear pairs. The two stuck episodes seen on Shopping were traced: a bot waiting for the closed lift door and a Mirante pocket by the rail and planters (`shopping-top.ts`), neither caused by the rooms.
+
+- The toy train of Tô de Brinques runs on the high tier: `toyTrain` prop (engine and two wagons on the existing rails, 30 units per second, a 7.8 second lap), a small smoke puff every 6 to 12 seconds, a quiet chugging loop and a toy horn every 25 to 45 seconds, all scheduled from the server clock (`client/src/game/render/toy-train.ts`). The other tiers keep it parked on the rails, one merged mesh. `QualityProfile.toyTrainMotion` is high only.
+
+- Shopping Sul Rio: Natal hangs more twinkle lights on the shop fronts: each ground-floor shop sign has a long strand on both sides and a short one lower on each side (50 strands, up from 26; high tier only as before). The Mirante signs stand edge to edge, so they get none.
+
+- The Mirante toy shop Brinco Center is now Tô de Brinques, with a new sign (bubbly multicolour letters, a star, a smile and a ribbon of bricks, an allusion to a real toy chain and not a copy of its logo): sign, wall screen, easel, README, AGENTS.md and the brand id (`to-de-brinques`, `shared/src/maps/brands.ts`). Look only, no protocol change.
+
+- Brinco Center is the Mirante toy shop, and its easel and wall screen now say so: the easel shows a teddy bear (it showed earrings, read from the name), the screen offers toys from R$ 9,90 and a plush of the week. The shop gets four child mannequins (0.62 scale, `scale` on the `mannequin` prop, `Room.mannequin`, `Parts.at`, `armMatrix`) in bright outfits. Look only.
+
+- The Mirante design and gift boutique Toc & Toque is now Tique & Toque: sign, wall screen, README, AGENTS.md and the brand id (`tique-toque`, `shared/src/maps/brands.ts`). Look only, no protocol change.
+
+- The food court restaurant Madeiro is now Madeira: sign, menu screen, README and the brand id (`madeira`, `shared/src/maps/brands.ts`). Look only, no protocol change.
+
+- The MCP no longer depends on a pin outside the repository. `.mcp.json` resolves the launcher with `${CLAUDE_PLUGIN_ROOT:-.}` (a bare `${CLAUDE_PLUGIN_ROOT}` stayed unexpanded when Claude Code read it as the project config, so the server failed to connect), and the `bump-calindra-strike-mcp` skill became `update-calindra-strike-mcp`, which keeps every MCP file in the project (`AGENTS.md`, README radio section updated).
+
+- Spawn avoids exposed landing spots. `Game.spawn` scores each of its 12 candidates with `spawnScore` (`shared/src/spawn.ts`): the distance to the nearest living enemy, minus `SPAWN_EXPOSURE_PENALTY_UNITS` for each enemy within `SPAWN_EXPOSURE_RANGE_UNITS` that has a clear bullet line to the estimated landing eye (the rule the bots use). Server only, no protocol change by itself; bench with 24 players: 0.144 ms to 0.169 ms average tick.
+
+- The sale easel (cavalete) shows the shop's logo, a product drawing that fits the shop and the discount on both faces, and the **BLACK FRIDAY** strip appears on it while the shop's storefront ribbon is on (same `saleOn` slot, one instanced mesh, `sale-easel-ribbons`). Art in `client/src/game/render/easel-art.ts`, the `saleEasel` prop now carries its brand. Look only.
+
+- Shopping Sul Rio: Natal. The two big fir trees (food court and Mirante) carry thick snow caps, clumps and a drift at the foot, the small display trees keep their thin white edge, and the planters and hedges of the mall get a snow cap (skipped where it would sink into a solid). The holly beside the lift level signs sits 10 units from the sign with flatter baubles, so it no longer reads as lying over it from an angle. Look only.
+
+- The Mirante design and gift boutique Imaginário is now Lendárium: sign, wall screen, README, AGENTS.md and the brand id (`lendarium`, `shared/src/maps/brands.ts`). Look only, no protocol change.
+
+- The Mirante jewellery boutique Pandorga is now Pandorgas: sign, wall screen, README and the brand id (`pandorgas`, `shared/src/maps/brands.ts`). It replaces the name in the 2026-11-29 entries below. Look only, no protocol change.
+
+- The ground floor clothing store H&W is now S&M: sign, wall screen ("S&M Casa"), README and the brand id (`sm`, `shared/src/maps/brands.ts`). Look only, no protocol change.
+
+- The food court grill Parrilha do Sul is now Panturrilha: sign (its "DO SUL" subtitle is gone), menu screen, README and the brand id (`panturrilha`, `shared/src/maps/brands.ts`). Look only, no protocol change.
+
+- LMS and Gincana let a player who arrives during the first 20 seconds of a round (`ELIMINATION_LATE_JOIN_MS`, tuning) skydive into it; later arrivals still wait for the next round, which opens its own window. Someone who was already in the round cannot reconnect to respawn (`Game.spawnOnEntry` and `roundEntry`, `lateJoinOpen` in `shared/src/elimination.ts`). Server-only, no protocol change.
+
+- The ground floor clothing store C&Á is now S&iya: sign, wall screen, README and the brand id (`siya`, `shared/src/maps/brands.ts`). Look only, no protocol change.
+
+- The Mirante boutique L'Occitano is now L'Ucciano: sign, wall screen, README and the brand id (`lucciano`, `shared/src/maps/brands.ts`). It replaces the name in the 2026-11-29 entries below. Look only, no protocol change.
+
+- LMS and Gincana show the round clock and the total clock side by side with "rodada" and "total" labels while a round is playing, and the last round is capped at the match end so both clocks reach zero together (`eliminationRoundEnd`, `shared/src/elimination.ts`; `.timer.dual`, `client/src/ui/hud.ts`).
+
+- With `FRIENDLY_FIRE` on, team modes show a red "fogo amigo" chip beside the team badge, and the client's predicted tracers now hit teammates like the server does. `MatchInfo.friendlyFire` carries the effective flag (additive, no protocol bump; `Game.matchInfo`, `client/src/game/friendly-fire.ts`).
+
+- Carrapeta Dourada shows the left role badge (the one debug defusion and lunch hour use) with whether you can kill: red "pode matar · cada um por si" when you hold the Carrapeta or nobody does, blue "só o portador · o time faz a força" while someone else holds it (`carrapetaRole`, `client/src/game/carrapeta.ts`, wired in `ClientGame.updateBombHud`). Client-only, no protocol change.
+
 ### 2026-11-29
 
 - Eu Entrego on Shopping Sul Rio and Natal puts the two backpacks on the Mirante, at the mirrored spots the debug laptops use, instead of the ground. A new `MapDef.ctfBases` and the shared `ctfBases(map, groundY)` resolve them, with `flagBases` as the fallback; the lunch hold point still reads `flagBases`. Bots climb there, the stands and the capture marker follow the new height, `get_state.flags` reports each bag's `floor`, and `PROTOCOL_VERSION` is 31 (`shared/src/maps/shopping.ts`, `shared/src/ctf.ts`, `server/src/game.ts`).

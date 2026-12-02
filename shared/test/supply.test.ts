@@ -65,11 +65,11 @@ describe('supply stands', () => {
     assert.equal(inSupplyReach({ x: 100, y: 192, z: -300 }, stand), false, 'the food court below is another floor');
   });
 
-  it('stand one on each Mirante of Shopping Sul Rio, on the dais and mirrored between the halves', () => {
+  it('stand one on each Mirante of Shopping Sul Rio, on the dais and mirrored between the halves, and a pair on Forja and Escritório', () => {
     const shopping = getMaps().find((m) => m.id === 'shopping');
     assert.ok(shopping);
     assert.deepEqual(shopping.supplies, [{ x: 0, y: 384, z: -880 }, { x: 0, y: 384, z: 880 }]);
-    for (const other of getMaps().filter((m) => !m.id.startsWith('shopping'))) assert.deepEqual(other.supplies, []);
+    for (const other of getMaps().filter((m) => !m.id.startsWith('shopping'))) assert.equal(other.supplies.length, 2, `${other.id}: one mirrored pair (see map-supplies.test.ts)`);
     assert.deepEqual(getMaps().find((m) => m.id === 'shopping-natal')?.supplies, shopping.supplies);
   });
 });

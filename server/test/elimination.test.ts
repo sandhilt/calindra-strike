@@ -1,20 +1,21 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import {
-  ELIMINATION_JOIN_MS, ELIMINATION_PAUSE_MS, ELIMINATION_ROUND_MS, ELIMINATION_WIN_ROUNDS, LEAD_ANNOUNCEMENT_INTERVAL_MS,
+  ELIMINATION_JOIN_MS, ELIMINATION_LATE_JOIN_MS, ELIMINATION_PAUSE_MS, ELIMINATION_ROUND_MS, ELIMINATION_WIN_ROUNDS, LEAD_ANNOUNCEMENT_INTERVAL_MS,
   RESPAWN_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON, type GameMode, type ServerMsg,
 } from '@calindra-strike/shared';
 import { Game } from '../src/game.ts';
 
 const JOIN_TICKS = Math.round(ELIMINATION_JOIN_MS / TICK_MS);
+const LATE_JOIN_TICKS = Math.round(ELIMINATION_LATE_JOIN_MS / TICK_MS);
 
-function setup(mode: GameMode, warmupMinPlayers = 2, requireReady = false) {
-  const game = new Game({ maxPlayers: 8, matchMs: 180_000, podiumMs: 5000, warmupMinPlayers, modes: mode, maps: ['forja'], requireReady });
+function setup(mode: GameMode, warmupMinPlayers = 2, requireReady = false, matchMs = 180_000) {
+  const game = new Game({ maxPlayers: 8, matchMs, podiumMs: 5000, warmupMinPlayers, modes: mode, maps: ['forja'], requireReady });
   const messages: ServerMsg[] = [];
-  function join(name: string) {
+  function join(name: string, token = '') {
     const player = game.join(name, 0, WEAPON.RIFLE, data => {
       if (name === 'A') messages.push(JSON.parse(data));
-    });
+    }, token);
     assert.ok(typeof player !== 'string');
     return player;
   }
@@ -53,6 +54,16 @@ it('starts LMS at the join deadline with players who confirm during the window',
   assert.ok([a, b, c].every(p => p.alive));
 });
 
+it('ends the final playing round with the match clock', () => {
+  const remainingMs = 40_000;
+  const { game, join, run, snapshot } = setup('lms', 2, false, ELIMINATION_JOIN_MS + remainingMs);
+  join('A');
+  join('B');
+  run(JOIN_TICKS);
+  const endsAt = game.now() + remainingMs;
+  assert.partialDeepStrictEqual(snapshot(), { kind: 'playing', number: 1, endsAt });
+});
+
 it('opens a fresh join window when the round pause ends with one ready player', () => {
   const { game, join, run } = setup('lms');
   const a = join('A');
@@ -71,12 +82,70 @@ it('opens a fresh join window when the round pause ends with one ready player', 
   assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { kind: 'playing', number: 2, alive: 2 });
 });
 
+it('admits LMS arrivals before the deadline and opens a fresh window in round two', () => {
+  const { game, join, run, snapshot } = setup('lms');
+  const a = join('A');
+  const b = join('B');
+  run(JOIN_TICKS + LATE_JOIN_TICKS - 1);
+  const early = join('Early');
+  assert.equal(early.alive, true);
+  assert.partialDeepStrictEqual(snapshot(), { kind: 'playing', number: 1, alive: 3 });
+  const late = join('Late');
+  assert.equal(late.alive, false);
+
+  game['kill'](b, a, WEAPON.RIFLE, false);
+  game['kill'](early, a, WEAPON.RIFLE, false);
+  run(1 + Math.round(ELIMINATION_PAUSE_MS / TICK_MS));
+  assert.equal(late.alive, true);
+  run(LATE_JOIN_TICKS - 1);
+  assert.equal(join('Round two early').alive, true);
+  run(1);
+  assert.equal(join('Round two late').alive, false);
+  assert.partialDeepStrictEqual(snapshot(), { kind: 'playing', number: 2, alive: 5 });
+});
+
+it('admits a pending LMS arrival when they confirm inside the playing window', () => {
+  const { game, join, run, snapshot } = setup('lms', 2, true);
+  game.ready(join('A'));
+  game.ready(join('B'));
+  run(JOIN_TICKS);
+  const c = join('C');
+  assert.equal(c.alive, false);
+  run(1);
+  game.ready(c);
+  assert.equal(c.alive, true);
+  assert.equal(c.lastActiveAt, game.now());
+  assert.partialDeepStrictEqual(snapshot(), { kind: 'playing', number: 1, alive: 3 });
+});
+
+it('keeps LMS casualties out across reconnects with rotated tokens', () => {
+  const { game, join, run, snapshot } = setup('lms', 3);
+  const a = join('A');
+  const b = join('B');
+  join('C');
+  run(JOIN_TICKS + 1);
+  const early = join('Early');
+  assert.equal(early.alive, true);
+  for (const casualty of [b, early]) {
+    game['kill'](casualty, a, WEAPON.RIFLE, false);
+    game.leave(casualty.id);
+    const rejoined = join(casualty.name, casualty.token);
+    assert.notEqual(rejoined.token, casualty.token);
+    assert.equal(rejoined.deaths, 1);
+    assert.equal(rejoined.alive, false);
+    game.leave(rejoined.id);
+    assert.equal(join(rejoined.name, rejoined.token).alive, false);
+    assert.equal(join(rejoined.name, casualty.token).alive, false);
+  }
+  assert.partialDeepStrictEqual(snapshot(), { kind: 'playing', number: 1, alive: 2 });
+});
+
 it('keeps LMS casualties and late arrivals out until the next round and ends at the goal', () => {
   const { game, join, run, snapshot, messages } = setup('lms', 3);
   const a = join('A');
   const b = join('B');
   const c = join('C');
-  run(JOIN_TICKS);
+  run(JOIN_TICKS + LATE_JOIN_TICKS + 1);
   const late = join('Late');
   assert.equal(late.alive, false);
   assert.deepEqual(snapshot(), { kind: 'playing', number: 1, endsAt: ELIMINATION_JOIN_MS + ELIMINATION_ROUND_MS, alive: 3, teamsAlive: null });
@@ -100,6 +169,16 @@ it('keeps LMS casualties and late arrivals out until the next round and ends at 
   const match = messages.findLast(m => m.t === 'match')?.match;
   assert.equal(match?.winner, a.id);
   assert.equal(match?.results?.[0].points, ELIMINATION_WIN_ROUNDS);
+});
+
+it('counts a late Gincana arrival on their assigned team', () => {
+  const { game, join, run, snapshot } = setup('gincana', 3);
+  const players = [join('A'), join('B'), join('C')];
+  run(JOIN_TICKS + 1);
+  const late = join('Late');
+  assert.equal(late.alive, true);
+  assert.equal(players.filter(p => p.team === late.team).length, 1);
+  assert.partialDeepStrictEqual(snapshot(), { kind: 'playing', number: 1, alive: 4, teamsAlive: [2, 2] });
 });
 
 it('scores Gincana once when the last opponent is eliminated, even with several winning teammates', () => {
@@ -156,7 +235,7 @@ it('scores a timed-out Gincana round once for the team with more survivors', () 
 });
 
 it('draws an LMS round with two survivors at the deadline and restarts after the pause', () => {
-  const { game, join, run } = setup('lms');
+  const { game, join, run } = setup('lms', 2, false, 300_000);
   const a = join('A');
   const b = join('B');
 
@@ -187,12 +266,13 @@ it('awards the last survivor the round on the timeout tick', () => {
 
 it('kicks an idle survivor but keeps a late arrival waiting for the next round', () => {
   const kicks: number[] = [];
+  const idleKickMs = ELIMINATION_LATE_JOIN_MS + 1000;
   const game = new Game({
     maxPlayers: 8, matchMs: 120_000, podiumMs: 5000, warmupMinPlayers: 3, modes: 'lms',
-    maps: ['forja'], idleKickMs: 1000, onKick: id => kicks.push(id),
+    maps: ['forja'], idleKickMs, onKick: id => kicks.push(id),
   });
   const players = ['A', 'B', 'Idle'].map(name => game.join(name, 0, WEAPON.RIFLE, () => {}));
-  for (let i = 0; i < JOIN_TICKS; i++) game.update();
+  for (let i = 0; i < JOIN_TICKS + LATE_JOIN_TICKS; i++) game.update();
   assert.deepEqual(kicks, []);
   const [a, b, idle] = players;
   const late = game.join('Late', 0, WEAPON.RIFLE, () => {});

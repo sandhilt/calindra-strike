@@ -1,3 +1,4 @@
+import type { CarrapetaSnapshot } from './protocol.ts';
 import {
   BATATA_BOUNTY_POINTS, BATATA_DOUBLE_EVERY_SECONDS, BATATA_DURATION_SECONDS,
   BATATA_KILL_POINTS, BATATA_MAX_MULTIPLIER, BATATA_WINDOW_END, BATATA_WINDOW_START,
@@ -94,6 +95,6 @@ export function carrapetaKillPoints(frenzy: FrenzyState, holder: number, killer:
 }
 
 /** While somebody holds the objective everybody plays against the holder, so a pair can hurt each other only when one of them is the holder. With nobody holding it, everyone is fair game. */
-export function carrapetaEnemies(state: CarrapetaState, a: number, b: number): boolean {
+export function carrapetaEnemies(state: CarrapetaState | CarrapetaSnapshot, a: number, b: number): boolean {
   return state.kind !== 'held' || a === state.holder || b === state.holder;
 }

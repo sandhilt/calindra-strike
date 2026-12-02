@@ -126,7 +126,7 @@ const SIGNS: Record<StoreBrand, (g: G, christmas?: boolean) => void> = {
     label(g, 'MANIA DE', W / 2, 64, 56, '#ffffff');
     label(g, 'PICANHA', W / 2, 136, 92, '#ffb400');
   },
-  parrilha(g) {
+  panturrilha(g) {
     panel(g, '#3b2416');
     g.strokeStyle = '#d4a24c';
     g.lineWidth = 6;
@@ -137,8 +137,8 @@ const SIGNS: Record<StoreBrand, (g: G, christmas?: boolean) => void> = {
       g.lineTo(120 + i * 54, 220);
       g.stroke();
     }
-    label(g, 'Parrilha', W / 2, 96, 96, '#d4a24c', SERIF, W - 60, 'italic bold');
-    label(g, 'DO SUL · CARNES NA BRASA', W / 2, 166, 26, '#f3e3c3', 'Arial, sans-serif', W - 80, 'bold');
+    label(g, 'Panturrilha', W / 2, 96, 96, '#d4a24c', SERIF, W - 60, 'italic bold');
+    label(g, 'CARNES NA BRASA', W / 2, 166, 26, '#f3e3c3', 'Arial, sans-serif', W - 80, 'bold');
   },
   mequi(g) {
     panel(g, '#da291c');
@@ -166,9 +166,9 @@ const SIGNS: Record<StoreBrand, (g: G, christmas?: boolean) => void> = {
     label(g, 'Outbaque', 285, 104, 92, '#f4e2b8', SERIF, 380, 'italic bold');
     label(g, 'STEAKHOUSE', 285, 186, 34, '#e8c47a', 'Arial, sans-serif', 380, 'bold');
   },
-  madeiro(g) {
+  madeira(g) {
     panel(g, '#121212');
-    label(g, 'MADEIRO', W / 2, 104, 104, '#ffffff', SERIF, W - 50, 'bold');
+    label(g, 'MADEIRA', W / 2, 104, 104, '#ffffff', SERIF, W - 50, 'bold');
     g.fillStyle = '#c4161c';
     g.fillRect(80, 160, W - 160, 6);
     label(g, 'o burger mais gostoso do escritório', W / 2, 200, 24, '#d9d9d9', 'Arial, sans-serif', W - 60, 'italic');
@@ -188,17 +188,17 @@ const SIGNS: Record<StoreBrand, (g: G, christmas?: boolean) => void> = {
     label(g, 'ZORRA', 0, 6, 120, '#111111', 'Didot, "Bodoni MT", ' + SERIF, 340);
     g.restore();
   },
-  cea(g) {
+  siya(g) {
     panel(g, '#0050a0');
-    label(g, 'C&Á', W / 2, 132, 150, '#ffffff', 'Arial Black, Arial, sans-serif', W - 80);
+    label(g, 'S&IYA', W / 2, 132, 150, '#ffffff', 'Arial Black, Arial, sans-serif', W - 80);
   },
   brenner(g) {
     panel(g, '#2b2b2b');
     label(g, 'Brenner', W / 2, 128, 130, '#ffffff', SERIF, W - 80, 'bold');
   },
-  hew(g) {
+  sm(g) {
     panel(g, '#e50010');
-    label(g, 'H&W', W / 2, 132, 150, '#ffffff', 'Brush Script MT, ' + SERIF, W - 80, 'italic bold');
+    label(g, 'S&M', W / 2, 132, 150, '#ffffff', 'Brush Script MT, ' + SERIF, W - 80, 'italic bold');
   },
   'cacau-chou'(g) {
     panel(g, '#4a2513');
@@ -252,9 +252,9 @@ const SIGNS: Record<StoreBrand, (g: G, christmas?: boolean) => void> = {
     g.fill();
     label(g, 'Ray-Bão', W / 2, H / 2 + 4, 104, '#ffffff', 'Brush Script MT, ' + SERIF, 380, 'italic bold');
   },
-  pandorga(g) {
+  pandorgas(g) {
     panel(g, '#ffffff');
-    label(g, 'pandorga', W / 2, 112, 96, '#2b2b2b', SERIF, W - 80, 'bold');
+    label(g, 'pandorgas', W / 2, 112, 96, '#2b2b2b', SERIF, W - 80, 'bold');
     g.fillStyle = '#e77aa6';
     g.beginPath();
     g.arc(W / 2 + 9, 52, 12, 0, Math.PI * 2);
@@ -276,14 +276,14 @@ const SIGNS: Record<StoreBrand, (g: G, christmas?: boolean) => void> = {
     label(g, 'Papel & Cor', W / 2, 104, 76, '#f6efe4', SERIF, W - 60, 'bold');
     label(g, 'PAPELARIA', W / 2, 196, 30, '#f6efe4', 'Arial, sans-serif', W - 120, 'bold');
   },
-  imaginario(g) {
+  lendarium(g) {
     panel(g, '#0f6e78');
-    label(g, 'Imaginário', W / 2, 104, 84, '#ffc93c', 'Arial Black, Arial, sans-serif', W - 60);
+    label(g, 'Lendárium', W / 2, 104, 84, '#ffc93c', 'Arial Black, Arial, sans-serif', W - 60);
     label(g, 'PRESENTES  •  DESIGN', W / 2, 196, 28, '#fdfaf2', 'Arial, sans-serif', W - 120, 'bold');
   },
-  'toc-toque'(g) {
+  'tique-toque'(g) {
     panel(g, '#3a3a3a');
-    label(g, 'Toc & Toque', W / 2, 104, 80, '#f4efe6', SERIF, W - 60, 'bold');
+    label(g, 'Tique & Toque', W / 2, 104, 80, '#f4efe6', SERIF, W - 60, 'bold');
     label(g, 'CASA  •  DECORAÇÃO', W / 2, 196, 28, '#d9773a', 'Arial, sans-serif', W - 120, 'bold');
   },
   essencia(g) {
@@ -298,25 +298,53 @@ const SIGNS: Record<StoreBrand, (g: G, christmas?: boolean) => void> = {
     label(g, 'MINOTAURO', W / 2, 108, 100, '#ffffff', 'Arial Black, Arial, sans-serif', W - 50, 'italic');
     label(g, 'ESPORTES', W / 2, 226, 26, '#ffffff', 'Arial, sans-serif', W - 120, 'bold');
   },
-  'brinco-center'(g) {
-    panel(g, '#ffd400');
-    const text = 'BRINCO';
-    const colors = ['#e4002b', '#1f6fd1', '#2f9e44', '#e4002b', '#1f6fd1', '#2f9e44'];
-    g.font = 'bold 116px Arial Black, Arial, sans-serif';
+  'to-de-brinques'(g) {
+    panel(g, '#fff6d8');
+    // A bubbly toy-shop wordmark: chunky letters in the toy primaries with a star over the first one, a smile under it and a ribbon of bricks.
+    const colors = ['#e4002b', '#1f6fd1', '#f2a900', '#2f9e44', '#e4002b', '#1f6fd1', '#f2a900', '#2f9e44'];
+    const text = 'Brinques';
+    g.font = 'bold 112px Arial Black, Arial, sans-serif';
+    const widths = [...text].map((c) => g.measureText(c).width);
+    const total = widths.reduce((a, b) => a + b, 0);
+    const fit = Math.min(1, (W - 90) / total);
+    g.font = `bold ${Math.floor(112 * fit)}px Arial Black, Arial, sans-serif`;
     g.textAlign = 'left';
     g.textBaseline = 'middle';
-    const widths = [...text].map((c) => g.measureText(c).width);
-    let x = (W - widths.reduce((a, b) => a + b, 0)) / 2;
+    let x = (W - total * fit) / 2;
     [...text].forEach((c, i) => {
+      g.lineWidth = 8;
+      g.strokeStyle = '#ffffff';
+      g.strokeText(c, x, 118);
       g.fillStyle = colors[i];
-      g.fillText(c, x, 100);
-      x += widths[i];
+      g.fillText(c, x, 118);
+      x += widths[i] * fit;
     });
-    label(g, 'CENTER', W / 2, 200, 56, '#161616', 'Arial Black, Arial, sans-serif', W - 160);
+    label(g, 'Tô de', 150, 44, 50, '#1f6fd1', 'Arial Black, Arial, sans-serif', 190, 'italic');
+    g.fillStyle = '#f2a900';
+    g.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const r = k % 2 ? 11 : 24;
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      g.lineTo(272 + Math.cos(a) * r, 40 + Math.sin(a) * r);
+    }
+    g.closePath();
+    g.fill();
+    g.strokeStyle = '#e4002b';
+    g.lineWidth = 9;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.arc(W / 2, 148, 150, 0.28 * Math.PI, 0.72 * Math.PI);
+    g.stroke();
+    for (const [k, c] of ['#e4002b', '#1f6fd1', '#f2a900', '#2f9e44', '#e4002b', '#1f6fd1'].entries()) {
+      g.fillStyle = c;
+      g.fillRect(96 + k * 53, 214, 47, 22);
+      g.fillRect(96 + k * 53 + 14, 208, 8, 6);
+      g.fillRect(96 + k * 53 + 30, 208, 8, 6);
+    }
   },
-  loccitano(g) {
+  lucciano(g) {
     panel(g, '#f2c200');
-    label(g, "L'OCCITANO", W / 2, 100, 80, '#1c3a6b', SERIF, W - 50, 'bold');
+    label(g, "L'UCCIANO", W / 2, 100, 80, '#1c3a6b', SERIF, W - 50, 'bold');
     g.fillStyle = '#1c3a6b';
     g.fillRect(70, 152, W - 140, 4);
     label(g, 'EM PROVENÇA', W / 2, 196, 34, '#1c3a6b', SERIF, W - 120, 'italic');

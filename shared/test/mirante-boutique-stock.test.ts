@@ -8,7 +8,7 @@ const shopping = getMaps().find((m) => m.id === 'shopping');
 if (!shopping) throw new Error('no shopping map');
 
 /** The boutiques whose side walls and tables used to read as bare, checked on the built map. */
-const STOCKED: readonly BoutiqueBrand[] = ['pandorga', 'loccitano', 'pe-leve', 'linha-fina', 'papel-e-cor', 'multishop', 'ipera'];
+const STOCKED: readonly BoutiqueBrand[] = ['pandorgas', 'lucciano', 'pe-leve', 'linha-fina', 'papel-e-cor', 'multishop', 'ipera'];
 /** Table tops and the floor-level plinths sit below this; a wall display's goods sit on boards above it. */
 const TABLE_TOP_UNITS = 40;
 const GOODS_TOP_UNITS = 150;
@@ -29,13 +29,13 @@ const SLACK_UNITS = 0.5;
  * look only: a solid added to a boutique would be something a player can stand on and jump onto a till from.
  */
 const HEAD_SOLIDS: Readonly<Record<string, readonly string[]>> = {
-  pandorga: [
+  pandorgas: [
     'white x -1198..-1128 z -1501..-1467 y 384..434',
     'white x -1199..-1197 z -1532..-1501 y 384..434',
     'white x -1129..-1127 z -1532..-1501 y 384..434',
     'white x -1232..-1184 z -1406..-1366 y 384..420',
   ],
-  loccitano: [
+  lucciano: [
     'desk x 1097..1229 z 1519..1533 y 384..392',
     'white x 1128..1198 z 1467..1501 y 384..434',
     'white x 1197..1199 z 1501..1532 y 384..434',

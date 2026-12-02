@@ -1,3 +1,5 @@
+import { ELIMINATION_LATE_JOIN_MS, ELIMINATION_ROUND_MS } from './constants.ts';
+
 export type EliminationRound = { number: number } & (
   | { kind: 'waiting'; startsAt?: number }
   | { kind: 'playing'; endsAt: number }
@@ -13,6 +15,16 @@ export function canStartEliminationRound(round: EliminationRound, readyCount: nu
   if (readyCount < 2 || round.kind === 'playing') return false;
   if (round.kind === 'pause') return now >= round.nextAt;
   return round.startsAt === undefined || now >= round.startsAt;
+}
+
+// Late arrivals can enter only before the round's entry deadline.
+export function lateJoinOpen(startedAt: number, now: number): boolean {
+  return now - startedAt < ELIMINATION_LATE_JOIN_MS;
+}
+
+// A round cannot outlast the match, so the final round ends with the total clock.
+export function eliminationRoundEnd(now: number, matchEndsAt: number): number {
+  return Math.min(now + ELIMINATION_ROUND_MS, matchEndsAt);
 }
 
 /** Group by player in LMS and by team in Gincana. */

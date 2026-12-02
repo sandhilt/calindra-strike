@@ -1,4 +1,5 @@
-import { BATATA_DOUBLE_EVERY_SECONDS, holdDeadlineMs, magCapacity, WEAPON, type CarrapetaEvent, type CarrapetaSnapshot, type PlayerState, type WeaponDef } from '@calindra-strike/shared';
+import { BATATA_DOUBLE_EVERY_SECONDS, carrapetaEnemies, holdDeadlineMs, magCapacity, WEAPON, type CarrapetaEvent, type CarrapetaSnapshot, type PlayerState, type WeaponDef } from '@calindra-strike/shared';
+import type { BombRole } from './bomb.ts';
 
 export const CARRAPETA_GOLD = '#ffd54f';
 export const CARRAPETA_SYMBOL = '◆';
@@ -13,6 +14,14 @@ export type CarrapetaBanner = keyof typeof CARRAPETA_BANNERS;
 
 export function carrapetaFeed(what: CarrapetaEvent['what'], holder: string): string {
   return what === 'lose' ? `${holder} · avinagrou` : `${holder} · Está tudo azeitado`;
+}
+
+export function carrapetaRole(state: CarrapetaSnapshot | null, viewerId: number): BombRole | null {
+  if (!state) return null;
+  // Asking about the viewer against themselves: the rule is symmetric, so this is whether a player in their position can hurt an ordinary one.
+  return carrapetaEnemies(state, viewerId, viewerId)
+    ? { side: 'attack', label: 'pode matar', goal: 'cada um por si' }
+    : { side: 'defend', label: 'só o portador', goal: 'o time faz a força' };
 }
 
 function secondsLeft(deadline: number, now: number): number {

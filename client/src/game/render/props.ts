@@ -39,6 +39,7 @@ import { plaqueTexture } from './plaque-art.ts';
 import { storeScreenAtlas } from './store-screen-art.ts';
 import { buildRecycleBins, buildSaleEasels, buildSaleRibbons } from './mall-scenery.ts';
 import { buildTwinkleLights } from './twinkle-lights.ts';
+import { buildToyTrains } from './toy-train.ts';
 import { canvasTexture } from './textures.ts';
 
 type PropOf<K extends PropKind> = Extract<MapProp, { kind: K }>;
@@ -897,6 +898,7 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   ceilingFan: buildCeilingFans,
   twinkleLights: buildTwinkleLights,
   mannequin: buildMannequins,
+  toyTrain: (items, { profile }) => buildToyTrains(items, profile, softBlob),
   staff: buildStaff,
   santa(items, { statics }) {
     for (const item of items) addSanta(statics, item);
@@ -919,8 +921,7 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   adScreen: buildAdScreens,
   storeScreen: buildStoreScreens,
   saleEasel(items, { statics }) {
-    const object = buildSaleEasels(items, statics);
-    return object ? { object, update() {}, setQuality() {} } : null;
+    return buildSaleEasels(items, statics);
   },
   saleRibbon: buildSaleRibbons,
   recycleBin(items, { statics }) {

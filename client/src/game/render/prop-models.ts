@@ -19,9 +19,10 @@ const SHOULDER_Y = BASE_UNITS + 56;
 const ARM_TILT = -0.1;
 
 export type ArmSide = 1 | -1;
-type Placed = Pick<Of<'mannequin'>, 'x' | 'y' | 'z' | 'yaw'>;
+type Placed = Pick<Of<'mannequin'>, 'x' | 'y' | 'z' | 'yaw' | 'scale'>;
 
 const scratch = new THREE.Matrix4();
+const scratchScale = new THREE.Vector3();
 const scratchQuat = new THREE.Quaternion();
 const scratchEuler = new THREE.Euler();
 
@@ -31,7 +32,7 @@ const scratchEuler = new THREE.Euler();
  * lifts it out to the side. The left arm is the right one turned half a turn about its own vertical.
  */
 export function armMatrix(out: THREE.Matrix4, m: Placed, side: ArmSide, pose: ArmPose): THREE.Matrix4 {
-  out.makeRotationY(m.yaw).setPosition(m.x, m.y, m.z);
+  out.makeRotationY(m.yaw).scale(scratchScale.setScalar(m.scale ?? 1)).setPosition(m.x, m.y, m.z);
   out.multiply(scratch.makeTranslation(side * SHOULDER_X, SHOULDER_Y, 0));
   scratchEuler.set(pose.pitch, 0, side * pose.roll, 'ZXY');
   out.multiply(scratch.makeRotationFromQuaternion(scratchQuat.setFromEuler(scratchEuler)));
@@ -63,16 +64,16 @@ function addMannequinArms(parts: Parts, m: Placed, top: number, pose: ArmPose): 
  * A shop mannequin cut like the player's `Avatar` (legs 0 to 32, torso 32 to 58, head 58 to 72) in matte white,
  * dressed in the colours of its shop, standing on a round base. One pose: arms hanging a little apart.
  */
-export function addMannequin(parts: Parts, m: Pick<Of<'mannequin'>, 'x' | 'y' | 'z' | 'yaw' | 'outfit'>): void {
+export function addMannequin(parts: Parts, m: Pick<Of<'mannequin'>, 'x' | 'y' | 'z' | 'yaw' | 'outfit' | 'scale'>): void {
   addMannequinBody(parts, m);
   addMannequinArms(parts, m, m.outfit.top, ARM_REST);
 }
 
 /** The mannequin without its arms, for figures whose arms are drawn apart so they can move (staff). */
-export function addMannequinBody(parts: Parts, m: Pick<Of<'mannequin'>, 'x' | 'y' | 'z' | 'yaw' | 'outfit'>): void {
+export function addMannequinBody(parts: Parts, m: Pick<Of<'mannequin'>, 'x' | 'y' | 'z' | 'yaw' | 'outfit' | 'scale'>): void {
   const { top, legs, trim, dress } = m.outfit;
   const y = BASE_UNITS;
-  parts.at(m.x, m.y, m.z, m.yaw);
+  parts.at(m.x, m.y, m.z, m.yaw, m.scale);
   parts.cylinder(15, 16, BASE_UNITS, 14, DARK, { x: 0, y: BASE_UNITS / 2, z: 0 });
   if (dress) {
     for (const side of [-5.5, 5.5]) parts.box(7, 14, 8, SKIN, { x: side, y: y + 7, z: 0 });

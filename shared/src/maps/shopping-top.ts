@@ -81,7 +81,7 @@ const MIRROR_BOTTOM_UNITS = 16;
 const MIRROR_HEIGHT_UNITS = 160;
 
 function lounge(b: MapBuilder): void {
-  for (const [x, z, brand] of [[-1120, -1010, 'zarra'], [-340, -1090, 'cea']] as const) {
+  for (const [x, z, brand] of [[-1120, -1010, 'zarra'], [-340, -1090, 'siya']] as const) {
     board(b, x, z, 168, brand);
   }
   sofa(b, 504, -1060, 1);
@@ -101,9 +101,9 @@ function lounge(b: MapBuilder): void {
 /** Short ad panels interrupt standing sightlines, with low planters between them. */
 function cover(b: MapBuilder): void {
   const boards: readonly (readonly [number, number, StoreBrand])[] = [
-    [-1080, -822, 'burguer-rei'], [-576, -780, 'hew'],
-    [-304, -974, 'cea'], [430, -800, 'brenner'], [304, -990, 'americas'],
-    [680, -980, 'mequi'], [1080, -832, 'parrilha'],
+    [-1080, -822, 'burguer-rei'], [-576, -780, 'sm'],
+    [-304, -974, 'siya'], [430, -800, 'brenner'], [304, -990, 'americas'],
+    [680, -980, 'mequi'], [1080, -832, 'panturrilha'],
   ];
   for (const [x, z, brand] of boards) board(b, x, z, 108, brand);
   for (const [x, z] of [[-1000, -704], [-320, -704], [320, -704], [1000, -704]] as const) {

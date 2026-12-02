@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as THREE from 'three';
+import { QUALITY } from '../src/game/render/quality.ts';
+import {
+  buildToyTrains, trainHornAt, trainLoopUnits, trainPose, trainPuffAt,
+  TRAIN_ENGINE_OFFSET_UNITS, TRAIN_SPEED_UNITS_PER_SECOND, type ToyTrain,
+} from '../src/game/render/toy-train.ts';
+
+const train: ToyTrain = { kind: 'toyTrain', x: 10, y: 100, z: 20, yaw: 0, halfX: 40, halfZ: 21 };
+
+function pose(atMs: number, offset = TRAIN_ENGINE_OFFSET_UNITS) {
+  const out = { x: 0, y: 0, z: 0, yaw: 0 };
+  trainPose(out, train, atMs, offset);
+  return out;
+}
+
+test('the train rests on the near straight and completes a tangent-continuous loop', () => {
+  assert.deepEqual([19, -3, -23].map((offset) => pose(0, offset).x), [29, 7, -13]);
+  assert.equal(pose(0).z, 41);
+  const periodMs = trainLoopUnits(train) * 1000 / TRAIN_SPEED_UNITS_PER_SECOND;
+  const stepMs = 0.5;
+  for (const offset of [19, -3, -23]) {
+    for (let t = -1000; t < periodMs; t += stepMs) {
+      const a = pose(t, offset);
+      const b = pose(t + stepMs, offset);
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const expected = TRAIN_SPEED_UNITS_PER_SECOND * stepMs / 1000;
+      assert.ok(Math.abs(dx - expected * Math.cos(a.yaw)) < 0.00003);
+      assert.ok(Math.abs(dz + expected * Math.sin(a.yaw)) < 0.00003);
+      const repeat = pose(t + periodMs, offset);
+      assert.ok(Math.hypot(a.x - repeat.x, a.z - repeat.z) < 1e-8);
+    }
+  }
+});
+
+test('puff and horn times are deterministic and have bounded gaps', () => {
+  for (const [schedule, minMs, maxMs] of [
+    [trainPuffAt, 6000, 12000], [trainHornAt, 25000, 45000],
+  ] as const) {
+    let eventCount = 0;
+    const startMs = 1_790_000_000_000;
+    let last = schedule(startMs);
+    for (let now = startMs; now < startMs + 600000; now += 100) {
+      const at = schedule(now);
+      assert.equal(at, schedule(now));
+      assert.equal(at, schedule(at));
+      assert.ok(at <= now && now - at <= maxMs);
+      if (at === last) continue;
+      assert.ok(at - last >= minMs && at - last <= maxMs);
+      last = at;
+      eventCount++;
+    }
+    assert.ok(eventCount >= 12);
+  }
+});
+
+test('only high updates car matrices and creates puffs, including after a tier change', () => {
+  let textureCount = 0;
+  const view = buildToyTrains([train], QUALITY.performance, () => {
+    textureCount++;
+    return new THREE.Texture();
+  });
+  assert.ok(view);
+  const [rest, moving] = view.object.children;
+  const wagons = moving.children[1];
+  assert.ok(wagons instanceof THREE.InstancedMesh);
+  const initialVersion = wagons.instanceMatrix.version;
+  view.update(0, 100);
+  assert.equal(wagons.instanceMatrix.version, initialVersion);
+  assert.equal(textureCount, 0);
+  assert.ok(rest.visible && !moving.visible);
+
+  view.setQuality(QUALITY.high);
+  view.update(0, 200);
+  assert.ok(moving.visible && !rest.visible);
+  assert.ok(wagons.instanceMatrix.version > initialVersion);
+  assert.equal(textureCount, 1);
+
+  view.setQuality(QUALITY.low);
+  const stoppedVersion = wagons.instanceMatrix.version;
+  view.update(0, 300);
+  assert.equal(wagons.instanceMatrix.version, stoppedVersion);
+  assert.ok(rest.visible && !moving.visible);
+  assert.equal(view.object.children.length, 2);
+});

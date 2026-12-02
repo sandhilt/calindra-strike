@@ -2,16 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getMaps } from '../src/index.ts';
 
-const SHOP_LAMP_COLOR = '#ffe9bd';
+/** The warm lamp colours: the shops' and the food court's. The accent lights (fountain, supply stand) are not lamps. */
+const LAMP_COLORS: readonly string[] = ['#ffe9bd', '#ffd9a0'];
 const BAR_Z_TOLERANCE_UNITS = 3;
 const BAR_Y_TOLERANCE_UNITS = 1;
 
 for (const map of getMaps().filter((candidate) => candidate.id.startsWith('shopping'))) {
-  test(`${map.id}: every shop lamp halo hangs on a lamp bar`, () => {
+  test(`${map.id}: every shop and food court lamp halo hangs on a lamp bar`, () => {
     const bars = map.boxes.filter((box) => box.mat === 'lamp');
     const floating = map.lights.filter(
       (light) =>
-        light.color === SHOP_LAMP_COLOR &&
+        LAMP_COLORS.includes(light.color) &&
         !bars.some(
           (bar) =>
             light.x >= bar.min.x &&

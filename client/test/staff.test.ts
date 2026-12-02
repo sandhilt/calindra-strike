@@ -9,7 +9,7 @@ import { staffOutfit, type MapProp } from '@calindra-strike/shared';
 type Staff = Extract<MapProp, { kind: 'staff' }>;
 
 const cook: Staff = { kind: 'staff', x: 40, y: 28, z: -20, yaw: Math.PI, role: 'cook', uniform: 'kfg' };
-const cashier: Staff = { kind: 'staff', x: -60, y: 0, z: 18, yaw: Math.PI, role: 'cashier', uniform: 'pandorga' };
+const cashier: Staff = { kind: 'staff', x: -60, y: 0, z: 18, yaw: Math.PI, role: 'cashier', uniform: 'pandorgas' };
 
 function asMannequin(s: Staff): MapProp {
   return { kind: 'mannequin', x: s.x, y: s.y, z: s.z, yaw: s.yaw, outfit: staffOutfit(s.uniform, s.role) };

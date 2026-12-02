@@ -10,7 +10,7 @@ import type { Box } from '../src/maps/types.ts';
 
 const shopping = buildShopping();
 /** The ground floor stores that sell clothes, each with racks, mannequins and so a mirror on each side wall. */
-const CLOTHING: readonly ShopBrand[] = ['zarra', 'cea', 'brenner', 'hew', 'riachuela'];
+const CLOTHING: readonly ShopBrand[] = ['zarra', 'siya', 'brenner', 'sm', 'riachuela'];
 /** Overlaps thinner than this (units) are faces that merely touch. */
 const SLACK_UNITS = 0.5;
 
@@ -139,7 +139,7 @@ describe('Minotauro, the sports shop of the Mirante', () => {
 });
 
 describe('the design and gift shops in the gap of the Mirante', () => {
-  const gifts = ['imaginario', 'toc-toque'] as const;
+  const gifts = ['lendarium', 'tique-toque'] as const;
   const shops = gifts.flatMap((brand) => shopping.features.flatMap((f) =>
     f.kind === 'landmark' && f.name === `${STORE_BRANDS[brand].name} (Mirante)` ? [{ brand, x: f.x, z: f.z }] : []));
   const SHOP_EDGES = [90, 276, -90, -276] as const;
@@ -180,6 +180,22 @@ describe('the design and gift shops in the gap of the Mirante', () => {
 
   it('keeps the browse spot in the aisle', () => {
     for (const shop of shops) assertBrowseSpotClear(shop.x, shop.z);
+  });
+});
+
+describe('Tô de Brinques, the toy shop of the Mirante', () => {
+  const name = `${STORE_BRANDS['to-de-brinques'].name} (Mirante)`;
+  const landmark = shopping.features.find((f) => f.kind === 'landmark' && f.name === name);
+  assert.ok(landmark && landmark.kind === 'landmark', 'a landmark on the Mirante');
+  const children = shopping.props.flatMap((p) => p.kind === 'mannequin' && p.scale !== undefined ? [p] : []);
+
+  it('stands four child mannequins in the shop, on the Mirante floor, and none anywhere else', () => {
+    assert.equal(children.length, 4);
+    for (const p of children) {
+      assert.ok(p.scale !== undefined && p.scale < 1);
+      assert.equal(p.y, DECK3);
+      assert.ok(Math.abs(p.x - landmark.x) < 160 && Math.abs(p.z - landmark.z) < 300, `child figure at ${p.x}, ${p.z}`);
+    }
   });
 });
 

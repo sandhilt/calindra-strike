@@ -248,7 +248,7 @@ describe('staff uniforms', () => {
     assert.equal(staffOutfit('kfg', 'cook').trim, STAFF_UNIFORMS.kfg.top);
     assert.equal(staffOutfit('mania-picanha', 'cook').trim, STAFF_UNIFORMS['mania-picanha'].trim);
     assert.deepEqual(staffOutfit('kfg', 'server'), STAFF_UNIFORMS.kfg);
-    assert.deepEqual(staffOutfit('pandorga', 'cashier'), STAFF_UNIFORMS.pandorga);
+    assert.deepEqual(staffOutfit('pandorgas', 'cashier'), STAFF_UNIFORMS.pandorgas);
   });
 
   it('puts pharmacists in a white lab coat, stockers in work denim and every cleaner in the mall uniform', () => {

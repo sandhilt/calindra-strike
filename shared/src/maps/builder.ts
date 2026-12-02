@@ -140,6 +140,7 @@ export class MapBuilder {
       case 'speaker':
       case 'santa':
       case 'snowman':
+      case 'toyTrain':
       case 'mannequin':
       case 'staff':
       case 'clothesRack':

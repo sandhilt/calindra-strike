@@ -5,6 +5,8 @@ import {
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { drawBlackFridayRibbon } from '../laptop/draw.ts';
+import { drawEaselFace, drawEaselRibbon, EASEL_FACE_PX, EASEL_RIBBON_PX } from './easel-art.ts';
+import { signCanvas } from './store-signs.ts';
 import type { Parts } from './prop-parts.ts';
 import type { PropGroup } from './props.ts';
 import { canvasTexture } from './textures.ts';
@@ -14,6 +16,10 @@ type Ribbon = Extract<MapProp, { kind: 'saleRibbon' }>;
 type Bin = Extract<MapProp, { kind: 'recycleBin' }>;
 
 const EASEL_PANEL_HEIGHT = 40;
+const EASEL_PRINT_WIDTH_UNITS = 28;
+const EASEL_PRINT_HEIGHT_UNITS = 32;
+const EASEL_RIBBON_HEIGHT_UNITS = EASEL_PRINT_HEIGHT_UNITS * EASEL_RIBBON_PX / EASEL_FACE_PX;
+const EASEL_RIBBON_LIFT_UNITS = 0.08;
 const EASEL_FRAME = 0x242126;
 const BIN_WOOD = 0x97643c;
 const BIN_STEEL = 0xb8c0c7;
@@ -37,43 +43,52 @@ function atlasRow(plane: THREE.PlaneGeometry, row: number, rows: number): void {
   for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (row + 1 - (0.02 + 0.96 * uv.getY(i))) / rows);
 }
 
-export function buildSaleEasels(items: readonly Easel[], statics: Parts): THREE.Mesh | null {
+export function buildSaleEasels(items: readonly Easel[], statics: Parts): PropGroup | null {
   if (!items.length) return null;
-  const percents = [...new Set(items.map(({ percent }) => percent))];
-  const texture = canvasTexture(128, (ctx) => {
-    percents.forEach((percent, row) => {
+  const brands = [...new Map(items.map(({ brand, percent }) => [brand, percent]))];
+  const texture = canvasTexture(EASEL_FACE_PX, (ctx) => {
+    brands.forEach(([brand, percent], row) => {
       ctx.save();
-      ctx.translate(0, row * 128);
-      ctx.fillStyle = '#8d1225';
-      ctx.fillRect(0, 0, 128, 128);
-      label(ctx, 'PROMOÇÃO', 37, 17, '#fff3db');
-      label(ctx, `-${percent}%`, 92, 43, '#ffffff');
+      ctx.translate(0, row * EASEL_FACE_PX);
+      drawEaselFace(ctx, brand, percent, signCanvas(brand));
       ctx.restore();
     });
-  }, false, 128, 128 * percents.length);
+  }, false, EASEL_FACE_PX, EASEL_FACE_PX * brands.length);
+  const ribbon = canvasTexture(EASEL_FACE_PX, drawEaselRibbon, false, EASEL_FACE_PX, EASEL_RIBBON_PX);
 
   const planes: THREE.PlaneGeometry[] = [];
+  const instances: SaleRibbonInstance[] = [];
   const halfSpread = SALE_EASEL_DEPTH_UNITS / 2 - 1;
   const angle = Math.asin(halfSpread / EASEL_PANEL_HEIGHT);
   const middleY = Math.cos(angle) * EASEL_PANEL_HEIGHT / 2 + Math.sin(angle);
-  for (const { x, y, z, yaw, percent } of items) {
+  const ribbonOffset = new THREE.Matrix4().makeTranslation(
+    0, (EASEL_PRINT_HEIGHT_UNITS - EASEL_RIBBON_HEIGHT_UNITS) / 2, EASEL_RIBBON_LIFT_UNITS,
+  );
+  const ribbonScale = new THREE.Matrix4().makeScale(EASEL_PRINT_WIDTH_UNITS, EASEL_RIBBON_HEIGHT_UNITS, 1);
+  for (const { x, y, z, yaw, brand } of items) {
     statics.at(x, y, z, yaw);
+    const world = new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z);
+    const row = brands.findIndex(([key]) => key === brand);
     for (const side of [-1, 1]) {
       const tilt = -side * angle;
       const middleZ = side * halfSpread / 2;
       statics.box(SALE_EASEL_WIDTH_UNITS, EASEL_PANEL_HEIGHT, 2, EASEL_FRAME,
         { x: 0, y: middleY, z: middleZ, rot: [tilt, 0, 0] });
-      const plane = new THREE.PlaneGeometry(28, 32);
-      atlasRow(plane, percents.indexOf(percent), percents.length);
-      if (side < 0) plane.rotateY(Math.PI);
-      plane.rotateX(tilt);
-      plane.translate(0, middleY, middleZ + side * 1.1);
-      plane.rotateY(yaw);
-      plane.translate(x, y, z);
+      const face = new THREE.Matrix4().makeRotationX(tilt)
+        .multiply(new THREE.Matrix4().makeRotationY(side < 0 ? Math.PI : 0))
+        .setPosition(0, middleY, middleZ + side * 1.1)
+        .premultiply(world);
+      const plane = new THREE.PlaneGeometry(EASEL_PRINT_WIDTH_UNITS, EASEL_PRINT_HEIGHT_UNITS);
+      atlasRow(plane, row, brands.length);
+      plane.applyMatrix4(face);
       planes.push(plane);
+      instances.push({ brand, matrix: face.multiply(ribbonOffset).multiply(ribbonScale) });
     }
   }
-  return printedMesh(planes, texture);
+  const overlay = saleRibbonBatch('sale-easel-ribbons', instances, ribbon);
+  const object = new THREE.Group();
+  object.add(printedMesh(planes, texture), overlay.object);
+  return { ...overlay, object };
 }
 
 export function buildRecycleBins(items: readonly Bin[], statics: Parts): THREE.Mesh | null {
@@ -130,12 +145,23 @@ export function buildRecycleBins(items: readonly Bin[], statics: Parts): THREE.M
 export function buildSaleRibbons(items: readonly Ribbon[]): PropGroup | null {
   if (!items.length) return null;
   const texture = canvasTexture(512, (ctx) => drawBlackFridayRibbon(ctx, 512, 64, 0, 'storefront'), false, 512, 64);
+  const instances = items.map(({ x, y, z, yaw, width, height, brand }) => ({
+    brand,
+    matrix: new THREE.Matrix4().makeRotationY(Math.PI + yaw).scale(new THREE.Vector3(width, height, 1)).setPosition(x, y, z),
+  }));
+  return saleRibbonBatch('sale-ribbons', instances, texture);
+}
+
+interface SaleRibbonInstance {
+  brand: Ribbon['brand'];
+  matrix: THREE.Matrix4;
+}
+
+function saleRibbonBatch(name: string, instances: readonly SaleRibbonInstance[], texture: THREE.CanvasTexture): PropGroup {
   const material = new THREE.MeshBasicMaterial({ map: texture });
-  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), material, items.length);
-  mesh.name = 'sale-ribbons';
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), material, instances.length);
+  mesh.name = name;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  const matrices = items.map(({ x, y, z, yaw, width, height }) =>
-    new THREE.Matrix4().makeRotationY(Math.PI + yaw).scale(new THREE.Vector3(width, height, 1)).setPosition(x, y, z));
   let lastSlot = NaN;
   const update = (_dt: number, serverTick: number) => {
     const serverMs = serverTick * TICK_MS;
@@ -143,8 +169,8 @@ export function buildSaleRibbons(items: readonly Ribbon[]): PropGroup | null {
     if (slot === lastSlot) return;
     lastSlot = slot;
     mesh.count = 0;
-    for (let i = 0; i < items.length; i++) {
-      if (saleOn(items[i].brand, serverMs)) mesh.setMatrixAt(mesh.count++, matrices[i]);
+    for (const { brand, matrix } of instances) {
+      if (saleOn(brand, serverMs)) mesh.setMatrixAt(mesh.count++, matrix);
     }
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();

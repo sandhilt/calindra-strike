@@ -3,6 +3,7 @@ import { type ActionId, type Bindings, actionBindingLabel } from '../game/bindin
 import { BLACK_FRIDAY_PITCH, type BombRole, type CarryNotice } from '../game/bomb.ts';
 import { CARRAPETA_BANNERS, CARRAPETA_SYMBOL, type CarrapetaBanner } from '../game/carrapeta.ts';
 import type { FlagAlert } from '../game/flags.ts';
+import { FRIENDLY_FIRE_HINT, FRIENDLY_FIRE_LABEL } from '../game/friendly-fire.ts';
 import { dropEventBanner, emptyEventSlot, finishEventBanner, offerEventBanner, type EventBannerSlot, type EventSkin } from '../game/event-banner.ts';
 import type { LeadBanner } from '../game/lead-banner.ts';
 import type { LunchRow } from '../game/lunch.ts';
@@ -87,9 +88,21 @@ export class Hud {
   readonly root = h('div', { class: 'hud' });
   private readonly timerT = h('div', { class: 't', text: '--:--' });
   private readonly timerS = h('div', { class: 's', text: '' });
-  private readonly roundTimer = h('div', { class: 'round-timer', hidden: true });
+  private readonly roundTimer = h('div', { class: 'round-timer' });
   private roundSeconds: number | null = null;
-  private readonly timer = h('div', { class: 'timer glass' }, [this.timerT, this.roundTimer, this.timerS]);
+  private readonly timer = h('div', { class: 'timer glass' }, [
+    h('div', { class: 'clocks' }, [
+      h('div', { class: 'round-clock' }, [
+        h('div', { class: 'clock-label', text: 'rodada' }),
+        this.roundTimer,
+      ]),
+      h('div', {}, [
+        h('div', { class: 'clock-label', text: 'total' }),
+        this.timerT,
+      ]),
+    ]),
+    this.timerS,
+  ]);
   private readonly leadersLeft = h('div', { style: 'display:flex;gap:8px' });
   private readonly leadersRight = h('div', { style: 'display:flex;gap:8px' });
   private readonly flagStatus = h('div', { class: 'flag-status glass hidden' });
@@ -166,6 +179,11 @@ export class Hud {
     </svg>`),
   ]);
   private readonly teamBadge = h('div', { class: 'team-badge hidden' });
+  private readonly friendlyFireBadge = h('div', {
+    class: 'friendly-fire-badge glass hidden',
+    role: 'status',
+    title: FRIENDLY_FIRE_HINT,
+  }, [svg(ICONS.target), h('b', { text: FRIENDLY_FIRE_LABEL })]);
   /** Spectator controls call back here; the game decides what each action does. */
   onSpectate: (action: SpectatorAction) => void = () => {};
   private readonly watchName = h('b', { class: 'watch-name' });
@@ -274,7 +292,7 @@ export class Hud {
       this.bombActivity,
       this.defuseCanvas,
       this.staminaBar,
-      h('div', { class: 'vitals' }, [this.teamBadge, this.hp, this.armor, this.stanceChip]),
+      h('div', { class: 'vitals' }, [this.teamBadge, this.friendlyFireBadge, this.hp, this.armor, this.stanceChip]),
       h('div', { class: 'ammo' }, [this.reloadBar, h('div', { class: 'main glass' }, [this.wBox, this.ammoCount]), this.slotsEl]),
       this.ch,
       this.hitm,
@@ -301,9 +319,9 @@ export class Hud {
   setRoundTimer(seconds: number | null): void {
     if (seconds === this.roundSeconds) return;
     this.roundSeconds = seconds;
-    this.roundTimer.hidden = seconds === null;
+    this.timer.classList.toggle('dual', seconds !== null);
     if (seconds === null) return;
-    this.roundTimer.textContent = `rodada ${formatCountdown(seconds)}`;
+    this.roundTimer.textContent = formatCountdown(seconds);
     this.roundTimer.classList.toggle('urgent', seconds <= 10);
   }
 
@@ -422,6 +440,12 @@ export class Hud {
       if (team < 0) return;
       this.teamBadge.textContent = TEAMS[team].name;
       this.teamBadge.style.setProperty('--team', TEAMS[team].color);
+    });
+  }
+
+  setFriendlyFire(on: boolean): void {
+    this.set('friendlyFire', String(on), () => {
+      this.friendlyFireBadge.classList.toggle('hidden', !on);
     });
   }
 

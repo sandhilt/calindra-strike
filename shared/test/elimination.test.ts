@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { canStartEliminationRound, eliminationOutcome, eliminationTimeoutOutcome } from '../src/elimination.ts';
+import { ELIMINATION_LATE_JOIN_MS, ELIMINATION_ROUND_MS, TICK_MS } from '../src/constants.ts';
+import { canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, lateJoinOpen } from '../src/elimination.ts';
+
+it('closes late entry exactly at the deadline', () => {
+  const startedAt = 30_000;
+  assert.equal(lateJoinOpen(startedAt, startedAt), true);
+  assert.equal(lateJoinOpen(startedAt, startedAt + ELIMINATION_LATE_JOIN_MS - TICK_MS), true);
+  assert.equal(lateJoinOpen(startedAt, startedAt + ELIMINATION_LATE_JOIN_MS), false);
+});
+
+it('caps the round deadline at the match end', () => {
+  const now = 60_000;
+  assert.equal(eliminationRoundEnd(now, now + ELIMINATION_ROUND_MS + 1), now + ELIMINATION_ROUND_MS);
+  assert.equal(eliminationRoundEnd(now, now + 40_000), now + 40_000);
+  assert.equal(eliminationRoundEnd(now, now - 1), now - 1);
+});
 
 it('requires two ready players and an elapsed join deadline', () => {
   const waiting = { kind: 'waiting', number: 0, startsAt: 30_000 } as const;

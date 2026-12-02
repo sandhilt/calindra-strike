@@ -63,9 +63,12 @@ test('each storefront ribbon has backing at its own shop, clear of the sign and 
 
 test('easels keep the authored discounts and mirror across clear storefront walkways', () => {
   const easels = shopping.props.filter((prop) => prop.kind === 'saleEasel');
-  assert.deepEqual(easels.map(({ percent }) => percent).sort(), Object.values(SALE_EASELS).sort());
+  assert.deepEqual(Object.fromEntries(easels.map(({ brand, percent }) => [brand, percent])), SALE_EASELS);
+  assert.equal(easels.length, Object.keys(SALE_EASELS).length);
+  const ribbons = shopping.props.filter((prop) => prop.kind === 'saleRibbon');
   const world = new CollisionWorld(shopping);
-  for (const { x, y, z, yaw, percent } of easels) {
+  for (const { x, y, z, yaw, brand, percent } of easels) {
+    assert.ok(ribbons.some((ribbon) => ribbon.brand === brand && Math.sign(ribbon.z) === Math.sign(z)), brand);
     const width = SALE_EASEL_WIDTH_UNITS / 2;
     const depth = SALE_EASEL_DEPTH_UNITS / 2;
     assert.equal(world.groundBelow(x, y + 1, z, 1), y);

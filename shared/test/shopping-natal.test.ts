@@ -316,14 +316,15 @@ describe('Shopping Sul Rio: Natal', () => {
 
 it('hangs mirrored swags on all three floors, under the canopy and at the ground-floor fascias', () => {
   const strands = natal.props.filter((p) => p.kind === 'twinkleLights');
-  assert.equal(strands.length, 26);
-  assert.equal(strands.reduce((total, strand) => total + strand.bulbs, 0), 182);
+  assert.equal(strands.length, 50);
+  assert.equal(strands.reduce((total, strand) => total + strand.bulbs, 0), 318);
   assert.ok(getMaps().filter(({ id }) => id !== natal.id).every((map) => map.props.every(({ kind }) => kind !== 'twinkleLights')));
   for (const y of [DECK - 18, DECK + 64, DECK3 + 64]) {
     assert.equal(strands.filter((p) => p.y === y && Math.abs(p.z) === -GALLERY_Z - 4).length, 4);
   }
   assert.equal(strands.filter((p) => p.y === CANOPY_BOTTOM - 3).length, 6);
-  assert.equal(strands.filter((p) => Math.abs(p.z) === -FACADE_Z - 12).length, 8);
+  // Four strands per ground-floor shop sign (two long ones beside it, two short ones lower), four signs a half.
+  assert.equal(strands.filter((p) => Math.abs(p.z) === -FACADE_Z - 12).length, 32);
   for (const strand of strands) {
     const twin = strands.find((p) => p.x === -strand.x && p.z === -strand.z && p.y === strand.y);
     assert.deepEqual(twin, { ...strand, x: -strand.x, z: -strand.z, x2: -strand.x2, z2: -strand.z2 });

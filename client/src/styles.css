@@ -689,7 +689,19 @@ input:focus-visible {
   min-width: 112px;
 }
 
-.timer .t {
+.timer .clocks {
+  display: flex;
+  gap: 16px;
+  text-align: center;
+}
+
+.timer:not(.dual) .round-clock,
+.timer:not(.dual) .clock-label {
+  display: none;
+}
+
+.timer .t,
+.timer .round-timer {
   font-family: var(--mono);
   font-size: 26px;
   font-weight: 500;
@@ -697,26 +709,20 @@ input:focus-visible {
   letter-spacing: -0.02em;
 }
 
-.timer .round-timer {
-  color: var(--muted);
-  font: 12px var(--mono);
-  margin-top: 4px;
-}
-
-.timer .round-timer.urgent {
-  color: var(--danger);
-}
-
+.timer .clock-label,
 .timer .s {
   font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
-  margin-top: 4px;
 }
 
-.timer.urgent .t {
+.timer .clock-label { margin-bottom: 4px; }
+.timer .s { margin-top: 4px; }
+
+.timer.urgent .t,
+.timer .round-timer.urgent {
   color: var(--danger);
   animation: pulse 0.8s ease-in-out infinite;
 }
@@ -989,8 +995,14 @@ input:focus-visible {
 
 /* A narrow window keeps the icon and drops its name, so the chip never reaches the ammo readout. */
 @media (max-width: 720px) {
+  .timer.dual { padding-inline: 8px; }
+  .timer.dual .clocks { gap: 8px; }
+  .timer.dual .t,
+  .timer.dual .round-timer { font-size: 22px; }
   .vital.stance { min-width: 0; padding: 8px; }
   .vital.stance .stance-name { display: none; }
+  .vitals .friendly-fire-badge { padding: 0 6px; }
+  .friendly-fire-badge b { max-width: 6ch; text-align: center; }
 }
 
 @keyframes stance-pop {
@@ -2346,6 +2358,24 @@ input:focus-visible {
   color: #101010;
   background: var(--team);
 }
+
+.friendly-fire-badge {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 16px;
+  color: #fff;
+  background: rgba(120, 12, 6, 0.86);
+  border: 2px solid #ff6b5b;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 800;
+  font-size: 12px;
+}
+
+.friendly-fire-badge svg { width: 16px; height: 16px; }
 
 .scoreboard tr.team-row td {
   padding-top: 16px;

@@ -488,7 +488,7 @@ const GRILL_SPECS = {
       }
     },
   },
-  parrilha: {
+  panturrilha: {
     accent: 0x5a3a22,
     extras(r: Room) {
       brickGrill(r, -22, 112);
@@ -524,7 +524,7 @@ const GRILL_SPECS = {
       for (const dx of [-4, 0, 4]) r.box(17 + dx, 64, 2, 9, 4, 34, 'wood', 0xae492d);
     },
   },
-  madeiro: {
+  madeira: {
     accent: 0x1b1b1b,
     extras(r: Room) {
       woodOven(r, -24);
@@ -557,9 +557,9 @@ const KITCHENS: Record<FoodBrand, Kitchen> = {
   mequi: { kind: 'fast', spec: FAST_SPECS.mequi },
   bobis: { kind: 'fast', spec: FAST_SPECS.bobis },
   'mania-picanha': { kind: 'grill', spec: GRILL_SPECS['mania-picanha'] },
-  parrilha: { kind: 'grill', spec: GRILL_SPECS.parrilha },
+  panturrilha: { kind: 'grill', spec: GRILL_SPECS.panturrilha },
   outbaque: { kind: 'grill', spec: GRILL_SPECS.outbaque },
-  madeiro: { kind: 'grill', spec: GRILL_SPECS.madeiro },
+  madeira: { kind: 'grill', spec: GRILL_SPECS.madeira },
 };
 
 /**

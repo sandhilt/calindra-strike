@@ -98,9 +98,9 @@ const CREW_Z = 24;
 /** Who works beside the cashier: a role that suits the store, so each counter reads as that shop's crew. */
 const TILL_MATE: Readonly<Record<ShopBrand, StaffRole>> = {
   zarra: 'seller',
-  cea: 'seller',
+  siya: 'seller',
   brenner: 'stocker',
-  hew: 'seller',
+  sm: 'seller',
   'cacau-chou': 'seller',
   americas: 'stocker',
   riachuela: 'cleaner',
@@ -176,7 +176,7 @@ function zarra(r: Room): void {
   clothingDisplay(r, MONO, 0x972a3d);
 }
 
-function cea(r: Room): void {
+function siya(r: Room): void {
   shell(r, { floor: 'white', floorTint: 0x4f78b8, wall: 0xdbe7f7, trim: 0x0050a0 });
   r.box(0, 3, 240, 2, 70, 90, 'white', 0x0050a0);
   counter(r, 0x0050a0, 0xf5f5f5);
@@ -207,7 +207,7 @@ function brenner(r: Room): void {
   clothingDisplay(r, [0x6e2a22, 0x2b2b2b, 0x9b684a, 0xe6e6e6], 0x6e2a22);
 }
 
-function hew(r: Room): void {
+function sm(r: Room): void {
   shell(r, { floor: 'tile', floorTint: 0xf0eeea, wall: 0xf4f0ea, trim: 0xe50010 });
   r.box(0, 3, 300, 2, 90, 76, 'white', 0xe50010);
   counter(r, 0xe50010, 0xf5f5f5);
@@ -636,9 +636,9 @@ function paguePouco(r: Room): void {
 
 const STORES: Record<ShopBrand, (r: Room) => void> = {
   zarra,
-  cea,
+  siya,
   brenner,
-  hew,
+  sm,
   'cacau-chou': cacauChou,
   americas,
   riachuela,
@@ -650,9 +650,9 @@ const STORES: Record<ShopBrand, (r: Room) => void> = {
 /** The colour of each store's window displays and counters. */
 const ACCENT: Record<ShopBrand, Hex> = {
   zarra: 0x151515,
-  cea: 0x0050a0,
+  siya: 0x0050a0,
   brenner: 0x6e2a22,
-  hew: 0xe50010,
+  sm: 0xe50010,
   'cacau-chou': 0x6a3a1c,
   americas: 0xe60014,
   riachuela: 0x1c2a5a,
@@ -669,7 +669,7 @@ export function storeAccent(brand: ShopBrand): Hex {
 const WINDOW_DISPLAY_DEPTH = 142;
 const WINDOW_DISPLAY_X = 150;
 const WINDOW_DISPLAY_HEIGHT = 56;
-const CLOTHING = new Set<ShopBrand>(['zarra', 'cea', 'brenner', 'hew', 'riachuela']);
+const CLOTHING = new Set<ShopBrand>(['zarra', 'siya', 'brenner', 'sm', 'riachuela']);
 
 /** Full-length mirrors hang on both side walls of a clothing store, in the strip between the back wall and its first rack. */
 const SIDE_MIRROR_X = STORE_HALF_WIDTH - 3.5;

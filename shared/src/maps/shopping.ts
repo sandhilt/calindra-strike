@@ -2,6 +2,7 @@ import { RECYCLE_BIN_DEPTH_UNITS, saleEasel, saleRibbon, trayStation, TRAY_COUNT
 import { brandMat, STORE_BRANDS, type FoodBrand, type ShopBrand } from './brands.ts';
 import { MapBuilder } from './builder.ts';
 import { coverShopping } from './shopping-cover.ts';
+import { shoppingOffices } from './shopping-offices.ts';
 import { Room } from './room.ts';
 import { buildKitchen, counterTint, KITCHEN_DEPTH, KITCHEN_FLOOR, KITCHEN_HEIGHT, KITCHEN_WIDTH } from './shopping-kitchens.ts';
 import { CANOPY_BOTTOM, DECK, DECK3, DROP_HEIGHT, FACADE_Z, FOOD_CEILING, GALLERY_Z, RAIL, ROOF, ROOF_CLIP_MARGIN, SLAB, WALL, X, Z } from './shopping-levels.ts';
@@ -11,7 +12,11 @@ import { LIFT_GAP_HALF, topFloor, type MiranteShops } from './shopping-top.ts';
 import type { EscalatorTravel, MapDef } from './types.ts';
 import type { BombPoint } from '../defuse.ts';
 
-/** Height of the warm glow under a shop's ceiling panels (the shop ceiling is 176). */
+/** The food court's lamp bar over each kitchen's tray counter: its halo hangs on the bar, under the slab (units). */
+const FOOD_LAMP_COLOR = '#ffd9a0';
+const FOOD_LAMP_Z = 152;
+const FOOD_LAMP_HALF_LENGTH_UNITS = 70;
+const FOOD_LAMP_THICKNESS_UNITS = 1.4;
 /** The skydive start stays this far from the end walls, with room to steer before reaching the perimeter. */
 const DROP_END_MARGIN = 208;
 const STORE_XS = [-3, -1, 1, 3].map((bay) => bay * X / 4);
@@ -30,16 +35,16 @@ const ESCALATOR_SIDE = 80;
 
 /** North half first, then the south half, which is the north one turned 180 degrees. */
 const FOOD_COURT: readonly (readonly FoodBrand[])[] = [
-  ['kfg', 'burguer-rei', 'mania-picanha', 'parrilha'],
-  ['mequi', 'outbaque', 'madeiro', 'bobis'],
+  ['kfg', 'burguer-rei', 'mania-picanha', 'panturrilha'],
+  ['mequi', 'outbaque', 'madeira', 'bobis'],
 ];
 /** The shops on each half's top floor, beside the ones on the ground floor, so every brand stands once. */
 const MIRANTE_SHOPS: readonly MiranteShops[] = [
-  { pharmacy: 'pague-pouco', small: 'pandorga', lounge: 'pe-leve', corner: 'linha-fina', gift: 'imaginario', large: ['ray-bao', 'samsong', 'multishop'] },
-  { pharmacy: 'droga-raio', small: 'loccitano', lounge: 'essencia', corner: 'papel-e-cor', gift: 'toc-toque', large: ['sentauro', 'brinco-center', 'ipera'] },
+  { pharmacy: 'pague-pouco', small: 'pandorgas', lounge: 'pe-leve', corner: 'linha-fina', gift: 'lendarium', large: ['ray-bao', 'samsong', 'multishop'] },
+  { pharmacy: 'droga-raio', small: 'lucciano', lounge: 'essencia', corner: 'papel-e-cor', gift: 'tique-toque', large: ['sentauro', 'to-de-brinques', 'ipera'] },
 ];
 const STORES: readonly (readonly ShopBrand[])[] = [
-  ['zarra', 'cea', 'brenner', 'hew'],
+  ['zarra', 'siya', 'brenner', 'sm'],
   ['cacau-chou', 'americas', 'riachuela', 'travessura'],
 ];
 
@@ -146,7 +151,8 @@ function foodCourt(b: MapBuilder, brands: readonly FoodBrand[]): void {
     b.deco(cx - 154, DECK + 40, -Z + 92, cx + 154, DECK + 42, -Z + 136, 'white', 0xdfe3e8);
     b.deco(cx - 80, DECK + 110, -Z + KITCHEN_DEPTH, cx + 80, DECK + 190, -Z + 98, brandMat(brand));
     for (const side of [-1, 1]) b.deco(cx + side * 80, DECK + 146, -Z + KITCHEN_DEPTH, cx + side * 160, DECK + 150, -Z + 99);
-    b.light(cx, DECK + 150, -Z + 152, '#ffd9a0');
+    b.deco(cx - FOOD_LAMP_HALF_LENGTH_UNITS, FOOD_CEILING - FOOD_LAMP_THICKNESS_UNITS, -Z + FOOD_LAMP_Z - 3, cx + FOOD_LAMP_HALF_LENGTH_UNITS, FOOD_CEILING, -Z + FOOD_LAMP_Z + 3, 'lamp');
+    b.light(cx, FOOD_CEILING - FOOD_LAMP_THICKNESS_UNITS, -Z + FOOD_LAMP_Z, FOOD_LAMP_COLOR);
     b.landmark(STORE_BRANDS[brand].name, cx, -Z + 152);
     b.restaurant(cx, DECK, -Z + 162, brand);
   });
@@ -231,6 +237,7 @@ export function buildShopping({ displayCar = true, frozenFountain = false } = {}
     }
 
     storefronts(b, STORES[half]);
+    shoppingOffices(b);
     foodCourt(b, FOOD_COURT[half]);
 
     // atrium: an ATM and a planter

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import {
   BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY,
-  ELIMINATION_JOIN_MS, ELIMINATION_PAUSE_MS, ELIMINATION_ROUND_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, leadAnnouncement, outrightLeader,
+  ELIMINATION_JOIN_MS, ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
   type EliminationRound, type EliminationSnapshot, type LeadState,
   eyeHeight, blastDamage, carrapetaEnemies, carrapetaKillPoints, carrapetaPointsPerSecond,
   dropCarrapeta, frenzyAtTicks, halveVitals, holdExpired, setHalvedAmmo, stepCarrapeta, stepFrenzy,
@@ -86,10 +86,12 @@ import {
   INTERP_DELAY_MS,
   liftClockTick,
   bombSpawnScore,
+  spawnScore,
+  type Vec3,
   practiceRound,
   weaponDef,
 } from '@calindra-strike/shared';
-import { BOT_NAMES, type BotEnv, BotBrain, botSkill } from './bot.ts';
+import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, sightHeights } from './bot.ts';
 import { NavGrid } from './nav.ts';
 
 const CONFIRMED: Readiness = { kind: 'confirmed' };
@@ -297,6 +299,7 @@ export class Game {
   phaseEnds = 0;
   mode: GameMode = 'ffa';
   private elimination: EliminationRound = { kind: 'waiting', number: 0 };
+  private roundEntry: { startedAt: number; roster: ReadonlySet<string> } = { startedAt: 0, roster: new Set() };
   private lead: LeadState = { announced: null, at: -Infinity };
   readonly teamScores = [0, 0];
   private flags: FlagState[] = [{ kind: 'home' }, { kind: 'home' }];
@@ -895,6 +898,10 @@ export class Game {
       p.bestStreak = ghost.bestStreak;
       if (isTeamMode(this.mode) && ghost.team >= 0 && this.teamSize(ghost.team) <= this.teamSize(1 - ghost.team)) p.team = ghost.team;
     }
+    // Round entry follows token rotation even after the score-restoring ghost is consumed.
+    if (token && this.liveElimination() && this.elimination.kind === 'playing' && this.roundEntry.roster.has(token)) {
+      this.roundEntry.roster = new Set([...this.roundEntry.roster, p.token]);
+    }
     this.players.set(id, p);
     p.send(
       JSON.stringify({
@@ -915,7 +922,7 @@ export class Game {
     this.broadcastRoster();
     this.emit({ k: 'join', id });
     this.scoreDirty = true;
-    if (this.phase !== 'podium' && !this.liveElimination()) this.spawn(p);
+    this.spawnOnEntry(p);
     this.fillBots();
     if (this.phase === 'warmup' && this.readyToStart()) this.startMatch();
     return p;
@@ -947,7 +954,7 @@ export class Game {
     if (!isPending(p) || this.players.get(p.id) !== p) return;
     p.ready = CONFIRMED;
     p.lastActiveAt = this.now();
-    if (this.phase !== 'podium' && !this.liveElimination()) this.spawn(p);
+    this.spawnOnEntry(p);
     if (this.phase === 'warmup' && this.readyToStart()) this.startMatch();
   }
 
@@ -1257,6 +1264,7 @@ export class Game {
       next: podium ? this.rotation[(this.rotationIndex + 1) % this.rotation.length] : undefined,
       vote: podium ? { options: this.voteOptions, counts: this.voteCounts() } : undefined,
       respawnMs: this.respawnTicks() * TICK_MS,
+      friendlyFire: this.friendlyFire && isTeamMode(this.mode),
     };
   }
 
@@ -1284,6 +1292,21 @@ export class Game {
     return this.phase === 'live' && isEliminationMode(this.mode);
   }
 
+  private mayEnterRound(p: ServerPlayer): boolean {
+    return this.liveElimination() && this.elimination.kind === 'playing'
+      && lateJoinOpen(this.roundEntry.startedAt, this.now()) && !this.roundEntry.roster.has(p.token);
+  }
+
+  private spawnOnEntry(p: ServerPlayer): void {
+    if (this.phase === 'podium' || isPending(p)) return;
+    if (this.liveElimination()) {
+      if (!this.mayEnterRound(p)) return;
+      this.roundEntry.roster = new Set([...this.roundEntry.roster, p.token]);
+      p.lastActiveAt = this.now();
+    }
+    this.spawn(p);
+  }
+
   private updateElimination(): void {
     if (!this.liveElimination()) return;
     const round = this.elimination;
@@ -1306,7 +1329,8 @@ export class Game {
         this.emit({ k: 'team', id: player.id, team: player.team, auto: 1 });
         this.broadcastRoster();
       }
-      this.elimination = { kind: 'playing', number: round.number + 1, endsAt: now + ELIMINATION_ROUND_MS };
+      this.elimination = { kind: 'playing', number: round.number + 1, endsAt: eliminationRoundEnd(now, this.phaseEnds) };
+      this.roundEntry = { startedAt: now, roster: new Set(ready.map(p => p.token)) };
       for (const p of ready) {
         p.queue.length = 0;
         p.using = false;
@@ -1483,16 +1507,24 @@ export class Game {
     const minZ = teams && p.team === 1 ? 150 : a.minZ;
     const maxZ = teams && p.team === 0 ? -150 : a.maxZ;
     const site = this.mode === 'defuse' ? this.bombPlaces().site : null;
+    const enemies = [...this.players.values()]
+      .filter((q) => q !== p && q.alive && (!teams || q.team !== p.team))
+      .map((q) => q.state);
+    const hasClearLine = (eye: Vec3, enemy: PlayerState) =>
+      hasLineOfSight(this.world, eye.x, eye.y, eye.z, enemy, sightHeights(enemy.stance));
+    const standingEye = eyeHeight({ stance: STANCE.STAND });
     let best = { x: 0, z: 0, score: -Infinity };
     for (let i = 0; i < 12; i++) {
       const x = a.minX + this.random() * (a.maxX - a.minX);
       const z = minZ + this.random() * (maxZ - minZ);
-      let nearest = 1e9;
-      for (const q of this.players.values()) {
-        if (q === p || !q.alive || (teams && q.team === p.team)) continue;
-        nearest = Math.min(nearest, Math.hypot(q.state.x - x, q.state.z - z));
-      }
-      const score = site ? bombSpawnScore(nearest, Math.hypot(site.x - x, site.z - z)) : nearest;
+      const score = site
+        ? bombSpawnScore(
+          enemies.reduce((nearest, enemy) => Math.min(nearest, Math.hypot(enemy.x - x, enemy.z - z)), 1e9),
+          Math.hypot(site.x - x, site.z - z),
+        )
+        : enemies.length === 0
+          ? Infinity
+          : spawnScore({ x, y: this.groundY(x, this.map.dropHeight, z) + standingEye, z }, enemies, hasClearLine);
       if (score > best.score) best = { x, z, score };
     }
     const yaw = Math.atan2(best.x, best.z);

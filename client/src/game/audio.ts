@@ -25,7 +25,7 @@ const AMBIENT_FADE_SECONDS = 0.25;
 const NOISE_OFFSET_MARGIN_SECONDS = 0.5;
 const COOK_AUDIBLE_UNITS = 380;
 
-export type AmbientVoice = 'air' | 'water' | 'fan' | CookVoice;
+export type AmbientVoice = 'air' | 'water' | 'fan' | 'toyTrain' | CookVoice;
 
 type AmbientFilter =
   | { type: 'bandpass'; hz: number; q: number }
@@ -50,6 +50,11 @@ export const AMBIENT_VOICES: Record<AmbientVoice, VoiceSpec> = {
     filters: [{ type: 'bandpass', hz: 110, q: 2 }, { type: 'lowpass', hz: 320 }],
     gain: 0.022, fadeSeconds: AMBIENT_FADE_SECONDS, audibleUnits: 210, sameFloor: true,
     lfo: { hz: 3, depth: 0.12 },
+  },
+  toyTrain: {
+    filters: [{ type: 'bandpass', hz: 440, q: 1.2 }, { type: 'lowpass', hz: 950 }],
+    gain: 0.026, fadeSeconds: AMBIENT_FADE_SECONDS, audibleUnits: 300, sameFloor: true,
+    lfo: { hz: 4, depth: 0.75 },
   },
   boil: {
     filters: [{ type: 'highpass', hz: 950 }, { type: 'bandpass', hz: 2400, q: 0.65 }],
@@ -85,6 +90,7 @@ export const AMBIENT_VOICES: Record<AmbientVoice, VoiceSpec> = {
 
 /** A looping sound that keeps running until stopped. */
 export interface AmbientLoop {
+  move?(pos: NonNullable<Pos>): void;
   stop(): void;
 }
 
@@ -614,6 +620,14 @@ export class Sfx {
     };
   }
 
+  toyTrainHorn(pos: NonNullable<Pos>): void {
+    if (this.ctx.state !== 'running') return;
+    const out = this.out(pos, AMBIENT_FULL_LEVEL_UNITS);
+    const now = this.ctx.currentTime;
+    this.tone(out, now, 'triangle', 670, 630, 0.22, 0.048, 0.015);
+    this.tone(out, now, 'sine', 890, 845, 0.18, 0.024, 0.015);
+  }
+
   ambientLoop(voice: AmbientVoice, pos: NonNullable<Pos>): AmbientLoop {
     const spec = AMBIENT_VOICES[voice];
     const src = this.ctx.createBufferSource();
@@ -631,6 +645,13 @@ export class Sfx {
     gain.gain.setTargetAtTime(spec.gain, this.ctx.currentTime, spec.fadeSeconds / 3);
     let stopped = false;
     return {
+      move: (at) => {
+        const now = this.ctx.currentTime;
+        const glideSeconds = 0.08;
+        panner.positionX.setTargetAtTime(at.x, now, glideSeconds);
+        panner.positionY.setTargetAtTime(at.y, now, glideSeconds);
+        panner.positionZ.setTargetAtTime(at.z, now, glideSeconds);
+      },
       stop: () => {
         if (stopped) return;
         stopped = true;

@@ -90,8 +90,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Settings } from '../settings.ts';
 import { Hud, type FeedInvolvement, type LeaderRow, type Marker, type ScoreRow, type SpectatorBar } from '../ui/hud.ts';
 import { formatCountdown } from '../ui/countdown.ts';
-import { Sfx } from './audio.ts';
-import { NearbyLoops, ambientEmitters } from './nearby-loops.ts';
+import { AMBIENT_VOICES, Sfx } from './audio.ts';
+import { trainHornAt, trainPose, TRAIN_ENGINE_OFFSET_UNITS, type ToyTrain, type TrainPose } from './render/toy-train.ts';
+import { NearbyLoops, ambientEmitters, SAME_FLOOR_UNITS } from './nearby-loops.ts';
 import { StationTracks } from './station-tracks.ts';
 import { radioMenuKey, type OpenRadioMenu, type RadioKeyResult } from './radio-menu.ts';
 import { RADIO_VOICE, createSpeaker } from './speech.ts';
@@ -109,8 +110,9 @@ import { ColleaguesView } from './render/colleagues.ts';
 import { signCanvas } from './render/store-signs.ts';
 import { followersOf, followersText, lunchAnnouncement, LUNCH_RUSH_PITCH, LUNCH_RUSH_TAG, lunchMessage, lunchRole, lunchStatus, lunchView, type LunchView } from './lunch.ts';
 import { LunchTargetView, type LunchTarget } from './render/lunch-target.ts';
-import { CARRAPETA_GOLD, CARRAPETA_SYMBOL, carrapetaFeed, carrapetaStatus, compareScoreRows, weaponAmmo } from './carrapeta.ts';
+import { CARRAPETA_GOLD, CARRAPETA_SYMBOL, carrapetaFeed, carrapetaRole, carrapetaStatus, compareScoreRows, weaponAmmo } from './carrapeta.ts';
 import { CarrapetaView } from './render/carrapeta.ts';
+import { friendlyFireMarker } from './friendly-fire.ts';
 import { AirdropView } from './render/airdrop.ts';
 import { SuppliesView } from './render/supply.ts';
 import { Avatar } from './render/avatar.ts';
@@ -269,6 +271,9 @@ export class ClientGame {
   private readonly muzzleLight = new THREE.PointLight('#ffcf8a', 0, 420, 0);
   private world: WorldView | null = null;
   private nearbyLoops: NearbyLoops | null = null;
+  private toyTrain: ToyTrain | undefined;
+  private heardTrainHornAt = -Infinity;
+  private readonly trainHornPose: TrainPose = { x: 0, y: 0, z: 0, yaw: 0 };
   private collision!: CollisionWorld;
   private map!: MapDef;
   private readonly panting = new Panting();
@@ -593,7 +598,9 @@ export class ClientGame {
   private applyQuality(): void {
     const quality = this.settings.quality;
     const profile = QUALITY[quality];
+    const trainMotionChanged = (this.appliedQuality === 'high') !== profile.toyTrainMotion;
     this.appliedQuality = quality;
+    if (trainMotionChanged && this.toyTrain) this.resetNearbyLoops();
     this.renderer.setPixelRatio(renderPixelRatio(profile, window.devicePixelRatio));
     this.applyLightRt(this.wantedRtLevel());
     this.effects.setQuality(quality);
@@ -783,6 +790,32 @@ export class ClientGame {
     return { team: this.myTeam, id: this.myId, alive: this.alive };
   }
 
+  private resetNearbyLoops(): void {
+    this.nearbyLoops?.dispose();
+    this.nearbyLoops = new NearbyLoops(ambientEmitters(this.map.props, QUALITY[this.settings.quality].toyTrainMotion), (at) => {
+      if (at.kind === 'noise') return this.sfx.ambientLoop(at.voice, at);
+      if (this.settings.musicVolume === 0) return;
+      const track = stationTracks.get(at.station);
+      if (track.kind === 'ready') return this.sfx.trackLoop(track.buffer, at, at.station, this.serverNow());
+      if (track.kind === 'idle') void stationTracks.load(at.station, (data) => this.sfx.ctx.decodeAudioData(data));
+    }, () => this.serverNow());
+  }
+
+  private updateTrainHorn(): void {
+    if (!this.toyTrain || !QUALITY[this.settings.quality].toyTrainMotion) return;
+    const now = this.serverNow();
+    const at = trainHornAt(now);
+    if (at <= this.heardTrainHornAt) return;
+    this.heardTrainHornAt = at;
+    const hornWindowMs = 250;
+    if (now - at > hornWindowMs) return;
+    const listener = this.camera.position;
+    const pose = this.trainHornPose;
+    trainPose(pose, this.toyTrain, at, TRAIN_ENGINE_OFFSET_UNITS);
+    if (Math.abs(listener.y - pose.y) > SAME_FLOOR_UNITS) return;
+    if (Math.hypot(listener.x - pose.x, listener.y - pose.y, listener.z - pose.z) <= AMBIENT_VOICES.toyTrain.audibleUnits) this.sfx.toyTrainHorn(pose);
+  }
+
   private loadMap(index: number): void {
     if (index === this.mapIndex) return;
     this.mapIndex = index;
@@ -791,14 +824,9 @@ export class ClientGame {
     this.spectatorPose = overviewPose(this.map.bounds);
     this.world?.dispose();
     this.world = buildWorld(this.map, this.scene, QUALITY[this.settings.quality]);
-    this.nearbyLoops?.dispose();
-    this.nearbyLoops = new NearbyLoops(ambientEmitters(this.map.props), (at) => {
-      if (at.kind === 'noise') return this.sfx.ambientLoop(at.voice, at);
-      if (this.settings.musicVolume === 0) return;
-      const track = stationTracks.get(at.station);
-      if (track.kind === 'ready') return this.sfx.trackLoop(track.buffer, at, at.station, this.serverNow());
-      if (track.kind === 'idle') void stationTracks.load(at.station, (data) => this.sfx.ctx.decodeAudioData(data));
-    });
+    this.toyTrain = this.map.props.find((prop) => prop.kind === 'toyTrain');
+    this.heardTrainHornAt = -Infinity;
+    this.resetNearbyLoops();
     this.dayLooks = buildLooks(this.map.theme);
     this.dayLit = false;
     for (const a of this.airdrops.values()) {
@@ -955,6 +983,7 @@ export class ClientGame {
         this.alive = true;
         this.deathAt = 0;
         this.resetRoundWatch();
+        if (wasWatchingRound && !this.input.locked && !this.menuOpen) this.ui.showClickToPlay(true);
         this.input.clearProne();
         copyState(this.me, this.serverState);
         for (const c of this.pending) this.predict(this.me, c);
@@ -1305,7 +1334,9 @@ export class ClientGame {
     const bomb = this.bomb;
     if (!bomb) {
       const lunch = this.lunch;
-      const role = lunch && !this.spectator ? lunchRole(lunch.attackers, this.myTeam, lunch.rush) : null;
+      const role = this.spectator ? null
+        : lunch ? lunchRole(lunch.attackers, this.myTeam, lunch.rush)
+          : this.alive ? carrapetaRole(this.carrapeta, this.myId) : null;
       hud.setBomb({ text: null, plant: -1, role, blackFriday: false, carry: null, activity: null });
       hud.setDefuse(defuseBannerScene(this.defuseBanner, now));
       return;
@@ -1792,7 +1823,8 @@ export class ClientGame {
       let dist = wall ? wall.t : def.range;
       let hitPlayer = false;
       for (const r of this.remotes.values()) {
-        if (!r.visible || this.isTeammate(r.id)) continue; // no friendly fire: rounds pass through
+        // Rounds pass through teammates when friendly fire is off.
+        if (!r.visible || (this.isTeammate(r.id) && !this.match.friendlyFire)) continue;
         const s = this.sample(r, renderT);
         if (!s || !(s.flags & RF_ALIVE) || s.flags & (RF_DROP | RF_PROTECT)) continue;
         const h = rayHitbox(shot.ox, shot.oy, shot.oz, dx, dy, dz, s.x, s.y, s.z, stanceFromFlags(s.flags), s.lean, s.yaw, dist);
@@ -2007,6 +2039,7 @@ export class ClientGame {
     const f = v3.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
     this.sfx.setListener(this.camera.position.x, this.camera.position.y, this.camera.position.z, f.x, f.y, f.z);
     this.nearbyLoops?.update(dt, this.camera.position);
+    this.updateTrainHorn();
   };
 
   /** Holds the followed player's weapon in the viewmodel; false when there is nothing to draw. */
@@ -2348,6 +2381,7 @@ export class ClientGame {
     if (tdm) hud.setTeams(this.teamScores, this.match.limit, this.myTeam, unit);
     else hud.setLeaders(leaders, meRow, unit);
     hud.setTeamBadge(tdm ? this.myTeam : -1);
+    hud.setFriendlyFire(friendlyFireMarker(this.match, this.spectator !== null));
     hud.setSpectatorBar(this.spectatorBar());
     const title = `${this.map.name} · ${MODE_LABEL[this.match.mode]}`;
     hud.showScoreboard(this.watching() ? this.scoreboardOpen : this.input.down('scoreboard'), rows, title, tdm ? this.teamScores : null, scoreUnit(this.match.mode), spectatorRows(this.spectators, this.myId));

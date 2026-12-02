@@ -45,7 +45,9 @@ const SNOW_FLOOR_Y = 4;
 /** Garland height on a rail, measured from its top. */
 const GARLAND_DROP = 12;
 /** Gap between a lift level sign's edge and the holly hung beside it (units), so the sign face stays whole. */
-const SIGN_HOLLY_GAP = 2;
+const SIGN_HOLLY_GAP = 10;
+/** A planter or hedge gets snow only when it is at least this big on each side (units); smaller pots stay bare. */
+const SHRUB_MIN_UNITS = 20;
 /** Snowmen keep this far back from the top of the up escalator (units): its exit and the turn onto the gallery stay open. */
 export const SNOWMAN_EXIT_CLEARANCE = 120;
 /** Snowmen in the corner of each up escalator's landing on the Mirante: x, z and scale. Authored for the north-east bay. */
@@ -79,18 +81,29 @@ function decorations(b: MapBuilder, base: MapDef): void {
     box(x, y - size / 6, z, size / 3, size / 3, size, tint, 'glow');
   }
 
-  function tree(x: number, y: number, z: number, scale: number): void {
+  /** A fir. Only the big ones carry heavy snow; the small display trees keep a thin white edge. */
+  function tree(x: number, y: number, z: number, scale: number, snowy = false): void {
     box(x, y, z, 14 * scale, 22 * scale, 14 * scale, BROWN);
     for (let tier = 0; tier < 5; tier++) {
       const width = (78 - tier * 13) * scale;
       const bottom = y + (16 + tier * 15) * scale;
       box(x, bottom, z, width, 15 * scale, width, tier % 2 ? PINE : GREEN);
-      box(x, bottom + 13 * scale, z, width - 2 * scale, 2 * scale, width - 2 * scale, WHITE);
+      if (snowy) {
+        // A thick cap that overhangs the tier a little, then clumps on the faces, away from the baubles.
+        box(x, bottom + 10 * scale, z, width + 2 * scale, 5 * scale, width + 2 * scale, WHITE);
+        for (const side of [-1, 1]) {
+          box(x - side * width * 0.3, bottom + 6 * scale, z + side * (width / 2 + scale), 9 * scale, 5 * scale, 2 * scale, WHITE);
+          box(x + side * (width / 2 + scale), bottom + 7 * scale, z + side * width * 0.3, 2 * scale, 4 * scale, 8 * scale, WHITE);
+        }
+      } else {
+        box(x, bottom + 13 * scale, z, width - 2 * scale, 2 * scale, width - 2 * scale, WHITE);
+      }
       for (const side of [-1, 1]) {
         box(x + side * width / 4, bottom + 5 * scale, z + side * width / 2, 5 * scale, 5 * scale, 5 * scale, tier % 2 ? GOLD : RED, 'glow');
         box(x + side * width / 2, bottom + 8 * scale, z - side * width / 4, 5 * scale, 5 * scale, 5 * scale, tier % 2 ? RED : GOLD, 'glow');
       }
     }
+    if (snowy) box(x, y, z, 38 * scale, 4 * scale, 38 * scale, WHITE);
     star(x, y + 96 * scale, z, 18 * scale, GOLD);
   }
 
@@ -159,6 +172,25 @@ function decorations(b: MapBuilder, base: MapDef): void {
     box(x, y, z, w, 3, d, WHITE);
   }
 
+  // Snow on the shrubs of the mall: planters and hedges (not the small pots in the shops) get a cap and a lump.
+  // Authored for the north half; the mirror supplies the south one.
+  for (const shrub of base.boxes) {
+    const w = shrub.max.x - shrub.min.x;
+    const d = shrub.max.z - shrub.min.z;
+    const h = shrub.max.y - shrub.min.y;
+    if (shrub.mat !== 'plant' || shrub.max.z > 0 || Math.min(w, d) < SHRUB_MIN_UNITS || h < SHRUB_MIN_UNITS) continue;
+    const cx = (shrub.min.x + shrub.max.x) / 2;
+    const cz = (shrub.min.z + shrub.max.z) / 2;
+    const capHalfW = w * 0.46;
+    const capHalfD = d * 0.46;
+    const blocked = base.boxes.some((other) => other !== shrub && other.visible && other.solid &&
+      other.min.x < cx + capHalfW && other.max.x > cx - capHalfW && other.min.z < cz + capHalfD && other.max.z > cz - capHalfD &&
+      other.min.y < shrub.max.y + 6 && other.max.y > shrub.max.y);
+    if (blocked) continue;
+    box(cx, shrub.max.y, cz, w * 0.92, 3, d * 0.92, WHITE);
+    box(cx + w * 0.18, shrub.max.y + 3, cz - d * 0.15, w * 0.3, 3, d * 0.3, WHITE);
+  }
+
   // The frozen fountain: snow on the basin walls and the platform, and icicles hung from the platform's two faces that
   // look into the atrium. Authored once per pair of sides, because the mirror supplies the opposite sides.
   const { ringHalf: R, ringWidth: W, ringTop, platformTop, platformHalf } = FOUNTAIN;
@@ -182,9 +214,9 @@ function decorations(b: MapBuilder, base: MapDef): void {
   drift(-300, 108, -440, 60, 60);
 
   // Food court and Mirante: a tree and Santa on each level. The food court tree stands in the corner by the rail, off the escalator approaches.
-  tree(-1290, DECK, -790, 1);
+  tree(-1290, DECK, -790, 1, true);
   b.prop({ kind: 'santa', x: 1000, y: DECK, z: -920, yaw: Math.PI, pose: 'standing' });
-  tree(-400, DECK3, -1000, 1);
+  tree(-400, DECK3, -1000, 1, true);
   b.prop({ kind: 'santa', x: -180, y: DECK3, z: -980, yaw: Math.PI, pose: 'standing' });
   // Santa on the edge of the Mirante supply dais, turned to its gift box.
   b.prop({ kind: 'santa', x: SUPPLY_STAND.x + 66, y: DECK3 + 10, z: SUPPLY_STAND.z, yaw: Math.PI / 2, pose: 'standing' });
@@ -198,7 +230,7 @@ function decorations(b: MapBuilder, base: MapDef): void {
     const height = sign.max.y - sign.min.y;
     for (const x of [sign.min.x - SIGN_HOLLY_GAP - 4, sign.max.x + SIGN_HOLLY_GAP + 4]) {
       box(x, sign.min.y, z, 6, height, 2, PINE);
-      for (const [i, y] of [0.2, 0.5, 0.8].entries()) box(x, sign.min.y + height * y - 2.5, z + (back ? 3 : -3), 5, 5, 4, i % 2 ? GOLD : RED, 'glow');
+      for (const [i, y] of [0.2, 0.5, 0.8].entries()) box(x, sign.min.y + height * y - 2.5, z + (back ? 2 : -2), 5, 5, 2.5, i % 2 ? GOLD : RED, 'glow');
       box(x, sign.max.y, z, 8, 6, 2, RED);
     }
   }
@@ -302,6 +334,10 @@ function decorations(b: MapBuilder, base: MapDef): void {
   for (const sign of signs) {
     if (sign.min.y !== 114 || sign.min.z < FACADE_Z || sign.max.z > FACADE_Z + 16) continue;
     swag(sign.min.x - 192, sign.min.x - 30, 154, FACADE_Z + 12, 16, 7);
+    // The same on the other side of the sign, and a second, shorter strand lower on the fascia on each side.
+    swag(sign.max.x + 30, sign.max.x + 192, 154, FACADE_Z + 12, 16, 7);
+    swag(sign.min.x - 150, sign.min.x - 40, 124, FACADE_Z + 12, 10, 5);
+    swag(sign.max.x + 40, sign.max.x + 150, 124, FACADE_Z + 12, 10, 5);
   }
 
   // Gift stacks in the open atrium and at the food court tree.

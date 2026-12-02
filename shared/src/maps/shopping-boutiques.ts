@@ -2,7 +2,7 @@ import { saleEasel, saleRibbon } from './shopping-scenery.ts';
 import { brandMat, STORE_BRANDS, type BoutiqueBrand } from './brands.ts';
 import type { MapBuilder } from './builder.ts';
 import { FACADE_Z, ROOF, DECK3, Z } from './shopping-levels.ts';
-import { Room, seeded } from './room.ts';
+import { outfit, Room, seeded } from './room.ts';
 import { wallShelves } from './shopping-stores.ts';
 import { placeStoreScreen } from './store-screens.ts';
 
@@ -12,13 +12,13 @@ import { placeStoreScreen } from './store-screens.ts';
  * Authored for the north half, inside `b.mirrored`.
  */
 
-export type SmallBoutique = 'pandorga' | 'loccitano';
+export type SmallBoutique = 'pandorgas' | 'lucciano';
 /** The shops either side of the cafe's partition on the Mirante lounge, one per half. */
 export type LoungeBoutique = 'pe-leve' | 'essencia';
 export type CornerBoutique = 'linha-fina' | 'papel-e-cor';
 /** The design and gift shop in the gap between the corner boutique and the first large one, one per half. */
-export type GiftBoutique = 'imaginario' | 'toc-toque';
-export type LargeBoutique = 'samsong' | 'ray-bao' | 'sentauro' | 'brinco-center' | 'multishop' | 'ipera';
+export type GiftBoutique = 'lendarium' | 'tique-toque';
+export type LargeBoutique = 'samsong' | 'ray-bao' | 'sentauro' | 'to-de-brinques' | 'multishop' | 'ipera';
 
 /** Partitions and the storefront stand this tall; the doorway is the full width between the wall returns. */
 export const SHOP_WALL_HEIGHT = 176;
@@ -107,7 +107,7 @@ function goodsItem(palette: readonly Hex[], seed: number, heights: readonly numb
   };
 }
 
-function pandorga(r: Room, half: number): void {
+function pandorgas(r: Room, half: number): void {
   const spacing = half / 2;
   r.box(0, 12, 2 * half - 16, 16, 3, 74, 'wood', 0xc0c4cc);
   for (const x of [-spacing, 0, spacing]) {
@@ -132,7 +132,7 @@ function pandorga(r: Room, half: number): void {
 
 const PROVENCE = [0xf2c200, 0x8a6fc0, 0xffffff, 0xf4e3a6, 0x6b8f4a, 0x1c3a6b];
 
-function loccitano(r: Room, half: number): void {
+function lucciano(r: Room, half: number): void {
   wallShelves(r, 0, 10, 2 * half - 14, 14, 2, PROVENCE, 93, 0xf1e6c4);
   till(r, 0, SMALL_TILL, 0x1c3a6b);
   const tableX = 27 - half;
@@ -232,8 +232,8 @@ export const COMPUTER_TINTS = {
 
 /** Centre-to-centre distance of the three desks on a Semsunga table, and the table's centre line. */
 const COMPUTER_SLOT_SPACING = 28;
-const SEMSUNGA_TABLE_Z = 140;
-const SEMSUNGA_TABLE_TOP = 34;
+export const SEMSUNGA_TABLE_Z = 140;
+export const SEMSUNGA_TABLE_TOP = 34;
 
 /** Each computer's screen colour and the accent of its power lights, so the three read as different machines. */
 interface ComputerSpec {
@@ -302,7 +302,7 @@ const PAD_TINT = 0x2b2f36;
 const TAG_TINT = 0xffe14d;
 
 /** One desk computer, standing at `x` on the table top: foot, neck, bezel with a silver chin, tower, cable, keyboard, mouse and price card. */
-function computer(r: Room, x: number, spec: ComputerSpec): void {
+export function computer(r: Room, x: number, spec: ComputerSpec): void {
   const top = SEMSUNGA_TABLE_TOP;
   const z = SEMSUNGA_TABLE_Z;
   const monitorZ = z + MONITOR_Z_OFFSET;
@@ -574,9 +574,14 @@ function sentauro(r: Room, half: number): void {
   r.mirror(half - 1, SENTAURO_MIRROR_Z, 6, 46, 130, 'right');
 }
 
+/** A child mannequin is the adult model at this scale: about 48 units tall against 76 (tuning value). */
+const CHILD_FIGURE_SCALE = 0.62;
+/** Child figures stand at these |x| and at this depth from the back wall (units), on the floor behind the display tables. */
+const CHILD_FIGURE_X = [66, 112] as const;
+const CHILD_FIGURE_Z = 70;
 const TOYS = [0xe4002b, 0x1f6fd1, 0x2f9e44, 0xf2c200, 0xff7ab0, 0xff7a1a];
 
-function brincoCenter(r: Room, half: number): void {
+function toDeBrinques(r: Room, half: number): void {
   const displayX = half * 0.57;
   till(r, 0, 110, 0xe4002b);
   // The lowest shelf would stand behind the cashier's head, so the cubby keeps the two above it.
@@ -608,12 +613,12 @@ function brincoCenter(r: Room, half: number): void {
     r.box(displayX + side * 40, 156, 11, 31, 1, 30, 'wood', 0x6b4a32);
     for (const rail of [-4, 4]) r.box(displayX + side * 40 + rail, 156, 1, 43, 1, 31.1, 'metal');
   }
-  for (const dx of [-23, -3, 19]) {
-    r.box(displayX + dx, 177, 16, 9, 3, 32, 'charcoal');
-    r.box(displayX + dx, 177, 16, 9, 7, 35, 'white', dx === 19 ? TOYS[0] : TOYS[1]);
-  }
-  r.box(displayX + 14, 177, 7, 9, 5, 42, 'white', TOYS[0]);
-  r.box(displayX + 25, 177, 3, 3, 5, 42, 'charcoal');
+  r.b.prop({ kind: 'toyTrain', x: r.ox + displayX, y: r.oy + 28, z: r.oz + 156, yaw: 0, halfX: 40, halfZ: 21 });
+  // Children's mannequins on the open floor behind the tables, clear of the cashier's half of the till and of the browse spot.
+  r.mannequin(-CHILD_FIGURE_X[1], CHILD_FIGURE_Z, 'front', outfit(0xf2c200, 0x1f6fd1, 0xe4002b), 0, CHILD_FIGURE_SCALE);
+  r.mannequin(-CHILD_FIGURE_X[0], CHILD_FIGURE_Z, 'front', outfit(0xff7ab0, 0xff7ab0, 0xffffff, true), 0, CHILD_FIGURE_SCALE);
+  r.mannequin(CHILD_FIGURE_X[0], CHILD_FIGURE_Z, 'front', outfit(0x2f9e44, 0x1f6fd1, 0xf2c200), 0, CHILD_FIGURE_SCALE);
+  r.mannequin(CHILD_FIGURE_X[1], CHILD_FIGURE_Z, 'front', outfit(0xe4002b, 0xf2c200, 0xffffff, true), 0, CHILD_FIGURE_SCALE);
 }
 
 /** A pinned note is 0.6 thick and sinks 0.3 into its cork, so it touches the board with no gap and no coplanar faces. */
@@ -650,8 +655,8 @@ function stationery(r: Room, half: number, trim: Hex, colors: readonly Hex[], pi
 
 /** The gift colours on each design shop's shelves, table and stands (boxed gadgets, mugs, cushions and plush toys), and the tint of its display table. */
 export const GIFT_SHOPS: Readonly<Record<GiftBoutique, { readonly gifts: readonly Hex[]; readonly table: Hex }>> = {
-  imaginario: { gifts: [0xff5a5f, 0xffc93c, 0x2ec4b6, 0x7b5cff, 0xff8fb1, 0x3a86ff], table: 0x0f6e78 },
-  'toc-toque': { gifts: [0xd9773a, 0x7a8f5c, 0xe8d5b0, 0x3b5b7a, 0xb84a3c, 0x9c7a5b], table: 0x3a3a3a },
+  lendarium: { gifts: [0xff5a5f, 0xffc93c, 0x2ec4b6, 0x7b5cff, 0xff8fb1, 0x3a86ff], table: 0x0f6e78 },
+  'tique-toque': { gifts: [0xd9773a, 0x7a8f5c, 0xe8d5b0, 0x3b5b7a, 0xb84a3c, 0x9c7a5b], table: 0x3a3a3a },
 };
 
 /** A small design and gift shop: boxed gifts on the back shelves, a table of mugs and desk lamps in the middle, plush toys on the side stands and the till. */
@@ -702,7 +707,7 @@ function pear(r: Room, x: number, z: number, y: number): void {
 }
 
 /** A laptop open on the table, its lid standing at the back edge with the screen toward the aisle and the store's pear on the back of the lid. */
-function laptop(r: Room, x: number, z: number, y: number): void {
+export function laptop(r: Room, x: number, z: number, y: number): void {
   r.box(x, z, 20, 13, 1, y, 'metal', ALUMINIUM);
   r.box(x, z - 6, 20, 1, 13, y + 1, 'metal', ALUMINIUM);
   r.box(x, z - 5.4, 18, 0.4, 11, y + 2, 'screen', SCREEN_BLUE);
@@ -817,8 +822,8 @@ function multishop(r: Room, half: number): void {
 }
 
 const BOUTIQUES: Record<BoutiqueBrand, Boutique> = {
-  pandorga: { paint: 0xfaf3f6, trim: 0xe77aa6, floor: 0xf4eef1, browseX: 20, dress: pandorga },
-  loccitano: { paint: 0xf6e9bd, trim: 0x1c3a6b, floor: 0xe7d6a2, browseX: 0, dress: loccitano },
+  pandorgas: { paint: 0xfaf3f6, trim: 0xe77aa6, floor: 0xf4eef1, browseX: 20, dress: pandorgas },
+  lucciano: { paint: 0xf6e9bd, trim: 0x1c3a6b, floor: 0xe7d6a2, browseX: 0, dress: lucciano },
   'pe-leve': { paint: 0xeef4ef, trim: PE_LEVE_TRIM, floor: 0xdbe5dd, browseX: 0, dress: peLeve, vent: { y: 158, height: 24 } },
   essencia: { paint: 0xf8eff4, trim: 0x7a2f5a, floor: 0xeedbe5, browseX: 0, dress: essencia },
   samsong: { paint: 0xeef1f8, trim: 0x1428a0, floor: 0xdfe3ec, browseX: 0, dress: samsong },
@@ -832,9 +837,9 @@ const BOUTIQUES: Record<BoutiqueBrand, Boutique> = {
     dress: (r, half) => stationery(r, half, 0x7b3d54, [0x7b3d54, 0xedb454, 0x448da3, 0xe58f79], false),
   },
   sentauro: { paint: 0xefefef, trim: 0xe4002b, floor: 0xcfcfcf, browseX: 0, dress: sentauro },
-  'brinco-center': { paint: 0xfff8d9, trim: 0x1f6fd1, floor: 0xf2c200, browseX: 0, dress: brincoCenter },
-  imaginario: { paint: 0xfdfaf2, trim: 0x0f6e78, floor: 0xe9e2d3, browseX: 0, dress: (r, half) => gifts(r, half, 'imaginario', 0xffc93c) },
-  'toc-toque': { paint: 0xf4efe6, trim: 0x3a3a3a, floor: 0xcfb894, browseX: 0, dress: (r, half) => gifts(r, half, 'toc-toque', 0xd9773a) },
+  'to-de-brinques': { paint: 0xfff8d9, trim: 0x1f6fd1, floor: 0xf2c200, browseX: 0, dress: toDeBrinques },
+  lendarium: { paint: 0xfdfaf2, trim: 0x0f6e78, floor: 0xe9e2d3, browseX: 0, dress: (r, half) => gifts(r, half, 'lendarium', 0xffc93c) },
+  'tique-toque': { paint: 0xf4efe6, trim: 0x3a3a3a, floor: 0xcfb894, browseX: 0, dress: (r, half) => gifts(r, half, 'tique-toque', 0xd9773a) },
   multishop: { paint: 0xfbf7f7, trim: MULTISHOP_RED, floor: 0xe9e4e4, browseX: 0, dress: multishop },
   ipera: { paint: 0xf7f8fa, trim: ALUMINIUM, floor: 0xe8e4dc, browseX: 0, dress: ipera },
 };

@@ -11,6 +11,7 @@ interface Placement {
 
 const scratchEuler = new THREE.Euler();
 const scratchQuat = new THREE.Quaternion();
+const scaleVector = new THREE.Vector3();
 
 /**
  * Collects coloured primitives, each moved into world position by the current base transform, and merges them
@@ -21,8 +22,8 @@ export class Parts {
   private readonly base = new THREE.Matrix4();
 
   /** Everything added next is placed relative to this spot, turned by `yaw` around the vertical. */
-  at(x: number, y: number, z: number, yaw = 0): this {
-    this.base.makeRotationY(yaw).setPosition(x, y, z);
+  at(x: number, y: number, z: number, yaw = 0, scale = 1): this {
+    this.base.makeRotationY(yaw).scale(scaleVector.setScalar(scale)).setPosition(x, y, z);
     return this;
   }
 

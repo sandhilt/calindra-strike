@@ -127,7 +127,7 @@ function infoDesk(b: MapBuilder, x: number, z: number): void {
   b.block(x, z, 190, 54, 100, 'desk', 0, { tint: 0xe2d6bf });
   b.deco(x - 98, 100, z - 29, x + 98, 104, z + 29, 'white', 0x3a2a1c);
   b.block(x + 120, z, 26, 26, 190, 'white', 0, { tint: 0x1b4d8f });
-  adPanel(b, x + 105, 130, z - 14, x + 135, 160, z + 14, 'cea');
+  adPanel(b, x + 105, 130, z - 14, x + 135, 160, z + 14, 'siya');
   b.add(x - 40, 104, z + 16, x + 40, 160, z + 18, 'screen', { solid: false });
   b.landmark('Informações', x, z);
 }
@@ -135,8 +135,8 @@ function infoDesk(b: MapBuilder, x: number, z: number): void {
 /** Ad boards and benches set back into the covered promenade. */
 function gallery(b: MapBuilder): void {
   kiosk(b, -1280, -880, 112, 210, 'zarra');
-  kiosk(b, 860, -900, 112, 180, 'hew');
-  for (const [x, brand] of [[-768, 'zarra'], [0, 'brenner'], [768, 'hew']] as const) {
+  kiosk(b, 860, -900, 112, 180, 'sm');
+  for (const [x, brand] of [[-768, 'zarra'], [0, 'brenner'], [768, 'sm']] as const) {
     const z = FACADE_Z + (x < 0 ? 208 : 232);
     board(b, x, z, 144, GALLERY_FLOOR, WALL, brand);
     bench(b, x + 64, z, 28, 96, false);
@@ -145,7 +145,7 @@ function gallery(b: MapBuilder): void {
     b.block(x, z, 220, 20, WALL, 'white', GALLERY_FLOOR, { tint: PAINT });
   }
   b.landmark('Galeria das lojas', 0, FACADE_Z + 160);
-  board(b, -690, GALLERY_Z - 63, 110, GALLERY_FLOOR, WALL, 'cea');
+  board(b, -690, GALLERY_Z - 63, 110, GALLERY_FLOOR, WALL, 'siya');
 }
 
 /** A closed kiosk with shutters and a sign on its aisle side. */
@@ -241,7 +241,7 @@ function atrium(b: MapBuilder, displayCar: boolean): void {
   carStand(b, 860, -250, displayCar);
   infoDesk(b, -300, -560);
   cart(b, 1000, -620, 'cacau-chou', 0x6a3a1c);
-  cart(b, -1180, -80, 'cea', 0x0050a0);
+  cart(b, -1180, -80, 'siya', 0x0050a0);
 
   smallKiosk(b, -640, -120, 'bobis', 'server', 0xd9a520);
   smallKiosk(b, -1350, -470, 'travessura', 'cashier', 0x2f6f4e);
@@ -260,8 +260,8 @@ function atrium(b: MapBuilder, displayCar: boolean): void {
   bench(b, 1180, -140, 30, 130, false);
 
   for (const [x, z, brand] of [
-    [-1160, -380, 'zarra'], [-700, -600, 'hew'], [350, -360, 'travessura'],
-    [1260, -560, 'americas'], [-1300, -180, 'cea'], [1250, -60, 'brenner'],
+    [-1160, -380, 'zarra'], [-700, -600, 'sm'], [350, -360, 'travessura'],
+    [1260, -560, 'americas'], [-1300, -180, 'siya'], [1250, -60, 'brenner'],
   ] as const) infoTotem(b, x, z, brand);
 }
 
@@ -281,10 +281,10 @@ function menuBoard(b: MapBuilder, x: number, z: number, length: number, brand: S
 
 function foodCourt(b: MapBuilder): void {
   for (const [x, brand] of [[-600, 'mania-picanha'], [600, 'mequi']] as const) menuBoard(b, x, -795, 120, brand);
-  for (const [x, z, brand] of [[-960, -1080, 'kfg'], [-384, -1232, 'outbaque'], [128, -992, 'bobis'], [784, -1224, 'madeiro']] as const) {
+  for (const [x, z, brand] of [[-960, -1080, 'kfg'], [-384, -1232, 'outbaque'], [128, -992, 'bobis'], [784, -1224, 'madeira']] as const) {
     menuBoard(b, x, z, 156, brand);
   }
-  for (const [x, z, brand] of [[-1170, -804, 'kfg'], [-750, -736, 'outbaque'], [690, -915, 'bobis'], [1220, -844, 'madeiro']] as const) {
+  for (const [x, z, brand] of [[-1170, -804, 'kfg'], [-750, -736, 'outbaque'], [690, -915, 'bobis'], [1220, -844, 'madeira']] as const) {
     menuBoard(b, x, z, 120, brand);
   }
   for (const [x, z] of [[-1120, -1240], [-464, -944], [240, -1216], [1056, -1032]] as const) {

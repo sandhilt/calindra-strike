@@ -2,8 +2,8 @@ import { CARRAPETA_BANNERS } from '../src/game/carrapeta.ts';
 import { ICONS } from '../src/ui/icons.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { WEAPON, weaponDef } from '@calindra-strike/shared';
-import { carrapetaFeed, carrapetaStatus, compareScoreRows, weaponAmmo } from '../src/game/carrapeta.ts';
+import { carrapetaEnemies, WEAPON, weaponDef, type CarrapetaSnapshot } from '@calindra-strike/shared';
+import { carrapetaFeed, carrapetaRole, carrapetaStatus, compareScoreRows, weaponAmmo } from '../src/game/carrapeta.ts';
 
 test('the feed names the holder on a take, reroll, and loss', () => {
   assert.equal(carrapetaFeed('take', 'Lia'), 'Lia · Está tudo azeitado');
@@ -21,6 +21,23 @@ test('the objective HUD uses server deadlines for the hold, reroll and frenzy ti
   assert.equal(carrapetaStatus({ ...held, frenzyUntilMs: 9500 }, 7000, name), 'jogador 2 · avinagra em 39 s · Batata quente 3 s');
   assert.equal(carrapetaStatus(held, 47_000, name), 'jogador 2 · avinagra em 0 s');
   assert.equal(carrapetaStatus({ kind: 'none', frenzyUntilMs: 0 }, 0, name), 'aguardando sorteio');
+});
+
+test('the role badge shows who the local player can kill', () => {
+  const open = { side: 'attack', label: 'pode matar', goal: 'cada um por si' };
+  const held: CarrapetaSnapshot = { kind: 'held', holder: 2, sinceMs: 100, frenzyUntilMs: 0 };
+  assert.equal(carrapetaRole(null, 1), null);
+  assert.deepEqual(carrapetaRole({ kind: 'none', frenzyUntilMs: 0 }, 1), open);
+  assert.deepEqual(carrapetaRole({ kind: 'dropped', x: 0, y: 0, z: 0, rerollAtMs: 4000, frenzyUntilMs: 0 }, 1), open);
+  assert.deepEqual(carrapetaRole(held, 2), open);
+  assert.deepEqual(carrapetaRole(held, 1), {
+    side: 'defend', label: 'só o portador', goal: 'o time faz a força',
+  });
+  const viewerIds = [1, 2, 3, 4];
+  assert.deepEqual(
+    viewerIds.map(id => carrapetaRole(held, id)?.side === 'attack'),
+    viewerIds.map(id => carrapetaEnemies({ kind: 'held', holder: held.holder, sinceTick: 6 }, id, id)),
+  );
 });
 
 test('the ammo HUD halves capacity in frenzy and only the Azeitadora has infinite reserve', () => {

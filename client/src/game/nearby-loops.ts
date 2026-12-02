@@ -1,5 +1,6 @@
 import type { MapProp, StationId } from '@calindra-strike/shared';
 import { AMBIENT_VOICES, type AmbientLoop, type AmbientVoice } from './audio.ts';
+import { trainPose, TRAIN_ENGINE_OFFSET_UNITS, type ToyTrain } from './render/toy-train.ts';
 import type { Pos } from './sound-packs/types.ts';
 import { SPEAKER_AUDIBLE_UNITS } from './station-tracks.ts';
 
@@ -16,11 +17,11 @@ type Point = NonNullable<Pos>;
 export const SAME_FLOOR_UNITS = 120;
 
 export type Emitter = Point & { within: number } & (
-  | { kind: 'noise'; voice: AmbientVoice; sameFloor?: boolean }
+  | { kind: 'noise'; voice: AmbientVoice; sameFloor?: boolean; train?: ToyTrain }
   | { kind: 'track'; station: StationId; sameFloor: true }
 );
 
-export function ambientEmitters(props: readonly MapProp[]): Emitter[] {
+export function ambientEmitters(props: readonly MapProp[], includeToyTrain = false): Emitter[] {
   return props.flatMap<Emitter>((prop) => {
     if (prop.kind === 'speaker') {
       const { x, y, z, station } = prop;
@@ -35,12 +36,17 @@ export function ambientEmitters(props: readonly MapProp[]): Emitter[] {
         if (prop.frozen) return [];
         voice = 'water';
         break;
+      case 'toyTrain':
+        if (!includeToyTrain) return [];
+        voice = 'toyTrain';
+        break;
       case 'cook': voice = prop.voice; break;
       default: return [];
     }
     const { x, y, z } = prop;
     const { audibleUnits, sameFloor } = AMBIENT_VOICES[voice];
-    return [{ kind: 'noise', x, y, z, voice, within: audibleUnits, ...(sameFloor ? { sameFloor } : {}) }];
+    return [{ kind: 'noise', x, y, z, voice, within: audibleUnits, ...(sameFloor ? { sameFloor } : {}),
+      ...(prop.kind === 'toyTrain' ? { train: prop } : {}) }];
   });
 }
 
@@ -72,15 +78,28 @@ export class NearbyLoops {
   private readonly emitters: readonly Emitter[];
   private readonly start: (emitter: Emitter) => AmbientLoop | undefined;
 
-  constructor(emitters: readonly Emitter[], start: (emitter: Emitter) => AmbientLoop | undefined) {
+  private readonly serverNow: () => number;
+  private readonly trainPose = { x: 0, y: 0, z: 0, yaw: 0 };
+
+  constructor(emitters: readonly Emitter[], start: (emitter: Emitter) => AmbientLoop | undefined, serverNow = () => 0) {
     this.emitters = emitters;
     this.start = start;
+    this.serverNow = serverNow;
   }
 
   update(dt: number, listener: Point): void {
     this.sinceRefresh += dt;
     if (this.sinceRefresh < REFRESH_SECONDS) return;
     this.sinceRefresh = 0;
+    for (let index = 0; index < this.emitters.length; index++) {
+      const emitter = this.emitters[index];
+      if (emitter.kind !== 'noise' || !emitter.train) continue;
+      trainPose(this.trainPose, emitter.train, this.serverNow(), TRAIN_ENGINE_OFFSET_UNITS);
+      emitter.x = this.trainPose.x;
+      emitter.y = this.trainPose.y;
+      emitter.z = this.trainPose.z;
+      this.loops.get(index)?.move?.(emitter);
+    }
     const wanted = new Set(nearestEmitters(this.emitters, listener));
     for (const [index, loop] of this.loops) {
       if (wanted.has(index)) continue;

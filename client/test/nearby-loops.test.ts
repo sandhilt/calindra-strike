@@ -118,3 +118,30 @@ test('speakers have their own budget and stay on their floor', () => {
   assert.deepEqual(nearestEmitters(speakers, { x: 0, y: 204, z: 0 }), []);
   assert.deepEqual(nearestEmitters(speakers, { x: 0, y: -136, z: 0 }), []);
 });
+
+test('the train chugs only when requested, following the engine on its floor', () => {
+  const { props } = getMap(2);
+  assert.ok(!ambientEmitters(props).some((e) => e.kind === 'noise' && e.voice === 'toyTrain'));
+  const emitters = ambientEmitters(props, true).filter((e) => e.kind === 'noise' && e.voice === 'toyTrain');
+  assert.equal(emitters.length, 1);
+  assert.equal(emitters[0].sameFloor, true);
+  const { gain, lfo } = AMBIENT_VOICES.toyTrain;
+  assert.ok(gain > 0 && gain < AMBIENT_VOICES.air.gain);
+  assert.ok(lfo && lfo.hz > 0 && lfo.depth > 0);
+
+  const { x, y, z } = emitters[0];
+  let now = 0;
+  const heardAt: number[] = [];
+  let stopped = false;
+  const loops = new NearbyLoops(emitters, (at) => {
+    heardAt.push(at.x);
+    return { move: (next) => heardAt.push(next.x), stop: () => { stopped = true; } };
+  }, () => now);
+  loops.update(1, { x, y, z });
+  now += 500;
+  loops.update(1, { x, y, z });
+  assert.equal(heardAt.length, 2);
+  assert.notEqual(heardAt[0], heardAt[1]);
+  loops.update(1, { x, y: y - 192, z });
+  assert.ok(stopped);
+});

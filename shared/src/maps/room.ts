@@ -67,9 +67,10 @@ export class Room {
     this.b.prop({ kind: 'ceilingFan', x: this.ox + x, y: this.oy + y, z: this.oz + z, radius });
   }
 
-  mannequin(x: number, z: number, gaze: Gaze | number, outfit: Outfit, y = 0): void {
+  /** A shop mannequin; `scale` below 1 makes a child figure (the whole model shrinks, base included). */
+  mannequin(x: number, z: number, gaze: Gaze | number, outfit: Outfit, y = 0, scale = 1): void {
     const yaw = typeof gaze === 'number' ? gaze : GAZE_YAW[gaze];
-    this.b.prop({ kind: 'mannequin', x: this.ox + x, y: this.oy + y, z: this.oz + z, yaw, outfit });
+    this.b.prop({ kind: 'mannequin', x: this.ox + x, y: this.oy + y, z: this.oz + z, yaw, outfit, ...(scale === 1 ? {} : { scale }) });
   }
 
   /** A store employee at (x, z) on height y, facing `gaze`: behind a till, or at a station inside a kitchen. */

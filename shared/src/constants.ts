@@ -2,7 +2,7 @@
  * World units follow the GoldSrc convention (1 unit ~ 1 inch) so movement
  * numbers read like a CS 1.6 server config.
  */
-export const PROTOCOL_VERSION = 31;
+export const PROTOCOL_VERSION = 32;
 
 export const TICK_RATE = 60;
 export const TICK_DT = 1 / TICK_RATE;
@@ -71,6 +71,8 @@ export const DROP_DIVE_SPEED = 980;
 export const DROP_AIR_SPEED = 520;
 export const DROP_ACCEL = 4;
 export const SPAWN_PROTECT_TICKS = 90; // 1.5s after landing
+export const SPAWN_EXPOSURE_RANGE_UNITS = 1600;
+export const SPAWN_EXPOSURE_PENALTY_UNITS = 1600;
 /** Default time without input before an idle player goes back to the lobby (server setting). */
 export const IDLE_KICK_SECONDS = 60;
 /** Same, during the warmup: players wait there for the match to fill up, so they may stay idle longer. */
@@ -255,4 +257,5 @@ export const ELIMINATION_WIN_ROUNDS = 5;
 export const ELIMINATION_JOIN_MS = 30_000; // tuning value
 export const ELIMINATION_PAUSE_MS = 4_000;
 export const ELIMINATION_ROUND_MS = 90_000; // tuning value
+export const ELIMINATION_LATE_JOIN_MS = 20_000; // tuning value
 export const LEAD_ANNOUNCEMENT_INTERVAL_MS = 45_000;

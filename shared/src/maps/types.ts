@@ -87,7 +87,7 @@ export interface LiftStopDoor {
  * The client keeps one builder per kind (`PROP_BUILDERS`), so a new kind fails the typecheck until it is drawn.
  */
 export type MapProp =
-  | { kind: 'saleEasel'; x: number; y: number; z: number; yaw: number; percent: number }
+  | { kind: 'saleEasel'; brand: SaleBrand; x: number; y: number; z: number; yaw: number; percent: number }
   | { kind: 'saleRibbon'; x: number; y: number; z: number; yaw: number; width: number; height: number; brand: SaleBrand }
   | { kind: 'recycleBin'; x: number; y: number; z: number; yaw: number }
   | { kind: 'speaker'; x: number; y: number; z: number; yaw: number; station: StationId }
@@ -96,7 +96,8 @@ export type MapProp =
   | { kind: 'twinkleLights'; x: number; y: number; z: number; x2: number; y2: number; z2: number; sag: number; bulbs: number }
   /** A snowman standing on (x, y, z), facing local -z, about 80 units tall at `scale` 1. Look only, never solid. */
   | { kind: 'snowman'; x: number; y: number; z: number; yaw: number; scale: number }
-  | { kind: 'mannequin'; x: number; y: number; z: number; yaw: number; outfit: Outfit }
+  | { kind: 'toyTrain'; x: number; y: number; z: number; yaw: number; halfX: number; halfZ: number }
+  | { kind: 'mannequin'; x: number; y: number; z: number; yaw: number; outfit: Outfit; scale?: number /* child figures; 1 when omitted */ }
   /** A store employee behind a till or inside a kitchen: a mannequin in a uniform. Scenery only, never a player, bot or target. */
   | { kind: 'staff'; x: number; y: number; z: number; yaw: number; role: StaffRole; uniform: StaffUniform }
   | { kind: 'clothesRack'; x: number; y: number; z: number; yaw: number; length: number; palette: readonly number[] }

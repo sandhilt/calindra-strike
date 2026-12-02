@@ -97,7 +97,7 @@ describe('Ray-Bão, the eyewear boutique of the Mirante', () => {
   });
 
   it('lays eight pairs of glasses open on the central table', () => {
-    const table = lenses.filter((box) => box.min.y === DECK3 + 32);
+    const table = lenses.filter((box) => Math.abs(box.min.y - (DECK3 + 32)) < 0.5);
     assert.equal(table.length, 8 * 2);
   });
 

@@ -384,17 +384,25 @@ function samsong(r: Room, half: number): void {
 
 const FRAMES = [0x161616, 0xd71f26, 0x6b4a32, 0xf5f5f5];
 
+/**
+ * Glass does not write depth and draws on both faces, so a lens whose bottom is level with the shelf or table it lies on
+ * fights that surface for the pixel and flickers as the camera moves. Lenses sit this far above what holds them.
+ */
+const LENS_LIFT_UNITS = 0.2;
+
 function glasses(r: Room, x: number, z: number, y: number, tint: Hex): void {
-  r.box(x - 4.5, z, 7, 1.4, 5, y, 'glass', tint);
-  r.box(x + 4.5, z, 7, 1.4, 5, y, 'glass', tint);
-  r.box(x, z, 3, 1.2, 1.2, y + 3, 'charcoal', 0x161616);
+  const base = y + LENS_LIFT_UNITS;
+  r.box(x - 4.5, z, 7, 1.4, 5, base, 'glass', tint);
+  r.box(x + 4.5, z, 7, 1.4, 5, base, 'glass', tint);
+  r.box(x, z, 3, 1.2, 1.2, base + 3, 'charcoal', 0x161616);
 }
 
 /** A pair of sunglasses lying on a table, lenses up. */
 function glassesFlat(r: Room, x: number, z: number, y: number, tint: Hex): void {
-  r.box(x - 4.5, z, 7, 5, 1.4, y, 'glass', tint);
-  r.box(x + 4.5, z, 7, 5, 1.4, y, 'glass', tint);
-  r.box(x, z, 3, 1.2, 1.2, y, 'charcoal', 0x161616);
+  const base = y + LENS_LIFT_UNITS;
+  r.box(x - 4.5, z, 7, 5, 1.4, base, 'glass', tint);
+  r.box(x + 4.5, z, 7, 5, 1.4, base, 'glass', tint);
+  r.box(x, z, 3, 1.2, 1.2, base, 'charcoal', 0x161616);
 }
 
 const RAY_WOOD = 0x563530;
@@ -449,7 +457,8 @@ function rayBao(r: Room, half: number): void {
     }
   });
   r.solid(0, 190, 120, 46, 30, 0, 'wood', RAY_WOOD);
-  r.box(0, 190, 124, 50, 2, 30, 'glass', 0xdfeaf2);
+  // The glass top starts a hair over the wood, so its underside is not level with the table top it covers.
+  r.box(0, 190, 124, 50, 2 - LENS_LIFT_UNITS, 30 + LENS_LIFT_UNITS, 'glass', 0xdfeaf2);
   for (const z of [180, 200]) {
     [-42, -14, 14, 42].forEach((x, i) => glassesFlat(r, x, z, 32, FRAMES[(i + (z === 180 ? 0 : 2)) % FRAMES.length]));
   }
@@ -791,6 +800,85 @@ function blender(r: Room, x: number, z: number, y: number): void {
   r.box(x, z, 8.5, 8.5, 1.2, y + 16, 'white', MULTISHOP_RED);
 }
 
+/** A microwave on a table: a white body, a dark window on the left and a control panel on the right. */
+function microwave(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 20, 14, 11, y, 'white', MULTISHOP_WHITE);
+  r.box(x - 3, z + 7.2, 11, 0.4, 7, y + 2, 'glass', 0x1b1b1b);
+  r.box(x + 6.5, z + 7.2, 5, 0.4, 8, y + 1.5, 'charcoal', 0x2b2f36);
+}
+
+/** A steel toaster with two slots on top and a lever at its side. */
+function toaster(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 14, 8, 8, y, 'metal', 0xc0c4cc);
+  for (const dx of [-3.2, 3.2]) r.box(x + dx, z, 5.5, 0.6, 0.4, y + 8, 'charcoal', 0x1b1b1b);
+  r.box(x + 7.4, z, 0.8, 1.6, 3, y + 3, 'charcoal', 0x1b1b1b);
+}
+
+/** A steel kettle on a black base, with a black lid and handle. */
+function kettle(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 9, 9, 2, y, 'charcoal', 0x1b1b1b);
+  r.box(x, z, 8, 8, 10, y + 2, 'metal', 0xc0c4cc);
+  r.box(x, z, 4, 4, 1.5, y + 12, 'charcoal', 0x1b1b1b);
+  r.box(x + 5.2, z, 1.4, 3, 8, y + 3, 'charcoal', 0x1b1b1b);
+}
+
+/** A drip coffee maker: a black column at the back, a brewing head over a glass pot. */
+function coffeeMaker(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 12, 12, 1.6, y, 'charcoal', 0x1b1b1b);
+  r.box(x, z - 4, 12, 4, 16, y + 1.6, 'charcoal', 0x1b1b1b);
+  r.box(x, z - 1, 12, 8, 3, y + 14.6, 'charcoal', 0x1b1b1b);
+  r.box(x, z + 2, 6, 6, 8, y + 1.8, 'glass', 0xcfe7ff);
+  r.box(x, z + 2, 6.4, 6.4, 1.2, y + 9.8, 'charcoal', 0x1b1b1b);
+}
+
+/** A red stand mixer: a base, a neck at the back, a head over a steel bowl. */
+function standMixer(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 10, 13, 2.5, y, 'white', MULTISHOP_RED);
+  r.box(x, z - 4, 5, 4, 12, y + 2.5, 'white', MULTISHOP_RED);
+  r.box(x, z - 1, 8, 11, 5, y + 11, 'white', MULTISHOP_RED);
+  r.box(x, z + 2.5, 8, 8, 6, y + 2.5, 'metal', 0xc0c4cc);
+}
+
+/** A rice cooker: a cream body and lid with a black knob and a red panel on the front. */
+function riceCooker(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 12, 12, 9, y, 'white', MULTISHOP_WHITE);
+  r.box(x, z, 12.4, 12.4, 2, y + 9, 'white', 0xf2eadb);
+  r.box(x, z, 2, 2, 1.4, y + 11, 'charcoal', 0x1b1b1b);
+  r.box(x, z + 6.2, 6, 0.4, 2, y + 3, 'white', MULTISHOP_RED);
+}
+
+/** A tall fridge with a seam between its two doors and a handle on each. */
+function fridge(r: Room, x: number, z: number): void {
+  r.box(x, z, 24, 22, 62, 0, 'white', 0xe9ecef);
+  r.box(x, z + 11.1, 24, 0.4, 0.6, 40, 'charcoal', 0x2b2f36);
+  r.box(x + 8, z + 11.6, 1.2, 1, 10, 42, 'metal', 0xc0c4cc);
+  r.box(x + 8, z + 11.6, 1.2, 1, 14, 20, 'metal', 0xc0c4cc);
+}
+
+/** A front loading washing machine: a white body, a round window and a dark control strip. */
+function washer(r: Room, x: number, z: number): void {
+  r.box(x, z, 20, 20, 26, 0, 'white', MULTISHOP_WHITE);
+  r.box(x, z + 10.1, 20, 0.4, 5, 21, 'charcoal', 0x2b2f36);
+  r.box(x, z + 10.2, 11, 0.4, 11, 5, 'glass', 0x1b1b1b);
+}
+
+/** A tower fan: a slim white column on a round base, with a dark grille down its front. */
+function towerFan(r: Room, x: number, z: number): void {
+  r.box(x, z, 12, 12, 2, 0, 'white', 0xf2f2f2);
+  r.box(x, z, 7, 7, 40, 2, 'white', 0xf2f2f2);
+  r.box(x, z + 3.6, 4, 0.4, 32, 6, 'charcoal', 0x2b2f36);
+}
+
+/** A split air conditioner high on a side wall: a white case with a dark louvre along its lower edge. */
+function splitAir(r: Room, side: -1 | 1, z: number, half: number): void {
+  r.box(side * (half - 5), z, 8, 34, 14, 140, 'white', MULTISHOP_WHITE);
+  r.box(side * (half - 8.9), z, 0.6, 30, 2.5, 141, 'charcoal', 0x2b2f36);
+}
+
+/** What the upper back shelf holds, in order: the small kitchen appliances, each within 14 by 12 units. */
+const SHELF_APPLIANCES = [airFryer, toaster, coffeeMaker, riceCooker, kettle, standMixer, blender] as const;
+const SHELF_PITCH_UNITS = 13;
+
 /** A treadmill on the floor: a dark deck and belt, and a console with a screen at its rear end. */
 function treadmill(r: Room, x: number, z: number): void {
   r.box(x, z, 26, 66, 4, 0, 'charcoal', 0x2b2f36);
@@ -820,22 +908,32 @@ function multishop(r: Room, half: number): void {
   till(r, 0, SMALL_TILL, MULTISHOP_RED);
   const table = half / 2;
   r.solid(-table, 170, 44, 50, 30, 0, 'white', 0xf2f2f2);
-  airFryer(r, -table - 10, 160, 30);
-  airFryer(r, -table + 10, 160, 30);
-  airFryer(r, -table, 180, 30);
+  airFryer(r, -table - 10, 157, 30);
+  airFryer(r, -table + 10, 157, 30);
+  microwave(r, -table, 182, 30);
   r.solid(table, 170, 44, 50, 30, 0, 'white', 0xf2f2f2);
-  blender(r, table - 8, 160, 30);
-  blender(r, table + 8, 160, 30);
-  blender(r, table, 180, 30);
+  blender(r, table - 14, 157, 30);
+  kettle(r, table, 157, 30);
+  coffeeMaker(r, table + 14, 157, 30);
+  standMixer(r, table - 8, 182, 30);
+  riceCooker(r, table + 10, 182, 30);
   treadmill(r, -table, 100);
   vacuum(r, table, 100);
+  // Floor standing appliances against the side walls, below the demonstration TVs, and a split air conditioner above each.
+  fridge(r, -half + 14, 140);
+  towerFan(r, -half + 12, 104);
+  washer(r, half - 14, 170);
+  for (const side of [-1, 1] as const) splitAir(r, side, 150, half);
   demoTv(r, -1, 180, 110, half);
   demoTv(r, 1, 120, 110, half);
   // Appliances on both side walls, in front of the demonstration TVs, and a row of boxes on the upper back wall.
   for (const side of [-1, 1] as const) sideWallUnit(r, side, half, 28, 92, [40, 70, 100], 0xfbfbfb, goodsItem(MULTISHOP_GOODS, 73 + side));
   for (const [x1, x2] of [[-120, -26], [26, 120]] as const) {
-    r.box((x1 + x2) / 2, 9, x2 - x1, 10, 2, 128, 'desk', 0xfbfbfb);
-    for (let x = x1 + 8; x + 4 <= x2; x += 12) r.box(x, 9, 9, 8, 12, 130, 'white', MULTISHOP_GOODS[Math.floor((x - x1) / 12) % MULTISHOP_GOODS.length]);
+    r.box((x1 + x2) / 2, 11, x2 - x1, 14, 2, 128, 'desk', 0xfbfbfb);
+    let slot = 0;
+    for (let x = x1 + SHELF_PITCH_UNITS / 2 + 1; x + SHELF_PITCH_UNITS / 2 <= x2; x += SHELF_PITCH_UNITS) {
+      SHELF_APPLIANCES[(slot++ + (x1 < 0 ? 0 : 3)) % SHELF_APPLIANCES.length](r, x, 11, 130);
+    }
   }
 }
 

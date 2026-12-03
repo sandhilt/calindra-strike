@@ -103,7 +103,7 @@ import { trainHornAt, trainPose, TRAIN_ENGINE_OFFSET_UNITS, type ToyTrain, type 
 import { NearbyLoops, ambientEmitters, SAME_FLOOR_UNITS } from './nearby-loops.ts';
 import { StationTracks } from './station-tracks.ts';
 import { radioMenuKey, type OpenRadioMenu, type RadioKeyResult } from './radio-menu.ts';
-import { buttonKeepsKey, numberedMenuItem } from './weapon-menu.ts';
+import { buttonKeepsKey, isBackKey, numberedMenuItem } from './weapon-menu.ts';
 import { ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, buyHint, spendableZpc, BUY_WEAPONS, buyCursorRow, buyMenuKey, buyMenuPage, buyNavKey, buyRows, groupedBuyKey, rebuyRefusal, refusalText, type BuyChoice, type BuyCursor, type BuyMenuView } from './zpc.ts';
 import { RADIO_VOICE, createSpeaker } from './speech.ts';
 import { streakTierOf } from './streak-tier.ts';
@@ -1691,12 +1691,12 @@ export class ClientGame {
   }
 
   private onBuyKey(code: string): boolean {
-    if (code === 'Escape' || this.input.matches('buy', code)) {
-      this.closeBuy();
+    if (isBackKey(code) && this.buyCategory !== null) {
+      this.showBuyCategory(null);
       return true;
     }
-    if (code === 'Backspace' && this.buyCategory !== null) {
-      this.showBuyCategory(null);
+    if (code === 'Escape' || this.input.matches('buy', code)) {
+      this.closeBuy();
       return true;
     }
     const page = buyMenuPage(BUY_WEAPONS, this.buyCategory);

@@ -8,7 +8,7 @@ import { SOUND_PACKS } from '../game/sound-packs/index.ts';
 import { MODE_LABEL, hasPlayerPoints, isTeamMode, TEAMS, WEAPON, type WeaponCategory, type VoteInfo, type WeaponId, getMap, weaponDef } from '@calindra-strike/shared';
 import type { PodiumData, TeamPanel } from '../game/client.ts';
 import { CROSSHAIR_COLORS, type Settings, saveSettings } from '../settings.ts';
-import { categoryMenuKey, categoryWeaponKey, isReadyKey, weaponMenuKey, weaponPage, PRIMARY_MENU_CHOICES, weaponCategories, weaponMenuLevels, weaponsInCategory, WEAPON_CATEGORY_LABEL, WEAPON_MENU_DIGITS } from '../game/weapon-menu.ts';
+import { categoryMenuKey, categoryWeaponKey, isBackKey, isReadyKey, weaponMenuKey, weaponPage, PRIMARY_MENU_CHOICES, weaponCategories, weaponMenuLevels, weaponsInCategory, WEAPON_CATEGORY_LABEL, WEAPON_MENU_DIGITS } from '../game/weapon-menu.ts';
 import { weaponPicker } from './weapon-picker.ts';
 import { ICONS, type IconName, gameLogo, h, svg } from './dom.ts';
 import { actionBindingLabel } from '../game/bindings.ts';
@@ -394,7 +394,7 @@ export class Overlays {
       if (weaponsInCategory(PRIMARY_MENU_CHOICES, this.loadoutCategory).length > WEAPON_MENU_DIGITS) {
         this.loadoutRows.append(h('button', { class: 'btn', type: 'button', disabled: this.loadoutLocked, text: '0 · próxima página', onclick: () => this.nextLoadoutPage() }));
       }
-      this.loadoutRows.append(h('button', { class: 'btn', type: 'button', disabled: this.loadoutLocked, text: 'Voltar às categorias', onclick: () => this.showLoadoutCategory(null) }));
+      this.loadoutRows.append(h('button', { class: 'btn', type: 'button', disabled: this.loadoutLocked, text: 'Voltar às categorias (esc)', onclick: () => this.showLoadoutCategory(null) }));
     }
   }
 
@@ -413,7 +413,7 @@ export class Overlays {
       const category = categoryMenuKey(e.code, PRIMARY_MENU_CHOICES);
       if (!category) return;
       this.showLoadoutCategory(category);
-    } else if (this.loadoutCategory && e.code === 'Escape') {
+    } else if (this.loadoutCategory && isBackKey(e.code)) {
       this.showLoadoutCategory(null);
     } else if (this.loadoutCategory && NEXT_WEAPON_PAGE.test(e.code)) {
       this.nextLoadoutPage();
@@ -510,7 +510,7 @@ export class Overlays {
           h('span', { class: 'cs-name', text: WEAPON_CATEGORY_LABEL[category] }),
         ])),
         ...(page.kind === 'weapons' ? [
-          h('button', { class: 'btn', type: 'button', text: 'Voltar às categorias', onclick: () => this.hooks.buyCategory(null) }),
+          h('button', { class: 'btn', type: 'button', text: 'Voltar às categorias (esc)', onclick: () => this.hooks.buyCategory(null) }),
         ] : []),
         ...view.rows.map((row) => h('div', { class: 'buy-row', role: 'group', 'aria-label': row.name }, [
           h('div', { class: 'buy-weapon' }, [
@@ -538,7 +538,7 @@ export class Overlays {
           ? `Número ou ↑ ↓ e enter escolhe a categoria · ${close} ou esc fecha`
           : `↑ ↓ escolhe · enter compra · ${goldHint}${close} ou esc fecha` }),
         ...(page.kind === 'weapons' ? [
-          h('div', { class: 'cs-foot', text: 'Número compra a arma na coluna marcada · backspace volta às categorias' }),
+          h('div', { class: 'cs-foot', text: 'Número compra a arma na coluna marcada · esc ou backspace volta às categorias' }),
         ] : []),
       ]),
     );

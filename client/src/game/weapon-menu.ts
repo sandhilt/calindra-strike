@@ -73,6 +73,13 @@ export function stepWeapon(choices: readonly WeaponDef[], from: WeaponId, step: 
 
 export const CONFIRM_CODES: ReadonlySet<string> = new Set(['Enter', 'NumpadEnter', 'Space']);
 
+/** The keys that leave a weapon category for the category list, in the loadout and the buy menu alike. */
+export const BACK_CODES: ReadonlySet<string> = new Set(['Escape', 'Backspace']);
+
+export function isBackKey(code: string): boolean {
+  return BACK_CODES.has(code);
+}
+
 export function isReadyKey(code: string): boolean {
   return CONFIRM_CODES.has(code);
 }

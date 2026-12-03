@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BUY_MENU_WEAPONS, WEAPON, weaponDef } from '@calindra-strike/shared';
-import { categoryMenuKey, categoryWeaponKey, isReadyKey, weaponCategories, weaponMenuKey, weaponMenuLevels, weaponPage, weaponsInCategory, WEAPON_MENU_DIGITS, type WeaponMenuChoice, buttonKeepsKey, PRIMARY_MENU_CHOICES, stepWeapon, weaponPickerGroups } from '../src/game/weapon-menu.ts';
+import { categoryMenuKey, categoryWeaponKey, isBackKey, isReadyKey, weaponCategories, weaponMenuKey, weaponMenuLevels, weaponPage, weaponsInCategory, WEAPON_MENU_DIGITS, type WeaponMenuChoice, buttonKeepsKey, PRIMARY_MENU_CHOICES, stepWeapon, weaponPickerGroups } from '../src/game/weapon-menu.ts';
 
 const original = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN];
 
@@ -101,4 +101,9 @@ test('stepping from a weapon the list does not hold starts at its first or last'
   const some = [WEAPON.RIFLE, WEAPON.SMG].map(weaponDef);
   assert.equal(stepWeapon(some, WEAPON.MGL, 1), weaponPickerGroups(some)[0].weapons[0].id);
   assert.equal(stepWeapon(some, WEAPON.MGL, -1), weaponPickerGroups(some).at(-1)!.weapons.at(-1)!.id);
+});
+
+test('esc and backspace both leave a category, and no other key does', () => {
+  for (const code of ['Escape', 'Backspace']) assert.equal(isBackKey(code), true, code);
+  for (const code of ['Enter', 'Digit1', 'KeyB', 'Tab']) assert.equal(isBackKey(code), false, code);
 });

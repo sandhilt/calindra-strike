@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-03
+
+- Batata Quente keeps a standing tag on the left role badge for as long as the event lasts: `carrapetaRole` adds `event: 'Batata Quente'` while `frenzyUntilMs` is in the future, drawn as an orange pill (`.bomb-role-event`) with no seconds in it. The countdown stays on the status strip.
+
 ### 2026-12-02
 
 - The free-fall panel moves to the right edge while the buy menu is open, so it no longer sits on top of the menu (`.buying .drop-hud` in `client/src/styles.css`, class set by `ClientGame.updateHud`). Style only.

@@ -115,7 +115,8 @@ export function carryNotice(bomb: BombView, viewerId: number, useLabel = DEFAULT
     : { title: 'você está com o bug', hint: `leve até o círculo vermelho e segure ${useLabel}` };
 }
 
-export interface BombRole { side: 'attack' | 'defend'; label: string; goal: string }
+/** `event` is a standing tag for a running match event (Batata Quente), with no countdown in it. */
+export interface BombRole { side: 'attack' | 'defend'; label: string; goal: string; event?: string }
 
 /** The viewer's side in a defuse round and what it has to do right now, or null for spectators. */
 export function bombRole(bomb: BombView, viewerTeam: number, practice = false): BombRole | null {

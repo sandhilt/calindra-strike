@@ -1463,7 +1463,7 @@ export class ClientGame {
       const lunch = this.lunch;
       const role = this.spectator ? null
         : lunch ? lunchRole(lunch.attackers, this.myTeam, lunch.rush)
-          : this.alive ? carrapetaRole(this.carrapeta, this.myId) : null;
+          : this.alive ? carrapetaRole(this.carrapeta, this.myId, now) : null;
       hud.setBomb({ text: null, plant: -1, role, blackFriday: false, carry: null, activity: null });
       hud.setDefuse(defuseBannerScene(this.defuseBanner, now));
       return;

@@ -11,9 +11,10 @@ export function spendableZpc(wallet: number | null, nowMs: number, stepMs: numbe
   return wallet === null ? null : effectiveBalance(wallet, quoteFactor(nowMs, stepMs));
 }
 
-export function buyHint(nowMs: number, untilMs: number | null, buyKeyLabel: string): string | null {
+/** The buy hint under the ZPC chip: the menu key, the countdown and the rebuy key (`rebuy`). */
+export function buyHint(nowMs: number, untilMs: number | null, buyKeyLabel: string, rebuyKeyLabel: string): string | null {
   if (untilMs === null || nowMs >= untilMs) return null;
-  return `${buyKeyLabel} · comprar armas (${Math.ceil((untilMs - nowMs) / 1000)} s)`;
+  return `${buyKeyLabel} · comprar armas (${Math.ceil((untilMs - nowMs) / 1000)} s) · ${rebuyKeyLabel} recompra`;
 }
 
 export interface BuyChoice {
@@ -40,13 +41,20 @@ export interface BuyRow {
 
 export const GOLD_DAMAGE_PERCENT = Math.round((GOLD_DAMAGE_MULT - 1) * 100);
 
-/** What the buy menu shows: the balance (null until the first wallet event), the quote and the lines. */
+/** The keyboard position in the buy menu: a row, and whether its golden offer is the one under it. */
+export interface BuyCursor {
+  readonly row: number;
+  readonly gold: boolean;
+}
+
+/** What the buy menu shows: the balance (null until the first wallet event), the quote, the lines and the keyboard position. */
 export interface BuyMenuView {
   readonly balance: number | null;
   readonly quote: number;
   readonly rows: readonly BuyRow[];
   /** The server's reason for the last refused purchase, or empty. */
   readonly notice: string;
+  readonly cursor: BuyCursor;
 }
 
 /** Each column keeps the same shortcut order as the weapon list. */
@@ -75,6 +83,56 @@ export function buyMenuKey(code: string): BuyChoice | null {
   const count = BUY_MENU_WEAPONS.length;
   const weapon = BUY_MENU_WEAPONS[index % count];
   return { weapon, gold: index >= count };
+}
+
+/** The key that flips the cursor between the standard and the golden offer. G is free while the menu is open: spray cannot fire then. */
+export const BUY_FLIP_CODE = 'KeyG';
+
+export type BuyNav =
+  | { readonly kind: 'cursor'; readonly cursor: BuyCursor }
+  | { readonly kind: 'buy'; readonly choice: BuyChoice };
+
+/** The offer under the cursor. Golden falls back to standard for a weapon with no golden price. */
+export function buyChoiceAt(cursor: BuyCursor, weapons: readonly WeaponId[] = BUY_MENU_WEAPONS): BuyChoice | null {
+  const weapon = weapons[cursor.row];
+  if (weapon === undefined) return null;
+  return { weapon, gold: cursor.gold && priceOf(weapon, true) !== null };
+}
+
+/** Up and Down move the row, G flips standard and golden, Enter buys the offer under the cursor. Other keys are not the menu's. */
+/** What the rebuy key knows: the player, the server clock, the buy window's end, the price and the spendable balance. */
+export interface RebuyState {
+  readonly alive: boolean;
+  readonly nowMs: number;
+  readonly buyUntilMs: number | null;
+  readonly price: number | null;
+  readonly balance: number;
+}
+
+/** The rebuy checks in the server's order (dead, late, not-for-sale, broke): the first one is the reason shown, null means send the buy. */
+export function rebuyRefusal(state: RebuyState): BuyRefusal | null {
+  if (!state.alive) return 'dead';
+  if (state.buyUntilMs === null || state.nowMs >= state.buyUntilMs) return 'late';
+  if (state.price === null) return 'not-for-sale';
+  return state.balance < state.price ? 'broke' : null;
+}
+
+export function buyNavKey(code: string, cursor: BuyCursor, weapons: readonly WeaponId[] = BUY_MENU_WEAPONS): BuyNav | null {
+  switch (code) {
+    case 'ArrowUp':
+      return { kind: 'cursor', cursor: { ...cursor, row: Math.max(0, cursor.row - 1) } };
+    case 'ArrowDown':
+      return { kind: 'cursor', cursor: { ...cursor, row: Math.min(weapons.length - 1, cursor.row + 1) } };
+    case BUY_FLIP_CODE:
+      return { kind: 'cursor', cursor: { ...cursor, gold: !cursor.gold } };
+    case 'Enter':
+    case 'NumpadEnter': {
+      const choice = buyChoiceAt(cursor, weapons);
+      return choice === null ? null : { kind: 'buy', choice };
+    }
+    default:
+      return null;
+  }
 }
 
 /** "ZPC 523456": the balance and the quote are whole numbers. */

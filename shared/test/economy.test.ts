@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_BALANCE_STEP_DEFAULT_MS, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, ZPC_BALANCE_CAP, ZPC_PRICE, ZPC_KILL_REWARD, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
+import { ECONOMY_SPAWN_PRIMARY, PRIMARY_CHOICES, effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_BALANCE_STEP_DEFAULT_MS, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, ZPC_BALANCE_CAP, ZPC_PRICE, ZPC_KILL_REWARD, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
 
 const open: BuyState = {
   serverOn: true,
@@ -240,4 +240,9 @@ it('clamps spendable ZPC and converts a purchase at the fixed price back to stor
     const left = storedAfterSpend(stored, factor, 1500);
     assert.equal(effectiveBalance(left, factor), balance - 1500);
   }
+});
+
+it('the economy spawn primary is a loadout choice that the buy menu also sells', () => {
+  assert.ok(PRIMARY_CHOICES.includes(ECONOMY_SPAWN_PRIMARY));
+  assert.ok(BUY_MENU_WEAPONS.includes(ECONOMY_SPAWN_PRIMARY));
 });

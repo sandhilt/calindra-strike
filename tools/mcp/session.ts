@@ -530,6 +530,10 @@ export class GameSession {
       } };
     });
   }
+  /** In an economy match the server ignores the loadout: the weapons come from the buy menu. False before the player has joined. */
+  loadoutLocked(): boolean {
+    return this.state.phase === 'playing' && this.state.view.match.economy !== undefined;
+  }
   /**
    * A buy asks the server and waits for its `buy` event, which the server sends to the buyer only. The answer
    * normally comes within a tick; without one the purchase is reported as `no-answer` so the agent is not left waiting.

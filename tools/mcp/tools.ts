@@ -244,10 +244,11 @@ export const toolDefinitions: Definition[] = [
   },
   {
     name: 'choose_loadout',
-    description: 'Choose rifle, smg or shotgun for the next spawn.',
+    description: 'Choose rifle, smg or shotgun for the next spawn. Locked in a match with the ZupoCoin economy (Eu Entrego, debug defusion and hora de almoçar, where get_state.economy is set): the weapons come from the buy tool there, and this tool refuses. Outside those matches it sets the next spawn.',
     properties: { primary: primarySchema },
     required: ['primary'],
     run: (s, a) => {
+      if (s.loadoutLocked()) throw new Error('Loadout is locked in this match: its weapons come from the buy menu. Use the buy tool (get_state.economy.weapons lists the prices).');
       s.send({ t: 'loadout', primary: primary(a) });
       return 'Loadout requested';
     },

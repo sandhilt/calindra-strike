@@ -2256,10 +2256,36 @@ input:focus-visible {
   grid-column: 1 / -1;
 }
 
-.buy-offer kbd {
+.buy-offer kbd,
+.buy-key {
+  min-width: 1.5em;
   border: 1px solid currentColor;
   border-radius: 3px;
-  padding: 0 3px;
+  padding: 0 4px;
+  text-align: center;
+  font-weight: 700;
+  background: #0008;
+}
+
+.buy-row.cursor .buy-weapon strong {
+  color: #fff;
+}
+
+.buy-offer.cursor {
+  background: var(--lime-soft);
+  outline: 1px solid currentColor;
+}
+
+.loadout-lock {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.primary-settings.locked .seg button,
+.cs-weapon:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .buy-gold {

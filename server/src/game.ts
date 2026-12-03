@@ -97,7 +97,7 @@ import {
   practiceRound,
   weaponDef,
   weaponDamage,
-  canBuy, effectiveBalance, quoteFactor, storedAfterSpend,
+  canBuy, ECONOMY_SPAWN_PRIMARY, effectiveBalance, quoteFactor, storedAfterSpend,
   hasEconomy,
   isFirstBlood,
   killReward,
@@ -1272,8 +1272,15 @@ export class Game {
     });
   }
 
+  /** In an economy match the loadout is locked: the buy menu sells the primary, so a loadout message changes nothing. */
   setLoadout(p: ServerPlayer, primary: WeaponId): void {
+    if (this.economyOn()) return;
     p.primaryChoice = primary;
+  }
+
+  /** A player with a wallet spawns with the fixed economy primary; bots keep the roll they were given. */
+  private spawnPrimary(p: ServerPlayer): WeaponId {
+    return this.economyOn() && p.wallet !== null ? ECONOMY_SPAWN_PRIMARY : p.primaryChoice;
   }
 
   chat(p: ServerPlayer, text: string): void {
@@ -1607,7 +1614,7 @@ export class Game {
       if (score > best.score) best = { x, z, score };
     }
     const yaw = Math.atan2(best.x, best.z);
-    spawnState(p.state, best.x, this.map.dropHeight, best.z, yaw, p.primaryChoice);
+    spawnState(p.state, best.x, this.map.dropHeight, best.z, yaw, this.spawnPrimary(p));
     p.alive = true;
     p.spawnTick = this.tick;
     if (this.economyOn() && p.wallet !== null) {

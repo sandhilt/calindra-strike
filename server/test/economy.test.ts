@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { effectiveBalance, quoteFactor, storedAfterSpend, priceOf, RF_GOLD, SNAPSHOT_EVERY_TICKS, WEAPON, ctfBases, weaponDef, type GameMode, type ServerMsg } from '@calindra-strike/shared';
+import { ECONOMY_SPAWN_PRIMARY, effectiveBalance, quoteFactor, storedAfterSpend, priceOf, RF_GOLD, SNAPSHOT_EVERY_TICKS, WEAPON, ctfBases, weaponDef, type GameMode, type ServerMsg } from '@calindra-strike/shared';
 import { Game, type GameOptions, type ServerPlayer, type ZpcOptions } from '../src/game.ts';
 
 const OPEN: ZpcOptions = { enabled: true, start: 800, cap: 16000, buyWindowMs: 30_000, balanceStepMs: 5000 };
@@ -350,4 +350,25 @@ it('sends the spawn deadline only to its owner when the economy is enabled', () 
     inactive.game['spawn'](player);
     assert.ok(player.events.every(e => e.k !== 'buyopen'));
   }
+});
+
+it('locks the loadout in an economy match: the message changes nothing and the spawn takes the economy primary', () => {
+  const { game, players: [other] } = setup(1);
+  const p = game.join('Lock', 0, WEAPON.SHOTGUN, () => {}) as ServerPlayer;
+  assert.notEqual(typeof p, 'string');
+  assert.ok(p.wallet !== null && other.wallet !== null);
+  game.setLoadout(p, WEAPON.SMG);
+  assert.equal(p.primaryChoice, WEAPON.SHOTGUN);
+  game['spawn'](p);
+  assert.equal(p.state.primary, ECONOMY_SPAWN_PRIMARY);
+});
+
+it('honours the loadout outside the economy modes', () => {
+  const { game } = setup(1, 'tdm');
+  const p = game.join('Free', 0, WEAPON.SHOTGUN, () => {}) as ServerPlayer;
+  assert.notEqual(typeof p, 'string');
+  game.setLoadout(p, WEAPON.SMG);
+  assert.equal(p.primaryChoice, WEAPON.SMG);
+  game['spawn'](p);
+  assert.equal(p.state.primary, WEAPON.SMG);
 });

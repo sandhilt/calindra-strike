@@ -48,6 +48,7 @@ import {
   RF_AIM,
   RF_GOLD,
   priceOf,
+  type BuyRefusal,
   type ResultRow,
   type RosterEntry,
   type SpectatorEntry,
@@ -100,7 +101,7 @@ import { trainHornAt, trainPose, TRAIN_ENGINE_OFFSET_UNITS, type ToyTrain, type 
 import { NearbyLoops, ambientEmitters, SAME_FLOOR_UNITS } from './nearby-loops.ts';
 import { StationTracks } from './station-tracks.ts';
 import { radioMenuKey, type OpenRadioMenu, type RadioKeyResult } from './radio-menu.ts';
-import { ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, buyHint, spendableZpc, buyMenuKey, buyRows, refusalText, type BuyMenuView } from './zpc.ts';
+import { ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, buyHint, spendableZpc, buyMenuKey, buyNavKey, buyRows, rebuyRefusal, refusalText, type BuyChoice, type BuyCursor, type BuyMenuView } from './zpc.ts';
 import { RADIO_VOICE, createSpeaker } from './speech.ts';
 import type { StreakSound } from './sound-packs/types.ts';
 import { type Bindings, actionBindingLabel } from './bindings.ts';
@@ -239,6 +240,8 @@ export interface UiHooks {
   showPodium(data: PodiumData | null, next: string): void;
   /** The ZupoCoin buy menu, or null to hide it. */
   showBuy(view: BuyMenuView | null): void;
+  /** In an economy match the loadout selectors are locked and name the buy key; null unlocks them. */
+  setLoadoutLock(buyKey: string | null): void;
   updateVotes(counts: number[], mine: number): void;
   updatePodiumCountdown(seconds: number): void;
   /** Seconds left to confirm "pronto" before the server kicks the player, null once confirmed. */
@@ -428,6 +431,12 @@ export class ClientGame {
   private buyUntil: number | null = null;
   /** The server's reason for the last purchase it refused, shown in the open menu. */
   private buyNotice = '';
+  /** The keyboard position in the open buy menu. */
+  private buyCursor: BuyCursor = { row: 0, gold: false };
+  /** The last offer this player bought in the match, for the rebuy key; null until a purchase. */
+  private lastBought: BuyChoice | null = null;
+  /** Set when the rebuy key asked the server, so its answer shows as a line even with the menu closed. */
+  private rebuyAsked = false;
   private economyHudAt = 0;
   private readonly speakRadio = createSpeaker(RADIO_VOICE, 'radio');
   private podiumActive = false;
@@ -457,6 +466,7 @@ export class ClientGame {
     this.idleKickWarmupMs = welcome.spectator ? null : welcome.idleKickWarmupMs;
     this.myId = welcome.id;
     this.match = welcome.match;
+    this.syncLoadoutLock();
     this.clockOffset = welcome.time - performance.now();
 
     this.renderer = new THREE.WebGLRenderer({ antialias: QUALITY[settings.quality].antialias, powerPreference: 'high-performance' });
@@ -629,7 +639,9 @@ export class ClientGame {
     this.sfx.setMusicVolume(s.musicVolume);
     this.sfx.setAnnouncer(s.announcer);
     if (this.sfx.setPack(s.soundPack)) this.sfx.shot(s.primary, null, false);
-    if (!this.spectator) this.net.send({ t: 'loadout', primary: s.primary });
+    this.syncLoadoutLock();
+    // The server ignores a loadout in an economy match, and its selectors are locked, so none is sent there.
+    if (!this.spectator && !this.match.economy) this.net.send({ t: 'loadout', primary: s.primary });
   }
 
   /** The parts of a tier that can change mid-match. Edge smoothing needs a new renderer, so it waits for the next join. */
@@ -1290,16 +1302,21 @@ export class ClientGame {
       case 'buyopen':
         if (this.match.economy && this.match.phase !== 'podium') this.buyUntil = e.until;
         break;
-      case 'buy':
-        if (!this.buyOpen) break;
+      case 'buy': {
+        const rebuy = this.rebuyAsked;
+        this.rebuyAsked = false;
         if (e.ok === 1) {
-          this.sfx.loot();
-          this.closeBuy();
-        } else {
+          this.lastBought = { weapon: e.w, gold: e.g === 1 };
+          if (this.buyOpen || rebuy) this.sfx.loot();
+          if (this.buyOpen) this.closeBuy();
+        } else if (this.buyOpen) {
           this.buyNotice = e.why ? refusalText(e.why) : 'compra recusada';
           this.refreshBuy();
+        } else if (rebuy) {
+          this.hud.info(e.why ? refusalText(e.why) : 'compra recusada');
         }
         break;
+      }
       case 'join':
         if (e.id !== this.myId) this.hud.info(`${this.nameOf(e.id).name} entrou no jogo`);
         break;
@@ -1505,6 +1522,9 @@ export class ClientGame {
   private onMatch(info: MatchInfo): void {
     const before = this.match;
     this.match = info;
+    // The rebuy memory is per match: a new match going live forgets the last purchase.
+    if (info.phase === 'live' && before.phase !== 'live') this.lastBought = null;
+    this.syncLoadoutLock();
     if (info.phase !== 'live' || info.mode !== before.mode || info.map !== before.map) this.elimination = undefined;
     if (info.phase !== before.phase || info.mode !== before.mode || info.map !== before.map) {
       this.leadHolder = null;
@@ -1593,6 +1613,7 @@ export class ClientGame {
     if (!this.match.economy || this.buyOpen || this.chatOpen || this.menuOpen || this.podiumActive || this.spectator) return;
     this.buyOpen = true;
     this.buyNotice = '';
+    this.buyCursor = { row: 0, gold: false };
     this.setRadioMenu(null);
     document.exitPointerLock();
     this.refreshBuy();
@@ -1603,8 +1624,43 @@ export class ClientGame {
       this.closeBuy();
       return;
     }
-    const choice = buyMenuKey(code);
-    if (choice) this.buy(choice.weapon, choice.gold);
+    const digit = buyMenuKey(code);
+    if (digit) {
+      this.buy(digit.weapon, digit.gold);
+      return;
+    }
+    const nav = buyNavKey(code, this.buyCursor);
+    if (!nav) return;
+    if (nav.kind === 'buy') this.buy(nav.choice.weapon, nav.choice.gold);
+    else {
+      this.buyCursor = nav.cursor;
+      this.refreshBuy();
+    }
+  }
+
+  /**
+   * The rebuy key buys the last offer bought in this match, or the equipped one, without opening the menu. A refusal
+   * shows the server's reason text; the checks below are the server's own rules, so the line reads the same.
+   */
+  private rebuy(): void {
+    if (!this.match.economy) return;
+    const choice: BuyChoice = this.lastBought ?? { weapon: this.serverState.primary, gold: this.serverState.gold };
+    const now = this.serverNow();
+    const why = rebuyRefusal({
+      alive: this.alive, nowMs: now, buyUntilMs: this.buyUntil, price: priceOf(choice.weapon, choice.gold),
+      balance: spendableZpc(this.wallet, now, this.balanceStepMs()) ?? 0,
+    });
+    if (why !== null) {
+      this.hud.info(refusalText(why));
+      return;
+    }
+    this.rebuyAsked = true;
+    this.net.send({ t: 'buy', weapon: choice.weapon, ...(choice.gold ? { gold: true } : {}) });
+  }
+
+  /** The weapons come from the buy menu in an economy match: the loadout selectors lock and say where to buy. */
+  private syncLoadoutLock(): void {
+    this.ui.setLoadoutLock(this.match.economy ? actionBindingLabel(this.settings.bindings, 'buy') : null);
   }
 
   /** Asks the server for a weapon; its `buy` event answers, and a bought weapon closes the menu. */
@@ -1634,7 +1690,7 @@ export class ClientGame {
   private refreshBuy(now = this.serverNow()): void {
     if (!this.buyOpen) return;
     const balance = spendableZpc(this.wallet, now, this.balanceStepMs());
-    this.ui.showBuy({ balance, quote: zpcQuoteAt(now), rows: buyRows(balance ?? 0, this.alive ? { weapon: this.serverState.primary, gold: this.serverState.gold } : null), notice: this.buyNotice });
+    this.ui.showBuy({ balance, quote: zpcQuoteAt(now), rows: buyRows(balance ?? 0, this.alive ? { weapon: this.serverState.primary, gold: this.serverState.gold } : null), notice: this.buyNotice, cursor: this.buyCursor });
   }
 
   /** The balance window from the match info; an older server sends none, so the default window applies. */
@@ -1651,7 +1707,7 @@ export class ClientGame {
     if (now < this.economyHudAt) return;
     this.economyHudAt = now + ZPC_HUD_REFRESH_MS;
     const hint = this.alive && !this.serverState.dropping && !this.buyOpen && this.match.phase === 'live'
-      ? buyHint(now, this.buyUntil, actionBindingLabel(this.settings.bindings, 'buy'))
+      ? buyHint(now, this.buyUntil, actionBindingLabel(this.settings.bindings, 'buy'), actionBindingLabel(this.settings.bindings, 'rebuy'))
       : null;
     this.hud.setEconomy({
       balance: spendableZpc(this.wallet, now, this.balanceStepMs()) ?? 0, quote: zpcQuoteAt(now),
@@ -1714,6 +1770,7 @@ export class ClientGame {
     if (!this.input.locked || this.menuOpen || this.podiumActive || this.spectator) return;
     if (!this.deadWatchingRound() && this.input.matches('spray', code)) this.net.send({ t: 'spray' });
     if (this.input.matches('buy', code)) this.openBuy();
+    if (this.input.matches('rebuy', code)) this.rebuy();
     if (this.input.matches('screenshot', code)) this.screenshotPending = true;
     if (this.input.matches('chat', code)) this.openChat();
   }

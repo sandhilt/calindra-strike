@@ -195,6 +195,10 @@ export class Overlays {
   private lastSeconds = -1;
   private readonly readyCountdownEl = h('p', { class: 'ready-countdown hidden' });
   private readonly buyBox = h('div', { class: 'overlay buy-overlay hidden' });
+  /** Shown under the weapon list and the pause menu's weapon row while the economy locks the loadout. */
+  private readonly clickLockNote = h('p', { class: 'loadout-lock hidden' });
+  private readonly menuLockNote = h('p', { class: 'loadout-lock hidden' });
+  private loadoutLocked = false;
 
   constructor(
     private readonly root: HTMLElement,
@@ -221,6 +225,7 @@ export class Overlays {
       h('div', { class: 'cs-title', text: 'Escolha sua arma' }),
       ...this.weaponRows.values(),
       play,
+      this.clickLockNote,
       h('div', { class: 'cs-foot', text: 'Aperte o número ou clique' }),
     ]);
     this.click = h('div', { class: 'overlay' }, [
@@ -234,6 +239,7 @@ export class Overlays {
       ]),
     ]);
     this.menu = h('div', { class: 'overlay hidden' }, [this.buildMenu()]);
+    this.menu.querySelector('.primary-settings')?.append(this.menuLockNote);
     this.podium = h('div', { class: 'podium-ui hidden' }, [
       h('div', { class: 'head' }, [gameLogo('game-logo podium-logo'), this.podiumLabel, this.podiumTitle, this.podiumScore]),
       h('div', {}, [this.podiumCards, this.podiumNext]),
@@ -309,6 +315,7 @@ export class Overlays {
   }
 
   private pickPrimary(id: WeaponId): void {
+    if (this.loadoutLocked) return;
     this.settings.primary = id;
     saveSettings(this.settings);
     this.hooks.settingsChanged(this.settings);
@@ -337,6 +344,20 @@ export class Overlays {
     this.pickPrimary(id);
   };
 
+  /** In an economy match the weapons come from the buy menu: both weapon selectors are disabled and name the buy key. Null unlocks them. */
+  setLoadoutLock(buyKey: string | null): void {
+    const locked = buyKey !== null;
+    this.loadoutLocked = locked;
+    const note = locked ? `nesse modo as armas vêm do menu de compras (${buyKey})` : '';
+    for (const el of [this.clickLockNote, this.menuLockNote]) {
+      el.textContent = note;
+      el.classList.toggle('hidden', !locked);
+    }
+    for (const row of this.weaponRows.values()) row.disabled = locked;
+    this.menu.querySelector('.primary-settings')?.classList.toggle('locked', locked);
+    this.menu.querySelector('.primary-settings .seg')?.querySelectorAll('button').forEach((button) => { button.disabled = locked; });
+  }
+
   showClick(v: boolean): void {
     if (v) this.renderPrimaryChoice();
     this.click.classList.toggle('hidden', !v);
@@ -358,10 +379,12 @@ export class Overlays {
     if (title) title.textContent = `Compra · ${view.balance === null ? '—' : formatZpc(view.balance)}`;
     if (quote) quote.textContent = `cotação ${formatZpc(view.quote)}`;
     if (notice && notice.textContent !== view.notice) notice.textContent = view.notice;
-    const offers = view.rows.flatMap(row => row.offers);
+    this.buyBox.querySelectorAll<HTMLElement>('.buy-row').forEach((line, r) => line.classList.toggle('cursor', r === view.cursor.row));
+    const offers = view.rows.flatMap((row, r) => row.offers.map((offer) => ({ ...offer, row: r })));
     this.buyBox.querySelectorAll<HTMLButtonElement>('.buy-offer').forEach((button, i) => {
       const offer = offers[i];
       button.disabled = offer.missing > 0;
+      button.classList.toggle('cursor', offer.row === view.cursor.row && offer.gold === view.cursor.gold);
       const equipped = button.querySelector<HTMLElement>('.buy-equipped');
       if (equipped) equipped.hidden = !offer.equipped;
       const missing = button.querySelector<HTMLElement>('.buy-missing');
@@ -388,7 +411,7 @@ export class Overlays {
             type: 'button',
             onclick: () => this.hooks.buy(row.weapon, offer.gold),
           }, [
-            h('kbd', { text: String(offer.key) }),
+            h('kbd', { class: 'buy-key', text: String(offer.key) }),
             h('strong', { text: offer.gold ? 'dourada' : 'padrão' }),
             h('span', { text: formatZpc(offer.price) }),
             ...(offer.gold ? [h('small', { text: `+${GOLD_DAMAGE_PERCENT}% dano` })] : []),
@@ -398,7 +421,8 @@ export class Overlays {
         ])),
         h('div', { class: 'cs-foot buy-quote' }),
         h('div', { class: 'buy-notice', role: 'status' }),
-        h('div', { class: 'cs-foot', text: `1 a 5 padrão · 6 a 0 dourada · ${close} ou esc fecha` }),
+        h('div', { class: 'cs-foot', text: '1 a 5 padrão · 6 a 0 dourada' }),
+        h('div', { class: 'cs-foot', text: `↑ ↓ escolhe · enter compra · G troca padrão e dourada · ${close} ou esc fecha` }),
       ]),
     );
   }

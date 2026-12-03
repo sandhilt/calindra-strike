@@ -45,7 +45,8 @@ export interface GeometryByFamily {
   smg: { receiver: Box; barrel: Box; stock: SmgStock; magazine: SmgMagazine };
   rifle: {
     receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture;
-    optic: 'dot' | 'iron' | { kind: 'carry'; span: number; z: number } | { kind: 'scope'; shape: Cylinder };
+    /** 'none' leaves the sight to the spec's `dot`, the reflex sight on the receiver. */
+    optic: 'none' | 'iron' | { kind: 'carry'; span: number; z: number } | { kind: 'scope'; shape: Cylinder };
     magazine: CurvedMagazine | StraightMagazine;
     foregrip?: Box;
     handguardTrim?: Box;
@@ -63,10 +64,29 @@ type GeometrySpec = {
     & (Family extends 'pistol' ? { dual?: { leftOffset: Point } } : { dual?: never })
 }[keyof GeometryByFamily];
 
+/**
+ * A reflex (red dot) sight standing on the gun: `rail` is the model height it stands on, `z` its middle along the gun and
+ * `scale` its size next to the rifle's (1). `reflex` builds it together with the `sightTop` that puts its dot on the eye line.
+ */
+export interface ReflexMount {
+  rail: number;
+  z: number;
+  scale: number;
+}
+
+/** How far the dot sits above its rail at scale 1 (model units): the R7's dot is 6.2 up on a receiver that tops out at 4. */
+export const REFLEX_RISE_UNITS = 2.2;
+
+export function reflex(rail: number, z: number, scale = 1): { dot: ReflexMount; sightTop: number } {
+  return { dot: { rail, z, scale }, sightTop: rail + REFLEX_RISE_UNITS * scale };
+}
+
 export type RenderSpec = (GeometrySpec | { family: 'melee' | 'special'; dual?: never }) & {
   muzzle: Point;
   /** Model units above the weapon origin, at the top of the sight or centre of the dot. */
   sightTop: number;
+  /** The reflex sight on the gun, when it has one: its `ads.kind` is then 'dot'. Set with `reflex`, which also gives `sightTop`. */
+  dot?: ReflexMount;
   casing: CasingSpec | null;
   smoke: { heatPerShot: number; sizeScale: number } | null;
   tracer: ProjectileRule;
@@ -135,7 +155,12 @@ const MACHINE_GUN: KickFeel = {
 export const DEFAULT_KICK = jolt(0.7);
 const HEAVY_KICK = jolt(1.6);
 const LONG_GUN_EXCHANGE = { left: 0.5, up: 3, yaw: 0.5, roll: 0.3 };
-export const RIFLE_DOT_HEIGHT_UNITS = 6.2;
+export const RIFLE_DOT_HEIGHT_UNITS = 4 + REFLEX_RISE_UNITS;
+/** The reflex sight is smaller on a pistol slide and a little smaller on a submachine gun than on the rifle (scale 1). Tuning values. */
+const PISTOL_REFLEX_SCALE = 0.6;
+const SMG_REFLEX_SCALE = 0.9;
+/** The top of the lime rail along the straight-magazine submachine guns, which the sight stands on (model units). */
+const SMG_RAIL_TOP = 4.1;
 
 const CASING_WORLD_BACK_UNITS = 10;
 function casing(variant: number, scale: number, port: Point): CasingSpec {
@@ -254,7 +279,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.RIFLE]: {
     family: 'rifle',
     muzzle: [0, 1.8, -34],
-    sightTop: RIFLE_DOT_HEIGHT_UNITS,
+    ...reflex(4, -2),
     casing: casing(CASING_BRASS.variant, 1.3, [1.5, 2.6, -5]),
     smoke: { heatPerShot: 0.22, sizeScale: 1.2 },
     voice: { noiseFreq: 1500, noiseQ: 0.7, decay: 0.13, thump: 95, thumpDecay: 0.09, tail: 0.45, gain: 0.75, crack: 2600 },
@@ -267,7 +292,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       furniture: 'poly',
       handguard: [3.2, 4, 10, 1.5, -17],
       handguardTrim: [3.3, 0.6, 8, 2.7, -17],
-      optic: 'dot',
+      optic: 'none',
       magazine: { kind: 'curved', y: -0.9, z: -8, pitch: 0.16, curve: 1 },
     },
     exchangeFraming: LONG_GUN_EXCHANGE,
@@ -363,6 +388,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.SKULD]: {
     ...RENDER_PISTOL,
+    ...reflex(2.9, -1.5, PISTOL_REFLEX_SCALE),
     muzzle: [0, 2, -6.65],
     voice: { noiseFreq: 2250, noiseQ: 0.9, decay: 0.09, thump: 148, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3350 },
     geometry: { receiver: [1.8, 1.6, 7.8, 2.1, -2.5], barrel: [0.53, 3.9, 2, -4.4], magazine: [1.18, 4.5, 1.85, -2.4, 0.9, -0.25] },
@@ -370,6 +396,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.SINDRI]: {
     ...RENDER_PISTOL,
+    ...reflex(2.9, -1.7, PISTOL_REFLEX_SCALE),
     muzzle: [0, 2, -7.55],
     voice: { noiseFreq: 2050, noiseQ: 0.9, decay: 0.09, thump: 120, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3000 },
     geometry: { receiver: [1.95, 2.05, 8.9, 1.875, -2.8], barrel: [0.64, 4.7, 2, -5], magazine: [1.25, 4.6, 2.05, -2.45, 0.85, -0.21] },
@@ -377,6 +404,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.GUNGNIR]: {
     ...RENDER_PISTOL,
+    ...reflex(2.9, -2.3, PISTOL_REFLEX_SCALE),
     muzzle: [0, 2, -10.1],
     casing: casing(CASING_BRASS.variant, 1.35, [1.16, 2, -1.5]),
     smoke: { heatPerShot: 0.42, sizeScale: 1.2 },
@@ -387,6 +415,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.HUGINN]: {
     ...RENDER_PISTOL,
+    ...reflex(2.9, -2.2, PISTOL_REFLEX_SCALE),
     muzzle: [0, 2, -8.55],
     voice: { noiseFreq: 2700, noiseQ: 0.9, decay: 0.09, thump: 155, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3700 },
     geometry: { receiver: [1.65, 1.6, 9.8, 2.1, -3.4], barrel: [0.49, 5.2, 2, -5.8], magazine: [1.12, 5.0, 2.45, -2.65, 0.85, -0.26] },
@@ -394,6 +423,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.CORVOS]: {
     ...RENDER_PISTOL,
+    ...reflex(2.9, -1.5, PISTOL_REFLEX_SCALE),
     dual: { leftOffset: [-16.8, 0, 0] },
     muzzle: [0, 2, -8.05],
     voice: { noiseFreq: 2200, noiseQ: 0.9, decay: 0.09, thump: 127, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3150 },
@@ -404,7 +434,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.TEMPESTADE]: {
     family: 'shotgun',
     muzzle: [0, 2.1, -26],
-    sightTop: 3.6,
+    ...reflex(3.6, -0.5),
     casing: casing(CASING_SHELL.variant, 1.6, [1.7, 1.5, -4]),
     smoke: { heatPerShot: 0.36, sizeScale: 1.3 },
     voice: { noiseFreq: 1030, noiseQ: 0.55, decay: 0.17, thump: 88, thumpDecay: 0.12, tail: 0.5, gain: 0.88, crack: 2200 },
@@ -425,6 +455,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.LOKI]: {
     ...SMG_PRESENTATION,
+    ...reflex(SMG_RAIL_TOP, -0.8, SMG_REFLEX_SCALE),
     muzzle: [0, 1.7, -8.8],
     casing: casing(CASING_BRASS.variant, 1.15, [1.8, 2.6, -2]),
     smoke: { heatPerShot: 0.24, sizeScale: 1.15 },
@@ -447,6 +478,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.HEL]: {
     ...SMG_PRESENTATION,
+    ...reflex(SMG_RAIL_TOP, -1.7, SMG_REFLEX_SCALE),
     muzzle: [0, 1.8, -22.5],
     smoke: { heatPerShot: 0.24, sizeScale: 1.2 },
     casing: casing(CASING_BRASS.variant, 1, [1.5, 2.6, -2]),
@@ -462,6 +494,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.VALQUIRIA]: {
     ...SMG_PRESENTATION,
+    ...reflex(SMG_RAIL_TOP, -2.8, SMG_REFLEX_SCALE),
     muzzle: [0, 1.7, -21.6],
     casing: casing(CASING_BRASS.variant, 1.25, [1.9, 2.6, -2]),
     smoke: { heatPerShot: 0.24, sizeScale: 1.2 },
@@ -478,7 +511,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.SKADI]: {
     ...SMG_PRESENTATION,
     muzzle: [0, 2.1, -16.6],
-    sightTop: 6.9,
+    ...reflex(5.4, -2, SMG_REFLEX_SCALE),
     casing: casing(CASING_BRASS.variant, 1, [0, -1.2, 4]),
     smoke: { heatPerShot: 0.17, sizeScale: 0.95 },
     voice: { noiseFreq: 2300, noiseQ: 0.82, decay: 0.075, thump: 145, thumpDecay: 0.045, tail: 0.25, gain: 0.58, crack: 3400 },
@@ -497,14 +530,14 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.BERSERKER]: {
     ...RIFLE_PRESENTATION,
     muzzle: [0, 1.8, -34.9],
-    sightTop: 5.2,
+    ...reflex(3.8, -2),
     casing: casing(CASING_BRASS.variant, 1.35, [1.7, 2.6, -4]),
     voice: { noiseFreq: 1330, noiseQ: 0.7, decay: 0.135, thump: 92, thumpDecay: 0.1, tail: 0.48, gain: 0.8, crack: 2550 },
     geometry: {
       receiver: [3.2, 4.5, 16, 1.55, -4],
       barrel: [1.25, 1.25, 12, 1.8, -27],
       stock: { kind: 'fixed', shape: [2.85, 3.9, 12, 0.3, 10], finish: 'wood', pitch: 0.12 },
-      furniture: 'wood', handguard: [3.5, 3.5, 9.5, 1.6, -16.7], optic: 'iron',
+      furniture: 'wood', handguard: [3.5, 3.5, 9.5, 1.6, -16.7], optic: 'none',
       magazine: { kind: 'curved', y: -0.55, z: -7.5, pitch: 0.12, curve: 1.65 },
     },
     kick: jolt(0.96),
@@ -514,14 +547,14 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.HEIMDALL]: {
     ...RIFLE_PRESENTATION,
     muzzle: [0, 1.9, -34.9],
-    sightTop: 6.9,
+    ...reflex(3.4, -2.2),
     casing: casing(CASING_BRASS.variant, 1.25, [1.7, 2.55, -4]),
     voice: { noiseFreq: 1780, noiseQ: 0.73, decay: 0.11, thump: 108, thumpDecay: 0.075, tail: 0.34, gain: 0.72, crack: 2800 },
     geometry: {
       receiver: [3.1, 4.2, 17, 1.3, -4.3],
       barrel: [1.1, 1.1, 14, 1.9, -26],
       stock: { kind: 'fixed', shape: [2.3, 3.2, 11, 0.9, 9.7], finish: 'poly' },
-      furniture: 'poly', handguard: [3.55, 3.6, 12, 1.65, -17.7], optic: { kind: 'carry', span: 7.8, z: -3 },
+      furniture: 'poly', handguard: [3.55, 3.6, 12, 1.65, -17.7], optic: 'none',
       magazine: { kind: 'straight', shape: [2.2, 7.4, 3.7, -4, -7.5, 0.15] },
     },
     kick: jolt(0.69),
@@ -531,14 +564,14 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.TYR]: {
     ...RIFLE_PRESENTATION,
     muzzle: [0, 1.9, -33.9],
-    sightTop: 5.2,
+    ...reflex(3.75, -2.5),
     casing: casing(CASING_BRASS.variant, 1.3, [1.8, 2.5, -4.5]),
     voice: { noiseFreq: 1460, noiseQ: 0.71, decay: 0.116, thump: 101, thumpDecay: 0.085, tail: 0.38, gain: 0.73, crack: 2650 },
     geometry: {
       receiver: [3.4, 4.6, 16, 1.45, -4.5],
       barrel: [1.18, 1.18, 9, 1.9, -27.5],
       stock: { kind: 'skeleton', shape: [0.95, 2.6, 12.4, 0.7, 9.2], finish: 'steel' },
-      furniture: 'poly', handguard: [3.65, 3.1, 11.7, 1.1, -17.5], optic: 'iron',
+      furniture: 'poly', handguard: [3.65, 3.1, 11.7, 1.1, -17.5], optic: 'none',
       magazine: { kind: 'curved', y: -0.65, z: -8.3, pitch: 0.26, curve: 1.15 },
     },
     kick: jolt(0.81),
@@ -548,14 +581,14 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.FREYR]: {
     ...RIFLE_PRESENTATION,
     muzzle: [0, 1.85, -27.9],
-    sightTop: 7.65,
+    ...reflex(3.75, 1.5),
     casing: casing(CASING_BRASS.variant, 1.24, [1.8, 2.7, 4.4]),
     voice: { noiseFreq: 1820, noiseQ: 0.76, decay: 0.105, thump: 112, thumpDecay: 0.073, tail: 0.33, gain: 0.71, crack: 2980 },
     geometry: {
       receiver: [3.1, 4.9, 20, 1.3, -1],
       barrel: [1.1, 1.1, 8, 1.85, -22],
       stock: { kind: 'fixed', shape: [3.3, 4.6, 5.5, 0.55, 10.7], finish: 'poly' },
-      furniture: 'poly', handguard: [3.2, 3.4, 9.5, 1.15, -13.5], optic: { kind: 'carry', span: 15, z: -7 },
+      furniture: 'poly', handguard: [3.2, 3.4, 9.5, 1.15, -13.5], optic: 'none',
       magazine: { kind: 'straight', shape: [2.15, 6.55, 3.45, -3.8, 4.5, -0.04] },
     },
     kick: jolt(0.73),

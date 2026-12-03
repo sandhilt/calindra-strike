@@ -120,3 +120,39 @@ describe('dev bot crouching', () => {
     assert.ok(drive(0.5, always, ENEMY, 120).every((input) => !(input.buttons & BTN.DUCK)));
   });
 });
+
+describe('dev bot holds fire into cover', () => {
+  const ESCRITORIO = 1;
+  // The bot sees part of the enemy (a limb past the edge of cover), but its aimed line ends in the wall (found by sampling the map).
+  const HIDING = { self: { x: -1065, y: 0, z: 474 }, enemy: { x: -963, y: 0, z: 240 } };
+
+  function shots(self: { x: number; y: number; z: number }, enemy: { x: number; y: number; z: number }, ticks: number) {
+    const driver = new BotDriver({ decide: () => ({ role: 'hold', point: self, settle: 1000 }) }, 0.3, seeded(5));
+    const state = createPlayerState();
+    spawnState(state, self.x, self.y, self.z, 0, WEAPON.RIFLE);
+    state.dropping = false;
+    state.onGround = true;
+    const teams = new Map([[1, 0], [2, 1]]);
+    let sawEnemy = 0;
+    let attacks = 0;
+    for (let tick = 1; tick <= ticks; tick++) {
+      const snap: Snap = {
+        t: 'snap', time: tick * TICK_MS, ack: 0, me: packState(state),
+        ps: [[2, enemy.x, enemy.y, enemy.z, 0, 0, RF_ALIVE]], ad: [], fl: [], bm: [], lu: [], lc: [], su: [], lb: [],
+      };
+      const input = driver.drive(snap, ESCRITORIO, 1, teams, tick);
+      if (input.buttons & BTN.ATTACK) attacks++;
+      sawEnemy++;
+    }
+    return { attacks, sawEnemy };
+  }
+
+  it('does not pull the trigger while the aimed line hits a wall', () => {
+    assert.equal(shots(HIDING.self, HIDING.enemy, 240).attacks, 0);
+  });
+
+  it('still shoots an enemy in the open on the same map', () => {
+    const open = { x: -600, y: 0, z: 0 };
+    assert.ok(shots({ x: -600, y: 0, z: 400 }, open, 240).attacks > 0);
+  });
+});

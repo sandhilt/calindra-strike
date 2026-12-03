@@ -168,3 +168,11 @@ test('reload poses, kick feel and placement match the P1b samples', () => {
     if (previous) assert.equal(sampleAnimation(def), previous, def.tag);
   }
 });
+
+test('a gun with a red dot ADS carries a reflex sight on its model, and only those guns', () => {
+  for (const def of WEAPONS) {
+    const spec = renderSpec(def.id);
+    const hasDot = def.ads?.kind === 'dot';
+    assert.equal(Boolean(spec.dot), hasDot, def.tag + ': dot ADS and a reflex mount go together');
+  }
+});

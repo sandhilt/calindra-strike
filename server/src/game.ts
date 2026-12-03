@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import {
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava,
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootRow, takeFromBag, type LootBag,
-  BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_HEALTH, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY,
+  BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_HEALTH, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, DEATH_BANNER_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY,
   ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
   type EliminationRound, type EliminationSnapshot, type LeadState,
   eyeHeight, blastDamage, carrapetaEnemies, carrapetaKillPoints, carrapetaPointsPerSecond,
@@ -309,6 +309,7 @@ export interface GameOptions {
   modes?: ModeSetting | GameMode[];
   maps?: string[]; // map ids allowed in the rotation and the vote (empty = all)
   carrapetaPickupTimeoutSeconds?: number;
+  deathBannerMs?: number; // how long the client keeps the "eliminado" banner up (default DEATH_BANNER_SECONDS)
   ctfLimit?: number; // captures to win CTF early (0 = timer only)
   defuseLimit?: number; // rounds to win debug defusion early (0 = timer only)
   weaponJam?: boolean; // guns can jam (WEAPON_JAM; off unless the operator turns it on)
@@ -1350,6 +1351,7 @@ export class Game {
       next: podium ? this.rotation[(this.rotationIndex + 1) % this.rotation.length] : undefined,
       vote: podium ? { options: this.voteOptions, counts: this.voteCounts() } : undefined,
       respawnMs: this.respawnTicks() * TICK_MS,
+      deathBannerMs: this.opts.deathBannerMs ?? DEATH_BANNER_SECONDS * 1000,
       friendlyFire: this.friendlyFire && isTeamMode(this.mode),
       weaponJam: this.weaponJam,
       economy: this.economyOn() ? { buyWindowMs: this.zpc.buyWindowMs, balanceStepMs: this.zpc.balanceStepMs } : undefined,

@@ -4,7 +4,7 @@ import { isTracer, linkPlacement, reachedPath } from './belt-anim.ts';
 import { pistolPlacement } from './dual-pistols.ts';
 import { DRUM_CHAMBERS } from './drum-anim.ts';
 import type { ReloadPose } from './reload-anim.ts';
-import { renderSpec, type GeometryByFamily, type RenderFamily, type RenderSpec } from './weapon-render-spec.ts';
+import { REFLEX_RISE_UNITS, renderSpec, type GeometryByFamily, type ReflexMount, type RenderFamily, type RenderSpec } from './weapon-render-spec.ts';
 
 export { RIFLE_DOT_HEIGHT_UNITS } from './weapon-render-spec.ts';
 
@@ -119,17 +119,24 @@ const LAUNCHER_SKINS: Record<WeaponSkin, {
   carrapeta: { furniture: mats.walnut, trim: mats.gold, rings: mats.gold, darkTrim: mats.goldDark, shells: mats.brass, emblem: true },
 };
 
-/** Height of the red dot of the rifle's optic above the model origin (model units); `ads-view.ts` lifts the aimed gun to put it on the centre of the view. */
-const RIFLE_DOT_Z = -2;
+/** The smallest the lit dot of a reflex sight is drawn (model units), so it still reads on a pistol. Tuning value. */
+const DOT_MIN_UNITS = 0.4;
 
-/** A reflex optic on the rifle's rail: an open frame, the tinted glass at its front and the lit red dot at the rear, so the eye sees the dot clear of the tint. */
-function redDotSight(g: THREE.Group, y: number): void {
-  bx(g, 1.4, 0.5, 4.4, mats.gun, 0, 4.25, RIFLE_DOT_Z);
-  bx(g, 2.4, 0.5, 3.6, mats.gun2, 0, 4.75, RIFLE_DOT_Z);
-  for (const x of [-1.1, 1.1]) bx(g, 0.4, 2.4, 3.6, mats.gun2, x, y, RIFLE_DOT_Z);
-  bx(g, 2.4, 0.5, 3.6, mats.gun2, 0, y + 1.45, RIFLE_DOT_Z);
-  bx(g, 1.8, 2.4, 0.12, mats.lens, 0, y, RIFLE_DOT_Z - 1.4);
-  bx(g, 0.5, 0.5, 0.1, mats.dot, 0, y, RIFLE_DOT_Z + 1.2);
+/**
+ * A reflex optic standing on the gun: an open frame, the tinted glass at its front and the lit red dot at the rear, so the eye
+ * sees the dot clear of the tint. `mount.scale` 1 is the R7's. The dot is `REFLEX_RISE_UNITS` x scale over the rail, which
+ * is the `sightTop` that `ads-view.ts` lifts to the eye line.
+ */
+function reflexSight(g: THREE.Group, { rail, z, scale: s }: ReflexMount): void {
+  const dotY = rail + REFLEX_RISE_UNITS * s;
+  bx(g, 1.4 * s, 0.5 * s, 4.4 * s, mats.gun, 0, rail + 0.25 * s, z);
+  bx(g, 2.4 * s, 0.5 * s, 3.6 * s, mats.gun2, 0, rail + 0.75 * s, z);
+  for (const x of [-1.1, 1.1]) bx(g, 0.4 * s, 2.4 * s, 3.6 * s, mats.gun2, x * s, dotY, z);
+  bx(g, 2.4 * s, 0.5 * s, 3.6 * s, mats.gun2, 0, dotY + 1.45 * s, z);
+  bx(g, 1.8 * s, 2.4 * s, 0.12 * s, mats.lens, 0, dotY, z - 1.4 * s);
+  // The lit dot keeps a readable size on the small sights.
+  const dotSize = Math.max(DOT_MIN_UNITS, 0.5 * s);
+  bx(g, dotSize, dotSize, 0.1, mats.dot, 0, dotY, z + 1.2 * s);
 }
 
 function curvedMagazineGeometry(curve: number): THREE.ExtrudeGeometry {
@@ -233,6 +240,8 @@ export interface ReloadRig {
   supportGrip: THREE.Vector3;
   magazineGrip: THREE.Vector3 | null;
   sightTop: number;
+  /** The reflex sight to build on the gun, from its render spec. */
+  dot: ReflexMount | null;
   magazine: THREE.Object3D | null;
   /** Unit vector along which the magazine leaves the gun. */
   magDown: THREE.Vector3;
@@ -435,6 +444,7 @@ function buildPistol(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily[
   const slide = part(g, 0, 0, 0);
   modelBox(slide, geometry.receiver, mats.gun);
   bx(slide, 0.5, 0.5, 0.5, mats.lime, 0, 3.1, -6.1);
+  if (rig.dot) reflexSight(slide, rig.dot);
   bx(slide, 1.62, 0.35, 5, mats.lime, 0, 1.4, -3);
   bx(g, 1.5, 1.2, 7, mats.poly, 0, 0.6, -2);
   bx(g, 1.5, 4.6, 2.3, mats.poly, 0, -1.8, 0.8, -0.25);
@@ -465,11 +475,13 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
     const [width, height, length] = magazine.shape;
     bx(smgMag, width, 0.3, length * 0.65, mats.lime, 0, height / 2, 0);
     modelBox(g, magazine.sight, mats.gun);
+    if (rig.dot) reflexSight(g, rig.dot);
     rig.magDown.set(0, 1, 0);
     rig.supportBoltGrip = new THREE.Vector3(-1.9, 2.6, -2);
   } else {
     bx(g, 3.1, 0.5, 10, mats.lime, 0, 3.85, -3);
-    bx(g, 1, 1.4, 2.4, mats.gun, 0, 4.6, 0);
+    if (rig.dot) reflexSight(g, rig.dot);
+    else bx(g, 1, 1.4, 2.4, mats.gun, 0, 4.6, 0);
     rig.magDown = magDownFor(magazine.shape[5]);
   }
   const smgHandle = part(g, 0, 0, 0);
@@ -487,6 +499,7 @@ function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily
   modelBox(pump, geometry.handguard, mats.limeDim);
   bx(pump, 2.9, 0.5, 7.2, mats.lime, 0, 1.75, -17);
   stock(g, geometry.stock);
+  if (rig.dot) reflexSight(g, rig.dot);
   bx(g, 2.2, 5, 2.6, mats[geometry.furniture], 0, -2.4, 3.5, -0.4);
   const shell = part(g, -0.5, -2.3, -5);
   cyl(shell, 0.95, 3.4, mats.hull, 0, 0, 0);
@@ -645,10 +658,12 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
   const [stockWidth, , stockLength, stockY, stockZ] = geometry.stock.shape;
   if (geometry.stock.kind === 'fixed') bx(g, stockWidth + 0.1, 0.6, stockLength - 2, mats.lime, 0, stockY + 1.5, stockZ);
   const { optic } = geometry;
-  if (optic === 'dot') redDotSight(g, rig.sightTop);
+  if (rig.dot) reflexSight(g, rig.dot);
   else if (optic === 'iron') post(g, geometry.handguard, 0, guardZ, 0.5, 0.5, rig.sightTop, mats.gun);
-  else if (optic.kind === 'scope') scope(g, optic.shape, geometry.receiver);
-  else carryHandle(g, optic, [geometry.receiver, geometry.handguard], rig.sightTop);
+  else if (optic !== 'none') {
+    if (optic.kind === 'scope') scope(g, optic.shape, geometry.receiver);
+    else carryHandle(g, optic, [geometry.receiver, geometry.handguard], rig.sightTop);
+  }
   const rifleHandle = part(g, 0, 0, 0);
   bx(rifleHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
   rig.bolt = rifleHandle;
@@ -682,6 +697,7 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
     supportGrip: new THREE.Vector3(...(spec.supportGrip ?? DEFAULT_SUPPORT_GRIP)),
     magazineGrip: spec.magazineGrip ? new THREE.Vector3(...spec.magazineGrip) : null,
     sightTop: spec.sightTop,
+    dot: spec.dot ?? null,
     magazine: null,
     magDown: new THREE.Vector3(0, -1, 0),
     bolt: null,

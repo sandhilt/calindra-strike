@@ -4,7 +4,7 @@ import {
   carrapetaEnemies, isTeamMode, type BombPoint, type Cmd, type GameMode, type ServerMsg, NO_JAMS, type SimRules,
 } from '../shared/src/index.ts';
 import {
-  REACH_MAX_HEIGHT_UNITS, aimSkill, aimTolerance, crouchesToShoot, gauss, hasLineOfSight, aimHeight, sightHeights, readyToJump, restingSway, stepSway, waypointReached, type AimSkill,
+  REACH_MAX_HEIGHT_UNITS, aimSkill, aimTolerance, crouchesToShoot, gauss, hasLineOfSight, aimHeight, sightHeights, shotBlocked, readyToJump, restingSway, stepSway, waypointReached, type AimSkill,
 } from '../server/src/bot.ts';
 import { NavGrid, type NavNode } from '../server/src/nav.ts';
 import { carrapetaState } from './carrapeta-goals.ts';
@@ -101,6 +101,8 @@ export class BotDriver {
   private errYaw = 0;
   private errPitch = 0;
   private aimHead = false;
+  /** Straight-line distance from the eye to the point being aimed at, for the wall check before each trigger pull. */
+  private aimRange = 0;
   private crouchRoll = 1;
   private crouching = false;
   private readonly sway = restingSway();
@@ -225,7 +227,8 @@ export class BotDriver {
     const direction = Math.round(wrapAngle(moveYaw - this.yaw) / (Math.PI / 4));
     if (!settled) buttons |= STEER_BUTTONS[(direction + 8) % 8];
     const { weapon, secondary, mag, reserve } = this.state;
-    if (onTarget && tick % 30 < 20) buttons |= BTN.ATTACK;
+    // Seeing any part of the enemy picks it as the target, but the shot goes at the chest or head: hold fire while the aimed line hits cover, as BotBrain does.
+    if (onTarget && tick % 30 < 20 && !shotBlocked(world, x, eyeY, z, this.yaw, this.pitch, this.aimRange)) buttons |= BTN.ATTACK;
     if (mag[weapon] === 0 && reserve[weapon] > 0) buttons |= BTN.RELOAD;
     const slot = mag[weapon] === 0 && reserve[weapon] === 0 && weapon !== WEAPON.HAMMER
       ? weapon === secondary ? 3 : 2
@@ -260,6 +263,7 @@ export class BotDriver {
     this.errPitch *= settle;
     const aimY = enemy.y + aimHeight(enemy.stance, this.aimHead);
     const distance = Math.hypot(enemy.x - self.x, enemy.z - self.z);
+    this.aimRange = Math.hypot(distance, aimY - eyeY);
     const wantYaw = bearing(self, enemy);
     const wantPitch = Math.atan2(aimY - eyeY, distance);
     stepSway(this.sway, this.aim, dt, this.random);

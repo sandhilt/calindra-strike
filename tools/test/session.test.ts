@@ -1686,3 +1686,18 @@ test('use needs a bag within reach, not just one listed', async () => {
   assert.throws(() => session.use(), /No loot bag within reach/);
   session.close();
 });
+
+test('choose_loadout is refused in an economy match and sends nothing, and still sends the loadout elsewhere', async () => {
+  const economy = await joinedFor(true);
+  const refused = await callTool(economy.session, 'choose_loadout', { primary: 'smg' });
+  assert.equal(refused.isError, true);
+  assert.match(refused.content[0].text, /Loadout is locked in this match/);
+  assert.match(refused.content[0].text, /buy/);
+  assert.ok(!economy.socket.sent.some((m) => m.includes('"loadout"')));
+  economy.session.close();
+
+  const deathmatch = await joinedFor(false);
+  await callTool(deathmatch.session, 'choose_loadout', { primary: 'smg' });
+  assert.deepEqual(JSON.parse(deathmatch.socket.sent.at(-1)!), { t: 'loadout', primary: WEAPON.SMG });
+  deathmatch.session.close();
+});

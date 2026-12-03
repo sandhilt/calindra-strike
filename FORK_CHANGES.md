@@ -120,6 +120,12 @@ Changes made after the baseline, newest day first.
 
 - Sprays: one in ten comes out rainbow (`SPRAY_RAINBOW_CHANCE` in `shared/src/constants.ts`, rolled by `Game.spray` with the injected random). The `spray` event gains an optional `rb: 1`; the field is additive, so `PROTOCOL_VERSION` stays 34, and an older client paints it in the player's colour. The client draws it with one cached rainbow texture (`client/src/game/render/spray-look.ts`). MCP `scene.sprays` and `scene.facing.spray` carry `rainbow: true`. Not seen in the browser (no WebGL here).
 
+- ZupoCoin buy menu shortcuts: Up and Down move a highlighted row, `G` flips it between standard and golden, Enter buys it (`buyNavKey` in `client/src/game/zpc.ts`). Every row shows its 1–5 and 6–0 key chips, and the footer lists the keys.
+
+- `rebuy` (U by default, rebindable) buys the last offer bought in the match, or the equipped one, without opening the menu. A refusal shows its reason as a line, and the buy hint beside the ZPC chip names its key.
+
+- Loadout lock in economy matches (Eu Entrego, debug defusion, hora de almoçar): the server ignores `loadout`, a player with a wallet spawns with the rifle, the click-to-play and pause-menu weapon selectors are disabled with a note naming the buy key, and MCP `choose_loadout` refuses and points to `buy`. Bots and other modes are unchanged. No protocol change.
+
 ### 2026-11-30
 
 - ZupoCoin (ZPC) economy in Eu Entrego, debug defusion and hora de almoçar, the objective modes only (`MODE_RULES.economy`). Each player holds a wallet that starts at `ZPC_START` (800) and is capped at `ZPC_CAP` (16000): kills pay by weapon, captures, plants, defuses and round results pay, teamkills take money, and bots have no wallet. New settings `ZPC_ENABLED`, `ZPC_START`, `ZPC_CAP` and `ZPC_BUY_WINDOW_SECONDS` (`server/src/config.ts`, `shared/src/economy.ts`, `server/src/game.ts`). With `ZPC_ENABLED=0` those modes keep their airdrops.

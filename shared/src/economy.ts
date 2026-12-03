@@ -39,6 +39,12 @@ export function priceOf(weapon: WeaponId, gold: boolean): number | null {
 /** The weapons the buy menu sells, in shortcut order. */
 export const BUY_MENU_WEAPONS: readonly WeaponId[] = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG];
 
+/**
+ * The primary a player spawns with in an economy match. The loadout is locked there, so every buyer starts from
+ * this rifle (the settings default, and a weapon the buy menu sells) and buys the rest.
+ */
+export const ECONOMY_SPAWN_PRIMARY: WeaponId = WEAPON.RIFLE;
+
 /** One rule for every change to a wallet: a gain or a loss, kept between zero and the cap. */
 export function zpcBalanceAfter(balance: number, delta: number, cap: number = ZPC_BALANCE_CAP): number {
   return clamp(balance + delta, 0, cap);

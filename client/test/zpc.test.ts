@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { effectiveBalance, quoteFactor, BUY_MENU_WEAPONS, WEAPON, weaponDef, type BuyRefusal } from '@calindra-strike/shared';
-import { buyHint, spendableZpc, buyMenuKey, buyRows, formatZpc, quoteTrend, refusalText, sparkPoints } from '../src/game/zpc.ts';
+import { buyHint, buyChoiceAt, buyNavKey, rebuyRefusal, spendableZpc, buyMenuKey, buyRows, formatZpc, quoteTrend, refusalText, sparkPoints, BUY_FLIP_CODE, type BuyCursor } from '../src/game/zpc.ts';
 
 test('each weapon row has stats, two prices and two shortcut badges', () => {
   const rows = buyRows(16_000);
@@ -87,10 +87,47 @@ test('buy rows use the live spendable balance for the shortfall', () => {
   assert.equal(buyRows(up)[1].offers[0].missing, 0);
 });
 
-test('the hint uses the current binding and rounds up until the deadline', () => {
-  assert.equal(buyHint(0, null, 'M'), null);
-  assert.equal(buyHint(1, 12000, 'M'), 'M · comprar armas (12 s)');
-  assert.equal(buyHint(11999, 12000, 'K'), 'K · comprar armas (1 s)');
-  assert.equal(buyHint(12000, 12000, 'K'), null);
-  assert.equal(buyHint(12001, 12000, 'K'), null);
+test('the hint uses the current bindings, rounds up until the deadline and names the rebuy key', () => {
+  assert.equal(buyHint(0, null, 'M', 'U'), null);
+  assert.equal(buyHint(1, 12000, 'M', 'U'), 'M · comprar armas (12 s) · U recompra');
+  assert.equal(buyHint(11999, 12000, 'K', 'L'), 'K · comprar armas (1 s) · L recompra');
+  assert.equal(buyHint(12000, 12000, 'K', 'L'), null);
+  assert.equal(buyHint(12001, 12000, 'K', 'L'), null);
+});
+
+test('Up and Down move the row inside the list, and stop at the ends', () => {
+  const start: BuyCursor = { row: 0, gold: false };
+  assert.deepEqual(buyNavKey('ArrowDown', start), { kind: 'cursor', cursor: { row: 1, gold: false } });
+  assert.deepEqual(buyNavKey('ArrowUp', start), { kind: 'cursor', cursor: { row: 0, gold: false } });
+  const last: BuyCursor = { row: BUY_MENU_WEAPONS.length - 1, gold: true };
+  assert.deepEqual(buyNavKey('ArrowDown', last), { kind: 'cursor', cursor: last });
+});
+
+test('G flips the cursor between the standard and the golden offer, and keeps the row', () => {
+  assert.equal(BUY_FLIP_CODE, 'KeyG');
+  const golden: BuyCursor = { row: 2, gold: true };
+  assert.deepEqual(buyNavKey(BUY_FLIP_CODE, { row: 2, gold: false }), { kind: 'cursor', cursor: golden });
+  assert.deepEqual(buyNavKey(BUY_FLIP_CODE, golden), { kind: 'cursor', cursor: { row: 2, gold: false } });
+});
+
+test('Enter buys the offer under the cursor, and falls back to standard where a weapon has no golden price', () => {
+  assert.deepEqual(buyNavKey('Enter', { row: 3, gold: true }), { kind: 'buy', choice: { weapon: WEAPON.SNIPER, gold: true } });
+  assert.deepEqual(buyNavKey('NumpadEnter', { row: 1, gold: false }), { kind: 'buy', choice: { weapon: WEAPON.SMG, gold: false } });
+  assert.deepEqual(buyNavKey('Enter', { row: 0, gold: true }, [WEAPON.HAMMER]), { kind: 'buy', choice: { weapon: WEAPON.HAMMER, gold: false } });
+  assert.equal(buyChoiceAt({ row: 9, gold: false }), null);
+});
+
+test('other keys are not the menu, so M, Esc and the digits keep their own jobs', () => {
+  for (const code of ['KeyM', 'Escape', 'Digit1', 'KeyW', 'Space']) assert.equal(buyNavKey(code, { row: 0, gold: false }), null);
+});
+
+test('the rebuy checks run in the server order and the first refusal is the reason', () => {
+  const open = { alive: true, nowMs: 1000, buyUntilMs: 5000, price: 1500, balance: 1500 };
+  assert.equal(rebuyRefusal(open), null);
+  assert.equal(rebuyRefusal({ ...open, alive: false, balance: 0, price: null }), 'dead');
+  assert.equal(rebuyRefusal({ ...open, buyUntilMs: null }), 'late');
+  assert.equal(rebuyRefusal({ ...open, nowMs: 5000 }), 'late');
+  assert.equal(rebuyRefusal({ ...open, price: null }), 'not-for-sale');
+  assert.equal(rebuyRefusal({ ...open, balance: 1499 }), 'broke');
+  assert.equal(refusalText(rebuyRefusal({ ...open, balance: 0 })!), 'ZPC insuficiente');
 });

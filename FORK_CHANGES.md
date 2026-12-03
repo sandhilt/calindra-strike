@@ -3,16 +3,21 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md` and `AGENTS.md`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `85c3a3e`
+- Covered through: `b4ae77f`
 
 ## Log
 
 Changes made after the baseline, newest day first.
 
 ### 2026-12-03
+- Added 19 Norse-themed guns across pistols, shotguns, SMGs, rifles and snipers (`shared/src/weapons.ts`).
+- Skuld G18 and Freyr F2 fire three-round bursts with staggered client effects (`sim.ts`, `shot-fx.ts`).
+- Heimdall M4 and Hel TMP have suppressed shot audio and effects, with shorter audible range in MCP (`hearing.ts`, `weapon-render-spec.ts`).
+- Vidar AUG and Odin SG have one scope level. Ullr Scout, Fenrir G3 and Surtr 550 have two (`zoomFov` in `weapons.ts`).
+- Corvos is drawn as two pistols (`dual` in its render spec, `dual-pistols.ts`): shots alternate hands with the kick, flash, casing and smoke of the firing pistol, the off-hand reload starts 6 ticks (100 ms) later and catches up during the rack, both slides lock back when empty, and remote avatars hold both. The kill feed icon is one side silhouette. The debug viewer alternates shots and has a **sem munição** toggle. Client only, no sim or protocol change.
 - A teamkill no longer claims first blood: with friendly fire on, the first real enemy kill of the round is the one announced (`isFirstBlood` takes `teamkill`).
 - Weapon models use family builders and a render spec per weapon (`weapon-render-spec.ts`). The viewer readout includes the family.
-- Larger loadout and ZupoCoin menus group weapons by category, with the existing keyboard shortcuts at the current roster size (`weapon-menu.ts`, `zpc.ts`).
+- Loadout and ZupoCoin menus open by category, then by weapon (`weapon-menu.ts`, `zpc.ts`). The buy menu sells pistols for the secondary slot and keeps golden offers primary-only.
 - The debug viewer and scenario explorer pick a category and weapon from the shared table. The viewer defaults to Azeitadora and still opens any weapon by tag.
 - A focused menu button keeps Enter and Space for its own click, so "Voltar às categorias" no longer buys the highlighted offer. The explorer's weapon picker follows the gun in hand, and a failed icon bake is retried once before the feed keeps its text tag.
 - MCP derives loadout and buy keys from the weapon table. `you.slots.secondary` names the carried secondary, and `pistol` remains its alias. Dev bots rotate through the loadout table. Bot crouch decisions apply the shotgun rule to the whole category.

@@ -35,7 +35,7 @@ Maintained source for verifying user-facing behavior. Read this index, then the 
 - [Shopping debug defusion](./shopping-defusion.md) covers both Mirante bases, the laptop and the climb.
 - [Carrapeta Dourada](./carrapeta.md) covers possession, the Azeitadora and Batata Quente.
 - [Map speakers](./map-speakers.md) covers asset loading and the music control in an audio-capable browser.
-- [ZupoCoin buy menu](./zpc-buy.md) covers the two offers, shortcuts, rebuy, the loadout lock in ZPC modes, wallet debit and equipped primary.
+- [ZupoCoin buy menu](./zpc-buy.md) covers category shortcuts, primary and pistol offers, rebuy, the ZPC loadout lock, wallet debit and equipped slots.
 - [Weapon viewer](./weapon-viewer.md): weapon models, skins, aim and reload poses, in headless Chromium.
 - [Shopping Valhalla: Natal](./shopping-natal.md) covers the sleigh display, storefront trim and glass canopy.
 - [Forja weather](./weather.md): the nine climates, the lightning and thunder, the particles on each tier, in headless Chromium and through `get_state.weather`.

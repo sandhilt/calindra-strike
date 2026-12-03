@@ -3248,7 +3248,7 @@ input:focus-visible {
   color: var(--text);
   pointer-events: none;
 }
-.zpc-coin { width: 34px; height: auto; flex: none; }
+.zpc-coin { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); }
 .zpc-text { display: flex; flex-direction: column; line-height: 1.2; }
 .zpc-text b { color: var(--lime); font-size: 16px; }
 .zpc-text small { color: var(--muted); font-size: 11px; }

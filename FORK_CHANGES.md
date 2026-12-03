@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-03
+- The ZupoCoin chip icon is the coin alone, cut to a circle and shown at 44 px with a soft shadow, instead of the whole banknote pile at 34 px where the portrait was unreadable (`client/public/brand/zupocoin.png`, `.zpc-coin`).
 - Debug defusion uses the same map-specific planting disc for the red ring, E prompt, server and agents. Both Shopping variants centre a 136-unit disc inside the fountain basin at the local walking height. Protocol 38.
 - Weapon definitions in `shared/src/weapons.ts` supply slots, prices, kill rewards, loadout choices and airdrop weights. Protocol 37 carries the secondary weapon id and ammo and jam counts for the two carried guns in each self snapshot.
 
@@ -192,7 +193,7 @@ Changes made after the baseline, newest day first.
 
 - ZupoCoin (ZPC) economy in Eu Entrego, debug defusion and hora de almoçar, the objective modes only (`MODE_RULES.economy`). Each player holds a wallet that starts at `ZPC_START` (800) and is capped at `ZPC_CAP` (16000): kills pay by weapon, captures, plants, defuses and round results pay, teamkills take money, and bots have no wallet. New settings `ZPC_ENABLED`, `ZPC_START`, `ZPC_CAP` and `ZPC_BUY_WINDOW_SECONDS` (`server/src/config.ts`, `shared/src/economy.ts`, `server/src/game.ts`). With `ZPC_ENABLED=0` those modes keep their airdrops.
 
-- Buy menu on `M` in those modes: `1`-`5` buy the rifle, SMG, shotgun, AWP or LMG at their prices, the refusal reason shows in the menu, and a bought weapon closes it. The chip at the bottom left shows the balance as `ZPC XXXXXX`, the quote and a line chart of the last minute, redrawn four times a second. The quote is display only (`client/src/game/zpc.ts`, `ui/overlays.ts`, `ui/hud.ts`, `client/src/game/client.ts`). The coin image is `client/public/brand/zupocoin.png`, a 160 px downscale of the supplied art.
+- Buy menu on `M` in those modes: `1`-`5` buy the rifle, SMG, shotgun, AWP or LMG at their prices, the refusal reason shows in the menu, and a bought weapon closes it. The chip at the bottom left shows the balance as `ZPC XXXXXX`, the quote and a line chart of the last minute, redrawn four times a second. The quote is display only (`client/src/game/zpc.ts`, `ui/overlays.ts`, `ui/hud.ts`, `client/src/game/client.ts`). The coin image is `client/public/brand/zupocoin.png`, the coin of the supplied art alone (see the 2026-12-03 entry).
 
 - Protocol 32: a `buy` client message, `wallet` and `buy` events, and `MatchInfo.economy` (`shared/src/protocol.ts`).
 

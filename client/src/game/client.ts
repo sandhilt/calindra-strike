@@ -1194,6 +1194,8 @@ export class ClientGame {
         }
         if (e.to === this.myId) {
           this.alive = false;
+          // The last snapshot before a lethal hit still holds the old health, and no HUD update runs while dead, so the vitals show 0 here.
+          this.hud.setVitals(0, Math.ceil(this.me.armor));
           this.buyUntil = null;
           this.input.clearProne();
           this.deathAt = performance.now();

@@ -274,6 +274,7 @@ function start(net: Connection, s: Settings, welcome: Welcome): void {
     showMenu: (v, panel) => overlays.showMenu(v, panel ?? game?.teamPanel() ?? null),
     showPodium: (r, next) => overlays.showPodium(r, next),
     showBuy: (v) => overlays.showBuy(v),
+    setLoadoutLock: (buyKey) => overlays.setLoadoutLock(buyKey),
     updateVotes: (counts, mine) => overlays.updateVotes(counts, mine),
     updatePodiumCountdown: (sec) => overlays.podiumCountdown(sec),
     updateReadyCountdown: (sec) => overlays.readyCountdown(sec),

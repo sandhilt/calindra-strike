@@ -97,8 +97,9 @@ import {
   practiceRound,
   weaponDef,
   weaponDamage,
-  canBuy, effectiveBalance, quoteFactor, storedAfterSpend,
+  canBuy, ECONOMY_SPAWN_PRIMARY, effectiveBalance, quoteFactor, storedAfterSpend,
   hasEconomy,
+  isFirstBlood,
   killReward,
   roundReward,
   zpcBalanceAfter,
@@ -354,6 +355,8 @@ export class Game {
   private carrapetaSkip = -1;
   private lunchRound: LunchRound = { attackers: 0, endsAtTick: 0, target: 0, rush: false };
   private matchRounds = 0;
+  /** True until the round's first kill in a live match; every round start sets it again. */
+  private firstBloodOpen = true;
   private matchHadBlackFriday = false;
   private winner = -1;
   private endPending = false;
@@ -573,6 +576,7 @@ export class Game {
       this.colleagues = [];
       return;
     }
+    this.firstBloodOpen = true;
     const target = Math.floor(this.random() * this.map.restaurants.length);
     const rush = this.random() < LUNCH_RUSH_CHANCE;
     this.lunchRound = { attackers: this.attackers, endsAtTick: this.tick + lunchRoundTicks(rush), target, rush };
@@ -608,6 +612,7 @@ export class Game {
   /** Only debug defusion draws, so seeded sequences of the other modes stay untouched. */
   private startBombRound(ignoredVariant?: number): void {
     if (this.mode !== 'defuse') return;
+    this.firstBloodOpen = true;
     const roll = this.random();
     const marked = blackFridayMarked(this.random(), ++this.matchRounds, this.matchHadBlackFriday);
     this.matchHadBlackFriday ||= marked;
@@ -1267,8 +1272,15 @@ export class Game {
     });
   }
 
+  /** In an economy match the loadout is locked: the buy menu sells the primary, so a loadout message changes nothing. */
   setLoadout(p: ServerPlayer, primary: WeaponId): void {
+    if (this.economyOn()) return;
     p.primaryChoice = primary;
+  }
+
+  /** A player with a wallet spawns with the fixed economy primary; bots keep the roll they were given. */
+  private spawnPrimary(p: ServerPlayer): WeaponId {
+    return this.economyOn() && p.wallet !== null ? ECONOMY_SPAWN_PRIMARY : p.primaryChoice;
   }
 
   chat(p: ServerPlayer, text: string): void {
@@ -1398,6 +1410,7 @@ export class Game {
       this.elimination = { kind: 'playing', number: round.number + 1, endsAt: eliminationRoundEnd(now, this.phaseEnds) };
       this.roundEntry = { startedAt: now, roster: new Set(ready.map(p => p.token)) };
       this.lootBags = [];
+      this.firstBloodOpen = true;
       for (const p of ready) {
         p.queue.length = 0;
         p.using = false;
@@ -1449,6 +1462,7 @@ export class Game {
     this.syncSpectators();
     this.matchId++;
     this.phase = 'live';
+    this.firstBloodOpen = true;
     this.phaseEnds = this.now() + this.opts.matchMs;
     this.airdrops = [];
     this.lootBags = [];
@@ -1600,7 +1614,7 @@ export class Game {
       if (score > best.score) best = { x, z, score };
     }
     const yaw = Math.atan2(best.x, best.z);
-    spawnState(p.state, best.x, this.map.dropHeight, best.z, yaw, p.primaryChoice);
+    spawnState(p.state, best.x, this.map.dropHeight, best.z, yaw, this.spawnPrimary(p));
     p.alive = true;
     p.spawnTick = this.tick;
     if (this.economyOn() && p.wallet !== null) {
@@ -1787,7 +1801,13 @@ export class Game {
       if (this.tdmLimit > 0 && this.teamScores[killer.team] >= this.tdmLimit) this.endPending = true;
     }
     this.rewardKill(killer, victim, weapon, teamkill);
-    this.emit({ k: 'kill', by: killer.id, to: victim.id, w: weapon, hs: head ? 1 : 0, streak: killer.streak, ...(looseDeath ? { wait: respawnTicks * TICK_MS } : {}) });
+    const firstBlood = isFirstBlood(this.firstBloodOpen, this.phase === 'live', killer.id, victim.id);
+    if (firstBlood) this.firstBloodOpen = false;
+    this.emit({
+      k: 'kill', by: killer.id, to: victim.id, w: weapon, hs: head ? 1 : 0, streak: killer.streak,
+      ...(looseDeath ? { wait: respawnTicks * TICK_MS } : {}),
+      ...(firstBlood ? { fb: 1 as const } : {}),
+    });
     this.scoreDirty = true;
   }
 

@@ -4,7 +4,7 @@ export type ControlGroup = 'movimento' | 'combate' | 'interface';
 export type ActionId =
   | 'forward' | 'back' | 'left' | 'right' | 'jump' | 'crouch' | 'sprint' | 'walk' | 'leanLeft' | 'leanRight' | 'prone'
   | 'fire' | 'aim' | 'reload' | 'use' | 'primary' | 'secondary' | 'melee' | 'lastWeapon' | 'nextWeapon' | 'previousWeapon'
-  | 'spray' | 'scoreboard' | 'chat' | 'screenshot' | 'buy';
+  | 'spray' | 'scoreboard' | 'chat' | 'screenshot' | 'buy' | 'rebuy';
 
 export type Bindings = Partial<Record<ActionId, readonly string[]>>;
 
@@ -33,6 +33,7 @@ export const ACTIONS: Readonly<Record<ActionId, Action>> = {
   reload: { label: 'recarregar', group: 'combate', defaults: ['KeyR'], bit: BTN.RELOAD },
   use: { label: 'interagir / plantar / desarmar', group: 'combate', defaults: ['KeyE'], bit: BTN.USE },
   buy: { label: 'menu de compra (ZPC)', group: 'combate', defaults: ['KeyM'] },
+  rebuy: { label: 'recomprar a última arma (ZPC)', group: 'combate', defaults: ['KeyU'] },
   primary: { label: 'arma principal', group: 'combate', defaults: ['Digit1'], weapon: 1 },
   secondary: { label: 'arma secundária', group: 'combate', defaults: ['Digit2'], weapon: 2 },
   melee: { label: 'martelo', group: 'combate', defaults: ['Digit3'], weapon: 3 },

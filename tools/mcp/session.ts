@@ -304,7 +304,7 @@ export class GameSession {
             x: e.p[0], y: e.p[1], z: e.p[2], nx: e.n[0], ny: e.n[1], nz: e.n[2], ...(e.rb ? { rainbow: true as const } : {}) });
           v.sprays = v.sprays.slice(-64);
         } else if (e.k === 'kill')
-          v.events.push({ ...e, byName: this.names.get(e.by), toName: this.names.get(e.to) });
+          v.events.push({ ...e, byName: this.names.get(e.by), toName: this.names.get(e.to), ...(e.fb === 1 ? { firstBlood: true as const } : {}) });
         else if (e.k === 'flag' || e.k === 'bomb') v.events.push({ ...e, byName: this.names.get(e.by) });
         else if (e.k === 'lead') v.events.push(e);
         else if (e.k === 'carrapeta' || e.k === 'blast') v.events.push({ ...e, byName: this.names.get(e.by) });
@@ -529,6 +529,10 @@ export class GameSession {
         resolve({ outcome, reason });
       } };
     });
+  }
+  /** In an economy match the server ignores the loadout: the weapons come from the buy menu. False before the player has joined. */
+  loadoutLocked(): boolean {
+    return this.state.phase === 'playing' && this.state.view.match.economy !== undefined;
   }
   /**
    * A buy asks the server and waits for its `buy` event, which the server sends to the buyer only. The answer

@@ -15,6 +15,9 @@ export const ANNOUNCER_LINES: Readonly<Record<StreakSound, string | null>> = {
   godlike: 'Deus da forja!',
 };
 
+/** The line for the round's first kill, the same words as its banner. */
+export const FIRST_BLOOD_LINE = 'Primeiro abatido!';
+
 /** A deep, slow arena voice. */
 const VOICE = { lang: 'pt-BR', pitch: 0.5, rate: 0.95 } as const;
 
@@ -25,4 +28,8 @@ export const browserSpeaker = (): Speak => createSpeaker(VOICE, 'announcer');
 export function announceStreak(sound: StreakSound, speak: Speak, volume: number): void {
   const line = ANNOUNCER_LINES[sound];
   if (line) speak(line, volume);
+}
+
+export function announceFirstBlood(speak: Speak, volume: number): void {
+  speak(FIRST_BLOOD_LINE, volume);
 }

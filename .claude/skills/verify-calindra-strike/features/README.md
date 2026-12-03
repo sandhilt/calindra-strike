@@ -35,7 +35,7 @@ Maintained source for verifying user-facing behavior. Read this index, then the 
 - [Shopping debug defusion](./shopping-defusion.md) covers both Mirante bases, the laptop and the climb.
 - [Carrapeta Dourada](./carrapeta.md) covers possession, the Azeitadora and Batata Quente.
 - [Map speakers](./map-speakers.md) covers asset loading and the music control in an audio-capable browser.
-- [ZupoCoin buy menu](./zpc-buy.md) covers the two offers, shortcuts, wallet debit and equipped primary.
+- [ZupoCoin buy menu](./zpc-buy.md) covers the two offers, shortcuts, rebuy, the loadout lock in ZPC modes, wallet debit and equipped primary.
 - [Weapon viewer](./weapon-viewer.md): weapon models, skins, aim and reload poses, in headless Chromium.
 - [Shopping Sul Rio: Natal](./shopping-natal.md) covers the sleigh display, storefront trim and glass canopy.
 - [Shopping Sul Rio promotions and recycling](./shopping-scenery.md) covers easels, rotating storefront ribbons and recycling cabinets.

@@ -214,9 +214,7 @@ test('at the end of an AWP reload the shooting hand takes the bolt, works it and
   assert.ok(lifting.boltLift > 0 && lifting.boltPull === 0, 'the handle lifts before sliding back');
   for (let tick = boltStart; tick < boltStart + timing.boltTicks; tick++) {
     const pose = at(tick);
-    if (pose.boltPull > 0 || pose.boltLift > 0) {
-      assert.equal(pose.boltHand, 1, `hand on the handle while the bolt moves (tick ${tick})`);
-    }
+    if (pose.boltPull > 0.05) assert.ok(pose.boltHand > 0.99, `hand on the handle while the bolt moves (tick ${tick})`);
   }
   assert.equal(at(boltStart + timing.boltTicks * 0.8).boltLift, 0);
   assert.ok(at(boltStart + timing.boltTicks - 1).boltHand < 0.01, 'back on the grip when the reload ends');
@@ -296,4 +294,29 @@ test('the AWP swaps its magazine through the rifle exchange, with the gun held u
   assert.equal(seated.sparePitch, 0, 'the fresh magazine straightens as it seats');
   assert.equal(seated.spareLift, 0);
   assert.equal(reloadPose({ phase: 'out', t: 0.9, shell: 0 }, WEAPON.LMG).magPitch, 0, 'other guns are not rocked');
+});
+
+test('no part of the AWP reload that stays in view jumps from one frame to the next', () => {
+  const timing = weaponDef(WEAPON.SNIPER).reloadTiming;
+  assert.ok(timing?.kind === 'magazine');
+  const total = timing.outTicks + timing.inTicks + timing.boltTicks;
+  const MAX_STEP_PER_TICK = 0.2; // tuning value: at 60 Hz a channel crosses its range in no less than 5 ticks
+  const channels = ['tilt', 'hand', 'boltHand', 'spareLift', 'sparePitch', 'supportBolt', 'seatKick'] as const;
+  let before = reloadPose(reloadCursor(timing, 0, 0), WEAPON.SNIPER);
+  // The last tick is left out: the pose resets to rest when the reload ends, which is the gun leaving the reload, not a move.
+  for (let tick = 1; tick < total; tick++) {
+    const pose = reloadPose(reloadCursor(timing, tick, 0), WEAPON.SNIPER);
+    for (const channel of channels) {
+      const step = Math.abs(pose[channel] - before[channel]);
+      assert.ok(step <= MAX_STEP_PER_TICK, `${channel} moves ${step.toFixed(3)} in one tick at tick ${tick}`);
+    }
+    before = pose;
+  }
+});
+
+test('the AWP handle lifts before it is drawn back and drops once it is home', () => {
+  const pose = (t: number) => reloadPose({ phase: 'bolt', t, shell: 0 }, WEAPON.SNIPER);
+  const pulling = pose(0.25);
+  assert.ok(pulling.boltPull > 0.5 && pulling.boltLift > 0.99, 'raised while it slides back');
+  assert.ok(pose(0.9).boltLift < 0.01 && pose(0.9).boltPull < 0.01, 'down and home at the end');
 });

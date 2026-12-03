@@ -119,9 +119,10 @@ function boltCurve(t: number): { pull: number; lift: number } {
 
 const MAGAZINE_EXCHANGE = {
   // `settle`: the share of the bolt phase over which the gun rolls back to its normal view.
-  [WEAPON.PISTOL]: { clearAt: 0.59, approach: 0.34, rockRad: 0, settle: [0.52, 1] },
-  [WEAPON.RIFLE]: { clearAt: 0.69, approach: 0.46, rockRad: 0.55, settle: [0.52, 1] },
-  [WEAPON.SNIPER]: { clearAt: 0.69, approach: 0.46, rockRad: AWP_MAG_ROCK_RAD, settle: [0, 0.5] },
+  // `seat`: where the seating clack starts and ends in the in phase, as offsets from the seated cue; the AWP spreads it so the heavy gun is not jolted.
+  [WEAPON.PISTOL]: { clearAt: 0.59, approach: 0.34, rockRad: 0, settle: [0.52, 1], seat: [-0.02, 0.15] },
+  [WEAPON.RIFLE]: { clearAt: 0.69, approach: 0.46, rockRad: 0.55, settle: [0.52, 1], seat: [-0.02, 0.15] },
+  [WEAPON.SNIPER]: { clearAt: 0.69, approach: 0.46, rockRad: AWP_MAG_ROCK_RAD, settle: [0, 0.5], seat: [-0.15, 0.25] },
 };
 type ExchangeWeapon = keyof typeof MAGAZINE_EXCHANGE;
 
@@ -131,7 +132,7 @@ function isExchangeWeapon(weapon: WeaponId | undefined): weapon is ExchangeWeapo
 
 function exchangePose({ phase, t }: ReloadCursor, weapon: ExchangeWeapon): ReloadPose {
   const pose = { ...RESTING_RELOAD_POSE };
-  const { clearAt, approach, rockRad, settle } = MAGAZINE_EXCHANGE[weapon];
+  const { clearAt, approach, rockRad, settle, seat } = MAGAZINE_EXCHANGE[weapon];
   const released = RELOAD_CUE_AT.out;
   const seated = RELOAD_CUE_AT.in;
   const racking = RELOAD_CUE_AT.bolt;
@@ -154,10 +155,11 @@ function exchangePose({ phase, t }: ReloadCursor, weapon: ExchangeWeapon): Reloa
       pose.spareVisible = true;
       pose.spareLift = approach * (1 - ramp(t, 0, seated));
       pose.sparePitch = rockRad * (1 - ramp(t, 0.35, seated));
-      pose.seatKick = pulse(t, seated - 0.02, seated + 0.15);
+      pose.seatKick = pulse(t, seated + seat[0], seated + seat[1]);
       pose.hand = 1;
       pose.supportBolt = ramp(t, seated + 0.04, 1);
-      pose.boltHand = ramp(t, 0.85, 1);
+      // The shooting hand starts for the bolt before the phase begins, so it is already there when the bolt phase opens.
+      pose.boltHand = ramp(t, 0.6, 1);
       break;
     case 'bolt':
       pose.tilt = 1 - ramp(t, settle[0], settle[1]);
@@ -165,8 +167,9 @@ function exchangePose({ phase, t }: ReloadCursor, weapon: ExchangeWeapon): Reloa
       pose.spareVisible = true;
       pose.spareLift = 0;
       pose.boltPull = ramp(t, racking, 0.39) * (1 - ramp(t, 0.42, 0.54));
-      if (weapon === WEAPON.SNIPER) pose.boltLift = boltCurve(t).lift;
-      pose.boltHand = 1 - ramp(t, 0.8, 0.95);
+      // The handle rises before it slides back and drops after it has gone home (rigs without a lift ignore it).
+      pose.boltLift = ramp(t, Math.max(0, racking - 0.08), racking) * (1 - ramp(t, 0.54, 0.62));
+      pose.boltHand = 1 - ramp(t, 0.65, 0.97);
       pose.hand = 1 - ramp(t, 0.54, 0.93);
       pose.supportBolt = 1;
       break;

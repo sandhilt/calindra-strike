@@ -40,6 +40,11 @@ Changes made after the baseline, newest day first.
 
 - AWP reload swaps the magazine by hand like the R7: the gun is lifted and turned instead of dropping low, the old magazine falls out of the well and the fresh one comes up under the supporting hand, all in the first-person view. The AWP takes the rifle's exchange path (`MAGAZINE_EXCHANGE` in `client/src/game/render/reload-anim.ts`, with its own `EXCHANGE_FRAMING` row in `viewmodel.ts`) and its magazine is a bigger box (`weapons3d.ts`). The gun rolls back to its normal view over the first half of the bolt phase. Look only, every tier.
 
+- The AWP kicks less in the first-person view: a smaller, slower knock instead of the shotgun's hard shove that put the receiver in the shooter's face (`SNIPER` in `client/src/game/render/kick-anim.ts`). Look only.
+
+- AWP reload stays in frame and moves smoothly: the gun is lifted and turned like the pistol and the R7 instead of dropping low, so the hands and a larger, readable magazine show the swap, and the gun rolls back to its normal view while the bolt is worked. The shooting hand reaches for the bolt before its phase opens instead of snapping to it (it used to jump in one frame), the seating clack is spread over a longer stretch for the AWP (`seat` in `MAGAZINE_EXCHANGE`), and the bolt handle lifts before it is drawn back again (`client/src/game/render/reload-anim.ts`). The soft kick above stays. `client/test/reload.test.ts` pins that no channel kept in view moves more than 0.2 in one tick. Look only, every tier.
+
+
 - Bots hunt in elimination rounds. In a live LMS or Gincana round a bot goes for the nearest rival (the other team in Gincana) instead of roaming shops, airdrops and random nodes, and it restocks only when badly hurt (`pickEliminationGoal` in `server/src/bot.ts`). Survivors stand still through the pause (`server/src/game.ts`, `runBots`). `tools/bot-floors.ts` gains round stats for LMS and Gincana, and its observer no longer counts as a survivor.
 
 

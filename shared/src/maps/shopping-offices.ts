@@ -26,6 +26,11 @@ const MEETING_TABLE_DEPTH = 56;
 const BOARD_Y = 72;
 const BOARD_WIDTH = 80;
 const BOARD_HEIGHT = 46;
+/** The inside face of the side walls: a room 448 wide has its 8 thick walls at 216 to 224 from the centre. */
+const INNER_HALF_WIDTH = 216;
+const CHAIR_SEAT_HEIGHT = 17;
+/** Tints that mark the meeting chairs and plant leaves on the map, so a test can count them. */
+export const OFFICE_TINTS = { chairSeat: 0x3b4a66, plantLeaf: 0x2f8f4e } as const;
 
 // Dimensions and offsets are in map units, measured from the centre of the room's bay end. The east wall stays
 // at x 1408, the edge of the escalator bay's walkway, so the room grows toward the west.
@@ -46,17 +51,40 @@ function pingPong(r: Room, x: number, z: number): void {
   for (const dx of [-48, 48]) {
     for (const dz of [-27, 27]) r.solid(x + dx, z + dz, 5, 5, legHeight, 0, 'metal');
   }
-  r.solid(x, z, length, width, topThickness, legHeight, 'wood', PING_PONG_TOP_TINT);
+  r.solid(x, z, length, width, topThickness, legHeight, 'white', PING_PONG_TOP_TINT);
   r.box(x, z, length, 1, 0.2, PING_PONG_HEIGHT, 'white');
   r.box(x, z, 0.6, width, 6, PING_PONG_HEIGHT, 'glass', 0x383e47);
 }
 
+/** A projector hung from the ceiling behind the sitters, throwing at the board on the back wall. */
 function projector(r: Room, x: number, z: number): void {
-  const standHeight = 34;
-  r.solid(x, z, 28, 24, standHeight, 0, 'desk');
-  r.box(x, z, 18, 12, 5, standHeight, 'white', 0xe0e4e9);
-  r.box(x - 5, z - 6.2, 5, 0.4, 3, standHeight + 1, 'screen', 0x92b6cf);
+  const bodyY = CEILING_HEIGHT - 20;
+  r.box(x, z, 2.4, 2.4, 20 - LAMP_BAR_HEIGHT - 6, bodyY + 6, 'metal');
+  r.box(x, z, 22, 16, 6, bodyY, 'white', 0xe0e4e9);
+  r.box(x, z - 8.2, 6, 0.4, 4, bodyY + 1, 'screen', 0x92b6cf);
   r.box(x, WALL_THICKNESS + 0.5, BOARD_WIDTH, 1, BOARD_HEIGHT, BOARD_Y, 'white');
+}
+
+/** A swivel chair on a single post, its back toward +z so the sitter faces the table at -z. */
+function chair(r: Room, x: number, z: number): void {
+  r.box(x, z, 15, 15, 1.5, 0, 'metal', 0x20242c);
+  r.box(x, z, 3, 3, CHAIR_SEAT_HEIGHT - 3.5, 1.5, 'metal');
+  r.box(x, z, 16, 16, 3.5, CHAIR_SEAT_HEIGHT - 2, 'white', OFFICE_TINTS.chairSeat);
+  r.box(x, z + 7.2, 15, 2.6, 15, CHAIR_SEAT_HEIGHT + 1.5, 'white', OFFICE_TINTS.chairSeat);
+}
+
+/** A pot on the floor with a leafy crown. The pot is solid, so nobody walks through the trunk. */
+function plant(r: Room, x: number, z: number): void {
+  r.solid(x, z, 14, 14, 14, 0, 'desk', 0xb5653a);
+  r.box(x, z, 20, 20, 20, 14, 'white', OFFICE_TINTS.plantLeaf);
+  r.box(x, z, 11, 11, 11, 34, 'white', OFFICE_TINTS.plantLeaf);
+}
+
+/** A whiteboard on the wall at +x, at the table's end, with a marker tray. */
+function whiteboard(r: Room, z: number): void {
+  r.box(INNER_HALF_WIDTH - 0.4, z, 0.8, 70, 44, 68, 'charcoal');
+  r.box(INNER_HALF_WIDTH - 1, z, 0.6, 64, 38, 71, 'white', 0xf4f6f8);
+  r.box(INNER_HALF_WIDTH - 1.6, z, 1.6, 40, 0.8, 71, 'metal');
 }
 
 /** The table-tennis wing's answer to the projector screen: a score board on the same wall at the same size. */
@@ -82,18 +110,28 @@ function lampBar(r: Room, x: number, z: number): void {
 }
 
 function meetingRoom(r: Room, depth: number): void {
-  const tableZ = 92;
-  r.solid(WING_CENTRE, tableZ, MEETING_TABLE_WIDTH, MEETING_TABLE_DEPTH, SEMSUNGA_TABLE_TOP, 0, 'wood', 0xada193);
+  const tableZ = depth / 2;
+  const chairZ = tableZ + MEETING_TABLE_DEPTH / 2 + 6;
+  r.solid(WING_CENTRE, tableZ, MEETING_TABLE_WIDTH, MEETING_TABLE_DEPTH, SEMSUNGA_TABLE_TOP, 0, 'desk', 0xf0e6d6);
   const desk = new Room(r.b, r.ox + WING_CENTRE, r.oy, r.oz + tableZ - SEMSUNGA_TABLE_Z);
-  computer(desk, -46, { screen: 0xc3eeff, accent: 0x2ecc71 });
-  computer(desk, -20, { screen: 0xd8d4ff, accent: 0x3b82f6 });
-  computer(desk, 6, { screen: 0xb5edff, accent: 0xff7a1a });
-  laptop(r, WING_CENTRE + 40, tableZ + 14, SEMSUNGA_TABLE_TOP);
-  laptop(r, WING_CENTRE + 40, tableZ - 9, SEMSUNGA_TABLE_TOP);
+  const computerSlots = [-46, -20, 6];
+  computer(desk, computerSlots[0], { screen: 0xc3eeff, accent: 0x2ecc71 });
+  computer(desk, computerSlots[1], { screen: 0xd8d4ff, accent: 0x3b82f6 });
+  computer(desk, computerSlots[2], { screen: 0xb5edff, accent: 0xff7a1a });
+  laptop(r, WING_CENTRE + 40, tableZ + 8, SEMSUNGA_TABLE_TOP);
+  for (const slot of [...computerSlots, 40]) chair(r, WING_CENTRE + slot, chairZ);
 
-  projector(r, WING_CENTRE, 30);
-  pingPong(r, -WING_CENTRE, depth / 2);
+  // The board stands behind the table with a low cabinet under it. The projector hangs behind the sitters.
+  r.solid(WING_CENTRE, WALL_THICKNESS + 8, BOARD_WIDTH + 8, 16, 28, 0, 'desk', 0xc9ab85);
+  projector(r, WING_CENTRE, chairZ + 4);
+  whiteboard(r, tableZ);
+  plant(r, INNER_HALF_WIDTH - 12, depth - WALL_THICKNESS - 12);
+
+  // The game wing answers it: the table in the middle, the score board with a bench under it, a plant in the corner.
+  pingPong(r, -WING_CENTRE, tableZ);
   scoreBoard(r, -WING_CENTRE);
+  r.solid(-WING_CENTRE, WALL_THICKNESS + 8, 96, 16, 16, 0, 'desk', 0xd8c3a5);
+  plant(r, -INNER_HALF_WIDTH + 12, depth - WALL_THICKNESS - 12);
 
   for (const x of [-WING_CENTRE, WING_CENTRE]) adBoard(r, x, depth);
   for (const x of [-WING_CENTRE, 0, WING_CENTRE]) lampBar(r, x, depth / 2);

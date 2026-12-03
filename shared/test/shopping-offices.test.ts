@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { CollisionWorld, getMaps, type Box } from '../src/index.ts';
 import { MapBuilder } from '../src/maps/builder.ts';
 import { BAY_ESCALATORS, BAY_FOOT_Z, DECK, SLAB } from '../src/maps/shopping-levels.ts';
-import { shoppingOffices } from '../src/maps/shopping-offices.ts';
+import { OFFICE_TINTS, shoppingOffices } from '../src/maps/shopping-offices.ts';
 
 function overlap(a: Box, b: Box): boolean {
   return (['x', 'y', 'z'] as const).every((axis) => a.min[axis] < b.max[axis] && b.min[axis] < a.max[axis]);
@@ -75,6 +75,40 @@ describe('Shopping offices', () => {
       assert.ok(Math.max(...wings) / Math.min(...wings) <= 1.35, JSON.stringify(wings));
       const lamps = map.boxes.filter((box) => box.mat === 'lamp' && box.min.x >= left && box.max.x <= right && box.min.z > -848 && box.max.z < -704);
       assert.deepEqual(lamps.map((box) => (box.min.x + box.max.x) / 2).sort((a, b) => a - b), [centre - 132, centre, centre + 132]);
+    });
+
+    it(`${id} keeps the walkway clear and the furniture inside the room`, () => {
+      const east = offices.filter((box) => box.min.x > 0);
+      const left = Math.min(...east.map((box) => box.min.x));
+      const right = Math.max(...east.map((box) => box.max.x));
+      const centre = (left + right) / 2;
+      const isWall = (box: Box) => box.max.y - box.min.y >= 72 && (box.max.x - box.min.x === 8 || box.max.z - box.min.z === 8);
+      const walls = east.filter(isWall);
+      const furniture = east.filter((box) => !isWall(box));
+      const innerZ0 = Math.min(...walls.map((box) => box.max.z - 8)) + 8;
+      const innerZ1 = Math.max(...walls.map((box) => box.min.z + 8)) - 8;
+      for (const box of furniture) {
+        assert.ok(box.min.x >= left + 8 && box.max.x <= right - 8 && box.min.z >= innerZ0 && box.max.z <= innerZ1, JSON.stringify(box));
+        if (box.solid) assert.ok(box.max.x <= centre - 48 || box.min.x >= centre + 48, `solid in the walkway: ${JSON.stringify(box)}`);
+      }
+    });
+
+    it(`${id} seats one chair at each computer and the laptop, facing a centred table`, () => {
+      const seats = map.boxes.filter((box) => box.tint === OFFICE_TINTS.chairSeat && box.max.x - box.min.x === 16);
+      assert.equal(seats.length, 8, 'four per room');
+      const tables = map.boxes.filter((box) => box.solid && box.tint === 0xf0e6d6);
+      assert.equal(tables.length, 2);
+      for (const table of tables) {
+        const sitters = seats.filter((seat) => seat.min.x >= table.min.x && seat.max.x <= table.max.x
+          && Math.min(Math.abs((seat.min.z + seat.max.z) / 2 - table.max.z), Math.abs((seat.min.z + seat.max.z) / 2 - table.min.z)) < 12);
+        assert.equal(sitters.length, 4);
+        assert.ok(sitters.every((seat) => !seat.solid));
+      }
+      const landmarks = map.features.filter((f) => f.kind === 'landmark' && f.name.startsWith('Sala de reuniões'));
+      for (const [i, table] of tables.entries()) {
+        const mid = (table.min.z + table.max.z) / 2;
+        assert.ok(landmarks.some((room) => Math.abs(room.z - mid) < 1), `table ${i} sits on its room's centre line`);
+      }
     });
 
     it(`${id} has two low solid ping-pong tops, with look-only nets`, () => {

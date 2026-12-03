@@ -25,6 +25,7 @@ import {
   maxSpeedFor,
   packState,
   spawnState,
+  switchWeapon,
   unpackState,
   weaponDef, NO_JAMS,
 } from '../src/index.ts';
@@ -56,7 +57,8 @@ function player(weapon: WeaponId): State {
   const s = createPlayerState();
   spawnState(s, 0, 0.1, 0, 0, WEAPON.RIFLE);
   s.dropping = false;
-  giveWeapon(s, weapon);
+  if (weapon === WEAPON.HAMMER) switchWeapon(s, 3);
+  else giveWeapon(s, weapon);
   tick(s, 0, weaponDef(weapon).deployTicks + 2);
   return s;
 }

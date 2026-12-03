@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-03
+- Weapon definitions in `shared/src/weapons.ts` supply slots, prices, kill rewards, loadout choices and airdrop weights. Protocol 37 carries the secondary weapon id and ammo and jam counts for the two carried guns in each self snapshot.
 
 - The world camera's near plane goes from 1 to 4 units (`WORLD_NEAR_UNITS` in `client/src/game/render/world-camera.ts`, used by the match, the explorer, the benchmark and the shot harness). A 24 bit depth buffer resolves `z * z / (near * 2^24)` units, so faces that sat 0.06 to 0.6 units apart (partition tops, easels, wall plaques) flickered from across the mall: now 0.015 units at 1000 and 0.06 at 2000, four times finer. The closest the eye gets to a wall is `PLAYER_RADIUS` (16), so nothing a player can reach is clipped. Look only; confirm on a real GPU.
 - Sale easels (cavaletes) no longer flicker from a distance: the printed face floated 0.06 units off the panel and the ribbon 0.08 units off the print, less than the depth buffer resolves past about 1000 units. The print and ribbon now float 0.3 units (along the panel's own normal, so the tilt no longer eats into it) and their materials carry a polygon offset, the ribbon's stronger. The recycle bins' printed panels got the same 0.3 gap. Look only (`client/src/game/render/mall-scenery.ts`).

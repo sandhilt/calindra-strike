@@ -198,7 +198,7 @@ function run(map: string, mode: string, bots: number, seconds: number, seed: num
       const diag = p.brain.diagnosis;
       const foeState = [...game.players.values()].find(q => q.id === diag.target)?.state;
       const foe = foeState ? Math.round(Math.hypot(foeState.x - s.x, foeState.z - s.z)) : null;
-      const ammo = `${s.mag[s.primary]}+${s.reserve[s.primary]}/${s.mag[WEAPON.PISTOL]}+${s.reserve[WEAPON.PISTOL]}`;
+      const ammo = `${s.mag[s.primary]}+${s.reserve[s.primary]}/${s.mag[s.secondary]}+${s.reserve[s.secondary]}`;
       tally.episodes.push({ mode, seed, bot: p.id, x: s.x, y: s.y, z: s.z, weapon: s.weapon, ammo, foe, diag });
     }
   }

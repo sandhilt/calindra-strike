@@ -31,6 +31,7 @@ import {
   type Colleague,
   type LunchPoint,
   weaponDef,
+  weaponSlot,
   wrapAngle,
 } from '@calindra-strike/shared';
 import { BOT_TEMPER, calmTemper, meleeChoice, stepTemper, type Temper } from './bot-temper.ts';
@@ -206,7 +207,7 @@ const BOT_RETREAT_HEALTH = 0.35 * MAX_HEALTH;
 /** The slot a bot switches to from the hammer: the rifle if it has rounds for it, else the pistol, else 0 (none). */
 function bestGunSlot(s: PlayerState): number {
   if (s.mag[s.primary] > 0 || s.reserve[s.primary] > 0) return 1;
-  if (s.mag[WEAPON.PISTOL] > 0 || s.reserve[WEAPON.PISTOL] > 0) return 2;
+  if (s.mag[s.secondary] > 0 || s.reserve[s.secondary] > 0) return 2;
   return 0;
 }
 
@@ -776,7 +777,7 @@ export class BotBrain {
 
     // out of ammo on the primary: fall back like a player would
     const def = weaponDef(s.weapon);
-    if (def.mag > 0 && s.mag[s.weapon] === 0 && !this.hasReloadAmmo(s)) weapon = s.weapon === WEAPON.PISTOL ? 3 : 2;
+    if (def.mag > 0 && s.mag[s.weapon] === 0 && !this.hasReloadAmmo(s)) weapon = s.weapon === s.secondary ? 3 : 2;
 
     if (s.dropping) {
       // glide toward the action and dive once roughly above it
@@ -821,7 +822,7 @@ export class BotBrain {
       }
     }
 
-    if (env.manualWeaponControl && def.slot !== 3) this.hammerRush = null;
+    if (env.manualWeaponControl && weaponSlot(def) !== 3) this.hammerRush = null;
     const rushing = this.hammerRush !== null;
     let rushForward = false;
     let returning = false;
@@ -835,7 +836,7 @@ export class BotBrain {
       const recentlySeen = this.hammerRush && env.tick - this.hammerRush.tick < BOT_TEMPER.lostTargetSeconds * TICK_RATE;
       const choice = meleeChoice(this.temper, {
         distanceUnits: distanceUnits ?? (recentlySeen ? this.hammerRush?.distanceUnits ?? null : null),
-        currentSlot: def.slot,
+        currentSlot: weaponSlot(def),
         hasHammer: true,
         rushing,
         carryingObjective: (env.flags?.some(flag => flag.kind === 'carried' && flag.carrier === self.id) ?? false)
@@ -854,12 +855,12 @@ export class BotBrain {
           weapon = bestGun;
           this.hammerRush = null;
         }
-      } else if (def.slot !== 3) {
+      } else if (weaponSlot(def) !== 3) {
         this.hammerRush = null;
       } else {
         rushForward = rushing;
       }
-    } else if (!env.manualWeaponControl && def.slot === 3 && s.reload === 0 && s.tick >= s.nextFire) {
+    } else if (!env.manualWeaponControl && weaponSlot(def) === 3 && s.reload === 0 && s.tick >= s.nextFire) {
       // Calm with the hammer still in hand (the rush ended, or the pistol ran dry and the hammer was the fallback):
       // go back to a gun as soon as one has rounds, rather than keep charging with the hammer.
       const gun = bestGunSlot(s);
@@ -868,7 +869,7 @@ export class BotBrain {
 
     // A hammer in hand that is not rushing has no business walking at a target it cannot reach: the walk stays on the
     // nav path (and the unstick check) unless the target is inside swing reach.
-    const hammerIdle = def.slot === 3 && !rushForward && (!target || distance3(s, target.state) >= BOT_TEMPER.swingReachUnits);
+    const hammerIdle = weaponSlot(def) === 3 && !rushForward && (!target || distance3(s, target.state) >= BOT_TEMPER.swingReachUnits);
     if (target && !hammerIdle) {
       // --- combat
       const t = target.state;
@@ -893,10 +894,10 @@ export class BotBrain {
       if (rushForward) {
         this.path = [];
         this.repathAt = 0;
-        if (cur.slot === 3 && distance3(s, t) < BOT_TEMPER.swingReachUnits && ready) buttons |= BTN.ATTACK;
+        if (weaponSlot(cur) === 3 && distance3(s, t) < BOT_TEMPER.swingReachUnits && ready) buttons |= BTN.ATTACK;
         return this.cmd(s, buttons | BTN.FWD, weapon, env);
       }
-      if (cur.slot === 3) {
+      if (weaponSlot(cur) === 3) {
         if (!returning) {
           buttons |= BTN.FWD;
           if (dist < BOT_TEMPER.swingReachUnits && ready) buttons |= BTN.ATTACK;
@@ -920,7 +921,7 @@ export class BotBrain {
         buttons &= ~(BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT);
         return this.cmd(s, buttons | BTN.USE, weapon, env);
       }
-      if (ready && cur.slot !== 3 && crouchesToShoot(this.aim, dist, s.weapon, this.crouchRoll)) {
+      if (ready && weaponSlot(cur) !== 3 && crouchesToShoot(this.aim, dist, s.weapon, this.crouchRoll)) {
         buttons &= ~(BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT);
         return this.cmd(s, buttons | BTN.DUCK, weapon, env);
       }
@@ -936,7 +937,7 @@ export class BotBrain {
       }
 
       // counter-strafe: stand still while shooting, strafe between bursts
-      if (!(buttons & BTN.ATTACK) && cur.slot !== 3) {
+      if (!(buttons & BTN.ATTACK) && weaponSlot(cur) !== 3) {
         if (env.tick >= this.strafeUntil) {
           this.strafeDir = env.random() < 0.5 ? -1 : 1;
           this.strafeUntil = env.tick + 20 + Math.floor(env.random() * 30);

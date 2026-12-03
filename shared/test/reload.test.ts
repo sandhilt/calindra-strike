@@ -247,6 +247,7 @@ describe('shotgun shell reload', () => {
 
   it('is deterministic and survives the wire round trip mid reload', () => {
     const a = ready(WEAPON.SHOTGUN);
+    a.mag[WEAPON.RIFLE] = 15; // A previous primary can leave an unused entry on the server.
     a.mag[WEAPON.SHOTGUN] = 1;
     step(a, BTN.RELOAD);
     idle(a, 47);
@@ -257,7 +258,7 @@ describe('shotgun shell reload', () => {
       step(b, 0);
       step(c, 0);
     }
-    assert.deepEqual(b.mag, c.mag);
+    assert.deepEqual(packState(b), packState(c));
     assert.equal(b.reload, c.reload);
     assert.equal(b.reload, 0);
   });
@@ -270,7 +271,7 @@ it('predicts halved Azeitadora reloads with infinite reserve and restores capaci
   setHalvedAmmo(s, true);
   assert.equal(s.mag[WEAPON.MGL], 3);
   assert.equal(s.reserve[WEAPON.MGL], 3);
-  assert.equal(s.mag[WEAPON.PISTOL], Math.ceil(weaponDef(WEAPON.PISTOL).mag / 2));
+  assert.equal(s.mag[s.secondary], Math.ceil(weaponDef(s.secondary).mag / 2));
 
   const predicted = createPlayerState();
   s.mag[WEAPON.MGL] = 0;

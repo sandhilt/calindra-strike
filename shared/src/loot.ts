@@ -1,7 +1,7 @@
 import { LOOT_REACH_UNITS, LOOT_REACH_VERTICAL_UNITS } from './constants.ts';
 import { round } from './protocol.ts';
 import type { PlayerState } from './sim.ts';
-import { WEAPON, isWeaponId, magCapacity, reserveCapacity, weaponDef, type WeaponId } from './weapons.ts';
+import { WEAPON, isWeaponId, magCapacity, reserveCapacity, weaponDef, weaponSlot, type WeaponId } from './weapons.ts';
 
 /**
  * A fallen player's primary and pistol rounds, on the floor where they died. The server keeps the rounds; a client
@@ -49,7 +49,7 @@ export interface LootTake {
 
 /** Only these primaries go on the floor and come off it: the hammer has no rounds, the pistol is never a primary, and the MGL is an airdrop gun. */
 export function lootableWeapon(w: WeaponId): boolean {
-  return w !== WEAPON.HAMMER && w !== WEAPON.PISTOL && w !== WEAPON.MGL;
+  return weaponSlot(weaponDef(w)) === 1 && w !== WEAPON.MGL;
 }
 
 const count = (n: number): number => Math.max(0, Math.floor(n));
@@ -70,8 +70,8 @@ export function bagFromPlayer(id: number, s: PlayerState, pos: LootPoint): LootB
     w,
     mag: count(s.mag[w]),
     reserve: count(s.reserve[w]),
-    pistolMag: count(s.mag[WEAPON.PISTOL]),
-    pistolReserve: count(s.reserve[WEAPON.PISTOL]),
+    pistolMag: count(s.mag[s.secondary]),
+    pistolReserve: count(s.reserve[s.secondary]),
   };
   return roundsOf(bag) > 0 ? bag : null;
 }
@@ -125,7 +125,7 @@ function equipLooted(s: PlayerState, w: WeaponId, mag: number, reserve: number):
  */
 export function takeFromBag(s: PlayerState, bag: LootBag): LootTake | null {
   if (!lootableWeapon(bag.w)) return null;
-  const pistol = WEAPON.PISTOL;
+  const pistol = s.secondary;
   const swap = bag.w !== s.primary;
   const primaryRoom = swap ? 0 : Math.max(0, reserveCapacity(weaponDef(bag.w), s.halvedAmmo) - s.reserve[bag.w]);
   const pistolRoom = Math.max(0, reserveCapacity(weaponDef(pistol), s.halvedAmmo) - s.reserve[pistol]);

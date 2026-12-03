@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { ECONOMY_SPAWN_PRIMARY, PRIMARY_CHOICES, effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_BALANCE_STEP_DEFAULT_MS, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, ZPC_BALANCE_CAP, ZPC_PRICE, ZPC_KILL_REWARD, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
+import { ECONOMY_SPAWN_PRIMARY, PRIMARY_CHOICES, effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_BALANCE_STEP_DEFAULT_MS, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, ZPC_BALANCE_CAP, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
 
 const open: BuyState = {
   serverOn: true,
@@ -15,17 +15,17 @@ const open: BuyState = {
 
 describe('weapon tables', () => {
   it('give every weapon a kill reward, so a new weapon fails the typecheck until it has one', () => {
-    for (const w of WEAPONS) assert.equal(typeof ZPC_KILL_REWARD[w.id], 'number');
-    assert.equal(ZPC_KILL_REWARD[WEAPON.HAMMER], 1500);
-    assert.equal(ZPC_KILL_REWARD[WEAPON.SNIPER], 100);
+    for (const w of WEAPONS) assert.equal(typeof killReward(w.id, false), 'number');
+    assert.equal(killReward(WEAPON.HAMMER, false), 1500);
+    assert.equal(killReward(WEAPON.SNIPER, false), 100);
   });
 
   it('sells only the rifle, SMG, shotgun, AWP and LMG', () => {
     const sold = WEAPONS.filter((w) => isBuyableWeapon(w.id)).map((w) => w.id);
     assert.deepEqual(sold, [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG]);
-    assert.equal(ZPC_PRICE[WEAPON.RIFLE], 2700);
-    assert.equal(ZPC_PRICE[WEAPON.PISTOL], null);
-    assert.equal(ZPC_PRICE[WEAPON.MGL], null);
+    assert.equal(priceOf(WEAPON.RIFLE, false), 2700);
+    assert.equal(priceOf(WEAPON.PISTOL, false), null);
+    assert.equal(priceOf(WEAPON.MGL, false), null);
     assert.equal(isBuyableWeapon(WEAPON.MGL), false);
     assert.equal(isBuyableWeapon(9), false);
     assert.equal(isBuyableWeapon('2'), false);

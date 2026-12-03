@@ -265,15 +265,16 @@ describe('jam state on the wire and in copies', () => {
   it('packs and unpacks the jams and the rap tick', () => {
     const a = armed();
     a.jam[WEAPON.RIFLE] = 4;
-    a.jam[WEAPON.SMG] = 2;
+    a.jam[WEAPON.PISTOL] = 2;
+    a.jam[WEAPON.SMG] = 1;
     a.jamRapAt = 123;
     const packed = packState(a);
     assert.equal(packed.length, PACKED_STATE_LEN);
     const b = createPlayerState();
     unpackState(packed, b);
     assert.equal(b.jam[WEAPON.RIFLE], 4);
-    assert.equal(b.jam[WEAPON.SMG], 2);
-    assert.equal(b.jam[WEAPON.PISTOL], 0);
+    assert.equal(b.jam[WEAPON.SMG], 0);
+    assert.equal(b.jam[WEAPON.PISTOL], 2);
     assert.equal(b.jamRapAt, 123);
     assert.deepEqual(packState(b), packed);
   });

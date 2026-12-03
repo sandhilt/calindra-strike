@@ -13,6 +13,7 @@ Changes made after the baseline, newest day first.
 - Weapon models use family builders and a render spec per weapon (`weapon-render-spec.ts`). The viewer readout includes the family.
 - Larger loadout and ZupoCoin menus group weapons by category, with the existing keyboard shortcuts at the current roster size (`weapon-menu.ts`, `zpc.ts`).
 - The debug viewer and scenario explorer pick a category and weapon from the shared table. The viewer defaults to Azeitadora and still opens any weapon by tag.
+- A focused menu button keeps Enter and Space for its own click, so "Voltar às categorias" no longer buys the highlighted offer. The explorer's weapon picker follows the gun in hand, and a failed icon bake is retried once before the feed keeps its text tag.
 - MCP derives loadout and buy keys from the weapon table. `you.slots.secondary` names the carried secondary, and `pistol` remains its alias. Dev bots rotate through the loadout table. Bot crouch decisions apply the shotgun rule to the whole category.
 - The kill feed bakes and caches the icon for each weapon when it first appears (`weapon-icons.ts`).
 - The AWP returns to its stronger first-person kick (`kick-anim.ts`), replacing the softer kick recorded below. Only the AWP uses the handle lift during magazine reloads (`reload-anim.ts`).

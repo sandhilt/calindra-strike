@@ -63,8 +63,13 @@ export function weaponPickerGroups(choices: readonly WeaponDef[] = WEAPONS) {
   }));
 }
 
-const CONFIRM_CODES: ReadonlySet<string> = new Set(['Enter', 'NumpadEnter', 'Space']);
+export const CONFIRM_CODES: ReadonlySet<string> = new Set(['Enter', 'NumpadEnter', 'Space']);
 
 export function isReadyKey(code: string): boolean {
   return CONFIRM_CODES.has(code);
+}
+
+/** Whether a focused menu button keeps this key for its own click, so Enter on "Voltar" is not the cursor's purchase. */
+export function buttonKeepsKey(onMenuButton: boolean, code: string): boolean {
+  return onMenuButton && CONFIRM_CODES.has(code);
 }

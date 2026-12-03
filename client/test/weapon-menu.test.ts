@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WEAPON, weaponDef } from '@calindra-strike/shared';
-import { categoryMenuKey, categoryWeaponKey, isReadyKey, weaponCategories, weaponMenuKey, weaponMenuLevels, type WeaponMenuChoice } from '../src/game/weapon-menu.ts';
+import { categoryMenuKey, categoryWeaponKey, isReadyKey, weaponCategories, weaponMenuKey, weaponMenuLevels, type WeaponMenuChoice, buttonKeepsKey } from '../src/game/weapon-menu.ts';
 
 const original = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN];
 
@@ -46,4 +46,11 @@ test('an expanded loadout picks categories in fixed order and weapons in table o
   assert.equal(categoryWeaponKey('Digit2', roster, 'rifle', 1), rifles[10]);
   assert.equal(categoryWeaponKey('Digit3', roster, 'rifle', 1), null);
   assert.equal(categoryWeaponKey('Digit0', roster, 'rifle'), null);
+});
+
+test('a focused menu button keeps Enter and Space, other keys and other focus still reach the menu', () => {
+  assert.equal(buttonKeepsKey(true, 'Enter'), true);
+  assert.equal(buttonKeepsKey(true, 'Space'), true);
+  assert.equal(buttonKeepsKey(true, 'Digit1'), false);
+  assert.equal(buttonKeepsKey(false, 'Enter'), false);
 });

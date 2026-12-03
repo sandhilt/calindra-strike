@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WEAPONS } from '@calindra-strike/shared';
 import * as THREE from 'three';
-import { ICON_HEIGHT_PX, ICON_MAX_WIDTH_PX, buildWeaponIconModel, cropBounds, iconDisplaySize } from '../src/game/render/weapon-icons.ts';
+import { ICON_HEIGHT_PX, weaponIcon, ICON_MAX_WIDTH_PX, buildWeaponIconModel, cropBounds, iconDisplaySize } from '../src/game/render/weapon-icons.ts';
 import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
 
 const rgba = (width: number, height: number, filled: readonly [number, number][]): Uint8ClampedArray => {
@@ -38,5 +38,22 @@ test('every weapon uses its registered model to bake an icon', () => {
     assert.equal(group.name, `weapon:${def.id}:${family}`);
     const size = bounds.getSize(new THREE.Vector3());
     assert.ok(size.y > 0 && size.z > 0, `${def.tag} has no model to bake an icon from`);
+  }
+});
+
+test('a failed bake is retried once, then the feed keeps its text tag without baking again', () => {
+  let created = 0;
+  const stub = { createElement: () => { created += 1; throw new Error('no WebGL'); } };
+  Object.defineProperty(globalThis, 'document', { value: stub, configurable: true });
+  try {
+    const id = WEAPONS[0].id;
+    assert.equal(weaponIcon(id), null);
+    assert.equal(weaponIcon(id), null);
+    const afterAttempts = created;
+    assert.ok(afterAttempts >= 2);
+    assert.equal(weaponIcon(id), null);
+    assert.equal(created, afterAttempts);
+  } finally {
+    Reflect.deleteProperty(globalThis, 'document');
   }
 });

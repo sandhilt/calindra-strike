@@ -103,7 +103,7 @@ import { trainHornAt, trainPose, TRAIN_ENGINE_OFFSET_UNITS, type ToyTrain, type 
 import { NearbyLoops, ambientEmitters, SAME_FLOOR_UNITS } from './nearby-loops.ts';
 import { StationTracks } from './station-tracks.ts';
 import { radioMenuKey, type OpenRadioMenu, type RadioKeyResult } from './radio-menu.ts';
-import { numberedMenuItem } from './weapon-menu.ts';
+import { buttonKeepsKey, numberedMenuItem } from './weapon-menu.ts';
 import { ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, buyHint, spendableZpc, BUY_WEAPONS, buyCursorRow, buyMenuKey, buyMenuPage, buyNavKey, buyRows, groupedBuyKey, rebuyRefusal, refusalText, type BuyChoice, type BuyCursor, type BuyMenuView } from './zpc.ts';
 import { RADIO_VOICE, createSpeaker } from './speech.ts';
 import type { StreakSound } from './sound-packs/types.ts';
@@ -1826,7 +1826,9 @@ export class ClientGame {
     if (this.chatOpen) return true;
     if (this.watching()) return this.onSpectatorKey(code, down, e);
     if (this.buyOpen) {
-      if (down && !e.repeat && this.onBuyKey(code)) e.preventDefault();
+      // A button reached with Tab keeps Enter and Space for its own click, or "Voltar às categorias" would buy.
+      const onMenuButton = e.target instanceof HTMLButtonElement && e.target.closest('.buy-overlay') !== null;
+      if (down && !e.repeat && !buttonKeepsKey(onMenuButton, code) && this.onBuyKey(code)) e.preventDefault();
       return true;
     }
     if (this.podiumActive && down && /^(Digit|Numpad)[1-3]$/.test(code)) {

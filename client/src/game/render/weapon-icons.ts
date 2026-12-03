@@ -153,13 +153,23 @@ function bakeWeaponIcon(id: WeaponId): WeaponIcon | null {
   }
 }
 
+/** Bake tries per weapon before the feed settles for its text tag: a context lost once may be back on the next kill. */
+const BAKE_ATTEMPTS = 2;
+
 const baked = new Map<WeaponId, WeaponIcon | null>();
+const failures = new Map<WeaponId, number>();
 
 /** The icons, baked on first use and kept for the page's life. Null where baking failed, so the feed falls back to the text tag. */
 export function weaponIcon(id: WeaponId): WeaponIcon | null {
   const cached = baked.get(id);
   if (cached !== undefined) return cached;
   const icon = bakeWeaponIcon(id);
-  baked.set(id, icon);
-  return icon;
+  if (icon) {
+    baked.set(id, icon);
+    return icon;
+  }
+  const tries = (failures.get(id) ?? 0) + 1;
+  failures.set(id, tries);
+  if (tries >= BAKE_ATTEMPTS) baked.set(id, null);
+  return null;
 }

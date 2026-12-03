@@ -547,7 +547,7 @@ export function createScenarioExplorer(
       if (box) box.checked = true;
       resetStats();
       selectWeapon(id);
-    }),
+    }, undefined, () => weapon),
     choiceRow<JamMode>('defeitos', JAM_CHOICES, () => jamMode, (v) => {
       jamMode = v;
     }, nothing, 'só em andar: aleatório segue a chance da partida, sempre trava cada puxada'),

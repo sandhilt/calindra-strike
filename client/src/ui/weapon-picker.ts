@@ -3,7 +3,10 @@ import { numberedMenuItem, weaponPickerGroups, WEAPON_CATEGORY_LABEL, WEAPON_MEN
 import { row } from './controls.ts';
 import { h } from './dom.ts';
 
-export function weaponPicker(label: string, choices: readonly WeaponDef[], selected: WeaponId, pick: (id: WeaponId) => void, hint?: string): HTMLElement {
+export function weaponPicker(
+  label: string, choices: readonly WeaponDef[], selected: WeaponId, pick: (id: WeaponId) => void, hint?: string,
+  current?: () => WeaponId,
+): HTMLElement {
   const groups = weaponPickerGroups(choices);
   const categories = h('select', { 'aria-label': 'Categoria da arma' });
   const weapons = h('select', { 'aria-label': label });
@@ -31,12 +34,24 @@ export function weaponPicker(label: string, choices: readonly WeaponDef[], selec
 
   showWeapons();
   if (initial) weapons.value = String(selected);
+  /** Shows the gun in hand again, so picking it after a switch made elsewhere still raises a change. */
+  const follow = () => {
+    if (!current) return;
+    const held = groups.find((group) => group.weapons.some((weapon) => weapon.id === current()));
+    if (!held) return;
+    categories.value = held.category;
+    showWeapons();
+    weapons.value = String(current());
+  };
   categories.addEventListener('change', showWeapons);
   weapons.addEventListener('change', () => {
     const weapon = currentWeapons().find(({ id }) => String(id) === weapons.value);
     if (weapon) selectWeapon(weapon);
   });
   const control = h('div', { class: 'weapon-picker' }, [categories, weapons]);
+  // Only on entering the picker: a move between its two selects must keep the category just chosen.
+  control.addEventListener('pointerenter', () => { if (!control.contains(document.activeElement)) follow(); });
+  control.addEventListener('focusin', (event) => { if (!(event.relatedTarget instanceof Node && control.contains(event.relatedTarget))) follow(); });
   control.addEventListener('keydown', (event) => {
     if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.target === categories) {

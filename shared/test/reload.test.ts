@@ -62,7 +62,7 @@ describe('reload timing table', () => {
   });
 
   it('keeps the reload durations the game shipped with', () => {
-    const ticks = Object.fromEntries(WEAPONS.map((d) => [d.id, d.reloadTicks]));
+    const ticks = Object.fromEntries(WEAPONS.slice(0, WEAPON.MGL + 1).map((d) => [d.id, d.reloadTicks]));
     assert.deepEqual(ticks, {
       [WEAPON.HAMMER]: 0,
       [WEAPON.PISTOL]: 130,

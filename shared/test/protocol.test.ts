@@ -1,11 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, BTN, BTN_MASK, RF_AIM, RF_GOLD, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, hasEconomy, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags } from '../src/index.ts';
+import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, WEAPON, WEAPON_COUNT, BTN, BTN_MASK, RF_AIM, RF_GOLD, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, hasEconomy, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags } from '../src/index.ts';
 
 describe('buy messages', () => {
   it('accepts a buy of a sold weapon', () => {
     assert.deepEqual(parseClientMessage('{"t":"buy","weapon":2}'), { t: 'buy', weapon: 2 });
     assert.deepEqual(parseClientMessage('{"t":"buy","weapon":6}'), { t: 'buy', weapon: 6 });
+    const pistol = { t: 'buy', weapon: WEAPON.SKULD };
+    assert.deepEqual(parseClientMessage(JSON.stringify(pistol)), pistol);
   });
 
   for (const raw of [
@@ -13,7 +15,7 @@ describe('buy messages', () => {
     '{"t":"buy","weapon":1}',
     '{"t":"buy","weapon":0}',
     '{"t":"buy","weapon":7}',
-    '{"t":"buy","weapon":8}',
+    JSON.stringify({ t: 'buy', weapon: WEAPON_COUNT }),
     '{"t":"buy","weapon":-1}',
     '{"t":"buy","weapon":2.5}',
     '{"t":"buy","weapon":"2"}',

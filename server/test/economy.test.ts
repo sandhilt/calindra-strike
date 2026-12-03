@@ -93,7 +93,28 @@ it('sells a weapon the player can afford and reports the refusal otherwise', () 
   assert.equal(p.primaryChoice, WEAPON.RIFLE);
 });
 
-it('refuses a sale for the pistol, the hammer and the Azeitadora', () => {
+it('buys a secondary without changing the golden primary and refuses a golden pistol', () => {
+  const { game, players: [p] } = setup(2);
+  land(p);
+  p.wallet = 9000;
+  game.buy(p, WEAPON.RIFLE, true);
+  assert.equal(p.state.gold, true);
+
+  const before = p.wallet;
+  game.buy(p, WEAPON.SKULD, true);
+  assert.deepEqual(buyWhy(p), ['not-for-sale']);
+  assert.equal(p.wallet, before);
+  assert.equal(p.state.secondary, WEAPON.PISTOL);
+
+  game.buy(p, WEAPON.SKULD);
+  assert.equal(p.wallet, storedAfterSpend(before, quoteFactor(game.now(), OPEN.balanceStepMs), 400));
+  assert.equal(p.state.secondary, WEAPON.SKULD);
+  assert.equal(p.state.weapon, WEAPON.SKULD);
+  assert.equal(p.state.primary, WEAPON.RIFLE);
+  assert.equal(p.state.gold, true);
+});
+
+it('refuses a sale for the spawn pistol, the hammer and the Azeitadora', () => {
   const { game, players } = setup(2);
   const [p] = players;
   land(p);

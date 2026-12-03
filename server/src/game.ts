@@ -1870,7 +1870,7 @@ export class Game {
     }
     this.credit(p, storedAfterSpend(p.wallet, factor, result.price) - p.wallet);
     giveWeapon(p.state, weapon);
-    p.state.gold = gold;
+    if (gold) p.state.gold = true;
     p.events.push({ k: 'buy', w: weapon, ok: 1, ...(gold ? { g: 1 } : {}) });
   }
 

@@ -495,6 +495,7 @@ export class Overlays {
     const { page } = view;
     const categories = page.kind === 'categories' ? page.categories : [];
     const count = view.rows.length;
+    const goldHint = view.rows.some(({ offers }) => offers.some(({ gold }) => gold)) ? 'G troca padrão e dourada · ' : '';
     const digitRange = page.kind === 'flat' && count > 0
       ? `1 a ${count} padrão · ${count + 1} a ${(2 * count) % 10} dourada`
       : null;
@@ -534,7 +535,7 @@ export class Overlays {
         ...(digitRange ? [h('div', { class: 'cs-foot', text: digitRange })] : []),
         h('div', { class: 'cs-foot', text: page.kind === 'categories'
           ? `Número ou ↑ ↓ e enter escolhe a categoria · ${close} ou esc fecha`
-          : `↑ ↓ escolhe · enter compra · G troca padrão e dourada · ${close} ou esc fecha` }),
+          : `↑ ↓ escolhe · enter compra · ${goldHint}${close} ou esc fecha` }),
         ...(page.kind === 'weapons' ? [
           h('div', { class: 'cs-foot', text: 'Número compra a arma na coluna marcada · backspace volta às categorias' }),
         ] : []),

@@ -1707,7 +1707,7 @@ export class ClientGame {
     if (!nav) return false;
     if (nav.kind === 'buy') this.buy(nav.choice.weapon, nav.choice.gold);
     else {
-      this.buyCursor = nav.cursor;
+      this.buyCursor = page.kind === 'weapons' && page.category === 'pistol' ? { ...nav.cursor, gold: false } : nav.cursor;
       this.refreshBuy();
     }
     return true;
@@ -1765,7 +1765,7 @@ export class ClientGame {
   showBuyCategory(category: WeaponCategory | null): void {
     if (!this.buyOpen) return;
     this.buyCategory = category;
-    this.buyCursor = { ...this.buyCursor, row: 0 };
+    this.buyCursor = { row: 0, gold: category !== 'pistol' && this.buyCursor.gold };
     this.refreshBuy();
   }
 
@@ -1773,7 +1773,9 @@ export class ClientGame {
     if (!this.buyOpen) return;
     const balance = spendableZpc(this.wallet, now, this.balanceStepMs());
     const page = buyMenuPage(BUY_WEAPONS, this.buyCategory);
-    const equipped = this.alive ? { weapon: this.serverState.primary, gold: this.serverState.gold } : null;
+    const equipped = !this.alive ? null : page.kind === 'weapons' && page.category === 'pistol'
+      ? { weapon: this.serverState.secondary, gold: false }
+      : { weapon: this.serverState.primary, gold: this.serverState.gold };
     const rows = page.kind === 'categories' ? [] : buyRows(balance ?? 0, equipped, page.weapons.map(({ id }) => id), page.kind === 'weapons');
     this.ui.showBuy({ balance, quote: zpcQuoteAt(now), rows, page, notice: this.buyNotice, cursor: this.buyCursor });
   }

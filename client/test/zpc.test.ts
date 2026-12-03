@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { effectiveBalance, quoteFactor, BUY_MENU_WEAPONS, WEAPON, weaponDef, type BuyRefusal } from '@calindra-strike/shared';
 import { numberedMenuItem } from '../src/game/weapon-menu.ts';
-import { buyMenuPage, groupedBuyKey, buyHint, buyChoiceAt, buyNavKey, rebuyRefusal, spendableZpc, buyMenuKey, buyRows, formatZpc, quoteTrend, refusalText, sparkPoints, BUY_FLIP_CODE, type BuyCursor } from '../src/game/zpc.ts';
+import { BUY_WEAPONS, buyMenuPage, groupedBuyKey, buyHint, buyChoiceAt, buyNavKey, rebuyRefusal, spendableZpc, buyMenuKey, buyRows, formatZpc, quoteTrend, refusalText, sparkPoints, BUY_FLIP_CODE, type BuyCursor } from '../src/game/zpc.ts';
 
 const original = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG];
 
@@ -157,6 +157,17 @@ test('twenty buyable weapons use categories, and gold follows the cursor within 
     assert.equal(groupedBuyKey('Digit0', page.weapons, { row: 0, gold: false }), null);
   }
   assert.deepEqual(reached.toSorted((a, b) => a - b), choices.map(({ id }) => id));
+});
+
+test('the live pistol page lists standard offers in table order', () => {
+  const page = buyMenuPage(BUY_WEAPONS, 'pistol');
+  assert.equal(page.kind, 'weapons');
+  const pistols = page.weapons.map(({ id }) => id);
+  assert.deepEqual(pistols, [WEAPON.SKULD, WEAPON.SINDRI, WEAPON.GUNGNIR, WEAPON.HUGINN, WEAPON.CORVOS]);
+  const rows = buyRows(800, { weapon: WEAPON.SKULD, gold: false }, pistols, true);
+  assert.deepEqual(rows.map(({ offers }) => offers.map(({ key, gold, equipped }) => [key, gold, equipped])), [
+    [[1, false, true]], [[2, false, false]], [[3, false, false]], [[4, false, false]], [[5, false, false]],
+  ]);
 });
 
 test('a flat menu with fewer offers ignores unassigned digits', () => {

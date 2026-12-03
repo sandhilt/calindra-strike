@@ -3463,12 +3463,19 @@ input:focus-visible {
 .bomb-activity[data-kind="defuse"] { --fill: #4fc3f7; }
 .bomb-activity .track { height: 10px; padding: 2px; overflow: hidden; border-radius: 6px; background: rgba(255, 255, 255, 0.1); }
 .bomb-activity i { display: block; height: 100%; background: var(--fill); border-radius: 3px; }
-.defuse-overlay {
+/*
+ * The match's `.game canvas` and the debug stage's `.dbg-stage canvas` rules size every canvas to fill the screen, and
+ * outrank a bare class. Scoping the overlay under the same roots wins over them, so it keeps its own size and its whole
+ * top: filled to the screen it was pushed 96px up by `bottom` and its top was cut.
+ */
+.game .defuse-overlay,
+.dbg-stage .defuse-overlay {
   position: absolute;
-  left: 50%;
-  bottom: 96px;
+  inset: auto auto 96px 50%;
   transform: translateX(-50%);
-  width: min(720px, 94vw);
+  /* Also bounded by the window's height (the 96px under it and a 16px margin over it), so a short window shrinks the laptop instead of cutting its top. */
+  width: min(720px, 94vw, calc((100vh - 112px) * 720 / 460));
+  height: auto;
   aspect-ratio: 720 / 460;
   pointer-events: none;
   filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.55));

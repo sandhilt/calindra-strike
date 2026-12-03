@@ -112,7 +112,7 @@ test('the weapon viewer previews the pose only for weapons that aim', () => {
 });
 
 test('a spectator sees the gun hidden only behind an AWP scope', () => {
-  const frame = (weapon: number, flags: number, aimBlend: number) => ({ weapon: weapon as 0, flags: flags | RF_ALIVE, speed: 0, onGround: true, reloadElapsed: -1, reloadShells: 0, aimBlend });
+  const frame = (weapon: number, flags: number, aimBlend: number) => ({ weapon: weapon as 0, flags: flags | RF_ALIVE, speed: 0, onGround: true, sprinting: false, reloadElapsed: -1, reloadShells: 0, aimBlend });
   const hidden = (weapon: number, flags: number, blend: number) => new FollowedViewTracker().pose(1, frame(weapon, flags, blend), 0, 0.016).hidden;
   assert.equal(hidden(WEAPON.SNIPER, RF_ZOOM, 0), true);
   assert.equal(hidden(WEAPON.RIFLE, RF_AIM, 1), false);

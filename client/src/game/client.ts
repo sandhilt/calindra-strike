@@ -142,6 +142,7 @@ import { onDuct } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { PodiumScene } from './render/podium.ts';
 import { FollowedViewTracker } from './render/follow-view.ts';
+import { BOT_FIRING_HOLD_SECONDS, visualSprint } from './render/run-pose.ts';
 import { bombActivity } from './spectate/activity.ts';
 import { spectatorRows } from './spectate/board.ts';
 import { type CameraMode, type FollowedPlayer, type Pose, NO_FREE_KEYS, chasePose, eyePose, freeKeysFrom, mouseLooks, nextCameraMode, overviewPose, stepFreeCam } from './spectate/camera.ts';
@@ -189,6 +190,10 @@ interface Remote {
   ground: boolean;
   dropping: boolean;
   sliding: boolean;
+  /** The run pose drawn last frame (visualSprint); feeds its hysteresis. */
+  running: boolean;
+  /** Elapsed time of the last shot or hammer swing, for the bot run pose. */
+  firedAt: number;
   reload: ReloadPlayback;
   wader: Wader;
 }
@@ -1083,7 +1088,7 @@ export class ClientGame {
       let r = this.remotes.get(id);
       if (!r) {
         const n = this.nameOf(id);
-        r = { id, avatar: new Avatar(n.name, n.color), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, reload: new ReloadPlayback(), wader: new Wader() };
+        r = { id, avatar: new Avatar(n.name, n.color), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader() };
         this.scene.add(r.avatar.root);
         this.remotes.set(id, r);
       }
@@ -2026,6 +2031,7 @@ export class ClientGame {
     const [ox, oy, oz] = e.o;
     this.sfx.shot(e.w as WeaponId, { x: ox, y: oy, z: oz }, e.h === 1);
     const r = this.remotes.get(e.id);
+    if (r) r.firedAt = this.elapsed;
     if (this.watching() && this.cameraMode === 'first' && e.id === this.followedId) this.view.fire(e.h === 1);
     if (def.slot === 3) {
       if (r?.visible) r.avatar.swingHammer(e.h === 1);
@@ -2235,6 +2241,7 @@ export class ClientGame {
         flags: sample.flags,
         speed: remote.speed,
         onGround: (sample.flags & RF_GROUND) !== 0,
+        sprinting: remote.running,
         reloadElapsed: (sample.flags & RF_RELOAD) !== 0 ? remote.reload.elapsed(performance.now() / TICK_MS) : -1,
         reloadShells: remote.reload.shells,
         aimBlend: this.aimT,
@@ -2446,6 +2453,7 @@ export class ClientGame {
         r.visible = false;
         r.wader.reset();
         r.reload.end();
+        r.running = false;
         continue;
       }
       const pos = r.avatar.root.position;
@@ -2487,10 +2495,20 @@ export class ClientGame {
       r.avatar.setWeapon(s.w as WeaponId, this.skinOf(r.id, s.flags));
       this.remoteReloadSounds(r, s);
       const stance = stanceFromFlags(s.flags);
+      // Bots never send RF_SPRINT, so their run pose follows their speed (run-pose.ts).
+      r.running = visualSprint({
+        flagged: sprinting,
+        bot: this.names.get(r.id)?.bot ?? false,
+        wasRunning: r.running,
+        onGround: ground,
+        speed: r.speed,
+        stance,
+        firing: this.elapsed - r.firedAt < BOT_FIRING_HOLD_SECONDS,
+      });
       r.avatar.update(dt, {
         speed: r.speed,
         stance,
-        sprinting,
+        sprinting: r.running,
         sliding,
         lean: s.lean,
         dropping,

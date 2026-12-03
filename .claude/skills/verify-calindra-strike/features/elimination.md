@@ -8,4 +8,6 @@ Restart with `GAME_MODES=gincana`. Check that eliminating one player leaves thei
 
 Let a round reach its 90-second deadline. Check that the playing snapshot carries `el.endsAt` and that the pause snapshot omits it. Verify an LMS tie draws and that a Gincana team with more survivors scores once. With an idle timeout shorter than the round, keep survivors active and confirm dead players and late arrivals can wait past the idle timeout and return next round.
 
+With bots filling a round (`BOT_FILL`), the bots should go for each other: a round with bots ends by elimination well inside its 90 seconds, and no bot wanders into a shop or walks off during the pause. A survivor waits in place until the next round starts.
+
 For a wire-level check, retain the snapshots and `lead` events. Verify that two successive lead events are at least 45 seconds apart in one match. Clean up with `down.sh`.

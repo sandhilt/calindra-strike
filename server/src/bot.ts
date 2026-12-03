@@ -1,5 +1,5 @@
 import {
-  carrapetaEnemies, isTeamMode, type CarrapetaState,
+  carrapetaEnemies, isEliminationMode, isTeamMode, type CarrapetaState,
   BOMB_SITE_RADIUS_UNITS,
   BTN,
   DEFUSE_RADIUS_UNITS,
@@ -65,6 +65,8 @@ export interface BotEnv {
   supplies?: readonly { x: number; y: number; z: number; ready: boolean }[];
   /** Places in shops and rooms that roaming bots now and then walk to. */
   interiors?: readonly { x: number; y: number; z: number }[];
+  /** An elimination round is being fought now (LMS or Gincana). Bots hunt the nearest rival instead of roaming. */
+  roundLive?: boolean;
   airdrops: { x: number; y: number; z: number; landed: boolean }[];
 }
 
@@ -171,6 +173,27 @@ export function pickLunchGoal(self: BotAgent, env: BotEnv): BombGoal | null {
   if (leader) return { x: leader.state.x, y: leader.state.y, z: leader.state.z, holdRadiusUnits: null, settleRadiusUnits: ESCORT_TRAIL_UNITS };
   const anchor = nearest(s, waiting) ?? env.lunchPlaces.hold;
   return { ...guardPatrolPoint(anchor, self, env.tick), holdRadiusUnits: null };
+}
+
+/**
+ * Elimination rounds (LMS, Gincana): the nearest living rival, the other team's nearest survivor in Gincana. A round
+ * is decided by fights, so a bot hunts instead of roaming shops, airdrops or random nodes. Null outside a live round.
+ */
+export function pickEliminationGoal(self: BotAgent, env: BotEnv): { x: number; y: number; z: number } | null {
+  if (!env.roundLive || !isEliminationMode(env.mode)) return null;
+  let best: BotAgent | null = null;
+  let bestD = Infinity;
+  for (const q of env.players) {
+    if (q === self || !q.alive || q.state.dropping) continue;
+    if (isTeamMode(env.mode) && q.team === self.team) continue;
+    const d = Math.hypot(q.state.x - self.state.x, q.state.z - self.state.z);
+    if (d < bestD) {
+      best = q;
+      bestD = d;
+    }
+  }
+  if (!best) return null;
+  return { x: best.state.x, y: best.state.y, z: best.state.z };
 }
 
 /** A bot worth a trip to a supply stand: hurt, without armour, or low on ammunition. Never when the stand would give nothing. */
@@ -640,7 +663,7 @@ export class BotBrain {
         return;
       }
     }
-    const objective = pickCarrapetaGoal(self, env) ?? pickCtfGoal(self, env) ?? pickBombGoal(self, env) ?? pickLunchGoal(self, env);
+    const objective = pickCarrapetaGoal(self, env) ?? pickCtfGoal(self, env) ?? pickBombGoal(self, env) ?? pickLunchGoal(self, env) ?? pickEliminationGoal(self, env);
     const holdsCarrapeta = env.carrapeta?.kind === 'held' && env.carrapeta.holder === self.id;
     const carrying = holdsCarrapeta || (env.mode === 'ctf' ? ctfRole(self, env) === 'carrier' : bombRole(self, env) === 'carrier');
     const restock = carrying ? null : pickSupplyGoal(self, env, objective !== null);
@@ -758,7 +781,7 @@ export class BotBrain {
     if (s.dropping) {
       // glide toward the action and dive once roughly above it
       const enemy = this.nearestEnemy(self, env);
-      const objective = pickCarrapetaGoal(self, env) ?? pickCtfGoal(self, env) ?? pickBombGoal(self, env) ?? pickLunchGoal(self, env);
+      const objective = pickCarrapetaGoal(self, env) ?? pickCtfGoal(self, env) ?? pickBombGoal(self, env) ?? pickLunchGoal(self, env) ?? pickEliminationGoal(self, env);
       const tx = objective?.x ?? (enemy ? enemy.state.x : 0);
       const tz = objective?.z ?? (enemy ? enemy.state.z : 0);
       const d = Math.hypot(tx - s.x, tz - s.z);

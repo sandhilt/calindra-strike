@@ -1,6 +1,10 @@
 /**
  * Dev-only: where do server bots spend their time, and do they get stuck?
- *   node tools/bot-floors.ts [--map shopping] [--bots 8] [--seconds 300] [--seeds 3] [--modes tdm,ffa,ctf,defuse,almoco] [--stuck 5]
+ *   node tools/bot-floors.ts [--map shopping] [--bots 8] [--seconds 300] [--seeds 3] [--modes tdm,ffa,ctf,defuse,almoco,lms,gincana] [--stuck 5]
+ *
+ * LMS and Gincana also print one line of round stats: rounds, how many ended by elimination, round length, first contact,
+ * kills per round, how long two survivors lasted, respawns inside a round (should be 0) and browsing. The observer of an
+ * elimination run waits on "pronto", so it is not a survivor who would keep every round alive.
  *
  * Runs the real `Game` in-process (clock = ticks, seeded random), so a run is fast and repeatable. For every bot in
  * play it tallies time per floor, time inside the ground floor stores, and "stuck" episodes: the bot stayed within
@@ -8,7 +12,7 @@
  * A bot waiting for a lift cab is stuck like any other: the wait is the bug being counted, not an excuse.
  */
 import { parseArgs } from 'node:util';
-import { type GameMode, CollisionWorld, bombPlaces, ctfBases, defuseBases, inBombReach, PLAYER_RADIUS, TICK_RATE, WEAPON, getMap, getMaps, liftAt, modeFitsMap, mulberry32 } from '../shared/src/index.ts';
+import { type GameMode, type EliminationSnapshot, CollisionWorld, ELIMINATION_ENTRY_MS, bombPlaces, ctfBases, defuseBases, inBombReach, isEliminationMode, PLAYER_RADIUS, TICK_RATE, WEAPON, getMap, getMaps, liftAt, modeFitsMap, mulberry32 } from '../shared/src/index.ts';
 import { Game } from '../server/src/game.ts';
 import type { BotDiagnosis } from '../server/src/bot.ts';
 
@@ -37,10 +41,26 @@ interface Episode {
   diag: BotDiagnosis;
 }
 
+/** Elimination rounds (LMS, Gincana): how a round goes from its start to its end. */
+interface RoundTally {
+  rounds: number;
+  endedByElimination: number;
+  roundSeconds: number;
+  kills: number;
+  contactRounds: number;
+  firstContactSeconds: number;
+  midRoundSpawns: number;
+  /** Rounds that came down to two survivors, and the seconds those two had left. */
+  duels: number;
+  duelSeconds: number;
+}
+
 interface Tally {
   botSeconds: number;
   floorSeconds: number[];
   storeSeconds: number;
+  browseSeconds: number;
+  rounds: RoundTally;
   floorChanges: number;
   stuckEpisodes: number;
   stuckSpots: Map<string, number>;
@@ -50,7 +70,65 @@ interface Tally {
 const floorOf = (y: number): number => FLOOR_SPLITS_UNITS.filter((split) => y > split).length;
 
 function newTally(): Tally {
-  return { botSeconds: 0, floorSeconds: [0, 0, 0], storeSeconds: 0, floorChanges: 0, stuckEpisodes: 0, stuckSpots: new Map(), episodes: [] };
+  return {
+    botSeconds: 0, floorSeconds: [0, 0, 0], storeSeconds: 0, browseSeconds: 0, floorChanges: 0, stuckEpisodes: 0, stuckSpots: new Map(), episodes: [],
+    rounds: { rounds: 0, endedByElimination: 0, roundSeconds: 0, kills: 0, contactRounds: 0, firstContactSeconds: 0, midRoundSpawns: 0, duels: 0, duelSeconds: 0 },
+  };
+}
+
+/** The round being watched. `alive` remembers each bot's last state, to spot a respawn inside a round. */
+interface RoundWatch {
+  open: boolean;
+  startTick: number;
+  kills: number;
+  contactTick: number | null;
+  duelTick: number | null;
+  alive: Map<number, boolean>;
+  sumKills: number;
+}
+
+/**
+ * Tallies one elimination round at a time, every tick. A round is open while the public status says `playing`, and it
+ * closes on the first status after that which is not playing (the pause). It ends by elimination when at most one
+ * player (LMS) or one team (Gincana) still has a survivor, otherwise by the clock.
+ */
+function watchRounds(game: Game, tick: number, watch: RoundWatch, t: RoundTally): void {
+  const el = game.publicStatus().elimination as EliminationSnapshot | undefined;
+  const players = [...game.players.values()];
+  const sumKills = players.reduce((n, p) => n + p.kills, 0);
+  if (watch.open && sumKills > watch.sumKills) watch.kills += sumKills - watch.sumKills;
+  watch.sumKills = sumKills;
+  const playing = el?.kind === 'playing';
+  if (playing && !watch.open) {
+    watch.open = true;
+    watch.startTick = tick;
+    watch.kills = 0;
+    watch.contactTick = null;
+    watch.duelTick = null;
+  }
+  if (watch.open && watch.duelTick === null && players.filter((p) => p.alive).length <= 2) watch.duelTick = tick;
+  for (const p of players) {
+    const wasAlive = watch.alive.get(p.id);
+    watch.alive.set(p.id, p.alive);
+    if (!watch.open || !p.brain) continue;
+    if (p.alive && p.brain.diagnosis.target >= 0 && watch.contactTick === null) watch.contactTick = tick;
+    if (p.alive && wasAlive === false && tick - watch.startTick > (ELIMINATION_ENTRY_MS * TICK_RATE) / 1000) t.midRoundSpawns++;
+  }
+  if (watch.open && el && !playing) {
+    watch.open = false;
+    t.rounds++;
+    t.roundSeconds += (tick - watch.startTick) / TICK_RATE;
+    t.kills += watch.kills;
+    if (el.teamsAlive ? el.teamsAlive.includes(0) : el.alive <= 1) t.endedByElimination++;
+    if (watch.duelTick !== null) {
+      t.duels++;
+      t.duelSeconds += (tick - watch.duelTick) / TICK_RATE;
+    }
+    if (watch.contactTick !== null) {
+      t.contactRounds++;
+      t.firstContactSeconds += (watch.contactTick - watch.startTick) / TICK_RATE;
+    }
+  }
 }
 
 interface Trail {
@@ -61,8 +139,10 @@ interface Trail {
 
 function run(map: string, mode: string, bots: number, seconds: number, seed: number, stuckSeconds: number): Tally {
   const random = mulberry32(seed);
+  // An elimination round needs every living player to be a fighter: the bench observer waits on "pronto" instead of joining.
+  const elimination = isEliminationMode(mode as GameMode);
   const game = new Game({
-    maxPlayers: 24, matchMs: seconds * 1000 + 60_000, podiumMs: 15_000, warmupMinPlayers: 2, maps: [map],
+    maxPlayers: 24, matchMs: seconds * 1000 + 60_000, podiumMs: 15_000, warmupMinPlayers: 2, maps: [map], requireReady: elimination,
     modes: [mode as 'tdm'], botFill: bots, botSkill: 0.5, random, airdropFirstMs: 25_000,
   });
   game.join('Observer', 0, WEAPON.RIFLE, () => {});
@@ -73,8 +153,10 @@ function run(map: string, mode: string, bots: number, seconds: number, seed: num
   const ctfSpots = mode === 'ctf' ? ctfBases(game.map, (x, z) => Math.max(0, terrain.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS))) : undefined;
   const tally = newTally();
   const trails = new Map<number, Trail>();
+  const watch: RoundWatch = { open: false, startTick: 0, kills: 0, contactTick: null, duelTick: null, alive: new Map(), sumKills: 0 };
   for (let tick = 0; tick < seconds * TICK_RATE; tick++) {
     game.update();
+    if (elimination && game.phase === 'live') watchRounds(game, tick, watch, tally.rounds);
     if (tick % SAMPLE_TICKS !== 0 || game.phase === 'podium') continue;
     for (const p of game.players.values()) {
       if (!p.brain) continue;
@@ -91,6 +173,7 @@ function run(map: string, mode: string, bots: number, seconds: number, seed: num
       trail.floor = floor;
       tally.botSeconds++;
       tally.floorSeconds[floor]++;
+      if (p.brain.browsing) tally.browseSeconds++;
       if (floor === 0 && Math.abs(s.z) > STORE_DEPTH_UNITS) tally.storeSeconds++;
       trail.samples.push({ x: s.x, y: s.y, z: s.z });
       if (trail.samples.length > stuckSeconds) trail.samples.shift();
@@ -126,6 +209,18 @@ function add(a: Tally, b: Tally): void {
   a.botSeconds += b.botSeconds;
   b.floorSeconds.forEach((v, i) => (a.floorSeconds[i] += v));
   a.storeSeconds += b.storeSeconds;
+  a.browseSeconds += b.browseSeconds;
+  const r = a.rounds;
+  const o = b.rounds;
+  r.rounds += o.rounds;
+  r.endedByElimination += o.endedByElimination;
+  r.roundSeconds += o.roundSeconds;
+  r.kills += o.kills;
+  r.contactRounds += o.contactRounds;
+  r.firstContactSeconds += o.firstContactSeconds;
+  r.midRoundSpawns += o.midRoundSpawns;
+  r.duels += o.duels;
+  r.duelSeconds += o.duelSeconds;
   a.floorChanges += b.floorChanges;
   a.stuckEpisodes += b.stuckEpisodes;
   for (const [k, v] of b.stuckSpots) a.stuckSpots.set(k, (a.stuckSpots.get(k) ?? 0) + v);
@@ -167,6 +262,14 @@ function report(label: string, t: Tally): string {
   return `${label.padEnd(10)} bot-seconds ${t.botSeconds} | ${floors} | in stores ${pct(t.storeSeconds, t.botSeconds)} | floor changes ${perHour(t.floorChanges, t.botSeconds)}/bot-hour | stuck > ${values.stuck}s: ${t.stuckEpisodes} (${perHour(t.stuckEpisodes, t.botSeconds)}/bot-hour)`;
 }
 
+function roundReport(t: Tally): string {
+  const r = t.rounds;
+  const perRound = (v: number) => (r.rounds ? (v / r.rounds).toFixed(1) : '0.0');
+  const avgRound = r.rounds ? (r.roundSeconds / r.rounds).toFixed(1) : '-';
+  const contact = r.contactRounds ? (r.firstContactSeconds / r.contactRounds).toFixed(1) : '-';
+  return `           rounds ${r.rounds} | ended by elimination ${pct(r.endedByElimination, r.rounds)} | round ${avgRound} s | first contact ${contact} s (${pct(r.contactRounds, r.rounds)} of rounds) | kills/round ${perRound(r.kills)} | mid-round respawns ${r.midRoundSpawns} | two left for ${r.duels ? (r.duelSeconds / r.duels).toFixed(1) : "-"} s | browsing ${pct(t.browseSeconds, t.botSeconds)}`;
+}
+
 const total = newTally();
 const firstSeed = positiveInteger('first-seed', values['first-seed']);
 const seeds = positiveInteger('seeds', values.seeds);
@@ -182,6 +285,7 @@ for (const mode of values.modes.split(',').filter((m) => modeFitsMap(m as GameMo
   }
   add(total, modeTally);
   console.log(report(mode, modeTally));
+  if (isEliminationMode(mode as GameMode)) console.log(roundReport(modeTally));
   if (values.episodes) for (const e of modeTally.episodes) {
     const d = e.diag;
     const next = d.next ? `${Math.round(d.next.x)},${Math.round(d.next.y)},${Math.round(d.next.z)}` : '-';

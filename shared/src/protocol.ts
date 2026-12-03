@@ -23,7 +23,7 @@ export type ClientMsg =
   | { t: 'watch'; team: 0 | 1 }
   | { t: 'in'; c: Cmd[] }
   | { t: 'loadout'; primary: WeaponId }
-  | { t: 'buy'; weapon: WeaponId }
+  | { t: 'buy'; weapon: WeaponId; gold?: boolean }
   | { t: 'ping'; c: number }
   | { t: 'chat'; text: string }
   | { t: 'radio'; line: number }
@@ -86,7 +86,8 @@ export function parseClientMessage(raw: string): ClientMsg | null {
     case 'loadout':
       return isPrimary(o.primary) ? { t: 'loadout', primary: o.primary } : null;
     case 'buy':
-      return isBuyableWeapon(o.weapon) ? { t: 'buy', weapon: o.weapon } : null;
+      if (!isBuyableWeapon(o.weapon) || (o.gold !== undefined && typeof o.gold !== 'boolean')) return null;
+      return { t: 'buy', weapon: o.weapon, ...(o.gold === undefined ? {} : { gold: o.gold }) };
     case 'chat':
       return isStr(o.text, 400) && o.text.length > 0 ? { t: 'chat', text: o.text } : null;
     case 'radio':
@@ -219,8 +220,11 @@ export type GameEvent =
   | { k: 'supply'; id: number; at: number }
   /** Sent to its owner only: the wallet balance in ZPC after a change. */
   | { k: 'wallet'; zpc: number }
+  /** Sent to its owner on spawn: the buy deadline in server milliseconds. */
+  | { k: 'buyopen'; until: number }
   /** Sent to the buyer only: ok 1 when the weapon was bought, else 0 and the reason the server refused. */
-  | { k: 'buy'; w: WeaponId; ok: 0 | 1; why?: BuyRefusal }
+  | { k: 'buy'; w: WeaponId; ok: 1; g?: 1 }
+  | { k: 'buy'; w: WeaponId; ok: 0; why?: BuyRefusal }
   | { k: 'join'; id: number }
   | { k: 'leave'; id: number }
   | { k: 'team'; id: number; team: number; auto: number };
@@ -339,11 +343,12 @@ export function packState(s: PlayerState): number[] {
     s.lift,
     ...s.mag,
     ...s.reserve,
+    s.gold ? 1 : 0,
   ];
 }
 
 const PACKED_HEAD_LEN = 26;
-export const PACKED_STATE_LEN = PACKED_HEAD_LEN + WEAPON_COUNT * 2;
+export const PACKED_STATE_LEN = PACKED_HEAD_LEN + WEAPON_COUNT * 2 + 1;
 
 export function unpackState(a: number[], s: PlayerState): void {
   s.x = a[0];
@@ -370,6 +375,7 @@ export function unpackState(a: number[], s: PlayerState): void {
   s.weapon = a[9] as WeaponId;
   s.lastWeapon = a[10] as WeaponId;
   s.primary = a[11] as WeaponId;
+  s.gold = a[PACKED_STATE_LEN - 1] === 1;
   s.tick = a[12];
   s.nextFire = a[13];
   s.reload = a[14];
@@ -403,6 +409,8 @@ export const RF_SPRINT = 256;
 export const RF_SLIDE = 512;
 /** Aim down sights on a weapon with `ads`. RF_ZOOM stays for the AWP scope only. */
 export const RF_AIM = 1024;
+/** The weapon in hand is the purchased golden primary. */
+export const RF_GOLD = 2048;
 
 export function stanceFromFlags(flags: number): Stance {
   if (flags & RF_PRONE) return STANCE.PRONE;

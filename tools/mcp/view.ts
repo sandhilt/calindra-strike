@@ -41,7 +41,7 @@ import {
   PLANT_MS, DEFUSE_MS, PLAYER_RADIUS, bombStandBox, BOMB_STAND_SIZE, fuseMs, type BombState,
   LUNCH_COLLEAGUES, LUNCH_SEAT_RADIUS_UNITS, LUNCH_USE_RADIUS_UNITS, colleagueFromRow, type Colleague, type LunchEvent,
   floorAt, inSupplyReach, liftAt, liftRideSeconds, needsSupply, SUPPLY_COOLDOWN_SECONDS,
-  ZPC_PRICE, zpcQuoteAt,
+  effectiveBalance, priceOf, quoteFactor, zpcQuoteAt,
 } from '../../shared/src/index.ts';
 import type { Intent } from './pilot.ts';
 const STANCE_NAMES: Readonly<Record<Stance, 'stand' | 'crouch' | 'prone'>> = {
@@ -127,6 +127,7 @@ export interface WorldView {
   colleagues: number[][];
   /** The owner's ZupoCoin balance from the wallet events; null until the first one. */
   wallet: number | null;
+  buyUntil: number | null;
   carrapeta?: CarrapetaSnapshot;
   elimination?: EliminationSnapshot;
   scores: number[][];
@@ -151,6 +152,7 @@ export function welcome(m: Extract<ServerMsg, { t: 'welcome' }>): WorldView {
     lunch: [],
     colleagues: [],
     wallet: null,
+    buyUntil: null,
     sprays: [],
     scores: [],
     events: [],
@@ -302,6 +304,7 @@ export function renderView(
       pos: s ? [s.x, s.y, s.z] : null,
       yawDeg,
       weapon: equipped?.name ?? null,
+      gold: s?.gold ?? false,
       slots: slots ? {
         primary: weaponDef(slots.primary).name,
         pistol: weaponDef(slots.pistol).name,
@@ -374,15 +377,25 @@ export const BUY_AGENT_WEAPONS = { rifle: WEAPON.RIFLE, smg: WEAPON.SMG, shotgun
 export function describeEconomy(v: WorldView) {
   const economy = v.match.economy;
   if (!economy) return null;
-  const balance = v.wallet;
+  const factor = quoteFactor(v.time);
+  const balance = v.wallet === null ? null : effectiveBalance(v.wallet, factor);
   return {
     enabled: true,
     balance,
     quote: zpcQuoteAt(v.time),
+    quoteFactor: factor,
     buyWindowMs: economy.buyWindowMs,
+    buyWindowSecondsLeft: v.match.phase === 'live' && v.buyUntil !== null
+      ? Math.max(0, Math.ceil((v.buyUntil - v.time) / 1000))
+      : 0,
     weapons: Object.entries(BUY_AGENT_WEAPONS).flatMap(([weapon, id]) => {
-      const price = ZPC_PRICE[id];
-      return price === null ? [] : [{ weapon, price, affordable: balance !== null && balance >= price }];
+      const price = priceOf(id, false);
+      const goldPrice = priceOf(id, true);
+      return price === null || goldPrice === null ? [] : [{
+        weapon, price, goldPrice,
+        affordable: balance !== null && balance >= price,
+        goldAffordable: balance !== null && balance >= goldPrice,
+      }];
     }),
   };
 }

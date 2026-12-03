@@ -2157,10 +2157,88 @@ input:focus-visible {
 }
 
 .buy-menu {
-  width: min(460px, 100%);
+  width: min(640px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+
+.buy-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--lime-soft);
+}
+
+.buy-weapon,
+.buy-offer {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+}
+
+.buy-weapon {
+  color: var(--text);
+}
+
+.buy-weapon svg {
+  width: min(85px, 100%);
+  height: 24px;
+  color: var(--muted);
+}
+
+.buy-weapon small,
+.buy-offer small {
+  font-size: 12px;
+}
+
+.buy-offer {
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: 6px;
+  padding: 6px;
+  background: transparent;
+  border: 1px solid var(--lime-soft);
+  border-radius: 4px;
+  color: var(--lime);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.buy-offer > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.buy-offer kbd {
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 0 3px;
+}
+
+.buy-gold {
+  color: #ffd54f;
+  border-color: #ffd54f66;
+}
+
+.buy-offer:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.buy-offer:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--lime-soft);
+  outline: 1px solid currentColor;
+}
+
+.buy-equipped {
+  color: var(--lime);
 }
 
 .buy-notice {
+  min-height: 1em;
+  font-size: 12px;
   color: #ff6b5b;
 }
 
@@ -3057,10 +3135,24 @@ input:focus-visible {
 .lunch-followers i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #ffd54f; }
 .lunch-followers i.on { background: #ffd54f; box-shadow: 0 0 8px rgba(255, 213, 79, 0.9); }
 /* ZupoCoin chip: wallet, quote and the last minute of quotes, above the vitals; built only in matches with the economy */
-.zpc-chip {
+.zpc-hud {
   position: absolute;
   left: 18px;
   bottom: 96px;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 36px);
+  pointer-events: none;
+}
+.zpc-hud[hidden], .zpc-buy-hint[hidden] { display: none; }
+.zpc-buy-hint {
+  padding: 8px 12px;
+  color: var(--text);
+  font: 12px var(--mono);
+}
+.zpc-chip {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -3069,7 +3161,6 @@ input:focus-visible {
   color: var(--text);
   pointer-events: none;
 }
-.zpc-chip[hidden] { display: none; }
 .zpc-coin { width: 34px; height: auto; flex: none; }
 .zpc-text { display: flex; flex-direction: column; line-height: 1.2; }
 .zpc-text b { color: var(--lime); font-size: 16px; }

@@ -40,6 +40,7 @@ import {
   RF_SLIDE,
   RF_SPRINT,
   RF_AIM,
+  RF_GOLD,
   RF_ZOOM,
   LEAN_ROW_PRECISION,
   STANCE,
@@ -90,7 +91,8 @@ import {
   type Vec3,
   practiceRound,
   weaponDef,
-  canBuy,
+  weaponDamage,
+  canBuy, effectiveBalance, quoteFactor, storedAfterSpend,
   hasEconomy,
   killReward,
   roundReward,
@@ -1573,6 +1575,9 @@ export class Game {
     spawnState(p.state, best.x, this.map.dropHeight, best.z, yaw, p.primaryChoice);
     p.alive = true;
     p.spawnTick = this.tick;
+    if (this.economyOn() && p.wallet !== null) {
+      p.events.push({ k: 'buyopen', until: this.now() + this.zpc.buyWindowMs });
+    }
     p.sprayCharges = SPRAYS_PER_SPAWN;
     p.nextSprayTick = 0;
     p.brain?.reset();
@@ -1691,7 +1696,7 @@ export class Game {
         }
       } else if (best) {
         const zoneMult = best.zone === ZONE_HEAD ? def.headMult : best.zone === ZONE_LEGS ? 0.75 : 1;
-        const base = shot.heavy && def.heavy ? def.heavy.damage : def.damage;
+        const base = weaponDamage(def, shot.weapon === p.state.primary && p.state.gold, shot.heavy);
         const dmg = base * zoneMult * def.rangeMod ** (dist / 500);
         const acc = damageBy.get(best.q) ?? { dmg: 0, head: false, zone: best.zone };
         acc.dmg += dmg;
@@ -1796,25 +1801,28 @@ export class Game {
   }
 
   /** The menu asks the server; the server decides and answers the buyer with a `buy` event. */
-  buy(p: ServerPlayer, weapon: WeaponId): void {
+  buy(p: ServerPlayer, weapon: WeaponId, gold = false): void {
     if (p.wallet === null) return;
+    const now = this.now();
+    const factor = quoteFactor(now);
     const result = canBuy({
       serverOn: this.zpc.enabled,
       modeOn: hasEconomy(this.mode),
       phase: this.phase,
       alive: p.alive,
       landed: !p.state.dropping,
-      balance: p.wallet,
-      msSinceSpawn: (this.tick - p.spawnTick) * TICK_MS,
+      balance: effectiveBalance(p.wallet, factor),
+      msSinceSpawn: now - Math.round(p.spawnTick * TICK_MS),
       buyWindowMs: this.zpc.buyWindowMs,
-    }, weapon);
+    }, weapon, gold);
     if (!result.ok) {
       p.events.push({ k: 'buy', w: weapon, ok: 0, why: result.why });
       return;
     }
-    this.credit(p, -result.price);
+    this.credit(p, storedAfterSpend(p.wallet, factor, result.price) - p.wallet);
     giveWeapon(p.state, weapon);
-    p.events.push({ k: 'buy', w: weapon, ok: 1 });
+    p.state.gold = gold;
+    p.events.push({ k: 'buy', w: weapon, ok: 1, ...(gold ? { g: 1 } : {}) });
   }
 
   // ------------------------------------------------------------ airdrops
@@ -2091,7 +2099,8 @@ export class Game {
         (s.onGround ? RF_GROUND : 0) |
         (s.reload > 0 ? RF_RELOAD : 0) |
         (s.zoom > 0 ? RF_ZOOM : 0) |
-        (s.aiming ? RF_AIM : 0);
+        (s.aiming ? RF_AIM : 0) |
+        (s.gold && s.weapon === s.primary ? RF_GOLD : 0);
       ps.push([p.id, round(s.x, 10), round(s.y, 10), round(s.z, 10), round(s.yaw, 1000), round(s.pitch, 1000), flags, s.weapon, round(s.lean, LEAN_ROW_PRECISION)]);
     }
     const ad = this.airdrops.map((d) => [d.id, d.x, round(d.y, 10), d.z, d.w, d.landed ? 1 : 0]);

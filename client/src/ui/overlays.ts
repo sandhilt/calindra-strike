@@ -11,7 +11,7 @@ import { CROSSHAIR_COLORS, type Settings, saveSettings } from '../settings.ts';
 import { isReadyKey, weaponMenuKey } from '../game/weapon-menu.ts';
 import { ICONS, type IconName, gameLogo, h, svg } from './dom.ts';
 import { actionBindingLabel } from '../game/bindings.ts';
-import { type BuyMenuView, formatZpc } from '../game/zpc.ts';
+import { type BuyMenuView, GOLD_DAMAGE_PERCENT, formatZpc } from '../game/zpc.ts';
 
 const WEAPON_INFO: Record<number, { icon: string; blurb: string }> = {
   [WEAPON.RIFLE]: { icon: ICONS.rifle, blurb: '1 tiro na cabeça. Spray que sobe.' },
@@ -32,7 +32,7 @@ export interface OverlayHooks {
   vote(option: number): void;
   settingsChanged(s: Settings): void;
   /** A buy menu line was picked with the mouse. */
-  buy(weapon: WeaponId): void;
+  buy(weapon: WeaponId, gold: boolean): void;
 }
 
 type OptionList<T> = readonly { v: T; label: string; style?: string; icon?: string }[];
@@ -344,24 +344,61 @@ export class Overlays {
     if (v) document.addEventListener('keydown', this.onMenuKey, true);
   }
 
-  /** The ZupoCoin buy menu: one line per weapon, unaffordable lines disabled. `null` hides it. Rebuilt on each change, which is rare. */
+  /** Keeps the offer buttons mounted while the quote changes. */
   showBuy(view: BuyMenuView | null): void {
     this.buyBox.classList.toggle('hidden', view === null);
-    if (view === null) return;
+    if (view === null) {
+      this.buyBox.replaceChildren();
+      return;
+    }
+    if (!this.buyBox.firstChild) this.buildBuyMenu(view);
+    const title = this.buyBox.querySelector('.cs-title');
+    const quote = this.buyBox.querySelector('.buy-quote');
+    const notice = this.buyBox.querySelector('.buy-notice');
+    if (title) title.textContent = `Compra · ${view.balance === null ? '—' : formatZpc(view.balance)}`;
+    if (quote) quote.textContent = `cotação ${formatZpc(view.quote)}`;
+    if (notice && notice.textContent !== view.notice) notice.textContent = view.notice;
+    const offers = view.rows.flatMap(row => row.offers);
+    this.buyBox.querySelectorAll<HTMLButtonElement>('.buy-offer').forEach((button, i) => {
+      const offer = offers[i];
+      button.disabled = offer.missing > 0;
+      const equipped = button.querySelector<HTMLElement>('.buy-equipped');
+      if (equipped) equipped.hidden = !offer.equipped;
+      const missing = button.querySelector<HTMLElement>('.buy-missing');
+      if (missing) {
+        missing.hidden = offer.missing === 0;
+        missing.textContent = `faltam ${offer.missing}`;
+      }
+    });
+  }
+
+  private buildBuyMenu(view: BuyMenuView): void {
     const close = actionBindingLabel(this.settings.bindings, 'buy');
     this.buyBox.replaceChildren(
       h('div', { class: 'cs-menu buy-menu', role: 'dialog', 'aria-label': 'Compra de armas' }, [
-        h('div', { class: 'cs-title', text: `Compra · ${view.balance === null ? '—' : formatZpc(view.balance)}` }),
-        ...view.rows.map((row) =>
-          h('button', { class: 'cs-row', type: 'button', disabled: !row.affordable, onclick: () => this.hooks.buy(row.weapon) }, [
-            h('span', { class: 'cs-key', text: `${row.key}.` }),
-            h('span', { class: 'cs-name', text: weaponDef(row.weapon).name }),
-            h('small', { text: row.affordable ? formatZpc(row.price) : `${formatZpc(row.price)} · falta ZPC` }),
+        h('div', { class: 'cs-title' }),
+        ...view.rows.map((row) => h('div', { class: 'buy-row', role: 'group', 'aria-label': row.name }, [
+          h('div', { class: 'buy-weapon' }, [
             svg(WEAPON_INFO[row.weapon].icon),
+            h('strong', { text: row.name }),
+            h('small', { text: `${row.pellets > 1 ? `${row.pellets} × ` : ''}${row.damage} dano · ${row.mag} no carregador` }),
           ]),
-        ),
-        h('div', { class: view.notice ? 'cs-foot buy-notice' : 'cs-foot', text: view.notice || `cotação ${formatZpc(view.quote)}` }),
-        h('div', { class: 'cs-foot', text: `1 a 5 compram · ${close} ou esc fecha` }),
+          ...row.offers.map((offer) => h('button', {
+            class: offer.gold ? 'buy-offer buy-gold' : 'buy-offer',
+            type: 'button',
+            onclick: () => this.hooks.buy(row.weapon, offer.gold),
+          }, [
+            h('kbd', { text: String(offer.key) }),
+            h('strong', { text: offer.gold ? 'dourada' : 'padrão' }),
+            h('span', { text: formatZpc(offer.price) }),
+            ...(offer.gold ? [h('small', { text: `+${GOLD_DAMAGE_PERCENT}% dano` })] : []),
+            h('small', { class: 'buy-equipped', text: 'equipada' }),
+            h('small', { class: 'buy-missing' }),
+          ])),
+        ])),
+        h('div', { class: 'cs-foot buy-quote' }),
+        h('div', { class: 'buy-notice', role: 'status' }),
+        h('div', { class: 'cs-foot', text: `1 a 5 padrão · 6 a 0 dourada · ${close} ou esc fecha` }),
       ]),
     );
   }

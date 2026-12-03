@@ -1,4 +1,4 @@
-import { ZPC_BALANCE_CAP, ZPC_QUOTE_BASE, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, ZPC_QUOTE_SEED, ZPC_QUOTE_STEP_MS, ZPC_QUOTE_SWING, ZPC_ROUND_LOSS_REWARD, ZPC_ROUND_WIN_REWARD, ZPC_TEAMKILL_PENALTY } from './constants.ts';
+import { GOLD_PRICE_MULT, ZPC_BALANCE_CAP, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, ZPC_QUOTE_SEED, ZPC_QUOTE_STEP_MS, ZPC_QUOTE_SWING, ZPC_ROUND_LOSS_REWARD, ZPC_ROUND_WIN_REWARD, ZPC_TEAMKILL_PENALTY } from './constants.ts';
 import { clamp, hashSeed } from './math.ts';
 import { WEAPON, isWeaponId, type WeaponId } from './weapons.ts';
 import type { MatchPhase } from './protocol.ts';
@@ -31,7 +31,12 @@ export function isBuyableWeapon(v: unknown): v is WeaponId {
   return isWeaponId(v) && ZPC_PRICE[v] !== null;
 }
 
-/** The weapons the buy menu sells, in the order the number keys 1 to 5 pick them. */
+export function priceOf(weapon: WeaponId, gold: boolean): number | null {
+  const price = ZPC_PRICE[weapon];
+  return price === null ? null : price * (gold ? GOLD_PRICE_MULT : 1);
+}
+
+/** The weapons the buy menu sells, in shortcut order. */
 export const BUY_MENU_WEAPONS: readonly WeaponId[] = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG];
 
 /** One rule for every change to a wallet: a gain or a loss, kept between zero and the cap. */
@@ -67,14 +72,14 @@ export type BuyResult = { ok: true; price: number } | { ok: false; why: BuyRefus
 const refuse = (why: BuyRefusal): BuyResult => ({ ok: false, why });
 
 /** Checked in this order: the first refusal is the reason both the server and the client show. */
-export function canBuy(s: BuyState, weapon: WeaponId): BuyResult {
+export function canBuy(s: BuyState, weapon: WeaponId, gold = false): BuyResult {
   if (!s.serverOn) return refuse('server-off');
   if (!s.modeOn) return refuse('mode');
   if (s.phase !== 'live') return refuse('phase');
   if (!s.alive) return refuse('dead');
   if (!s.landed) return refuse('airborne');
-  if (s.msSinceSpawn > s.buyWindowMs) return refuse('late');
-  const price = ZPC_PRICE[weapon];
+  if (s.msSinceSpawn >= s.buyWindowMs) return refuse('late');
+  const price = priceOf(weapon, gold);
   if (price === null) return refuse('not-for-sale');
   if (s.balance < price) return refuse('broke');
   return { ok: true, price };
@@ -84,7 +89,7 @@ const knotRoll = (knot: number): number => hashSeed(knot, ZPC_QUOTE_SEED) / 4294
 
 /**
  * The quote at a server time: a whole number of six digits, smooth value noise between seeded knots, so every
- * client and the server agree without a message. It is display only and never touches a price or a balance.
+ * client and the server agree without a message.
  */
 export function zpcQuoteAt(serverMs: number): number {
   const at = serverMs / ZPC_QUOTE_STEP_MS;
@@ -95,6 +100,20 @@ export function zpcQuoteAt(serverMs: number): number {
   const noise = from + (knotRoll(knot + 1) - from) * eased;
   const value = ZPC_QUOTE_BASE * (1 + ZPC_QUOTE_SWING * (2 * noise - 1));
   return Math.round(clamp(value, ZPC_QUOTE_MIN, ZPC_QUOTE_MAX));
+}
+
+const QUOTE_MAX_DEVIATION = Math.max(ZPC_QUOTE_BASE - ZPC_QUOTE_MIN, ZPC_QUOTE_MAX - ZPC_QUOTE_BASE);
+
+export function quoteFactor(serverMs: number): number {
+  return 1 + ZPC_QUOTE_BALANCE_SWING * ((zpcQuoteAt(serverMs) - ZPC_QUOTE_BASE) / QUOTE_MAX_DEVIATION);
+}
+
+export function effectiveBalance(stored: number, factor: number): number {
+  return zpcBalanceAfter(Math.round(stored * factor), 0);
+}
+
+export function storedAfterSpend(stored: number, factor: number, price: number): number {
+  return Math.max(0, Math.round((effectiveBalance(stored, factor) - price) / factor));
 }
 
 /** The last `points` quotes up to `serverMs`, oldest first, `stepMs` apart, for the mini chart. */

@@ -90,6 +90,7 @@ export interface PlayerState {
   weapon: WeaponId;
   lastWeapon: WeaponId;
   primary: WeaponId;
+  gold: boolean;
   mag: number[];
   reserve: number[];
   tick: number;
@@ -154,6 +155,7 @@ export function createPlayerState(): PlayerState {
     weapon: WEAPON.RIFLE,
     lastWeapon: WEAPON.PISTOL,
     primary: WEAPON.RIFLE,
+    gold: false,
     halvedAmmo: false,
     infiniteMgl: false,
     mag: new Array(WEAPON_COUNT).fill(0),
@@ -232,6 +234,7 @@ export function spawnState(s: PlayerState, x: number, y: number, z: number, yaw:
   s.mag.fill(0);
   s.reserve.fill(0);
   s.primary = primary;
+  s.gold = false;
   fillAmmo(s, primary);
   fillAmmo(s, WEAPON.PISTOL);
   s.weapon = primary;
@@ -248,6 +251,7 @@ export function spawnState(s: PlayerState, x: number, y: number, z: number, yaw:
 /** Airdrop reward: legendary primary with full ammo. */
 export function giveWeapon(s: PlayerState, id: WeaponId): void {
   s.primary = id;
+  s.gold = false;
   fillAmmo(s, id);
   if (s.weapon !== id) s.lastWeapon = s.weapon;
   s.weapon = id;

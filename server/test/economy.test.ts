@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { SNAPSHOT_EVERY_TICKS, WEAPON, ctfBases, weaponDef, type GameMode, type ServerMsg } from '@calindra-strike/shared';
+import { effectiveBalance, quoteFactor, storedAfterSpend, RF_GOLD, SNAPSHOT_EVERY_TICKS, WEAPON, ctfBases, weaponDef, type GameMode, type ServerMsg } from '@calindra-strike/shared';
 import { Game, type GameOptions, type ServerPlayer, type ZpcOptions } from '../src/game.ts';
 
 const OPEN: ZpcOptions = { enabled: true, start: 800, cap: 16000, buyWindowMs: 30_000 };
@@ -86,7 +86,7 @@ it('sells a weapon the player can afford and reports the refusal otherwise', () 
   p.wallet = 3000;
   game.buy(p, WEAPON.RIFLE);
   assert.deepEqual(p.events.filter((e) => e.k === 'buy'), [{ k: 'buy', w: WEAPON.RIFLE, ok: 1 }]);
-  assert.equal(p.wallet, 300);
+  assert.equal(p.wallet, storedAfterSpend(3000, quoteFactor(game.now()), 2700));
   assert.equal(p.state.weapon, WEAPON.RIFLE);
   assert.equal(p.state.primary, WEAPON.RIFLE);
   assert.equal(p.state.mag[WEAPON.RIFLE], weaponDef(WEAPON.RIFLE).mag);
@@ -196,8 +196,116 @@ it('gives bots no wallet and sells them nothing', () => {
   const bot = [...game.players.values()].find((p) => p.brain !== null);
   assert.ok(bot);
   assert.equal(bot.wallet, null);
+  assert.ok(bot.events.every((e) => e.k !== 'buyopen'));
   land(bot);
   game.buy(bot, WEAPON.RIFLE);
   assert.equal(bot.wallet, null);
   assert.equal(bot.state.primary, bot.primaryChoice);
+});
+
+it('buys gold at twice the standard price and reports the equipped variant', () => {
+  const { game, players: [p], messages } = setup();
+  land(p);
+  p.wallet = 8000;
+  const afterGold = storedAfterSpend(8000, quoteFactor(game.now()), 3000);
+  game.buy(p, WEAPON.SMG, true);
+  assert.equal(p.wallet, afterGold);
+  assert.equal(p.state.gold, true);
+  assert.equal(p.state.primary, WEAPON.SMG);
+  assert.deepEqual(p.events.filter((e) => e.k === 'buy'), [{ k: 'buy', w: WEAPON.SMG, ok: 1, g: 1 }]);
+
+  const flags = () => snapshot(game, messages).ps.find((row) => row[0] === p.id)?.[6] ?? 0;
+  assert.equal(flags() & RF_GOLD, RF_GOLD);
+  p.state.weapon = WEAPON.PISTOL;
+  assert.equal(flags() & RF_GOLD, 0);
+  assert.equal(p.state.gold, true);
+
+  const before = structuredClone(p.state);
+  game.buy(p, WEAPON.LMG, true);
+  assert.deepEqual(buyWhy(p), ['broke']);
+  assert.equal(p.wallet, afterGold);
+  assert.deepEqual(p.state, before);
+
+  game.buy(p, WEAPON.SMG);
+  assert.equal(p.state.gold, false);
+  game.buy(p, WEAPON.SMG, true);
+  assert.equal(p.state.gold, true);
+  game['spawn'](p);
+  assert.equal(p.state.gold, false);
+});
+
+it('boosts only hits from the purchased golden primary', () => {
+  const { game, players: [p, target] } = setup();
+  assert.notEqual(p.team, target.team);
+  const y = game.map.dropHeight + 100;
+  Object.assign(p.state, { x: 0, y, z: 0, dropping: false, protect: 0 });
+  Object.assign(target.state, { x: 100, y, z: 0, dropping: false, protect: 0, armor: 0 });
+  p.wallet = 16000;
+
+  function hit(weapon: typeof WEAPON.SMG | typeof WEAPON.PISTOL) {
+    target.state.health = 100;
+    game['handleShot'](p, { weapon, heavy: false, ox: 0, oy: y + 40, oz: 0, dirs: [1, 0, 0], tick: game.tick }, game.now());
+    return 100 - target.state.health;
+  }
+
+  game.buy(p, WEAPON.SMG);
+  const standard = hit(WEAPON.SMG);
+  const pistol = hit(WEAPON.PISTOL);
+  assert.ok(standard > 0 && pistol > 0);
+
+  game.buy(p, WEAPON.SMG, true);
+  assert.equal(p.state.gold, true);
+  assert.ok(Math.abs(hit(WEAPON.SMG) - standard * 1.25) < 1e-9);
+  assert.equal(hit(WEAPON.PISTOL), pistol);
+});
+
+it('uses the current quote on both sides of the affordability edge', () => {
+  for (const [tick, above] of [[120, true], [960, false]] as const) {
+    const { game, players: [p] } = setup();
+    game.tick = tick;
+    game['spawn'](p);
+    land(p);
+    const factor = quoteFactor(game.now());
+    assert.equal(factor > 1, above);
+    const price = 1500;
+    let edge = Math.floor(price / factor);
+    while (effectiveBalance(edge, factor) < price) edge++;
+    p.wallet = edge - 1;
+    p.events.length = 0;
+    game.buy(p, WEAPON.SMG);
+    assert.deepEqual(buyWhy(p), ['broke']);
+    assert.equal(p.wallet, edge - 1);
+    assert.ok(p.events.every((e) => e.k !== 'wallet'));
+    p.wallet = edge;
+    game.buy(p, WEAPON.SMG);
+    assert.equal(p.wallet, 0);
+    p.wallet = edge + 100;
+    game.buy(p, WEAPON.SMG);
+    assert.equal(p.wallet, storedAfterSpend(edge + 100, factor, price));
+  }
+});
+
+it('sends the spawn deadline only to its owner when the economy is enabled', () => {
+  const { game, players: [p, other] } = setup();
+  const messages: ServerMsg[] = [];
+  p.send = (data) => messages.push(JSON.parse(data));
+  const otherMessages: ServerMsg[] = [];
+  other.send = (data) => otherMessages.push(JSON.parse(data));
+  game.tick = 7;
+  p.events.length = 0;
+  other.events.length = 0;
+  game['spawn'](p);
+  const until = game.now() + OPEN.buyWindowMs;
+  game.update();
+  const deadlines = (received: ServerMsg[]) => received.flatMap(m =>
+    m.t === 'ev' ? m.e.filter(e => e.k === 'buyopen') : []);
+  assert.deepEqual(deadlines(messages), [{ k: 'buyopen', until }]);
+  assert.deepEqual(deadlines(otherMessages), []);
+  assert.deepEqual(deadlines(setup(2, 'tdm').messages), []);
+  const off = setup(2, 'ctf', { zpc: { ...OPEN, enabled: false } });
+  for (const inactive of [setup(2, 'tdm'), off]) {
+    const player = inactive.players[0];
+    inactive.game['spawn'](player);
+    assert.ok(player.events.every(e => e.k !== 'buyopen'));
+  }
 });

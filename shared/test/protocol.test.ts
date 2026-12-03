@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, BTN, BTN_MASK, RF_AIM, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, hasEconomy, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags } from '../src/index.ts';
+import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, BTN, BTN_MASK, RF_AIM, RF_GOLD, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, hasEconomy, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags } from '../src/index.ts';
 
 describe('buy messages', () => {
   it('accepts a buy of a sold weapon', () => {
@@ -126,7 +126,7 @@ describe('remote player rows', () => {
   });
 
   it('gives every row flag its own bit', () => {
-    const bits = [RF_DUCK, RF_ALIVE, RF_GROUND, RF_ZOOM, RF_PRONE, RF_SPRINT, RF_SLIDE, RF_AIM];
+    const bits = [RF_DUCK, RF_ALIVE, RF_GROUND, RF_ZOOM, RF_PRONE, RF_SPRINT, RF_SLIDE, RF_AIM, RF_GOLD];
     assert.equal(new Set(bits).size, bits.length);
     assert.equal(bits.reduce((all, bit) => all | bit, 0), bits.reduce((all, bit) => all + bit, 0));
   });
@@ -151,4 +151,15 @@ describe('respawn time by mode', () => {
     assert.equal(respawnTicksOf('tdm', 7), RESPAWN_TICKS);
     assert.equal(respawnTicksOf('ffa', 7), RESPAWN_TICKS);
   });
+});
+
+it('accepts only boolean gold values on buy requests', () => {
+  for (const gold of [true, false]) {
+    const message = { t: 'buy', weapon: 2, gold };
+    assert.deepEqual(parseClientMessage(JSON.stringify(message)), message);
+  }
+  for (const gold of [null, 1, 0, 'true', [], {}]) {
+    assert.equal(parseClientMessage(JSON.stringify({ t: 'buy', weapon: 2, gold })), null);
+  }
+  assert.equal(parseClientMessage('{"t":"buy","weapon":7,"gold":true}'), null);
 });

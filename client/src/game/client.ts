@@ -1337,7 +1337,7 @@ export class ClientGame {
     this.carrapetaView = undefined;
     this.hud.clearCarrapetaBanner();
     this.hud.setCarrapetaStatus(null);
-    this.hud.setCarrapetaAura(false);
+    this.hud.setCarrapetaAura(false, false);
   }
 
   private skinOf(id: number, flags = 0): WeaponSkin {
@@ -1354,11 +1354,13 @@ export class ClientGame {
     const firstPerson = this.spectator
       ? this.cameraMode === 'first' && holder === this.followedId && holder >= 0
       : this.alive && holder === this.myId;
-    const aura = QUALITY[this.settings.quality].carrapetaAura;
-    this.hud.setCarrapetaAura(aura && firstPerson);
-    // The top draws on every tier; only the beam and the aura follow carrapetaAura.
+    const tier = QUALITY[this.settings.quality];
+    // Batata Quente: the holder's aura gains its red layer, on every player's screen (remote holders included).
+    const frenzy = state !== null && state.frenzyUntilMs > this.serverNow();
+    this.hud.setCarrapetaAura(tier.carrapetaAura && firstPerson, frenzy);
+    // The top and the body haze draw on every tier; only the beam and the floor ring follow carrapetaAura.
     if (state && state.kind !== 'none') this.carrapetaView ??= new CarrapetaView(this.scene);
-    this.carrapetaView?.update(state, this.remotes.get(holder)?.avatar.root, this.elapsed, aura);
+    this.carrapetaView?.update(state, this.remotes.get(holder)?.avatar.root, this.elapsed, tier, frenzy);
   }
 
   /** E pressed where it cannot plant or defuse: say why instead of failing silently. */

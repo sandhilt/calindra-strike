@@ -3244,6 +3244,12 @@ input:focus-visible {
   background: radial-gradient(ellipse at center, transparent 58%, rgba(255, 190, 51, 0.35));
   pointer-events: none;
 }
+/* Batata Quente: a red edge outside the gold one (the first layer paints on top). Static, so no per-frame work. */
+.carrapeta-aura.frenzy {
+  background:
+    radial-gradient(ellipse at center, transparent 62%, rgba(255, 59, 47, 0.4)),
+    radial-gradient(ellipse at center, transparent 58%, rgba(255, 190, 51, 0.35));
+}
 .ammo .count .ammo-capacity {
   display: block;
   font-size: 12px;

@@ -627,8 +627,13 @@ export class Hud {
     });
   }
 
-  setCarrapetaAura(active: boolean): void {
-    this.carrapetaAura.classList.toggle('hidden', !active);
+  /** The first-person screen-edge glow: gold while held, gold and red during Batata Quente. */
+  setCarrapetaAura(active: boolean, frenzy: boolean): void {
+    const mode = !active ? 'off' : frenzy ? 'frenzy' : 'gold';
+    this.set('carrapeta-aura', mode, () => {
+      this.carrapetaAura.classList.toggle('hidden', mode === 'off');
+      this.carrapetaAura.classList.toggle('frenzy', mode === 'frenzy');
+    });
   }
 
   /** The colleagues following this player; hidden at zero, so only a leader sees it. */

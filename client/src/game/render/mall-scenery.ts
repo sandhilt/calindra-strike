@@ -20,8 +20,8 @@ const EASEL_PRINT_WIDTH_UNITS = 28;
 const EASEL_PRINT_HEIGHT_UNITS = 32;
 const EASEL_RIBBON_HEIGHT_UNITS = EASEL_PRINT_HEIGHT_UNITS * EASEL_RIBBON_PX / EASEL_FACE_PX;
 /**
- * How far the printed face floats off the panel, and the ribbon off the print. A 24 bit depth buffer from 1 to 12000 units
- * resolves about 0.06 units at 1000 and 0.25 at 2000, so a smaller gap flickers from across the mall; the polygon offsets
+ * How far the printed face floats off the panel, and the ribbon off the print. The depth buffer (see `depthResolutionUnits`)
+ * cannot tell apart faces closer than that across the mall, so a smaller gap flickers from afar; the polygon offsets
  * below settle what a gap cannot.
  */
 export const EASEL_PRINT_LIFT_UNITS = 0.3;

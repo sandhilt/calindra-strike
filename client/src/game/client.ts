@@ -161,6 +161,7 @@ import { ADS_BLEND_SECONDS, type AimState, aimFovFor, aimSensitivityScale, cross
 import { saveScreenshot } from '../screenshot.ts';
 import { unloadGuard } from './unload-guard.ts';
 import { type WorldView, applyShadowQuality, buildWorld, followShadow } from './render/world.ts';
+import { WORLD_FAR_UNITS, WORLD_NEAR_UNITS } from './render/world-camera.ts';
 
 const DEFUSE_DEATH_CAM_MS = 2_000;
 // Typing rhythm of the bug keyboard while planting or defusing, in ms between keystrokes.
@@ -286,7 +287,7 @@ export class ClientGame {
   readonly hud: Hud;
   readonly sfx: Sfx;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(74, 1, 1, 12000);
+  private readonly camera = new THREE.PerspectiveCamera(74, 1, WORLD_NEAR_UNITS, WORLD_FAR_UNITS);
   private readonly effects: Effects;
   private readonly view: ViewModel;
   private readonly podium = new PodiumScene();

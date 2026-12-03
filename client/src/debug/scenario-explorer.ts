@@ -17,6 +17,7 @@ import { groundAt, TOUR_EYE_HEIGHT, tourPoints } from '../benchmark/tours.ts';
 import { QUALITY, QUALITY_OPTIONS, renderPixelRatio, type Quality } from '../game/render/quality.ts';
 import type { ViewModel } from '../game/render/viewmodel.ts';
 import { applyShadowQuality, buildWorld, followShadow } from '../game/render/world.ts';
+import { WORLD_FAR_UNITS, WORLD_NEAR_UNITS } from '../game/render/world-camera.ts';
 import type { Settings } from '../settings.ts';
 import { buttonRow, checkRow, choiceRow, group, rangeRow } from '../ui/controls.ts';
 import { h } from '../ui/dom.ts';
@@ -27,7 +28,6 @@ import { castSpray, chooseRainbow, sprayReady, sprayRequested, standingPose, typ
 import { lookDirection, shotPaths, spawnWalker, ticksDue, walkButtons, weaponRequest } from './scenario-walk.ts';
 
 const DEFAULT_FOV = 74;
-const FAR_PLANE_UNITS = 12000;
 const MOUSE_YAW_DEGREES = 0.022;
 /** Any simulation seed: the explorer is single-player, so its spread only needs to vary between shots. */
 const WALK_SEED = 1;
@@ -64,7 +64,7 @@ export function createScenarioExplorer(
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(DEFAULT_FOV, 1, 1, FAR_PLANE_UNITS);
+  const camera = new THREE.PerspectiveCamera(DEFAULT_FOV, 1, WORLD_NEAR_UNITS, WORLD_FAR_UNITS);
   const maps = getMaps();
   const pressed = new Set<string>();
   const sunDir = new THREE.Vector3();

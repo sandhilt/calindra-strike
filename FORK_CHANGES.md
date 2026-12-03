@@ -5,8 +5,6 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 - Upstream compared: `310567f` (`upstream/main`)
 - Covered through: `f87a9a3`
 
-- Covered through: `47089c6`
-
 
 
 

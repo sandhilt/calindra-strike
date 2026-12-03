@@ -42,6 +42,7 @@ import {
   LUNCH_COLLEAGUES, LUNCH_SEAT_RADIUS_UNITS, LUNCH_USE_RADIUS_UNITS, colleagueFromRow, type Colleague, type LunchEvent,
   floorAt, inSupplyReach, liftAt, liftRideSeconds, needsSupply, SUPPLY_COOLDOWN_SECONDS,
   effectiveBalance, priceOf, quoteFactor, zpcQuoteAt,
+  LOOT_LIST_RANGE_UNITS, inLootReach, lootDistance, lootFromRow, type LootSpot,
 } from '../../shared/src/index.ts';
 import type { Intent } from './pilot.ts';
 const STANCE_NAMES: Readonly<Record<Stance, 'stand' | 'crouch' | 'prone'>> = {
@@ -83,6 +84,7 @@ export type ViewEvent =
   | Extract<GameEvent, { k: 'frenzy' }>
   | (LunchEvent & { byName?: string; colleague?: string })
   | (Extract<GameEvent, { k: 'supply' }> & { name?: string })
+  | Extract<GameEvent, { k: 'take' }>
   | { k: 'intent'; reason: string; id: number };
 export interface ChatLine {
   t: 'chat';
@@ -119,6 +121,8 @@ export interface WorldView {
   lastSeen: Map<number, LastSeen>;
   perception: 'line-of-sight' | 'omniscient';
   airdrops: Airdrop[];
+  /** Loot bags on the floor in LMS and Gincana, decoded from the snapshot `lb` rows. */
+  loot: LootSpot[];
   /** One entry per supply stand of the map: 0 while full, or the server ms when it fills again. */
   supplies: number[];
   flags: number[][];
@@ -147,6 +151,7 @@ export function welcome(m: Extract<ServerMsg, { t: 'welcome' }>): WorldView {
     lastSeen: new Map(),
     perception: 'line-of-sight',
     airdrops: [],
+    loot: [],
     supplies: [],
     flags: [],
     bomb: [],
@@ -204,6 +209,10 @@ export function decodeSnapshot(v: WorldView, m: Extract<ServerMsg, { t: 'snap' }
   v.colleagues = m.lc ?? [];
   v.supplies = m.su ?? [];
   v.airdrops = m.ad.map((p) => ({ id: p[0], x: p[1], y: p[2], z: p[3], weapon: p[4], landed: !!p[5] }));
+  v.loot = (m.lb ?? []).flatMap((row) => {
+    const spot = lootFromRow(row);
+    return spot ? [spot] : [];
+  });
   return peers;
 }
 export const relative = (s: PlayerState | null) => (p: { x: number; z: number }) =>
@@ -346,6 +355,7 @@ export function renderView(
       }))
       .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity)),
     airdrops: v.airdrops.map((p) => ({ x: p.x, z: p.z, weapon: weaponDef(p.weapon).name, landed: p.landed, ...describeRelative(p) })),
+    loot: describeLoot(v, describeRelative),
     lifts: describeLifts(v, describeRelative),
     supplies: describeSupplies(v, describeRelative),
     bomb: describeBomb(v, world),
@@ -493,6 +503,24 @@ function floorOf(v: WorldView, s: PlayerState): { index: number; name: string; y
 
 const LIFT_RULES =
   'One cab per shaft that everybody shares, with no buttons: it keeps going up and down and stops about 1.5 seconds at every floor. Wait at your floor\'s doorway: it is shut except while the cab waits there, so nobody steps into an empty shaft. When the cab arrives walk in, and step out through a doorway while it waits at that floor (jumping is off inside). secondsToTop is an average that counts the wait for the cab. The ground floor doorway faces the atrium; the others open onto their floor across the edge. move_to (give y for the floor) and hunt ride it for you.';
+
+/** Loot bags on the floor you stand on, within LOOT_LIST_RANGE_UNITS, nearest first. Empty without a player. */
+function describeLoot(v: WorldView, describeRelative: Relative): object[] {
+  const s = v.self;
+  if (!s) return [];
+  const floors = getMap(v.match.map).floors;
+  const here = floorAt(floors, s.y)?.index;
+  return v.loot
+    .filter((bag) => floorAt(floors, bag.y)?.index === here && lootDistance(s, bag) <= LOOT_LIST_RANGE_UNITS)
+    .map((bag) => ({
+      id: bag.id,
+      weapon: weaponDef(bag.w).name,
+      reachable: inLootReach(s, bag),
+      floor: floorAt(floors, bag.y)?.name ?? null,
+      ...describeRelative(bag),
+    }))
+    .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0));
+}
 
 function describeLifts(v: WorldView, describeRelative: Relative): object[] {
   const map = getMap(v.match.map);

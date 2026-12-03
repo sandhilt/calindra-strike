@@ -28,6 +28,9 @@ import {
   type WeaponId,
   LUNCH_COLLEAGUES,
   LUNCH_USE_RADIUS_UNITS,
+  LOOT_USE_WINDOW_MS,
+  inLootReach,
+  isEliminationMode,
 } from '../../shared/src/index.ts';
 import { NavGrid } from '../../server/src/nav.ts';
 import { ActionOverlay, weaponSlots, WEAPON_SLOT_REQUEST, type ActionEcho, type LeanSide, type WeaponSlot } from './actions.ts';
@@ -46,8 +49,8 @@ const AIM_PITCH_LIMIT_DEG = 89;
 const AIM_PROBE_UNITS = 3000;
 const inUseReach = (c: { x: number; y: number; z: number }, self: PlayerState) =>
   Math.hypot(c.x - self.x, c.y - self.y, c.z - self.z) <= LUNCH_USE_RADIUS_UNITS;
-/** What a held USE works on: the debug defusion laptop, or a colleague of hora de almoçar. */
-type UseObjective = 'bomb' | 'lunch';
+/** What a held USE works on: the debug defusion laptop, a colleague of hora de almoçar, or a loot bag in LMS and Gincana. */
+type UseObjective = 'bomb' | 'lunch' | 'loot';
 /** How long a buy waits for the server's `buy` event (ms, tuning value; the server answers within a tick or two). */
 const BUY_ANSWER_MS = 1000;
 /** A purchase answer: `bought`, or the reason the server refused it (`no-answer` when it never came). */
@@ -309,6 +312,7 @@ export class GameSession {
         else if (e.k === 'lunch') v.events.push({ ...e, byName: this.names.get(e.by), colleague: LUNCH_COLLEAGUES[e.who] });
         else if (e.k === 'join' || e.k === 'leave') v.events.push({ ...e, name: this.names.get(e.id) });
         else if (e.k === 'supply') v.events.push({ ...e, name: this.names.get(e.id) });
+        else if (e.k === 'take') v.events.push(e);
       }
     if (this.using) {
       const self = v.self;
@@ -316,6 +320,7 @@ export class GameSession {
       if (!self || self.health <= 0) this.using.finish('interrupted', 'Player died');
       else if (self.dropping) this.using.finish('interrupted', 'Player respawned or dropping');
       else if (this.using.objective === 'lunch') this.watchLunchUse(m, v, self);
+      else if (this.using.objective === 'loot') this.watchLootUse(m, v);
       else if (m.t === 'match' || !bomb.length) this.using.finish('interrupted', 'Match changed');
       else if (m.t === 'ev') {
         for (const event of m.e) {
@@ -508,11 +513,14 @@ export class GameSession {
     const objective = this.useObjective(view, self);
     if (!Number.isFinite(ms) || ms <= 0 || ms > 10000) throw new Error('Invalid ms');
     if (this.using) throw new Error('Already using');
+    // A loot take is one press: the hold waits only for the take, and gives up after a short window.
+    const limit = objective === 'loot' ? Math.min(ms, LOOT_USE_WINDOW_MS) : ms;
+    const limitReason = objective === 'loot' ? 'No loot taken from the bag in reach' : 'Duration elapsed';
     this.actions.use = true;
     return new Promise(resolve => {
       const startedAt = this.options.clock.now();
       const timer = this.options.clock.setInterval(() => {
-        if (this.options.clock.now() - startedAt >= ms) this.using?.finish('interrupted', 'Duration elapsed');
+        if (this.options.clock.now() - startedAt >= limit) this.using?.finish('interrupted', limitReason);
       }, 25);
       this.using = { objective, initial: view.bomb[0] ?? -1, started: false, finish: (outcome, reason) => {
         this.options.clock.clearInterval(timer);
@@ -549,11 +557,25 @@ export class GameSession {
   }
   private useObjective(view: WorldView, self: PlayerState): UseObjective {
     if (view.match.mode === 'defuse' && view.match.phase === 'live' && view.bomb.length) return 'bomb';
+    if (isEliminationMode(view.match.mode)) {
+      if (!view.loot.some(bag => inLootReach(self, bag))) throw new Error('No loot bag within reach; move_to one first');
+      return 'loot';
+    }
     const colleagues = lunchColleagues(view);
     if (!colleagues || view.match.phase === 'podium') throw new Error('No live debug defusion or hora de almoçar objective');
     if (view.roster.find((r) => r[0] === view.id)?.[3] !== view.lunch[0]) throw new Error('Only the attacking team takes colleagues to lunch');
     if (!colleagues.some((c) => c.kind === 'waiting' && inUseReach(c, self))) throw new Error(`No waiting colleague within ${LUNCH_USE_RADIUS_UNITS} units; move_to one first`);
     return 'lunch';
+  }
+  /** The server answers a loot press with a take for this player, or with nothing (cooldown, nothing useful in the bag). */
+  private watchLootUse(m: ServerMsg, v: WorldView): void {
+    if (m.t === 'match') {
+      this.using?.finish('interrupted', 'Match changed');
+      return;
+    }
+    if (m.t !== 'ev') return;
+    const take = m.e.find(e => e.k === 'take' && e.id === v.id);
+    if (take?.k === 'take') this.using?.finish('took', take.swap ? `Swapped for ${weaponDef(take.w).name}` : `Took ${weaponDef(take.w).name} rounds`);
   }
   /**
    * A colleague taking the call ends the hold. The round ending wins over a call in the same batch, since the next round

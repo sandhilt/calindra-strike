@@ -496,3 +496,33 @@ describe('slide request against the movement sim', () => {
     assert.match(again ?? '', /Already sliding/);
   });
 });
+
+test('a USE hold presses fresh: after a release, and when it restarts with no command in between', () => {
+  const o = new ActionOverlay();
+  const self = player(WEAPON.RIFLE);
+  o.use = true;
+  assert.ok(pressed(o.apply(cmd(), self), BTN.USE), 'the first command presses');
+  assert.ok(pressed(o.apply(cmd(), self), BTN.USE), 'the hold keeps USE down');
+  o.use = false;
+  assert.ok(!pressed(o.apply(cmd(), self), BTN.USE));
+  o.use = true;
+  assert.ok(pressed(o.apply(cmd(), self), BTN.USE), 'a new hold after a released command presses at once');
+
+  const restarted = new ActionOverlay();
+  restarted.use = true;
+  assert.ok(pressed(restarted.apply(cmd(), self), BTN.USE));
+  restarted.use = false;
+  restarted.use = true;
+  assert.ok(!pressed(restarted.apply(cmd(), self), BTN.USE), 'a restart still down releases USE for one command');
+  assert.ok(pressed(restarted.apply(cmd(), self), BTN.USE), 'and then presses fresh');
+});
+
+test('a USE hold waits until the player has landed, then presses fresh', () => {
+  const o = new ActionOverlay();
+  const self = player(WEAPON.RIFLE);
+  self.dropping = true;
+  o.use = true;
+  assert.ok(!pressed(o.apply(cmd(), self), BTN.USE), 'no press while dropping');
+  self.dropping = false;
+  assert.ok(pressed(o.apply(cmd(), self), BTN.USE));
+});

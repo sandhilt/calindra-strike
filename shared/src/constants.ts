@@ -258,6 +258,13 @@ export const ELIMINATION_WIN_ROUNDS = 5;
 export const ELIMINATION_ENTRY_MS = 30_000; // tuning value: how long a round stays open to players who arrive after it began
 export const ELIMINATION_PAUSE_MS = 4_000;
 export const ELIMINATION_ROUND_MS = 90_000; // tuning value
+// Loot bags: a fallen player's gun and rounds in LMS and Gincana (shared/src/loot.ts).
+export const LOOT_REACH_UNITS = 72; // tuning value, horizontal distance to a bag's floor point
+export const LOOT_REACH_VERTICAL_UNITS = 60; // tuning value, how far above or below the bag a player may stand
+export const LOOT_COOLDOWN_TICKS = 30; // tuning value, about 0.5 s between takes so a swap cannot ping-pong
+export const LOOT_BAG_CAP = 32; // tuning value, the oldest bag goes when a round exceeds it
+export const LOOT_LIST_RANGE_UNITS = 600; // tuning value, the bags get_state lists
+export const LOOT_USE_WINDOW_MS = 1000; // tuning value, the MCP use tool waits this long for a take
 export const LEAD_ANNOUNCEMENT_INTERVAL_MS = 45_000;
 
 // ZupoCoin (ZPC) economy, in objective modes only. The quote gently adjusts spendable balances while prices stay fixed.

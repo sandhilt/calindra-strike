@@ -18,7 +18,7 @@ function snapshot(ca: Snap['ca'], players: readonly BotPlayer[] = []): Snap {
   return {
     t: 'snap', time: 0, ack: 0, me: packState(state),
     ps: players.map(({ id, x, y, z }) => [id, x, y, z, 0, 0, RF_ALIVE]),
-    ad: [], fl: [], bm: [], lu: [], lc: [], su: [], ca,
+    ad: [], fl: [], bm: [], lu: [], lc: [], su: [], lb: [], ca,
   };
 }
 

@@ -147,6 +147,8 @@ export class Hud {
   private economy: EconomyChip | null = null;
   private lunchFollowersText = '';
   private readonly bombCarry = h('div', { class: 'bomb-carry hidden', role: 'status' });
+  /** The line above the ammo for the bag in reach (LMS and Gincana): hidden with null. */
+  private readonly lootHint = h('div', { class: 'loot-hint glass', role: 'status', hidden: true });
   private readonly plantFill = h('i', { style: 'width:0%' });
   private readonly plantBar = h('div', { class: 'bomb-bar glass hidden' }, [this.plantFill]);
   private readonly activityLabel = h('span', { class: 'activity-label' });
@@ -305,6 +307,7 @@ export class Hud {
       this.bombRole,
       this.bombStatus,
       this.bombCarry,
+      this.lootHint,
       this.eventBanner,
       this.lunchBanner,
       this.carrapetaAura,
@@ -633,6 +636,14 @@ export class Hud {
     this.set('carrapeta-aura', mode, () => {
       this.carrapetaAura.classList.toggle('hidden', mode === 'off');
       this.carrapetaAura.classList.toggle('frenzy', mode === 'frenzy');
+    });
+  }
+
+  /** The bag hint is redrawn only when its text changes, so a steady hint costs no DOM work. */
+  setLootHint(text: string | null): void {
+    this.set('loot-hint', text ?? '', () => {
+      this.lootHint.hidden = text === null;
+      this.lootHint.textContent = text ?? '';
     });
   }
 

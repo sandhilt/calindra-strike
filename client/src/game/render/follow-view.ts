@@ -1,4 +1,4 @@
-import { RF_AIM, RF_DROP, RF_SLIDE, RF_SPRINT, RF_ZOOM, stanceFromFlags, TICK_MS, type WeaponId, weaponDef } from '@calindra-strike/shared';
+import { RF_AIM, RF_DROP, RF_SLIDE, RF_ZOOM, stanceFromFlags, TICK_MS, type WeaponId, weaponDef } from '@calindra-strike/shared';
 import { gunHidden } from './ads-view.ts';
 import type { ViewPose } from './viewmodel.ts';
 
@@ -8,6 +8,8 @@ export interface FollowedFrame {
   flags: number;
   speed: number;
   onGround: boolean;
+  /** The run pose to hold: the RF_SPRINT flag for a player, visualSprint for a bot. */
+  sprinting: boolean;
   /** Ticks since their reload began and the rounds it loads, timed locally from the reload flag (-1 when not reloading). */
   reloadElapsed: number;
   reloadShells: number;
@@ -44,7 +46,7 @@ export class FollowedViewTracker {
       dt,
       speed: f.speed,
       stance: stanceFromFlags(f.flags),
-      sprinting: (f.flags & RF_SPRINT) !== 0,
+      sprinting: f.sprinting,
       sliding: (f.flags & RF_SLIDE) !== 0,
       firing: false,
       onGround: f.onGround,

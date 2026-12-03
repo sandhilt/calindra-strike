@@ -19,6 +19,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-02
 
+- Bots run on screen: a standing bot on the ground at running speed shows the avatar's run pose to every player and spectator, and drops to the walk while it fires or slows (`visualSprint` in `client/src/game/render/run-pose.ts`). The sim, protocol and server are unchanged: bots still never sprint, and their footsteps, noise and stamina stay as before.
+
 - Debug scenario explorer sprays walls: the `spray` key (`G` by default, rebindable) works in fly and walk mode and places the match's spray (same range and placement, the local player's colour, the spray sound), with a **spray** row (aleatório 10% by default, sempre arco-íris, nunca arco-íris) and **limpar sprays**. Unlimited, paced by the match's 2 s cooldown. Pure logic in `client/src/debug/scenario-spray.ts`. `sprayPlacement` in `shared/src/spray.ts` now takes any `Pick<CollisionWorld, 'trace'>` (same behaviour). No server, protocol or MCP change.
 
 - Touchpad tips follow the player's rebinds of the wheel, lean and aim, partial lean and wheel rebinds included (`client/src/ui/controls-list.ts`).

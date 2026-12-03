@@ -20,12 +20,8 @@ test('weapon rows have stable ids, unique keys and tags, and a slot for each cat
 });
 
 test('derived loadout and airdrop pools preserve the current order and odds', () => {
-  assert.deepEqual(PRIMARY_CHOICES, [
-    WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.TEMPESTADE,
-    WEAPON.LOKI, WEAPON.HEL, WEAPON.VALQUIRIA, WEAPON.SKADI,
-    WEAPON.BERSERKER, WEAPON.HEIMDALL, WEAPON.TYR, WEAPON.FREYR, WEAPON.VIDAR, WEAPON.ODIN,
-    WEAPON.ULLR, WEAPON.FENRIR, WEAPON.SURTR,
-  ]);
+  // The menu offers only the three original guns; the other primaries are sold in the ZPC buy menu.
+  assert.deepEqual(PRIMARY_CHOICES, [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN]);
   assert.deepEqual(LEGENDARIES, [WEAPON.SNIPER, WEAPON.LMG, WEAPON.SHIELD]);
   assert.equal(pickLegendary(0), WEAPON.SNIPER);
   assert.equal(pickLegendary(0.5), WEAPON.SNIPER);

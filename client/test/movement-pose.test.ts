@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { STANCE, STANCES } from '@calindra-strike/shared';
-import { movementEye, smoothBlend, stepBlend } from '../src/game/render/movement-pose.ts';
+import { movementEye, runPoseHeld, smoothBlend, stepBlend } from '../src/game/render/movement-pose.ts';
 
 test('movement poses blend both ways in 150 ms and clamp after a long frame', () => {
   const halfway = stepBlend(0, true, 0.075);
@@ -12,6 +12,16 @@ test('movement poses blend both ways in 150 ms and clamp after a long frame', ()
   assert.equal(smoothBlend(halfway), halfway);
   assert.ok(smoothBlend(0.25) < 0.25);
   assert.ok(smoothBlend(0.75) > 0.75);
+});
+
+test('the run pose gives way to a shot, aiming and a reload', () => {
+  const running = { sprinting: true, firing: false, fireRecovery: 0, aim: 0, reloading: false };
+  assert.equal(runPoseHeld(running), true);
+  assert.equal(runPoseHeld({ ...running, sprinting: false }), false);
+  assert.equal(runPoseHeld({ ...running, firing: true }), false);
+  assert.equal(runPoseHeld({ ...running, fireRecovery: 0.1 }), false);
+  assert.equal(runPoseHeld({ ...running, aim: 0.5 }), false);
+  assert.equal(runPoseHeld({ ...running, reloading: true }), false, 'the reload plays in the walking pose, so the arms stay on their anchors');
 });
 
 test('camera eyes follow each stance, with crouch tuck and slide dip', () => {

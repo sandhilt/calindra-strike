@@ -106,7 +106,7 @@ describe('first blood', () => {
     assert.deepEqual(kills().map((e) => (e as { fb?: 1 }).fb), [1]);
   });
 
-  it('resets in each debug defusion round', () => {
+  it('is announced once per debug defusion match, not again when a round turns', () => {
     const { game, join, firstBloods } = setup('defuse');
     const a = join('A');
     const b = join('B');
@@ -115,10 +115,10 @@ describe('first blood', () => {
     assert.deepEqual(firstBloods(), [true, false]);
     game['startBombRound']();
     game['kill'](b, a, WEAPON.RIFLE, false);
-    assert.deepEqual(firstBloods(), [true]);
+    assert.deepEqual(firstBloods(), [false]);
   });
 
-  it('resets in each lunch round', () => {
+  it('is announced once per lunch match, not again when a round turns', () => {
     const { game, join, firstBloods } = setup('almoco', 2, false, 'shopping');
     const a = join('A');
     const b = join('B');
@@ -126,6 +126,6 @@ describe('first blood', () => {
     assert.deepEqual(firstBloods(), [true]);
     game['startLunchRound']();
     game['kill'](a, b, WEAPON.RIFLE, false);
-    assert.deepEqual(firstBloods(), [true]);
+    assert.deepEqual(firstBloods(), [false]);
   });
 });

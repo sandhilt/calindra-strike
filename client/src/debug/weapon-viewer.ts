@@ -93,7 +93,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     shotFx.play(def, (def.burst ?? 1) * def.pellets * 3, now, () => view.fire(false, def.id));
   }
   let walking = false;
-  let running = false;
+  let running = request?.run ?? false;
   let aiming = request?.aim ?? false;
   let aimT = previewAim(weaponDef(weapon), aiming, 1).aiming ? 1 : 0;
   let leftHanded = settings.leftHanded;

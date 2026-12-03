@@ -424,9 +424,9 @@ export class Sfx {
     this.announcer = on ? (this.announcer ?? browserSpeaker()) : null;
   }
 
-  kill(streak: number, sound: StreakSound): void {
+  kill(streak: number, sound: StreakSound, headshot = false): void {
     this.killSound(streak, sound);
-    if (this.announcer) announceStreak(sound, this.announcer, Math.min(1, this.master.gain.value / MASTER_GAIN_PER_VOLUME));
+    if (this.announcer) announceStreak(sound, this.announcer, Math.min(1, this.master.gain.value / MASTER_GAIN_PER_VOLUME), headshot);
   }
 
   /** The round's first kill: the fanfare replaces the single-kill stinger, and the voice follows the announcer setting. */

@@ -114,7 +114,7 @@ const MENU_TABS: Record<MenuTabId, MenuTab> = {
         r.slider('audio', 'volume', 0, 1, 0.05, () => s.volume, (v) => (s.volume = v), (v) => `${Math.round(v * 100)}%`),
         r.slider('audio', 'música', 0, 1, 0.05, () => s.musicVolume, (v) => (s.musicVolume = v), (v) => `${Math.round(v * 100)}%`),
         r.seg('music', 'pacote de sons', SOUND_PACKS.map((p) => ({ v: p.id, label: p.label })), () => s.soundPack, (v) => (s.soundPack = v)),
-        r.toggle('mic', 'anunciador', 'voz nas sequências de kills', () => s.announcer, (v) => (s.announcer = v), r.canSpeak),
+        r.toggle('mic', 'anunciador', 'voz nas sequências de kills e nos headshots', () => s.announcer, (v) => (s.announcer = v), r.canSpeak),
         r.toggle('radio', 'voz do rádio', 'fala o rádio do seu time em voz alta', () => s.radioVoice, (v) => (s.radioVoice = v), r.canSpeak),
       ]),
   },
@@ -196,6 +196,7 @@ export class Overlays {
       h('thead', {}, [h('tr', {}, [
         h('th', { scope: 'col', text: '#' }), h('th', { scope: 'col', text: 'jogador' }), this.finalScore,
         h('th', { scope: 'col', text: 'mortes' }), h('th', { scope: 'col', text: 'hs' }),
+        h('th', { scope: 'col', text: 'seq', title: 'maior sequência de kills' }),
       ])]),
       this.finalRows,
     ]),
@@ -616,7 +617,7 @@ export class Overlays {
         return h('div', { class: `pcard glass ${cls[i]}` }, [
           h('div', { class: 'place', text: place[i] }),
           h('div', { class: 'pname', style: `color:${data.colorFor(r)}`, text: r.name }),
-          h('div', { class: 'stats', text: `${playerPoints ? r.points ?? 0 : r.kills} ${unit} · ${r.deaths} mortes · ${r.hs} hs` }),
+          h('div', { class: 'stats', text: `${playerPoints ? r.points ?? 0 : r.kills} ${unit} · ${r.deaths} mortes · ${r.hs} hs · maior sequência ${r.best}` }),
         ]);
       }),
     );
@@ -632,6 +633,7 @@ export class Overlays {
           h('td', { class: 'final-kills', text: String(playerPoints ? r.points ?? 0 : r.kills) }),
           h('td', { text: String(r.deaths) }),
           h('td', { text: String(r.hs) }),
+          h('td', { text: String(r.best) }),
         ]),
       ),
     );

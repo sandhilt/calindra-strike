@@ -1,6 +1,6 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANNOUNCER_LINES, announceFirstBlood, announceStreak } from '../src/game/sound-packs/announcer.ts';
+import { ANNOUNCER_LINES, HEADSHOT_LINE, announceFirstBlood, announceStreak } from '../src/game/sound-packs/announcer.ts';
 import { classic, firstBloodVoice } from '../src/game/sound-packs/classic.ts';
 import type { SoundKit } from '../src/game/sound-packs/types.ts';
 import { DEFAULT_SOUND_PACK, SOUND_PACKS, findSoundPack, isSoundPackId } from '../src/game/sound-packs/index.ts';
@@ -61,6 +61,16 @@ test('the announcer speaks an original line for every streak tier past a single 
   assert.deepEqual(spoken.map(([text]) => text), ['Dobradinha!', 'Trinca na forja!', 'Fornalha acesa!', 'Martelada geral!', 'Ninguém segura!', 'Deus da forja!']);
   assert.ok(spoken.every(([, volume]) => volume === 0.5));
   assert.ok(Object.values(ANNOUNCER_LINES).every((line) => line === null || line.length <= 24));
+});
+
+test('a headshot speaks when the kill has no streak title, and the streak title wins when it has one', () => {
+  const spoken: string[] = [];
+  const speak = (text: string) => spoken.push(text);
+  announceStreak('kill', speak, 0.5, true);
+  announceStreak('triple', speak, 0.5, true);
+  announceStreak('kill', speak, 0.5, false);
+  assert.deepEqual(spoken, [HEADSHOT_LINE, 'Trinca na forja!']);
+  assert.ok(HEADSHOT_LINE.length <= 24);
 });
 
 test('the announcer is a separate switch, not a sound pack', () => {

@@ -105,13 +105,14 @@ import { radioMenuKey, type OpenRadioMenu, type RadioKeyResult } from './radio-m
 import { buttonKeepsKey, numberedMenuItem } from './weapon-menu.ts';
 import { ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, buyHint, spendableZpc, BUY_WEAPONS, buyCursorRow, buyMenuKey, buyMenuPage, buyNavKey, buyRows, groupedBuyKey, rebuyRefusal, refusalText, type BuyChoice, type BuyCursor, type BuyMenuView } from './zpc.ts';
 import { RADIO_VOICE, createSpeaker } from './speech.ts';
-import type { StreakSound } from './sound-packs/types.ts';
+import { streakTierOf } from './streak-tier.ts';
 import { type Bindings, actionBindingLabel } from './bindings.ts';
 import { Input } from './input.ts';
 import { ReloadPlayback } from './reload-playback.ts';
 import type { Connection } from './net.ts';
 import { BLACK_FRIDAY_PITCH, BLACK_FRIDAY_TAG, DEFUSE_BANNER_MS, useRefusal, beepIntervalMs, bombMessage, bombRole, bombStatus, bombView, carryNotice, defuseBannerScene, defuseProgress, fuseUrgency, plantProgress, scoreUnit, type BombView, type DefuseBanner } from './bomb.ts';
 import { flagViews, flagMessage, flagStatus, flagAlerts, type FlagView, type FlagViewer } from './flags.ts';
+import { deathBannerFaded } from './death-banner.ts';
 import { leadBanner } from './lead-banner.ts';
 import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
 import { isFallen } from './fallen.ts';
@@ -258,19 +259,6 @@ export interface UiHooks {
   updateReadyCountdown(seconds: number | null): void;
   disconnected(reason: string, code: number): void;
 }
-
-/**
- * Kill-streak titles and their stingers. Each title is paired with the
- * Quake / Unreal announcer line it echoes; the sound is synthesized to match.
- */
-const STREAKS: Record<number, { text: string; sound: StreakSound }> = {
-  2: { text: 'double kill', sound: 'double' }, // Double Kill
-  3: { text: 'triple kill', sound: 'triple' }, // Triple Kill
-  4: { text: 'multi kill', sound: 'multi' }, // Multi Kill
-  5: { text: 'rampage!', sound: 'rampage' }, // Rampage
-  7: { text: 'imparável', sound: 'unstoppable' }, // Unstoppable
-  10: { text: 'deus da forja', sound: 'godlike' }, // Godlike
-};
 
 const v3 = new THREE.Vector3();
 const v3b = new THREE.Vector3();
@@ -1282,8 +1270,8 @@ export class ClientGame {
           this.sfx.firstBlood();
           this.hud.announce('primeiro abatido', `${k.name} abateu ${v.name}`);
         } else if (e.by === this.myId && e.to !== this.myId) {
-          const tier = STREAKS[e.streak];
-          this.sfx.kill(e.streak, tier?.sound ?? 'kill');
+          const tier = streakTierOf(e.streak);
+          this.sfx.kill(e.streak, tier?.sound ?? 'kill', e.hs === 1);
           if (tier) this.hud.announce(tier.text, `${e.streak} em sequência`);
           else if (e.hs) this.hud.announce('headshot', undefined, true);
         }
@@ -2809,6 +2797,7 @@ export class ClientGame {
     hud.setStance(s.stance, this.alive, s.lean);
     this.hintLift(hud, !this.spectator && this.alive && liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined);
 
+    hud.setDeathFaded(deathBannerFaded(this.deathAt, performance.now()));
     if (this.watching()) {
       if (this.deadWatchingRound()) hud.setRespawn('', null);
       // other players' crosshair settings are not on the wire, so the viewer's own style is drawn

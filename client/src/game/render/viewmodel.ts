@@ -1,7 +1,7 @@
 import { STANCE, type Stance, TICK_MS, WEAPON, type WeaponId, reloadCursor, reloadTotalTicks, weaponDef } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { LONG_GUN } from './weapon-render-spec.ts';
-import { smoothBlend, stepBlend } from './movement-pose.ts';
+import { runPoseHeld, smoothBlend, stepBlend } from './movement-pose.ts';
 import { aimOffset, bobKeep } from './ads-view.ts';
 import { DrumView, type DrumRounds } from './drum-view.ts';
 import { RESTING_RELOAD_POSE, SHELL_PICKUP_OFFSET, type ReloadPose, boltCyclePose, reloadPose } from './reload-anim.ts';
@@ -549,7 +549,7 @@ export class ViewModel {
     this.holder.visible = !p.hidden;
     this.fireRecovery = Math.max(0, this.fireRecovery - dt);
     const aim = this.aimedWeapon() ? smoothBlend(p.aim) : 0;
-    const sprinting = p.sprinting && !p.firing && this.fireRecovery === 0 && aim === 0;
+    const sprinting = runPoseHeld({ sprinting: p.sprinting, firing: p.firing, fireRecovery: this.fireRecovery, aim, reloading: p.reloadElapsed >= 0 });
     this.sprintT = p.hidden ? 0 : stepBlend(this.sprintT, sprinting, dt);
     this.slideT = stepBlend(this.slideT, p.sliding, dt);
     this.proneT = stepBlend(this.proneT, p.stance === STANCE.PRONE, dt);

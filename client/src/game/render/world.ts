@@ -10,6 +10,7 @@ import { SnowView } from './snow.ts';
 import { WeatherView } from './weather-view.ts';
 import { signMaterial } from './store-signs.ts';
 import { TEX, TEX_SCALE } from './textures.ts';
+import { CLOUD_EDGE, CLOUD_LIT_FULL_LUMA, CLOUD_SCALE, cloudThreshold } from './cloud-cover.ts';
 
 interface Bucket {
   pos: number[];
@@ -163,6 +164,7 @@ type SkyUniforms = {
   solarProgress: { value: number };
   cover: { value: number };
   drift: { value: number };
+  cloudThresh: { value: number };
 };
 
 /**
@@ -194,6 +196,7 @@ function skyDome(map: MapDef, clouds: boolean): { mesh: THREE.Mesh; uniforms: Sk
     solarProgress: { value: 0 },
     cover: { value: 0 },
     drift: { value: 0 },
+    cloudThresh: { value: cloudThreshold(0) },
   };
   const m = new THREE.Mesh(new THREE.SphereGeometry(9000, 48, 24), skyMaterial(uniforms, clouds));
   m.frustumCulled = false;
@@ -219,9 +222,12 @@ function skyMaterial(uniforms: SkyUniforms, clouds: boolean): THREE.ShaderMateri
     fragmentShader: /* glsl */ `
       uniform vec3 top; uniform vec3 horizon; uniform vec3 bottom; uniform vec3 sunColor; uniform vec3 sunDir; uniform float stars;
       uniform float moonPhase; uniform float lunarEclipse; uniform float solarEclipse; uniform float solarProgress;
-      uniform float cover; uniform float drift;
+      uniform float cover; uniform float drift; uniform float cloudThresh;
       const float MOON_R = ${MOON_RADIUS_RAD.toFixed(4)};
       const float HEMI = ${MOON_HEMISPHERE.toFixed(1)};
+      const float CLOUD_SCALE = ${CLOUD_SCALE.toFixed(3)};
+      const float CLOUD_EDGE = ${CLOUD_EDGE.toFixed(3)};
+      const float CLOUD_LIT_FULL_LUMA = ${CLOUD_LIT_FULL_LUMA.toFixed(3)};
       varying vec3 vDir;
 #ifdef CLOUDS
       // Cloud layer: value noise on the dome direction, three octaves. Looks the same from every tier that draws it.
@@ -292,14 +298,17 @@ function skyMaterial(uniforms: SkyUniforms, clouds: boolean): THREE.ShaderMateri
         // Cover is 0 (a few scattered clouds) to 1 (overcast). The clouds hide the sun and stars under them, lit on the
         // sun's side and grey underneath, and never drop below a floor, so a storm cloud reads grey rather than black.
         if (cover > 0.0 && h > 0.0) {
-          vec2 uv = d.xz / (h + 0.18) * 1.4 + vec2(drift, drift * 0.35);
+          vec2 uv = d.xz / (h + 0.18) * CLOUD_SCALE + vec2(drift, drift * 0.35);
           float n = cloudNoise(uv);
-          float thresh = mix(0.72, 0.30, cover);
-          float dens = smoothstep(thresh, thresh + 0.2, n) * smoothstep(0.0, 0.16, h);
+          float dens = smoothstep(cloudThresh, cloudThresh + CLOUD_EDGE, n) * smoothstep(0.0, 0.16, h);
           float sunward = 0.5 + 0.5 * dot(d, sunDir);
-          vec3 lit = mix(horizon, vec3(1.0), 0.55) * (0.9 + 0.3 * sunward);
-          vec3 shade = horizon * 0.6 + vec3(0.05);
-          vec3 cloudCol = max(mix(shade, lit, clamp(0.3 + n * 0.9, 0.0, 1.0)), vec3(0.12));
+          // The deck takes the sky between the top and the horizon, so a night deck stays dark; only a bright sky whitens its lit side.
+          vec3 base = mix(top, horizon, 0.5);
+          float bright = clamp(dot(horizon, vec3(0.3, 0.59, 0.11)) / CLOUD_LIT_FULL_LUMA, 0.0, 1.0);
+          float white = 0.55 * smoothstep(0.4, 1.0, bright);
+          vec3 lit = mix(base * 1.3, vec3(1.0), white) * (0.9 + 0.3 * sunward);
+          vec3 shade = base * 0.6 + vec3(0.02);
+          vec3 cloudCol = max(mix(shade, lit, clamp(0.3 + n * 0.9, 0.0, 1.0)), vec3(0.04));
           cloudCol += vec3(1.0, 0.93, 0.8) * pow(s, 6.0) * 0.25 * cover * (1.0 - stars);
           c = mix(c, cloudCol, dens);
         }
@@ -549,12 +558,14 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       fog.near = look.fogNear;
       fog.far = look.fogFar;
       for (const e of emissives) e.mat.emissiveIntensity = e.base * look.glow;
-      for (const halo of halos) halo.opacity = Math.min(1, GLOW_OPACITY * look.glow);
+      for (const halo of halos) halo.opacity = Math.min(1, GLOW_OPACITY * look.glow * look.halo);
+      props.setLight(look.halo);
       for (const s of silhouettes) s.mat.color.copy(s.base).multiplyScalar(look.scenery);
     },
     setClouds(cover, drift) {
       dome.uniforms.cover.value = cover;
       dome.uniforms.drift.value = drift;
+      dome.uniforms.cloudThresh.value = cloudThreshold(cover);
     },
     setSky(moon, lunarEclipse, solarEclipse, solarProgress) {
       const u = dome.uniforms;

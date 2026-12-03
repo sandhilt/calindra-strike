@@ -16,7 +16,7 @@ export interface FlyInput {
 }
 
 export const FLY_SPEED = { unitsPerSecond: 300, fastMultiplier: 3 };
-const MAX_PITCH_RADIANS = 89 * Math.PI / 180;
+export const MAX_PITCH_RADIANS = 89 * Math.PI / 180;
 
 export function stepFly(pose: FlyPose, input: FlyInput, dt: number): FlyPose {
   const { yaw, pitch } = pose;

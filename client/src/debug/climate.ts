@@ -1,6 +1,7 @@
 import { WEATHER_IDS, WEATHERS, eclipseAt, moonPhaseAt, weatherAt, type ClimateAt, type Eclipse, type GameMode, type MoonPhase, type WeatherId } from '@calindra-strike/shared';
 import type { LaptopStage } from './scenario-mode.ts';
 import type { Carrying, SpectateChoice } from './scenario-spectate.ts';
+import { MAX_PITCH_RADIANS } from './fly-camera.ts';
 
 /** The climate the scenario explorer shows: the schedule on the page clock, or one forced. */
 export type ClimateChoice = 'auto' | WeatherId;
@@ -41,6 +42,20 @@ export function skyStateOf(choice: SkyChoice, serverMs: number, into: SkyState =
     progress: eclipse.progress,
     night: eclipse.kind === 'lunar',
   });
+}
+
+/** Where a held eclipse's body sits in the frame: this far above the view's centre, as a share of the vertical field of view (tuning value). */
+export const SKY_BODY_ABOVE_CENTRE = 0.3;
+
+/**
+ * The yaw and pitch that face a body in the sky (`body` is its direction from the viewer, as the sun's light comes), with
+ * the body SKY_BODY_ABOVE_CENTRE of the vertical field above the centre. The horizon then shows in the lower part of the frame
+ * for any body under about 0.8 of the field from the horizon. Yaw and pitch follow the explorer's flight convention.
+ */
+export function skyViewAngles(body: { x: number; y: number; z: number }, verticalFovDeg: number): { yaw: number; pitch: number } {
+  const elevation = Math.atan2(body.y, Math.hypot(body.x, body.z));
+  const pitch = elevation - SKY_BODY_ABOVE_CENTRE * (verticalFovDeg * Math.PI / 180);
+  return { yaw: Math.atan2(-body.x, -body.z), pitch: Math.max(-MAX_PITCH_RADIANS, Math.min(MAX_PITCH_RADIANS, pitch)) };
 }
 
 /** Where the scenario explorer opens: a map by id, a climate, and whether the lightning flash is held at its peak. */

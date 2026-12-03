@@ -10,6 +10,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-03
+- Forja neblina's sky at the horizon and below takes the fog's colour, so far walls dissolve into the sky with no white band (`denseFogShare` in `shared/src/weather.ts`, `gradeForWeather` in `weather-look.ts`). The additive lamp halos and the neon wash fade out in it too (`DayLook.halo`, `PropsView.setLight` in `props.ts`), since fog only added its colour to them.
+- Forja overcast's silver lift scales with the sky's brightness (`overcastLiftShare`), so a cloudy night stays dark (night overcast sky about 0.21 to 0.04 linear luma; the day is unchanged).
+- Sky clouds are larger, softer puffs: few in a clear sky and a continuous deck under overcast (`cloudThreshold` in `client/src/game/render/cloud-cover.ts`, uniform `cloudThresh`, same tiers). The lit side of a cloud whitens only in a bright sky, so a night deck stays dark.
+- The explorer's **céu** row, and `?eclipse=`, turn the camera to the sun or the moon so the eclipse fills the view with the horizon in the lower part (`skyViewAngles` in `client/src/debug/climate.ts`). A camera move only.
 - Forja overcast is a bright silver sky with real cloud: a new cloud cover (`WeatherDef.cloud`, separate from `gloom`), drawn by the sky shader (`CLOUDS` define, `WorldView.setClouds`) on the high and low tiers only (`QualityProfile.skyClouds`, performance keeps the flat sky). Storm, rain and sleet keep their gloom. Tuning: `client/src/game/render/world.ts`, `weather-look.ts`, `shared/src/weather.ts`.
 - Forja neblina closes the air: a dense fog settles on a far plane of 650 units and a near plane of 40 (was about 1935 and 270), so an enemy at mid range is lost. Name tags, the Carrapeta, backpack and bug markers and remote tracers fade with the same fog (by view depth) on every tier (`fogVisibility`, `weatherFogRange`). Light fogs keep the 900 floor. Server and bots are unchanged.
 - Eclipses are about one every 1 to 2 hours of play (`MOON_ECLIPSE_CHANCE` 0.05 to 0.35: 1 in 24 hours before, 17 in 24 hours now).

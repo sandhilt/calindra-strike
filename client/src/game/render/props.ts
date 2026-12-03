@@ -55,6 +55,8 @@ export interface PropGroup {
   update(dt: number, serverTick: number): void;
   /** Takes a graphics tier mid-match: starts or stops motion and builds or drops the optional parts. */
   setQuality(profile: QualityProfile): void;
+  /** Dims the group's additive light (0..1). Only groups with additive light have it: a dense fog takes it away, since fog would add its colour. */
+  setLight?(level: number): void;
 }
 
 export interface PropContext {
@@ -1030,6 +1032,7 @@ function buildNeonWashes(items: readonly PropOf<'neonWash'>[], ctx: PropContext)
   const idle = still();
   if (items.length === 0) return idle;
   let mesh: THREE.Mesh | null = null;
+  let light = 1;
 
   function setQuality(profile: QualityProfile): void {
     if (profile.neonWash && !mesh) {
@@ -1039,7 +1042,7 @@ function buildNeonWashes(items: readonly PropOf<'neonWash'>[], ctx: PropContext)
       geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
       geometry.setIndex(indices);
       const material = new THREE.MeshBasicMaterial({
-        vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+        vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: light,
       });
       mesh = new THREE.Mesh(geometry, material);
       mesh.frustumCulled = false;
@@ -1052,8 +1055,13 @@ function buildNeonWashes(items: readonly PropOf<'neonWash'>[], ctx: PropContext)
     }
   }
 
+  function setLight(level: number): void {
+    light = level;
+    if (mesh) (mesh.material as THREE.MeshBasicMaterial).opacity = level;
+  }
+
   setQuality(ctx.profile);
-  return { object: idle.object, update() {}, setQuality };
+  return { object: idle.object, update() {}, setQuality, setLight };
 }
 
 /** One builder per prop kind: a kind added to `MapProp` without one here fails the typecheck. */
@@ -1108,6 +1116,8 @@ export interface PropsView {
   readonly group: THREE.Group;
   update(dt: number, serverTick: number): void;
   setQuality(profile: QualityProfile): void;
+  /** Dims every prop's additive light (0..1), as the look asks. */
+  setLight(level: number): void;
 }
 
 export function buildProps(props: readonly MapProp[], materialOf: PropContext['materialOf'], profile: QualityProfile): PropsView {
@@ -1130,6 +1140,9 @@ export function buildProps(props: readonly MapProp[], materialOf: PropContext['m
     },
     setQuality(next) {
       for (const g of groups) g.setQuality(next);
+    },
+    setLight(level) {
+      for (const g of groups) g.setLight?.(level);
     },
   };
 }

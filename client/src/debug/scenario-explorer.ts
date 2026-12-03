@@ -37,7 +37,7 @@ import { LunchTargetView } from '../game/render/lunch-target.ts';
 import { paintLaptopOverlay } from '../game/laptop/overlay.ts';
 import { SCENARIOS } from '../game/laptop/scenarios.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix } from '@calindra-strike/shared';
-import { CLIMATE_CHOICES, SKY_CHOICES, climateFunction, skyStateOf, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
+import { CLIMATE_CHOICES, SKY_CHOICES, climateFunction, skyStateOf, skyViewAngles, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
 import { DAY_EXPOSURE, buildLooks, copyLook, createLook, dimForSolarEclipse, type DayLook } from '../game/render/day-look.ts';
 import { advanceCloudDrift, createCloudDrift } from '../game/render/cloud-drift.ts';
 import { gradeForWeather } from '../game/render/weather-look.ts';
@@ -185,6 +185,7 @@ export function createScenarioExplorer(
       x: point.x, z: point.z, y: (Number.isFinite(ground) ? ground : 0) + TOUR_EYE_HEIGHT,
       yaw: 0, pitch: 0,
     };
+    aimAtSky();
     if (mode === 'walk') spawnPlayer();
     placeStandIn();
     activeScene?.reset?.();
@@ -380,6 +381,12 @@ export function createScenarioExplorer(
     almoco: buildLunchScene,
     carrapeta: buildCarrapetaScene,
   };
+
+  /** Turns the camera to the sun (the moon, for a lunar eclipse) when a held eclipse is chosen, so the eclipse fills the view. A camera move only. */
+  function aimAtSky() {
+    if (sky === 'auto') return;
+    pose = { ...pose, ...skyViewAngles((sky === 'lunar' ? looks.night : looks.day).sunDir, camera.fov) };
+  }
 
   /** Puts the camera in front of the objective, looking at it, so choosing a mode shows it at once. */
   function goToObjective() {
@@ -818,6 +825,7 @@ export function createScenarioExplorer(
     choiceRow<ClimateChoice>('clima', CLIMATE_CHOICES, () => climate, selectClimate, nothing, 'só nos mapas com tempo, como a Forja'),
     choiceRow<SkyChoice>('céu', SKY_CHOICES, () => sky, (v) => {
       sky = v;
+      aimAtSky();
     }, nothing, 'eclipse solar escurece o dia no meio do sol; eclipse lunar põe a lua de sangue na noite'),
     checkRow('sons do cenário', 'ambientes, fontes e a música das caixas', () => soundsOn, setSounds, nothing),
     rangeRow('campo de visão', { min: 40, max: 110, step: 1 }, () => camera.fov, (v) => {

@@ -19,6 +19,9 @@ import {
   thunderDelaySeconds,
   weatherAt,
   weatherCycleOf,
+  WEATHER_FOG_DENSE_FULL,
+  WEATHER_FOG_DENSE_START,
+  denseFogShare,
   weatherFogRange,
   weatherMix,
   type WeatherId,
@@ -169,4 +172,12 @@ test('thunder arrives after the strike by its distance, and an old one is not pl
   assert.equal(thunderDelaySeconds(700, 500), 0.5);
   assert.equal(thunderDelaySeconds(700, 60_000), null, 'a strike long past is not played when a player joins');
   assert.equal(thunderDelaySeconds(2100, 4_000), 0, 'thunder already due plays at once');
+});
+test('the dense share is 0 below the dense start, 1 from the full one, and rises between', () => {
+  assert.equal(denseFogShare(0), 0);
+  assert.equal(denseFogShare(WEATHER_FOG_DENSE_START), 0);
+  assert.equal(denseFogShare(WEATHER_FOG_DENSE_FULL), 1);
+  assert.equal(denseFogShare(1), 1);
+  assert.ok(denseFogShare(0.7) > 0 && denseFogShare(0.7) < 1);
+  assert.ok(denseFogShare(0.6) < denseFogShare(0.8));
 });

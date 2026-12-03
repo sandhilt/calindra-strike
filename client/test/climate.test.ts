@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DAY_CYCLE_MS, WEATHER_IDS, createWeatherCycle, eclipseKindAt, weatherAt, weatherCycleOf } from '../../shared/src/index.ts';
-import { CLIMATE_CHOICES, SKY_CHOICES, climateFunction, skyStateOf } from '../src/debug/climate.ts';
+import { CLIMATE_CHOICES, SKY_BODY_ABOVE_CENTRE, SKY_CHOICES, climateFunction, skyStateOf, skyViewAngles } from '../src/debug/climate.ts';
 import { parseEclipse } from '../src/debug/weapon-debug.ts';
 
 test('the explorer clima row offers the clock and every climate, in table order', () => {
@@ -53,4 +53,29 @@ test('the explorer takes the eclipse choice from the URL', () => {
   assert.equal(parseEclipse('lunar'), 'lunar');
   assert.equal(parseEclipse('moon'), null);
   assert.equal(parseEclipse(null), null);
+});
+const DEG = Math.PI / 180;
+/** A direction from an azimuth (radians, 0 is the map's north, -z) and an elevation. */
+const dirAt = (az: number, el: number) => ({ x: Math.cos(el) * Math.sin(az), y: Math.sin(el), z: Math.cos(el) * Math.cos(az) });
+/** The direction the explorer's camera looks along, with the flight convention of `stepFly`. */
+const forwardOf = (yaw: number, pitch: number) => ({ x: -Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: -Math.cos(yaw) * Math.cos(pitch) });
+
+test('a held eclipse turns the view to its body: above the centre, with the horizon in the lower half', () => {
+  const fov = 74;
+  // Forja's day sun (about 40 degrees up) and its night moon (about 58 degrees up, turned 120 degrees from the sun).
+  for (const [az, el] of [[-122.5, 40], [-2.5, 58]] as const) {
+    const body = dirAt(az * DEG, el * DEG);
+    const view = skyViewAngles(body, fov);
+    const f = forwardOf(view.yaw, view.pitch);
+    const dot = f.x * body.x + f.y * body.y + f.z * body.z;
+    const elevation = Math.atan2(body.y, Math.hypot(body.x, body.z));
+    assert.ok(Math.abs(elevation - view.pitch - SKY_BODY_ABOVE_CENTRE * fov * DEG) < 1e-9, 'the body sits above the centre, by the signed angle');
+    assert.ok(Math.abs(Math.acos(Math.min(1, dot)) - SKY_BODY_ABOVE_CENTRE * fov * DEG) < 1e-9);
+    assert.ok(view.pitch < (fov / 2) * DEG, 'the horizon is in the frame, below the centre');
+  }
+});
+
+test('the view turns to the body in yaw too: a body to the west is faced at a quarter turn', () => {
+  assert.ok(Math.abs(skyViewAngles({ x: -1, y: 0, z: 0 }, 74).yaw - Math.PI / 2) < 1e-9);
+  assert.ok(Math.abs(skyViewAngles({ x: 0, y: 0, z: -1 }, 74).yaw) < 1e-9);
 });

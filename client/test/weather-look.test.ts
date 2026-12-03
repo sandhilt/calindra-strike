@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WEATHER_FOG_DENSE_FAR_UNITS, WEATHER_FOG_FAR_FLOOR_UNITS, WEATHER_IDS, getMaps, weatherCycleOf, weatherMix, type WeatherId, type WeatherMix } from '@calindra-strike/shared';
 import { buildLooks, createLook, copyLook, type DayLook } from '../src/game/render/day-look.ts';
-import { gradeForWeather } from '../src/game/render/weather-look.ts';
+import { gradeForWeather, overcastLiftShare } from '../src/game/render/weather-look.ts';
 
 const mixOf = (id: WeatherId): WeatherMix => weatherMix(weatherCycleOf(id));
 const graded = (look: DayLook, id: WeatherId, flash = 0): DayLook => {
@@ -120,4 +120,35 @@ test('dust hazes the fog toward tan, against the same weather without it', () =>
   gradeForWeather(hazed, withDust, 0);
   gradeForWeather(plain, withoutDust, 0);
   assert.ok(hazed.fog.r - hazed.fog.b > plain.fog.r - plain.fog.b);
+});
+test('under a dense neblina the sky at the horizon and below takes the fog colour, and the sun is gone', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const fog = graded(day, 'fog');
+  assert.equal(fog.skyHorizon.getHex(), fog.fog.getHex());
+  assert.equal(fog.skyBottom.getHex(), fog.fog.getHex());
+  assert.notEqual(fog.skyTop.getHex(), fog.fog.getHex(), 'the sky above stays grey');
+  assert.equal(fog.sun.getHex(), 0, 'no sun disc or glow through the neblina');
+  const light = graded(day, 'rain');
+  assert.notEqual(light.skyHorizon.getHex(), light.fog.getHex(), 'a light fog leaves the sky its own colour');
+});
+
+test('a cloudy night stays dark: the silver lift follows the sky brightness', () => {
+  const { day, night } = buildLooks(getMaps()[0].theme);
+  const cloudyNight = luma(graded(night, 'overcast').skyTop);
+  assert.ok(cloudyNight < 0.1, 'a cloudy night is not grey');
+  assert.ok(cloudyNight > luma(graded(night, 'clear').skyTop), 'but a little lighter than a clear night');
+  assert.ok(cloudyNight < 0.5 * luma(graded(day, 'overcast').skyTop), 'and well below the cloudy day');
+});
+
+test('the overcast lift is full by day and falls away as the sky darkens', () => {
+  assert.ok(overcastLiftShare(1, 0.55) > 0.5);
+  assert.ok(overcastLiftShare(1, 0.2) < overcastLiftShare(1, 0.3));
+  assert.ok(overcastLiftShare(1, 0.12) < 0.1);
+  assert.equal(overcastLiftShare(0, 0.55), 0, 'no cloud, no lift');
+});
+test('a dense neblina takes the lamp halos away, and lighter weather keeps them', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  assert.equal(graded(day, 'fog').halo, 0);
+  assert.equal(graded(day, 'rain').halo, 1);
+  assert.equal(graded(day, 'clear').halo, 1);
 });

@@ -159,6 +159,14 @@ export interface FogRange {
 }
 
 /**
+ * How far a fog is dense, 0..1: 0 below `WEATHER_FOG_DENSE_START`, 1 from `WEATHER_FOG_DENSE_FULL`. The fog range and
+ * the sky's colour under the fog both follow it, so a neblina closes the air and the horizon takes the fog colour.
+ */
+export function denseFogShare(fog: number): number {
+  return Math.min(1, Math.max(0, (fog - WEATHER_FOG_DENSE_START) / (WEATHER_FOG_DENSE_FULL - WEATHER_FOG_DENSE_START)));
+}
+
+/**
  * The fog range for a fog density. Light fogs pull the day's far plane in, never below the floor. A dense fog (neblina)
  * takes over the range as it thickens and settles on a short one, so an enemy at mid range is lost in the air. Pass
  * `into` to reuse one object.
@@ -166,7 +174,7 @@ export interface FogRange {
 export function weatherFogRange(dayNearUnits: number, dayFarUnits: number, fog: number, into: FogRange = { near: 0, far: 0 }): FogRange {
   const lightFar = Math.max(WEATHER_FOG_FAR_FLOOR_UNITS, dayFarUnits + (WEATHER_FOG_FAR_FLOOR_UNITS - dayFarUnits) * fog);
   const lightNear = dayNearUnits * (1 - fog);
-  const dense = Math.min(1, Math.max(0, (fog - WEATHER_FOG_DENSE_START) / (WEATHER_FOG_DENSE_FULL - WEATHER_FOG_DENSE_START)));
+  const dense = denseFogShare(fog);
   into.far = lightFar + (WEATHER_FOG_DENSE_FAR_UNITS - lightFar) * dense;
   into.near = lightNear + (WEATHER_FOG_DENSE_NEAR_UNITS - lightNear) * dense;
   return into;

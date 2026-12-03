@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { isTracer, linkPlacement, reachedPath } from './belt-anim.ts';
 import { pistolPlacement } from './dual-pistols.ts';
 import { DRUM_CHAMBERS } from './drum-anim.ts';
+import { RUNES, strokeBox, type RuneId } from './runes.ts';
 import type { ReloadPose } from './reload-anim.ts';
 import { REFLEX_RISE_UNITS, renderSpec, type GeometryByFamily, type ReflexMount, type RenderFamily, type RenderSpec } from './weapon-render-spec.ts';
 
@@ -201,6 +202,21 @@ function bodyUnder(bodies: readonly BoxShape[], z: number): BoxShape {
   const body = bodies.find(([, , depth, , bodyZ]) => Math.abs(z - bodyZ) <= depth / 2);
   if (!body) throw new RangeError(`No body under z ${z}`);
   return body;
+}
+
+const RUNE_DEPTH_UNITS = 0.12;
+const RUNE_STROKE_SHARE = 0.11;
+
+/**
+ * Engraves a rune on a side face of the gun: `x` is that face (its outer plane), `side` 1 for the right face and -1 for the left,
+ * so the glyph reads upright and forward from either side. Each stroke is a thin lit box sunk halfway into the face, `size` units tall.
+ */
+function engraveRune(g: THREE.Group, rune: RuneId, size: number, x: number, y: number, z: number, side: 1 | -1, material: THREE.Material = mats.lime): void {
+  for (const stroke of RUNES[rune]) {
+    const { x: gx, y: gy, length, angle } = strokeBox(stroke, size);
+    const turn = side === 1 ? angle + Math.PI : -angle;
+    bx(g, RUNE_DEPTH_UNITS, size * RUNE_STROKE_SHARE, length + size * RUNE_STROKE_SHARE, material, x, y + gy, z - side * gx, turn);
+  }
 }
 
 function cyl(g: THREE.Group, r: number, len: number, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh {

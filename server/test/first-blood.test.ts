@@ -57,6 +57,18 @@ describe('first blood', () => {
     assert.deepEqual(firstBloods(), [false, true]);
   });
 
+  it('skips a teamkill, so the first enemy kill of the round is the first blood', () => {
+    const { game, join, firstBloods } = setup('tdm');
+    const players = [join('A'), join('B'), join('C')];
+    const pair = players.flatMap((x, i) => players.slice(i + 1).map((y) => [x, y] as const));
+    const [mate, other] = [pair.find(([x, y]) => game['sameTeam'](x, y)), pair.find(([x, y]) => !game['sameTeam'](x, y))];
+    assert.ok(mate && other);
+    game['kill'](mate[0], mate[1], WEAPON.RIFLE, false);
+    game['kill'](other[0], other[1], WEAPON.RIFLE, false);
+    game['kill'](other[1], other[0], WEAPON.RIFLE, false);
+    assert.deepEqual(firstBloods(), [false, true, false]);
+  });
+
   it('does not claim the flag during warmup, so the first live kill is still first blood', () => {
     const { game, join, firstBloods } = setup('ffa', 3);
     const a = join('A');

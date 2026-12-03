@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-03
+- A teamkill no longer claims first blood: with friendly fire on, the first real enemy kill of the round is the one announced (`isFirstBlood` takes `teamkill`).
 - Weapon models use family builders and a render spec per weapon (`weapon-render-spec.ts`). The viewer readout includes the family.
 - Larger loadout and ZupoCoin menus group weapons by category, with the existing keyboard shortcuts at the current roster size (`weapon-menu.ts`, `zpc.ts`).
 - The debug viewer and scenario explorer pick a category and weapon from the shared table. The viewer defaults to Azeitadora and still opens any weapon by tag.

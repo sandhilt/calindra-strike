@@ -1801,7 +1801,7 @@ export class Game {
       if (this.tdmLimit > 0 && this.teamScores[killer.team] >= this.tdmLimit) this.endPending = true;
     }
     this.rewardKill(killer, victim, weapon, teamkill);
-    const firstBlood = isFirstBlood(this.firstBloodOpen, this.phase === 'live', killer.id, victim.id);
+    const firstBlood = isFirstBlood(this.firstBloodOpen, this.phase === 'live', killer.id, victim.id, teamkill);
     if (firstBlood) this.firstBloodOpen = false;
     this.emit({
       k: 'kill', by: killer.id, to: victim.id, w: weapon, hs: head ? 1 : 0, streak: killer.streak,

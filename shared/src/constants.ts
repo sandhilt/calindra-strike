@@ -160,6 +160,7 @@ export const SPRAY_EMPTY_BURSTS = [
 ] as const;
 export const SPRAY_RANGE = 128; // world units
 export const SPRAY_SIZE = 32; // world units, decal square side
+export const SPRAY_RAINBOW_CHANCE = 0.1; // probability a placed spray comes out rainbow (tuning value)
 export const CTF_PICKUP_RADIUS_UNITS = 48;
 export const CTF_CAPTURE_RADIUS_UNITS = 64;
 export const CTF_RETURN_TICKS = 30 * TICK_RATE;

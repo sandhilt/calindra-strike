@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, MapBuilder, SPRAY_RANGE, STANCE, eyeHeight, getMaps, sprayPlacement } from '../src/index.ts';
+import { CollisionWorld, MapBuilder, SPRAY_RAINBOW_CHANCE, SPRAY_RANGE, STANCE, eyeHeight, getMaps, isRainbowSpray, sprayPlacement } from '../src/index.ts';
 import { closeTo } from './helpers.ts';
 
 const b = new MapBuilder();
@@ -31,5 +31,15 @@ describe('sprayPlacement', () => {
     assert.ok(hit);
     closeTo(hit.y, 0);
     assert.deepEqual([hit.nx, hit.ny, hit.nz], [0, 1, 0]);
+  });
+});
+
+describe('isRainbowSpray', () => {
+  it('a roll under the chance comes out rainbow, at or above it does not', () => {
+    assert.equal(SPRAY_RAINBOW_CHANCE, 0.1);
+    assert.equal(isRainbowSpray(0), true);
+    assert.equal(isRainbowSpray(SPRAY_RAINBOW_CHANCE - Number.EPSILON), true);
+    assert.equal(isRainbowSpray(SPRAY_RAINBOW_CHANCE), false);
+    assert.equal(isRainbowSpray(0.999), false);
   });
 });

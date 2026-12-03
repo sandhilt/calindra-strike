@@ -203,7 +203,7 @@ export interface VoteInfo {
 }
 
 export type GameEvent =
-  | { k: 'spray'; id: number; p: number[]; n: number[]; r: number; left: number }
+  | { k: 'spray'; id: number; p: number[]; n: number[]; r: number; left: number; rb?: 1 }
   | { k: 'lead'; what: 'takes' | 'continues'; leader: number; score: number }
   | FlagEvent
   | BombEvent

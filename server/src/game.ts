@@ -51,6 +51,7 @@ import {
   SPRAY_RANGE,
   SPRAYS_PER_SPAWN,
   SPRAY_COOLDOWN_TICKS,
+  isRainbowSpray,
   sprayPlacement,
   type ShotInfo,
   type VoteOption,
@@ -1237,10 +1238,12 @@ export class Game {
     if (!hit) return;
     p.sprayCharges--;
     p.nextSprayTick = this.tick + SPRAY_COOLDOWN_TICKS;
+    const rainbow = isRainbowSpray(this.random());
     this.emit({
       k: 'spray', id: p.id, left: p.sprayCharges,
       p: [round(hit.x, 10), round(hit.y, 10), round(hit.z, 10)],
       n: [hit.nx, hit.ny, hit.nz], r: round(p.state.yaw, 1e4),
+      ...(rainbow ? { rb: 1 as const } : {}),
     });
   }
 

@@ -9,6 +9,7 @@ import { PROJECTILE_STYLES, TRACER, type ProjectilePattern, type ProjectileStyle
 import { projectileRay } from './tracer-policy.ts';
 import { QUALITY, type Quality } from './quality.ts';
 import { WaterFx } from './water-fx.ts';
+import { addRainbowStops, isRainbowPaint } from './spray-look.ts';
 
 interface Tracer {
   mesh: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
@@ -44,6 +45,13 @@ const GLINT_LIFE_SECONDS = 0.45;
 
 const MAX_SPARKS = 500;
 const MAX_CUBES = 240;
+
+/** Hue gradient across the 256 px spray texture, drawn with the same fill path as a flat colour. */
+function rainbowFill(g: CanvasRenderingContext2D): CanvasGradient {
+  const gradient = g.createLinearGradient(0, 0, 256, 256);
+  addRainbowStops(gradient);
+  return gradient;
+}
 
 function holeTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -148,6 +156,7 @@ export class Effects {
     }
   }
 
+  /** `color` is a player's hex colour, or RAINBOW_PAINT for a rainbow spray (one cached texture for all of them). */
   spray(pos: THREE.Vector3, normal: THREE.Vector3, yaw: number, color: string): void {
     let texture = this.sprayTextures.get(color);
     if (!texture) {
@@ -155,6 +164,7 @@ export class Effects {
       canvas.width = canvas.height = 256;
       const g = canvas.getContext('2d');
       if (!g) return;
+      const fill = isRainbowPaint(color) ? rainbowFill(g) : color;
       const image = brandImage('eitri');
       if (image) {
         const scale = 256 / Math.max(image.naturalWidth, image.naturalHeight);
@@ -162,10 +172,10 @@ export class Effects {
         const h = image.naturalHeight * scale;
         g.drawImage(image, (256 - w) / 2, (256 - h) / 2, w, h);
         g.globalCompositeOperation = 'source-in';
-        g.fillStyle = color;
+        g.fillStyle = fill;
         g.fillRect(0, 0, 256, 256);
       } else {
-        g.fillStyle = color;
+        g.fillStyle = fill;
         g.beginPath();
         g.arc(128, 128, 120, 0, Math.PI * 2);
         g.fill();

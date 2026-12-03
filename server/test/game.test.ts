@@ -1,4 +1,4 @@
-import { RESPAWN_TICKS, SPRAYS_PER_SPAWN, SPRAY_COOLDOWN_TICKS, TICK_RATE, BTN, CollisionWorld, type GameEvent, type MatchInfo, MapBuilder, WEAPON, getMaps } from '@calindra-strike/shared';
+import { RESPAWN_TICKS, SPRAYS_PER_SPAWN, SPRAY_COOLDOWN_TICKS, SPRAY_RAINBOW_CHANCE, TICK_RATE, BTN, CollisionWorld, type GameEvent, type MatchInfo, MapBuilder, WEAPON, getMaps } from '@calindra-strike/shared';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, type ServerPlayer } from '../src/game.ts';
@@ -11,7 +11,8 @@ function flatWorld(): CollisionWorld {
 
 function setup(opts: Partial<{ matchMs: number }> = {}) {
   let r = 0.37;
-  const game = new Game({ maxPlayers: 8, matchMs: opts.matchMs ?? 60_000, podiumMs: 5_000, warmupMinPlayers: 2, random: () => (r = (r * 9301 + 49297) % 233280 / 233280) });
+  let forced: number | null = null;
+  const game = new Game({ maxPlayers: 8, matchMs: opts.matchMs ?? 60_000, podiumMs: 5_000, warmupMinPlayers: 2, random: () => forced ?? (r = (r * 9301 + 49297) % 233280 / 233280) });
   const inbox = new Map<number, any[]>();
   const join = (name: string) => {
     const box: any[] = [];
@@ -19,7 +20,9 @@ function setup(opts: Partial<{ matchMs: number }> = {}) {
     inbox.set(p.id, box);
     return p;
   };
-  return { game, join, inbox };
+  /** Pins the next random draws (the spray roll) to `value`; null goes back to the seeded sequence. */
+  const forceRoll = (value: number | null) => { forced = value; };
+  return { game, join, inbox, forceRoll };
 }
 
 function place(p: ServerPlayer, x: number, z: number) {
@@ -269,6 +272,30 @@ describe('sprays', () => {
     game.spray(a);
     game.update();
     for (const box of inbox.values()) assert.equal(events(box).filter(e => e.k === 'spray').length, 2);
+  });
+
+  it('marks a spray rainbow only when its roll is under the chance, and charges it the same', () => {
+    const { game, join, inbox, forceRoll } = setup();
+    const a = join('Sprayer');
+    game.world = flatWorld();
+    place(a, 0, 0);
+    a.state.pitch = -Math.PI / 2;
+    forceRoll(0);
+    game.spray(a);
+    assert.equal(a.sprayCharges, SPRAYS_PER_SPAWN - 1);
+    game.spray(a);
+    assert.equal(a.sprayCharges, SPRAYS_PER_SPAWN - 1, 'the cooldown refuses the second spray of a rainbow one');
+    forceRoll(null);
+    for (let tick = 0; tick < SPRAY_COOLDOWN_TICKS; tick++) game.update();
+    forceRoll(SPRAY_RAINBOW_CHANCE);
+    game.spray(a);
+    forceRoll(null);
+    game.update();
+    const sprays = events(inbox.get(a.id)!).filter(e => e.k === 'spray');
+    assert.equal(sprays.length, 2);
+    assert.equal(sprays[0].rb, 1);
+    assert.equal(Object.hasOwn(sprays[1], 'rb'), false);
+    assert.deepEqual(sprays.map(e => e.left), [SPRAYS_PER_SPAWN - 1, SPRAYS_PER_SPAWN - 2]);
   });
 
   it('does not consume attempts at sky, out of range, while dead or dropping', () => {

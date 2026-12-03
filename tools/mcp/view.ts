@@ -101,7 +101,7 @@ export interface ChatLine {
 }
 /** A sound the server told us about, kept where it happened; its distance and loudness are worked out when the agent reads it. */
 export type ViewSound =
-  | { kind: 'shot'; pos: number[]; ref: number; weapon: string; by?: string; own: boolean }
+  | { kind: 'shot'; pos: number[]; ref: number; gain: number; weapon: string; by?: string; own: boolean }
   | { kind: 'impact'; pos: number[]; ref: number; material: Mat; surface: Surface; by?: string }
   | { kind: 'hurt'; pos: number[]; ref: number };
 export interface ViewSpray {
@@ -264,12 +264,16 @@ function heardSounds(sounds: readonly ViewSound[], relative: Relative, listening
   return sounds
     .flatMap((sound) => {
       const { pos, ref, ...detail } = sound;
+      const gain = detail.kind === 'shot' ? detail.gain : 1;
       const { distance, bearingDeg } = relative({ x: pos[0], z: pos[2] });
       if (distance === null) return [];
-      const intensity = heardIntensity(distance, ref);
+      const intensity = heardIntensity(distance, ref, gain);
       if (intensity < AUDIBLE_INTENSITY) return [];
       const loudness = intensity >= LOUD ? 'loud' : intensity >= MEDIUM ? 'medium' : 'faint';
-      return [{ ...detail, pos, distance, bearingDeg, intensity: Math.round(intensity * 100) / 100, loudness }];
+      const event = detail.kind === 'shot'
+        ? { kind: detail.kind, weapon: detail.weapon, by: detail.by, own: detail.own }
+        : detail;
+      return [{ ...event, pos, distance, bearingDeg, intensity: Math.round(intensity * 100) / 100, loudness }];
     })
     .sort((a, b) => b.intensity - a.intensity)
     .slice(0, MAX_HEARD);

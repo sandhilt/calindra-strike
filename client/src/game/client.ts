@@ -136,6 +136,8 @@ import { Avatar, FESTIVE_SOLDIER_LOOK } from './render/avatar.ts';
 import type { GroundAt } from './render/debris-sim.ts';
 import { Wader } from './wading.ts';
 import { Effects } from './render/effects.ts';
+import { ShotFx } from './render/shot-fx.ts';
+import { SUPPRESSED_FLASH_SCALE } from './render/fx-tuning.ts';
 import { FPS_HINT_TEXT, FpsHintWatch } from './fps-hint.ts';
 import { LightRt, readGpuFacts } from './render/light-rt.ts';
 import { QUALITY, renderPixelRatio, type Quality } from './render/quality.ts';
@@ -303,6 +305,7 @@ export class ClientGame {
   private readonly effects: Effects;
   private readonly view: ViewModel;
   private readonly podium = new PodiumScene();
+  private readonly shotFx = new ShotFx();
   private readonly muzzleLight = new THREE.PointLight('#ffcf8a', 0, 420, 0);
   private world: WorldView | null = null;
   private nearbyLoops: NearbyLoops | null = null;
@@ -911,6 +914,7 @@ export class ClientGame {
 
   private loadMap(index: number): void {
     if (index === this.mapIndex) return;
+    this.shotFx.clear();
     this.mapIndex = index;
     this.map = getMap(index);
     this.collision = new CollisionWorld(this.map);
@@ -1579,6 +1583,7 @@ export class ClientGame {
     this.syncLoadoutLock();
     if (info.phase !== 'live' || info.mode !== before.mode || info.map !== before.map) this.elimination = undefined;
     if (info.phase !== before.phase || info.mode !== before.mode || info.map !== before.map) {
+      this.shotFx.clear();
       this.leadHolder = null;
       this.hud.clearEventBanner('lead');
       this.roundWins.clear();
@@ -2149,19 +2154,25 @@ export class ClientGame {
 
   private onLocalShot(shot: ShotInfo): void {
     const def = weaponDef(shot.weapon);
-    this.view.fire(shot.heavy);
+    const renderT = this.serverNow() - INTERP_DELAY_MS;
+    this.shotFx.play(def, shot.dirs.length, performance.now(), (start, end) => this.playLocalRound(shot, start, end, renderT));
+  }
+
+  private playLocalRound(shot: ShotInfo, start: number, endIndex: number, renderT: number): void {
+    const def = weaponDef(shot.weapon);
+    const inHand = start === 0 || (this.alive && this.me.weapon === shot.weapon);
+    if (inHand) this.view.fire(shot.heavy);
     this.sfx.shot(shot.weapon, null, shot.heavy);
     const melee = weaponSlot(def) === 3;
-    if (!melee) this.muzzleLight.intensity = 3.5;
+    if (!melee && !def.suppressed && inHand) this.muzzleLight.intensity = 3.5;
     // The tracer leaves the muzzle where it is drawn, so an aimed gun in the middle of the screen does not shoot from the hip.
-    const origin = this.viewmodelVisible()
+    const origin = inHand && this.viewmodelVisible()
       ? this.viewmodelPointInWorld(this.view.muzzleWorld(shotMuzzle), VIEWMODEL_MUZZLE_FX_DISTANCE_UNITS)
       : this.gunOrigin(shotMuzzle);
     shotOrigin.set(shot.ox, shot.oy, shot.oz);
-    const renderT = this.serverNow() - INTERP_DELAY_MS;
     const projectile = this.effects.gun.projectile(LOCAL_SHOOTER, shot.weapon);
-    if (!melee) this.localGunFx(shot.weapon);
-    for (let i = 0; i < shot.dirs.length; i += 3) {
+    if (!melee && inHand) this.localGunFx(shot.weapon);
+    for (let i = start; i < endIndex; i += 3) {
       const dx = shot.dirs[i];
       const dy = shot.dirs[i + 1];
       const dz = shot.dirs[i + 2];
@@ -2180,7 +2191,7 @@ export class ClientGame {
         }
       }
       const end = shotEnd.set(shot.ox + dx * dist, shot.oy + dy * dist, shot.oz + dz * dist);
-      if (i / 3 < projectile.pelletsPerShot) {
+      if ((i - start) / 3 < projectile.pelletsPerShot) {
         this.effects.projectile(origin, end, shotOrigin, projectile);
       }
       if (!melee) this.ringPane(shot.ox, shot.oy, shot.oz, dx, dy, dz, dist);
@@ -2195,11 +2206,16 @@ export class ClientGame {
 
   private onRemoteShot(e: Extract<GameEvent, { k: 'shot' }>): void {
     const def = weaponDef(e.w);
+    this.shotFx.play(def, e.e.length, performance.now(), (start, end) => this.playRemoteRound(e, start, end));
+  }
+
+  private playRemoteRound(e: Extract<GameEvent, { k: 'shot' }>, start: number, endIndex: number): void {
+    const def = weaponDef(e.w);
     const [ox, oy, oz] = e.o;
-    this.sfx.shot(e.w as WeaponId, { x: ox, y: oy, z: oz }, e.h === 1);
+    this.sfx.shot(def.id, { x: ox, y: oy, z: oz }, e.h === 1);
     const r = this.remotes.get(e.id);
     if (r) r.firedAt = this.elapsed;
-    if (this.watching() && this.cameraMode === 'first' && e.id === this.followedId) this.view.fire(e.h === 1);
+    if (this.watching() && this.cameraMode === 'first' && e.id === this.followedId) this.view.fire(e.h === 1, start > 0 ? def.id : undefined);
     if (weaponSlot(def) === 3) {
       if (r?.visible) r.avatar.swingHammer(e.h === 1);
       return;
@@ -2210,15 +2226,15 @@ export class ClientGame {
       r.avatar.muzzleWorld(origin);
       r.avatar.kick();
     }
-    this.effects.muzzleFlash(origin);
-    const projectile = this.effects.gun.projectile(e.id, e.w as WeaponId);
-    if (r?.visible && e.e.length >= 3) {
-      fxDir.set(e.e[0] - origin.x, e.e[1] - origin.y, e.e[2] - origin.z).normalize();
-      this.effects.gun.fire(e.id, e.w as WeaponId, origin, fxDir, 0, 0);
+    this.effects.muzzleFlash(origin, def.suppressed ? SUPPRESSED_FLASH_SCALE : 1);
+    const projectile = this.effects.gun.projectile(e.id, def.id);
+    if (r?.visible && start + 3 <= endIndex) {
+      fxDir.set(e.e[start] - origin.x, e.e[start + 1] - origin.y, e.e[start + 2] - origin.z).normalize();
+      this.effects.gun.fire(e.id, def.id, origin, fxDir, 0, 0);
     }
-    for (let i = 0; i < e.e.length; i += 3) {
+    for (let i = start; i < endIndex; i += 3) {
       const end = shotEnd.set(e.e[i], e.e[i + 1], e.e[i + 2]);
-      if (i / 3 < projectile.pelletsPerShot) {
+      if ((i - start) / 3 < projectile.pelletsPerShot) {
         this.effects.projectile(origin, end, shotOrigin, projectile);
       }
       const dir = v3.copy(end).sub(v3b.set(ox, oy, oz));
@@ -2284,6 +2300,7 @@ export class ClientGame {
     this.lastFrame = now;
     if (dt > 0.25) dt = 0.25;
     this.elapsed += dt;
+    this.shotFx.update(now);
     const breath = this.panting.step(dt, this.me.winded, this.alive && !this.spectator);
     if (breath) this.sfx.breath(breath.breath, breath.loud);
     this.fpsAcc += dt;
@@ -2930,6 +2947,7 @@ export class ClientGame {
 
   dispose(): void {
     this.running = false;
+    this.shotFx.clear();
     this.hideBuy();
     cancelAnimationFrame(this.raf);
     document.removeEventListener('pointerlockchange', this.onLockChange);

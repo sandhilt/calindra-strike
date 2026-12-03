@@ -4,9 +4,9 @@ import { Vector3 } from 'three';
 import { applyCmd, BTN, CollisionWorld, createPlayerState, getMaps, spawnState, WEAPON, WEAPONS, weaponSlot, NO_JAMS } from '@calindra-strike/shared';
 import { isTracer, TRACER_EVERY } from '../src/game/render/belt-anim.ts';
 import { TracerPolicy, projectileRay } from '../src/game/render/tracer-policy.ts';
-import { TRACER } from '../src/game/render/fx-tuning.ts';
+import { SUPPRESSED_TRACER, TRACER } from '../src/game/render/fx-tuning.ts';
 
-test('low and performance use the original tracer counts and style for every weapon', () => {
+test('low and performance keep tracer counts and dim suppressed tracers', () => {
   const policy = new TracerPolicy();
   for (const quality of ['low', 'performance'] as const) {
     for (const weapon of WEAPONS) {
@@ -14,7 +14,7 @@ test('low and performance use the original tracer counts and style for every wea
       for (let i = 0; i <= TRACER_EVERY; i++) {
         const pattern = policy.projectile(1, weapon.id, quality);
         assert.equal(pattern.pelletsPerShot, expected, weapon.name);
-        assert.equal(pattern.style, TRACER, weapon.name);
+        assert.equal(pattern.style, weapon.suppressed ? SUPPRESSED_TRACER : TRACER, weapon.name);
         assert.equal(pattern.aim, 'muzzle');
         assert.equal(pattern.trail, undefined);
       }

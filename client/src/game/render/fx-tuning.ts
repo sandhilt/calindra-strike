@@ -1,5 +1,8 @@
 import type { Quality } from './quality.ts';
 
+export const BURST_ROUND_GAP_MS = 60;
+export const SUPPRESSED_FLASH_SCALE = 0.45;
+
 /** Same pull the existing sparks and gibs use, so every particle falls alike. */
 export const GRAVITY_UNITS_PER_S2 = 800;
 
@@ -210,7 +213,9 @@ export const SNIPER_VAPOR: ProjectileStyle = {
   ...SNIPER_ROUND, lengthUnits: 640, headLagUnits: SNIPER_ROUND.lengthUnits, widthScale: 4, color: '#c3d9ee', opacity: 0.21,
 };
 
-export const PROJECTILE_STYLES = [TRACER, BUCKSHOT, BELT_TRACER, BELT_ROUND, SNIPER_ROUND, SNIPER_VAPOR];
+export const SUPPRESSED_TRACER: ProjectileStyle = { ...TRACER, opacity: 0.3 };
+
+export const PROJECTILE_STYLES = [TRACER, SUPPRESSED_TRACER, BUCKSHOT, BELT_TRACER, BELT_ROUND, SNIPER_ROUND, SNIPER_VAPOR];
 
 export interface ProjectilePattern {
   pelletsPerShot: number;

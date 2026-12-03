@@ -1,8 +1,8 @@
-import { WEAPON, weaponDef, type WeaponId } from '@calindra-strike/shared';
+import { WEAPON, WEAPONS, shotGain, weaponDef, type WeaponId } from '@calindra-strike/shared';
 import { TRACER_EVERY } from './belt-anim.ts';
 import {
   BELT_ROUND, BELT_TRACER, BUCKSHOT, CASING_BRASS, CASING_SHELL, SINGLE_TRACER,
-  SNIPER_ROUND, SNIPER_VAPOR, type ProjectileRule,
+  SNIPER_ROUND, SNIPER_VAPOR, SUPPRESSED_FLASH_SCALE, SUPPRESSED_TRACER, type ProjectileRule,
 } from './fx-tuning.ts';
 import type { KickFeel } from './kick-anim.ts';
 import type { GunPlacement } from './weapon-placement.ts';
@@ -204,7 +204,7 @@ const SNIPER_PRESENTATION = {
   exchangeFraming: LONG_GUN_EXCHANGE,
 } satisfies Partial<RenderSpec>;
 
-const RENDER_SPECS: Readonly<Record<WeaponId, RenderSpec>> = {
+const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.HAMMER]: {
     family: 'melee',
     muzzle: [0, 16, -3.5],
@@ -426,9 +426,9 @@ const RENDER_SPECS: Readonly<Record<WeaponId, RenderSpec>> = {
   [WEAPON.HEL]: {
     ...SMG_PRESENTATION,
     muzzle: [0, 1.8, -22.5],
+    smoke: { heatPerShot: 0.24, sizeScale: 1.2 },
     casing: casing(CASING_BRASS.variant, 1, [1.5, 2.6, -2]),
-    smoke: null,
-    voice: { noiseFreq: 1250, noiseQ: 0.7, decay: 0.055, thump: 130, thumpDecay: 0.035, tail: 0.12, gain: 0.32, crack: 1800 },
+    voice: { noiseFreq: 2050, noiseQ: 0.8, decay: 0.09, thump: 130, thumpDecay: 0.055, tail: 0.23, gain: 0.65, crack: 2700 },
     geometry: {
       receiver: [2.8, 4.3, 10, 1.5, -3],
       barrel: [2.65, 2.65, 14, 1.8, -15.4],
@@ -437,7 +437,6 @@ const RENDER_SPECS: Readonly<Record<WeaponId, RenderSpec>> = {
     },
     kick: jolt(0.48),
     supportGrip: [-0.7, -1.6, -7.5],
-    flashSize: 4,
   },
   [WEAPON.VALQUIRIA]: {
     ...SMG_PRESENTATION,
@@ -630,6 +629,18 @@ const RENDER_SPECS: Readonly<Record<WeaponId, RenderSpec>> = {
     magazineGrip: [-0.95, -4.3, 0.8],
   },
 };
+
+for (const def of Object.values(WEAPONS)) {
+  if (!def.suppressed) continue;
+  const spec = RENDER_SPECS[def.id];
+  RENDER_SPECS[def.id] = {
+    ...spec,
+    smoke: null,
+    voice: spec.voice && { ...spec.voice, gain: spec.voice.gain * shotGain(def) },
+    tracer: { standard: { ...SINGLE_TRACER, style: SUPPRESSED_TRACER } },
+    flashSize: (spec.flashSize ?? 14) * SUPPRESSED_FLASH_SCALE,
+  };
+}
 
 export function renderSpec(id: WeaponId): RenderSpec {
   const spec = RENDER_SPECS[id];

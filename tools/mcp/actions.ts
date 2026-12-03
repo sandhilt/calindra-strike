@@ -62,6 +62,8 @@ export class ActionOverlay {
   /** Where the agent holds the crosshair, in radians; replaces the view the brain wanted until cleared. */
   aim: { yaw: number; pitch: number } | null = null;
   private fireTicks = 0;
+  /** Burst triggers need an up command between pulls, including after the pilot was firing. */
+  private attackSent = false;
   /** Commands since the trigger last tapped on a jammed gun: a tap needs JAM_RAP_MIN_TICKS of them, so each one is fresh. */
   private jamGap = 0;
   /** The pending trigger hold is the melee alt attack: the right button, and only on a weapon that has one. */
@@ -155,6 +157,7 @@ export class ActionOverlay {
     this.walk = false;
     this.aim = null;
     this.fireTicks = 0;
+    this.attackSent = false;
     this.jamGap = 0;
     this.heavy = false;
     this.reloadPending = false;
@@ -230,6 +233,7 @@ export class ActionOverlay {
       buttons = this.heavy ? (buttons & ~BTN.ATTACK) | BTN.ATTACK2 : buttons | BTN.ATTACK;
       this.fireTicks--;
       if (!this.heavy && self.jam[self.weapon] > 0) buttons = this.rapPress(buttons);
+      else if (!this.heavy && weaponDef(self.weapon).burst && this.attackSent) buttons &= ~BTN.ATTACK;
     }
     if (!(self && self.jam[self.weapon] > 0)) this.jamGap = 0;
     if (this.use && self && self.health > 0 && !self.dropping) {
@@ -244,6 +248,7 @@ export class ActionOverlay {
       this.usePressed = false;
     }
     this.useSent = (buttons & BTN.USE) !== 0;
+    this.attackSent = (buttons & BTN.ATTACK) !== 0;
     return this.aim ? { ...cmd, buttons, weapon, yaw: this.aim.yaw, pitch: this.aim.pitch } : { ...cmd, buttons, weapon };
   }
 

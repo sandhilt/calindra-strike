@@ -146,7 +146,6 @@ export class Effects {
     for (let i = 0; i < 16; i++) {
       const s = new THREE.Sprite(fmat);
       s.visible = false;
-      s.scale.set(16, 16, 1);
       scene.add(s);
       this.flashes.push({ s, t: 0 });
     }
@@ -217,9 +216,10 @@ export class Effects {
     return true;
   }
 
-  muzzleFlash(pos: THREE.Vector3): void {
+  muzzleFlash(pos: THREE.Vector3, scale = 1): void {
     const f = this.flashes.find((x) => x.t <= 0) ?? this.flashes[0];
     f.s.position.copy(pos);
+    f.s.scale.set(16 * scale, 16 * scale, 1);
     f.s.material.rotation = Math.random() * 3;
     f.s.visible = true;
     f.t = 0.05;

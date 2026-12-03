@@ -3,6 +3,7 @@ import {
   hasPlayerPoints, isTeamMode,
   CollisionWorld,
   HEARING_REF_UNITS,
+  shotGain,
   anglesToward,
   dirFromAngles,
   eyeHeight,
@@ -363,7 +364,7 @@ export class GameSession {
     const weapon = weaponDef(self.weapon);
     const by = this.names.get(v.id);
     const eye = { x: self.x, y: self.y + eyeHeight(self), z: self.z };
-    const sounds: ViewSound[] = Array.from({ length: rounds }, () => ({ kind: 'shot', pos: [eye.x, eye.y, eye.z], ref: HEARING_REF_UNITS.shot, weapon: weapon.name, by, own: true }));
+    const sounds: ViewSound[] = Array.from({ length: rounds }, () => ({ kind: 'shot', pos: [eye.x, eye.y, eye.z], ref: HEARING_REF_UNITS.shot, weapon: weapon.name, gain: shotGain(weapon), by, own: true }));
     const dir = dirFromAngles(self.yaw, self.pitch);
     const hit = this.state.world.trace(eye.x, eye.y, eye.z, dir.x, dir.y, dir.z, weapon.range);
     if (hit) sounds.push({ kind: 'impact', pos: [eye.x + dir.x * hit.t, eye.y + dir.y * hit.t, eye.z + dir.z * hit.t], ref: HEARING_REF_UNITS.impact, material: hit.mat, surface: surfaceOf(hit.mat), by });
@@ -376,7 +377,7 @@ export class GameSession {
     const weapon = weaponDef(shot.w);
     const by = this.names.get(shot.id);
     const [ox, oy, oz] = shot.o;
-    const sounds: ViewSound[] = [{ kind: 'shot', pos: shot.o, ref: weaponSlot(weapon) === 3 ? HEARING_REF_UNITS.hammer : HEARING_REF_UNITS.shot, weapon: weapon.name, by, own: shot.id === v.id }];
+    const sounds: ViewSound[] = [{ kind: 'shot', pos: shot.o, ref: weaponSlot(weapon) === 3 ? HEARING_REF_UNITS.hammer : HEARING_REF_UNITS.shot, weapon: weapon.name, gain: shotGain(weapon), by, own: shot.id === v.id }];
     if (weaponSlot(weapon) === 3) return sounds;
     for (let i = 0; i < shot.e.length && sounds.length <= MAX_IMPACTS_PER_SHOT; i += 3) {
       const length = Math.hypot(shot.e[i] - ox, shot.e[i + 1] - oy, shot.e[i + 2] - oz);

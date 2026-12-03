@@ -82,6 +82,8 @@ export interface WeaponDef {
   armorPen: number; // CS "armor ratio": share of damage that goes through armor
   fireTicks: number;
   auto: boolean;
+  burst?: number; // rounds resolved per trigger pull
+  suppressed?: true;
   mag: number;
   reserve: number;
   /** Ticks to reload from an empty magazine. Derived from `reloadTiming`, never set by hand. */
@@ -427,8 +429,9 @@ export const WEAPONS: readonly WeaponDef[] = [
     rangeMod: 0.75,
     range: 4096,
     armorPen: 0.475,
-    fireTicks: 9,
+    fireTicks: 21,
     auto: false,
+    burst: 3,
     mag: 20,
     reserve: 120,
     deployTicks: 40,
@@ -617,6 +620,7 @@ export const WEAPONS: readonly WeaponDef[] = [
     price: 1250,
     killReward: 300,
     loadout: true,
+    suppressed: true,
     damage: 20,
     pellets: 1,
     headMult: 4,
@@ -729,6 +733,7 @@ export const WEAPONS: readonly WeaponDef[] = [
     price: 3100,
     killReward: 300,
     loadout: true,
+    suppressed: true,
     damage: 32,
     pellets: 1,
     headMult: 4,
@@ -791,8 +796,9 @@ export const WEAPONS: readonly WeaponDef[] = [
     rangeMod: 0.96,
     range: 8192,
     armorPen: 0.7,
-    fireTicks: 5,
-    auto: true,
+    fireTicks: 24,
+    auto: false,
+    burst: 3,
     mag: 25,
     reserve: 90,
     deployTicks: 45,

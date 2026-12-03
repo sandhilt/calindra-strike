@@ -85,7 +85,7 @@ test('every weapon supplies render tuning and the parts required by its family',
     }
     assert.ok(rig.ejectionPort && rig.bolt);
     assert.ok(spec.casing);
-    if (def.id === WEAPON.HEL) assert.equal(spec.smoke, null);
+    if (def.suppressed) assert.equal(spec.smoke, null);
     else assert.ok(spec.smoke);
     if (family === 'shotgun') assert.ok(rig.shell);
     else assert.ok(rig.magazine);

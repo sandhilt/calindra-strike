@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { renderSpec } from '../game/render/weapon-render-spec.ts';
+import { ShotFx } from '../game/render/shot-fx.ts';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PLAYER_COLORS, STANCE, WEAPONS, jams, reloadCursor, weaponDef, type WeaponId } from '@calindra-strike/shared';
 import { QUALITY, QUALITY_OPTIONS, renderPixelRatio, type Quality } from '../game/render/quality.ts';
@@ -83,6 +84,11 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   const reload: ReloadScrub = { elapsed: -1, playing: false, speed: 1, loop: true };
   const carry = { ticks: 0 };
   let holdFire = false;
+  const shotFx = new ShotFx();
+  function previewShot(now: number): void {
+    const def = weaponDef(weapon);
+    shotFx.play(def, (def.burst ?? 1) * def.pellets * 3, now, () => view.fire(false, def.id));
+  }
   let walking = false;
   let running = false;
   let aiming = request?.aim ?? false;
@@ -95,6 +101,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   const rap = { elapsed: -1 };
 
   const select = (id: WeaponId) => {
+    shotFx.clear();
     weapon = id;
     view.setWeapon(id, skin);
     placement = copyOf(placementFor(id));
@@ -156,7 +163,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     return group(
       'ações',
       buttonRow(
-        h('button', { class: 'btn btn-primary', type: 'button', text: 'atirar', onclick: () => view.fire(false) }),
+        h('button', { class: 'btn btn-primary', type: 'button', text: 'atirar', onclick: () => previewShot(performance.now()) }),
         h('button', { class: 'btn', type: 'button', text: 'recarregar', disabled: total === 0, onclick: () => startReload(reload) }),
         h('button', { class: 'btn', type: 'button', text: reload.playing ? 'pausar' : 'continuar', onclick: (e: Event) => {
           reload.playing = !reload.playing && reload.elapsed >= 0;
@@ -257,6 +264,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   root.replaceChildren(stage);
 
   function enterScenario() {
+    shotFx.clear();
     scopeHost.className = 'scope';
     scenario = createScenarioExplorer(renderer, quality, settings, getScenarioGun, (locked) => {
       panel.hidden = locked;
@@ -334,7 +342,8 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     const total = reloadTotal(def, shells);
     stepReload(reload, dt, total);
     rap.elapsed = stepRap(rap.elapsed, dt);
-    if (holdFire && def.fireTicks > 0) for (let i = autoFireShots(carry, dt, def.fireTicks); i > 0; i--) view.fire(false);
+    shotFx.update(now);
+    if (holdFire && def.fireTicks > 0) for (let i = autoFireShots(carry, dt, def.fireTicks); i > 0; i--) previewShot(now);
     aimT = stepBlend(aimT, previewAim(def, aiming && !running, aimT).aiming, dt, ADS_BLEND_SECONDS);
     const aim = previewAim(def, aiming && !running, aimT);
     scopeHost.className = `scope${aim.overlay === 'none' ? '' : ' on'}`;

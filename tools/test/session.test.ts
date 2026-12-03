@@ -1748,3 +1748,19 @@ test('MCP advertises table keys for joining, loadout and purchases', () => {
   }
   assert.deepEqual(toolDefinitions.find((tool) => tool.name === 'buy')?.properties.weapon, { type: 'string', enum: buyKeys });
 });
+
+test('suppressed shots use the same hearing curve at reduced gain', async () => {
+  const ctx = await playing(WEAPON.RIFLE);
+  ctx.socket.message(shotEvent({ w: WEAPON.HEL, o: [0, 40, -100] }));
+  ctx.socket.message(shotEvent({ w: WEAPON.HEIMDALL, o: [0, 40, -100] }));
+  ctx.socket.message(shotEvent({ w: WEAPON.HEL, o: [0, 40, -1500] }));
+  ctx.socket.message(shotEvent({ w: WEAPON.RIFLE, o: [0, 40, -1500] }));
+  const heard = JSON.parse(JSON.stringify(ctx.session.getState())).sounds;
+  assert.deepEqual(heard.map(({ weapon, intensity }: { weapon: string; intensity: number }) => [weapon, intensity]), [
+    [weaponDef(WEAPON.HEL).name, 0.35],
+    [weaponDef(WEAPON.HEIMDALL).name, 0.35],
+    [weaponDef(WEAPON.RIFLE).name, 0.16],
+  ]);
+  assert.ok(heard.every((sound: object) => !('gain' in sound)));
+  ctx.session.close();
+});

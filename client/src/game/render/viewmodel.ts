@@ -437,7 +437,8 @@ export class ViewModel {
     return true;
   }
 
-  fire(heavy: boolean): void {
+  fire(heavy: boolean, expected = this.weaponId): void {
+    if (expected !== this.weaponId) return;
     this.fireRecovery = SPRINT_FIRE_RECOVERY_SECONDS;
     if (this.model?.family === 'melee') {
       this.swing.start(heavy);

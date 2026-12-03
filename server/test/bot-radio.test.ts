@@ -9,9 +9,11 @@ import {
   MAX_HEALTH,
   TICK_MS,
   WEAPON,
+  absorbArmor,
   createPlayerState,
   getMaps,
   radioLineAt,
+  weaponDef,
   type GameMode,
   type ServerMsg,
 } from '@calindra-strike/shared';
@@ -37,11 +39,11 @@ function setup(mode: GameMode, humans: number) {
   const bots = [...game.players.values()].filter((p) => p.brain);
   const internals = game as unknown as {
     kill(victim: ServerPlayer, killer: ServerPlayer, weapon: number, head: boolean): void;
-    damage(victim: ServerPlayer, attacker: ServerPlayer, dmg: number, head: boolean, zone: number, weapon: number): void;
+    damage(victim: ServerPlayer, attacker: ServerPlayer, hit: ReturnType<typeof absorbArmor>, head: boolean, zone: number, weapon: number): void;
     emit(ev: unknown): void;
   };
   const kill = (victim: ServerPlayer, killer: ServerPlayer) => internals.kill(victim, killer, WEAPON.RIFLE, false);
-  const damage = (victim: ServerPlayer, attacker: ServerPlayer, dmg: number) => internals.damage(victim, attacker, dmg, false, 0, WEAPON.RIFLE);
+  const damage = (victim: ServerPlayer, attacker: ServerPlayer, dmg: number) => internals.damage(victim, attacker, absorbArmor(dmg, victim.state.armor, weaponDef(WEAPON.RIFLE).armorPen), false, 0, WEAPON.RIFLE);
   const advance = (ms: number) => {
     game.tick += ticksFor(ms);
   };

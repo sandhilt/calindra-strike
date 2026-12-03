@@ -433,7 +433,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     voice: { noiseFreq: 2050, noiseQ: 0.8, decay: 0.09, thump: 130, thumpDecay: 0.055, tail: 0.23, gain: 0.65, crack: 2700 },
     geometry: {
       receiver: [2.8, 4.3, 10, 1.5, -3],
-      barrel: [2.65, 2.65, 14, 1.8, -15.4],
+      barrel: [2.65, 2.65, 14.8, 1.8, -15],
       stock: { kind: 'fixed', shape: [2.8, 2.6, 2, 1.1, 3], finish: 'poly' },
       magazine: { kind: 'straight', shape: [1.7, 8.8, 2.3, -4.55, 0.55, -0.26] },
     },
@@ -450,7 +450,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       receiver: [3.8, 4.9, 16, 1.2, -4.8],
       barrel: [1.35, 1.35, 9, 1.7, -17],
       stock: { finish: 'poly', frame: [[1.45, 0.9, 10.5, 2.5, 8.1], [1.45, 0.85, 10.5, -0.05, 8.1], [1.9, 3.6, 0.95, 1.2, 13.1]] },
-      magazine: { kind: 'straight', shape: [2.2, 8.3, 3.2, -4.35, -6, 0.02] },
+      magazine: { kind: 'straight', shape: [2.2, 9, 3.2, -4.35, -6, 0.02] },
     },
     kick: jolt(0.92),
     supportGrip: [-0.65, -1.8, -12],
@@ -517,7 +517,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     geometry: {
       receiver: [3.4, 4.6, 16, 1.45, -4.5],
       barrel: [1.18, 1.18, 9, 1.9, -27.5],
-      stock: { kind: 'skeleton', shape: [0.95, 2.6, 11.8, 0.7, 9.5], finish: 'steel' },
+      stock: { kind: 'skeleton', shape: [0.95, 2.6, 12.4, 0.7, 9.2], finish: 'steel' },
       furniture: 'poly', handguard: [3.65, 3.1, 11.7, 1.1, -17.5], optic: 'iron',
       magazine: { kind: 'curved', y: -0.65, z: -8.3, pitch: 0.26, curve: 1.15 },
     },
@@ -550,7 +550,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     voice: { noiseFreq: 1710, noiseQ: 0.72, decay: 0.12, thump: 105, thumpDecay: 0.085, tail: 0.37, gain: 0.73, crack: 2900 },
     geometry: {
       receiver: [3.6, 4.9, 21, 1.3, -0.5],
-      barrel: [1.18, 1.18, 13, 1.95, -24.5],
+      barrel: [1.18, 1.18, 14, 1.95, -24],
       stock: { kind: 'fixed', shape: [3.5, 5.1, 6.4, 0.25, 11.8], finish: 'poly' },
       furniture: 'poly', handguard: [3.35, 3.4, 8, 1.3, -13.6], optic: { kind: 'scope', shape: [1.1, 8, 6.9, -5] },
       foregrip: [1.85, 4.2, 2.1, -1.65, -14.7],
@@ -587,7 +587,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     reload: EXCHANGE.sniper,
     geometry: {
       receiver: [2.65, 3.8, 15, 1.35, -3.7],
-      barrel: [1.05, 1.05, 21, 1.7, -23],
+      barrel: [1.05, 1.05, 23, 1.7, -22],
       stock: { kind: 'fixed', shape: [2.8, 3.6, 12.5, 0.25, 9.6], finish: 'wood', pitch: 0.08 },
       optic: [1.2, 11, 5.7, -3.8],
       magazine: [2, 3.4, 3.5, -1.8, -5.75, 0],

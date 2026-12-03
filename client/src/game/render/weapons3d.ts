@@ -435,9 +435,10 @@ export function buildWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin = 'sta
       const boltHandle = part(g, 0, 0, 0);
       bx(boltHandle, 2.6, 0.8, 0.8, mats.steel, 2, 2.6, 1.5);
       bx(boltHandle, 1.1, 1.1, 1.1, mats.steel, 3.4, 2.6, 1.5);
-      const awpMag = part(g, 0, -1.7, -6);
-      bx(awpMag, 2.2, 3.4, 4.6, mats.gun2, 0, 0, 0);
-      bx(awpMag, 2.3, 0.5, 4.7, mats.lime, 0, -1.8, 0);
+      // A box magazine big enough to read from the front while it is swapped (look only).
+      const awpMag = part(g, 0, -3.6, -6);
+      bx(awpMag, 2.4, 6.6, 4.6, mats.gun2, 0, 0, 0);
+      bx(awpMag, 2.5, 0.5, 4.7, mats.lime, 0, -3.4, 0);
       // A rifle cartridge lies along z like the shotgun's shell: a long brass case with a tapered neck and a bright rim.
       const casing = part(g, 2.2, 2.4, 1);
       cyl(casing, 0.85, 4.4, mats.brass, 0, 0, 0);

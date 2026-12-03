@@ -35,13 +35,11 @@ const PISTOL_KICK = { riseUnits: 0.85, backUnits: 3.6, pitchRad: 0.26 };
 /** Guns reloaded at a cover and a belt need less roll and dip than a magazine gun, or the action leaves the frame. */
 const RELOAD_FRAMING: Partial<Record<WeaponId, { roll: number; dip: number }>> = {
   [WEAPON.LMG]: { roll: 0.7, dip: 0.35 },
-  // The AWP is lifted by its exchange framing instead of lowered, so the fresh magazine and the hands stay in frame.
-  [WEAPON.SNIPER]: { roll: 1, dip: 0 },
 };
 const EXCHANGE_FRAMING = {
   [WEAPON.PISTOL]: { left: 2.2, up: 3.5, yaw: 0.95, roll: -0.2 },
   [WEAPON.RIFLE]: { left: 0.5, up: 3, yaw: 0.5, roll: 0.3 },
-  [WEAPON.SNIPER]: { left: 4.5, up: 6, yaw: 0.5, roll: 0.3 },
+  [WEAPON.SNIPER]: { left: 0.5, up: 3, yaw: 0.5, roll: 0.3 },
 };
 const MAGAZINE_GRIP = {
   [WEAPON.PISTOL]: new THREE.Vector3(1.25, -3.9, 2.2),

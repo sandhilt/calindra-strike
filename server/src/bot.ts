@@ -1,6 +1,6 @@
 import {
   carrapetaEnemies, isEliminationMode, isTeamMode, type CarrapetaState,
-  BOMB_SITE_RADIUS_UNITS,
+  PLANT_HOLD_MARGIN_UNITS, inSiteReach,
   BTN,
   DEFUSE_RADIUS_UNITS,
   type BombPlaces,
@@ -104,9 +104,7 @@ export function pickCtfGoal(self: BotAgent, env: BotEnv): FlagBase | null {
 }
 
 /** Where a bot stands to hold USE, as a margin inside the radius that actually counts on the server. */
-const PLANT_HOLD_RADIUS_UNITS = BOMB_SITE_RADIUS_UNITS - 60;
 const DEFUSE_HOLD_RADIUS_UNITS = DEFUSE_RADIUS_UNITS - 4;
-const HOLD_MAX_HEIGHT_UNITS = 40;
 const APPROACH_RADIUS_UNITS = 140; // nav nodes can end short of an off-grid goal, walk the rest straight
 
 export interface BombGoal extends FlagBase {
@@ -131,7 +129,7 @@ export function pickBombGoal(self: BotAgent, env: BotEnv): BombGoal | null {
   if (bomb.kind === 'home') return { ...places.home, holdRadiusUnits: null };
   if (bomb.kind === 'dropped') return { x: bomb.x, y: bomb.y, z: bomb.z, holdRadiusUnits: null };
   if (bomb.kind === 'planted') return { ...guardPatrolPoint(bomb, self, env.tick), holdRadiusUnits: null };
-  if (bomb.carrier === self.id) return { ...places.site, holdRadiusUnits: PLANT_HOLD_RADIUS_UNITS };
+  if (bomb.carrier === self.id) return { ...places.site, holdRadiusUnits: places.siteRadius - PLANT_HOLD_MARGIN_UNITS };
   const carrier = [...env.players].find(p => p.id === bomb.carrier);
   const anchor = carrier?.state ?? places.site;
   if (bomb.kind === 'planting') return { ...guardPatrolPoint(anchor, self, env.tick), holdRadiusUnits: null };
@@ -261,7 +259,7 @@ function holdsPosition(self: BotAgent, goal: BombGoal | null, bombKind: BombStat
   if (!goal || goal.holdRadiusUnits === null) return false;
   const s = self.state;
   if (bombKind === 'planted') return inBombReach(s, goal, DEFUSE_HOLD_RADIUS_UNITS);
-  return Math.hypot(goal.x - s.x, goal.z - s.z) <= goal.holdRadiusUnits && Math.abs(goal.y - s.y) <= HOLD_MAX_HEIGHT_UNITS;
+  return inSiteReach(goal, goal.holdRadiusUnits, s);
 }
 
 export type CtfRole = 'carrier' | 'attacker' | 'defender';

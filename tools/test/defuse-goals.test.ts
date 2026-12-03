@@ -5,7 +5,7 @@ import { checkProgress, patrolPoint } from '../drive-goals.ts';
 
 const home = { x: 0, y: 0, z: 0 };
 const site = { x: 700, y: 0, z: 0 };
-const places = { home, site, attackers: 0 };
+const places = { home, site, siteRadius: 136, attackers: 0 };
 const attacker = { ...home, id: 1, team: 0, dropping: false, alive: true };
 const escort = { ...attacker, id: 2 };
 const defender = { ...site, id: 3, team: 1, dropping: false, alive: true };
@@ -30,7 +30,7 @@ test('attackers fetch the bomb, escort its carrier, and guard it after planting'
   assert.deepEqual(pickDefuseGoal(bomb(0), places, attacker, players, 0), { role: 'fetch', point: home });
   assert.deepEqual(pickDefuseGoal(bomb(3), places, attacker, players, 0), { role: 'fetch', point: bomb(3) });
   for (const state of [1, 2]) {
-    assert.deepEqual(pickDefuseGoal(bomb(state, 1), places, attacker, players, 0), { role: 'plant', point: site });
+    assert.deepEqual(pickDefuseGoal(bomb(state, 1), places, attacker, players, 0), { role: 'plant', point: site, holdRadiusUnits: 124 });
   }
   assert.deepEqual(pickDefuseGoal(bomb(1, 1), places, escort, players, 0), { role: 'escort', point: bomb(1, 1), settle: 150 });
   assert.deepEqual(pickDefuseGoal(bomb(2, 1), places, escort, players, 0), {
@@ -65,6 +65,8 @@ test('use is allowed within reach and interrupted by a close enemy', () => {
   const plant = pickDefuseGoal(bomb(2, 1), places, attacker, players, 0);
   assert.equal(canHoldUse({ ...attacker, ...site }, plant, false), true);
   assert.equal(canHoldUse({ ...attacker, ...site }, plant, true), false);
+  assert.equal(canHoldUse({ ...attacker, ...site, z: 124 }, plant, false), true);
+  assert.equal(canHoldUse({ ...attacker, ...site, z: 125 }, plant, false), false);
 });
 
 test('recover after 1.5 seconds of little movement and reset on progress', () => {

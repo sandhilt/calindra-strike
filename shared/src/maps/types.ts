@@ -181,6 +181,8 @@ export interface MapDef {
   /** CTF backpack bases by team, authored at their walking surface; flagBases stays the ground spot for the rest. */
   ctfBases?: readonly [BombPoint, BombPoint];
   defuseSite?: BombPoint;
+  /** Horizontal plant radius in world units. Defaults to the standard site radius. */
+  defuseSiteRadius?: number;
   flagBases: readonly [{ x: number; z: number }, { x: number; z: number }];
   dropHeight: number;
   airdropPoints: { x: number; z: number }[];

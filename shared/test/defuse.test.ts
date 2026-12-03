@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { stepBomb, bombPlaces, defuseBases, practiceRound, bombSpawnScore, otherVariant, blackFridayDue, blackFridayMarked, startBlackFriday, bombStandBox, standExit, inBombReach, dropBomb, applyCmd, createPlayerState, CollisionWorld, getMaps, BTN, type BombActor, type BombPlaces, type BombState, NO_JAMS } from '../src/index.ts';
+import { BOMB_SITE_HEIGHT_UNITS, BOMB_SITE_RADIUS_UNITS, inSiteReach, stepBomb, bombPlaces, defuseBases, practiceRound, bombSpawnScore, otherVariant, blackFridayDue, blackFridayMarked, startBlackFriday, bombStandBox, standExit, inBombReach, dropBomb, applyCmd, createPlayerState, CollisionWorld, getMaps, BTN, type BombActor, type BombPlaces, type BombState, NO_JAMS } from '../src/index.ts';
 import { BLACK_FRIDAY_FUSE_TICKS, BOMB_SPAWN_KEEPOUT_UNITS, BLACK_FRIDAY_GUARANTEE_ROUND, BOMB_CRATE_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_DESK_SIZE_UNITS, BOMB_DROPPED_TICKS, CTF_PICKUP_RADIUS_UNITS, DEFUSE_RADIUS_UNITS, DEFUSE_TICKS, FUSE_TICKS, PLANT_TICKS, PLAYER_RADIUS, STAND_HEIGHT } from '../src/constants.ts';
 
 it('uses authored defuse heights and resolves both flag bases on maps without them', () => {
@@ -12,7 +12,7 @@ it('uses authored defuse heights and resolves both flag bases on maps without th
   ]);
 });
 
-const places: BombPlaces = { home: { x: 0, y: 0, z: -1000 }, site: { x: 0, y: 0, z: 1000 }, attackers: 0 };
+const places: BombPlaces = { home: { x: 0, y: 0, z: -1000 }, site: { x: 0, y: 0, z: 1000 }, siteRadius: BOMB_SITE_RADIUS_UNITS, attackers: 0 };
 const actor = (team: number, at: { x: number; y: number; z: number }, extra: Partial<BombActor> = {}): BombActor =>
   ({ id: team === 0 ? 7 : 9, team, alive: true, dropping: false, using: false, ...at, ...extra });
 const home: BombState = { kind: 'home' };
@@ -332,11 +332,28 @@ it('resolves a fixed plant site for either side and falls back to the opposing b
   const bases = [{ x: -10, y: 384, z: -20 }, { x: 10, y: 384, z: 20 }] as const;
   const centre = { x: 0, y: 0, z: 0 };
   for (const attackers of [0, 1] as const) {
-    assert.deepEqual(bombPlaces({ defuseSite: centre }, bases, attackers), {
-      home: bases[attackers], site: centre, attackers,
+    assert.deepEqual(bombPlaces({ defuseSite: centre, defuseSiteRadius: 136 }, bases, attackers), {
+      home: bases[attackers], site: centre, siteRadius: 136, attackers,
     });
     assert.deepEqual(bombPlaces({}, bases, attackers), {
-      home: bases[attackers], site: bases[1 - attackers], attackers,
+      home: bases[attackers], site: bases[1 - attackers], siteRadius: BOMB_SITE_RADIUS_UNITS, attackers,
     });
+  }
+});
+
+it('uses independent inclusive horizontal and vertical limits when planting', () => {
+  const { site, siteRadius } = places;
+  for (const [dx, dy, accepted] of [
+    [siteRadius, BOMB_SITE_HEIGHT_UNITS, true],
+    [siteRadius + 1, 0, false],
+    [0, BOMB_SITE_HEIGHT_UNITS + 1, false],
+    [0, -BOMB_SITE_HEIGHT_UNITS, true],
+    [0, -BOMB_SITE_HEIGHT_UNITS - 1, false],
+  ] as const) {
+    const feet = { ...site, x: site.x + dx, y: site.y + dy };
+    assert.equal(inSiteReach(site, siteRadius, feet), accepted);
+    const carrier = { ...feet, id: 1, team: 0, alive: true, dropping: false, using: true };
+    const result = stepBomb({ kind: 'carried', carrier: 1 }, places, [carrier], 0, { variant: 0, blackFriday: false });
+    assert.equal(result.bomb.kind, accepted ? 'planting' : 'carried');
   }
 });

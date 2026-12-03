@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOMB_DESK_SIZE_UNITS, PLAYER_RADIUS, DEFUSE_TICKS, TICK_RATE, BOMB_SITE_RADIUS_UNITS, bombPlaces, defuseBases, inBombReach, CollisionWorld, createPlayerState, getMaps, BTN, WEAPON, FUSE_TICKS, type BombState, type ServerMsg } from '@calindra-strike/shared';
+import { BOMB_DESK_SIZE_UNITS, PLAYER_RADIUS, DEFUSE_TICKS, TICK_RATE, BOMB_SITE_RADIUS_UNITS, bombPlaces, defuseBases, inSiteReach, PLANT_HOLD_MARGIN_UNITS, CollisionWorld, createPlayerState, getMaps, BTN, WEAPON, FUSE_TICKS, type BombState, type ServerMsg } from '@calindra-strike/shared';
 import { BotBrain, guardPatrolPoint, pickBombGoal, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 import { Game } from '../src/game.ts';
@@ -9,7 +9,7 @@ const map = getMaps()[0];
 const world = new CollisionWorld(map);
 const nav = new NavGrid(world, map);
 const bases = map.flagBases.map((b) => ({ ...b, y: 0 }));
-const places = { home: bases[0], site: bases[1], attackers: 0 };
+const places = { home: bases[0], site: bases[1], siteRadius: BOMB_SITE_RADIUS_UNITS, attackers: 0 };
 const agent = (id: number, team: number): BotAgent => ({ id, team, alive: true, state: createPlayerState() });
 function setup(bomb: BombState) {
   const carrier = agent(2, 0);
@@ -24,7 +24,7 @@ it('attackers fetch the bomb, the carrier heads for the site, escorts follow, de
   assert.deepEqual(pickBombGoal(escort, env), { ...bases[0], holdRadiusUnits: null });
   assert.deepEqual(pickBombGoal(defender, env), { ...guardPatrolPoint(bases[1], defender, env.tick), holdRadiusUnits: null });
   env.bomb = { kind: 'carried', carrier: carrier.id };
-  assert.ok(pickBombGoal(carrier, env)?.holdRadiusUnits);
+  assert.equal(pickBombGoal(carrier, env)?.holdRadiusUnits, places.siteRadius - PLANT_HOLD_MARGIN_UNITS);
   assert.partialDeepStrictEqual(pickBombGoal(carrier, env), bases[1]);
   assert.partialDeepStrictEqual(pickBombGoal(escort, env), { x: carrier.state.x, y: carrier.state.y, z: carrier.state.z, holdRadiusUnits: null });
   env.bomb = { kind: 'dropped', x: 12, y: 0, z: 34, returnAtTick: 100 };
@@ -128,7 +128,7 @@ for (const map of getMaps()) {
     attacker.respawnAt = Infinity;
     const bases = defuseBases(map, (x, z) => game.world.groundBelow(x, map.dropHeight, z, PLAYER_RADIUS));
     const { site } = bombPlaces(map, bases, attacker.team);
-    const at = map.defuseSite ? { ...site, z: 96 } : site;
+    const at = map.defuseSite ? { ...site, z: 112 } : site;
     (game as unknown as { bomb: BombState }).bomb = { kind: 'planted', ...at, explodeAtTick: game.tick + FUSE_TICKS * 6, variant: 1, defuse: null };
     let ticks = 0;
     while (ticks < BUDGET_TICKS && !events.includes('defused')) { game.update(); ticks++; }
@@ -152,12 +152,11 @@ function playShopping(seed: number, t: { diagnostic(message: string): void }): {
   const round = game as unknown as { attackers: number; bomb: BombState };
   for (let tick = 0; tick < SHOPPING_BUDGET_TICKS; tick++) {
     const previous = events.length;
-    const site = bombPlaces(game.map, bases, round.attackers).site;
+    const { site, siteRadius } = bombPlaces(game.map, bases, round.attackers);
     game.update();
     if (events.slice(previous).includes('plant')) {
       assert.equal(round.bomb.kind, 'planted');
-      assert.ok(round.bomb.y <= 36, 'the desk is in the basin or on its rim');
-      assert.ok(inBombReach(round.bomb, site, BOMB_SITE_RADIUS_UNITS));
+      assert.ok(inSiteReach(site, siteRadius, round.bomb), 'the desk is inside the basin disc');
       plants++;
     }
     for (const bot of game.players.values()) {

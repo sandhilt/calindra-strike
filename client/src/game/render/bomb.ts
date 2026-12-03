@@ -1,4 +1,4 @@
-import { BOMB_SITE_RADIUS_UNITS, BOMB_STAND_SIZE, PLAYER_RADIUS, type BombPoint } from '@calindra-strike/shared';
+import { BOMB_STAND_SIZE, PLAYER_RADIUS, type BombPlaces, type BombPoint } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { defuseProgress, fuseUrgency, plantProgress, secondsLeft, type BombView } from '../bomb.ts';
 import { TEX } from './textures.ts';
@@ -157,6 +157,12 @@ interface ScreenSurface {
 
 export interface CarrierPose { x: number; y: number; z: number; yaw: number; firstPerson?: boolean }
 
+export function siteRingGeometry(radius: number): THREE.RingGeometry {
+  return new THREE.RingGeometry(Math.max(0, radius - SITE_RING_WIDTH_UNITS), radius, 64)
+    .rotateX(-Math.PI / 2)
+    .translate(0, SITE_RING_LIFT_UNITS, 0);
+}
+
 /** The bug: a laptop whose screen is a canvas texture, the desk or crate it rests on, plus a ring marking the plant site. */
 export class BombRenderer {
   readonly group = new THREE.Group();
@@ -172,6 +178,7 @@ export class BombRenderer {
   private modelShown: LaptopModel | undefined;
   private readonly light: THREE.Mesh;
   private readonly siteRing: THREE.Mesh;
+  private siteRingRadius = 0;
   private nextScreenAt = 0;
   private screenRefreshMs: number;
 
@@ -223,22 +230,31 @@ export class BombRenderer {
     this.station.add(this.laptop, this.stands.desk, this.stands.crate);
 
     this.siteRing = new THREE.Mesh(
-      new THREE.RingGeometry(BOMB_SITE_RADIUS_UNITS - SITE_RING_WIDTH_UNITS, BOMB_SITE_RADIUS_UNITS, 64),
+      new THREE.BufferGeometry(),
       new THREE.MeshBasicMaterial({ color: SITE_COLOR, side: THREE.DoubleSide, transparent: true, opacity: 0.45, depthWrite: false }),
     );
-    this.siteRing.rotation.x = -Math.PI / 2;
+    // Keep the boundary visible through the fountain’s translucent water.
+    this.siteRing.renderOrder = 1;
     this.group.add(this.station, this.siteRing);
     this.group.visible = false;
   }
 
-  update(bomb: BombView | null, now: number, seconds: number, camera: THREE.Vector3, carrier: (id: number) => CarrierPose | undefined, site?: BombPoint): void {
+  update(bomb: BombView | null, now: number, seconds: number, camera: THREE.Vector3, carrier: (id: number) => CarrierPose | undefined, places?: Pick<BombPlaces, 'site' | 'siteRadius'>): void {
     this.group.visible = bomb !== null;
     if (!bomb) {
       this.placedAt = '';
       return;
     }
-    this.siteRing.visible = site !== undefined;
-    if (site) this.siteRing.position.set(site.x, site.y + SITE_RING_LIFT_UNITS, site.z);
+    this.siteRing.visible = places !== undefined;
+    if (places) {
+      const { site, siteRadius } = places;
+      if (this.siteRingRadius !== siteRadius) {
+        this.siteRing.geometry.dispose();
+        this.siteRing.geometry = siteRingGeometry(siteRadius);
+        this.siteRingRadius = siteRadius;
+      }
+      this.siteRing.position.set(site.x, site.y, site.z);
+    }
     this.placeLaptop(bomb, camera, carrier);
     this.blink(bomb, now, seconds);
     this.refreshScreen(bomb, now);

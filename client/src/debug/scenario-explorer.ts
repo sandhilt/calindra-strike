@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
+import { CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, PLAYER_RADIUS, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
 import { actionBindingLabel, mouseBinding } from '../game/bindings.ts';
 import { NearbyLoops, ambientEmitters, type Emitter } from '../game/nearby-loops.ts';
@@ -210,15 +210,17 @@ export function createScenarioExplorer(
   /** debug defusion: the laptop where the match puts it for this stage (at home, or at the site once it leaves the base). */
   function buildDefuseScene(): ModeScene {
     const places = bombPlaces(map, defuseBases(map, floorUnder), 0);
+    // The fountain disc is centred on a solid column, so show the laptop beside it.
+    const plantSpot = map.defuseSite ? { ...places.site, z: places.site.z + places.siteRadius - PLAYER_RADIUS } : places.site;
     const renderer3d = new BombRenderer(QUALITY[quality].laptopScreenRefreshMs);
     scene.add(renderer3d.group);
     const planter = (spot: BombPoint): CarrierPose => ({ ...spot, yaw: 0, firstPerson: false });
     let overlayAt = 0;
     return {
-      spot: () => (laptopStage === 'home' ? places.home : places.site),
+      spot: () => (laptopStage === 'home' ? places.home : plantSpot),
       update(now, seconds) {
-        const spot = laptopStage === 'home' ? places.home : places.site;
-        renderer3d.update(bombViewFor(laptopStage, spot, laptopStory, now), now, seconds, camera.position, () => planter(spot), laptopStage === 'home' ? undefined : places.site);
+        const spot = laptopStage === 'home' ? places.home : plantSpot;
+        renderer3d.update(bombViewFor(laptopStage, spot, laptopStory, now), now, seconds, camera.position, () => planter(spot), laptopStage === 'home' ? undefined : places);
         const screen = overlayFor(laptopStage, laptopStory, now);
         laptopOverlay.classList.toggle('hidden', screen === null);
         // Repainted at the tier's laptop refresh rate, as the 3D screen is, so a weak tier does not redraw it every frame.

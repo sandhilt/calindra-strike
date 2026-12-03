@@ -1,4 +1,4 @@
-import { BLACK_FRIDAY_DISCOUNT_PERCENT, BLACK_FRIDAY_FUSE_MS, BOMB_SITE_RADIUS_UNITS, DEFUSE_MS, DEFUSE_RADIUS_UNITS, PLANT_MS, TEAMS, fuseMs, inBombReach, type BombAction, type BombPoint, type GameMode } from '@calindra-strike/shared';
+import { BLACK_FRIDAY_DISCOUNT_PERCENT, BLACK_FRIDAY_FUSE_MS, DEFUSE_MS, DEFUSE_RADIUS_UNITS, PLANT_MS, TEAMS, fuseMs, inBombReach, inSiteReach, type BombAction, type BombPoint, type GameMode } from '@calindra-strike/shared';
 import { actionBindingLabel } from './bindings.ts';
 
 const DEFAULT_USE_LABEL = actionBindingLabel({}, 'use');
@@ -155,19 +155,20 @@ export interface UseAttempt {
   myTeam: number;
   me: BombPoint;
   site: BombPoint;
+  siteRadius: number;
   name: (id: number) => string;
   practice?: boolean;
 }
 
 /** Why pressing E does nothing where the player stands, or null when it plants or defuses. */
-export function useRefusal({ bomb, myId, myTeam, me, site, name, practice = false }: UseAttempt): string | null {
+export function useRefusal({ bomb, myId, myTeam, me, site, siteRadius, name, practice = false }: UseAttempt): string | null {
   if (myTeam !== 0 && myTeam !== 1) return null;
   const planting = practice ? bomb.state !== 'planted' : myTeam === bomb.attackers;
   if (planting) {
     if (bomb.state === 'home' || bomb.state === 'dropped') return 'encoste no bug para pegá-lo';
     if (bomb.state === 'planted') return 'o bug já está plantado · proteja-o';
     if (bomb.carrier !== myId) return `${name(bomb.carrier)} está com o bug`;
-    return inBombReach(me, site, BOMB_SITE_RADIUS_UNITS) ? null : 'leve o bug até o site (círculo vermelho)';
+    return inSiteReach(site, siteRadius, me) ? null : 'leve o bug até o site (círculo vermelho)';
   }
   if (bomb.state !== 'planted') return 'só dá para desarmar depois que o bug for plantado';
   if (bomb.defuser >= 0 && bomb.defuser !== myId) return `${name(bomb.defuser)} já está desarmando`;

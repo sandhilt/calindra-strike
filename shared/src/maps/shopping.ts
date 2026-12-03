@@ -69,6 +69,7 @@ export const FOUNTAIN = {
   /** Half the outer side of the square basin ring, and the width of its walls. */
   ringHalf: 160,
   ringWidth: 24,
+  get basinHalf() { return this.ringHalf - this.ringWidth; },
   /** Top of the basin walls, and the water surface inside them. */
   ringTop: 36,
   poolTop: 28,
@@ -264,10 +265,8 @@ export function buildShopping({ displayCar = true, frozenFountain = false } = {}
     subtitle: 'escada rolante, chafariz e praça de alimentação',
     bounds: { minX: -X, maxX: X, minZ: -Z, maxZ: Z },
     dropArea: { minX: -X + DROP_END_MARGIN, maxX: X - DROP_END_MARGIN, minZ: -600, maxZ: 600 },
-    // Frozen, the site is on the top of the lower ice, between the centre column and the south rim. Bots hold USE within
-    // 100 units of it horizontally (BOMB_SITE_RADIUS less 60), and the client lifts the plant ring to the rim height there.
-    // The site is not on the wire, so the protocol version moves with it.
-    defuseSite: frozenFountain ? { x: 0, y: FOUNTAIN.poolTop, z: 100 } : { x: 0, y: 0, z: 0 },
+    defuseSite: { x: 0, y: frozenFountain ? FOUNTAIN.poolTop : 0, z: 0 },
+    defuseSiteRadius: FOUNTAIN.basinHalf,
     defuseBases: MIRANTE_BASES,
     ctfBases: MIRANTE_BASES,
     flagBases: [{ x: -1000, z: -480 }, { x: 1000, z: 480 }],

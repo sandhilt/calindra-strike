@@ -1,5 +1,5 @@
 import {
-  BOMB_SITE_RADIUS_UNITS, DEFUSE_RADIUS_UNITS, inBombReach,
+  PLANT_HOLD_MARGIN_UNITS, DEFUSE_RADIUS_UNITS, inBombReach, inSiteReach,
   type BombPlaces, type BombPoint,
 } from '../shared/src/index.ts';
 import { patrolPoint, type BotPlayer, type Goal } from './drive-goals.ts';
@@ -8,9 +8,10 @@ const BOMB_STATES = ['home', 'carried', 'planting', 'dropped', 'planted'] as con
 const DEFENDER_PURSUIT_UNITS = 650;
 const ESCORT_TRAIL_UNITS = 150; // an escort trails its carrier at about this distance
 
-export interface DefuseGoal extends Goal {
-  role: 'fetch' | 'plant' | 'defuse' | 'escort' | 'patrol';
-}
+export type DefuseGoal = Goal & (
+  | { role: 'plant'; holdRadiusUnits: number }
+  | { role: 'fetch' | 'defuse' | 'escort' | 'patrol' }
+);
 
 export function readBombRow(row: readonly number[]) {
   const [state, actor, x, y, z, explodeAt, defuseDoneAt, variant, attackers, plantDoneAt, blackFriday, plantByAt = 0] = row;
@@ -30,7 +31,7 @@ export function pickDefuseGoal(
     if (bomb.kind === 'home') return { role: 'fetch', point: places.home };
     if (bomb.kind === 'dropped') return { role: 'fetch', point: bomb };
     if ((bomb.kind === 'carried' || bomb.kind === 'planting') && bomb.actor === self.id) {
-      return { role: 'plant', point: places.site };
+      return { role: 'plant', point: places.site, holdRadiusUnits: places.siteRadius - PLANT_HOLD_MARGIN_UNITS };
     }
   } else if (bomb.kind === 'planted') {
     // Continue an interaction already in progress. Otherwise all clients elect from the same snapshot rows.
@@ -48,7 +49,7 @@ export function pickDefuseGoal(
 
 export function canHoldUse(self: BotPlayer, goal: DefuseGoal, closeEnemy: boolean): boolean {
   if (self.dropping || closeEnemy) return false;
-  if (goal.role === 'plant') return inBombReach(self, goal.point, BOMB_SITE_RADIUS_UNITS - 12);
+  if (goal.role === 'plant') return inSiteReach(goal.point, goal.holdRadiusUnits, self);
   return goal.role === 'defuse' && inBombReach(self, goal.point, DEFUSE_RADIUS_UNITS - 5);
 }
 

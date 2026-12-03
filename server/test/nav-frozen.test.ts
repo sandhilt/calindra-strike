@@ -1,4 +1,4 @@
-import { CollisionWorld, getMaps, type MapDef } from '@calindra-strike/shared';
+import { CollisionWorld, getMaps, inSiteReach, PLANT_HOLD_MARGIN_UNITS, type MapDef } from '@calindra-strike/shared';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { NavGrid } from '../src/nav.ts';
@@ -25,12 +25,17 @@ describe('NavGrid on the frozen fountain', () => {
     assert.deepEqual(under, []);
   });
 
-  it('reaches the bomb site on the ice from the ground and from the ring top', () => {
+  it('reaches a lower-ice node inside the bot plant hold radius from the ground and rim', () => {
     const site = natal.defuseSite;
     assert.ok(site);
     assert.equal(site.y, LOWER_ICE);
+    assert.ok(natal.defuseSiteRadius);
+    const holdRadius = natal.defuseSiteRadius - PLANT_HOLD_MARGIN_UNITS;
     const fromGround = route([0, 0, -480], [site.x, site.y, site.z]);
-    assert.equal(fromGround?.at(-1)?.y, LOWER_ICE);
+    const plantNode = fromGround?.at(-1);
+    assert.ok(plantNode);
+    assert.equal(plantNode.y, LOWER_ICE);
+    assert.ok(inSiteReach(site, holdRadius, plantNode));
     const fromRing = route([-148, 36, 0], [site.x, site.y, site.z]);
     assert.equal(fromRing?.at(-1)?.y, LOWER_ICE);
   });

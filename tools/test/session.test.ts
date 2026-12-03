@@ -913,7 +913,7 @@ test('Shopping bomb perception swaps the Mirante home and keeps the ground-floor
       bomb: {
         pos: [home.x, home.y, home.z],
         home: { pos: [home.x, home.y, home.z], floor: 'Mirante' },
-        site: { pos: [0, 0, 0], floor: 'térreo' },
+        site: { pos: [0, 0, 0], floor: 'térreo', radiusUnits: 136, heightToleranceUnits: 24 },
       },
     });
   }

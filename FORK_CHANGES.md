@@ -14,6 +14,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-02
 
+- ZPC money chip moved to the lower right, above the ammo, where CS 1.6 shows the money (it sat above the vitals on the left). Style only: `.zpc-hud` in `client/src/styles.css`.
+
 - Carrapeta Dourada on the floor: a dropped Carrapeta is now a spinning golden top hovering over its spot, not only the beam of light. The top is a lathe profile in `client/src/game/render/carrapeta-top.ts` that follows the banner icon's silhouette (about 26 units tall, 12.7 units out at the belly), turns two times a second and bobs between 6 and 12 units above the floor, with three painted meridians so the spin shows. It is drawn on every graphics tier, the performance tier included. The beam and the holder's aura stay on high and low (`QualityProfile.carrapetaAura`), and `CarrapetaView` takes that flag per update instead of being disposed on the performance tier. No protocol, server or MCP change. Not seen in motion (headless software rendering gave still frames only).
 
 - Debug defusion animates a bad deploy on the laptop while attackers plant the bug (`plant-screen.ts`), with planting frames in the laptop preview.

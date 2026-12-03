@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BTN, CollisionWorld, STAMINA_MAX, TICK_RATE, WEAPON, applyCmd, createPlayerState, getMap, spawnState } from '../src/index.ts';
+import { BTN, CollisionWorld, STAMINA_MAX, TICK_RATE, WEAPON, applyCmd, createPlayerState, getMap, spawnState, NO_JAMS } from '../src/index.ts';
 
 const map = getMap(1);
 const world = new CollisionWorld(map);
@@ -10,7 +10,7 @@ function sprint(x: number, z: number, yaw: number, seconds: number) {
   spawnState(s, x, 0, z, yaw, WEAPON.RIFLE);
   s.dropping = false;
   s.onGround = true;
-  for (let t = 0; t < seconds * TICK_RATE; t++) applyCmd(world, s, { seq: t, buttons: BTN.FWD | BTN.SPRINT, yaw, pitch: 0, weapon: 0, interp: 0 }, 1);
+  for (let t = 0; t < seconds * TICK_RATE; t++) applyCmd(world, s, { seq: t, buttons: BTN.FWD | BTN.SPRINT, yaw, pitch: 0, weapon: 0, interp: 0 }, 1, NO_JAMS);
   return s;
 }
 

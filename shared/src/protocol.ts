@@ -189,6 +189,8 @@ export interface MatchInfo {
   vote?: VoteInfo; // podium: map vote for the next match
   respawnMs?: number; // what a death costs in this mode on this server (older servers omit it)
   friendlyFire?: boolean; // true when bullets hurt teammates in this match: a team mode on a server with FRIENDLY_FIRE on (older servers omit it)
+  /** WEAPON_JAM: guns can jam in this match. The client's prediction runs the same rule (`SimRules`). */
+  weaponJam: boolean;
   economy?: { buyWindowMs: number; balanceStepMs: number }; // present when the buy menu runs in this match: buyWindowMs is the time after a spawn to buy, balanceStepMs the window the spendable balance holds one quote factor for
 }
 
@@ -225,6 +227,8 @@ export type GameEvent =
   /** Sent to the buyer only: ok 1 when the weapon was bought, else 0 and the reason the server refused. */
   | { k: 'buy'; w: WeaponId; ok: 1; g?: 1 }
   | { k: 'buy'; w: WeaponId; ok: 0; why?: BuyRefusal }
+  /** The gun of player `id` jammed (on 1) or its last rap cleared the jam (on 0). Broadcast to everyone, so the client can play it and show a notice. */
+  | { k: 'jam'; id: number; on: 0 | 1 }
   | { k: 'join'; id: number }
   | { k: 'leave'; id: number }
   | { k: 'team'; id: number; team: number; auto: number };
@@ -341,14 +345,17 @@ export function packState(s: PlayerState): number[] {
     s.lean,
     s.stanceLock,
     s.lift,
+    s.jamRapAt,
     ...s.mag,
     ...s.reserve,
+    ...s.jam,
     s.gold ? 1 : 0,
   ];
 }
 
-const PACKED_HEAD_LEN = 26;
-export const PACKED_STATE_LEN = PACKED_HEAD_LEN + WEAPON_COUNT * 2 + 1;
+const PACKED_HEAD_LEN = 27;
+/** Head, then magazines, reserves and jams (one per weapon id), then the gold bit. */
+export const PACKED_STATE_LEN = PACKED_HEAD_LEN + WEAPON_COUNT * 3 + 1;
 
 export function unpackState(a: number[], s: PlayerState): void {
   s.x = a[0];
@@ -390,9 +397,11 @@ export function unpackState(a: number[], s: PlayerState): void {
   s.lean = a[23];
   s.stanceLock = a[24];
   s.lift = a[25];
+  s.jamRapAt = a[26];
   for (let i = 0; i < WEAPON_COUNT; i++) {
     s.mag[i] = a[PACKED_HEAD_LEN + i];
     s.reserve[i] = a[PACKED_HEAD_LEN + WEAPON_COUNT + i];
+    s.jam[i] = a[PACKED_HEAD_LEN + 2 * WEAPON_COUNT + i];
   }
 }
 
@@ -411,6 +420,8 @@ export const RF_SLIDE = 512;
 export const RF_AIM = 1024;
 /** The weapon in hand is the purchased golden primary. */
 export const RF_GOLD = 2048;
+/** The gun in hand is jammed (WEAPON_JAM): it fires nothing until the owner raps it clear. */
+export const RF_JAM = 4096;
 
 export function stanceFromFlags(flags: number): Stance {
   if (flags & RF_PRONE) return STANCE.PRONE;

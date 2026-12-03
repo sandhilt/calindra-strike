@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { applyCmd, BTN, CollisionWorld, createPlayerState, getMaps, spawnState, WEAPON, WEAPONS } from '@calindra-strike/shared';
+import { applyCmd, BTN, CollisionWorld, createPlayerState, getMaps, spawnState, WEAPON, WEAPONS, NO_JAMS } from '@calindra-strike/shared';
 import { isTracer, TRACER_EVERY } from '../src/game/render/belt-anim.ts';
 import { TracerPolicy, projectileRay } from '../src/game/render/tracer-policy.ts';
 import { TRACER } from '../src/game/render/fx-tuning.ts';
@@ -28,7 +28,7 @@ test('high buckshot draws every simulated pellet along its direction from the mu
   player.dropping = false;
   player.deploy = 0;
   const world = new CollisionWorld(getMaps()[0]);
-  const shot = applyCmd(world, player, { seq: 1, buttons: BTN.ATTACK, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 12);
+  const shot = applyCmd(world, player, { seq: 1, buttons: BTN.ATTACK, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 12, NO_JAMS);
   assert.ok(shot);
   const pattern = new TracerPolicy().projectile(1, shot.weapon, 'high');
   assert.equal(pattern.pelletsPerShot, shot.dirs.length / 3);

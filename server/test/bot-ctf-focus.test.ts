@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BTN, CollisionWorld, PLAYER_RADIUS, createPlayerState, ctfBases, getMaps, spawnState, WEAPON, applyCmd, CTF_ENGAGE_DISTANCE_UNITS } from '@calindra-strike/shared';
+import { BTN, CollisionWorld, PLAYER_RADIUS, createPlayerState, ctfBases, getMaps, spawnState, WEAPON, applyCmd, CTF_ENGAGE_DISTANCE_UNITS, NO_JAMS } from '@calindra-strike/shared';
 import { BotBrain, hasLineOfSight, ctfCombatStance, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -46,7 +46,7 @@ it('carrier closes distance to home while an enemy remains visible and still fir
     const cmd = brain.think(self, env);
     assert.ok(cmd.buttons & (BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT));
     if (cmd.buttons & BTN.ATTACK) attacks++;
-    applyCmd(env.world, self.state, cmd, 1);
+    applyCmd(env.world, self.state, cmd, 1, NO_JAMS);
   }
   const after = Math.hypot(self.state.x - base.x, self.state.z - base.z);
   assert.ok(after < before - 100, `distance ${before} -> ${after}`);

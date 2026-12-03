@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, ESCALATOR_SPEED_UNITS, PLAYER_RADIUS, TICK_RATE, WEAPON, applyCmd, createPlayerState, escalatorDrift, getMap, spawnState } from '../src/index.ts';
+import { CollisionWorld, ESCALATOR_SPEED_UNITS, PLAYER_RADIUS, TICK_RATE, WEAPON, applyCmd, createPlayerState, escalatorDrift, getMap, spawnState, NO_JAMS } from '../src/index.ts';
 
 const map = getMap(2);
 const world = new CollisionWorld(map);
@@ -15,7 +15,7 @@ function standAt(x: number, z: number, ceiling: number) {
 }
 
 function idleFor(s: ReturnType<typeof createPlayerState>, ticks: number): void {
-  for (let i = 0; i < ticks; i++) applyCmd(world, s, { ...idle, seq: i }, 1);
+  for (let i = 0; i < ticks; i++) applyCmd(world, s, { ...idle, seq: i }, 1, NO_JAMS);
 }
 
 describe('escalator', () => {

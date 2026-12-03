@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {
   BTN, CollisionWorld, MapBuilder, SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, STANCE, TICK_MS, WEAPON,
   applyCmd, createPlayerState, getMaps, spawnState,
-  type Cmd, type MapDef, type WeaponId,
+  type Cmd, type MapDef, type WeaponId, NO_JAMS,
+  JAM_CHANCE_PER_SHOT, JAM_RAPS_TO_CLEAR, JAM_RAP_MIN_TICKS, jamRoll,
 } from '../../shared/src/index.ts';
 import { ActionOverlay } from '../mcp/actions.ts';
 import * as actions from '../mcp/actions.ts';
@@ -169,7 +170,7 @@ test('the sim reads the overlay command as the heavy swing', () => {
   s.deploy = 0;
   const o = new ActionOverlay();
   o.requestFire(TICK_MS, true);
-  assert.equal(applyCmd(world, s, o.apply(cmd(0, 1), s), 1)?.heavy, true);
+  assert.equal(applyCmd(world, s, o.apply(cmd(0, 1), s), 1, NO_JAMS)?.heavy, true);
 });
 
 test('ADS holds through commands while deploying and reloading and yields to objective use', () => {
@@ -445,7 +446,7 @@ describe('slide request against the movement sim', () => {
   };
   let seq = 0;
   const run = (world: CollisionWorld, o: ActionOverlay, s: ReturnType<typeof createPlayerState>, ticks: number) => {
-    for (let i = 0; i < ticks; i++) applyCmd(world, s, o.apply(cmd(BTN.FWD, ++seq), s), 7);
+    for (let i = 0; i < ticks; i++) applyCmd(world, s, o.apply(cmd(BTN.FWD, ++seq), s), 7, NO_JAMS);
   };
   const standing = (world: CollisionWorld) => {
     const s = createPlayerState();
@@ -495,4 +496,42 @@ describe('slide request against the movement sim', () => {
     const again = o.slideBlocker(s);
     assert.match(again ?? '', /Already sliding/);
   });
+});
+
+test('a jammed fire taps the trigger every JAM_RAP_MIN_TICKS, and the raps clear the gun before it fires again', () => {
+  const b = new MapBuilder();
+  b.add(-4000, -32, -4000, 4000, 0, 4000, 'ground');
+  const world = new CollisionWorld({ ...getMaps()[0], boxes: b.boxes });
+  const s = createPlayerState();
+  spawnState(s, 0, 0.1, 0, 0, WEAPON.RIFLE);
+  s.dropping = false;
+  const rules = { weaponJam: true };
+  let seed = 1;
+  while (jamRoll(seed, s.tick + 1) >= JAM_CHANCE_PER_SHOT) seed++; // the first pull jams
+  const o = new ActionOverlay();
+  o.requestFire(2000);
+  let seq = 0;
+  let jammedAt = -1;
+  let clearedAt = -1;
+  const shotTicks: number[] = [];
+  const taps: number[] = [];
+  let tapLast = false;
+  for (let i = 0; i < 130; i++) {
+    const jammedBefore = s.jam[WEAPON.RIFLE] > 0;
+    const c = o.apply(cmd(0, ++seq), s);
+    const tap = pressed(c, BTN.ATTACK);
+    if (jammedBefore && tap && tapLast) assert.fail('the pilot held fire on a jammed gun, which does not rap');
+    if (tap && jammedBefore) taps.push(s.tick + 1);
+    tapLast = tap;
+    const shot = applyCmd(world, s, c, seed, rules);
+    if (shot) shotTicks.push(s.tick);
+    if (jammedAt < 0 && s.jam[WEAPON.RIFLE] > 0) jammedAt = s.tick;
+    if (jammedAt >= 0 && clearedAt < 0 && s.jam[WEAPON.RIFLE] === 0) clearedAt = s.tick;
+  }
+  assert.ok(jammedAt >= 0, 'the first pull jammed');
+  assert.ok(clearedAt > jammedAt, 'the taps cleared the jam');
+  assert.equal(taps.length, JAM_RAPS_TO_CLEAR, 'one tap per rap');
+  for (let k = 1; k < taps.length; k++) assert.equal(taps[k] - taps[k - 1], JAM_RAP_MIN_TICKS);
+  assert.deepEqual(shotTicks.filter((t) => t > jammedAt && t <= clearedAt), [], 'nothing fires while jammed');
+  assert.ok(shotTicks.some((t) => t > clearedAt), 'the gun fires again once cleared');
 });

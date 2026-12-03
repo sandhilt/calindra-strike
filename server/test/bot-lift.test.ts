@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, TICK_RATE, WEAPON, applyCmd, createPlayerState, getMaps, liftAt, spawnState } from '@calindra-strike/shared';
+import { CollisionWorld, TICK_RATE, WEAPON, applyCmd, createPlayerState, getMaps, liftAt, spawnState, NO_JAMS } from '@calindra-strike/shared';
 import { BotBrain, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -35,7 +35,7 @@ function trip(from: [number, number, number], to: [number, number, number], seed
   const shafts = new Set<unknown>();
   for (env.tick = 1; env.tick <= TICK_RATE * 60; env.tick++) {
     collision.liftTick = env.tick;
-    applyCmd(collision, self.state, brain.think(self, env), 1);
+    applyCmd(collision, self.state, brain.think(self, env), 1, NO_JAMS);
     const shaft = liftAt(shopping!.lifts, self.state.x, self.state.y, self.state.z);
     if (shaft) {
       rode++;
@@ -84,14 +84,14 @@ describe('bots and the glass lift', () => {
     brain.setDirective({ kind: 'goto', x: 0, y: 384, z: -800 });
     for (env.tick = 1; env.tick <= TICK_RATE * 3; env.tick++) {
       collision.liftTick = env.tick;
-      applyCmd(collision, self.state, brain.think(self, env), 1);
+      applyCmd(collision, self.state, brain.think(self, env), 1, NO_JAMS);
     }
     assert.ok(self.state.y > 40, 'is riding, at ' + self.state.y);
     brain.setDirective({ kind: 'goto', x: 0, y: 0, z: -420 });
     let arrived = -1;
     for (; env.tick <= TICK_RATE * 40 && arrived < 0; env.tick++) {
       collision.liftTick = env.tick;
-      applyCmd(collision, self.state, brain.think(self, env), 1);
+      applyCmd(collision, self.state, brain.think(self, env), 1, NO_JAMS);
       if (brain.arrived) arrived = env.tick;
     }
     assert.ok(arrived > 0, 'stopped at ' + [self.state.x, self.state.y, self.state.z].map(Math.round));

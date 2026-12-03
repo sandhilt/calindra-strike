@@ -20,6 +20,7 @@ import {
   clamp,
   eyeHeight,
   inBombReach,
+  JAM_RAP_MIN_TICKS,
   liftAt,
   LUNCH_USE_RADIUS_UNITS,
   MAX_ARMOR,
@@ -764,7 +765,7 @@ export class BotBrain {
       const [yaw] = anglesTo(s.x, 0, s.z, tx, 0, tz);
       this.turnTo(yaw, -0.6, dt, 240);
       buttons = d > 200 ? BTN.FWD : BTN.DUCK;
-      return this.cmd(buttons, weapon, env);
+      return this.cmd(s, buttons, weapon, env);
     }
 
     const bombGoal = pickBombGoal(self, env) ?? pickLunchGoal(self, env);
@@ -870,7 +871,7 @@ export class BotBrain {
         this.path = [];
         this.repathAt = 0;
         if (cur.slot === 3 && distance3(s, t) < BOT_TEMPER.swingReachUnits && ready) buttons |= BTN.ATTACK;
-        return this.cmd(buttons | BTN.FWD, weapon, env);
+        return this.cmd(s, buttons | BTN.FWD, weapon, env);
       }
       if (cur.slot === 3) {
         if (!returning) {
@@ -894,21 +895,21 @@ export class BotBrain {
 
       if (holding) {
         buttons &= ~(BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT);
-        return this.cmd(buttons | BTN.USE, weapon, env);
+        return this.cmd(s, buttons | BTN.USE, weapon, env);
       }
       if (ready && cur.slot !== 3 && crouchesToShoot(this.aim, dist, s.weapon, this.crouchRoll)) {
         buttons &= ~(BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT);
-        return this.cmd(buttons | BTN.DUCK, weapon, env);
+        return this.cmd(s, buttons | BTN.DUCK, weapon, env);
       }
       if (bombGoal && ctfCombatStance(bombRole(self, env), dist) === 'advance') {
         buttons &= ~(BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT);
         buttons |= this.advanceWhileAiming(self, env);
-        return this.cmd(buttons, weapon, env);
+        return this.cmd(s, buttons, weapon, env);
       }
       if (env.mode === 'ctf' && pickCtfGoal(self, env) && ctfCombatStance(ctfRole(self, env), dist) === 'advance') {
         buttons &= ~(BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT);
         buttons |= this.advanceWhileAiming(self, env);
-        return this.cmd(buttons, weapon, env);
+        return this.cmd(s, buttons, weapon, env);
       }
 
       // counter-strafe: stand still while shooting, strafe between bursts
@@ -922,20 +923,20 @@ export class BotBrain {
       }
       this.path = []; // replan after the fight
       this.repathAt = 0;
-      return this.cmd(buttons, weapon, env);
+      return this.cmd(s, buttons, weapon, env);
     }
 
     // --- navigation
-    if (holding) return this.cmd(BTN.USE, weapon, env);
-    if (returning && weapon) return this.cmd(0, weapon, env);
+    if (holding) return this.cmd(s, BTN.USE, weapon, env);
+    if (returning && weapon) return this.cmd(s, 0, weapon, env);
     if (this.reached || settledNear(s, bombGoal)) {
       if (this.wantsReload(s, def)) buttons |= BTN.RELOAD;
-      return this.cmd(buttons, weapon, env);
+      return this.cmd(s, buttons, weapon, env);
     }
     const node = this.navigationNode(self, env);
     if (!node) {
       if (this.goal && atPoint(s, this.goal)) {
-        if (this.goalIsInterior && this.browse(env, dt)) return this.cmd(0, weapon, env);
+        if (this.goalIsInterior && this.browse(env, dt)) return this.cmd(s, 0, weapon, env);
         this.pickGoal(self, env);
       }
       this.repathAt = Math.min(this.repathAt, env.tick + 10);
@@ -980,7 +981,7 @@ export class BotBrain {
     if (this.stuck > 0 && s.onGround && !s.jumpHeld) buttons |= BTN.JUMP;
     if (this.wantsReload(s, def)) buttons |= BTN.RELOAD;
 
-    return this.cmd(buttons, weapon, env);
+    return this.cmd(s, buttons, weapon, env);
   }
 
   private navigationNode(self: BotAgent, env: BotEnv): NavNode | undefined {
@@ -1060,10 +1061,23 @@ export class BotBrain {
     return s.reload === 0 && def.mag > 0 && s.mag[s.weapon] < magCapacity(def, s.halvedAmmo) * 0.4 && this.hasReloadAmmo(s);
   }
 
-  private cmd(buttons: number, weapon: number, env: BotEnv): Cmd {
-    this.prevButtons = buttons;
-    return { seq: ++this.seq, buttons, yaw: this.yaw, pitch: clamp(this.pitch, -1.5, 1.5), weapon, interp: env.now };
+  private cmd(s: PlayerState, buttons: number, weapon: number, env: BotEnv): Cmd {
+    const pressed = rapButtons(s, buttons);
+    this.prevButtons = pressed;
+    return { seq: ++this.seq, buttons: pressed, yaw: this.yaw, pitch: clamp(this.pitch, -1.5, 1.5), weapon, interp: env.now };
   }
+}
+
+/**
+ * A jammed gun clears only on fresh ATTACK presses, so a jammed bot taps fire once every
+ * JAM_RAP_MIN_TICKS and releases it in between, whatever it was doing. USE holds are left alone.
+ * The bot's aim and movement are unchanged; only the ATTACK bit of its own command moves.
+ */
+function rapButtons(s: PlayerState, buttons: number): number {
+  if (s.jam[s.weapon] <= 0 || (buttons & BTN.USE) !== 0) return buttons;
+  // applyCmd advances the tick before it fires, so this command runs at s.tick + 1
+  const rapNow = (s.tick + 1) % JAM_RAP_MIN_TICKS === 0;
+  return rapNow ? buttons | BTN.ATTACK : buttons & ~BTN.ATTACK;
 }
 
 export const BOT_NAMES = ['Brokkr', 'Sindri', 'Freya', 'Loki', 'Tyr', 'Skadi', 'Odin', 'Heimdall', 'Thor', 'Baldur', 'Frigg', 'Idun', 'Njord', 'Vidar', 'Sif', 'Bragi'];

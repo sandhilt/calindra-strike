@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CollisionWorld, DEG, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, TICK_MS, WEAPON, weaponDef, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
+import { CollisionWorld, DEG, NO_JAMS, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, TICK_MS, WEAPON, weaponDef, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
 import { mouseBinding } from '../game/bindings.ts';
 import { NearbyLoops, ambientEmitters, type Emitter } from '../game/nearby-loops.ts';
@@ -103,7 +103,7 @@ export function createScenarioExplorer(
       collision.liftTick += 1;
       const cmd: Cmd = { seq: player.tick, buttons, yaw: pose.yaw, pitch: pose.pitch, weapon: pendingWeapon, interp: 0 };
       pendingWeapon = 0;
-      const shot = applyCmd(collision, player, cmd, WALK_SEED);
+      const shot = applyCmd(collision, player, cmd, WALK_SEED, NO_JAMS);
       if (shot) fire(shot);
     }
     weapon = player.weapon;

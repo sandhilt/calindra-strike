@@ -16,6 +16,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-02
 
+- Guns can jam. A trigger pull from any gun but the hammer and the Azeitadora jams about once in 330 pulls (`JAM_CHANCE_PER_SHOT`, `shared/src/constants.ts`); the jammed gun fires nothing until six fresh taps of fire clear it (`JAM_RAPS_TO_CLEAR`, `JAM_RAP_MIN_TICKS`). The rule is in `weaponTick` in `shared/src/sim.ts`, switched by the `WEAPON_JAM` setting (default `1`, `0` turns jams off; `.env.example`, `compose.yaml`, `server/src/config.ts`), sent to clients as `MatchInfo.weaponJam`. Wire: `PROTOCOL_VERSION` 36, the packed self state carries the jams and the rap tick, remote rows carry `RF_JAM`, and a `jam` event tells everyone when a gun jams or clears. Bots tap fire on the rap rhythm, and MCP agents get `you.jammed` and `you.jamRaps`. `applyCmd` takes the match's `SimRules` as a required argument.
+
 - ZPC buy menu moved off the centre of the screen: it docks on the left edge like the radio menu (`.buy-overlay` in `client/src/styles.css`, 520 px wide), with no dimmed backdrop or blur, so the match stays in view. Only the panel takes the pointer.
 
 - ZPC money chip moved to the lower right, above the ammo, where CS 1.6 shows the money (it sat above the vitals on the left). Style only: `.zpc-hud` in `client/src/styles.css`.

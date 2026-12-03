@@ -17,7 +17,7 @@ import {
   pickLegendary,
   spawnState,
   unpackState,
-  weaponDef,
+  weaponDef, NO_JAMS,
 } from '../src/index.ts';
 
 function world(): CollisionWorld {
@@ -31,7 +31,7 @@ let seq = 0;
 function tick(w: CollisionWorld, s: ReturnType<typeof createPlayerState>, buttons = 0, n = 1) {
   const shots = [];
   for (let i = 0; i < n; i++) {
-    const shot = applyCmd(w, s, { seq: seq++, buttons, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 9);
+    const shot = applyCmd(w, s, { seq: seq++, buttons, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 9, NO_JAMS);
     if (shot) shots.push(shot);
   }
   return shots;

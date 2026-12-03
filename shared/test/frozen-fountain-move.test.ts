@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { BTN, CollisionWorld, STANCE, WEAPON, applyCmd, createPlayerState, getMaps, spawnState, type MapDef, type PlayerState } from '../src/index.ts';
+import { BTN, CollisionWorld, STANCE, WEAPON, applyCmd, createPlayerState, getMaps, spawnState, type MapDef, type PlayerState, NO_JAMS } from '../src/index.ts';
 
 /** Floors of the Christmas fountain (units): the lower ice, the top of the ring walls round it, and the upper ice on the platform. */
 const LOWER_ICE = 28;
@@ -18,7 +18,7 @@ const world = new CollisionWorld(natal);
 let seq = 0;
 
 function tick(s: PlayerState, buttons = 0, yaw = 0): void {
-  applyCmd(world, s, { seq: seq++, buttons, yaw, pitch: 0, weapon: 0, interp: 0 }, 1);
+  applyCmd(world, s, { seq: seq++, buttons, yaw, pitch: 0, weapon: 0, interp: 0 }, 1, NO_JAMS);
 }
 
 function run(s: PlayerState, ticks: number, buttons = 0, yaw = 0): void {

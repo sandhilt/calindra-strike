@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, MapBuilder, WEAPON, applyCmd, createPlayerState, getMaps, spawnState } from '@calindra-strike/shared';
+import { CollisionWorld, MapBuilder, WEAPON, applyCmd, createPlayerState, getMaps, spawnState, NO_JAMS } from '@calindra-strike/shared';
 import { BotBrain, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -39,7 +39,7 @@ test('a bot whose random goal has no walk to it picks another goal and walks off
   const groundRoll = nodeRoll(probe.nav.nodes.indexOf(far), total);
   const { brain, self, env } = towerArena((call) => (call < 2 ? topRoll : groundRoll));
   for (let i = 0; i < 150; i++) {
-    applyCmd(env.world, self.state, brain.think(self, env), self.id);
+    applyCmd(env.world, self.state, brain.think(self, env), self.id, NO_JAMS);
     env.tick++;
   }
   assert.ok(Math.hypot(self.state.x, self.state.z) > 100, `stood at (${Math.round(self.state.x)}, ${Math.round(self.state.z)})`);

@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BTN, CollisionWorld, PLAYER_RADIUS, LIFT_CARRY_UNITS, LIFT_CLOCK_SLACK_TICKS, LIFT_SPEED_UNITS, LIFT_STOP_WAIT_TICKS, MapBuilder, TICK_MS, WEAPON,
-  applyCmd, carriedBy, createPlayerState, getMaps, inLiftCab, liftAt, liftCab, liftClockTick, liftDoorOpen, LIFT_DOOR_CLOSE_TICKS, liftRideSeconds, spawnState, type Cmd, type Lift, type MapDef,
+  applyCmd, carriedBy, createPlayerState, getMaps, inLiftCab, liftAt, liftCab, liftClockTick, liftDoorOpen, LIFT_DOOR_CLOSE_TICKS, liftRideSeconds, spawnState, type Cmd, type Lift, type MapDef, NO_JAMS,
 } from '../src/index.ts';
 
 const LIFT: Lift = { minX: -56, maxX: 56, minZ: 100, maxZ: 212, stops: [0, 192, 384], doors: [] };
@@ -24,7 +24,7 @@ function shaftWorld(): CollisionWorld {
 let seq = 0;
 function step(world: CollisionWorld, s: ReturnType<typeof createPlayerState>, buttons: number, yaw = 0): void {
   const cmd: Cmd = { seq: seq++, buttons, yaw, pitch: 0, weapon: 0, interp: 0 };
-  applyCmd(world, s, cmd, 1);
+  applyCmd(world, s, cmd, 1, NO_JAMS);
 }
 
 function rider(world: CollisionWorld, x: number, y: number, z: number) {

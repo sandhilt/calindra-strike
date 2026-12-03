@@ -2,7 +2,7 @@
  * World units follow the GoldSrc convention (1 unit ~ 1 inch) so movement
  * numbers read like a CS 1.6 server config.
  */
-export const PROTOCOL_VERSION = 35;
+export const PROTOCOL_VERSION = 36;
 
 export const TICK_RATE = 60;
 export const TICK_DT = 1 / TICK_RATE;
@@ -80,6 +80,11 @@ export const IDLE_KICK_WARMUP_SECONDS = 300;
 /** Default time a player has to confirm "pronto" before going back to the lobby (server setting). */
 export const READY_KICK_SECONDS = 180;
 export const IDLE_WARNING_LEAD_MS = 10_000; // how long before the idle kick the client warns the player
+
+// --- weapon jams (tuning values, WEAPON_JAM turns them on) ---
+export const JAM_CHANCE_PER_SHOT = 0.003; // about one jam per 330 shots from a gun that can jam
+export const JAM_RAPS_TO_CLEAR = 6; // fresh ATTACK presses with the gun in hand that clear a jam
+export const JAM_RAP_MIN_TICKS = 6; // ticks between two raps (0.1 s), so holding the button does not count
 
 // --- match ---
 export const MAX_HEALTH = 100;

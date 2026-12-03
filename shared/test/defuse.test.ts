@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { stepBomb, bombPlaces, defuseBases, practiceRound, bombSpawnScore, otherVariant, blackFridayDue, blackFridayMarked, startBlackFriday, bombStandBox, standExit, inBombReach, dropBomb, applyCmd, createPlayerState, CollisionWorld, getMaps, BTN, type BombActor, type BombPlaces, type BombState } from '../src/index.ts';
+import { stepBomb, bombPlaces, defuseBases, practiceRound, bombSpawnScore, otherVariant, blackFridayDue, blackFridayMarked, startBlackFriday, bombStandBox, standExit, inBombReach, dropBomb, applyCmd, createPlayerState, CollisionWorld, getMaps, BTN, type BombActor, type BombPlaces, type BombState, NO_JAMS } from '../src/index.ts';
 import { BLACK_FRIDAY_FUSE_TICKS, BOMB_SPAWN_KEEPOUT_UNITS, BLACK_FRIDAY_GUARANTEE_ROUND, BOMB_CRATE_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_DESK_SIZE_UNITS, BOMB_DROPPED_TICKS, CTF_PICKUP_RADIUS_UNITS, DEFUSE_RADIUS_UNITS, DEFUSE_TICKS, FUSE_TICKS, PLANT_TICKS, PLAYER_RADIUS, STAND_HEIGHT } from '../src/constants.ts';
 
 it('uses authored defuse heights and resolves both flag bases on maps without them', () => {
@@ -123,8 +123,8 @@ it('the movement sim ignores the use button', () => {
   Object.assign(a, { x: 0, y: 0, z: 0, dropping: false });
   Object.assign(b, { x: 0, y: 0, z: 0, dropping: false });
   for (let seq = 1; seq <= 60; seq++) {
-    applyCmd(world, a, { seq, buttons: BTN.FWD, yaw: 0.3, pitch: 0, weapon: 0, interp: 0 }, 1);
-    applyCmd(world, b, { seq, buttons: BTN.FWD | BTN.USE, yaw: 0.3, pitch: 0, weapon: 0, interp: 0 }, 1);
+    applyCmd(world, a, { seq, buttons: BTN.FWD, yaw: 0.3, pitch: 0, weapon: 0, interp: 0 }, 1, NO_JAMS);
+    applyCmd(world, b, { seq, buttons: BTN.FWD | BTN.USE, yaw: 0.3, pitch: 0, weapon: 0, interp: 0 }, 1, NO_JAMS);
   }
   assert.deepEqual(b, a);
 });

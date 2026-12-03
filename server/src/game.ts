@@ -41,12 +41,14 @@ import {
   RF_SPRINT,
   RF_AIM,
   RF_GOLD,
+  RF_JAM,
   RF_ZOOM,
   LEAN_ROW_PRECISION,
   STANCE,
   type Stance,
   type ResultRow,
   type RosterEntry,
+  type SimRules,
   SNAPSHOT_EVERY_TICKS,
   SPRAY_RANGE,
   SPRAYS_PER_SPAWN,
@@ -63,6 +65,7 @@ import {
   ZONE_LEGS,
   absorbArmor,
   applyCmd,
+  jamChange,
   inLiftCab,
   isActiveCommand, waitsOutRound,
   refillReserve,
@@ -297,6 +300,7 @@ export interface GameOptions {
   ctfLimit?: number; // captures to win CTF early (0 = timer only)
   defuseLimit?: number; // rounds to win debug defusion early (0 = timer only)
   eliminationWait?: boolean;
+  weaponJam?: boolean; // guns can jam (WEAPON_JAM; off unless the operator turns it on)
   friendlyFire?: boolean; // team modes only: bullets hurt teammates (off unless the operator turns it on)
   objectiveRespawnMs?: number; // what a death costs in the objective modes (default RESPAWN_OBJECTIVE_SECONDS)
   plantTimeoutMs?: number; // time the attackers have to plant before the laptop goes to the other team (0 = no limit)
@@ -374,9 +378,11 @@ export class Game {
   private readonly worlds: CollisionWorld[];
 
   private readonly opts: GameOptions;
+  private readonly rules: SimRules;
 
   constructor(opts: GameOptions) {
     this.opts = opts;
+    this.rules = { weaponJam: opts.weaponJam ?? false };
     this.random = opts.random ?? Math.random;
     this.worlds = getMaps().map((m) => new CollisionWorld(m));
     const all = getMaps();
@@ -416,6 +422,7 @@ export class Game {
   get defuseLimit(): number { return this.opts.defuseLimit ?? 5; }
   private get zpc(): ZpcOptions { return this.opts.zpc ?? DEFAULT_ZPC; }
   get friendlyFire(): boolean { return this.opts.friendlyFire ?? false; }
+  get weaponJam(): boolean { return this.rules.weaponJam; }
   private respawnTicks(): number { return respawnTicksOf(this.mode, this.opts.objectiveRespawnMs === undefined ? undefined : Math.round(this.opts.objectiveRespawnMs / TICK_MS)); }
   get plantTimeoutMs(): number { return this.opts.plantTimeoutMs ?? BOMB_PLANT_TIMEOUT_SECONDS * 1000; }
 
@@ -1315,6 +1322,7 @@ export class Game {
       vote: podium ? { options: this.voteOptions, counts: this.voteCounts() } : undefined,
       respawnMs: this.respawnTicks() * TICK_MS,
       friendlyFire: this.friendlyFire && isTeamMode(this.mode),
+      weaponJam: this.weaponJam,
       economy: this.economyOn() ? { buyWindowMs: this.zpc.buyWindowMs, balanceStepMs: this.zpc.balanceStepMs } : undefined,
     };
   }
@@ -1951,7 +1959,10 @@ export class Game {
         p.using = (cmd.buttons & BTN.USE) !== 0;
         if (p.alive && this.phase !== 'podium') {
           this.world.liftTick = liftClockTick(cmd.interp, INTERP_DELAY_MS, this.tick);
-          const shot = applyCmd(this.world, p.state, cmd, p.id);
+          const jamBefore = p.state.jam.slice();
+          const shot = applyCmd(this.world, p.state, cmd, p.id, this.rules);
+          const jam = jamChange(jamBefore, p.state.jam);
+          if (jam !== null) this.emit({ k: 'jam', id: p.id, on: jam });
           if (this.phase === 'warmup') refillReserve(p.state);
           if (shot) this.handleShot(p, shot, cmd.interp);
           this.keepInBounds(p);
@@ -2113,7 +2124,8 @@ export class Game {
         (s.reload > 0 ? RF_RELOAD : 0) |
         (s.zoom > 0 ? RF_ZOOM : 0) |
         (s.aiming ? RF_AIM : 0) |
-        (s.gold && s.weapon === s.primary ? RF_GOLD : 0);
+        (s.gold && s.weapon === s.primary ? RF_GOLD : 0) |
+        (s.jam[s.weapon] > 0 ? RF_JAM : 0);
       ps.push([p.id, round(s.x, 10), round(s.y, 10), round(s.z, 10), round(s.yaw, 1000), round(s.pitch, 1000), flags, s.weapon, round(s.lean, LEAN_ROW_PRECISION)]);
     }
     const ad = this.airdrops.map((d) => [d.id, d.x, round(d.y, 10), d.z, d.w, d.landed ? 1 : 0]);

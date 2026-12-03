@@ -59,7 +59,7 @@ test('scene caps are exercised in a dense map and ranges exclude distant entitie
 });
 
 test('renderView only builds a scene with a living grounded snapshot and world', () => {
-  const v = welcome({ t: 'welcome', spectators: [], id: 1, time: 0, match: { phase: 'live', mode: 'ffa', map: 0, endsAt: 100, teams: [], limit: 0 }, roster: [], token: '', maxPlayers: 10, spectator: null, ready: { kind: 'confirmed' }, idleKickMs: null, idleKickWarmupMs: null });
+  const v = welcome({ t: 'welcome', spectators: [], id: 1, time: 0, match: { phase: 'live', mode: 'ffa', map: 0, endsAt: 100, teams: [], limit: 0, weaponJam: false }, roster: [], token: '', maxPlayers: 10, spectator: null, ready: { kind: 'confirmed' }, idleKickMs: null, idleKickWarmupMs: null });
   const read = (world?: CollisionWorld) => JSON.parse(JSON.stringify(renderView(v, { kind: 'idle' }, undefined, world)));
   const world = new CollisionWorld(getMaps()[0]);
   assert.equal(read(world).scene, null);
@@ -71,4 +71,17 @@ test('renderView only builds a scene with a living grounded snapshot and world',
   assert.equal(read(world).scene, null);
   v.self.dropping = false; v.self.health = 0;
   assert.equal(read(world).scene, null);
+});
+
+test('get_state reports a jammed gun in hand and the raps it still needs', () => {
+  const v = welcome({ t: 'welcome', spectators: [], id: 1, time: 0, match: { phase: 'live', mode: 'ffa', map: 0, endsAt: 100, teams: [], limit: 0, weaponJam: true }, roster: [], token: '', maxPlayers: 10, spectator: null, ready: { kind: 'confirmed' }, idleKickMs: null, idleKickWarmupMs: null });
+  v.self = createPlayerState();
+  v.self.dropping = false;
+  assert.equal(renderView(v, { kind: 'idle' }).you.jammed, false);
+  assert.equal(renderView(v, { kind: 'idle' }).you.jamRaps, 0);
+  v.self.jam[v.self.weapon] = 4;
+  assert.equal(renderView(v, { kind: 'idle' }).you.jammed, true);
+  assert.equal(renderView(v, { kind: 'idle' }).you.jamRaps, 4);
+  v.self.weapon = 0;
+  assert.equal(renderView(v, { kind: 'idle' }).you.jammed, false, 'the hammer in hand is not jammed');
 });

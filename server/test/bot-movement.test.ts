@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BTN, CollisionWorld, TICK_RATE, WEAPON, applyCmd, createPlayerState, getMaps, spawnState,
-  type BombPlaces, type MapDef,
+  type BombPlaces, type MapDef, NO_JAMS,
 } from '@calindra-strike/shared';
 import { BotBrain, pickBombGoal, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
@@ -54,7 +54,7 @@ describe('bot stairs and crates', () => {
       brain.setDirective({ kind: 'goto', x: to[0], y: to[1], z: to[2] });
       let arrivedAt = -1;
       for (env.tick = 1; env.tick <= SECONDS(40) && arrivedAt < 0; env.tick++) {
-        applyCmd(collision, self.state, brain.think(self, env), 1);
+        applyCmd(collision, self.state, brain.think(self, env), 1, NO_JAMS);
         if (brain.arrived) arrivedAt = env.tick;
       }
       assert.ok(arrivedAt > 0, 'never arrived, stopped at ' + [self.state.x, self.state.y, self.state.z].map(Math.round));
@@ -62,7 +62,7 @@ describe('bot stairs and crates', () => {
       assert.ok(Math.abs(self.state.y - floor) <= 20, 'arrived at height ' + self.state.y + ', not on the ' + floor + ' surface');
       for (let i = 0; i < SECONDS(3); i++) {
         env.tick++;
-        applyCmd(collision, self.state, brain.think(self, env), 1);
+        applyCmd(collision, self.state, brain.think(self, env), 1, NO_JAMS);
         assert.ok(self.state.y >= floor - 20, 'came back down to ' + self.state.y);
       }
     });
@@ -77,7 +77,7 @@ describe('bot stairs and crates', () => {
     const brain = new BotBrain(0.5);
     let climbedAt = -1;
     for (env.tick = 1; env.tick <= SECONDS(40); env.tick++) {
-      applyCmd(collision, self.state, brain.think(self, env), 1);
+      applyCmd(collision, self.state, brain.think(self, env), 1, NO_JAMS);
       if (climbedAt < 0 && Math.hypot(bomb.x - self.state.x, bomb.z - self.state.z) < 60 && Math.abs(self.state.y - bomb.y) <= 20) climbedAt = env.tick;
       if (climbedAt > 0 && env.tick > climbedAt + SECONDS(3)) break;
     }
@@ -115,8 +115,8 @@ describe('bot escorts', () => {
     for (env.tick = 1; env.tick <= SECONDS(30); env.tick++) {
       const carrierCmd = carrierBrain.think(carrier, env);
       const escortCmd = escortBrain.think(escort, env);
-      applyCmd(collision, carrier.state, carrierCmd, 1);
-      applyCmd(collision, escort.state, escortCmd, 1);
+      applyCmd(collision, carrier.state, carrierCmd, 1, NO_JAMS);
+      applyCmd(collision, escort.state, escortCmd, 1, NO_JAMS);
       if (carrierCmd.buttons & BTN.USE && env.bomb?.kind === 'carried') {
         env.bomb = { kind: 'planting', carrier: carrier.id, doneAtTick: env.tick + SECONDS(3) };
       }

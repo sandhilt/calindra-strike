@@ -26,7 +26,7 @@ import {
   packState,
   spawnState,
   unpackState,
-  weaponDef,
+  weaponDef, NO_JAMS,
 } from '../src/index.ts';
 
 const ADS_WEAPONS: readonly WeaponId[] = [WEAPON.PISTOL, WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.LMG, WEAPON.MGL];
@@ -45,7 +45,7 @@ type State = ReturnType<typeof createPlayerState>;
 function tick(s: State, buttons = 0, n = 1, weapon = 0) {
   const shots = [];
   for (let i = 0; i < n; i++) {
-    const shot = applyCmd(w, s, { seq: seq++, buttons, yaw: 0, pitch: 0, weapon, interp: 0 }, 9);
+    const shot = applyCmd(w, s, { seq: seq++, buttons, yaw: 0, pitch: 0, weapon, interp: 0 }, 9, NO_JAMS);
     if (shot) shots.push(shot);
   }
   return shots;

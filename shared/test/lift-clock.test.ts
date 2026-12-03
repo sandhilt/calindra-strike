@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BTN, CollisionWorld, LIFT_CLOCK_SLACK_TICKS, LIFT_STOP_WAIT_TICKS, MapBuilder, WEAPON,
-  applyCmd, createPlayerState, getMaps, liftCab, liftDoorOpen, packState, spawnState, unpackState, type Cmd, type Lift, type MapDef,
+  applyCmd, createPlayerState, getMaps, liftCab, liftDoorOpen, packState, spawnState, unpackState, type Cmd, type Lift, type MapDef, NO_JAMS,
 } from '../src/index.ts';
 
 const LIFT: Lift = { minX: -56, maxX: 56, minZ: 100, maxZ: 212, stops: [0, 192, 384], doors: [] };
@@ -31,7 +31,7 @@ function rideWithClock(clock: (i: number) => number, buttons: (i: number) => num
   for (let i = 0; i < 2 * period; i++) {
     world.liftTick = clock(i);
     const cmd: Cmd = { seq: i, buttons: buttons(i), yaw: 0, pitch: 0, weapon: 0, interp: 0 };
-    applyCmd(world, s, cmd, 1);
+    applyCmd(world, s, cmd, 1, NO_JAMS);
     if (Math.abs(s.y - liftCab(LIFT, world.liftTick).y) > 0.01) return i;
   }
   return -1;
@@ -59,7 +59,7 @@ describe('the ride is a state, not a distance', () => {
     assert.equal(liftCab(LIFT, waitsAtMiddle).y, 192);
     for (let i = 0; i < 40; i++) {
       world.liftTick = waitsAtMiddle + (i % 2 ? 12 : -12);
-      applyCmd(world, s, { seq: i, buttons: 0, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1);
+      applyCmd(world, s, { seq: i, buttons: 0, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1, NO_JAMS);
       if (liftCab(LIFT, world.liftTick).y > 40) assert.ok(s.y < 1, `snapped up to ${s.y} at command ${i}`);
     }
   });
@@ -82,7 +82,7 @@ describe('a rider at a doorway edge of Shopping Sul Rio', () => {
     let inSolid = -1;
     for (let i = 0; i < 500; i++) {
       world.liftTick = arrive + 2 + clock(i);
-      applyCmd(world, s, { seq: i, buttons: buttons(i), yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1);
+      applyCmd(world, s, { seq: i, buttons: buttons(i), yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1, NO_JAMS);
       const inShaft = s.x > lift.minX && s.x < lift.maxX && s.z > lift.minZ && s.z < lift.maxZ;
       if (fell < 0 && inShaft && Math.abs(s.y - liftCab(lift, world.liftTick).y) > 0.01) fell = i;
       if (inSolid < 0 && world.hullOverlaps(s.x, s.y + 0.01, s.z, 72)) inSolid = i;
@@ -108,7 +108,7 @@ describe('a rider at a doorway edge of Shopping Sul Rio', () => {
     s.dropping = false;
     for (let i = 0; i < 60; i++) {
       world.liftTick = shut + i;
-      applyCmd(world, s, { seq: i, buttons: BTN.FWD, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1);
+      applyCmd(world, s, { seq: i, buttons: BTN.FWD, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1, NO_JAMS);
     }
     assert.ok(s.z > lift.maxZ, `walked into the empty shaft to z ${s.z}`);
     assert.equal(s.y, 192);
@@ -126,16 +126,16 @@ describe('prediction and server agree on a ride', () => {
     const cmd = (i: number): Cmd => ({ seq: i, buttons: 0, yaw: 0, pitch: 0, weapon: 0, interp: 0 });
     for (let i = 0; i < 70; i++) {
       server.liftTick = clock(i);
-      applyCmd(server, s, cmd(i), 1);
+      applyCmd(server, s, cmd(i), 1, NO_JAMS);
     }
     const predicted = createPlayerState();
     unpackState(packState(s), predicted);
     assert.equal(predicted.lift, s.lift);
     for (let i = 70; i < 140; i++) {
       server.liftTick = clock(i);
-      applyCmd(server, s, cmd(i), 1);
+      applyCmd(server, s, cmd(i), 1, NO_JAMS);
       client.liftTick = clock(i);
-      applyCmd(client, predicted, cmd(i), 1);
+      applyCmd(client, predicted, cmd(i), 1, NO_JAMS);
       assert.equal(predicted.y, s.y, `command ${i}`);
     }
     assert.equal(s.y, liftCab(LIFT, clock(139)).y);
@@ -161,7 +161,7 @@ describe('boarding through a Mirante doorway', () => {
     s.vz = vz;
     for (let i = 0; i < 120; i++) {
       world.liftTick = clock(i);
-      applyCmd(world, s, { seq: i, buttons: i < 10 ? buttons : 0, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1);
+      applyCmd(world, s, { seq: i, buttons: i < 10 ? buttons : 0, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1, NO_JAMS);
       const inShaft = s.z < lift.maxZ && s.z > lift.minZ;
       if (inShaft && i > 0 && s.y < 383 && Math.abs(s.y - liftCab(lift, world.liftTick).y) > 0.01) return i;
     }

@@ -1,6 +1,6 @@
 import {
   TICK_RATE, TICK_MS, WEAPON, applyCmd, createPlayerState, RF_ALIVE, getMap, packState, spawnState,
-  type PlayerState,
+  type PlayerState, NO_JAMS,
 } from '../../shared/src/index.ts';
 import { BotDriver, type Brain, type Snap } from '../bot-driver.ts';
 
@@ -39,7 +39,7 @@ export class SimBot {
     if (!this.input || tick % 2 === 0) this.input = this.driver.drive(snap, map, this.id, teams, tick);
     const cmd = { ...this.input, seq: ++this.seq, interp: 0 };
     this.driver.sent(cmd);
-    applyCmd(world, this.state, cmd, 1);
+    applyCmd(world, this.state, cmd, 1, NO_JAMS);
   }
 }
 export type { PlayerState };

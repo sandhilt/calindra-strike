@@ -1916,7 +1916,7 @@ export class ClientGame {
   /** One predicted command, with the same warmup ammo rule as the server so the reserve never mispredicts. */
   private predict(s: PlayerState, cmd: Cmd): ShotInfo | null {
     this.collision.liftTick = liftClockTick(cmd.interp, INTERP_DELAY_MS, Math.round(this.serverNow() / TICK_MS));
-    const shot = applyCmd(this.collision, s, cmd, this.myId);
+    const shot = applyCmd(this.collision, s, cmd, this.myId, { weaponJam: this.match.weaponJam });
     if (this.match.phase === 'warmup') refillReserve(s);
     return shot;
   }

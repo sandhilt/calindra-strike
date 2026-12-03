@@ -10,6 +10,9 @@ import {
   DROP_FALL_SPEED,
   FRICTION,
   GRAVITY,
+  JAM_CHANCE_PER_SHOT,
+  JAM_RAPS_TO_CLEAR,
+  JAM_RAP_MIN_TICKS,
   JUMP_SPEED,
   LEAN_BODY_SHIFT_UNITS,
   LEAN_HEAD_SHIFT_UNITS,
@@ -102,7 +105,16 @@ export interface PlayerState {
   zoom: number;
   protect: number;
   resumeZoom: number; // AWP: zoom level restored once the bolt cycle ends (0 = none)
+  jam: number[]; // per weapon id: fresh ATTACK presses still needed to clear that gun's jam, 0 = working
+  jamRapAt: number; // tick of the last rap, so raps keep JAM_RAP_MIN_TICKS apart
 }
+
+/** Per-match rules the sim reads on every command. The server and client prediction get the same value, so both roll the same jams. */
+export interface SimRules {
+  readonly weaponJam: boolean; // WEAPON_JAM: guns that can jam do so when off never
+}
+
+export const NO_JAMS: SimRules = { weaponJam: false };
 
 export interface Cmd {
   seq: number;
@@ -169,17 +181,20 @@ export function createPlayerState(): PlayerState {
     zoom: 0,
     protect: 0,
     resumeZoom: 0,
+    jam: new Array(WEAPON_COUNT).fill(0),
+    jamRapAt: -1000,
   };
 }
 
 export function cloneState(s: PlayerState): PlayerState {
-  return { ...s, mag: s.mag.slice(), reserve: s.reserve.slice() };
+  return { ...s, mag: s.mag.slice(), reserve: s.reserve.slice(), jam: s.jam.slice() };
 }
 
 export function copyState(dst: PlayerState, s: PlayerState): void {
   Object.assign(dst, s);
   dst.mag = s.mag.slice();
   dst.reserve = s.reserve.slice();
+  dst.jam = s.jam.slice();
 }
 
 export const hullHeight = (s: { stance: Stance }): number => STANCES[s.stance].height;
@@ -233,6 +248,8 @@ export function spawnState(s: PlayerState, x: number, y: number, z: number, yaw:
   s.infiniteMgl = false;
   s.mag.fill(0);
   s.reserve.fill(0);
+  s.jam.fill(0);
+  s.jamRapAt = -1000;
   s.primary = primary;
   s.gold = false;
   fillAmmo(s, primary);
@@ -253,6 +270,7 @@ export function giveWeapon(s: PlayerState, id: WeaponId): void {
   s.primary = id;
   s.gold = false;
   fillAmmo(s, id);
+  s.jam[id] = 0;
   if (s.weapon !== id) s.lastWeapon = s.weapon;
   s.weapon = id;
   s.deploy = weaponDef(id).deployTicks;
@@ -729,7 +747,7 @@ function reloadReserve(s: PlayerState, def: WeaponDef): number {
 
 function startReload(s: PlayerState, def: WeaponDef): void {
   const timing = def.reloadTiming;
-  if (!timing || s.reload > 0) return;
+  if (!timing || s.reload > 0 || s.jam[def.id] > 0) return;
   const shells = shellsToLoad(def, s.mag[def.id], reloadReserve(s, def), s.halvedAmmo);
   if (shells <= 0) return;
   s.reload = timing.kind === 'shells' ? timing.startTicks + shellStepTicks(timing, shells) : def.reloadTicks;
@@ -849,7 +867,47 @@ function fire(s: PlayerState, def: WeaponDef, seedBase: number, heavy: boolean):
   return { weapon: def.id, heavy, ox: eye.x, oy: eye.y, oz: eye.z, dirs, tick: s.tick };
 }
 
-function weaponTick(s: PlayerState, buttons: number, seedBase: number): ShotInfo | null {
+/** The hammer swings and the MGL (Azeitadora) is the one gun that never jams. */
+function jams(def: WeaponDef): boolean {
+  return def.slot !== 3 && def.id !== WEAPON.MGL;
+}
+
+const JAM_SEED_SALT = 0x6a616d;
+
+/**
+ * The jam roll for one trigger pull, in [0, 1). Seeded by the tick with a salt of
+ * its own, so it does not repeat the spread roll (`fire` seeds that by the tick alone).
+ */
+export function jamRoll(seedBase: number, tick: number): number {
+  return mulberry32(hashSeed(seedBase, tick ^ JAM_SEED_SALT))();
+}
+
+/**
+ * Where two jam states differ (only the gun in hand changes in one command):
+ * 1 when a gun just jammed, 0 when its last rap cleared it, null otherwise.
+ */
+export function jamChange(before: readonly number[], after: readonly number[]): 0 | 1 | null {
+  let change: 0 | 1 | null = null;
+  for (let id = 0; id < WEAPON_COUNT; id++) {
+    if (before[id] === 0 && after[id] > 0) change = 1;
+    else if (before[id] > 0 && after[id] === 0) change = 0;
+  }
+  return change;
+}
+
+/**
+ * A fresh ATTACK press (the button was up on the previous command) with a
+ * jammed gun in hand is a rap, JAM_RAP_MIN_TICKS after the last one. Holding
+ * the button does not rap. Returns true when this command was a rap.
+ */
+function rapJam(s: PlayerState, def: WeaponDef, attack: boolean): boolean {
+  if (s.jam[def.id] <= 0 || !attack || s.attackHeld || s.tick - s.jamRapAt < JAM_RAP_MIN_TICKS) return false;
+  s.jam[def.id]--;
+  s.jamRapAt = s.tick;
+  return true;
+}
+
+function weaponTick(s: PlayerState, buttons: number, seedBase: number, rules: SimRules): ShotInfo | null {
   const def = weaponDef(s.weapon);
   const attack = (buttons & BTN.ATTACK) !== 0;
   const attack2 = (buttons & BTN.ATTACK2) !== 0;
@@ -873,7 +931,9 @@ function weaponTick(s: PlayerState, buttons: number, seedBase: number): ShotInfo
   interruptShellReload(s, def, attack);
   s.aiming = aimHeld(s, buttons) && !s.sprinting;
 
-  const ready = !s.dropping && !s.sprinting && s.deploy === 0 && s.reload === 0 && s.tick >= s.nextFire;
+  // a jammed gun fires nothing until raps clear it; the rap press itself does not fire
+  const rapped = rapJam(s, def, attack);
+  const ready = !s.dropping && !s.sprinting && s.deploy === 0 && s.reload === 0 && s.tick >= s.nextFire && s.jam[def.id] <= 0 && !rapped;
   if (def.slot === 3) {
     if (ready && (attack || attack2)) {
       const heavy = attack2 && !attack && !!def.heavy;
@@ -881,7 +941,10 @@ function weaponTick(s: PlayerState, buttons: number, seedBase: number): ShotInfo
       shot = fire(s, def, seedBase, heavy);
     }
   } else if (attack && ready && (def.auto || !s.attackHeld)) {
-    if (s.mag[def.id] > 0) {
+    if (s.mag[def.id] > 0 && rules.weaponJam && jams(def) && jamRoll(seedBase, s.tick) < JAM_CHANCE_PER_SHOT) {
+      // the trigger pull jams: no round is spent and nothing fires until the raps clear it
+      s.jam[def.id] = JAM_RAPS_TO_CLEAR;
+    } else if (s.mag[def.id] > 0) {
       s.mag[def.id]--;
       s.nextFire = s.tick + def.fireTicks;
       shot = fire(s, def, seedBase, false);
@@ -903,13 +966,13 @@ function weaponTick(s: PlayerState, buttons: number, seedBase: number): ShotInfo
  * single source of truth: the server runs it authoritatively and the client
  * runs it for prediction and replays it after every snapshot.
  */
-export function applyCmd(w: CollisionWorld, s: PlayerState, cmd: Cmd, seedBase: number): ShotInfo | null {
+export function applyCmd(w: CollisionWorld, s: PlayerState, cmd: Cmd, seedBase: number, rules: SimRules): ShotInfo | null {
   s.tick++;
   s.yaw = wrapAngle(cmd.yaw);
   s.pitch = clamp(cmd.pitch, -MAX_PITCH, MAX_PITCH);
   if (cmd.weapon) switchWeapon(s, cmd.weapon);
   playerMove(w, s, cmd.buttons, TICK_DT);
-  return weaponTick(s, cmd.buttons, seedBase);
+  return weaponTick(s, cmd.buttons, seedBase, rules);
 }
 
 // ---------------------------------------------------------------- hitboxes

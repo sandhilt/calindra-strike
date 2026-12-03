@@ -9,7 +9,7 @@ import {
   WEAPON,
   BTN,
   MapBuilder,
-  getMaps,
+  getMaps, NO_JAMS,
 } from '@calindra-strike/shared';
 import { BotBrain, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
@@ -38,7 +38,7 @@ test('goto reaches the Forja warehouse and retains its arrival status', () => {
   const brain = new BotBrain(1);
   brain.setDirective({ kind: 'goto', x: 960, y: 0, z: -1100 });
   for (env.tick = 1; env.tick <= 1800 && !brain.arrived; env.tick++) {
-    applyCmd(env.world, self.state, brain.think(self, env), 1);
+    applyCmd(env.world, self.state, brain.think(self, env), 1, NO_JAMS);
   }
   assert.ok(brain.arrived);
   assert.equal(brain.think(self, env).buttons & BTN.FWD, 0);
@@ -77,7 +77,7 @@ test('engage aims and fires only toward the named enemy, then ends for a teammat
       const expected = Math.atan2(-(target.state.x - self.state.x), -(target.state.z - self.state.z));
       assert.ok(Math.abs(cmd.yaw - expected) < 0.1);
     }
-    applyCmd(env.world, self.state, cmd, 1);
+    applyCmd(env.world, self.state, cmd, 1, NO_JAMS);
   }
   assert.ok(shots > 0);
   assert.ok(players.every((p) => p.state.health === 100));
@@ -96,8 +96,8 @@ test('explicit null preserves autonomous behavior for the same random stream', (
     a.env.tick = b.env.tick = tick;
     const cmd = first.think(a.self, a.env);
     assert.deepEqual(cmd, second.think(b.self, b.env));
-    applyCmd(a.env.world, a.self.state, cmd, 1);
-    applyCmd(b.env.world, b.self.state, cmd, 1);
+    applyCmd(a.env.world, a.self.state, cmd, 1, NO_JAMS);
+    applyCmd(b.env.world, b.self.state, cmd, 1, NO_JAMS);
   }
 });
 
@@ -138,7 +138,7 @@ test('engage on an enemy with no walk to it does not re-search that goal every t
   };
   const brain = new BotBrain(0.5);
   brain.setDirective({ kind: 'engage', targetId: enemy.id });
-  for (env.tick = 1; env.tick <= 120; env.tick++) applyCmd(env.world, self.state, brain.think(self, env), self.id);
+  for (env.tick = 1; env.tick <= 120; env.tick++) applyCmd(env.world, self.state, brain.think(self, env), self.id, NO_JAMS);
   assert.ok(searches <= 10, `${searches} path searches in 120 ticks`);
   assert.ok(Math.hypot(self.state.x - start.x, self.state.z - start.z) > 50, 'the bot stood still');
 });

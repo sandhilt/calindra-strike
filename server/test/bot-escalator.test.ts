@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, TICK_RATE, WEAPON, applyCmd, createPlayerState, getMaps, spawnState } from '@calindra-strike/shared';
+import { CollisionWorld, TICK_RATE, WEAPON, applyCmd, createPlayerState, getMaps, spawnState, NO_JAMS } from '@calindra-strike/shared';
 import { BotBrain, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -29,7 +29,7 @@ function walk(from: [number, number, number], to: [number, number, number], limi
   brain.setDirective({ kind: 'goto', x: to[0], y: to[1], z: to[2] });
   for (env.tick = 1; env.tick <= TICK_RATE * limitSeconds; env.tick++) {
     collision.liftTick = env.tick;
-    applyCmd(collision, state, brain.think(self, env), 1);
+    applyCmd(collision, state, brain.think(self, env), 1, NO_JAMS);
     if (brain.arrived) return { seconds: env.tick / TICK_RATE, at: [state.x, state.y, state.z].map(Math.round) };
   }
   return { seconds: Infinity, at: [state.x, state.y, state.z].map(Math.round) };

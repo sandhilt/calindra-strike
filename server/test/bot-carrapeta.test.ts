@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import {
-  CTF_PICKUP_RADIUS_UNITS, CollisionWorld, MapBuilder, WEAPON, applyCmd, createPlayerState, getMaps, spawnState,
+  CTF_PICKUP_RADIUS_UNITS, CollisionWorld, MapBuilder, WEAPON, applyCmd, createPlayerState, getMaps, spawnState, NO_JAMS,
 } from '@calindra-strike/shared';
 import { BotBrain, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
@@ -29,7 +29,7 @@ it('walks to a Carrapeta drop in the same nav cell until it is within pickup rea
   const env: BotEnv = { world, nav, mode: 'carrapeta', carrapeta: drop, players: [self], airdrops: [], tick: 0, now: 0, random: () => 0.5 };
   const brain = new BotBrain(0.5);
   for (env.tick = 1; env.tick <= 120 && distance() > CTF_PICKUP_RADIUS_UNITS; env.tick++) {
-    applyCmd(world, state, brain.think(self, env), self.id);
+    applyCmd(world, state, brain.think(self, env), self.id, NO_JAMS);
   }
   assert.ok(distance() <= CTF_PICKUP_RADIUS_UNITS, `bot stopped ${distance()} units from the drop`);
 });

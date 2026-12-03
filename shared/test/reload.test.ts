@@ -21,7 +21,7 @@ import {
   reloadTotalTicks,
   spawnState,
   unpackState,
-  weaponDef,
+  weaponDef, NO_JAMS,
 } from '../src/index.ts';
 
 function flatWorld(): CollisionWorld {
@@ -36,7 +36,7 @@ let seq = 0;
 
 function step(s: ReturnType<typeof createPlayerState>, buttons: number) {
   const cmd: Cmd = { seq: seq++, buttons, yaw: 0, pitch: 0, weapon: 0, interp: 0 };
-  return applyCmd(world, s, cmd, 7);
+  return applyCmd(world, s, cmd, 7, NO_JAMS);
 }
 
 function idle(s: ReturnType<typeof createPlayerState>, ticks: number): void {
@@ -240,7 +240,7 @@ describe('shotgun shell reload', () => {
     const s = ready(WEAPON.SHOTGUN);
     s.mag[WEAPON.SHOTGUN] = 1;
     step(s, BTN.RELOAD);
-    applyCmd(world, s, { seq: seq++, buttons: 0, yaw: 0, pitch: 0, weapon: 2, interp: 0 }, 7);
+    applyCmd(world, s, { seq: seq++, buttons: 0, yaw: 0, pitch: 0, weapon: 2, interp: 0 }, 7, NO_JAMS);
     assert.equal(s.reload, 0);
     assert.equal(s.mag[WEAPON.SHOTGUN], 1);
   });

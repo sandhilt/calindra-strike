@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BTN, CollisionWorld, STAND_HEIGHT, WEAPON, applyCmd, cloneState, createPlayerState, getMaps, spawnState } from '@calindra-strike/shared';
+import { BTN, CollisionWorld, STAND_HEIGHT, WEAPON, applyCmd, cloneState, createPlayerState, getMaps, spawnState, NO_JAMS } from '@calindra-strike/shared';
 import { NavGrid } from '../src/nav.ts';
 
 const PLAYER_HALF_UNITS = 16;
@@ -56,12 +56,12 @@ for (const map of getMaps()) {
         if (world.hullOverlaps(x, map.dropHeight, z, STAND_HEIGHT)) continue;
         const glider = createPlayerState();
         spawnState(glider, x, map.dropHeight, z, 0, WEAPON.RIFLE);
-        for (let i = 0; i < 60 * 20 && glider.dropping; i++) applyCmd(world, glider, { seq: i, buttons: 0, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1);
+        for (let i = 0; i < 60 * 20 && glider.dropping; i++) applyCmd(world, glider, { seq: i, buttons: 0, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1, NO_JAMS);
         if (glider.y < NAV_CEILING_UNITS) continue;
         checked++;
         const escapes = [0, 1, 2, 3].map((quarter) => {
           const walker = cloneState(glider);
-          for (let i = 0; i < 60 * 6; i++) applyCmd(world, walker, { seq: i, buttons: BTN.FWD, yaw: (quarter * Math.PI) / 2, pitch: 0, weapon: 0, interp: 0 }, 1);
+          for (let i = 0; i < 60 * 6; i++) applyCmd(world, walker, { seq: i, buttons: BTN.FWD, yaw: (quarter * Math.PI) / 2, pitch: 0, weapon: 0, interp: 0 }, 1, NO_JAMS);
           return walker.y < NAV_CEILING_UNITS - 20;
         });
         assert.ok(escapes.some(Boolean), `a glider landing on the ${box.mat} box at ${x},${z} (top ${box.max.y}) cannot get off it`);

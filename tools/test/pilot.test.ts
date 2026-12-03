@@ -10,7 +10,7 @@ import {
   BTN,
   RF_ALIVE,
   RF_DROP,
-  packState,
+  packState, NO_JAMS,
 } from '../../shared/src/index.ts';
 import { NavGrid } from '../../server/src/nav.ts';
 import { ActionOverlay } from '../mcp/actions.ts';
@@ -26,7 +26,7 @@ function fixture() {
     id: 1,
     time: 1000,
     roster: [[1, 'agent', 0, 0, 0]],
-    match: { phase: 'live', mode: 'tdm', map: 0, endsAt: 10000, teams: [0, 0], limit: 0 },
+    match: { phase: 'live', mode: 'tdm', map: 0, endsAt: 10000, teams: [0, 0], limit: 0, weaponJam: false },
     maxPlayers: 16,
     token: '',
     spectator: null,
@@ -47,7 +47,7 @@ test('adapter maps goto and follows a warehouse route with the shared simulation
   const intent = { kind: 'moveTo', x: 960, z: -1100 } as const;
   pilot.setIntent(intent, 0);
   for (let seq = 1; seq <= 1800 && !pilot.arrived; seq++) {
-    applyCmd(world, s, pilot.nextCmd(view, intent, nav, world, seq), 1);
+    applyCmd(world, s, pilot.nextCmd(view, intent, nav, world, seq), 1, NO_JAMS);
   }
   assert.ok(pilot.arrived, `Stopped at ${s.x},${s.y},${s.z}`);
   assert.ok(Math.hypot(s.x - 960, s.z + 1100) < 60);
@@ -178,7 +178,7 @@ function mall(at: [number, number, number]) {
   const nav = new NavGrid(world, map);
   const view = welcome({
     t: 'welcome', spectators: [], id: 1, time: 1000, roster: [[1, 'agent', 0, 0, 0]],
-    match: { phase: 'live', mode: 'tdm', map: 2, endsAt: 10000, teams: [0, 0], limit: 0 },
+    match: { phase: 'live', mode: 'tdm', map: 2, endsAt: 10000, teams: [0, 0], limit: 0, weaponJam: false },
     maxPlayers: 16, token: '', spectator: null, ready: { kind: 'confirmed' }, idleKickMs: null, idleKickWarmupMs: null,
   });
   const s = createPlayerState();
@@ -196,7 +196,7 @@ test('move_to a point on the top floor rides the glass lift, and move_to the gro
   let top = 0;
   for (let seq = 1; seq <= 60 * 40 && !pilot.arrived; seq++) {
     world.liftTick = seq;
-    applyCmd(world, s, pilot.nextCmd(view, up, nav, world, seq), 1);
+    applyCmd(world, s, pilot.nextCmd(view, up, nav, world, seq), 1, NO_JAMS);
     top = Math.max(top, s.y);
   }
   assert.ok(pilot.arrived, `Stopped at ${s.x},${s.y},${s.z}`);
@@ -205,7 +205,7 @@ test('move_to a point on the top floor rides the glass lift, and move_to the gro
   pilot.setIntent(down, s.y);
   for (let seq = 3000; seq <= 3000 + 60 * 40 && !pilot.arrived; seq++) {
     world.liftTick = seq;
-    applyCmd(world, s, pilot.nextCmd(view, down, nav, world, seq), 1);
+    applyCmd(world, s, pilot.nextCmd(view, down, nav, world, seq), 1, NO_JAMS);
   }
   assert.ok(pilot.arrived, `Stopped at ${s.x},${s.y},${s.z}`);
   assert.ok(Math.abs(s.y) <= 20, 'back on the ground, at ' + s.y);

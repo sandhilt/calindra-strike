@@ -24,6 +24,7 @@ const game = new Game({
   plantTimeoutMs: cfg.plantTimeoutMs,
   objectiveRespawnMs: cfg.objectiveRespawnMs,
   friendlyFire: cfg.friendlyFire,
+  weaponJam: cfg.weaponJam,
   eliminationWait: cfg.eliminationWait,
   airdropFirstMs: cfg.airdropFirstMs,
   botFill: cfg.botFill,

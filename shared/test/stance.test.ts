@@ -37,7 +37,7 @@ import {
   rayHitbox,
   spawnState,
   unpackState,
-  weaponDef,
+  weaponDef, NO_JAMS,
 } from '../src/index.ts';
 
 function testMap(build: (b: MapBuilder) => void): CollisionWorld {
@@ -53,7 +53,7 @@ function run(world: CollisionWorld, s: ReturnType<typeof createPlayerState>, tic
   const shots = [];
   for (let i = 0; i < ticks; i++) {
     const cmd: Cmd = { seq: seq++, buttons, yaw, pitch: 0, weapon: i === 0 ? weapon : 0, interp: 0 };
-    const shot = applyCmd(world, s, cmd, 7);
+    const shot = applyCmd(world, s, cmd, 7, NO_JAMS);
     if (shot) shots.push(shot);
   }
   return shots;

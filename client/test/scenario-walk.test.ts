@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BTN, CollisionWorld, STANCE, WEAPON, applyCmd, getMap, type Cmd, type ShotInfo } from '@calindra-strike/shared';
+import { BTN, CollisionWorld, STANCE, WEAPON, applyCmd, getMap, type Cmd, type ShotInfo, NO_JAMS } from '@calindra-strike/shared';
 import { tourPoints, groundAt, TOUR_EYE_HEIGHT } from '../src/benchmark/tours.ts';
 import { lookDirection, shotPaths, spawnWalker, ticksDue, walkButtons, weaponRequest } from '../src/debug/scenario-walk.ts';
 
@@ -47,10 +47,10 @@ test('a walker dropped above a floor lands on it, and a jump lifts it again', ()
   assert.ok(Number.isFinite(ground), 'the first tour point stands on a floor');
   const player = spawnWalker(world, point.x, point.z, 0, WEAPON.RIFLE, ground + TOUR_EYE_HEIGHT);
   assert.equal(player.dropping, false);
-  for (let i = 0; i < 120; i++) applyCmd(world, player, cmd(0), 1);
+  for (let i = 0; i < 120; i++) applyCmd(world, player, cmd(0), 1, NO_JAMS);
   assert.equal(player.onGround, true);
   assert.ok(Math.abs(player.y - ground) < 1, `feet on the floor (${player.y} vs ${ground})`);
-  applyCmd(world, player, cmd(BTN.JUMP), 1);
+  applyCmd(world, player, cmd(BTN.JUMP), 1, NO_JAMS);
   assert.ok(player.vy > 0, 'jump leaves the floor');
 });
 
@@ -59,8 +59,8 @@ test('crouch lowers the stance while the duck key is held', () => {
   const world = new CollisionWorld(map);
   const point = tourPoints(map)[0];
   const player = spawnWalker(world, point.x, point.z, 0, WEAPON.RIFLE, groundAt(world, point) + TOUR_EYE_HEIGHT);
-  for (let i = 0; i < 120; i++) applyCmd(world, player, cmd(0), 1);
-  for (let i = 0; i < 30; i++) applyCmd(world, player, cmd(BTN.DUCK), 1);
+  for (let i = 0; i < 120; i++) applyCmd(world, player, cmd(0), 1, NO_JAMS);
+  for (let i = 0; i < 30; i++) applyCmd(world, player, cmd(BTN.DUCK), 1, NO_JAMS);
   assert.equal(player.stance, STANCE.CROUCH);
 });
 

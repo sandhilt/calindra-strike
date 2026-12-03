@@ -1,5 +1,5 @@
 import {
-  BTN, SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, TICK_MS, WEAPON, slotWeapon, weaponDef,
+  BTN, JAM_RAP_MIN_TICKS, SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, TICK_MS, WEAPON, slotWeapon, weaponDef,
   type Cmd, type PlayerState, type WeaponId,
 } from '../../shared/src/index.ts';
 
@@ -54,6 +54,8 @@ export class ActionOverlay {
   /** Where the agent holds the crosshair, in radians; replaces the view the brain wanted until cleared. */
   aim: { yaw: number; pitch: number } | null = null;
   private fireTicks = 0;
+  /** Commands since the trigger last tapped on a jammed gun: a tap needs JAM_RAP_MIN_TICKS of them, so each one is fresh. */
+  private jamGap = 0;
   /** The pending trigger hold is the melee alt attack: the right button, and only on a weapon that has one. */
   private heavy = false;
   /** Last cmd seq the server reports as processed (snapshot `ack`). */
@@ -141,6 +143,7 @@ export class ActionOverlay {
     this.walk = false;
     this.aim = null;
     this.fireTicks = 0;
+    this.jamGap = 0;
     this.heavy = false;
     this.reloadPending = false;
     this.weaponPending = null;
@@ -214,12 +217,25 @@ export class ActionOverlay {
       // The sim only swings heavy when ATTACK is up, so the pilot's trigger is dropped.
       buttons = this.heavy ? (buttons & ~BTN.ATTACK) | BTN.ATTACK2 : buttons | BTN.ATTACK;
       this.fireTicks--;
+      if (!this.heavy && self.jam[self.weapon] > 0) buttons = this.rapPress(buttons);
     }
+    if (!(self && self.jam[self.weapon] > 0)) this.jamGap = 0;
     if (this.use && self && self.health > 0 && !self.dropping) {
       buttons &= ~(BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT | BTN.JUMP | BTN.ATTACK | BTN.ATTACK2);
       buttons |= BTN.USE;
     }
     return this.aim ? { ...cmd, buttons, weapon, yaw: this.aim.yaw, pitch: this.aim.pitch } : { ...cmd, buttons, weapon };
+  }
+
+  /**
+   * A jammed gun clears only on fresh ATTACK presses JAM_RAP_MIN_TICKS apart. Holding the trigger
+   * rapses nothing, so the pilot taps it once in every JAM_RAP_MIN_TICKS commands and releases it between.
+   */
+  private rapPress(buttons: number): number {
+    this.jamGap++;
+    const tap = this.jamGap >= JAM_RAP_MIN_TICKS;
+    if (tap) this.jamGap = 0;
+    return tap ? buttons | BTN.ATTACK : buttons & ~BTN.ATTACK;
   }
 
   private needsScopePress(self: PlayerState, wanted: number): boolean {

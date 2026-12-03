@@ -60,6 +60,7 @@ function bot(i: number, policy: ReconnectPolicy): void {
       const brain = brainFor(match.mode);
       driver = brain ? new BotDriver(brain, botSkill(skill / 100, Math.random)) : null;
     }
+    if (driver) driver.rules = { weaponJam: match.weaponJam };
     mode = match.mode;
     map = match.map;
   };

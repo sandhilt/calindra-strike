@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BTN, CollisionWorld, MapBuilder, WEAPON, applyCmd, createPlayerState, getMaps, spawnState } from '@calindra-strike/shared';
+import { BTN, CollisionWorld, MapBuilder, WEAPON, applyCmd, createPlayerState, getMaps, spawnState, NO_JAMS } from '@calindra-strike/shared';
 import { BotBrain, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -52,7 +52,7 @@ test('reload and manual control defer a rush, then a retreat waits for the swing
   env.manualWeaponControl = false;
   const rush = brain.think(self, env);
   assert.equal(rush.weapon, 3);
-  applyCmd(env.world, self.state, rush, self.id);
+  applyCmd(env.world, self.state, rush, self.id, NO_JAMS);
   assert.equal(self.state.weapon, WEAPON.HAMMER);
   self.state.mag[self.state.primary] = 0;
   self.state.reserve[self.state.primary] = 0;
@@ -70,7 +70,7 @@ test('a bot uses light swings and allows a brief gap before holstering the hamme
   enemy.state.z = -65;
   let swung = false;
   for (env.tick = 1; env.tick <= 60 && !swung; env.tick++) {
-    const shot = applyCmd(env.world, self.state, brain.think(self, env), self.id);
+    const shot = applyCmd(env.world, self.state, brain.think(self, env), self.id, NO_JAMS);
     if (shot?.weapon !== WEAPON.HAMMER) continue;
     assert.equal(shot.heavy, false);
     swung = true;
@@ -149,7 +149,7 @@ test('an unarmed bot with a hammer walks around a ledge it can see over instead 
     self.state.reserve[slot] = 0;
   }
   for (let i = 0; i < 900 && self.state.z > -100; i++) {
-    applyCmd(env.world, self.state, brain.think(self, env), self.id);
+    applyCmd(env.world, self.state, brain.think(self, env), self.id, NO_JAMS);
     env.tick++;
   }
   assert.ok(self.state.z < -100, `stuck at z=${Math.round(self.state.z)}`);

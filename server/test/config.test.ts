@@ -123,6 +123,19 @@ it('enables elimination join windows by default and accepts an explicit opt-out'
   assert.throws(() => loadConfig(), /Invalid ELIMINATION_WAIT/);
 });
 
+it('lets guns jam by default, and 0 turns it off', () => {
+  stubEnv('WEAPON_JAM', '');
+  assert.equal(loadConfig().weaponJam, true);
+  stubEnv('WEAPON_JAM', '1');
+  assert.equal(loadConfig().weaponJam, true);
+  for (const value of ['0', 'false']) {
+    stubEnv('WEAPON_JAM', value);
+    assert.equal(loadConfig().weaponJam, false);
+  }
+  stubEnv('WEAPON_JAM', 'sometimes');
+  assert.throws(() => loadConfig(), /WEAPON_JAM/);
+});
+
 it('turns friendly fire on only when the operator asks for it', () => {
   stubEnv('FRIENDLY_FIRE', '');
   assert.equal(loadConfig().friendlyFire, false);

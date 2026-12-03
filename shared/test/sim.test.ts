@@ -17,7 +17,7 @@ import {
   packState,
   spawnState,
   unpackState,
-  weaponDef,
+  weaponDef, NO_JAMS,
 } from '../src/index.ts';
 
 function testMap(build: (b: MapBuilder) => void): CollisionWorld {
@@ -46,7 +46,7 @@ function run(world: CollisionWorld, s: ReturnType<typeof createPlayerState>, tic
   const shots = [];
   for (let i = 0; i < ticks; i++) {
     const cmd: Cmd = { seq: seq++, buttons, yaw, pitch: 0, weapon: i === 0 ? weapon : 0, interp: 0 };
-    const shot = applyCmd(world, s, cmd, 7);
+    const shot = applyCmd(world, s, cmd, 7, NO_JAMS);
     if (shot) shots.push(shot);
   }
   return shots;
@@ -163,10 +163,10 @@ describe('determinism', () => {
     }
     const snap = packState(s);
     const a = cloneState(s);
-    for (const c of cmds) applyCmd(w, a, c, 3);
+    for (const c of cmds) applyCmd(w, a, c, 3, NO_JAMS);
     const b = createPlayerState();
     unpackState(snap, b);
-    for (const c of cmds) applyCmd(w, b, c, 3);
+    for (const c of cmds) applyCmd(w, b, c, 3, NO_JAMS);
     closeTo(b.x, a.x, 2);
     closeTo(b.y, a.y, 2);
     closeTo(b.z, a.z, 2);
@@ -212,8 +212,8 @@ describe('weapons', () => {
     const w = testMap(() => {});
     const a = grounded(w, 0, 0, WEAPON.SHOTGUN);
     const b = cloneState(a);
-    const sa = applyCmd(w, a, { seq: 1, buttons: BTN.ATTACK, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 42);
-    const sb = applyCmd(w, b, { seq: 1, buttons: BTN.ATTACK, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 42);
+    const sa = applyCmd(w, a, { seq: 1, buttons: BTN.ATTACK, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 42, NO_JAMS);
+    const sb = applyCmd(w, b, { seq: 1, buttons: BTN.ATTACK, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 42, NO_JAMS);
     assert.equal(sa?.dirs.length, 27);
     assert.deepEqual(sa?.dirs, sb?.dirs);
   });

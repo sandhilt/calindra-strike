@@ -11,7 +11,7 @@ import {
   getMaps,
   giveWeapon,
   spawnState,
-  weaponDef,
+  weaponDef, NO_JAMS,
 } from '../src/index.ts';
 
 /** One pass over the inputs a player can give a gun with no sights: the trace must not move when aim down sights ships. */
@@ -57,7 +57,7 @@ export function traceNoSightsWeapon(weapon: WeaponId): string {
   let seq = 0;
   const rows: unknown[] = [];
   const step = (buttons: number): void => {
-    const shot = applyCmd(w, s, { seq: seq++, buttons, yaw: 0.3, pitch: 0, weapon: 0, interp: 0 }, 9);
+    const shot = applyCmd(w, s, { seq: seq++, buttons, yaw: 0.3, pitch: 0, weapon: 0, interp: 0 }, 9, NO_JAMS);
     rows.push([
       s.x, s.z, s.vx, s.vz, s.sprinting, s.zoom, s.resumeZoom, s.stance, s.reload, s.deploy, s.nextFire, s.stamina,
       computeSpread(s), weaponDef(s.weapon).speed, shot ? shot.dirs : null,

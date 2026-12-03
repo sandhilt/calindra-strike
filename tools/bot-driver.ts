@@ -1,7 +1,7 @@
 import {
   BTN, CollisionWorld, DEG, TICK_MS, applyCmd, clamp, wrapAngle, PLAYER_RADIUS, RF_ALIVE, RF_DROP, WEAPON, stanceFromFlags, type Stance,
   createPlayerState, ctfBases, defuseBases, eyeHeight, getMap, unpackState,
-  carrapetaEnemies, isTeamMode, type BombPoint, type Cmd, type GameMode, type ServerMsg,
+  carrapetaEnemies, isTeamMode, type BombPoint, type Cmd, type GameMode, type ServerMsg, NO_JAMS, type SimRules,
 } from '../shared/src/index.ts';
 import {
   REACH_MAX_HEIGHT_UNITS, aimSkill, aimTolerance, crouchesToShoot, gauss, hasLineOfSight, aimHeight, sightHeights, readyToJump, restingSway, stepSway, waypointReached, type AimSkill,
@@ -107,6 +107,8 @@ export class BotDriver {
   private yaw = 0;
   private pitch = 0;
   private lastTime = -1;
+  /** The match's rules, set from its MatchInfo, so the replay rolls the same jams as the server. */
+  rules: SimRules = NO_JAMS;
 
   /** `skill` 0..1, the same scale as the server bots' BOT_SKILL. */
   constructor(brain: Brain, skill = 0.5, random: () => number = Math.random) {
@@ -129,7 +131,7 @@ export class BotDriver {
     this.pending = this.pending.filter((cmd) => cmd.seq > snap.ack);
     // the cab and the lift doors follow the server clock, so the replay runs the commands at the snapshot's tick
     world.liftTick = Math.round(snap.time / TICK_MS);
-    for (const cmd of this.pending) applyCmd(world, this.state, cmd, 1);
+    for (const cmd of this.pending) applyCmd(world, this.state, cmd, 1, this.rules);
     const { x, y, z, dropping } = this.state;
     const self = { x, y, z, team, id, dropping, alive: true };
     const eyeY = y + eyeHeight(this.state);

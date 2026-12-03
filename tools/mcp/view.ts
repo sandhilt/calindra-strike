@@ -318,6 +318,8 @@ export function renderView(
       halvedAmmo: s?.halvedAmmo ?? false,
       magCapacity: equipped && s ? magCapacity(equipped, s.halvedAmmo) : null,
       reloading: s ? s.reload > 0 : false,
+      jammed: s ? s.jam[s.weapon] > 0 : false,
+      jamRaps: s ? s.jam[s.weapon] : 0,
       ducked: s ? isLowered(s.stance) : false,
       stance: STANCE_NAMES[s?.stance ?? STANCE.STAND],
       sprinting: s?.sprinting ?? false,

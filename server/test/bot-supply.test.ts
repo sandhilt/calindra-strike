@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, MAX_ARMOR, TICK_RATE, WEAPON, applyCmd, createPlayerState, getMaps, inSupplyReach, spawnState } from '@calindra-strike/shared';
+import { CollisionWorld, MAX_ARMOR, TICK_RATE, WEAPON, applyCmd, createPlayerState, getMaps, inSupplyReach, spawnState, NO_JAMS } from '@calindra-strike/shared';
 import { BotBrain, pickSupplyGoal, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -62,7 +62,7 @@ describe('bots and the Mirante supply stand', () => {
     let reached = -1;
     for (e.tick = 1; e.tick <= TICK_RATE * 60 && reached < 0; e.tick++) {
       collision.liftTick = e.tick;
-      applyCmd(collision, self.state, brain.think(self, e), 1);
+      applyCmd(collision, self.state, brain.think(self, e), 1, NO_JAMS);
       if (shopping.supplies.some((stand) => inSupplyReach(self.state, stand))) reached = e.tick;
     }
     assert.ok(reached > 0, 'never reached a stand, stopped at ' + [self.state.x, self.state.y, self.state.z].map(Math.round));

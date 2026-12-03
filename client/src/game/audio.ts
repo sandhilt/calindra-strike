@@ -490,6 +490,29 @@ export class Sfx {
     this.tone(this.master, t + 0.13, 'triangle', 700, 420, 0.08, 0.07);
   }
 
+  /** A gun jams: the trigger falls on an empty chamber with a dry metallic click. */
+  jam(pos: Pos = null): void {
+    const t = this.ctx.currentTime;
+    const out = this.out(pos, 320);
+    this.noiseBurst(out, t, 3200, 4, 0.001, 0.02, 0.2, 'highpass');
+    this.tone(out, t, 'square', 1800, 900, 0.035, 0.05);
+  }
+
+  /** One rap on a jammed gun: the flat of the hand on the receiver, a dull thump. */
+  jamRap(): void {
+    const t = this.ctx.currentTime;
+    this.tone(this.master, t, 'sine', 160, 70, 0.09, 0.22);
+    this.noiseBurst(this.master, t, 500, 1.5, 0.002, 0.04, 0.12, 'lowpass');
+  }
+
+  /** The last rap clears the jam: the bolt snaps home. */
+  jamClear(pos: Pos = null): void {
+    const t = this.ctx.currentTime;
+    const out = this.out(pos, 320);
+    this.noiseBurst(out, t, 2400, 3, 0.001, 0.025, 0.18);
+    this.tone(out, t + 0.06, 'triangle', 900, 1300, 0.05, 0.08);
+  }
+
   /** Armed bug ticking: a short blip that gets higher as the fuse burns down (urgency 0..1). */
   bombBeep(pos: Pos, urgency: number): void {
     const t = this.ctx.currentTime;

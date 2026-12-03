@@ -12,6 +12,7 @@ import { BELT_BURST_S, type BeltFlow, stepBeltFlow } from './belt-anim.ts';
 import { restingJumpPose, stepJumpPose } from './jump-pose.ts';
 import { SwingPlayer } from './hammer-swing.ts';
 import { type KickFeel, type KickState, fireKick, kickFeelFor, kickTotal, pistolShotPose, stepKick } from './kick-anim.ts';
+import { JAM_DROOP_SECONDS, JAM_DROOP_UNITS, jamRapPose } from './jam-anim.ts';
 
 /** Sky light on the gun at full day; the day cycle scales it. */
 const VIEWMODEL_HEMI_INTENSITY = 1.4;
@@ -105,6 +106,10 @@ export interface ViewPose {
   lean?: number;
   /** Rounds left in the equipped magazine and what it holds, for the Azeitadora's drum. */
   rounds?: DrumRounds;
+  /** The gun in hand is jammed (WEAPON_JAM): it hangs a little lower until the raps clear it. Default false. */
+  jammed?: boolean;
+  /** Seconds since the last rap on the jammed gun, -1 when none is playing (see `jamRapPose`). Default -1. */
+  jamRap?: number;
 }
 
 /** First-person weapon rendered in its own scene on top of the world. */
@@ -141,6 +146,8 @@ export class ViewModel {
   private swayY = 0;
   private readonly kick: KickState = { thump: 0, push: 0 };
   private kickFeel: KickFeel = kickFeelFor(-1);
+  /** 0..1 blend of the jammed droop, so the gun sinks as the jam starts and lifts as it clears. */
+  private jamT = 0;
   private readonly jump = restingJumpPose();
   /** Seconds since the last AWP shot while its bolt is being worked, -1 when idle. */
   private boltCycle = -1;
@@ -450,13 +457,15 @@ export class ViewModel {
     const toEye = this.aimShift;
     this.holder.position.set(
       bobX + this.swayX + (p.lean ?? 0) * LEAN_GUN_UNITS * (1 - aim) - this.side * (3 * sprint + present * BOLT_PRESENT.leftUnits + reload.tilt * (exchange?.left ?? 0)) + toEye[0] * aim,
-      bobY - dip - 2.8 * sprint - 2 * slide - 2.5 * prone * (1 - aim) - this.swayY + air + present * BOLT_PRESENT.upUnits + reload.tilt * (exchange?.up ?? 0) + toEye[1] * aim,
+      bobY - dip - 2.8 * sprint - 2 * slide - 2.5 * prone * (1 - aim) - this.swayY + air + present * BOLT_PRESENT.upUnits + reload.tilt * (exchange?.up ?? 0) + toEye[1] * aim - smoothBlend(this.jamT) * JAM_DROOP_UNITS,
       toEye[2] * aim,
     );
     const seat = reload.seatKick * SEAT_KICK_UNITS;
-    this.kickGroup.position.set(0, kick * 0.4 + pistolShot.recoil * PISTOL_KICK.riseUnits - seat * 0.5, kick * 2.4 + pistolShot.recoil * PISTOL_KICK.backUnits + seat);
+    this.jamT = stepBlend(this.jamT, p.jammed ?? false, dt, JAM_DROOP_SECONDS);
+    const rap = jamRapPose(p.jamRap ?? -1);
+    this.kickGroup.position.set(0, kick * 0.4 + pistolShot.recoil * PISTOL_KICK.riseUnits - seat * 0.5 + rap.lift, kick * 2.4 + pistolShot.recoil * PISTOL_KICK.backUnits + seat - rap.forward);
     this.kickGroup.rotation.set(
-      kick * 0.09 + pistolShot.recoil * PISTOL_KICK.pitchRad + reload.tilt * RELOAD_PITCH - 0.14 * sprint,
+      kick * 0.09 + pistolShot.recoil * PISTOL_KICK.pitchRad + reload.tilt * RELOAD_PITCH - 0.14 * sprint + rap.pitch,
       0.38 * sprint,
       0.3 * sprint - 0.21 * slide - reload.tilt * (exchange?.roll ?? RELOAD_ROLL * framing.roll),
     );

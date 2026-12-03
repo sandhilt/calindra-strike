@@ -46,15 +46,21 @@ test('the viewer URL accepts every weapon tag, including unaccented lowercase ta
 
 test('the viewer URL requires its own key and defaults unknown choices', () => {
   assert.equal(viewerRequest('?weapon=awp&aim=1'), null);
-  const defaults = { weapon: WEAPONS.at(-1)?.id, skin: 'standard', aim: false, reload: null };
+  const defaults = { weapon: WEAPONS.at(-1)?.id, skin: 'standard', aim: false, reload: null, jam: false };
   assert.deepEqual(viewerRequest('?viewer'), defaults);
   assert.deepEqual(viewerRequest('?viewer&weapon=unknown&skin=unknown&aim=true&reload=bad'), defaults);
   assert.deepEqual(viewerRequest('?viewer&skin=standard&reload='), defaults);
 });
 
+test('the viewer URL holds the jammed pose only when asked for it', () => {
+  assert.equal(viewerRequest('?viewer&weapon=awp&jam=1')?.jam, true);
+  assert.equal(viewerRequest('?viewer&weapon=awp&jam=0')?.jam, false);
+  assert.equal(viewerRequest('?viewer&weapon=awp&jam=true')?.jam, false, 'only the literal 1 holds it');
+});
+
 test('the viewer URL selects the skin and aim pose and clamps reload progress', () => {
   assert.deepEqual(viewerRequest('?viewer&skin=carrapeta&aim=1&reload=0.35'), {
-    weapon: WEAPONS.at(-1)?.id, skin: 'carrapeta', aim: true, reload: 0.35,
+    weapon: WEAPONS.at(-1)?.id, skin: 'carrapeta', aim: true, reload: 0.35, jam: false,
   });
   assert.equal(viewerRequest('?viewer&reload=-1')?.reload, 0);
   assert.equal(viewerRequest('?viewer&reload=2')?.reload, 1);

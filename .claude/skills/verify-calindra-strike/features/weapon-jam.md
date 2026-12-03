@@ -1,6 +1,6 @@
 # Weapon jams
 
-Part 1 is server and sim only: the rule, the wire, the bots and the MCP. The client's jam animation, notice and sound come later, so a browser check cannot pass this feature yet. Say so in the report.
+The server and sim own the rule, the wire, the bots and the MCP. The client shows it: the HUD notice, the click and bolt sounds, the rap punch and the jammed droop in the first-person view. The rule is proven by the tests below; the look and sound are proven in the weapon viewer, not the MCP browser (no WebGL there).
 
 Start the isolated server with `WEAPON_JAM=1` (the default). Do not raise the chance through an env: the chance is `JAM_CHANCE_PER_SHOT` in `shared/src/constants.ts`, and only a test may change it.
 
@@ -9,4 +9,5 @@ Start the isolated server with `WEAPON_JAM=1` (the default). Do not raise the ch
 - A jammed pilot clears itself: keep one `fire { ms: 1000 }` running while `you.jammed` is true and check `you.jamRaps` falls to 0 over about 36 commands, then the next shot leaves a `sounds` entry for your own gun (own shots are not reported there, so check the magazine instead).
 - Bots: `node --run bots` against the sandbox. A bot that jams taps fire on its own, so its magazine should keep dropping after a jam and no bot should stay jammed for long.
 - Respawn clears a jam: after a death, `you.jammed` is false.
-- Not verifiable here: the jam sound, the notice and the animation (part 2), and anything in the 3D view (no WebGL in the MCP browser).
+- Client, in the weapon viewer: open `?viewer&weapon=rifle&jam=1` under headless Chromium with software GL (the harness recipe in AGENTS.md). The gun should show the held-down jam pose, and **bater** plays one rap. A still frame shows the pose, not the punch, and the sounds need a person. Ask the user to judge them.
+- Not verifiable here: the notice's look in a match (the MCP browser has no WebGL) and the sounds, which only a listener can judge.

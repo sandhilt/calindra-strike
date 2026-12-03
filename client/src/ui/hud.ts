@@ -149,6 +149,8 @@ export class Hud {
   private readonly bombCarry = h('div', { class: 'bomb-carry hidden', role: 'status' });
   /** The line above the ammo for the bag in reach (LMS and Gincana): hidden with null. */
   private readonly lootHint = h('div', { class: 'loot-hint glass', role: 'status', hidden: true });
+  /** The jammed gun in hand, with the raps left to clear it: hidden with null (see `jamNotice`). */
+  private readonly jamNotice = h('div', { class: 'jam-notice glass', role: 'status', hidden: true });
   private readonly plantFill = h('i', { style: 'width:0%' });
   private readonly plantBar = h('div', { class: 'bomb-bar glass hidden' }, [this.plantFill]);
   private readonly activityLabel = h('span', { class: 'activity-label' });
@@ -308,6 +310,7 @@ export class Hud {
       this.bombStatus,
       this.bombCarry,
       this.lootHint,
+      this.jamNotice,
       this.eventBanner,
       this.lunchBanner,
       this.carrapetaAura,
@@ -644,6 +647,14 @@ export class Hud {
     this.set('loot-hint', text ?? '', () => {
       this.lootHint.hidden = text === null;
       this.lootHint.textContent = text ?? '';
+    });
+  }
+
+  /** Redrawn only when the text changes, like the bag hint. */
+  setJamNotice(text: string | null): void {
+    this.set('jam-notice', text ?? '', () => {
+      this.jamNotice.hidden = text === null;
+      this.jamNotice.textContent = text ?? '';
     });
   }
 

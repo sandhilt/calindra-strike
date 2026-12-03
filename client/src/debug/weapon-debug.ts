@@ -7,6 +7,8 @@ export interface ViewerRequest {
   skin: WeaponSkin;
   aim: boolean;
   reload: number | null;
+  /** Holds the jammed pose (`jam=1`); a gun that cannot jam ignores it. */
+  jam: boolean;
 }
 
 export const DEFAULT_VIEWER_WEAPON = WEAPONS[WEAPONS.length - 1].id;
@@ -28,6 +30,7 @@ export function viewerRequest(search: string): ViewerRequest | null {
     skin: params.get('skin') === 'carrapeta' ? 'carrapeta' : 'standard',
     aim: params.get('aim') === '1',
     reload: Number.isFinite(reload) ? Math.min(1, Math.max(0, reload)) : null,
+    jam: params.get('jam') === '1',
   };
 }
 

@@ -49,7 +49,10 @@ function volcano(b: MapBuilder): void {
  *   - Shipping container you reach with a crate jump chain.
  *   - Tall sniper perches only reachable by landing on them from the sky.
  */
-export function buildForja({ volcano: withVolcano = false }: { volcano?: boolean } = {}): MapDef {
+export const FORJA_NEON_LIME = 0xa5fa00;
+
+/** `neon` colours the perimeter baseboards and their wash; the base map is lime. */
+export function buildForja({ volcano: withVolcano = false, neon: neonTint = FORJA_NEON_LIME }: { volcano?: boolean; neon?: number } = {}): MapDef {
   const b = new MapBuilder();
   const H = 1536;
 
@@ -57,7 +60,6 @@ export function buildForja({ volcano: withVolcano = false }: { volcano?: boolean
   b.add(-H - 64, -32, -H - 64, H + 64, 0, H + 64, 'ground');
   b.sealOutside(H, H);
 
-  const neonTint = 0xa5fa00;
   const baseboardHeight = 6;
   const baseboardDepth = 3;
 

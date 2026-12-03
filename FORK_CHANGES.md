@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-03
+- Forja: Vulcão gets blood red neon baseboards and wall and floor wash in place of the base map's lime (`buildForja({ neon })`, `VULCAO_NEON_BLOOD_RED` in `shared/src/maps/forja-vulcao.ts`). Same boxes and props as before, only the colour; the base Forja stays lime. The lime trims on the wall tops and buildings are unchanged.
 - Fix the first-person arms coming away from the body when reloading while running (seen on the Faísca P9): the run pose no longer applies during a reload, as it already did not while firing or aiming (`runPoseHeld` in `client/src/game/render/movement-pose.ts`, used by `viewmodel.ts`). The weapon viewer gets `run=1` to hold the run pose (`?viewer&weapon=faisca&reload=0.4&run=1`).
 - The announcer voice speaks "Na cabeça!" on a headshot with no streak title, and a streak between or past the tiers keeps the last title it reached (6 is a rampage, 8 and 9 unstoppable, 11 and up the god of the forge) instead of staying silent (`streakTierOf` in `client/src/game/streak-tier.ts`, `announcer.ts`). Client only.
 - The podium shows each player's best kill streak: a `seq` column in the full ranking and "maior sequência" on the top-3 cards, from the `best` field the server already sent in the results (`client/src/ui/overlays.ts`). Client only, no protocol change.

@@ -1,11 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildForja } from '../src/maps/forja.ts';
-import { buildForjaVulcao } from '../src/maps/forja-vulcao.ts';
+import { FORJA_NEON_LIME, buildForja } from '../src/maps/forja.ts';
+import { VULCAO_NEON_BLOOD_RED, buildForjaVulcao } from '../src/maps/forja-vulcao.ts';
 import { getMaps, lavaAt, overLava } from '../src/index.ts';
 import type { Box, MapDef } from '../src/maps/types.ts';
 
 const key = (value: unknown): string => JSON.stringify(value);
+const notNeon = (box: Box): boolean => box.mat !== 'glow';
 const base = buildForja();
 const variant = buildForjaVulcao();
 const JUMP_UNITS = 45;
@@ -18,8 +19,8 @@ function missingFrom(from: readonly Box[], to: readonly Box[]): Box[] {
 
 describe('Forja: Vulcão inherits the base map', () => {
   it('is the base map with the anvil core replaced by the volcano', () => {
-    assert.deepEqual(missingFrom(base.boxes, variant.boxes).map((box) => box.mat), ['lime']);
-    const added = missingFrom(variant.boxes, base.boxes);
+    assert.deepEqual(missingFrom(base.boxes, variant.boxes).filter(notNeon).map((box) => box.mat), ['lime']);
+    const added = missingFrom(variant.boxes, base.boxes).filter(notNeon);
     assert.ok(added.length > 0);
     assert.ok(added.every((box) => box.mat === 'lava' || box.mat === 'charcoal' || box.mat === 'brick'));
   });
@@ -34,11 +35,26 @@ describe('Forja: Vulcão inherits the base map', () => {
   });
 
   it('keeps the base props, but the speakers play the variant station', () => {
-    const others = (map: MapDef) => map.props.filter((p) => p.kind !== 'speaker' && p.kind !== 'volcanoSmoke');
+    const others = (map: MapDef) => map.props.filter((p) => p.kind !== 'speaker' && p.kind !== 'volcanoSmoke' && p.kind !== 'neonWash');
     assert.deepEqual(others(variant), others(base));
     const speakers = variant.props.filter((p) => p.kind === 'speaker');
     assert.equal(speakers.length, base.props.filter((p) => p.kind === 'speaker').length);
     assert.ok(speakers.every((p) => p.kind === 'speaker' && p.station === 'forja-vulcao'));
+  });
+
+  it('turns the perimeter neon from lime to blood red, baseboards and wash alike, and nothing else about them', () => {
+    const neon = (map: MapDef) => ({
+      stripes: map.boxes.filter((box) => box.mat === 'glow'),
+      washes: map.props.filter((p) => p.kind === 'neonWash'),
+    });
+    const [lime, red] = [neon(base), neon(variant)];
+    assert.equal(red.stripes.length, 4);
+    assert.equal(red.washes.length, 4);
+    assert.ok(lime.stripes.every((box) => box.tint === FORJA_NEON_LIME));
+    assert.ok(red.stripes.every((box) => box.tint === VULCAO_NEON_BLOOD_RED));
+    assert.ok(red.washes.every((p) => p.kind === 'neonWash' && p.color === VULCAO_NEON_BLOOD_RED));
+    assert.deepEqual(red.stripes.map(({ tint: _, ...box }) => box), lime.stripes.map(({ tint: _, ...box }) => box));
+    assert.deepEqual(red.washes.map((p) => ({ ...p, color: 0 })), lime.washes.map((p) => ({ ...p, color: 0 })));
   });
 
   it('keeps the base map free of lava and volcano smoke', () => {

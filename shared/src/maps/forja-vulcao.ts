@@ -1,13 +1,16 @@
 import { buildForja } from './forja.ts';
 import type { MapDef, MapProp } from './types.ts';
 
+/** Blood red neon along the walls, the lava's colour in place of the base map's lime. */
+export const VULCAO_NEON_BLOOD_RED = 0xd4111c;
+
 /**
  * Forja with a volcano in the middle of the anvil and lava that burns. The base map is built with its volcano and
  * every other box, prop and rule comes from it, so a later fix to Forja shows up here too. Only the look and the
- * radio change: the speakers play the Vulcão station.
+ * radio change: the neon turns blood red and the speakers play the Vulcão station.
  */
 export function buildForjaVulcao(): MapDef {
-  const base = buildForja({ volcano: true });
+  const base = buildForja({ volcano: true, neon: VULCAO_NEON_BLOOD_RED });
   return {
     ...base,
     id: 'forja-vulcao',

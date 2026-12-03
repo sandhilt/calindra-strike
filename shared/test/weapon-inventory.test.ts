@@ -20,7 +20,10 @@ test('weapon rows have stable ids, unique keys and tags, and a slot for each cat
 });
 
 test('derived loadout and airdrop pools preserve the current order and odds', () => {
-  assert.deepEqual(PRIMARY_CHOICES, [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.TEMPESTADE]);
+  assert.deepEqual(PRIMARY_CHOICES, [
+    WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.TEMPESTADE,
+    WEAPON.LOKI, WEAPON.HEL, WEAPON.VALQUIRIA, WEAPON.SKADI,
+  ]);
   assert.deepEqual(LEGENDARIES, [WEAPON.SNIPER, WEAPON.LMG]);
   assert.equal(pickLegendary(0), WEAPON.SNIPER);
   assert.equal(pickLegendary(0.65 - Number.EPSILON), WEAPON.SNIPER);

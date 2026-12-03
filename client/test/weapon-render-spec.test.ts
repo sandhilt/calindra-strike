@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { WEAPONS, reloadCursor, reloadTotalTicks, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
+import { WEAPON, WEAPONS, reloadCursor, reloadTotalTicks, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
 import { reloadPose } from '../src/game/render/reload-anim.ts';
 import { kickFeelFor } from '../src/game/render/kick-anim.ts';
@@ -84,12 +84,24 @@ test('every weapon supplies render tuning and the parts required by its family',
       continue;
     }
     assert.ok(rig.ejectionPort && rig.bolt);
-    assert.ok(spec.casing && spec.smoke);
+    assert.ok(spec.casing);
+    if (def.id === WEAPON.HEL) assert.equal(spec.smoke, null);
+    else assert.ok(spec.smoke);
     if (family === 'shotgun') assert.ok(rig.shell);
     else assert.ok(rig.magazine);
     if (family === 'sniper' && spec.shotMotion === 'bolt') assert.ok(rig.boltGrip && rig.casing);
     if (family === 'lmg') assert.ok(rig.belt && rig.cover && rig.supportHandReach);
   }
+});
+
+test('Skadi seats its magazine lengthwise on the receiver and lifts it clear on reload', () => {
+  const { rig, muzzle } = buildWeapon(WEAPON.SKADI);
+  assert.ok(rig.magazine && rig.magazineGrip && rig.supportBoltGrip);
+  const bounds = new Box3().setFromObject(rig.magazine, true);
+  assert.ok(bounds.max.z - bounds.min.z > bounds.max.y - bounds.min.y);
+  assert.ok(bounds.min.y > muzzle.position.y);
+  assert.ok(rig.sightTop > bounds.max.y);
+  assert.deepEqual(rig.magDown.toArray(), [0, 1, 0]);
 });
 
 test('an unregistered weapon cannot build an icon using another weapon model', () => {

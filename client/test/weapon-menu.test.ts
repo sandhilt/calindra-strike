@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WEAPON, weaponDef } from '@calindra-strike/shared';
-import { categoryMenuKey, categoryWeaponKey, isReadyKey, weaponCategories, weaponMenuKey, weaponMenuLevels, type WeaponMenuChoice, buttonKeepsKey } from '../src/game/weapon-menu.ts';
+import { categoryMenuKey, categoryWeaponKey, isReadyKey, weaponCategories, weaponMenuKey, weaponMenuLevels, type WeaponMenuChoice, buttonKeepsKey, PRIMARY_MENU_CHOICES } from '../src/game/weapon-menu.ts';
 
 const original = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN];
 
@@ -53,4 +53,13 @@ test('a focused menu button keeps Enter and Space, other keys and other focus st
   assert.equal(buttonKeepsKey(true, 'Space'), true);
   assert.equal(buttonKeepsKey(true, 'Digit1'), false);
   assert.equal(buttonKeepsKey(false, 'Enter'), false);
+});
+
+test('the live loadout SMG page selects all five weapons in table order', () => {
+  assert.equal(weaponMenuLevels(PRIMARY_MENU_CHOICES), 2);
+  assert.equal(categoryMenuKey('Digit1', PRIMARY_MENU_CHOICES), 'smg');
+  [WEAPON.SMG, WEAPON.LOKI, WEAPON.HEL, WEAPON.VALQUIRIA, WEAPON.SKADI].forEach((id, index) => {
+    assert.equal(categoryWeaponKey(`Digit${index + 1}`, PRIMARY_MENU_CHOICES, 'smg')?.id, id);
+  });
+  assert.equal(categoryWeaponKey('Digit6', PRIMARY_MENU_CHOICES, 'smg'), null);
 });

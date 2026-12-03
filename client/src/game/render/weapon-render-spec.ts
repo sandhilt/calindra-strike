@@ -16,6 +16,9 @@ type Stock = { shape: Box; finish: Furniture; pitch?: number; kind: 'fixed' | 's
 type CurvedMagazine = { kind: 'curved'; y: number; z: number; pitch: number; curve: number };
 type StraightMagazine = { kind: 'straight'; shape: Magazine };
 type Magazine = readonly [width: number, height: number, length: number, y: number, z: number, pitch: number];
+type SmgMagazine = StraightMagazine | { kind: 'top'; shape: Magazine; sight: Box };
+type FrameSegment = readonly [...Box, x?: number];
+type SmgStock = Stock | { frame: readonly FrameSegment[]; finish: Furniture };
 
 interface CasingSpec {
   variant: number;
@@ -39,7 +42,7 @@ export interface MagazineExchange {
 
 export interface GeometryByFamily {
   pistol: { receiver: Box; barrel: Cylinder; magazine: Magazine };
-  smg: { receiver: Box; barrel: Box; stock: Stock; magazine: Magazine };
+  smg: { receiver: Box; barrel: Box; stock: SmgStock; magazine: SmgMagazine };
   rifle: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; optic: 'dot' | 'iron'; magazine: CurvedMagazine | StraightMagazine };
   shotgun: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; magazine: Box };
   sniper: { receiver: Box; barrel: Box; stock: Stock; optic: Cylinder; magazine: Magazine };
@@ -141,6 +144,15 @@ const TRACER = {
   },
 };
 
+const SMG_PRESENTATION = {
+  family: 'smg',
+  tracer: SINGLE_ROUND,
+  reload: 'standard',
+  placement: LONG_GUN,
+  sightTop: 5.3,
+  flashSize: 9,
+} satisfies Partial<RenderSpec>;
+
 const RENDER_PISTOL = {
   family: 'pistol',
   muzzle: [0, 2, -6.8],
@@ -227,7 +239,7 @@ const RENDER_SPECS: Readonly<Record<WeaponId, RenderSpec>> = {
       receiver: [3, 4.5, 12, 1.5, -3],
       barrel: [1.1, 1.1, 5, 1.6, -11.5],
       stock: { kind: 'skeleton', shape: [0.8, 3, 9, 1.2, 7], finish: 'steel' },
-      magazine: [2, 9, 2.6, -4, -5.5, 0.08],
+      magazine: { kind: 'straight', shape: [2, 9, 2.6, -4, -5.5, 0.08] },
     },
     placement: LONG_GUN,
     kick: DEFAULT_KICK,
@@ -358,6 +370,78 @@ const RENDER_SPECS: Readonly<Record<WeaponId, RenderSpec>> = {
     kick: jolt(1.15),
     supportGrip: [-0.4, -1.4, -17],
     reloadRiseUnits: 7,
+  },
+  [WEAPON.LOKI]: {
+    ...SMG_PRESENTATION,
+    muzzle: [0, 1.7, -8.8],
+    casing: casing(CASING_BRASS.variant, 1.15, [1.8, 2.6, -2]),
+    smoke: { heatPerShot: 0.24, sizeScale: 1.15 },
+    voice: { noiseFreq: 1950, noiseQ: 0.8, decay: 0.09, thump: 115, thumpDecay: 0.06, tail: 0.28, gain: 0.63, crack: 2900 },
+    geometry: {
+      receiver: [3.6, 4.5, 9.5, 1.5, -2],
+      barrel: [1.35, 1.35, 2.4, 1.7, -7.7],
+      stock: {
+        finish: 'steel',
+        frame: [
+          [0.35, 0.35, 7, 0.9, 0, -1.92],
+          [0.35, 0.35, 7, 0.9, 0, 1.92],
+          [4.19, 0.35, 0.45, 0.9, 3.45],
+        ],
+      },
+      magazine: { kind: 'straight', shape: [1.9, 8.6, 2.4, -4.7, 0.55, -0.26] },
+    },
+    kick: jolt(0.82),
+    supportGrip: [-1, -1.4, -5.5],
+  },
+  [WEAPON.HEL]: {
+    ...SMG_PRESENTATION,
+    muzzle: [0, 1.8, -22.5],
+    casing: casing(CASING_BRASS.variant, 1, [1.5, 2.6, -2]),
+    smoke: null,
+    voice: { noiseFreq: 1250, noiseQ: 0.7, decay: 0.055, thump: 130, thumpDecay: 0.035, tail: 0.12, gain: 0.32, crack: 1800 },
+    geometry: {
+      receiver: [2.8, 4.3, 10, 1.5, -3],
+      barrel: [2.65, 2.65, 14, 1.8, -15.4],
+      stock: { kind: 'fixed', shape: [2.8, 2.6, 2, 1.1, 3], finish: 'poly' },
+      magazine: { kind: 'straight', shape: [1.7, 8.8, 2.3, -4.55, 0.55, -0.26] },
+    },
+    kick: jolt(0.48),
+    supportGrip: [-0.7, -1.6, -7.5],
+    flashSize: 4,
+  },
+  [WEAPON.VALQUIRIA]: {
+    ...SMG_PRESENTATION,
+    muzzle: [0, 1.7, -21.6],
+    casing: casing(CASING_BRASS.variant, 1.25, [1.9, 2.6, -2]),
+    smoke: { heatPerShot: 0.24, sizeScale: 1.2 },
+    voice: { noiseFreq: 1700, noiseQ: 0.72, decay: 0.105, thump: 100, thumpDecay: 0.075, tail: 0.36, gain: 0.69, crack: 2650 },
+    geometry: {
+      receiver: [3.8, 4.9, 16, 1.2, -4.8],
+      barrel: [1.35, 1.35, 9, 1.7, -17],
+      stock: { finish: 'poly', frame: [[1.45, 0.9, 10.5, 2.5, 8.1], [1.45, 0.85, 10.5, -0.05, 8.1], [1.9, 3.6, 0.95, 1.2, 13.1]] },
+      magazine: { kind: 'straight', shape: [2.2, 8.3, 3.2, -4.35, -6, 0.02] },
+    },
+    kick: jolt(0.92),
+    supportGrip: [-0.65, -1.8, -12],
+  },
+  [WEAPON.SKADI]: {
+    ...SMG_PRESENTATION,
+    muzzle: [0, 2.1, -16.6],
+    sightTop: 6.9,
+    casing: casing(CASING_BRASS.variant, 1, [0, -1.2, 4]),
+    smoke: { heatPerShot: 0.17, sizeScale: 0.95 },
+    voice: { noiseFreq: 2300, noiseQ: 0.82, decay: 0.075, thump: 145, thumpDecay: 0.045, tail: 0.25, gain: 0.58, crack: 3400 },
+    geometry: {
+      receiver: [3.9, 4.9, 22, 1.2, -2.5],
+      barrel: [1.45, 1.45, 3.2, 2.1, -14.9],
+      stock: { finish: 'poly', frame: [[3.9, 4.5, 3.6, -0.65, 8.6], [2.6, 0.95, 17, -4.35, -0.25], [2.6, 4.25, 2.2, -2.45, -8.2]] },
+      magazine: { kind: 'top', shape: [3.05, 1.6, 15, 4.45, -3.75, 0], sight: [1.25, 3.25, 2.4, 5.275, -12.45] },
+    },
+    kick: jolt(0.65),
+    supportGrip: [-0.8, -2.5, -8.2],
+    magazineGrip: [-1.5, 0.45, 2],
+    reloadFraming: { roll: 0.48, dip: 2.6 },
+    magazineDropRoll: 0,
   },
 };
 

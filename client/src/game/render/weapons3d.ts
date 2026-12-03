@@ -395,16 +395,29 @@ function buildPistol(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily[
 function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['smg']): void {
   modelBox(g, geometry.receiver, mats.gun);
   modelBox(g, geometry.barrel, mats.steel);
-  const smgMag = boxMagazine(g, geometry.magazine, 0, mats.gun2);
-  bx(smgMag, 2.2, 0.6, 2.8, mats.lime, 0, -4.6, 0);
+  const { magazine, stock: smgStock } = geometry;
+  const smgMag = boxMagazine(g, magazine.shape, 0, mats.gun2);
+  if (magazine.kind === 'straight') bx(smgMag, 2.2, 0.6, 2.8, mats.lime, 0, -4.6, 0);
   bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 1, -0.3);
-  stock(g, geometry.stock);
-  bx(g, 3.1, 0.5, 10, mats.lime, 0, 3.85, -3);
-  bx(g, 1, 1.4, 2.4, mats.gun, 0, 4.6, 0);
+  if ('frame' in smgStock) {
+    for (const [width, height, length, y, z, x = 0] of smgStock.frame) {
+      bx(g, width, height, length, mats[smgStock.finish], x, y, z);
+    }
+  } else stock(g, smgStock);
+  if (magazine.kind === 'top') {
+    const [width, height, length] = magazine.shape;
+    bx(smgMag, width, 0.3, length * 0.65, mats.lime, 0, height / 2, 0);
+    modelBox(g, magazine.sight, mats.gun);
+    rig.magDown.set(0, 1, 0);
+    rig.supportBoltGrip = new THREE.Vector3(-1.9, 2.6, -2);
+  } else {
+    bx(g, 3.1, 0.5, 10, mats.lime, 0, 3.85, -3);
+    bx(g, 1, 1.4, 2.4, mats.gun, 0, 4.6, 0);
+    rig.magDown = magDownFor(magazine.shape[5]);
+  }
   const smgHandle = part(g, 0, 0, 0);
   bx(smgHandle, 1.4, 1.2, 2.6, mats.steel, 2.1, 2.6, -2);
   rig.magazine = smgMag;
-  rig.magDown = magDownFor(geometry.magazine[5]);
   rig.bolt = smgHandle;
   rig.boltPull.set(0, 0, 4.5);
 }

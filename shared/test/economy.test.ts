@@ -35,6 +35,7 @@ describe('weapon tables', () => {
     assert.deepEqual(BUY_MENU_WEAPONS, [
       WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG,
       WEAPON.SKULD, WEAPON.SINDRI, WEAPON.GUNGNIR, WEAPON.HUGINN, WEAPON.CORVOS, WEAPON.TEMPESTADE,
+      WEAPON.LOKI, WEAPON.HEL, WEAPON.VALQUIRIA, WEAPON.SKADI,
     ]);
     assert.ok(BUY_MENU_WEAPONS.every((w) => isBuyableWeapon(w)));
     assert.equal(new Set(BUY_MENU_WEAPONS).size, BUY_MENU_WEAPONS.length);

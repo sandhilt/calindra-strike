@@ -176,3 +176,13 @@ test('a flat menu with fewer offers ignores unassigned digits', () => {
   assert.equal(buyMenuKey('Numpad5', weapons), null);
   assert.equal(buyMenuKey('Digit0', weapons), null);
 });
+
+test('the live SMG buy page offers all five weapons in table order', () => {
+  const page = buyMenuPage(BUY_WEAPONS, 'smg');
+  assert.equal(page.kind, 'weapons');
+  assert.deepEqual(page.weapons.map(({ id }) => id), [WEAPON.SMG, WEAPON.LOKI, WEAPON.HEL, WEAPON.VALQUIRIA, WEAPON.SKADI]);
+  page.weapons.forEach(({ id }, row) => {
+    assert.deepEqual(groupedBuyKey(`Digit${row + 1}`, page.weapons, { row, gold: false }), { weapon: id, gold: false });
+    assert.deepEqual(groupedBuyKey(`Numpad${row + 1}`, page.weapons, { row, gold: true }), { weapon: id, gold: true });
+  });
+});

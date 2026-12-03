@@ -33,6 +33,8 @@ export type BaseMat =
   | 'water'
   /** Frozen fountain water: pale and still, its bullets ring like glass. */
   | 'ice'
+  /** Molten rock: drawn glowing, never solid and shot through, and it burns feet that stand in it (`lavaAt`). */
+  | 'lava'
   | 'mirror';
 
 /** A brand mat is a store sign, drawn whole on each face like the banners. */
@@ -112,6 +114,8 @@ export type MapProp =
   /** A flickering flame of `size` units tall standing on its base point: coals, a wood oven mouth, a flame grill. Look only. */
   | { kind: 'flame'; x: number; y: number; z: number; size: number; burner?: true }
   | { kind: 'steam'; x: number; y: number; z: number }
+  /** Ash and smoke rising from a volcano crater centred on (x, y, z), `radius` wide at the vent. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */
+  | { kind: 'volcanoSmoke'; x: number; y: number; z: number; radius: number }
   /** Where a kitchen cooks: a point the sound of `voice` comes from, heard within a few hundred units. Sound only. */
   | { kind: 'cook'; x: number; y: number; z: number; voice: CookVoice }
   /** A digital ad screen centred on (x, y, z), `width` by `height` units, facing local -z, that slides through a loop of store ads. Look only: the body behind it is a Box. */

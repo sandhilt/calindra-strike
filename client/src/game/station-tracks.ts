@@ -5,6 +5,7 @@ export const STATION_TRACKS: Record<StationId, { src: string }> = {
   escritorio: { src: '/music/escritorio.ogg' },
   shopping: { src: '/music/shopping.ogg' },
   'shopping-natal': { src: '/music/shopping-natal.ogg' },
+  'forja-vulcao': { src: '/music/forja-vulcao.ogg' },
 };
 
 export const SPEAKER_AUDIBLE_UNITS = 420;

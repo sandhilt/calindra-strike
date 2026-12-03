@@ -1,4 +1,4 @@
-import { type CollisionWorld, type Lift, type MapDef, MAX_SPEED, STAND_HEIGHT, liftRideSeconds } from '@calindra-strike/shared';
+import { type CollisionWorld, LAVA_MARGIN_UNITS, type Lift, type MapDef, MAX_SPEED, STAND_HEIGHT, lavaWithin, liftRideSeconds } from '@calindra-strike/shared';
 
 export interface NavEdge {
   to: number;
@@ -55,9 +55,11 @@ export class NavGrid {
   private gen = 1;
 
   private readonly world: CollisionWorld;
+  private readonly map: MapDef;
 
   constructor(world: CollisionWorld, map: MapDef) {
     this.world = world;
+    this.map = map;
     const b = map.bounds;
     this.minX = b.minX + 24;
     this.minZ = b.minZ + 24;
@@ -92,6 +94,8 @@ export class NavGrid {
         }
         for (const y of [...tops].toSorted((a, c) => a - c)) {
           if (world.hullOverlaps(x, y + 0.1, z, STAND_HEIGHT)) continue;
+          // No node in lava: a bot never plans to stand where the rock burns it (nor on the edge of a pool).
+          if (lavaWithin(map, x, y, z, LAVA_MARGIN_UNITS)) continue;
           const id = this.nodes.length;
           this.nodes.push({ id, x, y, z, edges: [] });
           this.columns[i * this.nz + j].push(id);
@@ -114,7 +118,7 @@ export class NavGrid {
               if (dy > MAX_JUMP || dy < -MAX_DROP) continue;
               // the cab holds a rider: into or out of the shaft is a walk across a doorway, never a jump or a drop
               if ((cabNodes.has(id) || cabNodes.has(mid)) && Math.abs(dy) > MAX_STEP) continue;
-              if (!this.clear(n, m)) continue;
+              if (!this.clear(n, m) || this.crossesLava(n, m)) continue;
               const dist = Math.hypot(m.x - n.x, m.z - n.z);
               const jump = dy > MAX_STEP;
               const drop = dy < -MAX_STEP;
@@ -133,6 +137,21 @@ export class NavGrid {
         n.edges.push({ to: other, cost: liftRideSeconds(lift, n.y, m.y) * MAX_SPEED, jump: false, lift: true });
       }
     }
+  }
+
+  /**
+   * Whether the walk or jump from a to b passes over lava (grown by the margin). Such an edge is never built. The feet
+   * stay at or above the lower node while they cross, so the footprint is tested at that height: a jump up from the
+   * floor passes over a pool at floor level, not at the height of its arc.
+   */
+  private crossesLava(a: NavNode, b: NavNode): boolean {
+    const y = Math.min(a.y, b.y);
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const x = a.x + (b.x - a.x) * t;
+      const z = a.z + (b.z - a.z) * t;
+      if (lavaWithin(this.map, x, y, z, LAVA_MARGIN_UNITS)) return true;
+    }
+    return false;
   }
 
   /**

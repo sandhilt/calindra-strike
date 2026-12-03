@@ -12,11 +12,14 @@ const SHOPPING_TOUR: readonly TourPoint[] = [
   { x: -230, z: -220 }, { x: -230, z: 250 },
 ];
 
+const FORJA_TOUR: readonly TourPoint[] = [
+  { x: 0, z: -465 }, { x: 465, z: -465 },
+  { x: 465, z: 465 }, { x: -465, z: 465 }, { x: -465, z: -465 },
+];
+
 export const TOURS: Record<string, readonly TourPoint[]> = {
-  forja: [
-    { x: 0, z: -465 }, { x: 465, z: -465 },
-    { x: 465, z: 465 }, { x: -465, z: 465 }, { x: -465, z: -465 },
-  ],
+  forja: FORJA_TOUR,
+  'forja-vulcao': FORJA_TOUR,
   escritorio: [
     { x: 0, z: -125 }, { x: 470, z: -125 },
     { x: 470, z: 125 }, { x: -470, z: 125 }, { x: -470, z: -125 },

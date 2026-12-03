@@ -85,3 +85,19 @@ test('get_state reports a jammed gun in hand and the raps it still needs', () =>
   v.self.weapon = 0;
   assert.equal(renderView(v, { kind: 'idle' }).you.jammed, false, 'the hammer in hand is not jammed');
 });
+
+test('get_state reports whether the feet stand in lava on the volcano map', () => {
+  const volcano = getMaps().findIndex((map) => map.id === 'forja-vulcao');
+  const v = welcome({ t: 'welcome', spectators: [], id: 1, time: 0, match: { phase: 'live', mode: 'ffa', map: volcano, endsAt: 100, teams: [], limit: 0, weaponJam: false }, roster: [], token: '', maxPlayers: 10, spectator: null, ready: { kind: 'confirmed' }, idleKickMs: null, idleKickWarmupMs: null });
+  v.self = createPlayerState();
+  v.self.dropping = false;
+  Object.assign(v.self, { x: 190, y: 96, z: 190 });
+  assert.equal(renderView(v, { kind: 'idle' }).you.inLava, true);
+  Object.assign(v.self, { y: 120 });
+  assert.equal(renderView(v, { kind: 'idle' }).you.inLava, false, 'a jump clear of the rock is dry');
+  Object.assign(v.self, { y: 96, x: 0, z: 0 });
+  assert.equal(renderView(v, { kind: 'idle' }).you.inLava, false, 'the anvil centre is dry');
+  v.match.map = 0;
+  Object.assign(v.self, { x: 190, z: 190 });
+  assert.equal(renderView(v, { kind: 'idle' }).you.inLava, false, 'the base Forja has no lava');
+});

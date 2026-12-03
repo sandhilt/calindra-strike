@@ -23,10 +23,13 @@ import {
   RISER_THICKNESS_UNITS,
   stepGeometry,
   TREAD_THICKNESS_UNITS,
+  VOLCANO_PUFFS,
+  volcanoPuffPose,
   wispPose,
   type DropPose,
   type FlamePose,
   type StepSlot,
+  type VolcanoPuffPose,
   type WispPose,
 } from './prop-motion.ts';
 import { addClothesRack, addEscalatorBody, addEscalatorGlass, addFanMount, addMannequin, addMannequinBody, addMannequinHand, addMannequinSleeve, addVentFrame, armMatrix } from './prop-models.ts';
@@ -542,6 +545,125 @@ function buildSteam(items: readonly PropOf<'steam'>[], ctx: PropContext): PropGr
   return { object: root.object, update: (dt) => steam?.update(dt), setQuality };
 }
 
+/** Point size of a volcano ash-and-smoke puff in world units: larger than vent vapour (tuning value). */
+const VOLCANO_SMOKE_SIZE_UNITS = 96;
+const VOLCANO_SMOKE_TEX_PX = 32;
+
+/** Soft radial smoke puff texture with no DOM dependency, owned by one `VolcanoSmoke` instance and disposed with it. */
+function volcanoSmokeTexture(): THREE.DataTexture {
+  const size = VOLCANO_SMOKE_TEX_PX;
+  const pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const r = Math.hypot(((x + 0.5) * 2) / size - 1, ((y + 0.5) * 2) / size - 1);
+      const t = Math.max(0, 1 - r);
+      const offset = (y * size + x) * 4;
+      pixels[offset] = 255;
+      pixels[offset + 1] = 255;
+      pixels[offset + 2] = 255;
+      pixels[offset + 3] = Math.round(255 * t * t);
+    }
+  }
+  const texture = new THREE.DataTexture(pixels, size, size, THREE.RGBAFormat);
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * Batched ash-and-smoke plumes for volcano craters: darker, larger and slower than vent vapour,
+ * with per-prop crater radius and zero per-frame allocations.
+ */
+class VolcanoSmoke {
+  readonly points: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
+  private readonly material: THREE.PointsMaterial;
+  private readonly positions: Float32Array;
+  private readonly colors: Float32Array;
+  private readonly posAttr: THREE.BufferAttribute;
+  private readonly colAttr: THREE.BufferAttribute;
+  private readonly puff: VolcanoPuffPose = { x: 0, y: 0, z: 0, alpha: 0 };
+  private readonly sources: readonly PropOf<'volcanoSmoke'>[];
+  private seconds = 0;
+
+  constructor(sources: readonly PropOf<'volcanoSmoke'>[]) {
+    this.sources = sources;
+    const count = sources.length * VOLCANO_PUFFS;
+    this.positions = new Float32Array(count * 3);
+    this.colors = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      // Dark ash and soot shades, subtly warm so the column reads smoky over the glowing crater.
+      const shade = 0.14 + 0.12 * (((i * 7) % 10) / 9);
+      this.colors[i * 4] = shade + 0.03;
+      this.colors[i * 4 + 1] = shade + 0.01;
+      this.colors[i * 4 + 2] = shade;
+      this.colors[i * 4 + 3] = 0;
+    }
+    this.posAttr = new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage);
+    this.colAttr = new THREE.BufferAttribute(this.colors, 4).setUsage(THREE.DynamicDrawUsage);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', this.posAttr);
+    geometry.setAttribute('color', this.colAttr);
+    this.material = new THREE.PointsMaterial({
+      size: VOLCANO_SMOKE_SIZE_UNITS,
+      map: volcanoSmokeTexture(),
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+    });
+    this.points = new THREE.Points(geometry, this.material);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 7;
+    this.pose();
+  }
+
+  update(dt: number): void {
+    this.seconds += dt;
+    this.pose();
+  }
+
+  private pose(): void {
+    for (let n = 0; n < this.sources.length; n++) {
+      const v = this.sources[n];
+      for (let i = 0; i < VOLCANO_PUFFS; i++) {
+        volcanoPuffPose(this.puff, i, this.seconds, v.radius);
+        const k = n * VOLCANO_PUFFS + i;
+        this.positions[k * 3] = v.x + this.puff.x;
+        this.positions[k * 3 + 1] = v.y + this.puff.y;
+        this.positions[k * 3 + 2] = v.z + this.puff.z;
+        this.colors[k * 4 + 3] = this.puff.alpha;
+      }
+    }
+    this.posAttr.needsUpdate = true;
+    this.colAttr.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.points.removeFromParent();
+    this.points.geometry.dispose();
+    this.material.map?.dispose();
+    this.material.dispose();
+  }
+}
+
+function buildVolcanoSmoke(items: readonly PropOf<'volcanoSmoke'>[], ctx: PropContext): PropGroup {
+  const root = still();
+  if (items.length === 0) return root;
+  let smoke: VolcanoSmoke | null = null;
+  function setQuality(profile: QualityProfile): void {
+    if (profile.ventSmoke && !smoke) {
+      smoke = new VolcanoSmoke(items);
+      root.object.add(smoke.points);
+    } else if (!profile.ventSmoke && smoke) {
+      smoke.dispose();
+      smoke = null;
+    }
+  }
+  setQuality(ctx.profile);
+  return { object: root.object, update: (dt) => smoke?.update(dt), setQuality };
+}
+
 const FLAME_RADIAL_SEGMENTS = 5;
 const FLAME_RADIUS_RATIO = 0.5;
 const FLAME_CORE_RADIUS_RATIO = 0.55;
@@ -781,14 +903,20 @@ function buildLifts(items: readonly PropOf<'lift'>[], ctx: PropContext): PropGro
 }
 
 function buildSpeakers(speakers: readonly PropOf<'speaker'>[], { statics }: PropContext): PropGroup {
-  const cases: Record<StationId, number> = { forja: 0x61503a, escritorio: 0xddd6c8, shopping: 0xe8e9e5, 'shopping-natal': 0xe8e9e5 };
+  const cases: Record<StationId, number> = {
+    forja: 0x61503a,
+    'forja-vulcao': 0x61503a,
+    escritorio: 0xddd6c8,
+    shopping: 0xe8e9e5,
+    'shopping-natal': 0xe8e9e5,
+  };
   for (const { x, y, z, yaw, station } of speakers) {
     statics.at(x, y, z, yaw)
       .box(22, 16, 12, cases[station], { x: 0, y: 0, z: 0 })
       .cylinder(6, 6, 1.5, 12, 0x303236, { x: -3, y: 0, z: 6.5, rot: [Math.PI / 2, 0, 0] })
       .cylinder(3, 5, 1, 12, 0x50545a, { x: -3, y: 0, z: 7.5, rot: [Math.PI / 2, 0, 0] });
     if (station !== 'escritorio') statics.box(14, 10, 4, 0x44464a, { x: 0, y: 0, z: -8 });
-    if (station === 'forja') statics.box(5, 2, 1, 0xcba564, { x: 6, y: 3, z: 6 });
+    if (station === 'forja' || station === 'forja-vulcao') statics.box(5, 2, 1, 0xcba564, { x: 6, y: 3, z: 6 });
   }
   return still();
 }
@@ -951,6 +1079,7 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   lift: buildLifts,
   flame: buildFlames,
   steam: buildSteam,
+  volcanoSmoke: buildVolcanoSmoke,
   cook: still,
   speaker: buildSpeakers,
   adScreen: buildAdScreens,

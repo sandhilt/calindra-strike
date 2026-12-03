@@ -1,5 +1,6 @@
 import { buildEscritorio } from './escritorio.ts';
 import { buildForja } from './forja.ts';
+import { buildForjaVulcao } from './forja-vulcao.ts';
 import { buildShoppingNatal } from './shopping-natal.ts';
 import { buildShopping } from './shopping.ts';
 import type { MapDef } from './types.ts';
@@ -10,6 +11,7 @@ export * from './stations.ts';
 export * from './staff.ts';
 export { MapBuilder } from './builder.ts';
 export * from './water.ts';
+export * from './lava.ts';
 export * from './light-band.ts';
 export * from './duct.ts';
 export * from './store-screens.ts';
@@ -21,7 +23,7 @@ let cache: MapDef[] | null = null;
 
 /** Map rotation order. Built lazily and cached (both client and server need identical data). */
 export function getMaps(): MapDef[] {
-  if (!cache) cache = [buildForja(), buildEscritorio(), buildShopping(), buildShoppingNatal()];
+  if (!cache) cache = [buildForja(), buildEscritorio(), buildShopping(), buildShoppingNatal(), buildForjaVulcao()];
   return cache;
 }
 

@@ -4,6 +4,7 @@ import type { LastSeen } from './perception.ts';
 import {
   carrapetaEnemies,
   holdDeadlineMs,
+  lavaAt,
   magCapacity,
   WEAPON,
   type CarrapetaSnapshot,
@@ -360,6 +361,7 @@ export function renderView(
       stamina: s ? Math.round((s.stamina / STAMINA_MAX) * 100) / 100 : 0,
       lean: s ? Math.round(s.lean * 100) / 100 : 0,
       onGround: s?.onGround ?? false,
+      inLava: s ? lavaAt(getMap(v.match.map), s.x, s.y, s.z) : false,
       floor: s ? floorOf(v, s) : null,
       aiming: s?.aiming ?? false,
       zoom: equipped?.ads ? Number(s?.aiming ?? false) : s?.zoom ?? 0,

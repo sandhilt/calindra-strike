@@ -66,7 +66,7 @@ export interface QualityProfile {
   ambientMotion: boolean;
   /** Rings and droplets where feet meet water. On for high and low; off for performance, where they are not even built. */
   waterRipples: boolean;
-  /** Faint vapour drifting out of the vents. On for high and low; off for performance, where it is not even built. */
+  /** Faint vapour from vents, pot steam and volcano crater smoke. On for high and low; off for performance, where they are not even built. */
   ventSmoke: boolean;
   toyTrainMotion: boolean;
   /** Flickering kitchen flames. On for high and low; off for performance, where they are not built. */

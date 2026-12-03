@@ -1,6 +1,45 @@
 import { MapBuilder } from './builder.ts';
 import type { MapDef } from './types.ts';
 
+/** Height of the Bigorna platform top, where the volcano's cone starts (units). */
+const ANVIL_TOP = 96;
+/** Four tiers of rock, each this tall: a jump climbs one (units). */
+const CONE_TIERS = 4;
+const CONE_TIER_UNITS = 24;
+/** The bottom tier is 176 wide and every tier steps in by 16 on each side. */
+const CONE_BASE_HALF_UNITS = 88;
+const CONE_STEP_IN_UNITS = 16;
+/** Lava boxes are this thick, lying on the surface under them (units). */
+const LAVA_THICKNESS_UNITS = 4;
+const CRATER_HALF_UNITS = 24;
+/** Lava pools sit at the four diagonal corners of the platform, 56 units wide, clear of the crates and the stairs. */
+const POOL_CENTRE_UNITS = 190;
+const POOL_HALF_UNITS = 28;
+
+/**
+ * The volcano of the Vulcão variant: a stepped cone of dark rock on the anvil, a crater lake on its top tier with a smoke
+ * vent above it, and four lava pools on the platform corners. The stairs stay open: the cone sits in the middle of the
+ * platform and the pools are in its corners, well away from every stair.
+ */
+function volcano(b: MapBuilder): void {
+  for (let tier = 0; tier < CONE_TIERS; tier++) {
+    const half = CONE_BASE_HALF_UNITS - tier * CONE_STEP_IN_UNITS;
+    const y = ANVIL_TOP + tier * CONE_TIER_UNITS;
+    // Dark rock all the way up: the lighter 'brick' texture read as cream next to the glowing lava.
+    b.add(-half, y, -half, half, y + CONE_TIER_UNITS, half, 'charcoal', { tint: tier % 2 ? 0xb07a5c : 0xffffff });
+  }
+  const crater = ANVIL_TOP + CONE_TIERS * CONE_TIER_UNITS;
+  b.deco(-CRATER_HALF_UNITS, crater, -CRATER_HALF_UNITS, CRATER_HALF_UNITS, crater + LAVA_THICKNESS_UNITS, CRATER_HALF_UNITS, 'lava');
+  b.prop({ kind: 'volcanoSmoke', x: 0, y: crater + LAVA_THICKNESS_UNITS, z: 0, radius: CRATER_HALF_UNITS });
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const cx = sx * POOL_CENTRE_UNITS;
+      const cz = sz * POOL_CENTRE_UNITS;
+      b.deco(cx - POOL_HALF_UNITS, ANVIL_TOP, cz - POOL_HALF_UNITS, cx + POOL_HALF_UNITS, ANVIL_TOP + LAVA_THICKNESS_UNITS, cz + POOL_HALF_UNITS, 'lava');
+    }
+  }
+}
+
 /**
  * FORJA: an open-air forge yard. Square, 4-way rotationally symmetric so every
  * landing spot is equally fair in free-for-all.
@@ -10,7 +49,7 @@ import type { MapDef } from './types.ts';
  *   - Shipping container you reach with a crate jump chain.
  *   - Tall sniper perches only reachable by landing on them from the sky.
  */
-export function buildForja(): MapDef {
+export function buildForja({ volcano: withVolcano = false }: { volcano?: boolean } = {}): MapDef {
   const b = new MapBuilder();
   const H = 1536;
 
@@ -18,11 +57,18 @@ export function buildForja(): MapDef {
   b.add(-H - 64, -32, -H - 64, H + 64, 0, H + 64, 'ground');
   b.sealOutside(H, H);
 
+  const neonTint = 0xa5fa00;
+  const baseboardHeight = 6;
+  const baseboardDepth = 3;
+
   // perimeter, tiled so the four copies never overlap
   b.rotated(() => {
     b.add(-H - 32, 0, -H - 32, H, 288, -H, 'concrete');
     b.add(-H - 32, 288, -H - 32, H, 3200, -H, 'clip', { visible: false, shoot: true });
     b.deco(-H, 268, -H, H, 276, -H + 3);
+    // Leave the last corner to the next wall's baseboard.
+    b.deco(-H, 0, -H, H - baseboardDepth, baseboardHeight, -H + baseboardDepth, 'glow', neonTint);
+    b.prop({ kind: 'neonWash', x: 0, y: 0, z: -H, yaw: Math.PI, width: 2 * H - baseboardDepth, color: neonTint });
     // big brand banners on every perimeter wall: Eitri mark flanked by the game logo
     b.deco(-90, 60, -H, 90, 240, -H + 2, 'eitri');
     b.deco(-620, 70, -H, -460, 230, -H + 2, 'logo');
@@ -33,7 +79,9 @@ export function buildForja(): MapDef {
 
   // --- center: the anvil ---
   b.add(-224, 0, -224, 224, 96, 224, 'charcoal');
-  b.block(0, 0, 48, 48, 112, 'lime', 96);
+  // The base has a glowing core; the Vulcão variant puts its volcano in the same place.
+  if (withVolcano) volcano(b);
+  else b.block(0, 0, 48, 48, 112, 'lime', 96);
   b.light(0, 240, 0);
   b.point(0, -160);
 

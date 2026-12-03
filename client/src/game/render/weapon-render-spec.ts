@@ -43,9 +43,18 @@ export interface MagazineExchange {
 export interface GeometryByFamily {
   pistol: { receiver: Box; barrel: Cylinder; magazine: Magazine };
   smg: { receiver: Box; barrel: Box; stock: SmgStock; magazine: SmgMagazine };
-  rifle: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; optic: 'dot' | 'iron'; magazine: CurvedMagazine | StraightMagazine };
+  rifle: {
+    receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture;
+    optic: 'dot' | 'iron' | { kind: 'carry'; span: number; z: number } | { kind: 'scope'; shape: Cylinder };
+    magazine: CurvedMagazine | StraightMagazine;
+    foregrip?: Box;
+    handguardTrim?: Box;
+  };
   shotgun: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; magazine: Box };
-  sniper: { receiver: Box; barrel: Box; stock: Stock; optic: Cylinder; magazine: Magazine };
+  sniper: {
+    receiver: Box; barrel: Box; stock: Stock; optic: Cylinder; magazine: Magazine;
+    action?: 'self-loading'; handguard?: Box; floorplate?: Box;
+  };
   lmg: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; magazine: Magazine };
 }
 
@@ -176,6 +185,25 @@ const RENDER_PISTOL = {
   flashSize: 9,
 } satisfies RenderSpec;
 
+const RIFLE_PRESENTATION = {
+  family: 'rifle',
+  tracer: SINGLE_ROUND,
+  reload: EXCHANGE.rifle,
+  placement: LONG_GUN,
+  smoke: { heatPerShot: 0.22, sizeScale: 1.2 },
+  exchangeFraming: LONG_GUN_EXCHANGE,
+  magazineDropRoll: 0,
+} satisfies Partial<RenderSpec>;
+
+const SNIPER_PRESENTATION = {
+  family: 'sniper',
+  tracer: TRACER.sniper,
+  reload: EXCHANGE.rifle,
+  placement: LONG_GUN,
+  smoke: { heatPerShot: 0.35, sizeScale: 1.3 },
+  exchangeFraming: LONG_GUN_EXCHANGE,
+} satisfies Partial<RenderSpec>;
+
 const RENDER_SPECS: Readonly<Record<WeaponId, RenderSpec>> = {
   [WEAPON.HAMMER]: {
     family: 'melee',
@@ -217,6 +245,7 @@ const RENDER_SPECS: Readonly<Record<WeaponId, RenderSpec>> = {
       stock: { kind: 'fixed', shape: [2.6, 4.4, 11, 0.8, 9], finish: 'poly' },
       furniture: 'poly',
       handguard: [3.2, 4, 10, 1.5, -17],
+      handguardTrim: [3.3, 0.6, 8, 2.7, -17],
       optic: 'dot',
       magazine: { kind: 'curved', y: -0.9, z: -8, pitch: 0.16, curve: 1 },
     },
@@ -284,6 +313,7 @@ const RENDER_SPECS: Readonly<Record<WeaponId, RenderSpec>> = {
       stock: { kind: 'fixed', shape: [3, 5.2, 13, 0.6, 10], finish: 'gun2' },
       optic: [1.5, 15, 5.7, -4],
       magazine: [2.4, 6.6, 4.6, -3.6, -6, 0],
+      floorplate: [2.5, 0.5, 4.7, -3.4, 0],
     },
     exchangeFraming: LONG_GUN_EXCHANGE,
     magazineGrip: [-1.2, -4.3, 1],
@@ -442,6 +472,162 @@ const RENDER_SPECS: Readonly<Record<WeaponId, RenderSpec>> = {
     magazineGrip: [-1.5, 0.45, 2],
     reloadFraming: { roll: 0.48, dip: 2.6 },
     magazineDropRoll: 0,
+  },
+  [WEAPON.BERSERKER]: {
+    ...RIFLE_PRESENTATION,
+    muzzle: [0, 1.8, -34.9],
+    sightTop: 5.2,
+    casing: casing(CASING_BRASS.variant, 1.35, [1.7, 2.6, -4]),
+    voice: { noiseFreq: 1330, noiseQ: 0.7, decay: 0.135, thump: 92, thumpDecay: 0.1, tail: 0.48, gain: 0.8, crack: 2550 },
+    geometry: {
+      receiver: [3.2, 4.5, 16, 1.55, -4],
+      barrel: [1.25, 1.25, 12, 1.8, -27],
+      stock: { kind: 'fixed', shape: [2.85, 3.9, 12, 0.3, 10], finish: 'wood', pitch: 0.12 },
+      furniture: 'wood', handguard: [3.5, 3.5, 9.5, 1.6, -16.7], optic: 'iron',
+      magazine: { kind: 'curved', y: -0.55, z: -7.5, pitch: 0.12, curve: 1.65 },
+    },
+    kick: jolt(0.96),
+    supportGrip: [-0.5, -1.1, -16],
+    magazineGrip: [-0.4, -7, -2],
+  },
+  [WEAPON.HEIMDALL]: {
+    ...RIFLE_PRESENTATION,
+    muzzle: [0, 1.9, -34.9],
+    sightTop: 6.9,
+    casing: casing(CASING_BRASS.variant, 1.25, [1.7, 2.55, -4]),
+    voice: { noiseFreq: 1780, noiseQ: 0.73, decay: 0.11, thump: 108, thumpDecay: 0.075, tail: 0.34, gain: 0.72, crack: 2800 },
+    geometry: {
+      receiver: [3.1, 4.2, 17, 1.3, -4.3],
+      barrel: [1.1, 1.1, 14, 1.9, -26],
+      stock: { kind: 'fixed', shape: [2.3, 3.2, 11, 0.9, 9.7], finish: 'poly' },
+      furniture: 'poly', handguard: [3.55, 3.6, 12, 1.65, -17.7], optic: { kind: 'carry', span: 7.8, z: -3 },
+      magazine: { kind: 'straight', shape: [2.2, 7.4, 3.7, -4, -7.5, 0.15] },
+    },
+    kick: jolt(0.69),
+    supportGrip: [-0.5, -1.1, -17],
+    magazineGrip: [-0.5, -3.2, 0],
+  },
+  [WEAPON.TYR]: {
+    ...RIFLE_PRESENTATION,
+    muzzle: [0, 1.9, -33.9],
+    sightTop: 5.2,
+    casing: casing(CASING_BRASS.variant, 1.3, [1.8, 2.5, -4.5]),
+    voice: { noiseFreq: 1460, noiseQ: 0.71, decay: 0.116, thump: 101, thumpDecay: 0.085, tail: 0.38, gain: 0.73, crack: 2650 },
+    geometry: {
+      receiver: [3.4, 4.6, 16, 1.45, -4.5],
+      barrel: [1.18, 1.18, 9, 1.9, -27.5],
+      stock: { kind: 'skeleton', shape: [0.95, 2.6, 11.8, 0.7, 9.5], finish: 'steel' },
+      furniture: 'poly', handguard: [3.65, 3.1, 11.7, 1.1, -17.5], optic: 'iron',
+      magazine: { kind: 'curved', y: -0.65, z: -8.3, pitch: 0.26, curve: 1.15 },
+    },
+    kick: jolt(0.81),
+    supportGrip: [-0.45, -1.2, -17],
+    magazineGrip: [-0.4, -7, -1],
+  },
+  [WEAPON.FREYR]: {
+    ...RIFLE_PRESENTATION,
+    muzzle: [0, 1.85, -27.9],
+    sightTop: 7.65,
+    casing: casing(CASING_BRASS.variant, 1.24, [1.8, 2.7, 4.4]),
+    voice: { noiseFreq: 1820, noiseQ: 0.76, decay: 0.105, thump: 112, thumpDecay: 0.073, tail: 0.33, gain: 0.71, crack: 2980 },
+    geometry: {
+      receiver: [3.1, 4.9, 20, 1.3, -1],
+      barrel: [1.1, 1.1, 8, 1.85, -22],
+      stock: { kind: 'fixed', shape: [3.3, 4.6, 5.5, 0.55, 10.7], finish: 'poly' },
+      furniture: 'poly', handguard: [3.2, 3.4, 9.5, 1.15, -13.5], optic: { kind: 'carry', span: 15, z: -7 },
+      magazine: { kind: 'straight', shape: [2.15, 6.55, 3.45, -3.8, 4.5, -0.04] },
+    },
+    kick: jolt(0.73),
+    supportGrip: [-0.45, -1.3, -13],
+    magazineGrip: [-0.6, -2.7, 0],
+  },
+  [WEAPON.VIDAR]: {
+    ...RIFLE_PRESENTATION,
+    muzzle: [0, 1.95, -32.9],
+    sightTop: 8.4,
+    casing: casing(CASING_BRASS.variant, 1.25, [1.8, 2.75, 5.7]),
+    voice: { noiseFreq: 1710, noiseQ: 0.72, decay: 0.12, thump: 105, thumpDecay: 0.085, tail: 0.37, gain: 0.73, crack: 2900 },
+    geometry: {
+      receiver: [3.6, 4.9, 21, 1.3, -0.5],
+      barrel: [1.18, 1.18, 13, 1.95, -24.5],
+      stock: { kind: 'fixed', shape: [3.5, 5.1, 6.4, 0.25, 11.8], finish: 'poly' },
+      furniture: 'poly', handguard: [3.35, 3.4, 8, 1.3, -13.6], optic: { kind: 'scope', shape: [1.1, 8, 6.9, -5] },
+      foregrip: [1.85, 4.2, 2.1, -1.65, -14.7],
+      magazine: { kind: 'straight', shape: [2.25, 7.1, 4.1, -4, 5.6, 0.16] },
+    },
+    kick: jolt(0.75),
+    supportGrip: [-0.55, -3, -14.6],
+    magazineGrip: [-0.6, -2.8, 0],
+  },
+  [WEAPON.ODIN]: {
+    ...RIFLE_PRESENTATION,
+    muzzle: [0, 1.8, -32.9],
+    sightTop: 8.5,
+    casing: casing(CASING_BRASS.variant, 1.28, [1.85, 2.6, -3]),
+    voice: { noiseFreq: 1590, noiseQ: 0.7, decay: 0.12, thump: 101, thumpDecay: 0.088, tail: 0.41, gain: 0.76, crack: 2750 },
+    geometry: {
+      receiver: [3.3, 4.3, 15.7, 1.55, -3.15],
+      barrel: [1.28, 1.28, 9, 1.8, -26.5],
+      stock: { kind: 'skeleton', shape: [1.35, 3.25, 12.3, 1.2, 10], finish: 'poly' },
+      furniture: 'poly', handguard: [3.75, 3.95, 12.8, 1.3, -16.1], optic: { kind: 'scope', shape: [1.4, 11, 6.7, -5.6] },
+      magazine: { kind: 'curved', y: -0.6, z: -7.4, pitch: 0.11, curve: 0.72 },
+    },
+    kick: jolt(0.83),
+    supportGrip: [-0.5, -1.3, -16],
+    magazineGrip: [-0.4, -6.9, -0.9],
+  },
+  [WEAPON.ULLR]: {
+    ...SNIPER_PRESENTATION,
+    muzzle: [0, 1.7, -37.4],
+    sightTop: 7.3,
+    casing: casing(CASING_BRASS.variant, 1.38, [1.9, 2.4, 1]),
+    voice: { noiseFreq: 1240, noiseQ: 0.67, decay: 0.18, thump: 78, thumpDecay: 0.13, tail: 0.7, gain: 0.88, crack: 3750 },
+    shotMotion: 'bolt',
+    reload: EXCHANGE.sniper,
+    geometry: {
+      receiver: [2.65, 3.8, 15, 1.35, -3.7],
+      barrel: [1.05, 1.05, 21, 1.7, -23],
+      stock: { kind: 'fixed', shape: [2.8, 3.6, 12.5, 0.25, 9.6], finish: 'wood', pitch: 0.08 },
+      optic: [1.2, 11, 5.7, -3.8],
+      magazine: [2, 3.4, 3.5, -1.8, -5.75, 0],
+    },
+    kick: jolt(1.15),
+    supportGrip: [-0.45, -0.7, -14],
+    magazineGrip: [-0.95, -1.8, 0.65],
+  },
+  [WEAPON.FENRIR]: {
+    ...SNIPER_PRESENTATION,
+    muzzle: [0, 1.9, -43.4],
+    sightTop: 8.2,
+    casing: casing(CASING_BRASS.variant, 1.45, [2, 2.75, -4.6]),
+    voice: { noiseFreq: 1160, noiseQ: 0.63, decay: 0.18, thump: 71, thumpDecay: 0.13, tail: 0.63, gain: 0.86, crack: 3850 },
+    geometry: {
+      receiver: [3.5, 4.7, 18, 1.55, -4],
+      barrel: [1.4, 1.4, 22, 1.9, -28.5],
+      stock: { kind: 'fixed', shape: [3.3, 4.6, 13.6, 0.45, 11.3], finish: 'poly' },
+      optic: [1.65, 16.6, 6.15, -4.3], action: 'self-loading', handguard: [3.3, 3.7, 12.5, 1.05, -18.3],
+      magazine: [2.4, 8.2, 4.75, -4.5, -7.1, 0.09],
+    },
+    kick: jolt(1.03),
+    supportGrip: [-0.5, -1.35, -18],
+    magazineGrip: [-1, -3.7, 0.8],
+  },
+  [WEAPON.SURTR]: {
+    ...SNIPER_PRESENTATION,
+    muzzle: [0, 1.8, -40.4],
+    sightTop: 7.8,
+    casing: casing(CASING_BRASS.variant, 1.34, [1.85, 2.6, -4.8]),
+    voice: { noiseFreq: 1490, noiseQ: 0.7, decay: 0.145, thump: 87, thumpDecay: 0.105, tail: 0.51, gain: 0.8, crack: 3330 },
+    geometry: {
+      receiver: [3.3, 4.4, 16.5, 1.45, -3.75],
+      barrel: [1.25, 1.25, 15, 1.8, -29],
+      stock: { kind: 'skeleton', shape: [1.5, 3.9, 12.5, 1.1, 10.25], finish: 'poly' },
+      optic: [1.35, 13.1, 6, -5], action: 'self-loading', handguard: [3.75, 3.45, 16.2, 1.35, -18.5],
+      magazine: [2.35, 10.1, 4, -5.5, -7.35, 0.23],
+    },
+    kick: jolt(0.9),
+    supportGrip: [-0.55, -1.15, -18.5],
+    magazineGrip: [-0.95, -4.3, 0.8],
   },
 };
 

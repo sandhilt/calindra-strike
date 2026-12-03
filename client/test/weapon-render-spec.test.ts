@@ -104,6 +104,28 @@ test('Skadi seats its magazine lengthwise on the receiver and lifts it clear on 
   assert.deepEqual(rig.magDown.toArray(), [0, 1, 0]);
 });
 
+test('the bullpup rifles seat their magazines behind the firing grip', () => {
+  for (const id of [WEAPON.FREYR, WEAPON.VIDAR]) {
+    const { rig } = buildWeapon(id);
+    assert.ok(rig.magazine);
+    const bounds = new Box3().setFromObject(rig.magazine, true);
+    assert.ok(bounds.min.z > 2);
+  }
+});
+
+test('self-loading snipers rack their charging handle without lifting a bolt', () => {
+  for (const id of [WEAPON.FENRIR, WEAPON.SURTR]) {
+    const { spec, rig } = buildWeapon(id);
+    assert.ok(rig.bolt && rig.supportBoltGrip);
+    assert.equal(rig.boltGrip, null);
+    assert.equal(rig.boltLift, 0);
+    assert.equal(spec.shotMotion, undefined);
+  }
+  const scout = buildWeapon(WEAPON.ULLR);
+  assert.ok(scout.rig.boltGrip && scout.rig.casing);
+  assert.equal(scout.spec.shotMotion, 'bolt');
+});
+
 test('an unregistered weapon cannot build an icon using another weapon model', () => {
   assert.throws(() => buildWeapon(-1 as WeaponId), /Missing render spec/);
 });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WEAPON, weaponDef } from '@calindra-strike/shared';
-import { categoryMenuKey, categoryWeaponKey, isReadyKey, weaponCategories, weaponMenuKey, weaponMenuLevels, type WeaponMenuChoice, buttonKeepsKey, PRIMARY_MENU_CHOICES } from '../src/game/weapon-menu.ts';
+import { categoryMenuKey, categoryWeaponKey, isReadyKey, weaponCategories, weaponMenuKey, weaponMenuLevels, weaponPage, weaponsInCategory, WEAPON_MENU_DIGITS, type WeaponMenuChoice, buttonKeepsKey, PRIMARY_MENU_CHOICES } from '../src/game/weapon-menu.ts';
 
 const original = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN];
 
@@ -62,4 +62,27 @@ test('the live loadout SMG page selects all five weapons in table order', () => 
     assert.equal(categoryWeaponKey(`Digit${index + 1}`, PRIMARY_MENU_CHOICES, 'smg')?.id, id);
   });
   assert.equal(categoryWeaponKey('Digit6', PRIMARY_MENU_CHOICES, 'smg'), null);
+});
+
+test('every primary on the live roster is reachable through the two-level shortcuts', () => {
+  const choices = PRIMARY_MENU_CHOICES;
+  assert.ok(choices.length > WEAPON_MENU_DIGITS);
+  assert.equal(weaponMenuLevels(choices), 2);
+  const reached: number[] = [];
+  const categories = weaponCategories(choices);
+  assert.deepEqual(categories, ['smg', 'shotgun', 'rifle', 'sniper']);
+  categories.forEach((category, index) => {
+    assert.equal(categoryMenuKey(`Digit${index + 1}`, choices), category);
+    const group = weaponsInCategory(choices, category);
+    const pageCount = Math.ceil(group.length / WEAPON_MENU_DIGITS);
+    for (let page = 0; page < pageCount; page++) {
+      weaponPage(group, page).forEach((weapon, row) => {
+        assert.equal(categoryWeaponKey(`Digit${row + 1}`, choices, category, page), weapon);
+        assert.equal(categoryWeaponKey(`Numpad${row + 1}`, choices, category, page), weapon);
+        reached.push(weapon.id);
+      });
+    }
+    assert.equal(categoryWeaponKey('Digit1', choices, category, pageCount), null);
+  });
+  assert.deepEqual(reached.toSorted((a, b) => a - b), choices.map(({ id }) => id));
 });

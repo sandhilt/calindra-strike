@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { effectiveBalance, quoteFactor, BUY_MENU_WEAPONS, WEAPON, weaponDef, type BuyRefusal } from '@calindra-strike/shared';
-import { numberedMenuItem } from '../src/game/weapon-menu.ts';
+import { numberedMenuItem, WEAPON_MENU_DIGITS } from '../src/game/weapon-menu.ts';
 import { BUY_WEAPONS, buyMenuPage, groupedBuyKey, buyHint, buyChoiceAt, buyNavKey, rebuyRefusal, spendableZpc, buyMenuKey, buyRows, formatZpc, quoteTrend, refusalText, sparkPoints, BUY_FLIP_CODE, type BuyCursor } from '../src/game/zpc.ts';
 
 const original = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG];
@@ -185,4 +185,23 @@ test('the live SMG buy page offers all five weapons in table order', () => {
     assert.deepEqual(groupedBuyKey(`Digit${row + 1}`, page.weapons, { row, gold: false }), { weapon: id, gold: false });
     assert.deepEqual(groupedBuyKey(`Numpad${row + 1}`, page.weapons, { row, gold: true }), { weapon: id, gold: true });
   });
+});
+
+test('the live grouped buy menu reaches every rifle and sniper in order', () => {
+  const menu = buyMenuPage(BUY_WEAPONS, null);
+  assert.equal(menu.kind, 'categories');
+  assert.ok(menu.categories.includes('rifle'));
+  assert.ok(menu.categories.includes('sniper'));
+  const rifles = [WEAPON.RIFLE, WEAPON.BERSERKER, WEAPON.HEIMDALL, WEAPON.TYR, WEAPON.FREYR, WEAPON.VIDAR, WEAPON.ODIN];
+  const snipers = [WEAPON.SNIPER, WEAPON.ULLR, WEAPON.FENRIR, WEAPON.SURTR];
+  for (const category of ['rifle', 'sniper'] as const) {
+    const page = buyMenuPage(BUY_WEAPONS, category);
+    assert.equal(page.kind, 'weapons');
+    assert.deepEqual(page.weapons.map(({ id }) => id), category === 'rifle' ? rifles : snipers);
+    page.weapons.forEach(({ id }, row) => {
+      const digit = row % WEAPON_MENU_DIGITS + 1;
+      assert.deepEqual(groupedBuyKey(`Digit${digit}`, page.weapons, { row, gold: false }), { weapon: id, gold: false });
+      assert.deepEqual(groupedBuyKey(`Numpad${digit}`, page.weapons, { row, gold: true }), { weapon: id, gold: true });
+    });
+  }
 });

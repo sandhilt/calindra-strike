@@ -1567,6 +1567,15 @@ test('get_state.economy carries the wallet, the quote and the prices of the buy 
     { weapon: 'hel', price: 1250, goldPrice: 2500, affordable: true, goldAffordable: false },
     { weapon: 'valquiria', price: 1700, goldPrice: 3400, affordable: false, goldAffordable: false },
     { weapon: 'skadi', price: 2350, goldPrice: 4700, affordable: false, goldAffordable: false },
+    { weapon: 'berserker', price: 2500, goldPrice: 5000, affordable: false, goldAffordable: false },
+    { weapon: 'heimdall', price: 3100, goldPrice: 6200, affordable: false, goldAffordable: false },
+    { weapon: 'tyr', price: 2000, goldPrice: 4000, affordable: false, goldAffordable: false },
+    { weapon: 'freyr', price: 2250, goldPrice: 4500, affordable: false, goldAffordable: false },
+    { weapon: 'vidar', price: 3500, goldPrice: 7000, affordable: false, goldAffordable: false },
+    { weapon: 'odin', price: 3500, goldPrice: 7000, affordable: false, goldAffordable: false },
+    { weapon: 'ullr', price: 2750, goldPrice: 5500, affordable: false, goldAffordable: false },
+    { weapon: 'fenrir', price: 5000, goldPrice: 10000, affordable: false, goldAffordable: false },
+    { weapon: 'surtr', price: 4200, goldPrice: 8400, affordable: false, goldAffordable: false },
   ]);
   socket.message({ t: 'pong', s: time + 11_001 });
   assert.equal(session.getState().economy?.buyWindowSecondsLeft, 0);

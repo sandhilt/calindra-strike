@@ -441,29 +441,48 @@ function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily
   rig.handTarget.set(0, -3.4, -7);
 }
 
+function scope(g: THREE.Group, shape: CylinderShape): void {
+  const [radius, length, y, z] = shape;
+  const front = z - length / 2;
+  const rear = z + length / 2;
+  modelCylinder(g, shape, mats.gun);
+  cyl(g, radius + 0.4, 2, mats.gun2, 0, y, front);
+  cyl(g, radius + 0.2, 2, mats.gun2, 0, y, rear);
+  cyl(g, radius + 0.1, 0.3, mats.lens, 0, y, front - 1.1);
+  cyl(g, radius - 0.1, 0.3, mats.lens, 0, y, rear + 1.1);
+  bx(g, 1.2, 2.2, 1.6, mats.gun, 0, y - 1.7, z);
+}
+
 function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sniper']): void {
   modelBox(g, geometry.receiver, mats.gun);
   modelBox(g, geometry.barrel, mats.steel);
-  bx(g, 2.6, 2.2, 4.4, mats.gun, 0, 1.8, -39.5);
-  bx(g, 0.35, 0.35, 22, mats.lime, 0.85, 2.7, -24);
-  bx(g, 0.35, 0.35, 22, mats.lime, -0.85, 2.7, -24);
-  modelCylinder(g, geometry.optic, mats.gun);
-  cyl(g, 1.9, 2, mats.gun2, 0, 5.7, -11.5);
-  cyl(g, 1.7, 2, mats.gun2, 0, 5.7, 3.5);
-  cyl(g, 1.6, 0.3, mats.lens, 0, 5.7, -12.6);
-  cyl(g, 1.4, 0.3, mats.lens, 0, 5.7, 4.6);
-  bx(g, 1.2, 2.2, 1.6, mats.gun, 0, 4, -4);
+  const [, , length, barrelY, barrelZ] = geometry.barrel;
+  bx(g, 2.6, 2.2, 4.4, mats.gun, 0, barrelY, barrelZ - length / 2 - 1.5);
+  bx(g, 0.35, 0.35, length - 4, mats.lime, 0.85, barrelY + 0.9, barrelZ + 1);
+  bx(g, 0.35, 0.35, length - 4, mats.lime, -0.85, barrelY + 0.9, barrelZ + 1);
+  if (geometry.handguard) modelBox(g, geometry.handguard, mats.poly);
+  scope(g, geometry.optic);
   stock(g, geometry.stock);
-  if (geometry.stock.kind === 'fixed') bx(g, 3.1, 1.2, 9, mats.lime, 0, 1.6, 10);
+  const [, , stockLength, stockY, stockZ] = geometry.stock.shape;
+  if (geometry.stock.kind === 'fixed') bx(g, 3.1, 1.2, stockLength - 4, mats.lime, 0, stockY + 1, stockZ);
   bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 2, -0.3);
   const boltHandle = part(g, 0, 0, 0);
-  bx(boltHandle, 2.6, 0.8, 0.8, mats.steel, 2, 2.6, 1.5);
-  bx(boltHandle, 1.1, 1.1, 1.1, mats.steel, 3.4, 2.6, 1.5);
-  // A box magazine big enough to read from the front while it is swapped (look only).
-  const awpMag = boxMagazine(g, geometry.magazine, 0, mats.gun2);
-  bx(awpMag, 2.5, 0.5, 4.7, mats.lime, 0, -3.4, 0);
+  if (geometry.action === 'self-loading') {
+    bx(boltHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
+    rig.supportBoltGrip = new THREE.Vector3(2.4, 2.6, -5);
+    rig.boltPull.set(0, 0, 4.5);
+  } else {
+    bx(boltHandle, 2.6, 0.8, 0.8, mats.steel, 2, 2.6, 1.5);
+    bx(boltHandle, 1.1, 1.1, 1.1, mats.steel, 3.4, 2.6, 1.5);
+    rig.boltPull.set(0, 0, 5.5);
+    rig.boltLift = 1.8;
+    rig.boltGrip = new THREE.Vector3(4.4, 2.2, 1.8);
+  }
+  const magazine = boxMagazine(g, geometry.magazine, 0, mats.gun2);
+  const [magWidth, magHeight, magLength] = geometry.magazine;
+  modelBox(magazine, geometry.floorplate ?? [magWidth + 0.1, 0.5, magLength + 0.1, -magHeight / 2 - 0.1, 0], mats.lime);
   // A rifle cartridge lies along z like the shotgun's shell: a long brass case with a tapered neck and a bright rim.
-  if (rig.ejectionPort) {
+  if (rig.ejectionPort && geometry.action !== 'self-loading') {
     const casing = part(g, rig.ejectionPort.x, rig.ejectionPort.y, rig.ejectionPort.z);
     cyl(casing, 0.85, 4.4, mats.brass, 0, 0, 0);
     cyl(casing, 0.55, 1.4, mats.brass, 0, 0, -2.7);
@@ -471,12 +490,9 @@ function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily[
     casing.visible = false;
     rig.casing = casing;
   }
-  rig.magazine = awpMag;
+  rig.magazine = magazine;
   rig.magDown = magDownFor(geometry.magazine[5]);
   rig.bolt = boltHandle;
-  rig.boltPull.set(0, 0, 5.5);
-  rig.boltLift = 1.8;
-  rig.boltGrip = new THREE.Vector3(4.4, 2.2, 1.8);
 }
 
 function buildLmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['lmg'], beltLinks: number): void {
@@ -538,9 +554,12 @@ function buildMelee(g: THREE.Group, skin: WeaponSkin): void {
 function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['rifle']): void {
   modelBox(g, geometry.receiver, mats.gun);
   modelBox(g, geometry.handguard, mats[geometry.furniture]);
-  bx(g, 3.3, 0.6, 8, mats.lime, 0, 2.7, -17);
+  const [guardWidth, , guardLength, guardY, guardZ] = geometry.handguard;
+  modelBox(g, geometry.handguardTrim ?? [guardWidth + 0.1, 0.6, guardLength - 2, guardY + 1.2, guardZ], mats.lime);
+  if (geometry.foregrip) modelBox(g, geometry.foregrip, mats[geometry.furniture], -0.15);
   modelBox(g, geometry.barrel, mats.steel);
-  bx(g, 1.8, 1.8, 2.6, mats.gun, 0, 1.8, -32.5);
+  const [, , barrelLength, barrelY, barrelZ] = geometry.barrel;
+  bx(g, 1.8, 1.8, 2.6, mats.gun, 0, barrelY, barrelZ - barrelLength / 2 - 0.5);
   const { magazine } = geometry;
   if (magazine.kind === 'curved') {
     const mag = part(g, 0, magazine.y, magazine.z, magazine.pitch);
@@ -555,9 +574,17 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
   }
   bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 0, -0.3);
   stock(g, geometry.stock);
-  if (geometry.stock.kind === 'fixed') bx(g, 2.7, 0.6, 9, mats.lime, 0, 2.3, 9);
-  if (geometry.optic === 'dot') redDotSight(g, rig.sightTop);
-  else bx(g, 0.5, 1.2, 0.5, mats.gun, 0, rig.sightTop - 0.6, -17);
+  const [stockWidth, , stockLength, stockY, stockZ] = geometry.stock.shape;
+  if (geometry.stock.kind === 'fixed') bx(g, stockWidth + 0.1, 0.6, stockLength - 2, mats.lime, 0, stockY + 1.5, stockZ);
+  const { optic } = geometry;
+  if (optic === 'dot') redDotSight(g, rig.sightTop);
+  else if (optic === 'iron') bx(g, 0.5, 1.2, 0.5, mats.gun, 0, rig.sightTop - 0.6, guardZ);
+  else if (optic.kind === 'scope') scope(g, optic.shape);
+  else {
+    const { span, z } = optic;
+    bx(g, 1, 0.65, span, mats.gun, 0, rig.sightTop - 0.325, z);
+    for (const end of [-1, 1]) bx(g, 1.15, 2.1, 1.25, mats.gun, 0, rig.sightTop - 1.4, z + end * (span - 1.25) / 2);
+  }
   const rifleHandle = part(g, 0, 0, 0);
   bx(rifleHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
   rig.bolt = rifleHandle;

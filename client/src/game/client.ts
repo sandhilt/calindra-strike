@@ -617,11 +617,6 @@ export class ClientGame {
     this.renderer.setPixelRatio(renderPixelRatio(profile, window.devicePixelRatio));
     this.applyLightRt(this.wantedRtLevel());
     this.effects.setQuality(quality);
-    if (!profile.carrapetaAura) {
-      this.carrapetaView?.dispose();
-      this.carrapetaView = undefined;
-      this.hud.setCarrapetaAura(false);
-    }
     this.view.setQuality(quality);
     if (this.world) {
       applyShadowQuality(this.world.sun, profile);
@@ -1317,9 +1312,9 @@ export class ClientGame {
       : this.alive && holder === this.myId;
     const aura = QUALITY[this.settings.quality].carrapetaAura;
     this.hud.setCarrapetaAura(aura && firstPerson);
-    if (!aura) return;
+    // The top draws on every tier; only the beam and the aura follow carrapetaAura.
     if (state && state.kind !== 'none') this.carrapetaView ??= new CarrapetaView(this.scene);
-    this.carrapetaView?.update(state, this.remotes.get(holder)?.avatar.root, this.elapsed);
+    this.carrapetaView?.update(state, this.remotes.get(holder)?.avatar.root, this.elapsed, aura);
   }
 
   /** E pressed where it cannot plant or defuse: say why instead of failing silently. */

@@ -39,6 +39,8 @@ Changes made after the baseline, newest day first.
 
 - On the Christmas map (`MapDef.festive`, set on `shopping-natal`) every player figure wears a Christmas kit: Santa hat with beard and whiskers, elf hat with scarf, or reindeer antlers with a red nose, picked from the player's name (`client/src/game/render/festive-kits.ts`, one shared mesh per kit, also on the podium). Look only.
 
+- The Forja has weather: a shared clock picks one of nine climates every few minutes (limpo, nublado, chuva, chuva com trovão, neve, ventania, neve com chuva, neblina, brasas), blended into the next. It changes the look (the sun hidden under cloud, greyer sky, fog that shortens the view, lightning flashes), the particles (rain, snow, embers) and the sound (rain and wind bed, thunder after the distance), never the rules; no protocol change. Rules in `shared/src/weather.ts`, the view in `client/src/game/render/weather-view.ts` and `weather-look.ts`, the scenario explorer's **clima** row (reached from the debug path: Konami, cenário, Forja) and `?viewer&weather=` for a harness (`&flash=1` holds a lightning flash), the gale's tan dust streaks, and MCP `get_state.weather`.
+
 
 ### 2026-12-02
 

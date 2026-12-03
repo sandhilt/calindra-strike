@@ -1,4 +1,4 @@
-import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, type Box, type MapDef, type Mat, type MoonPhase, type Vec3 } from '@calindra-strike/shared';
+import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, type Box, type MapDef, type Mat, type MoonPhase, type Vec3, type WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import type { DayLook } from './day-look.ts';
 import type { QualityProfile } from './quality.ts';
@@ -6,6 +6,7 @@ import { glowMaterial } from './glow.ts';
 import { clipHaloToBand } from './halo-clip.ts';
 import { buildProps } from './props.ts';
 import { SnowView } from './snow.ts';
+import { WeatherView } from './weather-view.ts';
 import { signMaterial } from './store-signs.ts';
 import { TEX, TEX_SCALE } from './textures.ts';
 
@@ -135,6 +136,8 @@ export interface WorldView {
   update(dt: number, serverTick: number, camera?: Vec3): void;
   /** Takes a graphics tier chosen mid-match: starts or stops the ambient motion and builds or drops the vent smoke. */
   setQuality(profile: QualityProfile): void;
+  /** The weather of the map now (null where it has none). The view reads the levels each frame; nothing is copied. */
+  setWeather(mix: WeatherMix | null): void;
   dispose(): void;
 }
 
@@ -414,6 +417,18 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     }
   }
   setSnowQuality(profile);
+  let weather: WeatherView | undefined;
+  let weatherShare = 0;
+  let weatherLevels: WeatherMix | null = null;
+  function setWeatherQuality(quality: QualityProfile): void {
+    const share = map.weather ? quality.weatherParticles : 0;
+    if (share === weatherShare) return;
+    weather?.dispose();
+    weather = share > 0 ? new WeatherView(share, map.bounds) : undefined;
+    if (weather) group.add(weather.root);
+    weatherShare = share;
+  }
+  setWeatherQuality(profile);
   const dome = skyDome(map);
   const sky = dome.mesh;
   group.add(sky);
@@ -485,14 +500,21 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     update(dt, serverTick, camera) {
       props.update(dt, serverTick);
       if (camera) snow?.update(dt, camera);
+      if (camera && weatherLevels) weather?.update(dt, camera, weatherLevels);
     },
     setQuality(next) {
       props.setQuality(next);
       setSnowQuality(next);
+      setWeatherQuality(next);
+    },
+    setWeather(mix) {
+      weatherLevels = mix;
     },
     dispose() {
       snow?.dispose();
       snow = undefined;
+      weather?.dispose();
+      weather = undefined;
       scene.remove(group);
       group.traverse((o) => {
         if (o instanceof THREE.InstancedMesh) o.dispose();

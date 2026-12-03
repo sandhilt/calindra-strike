@@ -141,6 +141,7 @@ export function buildForja(): MapDef {
     restaurants: [],
     floors: [],
     lifts: [],
+    weather: true,
     supplies: b.supplies,
     interiors: [],
     boxes: b.boxes,

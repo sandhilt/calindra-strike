@@ -137,12 +137,15 @@ import { FPS_HINT_TEXT, FpsHintWatch } from './fps-hint.ts';
 import { LightRt, readGpuFacts } from './render/light-rt.ts';
 import { QUALITY, renderPixelRatio, type Quality } from './render/quality.ts';
 import { DAY_EXPOSURE, type DayLook, buildLooks, createLook, dimForSolarEclipse, lookAt } from './render/day-look.ts';
+import { gradeForWeather } from './render/weather-look.ts';
+import { flashLevel } from './render/weather-motion.ts';
 import { RtGovernor } from './render/rt-governor.ts';
 import { AUTO_RT_START, INTEGRATED_RT_START, RT, resolveRtChoice, rtLabel, type RtLevel } from './render/rt-levels.ts';
 import { INTEGRATED_GPU_TIP, lightRtSupported } from './render/rt-support.ts';
 import { surfaceOf } from './surface.ts';
 import { Panting } from './panting.ts';
 import { onDuct } from '@calindra-strike/shared';
+import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { PodiumScene } from './render/podium.ts';
 import { FollowedViewTracker } from './render/follow-view.ts';
@@ -284,6 +287,9 @@ const DAY_PHASE_NOTICE: Readonly<Record<DayPhase, string>> = { day: 'amanheceu',
 
 const stationTracks = new StationTracks<AudioBuffer>((src) => fetch(src));
 
+/** How often the weather bed (rain hiss, wind) is updated, in ms: the HUD rate, not per frame. */
+const WEATHER_BED_REFRESH_MS = 250;
+
 export class ClientGame {
   readonly renderer: THREE.WebGLRenderer;
   readonly input: Input;
@@ -310,6 +316,13 @@ export class ClientGame {
   private dayLit = false;
   private readonly eclipse: Eclipse = { kind: null, depth: 0, progress: 0 };
   private moonShown: MoonPhase | null = null;
+  /** The weather of the map now: graded into the look every frame, handed to the world and the sound. */
+  private readonly weatherCycle: WeatherCycle = createWeatherCycle();
+  private readonly weatherLevels: WeatherMix = createWeatherMix();
+  private readonly lightning: Lightning = createLightning();
+  private readonly lightningProbe: WeatherCycle = createWeatherCycle();
+  private lightningHeard = -1;
+  private weatherBedAt = 0;
   private screenshotPending = false;
   private dayAnnounced: DayPhase | null = null;
 
@@ -719,17 +732,45 @@ export class ClientGame {
     const wasEclipsed = eclipse.depth > 0;
     eclipseAt(now, eclipse);
     const moon = moonPhaseAt(now);
-    if (settled && cycle.blend === 0 && cycle.phase === before && !wasEclipsed && eclipse.depth === 0 && moon === this.moonShown) return;
+    if (settled && cycle.blend === 0 && cycle.phase === before && !wasEclipsed && eclipse.depth === 0 && moon === this.moonShown && !this.map.weather) return;
     this.moonShown = moon;
     this.dayLit = true;
     const look = this.dayLook;
     lookAt(look, looks, cycle);
     const solar = eclipse.kind === 'solar' ? eclipse.depth : 0;
     dimForSolarEclipse(look, solar);
+    if (this.map.weather) this.lightWeather(world, look, now);
     world.setSky(moon, eclipse.kind === 'lunar' ? eclipse.depth : 0, solar, eclipse.progress);
     world.applyLook(look);
     this.renderer.toneMappingExposure = look.exposure;
     this.view.setLighting(look.hemiSky, look.hemiGround, look.sun, look.sunIntensity, look.hemiIntensity / looks.day.hemiIntensity);
+  }
+
+  /**
+   * Grades the look into the weather of the map now and hands its levels to the world. A strike flashes the light for a
+   * moment and its thunder is queued once, when it is first seen, timed by its distance.
+   */
+  private lightWeather(world: WorldView, look: DayLook, now: number): void {
+    weatherAt(now, this.weatherCycle);
+    weatherMix(this.weatherCycle, this.weatherLevels);
+    world.setWeather(this.weatherLevels);
+    const struck = lightningAt(now, this.lightning, this.lightningProbe);
+    const { lightning } = this.weatherLevels;
+    if (struck && lightning > 0 && this.lightning.strike !== this.lightningHeard) {
+      this.lightningHeard = this.lightning.strike;
+      const delay = thunderDelaySeconds(this.lightning.distanceUnits, this.lightning.sinceMs);
+      if (delay !== null) this.sfx.thunder(this.lightning.distanceUnits, this.lightning.azimuth, delay);
+    }
+    const flash = struck ? flashLevel(this.lightning.sinceMs) * lightning : 0;
+    gradeForWeather(look, this.weatherLevels, flash);
+  }
+
+  /** The weather bed follows the map at the HUD rate, and falls silent where the map has none or on the podium. */
+  private updateWeatherBed(now: number): void {
+    if (now < this.weatherBedAt) return;
+    this.weatherBedAt = now + WEATHER_BED_REFRESH_MS;
+    if (this.map.weather && this.match.phase !== 'podium') this.sfx.setWeatherBed(this.weatherLevels.rain, this.weatherLevels.wind);
+    else this.sfx.setWeatherBed(0, 0);
   }
 
   private announceDayPhase(target: DayPhase): void {
@@ -877,6 +918,9 @@ export class ClientGame {
     this.resetNearbyLoops();
     this.dayLooks = buildLooks(this.map.theme);
     this.dayLit = false;
+    this.lightningHeard = -1;
+    this.weatherBedAt = 0;
+    this.sfx.setWeatherBed(0, 0);
     for (const a of this.airdrops.values()) {
       this.scene.remove(a.group);
       a.dispose();
@@ -2680,6 +2724,7 @@ export class ClientGame {
     const following = this.lunch && !this.spectator && this.alive ? followersOf(this.lunch, this.myId) : 0;
     hud.setLunchFollowers(following, this.lunch?.colleagues.length ?? 0, followersText(following, this.lunch?.colleagues.length ?? 0));
     this.updateEconomyHud(now);
+    this.updateWeatherBed(now);
     hud.setJamNotice(jamNotice(this.settings.bindings, { weaponJam: this.match.weaponJam, alive: this.alive && this.spectator === null, raps: s.jam[s.weapon] }));
     hud.setLootHint(lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots }));
     const showStamina = !this.spectator && this.alive && (s.sprinting || s.winded || s.stamina < STAMINA_MAX);

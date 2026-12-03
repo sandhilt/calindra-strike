@@ -48,3 +48,18 @@ test('the snow mesh keeps every flake inside the exposed atrium and clears away 
   snow.dispose();
   assert.equal(disposed, 2);
 });
+
+test('wind leans falling snow sideways, and calm snow does not drift that way', () => {
+  const theme = getMaps().find(({ id }) => id === 'shopping-natal')?.theme.snow;
+  assert.ok(theme);
+  const camera = { x: 0, y: 64, z: theme.min.z };
+  const calm = new SnowView(theme, 6);
+  const windy = new SnowView(theme, 6);
+  calm.update(0.5, camera, 1, 0);
+  windy.update(0.5, camera, 1, 0);
+  windy.update(10, camera, 1, 1);
+  calm.update(10, camera, 1, 0);
+  const x = (view: SnowView, i: number) => view.mesh.geometry.getAttribute('position').getX(i);
+  assert.ok(calm.mesh.geometry.drawRange.count > 0);
+  assert.notEqual(x(windy, 0), x(calm, 0), 'the wind moves the flakes');
+});

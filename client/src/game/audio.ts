@@ -99,6 +99,23 @@ export const AMBIENT_VOICES: Record<AmbientVoice, VoiceSpec> = {
   },
 };
 
+/** Tuning values of the weather bed and the thunder: filters (Hz), peak gains and timings. */
+const WEATHER_RAIN_HIGHPASS_HZ = 1800;
+const WEATHER_RAIN_LOWPASS_HZ = 7000;
+const WEATHER_RAIN_GAIN = 0.12;
+const WEATHER_WIND_HZ = 520;
+const WEATHER_WIND_GAIN = 0.09;
+const WEATHER_GUST_HZ = 0.13;
+const WEATHER_GUST_DEPTH = 0.3;
+const WEATHER_BED_SMOOTH_SECONDS = 0.8;
+const WEATHER_RUMBLE_HZ = 90;
+const WEATHER_RUMBLE_GAIN = 0.6;
+const WEATHER_RUMBLE_SECONDS = 2.6;
+const WEATHER_CRACK_HZ = 900;
+const WEATHER_CRACK_GAIN = 0.35;
+const WEATHER_THUNDER_NEAR_UNITS = 900;
+const WEATHER_THUNDER_PAN = 0.6;
+
 /** A looping sound that keeps running until stopped. */
 export interface AmbientLoop {
   move?(pos: NonNullable<Pos>): void;
@@ -124,6 +141,7 @@ export class Sfx {
   private listenerPos = { x: 0, y: 0, z: 0 };
   private lastImpactAt = -1;
   private lastHissAt = -1;
+  private weatherBed: { rain: GainNode; wind: GainNode } | null = null;
 
   private readonly kit: SoundKit;
   private readonly packs = new Map<string, Partial<Sounds>>();
@@ -612,6 +630,65 @@ export class Sfx {
     const t = this.ctx.currentTime;
     this.wind.gain.gain.setTargetAtTime(0.05 + level * 0.18, t, 0.1);
     this.wind.filter.frequency.setTargetAtTime(400 + level * 900, t, 0.1);
+  }
+
+  /**
+   * The weather bed of a map with weather: a hiss of rain and a gusting wind, both not positional and level 0..1. Its
+   * gains ease toward the new levels, so a climate change is a slow fade. Called at the HUD rate, never per frame.
+   */
+  setWeatherBed(rain: number, wind: number): void {
+    if (!this.weatherBed) {
+      if (rain <= 0.001 && wind <= 0.001) return;
+      this.weatherBed = this.startWeatherBed();
+    }
+    const t = this.ctx.currentTime;
+    this.weatherBed.rain.gain.setTargetAtTime(rain * WEATHER_RAIN_GAIN, t, WEATHER_BED_SMOOTH_SECONDS);
+    this.weatherBed.wind.gain.setTargetAtTime(wind * WEATHER_WIND_GAIN, t, WEATHER_BED_SMOOTH_SECONDS);
+  }
+
+  private startWeatherBed(): { rain: GainNode; wind: GainNode } {
+    const rainSrc = this.ctx.createBufferSource();
+    rainSrc.buffer = this.noise;
+    rainSrc.loop = true;
+    const rain = this.ctx.createGain();
+    rain.gain.value = 0;
+    rainSrc.connect(this.ambientFilter({ type: 'highpass', hz: WEATHER_RAIN_HIGHPASS_HZ })).connect(this.ambientFilter({ type: 'lowpass', hz: WEATHER_RAIN_LOWPASS_HZ })).connect(rain).connect(this.master);
+
+    // The gust is a slow swell on a gain of its own, so the wind level still scales it from zero.
+    const windSrc = this.ctx.createBufferSource();
+    windSrc.buffer = this.noise;
+    windSrc.loop = true;
+    const gust = this.ctx.createGain();
+    const swell = this.ctx.createOscillator();
+    const swellDepth = this.ctx.createGain();
+    swell.frequency.value = WEATHER_GUST_HZ;
+    swellDepth.gain.value = WEATHER_GUST_DEPTH;
+    swell.connect(swellDepth).connect(gust.gain);
+    gust.gain.value = 1;
+    const wind = this.ctx.createGain();
+    wind.gain.value = 0;
+    windSrc.connect(this.ambientFilter({ type: 'bandpass', hz: WEATHER_WIND_HZ, q: 0.5 })).connect(gust).connect(wind).connect(this.master);
+
+    rainSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
+    windSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
+    swell.start();
+    return { rain, wind };
+  }
+
+  /**
+   * A thunder roll `delaySeconds` from now: a low rumble that fades with distance, a sharp crack only for a near
+   * strike, panned toward where it struck. Not positional: the pan is the azimuth, the level the distance.
+   */
+  thunder(distanceUnits: number, azimuth: number, delaySeconds: number): void {
+    if (this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime + delaySeconds;
+    const pan = this.ctx.createStereoPanner();
+    pan.pan.value = Math.sin(azimuth) * WEATHER_THUNDER_PAN;
+    pan.connect(this.master);
+    const level = 1 / (1 + distanceUnits / WEATHER_THUNDER_NEAR_UNITS);
+    this.noiseBurst(pan, t, WEATHER_RUMBLE_HZ, 0.7, 0.03, WEATHER_RUMBLE_SECONDS, WEATHER_RUMBLE_GAIN * level, 'lowpass');
+    if (distanceUnits < WEATHER_THUNDER_NEAR_UNITS) this.noiseBurst(pan, t, WEATHER_CRACK_HZ, 1, 0.002, 0.18, WEATHER_CRACK_GAIN * (1 - distanceUnits / WEATHER_THUNDER_NEAR_UNITS), 'highpass');
+    setTimeout(() => pan.disconnect(), (delaySeconds + WEATHER_RUMBLE_SECONDS + 1) * 1000);
   }
 
   private ambientFilter(spec: AmbientFilter): BiquadFilterNode {

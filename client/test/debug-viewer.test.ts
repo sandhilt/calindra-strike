@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SPRINT_SPEED_MULT, WEAPON, WEAPONS, weaponDef } from '@calindra-strike/shared';
 import { KONAMI_CODE, sequenceMatcher } from '../src/easter-egg.ts';
 import { formatPlacement, placementFor } from '../src/game/render/weapon-placement.ts';
-import { autoFireShots, previewMovementSpeed, reloadTotal, scrubTo, startReload, stepReload, viewerRequest, weaponByTag, type ReloadScrub } from '../src/debug/weapon-debug.ts';
+import { autoFireShots, previewMovementSpeed, reloadTotal, scrubTo, scenarioStartOf, startReload, stepReload, viewerRequest, weaponByTag, type ReloadScrub } from '../src/debug/weapon-debug.ts';
 
 const feed = (match: (code: string) => boolean, codes: readonly string[]) => codes.map(match);
 
@@ -46,7 +46,7 @@ test('the viewer URL accepts every weapon tag, including unaccented lowercase ta
 
 test('the viewer URL requires its own key and defaults unknown choices', () => {
   assert.equal(viewerRequest('?weapon=awp&aim=1'), null);
-  const defaults = { weapon: WEAPONS.at(-1)?.id, skin: 'standard', aim: false, reload: null, jam: false };
+  const defaults = { weapon: WEAPONS.at(-1)?.id, skin: 'standard', aim: false, reload: null, jam: false, weather: null, flash: false };
   assert.deepEqual(viewerRequest('?viewer'), defaults);
   assert.deepEqual(viewerRequest('?viewer&weapon=unknown&skin=unknown&aim=true&reload=bad'), defaults);
   assert.deepEqual(viewerRequest('?viewer&skin=standard&reload='), defaults);
@@ -61,9 +61,23 @@ test('the viewer URL holds the jammed pose only when asked for it', () => {
   }
 });
 
+test('the viewer URL opens the explorer in a known climate only', () => {
+  assert.equal(viewerRequest('?viewer&weather=storm')?.weather, 'storm');
+  assert.equal(viewerRequest('?viewer&weather=hurricane')?.weather, null);
+  assert.equal(viewerRequest('?viewer')?.weather, null);
+});
+
+test('the viewer URL start opens the Forja in the climate and holds the flash only on request', () => {
+  assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&weather=storm&flash=1')), { map: 'forja', climate: 'storm', flash: true });
+  assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&weather=rain')), { map: 'forja', climate: 'rain', flash: false });
+  assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&weather=nope&flash=1')), {}, 'an unknown climate keeps the weapon viewer');
+  assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&flash=1')), {}, 'the flash needs a climate');
+  assert.deepEqual(scenarioStartOf(null), {});
+});
+
 test('the viewer URL selects the skin and aim pose and clamps reload progress', () => {
   assert.deepEqual(viewerRequest('?viewer&skin=carrapeta&aim=1&reload=0.35'), {
-    weapon: WEAPONS.at(-1)?.id, skin: 'carrapeta', aim: true, reload: 0.35, jam: false,
+    weapon: WEAPONS.at(-1)?.id, skin: 'carrapeta', aim: true, reload: 0.35, jam: false, weather: null, flash: false,
   });
   assert.equal(viewerRequest('?viewer&reload=-1')?.reload, 0);
   assert.equal(viewerRequest('?viewer&reload=2')?.reload, 1);

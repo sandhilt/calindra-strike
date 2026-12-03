@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getMaps, type DayPhase, type MapTheme } from '@calindra-strike/shared';
+import { WEATHER_FOG_FAR_FLOOR_UNITS, WEATHER_IDS, getMaps, weatherCycleOf, weatherMix, type DayPhase, type MapTheme } from '@calindra-strike/shared';
+import { gradeForWeather } from '../src/game/render/weather-look.ts';
 import { DAY_EXPOSURE, buildLooks, copyLook, createLook, dimForSolarEclipse, lookAt } from '../src/game/render/day-look.ts';
 
 const phases: DayPhase[] = ['day', 'afternoon', 'night'];
@@ -82,5 +83,25 @@ test('a total solar eclipse dims the day but stays as readable as the night', ()
     assert.ok(out.sunIntensity < 0.5 * day.sunIntensity, map.id);
     assert.ok(reach(out.hemiIntensity, out.exposure) >= 0.6 * reach(day.hemiIntensity, day.exposure), map.id);
     assert.equal(out.fogFar, day.fogFar);
+  }
+});
+
+test('night stays readable under the darkest weather too', () => {
+  const reach = (hemi: number, exposure: number) => hemi * exposure;
+  for (const map of getMaps().filter((m) => m.weather)) {
+    const { day, afternoon, night } = buildLooks(map.theme);
+    for (const id of WEATHER_IDS) {
+      for (const look of [day, afternoon, night]) {
+        const out = createLook();
+        copyLook(out, look);
+        gradeForWeather(out, weatherMix(weatherCycleOf(id)), 0);
+        assert.ok(reach(out.hemiIntensity, out.exposure) >= 0.6 * reach(day.hemiIntensity, day.exposure), `${map.id} ${id}`);
+        assert.ok(out.fogFar >= WEATHER_FOG_FAR_FLOOR_UNITS, `${map.id} ${id} keeps sight`);
+      }
+    }
+    const worst = createLook();
+    copyLook(worst, night);
+    gradeForWeather(worst, weatherMix(weatherCycleOf('storm')), 0);
+    assert.ok(reach(worst.hemiIntensity, worst.exposure) >= 0.6 * reach(day.hemiIntensity, day.exposure), 'a storm at night');
   }
 });

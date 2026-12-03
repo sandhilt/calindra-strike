@@ -786,7 +786,7 @@ export class Hud {
   setVitals(hp: number, armor: number): void {
     this.set('vitals', `${hp}|${armor}`, () => {
       this.hpV.textContent = String(hp);
-      this.hpBar.style.width = `${hp}%`;
+      this.hpBar.style.width = `${Math.min(100, hp)}%`;
       this.hp.classList.toggle('low', hp <= 25);
       this.arV.textContent = String(armor);
       this.arBar.style.width = `${Math.min(100, armor)}%`;

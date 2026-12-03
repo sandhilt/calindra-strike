@@ -438,7 +438,11 @@ export class Hud {
       this.bombRole.classList.toggle('hidden', role === null);
       if (!role) return;
       this.bombRole.dataset.side = role.side;
-      this.bombRole.replaceChildren(svg(role.side === 'attack' ? ICONS.target : ICONS.shield), h('b', { text: role.label }), h('span', { text: role.goal }));
+      this.bombRole.classList.toggle('has-event', role.event !== undefined);
+      this.bombRole.replaceChildren(
+        svg(role.side === 'attack' ? ICONS.target : ICONS.shield), h('b', { text: role.label }), h('span', { text: role.goal }),
+        ...(role.event === undefined ? [] : [h('i', { class: 'bomb-role-event', text: role.event })]),
+      );
     });
     this.set('bomb', JSON.stringify([text, percent, blackFriday, activity !== null]), () => {
       this.bombStatus.classList.toggle('hidden', text === null);

@@ -3372,6 +3372,19 @@ input:focus-visible {
 .bomb-role svg { width: 20px; height: 20px; color: var(--side); flex: none; }
 .bomb-role b { color: var(--side); text-transform: uppercase; letter-spacing: 0.08em; }
 .bomb-role span { color: #e8edf3; font-weight: 600; }
+/* Standing tag while Batata Quente runs: no clock in it, so it never redraws. */
+.bomb-role-event {
+  font-style: normal;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  color: #fff;
+  background: linear-gradient(180deg, #ff7a3a, #d6270f);
+  border-radius: 4px;
+  box-shadow: 0 0 10px rgba(255, 90, 40, 0.6);
+}
+.bomb-role.has-event { border-left-color: #ff7a3a; }
 .bomb-carry {
   position: absolute;
   top: 156px;

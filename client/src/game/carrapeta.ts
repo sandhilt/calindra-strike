@@ -18,12 +18,16 @@ export function carrapetaFeed(what: CarrapetaEvent['what'], holder: string): str
   return what === 'lose' ? `${holder} · avinagrou` : `${holder} · Está tudo azeitado`;
 }
 
-export function carrapetaRole(state: CarrapetaSnapshot | null, viewerId: number): BombRole | null {
+export const FRENZY_TAG = 'Batata Quente';
+
+export function carrapetaRole(state: CarrapetaSnapshot | null, viewerId: number, now: number): BombRole | null {
   if (!state) return null;
   // Asking about the viewer against themselves: the rule is symmetric, so this is whether a player in their position can hurt an ordinary one.
-  return carrapetaEnemies(state, viewerId, viewerId)
+  const role: BombRole = carrapetaEnemies(state, viewerId, viewerId)
     ? { side: 'attack', label: 'pode matar', goal: 'cada um por si' }
     : { side: 'defend', label: 'só o portador', goal: 'o time faz a força' };
+  // The tag has no seconds, so the badge only redraws when the event starts or ends.
+  return state.frenzyUntilMs > now ? { ...role, event: FRENZY_TAG } : role;
 }
 
 function secondsLeft(deadline: number, now: number): number {

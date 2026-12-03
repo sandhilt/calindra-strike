@@ -29,6 +29,8 @@ Changes made after the baseline, newest day first.
 
 - The Shopping meeting rooms are bigger and even: 448 × 144 units (were 272 × 144) with the walkway doors on the centre line, so the room is two equal wings. One wing keeps table tennis and gains a score board and an ad screen, the other has a longer meeting table with three computers, two laptops and the projector. A lamp bar hangs over each wing and the walkway. The east wall stays at x 1408 (the bay lane), so the room grows to the west. `shared/src/maps/shopping-offices.ts`; the doorway test coordinates moved with it, and the Shopping benchmark tour now turns back along the aisle in front of the room (`client/src/benchmark/tours.ts`) instead of walking through where its west wall stands.
 
+- Batata Quente keeps a standing tag on the left role badge for as long as the event lasts: `carrapetaRole` adds `event: 'Batata Quente'` while `frenzyUntilMs` is in the future, drawn as an orange pill (`.bomb-role-event`) with no seconds in it. The countdown stays on the status strip.
+
 
 ### 2026-12-02
 

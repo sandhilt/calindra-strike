@@ -26,18 +26,28 @@ test('the objective HUD uses server deadlines for the hold, reroll and frenzy ti
 test('the role badge shows who the local player can kill', () => {
   const open = { side: 'attack', label: 'pode matar', goal: 'cada um por si' };
   const held: CarrapetaSnapshot = { kind: 'held', holder: 2, sinceMs: 100, frenzyUntilMs: 0 };
-  assert.equal(carrapetaRole(null, 1), null);
-  assert.deepEqual(carrapetaRole({ kind: 'none', frenzyUntilMs: 0 }, 1), open);
-  assert.deepEqual(carrapetaRole({ kind: 'dropped', x: 0, y: 0, z: 0, rerollAtMs: 4000, frenzyUntilMs: 0 }, 1), open);
-  assert.deepEqual(carrapetaRole(held, 2), open);
-  assert.deepEqual(carrapetaRole(held, 1), {
+  assert.equal(carrapetaRole(null, 1, 0), null);
+  assert.deepEqual(carrapetaRole({ kind: 'none', frenzyUntilMs: 0 }, 1, 0), open);
+  assert.deepEqual(carrapetaRole({ kind: 'dropped', x: 0, y: 0, z: 0, rerollAtMs: 4000, frenzyUntilMs: 0 }, 1, 0), open);
+  assert.deepEqual(carrapetaRole(held, 2, 0), open);
+  assert.deepEqual(carrapetaRole(held, 1, 0), {
     side: 'defend', label: 'só o portador', goal: 'o time faz a força',
   });
   const viewerIds = [1, 2, 3, 4];
   assert.deepEqual(
-    viewerIds.map(id => carrapetaRole(held, id)?.side === 'attack'),
+    viewerIds.map(id => carrapetaRole(held, id, 0)?.side === 'attack'),
     viewerIds.map(id => carrapetaEnemies({ kind: 'held', holder: held.holder, sinceTick: 6 }, id, id)),
   );
+});
+
+test('the role badge carries a standing Batata Quente tag, with no seconds, only while the frenzy runs', () => {
+  const held: CarrapetaSnapshot = { kind: 'held', holder: 2, sinceMs: 100, frenzyUntilMs: 9500 };
+  for (const now of [0, 4000, 9499]) {
+    assert.equal(carrapetaRole(held, 1, now)?.event, 'Batata Quente');
+    assert.deepEqual({ ...carrapetaRole(held, 1, now) }, { ...carrapetaRole(held, 1, 0) });
+  }
+  assert.equal(carrapetaRole(held, 1, 9500)?.event, undefined);
+  assert.equal(carrapetaRole({ ...held, frenzyUntilMs: 0 }, 2, 0)?.event, undefined);
 });
 
 test('the ammo HUD halves capacity in frenzy and only the Azeitadora has infinite reserve', () => {

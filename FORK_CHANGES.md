@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md` and `AGENTS.md`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `fa8b06d`
+- Covered through: `ffad08d`
 
 ## Log
 
@@ -70,6 +70,8 @@ Changes made after the baseline, newest day first.
 - With `FRIENDLY_FIRE` on, team modes show a red "fogo amigo" chip beside the team badge, and the client's predicted tracers now hit teammates like the server does. `MatchInfo.friendlyFire` carries the effective flag (additive, no protocol bump; `Game.matchInfo`, `client/src/game/friendly-fire.ts`).
 
 - Carrapeta Dourada shows the left role badge (the one debug defusion and lunch hour use) with whether you can kill: red "pode matar · cada um por si" when you hold the Carrapeta or nobody does, blue "só o portador · o time faz a força" while someone else holds it (`carrapetaRole`, `client/src/game/carrapeta.ts`, wired in `ClientGame.updateBombHud`). Client-only, no protocol change.
+
+- Sprays: one in ten comes out rainbow (`SPRAY_RAINBOW_CHANCE` in `shared/src/constants.ts`, rolled by `Game.spray` with the injected random). The `spray` event gains an optional `rb: 1`; the field is additive, so `PROTOCOL_VERSION` stays 34, and an older client paints it in the player's colour. The client draws it with one cached rainbow texture (`client/src/game/render/spray-look.ts`). MCP `scene.sprays` and `scene.facing.spray` carry `rainbow: true`. Not seen in the browser (no WebGL here).
 
 ### 2026-11-30
 

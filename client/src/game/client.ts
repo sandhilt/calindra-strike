@@ -144,6 +144,7 @@ import { weaponSkin, type WeaponSkin } from './render/weapons3d.ts';
 import { weaponIcon } from './render/weapon-icons.ts';
 import { LEAN_ROLL_RAD, SPRINT_FOV_KICK_DEG, movementEye, stepBlend } from './render/movement-pose.ts';
 import { easeFov } from './render/zoom.ts';
+import { RAINBOW_PAINT } from './render/spray-look.ts';
 import { ADS_BLEND_SECONDS, type AimState, aimFovFor, aimSensitivityScale, crosshairFor, gunHidden, scopeOverlay, type ScopeOverlay } from './render/ads-view.ts';
 import { saveScreenshot } from '../screenshot.ts';
 import { unloadGuard } from './unload-guard.ts';
@@ -1080,7 +1081,8 @@ export class ClientGame {
   private onEvent(e: GameEvent): void {
     switch (e.k) {
       case 'spray':
-        this.effects.spray(new THREE.Vector3(...e.p), new THREE.Vector3(...e.n), e.r, this.names.get(e.id)?.personal ?? '#9b9b94');
+        this.effects.spray(new THREE.Vector3(...e.p), new THREE.Vector3(...e.n), e.r,
+          e.rb ? RAINBOW_PAINT : this.names.get(e.id)?.personal ?? '#9b9b94');
         this.sfx.spray({ x: e.p[0], y: e.p[1], z: e.p[2] }, e.left === 0);
         break;
       case 'flag': {

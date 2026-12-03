@@ -1,7 +1,13 @@
+import { SPRAY_RAINBOW_CHANCE } from './constants.ts';
 import { dirFromAngles } from './math.ts';
 import type { CollisionWorld } from './physics.ts';
 import { eyeHeight } from './sim.ts';
 import type { Stance } from './stance.ts';
+
+/** Whether a spray that landed comes out rainbow, given a roll in [0, 1). The server draws the roll. */
+export function isRainbowSpray(roll: number): boolean {
+  return roll < SPRAY_RAINBOW_CHANCE;
+}
 
 export function sprayPlacement(
   world: CollisionWorld,

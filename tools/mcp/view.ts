@@ -106,6 +106,7 @@ export interface ViewSpray {
   nx: number;
   ny: number;
   nz: number;
+  rainbow?: true;
 }
 export interface WorldView {
   sprays: ViewSpray[];

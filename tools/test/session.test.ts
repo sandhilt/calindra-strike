@@ -849,6 +849,26 @@ test('sprays decode names, cap oldest, persist across respawns and clear with a 
   session.close();
 });
 
+test('a rainbow spray is marked rainbow for agents, a plain one is not', async () => {
+  const { session, socket } = setup();
+  const joined = session.join(args);
+  socket.emit('open', {});
+  socket.message(welcome);
+  await joined;
+  const state = () => session.requirePlaying().view;
+  socket.message({ t: 'ev', e: [{ k: 'spray', id: 2, p: [0, 64, -100], n: [0, 0, 1], r: 0, left: 9, rb: 1 }] });
+  socket.message({ t: 'ev', e: [{ k: 'spray', id: 3, p: [4, 64, -100], n: [0, 0, 1], r: 0, left: 8 }] });
+  assert.equal(state().sprays[0].rainbow, true);
+  assert.equal(Object.hasOwn(state().sprays[1], 'rainbow'), false);
+  const self = createPlayerState();
+  self.dropping = false;
+  socket.message({ t: 'snap', time: 200, ack: 0, me: packState(self), ps: [], ad: [] });
+  const scene = JSON.parse(JSON.stringify(session.getState())).scene;
+  assert.equal(scene.sprays.find((s: { pos: number[] }) => s.pos[0] === 0).rainbow, true);
+  assert.equal(Object.hasOwn(scene.sprays.find((s: { pos: number[] }) => s.pos[0] === 4), 'rainbow'), false);
+  session.close();
+});
+
 async function defusion(map = welcome.match.map) {
   const ctx = setup();
   const joined = ctx.session.join(args);

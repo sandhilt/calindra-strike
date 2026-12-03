@@ -295,7 +295,7 @@ export class GameSession {
         if (e.k === 'shot' || e.k === 'hit') v.sounds.push(...this.soundsOf(e, v));
         if (e.k === 'spray') {
           v.sprays.push({ id: e.id, by: this.names.get(e.id) ?? String(e.id),
-            x: e.p[0], y: e.p[1], z: e.p[2], nx: e.n[0], ny: e.n[1], nz: e.n[2] });
+            x: e.p[0], y: e.p[1], z: e.p[2], nx: e.n[0], ny: e.n[1], nz: e.n[2], ...(e.rb ? { rainbow: true as const } : {}) });
           v.sprays = v.sprays.slice(-64);
         } else if (e.k === 'kill')
           v.events.push({ ...e, byName: this.names.get(e.by), toName: this.names.get(e.to) });

@@ -44,7 +44,7 @@ export function scene(world: CollisionWorld, map: MapDef, self: PlayerState, spr
       && Math.hypot(s.x - x, s.y - y, s.z - z) <= SPRAY_SIZE / 2);
     return { distance: Math.round(hit.t), point: [x, y, z], normal: [hit.nx, hit.ny, hit.nz],
       ...(box ? { kind: describeBox(box)?.kind, mat: box.mat } : {}),
-      ...(spray ? { spray: { by: spray.by } } : {}) };
+      ...(spray ? { spray: { by: spray.by, ...(spray.rainbow ? { rainbow: true } : {}) } } : {}) };
   })();
   const nearest = <T extends { distance: number | null }>(items: T[]) => items.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
   const cover = nearest(sceneryBoxes(map).flatMap(({ box: b, description }) => {
@@ -67,6 +67,6 @@ export function scene(world: CollisionWorld, map: MapDef, self: PlayerState, spr
     .map(({ feature: f, ...rel }) => ({ kind: f.kind, pos: [f.x, f.z], ...('width' in f ? { width: f.width } : {}), ...('height' in f ? { height: f.height } : {}), ...rel }));
   const landmarks = nearest(features.filter((f) => f.feature.kind === 'landmark')).slice(0, 6)
     .map(({ feature: f, ...rel }) => ({ ...('name' in f ? { name: f.name } : {}), pos: [f.x, f.z], ...rel }));
-  return { facing, cover, doors, landmarks, sprays: nearest(sprays.map((s) => ({ by: s.by, pos: [s.x, s.y, s.z], normal: [s.nx, s.ny, s.nz], ...relative(s) })))
+  return { facing, cover, doors, landmarks, sprays: nearest(sprays.map((s) => ({ by: s.by, pos: [s.x, s.y, s.z], normal: [s.nx, s.ny, s.nz], ...(s.rainbow ? { rainbow: true } : {}), ...relative(s) })))
     .filter((s) => (s.distance ?? Infinity) <= FEATURE_RANGE).slice(0, 6) };
 }

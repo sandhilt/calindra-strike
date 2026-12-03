@@ -9,13 +9,24 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-03
+
+- Shopping Sul Rio: Natal has twinkling light strands around the pharmacy crosses at Droga Raio and the mirrored Pague Pouco storefront on the Mirante, visible on high graphics (`shopping-natal.ts`).
+
+- Shopping Sul Rio and Natal menu boards and food court partitions have raised decorative caps to eliminate flickering tops (`shopping-deck-walls.ts`).
+
+- Debug scenario explorer: an **aura** row (nenhuma, dourada, Batata Quente) puts a stand-in Carrapeta holder ahead of the view with the flame, ring and screen-edge glow, through the real `CarrapetaView` on the selected tier. Debug only; `client/src/debug/scenario-aura.ts`, the explorer and the weapon viewer's stage overlays.
+
+- Weapon jam motion: a jam catches the gun (a short jerk back and up, then a shudder that dies out in about 0.3 s), the gun settles into its hang with a few degrees of tilt toward the ejection port and a faint hand wobble, each rap gets a small rebound after its slap, and the rap that clears the gun lets it back up in 0.25 s with a little overshoot (`client/src/game/render/jam-anim.ts`, `ViewModel.stepJam`).
+
+- Rainbow sprays look like a glossy neon tube: a bright halo, a white hot core and a diagonal gloss, painted once into the cached texture, and the slot material skips tone mapping so the day and night look does not dim them (`client/src/game/render/spray-look.ts`, `Effects.spray`).
+- Debug scenario explorer: in **andar** a **defeitos** row (the match's jam chance, never or always) and a **travar a arma agora** button jam the walker's gun, and picking a gun in **arma** shows it, with the first-person jam pose, the jam sounds and the amber notice, as in a match. Debug only; `client/src/debug/scenario-jam.ts`, the explorer and the weapon viewer's stage overlay.
+
 ### 2026-12-02
 
 - The free-fall panel moves to the right edge while the buy menu is open, so it no longer sits on top of the menu (`.buying .drop-hud` in `client/src/styles.css`, class set by `ClientGame.updateHud`). Style only.
 
-- The AWP kicks less in the first-person view: a smaller, slower knock instead of the shotgun's hard shove that put the receiver in the shooter's face (`SNIPER` in `client/src/game/render/kick-anim.ts`). Look only.
-
-- AWP reload stays in frame: the gun is lifted and turned like the pistol and the R7 instead of dropping low, so the hands and the magazine swap show, and both magazines rock toward the shooter (`EXCHANGE_FRAMING` in `client/src/game/render/viewmodel.ts`, `AWP_MAG_ROCK_RAD` in `reload-anim.ts`). Look only, every tier.
+- AWP reload swaps the magazine by hand like the R7: the gun is lifted and turned instead of dropping low, the old magazine falls out of the well and the fresh one comes up under the supporting hand, all in the first-person view. The AWP takes the rifle's exchange path (`MAGAZINE_EXCHANGE` in `client/src/game/render/reload-anim.ts`, with its own `EXCHANGE_FRAMING` row in `viewmodel.ts`) and its magazine is a bigger box (`weapons3d.ts`). The gun rolls back to its normal view over the first half of the bolt phase. Look only, every tier.
 
 - Bots hunt in elimination rounds. In a live LMS or Gincana round a bot goes for the nearest rival (the other team in Gincana) instead of roaming shops, airdrops and random nodes, and it restocks only when badly hurt (`pickEliminationGoal` in `server/src/bot.ts`). Survivors stand still through the pause (`server/src/game.ts`, `runBots`). `tools/bot-floors.ts` gains round stats for LMS and Gincana, and its observer no longer counts as a survivor.
 

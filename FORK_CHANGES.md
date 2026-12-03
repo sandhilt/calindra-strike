@@ -8,6 +8,8 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 - Covered through: `47089c6`
 
 
+
+
 ## Log
 
 Changes made after the baseline, newest day first.
@@ -22,6 +24,9 @@ Changes made after the baseline, newest day first.
 
 - The ZupoCoin HUD shows the bound buy key and countdown beside the wallet using the owner-only `buyopen` event. Spendable ZPC follows the quote by a small amount (`ZPC_QUOTE_BALANCE_SWING`), with fixed weapon prices. MCP state reports the factor and remaining buy time.
 - The ZupoCoin buy menu compares standard and golden offers on each weapon row and shows shortcuts, stats, the equipped variant and any balance shortfall. Golden weapons cost twice as much and deal 25% more primary hitscan damage. Protocol 35 and the MCP `buy` tool carry the variant.
+
+- Added `ELIMINATION_WAIT` (default `1`, the old behaviour). With `0`, LMS and Gincana drop the 30-second join countdown: a round starts as soon as two players are ready, and a player who joins or confirms "pronto" in its first 30 seconds enters it alive, instead of 20 seconds with the countdown. Server-only, no protocol change (`startsAt` stays absent, so the HUD shows "esperando jogadores"). `eliminationEntryWindowMs` and `lateJoinOpen` in `shared/src/elimination.ts`.
+
 
 - Mirante: four planters (and their mirrored four) stood inside the 200 by 20 ad boards, so a hedge showed as a green patch in the board's face, and the box of one planter even filled a board entirely. They now sit beside their boards (`cover` in `shopping-top.ts`: x -940, 467 and 1075, and the two narrow ones at z -796). `shared/test/mirante-planters.test.ts` fails a planter or hedge that overlaps any other box on the gallery, on both Shopping maps (two of its four cases fail on the old layout). Planters are solid, so this changes collision: `PROTOCOL_VERSION` is 34, up from 33, and an older client would bump into planters at their old spots. Sightlines and bot tests still pass. Not seen in the browser.
 

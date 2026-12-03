@@ -9,8 +9,8 @@ import { Game } from '../src/game.ts';
 const JOIN_TICKS = Math.round(ELIMINATION_JOIN_MS / TICK_MS);
 const LATE_JOIN_TICKS = Math.round(ELIMINATION_LATE_JOIN_MS / TICK_MS);
 
-function setup(mode: GameMode, warmupMinPlayers = 2, requireReady = false, matchMs = 180_000) {
-  const game = new Game({ maxPlayers: 8, matchMs, podiumMs: 5000, warmupMinPlayers, modes: mode, maps: ['forja'], requireReady });
+function setup(mode: GameMode, warmupMinPlayers = 2, requireReady = false, matchMs = 180_000, eliminationWait?: boolean) {
+  const game = new Game({ maxPlayers: 8, matchMs, podiumMs: 5000, warmupMinPlayers, modes: mode, maps: ['forja'], requireReady, eliminationWait });
   const messages: ServerMsg[] = [];
   function join(name: string, token = '') {
     const player = game.join(name, 0, WEAPON.RIFLE, data => {
@@ -30,7 +30,7 @@ function setup(mode: GameMode, warmupMinPlayers = 2, requireReady = false, match
 }
 
 it('starts LMS at the join deadline with players who confirm during the window', () => {
-  const { game, join, run, snapshot } = setup('lms', 2, true);
+  const { game, join, run, snapshot } = setup('lms', 2, true, undefined, true);
   const a = join('A');
   const b = join('B');
   game.ready(a);
@@ -52,6 +52,78 @@ it('starts LMS at the join deadline with players who confirm during the window',
     kind: 'playing', number: 1, endsAt: ELIMINATION_JOIN_MS + ELIMINATION_ROUND_MS, alive: 3, teamsAlive: null,
   });
   assert.ok([a, b, c].every(p => p.alive));
+});
+
+for (const mode of ['lms', 'gincana'] as const) {
+  it(`starts ${mode} as soon as two players are ready with the join window disabled`, () => {
+    const { game, join, run, snapshot } = setup(mode, 1, true, undefined, false);
+    const a = join('A');
+    const b = join('B');
+    game.ready(a);
+
+    assert.deepEqual(snapshot(), {
+      kind: 'waiting', number: 0, alive: 0, teamsAlive: mode === 'gincana' ? [0, 0] : null,
+    });
+    assert.equal(a.alive, false);
+    game.ready(b);
+    run(1);
+    assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { kind: 'playing', number: 1, alive: 2 });
+
+    game['kill'](b, a, WEAPON.RIFLE, false);
+    run(1);
+    game.leave(b.id);
+    run(Math.round(ELIMINATION_PAUSE_MS / TICK_MS));
+    assert.deepEqual(snapshot(), {
+      kind: 'waiting', number: 1, alive: 0, teamsAlive: mode === 'gincana' ? [0, 0] : null,
+    });
+
+    const c = join('C');
+    game.ready(c);
+    run(1);
+    assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { kind: 'playing', number: 2, alive: 2 });
+  });
+}
+
+it('never starts a round with one ready player, with the wait off', () => {
+  const { game, join, run } = setup('lms', 1, true, undefined, false);
+  const a = join('A');
+  game.ready(a);
+  run(Math.round(2 * ELIMINATION_JOIN_MS / TICK_MS));
+  assert.deepEqual(game['eliminationSnapshot'](), { kind: 'waiting', number: 0, alive: 0, teamsAlive: null });
+  assert.equal(a.alive, false);
+});
+
+it('admits arrivals alive for 30 s of a round with the wait off, and not after', () => {
+  const { game, join, run } = setup('lms', 2, false, undefined, false);
+  join('A');
+  join('B');
+  run(1);
+  assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { kind: 'playing', number: 1, alive: 2 });
+
+  run(Math.round(25_000 / TICK_MS));
+  const early = join('Early');
+  assert.equal(early.alive, true);
+
+  run(Math.round(6_000 / TICK_MS));
+  const late = join('Late');
+  assert.equal(late.alive, false);
+  assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { kind: 'playing', number: 1, alive: 3 });
+});
+
+it('keeps a round member from respawning on reconnect with the wait off', () => {
+  const { game, join, run } = setup('lms', 3, false, undefined, false);
+  const a = join('A');
+  const b = join('B');
+  join('C');
+  run(1);
+  assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { kind: 'playing', number: 1, alive: 3 });
+
+  game.leave(b.id);
+  const rejoined = join(b.name, b.token);
+  assert.notEqual(rejoined.token, b.token);
+  assert.equal(rejoined.alive, false);
+  assert.equal(a.alive, true);
+  assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { kind: 'playing', number: 1, alive: 2 });
 });
 
 it('ends the final playing round with the match clock', () => {

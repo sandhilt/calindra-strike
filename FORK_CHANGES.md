@@ -118,6 +118,8 @@ Changes made after the baseline, newest day first.
 
 - Carrapeta Dourada shows the left role badge (the one debug defusion and lunch hour use) with whether you can kill: red "pode matar · cada um por si" when you hold the Carrapeta or nobody does, blue "só o portador · o time faz a força" while someone else holds it (`carrapetaRole`, `client/src/game/carrapeta.ts`, wired in `ClientGame.updateBombHud`). Client-only, no protocol change.
 
+- LMS and Gincana fade the players who are out of the round in the Tab board rows and the LMS leader cards, while a round plays and through its pause, so the living stand out. `isFallen` in `client/src/game/fallen.ts` (tested in `client/test/fallen.test.ts`) decides it from the snapshot's `ps` rows, which list living players only; client only, no protocol change.
+
 - Sprays: one in ten comes out rainbow (`SPRAY_RAINBOW_CHANCE` in `shared/src/constants.ts`, rolled by `Game.spray` with the injected random). The `spray` event gains an optional `rb: 1`; the field is additive, so `PROTOCOL_VERSION` stays 34, and an older client paints it in the player's colour. The client draws it with one cached rainbow texture (`client/src/game/render/spray-look.ts`). MCP `scene.sprays` and `scene.facing.spray` carry `rainbow: true`. Not seen in the browser (no WebGL here).
 
 ### 2026-11-30

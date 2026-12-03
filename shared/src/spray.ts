@@ -10,7 +10,7 @@ export function isRainbowSpray(roll: number): boolean {
 }
 
 export function sprayPlacement(
-  world: CollisionWorld,
+  world: Pick<CollisionWorld, 'trace'>,
   s: { x: number; y: number; z: number; yaw: number; pitch: number; stance: Stance },
   range: number,
 ): { x: number; y: number; z: number; nx: number; ny: number; nz: number } | null {

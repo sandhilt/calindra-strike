@@ -16,6 +16,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-02
 
+- Debug scenario explorer sprays walls: the `spray` key (`G` by default, rebindable) works in fly and walk mode and places the match's spray (same range and placement, the local player's colour, the spray sound), with a **spray** row (aleatório 10% by default, sempre arco-íris, nunca arco-íris) and **limpar sprays**. Unlimited, paced by the match's 2 s cooldown. Pure logic in `client/src/debug/scenario-spray.ts`. `sprayPlacement` in `shared/src/spray.ts` now takes any `Pick<CollisionWorld, 'trace'>` (same behaviour). No server, protocol or MCP change.
+
 - ZPC buy menu moved off the centre of the screen: it docks on the left edge like the radio menu (`.buy-overlay` in `client/src/styles.css`, 520 px wide), with no dimmed backdrop or blur, so the match stays in view. Only the panel takes the pointer.
 
 - ZPC money chip moved to the lower right, above the ammo, where CS 1.6 shows the money (it sat above the vitals on the left). Style only: `.zpc-hud` in `client/src/styles.css`.

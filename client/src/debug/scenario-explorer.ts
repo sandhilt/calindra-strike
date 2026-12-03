@@ -1,13 +1,14 @@
 import * as THREE from 'three';
-import { CollisionWorld, DEG, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, TICK_MS, WEAPON, weaponDef, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
+import { CollisionWorld, DEG, PLAYER_COLORS, SPRAY_RAINBOW_CHANCE, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, TICK_MS, WEAPON, weaponDef, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
-import { mouseBinding } from '../game/bindings.ts';
+import { actionBindingLabel, mouseBinding } from '../game/bindings.ts';
 import { NearbyLoops, ambientEmitters, type Emitter } from '../game/nearby-loops.ts';
 import { StationTracks } from '../game/station-tracks.ts';
 import { ReloadPlayback } from '../game/reload-playback.ts';
 import { Effects } from '../game/render/effects.ts';
 import { ADS_BLEND_SECONDS } from '../game/render/ads-view.ts';
 import { stepBlend } from '../game/render/movement-pose.ts';
+import { RAINBOW_PAINT } from '../game/render/spray-look.ts';
 import { groundAt, TOUR_EYE_HEIGHT, tourPoints } from '../benchmark/tours.ts';
 import { QUALITY, QUALITY_OPTIONS, renderPixelRatio, type Quality } from '../game/render/quality.ts';
 import type { ViewModel } from '../game/render/viewmodel.ts';
@@ -16,6 +17,7 @@ import type { Settings } from '../settings.ts';
 import { buttonRow, checkRow, choiceRow, group, rangeRow } from '../ui/controls.ts';
 import { h } from '../ui/dom.ts';
 import { lookBy, stepFly, type FlyInput, type FlyPose } from './fly-camera.ts';
+import { castSpray, chooseRainbow, sprayReady, sprayRequested, standingPose, type RainbowMode } from './scenario-spray.ts';
 import { lookDirection, shotPaths, spawnWalker, ticksDue, walkButtons, weaponRequest } from './scenario-walk.ts';
 
 const DEFAULT_FOV = 74;
@@ -26,6 +28,11 @@ const WALK_SEED = 1;
 const MELEE_SLOT = 3;
 /** The explorer shoots as the local player, so its tracers and shots carry the same shooter id as the match. */
 const LOCAL_SHOOTER = -1;
+const RAINBOW_CHOICES: readonly { v: RainbowMode; label: string }[] = [
+  { v: 'random', label: `aleatório (${Math.round(SPRAY_RAINBOW_CHANCE * 100)}%)` },
+  { v: 'always', label: 'sempre arco-íris' },
+  { v: 'never', label: 'nunca arco-íris' },
+];
 type Mode = 'fly' | 'walk';
 const stationTracks = new StationTracks<AudioBuffer>((src) => fetch(src));
 
@@ -65,6 +72,9 @@ export function createScenarioExplorer(
   let soundsOn = false;
   let sfx: Sfx | undefined;
   let loops: NearbyLoops | undefined;
+  let rainbowMode: RainbowMode = 'random';
+  /** When the last spray landed, for the match's repeat guard. A miss does not start it, as in the match. */
+  let lastSprayMs: number | null = null;
 
   function resetPose() {
     const point = tourPoints(map)[0] ?? { x: 0, z: 0 };
@@ -161,6 +171,22 @@ export function createScenarioExplorer(
         }
       }
     });
+  }
+
+  /**
+   * The spray key, as in the match: the wall in front of the walker in andar, or of the camera's feet in voar.
+   * Placed and painted like a match spray, and played with its sound; no charges, only the match's repeat guard.
+   */
+  function spray() {
+    const now = performance.now();
+    if (!sprayReady(lastSprayMs, now)) return;
+    const hit = castSpray(collision, mode === 'walk' ? player : standingPose(pose), rainbowMode, Math.random);
+    if (!hit) return;
+    lastSprayMs = now;
+    effects ??= new Effects(scene);
+    const paint = hit.rainbow ? RAINBOW_PAINT : PLAYER_COLORS[settings.color];
+    effects.spray(new THREE.Vector3(hit.x, hit.y, hit.z), new THREE.Vector3(hit.nx, hit.ny, hit.nz), pose.yaw, paint);
+    audio().spray({ x: hit.x, y: hit.y, z: hit.z }, false);
   }
 
   /** Drives the held weapon's pose from the walker, so the sway, sprint, ADS and reload match the match. */
@@ -318,6 +344,7 @@ export function createScenarioExplorer(
     event.preventDefault();
     pressed.add(event.code);
     if (mode === 'walk') pendingWeapon = weaponRequest(event.code, settings.bindings) || pendingWeapon;
+    if (!event.repeat && sprayRequested(event.code, settings.bindings)) spray();
   }, options);
   window.addEventListener('mousedown', (event) => {
     if (!locked()) return;
@@ -325,6 +352,7 @@ export function createScenarioExplorer(
     const code = mouseBinding(event.button);
     pressed.add(code);
     if (mode === 'walk') pendingWeapon = weaponRequest(code, settings.bindings) || pendingWeapon;
+    if (sprayRequested(code, settings.bindings)) spray();
   }, options);
   window.addEventListener('mouseup', (event) => pressed.delete(mouseBinding(event.button)), options);
   window.addEventListener('keyup', (event) => pressed.delete(event.code), options);
@@ -333,6 +361,7 @@ export function createScenarioExplorer(
   const axis = (positive: boolean, negative: boolean): FlyInput['forward'] =>
     positive === negative ? 0 : positive ? 1 : -1;
   const either = (left: string, right: string) => pressed.has(left) || pressed.has(right);
+  const sprayKey = actionBindingLabel(settings.bindings, 'spray');
   const controls = group(
     'cenário',
     choiceRow('mapa', maps.map((v) => ({ v, label: v.name })), () => map, selectMap, nothing),
@@ -349,7 +378,11 @@ export function createScenarioExplorer(
       showGun = v;
       resetStats();
     }, nothing),
-    h('small', { class: 'hint', text: 'Clique no cenário para entrar. Voar: WASD move, Espaço sobe, Ctrl desce e Shift acelera. Andar: WASD anda, Espaço pula, Ctrl agacha, Shift corre, clique esquerdo atira e R recarrega. Esc volta ao painel.' }),
+    choiceRow<RainbowMode>('spray', RAINBOW_CHOICES, () => rainbowMode, (v) => {
+      rainbowMode = v;
+    }, nothing, 'cor do spray colocado com a tecla de spray'),
+    buttonRow(h('button', { class: 'btn', type: 'button', text: 'limpar sprays', onclick: () => effects?.clearSprays() })),
+    h('small', { class: 'hint', text: `Clique no cenário para entrar. Voar: WASD move, Espaço sobe, Ctrl desce e Shift acelera. Andar: WASD anda, Espaço pula, Ctrl agacha, Shift corre, clique esquerdo atira e R recarrega. ${sprayKey} pinta a parede à frente, nos dois modos. Esc volta ao painel.` }),
   );
 
   orientSun();

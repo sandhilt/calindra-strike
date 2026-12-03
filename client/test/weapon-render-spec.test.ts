@@ -6,8 +6,10 @@ import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
 import { reloadPose } from '../src/game/render/reload-anim.ts';
 import { kickFeelFor } from '../src/game/render/kick-anim.ts';
 import { placementFor } from '../src/game/render/weapon-placement.ts';
-import { Box3 } from 'three';
-import { buildWeapon, type WeaponSkin } from '../src/game/render/weapons3d.ts';
+import { Box3, Mesh, Object3D, TorusGeometry, Vector3 } from 'three';
+import { RETICLE_MATERIAL, buildSingleWeapon, buildWeapon, type WeaponSkin } from '../src/game/render/weapons3d.ts';
+import { RUNES } from '../src/game/render/runes.ts';
+import { REFLEX_RISE_UNITS } from '../src/game/render/weapon-render-spec.ts';
 
 function measurements(id: WeaponId, skin: WeaponSkin) {
   const { group, muzzle, rig } = buildWeapon(id, 12, skin);
@@ -27,8 +29,9 @@ const BASELINE: Readonly<Record<string, ReturnType<typeof measurements>[]>> = {
   pistol: [
     [[-0.81,-5.16761,-6.5],[0.81,3.35,2.69358],[0,2,-6.8],[0,-2.4,0.9],[0,-0.96891,0.2474],[0,0,0],[0,0,3.4],null,[-1,2.6,-0.5],[0,-5.6,0.9],null,null,null,null,null],
   ],
+  // The R7's rune ring sight tops out at 7.7 (the aim point 6.2 up, the ring 1.5 out), where its old dot box reached 7.9.
   rifle: [
-    [[-1.65,-9.65446,-33.8],[2.55,7.9,14.5],[0,1.8,-34],[0,-0.9,-8],[0,-0.98723,-0.15932],[0,0,0],[0,0,4.5],null,[2.4,2.6,-5],[0,-4.1,-8],null,null,null,null,null],
+    [[-1.65,-9.65446,-33.8],[2.55,7.7,14.5],[0,1.8,-34],[0,-0.9,-8],[0,-0.98723,-0.15932],[0,0,0],[0,0,4.5],null,[2.4,2.6,-5],[0,-4.1,-8],null,null,null,null,null],
   ],
   smg: [
     [[-1.55,-8.99621,-14],[2.8,5.3,11.5],[0,1.6,-14.5],[0,-4,-5.5],[0,-0.9968,-0.07991],[0,0,0],[0,0,4.5],null,null,[0,-7.2,-5.5],null,null,null,null,null],
@@ -188,4 +191,71 @@ test('the Corvos rise while they reload, so each gun\'s magazine exchange is in 
   const spec = renderSpec(WEAPON.CORVOS);
   assert.ok(spec.dual, 'the Corvos are the dual pistols');
   assert.ok((spec.reloadRiseUnits ?? 0) > 0);
+});
+
+/** The ring mesh of a rune sight: the one torus the sight is built from. */
+function ringOf(root: Object3D): Mesh | undefined {
+  const rings: Mesh[] = [];
+  root.traverse(node => {
+    if (node instanceof Mesh && node.geometry instanceof TorusGeometry) rings.push(node);
+  });
+  return rings[0];
+}
+
+/** Rune ring sights: the reticle is laid on the sight line and carries a rune of the table. */
+const RING_SIGHT_IDS = [WEAPON.RIFLE, WEAPON.SKADI, WEAPON.HEIMDALL, WEAPON.TYR];
+
+test('every rune ring sight is centred on its sight line and carries a rune of the table', () => {
+  for (const id of RING_SIGHT_IDS) {
+    const spec = renderSpec(id);
+    assert.ok(spec.dot, `${id} has a ring sight`);
+    assert.ok(spec.dot.rune in RUNES, `${id} draws a rune of the table`);
+    assert.equal(spec.dot.rail + REFLEX_RISE_UNITS * spec.dot.scale, spec.sightTop);
+    const { group } = buildSingleWeapon(id);
+    const ring = ringOf(group);
+    assert.ok(ring, `${id} builds its ring`);
+    group.updateMatrixWorld(true);
+    assert.ok(Math.abs(ring.getWorldPosition(new Vector3()).y - spec.sightTop) < 1e-9, `${id} ring is centred on sightTop`);
+    // The reticle's centre dot is the lit box laid on the ring's centre, at the rune's origin.
+    const dots: Mesh[] = [];
+    group.traverse(node => {
+      if (node instanceof Mesh && node.material === RETICLE_MATERIAL) dots.push(node);
+    });
+    assert.ok(dots.some(dot => Math.abs(dot.position.x) < 1e-9 && Math.abs(dot.position.y - spec.sightTop) < 1e-9), `${id} reticle origin is on sightTop`);
+  }
+});
+
+/** Guns that lost the red dot and carry iron sights instead. */
+const IRON_SIGHT_IDS = [
+  WEAPON.SKULD, WEAPON.SINDRI, WEAPON.GUNGNIR, WEAPON.HUGINN, WEAPON.CORVOS, WEAPON.TEMPESTADE,
+  WEAPON.LOKI, WEAPON.HEL, WEAPON.VALQUIRIA, WEAPON.BERSERKER, WEAPON.FREYR,
+];
+
+/** The tops of a gun's sight parts: its pistol style parts marked `sight`, or its sight blocks. */
+function sightTops(id: WeaponId): number[] {
+  const spec = renderSpec(id);
+  const blocks = spec.family === 'pistol' ? Object.values(spec.geometry.style) : (spec.sights ?? []);
+  return blocks.flatMap(block => ('box' in block && block.sight ? [block.box[4] + block.box[1] / 2] : []));
+}
+
+test('every gun that lost its red dot has iron sights, and their highest point is its sightTop', () => {
+  for (const id of IRON_SIGHT_IDS) {
+    const def = WEAPONS.find(d => d.id === id);
+    assert.equal(def?.ads?.kind, 'sights', `${def?.tag} aims over iron sights`);
+    assert.equal(renderSpec(id).dot, undefined, `${def?.tag} has no ring sight`);
+    const tops = sightTops(id);
+    assert.ok(tops.length >= 2, `${def?.tag} has a rear and a front sight`);
+    assert.ok(Math.abs(Math.max(...tops) - renderSpec(id).sightTop) < 1e-9, `${def?.tag} sightTop is the top of its sights`);
+  }
+});
+
+/** The pistols whose silhouettes are new. */
+const NEW_PISTOL_IDS = [WEAPON.SKULD, WEAPON.SINDRI, WEAPON.GUNGNIR, WEAPON.HUGINN, WEAPON.CORVOS];
+
+test('each new pistol reaches its muzzle at its front, so no part of it sticks out past the shot', () => {
+  for (const id of NEW_PISTOL_IDS) {
+    const { group, muzzle } = buildSingleWeapon(id);
+    const bounds = new Box3().setFromObject(group, true);
+    assert.ok(Math.abs(bounds.min.z - muzzle.position.z) <= 0.2, `${id} front ${bounds.min.z} vs muzzle ${muzzle.position.z}`);
+  }
 });

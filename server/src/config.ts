@@ -24,7 +24,6 @@ export interface Config {
   trustProxy: boolean;
   friendlyFire: boolean;
   weaponJam: boolean; // WEAPON_JAM: guns can jam and need raps to clear (on by default)
-  eliminationWait: boolean;
   readyKickMs: number; // 0 = never kick players who do not confirm "pronto"
   idleKickMs: number; // 0 = never kick idle players
   idleKickWarmupMs: number; // the same during the warmup
@@ -141,7 +140,6 @@ export function loadConfig(): Config {
     trustProxy: process.env.TRUST_PROXY === '1',
     friendlyFire: flag('FRIENDLY_FIRE'),
     weaponJam: flag('WEAPON_JAM', true),
-    eliminationWait: flag('ELIMINATION_WAIT', true),
     readyKickMs: flag('READY_KICK', true) ? int('READY_KICK_SECONDS', READY_KICK_SECONDS, 5, 600) * 1000 : 0,
     radio: {
       cooldownMs: Math.round(decimal('RADIO_COOLDOWN_SECONDS', RADIO_COOLDOWN_MS / 1000, 0, 30) * 1000),

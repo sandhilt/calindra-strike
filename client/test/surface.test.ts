@@ -55,6 +55,7 @@ test('only the high tier animates the toy train', () => {
 test('Carrapeta keeps its aura on high and low and the full blast on high only', () => {
   assert.deepEqual(Object.values(QUALITY).map((profile) => profile.carrapetaAura), [true, true, false]);
   assert.deepEqual(Object.values(QUALITY).map((profile) => profile.carrapetaBlastParticles), [true, false, false]);
+  assert.deepEqual(Object.values(QUALITY).map((profile) => profile.carrapetaGlowPulse), [true, true, false], 'the holder haze breathes on high and low only');
 });
 
 test('only high and low animate store staff', () => {

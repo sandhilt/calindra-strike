@@ -42,7 +42,15 @@ export const NO_ACTIONS: ActionEcho = { crouch: false, walk: false, zoom: null, 
  * one-shot jump, slide, reload and weapon switch, held ADS, manual AWP scope, and free aim with timed fire.
  */
 export class ActionOverlay {
-  use = false;
+  private wantUse = false;
+  /** Ending a hold forgets its press, so a hold that starts again presses fresh even with no command in between. */
+  get use(): boolean {
+    return this.wantUse;
+  }
+  set use(on: boolean) {
+    this.wantUse = on;
+    if (!on) this.usePressed = false;
+  }
   crouch = false;
   walk = false;
   sprint = false;
@@ -61,6 +69,10 @@ export class ActionOverlay {
   /** Last cmd seq the server reports as processed (snapshot `ack`). */
   ack = 0;
   private jumpPending = false;
+  /** The USE bit of the last command this overlay built, so a new hold can tell a fresh press from one kept down. */
+  private useSent = false;
+  /** This hold has pressed USE; later commands keep it down. */
+  private usePressed = false;
   private slidePending = false;
   private reloadPending = false;
   private weaponPending: WeaponRequest | null = null;
@@ -222,8 +234,16 @@ export class ActionOverlay {
     if (!(self && self.jam[self.weapon] > 0)) this.jamGap = 0;
     if (this.use && self && self.health > 0 && !self.dropping) {
       buttons &= ~(BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT | BTN.JUMP | BTN.ATTACK | BTN.ATTACK2);
-      buttons |= BTN.USE;
+      // The server takes a loot bag on a fresh press, so a hold that starts while USE is still down releases it for one command first.
+      if (this.usePressed) buttons |= BTN.USE;
+      else if (!this.useSent) {
+        buttons |= BTN.USE;
+        this.usePressed = true;
+      }
+    } else {
+      this.usePressed = false;
     }
+    this.useSent = (buttons & BTN.USE) !== 0;
     return this.aim ? { ...cmd, buttons, weapon, yaw: this.aim.yaw, pitch: this.aim.pitch } : { ...cmd, buttons, weapon };
   }
 

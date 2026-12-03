@@ -3,12 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md` and `AGENTS.md`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `ffad08d`
-
-- Covered through: `47089c6`
-
-
-
+- Covered through: `a42f51c`
 
 ## Log
 
@@ -17,6 +12,27 @@ Changes made after the baseline, newest day first.
 ### 2026-12-02
 
 - Guns can jam. A trigger pull from any gun but the hammer and the Azeitadora jams about once in 330 pulls (`JAM_CHANCE_PER_SHOT`, `shared/src/constants.ts`); the jammed gun fires nothing until six fresh taps of fire clear it (`JAM_RAPS_TO_CLEAR`, `JAM_RAP_MIN_TICKS`). The rule is in `weaponTick` in `shared/src/sim.ts`, switched by the `WEAPON_JAM` setting (default `1`, `0` turns jams off; `.env.example`, `compose.yaml`, `server/src/config.ts`), sent to clients as `MatchInfo.weaponJam`. Wire: `PROTOCOL_VERSION` 36, the packed self state carries the jams and the rap tick, remote rows carry `RF_JAM`, and a `jam` event tells everyone when a gun jams or clears. Bots tap fire on the rap rhythm, and MCP agents get `you.jammed` and `you.jamRaps`. `applyCmd` takes the match's `SimRules` as a required argument.
+
+- The Carrapeta holder wears a golden body haze on every graphics tier, so other players see who holds it, and during Batata Quente the haze, the floor ring and the first-person screen edge gain a red layer. The haze is one shell mesh that breathes on high and low and holds still on performance; a new `carrapetaGlowPulse` tier column says which (`client/src/game/render/carrapeta.ts`, `carrapeta-aura-look.ts`, `client/src/ui/hud.ts`). Client only; no protocol, server or MCP change.
+
+- Health on death: the vitals chip kept the last snapshot's health when a lethal hit came between two snapshots (no HUD update runs while dead), so the player could die showing 12 or 40. The `kill` event for the local player now sets the vitals to 0 at once (`ClientGame`, kill handler).
+
+
+- Debug scenario explorer sprays walls: the `spray` key (`G` by default, rebindable) works in fly and walk mode and places the match's spray (same range and placement, the local player's colour, the spray sound), with a **spray** row (aleatório 10% by default, sempre arco-íris, nunca arco-íris) and **limpar sprays**. Unlimited, paced by the match's 2 s cooldown. Pure logic in `client/src/debug/scenario-spray.ts`. `sprayPlacement` in `shared/src/spray.ts` now takes any `Pick<CollisionWorld, 'trace'>` (same behaviour). No server, protocol or MCP change.
+
+- Touchpad tips follow the player's rebinds of the wheel, lean and aim, partial lean and wheel rebinds included (`client/src/ui/controls-list.ts`).
+
+- The Carrapeta beam and aura are built only on the tiers that draw them, so the performance tier never allocates them (`client/src/game/render/carrapeta.ts`). No visible change on the other tiers.
+
+- LMS and Gincana announce each round's end in the big centred banner (“fim de rodada”, the round number and who won it, or a draw), except the round that ends the match. It takes the banner slot at the same rank as the lead change, and Black Friday still beats it (`roundBanner` in `client/src/game/round-banner.ts`, skin `round` in `client/src/styles.css`). Client only; no protocol, server or MCP change.
+
+- LMS and Gincana show one clock, the total, on the last round, where the round clock would read the same time (`roundClockSeconds` in `client/src/game/round-clock.ts`). Earlier rounds keep the two clocks. Client only.
+
+- The touchpad tips on the controls page and in the Esc menu follow the player's rebinds of the wheel, lean and aim, partial rebinds included, instead of always showing the default keys (`client/src/ui/controls-list.ts`).
+
+- Loot bags in LMS and Gincana: a player who falls leaves their primary with its rounds and their pistol rounds on the floor where they fell, until the round ends. A fresh press of USE within 72 units takes the rounds the primary has room for, or swaps the primary for the bag's gun (the old gun and its rounds stay in the bag), with a 0.5 s cooldown per player. Rules in `shared/src/loot.ts`, tuning under `LOOT_` in `shared/src/constants.ts`, server in `Game.dropLootBag` and `Game.takeLoot` (`server/src/game.ts`). The snapshot carries the bags as the additive `lb` rows and a `take` event answers the taker, with no protocol bump; MCP reads them in `get_state.loot` and `use` takes one. Bots never take bags. The client draws them (`LootView`, `client/src/game/render/loot.ts`), shows the USE line above the ammo (`lootHint`, `client/src/game/loot-hint.ts`) and plays a sound and a feed line on each take.
+
+- MCP `use` makes a fresh USE press: a hold that starts while USE is still down releases it for one command first (`ActionOverlay` in `tools/mcp/actions.ts`).
 
 - ZPC buy menu moved off the centre of the screen: it docks on the left edge like the radio menu (`.buy-overlay` in `client/src/styles.css`, 520 px wide), with no dimmed backdrop or blur, so the match stays in view. Only the panel takes the pointer.
 
@@ -33,7 +49,7 @@ Changes made after the baseline, newest day first.
 - The ZupoCoin HUD shows the bound buy key and countdown beside the wallet using the owner-only `buyopen` event. Spendable ZPC follows the quote by a small amount (`ZPC_QUOTE_BALANCE_SWING`), with fixed weapon prices. MCP state reports the factor and remaining buy time.
 - The ZupoCoin buy menu compares standard and golden offers on each weapon row and shows shortcuts, stats, the equipped variant and any balance shortfall. Golden weapons cost twice as much and deal 25% more primary hitscan damage. Protocol 35 and the MCP `buy` tool carry the variant.
 
-- Added `ELIMINATION_WAIT` (default `1`, the old behaviour). With `0`, LMS and Gincana drop the 30-second join countdown: a round starts as soon as two players are ready, and a player who joins or confirms "pronto" in its first 30 seconds enters it alive, instead of 20 seconds with the countdown. Server-only, no protocol change (`startsAt` stays absent, so the HUD shows "esperando jogadores"). `eliminationEntryWindowMs` and `lateJoinOpen` in `shared/src/elimination.ts`.
+- LMS and Gincana have no join countdown. A round starts as soon as two players are ready, never one alone (at match start and after a pause that ends with fewer than two ready players), and the HUD shows "esperando jogadores" while it waits. A player who joins or confirms "pronto" in the first 30 seconds of a round (`ELIMINATION_ENTRY_MS`, tuning) enters it alive; later arrivals wait for the next round, which opens its own 30-second window. This replaces the earlier `ELIMINATION_WAIT` setting, which is removed with no alias, and the 30-second join window with its 20-second late entry. Server-only, no protocol bump: `startsAt` is gone from the waiting snapshot as an optional field that older clients ignore. `canStartEliminationRound` and `lateJoinOpen` in `shared/src/elimination.ts`.
 
 
 - Mirante: four planters (and their mirrored four) stood inside the 200 by 20 ad boards, so a hedge showed as a green patch in the board's face, and the box of one planter even filled a board entirely. They now sit beside their boards (`cover` in `shopping-top.ts`: x -940, 467 and 1075, and the two narrow ones at z -796). `shared/test/mirante-planters.test.ts` fails a planter or hedge that overlaps any other box on the gallery, on both Shopping maps (two of its four cases fail on the old layout). Planters are solid, so this changes collision: `PROTOCOL_VERSION` is 34, up from 33, and an older client would bump into planters at their old spots. Sightlines and bot tests still pass. Not seen in the browser.

@@ -3097,6 +3097,20 @@ input:focus-visible {
 .event-banner[data-skin="lead"] .lead-verb { font-size: clamp(13px, 2.4vw, 20px); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tone); }
 .event-banner[data-skin="lead"] .lead-detail { font-size: 13px; color: var(--muted); }
 .event-banner[data-skin="lead"] .lead-score { font-family: var(--mono); font-size: clamp(22px, 4.5vw, 36px); line-height: 1.1; color: #fff; }
+/* The round skin (an elimination round's end): the round number in the viewer's tone (lime for their win, grey for a draw), the winner's name in its own colour. */
+.event-banner[data-skin="round"] {
+  --tone: #e8edf3;
+  color: #fff;
+  background: rgba(10, 10, 9, 0.9);
+  border: 3px solid var(--tone);
+  box-shadow: 0 0 0 4px #0b0b0a, 0 0 46px color-mix(in srgb, var(--tone) 50%, transparent);
+  animation: lead-in 4.5s ease-out both;
+}
+.event-banner[data-skin="round"][data-tone="gain"] { --tone: var(--lime, #a5fa00); }
+.event-banner[data-skin="round"][data-tone="draw"] { --tone: var(--muted, #9b9b94); }
+.event-banner[data-skin="round"] .event-kicker { font-size: clamp(11px, 2vw, 14px); font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); }
+.event-banner[data-skin="round"] .round-big { color: var(--tone); font-size: clamp(30px, 6.5vw, 60px); font-weight: 900; line-height: 1; letter-spacing: 0.04em; text-transform: uppercase; text-shadow: 0 0 22px currentColor, 0 4px 0 #000; }
+.event-banner[data-skin="round"] .round-verb { font-size: clamp(13px, 2.4vw, 20px); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; }
 @media (max-width: 600px) {
   /* Below the backpack warnings in the left column, which stay on screen while the banner shows. */
   .event-banner { top: 42%; }
@@ -3230,6 +3244,12 @@ input:focus-visible {
   background: radial-gradient(ellipse at center, transparent 58%, rgba(255, 190, 51, 0.35));
   pointer-events: none;
 }
+/* Batata Quente: a red edge outside the gold one (the first layer paints on top). Static, so no per-frame work. */
+.carrapeta-aura.frenzy {
+  background:
+    radial-gradient(ellipse at center, transparent 62%, rgba(255, 59, 47, 0.4)),
+    radial-gradient(ellipse at center, transparent 58%, rgba(255, 190, 51, 0.35));
+}
 .ammo .count .ammo-capacity {
   display: block;
   font-size: 12px;
@@ -3281,7 +3301,7 @@ input:focus-visible {
   to { box-shadow: 0 0 0 2px #1a1200, 0 0 22px rgba(255, 193, 7, 0.95); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .event-banner[data-skin="black-friday"], .event-banner[data-skin="lead"], .lunch-banner, .bomb-status.black-friday { animation: none; }
+  .event-banner[data-skin="black-friday"], .event-banner[data-skin="lead"], .event-banner[data-skin="round"], .lunch-banner, .bomb-status.black-friday { animation: none; }
 }
 .bomb-role {
   position: absolute;
@@ -3327,6 +3347,20 @@ input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .bomb-carry { animation: none; }
 }
+/* The bag in reach: a small glass line low on the screen, above the ammo, so it never covers the crosshair. */
+.loot-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 26%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  color: var(--text);
+  font: 600 14px var(--mono);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.loot-hint[hidden] { display: none; }
 .bomb-bar { top: 136px; width: 220px; height: 10px; padding: 2px; overflow: hidden; }
 .bomb-bar i { display: block; height: 100%; background: var(--lime, #a5fa00); border-radius: 3px; }
 .bomb-activity {

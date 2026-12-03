@@ -395,10 +395,15 @@ export class Effects {
     }
     for (const c of this.corpses) this.scene.remove(c.obj);
     this.corpses.length = 0;
-    for (const mesh of this.sprays) mesh.visible = false;
-    this.sprayIdx = 0;
+    this.clearSprays();
     for (const d of this.decals) d.mesh.visible = false;
     this.sparks.length = 0;
     this.cubes.length = 0;
+  }
+
+  /** Hides every placed spray. The explorer's **limpar sprays** uses it alone, leaving tracers and decals up. */
+  clearSprays(): void {
+    for (const mesh of this.sprays) mesh.visible = false;
+    this.sprayIdx = 0;
   }
 }

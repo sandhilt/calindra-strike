@@ -6,6 +6,7 @@ import type { FlagAlert } from '../game/flags.ts';
 import { FRIENDLY_FIRE_HINT, FRIENDLY_FIRE_LABEL } from '../game/friendly-fire.ts';
 import { dropEventBanner, emptyEventSlot, finishEventBanner, offerEventBanner, type EventBannerSlot, type EventSkin } from '../game/event-banner.ts';
 import type { LeadBanner } from '../game/lead-banner.ts';
+import type { RoundBanner } from '../game/round-banner.ts';
 import type { LunchRow } from '../game/lunch.ts';
 import { drawLaptop } from '../game/laptop/draw.ts';
 import type { BombActivity } from '../game/spectate/activity.ts';
@@ -73,12 +74,15 @@ const BLACK_FRIDAY_BANNER_MS = 4500;
 /** How long the deathmatch lead banner stays on screen, in ms. */
 const LEAD_BANNER_MS = 4500;
 
+/** How long the round-end banner stays on screen, in ms; the start of the next round takes it down sooner. */
+const ROUND_BANNER_MS = 4500;
+
 /** One banner in the shared slot: its skin, its content and how long it stays. */
 interface EventBanner {
   skin: EventSkin;
   durationMs: number;
-  /** Colour treatment of the lead skin: a gain, a keep, a loss or a plain change. */
-  tone?: LeadBanner['tone'];
+  /** Colour treatment of the lead and round skins: a gain, a keep, a loss, a draw or a plain change. */
+  tone?: LeadBanner['tone'] | RoundBanner['tone'];
   nodes: Node[];
 }
 
@@ -143,6 +147,8 @@ export class Hud {
   private economy: EconomyChip | null = null;
   private lunchFollowersText = '';
   private readonly bombCarry = h('div', { class: 'bomb-carry hidden', role: 'status' });
+  /** The line above the ammo for the bag in reach (LMS and Gincana): hidden with null. */
+  private readonly lootHint = h('div', { class: 'loot-hint glass', role: 'status', hidden: true });
   private readonly plantFill = h('i', { style: 'width:0%' });
   private readonly plantBar = h('div', { class: 'bomb-bar glass hidden' }, [this.plantFill]);
   private readonly activityLabel = h('span', { class: 'activity-label' });
@@ -301,6 +307,7 @@ export class Hud {
       this.bombRole,
       this.bombStatus,
       this.bombCarry,
+      this.lootHint,
       this.eventBanner,
       this.lunchBanner,
       this.carrapetaAura,
@@ -335,6 +342,7 @@ export class Hud {
     apply();
   }
 
+  /** Shows the round clock beside the total; null drops the `dual` layout, so the total stands alone (see `roundClockSeconds`). */
   setRoundTimer(seconds: number | null): void {
     if (seconds === this.roundSeconds) return;
     this.roundSeconds = seconds;
@@ -524,6 +532,15 @@ export class Hud {
     ] });
   }
 
+  /** The round's end in the big banner: which round it was, who won it and, for the viewer, whether it was theirs. */
+  announceRound(banner: RoundBanner, durationMs = ROUND_BANNER_MS): void {
+    this.offerEvent({ skin: 'round', durationMs, tone: banner.tone, nodes: [
+      h('small', { class: 'event-kicker', text: 'fim de rodada' }),
+      h('b', { class: 'round-big', text: banner.title }),
+      h('span', { class: 'round-verb', text: banner.subtitle, style: banner.color ? `color:${banner.color}` : '' }),
+    ] });
+  }
+
   private offerEvent(next: EventBanner): void {
     const before = this.eventSlot.shown;
     this.eventSlot = offerEventBanner(this.eventSlot, next);
@@ -613,8 +630,21 @@ export class Hud {
     });
   }
 
-  setCarrapetaAura(active: boolean): void {
-    this.carrapetaAura.classList.toggle('hidden', !active);
+  /** The first-person screen-edge glow: gold while held, gold and red during Batata Quente. */
+  setCarrapetaAura(active: boolean, frenzy: boolean): void {
+    const mode = !active ? 'off' : frenzy ? 'frenzy' : 'gold';
+    this.set('carrapeta-aura', mode, () => {
+      this.carrapetaAura.classList.toggle('hidden', mode === 'off');
+      this.carrapetaAura.classList.toggle('frenzy', mode === 'frenzy');
+    });
+  }
+
+  /** The bag hint is redrawn only when its text changes, so a steady hint costs no DOM work. */
+  setLootHint(text: string | null): void {
+    this.set('loot-hint', text ?? '', () => {
+      this.lootHint.hidden = text === null;
+      this.lootHint.textContent = text ?? '';
+    });
   }
 
   /** The colleagues following this player; hidden at zero, so only a leader sees it. */

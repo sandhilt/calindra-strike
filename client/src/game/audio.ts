@@ -480,6 +480,16 @@ export class Sfx {
     [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(this.master, t + i * 0.06, 'triangle', f, f, 0.25, 0.14));
   }
 
+  /** A bag taken off the floor in LMS or Gincana: a magazine clack, and a bolt rack too when the taker swapped guns. */
+  bagTake(swap: boolean): void {
+    const t = this.ctx.currentTime;
+    this.noiseBurst(this.master, t, 2600, 3, 0.001, 0.03, 0.16, 'highpass');
+    this.tone(this.master, t, 'square', 1400, 900, 0.05, 0.05);
+    if (!swap) return;
+    this.noiseBurst(this.master, t + 0.13, 1900, 2, 0.002, 0.07, 0.14);
+    this.tone(this.master, t + 0.13, 'triangle', 700, 420, 0.08, 0.07);
+  }
+
   /** Armed bug ticking: a short blip that gets higher as the fuse burns down (urgency 0..1). */
   bombBeep(pos: Pos, urgency: number): void {
     const t = this.ctx.currentTime;

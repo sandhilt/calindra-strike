@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-02
 
+- AWP reload stays in frame: the gun is lifted and turned like the pistol and the R7 instead of dropping low, so the hands and the magazine swap show, and both magazines rock toward the shooter (`EXCHANGE_FRAMING` in `client/src/game/render/viewmodel.ts`, `AWP_MAG_ROCK_RAD` in `reload-anim.ts`). Look only, every tier.
+
 - Guns can jam. A trigger pull from any gun but the hammer and the Azeitadora jams about once in 330 pulls (`JAM_CHANCE_PER_SHOT`, `shared/src/constants.ts`); the jammed gun fires nothing until six fresh taps of fire clear it (`JAM_RAPS_TO_CLEAR`, `JAM_RAP_MIN_TICKS`). The rule is in `weaponTick` in `shared/src/sim.ts`, switched by the `WEAPON_JAM` setting (default `1`, `0` turns jams off; `.env.example`, `compose.yaml`, `server/src/config.ts`), sent to clients as `MatchInfo.weaponJam`. Wire: `PROTOCOL_VERSION` 36, the packed self state carries the jams and the rap tick, remote rows carry `RF_JAM`, and a `jam` event tells everyone when a gun jams or clears. Bots tap fire on the rap rhythm, and MCP agents get `you.jammed` and `you.jamRaps`. `applyCmd` takes the match's `SimRules` as a required argument.
 
 - Bots run on screen: a standing bot on the ground at running speed shows the avatar's run pose to every player and spectator, and drops to the walk while it fires or slows (`visualSprint` in `client/src/game/render/run-pose.ts`). The sim, protocol and server are unchanged: bots still never sprint, and their footsteps, noise and stamina stay as before.

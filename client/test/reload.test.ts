@@ -254,3 +254,12 @@ for (const weapon of [WEAPON.PISTOL, WEAPON.RIFLE]) {
     assert.deepEqual(at(outTicks + inTicks + boltTicks), RESTING_RELOAD_POSE);
   });
 }
+
+test('the AWP rocks its magazine out and the fresh one in, so the swap reads from the front', () => {
+  const out = reloadPose({ phase: 'out', t: 0.9, shell: 0 }, WEAPON.SNIPER);
+  assert.ok(out.magPitch > 0, 'the old magazine rocks as it leaves');
+  assert.ok(out.sparePitch > 0, 'the fresh magazine arrives rocked');
+  const seated = reloadPose({ phase: 'in', t: 1, shell: 0 }, WEAPON.SNIPER);
+  assert.equal(seated.sparePitch, 0, 'and straightens as it seats');
+  assert.equal(reloadPose({ phase: 'out', t: 0.9, shell: 0 }, WEAPON.LMG).magPitch, 0, 'other guns are not rocked');
+});

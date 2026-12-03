@@ -95,6 +95,8 @@ const SPARE_APPEARS_AT = RELOAD_CUE_AT.out + MAG_FALL_SPAN;
 const SPARE_ARRIVES_BELOW_WELL = 0.25;
 const TILT_WHILE_SEATING = 0.8;
 const SHELL_TILT = 0.55;
+/** The AWP magazine is rocked toward the shooter as it leaves and as the fresh one arrives, like the R7, so it reads from the front (tuning value, radians). */
+const AWP_MAG_ROCK_RAD = 0.5;
 /** Offset from the loading port to the pickup point, in local viewmodel units. */
 export const SHELL_PICKUP_OFFSET = [-2, -16, -6] as const;
 /**
@@ -200,6 +202,8 @@ export function reloadPose(cursor: ReloadCursor | null, weapon?: WeaponId, reloa
       pose.magGone = fall >= 1;
       pose.spareVisible = t >= SPARE_APPEARS_AT;
       pose.spareLift = 1 - (1 - SPARE_ARRIVES_BELOW_WELL) * ramp(t, SPARE_APPEARS_AT, 1);
+      pose.magPitch = weapon === WEAPON.SNIPER ? AWP_MAG_ROCK_RAD * ramp(t, RELOAD_CUE_AT.out, 0.6) : 0;
+      pose.sparePitch = weapon === WEAPON.SNIPER ? AWP_MAG_ROCK_RAD : 0;
       pose.cover = ramp(t, COVER_OPENS.from, COVER_OPENS.to);
       pose.beltLaid = 1 - ramp(t, BELT_LIFTS.from, BELT_LIFTS.to);
       pose.beltClear = ramp(t, BELT_SWINGS_OUT.from, BELT_SWINGS_OUT.to);
@@ -212,6 +216,7 @@ export function reloadPose(cursor: ReloadCursor | null, weapon?: WeaponId, reloa
       pose.hand = 1 - ramp(t, 0.8, 1);
       pose.spareLift = SPARE_ARRIVES_BELOW_WELL * (1 - ramp(t, 0, RELOAD_CUE_AT.in));
       pose.seatKick = pulse(t, RELOAD_CUE_AT.in, 1);
+      pose.sparePitch = weapon === WEAPON.SNIPER ? AWP_MAG_ROCK_RAD * (1 - ramp(t, 0.35, RELOAD_CUE_AT.in)) : 0;
       pose.boltHand = ramp(t, 0.85, 1);
       pose.beltClear = 1 - ramp(t, BELT_SWINGS_IN.from, BELT_SWINGS_IN.to);
       pose.beltLaid = ramp(t, BELT_LAYS.from, BELT_LAYS.to);

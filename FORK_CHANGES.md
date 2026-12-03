@@ -31,6 +31,8 @@ Changes made after the baseline, newest day first.
 
 - Batata Quente keeps a standing tag on the left role badge for as long as the event lasts: `carrapetaRole` adds `event: 'Batata Quente'` while `frenzyUntilMs` is in the future, drawn as an orange pill (`.bomb-role-event`) with no seconds in it. The countdown stays on the status strip.
 
+- The death camera no longer stares at the floor: it turns to the killer while in view, then to the nearest living player in view (`deathLookTarget`), and only looks down at the body when nobody is in view.
+
 
 ### 2026-12-02
 

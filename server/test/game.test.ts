@@ -1,4 +1,4 @@
-import { RESPAWN_TICKS, SPRAYS_PER_SPAWN, SPRAY_COOLDOWN_TICKS, SPRAY_RAINBOW_CHANCE, TICK_RATE, BTN, CollisionWorld, type GameEvent, type MatchInfo, MapBuilder, WEAPON, getMaps } from '@calindra-strike/shared';
+import { RESPAWN_TICKS, SPRAYS_PER_SPAWN, SPRAY_COOLDOWN_TICKS, SPRAY_RAINBOW_CHANCE, TICK_RATE, BTN, CollisionWorld, type GameEvent, type MatchInfo, MapBuilder, WEAPON, getMaps, weaponDef } from '@calindra-strike/shared';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, type ServerPlayer } from '../src/game.ts';
@@ -325,3 +325,50 @@ describe('sprays', () => {
     assert.equal(events(inbox.get(a.id)!).filter(e => e.k === 'spray').length, 1);
   });
 });
+
+for (const { name, pitch, health, armor, head, multipliers } of [
+  { name: 'three body hits kill once', pitch: -0.14, health: 80, armor: 0, head: false, multipliers: [1, 1, 1] },
+  { name: 'body hits deplete armor across rays', pitch: -0.14, health: 100, armor: 9, head: false, multipliers: [1, 1, 1] },
+  { name: 'a mixed burst credits one headshot kill', pitch: -0.10, health: 100, armor: 9, head: true, multipliers: [1, 1, 4] },
+]) {
+  it(`Freyr burst: ${name}`, () => {
+    const { game, join, inbox } = setup();
+    const shooter = join('Shooter');
+    const target = join('Target');
+    game.world = flatWorld();
+    place(shooter, 0, 100);
+    place(target, 0, 0);
+    const def = weaponDef(WEAPON.FREYR);
+    shooter.state.primary = shooter.state.weapon = def.id;
+    shooter.state.mag[def.id] = def.mag;
+    target.state.health = health;
+    target.state.armor = armor;
+
+    game.input(shooter, [{ seq: 1, buttons: BTN.ATTACK, yaw: 0, pitch, weapon: 0, interp: game.now() }]);
+    game.update();
+    const messages = events(inbox.get(target.id)!);
+    const shot = messages.find((e) => e.k === 'shot');
+    assert.ok(shot);
+    assert.equal(shot.e.length, 9);
+    assert.equal(shooter.state.mag[def.id], def.mag - 3);
+    let hp = health;
+    let remainingArmor = armor;
+    for (const [i, multiplier] of multipliers.entries()) {
+      const distance = Math.hypot(...shot.e.slice(i * 3, i * 3 + 3).map((coord, axis) => coord - shot.o[axis]));
+      const damage = def.damage * multiplier * def.rangeMod ** (distance / 500);
+      const spent = Math.min(remainingArmor, damage * (1 - def.armorPen) / 2);
+      hp -= damage - 2 * spent;
+      remainingArmor -= spent;
+    }
+    const hit = messages.filter((e) => e.k === 'hit');
+    assert.equal(hit.length, 1);
+    assert.partialDeepStrictEqual(hit[0], { dmg: Math.round(health - hp), hp: Math.max(0, Math.ceil(hp)), zone: head ? 0 : 1 });
+    assert.equal(target.state.armor, remainingArmor);
+    const kills = messages.filter((e) => e.k === 'kill');
+    const deaths = Number(hp <= 0);
+    assert.equal(kills.length, deaths);
+    assert.equal(shooter.kills, deaths);
+    assert.equal(shooter.headshots, head ? 1 : 0);
+    if (deaths) assert.partialDeepStrictEqual(kills[0], { by: shooter.id, to: target.id, hs: head ? 1 : 0 });
+  });
+}

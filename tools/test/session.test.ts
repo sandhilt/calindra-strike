@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { GameSession, type SocketLike, type Clock } from '../mcp/session.ts';
 import { createTools } from '../mcp/tools.ts';
 import type { Log } from '../mcp/log.ts';
+import { toolDefinitions } from '../mcp/tools.ts';
 import { BUY_AGENT_WEAPONS } from '../mcp/view.ts';
-import { LOOT_USE_WINDOW_MS, effectiveBalance, quoteFactor, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
+import { LOOT_USE_WINDOW_MS, effectiveBalance, quoteFactor, PRIMARY_CHOICES, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, applyCmd, giveWeapon, NO_JAMS, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
 class Socket implements SocketLike {
   readyState = 1;
   sent: string[] = [];
@@ -312,6 +313,42 @@ test('zoom scopes the AWP with one ATTACK2 and rejects weapons without a scope o
   hammer.session.close();
 });
 
+test('a server weapon swap clamps the Scout scope request to the AUG, which has one level, and does not cycle', async (t) => {
+  const { session, socket } = await playing(WEAPON.ULLR);
+  t.after(() => session.close());
+  const overlay = session['actions'];
+  const world = new CollisionWorld(getMap(0));
+  const self = createPlayerState();
+  giveWeapon(self, WEAPON.ULLR);
+  self.deploy = 0;
+
+  let seq = 0;
+  const snapshot = () => socket.message({
+    t: 'snap', time: 200 + seq * TICK_MS, ack: seq, me: packState(self), ps: [], ad: [],
+  });
+  const step = () => {
+    const input = { seq: ++seq, buttons: 0, yaw: 0, pitch: 0, weapon: 0, interp: 0 };
+    applyCmd(world, self, overlay.apply(input, self), 1, NO_JAMS);
+    if (seq % 2 === 0) snapshot();
+  };
+
+  snapshot();
+  session.setZoom(2);
+  for (let i = 0; i < 4; i++) step();
+  assert.equal(self.zoom, 2);
+
+  giveWeapon(self, WEAPON.VIDAR);
+  self.deploy = 0;
+  snapshot();
+  const levels: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    step();
+    levels.push(self.zoom);
+  }
+  assert.deepEqual(levels, [1, 1, 1, 1]);
+  assert.equal(JSON.parse(JSON.stringify(session.getState())).you.actions.zoom, 1);
+});
+
 test('crouch, walk and zoom reset when the player dies, even if no tick ran in between', async () => {
   const { call, live, socket, tickButtons, session } = await playing();
   await call('crouch', { on: true });
@@ -455,6 +492,7 @@ test('get_state reports ducked, onGround, zoom, maxZoom and the requested action
     actions: { ...noActions, crouch: true, walk: true, zoom: 2 },
     slots: {
       primary: weaponDef(WEAPON.RIFLE).name,
+      secondary: weaponDef(WEAPON.PISTOL).name,
       pistol: weaponDef(WEAPON.PISTOL).name,
       hammer: weaponDef(WEAPON.HAMMER).name,
       last: weaponDef(createPlayerState().lastWeapon).name,
@@ -686,6 +724,7 @@ test('switch_weapon maps every slot to one command and returns its weapon name',
   for (const [slot, request, target] of [
     ['primary', 1, WEAPON.RIFLE],
     ['pistol', 2, WEAPON.PISTOL],
+    ['secondary', 2, WEAPON.PISTOL],
     ['hammer', 3, WEAPON.HAMMER],
     ['last', 4, createPlayerState().lastWeapon],
   ] as const) {
@@ -1554,6 +1593,25 @@ test('get_state.economy carries the wallet, the quote and the prices of the buy 
     { weapon: 'shotgun', price: 1700, goldPrice: 3400, affordable: false, goldAffordable: false },
     { weapon: 'sniper', price: 4750, goldPrice: 9500, affordable: false, goldAffordable: false },
     { weapon: 'lmg', price: 5750, goldPrice: 11500, affordable: false, goldAffordable: false },
+    { weapon: 'skuld', price: 400, goldPrice: null, affordable: true, goldAffordable: false },
+    { weapon: 'sindri', price: 600, goldPrice: null, affordable: true, goldAffordable: false },
+    { weapon: 'gungnir', price: 650, goldPrice: null, affordable: true, goldAffordable: false },
+    { weapon: 'huginn', price: 750, goldPrice: null, affordable: true, goldAffordable: false },
+    { weapon: 'corvos', price: 800, goldPrice: null, affordable: true, goldAffordable: false },
+    { weapon: 'tempestade', price: 3000, goldPrice: 6000, affordable: false, goldAffordable: false },
+    { weapon: 'loki', price: 1400, goldPrice: 2800, affordable: true, goldAffordable: false },
+    { weapon: 'hel', price: 1250, goldPrice: 2500, affordable: true, goldAffordable: false },
+    { weapon: 'valquiria', price: 1700, goldPrice: 3400, affordable: false, goldAffordable: false },
+    { weapon: 'skadi', price: 2350, goldPrice: 4700, affordable: false, goldAffordable: false },
+    { weapon: 'berserker', price: 2500, goldPrice: 5000, affordable: false, goldAffordable: false },
+    { weapon: 'heimdall', price: 3100, goldPrice: 6200, affordable: false, goldAffordable: false },
+    { weapon: 'tyr', price: 2000, goldPrice: 4000, affordable: false, goldAffordable: false },
+    { weapon: 'freyr', price: 2250, goldPrice: 4500, affordable: false, goldAffordable: false },
+    { weapon: 'vidar', price: 3500, goldPrice: 7000, affordable: false, goldAffordable: false },
+    { weapon: 'odin', price: 3500, goldPrice: 7000, affordable: false, goldAffordable: false },
+    { weapon: 'ullr', price: 2750, goldPrice: 5500, affordable: false, goldAffordable: false },
+    { weapon: 'fenrir', price: 5000, goldPrice: 10000, affordable: false, goldAffordable: false },
+    { weapon: 'surtr', price: 4200, goldPrice: 8400, affordable: false, goldAffordable: false },
   ]);
   socket.message({ t: 'pong', s: time + 11_001 });
   assert.equal(session.getState().economy?.buyWindowSecondsLeft, 0);
@@ -1605,14 +1663,14 @@ test('buy sends the purchase and answers with the server reply, or no-answer aft
 });
 
 test('the agent buy names are the buy menu weapons, in the same set', () => {
-  assert.deepEqual(new Set(Object.values(BUY_AGENT_WEAPONS)), new Set(BUY_MENU_WEAPONS));
+  assert.deepEqual(Array.from(BUY_AGENT_WEAPONS), BUY_MENU_WEAPONS.map((id) => [weaponDef(id).key, id]));
 });
 
 test('buy refuses a second purchase while one waits, an unknown weapon, and leaving ends a waiting buy', async () => {
   const { session } = await joinedFor(true);
   const first = callTool(session, 'buy', { weapon: 'rifle' });
   assert.equal((await callTool(session, 'buy', { weapon: 'rifle' })).isError, true);
-  assert.equal((await callTool(session, 'buy', { weapon: 'pistol' })).isError, true);
+  assert.equal((await callTool(session, 'buy', { weapon: 'not-a-weapon' })).isError, true);
   session.close();
   assert.deepEqual(JSON.parse((await first).content[0].text), { weapon: 'rifle', bought: false, why: 'no-answer' });
 });
@@ -1716,4 +1774,29 @@ test('choose_loadout is refused in an economy match and sends nothing, and still
   await callTool(deathmatch.session, 'choose_loadout', { primary: 'smg' });
   assert.deepEqual(JSON.parse(deathmatch.socket.sent.at(-1)!), { t: 'loadout', primary: WEAPON.SMG });
   deathmatch.session.close();
+});
+
+test('MCP advertises table keys for joining, loadout and purchases', () => {
+  const loadoutKeys = PRIMARY_CHOICES.map((id) => weaponDef(id).key);
+  const buyKeys = BUY_MENU_WEAPONS.map((id) => weaponDef(id).key);
+  for (const name of ['join', 'choose_loadout']) {
+    assert.deepEqual(toolDefinitions.find((tool) => tool.name === name)?.properties.primary, { type: 'string', enum: loadoutKeys });
+  }
+  assert.deepEqual(toolDefinitions.find((tool) => tool.name === 'buy')?.properties.weapon, { type: 'string', enum: buyKeys });
+});
+
+test('suppressed shots use the same hearing curve at reduced gain', async () => {
+  const ctx = await playing(WEAPON.RIFLE);
+  ctx.socket.message(shotEvent({ w: WEAPON.HEL, o: [0, 40, -100] }));
+  ctx.socket.message(shotEvent({ w: WEAPON.HEIMDALL, o: [0, 40, -100] }));
+  ctx.socket.message(shotEvent({ w: WEAPON.HEL, o: [0, 40, -1500] }));
+  ctx.socket.message(shotEvent({ w: WEAPON.RIFLE, o: [0, 40, -1500] }));
+  const heard = JSON.parse(JSON.stringify(ctx.session.getState())).sounds;
+  assert.deepEqual(heard.map(({ weapon, intensity }: { weapon: string; intensity: number }) => [weapon, intensity]), [
+    [weaponDef(WEAPON.HEL).name, 0.35],
+    [weaponDef(WEAPON.HEIMDALL).name, 0.35],
+    [weaponDef(WEAPON.RIFLE).name, 0.16],
+  ]);
+  assert.ok(heard.every((sound: object) => !('gain' in sound)));
+  ctx.session.close();
 });

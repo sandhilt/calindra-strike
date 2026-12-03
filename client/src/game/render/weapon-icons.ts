@@ -1,6 +1,6 @@
-import { WEAPONS, type WeaponId } from '@calindra-strike/shared';
+import type { WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
-import { buildWeapon } from './weapons3d.ts';
+import { buildSingleWeapon } from './weapons3d.ts';
 
 /** Kill feed icon of one weapon: a data URL and the CSS size to draw it at. */
 export interface WeaponIcon {
@@ -75,9 +75,15 @@ function toneOf(original: THREE.Material): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color: new THREE.Color(tone, tone, tone) });
 }
 
+export function buildWeaponIconModel(id: WeaponId) {
+  // The side view overlaps paired barrels, so use one readable silhouette.
+  const model = buildSingleWeapon(id);
+  return { model, bounds: visibleBounds(model.group) };
+}
+
 /** Side view with the barrel toward the right (the weapon models point to -Z, so the camera looks along -X). */
 function bakeOne(renderer: THREE.WebGLRenderer, id: WeaponId, context: CanvasRenderingContext2D): WeaponIcon | null {
-  const model = buildWeapon(id);
+  const { model, bounds } = buildWeaponIconModel(id);
   const tones = new Map<THREE.Material, THREE.MeshBasicMaterial>();
   model.group.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
@@ -89,9 +95,8 @@ function bakeOne(renderer: THREE.WebGLRenderer, id: WeaponId, context: CanvasRen
     }
     o.material = tone;
   });
-  const box = visibleBounds(model.group);
-  const size = box.getSize(new THREE.Vector3());
-  const centre = box.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  const centre = bounds.getCenter(new THREE.Vector3());
   const long = Math.max(size.y, size.z);
   const scene = new THREE.Scene();
   scene.add(model.group);
@@ -123,8 +128,8 @@ function bakeOne(renderer: THREE.WebGLRenderer, id: WeaponId, context: CanvasRen
   return { src: out.toDataURL('image/png'), width: display.width, height: display.height };
 }
 
-/** Renders every weapon's own model into an icon, or null when the browser cannot (no WebGL, no 2D canvas). */
-export function bakeWeaponIcons(): ReadonlyMap<WeaponId, WeaponIcon> | null {
+/** Renders one model into a feed icon. */
+function bakeWeaponIcon(id: WeaponId): WeaponIcon | null {
   let renderer: THREE.WebGLRenderer | null = null;
   try {
     const canvas = document.createElement('canvas');
@@ -140,12 +145,7 @@ export function bakeWeaponIcons(): ReadonlyMap<WeaponId, WeaponIcon> | null {
     scratch.height = BAKE_LONG_SIDE_PX;
     const context = scratch.getContext('2d', { willReadFrequently: true });
     if (!context) return null;
-    const icons = new Map<WeaponId, WeaponIcon>();
-    for (const def of WEAPONS) {
-      const icon = bakeOne(renderer, def.id, context);
-      if (icon) icons.set(def.id, icon);
-    }
-    return icons;
+    return bakeOne(renderer, id, context);
   } catch {
     return null;
   } finally {
@@ -154,10 +154,23 @@ export function bakeWeaponIcons(): ReadonlyMap<WeaponId, WeaponIcon> | null {
   }
 }
 
-let baked: ReadonlyMap<WeaponId, WeaponIcon> | null | undefined;
+/** Bake tries per weapon before the feed settles for its text tag: a context lost once may be back on the next kill. */
+const BAKE_ATTEMPTS = 2;
+
+const baked = new Map<WeaponId, WeaponIcon | null>();
+const failures = new Map<WeaponId, number>();
 
 /** The icons, baked on first use and kept for the page's life. Null where baking failed, so the feed falls back to the text tag. */
 export function weaponIcon(id: WeaponId): WeaponIcon | null {
-  if (baked === undefined) baked = bakeWeaponIcons();
-  return baked?.get(id) ?? null;
+  const cached = baked.get(id);
+  if (cached !== undefined) return cached;
+  const icon = bakeWeaponIcon(id);
+  if (icon) {
+    baked.set(id, icon);
+    return icon;
+  }
+  const tries = (failures.get(id) ?? 0) + 1;
+  failures.set(id, tries);
+  if (tries >= BAKE_ATTEMPTS) baked.set(id, null);
+  return null;
 }

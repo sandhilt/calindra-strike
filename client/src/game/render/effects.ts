@@ -1,3 +1,4 @@
+import type { AvatarCorpse } from './avatar.ts';
 import * as THREE from 'three';
 import { SPRAY_SIZE } from '@calindra-strike/shared';
 import { sparkPlan, type Surface } from '../surface.ts';
@@ -81,7 +82,7 @@ export class Effects {
   private readonly cubes: (Particle & { r: THREE.Euler; w: THREE.Vector3; color: THREE.Color })[] = [];
   private readonly cubeMesh: THREE.InstancedMesh;
   private readonly flashes: { s: THREE.Sprite; t: number }[] = [];
-  private readonly corpses: { obj: THREE.Object3D; t: number; dir: number }[] = [];
+  private readonly corpses: (AvatarCorpse & { t: number; dir: number })[] = [];
   private readonly tmpM = new THREE.Matrix4();
   private readonly tmpQ = new THREE.Quaternion();
   private readonly tmpS = new THREE.Vector3();
@@ -146,7 +147,6 @@ export class Effects {
     for (let i = 0; i < 16; i++) {
       const s = new THREE.Sprite(fmat);
       s.visible = false;
-      s.scale.set(16, 16, 1);
       scene.add(s);
       this.flashes.push({ s, t: 0 });
     }
@@ -217,9 +217,10 @@ export class Effects {
     return true;
   }
 
-  muzzleFlash(pos: THREE.Vector3): void {
+  muzzleFlash(pos: THREE.Vector3, scale = 1): void {
     const f = this.flashes.find((x) => x.t <= 0) ?? this.flashes[0];
     f.s.position.copy(pos);
+    f.s.scale.set(16 * scale, 16 * scale, 1);
     f.s.material.rotation = Math.random() * 3;
     f.s.visible = true;
     f.t = 0.05;
@@ -264,10 +265,9 @@ export class Effects {
     }
   }
 
-  corpse(obj: THREE.Object3D, yaw: number): void {
-    this.scene.add(obj);
-    this.corpses.push({ obj, t: 0, dir: Math.random() > 0.5 ? 1 : -1 });
-    void yaw;
+  corpse(corpse: AvatarCorpse): void {
+    this.scene.add(corpse.obj);
+    this.corpses.push({ ...corpse, t: 0, dir: Math.random() > 0.5 ? 1 : -1 });
   }
 
   update(dt: number, groundAt: GroundAt): void {
@@ -366,6 +366,7 @@ export class Effects {
       if (c.t > 2.6) c.obj.position.y -= dt * 30;
       if (c.t > 3.6) {
         this.scene.remove(c.obj);
+        c.releaseWeapon();
         this.corpses.splice(i, 1);
       }
     }
@@ -378,7 +379,10 @@ export class Effects {
       tr.active = false;
       tr.mesh.visible = false;
     }
-    for (const c of this.corpses) this.scene.remove(c.obj);
+    for (const c of this.corpses) {
+      this.scene.remove(c.obj);
+      c.releaseWeapon();
+    }
     this.corpses.length = 0;
     this.clearSprays();
     for (const d of this.decals) d.mesh.visible = false;

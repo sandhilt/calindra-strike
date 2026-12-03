@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SPRINT_SPEED_MULT, WEAPON, WEAPONS, weaponDef } from '@calindra-strike/shared';
+import { weaponPickerGroups } from '../src/game/weapon-menu.ts';
 import { KONAMI_CODE, sequenceMatcher } from '../src/easter-egg.ts';
 import { formatPlacement, placementFor } from '../src/game/render/weapon-placement.ts';
 import { autoFireShots, previewMovementSpeed, reloadTotal, scrubTo, scenarioStartOf, startReload, stepReload, viewerRequest, weaponByTag, type ReloadScrub } from '../src/debug/weapon-debug.ts';
@@ -46,7 +47,7 @@ test('the viewer URL accepts every weapon tag, including unaccented lowercase ta
 
 test('the viewer URL requires its own key and defaults unknown choices', () => {
   assert.equal(viewerRequest('?weapon=awp&aim=1'), null);
-  const defaults = { weapon: WEAPONS.at(-1)?.id, skin: 'standard', aim: false, reload: null, jam: false, weather: null, flash: false, gameMode: null, laptop: null, story: null, map: null };
+  const defaults = { weapon: WEAPON.MGL, skin: 'standard', aim: false, reload: null, jam: false, weather: null, flash: false, gameMode: null, laptop: null, story: null, map: null };
   assert.deepEqual(viewerRequest('?viewer'), defaults);
   assert.deepEqual(viewerRequest('?viewer&weapon=unknown&skin=unknown&aim=true&reload=bad'), defaults);
   assert.deepEqual(viewerRequest('?viewer&skin=standard&reload='), defaults);
@@ -83,7 +84,7 @@ test('the viewer URL start opens the Forja in the climate and holds the flash on
 
 test('the viewer URL selects the skin and aim pose and clamps reload progress', () => {
   assert.deepEqual(viewerRequest('?viewer&skin=carrapeta&aim=1&reload=0.35'), {
-    weapon: WEAPONS.at(-1)?.id, skin: 'carrapeta', aim: true, reload: 0.35, jam: false, weather: null, flash: false, gameMode: null, laptop: null, story: null, map: null,
+    weapon: WEAPON.MGL, skin: 'carrapeta', aim: true, reload: 0.35, jam: false, weather: null, flash: false, gameMode: null, laptop: null, story: null, map: null,
   });
   assert.equal(viewerRequest('?viewer&reload=-1')?.reload, 0);
   assert.equal(viewerRequest('?viewer&reload=2')?.reload, 1);
@@ -143,4 +144,14 @@ test('running in the viewer overrides walking and previews sprint speed', () => 
   assert.ok(walk > 0);
   assert.equal(previewMovementSpeed(false, true), walk * SPRINT_SPEED_MULT);
   assert.equal(previewMovementSpeed(true, true), previewMovementSpeed(false, true));
+});
+
+test('both debug pickers expose every weapon under its category', () => {
+  const groups = weaponPickerGroups();
+  const reachable = groups.flatMap(({ category, weapons }) => weapons.map((weapon) => {
+    assert.equal(weapon.category, category);
+    return weapon.id;
+  }));
+  assert.deepEqual(reachable.toSorted((a, b) => a - b), WEAPONS.map(({ id }) => id));
+  assert.equal(viewerRequest('?viewer')?.weapon, WEAPON.MGL);
 });

@@ -1,5 +1,5 @@
-import { WEAPON, type AdsKind, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
-import { RIFLE_DOT_HEIGHT_UNITS } from './weapons3d.ts';
+import { type AdsKind, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
+import { renderSpec } from './weapon-render-spec.ts';
 import type { GunPlacement } from './weapon-placement.ts';
 
 /** Seconds the gun takes to come up to the eye (and back): about 130 ms. */
@@ -10,16 +10,6 @@ export const DOT_IN_BLEND = 0.9;
 export const ADS_BOB_KEEP = 0.3;
 /** How far the dynamic crosshair shrinks at full aim with iron sights. */
 export const ADS_CROSSHAIR_SCALE = 0.6;
-/** Top of each gun's sights above its model origin, in model units (measured from the built models, scaled by the placement). The rifle's is the centre of its red dot. */
-const SIGHT_TOP_UNITS: Partial<Record<WeaponId, number>> = {
-  [WEAPON.PISTOL]: 3.4,
-  [WEAPON.RIFLE]: RIFLE_DOT_HEIGHT_UNITS,
-  [WEAPON.SMG]: 5.3,
-  [WEAPON.SHOTGUN]: 3.5,
-  [WEAPON.LMG]: 6.7,
-  [WEAPON.MGL]: 9.5,
-};
-const DEFAULT_SIGHT_TOP_UNITS = 5;
 /** Iron sights sit this far below the centre of the view, so they frame the target instead of covering it. A red dot sits on the centre. */
 const SIGHT_BELOW_CENTRE_UNITS = 0.9;
 
@@ -63,8 +53,8 @@ export function aimSensitivityScale(aimFov: number, settingsFov: number, zoomRat
 }
 
 /** Where the gun moves, in view units, when fully aimed: onto the centre line, its sights (or its red dot) at the eye line. */
-export function aimOffset(id: WeaponId, p: GunPlacement, kind: AdsKind, side: 1 | -1): readonly [number, number, number] {
-  const sightTop = (SIGHT_TOP_UNITS[id] ?? DEFAULT_SIGHT_TOP_UNITS) * p.scale;
+export function aimOffset(id: WeaponId, p: GunPlacement, kind: AdsKind, side: 1 | -1, sightTopUnits = renderSpec(id).sightTop): readonly [number, number, number] {
+  const sightTop = sightTopUnits * p.scale;
   const below = kind === 'dot' ? 0 : SIGHT_BELOW_CENTRE_UNITS;
   return [-side * p.position[0], -p.position[1] - sightTop - below, 0];
 }

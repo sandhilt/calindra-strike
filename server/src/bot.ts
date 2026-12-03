@@ -466,7 +466,8 @@ export const CROUCH_SHOT_MIN_UNITS = 450;
  * close fights, the hammer and the shotgun stay on their feet.
  */
 export function crouchesToShoot(aim: AimSkill, distance: number, weapon: WeaponId, roll: number): boolean {
-  if (weapon === WEAPON.HAMMER || weapon === WEAPON.SHOTGUN) return false;
+  const { category } = weaponDef(weapon);
+  if (category === 'melee' || category === 'shotgun') return false;
   return distance >= CROUCH_SHOT_MIN_UNITS && roll < aim.crouchChance;
 }
 

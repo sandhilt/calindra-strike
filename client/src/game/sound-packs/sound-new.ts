@@ -1,6 +1,6 @@
-import { WEAPON, type WeaponId } from '@calindra-strike/shared';
+import { type WeaponId } from '@calindra-strike/shared';
 import type { Pos, SoundKit, SoundPack, StreakSound } from './types.ts';
-import { VOICES } from './voices.ts';
+import { renderSpec } from '../render/weapon-render-spec.ts';
 
 /** A synth voice: detuned oscillator pair, resonant low-pass with a sweep, amp envelope. */
 interface SynthPatch {
@@ -72,12 +72,12 @@ export const soundNew = {
 
     function shot(weapon: WeaponId, pos: Pos, heavy = false): void {
       const t = kit.ctx.currentTime;
-      if (weapon === WEAPON.HAMMER) {
+      const { voice: v, family } = renderSpec(weapon);
+      if (!v) {
         const bus = shotBus(pos, 120);
         kit.noiseBurst(bus, t, heavy ? 700 : 1100, 0.6, 0.005, heavy ? 0.22 : 0.14, 0.35, 'bandpass');
         return;
       }
-      const v = VOICES[weapon] ?? VOICES[WEAPON.RIFLE];
       const bus = shotBus(pos, 260);
       const g = (pos ? v.gain : v.gain * 0.75) * jitter(0.08);
       const pitch = jitter(0.04);
@@ -88,7 +88,7 @@ export const soundNew = {
       // Pressure wave: a falling low tone.
       kit.tone(bus, t, 'sine', v.thump * 1.6 * pitch, v.thump * 0.6, v.thumpDecay * jitter(0.1), g * 0.9);
       kit.noiseBurst(bus, t + 0.01, 600, 0.4, 0.02, v.tail * jitter(0.1), g * 0.18, 'lowpass');
-      if (weapon === WEAPON.SNIPER || weapon === WEAPON.SHOTGUN) {
+      if (family === 'sniper' || family === 'shotgun') {
         // bolt / pump mechanics after the shot (only audible up close)
         const mech = pos ? bus : kit.master;
         kit.noiseBurst(mech, t + 0.42, 2600, 2, 0.002, 0.04, 0.12);

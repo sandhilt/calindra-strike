@@ -3,21 +3,32 @@ import {
   type Cmd, type PlayerState, type WeaponId,
 } from '../../shared/src/index.ts';
 
-export const WEAPON_SLOT_REQUEST = { primary: 1, pistol: 2, hammer: 3, last: 4 } as const;
+export const WEAPON_SLOT_REQUEST = { primary: 1, secondary: 2, pistol: 2, hammer: 3, last: 4 } as const;
 export type WeaponSlot = keyof typeof WEAPON_SLOT_REQUEST;
 type WeaponRequest = (typeof WEAPON_SLOT_REQUEST)[WeaponSlot];
 
 export function weaponSlots(self: PlayerState): {
-  primary: WeaponId; pistol: WeaponId; hammer: WeaponId; last: WeaponId | null;
+  primary: WeaponId; secondary: WeaponId; hammer: WeaponId; last: WeaponId | null;
 } {
   const last = self.lastWeapon;
   return {
     primary: self.primary,
-    pistol: self.secondary,
+    secondary: self.secondary,
     hammer: WEAPON.HAMMER,
     last: last !== self.weapon && (last === WEAPON.HAMMER || last === self.secondary || last === self.primary)
       ? last : null,
   };
+}
+
+/**
+ * The scope request a held level keeps when the gun in hand changes. A scope takes it only up to its top level,
+ * so a level the new gun cannot reach is clamped instead of pressed again and again. A gun with no scope keeps it,
+ * so a sniper's manual level survives a swap to a pistol and back.
+ */
+export function scopeRequestOn(zoom: number | null, weapon: WeaponId): number | null {
+  if (zoom === null) return null;
+  const levels = weaponDef(weapon).zoomFov.length;
+  return levels === 0 ? zoom : Math.min(zoom, levels);
 }
 
 const LEAN_BUTTON = { left: BTN.LEAN_LEFT, right: BTN.LEAN_RIGHT, off: 0 } as const;
@@ -62,6 +73,8 @@ export class ActionOverlay {
   /** Where the agent holds the crosshair, in radians; replaces the view the brain wanted until cleared. */
   aim: { yaw: number; pitch: number } | null = null;
   private fireTicks = 0;
+  /** Burst triggers need an up command between pulls, including after the pilot was firing. */
+  private attackSent = false;
   /** Commands since the trigger last tapped on a jammed gun: a tap needs JAM_RAP_MIN_TICKS of them, so each one is fresh. */
   private jamGap = 0;
   /** The pending trigger hold is the melee alt attack: the right button, and only on a weapon that has one. */
@@ -155,6 +168,7 @@ export class ActionOverlay {
     this.walk = false;
     this.aim = null;
     this.fireTicks = 0;
+    this.attackSent = false;
     this.jamGap = 0;
     this.heavy = false;
     this.reloadPending = false;
@@ -230,6 +244,7 @@ export class ActionOverlay {
       buttons = this.heavy ? (buttons & ~BTN.ATTACK) | BTN.ATTACK2 : buttons | BTN.ATTACK;
       this.fireTicks--;
       if (!this.heavy && self.jam[self.weapon] > 0) buttons = this.rapPress(buttons);
+      else if (!this.heavy && weaponDef(self.weapon).burst && this.attackSent) buttons &= ~BTN.ATTACK;
     }
     if (!(self && self.jam[self.weapon] > 0)) this.jamGap = 0;
     if (this.use && self && self.health > 0 && !self.dropping) {
@@ -244,6 +259,7 @@ export class ActionOverlay {
       this.usePressed = false;
     }
     this.useSent = (buttons & BTN.USE) !== 0;
+    this.attackSent = (buttons & BTN.ATTACK) !== 0;
     return this.aim ? { ...cmd, buttons, weapon, yaw: this.aim.yaw, pitch: this.aim.pitch } : { ...cmd, buttons, weapon };
   }
 

@@ -1705,7 +1705,7 @@ export class Game {
       targets.push({ q, x, y, z, yaw, stance, lean });
     }
 
-    const damageBy = new Map<ServerPlayer, { dmg: number; head: boolean; zone: number }>();
+    const damageBy = new Map<ServerPlayer, { dmg: number; head: boolean; zone: number; armorLoss?: number }>();
     const ends: number[] = [];
     const { ox, oy, oz } = shot;
     for (let i = 0; i < shot.dirs.length; i += 3) {
@@ -1742,25 +1742,36 @@ export class Game {
         const base = weaponDamage(def, shot.weapon === p.state.primary && p.state.gold, shot.heavy);
         const dmg = base * zoneMult * def.rangeMod ** (dist / 500);
         const acc = damageBy.get(best.q) ?? { dmg: 0, head: false, zone: best.zone };
-        acc.dmg += dmg;
+        if (def.burst) {
+          // Spend armor in ray order, then report one hit and at most one kill per victim.
+          const spent = acc.armorLoss ?? 0;
+          const absorbed = absorbArmor(dmg, best.q.state.armor - spent, def.armorPen);
+          acc.dmg += absorbed.hp;
+          acc.armorLoss = spent + absorbed.armorLoss;
+        } else {
+          acc.dmg += dmg;
+        }
         if (best.zone === ZONE_HEAD) acc.head = true;
         acc.zone = Math.min(acc.zone, best.zone);
         damageBy.set(best.q, acc);
       }
     }
     this.emit({ k: 'shot', id: p.id, w: shot.weapon, o: [round(ox, 10), round(oy, 10), round(oz, 10)], e: ends, h: shot.heavy ? 1 : 0 }, p.id);
-    for (const [victim, acc] of damageBy) this.damage(victim, p, acc.dmg, acc.head, acc.zone, shot.weapon);
+    for (const [victim, acc] of damageBy) {
+      const damage = acc.armorLoss === undefined
+        ? absorbArmor(acc.dmg, victim.state.armor, def.armorPen)
+        : { hp: acc.dmg, armorLoss: acc.armorLoss };
+      this.damage(victim, p, damage, acc.head, acc.zone, shot.weapon);
+    }
   }
 
   private sameTeam(a: ServerPlayer, b: ServerPlayer): boolean {
     return isTeamMode(this.mode) && a.team === b.team;
   }
 
-  private damage(victim: ServerPlayer, attacker: ServerPlayer, dmg: number, head: boolean, zone: number, weapon: WeaponId): void {
+  private damage(victim: ServerPlayer, attacker: ServerPlayer, { hp, armorLoss }: ReturnType<typeof absorbArmor>, head: boolean, zone: number, weapon: WeaponId): void {
     if (!victim.alive || (this.liveElimination() && this.elimination.kind !== 'playing')) return;
-    const def = weaponDef(weapon);
     const s = victim.state;
-    const { hp, armorLoss } = absorbArmor(dmg, s.armor, def.armorPen);
     s.armor = Math.max(0, s.armor - armorLoss);
     s.health -= hp;
     if (victim.brain && victim !== attacker && !this.sameTeam(victim, attacker) && hp > 0) {
@@ -1802,7 +1813,7 @@ export class Game {
       if (this.tdmLimit > 0 && this.teamScores[killer.team] >= this.tdmLimit) this.endPending = true;
     }
     this.rewardKill(killer, victim, weapon, teamkill);
-    const firstBlood = isFirstBlood(this.firstBloodOpen, this.phase === 'live', killer.id, victim.id);
+    const firstBlood = isFirstBlood(this.firstBloodOpen, this.phase === 'live', killer.id, victim.id, teamkill);
     if (firstBlood) this.firstBloodOpen = false;
     this.emit({
       k: 'kill', by: killer.id, to: victim.id, w: weapon, hs: head ? 1 : 0, streak: killer.streak,
@@ -1871,7 +1882,7 @@ export class Game {
     }
     this.credit(p, storedAfterSpend(p.wallet, factor, result.price) - p.wallet);
     giveWeapon(p.state, weapon);
-    p.state.gold = gold;
+    if (gold) p.state.gold = true;
     p.events.push({ k: 'buy', w: weapon, ok: 1, ...(gold ? { g: 1 } : {}) });
   }
 

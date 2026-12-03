@@ -74,7 +74,7 @@ export function loadSettings(): Settings {
   return {
     name: typeof o.name === 'string' ? o.name.slice(0, 16) : d.name,
     color: num(o.color, 0, PLAYER_COLORS.length - 1, d.color),
-    primary: (PRIMARY_CHOICES as readonly unknown[]).includes(o.primary) ? (o.primary as WeaponId) : d.primary,
+    primary: PRIMARY_CHOICES.find((id) => id === o.primary) ?? d.primary,
     code: typeof o.code === 'string' ? o.code.slice(0, 64) : '',
     sensitivity: num(o.sensitivity, 0.1, 15, d.sensitivity),
     volume: num(o.volume, 0, 1, d.volume),

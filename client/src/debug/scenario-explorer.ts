@@ -6,6 +6,8 @@ import { NearbyLoops, ambientEmitters, type Emitter } from '../game/nearby-loops
 import { StationTracks } from '../game/station-tracks.ts';
 import { ReloadPlayback } from '../game/reload-playback.ts';
 import { Effects } from '../game/render/effects.ts';
+import { ShotFx } from '../game/render/shot-fx.ts';
+import { SUPPRESSED_FLASH_SCALE } from '../game/render/fx-tuning.ts';
 import { Avatar, type AvatarPose } from '../game/render/avatar.ts';
 import { CarrapetaView } from '../game/render/carrapeta.ts';
 import { ADS_BLEND_SECONDS } from '../game/render/ads-view.ts';
@@ -19,6 +21,7 @@ import type { ViewModel } from '../game/render/viewmodel.ts';
 import { applyShadowQuality, buildWorld, followShadow } from '../game/render/world.ts';
 import { WORLD_FAR_UNITS, WORLD_NEAR_UNITS } from '../game/render/world-camera.ts';
 import type { Settings } from '../settings.ts';
+import { weaponPicker } from '../ui/weapon-picker.ts';
 import { buttonRow, checkRow, choiceRow, group, rangeRow } from '../ui/controls.ts';
 import { h } from '../ui/dom.ts';
 import { lookBy, stepFly, type FlyInput, type FlyPose } from './fly-camera.ts';
@@ -413,17 +416,39 @@ export function createScenarioExplorer(
     for (const cue of reload.due(p.tick)) audio().reload(p.weapon, cue);
   }
 
+  const shotFx = new ShotFx();
+  function getEffects(): Effects {
+    if (!effects) {
+      effects = new Effects(scene);
+      effects.setQuality(quality);
+    }
+    return effects;
+  }
+
   /** The shot as the client plays its own: kick, shot, tracers and each impact with its sound. */
   function fire(shot: ShotInfo) {
-    effects ??= new Effects(scene);
-    const fx = effects;
-    getGun().fire(shot.heavy);
+    const def = weaponDef(shot.weapon);
+    const paths = shotPaths(collision, shot);
+    shotFx.play(def, shot.dirs.length, performance.now(), (start, end) => {
+      playRound(shot, start, paths.slice(start / 3, end / 3));
+    });
+  }
+
+  function playRound(shot: ShotInfo, start: number, paths: ReturnType<typeof shotPaths>) {
+    const fx = getEffects();
+    const gun = getGun();
+    gun.fire(shot.heavy, shot.weapon);
     audio().shot(shot.weapon, null, shot.heavy);
     const eye = new THREE.Vector3(shot.ox, shot.oy, shot.oz);
     const muzzle = muzzlePoint();
-    if (weaponSlot(weaponDef(shot.weapon)) !== MELEE_SLOT) fx.muzzleFlash(muzzle);
+    const def = weaponDef(shot.weapon);
+    if (weaponSlot(def) !== MELEE_SLOT) {
+      fx.muzzleFlash(muzzle, def.suppressed ? SUPPRESSED_FLASH_SCALE : 1);
+      const dir = new THREE.Vector3().fromArray(shot.dirs, start);
+      fx.gun.fire(LOCAL_SHOOTER, shot.weapon, muzzle, dir, player.vx, player.vz, gun.ejectionSide(), gun.secondPistolFired());
+    }
     const pattern = fx.gun.projectile(LOCAL_SHOOTER, shot.weapon);
-    shotPaths(collision, shot).forEach((path, pellet) => {
+    paths.forEach((path, pellet) => {
       const end = new THREE.Vector3(path.end.x, path.end.y, path.end.z);
       if (pellet < pattern.pelletsPerShot) fx.projectile(muzzle, end, eye, pattern);
       for (const impact of path.impacts) {
@@ -449,9 +474,9 @@ export function createScenarioExplorer(
     const hit = castSpray(collision, mode === 'walk' ? player : standingPose(pose), rainbowMode, Math.random);
     if (!hit) return;
     lastSprayMs = now;
-    effects ??= new Effects(scene);
+    const fx = getEffects();
     const paint = hit.rainbow ? RAINBOW_PAINT : PLAYER_COLORS[settings.color];
-    effects.spray(new THREE.Vector3(hit.x, hit.y, hit.z), new THREE.Vector3(hit.nx, hit.ny, hit.nz), pose.yaw, paint);
+    fx.spray(new THREE.Vector3(hit.x, hit.y, hit.z), new THREE.Vector3(hit.nx, hit.ny, hit.nz), pose.yaw, paint);
     audio().spray({ x: hit.x, y: hit.y, z: hit.z }, false);
   }
 
@@ -588,6 +613,7 @@ export function createScenarioExplorer(
 
   function selectMap(next: MapDef) {
     if (next === map) return;
+    shotFx.clear();
     disposeWorld();
     map = next;
     effects?.clear();
@@ -617,6 +643,7 @@ export function createScenarioExplorer(
     syncEdge();
     applyShadowQuality(world.sun, QUALITY[quality]);
     world.setQuality(QUALITY[quality]);
+    effects?.setQuality(quality);
     activeScene?.setQuality?.();
     resize();
     resetStats();
@@ -677,14 +704,14 @@ export function createScenarioExplorer(
     'cenário',
     choiceRow('mapa', maps.map((v) => ({ v, label: v.name })), () => map, selectMap, nothing),
     choiceRow<Mode>('movimento', [{ v: 'fly', label: 'voar' }, { v: 'walk', label: 'andar' }], () => mode, setMode, nothing),
-    choiceRow('arma', WEAPONS.map((w) => ({ v: w.id, label: w.name })), () => weapon, (id) => {
+    weaponPicker('arma', WEAPONS, weapon, (id) => {
       // Picking a gun shows it, as the checkbox would, so the choice is seen at once.
       showGun = true;
       const box = gunToggle.querySelector('input');
       if (box) box.checked = true;
       resetStats();
       selectWeapon(id);
-    }, nothing),
+    }, undefined, () => weapon),
     choiceRow<JamMode>('defeitos', JAM_CHOICES, () => jamMode, (v) => {
       jamMode = v;
     }, nothing, 'só em andar: aleatório segue a chance da partida, sempre trava cada puxada'),
@@ -725,6 +752,7 @@ export function createScenarioExplorer(
     overlays: [jamLine, auraEdge, laptopOverlay],
     resize,
     update(now: number, dt: number) {
+      shotFx.update(now);
       if (mode === 'walk') stepWalk(now, dt);
       else if (locked()) {
         pose = stepFly(pose, {
@@ -772,6 +800,7 @@ export function createScenarioExplorer(
       if (gunShown()) getGun().render(renderer);
     },
     dispose() {
+      shotFx.clear();
       listeners.abort();
       jamLine.remove();
       auraEdge.remove();

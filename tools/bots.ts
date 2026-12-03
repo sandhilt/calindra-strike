@@ -9,7 +9,7 @@
  * BOT_RECONNECT=0 keeps it gone. A protocol mismatch stops that bot (see bot-reconnect.ts).
  */
 import {
-  BTN, PROTOCOL_VERSION, TICK_MS, WEAPON, encodeCmd, fillBotChat, newBotChatMemory, newTalkMemory, isTeamMode, pickBotChat, pickBotRadio, recordTalk,
+  BTN, PROTOCOL_VERSION, TICK_MS, PRIMARY_CHOICES, encodeCmd, fillBotChat, newBotChatMemory, newTalkMemory, isTeamMode, pickBotChat, pickBotRadio, recordTalk,
   type BotRadioTrigger, type MatchInfo, type RosterEntry, type ServerMsg,
 } from '../shared/src/index.ts';
 import { parseArgs } from 'node:util';
@@ -83,7 +83,7 @@ function bot(i: number, policy: ReconnectPolicy): void {
     ws.send(JSON.stringify({ t: 'radio', line }));
   };
   ws.addEventListener('open', () =>
-    ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: `bot ${NAMES[i % NAMES.length]}`, color: (i * 5) % 12, primary: [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN][i % 3] })),
+    ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: `bot ${NAMES[i % NAMES.length]}`, color: (i * 5) % 12, primary: PRIMARY_CHOICES[i % PRIMARY_CHOICES.length] })),
   );
   ws.addEventListener('message', (e) => {
     const m: ServerMsg = JSON.parse(String(e.data));

@@ -1,4 +1,4 @@
-import { SPRINT_SPEED_MULT, WEAPONS, jams, reloadTotalTicks, weaponDef, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
+import { SPRINT_SPEED_MULT, WEAPON, WEAPONS, jams, reloadTotalTicks, weaponDef, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { type ScopeOverlay, scopeOverlay } from '../game/render/ads-view.ts';
 import type { WeaponSkin } from '../game/render/weapons3d.ts';
 import { WEATHER_IDS, type WeatherId } from '@calindra-strike/shared';
@@ -51,7 +51,7 @@ export function parseWeather(tag: string | null): WeatherId | null {
   return WEATHER_IDS.find((id) => id === tag) ?? null;
 }
 
-export const DEFAULT_VIEWER_WEAPON = WEAPONS[WEAPONS.length - 1].id;
+export const DEFAULT_VIEWER_WEAPON = WEAPON.MGL;
 
 const normalizeTag = (tag: string): string => tag.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 

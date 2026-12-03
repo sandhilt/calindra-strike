@@ -732,14 +732,14 @@ export function playerMove(w: CollisionWorld, s: PlayerState, buttons: number, d
 
 // ---------------------------------------------------------------- weapons
 
-export function computeSpread(s: PlayerState, def: WeaponDef = weaponDef(s.weapon)): number {
+export function computeSpread(s: PlayerState, def: WeaponDef = weaponDef(s.weapon), recoil = s.recoil): number {
   if (def.csSniper) return csSniperSpread(s.onGround, Math.hypot(s.vx, s.vz), isLowered(s.stance), s.zoom > 0);
   const sp = def.spread;
   const base = s.zoom > 0 && sp.scoped !== undefined ? sp.scoped : sp.base;
   const maxs = maxSpeedFor(s);
   const speed = Math.hypot(s.vx, s.vz);
   const moveFrac = clamp((speed - maxs * 0.34) / (maxs * 0.66), 0, 1);
-  let spread = base + sp.move * moveFrac + (s.onGround ? 0 : sp.air) + Math.min(sp.perShot * s.recoil, sp.perShotMax);
+  let spread = base + sp.move * moveFrac + (s.onGround ? 0 : sp.air) + Math.min(sp.perShot * recoil, sp.perShotMax);
   if (isLowered(s.stance) && s.onGround) spread *= sp.duckMult;
   if (s.stance === STANCE.PRONE && s.onGround) spread *= PRONE_SPREAD_MULT;
   if (s.aiming && def.ads) spread *= def.ads.spreadMult;
@@ -837,37 +837,39 @@ export function switchWeapon(s: PlayerState, req: number): void {
   s.aiming = false;
 }
 
-function fire(s: PlayerState, def: WeaponDef, seedBase: number, heavy: boolean): ShotInfo {
+function fire(s: PlayerState, def: WeaponDef, seedBase: number, heavy: boolean, rounds = 1): ShotInfo {
   const eye = eyePosition(s);
-  const [rp, ry] = recoilOffset(def, s.recoil);
-  const spread = weaponSlot(def) === 3 ? 0 : computeSpread(s, def);
-  const yaw = s.yaw + ry;
-  const pitch = clamp(s.pitch + rp, -MAX_PITCH, MAX_PITCH);
-  const f = dirFromAngles(yaw, pitch);
-  const cy = Math.cos(yaw);
-  const sy = Math.sin(yaw);
-  const cp = Math.cos(pitch);
-  const sp = Math.sin(pitch);
-  const rx = cy;
-  const rz = -sy;
-  const ux = sy * sp;
-  const uy = cp;
-  const uz = cy * sp;
   const rng = mulberry32(hashSeed(seedBase, s.tick));
   const dirs: number[] = [];
-  for (let i = 0; i < def.pellets; i++) {
-    const a = (rng() + rng() - 1) * spread;
-    const b = (rng() + rng() - 1) * spread;
-    let dx = f.x + rx * a + ux * b;
-    let dy = f.y + uy * b;
-    let dz = f.z + rz * a + uz * b;
-    const len = Math.hypot(dx, dy, dz);
-    dx /= len;
-    dy /= len;
-    dz /= len;
-    dirs.push(dx, dy, dz);
+  for (let round = 0; round < rounds; round++) {
+    const [rp, ry] = recoilOffset(def, s.recoil + round);
+    const spread = weaponSlot(def) === 3 ? 0 : computeSpread(s, def, s.recoil + round);
+    const yaw = s.yaw + ry;
+    const pitch = clamp(s.pitch + rp, -MAX_PITCH, MAX_PITCH);
+    const f = dirFromAngles(yaw, pitch);
+    const cy = Math.cos(yaw);
+    const sy = Math.sin(yaw);
+    const cp = Math.cos(pitch);
+    const sp = Math.sin(pitch);
+    const rx = cy;
+    const rz = -sy;
+    const ux = sy * sp;
+    const uy = cp;
+    const uz = cy * sp;
+    for (let i = 0; i < def.pellets; i++) {
+      const a = (rng() + rng() - 1) * spread;
+      const b = (rng() + rng() - 1) * spread;
+      let dx = f.x + rx * a + ux * b;
+      let dy = f.y + uy * b;
+      let dz = f.z + rz * a + uz * b;
+      const len = Math.hypot(dx, dy, dz);
+      dx /= len;
+      dy /= len;
+      dz /= len;
+      dirs.push(dx, dy, dz);
+    }
   }
-  s.recoil += 1;
+  s.recoil += rounds;
   s.lastFire = s.tick;
   s.protect = 0;
   if (def.csSniper && s.zoom > 0) {
@@ -956,9 +958,10 @@ function weaponTick(s: PlayerState, buttons: number, seedBase: number, rules: Si
       // the trigger pull jams: no round is spent and nothing fires until the raps clear it
       s.jam[def.id] = JAM_RAPS_TO_CLEAR;
     } else if (s.mag[def.id] > 0) {
-      s.mag[def.id]--;
+      const rounds = Math.min(def.burst ?? 1, s.mag[def.id]);
+      s.mag[def.id] -= rounds;
       s.nextFire = s.tick + def.fireTicks;
-      shot = fire(s, def, seedBase, false);
+      shot = fire(s, def, seedBase, false, rounds);
     } else if (s.reserve[def.id] > 0) {
       startReload(s, def);
     } else {

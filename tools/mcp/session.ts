@@ -3,6 +3,7 @@ import {
   hasPlayerPoints, isTeamMode,
   CollisionWorld,
   HEARING_REF_UNITS,
+  shotGain,
   anglesToward,
   dirFromAngles,
   eyeHeight,
@@ -34,7 +35,7 @@ import {
   isEliminationMode,
 } from '../../shared/src/index.ts';
 import { NavGrid } from '../../server/src/nav.ts';
-import { ActionOverlay, weaponSlots, WEAPON_SLOT_REQUEST, type ActionEcho, type LeanSide, type WeaponSlot } from './actions.ts';
+import { ActionOverlay, scopeRequestOn, weaponSlots, WEAPON_SLOT_REQUEST, type ActionEcho, type LeanSide, type WeaponSlot } from './actions.ts';
 import { Pilot, type Intent } from './pilot.ts';
 import { silent, type Log } from './log.ts';
 import { welcome, decodeSnapshot, renderView, bombProp, lunchColleagues, type ViewSound, type WorldView } from './view.ts';
@@ -220,7 +221,10 @@ export class GameSession {
       const wasDropping = v.self?.dropping ?? false;
       const before = v.self && v.self.health > 0 ? { weapon: v.self.weapon, mag: v.self.mag[v.self.weapon] } : null;
       const raw = decodeSnapshot(v, m);
-      if (v.self?.weapon !== previousWeapon) this.actions.adsZoom = null;
+      if (v.self?.weapon !== previousWeapon) {
+        this.actions.adsZoom = null;
+        if (v.self) this.actions.zoom = scopeRequestOn(this.actions.zoom, v.self.weapon);
+      }
       v.sounds.push(...this.ownShotSounds(v, before));
       this.state.world.setProp(bombProp(v));
       this.actions.ack = m.ack;
@@ -363,7 +367,7 @@ export class GameSession {
     const weapon = weaponDef(self.weapon);
     const by = this.names.get(v.id);
     const eye = { x: self.x, y: self.y + eyeHeight(self), z: self.z };
-    const sounds: ViewSound[] = Array.from({ length: rounds }, () => ({ kind: 'shot', pos: [eye.x, eye.y, eye.z], ref: HEARING_REF_UNITS.shot, weapon: weapon.name, by, own: true }));
+    const sounds: ViewSound[] = Array.from({ length: rounds }, () => ({ kind: 'shot', pos: [eye.x, eye.y, eye.z], ref: HEARING_REF_UNITS.shot, weapon: weapon.name, gain: shotGain(weapon), by, own: true }));
     const dir = dirFromAngles(self.yaw, self.pitch);
     const hit = this.state.world.trace(eye.x, eye.y, eye.z, dir.x, dir.y, dir.z, weapon.range);
     if (hit) sounds.push({ kind: 'impact', pos: [eye.x + dir.x * hit.t, eye.y + dir.y * hit.t, eye.z + dir.z * hit.t], ref: HEARING_REF_UNITS.impact, material: hit.mat, surface: surfaceOf(hit.mat), by });
@@ -376,7 +380,7 @@ export class GameSession {
     const weapon = weaponDef(shot.w);
     const by = this.names.get(shot.id);
     const [ox, oy, oz] = shot.o;
-    const sounds: ViewSound[] = [{ kind: 'shot', pos: shot.o, ref: weaponSlot(weapon) === 3 ? HEARING_REF_UNITS.hammer : HEARING_REF_UNITS.shot, weapon: weapon.name, by, own: shot.id === v.id }];
+    const sounds: ViewSound[] = [{ kind: 'shot', pos: shot.o, ref: weaponSlot(weapon) === 3 ? HEARING_REF_UNITS.hammer : HEARING_REF_UNITS.shot, weapon: weapon.name, gain: shotGain(weapon), by, own: shot.id === v.id }];
     if (weaponSlot(weapon) === 3) return sounds;
     for (let i = 0; i < shot.e.length && sounds.length <= MAX_IMPACTS_PER_SHOT; i += 3) {
       const length = Math.hypot(shot.e[i] - ox, shot.e[i + 1] - oy, shot.e[i + 2] - oz);
@@ -655,17 +659,17 @@ export class GameSession {
   }
   switchWeapon(slot: WeaponSlot): object {
     const self = this.livingSelf();
-    const target = weaponSlots(self)[slot];
+    const target = weaponSlots(self)[slot === 'pistol' ? 'secondary' : slot];
     if (target === null) throw new Error('No previous weapon');
     this.actions.requestWeapon(WEAPON_SLOT_REQUEST[slot]);
     return { ...this.actionState(), weapon: weaponDef(target).name };
   }
-  /** The mouse wheel: steps from the weapon in hand through primary, pistol and hammer, wrapping around. */
+  /** The mouse wheel: steps from the weapon in hand through primary, secondary and hammer, wrapping around. */
   cycleWeapon(direction: WeaponCycleDirection): object {
     const self = this.livingSelf();
     const slot = cycleWeaponSlot(self, direction);
     const slots = weaponSlots(self);
-    const target = slot === 1 ? slots.primary : slot === 2 ? slots.pistol : slots.hammer;
+    const target = slot === 1 ? slots.primary : slot === 2 ? slots.secondary : slots.hammer;
     this.actions.requestWeapon(slot);
     return { ...this.actionState(), weapon: weaponDef(target).name };
   }

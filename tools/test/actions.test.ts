@@ -309,7 +309,7 @@ test('weaponSlots returns available slots', () => {
   self.primary = WEAPON.RIFLE;
   self.lastWeapon = WEAPON.PISTOL;
   assert.deepEqual(actions.weaponSlots(self), {
-    primary: WEAPON.RIFLE, pistol: WEAPON.PISTOL, hammer: WEAPON.HAMMER, last: WEAPON.PISTOL,
+    primary: WEAPON.RIFLE, secondary: WEAPON.PISTOL, hammer: WEAPON.HAMMER, last: WEAPON.PISTOL,
   });
 });
 
@@ -564,4 +564,39 @@ test('a USE hold waits until the player has landed, then presses fresh', () => {
   assert.ok(!pressed(o.apply(cmd(), self), BTN.USE), 'no press while dropping');
   self.dropping = false;
   assert.ok(pressed(o.apply(cmd(), self), BTN.USE));
+});
+
+test('duration fire gives burst guns fresh presses and spends multiple bursts', () => {
+  const overlay = new ActionOverlay();
+  const state = player(WEAPON.FREYR);
+  spawnState(state, 0, 0, 0, 0, WEAPON.FREYR);
+  Object.assign(state, { dropping: false, onGround: true, deploy: 0 });
+  const floor = new MapBuilder();
+  floor.add(-4000, -32, -4000, 4000, 0, 4000, 'ground');
+  const world = new CollisionWorld({ ...getMaps()[0], boxes: floor.boxes });
+  const startMag = state.mag[WEAPON.FREYR];
+  overlay.requestFire(500);
+  let shots = 0;
+  let previous = false;
+  for (let seq = 1; seq <= 31; seq++) {
+    const c = overlay.apply(cmd(0, seq), state);
+    const attack = pressed(c, BTN.ATTACK);
+    assert.ok(!(attack && previous));
+    if (seq === 31) assert.equal(attack, false);
+    const shot = applyCmd(world, state, c, 1, NO_JAMS);
+    if (shot) {
+      shots++;
+      assert.equal(shot.dirs.length, 9);
+    }
+    previous = attack;
+  }
+  assert.equal(shots, 2);
+  assert.equal(state.mag[WEAPON.FREYR], startMag - 6);
+});
+
+test('a held scope level is clamped to the new scope top level and kept on a gun with no scope', () => {
+  assert.equal(actions.scopeRequestOn(2, WEAPON.VIDAR), 1);
+  assert.equal(actions.scopeRequestOn(2, WEAPON.ULLR), 2);
+  assert.equal(actions.scopeRequestOn(1, WEAPON.PISTOL), 1);
+  assert.equal(actions.scopeRequestOn(null, WEAPON.ULLR), null);
 });

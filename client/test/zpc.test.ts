@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { effectiveBalance, quoteFactor, BUY_MENU_WEAPONS, WEAPON, weaponDef, type BuyRefusal } from '@calindra-strike/shared';
-import { buyHint, buyChoiceAt, buyNavKey, rebuyRefusal, spendableZpc, buyMenuKey, buyRows, formatZpc, quoteTrend, refusalText, sparkPoints, BUY_FLIP_CODE, type BuyCursor } from '../src/game/zpc.ts';
+import { numberedMenuItem, WEAPON_MENU_DIGITS } from '../src/game/weapon-menu.ts';
+import { BUY_WEAPONS, buyMenuPage, groupedBuyKey, buyHint, buyChoiceAt, buyNavKey, rebuyRefusal, spendableZpc, buyMenuKey, buyRows, formatZpc, quoteTrend, refusalText, sparkPoints, BUY_FLIP_CODE, type BuyCursor } from '../src/game/zpc.ts';
+
+const original = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG];
 
 test('each weapon row has stats, two prices and two shortcut badges', () => {
-  const rows = buyRows(16_000);
-  assert.deepEqual(rows.map((row) => row.weapon), BUY_MENU_WEAPONS);
+  const rows = buyRows(16_000, null, original);
+  assert.deepEqual(rows.map((row) => row.weapon), original);
   assert.deepEqual(rows.map((row) => row.offers.map((offer) => offer.key)), [[1, 6], [2, 7], [3, 8], [4, 9], [5, 0]]);
   assert.deepEqual(rows.map((row) => row.offers.map((offer) => offer.price)), [
     [2700, 5400], [1500, 3000], [1700, 3400], [4750, 9500], [5750, 11500],
@@ -15,18 +18,18 @@ test('each weapon row has stats, two prices and two shortcut badges', () => {
 });
 
 test('each offer shows its own shortfall and equipped status', () => {
-  const rows = buyRows(1700, { weapon: WEAPON.SHOTGUN, gold: true });
+  const rows = buyRows(1700, { weapon: WEAPON.SHOTGUN, gold: true }, original);
   assert.deepEqual(rows.map((row) => row.offers.map((offer) => offer.missing)), [[1000, 3700], [0, 1300], [0, 1700], [3050, 7800], [4050, 9800]]);
   const equipped = rows.flatMap((row) => row.offers.filter((offer) => offer.equipped).map((offer) => [row.weapon, offer.gold]));
   assert.deepEqual(equipped, [[WEAPON.SHOTGUN, true]]);
-  assert.equal(buyRows(11500).at(-1)?.offers[1].missing, 0);
+  assert.equal(buyRows(11500, null, original).at(-1)?.offers[1].missing, 0);
 });
 
 test('Digit and Numpad shortcuts pick every variant, including 0 for the gold LMG', () => {
   for (const prefix of ['Digit', 'Numpad']) {
-    for (const [index, weapon] of BUY_MENU_WEAPONS.entries()) {
-      assert.deepEqual(buyMenuKey(prefix + (index + 1)), { weapon, gold: false });
-      assert.deepEqual(buyMenuKey(prefix + ((index + 6) % 10)), { weapon, gold: true });
+    for (const [index, weapon] of original.entries()) {
+      assert.deepEqual(buyMenuKey(prefix + (index + 1), original), { weapon, gold: false });
+      assert.deepEqual(buyMenuKey(prefix + ((index + 6) % 10), original), { weapon, gold: true });
     }
   }
   assert.equal(buyMenuKey('KeyM'), null);
@@ -83,8 +86,8 @@ test('buy rows use the live spendable balance for the shortfall', () => {
   assert.equal(up, effectiveBalance(1500, quoteFactor(above, step)));
   assert.ok(down !== null && down < 1500);
   assert.ok(up !== null && up > 1500);
-  assert.equal(buyRows(down)[1].offers[0].missing, 1500 - down);
-  assert.equal(buyRows(up)[1].offers[0].missing, 0);
+  assert.equal(buyRows(down, null, original)[1].offers[0].missing, 1500 - down);
+  assert.equal(buyRows(up, null, original)[1].offers[0].missing, 0);
 });
 
 test('the hint uses the current bindings, rounds up until the deadline and names the rebuy key', () => {
@@ -111,10 +114,10 @@ test('G flips the cursor between the standard and the golden offer, and keeps th
 });
 
 test('Enter buys the offer under the cursor, and falls back to standard where a weapon has no golden price', () => {
-  assert.deepEqual(buyNavKey('Enter', { row: 3, gold: true }), { kind: 'buy', choice: { weapon: WEAPON.SNIPER, gold: true } });
-  assert.deepEqual(buyNavKey('NumpadEnter', { row: 1, gold: false }), { kind: 'buy', choice: { weapon: WEAPON.SMG, gold: false } });
+  assert.deepEqual(buyNavKey('Enter', { row: 3, gold: true }, original), { kind: 'buy', choice: { weapon: WEAPON.SNIPER, gold: true } });
+  assert.deepEqual(buyNavKey('NumpadEnter', { row: 1, gold: false }, original), { kind: 'buy', choice: { weapon: WEAPON.SMG, gold: false } });
   assert.deepEqual(buyNavKey('Enter', { row: 0, gold: true }, [WEAPON.HAMMER]), { kind: 'buy', choice: { weapon: WEAPON.HAMMER, gold: false } });
-  assert.equal(buyChoiceAt({ row: 9, gold: false }), null);
+  assert.equal(buyChoiceAt({ row: original.length, gold: false }, original), null);
 });
 
 test('other keys are not the menu, so M, Esc and the digits keep their own jobs', () => {
@@ -130,4 +133,75 @@ test('the rebuy checks run in the server order and the first refusal is the reas
   assert.equal(rebuyRefusal({ ...open, price: null }), 'not-for-sale');
   assert.equal(rebuyRefusal({ ...open, balance: 1499 }), 'broke');
   assert.equal(refusalText(rebuyRefusal({ ...open, balance: 0 })!), 'ZPC insuficiente');
+});
+
+test('twenty buyable weapons use categories, and gold follows the cursor within each category', () => {
+  const choices = Array.from({ length: 20 }, (_, id) => ({
+    id, category: id < 11 ? 'rifle' as const : id < 16 ? 'smg' as const : 'pistol' as const,
+  }));
+  assert.equal(buyMenuPage(choices.slice(0, 5), null).kind, 'flat');
+  const menu = buyMenuPage(choices, null);
+  assert.equal(menu.kind, 'categories');
+  assert.deepEqual([...menu.categories], ['pistol', 'smg', 'rifle']);
+  const reached: number[] = [];
+  for (const [index, category] of menu.categories.entries()) {
+    assert.equal(numberedMenuItem(`Numpad${index + 1}`, menu.categories), category);
+    const page = buyMenuPage(choices, category);
+    assert.equal(page.kind, 'weapons');
+    page.weapons.forEach(({ id }, row) => {
+      const digit = row % 9 + 1;
+      assert.deepEqual(groupedBuyKey(`Digit${digit}`, page.weapons, { row, gold: false }), { weapon: id, gold: false });
+      assert.deepEqual(groupedBuyKey(`Numpad${digit}`, page.weapons, { row, gold: true }), { weapon: id, gold: true });
+      reached.push(id);
+    });
+    assert.equal(groupedBuyKey('Digit0', page.weapons, { row: 0, gold: false }), null);
+  }
+  assert.deepEqual(reached.toSorted((a, b) => a - b), choices.map(({ id }) => id));
+});
+
+test('the live pistol page lists standard offers in table order', () => {
+  const page = buyMenuPage(BUY_WEAPONS, 'pistol');
+  assert.equal(page.kind, 'weapons');
+  const pistols = page.weapons.map(({ id }) => id);
+  assert.deepEqual(pistols, [WEAPON.SKULD, WEAPON.SINDRI, WEAPON.GUNGNIR, WEAPON.HUGINN, WEAPON.CORVOS]);
+  const rows = buyRows(800, { weapon: WEAPON.SKULD, gold: false }, pistols, true);
+  assert.deepEqual(rows.map(({ offers }) => offers.map(({ key, gold, equipped }) => [key, gold, equipped])), [
+    [[1, false, true]], [[2, false, false]], [[3, false, false]], [[4, false, false]], [[5, false, false]],
+  ]);
+});
+
+test('a flat menu with fewer offers ignores unassigned digits', () => {
+  const weapons = [WEAPON.RIFLE, WEAPON.SMG];
+  assert.deepEqual(buyMenuKey('Digit4', weapons), { weapon: WEAPON.SMG, gold: true });
+  assert.equal(buyMenuKey('Numpad5', weapons), null);
+  assert.equal(buyMenuKey('Digit0', weapons), null);
+});
+
+test('the live SMG buy page offers all five weapons in table order', () => {
+  const page = buyMenuPage(BUY_WEAPONS, 'smg');
+  assert.equal(page.kind, 'weapons');
+  assert.deepEqual(page.weapons.map(({ id }) => id), [WEAPON.SMG, WEAPON.LOKI, WEAPON.HEL, WEAPON.VALQUIRIA, WEAPON.SKADI]);
+  page.weapons.forEach(({ id }, row) => {
+    assert.deepEqual(groupedBuyKey(`Digit${row + 1}`, page.weapons, { row, gold: false }), { weapon: id, gold: false });
+    assert.deepEqual(groupedBuyKey(`Numpad${row + 1}`, page.weapons, { row, gold: true }), { weapon: id, gold: true });
+  });
+});
+
+test('the live grouped buy menu reaches every rifle and sniper in order', () => {
+  const menu = buyMenuPage(BUY_WEAPONS, null);
+  assert.equal(menu.kind, 'categories');
+  assert.ok(menu.categories.includes('rifle'));
+  assert.ok(menu.categories.includes('sniper'));
+  const rifles = [WEAPON.RIFLE, WEAPON.BERSERKER, WEAPON.HEIMDALL, WEAPON.TYR, WEAPON.FREYR, WEAPON.VIDAR, WEAPON.ODIN];
+  const snipers = [WEAPON.SNIPER, WEAPON.ULLR, WEAPON.FENRIR, WEAPON.SURTR];
+  for (const category of ['rifle', 'sniper'] as const) {
+    const page = buyMenuPage(BUY_WEAPONS, category);
+    assert.equal(page.kind, 'weapons');
+    assert.deepEqual(page.weapons.map(({ id }) => id), category === 'rifle' ? rifles : snipers);
+    page.weapons.forEach(({ id }, row) => {
+      const digit = row % WEAPON_MENU_DIGITS + 1;
+      assert.deepEqual(groupedBuyKey(`Digit${digit}`, page.weapons, { row, gold: false }), { weapon: id, gold: false });
+      assert.deepEqual(groupedBuyKey(`Numpad${digit}`, page.weapons, { row, gold: true }), { weapon: id, gold: true });
+    });
+  }
 });

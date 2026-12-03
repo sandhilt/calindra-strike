@@ -1,10 +1,12 @@
-import { STANCE, type Stance, TICK_MS, WEAPON, type WeaponId, reloadCursor, weaponDef } from '@calindra-strike/shared';
+import { STANCE, type Stance, TICK_MS, type WeaponId, reloadCursor, reloadTotalTicks, weaponDef } from '@calindra-strike/shared';
 import * as THREE from 'three';
+import { LONG_GUN } from './weapon-render-spec.ts';
 import { smoothBlend, stepBlend } from './movement-pose.ts';
 import { aimOffset, bobKeep } from './ads-view.ts';
 import { DrumView, type DrumRounds } from './drum-view.ts';
 import { RESTING_RELOAD_POSE, SHELL_PICKUP_OFFSET, type ReloadPose, boltCyclePose, reloadPose } from './reload-anim.ts';
-import { buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
+import { buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponPart, type WeaponSkin } from './weapons3d.ts';
+import { firingPistol, secondPistolReloadTick, type PistolHand } from './dual-pistols.ts';
 import { disposeMeshes } from './dispose-meshes.ts';
 import { QUALITY, type Quality } from './quality.ts';
 import { type GunPlacement, placementFor } from './weapon-placement.ts';
@@ -24,28 +26,12 @@ const MAG_FALL_UNITS = 12;
 const RELOAD_ROLL = 0.5;
 const RELOAD_PITCH = 0.12;
 const SHELL_PICKUP = new THREE.Vector3(...SHELL_PICKUP_OFFSET);
-/** Viewmodel units of rise at full tilt to keep the loading port in frame. */
-const SHOTGUN_RELOAD_RISE_UNITS = 7;
 /** Viewmodel units the gun lowers at full dip, and kick when a magazine or shell seats. */
 const RELOAD_DIP_UNITS = 6;
 const SEAT_KICK_UNITS = 1.2;
 /** Where the spent AWP cartridge goes in weapon units: out to the right of the port, over a short arc, then down. */
 const CASING_THROW = { rightUnits: 7, riseUnits: 6, fallUnits: 11, backUnits: 3, spinRad: 9 } as const;
 const PISTOL_KICK = { riseUnits: 0.85, backUnits: 3.6, pitchRad: 0.26 };
-/** Guns reloaded at a cover and a belt need less roll and dip than a magazine gun, or the action leaves the frame. */
-const RELOAD_FRAMING: Partial<Record<WeaponId, { roll: number; dip: number }>> = {
-  [WEAPON.LMG]: { roll: 0.7, dip: 0.35 },
-};
-const EXCHANGE_FRAMING = {
-  [WEAPON.PISTOL]: { left: 2.2, up: 3.5, yaw: 0.95, roll: -0.2 },
-  [WEAPON.RIFLE]: { left: 0.5, up: 3, yaw: 0.5, roll: 0.3 },
-  [WEAPON.SNIPER]: { left: 0.5, up: 3, yaw: 0.5, roll: 0.3 },
-};
-const MAGAZINE_GRIP = {
-  [WEAPON.PISTOL]: new THREE.Vector3(1.25, -3.9, 2.2),
-  [WEAPON.RIFLE]: new THREE.Vector3(-0.4, -7.2, -0.9),
-  [WEAPON.SNIPER]: new THREE.Vector3(-1.2, -4.3, 1),
-};
 const FULL_RELOAD_FRAMING = { roll: 1, dip: 1 } as const;
 /** Where the shooting hand's glove sits on the grip, in weapon units. */
 const GRIP_HAND = new THREE.Vector3(0.2, -2, 0.6);
@@ -53,6 +39,31 @@ const GRIP_HAND = new THREE.Vector3(0.2, -2, 0.6);
 const BOLT_PRESENT = { leftUnits: 3.5, upUnits: 3 } as const;
 /** The right shoulder, in hammer units from the fist, out along the forearm: the hammer arm swings about it. */
 const HAMMER_SHOULDER = new THREE.Vector3(2.2, -4.3, 5).setLength(36);
+
+function magazineAnimation(part: WeaponPart) {
+  const magazine = part.rig.magazine;
+  if (!magazine) return null;
+  const spare = magazine.clone();
+  spare.visible = false;
+  part.group.add(spare);
+  return { magazine, spare, rest: magazine.position.clone(), pitch: magazine.rotation.x, down: part.rig.magDown };
+}
+
+function poseMagazine(animation: ReturnType<typeof magazineAnimation>, pose: ReloadPose, dropRoll: number): void {
+  if (!animation) return;
+  const { magazine, spare, rest, pitch, down } = animation;
+  magazine.visible = !pose.magGone;
+  magazine.position.copy(rest).addScaledVector(down, pose.magDrop * MAG_FALL_UNITS);
+  magazine.rotation.x = pitch + pose.magPitch;
+  magazine.rotation.z = pose.magDrop * dropRoll;
+  spare.visible = pose.spareVisible;
+  spare.rotation.x = pitch + pose.sparePitch;
+  spare.position.copy(rest).addScaledVector(down, pose.spareLift * MAG_FALL_UNITS);
+}
+
+function pistolAnimation(part: WeaponPart) {
+  return { ...part, rest: part.group.position.clone(), magazine: magazineAnimation(part), shotSeconds: Infinity };
+}
 
 export function flashTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -121,14 +132,15 @@ export class ViewModel {
   private readonly kickGroup = new THREE.Group();
   private side: 1 | -1 = 1;
   private model: WeaponModel | null = null;
-  private spareMagazine: THREE.Object3D | null = null;
+  private magazine: ReturnType<typeof magazineAnimation> = null;
+  private pistols: readonly [ReturnType<typeof pistolAnimation>, ReturnType<typeof pistolAnimation>] | null = null;
+  private pistolShots = 0;
+  private lastPistol: PistolHand = 0;
   private leftHand: THREE.Group | null = null;
   /** The hammer's left hand: it hangs in the view on its own, so the swing of the right arm never drags it along. */
   private looseHand: THREE.Group | null = null;
   private rightHand: THREE.Group | null = null;
   private readonly handRest = new THREE.Vector3();
-  private readonly magRest = new THREE.Vector3();
-  private magRestPitch = 0;
   private readonly supportTarget = new THREE.Vector3();
   private readonly shellRest = new THREE.Vector3();
   private readonly casingRest = new THREE.Vector3();
@@ -201,7 +213,7 @@ export class ViewModel {
   private readonly armTurn = new THREE.Quaternion();
   private readonly armEuler = new THREE.Euler();
   private readonly belt: BeltFlow = { feed: 0, speed: 0, burst: 0 };
-  private placementNow: GunPlacement = placementFor(WEAPON.RIFLE);
+  private placementNow: GunPlacement = LONG_GUN;
   /** Where the gun goes at full aim (view units); recomputed when the weapon, its placement or the handedness changes. */
   private aimShift: readonly [number, number, number] = [0, 0, 0];
   private beltLinks: number;
@@ -249,7 +261,7 @@ export class ViewModel {
     const links = QUALITY[quality].fx.beltLinks;
     if (links === this.beltLinks) return;
     this.beltLinks = links;
-    if (this.weaponId === WEAPON.LMG) this.weaponId = -1;
+    if (this.model?.family === 'lmg') this.weaponId = -1;
   }
 
   /** Lights the gun like the world. `hemiScale` is the world's sky light relative to full day, and Colors are copied, so this can run every frame. */
@@ -263,7 +275,9 @@ export class ViewModel {
   }
 
   /** Adds the hands to the weapon; returns the supporting hand when it can move on its own. */
-  private arms(g: THREE.Group, id: WeaponId): THREE.Group | null {
+  private arms(model: WeaponModel, part: WeaponPart = model): THREE.Group | null {
+    const { family } = model;
+    const { group: g, rig } = part;
     const glove = new THREE.MeshStandardMaterial({ color: '#1c1c1b', roughness: 0.9 });
     const geo = new THREE.BoxGeometry(1, 1, 1);
     let into: THREE.Group = g;
@@ -276,7 +290,7 @@ export class ViewModel {
     };
     this.rightHand = null;
     this.hammerWrist = null;
-    if (id === WEAPON.HAMMER) {
+    if (family === 'melee') {
       const wrist = new THREE.Group();
       wrist.add(...g.children);
       g.add(wrist);
@@ -296,23 +310,24 @@ export class ViewModel {
     add(4.4, 4.4, 17, this.sleeve, 2.6, -7, 7.5, 0.3, 0.62);
     this.rightHand = shooting;
     into = g;
-    if (id === WEAPON.PISTOL) {
+    if (model.pistols) return null;
+    if (family === 'pistol') {
       const support = new THREE.Group();
       g.add(support);
       into = support;
-      this.handRest.set(-2.2, -2.6, 0.4);
+      this.handRest.copy(rig.supportGrip);
       add(4, 4, 4, glove, this.handRest.x, this.handRest.y, this.handRest.z);
       add(4.2, 4.2, 17, this.sleeve, -4.8, -7.4, 7.2, -0.32, 0.6);
       return support;
     }
     // left hand under the handguard; forearm goes down-left and back toward the camera
-    const z = id === WEAPON.SMG ? -9 : id === WEAPON.SHOTGUN ? -17 : -16;
+    const { x, y, z } = rig.supportGrip;
     const support = new THREE.Group();
     g.add(support);
     into = support;
-    add(4, 3.6, 4.6, glove, -0.4, -1.4, z);
+    add(4, 3.6, 4.6, glove, x, y, z);
     add(4.2, 4.2, 19, this.sleeve, -3.6, -8.2, z + 6.4, -0.3, 0.84);
-    this.handRest.set(-0.4, -1.4, z);
+    this.handRest.copy(rig.supportGrip);
     return support;
   }
 
@@ -338,6 +353,8 @@ export class ViewModel {
   setWeapon(id: WeaponId, skin: WeaponSkin = 'standard'): void {
     if (id === this.weaponId && skin === this.weaponSkin) return;
     if (id !== this.weaponId) {
+      this.pistolShots = 0;
+      this.lastPistol = 0;
       this.jamT = 0;
       this.jamStart = -1;
       this.jamRelease = -1;
@@ -350,14 +367,14 @@ export class ViewModel {
     m.group.traverse((o) => {
       o.castShadow = false;
     });
-    this.leftHand = this.arms(m.group, id);
-    this.spareMagazine = null;
-    if (m.rig.magazine) {
-      this.magRest.copy(m.rig.magazine.position);
-      this.magRestPitch = m.rig.magazine.rotation.x;
-      this.spareMagazine = m.rig.magazine.clone();
-      this.spareMagazine.visible = false;
-      m.group.add(this.spareMagazine);
+    if (m.pistols) {
+      const [right, left] = m.pistols;
+      this.arms(m, right);
+      this.arms(m, left);
+      this.pistols = [pistolAnimation(right), pistolAnimation(left)];
+    } else {
+      this.leftHand = this.arms(m);
+      this.magazine = magazineAnimation(m);
     }
     if (m.rig.shell) this.shellRest.copy(m.rig.shell.position);
     if (m.rig.casing) this.casingRest.copy(m.rig.casing.position);
@@ -372,7 +389,7 @@ export class ViewModel {
     this.flashT = 0;
     this.flash.visible = false;
     this.applyPlacement(m.group, placementFor(id));
-    m.muzzle.add(this.flash);
+    m.rig.muzzle.add(this.flash);
     this.kickGroup.add(m.group);
   }
 
@@ -386,7 +403,8 @@ export class ViewModel {
     this.leftHand = null;
     this.rightHand = null;
     this.hammerWrist = null;
-    this.spareMagazine = null;
+    this.magazine = null;
+    this.pistols = null;
     this.weaponId = -1;
   }
 
@@ -405,7 +423,15 @@ export class ViewModel {
 
   private updateAimShift(): void {
     const ads = this.weaponId === -1 ? undefined : weaponDef(this.weaponId).ads;
-    this.aimShift = ads && this.weaponId !== -1 ? aimOffset(this.weaponId, this.placementNow, ads.kind, this.side) : [0, 0, 0];
+    const p = this.placementNow;
+    const offset = this.model?.spec.dual?.leftOffset;
+    if (ads && this.weaponId !== -1) {
+      const [x, y, z] = aimOffset(this.weaponId, p, ads.kind, this.side, this.model?.rig.sightTop);
+      const centre = offset && new THREE.Vector3(...offset).multiplyScalar(p.scale / 2).applyEuler(new THREE.Euler(...p.rotation));
+      this.aimShift = centre ? [x - this.side * centre.x, y - centre.y, z] : [x, y, z];
+    } else {
+      this.aimShift = [0, 0, 0];
+    }
   }
 
   private applyPlacement(group: THREE.Group, p: GunPlacement): void {
@@ -430,7 +456,8 @@ export class ViewModel {
 
   muzzleWorld(out: THREE.Vector3): THREE.Vector3 {
     if (!this.model) return out.set(0, 0, 0);
-    return this.model.muzzle.getWorldPosition(out);
+    const muzzle = this.pistols?.[this.lastPistol].rig.muzzle ?? this.model.rig.muzzle;
+    return muzzle.getWorldPosition(out);
   }
 
   /**
@@ -451,22 +478,37 @@ export class ViewModel {
     return true;
   }
 
-  fire(heavy: boolean): void {
+  fire(heavy: boolean, expected = this.weaponId, pistol?: PistolHand): void {
+    if (expected !== this.weaponId) return;
     this.fireRecovery = SPRINT_FIRE_RECOVERY_SECONDS;
-    if (this.weaponId === WEAPON.HAMMER) {
+    if (this.model?.family === 'melee') {
       this.swing.start(heavy);
       return;
     }
-    if (this.weaponId === WEAPON.SNIPER) this.boltCycle = 0;
-    if (this.weaponId === WEAPON.LMG) this.belt.burst = BELT_BURST_S;
-    if (this.weaponId === WEAPON.MGL) this.drumView.eject();
-    if (this.weaponId === WEAPON.PISTOL) this.pistolShotSeconds = 0;
+    if (this.model?.spec.shotMotion === 'bolt') this.boltCycle = 0;
+    if (this.model?.family === 'lmg') this.belt.burst = BELT_BURST_S;
+    if (this.model?.rig.drum) this.drumView.eject();
+    if (this.pistols) {
+      this.lastPistol = pistol ?? firingPistol(this.pistolShots++);
+      const fired = this.pistols[this.lastPistol];
+      fired.shotSeconds = 0;
+      fired.rig.muzzle.add(this.flash);
+    } else if (this.model?.spec.shotMotion === 'slide') this.pistolShotSeconds = 0;
     else fireKick(this.kick, this.kickFeel);
     this.flashT = 0.045;
     this.flash.visible = true;
     this.flash.material.rotation = Math.random() * Math.PI;
-    const s = this.weaponId === WEAPON.SMG || this.weaponId === WEAPON.PISTOL ? 9 : 14;
+    const s = this.model?.spec.flashSize ?? 14;
     this.flash.scale.set(s, s, 1);
+  }
+
+  /** Casing ejection mirrors with the active pistol and the handedness setting. */
+  ejectionSide(): number {
+    return this.pistols ? (this.secondPistolFired() ? -this.side : this.side) : 1;
+  }
+
+  secondPistolFired(): boolean {
+    return this.pistols !== null && this.lastPistol === 1;
   }
 
   update(p: ViewPose): void {
@@ -498,22 +540,21 @@ export class ViewModel {
     this.swayY = THREE.MathUtils.clamp(this.swayY, -2.5, 2.5);
     // recoil spring
     stepKick(this.kick, this.kickFeel, dt);
-    const kick = this.weaponId === WEAPON.PISTOL ? 0 : kickTotal(this.kick);
+    const kick = this.model?.spec.shotMotion === 'slide' ? 0 : kickTotal(this.kick);
     stepBeltFlow(this.belt, dt);
     // reload / deploy dips
     const reload = this.currentReloadPose(p);
     this.pistolShotSeconds += dt;
     const pistolShot = pistolShotPose(this.pistolShotSeconds);
-    const framing = (this.weaponId === -1 ? undefined : RELOAD_FRAMING[this.weaponId]) ?? FULL_RELOAD_FRAMING;
-    let dip = reload.dip * RELOAD_DIP_UNITS * framing.dip;
-    if (this.weaponId === WEAPON.SHOTGUN) dip -= reload.tilt * SHOTGUN_RELOAD_RISE_UNITS;
+    const framing = this.model?.spec.reloadFraming ?? FULL_RELOAD_FRAMING;
+    const framingReload = this.pistols ? RESTING_RELOAD_POSE : reload;
+    let dip = framingReload.dip * RELOAD_DIP_UNITS * framing.dip;
+    dip -= reload.tilt * (this.model?.spec.reloadRiseUnits ?? 0);
     if (p.deployFrac >= 0) dip = Math.max(dip, (1 - p.deployFrac) * 14);
     const air = stepJumpPose(this.jump, p.onGround, dt);
 
     const present = this.model?.rig.boltGrip ? reload.boltHand : 0;
-    const exchange = this.weaponId === WEAPON.PISTOL || this.weaponId === WEAPON.RIFLE || this.weaponId === WEAPON.SNIPER
-      ? EXCHANGE_FRAMING[this.weaponId]
-      : null;
+    const exchange = this.pistols ? undefined : this.model?.spec.exchangeFraming;
     const toEye = this.aimShift;
     this.stepJam(p.jammed ?? false, dt);
     this.holder.position.set(
@@ -521,7 +562,7 @@ export class ViewModel {
       bobY - dip - 2.8 * sprint - 2 * slide - 2.5 * prone * (1 - aim) - this.swayY + air + present * BOLT_PRESENT.upUnits + reload.tilt * (exchange?.up ?? 0) + toEye[1] * aim - this.jamDroop() * JAM_DROOP_UNITS,
       toEye[2] * aim,
     );
-    const seat = reload.seatKick * SEAT_KICK_UNITS;
+    const seat = this.pistols ? 0 : reload.seatKick * SEAT_KICK_UNITS;
     const rap = jamRapPose(p.jamRap ?? -1);
     const tilt = this.jamTilt();
     this.kickGroup.position.set(
@@ -530,9 +571,9 @@ export class ViewModel {
       kick * 2.4 + pistolShot.recoil * PISTOL_KICK.backUnits + seat + jamCatchBack(this.jamStart),
     );
     this.kickGroup.rotation.set(
-      kick * 0.09 + pistolShot.recoil * PISTOL_KICK.pitchRad + reload.tilt * RELOAD_PITCH - 0.14 * sprint + JAM_TILT_PITCH_RAD * tilt,
+      kick * 0.09 + pistolShot.recoil * PISTOL_KICK.pitchRad + framingReload.tilt * RELOAD_PITCH - 0.14 * sprint + JAM_TILT_PITCH_RAD * tilt,
       0.38 * sprint - this.side * rap.yaw,
-      0.3 * sprint - 0.21 * slide - reload.tilt * (exchange?.roll ?? RELOAD_ROLL * framing.roll) - this.side * rap.roll - JAM_TILT_ROLL_RAD * tilt,
+      0.3 * sprint - 0.21 * slide - framingReload.tilt * (exchange?.roll ?? RELOAD_ROLL * framing.roll) - this.side * rap.roll - JAM_TILT_ROLL_RAD * tilt,
     );
 
     if (this.model) {
@@ -541,12 +582,38 @@ export class ViewModel {
       g.rotation.y += reload.tilt * (exchange?.yaw ?? 0);
       g.position.copy(this.basePos);
       if (this.hammerWrist) this.poseHammerSwing(g, this.hammerWrist, dt);
-      this.applyReloadPose(reload, pistolShot.slide);
+      if (this.pistols) this.posePistols(p, reload, this.model.spec.magazineDropRoll ?? 0.7);
+      else this.applyReloadPose(reload, pistolShot.slide);
     }
 
     if (this.flashT > 0) {
       this.flashT -= dt;
       if (this.flashT <= 0) this.flash.visible = false;
+    }
+  }
+
+  private posePistols(p: ViewPose, reload: ReloadPose, dropRoll: number): void {
+    if (!this.pistols || this.weaponId === -1) return;
+    const timing = weaponDef(this.weaponId).reloadTiming;
+    const reloading = p.reloadElapsed >= 0 && timing?.kind === 'magazine';
+    const second = reloading
+      ? reloadPose(reloadCursor(timing, secondPistolReloadTick(p.reloadElapsed, timing.outTicks + timing.inTicks,
+        reloadTotalTicks(timing, p.reloadShells)), p.reloadShells), this.weaponId, p.reloadShells)
+      : reload;
+
+    for (const [index, pistol] of this.pistols.entries()) {
+      const pose = index === 0 ? reload : second;
+      pistol.shotSeconds = reloading ? Infinity : pistol.shotSeconds + p.dt;
+      const shot = pistolShotPose(pistol.shotSeconds);
+      const seat = pose.seatKick * SEAT_KICK_UNITS;
+      pistol.group.position.copy(pistol.rest);
+      pistol.group.position.y += shot.recoil * PISTOL_KICK.riseUnits - seat * 0.5 - pose.dip * RELOAD_DIP_UNITS / this.placementNow.scale;
+      pistol.group.position.z += shot.recoil * PISTOL_KICK.backUnits + seat;
+      pistol.group.rotation.x = shot.recoil * PISTOL_KICK.pitchRad + pose.tilt * RELOAD_PITCH;
+      pistol.group.rotation.z = (index === 0 ? -1 : 1) * pose.tilt * RELOAD_ROLL;
+      poseMagazine(pistol.magazine, pose, dropRoll);
+      const locked = !reloading && p.rounds?.mag === 0;
+      pistol.rig.bolt?.position.copy(pistol.rig.boltPull).multiplyScalar(locked ? 1 : Math.max(pose.boltPull, shot.slide));
     }
   }
 
@@ -570,11 +637,11 @@ export class ViewModel {
     return this.boltCyclePose(p.dt);
   }
 
-  /** CS 1.6 AWP: after each shot the bolt is worked on screen for as long as the gun cannot fire again. */
+  /** Work the bolt on screen during the weapon’s firing cooldown. */
   private boltCyclePose(dt: number): ReloadPose {
-    if (this.boltCycle < 0) return RESTING_RELOAD_POSE;
+    if (this.boltCycle < 0 || this.weaponId === -1) return RESTING_RELOAD_POSE;
     this.boltCycle += dt;
-    const pose = boltCyclePose(this.boltCycle / (weaponDef(WEAPON.SNIPER).fireTicks * TICK_MS / 1000));
+    const pose = boltCyclePose(this.boltCycle / (weaponDef(this.weaponId).fireTicks * TICK_MS / 1000));
     if (!pose) this.boltCycle = -1;
     return pose ?? RESTING_RELOAD_POSE;
   }
@@ -596,17 +663,8 @@ export class ViewModel {
   private applyReloadPose(pose: ReloadPose, shotSlide: number): void {
     const rig = this.model?.rig;
     if (!rig) return;
-    if (rig.magazine) {
-      rig.magazine.visible = !pose.magGone;
-      rig.magazine.position.copy(this.magRest).addScaledVector(rig.magDown, pose.magDrop * MAG_FALL_UNITS);
-      rig.magazine.rotation.x = this.magRestPitch + pose.magPitch;
-      rig.magazine.rotation.z = this.weaponId === WEAPON.RIFLE ? 0 : pose.magDrop * 0.7;
-    }
-    if (rig.magazine && this.spareMagazine) {
-      this.spareMagazine.visible = pose.spareVisible;
-      this.spareMagazine.rotation.x = this.magRestPitch + pose.sparePitch;
-      this.spareMagazine.position.copy(this.magRest).addScaledVector(rig.magDown, pose.spareLift * MAG_FALL_UNITS);
-    }
+    poseMagazine(this.magazine, pose, this.model?.spec.magazineDropRoll ?? 0.7);
+    const spareMagazine = this.magazine?.spare;
     if (rig.bolt) {
       rig.bolt.position.copy(rig.boltPull).multiplyScalar(Math.max(pose.boltPull, shotSlide));
       rig.bolt.position.y += rig.boltLift * pose.boltLift;
@@ -621,16 +679,15 @@ export class ViewModel {
       rig.shell.visible = pose.shellVisible;
       rig.shell.position.copy(this.shellRest).addScaledVector(SHELL_PICKUP, pose.shellLift);
     }
-    const magazine = pose.spareVisible ? this.spareMagazine : rig.magazine;
-    if (this.leftHand && magazine && rig.supportBoltGrip && rig.bolt &&
-        (this.weaponId === WEAPON.PISTOL || this.weaponId === WEAPON.RIFLE)) {
-      this.supportTarget.copy(MAGAZINE_GRIP[this.weaponId]).applyQuaternion(magazine.quaternion).add(magazine.position);
+    const magazine = pose.spareVisible ? spareMagazine : rig.magazine;
+    if (this.leftHand && magazine && rig.magazineGrip && rig.supportBoltGrip && rig.bolt) {
+      this.supportTarget.copy(rig.magazineGrip).applyQuaternion(magazine.quaternion).add(magazine.position);
       this.leftHand.position.copy(rig.supportBoltGrip).add(rig.bolt.position);
       this.supportTarget.lerp(this.leftHand.position, pose.supportBolt);
       this.leftHand.position.copy(this.supportTarget).sub(this.handRest).multiplyScalar(pose.hand);
-    } else if (this.leftHand && this.weaponId === WEAPON.SNIPER && this.spareMagazine?.visible) {
-      const spare = this.spareMagazine;
-      this.leftHand.position.copy(MAGAZINE_GRIP[WEAPON.SNIPER]).applyQuaternion(spare.quaternion)
+    } else if (this.leftHand && rig.magazineGrip && rig.boltGrip && spareMagazine?.visible) {
+      const spare = spareMagazine;
+      this.leftHand.position.copy(rig.magazineGrip).applyQuaternion(spare.quaternion)
         .add(spare.position).sub(this.handRest).multiplyScalar(pose.hand);
     } else {
       this.leftHand?.position.copy(rig.handTarget).sub(this.handRest).multiplyScalar(pose.hand);

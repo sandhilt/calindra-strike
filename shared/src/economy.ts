@@ -1,6 +1,6 @@
 import { GOLD_PRICE_MULT, ZPC_BALANCE_CAP, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, ZPC_QUOTE_SEED, ZPC_QUOTE_STEP_MS, ZPC_QUOTE_SWING, ZPC_ROUND_LOSS_REWARD, ZPC_ROUND_WIN_REWARD, ZPC_TEAMKILL_PENALTY } from './constants.ts';
 import { clamp, hashSeed } from './math.ts';
-import { WEAPON, WEAPONS, isWeaponId, weaponDef, type WeaponId } from './weapons.ts';
+import { WEAPON, WEAPONS, isWeaponId, weaponDef, weaponSlot, type WeaponId } from './weapons.ts';
 import type { MatchPhase } from './protocol.ts';
 
 export function isBuyableWeapon(v: unknown): v is WeaponId {
@@ -8,7 +8,9 @@ export function isBuyableWeapon(v: unknown): v is WeaponId {
 }
 
 export function priceOf(weapon: WeaponId, gold: boolean): number | null {
-  const price = weaponDef(weapon).price;
+  const def = weaponDef(weapon);
+  if (gold && weaponSlot(def) !== 1) return null;
+  const price = def.price;
   return price === null ? null : price * (gold ? GOLD_PRICE_MULT : 1);
 }
 

@@ -2,6 +2,7 @@ import { scene } from './scene.ts';
 import { NO_ACTIONS, weaponSlots, type ActionEcho } from './actions.ts';
 import type { LastSeen } from './perception.ts';
 import {
+  BUY_MENU_WEAPONS,
   carrapetaEnemies,
   holdDeadlineMs,
   magCapacity,
@@ -101,7 +102,7 @@ export interface ChatLine {
 }
 /** A sound the server told us about, kept where it happened; its distance and loudness are worked out when the agent reads it. */
 export type ViewSound =
-  | { kind: 'shot'; pos: number[]; ref: number; weapon: string; by?: string; own: boolean }
+  | { kind: 'shot'; pos: number[]; ref: number; gain: number; weapon: string; by?: string; own: boolean }
   | { kind: 'impact'; pos: number[]; ref: number; material: Mat; surface: Surface; by?: string }
   | { kind: 'hurt'; pos: number[]; ref: number };
 export interface ViewSpray {
@@ -264,12 +265,16 @@ function heardSounds(sounds: readonly ViewSound[], relative: Relative, listening
   return sounds
     .flatMap((sound) => {
       const { pos, ref, ...detail } = sound;
+      const gain = detail.kind === 'shot' ? detail.gain : 1;
       const { distance, bearingDeg } = relative({ x: pos[0], z: pos[2] });
       if (distance === null) return [];
-      const intensity = heardIntensity(distance, ref);
+      const intensity = heardIntensity(distance, ref, gain);
       if (intensity < AUDIBLE_INTENSITY) return [];
       const loudness = intensity >= LOUD ? 'loud' : intensity >= MEDIUM ? 'medium' : 'faint';
-      return [{ ...detail, pos, distance, bearingDeg, intensity: Math.round(intensity * 100) / 100, loudness }];
+      const event = detail.kind === 'shot'
+        ? { kind: detail.kind, weapon: detail.weapon, by: detail.by, own: detail.own }
+        : detail;
+      return [{ ...event, pos, distance, bearingDeg, intensity: Math.round(intensity * 100) / 100, loudness }];
     })
     .sort((a, b) => b.intensity - a.intensity)
     .slice(0, MAX_HEARD);
@@ -340,7 +345,8 @@ export function renderView(
       gold: s?.gold ?? false,
       slots: slots ? {
         primary: weaponDef(slots.primary).name,
-        pistol: weaponDef(slots.pistol).name,
+        secondary: weaponDef(slots.secondary).name,
+        pistol: weaponDef(slots.secondary).name,
         hammer: weaponDef(slots.hammer).name,
         last: slots.last === null ? null : weaponDef(slots.last).name,
       } : null,
@@ -406,8 +412,8 @@ export function renderView(
   };
 }
 
-/** The weapons an agent buys by name: the buy menu's five, `BUY_MENU_WEAPONS` in shared (a test keeps them equal). */
-export const BUY_AGENT_WEAPONS = { rifle: WEAPON.RIFLE, smg: WEAPON.SMG, shotgun: WEAPON.SHOTGUN, sniper: WEAPON.SNIPER, lmg: WEAPON.LMG } as const;
+/** The buy menu offers, keyed by the stable names accepted by the buy tool. */
+export const BUY_AGENT_WEAPONS = new Map(BUY_MENU_WEAPONS.map((id) => [weaponDef(id).key, id]));
 
 /** The ZupoCoin wallet, the quote now and the prices, or null in a match without the economy. */
 export function describeEconomy(v: WorldView) {
@@ -427,13 +433,13 @@ export function describeEconomy(v: WorldView) {
     buyWindowSecondsLeft: v.match.phase === 'live' && v.buyUntil !== null
       ? Math.max(0, Math.ceil((v.buyUntil - v.time) / 1000))
       : 0,
-    weapons: Object.entries(BUY_AGENT_WEAPONS).flatMap(([weapon, id]) => {
+    weapons: Array.from(BUY_AGENT_WEAPONS).flatMap(([weapon, id]) => {
       const price = priceOf(id, false);
       const goldPrice = priceOf(id, true);
-      return price === null || goldPrice === null ? [] : [{
+      return price === null ? [] : [{
         weapon, price, goldPrice,
         affordable: balance !== null && balance >= price,
-        goldAffordable: balance !== null && balance >= goldPrice,
+        goldAffordable: goldPrice !== null && balance !== null && balance >= goldPrice,
       }];
     }),
   };

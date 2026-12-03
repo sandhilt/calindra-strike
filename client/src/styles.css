@@ -2083,6 +2083,33 @@ input:focus-visible {
   text-align: left;
 }
 
+.loadout-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 55dvh;
+  overflow: auto;
+}
+
+.weapon-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.weapon-picker select {
+  max-width: 100%;
+  color: var(--text);
+  background: var(--glass-strong);
+  border: 1px solid var(--lime-soft);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.buy-category.cursor {
+  border-color: var(--lime);
+}
+
 .cs-title {
   margin-bottom: 8px;
   padding-bottom: 6px;

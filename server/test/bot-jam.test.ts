@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BTN, CollisionWorld, JAM_RAPS_TO_CLEAR, JAM_RAP_MIN_TICKS, MapBuilder, WEAPON, applyCmd, createPlayerState, getMaps, spawnState, type SimRules } from '@calindra-strike/shared';
+import { BTN, CollisionWorld, JAM_RAPS_TO_CLEAR, JAM_RAP_MIN_TICKS, MapBuilder, WEAPON, NO_JAMS, applyCmd, giveWeapon, weaponDef, createPlayerState, getMaps, spawnState, type SimRules } from '@calindra-strike/shared';
 import { BotBrain, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -44,4 +44,19 @@ test('a jammed bot taps fire once every JAM_RAP_MIN_TICKS and clears the jam wit
   assert.equal(self.state.jam[WEAPON.RIFLE], 0, 'the raps cleared the jam');
   assert.equal(presses.length, JAM_RAPS_TO_CLEAR, 'one tap per rap');
   for (let k = 1; k < presses.length; k++) assert.equal(presses[k] - presses[k - 1], JAM_RAP_MIN_TICKS);
+});
+
+test('a bot empties the Freyr with repeated trigger pulls, including the partial burst', () => {
+  const { brain, self, env } = arena();
+  giveWeapon(self.state, WEAPON.FREYR);
+  const def = weaponDef(WEAPON.FREYR);
+  const rounds: number[] = [];
+  for (let i = 0; i < 600 && self.state.mag[def.id] > 0; i++) {
+    env.tick++;
+    const cmd = brain.think(self, env);
+    const shot = applyCmd(env.world, self.state, cmd, self.id, NO_JAMS);
+    if (shot?.weapon === def.id) rounds.push(shot.dirs.length / 3);
+  }
+  assert.deepEqual(rounds, [3, 3, 3, 3, 3, 3, 3, 3, 1]);
+  assert.equal(self.state.mag[def.id], 0);
 });

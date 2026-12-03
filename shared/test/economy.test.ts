@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { ECONOMY_SPAWN_PRIMARY, PRIMARY_CHOICES, effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_BALANCE_STEP_DEFAULT_MS, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, ZPC_BALANCE_CAP, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
+import { ECONOMY_SPAWN_PRIMARY, PRIMARY_CHOICES, effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_BALANCE_STEP_DEFAULT_MS, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, weaponSlot, ZPC_BALANCE_CAP, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
 
 const open: BuyState = {
   serverOn: true,
@@ -20,19 +20,25 @@ describe('weapon tables', () => {
     assert.equal(killReward(WEAPON.SNIPER, false), 100);
   });
 
-  it('sells only the rifle, SMG, shotgun, AWP and LMG', () => {
-    const sold = WEAPONS.filter((w) => isBuyableWeapon(w.id)).map((w) => w.id);
-    assert.deepEqual(sold, [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG]);
+  it('sells the arsenal while keeping the spawn pistol and special weapons unavailable', () => {
+    assert.equal(priceOf(WEAPON.SKULD, false), 400);
+    assert.equal(priceOf(WEAPON.TEMPESTADE, false), 3000);
     assert.equal(priceOf(WEAPON.RIFLE, false), 2700);
     assert.equal(priceOf(WEAPON.PISTOL, false), null);
     assert.equal(priceOf(WEAPON.MGL, false), null);
     assert.equal(isBuyableWeapon(WEAPON.MGL), false);
-    assert.equal(isBuyableWeapon(9), false);
+    assert.equal(isBuyableWeapon(WEAPONS.length), false);
     assert.equal(isBuyableWeapon('2'), false);
   });
 
   it('lists every buyable weapon once, in the menu order', () => {
-    assert.deepEqual(BUY_MENU_WEAPONS, [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG]);
+    assert.deepEqual(BUY_MENU_WEAPONS, [
+      WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG,
+      WEAPON.SKULD, WEAPON.SINDRI, WEAPON.GUNGNIR, WEAPON.HUGINN, WEAPON.CORVOS, WEAPON.TEMPESTADE,
+      WEAPON.LOKI, WEAPON.HEL, WEAPON.VALQUIRIA, WEAPON.SKADI,
+      WEAPON.BERSERKER, WEAPON.HEIMDALL, WEAPON.TYR, WEAPON.FREYR, WEAPON.VIDAR, WEAPON.ODIN,
+      WEAPON.ULLR, WEAPON.FENRIR, WEAPON.SURTR,
+    ]);
     assert.ok(BUY_MENU_WEAPONS.every((w) => isBuyableWeapon(w)));
     assert.equal(new Set(BUY_MENU_WEAPONS).size, BUY_MENU_WEAPONS.length);
   });
@@ -112,11 +118,12 @@ describe('ZupoCoin quote', () => {
   });
 });
 
-it('prices all gold variants within the default cap and leaves other weapons unavailable', () => {
-  for (const { id } of WEAPONS) {
+it('offers gold variants for buyable primaries within the default cap', () => {
+  for (const def of WEAPONS) {
+    const { id } = def;
     const standard = priceOf(id, false);
     const gold = priceOf(id, true);
-    if (standard === null) {
+    if (standard === null || weaponSlot(def) !== 1) {
       assert.equal(gold, null);
     } else {
       assert.equal(gold, standard * 2);

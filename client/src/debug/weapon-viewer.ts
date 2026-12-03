@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { renderSpec } from '../game/render/weapon-render-spec.ts';
+import { ShotFx } from '../game/render/shot-fx.ts';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PLAYER_COLORS, STANCE, WEAPONS, jams, reloadCursor, weaponDef, type WeaponId } from '@calindra-strike/shared';
 import { QUALITY, QUALITY_OPTIONS, renderPixelRatio, type Quality } from '../game/render/quality.ts';
@@ -6,6 +8,7 @@ import { ViewModel } from '../game/render/viewmodel.ts';
 import { type GunPlacement, formatPlacement, placementFor } from '../game/render/weapon-placement.ts';
 import type { WeaponSkin } from '../game/render/weapons3d.ts';
 import type { Settings } from '../settings.ts';
+import { weaponPicker } from '../ui/weapon-picker.ts';
 import { buttonRow, checkRow, choiceRow, controlsList, group, rangeRow, row } from '../ui/controls.ts';
 import { h } from '../ui/dom.ts';
 import { fullscreenButtonLabel, toggleFullscreen } from '../ui/fullscreen.ts';
@@ -81,6 +84,13 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   const reload: ReloadScrub = { elapsed: -1, playing: false, speed: 1, loop: true };
   const carry = { ticks: 0 };
   let holdFire = false;
+  let emptyPistols = false;
+  const shotFx = new ShotFx();
+  function previewShot(now: number): void {
+    if (emptyPistols) return;
+    const def = weaponDef(weapon);
+    shotFx.play(def, (def.burst ?? 1) * def.pellets * 3, now, () => view.fire(false, def.id));
+  }
   let walking = false;
   let running = false;
   let aiming = request?.aim ?? false;
@@ -93,6 +103,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   const rap = { elapsed: -1 };
 
   const select = (id: WeaponId) => {
+    shotFx.clear();
     weapon = id;
     view.setWeapon(id, skin);
     placement = copyOf(placementFor(id));
@@ -100,6 +111,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     shells = weaponDef(id).mag;
     reload.elapsed = -1;
     reload.playing = false;
+    emptyPistols = false;
     scrub.value = '0';
     jammed = jammed && jams(weaponDef(id));
     rap.elapsed = -1;
@@ -113,7 +125,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   const weaponGroup = () =>
     group(
       'arma',
-      choiceRow('arma', WEAPONS.map((w) => ({ v: w.id, label: w.name })), () => weapon, (v) => select(v), nothing),
+      weaponPicker('arma', WEAPONS, weapon, select),
       choiceRow<WeaponSkin>('pintura', [{ v: 'standard', label: 'padrão' }, { v: 'carrapeta', label: 'carrapeta' }], () => skin, (v) => {
         skin = v;
         view.setWeapon(weapon, skin);
@@ -154,7 +166,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     return group(
       'ações',
       buttonRow(
-        h('button', { class: 'btn btn-primary', type: 'button', text: 'atirar', onclick: () => view.fire(false) }),
+        h('button', { class: 'btn btn-primary', type: 'button', text: 'atirar', onclick: () => previewShot(performance.now()) }),
         h('button', { class: 'btn', type: 'button', text: 'recarregar', disabled: total === 0, onclick: () => startReload(reload) }),
         h('button', { class: 'btn', type: 'button', text: reload.playing ? 'pausar' : 'continuar', onclick: (e: Event) => {
           reload.playing = !reload.playing && reload.elapsed >= 0;
@@ -162,6 +174,9 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
         } }),
       ),
       checkRow('rajada', 'segura o gatilho no ritmo da arma', () => holdFire, (v) => (holdFire = v), nothing),
+      ...(renderSpec(weapon).dual ? [
+        checkRow('sem munição', 'segura as duas corrediças abertas', () => emptyPistols, (v) => (emptyPistols = v), nothing),
+      ] : []),
       row('recarga', scrub, phase),
       choiceRow('velocidade', SPEEDS.map((s) => ({ v: s, label: `${s}×` })), () => reload.speed, (v) => (reload.speed = v), nothing),
       checkRow('repetir', 'recomeça quando termina', () => reload.loop, (v) => (reload.loop = v), nothing),
@@ -203,7 +218,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
         h('button', { class: 'btn', type: 'button', text: 'restaurar', onclick: () => select(weapon) }),
         h('button', { class: 'btn', type: 'button', text: 'copiar para o código', onclick: () => void copy(formatPlacement(placement)) }),
       ),
-      h('small', { class: 'hint', text: 'cole em client/src/game/render/weapon-placement.ts' }),
+      h('small', { class: 'hint', text: 'cole em client/src/game/render/weapon-render-spec.ts' }),
     );
   };
 
@@ -255,6 +270,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   root.replaceChildren(stage);
 
   function enterScenario() {
+    shotFx.clear();
     scopeHost.className = 'scope';
     scenario = createScenarioExplorer(renderer, quality, settings, getScenarioGun, (locked) => {
       panel.hidden = locked;
@@ -336,7 +352,8 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     const total = reloadTotal(def, shells);
     stepReload(reload, dt, total);
     rap.elapsed = stepRap(rap.elapsed, dt);
-    if (holdFire && def.fireTicks > 0) for (let i = autoFireShots(carry, dt, def.fireTicks); i > 0; i--) view.fire(false);
+    shotFx.update(now);
+    if (holdFire && def.fireTicks > 0) for (let i = autoFireShots(carry, dt, def.fireTicks); i > 0; i--) previewShot(now);
     aimT = stepBlend(aimT, previewAim(def, aiming && !running, aimT).aiming, dt, ADS_BLEND_SECONDS);
     const aim = previewAim(def, aiming && !running, aimT);
     scopeHost.className = `scope${aim.overlay === 'none' ? '' : ' on'}`;
@@ -355,13 +372,15 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
       deployFrac: -1,
       aim: aimT,
       hidden: aim.overlay !== 'none',
+      rounds: emptyPistols ? { mag: 0, capacity: def.mag } : undefined,
       jammed: jammed && jams(def),
       jamRap: rap.elapsed,
     });
     if (reload.playing && total > 0) scrub.value = String(Math.round((reload.elapsed / total) * SCRUB_STEPS));
     const cursor = def.reloadTiming && reload.elapsed >= 0 ? reloadCursor(def.reloadTiming, reload.elapsed, shells) : null;
     phase.textContent = cursor ? `${cursor.phase} ${Math.round(cursor.t * 100)}%` : '';
-    readout.textContent = `${def.name}\nposição ${placement.position.map((v) => v.toFixed(1)).join(' ')}\ngiro ${placement.rotation.map(degrees).join(' ')}\nescala ${placement.scale.toFixed(2)}`;
+    const spec = renderSpec(def.id);
+    readout.textContent = `${def.name} · ${spec.dual ? 'duas pistolas' : spec.family}\nposição ${placement.position.map((v) => v.toFixed(1)).join(' ')}\ngiro ${placement.rotation.map(degrees).join(' ')}\nescala ${placement.scale.toFixed(2)}`;
     perf.render(drawWeapon, now, frameMs);
   };
   function drawWeapon() {

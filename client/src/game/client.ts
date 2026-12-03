@@ -70,6 +70,7 @@ import {
   TICK_RATE,
   WEAPON,
   type WeaponDef,
+  type WeaponCategory,
   type WeaponId,
   applyCmd,
   refillReserve,
@@ -101,7 +102,8 @@ import { trainHornAt, trainPose, TRAIN_ENGINE_OFFSET_UNITS, type ToyTrain, type 
 import { NearbyLoops, ambientEmitters, SAME_FLOOR_UNITS } from './nearby-loops.ts';
 import { StationTracks } from './station-tracks.ts';
 import { radioMenuKey, type OpenRadioMenu, type RadioKeyResult } from './radio-menu.ts';
-import { ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, buyHint, spendableZpc, buyMenuKey, buyNavKey, buyRows, rebuyRefusal, refusalText, type BuyChoice, type BuyCursor, type BuyMenuView } from './zpc.ts';
+import { buttonKeepsKey, numberedMenuItem } from './weapon-menu.ts';
+import { ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, buyHint, spendableZpc, BUY_WEAPONS, buyCursorRow, buyMenuKey, buyMenuPage, buyNavKey, buyRows, groupedBuyKey, rebuyRefusal, refusalText, type BuyChoice, type BuyCursor, type BuyMenuView } from './zpc.ts';
 import { RADIO_VOICE, createSpeaker } from './speech.ts';
 import type { StreakSound } from './sound-packs/types.ts';
 import { type Bindings, actionBindingLabel } from './bindings.ts';
@@ -133,6 +135,8 @@ import { Avatar, FESTIVE_SOLDIER_LOOK } from './render/avatar.ts';
 import type { GroundAt } from './render/debris-sim.ts';
 import { Wader } from './wading.ts';
 import { Effects } from './render/effects.ts';
+import { remoteShotOrigin, ShotFx } from './render/shot-fx.ts';
+import { SUPPRESSED_FLASH_SCALE } from './render/fx-tuning.ts';
 import { FPS_HINT_TEXT, FpsHintWatch } from './fps-hint.ts';
 import { LightRt, readGpuFacts } from './render/light-rt.ts';
 import { QUALITY, renderPixelRatio, type Quality } from './render/quality.ts';
@@ -300,6 +304,7 @@ export class ClientGame {
   private readonly effects: Effects;
   private readonly view: ViewModel;
   private readonly podium = new PodiumScene();
+  private readonly shotFx = new ShotFx();
   private readonly muzzleLight = new THREE.PointLight('#ffcf8a', 0, 420, 0);
   private world: WorldView | null = null;
   private nearbyLoops: NearbyLoops | null = null;
@@ -446,7 +451,8 @@ export class ClientGame {
   private buyUntil: number | null = null;
   /** The server's reason for the last purchase it refused, shown in the open menu. */
   private buyNotice = '';
-  /** The keyboard position in the open buy menu. */
+  private buyCategory: WeaponCategory | null = null;
+  /** The keyboard position on the current buy menu page. */
   private buyCursor: BuyCursor = { row: 0, gold: false };
   /** The last offer this player bought in the match, for the rebuy key; null until a purchase. */
   private lastBought: BuyChoice | null = null;
@@ -906,6 +912,7 @@ export class ClientGame {
 
   private loadMap(index: number): void {
     if (index === this.mapIndex) return;
+    this.shotFx.clear();
     this.mapIndex = index;
     this.map = getMap(index);
     this.collision = new CollisionWorld(this.map);
@@ -1291,8 +1298,7 @@ export class ClientGame {
         } else {
           const r = this.remotes.get(e.to);
           if (r?.visible) {
-            const c = r.avatar.corpse();
-            this.effects.corpse(c, r.avatar.root.rotation.y);
+            this.effects.corpse(r.avatar.corpse());
             this.effects.burst(v3.copy(r.avatar.root.position).setY(r.avatar.root.position.y + 40), v.color, 22);
             r.avatar.root.visible = false;
             r.visible = false;
@@ -1570,6 +1576,7 @@ export class ClientGame {
     this.syncLoadoutLock();
     if (info.phase !== 'live' || info.mode !== before.mode || info.map !== before.map) this.elimination = undefined;
     if (info.phase !== before.phase || info.mode !== before.mode || info.map !== before.map) {
+      this.shotFx.clear();
       this.leadHolder = null;
       this.hud.clearEventBanner('lead');
       this.roundWins.clear();
@@ -1656,29 +1663,52 @@ export class ClientGame {
     if (!this.match.economy || this.buyOpen || this.chatOpen || this.menuOpen || this.podiumActive || this.spectator) return;
     this.buyOpen = true;
     this.buyNotice = '';
+    this.buyCategory = null;
     this.buyCursor = { row: 0, gold: false };
     this.setRadioMenu(null);
     document.exitPointerLock();
     this.refreshBuy();
   }
 
-  private onBuyKey(code: string): void {
+  private onBuyKey(code: string): boolean {
     if (code === 'Escape' || this.input.matches('buy', code)) {
       this.closeBuy();
-      return;
+      return true;
     }
-    const digit = buyMenuKey(code);
+    if (code === 'Backspace' && this.buyCategory !== null) {
+      this.showBuyCategory(null);
+      return true;
+    }
+    const page = buyMenuPage(BUY_WEAPONS, this.buyCategory);
+    if (page.kind === 'categories') {
+      const picked = numberedMenuItem(code, page.categories)
+        ?? ((code === 'Enter' || code === 'NumpadEnter') ? page.categories[this.buyCursor.row] : undefined);
+      if (picked) {
+        this.showBuyCategory(picked);
+        return true;
+      }
+      const row = buyCursorRow(code, this.buyCursor.row, page.categories.length);
+      if (row === null) return false;
+      this.buyCursor = { ...this.buyCursor, row };
+      this.refreshBuy();
+      return true;
+    }
+    const weapons = page.weapons.map(({ id }) => id);
+    const digit = page.kind === 'flat'
+      ? buyMenuKey(code, weapons)
+      : groupedBuyKey(code, page.weapons, this.buyCursor);
     if (digit) {
       this.buy(digit.weapon, digit.gold);
-      return;
+      return true;
     }
-    const nav = buyNavKey(code, this.buyCursor);
-    if (!nav) return;
+    const nav = buyNavKey(code, this.buyCursor, weapons);
+    if (!nav) return false;
     if (nav.kind === 'buy') this.buy(nav.choice.weapon, nav.choice.gold);
     else {
-      this.buyCursor = nav.cursor;
+      this.buyCursor = page.kind === 'weapons' && page.category === 'pistol' ? { ...nav.cursor, gold: false } : nav.cursor;
       this.refreshBuy();
     }
+    return true;
   }
 
   /**
@@ -1730,10 +1760,22 @@ export class ClientGame {
     this.ui.showBuy(null);
   }
 
+  showBuyCategory(category: WeaponCategory | null): void {
+    if (!this.buyOpen) return;
+    this.buyCategory = category;
+    this.buyCursor = { row: 0, gold: category !== 'pistol' && this.buyCursor.gold };
+    this.refreshBuy();
+  }
+
   private refreshBuy(now = this.serverNow()): void {
     if (!this.buyOpen) return;
     const balance = spendableZpc(this.wallet, now, this.balanceStepMs());
-    this.ui.showBuy({ balance, quote: zpcQuoteAt(now), rows: buyRows(balance ?? 0, this.alive ? { weapon: this.serverState.primary, gold: this.serverState.gold } : null), notice: this.buyNotice, cursor: this.buyCursor });
+    const page = buyMenuPage(BUY_WEAPONS, this.buyCategory);
+    const equipped = !this.alive ? null : page.kind === 'weapons' && page.category === 'pistol'
+      ? { weapon: this.serverState.secondary, gold: false }
+      : { weapon: this.serverState.primary, gold: this.serverState.gold };
+    const rows = page.kind === 'categories' ? [] : buyRows(balance ?? 0, equipped, page.weapons.map(({ id }) => id), page.kind === 'weapons');
+    this.ui.showBuy({ balance, quote: zpcQuoteAt(now), rows, page, notice: this.buyNotice, cursor: this.buyCursor });
   }
 
   /** The balance window from the match info; an older server sends none, so the default window applies. */
@@ -1784,7 +1826,9 @@ export class ClientGame {
     if (this.chatOpen) return true;
     if (this.watching()) return this.onSpectatorKey(code, down, e);
     if (this.buyOpen) {
-      if (down && !e.repeat) this.onBuyKey(code);
+      // A button reached with Tab keeps Enter and Space for its own click, or "Voltar às categorias" would buy.
+      const onMenuButton = e.target instanceof HTMLButtonElement && e.target.closest('.buy-overlay') !== null;
+      if (down && !e.repeat && !buttonKeepsKey(onMenuButton, code) && this.onBuyKey(code)) e.preventDefault();
       return true;
     }
     if (this.podiumActive && down && /^(Digit|Numpad)[1-3]$/.test(code)) {
@@ -2083,7 +2127,7 @@ export class ClientGame {
     if (!this.viewmodelVisible()) return;
     const muzzle = this.viewmodelPointInWorld(this.view.muzzleWorld(fxPoint), VIEWMODEL_MUZZLE_FX_DISTANCE_UNITS);
     fxDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
-    this.effects.gun.fire(LOCAL_SHOOTER, weapon, muzzle, fxDir, this.me.vx, this.me.vz);
+    this.effects.gun.fire(LOCAL_SHOOTER, weapon, muzzle, fxDir, this.me.vx, this.me.vz, this.view.ejectionSide(), this.view.secondPistolFired());
   }
 
   /** One predicted command, with the same warmup ammo rule as the server so the reserve never mispredicts. */
@@ -2103,19 +2147,25 @@ export class ClientGame {
 
   private onLocalShot(shot: ShotInfo): void {
     const def = weaponDef(shot.weapon);
-    this.view.fire(shot.heavy);
+    const renderT = this.serverNow() - INTERP_DELAY_MS;
+    this.shotFx.play(def, shot.dirs.length, performance.now(), (start, end) => this.playLocalRound(shot, start, end, renderT));
+  }
+
+  private playLocalRound(shot: ShotInfo, start: number, endIndex: number, renderT: number): void {
+    const def = weaponDef(shot.weapon);
+    const inHand = start === 0 || (this.alive && this.me.weapon === shot.weapon);
+    if (inHand) this.view.fire(shot.heavy);
     this.sfx.shot(shot.weapon, null, shot.heavy);
     const melee = weaponSlot(def) === 3;
-    if (!melee) this.muzzleLight.intensity = 3.5;
+    if (!melee && !def.suppressed && inHand) this.muzzleLight.intensity = 3.5;
     // The tracer leaves the muzzle where it is drawn, so an aimed gun in the middle of the screen does not shoot from the hip.
-    const origin = this.viewmodelVisible()
+    const origin = inHand && this.viewmodelVisible()
       ? this.viewmodelPointInWorld(this.view.muzzleWorld(shotMuzzle), VIEWMODEL_MUZZLE_FX_DISTANCE_UNITS)
       : this.gunOrigin(shotMuzzle);
     shotOrigin.set(shot.ox, shot.oy, shot.oz);
-    const renderT = this.serverNow() - INTERP_DELAY_MS;
     const projectile = this.effects.gun.projectile(LOCAL_SHOOTER, shot.weapon);
-    if (!melee) this.localGunFx(shot.weapon);
-    for (let i = 0; i < shot.dirs.length; i += 3) {
+    if (!melee && inHand) this.localGunFx(shot.weapon);
+    for (let i = start; i < endIndex; i += 3) {
       const dx = shot.dirs[i];
       const dy = shot.dirs[i + 1];
       const dz = shot.dirs[i + 2];
@@ -2134,7 +2184,7 @@ export class ClientGame {
         }
       }
       const end = shotEnd.set(shot.ox + dx * dist, shot.oy + dy * dist, shot.oz + dz * dist);
-      if (i / 3 < projectile.pelletsPerShot) {
+      if ((i - start) / 3 < projectile.pelletsPerShot) {
         this.effects.projectile(origin, end, shotOrigin, projectile);
       }
       if (!melee) this.ringPane(shot.ox, shot.oy, shot.oz, dx, dy, dz, dist);
@@ -2149,30 +2199,35 @@ export class ClientGame {
 
   private onRemoteShot(e: Extract<GameEvent, { k: 'shot' }>): void {
     const def = weaponDef(e.w);
+    this.shotFx.play(def, e.e.length, performance.now(), (start, end) => this.playRemoteRound(e, start, end));
+  }
+
+  private playRemoteRound(e: Extract<GameEvent, { k: 'shot' }>, start: number, endIndex: number): void {
+    const def = weaponDef(e.w);
     const [ox, oy, oz] = e.o;
-    this.sfx.shot(e.w as WeaponId, { x: ox, y: oy, z: oz }, e.h === 1);
+    this.sfx.shot(def.id, { x: ox, y: oy, z: oz }, e.h === 1);
     const r = this.remotes.get(e.id);
     if (r) r.firedAt = this.elapsed;
-    if (this.watching() && this.cameraMode === 'first' && e.id === this.followedId) this.view.fire(e.h === 1);
-    if (weaponSlot(def) === 3) {
+    const melee = weaponSlot(def) === 3;
+    const pistol = !melee && r?.visible ? r.avatar.kick(def.id) : undefined;
+    if (this.watching() && this.cameraMode === 'first' && e.id === this.followedId) {
+      this.view.fire(e.h === 1, start > 0 ? def.id : undefined, pistol);
+    }
+    if (melee) {
       if (r?.visible) r.avatar.swingHammer(e.h === 1);
       return;
     }
-    const origin = shotMuzzle.set(ox, oy, oz);
+    const origin = remoteShotOrigin(shotMuzzle.set(ox, oy, oz), e.w, r?.visible ? r.avatar : undefined);
     shotOrigin.set(ox, oy, oz);
-    if (r?.visible) {
-      r.avatar.muzzleWorld(origin);
-      r.avatar.kick();
+    this.effects.muzzleFlash(origin, def.suppressed ? SUPPRESSED_FLASH_SCALE : 1);
+    const projectile = this.effects.gun.projectile(e.id, def.id);
+    if (r?.visible && start + 3 <= endIndex) {
+      fxDir.set(e.e[start] - origin.x, e.e[start + 1] - origin.y, e.e[start + 2] - origin.z).normalize();
+      this.effects.gun.fire(e.id, def.id, origin, fxDir, 0, 0, pistol === 1 ? -1 : 1, pistol === 1);
     }
-    this.effects.muzzleFlash(origin);
-    const projectile = this.effects.gun.projectile(e.id, e.w as WeaponId);
-    if (r?.visible && e.e.length >= 3) {
-      fxDir.set(e.e[0] - origin.x, e.e[1] - origin.y, e.e[2] - origin.z).normalize();
-      this.effects.gun.fire(e.id, e.w as WeaponId, origin, fxDir, 0, 0);
-    }
-    for (let i = 0; i < e.e.length; i += 3) {
+    for (let i = start; i < endIndex; i += 3) {
       const end = shotEnd.set(e.e[i], e.e[i + 1], e.e[i + 2]);
-      if (i / 3 < projectile.pelletsPerShot) {
+      if ((i - start) / 3 < projectile.pelletsPerShot) {
         this.effects.projectile(origin, end, shotOrigin, projectile);
       }
       const dir = v3.copy(end).sub(v3b.set(ox, oy, oz));
@@ -2238,6 +2293,7 @@ export class ClientGame {
     this.lastFrame = now;
     if (dt > 0.25) dt = 0.25;
     this.elapsed += dt;
+    this.shotFx.update(now);
     const breath = this.panting.step(dt, this.me.winded, this.alive && !this.spectator);
     if (breath) this.sfx.breath(breath.breath, breath.loud);
     this.fpsAcc += dt;
@@ -2884,6 +2940,7 @@ export class ClientGame {
 
   dispose(): void {
     this.running = false;
+    this.shotFx.clear();
     this.hideBuy();
     cancelAnimationFrame(this.raf);
     document.removeEventListener('pointerlockchange', this.onLockChange);

@@ -1,6 +1,7 @@
-import { WEAPON, weaponDef, type WeaponId } from '@calindra-strike/shared';
-import { TRACER_EVERY } from './belt-anim.ts';
 import type { Quality } from './quality.ts';
+
+export const BURST_ROUND_GAP_MS = 60;
+export const SUPPRESSED_FLASH_SCALE = 0.45;
 
 /** Same pull the existing sparks and gibs use, so every particle falls alike. */
 export const GRAVITY_UNITS_PER_S2 = 800;
@@ -58,9 +59,8 @@ export const CASING_SIZE_UNITS = { radius: 0.55, length: 2.4 } as const;
 /** How a magazine leaves the gun, in units per second. */
 export const MAGAZINE_DROP = { downSpeedUnitsPerS: 40, driftUnitsPerS: 22 } as const;
 
-/** Where a casing leaves the gun and how fast, in units and units per second. */
+/** Casing ejection velocity in units per second. */
 export const CASING_EJECT = {
-  backFromMuzzleUnits: 10,
   sideSpeedUnitsPerS: 95,
   sideJitterUnitsPerS: 35,
   upSpeedUnitsPerS: 90,
@@ -71,18 +71,6 @@ export const CASING_EJECT = {
 export const CASING_BRASS = { variant: 0, color: '#c9a227' } as const;
 export const CASING_SHELL = { variant: 1, color: '#b3261e' } as const;
 export const MAGAZINE_COLOR = '#474d55';
-
-/** Casing look per weapon, as a variant and a scale on the base model. */
-export const CASING_BY_WEAPON: Readonly<Record<WeaponId, { variant: number; scale: number } | null>> = {
-  [WEAPON.HAMMER]: null,
-  [WEAPON.MGL]: null,
-  [WEAPON.PISTOL]: { variant: CASING_BRASS.variant, scale: 1 },
-  [WEAPON.RIFLE]: { variant: CASING_BRASS.variant, scale: 1.3 },
-  [WEAPON.SMG]: { variant: CASING_BRASS.variant, scale: 1.1 },
-  [WEAPON.SHOTGUN]: { variant: CASING_SHELL.variant, scale: 1.6 },
-  [WEAPON.SNIPER]: { variant: CASING_BRASS.variant, scale: 1.5 },
-  [WEAPON.LMG]: { variant: CASING_BRASS.variant, scale: 1.3 },
-};
 
 export interface SmokeStyle {
   heatDecayPerS: number;
@@ -190,16 +178,6 @@ export const IMPACT_DUST = {
   alpha: 0.3,
 } as const;
 
-export const SMOKE_BY_WEAPON: Readonly<Record<WeaponId, { heatPerShot: number; sizeScale: number } | null>> = {
-  [WEAPON.HAMMER]: null,
-  [WEAPON.MGL]: null,
-  [WEAPON.PISTOL]: { heatPerShot: 0.3, sizeScale: 1 },
-  [WEAPON.RIFLE]: { heatPerShot: 0.22, sizeScale: 1.2 },
-  [WEAPON.SMG]: { heatPerShot: 0.2, sizeScale: 1.1 },
-  [WEAPON.SHOTGUN]: { heatPerShot: 0.45, sizeScale: 1.4 },
-  [WEAPON.SNIPER]: { heatPerShot: 0.5, sizeScale: 1.4 },
-  [WEAPON.LMG]: { heatPerShot: 0.2, sizeScale: 1.3 },
-};
 
 export interface ProjectileStyle {
   headLagUnits: number;
@@ -217,25 +195,27 @@ export const TRACER: ProjectileStyle = {
   headLagUnits: 0, widthScale: 1, color: '#fff3b0', opacity: 0.85,
 };
 
-const BUCKSHOT: ProjectileStyle = {
+export const BUCKSHOT: ProjectileStyle = {
   ...TRACER, lengthUnits: 4, speedUnitsPerS: 8500, minDistanceUnits: 0.1, maxAgeSeconds: 0.052,
   widthScale: 2.2, color: '#ffdc9a', opacity: 0.95,
 };
-const BELT_TRACER: ProjectileStyle = {
+export const BELT_TRACER: ProjectileStyle = {
   ...TRACER, lengthUnits: 150, widthScale: 1.7, color: '#ff983d', opacity: 1,
 };
-const BELT_ROUND: ProjectileStyle = {
+export const BELT_ROUND: ProjectileStyle = {
   ...TRACER, lengthUnits: 34, widthScale: 1.25, color: '#dcc49a', opacity: 0.45,
 };
-const SNIPER_ROUND: ProjectileStyle = {
+export const SNIPER_ROUND: ProjectileStyle = {
   ...TRACER, lengthUnits: 215, speedUnitsPerS: 23500,
   widthScale: 2.1, color: '#fff6d8', opacity: 1,
 };
-const SNIPER_VAPOR: ProjectileStyle = {
+export const SNIPER_VAPOR: ProjectileStyle = {
   ...SNIPER_ROUND, lengthUnits: 640, headLagUnits: SNIPER_ROUND.lengthUnits, widthScale: 4, color: '#c3d9ee', opacity: 0.21,
 };
 
-export const PROJECTILE_STYLES = [TRACER, BUCKSHOT, BELT_TRACER, BELT_ROUND, SNIPER_ROUND, SNIPER_VAPOR];
+export const SUPPRESSED_TRACER: ProjectileStyle = { ...TRACER, opacity: 0.3 };
+
+export const PROJECTILE_STYLES = [TRACER, SUPPRESSED_TRACER, BUCKSHOT, BELT_TRACER, BELT_ROUND, SNIPER_ROUND, SNIPER_VAPOR];
 
 export interface ProjectilePattern {
   pelletsPerShot: number;
@@ -250,25 +230,4 @@ export interface ProjectileRule {
   accent?: { everyNthShot: number; pattern: ProjectilePattern };
 }
 
-const SINGLE_TRACER: ProjectilePattern = { pelletsPerShot: 1, style: TRACER, aim: 'muzzle' };
-
-export const TRACER_RULES: Readonly<Record<WeaponId, ProjectileRule>> = {
-  [WEAPON.HAMMER]: { standard: { ...SINGLE_TRACER, pelletsPerShot: 0 } },
-  [WEAPON.MGL]: { standard: SINGLE_TRACER },
-  [WEAPON.PISTOL]: { standard: SINGLE_TRACER },
-  [WEAPON.RIFLE]: { standard: SINGLE_TRACER },
-  [WEAPON.SMG]: { standard: SINGLE_TRACER },
-  [WEAPON.SHOTGUN]: {
-    standard: { ...SINGLE_TRACER, pelletsPerShot: 3 },
-    high: { pelletsPerShot: weaponDef(WEAPON.SHOTGUN).pellets, style: BUCKSHOT, aim: 'shot' },
-  },
-  [WEAPON.SNIPER]: {
-    standard: SINGLE_TRACER,
-    high: { ...SINGLE_TRACER, style: SNIPER_ROUND, trail: SNIPER_VAPOR },
-  },
-  [WEAPON.LMG]: {
-    standard: SINGLE_TRACER,
-    high: { ...SINGLE_TRACER, style: BELT_ROUND },
-    accent: { everyNthShot: TRACER_EVERY, pattern: { ...SINGLE_TRACER, style: BELT_TRACER } },
-  },
-};
+export const SINGLE_TRACER: ProjectilePattern = { pelletsPerShot: 1, style: TRACER, aim: 'muzzle' };

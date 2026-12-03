@@ -21,6 +21,7 @@ import {
   weatherMix,
   WEATHERS,
   heardIntensity,
+  BOMB_SITE_HEIGHT_UNITS,
   bombPlaces as resolveBombPlaces,
   defuseBases,
   type BombPoint,
@@ -637,7 +638,7 @@ function describeBomb(v: WorldView, world?: CollisionWorld): object | null {
     defuserId: defuser ? actor : null, defuserName: defuser ? name(actor) : null,
     pos: [x, y, z], ...relative(v.self)({ x, z }),
     home: places ? describeBase(places.home) : null,
-    site: places ? describeBase(places.site) : null,
+    site: places ? { ...describeBase(places.site), radiusUnits: places.siteRadius, heightToleranceUnits: BOMB_SITE_HEIGHT_UNITS } : null,
     attackersTeam: attackers, role: team === attackers ? 'attacker' : team === 1 - attackers ? 'defender' : 'spectator',
     blackFriday, fuseSeconds: Math.round(fuseMs(blackFriday) / 1000),
     stand: prop && dimensions ? {

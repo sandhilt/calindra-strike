@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { siteRingGeometry } from '../src/game/render/bomb.ts';
 import { BLACK_FRIDAY_FUSE_MS, DEFUSE_MS, FUSE_MS, PLANT_MS, TEAMS } from '@calindra-strike/shared';
 import { DEFUSE_BANNER_MS, beepIntervalMs, bombView, bombRole, bombStatus, bombMessage, carryNotice, defuseBannerScene, defuseProgress, useRefusal, fuseUrgency, plantProgress, plantSecondsLeft, scoreUnit } from '../src/game/bomb.ts';
 
@@ -142,10 +143,13 @@ test('pressing E explains what is missing instead of failing silently', () => {
   const site = { x: 1000, y: 0, z: 0 };
   const name = (id: number) => 'P' + id;
   const base = { x: 0, y: 0, z: 0, variant: 0, attackers: 0, blackFriday: false, plantByAt: 0 };
-  const attempt = (bomb: Parameters<typeof useRefusal>[0]['bomb'], myTeam: number, me = { x: 0, y: 0, z: 0 }) => useRefusal({ bomb, myId: 1, myTeam, me, site, name });
+  const attempt = (bomb: Parameters<typeof useRefusal>[0]['bomb'], myTeam: number, me = { x: 0, y: 0, z: 0 }) => useRefusal({ bomb, myId: 1, myTeam, me, site, siteRadius: 136, name });
   assert.equal(attempt({ ...base, state: 'home' }, 0), 'encoste no bug para pegá-lo');
   assert.equal(attempt({ ...base, state: 'carried', carrier: 1 }, 0), 'leve o bug até o site (círculo vermelho)');
   assert.equal(attempt({ ...base, state: 'carried', carrier: 1 }, 0, { x: 990, y: 0, z: 0 }), null, 'carrier in the site plants');
+  assert.equal(attempt({ ...base, state: 'carried', carrier: 1 }, 0, { x: 1136, y: 24, z: 0 }), null);
+  assert.equal(attempt({ ...base, state: 'carried', carrier: 1 }, 0, { x: 1137, y: 0, z: 0 }), 'leve o bug até o site (círculo vermelho)');
+  assert.equal(attempt({ ...base, state: 'carried', carrier: 1 }, 0, { x: 1000, y: 25, z: 0 }), 'leve o bug até o site (círculo vermelho)');
   assert.equal(attempt({ ...base, state: 'carried', carrier: 2 }, 0), 'P2 está com o bug');
   assert.equal(attempt({ ...base, state: 'home' }, 1), 'só dá para desarmar depois que o bug for plantado');
   const planted = { ...base, state: 'planted' as const, explodeAt: 0, defuser: -1, defuseDoneAt: 0 };
@@ -179,10 +183,20 @@ test('a dropped bug counts down to the hand-over, cut short by the plant window'
 test('in warmup the same E key plants before the bug is down and defuses after, whatever the team', () => {
   const at = { x: 0, y: 0, z: 0, variant: 0, attackers: 1, blackFriday: false, plantByAt: 0 };
   const me = { x: 0, y: 0, z: 0 };
-  const attempt = { myId: 3, myTeam: 0, me, site: me, name: () => 'x', practice: true };
+  const attempt = { myId: 3, myTeam: 0, me, site: me, siteRadius: 136, name: () => 'x', practice: true };
   assert.equal(useRefusal({ ...attempt, bomb: { ...at, state: 'home' } }), 'encoste no bug para pegá-lo');
   assert.equal(useRefusal({ ...attempt, bomb: { ...at, state: 'planted', explodeAt: 0, defuser: -1, defuseDoneAt: 0 } }), null);
   assert.equal(bombRole({ ...at, state: 'home' }, 0, true)?.goal, 'plante o bug');
   const status = bombStatus({ ...at, state: 'planted', explodeAt: 30000, defuser: -1, defuseDoneAt: 0 }, 0, 3, 0, () => 'x', true);
   assert.equal(status, 'bug plantado · segure E perto dele');
+});
+
+test('the plant ring lies flat just above site height at the supplied radius', () => {
+  const ring = siteRingGeometry(136);
+  ring.computeBoundingBox();
+  assert.ok(ring.boundingBox);
+  const { min, max } = ring.boundingBox;
+  assert.deepEqual(min.toArray(), [-136, 1, -136]);
+  assert.deepEqual(max.toArray(), [136, 1, 136]);
+  ring.dispose();
 });

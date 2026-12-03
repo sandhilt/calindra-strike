@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-03
+- Debug defusion uses the same map-specific planting disc for the red ring, E prompt, server and agents. Both Shopping variants centre a 136-unit disc inside the fountain basin at the local walking height. Protocol 38.
 - Weapon definitions in `shared/src/weapons.ts` supply slots, prices, kill rewards, loadout choices and airdrop weights. Protocol 37 carries the secondary weapon id and ammo and jam counts for the two carried guns in each self snapshot.
 
 - The Christmas kits go back on the players and the podium of `shopping-natal` as well as the hora de almoçar colleagues (`FESTIVE_SOLDIER_LOOK` for the remote avatars and the podium, `FESTIVE_COLLEAGUE_LOOK` for the colleagues, same kit from the same name). Look only.

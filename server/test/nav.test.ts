@@ -1,4 +1,4 @@
-import { BOMB_SITE_RADIUS_UNITS, CollisionWorld, getMaps, inBombReach } from '@calindra-strike/shared';
+import { CollisionWorld, getMaps, inSiteReach } from '@calindra-strike/shared';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { NavGrid } from '../src/nav.ts';
@@ -115,9 +115,10 @@ describe('NavGrid', () => {
     const groundStart = navS.nearest(shopping.flagBases[0].x, 0, shopping.flagBases[0].z);
     assert.ok(groundStart);
     const reachable = navS.reachableFrom(groundStart);
+    assert.ok(shopping.defuseSiteRadius);
+    const siteRadius = shopping.defuseSiteRadius;
+    assert.ok(reachable.some(node => inSiteReach(site, siteRadius, node)), 'the plant disc has reachable walking nodes');
     for (const base of shopping.defuseBases) {
-      assert.ok(reachable.every(node => node.y >= base.y || !inBombReach(node, base, BOMB_SITE_RADIUS_UNITS)),
-        'plant radius stays clear of reachable surfaces on lower floors');
       for (const ground of shopping.flagBases) {
         const path = route(navS, [ground.x, 0, ground.z], [base.x, base.y, base.z]);
         assert.equal(path?.at(-1)?.y, base.y);

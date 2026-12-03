@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOMB_SITE_RADIUS_UNITS, CTF_PICKUP_RADIUS_UNITS, DEFUSE_RADIUS_UNITS, PLAYER_RADIUS, CollisionWorld, STAND_HEIGHT, floorAt, inBombReach, getMaps, describeBox, MapBuilder, STORE_BRANDS } from '../src/index.ts';
+import { BOMB_SITE_RADIUS_UNITS, CTF_PICKUP_RADIUS_UNITS, DEFUSE_RADIUS_UNITS, PLAYER_RADIUS, CollisionWorld, STAND_HEIGHT, floorAt, inBombReach, inSiteReach, bombPlaces, defuseBases, getMaps, describeBox, MapBuilder, STORE_BRANDS } from '../src/index.ts';
 
-import { BAY_ESCALATORS, BAY_TOP_Z, DECK, DECK3, FACADE_Z } from '../src/maps/shopping-levels.ts';
+import { BAY_ESCALATORS, BAY_TOP_Z, DECK, DECK3 } from '../src/maps/shopping-levels.ts';
 
 for (const map of getMaps()) {
   describe(`map ${map.id}`, () => {
@@ -41,8 +41,6 @@ for (const map of getMaps()) {
         assert.equal(map.defuseSite, undefined);
         return;
       }
-      // The Christmas fountain is ice: its site stands on the lower ice, so it is higher than the base one.
-      assert.deepEqual(map.defuseSite, map.id === 'shopping-natal' ? { x: 0, y: 28, z: 100 } : { x: 0, y: 0, z: 0 });
       assert.ok(map.defuseBases);
       const [north, south] = map.defuseBases;
       assert.deepEqual(south, { x: -north.x, y: north.y, z: -north.z });
@@ -52,16 +50,43 @@ for (const map of getMaps()) {
         assert.equal(floorAt(map.floors, base.y)?.name, 'Mirante');
         assert.equal(world.groundBelow(base.x, base.y, base.z, PLAYER_RADIUS), base.y);
         assert.equal(world.hullOverlaps(base.x, base.y, base.z, STAND_HEIGHT), false);
-        assert.ok(Math.abs(base.z) < -FACADE_Z - BOMB_SITE_RADIUS_UNITS, 'plant zone stays outside the storefront');
-        assert.ok(map.supplies.every(stand => !inBombReach(base, stand, BOMB_SITE_RADIUS_UNITS)));
         assert.ok(map.lifts.every(lift => base.x < lift.minX || base.x > lift.maxX || base.z < lift.minZ || base.z > lift.maxZ));
-        for (const radius of [BOMB_SITE_RADIUS_UNITS, DEFUSE_RADIUS_UNITS, CTF_PICKUP_RADIUS_UNITS]) {
+        for (const radius of [DEFUSE_RADIUS_UNITS, CTF_PICKUP_RADIUS_UNITS]) {
           assert.equal(inBombReach(base, { ...base, y: DECK }, radius), false);
         }
       }
       for (const bay of BAY_ESCALATORS) {
         const nearestX = Math.max(bay.x1, Math.min(bay.x2, north.x));
         assert.ok(Math.hypot(nearestX - north.x, BAY_TOP_Z - north.z) >= 64);
+      }
+    });
+
+    it('provides standable planting ground at the site height', () => {
+      const ground = (x: number, z: number) => world.groundBelow(x, map.dropHeight, z, PLAYER_RADIUS);
+      const bases = defuseBases(map, ground);
+      for (const attackers of [0, 1]) {
+        const { site, siteRadius } = bombPlaces(map, bases, attackers);
+        if (!map.defuseSite) {
+          assert.deepEqual(site, bases[1 - attackers]);
+          assert.equal(siteRadius, BOMB_SITE_RADIUS_UNITS);
+          assert.equal(ground(site.x, site.z), site.y);
+          assert.equal(world.hullOverlaps(site.x, site.y, site.z, STAND_HEIGHT), false);
+          continue;
+        }
+        const y = map.id === 'shopping-natal' ? 28 : 0;
+        assert.deepEqual(site, { x: 0, y, z: 0 });
+        assert.equal(siteRadius, 136);
+        assert.equal(world.hullOverlaps(site.x, site.y, site.z, STAND_HEIGHT), true);
+        for (const [x, z] of [[112, 0], [-112, 0], [0, 112], [0, -112]]) {
+          assert.equal(world.groundBelow(x, y, z, PLAYER_RADIUS), y);
+          assert.equal(world.hullOverlaps(x, y, z, STAND_HEIGHT), false);
+          assert.equal(inSiteReach(site, siteRadius, { x, y, z }), true);
+        }
+        assert.equal(inSiteReach(site, siteRadius, { x: 0, y, z: 130 }), true);
+        assert.equal(inSiteReach(site, siteRadius, { x: 0, y, z: 140 }), false);
+        assert.equal(inSiteReach(site, siteRadius, { x: 0, y: 36, z: 150 }), false);
+        assert.equal(inSiteReach(site, siteRadius, { x: 0, y: DECK, z: 130 }), false);
+        assert.equal(inSiteReach(site, siteRadius, { x: 135, y, z: 135 }), false);
       }
     });
 

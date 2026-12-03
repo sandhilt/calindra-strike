@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BUY_MENU_WEAPONS, WEAPON, weaponDef, type BuyRefusal } from '@calindra-strike/shared';
-import { buyMenuKey, buyRows, formatZpc, quoteTrend, refusalText, sparkPoints } from '../src/game/zpc.ts';
+import { effectiveBalance, quoteFactor, BUY_MENU_WEAPONS, WEAPON, weaponDef, type BuyRefusal } from '@calindra-strike/shared';
+import { buyHint, spendableZpc, buyMenuKey, buyRows, formatZpc, quoteTrend, refusalText, sparkPoints } from '../src/game/zpc.ts';
 
 test('each weapon row has stats, two prices and two shortcut badges', () => {
   const rows = buyRows(16_000);
@@ -62,4 +62,24 @@ test('the trend compares the last quote with the first', () => {
   assert.equal(quoteTrend([9, 1, 5]), 'down');
   assert.equal(quoteTrend([4, 0, 4]), 'flat');
   assert.equal(quoteTrend([4]), 'flat');
+});
+
+test('buy rows use the live spendable balance for the shortfall', () => {
+  assert.equal(spendableZpc(null, 0), null);
+  const down = spendableZpc(1500, 0);
+  const up = spendableZpc(1500, 4000);
+  assert.equal(down, effectiveBalance(1500, quoteFactor(0)));
+  assert.equal(up, effectiveBalance(1500, quoteFactor(4000)));
+  assert.ok(down !== null && down < 1500);
+  assert.ok(up !== null && up > 1500);
+  assert.equal(buyRows(down)[1].offers[0].missing, 1500 - down);
+  assert.equal(buyRows(up)[1].offers[0].missing, 0);
+});
+
+test('the hint uses the current binding and rounds up until the deadline', () => {
+  assert.equal(buyHint(0, null, 'M'), null);
+  assert.equal(buyHint(1, 12000, 'M'), 'M · comprar armas (12 s)');
+  assert.equal(buyHint(11999, 12000, 'K'), 'K · comprar armas (1 s)');
+  assert.equal(buyHint(12000, 12000, 'K'), null);
+  assert.equal(buyHint(12001, 12000, 'K'), null);
 });

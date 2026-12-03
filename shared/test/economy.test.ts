@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, ZPC_BALANCE_CAP, ZPC_PRICE, ZPC_KILL_REWARD, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
+import { effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, ZPC_BALANCE_CAP, ZPC_PRICE, ZPC_KILL_REWARD, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
 
 const open: BuyState = {
   serverOn: true,
@@ -78,8 +78,9 @@ describe('canBuy', () => {
     assert.deepEqual(canBuy({ ...open, balance: 1499 }, WEAPON.SMG), { ok: false, why: 'broke' });
   });
 
-  it('accepts the last moment of the window and a balance equal to the price', () => {
-    assert.deepEqual(canBuy({ ...open, msSinceSpawn: 30_000, balance: 1500 }, WEAPON.SMG), { ok: true, price: 1500 });
+  it('accepts a balance equal to the price up to the buy deadline', () => {
+    assert.deepEqual(canBuy({ ...open, msSinceSpawn: 29_999, balance: 1500 }, WEAPON.SMG), { ok: true, price: 1500 });
+    assert.deepEqual(canBuy({ ...open, msSinceSpawn: 30_000 }, WEAPON.SMG), { ok: false, why: 'late' });
   });
 });
 
@@ -160,4 +161,27 @@ it('round-trips the gold primary and clears it on a grant or spawn', () => {
   assert.equal(state.gold, false);
   unpackState(packState(state), copy);
   assert.equal(copy.gold, false);
+});
+
+it('keeps the quote factor near one and leaves a base quote neutral', () => {
+  assert.equal(ZPC_QUOTE_BALANCE_SWING, 0.03);
+  for (let ms = -100_000; ms <= 10_000_000; ms += 113) {
+    const factor = quoteFactor(ms);
+    assert.ok(factor >= 1 - ZPC_QUOTE_BALANCE_SWING && factor <= 1 + ZPC_QUOTE_BALANCE_SWING);
+  }
+  assert.equal(zpcQuoteAt(380_051), ZPC_QUOTE_BASE);
+  assert.equal(quoteFactor(380_051), 1);
+});
+
+it('clamps spendable ZPC and converts a purchase at the fixed price back to stored ZPC', () => {
+  assert.equal(effectiveBalance(-100, 1.03), 0);
+  assert.equal(effectiveBalance(ZPC_BALANCE_CAP, 1.03), ZPC_BALANCE_CAP);
+  for (const factor of [0.97, 1, 1.03]) {
+    const stored = 3000;
+    const balance = effectiveBalance(stored, factor);
+    assert.equal(storedAfterSpend(stored, factor, balance), 0);
+    assert.deepEqual(canBuy({ ...open, balance }, WEAPON.SMG), { ok: true, price: 1500 });
+    const left = storedAfterSpend(stored, factor, 1500);
+    assert.equal(effectiveBalance(left, factor), balance - 1500);
+  }
 });

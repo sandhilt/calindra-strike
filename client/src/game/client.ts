@@ -99,7 +99,7 @@ import { trainHornAt, trainPose, TRAIN_ENGINE_OFFSET_UNITS, type ToyTrain, type 
 import { NearbyLoops, ambientEmitters, SAME_FLOOR_UNITS } from './nearby-loops.ts';
 import { StationTracks } from './station-tracks.ts';
 import { radioMenuKey, type OpenRadioMenu, type RadioKeyResult } from './radio-menu.ts';
-import { ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, buyMenuKey, buyRows, refusalText, type BuyMenuView } from './zpc.ts';
+import { ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, buyHint, spendableZpc, buyMenuKey, buyRows, refusalText, type BuyMenuView } from './zpc.ts';
 import { RADIO_VOICE, createSpeaker } from './speech.ts';
 import type { StreakSound } from './sound-packs/types.ts';
 import { type Bindings, actionBindingLabel } from './bindings.ts';
@@ -403,6 +403,7 @@ export class ClientGame {
   /** The ZupoCoin balance from the server's wallet events; null until the first one, and always in a match without the economy. */
   private wallet: number | null = null;
   private buyOpen = false;
+  private buyUntil: number | null = null;
   /** The server's reason for the last purchase it refused, shown in the open menu. */
   private buyNotice = '';
   private economyHudAt = 0;
@@ -1033,6 +1034,7 @@ export class ClientGame {
       }
     } else if (this.alive) {
       this.alive = false;
+      this.buyUntil = null;
       this.input.clearProne();
     }
 
@@ -1167,6 +1169,7 @@ export class ClientGame {
         }
         if (e.to === this.myId) {
           this.alive = false;
+          this.buyUntil = null;
           this.input.clearProne();
           this.deathAt = performance.now();
           this.followedId = -1;
@@ -1216,6 +1219,9 @@ export class ClientGame {
       case 'wallet':
         if (this.match.economy) this.wallet = e.zpc;
         this.refreshBuy();
+        break;
+      case 'buyopen':
+        if (this.match.economy && this.match.phase !== 'podium') this.buyUntil = e.until;
         break;
       case 'buy':
         if (!this.buyOpen) break;
@@ -1453,6 +1459,7 @@ export class ClientGame {
     } else if (before.phase !== 'live' && info.phase === 'live') {
       this.announcedBombRound = '';
     }
+    if (!info.economy || info.phase === 'podium') this.buyUntil = null;
     if (!info.economy) {
       this.wallet = null;
       this.hideBuy();
@@ -1533,7 +1540,7 @@ export class ClientGame {
   buy(weapon: WeaponId, gold: boolean): void {
     if (!this.buyOpen || this.spectator) return;
     const price = priceOf(weapon, gold);
-    if (price === null || (this.wallet ?? 0) < price) return;
+    if (price === null || (spendableZpc(this.wallet, this.serverNow()) ?? 0) < price) return;
     this.net.send({ t: 'buy', weapon, ...(gold ? { gold } : {}) });
   }
 
@@ -1553,9 +1560,10 @@ export class ClientGame {
     this.ui.showBuy(null);
   }
 
-  private refreshBuy(): void {
+  private refreshBuy(now = this.serverNow()): void {
     if (!this.buyOpen) return;
-    this.ui.showBuy({ balance: this.wallet, quote: zpcQuoteAt(this.serverNow()), rows: buyRows(this.wallet ?? 0, this.alive ? { weapon: this.serverState.primary, gold: this.serverState.gold } : null), notice: this.buyNotice });
+    const balance = spendableZpc(this.wallet, now);
+    this.ui.showBuy({ balance, quote: zpcQuoteAt(now), rows: buyRows(balance ?? 0, this.alive ? { weapon: this.serverState.primary, gold: this.serverState.gold } : null), notice: this.buyNotice });
   }
 
   /** The ZPC chip refreshes four times a second from the server clock, not every frame. */
@@ -1566,7 +1574,14 @@ export class ClientGame {
     }
     if (now < this.economyHudAt) return;
     this.economyHudAt = now + ZPC_HUD_REFRESH_MS;
-    this.hud.setEconomy({ balance: this.wallet, quote: zpcQuoteAt(now), series: zpcSeries(now, ZPC_CHART_POINTS, ZPC_CHART_STEP_MS) });
+    const hint = this.alive && !this.serverState.dropping && !this.buyOpen && this.match.phase === 'live'
+      ? buyHint(now, this.buyUntil, actionBindingLabel(this.settings.bindings, 'buy'))
+      : null;
+    this.hud.setEconomy({
+      balance: spendableZpc(this.wallet, now) ?? 0, quote: zpcQuoteAt(now),
+      series: zpcSeries(now, ZPC_CHART_POINTS, ZPC_CHART_STEP_MS), hint,
+    });
+    this.refreshBuy(now);
   }
 
   /** Map vote on the podium (keys 1-3 or click). */

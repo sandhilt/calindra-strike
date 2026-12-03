@@ -260,7 +260,7 @@ export const ELIMINATION_ROUND_MS = 90_000; // tuning value
 export const ELIMINATION_LATE_JOIN_MS = 20_000; // tuning value
 export const LEAD_ANNOUNCEMENT_INTERVAL_MS = 45_000;
 
-// ZupoCoin (ZPC) economy, in objective modes only. The balance and the prices are fixed ZPC; the quote is display only.
+// ZupoCoin (ZPC) economy, in objective modes only. The quote gently adjusts spendable balances while prices stay fixed.
 export const ZPC_START_BALANCE = 800; // default ZPC_START
 export const GOLD_DAMAGE_MULT = 1.25; // Golden primary hitscan damage multiplier (tuning).
 export const GOLD_PRICE_MULT = 2; // Golden weapon price multiplier (tuning).
@@ -272,6 +272,7 @@ export const ZPC_ROUND_LOSS_REWARD = 1400; // every player of the other team
 export const ZPC_TEAMKILL_PENALTY = 300; // taken from a player who kills a teammate
 export const ZPC_QUOTE_BASE = 500000; // the quote is an integer of six digits (ZPC XXXXXX)
 export const ZPC_QUOTE_SWING = 0.6; // the quote moves up to this share of the base either way (tuning value)
+export const ZPC_QUOTE_BALANCE_SWING = 0.03; // keeps affordability close to the stored balance
 export const ZPC_QUOTE_MIN = 100000;
 export const ZPC_QUOTE_MAX = 999999;
 export const ZPC_QUOTE_STEP_MS = 4000; // one quote knot every four seconds (tuning value)

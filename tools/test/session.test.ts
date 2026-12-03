@@ -4,7 +4,7 @@ import { GameSession, type SocketLike, type Clock } from '../mcp/session.ts';
 import { createTools } from '../mcp/tools.ts';
 import type { Log } from '../mcp/log.ts';
 import { BUY_AGENT_WEAPONS } from '../mcp/view.ts';
-import { BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
+import { effectiveBalance, quoteFactor, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
 class Socket implements SocketLike {
   readyState = 1;
   sent: string[] = [];
@@ -1515,10 +1515,15 @@ test('get_state.economy carries the wallet, the quote and the prices of the buy 
   const { session, socket } = await joinedFor(true);
   let economy = JSON.parse((await callTool(session, 'get_state')).content[0].text).economy;
   assert.equal(economy.balance, null, 'no wallet event yet');
-  socket.message({ t: 'ev', e: [{ k: 'wallet', zpc: 1600 }] });
+  assert.equal(economy.buyWindowSecondsLeft, 0);
+  const time = 4000;
+  socket.message({ t: 'pong', s: time });
+  socket.message({ t: 'ev', e: [{ k: 'wallet', zpc: 1600 }, { k: 'buyopen', until: time + 11_001 }] });
   economy = JSON.parse((await callTool(session, 'get_state')).content[0].text).economy;
   assert.equal(economy.enabled, true);
-  assert.equal(economy.balance, 1600);
+  assert.equal(economy.quoteFactor, quoteFactor(time));
+  assert.equal(economy.balance, effectiveBalance(1600, quoteFactor(time)));
+  assert.equal(economy.buyWindowSecondsLeft, 12);
   assert.equal(economy.buyWindowMs, 30000);
   assert.ok(Number.isInteger(economy.quote) && economy.quote >= 100000 && economy.quote <= 999999, `quote ${economy.quote}`);
   assert.deepEqual(economy.weapons, [
@@ -1528,6 +1533,10 @@ test('get_state.economy carries the wallet, the quote and the prices of the buy 
     { weapon: 'sniper', price: 4750, goldPrice: 9500, affordable: false, goldAffordable: false },
     { weapon: 'lmg', price: 5750, goldPrice: 11500, affordable: false, goldAffordable: false },
   ]);
+  socket.message({ t: 'pong', s: time + 11_001 });
+  assert.equal(session.getState().economy?.buyWindowSecondsLeft, 0);
+  socket.message({ t: 'ev', e: [{ k: 'buyopen', until: time + 30_000 }, { k: 'kill', by: 2, to: welcome.id, w: WEAPON.SMG, hs: 0, streak: 1 }] });
+  assert.equal(session.getState().economy?.buyWindowSecondsLeft, 0);
   session.close();
 });
 

@@ -92,7 +92,7 @@ import {
   practiceRound,
   weaponDef,
   weaponDamage,
-  canBuy,
+  canBuy, effectiveBalance, quoteFactor, storedAfterSpend,
   hasEconomy,
   killReward,
   roundReward,
@@ -1575,6 +1575,9 @@ export class Game {
     spawnState(p.state, best.x, this.map.dropHeight, best.z, yaw, p.primaryChoice);
     p.alive = true;
     p.spawnTick = this.tick;
+    if (this.economyOn() && p.wallet !== null) {
+      p.events.push({ k: 'buyopen', until: this.now() + this.zpc.buyWindowMs });
+    }
     p.sprayCharges = SPRAYS_PER_SPAWN;
     p.nextSprayTick = 0;
     p.brain?.reset();
@@ -1800,21 +1803,23 @@ export class Game {
   /** The menu asks the server; the server decides and answers the buyer with a `buy` event. */
   buy(p: ServerPlayer, weapon: WeaponId, gold = false): void {
     if (p.wallet === null) return;
+    const now = this.now();
+    const factor = quoteFactor(now);
     const result = canBuy({
       serverOn: this.zpc.enabled,
       modeOn: hasEconomy(this.mode),
       phase: this.phase,
       alive: p.alive,
       landed: !p.state.dropping,
-      balance: p.wallet,
-      msSinceSpawn: (this.tick - p.spawnTick) * TICK_MS,
+      balance: effectiveBalance(p.wallet, factor),
+      msSinceSpawn: now - Math.round(p.spawnTick * TICK_MS),
       buyWindowMs: this.zpc.buyWindowMs,
     }, weapon, gold);
     if (!result.ok) {
       p.events.push({ k: 'buy', w: weapon, ok: 0, why: result.why });
       return;
     }
-    this.credit(p, -result.price);
+    this.credit(p, storedAfterSpend(p.wallet, factor, result.price) - p.wallet);
     giveWeapon(p.state, weapon);
     p.state.gold = gold;
     p.events.push({ k: 'buy', w: weapon, ok: 1, ...(gold ? { g: 1 } : {}) });

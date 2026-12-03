@@ -220,6 +220,8 @@ export type GameEvent =
   | { k: 'supply'; id: number; at: number }
   /** Sent to its owner only: the wallet balance in ZPC after a change. */
   | { k: 'wallet'; zpc: number }
+  /** Sent to its owner on spawn: the buy deadline in server milliseconds. */
+  | { k: 'buyopen'; until: number }
   /** Sent to the buyer only: ok 1 when the weapon was bought, else 0 and the reason the server refused. */
   | { k: 'buy'; w: WeaponId; ok: 1; g?: 1 }
   | { k: 'buy'; w: WeaponId; ok: 0; why?: BuyRefusal }

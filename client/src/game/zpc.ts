@@ -1,10 +1,19 @@
-import { BUY_MENU_WEAPONS, GOLD_DAMAGE_MULT, priceOf, weaponDef, type BuyRefusal, type WeaponId } from '@calindra-strike/shared';
+import { BUY_MENU_WEAPONS, GOLD_DAMAGE_MULT, effectiveBalance, priceOf, quoteFactor, weaponDef, type BuyRefusal, type WeaponId } from '@calindra-strike/shared';
 
 /** The chart shows the last minute of quotes, one per second (tuning values). */
 export const ZPC_CHART_POINTS = 60;
 export const ZPC_CHART_STEP_MS = 1000;
 /** The chip and its chart redraw this often, not every frame (tuning value). */
 export const ZPC_HUD_REFRESH_MS = 250;
+
+export function spendableZpc(wallet: number | null, nowMs: number): number | null {
+  return wallet === null ? null : effectiveBalance(wallet, quoteFactor(nowMs));
+}
+
+export function buyHint(nowMs: number, untilMs: number | null, buyKeyLabel: string): string | null {
+  if (untilMs === null || nowMs >= untilMs) return null;
+  return `${buyKeyLabel} · comprar armas (${Math.ceil((untilMs - nowMs) / 1000)} s)`;
+}
 
 export interface BuyChoice {
   readonly weapon: WeaponId;

@@ -344,14 +344,39 @@ export class Overlays {
     if (v) document.addEventListener('keydown', this.onMenuKey, true);
   }
 
-  /** Rebuilds the buy menu when its balance, equipment or notice changes. */
+  /** Keeps the offer buttons mounted while the quote changes. */
   showBuy(view: BuyMenuView | null): void {
     this.buyBox.classList.toggle('hidden', view === null);
-    if (view === null) return;
+    if (view === null) {
+      this.buyBox.replaceChildren();
+      return;
+    }
+    if (!this.buyBox.firstChild) this.buildBuyMenu(view);
+    const title = this.buyBox.querySelector('.cs-title');
+    const quote = this.buyBox.querySelector('.buy-quote');
+    const notice = this.buyBox.querySelector('.buy-notice');
+    if (title) title.textContent = `Compra · ${view.balance === null ? '—' : formatZpc(view.balance)}`;
+    if (quote) quote.textContent = `cotação ${formatZpc(view.quote)}`;
+    if (notice && notice.textContent !== view.notice) notice.textContent = view.notice;
+    const offers = view.rows.flatMap(row => row.offers);
+    this.buyBox.querySelectorAll<HTMLButtonElement>('.buy-offer').forEach((button, i) => {
+      const offer = offers[i];
+      button.disabled = offer.missing > 0;
+      const equipped = button.querySelector<HTMLElement>('.buy-equipped');
+      if (equipped) equipped.hidden = !offer.equipped;
+      const missing = button.querySelector<HTMLElement>('.buy-missing');
+      if (missing) {
+        missing.hidden = offer.missing === 0;
+        missing.textContent = `faltam ${offer.missing}`;
+      }
+    });
+  }
+
+  private buildBuyMenu(view: BuyMenuView): void {
     const close = actionBindingLabel(this.settings.bindings, 'buy');
     this.buyBox.replaceChildren(
       h('div', { class: 'cs-menu buy-menu', role: 'dialog', 'aria-label': 'Compra de armas' }, [
-        h('div', { class: 'cs-title', text: `Compra · ${view.balance === null ? '—' : formatZpc(view.balance)}` }),
+        h('div', { class: 'cs-title' }),
         ...view.rows.map((row) => h('div', { class: 'buy-row', role: 'group', 'aria-label': row.name }, [
           h('div', { class: 'buy-weapon' }, [
             svg(WEAPON_INFO[row.weapon].icon),
@@ -360,19 +385,19 @@ export class Overlays {
           ]),
           ...row.offers.map((offer) => h('button', {
             class: offer.gold ? 'buy-offer buy-gold' : 'buy-offer',
-            type: 'button', disabled: offer.missing > 0,
+            type: 'button',
             onclick: () => this.hooks.buy(row.weapon, offer.gold),
           }, [
             h('kbd', { text: String(offer.key) }),
             h('strong', { text: offer.gold ? 'dourada' : 'padrão' }),
             h('span', { text: formatZpc(offer.price) }),
             ...(offer.gold ? [h('small', { text: `+${GOLD_DAMAGE_PERCENT}% dano` })] : []),
-            ...(offer.equipped ? [h('small', { class: 'buy-equipped', text: 'equipada' })] : []),
-            ...(offer.missing > 0 ? [h('small', { text: `faltam ${offer.missing}` })] : []),
+            h('small', { class: 'buy-equipped', text: 'equipada' }),
+            h('small', { class: 'buy-missing' }),
           ])),
         ])),
-        h('div', { class: 'cs-foot', text: `cotação ${formatZpc(view.quote)}` }),
-        h('div', { class: 'buy-notice', role: 'status', text: view.notice }),
+        h('div', { class: 'cs-foot buy-quote' }),
+        h('div', { class: 'buy-notice', role: 'status' }),
         h('div', { class: 'cs-foot', text: `1 a 5 padrão · 6 a 0 dourada · ${close} ou esc fecha` }),
       ]),
     );

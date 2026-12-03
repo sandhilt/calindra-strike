@@ -251,6 +251,7 @@ export class GameSession {
         this.state.world.setProp(null);
       }
       if (m.match.phase !== 'live') v.elimination = undefined;
+      if (!m.match.economy || m.match.phase === 'podium') v.buyUntil = null;
       const enteringPodium = v.match.phase !== 'podium' && m.match.phase === 'podium';
       if (v.match.map !== m.match.map) {
         const map = getMap(m.match.map);
@@ -284,6 +285,8 @@ export class GameSession {
     if (m.t === 'ev')
       for (const e of m.e) {
         if (e.k === 'wallet') v.wallet = e.zpc;
+        if (e.k === 'buyopen' && v.match.economy && v.match.phase !== 'podium') v.buyUntil = e.until;
+        if (e.k === 'kill' && e.to === v.id) v.buyUntil = null;
         if (e.k === 'buy') this.answerBuy(e);
         if (e.k === 'hit' && e.to === v.id && e.by !== v.id && v.self) {
           const attacker = v.roster.find(row => row[0] === e.by);

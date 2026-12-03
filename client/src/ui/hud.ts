@@ -87,7 +87,7 @@ const LUNCH_BANNER_MS = 4500;
 const RANK_COLORS = ['#ffd23f', '#dfe4ea', '#e8a066'];
 
 /** What the ZPC chip shows: the wallet, the quote now and the recent quotes, oldest first. */
-export interface EconomyHud { balance: number; quote: number; series: readonly number[] }
+export interface EconomyHud { balance: number; quote: number; series: readonly number[]; hint: string | null }
 
 const ZPC_CHART_WIDTH = 120;
 const ZPC_CHART_HEIGHT = 34;
@@ -98,6 +98,7 @@ interface EconomyChip {
   balance: HTMLElement;
   quote: HTMLElement;
   chart: CanvasRenderingContext2D | null;
+  hint: HTMLElement;
 }
 
 export class Hud {
@@ -639,6 +640,10 @@ export class Hud {
     const quote = formatZpc(view.quote);
     this.set('zpc-balance', balance, () => { chip.balance.textContent = balance; });
     this.set('zpc-quote', quote, () => { chip.quote.textContent = quote; });
+    this.set('zpc-hint', view.hint ?? '', () => {
+      chip.hint.hidden = view.hint === null;
+      chip.hint.textContent = view.hint;
+    });
     this.drawQuotes(chip, view.series);
   }
 
@@ -647,13 +652,15 @@ export class Hud {
     const balance = h('b');
     const quote = h('span');
     const canvas = h('canvas', { class: 'zpc-chart', width: ZPC_CHART_WIDTH, height: ZPC_CHART_HEIGHT, 'aria-hidden': 'true' });
-    const root = h('div', { class: 'zpc-chip glass', role: 'status' }, [
+    const coin = h('div', { class: 'zpc-chip glass', role: 'status' }, [
       h('img', { class: 'zpc-coin', src: BRAND.zupoCoin, alt: '' }),
       h('div', { class: 'zpc-text' }, [balance, h('small', {}, ['cotação ', quote])]),
       canvas,
     ]);
+    const hint = h('div', { class: 'zpc-buy-hint glass', hidden: true });
+    const root = h('div', { class: 'zpc-hud' }, [coin, hint]);
     this.root.append(root);
-    this.economy = { root, balance, quote, chart: canvas.getContext('2d') };
+    this.economy = { root, balance, quote, hint, chart: canvas.getContext('2d') };
     return this.economy;
   }
 

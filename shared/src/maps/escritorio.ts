@@ -24,16 +24,15 @@ export function buildEscritorio(): MapDef {
   b.add(X, WALL, -Z, X + 32, 3200, Z, 'clip', { visible: false, shoot: true });
   b.add(-X - 32, WALL, -Z, -X, 3200, Z, 'clip', { visible: false, shoot: true });
   b.sealOutside(X, Z);
-  // Keep the halo centres just above the room-facing edge of the baseboards.
+  // Lime baseboards; their light spills up the wall and over the floor as a wash (look only), not as round halos.
   const neonTint = 0xa5fa00;
-  const neonHalo = '#a5fa00';
   const baseboardHeight = 6;
   const baseboardDepth = 3;
   b.mirrored(() => {
     b.deco(-X, 0, -Z, X, baseboardHeight, -Z + baseboardDepth, 'glow', neonTint);
     b.deco(-X, 0, -Z, -X + baseboardDepth, baseboardHeight, Z, 'glow', neonTint);
-    for (const x of [-260, 120, 760]) b.light(x, baseboardHeight + 1, -Z + baseboardDepth, neonHalo);
-    for (const z of [-810, -440, -120]) b.light(-X + baseboardDepth, baseboardHeight + 1, z, neonHalo);
+    b.prop({ kind: 'neonWash', x: 0, y: 0, z: -Z, yaw: Math.PI, width: 2 * X, color: neonTint });
+    b.prop({ kind: 'neonWash', x: -X, y: 0, z: 0, yaw: -Math.PI / 2, width: 2 * Z, color: neonTint });
   });
 
   // center: kitchen island ("copa") + coffee machine

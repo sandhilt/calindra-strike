@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-03
+
+- Escritório's neon baseboards no longer have round halos. Their lime light now spills up the wall and across the floor as a soft wash, like a wall-washer LED bar: a new look-only `neonWash` prop (`client/src/game/render/neon-wash.ts`, one additive mesh, high and low tiers only through `QualityProfile.neonWash`). The baseboard boxes and every solid are unchanged.
+
 ### 2026-12-02
 
 - The free-fall panel moves to the right edge while the buy menu is open, so it no longer sits on top of the menu (`.buying .drop-hud` in `client/src/styles.css`, class set by `ClientGame.updateHud`). Style only.
@@ -58,7 +62,7 @@ Changes made after the baseline, newest day first.
 
 - Debug defusion animates a bad deploy on the laptop while attackers plant the bug (`plant-screen.ts`), with planting frames in the laptop preview.
 
-- Escritório’s green wall baseboards now glow with green neon halos (`shared/src/maps/escritorio.ts`).
+- Escritório’s green wall baseboards now glow with green neon halos (`shared/src/maps/escritorio.ts`). Superseded on 2026-12-03: the round halos are gone.
 
 - The ZupoCoin HUD shows the bound buy key and countdown beside the wallet using the owner-only `buyopen` event. Spendable ZPC follows the quote by a small amount (`ZPC_QUOTE_BALANCE_SWING`), with fixed weapon prices. MCP state reports the factor and remaining buy time.
 - The ZupoCoin buy menu compares standard and golden offers on each weapon row and shows shortcuts, stats, the equipped variant and any balance shortfall. Golden weapons cost twice as much and deal 25% more primary hitscan damage. Protocol 35 and the MCP `buy` tool carry the variant.

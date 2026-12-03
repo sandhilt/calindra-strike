@@ -39,6 +39,7 @@ import { plaqueTexture } from './plaque-art.ts';
 import { storeScreenAtlas } from './store-screen-art.ts';
 import { buildRecycleBins, buildSaleEasels, buildSaleRibbons } from './mall-scenery.ts';
 import { buildTwinkleLights } from './twinkle-lights.ts';
+import { washMesh } from './neon-wash.ts';
 import { buildToyTrains } from './toy-train.ts';
 import { canvasTexture } from './textures.ts';
 
@@ -893,6 +894,40 @@ function buildPlaques(items: readonly PropOf<'plaque'>[], ctx: PropContext): Pro
   return { object: group, update() {}, setQuality() {} };
 }
 
+/**
+ * Neon wash: every strip's two sheets of additive light in one mesh and one draw call, built only where the tier asks
+ * for it. It is lit by nothing: the colour is the vertex colour and the blend does the fade.
+ */
+function buildNeonWashes(items: readonly PropOf<'neonWash'>[], ctx: PropContext): PropGroup {
+  const idle = still();
+  if (items.length === 0) return idle;
+  let mesh: THREE.Mesh | null = null;
+
+  function setQuality(profile: QualityProfile): void {
+    if (profile.neonWash && !mesh) {
+      const { positions, colors, indices } = washMesh(items);
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geometry.setIndex(indices);
+      const material = new THREE.MeshBasicMaterial({
+        vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+      });
+      mesh = new THREE.Mesh(geometry, material);
+      mesh.frustumCulled = false;
+      idle.object.add(mesh);
+    } else if (!profile.neonWash && mesh) {
+      idle.object.remove(mesh);
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+      mesh = null;
+    }
+  }
+
+  setQuality(ctx.profile);
+  return { object: idle.object, update() {}, setQuality };
+}
+
 /** One builder per prop kind: a kind added to `MapProp` without one here fails the typecheck. */
 const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   ceilingFan: buildCeilingFans,
@@ -919,6 +954,7 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   cook: still,
   speaker: buildSpeakers,
   adScreen: buildAdScreens,
+  neonWash: buildNeonWashes,
   storeScreen: buildStoreScreens,
   saleEasel(items, { statics }) {
     return buildSaleEasels(items, statics);

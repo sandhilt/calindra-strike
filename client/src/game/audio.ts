@@ -522,6 +522,15 @@ export class Sfx {
     this.tone(out, t, 'square', 1800, 900, 0.035, 0.05);
   }
 
+  /** A round stopped by a shield: a short metal clang with a ring after it. */
+  block(pos: Pos = null): void {
+    const t = this.ctx.currentTime;
+    const out = this.out(pos, 320);
+    this.noiseBurst(out, t, 3400, 3, 0.001, 0.03, 0.2, 'highpass');
+    this.tone(out, t, 'sine', 1900, 1850, 0.22, 0.09);
+    this.tone(out, t + 0.01, 'triangle', 2950, 2900, 0.16, 0.05);
+  }
+
   /** One rap on a jammed gun: the flat of the hand on the receiver, a dull thump. */
   jamRap(): void {
     const t = this.ctx.currentTime;

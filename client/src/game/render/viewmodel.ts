@@ -1,11 +1,11 @@
-import { STANCE, type Stance, TICK_MS, type WeaponId, reloadCursor, reloadTotalTicks, weaponDef } from '@calindra-strike/shared';
+import { STANCE, type Stance, TICK_MS, WEAPON, type WeaponId, reloadCursor, reloadTotalTicks, weaponDef } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { LONG_GUN } from './weapon-render-spec.ts';
 import { smoothBlend, stepBlend } from './movement-pose.ts';
 import { aimOffset, bobKeep } from './ads-view.ts';
 import { DrumView, type DrumRounds } from './drum-view.ts';
 import { RESTING_RELOAD_POSE, SHELL_PICKUP_OFFSET, type ReloadPose, boltCyclePose, reloadPose } from './reload-anim.ts';
-import { buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponPart, type WeaponSkin } from './weapons3d.ts';
+import { buildSingleWeapon, buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponPart, type WeaponSkin } from './weapons3d.ts';
 import { firingPistol, secondPistolReloadTick, type PistolHand } from './dual-pistols.ts';
 import { disposeMeshes } from './dispose-meshes.ts';
 import { QUALITY, type Quality } from './quality.ts';
@@ -134,6 +134,9 @@ export class ViewModel {
   private model: WeaponModel | null = null;
   private magazine: ReturnType<typeof magazineAnimation> = null;
   private pistols: readonly [ReturnType<typeof pistolAnimation>, ReturnType<typeof pistolAnimation>] | null = null;
+  /** While the shield is in hand, the pistol the right hand keeps (look only, it never moves). -1 otherwise. */
+  private sidearmId: WeaponId | -1 = -1;
+  private sidearmGroup: THREE.Group | null = null;
   private pistolShots = 0;
   private lastPistol: PistolHand = 0;
   private leftHand: THREE.Group | null = null;
@@ -274,8 +277,11 @@ export class ViewModel {
     this.sun.intensity = Math.min(2.6, sunIntensity * 0.8);
   }
 
-  /** Adds the hands to the weapon; returns the supporting hand when it can move on its own. */
-  private arms(model: WeaponModel, part: WeaponPart = model): THREE.Group | null {
+  /**
+   * Adds the hands to the weapon; returns the supporting hand when it can move on its own. `oneHanded` leaves out the supporting hand
+   * (the sidearm of a shield holder). The shield has no right hand: its sidearm holds the pistol.
+   */
+  private arms(model: WeaponModel, part: WeaponPart = model, oneHanded = false): THREE.Group | null {
     const { family } = model;
     const { group: g, rig } = part;
     const glove = new THREE.MeshStandardMaterial({ color: '#1c1c1b', roughness: 0.9 });
@@ -303,14 +309,16 @@ export class ViewModel {
       return null;
     }
     // right hand on the grip; forearm leaves the screen toward the bottom-right
-    const shooting = new THREE.Group();
-    g.add(shooting);
-    into = shooting;
-    add(4.2, 4.2, 4.2, glove, GRIP_HAND.x, GRIP_HAND.y, GRIP_HAND.z);
-    add(4.4, 4.4, 17, this.sleeve, 2.6, -7, 7.5, 0.3, 0.62);
-    this.rightHand = shooting;
+    if (model.id !== WEAPON.SHIELD) {
+      const shooting = new THREE.Group();
+      g.add(shooting);
+      into = shooting;
+      add(4.2, 4.2, 4.2, glove, GRIP_HAND.x, GRIP_HAND.y, GRIP_HAND.z);
+      add(4.4, 4.4, 17, this.sleeve, 2.6, -7, 7.5, 0.3, 0.62);
+      this.rightHand = shooting;
+    }
     into = g;
-    if (model.pistols) return null;
+    if (oneHanded || model.pistols) return null;
     if (family === 'pistol') {
       const support = new THREE.Group();
       g.add(support);
@@ -350,8 +358,10 @@ export class ViewModel {
     return free;
   }
 
-  setWeapon(id: WeaponId, skin: WeaponSkin = 'standard'): void {
-    if (id === this.weaponId && skin === this.weaponSkin) return;
+  /** `sidearm` is the pistol a shield holder carries in the other hand; it is only drawn while the shield is the gun in hand. */
+  setWeapon(id: WeaponId, skin: WeaponSkin = 'standard', sidearm: WeaponId | -1 = -1): void {
+    const side = id === WEAPON.SHIELD ? sidearm : -1;
+    if (id === this.weaponId && skin === this.weaponSkin && side === this.sidearmId) return;
     if (id !== this.weaponId) {
       this.pistolShots = 0;
       this.lastPistol = 0;
@@ -367,6 +377,9 @@ export class ViewModel {
     m.group.traverse((o) => {
       o.castShadow = false;
     });
+    this.sidearmId = side;
+    // The sidearm's hand is set up before the weapon's own, which then clears the right-hand reference it set.
+    if (side !== -1) this.sidearmGroup = this.buildSidearm(side);
     if (m.pistols) {
       const [right, left] = m.pistols;
       this.arms(m, right);
@@ -393,11 +406,29 @@ export class ViewModel {
     this.kickGroup.add(m.group);
   }
 
+  /** The shield holder's pistol, held in the right hand on the right of the view. It is placed like the pistol in hand and never animates. */
+  private buildSidearm(id: WeaponId): THREE.Group {
+    const gun = buildSingleWeapon(id);
+    gun.group.traverse((o) => {
+      o.castShadow = false;
+    });
+    this.arms(gun, gun, true);
+    const p = placementFor(id);
+    gun.group.scale.setScalar(p.scale);
+    gun.group.position.set(...p.position);
+    gun.group.rotation.set(...p.rotation);
+    this.kickGroup.add(gun.group);
+    return gun.group;
+  }
+
   private releaseWeapon(): void {
     this.flash.removeFromParent();
     this.model?.group.removeFromParent();
     this.looseHand?.removeFromParent();
-    disposeMeshes([this.model?.group ?? null, this.looseHand], this.sharedResources);
+    this.sidearmGroup?.removeFromParent();
+    disposeMeshes([this.model?.group ?? null, this.looseHand, this.sidearmGroup], this.sharedResources);
+    this.sidearmGroup = null;
+    this.sidearmId = -1;
     this.model = null;
     this.looseHand = null;
     this.leftHand = null;

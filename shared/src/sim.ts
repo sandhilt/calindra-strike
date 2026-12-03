@@ -47,6 +47,7 @@ import { escalatorDrift } from './escalator.ts';
 import { DEG, clamp, dirFromAngles, hashSeed, mulberry32, rayAabb, wrapAngle } from './math.ts';
 import type { CollisionWorld } from './physics.ts';
 import { STANCE, STANCES, isLowered, type BodyBox, type Stance } from './stance.ts';
+import { shieldSpeedMult } from './shield.ts';
 import {
   WEAPON,
   WEAPON_COUNT,
@@ -432,8 +433,8 @@ function wishDir(s: PlayerState, buttons: number): [number, number, boolean] {
 
 export function maxSpeedFor(s: PlayerState): number {
   const d = weaponDef(s.weapon);
-  if (s.zoom > 0) return d.scopedSpeed;
-  return s.aiming && d.ads ? d.ads.speed : d.speed;
+  const speed = s.zoom > 0 ? d.scopedSpeed : s.aiming && d.ads ? d.ads.speed : d.speed;
+  return speed * shieldSpeedMult(s);
 }
 
 function skydive(w: CollisionWorld, s: PlayerState, buttons: number, dt: number): void {
@@ -880,9 +881,9 @@ function fire(s: PlayerState, def: WeaponDef, seedBase: number, heavy: boolean, 
   return { weapon: def.id, heavy, ox: eye.x, oy: eye.y, oz: eye.z, dirs, tick: s.tick };
 }
 
-/** The hammer swings and the MGL (Azeitadora) is the one gun that never jams. */
+/** The hammer swings, the MGL (Azeitadora) never jams, and the shield never fires, so none of them can jam. */
 export function jams(def: WeaponDef): boolean {
-  return weaponSlot(def) !== 3 && def.id !== WEAPON.MGL;
+  return weaponSlot(def) !== 3 && def.id !== WEAPON.MGL && def.shield === undefined;
 }
 
 const JAM_SEED_SALT = 0x6a616d;
@@ -953,7 +954,8 @@ function weaponTick(s: PlayerState, buttons: number, seedBase: number, rules: Si
       s.nextFire = s.tick + (heavy && def.heavy ? def.heavy.ticks : def.fireTicks);
       shot = fire(s, def, seedBase, heavy);
     }
-  } else if (attack && ready && (def.auto || !s.attackHeld)) {
+  } else if (attack && ready && !def.shield && (def.auto || !s.attackHeld)) {
+    // the shield is not a gun: it never fires, so ATTACK does nothing with it in hand
     if (s.mag[def.id] > 0 && rules.weaponJam && jams(def) && jamRoll(seedBase, s.tick) < JAM_CHANCE_PER_SHOT) {
       // the trigger pull jams: no round is spent and nothing fires until the raps clear it
       s.jam[def.id] = JAM_RAPS_TO_CLEAR;
@@ -991,10 +993,7 @@ export function applyCmd(w: CollisionWorld, s: PlayerState, cmd: Cmd, seedBase: 
 
 // ---------------------------------------------------------------- hitboxes
 
-export const ZONE_HEAD = 0;
-export const ZONE_BODY = 1;
-export const ZONE_LEGS = 2;
-export const ZONE_MULT = [4, 1, 0.75];
+export { ZONE_BODY, ZONE_HEAD, ZONE_LEGS, ZONE_MULT } from './hit-zone.ts';
 
 /** Head / body / legs AABBs at feet position; a lean moves the head and body sideways, the legs stay. */
 export function hitboxes(x: number, y: number, z: number, stance: Stance, lean: number, yaw: number): number[][] {

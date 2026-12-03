@@ -29,6 +29,7 @@ export const WEAPON = {
   ULLR: 24,
   FENRIR: 25,
   SURTR: 26,
+  SHIELD: 27,
 } as const;
 export type WeaponId = (typeof WEAPON)[keyof typeof WEAPON];
 
@@ -59,6 +60,16 @@ export interface AdsDef {
   fov: number; // horizontal degrees at 4:3 while aiming (the default view is 90)
   speed: number; // units/s on the ground while aiming, replaces the weapon speed
   spreadMult: number; // multiplies the weapon's spread while aiming
+}
+
+/**
+ * The tactical shield, carried in the primary slot. While it is held the holder takes no damage from a bullet that
+ * comes through the front arc (shield.ts), moves slower and fights with the pistol. Tuning values.
+ */
+export interface ShieldDef {
+  arcHalfRad: number; // radians either side of the facing that the shield covers
+  speedMult: number; // multiplies the holder's move speed
+  blocksLegs: boolean; // whether a shot to the legs is stopped too
 }
 
 export type WeaponCategory = 'melee' | 'pistol' | 'shotgun' | 'smg' | 'rifle' | 'sniper' | 'lmg' | 'special';
@@ -101,6 +112,8 @@ export interface WeaponDef {
   spread: SpreadDef;
   recoil: RecoilDef;
   heavy?: { damage: number; ticks: number }; // melee alt attack
+  /** Only the shield sets this. It never fires or reloads. */
+  shield?: ShieldDef;
 }
 
 /**
@@ -943,6 +956,35 @@ export const WEAPONS: readonly WeaponDef[] = [
     zoomFov: [40, 15],
     spread: { base: 0.046, move: 0.105, air: 0.23, duckMult: 0.68, perShot: 0.006, perShotMax: 0.05, scoped: 0.003 },
     recoil: { climb: 1.75, maxPitch: 6.8, sway: 1.6, swayPeriod: 8, swayStart: 3, recovery: 6 },
+  }),
+  W({
+    id: WEAPON.SHIELD,
+    reloadTiming: null,
+    name: 'Escudo Balístico',
+    tag: 'ESCUDO',
+    key: 'shield',
+    category: 'special',
+    price: 1800,
+    killReward: 300,
+    airdrop: 0.1,
+    loadout: false,
+    damage: 0,
+    pellets: 1,
+    headMult: 1,
+    rangeMod: 1,
+    range: 0,
+    armorPen: 1,
+    fireTicks: 0,
+    auto: false,
+    mag: 0,
+    reserve: 0,
+    deployTicks: 30,
+    speed: 240,
+    scopedSpeed: 240,
+    zoomFov: [],
+    spread: { base: 0, move: 0, air: 0, duckMult: 1, perShot: 0, perShotMax: 0 },
+    recoil: { climb: 0, maxPitch: 0, sway: 0, swayPeriod: 1, swayStart: 99, recovery: 10 },
+    shield: { arcHalfRad: 60 * DEG, speedMult: 0.85, blocksLegs: false },
   }),
 ];
 

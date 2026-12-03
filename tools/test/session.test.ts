@@ -1612,6 +1612,7 @@ test('get_state.economy carries the wallet, the quote and the prices of the buy 
     { weapon: 'ullr', price: 2750, goldPrice: 5500, affordable: false, goldAffordable: false },
     { weapon: 'fenrir', price: 5000, goldPrice: 10000, affordable: false, goldAffordable: false },
     { weapon: 'surtr', price: 4200, goldPrice: 8400, affordable: false, goldAffordable: false },
+    { weapon: 'shield', price: 1800, goldPrice: null, affordable: false, goldAffordable: false },
   ]);
   socket.message({ t: 'pong', s: time + 11_001 });
   assert.equal(session.getState().economy?.buyWindowSecondsLeft, 0);
@@ -1799,4 +1800,15 @@ test('suppressed shots use the same hearing curve at reduced gain', async () => 
   ]);
   assert.ok(heard.every((sound: object) => !('gain' in sound)));
   ctx.session.close();
+});
+
+test('get_state.you reports the shield while it is the carried primary', async () => {
+  const { session, socket } = await joinedFor(false);
+  const state = createPlayerState();
+  giveWeapon(state, WEAPON.SHIELD);
+  socket.message({ t: 'snap', time: 200, me: packState(state), ps: [[1, 0, 0, 0, 0, 0, RF_ALIVE, 2]], ad: [] });
+  assert.equal(JSON.parse(JSON.stringify(session.getState())).you.shield, true);
+  giveWeapon(state, WEAPON.RIFLE);
+  socket.message({ t: 'snap', time: 300, me: packState(state), ps: [[1, 0, 0, 0, 0, 0, RF_ALIVE, 2]], ad: [] });
+  assert.equal(JSON.parse(JSON.stringify(session.getState())).you.shield, false);
 });

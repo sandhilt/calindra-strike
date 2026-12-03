@@ -20,7 +20,7 @@ function pull(state: ReturnType<typeof armed>, seed = 7, buttons: number = BTN.A
 }
 
 test('legacy trigger pulls preserve their exact shot output', () => {
-  const legacy = Object.values(WEAPONS).filter(({ id }) => id !== WEAPON.SKULD && id !== WEAPON.FREYR);
+  const legacy = Object.values(WEAPONS).filter(({ id }) => id !== WEAPON.SKULD && id !== WEAPON.FREYR && id !== WEAPON.SHIELD);
   assert.equal(legacy.length, 25);
   const shots = legacy.map(({ id }) => {
     const state = armed(id);

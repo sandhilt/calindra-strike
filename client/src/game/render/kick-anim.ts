@@ -50,10 +50,19 @@ const MACHINE_GUN: KickFeel = {
   pushEasePerS: 2.4,
 };
 
+/**
+ * The AWP kicks less and lets go slower than the shotgun: a short hard shove put the receiver in the shooter's face, so it takes a
+ * smaller, rounder knock (tuning values). The bolt cycle that follows still shows the shot.
+ */
+const SNIPER_THUMP_PER_SHOT = 0.8;
+const SNIPER_THUMP_FALL_PER_S = 4;
+const SNIPER: KickFeel = { ...jolt(SNIPER_THUMP_PER_SHOT), thumpFallPerS: SNIPER_THUMP_FALL_PER_S };
+
 export function kickFeelFor(id: WeaponId | -1): KickFeel {
   if (id === WEAPON.LMG) return MACHINE_GUN;
   if (id === WEAPON.MGL) return jolt(1.8);
-  if (id === WEAPON.SNIPER || id === WEAPON.SHOTGUN) return jolt(1.6);
+  if (id === WEAPON.SNIPER) return SNIPER;
+  if (id === WEAPON.SHOTGUN) return jolt(1.6);
   return jolt(0.7);
 }
 

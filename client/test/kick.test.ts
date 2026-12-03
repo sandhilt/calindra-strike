@@ -22,7 +22,7 @@ function burst(id: number, seconds: number): number[] {
 }
 
 test('the guns that already felt right kick as they did: a jolt per shot that falls away in a straight line', () => {
-  for (const [id, perShot] of [[WEAPON.RIFLE, 0.7], [WEAPON.SNIPER, 1.6], [WEAPON.SHOTGUN, 1.6]] as const) {
+  for (const [id, perShot] of [[WEAPON.RIFLE, 0.7], [WEAPON.SHOTGUN, 1.6]] as const) {
     const feel = kickFeelFor(id);
     const kick: KickState = { thump: 0, push: 0 };
     fireKick(kick, feel);
@@ -32,6 +32,15 @@ test('the guns that already felt right kick as they did: a jolt per shot that fa
     for (let i = 0; i < 10; i++) fireKick(kick, feel);
     assert.equal(kickTotal(kick), 1.8, 'capped');
   }
+});
+
+test('the AWP kicks half as hard as the shotgun and lets go more slowly', () => {
+  const awp = kickFeelFor(WEAPON.SNIPER);
+  const shotgun = kickFeelFor(WEAPON.SHOTGUN);
+  const kick: KickState = { thump: 0, push: 0 };
+  fireKick(kick, awp);
+  assert.ok(kickTotal(kick) <= kickFeelFor(WEAPON.SHOTGUN).thumpPerShot / 2);
+  assert.ok(awp.thumpFallPerS < shotgun.thumpFallPerS, 'the knock rounds off instead of snapping back');
 });
 
 test('a machine gun burst holds the gun back a little and does not pump it a full stroke twelve times a second', () => {

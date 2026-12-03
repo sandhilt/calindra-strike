@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { DayLook } from './day-look.ts';
 import type { QualityProfile } from './quality.ts';
 import { glowMaterial } from './glow.ts';
+import { isWalkIn } from './mat-sides.ts';
 import { clipHaloToBand } from './halo-clip.ts';
 import { buildProps } from './props.ts';
 import { SnowView } from './snow.ts';
@@ -107,7 +108,7 @@ function materialFor(look: Look, christmas: boolean): THREE.Material {
       // Molten rock: self-lit orange-red; its emissive intensity scales at night with `emissives` in `applyLook`.
       return new THREE.MeshStandardMaterial({ color: '#b01800', emissive: '#ff3a00', emissiveIntensity: 1.5, roughness: 0.6 });
     case 'plant':
-      return new THREE.MeshStandardMaterial({ map: TEX.plant(), roughness: 0.9, vertexColors: true });
+      return new THREE.MeshStandardMaterial({ map: TEX.plant(), roughness: 0.9, vertexColors: true, side: isWalkIn(mat) ? THREE.DoubleSide : THREE.FrontSide });
     default: {
       const tex = TEX[mat]?.();
       const rough: Partial<Record<Mat, number>> = { mirror: 0.08, metal: 0.45, container: 0.55, charcoal: 0.75, desk: 0.55, tile: 0.35 };

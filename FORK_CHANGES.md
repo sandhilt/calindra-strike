@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-02
 
+- The free-fall panel moves to the right edge while the buy menu is open, so it no longer sits on top of the menu (`.buying .drop-hud` in `client/src/styles.css`, class set by `ClientGame.updateHud`). Style only.
+
 - The AWP kicks less in the first-person view: a smaller, slower knock instead of the shotgun's hard shove that put the receiver in the shooter's face (`SNIPER` in `client/src/game/render/kick-anim.ts`). Look only.
 
 - AWP reload stays in frame: the gun is lifted and turned like the pistol and the R7 instead of dropping low, so the hands and the magazine swap show, and both magazines rock toward the shooter (`EXCHANGE_FRAMING` in `client/src/game/render/viewmodel.ts`, `AWP_MAG_ROCK_RAD` in `reload-anim.ts`). Look only, every tier.

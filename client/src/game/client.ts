@@ -2558,6 +2558,8 @@ export class ClientGame {
   private updateHud(overlay: ScopeOverlay): void {
     const hud = this.hud;
     hud.root.classList.toggle('spectating', this.watching());
+    // The buy menu docks on the left and the free-fall panel sits at the centre: they overlap on a narrow window, so the panel moves right.
+    hud.root.classList.toggle('buying', this.buyOpen);
     const s = this.me;
     const def = weaponDef(s.weapon);
     const now = this.serverNow();

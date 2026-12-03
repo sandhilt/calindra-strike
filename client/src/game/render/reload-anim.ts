@@ -167,8 +167,8 @@ function exchangePose({ phase, t }: ReloadCursor, weapon: ExchangeWeapon): Reloa
       pose.spareVisible = true;
       pose.spareLift = 0;
       pose.boltPull = ramp(t, racking, 0.39) * (1 - ramp(t, 0.42, 0.54));
-      // The handle rises before it slides back and drops after it has gone home (rigs without a lift ignore it).
-      pose.boltLift = ramp(t, Math.max(0, racking - 0.08), racking) * (1 - ramp(t, 0.54, 0.62));
+      // The handle rises before it slides back and drops after it has gone home; only the bolt-action rifle has one.
+      if (weapon === WEAPON.SNIPER) pose.boltLift = ramp(t, Math.max(0, racking - 0.08), racking) * (1 - ramp(t, 0.54, 0.62));
       pose.boltHand = 1 - ramp(t, 0.65, 0.97);
       pose.hand = 1 - ramp(t, 0.54, 0.93);
       pose.supportBolt = 1;

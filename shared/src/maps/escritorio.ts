@@ -24,11 +24,17 @@ export function buildEscritorio(): MapDef {
   b.add(X, WALL, -Z, X + 32, 3200, Z, 'clip', { visible: false, shoot: true });
   b.add(-X - 32, WALL, -Z, -X, 3200, Z, 'clip', { visible: false, shoot: true });
   b.sealOutside(X, Z);
-  // neon baseboard + top band
-  b.deco(-X, 0, -Z, X, 6, -Z + 3);
-  b.deco(-X, 0, Z - 3, X, 6, Z);
-  b.deco(-X, 0, -Z, -X + 3, 6, Z);
-  b.deco(X - 3, 0, -Z, X, 6, Z);
+  // Keep the halo centres just above the room-facing edge of the baseboards.
+  const neonTint = 0xa5fa00;
+  const neonHalo = '#a5fa00';
+  const baseboardHeight = 6;
+  const baseboardDepth = 3;
+  b.mirrored(() => {
+    b.deco(-X, 0, -Z, X, baseboardHeight, -Z + baseboardDepth, 'glow', neonTint);
+    b.deco(-X, 0, -Z, -X + baseboardDepth, baseboardHeight, Z, 'glow', neonTint);
+    for (const x of [-260, 120, 760]) b.light(x, baseboardHeight + 1, -Z + baseboardDepth, neonHalo);
+    for (const z of [-810, -440, -120]) b.light(-X + baseboardDepth, baseboardHeight + 1, z, neonHalo);
+  });
 
   // center: kitchen island ("copa") + coffee machine
   b.add(-192, 0, -56, 192, 40, 56, 'tile');

@@ -15,6 +15,8 @@ Changes made after the baseline, newest day first.
 
 - Debug defusion animates a bad deploy on the laptop while attackers plant the bug (`plant-screen.ts`), with planting frames in the laptop preview.
 
+- Escritório’s green wall baseboards now glow with green neon halos (`shared/src/maps/escritorio.ts`).
+
 
 - Mirante: four planters (and their mirrored four) stood inside the 200 by 20 ad boards, so a hedge showed as a green patch in the board's face, and the box of one planter even filled a board entirely. They now sit beside their boards (`cover` in `shopping-top.ts`: x -940, 467 and 1075, and the two narrow ones at z -796). `shared/test/mirante-planters.test.ts` fails a planter or hedge that overlaps any other box on the gallery, on both Shopping maps (two of its four cases fail on the old layout). Planters are solid, so this changes collision: `PROTOCOL_VERSION` is 34, up from 33, and an older client would bump into planters at their old spots. Sightlines and bot tests still pass. Not seen in the browser.
 

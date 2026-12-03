@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { getMaps, LIFT_DOOR_HEIGHT_UNITS, strandBulbs, strandPoint } from '../src/index.ts';
-import { isBrandMat } from '../src/maps/brands.ts';
+import { brandMat, isBrandMat } from '../src/maps/brands.ts';
 import { buildShopping } from '../src/maps/shopping.ts';
 import { buildShoppingNatal, covers, GARLAND_TINTS, SNOWMAN_EXIT_CLEARANCE } from '../src/maps/shopping-natal.ts';
 import { BAY_ESCALATORS, BAY_TOP_Z, CANOPY_BOTTOM, DECK, DECK3, FACADE_Z, GALLERY_Z, TOP_X, X, Z } from '../src/maps/shopping-levels.ts';
@@ -314,10 +314,10 @@ describe('Shopping Sul Rio: Natal', () => {
   });
 });
 
-it('hangs mirrored swags on all three floors, under the canopy and at the ground-floor fascias', () => {
+it('hangs mirrored swags on all three floors, under the canopy and at storefront fascias', () => {
   const strands = natal.props.filter((p) => p.kind === 'twinkleLights');
-  assert.equal(strands.length, 50);
-  assert.equal(strands.reduce((total, strand) => total + strand.bulbs, 0), 318);
+  assert.equal(strands.length, 58);
+  assert.equal(strands.reduce((total, strand) => total + strand.bulbs, 0), 390);
   assert.ok(getMaps().filter(({ id }) => id !== natal.id).every((map) => map.props.every(({ kind }) => kind !== 'twinkleLights')));
   for (const y of [DECK - 18, DECK + 64, DECK3 + 64]) {
     assert.equal(strands.filter((p) => p.y === y && Math.abs(p.z) === -GALLERY_Z - 4).length, 4);
@@ -331,8 +331,37 @@ it('hangs mirrored swags on all three floors, under the canopy and at the ground
   }
 });
 
-it('keeps the strands clear of sign faces, doorways and escalator approaches', () => {
-  const signs = retained.filter(({ mat }) => isBrandMat(mat));
+it('frames the crosses on both Mirante pharmacy fascias, including Droga Raio', () => {
+  const twinkleLights = natal.props.filter((prop) => prop.kind === 'twinkleLights');
+  for (const brand of ['droga-raio', 'pague-pouco'] as const) {
+    const sign = retained.find(({ mat }) => mat === brandMat(brand));
+    assert.ok(sign);
+    const side = Math.sign(sign.min.z);
+    const fasciaFace = side < 0 ? sign.min.z : sign.max.z;
+    const fascia = retained.find(({ min, max, tint }) => tint === 0xeef2f6 &&
+      (side < 0 ? max.z : min.z) === fasciaFace && min.x < sign.min.x && max.x > sign.max.x &&
+      min.y < sign.min.y && max.y > sign.max.y);
+    assert.ok(fascia);
+    const strands = twinkleLights.filter(({ y, z }) => y > DECK3 && Math.abs(z - fasciaFace) < 28);
+    assert.equal(strands.length, 4);
+    const centreY = (sign.min.y + sign.max.y) / 2;
+    for (const [left, right] of [[fascia.min.x, sign.min.x - 6], [sign.max.x + 6, fascia.max.x]]) {
+      const flank = strands.filter(({ x, x2 }) => Math.min(x, x2) > left && Math.max(x, x2) < right);
+      assert.equal(flank.length, 2);
+      assert.equal(flank.filter(({ y }) => y > centreY).length, 1);
+      for (const strand of flank) {
+        assert.equal(strand.z, fasciaFace - side * 4);
+        assert.equal(strand.z2, strand.z);
+        assert.ok(strandPoint(strand, 0.5).y > fascia.min.y);
+        assert.ok(strand.y < fascia.max.y);
+      }
+    }
+  }
+});
+
+it('keeps the strands clear of sign faces, pharmacy crosses, doorways and escalator approaches', () => {
+  const signs = retained.filter(({ min, mat, tint }) => isBrandMat(mat) ||
+    tint === 0x2f9e44 && Math.abs(Math.abs(min.z) - Math.abs(FACADE_Z)) < 16 && min.y > DECK3);
   const doors = natal.features.filter((feature) => 'width' in feature);
   const liftDoors = natal.lifts.flatMap(({ doors }) => doors);
   const escalators = natal.props.filter((prop) => prop.kind === 'escalator');

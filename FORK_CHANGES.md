@@ -23,6 +23,9 @@ Changes made after the baseline, newest day first.
 
 - A shot air conditioning duct now hisses as well as puffing: `Sfx.ductHiss` plays bright filtered noise at the hole for the 2 seconds of the leak, swelling at once and fading with the puffs (`ductHissCurve` in `duct-leak.ts`, pinned by `client/test/duct-leak.test.ts`). It plays on every tier, since a sound costs almost nothing, while the visible puffs stay high only. Several pellets in one duct share one hiss (a 0.25 s gap). The scenario explorer plays it too. Measured offline in headless Chromium (the same filter graph and curve through an `OfflineAudioContext`, 0.5 s windows): RMS 0.044, 0.026, 0.010, 0.002, then 0 at 2 s.
 
+- Touchpad help: the controls page (lobby, Esc menu and weapon viewer) ends with a **touchpad** section (tap to fire, two-finger click to aim, keys for lean, scroll for weapons, sensitivity), its labels taken from the current bindings (`touchpadTips` in `client/src/ui/controls-list.ts`). Client only; no protocol or tier change.
+
+
 - `PROTOCOL_VERSION` is 33. The mall and map work (protocol 32 on its branch) and the ZupoCoin buy menu (also 32) were merged into `main` together, so the combined version moves one step to tell old clients from both.
 
 - Shopping Sul Rio: the four food court halos (`#ffd9a0`, one per kitchen) hung in the air 26 units under the slab with no fixture, the same defect the Mirante shop lamps had. Each kitchen now has a lamp bar (140 by 6 units) flush under the food court ceiling over its tray counter, and its halo hangs on the bar's underside. `shared/test/lamp-halos.test.ts` checks the food court colour too. The ground floor shops were already done with the Mirante (their inner pair of bars carries a halo each); the open promenade has no lights.

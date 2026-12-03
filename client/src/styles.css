@@ -338,6 +338,9 @@ input:focus-visible {
 
 .controls-section h4 svg { width: 16px; height: 16px; color: var(--lime); }
 
+.touchpad-tips { display: grid; gap: 6px; margin: 0; padding-left: 18px; line-height: 1.45; }
+.touchpad-tips b { color: var(--text, inherit); font-weight: 600; }
+
 .controls-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));

@@ -19,16 +19,26 @@ const EASEL_PANEL_HEIGHT = 40;
 const EASEL_PRINT_WIDTH_UNITS = 28;
 const EASEL_PRINT_HEIGHT_UNITS = 32;
 const EASEL_RIBBON_HEIGHT_UNITS = EASEL_PRINT_HEIGHT_UNITS * EASEL_RIBBON_PX / EASEL_FACE_PX;
-const EASEL_RIBBON_LIFT_UNITS = 0.08;
+/**
+ * How far the printed face floats off the panel, and the ribbon off the print. A 24 bit depth buffer from 1 to 12000 units
+ * resolves about 0.06 units at 1000 and 0.25 at 2000, so a smaller gap flickers from across the mall; the polygon offsets
+ * below settle what a gap cannot.
+ */
+export const EASEL_PRINT_LIFT_UNITS = 0.3;
+export const EASEL_RIBBON_LIFT_UNITS = 0.3;
+const EASEL_PANEL_THICKNESS_UNITS = 2;
 const EASEL_FRAME = 0x242126;
 const BIN_WOOD = 0x97643c;
 const BIN_STEEL = 0xb8c0c7;
 const BIN_INTERIOR = 0x262723;
 
+/** The print (and the ribbon over it, with a stronger pull) always wins the depth test against the surface it lies on. */
 function printedMesh(planes: THREE.PlaneGeometry[], texture: THREE.CanvasTexture): THREE.Mesh {
   const geometry = mergeGeometries(planes);
   for (const plane of planes) plane.dispose();
-  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map: texture, side: THREE.FrontSide }));
+  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    map: texture, side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  }));
 }
 
 function label(ctx: CanvasRenderingContext2D, text: string, y: number, size: number, color: string, x = 64): void {
@@ -72,11 +82,13 @@ export function buildSaleEasels(items: readonly Easel[], statics: Parts): PropGr
     for (const side of [-1, 1]) {
       const tilt = -side * angle;
       const middleZ = side * halfSpread / 2;
-      statics.box(SALE_EASEL_WIDTH_UNITS, EASEL_PANEL_HEIGHT, 2, EASEL_FRAME,
+      statics.box(SALE_EASEL_WIDTH_UNITS, EASEL_PANEL_HEIGHT, EASEL_PANEL_THICKNESS_UNITS, EASEL_FRAME,
         { x: 0, y: middleY, z: middleZ, rot: [tilt, 0, 0] });
+      // Along the panel's own normal, so the tilt does not eat into the gap.
+      const reach = EASEL_PANEL_THICKNESS_UNITS / 2 + EASEL_PRINT_LIFT_UNITS;
       const face = new THREE.Matrix4().makeRotationX(tilt)
         .multiply(new THREE.Matrix4().makeRotationY(side < 0 ? Math.PI : 0))
-        .setPosition(0, middleY, middleZ + side * 1.1)
+        .setPosition(0, middleY - side * Math.sin(tilt) * reach, middleZ + side * Math.cos(tilt) * reach)
         .premultiply(world);
       const plane = new THREE.PlaneGeometry(EASEL_PRINT_WIDTH_UNITS, EASEL_PRINT_HEIGHT_UNITS);
       atlasRow(plane, row, brands.length);
@@ -133,7 +145,7 @@ export function buildRecycleBins(items: readonly Bin[], statics: Parts): THREE.M
       const plane = new THREE.PlaneGeometry(26, 13);
       atlasRow(plane, side < 0 ? 0 : 1, 2);
       plane.rotateY(Math.PI);
-      plane.translate(panelX, 31, -depth / 2 - 0.05);
+      plane.translate(panelX, 31, -depth / 2 - EASEL_PRINT_LIFT_UNITS);
       plane.rotateY(yaw);
       plane.translate(x, y, z);
       planes.push(plane);
@@ -158,7 +170,7 @@ interface SaleRibbonInstance {
 }
 
 function saleRibbonBatch(name: string, instances: readonly SaleRibbonInstance[], texture: THREE.CanvasTexture): PropGroup {
-  const material = new THREE.MeshBasicMaterial({ map: texture });
+  const material = new THREE.MeshBasicMaterial({ map: texture, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), material, instances.length);
   mesh.name = name;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

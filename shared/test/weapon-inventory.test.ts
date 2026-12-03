@@ -26,11 +26,12 @@ test('derived loadout and airdrop pools preserve the current order and odds', ()
     WEAPON.BERSERKER, WEAPON.HEIMDALL, WEAPON.TYR, WEAPON.FREYR, WEAPON.VIDAR, WEAPON.ODIN,
     WEAPON.ULLR, WEAPON.FENRIR, WEAPON.SURTR,
   ]);
-  assert.deepEqual(LEGENDARIES, [WEAPON.SNIPER, WEAPON.LMG]);
+  assert.deepEqual(LEGENDARIES, [WEAPON.SNIPER, WEAPON.LMG, WEAPON.SHIELD]);
   assert.equal(pickLegendary(0), WEAPON.SNIPER);
-  assert.equal(pickLegendary(0.65 - Number.EPSILON), WEAPON.SNIPER);
-  assert.equal(pickLegendary(0.65), WEAPON.LMG);
-  assert.equal(pickLegendary(1 - Number.EPSILON), WEAPON.LMG);
+  assert.equal(pickLegendary(0.5), WEAPON.SNIPER);
+  assert.equal(pickLegendary(0.7), WEAPON.LMG);
+  assert.equal(pickLegendary(0.95), WEAPON.SHIELD);
+  assert.equal(pickLegendary(1 - Number.EPSILON), WEAPON.SHIELD);
 });
 
 test('giveWeapon replaces and equips the gun in its own slot and refuses melee', () => {

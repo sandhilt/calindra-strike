@@ -801,6 +801,8 @@ export class BotBrain {
     // out of ammo on the primary: fall back like a player would
     const def = weaponDef(s.weapon);
     if (def.mag > 0 && s.mag[s.weapon] === 0 && !this.hasReloadAmmo(s)) weapon = s.weapon === s.secondary ? 3 : 2;
+    // The shield is not a gun: a bot that carries it in hand fights with its pistol.
+    if (def.shield) weapon = 2;
 
     if (s.dropping) {
       // glide toward the action and dive once roughly above it

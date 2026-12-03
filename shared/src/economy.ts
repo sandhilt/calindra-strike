@@ -9,7 +9,7 @@ export function isBuyableWeapon(v: unknown): v is WeaponId {
 
 export function priceOf(weapon: WeaponId, gold: boolean): number | null {
   const def = weaponDef(weapon);
-  if (gold && weaponSlot(def) !== 1) return null;
+  if (gold && (weaponSlot(def) !== 1 || def.shield !== undefined)) return null;
   const price = def.price;
   return price === null ? null : price * (gold ? GOLD_PRICE_MULT : 1);
 }

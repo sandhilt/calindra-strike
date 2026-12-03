@@ -231,6 +231,8 @@ export type GameEvent =
   | { k: 'buy'; w: WeaponId; ok: 0; why?: BuyRefusal }
   /** The gun of player `id` jammed (on 1) or its last rap cleared the jam (on 0). Broadcast to everyone, so the client can play it and show a notice. */
   | { k: 'jam'; id: number; on: 0 | 1 }
+  /** Shot `by` was stopped by the shield of `id` (one event per shot and holder, not per ray). Broadcast to everyone, so the client can play the clang. */
+  | { k: 'block'; id: number; by: number; w: WeaponId }
   | { k: 'join'; id: number }
   | { k: 'leave'; id: number }
   | { k: 'team'; id: number; team: number; auto: number };

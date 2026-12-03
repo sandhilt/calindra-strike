@@ -65,6 +65,9 @@ import {
   type WeaponId,
   ZONE_HEAD,
   ZONE_LEGS,
+  SHIELD_RULES,
+  holdsShield,
+  shieldBlocks,
   absorbArmor,
   applyCmd,
   jamChange,
@@ -1715,6 +1718,7 @@ export class Game {
     }
 
     const damageBy = new Map<ServerPlayer, { dmg: number; head: boolean; zone: number; armorLoss?: number }>();
+    const shieldedBy = new Set<ServerPlayer>();
     const ends: number[] = [];
     const { ox, oy, oz } = shot;
     for (let i = 0; i < shot.dirs.length; i += 3) {
@@ -1723,10 +1727,10 @@ export class Game {
       const dz = shot.dirs[i + 2];
       const wall = this.world.trace(ox, oy, oz, dx, dy, dz, def.range);
       const limit = wall ? wall.t : def.range;
-      let best: { t: number; zone: number; q: ServerPlayer } | null = null;
+      let best: { t: number; zone: number; q: ServerPlayer; x: number; z: number; yaw: number } | null = null;
       for (const tg of targets) {
         const hit = rayHitbox(ox, oy, oz, dx, dy, dz, tg.x, tg.y, tg.z, tg.stance, tg.lean, tg.yaw, limit);
-        if (hit && (!best || hit.t < best.t)) best = { ...hit, q: tg.q };
+        if (hit && (!best || hit.t < best.t)) best = { ...hit, q: tg.q, x: tg.x, z: tg.z, yaw: tg.yaw };
       }
       const dist = best ? best.t : limit;
       ends.push(round(ox + dx * dist, 10), round(oy + dy * dist, 10), round(oz + dz * dist, 10));
@@ -1746,6 +1750,9 @@ export class Game {
           const dmg = blastDamage(this.world, origin, center, def.damage, true);
           if (dmg > 0) damageBy.set(p, { dmg, head: false, zone: ZONE_BODY });
         }
+      } else if (best && this.shieldStops(best, ox, oz)) {
+        // the ray ends on the shield, as the tracer already does; the holder's place and yaw are the lag compensated ones
+        shieldedBy.add(best.q);
       } else if (best) {
         const zoneMult = best.zone === ZONE_HEAD ? def.headMult : best.zone === ZONE_LEGS ? 0.75 : 1;
         const base = weaponDamage(def, shot.weapon === p.state.primary && p.state.gold, shot.heavy);
@@ -1766,12 +1773,18 @@ export class Game {
       }
     }
     this.emit({ k: 'shot', id: p.id, w: shot.weapon, o: [round(ox, 10), round(oy, 10), round(oz, 10)], e: ends, h: shot.heavy ? 1 : 0 }, p.id);
+    for (const holder of shieldedBy) this.emit({ k: 'block', id: holder.id, by: p.id, w: shot.weapon });
     for (const [victim, acc] of damageBy) {
       const damage = acc.armorLoss === undefined
         ? absorbArmor(acc.dmg, victim.state.armor, def.armorPen)
         : { hp: acc.dmg, armorLoss: acc.armorLoss };
       this.damage(victim, p, damage, acc.head, acc.zone, shot.weapon);
     }
+  }
+
+  /** A frontal hitscan ray that reaches a holder of the shield is stopped there (shield.ts). Explosions are not stopped. */
+  private shieldStops(hit: { q: ServerPlayer; x: number; z: number; yaw: number; zone: number }, ox: number, oz: number): boolean {
+    return holdsShield(hit.q.state) && shieldBlocks(hit.yaw, ox - hit.x, oz - hit.z, hit.zone, SHIELD_RULES);
   }
 
   private sameTeam(a: ServerPlayer, b: ServerPlayer): boolean {

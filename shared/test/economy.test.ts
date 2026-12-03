@@ -37,7 +37,7 @@ describe('weapon tables', () => {
       WEAPON.SKULD, WEAPON.SINDRI, WEAPON.GUNGNIR, WEAPON.HUGINN, WEAPON.CORVOS, WEAPON.TEMPESTADE,
       WEAPON.LOKI, WEAPON.HEL, WEAPON.VALQUIRIA, WEAPON.SKADI,
       WEAPON.BERSERKER, WEAPON.HEIMDALL, WEAPON.TYR, WEAPON.FREYR, WEAPON.VIDAR, WEAPON.ODIN,
-      WEAPON.ULLR, WEAPON.FENRIR, WEAPON.SURTR,
+      WEAPON.ULLR, WEAPON.FENRIR, WEAPON.SURTR, WEAPON.SHIELD,
     ]);
     assert.ok(BUY_MENU_WEAPONS.every((w) => isBuyableWeapon(w)));
     assert.equal(new Set(BUY_MENU_WEAPONS).size, BUY_MENU_WEAPONS.length);
@@ -123,7 +123,7 @@ it('offers gold variants for buyable primaries within the default cap', () => {
     const { id } = def;
     const standard = priceOf(id, false);
     const gold = priceOf(id, true);
-    if (standard === null || weaponSlot(def) !== 1) {
+    if (standard === null || weaponSlot(def) !== 1 || def.shield !== undefined) {
       assert.equal(gold, null);
     } else {
       assert.equal(gold, standard * 2);

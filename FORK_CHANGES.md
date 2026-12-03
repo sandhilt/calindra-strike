@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-03
+- The defusion laptop overlay (planting and defusing) is up to 960 px wide instead of 720, so its screens can be read in a match (`.defuse-overlay` in `client/src/styles.css`). Small windows still shrink it to fit their height, so its top is never cut.
 - First blood is announced once per round only in LMS and Gincana. In debug defusion and hora de almoçar it is announced once per match, no longer again when a round turns (`Game.startBombRound` and `startLunchRound` stopped re-arming it). Server only, no protocol change.
 - Forja: Vulcão gets blood red neon baseboards and wall and floor wash in place of the base map's lime (`buildForja({ neon })`, `VULCAO_NEON_BLOOD_RED` in `shared/src/maps/forja-vulcao.ts`). Same boxes and props as before, only the colour; the base Forja stays lime. The lime trims on the wall tops and buildings are unchanged.
 - Fix the first-person arms coming away from the body when reloading while running (seen on the Faísca P9): the run pose no longer applies during a reload, as it already did not while firing or aiming (`runPoseHeld` in `client/src/game/render/movement-pose.ts`, used by `viewmodel.ts`). The weapon viewer gets `run=1` to hold the run pose (`?viewer&weapon=faisca&reload=0.4&run=1`).

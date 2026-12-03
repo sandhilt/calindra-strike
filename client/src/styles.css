@@ -3501,7 +3501,7 @@ input:focus-visible {
   inset: auto auto 96px 50%;
   transform: translateX(-50%);
   /* Also bounded by the window's height (the 96px under it and a 16px margin over it), so a short window shrinks the laptop instead of cutting its top. */
-  width: min(720px, 94vw, calc((100vh - 112px) * 720 / 460));
+  width: min(960px, 94vw, calc((100vh - 112px) * 720 / 460));
   height: auto;
   aspect-ratio: 720 / 460;
   pointer-events: none;

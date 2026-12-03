@@ -116,6 +116,11 @@ export type MapProp =
   | { kind: 'cook'; x: number; y: number; z: number; voice: CookVoice }
   /** A digital ad screen centred on (x, y, z), `width` by `height` units, facing local -z, that slides through a loop of store ads. Look only: the body behind it is a Box. */
   | { kind: 'adScreen'; x: number; y: number; z: number; yaw: number; width: number; height: number }
+  /**
+   * Neon light spilling up a wall and across the floor from `width` units of baseboard centred on (x, y, z), facing local -z
+   * (into the room), `color` as 0xRRGGBB. Look only: the baseboard itself is a Box.
+   */
+  | { kind: 'neonWash'; x: number; y: number; z: number; yaw: number; width: number; color: number }
   /** A store's own digital screen (menu or promotion), centred on (x, y, z) and facing local -z. Look only: its bezel is a Box. */
   | { kind: 'storeScreen'; x: number; y: number; z: number; yaw: number; width: number; height: number; brand: StoreScreenBrand }
   /**

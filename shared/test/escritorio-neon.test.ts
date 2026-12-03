@@ -6,7 +6,7 @@ import { lightBand } from '../src/maps/light-band.ts';
 
 const map = buildEscritorio();
 const stripe = map.boxes.filter((box) => box.mat === 'glow');
-const halos = map.lights.filter((light) => light.color === '#a5fa00');
+const washes = map.props.filter((prop) => prop.kind === 'neonWash');
 
 test('Escritório has one green, shoot-through neon baseboard per perimeter wall', () => {
   const { minX, maxX, minZ, maxZ } = map.bounds;
@@ -24,22 +24,25 @@ test('Escritório has one green, shoot-through neon baseboard per perimeter wall
   }
 });
 
-test('Escritório neon halos sit over each baseboard inside the perimeter', () => {
+test('Escritório has no round halos, and one neon wash per baseboard facing into the room', () => {
   const { minX, maxX, minZ, maxZ } = map.bounds;
-  assert.equal(halos.length, 12);
-  const lit = new Set();
-  for (const light of halos) {
-    assert.ok(light.x > minX && light.x < maxX && light.z > minZ && light.z < maxZ);
-    const strip = stripe.find((box) =>
-      light.x >= box.min.x && light.x <= box.max.x &&
-      light.z >= box.min.z && light.z <= box.max.z &&
-      light.y === box.max.y + 1,
-    );
-    assert.ok(strip);
-    lit.add(strip);
-    assert.equal(lightBand(map.boxes, light).floor, 0);
-  }
-  assert.equal(lit.size, stripe.length);
+  assert.deepEqual(map.lights.filter((light) => light.color === '#a5fa00'), []);
+  assert.equal(washes.length, 4);
+  const spans = washes.map((wash) => {
+    assert.equal(wash.kind, 'neonWash');
+    if (wash.kind !== 'neonWash') throw new Error('unreachable');
+    assert.equal(wash.color, 0xa5fa00);
+    // The wash faces the way a screen does: yaw 0 looks toward -z. It must face the middle of the room.
+    const facing = [-Math.sin(wash.yaw), -Math.cos(wash.yaw)];
+    assert.ok(facing[0] * -wash.x + facing[1] * -wash.z >= 0, `faces the wall at ${wash.x}, ${wash.z}`);
+    return [Math.round(wash.x), Math.round(wash.z), wash.width];
+  }).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  assert.deepEqual(spans, [
+    [minX, 0, maxZ - minZ],
+    [0, minZ, maxX - minX],
+    [0, maxZ, maxX - minX],
+    [maxX, 0, maxZ - minZ],
+  ].sort((p, q) => p[0] - q[0] || p[1] - q[1]));
 });
 
 test('Escritório solid boxes match the layout before the neon change', () => {

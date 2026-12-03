@@ -147,6 +147,7 @@ export class MapBuilder {
       case 'vent':
       case 'lift':
       case 'adScreen':
+      case 'neonWash':
       case 'saleEasel':
       case 'saleRibbon':
       case 'recycleBin':

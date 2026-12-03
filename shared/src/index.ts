@@ -32,3 +32,4 @@ export * from './spawn.ts';
 export * from './economy.ts';
 export * from './loot.ts';
 export * from './first-blood.ts';
+export * from './lava.ts';

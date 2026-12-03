@@ -73,6 +73,14 @@ export const DROP_ACCEL = 4;
 export const SPAWN_PROTECT_TICKS = 90; // 1.5s after landing
 export const SPAWN_EXPOSURE_RANGE_UNITS = 1600;
 export const SPAWN_EXPOSURE_PENALTY_UNITS = 1600;
+/** Lava burns a landed player who stands in it: health lost per second (tuning value, units of health/s). */
+export const LAVA_DAMAGE_PER_SECOND = 40;
+/** The server applies lava damage once every this many ticks, as one batch of health. */
+export const LAVA_BATCH_TICKS = 10;
+/** Spawns, airdrops and bot goals keep this far from a lava box's edge, horizontally (units). */
+export const LAVA_MARGIN_UNITS = 24;
+/** Feet this far under a lava box's bottom still count as standing in it, for float slack on the ground (units). */
+export const LAVA_FEET_TOLERANCE_UNITS = 2;
 /** Default time without input before an idle player goes back to the lobby (server setting). */
 export const IDLE_KICK_SECONDS = 60;
 /** Same, during the warmup: players wait there for the match to fill up, so they may stay idle longer. */

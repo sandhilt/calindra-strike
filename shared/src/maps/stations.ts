@@ -3,6 +3,7 @@ export const STATIONS = {
   escritorio: { name: 'Rádio da Firma', theme: 'Instrumental de escritório' },
   shopping: { name: 'Rádio Valhalla', theme: 'Música ambiente de shopping' },
   'shopping-natal': { name: 'Rádio Valhalla Natal', theme: 'Clássicos de Natal no shopping' },
+  'forja-vulcao': { name: 'Rádio do Vulcão', theme: 'Rock de oficina com lava' },
 };
 
 export type StationId = keyof typeof STATIONS;

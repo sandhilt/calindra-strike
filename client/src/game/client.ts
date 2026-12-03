@@ -162,6 +162,7 @@ import { canRunSpectatorAction, canWatchEliminationRound, deathLookTarget, death
 import { ViewModel } from './render/viewmodel.ts';
 import { weaponSkin, type WeaponSkin } from './render/weapons3d.ts';
 import { weaponIcon } from './render/weapon-icons.ts';
+import { isLavaKill } from './lava-kill.ts';
 import { LEAN_ROLL_RAD, SPRINT_FOV_KICK_DEG, movementEye, stepBlend } from './render/movement-pose.ts';
 import { easeFov } from './render/zoom.ts';
 import { RAINBOW_PAINT } from './render/spray-look.ts';
@@ -1268,8 +1269,13 @@ export class ClientGame {
       case 'kill': {
         const k = this.nameOf(e.by);
         const v = this.nameOf(e.to);
-        const def = weaponDef(e.w);
-        this.hud.killfeed(k.name, k.color, v.name, v.color, def.tag, weaponIcon(def.id), e.hs === 1, this.feedInvolvement(e.by, e.to));
+        // Lava has no killer, so its feed line and death panel carry no weapon, icon or killer.
+        const lava = isLavaKill(e);
+        if (lava) this.hud.lavaFeed(v.name, v.color, this.feedInvolvement(e.by, e.to));
+        else {
+          const def = weaponDef(e.w);
+          this.hud.killfeed(k.name, k.color, v.name, v.color, def.tag, weaponIcon(def.id), e.hs === 1, this.feedInvolvement(e.by, e.to));
+        }
         if (e.fb === 1) {
           // The server marks the round's first kill. Everyone in the match hears it, and it replaces the killer's headshot line.
           this.sfx.firstBlood();
@@ -1290,9 +1296,9 @@ export class ClientGame {
           this.followedId = -1;
           this.deathWaitMs = e.wait;
           this.deathPos.set(this.me.x, this.me.y, this.me.z);
-          this.killerId = e.by;
+          this.killerId = lava ? -1 : e.by;
           this.deathLookId = -1;
-          this.hud.setDeath({ killer: k.name, color: k.color, weapon: def.name, hs: e.hs === 1 });
+          this.hud.setDeath(lava ? { lava: true } : { killer: k.name, color: k.color, weapon: weaponDef(e.w).name, hs: e.hs === 1 });
           if (this.deadWatchingRound()) this.enterRoundWatch();
           this.sfx.setWind(0);
         } else {

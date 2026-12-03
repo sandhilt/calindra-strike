@@ -1,0 +1,106 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildForja } from '../src/maps/forja.ts';
+import { buildForjaVulcao } from '../src/maps/forja-vulcao.ts';
+import { getMaps, lavaAt, overLava } from '../src/index.ts';
+import type { Box, MapDef } from '../src/maps/types.ts';
+
+const key = (value: unknown): string => JSON.stringify(value);
+const base = buildForja();
+const variant = buildForjaVulcao();
+const JUMP_UNITS = 45;
+
+/** Boxes of `from` that `to` does not repeat, by content. */
+function missingFrom(from: readonly Box[], to: readonly Box[]): Box[] {
+  const keys = new Set(to.map(key));
+  return from.filter((box) => !keys.has(key(box)));
+}
+
+describe('Forja: Vulcão inherits the base map', () => {
+  it('is the base map with the anvil core replaced by the volcano', () => {
+    assert.deepEqual(missingFrom(base.boxes, variant.boxes).map((box) => box.mat), ['lime']);
+    const added = missingFrom(variant.boxes, base.boxes);
+    assert.ok(added.length > 0);
+    assert.ok(added.every((box) => box.mat === 'lava' || box.mat === 'charcoal' || box.mat === 'brick'));
+  });
+
+  it('keeps every other box, feature and landing point of the base', () => {
+    assert.deepEqual(variant.features, base.features);
+    assert.deepEqual(variant.airdropPoints, base.airdropPoints);
+    assert.deepEqual(variant.supplies, base.supplies);
+    assert.deepEqual(variant.lifts, base.lifts);
+    assert.deepEqual(variant.lights, base.lights);
+    assert.equal(variant.weather, base.weather);
+  });
+
+  it('keeps the base props, but the speakers play the variant station', () => {
+    const others = (map: MapDef) => map.props.filter((p) => p.kind !== 'speaker' && p.kind !== 'volcanoSmoke');
+    assert.deepEqual(others(variant), others(base));
+    const speakers = variant.props.filter((p) => p.kind === 'speaker');
+    assert.equal(speakers.length, base.props.filter((p) => p.kind === 'speaker').length);
+    assert.ok(speakers.every((p) => p.kind === 'speaker' && p.station === 'forja-vulcao'));
+  });
+
+  it('keeps the base map free of lava and volcano smoke', () => {
+    assert.equal(base.boxes.some((box) => box.mat === 'lava'), false);
+    assert.equal(base.props.some((p) => p.kind === 'volcanoSmoke'), false);
+  });
+
+  it('is registered in the rotation after Shopping Valhalla: Natal', () => {
+    const ids = getMaps().map((map) => map.id);
+    assert.equal(ids.at(-1), 'forja-vulcao');
+    assert.equal(ids.indexOf('forja-vulcao'), ids.indexOf('shopping-natal') + 1);
+  });
+
+  it('has its own name, subtitle and a warmer theme', () => {
+    assert.equal(variant.id, 'forja-vulcao');
+    assert.equal(variant.name, 'Forja: Vulcão');
+    assert.notEqual(variant.subtitle, base.subtitle);
+    assert.notEqual(variant.theme.skyTop, base.theme.skyTop);
+  });
+});
+
+describe('the volcano', () => {
+  const added = missingFrom(variant.boxes, base.boxes);
+  const cone = added.filter((box) => box.mat === 'charcoal' || box.mat === 'brick');
+
+  it('steps up in tiers a player can jump', () => {
+    const tops = [...new Set(cone.map((box) => box.max.y))].sort((a, b) => a - b);
+    assert.deepEqual(tops, [120, 144, 168, 192]);
+    const widths = tops.map((top) => Math.max(...cone.filter((box) => box.max.y === top).map((box) => box.max.x - box.min.x)));
+    assert.deepEqual(widths, [176, 144, 112, 80]);
+    for (let i = 1; i < tops.length; i++) assert.ok(tops[i] - tops[i - 1] <= JUMP_UNITS);
+  });
+
+  it('has a crater lake on the top tier and smoke above it', () => {
+    const crater = added.filter((box) => box.mat === 'lava' && box.min.y === 192);
+    assert.equal(crater.length, 1);
+    assert.equal(crater[0].max.y, 196);
+    assert.equal(crater[0].min.x, -24);
+    assert.equal(crater[0].max.x, 24);
+    assert.ok(variant.props.some((p) => p.kind === 'volcanoSmoke' && p.x === 0 && p.z === 0 && p.y >= 196));
+  });
+
+  it('puts four pools on the platform corners, each clear of every solid box', () => {
+    const pools = added.filter((box) => box.mat === 'lava' && box.min.y === 96);
+    assert.equal(pools.length, 4);
+    for (const pool of pools) {
+      const blocked = variant.boxes.filter((box) => box.solid && box.min.y < pool.max.y && box.max.y > pool.min.y
+        && box.min.x < pool.max.x && box.max.x > pool.min.x && box.min.z < pool.max.z && box.max.z > pool.min.z);
+      assert.deepEqual(blocked.map((box) => box.mat), []);
+    }
+  });
+
+  it('leaves the stairs and the platform walk to the cone dry', () => {
+    for (let x = -80; x <= 80; x += 16) {
+      for (let z = -416; z <= -224; z += 16) assert.equal(lavaAt(variant, x, 0, z), false);
+    }
+    for (let z = -200; z <= 0; z += 16) assert.equal(lavaAt(variant, 0, 96, z), false);
+  });
+
+  it('keeps every drop point and supply stand clear of the lava', () => {
+    for (const point of [...variant.airdropPoints, ...variant.supplies]) {
+      assert.equal(overLava(variant, point.x, point.z), false, `point at ${point.x}, ${point.z}`);
+    }
+  });
+});

@@ -24,6 +24,8 @@ const looks = buildLooks(map.theme);
 world.applyLook(looks.day);
 renderer.toneMappingExposure = looks.day.exposure;
 world.update(0, 0);
+// `t` (seconds) lets the moving props, such as smoke, get going before the frame.
+for (let step = 0; step < n('t', 0) * 60; step++) world.update(1 / 60, step);
 
 const camera = new THREE.PerspectiveCamera(n('fov', 75), width / height, WORLD_NEAR_UNITS, WORLD_FAR_UNITS);
 const yaw = (n('yaw', 0) * Math.PI) / 180;

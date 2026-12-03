@@ -4,6 +4,7 @@ import { BLACK_FRIDAY_PITCH, type BombRole, type CarryNotice } from '../game/bom
 import { CARRAPETA_BANNERS, CARRAPETA_SYMBOL, type CarrapetaBanner } from '../game/carrapeta.ts';
 import type { FlagAlert } from '../game/flags.ts';
 import { FRIENDLY_FIRE_HINT, FRIENDLY_FIRE_LABEL } from '../game/friendly-fire.ts';
+import { LAVA_DEATH_BY, LAVA_FEED_VERB } from '../game/lava-kill.ts';
 import { dropEventBanner, emptyEventSlot, finishEventBanner, offerEventBanner, type EventBannerSlot, type EventSkin } from '../game/event-banner.ts';
 import type { LeadBanner } from '../game/lead-banner.ts';
 import type { RoundBanner } from '../game/round-banner.ts';
@@ -58,6 +59,9 @@ export interface Marker {
 }
 
 export type FeedInvolvement = 'kill' | 'death' | null;
+
+/** The death panel: a shot names its killer and weapon, a lava burn names only the lava. */
+export type DeathInfo = { killer: string; color: string; weapon: string; hs: boolean } | { lava: true };
 
 /** What the bug HUD shows this frame; a null text hides the status line. */
 export interface BombHud { text: string | null; plant: number; role: BombRole | null; blackFriday: boolean; carry: CarryNotice | null; activity: BombActivity | null }
@@ -510,6 +514,15 @@ export class Hud {
     this.pushFeed(el);
   }
 
+  /** A lava death has no killer: the victim, then the burn where the weapon goes. */
+  lavaFeed(victim: string, vc: string, involvement: FeedInvolvement): void {
+    const el = h('div', { class: `kf glass${involvement ? ` mine-${involvement}` : ''}` }, [
+      h('span', { style: `color:${vc}`, text: victim }),
+      h('span', { class: 'w', text: LAVA_FEED_VERB }),
+    ]);
+    this.pushFeed(el);
+  }
+
   /** Big centred banner for the moment Black Friday switches on; it restarts its animation if it fires again. */
   announceBlackFriday(durationMs = BLACK_FRIDAY_BANNER_MS): void {
     this.offerEvent({ skin: 'black-friday', durationMs, nodes: [
@@ -862,11 +875,16 @@ export class Hud {
     if (alt !== null) this.dropAlt.textContent = `${Math.max(0, Math.round(alt * 0.0254))} m`;
   }
 
-  setDeath(info: { killer: string; color: string; weapon: string; hs: boolean } | null): void {
+  setDeath(info: DeathInfo | null): void {
     this.death.classList.toggle('hidden', !info);
     this.deathWatching.classList.add('hidden');
     this.deathWatching.textContent = '';
     if (!info) return;
+    if ('lava' in info) {
+      this.deathBy.replaceChildren(LAVA_DEATH_BY);
+      this.deathMeta.textContent = '';
+      return;
+    }
     this.deathBy.replaceChildren('por ', h('span', { style: `color:${info.color}`, text: info.killer }));
     this.deathMeta.textContent = `${info.weapon}${info.hs ? ' · headshot' : ''}`;
   }

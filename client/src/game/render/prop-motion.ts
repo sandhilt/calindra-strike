@@ -139,6 +139,58 @@ export function wispPose(out: WispPose, i: number, seconds: number, ventSeed: nu
   out.alpha = WISP_MAX_ALPHA * Math.sin(life * Math.PI);
 }
 
+/** Number of ash-and-smoke puffs rising from each volcano crater (tuning value). */
+export const VOLCANO_PUFFS = 40;
+/** Full rise-and-loop cycle of one volcanic smoke puff, in seconds: slower than vent vapour (tuning value). */
+export const VOLCANO_PUFF_LIFE_SECONDS = 9;
+/** Peak height a volcano puff reaches above the crater vent, in units (tuning value). */
+export const VOLCANO_PUFF_RISE_UNITS = 240;
+/** Highest opacity a volcano puff reaches: darker and denser than vent vapour (tuning value). */
+export const VOLCANO_PUFF_MAX_ALPHA = 0.8;
+/** Extra horizontal expansion of the plume from crater mouth to top, in crater radii (tuning value). */
+export const VOLCANO_PUFF_WIDEN_RADII = 2.4;
+/** Slow twist of the rising plume over one puff's life, in radians (tuning value). */
+const VOLCANO_PUFF_SWIRL_RAD = 1.1;
+/** Golden angle in radians, so puffs spread evenly around the crater without forming spokes. */
+const GOLDEN_ANGLE_RAD = Math.PI * (3 - Math.sqrt(5));
+/** Golden ratio conjugate, used for low-discrepancy radial fill across the crater mouth. */
+const GOLDEN_RATIO_CONJUGATE = 0.6180339887498949;
+const VOLCANO_FADE_IN_END = 0.15;
+const VOLCANO_FADE_OUT_START = 0.35;
+
+export interface VolcanoPuffPose {
+  /** Horizontal offset from the crater centre along X, in units. */
+  x: number;
+  /** Height above the crater vent, in units. */
+  y: number;
+  /** Horizontal offset from the crater centre along Z, in units. */
+  z: number;
+  /** Opacity (0..VOLCANO_PUFF_MAX_ALPHA): fades in at the crater and out near the top. */
+  alpha: number;
+}
+
+/**
+ * Puff `index` of a volcano crater of `radius` units at `seconds`: it rises from the vent, widens as it climbs,
+ * fades in and out over its life and loops seamlessly. Pure function of time and index, scaled by `radius`.
+ */
+export function volcanoPuffPose(out: VolcanoPuffPose, index: number, seconds: number, radius = 1): void {
+  const life = lifeFraction(seconds, VOLCANO_PUFF_LIFE_SECONDS, index / VOLCANO_PUFFS);
+  // Decelerate gently as the hot ash cools and spreads near the top of the plume.
+  out.y = VOLCANO_PUFF_RISE_UNITS * life * (1.25 - 0.25 * life);
+  // Fill the crater mouth from inner core to rim, then widen out as the puff climbs.
+  const frac = index * GOLDEN_RATIO_CONJUGATE;
+  const radialShare = 0.3 + 0.7 * Math.sqrt(frac - Math.floor(frac));
+  const spread = radius * radialShare * (1 + VOLCANO_PUFF_WIDEN_RADII * life);
+  const angle = index * GOLDEN_ANGLE_RAD + life * VOLCANO_PUFF_SWIRL_RAD;
+  out.x = Math.cos(angle) * spread;
+  out.z = Math.sin(angle) * spread;
+  const fadeIn = life < VOLCANO_FADE_IN_END ? smoothstep(life / VOLCANO_FADE_IN_END) : 1;
+  const fadeOut = life > VOLCANO_FADE_OUT_START
+    ? 1 - smoothstep((life - VOLCANO_FADE_OUT_START) / (1 - VOLCANO_FADE_OUT_START))
+    : 1;
+  out.alpha = VOLCANO_PUFF_MAX_ALPHA * fadeIn * fadeOut;
+}
+
 export interface FlamePose {
   height: number;
   width: number;

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
+  LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava,
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootRow, takeFromBag, type LootBag,
   BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_HEALTH, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY,
   ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
@@ -122,6 +123,8 @@ const MAX_CMDS_PER_TICK = 8;
 const AIRDROP_EVERY_MS = 35_000;
 const AIRDROP_MAX_ACTIVE = 2;
 const TEAM_SWITCH_RESPAWN_TICKS = 90;
+/** Drop points drawn for a spawn when some are over lava; a map where no draw is dry falls back to a corner of the drop area. */
+const SPAWN_DRAW_LIMIT = 200;
 const GHOST_TICKS = 90 * 60; // a dropped player can rejoin with their score for 90 s
 
 function bombWirePosition({ x, y, z }: BombPoint): BombPoint {
@@ -139,6 +142,9 @@ function navFor(map: MapDef): NavGrid {
   }
   return n;
 }
+
+/** Why a player died: a shot from another player, or lava (no killer). */
+type DeathCause = 'shot' | 'lava';
 
 export type SpectatorView = { kind: 'choosing'; deadline: number } | { kind: 'watching'; team: number };
 export interface Spectator { id: number; name: string; view: SpectatorView; send: (data: string, essential?: boolean) => void }
@@ -1600,10 +1606,12 @@ export class Game {
     const hasClearLine = (eye: Vec3, enemy: PlayerState) =>
       hasLineOfSight(this.world, eye.x, eye.y, eye.z, enemy, sightHeights(enemy.stance));
     const standingEye = eyeHeight({ stance: STANCE.STAND });
-    let best = { x: 0, z: 0, score: -Infinity };
-    for (let i = 0; i < 12; i++) {
+    let best: { x: number; z: number; score: number } | null = null;
+    for (let i = 0; i < 12 || (best === null && i < SPAWN_DRAW_LIMIT); i++) {
       const x = a.minX + this.random() * (a.maxX - a.minX);
       const z = minZ + this.random() * (maxZ - minZ);
+      // A landing over lava burns, so such a spot is drawn again rather than scored.
+      if (overLava(this.map, x, z)) continue;
       const score = site
         ? bombSpawnScore(
           enemies.reduce((nearest, enemy) => Math.min(nearest, Math.hypot(enemy.x - x, enemy.z - z)), 1e9),
@@ -1612,10 +1620,11 @@ export class Game {
         : enemies.length === 0
           ? Infinity
           : spawnScore({ x, y: this.groundY(x, this.map.dropHeight, z) + standingEye, z }, enemies, hasClearLine);
-      if (score > best.score) best = { x, z, score };
+      if (best === null || score > best.score) best = { x, z, score };
     }
-    const yaw = Math.atan2(best.x, best.z);
-    spawnState(p.state, best.x, this.map.dropHeight, best.z, yaw, this.spawnPrimary(p));
+    const landing = best ?? { x: a.minX, z: minZ };
+    const yaw = Math.atan2(landing.x, landing.z);
+    spawnState(p.state, landing.x, this.map.dropHeight, landing.z, yaw, this.spawnPrimary(p));
     p.alive = true;
     p.spawnTick = this.tick;
     if (this.economyOn() && p.wallet !== null) {
@@ -1785,7 +1794,7 @@ export class Game {
     if (s.health <= 0) this.kill(victim, attacker, weapon, head);
   }
 
-  private kill(victim: ServerPlayer, killer: ServerPlayer, weapon: WeaponId, head: boolean): void {
+  private kill(victim: ServerPlayer, killer: ServerPlayer, weapon: WeaponId, head: boolean, cause: DeathCause = 'shot'): void {
     if (this.carrapeta.kind === 'held') {
       this.addCarrapetaPoints(killer, carrapetaKillPoints(this.frenzy, this.carrapeta.holder, killer.id, victim.id));
     }
@@ -1819,8 +1828,23 @@ export class Game {
       k: 'kill', by: killer.id, to: victim.id, w: weapon, hs: head ? 1 : 0, streak: killer.streak,
       ...(looseDeath ? { wait: respawnTicks * TICK_MS } : {}),
       ...(firstBlood ? { fb: 1 as const } : {}),
+      ...(cause === 'lava' ? { lava: 1 as const } : {}),
     });
     this.scoreDirty = true;
+  }
+
+  /**
+   * Lava burns a landed, unshielded player standing in it, in batches of LAVA_BATCH_TICKS. Armour does not absorb it.
+   * A burn is a self-inflicted death: the same as a fall or a suicide, with no killer, kill credit or first blood.
+   */
+  private burnInLava(): void {
+    if (this.liveElimination() && this.elimination.kind !== 'playing') return;
+    for (const p of this.players.values()) {
+      const s = p.state;
+      if (!p.alive || !burnsInLava(this.map, s, s.protect > 0 || this.inCab(s))) continue;
+      s.health -= lavaBatchDamage();
+      if (s.health <= 0) this.kill(p, p, s.weapon, false, 'lava');
+    }
   }
 
   // ------------------------------------------------------------ ZupoCoin
@@ -1925,7 +1949,7 @@ export class Game {
   // ------------------------------------------------------------ airdrops
 
   private spawnAirdrop(): void {
-    const pts = this.map.airdropPoints.filter((pt) => !this.airdrops.some((d) => Math.hypot(d.x - pt.x, d.z - pt.z) < 200));
+    const pts = this.map.airdropPoints.filter((pt) => !overLava(this.map, pt.x, pt.z) && !this.airdrops.some((d) => Math.hypot(d.x - pt.x, d.z - pt.z) < 200));
     if (pts.length === 0) return;
     const pt = pts[Math.floor(this.random() * pts.length)];
     const startY = this.map.dropHeight + 250;
@@ -2058,6 +2082,7 @@ export class Game {
       }
       this.updateAirdrops();
       this.updateSupplies();
+      if (this.tick % LAVA_BATCH_TICKS === 0) this.burnInLava();
     }
 
     this.updateFlags();

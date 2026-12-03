@@ -29,6 +29,7 @@ export const SURFACE_OF: Readonly<Record<BaseMat, Surface>> = {
   plant: 'plant',
   water: 'water',
   ice: 'ice',
+  lava: 'ground',
   mirror: 'glass',
 };
 

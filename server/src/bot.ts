@@ -21,7 +21,10 @@ import {
   eyeHeight,
   inBombReach,
   JAM_RAP_MIN_TICKS,
+  lavaAt,
+  lavaWithin,
   liftAt,
+  overLava,
   LUNCH_USE_RADIUS_UNITS,
   MAX_ARMOR,
   TICK_RATE,
@@ -36,6 +39,9 @@ import {
 } from '@calindra-strike/shared';
 import { BOT_TEMPER, calmTemper, meleeChoice, stepTemper, type Temper } from './bot-temper.ts';
 import type { NavGrid, NavNode } from './nav.ts';
+
+/** A bot this close to lava (horizontally, on its level) holds its ground in a fight: a strafe covers this much. */
+const LAVA_COMBAT_CLEARANCE_UNITS = 160;
 
 export interface BotAgent {
  readonly id: number;
@@ -574,6 +580,8 @@ export class BotBrain {
   private temperTick = 0;
   private closeHitTick = -Infinity;
   private hammerRush: { tick: number; distanceUnits: number } | null = null;
+  /** The dry node a glide dives to when its usual target lies over lava; kept for the drop. */
+  private glideSpot: NavNode | null = null;
   /** The nav node of a goal the last repath found no walk to, and the tick until which it is avoided. */
   private noRoute: { node: NavNode; until: number } | null = null;
 
@@ -589,6 +597,7 @@ export class BotBrain {
 
   /** Called when the bot (re)spawns so it forgets the previous life. */
   reset(): void {
+    this.glideSpot = null;
     this.temper = calmTemper();
     this.previousHealth = null;
     this.closeHitTick = -Infinity;
@@ -659,7 +668,7 @@ export class BotBrain {
     const s = self.state;
     this.goalIsInterior = false;
     this.browseUntil = 0;
-    if (this.directive?.kind === 'goto') {
+    if (this.directive?.kind === 'goto' && !lavaAt(env.world.map, this.directive.x, this.directive.y, this.directive.z)) {
       this.goal = this.directive;
       this.goalUntil = Infinity;
       this.repathAt = 0;
@@ -717,8 +726,9 @@ export class BotBrain {
     this.repathAt = 0;
   }
 
-  /** True while a recent repath found no walk to this spot, so the bot should pick somewhere else. */
+  /** True for a spot in lava, and while a recent repath found no walk to this spot: the bot should pick somewhere else. */
   private noRouteTo(goal: { x: number; y: number; z: number }, env: BotEnv): boolean {
+    if (lavaAt(env.world.map, goal.x, goal.y, goal.z)) return true;
     if (!this.noRoute || env.tick >= this.noRoute.until) return false;
     return env.nav.nearest(goal.x, goal.y + 4, goal.z) === this.noRoute.node;
   }
@@ -796,14 +806,26 @@ export class BotBrain {
       // glide toward the action and dive once roughly above it
       const enemy = this.nearestEnemy(self, env);
       const objective = pickCarrapetaGoal(self, env) ?? pickCtfGoal(self, env) ?? pickBombGoal(self, env) ?? pickLunchGoal(self, env) ?? pickEliminationGoal(self, env);
-      const tx = objective?.x ?? (enemy ? enemy.state.x : 0);
-      const tz = objective?.z ?? (enemy ? enemy.state.z : 0);
+      let tx = objective?.x ?? (enemy ? enemy.state.x : 0);
+      let tz = objective?.z ?? (enemy ? enemy.state.z : 0);
+      // A dive onto lava burns, and the default aim is the map centre (the crater on Vulcão): glide to a dry node instead,
+      // also when the glide already drifts over lava.
+      if (overLava(env.world.map, tx, tz) || overLava(env.world.map, s.x, s.z)) {
+        const spot = this.glideSpot ?? env.nav.randomNode(env.random);
+        this.glideSpot = spot;
+        tx = spot.x;
+        tz = spot.z;
+      }
       const d = Math.hypot(tx - s.x, tz - s.z);
       const [yaw] = anglesTo(s.x, 0, s.z, tx, 0, tz);
       this.turnTo(yaw, -0.6, dt, 240);
       buttons = d > 200 ? BTN.FWD : BTN.DUCK;
       return this.cmd(s, buttons, weapon, env);
     }
+
+    // Lava comes before everything else, combat included: a burning bot walks out first.
+    const escape = this.leaveLava(self, env);
+    if (escape) return escape;
 
     const bombGoal = pickBombGoal(self, env) ?? pickLunchGoal(self, env);
     const holding = holdsPosition(self, bombGoal, env.bomb?.kind);
@@ -836,6 +858,8 @@ export class BotBrain {
     }
 
     if (env.manualWeaponControl && weaponSlot(def) !== 3) this.hammerRush = null;
+    // Strafing and rushing in a fight ignore the nav grid, so beside lava the bot stands and shoots instead.
+    const nearLava = lavaWithin(env.world.map, s.x, s.y, s.z, LAVA_COMBAT_CLEARANCE_UNITS);
     const rushing = this.hammerRush !== null;
     let rushForward = false;
     let returning = false;
@@ -908,7 +932,7 @@ export class BotBrain {
         this.path = [];
         this.repathAt = 0;
         if (weaponSlot(cur) === 3 && distance3(s, t) < BOT_TEMPER.swingReachUnits && ready) buttons |= BTN.ATTACK;
-        return this.cmd(s, buttons | BTN.FWD, weapon, env);
+        return this.cmd(s, nearLava ? buttons : buttons | BTN.FWD, weapon, env);
       }
       if (weaponSlot(cur) === 3) {
         if (!returning) {
@@ -950,7 +974,7 @@ export class BotBrain {
       }
 
       // counter-strafe: stand still while shooting, strafe between bursts
-      if (!(buttons & BTN.ATTACK) && weaponSlot(cur) !== 3) {
+      if (!(buttons & BTN.ATTACK) && weaponSlot(cur) !== 3 && !nearLava) {
         if (env.tick >= this.strafeUntil) {
           this.strafeDir = env.random() < 0.5 ? -1 : 1;
           this.strafeUntil = env.tick + 20 + Math.floor(env.random() * 30);
@@ -1019,6 +1043,24 @@ export class BotBrain {
     if (this.wantsReload(s, def)) buttons |= BTN.RELOAD;
 
     return this.cmd(s, buttons, weapon, env);
+  }
+
+  /**
+   * A bot whose feet are in lava heads for the nearest dry node and jumps on the way (a jump over the rock stops the
+   * burn for as long as the bot is in the air). The path is dropped, so the bot plans again once it is out.
+   */
+  private leaveLava(self: BotAgent, env: BotEnv): Cmd | null {
+    const s = self.state;
+    if (!lavaAt(env.world.map, s.x, s.y, s.z)) return null;
+    const dry = env.nav.nearest(s.x, s.y, s.z);
+    if (!dry) return null;
+    this.path = [];
+    this.repathAt = 0;
+    const [yaw] = anglesTo(s.x, 0, s.z, dry.x, 0, dry.z);
+    this.turnTo(yaw, 0, 1 / TICK_RATE, this.aim.walkTurnDegPerSecond);
+    let buttons = moveButtons(wrapAngle(yaw - this.yaw));
+    if (readyToJump(s, dry)) buttons |= BTN.JUMP;
+    return this.cmd(s, buttons, 0, env);
   }
 
   private navigationNode(self: BotAgent, env: BotEnv): NavNode | undefined {

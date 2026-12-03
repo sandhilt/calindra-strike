@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-03
 
+- Aimed shots leave from the gun: the tracer (match) and the muzzle flash and tracer (debug explorer) started at a fixed spot near the hip, so with the gun centred by aiming they came from where it would be without aiming. They now start at the muzzle as drawn (`ViewModel.pointInWorld` in `client/src/game/render/viewmodel.ts`, used by `ClientGame.onLocalShot` and the explorer's `muzzlePoint`). Look only.
+
 - Shopping Sul Rio: Natal has twinkling light strands around the pharmacy crosses at Droga Raio and the mirrored Pague Pouco storefront on the Mirante, visible on high graphics (`shopping-natal.ts`).
 
 - Shopping Sul Rio and Natal menu boards and food court partitions have raised decorative caps to eliminate flickering tops (`shopping-deck-walls.ts`).

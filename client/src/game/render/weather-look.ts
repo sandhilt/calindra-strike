@@ -5,18 +5,22 @@ import type { DayLook } from './day-look.ts';
 // Tuning values: how far full gloom (1) dims the light. The sun goes most; the hemisphere light and the exposure stay
 // close to day, so players stay visible at range in a storm at night (day-look.test.ts holds the floor).
 const GLOOM_SUN = 0.55;
-const GLOOM_SUN_DISC = 0.9;
+/** The sun disc's colour fades this fast per unit of gloom, so cloud of 1/3 already hides it (the disc is drawn at 6x). */
+const GLOOM_SUN_FADE_PER_GLOOM = 3;
 const GLOOM_HEMI = 0.2;
 const GLOOM_EXPOSURE = 0.25;
 const GLOOM_SKY_DARKEN = 0.3;
-const GLOOM_DESATURATE_PER_GLOOM = 1.6;
-const GLOOM_DESATURATE_MAX = 0.85;
+// The sky greys hard under cloud; the fog greys less, so embers still warm it (weather-look.test.ts).
+const GLOOM_SKY_GREY_PER_GLOOM = 2.4;
+const GLOOM_SKY_GREY_MAX = 0.9;
+const GLOOM_FOG_GREY_PER_GLOOM = 1.6;
+const GLOOM_FOG_GREY_MAX = 0.85;
 const FOG_TINT_SHARE = 0.7;
 const SNOW_FOG_SHARE = 0.7;
 const SNOW_HEMI_GAIN = 0.1;
 const EMBER_SHARE = 0.35;
-const DUST_FOG_SHARE = 0.45;
-const DUST_SKY_SHARE = 0.2;
+const DUST_FOG_SHARE = 0.7;
+const DUST_SKY_SHARE = 0.35;
 const FLASH_HEMI = 0.9;
 const FLASH_EXPOSURE = 0.35;
 const FLASH_SKY_SHARE = 0.5;
@@ -46,15 +50,16 @@ function greyen(sky: THREE.Color, greyShare: number, gloom: number): void {
  */
 export function gradeForWeather(look: DayLook, mix: WeatherMix, flash: number): void {
   look.sunIntensity *= 1 - GLOOM_SUN * mix.gloom;
-  // The sun disc and its halo are drawn in the sun colour, so dimming the colour fades them with the cloud.
-  look.sun.multiplyScalar(1 - GLOOM_SUN_DISC * mix.gloom);
+  // The sun disc and its halo are drawn in the sun colour, so fading the colour fades them with the cloud. Cloud hides
+  // the sun outright; it does not dim it to a bright blob.
+  look.sun.multiplyScalar(Math.max(0, 1 - GLOOM_SUN_FADE_PER_GLOOM * mix.gloom));
   look.hemiIntensity *= (1 - GLOOM_HEMI * mix.gloom) * (1 + SNOW_HEMI_GAIN * mix.snow);
   look.exposure *= 1 + GLOOM_EXPOSURE * mix.gloom;
-  const greyShare = Math.min(GLOOM_DESATURATE_MAX, GLOOM_DESATURATE_PER_GLOOM * mix.gloom);
-  greyen(look.skyTop, greyShare, mix.gloom);
-  greyen(look.skyHorizon, greyShare, mix.gloom);
-  greyen(look.skyBottom, greyShare, mix.gloom);
-  desaturate(look.fog, greyShare);
+  const skyGrey = Math.min(GLOOM_SKY_GREY_MAX, GLOOM_SKY_GREY_PER_GLOOM * mix.gloom);
+  greyen(look.skyTop, skyGrey, mix.gloom);
+  greyen(look.skyHorizon, skyGrey, mix.gloom);
+  greyen(look.skyBottom, skyGrey, mix.gloom);
+  desaturate(look.fog, Math.min(GLOOM_FOG_GREY_MAX, GLOOM_FOG_GREY_PER_GLOOM * mix.gloom));
 
   look.fog.lerp(FOG_TINT, FOG_TINT_SHARE * mix.fog);
   look.fog.lerp(SNOW_TINT, SNOW_FOG_SHARE * mix.snow);

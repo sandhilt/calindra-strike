@@ -16,8 +16,8 @@ export const EMBER_SPARKS = 700;
 /** Dust rides low over the yard, in a band of its own, and streaks flat: each streak is one horizontal run. */
 export const DUST_BAND_UNITS = 260;
 export const DUST_SPEED_UNITS_PER_SECOND = 900;
-export const DUST_STREAK_UNITS = 64;
-export const DUST_STREAKS = 500;
+export const DUST_STREAK_UNITS = 110;
+export const DUST_STREAKS = 900;
 
 export interface Point3 {
   x: number;
@@ -53,9 +53,17 @@ export function seedSpecks(count: number, seed: number): Snowflake[] {
   }));
 }
 
+/**
+ * The wind's lean so far, in units: the wind's level summed over the time it has blown. Summing (not multiplying the
+ * elapsed time by the current wind) keeps the streaks still when the wind changes, however long the view has run.
+ */
+export function windDrift(drift: number, wind: number, dt: number): number {
+  return drift + wind * dt;
+}
+
 /** Where a streak's lower end is now. Wind leans the whole field; the square and the band repeat around the camera. */
-export function rainHead(speck: Snowflake, seconds: number, wind: number, field: Field, out: Point3): void {
-  out.x = wrapSnow(speck.x + seconds * wind * RAIN_LEAN_UNITS, field.left, WEATHER_FIELD_UNITS);
+export function rainHead(speck: Snowflake, seconds: number, drift: number, field: Field, out: Point3): void {
+  out.x = wrapSnow(speck.x + drift * RAIN_LEAN_UNITS, field.left, WEATHER_FIELD_UNITS);
   out.y = wrapSnow(speck.y * RAIN_BAND_UNITS - seconds * RAIN_FALL_UNITS_PER_SECOND * speck.pace, 0, RAIN_BAND_UNITS);
   out.z = wrapSnow(speck.z, field.front, WEATHER_FIELD_UNITS);
 }

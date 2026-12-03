@@ -72,7 +72,7 @@ const chroma = (c: { r: number; g: number; b: number }) => Math.max(c.r, c.g, c.
 test('the sun disc and halo fade with the cloud, so an overcast sky has no bright sun', () => {
   const day = buildLooks(getMaps()[0].theme).day;
   assert.ok(luma(graded(day, 'overcast').sun) < 0.75 * luma(day.sun));
-  assert.ok(luma(graded(day, 'storm').sun) < luma(graded(day, 'rain').sun));
+  assert.ok(luma(graded(day, 'storm').sun) <= luma(graded(day, 'rain').sun));
   assert.ok(luma(graded(day, 'clear').sun) === luma(day.sun));
 });
 

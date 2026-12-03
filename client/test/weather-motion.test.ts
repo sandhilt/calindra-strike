@@ -16,6 +16,7 @@ import {
   rainHead,
   rainTail,
   seedSpecks,
+  windDrift,
   type Field,
   type Point3,
 } from '../src/game/render/weather-motion.ts';
@@ -124,4 +125,26 @@ test('the rain leans at a storm wind by about thirty degrees', () => {
   rainTail(head, 0.8, out);
   const angle = Math.atan2(RAIN_LEAN_UNITS * 0.8, RAIN_STREAK_UNITS) * 180 / Math.PI;
   assert.ok(angle > 20 && angle < 40, `lean ${angle.toFixed(1)} degrees`);
+});
+
+test('a wind change never sweeps the rain, however long the view has run: the lean is summed over time', () => {
+  const [speck] = seedSpecks(1, 4242);
+  const out: Point3 = { x: 0, y: 0, z: 0 };
+  const dt = 0.05;
+  let drift = 0;
+  let previous: number | undefined;
+  let fastest = 0;
+  // An hour of wind at rest, then a 30 second rise to a storm's wind, sampled 20 times a second.
+  for (let t = 0; t < 3600 + 60; t += dt) {
+    const wind = t < 3600 ? 0.1 : 0.1 + 0.7 * Math.min(1, (t - 3600) / 30);
+    drift = windDrift(drift, wind, dt);
+    rainHead(speck, t, drift, field, out);
+    if (previous !== undefined) {
+      const step = Math.abs(out.x - previous);
+      const wrapped = Math.min(step, WEATHER_FIELD_UNITS - step);
+      fastest = Math.max(fastest, wrapped / dt);
+    }
+    previous = out.x;
+  }
+  assert.ok(fastest <= RAIN_LEAN_UNITS + 1e-6, `sideways speed ${fastest.toFixed(1)} units/s stays at the wind's lean`);
 });

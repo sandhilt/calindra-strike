@@ -1,6 +1,7 @@
 import type { MapDef, WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { SnowView, WEATHER_FLAKE_SIZE_UNITS } from './snow.ts';
+import { softSpriteTexture } from './soft-sprite.ts';
 import {
   DUST_STREAKS,
   EMBER_SPARKS,
@@ -13,6 +14,7 @@ import {
   rainHead,
   rainTail,
   seedSpecks,
+  windDrift,
   type Field,
   type Point3,
 } from './weather-motion.ts';
@@ -23,7 +25,7 @@ const SNOW_FLAKES = 5000;
 const RAIN_SEED = 4242;
 const EMBER_SEED = 777;
 const DUST_SEED = 9001;
-const EMBER_SIZE_UNITS = 4.5;
+const EMBER_SIZE_UNITS = 6;
 
 /**
  * The particles of a map's weather: rain streaks, wind-blown dust, falling snow and rising embers, each drawn only while
@@ -46,6 +48,8 @@ export class WeatherView {
   private readonly head: Point3 = { x: 0, y: 0, z: 0 };
   private readonly tail: Point3 = { x: 0, y: 0, z: 0 };
   private seconds = 0;
+  /** The wind's lean so far, summed over time (see `windDrift`). */
+  private drift = 0;
 
   constructor(readonly share: number, bounds: MapDef['bounds']) {
     const streaks = Math.round(RAIN_STREAKS * share);
@@ -56,7 +60,7 @@ export class WeatherView {
     const dusts = Math.round(DUST_STREAKS * share);
     this.dustSpecks = seedSpecks(dusts, DUST_SEED);
     this.dustPositions = new THREE.BufferAttribute(new Float32Array(dusts * 6), 3).setUsage(THREE.DynamicDrawUsage);
-    this.dust = this.streaks(this.dustPositions, '#d9b98a', 0.42);
+    this.dust = this.streaks(this.dustPositions, '#c9a06a', 0.6);
 
     const sparks = Math.round(EMBER_SPARKS * share);
     this.emberSpecks = seedSpecks(sparks, EMBER_SEED);
@@ -64,8 +68,10 @@ export class WeatherView {
     const emberGeometry = new THREE.BufferGeometry();
     emberGeometry.setAttribute('position', this.emberPositions);
     emberGeometry.setDrawRange(0, 0);
+    // Normal blending in a warm orange, not tone-mapped: additive light washes out to cream over the bright yard.
     this.embers = new THREE.Points(emberGeometry, new THREE.PointsMaterial({
-      color: '#ffb35c', size: EMBER_SIZE_UNITS, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending,
+      color: '#ff6a1f', size: EMBER_SIZE_UNITS, map: softSpriteTexture(), transparent: true, opacity: 0.9,
+      depthWrite: false, toneMapped: false,
     }));
     this.embers.frustumCulled = false;
 
@@ -89,17 +95,18 @@ export class WeatherView {
 
   update(dt: number, camera: Point3, mix: WeatherMix): void {
     this.seconds += dt;
+    this.drift = windDrift(this.drift, mix.wind, dt);
     fieldAround(camera, this.field);
     this.updateRain(mix.rain, mix.wind);
     this.updateDust(mix.dust);
     this.updateEmbers(mix.embers);
-    this.snow.update(dt, camera, mix.snow);
+    this.snow.update(dt, camera, mix.snow, mix.wind);
   }
 
   private updateRain(level: number, wind: number): void {
     const count = Math.round(this.rainSpecks.length * level);
     for (let i = 0; i < count; i++) {
-      rainHead(this.rainSpecks[i], this.seconds, wind, this.field, this.head);
+      rainHead(this.rainSpecks[i], this.seconds, this.drift, this.field, this.head);
       rainTail(this.head, wind, this.tail);
       this.rainPositions.setXYZ(2 * i, this.head.x, this.head.y, this.head.z);
       this.rainPositions.setXYZ(2 * i + 1, this.tail.x, this.tail.y, this.tail.z);

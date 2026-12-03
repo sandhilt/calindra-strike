@@ -2,10 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   DUST_BAND_UNITS,
-  DUST_STREAK_UNITS,
+  DUST_GUST_RATE,
+  DUST_GUST_SLANT,
+  DUST_GUST_SURGE_SECONDS,
+  DUST_MOTE,
+  DUST_WISP,
   EMBER_BAND_UNITS,
-  dustHead,
-  dustTail,
+  dustGust,
+  dustPosition,
   RAIN_BAND_UNITS,
   RAIN_LEAN_UNITS,
   RAIN_STREAK_UNITS,
@@ -94,29 +98,59 @@ test('a lightning flash is a bright double pulse that is dark again within half 
   assert.equal(flashLevel(500), 0);
 });
 
-test('dust runs flat across the field and its streak trails behind at the same height', () => {
+test('dust stays in its band and the field, and keeps off the ground, whatever the time', () => {
   const [speck] = seedSpecks(1, 31);
-  const head: Point3 = { x: 0, y: 0, z: 0 };
-  const tail: Point3 = { x: 0, y: 0, z: 0 };
-  for (let t = 0; t < 30; t += 0.41) {
-    dustHead(speck, t, field, head);
-    dustTail(head, tail);
-    assert.ok(inField(head), `dust in the field at ${t}`);
-    assert.ok(head.y >= 0 && head.y < DUST_BAND_UNITS + 10, `dust in its band at ${t}`);
-    assert.equal(tail.y, head.y, 'flat');
-    assert.equal(tail.z, head.z, 'flat');
-    assert.equal(tail.x, head.x - DUST_STREAK_UNITS);
+  const at: Point3 = { x: 0, y: 0, z: 0 };
+  for (const layer of [DUST_MOTE, DUST_WISP]) {
+    for (let t = 0; t < 60; t += 0.37) {
+      dustPosition(speck, t, layer, field, at);
+      assert.ok(inField(at), `dust in the field at ${t}`);
+      assert.ok(at.y >= 0 && at.y <= DUST_BAND_UNITS + 2 * layer.turbulence, `dust in its band at ${t}`);
+    }
   }
 });
 
-test('dust moves mostly sideways: its front advances across the field over a second', () => {
+test('dust blows mostly sideways, and its gusts never turn it back', () => {
   const [speck] = seedSpecks(1, 31);
   const a: Point3 = { x: 0, y: 0, z: 0 };
   const b: Point3 = { x: 0, y: 0, z: 0 };
-  dustHead(speck, 1, field, a);
-  dustHead(speck, 1.05, field, b);
-  const along = Math.abs(b.x - a.x);
-  assert.ok(along > 30 || along > WEATHER_FIELD_UNITS - 60, 'it moves sideways, wrapping at the edge');
+  // The strongest slow-down of a gust is 1 - surge * rate, which must stay above zero or the dust would flow backwards.
+  assert.ok(DUST_GUST_SURGE_SECONDS * DUST_GUST_RATE < 1);
+  for (const layer of [DUST_MOTE, DUST_WISP]) {
+    for (let t = 0; t < 40; t += 1.3) {
+      dustPosition(speck, t, layer, field, a);
+      dustPosition(speck, t + 0.05, layer, field, b);
+      const wrapped = Math.abs(b.x - a.x) > WEATHER_FIELD_UNITS / 2;
+      if (wrapped) continue;
+      assert.ok(b.x > a.x, `it moves forward at ${t}`);
+      assert.ok(Math.abs(b.z - a.z) < (b.x - a.x), `more sideways than in depth at ${t}`);
+    }
+  }
+});
+
+test('the wisps drift slower than the motes, so they read as clouds further off', () => {
+  assert.ok(DUST_WISP.speed < DUST_MOTE.speed);
+  assert.ok(DUST_WISP.turbulence > DUST_MOTE.turbulence);
+});
+
+test('gusts come and go: the surge slants across the depth, and the dust is never fully thin', () => {
+  const [near, far] = [{ ...seedSpecks(1, 31)[0], z: 0 }, { ...seedSpecks(1, 31)[0], z: 400 }];
+  const a: Point3 = { x: 0, y: 0, z: 0 };
+  const b: Point3 = { x: 0, y: 0, z: 0 };
+  const phase = DUST_GUST_SLANT * 400;
+  assert.ok(phase > 0.5 && phase < 2.5, 'a field of depth holds a visible part of the wave');
+  dustPosition(near, 3, DUST_MOTE, field, a);
+  dustPosition(far, 3, DUST_MOTE, field, b);
+  assert.notEqual(a.x - near.x, b.x - far.x, 'two depths are in different parts of the gust');
+  let low = 1;
+  let high = 0;
+  for (let t = 0; t < 40; t += 0.1) {
+    const g = dustGust(t);
+    low = Math.min(low, g);
+    high = Math.max(high, g);
+  }
+  assert.ok(low >= 0.5 - 1e-9 && high <= 1 + 1e-9, `gust ${low.toFixed(2)}..${high.toFixed(2)}`);
+  assert.ok(high - low > 0.4, 'a gust swells and fades');
 });
 
 test('the rain leans at a storm wind by about thirty degrees', () => {

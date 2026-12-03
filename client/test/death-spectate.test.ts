@@ -28,7 +28,7 @@ test('Debug Defusion death spectate has no target when every teammate is dead or
 test('dead players can watch every live elimination round phase until respawn', () => {
   const counts = { number: 1, alive: 1, teamsAlive: null };
   const rounds: EliminationSnapshot[] = [
-    { ...counts, kind: 'waiting', startsAt: 30_000 },
+    { ...counts, kind: 'waiting' },
     { ...counts, kind: 'playing', endsAt: 90_000 },
     { ...counts, kind: 'pause', nextAt: 94_000, winner: 1 },
   ];

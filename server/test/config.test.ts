@@ -112,17 +112,6 @@ it('runs the buy menu by default and lets the operator switch it off, retime it 
   stubEnv('ZPC_CAP', '');
 });
 
-it('enables elimination join windows by default and accepts an explicit opt-out', () => {
-  stubEnv('ELIMINATION_WAIT', '');
-  assert.equal(loadConfig().eliminationWait, true);
-  stubEnv('ELIMINATION_WAIT', '0');
-  assert.equal(loadConfig().eliminationWait, false);
-  stubEnv('ELIMINATION_WAIT', '1');
-  assert.equal(loadConfig().eliminationWait, true);
-  stubEnv('ELIMINATION_WAIT', 'yes');
-  assert.throws(() => loadConfig(), /Invalid ELIMINATION_WAIT/);
-});
-
 it('turns friendly fire on only when the operator asks for it', () => {
   stubEnv('FRIENDLY_FIRE', '');
   assert.equal(loadConfig().friendlyFire, false);

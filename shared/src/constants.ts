@@ -255,10 +255,9 @@ export const BATATA_KILL_POINTS = 3;
 export const BATATA_BOUNTY_POINTS = 5;
 
 export const ELIMINATION_WIN_ROUNDS = 5;
-export const ELIMINATION_JOIN_MS = 30_000; // tuning value
+export const ELIMINATION_ENTRY_MS = 30_000; // tuning value: how long a round stays open to players who arrive after it began
 export const ELIMINATION_PAUSE_MS = 4_000;
 export const ELIMINATION_ROUND_MS = 90_000; // tuning value
-export const ELIMINATION_LATE_JOIN_MS = 20_000; // tuning value
 export const LEAD_ANNOUNCEMENT_INTERVAL_MS = 45_000;
 
 // ZupoCoin (ZPC) economy, in objective modes only. The quote gently adjusts spendable balances while prices stay fixed.

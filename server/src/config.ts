@@ -23,7 +23,6 @@ export interface Config {
   botSkill: number;
   trustProxy: boolean;
   friendlyFire: boolean;
-  eliminationWait: boolean;
   readyKickMs: number; // 0 = never kick players who do not confirm "pronto"
   idleKickMs: number; // 0 = never kick idle players
   idleKickWarmupMs: number; // the same during the warmup
@@ -139,7 +138,6 @@ export function loadConfig(): Config {
     botSkill: int('BOT_SKILL', 50, 0, 100) / 100,
     trustProxy: process.env.TRUST_PROXY === '1',
     friendlyFire: flag('FRIENDLY_FIRE'),
-    eliminationWait: flag('ELIMINATION_WAIT', true),
     readyKickMs: flag('READY_KICK', true) ? int('READY_KICK_SECONDS', READY_KICK_SECONDS, 5, 600) * 1000 : 0,
     radio: {
       cooldownMs: Math.round(decimal('RADIO_COOLDOWN_SECONDS', RADIO_COOLDOWN_MS / 1000, 0, 30) * 1000),

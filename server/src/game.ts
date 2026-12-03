@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import {
   BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY,
-  ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, eliminationWaitingRound, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
+  ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
   type EliminationRound, type EliminationSnapshot, type LeadState,
   eyeHeight, blastDamage, carrapetaEnemies, carrapetaKillPoints, carrapetaPointsPerSecond,
   dropCarrapeta, frenzyAtTicks, halveVitals, holdExpired, setHalvedAmmo, stepCarrapeta, stepFrenzy,
@@ -296,7 +296,6 @@ export interface GameOptions {
   carrapetaPickupTimeoutSeconds?: number;
   ctfLimit?: number; // captures to win CTF early (0 = timer only)
   defuseLimit?: number; // rounds to win debug defusion early (0 = timer only)
-  eliminationWait?: boolean;
   friendlyFire?: boolean; // team modes only: bullets hurt teammates (off unless the operator turns it on)
   objectiveRespawnMs?: number; // what a death costs in the objective modes (default RESPAWN_OBJECTIVE_SECONDS)
   plantTimeoutMs?: number; // time the attackers have to plant before the laptop goes to the other team (0 = no limit)
@@ -1345,12 +1344,7 @@ export class Game {
 
   private mayEnterRound(p: ServerPlayer): boolean {
     return this.liveElimination() && this.elimination.kind === 'playing'
-      && lateJoinOpen(this.roundEntry.startedAt, this.now(), this.eliminationWait()) && !this.roundEntry.roster.has(p.token);
-  }
-
-  /** ELIMINATION_WAIT: on keeps the join countdown; off starts rounds at once and widens entry to the 30 s window. */
-  private eliminationWait(): boolean {
-    return this.opts.eliminationWait ?? true;
+      && lateJoinOpen(this.roundEntry.startedAt, this.now()) && !this.roundEntry.roster.has(p.token);
   }
 
   private spawnOnEntry(p: ServerPlayer): void {
@@ -1372,9 +1366,7 @@ export class Game {
       if (round.kind === 'pause' && now < round.nextAt) return;
       const ready = [...this.players.values()].filter(p => !isPending(p));
       if (ready.length < 2) {
-        if (round.kind === 'pause') {
-          this.elimination = eliminationWaitingRound(round.number, now, this.eliminationWait());
-        }
+        if (round.kind === 'pause') this.elimination = { kind: 'waiting', number: round.number };
         for (const p of ready) p.alive = false;
         return;
       }
@@ -1444,7 +1436,7 @@ export class Game {
     for (const p of this.players.values()) this.setWallet(p, this.zpc.start);
     this.endPending = false;
     this.resetScores();
-    this.elimination = eliminationWaitingRound(0, this.now(), this.eliminationWait());
+    this.elimination = { kind: 'waiting', number: 0 };
     this.lead = { announced: null, at: -Infinity };
     // Time idle in the warmup does not eat into the match's shorter idle timeout.
     for (const p of this.players.values()) p.lastActiveAt = this.now();

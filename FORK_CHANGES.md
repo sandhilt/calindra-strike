@@ -3,13 +3,14 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md` and `AGENTS.md`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `a42f51c`
+- Covered through: `67f5632`
 
 ## Log
 
 Changes made after the baseline, newest day first.
 
 ### 2026-12-03
+- Forja gets lime neon baseboards around all four perimeter walls, with a soft wall and floor wash on high and low graphics (`shared/src/maps/forja.ts`).
 - The ZupoCoin chip icon is the coin alone, cut to a circle and shown at 44 px with a soft shadow, instead of the whole banknote pile at 34 px where the portrait was unreadable (`client/public/brand/zupocoin.png`, `.zpc-coin`).
 - Debug defusion uses the same map-specific planting disc for the red ring, E prompt, server and agents. Both Shopping variants centre a 136-unit disc inside the fountain basin at the local walking height. Protocol 38.
 - Weapon definitions in `shared/src/weapons.ts` supply slots, prices, kill rewards, loadout choices and airdrop weights. Protocol 37 carries the secondary weapon id and ammo and jam counts for the two carried guns in each self snapshot.

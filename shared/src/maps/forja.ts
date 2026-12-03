@@ -18,11 +18,18 @@ export function buildForja(): MapDef {
   b.add(-H - 64, -32, -H - 64, H + 64, 0, H + 64, 'ground');
   b.sealOutside(H, H);
 
+  const neonTint = 0xa5fa00;
+  const baseboardHeight = 6;
+  const baseboardDepth = 3;
+
   // perimeter, tiled so the four copies never overlap
   b.rotated(() => {
     b.add(-H - 32, 0, -H - 32, H, 288, -H, 'concrete');
     b.add(-H - 32, 288, -H - 32, H, 3200, -H, 'clip', { visible: false, shoot: true });
     b.deco(-H, 268, -H, H, 276, -H + 3);
+    // Leave the last corner to the next wall's baseboard.
+    b.deco(-H, 0, -H, H - baseboardDepth, baseboardHeight, -H + baseboardDepth, 'glow', neonTint);
+    b.prop({ kind: 'neonWash', x: 0, y: 0, z: -H, yaw: Math.PI, width: 2 * H - baseboardDepth, color: neonTint });
     // big brand banners on every perimeter wall: Eitri mark flanked by the game logo
     b.deco(-90, 60, -H, 90, 240, -H + 2, 'eitri');
     b.deco(-620, 70, -H, -460, 230, -H + 2, 'logo');

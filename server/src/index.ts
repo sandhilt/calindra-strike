@@ -20,6 +20,7 @@ const game = new Game({
   tdmLimit: cfg.tdmLimit,
   ctfLimit: cfg.ctfLimit,
   carrapetaPickupTimeoutSeconds: cfg.carrapetaPickupTimeoutSeconds,
+  deathBannerMs: cfg.deathBannerMs,
   defuseLimit: cfg.defuseLimit,
   plantTimeoutMs: cfg.plantTimeoutMs,
   objectiveRespawnMs: cfg.objectiveRespawnMs,

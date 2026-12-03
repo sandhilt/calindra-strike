@@ -234,6 +234,19 @@ it('configures the debug defusion round limit within 0..50', () => {
   }
 });
 
+it('validates the death banner duration in seconds', () => {
+  stubEnv('DEATH_BANNER_SECONDS', '');
+  assert.equal(loadConfig().deathBannerMs, 8000);
+  for (const value of [1, 120]) {
+    stubEnv('DEATH_BANNER_SECONDS', String(value));
+    assert.equal(loadConfig().deathBannerMs, value * 1000);
+  }
+  for (const value of ['0', '121', '2.5', 'long']) {
+    stubEnv('DEATH_BANNER_SECONDS', value);
+    assert.throws(() => loadConfig(), /DEATH_BANNER_SECONDS/);
+  }
+});
+
 it('validates the Carrapeta pickup timeout in seconds', () => {
   stubEnv('CARRAPETA_PICKUP_TIMEOUT_SECONDS', '');
   assert.equal(loadConfig().carrapetaPickupTimeoutSeconds, 20);

@@ -188,6 +188,7 @@ export interface MatchInfo {
   next?: { map: number; mode: GameMode }; // podium: upcoming match if nobody votes
   vote?: VoteInfo; // podium: map vote for the next match
   respawnMs?: number; // what a death costs in this mode on this server (older servers omit it)
+  deathBannerMs?: number; // how long the "eliminado" banner stays up after a death, from DEATH_BANNER_SECONDS (older servers omit it)
   friendlyFire?: boolean; // true when bullets hurt teammates in this match: a team mode on a server with FRIENDLY_FIRE on (older servers omit it)
   /** WEAPON_JAM: guns can jam in this match. The client's prediction runs the same rule (`SimRules`). */
   weaponJam: boolean;

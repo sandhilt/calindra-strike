@@ -12,3 +12,8 @@ test('the death banner stays for its window and then fades', () => {
 test('an alive player has nothing to fade', () => {
   assert.equal(deathBannerFaded(0, 500_000), false);
 });
+
+test('the server can set how long the banner stays', () => {
+  assert.equal(deathBannerFaded(1_000, 1_000 + 19_999, 20_000), false);
+  assert.equal(deathBannerFaded(1_000, 1_000 + 20_000, 20_000), true);
+});

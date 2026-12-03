@@ -1,4 +1,4 @@
-import { ZPC_BALANCE_STEP_DEFAULT_MS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, BOMB_PLANT_TIMEOUT_SECONDS, RESPAWN_OBJECTIVE_SECONDS, IDLE_KICK_SECONDS, IDLE_KICK_WARMUP_SECONDS, READY_KICK_SECONDS, RADIO_COOLDOWN_MS, RADIO_MAX_PER_WINDOW, RADIO_WINDOW_MS, ZPC_BALANCE_CAP, ZPC_BUY_WINDOW_SECONDS, ZPC_START_BALANCE, type GameMode, GAME_MODES, getMaps } from '@calindra-strike/shared';
+import { ZPC_BALANCE_STEP_DEFAULT_MS, DEATH_BANNER_SECONDS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, BOMB_PLANT_TIMEOUT_SECONDS, RESPAWN_OBJECTIVE_SECONDS, IDLE_KICK_SECONDS, IDLE_KICK_WARMUP_SECONDS, READY_KICK_SECONDS, RADIO_COOLDOWN_MS, RADIO_MAX_PER_WINDOW, RADIO_WINDOW_MS, ZPC_BALANCE_CAP, ZPC_BUY_WINDOW_SECONDS, ZPC_START_BALANCE, type GameMode, GAME_MODES, getMaps } from '@calindra-strike/shared';
 
 export interface Config {
   port: number;
@@ -14,6 +14,7 @@ export interface Config {
   maps: string[]; // empty = every map
   ctfLimit: number;
   carrapetaPickupTimeoutSeconds: number;
+  deathBannerMs: number;
   defuseLimit: number;
   plantTimeoutMs: number;
   objectiveRespawnMs: number;
@@ -129,6 +130,7 @@ export function loadConfig(): Config {
     modes: modeList(process.env.GAME_MODES, process.env.GAME_MODE),
     maps: mapList(process.env.GAME_MAPS),
     carrapetaPickupTimeoutSeconds: int('CARRAPETA_PICKUP_TIMEOUT_SECONDS', CARRAPETA_PICKUP_TIMEOUT_SECONDS, 5, 300),
+    deathBannerMs: int('DEATH_BANNER_SECONDS', DEATH_BANNER_SECONDS, 1, 120) * 1000,
     ctfLimit: int('CTF_CAPTURE_LIMIT', 3, 0, 50),
     defuseLimit: int('DEFUSE_SCORE_LIMIT', 5, 0, 50),
     plantTimeoutMs: flag('DEFUSE_PLANT_TIMEOUT', true) ? int('DEFUSE_PLANT_TIMEOUT_SECONDS', BOMB_PLANT_TIMEOUT_SECONDS, 0, 3600) * 1000 : 0,

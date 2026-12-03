@@ -271,6 +271,9 @@ export const WEATHER_SOUND_UNITS_PER_SECOND = 700;
 /** Thunder still rolls this long after its arrival; a strike older than that is not played when a player joins. */
 export const WEATHER_THUNDER_TAIL_MS = 2_000;
 
+/** How long the "eliminado" banner stays up after a death before it fades (seconds, tuning; DEATH_BANNER_SECONDS). */
+export const DEATH_BANNER_SECONDS = 8;
+
 export const CARRAPETA_PICKUP_TIMEOUT_SECONDS = 20;
 export const CARRAPETA_AIRDROP_CHANCE = 0.2;
 export const CARRAPETA_AIRDROP_RESERVE = 6;

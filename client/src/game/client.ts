@@ -2797,7 +2797,7 @@ export class ClientGame {
     hud.setStance(s.stance, this.alive, s.lean);
     this.hintLift(hud, !this.spectator && this.alive && liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined);
 
-    hud.setDeathFaded(deathBannerFaded(this.deathAt, performance.now()));
+    hud.setDeathFaded(deathBannerFaded(this.deathAt, performance.now(), this.match.deathBannerMs));
     if (this.watching()) {
       if (this.deadWatchingRound()) hud.setRespawn('', null);
       // other players' crosshair settings are not on the wire, so the viewer's own style is drawn

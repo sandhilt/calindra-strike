@@ -1,4 +1,4 @@
-import { CARRAPETA_PICKUP_TIMEOUT_SECONDS, BOMB_PLANT_TIMEOUT_SECONDS, RESPAWN_OBJECTIVE_SECONDS, IDLE_KICK_SECONDS, IDLE_KICK_WARMUP_SECONDS, READY_KICK_SECONDS, RADIO_COOLDOWN_MS, RADIO_MAX_PER_WINDOW, RADIO_WINDOW_MS, ZPC_BALANCE_CAP, ZPC_BUY_WINDOW_SECONDS, ZPC_START_BALANCE, type GameMode, GAME_MODES, getMaps } from '@calindra-strike/shared';
+import { ZPC_BALANCE_STEP_DEFAULT_MS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, BOMB_PLANT_TIMEOUT_SECONDS, RESPAWN_OBJECTIVE_SECONDS, IDLE_KICK_SECONDS, IDLE_KICK_WARMUP_SECONDS, READY_KICK_SECONDS, RADIO_COOLDOWN_MS, RADIO_MAX_PER_WINDOW, RADIO_WINDOW_MS, ZPC_BALANCE_CAP, ZPC_BUY_WINDOW_SECONDS, ZPC_START_BALANCE, type GameMode, GAME_MODES, getMaps } from '@calindra-strike/shared';
 
 export interface Config {
   port: number;
@@ -28,7 +28,7 @@ export interface Config {
   idleKickMs: number; // 0 = never kick idle players
   idleKickWarmupMs: number; // the same during the warmup
   radio: { cooldownMs: number; maxPerWindow: number; windowMs: number };
-  zpc: { enabled: boolean; start: number; cap: number; buyWindowMs: number };
+  zpc: { enabled: boolean; start: number; cap: number; buyWindowMs: number; balanceStepMs: number };
 }
 
 function int(name: string, def: number, lo: number, hi: number): number {
@@ -103,6 +103,7 @@ function zpcConfig(): Config['zpc'] {
     start,
     cap,
     buyWindowMs: int('ZPC_BUY_WINDOW_SECONDS', ZPC_BUY_WINDOW_SECONDS, 1, 600) * 1000,
+    balanceStepMs: int('ZPC_BALANCE_SECONDS', ZPC_BALANCE_STEP_DEFAULT_MS / 1000, 1, 60) * 1000,
   };
 }
 

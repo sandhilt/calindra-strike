@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, ZPC_BALANCE_CAP, ZPC_PRICE, ZPC_KILL_REWARD, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
+import { effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_BALANCE_STEP_DEFAULT_MS, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, ZPC_BALANCE_CAP, ZPC_PRICE, ZPC_KILL_REWARD, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
 
 const open: BuyState = {
   serverOn: true,
@@ -166,16 +166,72 @@ it('round-trips the gold primary and clears it on a grant or spawn', () => {
 it('keeps the quote factor near one and leaves a base quote neutral', () => {
   assert.equal(ZPC_QUOTE_BALANCE_SWING, 0.03);
   for (let ms = -100_000; ms <= 10_000_000; ms += 113) {
-    const factor = quoteFactor(ms);
+    const factor = quoteFactor(ms, ZPC_BALANCE_STEP_DEFAULT_MS);
     assert.ok(factor >= 1 - ZPC_QUOTE_BALANCE_SWING && factor <= 1 + ZPC_QUOTE_BALANCE_SWING);
   }
   assert.equal(zpcQuoteAt(380_051), ZPC_QUOTE_BASE);
-  assert.equal(quoteFactor(380_051), 1);
+  // A one-millisecond window is the quote itself, so the base quote gives a neutral factor.
+  assert.equal(quoteFactor(380_051, 1), 1);
+});
+
+describe('ZupoCoin balance window', () => {
+  it('has the default window of five seconds', () => {
+    assert.equal(ZPC_BALANCE_STEP_DEFAULT_MS, 5000);
+  });
+
+  for (const step of [5000, 2000, 10_000]) {
+    it(`holds the factor for a whole ${step} ms window and changes only at its edge`, () => {
+      let changes = 0;
+      for (let w = -3; w < 60; w++) {
+        const start = w * step;
+        const edge = start + step;
+        const held = quoteFactor(start, step);
+        assert.equal(quoteFactor(edge - 1, step), held, `window ${w} just before its edge`);
+        assert.equal(quoteFactor(edge, step), quoteFactor(edge, 1), `window ${w} at its edge takes the quote there`);
+        assert.equal(quoteFactor(edge - 1, step), quoteFactor(start, 1), `window ${w} holds the quote at its start`);
+        if (quoteFactor(edge, step) !== held) changes++;
+      }
+      assert.ok(changes > 10, `only ${changes} changes across 63 windows`);
+    });
+  }
+
+  it('gives the same factor for every caller at the same server time', () => {
+    assert.equal(quoteFactor(123_456, 5000), quoteFactor(123_456, 5000));
+    assert.equal(quoteFactor(4_999, 5000), quoteFactor(0, 5000));
+  });
+
+  it('keeps the full spendable balance above the default cap, so a larger ZPC_CAP is charged its price', () => {
+    assert.equal(effectiveBalance(20_000, 1), 20_000);
+    assert.equal(storedAfterSpend(20_000, 1, 1500), 18_500);
+  });
+
+  it('charges about the price over the factor above one, even at the default cap', () => {
+    const factor = 1.03;
+    const charged = 16_000 - storedAfterSpend(16_000, factor, 1500);
+    assert.ok(Math.abs(charged - 1500 / factor) <= 1, `charged ${charged}`);
+  });
+
+  it('never raises a stored balance through a purchase', () => {
+    for (let stored = 0; stored <= 20_000; stored += 137) {
+      for (const factor of [0.97, 1, 1.03]) {
+        for (const price of [0, 300, 1500]) {
+          const after = storedAfterSpend(stored, factor, price);
+          assert.ok(after <= stored, `stored ${stored} factor ${factor} price ${price} gave ${after}`);
+        }
+      }
+    }
+  });
+
+  it('leaves the quote itself moving continuously inside a window', () => {
+    const seen = new Set<number>();
+    for (let t = 0; t < 5000; t += 250) seen.add(zpcQuoteAt(t));
+    assert.ok(seen.size > 5, `only ${seen.size} distinct quotes inside one window`);
+  });
 });
 
 it('clamps spendable ZPC and converts a purchase at the fixed price back to stored ZPC', () => {
   assert.equal(effectiveBalance(-100, 1.03), 0);
-  assert.equal(effectiveBalance(ZPC_BALANCE_CAP, 1.03), ZPC_BALANCE_CAP);
+  assert.equal(effectiveBalance(ZPC_BALANCE_CAP, 1.03), Math.round(ZPC_BALANCE_CAP * 1.03));
   for (const factor of [0.97, 1, 1.03]) {
     const stored = 3000;
     const balance = effectiveBalance(stored, factor);

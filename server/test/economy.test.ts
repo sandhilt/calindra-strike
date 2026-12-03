@@ -1,9 +1,9 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { effectiveBalance, quoteFactor, storedAfterSpend, RF_GOLD, SNAPSHOT_EVERY_TICKS, WEAPON, ctfBases, weaponDef, type GameMode, type ServerMsg } from '@calindra-strike/shared';
+import { effectiveBalance, quoteFactor, storedAfterSpend, priceOf, RF_GOLD, SNAPSHOT_EVERY_TICKS, WEAPON, ctfBases, weaponDef, type GameMode, type ServerMsg } from '@calindra-strike/shared';
 import { Game, type GameOptions, type ServerPlayer, type ZpcOptions } from '../src/game.ts';
 
-const OPEN: ZpcOptions = { enabled: true, start: 800, cap: 16000, buyWindowMs: 30_000 };
+const OPEN: ZpcOptions = { enabled: true, start: 800, cap: 16000, buyWindowMs: 30_000, balanceStepMs: 5000 };
 
 function setup(count = 2, mode: GameMode = 'ctf', options: Partial<GameOptions> = {}) {
   const messages: ServerMsg[] = [];
@@ -86,7 +86,7 @@ it('sells a weapon the player can afford and reports the refusal otherwise', () 
   p.wallet = 3000;
   game.buy(p, WEAPON.RIFLE);
   assert.deepEqual(p.events.filter((e) => e.k === 'buy'), [{ k: 'buy', w: WEAPON.RIFLE, ok: 1 }]);
-  assert.equal(p.wallet, storedAfterSpend(3000, quoteFactor(game.now()), 2700));
+  assert.equal(p.wallet, storedAfterSpend(3000, quoteFactor(game.now(), OPEN.balanceStepMs), 2700));
   assert.equal(p.state.weapon, WEAPON.RIFLE);
   assert.equal(p.state.primary, WEAPON.RIFLE);
   assert.equal(p.state.mag[WEAPON.RIFLE], weaponDef(WEAPON.RIFLE).mag);
@@ -156,7 +156,7 @@ it('tells the client the buy window in an economy match only, and sends the bala
   const ctf = setup(2, 'ctf');
   const welcome = ctf.messages.find((m) => m.t === 'welcome');
   assert.ok(welcome?.t === 'welcome');
-  assert.deepEqual(welcome.match.economy, { buyWindowMs: 30_000 });
+  assert.deepEqual(welcome.match.economy, { buyWindowMs: 30_000, balanceStepMs: 5000 });
   ctf.game.update();
   const events = ctf.messages.flatMap((m) => (m.t === 'ev' ? m.e : []));
   assert.ok(events.some((e) => e.k === 'wallet' && e.zpc === 800));
@@ -207,7 +207,7 @@ it('buys gold at twice the standard price and reports the equipped variant', () 
   const { game, players: [p], messages } = setup();
   land(p);
   p.wallet = 8000;
-  const afterGold = storedAfterSpend(8000, quoteFactor(game.now()), 3000);
+  const afterGold = storedAfterSpend(8000, quoteFactor(game.now(), OPEN.balanceStepMs), 3000);
   game.buy(p, WEAPON.SMG, true);
   assert.equal(p.wallet, afterGold);
   assert.equal(p.state.gold, true);
@@ -259,13 +259,24 @@ it('boosts only hits from the purchased golden primary', () => {
   assert.equal(hit(WEAPON.PISTOL), pistol);
 });
 
-it('uses the current quote on both sides of the affordability edge', () => {
-  for (const [tick, above] of [[120, true], [960, false]] as const) {
+it('uses the held quote on both sides of the affordability edge', () => {
+  // Find one tick whose balance window has a factor above one and one below it, so both sides are exercised.
+  const probe = setup().game;
+  const ticksAbove: number[] = [];
+  const ticksBelow: number[] = [];
+  for (let tick = 0; tick < 3000 && (!ticksAbove.length || !ticksBelow.length); tick += 30) {
+    probe.tick = tick;
+    const factor = quoteFactor(probe.now(), OPEN.balanceStepMs);
+    if (factor > 1 && !ticksAbove.length) ticksAbove.push(tick);
+    if (factor < 1 && !ticksBelow.length) ticksBelow.push(tick);
+  }
+  assert.ok(ticksAbove.length && ticksBelow.length, 'the held quote should sit above and below one');
+  for (const [tick, above] of [[ticksAbove[0], true], [ticksBelow[0], false]] as const) {
     const { game, players: [p] } = setup();
     game.tick = tick;
     game['spawn'](p);
     land(p);
-    const factor = quoteFactor(game.now());
+    const factor = quoteFactor(game.now(), OPEN.balanceStepMs);
     assert.equal(factor > 1, above);
     const price = 1500;
     let edge = Math.floor(price / factor);
@@ -283,6 +294,37 @@ it('uses the current quote on both sides of the affordability edge', () => {
     game.buy(p, WEAPON.SMG);
     assert.equal(p.wallet, storedAfterSpend(edge + 100, factor, price));
   }
+});
+
+it('carries the configured balance window in the match info', () => {
+  const { messages } = setup(2, 'ctf', { zpc: { ...OPEN, balanceStepMs: 2000 } });
+  const welcome = messages.find((m) => m.t === 'welcome');
+  assert.ok(welcome?.t === 'welcome');
+  assert.equal(welcome.match.economy?.balanceStepMs, 2000);
+});
+
+it('uses one balance factor for every buy inside a window', () => {
+  const { game, players: [p] } = setup(2, 'ctf', { zpc: OPEN });
+  const price = priceOf(WEAPON.SMG, false);
+  assert.ok(price !== null);
+  game.tick = 60;
+  game['spawn'](p);
+  land(p);
+  const first = game.now();
+  game.tick = 150; // about 1.5 s later, still in the same five second window
+  const second = game.now();
+  const windowStart = Math.floor(first / OPEN.balanceStepMs) * OPEN.balanceStepMs;
+  assert.equal(Math.floor(second / OPEN.balanceStepMs) * OPEN.balanceStepMs, windowStart);
+
+  const held = quoteFactor(windowStart, OPEN.balanceStepMs);
+  game.tick = 60;
+  p.wallet = 3000;
+  game.buy(p, WEAPON.SMG);
+  assert.equal(p.wallet, storedAfterSpend(3000, held, price));
+  game.tick = 150;
+  p.wallet = 3000;
+  game.buy(p, WEAPON.SMG);
+  assert.equal(p.wallet, storedAfterSpend(3000, held, price));
 });
 
 it('sends the spawn deadline only to its owner when the economy is enabled', () => {

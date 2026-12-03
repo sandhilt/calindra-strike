@@ -378,13 +378,16 @@ export const BUY_AGENT_WEAPONS = { rifle: WEAPON.RIFLE, smg: WEAPON.SMG, shotgun
 export function describeEconomy(v: WorldView) {
   const economy = v.match.economy;
   if (!economy) return null;
-  const factor = quoteFactor(v.time);
+  const factor = quoteFactor(v.time, economy.balanceStepMs);
   const balance = v.wallet === null ? null : effectiveBalance(v.wallet, factor);
+  const windowEnd = (Math.floor(v.time / economy.balanceStepMs) + 1) * economy.balanceStepMs;
   return {
     enabled: true,
     balance,
     quote: zpcQuoteAt(v.time),
     quoteFactor: factor,
+    balanceStepMs: economy.balanceStepMs,
+    secondsToNextBalanceUpdate: Math.ceil((windowEnd - v.time) / 1000),
     buyWindowMs: economy.buyWindowMs,
     buyWindowSecondsLeft: v.match.phase === 'live' && v.buyUntil !== null
       ? Math.max(0, Math.ceil((v.buyUntil - v.time) / 1000))

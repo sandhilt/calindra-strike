@@ -304,6 +304,9 @@ export const aimHeight = (stance: Stance, head: boolean): number => (head ? STAN
 /** Body and head heights a sight line is tried at. */
 export const sightHeights = (stance: Stance): readonly number[] => [STANCES[stance].aimBody, STANCES[stance].aimHead];
 
+/** A hit this close to the target is its own cover or the floor under it, not a wall in the way (tuning value). */
+export const SHOT_BLOCKED_MARGIN_UNITS = 24;
+
 export const VIEW_RANGE = 2600;
 export const HEAR_RANGE = 420; // notices you behind it up close
 
@@ -324,6 +327,17 @@ export function hasLineOfSight(
     if (!world.trace(ex, ey, ez, dx / distance, dy / distance, dz / distance, distance)) return true;
   }
   return false;
+}
+
+/**
+ * Whether a shot along the bot's own view (yaw and pitch, the game's convention) hits the map more than
+ * `SHOT_BLOCKED_MARGIN_UNITS` before `distance`, so a bot holds fire instead of emptying a magazine into a wall or the
+ * top of a partition when its aim is low or the target has stepped behind cover.
+ */
+export function shotBlocked(world: CollisionWorld, ex: number, ey: number, ez: number, yaw: number, pitch: number, distance: number): boolean {
+  const flat = Math.cos(pitch);
+  const hit = world.trace(ex, ey, ez, -Math.sin(yaw) * flat, Math.sin(pitch), -Math.cos(yaw) * flat, distance);
+  return !!hit && hit.t < distance - SHOT_BLOCKED_MARGIN_UNITS;
 }
 
 /** Quantizes a heading, relative to where the player faces, to the eight WASD directions. */
@@ -903,7 +917,7 @@ export class BotBrain {
         }
       } else if (cur.zoomFov.length && s.zoom === 0 && s.resumeZoom === 0 && dist > 350 && !(this.prevButtons & BTN.ATTACK2)) {
         buttons |= BTN.ATTACK2; // scope in before taking an AWP shot
-      } else if (ready && off < tolerance && env.tick >= this.pauseUntil) {
+      } else if (ready && off < tolerance && env.tick >= this.pauseUntil && !shotBlocked(env.world, ex, ey, ez, this.yaw, this.pitch, Math.hypot(t.x - ex, aimY - ey, t.z - ez))) {
         if (cur.auto) {
           if (this.burstLeft <= 0) this.burstLeft = 3 + Math.floor(env.random() * this.aim.burstExtraShots);
           buttons |= BTN.ATTACK;

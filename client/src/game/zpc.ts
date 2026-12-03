@@ -1,4 +1,29 @@
-import { BUY_MENU_WEAPONS, GOLD_DAMAGE_MULT, effectiveBalance, priceOf, quoteFactor, weaponDef, type BuyRefusal, type WeaponId } from '@calindra-strike/shared';
+import { BUY_MENU_WEAPONS, GOLD_DAMAGE_MULT, effectiveBalance, priceOf, quoteFactor, weaponDef, type BuyRefusal, type WeaponCategory, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
+import { numberedMenuItem, weaponPage, weaponCategories, weaponsInCategory, WEAPON_MENU_DIGITS, type WeaponMenuChoice } from './weapon-menu.ts';
+
+const BUY_SHORTCUTS = 10;
+const BUY_VARIANTS = [false, true];
+export const BUY_WEAPONS = BUY_MENU_WEAPONS.map(weaponDef);
+
+type BuyMenuPage<T> =
+  | { readonly kind: 'flat'; readonly weapons: readonly T[] }
+  | { readonly kind: 'categories'; readonly categories: readonly WeaponCategory[] }
+  | { readonly kind: 'weapons'; readonly category: WeaponCategory; readonly weapons: readonly T[] };
+
+export function buyMenuPage<T extends WeaponMenuChoice>(choices: readonly T[], category: WeaponCategory | null): BuyMenuPage<T> {
+  if (choices.length * BUY_VARIANTS.length <= BUY_SHORTCUTS) return { kind: 'flat', weapons: choices };
+  if (category === null) return { kind: 'categories', categories: weaponCategories(choices) };
+  return { kind: 'weapons', category, weapons: weaponsInCategory(choices, category) };
+}
+
+export function buyShortcutPage(row: number): number {
+  return Math.floor(row / WEAPON_MENU_DIGITS);
+}
+
+export function groupedBuyKey<Id extends number>(code: string, weapons: readonly { readonly id: Id }[], cursor: BuyCursor) {
+  const weapon = numberedMenuItem(code, weaponPage(weapons, buyShortcutPage(cursor.row)));
+  return weapon ? { weapon: weapon.id, gold: cursor.gold } : null;
+}
 
 /** The chart shows the last minute of quotes, one per second (tuning values). */
 export const ZPC_CHART_POINTS = 60;
@@ -52,21 +77,23 @@ export interface BuyMenuView {
   readonly balance: number | null;
   readonly quote: number;
   readonly rows: readonly BuyRow[];
+  readonly page: BuyMenuPage<WeaponDef>;
   /** The server's reason for the last refused purchase, or empty. */
   readonly notice: string;
   readonly cursor: BuyCursor;
 }
 
 /** Each column keeps the same shortcut order as the weapon list. */
-export function buyRows(balance: number, equipped: BuyChoice | null = null): BuyRow[] {
-  return BUY_MENU_WEAPONS.map((weapon, index) => {
+export function buyRows(balance: number, equipped: BuyChoice | null = null, weapons = BUY_MENU_WEAPONS, grouped = false): BuyRow[] {
+  return weapons.map((weapon, index) => {
     const { name, damage, pellets, mag } = weaponDef(weapon);
-    const offers = [false, true].flatMap((gold) => {
+    const offers = BUY_VARIANTS.flatMap((gold) => {
       const price = priceOf(weapon, gold);
       if (price === null) return [];
-      const slot = index + 1 + (gold ? BUY_MENU_WEAPONS.length : 0);
+      const slot = index + 1 + (gold ? weapons.length : 0);
+      const key = grouped ? index % WEAPON_MENU_DIGITS + 1 : slot % BUY_SHORTCUTS;
       return [{
-        gold, key: slot % 10, price, missing: Math.max(0, price - balance),
+        gold, key, price, missing: Math.max(0, price - balance),
         equipped: equipped?.weapon === weapon && equipped.gold === gold,
       }];
     });
@@ -76,12 +103,13 @@ export function buyRows(balance: number, equipped: BuyChoice | null = null): Buy
 
 const DIGIT = /^(?:Digit|Numpad)([0-9])$/;
 
-export function buyMenuKey(code: string): BuyChoice | null {
+export function buyMenuKey(code: string, weapons = BUY_MENU_WEAPONS): BuyChoice | null {
   const digit = DIGIT.exec(code);
   if (!digit) return null;
-  const index = (Number(digit[1]) + 9) % 10;
-  const count = BUY_MENU_WEAPONS.length;
-  const weapon = BUY_MENU_WEAPONS[index % count];
+  const index = (Number(digit[1]) + BUY_SHORTCUTS - 1) % BUY_SHORTCUTS;
+  const count = weapons.length;
+  if (index >= count * BUY_VARIANTS.length) return null;
+  const weapon = weapons[index % count];
   return { weapon, gold: index >= count };
 }
 
@@ -99,7 +127,6 @@ export function buyChoiceAt(cursor: BuyCursor, weapons: readonly WeaponId[] = BU
   return { weapon, gold: cursor.gold && priceOf(weapon, true) !== null };
 }
 
-/** Up and Down move the row, G flips standard and golden, Enter buys the offer under the cursor. Other keys are not the menu's. */
 /** What the rebuy key knows: the player, the server clock, the buy window's end, the price and the spendable balance. */
 export interface RebuyState {
   readonly alive: boolean;
@@ -117,12 +144,17 @@ export function rebuyRefusal(state: RebuyState): BuyRefusal | null {
   return state.balance < state.price ? 'broke' : null;
 }
 
+export function buyCursorRow(code: string, row: number, count: number): number | null {
+  if (code === 'ArrowUp') return Math.max(0, row - 1);
+  if (code === 'ArrowDown') return Math.min(Math.max(0, count - 1), row + 1);
+  return null;
+}
+
+/** Up and Down move the row, G flips standard and golden, and Enter buys the offer under the cursor. */
 export function buyNavKey(code: string, cursor: BuyCursor, weapons: readonly WeaponId[] = BUY_MENU_WEAPONS): BuyNav | null {
+  const row = buyCursorRow(code, cursor.row, weapons.length);
+  if (row !== null) return { kind: 'cursor', cursor: { ...cursor, row } };
   switch (code) {
-    case 'ArrowUp':
-      return { kind: 'cursor', cursor: { ...cursor, row: Math.max(0, cursor.row - 1) } };
-    case 'ArrowDown':
-      return { kind: 'cursor', cursor: { ...cursor, row: Math.min(weapons.length - 1, cursor.row + 1) } };
     case BUY_FLIP_CODE:
       return { kind: 'cursor', cursor: { ...cursor, gold: !cursor.gold } };
     case 'Enter':

@@ -3,13 +3,18 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md` and `AGENTS.md`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `a42f51c`
+- Covered through: `a2c4abf`
 
 ## Log
 
 Changes made after the baseline, newest day first.
 
 ### 2026-12-03
+- Larger loadout and ZupoCoin menus group weapons by category, with the existing keyboard shortcuts at the current roster size (`weapon-menu.ts`, `zpc.ts`).
+- The debug viewer and scenario explorer pick a category and weapon from the shared table. The viewer defaults to Azeitadora and still opens any weapon by tag.
+- MCP derives loadout and buy keys from the weapon table. `you.slots.secondary` names the carried secondary, and `pistol` remains its alias. Dev bots rotate through the loadout table. Bot crouch decisions apply the shotgun rule to the whole category.
+- The kill feed bakes and caches the icon for each weapon when it first appears (`weapon-icons.ts`).
+- The AWP returns to its stronger first-person kick (`kick-anim.ts`), replacing the softer kick recorded below. Only the AWP uses the handle lift during magazine reloads (`reload-anim.ts`).
 - Weapon definitions in `shared/src/weapons.ts` supply slots, prices, kill rewards, loadout choices and airdrop weights. Protocol 37 carries the secondary weapon id and ammo and jam counts for the two carried guns in each self snapshot.
 
 - The world camera's near plane goes from 1 to 4 units (`WORLD_NEAR_UNITS` in `client/src/game/render/world-camera.ts`, used by the match, the explorer, the benchmark and the shot harness). A 24 bit depth buffer resolves `z * z / (near * 2^24)` units, so faces that sat 0.06 to 0.6 units apart (partition tops, easels, wall plaques) flickered from across the mall: now 0.015 units at 1000 and 0.06 at 2000, four times finer. The closest the eye gets to a wall is `PLAYER_RADIUS` (16), so nothing a player can reach is clipped. Look only; confirm on a real GPU.

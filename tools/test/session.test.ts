@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { GameSession, type SocketLike, type Clock } from '../mcp/session.ts';
 import { createTools } from '../mcp/tools.ts';
 import type { Log } from '../mcp/log.ts';
+import { toolDefinitions } from '../mcp/tools.ts';
 import { BUY_AGENT_WEAPONS } from '../mcp/view.ts';
-import { LOOT_USE_WINDOW_MS, effectiveBalance, quoteFactor, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
+import { LOOT_USE_WINDOW_MS, effectiveBalance, quoteFactor, PRIMARY_CHOICES, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
 class Socket implements SocketLike {
   readyState = 1;
   sent: string[] = [];
@@ -455,6 +456,7 @@ test('get_state reports ducked, onGround, zoom, maxZoom and the requested action
     actions: { ...noActions, crouch: true, walk: true, zoom: 2 },
     slots: {
       primary: weaponDef(WEAPON.RIFLE).name,
+      secondary: weaponDef(WEAPON.PISTOL).name,
       pistol: weaponDef(WEAPON.PISTOL).name,
       hammer: weaponDef(WEAPON.HAMMER).name,
       last: weaponDef(createPlayerState().lastWeapon).name,
@@ -686,6 +688,7 @@ test('switch_weapon maps every slot to one command and returns its weapon name',
   for (const [slot, request, target] of [
     ['primary', 1, WEAPON.RIFLE],
     ['pistol', 2, WEAPON.PISTOL],
+    ['secondary', 2, WEAPON.PISTOL],
     ['hammer', 3, WEAPON.HAMMER],
     ['last', 4, createPlayerState().lastWeapon],
   ] as const) {
@@ -1605,14 +1608,14 @@ test('buy sends the purchase and answers with the server reply, or no-answer aft
 });
 
 test('the agent buy names are the buy menu weapons, in the same set', () => {
-  assert.deepEqual(new Set(Object.values(BUY_AGENT_WEAPONS)), new Set(BUY_MENU_WEAPONS));
+  assert.deepEqual(Array.from(BUY_AGENT_WEAPONS), BUY_MENU_WEAPONS.map((id) => [weaponDef(id).key, id]));
 });
 
 test('buy refuses a second purchase while one waits, an unknown weapon, and leaving ends a waiting buy', async () => {
   const { session } = await joinedFor(true);
   const first = callTool(session, 'buy', { weapon: 'rifle' });
   assert.equal((await callTool(session, 'buy', { weapon: 'rifle' })).isError, true);
-  assert.equal((await callTool(session, 'buy', { weapon: 'pistol' })).isError, true);
+  assert.equal((await callTool(session, 'buy', { weapon: 'not-a-weapon' })).isError, true);
   session.close();
   assert.deepEqual(JSON.parse((await first).content[0].text), { weapon: 'rifle', bought: false, why: 'no-answer' });
 });
@@ -1716,4 +1719,13 @@ test('choose_loadout is refused in an economy match and sends nothing, and still
   await callTool(deathmatch.session, 'choose_loadout', { primary: 'smg' });
   assert.deepEqual(JSON.parse(deathmatch.socket.sent.at(-1)!), { t: 'loadout', primary: WEAPON.SMG });
   deathmatch.session.close();
+});
+
+test('MCP advertises table keys for joining, loadout and purchases', () => {
+  const loadoutKeys = PRIMARY_CHOICES.map((id) => weaponDef(id).key);
+  const buyKeys = BUY_MENU_WEAPONS.map((id) => weaponDef(id).key);
+  for (const name of ['join', 'choose_loadout']) {
+    assert.deepEqual(toolDefinitions.find((tool) => tool.name === name)?.properties.primary, { type: 'string', enum: loadoutKeys });
+  }
+  assert.deepEqual(toolDefinitions.find((tool) => tool.name === 'buy')?.properties.weapon, { type: 'string', enum: buyKeys });
 });

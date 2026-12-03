@@ -1,4 +1,4 @@
-import { CHAT_MAX_LEN, GOLD_DAMAGE_MULT, LUNCH_USE_RADIUS_UNITS, PRONE_SWITCH_TICKS, SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, SLIDE_TICKS, STAMINA_MAX, STAMINA_RESUME, TICK_MS, RADIO_MENUS, RADIO_MENU_IDS, WEAPON, radioLineAt, radioMenuById, weaponDef, type WeaponId } from '../../shared/src/index.ts';
+import { CHAT_MAX_LEN, PRIMARY_CHOICES, GOLD_DAMAGE_MULT, LUNCH_USE_RADIUS_UNITS, PRONE_SWITCH_TICKS, SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, SLIDE_TICKS, STAMINA_MAX, STAMINA_RESUME, TICK_MS, RADIO_MENUS, RADIO_MENU_IDS, WEAPON, radioLineAt, radioMenuById, weaponDef, type WeaponId } from '../../shared/src/index.ts';
 import { result, failure, type McpTool } from './jsonrpc.ts';
 import type { GameSession } from './session.ts';
 import { LEAN_SIDES, WEAPON_SLOT_REQUEST, type LeanSide, type WeaponSlot } from './actions.ts';
@@ -25,15 +25,14 @@ const string = (a: Args, k: string, max: number, fallback?: string): string => {
   if (typeof v !== 'string' || !v.trim() || v.trim().length > max) throw new Error(`Invalid ${k}`);
   return v.trim();
 };
+const loadout = PRIMARY_CHOICES.map(weaponDef);
+const primarySchema = { type: 'string', enum: loadout.map(({ key }) => key) };
 const primary = (a: Args): WeaponId => {
-  const p = a.primary === undefined ? 'rifle' : a.primary;
-  if (p === 'rifle') return WEAPON.RIFLE;
-  if (p === 'smg') return WEAPON.SMG;
-  if (p === 'shotgun') return WEAPON.SHOTGUN;
-  throw new Error('Invalid primary');
+  if (a.primary === undefined) return WEAPON.RIFLE;
+  const choice = loadout.find(({ key }) => key === a.primary);
+  if (!choice) throw new Error('Invalid primary');
+  return choice.id;
 };
-const primarySchema = { type: 'string', enum: ['rifle', 'smg', 'shotgun'] };
-const isBuyAgentWeapon = (name: string): name is keyof typeof BUY_AGENT_WEAPONS => Object.hasOwn(BUY_AGENT_WEAPONS, name);
 interface Definition {
   name: string;
   description: string;
@@ -75,7 +74,7 @@ export const toolDefinitions: Definition[] = [
   {
     name: 'get_state',
     description:
-      'Read the match mode, elimination round state and alive counts in LMS and Gincana, and lead announcements in recent events. While elimination.kind is waiting, the round starts as soon as two players are ready (no countdown). While elimination.kind is playing, endsAt is the round deadline in server milliseconds. At timeout the group with strictly the most survivors wins, and a tie is a draw (including multiple LMS survivors). Read your own stance (you.stance stand, crouch or prone; you.ducked is true for both low stances), sprinting, sliding, stamina (0 to 1; at 0 you are winded until it refills) winded (the meter emptied; no sprint until it refills) and lean (-1 left to 1 right; you set them with the sprint, slide, lean and prone tools, you.actions echoes what you asked for), you.gold (whether your primary is a purchased golden variant), you.jammed and you.jamRaps (the gun in hand is jammed, and the raps it still needs; 0 when it works, see fire), economy (spendable balance, quoteFactor held for balanceStepMs with secondsToNextBalanceUpdate, buyWindowSecondsLeft, the quote, and fixed standard and golden prices), you.aiming (effective aim down sights), you.zoom (effective 0/1 for ADS or 0–2 for AWP), you.maxZoom (1 for ADS, 2 for AWP, 0 for hammer), timeOfDay (the light of the map: phase day, afternoon or night, the phase it is blending into and how far, 0 to 1; a look only, sight and sound do not change), weather (only on maps with weather, the Forja: its climate id and label, such as clear, rain or storm, the climate it is blending into and how far, and visibilityUnits, about how far the fog lets you see on screen; a look and sound only, so bullets, movement, bots and hearing players do not change; null on other maps), scene (crosshair facing, visible cover, known doors/stairs and landmarks, nearby sprays), perceived players, lastSeen positions, scores, debug defusion bomb (role, home and site with coordinates and floor names, carrier/defuser, Black Friday flag, fuse, solid stand, timer and progress), flags (state, carrier, position, floor name, distance/bearing; on Shopping Valhalla the backpacks are on the Mirante), hora de almoçar (role and rules, seconds left, seated count, each colleague with state, leader, distance/bearing and whether it is in USE reach, restaurants nearest first), you.floor (the named floor you stand on, null on one-level maps), airdrops (weapon name and whether the crate has landed), loot (in LMS and Gincana, the bags a fallen player left on your floor within 600 units, nearest first: id, weapon, distance, bearing and reachable; a bag is taken with one press of use, see that tool), lifts (glass lifts nearest first: floors served, whether you are riding, seconds to the top, how to ride), supplies (supply stands nearest first: floor, ready or seconds until they refill, inReach, youNeedIt) Carrapeta Dourada (holder, hold timer holdSecondsLeft, dropped position and reroll timer, frenzy timer and your points), your magazine capacity, halved ammunition and infinite reserve, and recent events/chat including kills (firstBlood true on the first kill of a round, the one announced as "primeiro abatido"; a round is a live match, or each elimination, debug defusion or lunch round), flag, bomb, lunch, Carrapeta, frenzy, blasts and supply actions, and sounds: what you heard since the last read (shot, impact with its material and surface, hurt), each with distance, bearing, intensity 0 to 1 and loudness (loud, medium, faint), loudest first; quieter than 0.08 is not reported. Bearing is degrees relative to your facing, positive right. Perception reports sight, sound or team; omniscient mode is explicitly labeled. Reading drains events/chat.',
+      'Read the match mode, elimination round state and alive counts in LMS and Gincana, and lead announcements in recent events. While elimination.kind is waiting, the round starts as soon as two players are ready (no countdown). While elimination.kind is playing, endsAt is the round deadline in server milliseconds. At timeout the group with strictly the most survivors wins, and a tie is a draw (including multiple LMS survivors). Read your own stance (you.stance stand, crouch or prone; you.ducked is true for both low stances), sprinting, sliding, stamina (0 to 1; at 0 you are winded until it refills) winded (the meter emptied; no sprint until it refills) and lean (-1 left to 1 right; you set them with the sprint, slide, lean and prone tools, you.actions echoes what you asked for), you.slots (names of the primary, secondary, hammer and last weapon; pistol aliases secondary), you.gold (whether your primary is a purchased golden variant), you.jammed and you.jamRaps (the gun in hand is jammed, and the raps it still needs; 0 when it works, see fire), economy (spendable balance, quoteFactor held for balanceStepMs with secondsToNextBalanceUpdate, buyWindowSecondsLeft, the quote, and fixed standard and golden prices), you.aiming (effective aim down sights), you.zoom (effective 0/1 for ADS or 0–2 for AWP), you.maxZoom (1 for ADS, 2 for AWP, 0 for hammer), timeOfDay (the light of the map: phase day, afternoon or night, the phase it is blending into and how far, 0 to 1; a look only, sight and sound do not change), weather (only on maps with weather, the Forja: its climate id and label, such as clear, rain or storm, the climate it is blending into and how far, and visibilityUnits, about how far the fog lets you see on screen; a look and sound only, so bullets, movement, bots and hearing players do not change; null on other maps), scene (crosshair facing, visible cover, known doors/stairs and landmarks, nearby sprays), perceived players, lastSeen positions, scores, debug defusion bomb (role, home and site with coordinates and floor names, carrier/defuser, Black Friday flag, fuse, solid stand, timer and progress), flags (state, carrier, position, floor name, distance/bearing; on Shopping Valhalla the backpacks are on the Mirante), hora de almoçar (role and rules, seconds left, seated count, each colleague with state, leader, distance/bearing and whether it is in USE reach, restaurants nearest first), you.floor (the named floor you stand on, null on one-level maps), airdrops (weapon name and whether the crate has landed), loot (in LMS and Gincana, the bags a fallen player left on your floor within 600 units, nearest first: id, weapon, distance, bearing and reachable; a bag is taken with one press of use, see that tool), lifts (glass lifts nearest first: floors served, whether you are riding, seconds to the top, how to ride), supplies (supply stands nearest first: floor, ready or seconds until they refill, inReach, youNeedIt) Carrapeta Dourada (holder, hold timer holdSecondsLeft, dropped position and reroll timer, frenzy timer and your points), your magazine capacity, halved ammunition and infinite reserve, and recent events/chat including kills (firstBlood true on the first kill of a round, the one announced as "primeiro abatido"; a round is a live match, or each elimination, debug defusion or lunch round), flag, bomb, lunch, Carrapeta, frenzy, blasts and supply actions, and sounds: what you heard since the last read (shot, impact with its material and surface, hurt), each with distance, bearing, intensity 0 to 1 and loudness (loud, medium, faint), loudest first; quieter than 0.08 is not reported. Bearing is degrees relative to your facing, positive right. Perception reports sight, sound or team; omniscient mode is explicitly labeled. Reading drains events/chat.',
     properties: {},
     run: (s) => s.getState(),
   },
@@ -216,7 +215,7 @@ export const toolDefinitions: Definition[] = [
   },
   {
     name: 'switch_weapon',
-    description: 'Switch weapon once: primary (1), pistol (2), hammer (3) or last (Q). Switching clears the ADS request.',
+    description: 'Switch weapon once: primary (1), secondary (2, also called pistol), hammer (3) or last (Q). Switching clears the ADS request.',
     properties: { slot: { type: 'string', enum: Object.keys(WEAPON_SLOT_REQUEST) } },
     required: ['slot'],
     run: (s, a) => {
@@ -227,7 +226,7 @@ export const toolDefinitions: Definition[] = [
   },
   {
     name: 'cycle_weapon',
-    description: 'Step the mouse wheel once: next (wheel down) or previous (wheel up) through primary, pistol and hammer, wrapping around. Same effect as switch_weapon with the slot that comes next, without needing to know which weapon you hold. Switching clears the ADS request.',
+    description: 'Step the mouse wheel once: next (wheel down) or previous (wheel up) through primary, secondary and hammer, wrapping around. Same effect as switch_weapon with the slot that comes next, without needing to know which weapon you hold. Switching clears the ADS request.',
     properties: { direction: { type: 'string', enum: ['next', 'previous'] } },
     required: ['direction'],
     run: (s, a) => {
@@ -244,7 +243,7 @@ export const toolDefinitions: Definition[] = [
   },
   {
     name: 'choose_loadout',
-    description: 'Choose rifle, smg or shotgun for the next spawn. Locked in a match with the ZupoCoin economy (Eu Entrego, debug defusion and hora de almoçar, where get_state.economy is set): the weapons come from the buy tool there, and this tool refuses. Outside those matches it sets the next spawn.',
+    description: 'Choose a weapon for the next spawn using its key from the primary enum. Locked in a match with the ZupoCoin economy (Eu Entrego, debug defusion and hora de almoçar, where get_state.economy is set): the weapons come from the buy tool there, and this tool refuses. Outside those matches it sets the next spawn.',
     properties: { primary: primarySchema },
     required: ['primary'],
     run: (s, a) => {
@@ -255,14 +254,15 @@ export const toolDefinitions: Definition[] = [
   },
   {
     name: 'buy',
-    description: `Buy a weapon with ZupoCoin (ZPC) from the buy menu. It works only where get_state.economy is set (Eu Entrego, debug defusion and hora de almoçar), while you are alive and have landed, while economy.buyWindowSecondsLeft is above zero, and when economy.balance covers the listed price. Pass gold: true for the golden variant at goldPrice, with ${Math.round((GOLD_DAMAGE_MULT - 1) * 100)}% more primary hitscan damage. Read you.gold to see if your primary is golden. The weapon replaces your primary and is in hand at once with full ammunition. The answer is { weapon, bought: true } (with gold: true for a golden purchase) or { weapon, bought: false, why } where why is server-off, mode, phase, dead, airborne, late, not-for-sale, broke, or no-answer when the server did not reply within a second. Bots never buy.`,
-    properties: { weapon: { type: 'string', enum: Object.keys(BUY_AGENT_WEAPONS) }, gold: { type: 'boolean' } },
+    description: `Buy a weapon with ZupoCoin (ZPC) using its key from get_state.economy.weapons. It works only where get_state.economy is set (Eu Entrego, debug defusion and hora de almoçar), while you are alive and have landed, while economy.buyWindowSecondsLeft is above zero, and when economy.balance covers the listed price. Pass gold: true for the golden variant at goldPrice, with ${Math.round((GOLD_DAMAGE_MULT - 1) * 100)}% more primary hitscan damage. Read you.gold to see if your primary is golden. The purchased weapon is in hand at once with full ammunition. The answer is { weapon, bought: true } (with gold: true for a golden purchase) or { weapon, bought: false, why } where why is server-off, mode, phase, dead, airborne, late, not-for-sale, broke, or no-answer when the server did not reply within a second. Bots never buy.`,
+    properties: { weapon: { type: 'string', enum: Array.from(BUY_AGENT_WEAPONS.keys()) }, gold: { type: 'boolean' } },
     required: ['weapon'],
     run: async (s, a) => {
       const name = string(a, 'weapon', Infinity);
-      if (!isBuyAgentWeapon(name)) throw new Error('Invalid weapon');
+      const id = BUY_AGENT_WEAPONS.get(name);
+      if (id === undefined) throw new Error('Invalid weapon');
       const gold = a.gold === undefined ? false : boolean(a, 'gold');
-      return { weapon: name, ...(await s.buy(BUY_AGENT_WEAPONS[name], gold)) };
+      return { weapon: name, ...(await s.buy(id, gold)) };
     },
   },
   {

@@ -3,17 +3,17 @@ import {
   type Cmd, type PlayerState, type WeaponId,
 } from '../../shared/src/index.ts';
 
-export const WEAPON_SLOT_REQUEST = { primary: 1, pistol: 2, hammer: 3, last: 4 } as const;
+export const WEAPON_SLOT_REQUEST = { primary: 1, secondary: 2, pistol: 2, hammer: 3, last: 4 } as const;
 export type WeaponSlot = keyof typeof WEAPON_SLOT_REQUEST;
 type WeaponRequest = (typeof WEAPON_SLOT_REQUEST)[WeaponSlot];
 
 export function weaponSlots(self: PlayerState): {
-  primary: WeaponId; pistol: WeaponId; hammer: WeaponId; last: WeaponId | null;
+  primary: WeaponId; secondary: WeaponId; hammer: WeaponId; last: WeaponId | null;
 } {
   const last = self.lastWeapon;
   return {
     primary: self.primary,
-    pistol: self.secondary,
+    secondary: self.secondary,
     hammer: WEAPON.HAMMER,
     last: last !== self.weapon && (last === WEAPON.HAMMER || last === self.secondary || last === self.primary)
       ? last : null,

@@ -309,7 +309,7 @@ test('weaponSlots returns available slots', () => {
   self.primary = WEAPON.RIFLE;
   self.lastWeapon = WEAPON.PISTOL;
   assert.deepEqual(actions.weaponSlots(self), {
-    primary: WEAPON.RIFLE, pistol: WEAPON.PISTOL, hammer: WEAPON.HAMMER, last: WEAPON.PISTOL,
+    primary: WEAPON.RIFLE, secondary: WEAPON.PISTOL, hammer: WEAPON.HAMMER, last: WEAPON.PISTOL,
   });
 });
 

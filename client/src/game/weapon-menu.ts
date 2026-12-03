@@ -1,17 +1,70 @@
-import { PRIMARY_CHOICES, type WeaponId } from '@calindra-strike/shared';
+import { PRIMARY_CHOICES, WEAPON, WEAPONS, weaponDef, type WeaponCategory, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 
+const ORIGINAL_LOADOUT: readonly WeaponId[] = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN];
 const DIGIT = /^(?:Digit|Numpad)([1-9])$/;
+export const WEAPON_MENU_DIGITS = 9;
 
-/** The primary weapon a key picks from the numbered menu, or null when the key is not a menu line. */
-export function weaponMenuKey(code: string, choices: readonly WeaponId[] = PRIMARY_CHOICES): WeaponId | null {
+export const WEAPON_CATEGORY_LABEL: Readonly<Record<WeaponCategory, string>> = {
+  pistol: 'Pistolas', smg: 'Submetralhadoras', shotgun: 'Escopetas', rifle: 'Fuzis',
+  sniper: 'Precisão', lmg: 'Metralhadoras', melee: 'Corpo a corpo', special: 'Especiais',
+};
+
+export interface WeaponMenuChoice {
+  readonly id: number;
+  readonly category: WeaponCategory;
+}
+
+export const PRIMARY_MENU_CHOICES = PRIMARY_CHOICES.map(weaponDef);
+
+export function weaponCategories(choices: readonly WeaponMenuChoice[]): WeaponCategory[] {
+  return (Object.keys(WEAPON_CATEGORY_LABEL) as WeaponCategory[]).filter(
+    (category) => choices.some((choice) => choice.category === category),
+  );
+}
+
+export function weaponsInCategory<T extends WeaponMenuChoice>(choices: readonly T[], category: WeaponCategory): T[] {
+  return choices.filter((choice) => choice.category === category);
+}
+
+export function weaponMenuLevels(choices: readonly WeaponMenuChoice[]): 1 | 2 {
+  // Keep the original three choices in their familiar order while they are the entire loadout.
+  const originalLoadout = choices.length === ORIGINAL_LOADOUT.length && choices.every(({ id }, i) => id === ORIGINAL_LOADOUT[i]);
+  return choices.length > WEAPON_MENU_DIGITS || (!originalLoadout && weaponCategories(choices).length > 1) ? 2 : 1;
+}
+
+export function numberedMenuItem<T>(code: string, choices: readonly T[]): T | null {
   const digit = DIGIT.exec(code);
-  if (!digit) return null;
-  return choices[Number(digit[1]) - 1] ?? null;
+  return digit ? choices[Number(digit[1]) - 1] ?? null : null;
+}
+
+export function categoryMenuKey(code: string, choices: readonly WeaponMenuChoice[]): WeaponCategory | null {
+  return numberedMenuItem(code, weaponCategories(choices));
+}
+
+export function weaponMenuKey(code: string, choices: readonly WeaponId[] = PRIMARY_CHOICES): WeaponId | null {
+  return numberedMenuItem(code, choices);
+}
+
+export function weaponPage<T>(choices: readonly T[], page: number): readonly T[] {
+  const start = page * WEAPON_MENU_DIGITS;
+  return choices.slice(start, start + WEAPON_MENU_DIGITS);
+}
+
+export function categoryWeaponKey<T extends WeaponMenuChoice>(
+  code: string, choices: readonly T[], category: WeaponCategory, page = 0,
+): T | null {
+  return numberedMenuItem(code, weaponPage(weaponsInCategory(choices, category), page));
+}
+
+export function weaponPickerGroups(choices: readonly WeaponDef[] = WEAPONS) {
+  return weaponCategories(choices).map((category) => ({
+    category,
+    weapons: weaponsInCategory(choices, category),
+  }));
 }
 
 const CONFIRM_CODES: ReadonlySet<string> = new Set(['Enter', 'NumpadEnter', 'Space']);
 
-/** Whether a key says "pronto" on the ready screen: it confirms and joins the match like the play button. */
 export function isReadyKey(code: string): boolean {
   return CONFIRM_CODES.has(code);
 }

@@ -1,4 +1,4 @@
-import { WEAPONS, type WeaponId } from '@calindra-strike/shared';
+import type { WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { buildWeapon } from './weapons3d.ts';
 
@@ -123,8 +123,8 @@ function bakeOne(renderer: THREE.WebGLRenderer, id: WeaponId, context: CanvasRen
   return { src: out.toDataURL('image/png'), width: display.width, height: display.height };
 }
 
-/** Renders every weapon's own model into an icon, or null when the browser cannot (no WebGL, no 2D canvas). */
-export function bakeWeaponIcons(): ReadonlyMap<WeaponId, WeaponIcon> | null {
+/** Renders one model into a feed icon. */
+function bakeWeaponIcon(id: WeaponId): WeaponIcon | null {
   let renderer: THREE.WebGLRenderer | null = null;
   try {
     const canvas = document.createElement('canvas');
@@ -140,12 +140,7 @@ export function bakeWeaponIcons(): ReadonlyMap<WeaponId, WeaponIcon> | null {
     scratch.height = BAKE_LONG_SIDE_PX;
     const context = scratch.getContext('2d', { willReadFrequently: true });
     if (!context) return null;
-    const icons = new Map<WeaponId, WeaponIcon>();
-    for (const def of WEAPONS) {
-      const icon = bakeOne(renderer, def.id, context);
-      if (icon) icons.set(def.id, icon);
-    }
-    return icons;
+    return bakeOne(renderer, id, context);
   } catch {
     return null;
   } finally {
@@ -154,10 +149,13 @@ export function bakeWeaponIcons(): ReadonlyMap<WeaponId, WeaponIcon> | null {
   }
 }
 
-let baked: ReadonlyMap<WeaponId, WeaponIcon> | null | undefined;
+const baked = new Map<WeaponId, WeaponIcon | null>();
 
 /** The icons, baked on first use and kept for the page's life. Null where baking failed, so the feed falls back to the text tag. */
 export function weaponIcon(id: WeaponId): WeaponIcon | null {
-  if (baked === undefined) baked = bakeWeaponIcons();
-  return baked?.get(id) ?? null;
+  const cached = baked.get(id);
+  if (cached !== undefined) return cached;
+  const icon = bakeWeaponIcon(id);
+  baked.set(id, icon);
+  return icon;
 }

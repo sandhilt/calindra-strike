@@ -1,0 +1,57 @@
+import type { WeaponDef, WeaponId } from '@calindra-strike/shared';
+import { numberedMenuItem, weaponPickerGroups, WEAPON_CATEGORY_LABEL, WEAPON_MENU_DIGITS } from '../game/weapon-menu.ts';
+import { row } from './controls.ts';
+import { h } from './dom.ts';
+
+export function weaponPicker(label: string, choices: readonly WeaponDef[], selected: WeaponId, pick: (id: WeaponId) => void, hint?: string): HTMLElement {
+  const groups = weaponPickerGroups(choices);
+  const categories = h('select', { 'aria-label': 'Categoria da arma' });
+  const weapons = h('select', { 'aria-label': label });
+  groups.forEach(({ category }, index) => {
+    categories.add(new Option(`${index + 1} · ${WEAPON_CATEGORY_LABEL[category]}`, category));
+  });
+  const initial = groups.find((group) => group.weapons.some((weapon) => weapon.id === selected));
+  if (initial) categories.value = initial.category;
+
+  const currentWeapons = () => groups.find((group) => group.category === categories.value)?.weapons ?? [];
+  const showWeapons = () => {
+    const placeholder = new Option('Escolha a arma', '');
+    placeholder.disabled = true;
+    weapons.replaceChildren(placeholder);
+    currentWeapons().forEach(({ id, name }, index) => {
+      const label = index < WEAPON_MENU_DIGITS ? `${index + 1} · ${name}` : name;
+      weapons.add(new Option(label, String(id)));
+    });
+    weapons.value = '';
+  };
+  const selectWeapon = (weapon: WeaponDef) => {
+    weapons.value = String(weapon.id);
+    pick(weapon.id);
+  };
+
+  showWeapons();
+  if (initial) weapons.value = String(selected);
+  categories.addEventListener('change', showWeapons);
+  weapons.addEventListener('change', () => {
+    const weapon = currentWeapons().find(({ id }) => String(id) === weapons.value);
+    if (weapon) selectWeapon(weapon);
+  });
+  const control = h('div', { class: 'weapon-picker' }, [categories, weapons]);
+  control.addEventListener('keydown', (event) => {
+    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.target === categories) {
+      const group = numberedMenuItem(event.code, groups);
+      if (!group) return;
+      categories.value = group.category;
+      showWeapons();
+      weapons.focus();
+    } else {
+      const weapon = numberedMenuItem(event.code, currentWeapons());
+      if (!weapon) return;
+      selectWeapon(weapon);
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  return row(label, control, undefined, hint);
+}

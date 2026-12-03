@@ -19,6 +19,7 @@ import type { ViewModel } from '../game/render/viewmodel.ts';
 import { applyShadowQuality, buildWorld, followShadow } from '../game/render/world.ts';
 import { WORLD_FAR_UNITS, WORLD_NEAR_UNITS } from '../game/render/world-camera.ts';
 import type { Settings } from '../settings.ts';
+import { weaponPicker } from '../ui/weapon-picker.ts';
 import { buttonRow, checkRow, choiceRow, group, rangeRow } from '../ui/controls.ts';
 import { h } from '../ui/dom.ts';
 import { lookBy, stepFly, type FlyInput, type FlyPose } from './fly-camera.ts';
@@ -539,14 +540,14 @@ export function createScenarioExplorer(
     'cenário',
     choiceRow('mapa', maps.map((v) => ({ v, label: v.name })), () => map, selectMap, nothing),
     choiceRow<Mode>('movimento', [{ v: 'fly', label: 'voar' }, { v: 'walk', label: 'andar' }], () => mode, setMode, nothing),
-    choiceRow('arma', WEAPONS.map((w) => ({ v: w.id, label: w.name })), () => weapon, (id) => {
+    weaponPicker('arma', WEAPONS, weapon, (id) => {
       // Picking a gun shows it, as the checkbox would, so the choice is seen at once.
       showGun = true;
       const box = gunToggle.querySelector('input');
       if (box) box.checked = true;
       resetStats();
       selectWeapon(id);
-    }, nothing),
+    }),
     choiceRow<JamMode>('defeitos', JAM_CHOICES, () => jamMode, (v) => {
       jamMode = v;
     }, nothing, 'só em andar: aleatório segue a chance da partida, sempre trava cada puxada'),

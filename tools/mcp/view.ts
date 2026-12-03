@@ -2,6 +2,7 @@ import { scene } from './scene.ts';
 import { NO_ACTIONS, weaponSlots, type ActionEcho } from './actions.ts';
 import type { LastSeen } from './perception.ts';
 import {
+  BUY_MENU_WEAPONS,
   carrapetaEnemies,
   holdDeadlineMs,
   magCapacity,
@@ -339,7 +340,8 @@ export function renderView(
       gold: s?.gold ?? false,
       slots: slots ? {
         primary: weaponDef(slots.primary).name,
-        pistol: weaponDef(slots.pistol).name,
+        secondary: weaponDef(slots.secondary).name,
+        pistol: weaponDef(slots.secondary).name,
         hammer: weaponDef(slots.hammer).name,
         last: slots.last === null ? null : weaponDef(slots.last).name,
       } : null,
@@ -405,8 +407,8 @@ export function renderView(
   };
 }
 
-/** The weapons an agent buys by name: the buy menu's five, `BUY_MENU_WEAPONS` in shared (a test keeps them equal). */
-export const BUY_AGENT_WEAPONS = { rifle: WEAPON.RIFLE, smg: WEAPON.SMG, shotgun: WEAPON.SHOTGUN, sniper: WEAPON.SNIPER, lmg: WEAPON.LMG } as const;
+/** The buy menu offers, keyed by the stable names accepted by the buy tool. */
+export const BUY_AGENT_WEAPONS = new Map(BUY_MENU_WEAPONS.map((id) => [weaponDef(id).key, id]));
 
 /** The ZupoCoin wallet, the quote now and the prices, or null in a match without the economy. */
 export function describeEconomy(v: WorldView) {
@@ -426,7 +428,7 @@ export function describeEconomy(v: WorldView) {
     buyWindowSecondsLeft: v.match.phase === 'live' && v.buyUntil !== null
       ? Math.max(0, Math.ceil((v.buyUntil - v.time) / 1000))
       : 0,
-    weapons: Object.entries(BUY_AGENT_WEAPONS).flatMap(([weapon, id]) => {
+    weapons: Array.from(BUY_AGENT_WEAPONS).flatMap(([weapon, id]) => {
       const price = priceOf(id, false);
       const goldPrice = priceOf(id, true);
       return price === null || goldPrice === null ? [] : [{

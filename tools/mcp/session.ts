@@ -655,17 +655,17 @@ export class GameSession {
   }
   switchWeapon(slot: WeaponSlot): object {
     const self = this.livingSelf();
-    const target = weaponSlots(self)[slot];
+    const target = weaponSlots(self)[slot === 'pistol' ? 'secondary' : slot];
     if (target === null) throw new Error('No previous weapon');
     this.actions.requestWeapon(WEAPON_SLOT_REQUEST[slot]);
     return { ...this.actionState(), weapon: weaponDef(target).name };
   }
-  /** The mouse wheel: steps from the weapon in hand through primary, pistol and hammer, wrapping around. */
+  /** The mouse wheel: steps from the weapon in hand through primary, secondary and hammer, wrapping around. */
   cycleWeapon(direction: WeaponCycleDirection): object {
     const self = this.livingSelf();
     const slot = cycleWeaponSlot(self, direction);
     const slots = weaponSlots(self);
-    const target = slot === 1 ? slots.primary : slot === 2 ? slots.pistol : slots.hammer;
+    const target = slot === 1 ? slots.primary : slot === 2 ? slots.secondary : slots.hammer;
     this.actions.requestWeapon(slot);
     return { ...this.actionState(), weapon: weaponDef(target).name };
   }

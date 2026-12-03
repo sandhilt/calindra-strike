@@ -10,7 +10,7 @@ test('low and performance use the original tracer counts and style for every wea
   const policy = new TracerPolicy();
   for (const quality of ['low', 'performance'] as const) {
     for (const weapon of WEAPONS) {
-      const expected = weaponSlot(weapon) === 3 ? 0 : weapon.id === WEAPON.SHOTGUN ? 3 : 1;
+      const expected = weaponSlot(weapon) === 3 ? 0 : weapon.category === 'shotgun' ? 3 : 1;
       for (let i = 0; i <= TRACER_EVERY; i++) {
         const pattern = policy.projectile(1, weapon.id, quality);
         assert.equal(pattern.pelletsPerShot, expected, weapon.name);

@@ -1,22 +1,49 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PRIMARY_CHOICES } from '@calindra-strike/shared';
-import { isReadyKey, weaponMenuKey } from '../src/game/weapon-menu.ts';
+import { WEAPON, weaponDef } from '@calindra-strike/shared';
+import { categoryMenuKey, categoryWeaponKey, isReadyKey, weaponCategories, weaponMenuKey, weaponMenuLevels, type WeaponMenuChoice } from '../src/game/weapon-menu.ts';
+
+const original = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN];
 
 test('digits pick the weapons in menu order, on the row and the numpad', () => {
-  PRIMARY_CHOICES.forEach((id, i) => {
-    assert.equal(weaponMenuKey('Digit' + (i + 1)), id);
-    assert.equal(weaponMenuKey('Numpad' + (i + 1)), id);
+  original.forEach((id, i) => {
+    assert.equal(weaponMenuKey('Digit' + (i + 1), original), id);
+    assert.equal(weaponMenuKey('Numpad' + (i + 1), original), id);
   });
 });
 
 test('a digit past the last line, zero and other keys pick nothing', () => {
-  for (const code of ['Digit' + (PRIMARY_CHOICES.length + 1), 'Digit0', 'Numpad0', 'KeyW', 'Enter', 'Escape']) {
-    assert.equal(weaponMenuKey(code), null, code);
+  for (const code of ['Digit' + (original.length + 1), 'Digit0', 'Numpad0', 'KeyW', 'Enter', 'Escape']) {
+    assert.equal(weaponMenuKey(code, original), null, code);
   }
 });
 
 test('enter, numpad enter and space say pronto, and nothing else does', () => {
   for (const code of ['Enter', 'NumpadEnter', 'Space']) assert.equal(isReadyKey(code), true, code);
   for (const code of ['Digit1', 'KeyW', 'Escape', 'Tab']) assert.equal(isReadyKey(code), false, code);
+});
+
+test('only the original mixed loadout keeps its flat shortcuts', () => {
+  assert.equal(weaponMenuLevels(original.map(weaponDef)), 1);
+  assert.equal(weaponMenuLevels([{ id: 20, category: 'rifle' }]), 1);
+  assert.equal(weaponMenuLevels([{ id: 20, category: 'rifle' }, { id: 21, category: 'smg' }]), 2);
+});
+
+test('an expanded loadout picks categories in fixed order and weapons in table order', () => {
+  const rifles = Array.from({ length: 11 }, (_, index): WeaponMenuChoice => ({ id: 20 + index, category: 'rifle' }));
+  const smg: WeaponMenuChoice = { id: 40, category: 'smg' };
+  const pistol: WeaponMenuChoice = { id: 41, category: 'pistol' };
+  const roster = [rifles[0], smg, ...rifles.slice(1), pistol];
+
+  assert.equal(weaponMenuLevels(roster), 2);
+  assert.equal(weaponMenuLevels(rifles), 2);
+  assert.deepEqual(weaponCategories(roster), ['pistol', 'smg', 'rifle']);
+  assert.equal(categoryMenuKey('Digit1', roster), 'pistol');
+  assert.equal(categoryMenuKey('Numpad3', roster), 'rifle');
+  assert.equal(categoryMenuKey('Digit4', roster), null);
+  assert.equal(categoryWeaponKey('Numpad1', roster, 'smg'), smg);
+  assert.equal(categoryWeaponKey('Digit9', roster, 'rifle'), rifles[8]);
+  assert.equal(categoryWeaponKey('Digit2', roster, 'rifle', 1), rifles[10]);
+  assert.equal(categoryWeaponKey('Digit3', roster, 'rifle', 1), null);
+  assert.equal(categoryWeaponKey('Digit0', roster, 'rifle'), null);
 });

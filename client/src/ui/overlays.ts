@@ -5,21 +5,35 @@ import { FIRST_MENU_TAB, MENU_TAB_IDS, type MenuTabId, menuTabForKey } from './m
 import { QUALITY_OPTIONS } from '../game/render/quality.ts';
 import { RT_OPTIONS } from '../game/render/rt-levels.ts';
 import { SOUND_PACKS } from '../game/sound-packs/index.ts';
-import { MODE_LABEL, hasPlayerPoints, PRIMARY_CHOICES, isTeamMode, TEAMS, WEAPON, type VoteInfo, type WeaponId, getMap, weaponDef } from '@calindra-strike/shared';
+import { MODE_LABEL, hasPlayerPoints, isTeamMode, TEAMS, WEAPON, type WeaponCategory, type VoteInfo, type WeaponId, getMap, weaponDef } from '@calindra-strike/shared';
 import type { PodiumData, TeamPanel } from '../game/client.ts';
 import { CROSSHAIR_COLORS, type Settings, saveSettings } from '../settings.ts';
-import { isReadyKey, weaponMenuKey } from '../game/weapon-menu.ts';
+import { categoryMenuKey, categoryWeaponKey, isReadyKey, weaponMenuKey, weaponPage, PRIMARY_MENU_CHOICES, weaponCategories, weaponMenuLevels, weaponsInCategory, WEAPON_CATEGORY_LABEL, WEAPON_MENU_DIGITS } from '../game/weapon-menu.ts';
+import { weaponPicker } from './weapon-picker.ts';
 import { ICONS, type IconName, gameLogo, h, svg } from './dom.ts';
 import { actionBindingLabel } from '../game/bindings.ts';
-import { type BuyMenuView, GOLD_DAMAGE_PERCENT, formatZpc } from '../game/zpc.ts';
+import { type BuyMenuView, GOLD_DAMAGE_PERCENT, buyShortcutPage, formatZpc } from '../game/zpc.ts';
 
-const WEAPON_INFO: Record<number, { icon: string; blurb: string }> = {
-  [WEAPON.RIFLE]: { icon: ICONS.rifle, blurb: '1 tiro na cabeça. Spray que sobe.' },
-  [WEAPON.SMG]: { icon: ICONS.smg, blurb: 'Rápida e precisa correndo.' },
-  [WEAPON.SHOTGUN]: { icon: ICONS.shotgun, blurb: 'Rainha do corpo a corpo.' },
-  [WEAPON.SNIPER]: { icon: ICONS.sniper, blurb: 'Um tiro de longe. Botão direito: luneta.' },
-  [WEAPON.LMG]: { icon: ICONS.lmg, blurb: 'Recarga longa.' },
+const CATEGORY_ICON: Readonly<Record<WeaponCategory, string>> = {
+  pistol: ICONS.pistol, smg: ICONS.smg, shotgun: ICONS.shotgun, rifle: ICONS.rifle,
+  sniper: ICONS.sniper, lmg: ICONS.lmg, melee: ICONS.gun, special: ICONS.special,
 };
+
+const WEAPON_BLURB: Partial<Record<WeaponId, string>> = {
+  [WEAPON.RIFLE]: '1 tiro na cabeça. Spray que sobe.',
+  [WEAPON.SMG]: 'Rápida e precisa correndo.',
+  [WEAPON.SHOTGUN]: 'Rainha do corpo a corpo.',
+  [WEAPON.SNIPER]: 'Um tiro de longe. Botão direito: luneta.',
+  [WEAPON.LMG]: 'Recarga longa.',
+};
+
+const GROUPED_LOADOUT = weaponMenuLevels(PRIMARY_MENU_CHOICES) === 2;
+const NEXT_WEAPON_PAGE = /^(?:Digit|Numpad)0$/;
+
+function weaponStats(weapon: WeaponId): string {
+  const { damage, pellets, mag } = weaponDef(weapon);
+  return `${pellets > 1 ? `${pellets} × ` : ''}${damage} dano · ${mag} no carregador`;
+}
 
 export interface OverlayHooks {
   join(): void;
@@ -33,6 +47,7 @@ export interface OverlayHooks {
   settingsChanged(s: Settings): void;
   /** A buy menu line was picked with the mouse. */
   buy(weapon: WeaponId, gold: boolean): void;
+  buyCategory(category: WeaponCategory | null): void;
 }
 
 type OptionList<T> = readonly { v: T; label: string; style?: string; icon?: string }[];
@@ -45,6 +60,20 @@ interface MenuRows {
   readonly canSpeak: boolean;
   benchmark(): void;
   changed(): void;
+}
+
+function primarySetting(s: Settings, rows: MenuRows): HTMLElement {
+  const label = 'arma principal';
+  const hint = 'vale a partir do próximo salto';
+  if (GROUPED_LOADOUT) {
+    return withIcon('gun', weaponPicker(label, PRIMARY_MENU_CHOICES, s.primary, (id) => {
+      s.primary = id;
+      rows.changed();
+    }, hint));
+  }
+  return rows.seg('gun', label,
+    PRIMARY_MENU_CHOICES.map(({ id, name, category }) => ({ v: id, label: name, icon: CATEGORY_ICON[category] })),
+    () => s.primary, (id) => (s.primary = id), hint);
 }
 
 interface MenuTab {
@@ -61,14 +90,7 @@ const MENU_TABS: Record<MenuTabId, MenuTab> = {
     build: (s, r) =>
       h('div', { class: 'menu-rows' }, [
         h('div', { class: 'primary-settings' }, [
-          r.seg(
-            'gun',
-            'arma principal',
-            PRIMARY_CHOICES.map((id: WeaponId) => ({ v: id, label: weaponDef(id).name, icon: WEAPON_INFO[id].icon })),
-            () => s.primary,
-            (v) => (s.primary = v),
-            'vale a partir do próximo salto',
-          ),
+          primarySetting(s, r),
           r.seg(
             'swap',
             'lado da arma',
@@ -158,7 +180,10 @@ let lastMenuTab: MenuTabId = FIRST_MENU_TAB;
 /** Click-to-play, pause/settings menu, podium results and disconnect overlays. */
 export class Overlays {
   private readonly click: HTMLElement;
-  private readonly weaponRows = new Map<WeaponId, HTMLButtonElement>();
+  private readonly loadoutRows = h('div', { class: 'loadout-rows' });
+  private loadoutCategory: WeaponCategory | null = null;
+  private loadoutPage = 0;
+  private refreshPauseLoadout = () => {};
   private readonly menu: HTMLElement;
   private readonly podium: HTMLElement;
   private readonly podiumCards = h('div', { class: 'podium-cards' });
@@ -205,16 +230,6 @@ export class Overlays {
     private readonly settings: Settings,
     private readonly hooks: OverlayHooks,
   ) {
-    PRIMARY_CHOICES.forEach((id, i) => {
-      const { icon, blurb } = WEAPON_INFO[id];
-      const row = h('button', { class: 'cs-row cs-weapon', type: 'button', onclick: () => this.pickPrimary(id) }, [
-        h('span', { class: 'cs-key', text: `${i + 1}.` }),
-        h('span', { class: 'cs-name', text: weaponDef(id).name }),
-        h('small', { text: blurb }),
-        svg(icon),
-      ]);
-      this.weaponRows.set(id, row);
-    });
     this.renderPrimaryChoice();
     const play = h('button', { class: 'cs-row cs-ready', type: 'button', title: 'Enter ou espaço também confirmam', 'aria-label': 'jogar (enter)', onclick: () => hooks.resume() }, [
       h('span', { class: 'cs-key', 'aria-hidden': 'true', text: '↵' }),
@@ -223,7 +238,7 @@ export class Overlays {
     ]);
     const weapons = h('div', { class: 'cs-menu', role: 'group', 'aria-label': 'Arma principal' }, [
       h('div', { class: 'cs-title', text: 'Escolha sua arma' }),
-      ...this.weaponRows.values(),
+      this.loadoutRows,
       play,
       this.clickLockNote,
       h('div', { class: 'cs-foot', text: 'Aperte o número ou clique' }),
@@ -270,7 +285,15 @@ export class Overlays {
       const tab = h('button', { class: 'menu-tab', type: 'button', role: 'tab', id: `menu-tab-${id}`, 'aria-controls': `menu-panel-${id}`, onclick: () => this.selectMenuTab(id) }, [svg(ICONS[icon]), label]);
       this.menuTabs.set(id, tab);
       const page = build(s, rows);
-      const readOnly = page.querySelector('button, input, a') === null;
+      if (id === 'game') {
+        const primary = page.querySelector('.primary-settings');
+        this.refreshPauseLoadout = () => {
+          if (!primary) return;
+          primary.firstElementChild?.replaceWith(primarySetting(s, rows));
+          this.setLoadoutLock(this.loadoutLocked ? actionBindingLabel(s.bindings, 'buy') : null);
+        };
+      }
+      const readOnly = page.querySelector('button, input, select, a') === null;
       this.menuPanels.set(id, h('div', { class: 'menu-panel', role: 'tabpanel', id: `menu-panel-${id}`, 'aria-labelledby': `menu-tab-${id}`, tabindex: readOnly ? 0 : undefined }, [page]));
     }
     const tabList = h('div', { class: 'menu-tabs', role: 'tablist', 'aria-label': 'Configurações' }, [...this.menuTabs.values()]);
@@ -319,12 +342,58 @@ export class Overlays {
     this.settings.primary = id;
     saveSettings(this.settings);
     this.hooks.settingsChanged(this.settings);
+    this.refreshPauseLoadout();
+    this.loadoutRows.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed', 'false');
+    this.loadoutRows.querySelector(`[data-weapon="${id}"]`)?.setAttribute('aria-pressed', 'true');
+  }
+
+  private loadoutWeapons() {
+    if (!this.loadoutCategory) return PRIMARY_MENU_CHOICES;
+    return weaponPage(weaponsInCategory(PRIMARY_MENU_CHOICES, this.loadoutCategory), this.loadoutPage);
+  }
+
+  private showLoadoutCategory(category: WeaponCategory | null): void {
+    this.loadoutCategory = category;
+    this.loadoutPage = 0;
+    this.renderPrimaryChoice();
+  }
+
+  private nextLoadoutPage(): void {
+    if (!this.loadoutCategory) return;
+    const count = weaponsInCategory(PRIMARY_MENU_CHOICES, this.loadoutCategory).length;
+    if (count <= WEAPON_MENU_DIGITS) return;
+    this.loadoutPage = (this.loadoutPage + 1) % Math.ceil(count / WEAPON_MENU_DIGITS);
     this.renderPrimaryChoice();
   }
 
   private renderPrimaryChoice(): void {
-    for (const [id, row] of this.weaponRows) {
-      row.setAttribute('aria-pressed', String(this.settings.primary === id));
+    if (GROUPED_LOADOUT && this.loadoutCategory === null) {
+      this.loadoutRows.replaceChildren(...weaponCategories(PRIMARY_MENU_CHOICES).map((category, i) =>
+        h('button', { class: 'cs-row cs-weapon', type: 'button', disabled: this.loadoutLocked, onclick: () => this.showLoadoutCategory(category) }, [
+          h('span', { class: 'cs-key', text: `${i + 1}.` }),
+          h('span', { class: 'cs-name', text: WEAPON_CATEGORY_LABEL[category] }),
+          svg(CATEGORY_ICON[category]),
+        ]),
+      ));
+      return;
+    }
+
+    this.loadoutRows.replaceChildren(...this.loadoutWeapons().map(({ id, name, category }, i) =>
+      h('button', {
+        class: 'cs-row cs-weapon', type: 'button', disabled: this.loadoutLocked,
+        'data-weapon': id, 'aria-pressed': String(this.settings.primary === id), onclick: () => this.pickPrimary(id),
+      }, [
+        h('span', { class: 'cs-key', text: `${i + 1}.` }),
+        h('span', { class: 'cs-name', text: name }),
+        h('small', { text: WEAPON_BLURB[id] ?? weaponStats(id) }),
+        svg(CATEGORY_ICON[category]),
+      ]),
+    ));
+    if (this.loadoutCategory) {
+      if (weaponsInCategory(PRIMARY_MENU_CHOICES, this.loadoutCategory).length > WEAPON_MENU_DIGITS) {
+        this.loadoutRows.append(h('button', { class: 'btn', type: 'button', disabled: this.loadoutLocked, text: '0 · próxima página', onclick: () => this.nextLoadoutPage() }));
+      }
+      this.loadoutRows.append(h('button', { class: 'btn', type: 'button', disabled: this.loadoutLocked, text: 'Voltar às categorias', onclick: () => this.showLoadoutCategory(null) }));
     }
   }
 
@@ -332,16 +401,30 @@ export class Overlays {
   private readonly onMenuKey = (e: KeyboardEvent): void => {
     if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     if (isReadyKey(e.code)) {
+      if (GROUPED_LOADOUT && this.loadoutRows.contains(document.activeElement)) return;
       e.preventDefault();
       e.stopPropagation();
       this.hooks.resume();
       return;
     }
-    const id = weaponMenuKey(e.code);
-    if (id === null) return;
+    if (this.loadoutLocked) return;
+    if (GROUPED_LOADOUT && this.loadoutCategory === null) {
+      const category = categoryMenuKey(e.code, PRIMARY_MENU_CHOICES);
+      if (!category) return;
+      this.showLoadoutCategory(category);
+    } else if (this.loadoutCategory && e.code === 'Escape') {
+      this.showLoadoutCategory(null);
+    } else if (this.loadoutCategory && NEXT_WEAPON_PAGE.test(e.code)) {
+      this.nextLoadoutPage();
+    } else {
+      const id = this.loadoutCategory
+        ? categoryWeaponKey(e.code, PRIMARY_MENU_CHOICES, this.loadoutCategory, this.loadoutPage)?.id ?? null
+        : weaponMenuKey(e.code);
+      if (id === null) return;
+      this.pickPrimary(id);
+    }
     e.preventDefault();
     e.stopPropagation();
-    this.pickPrimary(id);
   };
 
   /** In an economy match the weapons come from the buy menu: both weapon selectors are disabled and name the buy key. Null unlocks them. */
@@ -353,9 +436,9 @@ export class Overlays {
       el.textContent = note;
       el.classList.toggle('hidden', !locked);
     }
-    for (const row of this.weaponRows.values()) row.disabled = locked;
+    this.loadoutRows.querySelectorAll('button').forEach((button) => { button.disabled = locked; });
     this.menu.querySelector('.primary-settings')?.classList.toggle('locked', locked);
-    this.menu.querySelector('.primary-settings .seg')?.querySelectorAll('button').forEach((button) => { button.disabled = locked; });
+    this.menu.querySelector('.primary-settings .seg, .primary-settings .weapon-picker')?.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('button, select').forEach((button) => { button.disabled = locked; });
   }
 
   showClick(v: boolean): void {
@@ -370,21 +453,33 @@ export class Overlays {
     this.buyBox.classList.toggle('hidden', view === null);
     if (view === null) {
       this.buyBox.replaceChildren();
+      delete this.buyBox.dataset.page;
       return;
     }
-    if (!this.buyBox.firstChild) this.buildBuyMenu(view);
+    const pageKey = view.page.kind === 'weapons' ? view.page.category : view.page.kind;
+    if (this.buyBox.dataset.page !== pageKey) {
+      this.buildBuyMenu(view);
+      this.buyBox.dataset.page = pageKey;
+    }
     const title = this.buyBox.querySelector('.cs-title');
     const quote = this.buyBox.querySelector('.buy-quote');
     const notice = this.buyBox.querySelector('.buy-notice');
-    if (title) title.textContent = `Compra · ${view.balance === null ? '—' : formatZpc(view.balance)}`;
+    const section = view.page.kind === 'weapons' ? WEAPON_CATEGORY_LABEL[view.page.category] : 'Compra';
+    if (title) title.textContent = `${section} · ${view.balance === null ? '—' : formatZpc(view.balance)}`;
     if (quote) quote.textContent = `cotação ${formatZpc(view.quote)}`;
     if (notice && notice.textContent !== view.notice) notice.textContent = view.notice;
-    this.buyBox.querySelectorAll<HTMLElement>('.buy-row').forEach((line, r) => line.classList.toggle('cursor', r === view.cursor.row));
+    this.buyBox.querySelectorAll<HTMLElement>('.buy-row, .buy-category').forEach((line, r) => {
+      const selected = r === view.cursor.row;
+      if (selected && !line.classList.contains('cursor')) line.scrollIntoView({ block: 'nearest' });
+      line.classList.toggle('cursor', selected);
+    });
     const offers = view.rows.flatMap((row, r) => row.offers.map((offer) => ({ ...offer, row: r })));
     this.buyBox.querySelectorAll<HTMLButtonElement>('.buy-offer').forEach((button, i) => {
       const offer = offers[i];
       button.disabled = offer.missing > 0;
       button.classList.toggle('cursor', offer.row === view.cursor.row && offer.gold === view.cursor.gold);
+      const key = button.querySelector<HTMLElement>('.buy-key');
+      if (key) key.hidden = view.page.kind === 'weapons' && (offer.gold !== view.cursor.gold || buyShortcutPage(offer.row) !== buyShortcutPage(view.cursor.row));
       const equipped = button.querySelector<HTMLElement>('.buy-equipped');
       if (equipped) equipped.hidden = !offer.equipped;
       const missing = button.querySelector<HTMLElement>('.buy-missing');
@@ -397,12 +492,27 @@ export class Overlays {
 
   private buildBuyMenu(view: BuyMenuView): void {
     const close = actionBindingLabel(this.settings.bindings, 'buy');
+    const { page } = view;
+    const categories = page.kind === 'categories' ? page.categories : [];
+    const count = view.rows.length;
+    const digitRange = page.kind === 'flat' && count > 0
+      ? `1 a ${count} padrão · ${count + 1} a ${(2 * count) % 10} dourada`
+      : null;
     this.buyBox.replaceChildren(
       h('div', { class: 'cs-menu buy-menu', role: 'dialog', 'aria-label': 'Compra de armas' }, [
         h('div', { class: 'cs-title' }),
+        ...categories.map((category, i) => h('button', {
+          class: 'cs-row buy-category', type: 'button', onclick: () => this.hooks.buyCategory(category),
+        }, [
+          h('span', { class: 'cs-key', text: `${i + 1}.` }),
+          h('span', { class: 'cs-name', text: WEAPON_CATEGORY_LABEL[category] }),
+        ])),
+        ...(page.kind === 'weapons' ? [
+          h('button', { class: 'btn', type: 'button', text: 'Voltar às categorias', onclick: () => this.hooks.buyCategory(null) }),
+        ] : []),
         ...view.rows.map((row) => h('div', { class: 'buy-row', role: 'group', 'aria-label': row.name }, [
           h('div', { class: 'buy-weapon' }, [
-            svg(WEAPON_INFO[row.weapon].icon),
+            svg(CATEGORY_ICON[weaponDef(row.weapon).category]),
             h('strong', { text: row.name }),
             h('small', { text: `${row.pellets > 1 ? `${row.pellets} × ` : ''}${row.damage} dano · ${row.mag} no carregador` }),
           ]),
@@ -421,8 +531,13 @@ export class Overlays {
         ])),
         h('div', { class: 'cs-foot buy-quote' }),
         h('div', { class: 'buy-notice', role: 'status' }),
-        h('div', { class: 'cs-foot', text: '1 a 5 padrão · 6 a 0 dourada' }),
-        h('div', { class: 'cs-foot', text: `↑ ↓ escolhe · enter compra · G troca padrão e dourada · ${close} ou esc fecha` }),
+        ...(digitRange ? [h('div', { class: 'cs-foot', text: digitRange })] : []),
+        h('div', { class: 'cs-foot', text: page.kind === 'categories'
+          ? `Número ou ↑ ↓ e enter escolhe a categoria · ${close} ou esc fecha`
+          : `↑ ↓ escolhe · enter compra · G troca padrão e dourada · ${close} ou esc fecha` }),
+        ...(page.kind === 'weapons' ? [
+          h('div', { class: 'cs-foot', text: 'Número compra a arma na coluna marcada · backspace volta às categorias' }),
+        ] : []),
       ]),
     );
   }

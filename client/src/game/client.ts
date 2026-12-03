@@ -71,6 +71,7 @@ import {
   TICK_RATE,
   WEAPON,
   type WeaponDef,
+  type WeaponCategory,
   type WeaponId,
   applyCmd,
   refillReserve,
@@ -102,7 +103,8 @@ import { trainHornAt, trainPose, TRAIN_ENGINE_OFFSET_UNITS, type ToyTrain, type 
 import { NearbyLoops, ambientEmitters, SAME_FLOOR_UNITS } from './nearby-loops.ts';
 import { StationTracks } from './station-tracks.ts';
 import { radioMenuKey, type OpenRadioMenu, type RadioKeyResult } from './radio-menu.ts';
-import { ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, buyHint, spendableZpc, buyMenuKey, buyNavKey, buyRows, rebuyRefusal, refusalText, type BuyChoice, type BuyCursor, type BuyMenuView } from './zpc.ts';
+import { numberedMenuItem } from './weapon-menu.ts';
+import { ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, buyHint, spendableZpc, BUY_WEAPONS, buyCursorRow, buyMenuKey, buyMenuPage, buyNavKey, buyRows, groupedBuyKey, rebuyRefusal, refusalText, type BuyChoice, type BuyCursor, type BuyMenuView } from './zpc.ts';
 import { RADIO_VOICE, createSpeaker } from './speech.ts';
 import type { StreakSound } from './sound-packs/types.ts';
 import { type Bindings, actionBindingLabel } from './bindings.ts';
@@ -448,7 +450,8 @@ export class ClientGame {
   private buyUntil: number | null = null;
   /** The server's reason for the last purchase it refused, shown in the open menu. */
   private buyNotice = '';
-  /** The keyboard position in the open buy menu. */
+  private buyCategory: WeaponCategory | null = null;
+  /** The keyboard position on the current buy menu page. */
   private buyCursor: BuyCursor = { row: 0, gold: false };
   /** The last offer this player bought in the match, for the rebuy key; null until a purchase. */
   private lastBought: BuyChoice | null = null;
@@ -1662,29 +1665,52 @@ export class ClientGame {
     if (!this.match.economy || this.buyOpen || this.chatOpen || this.menuOpen || this.podiumActive || this.spectator) return;
     this.buyOpen = true;
     this.buyNotice = '';
+    this.buyCategory = null;
     this.buyCursor = { row: 0, gold: false };
     this.setRadioMenu(null);
     document.exitPointerLock();
     this.refreshBuy();
   }
 
-  private onBuyKey(code: string): void {
+  private onBuyKey(code: string): boolean {
     if (code === 'Escape' || this.input.matches('buy', code)) {
       this.closeBuy();
-      return;
+      return true;
     }
-    const digit = buyMenuKey(code);
+    if (code === 'Backspace' && this.buyCategory !== null) {
+      this.showBuyCategory(null);
+      return true;
+    }
+    const page = buyMenuPage(BUY_WEAPONS, this.buyCategory);
+    if (page.kind === 'categories') {
+      const picked = numberedMenuItem(code, page.categories)
+        ?? ((code === 'Enter' || code === 'NumpadEnter') ? page.categories[this.buyCursor.row] : undefined);
+      if (picked) {
+        this.showBuyCategory(picked);
+        return true;
+      }
+      const row = buyCursorRow(code, this.buyCursor.row, page.categories.length);
+      if (row === null) return false;
+      this.buyCursor = { ...this.buyCursor, row };
+      this.refreshBuy();
+      return true;
+    }
+    const weapons = page.weapons.map(({ id }) => id);
+    const digit = page.kind === 'flat'
+      ? buyMenuKey(code, weapons)
+      : groupedBuyKey(code, page.weapons, this.buyCursor);
     if (digit) {
       this.buy(digit.weapon, digit.gold);
-      return;
+      return true;
     }
-    const nav = buyNavKey(code, this.buyCursor);
-    if (!nav) return;
+    const nav = buyNavKey(code, this.buyCursor, weapons);
+    if (!nav) return false;
     if (nav.kind === 'buy') this.buy(nav.choice.weapon, nav.choice.gold);
     else {
       this.buyCursor = nav.cursor;
       this.refreshBuy();
     }
+    return true;
   }
 
   /**
@@ -1736,10 +1762,20 @@ export class ClientGame {
     this.ui.showBuy(null);
   }
 
+  showBuyCategory(category: WeaponCategory | null): void {
+    if (!this.buyOpen) return;
+    this.buyCategory = category;
+    this.buyCursor = { ...this.buyCursor, row: 0 };
+    this.refreshBuy();
+  }
+
   private refreshBuy(now = this.serverNow()): void {
     if (!this.buyOpen) return;
     const balance = spendableZpc(this.wallet, now, this.balanceStepMs());
-    this.ui.showBuy({ balance, quote: zpcQuoteAt(now), rows: buyRows(balance ?? 0, this.alive ? { weapon: this.serverState.primary, gold: this.serverState.gold } : null), notice: this.buyNotice, cursor: this.buyCursor });
+    const page = buyMenuPage(BUY_WEAPONS, this.buyCategory);
+    const equipped = this.alive ? { weapon: this.serverState.primary, gold: this.serverState.gold } : null;
+    const rows = page.kind === 'categories' ? [] : buyRows(balance ?? 0, equipped, page.weapons.map(({ id }) => id), page.kind === 'weapons');
+    this.ui.showBuy({ balance, quote: zpcQuoteAt(now), rows, page, notice: this.buyNotice, cursor: this.buyCursor });
   }
 
   /** The balance window from the match info; an older server sends none, so the default window applies. */
@@ -1790,7 +1826,7 @@ export class ClientGame {
     if (this.chatOpen) return true;
     if (this.watching()) return this.onSpectatorKey(code, down, e);
     if (this.buyOpen) {
-      if (down && !e.repeat) this.onBuyKey(code);
+      if (down && !e.repeat && this.onBuyKey(code)) e.preventDefault();
       return true;
     }
     if (this.podiumActive && down && /^(Digit|Numpad)[1-3]$/.test(code)) {

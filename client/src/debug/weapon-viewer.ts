@@ -6,6 +6,7 @@ import { ViewModel } from '../game/render/viewmodel.ts';
 import { type GunPlacement, formatPlacement, placementFor } from '../game/render/weapon-placement.ts';
 import type { WeaponSkin } from '../game/render/weapons3d.ts';
 import type { Settings } from '../settings.ts';
+import { weaponPicker } from '../ui/weapon-picker.ts';
 import { buttonRow, checkRow, choiceRow, controlsList, group, rangeRow, row } from '../ui/controls.ts';
 import { h } from '../ui/dom.ts';
 import { fullscreenButtonLabel, toggleFullscreen } from '../ui/fullscreen.ts';
@@ -113,7 +114,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   const weaponGroup = () =>
     group(
       'arma',
-      choiceRow('arma', WEAPONS.map((w) => ({ v: w.id, label: w.name })), () => weapon, (v) => select(v), nothing),
+      weaponPicker('arma', WEAPONS, weapon, select),
       choiceRow<WeaponSkin>('pintura', [{ v: 'standard', label: 'padrão' }, { v: 'carrapeta', label: 'carrapeta' }], () => skin, (v) => {
         skin = v;
         view.setWeapon(weapon, skin);

@@ -22,6 +22,8 @@ shot azt-reload 'weapon=azt&reload=0.4'
 
 Shoot every weapon, skin and pose the change touches.
 
+Open `?viewer` and check that the Azeitadora is selected. Open `?viewer&weapon=awp` and check that the **Precisão** category and Mjölnir are selected. Pick another category and weapon in the **arma** panel and verify the rendered model follows the weapon selection. Repeat in **cenário** and check that choosing a weapon turns on **mostrar arma**.
+
 ## Proof
 
 - Open each picture and say what it shows. A file on disk is not a proof.

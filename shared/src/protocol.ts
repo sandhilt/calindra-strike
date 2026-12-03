@@ -218,6 +218,8 @@ export type GameEvent =
   | { k: 'loot'; id: number; drop: number; w: number }
   /** A player restocked at the supply stand with this index in `MapDef.supplies`. */
   | { k: 'supply'; id: number; at: number }
+  /** Sent to the taker only: a loot bag was taken in LMS or Gincana. swap 1 when the taker swapped primaries (w is the new gun), else 0 (w is the gun or the pistol the rounds came from). */
+  | { k: 'take'; id: number; bag: number; w: WeaponId; swap: 0 | 1 }
   /** Sent to its owner only: the wallet balance in ZPC after a change. */
   | { k: 'wallet'; zpc: number }
   /** Sent to its owner on spawn: the buy deadline in server milliseconds. */
@@ -256,7 +258,8 @@ export type ServerMsg =
   // ps rows: [id, x, y, z, yaw, pitch, flags (RF_*), weapon, lean]. lean (-1 left .. 1 right, 0.01 steps) is absent on older rows, read it with leanOfRow.
   // The stance is in the flags: RF_PRONE, else RF_DUCK (crouch), else standing; read it with stanceFromFlags. RF_SPRINT and RF_SLIDE mark the run and the slide, RF_AIM the held aim (RF_ZOOM is the AWP scope).
   // su: one entry per supply stand of the map, 0 while it is full or the server ms when it fills again.
-  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; ca?: CarrapetaSnapshot; el?: EliminationSnapshot }
+  // lb: the loot bags on the floor (LMS and Gincana, [] otherwise), one lootRow per bag: [id, x, y, z, w]; decode with lootFromRow. Additive: older clients ignore it.
+  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; el?: EliminationSnapshot }
   | { t: 'ev'; e: GameEvent[] }
   | { t: 'roster'; roster: RosterEntry[] }
   // The spectators the Tab board lists. Sent with the welcome and after every change: a join, a leave, a side picked or moved by the match.

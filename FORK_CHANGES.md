@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md` and `AGENTS.md`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `ffad08d`
+- Covered through: `f87a9a3`
 
 - Covered through: `47089c6`
 
@@ -15,6 +15,14 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-02
+
+- Loot bags in LMS and Gincana: a player who falls leaves their primary with its rounds and their pistol rounds on the floor where they fell, until the round ends. A fresh press of USE within 72 units takes the rounds the primary has room for, or swaps the primary for the bag's gun (the old gun and its rounds stay in the bag), with a 0.5 s cooldown per player. Rules in `shared/src/loot.ts`, tuning under `LOOT_` in `shared/src/constants.ts`, server in `Game.dropLootBag` and `Game.takeLoot` (`server/src/game.ts`). The snapshot carries the bags as the additive `lb` rows and a `take` event answers the taker, with no protocol bump; MCP reads them in `get_state.loot` and `use` takes one. Bots never take bags, and the client does not draw them yet.
+
+- MCP `use` makes a fresh USE press: a hold that starts while USE is still down releases it for one command first (`ActionOverlay` in `tools/mcp/actions.ts`).
+
+- Carrapeta beam and aura are built on first use, and only on tiers with `QualityProfile.carrapetaAura`, so the performance tier never allocates them (`client/src/game/render/carrapeta.ts`).
+
+- Touchpad tips follow rebinds of the wheel, lean and aim, partial lean and wheel rebinds included (`client/src/ui/controls-list.ts`).
 
 - ZPC buy menu moved off the centre of the screen: it docks on the left edge like the radio menu (`.buy-overlay` in `client/src/styles.css`, 520 px wide), with no dimmed backdrop or blur, so the match stays in view. Only the panel takes the pointer.
 

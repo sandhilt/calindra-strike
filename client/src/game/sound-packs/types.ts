@@ -18,6 +18,8 @@ export interface Sounds {
   flag(action: 'take' | 'capture' | 'return', ownTeam: boolean): void;
   shot(weapon: WeaponId, pos: Pos, heavy: boolean): void;
   kill(streak: number, sound: StreakSound): void;
+  /** The round's first kill, heard by everyone in the match. Packs without one use the classic voice. */
+  firstBlood(): void;
 }
 
 export interface SoundPack {

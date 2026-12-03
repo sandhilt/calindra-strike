@@ -30,3 +30,4 @@ export * from './lead.ts';
 export * from './spawn.ts';
 export * from './economy.ts';
 export * from './loot.ts';
+export * from './first-blood.ts';

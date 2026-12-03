@@ -1209,7 +1209,11 @@ export class ClientGame {
         const v = this.nameOf(e.to);
         const def = weaponDef(e.w);
         this.hud.killfeed(k.name, k.color, v.name, v.color, def.tag, weaponIcon(def.id), e.hs === 1, this.feedInvolvement(e.by, e.to));
-        if (e.by === this.myId && e.to !== this.myId) {
+        if (e.fb === 1) {
+          // The server marks the round's first kill. Everyone in the match hears it, and it replaces the killer's headshot line.
+          this.sfx.firstBlood();
+          this.hud.announce('primeiro abatido', `${k.name} abateu ${v.name}`);
+        } else if (e.by === this.myId && e.to !== this.myId) {
           const tier = STREAKS[e.streak];
           this.sfx.kill(e.streak, tier?.sound ?? 'kill');
           if (tier) this.hud.announce(tier.text, `${e.streak} em sequência`);

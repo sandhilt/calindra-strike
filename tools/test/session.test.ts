@@ -1686,3 +1686,19 @@ test('use needs a bag within reach, not just one listed', async () => {
   assert.throws(() => session.use(), /No loot bag within reach/);
   session.close();
 });
+
+test('MCP kill events report the round first blood as firstBlood', async () => {
+  const { session, socket } = setup();
+  const joining = session.join(args);
+  socket.emit('open', {});
+  socket.message(welcome);
+  await joining;
+  socket.message({ t: 'ev', e: [{ k: 'kill', by: 2, to: 1, w: WEAPON.RIFLE, hs: 0, streak: 1, fb: 1 }, { k: 'kill', by: 1, to: 2, w: WEAPON.RIFLE, hs: 0, streak: 1 }] });
+  const view = session.getState() as { events: unknown[] };
+  assert.partialDeepStrictEqual(view.events, [
+    { k: 'kill', by: 2, to: 1, byName: 'enemy', toName: 'agent', firstBlood: true },
+    { k: 'kill', by: 1, to: 2, byName: 'agent', toName: 'enemy' },
+  ]);
+  assert.equal('firstBlood' in (view.events[1] as object), false);
+  session.close();
+});

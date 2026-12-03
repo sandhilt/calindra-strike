@@ -1,6 +1,8 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANNOUNCER_LINES, announceStreak } from '../src/game/sound-packs/announcer.ts';
+import { ANNOUNCER_LINES, announceFirstBlood, announceStreak } from '../src/game/sound-packs/announcer.ts';
+import { classic, firstBloodVoice } from '../src/game/sound-packs/classic.ts';
+import type { SoundKit } from '../src/game/sound-packs/types.ts';
 import { DEFAULT_SOUND_PACK, SOUND_PACKS, findSoundPack, isSoundPackId } from '../src/game/sound-packs/index.ts';
 import { loadSettings } from '../src/settings.ts';
 
@@ -76,4 +78,20 @@ test('whoever picked the old announcer pack keeps the voice on top of the classi
   const settings = loadSettings();
   assert.equal(settings.soundPack, DEFAULT_SOUND_PACK);
   assert.equal(settings.announcer, true);
+});
+
+test('the announcer speaks the first blood line once, at the given volume', () => {
+  const spoken: [string, number][] = [];
+  announceFirstBlood((text, volume) => spoken.push([text, volume]), 0.4);
+  assert.deepEqual(spoken, [['Primeiro abatido!', 0.4]]);
+});
+
+test('the classic first blood voice plays a run and a chord through the kit, and the classic pack registers it', () => {
+  const tones: number[] = [];
+  const kit = { ctx: { currentTime: 1 }, master: null, tone: (_dest: unknown, t: number) => tones.push(t) } as unknown as SoundKit;
+  firstBloodVoice(kit)();
+  assert.equal(tones.length, 5, 'three run notes and a two-note chord');
+  assert.ok(tones.every((t, i) => i === 0 || t >= tones[i - 1]), 'in order');
+  assert.ok(tones[0] === 1 && tones[4] > tones[0], 'starts now and ends after the run');
+  assert.equal(typeof classic.create(kit).firstBlood, 'function');
 });

@@ -433,6 +433,16 @@ export class ViewModel {
     return this.model.muzzle.getWorldPosition(out);
   }
 
+  /**
+   * `point` (in this viewmodel's own scene) moved `distance` units in front of `world`, along the same line of sight, so an
+   * effect drawn in the world lands where the gun is drawn on screen, hip or aimed.
+   */
+  pointInWorld(point: THREE.Vector3, world: THREE.Camera, distance: number): THREE.Vector3 {
+    point.project(this.camera);
+    point.set(point.x, point.y, 0.5).unproject(world).sub(world.position).normalize();
+    return point.multiplyScalar(distance).add(world.position);
+  }
+
   /** Magazine position in this viewmodel's own scene, or false when the weapon has none. */
   magazineWorld(out: THREE.Vector3): boolean {
     const magazine = this.model?.rig.magazine;

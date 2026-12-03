@@ -144,3 +144,22 @@ test('the AWP support hand tracks the spare magazine through seating and returns
   gripAt(timing.outTicks + timing.inTicks + 0.95 * timing.boltTicks);
   assert.equal(hand.position.length(), 0);
 });
+
+test('an aimed muzzle effect lands where the gun is drawn, not at the hip', (t) => {
+  stubCanvas(t);
+  const view = new ViewModel('#ffffff', 'high');
+  t.after(() => view.dispose());
+  const world = new THREE.PerspectiveCamera(74, 1.6, 0.5, 12000);
+  world.updateMatrixWorld(true);
+  const screenX = (aim: number) => {
+    view.setWeapon(WEAPON.PISTOL);
+    for (let i = 0; i < 90; i++) view.update({ ...idle, aim });
+    const spot = view.pointInWorld(view.muzzleWorld(new THREE.Vector3()), world, 30);
+    return spot.clone().project(world).x;
+  };
+  const hip = screenX(0);
+  const aimed = screenX(1);
+  t.diagnostic(`muzzle on screen, x of -1..1: hip ${hip.toFixed(3)}, aimed ${aimed.toFixed(3)}`);
+  assert.ok(hip > 0.05, 'the hip muzzle sits right of the middle');
+  assert.ok(Math.abs(aimed) < Math.abs(hip) / 2, 'aimed, the muzzle comes toward the middle with the gun');
+});

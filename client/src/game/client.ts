@@ -129,7 +129,7 @@ import { lootHint } from './loot-hint.ts';
 import { jamNotice } from './jam-notice.ts';
 import { sinceRap } from './render/jam-anim.ts';
 import { SuppliesView } from './render/supply.ts';
-import { Avatar } from './render/avatar.ts';
+import { Avatar, FESTIVE_SOLDIER_LOOK } from './render/avatar.ts';
 import type { GroundAt } from './render/debris-sim.ts';
 import { Wader } from './wading.ts';
 import { Effects } from './render/effects.ts';
@@ -1109,7 +1109,7 @@ export class ClientGame {
       let r = this.remotes.get(id);
       if (!r) {
         const n = this.nameOf(id);
-        r = { id, avatar: new Avatar(n.name, n.color), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader() };
+        r = { id, avatar: new Avatar(n.name, n.color, this.map.festive ? FESTIVE_SOLDIER_LOOK : undefined), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader() };
         this.scene.add(r.avatar.root);
         this.remotes.set(id, r);
       }
@@ -1594,7 +1594,7 @@ export class ClientGame {
     const featured = tdm && winner >= 0 ? results.filter((r) => r.team === winner) : results;
     const colorFor = (r: ResultRow) => (tdm && r.team >= 0 ? TEAMS[r.team].color : (PLAYER_COLORS[r.color] ?? '#f0f0f0'));
     this.podiumActive = true;
-    this.podium.setResults(featured.slice(0, 3), colorFor);
+    this.podium.setResults(featured.slice(0, 3), colorFor, this.map.festive ? FESTIVE_SOLDIER_LOOK : undefined);
     this.hud.setVisible(false);
     this.sfx.fanfare();
     this.sfx.setWind(0);

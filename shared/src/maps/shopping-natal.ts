@@ -384,6 +384,7 @@ export function buildShoppingNatal(): MapDef {
   return {
     ...base,
     id: 'shopping-natal',
+    festive: true,
     name: 'Shopping Valhalla: Natal',
     subtitle: 'árvore, Papai Noel, renas e neve no átrio',
     boxes: [...base.boxes, ...b.boxes],

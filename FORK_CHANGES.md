@@ -37,6 +37,8 @@ Changes made after the baseline, newest day first.
 
 - Shopping Sul Rio is now Shopping Valhalla, and its Christmas variant Shopping Valhalla: Natal, to keep a Viking name; the radio stations became Rádio Valhalla and Rádio Valhalla Natal. Only the display names, docs and skills changed: the map ids (`shopping`, `shopping-natal`) and everything on the wire are the same. Older entries below keep the name they were written with.
 
+- On the Christmas map (`MapDef.festive`, set on `shopping-natal`) every player figure wears a Christmas kit: Santa hat with beard and whiskers, elf hat with scarf, or reindeer antlers with a red nose, picked from the player's name (`client/src/game/render/festive-kits.ts`, one shared mesh per kit, also on the podium). Look only.
+
 
 ### 2026-12-02
 

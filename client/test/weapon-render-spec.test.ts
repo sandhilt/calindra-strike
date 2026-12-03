@@ -87,8 +87,15 @@ test('every weapon supplies render tuning and the parts required by its family',
     }
     assert.ok(spec.voice && spec.voice.gain > 0);
     assert.ok(def.reloadTiming && reloadTotalTicks(def.reloadTiming, def.mag) > 0);
-    if (family === 'special') {
+    if (spec.reload === 'special') {
       assert.ok(rig.drum && rig.cover && rig.supportHandReach);
+      assert.equal(rig.drum.chambers.length, def.mag);
+      assert.equal(rig.drum.ejectOnFire, family === 'special');
+      if (family === 'revolver') {
+        assert.ok(rig.bolt && spec.smoke);
+        assert.equal(spec.casing, null);
+        assert.ok(rig.coverOpenRad > 0);
+      }
       continue;
     }
     assert.ok(rig.ejectionPort && rig.bolt);

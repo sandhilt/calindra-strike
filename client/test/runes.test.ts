@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RUNES, strokeBox, type RuneId } from '../src/game/render/runes.ts';
+import { RUNES, strokeBox, type RuneId, type Stroke } from '../src/game/render/runes.ts';
 
 test('every rune stroke stays inside its glyph and has a length', () => {
   for (const [id, strokes] of Object.entries(RUNES)) {
@@ -15,7 +15,7 @@ test('every rune stroke stays inside its glyph and has a length', () => {
 test('a reticle rune has a stroke through its aim point at the origin', () => {
   const reticles: RuneId[] = ['tiwaz', 'algiz'];
   for (const id of reticles) {
-    assert.ok(RUNES[id].some(([x0, y0, x1, y1]) => (x0 === 0 && y0 === 0) || (x1 === 0 && y1 === 0)), id);
+    assert.ok(RUNES[id].some(([x0, y0, x1, y1]: Stroke) => (x0 === 0 && y0 === 0) || (x1 === 0 && y1 === 0)), id);
   }
 });
 

@@ -881,9 +881,9 @@ function fire(s: PlayerState, def: WeaponDef, seedBase: number, heavy: boolean, 
   return { weapon: def.id, heavy, ox: eye.x, oy: eye.y, oz: eye.z, dirs, tick: s.tick };
 }
 
-/** The hammer swings, the MGL (Azeitadora) never jams, and the shield never fires, so none of them can jam. */
+/** Revolvers and the Azeitadora never jam. The hammer and shield have no gun to jam. */
 export function jams(def: WeaponDef): boolean {
-  return weaponSlot(def) !== 3 && def.id !== WEAPON.MGL && def.shield === undefined;
+  return weaponSlot(def) !== 3 && def.id !== WEAPON.MGL && def.id !== WEAPON.DRAUPNIR && def.shield === undefined;
 }
 
 const JAM_SEED_SALT = 0x6a616d;

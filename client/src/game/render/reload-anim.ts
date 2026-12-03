@@ -164,10 +164,10 @@ function exchangePose({ phase, t }: ReloadCursor, exchange: MagazineExchange): R
   return pose;
 }
 
-function launcherReloadPose({ phase, t }: ReloadCursor): ReloadPose {
+function launcherReloadPose({ phase, t }: ReloadCursor, coverOpenAt: number): ReloadPose {
   const pose = { ...RESTING_RELOAD_POSE };
   if (phase === 'out') {
-    pose.cover = ramp(t, RELOAD_CUE_AT.out, 0.85);
+    pose.cover = ramp(t, RELOAD_CUE_AT.out, coverOpenAt);
     pose.drumDump = ramp(t, 0.45, 1);
   }
   if (phase === 'in') {
@@ -189,8 +189,9 @@ function launcherReloadPose({ phase, t }: ReloadCursor): ReloadPose {
 
 export function reloadPose(cursor: ReloadCursor | null, weapon?: WeaponId, reloadShells = 0): ReloadPose {
   if (!cursor) return RESTING_RELOAD_POSE;
-  const reload = weapon === undefined ? undefined : renderSpec(weapon).reload;
-  if (reload === 'special') return launcherReloadPose(cursor);
+  const spec = weapon === undefined ? undefined : renderSpec(weapon);
+  const reload = spec?.reload;
+  if (reload === 'special') return launcherReloadPose(cursor, spec?.family === 'revolver' ? 0.45 : 0.85);
   if (typeof reload === 'object') return exchangePose(cursor, reload);
   const { phase, t } = cursor;
   const pose: ReloadPose = { ...RESTING_RELOAD_POSE };

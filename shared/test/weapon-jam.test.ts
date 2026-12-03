@@ -29,6 +29,16 @@ import {
   type WeaponId,
 } from '../src/index.ts';
 
+it('the Draupnir fires even on a roll that would jam a pistol', () => {
+  const s = armed();
+  giveWeapon(s, WEAPON.DRAUPNIR);
+  s.deploy = 0;
+  const seed = jammingSeed(s.tick + 1);
+  assert.equal(tap(s, JAM_ON, seed)?.weapon, WEAPON.DRAUPNIR);
+  assert.equal(s.jam[WEAPON.DRAUPNIR], 0);
+  assert.equal(s.mag[WEAPON.DRAUPNIR], 5);
+});
+
 const JAM_ON: SimRules = { weaponJam: true };
 /** WeaponRequest slots of `Cmd.weapon`: 1 primary, 2 pistol, 3 hammer. */
 const SLOT_PRIMARY = 1;

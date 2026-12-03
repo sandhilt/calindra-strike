@@ -1,8 +1,8 @@
-import { WEAPON, type GameMode, type WeaponId } from '@calindra-strike/shared';
+import { WEAPON, weaponDef, type GameMode, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { isTracer, linkPlacement, reachedPath } from './belt-anim.ts';
 import { pistolPlacement } from './dual-pistols.ts';
-import { DRUM_CHAMBERS } from './drum-anim.ts';
+import { chamberStep } from './drum-anim.ts';
 import { RUNES, strokeBox, type RuneId } from './runes.ts';
 import type { ReloadPose } from './reload-anim.ts';
 import { REFLEX_RISE_UNITS, renderSpec, type GeometryByFamily, type ReflexMount, type RenderFamily, type RenderSpec } from './weapon-render-spec.ts';
@@ -294,8 +294,8 @@ export interface ReloadRig {
   /** Hinged feed cover or launcher drum, opened by rotating about Z by `coverOpenRad`. */
   cover: THREE.Object3D | null;
   coverOpenRad: number;
-  /** The Azeitadora's chamber drum: the part that turns, one round per chamber, the rounds thrown out when fired or dropped on a reload, and where each chamber sits. */
-  drum: { group: THREE.Group; rounds: THREE.Object3D[]; loose: THREE.Object3D[]; chambers: THREE.Vector3[]; pips: { meshes: THREE.Mesh[]; on: THREE.Material; off: THREE.Material } } | null;
+  /** The rotating cylinder, the seated and loose cartridges, and the points the cartridges leave from. */
+  drum: DrumRig | null;
   /** The ammo belt: its rounds move along the belt path, which bends to follow the box while it is out. Null without a belt. */
   belt: { group: THREE.Group; links: THREE.Object3D[] } | null;
 }
@@ -401,6 +401,75 @@ function boxMagazine(g: THREE.Group, [w, h, d, y, z, pitch]: MagazineShape, x: n
 
 const DEFAULT_SUPPORT_GRIP = [-0.4, -1.4, -16] as const;
 
+interface DrumRig {
+  group: THREE.Group;
+  rounds: THREE.Object3D[];
+  loose: THREE.Object3D[];
+  tips: (THREE.Object3D | null)[];
+  looseTips: (THREE.Object3D | null)[];
+  chambers: THREE.Vector3[];
+  pips: { meshes: THREE.Mesh[]; on: THREE.Material; off: THREE.Material };
+  ejectOnFire: boolean;
+}
+
+interface DrumGeometry {
+  chambers: number;
+  radius: number;
+  length: number;
+  finish: THREE.Material;
+  rims: readonly { radius: number; length: number; z: number; finish: THREE.Material }[];
+  bore: { offset: number; radius: number; length: number };
+  flute: { offset: number; width: number; depth: number; length: number };
+  flight: { offset: number; z: number };
+}
+
+type DrumCartridge = { group: THREE.Group; tip: THREE.Object3D | null };
+
+function buildDrum(
+  parent: THREE.Group, drum: THREE.Group, geometry: DrumGeometry,
+  presentation: {
+    cartridge: (x: number, y: number, angle: number) => DrumCartridge;
+    looseCartridge: () => DrumCartridge;
+    pips: THREE.Mesh[];
+    ejectOnFire: boolean;
+  },
+): DrumRig {
+  const { chambers: count, radius, length, finish, rims, bore, flute, flight } = geometry;
+  cyl(drum, radius, length, finish, 0, 0, 0);
+  for (const rim of rims) cyl(drum, rim.radius, rim.length, rim.finish, 0, 0, rim.z);
+
+  const rounds: DrumCartridge[] = [];
+  const loose: DrumCartridge[] = [];
+  const chambers: THREE.Vector3[] = [];
+  const step = chamberStep(count);
+  for (let chamber = 0; chamber < count; chamber++) {
+    const angle = chamber * step;
+    const sin = Math.sin(angle);
+    const cos = Math.cos(angle);
+    const x = bore.offset * sin;
+    const y = bore.offset * cos;
+    cyl(drum, bore.radius, bore.length, mats.poly, x, y, 0);
+    const round = presentation.cartridge(x, y, angle);
+    drum.add(round.group);
+    rounds.push(round);
+    chambers.push(new THREE.Vector3(flight.offset * sin, flight.offset * cos, flight.z));
+    const groove = angle + step / 2;
+    bx(drum, flute.width, flute.depth, flute.length, mats.poly,
+      flute.offset * Math.sin(groove), flute.offset * Math.cos(groove), 0, 0, 0, -groove);
+  }
+  for (let chamber = 0; chamber < count; chamber++) {
+    const shell = presentation.looseCartridge();
+    shell.group.visible = false;
+    parent.add(shell.group);
+    loose.push(shell);
+  }
+  return {
+    group: drum, rounds: rounds.map((round) => round.group), loose: loose.map((round) => round.group),
+    tips: rounds.map((round) => round.tip), looseTips: loose.map((round) => round.tip), chambers,
+    pips: { meshes: presentation.pips, on: mats.lime, off: mats.pipOff }, ejectOnFire: presentation.ejectOnFire,
+  };
+}
+
 function buildSpecial(g: THREE.Group, rig: ReloadRig, skin: WeaponSkin): void {
   const finish = LAUNCHER_SKINS[skin];
   // Frame: a lower frame with the grip, and a thin top strap, with the sides between them open so the drum's rear face shows from behind.
@@ -434,39 +503,109 @@ function buildSpecial(g: THREE.Group, rig: ReloadRig, skin: WeaponSkin): void {
   // Drum: swings out on its hinge, and turns inside it one chamber per round.
   const hinge = part(g, -4.5, 0.4, -8.5);
   const drum = part(hinge, 4.5, 0.4, 0);
-  cyl(drum, 5.4, 9, mats.gun2, 0, 0, 0);
-  cyl(drum, 5.5, 1.1, finish.rings, 0, 0, -4.4);
-  cyl(drum, 5.5, 1.1, mats.gun, 0, 0, 4.4);
-  // The drum's rim carries a window over every chamber and a groove between them, so the turn and the rounds left read from the side and from above,
-  // where the receiver does not hide them. The case heads at the rear are the same rounds.
-  const rounds: THREE.Object3D[] = [];
-  const chambers: THREE.Vector3[] = [];
-  const RIM = 5.45;
-  for (let chamber = 0; chamber < DRUM_CHAMBERS; chamber++) {
-    const angle = chamber * Math.PI / 3;
-    const x = 3.65 * Math.sin(angle);
-    const y = 3.65 * Math.cos(angle);
-    cyl(drum, 1.38, 9.5, mats.poly, x, y, 0);
-    const round = new THREE.Group();
-    round.add(shellCase(round, finish.shells, x, y, 4.85));
-    bx(round, 2.5, 0.5, 8.2, finish.shells, RIM * Math.sin(angle), RIM * Math.cos(angle), 0, 0, 0, -angle);
-    drum.add(round);
-    rounds.push(round);
-    chambers.push(new THREE.Vector3(RIM * Math.sin(angle), RIM * Math.cos(angle), 0));
-    const groove = angle + Math.PI / 6;
-    bx(drum, 0.7, 0.45, 8.6, mats.poly, RIM * Math.sin(groove), RIM * Math.cos(groove), 0, 0, 0, -groove);
-  }
-  const loose = Array.from({ length: DRUM_CHAMBERS }, () => {
-    const shell = shellCase(g, finish.shells, 0, 0, 0);
-    shell.visible = false;
-    return shell;
+  const chambers = weaponDef(WEAPON.MGL).mag;
+  const rim = 5.45;
+  rig.drum = buildDrum(g, drum, {
+    chambers, radius: 5.4, length: 9, finish: mats.gun2,
+    rims: [
+      { radius: 5.5, length: 1.1, finish: finish.rings, z: -4.4 },
+      { radius: 5.5, length: 1.1, finish: mats.gun, z: 4.4 },
+    ],
+    bore: { offset: 3.65, radius: 1.38, length: 9.5 },
+    flute: { offset: rim, width: 0.7, depth: 0.45, length: 8.6 },
+    flight: { offset: rim, z: 0 },
+  }, {
+    cartridge: (x, y, angle) => {
+      const group = new THREE.Group();
+      shellCase(group, finish.shells, x, y, 4.85);
+      // The exposed strip lets the remaining rounds read from above and to the side.
+      bx(group, 2.5, 0.5, 8.2, finish.shells, rim * Math.sin(angle), rim * Math.cos(angle), 0, 0, 0, -angle);
+      return { group, tip: null };
+    },
+    looseCartridge: () => ({ group: shellCase(new THREE.Group(), finish.shells, 0, 0, 0), tip: null }),
+    pips: [],
+    ejectOnFire: true,
   });
-  // One lit pip per round left, along the top of the barrel where the shooter looks, since the frame hides most of the drum from behind.
-  const pips = Array.from({ length: DRUM_CHAMBERS }, (_, i) => bx(g, 0.9, 0.5, 1.2, mats.pipOff, -1.1, 7.95, -5 - i * 1.9));
-  rig.drum = { group: drum, rounds, loose, chambers, pips: { meshes: pips, on: mats.lime, off: mats.pipOff } };
+  // One pip per round along the barrel, where the frame does not block the shooter's view.
+  rig.drum.pips.meshes.push(...Array.from({ length: chambers }, (_, i) => bx(g, 0.9, 0.5, 1.2, mats.pipOff, -1.1, 7.95, -5 - i * 1.9)));
   rig.cover = hinge;
   rig.coverOpenRad = -1.65;
   rig.supportHandReach = new THREE.Vector3(-6, -4, -8.5);
+}
+
+/** A brass case with an exposed bullet and a bright live-primer mark, both hidden once fired. */
+function revolverCartridge(x: number, y: number, z: number, length: number): DrumCartridge {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  cyl(group, 0.22, length, mats.bronze, 0, 0, 0);
+  cyl(group, 0.25, 0.11, mats.bronze, 0, 0, length / 2);
+  cyl(group, 0.1, 0.13, mats.raven, 0, 0, length / 2);
+  const tip = part(group, 0, 0, 0);
+  cyl(tip, 0.16, 0.34, mats.steel, 0, 0, -length / 2);
+  cyl(tip, 0.08, 0.14, mats.bone, 0, 0, length / 2);
+  return { group, tip };
+}
+
+function buildRevolver(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['revolver'], sightTop: number): void {
+  const { frame, barrel, underlug, cylinder, grip } = geometry;
+  modelBox(g, frame, mats.gun);
+  modelBox(g, underlug, mats.gun2);
+  modelCylinder(g, barrel, mats.gun);
+  modelBox(g, grip, mats.gun);
+  for (const side of [-1, 1] as const) {
+    bx(g, 0.31, 3.6, 1.5, mats.ash, side * 0.69, grip[3] - 0.1, grip[4], 0.24);
+    engraveRune(g, 'othala', 0.94, side * frame[0] / 2, 1.12, 0.39, side, mats.bronze);
+  }
+  bx(g, 1.86, 0.56, 5.15, mats.gun, 0, 0.22, -2.42);
+  const strap: BoxShape = [1.48, 0.34, 5.65, 2.57, -2.79];
+  modelBox(g, strap, mats.gun);
+  const rib: BoxShape = [0.67, 0.26, 5.78, 2.63, -7.88];
+  modelBox(g, rib, mats.raven);
+  for (const z of [-5.83, -7.55, -9.27]) bx(g, 1.28, 0.23, 0.23, mats.gun2, 0, 2.53, z);
+
+  // Rear notch and front blade share the same sight line.
+  for (const x of [-0.45, 0.45]) post(g, strap, x, -0.3, 0.34, 0.39, sightTop, mats.gun2);
+  post(g, rib, 0, -10.2, 0.37, 0.75, sightTop, mats.bronze);
+  bx(g, 0.24, 0.21, 0.08, mats.lime, 0, sightTop - 0.17, -9.82);
+  cyl(g, 0.33, 0.04, mats.raven, 0, barrel[2], barrel[3] - barrel[1] / 2);
+  bx(g, 0.42, 0.32, 1.75, mats.gun, 0, -1.36, -0.76);
+  bx(g, 0.42, 1.32, 0.31, mats.gun, 0, -0.75, -1.58);
+  bx(g, 0.29, 0.67, 0.28, mats.bronze, 0, -0.72, -0.64, 0.26);
+
+  const hammer = part(g, 0, 0, 0);
+  bx(hammer, 0.52, 0.89, 0.64, mats.bronze, 0, 2.36, 1.3, -0.28);
+  bx(hammer, 0.69, 0.23, 0.64, mats.bronze, 0, 2.82, 1.55);
+  rig.bolt = hammer;
+  rig.boltPull.set(0, 0, 0.36);
+
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.095, 8, 20), mats.bronze);
+  ring.position.set(0, -4.69, 1.56);
+  g.add(ring);
+
+  // The crane pivots from the lower frame. Positive Z rotation takes the cylinder left.
+  const hinge = part(g, -0.82, 0.25, cylinder.z);
+  bx(hinge, 0.42, 0.41, 0.53, mats.gun, 0.09, 0.05, -cylinder.length / 2 + 0.14);
+  bx(hinge, 0.88, 1.1, 0.49, mats.gun, 0.55, 0.51, -cylinder.length / 2 + 0.14, 0, 0, -0.29);
+  const drum = part(hinge, -hinge.position.x, cylinder.y - hinge.position.y, 0);
+  const { radius, length } = cylinder;
+  rig.drum = buildDrum(g, drum, {
+    ...cylinder, finish: mats.gun2,
+    rims: [
+      { radius: radius + 0.04, length: 0.18, finish: mats.gun, z: -length / 2 + 0.09 },
+      { radius: radius + 0.04, length: 0.18, finish: mats.gun, z: length / 2 - 0.09 },
+    ],
+    bore: { offset: 0.7, radius: 0.27, length: length + 0.04 },
+    flute: { offset: radius - 0.025, width: 0.42, depth: 0.15, length: length - 0.32 },
+    flight: { offset: 0.7, z: 0 },
+  }, {
+    cartridge: (x, y) => revolverCartridge(x, y, 0, length + 0.06),
+    looseCartridge: () => revolverCartridge(0, 0, 0, length + 0.06),
+    pips: [],
+    ejectOnFire: false,
+  });
+  rig.cover = hinge;
+  rig.coverOpenRad = 1.95;
+  rig.supportHandReach = new THREE.Vector3(-2.3, -1.25, cylinder.z + 0.5);
 }
 
 function buildPistol(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['pistol']): void {
@@ -747,6 +886,9 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
     case 'special':
       if (id === WEAPON.SHIELD) buildShield(g, skin);
       else buildSpecial(g, rig, skin);
+      break;
+    case 'revolver':
+      buildRevolver(g, rig, spec.geometry, spec.sightTop);
       break;
     case 'pistol':
       buildPistol(g, rig, spec.geometry);

@@ -2407,7 +2407,7 @@ export class ClientGame {
         jamRap: sinceRap(this.me.tick, this.me.jamRapAt),
         reloadShells: this.localReload.shells,
         deployFrac: this.me.deploy > 0 ? 1 - this.me.deploy / def.deployTicks : -1,
-        rounds: { mag: this.me.mag[this.me.weapon], capacity: magCapacity(def, this.me.halvedAmmo) },
+        rounds: { mag: this.me.mag[this.me.weapon], capacity: magCapacity(def, this.me.halvedAmmo), reserve: this.me.reserve[this.me.weapon] },
         aim: this.aimT,
         lean: this.me.lean,
         hidden: !showView,

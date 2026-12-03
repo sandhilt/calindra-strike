@@ -57,3 +57,38 @@ test('a reload fills the drum round by round while it spins, and a halved drum l
   assert.equal(halved.drum.pips.meshes.filter((pip) => pip.visible).length, 3);
   assert.equal(lit(), 6);
 });
+
+test('the Draupnir turns and retains spent cases until the cylinder dumps them', () => {
+  const drum = buildWeapon(WEAPON.DRAUPNIR).rig.drum;
+  assert.ok(drum);
+  const view = new DrumView();
+  const step = (mag: number, pose = RESTING_RELOAD_POSE, reserve = 36) =>
+    view.update(drum, pose, { mag, capacity: 6, reserve }, 1 / 30);
+  const visible = () => drum.rounds.filter((round) => round.visible).length;
+
+  step(6);
+  view.eject();
+  step(5);
+  assert.ok(drum.group.rotation.z < 0);
+  assert.equal(visible(), 6);
+  assert.equal(drum.tips[0]?.visible, false);
+  assert.ok(drum.loose.every((shell) => !shell.visible));
+
+  step(5, { ...RESTING_RELOAD_POSE, drumDump: 1 });
+  assert.equal(drum.loose.filter((shell) => shell.visible).length, 6);
+  assert.equal(drum.looseTips.filter((tip) => tip?.visible).length, 5);
+  step(5, { ...RESTING_RELOAD_POSE, drumFill: 0.5, drumTurn: 0.5 });
+  assert.equal(visible(), 3);
+  step(6);
+  assert.equal(visible(), 6);
+  assert.ok(drum.tips.every((tip) => tip?.visible));
+
+  // A reload with just one spare cannot fill a half-empty cylinder.
+  step(3, { ...RESTING_RELOAD_POSE, drumDump: 1 }, 1);
+  step(3, { ...RESTING_RELOAD_POSE, drumFill: 1, drumTurn: 1 }, 1);
+  assert.equal(visible(), 4);
+  step(4);
+  step(3);
+  assert.equal(visible(), 4);
+  assert.equal(drum.rounds.filter((round, index) => round.visible && drum.tips[index]?.visible).length, 3);
+});

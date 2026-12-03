@@ -41,6 +41,10 @@ export interface MagazineExchange {
 }
 
 export interface GeometryByFamily {
+  revolver: {
+    frame: Box; barrel: Cylinder; underlug: Box; grip: Box;
+    cylinder: { chambers: number; radius: number; length: number; y: number; z: number };
+  };
   pistol: { receiver: Box; barrel: Cylinder; magazine: Magazine };
   smg: { receiver: Box; barrel: Box; stock: SmgStock; magazine: SmgMagazine };
   rifle: {
@@ -274,6 +278,29 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     placement: SHIELD,
     kick: jolt(0),
     supportGrip: SHIELD_GRIP,
+  },
+  [WEAPON.DRAUPNIR]: {
+    family: 'revolver',
+    muzzle: [0, 2.02, -11],
+    sightTop: 3.31,
+    casing: null,
+    smoke: { heatPerShot: 0.24, sizeScale: 1 },
+    voice: { noiseFreq: 1250, noiseQ: 0.8, decay: 0.12, thump: 78, thumpDecay: 0.09, tail: 0.45, gain: 0.85, crack: 2600 },
+    tracer: SINGLE_ROUND,
+    reload: 'special',
+    reloadRiseUnits: 5,
+    exchangeFraming: { left: 1.6, up: 0.8, yaw: 0.24, roll: 0.62 },
+    placement: { ...PISTOL, position: [4.7, -5, -16], scale: 0.66 },
+    kick: jolt(1.7),
+    shotMotion: 'slide',
+    supportGrip: [-0.82, -2.15, 0.8],
+    geometry: {
+      frame: [2.18, 3.36, 2.08, 1.05, 0.52],
+      barrel: [0.57, 6.32, 2.02, -7.84],
+      underlug: [1.46, 0.86, 6.42, 1.22, -7.77],
+      grip: [1.38, 4.32, 1.78, -2.34, 0.94],
+      cylinder: { chambers: weaponDef(WEAPON.DRAUPNIR).mag, radius: 1.13, length: 3.32, y: 1.32, z: -2.22 },
+    },
   },
   [WEAPON.PISTOL]: RENDER_PISTOL,
   [WEAPON.RIFLE]: {

@@ -30,6 +30,7 @@ export const WEAPON = {
   FENRIR: 25,
   SURTR: 26,
   SHIELD: 27,
+  DRAUPNIR: 28,
 } as const;
 export type WeaponId = (typeof WEAPON)[keyof typeof WEAPON];
 
@@ -986,6 +987,34 @@ export const WEAPONS: readonly WeaponDef[] = [
     spread: { base: 0, move: 0, air: 0, duckMult: 1, perShot: 0, perShotMax: 0 },
     recoil: { climb: 0, maxPitch: 0, sway: 0, swayPeriod: 1, swayStart: 99, recovery: 10 },
     shield: { arcHalfRad: 60 * DEG, speedMult: 0.85, blocksLegs: false },
+  }),
+  W({
+    id: WEAPON.DRAUPNIR,
+    name: 'Draupnir .44',
+    tag: 'DRAUPNIR',
+    key: 'draupnir',
+    category: 'pistol',
+    price: 700,
+    killReward: 300,
+    loadout: false,
+    damage: 58,
+    pellets: 1,
+    headMult: 4,
+    rangeMod: 0.82,
+    range: 4096,
+    armorPen: 0.8,
+    fireTicks: 24,
+    auto: false,
+    mag: 6,
+    reserve: 36,
+    reloadTiming: { kind: 'magazine', outTicks: 40, inTicks: 56, boltTicks: 30 },
+    deployTicks: 40,
+    speed: 250,
+    scopedSpeed: 250,
+    zoomFov: [],
+    ads: { kind: 'sights', fov: 76, speed: 200, spreadMult: 0.75 },
+    spread: { base: 0.004, move: 0.06, air: 0.2, duckMult: 0.8, perShot: 0.03, perShotMax: 0.08 },
+    recoil: { climb: 3, maxPitch: 9, sway: 0.7, swayPeriod: 6, swayStart: 2, recovery: 6 },
   }),
 ];
 

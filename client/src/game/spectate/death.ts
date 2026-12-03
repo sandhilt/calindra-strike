@@ -15,6 +15,40 @@ export function deathSpectateTargets(players: readonly DeathSpectatePlayer[], te
     .sort((a, b) => a - b);
 }
 
+/** A living player the death camera could turn to, by where they stand. */
+export interface DeathLookCandidate {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * Who a dead player's camera turns to: the killer while they are in view, then whoever it already watches (so it does
+ * not flip between two players as they move), then the nearest living player. Null when nobody is in view.
+ */
+export function deathLookTarget(
+  killerId: number,
+  currentId: number,
+  candidates: readonly DeathLookCandidate[],
+  from: { x: number; y: number; z: number },
+): DeathLookCandidate | null {
+  const killer = candidates.find(c => c.id === killerId);
+  if (killer) return killer;
+  const current = candidates.find(c => c.id === currentId);
+  if (current) return current;
+  let nearest: DeathLookCandidate | null = null;
+  let best = Infinity;
+  for (const c of candidates) {
+    const distance = Math.hypot(c.x - from.x, c.y - from.y, c.z - from.z);
+    if (distance < best) {
+      best = distance;
+      nearest = c;
+    }
+  }
+  return nearest;
+}
+
 export function canWatchEliminationRound(match: Pick<MatchInfo, 'mode' | 'phase'>, round: EliminationSnapshot | undefined, alive: boolean): boolean {
   return round !== undefined && waitsOutRound(match.mode, match.phase, alive);
 }

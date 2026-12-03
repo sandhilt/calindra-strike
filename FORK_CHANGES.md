@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-03
+
+- The death camera no longer stares at the floor: it turns to the killer while in view, then to the nearest living player in view (`deathLookTarget`), and only looks down at the body when nobody is in view.
+
 ### 2026-12-02
 
 - The free-fall panel moves to the right edge while the buy menu is open, so it no longer sits on top of the menu (`.buying .drop-hud` in `client/src/styles.css`, class set by `ClientGame.updateHud`). Style only.

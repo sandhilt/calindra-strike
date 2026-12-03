@@ -151,7 +151,7 @@ import { bombActivity } from './spectate/activity.ts';
 import { spectatorRows } from './spectate/board.ts';
 import { type CameraMode, type FollowedPlayer, type Pose, NO_FREE_KEYS, chasePose, eyePose, freeKeysFrom, mouseLooks, nextCameraMode, overviewPose, stepFreeCam } from './spectate/camera.ts';
 import { type SpectatorAction, scrollsPage, spectatorAction, stepTarget } from './spectate/controls.ts';
-import { canRunSpectatorAction, canWatchEliminationRound, deathSpectateTargets, defaultWatchTeam } from './spectate/death.ts';
+import { canRunSpectatorAction, canWatchEliminationRound, deathLookTarget, deathSpectateTargets, defaultWatchTeam, type DeathLookCandidate } from './spectate/death.ts';
 import { ViewModel } from './render/viewmodel.ts';
 import { weaponSkin, type WeaponSkin } from './render/weapons3d.ts';
 import { weaponIcon } from './render/weapon-icons.ts';
@@ -419,6 +419,8 @@ export class ClientGame {
   private deathWaitMs: number | undefined;
   private deathPos = new THREE.Vector3();
   private killerId = -1;
+  /** The player the death camera is turned to, kept while they stay in view. */
+  private deathLookId = -1;
   private scoreboardOpen = false;
   /** The spectators the Tab board lists, from the welcome and every spectators message. */
   private spectators: SpectatorEntry[] = [];
@@ -1242,6 +1244,7 @@ export class ClientGame {
           this.deathWaitMs = e.wait;
           this.deathPos.set(this.me.x, this.me.y, this.me.z);
           this.killerId = e.by;
+          this.deathLookId = -1;
           this.hud.setDeath({ killer: k.name, color: k.color, weapon: def.name, hs: e.hs === 1 });
           if (this.deadWatchingRound()) this.enterRoundWatch();
           this.sfx.setWind(0);
@@ -2405,6 +2408,14 @@ export class ClientGame {
     this.followedId = stepTarget(ids, this.followedId, dir);
   }
 
+  private deathLookTarget(): DeathLookCandidate | null {
+    const inView: DeathLookCandidate[] = [];
+    for (const r of this.remotes.values()) {
+      if (r.visible) inView.push({ id: r.id, x: r.avatar.root.position.x, y: r.avatar.root.position.y, z: r.avatar.root.position.z });
+    }
+    return deathLookTarget(this.killerId, this.deathLookId, inView, this.deathPos);
+  }
+
   private updateDeathSpectateCamera(): boolean {
     const ids = this.deathTargets();
     if (!ids.includes(this.followedId)) this.followedId = ids[0] ?? -1;
@@ -2506,9 +2517,11 @@ export class ClientGame {
       const t = (performance.now() - this.deathAt) / 1000;
       const rise = Math.min(1, t / 1.2);
       this.camera.position.set(this.deathPos.x, this.deathPos.y + 40 + rise * 90, this.deathPos.z);
-      const k = this.remotes.get(this.killerId);
-      if (k?.visible && !deathSpectate) {
-        this.camera.lookAt(k.avatar.root.position.x, k.avatar.root.position.y + 50, k.avatar.root.position.z);
+      // The killer, else the nearest living player; only with nobody in view does it look down at the body.
+      const target = deathSpectate ? null : this.deathLookTarget();
+      if (target) {
+        this.deathLookId = target.id;
+        this.camera.lookAt(target.x, target.y + 50, target.z);
       } else {
         const pitch = deathSpectate || this.match.mode === 'defuse' ? 0 : -0.9 * rise - 0.2;
         this.camera.rotation.set(pitch, this.input.yaw, 0, 'YXZ');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RF_ALIVE, RF_DROP, type EliminationSnapshot } from '@calindra-strike/shared';
-import { canRunSpectatorAction, canWatchEliminationRound, deathSpectateTargets, defaultWatchTeam } from '../src/game/spectate/death.ts';
+import { canRunSpectatorAction, canWatchEliminationRound, deathLookTarget, deathSpectateTargets, defaultWatchTeam } from '../src/game/spectate/death.ts';
 
 test('Debug Defusion death spectate lists only living teammates in cycling order, including skydivers', () => {
   const players = [
@@ -60,4 +60,16 @@ test('eliminated players can control the camera and open the menu while join sta
     assert.equal(canRunSpectatorAction({ kind }, 'eliminated'), true);
   }
   assert.equal(canRunSpectatorAction({ kind: 'team', team: 0 }, 'eliminated'), true);
+});
+
+test('the death camera turns to the killer, then to who it already watches, then to the nearest player', () => {
+  const body = { x: 0, y: 0, z: 0 };
+  const near = { id: 4, x: 30, y: 0, z: 0 };
+  const far = { id: 5, x: 200, y: 0, z: 0 };
+  const killer = { id: 9, x: 400, y: 0, z: 0 };
+  assert.equal(deathLookTarget(9, -1, [far, near, killer], body)?.id, 9);
+  assert.equal(deathLookTarget(9, -1, [far, near], body)?.id, 4, 'killer out of view: nearest player');
+  assert.equal(deathLookTarget(9, 5, [far, near], body)?.id, 5, 'keeps who it watches while they stay in view');
+  assert.equal(deathLookTarget(-1, 5, [near], body)?.id, 4, 'the watched player left view: nearest again');
+  assert.equal(deathLookTarget(-1, -1, [], body), null, 'nobody in view: the caller looks down at the body');
 });

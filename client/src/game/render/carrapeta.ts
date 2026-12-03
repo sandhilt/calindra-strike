@@ -2,8 +2,8 @@ import type { CarrapetaSnapshot } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { BATATA_RED, CARRAPETA_GOLD } from '../carrapeta.ts';
 import { AURA_PULSE_RATE, carrapetaAuraLook, type CarrapetaAuraLook } from './carrapeta-aura-look.ts';
-import { AVATAR_HEAD_WIDTH, AVATAR_HEAD_Y, AVATAR_TORSO_WIDTH } from './avatar-proportions.ts';
 import { CARRAPETA_TOP_PROFILE, carrapetaTopPose, carrapetaTopShade } from './carrapeta-top.ts';
+import { FLAME_GOLD_LAYER, FLAME_RED_LAYER, flameMesh, flameMotion, type FlameMotion } from './flame-look.ts';
 import type { QualityProfile } from './quality.ts';
 
 const BEAM_HEIGHT_UNITS = 140;
@@ -11,23 +11,17 @@ const AURA_RADIUS_UNITS = 30;
 /** The red floor ring sits just outside the gold one (tuning values, units). */
 const BATATA_RING_INNER_UNITS = 33;
 const BATATA_RING_OUTER_UNITS = 37;
-/** The body haze: an open cylinder a little wider than the avatar and about its height (tuning values, units). */
-const GLOW_RADIUS_UNITS = AVATAR_TORSO_WIDTH / 2 + 6;
-const GLOW_HEIGHT_UNITS = AVATAR_HEAD_Y + AVATAR_HEAD_WIDTH / 2 + 4;
-const GLOW_SEGMENTS = 16;
-/** The red haze shell sits just outside the gold one (tuning value, units). */
-const BATATA_GLOW_EXTRA_UNITS = 3;
 const TOP_SEGMENTS = 20;
 /** A little gold of its own, so the top still reads where the scene is dark (tuning value). */
 const TOP_EMISSIVE_INTENSITY = 0.25;
 
-/** The tier columns this view reads: floor ring and beam, and whether the body haze breathes. */
+/** The tier columns this view reads: floor ring and beam, and whether the flame aura flickers. */
 export type CarrapetaTier = Pick<QualityProfile, 'carrapetaAura' | 'carrapetaGlowPulse'>;
 
 /** A mesh the holder wears: its fade is `material.opacity`, its size `scale`. */
 type WornMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 type AuraRing = THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
-type GlowShell = THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>;
+type FlameLayer = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 
 interface CarrapetaEffects {
   readonly beam: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>;
@@ -37,9 +31,11 @@ interface CarrapetaEffects {
 }
 
 interface BodyGlow {
-  readonly gold: GlowShell;
+  /** The flame shape, shared by the gold and the red layer. */
+  readonly geometry: THREE.BufferGeometry;
+  readonly gold: FlameLayer;
   /** Built the first time a Batata Quente shows the holder, so the calm game never allocates it. */
-  red?: GlowShell;
+  red?: FlameLayer;
 }
 
 function auraRing(inner: number, outer: number, color: string): AuraRing {
@@ -49,11 +45,21 @@ function auraRing(inner: number, outer: number, color: string): AuraRing {
   );
 }
 
-/** One open-ended additive cylinder from the feet to the top of the head. Faint, so it reads as a haze from any angle. */
-function glowShell(radius: number, color: string): GlowShell {
+/** The flame's triangles as one geometry, with vertex shades that fade to nothing at the tips under additive blending. */
+function flameGeometry(): THREE.BufferGeometry {
+  const { positions, shades } = flameMesh();
+  const colors = shades.flatMap((shade) => [shade, shade, shade]);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return geometry;
+}
+
+/** One flame layer in a colour. Additive and depth-free, so it glows over the body without sorting. */
+function flameLayer(geometry: THREE.BufferGeometry, color: string): FlameLayer {
   return new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius, GLOW_HEIGHT_UNITS, GLOW_SEGMENTS, 1, true).translate(0, GLOW_HEIGHT_UNITS / 2, 0),
-    new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+    geometry,
+    new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
   );
 }
 
@@ -87,12 +93,21 @@ function wear(mesh: WornMesh, holder: THREE.Object3D, opacity: number, scale: nu
   mesh.scale.set(scale, 1, scale);
 }
 
+/** Parents a flame layer to the holder, with its fade and this frame's scale and turn. */
+function wearFlame(layer: FlameLayer, holder: THREE.Object3D, opacity: number, motion: FlameMotion): void {
+  if (layer.parent !== holder) holder.add(layer);
+  layer.material.opacity = opacity;
+  layer.scale.set(motion.sway, motion.rise, motion.sway);
+  layer.rotation.y = motion.spin;
+}
+
 /**
  * The dropped Carrapeta: a spinning golden top over the floor, one opaque mesh drawn on every tier.
  *
- * The holder's body haze is one shell per colour, drawn on every tier (cheap: one draw call, no pass), so other
- * players see who holds it. Only its breathing follows the tier (`carrapetaGlowPulse`). The floor ring and the dropped
- * beam follow `carrapetaAura`. One set of objects is shared by all possible holders.
+ * The holder's flame aura is one shared shape drawn in gold, and in red during Batata Quente: two draw calls at most,
+ * on every tier (cheap: no pass, no per-vertex work), so other players see who holds it. Only its flicker follows the
+ * tier (`carrapetaGlowPulse`). The floor ring and the dropped beam follow `carrapetaAura`. One set of objects is shared
+ * by all possible holders.
  */
 export class CarrapetaView {
   private readonly scene: THREE.Scene;
@@ -119,9 +134,9 @@ export class CarrapetaView {
   }
 
   /**
-   * `tier` supplies carrapetaAura (floor ring and beam) and carrapetaGlowPulse (whether the body haze breathes).
-   * `frenzy` is Batata Quente: the holder then also gets the red ring and the red haze (see `carrapetaAuraLook`).
-   * `holder` is the holder's avatar root, so the shells move, hide and die with the avatar.
+   * `tier` supplies carrapetaAura (floor ring and beam) and carrapetaGlowPulse (whether the flame aura flickers).
+   * `frenzy` is Batata Quente: the holder then also gets the red ring and the red flame (see `carrapetaAuraLook`).
+   * `holder` is the holder's avatar root, so the flame and the rings move, hide and die with the avatar.
    */
   update(state: CarrapetaSnapshot | null, holder: THREE.Object3D | undefined, elapsed: number, tier: CarrapetaTier, frenzy: boolean): void {
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * AURA_PULSE_RATE);
@@ -134,9 +149,10 @@ export class CarrapetaView {
     }
 
     const wearer = holder && state?.kind === 'held' ? holder : null;
-    // A steady tier reads the look at time 0, the mid values, which never change.
-    const look = wearer ? carrapetaAuraLook(frenzy, tier.carrapetaGlowPulse ? elapsed : 0) : null;
-    this.wearGlow(wearer, look);
+    // A steady tier reads the look at time 0, which never changes from frame to frame.
+    const flickerTime = tier.carrapetaGlowPulse ? elapsed : 0;
+    const look = wearer ? carrapetaAuraLook(frenzy, flickerTime) : null;
+    this.wearGlow(wearer, look, flickerTime);
 
     const fx = tier.carrapetaAura ? (this.fx ??= buildEffects()) : this.fx;
     if (!fx) return;
@@ -155,29 +171,36 @@ export class CarrapetaView {
     } else fx.redAura?.removeFromParent();
   }
 
-  private wearGlow(holder: THREE.Object3D | null, look: CarrapetaAuraLook | null): void {
+  private wearGlow(holder: THREE.Object3D | null, look: CarrapetaAuraLook | null, flickerTime: number): void {
     if (!holder || !look) {
       this.glow?.gold.removeFromParent();
       this.glow?.red?.removeFromParent();
       return;
     }
-    const glow = (this.glow ??= { gold: glowShell(GLOW_RADIUS_UNITS, CARRAPETA_GOLD) });
-    wear(glow.gold, holder, look.glow.gold, 1);
+    if (!this.glow) {
+      const geometry = flameGeometry();
+      this.glow = { geometry, gold: flameLayer(geometry, CARRAPETA_GOLD) };
+    }
+    const glow = this.glow;
+    wearFlame(glow.gold, holder, look.glow.gold, flameMotion(flickerTime, FLAME_GOLD_LAYER));
     if (look.glow.red === null) glow.red?.removeFromParent();
     else {
-      glow.red ??= glowShell(GLOW_RADIUS_UNITS + BATATA_GLOW_EXTRA_UNITS, BATATA_RED);
-      wear(glow.red, holder, look.glow.red, 1);
+      glow.red ??= flameLayer(glow.geometry, BATATA_RED);
+      wearFlame(glow.red, holder, look.glow.red, flameMotion(flickerTime, FLAME_RED_LAYER));
     }
   }
 
   dispose(): void {
+    const sharedFlame = this.glow?.geometry;
     const parts = [this.top, this.fx?.beam, this.fx?.aura, this.fx?.redAura, this.glow?.gold, this.glow?.red];
     for (const part of parts) {
       if (!part) continue;
       part.removeFromParent();
-      part.geometry.dispose();
+      // The gold and red flame layers share one geometry, which is disposed once below.
+      if (part.geometry !== sharedFlame) part.geometry.dispose();
       part.material.dispose();
     }
+    sharedFlame?.dispose();
     this.fx = undefined;
     this.glow = undefined;
   }

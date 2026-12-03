@@ -120,6 +120,8 @@ Changes made after the baseline, newest day first.
 
 - Sprays: one in ten comes out rainbow (`SPRAY_RAINBOW_CHANCE` in `shared/src/constants.ts`, rolled by `Game.spray` with the injected random). The `spray` event gains an optional `rb: 1`; the field is additive, so `PROTOCOL_VERSION` stays 34, and an older client paints it in the player's colour. The client draws it with one cached rainbow texture (`client/src/game/render/spray-look.ts`). MCP `scene.sprays` and `scene.facing.spray` carry `rainbow: true`. Not seen in the browser (no WebGL here).
 
+- The Carrapeta holder's aura is a golden flame instead of a haze cylinder: ten tongues rise from the feet around the body over a tapering core, and during Batata Quente a larger red-orange layer flickers half a turn out of phase. The shape and motion are pure in `client/src/game/render/flame-look.ts` (tested in `client/test/flame-look.test.ts`), drawn with the same two draw calls and the same tier rules as the old haze (flicker on high and low, steady on performance). Client only; no protocol, server or MCP change.
+
 ### 2026-11-30
 
 - ZupoCoin (ZPC) economy in Eu Entrego, debug defusion and hora de almoçar, the objective modes only (`MODE_RULES.economy`). Each player holds a wallet that starts at `ZPC_START` (800) and is capped at `ZPC_CAP` (16000): kills pay by weapon, captures, plants, defuses and round results pay, teamkills take money, and bots have no wallet. New settings `ZPC_ENABLED`, `ZPC_START`, `ZPC_CAP` and `ZPC_BUY_WINDOW_SECONDS` (`server/src/config.ts`, `shared/src/economy.ts`, `server/src/game.ts`). With `ZPC_ENABLED=0` those modes keep their airdrops.

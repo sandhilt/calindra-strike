@@ -18,27 +18,37 @@ const DOOR_HEIGHT = 104;
 const CEILING_HEIGHT = DECK - SLAB;
 const PING_PONG_HEIGHT = 32;
 const PING_PONG_TOP_TINT = 0x23754d;
+/** The doors sit on the room's centre line, so the room is two equal wings either side of the walkway through it. */
+const WING_CENTRE = 132;
+const LAMP_BAR_HEIGHT = 1.4;
+const MEETING_TABLE_WIDTH = 128;
+const MEETING_TABLE_DEPTH = 56;
+const BOARD_Y = 72;
+const BOARD_WIDTH = 80;
+const BOARD_HEIGHT = 46;
 
-// Dimensions and offsets are in map units, measured from the centre of the room's bay end.
+// Dimensions and offsets are in map units, measured from the centre of the room's bay end. The east wall stays
+// at x 1408, the edge of the escalator bay's walkway, so the room grows toward the west.
 const OFFICES: readonly OfficeSpec[] = [
   {
-    name: 'Sala de reuniões', x: 1272, z: -848, width: 272, depth: 144,
+    name: 'Sala de reuniões', x: 1184, z: -848, width: 448, depth: 144,
     doors: { bay: { offset: 0, width: 96 }, atrium: { offset: 0, width: 96 } },
     furnish: meetingRoom,
   },
 ];
 
+/** A table-tennis table whose length runs along x, so it fits a wing with room to walk round both ends. */
 function pingPong(r: Room, x: number, z: number): void {
   const width = 68;
   const length = 120;
   const topThickness = 3;
   const legHeight = PING_PONG_HEIGHT - topThickness;
-  for (const dx of [-27, 27]) {
-    for (const dz of [-48, 48]) r.solid(x + dx, z + dz, 5, 5, legHeight, 0, 'metal');
+  for (const dx of [-48, 48]) {
+    for (const dz of [-27, 27]) r.solid(x + dx, z + dz, 5, 5, legHeight, 0, 'metal');
   }
-  r.solid(x, z, width, length, topThickness, legHeight, 'wood', PING_PONG_TOP_TINT);
-  r.box(x, z, 1, length, 0.2, PING_PONG_HEIGHT, 'white');
-  r.box(x, z, width, 0.6, 6, PING_PONG_HEIGHT, 'glass', 0x383e47);
+  r.solid(x, z, length, width, topThickness, legHeight, 'wood', PING_PONG_TOP_TINT);
+  r.box(x, z, length, 1, 0.2, PING_PONG_HEIGHT, 'white');
+  r.box(x, z, 0.6, width, 6, PING_PONG_HEIGHT, 'glass', 0x383e47);
 }
 
 function projector(r: Room, x: number, z: number): void {
@@ -46,28 +56,47 @@ function projector(r: Room, x: number, z: number): void {
   r.solid(x, z, 28, 24, standHeight, 0, 'desk');
   r.box(x, z, 18, 12, 5, standHeight, 'white', 0xe0e4e9);
   r.box(x - 5, z - 6.2, 5, 0.4, 3, standHeight + 1, 'screen', 0x92b6cf);
-  r.box(x, WALL_THICKNESS + 0.5, 80, 1, 46, 72, 'white');
+  r.box(x, WALL_THICKNESS + 0.5, BOARD_WIDTH, 1, BOARD_HEIGHT, BOARD_Y, 'white');
 }
 
-function meetingRoom(r: Room, depth: number): void {
-  const deskX = 88;
-  const deskZ = 94;
-  r.solid(deskX, deskZ, 80, 56, SEMSUNGA_TABLE_TOP, 0, 'wood', 0xada193);
-  const desk = new Room(r.b, r.ox + deskX, r.oy, r.oz + deskZ - SEMSUNGA_TABLE_Z);
-  computer(desk, -25, { screen: 0xc3eeff, accent: 0x2ecc71 });
-  computer(desk, 1, { screen: 0xd8d4ff, accent: 0x3b82f6 });
-  laptop(r, deskX + 29, deskZ + 14, SEMSUNGA_TABLE_TOP);
-  laptop(r, deskX + 29, deskZ - 9, SEMSUNGA_TABLE_TOP);
+/** The table-tennis wing's answer to the projector screen: a score board on the same wall at the same size. */
+function scoreBoard(r: Room, x: number): void {
+  r.box(x, WALL_THICKNESS + 0.5, BOARD_WIDTH, 1, BOARD_HEIGHT, BOARD_Y, 'charcoal');
+  for (const dx of [-18, 18]) r.box(x + dx, WALL_THICKNESS + 1.2, 14, 0.4, 14, BOARD_Y + 18, 'screen', 0x92b6cf);
+  r.box(x, WALL_THICKNESS + 1.2, 38, 0.4, 3, BOARD_Y + 8, 'white', 0xe0e4e9);
+}
 
-  projector(r, deskX, 30);
-  pingPong(r, -87, 72);
-
+function adBoard(r: Room, x: number, depth: number): void {
   const adWidth = 72;
   const adHeight = 36;
   const adY = 112;
   const adWallZ = depth - WALL_THICKNESS;
-  r.box(deskX, adWallZ - 0.5, adWidth + 4, 1, adHeight + 4, adY - adHeight / 2 - 2, 'charcoal');
-  r.b.prop({ kind: 'adScreen', x: r.ox + deskX, y: adY, z: r.oz + adWallZ - 1.2, yaw: 0, width: adWidth, height: adHeight });
+  r.box(x, adWallZ - 0.5, adWidth + 4, 1, adHeight + 4, adY - adHeight / 2 - 2, 'charcoal');
+  r.b.prop({ kind: 'adScreen', x: r.ox + x, y: adY, z: r.oz + adWallZ - 1.2, yaw: 0, width: adWidth, height: adHeight });
+}
+
+function lampBar(r: Room, x: number, z: number): void {
+  const y = CEILING_HEIGHT - LAMP_BAR_HEIGHT;
+  r.box(x, z, 80, 6, LAMP_BAR_HEIGHT, y, 'lamp');
+  r.lamp(x, z, y);
+}
+
+function meetingRoom(r: Room, depth: number): void {
+  const tableZ = 92;
+  r.solid(WING_CENTRE, tableZ, MEETING_TABLE_WIDTH, MEETING_TABLE_DEPTH, SEMSUNGA_TABLE_TOP, 0, 'wood', 0xada193);
+  const desk = new Room(r.b, r.ox + WING_CENTRE, r.oy, r.oz + tableZ - SEMSUNGA_TABLE_Z);
+  computer(desk, -46, { screen: 0xc3eeff, accent: 0x2ecc71 });
+  computer(desk, -20, { screen: 0xd8d4ff, accent: 0x3b82f6 });
+  computer(desk, 6, { screen: 0xb5edff, accent: 0xff7a1a });
+  laptop(r, WING_CENTRE + 40, tableZ + 14, SEMSUNGA_TABLE_TOP);
+  laptop(r, WING_CENTRE + 40, tableZ - 9, SEMSUNGA_TABLE_TOP);
+
+  projector(r, WING_CENTRE, 30);
+  pingPong(r, -WING_CENTRE, depth / 2);
+  scoreBoard(r, -WING_CENTRE);
+
+  for (const x of [-WING_CENTRE, WING_CENTRE]) adBoard(r, x, depth);
+  for (const x of [-WING_CENTRE, 0, WING_CENTRE]) lampBar(r, x, depth / 2);
 }
 
 export function shoppingOffices(b: MapBuilder): void {

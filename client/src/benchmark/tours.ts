@@ -4,7 +4,8 @@ export interface TourPoint { x: number; z: number; y?: number }
 
 const SHOPPING_TOUR: readonly TourPoint[] = [
   { x: 250, z: 250 }, { x: 900, z: 250 }, { x: 1120, z: -280 },
-  { x: 1120, z: -760 }, { x: 650, z: -760 }, { x: 650, z: -285 },
+  // stops short of the meeting room (x 960 to 1408, walls down to z -704) and turns back along the aisle in front of it
+  { x: 1120, z: -676 }, { x: 880, z: -676 }, { x: 840, z: -640 }, { x: 650, z: -640 }, { x: 650, z: -285 },
   { x: 528, z: -285 }, { x: 528, z: -352 }, { x: 528, z: -672, y: 192 },
   { x: 528, z: -744, y: 192 }, { x: -528, z: -744, y: 192 },
   { x: -528, z: -672, y: 192 }, { x: -528, z: -352 }, { x: -528, z: -220 },

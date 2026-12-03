@@ -22,7 +22,7 @@ describe('Shopping offices', () => {
 
     it(`${id} has one named room per half under the deck with no intersecting solids`, () => {
       const landmarks = map.features.filter((f) => f.kind === 'landmark' && f.name.startsWith('Sala de reuniões'));
-      assert.deepEqual(landmarks.map(({ x, z }) => [x, z]), [[1272, -776], [-1272, 776]]);
+      assert.deepEqual(landmarks.map(({ x, z }) => [x, z]), [[1184, -776], [-1184, 776]]);
       const roomBoxes = new Set(offices.map(key));
       const existing = map.boxes.filter((box) => box.solid && !roomBoxes.has(key(box)));
       const mapKeys = new Set(map.boxes.map(key));
@@ -48,14 +48,33 @@ describe('Shopping offices', () => {
           const [az, bz] = [z0 * sign, z1 * sign].sort((a, b) => a - b);
           assert.ok(!world.overlaps(ax, 0, az, bx, 72, bz), `blocked at ${ax}, ${az} to ${bx}, ${bz}`);
         };
-        clear(1224, -930, 1320, -690);
+        clear(1136, -930, 1232, -706);
         clear(bay.x1 + 16, BAY_FOOT_Z, bay.x1 + 112, -600);
-        clear(1224, -950, bay.x1 + 112, -854);
+        clear(1136, -950, bay.x1 + 112, -854);
         for (const z of [-844, -708]) {
-          assert.ok(world.hullOverlaps(sign * 1178, 0, sign * z, 72));
-          assert.ok(world.hullOverlaps(sign * 1358, 0, sign * z, 72));
+          assert.ok(world.hullOverlaps(sign * 1060, 0, sign * z, 72));
+          assert.ok(world.hullOverlaps(sign * 1308, 0, sign * z, 72));
         }
       }
+    });
+
+    it(`${id} rooms are roomy and balanced about their doors`, () => {
+      const east = offices.filter((box) => box.min.x > 0);
+      const left = Math.min(...east.map((box) => box.min.x));
+      const right = Math.max(...east.map((box) => box.max.x));
+      assert.ok(right - left >= 440, 'at least 440 units across');
+      const centre = (left + right) / 2;
+      // Furniture stands on both sides of the walkway, and neither wing holds more than a third more floor area than the other.
+      const wings = [0, 0];
+      for (const box of east) {
+        if (box.max.y > 60 || box.max.x - box.min.x > 200) continue;
+        const area = (box.max.x - box.min.x) * (box.max.z - box.min.z);
+        wings[(box.min.x + box.max.x) / 2 < centre ? 0 : 1] += area;
+      }
+      assert.ok(wings[0] > 0 && wings[1] > 0);
+      assert.ok(Math.max(...wings) / Math.min(...wings) <= 1.35, JSON.stringify(wings));
+      const lamps = map.boxes.filter((box) => box.mat === 'lamp' && box.min.x >= left && box.max.x <= right && box.min.z > -848 && box.max.z < -704);
+      assert.deepEqual(lamps.map((box) => (box.min.x + box.max.x) / 2).sort((a, b) => a - b), [centre - 132, centre, centre + 132]);
     });
 
     it(`${id} has two low solid ping-pong tops, with look-only nets`, () => {
@@ -63,9 +82,9 @@ describe('Shopping offices', () => {
       assert.equal(tops.length, 2);
       for (const top of tops) {
         assert.ok(top.solid && top.max.y >= 30 && top.max.y <= 34);
-        assert.equal(top.max.x - top.min.x, 68);
-        assert.equal(top.max.z - top.min.z, 120);
-        const net = map.boxes.find((box) => box.tint === 0x383e47 && box.min.y === top.max.y && box.min.x === top.min.x);
+        assert.equal(top.max.x - top.min.x, 120);
+        assert.equal(top.max.z - top.min.z, 68);
+        const net = map.boxes.find((box) => box.tint === 0x383e47 && box.min.y === top.max.y && box.min.z === top.min.z);
         assert.ok(net && !net.solid);
       }
     });

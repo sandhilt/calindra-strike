@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-03
+
+- The Shopping meeting rooms are bigger and even: 448 × 144 units (were 272 × 144) with the walkway doors on the centre line, so the room is two equal wings. One wing keeps table tennis and gains a score board and an ad screen, the other has a longer meeting table with three computers, two laptops and the projector. A lamp bar hangs over each wing and the walkway. The east wall stays at x 1408 (the bay lane), so the room grows to the west. `shared/src/maps/shopping-offices.ts`; the doorway test coordinates moved with it, and the Shopping benchmark tour now turns back along the aisle in front of the room (`client/src/benchmark/tours.ts`) instead of walking through where its west wall stands.
+
 ### 2026-12-02
 
 - The free-fall panel moves to the right edge while the buy menu is open, so it no longer sits on top of the menu (`.buying .drop-hud` in `client/src/styles.css`, class set by `ClientGame.updateHud`). Style only.

@@ -14,6 +14,7 @@ import { h } from '../ui/dom.ts';
 import { fullscreenButtonLabel, toggleFullscreen } from '../ui/fullscreen.ts';
 import { stepBlend } from '../game/render/movement-pose.ts';
 import { ADS_BLEND_SECONDS } from '../game/render/ads-view.ts';
+import { SHIELD_VIEWER_SIDEARM } from '../game/shield-view.ts';
 import { stepRap } from '../game/render/jam-anim.ts';
 import { DEFAULT_VIEWER_WEAPON, autoFireShots, previewAim, previewMovementSpeed, reloadTotal, scrubTo, startReload, stepReload, type ReloadScrub, scenarioStartOf, type ViewerRequest } from './weapon-debug.ts';
 import { createPerfHud } from './perf-hud.ts';
@@ -105,7 +106,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   const select = (id: WeaponId) => {
     shotFx.clear();
     weapon = id;
-    view.setWeapon(id, skin);
+    view.setWeapon(id, skin, SHIELD_VIEWER_SIDEARM);
     placement = copyOf(placementFor(id));
     place();
     shells = weaponDef(id).mag;
@@ -128,7 +129,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
       weaponPicker('arma', WEAPONS, weapon, select),
       choiceRow<WeaponSkin>('pintura', [{ v: 'standard', label: 'padrão' }, { v: 'carrapeta', label: 'carrapeta' }], () => skin, (v) => {
         skin = v;
-        view.setWeapon(weapon, skin);
+        view.setWeapon(weapon, skin, SHIELD_VIEWER_SIDEARM);
         place();
       }, nothing, 'só a Azeitadora muda'),
       choiceRow('gráficos', QUALITY_OPTIONS, () => quality, (v) => {
@@ -144,7 +145,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
           environment = nextEnvironment;
         }
         view.setQuality(v);
-        view.setWeapon(weapon, skin);
+        view.setWeapon(weapon, skin, SHIELD_VIEWER_SIDEARM);
         place();
       }, nothing, 'a correia da metralhadora muda por modo'),
       rangeRow('campo de visão', { min: 40, max: 110, step: 1 }, () => view.camera.fov, (v) => {

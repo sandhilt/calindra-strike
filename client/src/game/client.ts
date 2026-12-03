@@ -129,6 +129,7 @@ import { AirdropView } from './render/airdrop.ts';
 import { LootView } from './render/loot.ts';
 import { lootHint } from './loot-hint.ts';
 import { jamNotice } from './jam-notice.ts';
+import { SHIELD_SPARK_HEIGHT_UNITS, blockCue, shieldSpark } from './shield-view.ts';
 import { sinceRap } from './render/jam-anim.ts';
 import { SuppliesView } from './render/supply.ts';
 import { Avatar, FESTIVE_SOLDIER_LOOK } from './render/avatar.ts';
@@ -1119,7 +1120,7 @@ export class ClientGame {
         this.input.yaw = Math.atan2(this.me.x, this.me.z);
         this.input.pitch = -0.55;
         this.hud.setDeath(null);
-        this.view.setWeapon(this.me.weapon, this.skinOf(this.myId));
+        this.view.setWeapon(this.me.weapon, this.skinOf(this.myId), this.me.secondary);
       } else {
         const ox = this.me.x;
         const oy = this.me.y;
@@ -1323,7 +1324,7 @@ export class ClientGame {
         if (e.id === this.myId) {
           this.sfx.loot();
           this.hud.announce(`${def.name.toLowerCase()} na mão`, def.zoomFov.length ? 'botão direito: mira 40° → 10° · fique parado pra acertar' : def.ads ? 'botão direito: mirar · arma lendária + armadura completa' : 'arma lendária + armadura completa');
-          this.view.setWeapon(e.w as WeaponId, this.skinOf(this.myId));
+          this.view.setWeapon(e.w as WeaponId, this.skinOf(this.myId), this.me.secondary);
         } else {
           this.hud.info(`${this.nameOf(e.id).name} pegou ${def.name}`);
         }
@@ -1335,6 +1336,16 @@ export class ClientGame {
         const at = e.id !== this.myId && r?.visible ? { x: r.avatar.root.position.x, y: r.avatar.root.position.y + 40, z: r.avatar.root.position.z } : null;
         if (e.on === 1) this.sfx.jam(at);
         else this.sfx.jamClear(at);
+        break;
+      }
+      case 'block': {
+        // A round stopped by the shield of player `id`. The holder hears the clang plain; the shooter and everyone else hear it at the holder.
+        const cue = blockCue(this.myId, e.id);
+        const holder = cue === 'seen' ? this.bodyFeet(e.id) : null;
+        this.sfx.block(holder && { x: holder.x, y: holder.y + SHIELD_SPARK_HEIGHT_UNITS, z: holder.z });
+        const shooter = holder && this.bodyFeet(e.by);
+        const spark = holder && shooter ? shieldSpark(holder, shooter) : null;
+        if (spark) this.effects.sparkOff(new THREE.Vector3(...spark.point), new THREE.Vector3(...spark.normal), 'metal');
         break;
       }
       case 'take':
@@ -1452,6 +1463,15 @@ export class ClientGame {
     this.hud.clearCarrapetaBanner();
     this.hud.setCarrapetaStatus(null);
     this.hud.setCarrapetaAura(false, false);
+  }
+
+  /** Where a player's feet stand: the predicted self, or the remote avatar while it is drawn. Null for anyone else. */
+  private bodyFeet(id: number): { x: number; y: number; z: number } | null {
+    if (id === this.myId) return { x: this.me.x, y: this.me.y, z: this.me.z };
+    const r = this.remotes.get(id);
+    if (!r?.visible) return null;
+    const p = r.avatar.root.position;
+    return { x: p.x, y: p.y, z: p.z };
   }
 
   private skinOf(id: number, flags = 0): WeaponSkin {
@@ -2062,7 +2082,7 @@ export class ClientGame {
     } else if (wade === 'thud') this.sfx.land(heavy);
     if (skydiveEnded) this.hud.announce('pousou!', 'proteção de spawn por 1,5 s', true);
     if (before.weapon !== s.weapon) {
-      this.view.setWeapon(s.weapon, this.skinOf(this.myId));
+      this.view.setWeapon(s.weapon, this.skinOf(this.myId), s.secondary);
       this.sfx.deploy();
     }
     this.localReloadSounds(before.weapon);
@@ -2377,7 +2397,7 @@ export class ClientGame {
     const showView = this.watching() ? this.cameraMode === 'first' && this.updateFollowedView(dt) : this.alive && !gunHidden(def, this.aimView, this.me.dropping);
     if (!this.watching()) {
       // The server also hands out weapons outside the player's own commands (the Azeitadora on a Carrapeta pickup, and taking it away), which prediction never sees.
-      this.view.setWeapon(this.me.weapon, this.skinOf(this.myId));
+      this.view.setWeapon(this.me.weapon, this.skinOf(this.myId), this.me.secondary);
       this.view.update({
         dt,
         speed: Math.hypot(this.me.vx, this.me.vz),
@@ -2825,7 +2845,8 @@ export class ClientGame {
       { key: this.controlLabels.melee, label: weaponDef(WEAPON.HAMMER).tag, active: s.weapon === WEAPON.HAMMER },
     ];
     const { mag, reserve, capacity } = weaponAmmo(s, def, this.match.phase === 'warmup');
-    hud.setWeapon(def.name, def.tag, mag, reserve, def.airdrop !== undefined, weaponSlot(def) === 3, slots, capacity);
+    // The hammer and the shield have no rounds: the ammo box reads as unlimited for both.
+    hud.setWeapon(def.name, def.tag, mag, reserve, def.airdrop !== undefined, weaponSlot(def) === 3 || def.shield !== undefined, slots, capacity);
     hud.setReload(s.reload > 0 ? this.localReload.progress(s.tick) : -1);
     hud.setScope(overlay);
     hud.setProtect(s.protect > 0 || s.dropping);

@@ -238,9 +238,14 @@ export class Effects {
     }
     const n = normal ?? new THREE.Vector3(0, 1, 0);
     this.gun.dust(pos, n);
+    this.sparkOff(pos, n, surface);
+  }
+
+  /** Sparks off a hard surface, with no decal or dust: what a round stopped by a shield leaves. */
+  sparkOff(pos: THREE.Vector3, normal: THREE.Vector3, surface: Surface): void {
     const plan = sparkPlan(surface, this.sparkle);
-    for (let i = 0; i < plan.sparks; i++) this.addSpark(pos, n, plan.color, 120 + Math.random() * 220, 0.18 + Math.random() * 0.2, plan.fades);
-    for (let i = 0; i < plan.glints; i++) this.addSpark(pos, n, '#fff1a8', GLINT_SPEED_UNITS * (0.5 + Math.random()), GLINT_LIFE_SECONDS * (0.7 + Math.random() * 0.6), true);
+    for (let i = 0; i < plan.sparks; i++) this.addSpark(pos, normal, plan.color, 120 + Math.random() * 220, 0.18 + Math.random() * 0.2, plan.fades);
+    for (let i = 0; i < plan.glints; i++) this.addSpark(pos, normal, '#fff1a8', GLINT_SPEED_UNITS * (0.5 + Math.random()), GLINT_LIFE_SECONDS * (0.7 + Math.random() * 0.6), true);
   }
 
   private addSpark(pos: THREE.Vector3, normal: THREE.Vector3, color: string, speed: number, life: number, fades: boolean): void {

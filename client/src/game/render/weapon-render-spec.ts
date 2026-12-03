@@ -89,6 +89,8 @@ export type RenderFamily = RenderSpec['family'];
 const HAMMER: GunPlacement = { position: [7.5, -5.5, -19.5], rotation: [0.12, -0.3, 0.25], scale: 0.5 };
 const PISTOL: GunPlacement = { position: [5.2, -5.6, -15], rotation: [0, 0.05, 0], scale: 0.62 };
 const MGL: GunPlacement = { position: [6.5, -7.6, -15.5], rotation: [0, 0.06, 0], scale: 0.62 };
+/** The shield is held out to the left, so the sidearm in the right hand has the right half of the view. Tuning values. */
+const SHIELD: GunPlacement = { position: [-6.5, -4.5, -14], rotation: [0, 0.2, 0], scale: 0.62 };
 export const LONG_GUN: GunPlacement = { position: [6, -6.4, -13], rotation: [0, 0.045, 0], scale: 0.62 };
 
 const AWP_MAG_ROCK_RAD = 0.5;
@@ -99,6 +101,10 @@ const EXCHANGE = {
   rifle: { freeFall: false, liftsBolt: false, clearAt: 0.69, approach: 0.46, rockRad: 0.55, settle: [0.52, 1], seat: [-0.02, 0.15] },
   sniper: { freeFall: false, liftsBolt: true, clearAt: 0.69, approach: 0.46, rockRad: AWP_MAG_ROCK_RAD, settle: [0, 0.5], seat: [-0.15, 0.25] },
 } satisfies Record<string, MagazineExchange>;
+
+/** The shield's grip (the back hub, where the left hand closes) and its top edge, in model units. */
+const SHIELD_GRIP: Point = [0, 0, 2.6];
+const SHIELD_TOP_UNITS = 14.7;
 
 const THUMP_MAX = 1.8;
 const THUMP_FALL_PER_S = 7;
@@ -229,6 +235,20 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     reload: 'special',
     placement: MGL,
     kick: jolt(1.8),
+  },
+  [WEAPON.SHIELD]: {
+    family: 'special',
+    // It never fires, so the muzzle, tracer and kick are placeholders: the front face and a single round.
+    muzzle: [0, 0, -3],
+    sightTop: SHIELD_TOP_UNITS,
+    casing: null,
+    smoke: null,
+    voice: null,
+    tracer: SINGLE_ROUND,
+    reload: 'standard',
+    placement: SHIELD,
+    kick: jolt(0),
+    supportGrip: SHIELD_GRIP,
   },
   [WEAPON.PISTOL]: RENDER_PISTOL,
   [WEAPON.RIFLE]: {

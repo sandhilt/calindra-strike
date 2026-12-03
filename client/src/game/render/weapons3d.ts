@@ -1,4 +1,4 @@
-import { type GameMode, type WeaponId } from '@calindra-strike/shared';
+import { WEAPON, type GameMode, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { isTracer, linkPlacement, reachedPath } from './belt-anim.ts';
 import { pistolPlacement } from './dual-pistols.ts';
@@ -30,6 +30,8 @@ const mats = {
   toyRed: new THREE.MeshStandardMaterial({ color: '#e0261b', roughness: 0.35 }),
   toyYellow: new THREE.MeshStandardMaterial({ color: '#ffd21f', roughness: 0.35 }),
   pipOff: new THREE.MeshStandardMaterial({ color: '#17191c', roughness: 0.6 }),
+  // The shield's viewport: a pale, slightly see-through pane.
+  shieldGlass: new THREE.MeshStandardMaterial({ color: '#8fb8c4', roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.6 }),
 };
 
 /** `carrapeta` is the gilded finish; `toy` is everyone else in a Carrapeta Dourada match, whose only change is the toy hammer. */
@@ -38,6 +40,29 @@ export type WeaponSkin = 'standard' | 'carrapeta' | 'toy';
 export function weaponSkin(mode: GameMode, holdsCarrapeta: boolean, gold = false): WeaponSkin {
   if (mode !== 'carrapeta') return gold ? 'carrapeta' : 'standard';
   return holdsCarrapeta ? 'carrapeta' : 'toy';
+}
+
+/** The shield's finish. Standard and the toy skin share one; the gilded finish turns the rim and the grip gold and walnut. */
+const SHIELD_SKINS: Record<WeaponSkin, { rim: THREE.MeshStandardMaterial; grip: THREE.MeshStandardMaterial; trim: THREE.MeshStandardMaterial }> = {
+  standard: { rim: mats.gun2, grip: mats.poly, trim: mats.lime },
+  toy: { rim: mats.gun2, grip: mats.poly, trim: mats.lime },
+  carrapeta: { rim: mats.goldDark, grip: mats.walnut, trim: mats.gold },
+};
+
+/**
+ * The tactical shield, one connected slab a gun long: the grip hub at the origin on its back, two grip bars across the back, a steel rim
+ * round the front and a glass slit through the middle. Every part overlaps the body, so the piece stays whole.
+ */
+function buildShield(g: THREE.Group, skin: WeaponSkin): void {
+  const finish = SHIELD_SKINS[skin];
+  bx(g, 17, 28, 2.6, mats.gun, 0, 0, -0.6);
+  bx(g, 17.6, 1.2, 3, finish.rim, 0, 14.1, -1.1);
+  bx(g, 17.6, 1.2, 3, finish.rim, 0, -14.1, -1.1);
+  for (const x of [-8.5, 8.5]) bx(g, 1.2, 28, 3, finish.rim, x, 0, -1.1);
+  bx(g, 9, 1.2, 2.8, mats.shieldGlass, 0, 5, -0.6);
+  for (const x of [-6.5, 6.5]) for (const y of [-9, 9]) bx(g, 1, 1, 0.6, finish.trim, x, y, 0.9);
+  bx(g, 3, 5.6, 2.4, finish.grip, 0, 0, 1.6);
+  for (const y of [-2.2, 2.2]) bx(g, 7, 0.9, 1.4, finish.grip, 0, y, 3);
 }
 
 /** The gilded finish remaps the gun materials: dark metal turns to gold, polymer to walnut, the lime accents to bright gold. */
@@ -640,7 +665,8 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
   };
   switch (spec.family) {
     case 'special':
-      buildSpecial(g, rig, skin);
+      if (id === WEAPON.SHIELD) buildShield(g, skin);
+      else buildSpecial(g, rig, skin);
       break;
     case 'pistol':
       buildPistol(g, rig, spec.geometry);

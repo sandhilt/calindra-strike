@@ -795,15 +795,15 @@ export class Hud {
     });
   }
 
-  setWeapon(name: string, tag: string, mag: number, reserve: number | '∞', legendary: boolean, melee: boolean, slots: { key: string; label: string; active: boolean }[], capacity: number | null = null): void {
+  setWeapon(name: string, tag: string, mag: number, reserve: number | '∞', legendary: boolean, noAmmo: boolean, slots: { key: string; label: string; active: boolean }[], capacity: number | null = null): void {
     this.set('weapon', JSON.stringify([name, mag, reserve, slots, capacity]), () => {
       this.wName.textContent = name;
       this.wTag.textContent = legendary ? 'LENDÁRIA' : tag;
       this.wBox.classList.toggle('legendary', legendary);
-      if (melee) this.ammoCount.replaceChildren('∞');
+      if (noAmmo) this.ammoCount.replaceChildren('∞');
       else this.ammoCount.replaceChildren(String(mag), h('small', { text: ` / ${reserve}` }));
       if (capacity !== null) this.ammoCount.append(h('small', { class: 'ammo-capacity', text: `pente máx. ${capacity}` }));
-      this.ammoCount.classList.toggle('empty', !melee && mag === 0);
+      this.ammoCount.classList.toggle('empty', !noAmmo && mag === 0);
       this.slotsEl.replaceChildren(...slots.map((s) => h('div', { class: `slot glass${s.active ? ' active' : ''}`, text: `${s.key} ${s.label}` })));
     });
   }

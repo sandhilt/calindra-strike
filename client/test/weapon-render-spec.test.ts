@@ -77,6 +77,14 @@ test('every weapon supplies render tuning and the parts required by its family',
       assert.equal(spec.voice, null);
       continue;
     }
+    if (def.shield !== undefined) {
+      // The shield never fires or reloads, so it has no shot sound, no casing and no smoke.
+      assert.equal(def.reloadTiming, null);
+      assert.equal(spec.voice, null);
+      assert.equal(spec.casing, null);
+      assert.equal(spec.smoke, null);
+      continue;
+    }
     assert.ok(spec.voice && spec.voice.gain > 0);
     assert.ok(def.reloadTiming && reloadTotalTicks(def.reloadTiming, def.mag) > 0);
     if (family === 'special') {

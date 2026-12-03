@@ -8,6 +8,7 @@ import { disposeMeshes } from './dispose-meshes.ts';
 import { firingPistol, type PistolHand } from './dual-pistols.ts';
 import { buildWeapon, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
 import { festiveGeometry, festiveKitFor } from './festive-kits.ts';
+import { avatarHand } from '../shield-view.ts';
 
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 
@@ -76,6 +77,8 @@ export const COLLEAGUE_LOOK: AvatarLook = { armed: false, trim: '#dcdcd6', pants
 export const FESTIVE_SOLDIER_LOOK: AvatarLook = { ...SOLDIER_LOOK, festive: true };
 /** The colleague at Christmas, dressed the same way. */
 export const FESTIVE_COLLEAGUE_LOOK: AvatarLook = { ...COLLEAGUE_LOOK, festive: true };
+/** Where a remote shield sits across the body: on the left arm, the fist is at the centre of the chest. Model units, tuning. */
+const SHIELD_HOLD_X_UNITS = -5;
 /** Unarmed arms hang by the sides instead of pointing a gun forward (radians around the shoulders). */
 const HANGING_ARMS_RAD = -1.35;
 
@@ -256,6 +259,16 @@ export class Avatar {
     this.weaponSkin = skin;
     const { group: g, family } = this.weapon;
     const melee = family === 'melee';
+    if (avatarHand(id) === 'left') {
+      // The shield is held by the left hand, its grip at the fist, standing upright in front of the body.
+      this.supportArm.visible = true;
+      this.supportArm.rotation.x = 0;
+      this.supportArm.position.x = 0;
+      g.position.copy(this.supportFist.position);
+      g.position.x = SHIELD_HOLD_X_UNITS;
+      this.supportArm.add(g);
+      return;
+    }
     this.supportArm.rotation.x = melee ? -0.9 : 0;
     this.supportArm.position.x = melee ? -4 : this.weapon.pistols ? DUAL_SUPPORT_ARM_OFFSET_UNITS : 0;
     if (melee) {

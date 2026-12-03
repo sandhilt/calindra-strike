@@ -20,6 +20,7 @@ shot azt-carrapeta 'weapon=azt&skin=carrapeta'
 shot azt-reload 'weapon=azt&reload=0.4'
 shot corvos 'weapon=corvos'
 shot corvos-reload 'weapon=corvos&reload=0.4'
+shot escudo 'weapon=escudo'
 ```
 
 Capture each weapon, skin and pose the change touches. For Corvos, check that both pistols are visible at rest and inspect both guns during reload. Use the fire control to check the alternating animation. Use Skuld G18 or Freyr F2 to check the staggered burst effects.

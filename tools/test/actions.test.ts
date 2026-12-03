@@ -593,3 +593,10 @@ test('duration fire gives burst guns fresh presses and spends multiple bursts', 
   assert.equal(shots, 2);
   assert.equal(state.mag[WEAPON.FREYR], startMag - 6);
 });
+
+test('a held scope level is clamped to the new scope top level and kept on a gun with no scope', () => {
+  assert.equal(actions.scopeRequestOn(2, WEAPON.VIDAR), 1);
+  assert.equal(actions.scopeRequestOn(2, WEAPON.ULLR), 2);
+  assert.equal(actions.scopeRequestOn(1, WEAPON.PISTOL), 1);
+  assert.equal(actions.scopeRequestOn(null, WEAPON.ULLR), null);
+});

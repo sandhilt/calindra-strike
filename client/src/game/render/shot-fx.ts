@@ -1,5 +1,18 @@
 import type { WeaponDef } from '@calindra-strike/shared';
+import type { Vector3 } from 'three';
 import { BURST_ROUND_GAP_MS } from './fx-tuning.ts';
+
+/**
+ * The muzzle of the gun a remote player fired, when that gun is still in their hand. A burst round can play after
+ * the remote has switched, so otherwise `out`, already the shot's own origin, is the one to use.
+ */
+export function remoteShotOrigin(
+  out: Vector3,
+  weapon: number,
+  avatar: { muzzleWorld(out: Vector3): Vector3; equippedWeapon: number } | undefined,
+): Vector3 {
+  return avatar?.equippedWeapon === weapon ? avatar.muzzleWorld(out) : out;
+}
 
 export class ShotFx {
   private pending: { at: number; play: () => void }[] = [];

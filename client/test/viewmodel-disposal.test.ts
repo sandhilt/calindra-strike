@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { ViewModel, type ViewPose } from '../src/game/render/viewmodel.ts';
 import { Avatar } from '../src/game/render/avatar.ts';
 import { DUAL_RELOAD_LAG_TICKS } from '../src/game/render/dual-pistols.ts';
-import { buildWeapon } from '../src/game/render/weapons3d.ts';
+import { buildWeapon, SHARED_WEAPON_RESOURCES } from '../src/game/render/weapons3d.ts';
 
 type Resource = THREE.BufferGeometry | THREE.Material | THREE.Texture;
 
@@ -240,4 +240,59 @@ test('the avatar holds Corvos on separate arms and alternates world muzzle posit
   avatar.setWeapon(WEAPON.PISTOL);
   assert.equal(pistols[1].group.parent, null);
   assert.equal(avatar.kick(WEAPON.PISTOL), undefined);
+});
+
+test('avatar swaps and teardown dispose owned weapon geometry once and preserve shared geometry', (t) => {
+  stubCanvas(t);
+  const avatar = new Avatar('Berserker', '#ffffff');
+  const events = new Map<Resource, number>();
+  const equipBerserker = () => {
+    avatar.setWeapon(WEAPON.BERSERKER);
+    const weapon = avatar['weapon'];
+    assert.ok(weapon);
+    const geometry = [...resources(weapon.group)].filter((resource) => resource instanceof THREE.BufferGeometry);
+    for (const resource of geometry) {
+      if (events.has(resource)) continue;
+      events.set(resource, 0);
+      resource.addEventListener('dispose', () => events.set(resource, (events.get(resource) ?? 0) + 1));
+    }
+    assert.ok(geometry.some((resource) => !SHARED_WEAPON_RESOURCES.has(resource)));
+    return geometry;
+  };
+  const assertDisposed = (geometry: Resource[]) => {
+    for (const resource of geometry) {
+      assert.equal(events.get(resource), SHARED_WEAPON_RESOURCES.has(resource) ? 0 : 1);
+    }
+  };
+
+  const outgoing = equipBerserker();
+  avatar.setWeapon(WEAPON.PISTOL);
+  assertDisposed(outgoing);
+  const final = equipBerserker();
+  avatar.dispose();
+  assertDisposed(final);
+  assertDisposed(outgoing);
+});
+
+test('a corpse keeps the weapon geometry it shares with the avatar until its one release', (t) => {
+  stubCanvas(t);
+  const avatar = new Avatar('Berserker', '#ffffff');
+  avatar.setWeapon(WEAPON.BERSERKER);
+  const weapon = avatar['weapon'];
+  assert.ok(weapon);
+  const owned = [...resources(weapon.group)].filter(
+    (resource): resource is THREE.BufferGeometry => resource instanceof THREE.BufferGeometry && !SHARED_WEAPON_RESOURCES.has(resource),
+  );
+  assert.ok(owned.length > 0);
+  const events = new Map<THREE.BufferGeometry, number>();
+  for (const geometry of owned) {
+    events.set(geometry, 0);
+    geometry.addEventListener('dispose', () => events.set(geometry, (events.get(geometry) ?? 0) + 1));
+  }
+  const corpse = avatar.corpse();
+  avatar.setWeapon(WEAPON.PISTOL);
+  for (const geometry of owned) assert.equal(events.get(geometry), 0);
+  corpse.releaseWeapon();
+  corpse.releaseWeapon();
+  for (const geometry of owned) assert.equal(events.get(geometry), 1);
 });

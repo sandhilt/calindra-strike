@@ -102,6 +102,12 @@ const DUAL_SUPPORT_ARM_OFFSET_UNITS = -5;
 /** Radians the held weapon lifts toward the eye at full aim. */
 const AIM_LIFT_RAD = 0.32;
 
+/** A detached death copy, and the release of the weapon geometry it still shares with its avatar. */
+export interface AvatarCorpse {
+  obj: THREE.Object3D;
+  releaseWeapon(): void;
+}
+
 /** Stylized soldier sized to the hitboxes: legs 0-32, torso 32-58, head 58-72. */
 export class Avatar {
   readonly root = new THREE.Group();
@@ -121,6 +127,7 @@ export class Avatar {
   private readonly canopy = new THREE.Group();
   private readonly tag: THREE.Sprite;
   private weapon: WeaponModel | null = null;
+  private readonly corpseWeaponRefs = new Map<WeaponModel, number>();
   private weaponId: WeaponId | -1 = -1;
   private weaponSkin: WeaponSkin = 'standard';
   private phase = 0;
@@ -265,6 +272,10 @@ export class Avatar {
     this.wrist.add(g);
   }
 
+  get equippedWeapon(): WeaponId | -1 {
+    return this.weaponId;
+  }
+
   muzzleWorld(out: THREE.Vector3): THREE.Vector3 {
     if (!this.weapon) return this.root.getWorldPosition(out);
     return (this.weapon.pistols?.[this.lastPistol].rig ?? this.weapon.rig).muzzle.getWorldPosition(out);
@@ -352,29 +363,50 @@ export class Avatar {
   }
 
   /** Detached falling copy for death animations. */
-  corpse(): THREE.Object3D {
+  corpse(): AvatarCorpse {
     const c = this.root.clone();
     c.traverse((o) => {
       if ((o as THREE.Sprite).isSprite) o.visible = false;
     });
     const canopy = c.children.find((ch) => ch.children.some((k) => (k as THREE.LineSegments).isLineSegments));
     if (canopy) canopy.visible = false;
-    return c;
+    // Three.js clones the meshes but shares their resources.
+    const weapon = this.weapon;
+    if (weapon) this.corpseWeaponRefs.set(weapon, (this.corpseWeaponRefs.get(weapon) ?? 0) + 1);
+    let released = false;
+    return {
+      obj: c,
+      releaseWeapon: () => {
+        // A second release would drop another corpse's reference to the same weapon.
+        if (!weapon || released) return;
+        released = true;
+        const refs = this.corpseWeaponRefs.get(weapon) ?? 0;
+        if (refs > 1) {
+          this.corpseWeaponRefs.set(weapon, refs - 1);
+        } else {
+          this.corpseWeaponRefs.delete(weapon);
+          if (weapon !== this.weapon) this.disposeWeapon(weapon);
+        }
+      },
+    };
+  }
+
+  private disposeWeapon(weapon: WeaponModel): void {
+    disposeMeshes([weapon.group, weapon.pistols?.[1].group ?? null], SHARED_WEAPON_RESOURCES);
   }
 
   private releaseWeapon(): void {
     const weapon = this.weapon;
     if (!weapon) return;
     weapon.group.removeFromParent();
-    const left = weapon.pistols?.[1].group;
-    if (left) {
-      left.removeFromParent();
-      disposeMeshes([weapon.group, left], SHARED_WEAPON_RESOURCES);
-    }
+    weapon.pistols?.[1].group.removeFromParent();
+    this.weapon = null;
+    this.weaponId = -1;
+    if (!this.corpseWeaponRefs.has(weapon)) this.disposeWeapon(weapon);
   }
 
   dispose(): void {
-    if (this.weapon?.pistols) this.releaseWeapon();
+    this.releaseWeapon();
     for (const m of this.materials) {
       m.map?.dispose();
       m.dispose();

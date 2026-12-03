@@ -20,6 +20,17 @@ export function weaponSlots(self: PlayerState): {
   };
 }
 
+/**
+ * The scope request a held level keeps when the gun in hand changes. A scope takes it only up to its top level,
+ * so a level the new gun cannot reach is clamped instead of pressed again and again. A gun with no scope keeps it,
+ * so a sniper's manual level survives a swap to a pistol and back.
+ */
+export function scopeRequestOn(zoom: number | null, weapon: WeaponId): number | null {
+  if (zoom === null) return null;
+  const levels = weaponDef(weapon).zoomFov.length;
+  return levels === 0 ? zoom : Math.min(zoom, levels);
+}
+
 const LEAN_BUTTON = { left: BTN.LEAN_LEFT, right: BTN.LEAN_RIGHT, off: 0 } as const;
 export type LeanSide = keyof typeof LEAN_BUTTON;
 export const LEAN_SIDES: readonly LeanSide[] = Object.keys(LEAN_BUTTON) as LeanSide[];

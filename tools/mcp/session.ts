@@ -35,7 +35,7 @@ import {
   isEliminationMode,
 } from '../../shared/src/index.ts';
 import { NavGrid } from '../../server/src/nav.ts';
-import { ActionOverlay, weaponSlots, WEAPON_SLOT_REQUEST, type ActionEcho, type LeanSide, type WeaponSlot } from './actions.ts';
+import { ActionOverlay, scopeRequestOn, weaponSlots, WEAPON_SLOT_REQUEST, type ActionEcho, type LeanSide, type WeaponSlot } from './actions.ts';
 import { Pilot, type Intent } from './pilot.ts';
 import { silent, type Log } from './log.ts';
 import { welcome, decodeSnapshot, renderView, bombProp, lunchColleagues, type ViewSound, type WorldView } from './view.ts';
@@ -221,7 +221,10 @@ export class GameSession {
       const wasDropping = v.self?.dropping ?? false;
       const before = v.self && v.self.health > 0 ? { weapon: v.self.weapon, mag: v.self.mag[v.self.weapon] } : null;
       const raw = decodeSnapshot(v, m);
-      if (v.self?.weapon !== previousWeapon) this.actions.adsZoom = null;
+      if (v.self?.weapon !== previousWeapon) {
+        this.actions.adsZoom = null;
+        if (v.self) this.actions.zoom = scopeRequestOn(this.actions.zoom, v.self.weapon);
+      }
       v.sounds.push(...this.ownShotSounds(v, before));
       this.state.world.setProp(bombProp(v));
       this.actions.ack = m.ack;

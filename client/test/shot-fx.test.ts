@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WEAPON, weaponDef } from '@calindra-strike/shared';
 import { BURST_ROUND_GAP_MS, SUPPRESSED_TRACER, TRACER } from '../src/game/render/fx-tuning.ts';
-import { ShotFx } from '../src/game/render/shot-fx.ts';
+import { Vector3 } from 'three';
+import { remoteShotOrigin, ShotFx } from '../src/game/render/shot-fx.ts';
 import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
 
 test('burst presentation emits one round immediately and the rest at fixed offsets', () => {
@@ -46,4 +47,22 @@ test('suppressed render specs keep casings but reduce flash, smoke, tracer and v
     assert.ok((spec.flashSize ?? 14) < (normal.flashSize ?? 14));
     assert.ok(spec.voice && normal.voice && spec.voice.gain < normal.voice.gain);
   }
+});
+
+test('the last Freyr burst round uses the shot origin after the remote equips a pistol', () => {
+  const fx = new ShotFx();
+  const weapon: number = WEAPON.FREYR;
+  const avatar: { equippedWeapon: number; muzzleWorld(out: Vector3): Vector3 } = {
+    equippedWeapon: weapon,
+    muzzleWorld: (out: Vector3) => out.set(4, 5, 6),
+  };
+  const out = new Vector3();
+  const origins: number[][] = [];
+  const round = () => origins.push(remoteShotOrigin(out.set(1, 2, 3), weapon, avatar).toArray());
+  fx.play(weaponDef(weapon), 9, 0, round);
+  fx.update(BURST_ROUND_GAP_MS);
+  avatar.equippedWeapon = WEAPON.PISTOL;
+  fx.update(BURST_ROUND_GAP_MS * 2);
+  assert.deepEqual(origins, [[4, 5, 6], [4, 5, 6], [1, 2, 3]]);
+  assert.deepEqual(remoteShotOrigin(out.set(1, 2, 3), weapon, undefined).toArray(), [1, 2, 3]);
 });

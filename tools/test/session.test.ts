@@ -5,7 +5,7 @@ import { createTools } from '../mcp/tools.ts';
 import type { Log } from '../mcp/log.ts';
 import { toolDefinitions } from '../mcp/tools.ts';
 import { BUY_AGENT_WEAPONS } from '../mcp/view.ts';
-import { LOOT_USE_WINDOW_MS, effectiveBalance, quoteFactor, PRIMARY_CHOICES, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
+import { LOOT_USE_WINDOW_MS, effectiveBalance, quoteFactor, PRIMARY_CHOICES, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, applyCmd, giveWeapon, NO_JAMS, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
 class Socket implements SocketLike {
   readyState = 1;
   sent: string[] = [];
@@ -311,6 +311,42 @@ test('zoom scopes the AWP with one ATTACK2 and rejects weapons without a scope o
   assert.equal(res.isError, true);
   assert.match(JSON.stringify(res), /Weapon has no scope/);
   hammer.session.close();
+});
+
+test('a server weapon swap clamps the Scout scope request to the AUG, which has one level, and does not cycle', async (t) => {
+  const { session, socket } = await playing(WEAPON.ULLR);
+  t.after(() => session.close());
+  const overlay = session['actions'];
+  const world = new CollisionWorld(getMap(0));
+  const self = createPlayerState();
+  giveWeapon(self, WEAPON.ULLR);
+  self.deploy = 0;
+
+  let seq = 0;
+  const snapshot = () => socket.message({
+    t: 'snap', time: 200 + seq * TICK_MS, ack: seq, me: packState(self), ps: [], ad: [],
+  });
+  const step = () => {
+    const input = { seq: ++seq, buttons: 0, yaw: 0, pitch: 0, weapon: 0, interp: 0 };
+    applyCmd(world, self, overlay.apply(input, self), 1, NO_JAMS);
+    if (seq % 2 === 0) snapshot();
+  };
+
+  snapshot();
+  session.setZoom(2);
+  for (let i = 0; i < 4; i++) step();
+  assert.equal(self.zoom, 2);
+
+  giveWeapon(self, WEAPON.VIDAR);
+  self.deploy = 0;
+  snapshot();
+  const levels: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    step();
+    levels.push(self.zoom);
+  }
+  assert.deepEqual(levels, [1, 1, 1, 1]);
+  assert.equal(JSON.parse(JSON.stringify(session.getState())).you.actions.zoom, 1);
 });
 
 test('crouch, walk and zoom reset when the player dies, even if no tick ran in between', async () => {

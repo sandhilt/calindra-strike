@@ -135,7 +135,7 @@ import { Avatar, FESTIVE_SOLDIER_LOOK } from './render/avatar.ts';
 import type { GroundAt } from './render/debris-sim.ts';
 import { Wader } from './wading.ts';
 import { Effects } from './render/effects.ts';
-import { ShotFx } from './render/shot-fx.ts';
+import { remoteShotOrigin, ShotFx } from './render/shot-fx.ts';
 import { SUPPRESSED_FLASH_SCALE } from './render/fx-tuning.ts';
 import { FPS_HINT_TEXT, FpsHintWatch } from './fps-hint.ts';
 import { LightRt, readGpuFacts } from './render/light-rt.ts';
@@ -1298,8 +1298,7 @@ export class ClientGame {
         } else {
           const r = this.remotes.get(e.to);
           if (r?.visible) {
-            const c = r.avatar.corpse();
-            this.effects.corpse(c, r.avatar.root.rotation.y);
+            this.effects.corpse(r.avatar.corpse());
             this.effects.burst(v3.copy(r.avatar.root.position).setY(r.avatar.root.position.y + 40), v.color, 22);
             r.avatar.root.visible = false;
             r.visible = false;
@@ -2218,11 +2217,8 @@ export class ClientGame {
       if (r?.visible) r.avatar.swingHammer(e.h === 1);
       return;
     }
-    const origin = shotMuzzle.set(ox, oy, oz);
+    const origin = remoteShotOrigin(shotMuzzle.set(ox, oy, oz), e.w, r?.visible ? r.avatar : undefined);
     shotOrigin.set(ox, oy, oz);
-    if (r?.visible) {
-      r.avatar.muzzleWorld(origin);
-    }
     this.effects.muzzleFlash(origin, def.suppressed ? SUPPRESSED_FLASH_SCALE : 1);
     const projectile = this.effects.gun.projectile(e.id, def.id);
     if (r?.visible && start + 3 <= endIndex) {

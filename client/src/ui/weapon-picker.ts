@@ -1,11 +1,13 @@
 import type { WeaponDef, WeaponId } from '@calindra-strike/shared';
-import { numberedMenuItem, weaponPickerGroups, WEAPON_CATEGORY_LABEL, WEAPON_MENU_DIGITS } from '../game/weapon-menu.ts';
+import { numberedMenuItem, stepWeapon, weaponPickerGroups, WEAPON_CATEGORY_LABEL, WEAPON_MENU_DIGITS } from '../game/weapon-menu.ts';
 import { row } from './controls.ts';
 import { h } from './dom.ts';
 
 export function weaponPicker(
   label: string, choices: readonly WeaponDef[], selected: WeaponId, pick: (id: WeaponId) => void, hint?: string,
   current?: () => WeaponId,
+  /** Adds ‹ and › buttons that step through every weapon in menu order (the debug views, to look at the whole roster fast). */
+  steppers = false,
 ): HTMLElement {
   const groups = weaponPickerGroups(choices);
   const categories = h('select', { 'aria-label': 'Categoria da arma' });
@@ -27,9 +29,19 @@ export function weaponPicker(
     });
     weapons.value = '';
   };
+  let shown = selected;
   const selectWeapon = (weapon: WeaponDef) => {
+    shown = weapon.id;
     weapons.value = String(weapon.id);
     pick(weapon.id);
+  };
+  /** Moves both selects to the weapon, then picks it. */
+  const step = (direction: 1 | -1) => {
+    const weapon = choices.find(({ id }) => id === stepWeapon(choices, current ? current() : shown, direction));
+    if (!weapon) return;
+    categories.value = weapon.category;
+    showWeapons();
+    selectWeapon(weapon);
   };
 
   showWeapons();
@@ -48,7 +60,14 @@ export function weaponPicker(
     const weapon = currentWeapons().find(({ id }) => String(id) === weapons.value);
     if (weapon) selectWeapon(weapon);
   });
-  const control = h('div', { class: 'weapon-picker' }, [categories, weapons]);
+  const stepButton = (text: string, label: string, direction: 1 | -1) =>
+    h('button', { class: 'btn weapon-step', type: 'button', text, 'aria-label': label, title: label, onclick: () => step(direction) });
+  const control = h('div', { class: 'weapon-picker' }, [
+    ...(steppers ? [stepButton('‹', 'Arma anterior', -1)] : []),
+    categories,
+    weapons,
+    ...(steppers ? [stepButton('›', 'Próxima arma', 1)] : []),
+  ]);
   // Only on entering the picker: a move between its two selects must keep the category just chosen.
   control.addEventListener('pointerenter', () => { if (!control.contains(document.activeElement)) follow(); });
   control.addEventListener('focusin', (event) => { if (!(event.relatedTarget instanceof Node && control.contains(event.relatedTarget))) follow(); });

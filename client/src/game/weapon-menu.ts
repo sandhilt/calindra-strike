@@ -63,6 +63,14 @@ export function weaponPickerGroups(choices: readonly WeaponDef[] = WEAPONS) {
   }));
 }
 
+/** The weapon after (or before) `from` in the picker's order, categories first, wrapping at the ends. A weapon the list does not hold starts at its first (or last). */
+export function stepWeapon(choices: readonly WeaponDef[], from: WeaponId, step: 1 | -1): WeaponId {
+  const order = weaponPickerGroups(choices).flatMap(({ weapons }) => weapons.map(({ id }) => id));
+  const at = order.indexOf(from);
+  if (at < 0) return step === 1 ? order[0] : order[order.length - 1];
+  return order[(at + step + order.length) % order.length];
+}
+
 export const CONFIRM_CODES: ReadonlySet<string> = new Set(['Enter', 'NumpadEnter', 'Space']);
 
 export function isReadyKey(code: string): boolean {

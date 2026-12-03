@@ -27,6 +27,8 @@ import { h } from '../ui/dom.ts';
 import { lookBy, stepFly, type FlyInput, type FlyPose } from './fly-camera.ts';
 import { forceJam, jamCue, jamPull, jamRules, jamStateOf, type JamCue, type JamMode } from './scenario-jam.ts';
 import { AURA_CHOICES, auraLook, edgeLook, standInSpot, type AuraMode, type EdgeLook } from './scenario-aura.ts';
+import type { FollowedPlayer } from '../game/spectate/camera.ts';
+import { CARRYING_CHOICES, SPECTATE_CHOICES, STAND_IN_ID, carriedViews, carrierAt, carrierHidden, followedStandIn, spectatorPose, type Carrying, type SpectateChoice } from './scenario-spectate.ts';
 import { LAPTOP_STAGE_CHOICES, MODE_PREVIEW_CHOICES, MODE_SCENE_HINT, bombViewFor, colleaguesAround, homeFlags, overlayFor, viewFacing, type LaptopStage, type ModePreview } from './scenario-mode.ts';
 import { BombRenderer, type CarrierPose } from '../game/render/bomb.ts';
 import { FlagsView } from '../game/render/flags.ts';
@@ -146,6 +148,18 @@ export function createScenarioExplorer(
   let auraView: CarrapetaView | undefined;
   let auraElapsed = 0;
   const auraEdge = h('div', { class: 'carrapeta-aura hidden', 'aria-hidden': 'true' });
+  /**
+   * The spectator rows. The stand-in holder walks (or stands) ahead of the view; `spectate` puts the camera where a match spectator's
+   * camera would be, and `carrying` hangs a backpack or the laptop on its back, drawn by the match's own views.
+   */
+  let spectate: SpectateChoice = start.spectate ?? 'own';
+  let carrying: Carrying = start.carry ?? 'none';
+  let carrierWalking = start.walking ?? false;
+  let carrierCentre = { x: 0, z: 0, yaw: 0 };
+  let carrierSeconds = 0;
+  let carrierFlags: FlagsView | undefined;
+  let carrierLaptop: BombRenderer | undefined;
+  let carrierBases: ReturnType<typeof ctfBases> | undefined;
   const jamNote = h('small', { class: 'hint', text: '' });
   let shownJam: string | null = null;
   /** The game-mode row: the chosen mode's objective stands in the scenery. Built on first use, so the calm explorer costs nothing. */
@@ -172,28 +186,93 @@ export function createScenarioExplorer(
 
   /** Puts the stand-in holder ahead of the view on the ground. Called when the view jumps: reset, map change, aura on. */
   function placeStandIn() {
-    if (!standIn || aura === 'none') return;
+    if (!standIn) return;
     const spot = standInSpot(pose);
-    const ground = groundAt(collision, spot);
-    standIn.root.position.set(spot.x, Number.isFinite(ground) ? ground : 0, spot.z);
+    carrierCentre = { x: spot.x, z: spot.z, yaw: spot.yaw };
+    carrierSeconds = 0;
+    standIn.root.position.set(spot.x, floorUnder(spot.x, spot.z), spot.z);
     standIn.root.rotation.y = spot.yaw;
+  }
+
+  /** The stand-in is in the scene while the aura, the carry or a spectator camera needs it, and only then. */
+  function syncStandIn() {
+    const wanted = aura !== 'none' || carrying !== 'none' || spectate !== 'own';
+    if (!wanted) {
+      standIn?.root.removeFromParent();
+      return;
+    }
+    if (standIn?.root.parent) return;
+    if (!standIn) {
+      standIn = new Avatar('portador', PLAYER_COLORS[(settings.color + 1) % PLAYER_COLORS.length]);
+      standIn.update(0, STAND_IN_POSE);
+    }
+    scene.add(standIn.root);
+    placeStandIn();
+  }
+
+  function setSpectate(next: SpectateChoice) {
+    spectate = next;
+    syncStandIn();
+  }
+
+  function setCarrying(next: Carrying) {
+    carrying = next;
+    syncStandIn();
+  }
+
+  /** The carried backpack or laptop are built when the carry needs them and dropped with the map, so a plain explorer builds neither. */
+  function dropCarryViews() {
+    for (const view of [carrierFlags, carrierLaptop]) {
+      view?.group.removeFromParent();
+      view?.dispose();
+    }
+    carrierFlags = undefined;
+    carrierLaptop = undefined;
+    carrierBases = undefined;
+  }
+
+  /**
+   * Walks the stand-in along its path, animates its legs and puts its carry on its back, and returns where it stands for the
+   * spectator camera. Null while it is out of the scene. The first-person view hides it and its load, as the match does.
+   */
+  function updateCarrier(now: number, dt: number): FollowedPlayer | null {
+    if (!standIn?.root.parent) return null;
+    carrierSeconds += dt;
+    const spot = carrierAt(carrierCentre, carrierSeconds, carrierWalking);
+    const y = floorUnder(spot.x, spot.z);
+    standIn.root.position.set(spot.x, y, spot.z);
+    standIn.root.rotation.y = spot.yaw;
+    standIn.update(dt, { ...STAND_IN_POSE, speed: spot.speed });
+    const hidden = carrierHidden(spectate);
+    standIn.root.visible = !hidden;
+    const bases = (carrierBases ??= ctfBases(map, floorUnder));
+    if (carrying.startsWith('flag') && !carrierFlags) {
+      carrierFlags = new FlagsView(bases);
+      scene.add(carrierFlags.group);
+    }
+    if (carrying !== 'laptop' && carrierLaptop) {
+      carrierLaptop.group.removeFromParent();
+      carrierLaptop.dispose();
+      carrierLaptop = undefined;
+    }
+    if (carrying === 'laptop' && !carrierLaptop) {
+      carrierLaptop = new BombRenderer(QUALITY[quality].laptopScreenRefreshMs);
+      scene.add(carrierLaptop.group);
+    }
+    const views = carriedViews(carrying, bases, { x: spot.x, y, z: spot.z }, laptopStory);
+    carrierFlags?.update(views.flags, now, (id) => (id === STAND_IN_ID && !hidden ? standIn?.backMount : undefined));
+    carrierLaptop?.update(views.bomb, now, carrierSeconds, camera.position, () => ({ x: spot.x, y, z: spot.z, yaw: spot.yaw, firstPerson: hidden }));
+    return followedStandIn(spot, y);
   }
 
   /** The aura row. The stand-in is built on first use and kept in the scene only while the aura is on. */
   function setAura(next: AuraMode) {
     aura = next;
     if (next === 'none') {
-      standIn?.root.removeFromParent();
       auraView?.dispose();
       auraView = undefined;
-    } else {
-      if (!standIn) {
-        standIn = new Avatar('portador', PLAYER_COLORS[(settings.color + 1) % PLAYER_COLORS.length]);
-        standIn.update(0, STAND_IN_POSE);
-      }
-      scene.add(standIn.root);
-      placeStandIn();
     }
+    syncStandIn();
     syncEdge();
   }
 
@@ -319,7 +398,7 @@ export function createScenarioExplorer(
     carry = 0;
   }
 
-  const gunShown = () => showGun || mode === 'walk';
+  const gunShown = () => (showGun || mode === 'walk') && spectate === 'own';
 
   function setMode(next: Mode) {
     if (next === mode) return;
@@ -618,6 +697,7 @@ export function createScenarioExplorer(
     map = next;
     effects?.clear();
     collision = new CollisionWorld(map);
+    dropCarryViews();
     world = buildWorld(map, scene, QUALITY[quality]);
     dayLook = buildLooks(map.theme).day;
     renderer.toneMappingExposure = DAY_EXPOSURE;
@@ -645,6 +725,7 @@ export function createScenarioExplorer(
     world.setQuality(QUALITY[quality]);
     effects?.setQuality(quality);
     activeScene?.setQuality?.();
+    carrierLaptop?.setScreenRefreshMs(QUALITY[quality].laptopScreenRefreshMs);
     resize();
     resetStats();
   }
@@ -711,7 +792,7 @@ export function createScenarioExplorer(
       if (box) box.checked = true;
       resetStats();
       selectWeapon(id);
-    }, undefined, () => weapon),
+    }, undefined, () => weapon, true),
     choiceRow<JamMode>('defeitos', JAM_CHOICES, () => jamMode, (v) => {
       jamMode = v;
     }, nothing, 'só em andar: aleatório segue a chance da partida, sempre trava cada puxada'),
@@ -727,6 +808,12 @@ export function createScenarioExplorer(
     buttonRow(h('button', { class: 'btn', type: 'button', text: 'voltar ao início', onclick: resetPose })),
     gunToggle,
     choiceRow<AuraMode>('aura', AURA_CHOICES, () => aura, setAura, nothing, 'um portador de Carrapeta à frente, com a aura da partida; Batata Quente põe o vermelho'),
+    choiceRow<SpectateChoice>('câmera de espectador', SPECTATE_CHOICES, () => spectate, setSpectate, nothing, 'segue o portador como na partida: 1ª pessoa, 3ª pessoa travada, 3ª pessoa livre (o mouse orbita) ou visão geral. Câmera livre é o movimento voar. Minha volta a voar ou andar'),
+    choiceRow<boolean>('portador', [{ v: false, label: 'parado' }, { v: true, label: 'andando' }], () => carrierWalking, (v) => {
+      carrierWalking = v;
+      carrierSeconds = 0;
+    }, nothing, 'o boneco que as câmeras seguem: parado ou andando em volta'),
+    choiceRow<Carrying>('carregando', CARRYING_CHOICES, () => carrying, setCarrying, nothing, 'o portador leva nas costas a mochila do Eu Entrego ou o laptop do debug defusion'),
     choiceRow<ModePreview>('modo de jogo', MODE_PREVIEW_CHOICES, () => preview, setPreview, nothing, 'o objetivo do modo na cena: laptop, mochilas, restaurante ou Carrapeta'),
     modeNote,
     choiceRow<LaptopStage>('laptop', LAPTOP_STAGE_CHOICES, () => laptopStage, (v) => {
@@ -745,6 +832,7 @@ export function createScenarioExplorer(
 
   orientSun();
   resetPose();
+  syncStandIn();
   if (start.mode) setPreview(start.mode);
   resize();
   return {
@@ -753,7 +841,13 @@ export function createScenarioExplorer(
     resize,
     update(now: number, dt: number) {
       shotFx.update(now);
-      if (mode === 'walk') stepWalk(now, dt);
+      auraElapsed += dt;
+      const followed = updateCarrier(now, dt);
+      // A spectator camera does not walk or fly: the stand-in does, and the mouse only turns the free chase.
+      const spectating = followed !== null && spectate !== 'own';
+      if (spectating) {
+        // The camera is placed below, from the stand-in.
+      } else if (mode === 'walk') stepWalk(now, dt);
       else if (locked()) {
         pose = stepFly(pose, {
           forward: axis(pressed.has('KeyW'), pressed.has('KeyS')),
@@ -762,26 +856,26 @@ export function createScenarioExplorer(
           fast: either('ShiftLeft', 'ShiftRight'),
         }, dt);
       }
-      camera.position.set(pose.x, pose.y, pose.z);
-      camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ');
-      followShadow(world.sun, pose.x, pose.z, sunDir);
+      const eye: FlyPose = (spectating && spectatorPose(spectate, followed, collision, map.bounds, pose)) || pose;
+      camera.position.set(eye.x, eye.y, eye.z);
+      camera.rotation.set(eye.pitch, eye.yaw, 0, 'YXZ');
+      followShadow(world.sun, eye.x, eye.z, sunDir);
       world.sky.position.copy(camera.position);
       if (map.weather) applyWeather(now);
       world.update(dt, Math.round(now / TICK_MS), camera.position);
       if (sfx) {
-        const f = lookDirection(pose.yaw, pose.pitch);
+        const f = lookDirection(eye.yaw, eye.pitch);
         sfx.setListener(camera.position.x, camera.position.y, camera.position.z, f.x, f.y, f.z);
       }
       loops?.update(dt, camera.position);
       effects?.update(dt, (x, y, z) => Math.max(0, collision.groundBelow(x, y, z, 0)));
-      auraElapsed += dt;
       activeScene?.update(now, auraElapsed, dt);
       const look = auraLook(aura);
       if (look.wearing && standIn) {
         auraView ??= new CarrapetaView(scene);
         auraView.update(STAND_IN_STATE, standIn.root, auraElapsed, QUALITY[quality], look.frenzy);
       }
-      if (!gunShown() && gunWeapon === undefined) return;
+      if (spectate !== 'own' || (!gunShown() && gunWeapon === undefined)) return;
       const gun = getGun();
       gun.setQuality(quality);
       if (gunWeapon !== weapon) {
@@ -807,6 +901,7 @@ export function createScenarioExplorer(
       activeScene?.dispose();
       activeScene = undefined;
       laptopOverlay.remove();
+      dropCarryViews();
       auraView?.dispose();
       auraView = undefined;
       standIn?.root.removeFromParent();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BUY_MENU_WEAPONS, WEAPON, weaponDef } from '@calindra-strike/shared';
-import { categoryMenuKey, categoryWeaponKey, isReadyKey, weaponCategories, weaponMenuKey, weaponMenuLevels, weaponPage, weaponsInCategory, WEAPON_MENU_DIGITS, type WeaponMenuChoice, buttonKeepsKey, PRIMARY_MENU_CHOICES } from '../src/game/weapon-menu.ts';
+import { categoryMenuKey, categoryWeaponKey, isReadyKey, weaponCategories, weaponMenuKey, weaponMenuLevels, weaponPage, weaponsInCategory, WEAPON_MENU_DIGITS, type WeaponMenuChoice, buttonKeepsKey, PRIMARY_MENU_CHOICES, stepWeapon, weaponPickerGroups } from '../src/game/weapon-menu.ts';
 
 const original = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN];
 
@@ -82,4 +82,23 @@ test('every gun in the buy catalogue is reachable through the two-level shortcut
     assert.equal(categoryWeaponKey('Digit1', choices, category, pageCount), null);
   });
   assert.deepEqual(reached.toSorted((a, b) => a - b), choices.map(({ id }) => id));
+});
+
+test('stepping walks every weapon in picker order, across categories, and wraps', () => {
+  const order = weaponPickerGroups().flatMap(({ weapons }) => weapons.map(({ id }) => id));
+  assert.equal(order.length, new Set(order).size);
+  let id = order[0];
+  const seen = [id];
+  for (let i = 1; i < order.length; i++) seen.push(id = stepWeapon(weaponPickerGroups().flatMap(({ weapons }) => weapons), id, 1));
+  assert.deepEqual(seen, order);
+  const all = weaponPickerGroups().flatMap(({ weapons }) => weapons);
+  assert.equal(stepWeapon(all, order.at(-1)!, 1), order[0]);
+  assert.equal(stepWeapon(all, order[0], -1), order.at(-1));
+  assert.equal(stepWeapon(all, order[3], -1), order[2]);
+});
+
+test('stepping from a weapon the list does not hold starts at its first or last', () => {
+  const some = [WEAPON.RIFLE, WEAPON.SMG].map(weaponDef);
+  assert.equal(stepWeapon(some, WEAPON.MGL, 1), weaponPickerGroups(some)[0].weapons[0].id);
+  assert.equal(stepWeapon(some, WEAPON.MGL, -1), weaponPickerGroups(some).at(-1)!.weapons.at(-1)!.id);
 });

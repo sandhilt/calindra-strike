@@ -5,6 +5,7 @@ import { WEATHER_IDS, type WeatherId } from '@calindra-strike/shared';
 import { GAME_MODES, type GameMode } from '@calindra-strike/shared';
 import type { ExplorerStart } from './climate.ts';
 import { LAPTOP_STAGE_CHOICES, type LaptopStage } from './scenario-mode.ts';
+import { parseCarrying, parseSpectate, type Carrying, type SpectateChoice } from './scenario-spectate.ts';
 
 export interface ViewerRequest {
   weapon: WeaponId;
@@ -15,6 +16,8 @@ export interface ViewerRequest {
   reload: number | null;
   /** Holds the jammed pose (`jam=1`); a gun that cannot jam ignores it. */
   jam: boolean;
+  /** Carries the shield in the other hand while the gun on show is in hand (`shield=1`), the viewer's **escudo** row. The shield itself and the two-gun Corvos ignore it. */
+  shield: boolean;
   /** Opens the scenario explorer on the Forja in this climate (`weather=storm`); null keeps the weapon viewer. */
   weather: WeatherId | null;
   /** With a climate, holds the lightning flash at its peak (`flash=1`) for a still picture. */
@@ -24,15 +27,29 @@ export interface ViewerRequest {
   /** With `mode=defuse`, the laptop's stage (`laptop=defusing`), and its story (`story=2`, an index). */
   laptop: LaptopStage | null;
   story: number | null;
+  /** Opens the scenario explorer with a spectator camera (`spectate=chase`), what the stand-in carries (`carry=laptop`) and whether it walks (`walk=1`). */
+  spectate: SpectateChoice | null;
+  carry: Carrying | null;
+  walk: boolean;
   /** With a mode, the map to open it on (`map=shopping`, an id). */
   map: string | null;
 }
 
 /** Where the scenario explorer opens for a viewer request: the Forja and its climate, or a game mode's objective, when the URL names one. */
+/** Whether the viewer URL asks for the scenario explorer: a climate, a game mode, a spectator camera or something carried. */
+export function opensScenario(request: ViewerRequest | null | undefined): boolean {
+  return !!request && (request.weather !== null || request.gameMode !== null || request.spectate !== null || request.carry !== null);
+}
+
 export function scenarioStartOf(request: ViewerRequest | null | undefined): ExplorerStart {
-  if (request?.weather) return { map: 'forja', climate: request.weather, flash: request.flash };
-  if (request?.gameMode) return { map: request.map ?? undefined, mode: request.gameMode, laptop: request.laptop ?? undefined, story: request.story ?? undefined };
-  return {};
+  if (!request) return {};
+  const base: ExplorerStart = request.weather
+    ? { map: 'forja', climate: request.weather, flash: request.flash }
+    : request.gameMode
+      ? { map: request.map ?? undefined, mode: request.gameMode, laptop: request.laptop ?? undefined, story: request.story ?? undefined }
+      : {};
+  if (request.spectate === null && request.carry === null) return base;
+  return { ...base, map: base.map ?? request.map ?? undefined, spectate: request.spectate ?? undefined, carry: request.carry ?? undefined, walking: request.walk };
 }
 
 export function parseGameMode(tag: string | null): GameMode | null {
@@ -75,11 +92,15 @@ export function viewerRequest(search: string): ViewerRequest | null {
     run: params.get('run') === '1',
     reload: Number.isFinite(reload) ? Math.min(1, Math.max(0, reload)) : null,
     jam: params.get('jam') === '1' && jams(weaponDef(weapon)),
+    shield: params.get('shield') === '1',
     weather: parseWeather(params.get('weather')),
     flash: params.get('flash') === '1',
     gameMode: parseGameMode(params.get('mode')),
     laptop: parseLaptopStage(params.get('laptop')),
     story: parseStory(params.get('story')),
+    spectate: parseSpectate(params.get('spectate')),
+    carry: parseCarrying(params.get('carry')),
+    walk: params.get('walk') === '1',
     map: params.get('map'),
   };
 }

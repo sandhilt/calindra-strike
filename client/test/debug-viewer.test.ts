@@ -4,7 +4,7 @@ import { SPRINT_SPEED_MULT, WEAPON, WEAPONS, weaponDef } from '@calindra-strike/
 import { weaponPickerGroups } from '../src/game/weapon-menu.ts';
 import { KONAMI_CODE, sequenceMatcher } from '../src/easter-egg.ts';
 import { formatPlacement, placementFor } from '../src/game/render/weapon-placement.ts';
-import { autoFireShots, previewMovementSpeed, reloadTotal, scrubTo, scenarioStartOf, startReload, stepReload, viewerRequest, weaponByTag, type ReloadScrub } from '../src/debug/weapon-debug.ts';
+import { autoFireShots, previewMovementSpeed, reloadTotal, scrubTo, opensScenario, scenarioStartOf, startReload, stepReload, viewerRequest, weaponByTag, type ReloadScrub } from '../src/debug/weapon-debug.ts';
 
 const feed = (match: (code: string) => boolean, codes: readonly string[]) => codes.map(match);
 
@@ -47,7 +47,7 @@ test('the viewer URL accepts every weapon tag, including unaccented lowercase ta
 
 test('the viewer URL requires its own key and defaults unknown choices', () => {
   assert.equal(viewerRequest('?weapon=awp&aim=1'), null);
-  const defaults = { weapon: WEAPON.MGL, skin: 'standard', aim: false, run: false, reload: null, jam: false, weather: null, flash: false, gameMode: null, laptop: null, story: null, map: null };
+  const defaults = { weapon: WEAPON.MGL, skin: 'standard', aim: false, run: false, reload: null, jam: false, weather: null, flash: false, gameMode: null, laptop: null, story: null, map: null, spectate: null, carry: null, walk: false, shield: false };
   assert.deepEqual(viewerRequest('?viewer'), defaults);
   assert.deepEqual(viewerRequest('?viewer&weapon=unknown&skin=unknown&aim=true&reload=bad'), defaults);
   assert.deepEqual(viewerRequest('?viewer&skin=standard&reload='), defaults);
@@ -89,7 +89,7 @@ test('the viewer URL start opens the Forja in the climate and holds the flash on
 
 test('the viewer URL selects the skin and aim pose and clamps reload progress', () => {
   assert.deepEqual(viewerRequest('?viewer&skin=carrapeta&aim=1&reload=0.35'), {
-    weapon: WEAPON.MGL, skin: 'carrapeta', aim: true, run: false, reload: 0.35, jam: false, weather: null, flash: false, gameMode: null, laptop: null, story: null, map: null,
+    weapon: WEAPON.MGL, skin: 'carrapeta', aim: true, run: false, reload: 0.35, jam: false, weather: null, flash: false, gameMode: null, laptop: null, story: null, map: null, spectate: null, carry: null, walk: false, shield: false,
   });
   assert.equal(viewerRequest('?viewer&reload=-1')?.reload, 0);
   assert.equal(viewerRequest('?viewer&reload=2')?.reload, 1);
@@ -159,4 +159,15 @@ test('both debug pickers expose every weapon under its category', () => {
   }));
   assert.deepEqual(reachable.toSorted((a, b) => a - b), WEAPONS.map(({ id }) => id));
   assert.equal(viewerRequest('?viewer')?.weapon, WEAPON.MGL);
+});
+
+test('the spectator and carry tags open the scenario explorer', () => {
+  assert.equal(opensScenario(viewerRequest('?viewer&weapon=awp')), false);
+  const request = viewerRequest('?viewer&map=shopping&spectate=chase&carry=flag-1&walk=1');
+  assert.equal(opensScenario(request), true);
+  assert.deepEqual(scenarioStartOf(request), { map: 'shopping', spectate: 'chase', carry: 'flag-1', walking: true });
+  assert.equal(opensScenario(viewerRequest('?viewer&carry=laptop')), true);
+  assert.equal(opensScenario(viewerRequest('?viewer&spectate=free')), false, 'free is the explorer flight, not a tag');
+  assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&weapon=awp&shield=1')), {});
+  assert.equal(viewerRequest('?viewer&weapon=faisca&shield=1')?.shield, true);
 });

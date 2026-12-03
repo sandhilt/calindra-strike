@@ -16,7 +16,7 @@ import { stepBlend } from '../game/render/movement-pose.ts';
 import { ADS_BLEND_SECONDS } from '../game/render/ads-view.ts';
 import { SHIELD_VIEWER_SIDEARM } from '../game/shield-view.ts';
 import { stepRap } from '../game/render/jam-anim.ts';
-import { DEFAULT_VIEWER_WEAPON, autoFireShots, previewAim, previewMovementSpeed, reloadTotal, scrubTo, startReload, stepReload, type ReloadScrub, scenarioStartOf, type ViewerRequest } from './weapon-debug.ts';
+import { DEFAULT_VIEWER_WEAPON, autoFireShots, previewAim, previewMovementSpeed, reloadTotal, scrubTo, startReload, stepReload, type ReloadScrub, opensScenario, scenarioStartOf, type ViewerRequest } from './weapon-debug.ts';
 import { createPerfHud } from './perf-hud.ts';
 import { createScenarioExplorer } from './scenario-explorer.ts';
 
@@ -102,11 +102,14 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   /** The jammed pose (`travada`), and a rap in progress (seconds since it began, -1 when none). */
   let jammed = request?.jam ?? false;
   const rap = { elapsed: -1 };
+  /** The **escudo** row: the shield stays up in the left hand beside the gun on show, as it does for a carrier in a match. */
+  let withShield = request?.shield ?? false;
+  const showWeapon = () => view.setWeapon(weapon, skin, SHIELD_VIEWER_SIDEARM, withShield);
 
   const select = (id: WeaponId) => {
     shotFx.clear();
     weapon = id;
-    view.setWeapon(id, skin, SHIELD_VIEWER_SIDEARM);
+    showWeapon();
     placement = copyOf(placementFor(id));
     place();
     shells = weaponDef(id).mag;
@@ -126,10 +129,10 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   const weaponGroup = () =>
     group(
       'arma',
-      weaponPicker('arma', WEAPONS, weapon, select),
+      weaponPicker('arma', WEAPONS, weapon, select, undefined, () => weapon, true),
       choiceRow<WeaponSkin>('pintura', [{ v: 'standard', label: 'padrão' }, { v: 'carrapeta', label: 'carrapeta' }], () => skin, (v) => {
         skin = v;
-        view.setWeapon(weapon, skin, SHIELD_VIEWER_SIDEARM);
+        showWeapon();
         place();
       }, nothing, 'só a Azeitadora muda'),
       choiceRow('gráficos', QUALITY_OPTIONS, () => quality, (v) => {
@@ -145,7 +148,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
           environment = nextEnvironment;
         }
         view.setQuality(v);
-        view.setWeapon(weapon, skin, SHIELD_VIEWER_SIDEARM);
+        showWeapon();
         place();
       }, nothing, 'a correia da metralhadora muda por modo'),
       rangeRow('campo de visão', { min: 40, max: 110, step: 1 }, () => view.camera.fov, (v) => {
@@ -156,6 +159,11 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
       checkRow('correndo', 'pose de corrida', () => running, (v) => (running = v), nothing),
       checkRow('mirando', 'pose de mira, com o ponto vermelho', () => aiming, (v) => (aiming = v), nothing),
       checkRow('canhoto', 'arma no lado esquerdo', () => leftHanded, (v) => view.setLeftHanded((leftHanded = v)), nothing),
+      checkRow('escudo', 'escudo na outra mão (vale para as armas de uma mão)', () => withShield, (v) => {
+        withShield = v;
+        showWeapon();
+        place();
+      }, nothing),
     );
 
   const scrub = h('input', { type: 'range', min: 0, max: SCRUB_STEPS, step: 1, value: 0, 'aria-label': 'progresso da recarga' }) as HTMLInputElement;
@@ -250,7 +258,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     if (checkbox) checkbox.checked = perf.visible;
   }, { signal: listeners.signal });
 
-  let mode: DebugView = request?.weather || request?.gameMode ? 'scenario' : 'weapon';
+  let mode: DebugView = opensScenario(request) ? 'scenario' : 'weapon';
   let scenario: ReturnType<typeof createScenarioExplorer> | undefined;
   // `weather=` on the URL opens the explorer on the Forja in that climate, and `mode=` on a game mode's objective, so a harness can look at them.
   const scenarioStart = scenarioStartOf(request);
@@ -330,7 +338,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   let last: number | undefined;
   let frame = 0;
   let reportReady = request !== undefined;
-  if (request?.weather || request?.gameMode) {
+  if (opensScenario(request)) {
     weaponControls.hidden = true;
     scenarioHost.hidden = false;
     enterScenario();

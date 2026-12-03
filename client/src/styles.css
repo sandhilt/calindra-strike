@@ -2104,6 +2104,12 @@ input:focus-visible {
   gap: 6px;
 }
 
+.weapon-picker .weapon-step {
+  padding: 2px 10px;
+  font-size: 18px;
+  line-height: 1;
+}
+
 .weapon-picker select {
   max-width: 100%;
   color: var(--text);

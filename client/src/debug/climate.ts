@@ -1,5 +1,6 @@
 import { WEATHER_IDS, WEATHERS, weatherAt, type ClimateAt, type GameMode, type WeatherId } from '@calindra-strike/shared';
 import type { LaptopStage } from './scenario-mode.ts';
+import type { Carrying, SpectateChoice } from './scenario-spectate.ts';
 
 /** The climate the scenario explorer shows: the schedule on the page clock, or one forced. */
 export type ClimateChoice = 'auto' | WeatherId;
@@ -13,6 +14,10 @@ export interface ExplorerStart {
   mode?: GameMode;
   laptop?: LaptopStage;
   story?: number;
+  /** The spectator camera and what the stand-in carries (`spectate=chase`, `carry=flag-0`, `walk=1`); any of them puts the stand-in in the scene. */
+  spectate?: SpectateChoice;
+  carry?: Carrying;
+  walking?: boolean;
 }
 
 /** The **clima** row of the explorer: the clock first, then every climate in schedule-table order. */

@@ -1,6 +1,6 @@
 # Loot bags in LMS and Gincana
 
-The bags are not drawn yet, so this recipe checks the server and the wire. Start the isolated server with `GAME_MODES=lms GAME_MAPS=forja MATCH_SECONDS=180 WARMUP_MIN_PLAYERS=2` and run the doctor. Join with three players (bots drop bags when they fall but never take one, so the taker must be a player you drive).
+The client draws the bags too (`LootView`, the USE line, the take sound), but this sandbox has no WebGL, so this recipe checks the server and the wire and leaves the look and the sound to a person. Start the isolated server with `GAME_MODES=lms GAME_MAPS=forja MATCH_SECONDS=180 WARMUP_MIN_PLAYERS=2` and run the doctor. Join with three players (bots drop bags when they fall but never take one, so the taker must be a player you drive).
 
 Once a round is playing (`/status` shows `elimination.kind` playing), have one player fall to another. The victim leaves a bag where it fell: the next snapshot's `lb` holds one row `[id, x, y, z, w]` with `w` the victim's primary. Check it is absent when the round ends and when the server resets.
 

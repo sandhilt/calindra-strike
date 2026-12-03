@@ -2156,10 +2156,30 @@ input:focus-visible {
   background: transparent;
 }
 
+/* docked on the left edge like the radio menu, so the match stays in view; only the panel takes the pointer */
+.buy-overlay {
+  place-items: center start;
+  padding: 16px 0 16px 18px;
+  background: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+
 .buy-menu {
-  width: min(640px, 100%);
+  width: min(520px, 100%);
   max-height: calc(100dvh - 32px);
   overflow: auto;
+  pointer-events: auto;
+}
+
+@media (max-width: 600px) {
+  .buy-overlay {
+    padding-left: 8px;
+  }
+
+  .buy-menu {
+    width: min(520px, calc(100vw - 16px));
+  }
 }
 
 .buy-row {

@@ -1,6 +1,6 @@
 import {
   carrapetaEnemies, isEliminationMode, isTeamMode, type CarrapetaState,
-  BOMB_SITE_RADIUS_UNITS,
+  PLANT_HOLD_MARGIN_UNITS, inSiteReach,
   BTN,
   DEFUSE_RADIUS_UNITS,
   type BombPlaces,
@@ -104,9 +104,7 @@ export function pickCtfGoal(self: BotAgent, env: BotEnv): FlagBase | null {
 }
 
 /** Where a bot stands to hold USE, as a margin inside the radius that actually counts on the server. */
-const PLANT_HOLD_RADIUS_UNITS = BOMB_SITE_RADIUS_UNITS - 60;
 const DEFUSE_HOLD_RADIUS_UNITS = DEFUSE_RADIUS_UNITS - 4;
-const HOLD_MAX_HEIGHT_UNITS = 40;
 const APPROACH_RADIUS_UNITS = 140; // nav nodes can end short of an off-grid goal, walk the rest straight
 
 export interface BombGoal extends FlagBase {
@@ -131,7 +129,7 @@ export function pickBombGoal(self: BotAgent, env: BotEnv): BombGoal | null {
   if (bomb.kind === 'home') return { ...places.home, holdRadiusUnits: null };
   if (bomb.kind === 'dropped') return { x: bomb.x, y: bomb.y, z: bomb.z, holdRadiusUnits: null };
   if (bomb.kind === 'planted') return { ...guardPatrolPoint(bomb, self, env.tick), holdRadiusUnits: null };
-  if (bomb.carrier === self.id) return { ...places.site, holdRadiusUnits: PLANT_HOLD_RADIUS_UNITS };
+  if (bomb.carrier === self.id) return { ...places.site, holdRadiusUnits: places.siteRadius - PLANT_HOLD_MARGIN_UNITS };
   const carrier = [...env.players].find(p => p.id === bomb.carrier);
   const anchor = carrier?.state ?? places.site;
   if (bomb.kind === 'planting') return { ...guardPatrolPoint(anchor, self, env.tick), holdRadiusUnits: null };
@@ -261,7 +259,7 @@ function holdsPosition(self: BotAgent, goal: BombGoal | null, bombKind: BombStat
   if (!goal || goal.holdRadiusUnits === null) return false;
   const s = self.state;
   if (bombKind === 'planted') return inBombReach(s, goal, DEFUSE_HOLD_RADIUS_UNITS);
-  return Math.hypot(goal.x - s.x, goal.z - s.z) <= goal.holdRadiusUnits && Math.abs(goal.y - s.y) <= HOLD_MAX_HEIGHT_UNITS;
+  return inSiteReach(goal, goal.holdRadiusUnits, s);
 }
 
 export type CtfRole = 'carrier' | 'attacker' | 'defender';
@@ -305,6 +303,9 @@ export const aimHeight = (stance: Stance, head: boolean): number => (head ? STAN
 /** Body and head heights a sight line is tried at. */
 export const sightHeights = (stance: Stance): readonly number[] => [STANCES[stance].aimBody, STANCES[stance].aimHead];
 
+/** A hit this close to the target is its own cover or the floor under it, not a wall in the way (tuning value). */
+export const SHOT_BLOCKED_MARGIN_UNITS = 24;
+
 export const VIEW_RANGE = 2600;
 export const HEAR_RANGE = 420; // notices you behind it up close
 
@@ -325,6 +326,17 @@ export function hasLineOfSight(
     if (!world.trace(ex, ey, ez, dx / distance, dy / distance, dz / distance, distance)) return true;
   }
   return false;
+}
+
+/**
+ * Whether a shot along the bot's own view (yaw and pitch, the game's convention) hits the map more than
+ * `SHOT_BLOCKED_MARGIN_UNITS` before `distance`, so a bot holds fire instead of emptying a magazine into a wall or the
+ * top of a partition when its aim is low or the target has stepped behind cover.
+ */
+export function shotBlocked(world: CollisionWorld, ex: number, ey: number, ez: number, yaw: number, pitch: number, distance: number): boolean {
+  const flat = Math.cos(pitch);
+  const hit = world.trace(ex, ey, ez, -Math.sin(yaw) * flat, Math.sin(pitch), -Math.cos(yaw) * flat, distance);
+  return !!hit && hit.t < distance - SHOT_BLOCKED_MARGIN_UNITS;
 }
 
 /** Quantizes a heading, relative to where the player faces, to the eight WASD directions. */
@@ -905,7 +917,7 @@ export class BotBrain {
         }
       } else if (cur.zoomFov.length && s.zoom === 0 && s.resumeZoom === 0 && dist > 350 && !(this.prevButtons & BTN.ATTACK2)) {
         buttons |= BTN.ATTACK2; // scope in before taking an AWP shot
-      } else if (ready && off < tolerance && env.tick >= this.pauseUntil) {
+      } else if (ready && off < tolerance && env.tick >= this.pauseUntil && !shotBlocked(env.world, ex, ey, ez, this.yaw, this.pitch, Math.hypot(t.x - ex, aimY - ey, t.z - ez))) {
         if (cur.auto) {
           if (this.burstLeft <= 0) this.burstLeft = 3 + Math.floor(env.random() * this.aim.burstExtraShots);
           buttons |= BTN.ATTACK;

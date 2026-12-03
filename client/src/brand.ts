@@ -5,7 +5,7 @@ export const BRAND = {
   eitri: '/brand/eitri-mark.png', // official Eitri mark, transparent background
   eitriDark: '/brand/eitri-mark-dark.png', // same mark in dark ink, for lime surfaces
   eitriSmall: '/brand/eitri-mark-64.png',
-  zupoCoin: '/brand/zupocoin.png', // ZupoCoin icon for the ZPC chip, a 160 px downscale of the supplied art
+  zupoCoin: '/brand/zupocoin.png', // ZupoCoin icon for the ZPC chip: the coin of the supplied art alone, cut to a circle (64 px), so it reads at chip size
 } as const;
 
 const images = new Map<string, HTMLImageElement>();

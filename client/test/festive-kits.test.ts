@@ -6,9 +6,9 @@ import { FESTIVE_KITS, festiveGeometry, festiveKitFor } from '../src/game/render
 /** The face: the visor on the front of the head, in the head frame (the box the avatar draws is 12 wide, y 5.5 to 10.5, at z -7.4). */
 const VISOR = { minX: -6, maxX: 6, minY: 5.5, maxY: 10.5, frontZ: -7.4 };
 
-test('every player gets the same kit on every screen, and the three kits all turn up', () => {
+test('every player and colleague gets the same kit on every screen, and the three kits all turn up', () => {
   assert.equal(festiveKitFor('Ana').id, festiveKitFor('Ana').id);
-  const names = Array.from({ length: 60 }, (_, i) => `jogador ${i}`);
+  const names = Array.from({ length: 60 }, (_, i) => `colega ${i}`);
   assert.deepEqual(new Set(names.map((n) => festiveKitFor(n).id)), new Set(FESTIVE_KITS.map((k) => k.id)));
 });
 

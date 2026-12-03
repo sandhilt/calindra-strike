@@ -70,10 +70,12 @@ export interface AvatarLook {
   boots: string;
 }
 const SOLDIER_LOOK: AvatarLook = { armed: true, trim: '#232322', pants: '#30302e', boots: '#151515' };
-/** The soldier at Christmas: the same figure with a kit on, for maps flagged `festive`. */
-export const FESTIVE_SOLDIER_LOOK: AvatarLook = { ...SOLDIER_LOOK, festive: true };
 /** Hora de almoçar colleagues: the same figure, white from head to toe and unarmed. */
 export const COLLEAGUE_LOOK: AvatarLook = { armed: false, trim: '#dcdcd6', pants: '#ecece8', boots: '#d2d2cc' };
+/** The soldier at Christmas: the same figure with a kit on, for maps flagged `festive`. */
+export const FESTIVE_SOLDIER_LOOK: AvatarLook = { ...SOLDIER_LOOK, festive: true };
+/** The colleague at Christmas, dressed the same way. */
+export const FESTIVE_COLLEAGUE_LOOK: AvatarLook = { ...COLLEAGUE_LOOK, festive: true };
 /** Unarmed arms hang by the sides instead of pointing a gun forward (radians around the shoulders). */
 const HANGING_ARMS_RAD = -1.35;
 

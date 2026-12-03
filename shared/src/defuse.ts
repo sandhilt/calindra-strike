@@ -1,6 +1,6 @@
 import {
   BLACK_FRIDAY_CHANCE, BLACK_FRIDAY_FUSE_MS, BLACK_FRIDAY_FUSE_TICKS, BLACK_FRIDAY_GUARANTEE_ROUND, BOMB_CRATE_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_DESK_SIZE_UNITS, BOMB_DROPPED_TICKS,
-  BOMB_SITE_RADIUS_UNITS, BOMB_SPAWN_KEEPOUT_UNITS, CTF_PICKUP_RADIUS_UNITS, PLAYER_RADIUS, DEFUSE_RADIUS_UNITS, DEFUSE_TICKS, FUSE_MS, FUSE_TICKS, PLANT_TICKS,
+  BOMB_SITE_HEIGHT_UNITS, BOMB_SITE_RADIUS_UNITS, BOMB_SPAWN_KEEPOUT_UNITS, CTF_PICKUP_RADIUS_UNITS, PLAYER_RADIUS, DEFUSE_RADIUS_UNITS, DEFUSE_TICKS, FUSE_MS, FUSE_TICKS, PLANT_TICKS,
 } from './constants.ts';
 
 import type { MapDef } from './maps/types.ts';
@@ -25,11 +25,11 @@ export type BombOutcome = 'defused' | 'exploded' | 'expired';
 export interface BombActor extends BombPoint { id: number; team: number; alive: boolean; dropping: boolean; using: boolean }
 /** Outcome events carry the winning team (the new attackers for 'expired' and 'abandoned'); the others carry the acting player's team. */
 export interface BombEvent { k: 'bomb'; what: BombAction; team: number; by: number }
-export interface BombPlaces { home: BombPoint; site: BombPoint; attackers: number }
+export interface BombPlaces { home: BombPoint; site: BombPoint; siteRadius: number; attackers: number }
 
 /** The attackers' laptop base and where they plant: the map's shared site, else the other team's base. */
-export function bombPlaces(map: Pick<MapDef, 'defuseSite'>, bases: readonly [BombPoint, BombPoint], attackers: number): BombPlaces {
-  return { home: bases[attackers], site: map.defuseSite ?? bases[1 - attackers], attackers };
+export function bombPlaces(map: Pick<MapDef, 'defuseSite' | 'defuseSiteRadius'>, bases: readonly [BombPoint, BombPoint], attackers: number): BombPlaces {
+  return { home: bases[attackers], site: map.defuseSite ?? bases[1 - attackers], siteRadius: map.defuseSiteRadius ?? BOMB_SITE_RADIUS_UNITS, attackers };
 }
 
 export interface BombStep { bomb: BombState; events: BombEvent[]; outcome?: BombOutcome }
@@ -124,6 +124,10 @@ export function inBombReach(a: BombPoint, b: BombPoint, radius: number): boolean
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= radius;
 }
 
+export function inSiteReach(site: BombPoint, radius: number, feet: BombPoint): boolean {
+  return Math.abs(site.y - feet.y) <= BOMB_SITE_HEIGHT_UNITS && Math.hypot(site.x - feet.x, site.z - feet.z) <= radius;
+}
+
 function canAct(actor: BombActor): boolean {
   return actor.alive && !actor.dropping;
 }
@@ -190,7 +194,7 @@ export function stepBomb(bomb: BombState, places: BombPlaces, actors: readonly B
     events.push({ k: 'bomb', what: 'return', team: places.attackers, by: -1 });
     return { bomb: { kind: 'home' }, events };
   }
-  const planting = carrier.using && inBombReach(carrier, places.site, BOMB_SITE_RADIUS_UNITS);
+  const planting = carrier.using && inSiteReach(places.site, places.siteRadius, carrier);
   if (next.kind === 'carried') {
     return { bomb: planting ? { kind: 'planting', carrier: carrier.id, doneAtTick: tick + PLANT_TICKS } : next, events };
   }

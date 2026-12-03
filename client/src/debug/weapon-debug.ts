@@ -2,7 +2,9 @@ import { SPRINT_SPEED_MULT, WEAPON, WEAPONS, jams, reloadTotalTicks, weaponDef, 
 import { type ScopeOverlay, scopeOverlay } from '../game/render/ads-view.ts';
 import type { WeaponSkin } from '../game/render/weapons3d.ts';
 import { WEATHER_IDS, type WeatherId } from '@calindra-strike/shared';
+import { GAME_MODES, type GameMode } from '@calindra-strike/shared';
 import type { ExplorerStart } from './climate.ts';
+import { LAPTOP_STAGE_CHOICES, type LaptopStage } from './scenario-mode.ts';
 
 export interface ViewerRequest {
   weapon: WeaponId;
@@ -15,12 +17,34 @@ export interface ViewerRequest {
   weather: WeatherId | null;
   /** With a climate, holds the lightning flash at its peak (`flash=1`) for a still picture. */
   flash: boolean;
+  /** Opens the scenario explorer with this game mode's objective in the scene (`mode=defuse`); null keeps the weapon viewer. */
+  gameMode: GameMode | null;
+  /** With `mode=defuse`, the laptop's stage (`laptop=defusing`), and its story (`story=2`, an index). */
+  laptop: LaptopStage | null;
+  story: number | null;
+  /** With a mode, the map to open it on (`map=shopping`, an id). */
+  map: string | null;
 }
 
-/** Where the scenario explorer opens for a viewer request: the Forja and its climate when the URL names one. */
+/** Where the scenario explorer opens for a viewer request: the Forja and its climate, or a game mode's objective, when the URL names one. */
 export function scenarioStartOf(request: ViewerRequest | null | undefined): ExplorerStart {
-  if (!request?.weather) return {};
-  return { map: 'forja', climate: request.weather, flash: request.flash };
+  if (request?.weather) return { map: 'forja', climate: request.weather, flash: request.flash };
+  if (request?.gameMode) return { map: request.map ?? undefined, mode: request.gameMode, laptop: request.laptop ?? undefined, story: request.story ?? undefined };
+  return {};
+}
+
+export function parseGameMode(tag: string | null): GameMode | null {
+  return GAME_MODES.find((mode) => mode === tag) ?? null;
+}
+
+export function parseLaptopStage(tag: string | null): LaptopStage | null {
+  return LAPTOP_STAGE_CHOICES.find((choice) => choice.v === tag)?.v ?? null;
+}
+
+/** A story index from the URL: a whole number from zero, or null. */
+export function parseStory(tag: string | null): number | null {
+  const value = Number(tag?.trim() || NaN);
+  return Number.isInteger(value) && value >= 0 ? value : null;
 }
 
 export function parseWeather(tag: string | null): WeatherId | null {
@@ -50,6 +74,10 @@ export function viewerRequest(search: string): ViewerRequest | null {
     jam: params.get('jam') === '1' && jams(weaponDef(weapon)),
     weather: parseWeather(params.get('weather')),
     flash: params.get('flash') === '1',
+    gameMode: parseGameMode(params.get('mode')),
+    laptop: parseLaptopStage(params.get('laptop')),
+    story: parseStory(params.get('story')),
+    map: params.get('map'),
   };
 }
 

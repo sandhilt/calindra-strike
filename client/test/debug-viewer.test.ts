@@ -47,7 +47,7 @@ test('the viewer URL accepts every weapon tag, including unaccented lowercase ta
 
 test('the viewer URL requires its own key and defaults unknown choices', () => {
   assert.equal(viewerRequest('?weapon=awp&aim=1'), null);
-  const defaults = { weapon: WEAPON.MGL, skin: 'standard', aim: false, reload: null, jam: false, weather: null, flash: false };
+  const defaults = { weapon: WEAPON.MGL, skin: 'standard', aim: false, reload: null, jam: false, weather: null, flash: false, gameMode: null, laptop: null, story: null, map: null };
   assert.deepEqual(viewerRequest('?viewer'), defaults);
   assert.deepEqual(viewerRequest('?viewer&weapon=unknown&skin=unknown&aim=true&reload=bad'), defaults);
   assert.deepEqual(viewerRequest('?viewer&skin=standard&reload='), defaults);
@@ -74,11 +74,17 @@ test('the viewer URL start opens the Forja in the climate and holds the flash on
   assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&weather=nope&flash=1')), {}, 'an unknown climate keeps the weapon viewer');
   assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&flash=1')), {}, 'the flash needs a climate');
   assert.deepEqual(scenarioStartOf(null), {});
+  assert.deepEqual(
+    scenarioStartOf(viewerRequest('?viewer&mode=defuse&laptop=defusing&story=2&map=shopping')),
+    { map: 'shopping', mode: 'defuse', laptop: 'defusing', story: 2 },
+  );
+  assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&mode=ctf')), { map: undefined, mode: 'ctf', laptop: undefined, story: undefined });
+  assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&mode=nope&laptop=nope&story=-1')), {}, 'an unknown mode keeps the weapon viewer');
 });
 
 test('the viewer URL selects the skin and aim pose and clamps reload progress', () => {
   assert.deepEqual(viewerRequest('?viewer&skin=carrapeta&aim=1&reload=0.35'), {
-    weapon: WEAPON.MGL, skin: 'carrapeta', aim: true, reload: 0.35, jam: false, weather: null, flash: false,
+    weapon: WEAPON.MGL, skin: 'carrapeta', aim: true, reload: 0.35, jam: false, weather: null, flash: false, gameMode: null, laptop: null, story: null, map: null,
   });
   assert.equal(viewerRequest('?viewer&reload=-1')?.reload, 0);
   assert.equal(viewerRequest('?viewer&reload=2')?.reload, 1);

@@ -1,7 +1,7 @@
 import { STANCE } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import type { ColleagueView } from '../lunch.ts';
-import { Avatar, COLLEAGUE_LOOK } from './avatar.ts';
+import { Avatar, COLLEAGUE_LOOK, FESTIVE_COLLEAGUE_LOOK, type AvatarLook } from './avatar.ts';
 
 const COLLEAGUE_COLOR = '#f4f4f0';
 /** How fast the drawn colleague catches up with the snapshot position (1/s). */
@@ -12,6 +12,12 @@ const TELEPORT_UNITS = 160;
 export class ColleaguesView {
   readonly group = new THREE.Group();
   private readonly avatars: Avatar[] = [];
+  private readonly look: AvatarLook;
+
+  /** `festive` dresses each colleague in a Christmas kit picked from their name (the Natal map). */
+  constructor(festive = false) {
+    this.look = festive ? FESTIVE_COLLEAGUE_LOOK : COLLEAGUE_LOOK;
+  }
 
   update(colleagues: readonly ColleagueView[], dt: number): void {
     while (this.avatars.length > colleagues.length) {
@@ -27,7 +33,7 @@ export class ColleaguesView {
           this.group.remove(avatar.root);
           avatar.dispose();
         }
-        avatar = new Avatar(c.name, COLLEAGUE_COLOR, COLLEAGUE_LOOK);
+        avatar = new Avatar(c.name, COLLEAGUE_COLOR, this.look);
         avatar.root.position.set(c.x, c.y, c.z);
         avatar.showTag(true);
         this.avatars[i] = avatar;

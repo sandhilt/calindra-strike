@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BTN, CollisionWorld, MapBuilder, WEAPON, applyCmd, createPlayerState, getMaps, spawnState, NO_JAMS } from '@calindra-strike/shared';
+import { BOMB_SITE_RADIUS_UNITS, BTN, CollisionWorld, MapBuilder, WEAPON, applyCmd, createPlayerState, getMaps, spawnState, NO_JAMS } from '@calindra-strike/shared';
 import { BotBrain, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -88,7 +88,7 @@ test('a bot keeps its gun while holding USE to plant', () => {
   const site = { x: 0, y: 0, z: 0 };
   env.mode = 'defuse';
   env.bomb = { kind: 'carried', carrier: self.id };
-  env.bombPlaces = { home: site, site, attackers: self.team };
+  env.bombPlaces = { home: site, site, siteRadius: BOMB_SITE_RADIUS_UNITS, attackers: self.team };
   brain.think(self, env);
   self.state.health -= 40;
   env.tick++;
@@ -103,7 +103,7 @@ test('a laptop carrier far from the site keeps walking instead of rushing', () =
   const site = { x: 0, y: 0, z: 300 };
   env.mode = 'defuse';
   env.bomb = { kind: 'carried', carrier: self.id };
-  env.bombPlaces = { home: site, site, attackers: self.team };
+  env.bombPlaces = { home: site, site, siteRadius: BOMB_SITE_RADIUS_UNITS, attackers: self.team };
   brain.think(self, env);
   self.state.health -= 40;
   env.tick++;

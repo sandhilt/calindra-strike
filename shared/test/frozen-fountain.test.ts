@@ -75,15 +75,14 @@ describe('the Christmas fountain is frozen, the Shopping one still runs', () => 
     assert.deepEqual(solids.filter((b) => b.mat !== 'ice'), plain.boxes.filter((b) => b.solid));
   });
 
-  it('the bomb site is on the top of the lower ice, and the base site is unchanged', () => {
+  it('the bomb disc is centred on the fountain at the lower ice height', () => {
     const site = natal.defuseSite;
     assert.ok(site);
     const floor = natal.boxes.find((b) => b.mat === 'ice' && b.min.y === 0);
     assert.ok(floor);
     assert.equal(site.y, floor.max.y);
-    // Off the centre column, which is solid up to 96, and inside the ring walls.
-    assert.ok(Math.abs(site.x) > 52 || Math.abs(site.z) > 52, 'beside the centre column');
-    assert.ok(Math.abs(site.x) < 136 && Math.abs(site.z) < 136, 'on the ice inside the ring');
+    assert.deepEqual(site, { x: 0, y: floor.max.y, z: 0 });
+    assert.equal(natal.defuseSiteRadius, base.defuseSiteRadius);
     assert.deepEqual(base.defuseSite, { x: 0, y: 0, z: 0 });
   });
 

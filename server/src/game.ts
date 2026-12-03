@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import {
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootRow, takeFromBag, type LootBag,
-  BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY,
+  BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_HEALTH, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY,
   ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
   type EliminationRound, type EliminationSnapshot, type LeadState,
   eyeHeight, blastDamage, carrapetaEnemies, carrapetaKillPoints, carrapetaPointsPerSecond,
@@ -503,7 +503,7 @@ export class Game {
     const player = this.players.get(result.event.by);
     if (!player) return;
     player.state.infiniteMgl = true;
-    player.state.health = MAX_HEALTH;
+    player.state.health = CARRAPETA_HEALTH;
     player.state.armor = CARRAPETA_ARMOR;
     setHalvedAmmo(player.state, this.frenzy.kind === 'frenzy');
     if (this.frenzy.kind === 'frenzy') halveVitals(player.state);
@@ -549,6 +549,7 @@ export class Game {
     this.carrapeta = result.state;
     if (!result.event) return;
     setHalvedAmmo(s, false);
+    s.health = Math.min(s.health, MAX_HEALTH);
     s.armor = Math.min(s.armor, MAX_ARMOR);
     s.infiniteMgl = false;
     s.mag[WEAPON.MGL] = 0;

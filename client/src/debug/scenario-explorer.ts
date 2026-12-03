@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CollisionWorld, DEG, PLAYER_COLORS, SPRAY_RAINBOW_CHANCE, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
+import { CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, PLAYER_RADIUS, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
 import { actionBindingLabel, mouseBinding } from '../game/bindings.ts';
 import { NearbyLoops, ambientEmitters, type Emitter } from '../game/nearby-loops.ts';
@@ -27,7 +27,13 @@ import { h } from '../ui/dom.ts';
 import { lookBy, stepFly, type FlyInput, type FlyPose } from './fly-camera.ts';
 import { forceJam, jamCue, jamPull, jamRules, jamStateOf, type JamCue, type JamMode } from './scenario-jam.ts';
 import { AURA_CHOICES, auraLook, edgeLook, standInSpot, type AuraMode, type EdgeLook } from './scenario-aura.ts';
-
+import { LAPTOP_STAGE_CHOICES, MODE_PREVIEW_CHOICES, MODE_SCENE_HINT, bombViewFor, colleaguesAround, homeFlags, overlayFor, viewFacing, type LaptopStage, type ModePreview } from './scenario-mode.ts';
+import { BombRenderer, type CarrierPose } from '../game/render/bomb.ts';
+import { FlagsView } from '../game/render/flags.ts';
+import { ColleaguesView } from '../game/render/colleagues.ts';
+import { LunchTargetView } from '../game/render/lunch-target.ts';
+import { paintLaptopOverlay } from '../game/laptop/overlay.ts';
+import { SCENARIOS } from '../game/laptop/scenarios.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix } from '@calindra-strike/shared';
 import { CLIMATE_CHOICES, climateFunction, type ClimateChoice, type ExplorerStart } from './climate.ts';
 import { DAY_EXPOSURE, buildLooks, copyLook, createLook, type DayLook } from '../game/render/day-look.ts';
@@ -57,6 +63,18 @@ const JAM_CHOICES: readonly { v: JamMode; label: string }[] = [
   { v: 'always', label: 'sempre' },
 ];
 type Mode = 'fly' | 'walk';
+/** How far in front of an objective the camera stands when the explorer goes to it, in units (tuning value: the whole laptop or backpack in view). */
+const OBJECTIVE_VIEW_DISTANCE_UNITS = 90;
+/** One game mode's objective in the scenery: where to look at it, how it moves, and how it goes away. */
+interface ModeScene {
+  /** Where the objective stands, so the camera can go and look at it. */
+  spot(): { x: number; y: number; z: number };
+  update(now: number, seconds: number, dt: number): void;
+  /** The view jumped (reset position): an objective placed from the view moves with it. */
+  reset?(): void;
+  setQuality?(): void;
+  dispose(): void;
+}
 /** The stand-in holder never reads its id; the view only needs a held state to wear the aura. */
 const STAND_IN_STATE: CarrapetaSnapshot = { kind: 'held', holder: 0, sinceMs: 0, frenzyUntilMs: 0 };
 const STAND_IN_POSE: AvatarPose = { speed: 0, stance: STANCE.STAND, sprinting: false, sliding: false, lean: 0, dropping: false, onGround: true, pitch: 0, protect: false, reloading: false };
@@ -130,6 +148,14 @@ export function createScenarioExplorer(
   const auraEdge = h('div', { class: 'carrapeta-aura hidden', 'aria-hidden': 'true' });
   const jamNote = h('small', { class: 'hint', text: '' });
   let shownJam: string | null = null;
+  /** The game-mode row: the chosen mode's objective stands in the scenery. Built on first use, so the calm explorer costs nothing. */
+  let preview: ModePreview = start.mode ?? 'none';
+  let laptopStage: LaptopStage = start.laptop ?? 'planted';
+  let laptopStory = Math.min(start.story ?? 0, SCENARIOS.length - 1);
+  let activeScene: ModeScene | undefined;
+  const modeNote = h('small', { class: 'hint', text: '' });
+  /** The defusion laptop over the view, the same canvas the match HUD paints while somebody defuses. */
+  const laptopOverlay = h('canvas', { class: 'defuse-overlay hidden', 'aria-hidden': 'true' });
 
   function resetPose() {
     jamNote.textContent = '';
@@ -141,6 +167,7 @@ export function createScenarioExplorer(
     };
     if (mode === 'walk') spawnPlayer();
     placeStandIn();
+    activeScene?.reset?.();
   }
 
   /** Puts the stand-in holder ahead of the view on the ground. Called when the view jumps: reset, map change, aura on. */
@@ -175,6 +202,115 @@ export function createScenarioExplorer(
     const look: EdgeLook = edgeLook(aura, QUALITY[quality]);
     auraEdge.classList.toggle('hidden', look === 'off');
     auraEdge.classList.toggle('frenzy', look === 'frenzy');
+  }
+
+  /** The floor under a point, or 0 where the map has none: the bases of the modes are authored at their walking height. */
+  function floorUnder(x: number, z: number): number {
+    const ground = groundAt(collision, { x, z });
+    return Number.isFinite(ground) ? Math.max(0, ground) : 0;
+  }
+
+  /** debug defusion: the laptop where the match puts it for this stage (at home, or at the site once it leaves the base). */
+  function buildDefuseScene(): ModeScene {
+    const places = bombPlaces(map, defuseBases(map, floorUnder), 0);
+    // The fountain disc is centred on a solid column, so show the laptop beside it.
+    const plantSpot = map.defuseSite ? { ...places.site, z: places.site.z + places.siteRadius - PLAYER_RADIUS } : places.site;
+    const renderer3d = new BombRenderer(QUALITY[quality].laptopScreenRefreshMs);
+    scene.add(renderer3d.group);
+    const planter = (spot: BombPoint): CarrierPose => ({ ...spot, yaw: 0, firstPerson: false });
+    let overlayAt = 0;
+    return {
+      spot: () => (laptopStage === 'home' ? places.home : plantSpot),
+      update(now, seconds) {
+        const spot = laptopStage === 'home' ? places.home : plantSpot;
+        renderer3d.update(bombViewFor(laptopStage, spot, laptopStory, now), now, seconds, camera.position, () => planter(spot), laptopStage === 'home' ? undefined : places);
+        const screen = overlayFor(laptopStage, laptopStory, now);
+        laptopOverlay.classList.toggle('hidden', screen === null);
+        // Repainted at the tier's laptop refresh rate, as the 3D screen is, so a weak tier does not redraw it every frame.
+        if (screen && now >= overlayAt) {
+          overlayAt = now + QUALITY[quality].laptopScreenRefreshMs;
+          paintLaptopOverlay(laptopOverlay, screen);
+        }
+      },
+      setQuality: () => renderer3d.setScreenRefreshMs(QUALITY[quality].laptopScreenRefreshMs),
+      dispose() {
+        renderer3d.dispose();
+        laptopOverlay.classList.add('hidden');
+      },
+    };
+  }
+
+  /** Eu Entrego: both backpacks on their stands. */
+  function buildCtfScene(): ModeScene {
+    const bases = ctfBases(map, floorUnder);
+    const flags = new FlagsView(bases);
+    scene.add(flags.group);
+    const views = homeFlags(bases);
+    return {
+      spot: () => bases[0],
+      update: (now) => flags.update(views, now, () => undefined),
+      dispose: () => flags.dispose(),
+    };
+  }
+
+  /** Hora de almoçar: the first restaurant marked as for a round and the colleagues around it. */
+  function buildLunchScene(): ModeScene | undefined {
+    const place = map.restaurants[0];
+    if (!place) return undefined;
+    const target = new LunchTargetView();
+    const colleagues = new ColleaguesView(map.festive === true);
+    scene.add(target.group, colleagues.group);
+    const around = colleaguesAround(place);
+    return {
+      spot: () => place,
+      update(_now, seconds, dt) {
+        target.update({ ...place, rush: false, side: 'attack' }, seconds);
+        colleagues.update(around, dt);
+      },
+      dispose() {
+        target.group.removeFromParent();
+        target.dispose();
+        colleagues.group.removeFromParent();
+        colleagues.dispose();
+      },
+    };
+  }
+
+  /** Carrapeta Dourada: the golden top lying ahead of the view, as after a holder falls. */
+  function buildCarrapetaScene(): ModeScene {
+    const view = new CarrapetaView(scene);
+    let at = standInSpot(pose);
+    const state = (): CarrapetaSnapshot => ({ kind: 'dropped', rerollAtMs: 0, x: at.x, y: floorUnder(at.x, at.z), z: at.z, frenzyUntilMs: 0 });
+    return {
+      spot: () => ({ x: at.x, y: floorUnder(at.x, at.z), z: at.z }),
+      update: (_now, seconds) => view.update(state(), undefined, seconds, QUALITY[quality], false),
+      reset: () => { at = standInSpot(pose); },
+      dispose: () => view.dispose(),
+    };
+  }
+
+  const MODE_SCENES: Partial<Record<GameMode, () => ModeScene | undefined>> = {
+    defuse: buildDefuseScene,
+    ctf: buildCtfScene,
+    almoco: buildLunchScene,
+    carrapeta: buildCarrapetaScene,
+  };
+
+  /** Puts the camera in front of the objective, looking at it, so choosing a mode shows it at once. */
+  function goToObjective() {
+    const spot = activeScene?.spot();
+    if (!spot) return;
+    pose = { ...pose, ...viewFacing(spot, OBJECTIVE_VIEW_DISTANCE_UNITS, TOUR_EYE_HEIGHT) };
+    if (mode === 'walk') spawnPlayer();
+  }
+
+  /** Swaps the objective for the chosen mode's. Modes with no objects of their own leave the scenery as it is. */
+  function setPreview(next: ModePreview) {
+    preview = next;
+    activeScene?.dispose();
+    activeScene = next === 'none' ? undefined : MODE_SCENES[next]?.();
+    modeNote.textContent = next === 'none' ? '' : MODE_SCENE_HINT[next] + (MODE_SCENES[next] && !activeScene ? ': este mapa não tem o que mostrar' : '');
+    goToObjective();
   }
 
   /** Drops the walker where the camera stands, so switching modes keeps the place. */
@@ -488,6 +624,7 @@ export function createScenarioExplorer(
     if (!map.weather) sfx?.setWeatherBed(0, 0);
     orientSun();
     resetPose();
+    setPreview(preview);
     restartLoops();
     resetStats();
   }
@@ -507,6 +644,7 @@ export function createScenarioExplorer(
     applyShadowQuality(world.sun, QUALITY[quality]);
     world.setQuality(QUALITY[quality]);
     effects?.setQuality(quality);
+    activeScene?.setQuality?.();
     resize();
     resetStats();
   }
@@ -589,6 +727,15 @@ export function createScenarioExplorer(
     buttonRow(h('button', { class: 'btn', type: 'button', text: 'voltar ao início', onclick: resetPose })),
     gunToggle,
     choiceRow<AuraMode>('aura', AURA_CHOICES, () => aura, setAura, nothing, 'um portador de Carrapeta à frente, com a aura da partida; Batata Quente põe o vermelho'),
+    choiceRow<ModePreview>('modo de jogo', MODE_PREVIEW_CHOICES, () => preview, setPreview, nothing, 'o objetivo do modo na cena: laptop, mochilas, restaurante ou Carrapeta'),
+    modeNote,
+    choiceRow<LaptopStage>('laptop', LAPTOP_STAGE_CHOICES, () => laptopStage, (v) => {
+      laptopStage = v;
+    }, nothing, 'só em debug defusion: a etapa do bug, com a tela sobre a vista ao desarmar'),
+    choiceRow('história', SCENARIOS.map((s, i) => ({ v: i, label: s.title })), () => laptopStory, (v) => {
+      laptopStory = v;
+    }, nothing, 'só em debug defusion: a história que o laptop conta'),
+    buttonRow(h('button', { class: 'btn', type: 'button', text: 'ir até o objetivo', onclick: goToObjective })),
     choiceRow<RainbowMode>('spray', RAINBOW_CHOICES, () => rainbowMode, (v) => {
       rainbowMode = v;
     }, nothing, 'cor do spray colocado com a tecla de spray'),
@@ -598,10 +745,11 @@ export function createScenarioExplorer(
 
   orientSun();
   resetPose();
+  if (start.mode) setPreview(start.mode);
   resize();
   return {
     controls,
-    overlays: [jamLine, auraEdge],
+    overlays: [jamLine, auraEdge, laptopOverlay],
     resize,
     update(now: number, dt: number) {
       shotFx.update(now);
@@ -627,6 +775,7 @@ export function createScenarioExplorer(
       loops?.update(dt, camera.position);
       effects?.update(dt, (x, y, z) => Math.max(0, collision.groundBelow(x, y, z, 0)));
       auraElapsed += dt;
+      activeScene?.update(now, auraElapsed, dt);
       const look = auraLook(aura);
       if (look.wearing && standIn) {
         auraView ??= new CarrapetaView(scene);
@@ -655,6 +804,9 @@ export function createScenarioExplorer(
       listeners.abort();
       jamLine.remove();
       auraEdge.remove();
+      activeScene?.dispose();
+      activeScene = undefined;
+      laptopOverlay.remove();
       auraView?.dispose();
       auraView = undefined;
       standIn?.root.removeFromParent();

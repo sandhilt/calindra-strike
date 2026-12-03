@@ -1,4 +1,5 @@
-import { WEATHER_IDS, WEATHERS, weatherAt, type ClimateAt, type WeatherId } from '@calindra-strike/shared';
+import { WEATHER_IDS, WEATHERS, weatherAt, type ClimateAt, type GameMode, type WeatherId } from '@calindra-strike/shared';
+import type { LaptopStage } from './scenario-mode.ts';
 
 /** The climate the scenario explorer shows: the schedule on the page clock, or one forced. */
 export type ClimateChoice = 'auto' | WeatherId;
@@ -8,6 +9,10 @@ export interface ExplorerStart {
   map?: string;
   climate?: ClimateChoice;
   flash?: boolean;
+  /** A game mode whose objective stands in the scene, with the defusion laptop's stage and story. */
+  mode?: GameMode;
+  laptop?: LaptopStage;
+  story?: number;
 }
 
 /** The **clima** row of the explorer: the clock first, then every climate in schedule-table order. */

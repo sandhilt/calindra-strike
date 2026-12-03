@@ -181,6 +181,8 @@ export interface MapDef {
   /** CTF backpack bases by team, authored at their walking surface; flagBases stays the ground spot for the rest. */
   ctfBases?: readonly [BombPoint, BombPoint];
   defuseSite?: BombPoint;
+  /** Horizontal plant radius in world units. Defaults to the standard site radius. */
+  defuseSiteRadius?: number;
   flagBases: readonly [{ x: number; z: number }, { x: number; z: number }];
   dropHeight: number;
   airdropPoints: { x: number; z: number }[];
@@ -201,6 +203,6 @@ export interface MapDef {
   lights: MapLight[];
   props: MapProp[];
   theme: MapTheme;
-  /** A Christmas map: the players' figures wear a hat, beard, antlers or scarf. Look only. */
+  /** A Christmas map: the hora de almoçar colleagues wear a hat, beard, antlers or scarf. Players never do. Look only. */
   festive?: true;
 }

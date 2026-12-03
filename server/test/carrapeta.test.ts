@@ -77,7 +77,7 @@ it('halves the live holder during frenzy, awards a bounty, and restores the new 
   assert.ok((snapshot()?.frenzyUntilMs ?? 0) > game.now());
   assert.equal(first.state.mag[WEAPON.MGL], 3);
   assert.ok(first.state.halvedAmmo);
-  assert.equal(first.state.health, 50);
+  assert.equal(first.state.health, 100);
   assert.equal(first.state.armor, 100);
   game['kill'](first, second, WEAPON.RIFLE, false);
   assert.equal(second.points, BATATA_BOUNTY_POINTS);
@@ -86,7 +86,7 @@ it('halves the live holder during frenzy, awards a bounty, and restores the new 
   assert.equal(second.state.primary, WEAPON.MGL);
   assert.equal(second.state.mag[WEAPON.MGL], 3);
   assert.ok(second.state.halvedAmmo);
-  assert.equal(second.state.health, 50);
+  assert.equal(second.state.health, 100);
   assert.equal(second.state.armor, 100);
   run(BATATA_DURATION_SECONDS * TICK_RATE);
   assert.equal(snapshot()?.frenzyUntilMs, 0);
@@ -239,10 +239,10 @@ it('plays the Batata Quente twice in a match', () => {
   assert.equal(starts.length, 2);
 });
 
-it('gives a new holder 100 health and 200 armour, and keeps them out of airdrops and supply stands', () => {
+it('gives a new holder 200 health and 200 armour, and keeps them out of airdrops and supply stands', () => {
   const { game, first, second, run } = setup(0.9);
   const holder = second.state.primary === WEAPON.MGL ? second : first;
-  assert.equal(holder.state.health, 100);
+  assert.equal(holder.state.health, 200);
   assert.equal(holder.state.armor, 200);
   holder.state.armor = 150;
   const other = holder === first ? second : first;
@@ -275,4 +275,19 @@ it('caps the armour back to the normal maximum once the Carrapeta is lost', () =
   holder.respawnAt = Infinity;
   run(1);
   assert.ok(holder.state.armor <= 100);
+});
+
+it('caps the health back to the normal maximum when the holder loses the Carrapeta alive', () => {
+  const { game, first, second } = setup(0.9);
+  const holder = second.state.primary === WEAPON.MGL ? second : first;
+  assert.equal(holder.state.health, 200);
+  holder.state.health = 150;
+  game['dropPlayerCarrapeta'](holder);
+  assert.equal(holder.state.health, 100);
+  holder.state.health = 40;
+  holder.state.armor = 150;
+  game['carrapeta'] = { kind: 'held', holder: holder.id, sinceTick: game.tick };
+  game['dropPlayerCarrapeta'](holder);
+  assert.equal(holder.state.health, 40, 'a hurt holder keeps what is left');
+  assert.equal(holder.state.armor, 100);
 });

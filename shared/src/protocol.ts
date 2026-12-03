@@ -8,7 +8,7 @@ import { BTN_MASK, CHAT_MAX_LEN, CMDS_PER_PACKET_MAX, NAME_MAX_LEN, PLAYER_COLOR
 import { radioLine } from './radio.ts';
 import type { Cmd, PlayerState } from './sim.ts';
 import { STANCE, type Stance } from './stance.ts';
-import { PRIMARY_CHOICES, WEAPON_COUNT, type WeaponId } from './weapons.ts';
+import { PRIMARY_CHOICES, type WeaponId } from './weapons.ts';
 
 export const MAX_MESSAGE_BYTES = 4096;
 
@@ -349,16 +349,20 @@ export function packState(s: PlayerState): number[] {
     s.stanceLock,
     s.lift,
     s.jamRapAt,
-    ...s.mag,
-    ...s.reserve,
-    ...s.jam,
+    s.secondary,
+    s.mag[s.primary],
+    s.reserve[s.primary],
+    s.jam[s.primary],
+    s.mag[s.secondary],
+    s.reserve[s.secondary],
+    s.jam[s.secondary],
     s.gold ? 1 : 0,
   ];
 }
 
-const PACKED_HEAD_LEN = 27;
-/** Head, then magazines, reserves and jams (one per weapon id), then the gold bit. */
-export const PACKED_STATE_LEN = PACKED_HEAD_LEN + WEAPON_COUNT * 3 + 1;
+const PACKED_HEAD_LEN = 28;
+/** Head, then mag/reserve/jam for each carried gun in slot order, then the gold bit. */
+export const PACKED_STATE_LEN = PACKED_HEAD_LEN + 2 * 3 + 1;
 
 export function unpackState(a: number[], s: PlayerState): void {
   s.x = a[0];
@@ -401,11 +405,16 @@ export function unpackState(a: number[], s: PlayerState): void {
   s.stanceLock = a[24];
   s.lift = a[25];
   s.jamRapAt = a[26];
-  for (let i = 0; i < WEAPON_COUNT; i++) {
-    s.mag[i] = a[PACKED_HEAD_LEN + i];
-    s.reserve[i] = a[PACKED_HEAD_LEN + WEAPON_COUNT + i];
-    s.jam[i] = a[PACKED_HEAD_LEN + 2 * WEAPON_COUNT + i];
-  }
+  s.secondary = a[27] as WeaponId;
+  s.mag.fill(0);
+  s.reserve.fill(0);
+  s.jam.fill(0);
+  s.mag[s.primary] = a[PACKED_HEAD_LEN];
+  s.reserve[s.primary] = a[PACKED_HEAD_LEN + 1];
+  s.jam[s.primary] = a[PACKED_HEAD_LEN + 2];
+  s.mag[s.secondary] = a[PACKED_HEAD_LEN + 3];
+  s.reserve[s.secondary] = a[PACKED_HEAD_LEN + 4];
+  s.jam[s.secondary] = a[PACKED_HEAD_LEN + 5];
 }
 
 // remote player flags

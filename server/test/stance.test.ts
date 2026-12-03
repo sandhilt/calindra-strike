@@ -1,4 +1,4 @@
-import { BTN, CollisionWorld, MapBuilder, RF_PRONE, RF_SLIDE, RF_SPRINT, STANCE, STANCES, WEAPON, getMaps, giveWeapon, leanOfRow, stanceFromFlags } from '@calindra-strike/shared';
+import { BTN, CollisionWorld, MapBuilder, RF_PRONE, RF_SLIDE, RF_SPRINT, STANCE, STANCES, WEAPON, getMaps, switchWeapon, leanOfRow, stanceFromFlags } from '@calindra-strike/shared';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, type ServerPlayer } from '../src/game.ts';
@@ -94,7 +94,7 @@ it('applies hammer heavy damage on secondary-only and light damage with both but
     const target = join('Target');
     place(attacker, 0, 50);
     place(target, 0, 0);
-    giveWeapon(attacker.state, WEAPON.HAMMER);
+    switchWeapon(attacker.state, 3);
     attacker.state.deploy = 0;
     target.state.armor = 0;
     for (let i = 0; i < 5; i++) game.update();

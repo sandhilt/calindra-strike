@@ -12,7 +12,6 @@ export const WEAPON = {
   MGL: 7,
 } as const;
 export type WeaponId = (typeof WEAPON)[keyof typeof WEAPON];
-export const WEAPON_COUNT = 8;
 
 export interface SpreadDef {
   base: number; // radians, standing still
@@ -43,12 +42,18 @@ export interface AdsDef {
   spreadMult: number; // multiplies the weapon's spread while aiming
 }
 
+export type WeaponCategory = 'melee' | 'pistol' | 'shotgun' | 'smg' | 'rifle' | 'sniper' | 'lmg' | 'special';
+
 export interface WeaponDef {
   id: WeaponId;
   name: string;
   tag: string; // short HUD label
-  slot: 1 | 2 | 3;
-  legendary: boolean;
+  key: string;
+  category: WeaponCategory;
+  price: number | null; // ZPC, null if unavailable for purchase
+  killReward: number; // ZPC
+  airdrop?: number; // relative weight in the airdrop pool
+  loadout: boolean;
   special?: true;
   damage: number;
   pellets: number;
@@ -175,8 +180,11 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: WEAPON.HAMMER,
     name: 'Martelo do Eitri',
     tag: 'MARTELO',
-    slot: 3,
-    legendary: false,
+    key: 'hammer',
+    category: 'melee',
+    price: null,
+    killReward: 1500,
+    loadout: false,
     damage: 55,
     pellets: 1,
     headMult: 1.4,
@@ -199,8 +207,11 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: WEAPON.PISTOL,
     name: 'Faísca P9',
     tag: 'FAÍSCA',
-    slot: 2,
-    legendary: false,
+    key: 'pistol',
+    category: 'pistol',
+    price: null,
+    killReward: 300,
+    loadout: false,
     damage: 34,
     pellets: 1,
     headMult: 4,
@@ -223,8 +234,11 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: WEAPON.RIFLE,
     name: 'Forja R7',
     tag: 'R7',
-    slot: 1,
-    legendary: false,
+    key: 'rifle',
+    category: 'rifle',
+    price: 2700,
+    killReward: 300,
+    loadout: true,
     damage: 36,
     pellets: 1,
     headMult: 4,
@@ -247,8 +261,11 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: WEAPON.SMG,
     name: 'Brokkr SMG',
     tag: 'BROKKR',
-    slot: 1,
-    legendary: false,
+    key: 'smg',
+    category: 'smg',
+    price: 1500,
+    killReward: 600,
+    loadout: true,
     damage: 26,
     pellets: 1,
     headMult: 4,
@@ -271,8 +288,11 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: WEAPON.SHOTGUN,
     name: 'Trovão 12',
     tag: 'TROVÃO',
-    slot: 1,
-    legendary: false,
+    key: 'shotgun',
+    category: 'shotgun',
+    price: 1700,
+    killReward: 900,
+    loadout: true,
     damage: 22,
     pellets: 9,
     headMult: 2,
@@ -295,8 +315,12 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: WEAPON.SNIPER,
     name: 'Mjölnir',
     tag: 'AWP',
-    slot: 1,
-    legendary: true,
+    key: 'sniper',
+    category: 'sniper',
+    price: 4750,
+    killReward: 100,
+    airdrop: 0.65,
+    loadout: false,
     damage: 115,
     pellets: 1,
     headMult: 4,
@@ -319,8 +343,12 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: WEAPON.LMG,
     name: 'Ragnarök',
     tag: 'RAGNARÖK',
-    slot: 1,
-    legendary: true,
+    key: 'lmg',
+    category: 'lmg',
+    price: 5750,
+    killReward: 300,
+    airdrop: 0.35,
+    loadout: false,
     damage: 33,
     pellets: 1,
     headMult: 4,
@@ -343,8 +371,11 @@ export const WEAPONS: readonly WeaponDef[] = [
     id: WEAPON.MGL,
     name: 'Azeitadora',
     tag: 'AZT',
-    slot: 1,
-    legendary: false,
+    key: 'mgl',
+    category: 'special',
+    price: null,
+    killReward: 300,
+    loadout: false,
     special: true,
     damage: 125,
     pellets: 1,
@@ -366,12 +397,25 @@ export const WEAPONS: readonly WeaponDef[] = [
   }),
 ];
 
-export const PRIMARY_CHOICES: readonly WeaponId[] = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN];
-export const LEGENDARIES: readonly WeaponId[] = [WEAPON.SNIPER, WEAPON.LMG];
+export const WEAPON_COUNT = WEAPONS.length;
+export const PRIMARY_CHOICES: readonly WeaponId[] = WEAPONS.filter((def) => def.loadout).map((def) => def.id);
+const AIRDROP_POOL = WEAPONS.flatMap(({ id, airdrop }) => airdrop === undefined ? [] : [{ id, weight: airdrop }]);
+const AIRDROP_WEIGHT = AIRDROP_POOL.reduce((total, entry) => total + entry.weight, 0);
+export const LEGENDARIES: readonly WeaponId[] = AIRDROP_POOL.map(({ id }) => id);
 
-/** Airdrop contents: the AWP-style Mjölnir is the headline item (about 2 in 3 crates). */
+export function weaponSlot(def: WeaponDef): 1 | 2 | 3 {
+  return def.category === 'melee' ? 3 : def.category === 'pistol' ? 2 : 1;
+}
+
+/** Pick a weapon from a uniform roll in [0, 1). */
 export function pickLegendary(r: number): WeaponId {
-  return r < 0.65 ? WEAPON.SNIPER : WEAPON.LMG;
+  const roll = r * AIRDROP_WEIGHT;
+  let cutoff = 0;
+  for (const { id, weight } of AIRDROP_POOL) {
+    cutoff += weight;
+    if (roll < cutoff) return id;
+  }
+  return LEGENDARIES[LEGENDARIES.length - 1];
 }
 
 /** CS 1.6 AWP accuracy (cone units), straight from the 1.6 logic: stand still and scope. */

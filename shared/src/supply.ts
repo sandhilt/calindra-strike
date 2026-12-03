@@ -1,5 +1,5 @@
 import { MAX_ARMOR, MAX_HEALTH, TICK_RATE } from './constants.ts';
-import { WEAPON, magCapacity, reserveCapacity, weaponDef, type WeaponId } from './weapons.ts';
+import { magCapacity, reserveCapacity, weaponDef, type WeaponId } from './weapons.ts';
 import type { PlayerState } from './sim.ts';
 
 /**
@@ -20,7 +20,7 @@ export const SUPPLY_RADIUS_UNITS = 64;
 /** A player this much above or below the stand's floor is on another floor and cannot take it (units). */
 export const SUPPLY_FLOOR_TOLERANCE_UNITS = 40;
 
-const stocked = (s: PlayerState): WeaponId[] => [s.primary, WEAPON.PISTOL];
+const stocked = (s: PlayerState): WeaponId[] => [s.primary, s.secondary];
 
 /** True when a restock would give something: a hurt or unarmoured player, or a gun short of ammunition. */
 export function needsSupply(s: PlayerState): boolean {

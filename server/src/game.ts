@@ -555,7 +555,7 @@ export class Game {
     s.mag[WEAPON.MGL] = 0;
     s.reserve[WEAPON.MGL] = 0;
     giveWeapon(s, p.primaryChoice);
-    if (s.lastWeapon === WEAPON.MGL) s.lastWeapon = WEAPON.PISTOL;
+    if (s.lastWeapon === WEAPON.MGL) s.lastWeapon = s.secondary;
     this.emit(result.event);
   }
 

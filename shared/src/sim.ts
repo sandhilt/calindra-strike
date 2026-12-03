@@ -60,6 +60,7 @@ import {
   shellStepTicks,
   shellsToLoad,
   weaponDef,
+  weaponSlot,
 } from './weapons.ts';
 
 export interface PlayerState {
@@ -93,6 +94,7 @@ export interface PlayerState {
   weapon: WeaponId;
   lastWeapon: WeaponId;
   primary: WeaponId;
+  secondary: WeaponId;
   gold: boolean;
   mag: number[];
   reserve: number[];
@@ -167,6 +169,7 @@ export function createPlayerState(): PlayerState {
     weapon: WEAPON.RIFLE,
     lastWeapon: WEAPON.PISTOL,
     primary: WEAPON.RIFLE,
+    secondary: WEAPON.PISTOL,
     gold: false,
     halvedAmmo: false,
     infiniteMgl: false,
@@ -217,7 +220,7 @@ function fillAmmo(s: PlayerState, id: WeaponId): void {
 
 /** Warmup ammo: the reserve of the guns the player holds never runs out; magazines still empty and need reloading. */
 export function refillReserve(s: PlayerState): void {
-  for (const id of [s.primary, WEAPON.PISTOL]) s.reserve[id] = reserveCapacity(weaponDef(id), s.halvedAmmo);
+  for (const id of [s.primary, s.secondary]) s.reserve[id] = reserveCapacity(weaponDef(id), s.halvedAmmo);
 }
 
 /** Puts a freshly (re)spawned player in the sky above (x, z). */
@@ -251,11 +254,12 @@ export function spawnState(s: PlayerState, x: number, y: number, z: number, yaw:
   s.jam.fill(0);
   s.jamRapAt = -1000;
   s.primary = primary;
+  s.secondary = WEAPON.PISTOL;
   s.gold = false;
   fillAmmo(s, primary);
-  fillAmmo(s, WEAPON.PISTOL);
+  fillAmmo(s, s.secondary);
   s.weapon = primary;
-  s.lastWeapon = WEAPON.PISTOL;
+  s.lastWeapon = s.secondary;
   s.reload = 0;
   s.deploy = 0;
   s.recoil = 0;
@@ -265,15 +269,22 @@ export function spawnState(s: PlayerState, x: number, y: number, z: number, yaw:
   s.protect = 0;
 }
 
-/** Airdrop reward: legendary primary with full ammo. */
+/** Replace the gun in its slot and equip it with full ammo. */
 export function giveWeapon(s: PlayerState, id: WeaponId): void {
-  s.primary = id;
-  s.gold = false;
+  const def = weaponDef(id);
+  const slot = weaponSlot(def);
+  if (slot === 3) return;
+  if (slot === 1) {
+    s.primary = id;
+    s.gold = false;
+  } else {
+    s.secondary = id;
+  }
   fillAmmo(s, id);
   s.jam[id] = 0;
   if (s.weapon !== id) s.lastWeapon = s.weapon;
   s.weapon = id;
-  s.deploy = weaponDef(id).deployTicks;
+  s.deploy = def.deployTicks;
   s.reload = 0;
   s.zoom = 0;
   s.resumeZoom = 0;
@@ -286,7 +297,7 @@ export function setHalvedAmmo(s: PlayerState, halved: boolean): void {
   s.halvedAmmo = halved;
   s.reload = 0;
   if (!halved) return;
-  for (const id of [s.primary, WEAPON.PISTOL]) {
+  for (const id of [s.primary, s.secondary]) {
     s.mag[id] = Math.ceil(s.mag[id] / 2);
     s.reserve[id] = Math.ceil(s.reserve[id] / 2);
   }
@@ -792,7 +803,7 @@ export function slotWeapon(s: PlayerState, req: number): WeaponId | -1 {
     case 1:
       return s.primary;
     case 2:
-      return WEAPON.PISTOL;
+      return s.secondary;
     case 3:
       return WEAPON.HAMMER;
     case 4:
@@ -806,17 +817,17 @@ export function slotWeapon(s: PlayerState, req: number): WeaponId | -1 {
 export type WeaponCycleDirection = 'next' | 'previous';
 
 /** The slot request (1 to 3) that steps the wheel from the weapon in hand, wrapping around. */
-export function cycleWeaponSlot(s: Pick<PlayerState, 'primary' | 'weapon'>, direction: WeaponCycleDirection): 1 | 2 | 3 {
-  const order = [s.primary, WEAPON.PISTOL, WEAPON.HAMMER];
+export function cycleWeaponSlot(s: Pick<PlayerState, 'primary' | 'secondary' | 'weapon'>, direction: WeaponCycleDirection): 1 | 2 | 3 {
+  const order = [s.primary, s.secondary, WEAPON.HAMMER];
   const here = Math.max(0, order.indexOf(s.weapon));
   const to = (here + (direction === 'next' ? 1 : 2)) % 3;
   return to === 0 ? 1 : to === 1 ? 2 : 3;
 }
 
-function switchWeapon(s: PlayerState, req: number): void {
+export function switchWeapon(s: PlayerState, req: number): void {
   const target = slotWeapon(s, req);
   if (target === -1 || target === s.weapon) return;
-  if (target !== WEAPON.HAMMER && target !== WEAPON.PISTOL && target !== s.primary) return;
+  if (target !== WEAPON.HAMMER && target !== s.secondary && target !== s.primary) return;
   s.lastWeapon = s.weapon;
   s.weapon = target;
   s.deploy = weaponDef(target).deployTicks;
@@ -829,7 +840,7 @@ function switchWeapon(s: PlayerState, req: number): void {
 function fire(s: PlayerState, def: WeaponDef, seedBase: number, heavy: boolean): ShotInfo {
   const eye = eyePosition(s);
   const [rp, ry] = recoilOffset(def, s.recoil);
-  const spread = def.slot === 3 ? 0 : computeSpread(s, def);
+  const spread = weaponSlot(def) === 3 ? 0 : computeSpread(s, def);
   const yaw = s.yaw + ry;
   const pitch = clamp(s.pitch + rp, -MAX_PITCH, MAX_PITCH);
   const f = dirFromAngles(yaw, pitch);
@@ -869,7 +880,7 @@ function fire(s: PlayerState, def: WeaponDef, seedBase: number, heavy: boolean):
 
 /** The hammer swings and the MGL (Azeitadora) is the one gun that never jams. */
 export function jams(def: WeaponDef): boolean {
-  return def.slot !== 3 && def.id !== WEAPON.MGL;
+  return weaponSlot(def) !== 3 && def.id !== WEAPON.MGL;
 }
 
 const JAM_SEED_SALT = 0x6a616d;
@@ -934,7 +945,7 @@ function weaponTick(s: PlayerState, buttons: number, seedBase: number, rules: Si
   // a jammed gun fires nothing until raps clear it; the rap press itself does not fire
   const rapped = rapJam(s, def, attack);
   const ready = !s.dropping && !s.sprinting && s.deploy === 0 && s.reload === 0 && s.tick >= s.nextFire && s.jam[def.id] <= 0 && !rapped;
-  if (def.slot === 3) {
+  if (weaponSlot(def) === 3) {
     if (ready && (attack || attack2)) {
       const heavy = attack2 && !attack && !!def.heavy;
       s.nextFire = s.tick + (heavy && def.heavy ? def.heavy.ticks : def.fireTicks);

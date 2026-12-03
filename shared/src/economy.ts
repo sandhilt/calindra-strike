@@ -1,43 +1,19 @@
 import { GOLD_PRICE_MULT, ZPC_BALANCE_CAP, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, ZPC_QUOTE_SEED, ZPC_QUOTE_STEP_MS, ZPC_QUOTE_SWING, ZPC_ROUND_LOSS_REWARD, ZPC_ROUND_WIN_REWARD, ZPC_TEAMKILL_PENALTY } from './constants.ts';
 import { clamp, hashSeed } from './math.ts';
-import { WEAPON, isWeaponId, type WeaponId } from './weapons.ts';
+import { WEAPON, WEAPONS, isWeaponId, weaponDef, type WeaponId } from './weapons.ts';
 import type { MatchPhase } from './protocol.ts';
 
-/** Kill money by the weapon that made the kill (CS 1.6 values, in ZPC). */
-export const ZPC_KILL_REWARD: Readonly<Record<WeaponId, number>> = {
-  [WEAPON.HAMMER]: 1500,
-  [WEAPON.PISTOL]: 300,
-  [WEAPON.RIFLE]: 300,
-  [WEAPON.SMG]: 600,
-  [WEAPON.SHOTGUN]: 900,
-  [WEAPON.SNIPER]: 100,
-  [WEAPON.LMG]: 300,
-  [WEAPON.MGL]: 300,
-};
-
-/** Buy prices in ZPC. `null` marks a weapon that cannot be bought: the free defaults (pistol, hammer) and the Azeitadora. */
-export const ZPC_PRICE: Readonly<Record<WeaponId, number | null>> = {
-  [WEAPON.HAMMER]: null,
-  [WEAPON.PISTOL]: null,
-  [WEAPON.RIFLE]: 2700,
-  [WEAPON.SMG]: 1500,
-  [WEAPON.SHOTGUN]: 1700,
-  [WEAPON.SNIPER]: 4750,
-  [WEAPON.LMG]: 5750,
-  [WEAPON.MGL]: null,
-};
-
 export function isBuyableWeapon(v: unknown): v is WeaponId {
-  return isWeaponId(v) && ZPC_PRICE[v] !== null;
+  return isWeaponId(v) && weaponDef(v).price !== null;
 }
 
 export function priceOf(weapon: WeaponId, gold: boolean): number | null {
-  const price = ZPC_PRICE[weapon];
+  const price = weaponDef(weapon).price;
   return price === null ? null : price * (gold ? GOLD_PRICE_MULT : 1);
 }
 
 /** The weapons the buy menu sells, in shortcut order. */
-export const BUY_MENU_WEAPONS: readonly WeaponId[] = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG];
+export const BUY_MENU_WEAPONS: readonly WeaponId[] = WEAPONS.filter((def) => def.price !== null).map((def) => def.id);
 
 /**
  * The primary a player spawns with in an economy match. The loadout is locked there, so every buyer starts from
@@ -52,7 +28,7 @@ export function zpcBalanceAfter(balance: number, delta: number, cap: number = ZP
 
 /** What a kill is worth to its killer. A teamkill takes money instead of paying. */
 export function killReward(weapon: WeaponId, teamkill: boolean): number {
-  return teamkill ? -ZPC_TEAMKILL_PENALTY : ZPC_KILL_REWARD[weapon];
+  return teamkill ? -ZPC_TEAMKILL_PENALTY : weaponDef(weapon).killReward;
 }
 
 /** What a player gets when their team wins a scored round, or loses one. */

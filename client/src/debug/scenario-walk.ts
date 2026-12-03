@@ -1,5 +1,5 @@
 import { ACTIONS, ACTION_IDS, effectiveBindings, type Bindings } from '../game/bindings.ts';
-import { CollisionWorld, TICK_DT, createPlayerState, spawnState, surfaceOf, weaponDef, type Mat, type PlayerState, type ShotInfo, type Surface, type WeaponId } from '@calindra-strike/shared';
+import { CollisionWorld, TICK_DT, createPlayerState, giveWeapon, spawnState, switchWeapon, WEAPON, surfaceOf, weaponDef, weaponSlot, type Mat, type PlayerState, type ShotInfo, type Surface, type WeaponId } from '@calindra-strike/shared';
 
 /** Lifts the walker a little above the floor so it lands on it under gravity, as a spawn does in a match. */
 const SPAWN_LIFT_UNITS = 4;
@@ -67,7 +67,11 @@ export function lookDirection(yaw: number, pitch: number): Vec3 {
 export function spawnWalker(world: CollisionWorld, x: number, z: number, yaw: number, weapon: WeaponId, eyeY: number): PlayerState {
   const ground = world.groundBelow(x, eyeY, z, 0);
   const player = createPlayerState();
-  spawnState(player, x, (Number.isFinite(ground) ? ground : eyeY) + SPAWN_LIFT_UNITS, z, yaw, weapon);
+  const slot = weaponSlot(weaponDef(weapon));
+  spawnState(player, x, (Number.isFinite(ground) ? ground : eyeY) + SPAWN_LIFT_UNITS, z, yaw, slot === 1 ? weapon : WEAPON.RIFLE);
+  if (slot === MELEE_SLOT) switchWeapon(player, slot);
+  if (slot === 2) giveWeapon(player, weapon);
+  player.deploy = 0;
   player.dropping = false;
   return player;
 }
@@ -78,7 +82,7 @@ export function spawnWalker(world: CollisionWorld, x: number, z: number, yaw: nu
  */
 export function shotPaths(world: CollisionWorld, shot: ShotInfo): ShotPath[] {
   const def = weaponDef(shot.weapon);
-  const melee = def.slot === MELEE_SLOT;
+  const melee = weaponSlot(def) === MELEE_SLOT;
   const from = { x: shot.ox, y: shot.oy, z: shot.oz };
   const paths: ShotPath[] = [];
   for (let i = 0; i < shot.dirs.length; i += 3) {

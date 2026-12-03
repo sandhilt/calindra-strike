@@ -224,11 +224,11 @@ export class BotDriver {
     }
     const direction = Math.round(wrapAngle(moveYaw - this.yaw) / (Math.PI / 4));
     if (!settled) buttons |= STEER_BUTTONS[(direction + 8) % 8];
-    const { weapon, mag, reserve } = this.state;
+    const { weapon, secondary, mag, reserve } = this.state;
     if (onTarget && tick % 30 < 20) buttons |= BTN.ATTACK;
     if (mag[weapon] === 0 && reserve[weapon] > 0) buttons |= BTN.RELOAD;
     const slot = mag[weapon] === 0 && reserve[weapon] === 0 && weapon !== WEAPON.HAMMER
-      ? weapon === WEAPON.PISTOL ? 3 : 2
+      ? weapon === secondary ? 3 : 2
       : 0;
     return { buttons, yaw: this.yaw, pitch: this.pitch, weapon: slot };
   }

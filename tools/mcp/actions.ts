@@ -13,9 +13,9 @@ export function weaponSlots(self: PlayerState): {
   const last = self.lastWeapon;
   return {
     primary: self.primary,
-    pistol: WEAPON.PISTOL,
+    pistol: self.secondary,
     hammer: WEAPON.HAMMER,
-    last: last !== self.weapon && (last === WEAPON.HAMMER || last === WEAPON.PISTOL || last === self.primary)
+    last: last !== self.weapon && (last === WEAPON.HAMMER || last === self.secondary || last === self.primary)
       ? last : null,
   };
 }

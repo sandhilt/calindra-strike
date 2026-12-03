@@ -90,6 +90,7 @@ import {
   stanceFromFlags,
   unpackState,
   weaponDef,
+  weaponSlot,
 } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -2110,7 +2111,7 @@ export class ClientGame {
     const def = weaponDef(shot.weapon);
     this.view.fire(shot.heavy);
     this.sfx.shot(shot.weapon, null, shot.heavy);
-    const melee = def.slot === 3;
+    const melee = weaponSlot(def) === 3;
     if (!melee) this.muzzleLight.intensity = 3.5;
     // The tracer leaves the muzzle where it is drawn, so an aimed gun in the middle of the screen does not shoot from the hip.
     const origin = this.viewmodelVisible()
@@ -2159,7 +2160,7 @@ export class ClientGame {
     const r = this.remotes.get(e.id);
     if (r) r.firedAt = this.elapsed;
     if (this.watching() && this.cameraMode === 'first' && e.id === this.followedId) this.view.fire(e.h === 1);
-    if (def.slot === 3) {
+    if (weaponSlot(def) === 3) {
       if (r?.visible) r.avatar.swingHammer(e.h === 1);
       return;
     }
@@ -2764,11 +2765,11 @@ export class ClientGame {
     hud.setVitals(Math.max(0, Math.ceil(s.health)), Math.ceil(s.armor));
     const slots = [
       { key: this.controlLabels.primary, label: weaponDef(s.primary).tag, active: s.weapon === s.primary },
-      { key: this.controlLabels.secondary, label: 'FAÍSCA', active: s.weapon === WEAPON.PISTOL },
-      { key: this.controlLabels.melee, label: 'MARTELO', active: s.weapon === WEAPON.HAMMER },
+      { key: this.controlLabels.secondary, label: weaponDef(s.secondary).tag, active: s.weapon === s.secondary },
+      { key: this.controlLabels.melee, label: weaponDef(WEAPON.HAMMER).tag, active: s.weapon === WEAPON.HAMMER },
     ];
     const { mag, reserve, capacity } = weaponAmmo(s, def, this.match.phase === 'warmup');
-    hud.setWeapon(def.name, def.tag, mag, reserve, def.legendary, def.slot === 3, slots, capacity);
+    hud.setWeapon(def.name, def.tag, mag, reserve, def.airdrop !== undefined, weaponSlot(def) === 3, slots, capacity);
     hud.setReload(s.reload > 0 ? this.localReload.progress(s.tick) : -1);
     hud.setScope(overlay);
     hud.setProtect(s.protect > 0 || s.dropping);
@@ -2776,7 +2777,7 @@ export class ClientGame {
     // dynamic crosshair: gap follows the real spread used by the simulation
     const crosshair = crosshairFor(def, this.aimView, s.dropping, def.id === WEAPON.SNIPER);
     let gap = this.settings.crosshairGap;
-    if (this.settings.dynamicCrosshair && def.slot !== 3) {
+    if (this.settings.dynamicCrosshair && weaponSlot(def) !== 3) {
       const spread = computeSpread(s, def);
       const pxPerRad = this.renderer.domElement.clientHeight / 2 / Math.tan((this.camera.fov * DEG) / 2);
       gap = Math.max(gap, Math.min(80, spread * pxPerRad * 0.9));

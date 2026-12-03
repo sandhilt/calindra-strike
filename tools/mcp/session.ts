@@ -22,6 +22,7 @@ import {
   type GameEvent,
   type ClientMsg,
   weaponDef,
+  weaponSlot,
   cycleWeaponSlot,
   type WeaponCycleDirection,
   type PlayerState,
@@ -375,8 +376,8 @@ export class GameSession {
     const weapon = weaponDef(shot.w);
     const by = this.names.get(shot.id);
     const [ox, oy, oz] = shot.o;
-    const sounds: ViewSound[] = [{ kind: 'shot', pos: shot.o, ref: weapon.slot === 3 ? HEARING_REF_UNITS.hammer : HEARING_REF_UNITS.shot, weapon: weapon.name, by, own: shot.id === v.id }];
-    if (weapon.slot === 3) return sounds;
+    const sounds: ViewSound[] = [{ kind: 'shot', pos: shot.o, ref: weaponSlot(weapon) === 3 ? HEARING_REF_UNITS.hammer : HEARING_REF_UNITS.shot, weapon: weapon.name, by, own: shot.id === v.id }];
+    if (weaponSlot(weapon) === 3) return sounds;
     for (let i = 0; i < shot.e.length && sounds.length <= MAX_IMPACTS_PER_SHOT; i += 3) {
       const length = Math.hypot(shot.e[i] - ox, shot.e[i + 1] - oy, shot.e[i + 2] - oz);
       if (length === 0) continue;

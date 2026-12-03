@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-03
+- Weapon definitions in `shared/src/weapons.ts` supply slots, prices, kill rewards, loadout choices and airdrop weights. Protocol 37 carries the secondary weapon id and ammo and jam counts for the two carried guns in each self snapshot.
 
 - The Christmas kits go back on the players and the podium of `shopping-natal` as well as the hora de almoçar colleagues (`FESTIVE_SOLDIER_LOOK` for the remote avatars and the podium, `FESTIVE_COLLEAGUE_LOOK` for the colleagues, same kit from the same name). Look only.
 - The Christmas kits (Santa hat, elf hat, antlers) move from the players to the hora de almoçar colleagues on `shopping-natal`: players and the podium are plain again, and `ColleaguesView(festive)` dresses each colleague from their name (`FESTIVE_COLLEAGUE_LOOK` in `client/src/game/render/avatar.ts`). This replaces the player kits of the earlier Natal avatars change. Look only.

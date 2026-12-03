@@ -490,14 +490,14 @@ describe('packed state', () => {
       stanceLock: 9,
       onGround: true,
     });
-    a.mag[WEAPON.SMG] = 12;
-    a.reserve[WEAPON.PISTOL] = 33;
+    a.mag[a.primary] = 12;
+    a.reserve[a.secondary] = 33;
     const b = createPlayerState();
     unpackState(packState(a), b);
     assert.partialDeepStrictEqual(b, { stance: STANCE.PRONE, duckHeld: true, sprinting: true, winded: true, slide: 17, lean: -0.56, stanceLock: 9, onGround: true });
     closeTo(b.stamina, 41.2345, 4);
-    assert.equal(b.mag[WEAPON.SMG], 12);
-    assert.equal(b.reserve[WEAPON.PISTOL], 33);
+    assert.equal(b.mag[b.primary], 12);
+    assert.equal(b.reserve[b.secondary], 33);
     for (const stance of [STANCE.STAND, STANCE.CROUCH]) {
       a.stance = stance;
       unpackState(packState(a), b);

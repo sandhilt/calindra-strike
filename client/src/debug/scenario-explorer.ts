@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CollisionWorld, DEG, PLAYER_COLORS, SPRAY_RAINBOW_CHANCE, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, TICK_MS, WEAPON, weaponDef, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
+import { CollisionWorld, DEG, PLAYER_COLORS, SPRAY_RAINBOW_CHANCE, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
 import { actionBindingLabel, mouseBinding } from '../game/bindings.ts';
 import { NearbyLoops, ambientEmitters, type Emitter } from '../game/nearby-loops.ts';
@@ -255,7 +255,9 @@ export function createScenarioExplorer(
   function selectWeapon(id: WeaponId) {
     jamNote.textContent = '';
     weapon = id;
-    if (mode === 'walk') giveWeapon(player, id);
+    if (mode !== 'walk') return;
+    if (id === WEAPON.HAMMER) switchWeapon(player, MELEE_SLOT);
+    else giveWeapon(player, id);
   }
 
   /** Where a shot's tracer and flash leave the gun, as the client places them: the muzzle where it is drawn, aimed or not. */
@@ -283,7 +285,7 @@ export function createScenarioExplorer(
     audio().shot(shot.weapon, null, shot.heavy);
     const eye = new THREE.Vector3(shot.ox, shot.oy, shot.oz);
     const muzzle = muzzlePoint();
-    if (weaponDef(shot.weapon).slot !== MELEE_SLOT) fx.muzzleFlash(muzzle);
+    if (weaponSlot(weaponDef(shot.weapon)) !== MELEE_SLOT) fx.muzzleFlash(muzzle);
     const pattern = fx.gun.projectile(LOCAL_SHOOTER, shot.weapon);
     shotPaths(collision, shot).forEach((path, pellet) => {
       const end = new THREE.Vector3(path.end.x, path.end.y, path.end.z);

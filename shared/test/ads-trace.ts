@@ -11,6 +11,7 @@ import {
   getMaps,
   giveWeapon,
   spawnState,
+  switchWeapon,
   weaponDef, NO_JAMS,
 } from '../src/index.ts';
 
@@ -53,7 +54,8 @@ export function traceNoSightsWeapon(weapon: WeaponId): string {
   const s = createPlayerState();
   spawnState(s, 0, 0.1, 0, 0, WEAPON.RIFLE);
   s.dropping = false;
-  giveWeapon(s, weapon);
+  if (weapon === WEAPON.HAMMER) switchWeapon(s, 3);
+  else giveWeapon(s, weapon);
   let seq = 0;
   const rows: unknown[] = [];
   const step = (buttons: number): void => {

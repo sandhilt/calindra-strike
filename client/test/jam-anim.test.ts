@@ -9,18 +9,19 @@ test('a rap lasts the server gap between two raps', () => {
 
 test('the rap pose is at rest before, after and when no rap happened', () => {
   for (const elapsed of [-1, -0.5, JAM_RAP_SECONDS, JAM_RAP_SECONDS + 1]) {
-    assert.deepEqual(jamRapPose(elapsed), { forward: 0, lift: 0, pitch: 0 }, String(elapsed));
+    assert.deepEqual(jamRapPose(elapsed), { side: 0, lift: 0, yaw: 0, roll: 0 }, String(elapsed));
   }
 });
 
-test('the rap punches forward and back, peaking in the middle of its window', () => {
+test('the rap is a side slap that peaks in the middle of its window and comes back', () => {
   const start = jamRapPose(0);
   const mid = jamRapPose(JAM_RAP_SECONDS / 2);
   const late = jamRapPose(JAM_RAP_SECONDS * 0.9);
-  assert.equal(start.forward, 0);
-  assert.ok(mid.forward > 0, 'the gun moves away from the eye');
-  assert.ok(mid.forward > late.forward, 'it comes back as the window ends');
-  assert.ok(mid.lift > 0 && mid.pitch < 0, 'the receiver lifts and the muzzle dips on the punch');
+  assert.equal(start.side, 0);
+  assert.ok(mid.side > 0, 'the gun is shoved sideways');
+  assert.ok(mid.side > late.side, 'it comes back as the window ends');
+  assert.ok(mid.yaw > 0 && mid.roll > 0, 'the muzzle swings and the receiver rocks with the slap');
+  assert.ok(!('forward' in mid), 'no forward punch');
 });
 
 test('sinceRap counts seconds from the rap tick, and a clock behind the rap is negative', () => {

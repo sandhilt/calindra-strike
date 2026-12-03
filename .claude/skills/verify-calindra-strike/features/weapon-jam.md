@@ -1,6 +1,6 @@
 # Weapon jams
 
-The server and sim own the rule, the wire, the bots and the MCP. The client shows it: the HUD notice, the click and bolt sounds, the rap punch and the jammed droop in the first-person view. The rule is proven by the tests below; the look and sound are proven in the weapon viewer, not the MCP browser (no WebGL there).
+The server and sim own the rule, the wire, the bots and the MCP. The client shows it: the HUD notice, the click and bolt sounds, the side slap of each rap and the jammed droop in the first-person view. The rule is proven by the tests below; the look and sound are proven in the weapon viewer, not the MCP browser (no WebGL there).
 
 Start the isolated server with `WEAPON_JAM=1` (the default). Do not raise the chance through an env: the chance is `JAM_CHANCE_PER_SHOT` in `shared/src/constants.ts`, and only a test may change it.
 

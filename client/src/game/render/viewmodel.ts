@@ -463,11 +463,11 @@ export class ViewModel {
     const seat = reload.seatKick * SEAT_KICK_UNITS;
     this.jamT = stepBlend(this.jamT, p.jammed ?? false, dt, JAM_DROOP_SECONDS);
     const rap = jamRapPose(p.jamRap ?? -1);
-    this.kickGroup.position.set(0, kick * 0.4 + pistolShot.recoil * PISTOL_KICK.riseUnits - seat * 0.5 + rap.lift, kick * 2.4 + pistolShot.recoil * PISTOL_KICK.backUnits + seat - rap.forward);
+    this.kickGroup.position.set(-this.side * rap.side, kick * 0.4 + pistolShot.recoil * PISTOL_KICK.riseUnits - seat * 0.5 + rap.lift, kick * 2.4 + pistolShot.recoil * PISTOL_KICK.backUnits + seat);
     this.kickGroup.rotation.set(
-      kick * 0.09 + pistolShot.recoil * PISTOL_KICK.pitchRad + reload.tilt * RELOAD_PITCH - 0.14 * sprint + rap.pitch,
-      0.38 * sprint,
-      0.3 * sprint - 0.21 * slide - reload.tilt * (exchange?.roll ?? RELOAD_ROLL * framing.roll),
+      kick * 0.09 + pistolShot.recoil * PISTOL_KICK.pitchRad + reload.tilt * RELOAD_PITCH - 0.14 * sprint,
+      0.38 * sprint - this.side * rap.yaw,
+      0.3 * sprint - 0.21 * slide - reload.tilt * (exchange?.roll ?? RELOAD_ROLL * framing.roll) - this.side * rap.roll,
     );
 
     if (this.model) {

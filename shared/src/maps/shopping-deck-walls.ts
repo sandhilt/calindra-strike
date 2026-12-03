@@ -99,6 +99,8 @@ function backWall(b: MapBuilder, kitchenXs: readonly number[], boothXs: readonly
 }
 
 const TRIM_COLLAR = 3;
+/** Let the dark cap own the exposed top without raising the collision box. */
+const TRIM_CAP_RISE_UNITS = 0.5;
 
 /** A free-standing solid on the deck wears the same trim as the walls: dark foot, terracotta skirt, rail, dark head. */
 export function trimSolid(b: MapBuilder, x: number, z: number, width: number, depth: number, height: number): void {
@@ -110,7 +112,8 @@ export function trimSolid(b: MapBuilder, x: number, z: number, width: number, de
   ring(0, BASEBOARD_HEIGHT, 'charcoal');
   ring(BASEBOARD_HEIGHT, WAINSCOT_TOP, 'white', TERRACOTTA);
   ring(WAINSCOT_TOP, WAINSCOT_TOP + RAIL_HEIGHT, 'wood', OAK);
-  ring(height - headHeight, height, 'white', DARK);
+  const capTop = Math.min(height + TRIM_CAP_RISE_UNITS, FOOD_CEILING - DECK);
+  ring(height - headHeight, capTop, 'white', DARK);
 }
 
 const PILLAR_SIDE = 40;

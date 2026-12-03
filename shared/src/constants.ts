@@ -266,6 +266,7 @@ export const GOLD_DAMAGE_MULT = 1.25; // Golden primary hitscan damage multiplie
 export const GOLD_PRICE_MULT = 2; // Golden weapon price multiplier (tuning).
 export const ZPC_BALANCE_CAP = 16000; // default ZPC_CAP
 export const ZPC_BUY_WINDOW_SECONDS = 30; // default ZPC_BUY_WINDOW_SECONDS: after a spawn, time to land and still buy
+export const ZPC_BALANCE_STEP_DEFAULT_MS = 5000; // default ZPC_BALANCE_SECONDS: the balance factor holds for one such window (tuning value)
 export const ZPC_OBJECTIVE_REWARD = 300; // flag capture, bomb plant, bomb defuse: to the player who did it
 export const ZPC_ROUND_WIN_REWARD = 3250; // every player of the team that wins a scored round (a capture, a lunch, a bomb round)
 export const ZPC_ROUND_LOSS_REWARD = 1400; // every player of the other team

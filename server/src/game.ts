@@ -98,6 +98,7 @@ import {
   roundReward,
   zpcBalanceAfter,
   ZPC_BALANCE_CAP,
+  ZPC_BALANCE_STEP_DEFAULT_MS,
   ZPC_BUY_WINDOW_SECONDS,
   ZPC_OBJECTIVE_REWARD,
   ZPC_START_BALANCE,
@@ -261,9 +262,12 @@ export interface ZpcOptions {
   start: number;
   cap: number;
   buyWindowMs: number;
+  balanceStepMs: number; // ZPC_BALANCE_SECONDS: the window the spendable balance holds one quote factor for
 }
 
-const DEFAULT_ZPC: ZpcOptions = { enabled: true, start: ZPC_START_BALANCE, cap: ZPC_BALANCE_CAP, buyWindowMs: ZPC_BUY_WINDOW_SECONDS * 1000 };
+const DEFAULT_ZPC: ZpcOptions = {
+  enabled: true, start: ZPC_START_BALANCE, cap: ZPC_BALANCE_CAP, buyWindowMs: ZPC_BUY_WINDOW_SECONDS * 1000, balanceStepMs: ZPC_BALANCE_STEP_DEFAULT_MS,
+};
 
 interface Airdrop {
   id: number;
@@ -1307,7 +1311,7 @@ export class Game {
       vote: podium ? { options: this.voteOptions, counts: this.voteCounts() } : undefined,
       respawnMs: this.respawnTicks() * TICK_MS,
       friendlyFire: this.friendlyFire && isTeamMode(this.mode),
-      economy: this.economyOn() ? { buyWindowMs: this.zpc.buyWindowMs } : undefined,
+      economy: this.economyOn() ? { buyWindowMs: this.zpc.buyWindowMs, balanceStepMs: this.zpc.balanceStepMs } : undefined,
     };
   }
 
@@ -1804,7 +1808,7 @@ export class Game {
   buy(p: ServerPlayer, weapon: WeaponId, gold = false): void {
     if (p.wallet === null) return;
     const now = this.now();
-    const factor = quoteFactor(now);
+    const factor = quoteFactor(now, this.zpc.balanceStepMs);
     const result = canBuy({
       serverOn: this.zpc.enabled,
       modeOn: hasEconomy(this.mode),

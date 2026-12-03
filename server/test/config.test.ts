@@ -83,8 +83,8 @@ it('configures the capture limit within 0..50', () => {
 });
 
 it('runs the buy menu by default and lets the operator switch it off, retime it or change the wallet', () => {
-  for (const name of ['ZPC_ENABLED', 'ZPC_START', 'ZPC_CAP', 'ZPC_BUY_WINDOW_SECONDS']) stubEnv(name, '');
-  assert.deepEqual(loadConfig().zpc, { enabled: true, start: 800, cap: 16000, buyWindowMs: 30_000 });
+  for (const name of ['ZPC_ENABLED', 'ZPC_START', 'ZPC_CAP', 'ZPC_BUY_WINDOW_SECONDS', 'ZPC_BALANCE_SECONDS']) stubEnv(name, '');
+  assert.deepEqual(loadConfig().zpc, { enabled: true, start: 800, cap: 16000, buyWindowMs: 30_000, balanceStepMs: 5000 });
   stubEnv('ZPC_ENABLED', '0');
   assert.equal(loadConfig().zpc.enabled, false);
   stubEnv('ZPC_ENABLED', 'yes');
@@ -95,6 +95,15 @@ it('runs the buy menu by default and lets the operator switch it off, retime it 
   stubEnv('ZPC_BUY_WINDOW_SECONDS', '0');
   assert.throws(() => loadConfig(), /ZPC_BUY_WINDOW_SECONDS/);
   stubEnv('ZPC_BUY_WINDOW_SECONDS', '');
+  stubEnv('ZPC_BALANCE_SECONDS', '2');
+  assert.equal(loadConfig().zpc.balanceStepMs, 2000);
+  for (const bad of ['0', '61', '2.5', 'soon']) {
+    stubEnv('ZPC_BALANCE_SECONDS', bad);
+    assert.throws(() => loadConfig(), /ZPC_BALANCE_SECONDS/);
+  }
+  stubEnv('ZPC_BALANCE_SECONDS', '60');
+  assert.equal(loadConfig().zpc.balanceStepMs, 60_000);
+  stubEnv('ZPC_BALANCE_SECONDS', '');
   stubEnv('ZPC_START', '2000');
   assert.equal(loadConfig().zpc.start, 2000);
   stubEnv('ZPC_CAP', '1500');

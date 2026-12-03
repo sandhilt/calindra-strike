@@ -189,7 +189,7 @@ export interface MatchInfo {
   vote?: VoteInfo; // podium: map vote for the next match
   respawnMs?: number; // what a death costs in this mode on this server (older servers omit it)
   friendlyFire?: boolean; // true when bullets hurt teammates in this match: a team mode on a server with FRIENDLY_FIRE on (older servers omit it)
-  economy?: { buyWindowMs: number }; // present when the buy menu runs in this match: buyWindowMs is the time after a spawn to buy
+  economy?: { buyWindowMs: number; balanceStepMs: number }; // present when the buy menu runs in this match: buyWindowMs is the time after a spawn to buy, balanceStepMs the window the spendable balance holds one quote factor for
 }
 
 export interface VoteOption {

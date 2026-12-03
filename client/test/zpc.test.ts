@@ -65,11 +65,22 @@ test('the trend compares the last quote with the first', () => {
 });
 
 test('buy rows use the live spendable balance for the shortfall', () => {
-  assert.equal(spendableZpc(null, 0), null);
-  const down = spendableZpc(1500, 0);
-  const up = spendableZpc(1500, 4000);
-  assert.equal(down, effectiveBalance(1500, quoteFactor(0)));
-  assert.equal(up, effectiveBalance(1500, quoteFactor(4000)));
+  const step = 5000;
+  assert.equal(spendableZpc(null, 0, step), null);
+  // The balance holds for a whole window: the same just before its edge as at its start.
+  assert.equal(spendableZpc(1500, 4999, step), spendableZpc(1500, 0, step));
+  let below = -1;
+  let above = -1;
+  for (let at = 0; at < 200 * step && (below < 0 || above < 0); at += step) {
+    const factor = quoteFactor(at, step);
+    if (factor < 1 && below < 0) below = at;
+    if (factor > 1 && above < 0) above = at;
+  }
+  assert.ok(below >= 0 && above >= 0, 'the quote should go both below and above its base');
+  const down = spendableZpc(1500, below, step);
+  const up = spendableZpc(1500, above, step);
+  assert.equal(down, effectiveBalance(1500, quoteFactor(below, step)));
+  assert.equal(up, effectiveBalance(1500, quoteFactor(above, step)));
   assert.ok(down !== null && down < 1500);
   assert.ok(up !== null && up > 1500);
   assert.equal(buyRows(down)[1].offers[0].missing, 1500 - down);

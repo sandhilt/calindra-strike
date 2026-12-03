@@ -6,8 +6,9 @@ export const ZPC_CHART_STEP_MS = 1000;
 /** The chip and its chart redraw this often, not every frame (tuning value). */
 export const ZPC_HUD_REFRESH_MS = 250;
 
-export function spendableZpc(wallet: number | null, nowMs: number): number | null {
-  return wallet === null ? null : effectiveBalance(wallet, quoteFactor(nowMs));
+/** The spendable balance at a server time: the stored wallet times the factor held for its balance window (`stepMs`). */
+export function spendableZpc(wallet: number | null, nowMs: number, stepMs: number): number | null {
+  return wallet === null ? null : effectiveBalance(wallet, quoteFactor(nowMs, stepMs));
 }
 
 export function buyHint(nowMs: number, untilMs: number | null, buyKeyLabel: string): string | null {

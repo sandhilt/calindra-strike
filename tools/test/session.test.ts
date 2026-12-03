@@ -1506,7 +1506,7 @@ function joinedFor(economy: boolean) {
   const ctx = setup();
   const joined = ctx.session.join(args);
   ctx.socket.emit('open', {});
-  ctx.socket.message(economy ? { ...welcome, match: { ...welcome.match, mode: 'ctf', economy: { buyWindowMs: 30000 } } } : welcome);
+  ctx.socket.message(economy ? { ...welcome, match: { ...welcome.match, mode: 'ctf', economy: { buyWindowMs: 30000, balanceStepMs: 5000 } } } : welcome);
   return joined.then(() => ctx);
 }
 const callTool = (session: GameSession, name: string, a: object = {}) => createTools(session).find((t) => t.name === name)!.call(a);
@@ -1521,8 +1521,10 @@ test('get_state.economy carries the wallet, the quote and the prices of the buy 
   socket.message({ t: 'ev', e: [{ k: 'wallet', zpc: 1600 }, { k: 'buyopen', until: time + 11_001 }] });
   economy = JSON.parse((await callTool(session, 'get_state')).content[0].text).economy;
   assert.equal(economy.enabled, true);
-  assert.equal(economy.quoteFactor, quoteFactor(time));
-  assert.equal(economy.balance, effectiveBalance(1600, quoteFactor(time)));
+  assert.equal(economy.balanceStepMs, 5000);
+  assert.equal(economy.quoteFactor, quoteFactor(time, 5000));
+  assert.equal(economy.balance, effectiveBalance(1600, quoteFactor(time, 5000)));
+  assert.equal(economy.secondsToNextBalanceUpdate, 1, 'time 4000 ms is one second before the 5000 ms window edge');
   assert.equal(economy.buyWindowSecondsLeft, 12);
   assert.equal(economy.buyWindowMs, 30000);
   assert.ok(Number.isInteger(economy.quote) && economy.quote >= 100000 && economy.quote <= 999999, `quote ${economy.quote}`);

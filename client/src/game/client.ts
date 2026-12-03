@@ -31,6 +31,7 @@ import {
   TEAMS,
   zpcQuoteAt,
   zpcSeries,
+  ZPC_BALANCE_STEP_DEFAULT_MS,
   LUNCH_COLLEAGUES,
   ZOOM_SENSITIVITY_RATIO,
   PROTOCOL_VERSION,
@@ -1535,7 +1536,7 @@ export class ClientGame {
   buy(weapon: WeaponId, gold: boolean): void {
     if (!this.buyOpen || this.spectator) return;
     const price = priceOf(weapon, gold);
-    if (price === null || (spendableZpc(this.wallet, this.serverNow()) ?? 0) < price) return;
+    if (price === null || (spendableZpc(this.wallet, this.serverNow(), this.balanceStepMs()) ?? 0) < price) return;
     this.net.send({ t: 'buy', weapon, ...(gold ? { gold } : {}) });
   }
 
@@ -1557,8 +1558,13 @@ export class ClientGame {
 
   private refreshBuy(now = this.serverNow()): void {
     if (!this.buyOpen) return;
-    const balance = spendableZpc(this.wallet, now);
+    const balance = spendableZpc(this.wallet, now, this.balanceStepMs());
     this.ui.showBuy({ balance, quote: zpcQuoteAt(now), rows: buyRows(balance ?? 0, this.alive ? { weapon: this.serverState.primary, gold: this.serverState.gold } : null), notice: this.buyNotice });
+  }
+
+  /** The balance window from the match info; an older server sends none, so the default window applies. */
+  private balanceStepMs(): number {
+    return this.match.economy?.balanceStepMs ?? ZPC_BALANCE_STEP_DEFAULT_MS;
   }
 
   /** The ZPC chip refreshes four times a second from the server clock, not every frame. */
@@ -1573,7 +1579,7 @@ export class ClientGame {
       ? buyHint(now, this.buyUntil, actionBindingLabel(this.settings.bindings, 'buy'))
       : null;
     this.hud.setEconomy({
-      balance: spendableZpc(this.wallet, now) ?? 0, quote: zpcQuoteAt(now),
+      balance: spendableZpc(this.wallet, now, this.balanceStepMs()) ?? 0, quote: zpcQuoteAt(now),
       series: zpcSeries(now, ZPC_CHART_POINTS, ZPC_CHART_STEP_MS), hint,
     });
     this.refreshBuy(now);

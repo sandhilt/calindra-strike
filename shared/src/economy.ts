@@ -104,16 +104,25 @@ export function zpcQuoteAt(serverMs: number): number {
 
 const QUOTE_MAX_DEVIATION = Math.max(ZPC_QUOTE_BASE - ZPC_QUOTE_MIN, ZPC_QUOTE_MAX - ZPC_QUOTE_BASE);
 
-export function quoteFactor(serverMs: number): number {
-  return 1 + ZPC_QUOTE_BALANCE_SWING * ((zpcQuoteAt(serverMs) - ZPC_QUOTE_BASE) / QUOTE_MAX_DEVIATION);
+/**
+ * The multiplier on the stored wallet. It is the factor of the quote at the start of the balance window that holds
+ * `serverMs`, so it stays still for the whole window and jumps once at its edge. `stepMs` is the window length
+ * (`MatchInfo.economy.balanceStepMs`, `ZPC_BALANCE_STEP_DEFAULT_MS` by default); it is required so no caller forgets it.
+ * The quote itself (`zpcQuoteAt`) keeps moving continuously.
+ */
+export function quoteFactor(serverMs: number, stepMs: number): number {
+  const windowStart = Math.floor(serverMs / stepMs) * stepMs;
+  return 1 + ZPC_QUOTE_BALANCE_SWING * ((zpcQuoteAt(windowStart) - ZPC_QUOTE_BASE) / QUOTE_MAX_DEVIATION);
 }
 
+/** The spendable balance: the stored wallet times the factor. No cap here, the wallet's own cap (`ZPC_CAP`) already holds it. */
 export function effectiveBalance(stored: number, factor: number): number {
-  return zpcBalanceAfter(Math.round(stored * factor), 0);
+  return Math.max(0, Math.round(stored * factor));
 }
 
 export function storedAfterSpend(stored: number, factor: number, price: number): number {
-  return Math.max(0, Math.round((effectiveBalance(stored, factor) - price) / factor));
+  // A purchase never raises the stored wallet: rounding at a factor below one could add a unit otherwise.
+  return Math.min(stored, Math.max(0, Math.round((effectiveBalance(stored, factor) - price) / factor)));
 }
 
 /** The last `points` quotes up to `serverMs`, oldest first, `stepMs` apart, for the mini chart. */

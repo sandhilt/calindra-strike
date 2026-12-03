@@ -3244,6 +3244,12 @@ input:focus-visible {
   background: radial-gradient(ellipse at center, transparent 58%, rgba(255, 190, 51, 0.35));
   pointer-events: none;
 }
+/* Batata Quente: a red edge outside the gold one (the first layer paints on top). Static, so no per-frame work. */
+.carrapeta-aura.frenzy {
+  background:
+    radial-gradient(ellipse at center, transparent 62%, rgba(255, 59, 47, 0.4)),
+    radial-gradient(ellipse at center, transparent 58%, rgba(255, 190, 51, 0.35));
+}
 .ammo .count .ammo-capacity {
   display: block;
   font-size: 12px;
@@ -3341,6 +3347,20 @@ input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .bomb-carry { animation: none; }
 }
+/* The bag in reach: a small glass line low on the screen, above the ammo, so it never covers the crosshair. */
+.loot-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 26%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  color: var(--text);
+  font: 600 14px var(--mono);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.loot-hint[hidden] { display: none; }
 .bomb-bar { top: 136px; width: 220px; height: 10px; padding: 2px; overflow: hidden; }
 .bomb-bar i { display: block; height: 100%; background: var(--lime, #a5fa00); border-radius: 3px; }
 .bomb-activity {

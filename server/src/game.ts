@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
+  LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootRow, takeFromBag, type LootBag,
   BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY,
   ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
   type EliminationRound, type EliminationSnapshot, type LeadState,
@@ -230,6 +231,7 @@ export interface ServerPlayer {
   lastSeq: number;
   tokens: number;
   using: boolean; // BTN.USE held in the last processed command
+  lootReadyTick: number; // tick before which this player cannot take from a loot bag again
   kills: number;
   points: number;
   deaths: number;
@@ -361,6 +363,9 @@ export class Game {
   /** Every map/mode pair this server plays (rotation order). */
   readonly combos: { map: number; mode: GameMode }[];
   private airdrops: Airdrop[] = [];
+  /** Fallen players' guns and rounds in a live LMS or Gincana round (shared/src/loot.ts). */
+  private lootBags: LootBag[] = [];
+  private lootSeq = 1;
   /** Per supply stand of the map: the tick it is full again, 0 while it is full. */
   private supplyReadyAt: number[] = [];
   private nextAirdropAt = 0;
@@ -904,6 +909,7 @@ export class Game {
       lastSeq: -1,
       tokens: CMD_BURST,
       using: false,
+      lootReadyTick: 0,
       kills: 0,
       points: 0,
       deaths: 0,
@@ -1123,6 +1129,7 @@ export class Game {
       lastSeq: -1,
       tokens: CMD_BURST,
       using: false,
+      lootReadyTick: 0,
       kills: 0,
       points: 0,
       deaths: 0,
@@ -1379,6 +1386,7 @@ export class Game {
       }
       this.elimination = { kind: 'playing', number: round.number + 1, endsAt: eliminationRoundEnd(now, this.phaseEnds) };
       this.roundEntry = { startedAt: now, roster: new Set(ready.map(p => p.token)) };
+      this.lootBags = [];
       for (const p of ready) {
         p.queue.length = 0;
         p.using = false;
@@ -1393,6 +1401,7 @@ export class Game {
     if (outcome === undefined && !timedOut) return;
     const winner = outcome === undefined ? eliminationTimeoutOutcome(aliveGroups) : outcome;
     this.elimination = { kind: 'pause', number: round.number, winner, nextAt: now + ELIMINATION_PAUSE_MS };
+    this.lootBags = [];
     if (winner === null) return;
     const player = this.players.get(winner);
     const score = teams ? ++this.teamScores[winner] : player ? ++player.points : 0;
@@ -1431,6 +1440,7 @@ export class Game {
     this.phase = 'live';
     this.phaseEnds = this.now() + this.opts.matchMs;
     this.airdrops = [];
+    this.lootBags = [];
     this.supplyReadyAt = this.map.supplies.map(() => 0);
     this.nextAirdropAt = this.now() + (this.opts.airdropFirstMs ?? 25_000);
     for (const p of this.players.values()) this.setWallet(p, this.zpc.start);
@@ -1491,6 +1501,7 @@ export class Game {
       if (first && first.points !== second?.points && (this.mode !== 'lms' || first.points)) this.winner = first.id;
     }
     this.airdrops = [];
+    this.lootBags = [];
     this.buildVote();
     this.broadcastMatch();
     // After the results: a kick refills bots, and those must not show up on a podium they never played.
@@ -1528,6 +1539,7 @@ export class Game {
     this.phase = 'warmup';
     this.phaseEnds = 0;
     this.airdrops = [];
+    this.lootBags = [];
     this.results = [];
     this.teamScores[0] = 0;
     this.teamScores[1] = 0;
@@ -1743,6 +1755,7 @@ export class Game {
     const looseDeath = this.mode === 'carrapeta' && this.phase === 'live' && this.carrapeta.kind !== 'held';
     const respawnTicks = this.respawnTicks() + (looseDeath ? CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS : 0);
     this.dropObjective(victim);
+    this.dropLootBag(victim);
     victim.alive = false;
     victim.deaths++;
     victim.deathStreak++;
@@ -1828,6 +1841,42 @@ export class Game {
     giveWeapon(p.state, weapon);
     p.state.gold = gold;
     p.events.push({ k: 'buy', w: weapon, ok: 1, ...(gold ? { g: 1 } : {}) });
+  }
+
+  // ------------------------------------------------------------ loot bags
+
+  /** Bags exist only while a round plays: a fallen player's gun waits on the floor for the rest of that round. */
+  private lootOn(): boolean {
+    return this.liveElimination() && this.elimination.kind === 'playing';
+  }
+
+  /** A player who falls off the map leaves nothing: there is no floor under them to take it from. */
+  private dropLootBag(victim: ServerPlayer): void {
+    if (!this.lootOn() || this.outOfPlayableVolume(victim.state)) return;
+    const bag = bagFromPlayer(this.lootSeq, victim.state, victim.state);
+    if (!bag) return;
+    this.lootSeq++;
+    this.lootBags.push(bag);
+    if (this.lootBags.length > LOOT_BAG_CAP) this.lootBags.splice(0, this.lootBags.length - LOOT_BAG_CAP);
+  }
+
+  /**
+   * A fresh USE press (not held from the last command) takes from the nearest bag in reach that has something for
+   * this player. Bots and the dead cannot, and a cooldown stops a swap from ping-ponging.
+   */
+  private takeLoot(p: ServerPlayer): void {
+    if (!this.lootOn() || p.brain || !p.alive || p.state.dropping || this.inCab(p.state) || this.tick < p.lootReadyTick) return;
+    const reach = this.lootBags
+      .filter((bag) => inLootReach(p.state, bag))
+      .sort((a, b) => lootDistance(p.state, a) - lootDistance(p.state, b));
+    for (const bag of reach) {
+      const took = takeFromBag(p.state, bag);
+      if (!took) continue;
+      this.lootBags = this.lootBags.flatMap((b) => (b.id !== bag.id ? [b] : took.bag ? [took.bag] : []));
+      p.lootReadyTick = this.tick + LOOT_COOLDOWN_TICKS;
+      p.events.push({ k: 'take', id: p.id, bag: bag.id, w: took.w, swap: took.took === 'weapon' ? 1 : 0 });
+      return;
+    }
   }
 
   // ------------------------------------------------------------ airdrops
@@ -1940,6 +1989,7 @@ export class Game {
         p.lastSeq = cmd.seq;
         if (isActiveCommand(cmd, p.lastCmd)) p.lastActiveAt = now;
         p.lastCmd = cmd;
+        const freshUse = (cmd.buttons & BTN.USE) !== 0 && !p.using;
         p.using = (cmd.buttons & BTN.USE) !== 0;
         if (p.alive && this.phase !== 'podium') {
           this.world.liftTick = liftClockTick(cmd.interp, INTERP_DELAY_MS, this.tick);
@@ -1947,6 +1997,7 @@ export class Game {
           if (this.phase === 'warmup') refillReserve(p.state);
           if (shot) this.handleShot(p, shot, cmd.interp);
           this.keepInBounds(p);
+          if (freshUse) this.takeLoot(p);
         } else {
           p.state.yaw = cmd.yaw;
           p.state.pitch = cmd.pitch;
@@ -1977,12 +2028,14 @@ export class Game {
 
   /** Safety net: anyone who escapes the playable volume is put back in the sky. */
   private keepInBounds(p: ServerPlayer): void {
-    const s = p.state;
+    if (!this.outOfPlayableVolume(p.state)) return;
+    if (!this.liveElimination()) this.spawn(p);
+    else if (this.elimination.kind === 'playing') this.kill(p, p, p.state.weapon, false);
+  }
+
+  private outOfPlayableVolume(s: { x: number; y: number; z: number }): boolean {
     const b = this.map.bounds;
-    if (s.y < -200 || s.x < b.minX - 64 || s.x > b.maxX + 64 || s.z < b.minZ - 64 || s.z > b.maxZ + 64) {
-      if (!this.liveElimination()) this.spawn(p);
-      else if (this.elimination.kind === 'playing') this.kill(p, p, p.state.weapon, false);
-    }
+    return s.y < -200 || s.x < b.minX - 64 || s.x > b.maxX + 64 || s.z < b.minZ - 64 || s.z > b.maxZ + 64;
   }
 
   // ------------------------------------------------------------ networking
@@ -2109,6 +2162,7 @@ export class Game {
       ps.push([p.id, round(s.x, 10), round(s.y, 10), round(s.z, 10), round(s.yaw, 1000), round(s.pitch, 1000), flags, s.weapon, round(s.lean, LEAN_ROW_PRECISION)]);
     }
     const ad = this.airdrops.map((d) => [d.id, d.x, round(d.y, 10), d.z, d.w, d.landed ? 1 : 0]);
+    const lb = this.lootBags.map(lootRow);
     const fl = this.flagSnapshot();
     const bm = this.bombSnapshot();
     const lu = this.lunchSnapshot();
@@ -2118,7 +2172,7 @@ export class Game {
     const el = this.eliminationSnapshot();
     const elimination = el ? `,"el":${JSON.stringify(el)}` : '';
     const objective = ca ? `,"ca":${JSON.stringify(ca)}` : '';
-    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)}${objective}${elimination}}`;
+    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}}`;
     const time = this.now();
     for (const p of this.recipients()) {
       const me = 'alive' in p && p.alive && this.phase !== 'podium' ? JSON.stringify(packState(p.state)) : 'null';

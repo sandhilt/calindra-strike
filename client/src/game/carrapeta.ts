@@ -2,6 +2,8 @@ import { BATATA_DOUBLE_EVERY_SECONDS, carrapetaEnemies, holdDeadlineMs, magCapac
 import type { BombRole } from './bomb.ts';
 
 export const CARRAPETA_GOLD = '#ffd54f';
+/** The red of Batata Quente, added to the holder's gold aura during the frenzy (tuning value). */
+export const BATATA_RED = '#ff3b2f';
 export const CARRAPETA_SYMBOL = '◆';
 
 export const CARRAPETA_BANNERS = {

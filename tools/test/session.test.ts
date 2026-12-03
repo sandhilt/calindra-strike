@@ -4,7 +4,7 @@ import { GameSession, type SocketLike, type Clock } from '../mcp/session.ts';
 import { createTools } from '../mcp/tools.ts';
 import type { Log } from '../mcp/log.ts';
 import { BUY_AGENT_WEAPONS } from '../mcp/view.ts';
-import { effectiveBalance, quoteFactor, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
+import { LOOT_USE_WINDOW_MS, effectiveBalance, quoteFactor, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
 class Socket implements SocketLike {
   readyState = 1;
   sent: string[] = [];
@@ -1615,4 +1615,74 @@ test('buy refuses a second purchase while one waits, an unknown weapon, and leav
   assert.equal((await callTool(session, 'buy', { weapon: 'pistol' })).isError, true);
   session.close();
   assert.deepEqual(JSON.parse((await first).content[0].text), { weapon: 'rifle', bought: false, why: 'no-answer' });
+});
+
+async function lootRound(mode: 'lms' | 'gincana' | 'tdm' = 'lms') {
+  const ctx = setup();
+  const joined = ctx.session.join(args);
+  ctx.socket.message({ ...welcome, match: { ...welcome.match, mode, map: 2 } });
+  await joined;
+  const self = createPlayerState();
+  self.onGround = true;
+  const snap = (lb: unknown[][] = [[7, 30, 0, 0, WEAPON.RIFLE]], time = 200) => ctx.socket.message({
+    t: 'snap', time, ack: 0, me: packState(self), ps: [], ad: [], lb, lu: [], lc: [],
+  });
+  return { ...ctx, self, snap };
+}
+
+test('loot perception lists the bags on your floor within 600 units, nearest first, with reach', async () => {
+  const { session, snap } = await lootRound();
+  snap([[7, 30, 0, 0, WEAPON.RIFLE], [8, 300, 0, 0, WEAPON.SMG], [9, 900, 0, 0, WEAPON.SNIPER], [10, 40, 0, 0, WEAPON.SMG]]);
+  const state = JSON.parse(JSON.stringify(session.getState()));
+  assert.deepEqual(state.loot.map((b: { id: number }) => b.id), [7, 10, 8]);
+  assert.partialDeepStrictEqual(state.loot[0], { id: 7, weapon: weaponDef(WEAPON.RIFLE).name, reachable: true, distance: 30 });
+  assert.equal(state.loot[2].reachable, false);
+  session.close();
+});
+
+test('loot perception is empty without a bag', async () => {
+  const { session, snap } = await lootRound('lms');
+  snap([]);
+  assert.deepEqual(JSON.parse(JSON.stringify(session.getState())).loot, []);
+  session.close();
+});
+
+test('use takes a bag in reach with one press, and ends on the take the server sends this player', async () => {
+  const { session, socket, jobs, snap } = await lootRound();
+  snap();
+  const taking = session.use();
+  for (const fn of [...jobs.values()]) fn();
+  const sent = JSON.parse(socket.sent.at(-1)!);
+  assert.ok(sent.c.some((c: number[]) => (c[1] & BTN.USE) !== 0));
+  socket.message({ t: 'ev', e: [{ k: 'take', id: welcome.id, bag: 7, w: WEAPON.RIFLE, swap: 0 }] });
+  assert.deepEqual(await taking, { outcome: 'took', reason: `Took ${weaponDef(WEAPON.RIFLE).name} rounds` });
+  assert.partialDeepStrictEqual(session.getState(), { events: [{ k: 'take', id: welcome.id, bag: 7, w: WEAPON.RIFLE, swap: 0 }] });
+  session.close();
+});
+
+test('use reports a swap by the gun the taker now holds', async () => {
+  const { session, socket, snap } = await lootRound();
+  snap([[7, 30, 0, 0, WEAPON.SMG]]);
+  const taking = session.use();
+  socket.message({ t: 'ev', e: [{ k: 'take', id: welcome.id, bag: 7, w: WEAPON.SMG, swap: 1 }] });
+  assert.deepEqual(await taking, { outcome: 'took', reason: `Swapped for ${weaponDef(WEAPON.SMG).name}` });
+  session.close();
+});
+
+test('use gives up after the short window when nothing is taken', async () => {
+  const { session, snap, advance } = await lootRound();
+  snap();
+  const using = session.use();
+  advance(LOOT_USE_WINDOW_MS);
+  assert.deepEqual(await using, { outcome: 'interrupted', reason: 'No loot taken from the bag in reach' });
+  session.close();
+});
+
+test('use needs a bag within reach, not just one listed', async () => {
+  const { session, snap } = await lootRound();
+  snap([]);
+  assert.throws(() => session.use(), /No loot bag within reach; move_to one first/);
+  snap([[7, 500, 0, 0, WEAPON.RIFLE]]);
+  assert.throws(() => session.use(), /No loot bag within reach/);
+  session.close();
 });

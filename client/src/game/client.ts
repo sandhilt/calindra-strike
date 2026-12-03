@@ -122,6 +122,8 @@ import { CARRAPETA_GOLD, CARRAPETA_SYMBOL, carrapetaFeed, carrapetaRole, carrape
 import { CarrapetaView } from './render/carrapeta.ts';
 import { friendlyFireMarker } from './friendly-fire.ts';
 import { AirdropView } from './render/airdrop.ts';
+import { LootView } from './render/loot.ts';
+import { lootHint } from './loot-hint.ts';
 import { SuppliesView } from './render/supply.ts';
 import { Avatar } from './render/avatar.ts';
 import type { GroundAt } from './render/debris-sim.ts';
@@ -137,6 +139,7 @@ import { INTEGRATED_GPU_TIP, lightRtSupported } from './render/rt-support.ts';
 import { surfaceOf } from './surface.ts';
 import { Panting } from './panting.ts';
 import { onDuct } from '@calindra-strike/shared';
+import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { PodiumScene } from './render/podium.ts';
 import { FollowedViewTracker } from './render/follow-view.ts';
 import { BOT_FIRING_HOLD_SECONDS, visualSprint } from './render/run-pose.ts';
@@ -378,6 +381,9 @@ export class ClientGame {
   private lastButtons = 0;
   private nextKeystrokeAt = 0;
   private readonly airdrops = new Map<number, AirdropView>();
+  /** The loot bags of LMS and Gincana: the view draws them, the list feeds the USE hint. */
+  private lootView: LootView | null = null;
+  private lootSpots: readonly LootSpot[] = [];
   private suppliesView: SuppliesView | null = null;
   /** Whether each supply stand of the map is full, from the last snapshot. */
   private supplyFull: boolean[] = [];
@@ -857,6 +863,10 @@ export class ClientGame {
     }
     this.airdrops.clear();
     this.suppliesView?.dispose();
+    this.lootView?.dispose();
+    this.lootView = new LootView();
+    this.scene.add(this.lootView.group);
+    this.lootSpots = [];
     this.suppliesView = new SuppliesView(this.map.supplies);
     this.scene.add(this.suppliesView.group);
     this.supplyFull = this.map.supplies.map(() => true);
@@ -1093,6 +1103,8 @@ export class ClientGame {
     }
 
     this.supplyFull = m.su.map((readyAt) => readyAt === 0);
+    this.lootSpots = m.lb.flatMap((row) => { const spot = lootFromRow(row); return spot ? [spot] : []; });
+    this.lootView?.sync(this.lootSpots);
     const present = new Set<number>();
     for (const [id, x, y, z, w, landed] of m.ad) {
       present.add(id);
@@ -1199,6 +1211,8 @@ export class ClientGame {
         }
         if (e.to === this.myId) {
           this.alive = false;
+          // The last snapshot before a lethal hit still holds the old health, and no HUD update runs while dead, so the vitals show 0 here.
+          this.hud.setVitals(0, Math.ceil(this.me.armor));
           this.buyUntil = null;
           this.input.clearProne();
           this.deathAt = performance.now();
@@ -1238,6 +1252,11 @@ export class ClientGame {
         }
         break;
       }
+      case 'take':
+        // Owner only: a bag taken in LMS or Gincana. The gun the taker holds changes through the snapshot.
+        this.sfx.bagTake(e.swap === 1);
+        this.hud.info(e.swap === 1 ? `pegou a ${weaponDef(e.w).name} do chão` : 'pegou munição do chão');
+        break;
       case 'supply':
         if (e.id === this.myId) {
           this.sfx.loot();
@@ -1342,7 +1361,7 @@ export class ClientGame {
     this.carrapetaView = undefined;
     this.hud.clearCarrapetaBanner();
     this.hud.setCarrapetaStatus(null);
-    this.hud.setCarrapetaAura(false);
+    this.hud.setCarrapetaAura(false, false);
   }
 
   private skinOf(id: number, flags = 0): WeaponSkin {
@@ -1359,11 +1378,13 @@ export class ClientGame {
     const firstPerson = this.spectator
       ? this.cameraMode === 'first' && holder === this.followedId && holder >= 0
       : this.alive && holder === this.myId;
-    const aura = QUALITY[this.settings.quality].carrapetaAura;
-    this.hud.setCarrapetaAura(aura && firstPerson);
-    // The top draws on every tier; only the beam and the aura follow carrapetaAura.
+    const tier = QUALITY[this.settings.quality];
+    // Batata Quente: the holder's aura gains its red layer, on every player's screen (remote holders included).
+    const frenzy = state !== null && state.frenzyUntilMs > this.serverNow();
+    this.hud.setCarrapetaAura(tier.carrapetaAura && firstPerson, frenzy);
+    // The top and the body haze draw on every tier; only the beam and the floor ring follow carrapetaAura.
     if (state && state.kind !== 'none') this.carrapetaView ??= new CarrapetaView(this.scene);
-    this.carrapetaView?.update(state, this.remotes.get(holder)?.avatar.root, this.elapsed, aura);
+    this.carrapetaView?.update(state, this.remotes.get(holder)?.avatar.root, this.elapsed, tier, frenzy);
   }
 
   /** E pressed where it cannot plant or defuse: say why instead of failing silently. */
@@ -2148,6 +2169,7 @@ export class ClientGame {
     this.updateCarrapetaView();
     for (const a of this.airdrops.values()) a.update(dt, this.elapsed, this.camera.position);
     this.suppliesView?.update(this.supplyFull, this.elapsed);
+    this.lootView?.update(this.elapsed);
     this.flagRenderer?.update(this.flags, this.serverNow(), this.carrierBack);
     this.colleaguesView?.update(this.lunch?.colleagues ?? [], dt);
     this.lunchTargetView?.update(this.lunchTarget(), this.elapsed);
@@ -2562,6 +2584,7 @@ export class ClientGame {
     const following = this.lunch && !this.spectator && this.alive ? followersOf(this.lunch, this.myId) : 0;
     hud.setLunchFollowers(following, this.lunch?.colleagues.length ?? 0, followersText(following, this.lunch?.colleagues.length ?? 0));
     this.updateEconomyHud(now);
+    hud.setLootHint(lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots }));
     const showStamina = !this.spectator && this.alive && (s.sprinting || s.winded || s.stamina < STAMINA_MAX);
     hud.setStamina(s.stamina / STAMINA_MAX, showStamina, showStamina && s.winded);
     hud.setStance(s.stance, this.alive, s.lean);
@@ -2736,6 +2759,8 @@ export class ClientGame {
     this.colleaguesView?.dispose();
     this.lunchTargetView?.dispose();
     this.bombRenderer?.dispose();
+    this.lootView?.dispose();
+    this.lootView = null;
     this.suppliesView?.dispose();
     this.world?.dispose();
     this.nearbyLoops?.dispose();

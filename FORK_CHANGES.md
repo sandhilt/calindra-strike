@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-03
 
+- The pause menu's tab row no longer gets squeezed: with the tallest page the menu reached its max height and flex shrank `.menu-tabs`, clipping the labels (36 px row measured down to 14 px in a static copy of the layout). The row now has `flex: none` in `client/src/styles.css`. Look only.
 - Aimed shots leave from the gun: the tracer (match) and the muzzle flash and tracer (debug explorer) started at a fixed spot near the hip, so with the gun centred by aiming they came from where it would be without aiming. They now start at the muzzle as drawn (`ViewModel.pointInWorld` in `client/src/game/render/viewmodel.ts`, used by `ClientGame.onLocalShot` and the explorer's `muzzlePoint`). Look only.
 
 - Shopping Sul Rio: Natal has twinkling light strands around the pharmacy crosses at Droga Raio and the mirrored Pague Pouco storefront on the Mirante, visible on high graphics (`shopping-natal.ts`).

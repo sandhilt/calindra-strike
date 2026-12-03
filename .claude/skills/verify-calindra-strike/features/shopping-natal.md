@@ -1,4 +1,4 @@
-# Shopping Sul Rio: Natal
+# Shopping Valhalla: Natal
 
 Start the sandbox with `GAME_MAPS=shopping-natal`. Join in a WebGL-capable browser and visit both atrium plinths and the upper floors. Check the seated Santa, both reindeer and their harness, the standing Santas' outfits, and the hat on the KFG mascot. Compare with a run on `GAME_MAPS=shopping`, where the cars and the regular KFG signs are visible.
 

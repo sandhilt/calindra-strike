@@ -9,7 +9,7 @@ import { dressStore, storeAccent, STORE_HALF_WIDTH, TILL_HEIGHT } from './shoppi
 import type { EscalatorTravel } from './types.ts';
 
 /**
- * The top floor of Shopping Sul Rio, "Mirante": a gallery over the food court that looks out over the atrium, with a
+ * The top floor of Shopping Valhalla, "Mirante": a gallery over the food court that looks out over the atrium, with a
  * supply stand in the middle. Authored for the north half inside `b.mirrored`. Two stair bays at the ends of the strip
  * (escalators between the food court deck and the top floor) and the glass lift near the middle connect it.
  */

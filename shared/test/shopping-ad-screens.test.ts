@@ -6,7 +6,7 @@ function screensOf(map: MapDef) {
   return map.props.flatMap((p) => (p.kind === 'adScreen' ? [p] : []));
 }
 
-describe('Shopping Sul Rio ad screens', () => {
+describe('Shopping Valhalla ad screens', () => {
   for (const id of ['shopping', 'shopping-natal']) {
     const map = getMaps().find((m) => m.id === id);
     assert.ok(map);

@@ -373,8 +373,8 @@ function festiveLifts(props: readonly MapProp[]): MapProp[] {
 }
 
 /**
- * Shopping Sul Rio at Christmas: the base map with decoration, snow and its own radio. The base is called and
- * extended, so any change to Shopping Sul Rio shows up here.
+ * Shopping Valhalla at Christmas: the base map with decoration, snow and its own radio. The base is called and
+ * extended, so any change to Shopping Valhalla shows up here.
  */
 export function buildShoppingNatal(): MapDef {
   const base = buildShopping({ displayCar: false, frozenFountain: true });
@@ -384,7 +384,7 @@ export function buildShoppingNatal(): MapDef {
   return {
     ...base,
     id: 'shopping-natal',
-    name: 'Shopping Sul Rio: Natal',
+    name: 'Shopping Valhalla: Natal',
     subtitle: 'árvore, Papai Noel, renas e neve no átrio',
     boxes: [...base.boxes, ...b.boxes],
     lights: [...base.lights, ...b.lights],

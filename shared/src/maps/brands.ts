@@ -1,5 +1,5 @@
 /**
- * Parody storefronts for the Shopping Sul Rio map. Each brand is drawn by the client as a sign texture;
+ * Parody storefronts for the Shopping Valhalla map. Each brand is drawn by the client as a sign texture;
  * `food` brands are the food court restaurants, `shop` brands the ground floor stores and `boutique` brands
  * the smaller shops along the back wall of the Mirante, and `floor` brands the level signs at the lift.
  */

@@ -1,5 +1,5 @@
 /**
- * The layout of Shopping Sul Rio, shared by the files that author it: ground floor, the food court
+ * The layout of Shopping Valhalla, shared by the files that author it: ground floor, the food court
  * deck and the top floor above it, each one a floor slab thick under its walking surface.
  */
 export const X = 1536;

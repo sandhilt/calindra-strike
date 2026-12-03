@@ -199,7 +199,7 @@ describe('Tô de Brinques, the toy shop of the Mirante', () => {
   });
 });
 
-describe('the stores of Shopping Sul Rio', () => {
+describe('the stores of Shopping Valhalla', () => {
   /** A store landmark is its brand name, then " (Mirante)" on the top floor, then a compass corner when both halves share it. */
   const brandOf = (landmark: string): StoreBrand | undefined => {
     const name = landmark.replace(/ \([NS][OE]\)$/, '').replace(/ \(Mirante\)$/, '');

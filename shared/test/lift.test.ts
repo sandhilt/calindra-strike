@@ -241,7 +241,7 @@ describe('riding a lift', () => {
   });
 });
 
-describe('the Shopping Sul Rio lifts', () => {
+describe('the Shopping Valhalla lifts', () => {
   const shopping = getMaps().find((m) => m.id === 'shopping');
   assert.ok(shopping);
   const world = new CollisionWorld(shopping);

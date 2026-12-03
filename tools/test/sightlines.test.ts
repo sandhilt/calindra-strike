@@ -24,7 +24,7 @@ describe('sightlines', () => {
   });
 
   // Before the cover: 50.2% of pairs clear, 38.0% over 800 units, lane p90 1994. Raise these only on purpose.
-  it('keeps Shopping Sul Rio free of long clean shots', () => {
+  it('keeps Shopping Valhalla free of long clean shots', () => {
     const s = measure('shopping');
     assert.ok(s.clearPairs <= 0.25, `${(s.clearPairs * 100).toFixed(1)}% of pairs have a clear line`);
     assert.ok(s.longClearPairs <= 0.16, `${(s.longClearPairs * 100).toFixed(1)}% of pairs have a clear line over 800 units`);

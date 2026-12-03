@@ -1,4 +1,5 @@
 import { ACTIONS, ACTION_IDS, effectiveBindings, type Bindings } from '../game/bindings.ts';
+import { holdLean } from '../game/lean-input.ts';
 import { CollisionWorld, TICK_DT, createPlayerState, giveWeapon, spawnState, switchWeapon, WEAPON, surfaceOf, weaponDef, weaponSlot, type Mat, type PlayerState, type ShotInfo, type Surface, type WeaponId } from '@calindra-strike/shared';
 
 /** Lifts the walker a little above the floor so it lands on it under gravity, as a spawn does in a match. */
@@ -35,7 +36,8 @@ export function walkButtons(held: ReadonlySet<string>, bindings: Bindings): numb
     const bit = ACTIONS[id].bit;
     if (bit !== undefined && effectiveBindings(bindings, id).some((code) => held.has(code))) buttons |= bit;
   }
-  return buttons;
+  const leanHeld = effectiveBindings(bindings, 'lean').some((code) => held.has(code));
+  return holdLean(buttons, leanHeld);
 }
 
 /** The weapon slot a key asks for (1 to 4), or 0 when the key is not a weapon key. */

@@ -19,11 +19,10 @@ test('tips follow rebound fire and aim', () => {
   assert.ok(!allText(rebound).includes('Mouse 1'));
 });
 
-test('lean tips use the keyboard keys of the bindings, not the side buttons', () => {
-  assert.match(tipText({}, 'Inclinar'), /Use ← \/ F e → \/ H\./);
-  assert.ok(!tipText({}, 'Inclinar').includes('Mouse 4'));
-  const rebound = setBinding(setBinding({}, 'leanLeft', 'KeyU'), 'leanRight', 'KeyO');
-  assert.match(tipText(rebound, 'Inclinar'), /Use U e O\./);
+test('lean tips use the keyboard hold key and the bound movement keys', () => {
+  assert.equal(tipText({}, 'Inclinar'), 'Segure F e use A/D para inclinar.');
+  const rebound = { lean: ['KeyU'], left: ['KeyJ'], right: ['KeyL'] };
+  assert.equal(tipText(rebound, 'Inclinar'), 'Segure U e use J/L para inclinar.');
 });
 
 test('weapon tips name the scroll bindings and no tip is empty', () => {
@@ -48,15 +47,10 @@ test('aim tip says to hold the click and every gesture tip points at the control
   for (const tip of touchpadTips({})) assert.ok(!tip.text.includes('nesta página'), tip.title);
 });
 
-test('a lean bound only to a side button names that side and keeps the other side\'s keys', () => {
-  const text = tipText(setBinding({}, 'leanLeft', 'Mouse4'), 'Inclinar');
-  assert.match(text, /^Inclinar para a esquerda está só em botão do mouse/);
+test('a mouse-only lean binding points touchpad players to the controls tab', () => {
+  const text = tipText(setBinding({}, 'lean', 'Mouse4'), 'Inclinar');
+  assert.match(text, /botão do mouse que o touchpad não tem/);
   assert.match(text, /Troque o atalho na aba controles do menu Esc por uma tecla\./);
-  assert.match(text, /Para a direita, use → \/ H\.$/);
-  assert.ok(!text.includes('Mouse 4'));
-  const both = tipText(setBinding(setBinding({}, 'leanLeft', 'Mouse4'), 'leanRight', 'Mouse5'), 'Inclinar');
-  assert.match(both, /^Inclinar para a esquerda e a direita/);
-  assert.ok(!both.includes('Para a'));
 });
 
 test('a partial wheel rebind names only the wheel that still switches weapons', () => {

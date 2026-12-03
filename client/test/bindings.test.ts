@@ -28,12 +28,12 @@ test('a keyboard or mouse override replaces the defaults for that action', () =>
 });
 
 test('reset restores every default alias for one action or clears all overrides', () => {
-  const bindings = setBinding(setBinding({}, 'leanLeft', 'Mouse3'), 'fire', 'KeyU');
-  const reset = resetBinding(bindings, 'leanLeft');
+  const bindings = setBinding(setBinding({}, 'lean', 'Mouse3'), 'fire', 'KeyU');
+  const reset = resetBinding(bindings, 'lean');
   assert.deepEqual(reset, { fire: ['KeyU'] });
-  assert.deepEqual(effectiveBindings(reset, 'leanLeft'), ['ArrowLeft', 'KeyF', 'Mouse4']);
+  assert.deepEqual(effectiveBindings(reset, 'lean'), ['KeyF', 'Mouse4']);
   assert.deepEqual(effectiveBindings(resetBindings(), 'fire'), ['Mouse1']);
-  assert.deepEqual(setBinding(bindings, 'fire', 'Mouse1'), { leanLeft: ['Mouse3'] });
+  assert.deepEqual(setBinding(bindings, 'fire', 'Mouse1'), { lean: ['Mouse3'] });
 });
 
 test('saved data drops unknown actions, reserved codes, duplicates and malformed entries', () => {
@@ -51,17 +51,19 @@ test('saved data drops unknown actions, reserved codes, duplicates and malformed
     reload: ['KeyR'],
     right: [],
     unknown: ['KeyO'],
+    leanLeft: ['KeyH'],
+    leanRight: ['Mouse5'],
   }), { fire: ['KeyU'] });
 });
 
 test('conflicts use effective bindings and preserve other actions when sharing is accepted', () => {
-  assert.deepEqual(bindingConflicts({}, 'fire', ['KeyF', 'Mouse5']), ['leanLeft', 'leanRight']);
-  const moved = setBinding({}, 'leanLeft', 'Mouse3');
+  assert.deepEqual(bindingConflicts({}, 'fire', ['KeyF', 'Mouse5']), ['lean']);
+  const moved = setBinding({}, 'lean', 'Mouse3');
   assert.deepEqual(bindingConflicts(moved, 'fire', ['KeyF']), []);
   const shared = setBinding(moved, 'fire', 'Mouse3');
-  assert.deepEqual(bindingConflicts(shared, 'fire', ['Mouse3']), ['leanLeft']);
-  assert.deepEqual(effectiveBindings(shared, 'leanLeft'), ['Mouse3']);
-  assert.deepEqual(bindingConflicts(resetBinding(setBinding(moved, 'fire', 'KeyF'), 'leanLeft'), 'leanLeft', ACTIONS.leanLeft.defaults), ['fire']);
+  assert.deepEqual(bindingConflicts(shared, 'fire', ['Mouse3']), ['lean']);
+  assert.deepEqual(effectiveBindings(shared, 'lean'), ['Mouse3']);
+  assert.deepEqual(bindingConflicts(resetBinding(setBinding(moved, 'fire', 'KeyF'), 'lean'), 'lean', ACTIONS.lean.defaults), ['fire']);
 });
 
 test('settings round-trip overrides and tolerate old or broken JSON', (t) => {

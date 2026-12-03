@@ -1,5 +1,6 @@
 import { BTN, DEG, MAX_PITCH, clamp, wrapAngle } from '@calindra-strike/shared';
 import { CROUCH_TAPS_IDLE, type CrouchTapState, pressCrouch } from './crouch-taps.ts';
+import { holdLean } from './lean-input.ts';
 import { PRONE_CANCEL_BUTTONS, nextProne } from './prone-input.ts';
 
 import { ACTIONS, ACTION_IDS, type ActionId, type Bindings, effectiveBindings, mouseBinding } from './bindings.ts';
@@ -173,7 +174,7 @@ export class Input {
     for (const { id, bit } of BUTTON_ACTIONS) {
       if (this.down(id)) buttons |= bit;
     }
-    return buttons;
+    return holdLean(buttons, this.down('lean'));
   }
 
   buttons(): number {

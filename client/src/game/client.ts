@@ -2483,10 +2483,7 @@ export class ClientGame {
     if (this.match.phase === 'live') {
       const left = Math.max(0, this.match.endsAt - now);
       const sec = Math.ceil(left / 1000);
-      const joinSeconds = round?.kind === 'waiting' && round.startsAt !== undefined
-        ? Math.ceil((round.startsAt - now) / 1000) : 0;
-      const status = round?.kind === 'waiting'
-        ? (joinSeconds > 0 ? `rodada começa em ${formatCountdown(joinSeconds)}` : 'esperando jogadores')
+      const status = round?.kind === 'waiting' ? 'esperando jogadores'
         : round?.kind === 'pause' ? `próxima rodada em ${Math.max(0, Math.ceil((round.nextAt - now) / 1000))} s`
         : round ? `rodada ${round.number} · ${round.teamsAlive?.join(' × ') ?? round.alive} vivos` : null;
       const mode = MODE_LABEL[this.match.mode];

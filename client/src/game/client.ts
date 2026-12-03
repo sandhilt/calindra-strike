@@ -110,6 +110,8 @@ import type { Connection } from './net.ts';
 import { BLACK_FRIDAY_PITCH, BLACK_FRIDAY_TAG, DEFUSE_BANNER_MS, useRefusal, beepIntervalMs, bombMessage, bombRole, bombStatus, bombView, carryNotice, defuseBannerScene, defuseProgress, fuseUrgency, plantProgress, scoreUnit, type BombView, type DefuseBanner } from './bomb.ts';
 import { flagViews, flagMessage, flagStatus, flagAlerts, type FlagView, type FlagViewer } from './flags.ts';
 import { leadBanner } from './lead-banner.ts';
+import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
+import { roundClockSeconds } from './round-clock.ts';
 import { BombRenderer, type CarrierPose } from './render/bomb.ts';
 import { FlagsView } from './render/flags.ts';
 import { ColleaguesView } from './render/colleagues.ts';
@@ -391,6 +393,8 @@ export class ClientGame {
   private lastBeep = -1;
 
   private elimination?: EliminationSnapshot;
+  /** Round wins per winner (player id or team index) this match, counted from the pauses seen; a late joiner misses earlier ones. */
+  private readonly roundWins = new Map<number, number>();
   private deathAt = 0;
   /** The respawn delay the server announced with the kill, when it is longer than the mode's usual one. */
   private deathWaitMs: number | undefined;
@@ -951,6 +955,28 @@ export class ClientGame {
     }
   }
 
+  /**
+   * The round-end banner, once per round, on its first pause. The next round starting (or the round state leaving the pause)
+   * takes it down. Cheap: text and CSS only, no QualityProfile column.
+   */
+  private onRoundSnap(before: EliminationSnapshot | undefined, after: EliminationSnapshot | undefined): void {
+    if (before?.kind === 'pause' && after?.kind !== 'pause') this.hud.clearEventBanner('round');
+    const number = roundJustEnded(before, after);
+    if (number === null || before?.kind !== 'playing' || after?.kind !== 'pause') return;
+    const winner = after.winner;
+    const wins = winner === null ? 0 : (this.roundWins.get(winner) ?? 0) + 1;
+    if (winner !== null) this.roundWins.set(winner, wins);
+    const team = isTeamMode(this.match.mode);
+    const named = winner === null ? null : team ? TEAMS[winner] : this.nameOf(winner);
+    const banner = roundBanner({
+      mode: this.match.mode, number, winner,
+      viewer: this.spectator ? -1 : team ? this.myTeam : this.myId,
+      winnerName: named?.name ?? '', winnerColor: named?.color ?? '',
+      matchEnds: roundEndsMatch(before.endsAt, this.match.endsAt, wins, this.match.limit),
+    });
+    if (banner) this.hud.announceRound(banner);
+  }
+
   private onSnap(m: Extract<ServerMsg, { t: 'snap' }>): void {
     const wasWatchingRound = this.deadWatchingRound();
     if (m.el?.kind === 'playing' && m.el.number !== this.elimination?.number) {
@@ -958,6 +984,7 @@ export class ClientGame {
       this.dropAllAvatars();
     }
     if (wasWatchingRound && !m.el) this.resetRoundWatch();
+    this.onRoundSnap(this.elimination, m.el);
     this.elimination = m.el;
     this.flags = flagViews(m.fl);
     this.carrapeta = this.match.mode === 'carrapeta' && this.match.phase === 'live' ? m.ca ?? null : null;
@@ -1438,6 +1465,8 @@ export class ClientGame {
     if (info.phase !== before.phase || info.mode !== before.mode || info.map !== before.map) {
       this.leadHolder = null;
       this.hud.clearEventBanner('lead');
+      this.roundWins.clear();
+      this.hud.clearEventBanner('round');
     }
     if (!this.spectator && (info.phase !== before.phase || info.mode !== before.mode || info.map !== before.map)) {
       this.deathAt = 0;
@@ -2476,8 +2505,9 @@ export class ClientGame {
     const now = this.serverNow();
 
     const round = this.elimination;
+    // The round clock only shows when it differs from the total: the last round ends with the match.
     hud.setRoundTimer(this.match.phase === 'live' && round?.kind === 'playing' && Number.isFinite(round.endsAt)
-      ? Math.max(0, Math.ceil((round.endsAt - now) / 1000)) : null);
+      ? roundClockSeconds(round.endsAt, this.match.endsAt, now) : null);
 
     // timer + leaders
     if (this.match.phase === 'live') {

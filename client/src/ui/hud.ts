@@ -6,6 +6,7 @@ import type { FlagAlert } from '../game/flags.ts';
 import { FRIENDLY_FIRE_HINT, FRIENDLY_FIRE_LABEL } from '../game/friendly-fire.ts';
 import { dropEventBanner, emptyEventSlot, finishEventBanner, offerEventBanner, type EventBannerSlot, type EventSkin } from '../game/event-banner.ts';
 import type { LeadBanner } from '../game/lead-banner.ts';
+import type { RoundBanner } from '../game/round-banner.ts';
 import type { LunchRow } from '../game/lunch.ts';
 import { drawLaptop } from '../game/laptop/draw.ts';
 import type { BombActivity } from '../game/spectate/activity.ts';
@@ -73,12 +74,15 @@ const BLACK_FRIDAY_BANNER_MS = 4500;
 /** How long the deathmatch lead banner stays on screen, in ms. */
 const LEAD_BANNER_MS = 4500;
 
+/** How long the round-end banner stays on screen, in ms; the start of the next round takes it down sooner. */
+const ROUND_BANNER_MS = 4500;
+
 /** One banner in the shared slot: its skin, its content and how long it stays. */
 interface EventBanner {
   skin: EventSkin;
   durationMs: number;
-  /** Colour treatment of the lead skin: a gain, a keep, a loss or a plain change. */
-  tone?: LeadBanner['tone'];
+  /** Colour treatment of the lead and round skins: a gain, a keep, a loss, a draw or a plain change. */
+  tone?: LeadBanner['tone'] | RoundBanner['tone'];
   nodes: Node[];
 }
 
@@ -335,6 +339,7 @@ export class Hud {
     apply();
   }
 
+  /** Shows the round clock beside the total; null drops the `dual` layout, so the total stands alone (see `roundClockSeconds`). */
   setRoundTimer(seconds: number | null): void {
     if (seconds === this.roundSeconds) return;
     this.roundSeconds = seconds;
@@ -521,6 +526,15 @@ export class Hud {
       h('span', { class: 'lead-verb', text: banner.verb }),
       ...(banner.detail ? [h('span', { class: 'lead-detail', text: banner.detail })] : []),
       h('strong', { class: 'lead-score', text: banner.score }),
+    ] });
+  }
+
+  /** The round's end in the big banner: which round it was, who won it and, for the viewer, whether it was theirs. */
+  announceRound(banner: RoundBanner, durationMs = ROUND_BANNER_MS): void {
+    this.offerEvent({ skin: 'round', durationMs, tone: banner.tone, nodes: [
+      h('small', { class: 'event-kicker', text: 'fim de rodada' }),
+      h('b', { class: 'round-big', text: banner.title }),
+      h('span', { class: 'round-verb', text: banner.subtitle, style: banner.color ? `color:${banner.color}` : '' }),
     ] });
   }
 

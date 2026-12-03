@@ -564,7 +564,7 @@ export const WEAPONS: readonly WeaponDef[] = [
     speed: 250,
     scopedSpeed: 250,
     zoomFov: [],
-    ads: { kind: 'dot', fov: 78, speed: 200, spreadMult: 0.8 },
+    ads: { kind: 'sights', fov: 78, speed: 200, spreadMult: 0.8 },
     spread: { base: 0.011, move: 0.065, air: 0.22, duckMult: 0.8, perShot: 0.022, perShotMax: 0.09 },
     recoil: { climb: 1.55, maxPitch: 7, sway: 0.85, swayPeriod: 6, swayStart: 2, recovery: 7 },
   }),

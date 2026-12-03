@@ -1,4 +1,4 @@
-import { WEAPON, giveWeapon, type GameEvent, type GameMode, type WeaponId } from '@calindra-strike/shared';
+import { RF_SHIELD, SNAPSHOT_EVERY_TICKS, WEAPON, giveWeapon, type GameEvent, type GameMode, type ServerMsg, type WeaponId } from '@calindra-strike/shared';
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, type GameOptions, type ServerPlayer, type ZpcOptions } from '../src/game.ts';
@@ -133,4 +133,24 @@ it('sells the shield in an economy match, in the primary slot, with no golden of
   assert.deepEqual(p.events.at(-1), { k: 'buy', w: WEAPON.SHIELD, ok: 1 });
   assert.equal(p.state.primary, WEAPON.SHIELD);
   assert.equal(p.state.weapon, WEAPON.SHIELD);
+});
+
+it('marks the carrier on the wire whatever gun is in hand, so everyone sees the shield stay up', () => {
+  const messages: ServerMsg[] = [];
+  const game = new Game({ maxPlayers: 16, matchMs: 120_000, podiumMs: 5000, warmupMinPlayers: 2, modes: 'ffa', random: () => 0.4 });
+  const carrier = game.join('A', 0, WEAPON.RIFLE, () => {}) as ServerPlayer;
+  const watcher = game.join('B', 0, WEAPON.RIFLE, (data) => messages.push(JSON.parse(data))) as ServerPlayer;
+  carrier.state.dropping = false;
+  watcher.state.dropping = false;
+  const flags = () => {
+    for (let i = 0; i < SNAPSHOT_EVERY_TICKS; i++) game.update();
+    const snap = messages.findLast((m) => m.t === 'snap');
+    assert.ok(snap?.t === 'snap');
+    return snap.ps.find((row) => row[0] === carrier.id)?.[6] ?? 0;
+  };
+  assert.equal(flags() & RF_SHIELD, 0, 'no shield, no flag');
+  giveWeapon(carrier.state, WEAPON.SHIELD);
+  assert.equal(flags() & RF_SHIELD, RF_SHIELD, 'the shield in hand');
+  carrier.state.weapon = carrier.state.secondary;
+  assert.equal(flags() & RF_SHIELD, RF_SHIELD, 'the pistol in hand, the shield still up');
 });

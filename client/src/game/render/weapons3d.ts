@@ -30,8 +30,8 @@ const mats = {
   toyRed: new THREE.MeshStandardMaterial({ color: '#e0261b', roughness: 0.35 }),
   toyYellow: new THREE.MeshStandardMaterial({ color: '#ffd21f', roughness: 0.35 }),
   pipOff: new THREE.MeshStandardMaterial({ color: '#17191c', roughness: 0.6 }),
-  // The shield's viewport: a pale, slightly see-through pane.
-  shieldGlass: new THREE.MeshStandardMaterial({ color: '#8fb8c4', roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.6 }),
+  // The shield's viewport: a pale pane you see the world through. It writes no depth, so the pistol behind it never vanishes.
+  shieldGlass: new THREE.MeshStandardMaterial({ color: '#a9d4e2', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false }),
 };
 
 /** The lit dot of a red dot optic. It sits inside its window on purpose, clear of the frame, so the connectivity test skips it. */
@@ -54,15 +54,22 @@ const SHIELD_SKINS: Record<WeaponSkin, { rim: THREE.MeshStandardMaterial; grip: 
 
 /**
  * The tactical shield, one connected slab a gun long: the grip hub at the origin on its back, two grip bars across the back, a steel rim
- * round the front and a glass slit through the middle. Every part overlaps the body, so the piece stays whole.
+ * round the front and a window cut through the upper half, closed by a clear pane. The slab is built round the window, so the pane is the
+ * only thing between the eye and the world. Every part overlaps its neighbours, so the piece stays whole.
  */
+/** The slab under the window: its height and centre, in model units (the window spans y 5.2 to 12.2). */
+const SHIELD_SOLID_BOTTOM_UNITS = 19.2;
+const SHIELD_SOLID_BOTTOM_Y = -4.4;
+
 function buildShield(g: THREE.Group, skin: WeaponSkin): void {
   const finish = SHIELD_SKINS[skin];
-  bx(g, 17, 28, 2.6, mats.gun, 0, 0, -0.6);
+  bx(g, 17, SHIELD_SOLID_BOTTOM_UNITS, 2.6, mats.gun, 0, SHIELD_SOLID_BOTTOM_Y, -0.6);
+  bx(g, 17, 1.8, 2.6, mats.gun, 0, 13.1, -0.6);
+  for (const x of [-7.1, 7.1]) bx(g, 2.8, 7.4, 2.6, mats.gun, x, 8.7, -0.6);
   bx(g, 17.6, 1.2, 3, finish.rim, 0, 14.1, -1.1);
   bx(g, 17.6, 1.2, 3, finish.rim, 0, -14.1, -1.1);
   for (const x of [-8.5, 8.5]) bx(g, 1.2, 28, 3, finish.rim, x, 0, -1.1);
-  bx(g, 9, 1.2, 2.8, mats.shieldGlass, 0, 5, -0.6);
+  bx(g, 11.6, 7.6, 0.5, mats.shieldGlass, 0, 8.7, -0.6);
   for (const x of [-6.5, 6.5]) for (const y of [-9, 9]) bx(g, 1, 1, 0.6, finish.trim, x, y, 0.9);
   bx(g, 3, 5.6, 2.4, finish.grip, 0, 0, 1.6);
   for (const y of [-2.2, 2.2]) bx(g, 7, 0.9, 1.4, finish.grip, 0, y, 3);

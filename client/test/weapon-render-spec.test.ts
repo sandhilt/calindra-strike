@@ -176,3 +176,9 @@ test('a gun with a red dot ADS carries a reflex sight on its model, and only tho
     assert.equal(Boolean(spec.dot), hasDot, def.tag + ': dot ADS and a reflex mount go together');
   }
 });
+
+test('the Corvos rise while they reload, so each gun\'s magazine exchange is in view', () => {
+  const spec = renderSpec(WEAPON.CORVOS);
+  assert.ok(spec.dual, 'the Corvos are the dual pistols');
+  assert.ok((spec.reloadRiseUnits ?? 0) > 0);
+});

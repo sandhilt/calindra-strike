@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, WEAPON, WEAPON_COUNT, BTN, BTN_MASK, RF_AIM, RF_GOLD, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, hasEconomy, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags } from '../src/index.ts';
+import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, WEAPON, WEAPON_COUNT, BTN, BTN_MASK, RF_AIM, RF_GOLD, RF_JAM, RF_SHIELD, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, hasEconomy, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags } from '../src/index.ts';
 
 describe('buy messages', () => {
   it('accepts a buy of a sold weapon', () => {
@@ -128,7 +128,7 @@ describe('remote player rows', () => {
   });
 
   it('gives every row flag its own bit', () => {
-    const bits = [RF_DUCK, RF_ALIVE, RF_GROUND, RF_ZOOM, RF_PRONE, RF_SPRINT, RF_SLIDE, RF_AIM, RF_GOLD];
+    const bits = [RF_DUCK, RF_ALIVE, RF_GROUND, RF_ZOOM, RF_PRONE, RF_SPRINT, RF_SLIDE, RF_AIM, RF_GOLD, RF_JAM, RF_SHIELD];
     assert.equal(new Set(bits).size, bits.length);
     assert.equal(bits.reduce((all, bit) => all | bit, 0), bits.reduce((all, bit) => all + bit, 0));
   });

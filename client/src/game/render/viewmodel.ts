@@ -29,6 +29,10 @@ const SHELL_PICKUP = new THREE.Vector3(...SHELL_PICKUP_OFFSET);
 /** Viewmodel units the gun lowers at full dip, and kick when a magazine or shell seats. */
 const RELOAD_DIP_UNITS = 6;
 const SEAT_KICK_UNITS = 1.2;
+/** How far toward the middle of the view a Corvos fresh magazine starts, in model units, so it arrives between the guns instead of behind the forearm (tuning value). */
+const DUAL_SPARE_INWARD_UNITS = 7;
+/** How far toward the eye it starts, so it crosses in front of the forearm until it seats (tuning value). */
+const DUAL_SPARE_FORWARD_UNITS = 9;
 /** Where the spent AWP cartridge goes in weapon units: out to the right of the port, over a short arc, then down. */
 const CASING_THROW = { rightUnits: 7, riseUnits: 6, fallUnits: 11, backUnits: 3, spinRad: 9 } as const;
 const PISTOL_KICK = { riseUnits: 0.85, backUnits: 3.6, pitchRad: 0.26 };
@@ -305,7 +309,7 @@ export class ViewModel {
       into = g;
       add(4, 4, 14, this.sleeve, 2.2, -4.3, 5, 0.3, 0.62);
       this.hammerWrist = wrist;
-      this.looseHand = this.freeHand(glove);
+      this.looseHand = oneHanded ? null : this.freeHand(glove);
       return null;
     }
     // right hand on the grip; forearm leaves the screen toward the bottom-right
@@ -358,9 +362,12 @@ export class ViewModel {
     return free;
   }
 
-  /** `sidearm` is the pistol a shield holder carries in the other hand; it is only drawn while the shield is the gun in hand. */
-  setWeapon(id: WeaponId, skin: WeaponSkin = 'standard', sidearm: WeaponId | -1 = -1): void {
-    const side = id === WEAPON.SHIELD ? sidearm : -1;
+  /**
+   * `sidearm` is the pistol a shield holder carries in the other hand, drawn while the shield is the gun in hand. `shield` says the player
+   * carries the shield in the primary slot: with any other one-handed gun in hand it stays up in the left hand, as in CS 1.6.
+   */
+  setWeapon(id: WeaponId, skin: WeaponSkin = 'standard', sidearm: WeaponId | -1 = -1, shield = false): void {
+    const side = id === WEAPON.SHIELD ? sidearm : shield ? WEAPON.SHIELD : -1;
     if (id === this.weaponId && skin === this.weaponSkin && side === this.sidearmId) return;
     if (id !== this.weaponId) {
       this.pistolShots = 0;
@@ -377,16 +384,19 @@ export class ViewModel {
     m.group.traverse((o) => {
       o.castShadow = false;
     });
-    this.sidearmId = side;
-    // The sidearm's hand is set up before the weapon's own, which then clears the right-hand reference it set.
-    if (side !== -1) this.sidearmGroup = this.buildSidearm(side);
+    // Two guns need both hands, so they leave no hand for the shield.
+    const other = m.pistols ? -1 : side;
+    this.sidearmId = other;
+    // The other hand's prop is set up before the weapon's own, which then clears the right-hand reference it set.
+    if (other !== -1) this.sidearmGroup = this.buildSidearm(other);
+    const handBusy = other === WEAPON.SHIELD && id !== WEAPON.SHIELD;
     if (m.pistols) {
       const [right, left] = m.pistols;
       this.arms(m, right);
       this.arms(m, left);
       this.pistols = [pistolAnimation(right), pistolAnimation(left)];
     } else {
-      this.leftHand = this.arms(m);
+      this.leftHand = this.arms(m, m, handBusy);
       this.magazine = magazineAnimation(m);
     }
     if (m.rig.shell) this.shellRest.copy(m.rig.shell.position);
@@ -406,13 +416,16 @@ export class ViewModel {
     this.kickGroup.add(m.group);
   }
 
-  /** The shield holder's pistol, held in the right hand on the right of the view. It is placed like the pistol in hand and never animates. */
+  /**
+   * What the other hand holds beside the weapon in hand: the shield holder's pistol in the right hand, or the shield in the left while a
+   * gun is in hand. It is placed like it would be in hand and never animates.
+   */
   private buildSidearm(id: WeaponId): THREE.Group {
     const gun = buildSingleWeapon(id);
     gun.group.traverse((o) => {
       o.castShadow = false;
     });
-    this.arms(gun, gun, true);
+    this.arms(gun, gun, id !== WEAPON.SHIELD);
     const p = placementFor(id);
     gun.group.scale.setScalar(p.scale);
     gun.group.position.set(...p.position);
@@ -643,6 +656,11 @@ export class ViewModel {
       pistol.group.rotation.x = shot.recoil * PISTOL_KICK.pitchRad + pose.tilt * RELOAD_PITCH;
       pistol.group.rotation.z = (index === 0 ? -1 : 1) * pose.tilt * RELOAD_ROLL;
       poseMagazine(pistol.magazine, pose, dropRoll);
+      // Local -x is toward the middle of the view for both guns: the left one is the mirrored copy.
+      if (pistol.magazine) {
+        pistol.magazine.spare.position.x -= pose.spareLift * DUAL_SPARE_INWARD_UNITS;
+        pistol.magazine.spare.position.z += pose.spareLift * DUAL_SPARE_FORWARD_UNITS;
+      }
       const locked = !reloading && p.rounds?.mag === 0;
       pistol.rig.bolt?.position.copy(pistol.rig.boltPull).multiplyScalar(locked ? 1 : Math.max(pose.boltPull, shot.slide));
     }

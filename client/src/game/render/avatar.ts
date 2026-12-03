@@ -130,6 +130,8 @@ export class Avatar {
   private readonly canopy = new THREE.Group();
   private readonly tag: THREE.Sprite;
   private weapon: WeaponModel | null = null;
+  /** The shield on the left arm while another gun is in hand (a carrier whose weapon in hand is not the shield). */
+  private shieldProp: WeaponModel | null = null;
   private readonly corpseWeaponRefs = new Map<WeaponModel, number>();
   private weaponId: WeaponId | -1 = -1;
   private weaponSkin: WeaponSkin = 'standard';
@@ -246,8 +248,10 @@ export class Avatar {
     return m;
   }
 
-  setWeapon(id: WeaponId, skin: WeaponSkin = 'standard'): void {
-    if (id === this.weaponId && skin === this.weaponSkin) return;
+  /** `shield` says the player carries the shield in the primary slot: it stays on the left arm while another one-handed gun is in hand. */
+  setWeapon(id: WeaponId, skin: WeaponSkin = 'standard', shield = false): void {
+    const shieldUp = shield && id !== WEAPON.SHIELD;
+    if (id === this.weaponId && skin === this.weaponSkin && shieldUp === (this.shieldProp !== null)) return;
     if (id !== this.weaponId) {
       this.pistolShots = 0;
       this.lastPistol = 0;
@@ -260,17 +264,17 @@ export class Avatar {
     const { group: g, family } = this.weapon;
     const melee = family === 'melee';
     if (avatarHand(id) === 'left') {
-      // The shield is held by the left hand, its grip at the fist, standing upright in front of the body.
-      this.supportArm.visible = true;
-      this.supportArm.rotation.x = 0;
-      this.supportArm.position.x = 0;
-      g.position.copy(this.supportFist.position);
-      g.position.x = SHIELD_HOLD_X_UNITS;
-      this.supportArm.add(g);
+      this.holdOnLeftArm(g);
       return;
     }
-    this.supportArm.rotation.x = melee ? -0.9 : 0;
-    this.supportArm.position.x = melee ? -4 : this.weapon.pistols ? DUAL_SUPPORT_ARM_OFFSET_UNITS : 0;
+    // Two guns need both hands, so they leave none for the shield.
+    if (shieldUp && !this.weapon.pistols) {
+      this.shieldProp = buildWeapon(WEAPON.SHIELD, 0, skin);
+      this.holdOnLeftArm(this.shieldProp.group);
+    } else {
+      this.supportArm.rotation.x = melee ? -0.9 : 0;
+      this.supportArm.position.x = melee ? -4 : this.weapon.pistols ? DUAL_SUPPORT_ARM_OFFSET_UNITS : 0;
+    }
     if (melee) {
       g.rotation.set(0.15, -0.2, 0.2);
     } else {
@@ -283,6 +287,16 @@ export class Avatar {
       this.supportArm.add(left.group);
     }
     this.wrist.add(g);
+  }
+
+  /** The shield is held by the left hand, its grip at the fist, standing upright in front of the body. */
+  private holdOnLeftArm(g: THREE.Group): void {
+    this.supportArm.visible = true;
+    this.supportArm.rotation.x = 0;
+    this.supportArm.position.x = 0;
+    g.position.copy(this.supportFist.position);
+    g.position.x = SHIELD_HOLD_X_UNITS;
+    this.supportArm.add(g);
   }
 
   get equippedWeapon(): WeaponId | -1 {
@@ -384,21 +398,23 @@ export class Avatar {
     const canopy = c.children.find((ch) => ch.children.some((k) => (k as THREE.LineSegments).isLineSegments));
     if (canopy) canopy.visible = false;
     // Three.js clones the meshes but shares their resources.
-    const weapon = this.weapon;
-    if (weapon) this.corpseWeaponRefs.set(weapon, (this.corpseWeaponRefs.get(weapon) ?? 0) + 1);
+    const carried = [this.weapon, this.shieldProp].filter((m): m is WeaponModel => m !== null);
+    for (const model of carried) this.corpseWeaponRefs.set(model, (this.corpseWeaponRefs.get(model) ?? 0) + 1);
     let released = false;
     return {
       obj: c,
       releaseWeapon: () => {
         // A second release would drop another corpse's reference to the same weapon.
-        if (!weapon || released) return;
+        if (released) return;
         released = true;
-        const refs = this.corpseWeaponRefs.get(weapon) ?? 0;
-        if (refs > 1) {
-          this.corpseWeaponRefs.set(weapon, refs - 1);
-        } else {
-          this.corpseWeaponRefs.delete(weapon);
-          if (weapon !== this.weapon) this.disposeWeapon(weapon);
+        for (const model of carried) {
+          const refs = this.corpseWeaponRefs.get(model) ?? 0;
+          if (refs > 1) {
+            this.corpseWeaponRefs.set(model, refs - 1);
+          } else {
+            this.corpseWeaponRefs.delete(model);
+            if (model !== this.weapon && model !== this.shieldProp) this.disposeWeapon(model);
+          }
         }
       },
     };
@@ -409,6 +425,12 @@ export class Avatar {
   }
 
   private releaseWeapon(): void {
+    const prop = this.shieldProp;
+    if (prop) {
+      prop.group.removeFromParent();
+      this.shieldProp = null;
+      if (!this.corpseWeaponRefs.has(prop)) this.disposeWeapon(prop);
+    }
     const weapon = this.weapon;
     if (!weapon) return;
     weapon.group.removeFromParent();

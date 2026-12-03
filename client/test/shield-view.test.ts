@@ -3,6 +3,7 @@ import { test, type TestContext } from 'node:test';
 import { WEAPON, WEAPONS } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { ViewModel } from '../src/game/render/viewmodel.ts';
+import { Avatar } from '../src/game/render/avatar.ts';
 import { buildSingleWeapon } from '../src/game/render/weapons3d.ts';
 import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
 import {
@@ -90,6 +91,70 @@ test('the sidearm is drawn with the shield and released when the shield goes', (
   view.setWeapon(WEAPON.PISTOL);
   assert.equal(meshCount(view.scene), pistolAlone, 'no sidearm stays behind when the shield leaves');
   view.dispose();
+});
+
+test('the shield stays up in the left hand while a one-handed gun is in hand, and leaves with the carrier', (t) => {
+  stubCanvas(t);
+  const view = new ViewModel('#ffffff', 'high');
+  view.setWeapon(WEAPON.PISTOL);
+  const pistolAlone = meshCount(view.scene);
+  view.setWeapon(WEAPON.PISTOL, 'standard', WEAPON.PISTOL, true);
+  assert.ok(meshCount(view.scene) > pistolAlone, 'the shield is on show beside the pistol');
+  view.setWeapon(WEAPON.PISTOL, 'standard', WEAPON.PISTOL, true);
+  const withShield = meshCount(view.scene);
+  view.setWeapon(WEAPON.HAMMER, 'standard', WEAPON.PISTOL, true);
+  view.setWeapon(WEAPON.PISTOL, 'standard', WEAPON.PISTOL, true);
+  assert.equal(meshCount(view.scene), withShield, 'no leftover copy comes back');
+  view.setWeapon(WEAPON.PISTOL, 'standard', WEAPON.PISTOL, false);
+  assert.equal(meshCount(view.scene), pistolAlone, 'the shield goes when the carrier loses it');
+  view.dispose();
+});
+
+test('two guns leave no hand for the shield', (t) => {
+  stubCanvas(t);
+  const view = new ViewModel('#ffffff', 'high');
+  const corvos = WEAPONS.find((def) => def.tag === 'CORVOS')?.id;
+  assert.ok(corvos !== undefined);
+  view.setWeapon(corvos);
+  const alone = meshCount(view.scene);
+  view.setWeapon(corvos, 'standard', WEAPON.PISTOL, true);
+  assert.equal(meshCount(view.scene), alone);
+  view.dispose();
+});
+
+test('a remote carrier keeps the shield on its left arm with a gun in its right hand', (t) => {
+  stubCanvas(t);
+  const avatar = new Avatar('P', '#ff0000');
+  avatar.setWeapon(WEAPON.PISTOL);
+  const alone = meshCount(avatar.root);
+  avatar.setWeapon(WEAPON.PISTOL, 'standard', true);
+  assert.ok(meshCount(avatar.root) > alone, 'the shield is drawn');
+  avatar.setWeapon(WEAPON.PISTOL, 'standard', false);
+  assert.equal(meshCount(avatar.root), alone, 'and goes when the flag clears');
+  avatar.setWeapon(WEAPON.SHIELD, 'standard', true);
+  const shieldInHand = meshCount(avatar.root);
+  avatar.setWeapon(WEAPON.SHIELD, 'standard', false);
+  assert.equal(meshCount(avatar.root), shieldInHand, 'a shield in hand is not drawn twice');
+  avatar.dispose();
+});
+
+test('the shield window is a clear pane with nothing opaque across it', () => {
+  const { group } = buildSingleWeapon(WEAPON.SHIELD);
+  const glass: THREE.Mesh[] = [];
+  const solid: THREE.Box3[] = [];
+  group.updateMatrixWorld(true);
+  group.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const material = object.material as THREE.MeshStandardMaterial;
+    if (material.transparent) glass.push(object);
+    else solid.push(new THREE.Box3().setFromObject(object));
+  });
+  assert.equal(glass.length, 1, 'one pane');
+  const pane = glass[0].material as THREE.MeshStandardMaterial;
+  assert.ok(pane.opacity < 0.5, 'clear enough to see through');
+  assert.equal(pane.depthWrite, false, 'it never hides what is behind it');
+  const centre = new THREE.Box3().setFromObject(glass[0]).getCenter(new THREE.Vector3());
+  for (const box of solid) assert.ok(!box.containsPoint(centre), 'the window is cut out of the slab');
 });
 
 function stubCanvas(t: TestContext): void {

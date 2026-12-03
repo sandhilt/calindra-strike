@@ -437,6 +437,8 @@ export const RF_AIM = 1024;
 export const RF_GOLD = 2048;
 /** The gun in hand is jammed (WEAPON_JAM): it fires nothing until the owner raps it clear. */
 export const RF_JAM = 4096;
+/** The player carries the tactical shield in the primary slot, whatever gun is in hand (holdsShield). Additive: an older client ignores it. */
+export const RF_SHIELD = 8192;
 
 export function stanceFromFlags(flags: number): Stance {
   if (flags & RF_PRONE) return STANCE.PRONE;

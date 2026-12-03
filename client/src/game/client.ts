@@ -46,6 +46,7 @@ import {
   RF_ZOOM,
   RF_AIM,
   RF_GOLD,
+  RF_SHIELD,
   priceOf,
   type BuyRefusal,
   type ResultRow,
@@ -1108,7 +1109,7 @@ export class ClientGame {
         this.input.yaw = Math.atan2(this.me.x, this.me.z);
         this.input.pitch = -0.55;
         this.hud.setDeath(null);
-        this.view.setWeapon(this.me.weapon, this.skinOf(this.myId), this.me.secondary);
+        this.setViewWeapon(this.me.weapon);
       } else {
         const ox = this.me.x;
         const oy = this.me.y;
@@ -1312,7 +1313,7 @@ export class ClientGame {
         if (e.id === this.myId) {
           this.sfx.loot();
           this.hud.announce(`${def.name.toLowerCase()} na mão`, def.zoomFov.length ? 'botão direito: mira 40° → 10° · fique parado pra acertar' : def.ads ? 'botão direito: mirar · arma lendária + armadura completa' : 'arma lendária + armadura completa');
-          this.view.setWeapon(e.w as WeaponId, this.skinOf(this.myId), this.me.secondary);
+          this.setViewWeapon(e.w as WeaponId);
         } else {
           this.hud.info(`${this.nameOf(e.id).name} pegou ${def.name}`);
         }
@@ -1460,6 +1461,11 @@ export class ClientGame {
     if (!r?.visible) return null;
     const p = r.avatar.root.position;
     return { x: p.x, y: p.y, z: p.z };
+  }
+
+  /** Puts the local gun in the first-person view with the other hand it needs: the pistol beside the shield, or the shield beside a gun. */
+  private setViewWeapon(weapon: WeaponId, state: { primary: number; secondary: WeaponId | -1 } = this.me): void {
+    this.view.setWeapon(weapon, this.skinOf(this.myId), state.secondary, state.primary === WEAPON.SHIELD);
   }
 
   private skinOf(id: number, flags = 0): WeaponSkin {
@@ -2070,7 +2076,7 @@ export class ClientGame {
     } else if (wade === 'thud') this.sfx.land(heavy);
     if (skydiveEnded) this.hud.announce('pousou!', 'proteção de spawn por 1,5 s', true);
     if (before.weapon !== s.weapon) {
-      this.view.setWeapon(s.weapon, this.skinOf(this.myId), s.secondary);
+      this.setViewWeapon(s.weapon, s);
       this.sfx.deploy();
     }
     this.localReloadSounds(before.weapon);
@@ -2385,7 +2391,7 @@ export class ClientGame {
     const showView = this.watching() ? this.cameraMode === 'first' && this.updateFollowedView(dt) : this.alive && !gunHidden(def, this.aimView, this.me.dropping);
     if (!this.watching()) {
       // The server also hands out weapons outside the player's own commands (the Azeitadora on a Carrapeta pickup, and taking it away), which prediction never sees.
-      this.view.setWeapon(this.me.weapon, this.skinOf(this.myId), this.me.secondary);
+      this.setViewWeapon(this.me.weapon);
       this.view.update({
         dt,
         speed: Math.hypot(this.me.vx, this.me.vz),
@@ -2442,7 +2448,7 @@ export class ClientGame {
       performance.now(),
       dt,
     );
-    this.view.setWeapon(weapon, this.skinOf(this.followedId, sample.flags));
+    this.view.setWeapon(weapon, this.skinOf(this.followedId, sample.flags), -1, (sample.flags & RF_SHIELD) !== 0);
     this.view.update(pose);
     return !pose.hidden;
   }
@@ -2695,7 +2701,7 @@ export class ClientGame {
       } else if (wasVisible && wade === 'thud') this.sfx.land(r.dropping, pos);
       r.ground = ground;
       r.dropping = dropping;
-      r.avatar.setWeapon(s.w as WeaponId, this.skinOf(r.id, s.flags));
+      r.avatar.setWeapon(s.w as WeaponId, this.skinOf(r.id, s.flags), (s.flags & RF_SHIELD) !== 0);
       this.remoteReloadSounds(r, s);
       const stance = stanceFromFlags(s.flags);
       // Bots never send RF_SPRINT, so their run pose follows their speed (run-pose.ts).

@@ -423,8 +423,9 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.CORVOS]: {
     ...RENDER_PISTOL,
-    ...reflex(2.9, -1.5, PISTOL_REFLEX_SCALE),
     dual: { leftOffset: [-16.8, 0, 0] },
+    // Both guns rise so the magazine exchange happens in view, not below the screen edge (tuning value).
+    reloadRiseUnits: 5,
     muzzle: [0, 2, -8.05],
     voice: { noiseFreq: 2200, noiseQ: 0.9, decay: 0.09, thump: 127, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3150 },
     geometry: { receiver: [1.9, 1.8, 8.4, 2, -2.6], barrel: [0.63, 5.4, 2, -5.2], magazine: [1.34, 6.5, 2.1, -3.35, 0.85, -0.24] },

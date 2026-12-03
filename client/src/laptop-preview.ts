@@ -4,7 +4,7 @@ import { BLACK_FRIDAY_FUSE_MS } from '@calindra-strike/shared';
 import { drawLidBadge } from './game/laptop/badge.ts';
 import { BombRenderer } from './game/render/bomb.ts';
 import { QUALITY } from './game/render/quality.ts';
-import { LAPTOP_MODELS, chassisColor, drawBlackFridayRibbon, drawCalmScreen, drawIdleScreen, drawLaptop, drawLaptopScreen } from './game/laptop/draw.ts';
+import { LAPTOP_MODELS, chassisColor, drawBlackFridayRibbon, drawCalmScreen, drawIdleScreen, drawLaptop, drawLaptopScreen, drawPlantScreen } from './game/laptop/draw.ts';
 import type { AppName } from './game/laptop/apps.ts';
 import { drawIcon, ICONS } from './game/laptop/icons.ts';
 import { SCENARIOS } from './game/laptop/scenarios.ts';
@@ -29,7 +29,7 @@ style.textContent = `
   input { width: min(55vw, 600px); vertical-align: middle; }
   button { background: #80e5c2; border: 0; padding: 9px 20px; border-radius: 6px; margin-right: 20px; }
   output { margin-left: 16px; font-variant-numeric: tabular-nums; }
-  #scenarios, #textures, #idles, #badges, #calms, #black-friday { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 24px; }
+  #scenarios, #textures, #idles, #plants, #badges, #calms, #black-friday { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 24px; }
   #icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px; }
   #icons section { background: #182539; border-radius: 8px; padding: 12px; }
   #icons h2 { margin: 0 0 8px; font-size: 14px; }
@@ -130,6 +130,12 @@ function scaled(ctx: CanvasRenderingContext2D, width: number, height: number, dr
   draw(width, height);
 }
 
+const plantGallery = document.querySelector('#plants');
+const plantPreviews = [0, 0.5, 1].map((progress) => ({
+  progress,
+  ctx: mountCanvas(plantGallery, `${progress * 100}%`, TEXTURE_W, TEXTURE_H),
+}));
+
 function frame(time: number): void {
   if (playing) progress = (progress + (previous === undefined ? 0 : time - previous) / LOOP_MS) % 1;
   previous = time;
@@ -137,6 +143,9 @@ function frame(time: number): void {
   if (readout) readout.value = progress.toFixed(3);
   laptops.forEach((ctx, index) => ctx && scaled(ctx, PREVIEW_W, PREVIEW_H, (w, h) => drawLaptop(ctx, w, h, index, progress, time)));
   textures.forEach((ctx, index) => ctx && scaled(ctx, TEXTURE_W, TEXTURE_H, (w, h) => drawLaptopScreen(ctx, w, h, index, progress, time)));
+  for (const { ctx, progress: planting } of plantPreviews) {
+    if (ctx) scaled(ctx, TEXTURE_W, TEXTURE_H, (w, h) => drawPlantScreen(ctx, w, h, 0, planting, time));
+  }
   idles.forEach((ctx, index) => ctx && scaled(ctx, PREVIEW_W, PREVIEW_H, (w, h) => drawIdleScreen(ctx, w, h, index, IDLE_SECONDS - progress * IDLE_SECONDS, time)));
   calms.forEach((ctx, index) => ctx && scaled(ctx, PREVIEW_W, PREVIEW_H, (w, h) => drawCalmScreen(ctx, w, h, index, time)));
   blackFridayScreens.forEach(({ calm, idle }, index) => {

@@ -65,7 +65,7 @@ describe('the ride is a state, not a distance', () => {
   });
 });
 
-describe('a rider at a doorway edge of Shopping Sul Rio', () => {
+describe('a rider at a doorway edge of Shopping Valhalla', () => {
   const map = getMaps().find((m) => m.lifts.length > 0);
   assert.ok(map);
   const lift = map.lifts[1];

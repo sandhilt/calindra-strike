@@ -4,7 +4,7 @@ import type { PlayerState } from './sim.ts';
 
 /**
  * Supply stands: a fixed place on a map where a player who needs it restocks, then the stand refills on its own.
- * Shopping Sul Rio puts one on each Mirante (the top floor), a reason to climb and a place worth guarding.
+ * Shopping Valhalla puts one on each Mirante (the top floor), a reason to climb and a place worth guarding.
  */
 export interface SupplyPoint {
   x: number;

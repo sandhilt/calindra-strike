@@ -69,7 +69,7 @@ function isTreeBauble(b: Box, treeScales: readonly number[]): boolean {
     && treeScales.some((scale) => near(e.x, BAUBLE_UNITS * scale));
 }
 
-describe('Shopping Sul Rio: Natal', () => {
+describe('Shopping Valhalla: Natal', () => {
   it('is the base map under its own id, name and radio', () => {
     assert.equal(natal.id, 'shopping-natal');
     assert.notEqual(natal.name, base.name);

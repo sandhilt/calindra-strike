@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-03
+
+- Shopping Sul Rio is now Shopping Valhalla, and its Christmas variant Shopping Valhalla: Natal, to keep a Viking name; the radio stations became Rádio Valhalla and Rádio Valhalla Natal. Only the display names, docs and skills changed: the map ids (`shopping`, `shopping-natal`) and everything on the wire are the same. Older entries below keep the name they were written with.
+
 ### 2026-12-02
 
 - The free-fall panel moves to the right edge while the buy menu is open, so it no longer sits on top of the menu (`.buying .drop-hud` in `client/src/styles.css`, class set by `ClientGame.updateHud`). Style only.
@@ -83,15 +87,15 @@ Changes made after the baseline, newest day first.
 
 - `PROTOCOL_VERSION` is 33. The mall and map work (protocol 32 on its branch) and the ZupoCoin buy menu (also 32) were merged into `main` together, so the combined version moves one step to tell old clients from both.
 
-- Shopping Sul Rio: the four food court halos (`#ffd9a0`, one per kitchen) hung in the air 26 units under the slab with no fixture, the same defect the Mirante shop lamps had. Each kitchen now has a lamp bar (140 by 6 units) flush under the food court ceiling over its tray counter, and its halo hangs on the bar's underside. `shared/test/lamp-halos.test.ts` checks the food court colour too. The ground floor shops were already done with the Mirante (their inner pair of bars carries a halo each); the open promenade has no lights.
+- Shopping Valhalla: the four food court halos (`#ffd9a0`, one per kitchen) hung in the air 26 units under the slab with no fixture, the same defect the Mirante shop lamps had. Each kitchen now has a lamp bar (140 by 6 units) flush under the food court ceiling over its tray counter, and its halo hangs on the bar's underside. `shared/test/lamp-halos.test.ts` checks the food court colour too. The ground floor shops were already done with the Mirante (their inner pair of bars carries a halo each); the open promenade has no lights.
 
 - Comfort for 24 players, from measurements (`tools/sightlines.ts`, `tools/bot-floors.ts`, `tools/bench.ts 23`). Escritório gets a mirrored pair of 208 unit opaque partitions between the Copa and the tables: clear bullet lines between walkable points fall from 80.8% to 46.7% and long ones (over 800 units) from 54.9% to 25.6% (`tools/test/sightlines.test.ts` pins them). Escritório and Forja get a mirrored pair of supply stands each (`shared/test/map-supplies.test.ts`). Bots: no stuck episodes before or after. `PROTOCOL_VERSION` 32 (new solids and stands).
 
-- Shopping Sul Rio and Natal get two mirrored "Sala de reuniões" under the food court deck, on the way from the landing strip to the end escalators (`shared/src/maps/shopping-offices.ts`, a table of room specs): desks with monitors and open laptops (the boutique models, exported from `shopping-boutiques.ts`), a wall screen, a projector facing a white screen and a small solid ping-pong table (32 units high). Two 96 unit doorways each. Sightlines 12.70% to 12.83% clear pairs. The two stuck episodes seen on Shopping were traced: a bot waiting for the closed lift door and a Mirante pocket by the rail and planters (`shopping-top.ts`), neither caused by the rooms.
+- Shopping Valhalla and Natal get two mirrored "Sala de reuniões" under the food court deck, on the way from the landing strip to the end escalators (`shared/src/maps/shopping-offices.ts`, a table of room specs): desks with monitors and open laptops (the boutique models, exported from `shopping-boutiques.ts`), a wall screen, a projector facing a white screen and a small solid ping-pong table (32 units high). Two 96 unit doorways each. Sightlines 12.70% to 12.83% clear pairs. The two stuck episodes seen on Shopping were traced: a bot waiting for the closed lift door and a Mirante pocket by the rail and planters (`shopping-top.ts`), neither caused by the rooms.
 
 - The toy train of Tô de Brinques runs on the high tier: `toyTrain` prop (engine and two wagons on the existing rails, 30 units per second, a 7.8 second lap), a small smoke puff every 6 to 12 seconds, a quiet chugging loop and a toy horn every 25 to 45 seconds, all scheduled from the server clock (`client/src/game/render/toy-train.ts`). The other tiers keep it parked on the rails, one merged mesh. `QualityProfile.toyTrainMotion` is high only.
 
-- Shopping Sul Rio: Natal hangs more twinkle lights on the shop fronts: each ground-floor shop sign has a long strand on both sides and a short one lower on each side (50 strands, up from 26; high tier only as before). The Mirante signs stand edge to edge, so they get none.
+- Shopping Valhalla: Natal hangs more twinkle lights on the shop fronts: each ground-floor shop sign has a long strand on both sides and a short one lower on each side (50 strands, up from 26; high tier only as before). The Mirante signs stand edge to edge, so they get none.
 
 - The Mirante toy shop Brinco Center is now Tô de Brinques, with a new sign (bubbly multicolour letters, a star, a smile and a ribbon of bricks, an allusion to a real toy chain and not a copy of its logo): sign, wall screen, easel, README, AGENTS.md and the brand id (`to-de-brinques`, `shared/src/maps/brands.ts`). Look only, no protocol change.
 
@@ -107,7 +111,7 @@ Changes made after the baseline, newest day first.
 
 - The sale easel (cavalete) shows the shop's logo, a product drawing that fits the shop and the discount on both faces, and the **BLACK FRIDAY** strip appears on it while the shop's storefront ribbon is on (same `saleOn` slot, one instanced mesh, `sale-easel-ribbons`). Art in `client/src/game/render/easel-art.ts`, the `saleEasel` prop now carries its brand. Look only.
 
-- Shopping Sul Rio: Natal. The two big fir trees (food court and Mirante) carry thick snow caps, clumps and a drift at the foot, the small display trees keep their thin white edge, and the planters and hedges of the mall get a snow cap (skipped where it would sink into a solid). The holly beside the lift level signs sits 10 units from the sign with flatter baubles, so it no longer reads as lying over it from an angle. Look only.
+- Shopping Valhalla: Natal. The two big fir trees (food court and Mirante) carry thick snow caps, clumps and a drift at the foot, the small display trees keep their thin white edge, and the planters and hedges of the mall get a snow cap (skipped where it would sink into a solid). The holly beside the lift level signs sits 10 units from the sign with flatter baubles, so it no longer reads as lying over it from an angle. Look only.
 
 - The Mirante design and gift boutique Imaginário is now Lendárium: sign, wall screen, README, AGENTS.md and the brand id (`lendarium`, `shared/src/maps/brands.ts`). Look only, no protocol change.
 
@@ -156,7 +160,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-11-29
 
-- Eu Entrego on Shopping Sul Rio and Natal puts the two backpacks on the Mirante, at the mirrored spots the debug laptops use, instead of the ground. A new `MapDef.ctfBases` and the shared `ctfBases(map, groundY)` resolve them, with `flagBases` as the fallback; the lunch hold point still reads `flagBases`. Bots climb there, the stands and the capture marker follow the new height, `get_state.flags` reports each bag's `floor`, and `PROTOCOL_VERSION` is 31 (`shared/src/maps/shopping.ts`, `shared/src/ctf.ts`, `server/src/game.ts`).
+- Eu Entrego on Shopping Valhalla and Natal puts the two backpacks on the Mirante, at the mirrored spots the debug laptops use, instead of the ground. A new `MapDef.ctfBases` and the shared `ctfBases(map, groundY)` resolve them, with `flagBases` as the fallback; the lunch hold point still reads `flagBases`. Bots climb there, the stands and the capture marker follow the new height, `get_state.flags` reports each bag's `floor`, and `PROTOCOL_VERSION` is 31 (`shared/src/maps/shopping.ts`, `shared/src/ctf.ts`, `server/src/game.ts`).
 
 - The Shopping recycling stations moved from beside the food court counters, about 100 units out from the back wall, to the back wall itself in the alcoves between kitchens, so they stop blocking the floor in front of the counters (`shared/src/maps/shopping.ts`). Their collision moves with them, so the protocol bump above covers it.
 
@@ -186,19 +190,19 @@ Changes made after the baseline, newest day first.
 
 - LMS and Gincana open a 30-second join window before the first round and after a pause that ends with too few ready players. The HUD and MCP read the waiting deadline from `snap.el.startsAt`.
 
-- Shopping Sul Rio: Natal clears the four ground-floor atrium trees and their halo and callouts. High graphics adds twinkling Christmas strings to the atrium edges, canopy and storefronts (`shopping-natal.ts`).
+- Shopping Valhalla: Natal clears the four ground-floor atrium trees and their halo and callouts. High graphics adds twinkling Christmas strings to the atrium edges, canopy and storefronts (`shopping-natal.ts`).
 
-- Shopping Sul Rio and Natal move all recycling cabinets to food court tray return stations beside restaurant counters (`trayStation` in `shopping-scenery.ts`), replacing the three-floor placement recorded below.
+- Shopping Valhalla and Natal move all recycling cabinets to food court tray return stations beside restaurant counters (`trayStation` in `shopping-scenery.ts`), replacing the three-floor placement recorded below.
 
 - LMS and Gincana show a 90-second round countdown and award timed-out rounds to the group with strictly the most survivors. Ties draw. `snap.el.endsAt` exposes the deadline to the HUD and MCP.
 
 - Dead players waiting for the next LMS or Gincana round are exempt from idle kicks and warnings through the shared rule in `idle.ts`.
 
-- Shopping Sul Rio and Natal add fixed sale easels, Black Friday ribbons that rotate among storefronts (`sale.ts`), and wooden recycling cabinets on all three floors (`shopping-scenery.ts`).
+- Shopping Valhalla and Natal add fixed sale easels, Black Friday ribbons that rotate among storefronts (`sale.ts`), and wooden recycling cabinets on all three floors (`shopping-scenery.ts`).
 
 - The iPera laptops carry the store's pear, in graphite, on the back of the lid (`pear` in `shopping-boutiques.ts`, three look-only boxes drawn the way the sign draws it); `shared/test/ipera-laptops.test.ts` checks every one has it.
-- Shopping Sul Rio: the warm halo of a shop's ceiling lamps hangs on its lamp bars. The Mirante boutiques had one glow floating between the two bars and 50 units behind them, and the pharmacies one off to the side; each bar now has its own (`Room.lamp`, shared by the stores, pharmacies and boutiques), and `shared/test/lamp-halos.test.ts` fails a shop light that is not on a bar.
-- Shopping Sul Rio: a lamp's glow no longer leaks onto the level above or below. A halo is a camera-facing sprite and reached through the slab next to its lamp (the ground floor lamps lit the food court floor, the food court lamps the Mirante); each halo is now cut at the floor and ceiling of its own level (`lightBand` in `shared/src/maps/light-band.ts`, `clipHaloToBand` in `client/src/game/render/halo-clip.ts`).
+- Shopping Valhalla: the warm halo of a shop's ceiling lamps hangs on its lamp bars. The Mirante boutiques had one glow floating between the two bars and 50 units behind them, and the pharmacies one off to the side; each bar now has its own (`Room.lamp`, shared by the stores, pharmacies and boutiques), and `shared/test/lamp-halos.test.ts` fails a shop light that is not on a bar.
+- Shopping Valhalla: a lamp's glow no longer leaks onto the level above or below. A halo is a camera-facing sprite and reached through the slab next to its lamp (the ground floor lamps lit the food court floor, the food court lamps the Mirante); each halo is now cut at the floor and ceiling of its own level (`lightBand` in `shared/src/maps/light-band.ts`, `clipHaloToBand` in `client/src/game/render/halo-clip.ts`).
 
 - The Amerikanas store is renamed **Américas** (brand id `americas`, sign in `store-signs.ts`).
 
@@ -222,7 +226,7 @@ Changes made after the baseline, newest day first.
 
 - Coloured lights glow in their own tint through the `glow` material (`client/src/game/render/glow.ts`): Rudolph's nose and the baubles. The `lamp` material stays warm white and ignores its tint.
 
-- Shopping Sul Rio: Natal has a frozen fountain. Both pools are solid ice that you can stand on, and shots pass through them like water. A plaque ("CHAFARIZ CONGELADO") stands in the atrium, and the debug defusion site is on the ice between the centre column and the south rim (`buildShopping({ frozenFountain })` in `shopping.ts`).
+- Shopping Valhalla: Natal has a frozen fountain. Both pools are solid ice that you can stand on, and shots pass through them like water. A plaque ("CHAFARIZ CONGELADO") stands in the atrium, and the debug defusion site is on the ice between the centre column and the south rim (`buildShopping({ frozenFountain })` in `shopping.ts`).
 
 - Rudolph and Dasher are the two reindeer of the sleigh (`SLEIGH_TEAM` in `shopping-natal.ts`). Rudolph has the only glowing red nose.
 
@@ -248,19 +252,19 @@ Changes made after the baseline, newest day first.
 
 - The food court servers' arms no longer go through the kitchen side wall or the register. The server moves in to `SERVER_X` -120 and its register to 34 units off it on an 18 unit stand (`shopping-kitchens.ts`); each kiosk's attendant steps 4 units toward the far side and its register moves to 27 units (`shopping-cover.ts`). `client/test/staff-register.test.ts` checks the arm clearance in every pose.
 
-- Shopping Sul Rio: Natal no longer hangs a garland in mid air past the end of a Mirante fascia board (beside the Pandorga and L'Occitano signs): a storefront garland goes up only where fascia or wall covers its whole width behind it, and `shopping-natal.test.ts` checks every garland strand hangs flush on a fascia, wall or rail.
+- Shopping Valhalla: Natal no longer hangs a garland in mid air past the end of a Mirante fascia board (beside the Pandorga and L'Occitano signs): a storefront garland goes up only where fascia or wall covers its whole width behind it, and `shopping-natal.test.ts` checks every garland strand hangs flush on a fascia, wall or rail.
 - The capture the flag mode is now shown as **Eu Entrego** instead of "capture a bandeira" (`MODE_LABEL` in `shared/src/protocol.ts`). The mode id `ctf`, `CTF_CAPTURE_LIMIT` and the rules are unchanged.
 
-- Shopping Sul Rio: Natal gets more Christmas: the glass lift cab carries garlands, wreaths and gifts that ride with it (`festive` on the `lift` prop, `addCabDecor` in `client/src/game/render/christmas.ts`, one merged mesh per cab), holly with baubles and a bow hangs beside each lift level sign with the sign face clear, and three snowmen (a new `snowman` prop, merged into the static props mesh) stand on a snow patch in the dead-end corner of each up escalator landing on the Mirante, clear of its exit. `shopping-natal.test.ts` and `client/test/christmas-props.test.ts` pin it.
+- Shopping Valhalla: Natal gets more Christmas: the glass lift cab carries garlands, wreaths and gifts that ride with it (`festive` on the `lift` prop, `addCabDecor` in `client/src/game/render/christmas.ts`, one merged mesh per cab), holly with baubles and a bow hangs beside each lift level sign with the sign face clear, and three snowmen (a new `snowman` prop, merged into the static props mesh) stand on a snow patch in the dead-end corner of each up escalator landing on the Mirante, clear of its exit. `shopping-natal.test.ts` and `client/test/christmas-props.test.ts` pin it.
 
 - The Mirante back wall wainscot (a pale green panel with a charcoal band) no longer runs behind every shop: it was drawn the full width of the gallery, on the same plane as the pharmacy's and boutiques' own back walls, so it showed through them as a flat glass-like slab and its band stood out over their shelves. It now covers only the walkway by the stair bay and the stretch past the last boutique (`lounge` in `shopping-top.ts`), and `shopping-storefronts.test.ts` fails when two panels overlap on that wall.
 - Food court staff are no longer taller than players: they stood on the 28 unit kitchen platform. Each kitchen now has a staff aisle cut out of the platform at its left end, and the cook and server stand in it on the deck (`shopping-kitchens.ts`); `shared/test/staff.test.ts` checks every staff member's feet are on the walkable floor.
 - Each food court server now has a cash register beside them on the counter, on a steel stand just inside the serving window (`register` in `shopping-kitchens.ts`, look only, inside the kitchen clip). `shared/test/staff.test.ts` checks every server and cashier has a register within reach.
-- Shopping Sul Rio ground floor stores and the Mirante pharmacies get staff behind their counters: a cashier plus a till mate per store (seller, stocker, pharmacist or mall cleaner, `TILL_MATE` in `shopping-stores.ts`), each in a closed half of a cubby (`tillCrew`) behind a counter raised to `TILL_HEIGHT` 50 so it cannot be jumped. New roles and their dress are the `ROLE_DRESS` table in `staff.ts`, with brand polos for every ground floor store in `STAFF_UNIFORMS` and the shared `MALL_JANITOR` uniform for cleaners.
+- Shopping Valhalla ground floor stores and the Mirante pharmacies get staff behind their counters: a cashier plus a till mate per store (seller, stocker, pharmacist or mall cleaner, `TILL_MATE` in `shopping-stores.ts`), each in a closed half of a cubby (`tillCrew`) behind a counter raised to `TILL_HEIGHT` 50 so it cannot be jumped. New roles and their dress are the `ROLE_DRESS` table in `staff.ts`, with brand polos for every ground floor store in `STAFF_UNIFORMS` and the shared `MALL_JANITOR` uniform for cleaners.
 - The night sky draws the moon in four phases, one per day cycle (nova, crescente, cheia, minguante, lit as seen from Brazil), and rare eclipses: a coppery lunar eclipse on some full-moon nights and a solar eclipse that dims the day on some new-moon days, both deterministic from the server clock (`moonPhaseAt`, `eclipseAt` in `shared/src/day-cycle.ts`, `setSky` in `world.ts`, `dimForSolarEclipse` in `day-look.ts`).
 - A rider in a glass lift cab no longer falls down the shaft now and then. The cab only held feet up to 8 units behind its floor, and each command runs it on its own clock, so a clock that stepped back, skipped ticks or fell back to the server's left the floor out of reach. Riding is now a state, `PlayerState.lift`, kept until the rider's centre leaves the shaft and sent in the self snapshot (protocol 28). A doorway that shuts on someone pushes them onto the cab or onto the landing, so nobody stays half on the slab edge as the cab leaves or walks through a shut door. `shared/test/lift-clock.test.ts` covers the clocks and the doorway edges.
 - The Mirante gap shop is a new design and gift boutique per half, Imaginário (north, teal and yellow) and Toc & Toque (south, home decor in charcoal and terracotta), with gifts on the shelves, a display table of mugs and desk lamps and plush cushions, instead of a second Cacau Chou on each half, which stays on the ground floor only. `GalleryShopBrand` is gone (the gap shop is a `GiftBoutique` in `MiranteShops.gift`), and `shopping-fillers.test.ts` fails any brand with two stores on the same half.
-- The Shopping Sul Rio atrium loses its tables (the wooden Quiosque and the low wood table) and is spread out more evenly: the central cart, planter and info totem cluster by the lift moves out, and four small closed kiosks (Bobo's, Livraria da Travessura, Méqui, KFG) and two slim LED totems per half fill the empty patches. Kiosks and totems carry digital ad screens that hold each ad and slide to the next, a new `adScreen` prop drawn as one merged mesh over one shared ad strip (`shopping-cover.ts`, `props.ts`, `adScroll` in `prop-motion.ts`), moving only where `ambientMotion` is on.
+- The Shopping Valhalla atrium loses its tables (the wooden Quiosque and the low wood table) and is spread out more evenly: the central cart, planter and info totem cluster by the lift moves out, and four small closed kiosks (Bobo's, Livraria da Travessura, Méqui, KFG) and two slim LED totems per half fill the empty patches. Kiosks and totems carry digital ad screens that hold each ad and slide to the next, a new `adScreen` prop drawn as one merged mesh over one shared ad strip (`shopping-cover.ts`, `props.ts`, `adScroll` in `prop-motion.ts`), moving only where `ambientMotion` is on.
 - The lift level signs are no longer covered: the Natal wreaths over the lift doorways are gone, the signs sit 14 units over the doorway so the drawn lintel and lamp clear them, and `shopping-natal.test.ts` now checks every decoration, not only garlands, against every sign face.
 - The Batatas Douradas (`mequi`) sign has narrower arches and a clear gap before its words.
 - Store staff are now drawn with the store mannequin model itself (`addMannequin`), dressed as a mannequin `Outfit` in their brand's theme: a polo in the brand colour (Mequi light blue, Burguer Rei chocolate brown with orange, after those chains' real uniforms) and a white chef jacket trimmed in the brand colour for cooks (`STAFF_UNIFORMS`, `staffOutfit` in `shared/src/maps/staff.ts`). The separate staff body, the moving arms and the `staffMotion` quality column are gone.
@@ -279,19 +283,19 @@ Changes made after the baseline, newest day first.
 - The lobby and pause menu **issues?** link opens a new issue with the build commit (`__BUILD_COMMIT__`, set in `client/vite.config.ts`), protocol version, browser, window size and language prefilled in the body (`newIssueUrl` in `client/src/feedback.ts`).
 - The cafe counter on each Mirante is gone: its gap holds a Cacau Chou chocolate shop with chocolate shelves, a glass display case and the till (`chocolates` in `shopping-boutiques.ts`, placed in `topFloor` in `shopping-top.ts`). Natal garlands skip any that would hang over a neighbouring sign (`shopping-natal.ts`).
 - Ray-Bão, the Mirante eyewear boutique, fills with three shelves of frames on its back wall, a central table of open glasses and a try-on mirror on each side wall (`rayBao` in `shopping-boutiques.ts`).
-- The five clothing stores of Shopping Sul Rio hang a full-length mirror on each side wall (silver glass in a dark frame, look only), via `Room.mirror` (`shopping-stores.ts`, `room.ts`).
+- The five clothing stores of Shopping Valhalla hang a full-length mirror on each side wall (silver glass in a dark frame, look only), via `Room.mirror` (`shopping-stores.ts`, `room.ts`).
 - A winded player pants with deep breaths until the sprint meter refills, slowing and fading over 3 s after (`Panting`, `Sfx.breath`).
-- The display car of Shopping Sul Rio is red and more car-like (stepped windshield, side glass, pillars, bumpers, grille, mirrors, rounder wheels with arches), with the same cover solids (`carStand` in `shopping-cover.ts`).
+- The display car of Shopping Valhalla is red and more car-like (stepped windshield, side glass, pillars, bumpers, grille, mirrors, rounder wheels with arches), with the same cover solids (`carStand` in `shopping-cover.ts`).
 - Shopping air conditioning ducts are metal that stops bullets and leaks air for 2 s when shot (high tier only). The atrium ducts hang from a riser and the food court duct runs above the kitchen hoods instead of through them (`b.duct`, `onDuct`, `DuctLeaks`).
 - In Carrapeta Dourada only the Carrapeta holder's guns are gilded (the rest of the match keeps the normal finish), every hammer is drawn as a red and yellow squeaky toy hammer, look only (`GILDED` and `toyHammer` in `client/src/game/render/weapons3d.ts`).
-- Shopping Sul Rio: Natal replaces each display car with a reindeer-drawn sleigh and a seated Santa (`shopping-natal.ts`). Protocol 27 keeps client, server and MCP collision maps in sync after removing the car cover.
+- Shopping Valhalla: Natal replaces each display car with a reindeer-drawn sleigh and a seated Santa (`shopping-natal.ts`). Protocol 27 keeps client, server and MCP collision maps in sync after removing the car cover.
 - Standing and seated Santas reuse the store mannequin body in a Santa suit and the static prop batch (`santa.ts`). The KFG mascot wears a Santa hat in Natal (`store-signs.ts`).
 - Natal: the food court tree and its gifts moved to the corner by the rail, off the escalator approaches.
 - Bullet impacts: every surface now has a bright layer that cuts through the gunshot (concrete, plaster, ground, cloth, crate, container, wood, tile and plant were too low or too short to hear). `client/test/surface.test.ts` pins it.
 - Natal adds garlands beside store logos, rails and pillars, and small Christmas displays inside shops and on food court counters (`shopping-natal.ts`).
 - The Natal canopy gains a frost frame and crossbars that anchor the star strings. The falling snow volume ends at the underside of the glass (`shopping-levels.ts`, `shopping-natal.ts`).
 - The food court burger chain is now called Batatas Douradas and the Mirante sports store Minotauro, on their signs and in the README (`brands.ts`, `store-signs.ts`).
-- Shopping Sul Rio clears its storefronts on all three floors and replaces the atrium ad masts with kiosks, planters, a bench and info totems. The Mirante gains two stationery shops, local shop ventilation sounds and staggered seating and cover (`shopping-cover.ts`, `shopping-top.ts`, `shopping-boutiques.ts`).
+- Shopping Valhalla clears its storefronts on all three floors and replaces the atrium ad masts with kiosks, planters, a bench and info totems. The Mirante gains two stationery shops, local shop ventilation sounds and staggered seating and cover (`shopping-cover.ts`, `shopping-top.ts`, `shopping-boutiques.ts`).
 - Added LMS and Gincana elimination rounds, a chase camera for eliminated players, and lead announcements across scoring modes. MCP reports round state and alive counts. Protocol 26 adds the two mode IDs.
 - The lobby and Esc menu share an **issues?** link with the GitHub mark that opens the fork’s issue tracker (`client/src/ui/issues-link.ts`).
 - The first match after the server starts plays a random map and mode from the rotation instead of always the first one (`GameOptions.firstRotation`, drawn in `server/src/index.ts`).
@@ -300,20 +304,20 @@ Changes made after the baseline, newest day first.
 - Shots through glass and water now ring off the pane with the glass impact sound, sparks and a bullet hole before the round stops behind it (`CollisionWorld.tracePane` in `shared/src/physics.ts`, `ClientGame.ringPane`). Before, bullets flew through panes silently and only the wall behind sounded.
 
 ### 2026-11-25
-- New map Shopping Sul Rio: Natal (`shopping-natal`): the Shopping Sul Rio layout with Christmas decoration (trees, Santas, reindeer, a sleigh, gifts, wreaths, garlands on the Mirante rail, stars hanging from the roof) built on top of the base map in `shared/src/maps/shopping-natal.ts`, with the same gameplay, its own radio station (`shopping-natal` in `shared/src/maps/stations.ts`, track `client/public/music/shopping-natal.ogg`) and its own rotation entry.
+- New map Shopping Valhalla: Natal (`shopping-natal`): the Shopping Valhalla layout with Christmas decoration (trees, Santas, reindeer, a sleigh, gifts, wreaths, garlands on the Mirante rail, stars hanging from the roof) built on top of the base map in `shared/src/maps/shopping-natal.ts`, with the same gameplay, its own radio station (`shopping-natal` in `shared/src/maps/stations.ts`, track `client/public/music/shopping-natal.ogg`) and its own rotation entry.
 - Falling snow in the Natal atrium, under the glass canopy: `MapTheme.snow` drives a client snow layer (`client/src/game/render/snow.ts`, pure motion in `snow-motion.ts`) built only on the `alta` and `leve` tiers (`QualityProfile.fallingSnow`).
 - `PROTOCOL_VERSION` 24 to 25 (`shared/src/constants.ts`): the rotation has a fourth map, and a client without it would read the new map index wrongly.
 - In a rush hour the defenders' lunch countdown drops two seconds per second instead of one, so it shows the round at the normal pace (`lunchStatus` in `client/src/game/lunch.ts`); the round length itself is unchanged.
 - The ad columns carry shopping items up their masts (hanging bags, a sale pennant and a pendant lamp), and the lift has a level sign over each doorway (Térreo, 1º andar, Mirante) drawn from the new `floor` kind in `STORE_BRANDS` (`shopping-cover.ts`, `shopping-top.ts`, `store-signs.ts`).
 - Bobi's is now Bobo's and Samsong is Semsunga (display names and signs only, brand ids unchanged); the Semsunga sign is a tilted blue oval with a wide wordmark.
-- Every Shopping Sul Rio kitchen, ground floor shop and Mirante boutique has more trade-specific decor (phones, tablets and screens at Semsunga, fitting rooms at the clothes shops, shelves at the pharmacies, and so on), static boxes only (`shopping-kitchens.ts`, `shopping-stores.ts`, `shopping-boutiques.ts`).
+- Every Shopping Valhalla kitchen, ground floor shop and Mirante boutique has more trade-specific decor (phones, tablets and screens at Semsunga, fitting rooms at the clothes shops, shelves at the pharmacies, and so on), static boxes only (`shopping-kitchens.ts`, `shopping-stores.ts`, `shopping-boutiques.ts`).
 - The gallery ad boards no longer stand in front of the store doors: they sit between stores now, three per half instead of four (`shared/src/maps/shopping-cover.ts`).
 - Each half of the Mirante gets one more boutique, Calçados Pé Leve and Perfumaria Essência, beside the cafe, whose counter is narrower now (`shared/src/maps/shopping-top.ts`, `shopping-boutiques.ts`, `client/src/game/render/store-signs.ts`).
-- Shopping Sul Rio atrium ad columns carry on to the roof with a thin non-solid mast and a hanging sign of the same brand, so they read as held up by the ceiling (`shared/src/maps/shopping-cover.ts`).
+- Shopping Valhalla atrium ad columns carry on to the roof with a thin non-solid mast and a hanging sign of the same brand, so they read as held up by the ceiling (`shared/src/maps/shopping-cover.ts`).
 - The lobby offers a fullscreen hint and a button on browsers that support fullscreen (`client/src/ui/lobby.ts`).
 - Both Konami debug views can enter and exit browser fullscreen from the panel (`client/src/debug/weapon-viewer.ts`).
 - The Konami debug mode now lets players fly through any map and shows FPS, CPU and supported GPU frame timings, JS heap when available, and renderer counts in both views (`client/src/debug/weapon-viewer.ts`).
-- Forja, Escritório and Shopping Sul Rio have client-side speaker props for optional positional tracks from `client/public/music/`, with a live `musicVolume` control (tracks are not loaded or played while it is 0). The protocol version stays the same because speakers are local scenery and use no wire fields.
+- Forja, Escritório and Shopping Valhalla have client-side speaker props for optional positional tracks from `client/public/music/`, with a live `musicVolume` control (tracks are not loaded or played while it is 0). The protocol version stays the same because speakers are local scenery and use no wire fields.
 - Hurt server bots and the MCP hunt pilot can charge nearby enemies with the hammer and return to a gun when the rush ends (`server/src/bot-temper.ts`, `server/src/bot.ts`).
 - `ViewModel` releases owned weapon resources on weapon or skin changes and frees its remaining resources on exit (`client/src/game/render/viewmodel.ts`).
 - Restoring or selecting a weapon resets the reload slider to zero (`client/src/debug/weapon-viewer.ts`).
@@ -341,7 +345,7 @@ Changes made after the baseline, newest day first.
 
 ### Maps
 
-- New map Shopping Sul Rio (`shopping`): three floors, stores, boutiques, pharmacies, food court kitchens, escalators that carry the rider, a shared glass lift in each half that works as a safe room, supply stands, cover and a water fountain.
+- New map Shopping Valhalla (`shopping`): three floors, stores, boutiques, pharmacies, food court kitchens, escalators that carry the rider, a shared glass lift in each half that works as a safe room, supply stands, cover and a water fountain.
 - Every map has a day, afternoon and night cycle and is sealed so a glider cannot land outside the walls.
 - Map data gained flag bases, defusion bases, restaurants, interiors, lifts, supply stands and scenery props.
 

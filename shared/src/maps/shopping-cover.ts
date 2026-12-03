@@ -5,7 +5,7 @@ import { trimSolid } from './shopping-deck-walls.ts';
 import { BAY_ESCALATORS, BAY_FOOT_Z, BAY_TOP_Z, DECK, DECK3, FACADE_Z, GALLERY_Z, X } from './shopping-levels.ts';
 
 /**
- * Cover that breaks the long clean shots of Shopping Sul Rio: ad boards in the covered gallery, a car promotion, an
+ * Cover that breaks the long clean shots of Shopping Valhalla: ad boards in the covered gallery, a car promotion, an
  * information desk, planters, info totems, small closed kiosks and ad screens in the atrium, menu boards and hedges in
  * the food court.
  * Authored for the north half, inside `b.mirrored`, so the south half gets the same pieces turned 180 degrees.

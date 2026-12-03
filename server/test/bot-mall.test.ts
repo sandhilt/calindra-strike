@@ -36,7 +36,7 @@ function trip(from: readonly [number, number, number], to: readonly [number, num
 
 const where = (s: { x: number; y: number; z: number }) => [s.x, s.y, s.z].map(Math.round).join(',');
 
-describe('bots on every escalator of Shopping Sul Rio, going up and coming down', () => {
+describe('bots on every escalator of Shopping Valhalla, going up and coming down', () => {
   const escalators = shopping.props.filter((p) => p.kind === 'escalator');
   for (const e of escalators) {
     const foot = { x: e.x - e.dirX * 40, z: e.z - e.dirZ * 40, y: e.y };
@@ -52,7 +52,7 @@ describe('bots on every escalator of Shopping Sul Rio, going up and coming down'
   }
 });
 
-describe('bots in the shops and rooms of Shopping Sul Rio', () => {
+describe('bots in the shops and rooms of Shopping Valhalla', () => {
   for (const spot of shopping.interiors) {
     it(`reaches the interior at ${spot.x},${spot.y},${spot.z} from a flag base`, () => {
       const base = shopping.flagBases[spot.z < 0 ? 1 : 0];

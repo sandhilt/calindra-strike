@@ -1,6 +1,6 @@
 # Shopping debug defusion
 
-Run Shopping Sul Rio in debug defusion mode. Use a browser with WebGL for the visual checks.
+Run Shopping Valhalla in debug defusion mode. Use a browser with WebGL for the visual checks.
 
 - Find the laptop and its crate at the attacking team’s Mirante base. Take the laptop and head to the ground-floor fountain by the escalators or glass lift.
 - While carrying the laptop, check that the HUD site marker sits above the fountain column and that the red ring is visible over the basin rim.

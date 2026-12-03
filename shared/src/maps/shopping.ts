@@ -182,7 +182,7 @@ function foodCourt(b: MapBuilder, brands: readonly FoodBrand[]): void {
 }
 
 /**
- * SHOPPING SUL RIO: a three floor mall around a fountain under a glass roof. Stores on the ground floor,
+ * SHOPPING VALHALLA: a three floor mall around a fountain under a glass roof. Stores on the ground floor,
  * the food court upstairs, the Mirante gallery above it, escalators and a glass lift between them.
  * North half authored once and mirrored 180 degrees.
  */
@@ -260,7 +260,7 @@ export function buildShopping({ displayCar = true, frozenFountain = false } = {}
 
   return {
     id: 'shopping',
-    name: 'Shopping Sul Rio',
+    name: 'Shopping Valhalla',
     subtitle: 'escada rolante, chafariz e praça de alimentação',
     bounds: { minX: -X, maxX: X, minZ: -Z, maxZ: Z },
     dropArea: { minX: -X + DROP_END_MARGIN, maxX: X - DROP_END_MARGIN, minZ: -600, maxZ: 600 },

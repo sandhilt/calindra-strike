@@ -11,7 +11,7 @@ const FLUSH_UNITS = 0.5;
 const DUCT_HEIGHT_UNITS = 100;
 /** Length from which a high sheet metal box counts as a duct run rather than a fixture (units). */
 const DUCT_RUN_UNITS = 100;
-/** Shopping Sul Rio's floors are this far apart (units). */
+/** Shopping Valhalla's floors are this far apart (units). */
 const FLOOR_STEP_UNITS = 192;
 
 const shoppingMaps = getMaps().filter((map) => map.id.startsWith('shopping'));

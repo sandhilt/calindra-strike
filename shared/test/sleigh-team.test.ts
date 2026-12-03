@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { SLEIGH_TEAM } from '../src/maps/shopping-natal.ts';
 
-describe('Shopping Sul Rio: Natal sleigh team', () => {
+describe('Shopping Valhalla: Natal sleigh team', () => {
   it('has exactly one Rudolph, the only reindeer with a glowing red nose', () => {
     const glowing = SLEIGH_TEAM.filter((deer) => deer.nose.mat === 'glow');
     assert.deepEqual(glowing.map((deer) => deer.name), ['Rudolph']);

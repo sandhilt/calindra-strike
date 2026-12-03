@@ -15,7 +15,7 @@ const KITCHEN_Z_MIN = 1440;
 const KITCHEN_Z_MAX = 1536;
 const KITCHEN_HALF_WIDTH = 160;
 
-describe('kitchen ambience on Shopping Sul Rio', () => {
+describe('kitchen ambience on Shopping Valhalla', () => {
   it('has a cooking sound and fire inside every kitchen, nowhere else', () => {
     assert.ok(cooks.length >= 8 && flames.length >= 8);
     for (const p of [...cooks, ...flames]) {

@@ -19,7 +19,7 @@ function idleFor(s: ReturnType<typeof createPlayerState>, ticks: number): void {
 }
 
 describe('escalator', () => {
-  it('has the eight escalators of Shopping Sul Rio to test', () => {
+  it('has the eight escalators of Shopping Valhalla to test', () => {
     assert.equal(escalators.length, 8);
   });
 

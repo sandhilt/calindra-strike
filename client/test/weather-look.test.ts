@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { WEATHER_FOG_FAR_FLOOR_UNITS, getMaps, weatherCycleOf, weatherMix, type WeatherId, type WeatherMix } from '@calindra-strike/shared';
+import { WEATHER_FOG_DENSE_FAR_UNITS, WEATHER_FOG_FAR_FLOOR_UNITS, WEATHER_IDS, getMaps, weatherCycleOf, weatherMix, type WeatherId, type WeatherMix } from '@calindra-strike/shared';
 import { buildLooks, createLook, copyLook, type DayLook } from '../src/game/render/day-look.ts';
 import { gradeForWeather } from '../src/game/render/weather-look.ts';
 
@@ -33,13 +33,31 @@ test('gloom dims the sun more than the hemisphere light, and greys the sky', () 
   assert.ok(greyOf(stormColour) < greyOf(dayColour), 'less colour in the sky');
 });
 
-test('fog pulls the far plane in, never below the floor, and whitens the air', () => {
+test('fog pulls the far plane in and whitens the air', () => {
   const day = buildLooks(getMaps()[0].theme).day;
   const fog = graded(day, 'fog');
   assert.ok(fog.fogFar < day.fogFar);
-  assert.ok(fog.fogFar >= WEATHER_FOG_FAR_FLOOR_UNITS);
   assert.ok(fog.fogNear < day.fogNear);
   assert.notEqual(fog.fog.getHex(), day.fog.getHex());
+});
+
+test('a neblina closes the air to the dense range, so an enemy mid range is lost', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const fog = graded(day, 'fog');
+  assert.equal(fog.fogFar, WEATHER_FOG_DENSE_FAR_UNITS);
+  assert.ok(fog.fogNear < 100);
+  assert.ok(graded(day, 'rain').fogFar > WEATHER_FOG_FAR_FLOOR_UNITS, 'the light fogs keep their range');
+});
+
+test('overcast is a bright silver sky, not a black cloud, and no climate goes darker than the clear sky', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const overcast = graded(day, 'overcast');
+  assert.ok(luma(overcast.skyTop) > luma(graded(day, 'rain').skyTop), 'overcast is brighter than rain');
+  const clearSky = luma(graded(day, 'clear').skyTop);
+  for (const id of WEATHER_IDS) {
+    assert.ok(luma(graded(day, id).skyTop) > 0.5 * clearSky, `${id} is not near black`);
+    if (mixOf(id).cloud > 0.5) assert.ok(luma(graded(day, id).skyTop) > 0.12, `${id} keeps a grey sky`);
+  }
 });
 
 test('a flash lifts the light and the exposure for its moment only', () => {
@@ -89,7 +107,6 @@ test('a storm is darker than rain, and rain darker than overcast', () => {
   const sky = (id: WeatherId) => luma(graded(day, id).skyTop);
   assert.ok(sky('storm') < sky('rain'));
   assert.ok(sky('rain') < sky('overcast'));
-  assert.ok(sky('overcast') < sky('clear'));
 });
 
 test('dust hazes the fog toward tan, against the same weather without it', () => {

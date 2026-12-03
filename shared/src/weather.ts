@@ -1,5 +1,9 @@
 import { cycleRoll } from './day-cycle.ts';
 import {
+  WEATHER_FOG_DENSE_FAR_UNITS,
+  WEATHER_FOG_DENSE_FULL,
+  WEATHER_FOG_DENSE_NEAR_UNITS,
+  WEATHER_FOG_DENSE_START,
   WEATHER_FOG_FAR_FLOOR_UNITS,
   WEATHER_PERIOD_SLOTS,
   WEATHER_SLOT_MS,
@@ -32,6 +36,8 @@ export interface WeatherDef {
   fog: number;
   /** How much the light dims, 0..1. */
   gloom: number;
+  /** Sky cover, 0..1: how much of the dome the clouds stand over. Drawn by the sky shader; separate from gloom, so a bright overcast sky is not dark. */
+  cloud: number;
   /** Glowing embers and ash rising through the yard, 0..1. */
   embers: number;
   /** Wind-blown dust and debris streaking across the yard, 0..1. */
@@ -43,15 +49,15 @@ export interface WeatherDef {
 
 /** Each climate's levels and its label, shown in Portuguese. Adding one is a row here, plus its drawing if it needs one. */
 export const WEATHERS: Readonly<Record<WeatherId, WeatherDef>> = {
-  clear: { label: 'limpo', rain: 0, snow: 0, wind: 0.1, fog: 0, gloom: 0, embers: 0, dust: 0, lightning: false, weight: 4 },
-  overcast: { label: 'nublado', rain: 0, snow: 0, wind: 0.2, fog: 0.05, gloom: 0.35, embers: 0, dust: 0, lightning: false, weight: 3 },
-  rain: { label: 'chuva', rain: 0.7, snow: 0, wind: 0.3, fog: 0.1, gloom: 0.5, embers: 0, dust: 0, lightning: false, weight: 2 },
-  storm: { label: 'chuva com trovão', rain: 1, snow: 0, wind: 0.8, fog: 0.15, gloom: 0.8, embers: 0, dust: 0.2, lightning: true, weight: 1 },
-  snow: { label: 'neve', rain: 0, snow: 0.8, wind: 0.2, fog: 0.15, gloom: 0.3, embers: 0, dust: 0, lightning: false, weight: 1 },
-  gale: { label: 'ventania', rain: 0.2, snow: 0, wind: 1, fog: 0, gloom: 0.3, embers: 0, dust: 1, lightning: false, weight: 1 },
-  sleet: { label: 'neve com chuva', rain: 0.6, snow: 0.6, wind: 0.5, fog: 0.2, gloom: 0.6, embers: 0, dust: 0, lightning: false, weight: 1 },
-  fog: { label: 'neblina', rain: 0, snow: 0, wind: 0.05, fog: 0.85, gloom: 0.4, embers: 0, dust: 0, lightning: false, weight: 1 },
-  embers: { label: 'brasas', rain: 0, snow: 0, wind: 0.3, fog: 0, gloom: 0.25, embers: 1, dust: 0, lightning: false, weight: 1 },
+  clear: { label: 'limpo', rain: 0, snow: 0, wind: 0.1, fog: 0, gloom: 0, cloud: 0.2, embers: 0, dust: 0, lightning: false, weight: 4 },
+  overcast: { label: 'nublado', rain: 0, snow: 0, wind: 0.2, fog: 0.05, gloom: 0.15, cloud: 1, embers: 0, dust: 0, lightning: false, weight: 3 },
+  rain: { label: 'chuva', rain: 0.7, snow: 0, wind: 0.3, fog: 0.1, gloom: 0.5, cloud: 1, embers: 0, dust: 0, lightning: false, weight: 2 },
+  storm: { label: 'chuva com trovão', rain: 1, snow: 0, wind: 0.8, fog: 0.15, gloom: 0.8, cloud: 1, embers: 0, dust: 0.2, lightning: true, weight: 1 },
+  snow: { label: 'neve', rain: 0, snow: 0.8, wind: 0.2, fog: 0.15, gloom: 0.3, cloud: 1, embers: 0, dust: 0, lightning: false, weight: 1 },
+  gale: { label: 'ventania', rain: 0.2, snow: 0, wind: 1, fog: 0, gloom: 0.3, cloud: 0.5, embers: 0, dust: 1, lightning: false, weight: 1 },
+  sleet: { label: 'neve com chuva', rain: 0.6, snow: 0.6, wind: 0.5, fog: 0.2, gloom: 0.6, cloud: 1, embers: 0, dust: 0, lightning: false, weight: 1 },
+  fog: { label: 'neblina', rain: 0, snow: 0, wind: 0.05, fog: 0.85, gloom: 0.4, cloud: 1, embers: 0, dust: 0, lightning: false, weight: 1 },
+  embers: { label: 'brasas', rain: 0, snow: 0, wind: 0.3, fog: 0, gloom: 0.25, cloud: 0.3, embers: 1, dust: 0, lightning: false, weight: 1 },
 };
 
 /** Where the weather is: `id` has the floor, and `blend` (0..1) is how far it has handed over to `next`. */
@@ -68,6 +74,7 @@ export interface WeatherMix {
   wind: number;
   fog: number;
   gloom: number;
+  cloud: number;
   embers: number;
   dust: number;
   /** 1 while a storm's lightning can strike, 0 otherwise. */
@@ -79,7 +86,7 @@ export function createWeatherCycle(): WeatherCycle {
 }
 
 export function createWeatherMix(): WeatherMix {
-  return { rain: 0, snow: 0, wind: 0, fog: 0, gloom: 0, embers: 0, dust: 0, lightning: 0 };
+  return { rain: 0, snow: 0, wind: 0, fog: 0, gloom: 0, cloud: 0, embers: 0, dust: 0, lightning: 0 };
 }
 
 /** The weather picked for one slot: a seeded roll weighted by `weight`, skipping the climates in `excluded`. */
@@ -138,15 +145,31 @@ export function weatherMix(cycle: WeatherCycle, into: WeatherMix = createWeather
   into.wind = from.wind + (to.wind - from.wind) * t;
   into.fog = from.fog + (to.fog - from.fog) * t;
   into.gloom = from.gloom + (to.gloom - from.gloom) * t;
+  into.cloud = from.cloud + (to.cloud - from.cloud) * t;
   into.embers = from.embers + (to.embers - from.embers) * t;
   into.dust = from.dust + (to.dust - from.dust) * t;
   into.lightning = (from.lightning ? 1 - t : 0) + (to.lightning ? t : 0);
   return into;
 }
 
-/** The fog far plane for a fog density: the day's distance pulled in, never below the floor. */
-export function weatherFogFar(dayFarUnits: number, fog: number): number {
-  return Math.max(WEATHER_FOG_FAR_FLOOR_UNITS, dayFarUnits + (WEATHER_FOG_FAR_FLOOR_UNITS - dayFarUnits) * fog);
+/** The fog range of a look: its near and far planes, in units. */
+export interface FogRange {
+  near: number;
+  far: number;
+}
+
+/**
+ * The fog range for a fog density. Light fogs pull the day's far plane in, never below the floor. A dense fog (neblina)
+ * takes over the range as it thickens and settles on a short one, so an enemy at mid range is lost in the air. Pass
+ * `into` to reuse one object.
+ */
+export function weatherFogRange(dayNearUnits: number, dayFarUnits: number, fog: number, into: FogRange = { near: 0, far: 0 }): FogRange {
+  const lightFar = Math.max(WEATHER_FOG_FAR_FLOOR_UNITS, dayFarUnits + (WEATHER_FOG_FAR_FLOOR_UNITS - dayFarUnits) * fog);
+  const lightNear = dayNearUnits * (1 - fog);
+  const dense = Math.min(1, Math.max(0, (fog - WEATHER_FOG_DENSE_START) / (WEATHER_FOG_DENSE_FULL - WEATHER_FOG_DENSE_START)));
+  into.far = lightFar + (WEATHER_FOG_DENSE_FAR_UNITS - lightFar) * dense;
+  into.near = lightNear + (WEATHER_FOG_DENSE_NEAR_UNITS - lightNear) * dense;
+  return into;
 }
 
 /** The last lightning strike at or before a server time. `strike` numbers it, so a new one is seen once. */

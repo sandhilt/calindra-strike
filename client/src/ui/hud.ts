@@ -56,6 +56,8 @@ export interface Marker {
   label: string;
   dist: number;
   offscreen: boolean;
+  /** Opacity 0 to 1: a marker on a player is faded by the fog (`fogVisibility`), anything else stays 1. */
+  fade: number;
 }
 
 export type FeedInvolvement = 'kill' | 'death' | null;
@@ -915,6 +917,7 @@ export class Hud {
       el.style.left = `${m.x}px`;
       el.style.top = `${m.y}px`;
       el.classList.toggle('offscreen', m.offscreen);
+      el.style.opacity = String(m.fade);
       const [, a, b] = el.children;
       a.textContent = m.label;
       b.textContent = `${Math.round(m.dist * 0.0254)} m`;

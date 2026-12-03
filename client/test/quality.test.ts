@@ -101,6 +101,10 @@ test('only the high and low tiers ripple the water', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].waterRipples), ['high', 'low']);
 });
 
+test('the sky clouds are drawn on high and low, never on performance', () => {
+  assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].skyClouds), ['high', 'low']);
+});
+
 test('only the high tier twinkles', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].twinkleLights), ['high']);
 });

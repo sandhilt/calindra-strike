@@ -135,6 +135,8 @@ export interface WorldView {
   applyLook(look: DayLook): void;
   /** Draws the moon of the night and the depth (0..1) of a lunar or solar eclipse in the sky dome. Writes uniforms only. */
   setSky(moon: MoonPhase, lunarEclipse: number, solarEclipse: number, solarProgress: number): void;
+  /** The cloud cover of the sky (0 a few scattered clouds, 1 overcast) and how far the clouds have drifted. Writes uniforms only; the clouds draw on the `skyClouds` tiers. */
+  setClouds(cover: number, drift: number): void;
   /** Advances the moving scenery (fans, escalator steps, fountain water, vent smoke) by dt seconds. */
   /** `serverTick` is the server clock, which the lift cab runs on; `camera` is where the falling snow gathers. */
   update(dt: number, serverTick: number, camera?: Vec3): void;
@@ -159,6 +161,8 @@ type SkyUniforms = {
   lunarEclipse: { value: number };
   solarEclipse: { value: number };
   solarProgress: { value: number };
+  cover: { value: number };
+  drift: { value: number };
 };
 
 /**
@@ -174,7 +178,7 @@ const MOON_HEMISPHERE = -1;
 /** Angular radius of the moon and of the sun's disc in the sky shader, radians (tuning value). */
 const MOON_RADIUS_RAD = 0.035;
 
-function skyDome(map: MapDef): { mesh: THREE.Mesh; uniforms: SkyUniforms } {
+function skyDome(map: MapDef, clouds: boolean): { mesh: THREE.Mesh; uniforms: SkyUniforms } {
   const t = map.theme;
   const sd = new THREE.Vector3(t.sunDir.x, t.sunDir.y, t.sunDir.z).normalize();
   const uniforms: SkyUniforms = {
@@ -188,8 +192,19 @@ function skyDome(map: MapDef): { mesh: THREE.Mesh; uniforms: SkyUniforms } {
     lunarEclipse: { value: 0 },
     solarEclipse: { value: 0 },
     solarProgress: { value: 0 },
+    cover: { value: 0 },
+    drift: { value: 0 },
   };
-  const mat = new THREE.ShaderMaterial({
+  const m = new THREE.Mesh(new THREE.SphereGeometry(9000, 48, 24), skyMaterial(uniforms, clouds));
+  m.frustumCulled = false;
+  m.renderOrder = -10;
+  return { mesh: m, uniforms };
+}
+
+/** The sky dome's shader. The `clouds` quality column (`skyClouds`) adds the cloud layer; the performance tier keeps the flat sky. */
+function skyMaterial(uniforms: SkyUniforms, clouds: boolean): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    defines: clouds ? { CLOUDS: '' } : {},
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
@@ -204,9 +219,32 @@ function skyDome(map: MapDef): { mesh: THREE.Mesh; uniforms: SkyUniforms } {
     fragmentShader: /* glsl */ `
       uniform vec3 top; uniform vec3 horizon; uniform vec3 bottom; uniform vec3 sunColor; uniform vec3 sunDir; uniform float stars;
       uniform float moonPhase; uniform float lunarEclipse; uniform float solarEclipse; uniform float solarProgress;
+      uniform float cover; uniform float drift;
       const float MOON_R = ${MOON_RADIUS_RAD.toFixed(4)};
       const float HEMI = ${MOON_HEMISPHERE.toFixed(1)};
       varying vec3 vDir;
+#ifdef CLOUDS
+      // Cloud layer: value noise on the dome direction, three octaves. Looks the same from every tier that draws it.
+      float hash21(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+      float valueNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+      }
+      float cloudNoise(vec2 p) {
+        float s = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 3; i++) {
+          s += a * valueNoise(p);
+          p = p * 2.03 + vec2(1.7, 9.2);
+          a *= 0.5;
+        }
+        return s;
+      }
+#endif
       float hash31(vec3 p) {
         p = fract(p * 0.1031);
         p += dot(p, p.zyx + 31.32);
@@ -250,15 +288,27 @@ function skyDome(map: MapDef): { mesh: THREE.Mesh; uniforms: SkyUniforms } {
           float twinkle = step(0.965, r) * smoothstep(0.42, 0.0, length(fract(p) - 0.5));
           c += vec3(0.85, 0.9, 1.0) * twinkle * (0.55 + 0.9 * fract(r * 91.7)) * stars * smoothstep(0.04, 0.3, h);
         }
+#ifdef CLOUDS
+        // Cover is 0 (a few scattered clouds) to 1 (overcast). The clouds hide the sun and stars under them, lit on the
+        // sun's side and grey underneath, and never drop below a floor, so a storm cloud reads grey rather than black.
+        if (cover > 0.0 && h > 0.0) {
+          vec2 uv = d.xz / (h + 0.18) * 1.4 + vec2(drift, drift * 0.35);
+          float n = cloudNoise(uv);
+          float thresh = mix(0.72, 0.30, cover);
+          float dens = smoothstep(thresh, thresh + 0.2, n) * smoothstep(0.0, 0.16, h);
+          float sunward = 0.5 + 0.5 * dot(d, sunDir);
+          vec3 lit = mix(horizon, vec3(1.0), 0.55) * (0.9 + 0.3 * sunward);
+          vec3 shade = horizon * 0.6 + vec3(0.05);
+          vec3 cloudCol = max(mix(shade, lit, clamp(0.3 + n * 0.9, 0.0, 1.0)), vec3(0.12));
+          cloudCol += vec3(1.0, 0.93, 0.8) * pow(s, 6.0) * 0.25 * cover * (1.0 - stars);
+          c = mix(c, cloudCol, dens);
+        }
+#endif
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   });
-  const m = new THREE.Mesh(new THREE.SphereGeometry(9000, 48, 24), mat);
-  m.frustumCulled = false;
-  m.renderOrder = -10;
-  return { mesh: m, uniforms };
 }
 
 /** Distant silhouettes: mountains for Forja, a skyline for the office. */
@@ -433,7 +483,15 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     weatherShare = share;
   }
   setWeatherQuality(profile);
-  const dome = skyDome(map);
+  const dome = skyDome(map, profile.skyClouds);
+  let skyClouds = profile.skyClouds;
+  function setSkyQuality(quality: QualityProfile): void {
+    if (quality.skyClouds === skyClouds) return;
+    skyClouds = quality.skyClouds;
+    const previous = dome.mesh.material as THREE.Material;
+    dome.mesh.material = skyMaterial(dome.uniforms, skyClouds);
+    previous.dispose();
+  }
   const sky = dome.mesh;
   group.add(sky);
   const scenery = horizon(map);
@@ -494,6 +552,10 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       for (const halo of halos) halo.opacity = Math.min(1, GLOW_OPACITY * look.glow);
       for (const s of silhouettes) s.mat.color.copy(s.base).multiplyScalar(look.scenery);
     },
+    setClouds(cover, drift) {
+      dome.uniforms.cover.value = cover;
+      dome.uniforms.drift.value = drift;
+    },
     setSky(moon, lunarEclipse, solarEclipse, solarProgress) {
       const u = dome.uniforms;
       u.moonPhase.value = MOON_LUNATION[moon];
@@ -510,6 +572,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       props.setQuality(next);
       setSnowQuality(next);
       setWeatherQuality(next);
+      setSkyQuality(next);
     },
     setWeather(mix) {
       weatherLevels = mix;

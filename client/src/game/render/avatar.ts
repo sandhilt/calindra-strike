@@ -326,6 +326,11 @@ export class Avatar {
     this.swing.start(heavy);
   }
 
+  /** Fades the name tag by the fog (`fogVisibility`): 1 clear, 0 lost in the air. Writes the sprite's opacity only. */
+  setTagFade(visibility: number): void {
+    (this.tag.material as THREE.SpriteMaterial).opacity = visibility;
+  }
+
   showTag(v: boolean): void {
     this.tag.visible = v;
   }

@@ -145,6 +145,8 @@ import { LightRt, readGpuFacts } from './render/light-rt.ts';
 import { QUALITY, renderPixelRatio, type Quality } from './render/quality.ts';
 import { DAY_EXPOSURE, type DayLook, buildLooks, createLook, dimForSolarEclipse, lookAt } from './render/day-look.ts';
 import { gradeForWeather } from './render/weather-look.ts';
+import { advanceCloudDrift, createCloudDrift } from './render/cloud-drift.ts';
+import { fogVisibility } from './render/fog-visibility.ts';
 import { flashLevel } from './render/weather-motion.ts';
 import { RtGovernor } from './render/rt-governor.ts';
 import { AUTO_RT_START, INTEGRATED_RT_START, RT, resolveRtChoice, rtLabel, type RtLevel } from './render/rt-levels.ts';
@@ -263,6 +265,8 @@ export interface UiHooks {
 
 const v3 = new THREE.Vector3();
 const v3b = new THREE.Vector3();
+const fogDepthV = new THREE.Vector3();
+const fogFwdV = new THREE.Vector3();
 const paneAt = new THREE.Vector3();
 const fxPoint = new THREE.Vector3();
 const shotOrigin = new THREE.Vector3();
@@ -311,6 +315,7 @@ export class ClientGame {
   private readonly dayCycle: DayCycle = { phase: 'day', next: 'afternoon', blend: 0 };
   private dayLit = false;
   private readonly eclipse: Eclipse = { kind: null, depth: 0, progress: 0 };
+  private readonly cloudDrift = createCloudDrift();
   private moonShown: MoonPhase | null = null;
   /** The weather of the map now: graded into the look every frame, handed to the world and the sound. */
   private readonly weatherCycle: WeatherCycle = createWeatherCycle();
@@ -750,6 +755,7 @@ export class ClientGame {
     weatherAt(now, this.weatherCycle);
     weatherMix(this.weatherCycle, this.weatherLevels);
     world.setWeather(this.weatherLevels);
+    world.setClouds(this.weatherLevels.cloud, advanceCloudDrift(this.cloudDrift, this.weatherLevels.wind, now));
     const struck = lightningAt(now, this.lightning, this.lightningProbe);
     const { lightning } = this.weatherLevels;
     if (struck && lightning > 0 && this.lightning.strike !== this.lightningHeard) {
@@ -2245,10 +2251,11 @@ export class ClientGame {
       fxDir.set(e.e[start] - origin.x, e.e[start + 1] - origin.y, e.e[start + 2] - origin.z).normalize();
       this.effects.gun.fire(e.id, def.id, origin, fxDir, 0, 0, pistol === 1 ? -1 : 1, pistol === 1);
     }
+    const shotFade = this.fogVisibilityAt(origin);
     for (let i = start; i < endIndex; i += 3) {
       const end = shotEnd.set(e.e[i], e.e[i + 1], e.e[i + 2]);
       if ((i - start) / 3 < projectile.pelletsPerShot) {
-        this.effects.projectile(origin, end, shotOrigin, projectile);
+        this.effects.projectile(origin, end, shotOrigin, projectile, shotFade);
       }
       const dir = v3.copy(end).sub(v3b.set(ox, oy, oz));
       const len = dir.length();
@@ -2732,6 +2739,7 @@ export class ClientGame {
       const dist = to.length();
       const aim = to.divideScalar(dist || 1).dot(camFwd);
       r.avatar.showTag(this.isTeammate(r.id) || dist < 380 || aim > 0.9985 || dropping);
+      r.avatar.setTagFade(this.fogVisibilityAt(fogDepthV.set(s.x, s.y, s.z)));
     }
   }
 
@@ -2889,14 +2897,14 @@ export class ClientGame {
     const out: Marker[] = [];
     const w = this.renderer.domElement.clientWidth;
     const h = this.renderer.domElement.clientHeight;
-    const targets: { x: number; y: number; z: number; label: string }[] = [];
+    const targets: { x: number; y: number; z: number; label: string; fogged?: boolean }[] = [];
     for (const a of this.airdrops.values()) targets.push({ x: a.x, y: a.group.position.y + 70, z: a.z, label: a.label });
     const carrying = !this.spectator && this.flags.some(f => f.state === 'carried' && f.carrier === this.myId);
     for (const flag of this.flags) {
       if (flag.team !== this.myTeam || flag.state === 'dropped') {
         if (flag.state === 'carried' && flag.carrier === this.myId) continue;
         const at = this.flagRenderer?.position(flag.team) ?? flag;
-        targets.push({ x: at.x, y: at.y + 100, z: at.z, label: 'mochila dos ' + TEAMS[flag.team].name });
+        targets.push({ x: at.x, y: at.y + 100, z: at.z, label: 'mochila dos ' + TEAMS[flag.team].name, fogged: true });
       }
     }
     this.bombMarkers(targets);
@@ -2906,7 +2914,7 @@ export class ClientGame {
     }
     if (carrapeta?.kind === 'held') {
       const at = this.carrierPose(carrapeta.holder);
-      if (at && !at.firstPerson) targets.push({ x: at.x, y: at.y + 90, z: at.z, label: `${CARRAPETA_SYMBOL} ${this.nameOf(carrapeta.holder).name}` });
+      if (at && !at.firstPerson) targets.push({ x: at.x, y: at.y + 90, z: at.z, label: `${CARRAPETA_SYMBOL} ${this.nameOf(carrapeta.holder).name}`, fogged: true });
     }
     if (carrying && this.myTeam >= 0) {
       const base = this.flagBaseSpots[this.myTeam];
@@ -2926,12 +2934,20 @@ export class ClientGame {
       const off = behind || x < 30 || x > w - 30 || y < 70 || y > h - 30;
       x = clamp(x, 30, w - 30);
       y = clamp(y, 70, h - 30);
-      out.push({ x, y, label: a.label, dist, offscreen: off });
+      out.push({ x, y, label: a.label, dist, offscreen: off, fade: a.fogged ? this.fogVisibilityAt(fogDepthV.set(a.x, a.y, a.z)) : 1 });
     }
     return out;
   }
 
-  private bombMarkers(targets: { x: number; y: number; z: number; label: string }[]): void {
+  /** How much of a point the fog lets through from the camera (1 clear, 0 lost in the air), by its depth in view. Tags and markers use it, as the bodies do. */
+  private fogVisibilityAt(at: THREE.Vector3): number {
+    const fog = this.world?.fog;
+    if (!fog) return 1;
+    fogDepthV.copy(at).sub(this.camera.position);
+    return fogVisibility(fogDepthV.dot(this.camera.getWorldDirection(fogFwdV)), fog.near, fog.far);
+  }
+
+  private bombMarkers(targets: { x: number; y: number; z: number; label: string; fogged?: boolean }[]): void {
     const bomb = this.bomb;
     if (!bomb) return;
     const carrying = !this.spectator && (bomb.state === 'carried' || bomb.state === 'planting') && bomb.carrier === this.myId;
@@ -2943,7 +2959,7 @@ export class ClientGame {
     }
     const at = this.bombRenderer?.position() ?? bomb;
     const defending = this.myTeam >= 0 && this.myTeam !== bomb.attackers;
-    targets.push({ x: at.x, y: at.y + 60, z: at.z, label: bomb.state === 'planted' && defending ? 'desarme o bug' : 'o bug' });
+    targets.push({ x: at.x, y: at.y + 60, z: at.z, label: bomb.state === 'planted' && defending ? 'desarme o bug' : 'o bug', fogged: true });
   }
 
   ranked(): ScoreRow[] {

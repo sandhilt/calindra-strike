@@ -37,8 +37,9 @@ import { LunchTargetView } from '../game/render/lunch-target.ts';
 import { paintLaptopOverlay } from '../game/laptop/overlay.ts';
 import { SCENARIOS } from '../game/laptop/scenarios.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix } from '@calindra-strike/shared';
-import { CLIMATE_CHOICES, climateFunction, type ClimateChoice, type ExplorerStart } from './climate.ts';
-import { DAY_EXPOSURE, buildLooks, copyLook, createLook, type DayLook } from '../game/render/day-look.ts';
+import { CLIMATE_CHOICES, SKY_CHOICES, climateFunction, skyStateOf, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
+import { DAY_EXPOSURE, buildLooks, copyLook, createLook, dimForSolarEclipse, type DayLook } from '../game/render/day-look.ts';
+import { advanceCloudDrift, createCloudDrift } from '../game/render/cloud-drift.ts';
 import { gradeForWeather } from '../game/render/weather-look.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
 
@@ -116,7 +117,12 @@ export function createScenarioExplorer(
   const strike: Lightning = createLightning();
   const strikeProbe: WeatherCycle = createWeatherCycle();
   const graded = createLook();
-  let dayLook: DayLook = buildLooks(map.theme).day;
+  let looks = buildLooks(map.theme);
+  let dayLook: DayLook = looks.day;
+  /** The **céu** row: the clock's sky or a held eclipse, and the sky it is drawn with each frame. */
+  let sky: SkyChoice = start.eclipse ?? 'auto';
+  const skyState: SkyState = { moon: 'full', lunar: 0, solar: 0, progress: 0, night: false };
+  const cloudDrift = createCloudDrift();
   let heardStrike = -1;
   let bedAt = 0;
   // `flash=1` on the viewer URL holds the lightning at its peak, so a still picture shows the flash.
@@ -664,30 +670,39 @@ export function createScenarioExplorer(
   }
 
   /**
-   * Grades the map's daylight into the weather now and hands the levels to the world. A strike flashes the light and,
-   * with sound on, its thunder plays once. The bed follows at the HUD rate.
+   * Lights the explorer for now: the map's daylight, or the night for a lunar eclipse, with the sky's eclipse, and on a
+   * climate map the weather graded over it. A strike flashes the light and, with sound on, its thunder plays once. It only
+   * writes values, and runs every frame, so the sky and the weather are the same on every map.
    */
-  function applyWeather(now: number) {
-    climateAt(now, climateCycle);
-    weatherMix(climateCycle, levels);
-    const struck = lightningAt(now, strike, strikeProbe, climateAt);
-    const flash = holdFlash ? levels.lightning : struck ? flashLevel(strike.sinceMs) * levels.lightning : 0;
-    if (struck && levels.lightning > 0 && strike.strike !== heardStrike) {
-      heardStrike = strike.strike;
-      const delay = thunderDelaySeconds(strike.distanceUnits, strike.sinceMs);
-      if (delay !== null && soundsOn) audio().thunder(strike.distanceUnits, strike.azimuth, delay);
+  function applyLight(now: number) {
+    skyStateOf(sky, now, skyState);
+    copyLook(graded, skyState.night ? looks.night : dayLook);
+    // The light comes from where the sky puts it: the night's moon side at night, so the shadows match the moon.
+    sunDir.copy(graded.sunDir);
+    dimForSolarEclipse(graded, skyState.solar);
+    if (map.weather) {
+      climateAt(now, climateCycle);
+      weatherMix(climateCycle, levels);
+      const struck = lightningAt(now, strike, strikeProbe, climateAt);
+      const flash = holdFlash ? levels.lightning : struck ? flashLevel(strike.sinceMs) * levels.lightning : 0;
+      if (struck && levels.lightning > 0 && strike.strike !== heardStrike) {
+        heardStrike = strike.strike;
+        const delay = thunderDelaySeconds(strike.distanceUnits, strike.sinceMs);
+        if (delay !== null && soundsOn) audio().thunder(strike.distanceUnits, strike.azimuth, delay);
+      }
+      gradeForWeather(graded, levels, flash);
+      world.setWeather(levels);
+      world.setClouds(levels.cloud, advanceCloudDrift(cloudDrift, levels.wind, now));
+      if (soundsOn && now >= bedAt) {
+        bedAt = now + BED_REFRESH_MS;
+        audio().setWeatherBed(levels.rain, levels.wind);
+      }
     }
-    copyLook(graded, dayLook);
-    gradeForWeather(graded, levels, flash);
-    world.setWeather(levels);
+    world.setSky(skyState.moon, skyState.lunar, skyState.solar, skyState.progress);
     world.applyLook(graded);
     renderer.toneMappingExposure = graded.exposure;
     // The first-person gun is lit by the same grade, so it greys under the cloud like the yard does.
     getGun().setLighting(graded.hemiSky, graded.hemiGround, graded.sun, graded.sunIntensity, graded.hemiIntensity / dayLook.hemiIntensity);
-    if (soundsOn && now >= bedAt) {
-      bedAt = now + BED_REFRESH_MS;
-      audio().setWeatherBed(levels.rain, levels.wind);
-    }
   }
 
   function selectMap(next: MapDef) {
@@ -699,7 +714,8 @@ export function createScenarioExplorer(
     collision = new CollisionWorld(map);
     dropCarryViews();
     world = buildWorld(map, scene, QUALITY[quality]);
-    dayLook = buildLooks(map.theme).day;
+    looks = buildLooks(map.theme);
+    dayLook = looks.day;
     renderer.toneMappingExposure = DAY_EXPOSURE;
     if (!map.weather) sfx?.setWeatherBed(0, 0);
     orientSun();
@@ -800,6 +816,9 @@ export function createScenarioExplorer(
     jamNote,
     choiceRow('gráficos', QUALITY_OPTIONS, () => quality, selectQuality, nothing),
     choiceRow<ClimateChoice>('clima', CLIMATE_CHOICES, () => climate, selectClimate, nothing, 'só nos mapas com tempo, como a Forja'),
+    choiceRow<SkyChoice>('céu', SKY_CHOICES, () => sky, (v) => {
+      sky = v;
+    }, nothing, 'eclipse solar escurece o dia no meio do sol; eclipse lunar põe a lua de sangue na noite'),
     checkRow('sons do cenário', 'ambientes, fontes e a música das caixas', () => soundsOn, setSounds, nothing),
     rangeRow('campo de visão', { min: 40, max: 110, step: 1 }, () => camera.fov, (v) => {
       camera.fov = v;
@@ -861,7 +880,7 @@ export function createScenarioExplorer(
       camera.rotation.set(eye.pitch, eye.yaw, 0, 'YXZ');
       followShadow(world.sun, eye.x, eye.z, sunDir);
       world.sky.position.copy(camera.position);
-      if (map.weather) applyWeather(now);
+      applyLight(now);
       world.update(dt, Math.round(now / TICK_MS), camera.position);
       if (sfx) {
         const f = lookDirection(eye.yaw, eye.pitch);

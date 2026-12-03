@@ -247,7 +247,7 @@ export const DAY_TRANSITION_MS = 120_000;
 export const MOON_PHASES = ['new', 'waxing', 'full', 'waning'] as const;
 export type MoonPhase = (typeof MOON_PHASES)[number];
 /** Chance that a full-moon night has a lunar eclipse, or a new-moon day a solar one (tuning value). */
-export const MOON_ECLIPSE_CHANCE = 0.05;
+export const MOON_ECLIPSE_CHANCE = 0.35;
 /** A solar eclipse darkens this stretch in the middle of the day slot (tuning value: 90 s). */
 export const SOLAR_ECLIPSE_MS = 90_000;
 
@@ -259,6 +259,12 @@ export const WEATHER_TRANSITION_MS = 30_000;
 export const WEATHER_PERIOD_SLOTS = 32;
 /** The fog far plane never closes below this, so the thickest fog still shows the near side of the yard. */
 export const WEATHER_FOG_FAR_FLOOR_UNITS = 900;
+/** A dense fog (neblina) closes the air: the far plane and near plane it settles on, in units (tuning values). */
+export const WEATHER_FOG_DENSE_FAR_UNITS = 650;
+export const WEATHER_FOG_DENSE_NEAR_UNITS = 40;
+/** Fog density where the dense fog starts to take over the range, and where it has fully taken it (tuning values, 0..1). */
+export const WEATHER_FOG_DENSE_START = 0.5;
+export const WEATHER_FOG_DENSE_FULL = 0.85;
 export const WEATHER_STRIKE_WINDOW_MS = 6_000;
 /** Chance that a window holds a strike while its climate has lightning. */
 export const WEATHER_STRIKE_CHANCE = 0.6;

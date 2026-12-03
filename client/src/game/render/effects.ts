@@ -6,7 +6,7 @@ import { brandImage } from '../../brand.ts';
 import { flashTexture } from './viewmodel.ts';
 import type { GroundAt } from './debris-sim.ts';
 import { GunFx } from './gun-fx.ts';
-import { PROJECTILE_STYLES, TRACER, type ProjectilePattern, type ProjectileStyle } from './fx-tuning.ts';
+import { TRACER, type ProjectilePattern, type ProjectileStyle } from './fx-tuning.ts';
 import { projectileRay } from './tracer-policy.ts';
 import { QUALITY, type Quality } from './quality.ts';
 import { WaterFx } from './water-fx.ts';
@@ -69,7 +69,6 @@ const SPRAY_TEXTURE_PX = 256;
 /** Pooled combat effects: tracers, bullet holes, sparks, hit bursts, flashes, corpses. */
 export class Effects {
   private readonly tracers: Tracer[] = [];
-  private readonly tracerMaterials = new Map<ProjectileStyle, THREE.MeshBasicMaterial>();
   private readonly decals: Decal[] = [];
   private decalIdx = 0;
   private readonly sprays: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
@@ -97,16 +96,12 @@ export class Effects {
   constructor(private readonly scene: THREE.Scene) {
     const tgeo = new THREE.BoxGeometry(0.6, 0.6, 1);
     tgeo.translate(0, 0, -0.5);
-    for (const style of PROJECTILE_STYLES) {
-      this.tracerMaterials.set(style, new THREE.MeshBasicMaterial({
-        color: style.color, opacity: style.opacity, transparent: true,
-        blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
-      }));
-    }
     this.gun = new GunFx(scene);
     this.water = new WaterFx(scene);
+    // Each pooled tracer owns its material, so a shot seen through the fog can fade its own tracer (`projectile`'s fade).
+    const tracerMaterial = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     for (let i = 0; i < QUALITY.high.fx.tracers; i++) {
-      const mesh = new THREE.Mesh(tgeo, this.tracerMaterials.get(TRACER));
+      const mesh = new THREE.Mesh(tgeo, tracerMaterial.clone());
       mesh.visible = false;
       mesh.frustumCulled = false;
       scene.add(mesh);
@@ -188,14 +183,15 @@ export class Effects {
     this.water.setEnabled(QUALITY[quality].waterRipples);
   }
 
-  projectile(muzzle: THREE.Vector3, end: THREE.Vector3, shotOrigin: THREE.Vector3, pattern: ProjectilePattern): void {
+  /** `fade` (0 to 1) is how much of the shot the fog lets through; a shot lost in the air draws no tracer. */
+  projectile(muzzle: THREE.Vector3, end: THREE.Vector3, shotOrigin: THREE.Vector3, pattern: ProjectilePattern, fade = 1): void {
     const rayOrigin = pattern.aim === 'shot' ? shotOrigin : muzzle;
-    if (this.tracer(muzzle, end, rayOrigin, pattern.style) && pattern.trail) {
-      this.tracer(muzzle, end, rayOrigin, pattern.trail);
+    if (this.tracer(muzzle, end, rayOrigin, pattern.style, fade) && pattern.trail) {
+      this.tracer(muzzle, end, rayOrigin, pattern.trail, fade);
     }
   }
 
-  private tracer(from: THREE.Vector3, to: THREE.Vector3, rayOrigin: THREE.Vector3, style: ProjectileStyle): boolean {
+  private tracer(from: THREE.Vector3, to: THREE.Vector3, rayOrigin: THREE.Vector3, style: ProjectileStyle, fade: number): boolean {
     let tr: Tracer | null = null;
     for (let i = 0; i < this.tracerCap; i++) {
       if (!this.tracers[i].active) {
@@ -203,13 +199,14 @@ export class Effects {
         break;
       }
     }
-    const material = this.tracerMaterials.get(style);
-    if (!tr || !material) return false;
+    if (!tr || fade <= 0) return false;
     tr.len = projectileRay(tr.dir, from, to, rayOrigin);
     if (tr.len < style.minDistanceUnits) return false;
     tr.from.copy(from);
     tr.style = style;
-    tr.mesh.material = material;
+    const material = tr.mesh.material as THREE.MeshBasicMaterial;
+    material.color.set(style.color);
+    material.opacity = style.opacity * fade;
     tr.mesh.scale.set(style.widthScale, style.widthScale, 0);
     tr.t = 0;
     tr.active = true;

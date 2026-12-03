@@ -75,6 +75,8 @@ export interface QualityProfile {
   staffMotion: boolean;
   /** Falling snow where the map theme enables it. On for high and low; off for performance, where it is never built. */
   fallingSnow: boolean;
+  /** The sky dome's cloud layer, drawn by the sky shader (high and low; performance keeps the flat sky, and the shader is built without it). */
+  skyClouds: boolean;
   /**
    * Share of the weather particle budget (rain streaks, falling snow, embers) on maps with weather: 1 on high, half on low,
    * 0 on performance, where the particles are never built. The look and the sound of the weather run on every tier.
@@ -109,6 +111,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     kitchenFire: true,
     staffMotion: true,
     fallingSnow: true,
+    skyClouds: true,
     weatherParticles: 1,
     twinkleLights: true,
     neonWash: true,
@@ -134,6 +137,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     kitchenFire: true,
     staffMotion: true,
     fallingSnow: true,
+    skyClouds: true,
     weatherParticles: 0.5,
     twinkleLights: false,
     neonWash: true,
@@ -159,6 +163,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     kitchenFire: false,
     staffMotion: false,
     fallingSnow: false,
+    skyClouds: false,
     weatherParticles: 0,
     twinkleLights: false,
     neonWash: false,

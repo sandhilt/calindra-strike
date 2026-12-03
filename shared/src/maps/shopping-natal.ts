@@ -8,6 +8,10 @@ import type { MapDef, MapProp, Mat } from './types.ts';
 const RED = 0xc32038;
 const GREEN = 0x176448;
 const PINE = 0x227b55;
+/** How far snow on a fir tier rises above the tier's top face, per unit of tree scale (units, tuning: enough to win the depth test, too thin to read as a step). */
+const SNOW_LIFT_UNITS = 0.5;
+// The fir tiers' tints, so a test can find their faces.
+export const TREE_TINTS = [GREEN, PINE] as const;
 // These tints identify the ribbon and its ornaments in the sign clearance test.
 export const GARLAND_TINTS = [0x23613c, 0xbc2636, 0xffc45b] as const;
 const GOLD = 0xffcc59;
@@ -88,15 +92,17 @@ function decorations(b: MapBuilder, base: MapDef): void {
       const width = (78 - tier * 13) * scale;
       const bottom = y + (16 + tier * 15) * scale;
       box(x, bottom, z, width, 15 * scale, width, tier % 2 ? PINE : GREEN);
+      // Snow tops rise above the tier's top face: in the same plane the two would flicker.
+      const lift = SNOW_LIFT_UNITS * scale;
       if (snowy) {
         // A thick cap that overhangs the tier a little, then clumps on the faces, away from the baubles.
-        box(x, bottom + 10 * scale, z, width + 2 * scale, 5 * scale, width + 2 * scale, WHITE);
+        box(x, bottom + 10 * scale, z, width + 2 * scale, 5 * scale + lift, width + 2 * scale, WHITE);
         for (const side of [-1, 1]) {
           box(x - side * width * 0.3, bottom + 6 * scale, z + side * (width / 2 + scale), 9 * scale, 5 * scale, 2 * scale, WHITE);
           box(x + side * (width / 2 + scale), bottom + 7 * scale, z + side * width * 0.3, 2 * scale, 4 * scale, 8 * scale, WHITE);
         }
       } else {
-        box(x, bottom + 13 * scale, z, width - 2 * scale, 2 * scale, width - 2 * scale, WHITE);
+        box(x, bottom + 13 * scale, z, width - 2 * scale, 2 * scale + lift, width - 2 * scale, WHITE);
       }
       for (const side of [-1, 1]) {
         box(x + side * width / 4, bottom + 5 * scale, z + side * width / 2, 5 * scale, 5 * scale, 5 * scale, tier % 2 ? GOLD : RED, 'glow');

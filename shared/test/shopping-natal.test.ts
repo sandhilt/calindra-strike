@@ -3,7 +3,8 @@ import { describe, it } from 'node:test';
 import { getMaps, LIFT_DOOR_HEIGHT_UNITS, strandBulbs, strandPoint } from '../src/index.ts';
 import { brandMat, isBrandMat } from '../src/maps/brands.ts';
 import { buildShopping } from '../src/maps/shopping.ts';
-import { buildShoppingNatal, covers, GARLAND_TINTS, SNOWMAN_EXIT_CLEARANCE } from '../src/maps/shopping-natal.ts';
+import { buildShoppingNatal, covers, GARLAND_TINTS, SNOWMAN_EXIT_CLEARANCE, TREE_TINTS } from '../src/maps/shopping-natal.ts';
+import { coplanarOverlaps } from '../src/maps/coplanar.ts';
 import { BAY_ESCALATORS, BAY_TOP_Z, CANOPY_BOTTOM, DECK, DECK3, FACADE_Z, GALLERY_Z, TOP_X, X, Z } from '../src/maps/shopping-levels.ts';
 import type { Box } from '../src/maps/types.ts';
 
@@ -396,4 +397,12 @@ it('keeps the strands clear of sign faces, pharmacy crosses, doorways and escala
       }
     }
   }
+});
+
+describe('Christmas trees', () => {
+  it('draw no snow face in the same plane as a fir tier, which would flicker', () => {
+    const flickers = coplanarOverlaps(natal.boxes).filter(({ axis, side, boxes }) => axis === 'y' && side === 'max' && boxes.some((box) => TREE_TINTS.some((tint) => tint === box.tint)));
+    const where = flickers.map(({ axis, side, plane, boxes: [box] }) => `${axis} ${side} ${plane} near (${box.min.x}, ${box.min.z})`);
+    assert.equal(flickers.length, 0, `Coplanar tree faces: ${where.join('; ')}`);
+  });
 });

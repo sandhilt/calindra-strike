@@ -160,7 +160,7 @@ function levelSigns(b: MapBuilder, x0: number, x1: number, zFront: number, zBack
  */
 function liftShaft(b: MapBuilder): void {
   const doorTop = LIFT_DOOR_HEIGHT_UNITS;
-  const wall = (x1: number, z1: number, x2: number, z2: number, y1: number, y2: number): void => b.add(x1, y1, z1, x2, y2, z2, 'glass', { shoot: true });
+  const wall = (x1: number, z1: number, x2: number, z2: number, y1: number, y2: number): void => b.add(x1, y1, z1, x2, y2, z2, 'glass');
   const x0 = LIFT_MIN_X - LIFT_WALL;
   const x1 = LIFT_MAX_X + LIFT_WALL;
   const zFront = LIFT_MIN_Z - LIFT_WALL;

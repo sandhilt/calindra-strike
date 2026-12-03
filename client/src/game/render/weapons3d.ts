@@ -30,6 +30,11 @@ const mats = {
   toyRed: new THREE.MeshStandardMaterial({ color: '#e0261b', roughness: 0.35 }),
   toyYellow: new THREE.MeshStandardMaterial({ color: '#ffd21f', roughness: 0.35 }),
   pipOff: new THREE.MeshStandardMaterial({ color: '#17191c', roughness: 0.6 }),
+  // Nordic finishes of the newer guns: worked bronze fittings, bone and pale ash grips, and the blue-black of a raven's wing.
+  bronze: new THREE.MeshStandardMaterial({ color: '#9a6a32', roughness: 0.38, metalness: 0.75 }),
+  bone: new THREE.MeshStandardMaterial({ color: '#d9cfb4', roughness: 0.7 }),
+  ash: new THREE.MeshStandardMaterial({ color: '#b48a5a', roughness: 0.6 }),
+  raven: new THREE.MeshStandardMaterial({ color: '#1b2130', roughness: 0.35, metalness: 0.55 }),
   // The shield's viewport: a pale pane you see the world through. It writes no depth, so the pistol behind it never vanishes.
   shieldGlass: new THREE.MeshStandardMaterial({ color: '#a9d4e2', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false }),
 };
@@ -79,6 +84,7 @@ function buildShield(g: THREE.Group, skin: WeaponSkin): void {
 const GILDED = new Map<THREE.Material, THREE.Material>([
   [mats.gun, mats.gold], [mats.gun2, mats.goldDark], [mats.steel, mats.gold], [mats.poly, mats.walnut],
   [mats.lime, mats.gold], [mats.limeDim, mats.goldDark],
+  [mats.bronze, mats.gold], [mats.raven, mats.goldDark], [mats.ash, mats.walnut], [mats.bone, mats.walnut],
 ]);
 
 function gild(g: THREE.Object3D): void {

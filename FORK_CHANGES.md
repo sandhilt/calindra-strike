@@ -23,7 +23,8 @@ Changes made after the baseline, newest day first.
 - MCP derives loadout and buy keys from the weapon table. `you.slots.secondary` names the carried secondary, and `pistol` remains its alias. Dev bots rotate through the loadout table. Bot crouch decisions apply the shotgun rule to the whole category.
 - The kill feed bakes and caches the icon for each weapon when it first appears (`weapon-icons.ts`).
 - The AWP returns to its stronger first-person kick (`kick-anim.ts`), replacing the softer kick recorded below. Only the AWP uses the handle lift during magazine reloads (`reload-anim.ts`).
-- The ZupoCoin chip icon is the coin alone, cut to a circle and shown at 44 px with a soft shadow, instead of the whole banknote pile at 34 px where the portrait was unreadable (`client/public/brand/zupocoin.png`, `.zpc-coin`).
+- The ZupoCoin chip icon is the supplied comic-portrait gold medallion, cut to a circle (128 px) and shown at 44 px with a soft shadow, instead of the whole banknote pile at 34 px where the portrait was unreadable (`client/public/brand/zupocoin.png`, `.zpc-coin`).
+- The lobby backdrop and README poster are the new "Sombras Neon" art (`client/public/brand/cover.jpg`, same 4:3 box and wordmark spot, so the `.lobby-cover` mask is unchanged).
 - Debug defusion uses the same map-specific planting disc for the red ring, E prompt, server and agents. Both Shopping variants centre a 136-unit disc inside the fountain basin at the local walking height. Protocol 38.
 - Weapon definitions in `shared/src/weapons.ts` supply slots, prices, kill rewards, loadout choices and airdrop weights. The self snapshot carries the secondary weapon id and ammo and jam counts for the two carried guns. The 27-weapon roster moves the protocol to 39.
 

@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  DUST_BAND_UNITS,
+  DUST_STREAK_UNITS,
+  EMBER_BAND_UNITS,
+  dustHead,
+  dustTail,
+  RAIN_BAND_UNITS,
+  RAIN_LEAN_UNITS,
+  RAIN_STREAK_UNITS,
+  WEATHER_FIELD_UNITS,
+  emberPosition,
+  fieldAround,
+  flashLevel,
+  rainHead,
+  rainTail,
+  seedSpecks,
+  type Field,
+  type Point3,
+} from '../src/game/render/weather-motion.ts';
+
+const camera: Point3 = { x: 300, y: 80, z: -500 };
+const field: Field = fieldAround(camera, { left: 0, front: 0 });
+const inField = (p: Point3) =>
+  p.x >= field.left && p.x < field.left + WEATHER_FIELD_UNITS && p.z >= field.front && p.z < field.front + WEATHER_FIELD_UNITS;
+
+test('the field is a square centred on the camera', () => {
+  assert.equal(field.left, camera.x - WEATHER_FIELD_UNITS / 2);
+  assert.equal(field.front, camera.z - WEATHER_FIELD_UNITS / 2);
+});
+
+test('seeded specks are the same for every run and spread over the field', () => {
+  const a = seedSpecks(64, 4242);
+  const b = seedSpecks(64, 4242);
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(seedSpecks(64, 1), a);
+  for (const s of a) {
+    assert.ok(s.x >= 0 && s.x < WEATHER_FIELD_UNITS && s.z >= 0 && s.z < WEATHER_FIELD_UNITS);
+    assert.ok(s.y >= 0 && s.y < 1);
+  }
+});
+
+test('a raindrop stays in the field and in its height band as it falls', () => {
+  const [speck] = seedSpecks(1, 9);
+  const out: Point3 = { x: 0, y: 0, z: 0 };
+  for (let t = 0; t < 120; t += 0.37) {
+    rainHead(speck, t, 0.6, field, out);
+    assert.ok(inField(out), `in the field at ${t}`);
+    assert.ok(out.y >= 0 && out.y < RAIN_BAND_UNITS, `in the band at ${t}: ${out.y}`);
+  }
+});
+
+test('a raindrop falls: its height drops from one moment to the next, wrapping at the band', () => {
+  const [speck] = seedSpecks(1, 9);
+  const out: Point3 = { x: 0, y: 0, z: 0 };
+  rainHead(speck, 1, 0, field, out);
+  const first = out.y;
+  rainHead(speck, 1.01, 0, field, out);
+  const fall = first - out.y;
+  assert.ok(Math.abs(fall - 11 * speck.pace) < 1e-6 || out.y > first, 'it falls at its pace, or it wrapped back to the top');
+});
+
+test('wind leans the rain, and a streak runs up from its head against the lean', () => {
+  const head: Point3 = { x: 100, y: 200, z: 100 };
+  const out: Point3 = { x: 0, y: 0, z: 0 };
+  rainTail(head, 0, out);
+  assert.deepEqual(out, { x: 100, y: 200 + RAIN_STREAK_UNITS, z: 100 });
+  rainTail(head, 1, out);
+  assert.equal(out.x, 100 - RAIN_LEAN_UNITS);
+  assert.equal(out.y, 200 + RAIN_STREAK_UNITS);
+});
+
+test('an ember rises, stays in the field and in its band, and sways', () => {
+  const [speck] = seedSpecks(1, 77);
+  const out: Point3 = { x: 0, y: 0, z: 0 };
+  const seen = new Set<number>();
+  for (let t = 0; t < 90; t += 0.5) {
+    emberPosition(speck, t, field, out);
+    assert.ok(inField(out), `ember in the field at ${t}`);
+    assert.ok(out.y >= 0 && out.y < EMBER_BAND_UNITS, `ember in the band at ${t}`);
+    seen.add(Math.round(out.x));
+  }
+  assert.ok(seen.size > 5, 'the ember sways across the field');
+});
+
+test('a lightning flash is a bright double pulse that is dark again within half a second', () => {
+  assert.equal(flashLevel(-10), 0);
+  assert.equal(flashLevel(40), 1);
+  assert.ok(flashLevel(20) > 0 && flashLevel(20) < 1);
+  assert.ok(flashLevel(200) > 0 && flashLevel(200) < flashLevel(40), 'the second pulse is softer');
+  assert.ok(flashLevel(160) < flashLevel(200), 'it dips between the pulses');
+  assert.equal(flashLevel(500), 0);
+});
+
+test('dust runs flat across the field and its streak trails behind at the same height', () => {
+  const [speck] = seedSpecks(1, 31);
+  const head: Point3 = { x: 0, y: 0, z: 0 };
+  const tail: Point3 = { x: 0, y: 0, z: 0 };
+  for (let t = 0; t < 30; t += 0.41) {
+    dustHead(speck, t, field, head);
+    dustTail(head, tail);
+    assert.ok(inField(head), `dust in the field at ${t}`);
+    assert.ok(head.y >= 0 && head.y < DUST_BAND_UNITS + 10, `dust in its band at ${t}`);
+    assert.equal(tail.y, head.y, 'flat');
+    assert.equal(tail.z, head.z, 'flat');
+    assert.equal(tail.x, head.x - DUST_STREAK_UNITS);
+  }
+});
+
+test('dust moves mostly sideways: its front advances across the field over a second', () => {
+  const [speck] = seedSpecks(1, 31);
+  const a: Point3 = { x: 0, y: 0, z: 0 };
+  const b: Point3 = { x: 0, y: 0, z: 0 };
+  dustHead(speck, 1, field, a);
+  dustHead(speck, 1.05, field, b);
+  const along = Math.abs(b.x - a.x);
+  assert.ok(along > 30 || along > WEATHER_FIELD_UNITS - 60, 'it moves sideways, wrapping at the edge');
+});
+
+test('the rain leans at a storm wind by about thirty degrees', () => {
+  const head: Point3 = { x: 0, y: 200, z: 0 };
+  const out: Point3 = { x: 0, y: 0, z: 0 };
+  rainTail(head, 0.8, out);
+  const angle = Math.atan2(RAIN_LEAN_UNITS * 0.8, RAIN_STREAK_UNITS) * 180 / Math.PI;
+  assert.ok(angle > 20 && angle < 40, `lean ${angle.toFixed(1)} degrees`);
+});

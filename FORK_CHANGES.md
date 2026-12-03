@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-03
+
+- The Forja has weather: a shared clock picks one of nine climates every few minutes (limpo, nublado, chuva, chuva com trovão, neve, ventania, neve com chuva, neblina, brasas), blended into the next. It changes the look (dimmer sun, greyer sky, fog that shortens the view, lightning flashes), the particles (rain, snow, embers) and the sound (rain and wind bed, thunder after the distance), never the rules; no protocol change. Rules in `shared/src/weather.ts`, the view in `client/src/game/render/weather-view.ts` and `weather-look.ts`, the scenario explorer's **clima** row (reached from the debug path: Konami, cenário, Forja) and `?viewer&weather=` for a harness (`&flash=1` holds a lightning flash), the gale's tan dust streaks, and MCP `get_state.weather`.
+
 ### 2026-12-02
 
 - The free-fall panel moves to the right edge while the buy menu is open, so it no longer sits on top of the menu (`.buying .drop-hud` in `client/src/styles.css`, class set by `ClientGame.updateHud`). Style only.

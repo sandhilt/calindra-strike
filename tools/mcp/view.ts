@@ -16,6 +16,10 @@ import {
   type Surface,
   AUDIBLE_INTENSITY,
   dayCycleAt,
+  weatherAt,
+  weatherFogFar,
+  weatherMix,
+  WEATHERS,
   heardIntensity,
   bombPlaces as resolveBombPlaces,
   defuseBases,
@@ -236,6 +240,23 @@ function timeOfDay(serverMs: number): { phase: string; next: string; blend: numb
   return { phase, next, blend: Math.round(blend * 100) / 100 };
 }
 
+/**
+ * The weather of a map that has it, now: its climate, what it is blending into and how far, and about how far the fog
+ * lets you see. Only the look and the sound follow it, so null on maps without weather.
+ */
+export function weatherState(map: MapDef, serverMs: number): object | null {
+  if (!map.weather) return null;
+  const cycle = weatherAt(serverMs);
+  const { fog } = weatherMix(cycle);
+  return {
+    id: cycle.id,
+    label: WEATHERS[cycle.id].label,
+    next: cycle.next,
+    blend: Math.round(cycle.blend * 100) / 100,
+    visibilityUnits: Math.round(weatherFogFar(map.theme.fogFar, fog)),
+  };
+}
+
 /** The sounds above the audible floor, loudest first, with where they came from and how loud they were. */
 function heardSounds(sounds: readonly ViewSound[], relative: Relative, listening: boolean): object[] {
   if (!listening) return [];
@@ -286,6 +307,7 @@ export function renderView(
     elimination: v.elimination ?? null,
     map: getMap(v.match.map).name,
     timeOfDay: timeOfDay(v.time),
+    weather: weatherState(getMap(v.match.map), v.time),
     endsInMs: v.match.phase === 'warmup' ? null : Math.max(0, v.match.endsAt - v.time),
     ...(v.match.phase === 'podium'
       ? {

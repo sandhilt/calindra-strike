@@ -19,6 +19,7 @@ export * from './maps/scenery.ts';
 export * from './maps/twinkle-lights.ts';
 export * from './lunch.ts';
 export * from './day-cycle.ts';
+export * from './weather.ts';
 export * from './lift.ts';
 export * from './escalator.ts';
 export * from './supply.ts';

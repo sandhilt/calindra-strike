@@ -185,6 +185,8 @@ export interface MapDef {
   floors: readonly { y: number; name: string }[];
   /** Glass lifts of the map; empty where there are none. */
   lifts: readonly Lift[];
+  /** Open to the weather (rain, snow, fog, lightning, embers): the look and sound follow the server clock. Unset elsewhere. */
+  weather?: true;
   /** Places inside shops and rooms that roaming bots walk to now and then, so interiors are not left empty; empty where there are none. */
   interiors: readonly SupplyPoint[];
   /** Supply stands where a player restocks health, armour and ammunition; empty where there are none. */

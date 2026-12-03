@@ -4,6 +4,7 @@ import { snowPosition, wrapSnow, type Snowflake } from './snow-motion.ts';
 
 const FIELD_UNITS = 1120;
 const FLAKE_SIZE_UNITS = 3;
+export const WEATHER_FLAKE_SIZE_UNITS = 6;
 
 export class SnowView {
   readonly mesh: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
@@ -13,7 +14,8 @@ export class SnowView {
   private readonly volume: SnowTheme;
   private seconds = 0;
 
-  constructor(volume: SnowTheme) {
+  /** `size` is the flake's point size in units; the map's own snow keeps the default. */
+  constructor(volume: SnowTheme, size = FLAKE_SIZE_UNITS) {
     this.volume = volume;
     let state = 12345;
     const sample = () => {
@@ -32,20 +34,23 @@ export class SnowView {
     geometry.setAttribute('position', this.positions);
     geometry.setDrawRange(0, 0);
     const material = new THREE.PointsMaterial({
-      color: '#f5faff', size: FLAKE_SIZE_UNITS, transparent: true, opacity: 0.72, depthWrite: false,
+      color: '#f5faff', size, transparent: true, opacity: 0.72, depthWrite: false,
     });
     this.mesh = new THREE.Points(geometry, material);
     this.mesh.frustumCulled = false;
   }
 
-  update(dt: number, camera: Vec3): void {
+  /** `density` (0..1) is the share of the flakes drawn, so a light fall of snow draws fewer; the rest stay where they are. */
+  update(dt: number, camera: Vec3, density = 1): void {
     this.seconds += dt;
     const { min, max } = this.volume;
     const left = camera.x - FIELD_UNITS / 2;
     const front = camera.z - FIELD_UNITS / 2;
+    const limit = Math.round(this.flakes.length * Math.min(1, Math.max(0, density)));
     let count = 0;
     if (left < max.x && left + FIELD_UNITS > min.x && front < max.z && front + FIELD_UNITS > min.z) {
       for (const flake of this.flakes) {
+        if (count >= limit) break;
         snowPosition(flake, this.seconds, this.position);
         const x = wrapSnow(this.position.x, left, FIELD_UNITS);
         const z = wrapSnow(this.position.z, front, FIELD_UNITS);

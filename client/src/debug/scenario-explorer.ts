@@ -17,6 +17,11 @@ import type { Settings } from '../settings.ts';
 import { buttonRow, checkRow, choiceRow, group, rangeRow } from '../ui/controls.ts';
 import { h } from '../ui/dom.ts';
 import { lookBy, stepFly, type FlyInput, type FlyPose } from './fly-camera.ts';
+import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix } from '@calindra-strike/shared';
+import { CLIMATE_CHOICES, climateFunction, type ClimateChoice, type ExplorerStart } from './climate.ts';
+import { DAY_EXPOSURE, buildLooks, copyLook, createLook, type DayLook } from '../game/render/day-look.ts';
+import { gradeForWeather } from '../game/render/weather-look.ts';
+import { flashLevel } from '../game/render/weather-motion.ts';
 import { castSpray, chooseRainbow, sprayReady, sprayRequested, standingPose, type RainbowMode } from './scenario-spray.ts';
 import { lookDirection, shotPaths, spawnWalker, ticksDue, walkButtons, weaponRequest } from './scenario-walk.ts';
 
@@ -34,6 +39,9 @@ const RAINBOW_CHOICES: readonly { v: RainbowMode; label: string }[] = [
   { v: 'never', label: 'nunca arco-íris' },
 ];
 type Mode = 'fly' | 'walk';
+export type { ClimateChoice, ExplorerStart } from './climate.ts';
+/** How often the weather bed is refreshed in ms, the HUD rate, not per frame. */
+const BED_REFRESH_MS = 250;
 const stationTracks = new StationTracks<AudioBuffer>((src) => fetch(src));
 
 export function createScenarioExplorer(
@@ -43,6 +51,7 @@ export function createScenarioExplorer(
   getGun: () => ViewModel,
   onLock: (locked: boolean) => void,
   resetStats: () => void,
+  start: ExplorerStart = {},
 ) {
   const canvas = renderer.domElement;
   const listeners = new AbortController();
@@ -53,10 +62,22 @@ export function createScenarioExplorer(
   const pressed = new Set<string>();
   const sunDir = new THREE.Vector3();
   const nothing = () => {};
-  let map = maps[0];
+  let map = maps.find((m) => m.id === start.map) ?? maps[0];
   let collision = new CollisionWorld(map);
   let quality = initialQuality;
   let world = buildWorld(map, scene, QUALITY[quality]);
+  let climate: ClimateChoice = start.climate ?? 'auto';
+  let climateAt: ClimateAt = climateFunction(climate);
+  const climateCycle: WeatherCycle = createWeatherCycle();
+  const levels: WeatherMix = createWeatherMix();
+  const strike: Lightning = createLightning();
+  const strikeProbe: WeatherCycle = createWeatherCycle();
+  const graded = createLook();
+  let dayLook: DayLook = buildLooks(map.theme).day;
+  let heardStrike = -1;
+  let bedAt = 0;
+  // `flash=1` on the viewer URL holds the lightning at its peak, so a still picture shows the flash.
+  const holdFlash = start.flash ?? false;
   let pose: FlyPose;
   let showGun = false;
   let mode: Mode = 'fly';
@@ -277,12 +298,45 @@ export function createScenarioExplorer(
   function setSounds(on: boolean) {
     soundsOn = on;
     if (on) audio().resume();
+    else sfx?.setWeatherBed(0, 0);
     restartLoops();
   }
 
   function disposeWorld() {
     world.sun.shadow.dispose();
     world.dispose();
+  }
+
+  function selectClimate(next: ClimateChoice) {
+    climate = next;
+    climateAt = climateFunction(next);
+  }
+
+  /**
+   * Grades the map's daylight into the weather now and hands the levels to the world. A strike flashes the light and,
+   * with sound on, its thunder plays once. The bed follows at the HUD rate.
+   */
+  function applyWeather(now: number) {
+    climateAt(now, climateCycle);
+    weatherMix(climateCycle, levels);
+    const struck = lightningAt(now, strike, strikeProbe, climateAt);
+    const flash = holdFlash ? levels.lightning : struck ? flashLevel(strike.sinceMs) * levels.lightning : 0;
+    if (struck && levels.lightning > 0 && strike.strike !== heardStrike) {
+      heardStrike = strike.strike;
+      const delay = thunderDelaySeconds(strike.distanceUnits, strike.sinceMs);
+      if (delay !== null && soundsOn) audio().thunder(strike.distanceUnits, strike.azimuth, delay);
+    }
+    copyLook(graded, dayLook);
+    gradeForWeather(graded, levels, flash);
+    world.setWeather(levels);
+    world.applyLook(graded);
+    renderer.toneMappingExposure = graded.exposure;
+    // The first-person gun is lit by the same grade, so it greys under the cloud like the yard does.
+    getGun().setLighting(graded.hemiSky, graded.hemiGround, graded.sun, graded.sunIntensity, graded.hemiIntensity / dayLook.hemiIntensity);
+    if (soundsOn && now >= bedAt) {
+      bedAt = now + BED_REFRESH_MS;
+      audio().setWeatherBed(levels.rain, levels.wind);
+    }
   }
 
   function selectMap(next: MapDef) {
@@ -292,6 +346,9 @@ export function createScenarioExplorer(
     effects?.clear();
     collision = new CollisionWorld(map);
     world = buildWorld(map, scene, QUALITY[quality]);
+    dayLook = buildLooks(map.theme).day;
+    renderer.toneMappingExposure = DAY_EXPOSURE;
+    if (!map.weather) sfx?.setWeatherBed(0, 0);
     orientSun();
     resetPose();
     restartLoops();
@@ -368,6 +425,7 @@ export function createScenarioExplorer(
     choiceRow<Mode>('movimento', [{ v: 'fly', label: 'voar' }, { v: 'walk', label: 'andar' }], () => mode, setMode, nothing),
     choiceRow('arma', WEAPONS.map((w) => ({ v: w.id, label: w.name })), () => weapon, selectWeapon, nothing),
     choiceRow('gráficos', QUALITY_OPTIONS, () => quality, selectQuality, nothing),
+    choiceRow<ClimateChoice>('clima', CLIMATE_CHOICES, () => climate, selectClimate, nothing, 'só nos mapas com tempo, como a Forja'),
     checkRow('sons do cenário', 'ambientes, fontes e a música das caixas', () => soundsOn, setSounds, nothing),
     rangeRow('campo de visão', { min: 40, max: 110, step: 1 }, () => camera.fov, (v) => {
       camera.fov = v;
@@ -405,6 +463,7 @@ export function createScenarioExplorer(
       camera.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ');
       followShadow(world.sun, pose.x, pose.z, sunDir);
       world.sky.position.copy(camera.position);
+      if (map.weather) applyWeather(now);
       world.update(dt, Math.round(now / TICK_MS), camera.position);
       if (sfx) {
         const f = lookDirection(pose.yaw, pose.pitch);

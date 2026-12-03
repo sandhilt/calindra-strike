@@ -1,0 +1,202 @@
+import { cycleRoll } from './day-cycle.ts';
+import {
+  WEATHER_FOG_FAR_FLOOR_UNITS,
+  WEATHER_PERIOD_SLOTS,
+  WEATHER_SLOT_MS,
+  WEATHER_SOUND_UNITS_PER_SECOND,
+  WEATHER_STRIKE_CHANCE,
+  WEATHER_STRIKE_LOOKBACK_WINDOWS,
+  WEATHER_STRIKE_MAX_UNITS,
+  WEATHER_STRIKE_MIN_UNITS,
+  WEATHER_STRIKE_WINDOW_MS,
+  WEATHER_THUNDER_TAIL_MS,
+  WEATHER_TRANSITION_MS,
+} from './constants.ts';
+
+/**
+ * The weather of a map that has it (`MapDef.weather`, Forja). It is a pure function of the server clock, like the day
+ * cycle: every player sees the same climate with no message. It changes how the yard looks and sounds and nothing else.
+ */
+export const WEATHER_IDS = ['clear', 'overcast', 'rain', 'storm', 'snow', 'gale', 'sleet', 'fog', 'embers'] as const;
+export type WeatherId = (typeof WEATHER_IDS)[number];
+
+export interface WeatherDef {
+  label: string;
+  /** Rain streaks, 0..1. */
+  rain: number;
+  /** Falling snow, 0..1. */
+  snow: number;
+  /** Wind: slant of the rain and snow, the sway of the embers and the gusts of the wind bed, 0..1. */
+  wind: number;
+  /** Fog density, 0..1: pulls the fog far plane toward `WEATHER_FOG_FAR_FLOOR_UNITS`. */
+  fog: number;
+  /** How much the light dims, 0..1. */
+  gloom: number;
+  /** Glowing embers and ash rising through the yard, 0..1. */
+  embers: number;
+  /** Wind-blown dust and debris streaking across the yard, 0..1. */
+  dust: number;
+  lightning: boolean;
+  /** Relative chance that a slot draws this climate. */
+  weight: number;
+}
+
+/** Each climate's levels and its label, shown in Portuguese. Adding one is a row here, plus its drawing if it needs one. */
+export const WEATHERS: Readonly<Record<WeatherId, WeatherDef>> = {
+  clear: { label: 'limpo', rain: 0, snow: 0, wind: 0.1, fog: 0, gloom: 0, embers: 0, dust: 0, lightning: false, weight: 4 },
+  overcast: { label: 'nublado', rain: 0, snow: 0, wind: 0.2, fog: 0.05, gloom: 0.35, embers: 0, dust: 0, lightning: false, weight: 3 },
+  rain: { label: 'chuva', rain: 0.7, snow: 0, wind: 0.3, fog: 0.1, gloom: 0.5, embers: 0, dust: 0, lightning: false, weight: 2 },
+  storm: { label: 'chuva com trovão', rain: 1, snow: 0, wind: 0.8, fog: 0.15, gloom: 0.8, embers: 0, dust: 0.2, lightning: true, weight: 1 },
+  snow: { label: 'neve', rain: 0, snow: 0.8, wind: 0.2, fog: 0.15, gloom: 0.3, embers: 0, dust: 0, lightning: false, weight: 1 },
+  gale: { label: 'ventania', rain: 0.2, snow: 0, wind: 1, fog: 0, gloom: 0.3, embers: 0, dust: 1, lightning: false, weight: 1 },
+  sleet: { label: 'neve com chuva', rain: 0.6, snow: 0.6, wind: 0.5, fog: 0.2, gloom: 0.6, embers: 0, dust: 0, lightning: false, weight: 1 },
+  fog: { label: 'neblina', rain: 0, snow: 0, wind: 0.05, fog: 0.85, gloom: 0.4, embers: 0, dust: 0, lightning: false, weight: 1 },
+  embers: { label: 'brasas', rain: 0, snow: 0, wind: 0.3, fog: 0, gloom: 0.25, embers: 1, dust: 0, lightning: false, weight: 1 },
+};
+
+/** Where the weather is: `id` has the floor, and `blend` (0..1) is how far it has handed over to `next`. */
+export interface WeatherCycle {
+  id: WeatherId;
+  next: WeatherId;
+  blend: number;
+}
+
+/** The levels of a climate, blended: what the look, the particles and the sound read. */
+export interface WeatherMix {
+  rain: number;
+  snow: number;
+  wind: number;
+  fog: number;
+  gloom: number;
+  embers: number;
+  dust: number;
+  /** 1 while a storm's lightning can strike, 0 otherwise. */
+  lightning: number;
+}
+
+export function createWeatherCycle(): WeatherCycle {
+  return { id: 'clear', next: 'clear', blend: 0 };
+}
+
+export function createWeatherMix(): WeatherMix {
+  return { rain: 0, snow: 0, wind: 0, fog: 0, gloom: 0, embers: 0, dust: 0, lightning: 0 };
+}
+
+/** The weather picked for one slot: a seeded roll weighted by `weight`, skipping the climates in `excluded`. */
+function pickWeather(roll: number, excluded: readonly WeatherId[]): WeatherId {
+  const open = WEATHER_IDS.filter((id) => !excluded.includes(id));
+  const total = open.reduce((sum, id) => sum + WEATHERS[id].weight, 0);
+  let at = roll * total;
+  for (const id of open) {
+    at -= WEATHERS[id].weight;
+    if (at < 0) return id;
+  }
+  return open[open.length - 1];
+}
+
+/**
+ * One period of climates. No climate repeats back to back, the last slot differs from the first so the period joins
+ * up, and the first slot is clear. Built once: it is a pure table, so every client holds the same one.
+ */
+function buildSchedule(): readonly WeatherId[] {
+  const ids: WeatherId[] = ['clear'];
+  for (let slot = 1; slot < WEATHER_PERIOD_SLOTS; slot++) {
+    const excluded: WeatherId[] = [ids[slot - 1]];
+    if (slot === WEATHER_PERIOD_SLOTS - 1) excluded.push(ids[0]);
+    ids.push(pickWeather(cycleRoll(slot), excluded));
+  }
+  return ids;
+}
+
+export const WEATHER_SCHEDULE: readonly WeatherId[] = buildSchedule();
+
+/** The climate at a server time (time 0 is the first slot of the first period, which is clear). Pass `into` to reuse one object. */
+export function weatherAt(serverMs: number, into: WeatherCycle = createWeatherCycle()): WeatherCycle {
+  const slot = Math.floor(serverMs / WEATHER_SLOT_MS);
+  const within = serverMs - slot * WEATHER_SLOT_MS;
+  const index = ((slot % WEATHER_PERIOD_SLOTS) + WEATHER_PERIOD_SLOTS) % WEATHER_PERIOD_SLOTS;
+  into.id = WEATHER_SCHEDULE[index];
+  into.next = WEATHER_SCHEDULE[(index + 1) % WEATHER_PERIOD_SLOTS];
+  into.blend = Math.max(0, (within - (WEATHER_SLOT_MS - WEATHER_TRANSITION_MS)) / WEATHER_TRANSITION_MS);
+  return into;
+}
+
+/** A climate held for good, for the scenario explorer's forced choice and for tests. */
+export function weatherCycleOf(id: WeatherId): WeatherCycle {
+  return { id, next: id, blend: 0 };
+}
+
+const smoothstep = (t: number): number => t * t * (3 - 2 * t);
+
+/** The blended levels of a cycle, written into `into` without allocating. The blend eases, so a slot edge is seamless. */
+export function weatherMix(cycle: WeatherCycle, into: WeatherMix = createWeatherMix()): WeatherMix {
+  const from = WEATHERS[cycle.id];
+  const to = WEATHERS[cycle.next];
+  const t = smoothstep(Math.min(1, cycle.blend));
+  into.rain = from.rain + (to.rain - from.rain) * t;
+  into.snow = from.snow + (to.snow - from.snow) * t;
+  into.wind = from.wind + (to.wind - from.wind) * t;
+  into.fog = from.fog + (to.fog - from.fog) * t;
+  into.gloom = from.gloom + (to.gloom - from.gloom) * t;
+  into.embers = from.embers + (to.embers - from.embers) * t;
+  into.dust = from.dust + (to.dust - from.dust) * t;
+  into.lightning = (from.lightning ? 1 - t : 0) + (to.lightning ? t : 0);
+  return into;
+}
+
+/** The fog far plane for a fog density: the day's distance pulled in, never below the floor. */
+export function weatherFogFar(dayFarUnits: number, fog: number): number {
+  return Math.max(WEATHER_FOG_FAR_FLOOR_UNITS, dayFarUnits + (WEATHER_FOG_FAR_FLOOR_UNITS - dayFarUnits) * fog);
+}
+
+/** The last lightning strike at or before a server time. `strike` numbers it, so a new one is seen once. */
+export interface Lightning {
+  strike: number;
+  sinceMs: number;
+  /** Radians around the player, 0 straight ahead of the map's north. */
+  azimuth: number;
+  distanceUnits: number;
+}
+
+export function createLightning(): Lightning {
+  return { strike: -1, sinceMs: 0, azimuth: 0, distanceUnits: 0 };
+}
+
+/** Where the climate of a time is read from: the schedule, or a climate forced by the scenario explorer. */
+export type ClimateAt = (serverMs: number, into: WeatherCycle) => WeatherCycle;
+
+/** Each window's strike, or null: a seeded chance, a seeded moment inside the window, and only in a climate with lightning. */
+function strikeAt(window: number, probe: WeatherCycle, climateAt: ClimateAt): number | null {
+  if (cycleRoll(window * 4) >= WEATHER_STRIKE_CHANCE) return null;
+  const at = (window + cycleRoll(window * 4 + 1)) * WEATHER_STRIKE_WINDOW_MS;
+  return WEATHERS[climateAt(at, probe).id].lightning ? at : null;
+}
+
+/**
+ * Finds the last strike within the lookback (none before time 0, so a fresh server stays calm) and writes it into `into`. Returns false when none is near. Every client
+ * finds the same strikes, so the flash and the thunder land together.
+ */
+export function lightningAt(serverMs: number, into: Lightning, probe: WeatherCycle = createWeatherCycle(), climateAt: ClimateAt = weatherAt): boolean {
+  const newest = Math.floor(serverMs / WEATHER_STRIKE_WINDOW_MS);
+  for (let window = newest; window > newest - WEATHER_STRIKE_LOOKBACK_WINDOWS; window--) {
+    const at = strikeAt(window, probe, climateAt);
+    if (at === null || at < 0 || at > serverMs) continue;
+    into.strike = window;
+    into.sinceMs = serverMs - at;
+    into.azimuth = (cycleRoll(window * 4 + 2) * 2 - 1) * Math.PI;
+    into.distanceUnits = WEATHER_STRIKE_MIN_UNITS + cycleRoll(window * 4 + 3) * (WEATHER_STRIKE_MAX_UNITS - WEATHER_STRIKE_MIN_UNITS);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * When the thunder of a strike is heard, counted from now: the travel time less the time already gone. Null when the
+ * rumble has already passed, so a player who joins mid-storm does not hear an old strike.
+ */
+export function thunderDelaySeconds(distanceUnits: number, sinceMs: number): number | null {
+  const travelSeconds = distanceUnits / WEATHER_SOUND_UNITS_PER_SECOND;
+  const sinceSeconds = sinceMs / 1000;
+  if (sinceSeconds > travelSeconds + WEATHER_THUNDER_TAIL_MS / 1000) return null;
+  return Math.max(0, travelSeconds - sinceSeconds);
+}

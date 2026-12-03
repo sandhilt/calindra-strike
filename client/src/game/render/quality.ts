@@ -75,6 +75,11 @@ export interface QualityProfile {
   staffMotion: boolean;
   /** Falling snow where the map theme enables it. On for high and low; off for performance, where it is never built. */
   fallingSnow: boolean;
+  /**
+   * Share of the weather particle budget (rain streaks, falling snow, embers) on maps with weather: 1 on high, half on low,
+   * 0 on performance, where the particles are never built. The look and the sound of the weather run on every tier.
+   */
+  weatherParticles: number;
   /** Christmas string lights and their glow (high only). */
   twinkleLights: boolean;
   /** Minimum gap between redraws of the defuse laptop screen, in ms. */
@@ -102,6 +107,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     kitchenFire: true,
     staffMotion: true,
     fallingSnow: true,
+    weatherParticles: 1,
     twinkleLights: true,
     laptopScreenRefreshMs: 100,
     fx: { magazines: 8, casings: 32, smokePuffs: 72, tracers: 48, casingChance: 1, beltLinks: 10, sparkle: true, ductLeak: true },
@@ -125,6 +131,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     kitchenFire: true,
     staffMotion: true,
     fallingSnow: true,
+    weatherParticles: 0.5,
     twinkleLights: false,
     laptopScreenRefreshMs: 100,
     fx: { magazines: 4, casings: 8, smokePuffs: 24, tracers: 16, casingChance: 0.4, beltLinks: 6, sparkle: false, ductLeak: false },
@@ -148,6 +155,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     kitchenFire: false,
     staffMotion: false,
     fallingSnow: false,
+    weatherParticles: 0,
     twinkleLights: false,
     laptopScreenRefreshMs: 250,
     fx: { magazines: 2, casings: 0, smokePuffs: 0, tracers: 12, casingChance: 0, beltLinks: 4, sparkle: false, ductLeak: false },

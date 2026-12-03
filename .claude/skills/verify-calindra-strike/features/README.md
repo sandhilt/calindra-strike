@@ -38,5 +38,6 @@ Maintained source for verifying user-facing behavior. Read this index, then the 
 - [ZupoCoin buy menu](./zpc-buy.md) covers the two offers, shortcuts, rebuy, the loadout lock in ZPC modes, wallet debit and equipped primary.
 - [Weapon viewer](./weapon-viewer.md): weapon models, skins, aim and reload poses, in headless Chromium.
 - [Shopping Sul Rio: Natal](./shopping-natal.md) covers the sleigh display, storefront trim and glass canopy.
+- [Forja weather](./weather.md): the nine climates, the lightning and thunder, the particles on each tier, in headless Chromium and through `get_state.weather`.
 - [Shopping Sul Rio promotions and recycling](./shopping-scenery.md) covers easels, rotating storefront ribbons and recycling cabinets.
 - [Weapon jams](./weapon-jam.md) covers the rule, the raps that clear a gun, bots and the MCP fields; the client feedback is not verifiable yet.

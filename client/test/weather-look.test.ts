@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { WEATHER_FOG_FAR_FLOOR_UNITS, getMaps, weatherCycleOf, weatherMix, type WeatherId, type WeatherMix } from '@calindra-strike/shared';
+import { buildLooks, createLook, copyLook, type DayLook } from '../src/game/render/day-look.ts';
+import { gradeForWeather } from '../src/game/render/weather-look.ts';
+
+const mixOf = (id: WeatherId): WeatherMix => weatherMix(weatherCycleOf(id));
+const graded = (look: DayLook, id: WeatherId, flash = 0): DayLook => {
+  const out = createLook();
+  copyLook(out, look);
+  gradeForWeather(out, mixOf(id), flash);
+  return out;
+};
+
+test('a clear sky leaves the day look as it was', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const out = graded(day, 'clear');
+  assert.equal(out.sunIntensity, day.sunIntensity);
+  assert.equal(out.hemiIntensity, day.hemiIntensity);
+  assert.equal(out.exposure, day.exposure);
+  assert.equal(out.fogFar, day.fogFar);
+  assert.equal(out.skyTop.getHex(), day.skyTop.getHex());
+});
+
+test('gloom dims the sun more than the hemisphere light, and greys the sky', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const storm = graded(day, 'storm');
+  assert.ok(storm.sunIntensity < 0.6 * day.sunIntensity);
+  assert.ok(storm.hemiIntensity > 0.75 * day.hemiIntensity, 'the hemisphere light keeps most of its strength');
+  const greyOf = (c: { r: number; g: number; b: number }) => Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+  const dayColour = { r: day.skyTop.r, g: day.skyTop.g, b: day.skyTop.b };
+  const stormColour = { r: storm.skyTop.r, g: storm.skyTop.g, b: storm.skyTop.b };
+  assert.ok(greyOf(stormColour) < greyOf(dayColour), 'less colour in the sky');
+});
+
+test('fog pulls the far plane in, never below the floor, and whitens the air', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const fog = graded(day, 'fog');
+  assert.ok(fog.fogFar < day.fogFar);
+  assert.ok(fog.fogFar >= WEATHER_FOG_FAR_FLOOR_UNITS);
+  assert.ok(fog.fogNear < day.fogNear);
+  assert.notEqual(fog.fog.getHex(), day.fog.getHex());
+});
+
+test('a flash lifts the light and the exposure for its moment only', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const lit = graded(day, 'storm', 1);
+  const dark = graded(day, 'storm', 0);
+  assert.ok(lit.hemiIntensity > dark.hemiIntensity);
+  assert.ok(lit.exposure > dark.exposure);
+  assert.ok(lit.skyTop.getHex() !== dark.skyTop.getHex());
+});
+
+test('embers warm the sky and the fog toward orange', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const warm = graded(day, 'embers');
+  assert.ok(warm.fog.r - warm.fog.b > day.fog.r - day.fog.b);
+});
+
+test('the grade writes into the look it is given, so the frame keeps its objects', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const out = createLook();
+  copyLook(out, day);
+  const fogColour = out.fog;
+  gradeForWeather(out, weatherMix(weatherCycleOf('rain')), 0);
+  assert.equal(out.fog, fogColour);
+});
+
+const luma = (c: { r: number; g: number; b: number }) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+const chroma = (c: { r: number; g: number; b: number }) => Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+
+test('the sun disc and halo fade with the cloud, so an overcast sky has no bright sun', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  assert.ok(luma(graded(day, 'overcast').sun) < 0.75 * luma(day.sun));
+  assert.ok(luma(graded(day, 'storm').sun) < luma(graded(day, 'rain').sun));
+  assert.ok(luma(graded(day, 'clear').sun) === luma(day.sun));
+});
+
+test('the sky goes grey under cloud: less colour than the clear day, and overcast clearly differs from clear', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const clear = graded(day, 'clear');
+  const overcast = graded(day, 'overcast');
+  assert.ok(chroma(overcast.skyHorizon) < 0.5 * chroma(clear.skyHorizon), 'the horizon loses most of its colour');
+  assert.ok(chroma(graded(day, 'storm').skyTop) <= chroma(graded(day, 'rain').skyTop) + 1e-9);
+});
+
+test('a storm is darker than rain, and rain darker than overcast', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const sky = (id: WeatherId) => luma(graded(day, id).skyTop);
+  assert.ok(sky('storm') < sky('rain'));
+  assert.ok(sky('rain') < sky('overcast'));
+  assert.ok(sky('overcast') < sky('clear'));
+});
+
+test('dust hazes the fog toward tan, against the same weather without it', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const withDust = mixOf('gale');
+  const withoutDust = { ...withDust, dust: 0 };
+  const hazed = createLook();
+  const plain = createLook();
+  copyLook(hazed, day);
+  copyLook(plain, day);
+  gradeForWeather(hazed, withDust, 0);
+  gradeForWeather(plain, withoutDust, 0);
+  assert.ok(hazed.fog.r - hazed.fog.b > plain.fog.r - plain.fog.b);
+});

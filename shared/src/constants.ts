@@ -241,6 +241,26 @@ export const MOON_ECLIPSE_CHANCE = 0.05;
 /** A solar eclipse darkens this stretch in the middle of the day slot (tuning value: 90 s). */
 export const SOLAR_ECLIPSE_MS = 90_000;
 
+// Weather (tuning values; look and sound only, the server never reads it). One climate per slot, blended into the next,
+// on a seeded schedule that repeats every period. Lightning is cut into windows, each holding at most one strike.
+export const WEATHER_SLOT_MS = 3 * 60_000;
+export const WEATHER_TRANSITION_MS = 30_000;
+/** Slots in one repeating schedule (32 slots is 1 h 36 min); each period starts on clear, so a fresh server begins calm. */
+export const WEATHER_PERIOD_SLOTS = 32;
+/** The fog far plane never closes below this, so the thickest fog still shows the near side of the yard. */
+export const WEATHER_FOG_FAR_FLOOR_UNITS = 900;
+export const WEATHER_STRIKE_WINDOW_MS = 6_000;
+/** Chance that a window holds a strike while its climate has lightning. */
+export const WEATHER_STRIKE_CHANCE = 0.6;
+/** How many windows back the last strike is looked for; a strike older than this is not shown. */
+export const WEATHER_STRIKE_LOOKBACK_WINDOWS = 8;
+export const WEATHER_STRIKE_MIN_UNITS = 600;
+export const WEATHER_STRIKE_MAX_UNITS = 2400;
+/** Thunder travels this many world units per second, far slower than sound in air, so a strike is heard well after it is seen. */
+export const WEATHER_SOUND_UNITS_PER_SECOND = 700;
+/** Thunder still rolls this long after its arrival; a strike older than that is not played when a player joins. */
+export const WEATHER_THUNDER_TAIL_MS = 2_000;
+
 export const CARRAPETA_PICKUP_TIMEOUT_SECONDS = 20;
 export const CARRAPETA_AIRDROP_CHANCE = 0.2;
 export const CARRAPETA_AIRDROP_RESERVE = 6;

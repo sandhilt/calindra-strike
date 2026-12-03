@@ -1,6 +1,8 @@
 import { SPRINT_SPEED_MULT, WEAPONS, reloadTotalTicks, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { type ScopeOverlay, scopeOverlay } from '../game/render/ads-view.ts';
 import type { WeaponSkin } from '../game/render/weapons3d.ts';
+import { WEATHER_IDS, type WeatherId } from '@calindra-strike/shared';
+import type { ExplorerStart } from './climate.ts';
 
 export interface ViewerRequest {
   weapon: WeaponId;
@@ -9,6 +11,20 @@ export interface ViewerRequest {
   reload: number | null;
   /** Holds the jammed pose (`jam=1`); a gun that cannot jam ignores it. */
   jam: boolean;
+  /** Opens the scenario explorer on the Forja in this climate (`weather=storm`); null keeps the weapon viewer. */
+  weather: WeatherId | null;
+  /** With a climate, holds the lightning flash at its peak (`flash=1`) for a still picture. */
+  flash: boolean;
+}
+
+/** Where the scenario explorer opens for a viewer request: the Forja and its climate when the URL names one. */
+export function scenarioStartOf(request: ViewerRequest | null | undefined): ExplorerStart {
+  if (!request?.weather) return {};
+  return { map: 'forja', climate: request.weather, flash: request.flash };
+}
+
+export function parseWeather(tag: string | null): WeatherId | null {
+  return WEATHER_IDS.find((id) => id === tag) ?? null;
 }
 
 export const DEFAULT_VIEWER_WEAPON = WEAPONS[WEAPONS.length - 1].id;
@@ -31,6 +47,8 @@ export function viewerRequest(search: string): ViewerRequest | null {
     aim: params.get('aim') === '1',
     reload: Number.isFinite(reload) ? Math.min(1, Math.max(0, reload)) : null,
     jam: params.get('jam') === '1',
+    weather: parseWeather(params.get('weather')),
+    flash: params.get('flash') === '1',
   };
 }
 

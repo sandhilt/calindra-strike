@@ -63,6 +63,7 @@ export class GunFx {
   private readonly smoke: SmokePool;
   private readonly leaks = new DuctLeaks();
   private readonly heat = new HeatTracker();
+  private readonly secondPistolHeat = new HeatTracker();
   private quality: Quality = 'high';
   private readonly tracers = new TracerPolicy();
   private readonly magazineMesh: THREE.InstancedMesh;
@@ -148,11 +149,12 @@ export class GunFx {
   }
 
   /** Barrel smoke and an ejected casing for one shot. `dir` is the unit firing direction. */
-  fire(shooter: number, weapon: WeaponId, muzzle: THREE.Vector3, dir: THREE.Vector3, vx: number, vz: number): void {
+  fire(shooter: number, weapon: WeaponId, muzzle: THREE.Vector3, dir: THREE.Vector3, vx: number, vz: number, ejectionSide = 1, secondPistol = false): void {
     const { smoke, casing } = renderSpec(weapon);
     if (smoke) {
       const style = this.smoke.style;
-      const heat = this.heat.shot(shooter, this.now(), smoke.heatPerShot, style.heatDecayPerS);
+      const tracker = secondPistol ? this.secondPistolHeat : this.heat;
+      const heat = tracker.shot(shooter, this.now(), smoke.heatPerShot, style.heatDecayPerS);
       const puffs = puffsForHeat(heat, style);
       for (let i = 0; i < puffs; i++) this.smoke.emit(muzzle.x, muzzle.y, muzzle.z, dir.x, dir.y, dir.z, heat, smoke.sizeScale);
     }
@@ -168,9 +170,9 @@ export class GunFx {
       muzzle.x - dir.x * back,
       muzzle.y - dir.y * back,
       muzzle.z - dir.z * back,
-      rightX * side - dir.x * CASING_EJECT.backSpeedUnitsPerS + vx,
+      rightX * side * ejectionSide - dir.x * CASING_EJECT.backSpeedUnitsPerS + vx,
       up - dir.y * CASING_EJECT.backSpeedUnitsPerS,
-      rightZ * side - dir.z * CASING_EJECT.backSpeedUnitsPerS + vz,
+      rightZ * side * ejectionSide - dir.z * CASING_EJECT.backSpeedUnitsPerS + vz,
       casing.variant,
       casing.scale,
     );
@@ -202,6 +204,7 @@ export class GunFx {
     this.casings.clear();
     this.smoke.clear();
     this.heat.clear();
+    this.secondPistolHeat.clear();
     this.tracers.clear();
     this.magazineMesh.count = 0;
     this.casingMesh.count = 0;

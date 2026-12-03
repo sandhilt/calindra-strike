@@ -60,9 +60,10 @@ export interface GeometryByFamily {
 
 type GeometrySpec = {
   [Family in keyof GeometryByFamily]: { family: Family; geometry: GeometryByFamily[Family] }
+    & (Family extends 'pistol' ? { dual?: { leftOffset: Point } } : { dual?: never })
 }[keyof GeometryByFamily];
 
-export type RenderSpec = (GeometrySpec | { family: 'melee' | 'special' }) & {
+export type RenderSpec = (GeometrySpec | { family: 'melee' | 'special'; dual?: never }) & {
   muzzle: Point;
   /** Model units above the weapon origin, at the top of the sight or centre of the dot. */
   sightTop: number;
@@ -373,6 +374,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.CORVOS]: {
     ...RENDER_PISTOL,
+    dual: { leftOffset: [-16.8, 0, 0] },
     muzzle: [0, 2, -8.05],
     voice: { noiseFreq: 2200, noiseQ: 0.9, decay: 0.09, thump: 127, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3150 },
     geometry: { receiver: [1.9, 1.8, 8.4, 2, -2.6], barrel: [0.63, 5.4, 2, -5.2], magazine: [1.34, 6.5, 2.1, -3.35, 0.85, -0.24] },

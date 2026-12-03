@@ -1,6 +1,7 @@
 import { type GameMode, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { isTracer, linkPlacement, reachedPath } from './belt-anim.ts';
+import { pistolPlacement } from './dual-pistols.ts';
 import { DRUM_CHAMBERS } from './drum-anim.ts';
 import type { ReloadPose } from './reload-anim.ts';
 import { renderSpec, type GeometryByFamily, type RenderFamily, type RenderSpec } from './weapon-render-spec.ts';
@@ -219,7 +220,10 @@ export interface WeaponModel {
   group: THREE.Group;
   muzzle: THREE.Object3D;
   rig: ReloadRig;
+  pistols?: readonly [WeaponPart, WeaponPart];
 }
+
+export type WeaponPart = Pick<WeaponModel, 'group' | 'rig'>;
 
 /** An empty group at a pivot, so its children are placed in the part's own frame. */
 function part(g: THREE.Group, x: number, y: number, z: number, rx = 0): THREE.Group {
@@ -593,6 +597,20 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
 }
 
 export function buildWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin = 'standard'): WeaponModel {
+  const right = buildSingleWeapon(id, beltLinks, skin);
+  const dual = right.spec.dual;
+  if (!dual) return right;
+  const left = buildSingleWeapon(id, beltLinks, skin);
+  const { offset, mirrorX } = pistolPlacement(1, dual.leftOffset);
+  left.group.position.fromArray(offset);
+  left.group.scale.x = mirrorX;
+  const group = new THREE.Group();
+  group.name = right.group.name;
+  group.add(right.group, left.group);
+  return { ...right, group, pistols: [right, left] };
+}
+
+export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin = 'standard'): WeaponModel {
   const g = new THREE.Group();
   const spec = renderSpec(id);
   const muzzle = new THREE.Object3D();

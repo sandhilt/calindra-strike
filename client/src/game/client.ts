@@ -2134,7 +2134,7 @@ export class ClientGame {
     if (!this.viewmodelVisible()) return;
     const muzzle = this.viewmodelPointInWorld(this.view.muzzleWorld(fxPoint), VIEWMODEL_MUZZLE_FX_DISTANCE_UNITS);
     fxDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
-    this.effects.gun.fire(LOCAL_SHOOTER, weapon, muzzle, fxDir, this.me.vx, this.me.vz);
+    this.effects.gun.fire(LOCAL_SHOOTER, weapon, muzzle, fxDir, this.me.vx, this.me.vz, this.view.ejectionSide(), this.view.secondPistolFired());
   }
 
   /** One predicted command, with the same warmup ammo rule as the server so the reserve never mispredicts. */
@@ -2215,8 +2215,12 @@ export class ClientGame {
     this.sfx.shot(def.id, { x: ox, y: oy, z: oz }, e.h === 1);
     const r = this.remotes.get(e.id);
     if (r) r.firedAt = this.elapsed;
-    if (this.watching() && this.cameraMode === 'first' && e.id === this.followedId) this.view.fire(e.h === 1, start > 0 ? def.id : undefined);
-    if (weaponSlot(def) === 3) {
+    const melee = weaponSlot(def) === 3;
+    const pistol = !melee && r?.visible ? r.avatar.kick(def.id) : undefined;
+    if (this.watching() && this.cameraMode === 'first' && e.id === this.followedId) {
+      this.view.fire(e.h === 1, start > 0 ? def.id : undefined, pistol);
+    }
+    if (melee) {
       if (r?.visible) r.avatar.swingHammer(e.h === 1);
       return;
     }
@@ -2224,13 +2228,12 @@ export class ClientGame {
     shotOrigin.set(ox, oy, oz);
     if (r?.visible) {
       r.avatar.muzzleWorld(origin);
-      r.avatar.kick();
     }
     this.effects.muzzleFlash(origin, def.suppressed ? SUPPRESSED_FLASH_SCALE : 1);
     const projectile = this.effects.gun.projectile(e.id, def.id);
     if (r?.visible && start + 3 <= endIndex) {
       fxDir.set(e.e[start] - origin.x, e.e[start + 1] - origin.y, e.e[start + 2] - origin.z).normalize();
-      this.effects.gun.fire(e.id, def.id, origin, fxDir, 0, 0);
+      this.effects.gun.fire(e.id, def.id, origin, fxDir, 0, 0, pistol === 1 ? -1 : 1, pistol === 1);
     }
     for (let i = start; i < endIndex; i += 3) {
       const end = shotEnd.set(e.e[i], e.e[i + 1], e.e[i + 2]);

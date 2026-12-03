@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { STANCE, WEAPON, weaponDef } from '@calindra-strike/shared';
+import { STANCE, WEAPON, RELOAD_CUE_AT, weaponDef } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { ViewModel, type ViewPose } from '../src/game/render/viewmodel.ts';
+import { Avatar } from '../src/game/render/avatar.ts';
+import { DUAL_RELOAD_LAG_TICKS } from '../src/game/render/dual-pistols.ts';
 import { buildWeapon } from '../src/game/render/weapons3d.ts';
 
 type Resource = THREE.BufferGeometry | THREE.Material | THREE.Texture;
@@ -28,6 +30,7 @@ function stubCanvas(t: TestContext): void {
   const context = {
     translate: noop, createRadialGradient: () => ({ addColorStop: noop }),
     rotate: noop, beginPath: noop, moveTo: noop, lineTo: noop, fill: noop, arc: noop,
+    roundRect: noop, fillText: noop, fillRect: noop, measureText: () => ({ width: 20 }),
   };
   Object.defineProperty(globalThis, 'document', {
     configurable: true,
@@ -42,7 +45,7 @@ test('viewmodel swaps release owned resources once and preserve shared resources
   const selections = [
     [WEAPON.RIFLE, 'standard'],
     [WEAPON.HAMMER, 'standard'],
-    [WEAPON.RIFLE, 'standard'],
+    [WEAPON.CORVOS, 'standard'],
     [WEAPON.MGL, 'standard'],
     [WEAPON.MGL, 'carrapeta'],
     [WEAPON.LMG, 'standard'],
@@ -130,7 +133,7 @@ test('the AWP support hand tracks the spare magazine through seating and returns
   const timing = weaponDef(WEAPON.SNIPER).reloadTiming;
   assert.ok(timing?.kind === 'magazine');
   const hand = view['leftHand'];
-  const magazine = view['spareMagazine'];
+  const magazine = view['magazine']?.spare;
   assert.ok(hand && magazine);
 
   const gripAt = (reloadElapsed: number) => {
@@ -162,4 +165,79 @@ test('an aimed muzzle effect lands where the gun is drawn, not at the hip', (t) 
   t.diagnostic(`muzzle on screen, x of -1..1: hip ${hip.toFixed(3)}, aimed ${aimed.toFixed(3)}`);
   assert.ok(hip > 0.05, 'the hip muzzle sits right of the middle');
   assert.ok(Math.abs(aimed) < Math.abs(hip) / 2, 'aimed, the muzzle comes toward the middle with the gun');
+});
+
+test('Corvos alternate independent kicks, flash anchors and slides', (t) => {
+  stubCanvas(t);
+  const view = new ViewModel('#ffffff', 'high');
+  t.after(() => view.dispose());
+  view.setWeapon(WEAPON.CORVOS);
+  const pistols = view['model']?.pistols;
+  assert.ok(pistols);
+  const [right, left] = pistols;
+  view.fire(false);
+  view.update(idle);
+  assert.equal(view['flash'].parent, right.rig.muzzle);
+  assert.ok(right.group.position.z > left.group.position.z);
+  assert.ok(right.rig.bolt && left.rig.bolt);
+  assert.ok(right.rig.bolt.position.z > left.rig.bolt.position.z);
+  view.update({ ...idle, dt: 0.2 });
+  view.fire(false);
+  view.update(idle);
+  assert.equal(view['flash'].parent, left.rig.muzzle);
+  assert.ok(left.group.position.z > right.group.position.z);
+  assert.ok(left.rig.bolt.position.z > right.rig.bolt.position.z);
+  assert.deepEqual(view.muzzleWorld(new THREE.Vector3()), left.rig.muzzle.getWorldPosition(new THREE.Vector3()));
+  assert.equal(view.ejectionSide(), -1);
+  view.fire(false);
+  assert.equal(view['flash'].parent, right.rig.muzzle);
+
+  view.update({ ...idle, rounds: { mag: 0, capacity: 30 } });
+  assert.deepEqual(right.rig.bolt.position, right.rig.boltPull);
+  assert.deepEqual(left.rig.bolt.position, left.rig.boltPull);
+});
+
+test('Corvos magazines exchange in order and ADS raises the centre of the pair', (t) => {
+  stubCanvas(t);
+  const view = new ViewModel('#ffffff', 'high');
+  t.after(() => view.dispose());
+  view.setWeapon(WEAPON.CORVOS);
+  const pistols = view['pistols'];
+  const timing = weaponDef(WEAPON.CORVOS).reloadTiming;
+  assert.ok(pistols && timing?.kind === 'magazine');
+  const [right, left] = pistols;
+  assert.ok(right.magazine && left.magazine);
+  const reloadElapsed = Math.floor(timing.outTicks * RELOAD_CUE_AT.out) + DUAL_RELOAD_LAG_TICKS;
+  view.update({ ...idle, reloadElapsed });
+  assert.ok(right.magazine.magazine.position.y < right.magazine.rest.y || !right.magazine.magazine.visible);
+  assert.deepEqual(left.magazine.magazine.position, left.magazine.rest);
+  view.update({ ...idle, reloadElapsed: reloadElapsed + DUAL_RELOAD_LAG_TICKS });
+  assert.ok(left.magazine.magazine.position.y < left.magazine.rest.y || !left.magazine.magazine.visible);
+  view.update({ ...idle, aim: 1 });
+  assert.equal(right.magazine.magazine.visible, true);
+  assert.equal(left.magazine.magazine.visible, true);
+  const midpoint = () => right.group.getWorldPosition(new THREE.Vector3())
+    .lerp(left.group.getWorldPosition(new THREE.Vector3()), 0.5);
+  assert.ok(Math.abs(midpoint().x) < 1e-9);
+  const aimedY = midpoint().y;
+  view.update(idle);
+  assert.ok(aimedY > midpoint().y);
+});
+
+test('the avatar holds Corvos on separate arms and alternates world muzzle positions', (t) => {
+  stubCanvas(t);
+  const avatar = new Avatar('Corvos', '#ffffff');
+  t.after(() => avatar.dispose());
+  avatar.setWeapon(WEAPON.CORVOS);
+  const pistols = avatar['weapon']?.pistols;
+  assert.ok(pistols);
+  assert.equal(pistols[1].group.parent, avatar['supportArm']);
+  assert.equal(avatar.kick(WEAPON.CORVOS), 0);
+  const right = avatar.muzzleWorld(new THREE.Vector3());
+  assert.equal(avatar.kick(WEAPON.CORVOS), 1);
+  const left = avatar.muzzleWorld(new THREE.Vector3());
+  assert.ok(left.x < right.x);
+  avatar.setWeapon(WEAPON.PISTOL);
+  assert.equal(pistols[1].group.parent, null);
+  assert.equal(avatar.kick(WEAPON.PISTOL), undefined);
 });

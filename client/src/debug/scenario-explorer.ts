@@ -300,7 +300,8 @@ export function createScenarioExplorer(
 
   function playRound(shot: ShotInfo, start: number, paths: ReturnType<typeof shotPaths>) {
     const fx = getEffects();
-    getGun().fire(shot.heavy, shot.weapon);
+    const gun = getGun();
+    gun.fire(shot.heavy, shot.weapon);
     audio().shot(shot.weapon, null, shot.heavy);
     const eye = new THREE.Vector3(shot.ox, shot.oy, shot.oz);
     const muzzle = muzzlePoint();
@@ -308,7 +309,7 @@ export function createScenarioExplorer(
     if (weaponSlot(def) !== MELEE_SLOT) {
       fx.muzzleFlash(muzzle, def.suppressed ? SUPPRESSED_FLASH_SCALE : 1);
       const dir = new THREE.Vector3().fromArray(shot.dirs, start);
-      fx.gun.fire(LOCAL_SHOOTER, shot.weapon, muzzle, dir, player.vx, player.vz);
+      fx.gun.fire(LOCAL_SHOOTER, shot.weapon, muzzle, dir, player.vx, player.vz, gun.ejectionSide(), gun.secondPistolFired());
     }
     const pattern = fx.gun.projectile(LOCAL_SHOOTER, shot.weapon);
     paths.forEach((path, pellet) => {

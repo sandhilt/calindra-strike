@@ -84,8 +84,10 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   const reload: ReloadScrub = { elapsed: -1, playing: false, speed: 1, loop: true };
   const carry = { ticks: 0 };
   let holdFire = false;
+  let emptyPistols = false;
   const shotFx = new ShotFx();
   function previewShot(now: number): void {
+    if (emptyPistols) return;
     const def = weaponDef(weapon);
     shotFx.play(def, (def.burst ?? 1) * def.pellets * 3, now, () => view.fire(false, def.id));
   }
@@ -109,6 +111,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     shells = weaponDef(id).mag;
     reload.elapsed = -1;
     reload.playing = false;
+    emptyPistols = false;
     scrub.value = '0';
     jammed = jammed && jams(weaponDef(id));
     rap.elapsed = -1;
@@ -171,6 +174,9 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
         } }),
       ),
       checkRow('rajada', 'segura o gatilho no ritmo da arma', () => holdFire, (v) => (holdFire = v), nothing),
+      ...(renderSpec(weapon).dual ? [
+        checkRow('sem munição', 'segura as duas corrediças abertas', () => emptyPistols, (v) => (emptyPistols = v), nothing),
+      ] : []),
       row('recarga', scrub, phase),
       choiceRow('velocidade', SPEEDS.map((s) => ({ v: s, label: `${s}×` })), () => reload.speed, (v) => (reload.speed = v), nothing),
       checkRow('repetir', 'recomeça quando termina', () => reload.loop, (v) => (reload.loop = v), nothing),
@@ -362,13 +368,15 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
       deployFrac: -1,
       aim: aimT,
       hidden: aim.overlay !== 'none',
+      rounds: emptyPistols ? { mag: 0, capacity: def.mag } : undefined,
       jammed: jammed && jams(def),
       jamRap: rap.elapsed,
     });
     if (reload.playing && total > 0) scrub.value = String(Math.round((reload.elapsed / total) * SCRUB_STEPS));
     const cursor = def.reloadTiming && reload.elapsed >= 0 ? reloadCursor(def.reloadTiming, reload.elapsed, shells) : null;
     phase.textContent = cursor ? `${cursor.phase} ${Math.round(cursor.t * 100)}%` : '';
-    readout.textContent = `${def.name} · ${renderSpec(def.id).family}\nposição ${placement.position.map((v) => v.toFixed(1)).join(' ')}\ngiro ${placement.rotation.map(degrees).join(' ')}\nescala ${placement.scale.toFixed(2)}`;
+    const spec = renderSpec(def.id);
+    readout.textContent = `${def.name} · ${spec.dual ? 'duas pistolas' : spec.family}\nposição ${placement.position.map((v) => v.toFixed(1)).join(' ')}\ngiro ${placement.rotation.map(degrees).join(' ')}\nescala ${placement.scale.toFixed(2)}`;
     perf.render(drawWeapon, now, frameMs);
   };
   function drawWeapon() {

@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { smoothBlend, stepBlend } from './movement-pose.ts';
 import { ADS_BLEND_SECONDS } from './ads-view.ts';
 import { SwingPlayer } from './hammer-swing.ts';
-import { buildWeapon, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
+import { disposeMeshes } from './dispose-meshes.ts';
+import { firingPistol, type PistolHand } from './dual-pistols.ts';
+import { buildWeapon, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
 import { festiveGeometry, festiveKitFor } from './festive-kits.ts';
 
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -93,6 +95,8 @@ export interface AvatarPose {
 /** At a full lean the torso only tilts a little while the arms and the gun reach out, so cover hides the body before the weapon. */
 const LEAN_BODY_TILT_RAD = 0.1;
 const LEAN_ARMS_UNITS = 12;
+/** Moves the support fist clear of the lead pistol in a two-gun stance. */
+const DUAL_SUPPORT_ARM_OFFSET_UNITS = -5;
 /** Radians the held weapon lifts toward the eye at full aim. */
 const AIM_LIFT_RAD = 0.32;
 
@@ -107,6 +111,7 @@ export class Avatar {
   private readonly head = new THREE.Group();
   private readonly mount = new THREE.Group();
   private readonly supportArm = new THREE.Group();
+  private readonly supportFist: THREE.Mesh;
   /** The right arm, pivoting at the shoulder, and the fist at its end that holds the weapon. */
   private readonly rightArm = new THREE.Group();
   private readonly wrist = new THREE.Group();
@@ -118,6 +123,8 @@ export class Avatar {
   private weaponSkin: WeaponSkin = 'standard';
   private phase = 0;
   private recoil = 0;
+  private pistolShots = 0;
+  private lastPistol: PistolHand = 0;
   private readonly materials: THREE.MeshStandardMaterial[] = [];
   private crouchT = 0;
   private sprintT = 0;
@@ -125,11 +132,14 @@ export class Avatar {
   private proneT = 0;
   private aimT = 0;
 
-  constructor(
-    readonly name: string,
-    readonly color: string,
-    private readonly look: AvatarLook = SOLDIER_LOOK,
-  ) {
+  readonly name: string;
+  readonly color: string;
+  private readonly look: AvatarLook;
+
+  constructor(name: string, color: string, look: AvatarLook = SOLDIER_LOOK) {
+    this.name = name;
+    this.color = color;
+    this.look = look;
     const body = this.mat({ color, roughness: 0.6 });
     const dark = this.mat({ color: look.trim, roughness: 0.8 });
     const pants = this.mat({ color: look.pants, roughness: 0.9 });
@@ -183,7 +193,7 @@ export class Avatar {
     this.mount.add(this.supportArm);
     const armL = part(this.supportArm, 6, 6, 19, body, -7, -3, -10);
     armL.rotation.y = 0.45;
-    part(this.supportArm, 5, 5, 5, dark, 0, -3, -19);
+    this.supportFist = part(this.supportArm, 5, 5, 5, dark, 0, -3, -19);
     this.upper.add(this.mount);
 
     // skydive canopy
@@ -226,7 +236,11 @@ export class Avatar {
 
   setWeapon(id: WeaponId, skin: WeaponSkin = 'standard'): void {
     if (id === this.weaponId && skin === this.weaponSkin) return;
-    if (this.weapon) this.wrist.remove(this.weapon.group);
+    if (id !== this.weaponId) {
+      this.pistolShots = 0;
+      this.lastPistol = 0;
+    }
+    this.releaseWeapon();
     this.swing.stop();
     this.weapon = buildWeapon(id, 0, skin);
     this.weaponId = id;
@@ -234,18 +248,24 @@ export class Avatar {
     const { group: g, family } = this.weapon;
     const melee = family === 'melee';
     this.supportArm.rotation.x = melee ? -0.9 : 0;
-    this.supportArm.position.x = melee ? -4 : 0;
+    this.supportArm.position.x = melee ? -4 : this.weapon.pistols ? DUAL_SUPPORT_ARM_OFFSET_UNITS : 0;
     if (melee) {
       g.rotation.set(0.15, -0.2, 0.2);
     } else {
       g.position.set(-2, 3, 0);
+    }
+    const left = this.weapon.pistols?.[1];
+    if (left) {
+      left.group.position.copy(this.supportFist.position);
+      left.group.position.y = g.position.y;
+      this.supportArm.add(left.group);
     }
     this.wrist.add(g);
   }
 
   muzzleWorld(out: THREE.Vector3): THREE.Vector3 {
     if (!this.weapon) return this.root.getWorldPosition(out);
-    return this.weapon.rig.muzzle.getWorldPosition(out);
+    return (this.weapon.pistols?.[this.lastPistol].rig ?? this.weapon.rig).muzzle.getWorldPosition(out);
   }
 
   /** Where the held weapon's magazine is, or the middle of the torso for a weapon without one. */
@@ -255,8 +275,11 @@ export class Avatar {
     return magazine.getWorldPosition(out);
   }
 
-  kick(): void {
+  kick(weapon: WeaponId): PistolHand | undefined {
     this.recoil = 1;
+    if (this.weaponId !== weapon || !this.weapon?.pistols) return;
+    this.lastPistol = firingPistol(this.pistolShots++);
+    return this.lastPistol;
   }
 
   swingHammer(heavy: boolean): void {
@@ -295,7 +318,7 @@ export class Avatar {
     this.legR.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(swingR, -0.55, slide), -Math.PI / 2 - 0.12 * stride, prone);
 
     this.recoil = Math.max(0, this.recoil - dt * 10);
-    this.mount.rotation.x = this.look.armed ? p.pitch * 0.85 + this.recoil * 0.12 + (p.reloading ? -0.5 : 0) : HANGING_ARMS_RAD;
+    this.mount.rotation.x = this.look.armed ? p.pitch * 0.85 + (this.weapon?.pistols ? 0 : this.recoil * 0.12) + (p.reloading ? -0.5 : 0) : HANGING_ARMS_RAD;
     if (this.look.armed) this.mount.rotation.x += AIM_LIFT_RAD * smoothBlend(this.aimT) * (1 - sprint);
     this.mount.rotation.x += -0.65 * sprint - 0.25 * slide + 1.42 * prone;
     this.head.rotation.x = p.pitch * 0.5 + 1.35 * prone;
@@ -304,6 +327,10 @@ export class Avatar {
     this.rightArm.rotation.set(...blow.arm);
     this.rightArm.rotation.x += 0.26 * stride * sprint;
     this.wrist.rotation.set(...blow.wrist);
+    if (this.weapon?.pistols) {
+      const arm = this.lastPistol === 0 ? this.rightArm : this.supportArm;
+      arm.rotation.x += this.recoil * 0.12;
+    }
 
     this.canopy.visible = p.dropping;
     if (p.dropping) {
@@ -333,7 +360,19 @@ export class Avatar {
     return c;
   }
 
+  private releaseWeapon(): void {
+    const weapon = this.weapon;
+    if (!weapon) return;
+    weapon.group.removeFromParent();
+    const left = weapon.pistols?.[1].group;
+    if (left) {
+      left.removeFromParent();
+      disposeMeshes([weapon.group, left], SHARED_WEAPON_RESOURCES);
+    }
+  }
+
   dispose(): void {
+    if (this.weapon?.pistols) this.releaseWeapon();
     for (const m of this.materials) {
       m.map?.dispose();
       m.dispose();

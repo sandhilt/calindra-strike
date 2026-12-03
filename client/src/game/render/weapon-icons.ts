@@ -1,6 +1,6 @@
 import type { WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
-import { buildWeapon } from './weapons3d.ts';
+import { buildSingleWeapon } from './weapons3d.ts';
 
 /** Kill feed icon of one weapon: a data URL and the CSS size to draw it at. */
 export interface WeaponIcon {
@@ -76,7 +76,8 @@ function toneOf(original: THREE.Material): THREE.MeshBasicMaterial {
 }
 
 export function buildWeaponIconModel(id: WeaponId) {
-  const model = buildWeapon(id);
+  // The side view overlaps paired barrels, so use one readable silhouette.
+  const model = buildSingleWeapon(id);
   return { model, bounds: visibleBounds(model.group) };
 }
 

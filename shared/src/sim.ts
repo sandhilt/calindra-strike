@@ -868,7 +868,7 @@ function fire(s: PlayerState, def: WeaponDef, seedBase: number, heavy: boolean):
 }
 
 /** The hammer swings and the MGL (Azeitadora) is the one gun that never jams. */
-function jams(def: WeaponDef): boolean {
+export function jams(def: WeaponDef): boolean {
   return def.slot !== 3 && def.id !== WEAPON.MGL;
 }
 

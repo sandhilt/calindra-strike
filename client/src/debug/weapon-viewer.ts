@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { PLAYER_COLORS, STANCE, WEAPONS, reloadCursor, weaponDef, type WeaponId } from '@calindra-strike/shared';
+import { PLAYER_COLORS, STANCE, WEAPONS, jams, reloadCursor, weaponDef, type WeaponId } from '@calindra-strike/shared';
 import { QUALITY, QUALITY_OPTIONS, renderPixelRatio, type Quality } from '../game/render/quality.ts';
 import { ViewModel } from '../game/render/viewmodel.ts';
 import { type GunPlacement, formatPlacement, placementFor } from '../game/render/weapon-placement.ts';
@@ -11,6 +11,7 @@ import { h } from '../ui/dom.ts';
 import { fullscreenButtonLabel, toggleFullscreen } from '../ui/fullscreen.ts';
 import { stepBlend } from '../game/render/movement-pose.ts';
 import { ADS_BLEND_SECONDS } from '../game/render/ads-view.ts';
+import { stepRap } from '../game/render/jam-anim.ts';
 import { DEFAULT_VIEWER_WEAPON, autoFireShots, previewAim, previewMovementSpeed, reloadTotal, scrubTo, startReload, stepReload, type ReloadScrub, type ViewerRequest } from './weapon-debug.ts';
 import { createPerfHud } from './perf-hud.ts';
 import { createScenarioExplorer } from './scenario-explorer.ts';
@@ -87,6 +88,9 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   let leftHanded = settings.leftHanded;
   let shells = 0;
   let placement = copyOf(view.placement());
+  /** The jammed pose (`travada`), and a rap in progress (seconds since it began, -1 when none). */
+  let jammed = request?.jam ?? false;
+  const rap = { elapsed: -1 };
 
   const select = (id: WeaponId) => {
     weapon = id;
@@ -97,8 +101,11 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     reload.elapsed = -1;
     reload.playing = false;
     scrub.value = '0';
+    jammed = jammed && jams(weaponDef(id));
+    rap.elapsed = -1;
     placementHost.replaceChildren(placementGroup());
     reloadHost.replaceChildren(reloadGroup());
+    jamHost.replaceChildren(jamGroup());
   };
   const place = () => view.setPlacement(placement);
   const nothing = () => {};
@@ -162,6 +169,16 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   };
   scrub.addEventListener('input', () => scrubTo(reload, Number(scrub.value) / SCRUB_STEPS, reloadTotal(weaponDef(weapon), shells)));
 
+  /** Only a gun that can jam (not the hammer, not the MGL) gets the toggle and the rap. */
+  const jamGroup = () => {
+    const can = jams(weaponDef(weapon));
+    return group(
+      'arma enguiçada',
+      checkRow('travada', 'pose de arma travada, com a mão mais baixa', () => jammed, (v) => (jammed = v), nothing, can ? undefined : 'esta arma não trava'),
+      buttonRow(h('button', { class: 'btn', type: 'button', text: 'bater', disabled: !can, onclick: () => (rap.elapsed = 0) })),
+    );
+  };
+
   const placementGroup = () => {
     const axis = (label: string, key: 'position' | 'rotation', i: number, range: { min: number; max: number; step: number }, fmt: (v: number) => string) =>
       rangeRow(label, range, () => placement[key][i], (v) => {
@@ -192,6 +209,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
 
   const placementHost = h('div');
   const reloadHost = h('div');
+  const jamHost = h('div');
   const weaponHost = h('div', {}, [weaponGroup()]);
   const readout = h('div', { class: 'dbg-readout' });
   const copied = h('small', { class: 'hint', text: '' });
@@ -219,7 +237,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   let mode: DebugView = 'weapon';
   let scenario: ReturnType<typeof createScenarioExplorer> | undefined;
   const weaponControls = h('div', {}, [
-    weaponHost, reloadHost, placementHost, copied, readout, group('controles da partida', controlsList(settings.bindings)),
+    weaponHost, reloadHost, jamHost, placementHost, copied, readout, group('controles da partida', controlsList(settings.bindings)),
   ]);
   const scenarioHost = h('div', { hidden: true });
   const fullscreen = h('button', { class: 'btn', type: 'button', onclick: () => void toggleFullscreen(stage) });
@@ -301,6 +319,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     const def = weaponDef(weapon);
     const total = reloadTotal(def, shells);
     stepReload(reload, dt, total);
+    rap.elapsed = stepRap(rap.elapsed, dt);
     if (holdFire && def.fireTicks > 0) for (let i = autoFireShots(carry, dt, def.fireTicks); i > 0; i--) view.fire(false);
     aimT = stepBlend(aimT, previewAim(def, aiming && !running, aimT).aiming, dt, ADS_BLEND_SECONDS);
     const aim = previewAim(def, aiming && !running, aimT);
@@ -320,6 +339,8 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
       deployFrac: -1,
       aim: aimT,
       hidden: aim.overlay !== 'none',
+      jammed,
+      jamRap: rap.elapsed,
     });
     if (reload.playing && total > 0) scrub.value = String(Math.round((reload.elapsed / total) * SCRUB_STEPS));
     const cursor = def.reloadTiming && reload.elapsed >= 0 ? reloadCursor(def.reloadTiming, reload.elapsed, shells) : null;

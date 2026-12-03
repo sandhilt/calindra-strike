@@ -3361,6 +3361,20 @@ input:focus-visible {
   pointer-events: none;
 }
 .loot-hint[hidden] { display: none; }
+/* A jammed gun: amber, one line just above the bag hint's place, so it reads as a warning and never covers the crosshair. */
+.jam-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 31%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  color: #ffd54f;
+  font: 600 14px var(--mono);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.jam-notice[hidden] { display: none; }
 .bomb-bar { top: 136px; width: 220px; height: 10px; padding: 2px; overflow: hidden; }
 .bomb-bar i { display: block; height: 100%; background: var(--lime, #a5fa00); border-radius: 3px; }
 .bomb-activity {

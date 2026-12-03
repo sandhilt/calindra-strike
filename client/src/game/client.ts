@@ -124,6 +124,8 @@ import { friendlyFireMarker } from './friendly-fire.ts';
 import { AirdropView } from './render/airdrop.ts';
 import { LootView } from './render/loot.ts';
 import { lootHint } from './loot-hint.ts';
+import { jamNotice } from './jam-notice.ts';
+import { sinceRap } from './render/jam-anim.ts';
 import { SuppliesView } from './render/supply.ts';
 import { Avatar } from './render/avatar.ts';
 import type { GroundAt } from './render/debris-sim.ts';
@@ -1252,6 +1254,14 @@ export class ClientGame {
         }
         break;
       }
+      case 'jam': {
+        // Broadcast to everyone. The local click and clear are heard without a position; the rest come from the shooter.
+        const r = this.remotes.get(e.id);
+        const at = e.id !== this.myId && r?.visible ? { x: r.avatar.root.position.x, y: r.avatar.root.position.y + 40, z: r.avatar.root.position.z } : null;
+        if (e.on === 1) this.sfx.jam(at);
+        else this.sfx.jamClear(at);
+        break;
+      }
       case 'take':
         // Owner only: a bag taken in LMS or Gincana. The gun the taker holds changes through the snapshot.
         this.sfx.bagTake(e.swap === 1);
@@ -1838,7 +1848,7 @@ export class ClientGame {
     this.lastButtons = buttons;
     if (canPlay) {
       const s = this.me;
-      const before = { ground: s.onGround, drop: s.dropping, reload: s.reload, weapon: s.weapon, nextFire: s.nextFire, vy: s.vy, zoom: s.zoom, slide: s.slide, sprinting: s.sprinting };
+      const before = { ground: s.onGround, drop: s.dropping, reload: s.reload, weapon: s.weapon, nextFire: s.nextFire, vy: s.vy, zoom: s.zoom, slide: s.slide, sprinting: s.sprinting, jamRapAt: s.jamRapAt };
       this.prev.set(s.x, s.y, s.z);
       const shot = this.predict(s, cmd);
       this.pending.push(cmd);
@@ -1879,7 +1889,7 @@ export class ClientGame {
     }
   }
 
-  private localSounds(before: { ground: boolean; drop: boolean; reload: number; weapon: WeaponId; nextFire: number; vy: number; zoom: number; slide: number; sprinting: boolean }, cmd: Cmd, shot: ShotInfo | null): void {
+  private localSounds(before: { ground: boolean; drop: boolean; reload: number; weapon: WeaponId; nextFire: number; vy: number; zoom: number; slide: number; sprinting: boolean; jamRapAt: number }, cmd: Cmd, shot: ShotInfo | null): void {
     const s = this.me;
     if (before.zoom !== s.zoom && s.zoom > 0) this.sfx.zoom();
     if (before.ground && !s.onGround && s.vy > 0) this.sfx.jump();
@@ -1898,6 +1908,8 @@ export class ClientGame {
       this.sfx.deploy();
     }
     this.localReloadSounds(before.weapon);
+    // A rap that leaves the gun jammed; the one that clears it is the bolt snap of the jam event.
+    if (s.jamRapAt !== before.jamRapAt && s.jam[s.weapon] > 0) this.sfx.jamRap();
     if (!shot && !before.sprinting && cmd.buttons & BTN.ATTACK && s.nextFire !== before.nextFire && s.reload === 0) this.sfx.dryFire();
     const speed = Math.hypot(s.vx, s.vz);
     if (s.slide > 0 && before.slide === 0) this.sfx.slide();
@@ -2206,6 +2218,8 @@ export class ClientGame {
         lookDX: ldx,
         lookDY: ldy,
         reloadElapsed: this.me.reload > 0 ? this.localReload.elapsed(this.me.tick) : -1,
+        jammed: this.me.jam[this.me.weapon] > 0,
+        jamRap: sinceRap(this.me.tick, this.me.jamRapAt),
         reloadShells: this.localReload.shells,
         deployFrac: this.me.deploy > 0 ? 1 - this.me.deploy / def.deployTicks : -1,
         rounds: { mag: this.me.mag[this.me.weapon], capacity: magCapacity(def, this.me.halvedAmmo) },
@@ -2584,6 +2598,7 @@ export class ClientGame {
     const following = this.lunch && !this.spectator && this.alive ? followersOf(this.lunch, this.myId) : 0;
     hud.setLunchFollowers(following, this.lunch?.colleagues.length ?? 0, followersText(following, this.lunch?.colleagues.length ?? 0));
     this.updateEconomyHud(now);
+    hud.setJamNotice(jamNotice(this.settings.bindings, { weaponJam: this.match.weaponJam, alive: this.alive && this.spectator === null, raps: s.jam[s.weapon] }));
     hud.setLootHint(lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots }));
     const showStamina = !this.spectator && this.alive && (s.sprinting || s.winded || s.stamina < STAMINA_MAX);
     hud.setStamina(s.stamina / STAMINA_MAX, showStamina, showStamina && s.winded);

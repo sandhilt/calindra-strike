@@ -111,6 +111,7 @@ import { BLACK_FRIDAY_PITCH, BLACK_FRIDAY_TAG, DEFUSE_BANNER_MS, useRefusal, bee
 import { flagViews, flagMessage, flagStatus, flagAlerts, type FlagView, type FlagViewer } from './flags.ts';
 import { leadBanner } from './lead-banner.ts';
 import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
+import { isFallen } from './fallen.ts';
 import { roundClockSeconds } from './round-clock.ts';
 import { BombRenderer, type CarrierPose } from './render/bomb.ts';
 import { FlagsView } from './render/flags.ts';
@@ -358,6 +359,8 @@ export class ClientGame {
   private readonly localReload = new ReloadPlayback();
 
   private readonly remotes = new Map<number, Remote>();
+  /** The other players in the latest snapshot's `ps` rows, which hold only living players. Read for the fallen fade. */
+  private readonly aliveRemotes = new Set<number>();
   private flags: FlagView[] = [];
   private flagRenderer?: FlagsView;
   private flagBaseSpots: readonly { x: number; y: number; z: number }[] = [];
@@ -1082,7 +1085,8 @@ export class ClientGame {
     if (this.alive !== wasAlive || this.serverState.primary !== previousPrimary || this.serverState.gold !== previousGold) this.refreshBuy();
     if (!wasWatchingRound && this.deadWatchingRound()) this.enterRoundWatch();
 
-    const seen = new Set<number>();
+    const seen = this.aliveRemotes;
+    seen.clear();
     for (const p of m.ps) {
       const [id, x, y, z, yaw, pitch, flags, w, lean = 0] = p;
       if (id === this.myId) continue;
@@ -2579,7 +2583,7 @@ export class ClientGame {
     } else hud.setTimer('aquec.', 'esperando jogadores', false);
 
     const rows = this.ranked();
-    const leader = (r: ScoreRow, i: number): LeaderRow => ({ name: r.name, color: r.color, score: r.points ?? r.kills, rank: i + 1, me: r.me });
+    const leader = (r: ScoreRow, i: number): LeaderRow => ({ name: r.name, color: r.color, score: r.points ?? r.kills, rank: i + 1, me: r.me, fallen: r.fallen });
     const leaders = rows.slice(0, 3).map(leader);
     const myIdx = rows.findIndex((r) => r.me);
     const meRow = myIdx >= 0 ? leader(rows[myIdx], myIdx) : null;
@@ -2752,7 +2756,9 @@ export class ClientGame {
       const n = this.nameOf(id);
       const sc = this.scores.get(id) ?? { kills: 0, deaths: 0, ping: 0, streak: 0, hs: 0, points: 0 };
       const points = hasPlayerPoints(this.match.mode) ? sc.points : undefined;
-      rows.push({ id, name: n.name, color: n.color, team: n.team, bot: this.names.get(id)?.bot ?? false, kills: sc.kills, points, deaths: sc.deaths, hs: sc.hs, ping: sc.ping, me: id === this.myId });
+      const alive = id === this.myId ? this.alive : this.aliveRemotes.has(id);
+      const fallen = isFallen(this.match.mode, this.match.phase, this.elimination, alive);
+      rows.push({ id, name: n.name, color: n.color, team: n.team, bot: this.names.get(id)?.bot ?? false, kills: sc.kills, points, deaths: sc.deaths, hs: sc.hs, ping: sc.ping, me: id === this.myId, fallen });
     }
     rows.sort(compareScoreRows);
     return rows;

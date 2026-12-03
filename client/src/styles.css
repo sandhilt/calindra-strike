@@ -784,6 +784,15 @@ input:focus-visible {
   opacity: 0.4;
 }
 
+/* Out of the round in LMS or Gincana: the card fades and its name greys, so the living stand out. */
+.leader.fallen {
+  opacity: 0.4;
+}
+
+.leader.fallen .name {
+  color: var(--muted);
+}
+
 /* killfeed */
 .killfeed {
   position: absolute;
@@ -1622,6 +1631,15 @@ input:focus-visible {
 
 .scoreboard tr.me td:nth-child(2) {
   color: var(--lime);
+}
+
+/* Out of the round in LMS or Gincana: the row fades and its name greys. Placed after .me so a dead viewer greys too. */
+.scoreboard tr.fallen td {
+  opacity: 0.4;
+}
+
+.scoreboard tr.fallen td:nth-child(2) {
+  color: var(--muted);
 }
 
 .pdot {

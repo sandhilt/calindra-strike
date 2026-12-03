@@ -29,6 +29,8 @@ export interface LeaderRow {
   score: number;
   rank: number;
   me: boolean;
+  /** Out of the round in LMS or Gincana; the card fades. */
+  fallen?: boolean;
 }
 
 export interface ScoreRow {
@@ -43,6 +45,8 @@ export interface ScoreRow {
   me: boolean;
   team: number;
   bot: boolean;
+  /** Out of the round in LMS or Gincana (`isFallen`); the row fades. */
+  fallen?: boolean;
 }
 
 export interface Marker {
@@ -368,7 +372,7 @@ export class Hud {
     this.set('leaders', key, () => {
       const card = (r: LeaderRow | null, rank: number) => {
         if (!r) return h('div', { class: 'leader glass empty' }, [h('div', { class: 'rank', style: `background:${RANK_COLORS[rank - 1] ?? '#444'}`, text: String(rank) }), h('div', { class: 'who' }, [h('div', { class: 'name', text: '—' }), h('div', { class: 'k', text: `0 ${unit}` })])]);
-        return h('div', { class: `leader glass${r.me ? ' me' : ''}` }, [
+        return h('div', { class: `leader glass${r.me ? ' me' : ''}${r.fallen ? ' fallen' : ''}` }, [
           h('div', { class: 'rank', style: `background:${RANK_COLORS[r.rank - 1] ?? r.color}`, text: String(r.rank) }),
           h('div', { class: 'who' }, [h('div', { class: 'name', text: r.name }), h('div', { class: 'k', text: `${r.score} ${r.score === 1 ? unit.replace(/s$/, '') : unit}` })]),
         ]);
@@ -949,7 +953,7 @@ export class Hud {
       this.sbTitle.textContent = title;
       this.sbScore.textContent = teams ? 'kills' : unit;
       const line = (r: ScoreRow, i: number) =>
-        h('tr', { class: r.me ? 'me' : '' }, [
+        h('tr', { class: [r.me ? 'me' : '', r.fallen ? 'fallen' : ''].join(' ').trim() }, [
           h('td', { text: String(i + 1) }),
           h('td', {}, [h('span', { class: 'pdot', style: `background:${r.color}` }), r.name]),
           h('td', { text: String(r.points ?? r.kills) }),

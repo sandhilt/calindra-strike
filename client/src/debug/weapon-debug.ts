@@ -1,4 +1,4 @@
-import { SPRINT_SPEED_MULT, WEAPONS, reloadTotalTicks, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
+import { SPRINT_SPEED_MULT, WEAPONS, jams, reloadTotalTicks, weaponDef, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { type ScopeOverlay, scopeOverlay } from '../game/render/ads-view.ts';
 import type { WeaponSkin } from '../game/render/weapons3d.ts';
 
@@ -25,12 +25,13 @@ export function viewerRequest(search: string): ViewerRequest | null {
   if (!params.has('viewer')) return null;
 
   const reload = Number(params.get('reload')?.trim() || NaN);
+  const weapon = weaponByTag(params.get('weapon') ?? '') ?? DEFAULT_VIEWER_WEAPON;
   return {
-    weapon: weaponByTag(params.get('weapon') ?? '') ?? DEFAULT_VIEWER_WEAPON,
+    weapon,
     skin: params.get('skin') === 'carrapeta' ? 'carrapeta' : 'standard',
     aim: params.get('aim') === '1',
     reload: Number.isFinite(reload) ? Math.min(1, Math.max(0, reload)) : null,
-    jam: params.get('jam') === '1',
+    jam: params.get('jam') === '1' && jams(weaponDef(weapon)),
   };
 }
 

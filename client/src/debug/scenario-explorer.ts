@@ -1,14 +1,18 @@
 import * as THREE from 'three';
-import { CollisionWorld, DEG, NO_JAMS, PLAYER_COLORS, SPRAY_RAINBOW_CHANCE, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, TICK_MS, WEAPON, weaponDef, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
+import { CollisionWorld, DEG, PLAYER_COLORS, SPRAY_RAINBOW_CHANCE, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, TICK_MS, WEAPON, weaponDef, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
 import { actionBindingLabel, mouseBinding } from '../game/bindings.ts';
 import { NearbyLoops, ambientEmitters, type Emitter } from '../game/nearby-loops.ts';
 import { StationTracks } from '../game/station-tracks.ts';
 import { ReloadPlayback } from '../game/reload-playback.ts';
 import { Effects } from '../game/render/effects.ts';
+import { Avatar, type AvatarPose } from '../game/render/avatar.ts';
+import { CarrapetaView } from '../game/render/carrapeta.ts';
 import { ADS_BLEND_SECONDS } from '../game/render/ads-view.ts';
 import { stepBlend } from '../game/render/movement-pose.ts';
 import { RAINBOW_PAINT } from '../game/render/spray-look.ts';
+import { sinceRap } from '../game/render/jam-anim.ts';
+import { jamNotice } from '../game/jam-notice.ts';
 import { groundAt, TOUR_EYE_HEIGHT, tourPoints } from '../benchmark/tours.ts';
 import { QUALITY, QUALITY_OPTIONS, renderPixelRatio, type Quality } from '../game/render/quality.ts';
 import type { ViewModel } from '../game/render/viewmodel.ts';
@@ -17,6 +21,8 @@ import type { Settings } from '../settings.ts';
 import { buttonRow, checkRow, choiceRow, group, rangeRow } from '../ui/controls.ts';
 import { h } from '../ui/dom.ts';
 import { lookBy, stepFly, type FlyInput, type FlyPose } from './fly-camera.ts';
+import { forceJam, jamCue, jamPull, jamRules, jamStateOf, type JamCue, type JamMode } from './scenario-jam.ts';
+import { AURA_CHOICES, auraLook, edgeLook, standInSpot, type AuraMode, type EdgeLook } from './scenario-aura.ts';
 import { castSpray, chooseRainbow, sprayReady, sprayRequested, standingPose, type RainbowMode } from './scenario-spray.ts';
 import { lookDirection, shotPaths, spawnWalker, ticksDue, walkButtons, weaponRequest } from './scenario-walk.ts';
 
@@ -33,7 +39,15 @@ const RAINBOW_CHOICES: readonly { v: RainbowMode; label: string }[] = [
   { v: 'always', label: 'sempre arco-íris' },
   { v: 'never', label: 'nunca arco-íris' },
 ];
+const JAM_CHOICES: readonly { v: JamMode; label: string }[] = [
+  { v: 'random', label: 'aleatório (match)' },
+  { v: 'never', label: 'nunca' },
+  { v: 'always', label: 'sempre' },
+];
 type Mode = 'fly' | 'walk';
+/** The stand-in holder never reads its id; the view only needs a held state to wear the aura. */
+const STAND_IN_STATE: CarrapetaSnapshot = { kind: 'held', holder: 0, sinceMs: 0, frenzyUntilMs: 0 };
+const STAND_IN_POSE: AvatarPose = { speed: 0, stance: STANCE.STAND, sprinting: false, sliding: false, lean: 0, dropping: false, onGround: true, pitch: 0, protect: false, reloading: false };
 const stationTracks = new StationTracks<AudioBuffer>((src) => fetch(src));
 
 export function createScenarioExplorer(
@@ -75,8 +89,20 @@ export function createScenarioExplorer(
   let rainbowMode: RainbowMode = 'random';
   /** When the last spray landed, for the match's repeat guard. A miss does not start it, as in the match. */
   let lastSprayMs: number | null = null;
+  let jamMode: JamMode = 'random';
+  /** The amber line over the view while the walker's gun is jammed: the overlay the weapon viewer puts on the stage. */
+  const jamLine = h('div', { class: 'jam-notice glass', role: 'status', hidden: true });
+  /** The aura row: a stand-in holder in view and the first-person screen-edge glow. Built on first use, so the calm explorer costs nothing. */
+  let aura: AuraMode = 'none';
+  let standIn: Avatar | undefined;
+  let auraView: CarrapetaView | undefined;
+  let auraElapsed = 0;
+  const auraEdge = h('div', { class: 'carrapeta-aura hidden', 'aria-hidden': 'true' });
+  const jamNote = h('small', { class: 'hint', text: '' });
+  let shownJam: string | null = null;
 
   function resetPose() {
+    jamNote.textContent = '';
     const point = tourPoints(map)[0] ?? { x: 0, z: 0 };
     const ground = groundAt(collision, point);
     pose = {
@@ -84,6 +110,41 @@ export function createScenarioExplorer(
       yaw: 0, pitch: 0,
     };
     if (mode === 'walk') spawnPlayer();
+    placeStandIn();
+  }
+
+  /** Puts the stand-in holder ahead of the view on the ground. Called when the view jumps: reset, map change, aura on. */
+  function placeStandIn() {
+    if (!standIn || aura === 'none') return;
+    const spot = standInSpot(pose);
+    const ground = groundAt(collision, spot);
+    standIn.root.position.set(spot.x, Number.isFinite(ground) ? ground : 0, spot.z);
+    standIn.root.rotation.y = spot.yaw;
+  }
+
+  /** The aura row. The stand-in is built on first use and kept in the scene only while the aura is on. */
+  function setAura(next: AuraMode) {
+    aura = next;
+    if (next === 'none') {
+      standIn?.root.removeFromParent();
+      auraView?.dispose();
+      auraView = undefined;
+    } else {
+      if (!standIn) {
+        standIn = new Avatar('portador', PLAYER_COLORS[(settings.color + 1) % PLAYER_COLORS.length]);
+        standIn.update(0, STAND_IN_POSE);
+      }
+      scene.add(standIn.root);
+      placeStandIn();
+    }
+    syncEdge();
+  }
+
+  /** The screen-edge glow, as the first-person view shows it. Its classes change only here, on the aura or the tier. */
+  function syncEdge() {
+    const look: EdgeLook = edgeLook(aura, QUALITY[quality]);
+    auraEdge.classList.toggle('hidden', look === 'off');
+    auraEdge.classList.toggle('frenzy', look === 'frenzy');
   }
 
   /** Drops the walker where the camera stands, so switching modes keeps the place. */
@@ -100,6 +161,8 @@ export function createScenarioExplorer(
     pendingWeapon = 0;
     reload.end();
     if (mode === 'walk') spawnPlayer();
+    jamNote.textContent = '';
+    showJamNotice();
   }
 
   /** Runs the walker through the game's own movement, one command per simulation tick. */
@@ -109,13 +172,20 @@ export function createScenarioExplorer(
     // The cab clock advances one tick per simulated command and ends on the frame's clock, the one the cab is drawn with.
     collision.liftTick = Math.round(now / TICK_MS) - due.ticks;
     const buttons = walkButtons(pressed, settings.bindings);
+    const rules = jamRules(jamMode);
     for (let i = 0; i < due.ticks; i++) {
       collision.liftTick += 1;
       const cmd: Cmd = { seq: player.tick, buttons, yaw: pose.yaw, pitch: pose.pitch, weapon: pendingWeapon, interp: 0 };
       pendingWeapon = 0;
-      const shot = applyCmd(collision, player, cmd, WALK_SEED, NO_JAMS);
+      // Read before the forced jam of sempre, so the jam shows up as a change of this command.
+      const before = jamStateOf(player);
+      jamPull(jamMode, player, cmd);
+      const shot = applyCmd(collision, player, cmd, WALK_SEED, rules);
+      const cue = jamCue(before, player);
+      if (cue) playJam(cue);
       if (shot) fire(shot);
     }
+    showJamNotice();
     weapon = player.weapon;
     syncReload(player);
     // The camera sits at the eye the shots leave from, so a lean moves the view with the shot.
@@ -123,7 +193,40 @@ export function createScenarioExplorer(
     pose = { ...pose, x: eye.x, y: eye.y, z: eye.z };
   }
 
+  /** The jam sounds as the local player hears them in a match: plain, not positional. */
+  function playJam(cue: JamCue) {
+    const s = audio();
+    if (cue === 'jam') s.jam();
+    else if (cue === 'jamClear') s.jamClear();
+    else s.jamRap();
+  }
+
+  /** The debug button: jams the walker's gun in hand now. Only andar has a walker to jam. */
+  function jamNow() {
+    if (mode !== 'walk') {
+      jamNote.textContent = 'só em andar';
+      return;
+    }
+    const refusal = forceJam(player);
+    jamNote.textContent = refusal ?? '';
+    if (refusal === null) {
+      audio().jam();
+      showJamNotice();
+    }
+  }
+
+  /** The amber line while the walker's gun is jammed, as in a match. Set only on a change, so it costs nothing per frame. */
+  function showJamNotice() {
+    // The line shows for any jammed gun: the rule only decides whether trigger pulls roll jams.
+    const text = mode === 'walk' ? jamNotice(settings.bindings, { weaponJam: true, alive: true, raps: player.jam[player.weapon] }) : null;
+    if (text === shownJam) return;
+    shownJam = text;
+    jamLine.hidden = text === null;
+    jamLine.textContent = text ?? '';
+  }
+
   function selectWeapon(id: WeaponId) {
+    jamNote.textContent = '';
     weapon = id;
     if (mode === 'walk') giveWeapon(player, id);
   }
@@ -207,6 +310,8 @@ export function createScenarioExplorer(
       reloadShells: reload.shells,
       deployFrac: p.deploy > 0 ? 1 - p.deploy / def.deployTicks : -1,
       rounds: { mag: p.mag[p.weapon], capacity: magCapacity(def, p.halvedAmmo) },
+      jammed: p.jam[p.weapon] > 0,
+      jamRap: sinceRap(p.tick, p.jamRapAt),
       aim: aimT,
       lean: p.lean,
       hidden: false,
@@ -309,6 +414,7 @@ export function createScenarioExplorer(
   function selectQuality(next: Quality) {
     if (next === quality) return;
     quality = next;
+    syncEdge();
     applyShadowQuality(world.sun, QUALITY[quality]);
     world.setQuality(QUALITY[quality]);
     resize();
@@ -362,11 +468,27 @@ export function createScenarioExplorer(
     positive === negative ? 0 : positive ? 1 : -1;
   const either = (left: string, right: string) => pressed.has(left) || pressed.has(right);
   const sprayKey = actionBindingLabel(settings.bindings, 'spray');
+  const gunToggle = checkRow('mostrar arma', 'arma em primeira pessoa', () => showGun, (v) => {
+    showGun = v;
+    resetStats();
+  }, nothing);
   const controls = group(
     'cenário',
     choiceRow('mapa', maps.map((v) => ({ v, label: v.name })), () => map, selectMap, nothing),
     choiceRow<Mode>('movimento', [{ v: 'fly', label: 'voar' }, { v: 'walk', label: 'andar' }], () => mode, setMode, nothing),
-    choiceRow('arma', WEAPONS.map((w) => ({ v: w.id, label: w.name })), () => weapon, selectWeapon, nothing),
+    choiceRow('arma', WEAPONS.map((w) => ({ v: w.id, label: w.name })), () => weapon, (id) => {
+      // Picking a gun shows it, as the checkbox would, so the choice is seen at once.
+      showGun = true;
+      const box = gunToggle.querySelector('input');
+      if (box) box.checked = true;
+      resetStats();
+      selectWeapon(id);
+    }, nothing),
+    choiceRow<JamMode>('defeitos', JAM_CHOICES, () => jamMode, (v) => {
+      jamMode = v;
+    }, nothing, 'só em andar: aleatório segue a chance da partida, sempre trava cada puxada'),
+    buttonRow(h('button', { class: 'btn', type: 'button', text: 'travar a arma agora', onclick: jamNow })),
+    jamNote,
     choiceRow('gráficos', QUALITY_OPTIONS, () => quality, selectQuality, nothing),
     checkRow('sons do cenário', 'ambientes, fontes e a música das caixas', () => soundsOn, setSounds, nothing),
     rangeRow('campo de visão', { min: 40, max: 110, step: 1 }, () => camera.fov, (v) => {
@@ -374,15 +496,13 @@ export function createScenarioExplorer(
       camera.updateProjectionMatrix();
     }, (v) => `${v}°`, nothing),
     buttonRow(h('button', { class: 'btn', type: 'button', text: 'voltar ao início', onclick: resetPose })),
-    checkRow('mostrar arma', 'arma em primeira pessoa', () => showGun, (v) => {
-      showGun = v;
-      resetStats();
-    }, nothing),
+    gunToggle,
+    choiceRow<AuraMode>('aura', AURA_CHOICES, () => aura, setAura, nothing, 'um portador de Carrapeta à frente, com a aura da partida; Batata Quente põe o vermelho'),
     choiceRow<RainbowMode>('spray', RAINBOW_CHOICES, () => rainbowMode, (v) => {
       rainbowMode = v;
     }, nothing, 'cor do spray colocado com a tecla de spray'),
     buttonRow(h('button', { class: 'btn', type: 'button', text: 'limpar sprays', onclick: () => effects?.clearSprays() })),
-    h('small', { class: 'hint', text: `Clique no cenário para entrar. Voar: WASD move, Espaço sobe, Ctrl desce e Shift acelera. Andar: WASD anda, Espaço pula, Ctrl agacha, Shift corre, clique esquerdo atira e R recarrega. ${sprayKey} pinta a parede à frente, nos dois modos. Esc volta ao painel.` }),
+    h('small', { class: 'hint', text: `Clique no cenário para entrar. Voar: WASD move, Espaço sobe, Ctrl desce e Shift acelera. Andar: WASD anda, Espaço pula, Ctrl agacha, Shift corre, clique esquerdo atira (numa arma travada, bate nela) e R recarrega. ${sprayKey} pinta a parede à frente, nos dois modos. Esc volta ao painel.` }),
   );
 
   orientSun();
@@ -390,6 +510,7 @@ export function createScenarioExplorer(
   resize();
   return {
     controls,
+    overlays: [jamLine, auraEdge],
     resize,
     update(now: number, dt: number) {
       if (mode === 'walk') stepWalk(now, dt);
@@ -412,7 +533,13 @@ export function createScenarioExplorer(
       }
       loops?.update(dt, camera.position);
       effects?.update(dt, (x, y, z) => Math.max(0, collision.groundBelow(x, y, z, 0)));
-      if (!gunShown()) return;
+      auraElapsed += dt;
+      const look = auraLook(aura);
+      if (look.wearing && standIn) {
+        auraView ??= new CarrapetaView(scene);
+        auraView.update(STAND_IN_STATE, standIn.root, auraElapsed, QUALITY[quality], look.frenzy);
+      }
+      if (!gunShown() && gunWeapon === undefined) return;
       const gun = getGun();
       gun.setQuality(quality);
       if (gunWeapon !== weapon) {
@@ -432,6 +559,13 @@ export function createScenarioExplorer(
     },
     dispose() {
       listeners.abort();
+      jamLine.remove();
+      auraEdge.remove();
+      auraView?.dispose();
+      auraView = undefined;
+      standIn?.root.removeFromParent();
+      standIn?.dispose();
+      standIn = undefined;
       if (locked()) document.exitPointerLock();
       onLock(false);
       loops?.dispose();

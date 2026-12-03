@@ -34,6 +34,9 @@ const mats = {
   shieldGlass: new THREE.MeshStandardMaterial({ color: '#8fb8c4', roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.6 }),
 };
 
+/** The lit dot of a red dot optic. It sits inside its window on purpose, clear of the frame, so the connectivity test skips it. */
+export const RED_DOT_MATERIAL: THREE.Material = mats.dot;
+
 /** `carrapeta` is the gilded finish; `toy` is everyone else in a Carrapeta Dourada match, whose only change is the toy hammer. */
 export type WeaponSkin = 'standard' | 'carrapeta' | 'toy';
 
@@ -157,6 +160,27 @@ function bx(g: THREE.Group, w: number, h: number, d: number, m: THREE.Material, 
   mesh.rotation.set(rx, ry, rz);
   g.add(mesh);
   return mesh;
+}
+
+/** The top face of a model box, whose y is its centre. */
+function topOf([, height, , y]: BoxShape): number {
+  return y + height / 2;
+}
+
+/**
+ * A post that stands on the top of `body` and rises to `top`. Sights, scope mounts and carry-handle legs use it, so none hangs
+ * in the air. The part below the body's top face is inside the body, so it does not show.
+ */
+function post(g: THREE.Group, body: BoxShape, x: number, z: number, width: number, depth: number, top: number, material: THREE.Material): void {
+  const base = topOf(body);
+  bx(g, width, top - base, depth, material, x, (base + top) / 2, z);
+}
+
+/** The body whose top a part at `z` stands on: the first one whose length covers that point. */
+function bodyUnder(bodies: readonly BoxShape[], z: number): BoxShape {
+  const body = bodies.find(([, , depth, , bodyZ]) => Math.abs(z - bodyZ) <= depth / 2);
+  if (!body) throw new RangeError(`No body under z ${z}`);
+  return body;
 }
 
 function cyl(g: THREE.Group, r: number, len: number, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
@@ -315,6 +339,9 @@ type BoxShape = GeometryByFamily['rifle']['receiver'];
 type CylinderShape = GeometryByFamily['pistol']['barrel'];
 type MagazineShape = GeometryByFamily['pistol']['magazine'];
 type StockShape = GeometryByFamily['rifle']['stock'];
+type CarryOptic = Extract<GeometryByFamily['rifle']['optic'], { kind: 'carry' }>;
+/** Width and height of the lime rails on a sniper's barrel (model units). */
+const RAIL_UNITS = 0.35;
 
 function stock(g: THREE.Group, { shape, finish, pitch }: StockShape): void {
   modelBox(g, shape, mats[finish], pitch);
@@ -339,7 +366,8 @@ const DEFAULT_SUPPORT_GRIP = [-0.4, -1.4, -16] as const;
 function buildSpecial(g: THREE.Group, rig: ReloadRig, skin: WeaponSkin): void {
   const finish = LAUNCHER_SKINS[skin];
   // Frame: a lower frame with the grip, and a thin top strap, with the sides between them open so the drum's rear face shows from behind.
-  bx(g, 3.4, 3.2, 9, mats.gun, 0, -2, 0.5);
+  // The frame runs back to the rear cap, and the housing above it reaches from inside the frame to the strap's underside.
+  bx(g, 3.4, 3.2, 12.9, mats.gun, 0, -2, 2.45);
   bx(g, 3.6, 0.6, 9.2, finish.darkTrim, 0, -3.7, 0.5);
   bx(g, 2.8, 1.6, 9.5, mats.gun, 0, 5.6, 0.2);
   bx(g, 3.1, 0.5, 9.7, finish.trim, 0, 6.55, 0.2);
@@ -347,7 +375,7 @@ function buildSpecial(g: THREE.Group, rig: ReloadRig, skin: WeaponSkin): void {
   bx(g, 3.1, 1, 3.4, finish.trim, 0, -7.4, 4.4, -0.28);
   bx(g, 0.8, 1.6, 3.2, mats.gun2, 0, -4.6, -1.4);
   bx(g, 0.7, 1.6, 0.7, finish.trim, 0, 7.2, 4.6, -0.45);
-  bx(g, 3.2, 2.4, 1.8, mats.gun2, 0, 2.4, 5.2);
+  bx(g, 3.2, 6, 1.8, mats.gun2, 0, 2, 5.2);
   bx(g, 3.5, 3.5, 1.8, finish.furniture, 0, -1.6, 9.8);
   if (finish.emblem) {
     for (const side of [-1, 1]) emblem(g, side * 1.75, -2, 0.5, side);
@@ -470,7 +498,8 @@ function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily
   rig.handTarget.set(0, -3.4, -7);
 }
 
-function scope(g: THREE.Group, shape: CylinderShape): void {
+/** A scope on its mount, which stands on the receiver and reaches up into the tube. */
+function scope(g: THREE.Group, shape: CylinderShape, receiver: BoxShape): void {
   const [radius, length, y, z] = shape;
   const front = z - length / 2;
   const rear = z + length / 2;
@@ -479,18 +508,19 @@ function scope(g: THREE.Group, shape: CylinderShape): void {
   cyl(g, radius + 0.2, 2, mats.gun2, 0, y, rear);
   cyl(g, radius + 0.1, 0.3, mats.lens, 0, y, front - 1.1);
   cyl(g, radius - 0.1, 0.3, mats.lens, 0, y, rear + 1.1);
-  bx(g, 1.2, 2.2, 1.6, mats.gun, 0, y - 1.7, z);
+  post(g, receiver, 0, z, 1.2, 1.6, y - 0.6, mats.gun);
 }
 
 function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sniper']): void {
   modelBox(g, geometry.receiver, mats.gun);
   modelBox(g, geometry.barrel, mats.steel);
-  const [, , length, barrelY, barrelZ] = geometry.barrel;
+  const [barrelWidth, , length, barrelY, barrelZ] = geometry.barrel;
   bx(g, 2.6, 2.2, 4.4, mats.gun, 0, barrelY, barrelZ - length / 2 - 1.5);
-  bx(g, 0.35, 0.35, length - 4, mats.lime, 0.85, barrelY + 0.9, barrelZ + 1);
-  bx(g, 0.35, 0.35, length - 4, mats.lime, -0.85, barrelY + 0.9, barrelZ + 1);
+  // The lime rails lie along the top of the barrel and straddle its two edges, whatever the barrel's width.
+  const railY = topOf(geometry.barrel) + RAIL_UNITS / 2;
+  for (const side of [-1, 1]) bx(g, RAIL_UNITS, RAIL_UNITS, length - 4, mats.lime, side * barrelWidth / 2, railY, barrelZ + 1);
   if (geometry.handguard) modelBox(g, geometry.handguard, mats.poly);
-  scope(g, geometry.optic);
+  scope(g, geometry.optic, geometry.receiver);
   stock(g, geometry.stock);
   const [, , stockLength, stockY, stockZ] = geometry.stock.shape;
   if (geometry.stock.kind === 'fixed') bx(g, 3.1, 1.2, stockLength - 4, mats.lime, 0, stockY + 1, stockZ);
@@ -580,6 +610,15 @@ function buildMelee(g: THREE.Group, skin: WeaponSkin): void {
   }
 }
 
+/** A carry handle: a bridge over the gun on two legs. Each leg stands on the body under it, the receiver or the handguard. */
+function carryHandle(g: THREE.Group, { span, z }: CarryOptic, bodies: readonly BoxShape[], sightTop: number): void {
+  bx(g, 1, 0.65, span, mats.gun, 0, sightTop - 0.325, z);
+  for (const end of [-1, 1]) {
+    const legZ = z + end * (span - 1.25) / 2;
+    post(g, bodyUnder(bodies, legZ), 0, legZ, 1.15, 1.25, sightTop - 0.35, mats.gun);
+  }
+}
+
 function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['rifle']): void {
   modelBox(g, geometry.receiver, mats.gun);
   modelBox(g, geometry.handguard, mats[geometry.furniture]);
@@ -607,13 +646,9 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
   if (geometry.stock.kind === 'fixed') bx(g, stockWidth + 0.1, 0.6, stockLength - 2, mats.lime, 0, stockY + 1.5, stockZ);
   const { optic } = geometry;
   if (optic === 'dot') redDotSight(g, rig.sightTop);
-  else if (optic === 'iron') bx(g, 0.5, 1.2, 0.5, mats.gun, 0, rig.sightTop - 0.6, guardZ);
-  else if (optic.kind === 'scope') scope(g, optic.shape);
-  else {
-    const { span, z } = optic;
-    bx(g, 1, 0.65, span, mats.gun, 0, rig.sightTop - 0.325, z);
-    for (const end of [-1, 1]) bx(g, 1.15, 2.1, 1.25, mats.gun, 0, rig.sightTop - 1.4, z + end * (span - 1.25) / 2);
-  }
+  else if (optic === 'iron') post(g, geometry.handguard, 0, guardZ, 0.5, 0.5, rig.sightTop, mats.gun);
+  else if (optic.kind === 'scope') scope(g, optic.shape, geometry.receiver);
+  else carryHandle(g, optic, [geometry.receiver, geometry.handguard], rig.sightTop);
   const rifleHandle = part(g, 0, 0, 0);
   bx(rifleHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
   rig.bolt = rifleHandle;

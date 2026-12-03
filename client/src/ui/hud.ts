@@ -8,7 +8,7 @@ import { dropEventBanner, emptyEventSlot, finishEventBanner, offerEventBanner, t
 import type { LeadBanner } from '../game/lead-banner.ts';
 import type { RoundBanner } from '../game/round-banner.ts';
 import type { LunchRow } from '../game/lunch.ts';
-import { drawLaptop } from '../game/laptop/draw.ts';
+import { paintLaptopOverlay, type LaptopOverlayScene } from '../game/laptop/overlay.ts';
 import type { BombActivity } from '../game/spectate/activity.ts';
 import { CAMERA_MODE_LABEL, type CameraMode } from '../game/spectate/camera.ts';
 import type { SpectatorAction } from '../game/spectate/controls.ts';
@@ -454,22 +454,9 @@ export class Hud {
   }
 
   /** Full-size laptop shown to the player who is defusing, redrawn every frame. */
-  setDefuse(scene: { variant: number; progress: number; timeMs: number } | null): void {
+  setDefuse(scene: LaptopOverlayScene | null): void {
     this.set('defuse', String(scene !== null), () => this.defuseCanvas.classList.toggle('hidden', scene === null));
-    if (!scene) return;
-    const width = this.defuseCanvas.clientWidth;
-    const height = this.defuseCanvas.clientHeight;
-    const ctx = this.defuseCanvas.getContext('2d');
-    if (!ctx || width === 0 || height === 0) return;
-    const ratio = window.devicePixelRatio || 1;
-    const backingWidth = Math.round(width * ratio);
-    const backingHeight = Math.round(height * ratio);
-    if (this.defuseCanvas.width !== backingWidth || this.defuseCanvas.height !== backingHeight) {
-      this.defuseCanvas.width = backingWidth;
-      this.defuseCanvas.height = backingHeight;
-    }
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawLaptop(ctx, width, height, scene.variant, scene.progress, scene.timeMs);
+    if (scene) paintLaptopOverlay(this.defuseCanvas, scene);
   }
 
   setTeamBadge(team: number): void {

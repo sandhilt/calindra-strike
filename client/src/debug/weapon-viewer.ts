@@ -234,9 +234,9 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     if (checkbox) checkbox.checked = perf.visible;
   }, { signal: listeners.signal });
 
-  let mode: DebugView = request?.weather ? 'scenario' : 'weapon';
+  let mode: DebugView = request?.weather || request?.gameMode ? 'scenario' : 'weapon';
   let scenario: ReturnType<typeof createScenarioExplorer> | undefined;
-  // `weather=` on the URL opens the explorer on the Forja in that climate, so a harness can look at it.
+  // `weather=` on the URL opens the explorer on the Forja in that climate, and `mode=` on a game mode's objective, so a harness can look at them.
   const scenarioStart = scenarioStartOf(request);
   const weaponControls = h('div', {}, [
     weaponHost, reloadHost, jamHost, placementHost, copied, readout, group('controles da partida', controlsList(settings.bindings)),
@@ -313,7 +313,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   let last: number | undefined;
   let frame = 0;
   let reportReady = request !== undefined;
-  if (request?.weather) {
+  if (request?.weather || request?.gameMode) {
     weaponControls.hidden = true;
     scenarioHost.hidden = false;
     enterScenario();
@@ -326,6 +326,10 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     if (scenario) {
       scenario.update(now, dt);
       perf.render(scenario.draw, now, frameMs);
+      if (reportReady) {
+        document.title = 'viewer:ready';
+        reportReady = false;
+      }
       return;
     }
     const def = weaponDef(weapon);

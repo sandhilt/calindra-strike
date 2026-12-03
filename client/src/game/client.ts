@@ -1382,7 +1382,7 @@ export class ClientGame {
     // Batata Quente: the holder's aura gains its red layer, on every player's screen (remote holders included).
     const frenzy = state !== null && state.frenzyUntilMs > this.serverNow();
     this.hud.setCarrapetaAura(tier.carrapetaAura && firstPerson, frenzy);
-    // The top and the body haze draw on every tier; only the beam and the floor ring follow carrapetaAura.
+    // The top and the flame aura draw on every tier; only the beam and the floor ring follow carrapetaAura.
     if (state && state.kind !== 'none') this.carrapetaView ??= new CarrapetaView(this.scene);
     this.carrapetaView?.update(state, this.remotes.get(holder)?.avatar.root, this.elapsed, tier, frenzy);
   }

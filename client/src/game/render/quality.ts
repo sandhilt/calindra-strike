@@ -49,11 +49,11 @@ export interface QualityProfile {
   lightRt: boolean;
   /**
    * Carrapeta holder's floor ring and the dropped beam of light, on for high and low. The dropped spinning top and the
-   * holder's body haze are not gated here: every tier draws them (`CarrapetaView`), the haze as one shell mesh.
+   * holder's flame aura are not gated here: every tier draws them (`CarrapetaView`), the flame as one shared mesh.
    */
   carrapetaAura: boolean;
   /**
-   * Whether the holder's body haze breathes. On for high and low; off for performance, where it holds one opacity, so
+   * Whether the holder's flame aura flickers. On for high and low; off for performance, where it holds one shape, so
    * the only per-frame work there is nothing.
    */
   carrapetaGlowPulse: boolean;

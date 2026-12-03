@@ -153,8 +153,8 @@ test('the top paints its meridians as vertex colours, one per vertex', () => {
   view.dispose();
 });
 
-function shellsOn(holder: THREE.Object3D): THREE.Mesh[] {
-  return holder.children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh && child.geometry.type === 'CylinderGeometry');
+function flamesOn(holder: THREE.Object3D): THREE.Mesh[] {
+  return holder.children.filter((child): child is THREE.Mesh => child instanceof THREE.Mesh && child.geometry.type === 'BufferGeometry');
 }
 
 function ringsOn(holder: THREE.Object3D): THREE.Mesh[] {
@@ -166,32 +166,32 @@ function colourOf(child: THREE.Object3D): string {
   return (child.material as THREE.MeshBasicMaterial).color.getHexString();
 }
 
-test('the body haze shows on every tier, and the floor ring and beam only where the tier has the aura', () => {
+test('the body flame shows on every tier, and the floor ring and beam only where the tier has the aura', () => {
   const scene = new THREE.Scene();
   const view = new CarrapetaView(scene);
   const holder = new THREE.Group();
 
   view.update(held, holder, 1, PERFORMANCE, false);
-  assert.equal(shellsOn(holder).length, 1, 'performance wears the gold haze');
+  assert.equal(flamesOn(holder).length, 1, 'performance wears the gold flame');
   assert.equal(ringsOn(holder).length, 0, 'performance has no floor ring');
   assert.equal(scene.children.length, 1, 'and no beam: the top alone is in the scene');
 
   view.update(held, holder, 1, HIGH, false);
-  assert.equal(shellsOn(holder).length, 1);
+  assert.equal(flamesOn(holder).length, 1);
   assert.equal(ringsOn(holder).length, 1);
 
   view.update(dropped, holder, 1, HIGH, false);
-  assert.equal(holder.children.length, 0, 'a dropped Carrapeta takes the haze and the ring off the holder');
+  assert.equal(holder.children.length, 0, 'a dropped Carrapeta takes the flame and the ring off the holder');
   view.update(held, holder, 1, HIGH, false);
   view.update(held, holder, 1, PERFORMANCE, false);
   assert.equal(ringsOn(holder).length, 0, 'leaving a tier with the aura takes the floor ring off');
-  assert.equal(shellsOn(holder).length, 1, 'the haze stays on every tier');
+  assert.equal(flamesOn(holder).length, 1, 'the flame stays on every tier');
   view.dispose();
-  assert.equal(holder.children.length, 0, 'dispose takes the haze off the holder');
+  assert.equal(holder.children.length, 0, 'dispose takes the flame off the holder');
   assert.equal(scene.children.length, 0);
 });
 
-test('Batata Quente adds a red haze and a red floor ring, and calm shows gold only', () => {
+test('Batata Quente adds a red flame and a red floor ring, and calm shows gold only', () => {
   const scene = new THREE.Scene();
   const view = new CarrapetaView(scene);
   const holder = new THREE.Group();
@@ -201,7 +201,7 @@ test('Batata Quente adds a red haze and a red floor ring, and calm shows gold on
 
   view.update(held, holder, 1, HIGH, true);
   assert.deepEqual(holder.children.map(colourOf).sort(), ['ff3b2f', 'ff3b2f', 'ffd54f', 'ffd54f']);
-  assert.equal(shellsOn(holder).length, 2, 'gold and red haze');
+  assert.equal(flamesOn(holder).length, 2, 'gold and red flame');
   assert.equal(ringsOn(holder).length, 2, 'gold and red floor ring');
 
   view.update(held, holder, 1, HIGH, false);
@@ -209,11 +209,11 @@ test('Batata Quente adds a red haze and a red floor ring, and calm shows gold on
   view.dispose();
 });
 
-test('performance holds the haze still during Batata Quente, and high breathes it', () => {
+test('performance holds the flame still during Batata Quente, and high flickers it', () => {
   const scene = new THREE.Scene();
   const view = new CarrapetaView(scene);
   const holder = new THREE.Group();
-  const gold = () => (shellsOn(holder)[0].material as THREE.MeshBasicMaterial).opacity;
+  const gold = () => (flamesOn(holder)[0].material as THREE.MeshBasicMaterial).opacity;
 
   view.update(held, holder, 1.3, PERFORMANCE, true);
   const steady = gold();
@@ -223,24 +223,24 @@ test('performance holds the haze still during Batata Quente, and high breathes i
   view.update(held, holder, 1.3, HIGH, false);
   const early = gold();
   view.update(held, holder, 2.9, HIGH, false);
-  assert.notEqual(gold(), early, 'high pulses the haze');
+  assert.notEqual(gold(), early, 'high pulses the flame');
   view.dispose();
 });
 
-test('the haze follows the holder: it moves to a new holder and leaves one who no longer holds it', () => {
+test('the flame follows the holder: it moves to a new holder and leaves one who no longer holds it', () => {
   const scene = new THREE.Scene();
   const view = new CarrapetaView(scene);
   const first = new THREE.Group();
   const second = new THREE.Group();
 
   view.update(held, first, 1, PERFORMANCE, false);
-  assert.equal(shellsOn(first).length, 1);
+  assert.equal(flamesOn(first).length, 1);
 
   view.update(held, second, 1, PERFORMANCE, false);
-  assert.equal(shellsOn(first).length, 0, 'the old holder loses it');
-  assert.equal(shellsOn(second).length, 1, 'the new holder wears it');
+  assert.equal(flamesOn(first).length, 0, 'the old holder loses it');
+  assert.equal(flamesOn(second).length, 1, 'the new holder wears it');
 
   view.update(none, second, 1, PERFORMANCE, false);
-  assert.equal(shellsOn(second).length, 0, 'no holder left, no haze');
+  assert.equal(flamesOn(second).length, 0, 'no holder left, no flame');
   view.dispose();
 });

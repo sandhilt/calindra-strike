@@ -1,8 +1,8 @@
-import { flagVoice } from './sound-packs/classic.ts';
+import { firstBloodVoice, flagVoice } from './sound-packs/classic.ts';
 import { SPRAY_EMPTY_BURSTS, WEAPON, type CookVoice, type ReloadCue, type StationId, type WeaponId } from '@calindra-strike/shared';
 
 import { playReloadCue } from './reload-sounds.ts';
-import { announceStreak, browserSpeaker } from './sound-packs/announcer.ts';
+import { announceFirstBlood, announceStreak, browserSpeaker } from './sound-packs/announcer.ts';
 import { DEFAULT_SOUND_PACK, findSoundPack } from './sound-packs/index.ts';
 import type { Speak } from './speech.ts';
 import type { Pos, SoundKit, Sounds, StreakSound } from './sound-packs/types.ts';
@@ -409,6 +409,12 @@ export class Sfx {
   kill(streak: number, sound: StreakSound): void {
     this.killSound(streak, sound);
     if (this.announcer) announceStreak(sound, this.announcer, Math.min(1, this.master.gain.value / MASTER_GAIN_PER_VOLUME));
+  }
+
+  /** The round's first kill: the fanfare replaces the single-kill stinger, and the voice follows the announcer setting. */
+  firstBlood(): void {
+    (this.overrides.firstBlood ?? firstBloodVoice(this.kit))();
+    if (this.announcer) announceFirstBlood(this.announcer, Math.min(1, this.master.gain.value / MASTER_GAIN_PER_VOLUME));
   }
 
   private killSound(streak: number, sound: StreakSound): void {

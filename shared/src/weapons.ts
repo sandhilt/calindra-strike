@@ -94,17 +94,6 @@ export type ReloadTiming =
 
 export type ShellReloadTiming = Extract<ReloadTiming, { kind: 'shells' }>;
 
-export const RELOAD_TIMING: Readonly<Record<WeaponId, ReloadTiming | null>> = {
-  [WEAPON.HAMMER]: null,
-  [WEAPON.PISTOL]: { kind: 'magazine', outTicks: 42, inTicks: 52, boltTicks: 36 },
-  [WEAPON.RIFLE]: { kind: 'magazine', outTicks: 55, inTicks: 55, boltTicks: 40 },
-  [WEAPON.SMG]: { kind: 'magazine', outTicks: 45, inTicks: 45, boltTicks: 35 },
-  [WEAPON.SHOTGUN]: { kind: 'shells', startTicks: 20, shellTicks: 20, pumpTicks: 20 },
-  [WEAPON.SNIPER]: { kind: 'magazine', outTicks: 50, inTicks: 55, boltTicks: 45 },
-  [WEAPON.MGL]: { kind: 'magazine', outTicks: 40, inTicks: 80, boltTicks: 35 },
-  [WEAPON.LMG]: { kind: 'magazine', outTicks: 100, inTicks: 110, boltTicks: 70 },
-};
-
 /** Total ticks of a reload that loads `shells` rounds (ignored by magazine weapons). */
 export function reloadTotalTicks(t: ReloadTiming, shells: number): number {
   return t.kind === 'magazine' ? t.outTicks + t.inTicks + t.boltTicks : t.startTicks + shells * t.shellTicks + t.pumpTicks;
@@ -168,16 +157,17 @@ export function reloadCues(timing: ReloadTiming, shells: number): ReloadCueAt[] 
   return cues;
 }
 
-type WeaponSpec = Omit<WeaponDef, 'reloadTicks' | 'reloadTiming'>;
+type WeaponSpec = Omit<WeaponDef, 'reloadTicks'>;
 
 const W = (d: WeaponSpec): WeaponDef => {
-  const reloadTiming = RELOAD_TIMING[d.id];
-  return { ...d, reloadTiming, reloadTicks: reloadTiming ? reloadTotalTicks(reloadTiming, d.mag) : 0 };
+  const { reloadTiming } = d;
+  return { ...d, reloadTicks: reloadTiming ? reloadTotalTicks(reloadTiming, d.mag) : 0 };
 };
 
 export const WEAPONS: readonly WeaponDef[] = [
   W({
     id: WEAPON.HAMMER,
+    reloadTiming: null,
     name: 'Martelo do Eitri',
     tag: 'MARTELO',
     key: 'hammer',
@@ -205,6 +195,7 @@ export const WEAPONS: readonly WeaponDef[] = [
   }),
   W({
     id: WEAPON.PISTOL,
+    reloadTiming: { kind: 'magazine', outTicks: 42, inTicks: 52, boltTicks: 36 },
     name: 'Faísca P9',
     tag: 'FAÍSCA',
     key: 'pistol',
@@ -232,6 +223,7 @@ export const WEAPONS: readonly WeaponDef[] = [
   }),
   W({
     id: WEAPON.RIFLE,
+    reloadTiming: { kind: 'magazine', outTicks: 55, inTicks: 55, boltTicks: 40 },
     name: 'Forja R7',
     tag: 'R7',
     key: 'rifle',
@@ -259,6 +251,7 @@ export const WEAPONS: readonly WeaponDef[] = [
   }),
   W({
     id: WEAPON.SMG,
+    reloadTiming: { kind: 'magazine', outTicks: 45, inTicks: 45, boltTicks: 35 },
     name: 'Brokkr SMG',
     tag: 'BROKKR',
     key: 'smg',
@@ -286,6 +279,7 @@ export const WEAPONS: readonly WeaponDef[] = [
   }),
   W({
     id: WEAPON.SHOTGUN,
+    reloadTiming: { kind: 'shells', startTicks: 20, shellTicks: 20, pumpTicks: 20 },
     name: 'Trovão 12',
     tag: 'TROVÃO',
     key: 'shotgun',
@@ -313,6 +307,7 @@ export const WEAPONS: readonly WeaponDef[] = [
   }),
   W({
     id: WEAPON.SNIPER,
+    reloadTiming: { kind: 'magazine', outTicks: 50, inTicks: 55, boltTicks: 45 },
     name: 'Mjölnir',
     tag: 'AWP',
     key: 'sniper',
@@ -341,6 +336,7 @@ export const WEAPONS: readonly WeaponDef[] = [
   }),
   W({
     id: WEAPON.LMG,
+    reloadTiming: { kind: 'magazine', outTicks: 100, inTicks: 110, boltTicks: 70 },
     name: 'Ragnarök',
     tag: 'RAGNARÖK',
     key: 'lmg',
@@ -369,6 +365,7 @@ export const WEAPONS: readonly WeaponDef[] = [
   }),
   W({
     id: WEAPON.MGL,
+    reloadTiming: { kind: 'magazine', outTicks: 40, inTicks: 80, boltTicks: 35 },
     name: 'Azeitadora',
     tag: 'AZT',
     key: 'mgl',
@@ -396,6 +393,10 @@ export const WEAPONS: readonly WeaponDef[] = [
     recoil: { climb: 2, maxPitch: 4, sway: 0, swayPeriod: 1, swayStart: 0, recovery: 5 },
   }),
 ];
+
+/** Weapon reload timings indexed by id for callers that only need the timing. */
+export const RELOAD_TIMING: Readonly<Partial<Record<WeaponId, ReloadTiming | null>>> =
+  Object.fromEntries(WEAPONS.map(({ id, reloadTiming }) => [id, reloadTiming]));
 
 export const WEAPON_COUNT = WEAPONS.length;
 export const PRIMARY_CHOICES: readonly WeaponId[] = WEAPONS.filter((def) => def.loadout).map((def) => def.id);

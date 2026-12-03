@@ -1,13 +1,14 @@
 import type { Vector3 } from 'three';
 import type { WeaponId } from '@calindra-strike/shared';
-import { TRACER_RULES, type ProjectilePattern } from './fx-tuning.ts';
+import type { ProjectilePattern } from './fx-tuning.ts';
+import { renderSpec } from './weapon-render-spec.ts';
 import type { Quality } from './quality.ts';
 
 export class TracerPolicy {
   private readonly phases = new Map<number, number>();
 
   projectile(shooter: number, weapon: WeaponId, quality: Quality): ProjectilePattern {
-    const rule = TRACER_RULES[weapon];
+    const rule = renderSpec(weapon).tracer;
     const accent = rule.accent;
     let phase = 0;
     if (accent) {

@@ -1,8 +1,11 @@
-import { WEAPON, type GameMode, type WeaponId } from '@calindra-strike/shared';
+import { type GameMode, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { isTracer, linkPlacement, reachedPath } from './belt-anim.ts';
 import { DRUM_CHAMBERS } from './drum-anim.ts';
 import type { ReloadPose } from './reload-anim.ts';
+import { renderSpec, type GeometryByFamily, type RenderFamily, type RenderSpec } from './weapon-render-spec.ts';
+
+export { RIFLE_DOT_HEIGHT_UNITS } from './weapon-render-spec.ts';
 
 const mats = {
   gun: new THREE.MeshStandardMaterial({ color: '#2f3338', roughness: 0.45, metalness: 0.45 }),
@@ -88,12 +91,10 @@ const LAUNCHER_SKINS: Record<WeaponSkin, {
 };
 
 /** Height of the red dot of the rifle's optic above the model origin (model units); `ads-view.ts` lifts the aimed gun to put it on the centre of the view. */
-export const RIFLE_DOT_HEIGHT_UNITS = 6.2;
 const RIFLE_DOT_Z = -2;
 
 /** A reflex optic on the rifle's rail: an open frame, the tinted glass at its front and the lit red dot at the rear, so the eye sees the dot clear of the tint. */
-function redDotSight(g: THREE.Group): void {
-  const y = RIFLE_DOT_HEIGHT_UNITS;
+function redDotSight(g: THREE.Group, y: number): void {
   bx(g, 1.4, 0.5, 4.4, mats.gun, 0, 4.25, RIFLE_DOT_Z);
   bx(g, 2.4, 0.5, 3.6, mats.gun2, 0, 4.75, RIFLE_DOT_Z);
   for (const x of [-1.1, 1.1]) bx(g, 0.4, 2.4, 3.6, mats.gun2, x, y, RIFLE_DOT_Z);
@@ -102,18 +103,18 @@ function redDotSight(g: THREE.Group): void {
   bx(g, 0.5, 0.5, 0.1, mats.dot, 0, y, RIFLE_DOT_Z + 1.2);
 }
 
-function curvedMagazineGeometry(): THREE.ExtrudeGeometry {
+function curvedMagazineGeometry(curve: number): THREE.ExtrudeGeometry {
   const profile = new THREE.Shape();
   profile.moveTo(-1.8, 0);
   profile.lineTo(1.8, 0);
-  profile.quadraticCurveTo(1.7, -4.4, 3.5, -7.8);
-  profile.lineTo(0.2, -8.9);
-  profile.quadraticCurveTo(-1.9, -4.4, -1.8, 0);
+  profile.quadraticCurveTo(1.8 - 0.1 * curve, -4.4, 1.8 + 1.7 * curve, -7.8);
+  profile.lineTo(-1.8 + 2 * curve, -8.9);
+  profile.quadraticCurveTo(-1.8 - 0.1 * curve, -4.4, -1.8, 0);
   return new THREE.ExtrudeGeometry(profile, { depth: 2.4, bevelEnabled: false, curveSegments: 6 })
     .translate(0, 0, -1.2).rotateY(Math.PI / 2);
 }
 
-const rifleMagazineGeo = curvedMagazineGeometry();
+const rifleMagazineGeo = curvedMagazineGeometry(1);
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 /** One round of the ammo belt, lying across the gun (axis X), and the glowing base of a tracer, on the end that faces outward. */
 const roundGeo = new THREE.CylinderGeometry(0.42, 0.42, 2.6, 8).rotateZ(Math.PI / 2);
@@ -176,6 +177,12 @@ function emblem(g: THREE.Group, x: number, y: number, z: number, side: number): 
 
 /** Moving parts of a reload, in the weapon's own units. Null where the weapon has no such part. */
 export interface ReloadRig {
+  /** Shot and hand anchors in model units. */
+  muzzle: THREE.Object3D;
+  ejectionPort: THREE.Vector3 | null;
+  supportGrip: THREE.Vector3;
+  magazineGrip: THREE.Vector3 | null;
+  sightTop: number;
   magazine: THREE.Object3D | null;
   /** Unit vector along which the magazine leaves the gun. */
   magDown: THREE.Vector3;
@@ -206,6 +213,9 @@ export interface ReloadRig {
 }
 
 export interface WeaponModel {
+  id: WeaponId;
+  family: RenderFamily;
+  spec: RenderSpec;
   group: THREE.Group;
   muzzle: THREE.Object3D;
   rig: ReloadRig;
@@ -272,10 +282,288 @@ export function poseFeed(
 const magDownFor = (rx: number): THREE.Vector3 => new THREE.Vector3(0, -Math.cos(rx), -Math.sin(rx));
 
 /** Original low-poly weapon models. Barrel points toward -Z, origin at the firing hand. */
+type BoxShape = GeometryByFamily['rifle']['receiver'];
+type CylinderShape = GeometryByFamily['pistol']['barrel'];
+type MagazineShape = GeometryByFamily['pistol']['magazine'];
+type StockShape = GeometryByFamily['rifle']['stock'];
+
+function stock(g: THREE.Group, { shape, finish, pitch }: StockShape): void {
+  modelBox(g, shape, mats[finish], pitch);
+}
+
+function modelBox(g: THREE.Group, [w, h, d, y, z]: BoxShape, material: THREE.Material, pitch = 0): void {
+  bx(g, w, h, d, material, 0, y, z, pitch);
+}
+
+function modelCylinder(g: THREE.Group, [radius, length, y, z]: CylinderShape, material: THREE.Material): void {
+  cyl(g, radius, length, material, 0, y, z);
+}
+
+function boxMagazine(g: THREE.Group, [w, h, d, y, z, pitch]: MagazineShape, x: number, material: THREE.Material): THREE.Group {
+  const magazine = part(g, x, y, z, pitch);
+  bx(magazine, w, h, d, material, 0, 0, 0);
+  return magazine;
+}
+
+const DEFAULT_SUPPORT_GRIP = [-0.4, -1.4, -16] as const;
+
+function buildSpecial(g: THREE.Group, rig: ReloadRig, skin: WeaponSkin): void {
+  const finish = LAUNCHER_SKINS[skin];
+  // Frame: a lower frame with the grip, and a thin top strap, with the sides between them open so the drum's rear face shows from behind.
+  bx(g, 3.4, 3.2, 9, mats.gun, 0, -2, 0.5);
+  bx(g, 3.6, 0.6, 9.2, finish.darkTrim, 0, -3.7, 0.5);
+  bx(g, 2.8, 1.6, 9.5, mats.gun, 0, 5.6, 0.2);
+  bx(g, 3.1, 0.5, 9.7, finish.trim, 0, 6.55, 0.2);
+  bx(g, 2.7, 5.4, 3, finish.furniture, 0, -4.4, 3.4, -0.28);
+  bx(g, 3.1, 1, 3.4, finish.trim, 0, -7.4, 4.4, -0.28);
+  bx(g, 0.8, 1.6, 3.2, mats.gun2, 0, -4.6, -1.4);
+  bx(g, 0.7, 1.6, 0.7, finish.trim, 0, 7.2, 4.6, -0.45);
+  bx(g, 3.2, 2.4, 1.8, mats.gun2, 0, 2.4, 5.2);
+  bx(g, 3.5, 3.5, 1.8, finish.furniture, 0, -1.6, 9.8);
+  if (finish.emblem) {
+    for (const side of [-1, 1]) emblem(g, side * 1.75, -2, 0.5, side);
+  }
+  // Barrel with its shroud, rings and an open sight rail.
+  bx(g, 3.6, 1.4, 16, mats.gun2, 0, 7, -9.5);
+  cyl(g, 2, 12, mats.gun, 0, 4.6, -19);
+  cyl(g, 2.45, 2, finish.rings, 0, 4.6, -24);
+  cyl(g, 2.3, 0.8, finish.darkTrim, 0, 4.6, -14);
+  cyl(g, 2.3, 0.8, finish.darkTrim, 0, 4.6, -20);
+  cyl(g, 1.45, 0.05, mats.poly, 0, 4.6, -25.01);
+  bx(g, 4, 2.4, 6, finish.furniture, 0, 1.4, -17);
+  // Iron sights: a notch at the rear, a lit post at the front. The aimed gun is lifted to put them on the centre of the view.
+  bx(g, 3.2, 1.2, 1.2, mats.gun, 0, 7.2, 0.8);
+  for (const x of [-1.3, 1.3]) bx(g, 0.8, 1.6, 0.8, mats.gun, x, 8.5, 0.8);
+  bx(g, 0.5, 1.9, 0.6, mats.lime, 0, 8.65, -16.5);
+
+  // Drum: swings out on its hinge, and turns inside it one chamber per round.
+  const hinge = part(g, -4.5, 0.4, -8.5);
+  const drum = part(hinge, 4.5, 0.4, 0);
+  cyl(drum, 5.4, 9, mats.gun2, 0, 0, 0);
+  cyl(drum, 5.5, 1.1, finish.rings, 0, 0, -4.4);
+  cyl(drum, 5.5, 1.1, mats.gun, 0, 0, 4.4);
+  // The drum's rim carries a window over every chamber and a groove between them, so the turn and the rounds left read from the side and from above,
+  // where the receiver does not hide them. The case heads at the rear are the same rounds.
+  const rounds: THREE.Object3D[] = [];
+  const chambers: THREE.Vector3[] = [];
+  const RIM = 5.45;
+  for (let chamber = 0; chamber < DRUM_CHAMBERS; chamber++) {
+    const angle = chamber * Math.PI / 3;
+    const x = 3.65 * Math.sin(angle);
+    const y = 3.65 * Math.cos(angle);
+    cyl(drum, 1.38, 9.5, mats.poly, x, y, 0);
+    const round = new THREE.Group();
+    round.add(shellCase(round, finish.shells, x, y, 4.85));
+    bx(round, 2.5, 0.5, 8.2, finish.shells, RIM * Math.sin(angle), RIM * Math.cos(angle), 0, 0, 0, -angle);
+    drum.add(round);
+    rounds.push(round);
+    chambers.push(new THREE.Vector3(RIM * Math.sin(angle), RIM * Math.cos(angle), 0));
+    const groove = angle + Math.PI / 6;
+    bx(drum, 0.7, 0.45, 8.6, mats.poly, RIM * Math.sin(groove), RIM * Math.cos(groove), 0, 0, 0, -groove);
+  }
+  const loose = Array.from({ length: DRUM_CHAMBERS }, () => {
+    const shell = shellCase(g, finish.shells, 0, 0, 0);
+    shell.visible = false;
+    return shell;
+  });
+  // One lit pip per round left, along the top of the barrel where the shooter looks, since the frame hides most of the drum from behind.
+  const pips = Array.from({ length: DRUM_CHAMBERS }, (_, i) => bx(g, 0.9, 0.5, 1.2, mats.pipOff, -1.1, 7.95, -5 - i * 1.9));
+  rig.drum = { group: drum, rounds, loose, chambers, pips: { meshes: pips, on: mats.lime, off: mats.pipOff } };
+  rig.cover = hinge;
+  rig.coverOpenRad = -1.65;
+  rig.supportHandReach = new THREE.Vector3(-6, -4, -8.5);
+}
+
+function buildPistol(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['pistol']): void {
+  const slide = part(g, 0, 0, 0);
+  modelBox(slide, geometry.receiver, mats.gun);
+  bx(slide, 0.5, 0.5, 0.5, mats.lime, 0, 3.1, -6.1);
+  bx(slide, 1.62, 0.35, 5, mats.lime, 0, 1.4, -3);
+  bx(g, 1.5, 1.2, 7, mats.poly, 0, 0.6, -2);
+  bx(g, 1.5, 4.6, 2.3, mats.poly, 0, -1.8, 0.8, -0.25);
+  bx(g, 0.4, 1.6, 2.4, mats.gun, 0, -0.2, -1.4);
+  const clip = boxMagazine(g, geometry.magazine, 0, mats.gun2);
+  bx(clip, 1.6, 0.5, 2.4, mats.lime, 0, -2.3, 0);
+  rig.magazine = clip;
+  rig.magDown = magDownFor(geometry.magazine[5]);
+  rig.bolt = slide;
+  rig.boltPull.set(0, 0, 3.4);
+  rig.supportBoltGrip = new THREE.Vector3(-1, 2.6, -0.5);
+  modelCylinder(g, geometry.barrel, mats.steel);
+}
+
+function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['smg']): void {
+  modelBox(g, geometry.receiver, mats.gun);
+  modelBox(g, geometry.barrel, mats.steel);
+  const smgMag = boxMagazine(g, geometry.magazine, 0, mats.gun2);
+  bx(smgMag, 2.2, 0.6, 2.8, mats.lime, 0, -4.6, 0);
+  bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 1, -0.3);
+  stock(g, geometry.stock);
+  bx(g, 3.1, 0.5, 10, mats.lime, 0, 3.85, -3);
+  bx(g, 1, 1.4, 2.4, mats.gun, 0, 4.6, 0);
+  const smgHandle = part(g, 0, 0, 0);
+  bx(smgHandle, 1.4, 1.2, 2.6, mats.steel, 2.1, 2.6, -2);
+  rig.magazine = smgMag;
+  rig.magDown = magDownFor(geometry.magazine[5]);
+  rig.bolt = smgHandle;
+  rig.boltPull.set(0, 0, 4.5);
+}
+
+function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['shotgun']): void {
+  modelBox(g, geometry.receiver, mats.gun);
+  modelBox(g, geometry.barrel, mats.steel);
+  modelBox(g, geometry.magazine, mats.gun2);
+  const pump = part(g, 0, 0, 0);
+  modelBox(pump, geometry.handguard, mats.limeDim);
+  bx(pump, 2.9, 0.5, 7.2, mats.lime, 0, 1.75, -17);
+  stock(g, geometry.stock);
+  bx(g, 2.2, 5, 2.6, mats[geometry.furniture], 0, -2.4, 3.5, -0.4);
+  const shell = part(g, -0.5, -2.3, -5);
+  cyl(shell, 0.95, 3.4, mats.hull, 0, 0, 0);
+  cyl(shell, 1.05, 1, mats.brass, 0, 0, 1.9);
+  shell.visible = false;
+  rig.bolt = pump;
+  rig.boltPull.set(0, 0, 5);
+  rig.shell = shell;
+  rig.handTarget.set(0, -3.4, -7);
+}
+
+function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sniper']): void {
+  modelBox(g, geometry.receiver, mats.gun);
+  modelBox(g, geometry.barrel, mats.steel);
+  bx(g, 2.6, 2.2, 4.4, mats.gun, 0, 1.8, -39.5);
+  bx(g, 0.35, 0.35, 22, mats.lime, 0.85, 2.7, -24);
+  bx(g, 0.35, 0.35, 22, mats.lime, -0.85, 2.7, -24);
+  modelCylinder(g, geometry.optic, mats.gun);
+  cyl(g, 1.9, 2, mats.gun2, 0, 5.7, -11.5);
+  cyl(g, 1.7, 2, mats.gun2, 0, 5.7, 3.5);
+  cyl(g, 1.6, 0.3, mats.lens, 0, 5.7, -12.6);
+  cyl(g, 1.4, 0.3, mats.lens, 0, 5.7, 4.6);
+  bx(g, 1.2, 2.2, 1.6, mats.gun, 0, 4, -4);
+  stock(g, geometry.stock);
+  if (geometry.stock.kind === 'fixed') bx(g, 3.1, 1.2, 9, mats.lime, 0, 1.6, 10);
+  bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 2, -0.3);
+  const boltHandle = part(g, 0, 0, 0);
+  bx(boltHandle, 2.6, 0.8, 0.8, mats.steel, 2, 2.6, 1.5);
+  bx(boltHandle, 1.1, 1.1, 1.1, mats.steel, 3.4, 2.6, 1.5);
+  // A box magazine big enough to read from the front while it is swapped (look only).
+  const awpMag = boxMagazine(g, geometry.magazine, 0, mats.gun2);
+  bx(awpMag, 2.5, 0.5, 4.7, mats.lime, 0, -3.4, 0);
+  // A rifle cartridge lies along z like the shotgun's shell: a long brass case with a tapered neck and a bright rim.
+  if (rig.ejectionPort) {
+    const casing = part(g, rig.ejectionPort.x, rig.ejectionPort.y, rig.ejectionPort.z);
+    cyl(casing, 0.85, 4.4, mats.brass, 0, 0, 0);
+    cyl(casing, 0.55, 1.4, mats.brass, 0, 0, -2.7);
+    cyl(casing, 0.95, 0.35, mats.steel, 0, 0, 2.3);
+    casing.visible = false;
+    rig.casing = casing;
+  }
+  rig.magazine = awpMag;
+  rig.magDown = magDownFor(geometry.magazine[5]);
+  rig.bolt = boltHandle;
+  rig.boltPull.set(0, 0, 5.5);
+  rig.boltLift = 1.8;
+  rig.boltGrip = new THREE.Vector3(4.4, 2.2, 1.8);
+}
+
+function buildLmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['lmg'], beltLinks: number): void {
+  modelBox(g, geometry.receiver, mats.gun);
+  modelBox(g, geometry.handguard, mats.gun2);
+  for (let i = 0; i < 4; i++) bx(g, 2.9, 0.5, 1.6, mats.lime, 0, 3.45, -14 - i * 3.6);
+  modelBox(g, geometry.barrel, mats.steel);
+  const box = boxMagazine(g, geometry.magazine, -0.6, mats.limeDim);
+  bx(box, 4.3, 1, 6.6, mats.lime, 0, 1.8, 0);
+  // Carry handle: two short posts and a bridge, open in the middle, so it never walls off the view over the gun.
+  bx(g, 1, 1.8, 0.9, mats.gun, 0, 5.4, -1.5);
+  bx(g, 1, 1.8, 0.9, mats.gun, 0, 5.4, 2.5);
+  bx(g, 1.1, 0.7, 5, mats.gun2, 0, 6.35, 0.5);
+  const cover = part(g, 2.3, 4.5, -7.5);
+  bx(cover, 4.6, 0.7, 9, mats.gun2, -2.3, 0.35, 0);
+  bx(cover, 0.9, 0.18, 9.1, mats.lime, -1, 0.72, 0);
+  rig.cover = cover;
+  rig.coverOpenRad = -1.75;
+  rig.supportHandReach = new THREE.Vector3(-4.5, 4, -6);
+  if (beltLinks > 0) {
+    const group = part(g, 0, 0, 0);
+    const links = Array.from({ length: beltLinks }, () => beltRound(group));
+    rig.belt = { group, links };
+    placeBelt(links, 0, 1, 0);
+  }
+  const lmgHandle = part(g, 0, 0, 0);
+  bx(lmgHandle, 1.6, 1.4, 3.2, mats.steel, 3.1, 3, -1);
+  rig.magazine = box;
+  rig.magDown = magDownFor(geometry.magazine[5]);
+  rig.bolt = lmgHandle;
+  rig.boltPull.set(0, 0, 5);
+  stock(g, geometry.stock);
+  bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.6, 3, -0.3);
+  bx(g, 0.5, 8, 0.5, mats.steel, 1.2, -2.5, -24, 0.4, 0, 0.25);
+  bx(g, 0.5, 8, 0.5, mats.steel, -1.2, -2.5, -24, 0.4, 0, -0.25);
+}
+
+function buildMelee(g: THREE.Group, skin: WeaponSkin): void {
+  if (skin !== 'standard') {
+    toyHammer(g);
+    return;
+  }
+  // Upright shaft: grip at the origin, shared by first- and third-person hands.
+  bx(g, 1.8, 19, 1.8, mats.wood, 0, 2.5, 0);
+  bx(g, 2.2, 10, 2.2, mats.poly, 0, -1.6, 0);
+  for (const y of [-5.5, -3.5, -1.5, 0.5, 2.5]) bx(g, 2.35, 0.45, 2.35, mats.gun2, 0, y, 0);
+  bx(g, 3, 1.8, 3, mats.steel, 0, -7, 0);
+  bx(g, 3.6, 2, 3.6, mats.gun2, 0, 11.5, 0);
+  bx(g, 12, 7, 7, mats.steel, 0, 16, 0);
+  bx(g, 2, 7.6, 7.6, mats.gun2, -6, 16, 0);
+  bx(g, 2, 7.6, 7.6, mats.gun2, 6, 16, 0);
+  for (const x of [-3.8, 3.8]) bx(g, 0.7, 7.25, 7.25, mats.lime, x, 16, 0);
+  for (const z of [-3.55, 3.55]) {
+    bx(g, 3.4, 0.55, 0.16, mats.lime, 0, 16.7, z);
+    bx(g, 0.55, 3, 0.16, mats.lime, 0, 15.9, z);
+  }
+}
+
+function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['rifle']): void {
+  modelBox(g, geometry.receiver, mats.gun);
+  modelBox(g, geometry.handguard, mats[geometry.furniture]);
+  bx(g, 3.3, 0.6, 8, mats.lime, 0, 2.7, -17);
+  modelBox(g, geometry.barrel, mats.steel);
+  bx(g, 1.8, 1.8, 2.6, mats.gun, 0, 1.8, -32.5);
+  const { magazine } = geometry;
+  if (magazine.kind === 'curved') {
+    const mag = part(g, 0, magazine.y, magazine.z, magazine.pitch);
+    const mesh = magazine.curve === 1 ? rifleMagazineGeo : curvedMagazineGeometry(magazine.curve);
+    mag.add(new THREE.Mesh(mesh, mats.gun2));
+    bx(mag, 2.5, 0.45, 3.5, mats.lime, 0, -8.35, -1.85 * magazine.curve, -0.32 * magazine.curve);
+    rig.magazine = mag;
+    rig.magDown = magDownFor(magazine.pitch);
+  } else {
+    rig.magazine = boxMagazine(g, magazine.shape, 0, mats.gun2);
+    rig.magDown = magDownFor(magazine.shape[5]);
+  }
+  bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 0, -0.3);
+  stock(g, geometry.stock);
+  if (geometry.stock.kind === 'fixed') bx(g, 2.7, 0.6, 9, mats.lime, 0, 2.3, 9);
+  if (geometry.optic === 'dot') redDotSight(g, rig.sightTop);
+  else bx(g, 0.5, 1.2, 0.5, mats.gun, 0, rig.sightTop - 0.6, -17);
+  const rifleHandle = part(g, 0, 0, 0);
+  bx(rifleHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
+  rig.bolt = rifleHandle;
+  rig.supportBoltGrip = new THREE.Vector3(2.4, 2.6, -5);
+  rig.boltPull.set(0, 0, 4.5);
+}
+
 export function buildWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin = 'standard'): WeaponModel {
   const g = new THREE.Group();
+  const spec = renderSpec(id);
   const muzzle = new THREE.Object3D();
+  muzzle.position.set(...spec.muzzle);
+  g.name = `weapon:${id}:${spec.family}`;
   const rig: ReloadRig = {
+    muzzle,
+    ejectionPort: spec.casing ? new THREE.Vector3(...spec.casing.port) : null,
+    supportGrip: new THREE.Vector3(...(spec.supportGrip ?? DEFAULT_SUPPORT_GRIP)),
+    magazineGrip: spec.magazineGrip ? new THREE.Vector3(...spec.magazineGrip) : null,
+    sightTop: spec.sightTop,
     magazine: null,
     magDown: new THREE.Vector3(0, -1, 0),
     bolt: null,
@@ -292,253 +580,42 @@ export function buildWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin = 'sta
     drum: null,
     belt: null,
   };
-  switch (id) {
-    case WEAPON.MGL: {
-      const finish = LAUNCHER_SKINS[skin];
-      // Frame: a lower frame with the grip, and a thin top strap, with the sides between them open so the drum's rear face shows from behind.
-      bx(g, 3.4, 3.2, 9, mats.gun, 0, -2, 0.5);
-      bx(g, 3.6, 0.6, 9.2, finish.darkTrim, 0, -3.7, 0.5);
-      bx(g, 2.8, 1.6, 9.5, mats.gun, 0, 5.6, 0.2);
-      bx(g, 3.1, 0.5, 9.7, finish.trim, 0, 6.55, 0.2);
-      bx(g, 2.7, 5.4, 3, finish.furniture, 0, -4.4, 3.4, -0.28);
-      bx(g, 3.1, 1, 3.4, finish.trim, 0, -7.4, 4.4, -0.28);
-      bx(g, 0.8, 1.6, 3.2, mats.gun2, 0, -4.6, -1.4);
-      bx(g, 0.7, 1.6, 0.7, finish.trim, 0, 7.2, 4.6, -0.45);
-      bx(g, 3.2, 2.4, 1.8, mats.gun2, 0, 2.4, 5.2);
-      bx(g, 3.5, 3.5, 1.8, finish.furniture, 0, -1.6, 9.8);
-      if (finish.emblem) {
-        for (const side of [-1, 1]) emblem(g, side * 1.75, -2, 0.5, side);
-      }
-      // Barrel with its shroud, rings and an open sight rail.
-      bx(g, 3.6, 1.4, 16, mats.gun2, 0, 7, -9.5);
-      cyl(g, 2, 12, mats.gun, 0, 4.6, -19);
-      cyl(g, 2.45, 2, finish.rings, 0, 4.6, -24);
-      cyl(g, 2.3, 0.8, finish.darkTrim, 0, 4.6, -14);
-      cyl(g, 2.3, 0.8, finish.darkTrim, 0, 4.6, -20);
-      cyl(g, 1.45, 0.05, mats.poly, 0, 4.6, -25.01);
-      bx(g, 4, 2.4, 6, finish.furniture, 0, 1.4, -17);
-      // Iron sights: a notch at the rear, a lit post at the front. The aimed gun is lifted to put them on the centre of the view.
-      bx(g, 3.2, 1.2, 1.2, mats.gun, 0, 7.2, 0.8);
-      for (const x of [-1.3, 1.3]) bx(g, 0.8, 1.6, 0.8, mats.gun, x, 8.5, 0.8);
-      bx(g, 0.5, 1.9, 0.6, mats.lime, 0, 8.65, -16.5);
-
-      // Drum: swings out on its hinge, and turns inside it one chamber per round.
-      const hinge = part(g, -4.5, 0.4, -8.5);
-      const drum = part(hinge, 4.5, 0.4, 0);
-      cyl(drum, 5.4, 9, mats.gun2, 0, 0, 0);
-      cyl(drum, 5.5, 1.1, finish.rings, 0, 0, -4.4);
-      cyl(drum, 5.5, 1.1, mats.gun, 0, 0, 4.4);
-      // The drum's rim carries a window over every chamber and a groove between them, so the turn and the rounds left read from the side and from above,
-      // where the receiver does not hide them. The case heads at the rear are the same rounds.
-      const rounds: THREE.Object3D[] = [];
-      const chambers: THREE.Vector3[] = [];
-      const RIM = 5.45;
-      for (let chamber = 0; chamber < DRUM_CHAMBERS; chamber++) {
-        const angle = chamber * Math.PI / 3;
-        const x = 3.65 * Math.sin(angle);
-        const y = 3.65 * Math.cos(angle);
-        cyl(drum, 1.38, 9.5, mats.poly, x, y, 0);
-        const round = new THREE.Group();
-        round.add(shellCase(round, finish.shells, x, y, 4.85));
-        bx(round, 2.5, 0.5, 8.2, finish.shells, RIM * Math.sin(angle), RIM * Math.cos(angle), 0, 0, 0, -angle);
-        drum.add(round);
-        rounds.push(round);
-        chambers.push(new THREE.Vector3(RIM * Math.sin(angle), RIM * Math.cos(angle), 0));
-        const groove = angle + Math.PI / 6;
-        bx(drum, 0.7, 0.45, 8.6, mats.poly, RIM * Math.sin(groove), RIM * Math.cos(groove), 0, 0, 0, -groove);
-      }
-      const loose = Array.from({ length: DRUM_CHAMBERS }, () => {
-        const shell = shellCase(g, finish.shells, 0, 0, 0);
-        shell.visible = false;
-        return shell;
-      });
-      // One lit pip per round left, along the top of the barrel where the shooter looks, since the frame hides most of the drum from behind.
-      const pips = Array.from({ length: DRUM_CHAMBERS }, (_, i) => bx(g, 0.9, 0.5, 1.2, mats.pipOff, -1.1, 7.95, -5 - i * 1.9));
-      rig.drum = { group: drum, rounds, loose, chambers, pips: { meshes: pips, on: mats.lime, off: mats.pipOff } };
-      rig.cover = hinge;
-      rig.coverOpenRad = -1.65;
-      rig.supportHandReach = new THREE.Vector3(-6, -4, -8.5);
-      muzzle.position.set(0, 4.6, -25);
+  switch (spec.family) {
+    case 'special':
+      buildSpecial(g, rig, skin);
       break;
+    case 'pistol':
+      buildPistol(g, rig, spec.geometry);
+      break;
+    case 'smg':
+      buildSmg(g, rig, spec.geometry);
+      break;
+    case 'shotgun':
+      buildShotgun(g, rig, spec.geometry);
+      break;
+    case 'sniper':
+      buildSniper(g, rig, spec.geometry);
+      break;
+    case 'lmg':
+      buildLmg(g, rig, spec.geometry, beltLinks);
+      break;
+    case 'melee':
+      buildMelee(g, skin);
+      break;
+    case 'rifle':
+      buildRifle(g, rig, spec.geometry);
+      break;
+    default: {
+      const unhandled: never = spec;
+      throw new Error(`No model builder for weapon ${id}: ${String(unhandled)}`);
     }
-    case WEAPON.PISTOL:
-      const slide = part(g, 0, 0, 0);
-      bx(slide, 1.6, 1.8, 8, mats.gun, 0, 2, -2.5);
-      bx(slide, 0.5, 0.5, 0.5, mats.lime, 0, 3.1, -6.1);
-      bx(slide, 1.62, 0.35, 5, mats.lime, 0, 1.4, -3);
-      bx(g, 1.5, 1.2, 7, mats.poly, 0, 0.6, -2);
-      bx(g, 1.5, 4.6, 2.3, mats.poly, 0, -1.8, 0.8, -0.25);
-      bx(g, 0.4, 1.6, 2.4, mats.gun, 0, -0.2, -1.4);
-      const clip = part(g, 0, -2.4, 0.9, -0.25);
-      bx(clip, 1.1, 4.4, 1.8, mats.gun2, 0, 0, 0);
-      bx(clip, 1.6, 0.5, 2.4, mats.lime, 0, -2.3, 0);
-      rig.magazine = clip;
-      rig.magDown = magDownFor(-0.25);
-      rig.bolt = slide;
-      rig.boltPull.set(0, 0, 3.4);
-      rig.supportBoltGrip = new THREE.Vector3(-1, 2.6, -0.5);
-      cyl(g, 0.56, 4, mats.steel, 0, 2, -4.12);
-      muzzle.position.set(0, 2, -6.8);
-      break;
-    case WEAPON.SMG:
-      bx(g, 3, 4.5, 12, mats.gun, 0, 1.5, -3);
-      bx(g, 1.1, 1.1, 5, mats.steel, 0, 1.6, -11.5);
-      const smgMag = part(g, 0, -4, -5.5, 0.08);
-      bx(smgMag, 2, 9, 2.6, mats.gun2, 0, 0, 0);
-      bx(smgMag, 2.2, 0.6, 2.8, mats.lime, 0, -4.6, 0);
-      bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 1, -0.3);
-      bx(g, 0.8, 3, 9, mats.steel, 0, 1.2, 7);
-      bx(g, 3.1, 0.5, 10, mats.lime, 0, 3.85, -3);
-      bx(g, 1, 1.4, 2.4, mats.gun, 0, 4.6, 0);
-      const smgHandle = part(g, 0, 0, 0);
-      bx(smgHandle, 1.4, 1.2, 2.6, mats.steel, 2.1, 2.6, -2);
-      rig.magazine = smgMag;
-      rig.magDown = magDownFor(0.08);
-      rig.bolt = smgHandle;
-      rig.boltPull.set(0, 0, 4.5);
-      muzzle.position.set(0, 1.6, -14.5);
-      break;
-    case WEAPON.SHOTGUN:
-      bx(g, 3, 4.5, 12, mats.gun, 0, 1.2, -2);
-      bx(g, 1.6, 1.6, 22, mats.steel, 0, 2.1, -18);
-      bx(g, 1.4, 1.4, 16, mats.gun2, 0, 0.3, -15);
-      const pump = part(g, 0, 0, 0);
-      bx(pump, 2.8, 2.8, 7, mats.limeDim, 0, 0.3, -17);
-      bx(pump, 2.9, 0.5, 7.2, mats.lime, 0, 1.75, -17);
-      bx(g, 2.6, 4.5, 13, mats.wood, 0, -0.2, 10, 0.12);
-      bx(g, 2.2, 5, 2.6, mats.wood, 0, -2.4, 3.5, -0.4);
-      const shell = part(g, -0.5, -2.3, -5);
-      cyl(shell, 0.95, 3.4, mats.hull, 0, 0, 0);
-      cyl(shell, 1.05, 1, mats.brass, 0, 0, 1.9);
-      shell.visible = false;
-      rig.bolt = pump;
-      rig.boltPull.set(0, 0, 5);
-      rig.shell = shell;
-      rig.handTarget.set(0, -3.4, -7);
-      muzzle.position.set(0, 2.1, -29.5);
-      break;
-    case WEAPON.SNIPER:
-      bx(g, 3, 4.5, 16, mats.gun, 0, 1.5, -4);
-      bx(g, 1.5, 1.5, 26, mats.steel, 0, 1.8, -25);
-      bx(g, 2.6, 2.2, 4.4, mats.gun, 0, 1.8, -39.5);
-      bx(g, 0.35, 0.35, 22, mats.lime, 0.85, 2.7, -24);
-      bx(g, 0.35, 0.35, 22, mats.lime, -0.85, 2.7, -24);
-      cyl(g, 1.5, 15, mats.gun, 0, 5.7, -4);
-      cyl(g, 1.9, 2, mats.gun2, 0, 5.7, -11.5);
-      cyl(g, 1.7, 2, mats.gun2, 0, 5.7, 3.5);
-      cyl(g, 1.6, 0.3, mats.lens, 0, 5.7, -12.6);
-      cyl(g, 1.4, 0.3, mats.lens, 0, 5.7, 4.6);
-      bx(g, 1.2, 2.2, 1.6, mats.gun, 0, 4, -4);
-      bx(g, 3, 5.2, 13, mats.gun2, 0, 0.6, 10);
-      bx(g, 3.1, 1.2, 9, mats.lime, 0, 1.6, 10);
-      bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 2, -0.3);
-      const boltHandle = part(g, 0, 0, 0);
-      bx(boltHandle, 2.6, 0.8, 0.8, mats.steel, 2, 2.6, 1.5);
-      bx(boltHandle, 1.1, 1.1, 1.1, mats.steel, 3.4, 2.6, 1.5);
-      // A box magazine big enough to read from the front while it is swapped (look only).
-      const awpMag = part(g, 0, -3.6, -6);
-      bx(awpMag, 2.4, 6.6, 4.6, mats.gun2, 0, 0, 0);
-      bx(awpMag, 2.5, 0.5, 4.7, mats.lime, 0, -3.4, 0);
-      // A rifle cartridge lies along z like the shotgun's shell: a long brass case with a tapered neck and a bright rim.
-      const casing = part(g, 2.2, 2.4, 1);
-      cyl(casing, 0.85, 4.4, mats.brass, 0, 0, 0);
-      cyl(casing, 0.55, 1.4, mats.brass, 0, 0, -2.7);
-      cyl(casing, 0.95, 0.35, mats.steel, 0, 0, 2.3);
-      casing.visible = false;
-      rig.casing = casing;
-      rig.magazine = awpMag;
-      rig.bolt = boltHandle;
-      rig.boltPull.set(0, 0, 5.5);
-      rig.boltLift = 1.8;
-      rig.boltGrip = new THREE.Vector3(4.4, 2.2, 1.8);
-      muzzle.position.set(0, 1.8, -42);
-      break;
-    case WEAPON.LMG:
-      bx(g, 4.6, 6, 18, mats.gun, 0, 1.5, -3);
-      bx(g, 2.8, 2.8, 16, mats.gun2, 0, 2, -20);
-      for (let i = 0; i < 4; i++) bx(g, 2.9, 0.5, 1.6, mats.lime, 0, 3.45, -14 - i * 3.6);
-      bx(g, 1.3, 1.3, 6, mats.steel, 0, 2, -30.5);
-      const box = part(g, -0.6, -3.8, -4);
-      bx(box, 4.2, 6.5, 6.5, mats.limeDim, 0, 0, 0);
-      bx(box, 4.3, 1, 6.6, mats.lime, 0, 1.8, 0);
-      // Carry handle: two short posts and a bridge, open in the middle, so it never walls off the view over the gun.
-      bx(g, 1, 1.8, 0.9, mats.gun, 0, 5.4, -1.5);
-      bx(g, 1, 1.8, 0.9, mats.gun, 0, 5.4, 2.5);
-      bx(g, 1.1, 0.7, 5, mats.gun2, 0, 6.35, 0.5);
-      const cover = part(g, 2.3, 4.5, -7.5);
-      bx(cover, 4.6, 0.7, 9, mats.gun2, -2.3, 0.35, 0);
-      bx(cover, 0.9, 0.18, 9.1, mats.lime, -1, 0.72, 0);
-      rig.cover = cover;
-      rig.coverOpenRad = -1.75;
-      rig.supportHandReach = new THREE.Vector3(-4.5, 4, -6);
-      if (beltLinks > 0) {
-        const group = part(g, 0, 0, 0);
-        const links = Array.from({ length: beltLinks }, () => beltRound(group));
-        rig.belt = { group, links };
-        placeBelt(links, 0, 1, 0);
-      }
-      const lmgHandle = part(g, 0, 0, 0);
-      bx(lmgHandle, 1.6, 1.4, 3.2, mats.steel, 3.1, 3, -1);
-      rig.magazine = box;
-      rig.bolt = lmgHandle;
-      rig.boltPull.set(0, 0, 5);
-      bx(g, 3, 4.6, 10, mats.poly, 0, 1, 10);
-      bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.6, 3, -0.3);
-      bx(g, 0.5, 8, 0.5, mats.steel, 1.2, -2.5, -24, 0.4, 0, 0.25);
-      bx(g, 0.5, 8, 0.5, mats.steel, -1.2, -2.5, -24, 0.4, 0, -0.25);
-      muzzle.position.set(0, 2, -34);
-      break;
-    case WEAPON.HAMMER:
-      if (skin !== 'standard') {
-        toyHammer(g);
-        muzzle.position.set(0, 16, -3.5);
-        break;
-      }
-      // Upright shaft: grip at the origin, shared by first- and third-person hands.
-      bx(g, 1.8, 19, 1.8, mats.wood, 0, 2.5, 0);
-      bx(g, 2.2, 10, 2.2, mats.poly, 0, -1.6, 0);
-      for (const y of [-5.5, -3.5, -1.5, 0.5, 2.5]) bx(g, 2.35, 0.45, 2.35, mats.gun2, 0, y, 0);
-      bx(g, 3, 1.8, 3, mats.steel, 0, -7, 0);
-      bx(g, 3.6, 2, 3.6, mats.gun2, 0, 11.5, 0);
-      bx(g, 12, 7, 7, mats.steel, 0, 16, 0);
-      bx(g, 2, 7.6, 7.6, mats.gun2, -6, 16, 0);
-      bx(g, 2, 7.6, 7.6, mats.gun2, 6, 16, 0);
-      for (const x of [-3.8, 3.8]) bx(g, 0.7, 7.25, 7.25, mats.lime, x, 16, 0);
-      for (const z of [-3.55, 3.55]) {
-        bx(g, 3.4, 0.55, 0.16, mats.lime, 0, 16.7, z);
-        bx(g, 0.55, 3, 0.16, mats.lime, 0, 15.9, z);
-      }
-      muzzle.position.set(0, 16, -3.5);
-      break;
-    default: // RIFLE
-      bx(g, 3, 5, 16, mats.gun, 0, 1.5, -4);
-      bx(g, 3.2, 4, 10, mats.poly, 0, 1.5, -17);
-      bx(g, 3.3, 0.6, 8, mats.lime, 0, 2.7, -17);
-      bx(g, 1.2, 1.2, 10, mats.steel, 0, 1.8, -27);
-      bx(g, 1.8, 1.8, 2.6, mats.gun, 0, 1.8, -32.5);
-      const rifleMag = part(g, 0, -0.9, -8, 0.16);
-      rifleMag.add(new THREE.Mesh(rifleMagazineGeo, mats.gun2));
-      bx(rifleMag, 2.5, 0.45, 3.5, mats.lime, 0, -8.35, -1.85, -0.32);
-      bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 0, -0.3);
-      bx(g, 2.6, 4.4, 11, mats.poly, 0, 0.8, 9);
-      bx(g, 2.7, 0.6, 9, mats.lime, 0, 2.3, 9);
-      redDotSight(g);
-      const rifleHandle = part(g, 0, 0, 0);
-      bx(rifleHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
-      rig.magazine = rifleMag;
-      rig.magDown = magDownFor(0.16);
-      rig.bolt = rifleHandle;
-      rig.supportBoltGrip = new THREE.Vector3(2.4, 2.6, -5);
-      rig.boltPull.set(0, 0, 4.5);
-      muzzle.position.set(0, 1.8, -34);
-      break;
   }
   g.add(muzzle);
-  if (skin === 'carrapeta' && id !== WEAPON.HAMMER && id !== WEAPON.MGL) gild(g);
+  if (skin === 'carrapeta' && spec.family !== 'melee' && spec.family !== 'special') gild(g);
   if (rig.magazine) rig.handTarget.copy(rig.magazine.position).add(new THREE.Vector3(0, -3.2, 0));
   if (rig.supportHandReach) rig.handTarget.copy(rig.supportHandReach);
   g.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.castShadow = true;
   });
-  return { group: g, muzzle, rig };
+  return { id, family: spec.family, spec, group: g, muzzle, rig };
 }

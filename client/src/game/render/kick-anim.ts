@@ -1,4 +1,5 @@
-import { WEAPON, type WeaponId } from '@calindra-strike/shared';
+import { type WeaponId } from '@calindra-strike/shared';
+import { DEFAULT_KICK, renderSpec } from './weapon-render-spec.ts';
 
 /**
  * The recoil of the weapon in view, in unit kicks (one unit pushes the gun back 2.4 and tilts it 0.09 rad). Two parts:
@@ -24,37 +25,8 @@ export interface KickFeel {
   pushEasePerS: number;
 }
 
-const THUMP_MAX = 1.8;
-const THUMP_FALL_PER_S = 7;
-
-const jolt = (perShot: number): KickFeel => ({
-  thumpPerShot: perShot,
-  thumpMax: THUMP_MAX,
-  thumpFallPerS: THUMP_FALL_PER_S,
-  pushPerShot: 0,
-  pushMax: 0,
-  pushEasePerS: 1,
-});
-
-/**
- * The machine gun fires twelve rounds a second. The thump is small and dies out within one shot interval (about 3 frames at 60 fps),
- * so each round still shows, and the push climbs to about 0.35 over the first second of a burst and holds there.
- */
-const MACHINE_GUN_THUMP_FALL_PER_S = 3.6;
-const MACHINE_GUN: KickFeel = {
-  thumpPerShot: 0.18,
-  thumpMax: 0.4,
-  thumpFallPerS: MACHINE_GUN_THUMP_FALL_PER_S,
-  pushPerShot: 0.08,
-  pushMax: 0.5,
-  pushEasePerS: 2.4,
-};
-
 export function kickFeelFor(id: WeaponId | -1): KickFeel {
-  if (id === WEAPON.LMG) return MACHINE_GUN;
-  if (id === WEAPON.MGL) return jolt(1.8);
-  if (id === WEAPON.SNIPER || id === WEAPON.SHOTGUN) return jolt(1.6);
-  return jolt(0.7);
+  return id === -1 ? DEFAULT_KICK : renderSpec(id).kick;
 }
 
 export function fireKick(kick: KickState, feel: KickFeel): void {

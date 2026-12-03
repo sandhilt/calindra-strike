@@ -1,4 +1,5 @@
-import { RELOAD_CUE_AT, WEAPON, type ReloadCursor, type WeaponId } from '@calindra-strike/shared';
+import { RELOAD_CUE_AT, type ReloadCursor, type WeaponId } from '@calindra-strike/shared';
+import { renderSpec, type MagazineExchange } from './weapon-render-spec.ts';
 
 /**
  * What the viewmodel does at one moment of a reload, as unit amounts the
@@ -96,7 +97,6 @@ const SPARE_ARRIVES_BELOW_WELL = 0.25;
 const TILT_WHILE_SEATING = 0.8;
 const SHELL_TILT = 0.55;
 /** The AWP magazine is rocked toward the shooter as it leaves and as the fresh one arrives, like the R7, so it reads from the front (tuning value, radians). */
-const AWP_MAG_ROCK_RAD = 0.5;
 /** Offset from the loading port to the pickup point, in local viewmodel units. */
 export const SHELL_PICKUP_OFFSET = [-2, -16, -6] as const;
 /**
@@ -117,22 +117,9 @@ function boltCurve(t: number): { pull: number; lift: number } {
   return { pull, lift };
 }
 
-const MAGAZINE_EXCHANGE = {
-  // `settle`: the share of the bolt phase over which the gun rolls back to its normal view.
-  // `seat`: where the seating clack starts and ends in the in phase, as offsets from the seated cue; the AWP spreads it so the heavy gun is not jolted.
-  [WEAPON.PISTOL]: { clearAt: 0.59, approach: 0.34, rockRad: 0, settle: [0.52, 1], seat: [-0.02, 0.15] },
-  [WEAPON.RIFLE]: { clearAt: 0.69, approach: 0.46, rockRad: 0.55, settle: [0.52, 1], seat: [-0.02, 0.15] },
-  [WEAPON.SNIPER]: { clearAt: 0.69, approach: 0.46, rockRad: AWP_MAG_ROCK_RAD, settle: [0, 0.5], seat: [-0.15, 0.25] },
-};
-type ExchangeWeapon = keyof typeof MAGAZINE_EXCHANGE;
-
-function isExchangeWeapon(weapon: WeaponId | undefined): weapon is ExchangeWeapon {
-  return weapon !== undefined && Object.hasOwn(MAGAZINE_EXCHANGE, weapon);
-}
-
-function exchangePose({ phase, t }: ReloadCursor, weapon: ExchangeWeapon): ReloadPose {
+function exchangePose({ phase, t }: ReloadCursor, exchange: MagazineExchange): ReloadPose {
   const pose = { ...RESTING_RELOAD_POSE };
-  const { clearAt, approach, rockRad, settle, seat } = MAGAZINE_EXCHANGE[weapon];
+  const { clearAt, approach, rockRad, settle, seat, freeFall, liftsBolt } = exchange;
   const released = RELOAD_CUE_AT.out;
   const seated = RELOAD_CUE_AT.in;
   const racking = RELOAD_CUE_AT.bolt;
@@ -143,10 +130,10 @@ function exchangePose({ phase, t }: ReloadCursor, weapon: ExchangeWeapon): Reloa
       const spareAt = clearAt + 0.08;
       pose.spareVisible = t >= spareAt;
       pose.spareLift = 1 - (1 - approach) * ramp(t, spareAt, 1);
-      pose.magDrop = weapon === WEAPON.PISTOL ? ramp(t, released, clearAt) ** 2 : ramp(t, 0.47, clearAt);
+      pose.magDrop = freeFall ? ramp(t, released, clearAt) ** 2 : ramp(t, 0.47, clearAt);
       pose.magPitch = rockRad * ramp(t, released, 0.52);
       pose.sparePitch = rockRad;
-      pose.hand = weapon === WEAPON.PISTOL ? ramp(t, spareAt, 0.85) : ramp(t, 0.05, released);
+      pose.hand = freeFall ? ramp(t, spareAt, 0.85) : ramp(t, 0.05, released);
       break;
     }
     case 'in':
@@ -168,7 +155,7 @@ function exchangePose({ phase, t }: ReloadCursor, weapon: ExchangeWeapon): Reloa
       pose.spareLift = 0;
       pose.boltPull = ramp(t, racking, 0.39) * (1 - ramp(t, 0.42, 0.54));
       // The handle rises before it slides back and drops after it has gone home; only the bolt-action rifle has one.
-      if (weapon === WEAPON.SNIPER) pose.boltLift = ramp(t, Math.max(0, racking - 0.08), racking) * (1 - ramp(t, 0.54, 0.62));
+      if (liftsBolt) pose.boltLift = ramp(t, Math.max(0, racking - 0.08), racking) * (1 - ramp(t, 0.54, 0.62));
       pose.boltHand = 1 - ramp(t, 0.65, 0.97);
       pose.hand = 1 - ramp(t, 0.54, 0.93);
       pose.supportBolt = 1;
@@ -202,8 +189,9 @@ function launcherReloadPose({ phase, t }: ReloadCursor): ReloadPose {
 
 export function reloadPose(cursor: ReloadCursor | null, weapon?: WeaponId, reloadShells = 0): ReloadPose {
   if (!cursor) return RESTING_RELOAD_POSE;
-  if (weapon === WEAPON.MGL) return launcherReloadPose(cursor);
-  if (isExchangeWeapon(weapon)) return exchangePose(cursor, weapon);
+  const reload = weapon === undefined ? undefined : renderSpec(weapon).reload;
+  if (reload === 'special') return launcherReloadPose(cursor);
+  if (typeof reload === 'object') return exchangePose(cursor, reload);
   const { phase, t } = cursor;
   const pose: ReloadPose = { ...RESTING_RELOAD_POSE };
   switch (phase) {

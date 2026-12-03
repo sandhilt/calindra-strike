@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { DebrisPool, debrisFade, type GroundAt } from './debris-sim.ts';
 import {
   CASING_BRASS,
-  CASING_BY_WEAPON,
   CASING_EJECT,
   CASING_SHELL,
   CASING_SIZE_UNITS,
@@ -13,12 +12,13 @@ import {
   MAGAZINE_SIZE_UNITS,
   MAGAZINE_SPEC,
   SMOKE_STYLES,
-  SMOKE_BY_WEAPON,
 } from './fx-tuning.ts';
 import { DuctLeaks } from './duct-leak.ts';
 import { HeatTracker, SmokePool, puffsForHeat, smokeAlpha, smokeSize } from './smoke-sim.ts';
 import { QUALITY, type FxProfile, type Quality } from './quality.ts';
 import { TracerPolicy } from './tracer-policy.ts';
+
+import { renderSpec } from './weapon-render-spec.ts';
 
 const HIGH = QUALITY.high.fx;
 const CASING_COLORS: readonly THREE.Color[] = [new THREE.Color(CASING_BRASS.color), new THREE.Color(CASING_SHELL.color)];
@@ -149,14 +149,13 @@ export class GunFx {
 
   /** Barrel smoke and an ejected casing for one shot. `dir` is the unit firing direction. */
   fire(shooter: number, weapon: WeaponId, muzzle: THREE.Vector3, dir: THREE.Vector3, vx: number, vz: number): void {
-    const smoke = SMOKE_BY_WEAPON[weapon];
+    const { smoke, casing } = renderSpec(weapon);
     if (smoke) {
       const style = this.smoke.style;
       const heat = this.heat.shot(shooter, this.now(), smoke.heatPerShot, style.heatDecayPerS);
       const puffs = puffsForHeat(heat, style);
       for (let i = 0; i < puffs; i++) this.smoke.emit(muzzle.x, muzzle.y, muzzle.z, dir.x, dir.y, dir.z, heat, smoke.sizeScale);
     }
-    const casing = CASING_BY_WEAPON[weapon];
     if (!casing || this.random() >= this.fx.casingChance) return;
     const r = this.random;
     const flat = Math.hypot(dir.x, dir.z);
@@ -164,7 +163,7 @@ export class GunFx {
     const rightZ = flat > 1e-3 ? dir.x / flat : 0;
     const side = CASING_EJECT.sideSpeedUnitsPerS + (r() * 2 - 1) * CASING_EJECT.sideJitterUnitsPerS;
     const up = CASING_EJECT.upSpeedUnitsPerS + (r() * 2 - 1) * CASING_EJECT.upJitterUnitsPerS;
-    const back = CASING_EJECT.backFromMuzzleUnits;
+    const back = casing.backFromMuzzleUnits;
     this.casings.spawn(
       muzzle.x - dir.x * back,
       muzzle.y - dir.y * back,

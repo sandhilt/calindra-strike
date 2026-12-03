@@ -1,12 +1,12 @@
 import { firstBloodVoice, flagVoice } from './sound-packs/classic.ts';
-import { SPRAY_EMPTY_BURSTS, WEAPON, type CookVoice, type ReloadCue, type StationId, type WeaponId } from '@calindra-strike/shared';
+import { SPRAY_EMPTY_BURSTS, type CookVoice, type ReloadCue, type StationId, type WeaponId } from '@calindra-strike/shared';
 
 import { playReloadCue } from './reload-sounds.ts';
 import { announceFirstBlood, announceStreak, browserSpeaker } from './sound-packs/announcer.ts';
 import { DEFAULT_SOUND_PACK, findSoundPack } from './sound-packs/index.ts';
 import type { Speak } from './speech.ts';
 import type { Pos, SoundKit, Sounds, StreakSound } from './sound-packs/types.ts';
-import { VOICES } from './sound-packs/voices.ts';
+import { renderSpec } from './render/weapon-render-spec.ts';
 import type { Surface } from './surface.ts';
 import { IMPACT_SOUND } from './surface-sound.ts';
 import { SPEAKER_AUDIBLE_UNITS, trackOffsetSeconds } from './station-tracks.ts';
@@ -294,19 +294,19 @@ export class Sfx {
   shot(weapon: WeaponId, pos: Pos, heavy = false): void {
     if (this.overrides.shot) return this.overrides.shot(weapon, pos, heavy);
     const t = this.ctx.currentTime;
-    if (weapon === WEAPON.HAMMER) {
+    const { voice: v, family } = renderSpec(weapon);
+    if (!v) {
       const out = this.out(pos, 120);
       this.noiseBurst(out, t, heavy ? 700 : 1100, 0.6, 0.005, heavy ? 0.22 : 0.14, 0.35, 'bandpass');
       return;
     }
-    const v = VOICES[weapon] ?? VOICES[WEAPON.RIFLE];
     const out = this.out(pos, 260);
     const g = pos ? v.gain : v.gain * 0.75;
     this.noiseBurst(out, t, v.crack, 1.2, 0.0008, 0.025, g * 0.8, 'highpass');
     this.noiseBurst(out, t, v.noiseFreq * (0.95 + Math.random() * 0.1), v.noiseQ, 0.001, v.decay, g, 'bandpass');
     this.tone(out, t, 'sine', v.thump * 1.6, v.thump * 0.6, v.thumpDecay, g * 0.9);
     this.noiseBurst(out, t + 0.01, 600, 0.4, 0.02, v.tail, g * 0.18, 'lowpass');
-    if (weapon === WEAPON.SNIPER || weapon === WEAPON.SHOTGUN) {
+    if (family === 'sniper' || family === 'shotgun') {
       // bolt / pump mechanics after the shot (only audible up close)
       const mech = pos ? out : this.master;
       this.noiseBurst(mech, t + 0.42, 2600, 2, 0.002, 0.04, 0.12);

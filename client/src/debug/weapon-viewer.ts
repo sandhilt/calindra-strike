@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { renderSpec } from '../game/render/weapon-render-spec.ts';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PLAYER_COLORS, STANCE, WEAPONS, jams, reloadCursor, weaponDef, type WeaponId } from '@calindra-strike/shared';
 import { QUALITY, QUALITY_OPTIONS, renderPixelRatio, type Quality } from '../game/render/quality.ts';
@@ -204,7 +205,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
         h('button', { class: 'btn', type: 'button', text: 'restaurar', onclick: () => select(weapon) }),
         h('button', { class: 'btn', type: 'button', text: 'copiar para o código', onclick: () => void copy(formatPlacement(placement)) }),
       ),
-      h('small', { class: 'hint', text: 'cole em client/src/game/render/weapon-placement.ts' }),
+      h('small', { class: 'hint', text: 'cole em client/src/game/render/weapon-render-spec.ts' }),
     );
   };
 
@@ -358,7 +359,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     if (reload.playing && total > 0) scrub.value = String(Math.round((reload.elapsed / total) * SCRUB_STEPS));
     const cursor = def.reloadTiming && reload.elapsed >= 0 ? reloadCursor(def.reloadTiming, reload.elapsed, shells) : null;
     phase.textContent = cursor ? `${cursor.phase} ${Math.round(cursor.t * 100)}%` : '';
-    readout.textContent = `${def.name}\nposição ${placement.position.map((v) => v.toFixed(1)).join(' ')}\ngiro ${placement.rotation.map(degrees).join(' ')}\nescala ${placement.scale.toFixed(2)}`;
+    readout.textContent = `${def.name} · ${renderSpec(def.id).family}\nposição ${placement.position.map((v) => v.toFixed(1)).join(' ')}\ngiro ${placement.rotation.map(degrees).join(' ')}\nescala ${placement.scale.toFixed(2)}`;
     perf.render(drawWeapon, now, frameMs);
   };
   function drawWeapon() {

@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WEAPON, WEAPONS } from '@calindra-strike/shared';
+import { WEAPONS } from '@calindra-strike/shared';
 import * as THREE from 'three';
-import { ICON_HEIGHT_PX, ICON_MAX_WIDTH_PX, cropBounds, iconDisplaySize } from '../src/game/render/weapon-icons.ts';
-import { buildWeapon } from '../src/game/render/weapons3d.ts';
+import { ICON_HEIGHT_PX, ICON_MAX_WIDTH_PX, buildWeaponIconModel, cropBounds, iconDisplaySize } from '../src/game/render/weapon-icons.ts';
+import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
 
 const rgba = (width: number, height: number, filled: readonly [number, number][]): Uint8ClampedArray => {
   const data = new Uint8ClampedArray(width * height * 4);
@@ -30,17 +30,13 @@ test('icons share one height, and a very long gun is narrowed to the width cap',
   assert.ok(long.height < ICON_HEIGHT_PX);
 });
 
-function modelSize(id: (typeof WEAPONS)[number]['id']): THREE.Vector3 {
-  const { group } = buildWeapon(id);
-  group.updateMatrixWorld(true);
-  return new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3());
-}
-
-test('every weapon has a model with something to draw, so every weapon gets an icon', () => {
-  const rifle = modelSize(WEAPON.RIFLE);
+test('every weapon uses its registered model to bake an icon', () => {
   for (const def of WEAPONS) {
-    const size = modelSize(def.id);
+    const { model: { id, family, group }, bounds } = buildWeaponIconModel(def.id);
+    assert.equal(id, def.id);
+    assert.equal(family, renderSpec(def.id).family);
+    assert.equal(group.name, `weapon:${def.id}:${family}`);
+    const size = bounds.getSize(new THREE.Vector3());
     assert.ok(size.y > 0 && size.z > 0, `${def.tag} has no model to bake an icon from`);
-    if (def.id !== WEAPON.RIFLE) assert.ok(!size.equals(rifle), `${def.tag} uses the default rifle model`);
   }
 });

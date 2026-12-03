@@ -75,9 +75,14 @@ function toneOf(original: THREE.Material): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color: new THREE.Color(tone, tone, tone) });
 }
 
+export function buildWeaponIconModel(id: WeaponId) {
+  const model = buildWeapon(id);
+  return { model, bounds: visibleBounds(model.group) };
+}
+
 /** Side view with the barrel toward the right (the weapon models point to -Z, so the camera looks along -X). */
 function bakeOne(renderer: THREE.WebGLRenderer, id: WeaponId, context: CanvasRenderingContext2D): WeaponIcon | null {
-  const model = buildWeapon(id);
+  const { model, bounds } = buildWeaponIconModel(id);
   const tones = new Map<THREE.Material, THREE.MeshBasicMaterial>();
   model.group.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
@@ -89,9 +94,8 @@ function bakeOne(renderer: THREE.WebGLRenderer, id: WeaponId, context: CanvasRen
     }
     o.material = tone;
   });
-  const box = visibleBounds(model.group);
-  const size = box.getSize(new THREE.Vector3());
-  const centre = box.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  const centre = bounds.getCenter(new THREE.Vector3());
   const long = Math.max(size.y, size.z);
   const scene = new THREE.Scene();
   scene.add(model.group);

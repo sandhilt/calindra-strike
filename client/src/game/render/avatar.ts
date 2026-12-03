@@ -231,10 +231,11 @@ export class Avatar {
     this.weapon = buildWeapon(id, 0, skin);
     this.weaponId = id;
     this.weaponSkin = skin;
-    const g = this.weapon.group;
-    this.supportArm.rotation.x = id === WEAPON.HAMMER ? -0.9 : 0;
-    this.supportArm.position.x = id === WEAPON.HAMMER ? -4 : 0;
-    if (id === WEAPON.HAMMER) {
+    const { group: g, family } = this.weapon;
+    const melee = family === 'melee';
+    this.supportArm.rotation.x = melee ? -0.9 : 0;
+    this.supportArm.position.x = melee ? -4 : 0;
+    if (melee) {
       g.rotation.set(0.15, -0.2, 0.2);
     } else {
       g.position.set(-2, 3, 0);
@@ -244,7 +245,7 @@ export class Avatar {
 
   muzzleWorld(out: THREE.Vector3): THREE.Vector3 {
     if (!this.weapon) return this.root.getWorldPosition(out);
-    return this.weapon.muzzle.getWorldPosition(out);
+    return this.weapon.rig.muzzle.getWorldPosition(out);
   }
 
   /** Where the held weapon's magazine is, or the middle of the torso for a weapon without one. */

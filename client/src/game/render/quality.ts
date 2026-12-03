@@ -48,10 +48,15 @@ export interface QualityProfile {
   /** Light ray-marched lighting, on only where the graphics card supports it. */
   lightRt: boolean;
   /**
-   * Carrapeta holder's aura and the dropped beam of light, on for high and low. The dropped spinning top is one opaque
-   * mesh that every tier draws (`CarrapetaView`), so it is not gated here.
+   * Carrapeta holder's floor ring and the dropped beam of light, on for high and low. The dropped spinning top and the
+   * holder's body haze are not gated here: every tier draws them (`CarrapetaView`), the haze as one shell mesh.
    */
   carrapetaAura: boolean;
+  /**
+   * Whether the holder's body haze breathes. On for high and low; off for performance, where it holds one opacity, so
+   * the only per-frame work there is nothing.
+   */
+  carrapetaGlowPulse: boolean;
   /** Full particle burst from the Azeitadora. On for high only. */
   carrapetaBlastParticles: boolean;
   /**
@@ -88,6 +93,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     envMapPx: 256,
     lightRt: true,
     carrapetaAura: true,
+    carrapetaGlowPulse: true,
     carrapetaBlastParticles: true,
     ambientMotion: true,
     waterRipples: true,
@@ -110,6 +116,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     envMapPx: 256,
     lightRt: false,
     carrapetaAura: true,
+    carrapetaGlowPulse: true,
     carrapetaBlastParticles: false,
     ambientMotion: true,
     waterRipples: true,
@@ -132,6 +139,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     envMapPx: 64,
     lightRt: false,
     carrapetaAura: false,
+    carrapetaGlowPulse: false,
     carrapetaBlastParticles: false,
     ambientMotion: false,
     waterRipples: false,

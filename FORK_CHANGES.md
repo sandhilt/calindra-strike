@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md` and `AGENTS.md`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `f87a9a3`
+- Covered through: `00f5fe6`
 
 
 
@@ -18,6 +18,8 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-02
+
+- The Carrapeta holder wears a golden body haze on every graphics tier, so other players see who holds it, and during Batata Quente the haze, the floor ring and the first-person screen edge gain a red layer. The haze is one shell mesh that breathes on high and low and holds still on performance; a new `carrapetaGlowPulse` tier column says which (`client/src/game/render/carrapeta.ts`, `carrapeta-aura-look.ts`, `client/src/ui/hud.ts`). Client only; no protocol, server or MCP change.
 
 - Debug scenario explorer sprays walls: the `spray` key (`G` by default, rebindable) works in fly and walk mode and places the match's spray (same range and placement, the local player's colour, the spray sound), with a **spray** row (aleatório 10% by default, sempre arco-íris, nunca arco-íris) and **limpar sprays**. Unlimited, paced by the match's 2 s cooldown. Pure logic in `client/src/debug/scenario-spray.ts`. `sprayPlacement` in `shared/src/spray.ts` now takes any `Pick<CollisionWorld, 'trace'>` (same behaviour). No server, protocol or MCP change.
 

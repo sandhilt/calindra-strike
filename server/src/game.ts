@@ -586,7 +586,6 @@ export class Game {
       this.colleagues = [];
       return;
     }
-    this.firstBloodOpen = true;
     const target = Math.floor(this.random() * this.map.restaurants.length);
     const rush = this.random() < LUNCH_RUSH_CHANCE;
     this.lunchRound = { attackers: this.attackers, endsAtTick: this.tick + lunchRoundTicks(rush), target, rush };
@@ -622,7 +621,6 @@ export class Game {
   /** Only debug defusion draws, so seeded sequences of the other modes stay untouched. */
   private startBombRound(ignoredVariant?: number): void {
     if (this.mode !== 'defuse') return;
-    this.firstBloodOpen = true;
     const roll = this.random();
     const marked = blackFridayMarked(this.random(), ++this.matchRounds, this.matchHadBlackFriday);
     this.matchHadBlackFriday ||= marked;

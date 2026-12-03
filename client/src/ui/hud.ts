@@ -875,8 +875,14 @@ export class Hud {
     if (alt !== null) this.dropAlt.textContent = `${Math.max(0, Math.round(alt * 0.0254))} m`;
   }
 
+  /** Fades the "eliminado" banner out (the box stays in the tree, so the next death shows it again). */
+  setDeathFaded(faded: boolean): void {
+    this.death.classList.toggle('faded', faded);
+  }
+
   setDeath(info: DeathInfo | null): void {
     this.death.classList.toggle('hidden', !info);
+    this.death.classList.remove('faded');
     this.deathWatching.classList.add('hidden');
     this.deathWatching.textContent = '';
     if (!info) return;

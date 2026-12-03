@@ -112,6 +112,7 @@ import { ReloadPlayback } from './reload-playback.ts';
 import type { Connection } from './net.ts';
 import { BLACK_FRIDAY_PITCH, BLACK_FRIDAY_TAG, DEFUSE_BANNER_MS, useRefusal, beepIntervalMs, bombMessage, bombRole, bombStatus, bombView, carryNotice, defuseBannerScene, defuseProgress, fuseUrgency, plantProgress, scoreUnit, type BombView, type DefuseBanner } from './bomb.ts';
 import { flagViews, flagMessage, flagStatus, flagAlerts, type FlagView, type FlagViewer } from './flags.ts';
+import { deathBannerFaded } from './death-banner.ts';
 import { leadBanner } from './lead-banner.ts';
 import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
 import { isFallen } from './fallen.ts';
@@ -2796,6 +2797,7 @@ export class ClientGame {
     hud.setStance(s.stance, this.alive, s.lean);
     this.hintLift(hud, !this.spectator && this.alive && liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined);
 
+    hud.setDeathFaded(deathBannerFaded(this.deathAt, performance.now()));
     if (this.watching()) {
       if (this.deadWatchingRound()) hud.setRespawn('', null);
       // other players' crosshair settings are not on the wire, so the viewer's own style is drawn

@@ -1402,6 +1402,13 @@ input:focus-visible {
   padding: 16px 26px;
   text-align: center;
   border-color: rgba(255, 90, 78, 0.35);
+  transition: opacity 0.5s ease;
+}
+
+/* leaves the view a few seconds after the death so it never covers the spectator camera (death-banner.ts) */
+.death.faded {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .death .by {

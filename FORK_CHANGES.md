@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md` and `AGENTS.md`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `ffad08d`
+- Covered through: `f87a9a3`
 
 - Covered through: `47089c6`
 
@@ -17,6 +17,15 @@ Changes made after the baseline, newest day first.
 ### 2026-12-02
 
 - Debug scenario explorer sprays walls: the `spray` key (`G` by default, rebindable) works in fly and walk mode and places the match's spray (same range and placement, the local player's colour, the spray sound), with a **spray** row (aleatório 10% by default, sempre arco-íris, nunca arco-íris) and **limpar sprays**. Unlimited, paced by the match's 2 s cooldown. Pure logic in `client/src/debug/scenario-spray.ts`. `sprayPlacement` in `shared/src/spray.ts` now takes any `Pick<CollisionWorld, 'trace'>` (same behaviour). No server, protocol or MCP change.
+
+- Touchpad tips follow the player's rebinds of the wheel, lean and aim, partial lean and wheel rebinds included (`client/src/ui/controls-list.ts`).
+
+- The Carrapeta beam and aura are built only on the tiers that draw them, so the performance tier never allocates them (`client/src/game/render/carrapeta.ts`). No visible change on the other tiers.
+
+- LMS and Gincana announce each round's end in the big centred banner (“fim de rodada”, the round number and who won it, or a draw), except the round that ends the match. It takes the banner slot at the same rank as the lead change, and Black Friday still beats it (`roundBanner` in `client/src/game/round-banner.ts`, skin `round` in `client/src/styles.css`). Client only; no protocol, server or MCP change.
+
+- LMS and Gincana show one clock, the total, on the last round, where the round clock would read the same time (`roundClockSeconds` in `client/src/game/round-clock.ts`). Earlier rounds keep the two clocks. Client only.
+
 
 - ZPC buy menu moved off the centre of the screen: it docks on the left edge like the radio menu (`.buy-overlay` in `client/src/styles.css`, 520 px wide), with no dimmed backdrop or blur, so the match stays in view. Only the panel takes the pointer.
 

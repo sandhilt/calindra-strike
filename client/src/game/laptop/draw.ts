@@ -11,6 +11,7 @@ import {
   drawPointer,
   pointerAt,
 } from './pointer.ts';
+import { plantScreen } from './plant-screen.ts';
 import { drawScene } from './scenes/index.ts';
 import { SCENARIOS, sceneAt, type LaptopModel, type Scenario } from './scenarios.ts';
 import { BANNER_START, MONTAGE_START, SPLASH_END, contentProgress, splashProgress, windowOpenProgress } from './timeline.ts';
@@ -246,16 +247,52 @@ export function drawBlackFridayRibbon(ctx: Ctx, width: number, height: number, t
   ctx.restore();
 }
 
-export function drawIdleScreen(ctx: CanvasRenderingContext2D, width: number, height: number, scenario: number, secondsLeft: number, timeMs: number): void {
-  const data = scenarioFor(scenario);
-  ctx.save();
-  ctx.scale(width / SCREEN_W, height / SCREEN_H);
+function drawIncidentBackground(ctx: Ctx): void {
   const background = ctx.createLinearGradient(0, 0, SCREEN_W, SCREEN_H);
   background.addColorStop(0, '#2a0f1c');
   background.addColorStop(1, '#14080f');
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
   glowDisc(ctx, SCREEN_W / 2, 90, 380, '#ff3b57', 0.18);
+}
+
+const PLANT_CARET_BLINK_MS = 500;
+const PLANT_TERMINAL = { x: 36, y: 173, width: SCREEN_W - 72, height: 156, inset: 18, lineHeight: 30 };
+
+export function drawPlantScreen(ctx: Ctx, width: number, height: number, scenario: number, progress: number, timeMs: number): void {
+  const model = plantScreen(scenarioFor(scenario).title, progress);
+  const terminal = PLANT_TERMINAL;
+  ctx.save();
+  ctx.scale(width / SCREEN_W, height / SCREEN_H);
+  ctx.beginPath();
+  ctx.rect(0, 0, SCREEN_W, SCREEN_H);
+  ctx.clip();
+  drawIncidentBackground(ctx);
+  write(ctx, `DEPLOY · ${model.title}`, 36, 48, { color: '#ffa8b6', size: 17, weight: 'bold' });
+  if (model.fill === 1) drawProdBadge(ctx, SCREEN_W - 92, 32, 'alert', timeMs);
+  write(ctx, 'plantando o bug', 36, 128, { color: '#ff5c7c', size: 50, weight: 'bold' });
+  fillRound(ctx, terminal.x, terminal.y, terminal.width, terminal.height, 12, '#190b14');
+  const textX = terminal.x + terminal.inset;
+  const firstY = terminal.y + 34;
+  const showCaret = model.fill < 1 && Math.floor(timeMs / PLANT_CARET_BLINK_MS) % 2 === 0;
+  const textStyle = { color: '#ffd6dd', size: 19, mono: true };
+  const lineCount = model.lines.length;
+  for (let index = 0; index < lineCount; index++) {
+    const caret = showCaret && index === lineCount - 1 ? ' ▋' : '';
+    write(ctx, model.lines[index] + caret, textX, firstY + index * terminal.lineHeight, textStyle);
+  }
+  if (showCaret && lineCount === 0) write(ctx, '▋', textX, firstY, textStyle);
+  write(ctx, model.label, 36, 378, { color: '#ffa8b6', size: 22, weight: 'bold' });
+  fillRound(ctx, 36, 397, terminal.width, 13, 6, '#542536');
+  if (model.fill > 0) fillRound(ctx, 36, 397, terminal.width * model.fill, 13, 6, '#ff5c7c');
+  ctx.restore();
+}
+
+export function drawIdleScreen(ctx: CanvasRenderingContext2D, width: number, height: number, scenario: number, secondsLeft: number, timeMs: number): void {
+  const data = scenarioFor(scenario);
+  ctx.save();
+  ctx.scale(width / SCREEN_W, height / SCREEN_H);
+  drawIncidentBackground(ctx);
   write(ctx, `INCIDENTE · ${data.title}`, 36, 48, { color: '#ffa8b6', size: 17, weight: 'bold' });
   drawProdBadge(ctx, SCREEN_W - 92, 32, 'alert', timeMs);
   write(ctx, 'prod caiu', 36, 128, { color: '#ff5c7c', size: 56, weight: 'bold' });

@@ -3,7 +3,7 @@ import { afterEach, test } from 'node:test';
 import { DEBUG_SCENARIO_COUNT } from '@calindra-strike/shared';
 import { drawLidBadge } from '../src/game/laptop/badge.ts';
 import { APP_ACCENT, allApps, dockApps, launchApp, postLabs, sceneApps, type AppName } from '../src/game/laptop/apps.ts';
-import { drawBlackFridayRibbon, drawCalmScreen, drawIdleScreen, drawLaptop, drawLaptopScreen } from '../src/game/laptop/draw.ts';
+import { drawBlackFridayRibbon, drawCalmScreen, drawIdleScreen, drawLaptop, drawLaptopScreen, drawPlantScreen } from '../src/game/laptop/draw.ts';
 import { ICONS, drawIcon } from '../src/game/laptop/icons.ts';
 import { SCENARIOS, sceneAt } from '../src/game/laptop/scenarios.ts';
 import { drawScene } from '../src/game/laptop/scenes/index.ts';
@@ -211,10 +211,23 @@ test('each scenario shows a calm desktop before planting', () => {
   }
 });
 
-test('the Black Friday ribbon overlays every calm, incident and defuse screen without clearing it', () => {
+test('planting draws the deploy for every scenario and declares the incident at completion', () => {
+  for (const [scenario, { title }] of SCENARIOS.entries()) {
+    for (const progress of [0, 0.1, 0.5, 0.9, 1]) {
+      const { ctx, log } = recordingContext();
+      drawPlantScreen(ctx, 512, 320, scenario, progress, 1234);
+      assert.ok(log.includes('fillRect(0,0,720,450)'));
+      assert.ok(log.some((entry) => entry.startsWith(`fillText(DEPLOY · ${title},`)));
+      assert.equal(log.some((entry) => entry.startsWith('fillText(prod caiu,')), progress === 1);
+    }
+  }
+});
+
+test('the Black Friday ribbon overlays every calm, planting, incident and defuse screen without clearing it', () => {
   for (const [scenario, { title }] of SCENARIOS.entries()) {
     const screens = [
       (ctx: CanvasRenderingContext2D) => drawCalmScreen(ctx, 512, 320, scenario, 1234),
+      (ctx: CanvasRenderingContext2D) => drawPlantScreen(ctx, 512, 320, scenario, 0.5, 1234),
       (ctx: CanvasRenderingContext2D) => drawIdleScreen(ctx, 512, 320, scenario, 12, 1234),
       (ctx: CanvasRenderingContext2D) => drawLaptopScreen(ctx, 512, 320, scenario, 0.5, 1234),
     ];

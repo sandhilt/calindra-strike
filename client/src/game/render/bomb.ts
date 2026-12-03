@@ -1,9 +1,9 @@
 import { BOMB_SITE_RADIUS_UNITS, BOMB_STAND_SIZE, PLAYER_RADIUS, type BombPoint } from '@calindra-strike/shared';
 import * as THREE from 'three';
-import { defuseProgress, fuseUrgency, secondsLeft, type BombView } from '../bomb.ts';
+import { defuseProgress, fuseUrgency, plantProgress, secondsLeft, type BombView } from '../bomb.ts';
 import { TEX } from './textures.ts';
 import { drawLidBadge } from '../laptop/badge.ts';
-import { LAPTOP_MODELS, chassisColor, drawBlackFridayRibbon, drawCalmScreen, drawIdleScreen, drawLaptopScreen, laptopModelOf } from '../laptop/draw.ts';
+import { LAPTOP_MODELS, chassisColor, drawBlackFridayRibbon, drawCalmScreen, drawIdleScreen, drawLaptopScreen, drawPlantScreen, laptopModelOf } from '../laptop/draw.ts';
 import type { LaptopModel } from '../laptop/scenarios.ts';
 
 const SCREEN_WIDTH_PX = 512;
@@ -307,6 +307,7 @@ export class BombRenderer {
     const { ctx, texture } = this.screen;
     if (bomb.state === 'planted' && bomb.defuser >= 0) drawLaptopScreen(ctx, SCREEN_WIDTH_PX, SCREEN_HEIGHT_PX, bomb.variant, defuseProgress(bomb, now), now);
     else if (bomb.state === 'planted') drawIdleScreen(ctx, SCREEN_WIDTH_PX, SCREEN_HEIGHT_PX, bomb.variant, secondsLeft(bomb, now), now);
+    else if (bomb.state === 'planting') drawPlantScreen(ctx, SCREEN_WIDTH_PX, SCREEN_HEIGHT_PX, bomb.variant, plantProgress(bomb, now), now);
     else drawCalmScreen(ctx, SCREEN_WIDTH_PX, SCREEN_HEIGHT_PX, bomb.variant, now);
     if (bomb.blackFriday) drawBlackFridayRibbon(ctx, SCREEN_WIDTH_PX, SCREEN_HEIGHT_PX, now);
     texture.needsUpdate = true;

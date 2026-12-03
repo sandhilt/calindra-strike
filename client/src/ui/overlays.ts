@@ -194,7 +194,7 @@ export class Overlays {
   private nextMap = '';
   private lastSeconds = -1;
   private readonly readyCountdownEl = h('p', { class: 'ready-countdown hidden' });
-  private readonly buyBox = h('div', { class: 'overlay hidden' });
+  private readonly buyBox = h('div', { class: 'overlay buy-overlay hidden' });
 
   constructor(
     private readonly root: HTMLElement,

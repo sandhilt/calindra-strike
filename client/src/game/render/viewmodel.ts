@@ -12,7 +12,7 @@ import { BELT_BURST_S, type BeltFlow, stepBeltFlow } from './belt-anim.ts';
 import { restingJumpPose, stepJumpPose } from './jump-pose.ts';
 import { SwingPlayer } from './hammer-swing.ts';
 import { type KickFeel, type KickState, fireKick, kickFeelFor, kickTotal, pistolShotPose, stepKick } from './kick-anim.ts';
-import { JAM_DROOP_SECONDS, JAM_DROOP_UNITS, jamRapPose } from './jam-anim.ts';
+import { JAM_DROOP_SECONDS, JAM_DROOP_UNITS, JAM_RECOVER_SECONDS, JAM_TILT_PITCH_RAD, JAM_TILT_ROLL_RAD, jamCatchBack, jamCatchLift, jamCatchShake, jamRapPose, jamRecover, jamSettle, jamWobbleLift, jamWobbleSide } from './jam-anim.ts';
 
 /** Sky light on the gun at full day; the day cycle scales it. */
 const VIEWMODEL_HEMI_INTENSITY = 1.4;
@@ -35,17 +35,16 @@ const PISTOL_KICK = { riseUnits: 0.85, backUnits: 3.6, pitchRad: 0.26 };
 /** Guns reloaded at a cover and a belt need less roll and dip than a magazine gun, or the action leaves the frame. */
 const RELOAD_FRAMING: Partial<Record<WeaponId, { roll: number; dip: number }>> = {
   [WEAPON.LMG]: { roll: 0.7, dip: 0.35 },
-  // The AWP is lifted by its exchange framing instead of lowered, so the fresh magazine and the hands stay in frame.
-  [WEAPON.SNIPER]: { roll: 1, dip: 0 },
 };
 const EXCHANGE_FRAMING = {
   [WEAPON.PISTOL]: { left: 2.2, up: 3.5, yaw: 0.95, roll: -0.2 },
   [WEAPON.RIFLE]: { left: 0.5, up: 3, yaw: 0.5, roll: 0.3 },
-  [WEAPON.SNIPER]: { left: 4.5, up: 6, yaw: 0.5, roll: 0.3 },
+  [WEAPON.SNIPER]: { left: 0.5, up: 3, yaw: 0.5, roll: 0.3 },
 };
 const MAGAZINE_GRIP = {
   [WEAPON.PISTOL]: new THREE.Vector3(1.25, -3.9, 2.2),
   [WEAPON.RIFLE]: new THREE.Vector3(-0.4, -7.2, -0.9),
+  [WEAPON.SNIPER]: new THREE.Vector3(-1.2, -4.3, 1),
 };
 const FULL_RELOAD_FRAMING = { roll: 1, dip: 1 } as const;
 /** Where the shooting hand's glove sits on the grip, in weapon units. */
@@ -146,8 +145,51 @@ export class ViewModel {
   private swayY = 0;
   private readonly kick: KickState = { thump: 0, push: 0 };
   private kickFeel: KickFeel = kickFeelFor(-1);
-  /** 0..1 blend of the jammed droop, so the gun sinks as the jam starts and lifts as it clears. */
+  /** 0..1 blend of the jammed droop, so the gun sinks as the jam starts (see `stepJam`). */
   private jamT = 0;
+  /** Seconds since the gun jammed, which times the catch and the settle; -1 while it works. */
+  private jamStart = -1;
+  /** Seconds since the rap that cleared the gun, which times the recover; -1 when no release is playing. */
+  private jamRelease = -1;
+  /** The droop and the settle when the gun was cleared: where the recover starts from. */
+  private jamHang = 0;
+  private jamSettled = 0;
+  /** Free-running seconds for the hand wobble, so it keeps moving through a clear. */
+  private jamClock = 0;
+
+  /**
+   * Advances the jam. A jam starts the catch and the hang (`jamStart` counts from 0, `jamT` blends the droop in). The
+   * rap that clears it starts the release (`jamRelease`), which lets the hang back up from where it was.
+   */
+  private stepJam(jammed: boolean, dt: number): void {
+    this.jamClock += dt;
+    if (jammed) {
+      this.jamStart = this.jamStart < 0 ? 0 : this.jamStart + dt;
+      this.jamRelease = -1;
+      this.jamT = stepBlend(this.jamT, true, dt, JAM_DROOP_SECONDS);
+      return;
+    }
+    if (this.jamStart >= 0) {
+      this.jamHang = smoothBlend(this.jamT);
+      this.jamSettled = jamSettle(this.jamStart);
+      this.jamStart = -1;
+      this.jamRelease = 0;
+    } else if (this.jamRelease >= 0) {
+      this.jamRelease += dt;
+      if (this.jamRelease >= JAM_RECOVER_SECONDS) this.jamRelease = -1;
+    }
+    this.jamT = 0;
+  }
+
+  /** How far the gun hangs now, as a share of JAM_DROOP_UNITS: the blend while jammed, then the recover after the clearing rap. */
+  private jamDroop(): number {
+    return this.jamRelease < 0 ? smoothBlend(this.jamT) : this.jamHang * jamRecover(this.jamRelease);
+  }
+
+  /** The share of the tilt and the wobble now: the settle while jammed, then the recover after the clearing rap. */
+  private jamTilt(): number {
+    return this.jamRelease < 0 ? jamSettle(this.jamStart) : this.jamSettled * jamRecover(this.jamRelease);
+  }
   private readonly jump = restingJumpPose();
   /** Seconds since the last AWP shot while its bolt is being worked, -1 when idle. */
   private boltCycle = -1;
@@ -295,6 +337,14 @@ export class ViewModel {
 
   setWeapon(id: WeaponId, skin: WeaponSkin = 'standard'): void {
     if (id === this.weaponId && skin === this.weaponSkin) return;
+    if (id !== this.weaponId) {
+      this.jamT = 0;
+      this.jamStart = -1;
+      this.jamRelease = -1;
+      this.jamHang = 0;
+      this.jamSettled = 0;
+      this.jamClock = 0;
+    }
     this.releaseWeapon();
     const m = buildWeapon(id, this.beltLinks, skin);
     m.group.traverse((o) => {
@@ -383,6 +433,16 @@ export class ViewModel {
     return this.model.muzzle.getWorldPosition(out);
   }
 
+  /**
+   * `point` (in this viewmodel's own scene) moved `distance` units in front of `world`, along the same line of sight, so an
+   * effect drawn in the world lands where the gun is drawn on screen, hip or aimed.
+   */
+  pointInWorld(point: THREE.Vector3, world: THREE.Camera, distance: number): THREE.Vector3 {
+    point.project(this.camera);
+    point.set(point.x, point.y, 0.5).unproject(world).sub(world.position).normalize();
+    return point.multiplyScalar(distance).add(world.position);
+  }
+
   /** Magazine position in this viewmodel's own scene, or false when the weapon has none. */
   magazineWorld(out: THREE.Vector3): boolean {
     const magazine = this.model?.rig.magazine;
@@ -455,19 +515,24 @@ export class ViewModel {
       ? EXCHANGE_FRAMING[this.weaponId]
       : null;
     const toEye = this.aimShift;
+    this.stepJam(p.jammed ?? false, dt);
     this.holder.position.set(
       bobX + this.swayX + (p.lean ?? 0) * LEAN_GUN_UNITS * (1 - aim) - this.side * (3 * sprint + present * BOLT_PRESENT.leftUnits + reload.tilt * (exchange?.left ?? 0)) + toEye[0] * aim,
-      bobY - dip - 2.8 * sprint - 2 * slide - 2.5 * prone * (1 - aim) - this.swayY + air + present * BOLT_PRESENT.upUnits + reload.tilt * (exchange?.up ?? 0) + toEye[1] * aim - smoothBlend(this.jamT) * JAM_DROOP_UNITS,
+      bobY - dip - 2.8 * sprint - 2 * slide - 2.5 * prone * (1 - aim) - this.swayY + air + present * BOLT_PRESENT.upUnits + reload.tilt * (exchange?.up ?? 0) + toEye[1] * aim - this.jamDroop() * JAM_DROOP_UNITS,
       toEye[2] * aim,
     );
     const seat = reload.seatKick * SEAT_KICK_UNITS;
-    this.jamT = stepBlend(this.jamT, p.jammed ?? false, dt, JAM_DROOP_SECONDS);
     const rap = jamRapPose(p.jamRap ?? -1);
-    this.kickGroup.position.set(-this.side * rap.side, kick * 0.4 + pistolShot.recoil * PISTOL_KICK.riseUnits - seat * 0.5 + rap.lift, kick * 2.4 + pistolShot.recoil * PISTOL_KICK.backUnits + seat);
+    const tilt = this.jamTilt();
+    this.kickGroup.position.set(
+      -this.side * (rap.side + jamCatchShake(this.jamStart) + jamWobbleSide(this.jamClock) * tilt),
+      kick * 0.4 + pistolShot.recoil * PISTOL_KICK.riseUnits - seat * 0.5 + rap.lift + jamCatchLift(this.jamStart) + jamWobbleLift(this.jamClock) * tilt,
+      kick * 2.4 + pistolShot.recoil * PISTOL_KICK.backUnits + seat + jamCatchBack(this.jamStart),
+    );
     this.kickGroup.rotation.set(
-      kick * 0.09 + pistolShot.recoil * PISTOL_KICK.pitchRad + reload.tilt * RELOAD_PITCH - 0.14 * sprint,
+      kick * 0.09 + pistolShot.recoil * PISTOL_KICK.pitchRad + reload.tilt * RELOAD_PITCH - 0.14 * sprint + JAM_TILT_PITCH_RAD * tilt,
       0.38 * sprint - this.side * rap.yaw,
-      0.3 * sprint - 0.21 * slide - reload.tilt * (exchange?.roll ?? RELOAD_ROLL * framing.roll) - this.side * rap.roll,
+      0.3 * sprint - 0.21 * slide - reload.tilt * (exchange?.roll ?? RELOAD_ROLL * framing.roll) - this.side * rap.roll - JAM_TILT_ROLL_RAD * tilt,
     );
 
     if (this.model) {
@@ -563,6 +628,10 @@ export class ViewModel {
       this.leftHand.position.copy(rig.supportBoltGrip).add(rig.bolt.position);
       this.supportTarget.lerp(this.leftHand.position, pose.supportBolt);
       this.leftHand.position.copy(this.supportTarget).sub(this.handRest).multiplyScalar(pose.hand);
+    } else if (this.leftHand && this.weaponId === WEAPON.SNIPER && this.spareMagazine?.visible) {
+      const spare = this.spareMagazine;
+      this.leftHand.position.copy(MAGAZINE_GRIP[WEAPON.SNIPER]).applyQuaternion(spare.quaternion)
+        .add(spare.position).sub(this.handRest).multiplyScalar(pose.hand);
     } else {
       this.leftHand?.position.copy(rig.handTarget).sub(this.handRest).multiplyScalar(pose.hand);
     }

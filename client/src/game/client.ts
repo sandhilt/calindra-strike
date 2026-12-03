@@ -161,6 +161,7 @@ import { ADS_BLEND_SECONDS, type AimState, aimFovFor, aimSensitivityScale, cross
 import { saveScreenshot } from '../screenshot.ts';
 import { unloadGuard } from './unload-guard.ts';
 import { type WorldView, applyShadowQuality, buildWorld, followShadow } from './render/world.ts';
+import { WORLD_FAR_UNITS, WORLD_NEAR_UNITS } from './render/world-camera.ts';
 
 const DEFUSE_DEATH_CAM_MS = 2_000;
 // Typing rhythm of the bug keyboard while planting or defusing, in ms between keystrokes.
@@ -286,7 +287,7 @@ export class ClientGame {
   readonly hud: Hud;
   readonly sfx: Sfx;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(74, 1, 1, 12000);
+  private readonly camera = new THREE.PerspectiveCamera(74, 1, WORLD_NEAR_UNITS, WORLD_FAR_UNITS);
   private readonly effects: Effects;
   private readonly view: ViewModel;
   private readonly podium = new PodiumScene();
@@ -1947,9 +1948,7 @@ export class ClientGame {
 
   /** A viewmodel point as it appears on screen, re-created in the world `distance` units in front of the camera. */
   private viewmodelPointInWorld(point: THREE.Vector3, distance: number): THREE.Vector3 {
-    point.project(this.view.camera);
-    point.set(point.x, point.y, 0.5).unproject(this.camera).sub(this.camera.position).normalize();
-    return point.multiplyScalar(distance).add(this.camera.position);
+    return this.view.pointInWorld(point, this.camera, distance);
   }
 
   /** Gun effects are anchored to the viewmodel, so they are skipped while it is hidden (scoped in or parachuting). */
@@ -2005,7 +2004,10 @@ export class ClientGame {
     this.sfx.shot(shot.weapon, null, shot.heavy);
     const melee = def.slot === 3;
     if (!melee) this.muzzleLight.intensity = 3.5;
-    const origin = this.gunOrigin(shotMuzzle);
+    // The tracer leaves the muzzle where it is drawn, so an aimed gun in the middle of the screen does not shoot from the hip.
+    const origin = this.viewmodelVisible()
+      ? this.viewmodelPointInWorld(this.view.muzzleWorld(shotMuzzle), VIEWMODEL_MUZZLE_FX_DISTANCE_UNITS)
+      : this.gunOrigin(shotMuzzle);
     shotOrigin.set(shot.ox, shot.oy, shot.oz);
     const renderT = this.serverNow() - INTERP_DELAY_MS;
     const projectile = this.effects.gun.projectile(LOCAL_SHOOTER, shot.weapon);

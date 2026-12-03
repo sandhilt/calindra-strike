@@ -208,14 +208,33 @@ test('at the end of an AWP reload the shooting hand takes the bolt, works it and
   const timing = weaponDef(WEAPON.SNIPER).reloadTiming;
   assert.ok(timing?.kind === 'magazine');
   const boltStart = timing.outTicks + timing.inTicks;
-  const at = (tick: number) => reloadPose(reloadCursor(timing, tick, 0));
+  const at = (tick: number) => reloadPose(reloadCursor(timing, tick, 0), WEAPON.SNIPER);
   assert.equal(at(timing.outTicks * 0.5).boltHand, 0, 'on the grip while the magazine comes out');
+  const lifting = at(boltStart + timing.boltTicks * 0.05);
+  assert.ok(lifting.boltLift > 0 && lifting.boltPull === 0, 'the handle lifts before sliding back');
   for (let tick = boltStart; tick < boltStart + timing.boltTicks; tick++) {
     const pose = at(tick);
-    assert.ok(pose.boltLift < 0.01 || pose.boltHand > 0.99, `hand on the handle while it moves (tick ${tick})`);
+    if (pose.boltPull > 0 || pose.boltLift > 0) {
+      assert.equal(pose.boltHand, 1, `hand on the handle while the bolt moves (tick ${tick})`);
+    }
   }
+  assert.equal(at(boltStart + timing.boltTicks * 0.8).boltLift, 0);
   assert.ok(at(boltStart + timing.boltTicks - 1).boltHand < 0.01, 'back on the grip when the reload ends');
 });
+
+for (const weapon of [WEAPON.SNIPER, WEAPON.PISTOL, WEAPON.RIFLE]) {
+  test(`${weaponDef(weapon).name} reaches the bolt hand pose before the bolt phase starts`, () => {
+    const timing = weaponDef(weapon).reloadTiming;
+    assert.ok(timing?.kind === 'magazine');
+    const boltStart = timing.outTicks + timing.inTicks;
+    const at = (tick: number) => reloadPose(reloadCursor(timing, tick, 0), weapon).boltHand;
+    assert.equal(at(timing.outTicks + timing.inTicks * 0.5), 0);
+    const midReach = at(timing.outTicks + timing.inTicks * 0.875);
+    assert.ok(midReach > 0 && midReach < 1);
+    assert.equal(at(boltStart), 1);
+    assert.ok(at(boltStart) - at(boltStart - 1) < 0.05);
+  });
+}
 
 for (const weapon of [WEAPON.PISTOL, WEAPON.RIFLE]) {
   test(`${weaponDef(weapon).name} clears the magazine, seats the spare and works the action`, () => {
@@ -248,6 +267,7 @@ for (const weapon of [WEAPON.PISTOL, WEAPON.RIFLE]) {
     const rack = at(outTicks + inTicks + boltTicks * 0.4);
     assert.equal(rack.spareLift, 0);
     assert.ok(rack.boltPull > 0.95);
+    assert.equal(rack.boltLift, 0);
     assert.equal(rack.supportBolt, 1);
     assert.equal(rack.hand, 1);
     assert.equal(at(outTicks + inTicks + boltTicks * 0.6).boltPull, 0);
@@ -255,11 +275,25 @@ for (const weapon of [WEAPON.PISTOL, WEAPON.RIFLE]) {
   });
 }
 
-test('the AWP rocks its magazine out and the fresh one in, so the swap reads from the front', () => {
-  const out = reloadPose({ phase: 'out', t: 0.9, shell: 0 }, WEAPON.SNIPER);
-  assert.ok(out.magPitch > 0, 'the old magazine rocks as it leaves');
-  assert.ok(out.sparePitch > 0, 'the fresh magazine arrives rocked');
-  const seated = reloadPose({ phase: 'in', t: 1, shell: 0 }, WEAPON.SNIPER);
-  assert.equal(seated.sparePitch, 0, 'and straightens as it seats');
+test('the AWP rolls back to its normal view as its bolt is worked, not after the reload', () => {
+  const tilt = (t: number) => reloadPose({ phase: 'bolt', t, shell: 0 }, WEAPON.SNIPER).tilt;
+  assert.equal(tilt(0), 1, 'still rolled when the bolt phase begins');
+  assert.ok(tilt(0.25) < tilt(0.1) && tilt(0.25) > 0, 'and it eases back while the bolt is pulled');
+  assert.ok(tilt(0.5) < 0.01, 'level again before the bolt has gone home');
+});
+
+test('the AWP swaps its magazine through the rifle exchange, with the gun held up and not dropped', () => {
+  const awp = (phase: 'out' | 'in', t: number) => reloadPose({ phase, t, shell: 0 }, WEAPON.SNIPER);
+  const leaving = awp('out', 0.6);
+  assert.equal(leaving.magGone, false, 'the old magazine is still in view while it falls');
+  assert.ok(leaving.magDrop > 0.3, 'and it is falling out of the well');
+  assert.ok(leaving.magPitch > 0, 'it rocks toward the shooter as it leaves');
+  assert.ok(leaving.sparePitch > 0, 'the fresh magazine arrives rocked');
+  assert.equal(awp('out', 0.5).tilt, 1, 'the gun is lifted for the swap');
+  assert.equal(awp('out', 0.5).dip, 0, 'and not lowered');
+  assert.equal(awp('in', 0.5).dip, 0, 'nor while the fresh magazine seats');
+  const seated = awp('in', 1);
+  assert.equal(seated.sparePitch, 0, 'the fresh magazine straightens as it seats');
+  assert.equal(seated.spareLift, 0);
   assert.equal(reloadPose({ phase: 'out', t: 0.9, shell: 0 }, WEAPON.LMG).magPitch, 0, 'other guns are not rocked');
 });

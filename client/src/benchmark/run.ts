@@ -5,6 +5,7 @@ import { renderPixelRatio, type Quality } from '../game/render/quality.ts';
 import { RT } from '../game/render/rt-levels.ts';
 import { lightRtSupported } from '../game/render/rt-support.ts';
 import { buildWorld, followShadow, type WorldView } from '../game/render/world.ts';
+import { WORLD_FAR_UNITS, WORLD_NEAR_UNITS } from '../game/render/world-camera.ts';
 import { benchmarkSetup, isRtVariant, type BenchmarkOptions, type BenchmarkTier } from './options.ts';
 import { gpuName, heapMb } from './perf-sources.ts';
 import { createGpuTimer, medianTiming } from './gpu-timer.ts';
@@ -86,7 +87,7 @@ async function measure(
     host.append(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(74, width / height, 1, 12000);
+    const camera = new THREE.PerspectiveCamera(74, width / height, WORLD_NEAR_UNITS, WORLD_FAR_UNITS);
     scene.add(camera);
     const view = buildWorld(map, scene, profile);
     world = view;

@@ -56,6 +56,9 @@ test('the viewer URL holds the jammed pose only when asked for it', () => {
   assert.equal(viewerRequest('?viewer&weapon=awp&jam=1')?.jam, true);
   assert.equal(viewerRequest('?viewer&weapon=awp&jam=0')?.jam, false);
   assert.equal(viewerRequest('?viewer&weapon=awp&jam=true')?.jam, false, 'only the literal 1 holds it');
+  for (const id of [WEAPON.HAMMER, WEAPON.MGL]) {
+    assert.equal(viewerRequest(`?viewer&weapon=${encodeURIComponent(weaponDef(id).tag)}&jam=1`)?.jam, false);
+  }
 });
 
 test('the viewer URL selects the skin and aim pose and clamps reload progress', () => {

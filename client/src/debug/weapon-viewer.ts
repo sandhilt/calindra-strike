@@ -264,6 +264,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
         panel.hidden = locked;
       }, perf.reset);
       scenarioHost.replaceChildren(scenario.controls);
+      stage.append(...scenario.overlays);
       return;
     }
     scenario?.dispose();
@@ -339,7 +340,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
       deployFrac: -1,
       aim: aimT,
       hidden: aim.overlay !== 'none',
-      jammed,
+      jammed: jammed && jams(def),
       jamRap: rap.elapsed,
     });
     if (reload.playing && total > 0) scrub.value = String(Math.round((reload.elapsed / total) * SCRUB_STEPS));

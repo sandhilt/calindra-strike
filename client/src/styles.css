@@ -1718,6 +1718,8 @@ input:focus-visible {
   border-bottom: 1px solid var(--line);
   overflow-x: auto;
   overflow-y: hidden;
+  /* Not a flex item that can shrink: the tallest page makes the menu hit its max height, and a shrinking row clips the tab labels. */
+  flex: none;
 }
 
 .menu-tab {

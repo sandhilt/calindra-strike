@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { getMap } from '@calindra-strike/shared';
 import { QUALITY } from './game/render/quality.ts';
 import { buildWorld } from './game/render/world.ts';
+import { WORLD_FAR_UNITS, WORLD_NEAR_UNITS } from './game/render/world-camera.ts';
 import { DAY_EXPOSURE, buildLooks } from './game/render/day-look.ts';
 
 const q = new URLSearchParams(location.search);
@@ -24,7 +25,7 @@ world.applyLook(looks.day);
 renderer.toneMappingExposure = looks.day.exposure;
 world.update(0, 0);
 
-const camera = new THREE.PerspectiveCamera(n('fov', 75), width / height, 1, 12000);
+const camera = new THREE.PerspectiveCamera(n('fov', 75), width / height, WORLD_NEAR_UNITS, WORLD_FAR_UNITS);
 const yaw = (n('yaw', 0) * Math.PI) / 180;
 const pitch = (n('pitch', 0) * Math.PI) / 180;
 camera.position.set(n('x', 0), n('y', 100), n('z', 0));

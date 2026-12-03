@@ -9,7 +9,7 @@ import { PROJECTILE_STYLES, TRACER, type ProjectilePattern, type ProjectileStyle
 import { projectileRay } from './tracer-policy.ts';
 import { QUALITY, type Quality } from './quality.ts';
 import { WaterFx } from './water-fx.ts';
-import { addRainbowStops, isRainbowPaint } from './spray-look.ts';
+import { drawSprayShape, isRainbowPaint, paintRainbowSpray } from './spray-look.ts';
 
 interface Tracer {
   mesh: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
@@ -46,13 +46,6 @@ const GLINT_LIFE_SECONDS = 0.45;
 const MAX_SPARKS = 500;
 const MAX_CUBES = 240;
 
-/** Hue gradient across the 256 px spray texture, drawn with the same fill path as a flat colour. */
-function rainbowFill(g: CanvasRenderingContext2D): CanvasGradient {
-  const gradient = g.createLinearGradient(0, 0, 256, 256);
-  addRainbowStops(gradient);
-  return gradient;
-}
-
 function holeTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -68,6 +61,9 @@ function holeTexture(): THREE.CanvasTexture {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+
+/** Spray textures are square; the paint and glow are drawn into this many px. */
+const SPRAY_TEXTURE_PX = 256;
 
 /** Pooled combat effects: tracers, bullet holes, sparks, hit bursts, flashes, corpses. */
 export class Effects {
@@ -161,25 +157,12 @@ export class Effects {
     let texture = this.sprayTextures.get(color);
     if (!texture) {
       const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 256;
+      canvas.width = canvas.height = SPRAY_TEXTURE_PX;
       const g = canvas.getContext('2d');
       if (!g) return;
-      const fill = isRainbowPaint(color) ? rainbowFill(g) : color;
       const image = brandImage('eitri');
-      if (image) {
-        const scale = 256 / Math.max(image.naturalWidth, image.naturalHeight);
-        const w = image.naturalWidth * scale;
-        const h = image.naturalHeight * scale;
-        g.drawImage(image, (256 - w) / 2, (256 - h) / 2, w, h);
-        g.globalCompositeOperation = 'source-in';
-        g.fillStyle = fill;
-        g.fillRect(0, 0, 256, 256);
-      } else {
-        g.fillStyle = fill;
-        g.beginPath();
-        g.arc(128, 128, 120, 0, Math.PI * 2);
-        g.fill();
-      }
+      if (isRainbowPaint(color)) paintRainbowSpray(g, image, SPRAY_TEXTURE_PX);
+      else drawSprayShape(g, image, SPRAY_TEXTURE_PX, color);
       texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
       this.sprayTextures.set(color, texture);
@@ -187,6 +170,8 @@ export class Effects {
     const mesh = this.sprays[this.sprayIdx];
     this.sprayIdx = (this.sprayIdx + 1) % this.sprays.length;
     mesh.material.map = texture;
+    // The neon texture is drawn bright on purpose: it skips tone mapping, so the day and night look leaves it as painted.
+    mesh.material.toneMapped = !isRainbowPaint(color);
     mesh.material.needsUpdate = true;
     mesh.position.copy(pos).addScaledVector(normal, 0.4);
     mesh.up.set(0, 1, 0);

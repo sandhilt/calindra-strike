@@ -1,4 +1,4 @@
-import { isBrandMat } from './brands.ts';
+import { brandMat, isBrandMat } from './brands.ts';
 import { MapBuilder } from './builder.ts';
 import { buildShopping, FOUNTAIN } from './shopping.ts';
 import { SUPPLY_STAND } from './shopping-top.ts';
@@ -338,6 +338,23 @@ function decorations(b: MapBuilder, base: MapDef): void {
     swag(sign.max.x + 30, sign.max.x + 192, 154, FACADE_Z + 12, 16, 7);
     swag(sign.min.x - 150, sign.min.x - 40, 124, FACADE_Z + 12, 10, 5);
     swag(sign.max.x + 40, sign.max.x + 150, 124, FACADE_Z + 12, 10, 5);
+  }
+
+  // Author the north pharmacy's strands once. The mirror places them on Droga Raio.
+  const pharmacySign = signs.find(({ mat }) => mat === brandMat('pague-pouco'));
+  if (pharmacySign) {
+    const fascia = backing.find(({ min, max }) => max.z === pharmacySign.min.z &&
+      min.x < pharmacySign.min.x && max.x > pharmacySign.max.x &&
+      min.y < pharmacySign.min.y && max.y > pharmacySign.max.y);
+    if (fascia) {
+      const inset = 24;
+      const face = fascia.max.z + 4;
+      // Leave the central panel and holly clear, and frame each cross from above and below.
+      for (const y of [pharmacySign.max.y - 2, pharmacySign.min.y + 7]) {
+        swag(fascia.min.x + inset, pharmacySign.min.x - inset, y, face, 5, 9);
+        swag(pharmacySign.max.x + inset, fascia.max.x - inset, y, face, 5, 9);
+      }
+    }
   }
 
   // Gift stacks in the open atrium and at the food court tree.

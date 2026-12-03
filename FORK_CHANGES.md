@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-03
+
+- On the Christmas map (`MapDef.festive`, set on `shopping-natal`) every player figure wears a Christmas kit: Santa hat with beard and whiskers, elf hat with scarf, or reindeer antlers with a red nose, picked from the player's name (`client/src/game/render/festive-kits.ts`, one shared mesh per kit, also on the podium). Look only.
+
 ### 2026-12-02
 
 - The free-fall panel moves to the right edge while the buy menu is open, so it no longer sits on top of the menu (`.buying .drop-hud` in `client/src/styles.css`, class set by `ClientGame.updateHud`). Style only.

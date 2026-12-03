@@ -194,4 +194,6 @@ export interface MapDef {
   lights: MapLight[];
   props: MapProp[];
   theme: MapTheme;
+  /** A Christmas map: the players' figures wear a hat, beard, antlers or scarf. Look only. */
+  festive?: true;
 }

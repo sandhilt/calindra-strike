@@ -5,6 +5,7 @@ import { smoothBlend, stepBlend } from './movement-pose.ts';
 import { ADS_BLEND_SECONDS } from './ads-view.ts';
 import { SwingPlayer } from './hammer-swing.ts';
 import { buildWeapon, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
+import { festiveGeometry, festiveKitFor } from './festive-kits.ts';
 
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 
@@ -57,14 +58,18 @@ function canopyTexture(color: string): THREE.CanvasTexture {
   return t;
 }
 
-/** Colours of the trim, trousers and boots, and whether the figure carries a weapon. */
+/** Colours of the trim, trousers and boots, whether the figure carries a weapon, and whether it wears a Christmas kit. */
 export interface AvatarLook {
   armed: boolean;
+  /** A hat, beard, antlers or scarf picked from the name (`festiveKitFor`), drawn as one mesh. Absent counts as false. */
+  festive?: boolean;
   trim: string;
   pants: string;
   boots: string;
 }
 const SOLDIER_LOOK: AvatarLook = { armed: true, trim: '#232322', pants: '#30302e', boots: '#151515' };
+/** The soldier at Christmas: the same figure with a kit on, for maps flagged `festive`. */
+export const FESTIVE_SOLDIER_LOOK: AvatarLook = { ...SOLDIER_LOOK, festive: true };
 /** Hora de almoçar colleagues: the same figure, white from head to toe and unarmed. */
 export const COLLEAGUE_LOOK: AvatarLook = { armed: false, trim: '#dcdcd6', pants: '#ecece8', boots: '#d2d2cc' };
 /** Unarmed arms hang by the sides instead of pointing a gun forward (radians around the shoulders). */
@@ -160,6 +165,11 @@ export class Avatar {
     part(this.head, 15, 3, 15, dark, 0, 13.5, 0);
     part(this.head, 12, 5, 2, visor, 0, 8, -7.4);
     part(this.head, 12.2, 0.8, 2.2, lime, 0, 5.4, -7.5);
+    if (look.festive) {
+      const kit = new THREE.Mesh(festiveGeometry(festiveKitFor(name)), this.mat({ vertexColors: true, roughness: 0.85 }));
+      kit.castShadow = true;
+      this.head.add(kit);
+    }
     this.upper.add(this.head);
 
     // weapon + arms rotate with pitch around the shoulders

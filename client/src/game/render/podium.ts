@@ -1,6 +1,6 @@
 import { type ResultRow, STANCE, WEAPON } from '@calindra-strike/shared';
 import * as THREE from 'three';
-import { Avatar } from './avatar.ts';
+import { Avatar, type AvatarLook } from './avatar.ts';
 import { canvasTexture, drawEitri, drawLogo } from './textures.ts';
 
 const PLACES = [
@@ -155,7 +155,7 @@ export class PodiumScene {
     this.scene.add(this.confettiMesh);
   }
 
-  setResults(results: ResultRow[], colorFor: (r: ResultRow) => string): void {
+  setResults(results: ResultRow[], colorFor: (r: ResultRow) => string, look?: AvatarLook): void {
     for (const a of this.avatars) {
       this.stand.remove(a.root);
       a.dispose();
@@ -163,7 +163,7 @@ export class PodiumScene {
     this.avatars = [];
     results.slice(0, 3).forEach((r, i) => {
       const pl = PLACES[i];
-      const a = new Avatar(r.name, colorFor(r));
+      const a = new Avatar(r.name, colorFor(r), look);
       a.setWeapon(i === 0 ? WEAPON.SNIPER : WEAPON.RIFLE);
       a.root.position.set(pl.x, pl.h, 0);
       a.root.rotation.y = Math.PI;

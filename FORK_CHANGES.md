@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-03
+- Sights, carry handles, scope mounts and optics now stand on the receiver or handguard instead of hanging in the air, and a test (`client/test/weapon-connected.test.ts`) keeps every weapon in one piece.
 - Forja: Vulcão, a variant of Forja built from the same map with a volcano option: a stepped rock cone with a smoking crater and four lava pools on the anvil. Lava burns about 40 health a second (server, no killer, `lava: 1` on the kill event, feed line "queimou na lava"), spawns and airdrops skip it, and bots and MCP `hunt` route around it (`shared/src/maps/lava.ts`, `forja-vulcao.ts`, `server/src/game.ts`, `nav.ts`, `bot.ts`). The smoke follows `QualityProfile.ventSmoke`, so `desempenho` builds none. Needs the Forja neon change first. Protocol 38 unchanged.
 - Added 19 Norse-themed guns across pistols, shotguns, SMGs, rifles and snipers (`shared/src/weapons.ts`).
 - Skuld G18 and Freyr F2 fire three-round bursts with staggered client effects (`sim.ts`, `shot-fx.ts`).

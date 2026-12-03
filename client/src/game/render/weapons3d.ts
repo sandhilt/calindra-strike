@@ -546,41 +546,109 @@ function revolverCartridge(x: number, y: number, z: number, length: number): Dru
   return { group, tip };
 }
 
+/** Turn a side profile drawn in Z and Y into a solid of the given width. */
+function revolverProfile(g: THREE.Group, shape: THREE.Shape, width: number, material: THREE.Material, x = 0): void {
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false, curveSegments: 8 });
+  geometry.translate(0, 0, -width / 2).rotateY(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.x = x;
+  g.add(mesh);
+}
+
+function revolverGrip(g: THREE.Group, [width, height, depth, y, z]: BoxShape): void {
+  const grip = part(g, 0, y, z);
+  grip.rotation.x = -0.3;
+  const top = height / 2;
+  const bottom = -top;
+  const front = -depth / 2;
+  const back = depth / 2;
+  const core = new THREE.Shape().moveTo(front, top).lineTo(front + 0.18, bottom + 0.42)
+    .quadraticCurveTo(front + 0.27, bottom, 0, bottom)
+    .quadraticCurveTo(back, bottom, back, bottom + 0.72).lineTo(back, top);
+  core.closePath();
+  revolverProfile(grip, core, width, mats.gun);
+
+  const panel = new THREE.Shape().moveTo(front + 0.12, top - 0.37).lineTo(front + 0.27, bottom + 0.54)
+    .quadraticCurveTo(front + 0.34, bottom + 0.17, 0, bottom + 0.17)
+    .quadraticCurveTo(back - 0.1, bottom + 0.17, back - 0.1, bottom + 0.75)
+    .lineTo(back - 0.1, top - 0.29).quadraticCurveTo(0, top - 0.06, front + 0.12, top - 0.37);
+  for (const side of [-1, 1]) {
+    revolverProfile(grip, panel, 0.24, mats.ash, side * (width / 2 + 0.08));
+  }
+
+  const cap = new THREE.Shape().moveTo(front + 0.17, bottom + 0.48)
+    .quadraticCurveTo(0, bottom + 0.1, back - 0.02, bottom + 0.72)
+    .quadraticCurveTo(back + 0.02, bottom - 0.14, 0, bottom - 0.14)
+    .quadraticCurveTo(front + 0.17, bottom - 0.14, front + 0.17, bottom + 0.48);
+  revolverProfile(grip, cap, width + 0.43, mats.bronze);
+
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.1, 10, 24), mats.bronze);
+  ring.rotation.y = Math.PI / 2;
+  ring.position.set(0, bottom - 0.63, 0);
+  grip.add(ring);
+}
+
 function buildRevolver(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['revolver'], sightTop: number): void {
   const { frame, barrel, underlug, cylinder, grip } = geometry;
   modelBox(g, frame, mats.gun);
-  modelBox(g, underlug, mats.gun2);
-  modelCylinder(g, barrel, mats.gun);
-  modelBox(g, grip, mats.gun);
+  revolverGrip(g, grip);
   for (const side of [-1, 1] as const) {
-    bx(g, 0.31, 3.6, 1.5, mats.ash, side * 0.69, grip[3] - 0.1, grip[4], 0.24);
-    engraveRune(g, 'othala', 0.94, side * frame[0] / 2, 1.12, 0.39, side, mats.bronze);
+    engraveRune(g, 'othala', 0.94, side * frame[0] / 2, 1.12, 0.39, side);
   }
   bx(g, 1.86, 0.56, 5.15, mats.gun, 0, 0.22, -2.42);
   const strap: BoxShape = [1.48, 0.34, 5.65, 2.57, -2.79];
   modelBox(g, strap, mats.gun);
-  const rib: BoxShape = [0.67, 0.26, 5.78, 2.63, -7.88];
+
+  const [barrelRadius, barrelLength, boreY, barrelZ] = barrel;
+  const muzzleZ = barrelZ - barrelLength / 2;
+  const coneZ = barrelZ + barrelLength / 2;
+  const barrelProfile = [
+    [0, muzzleZ + 0.6], [0.31, muzzleZ + 0.6], [0.31, muzzleZ + 0.08], [0.36, muzzleZ],
+    [barrelRadius - 0.04, muzzleZ], [barrelRadius, muzzleZ + 0.04], [barrelRadius, coneZ - 0.38],
+    [0.74, coneZ - 0.24], [0.74, coneZ - 0.06], [0.66, coneZ], [0, coneZ],
+  ].map(([radius, z]) => new THREE.Vector2(radius, z));
+  const barrelMesh = new THREE.Mesh(new THREE.LatheGeometry(barrelProfile, 32), mats.gun);
+  barrelMesh.rotation.x = Math.PI / 2;
+  barrelMesh.position.y = boreY;
+  g.add(barrelMesh);
+
+  const [lugWidth, lugHeight, lugLength, lugY, lugZ] = underlug;
+  const lugFront = lugZ - lugLength / 2;
+  const lugRear = lugZ + lugLength / 2;
+  const lugTop = lugY + lugHeight / 2;
+  const lugBottom = lugY - lugHeight / 2;
+  const lug = new THREE.Shape().moveTo(lugFront, lugTop).lineTo(lugFront, lugBottom + 0.48)
+    .quadraticCurveTo(lugFront + 0.06, lugBottom, lugFront + 0.54, lugBottom)
+    .lineTo(lugRear, lugBottom).lineTo(lugRear, lugTop);
+  lug.closePath();
+  revolverProfile(g, lug, lugWidth, mats.gun);
+
+  const rib: BoxShape = [0.66, 0.18, 5.76, 2.87, -7.89];
   modelBox(g, rib, mats.raven);
-  for (const z of [-5.83, -7.55, -9.27]) bx(g, 1.28, 0.23, 0.23, mats.gun2, 0, 2.53, z);
+  for (const z of [-5.25, -6.8, -8.35, -9.9, -10.57]) {
+    bx(g, 0.61, 0.24, 0.32, mats.gun, 0, 2.67, z);
+  }
 
   // Rear notch and front blade share the same sight line.
   for (const x of [-0.45, 0.45]) post(g, strap, x, -0.3, 0.34, 0.39, sightTop, mats.gun2);
   post(g, rib, 0, -10.2, 0.37, 0.75, sightTop, mats.bronze);
   bx(g, 0.24, 0.21, 0.08, mats.lime, 0, sightTop - 0.17, -9.82);
-  cyl(g, 0.33, 0.04, mats.raven, 0, barrel[2], barrel[3] - barrel[1] / 2);
-  bx(g, 0.42, 0.32, 1.75, mats.gun, 0, -1.36, -0.76);
-  bx(g, 0.42, 1.32, 0.31, mats.gun, 0, -0.75, -1.58);
-  bx(g, 0.29, 0.67, 0.28, mats.bronze, 0, -0.72, -0.64, 0.26);
+
+  const guard = new THREE.Shape().moveTo(0.63, 0.04).lineTo(-2.08, 0.04)
+    .quadraticCurveTo(-2.13, -1.65, -1.36, -1.65).lineTo(0.47, -1.65);
+  guard.closePath();
+  const opening = new THREE.Path().moveTo(0.21, -0.24).lineTo(-1.78, -0.24)
+    .quadraticCurveTo(-1.75, -1.36, -1.16, -1.36).lineTo(0.09, -1.36);
+  opening.closePath();
+  guard.holes.push(opening);
+  revolverProfile(g, guard, 0.52, mats.gun);
+  bx(g, 0.29, 0.67, 0.28, mats.bronze, 0, -0.46, -0.64, 0.26);
 
   const hammer = part(g, 0, 0, 0);
   bx(hammer, 0.52, 0.89, 0.64, mats.bronze, 0, 2.36, 1.3, -0.28);
   bx(hammer, 0.69, 0.23, 0.64, mats.bronze, 0, 2.82, 1.55);
   rig.bolt = hammer;
   rig.boltPull.set(0, 0, 0.36);
-
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.095, 8, 20), mats.bronze);
-  ring.position.set(0, -4.69, 1.56);
-  g.add(ring);
 
   // The crane pivots from the lower frame. Positive Z rotation takes the cylinder left.
   const hinge = part(g, -0.82, 0.25, cylinder.z);

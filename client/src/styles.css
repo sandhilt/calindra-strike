@@ -3276,16 +3276,16 @@ input:focus-visible {
 .zpc-chip {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
   padding: 8px 12px;
   font-family: var(--mono);
   color: var(--text);
   pointer-events: none;
 }
-.zpc-coin { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); }
+.zpc-coin { width: 72px; height: 72px; flex: none; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); }
 .zpc-text { display: flex; flex-direction: column; line-height: 1.2; }
-.zpc-text b { color: var(--lime); font-size: 16px; }
-.zpc-text small { color: var(--muted); font-size: 11px; }
+.zpc-text b { color: var(--lime); font-size: 26px; }
+.zpc-text small { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .zpc-chart { width: 120px; height: 34px; }
 .carrapeta-banner {
   width: min(470px, calc(100% - 24px));

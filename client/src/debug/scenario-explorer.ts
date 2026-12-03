@@ -32,6 +32,8 @@ const MOUSE_YAW_DEGREES = 0.022;
 /** Any simulation seed: the explorer is single-player, so its spread only needs to vary between shots. */
 const WALK_SEED = 1;
 const MELEE_SLOT = 3;
+/** How far ahead of the camera the muzzle effects are drawn; the same as the match (`VIEWMODEL_MUZZLE_FX_DISTANCE_UNITS`). */
+const MUZZLE_FX_DISTANCE_UNITS = 30;
 /** The explorer shoots as the local player, so its tracers and shots carry the same shooter id as the match. */
 const LOCAL_SHOOTER = -1;
 const RAINBOW_CHOICES: readonly { v: RainbowMode; label: string }[] = [
@@ -231,12 +233,10 @@ export function createScenarioExplorer(
     if (mode === 'walk') giveWeapon(player, id);
   }
 
-  /** Where a shot's tracer leaves the gun, as the client places it: a little ahead of the camera and below it. */
+  /** Where a shot's tracer and flash leave the gun, as the client places them: the muzzle where it is drawn, aimed or not. */
   function muzzlePoint(): THREE.Vector3 {
-    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-    const down = new THREE.Vector3(0, -1, 0).applyQuaternion(camera.quaternion);
-    return camera.position.clone().addScaledVector(fwd, 30).addScaledVector(right, 7).addScaledVector(down, 6);
+    const gun = getGun();
+    return gun.pointInWorld(gun.muzzleWorld(new THREE.Vector3()), camera, MUZZLE_FX_DISTANCE_UNITS);
   }
 
   /** Plays the reload sounds at the tick they come due, the way the client plays the local player's reload. */

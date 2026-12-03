@@ -12,6 +12,21 @@ export function stepBlend(current: number, active: boolean, dt: number, seconds 
   return active ? Math.min(1, current + step) : Math.max(0, current - step);
 }
 
+/** What takes the gun out of the run pose. The reload is authored against the walking pose, so the run offsets pull the hands off their anchors. */
+export interface RunPoseGate {
+  sprinting: boolean;
+  firing: boolean;
+  /** Seconds left of the pause after a shot before the run pose comes back. */
+  fireRecovery: number;
+  aim: number;
+  /** A reload is playing. */
+  reloading: boolean;
+}
+
+export function runPoseHeld(g: RunPoseGate): boolean {
+  return g.sprinting && !g.firing && g.fireRecovery === 0 && g.aim === 0 && !g.reloading;
+}
+
 export function smoothBlend(t: number): number {
   return t * t * (3 - 2 * t);
 }

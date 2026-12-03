@@ -47,10 +47,15 @@ test('the viewer URL accepts every weapon tag, including unaccented lowercase ta
 
 test('the viewer URL requires its own key and defaults unknown choices', () => {
   assert.equal(viewerRequest('?weapon=awp&aim=1'), null);
-  const defaults = { weapon: WEAPON.MGL, skin: 'standard', aim: false, reload: null, jam: false, weather: null, flash: false, gameMode: null, laptop: null, story: null, map: null };
+  const defaults = { weapon: WEAPON.MGL, skin: 'standard', aim: false, run: false, reload: null, jam: false, weather: null, flash: false, gameMode: null, laptop: null, story: null, map: null };
   assert.deepEqual(viewerRequest('?viewer'), defaults);
   assert.deepEqual(viewerRequest('?viewer&weapon=unknown&skin=unknown&aim=true&reload=bad'), defaults);
   assert.deepEqual(viewerRequest('?viewer&skin=standard&reload='), defaults);
+});
+
+test('the viewer URL holds the run pose only for run=1', () => {
+  assert.equal(viewerRequest('?viewer&weapon=faisca&run=1')?.run, true);
+  assert.equal(viewerRequest('?viewer&weapon=faisca&run=true')?.run, false);
 });
 
 test('the viewer URL holds the jammed pose only when asked for it', () => {
@@ -84,7 +89,7 @@ test('the viewer URL start opens the Forja in the climate and holds the flash on
 
 test('the viewer URL selects the skin and aim pose and clamps reload progress', () => {
   assert.deepEqual(viewerRequest('?viewer&skin=carrapeta&aim=1&reload=0.35'), {
-    weapon: WEAPON.MGL, skin: 'carrapeta', aim: true, reload: 0.35, jam: false, weather: null, flash: false, gameMode: null, laptop: null, story: null, map: null,
+    weapon: WEAPON.MGL, skin: 'carrapeta', aim: true, run: false, reload: 0.35, jam: false, weather: null, flash: false, gameMode: null, laptop: null, story: null, map: null,
   });
   assert.equal(viewerRequest('?viewer&reload=-1')?.reload, 0);
   assert.equal(viewerRequest('?viewer&reload=2')?.reload, 1);

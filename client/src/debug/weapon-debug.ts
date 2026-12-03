@@ -10,6 +10,8 @@ export interface ViewerRequest {
   weapon: WeaponId;
   skin: WeaponSkin;
   aim: boolean;
+  /** Holds the run pose (`run=1`), the viewer's **correndo** row, so a sprint pose can be checked still. */
+  run: boolean;
   reload: number | null;
   /** Holds the jammed pose (`jam=1`); a gun that cannot jam ignores it. */
   jam: boolean;
@@ -70,6 +72,7 @@ export function viewerRequest(search: string): ViewerRequest | null {
     weapon,
     skin: params.get('skin') === 'carrapeta' ? 'carrapeta' : 'standard',
     aim: params.get('aim') === '1',
+    run: params.get('run') === '1',
     reload: Number.isFinite(reload) ? Math.min(1, Math.max(0, reload)) : null,
     jam: params.get('jam') === '1' && jams(weaponDef(weapon)),
     weather: parseWeather(params.get('weather')),

@@ -1189,10 +1189,13 @@ export class Game {
       colleagues: this.colleagues,
       restaurants: this.mode === 'almoco' ? this.map.restaurants.slice(this.lunchRound.target, this.lunchRound.target + 1) : this.map.restaurants,
       interiors: this.map.interiors,
+      roundLive: this.liveElimination() && this.elimination.kind === 'playing',
       supplies: this.map.supplies.map((stand, at) => ({ ...stand, ready: this.supplyReadyAt[at] <= this.tick })),
     };
+    // Survivors stand still through the pause: the round is over, and a roaming goal would walk them off into a shop.
+    const pause = this.liveElimination() && this.elimination.kind === 'pause';
     for (const p of list) {
-      if (!p.brain || !p.alive || p.queue.length >= 2) continue;
+      if (!p.brain || !p.alive || pause || p.queue.length >= 2) continue;
       p.queue.push(p.brain.think(p, env));
       if (p.brain.takeSpotted()) this.botRadioSay(p, 'enemySpotted');
     }

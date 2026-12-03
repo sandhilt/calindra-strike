@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-03
 
+- Sale easels (cavaletes) no longer flicker from a distance: the printed face floated 0.06 units off the panel and the ribbon 0.08 units off the print, less than the depth buffer resolves past about 1000 units. The print and ribbon now float 0.3 units (along the panel's own normal, so the tilt no longer eats into it) and their materials carry a polygon offset, the ribbon's stronger. The recycle bins' printed panels got the same 0.3 gap. Look only (`client/src/game/render/mall-scenery.ts`).
 - The pause menu's tab row no longer gets squeezed: with the tallest page the menu reached its max height and flex shrank `.menu-tabs`, clipping the labels (36 px row measured down to 14 px in a static copy of the layout). The row now has `flex: none` in `client/src/styles.css`. Look only.
 - Aimed shots leave from the gun: the tracer (match) and the muzzle flash and tracer (debug explorer) started at a fixed spot near the hip, so with the gun centred by aiming they came from where it would be without aiming. They now start at the muzzle as drawn (`ViewModel.pointInWorld` in `client/src/game/render/viewmodel.ts`, used by `ClientGame.onLocalShot` and the explorer's `muzzlePoint`). Look only.
 

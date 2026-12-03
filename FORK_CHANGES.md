@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-03
+- The loadout menu (pause menu and **pronto?**) offers only the three original primaries again, as a flat list (`loadout` is `true` only for the Forja R7, Brokkr SMG and Trovão 12 in `shared/src/weapons.ts`). The 14 newer primaries are chosen only through the ZupoCoin buy menu. `PRIMARY_CHOICES` shrinks with it, so the MCP `join` and `choose_loadout` enums, the protocol check and the bots' primary roll follow. No protocol bump: a saved setting with a newer primary falls back to the default.
 - The "eliminado" banner fades out `DEATH_BANNER_MS` (4 s) after a death instead of staying while you watch, so it no longer sits over the spectator camera in LMS, Gincana and the debug defusion death cam (`deathBannerFaded` in `client/src/game/death-banner.ts`, `Hud.setDeathFaded`, `.death.faded`). It shows again on the next death. The respawn countdown goes with it. Client only.
 - The defusion laptop overlay (planting and defusing) is up to 960 px wide instead of 720, so its screens can be read in a match (`.defuse-overlay` in `client/src/styles.css`). Small windows still shrink it to fit their height, so its top is never cut.
 - First blood is announced once per round only in LMS and Gincana. In debug defusion and hora de almoçar it is announced once per match, no longer again when a round turns (`Game.startBombRound` and `startLunchRound` stopped re-arming it). Server only, no protocol change.

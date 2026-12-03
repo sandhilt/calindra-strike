@@ -230,7 +230,7 @@ The game validates client messages, limits traffic and commands, sanitizes names
 
 ## Controls
 
-On **pronto?**, use **1–9** or click to choose a primary category, then choose a weapon. **0** advances if a category has more than nine weapons. **Esc** returns to the categories. Under **jogo** in the pause menu, focus the category or weapon selector to use its number shortcuts. The loadout selects a primary. In ZPC modes the loadout is locked and the buy menu sells pistols and primaries.
+On **pronto?** and under **jogo** in the pause menu, the loadout offers the three original primaries (the Forja R7, the Brokkr SMG and the Trovão 12): press **1–3** or click. Every other weapon is bought with ZPC in the buy menu, so the new guns can only be picked in a ZPC match. In ZPC modes the loadout is locked and the buy menu sells pistols and primaries. The buy menu picks a category with **1–9**, **0** advances past nine weapons and **Backspace** returns to the categories.
 
 With the Escudo Balístico in the primary slot (**1**), the shield is in your left hand and the pistol from your secondary slot is in your right. Press **2** to bring the pistol into hand: only then does the left button fire.
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { WEAPON, weaponDef } from '@calindra-strike/shared';
+import { BUY_MENU_WEAPONS, WEAPON, weaponDef } from '@calindra-strike/shared';
 import { categoryMenuKey, categoryWeaponKey, isReadyKey, weaponCategories, weaponMenuKey, weaponMenuLevels, weaponPage, weaponsInCategory, WEAPON_MENU_DIGITS, type WeaponMenuChoice, buttonKeepsKey, PRIMARY_MENU_CHOICES } from '../src/game/weapon-menu.ts';
 
 const original = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN];
@@ -55,22 +55,19 @@ test('a focused menu button keeps Enter and Space, other keys and other focus st
   assert.equal(buttonKeepsKey(false, 'Enter'), false);
 });
 
-test('the live loadout SMG page selects all five weapons in table order', () => {
-  assert.equal(weaponMenuLevels(PRIMARY_MENU_CHOICES), 2);
-  assert.equal(categoryMenuKey('Digit1', PRIMARY_MENU_CHOICES), 'smg');
-  [WEAPON.SMG, WEAPON.LOKI, WEAPON.HEL, WEAPON.VALQUIRIA, WEAPON.SKADI].forEach((id, index) => {
-    assert.equal(categoryWeaponKey(`Digit${index + 1}`, PRIMARY_MENU_CHOICES, 'smg')?.id, id);
-  });
-  assert.equal(categoryWeaponKey('Digit6', PRIMARY_MENU_CHOICES, 'smg'), null);
+test('the live loadout is the three original guns on the flat menu; the rest are bought with ZPC', () => {
+  assert.deepEqual(PRIMARY_MENU_CHOICES.map(({ id }) => id), original);
+  assert.equal(weaponMenuLevels(PRIMARY_MENU_CHOICES), 1);
+  assert.ok(BUY_MENU_WEAPONS.length > PRIMARY_MENU_CHOICES.length);
+  for (const id of original) assert.ok(BUY_MENU_WEAPONS.includes(id), 'every loadout gun is also sold');
 });
 
-test('every primary on the live roster is reachable through the two-level shortcuts', () => {
-  const choices = PRIMARY_MENU_CHOICES;
+test('every gun in the buy catalogue is reachable through the two-level shortcuts', () => {
+  const choices = BUY_MENU_WEAPONS.map(weaponDef);
   assert.ok(choices.length > WEAPON_MENU_DIGITS);
   assert.equal(weaponMenuLevels(choices), 2);
   const reached: number[] = [];
   const categories = weaponCategories(choices);
-  assert.deepEqual(categories, ['smg', 'shotgun', 'rifle', 'sniper']);
   categories.forEach((category, index) => {
     assert.equal(categoryMenuKey(`Digit${index + 1}`, choices), category);
     const group = weaponsInCategory(choices, category);

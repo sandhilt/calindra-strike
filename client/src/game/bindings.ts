@@ -2,7 +2,7 @@ import { BTN, RADIO_MENUS } from '@calindra-strike/shared';
 
 export type ControlGroup = 'movimento' | 'combate' | 'interface';
 export type ActionId =
-  | 'forward' | 'back' | 'left' | 'right' | 'jump' | 'crouch' | 'sprint' | 'walk' | 'leanLeft' | 'leanRight' | 'prone'
+  | 'forward' | 'back' | 'left' | 'right' | 'jump' | 'crouch' | 'sprint' | 'walk' | 'lean' | 'prone'
   | 'fire' | 'aim' | 'reload' | 'use' | 'primary' | 'secondary' | 'melee' | 'lastWeapon' | 'nextWeapon' | 'previousWeapon'
   | 'spray' | 'scoreboard' | 'chat' | 'screenshot' | 'buy' | 'rebuy';
 
@@ -25,8 +25,7 @@ export const ACTIONS: Readonly<Record<ActionId, Action>> = {
   crouch: { label: 'agachar / mergulhar', group: 'movimento', defaults: ['ControlLeft', 'ControlRight', 'KeyC'], bit: BTN.DUCK },
   sprint: { label: 'correr', group: 'movimento', defaults: ['ShiftLeft', 'ShiftRight'], bit: BTN.SPRINT },
   walk: { label: 'andar em silêncio', group: 'movimento', defaults: ['AltLeft', 'AltRight'], bit: BTN.WALK },
-  leanLeft: { label: 'inclinar à esquerda', group: 'movimento', defaults: ['ArrowLeft', 'KeyF', 'Mouse4'], bit: BTN.LEAN_LEFT },
-  leanRight: { label: 'inclinar à direita', group: 'movimento', defaults: ['ArrowRight', 'KeyH', 'Mouse5'], bit: BTN.LEAN_RIGHT },
+  lean: { label: 'inclinar (segurar + mover para o lado)', group: 'movimento', defaults: ['KeyF', 'Mouse4'] },
   prone: { label: 'deitar / levantar', group: 'movimento', defaults: ['ArrowDown'] },
   fire: { label: 'atirar', group: 'combate', defaults: ['Mouse1'], bit: BTN.ATTACK },
   aim: { label: 'mirar (segurar) / luneta', group: 'combate', defaults: ['Mouse2'], bit: BTN.ATTACK2 },

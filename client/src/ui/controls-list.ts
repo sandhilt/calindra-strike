@@ -17,15 +17,12 @@ function keyboardLabel(bindings: Bindings, id: ActionId): string | undefined {
 }
 
 function leanTip(bindings: Bindings): TouchpadTip {
-  const sides = [
-    { side: 'esquerda', label: keyboardLabel(bindings, 'leanLeft') },
-    { side: 'direita', label: keyboardLabel(bindings, 'leanRight') },
-  ];
-  const stuck = sides.filter(({ label }) => !label).map(({ side }) => side);
-  const usable = sides.flatMap(({ side, label }) => (label ? [`Para a ${side}, use ${label}.`] : []));
-  const text = stuck.length === 0
-    ? `Os atalhos padrão incluem os botões laterais do mouse, que o touchpad não tem. Use ${sides.map(({ label }) => label).join(' e ')}.`
-    : `Inclinar para a ${stuck.join(' e a ')} está só em botão do mouse, que o touchpad não tem. Troque o atalho ${EDIT_HINT} por uma tecla.${usable.map((line) => ` ${line}`).join('')}`;
+  const lean = keyboardLabel(bindings, 'lean');
+  const left = actionBindingLabel(bindings, 'left');
+  const right = actionBindingLabel(bindings, 'right');
+  const text = lean
+    ? `Segure ${lean} e use ${left}/${right} para inclinar.`
+    : `Inclinar está só em um botão do mouse que o touchpad não tem. Troque o atalho ${EDIT_HINT} por uma tecla.`;
   return { title: 'Inclinar', text };
 }
 

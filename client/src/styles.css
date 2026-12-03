@@ -3154,14 +3154,14 @@ input:focus-visible {
 }
 .lunch-followers i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #ffd54f; }
 .lunch-followers i.on { background: #ffd54f; box-shadow: 0 0 8px rgba(255, 213, 79, 0.9); }
-/* ZupoCoin chip: wallet, quote and the last minute of quotes, above the vitals; built only in matches with the economy */
+/* ZupoCoin chip: wallet, quote and the last minute of quotes, at the lower right above the ammo like the money of CS 1.6 (the ammo block is about 100px tall); built only in matches with the economy */
 .zpc-hud {
   position: absolute;
-  left: 18px;
-  bottom: 96px;
+  right: 18px;
+  bottom: 130px;
   display: flex;
-  flex-wrap: wrap-reverse;
-  align-items: center;
+  flex-direction: column-reverse;
+  align-items: flex-end;
   gap: 8px;
   max-width: calc(100% - 36px);
   pointer-events: none;

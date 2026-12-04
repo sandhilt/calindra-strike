@@ -115,6 +115,7 @@ import { BLACK_FRIDAY_PITCH, BLACK_FRIDAY_TAG, DEFUSE_BANNER_MS, useRefusal, bee
 import { flagViews, flagMessage, flagStatus, flagAlerts, type FlagView, type FlagViewer } from './flags.ts';
 import { DEATH_BANNER_MS, deathBannerFaded } from './death-banner.ts';
 import { leadBanner } from './lead-banner.ts';
+import { EXPRESS_BANNER, expressStatus } from './express.ts';
 import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
 import { isFallen } from './fallen.ts';
 import { roundClockSeconds } from './round-clock.ts';
@@ -381,6 +382,7 @@ export class ClientGame {
   /** The other players in the latest snapshot's `ps` rows, which hold only living players. Read for the fallen fade. */
   private readonly aliveRemotes = new Set<number>();
   private flags: FlagView[] = [];
+  private expressUntil = 0;
   private flagRenderer?: FlagsView;
   private flagBaseSpots: readonly { x: number; y: number; z: number }[] = [];
   /** The last leader the server announced in this match, in the mode's own key space (a team index in team modes). */
@@ -941,6 +943,7 @@ export class ClientGame {
     this.scene.add(this.suppliesView.group);
     this.supplyFull = this.map.supplies.map(() => true);
     this.flags = [];
+    this.setExpress(0);
     this.bomb = null;
     this.announcedBombRound = '';
     const groundY = (x: number, z: number) => this.collision.groundBelow(x, this.map.dropHeight, z, PLAYER_RADIUS);
@@ -1068,6 +1071,7 @@ export class ClientGame {
     this.onRoundSnap(this.elimination, m.el);
     this.elimination = m.el;
     this.flags = flagViews(m.fl);
+    this.setExpress(this.match.mode === 'ctf' && this.match.phase === 'live' && (m.ex ?? 0) > m.time ? m.ex ?? 0 : 0);
     this.carrapeta = this.match.mode === 'carrapeta' && this.match.phase === 'live' ? m.ca ?? null : null;
     const state = this.carrapeta;
     if (state) {
@@ -1232,6 +1236,9 @@ export class ClientGame {
           if (e.what === 'lose') this.clearCarrapetaTake();
           else this.announceCarrapetaTake();
         }
+        break;
+      case 'express':
+        if (this.match.mode === 'ctf' && this.match.phase === 'live') this.setExpress(e.on ? e.until : 0);
         break;
       case 'frenzy':
         if (e.what === 'on') this.announceFrenzy();
@@ -1439,6 +1446,18 @@ export class ClientGame {
     this.sfx.bombTaken();
   }
 
+  private setExpress(until: number): void {
+    if (until === this.expressUntil) return;
+    this.expressUntil = until;
+    if (until === 0) {
+      this.hud.clearEventBanner('express');
+      return;
+    }
+    this.hud.announceExpress(EXPRESS_BANNER);
+    this.hud.info(`${EXPRESS_BANNER.title} · ${EXPRESS_BANNER.subtitle}`);
+    this.sfx.bombTaken();
+  }
+
   private announceFrenzy(): void {
     if (this.announcedFrenzy) return;
     this.announcedFrenzy = true;
@@ -1618,6 +1637,7 @@ export class ClientGame {
     }
     if (info.mode !== 'carrapeta' || info.phase !== 'live') this.clearCarrapeta();
     if (info.mode !== 'ctf') this.flags = [];
+    if (info.mode !== 'ctf' || info.phase !== 'live' || info.mode !== before.mode || info.map !== before.map) this.setExpress(0);
     if (info.mode !== 'almoco') {
       this.lunch = null;
       this.hud.clearLunchBanner();
@@ -2379,7 +2399,8 @@ export class ClientGame {
     for (const a of this.airdrops.values()) a.update(dt, this.elapsed, this.camera.position);
     this.suppliesView?.update(this.supplyFull, this.elapsed);
     this.lootView?.update(this.elapsed);
-    this.flagRenderer?.update(this.flags, this.serverNow(), this.carrierBack);
+    const flagNow = this.serverNow();
+    this.flagRenderer?.update(this.flags, flagNow, this.carrierBack, this.expressUntil > flagNow);
     this.colleaguesView?.update(this.lunch?.colleagues ?? [], dt);
     this.lunchTargetView?.update(this.lunchTarget(), this.elapsed);
     const places = this.bomb ? bombPlaces(this.map, this.bombBases, this.bomb.attackers) : undefined;
@@ -2779,7 +2800,7 @@ export class ClientGame {
       const sec = Math.ceil(left / 1000);
       const status = round?.kind === 'waiting' ? 'esperando jogadores'
         : round?.kind === 'pause' ? `próxima rodada em ${Math.max(0, Math.ceil((round.nextAt - now) / 1000))} s`
-        : round ? `rodada ${round.number} · ${round.teamsAlive?.join(' × ') ?? round.alive} vivos` : null;
+        : round ? `rodada ${round.number} · ${round.teamsAlive?.join(' × ') ?? round.alive} vivos` : expressStatus(this.expressUntil, now);
       const mode = MODE_LABEL[this.match.mode];
       hud.setTimer(formatCountdown(sec), status ? `${mode} · ${status}` : `${this.map.name} · ${mode}`, sec <= 30);
       if (sec <= 10 && sec > 0 && sec !== this.lastBeep) {

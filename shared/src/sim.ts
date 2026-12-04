@@ -48,6 +48,7 @@ import { DEG, clamp, dirFromAngles, hashSeed, mulberry32, rayAabb, wrapAngle } f
 import type { CollisionWorld } from './physics.ts';
 import { STANCE, STANCES, isLowered, type BodyBox, type Stance } from './stance.ts';
 import { shieldSpeedMult } from './shield.ts';
+import { carrySpeedMult } from './ctf.ts';
 import {
   WEAPON,
   WEAPON_COUNT,
@@ -97,6 +98,8 @@ export interface PlayerState {
   primary: WeaponId;
   secondary: WeaponId;
   gold: boolean;
+  /** Carries an Eu Entrego backpack, which slows them (`carrySpeedMult`). Set by the server from the flag state. */
+  carrying: boolean;
   mag: number[];
   reserve: number[];
   tick: number;
@@ -172,6 +175,7 @@ export function createPlayerState(): PlayerState {
     primary: WEAPON.RIFLE,
     secondary: WEAPON.PISTOL,
     gold: false,
+    carrying: false,
     halvedAmmo: false,
     infiniteMgl: false,
     mag: new Array(WEAPON_COUNT).fill(0),
@@ -257,6 +261,7 @@ export function spawnState(s: PlayerState, x: number, y: number, z: number, yaw:
   s.primary = primary;
   s.secondary = WEAPON.PISTOL;
   s.gold = false;
+  s.carrying = false;
   fillAmmo(s, primary);
   fillAmmo(s, s.secondary);
   s.weapon = primary;
@@ -434,7 +439,7 @@ function wishDir(s: PlayerState, buttons: number): [number, number, boolean] {
 export function maxSpeedFor(s: PlayerState): number {
   const d = weaponDef(s.weapon);
   const speed = s.zoom > 0 ? d.scopedSpeed : s.aiming && d.ads ? d.ads.speed : d.speed;
-  return speed * shieldSpeedMult(s);
+  return speed * shieldSpeedMult(s) * carrySpeedMult(s);
 }
 
 function skydive(w: CollisionWorld, s: PlayerState, buttons: number, dt: number): void {

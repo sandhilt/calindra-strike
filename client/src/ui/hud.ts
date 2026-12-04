@@ -86,6 +86,7 @@ const LEAD_BANNER_MS = 4500;
 
 /** How long the round-end banner stays on screen, in ms; the start of the next round takes it down sooner. */
 const ROUND_BANNER_MS = 4500;
+const EXPRESS_BANNER_MS = 4500;
 
 /** One banner in the shared slot: its skin, its content and how long it stays. */
 interface EventBanner {
@@ -413,8 +414,14 @@ export class Hud {
         h('div', { class: 'flag-alert-text' }, [h('b', { text: alert.title }), h('span', { text: alert.detail })]),
       ])));
       this.flagStatus.replaceChildren(...flags.map(flag => {
+        if (!('big' in flag)) {
+          return h('span', { class: 'flag-chip', style: '--team:' + TEAMS[flag.team].color }, [
+            svg(ICONS.backpack),
+            h('b', { text: TEAMS[flag.team].name }),
+            h('span', { text: flag.text }),
+          ]);
+        }
         const label = h('span', { text: TEAMS[flag.team].name + ': ' + flag.text });
-        if (!('big' in flag)) return h('span', { style: 'color:' + TEAMS[flag.team].color }, [label]);
         return h('span', { class: 'lunch-row', style: 'color:' + TEAMS[flag.team].color }, [
           ...(flag.tag ? [h('strong', { class: 'lunch-row-tag', text: flag.tag })] : []),
           label,
@@ -551,6 +558,13 @@ export class Hud {
       h('small', { class: 'event-kicker', text: 'fim de rodada' }),
       h('b', { class: 'round-big', text: banner.title }),
       h('span', { class: 'round-verb', text: banner.subtitle, style: banner.color ? `color:${banner.color}` : '' }),
+    ] });
+  }
+
+  announceExpress(banner: { title: string; subtitle: string }): void {
+    this.offerEvent({ skin: 'express', durationMs: EXPRESS_BANNER_MS, tone: 'gain', nodes: [
+      h('b', { class: 'round-big', text: banner.title }),
+      h('span', { class: 'round-verb', text: banner.subtitle }),
     ] });
   }
 

@@ -1,6 +1,6 @@
 import type { EliminationSnapshot } from './elimination.ts';
 import type { CarrapetaEvent, CarrapetaPosition, FrenzyEvent } from './carrapeta.ts';
-import type { FlagEvent } from './ctf.ts';
+import type { ExpressEvent, FlagEvent } from './ctf.ts';
 import type { BombEvent } from './defuse.ts';
 import type { LunchEvent } from './lunch.ts';
 import { isBuyableWeapon, type BuyRefusal } from './economy.ts';
@@ -209,6 +209,7 @@ export type GameEvent =
   | { k: 'spray'; id: number; p: number[]; n: number[]; r: number; left: number; rb?: 1 }
   | { k: 'lead'; what: 'takes' | 'continues'; leader: number; score: number }
   | FlagEvent
+  | ExpressEvent
   | BombEvent
   | LunchEvent
   | CarrapetaEvent
@@ -266,7 +267,8 @@ export type ServerMsg =
   // The stance is in the flags: RF_PRONE, else RF_DUCK (crouch), else standing; read it with stanceFromFlags. RF_SPRINT and RF_SLIDE mark the run and the slide, RF_AIM the held aim (RF_ZOOM is the AWP scope).
   // su: one entry per supply stand of the map, 0 while it is full or the server ms when it fills again.
   // lb: the loot bags on the floor (LMS and Gincana, [] otherwise), one lootRow per bag: [id, x, y, z, w]; decode with lootFromRow. Additive: older clients ignore it.
-  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; el?: EliminationSnapshot }
+  // ex is the Entrega Expressa deadline in server ms, or 0 while off.
+  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; el?: EliminationSnapshot }
   | { t: 'ev'; e: GameEvent[] }
   | { t: 'roster'; roster: RosterEntry[] }
   // The spectators the Tab board lists. Sent with the welcome and after every change: a join, a leave, a side picked or moved by the match.
@@ -308,6 +310,7 @@ const F_DUCKHELD = 512;
 const F_AIM = 1024;
 const F_HALVED_AMMO = 2048;
 const F_INFINITE_MGL = 4096;
+const F_CARRYING = 8192;
 
 export function packState(s: PlayerState): number[] {
   const flags =
@@ -323,7 +326,8 @@ export function packState(s: PlayerState): number[] {
     (s.attack2Held ? F_ATK2 : 0) |
     (s.aiming ? F_AIM : 0) |
     (s.halvedAmmo ? F_HALVED_AMMO : 0) |
-    (s.infiniteMgl ? F_INFINITE_MGL : 0);
+    (s.infiniteMgl ? F_INFINITE_MGL : 0) |
+    (s.carrying ? F_CARRYING : 0);
   return [
     round(s.x, 1e3),
     round(s.y, 1e3),
@@ -387,6 +391,7 @@ export function unpackState(a: number[], s: PlayerState): void {
   s.aiming = (f & F_AIM) !== 0;
   s.halvedAmmo = (f & F_HALVED_AMMO) !== 0;
   s.infiniteMgl = (f & F_INFINITE_MGL) !== 0;
+  s.carrying = (f & F_CARRYING) !== 0;
   s.health = a[7];
   s.armor = a[8];
   s.weapon = a[9] as WeaponId;

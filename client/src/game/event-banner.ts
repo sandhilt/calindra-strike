@@ -1,10 +1,9 @@
 /**
- * Event skins for the one big centred banner. Black Friday (2) beats a lead change and a round end (1 each, the same
- * rank: lead only runs in free-for-all and TDM, round only in LMS and Gincana, so they never meet).
+ * Event skins for the one big centred banner. Black Friday (2) has priority over the other skins (1 each).
  */
-export type EventSkin = 'black-friday' | 'lead' | 'round';
+export type EventSkin = 'black-friday' | 'lead' | 'round' | 'express';
 
-const PRIORITY: Record<EventSkin, number> = { 'black-friday': 2, lead: 1, round: 1 };
+const PRIORITY: Record<EventSkin, number> = { 'black-friday': 2, lead: 1, round: 1, express: 1 };
 
 export interface EventBannerSlot<T extends { skin: EventSkin }> {
   shown: T | null;

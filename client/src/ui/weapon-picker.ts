@@ -62,11 +62,11 @@ export function weaponPicker(
   });
   const stepButton = (text: string, label: string, direction: 1 | -1) =>
     h('button', { class: 'btn weapon-step', type: 'button', text, 'aria-label': label, title: label, onclick: () => step(direction) });
+  // The two steppers share a line of their own above the selects, so their place never moves with the names' widths.
   const control = h('div', { class: 'weapon-picker' }, [
-    ...(steppers ? [stepButton('‹', 'Arma anterior', -1)] : []),
+    ...(steppers ? [h('div', { class: 'weapon-steps' }, [stepButton('‹', 'Arma anterior', -1), stepButton('›', 'Próxima arma', 1)])] : []),
     categories,
     weapons,
-    ...(steppers ? [stepButton('›', 'Próxima arma', 1)] : []),
   ]);
   // Only on entering the picker: a move between its two selects must keep the category just chosen.
   control.addEventListener('pointerenter', () => { if (!control.contains(document.activeElement)) follow(); });

@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-04
+- Debug panel: the weapon picker's previous and next buttons sit together on their own line above the selects, so they no longer move as the names change; the explorer's **clima** row is locked on maps without weather, with a note to pick the Forja.
 - An eclipse picked in the explorer's **céu** row forms over 6 s instead of snapping: the solar one slides the moon across the sun while the scene's light dims, the lunar one turns the day to night and then reddens the moon (`eclipseFormed`, `skyStateOf` in `client/src/debug/climate.ts`, `mixLooks` in `day-look.ts`). Debug only; an eclipse opened by URL starts formed.
 - The R7 has its red dot optic back (frame, tinted glass and the lit red dot, `redDotSight` in `weapons3d.ts`), by the players' choice; the Skadi, Heimdall and Tyr keep their rune ring sights. A `reflex` mount with no rune is the red dot. Look only.
 - The Forja neblina has a faint hush: a third channel of the weather bed, band-limited white noise (250 to 3200 Hz) at a very low gain, as loud as the fog is dense (`weatherBedLevels` in `client/src/game/weather-bed.ts`, `WEATHER_HUSH_*` in `audio.ts`), so the sandstorm and nevasca carry part of it. Sound only, every tier.

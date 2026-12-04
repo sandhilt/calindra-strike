@@ -67,6 +67,21 @@ it('drops the objective on holder death and draws another player when it times o
   assert.equal(podium.match.results?.[0].points, 1);
 });
 
+it('drops the Carrapeta where the floor can reach it when its holder dies on the Forja perch', () => {
+  const { game, first, second, run, snapshot } = setup(0.9);
+  const perch = { x: 288, z: -1312 };
+  Object.assign(second.state, {
+    ...perch, y: game.world.groundBelow(perch.x, game.map.dropHeight, perch.z, PLAYER_RADIUS), dropping: false, onGround: true,
+  });
+  assert.ok(second.state.y >= 200, 'the holder stands on the perch: ' + second.state.y);
+  game['kill'](second, first, WEAPON.RIFLE, false);
+  second.respawnAt = Infinity;
+  const dropped = snapshot();
+  assert.equal(dropped?.kind, 'dropped');
+  assert.ok(dropped?.kind === 'dropped' && dropped.y < 100, 'it lies on the floor: ' + (dropped?.kind === 'dropped' ? dropped.y : 'n/a'));
+  run(1);
+});
+
 it('halves the live holder during frenzy, awards a bounty, and restores the new holder at expiry', () => {
   const { game, first, second, run, snapshot, messages } = setup(0);
   assert.equal(first.state.mag[WEAPON.MGL], 6);
@@ -200,8 +215,14 @@ it('waits until the redraw deadline even if the expired holder is the only one l
   assert.equal(first.state.primary, WEAPON.MGL);
 });
 
+/** The 0.9 roll lands both players on a warehouse roof, where a drop is moved to the floor: put them on open ground. */
+function onOpenFloor(...players: { state: { x: number; y: number; z: number } }[]): void {
+  for (const p of players) Object.assign(p.state, { x: 700, y: 0, z: 700 });
+}
+
 it('publishes the hold-limit drop and its redraw deadline in the snapshot', () => {
   const { game, first, second, run, snapshot, messages } = setup(0.9);
+  onOpenFloor(first, second);
   first.state.x = second.state.x - 2 * CTF_PICKUP_RADIUS_UNITS;
   const { x, y, z } = second.state;
   const expiresAtMs = game.now() + CARRAPETA_MAX_HOLD_SECONDS * 1000;
@@ -218,6 +239,7 @@ it('publishes the hold-limit drop and its redraw deadline in the snapshot', () =
 
 it('lets another player pick up the hold-limit drop before the redraw', () => {
   const { game, first, second, run, messages } = setup(0.9);
+  onOpenFloor(first, second);
   first.state.x = second.state.x - 2 * CTF_PICKUP_RADIUS_UNITS;
   run(CARRAPETA_MAX_HOLD_SECONDS * TICK_RATE);
   Object.assign(first.state, { x: second.state.x, y: second.state.y, z: second.state.z });

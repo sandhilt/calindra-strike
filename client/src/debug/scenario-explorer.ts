@@ -672,13 +672,14 @@ export function createScenarioExplorer(
   }
 
   function selectClimate(next: ClimateChoice) {
+    audio().resume();
     climate = next;
     climateAt = climateFunction(next);
   }
 
   /**
    * Lights the explorer for now: the map's daylight, or the night for a lunar eclipse, with the sky's eclipse, and on a
-   * climate map the weather graded over it. A strike flashes the light and, with sound on, its thunder plays once. It only
+   * climate map the weather graded over it. A strike flashes the light and its thunder plays once, once a click started the audio. It only
    * writes values, and runs every frame, so the sky and the weather are the same on every map.
    */
   function applyLight(now: number) {
@@ -692,10 +693,11 @@ export function createScenarioExplorer(
       weatherMix(climateCycle, levels);
       const struck = lightningAt(now, strike, strikeProbe, climateAt);
       const flash = holdFlash ? levels.lightning : struck ? flashLevel(strike.sinceMs) * levels.lightning : 0;
-      if (struck && levels.lightning > 0 && strike.strike !== heardStrike) {
+      // A strike counts as heard only once the audio runs, so the first click's frame does not swallow it.
+      if (struck && levels.lightning > 0 && strike.strike !== heardStrike && sfx?.ctx.state === 'running') {
         heardStrike = strike.strike;
         const delay = thunderDelaySeconds(strike.distanceUnits, strike.sinceMs);
-        if (delay !== null && soundsOn) audio().thunder(strike.distanceUnits, strike.azimuth, delay);
+        if (delay !== null) sfx.thunder(strike.distanceUnits, strike.azimuth, delay);
       }
       gradeForWeather(graded, levels, flash);
       world.setWeather(levels);
@@ -755,6 +757,7 @@ export function createScenarioExplorer(
 
   const locked = () => document.pointerLockElement === canvas;
   canvas.addEventListener('click', async () => {
+    audio().resume();
     if (locked() || document.pointerLockElement) return;
     try {
       await canvas.requestPointerLock({ unadjustedMovement: true });

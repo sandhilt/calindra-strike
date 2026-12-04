@@ -9,6 +9,9 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-04
+- Forja storm thunder is heard after each lightning flash. Before, every noise burst was cut from the audio graph 2 s after it was queued (`release`, `VOICE_LIFETIME_MS`), so a thunder due more than 2 s after its flash (any strike past 1400 units) never played and nearer ones lost their tail; a burst now disconnects when it ends (`onended` in `Sfx.noiseBurst`). The roll was also noise under 90 Hz, which laptop speakers barely play, and only strikes within 900 units (about one in six) had a crack. Now every strike has a clap and a three-part roll above 150 Hz, plus a crack when near and a bass layer (`thunderLayers` in `client/src/game/thunder.ts`, played by `Sfx.thunder`). Same delay by distance. Measured on an offline render: 5 to 18 times the energy above 150 Hz. The scenario explorer plays the thunder once a click starts its audio, no longer only with **sons do cenário** on.
+
 ### 2026-12-03
 - Forja neblina's sky at the horizon and below takes the fog's colour, so far walls dissolve into the sky with no white band (`denseFogShare` in `shared/src/weather.ts`, `gradeForWeather` in `weather-look.ts`). The additive lamp halos and the neon wash fade out in it too (`DayLook.halo`, `PropsView.setLight` in `props.ts`), since fog only added its colour to them.
 - Forja overcast's silver lift scales with the sky's brightness (`overcastLiftShare`), so a cloudy night stays dark (night overcast sky about 0.21 to 0.04 linear luma; the day is unchanged).

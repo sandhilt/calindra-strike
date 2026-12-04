@@ -12,6 +12,7 @@ import { IMPACT_SOUND } from './surface-sound.ts';
 import { SPEAKER_AUDIBLE_UNITS, trackOffsetSeconds } from './station-tracks.ts';
 import { AIR_AUDIBLE_UNITS } from './render/prop-motion.ts';
 import { DUCT_LEAK_SECONDS, ductHissCurve } from './render/duct-leak.ts';
+import { thunderLayers } from './thunder.ts';
 
 /** Longest sound (sniper tail) ends about 1.2 s after it starts; the margin covers timer jitter. */
 const VOICE_LIFETIME_MS = 2000;
@@ -108,12 +109,6 @@ const WEATHER_WIND_GAIN = 0.09;
 const WEATHER_GUST_HZ = 0.13;
 const WEATHER_GUST_DEPTH = 0.3;
 const WEATHER_BED_SMOOTH_SECONDS = 0.8;
-const WEATHER_RUMBLE_HZ = 90;
-const WEATHER_RUMBLE_GAIN = 0.6;
-const WEATHER_RUMBLE_SECONDS = 2.6;
-const WEATHER_CRACK_HZ = 900;
-const WEATHER_CRACK_GAIN = 0.35;
-const WEATHER_THUNDER_NEAR_UNITS = 900;
 const WEATHER_THUNDER_PAN = 0.6;
 
 /** A looping sound that keeps running until stopped. */
@@ -273,7 +268,12 @@ export class Sfx {
     src.connect(f).connect(g).connect(dest);
     src.start(t, Math.random() * 1.5);
     src.stop(t + attack + decay + 0.05);
-    this.release(src, f, g);
+    // Cut when it has played, not after a fixed lifetime: a burst can be queued seconds ahead (a far thunder).
+    src.onended = () => {
+      src.disconnect();
+      f.disconnect();
+      g.disconnect();
+    };
   }
 
   private tone(dest: AudioNode, t: number, type: OscillatorType, f0: number, f1: number, dur: number, gain: number, attack = 0.002): void {
@@ -685,8 +685,8 @@ export class Sfx {
   }
 
   /**
-   * A thunder roll `delaySeconds` from now: a low rumble that fades with distance, a sharp crack only for a near
-   * strike, panned toward where it struck. Not positional: the pan is the azimuth, the level the distance.
+   * A thunder `delaySeconds` from now, the bursts of `thunderLayers` for its distance, panned toward where it struck.
+   * Not positional: the pan is the azimuth, the level the distance.
    */
   thunder(distanceUnits: number, azimuth: number, delaySeconds: number): void {
     if (this.ctx.state !== 'running') return;
@@ -694,10 +694,12 @@ export class Sfx {
     const pan = this.ctx.createStereoPanner();
     pan.pan.value = Math.sin(azimuth) * WEATHER_THUNDER_PAN;
     pan.connect(this.master);
-    const level = 1 / (1 + distanceUnits / WEATHER_THUNDER_NEAR_UNITS);
-    this.noiseBurst(pan, t, WEATHER_RUMBLE_HZ, 0.7, 0.03, WEATHER_RUMBLE_SECONDS, WEATHER_RUMBLE_GAIN * level, 'lowpass');
-    if (distanceUnits < WEATHER_THUNDER_NEAR_UNITS) this.noiseBurst(pan, t, WEATHER_CRACK_HZ, 1, 0.002, 0.18, WEATHER_CRACK_GAIN * (1 - distanceUnits / WEATHER_THUNDER_NEAR_UNITS), 'highpass');
-    setTimeout(() => pan.disconnect(), (delaySeconds + WEATHER_RUMBLE_SECONDS + 1) * 1000);
+    let end = 0;
+    for (const l of thunderLayers(distanceUnits)) {
+      this.noiseBurst(pan, t + l.at, l.hz, l.q, l.attack, l.decay, l.gain, l.filter);
+      end = Math.max(end, l.at + l.attack + l.decay);
+    }
+    setTimeout(() => pan.disconnect(), (delaySeconds + end + 1) * 1000);
   }
 
   private ambientFilter(spec: AmbientFilter): BiquadFilterNode {

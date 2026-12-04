@@ -10,7 +10,8 @@ import { BASEBOARD_DEPTH_UNITS, dressDeckWalls } from './shopping-deck-walls.ts'
 import { dressStore, storeAccent, TILL_HEIGHT } from './shopping-stores.ts';
 import { LIFT_GAP_HALF, topFloor, type MiranteShops } from './shopping-top.ts';
 import type { EscalatorTravel, MapDef } from './types.ts';
-import type { BombPoint } from '../defuse.ts';
+import { mirroredBombSites, type BombPoint, type BombSite } from '../defuse.ts';
+import { BOMB_SITE_RADIUS_UNITS } from '../constants.ts';
 
 /** The food court's lamp bar over each kitchen's tray counter: its halo hangs on the bar, under the slab (units). */
 const FOOD_LAMP_COLOR = '#ffd9a0';
@@ -27,6 +28,13 @@ const ESCALATORS = [
 ] satisfies readonly { x1: number; x2: number; travel: EscalatorTravel; name: string }[];
 const ESCALATOR_FOOT_Z = -352;
 // The two Mirante spots, mirrored: the debug laptop homes and the CTF backpacks sit here.
+// The two debug defusion discs of the team that defends the north-west half, on open ground floor: A beside that team's
+// ground base, B out in the north atrium under the food court deck. The other team's pair is the 180 degree mirror. Both
+// variants share them: the Christmas dress adds no solid, and the frozen fountain is not in either disc.
+const SHOPPING_SITES: readonly BombSite[] = [
+  { x: -952, y: 0, z: -560, radius: BOMB_SITE_RADIUS_UNITS, label: 'A' },
+  { x: -232, y: 0, z: -1004, radius: BOMB_SITE_RADIUS_UNITS, label: 'B' },
+];
 const MIRANTE_BASES: readonly [BombPoint, BombPoint] = [{ x: -1090, y: DECK3, z: -1020 }, { x: 1090, y: DECK3, z: 1020 }];
 const PILLAR_XS = [-760, -200, 200, 760];
 const PILLAR_Z = -696;
@@ -259,14 +267,13 @@ export function buildShopping({ displayCar = true, frozenFountain = false } = {}
     half++;
   });
 
-  const fountainSite = [{ x: 0, y: frozenFountain ? FOUNTAIN.poolTop : 0, z: 0, radius: FOUNTAIN.basinHalf, label: 'A' }] as const;
   return {
     id: 'shopping',
     name: 'Shopping Valhalla',
     subtitle: 'escada rolante, chafariz e praça de alimentação',
     bounds: { minX: -X, maxX: X, minZ: -Z, maxZ: Z },
     dropArea: { minX: -X + DROP_END_MARGIN, maxX: X - DROP_END_MARGIN, minZ: -600, maxZ: 600 },
-    defuseSites: [fountainSite, fountainSite],
+    defuseSites: mirroredBombSites(SHOPPING_SITES),
     defuseBases: MIRANTE_BASES,
     ctfBases: MIRANTE_BASES,
     flagBases: [{ x: -1000, z: -480 }, { x: 1000, z: 480 }],

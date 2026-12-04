@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOMB_SITE_MIN_SEPARATION_UNITS, overLava, LAVA_MARGIN_UNITS, CTF_PICKUP_RADIUS_UNITS, DEFUSE_RADIUS_UNITS, PLAYER_RADIUS, CollisionWorld, STAND_HEIGHT, floorAt, inBombReach, inSiteReach, bombPlaces, defuseBases, getMaps, describeBox, MapBuilder, STORE_BRANDS } from '../src/index.ts';
+import { BOMB_SITE_HEIGHT_UNITS, BOMB_SITE_MIN_SEPARATION_UNITS, overLava, LAVA_MARGIN_UNITS, CTF_PICKUP_RADIUS_UNITS, DEFUSE_RADIUS_UNITS, PLAYER_RADIUS, CollisionWorld, STAND_HEIGHT, floorAt, inBombReach, inSiteReach, bombPlaces, defuseBases, getMaps, describeBox, MapBuilder, STORE_BRANDS } from '../src/index.ts';
 
 import { BAY_ESCALATORS, BAY_TOP_Z, DECK, DECK3 } from '../src/maps/shopping-levels.ts';
 
@@ -65,45 +65,29 @@ for (const map of getMaps()) {
       const bases = defuseBases(map, ground);
       for (const attackers of [0, 1]) {
         const { sites } = bombPlaces(map, bases, attackers);
-        if (!map.id.startsWith('shopping')) {
-          assert.deepEqual(sites.map(site => site.label), ['A', 'B']);
-          const [a, b] = sites;
-          assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= BOMB_SITE_MIN_SEPARATION_UNITS);
-          const opposite = bombPlaces(map, bases, 1 - attackers);
-          assert.deepEqual(opposite.sites, sites.map(site => ({ ...site, x: -site.x, z: -site.z })));
-          for (const site of sites) {
-            const radius = site.radius + PLAYER_RADIUS;
-            for (const box of map.boxes) {
-              if (!box.solid || box.max.y <= site.y || box.min.y >= site.y + STAND_HEIGHT) continue;
-              const dx = Math.max(box.min.x - site.x, 0, site.x - box.max.x);
-              const dz = Math.max(box.min.z - site.z, 0, site.z - box.max.z);
-              assert.ok(Math.hypot(dx, dz) >= radius, `site ${site.label} meets a solid`);
-            }
-            assert.ok(!overLava(map, site.x, site.z, radius + LAVA_MARGIN_UNITS));
-            for (const [dx, dz] of [[0, 0], [site.radius, 0], [-site.radius, 0], [0, site.radius], [0, -site.radius]]) {
-              assert.equal(ground(site.x + dx, site.z + dz), site.y);
-              assert.equal(world.hullOverlaps(site.x + dx, site.y, site.z + dz, STAND_HEIGHT), false);
-            }
+        assert.deepEqual(sites.map(site => site.label), ['A', 'B']);
+        const [a, b] = sites;
+        assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= BOMB_SITE_MIN_SEPARATION_UNITS);
+        const opposite = bombPlaces(map, bases, 1 - attackers);
+        assert.deepEqual(opposite.sites, sites.map(site => ({ ...site, x: -site.x, z: -site.z })));
+        for (const site of sites) {
+          const radius = site.radius + PLAYER_RADIUS;
+          for (const box of map.boxes) {
+            if (!box.solid || box.max.y <= site.y || box.min.y >= site.y + STAND_HEIGHT) continue;
+            const dx = Math.max(box.min.x - site.x, 0, site.x - box.max.x);
+            const dz = Math.max(box.min.z - site.z, 0, site.z - box.max.z);
+            assert.ok(Math.hypot(dx, dz) >= radius, `site ${site.label} meets a solid`);
           }
-          continue;
+          assert.ok(!overLava(map, site.x, site.z, radius + LAVA_MARGIN_UNITS));
+          for (const [dx, dz] of [[0, 0], [site.radius, 0], [-site.radius, 0], [0, site.radius], [0, -site.radius]]) {
+            // From standing height at the site, so a roof or a slab overhead is not mistaken for the floor.
+            assert.equal(world.groundBelow(site.x + dx, site.y + STAND_HEIGHT, site.z + dz, PLAYER_RADIUS), site.y);
+            assert.equal(world.hullOverlaps(site.x + dx, site.y, site.z + dz, STAND_HEIGHT), false);
+          }
+          assert.equal(inSiteReach(site, site.radius, { x: site.x + site.radius, y: site.y, z: site.z }), true);
+          assert.equal(inSiteReach(site, site.radius, { x: site.x + site.radius + 1, y: site.y, z: site.z }), false);
+          assert.equal(inSiteReach(site, site.radius, { x: site.x, y: site.y + BOMB_SITE_HEIGHT_UNITS + 1, z: site.z }), false, 'the floor above is not the site');
         }
-        assert.equal(sites.length, 1);
-        const [site] = sites;
-        const siteRadius = site.radius;
-        const y = map.id === 'shopping-natal' ? 28 : 0;
-        assert.deepEqual(site, { x: 0, y, z: 0, radius: 136, label: 'A' });
-        assert.equal(siteRadius, 136);
-        assert.equal(world.hullOverlaps(site.x, site.y, site.z, STAND_HEIGHT), true);
-        for (const [x, z] of [[112, 0], [-112, 0], [0, 112], [0, -112]]) {
-          assert.equal(world.groundBelow(x, y, z, PLAYER_RADIUS), y);
-          assert.equal(world.hullOverlaps(x, y, z, STAND_HEIGHT), false);
-          assert.equal(inSiteReach(site, siteRadius, { x, y, z }), true);
-        }
-        assert.equal(inSiteReach(site, siteRadius, { x: 0, y, z: 130 }), true);
-        assert.equal(inSiteReach(site, siteRadius, { x: 0, y, z: 140 }), false);
-        assert.equal(inSiteReach(site, siteRadius, { x: 0, y: 36, z: 150 }), false);
-        assert.equal(inSiteReach(site, siteRadius, { x: 0, y: DECK, z: 130 }), false);
-        assert.equal(inSiteReach(site, siteRadius, { x: 135, y, z: 135 }), false);
       }
     });
 

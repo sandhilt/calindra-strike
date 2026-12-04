@@ -1,6 +1,6 @@
 import { stationMusicBuffer } from '../game/music/audio-buffer.ts';
 import * as THREE from 'three';
-import { CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, PLAYER_RADIUS, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
+import { CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
 import { SILENT_WEATHER, weatherBedLevels } from '../game/weather-bed.ts';
 import { actionBindingLabel, mouseBinding } from '../game/bindings.ts';
@@ -306,9 +306,8 @@ export function createScenarioExplorer(
   /** debug defusion: the laptop where the match puts it for this stage (at home, or at the site once it leaves the base). */
   function buildDefuseScene(): ModeScene {
     const places = bombPlaces(map, defuseBases(map, floorUnder), 0);
-    // The fountain disc is centred on a solid column, so show the laptop beside it.
     const [site, otherSite] = places.sites;
-    const plantSpot = places.sites.length === 1 ? { ...site, z: site.z + site.radius - PLAYER_RADIUS } : site;
+    const plantSpot = site;
     const renderer3d = new BombRenderer(QUALITY[quality].laptopScreenRefreshMs);
     scene.add(renderer3d.group);
     const planter = (spot: BombPoint): CarrierPose => ({ ...spot, yaw: 0, firstPerson: false });

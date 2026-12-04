@@ -108,15 +108,17 @@ describe('NavGrid', () => {
     }
   });
 
-  it('connects both ground bases and the fountain to each Mirante laptop home', () => {
+  it('connects both ground bases and every plant disc to each Mirante laptop home', () => {
     assert.ok(shopping.defuseBases);
-    const site = shopping.defuseSites?.[0][0];
-    assert.ok(site);
     const groundStart = navS.nearest(shopping.flagBases[0].x, 0, shopping.flagBases[0].z);
     assert.ok(groundStart);
     const reachable = navS.reachableFrom(groundStart);
-    const siteRadius = site.radius;
-    assert.ok(reachable.some(node => inSiteReach(site, siteRadius, node)), 'the plant disc has reachable walking nodes');
+    const sites = shopping.defuseSites?.flat() ?? [];
+    assert.equal(sites.length, 4);
+    for (const site of sites) {
+      const holdRadius = site.radius - PLANT_HOLD_MARGIN_UNITS;
+      assert.ok(reachable.some(node => inSiteReach(site, holdRadius, node)), `the ${site.label} disc at (${site.x}, ${site.z}) has reachable walking nodes inside the bot hold radius`);
+    }
     for (const base of shopping.defuseBases) {
       for (const ground of shopping.flagBases) {
         const path = route(navS, [ground.x, 0, ground.z], [base.x, base.y, base.z]);
@@ -127,11 +129,13 @@ describe('NavGrid', () => {
       assert.equal(viaLift?.at(-1)?.y, base.y);
       assert.ok(viaLift?.every(node => node.y >= base.y), 'base is walkable directly from the top lift exit');
     }
-    const basin: [number, number, number] = [site.x, site.y, site.z + 96];
-    for (const home of shopping.defuseBases) {
-      const base: [number, number, number] = [home.x, home.y, home.z];
-      assert.equal(route(navS, base, basin)?.at(-1)?.y, site.y);
-      assert.equal(route(navS, basin, base)?.at(-1)?.y, home.y);
+    for (const site of sites) {
+      const spot: [number, number, number] = [site.x, site.y, site.z];
+      for (const home of shopping.defuseBases) {
+        const base: [number, number, number] = [home.x, home.y, home.z];
+        assert.equal(route(navS, base, spot)?.at(-1)?.y, site.y);
+        assert.equal(route(navS, spot, base)?.at(-1)?.y, home.y);
+      }
     }
   });
 

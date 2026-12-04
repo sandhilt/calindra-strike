@@ -942,9 +942,10 @@ test('bomb perception exposes roles, names, progress, positions and all named ev
   session.close();
 });
 
-test('Shopping bomb perception swaps the Mirante home and keeps the ground-floor site', async () => {
+test('Shopping bomb perception swaps the Mirante home and the defending team\'s ground-floor sites', async () => {
   const map = getMap(2);
   assert.ok(map.defuseBases);
+  assert.ok(map.defuseSites);
   const { session, snap } = await defusion(2);
   for (const attackers of [0, 1]) {
     const home = map.defuseBases[attackers];
@@ -953,7 +954,7 @@ test('Shopping bomb perception swaps the Mirante home and keeps the ground-floor
       bomb: {
         pos: [home.x, home.y, home.z],
         home: { pos: [home.x, home.y, home.z], floor: 'Mirante' },
-        sites: [{ label: 'A', x: 0, y: 0, z: 0, floor: 'térreo', radius: 136 }],
+        sites: map.defuseSites[1 - attackers].map(({ label, x, y, z, radius }) => ({ label, x, y, z, radius, floor: 'térreo' })),
         heightToleranceUnits: 24,
       },
     });

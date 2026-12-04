@@ -1,19 +1,27 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { CollisionWorld, PLAYER_RADIUS, STAND_HEIGHT } from '../src/index.ts';
-import { buildEscritorio } from '../src/maps/escritorio.ts';
-import { buildForja } from '../src/maps/forja.ts';
+import { CollisionWorld, PLAYER_RADIUS, STAND_HEIGHT, getMaps, inSupplyReach } from '../src/index.ts';
 
-for (const map of [buildEscritorio(), buildForja()]) {
-  it(`places two mirrored supply stands on walkable floor in ${map.id}`, () => {
+// The gift-box stands are a Shopping Valhalla feature: the Mirante is the only place they are built.
+for (const map of getMaps()) {
+  if (!map.id.startsWith('shopping')) {
+    it(`${map.id} has no supply stands`, () => {
+      assert.deepEqual(map.supplies, []);
+    });
+    continue;
+  }
+  it(`places two mirrored supply stands with a walkable spot in reach in ${map.id}`, () => {
     assert.equal(map.supplies.length, 2);
     const [north, south] = map.supplies;
-    assert.deepEqual(south, { x: -north.x, y: north.y, z: -north.z });
+    assert.ok(south.x === -north.x && south.y === north.y && south.z === -north.z, 'mirrored through the centre (0 and -0 are equal here)');
 
     const world = new CollisionWorld(map);
-    for (const { x, y, z } of map.supplies) {
-      assert.equal(world.groundBelow(x, y, z, PLAYER_RADIUS), y);
-      assert.equal(world.hullOverlaps(x, y, z, STAND_HEIGHT), false);
+    for (const stand of map.supplies) {
+      // The stand's floor is the deck; the dais under it lifts a player standing on it onto its top.
+      const standing = world.groundBelow(stand.x, stand.y + 16, stand.z, PLAYER_RADIUS);
+      assert.ok(standing >= stand.y && standing <= stand.y + 16, `standing height ${standing}`);
+      assert.equal(world.hullOverlaps(stand.x, standing, stand.z, STAND_HEIGHT), false);
+      assert.equal(inSupplyReach({ x: stand.x, y: standing, z: stand.z }, stand), true);
     }
   });
 }

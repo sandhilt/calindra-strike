@@ -68,8 +68,6 @@ export function buildEscritorio(): MapDef {
     b.point(-900, -940);
 
     b.add(-1000, 0, -350, 100, PARTITION_HEIGHT_UNITS, -326, 'white');
-    b.supply(-740, 0, -450);
-
     // Desk cluster A (two facing rows) + monitors
     b.add(-1000, 0, -640, -664, 30, -512, 'desk');
     b.prop({ kind: 'speaker', x: -884, y: 38, z: -534, yaw: 0, station: 'escritorio' });

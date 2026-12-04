@@ -228,8 +228,8 @@ export type GameEvent =
   | { k: 'kill'; by: number; to: number; w: number; hs: number; streak: number; wait?: number; fb?: 1; lava?: 1 } // wait: the victim's respawn delay in ms, only when it is longer than the mode's usual one. fb: 1 on the round's first blood (first-blood.ts). lava: 1 when lava burned the victim (no killer; by is the victim)
   | { k: 'drop'; id: number; x: number; z: number; w: number }
   | { k: 'loot'; id: number; drop: number; w: number }
-  /** A player restocked at the supply stand with this index in `MapDef.supplies`. */
-  | { k: 'supply'; id: number; at: number }
+  /** A player restocked at the supply stand with this index in `MapDef.supplies`. bf: 1 when it was the Black Friday box (black and gold, 200 health and 200 armour). */
+  | { k: 'supply'; id: number; at: number; bf?: 1 }
   /** Sent to the taker only: a loot bag was taken in LMS or Gincana. swap 1 when the taker swapped primaries (w is the new gun), else 0 (w is the gun or the pistol the rounds came from). */
   | { k: 'take'; id: number; bag: number; w: WeaponId; swap: 0 | 1 }
   /** Sent to its owner only: the wallet balance in ZPC after a change. */

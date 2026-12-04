@@ -12,7 +12,7 @@ import {
   dropCarried, stepFlags, ctfBases, type FlagState, type FlagBase, PLAYER_RADIUS, isTeamMode, MODE_RULES, respawnTicksOf,
   BLACK_FRIDAY_WINDOW_TICKS, BOMB_PLANT_TIMEOUT_SECONDS, BOMB_SITE_LABELS, BTN, DEBUG_SCENARIO_COUNT, allBombSites, bombPlaces, bombStandBox, defuseBases, standExit, hullHeight, blackFridayDue, blackFridayMarked, dropBomb, otherVariant, startBlackFriday, stepBomb, type BombState, type BombPlaces, type BombPoint, type BombRound,
   MAX_SPECTATORS, RADIO_COOLDOWN_MS, SPECTATOR_PICK_MS, type SpectatorEntry, type SpectatorInfo,
-  SUPPLY_COOLDOWN_TICKS, inSupplyReach, needsSupply, resupply,
+  SUPPLY_COOLDOWN_TICKS, inSupplyReach, needsSupply, resupply, supplyKindAt,
   AIRDROP_FALL_SPEED, newBotChatMemory, pickBotChat, type BotChatMemory, type BotChatTrigger,
   fillBotChat, isDeathStreakCallout, isKillStreakCallout,
   BOT_RADIO_LOW_HEALTH, pickBotRadio, type BotRadioTrigger, newTalkMemory, recordTalk, type TalkMemory,
@@ -2094,15 +2094,16 @@ export class Game {
     }
   }
 
-  /** A stand gives a player who needs it health, armour and ammunition, then stays empty for a while. */
+  /** A stand gives a player who needs its box health, armour and ammunition, then stays empty for a while. */
   private updateSupplies(): void {
     this.map.supplies.forEach((stand, at) => {
       if (this.supplyReadyAt[at] > this.tick) return;
+      const kind = supplyKindAt(this.now(), at);
       for (const p of this.players.values()) {
-        if (!p.alive || p.state.dropping || this.holdsCarrapeta(p) || !inSupplyReach(p.state, stand) || !needsSupply(p.state)) continue;
-        resupply(p.state);
+        if (!p.alive || p.state.dropping || this.holdsCarrapeta(p) || !inSupplyReach(p.state, stand) || !needsSupply(p.state, kind)) continue;
+        resupply(p.state, kind);
         this.supplyReadyAt[at] = this.tick + SUPPLY_COOLDOWN_TICKS;
-        this.emit({ k: 'supply', id: p.id, at });
+        this.emit(kind === 'blackFriday' ? { k: 'supply', id: p.id, at, bf: 1 } : { k: 'supply', id: p.id, at });
         return;
       }
     });

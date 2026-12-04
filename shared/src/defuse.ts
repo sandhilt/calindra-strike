@@ -42,6 +42,14 @@ export function bombPlaces(map: Pick<MapDef, 'defuseSites'>, bases: readonly [Bo
   return { home: bases[attackers], sites, attackers };
 }
 
+/**
+ * Every plant site of both teams, the active pair and the one that only comes into play when the sides swap. A respawn keeps clear of
+ * all of them, so neither the planters nor the defenders ever drop onto a site, whichever way the round is going.
+ */
+export function allBombSites(map: Pick<MapDef, 'defuseSites'>, bases: readonly [BombPoint, BombPoint]): readonly BombSite[] {
+  return [...bombPlaces(map, bases, 0).sites, ...bombPlaces(map, bases, 1).sites];
+}
+
 export function siteAt(places: Pick<BombPlaces, 'sites'>, feet: BombPoint): BombSite | undefined {
   return places.sites.find(site => inSiteReach(site, site.radius, feet));
 }

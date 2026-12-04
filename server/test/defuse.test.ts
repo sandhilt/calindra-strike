@@ -1,7 +1,7 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
 import { BLACK_FRIDAY_FUSE_MS, BOMB_DESK_SIZE_UNITS, BOMB_SPAWN_KEEPOUT_UNITS, PLAYER_RADIUS, STAND_HEIGHT, BOMB_DROPPED_TICKS, BTN, DEBUG_SCENARIO_COUNT, DEFUSE_TICKS, FUSE_TICKS, PLANT_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON, type GameMode, type ServerMsg } from '@calindra-strike/shared';
-import { bombPlaces, bombStandBox, defuseBases, type BombPlaces, type BombPoint, type BombState } from '@calindra-strike/shared';
+import { allBombSites, bombPlaces, bombStandBox, defuseBases, type BombPlaces, type BombPoint, type BombState } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
 
 function setup(defuseLimit = 5, mode: GameMode = 'defuse', random = () => 0.5, maps?: string[]) {
@@ -448,17 +448,33 @@ it('the planter steps back off the desk that appears under their feet', () => {
   assert.ok(Math.hypot(s.x - bomb.x, s.z - bomb.z) < BOMB_DESK_SIZE_UNITS, 'still right next to the laptop');
 });
 
-for (const mapId of ['forja', 'escritorio', 'shopping', 'shopping-natal']) {
-  it('defender respawns respect horizontal site keep-out on ' + mapId, () => {
+/** Horizontal distance from a player's landing to the nearest of the four plant sites (A and B of both teams). */
+function nearestSiteUnits(game: Game, p: ServerPlayer): number {
+  const bases = defuseBases(game.map, (x, z) => game.world.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS));
+  return Math.min(...allBombSites(game.map, bases).map(site => Math.hypot(p.state.x - site.x, p.state.z - site.z)));
+}
+
+for (const mapId of ['forja', 'forja-vulcao', 'escritorio', 'shopping', 'shopping-natal']) {
+  it('the first drop and every respawn of either side stay clear of all four sites on ' + mapId, () => {
     let seed = 12345;
     const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
-    const { game, attacker, defender } = setup(5, 'defuse', random, [mapId]);
-    const bases = defuseBases(game.map, (x, z) => game.world.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS));
-    const { sites } = bombPlaces(game.map, bases, attacker.team);
-    for (let i = 0; i < 200; i++) {
-      (game as unknown as { spawn(p: ServerPlayer): void }).spawn(defender);
-      const distance = Math.min(...sites.map(site => Math.hypot(defender.state.x - site.x, defender.state.z - site.z)));
-      assert.ok(distance >= BOMB_SPAWN_KEEPOUT_UNITS, `spawn ${i} started ${Math.round(distance)} units from the site`);
+    const { game, players } = setup(5, 'defuse', random, [mapId]);
+    // Joining a warmup drops the player from the glider height: that landing point is the first spawn.
+    for (const p of players) {
+      assert.ok(p.state.dropping, 'still gliding');
+      assert.ok(nearestSiteUnits(game, p) >= BOMB_SPAWN_KEEPOUT_UNITS, `P${p.id} joined ${Math.round(nearestSiteUnits(game, p))} units from a site`);
+    }
+    for (const attackers of [0, 1]) {
+      (game as unknown as { attackers: number }).attackers = attackers;
+      for (const role of ['attacker', 'defender']) {
+        const p = players.find(q => (q.team === attackers) === (role === 'attacker'));
+        assert.ok(p);
+        for (let i = 0; i < 200; i++) {
+          (game as unknown as { spawn(p: ServerPlayer): void }).spawn(p);
+          const distance = nearestSiteUnits(game, p);
+          assert.ok(distance >= BOMB_SPAWN_KEEPOUT_UNITS, `${role} spawn ${i} with team ${attackers} attacking started ${Math.round(distance)} units from a site`);
+        }
+      }
     }
   });
 }

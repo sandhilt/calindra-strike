@@ -201,7 +201,11 @@ export const BOMB_SITE_MIN_SEPARATION_UNITS = 600;
 export const BOMB_SITE_RADIUS_UNITS = 160;
 export const BOMB_SITE_HEIGHT_UNITS = 24;
 export const PLANT_HOLD_MARGIN_UNITS = 12;
-/** In debug defusion nobody respawns closer than this to the site, so a revived defender cannot kill the planter on the spot. */
+/**
+ * In debug defusion nobody respawns closer than this (horizontally, from the centre) to any plant site of either team, so a revived
+ * defender cannot kill the planter on the spot and a planter never drops next to a site: both sides cross the map. 5 times the site radius; the tightest
+ * map (Escritório) still has about a tenth of each team's drop half beyond it, and 1000 would leave it 2%.
+ */
 export const BOMB_SPAWN_KEEPOUT_UNITS = 800;
 export const DEFUSE_RADIUS_UNITS = 64;
 export const DEBUG_SCENARIO_COUNT = 8;

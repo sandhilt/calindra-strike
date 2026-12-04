@@ -7,6 +7,7 @@ import {
 import type { KickFeel } from './kick-anim.ts';
 import type { GunPlacement } from './weapon-placement.ts';
 import type { RuneId } from './runes.ts';
+import { AMMO_PIP_WIDTH_UNITS } from './ammo-pips.ts';
 import type { ShotVoice } from '../sound-packs/voices.ts';
 
 type Point = readonly [x: number, y: number, z: number];
@@ -130,6 +131,8 @@ export type RenderSpec = (GeometrySpec | { family: 'melee' | 'special'; dual?: n
   sights?: readonly Block[];
   /** Runes engraved on the gun's side faces, built on its root (so they stay still): `engraveOn` puts one flush on a face. A pistol's runes go in its slide's `style` instead. */
   runes?: readonly EngraveMark[];
+  /** The ammo indicator's place, when the default spot (`ammoPipsOf`) is covered by a sight, scope or handle. */
+  ammoPips?: AmmoPipsMount;
   casing: CasingSpec | null;
   smoke: { heatPerShot: number; sizeScale: number } | null;
   tracer: ProjectileRule;
@@ -407,6 +410,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineDropRoll: 0,
   },
   [WEAPON.SMG]: {
+    ammoPips: { x: -1.25, y: 4.1, z: -3, length: 6 },
     runes: [engraveOn(1.5, 1, 'hagalaz', 2.2, 1.5, -4), engraveOn(-1.5, -1, 'hagalaz', 2.2, 1.5, -4)],
     family: 'smg',
     sights: [{ finish: 'gun', box: [1, 1.4, 2.4, 0, 4.6, 0], sight: true }],
@@ -476,6 +480,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     kick: HEAVY_KICK,
   },
   [WEAPON.LMG]: {
+    ammoPips: { x: -2.05, y: 4.5, z: 1.55, length: 8.5 },
     runes: [engraveOn(2.3, 1, 'jera', 2.6, 1.5, -3), engraveOn(-2.3, -1, 'jera', 2.6, 1.5, -3)],
     family: 'lmg',
     muzzle: [0, 2, -34],
@@ -497,6 +502,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     reloadFraming: { roll: 0.7, dip: 0.35 },
   },
   [WEAPON.SKULD]: {
+    ammoPips: { x: -0.65, y: 2.9, z: -1.85, length: 3.9 },
     ...RENDER_PISTOL,
     muzzle: [0, 2, -7.5],
     sightTop: 3.6,
@@ -528,6 +534,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [1.25, -6.4, 2.2],
   },
   [WEAPON.SINDRI]: {
+    ammoPips: { x: -0.72, y: 3.7, z: -3.52, length: 4.45 },
     ...RENDER_PISTOL,
     muzzle: [0, 2, -7.35],
     sightTop: 4.3,
@@ -596,6 +603,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [1.25, -5.1, 2.2],
   },
   [WEAPON.HUGINN]: {
+    ammoPips: { x: -0.57, y: 2.9, z: -2.3, length: 4.9 },
     ...RENDER_PISTOL,
     muzzle: [0, 2, -8.7],
     sightTop: 3.6,
@@ -624,6 +632,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [1.25, -4.6, 2.2],
   },
   [WEAPON.CORVOS]: {
+    ammoPips: { x: -0.7, y: 2.9, z: -0.55, length: 2 },
     ...RENDER_PISTOL,
     dual: { leftOffset: [-16.8, 0, 0] },
     // Both guns rise so the magazine exchange happens in view, not below the screen edge (tuning value).
@@ -687,6 +696,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     reloadRiseUnits: 7,
   },
   [WEAPON.LOKI]: {
+    ammoPips: { x: -1.55, y: 4.1, z: -2.27, length: 4.75 },
     runes: [engraveOn(1.8, 1, 'perthro', 2.2, 1.5, -5), engraveOn(-1.8, -1, 'perthro', 2.2, 1.5, -5)],
     ...SMG_PRESENTATION,
     sights: smgSights(-6.5),
@@ -711,6 +721,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     supportGrip: [-1, -1.4, -5.5],
   },
   [WEAPON.HEL]: {
+    ammoPips: { x: -1.15, y: 4.1, z: -4.47, length: 5 },
     runes: [engraveOn(1.4, 1, 'isa', 2.4, 1.5, -3), engraveOn(-1.4, -1, 'isa', 2.4, 1.5, -3)],
     ...SMG_PRESENTATION,
     sights: smgSights(-6.5),
@@ -728,6 +739,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     supportGrip: [-0.7, -1.6, -7.5],
   },
   [WEAPON.VALQUIRIA]: {
+    ammoPips: { x: -1.65, y: 4.1, z: -3, length: 8 },
     runes: [engraveOn(1.9, 1, 'raidho', 2.4, 1.2, -4.5), engraveOn(-1.9, -1, 'raidho', 2.4, 1.2, -4.5)],
     ...SMG_PRESENTATION,
     sights: smgSights(-6.5),
@@ -959,4 +971,33 @@ export function renderSpec(id: WeaponId): RenderSpec {
   const spec = RENDER_SPECS[id];
   if (!spec) throw new RangeError(`Missing render spec for weapon ${id}`);
   return spec;
+}
+
+/**
+ * Where a gun's ammo indicator stands: `x` the centre across the gun, `y` the top face the pips lie on, `z` the centre along the gun
+ * and `length` the row's length along it (model units). The pips are flush on the top, so they add nothing to the gun's bounds.
+ */
+export interface AmmoPipsMount { x: number; y: number; z: number; length: number }
+
+/** Share of the receiver's length the default indicator row takes. Tuning value. */
+const AMMO_ROW_SHARE = 0.5;
+/** Gap between the row's rear end and the receiver's rear end (model units). Tuning value. */
+const AMMO_REAR_MARGIN_UNITS = 1;
+
+/**
+ * The indicator's place on a gun: its `ammoPips` override, else the default, a row on the top rear of the receiver at the left edge (the
+ * side the shooter sees first). Null for a gun with no receiver: the hammer, the MGL, the shield and the Draupnir's drum show their rounds.
+ */
+export function ammoPipsOf(spec: RenderSpec): AmmoPipsMount | null {
+  if (spec.ammoPips) return spec.ammoPips;
+  if (!('geometry' in spec) || !('receiver' in spec.geometry)) return null;
+  const [width, height, length, y, z] = spec.geometry.receiver;
+  const rowLength = length * AMMO_ROW_SHARE;
+  const rearEnd = z + length / 2 - AMMO_REAR_MARGIN_UNITS;
+  return { x: -width / 2 + AMMO_PIP_WIDTH_UNITS / 2, y: y + height / 2, z: rearEnd - rowLength / 2, length: rowLength };
+}
+
+/** Whether a weapon carries an ammo indicator: it has a magazine and a receiver to put the row on. */
+export function hasAmmoPips(id: WeaponId): boolean {
+  return weaponDef(id).mag > 0 && ammoPipsOf(renderSpec(id)) !== null;
 }

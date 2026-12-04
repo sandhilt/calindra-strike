@@ -16,7 +16,8 @@ import { stepBlend } from '../game/render/movement-pose.ts';
 import { ADS_BLEND_SECONDS } from '../game/render/ads-view.ts';
 import { SHIELD_VIEWER_SIDEARM } from '../game/shield-view.ts';
 import { stepRap } from '../game/render/jam-anim.ts';
-import { DEFAULT_VIEWER_WEAPON, autoFireShots, previewAim, previewMovementSpeed, reloadTotal, scrubTo, startReload, stepReload, type ReloadScrub, opensScenario, scenarioStartOf, type ViewerRequest } from './weapon-debug.ts';
+import { DEFAULT_VIEWER_WEAPON, ammoRounds, autoFireShots, previewAim, previewMovementSpeed, reloadTotal, scrubTo, startReload, stepReload, type ReloadScrub, opensScenario, scenarioStartOf, type ViewerRequest } from './weapon-debug.ts';
+import { hasAmmoPips } from '../game/render/weapon-render-spec.ts';
 import { createPerfHud } from './perf-hud.ts';
 import { createScenarioExplorer } from './scenario-explorer.ts';
 import { createModelInspector } from './model-inspector.ts';
@@ -108,6 +109,8 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   /** The jammed pose (`travada`), and a rap in progress (seconds since it began, -1 when none). */
   let jammed = request?.jam ?? false;
   const rap = { elapsed: -1 };
+  /** The **munição** row: the fraction of the magazine on show. It stays across weapon picks, so one level can be checked on each gun. */
+  let ammo = request?.ammo ?? 1;
   /** The **escudo** row: the shield stays up in the left hand beside the gun on show, as it does for a carrier in a match. */
   let withShield = request?.shield ?? false;
   const showWeapon = () => view.setWeapon(weapon, skin, SHIELD_VIEWER_SIDEARM, withShield);
@@ -129,6 +132,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     placementHost.replaceChildren(placementGroup());
     reloadHost.replaceChildren(reloadGroup());
     jamHost.replaceChildren(jamGroup());
+    ammoHost.replaceChildren(ammoGroup());
   };
   const place = () => view.setPlacement(placement);
   const nothing = () => {};
@@ -200,6 +204,16 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   };
   scrub.addEventListener('input', () => scrubTo(reload, Number(scrub.value) / SCRUB_STEPS, reloadTotal(weaponDef(weapon), shells)));
 
+  /** How full the magazine is: the rounds the gun's indicator shows, from the **munição** slider. */
+  const ammoGroup = () => {
+    const def = weaponDef(weapon);
+    return group(
+      'munição',
+      rangeRow('munição', { min: 0, max: 1, step: 0.01 }, () => ammo, (v) => (ammo = v), (v) => `${ammoRounds(def, v).mag} de ${def.mag}`, nothing),
+      h('small', { class: 'hint', text: hasAmmoPips(weapon) ? 'as balas acendem os pinos do indicador no receptor' : 'esta arma não tem indicador de munição' }),
+    );
+  };
+
   /** Only a gun that can jam (not the hammer, not the MGL) gets the toggle and the rap. */
   const jamGroup = () => {
     const can = jams(weaponDef(weapon));
@@ -241,6 +255,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   const placementHost = h('div');
   const reloadHost = h('div');
   const jamHost = h('div');
+  const ammoHost = h('div');
   const weaponHost = h('div', {}, [weaponGroup()]);
   const readout = h('div', { class: 'dbg-readout' });
   const copied = h('small', { class: 'hint', text: '' });
@@ -271,7 +286,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   // `weather=` on the URL opens the explorer on the Forja in that climate, and `mode=` on a game mode's objective, so a harness can look at them.
   const scenarioStart = scenarioStartOf(request);
   const weaponControls = h('div', {}, [
-    weaponHost, reloadHost, jamHost, placementHost, copied, readout, group('controles da partida', controlsList(settings.bindings)),
+    weaponHost, reloadHost, jamHost, ammoHost, placementHost, copied, readout, group('controles da partida', controlsList(settings.bindings)),
   ]);
   const scenarioHost = h('div', { hidden: true });
   const modelHost = h('div', { hidden: true });
@@ -419,7 +434,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
       hidden: aim.overlay !== 'none',
       rounds: weapon === WEAPON.DRAUPNIR || emptyPistols
         ? { mag: emptyPistols ? 0 : revolverMag, capacity: def.mag }
-        : undefined,
+        : ammoRounds(def, ammo),
       jammed: jammed && jams(def),
       jamRap: rap.elapsed,
     });

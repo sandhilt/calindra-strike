@@ -5,7 +5,7 @@ import { runPoseHeld, smoothBlend, stepBlend } from './movement-pose.ts';
 import { aimOffset, bobKeep } from './ads-view.ts';
 import { DrumView, type DrumRounds } from './drum-view.ts';
 import { RESTING_RELOAD_POSE, SHELL_PICKUP_OFFSET, type ReloadPose, boltCyclePose, reloadPose } from './reload-anim.ts';
-import { buildSingleWeapon, buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponPart, type WeaponSkin } from './weapons3d.ts';
+import { buildSingleWeapon, buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, showAmmoPips, type WeaponModel, type WeaponPart, type WeaponSkin } from './weapons3d.ts';
 import { firingPistol, secondPistolReloadTick, type PistolHand } from './dual-pistols.ts';
 import { disposeMeshes } from './dispose-meshes.ts';
 import { QUALITY, type Quality } from './quality.ts';
@@ -633,12 +633,20 @@ export class ViewModel {
       if (this.hammerWrist) this.poseHammerSwing(g, this.hammerWrist, dt);
       if (this.pistols) this.posePistols(p, reload, this.model.spec.magazineDropRoll ?? 0.7);
       else this.applyReloadPose(reload, pistolShot.slide);
+      // Both guns of a pair show their own magazine, so each indicator follows the same rounds.
+      if (this.model.pistols) for (const gun of this.model.pistols) this.lightAmmo(gun.rig);
+      else this.lightAmmo(this.model.rig);
     }
 
     if (this.flashT > 0) {
       this.flashT -= dt;
       if (this.flashT <= 0) this.flash.visible = false;
     }
+  }
+
+  /** Lights the gun's ammo indicator for the rounds in hand. */
+  private lightAmmo(rig: WeaponPart['rig']): void {
+    if (rig.ammo) showAmmoPips(rig.ammo, this.rounds);
   }
 
   private posePistols(p: ViewPose, reload: ReloadPose, dropRoll: number): void {

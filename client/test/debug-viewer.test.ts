@@ -4,7 +4,7 @@ import { SPRINT_SPEED_MULT, WEAPON, WEAPONS, weaponDef } from '@calindra-strike/
 import { weaponPickerGroups } from '../src/game/weapon-menu.ts';
 import { KONAMI_CODE, sequenceMatcher } from '../src/easter-egg.ts';
 import { formatPlacement, placementFor } from '../src/game/render/weapon-placement.ts';
-import { autoFireShots, previewMovementSpeed, reloadTotal, scrubTo, opensScenario, scenarioStartOf, startReload, stepReload, viewerRequest, weaponByTag, type ReloadScrub } from '../src/debug/weapon-debug.ts';
+import { ammoRounds, autoFireShots, previewMovementSpeed, reloadTotal, scrubTo, opensScenario, scenarioStartOf, startReload, stepReload, viewerRequest, weaponByTag, type ReloadScrub } from '../src/debug/weapon-debug.ts';
 
 const feed = (match: (code: string) => boolean, codes: readonly string[]) => codes.map(match);
 
@@ -47,10 +47,27 @@ test('the viewer URL accepts every weapon tag, including unaccented lowercase ta
 
 test('the viewer URL requires its own key and defaults unknown choices', () => {
   assert.equal(viewerRequest('?weapon=awp&aim=1'), null);
-  const defaults = { weapon: WEAPON.MGL, skin: 'standard', aim: false, run: false, reload: null, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, map: null, spectate: null, carry: null, walk: false, shield: false, inspect: false, view: null };
+  const defaults = { weapon: WEAPON.MGL, skin: 'standard', ammo: 1, aim: false, run: false, reload: null, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, map: null, spectate: null, carry: null, walk: false, shield: false, inspect: false, view: null };
   assert.deepEqual(viewerRequest('?viewer'), defaults);
   assert.deepEqual(viewerRequest('?viewer&weapon=unknown&skin=unknown&aim=true&reload=bad'), defaults);
   assert.deepEqual(viewerRequest('?viewer&skin=standard&reload='), defaults);
+});
+
+test('the viewer URL holds the magazine at a fraction of full, full by default and within 0 to 1', () => {
+  assert.equal(viewerRequest('?viewer&weapon=faisca&ammo=0.5')?.ammo, 0.5);
+  assert.equal(viewerRequest('?viewer&weapon=faisca&ammo=0')?.ammo, 0);
+  assert.equal(viewerRequest('?viewer&weapon=faisca&ammo=2')?.ammo, 1);
+  assert.equal(viewerRequest('?viewer&weapon=faisca&ammo=-1')?.ammo, 0);
+  assert.equal(viewerRequest('?viewer&weapon=faisca&ammo=lots')?.ammo, 1);
+  assert.equal(viewerRequest('?viewer&weapon=faisca')?.ammo, 1);
+});
+
+test('the viewer shows the rounds of a magazine at a fraction of full, rounded to the nearest round', () => {
+  const def = weaponDef(WEAPON.RIFLE);
+  assert.deepEqual(ammoRounds(def, 1), { mag: def.mag, capacity: def.mag });
+  assert.deepEqual(ammoRounds(def, 0), { mag: 0, capacity: def.mag });
+  assert.equal(ammoRounds(def, 0.5).mag, Math.round(def.mag / 2));
+  assert.equal(ammoRounds(def, 0.01).mag, 0);
 });
 
 test('the viewer URL holds the run pose only for run=1', () => {
@@ -93,7 +110,7 @@ test('the viewer URL start opens the Forja in the climate and holds the flash on
 
 test('the viewer URL selects the skin and aim pose and clamps reload progress', () => {
   assert.deepEqual(viewerRequest('?viewer&skin=carrapeta&aim=1&reload=0.35'), {
-    weapon: WEAPON.MGL, skin: 'carrapeta', aim: true, run: false, reload: 0.35, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, map: null, spectate: null, carry: null, walk: false, shield: false, inspect: false, view: null,
+    weapon: WEAPON.MGL, skin: 'carrapeta', ammo: 1, aim: true, run: false, reload: 0.35, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, map: null, spectate: null, carry: null, walk: false, shield: false, inspect: false, view: null,
   });
   assert.equal(viewerRequest('?viewer&reload=-1')?.reload, 0);
   assert.equal(viewerRequest('?viewer&reload=2')?.reload, 1);

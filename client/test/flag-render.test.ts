@@ -48,3 +48,31 @@ test('the CTF backpack rests on its stand, follows the torso, and returns to the
   assert.equal(back.children.length, 0);
   assert.equal(disposed, true);
 });
+
+test('the chest harness follows the live carrier and detaches on drop', () => {
+  const base = { x: 0, y: 0, z: 0, team: 0 };
+  const view = new FlagsView([base]);
+  const back = new THREE.Group();
+  const carrierBack = () => back;
+  view.update([{ ...base, state: 'home' }], 0, carrierBack);
+  assert.equal(back.children.length, 0);
+
+  const carried = { ...base, state: 'carried', carrier: 7 } as const;
+  view.update([carried], 0, carrierBack);
+  const harness = back.getObjectByName('backpack-harness');
+  assert.ok(harness instanceof THREE.Mesh);
+  assert.equal(harness.parent, back);
+  assert.equal(harness.visible, true);
+  assert.equal(back.clone().getObjectByName(harness.name)?.visible, false);
+
+  view.update([carried], 0, () => undefined);
+  assert.equal(harness.parent, null);
+  view.update([carried], 0, carrierBack);
+  view.update([{ ...base, state: 'dropped', returnAt: TICK_MS }], 0, carrierBack);
+  assert.equal(harness.parent, null);
+
+  let disposed = false;
+  harness.geometry.addEventListener('dispose', () => { disposed = true; });
+  view.dispose();
+  assert.equal(disposed, true);
+});

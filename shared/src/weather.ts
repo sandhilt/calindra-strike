@@ -67,7 +67,7 @@ export const WEATHERS: Readonly<Record<WeatherId, WeatherDef>> = {
   squall: { label: 'ventania com chuva', rain: 0.5, snow: 0, wind: 1, fog: 0.05, gloom: 0.45, cloud: 1, embers: 0, dust: 0.3, heat: 0, smog: 0, lightning: false, weight: 1 },
   sleet: { label: 'neve com chuva', rain: 0.6, snow: 0.6, wind: 0.5, fog: 0.2, gloom: 0.6, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
   fog: { label: 'neblina', rain: 0, snow: 0, wind: 0.05, fog: 0.85, gloom: 0.4, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
-  // Climates after the GTA set: a scorching sun, scattered cloud, rain clearing up, drizzle, dry thunder, light snow, a
+  // A scorching sun, scattered cloud, rain clearing up, drizzle, dry thunder, light snow, a
   // blizzard, smog and a sandstorm.
   extraSunny: { label: 'sol forte', rain: 0, snow: 0, wind: 0.05, fog: 0, gloom: 0, cloud: 0, embers: 0, dust: 0, heat: 1, smog: 0, lightning: false, weight: 2 },
   clouds: { label: 'parcialmente nublado', rain: 0, snow: 0, wind: 0.25, fog: 0, gloom: 0.05, cloud: 0.45, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 3 },

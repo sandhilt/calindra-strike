@@ -7,7 +7,7 @@ import { reloadPose } from '../src/game/render/reload-anim.ts';
 import { kickFeelFor } from '../src/game/render/kick-anim.ts';
 import { placementFor } from '../src/game/render/weapon-placement.ts';
 import { Box3, Mesh, Object3D, TorusGeometry, Vector3 } from 'three';
-import { RETICLE_MATERIAL, buildSingleWeapon, buildWeapon, type WeaponSkin } from '../src/game/render/weapons3d.ts';
+import { RED_DOT_MATERIAL, RETICLE_MATERIAL, buildSingleWeapon, buildWeapon, type WeaponSkin } from '../src/game/render/weapons3d.ts';
 import { RUNES } from '../src/game/render/runes.ts';
 import { REFLEX_RISE_UNITS } from '../src/game/render/weapon-render-spec.ts';
 
@@ -29,9 +29,9 @@ const BASELINE: Readonly<Record<string, ReturnType<typeof measurements>[]>> = {
   pistol: [
     [[-0.81,-5.16761,-6.5],[0.81,3.35,2.69358],[0,2,-6.8],[0,-2.4,0.9],[0,-0.96891,0.2474],[0,0,0],[0,0,3.4],null,[-1,2.6,-0.5],[0,-5.6,0.9],null,null,null,null,null],
   ],
-  // The R7's rune ring sight tops out at 7.7 (the aim point 6.2 up, the ring 1.5 out), where its old dot box reached 7.9.
+  // The R7's red dot optic tops out at 7.9 (its upper frame bar over the dot, 6.2 up).
   rifle: [
-    [[-1.65,-9.65446,-33.8],[2.55,7.7,14.5],[0,1.8,-34],[0,-0.9,-8],[0,-0.98723,-0.15932],[0,0,0],[0,0,4.5],null,[2.4,2.6,-5],[0,-4.1,-8],null,null,null,null,null],
+    [[-1.65,-9.65446,-33.8],[2.55,7.9,14.5],[0,1.8,-34],[0,-0.9,-8],[0,-0.98723,-0.15932],[0,0,0],[0,0,4.5],null,[2.4,2.6,-5],[0,-4.1,-8],null,null,null,null,null],
   ],
   smg: [
     [[-1.55,-8.99621,-14],[2.8,5.3,11.5],[0,1.6,-14.5],[0,-4,-5.5],[0,-0.9968,-0.07991],[0,0,0],[0,0,4.5],null,null,[0,-7.2,-5.5],null,null,null,null,null],
@@ -203,13 +203,13 @@ function ringOf(root: Object3D): Mesh | undefined {
 }
 
 /** Rune ring sights: the reticle is laid on the sight line and carries a rune of the table. */
-const RING_SIGHT_IDS = [WEAPON.RIFLE, WEAPON.SKADI, WEAPON.HEIMDALL, WEAPON.TYR];
+const RING_SIGHT_IDS = [WEAPON.SKADI, WEAPON.HEIMDALL, WEAPON.TYR];
 
 test('every rune ring sight is centred on its sight line and carries a rune of the table', () => {
   for (const id of RING_SIGHT_IDS) {
     const spec = renderSpec(id);
     assert.ok(spec.dot, `${id} has a ring sight`);
-    assert.ok(spec.dot.rune in RUNES, `${id} draws a rune of the table`);
+    assert.ok(spec.dot.rune && spec.dot.rune in RUNES, `${id} draws a rune of the table`);
     assert.equal(spec.dot.rail + REFLEX_RISE_UNITS * spec.dot.scale, spec.sightTop);
     const { group } = buildSingleWeapon(id);
     const ring = ringOf(group);
@@ -223,6 +223,20 @@ test('every rune ring sight is centred on its sight line and carries a rune of t
     });
     assert.ok(dots.some(dot => Math.abs(dot.position.x) < 1e-9 && Math.abs(dot.position.y - spec.sightTop) < 1e-9), `${id} reticle origin is on sightTop`);
   }
+});
+
+test('the R7 keeps its red dot optic: no ring, and the lit red dot on its sight line', () => {
+  const spec = renderSpec(WEAPON.RIFLE);
+  assert.ok(spec.dot, 'the R7 has a reflex mount');
+  assert.equal(spec.dot.rune, undefined, 'no rune: the red dot optic');
+  const { group } = buildSingleWeapon(WEAPON.RIFLE);
+  assert.equal(ringOf(group), undefined, 'no ring sight');
+  const dots: Mesh[] = [];
+  group.traverse(node => {
+    if (node instanceof Mesh && node.material === RED_DOT_MATERIAL) dots.push(node);
+  });
+  assert.equal(dots.length, 1, 'one lit dot');
+  assert.ok(Math.abs(dots[0].position.y - spec.sightTop) < 1e-9, 'the dot is on sightTop');
 });
 
 /** Guns that lost the red dot and carry iron sights instead. */

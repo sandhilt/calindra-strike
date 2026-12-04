@@ -134,7 +134,7 @@ test('overcast is cloud with little gloom; the storm has the most gloom of the c
   for (const id of WEATHER_IDS) assert.ok(WEATHERS[id].cloud >= 0 && WEATHERS[id].cloud <= 1, id);
 });
 
-test('the GTA climates: sandstorm and blizzard close the air, dry thunder strikes without rain, drizzle is lighter than rain', () => {
+test('the newer climates: sandstorm and blizzard close the air, dry thunder strikes without rain, drizzle is lighter than rain', () => {
   assert.ok(denseFogShare(WEATHERS.sandstorm.fog) > 0.5 && WEATHERS.sandstorm.dust === 1);
   assert.ok(denseFogShare(WEATHERS.blizzard.fog) > 0 && WEATHERS.blizzard.snow === 1 && WEATHERS.blizzard.wind === 1);
   assert.ok(WEATHERS.dryStorm.lightning && WEATHERS.dryStorm.rain === 0);

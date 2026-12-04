@@ -115,6 +115,7 @@ import { BLACK_FRIDAY_PITCH, BLACK_FRIDAY_TAG, DEFUSE_BANNER_MS, useRefusal, bee
 import { flagViews, flagMessage, flagStatus, flagAlerts, type FlagView, type FlagViewer } from './flags.ts';
 import { DEATH_BANNER_MS, deathBannerFaded } from './death-banner.ts';
 import { leadBanner } from './lead-banner.ts';
+import { EXPRESS_BANNER, expressStatus } from './express.ts';
 import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
 import { isFallen } from './fallen.ts';
 import { roundClockSeconds } from './round-clock.ts';
@@ -153,6 +154,7 @@ import { AUTO_RT_START, INTEGRATED_RT_START, RT, resolveRtChoice, rtLabel, type 
 import { INTEGRATED_GPU_TIP, lightRtSupported } from './render/rt-support.ts';
 import { surfaceOf } from './surface.ts';
 import { Panting } from './panting.ts';
+import { weatherBedLevels } from './weather-bed.ts';
 import { onDuct } from '@calindra-strike/shared';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
@@ -380,6 +382,7 @@ export class ClientGame {
   /** The other players in the latest snapshot's `ps` rows, which hold only living players. Read for the fallen fade. */
   private readonly aliveRemotes = new Set<number>();
   private flags: FlagView[] = [];
+  private expressUntil = 0;
   private flagRenderer?: FlagsView;
   private flagBaseSpots: readonly { x: number; y: number; z: number }[] = [];
   /** The last leader the server announced in this match, in the mode's own key space (a team index in team modes). */
@@ -767,12 +770,14 @@ export class ClientGame {
     gradeForWeather(look, this.weatherLevels, flash);
   }
 
-  /** The weather bed follows the map at the HUD rate, and falls silent where the map has none or on the podium. */
+  /**
+   * The weather bed follows the map at the HUD rate and falls silent where the map has none or on the podium. It runs
+   * every frame before the podium takes over the frame, so the podium never keeps the last round's level.
+   */
   private updateWeatherBed(now: number): void {
     if (now < this.weatherBedAt) return;
     this.weatherBedAt = now + WEATHER_BED_REFRESH_MS;
-    if (this.map.weather && this.match.phase !== 'podium') this.sfx.setWeatherBed(this.weatherLevels.rain, this.weatherLevels.wind);
-    else this.sfx.setWeatherBed(0, 0);
+    this.sfx.setWeatherBed(weatherBedLevels(!!this.map.weather, this.podiumActive || this.match.phase === 'podium', this.weatherLevels));
   }
 
   private announceDayPhase(target: DayPhase): void {
@@ -923,7 +928,7 @@ export class ClientGame {
     this.dayLit = false;
     this.lightningHeard = -1;
     this.weatherBedAt = 0;
-    this.sfx.setWeatherBed(0, 0);
+    this.sfx.silenceWeather();
     for (const a of this.airdrops.values()) {
       this.scene.remove(a.group);
       a.dispose();
@@ -938,6 +943,7 @@ export class ClientGame {
     this.scene.add(this.suppliesView.group);
     this.supplyFull = this.map.supplies.map(() => true);
     this.flags = [];
+    this.setExpress(0);
     this.bomb = null;
     this.announcedBombRound = '';
     const groundY = (x: number, z: number) => this.collision.groundBelow(x, this.map.dropHeight, z, PLAYER_RADIUS);
@@ -1065,6 +1071,7 @@ export class ClientGame {
     this.onRoundSnap(this.elimination, m.el);
     this.elimination = m.el;
     this.flags = flagViews(m.fl);
+    this.setExpress(this.match.mode === 'ctf' && this.match.phase === 'live' && (m.ex ?? 0) > m.time ? m.ex ?? 0 : 0);
     this.carrapeta = this.match.mode === 'carrapeta' && this.match.phase === 'live' ? m.ca ?? null : null;
     const state = this.carrapeta;
     if (state) {
@@ -1229,6 +1236,9 @@ export class ClientGame {
           if (e.what === 'lose') this.clearCarrapetaTake();
           else this.announceCarrapetaTake();
         }
+        break;
+      case 'express':
+        if (this.match.mode === 'ctf' && this.match.phase === 'live') this.setExpress(e.on ? e.until : 0);
         break;
       case 'frenzy':
         if (e.what === 'on') this.announceFrenzy();
@@ -1436,6 +1446,18 @@ export class ClientGame {
     this.sfx.bombTaken();
   }
 
+  private setExpress(until: number): void {
+    if (until === this.expressUntil) return;
+    this.expressUntil = until;
+    if (until === 0) {
+      this.hud.clearEventBanner('express');
+      return;
+    }
+    this.hud.announceExpress(EXPRESS_BANNER);
+    this.hud.info(`${EXPRESS_BANNER.title} · ${EXPRESS_BANNER.subtitle}`);
+    this.sfx.bombTaken();
+  }
+
   private announceFrenzy(): void {
     if (this.announcedFrenzy) return;
     this.announcedFrenzy = true;
@@ -1615,6 +1637,7 @@ export class ClientGame {
     }
     if (info.mode !== 'carrapeta' || info.phase !== 'live') this.clearCarrapeta();
     if (info.mode !== 'ctf') this.flags = [];
+    if (info.mode !== 'ctf' || info.phase !== 'live' || info.mode !== before.mode || info.map !== before.map) this.setExpress(0);
     if (info.mode !== 'almoco') {
       this.lunch = null;
       this.hud.clearLunchBanner();
@@ -1670,6 +1693,7 @@ export class ClientGame {
     this.hud.setVisible(false);
     this.sfx.fanfare();
     this.sfx.setWind(0);
+    this.sfx.silenceWeather();
     const next = info.next ? `${getMap(info.next.map).name} · ${MODE_LABEL[info.next.mode]}` : '';
     this.myVote = -1;
     this.voteCounts = info.vote?.counts ?? [];
@@ -2347,6 +2371,7 @@ export class ClientGame {
 
     if (this.ready.kind === 'pending' && this.ready.kickAt !== null) this.ui.updateReadyCountdown(Math.max(0, Math.ceil((this.ready.kickAt - this.serverNow()) / 1000)));
 
+    this.updateWeatherBed(this.serverNow());
     if (this.podiumActive) {
       this.podium.update(dt);
       this.podium.render(this.renderer);
@@ -2374,7 +2399,8 @@ export class ClientGame {
     for (const a of this.airdrops.values()) a.update(dt, this.elapsed, this.camera.position);
     this.suppliesView?.update(this.supplyFull, this.elapsed);
     this.lootView?.update(this.elapsed);
-    this.flagRenderer?.update(this.flags, this.serverNow(), this.carrierBack);
+    const flagNow = this.serverNow();
+    this.flagRenderer?.update(this.flags, flagNow, this.carrierBack, this.expressUntil > flagNow);
     this.colleaguesView?.update(this.lunch?.colleagues ?? [], dt);
     this.lunchTargetView?.update(this.lunchTarget(), this.elapsed);
     const places = this.bomb ? bombPlaces(this.map, this.bombBases, this.bomb.attackers) : undefined;
@@ -2774,7 +2800,7 @@ export class ClientGame {
       const sec = Math.ceil(left / 1000);
       const status = round?.kind === 'waiting' ? 'esperando jogadores'
         : round?.kind === 'pause' ? `próxima rodada em ${Math.max(0, Math.ceil((round.nextAt - now) / 1000))} s`
-        : round ? `rodada ${round.number} · ${round.teamsAlive?.join(' × ') ?? round.alive} vivos` : null;
+        : round ? `rodada ${round.number} · ${round.teamsAlive?.join(' × ') ?? round.alive} vivos` : expressStatus(this.expressUntil, now);
       const mode = MODE_LABEL[this.match.mode];
       hud.setTimer(formatCountdown(sec), status ? `${mode} · ${status}` : `${this.map.name} · ${mode}`, sec <= 30);
       if (sec <= 10 && sec > 0 && sec !== this.lastBeep) {
@@ -2803,7 +2829,6 @@ export class ClientGame {
     const following = this.lunch && !this.spectator && this.alive ? followersOf(this.lunch, this.myId) : 0;
     hud.setLunchFollowers(following, this.lunch?.colleagues.length ?? 0, followersText(following, this.lunch?.colleagues.length ?? 0));
     this.updateEconomyHud(now);
-    this.updateWeatherBed(now);
     hud.setJamNotice(jamNotice(this.settings.bindings, { weaponJam: this.match.weaponJam, alive: this.alive && this.spectator === null, raps: s.jam[s.weapon] }));
     hud.setLootHint(lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots }));
     const showStamina = !this.spectator && this.alive && (s.sprinting || s.winded || s.stamina < STAMINA_MAX);

@@ -2,7 +2,7 @@
  * World units follow the GoldSrc convention (1 unit ~ 1 inch) so movement
  * numbers read like a CS 1.6 server config.
  */
-export const PROTOCOL_VERSION = 43;
+export const PROTOCOL_VERSION = 44;
 
 export const TICK_RATE = 60;
 export const TICK_DT = 1 / TICK_RATE;
@@ -177,6 +177,13 @@ export const SPRAY_RAINBOW_CHANCE = 0.1; // probability a placed spray comes out
 export const CTF_PICKUP_RADIUS_UNITS = 48;
 export const CTF_CAPTURE_RADIUS_UNITS = 64;
 export const CTF_RETURN_TICKS = 30 * TICK_RATE;
+/** A backpack carrier moves slightly slower, sprint and walk included (tuning value, share of the normal speed). */
+export const CTF_CARRY_SPEED_MULT = 0.92;
+export const EXPRESS_PER_MATCH = 2;
+export const EXPRESS_DURATION_SECONDS = 40;
+export const EXPRESS_CAPTURE_POINTS = 2;
+export const EXPRESS_WINDOW_START = 0.25; // share of match duration
+export const EXPRESS_WINDOW_END = 0.75;
 
 export const CTF_ENGAGE_DISTANCE_UNITS = 600;
 
@@ -267,10 +274,11 @@ export const WEATHER_FOG_DENSE_NEAR_UNITS = 40;
 export const WEATHER_FOG_DENSE_START = 0.5;
 export const WEATHER_FOG_DENSE_FULL = 0.85;
 /**
- * Share of the fog range (near to far) a bot sees through: past it a player sees the enemy at about a fifth of its
- * colour, so the bot loses it there too (tuning value; 0.7 of a neblina's range is about 470 units).
+ * Share of the fog range (near to far) a bot sees through: at half of it a player still sees the enemy at half its
+ * colour, so the bot loses the player a little before the player loses the bot. Dust and a sand-coloured sky take
+ * contrast away on top of the fog (tuning value; 0.5 gives about 345 units in the neblina, 485 in the sandstorm).
  */
-export const WEATHER_BOT_SIGHT_FOG_SHARE = 0.7;
+export const WEATHER_BOT_SIGHT_FOG_SHARE = 0.5;
 export const WEATHER_STRIKE_WINDOW_MS = 6_000;
 /** Chance that a window holds a strike while its climate has lightning. */
 export const WEATHER_STRIKE_CHANCE = 0.6;

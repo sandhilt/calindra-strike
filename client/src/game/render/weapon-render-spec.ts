@@ -97,14 +97,15 @@ export interface ReflexMount {
   rail: number;
   z: number;
   scale: number;
-  rune: RuneId;
+  /** The rune of a ring sight. Without one the mount is the classic red dot optic (the R7's). */
+  rune?: RuneId;
 }
 
 /** How far the aim point sits above its rail at scale 1 (model units): the R7's ring is 6.2 up on a receiver that tops out at 4. */
 export const REFLEX_RISE_UNITS = 2.2;
 
-export function reflex(rail: number, z: number, scale: number, rune: RuneId): { dot: ReflexMount; sightTop: number } {
-  return { dot: { rail, z, scale, rune }, sightTop: rail + REFLEX_RISE_UNITS * scale };
+export function reflex(rail: number, z: number, scale: number, rune?: RuneId): { dot: ReflexMount; sightTop: number } {
+  return { dot: rune ? { rail, z, scale, rune } : { rail, z, scale }, sightTop: rail + REFLEX_RISE_UNITS * scale };
 }
 
 export type RenderSpec = (GeometrySpec | { family: 'melee' | 'special'; dual?: never }) & {
@@ -361,7 +362,8 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.RIFLE]: {
     family: 'rifle',
     muzzle: [0, 1.8, -34],
-    ...reflex(4, -2, 1, 'naudiz'),
+    // The R7 keeps the red dot optic the players liked; the other dot guns carry rune ring sights.
+    ...reflex(4, -2, 1),
     casing: casing(CASING_BRASS.variant, 1.3, [1.5, 2.6, -5]),
     smoke: { heatPerShot: 0.22, sizeScale: 1.2 },
     voice: { noiseFreq: 1500, noiseQ: 0.7, decay: 0.13, thump: 95, thumpDecay: 0.09, tail: 0.45, gain: 0.75, crack: 2600 },

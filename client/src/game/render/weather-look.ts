@@ -28,6 +28,24 @@ const SNOW_HEMI_GAIN = 0.1;
 const EMBER_SHARE = 0.35;
 const DUST_FOG_SHARE = 0.7;
 const DUST_SKY_SHARE = 0.35;
+/** The additive halos and neon wash are gone by half a dense fog (a nevasca, a sandstorm), not only in a full neblina (tuning value). */
+const HALO_FADE_PER_DENSE = 2;
+/** A sandstorm (dust in a dense fog) takes the whole sky to the sand's colour, not only the horizon (tuning value). */
+const DUST_STORM_SKY_SHARE = 0.6;
+// A scorching sun (heat): a stronger, warmer sun, a bleached sky and a warm haze low down, by day only (tuning values).
+const HEAT_SUN = 0.3;
+const HEAT_EXPOSURE = 0.08;
+const HEAT_SKY_SHARE = 0.35;
+const HEAT_HAZE_SHARE = 0.45;
+const HEAT_SUN_WARM = 0.25;
+/** Horizon brightness (linear luma) where the heat starts and where it is full: night horizons sit near 0.1 to 0.15, days above 0.4. */
+const HEAT_DAY_FROM_LUMA = 0.18;
+const HEAT_DAY_FULL_LUMA = 0.4;
+// Smog: a yellow-brown haze in the low air, a dulled sky and an orange sun (tuning values).
+const SMOG_FOG_SHARE = 0.65;
+const SMOG_HORIZON_SHARE = 0.55;
+const SMOG_SKY_GREY = 0.35;
+const SMOG_SUN_SHARE = 0.4;
 const FLASH_HEMI = 0.9;
 const FLASH_EXPOSURE = 0.35;
 const FLASH_SKY_SHARE = 0.5;
@@ -37,6 +55,11 @@ const SNOW_TINT = new THREE.Color('#f2f7fc');
 const EMBER_TINT = new THREE.Color('#ff8a3c');
 const DUST_TINT = new THREE.Color('#c9a77a');
 const FLASH_TINT = new THREE.Color('#dfe8ff');
+const HEAT_SKY = new THREE.Color('#b7d3ea');
+const HEAT_HAZE = new THREE.Color('#f1e0bf');
+const HEAT_SUN_TINT = new THREE.Color('#ffe2b0');
+const SMOG_TINT = new THREE.Color('#b59f72');
+const SMOG_SUN = new THREE.Color('#ffb070');
 /** The silver-grey an overcast sky lifts toward, so a cloudy day reads bright rather than as a black cloud. */
 const OVERCAST_SKY = new THREE.Color('#9aa4af');
 const grey = new THREE.Color();
@@ -103,12 +126,15 @@ export function gradeForWeather(look: DayLook, mix: WeatherMix, flash: number): 
   // Dust hangs in the low air, so it hazes the horizon and the fog tan rather than the whole sky.
   look.fog.lerp(DUST_TINT, DUST_FOG_SHARE * mix.dust);
   look.skyHorizon.lerp(DUST_TINT, DUST_SKY_SHARE * mix.dust);
-  // Under a dense fog the sky at the horizon and below takes the fog's colour, so far walls dissolve into it with no edge.
+  gradeHeat(look, mix.heat);
+  gradeSmog(look, mix.smog);
   const dense = denseFogShare(mix.fog);
+  look.skyTop.lerp(DUST_TINT, DUST_STORM_SKY_SHARE * mix.dust * dense);
+  // Under a dense fog the sky at the horizon and below takes the fog's colour, so far walls dissolve into it with no edge.
   look.skyHorizon.lerp(look.fog, dense);
   look.skyBottom.lerp(look.fog, dense);
   // Lamp halos are additive, so the fog would only add its own colour to them: a dense fog takes them away instead.
-  look.halo *= 1 - dense;
+  look.halo *= Math.max(0, 1 - HALO_FADE_PER_DENSE * dense);
   weatherFogRange(look.fogNear, look.fogFar, mix.fog, range);
   look.fogFar = range.far;
   look.fogNear = range.near;
@@ -118,4 +144,30 @@ export function gradeForWeather(look: DayLook, mix: WeatherMix, flash: number): 
     look.exposure *= 1 + FLASH_EXPOSURE * flash;
     look.skyTop.lerp(FLASH_TINT, FLASH_SKY_SHARE * flash);
   }
+}
+
+/**
+ * A scorching sun: the sun shines stronger and warmer, the sky bleaches toward a pale blue and a warm haze sits on the
+ * horizon and in the fog. It scales with how bright the sky is, so a hot climate at night is just a clear night.
+ */
+function gradeHeat(look: DayLook, heat: number): void {
+  if (heat <= 0) return;
+  const bright = Math.min(1, Math.max(0, (lumaOf(look.skyHorizon) - HEAT_DAY_FROM_LUMA) / (HEAT_DAY_FULL_LUMA - HEAT_DAY_FROM_LUMA)));
+  const share = heat * bright;
+  look.sunIntensity *= 1 + HEAT_SUN * share;
+  look.exposure *= 1 + HEAT_EXPOSURE * share;
+  look.sun.lerp(HEAT_SUN_TINT, HEAT_SUN_WARM * share);
+  look.skyTop.lerp(HEAT_SKY, HEAT_SKY_SHARE * share);
+  look.skyHorizon.lerp(HEAT_HAZE, HEAT_HAZE_SHARE * share);
+  look.fog.lerp(HEAT_HAZE, HEAT_HAZE_SHARE * share);
+}
+
+/** Smog: a yellow-brown haze in the fog and on the horizon, a dulled sky and a sun that shines orange through it. */
+function gradeSmog(look: DayLook, smog: number): void {
+  if (smog <= 0) return;
+  look.fog.lerp(SMOG_TINT, SMOG_FOG_SHARE * smog);
+  look.skyHorizon.lerp(SMOG_TINT, SMOG_HORIZON_SHARE * smog);
+  look.skyBottom.lerp(SMOG_TINT, SMOG_HORIZON_SHARE * smog);
+  desaturate(look.skyTop, SMOG_SKY_GREY * smog);
+  look.sun.lerp(SMOG_SUN, SMOG_SUN_SHARE * smog);
 }

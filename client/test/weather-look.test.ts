@@ -152,3 +152,28 @@ test('a dense neblina takes the lamp halos away, and lighter weather keeps them'
   assert.equal(graded(day, 'rain').halo, 1);
   assert.equal(graded(day, 'clear').halo, 1);
 });
+
+test('a scorching sun shines stronger and warmer by day and leaves the night alone', () => {
+  const { day, night } = buildLooks(getMaps()[0].theme);
+  const hot = graded(day, 'extraSunny');
+  const clear = graded(day, 'clear');
+  assert.ok(hot.sunIntensity > clear.sunIntensity, 'stronger sun');
+  assert.ok(luma(hot.skyTop) > luma(clear.skyTop), 'a bleached, brighter sky');
+  const hotNight = graded(night, 'extraSunny');
+  assert.ok(Math.abs(hotNight.sunIntensity - graded(night, 'clear').sunIntensity) < 0.05 * night.sunIntensity + 1e-6, 'a hot climate at night is a clear night');
+});
+
+test('smog hazes the air yellow-brown and turns the sun orange', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const smog = graded(day, 'smog');
+  assert.ok(smog.fog.r > smog.fog.b && smog.fog.g > smog.fog.b, 'brownish fog');
+  const clearSun = graded(day, 'clear').sun;
+  assert.ok(smog.sun.b / smog.sun.r < clearSun.b / clearSun.r, 'orange sun');
+});
+
+test('a sandstorm takes the whole sky to the colour of sand, a gale only the horizon', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const sand = graded(day, 'sandstorm').skyTop;
+  const gale = graded(day, 'gale').skyTop;
+  assert.ok(sand.r > sand.b && gale.b > gale.r, 'sand-coloured top under the sandstorm, blue under the gale');
+});

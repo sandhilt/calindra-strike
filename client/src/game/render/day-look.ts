@@ -188,8 +188,11 @@ export function lookAt(out: DayLook, looks: Readonly<Record<DayPhase, DayLook>>,
     copyLook(out, from);
     return;
   }
-  const to = looks[cycle.next];
-  const t = smoothstep(Math.min(1, cycle.blend));
+  mixLooks(out, from, looks[cycle.next], smoothstep(Math.min(1, cycle.blend)));
+}
+
+/** Writes the look `t` (0..1) of the way from `from` to `to` into `out` without allocating. */
+export function mixLooks(out: DayLook, from: DayLook, to: DayLook, t: number): void {
   for (const field of COLOR_FIELDS) out[field].lerpColors(from[field], to[field], t);
   for (const field of NUMBER_FIELDS) out[field] = from[field] + (to[field] - from[field]) * t;
   setSunDir(out);

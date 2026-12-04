@@ -18,29 +18,44 @@ export const SKY_CHOICES: readonly { v: SkyChoice; label: string }[] = [
   { v: 'lunar', label: 'eclipse lunar' },
 ];
 
-/** The sky a choice draws: the moon, the eclipse depths (0..1) and the sun's progress through a solar one, and the night look. */
+/** The sky a choice draws: the moon, the eclipse depths (0..1), the sun's progress through a solar one, and how far toward the night look (0..1). */
 export interface SkyState {
   moon: MoonPhase;
   lunar: number;
   solar: number;
   progress: number;
-  night: boolean;
+  night: number;
+}
+
+/** How long a chosen eclipse takes to form in the explorer, with the scene's light following it (tuning value: 6 s). */
+export const ECLIPSE_FORM_MS = 6000;
+/** Where the moon starts its crossing of the sun as a solar eclipse forms, in eclipse progress (0.5 is centred; tuning value). */
+const SOLAR_FORM_START_PROGRESS = 0.2;
+
+/** How far a chosen eclipse has formed `sinceMs` after it was picked: 0 at the pick, 1 once formed, eased in and out. */
+export function eclipseFormed(sinceMs: number): number {
+  const x = Math.min(1, Math.max(0, sinceMs / ECLIPSE_FORM_MS));
+  return x * x * (3 - 2 * x);
 }
 
 /**
- * The sky of a choice at a server time, written into `into`. A held eclipse is fixed at totality (solar, centred on the
- * sun) or full (lunar, a blood moon on the night look); the clock's choice follows the eclipse the clock has now.
+ * The sky of a choice at a server time, written into `into`. A held eclipse forms over `formed` (0..1, `eclipseFormed`) and then
+ * holds at totality: a solar one slides the moon across the sun to its centre as the day dims; a lunar one first turns the day to
+ * night, then reddens the moon to a blood moon. The clock's choice follows the eclipse the clock has now.
  */
-export function skyStateOf(choice: SkyChoice, serverMs: number, into: SkyState = { moon: 'full', lunar: 0, solar: 0, progress: 0, night: false }): SkyState {
-  if (choice === 'solar') return Object.assign(into, { moon: 'new', lunar: 0, solar: 1, progress: 0.5, night: false });
-  if (choice === 'lunar') return Object.assign(into, { moon: 'full', lunar: 1, solar: 0, progress: 0, night: true });
+export function skyStateOf(choice: SkyChoice, serverMs: number, into: SkyState = { moon: 'full', lunar: 0, solar: 0, progress: 0, night: 0 }, formed = 1): SkyState {
+  if (choice === 'solar') {
+    const progress = SOLAR_FORM_START_PROGRESS + (0.5 - SOLAR_FORM_START_PROGRESS) * formed;
+    return Object.assign(into, { moon: 'new', lunar: 0, solar: formed, progress, night: 0 });
+  }
+  if (choice === 'lunar') return Object.assign(into, { moon: 'full', lunar: Math.max(0, 2 * formed - 1), solar: 0, progress: 0, night: Math.min(1, 2 * formed) });
   const eclipse: Eclipse = eclipseAt(serverMs);
   return Object.assign(into, {
     moon: moonPhaseAt(serverMs),
     lunar: eclipse.kind === 'lunar' ? eclipse.depth : 0,
     solar: eclipse.kind === 'solar' ? eclipse.depth : 0,
     progress: eclipse.progress,
-    night: eclipse.kind === 'lunar',
+    night: eclipse.kind === 'lunar' ? 1 : 0,
   });
 }
 

@@ -265,6 +265,11 @@ export const WEATHER_FOG_DENSE_NEAR_UNITS = 40;
 /** Fog density where the dense fog starts to take over the range, and where it has fully taken it (tuning values, 0..1). */
 export const WEATHER_FOG_DENSE_START = 0.5;
 export const WEATHER_FOG_DENSE_FULL = 0.85;
+/**
+ * Share of the fog range (near to far) a bot sees through: past it a player sees the enemy at about a fifth of its
+ * colour, so the bot loses it there too (tuning value; 0.7 of a neblina's range is about 470 units).
+ */
+export const WEATHER_BOT_SIGHT_FOG_SHARE = 0.7;
 export const WEATHER_STRIKE_WINDOW_MS = 6_000;
 /** Chance that a window holds a strike while its climate has lightning. */
 export const WEATHER_STRIKE_CHANCE = 0.6;

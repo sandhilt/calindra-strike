@@ -1,5 +1,6 @@
 import { cycleRoll } from './day-cycle.ts';
 import {
+  WEATHER_BOT_SIGHT_FOG_SHARE,
   WEATHER_FOG_DENSE_FAR_UNITS,
   WEATHER_FOG_DENSE_FULL,
   WEATHER_FOG_DENSE_NEAR_UNITS,
@@ -16,6 +17,7 @@ import {
   WEATHER_THUNDER_TAIL_MS,
   WEATHER_TRANSITION_MS,
 } from './constants.ts';
+import type { MapDef } from './maps/types.ts';
 
 /**
  * The weather of a map that has it (`MapDef.weather`, Forja). It is a pure function of the server clock, like the day
@@ -215,6 +217,17 @@ export function weatherFogRange(dayNearUnits: number, dayFarUnits: number, fog: 
   into.far = lightFar + (WEATHER_FOG_DENSE_FAR_UNITS - lightFar) * dense;
   into.near = lightNear + (WEATHER_FOG_DENSE_NEAR_UNITS - lightNear) * dense;
   return into;
+}
+
+/**
+ * How far a bot sees through the air of a map at a server time, in units: a share of the climate's fog range, so a bot
+ * loses an enemy about where the fog hides it from a player. Infinity on a map without weather. The server and the MCP
+ * pilot pass it to the bot brain as `BotEnv.sightUnits`.
+ */
+export function weatherSightUnits(map: Pick<MapDef, 'weather' | 'theme'>, serverMs: number): number {
+  if (!map.weather) return Infinity;
+  const { near, far } = weatherFogRange(map.theme.fogNear, map.theme.fogFar, weatherMix(weatherAt(serverMs)).fog);
+  return near + (far - near) * WEATHER_BOT_SIGHT_FOG_SHARE;
 }
 
 /** The last lightning strike at or before a server time. `strike` numbers it, so a new one is seen once. */

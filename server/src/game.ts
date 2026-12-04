@@ -113,6 +113,7 @@ import {
   ZPC_BUY_WINDOW_SECONDS,
   ZPC_OBJECTIVE_REWARD,
   ZPC_START_BALANCE,
+  weatherSightUnits,
 } from '@calindra-strike/shared';
 import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, sightHeights } from './bot.ts';
 import { NavGrid } from './nav.ts';
@@ -1191,6 +1192,7 @@ export class Game {
       nav: navFor(this.map),
       tick: this.tick,
       now: this.now(),
+      sightUnits: weatherSightUnits(this.map, this.now()),
       mode: this.mode,
       random: this.random,
       players: list,

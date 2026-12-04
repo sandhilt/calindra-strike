@@ -23,6 +23,8 @@ import {
   WEATHER_FOG_DENSE_FULL,
   WEATHER_FOG_DENSE_START,
   denseFogShare,
+  weatherSightUnits,
+  WEATHER_BOT_SIGHT_FOG_SHARE,
   weatherFogRange,
   weatherMix,
   type WeatherId,
@@ -196,6 +198,22 @@ test('thunder arrives after the strike by its distance, and an old one is not pl
   assert.equal(thunderDelaySeconds(700, 60_000), null, 'a strike long past is not played when a player joins');
   assert.equal(thunderDelaySeconds(2100, 4_000), 0, 'thunder already due plays at once');
 });
+test('bots see as far as the fog lets a player: no limit without weather, short in the dense climates', () => {
+  const theme = { fogNear: 1800, fogFar: 7800 };
+  const slotOf = (id: WeatherId) => WEATHER_SCHEDULE.indexOf(id) * WEATHER_SLOT_MS + 1;
+  assert.equal(weatherSightUnits({ theme } as Parameters<typeof weatherSightUnits>[0], slotOf('fog')), Infinity);
+  const forja = { weather: true as const, theme } as Parameters<typeof weatherSightUnits>[0];
+  const denseSight = WEATHER_FOG_DENSE_NEAR_UNITS + (WEATHER_FOG_DENSE_FAR_UNITS - WEATHER_FOG_DENSE_NEAR_UNITS) * WEATHER_BOT_SIGHT_FOG_SHARE;
+  for (const id of ['fog', 'blizzard', 'sandstorm'] as const) {
+    const sight = weatherSightUnits(forja, slotOf(id));
+    assert.ok(sight < 1500, `${id} sees ${sight}, short of a sharp bot's 2000`);
+    if (id === 'fog') assert.ok(Math.abs(sight - denseSight) < 1e-9);
+  }
+  assert.ok(weatherSightUnits(forja, slotOf('fog')) < weatherSightUnits(forja, slotOf('sandstorm')));
+  assert.ok(weatherSightUnits(forja, slotOf('sandstorm')) < weatherSightUnits(forja, slotOf('blizzard')));
+  assert.ok(weatherSightUnits(forja, slotOf('clear')) > 2000, 'a clear day leaves the bot its own sight');
+});
+
 test('the dense share is 0 below the dense start, 1 from the full one, and rises between', () => {
   assert.equal(denseFogShare(0), 0);
   assert.equal(denseFogShare(WEATHER_FOG_DENSE_START), 0);

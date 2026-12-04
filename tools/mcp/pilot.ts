@@ -8,6 +8,7 @@ import {
   stanceFromFlags,
   type CollisionWorld,
   type Cmd,
+  weatherSightUnits,
 } from '../../shared/src/index.ts';
 import { BotBrain, type BotAgent } from '../../server/src/bot.ts';
 import type { NavGrid } from '../../server/src/nav.ts';
@@ -107,6 +108,7 @@ export class Pilot {
       tick: this.tick,
       manualWeaponControl: manualWeaponControl || intent.kind !== 'hunt',
       now: view.time,
+      sightUnits: weatherSightUnits(map, view.time),
       mode: view.match.mode,
       random: this.random,
       players,

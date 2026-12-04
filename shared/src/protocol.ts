@@ -144,15 +144,20 @@ export const MODE_LABEL: Record<GameMode, string> = {
   gincana: 'Gincana da Calindra',
 };
 
+/**
+ * Whether a fallen player's gun lies on the floor (shared/src/loot.ts `lootRule`): `round` in the elimination modes, while a
+ * round plays and until it ends; `timed` in the ZupoCoin modes, while the buy menu runs, each bag going after a lifetime;
+ * `off` where a death leaves nothing. Every economy mode is `timed` (pinned by a test).
+ */
 export const MODE_RULES = {
-  lms: { label: MODE_LABEL.lms, teams: false, killScore: false, objective: false, economy: false },
-  gincana: { label: MODE_LABEL.gincana, teams: true, killScore: false, objective: false, economy: false },
-  ffa: { label: MODE_LABEL.ffa, teams: false, killScore: false, objective: false, economy: false },
-  tdm: { label: MODE_LABEL.tdm, teams: true, killScore: true, objective: false, economy: false },
-  ctf: { label: MODE_LABEL.ctf, teams: true, killScore: false, objective: true, economy: true },
-  defuse: { label: MODE_LABEL.defuse, teams: true, killScore: false, objective: true, economy: true },
-  carrapeta: { label: MODE_LABEL.carrapeta, teams: false, killScore: false, objective: true, economy: false },
-  almoco: { label: MODE_LABEL.almoco, teams: true, killScore: false, objective: true, economy: true },
+  lms: { label: MODE_LABEL.lms, teams: false, killScore: false, objective: false, economy: false, loot: 'round' },
+  gincana: { label: MODE_LABEL.gincana, teams: true, killScore: false, objective: false, economy: false, loot: 'round' },
+  ffa: { label: MODE_LABEL.ffa, teams: false, killScore: false, objective: false, economy: false, loot: 'off' },
+  tdm: { label: MODE_LABEL.tdm, teams: true, killScore: true, objective: false, economy: false, loot: 'off' },
+  ctf: { label: MODE_LABEL.ctf, teams: true, killScore: false, objective: true, economy: true, loot: 'timed' },
+  defuse: { label: MODE_LABEL.defuse, teams: true, killScore: false, objective: true, economy: true, loot: 'timed' },
+  carrapeta: { label: MODE_LABEL.carrapeta, teams: false, killScore: false, objective: true, economy: false, loot: 'off' },
+  almoco: { label: MODE_LABEL.almoco, teams: true, killScore: false, objective: true, economy: true, loot: 'timed' },
 } as const;
 export function isEliminationMode(mode: GameMode): boolean { return mode === 'lms' || mode === 'gincana'; }
 export function hasPlayerPoints(mode: GameMode): boolean { return mode === 'carrapeta' || mode === 'lms'; }

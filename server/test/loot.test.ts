@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BTN, LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, SNAPSHOT_EVERY_TICKS, WEAPON, reserveCapacity, weaponDef,
-  type Cmd, type GameEvent, type GameMode, type LootBag, type WeaponId,
+  LOOT_BAG_LIFETIME_TICKS, isEliminationMode, giveWeapon, type Cmd, type GameEvent, type GameMode, type LootBag, type WeaponId,
 } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
 
@@ -20,12 +20,12 @@ interface Round {
 }
 
 /**
- * A playing round in an elimination mode with A and B on the ground, and C and D as survivors so that a kill of B
+ * A playing round in an elimination mode, or a live match in any other mode, with A and B on the ground, and C and D as survivors so that a kill of B
  * or A does not end the round. A holds `aPrimary`, the others a rifle. Placed by hand; physics settles them.
  */
 function playingRound(mode: GameMode, aPrimary: WeaponId = WEAPON.RIFLE): Round {
   const game = new Game({
-    maxPlayers: 8, matchMs: 180_000, podiumMs: 5000, warmupMinPlayers: 2, maps: ['forja'], modes: mode, requireReady: false,
+    maxPlayers: 8, matchMs: 180_000, podiumMs: 5000, warmupMinPlayers: 2, maps: [mode === 'almoco' ? 'shopping' : 'forja'], modes: mode, requireReady: false,
   });
   const inbox = new Map<number, Record<string, unknown>[]>();
   const join = (name: string, primary: WeaponId): ServerPlayer => {
@@ -47,7 +47,8 @@ function playingRound(mode: GameMode, aPrimary: WeaponId = WEAPON.RIFLE): Round 
   const c = join('C', WEAPON.RIFLE);
   const d = join('D', WEAPON.RIFLE);
   run(1);
-  assert.equal(game['elimination'].kind, 'playing');
+  if (isEliminationMode(mode)) assert.equal(game['elimination'].kind, 'playing');
+  else assert.equal(game.phase, 'live');
   stand(a, 20, 0);
   stand(b, 0, 0);
   stand(c, 200, 0);
@@ -76,7 +77,7 @@ describe('loot bags: where they appear', () => {
     game['kill'](b, a, WEAPON.RIFLE, false);
     assert.equal(bags().length, 1);
     assert.deepEqual(bags()[0], {
-      id: 1, x: b.state.x, y: b.state.y, z: b.state.z, w: WEAPON.RIFLE,
+      id: 1, x: b.state.x, y: b.state.y, z: b.state.z, w: WEAPON.RIFLE, dropTick: game['tick'],
       mag: weaponDef(WEAPON.RIFLE).mag, reserve: RIFLE_RESERVE,
       pistolMag: weaponDef(WEAPON.PISTOL).mag, pistolReserve: reserveCapacity(weaponDef(WEAPON.PISTOL), false),
     });
@@ -88,15 +89,22 @@ describe('loot bags: where they appear', () => {
     assert.equal(bags().length, 1);
   });
 
-  for (const mode of ['tdm', 'ffa', 'ctf'] as const) {
-    it(`leaves no bag in ${mode}`, () => {
-      const game = new Game({ maxPlayers: 8, matchMs: 180_000, podiumMs: 5000, warmupMinPlayers: 2, maps: ['forja'], modes: mode, requireReady: false });
-      const a = game.join('A', 0, WEAPON.RIFLE, () => {}) as ServerPlayer;
-      const b = game.join('B', 0, WEAPON.RIFLE, () => {}) as ServerPlayer;
+  for (const mode of ['tdm', 'ffa', 'carrapeta'] as const) {
+    it(`leaves no bag in ${mode}, live or not`, () => {
+      const { game, a, b, bags } = playingRound(mode);
       game['kill'](b, a, WEAPON.RIFLE, false);
-      assert.deepEqual(game['lootBags'], []);
+      assert.deepEqual(bags(), []);
     });
   }
+
+  it('leaves no bag in warmup', () => {
+    const game = new Game({ maxPlayers: 8, matchMs: 180_000, podiumMs: 5000, warmupMinPlayers: 3, maps: ['forja'], modes: 'ctf', requireReady: false });
+    const a = game.join('A', 0, WEAPON.RIFLE, () => {}) as ServerPlayer;
+    const b = game.join('B', 0, WEAPON.RIFLE, () => {}) as ServerPlayer;
+    assert.equal(game.phase, 'warmup');
+    game['kill'](b, a, WEAPON.RIFLE, false);
+    assert.deepEqual(game['lootBags'], []);
+  });
 
   it('leaves no bag for a player who falls off the map', () => {
     const { game, b, bags } = playingRound('lms');
@@ -204,6 +212,91 @@ describe('loot bags: taking them', () => {
     assert.equal(a.state.dropping, true);
     assert.deepEqual(takes(a), []);
     assert.equal(bags().length, 1);
+  });
+});
+
+describe('loot bags: ZupoCoin modes', () => {
+  for (const mode of ['ctf', 'defuse', 'almoco'] as const) {
+    it(`leaves a bag in ${mode} on a death`, () => {
+      const { game, a, b, bags } = playingRound(mode);
+      game['kill'](b, a, WEAPON.RIFLE, false);
+      assert.equal(bags().length, 1);
+      assert.equal(bags()[0].w, WEAPON.RIFLE);
+      assert.equal(bags()[0].dropTick, game['tick']);
+    });
+  }
+
+  it('leaves no bag when the server has the economy switched off', () => {
+    const game = new Game({
+      maxPlayers: 8, matchMs: 180_000, podiumMs: 5000, warmupMinPlayers: 2, maps: ['forja'], modes: 'ctf', requireReady: false,
+      zpc: { enabled: false, start: 800, cap: 16000, buyWindowMs: 30_000, balanceStepMs: 5000 },
+    });
+    const a = game.join('A', 0, WEAPON.RIFLE, () => {}) as ServerPlayer;
+    const b = game.join('B', 0, WEAPON.RIFLE, () => {}) as ServerPlayer;
+    game.update();
+    assert.equal(game.phase, 'live');
+    game['kill'](b, a, WEAPON.RIFLE, false);
+    assert.deepEqual(game['lootBags'], []);
+  });
+
+  it('a golden primary drops as the standard gun, and the taker is not golden', () => {
+    const { game, a, b, bags, press, run } = playingRound('ctf');
+    giveWeapon(a.state, WEAPON.SMG);
+    b.state.gold = true;
+    game['kill'](b, a, WEAPON.RIFLE, false);
+    assert.equal(bags()[0].w, WEAPON.RIFLE);
+    a.state.gold = true;
+    assert.equal(a.state.primary, WEAPON.SMG);
+    press(a, BTN.USE);
+    run(1);
+    assert.equal(a.state.primary, WEAPON.RIFLE);
+    assert.equal(a.state.gold, false, 'a golden gun is a purchase: swapping it away does not carry it over');
+  });
+
+  it('a fresh USE press swaps the primary, as in the elimination modes', () => {
+    const { game, a, b, bags, takes, press, run } = playingRound('ctf');
+    giveWeapon(a.state, WEAPON.SMG);
+    game['kill'](b, a, WEAPON.RIFLE, false);
+    press(a, BTN.USE);
+    run(1);
+    assert.equal(a.state.primary, WEAPON.RIFLE);
+    assert.equal(bags()[0].w, WEAPON.SMG);
+    assert.deepEqual(takes(a), [{ k: 'take', id: a.id, bag: 1, w: WEAPON.RIFLE, swap: 1 }]);
+  });
+
+  it('a bag disappears after its lifetime, and not before', () => {
+    const { game, a, b, bags, run } = playingRound('ctf');
+    game['kill'](b, a, WEAPON.RIFLE, false);
+    run(LOOT_BAG_LIFETIME_TICKS - 2);
+    assert.equal(bags().length, 1);
+    run(2);
+    assert.deepEqual(bags(), []);
+  });
+
+  it('keeps an elimination round bag for the whole round: no lifetime there', () => {
+    const { game, a, b, bags, run } = playingRound('lms');
+    game['kill'](b, a, WEAPON.RIFLE, false);
+    run(LOOT_BAG_LIFETIME_TICKS + 10);
+    assert.equal(bags().length, 1);
+  });
+
+  it('keeps at most the cap, dropping the oldest', () => {
+    const { game, b, bags } = playingRound('defuse');
+    for (let i = 0; i < LOOT_BAG_CAP + 3; i++) game['dropLootBag'](b);
+    assert.equal(bags().length, LOOT_BAG_CAP);
+    assert.equal(bags()[0].id, 4);
+  });
+
+  it('empties the bags when the match ends and when a new match starts', () => {
+    const { game, a, b, bags } = playingRound('ctf');
+    game['kill'](b, a, WEAPON.RIFLE, false);
+    assert.equal(bags().length, 1);
+    game['endMatch']();
+    assert.deepEqual(bags(), []);
+    game['kill'](b, a, WEAPON.RIFLE, false);
+    assert.deepEqual(bags(), [], 'the podium drops none');
+    game['startMatch']();
+    assert.deepEqual(bags(), []);
   });
 });
 

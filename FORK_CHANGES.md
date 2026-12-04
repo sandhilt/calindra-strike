@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-04
+- A fallen player's gun lies on the floor in the ZupoCoin modes too (Eu Entrego, debug defusion, hora de almoçar), not only in LMS and Gincana: a loot bag with the primary and pistol rounds, taken with the use key, gone after 60 seconds (`LOOT_BAG_LIFETIME_SECONDS`) since no round clears it, always the standard gun (gold stays with its buyer). The rule is a `loot` column in `MODE_RULES` read by `lootRule` (`shared/src/loot.ts`); the client hint, the MCP `use` (a bag in reach comes first) and `get_state.loot` follow it. No protocol bump: the `lb` rows and `take` event are unchanged.
 - The weather sound is softer: the rain, wind and fog beds are about 40% lower and the thunder is 60% of its old level, so the climate stays a mood under the game.
 - Ceiling fans are heard now: the `fan` ambient voice moved from a 110 Hz band, below what small speakers play, to a 700 Hz whir with a slightly deeper blade-rate pulse, still the quietest of the beds.
 - The Eu Entrego backpack shows its laptop, phone and earbud case again, leaning out of the open lid (they had been lost in the detailed rebuild). They are boxes in the merged details mesh, so no extra draw call.

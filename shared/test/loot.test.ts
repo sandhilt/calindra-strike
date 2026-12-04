@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  LOOT_REACH_UNITS, LOOT_REACH_VERTICAL_UNITS, WEAPON, bagFromPlayer, cloneState, createPlayerState, inLootReach, lootFromRow, lootRow,
+  GAME_MODES, LOOT_BAG_LIFETIME_TICKS, LOOT_REACH_UNITS, LOOT_REACH_VERTICAL_UNITS, MODE_RULES, WEAPON, bagFromPlayer, hasEconomy, lootExpired, lootRule, cloneState, createPlayerState, inLootReach, lootFromRow, lootRow,
   magCapacity, reserveCapacity, takeFromBag, weaponDef, type LootBag, type PlayerState, type WeaponId,
 } from '../src/index.ts';
 
@@ -21,7 +21,7 @@ function taker(primary: WeaponId, mag = 0, reserve = 0, pistolReserve = pistolCa
 }
 
 function bag(w: WeaponId, over: Partial<LootBag> = {}): LootBag {
-  return { id: 7, x: 0, y: 0, z: 0, w, mag: 0, reserve: 0, pistolMag: 0, pistolReserve: 0, ...over };
+  return { id: 7, x: 0, y: 0, z: 0, w, mag: 0, reserve: 0, pistolMag: 0, pistolReserve: 0, dropTick: 0, ...over };
 }
 
 const rifleCap = reserveCapacity(weaponDef(WEAPON.RIFLE), false);
@@ -31,26 +31,75 @@ describe('bagFromPlayer', () => {
   it('keeps the primary with its rounds, the pistol rounds and the spot where the player fell', () => {
     const s = taker(WEAPON.RIFLE, 12, 40, 9);
     s.mag[PISTOL] = 4;
-    assert.deepEqual(bagFromPlayer(3, s, { x: 10, y: 20, z: -30 }), {
-      id: 3, x: 10, y: 20, z: -30, w: WEAPON.RIFLE, mag: 12, reserve: 40, pistolMag: 4, pistolReserve: 9,
+    assert.deepEqual(bagFromPlayer(3, s, { x: 10, y: 20, z: -30 }, 500), {
+      id: 3, x: 10, y: 20, z: -30, w: WEAPON.RIFLE, mag: 12, reserve: 40, pistolMag: 4, pistolReserve: 9, dropTick: 500,
     });
   });
 
   it('is null when the player has no rounds at all', () => {
     const empty = taker(WEAPON.RIFLE, 0, 0, 0);
     empty.mag[PISTOL] = 0;
-    assert.equal(bagFromPlayer(1, empty, { x: 0, y: 0, z: 0 }), null);
+    assert.equal(bagFromPlayer(1, empty, { x: 0, y: 0, z: 0 }, 0), null);
   });
 
   it('never holds the hammer or the MGL', () => {
-    assert.equal(bagFromPlayer(1, taker(WEAPON.HAMMER, 5, 5, 5), { x: 0, y: 0, z: 0 }), null);
-    assert.equal(bagFromPlayer(1, taker(WEAPON.MGL, 5, 5, 5), { x: 0, y: 0, z: 0 }), null);
+    assert.equal(bagFromPlayer(1, taker(WEAPON.HAMMER, 5, 5, 5), { x: 0, y: 0, z: 0 }, 0), null);
+    assert.equal(bagFromPlayer(1, taker(WEAPON.MGL, 5, 5, 5), { x: 0, y: 0, z: 0 }, 0), null);
   });
 
   it('clamps negative rounds to zero', () => {
-    const b = bagFromPlayer(1, taker(WEAPON.SMG, 5, -3, 0), { x: 0, y: 0, z: 0 });
+    const b = bagFromPlayer(1, taker(WEAPON.SMG, 5, -3, 0), { x: 0, y: 0, z: 0 }, 0);
     assert.equal(b?.reserve, 0);
     assert.equal(b?.mag, 5);
+  });
+});
+
+describe('takeFromBag keeps the drop time', () => {
+  it('the bag left by a swap expires with the original drop', () => {
+    const s = taker(WEAPON.SMG, 5, 5, 5);
+    const left = takeFromBag(s, bag(WEAPON.RIFLE, { mag: 10, reserve: 20, dropTick: 321 }))?.bag;
+    assert.equal(left?.dropTick, 321);
+  });
+});
+
+describe('lootRule', () => {
+  const ctx = { live: true, roundPlaying: true, economyOn: true };
+
+  it('is round in the elimination modes, only while a round plays', () => {
+    for (const mode of ['lms', 'gincana'] as const) {
+      assert.equal(lootRule({ ...ctx, mode }), 'round');
+      assert.equal(lootRule({ ...ctx, mode, roundPlaying: false }), 'off', 'a pause or a wait');
+    }
+  });
+
+  it('is timed in the ZupoCoin modes, only while the economy runs', () => {
+    for (const mode of ['ctf', 'defuse', 'almoco'] as const) {
+      assert.equal(lootRule({ ...ctx, mode, roundPlaying: false }), 'timed');
+      assert.equal(lootRule({ ...ctx, mode, economyOn: false }), 'off', 'the server switched ZPC off');
+    }
+  });
+
+  it('is off in the modes with neither, and outside a live match', () => {
+    for (const mode of ['ffa', 'tdm', 'carrapeta'] as const) assert.equal(lootRule({ ...ctx, mode }), 'off');
+    for (const mode of GAME_MODES) assert.equal(lootRule({ ...ctx, mode, live: false }), 'off');
+  });
+
+  it('gives every economy mode a timed rule, so a new one cannot be left without bags', () => {
+    for (const mode of GAME_MODES) if (hasEconomy(mode)) assert.equal(MODE_RULES[mode].loot, 'timed', mode);
+  });
+});
+
+describe('lootExpired', () => {
+  const dropped = bag(WEAPON.RIFLE, { dropTick: 100 });
+
+  it('a timed bag goes exactly at its lifetime', () => {
+    assert.equal(lootExpired(dropped, 100 + LOOT_BAG_LIFETIME_TICKS - 1, 'timed'), false);
+    assert.equal(lootExpired(dropped, 100 + LOOT_BAG_LIFETIME_TICKS, 'timed'), true);
+  });
+
+  it('a round bag never expires by age, and an off rule leaves the bag to whoever clears it', () => {
+    assert.equal(lootExpired(dropped, 100 + LOOT_BAG_LIFETIME_TICKS * 10, 'round'), false);
+    assert.equal(lootExpired(dropped, 100 + LOOT_BAG_LIFETIME_TICKS * 10, 'off'), false);
   });
 });
 

@@ -1,5 +1,5 @@
-import { LOOT_REACH_UNITS, LOOT_REACH_VERTICAL_UNITS } from './constants.ts';
-import { round } from './protocol.ts';
+import { LOOT_BAG_LIFETIME_TICKS, LOOT_REACH_UNITS, LOOT_REACH_VERTICAL_UNITS } from './constants.ts';
+import { MODE_RULES, round, type GameMode } from './protocol.ts';
 import type { PlayerState } from './sim.ts';
 import { WEAPON, isWeaponId, magCapacity, reserveCapacity, weaponDef, weaponSlot, type WeaponId } from './weapons.ts';
 
@@ -17,6 +17,8 @@ export interface LootBag {
   readonly reserve: number;
   readonly pistolMag: number;
   readonly pistolReserve: number;
+  /** The server tick it hit the floor; a `timed` bag expires from it (see lootExpired). Not on the wire. */
+  readonly dropTick: number;
 }
 
 /** What a client can see of a bag: where it lies and which gun it holds. */
@@ -47,6 +49,36 @@ export interface LootTake {
   readonly w: WeaponId;
 }
 
+/** How bags work in a match right now: they lie until the round ends, until their lifetime is up, or not at all. */
+export type LootRule = 'round' | 'timed' | 'off';
+
+export interface LootContext {
+  readonly mode: GameMode;
+  /** The match is in its live phase (no bags in warmup or on the podium). */
+  readonly live: boolean;
+  /** An elimination round is being played (not waiting for players, not in its pause). */
+  readonly roundPlaying: boolean;
+  /** The server runs the ZupoCoin economy (`ZPC_ENABLED` and an economy mode). */
+  readonly economyOn: boolean;
+}
+
+/**
+ * The one rule for whether a death leaves a bag, read from `MODE_RULES[mode].loot`: `round` modes only while a round
+ * plays, `timed` modes only while the economy runs, `off` never. Server, client hint and MCP all ask it.
+ */
+export function lootRule(ctx: LootContext): LootRule {
+  if (!ctx.live) return 'off';
+  const rule = MODE_RULES[ctx.mode].loot;
+  if (rule === 'round') return ctx.roundPlaying ? 'round' : 'off';
+  if (rule === 'timed') return ctx.economyOn ? 'timed' : 'off';
+  return 'off';
+}
+
+/** A `timed` bag goes after LOOT_BAG_LIFETIME_TICKS; a `round` bag stays until the server clears the round. */
+export function lootExpired(bag: LootBag, tick: number, rule: LootRule): boolean {
+  return rule === 'timed' && tick - bag.dropTick >= LOOT_BAG_LIFETIME_TICKS;
+}
+
 /** Only these primaries go on the floor and come off it: the hammer has no rounds, the pistol is never a primary, and the MGL is an airdrop gun. */
 export function lootableWeapon(w: WeaponId): boolean {
   return weaponSlot(weaponDef(w)) === 1 && w !== WEAPON.MGL;
@@ -58,8 +90,12 @@ function roundsOf(b: LootBag): number {
   return b.mag + b.reserve + b.pistolMag + b.pistolReserve;
 }
 
-/** The bag a player leaves when they fall: their primary with its rounds, and their pistol rounds. Null when there is nothing to take. */
-export function bagFromPlayer(id: number, s: PlayerState, pos: LootPoint): LootBag | null {
+/**
+ * The bag a player leaves when they fall: their primary with its rounds, and their pistol rounds. Null when there is
+ * nothing to take. It holds the standard gun: `PlayerState.gold` stays with the owner, so a golden primary drops as
+ * its plain self and a taker never gets gold from the floor.
+ */
+export function bagFromPlayer(id: number, s: PlayerState, pos: LootPoint, tick: number): LootBag | null {
   const w = s.primary;
   if (!lootableWeapon(w)) return null;
   const bag: LootBag = {
@@ -72,6 +108,7 @@ export function bagFromPlayer(id: number, s: PlayerState, pos: LootPoint): LootB
     reserve: count(s.reserve[w]),
     pistolMag: count(s.mag[s.secondary]),
     pistolReserve: count(s.reserve[s.secondary]),
+    dropTick: tick,
   };
   return roundsOf(bag) > 0 ? bag : null;
 }

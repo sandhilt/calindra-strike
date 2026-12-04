@@ -51,7 +51,7 @@ const AIM_PITCH_LIMIT_DEG = 89;
 const AIM_PROBE_UNITS = 3000;
 const inUseReach = (c: { x: number; y: number; z: number }, self: PlayerState) =>
   Math.hypot(c.x - self.x, c.y - self.y, c.z - self.z) <= LUNCH_USE_RADIUS_UNITS;
-/** What a held USE works on: the debug defusion laptop, a colleague of hora de almoçar, or a loot bag in LMS and Gincana. */
+/** What a held USE works on: the debug defusion laptop, a colleague of hora de almoçar, or a loot bag in any mode that leaves them. */
 type UseObjective = 'bomb' | 'lunch' | 'loot';
 /** How long a buy waits for the server's `buy` event (ms, tuning value; the server answers within a tick or two). */
 const BUY_ANSWER_MS = 1000;
@@ -570,11 +570,11 @@ export class GameSession {
     this.buying.finish(e.ok === 1 ? { bought: true, ...(e.g === 1 ? { gold: true } : {}) } : { bought: false, why: e.why ?? 'unknown' });
   }
   private useObjective(view: WorldView, self: PlayerState): UseObjective {
+    // A bag in reach is one cheap press, so it comes before the bomb and the colleagues: step away from it to plant or call.
+    const bagInReach = view.loot.some(bag => inLootReach(self, bag));
+    if (bagInReach) return 'loot';
+    if (isEliminationMode(view.match.mode)) throw new Error('No loot bag within reach; move_to one first');
     if (view.match.mode === 'defuse' && view.match.phase === 'live' && view.bomb.length) return 'bomb';
-    if (isEliminationMode(view.match.mode)) {
-      if (!view.loot.some(bag => inLootReach(self, bag))) throw new Error('No loot bag within reach; move_to one first');
-      return 'loot';
-    }
     const colleagues = lunchColleagues(view);
     if (!colleagues || view.match.phase === 'podium') throw new Error('No live debug defusion or hora de almoçar objective');
     if (view.roster.find((r) => r[0] === view.id)?.[3] !== view.lunch[0]) throw new Error('Only the attacking team takes colleagues to lunch');

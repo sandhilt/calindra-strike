@@ -11,6 +11,8 @@ import { parseCarrying, parseSpectate, type Carrying, type SpectateChoice } from
 export interface ViewerRequest {
   weapon: WeaponId;
   skin: WeaponSkin;
+  /** How full the magazine is, 0 to 1 (`ammo=0.5`), so the ammo indicator on the gun can be checked at each level. Full by default. */
+  ammo: number;
   aim: boolean;
   /** Holds the run pose (`run=1`), the viewer's **correndo** row, so a sprint pose can be checked still. */
   run: boolean;
@@ -95,10 +97,12 @@ export function viewerRequest(search: string): ViewerRequest | null {
   if (!params.has('viewer')) return null;
 
   const reload = Number(params.get('reload')?.trim() || NaN);
+  const ammo = Number(params.get('ammo')?.trim() || NaN);
   const weapon = weaponByTag(params.get('weapon') ?? '') ?? DEFAULT_VIEWER_WEAPON;
   return {
     weapon,
     skin: params.get('skin') === 'carrapeta' ? 'carrapeta' : 'standard',
+    ammo: Number.isFinite(ammo) ? Math.min(1, Math.max(0, ammo)) : 1,
     aim: params.get('aim') === '1',
     run: params.get('run') === '1',
     reload: Number.isFinite(reload) ? Math.min(1, Math.max(0, reload)) : null,
@@ -117,6 +121,11 @@ export function viewerRequest(search: string): ViewerRequest | null {
     inspect: params.get('inspect') === '1',
     view: parseInspectView(params.get('view')),
   };
+}
+
+/** The magazine the viewer shows at a fraction of full: rounds left, and what it holds when full. */
+export function ammoRounds(def: WeaponDef, fraction: number): { mag: number; capacity: number } {
+  return { mag: Math.round(fraction * def.mag), capacity: def.mag };
 }
 
 /** A fixed view of the model inspector by its key (`left`, `top`, ...), or null. */

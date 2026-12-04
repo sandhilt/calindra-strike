@@ -1,11 +1,13 @@
 import { WEAPON, weaponDef, type GameMode, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { AMMO_PIP_DEPTH_UNITS, AMMO_PIP_FILL_SHARE, AMMO_PIP_WIDTH_UNITS, ammoPipCount, ammoPipSpan, litAmmoPips } from './ammo-pips.ts';
 import { isTracer, linkPlacement, reachedPath } from './belt-anim.ts';
 import { pistolPlacement } from './dual-pistols.ts';
 import { chamberStep } from './drum-anim.ts';
 import { RUNES, strokeBox, type RuneId } from './runes.ts';
 import type { ReloadPose } from './reload-anim.ts';
-import { REFLEX_RISE_UNITS, RUNE_DEPTH_UNITS, renderSpec, type Block, type Finish, type GeometryByFamily, type PistolPart, type PistolPlace, type ReflexMount, type RenderFamily, type RenderSpec } from './weapon-render-spec.ts';
+import { REFLEX_RISE_UNITS, RUNE_DEPTH_UNITS, ammoPipsOf, renderSpec, type AmmoPipsMount, type Block, type Finish, type GeometryByFamily, type PistolPart, type PistolPlace, type ReflexMount, type RenderFamily, type RenderSpec } from './weapon-render-spec.ts';
 
 export { RIFLE_DOT_HEIGHT_UNITS } from './weapon-render-spec.ts';
 
@@ -37,6 +39,11 @@ const mats = {
   toyRed: new THREE.MeshStandardMaterial({ color: '#e0261b', roughness: 0.35 }),
   toyYellow: new THREE.MeshStandardMaterial({ color: '#ffd21f', roughness: 0.35 }),
   pipOff: new THREE.MeshStandardMaterial({ color: '#17191c', roughness: 0.6 }),
+  // The ammo indicator: a dark track with lit pips on its top face. The pips and the track share that plane with the receiver, so they
+  // pull toward the eye the way the rune engravings do.
+  ammoTrack: new THREE.MeshStandardMaterial({ color: '#17191c', roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
+  ammoLime: new THREE.MeshStandardMaterial({ color: '#a5fa00', emissive: '#a5fa00', emissiveIntensity: 1.1, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
+  ammoGold: new THREE.MeshStandardMaterial({ color: '#d9a520', emissive: '#6b4a00', emissiveIntensity: 0.3, roughness: 0.28, metalness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
   // Nordic finishes of the newer guns: worked bronze fittings, bone and pale ash grips, and the blue-black of a raven's wing.
   bronze: new THREE.MeshStandardMaterial({ color: '#9a6a32', roughness: 0.38, metalness: 0.75 }),
   bone: new THREE.MeshStandardMaterial({ color: '#d9cfb4', roughness: 0.7 }),
@@ -99,7 +106,7 @@ function buildShield(g: THREE.Group, skin: WeaponSkin): void {
 /** The gilded finish remaps the gun materials: dark metal turns to gold, polymer to walnut, the lime accents to bright gold. */
 const GILDED = new Map<THREE.Material, THREE.Material>([
   [mats.gun, mats.gold], [mats.gun2, mats.goldDark], [mats.steel, mats.gold], [mats.poly, mats.walnut],
-  [mats.lime, mats.gold], [mats.limeDim, mats.goldDark], [mats.rune, mats.runeGold],
+  [mats.lime, mats.gold], [mats.limeDim, mats.goldDark], [mats.rune, mats.runeGold], [mats.ammoLime, mats.ammoGold],
   [mats.bronze, mats.gold], [mats.raven, mats.goldDark], [mats.ash, mats.walnut], [mats.bone, mats.walnut],
 ]);
 
@@ -320,6 +327,43 @@ function emblem(g: THREE.Group, x: number, y: number, z: number, side: number): 
   g.add(plate);
 }
 
+/** The ammo indicator on a gun's receiver: the lit pips (one merged mesh, drawn by `setDrawRange`) and how many of them are lit now. */
+export interface AmmoPipRig {
+  mesh: THREE.Mesh;
+  count: number;
+  indicesPerPip: number;
+  lit: number;
+}
+
+export const AMMO_TRACK_NAME = 'ammo track';
+export const AMMO_PIPS_NAME = 'ammo pips';
+
+/** The dark track and the lit pips of an ammo indicator, built on the gun's root. The pips are one geometry, so all of them cost one draw call. */
+function buildAmmoPips(g: THREE.Group, { x, y, z, length }: AmmoPipsMount, count: number): AmmoPipRig {
+  const top = y - AMMO_PIP_DEPTH_UNITS / 2;
+  const track = bx(g, AMMO_PIP_WIDTH_UNITS, AMMO_PIP_DEPTH_UNITS, length, mats.ammoTrack, x, top, z);
+  track.name = AMMO_TRACK_NAME;
+  const litWidth = AMMO_PIP_WIDTH_UNITS * AMMO_PIP_FILL_SHARE;
+  const pips = Array.from({ length: count }, (_, index) => {
+    const span = ammoPipSpan(index, count, length);
+    return boxGeo.clone().scale(litWidth, AMMO_PIP_DEPTH_UNITS, span.size).translate(x, top, z + span.centre);
+  });
+  const geometry = mergeGeometries(pips);
+  if (!geometry) throw new RangeError('The ammo pips did not merge');
+  const mesh = new THREE.Mesh(geometry, mats.ammoLime);
+  mesh.name = AMMO_PIPS_NAME;
+  g.add(mesh);
+  return { mesh, count, indicesPerPip: boxGeo.getIndex()?.count ?? 0, lit: count };
+}
+
+/** Lights the pips of an indicator for the rounds left, and only touches the geometry when the number lit changes. */
+export function showAmmoPips(pips: AmmoPipRig, rounds: { mag: number; capacity: number }): void {
+  const lit = litAmmoPips(rounds.mag, rounds.capacity, pips.count);
+  if (lit === pips.lit) return;
+  pips.lit = lit;
+  pips.mesh.geometry.setDrawRange(0, lit * pips.indicesPerPip);
+}
+
 /** Moving parts of a reload, in the weapon's own units. Null where the weapon has no such part. */
 export interface ReloadRig {
   /** Shot and hand anchors in model units. */
@@ -355,6 +399,8 @@ export interface ReloadRig {
   coverOpenRad: number;
   /** The rotating cylinder, the seated and loose cartridges, and the points the cartridges leave from. */
   drum: DrumRig | null;
+  /** The ammo indicator on the receiver, on a gun with a magazine (see `ammoPipsOf`); null otherwise. */
+  ammo: AmmoPipRig | null;
   /** The ammo belt: its rounds move along the belt path, which bends to follow the box while it is out. Null without a belt. */
   belt: { group: THREE.Group; links: THREE.Object3D[] } | null;
 }
@@ -1029,6 +1075,7 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
     coverOpenRad: 0,
     drum: null,
     belt: null,
+    ammo: null,
   };
   switch (spec.family) {
     case 'special':
@@ -1070,6 +1117,9 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
   for (const mark of isToyHammer ? [] : spec.runes ?? []) {
     engraveRune(g, mark.engrave, mark.size, mark.x, mark.y, mark.z, mark.side, skin === 'carrapeta' ? mats.runeGold : mats.rune);
   }
+  const mount = ammoPipsOf(spec);
+  const { mag } = weaponDef(id);
+  if (mount && mag > 0) rig.ammo = buildAmmoPips(g, mount, ammoPipCount(mag));
   g.add(muzzle);
   if (skin === 'carrapeta' && spec.family !== 'melee' && spec.family !== 'special') gild(g);
   if (rig.magazine) rig.handTarget.copy(rig.magazine.position).add(new THREE.Vector3(0, -3.2, 0));

@@ -13,6 +13,7 @@ import { SPEAKER_AUDIBLE_UNITS, trackOffsetSeconds } from './station-tracks.ts';
 import { AIR_AUDIBLE_UNITS } from './render/prop-motion.ts';
 import { DUCT_LEAK_SECONDS, ductHissCurve } from './render/duct-leak.ts';
 import { thunderLayers } from './thunder.ts';
+import { SILENT_WEATHER, type WeatherBedLevels } from './weather-bed.ts';
 
 /** Longest sound (sniper tail) ends about 1.2 s after it starts; the margin covers timer jitter. */
 const VOICE_LIFETIME_MS = 2000;
@@ -106,6 +107,10 @@ const WEATHER_RAIN_LOWPASS_HZ = 7000;
 const WEATHER_RAIN_GAIN = 0.12;
 const WEATHER_WIND_HZ = 520;
 const WEATHER_WIND_GAIN = 0.09;
+/** The dense fog's hush: band-limited white noise, kept very low so it is felt more than heard (tuning values). */
+const WEATHER_HUSH_HIGHPASS_HZ = 250;
+const WEATHER_HUSH_LOWPASS_HZ = 3200;
+const WEATHER_HUSH_GAIN = 0.022;
 const WEATHER_GUST_HZ = 0.13;
 const WEATHER_GUST_DEPTH = 0.3;
 const WEATHER_BED_SMOOTH_SECONDS = 0.8;
@@ -136,7 +141,7 @@ export class Sfx {
   private listenerPos = { x: 0, y: 0, z: 0 };
   private lastImpactAt = -1;
   private lastHissAt = -1;
-  private weatherBed: { rain: GainNode; wind: GainNode } | null = null;
+  private weatherBed: { rain: GainNode; wind: GainNode; hush: GainNode } | null = null;
   /** Thunder queued and not yet over, so leaving the weather can drop it before it sounds. */
   private readonly thunders = new Set<StereoPannerNode>();
 
@@ -644,20 +649,22 @@ export class Sfx {
   }
 
   /**
-   * The weather bed of a map with weather: a hiss of rain and a gusting wind, both not positional and level 0..1. Its
-   * gains ease toward the new levels, so a climate change is a slow fade. Called at the HUD rate, never per frame.
+   * The weather bed of a map with weather: a hiss of rain, a gusting wind and the hush of a dense fog, none positional,
+   * each 0..1. Its gains ease toward the new levels, so a climate change is a slow fade. Called at the HUD rate, never
+   * per frame.
    */
-  setWeatherBed(rain: number, wind: number): void {
+  setWeatherBed({ rain, wind, hush }: WeatherBedLevels): void {
     if (!this.weatherBed) {
-      if (rain <= 0.001 && wind <= 0.001) return;
+      if (rain <= 0.001 && wind <= 0.001 && hush <= 0.001) return;
       this.weatherBed = this.startWeatherBed();
     }
     const t = this.ctx.currentTime;
     this.weatherBed.rain.gain.setTargetAtTime(rain * WEATHER_RAIN_GAIN, t, WEATHER_BED_SMOOTH_SECONDS);
     this.weatherBed.wind.gain.setTargetAtTime(wind * WEATHER_WIND_GAIN, t, WEATHER_BED_SMOOTH_SECONDS);
+    this.weatherBed.hush.gain.setTargetAtTime(hush * WEATHER_HUSH_GAIN, t, WEATHER_BED_SMOOTH_SECONDS);
   }
 
-  private startWeatherBed(): { rain: GainNode; wind: GainNode } {
+  private startWeatherBed(): { rain: GainNode; wind: GainNode; hush: GainNode } {
     const rainSrc = this.ctx.createBufferSource();
     rainSrc.buffer = this.noise;
     rainSrc.loop = true;
@@ -680,10 +687,19 @@ export class Sfx {
     wind.gain.value = 0;
     windSrc.connect(this.ambientFilter({ type: 'bandpass', hz: WEATHER_WIND_HZ, q: 0.5 })).connect(gust).connect(wind).connect(this.master);
 
+    // The fog's hush: steady white noise with its harsh top and its rumble cut, so it is a soft air tone, not a hiss.
+    const hushSrc = this.ctx.createBufferSource();
+    hushSrc.buffer = this.noise;
+    hushSrc.loop = true;
+    const hush = this.ctx.createGain();
+    hush.gain.value = 0;
+    hushSrc.connect(this.ambientFilter({ type: 'highpass', hz: WEATHER_HUSH_HIGHPASS_HZ })).connect(this.ambientFilter({ type: 'lowpass', hz: WEATHER_HUSH_LOWPASS_HZ })).connect(hush).connect(this.master);
+
     rainSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
     windSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
+    hushSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
     swell.start();
-    return { rain, wind };
+    return { rain, wind, hush };
   }
 
   /**
@@ -710,7 +726,7 @@ export class Sfx {
 
   /** Leaves the weather: the bed fades out and any thunder still queued is dropped, so none sounds after it. */
   silenceWeather(): void {
-    this.setWeatherBed(0, 0);
+    this.setWeatherBed(SILENT_WEATHER);
     for (const pan of this.thunders) pan.disconnect();
     this.thunders.clear();
   }

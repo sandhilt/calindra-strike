@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, PLAYER_RADIUS, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
+import { SILENT_WEATHER, weatherBedLevels } from '../game/weather-bed.ts';
 import { actionBindingLabel, mouseBinding } from '../game/bindings.ts';
 import { NearbyLoops, ambientEmitters, type Emitter } from '../game/nearby-loops.ts';
 import { StationTracks } from '../game/station-tracks.ts';
@@ -662,7 +663,7 @@ export function createScenarioExplorer(
   function setSounds(on: boolean) {
     soundsOn = on;
     if (on) audio().resume();
-    else sfx?.setWeatherBed(0, 0);
+    else sfx?.setWeatherBed(SILENT_WEATHER);
     restartLoops();
   }
 
@@ -704,7 +705,7 @@ export function createScenarioExplorer(
       world.setClouds(levels.cloud, advanceCloudDrift(cloudDrift, levels.wind, now));
       if (soundsOn && now >= bedAt) {
         bedAt = now + BED_REFRESH_MS;
-        audio().setWeatherBed(levels.rain, levels.wind);
+        audio().setWeatherBed(weatherBedLevels(true, false, levels));
       }
     }
     world.setSky(skyState.moon, skyState.lunar, skyState.solar, skyState.progress);
@@ -726,7 +727,7 @@ export function createScenarioExplorer(
     looks = buildLooks(map.theme);
     dayLook = looks.day;
     renderer.toneMappingExposure = DAY_EXPOSURE;
-    if (!map.weather) sfx?.setWeatherBed(0, 0);
+    if (!map.weather) sfx?.setWeatherBed(SILENT_WEATHER);
     orientSun();
     resetPose();
     setPreview(preview);

@@ -775,8 +775,7 @@ export class ClientGame {
   private updateWeatherBed(now: number): void {
     if (now < this.weatherBedAt) return;
     this.weatherBedAt = now + WEATHER_BED_REFRESH_MS;
-    const { rain, wind } = weatherBedLevels(!!this.map.weather, this.podiumActive || this.match.phase === 'podium', this.weatherLevels);
-    this.sfx.setWeatherBed(rain, wind);
+    this.sfx.setWeatherBed(weatherBedLevels(!!this.map.weather, this.podiumActive || this.match.phase === 'podium', this.weatherLevels));
   }
 
   private announceDayPhase(target: DayPhase): void {

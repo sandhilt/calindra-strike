@@ -171,7 +171,7 @@ function siteMarker(site: BombSite) {
     siteRingGeometry(site.radius),
     new THREE.MeshBasicMaterial({ color: SITE_COLOR, side: THREE.DoubleSide, transparent: true, opacity: 0.45, depthWrite: false }),
   );
-  // Keep the boundary visible through the fountain's translucent water.
+  // Keep the boundary visible through any translucent surface over the site.
   ring.renderOrder = 1;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;

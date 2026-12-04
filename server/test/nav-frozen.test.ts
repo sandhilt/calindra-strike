@@ -25,17 +25,23 @@ describe('NavGrid on the frozen fountain', () => {
     assert.deepEqual(under, []);
   });
 
-  it('reaches a lower-ice node inside the bot plant hold radius from the ground and rim', () => {
-    const site = natal.defuseSites?.[0][0];
-    assert.ok(site);
-    assert.equal(site.y, LOWER_ICE);
-    const holdRadius = site.radius - PLANT_HOLD_MARGIN_UNITS;
-    const fromGround = route([0, 0, -480], [site.x, site.y, site.z]);
-    const plantNode = fromGround?.at(-1);
-    assert.ok(plantNode);
-    assert.equal(plantNode.y, LOWER_ICE);
-    assert.ok(inSiteReach(site, holdRadius, plantNode));
-    const fromRing = route([-148, 36, 0], [site.x, site.y, site.z]);
+  it('reaches the lower ice from the ground and from the rim', () => {
+    const fromGround = route([0, 0, -480], [0, LOWER_ICE, 0]);
+    assert.equal(fromGround?.at(-1)?.y, LOWER_ICE);
+    const fromRing = route([-148, 36, 0], [0, LOWER_ICE, 0]);
     assert.equal(fromRing?.at(-1)?.y, LOWER_ICE);
+  });
+
+  it('walks from each ground base to a node inside the bot hold radius of every plant disc', () => {
+    const sites = natal.defuseSites?.flat() ?? [];
+    assert.equal(sites.length, 4);
+    for (const base of natal.flagBases) {
+      const start = nav.nearest(base.x, 0, base.z);
+      assert.ok(start);
+      const reachable = nav.reachableFrom(start);
+      for (const site of sites) {
+        assert.ok(reachable.some((node) => inSiteReach(site, site.radius - PLANT_HOLD_MARGIN_UNITS, node)), `disc ${site.label} at (${site.x}, ${site.z}) is out of reach`);
+      }
+    }
   });
 });

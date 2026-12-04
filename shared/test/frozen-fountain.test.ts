@@ -75,15 +75,17 @@ describe('the Christmas fountain is frozen, the Shopping one still runs', () => 
     assert.deepEqual(solids.filter((b) => b.mat !== 'ice'), plain.boxes.filter((b) => b.solid));
   });
 
-  it('the bomb disc is centred on the fountain at the lower ice height', () => {
-    const site = natal.defuseSites?.[0][0];
-    assert.ok(site);
+  it('the plant discs are the same on both Shopping maps and stay off the frozen fountain', () => {
+    assert.deepEqual(natal.defuseSites, base.defuseSites);
+    assert.deepEqual(natal.defuseSites, plain.defuseSites);
     const floor = natal.boxes.find((b) => b.mat === 'ice' && b.min.y === 0);
     assert.ok(floor);
-    assert.equal(site.y, floor.max.y);
-    assert.partialDeepStrictEqual(site, { x: 0, y: floor.max.y, z: 0, label: 'A' });
-    assert.equal(site.radius, base.defuseSites?.[0][0].radius);
-    assert.deepEqual(base.defuseSites?.[0][0], { x: 0, y: 0, z: 0, radius: 136, label: 'A' });
+    for (const site of natal.defuseSites?.flat() ?? []) {
+      assert.equal(site.y, 0, 'on the atrium floor, not on the ice');
+      const dx = Math.max(floor.min.x - site.x, 0, site.x - floor.max.x);
+      const dz = Math.max(floor.min.z - site.z, 0, site.z - floor.max.z);
+      assert.ok(Math.hypot(dx, dz) > site.radius, `site ${site.label} reaches the ice`);
+    }
   });
 
   it('shots pass the ice as they passed the water: same hits, and the pane still rings', () => {
@@ -134,8 +136,8 @@ describe('the frozen fountain plaque', () => {
 
   it('stands on open floor clear of every box, prop and the bomb site', () => {
     assert.equal(plaques.length, 2);
-    const site = natal.defuseSites?.[0][0];
-    assert.ok(site, 'the map has a bomb site');
+    const sites = natal.defuseSites?.flat() ?? [];
+    assert.equal(sites.length, 4, 'the map has two plant discs for each team');
     for (const p of plaques) {
       const min = [p.x - p.width / 2 - PLAQUE_CLEARANCE_UNITS, 0, p.z - PLAQUE_CLEARANCE_UNITS] as const;
       const max = [p.x + p.width / 2 + PLAQUE_CLEARANCE_UNITS, p.y + p.height / 2 + PLAQUE_CLEARANCE_UNITS, p.z + PLAQUE_CLEARANCE_UNITS] as const;
@@ -145,7 +147,7 @@ describe('the frozen fountain plaque', () => {
         if (other === p || !('x' in other) || !('z' in other)) continue;
         assert.ok(Math.hypot(other.x - p.x, other.z - p.z) > PROP_CROWD_UNITS, `${other.kind} crowds (${p.x}, ${p.z})`);
       }
-      assert.ok(Math.hypot(site.x - p.x, site.z - p.z) > BOMB_SITE_CLEARANCE_UNITS, 'away from the bomb site');
+      for (const site of sites) assert.ok(Math.hypot(site.x - p.x, site.z - p.z) > site.radius + BOMB_SITE_CLEARANCE_UNITS, `away from site ${site.label}`);
     }
   });
 });

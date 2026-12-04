@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BLACK_FRIDAY_FUSE_MS, BOMB_DESK_SIZE_UNITS, waterSurfaceAt, BOMB_SPAWN_KEEPOUT_UNITS, PLAYER_RADIUS, STAND_HEIGHT, BOMB_DROPPED_TICKS, BTN, DEBUG_SCENARIO_COUNT, DEFUSE_TICKS, FUSE_TICKS, PLANT_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON, type GameMode, type ServerMsg } from '@calindra-strike/shared';
+import { BLACK_FRIDAY_FUSE_MS, BOMB_DESK_SIZE_UNITS, BOMB_SPAWN_KEEPOUT_UNITS, PLAYER_RADIUS, STAND_HEIGHT, BOMB_DROPPED_TICKS, BTN, DEBUG_SCENARIO_COUNT, DEFUSE_TICKS, FUSE_TICKS, PLANT_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON, type GameMode, type ServerMsg } from '@calindra-strike/shared';
 import { bombPlaces, bombStandBox, defuseBases, type BombPlaces, type BombPoint, type BombState } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
 
@@ -448,7 +448,7 @@ it('the planter steps back off the desk that appears under their feet', () => {
   assert.ok(Math.hypot(s.x - bomb.x, s.z - bomb.z) < BOMB_DESK_SIZE_UNITS, 'still right next to the laptop');
 });
 
-for (const mapId of ['forja', 'shopping']) {
+for (const mapId of ['forja', 'escritorio', 'shopping', 'shopping-natal']) {
   it('defender respawns respect horizontal site keep-out on ' + mapId, () => {
     let seed = 12345;
     const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
@@ -464,44 +464,50 @@ for (const mapId of ['forja', 'shopping']) {
 }
 
 
-it('plants in the Shopping fountain basin, steps clear of the desk and lets the defender defuse', () => {
-  const { game, attacker, defender, messages } = setup(5, 'defuse', () => 0.5, ['shopping']);
-  const bases = game.map.defuseBases;
-  assert.ok(bases);
-  Object.assign(attacker.state, { ...bases[attacker.team], dropping: false });
-  game.update();
-  assert.equal(snapshot(game, messages).bm[1], attacker.id);
+for (const mapId of ['shopping', 'shopping-natal']) {
+  for (const label of ['A', 'B']) {
+    it(`plants at Shopping site ${label} on ${mapId}, steps clear of the desk and lets the defender defuse`, () => {
+      const { game, attacker, defender, messages } = setup(5, 'defuse', () => 0.5, [mapId]);
+      const bases = game.map.defuseBases;
+      assert.ok(bases);
+      Object.assign(attacker.state, { ...bases[attacker.team], dropping: false });
+      game.update();
+      assert.equal(snapshot(game, messages).bm[1], attacker.id);
 
-  const at = { x: 0, y: 0, z: 96 };
-  assert.equal(waterSurfaceAt(game.map, at.x, at.y, at.z), 28);
-  assert.equal(game.world.hullOverlaps(at.x, at.y, at.z, STAND_HEIGHT), false);
-  Object.assign(attacker.state, { ...at, yaw: 0 });
-  attacker.using = true;
-  run(game, PLANT_TICKS + 1);
-  const planted = snapshot(game, messages).bm;
-  assert.equal(planted[0], 4);
-  assert.deepEqual(planted.slice(2, 5), [at.x, at.y, at.z]);
-  const { x, y, z } = attacker.state;
-  assert.ok(Math.max(Math.abs(x - at.x), Math.abs(z - at.z)) > BOMB_DESK_SIZE_UNITS / 2 + PLAYER_RADIUS);
-  assert.equal(game.world.hullOverlaps(x, y, z, STAND_HEIGHT), false);
-  assert.equal(waterSurfaceAt(game.map, x, y, z), 28);
+      const site = bombPlaces(game.map, bases, attacker.team).sites.find((s) => s.label === label);
+      assert.ok(site);
+      const at = { x: site.x, y: site.y, z: site.z + site.radius / 2 };
+      assert.equal(game.world.hullOverlaps(at.x, at.y, at.z, STAND_HEIGHT), false);
+      place(game, attacker, at, true);
+      attacker.state.yaw = 0;
+      run(game, PLANT_TICKS + 1);
+      const planted = snapshot(game, messages).bm;
+      assert.equal(planted[0], 4);
+      assert.deepEqual(planted.slice(2, 5), [at.x, at.y, at.z]);
+      assert.equal(planted[12], label === 'A' ? 0 : 1);
+      const { x, y, z } = attacker.state;
+      assert.ok(Math.max(Math.abs(x - at.x), Math.abs(z - at.z)) > BOMB_DESK_SIZE_UNITS / 2 + PLAYER_RADIUS);
+      assert.equal(game.world.hullOverlaps(x, y, z, STAND_HEIGHT), false);
 
-  Object.assign(defender.state, { x, y, z, dropping: false });
-  defender.using = true;
-  run(game, DEFUSE_TICKS + 1);
-  assert.equal(game.teamScores[defender.team], 1);
-});
+      place(game, defender, { x, y, z }, true);
+      run(game, DEFUSE_TICKS + 1);
+      assert.equal(game.teamScores[defender.team], 1);
+    });
+  }
+}
 
-it('reports site B in the plant event and trailing snapshot index', () => {
-  const { game, attacker, messages } = setup(5, 'defuse', () => 0.5, ['forja']);
-  const bases = defuseBases(game.map, (x, z) => game.world.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS));
-  const { home, sites: [, siteB] } = bombPlaces(game.map, bases, attacker.team);
-  place(game, attacker, home);
-  game.update();
-  place(game, attacker, siteB, true);
-  run(game, PLANT_TICKS + 1);
-  const { bm } = snapshot(game, messages);
-  assert.equal(bm[0], 4);
-  assert.equal(bm[12], 1);
-  assert.ok(messages.some(m => m.t === 'ev' && m.e.some(e => e.k === 'bomb' && e.what === 'plant' && e.siteLabel === 'B')));
-});
+for (const mapId of ['forja', 'escritorio', 'shopping', 'shopping-natal']) {
+  it('reports site B in the plant event and trailing snapshot index on ' + mapId, () => {
+    const { game, attacker, messages } = setup(5, 'defuse', () => 0.5, [mapId]);
+    const bases = defuseBases(game.map, (x, z) => game.world.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS));
+    const { home, sites: [, siteB] } = bombPlaces(game.map, bases, attacker.team);
+    place(game, attacker, home);
+    game.update();
+    place(game, attacker, siteB, true);
+    run(game, PLANT_TICKS + 1);
+    const { bm } = snapshot(game, messages);
+    assert.equal(bm[0], 4);
+    assert.equal(bm[12], 1);
+    assert.ok(messages.some(m => m.t === 'ev' && m.e.some(e => e.k === 'bomb' && e.what === 'plant' && e.siteLabel === 'B')));
+  });
+}

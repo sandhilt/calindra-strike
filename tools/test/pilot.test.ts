@@ -9,6 +9,9 @@ import {
   WEAPON,
   BTN,
   RF_ALIVE,
+  assignedBombSite,
+  bombPlaces,
+  defuseBases,
   RF_DROP,
   packState, NO_JAMS,
 } from '../../shared/src/index.ts';
@@ -129,20 +132,24 @@ test('hunt plants as carrier and defuses as defender using the server brain', ()
   }
 });
 
-test('hunt plants at the fountain on the ground floor', () => {
+test('hunt plants at its assigned Shopping plant disc on the ground floor and walks on from the other one', () => {
   const map = getMap(2);
   const world = new CollisionWorld(map);
   const nav = new NavGrid(world, map);
-  const site = map.defuseSites?.[0][0];
-  assert.ok(site);
-  for (const y of [192, site.y]) {
-    const { view, s, pilot } = fixture();
-    Object.assign(view.match, { mode: 'defuse', map: 2 });
-    Object.assign(s, { x: site.x, y, z: site.z + 96 });
-    view.roster[0][3] = 0;
-    view.bomb = [1, view.id, s.x, s.y, s.z, 0, 0, 0, 0];
-    const cmd = pilot.nextCmd(view, { kind: 'hunt' }, nav, world, 1);
-    assert.equal(Boolean(cmd.buttons & BTN.USE), y === site.y);
+  // The pilot is on team 0 and carries the laptop, so it plants on the sites team 1 defends, at the one its id picks.
+  const places = bombPlaces(map, defuseBases(map, (x, z) => world.groundBelow(x, map.dropHeight, z, 16)), 0);
+  assert.equal(places.sites.length, 2);
+  const assigned = assignedBombSite(places, 1);
+  for (const site of places.sites) {
+    for (const y of [192, site.y]) {
+      const { view, s, pilot } = fixture();
+      Object.assign(view.match, { mode: 'defuse', map: 2 });
+      Object.assign(s, { x: site.x, y, z: site.z + 96 });
+      view.roster[0][3] = 0;
+      view.bomb = [1, view.id, s.x, s.y, s.z, 0, 0, 0, 0];
+      const cmd = pilot.nextCmd(view, { kind: 'hunt' }, nav, world, 1);
+      assert.equal(Boolean(cmd.buttons & BTN.USE), y === site.y && site === assigned, `site ${site.label} at y ${y}`);
+    }
   }
 });
 

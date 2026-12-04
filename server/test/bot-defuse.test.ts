@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOMB_DESK_SIZE_UNITS, PLAYER_RADIUS, DEFUSE_TICKS, TICK_RATE, BOMB_SITE_RADIUS_UNITS, assignedBombSite, bombPlaces, defuseBases, inSiteReach, PLANT_HOLD_MARGIN_UNITS, CollisionWorld, createPlayerState, getMaps, BTN, WEAPON, FUSE_TICKS, type BombPlaces, type BombState, type ServerMsg } from '@calindra-strike/shared';
+import { BOMB_DESK_SIZE_UNITS, PLAYER_RADIUS, DEFUSE_TICKS, TICK_RATE, BOMB_SITE_RADIUS_UNITS, assignedBombSite, bombPlaces, siteAt, defuseBases, inSiteReach, PLANT_HOLD_MARGIN_UNITS, CollisionWorld, createPlayerState, getMaps, BTN, WEAPON, FUSE_TICKS, type BombPlaces, type BombState, type ServerMsg } from '@calindra-strike/shared';
 import { BotBrain, guardPatrolPoint, pickBombGoal, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 import { Game } from '../src/game.ts';
@@ -134,8 +134,7 @@ for (const map of getMaps()) {
     attacker.respawnAt = Infinity;
     const bases = defuseBases(map, (x, z) => game.world.groundBelow(x, map.dropHeight, z, PLAYER_RADIUS));
     const { sites: [site] } = bombPlaces(map, bases, attacker.team);
-    const at = map.id.startsWith('shopping') ? { ...site, z: 112 } : site;
-    (game as unknown as { bomb: BombState }).bomb = { kind: 'planted', siteLabel: 'A', ...at, explodeAtTick: game.tick + FUSE_TICKS * 6, variant: 1, defuse: null };
+    (game as unknown as { bomb: BombState }).bomb = { kind: 'planted', siteLabel: 'A', ...site, explodeAtTick: game.tick + FUSE_TICKS * 6, variant: 1, defuse: null };
     let ticks = 0;
     while (ticks < BUDGET_TICKS && !events.includes('defused')) { game.update(); ticks++; }
     t.diagnostic(map.id + ': ticks-to-defuse=' + (events.includes('defused') ? ticks : 'none'));
@@ -158,11 +157,13 @@ function playShopping(seed: number, t: { diagnostic(message: string): void }): {
   const round = game as unknown as { attackers: number; bomb: BombState };
   for (let tick = 0; tick < SHOPPING_BUDGET_TICKS; tick++) {
     const previous = events.length;
-    const { sites: [site] } = bombPlaces(game.map, bases, round.attackers);
+    const places = bombPlaces(game.map, bases, round.attackers);
     game.update();
     if (events.slice(previous).includes('plant')) {
       assert.equal(round.bomb.kind, 'planted');
-      assert.ok(inSiteReach(site, site.radius, round.bomb), 'the desk is inside the basin disc');
+      const site = siteAt(places, round.bomb);
+      assert.ok(site, 'the desk is inside one of the defenders\' plant discs');
+      assert.equal(round.bomb.kind === 'planted' && round.bomb.siteLabel, site.label);
       plants++;
     }
     for (const bot of game.players.values()) {
@@ -184,14 +185,14 @@ function playShopping(seed: number, t: { diagnostic(message: string): void }): {
   return { took: events.includes('take'), plants, defuseStarted: events.includes('defuse'), longestIdleTicks };
 }
 
-it('Shopping bots take, plant and reach the laptop at the fountain without getting permanently stuck', (t) => {
+it('Shopping bots take, plant and reach the laptop at a plant disc without getting permanently stuck', (t) => {
   const runs: ReturnType<typeof playShopping>[] = [];
   for (const seed of SHOPPING_SEEDS) {
     runs.push(playShopping(seed, t));
     if (runs.at(-1)?.defuseStarted) break;
   }
   assert.ok(runs.some((run) => run.took && run.plants > 0), 'no seed had the bots take and plant');
-  assert.ok(runs.some((run) => run.defuseStarted), 'across the seeds a defender reached the laptop at the fountain and started to defuse it');
+  assert.ok(runs.some((run) => run.defuseStarted), 'across the seeds a defender reached the laptop at its plant disc and started to defuse it');
   for (const run of runs) assert.ok(run.longestIdleTicks < 30 * TICK_RATE, 'every living landed bot moved within 30 seconds');
 });
 

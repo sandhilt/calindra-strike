@@ -12,6 +12,7 @@ import {
   WEATHER_IDS,
   WEATHERS,
   WEATHER_SCHEDULE,
+  WEATHER_PERIOD_SLOTS,
   createLightning,
   createWeatherCycle,
   createWeatherMix,
@@ -58,6 +59,11 @@ test('a climate never repeats back to back, across the period joint too', () => 
     assert.notEqual(WEATHER_SCHEDULE[slot], WEATHER_SCHEDULE[(slot + 1) % SLOTS_PER_PERIOD], `slot ${slot}`);
     assert.equal(idAt(slot + SLOTS_PER_PERIOD), WEATHER_SCHEDULE[slot]);
   }
+});
+
+test('every climate turns up at least once a period', () => {
+  for (const id of WEATHER_IDS) assert.ok(WEATHER_SCHEDULE.includes(id), id);
+  assert.equal(WEATHER_SCHEDULE.length, WEATHER_PERIOD_SLOTS);
 });
 
 test('one period is varied: most climates appear and no one dominates', () => {
@@ -124,6 +130,17 @@ test('overcast is cloud with little gloom; the storm has the most gloom of the c
   assert.ok(WEATHERS.storm.gloom > WEATHERS.rain.gloom);
   assert.ok(WEATHERS.clear.cloud < 0.5, 'a clear sky keeps only a few scattered clouds');
   for (const id of WEATHER_IDS) assert.ok(WEATHERS[id].cloud >= 0 && WEATHERS[id].cloud <= 1, id);
+});
+
+test('the GTA climates: sandstorm and blizzard close the air, dry thunder strikes without rain, drizzle is lighter than rain', () => {
+  assert.ok(denseFogShare(WEATHERS.sandstorm.fog) > 0.5 && WEATHERS.sandstorm.dust === 1);
+  assert.ok(denseFogShare(WEATHERS.blizzard.fog) > 0 && WEATHERS.blizzard.snow === 1 && WEATHERS.blizzard.wind === 1);
+  assert.ok(WEATHERS.dryStorm.lightning && WEATHERS.dryStorm.rain === 0);
+  assert.ok(WEATHERS.drizzle.rain > 0 && WEATHERS.drizzle.rain < WEATHERS.rain.rain);
+  assert.ok(WEATHERS.lightSnow.snow < WEATHERS.snow.snow && WEATHERS.snow.snow < WEATHERS.blizzard.snow);
+  assert.ok(WEATHERS.clearing.rain > 0 && WEATHERS.clearing.cloud <= 0.5, 'rain clearing up under broken cloud');
+  assert.equal(WEATHERS.extraSunny.heat, 1);
+  assert.equal(WEATHERS.smog.smog, 1);
 });
 
 test('a gale can blow dry or with rain', () => {

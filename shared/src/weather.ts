@@ -21,7 +21,10 @@ import {
  * The weather of a map that has it (`MapDef.weather`, Forja). It is a pure function of the server clock, like the day
  * cycle: every player sees the same climate with no message. It changes how the yard looks and sounds and nothing else.
  */
-export const WEATHER_IDS = ['clear', 'overcast', 'rain', 'storm', 'snow', 'gale', 'squall', 'sleet', 'fog', 'embers'] as const;
+export const WEATHER_IDS = [
+  'clear', 'overcast', 'rain', 'storm', 'snow', 'gale', 'squall', 'sleet', 'fog', 'embers',
+  'extraSunny', 'clouds', 'clearing', 'drizzle', 'dryStorm', 'lightSnow', 'blizzard', 'smog', 'sandstorm',
+] as const;
 export type WeatherId = (typeof WEATHER_IDS)[number];
 
 export interface WeatherDef {
@@ -42,6 +45,10 @@ export interface WeatherDef {
   embers: number;
   /** Wind-blown dust and debris streaking across the yard, 0..1. */
   dust: number;
+  /** A scorching sun, 0..1: a stronger, warmer sun over a bleached sky and a warm haze low on the horizon (by day only). */
+  heat: number;
+  /** City smog, 0..1: a yellow-brown haze in the low air and a sun that shines through it orange. */
+  smog: number;
   lightning: boolean;
   /** Relative chance that a slot draws this climate. */
   weight: number;
@@ -49,16 +56,27 @@ export interface WeatherDef {
 
 /** Each climate's levels and its label, shown in Portuguese. Adding one is a row here, plus its drawing if it needs one. */
 export const WEATHERS: Readonly<Record<WeatherId, WeatherDef>> = {
-  clear: { label: 'limpo', rain: 0, snow: 0, wind: 0.1, fog: 0, gloom: 0, cloud: 0.2, embers: 0, dust: 0, lightning: false, weight: 4 },
-  overcast: { label: 'nublado', rain: 0, snow: 0, wind: 0.2, fog: 0.05, gloom: 0.15, cloud: 1, embers: 0, dust: 0, lightning: false, weight: 3 },
-  rain: { label: 'chuva', rain: 0.7, snow: 0, wind: 0.3, fog: 0.1, gloom: 0.5, cloud: 1, embers: 0, dust: 0, lightning: false, weight: 2 },
-  storm: { label: 'chuva com trovão', rain: 1, snow: 0, wind: 0.8, fog: 0.15, gloom: 0.8, cloud: 1, embers: 0, dust: 0.2, lightning: true, weight: 1 },
-  snow: { label: 'neve', rain: 0, snow: 0.8, wind: 0.2, fog: 0.15, gloom: 0.3, cloud: 1, embers: 0, dust: 0, lightning: false, weight: 1 },
-  gale: { label: 'ventania', rain: 0, snow: 0, wind: 1, fog: 0, gloom: 0.2, cloud: 0.5, embers: 0, dust: 1, lightning: false, weight: 1 },
-  squall: { label: 'ventania com chuva', rain: 0.5, snow: 0, wind: 1, fog: 0.05, gloom: 0.45, cloud: 1, embers: 0, dust: 0.3, lightning: false, weight: 1 },
-  sleet: { label: 'neve com chuva', rain: 0.6, snow: 0.6, wind: 0.5, fog: 0.2, gloom: 0.6, cloud: 1, embers: 0, dust: 0, lightning: false, weight: 1 },
-  fog: { label: 'neblina', rain: 0, snow: 0, wind: 0.05, fog: 0.85, gloom: 0.4, cloud: 1, embers: 0, dust: 0, lightning: false, weight: 1 },
-  embers: { label: 'brasas', rain: 0, snow: 0, wind: 0.3, fog: 0, gloom: 0.25, cloud: 0.3, embers: 1, dust: 0, lightning: false, weight: 1 },
+  clear: { label: 'limpo', rain: 0, snow: 0, wind: 0.1, fog: 0, gloom: 0, cloud: 0.2, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 4 },
+  overcast: { label: 'nublado', rain: 0, snow: 0, wind: 0.2, fog: 0.05, gloom: 0.15, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 3 },
+  rain: { label: 'chuva', rain: 0.7, snow: 0, wind: 0.3, fog: 0.1, gloom: 0.5, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 2 },
+  storm: { label: 'chuva com trovão', rain: 1, snow: 0, wind: 0.8, fog: 0.15, gloom: 0.8, cloud: 1, embers: 0, dust: 0.2, heat: 0, smog: 0, lightning: true, weight: 1 },
+  snow: { label: 'neve', rain: 0, snow: 0.8, wind: 0.2, fog: 0.15, gloom: 0.3, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
+  gale: { label: 'ventania', rain: 0, snow: 0, wind: 1, fog: 0, gloom: 0.2, cloud: 0.5, embers: 0, dust: 1, heat: 0, smog: 0, lightning: false, weight: 1 },
+  squall: { label: 'ventania com chuva', rain: 0.5, snow: 0, wind: 1, fog: 0.05, gloom: 0.45, cloud: 1, embers: 0, dust: 0.3, heat: 0, smog: 0, lightning: false, weight: 1 },
+  sleet: { label: 'neve com chuva', rain: 0.6, snow: 0.6, wind: 0.5, fog: 0.2, gloom: 0.6, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
+  fog: { label: 'neblina', rain: 0, snow: 0, wind: 0.05, fog: 0.85, gloom: 0.4, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
+  // Climates after the GTA set: a scorching sun, scattered cloud, rain clearing up, drizzle, dry thunder, light snow, a
+  // blizzard, smog and a sandstorm.
+  extraSunny: { label: 'sol forte', rain: 0, snow: 0, wind: 0.05, fog: 0, gloom: 0, cloud: 0, embers: 0, dust: 0, heat: 1, smog: 0, lightning: false, weight: 2 },
+  clouds: { label: 'parcialmente nublado', rain: 0, snow: 0, wind: 0.25, fog: 0, gloom: 0.05, cloud: 0.45, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 3 },
+  clearing: { label: 'abrindo', rain: 0.2, snow: 0, wind: 0.3, fog: 0.1, gloom: 0.1, cloud: 0.5, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
+  drizzle: { label: 'garoa', rain: 0.3, snow: 0, wind: 0.15, fog: 0.2, gloom: 0.3, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 2 },
+  dryStorm: { label: 'trovoada seca', rain: 0, snow: 0, wind: 0.6, fog: 0, gloom: 0.6, cloud: 1, embers: 0, dust: 0.25, heat: 0, smog: 0, lightning: true, weight: 1 },
+  lightSnow: { label: 'neve fraca', rain: 0, snow: 0.35, wind: 0.1, fog: 0.1, gloom: 0.15, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
+  blizzard: { label: 'nevasca', rain: 0, snow: 1, wind: 1, fog: 0.7, gloom: 0.5, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
+  smog: { label: 'poluição', rain: 0, snow: 0, wind: 0.05, fog: 0.35, gloom: 0.15, cloud: 0.3, embers: 0, dust: 0, heat: 0, smog: 1, lightning: false, weight: 1 },
+  sandstorm: { label: 'tempestade de areia', rain: 0, snow: 0, wind: 1, fog: 0.8, gloom: 0.35, cloud: 0.6, embers: 0, dust: 1, heat: 0, smog: 0, lightning: false, weight: 1 },
+  embers: { label: 'brasas', rain: 0, snow: 0, wind: 0.3, fog: 0, gloom: 0.25, cloud: 0.3, embers: 1, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
 };
 
 /** Where the weather is: `id` has the floor, and `blend` (0..1) is how far it has handed over to `next`. */
@@ -78,6 +96,8 @@ export interface WeatherMix {
   cloud: number;
   embers: number;
   dust: number;
+  heat: number;
+  smog: number;
   /** 1 while a storm's lightning can strike, 0 otherwise. */
   lightning: number;
 }
@@ -87,7 +107,7 @@ export function createWeatherCycle(): WeatherCycle {
 }
 
 export function createWeatherMix(): WeatherMix {
-  return { rain: 0, snow: 0, wind: 0, fog: 0, gloom: 0, cloud: 0, embers: 0, dust: 0, lightning: 0 };
+  return { rain: 0, snow: 0, wind: 0, fog: 0, gloom: 0, cloud: 0, embers: 0, dust: 0, heat: 0, smog: 0, lightning: 0 };
 }
 
 /** The weather picked for one slot: a seeded roll weighted by `weight`, skipping the climates in `excluded`. */
@@ -102,16 +122,30 @@ function pickWeather(roll: number, excluded: readonly WeatherId[]): WeatherId {
   return open[open.length - 1];
 }
 
+/** Seed offset of the rolls that order the period, apart from the rolls that fill it. */
+const ORDER_SEED = 1000;
+
 /**
- * One period of climates. No climate repeats back to back, the last slot differs from the first so the period joins
- * up, and the first slot is clear. Built once: it is a pure table, so every client holds the same one.
+ * One period of climates. Every climate appears at least once, the other slots are drawn by `weight`, no climate
+ * repeats back to back, the last slot differs from the first so the period joins up, and the first slot is clear.
+ * Built once: it is a pure table, so every client holds the same one.
  */
 function buildSchedule(): readonly WeatherId[] {
+  const left = new Map<WeatherId, number>(WEATHER_IDS.map((id) => [id, 1]));
+  for (let slot = WEATHER_IDS.length; slot < WEATHER_PERIOD_SLOTS; slot++) {
+    const id = pickWeather(cycleRoll(slot), []);
+    left.set(id, (left.get(id) ?? 0) + 1);
+  }
   const ids: WeatherId[] = ['clear'];
+  left.set('clear', (left.get('clear') ?? 1) - 1);
   for (let slot = 1; slot < WEATHER_PERIOD_SLOTS; slot++) {
-    const excluded: WeatherId[] = [ids[slot - 1]];
-    if (slot === WEATHER_PERIOD_SLOTS - 1) excluded.push(ids[0]);
-    ids.push(pickWeather(cycleRoll(slot), excluded));
+    const remaining = WEATHER_PERIOD_SLOTS - slot;
+    const open = WEATHER_IDS.filter((id) => (left.get(id) ?? 0) > 0 && id !== ids[slot - 1] && (slot < WEATHER_PERIOD_SLOTS - 1 || id !== ids[0]));
+    // A climate holding half the slots left must go now, or it would end up back to back.
+    const crowded = open.find((id) => (left.get(id) ?? 0) * 2 > remaining);
+    const id = crowded ?? open[Math.floor(cycleRoll(slot + ORDER_SEED) * open.length)];
+    ids.push(id);
+    left.set(id, (left.get(id) ?? 0) - 1);
   }
   return ids;
 }
@@ -149,6 +183,8 @@ export function weatherMix(cycle: WeatherCycle, into: WeatherMix = createWeather
   into.cloud = from.cloud + (to.cloud - from.cloud) * t;
   into.embers = from.embers + (to.embers - from.embers) * t;
   into.dust = from.dust + (to.dust - from.dust) * t;
+  into.heat = from.heat + (to.heat - from.heat) * t;
+  into.smog = from.smog + (to.smog - from.smog) * t;
   into.lightning = (from.lightning ? 1 - t : 0) + (to.lightning ? t : 0);
   return into;
 }

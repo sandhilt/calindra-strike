@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { WEATHER_FOG_DENSE_FAR_UNITS, WEATHER_FOG_FAR_FLOOR_UNITS, WEATHER_IDS, getMaps, weatherCycleOf, weatherMix, type DayPhase, type MapTheme } from '@calindra-strike/shared';
+import { WEATHER_FOG_DENSE_FAR_UNITS, WEATHER_FOG_FAR_FLOOR_UNITS, WEATHER_IDS, WEATHERS, denseFogShare, getMaps, weatherCycleOf, weatherMix, type DayPhase, type MapTheme } from '@calindra-strike/shared';
 import { gradeForWeather } from '../src/game/render/weather-look.ts';
 import { DAY_EXPOSURE, buildLooks, copyLook, createLook, dimForSolarEclipse, lookAt } from '../src/game/render/day-look.ts';
 
@@ -96,8 +96,8 @@ test('night stays readable under the darkest weather too', () => {
         copyLook(out, look);
         gradeForWeather(out, weatherMix(weatherCycleOf(id)), 0);
         assert.ok(reach(out.hemiIntensity, out.exposure) >= 0.6 * reach(day.hemiIntensity, day.exposure), `${map.id} ${id}`);
-        // A neblina is the one climate that closes the air on purpose (WEATHER_FOG_DENSE_FAR_UNITS); the others keep sight.
-        const floor = id === 'fog' ? WEATHER_FOG_DENSE_FAR_UNITS : WEATHER_FOG_FAR_FLOOR_UNITS;
+        // A dense fog (neblina, nevasca, tempestade de areia) closes the air on purpose (WEATHER_FOG_DENSE_FAR_UNITS); the others keep sight.
+        const floor = denseFogShare(WEATHERS[id].fog) > 0 ? WEATHER_FOG_DENSE_FAR_UNITS : WEATHER_FOG_FAR_FLOOR_UNITS;
         assert.ok(out.fogFar >= floor, `${map.id} ${id} keeps sight`);
       }
     }

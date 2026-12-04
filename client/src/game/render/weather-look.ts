@@ -1,4 +1,4 @@
-import { weatherFogFar, type WeatherMix } from '@calindra-strike/shared';
+import { denseFogShare, type FogRange, type WeatherMix, weatherFogRange } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import type { DayLook } from './day-look.ts';
 
@@ -15,6 +15,13 @@ const GLOOM_SKY_GREY_PER_GLOOM = 2.4;
 const GLOOM_SKY_GREY_MAX = 0.9;
 const GLOOM_FOG_GREY_PER_GLOOM = 1.6;
 const GLOOM_FOG_GREY_MAX = 0.85;
+// Cover above half the dome is overcast: it greys and lifts the sky, and hides the sun disc (scattered cloud leaves it).
+const OVERCAST_FROM = 0.5;
+const OVERCAST_GREY = 0.8;
+const OVERCAST_LIGHT = 0.6;
+/** Horizon brightness (linear luma) where the silver lift is at full strength (tuning value). Night horizons sit well below it. */
+const OVERCAST_LIFT_FULL_LUMA = 0.3;
+const OVERCAST_SUN_FADE = 1;
 const FOG_TINT_SHARE = 0.7;
 const SNOW_FOG_SHARE = 0.7;
 const SNOW_HEMI_GAIN = 0.1;
@@ -30,10 +37,33 @@ const SNOW_TINT = new THREE.Color('#f2f7fc');
 const EMBER_TINT = new THREE.Color('#ff8a3c');
 const DUST_TINT = new THREE.Color('#c9a77a');
 const FLASH_TINT = new THREE.Color('#dfe8ff');
+/** The silver-grey an overcast sky lifts toward, so a cloudy day reads bright rather than as a black cloud. */
+const OVERCAST_SKY = new THREE.Color('#9aa4af');
 const grey = new THREE.Color();
+const range: FogRange = { near: 0, far: 0 };
+
+/** 0 below half cover, 1 under full cover: how overcast the sky is. Scattered cloud (the clear sky's) stays 0. */
+export function overcastShare(cloud: number): number {
+  return Math.min(1, Math.max(0, (cloud - OVERCAST_FROM) / (1 - OVERCAST_FROM)));
+}
+
+/** Linear brightness of a colour, with the weights the greyscale uses. */
+export function lumaOf(color: THREE.Color): number {
+  return color.r * 0.3 + color.g * 0.59 + color.b * 0.11;
+}
+
+/**
+ * How far an overcast sky lifts toward silver, 0..1 of the way. It is the full share where the sky is bright (by day) and
+ * little where it is dark, squared so the lift falls away fast: a cloudy night stays dark instead of turning grey.
+ * `horizonLuma` is the look's horizon before the grade.
+ */
+export function overcastLiftShare(overcast: number, horizonLuma: number): number {
+  const bright = Math.min(1, Math.max(0, horizonLuma / OVERCAST_LIFT_FULL_LUMA));
+  return OVERCAST_LIGHT * overcast * bright * bright;
+}
 
 function desaturate(color: THREE.Color, share: number): void {
-  const luma = color.r * 0.3 + color.g * 0.59 + color.b * 0.11;
+  const luma = lumaOf(color);
   color.lerp(grey.setRGB(luma, luma, luma), share);
 }
 
@@ -52,10 +82,15 @@ export function gradeForWeather(look: DayLook, mix: WeatherMix, flash: number): 
   look.sunIntensity *= 1 - GLOOM_SUN * mix.gloom;
   // The sun disc and its halo are drawn in the sun colour, so fading the colour fades them with the cloud. Cloud hides
   // the sun outright; it does not dim it to a bright blob.
-  look.sun.multiplyScalar(Math.max(0, 1 - GLOOM_SUN_FADE_PER_GLOOM * mix.gloom));
+  const overcast = overcastShare(mix.cloud);
+  look.sun.multiplyScalar(Math.max(0, 1 - GLOOM_SUN_FADE_PER_GLOOM * mix.gloom - OVERCAST_SUN_FADE * overcast));
   look.hemiIntensity *= (1 - GLOOM_HEMI * mix.gloom) * (1 + SNOW_HEMI_GAIN * mix.snow);
   look.exposure *= 1 + GLOOM_EXPOSURE * mix.gloom;
-  const skyGrey = Math.min(GLOOM_SKY_GREY_MAX, GLOOM_SKY_GREY_PER_GLOOM * mix.gloom);
+  const skyGrey = Math.min(GLOOM_SKY_GREY_MAX, GLOOM_SKY_GREY_PER_GLOOM * mix.gloom + OVERCAST_GREY * overcast);
+  const lift = overcastLiftShare(overcast, lumaOf(look.skyHorizon));
+  look.skyTop.lerp(OVERCAST_SKY, lift);
+  look.skyHorizon.lerp(OVERCAST_SKY, lift);
+  look.skyBottom.lerp(OVERCAST_SKY, lift);
   greyen(look.skyTop, skyGrey, mix.gloom);
   greyen(look.skyHorizon, skyGrey, mix.gloom);
   greyen(look.skyBottom, skyGrey, mix.gloom);
@@ -68,8 +103,15 @@ export function gradeForWeather(look: DayLook, mix: WeatherMix, flash: number): 
   // Dust hangs in the low air, so it hazes the horizon and the fog tan rather than the whole sky.
   look.fog.lerp(DUST_TINT, DUST_FOG_SHARE * mix.dust);
   look.skyHorizon.lerp(DUST_TINT, DUST_SKY_SHARE * mix.dust);
-  look.fogFar = weatherFogFar(look.fogFar, mix.fog);
-  look.fogNear *= 1 - mix.fog;
+  // Under a dense fog the sky at the horizon and below takes the fog's colour, so far walls dissolve into it with no edge.
+  const dense = denseFogShare(mix.fog);
+  look.skyHorizon.lerp(look.fog, dense);
+  look.skyBottom.lerp(look.fog, dense);
+  // Lamp halos are additive, so the fog would only add its own colour to them: a dense fog takes them away instead.
+  look.halo *= 1 - dense;
+  weatherFogRange(look.fogNear, look.fogFar, mix.fog, range);
+  look.fogFar = range.far;
+  look.fogNear = range.near;
 
   if (flash > 0) {
     look.hemiIntensity += FLASH_HEMI * flash;

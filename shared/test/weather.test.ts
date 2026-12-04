@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  WEATHER_FOG_DENSE_FAR_UNITS,
+  WEATHER_FOG_DENSE_NEAR_UNITS,
   WEATHER_FOG_FAR_FLOOR_UNITS,
   WEATHER_SLOT_MS,
   WEATHER_STRIKE_MAX_UNITS,
@@ -17,7 +19,10 @@ import {
   thunderDelaySeconds,
   weatherAt,
   weatherCycleOf,
-  weatherFogFar,
+  WEATHER_FOG_DENSE_FULL,
+  WEATHER_FOG_DENSE_START,
+  denseFogShare,
+  weatherFogRange,
   weatherMix,
   type WeatherId,
 } from '../src/index.ts';
@@ -99,11 +104,38 @@ test('the mix of a settled climate is its own levels, and a blend moves between 
   assert.equal(weatherAt(5, cycle), cycle);
 });
 
-test('the fog pulls the far plane in and never below the floor', () => {
-  assert.equal(weatherFogFar(7800, 0), 7800);
-  assert.ok(weatherFogFar(7800, 0.5) < 7800);
-  assert.equal(weatherFogFar(7800, 1), WEATHER_FOG_FAR_FLOOR_UNITS);
-  assert.equal(weatherFogFar(600, 1), WEATHER_FOG_FAR_FLOOR_UNITS);
+test('light fog pulls the far plane in and never below the floor', () => {
+  assert.equal(weatherFogRange(1800, 7800, 0).far, 7800);
+  assert.ok(weatherFogRange(1800, 7800, 0.3).far < 7800);
+  assert.ok(weatherFogRange(1800, 7800, 0.3).far > WEATHER_FOG_FAR_FLOOR_UNITS);
+  assert.equal(weatherFogRange(1800, 600, 0.2).far, WEATHER_FOG_FAR_FLOOR_UNITS);
+});
+
+test('a dense fog closes the air to a short range from close in', () => {
+  const dense = weatherFogRange(1800, 7800, 0.85);
+  assert.equal(dense.far, WEATHER_FOG_DENSE_FAR_UNITS);
+  assert.ok(Math.abs(dense.near - WEATHER_FOG_DENSE_NEAR_UNITS) < 1e-9);
+  assert.ok(weatherFogRange(1800, 7800, 0.5).far > WEATHER_FOG_DENSE_FAR_UNITS);
+});
+
+test('overcast is cloud with little gloom; the storm has the most gloom of the cloudy climates', () => {
+  assert.ok(WEATHERS.overcast.cloud === 1);
+  assert.ok(WEATHERS.overcast.gloom < WEATHERS.rain.gloom);
+  assert.ok(WEATHERS.storm.gloom > WEATHERS.rain.gloom);
+  assert.ok(WEATHERS.clear.cloud < 0.5, 'a clear sky keeps only a few scattered clouds');
+  for (const id of WEATHER_IDS) assert.ok(WEATHERS[id].cloud >= 0 && WEATHERS[id].cloud <= 1, id);
+});
+
+test('a gale can blow dry or with rain', () => {
+  assert.equal(WEATHERS.gale.rain, 0);
+  assert.ok(WEATHERS.squall.rain > 0 && WEATHERS.squall.wind === WEATHERS.gale.wind);
+  assert.ok(WEATHER_SCHEDULE.includes('gale') && WEATHER_SCHEDULE.includes('squall'), 'both turn up in the period');
+});
+
+test('the cloud cover blends with the other levels', () => {
+  const half = weatherMix({ id: 'clear', next: 'overcast', blend: 0.5 });
+  assert.ok(half.cloud > WEATHERS.clear.cloud && half.cloud < WEATHERS.overcast.cloud);
+  assert.equal(weatherMix(weatherCycleOf('clear')).cloud, WEATHERS.clear.cloud);
 });
 
 test('lightning is deterministic and only comes in a climate with lightning', () => {
@@ -146,4 +178,12 @@ test('thunder arrives after the strike by its distance, and an old one is not pl
   assert.equal(thunderDelaySeconds(700, 500), 0.5);
   assert.equal(thunderDelaySeconds(700, 60_000), null, 'a strike long past is not played when a player joins');
   assert.equal(thunderDelaySeconds(2100, 4_000), 0, 'thunder already due plays at once');
+});
+test('the dense share is 0 below the dense start, 1 from the full one, and rises between', () => {
+  assert.equal(denseFogShare(0), 0);
+  assert.equal(denseFogShare(WEATHER_FOG_DENSE_START), 0);
+  assert.equal(denseFogShare(WEATHER_FOG_DENSE_FULL), 1);
+  assert.equal(denseFogShare(1), 1);
+  assert.ok(denseFogShare(0.7) > 0 && denseFogShare(0.7) < 1);
+  assert.ok(denseFogShare(0.6) < denseFogShare(0.8));
 });

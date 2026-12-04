@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export const DAY_EXPOSURE = 1.05;
 
 const COLOR_FIELDS = ['skyTop', 'skyHorizon', 'skyBottom', 'fog', 'sun', 'hemiSky', 'hemiGround'] as const;
-const NUMBER_FIELDS = ['fogNear', 'fogFar', 'sunIntensity', 'sunAzimuth', 'sunElevation', 'hemiIntensity', 'exposure', 'stars', 'glow', 'scenery'] as const;
+const NUMBER_FIELDS = ['fogNear', 'fogFar', 'sunIntensity', 'sunAzimuth', 'sunElevation', 'hemiIntensity', 'exposure', 'stars', 'glow', 'scenery', 'halo'] as const;
 
 type ColorField = (typeof COLOR_FIELDS)[number];
 type NumberField = (typeof NUMBER_FIELDS)[number];
@@ -102,6 +102,7 @@ export function createLook(): DayLook {
     stars: 0,
     glow: 1,
     scenery: 1,
+    halo: 1,
     sunDir: new THREE.Vector3(),
   };
 }

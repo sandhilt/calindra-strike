@@ -3,7 +3,7 @@ import { type ScopeOverlay, scopeOverlay } from '../game/render/ads-view.ts';
 import type { WeaponSkin } from '../game/render/weapons3d.ts';
 import { WEATHER_IDS, type WeatherId } from '@calindra-strike/shared';
 import { GAME_MODES, type GameMode } from '@calindra-strike/shared';
-import type { ExplorerStart } from './climate.ts';
+import { type EclipseChoice, type ExplorerStart } from './climate.ts';
 import { LAPTOP_STAGE_CHOICES, type LaptopStage } from './scenario-mode.ts';
 import { parseCarrying, parseSpectate, type Carrying, type SpectateChoice } from './scenario-spectate.ts';
 
@@ -22,6 +22,8 @@ export interface ViewerRequest {
   weather: WeatherId | null;
   /** With a climate, holds the lightning flash at its peak (`flash=1`) for a still picture. */
   flash: boolean;
+  /** Opens the scenario explorer with a held eclipse in the sky (`eclipse=solar` or `eclipse=lunar`); null keeps the clock's sky. */
+  eclipse: EclipseChoice | null;
   /** Opens the scenario explorer with this game mode's objective in the scene (`mode=defuse`); null keeps the weapon viewer. */
   gameMode: GameMode | null;
   /** With `mode=defuse`, the laptop's stage (`laptop=defusing`), and its story (`story=2`, an index). */
@@ -38,16 +40,17 @@ export interface ViewerRequest {
 /** Where the scenario explorer opens for a viewer request: the Forja and its climate, or a game mode's objective, when the URL names one. */
 /** Whether the viewer URL asks for the scenario explorer: a climate, a game mode, a spectator camera or something carried. */
 export function opensScenario(request: ViewerRequest | null | undefined): boolean {
-  return !!request && (request.weather !== null || request.gameMode !== null || request.spectate !== null || request.carry !== null);
+  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.spectate !== null || request.carry !== null);
 }
 
 export function scenarioStartOf(request: ViewerRequest | null | undefined): ExplorerStart {
   if (!request) return {};
-  const base: ExplorerStart = request.weather
+  const climate: ExplorerStart = request.weather
     ? { map: 'forja', climate: request.weather, flash: request.flash }
     : request.gameMode
       ? { map: request.map ?? undefined, mode: request.gameMode, laptop: request.laptop ?? undefined, story: request.story ?? undefined }
       : {};
+  const base: ExplorerStart = request.eclipse ? { ...climate, eclipse: request.eclipse } : climate;
   if (request.spectate === null && request.carry === null) return base;
   return { ...base, map: base.map ?? request.map ?? undefined, spectate: request.spectate ?? undefined, carry: request.carry ?? undefined, walking: request.walk };
 }
@@ -68,6 +71,10 @@ export function parseStory(tag: string | null): number | null {
 
 export function parseWeather(tag: string | null): WeatherId | null {
   return WEATHER_IDS.find((id) => id === tag) ?? null;
+}
+
+export function parseEclipse(tag: string | null): EclipseChoice | null {
+  return tag === 'solar' || tag === 'lunar' ? tag : null;
 }
 
 export const DEFAULT_VIEWER_WEAPON = WEAPON.MGL;
@@ -94,6 +101,7 @@ export function viewerRequest(search: string): ViewerRequest | null {
     jam: params.get('jam') === '1' && jams(weaponDef(weapon)),
     shield: params.get('shield') === '1',
     weather: parseWeather(params.get('weather')),
+    eclipse: parseEclipse(params.get('eclipse')),
     flash: params.get('flash') === '1',
     gameMode: parseGameMode(params.get('mode')),
     laptop: parseLaptopStage(params.get('laptop')),

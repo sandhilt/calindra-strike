@@ -82,3 +82,13 @@ describe('moon and eclipses', () => {
     assert.equal(eclipseAt(1).kind === null || eclipseAt(1).kind === 'solar', true);
   });
 });
+
+describe('eclipse rate', () => {
+  it('an eclipse comes about every one to two hours of play', () => {
+    // 24 hours of cycles: each full or new moon is an eclipse with MOON_ECLIPSE_CHANCE, so about 17 a day at 0.35.
+    const cycles = Math.round((24 * 3_600_000) / DAY_CYCLE_MS);
+    let eclipses = 0;
+    for (let i = 0; i < cycles; i++) if (eclipseKindAt(i * DAY_CYCLE_MS + 1)) eclipses++;
+    assert.ok(eclipses >= 12 && eclipses <= 24, `${eclipses} eclipses in 24 hours`);
+  });
+});

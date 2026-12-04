@@ -20,7 +20,7 @@ import {
   AUDIBLE_INTENSITY,
   dayCycleAt,
   weatherAt,
-  weatherFogFar,
+  weatherFogRange,
   weatherMix,
   WEATHERS,
   heardIntensity,
@@ -257,7 +257,7 @@ export function weatherState(map: MapDef, serverMs: number): object | null {
     label: WEATHERS[cycle.id].label,
     next: cycle.next,
     blend: Math.round(cycle.blend * 100) / 100,
-    visibilityUnits: Math.round(weatherFogFar(map.theme.fogFar, fog)),
+    visibilityUnits: Math.round(weatherFogRange(map.theme.fogNear, map.theme.fogFar, fog).far),
   };
 }
 

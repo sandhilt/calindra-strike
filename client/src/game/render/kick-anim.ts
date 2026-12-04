@@ -29,6 +29,16 @@ export function kickFeelFor(id: WeaponId | -1): KickFeel {
   return id === -1 ? DEFAULT_KICK : renderSpec(id).kick;
 }
 
+/**
+ * Whether a weapon's gun-body recoil comes from `KickFeel` (true) or from `pistolShotPose` (false).
+ * Slide weapons use `pistolShotPose` for both body flip and slide blowback unless they are a revolver or
+ * carry a rolling `push` feel (burst pistols), which drive the body with `KickFeel` and keep `pistolShotPose`
+ * for the slide alone.
+ */
+export function usesKickFeel(spec: { family: string; shotMotion?: 'slide' | 'bolt'; kick: KickFeel }): boolean {
+  return spec.shotMotion !== 'slide' || spec.family === 'revolver' || spec.kick.pushPerShot > 0;
+}
+
 export function fireKick(kick: KickState, feel: KickFeel): void {
   kick.thump = Math.min(feel.thumpMax, kick.thump + feel.thumpPerShot);
   kick.push = Math.min(feel.pushMax, kick.push + feel.pushPerShot);

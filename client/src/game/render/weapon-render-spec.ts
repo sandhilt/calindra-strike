@@ -198,6 +198,22 @@ const MACHINE_GUN: KickFeel = {
   pushEasePerS: 2.4,
 };
 
+/**
+ * Burst weapons (Skuld G18, Freyr F2) fire three rounds `BURST_ROUND_GAP_MS` (60 ms) apart via `ShotFx`.
+ * A small thump that dies inside one gap plus a rolling push that builds across the three rounds and eases
+ * off after makes the burst flow smoothly instead of snapping three full jolts in a row. Tuning values.
+ */
+const BURST_THUMP_FALL_PER_S = 3;
+const BURST_PUSH_EASE_PER_S = 4.5;
+const burstKick = (thumpPerShot: number, pushPerShot: number, pushMax: number): KickFeel => ({
+  thumpPerShot,
+  thumpMax: thumpPerShot * 1.5,
+  thumpFallPerS: BURST_THUMP_FALL_PER_S,
+  pushPerShot,
+  pushMax,
+  pushEasePerS: BURST_PUSH_EASE_PER_S,
+});
+
 export const DEFAULT_KICK = jolt(0.7);
 const HEAVY_KICK = jolt(1.6);
 const LONG_GUN_EXCHANGE = { left: 0.5, up: 3, yaw: 0.5, roll: 0.3 };
@@ -507,7 +523,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     muzzle: [0, 2, -7.5],
     sightTop: 3.6,
     voice: { noiseFreq: 2250, noiseQ: 0.9, decay: 0.09, thump: 148, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3350 },
-    kick: jolt(0.57),
+    kick: burstKick(0.1, 0.11, 0.36),
     geometry: {
       receiver: [1.8, 1.8, 7.8, 2, -2.5],
       barrel: [0.53, 3.9, 2, -4.4],
@@ -856,7 +872,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       furniture: 'poly', handguard: [3.2, 3.4, 9.5, 1.15, -13.5], optic: 'none',
       magazine: { kind: 'straight', shape: [2.15, 6.55, 3.45, -3.8, 4.5, -0.04] },
     },
-    kick: jolt(0.73),
+    kick: burstKick(0.12, 0.13, 0.44),
     supportGrip: [-0.45, -1.3, -13],
     magazineGrip: [-0.6, -2.7, 0],
   },

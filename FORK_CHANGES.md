@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-04
+- A right click on the podium no longer opens the browser's context menu (the podium is HTML over the canvas, so the canvas handlers missed it); text fields keep theirs.
 - Ceiling fans are heard now: the `fan` ambient voice moved from a 110 Hz band, below what small speakers play, to a 700 Hz whir with a slightly deeper blade-rate pulse, still the quietest of the beds.
 - The Eu Entrego backpack shows its laptop, phone and earbud case again, leaning out of the open lid (they had been lost in the detailed rebuild). They are boxes in the merged details mesh, so no extra draw call.
 - Entrega Expressa shows a standing tag on the left of the HUD for the whole event, for every viewer including spectators, and clears it at the deadline (`client/src/game/express.ts` `expressTag`, `Hud.setExpressTag`, `.express-tag` in `styles.css`). The centred banner and the status countdown are unchanged. The backpack alerts now sit in the same left column under the tag (`.left-stack` in `styles.css`) and move with it.

@@ -1,5 +1,8 @@
+import { mirroredBombSites } from '../defuse.ts';
 import { MapBuilder } from './builder.ts';
 import type { MapDef } from './types.ts';
+
+const OFFICE_SITE_RADIUS_UNITS = 136;
 
 /**
  * ESCRITÓRIO: the Calindra office, "open space" taken literally: no roof.
@@ -159,6 +162,10 @@ export function buildEscritorio(): MapDef {
     dropArea: { minX: -1200, maxX: 1200, minZ: -950, maxZ: 950 },
     // West and east flanks: the widest open floor, instead of the cramped strip behind the pillar.
     flagBases: [{ x: -920, z: -240 }, { x: 920, z: 240 }],
+    defuseSites: mirroredBombSites([
+      { x: -380, y: 0, z: -120, radius: OFFICE_SITE_RADIUS_UNITS, label: 'A' },
+      { x: -440, y: 0, z: 480, radius: OFFICE_SITE_RADIUS_UNITS, label: 'B' },
+    ]),
     dropHeight: 1000,
     airdropPoints: b.points,
     restaurants: [],

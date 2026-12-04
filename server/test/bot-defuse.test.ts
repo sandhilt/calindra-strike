@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOMB_DESK_SIZE_UNITS, PLAYER_RADIUS, DEFUSE_TICKS, TICK_RATE, BOMB_SITE_RADIUS_UNITS, bombPlaces, defuseBases, inSiteReach, PLANT_HOLD_MARGIN_UNITS, CollisionWorld, createPlayerState, getMaps, BTN, WEAPON, FUSE_TICKS, type BombState, type ServerMsg } from '@calindra-strike/shared';
+import { BOMB_DESK_SIZE_UNITS, PLAYER_RADIUS, DEFUSE_TICKS, TICK_RATE, BOMB_SITE_RADIUS_UNITS, assignedBombSite, bombPlaces, defuseBases, inSiteReach, PLANT_HOLD_MARGIN_UNITS, CollisionWorld, createPlayerState, getMaps, BTN, WEAPON, FUSE_TICKS, type BombPlaces, type BombState, type ServerMsg } from '@calindra-strike/shared';
 import { BotBrain, guardPatrolPoint, pickBombGoal, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 import { Game } from '../src/game.ts';
@@ -9,7 +9,7 @@ const map = getMaps()[0];
 const world = new CollisionWorld(map);
 const nav = new NavGrid(world, map);
 const bases = map.flagBases.map((b) => ({ ...b, y: 0 }));
-const places = { home: bases[0], site: bases[1], siteRadius: BOMB_SITE_RADIUS_UNITS, attackers: 0 };
+const places: BombPlaces = { home: bases[0], sites: [{ ...bases[1], radius: BOMB_SITE_RADIUS_UNITS, label: 'A' }], attackers: 0 };
 const agent = (id: number, team: number): BotAgent => ({ id, team, alive: true, state: createPlayerState() });
 function setup(bomb: BombState) {
   const carrier = agent(2, 0);
@@ -24,7 +24,7 @@ it('attackers fetch the bomb, the carrier heads for the site, escorts follow, de
   assert.deepEqual(pickBombGoal(escort, env), { ...bases[0], holdRadiusUnits: null });
   assert.deepEqual(pickBombGoal(defender, env), { ...guardPatrolPoint(bases[1], defender, env.tick), holdRadiusUnits: null });
   env.bomb = { kind: 'carried', carrier: carrier.id };
-  assert.equal(pickBombGoal(carrier, env)?.holdRadiusUnits, places.siteRadius - PLANT_HOLD_MARGIN_UNITS);
+  assert.equal(pickBombGoal(carrier, env)?.holdRadiusUnits, places.sites[0].radius - PLANT_HOLD_MARGIN_UNITS);
   assert.partialDeepStrictEqual(pickBombGoal(carrier, env), bases[1]);
   assert.partialDeepStrictEqual(pickBombGoal(escort, env), { x: carrier.state.x, y: carrier.state.y, z: carrier.state.z, holdRadiusUnits: null });
   env.bomb = { kind: 'dropped', x: 12, y: 0, z: 34, returnAtTick: 100 };
@@ -46,7 +46,7 @@ it('players who only wait patrol a ring around the spot instead of parking on it
   const escortGoal = pickBombGoal(escort, env);
   assert.ok(ringDistance(escortGoal, carrier.state) > 160, 'escorts cover a planting carrier from around it');
   assert.notDeepEqual(escortGoal, guardPatrolPoint(carrier.state, carrier, env.tick), 'teammates spread over the ring');
-  env.bomb = { kind: 'planted', x: 10, y: 0, z: 20, explodeAtTick: 999, variant: 0, defuse: null };
+  env.bomb = { kind: 'planted', siteLabel: 'A', x: 10, y: 0, z: 20, explodeAtTick: 999, variant: 0, defuse: null };
   const guard = pickBombGoal(escort, env);
   assert.equal(guard?.holdRadiusUnits, null);
   assert.ok(ringDistance(guard, { x: 10, z: 20 }) > 160, 'attackers guard a planted bomb from around it');
@@ -64,7 +64,7 @@ it('a guard walks round the ring instead of crossing the site between patrol poi
 });
 
 it('defenders walk to the planted bomb and hold use next to it', () => {
-  const { defender, env } = setup({ kind: 'planted', x: 10, y: 0, z: 20, explodeAtTick: 999, variant: 0, defuse: null });
+  const { defender, env } = setup({ kind: 'planted', siteLabel: 'A', x: 10, y: 0, z: 20, explodeAtTick: 999, variant: 0, defuse: null });
   const goal = pickBombGoal(defender, env);
   assert.partialDeepStrictEqual(goal, { x: 10, y: 0, z: 20 });
   assert.ok(goal?.holdRadiusUnits);
@@ -100,7 +100,7 @@ it('a bot approaches an elevated desk when horizontal distance alone would make 
   attacker.respawnAt = Infinity;
   Object.assign(defender.state, { x: 848, y: 0, z: 185, dropping: false, onGround: true });
   (game as unknown as { bomb: BombState }).bomb = {
-    kind: 'planted', x: 790, y: 30, z: 185, explodeAtTick: game.tick + FUSE_TICKS, variant: 1, defuse: null,
+    kind: 'planted', siteLabel: 'A', x: 790, y: 30, z: 185, explodeAtTick: game.tick + FUSE_TICKS, variant: 1, defuse: null,
   };
   game.update();
   assert.equal(defender.using, false);
@@ -119,7 +119,13 @@ for (const map of getMaps()) {
     t.diagnostic(map.id + ': ticks-to-plant=' + (events.includes('plant') ? ticks : 'none'));
     assert.ok(events.includes('take'), 'bomb was never taken on ' + map.id);
     assert.ok(events.includes('plant'), 'bomb was never planted after ' + ticks + ' ticks on ' + map.id);
-    assert.equal(attacker.team, (game as any).attackers);
+    const objective = game as unknown as { attackers: number; bomb: BombState };
+    assert.equal(attacker.team, objective.attackers);
+    const bases = defuseBases(map, (x, z) => game.world.groundBelow(x, map.dropHeight, z, PLAYER_RADIUS));
+    const site = assignedBombSite(bombPlaces(map, bases, attacker.team), attacker.id);
+    assert.equal(objective.bomb.kind, 'planted');
+    assert.equal(objective.bomb.siteLabel, site.label);
+    assert.ok(inSiteReach(site, site.radius, objective.bomb));
   });
 
   it('a bot defender walks to a planted bomb and defuses it on ' + map.id, (t) => {
@@ -127,9 +133,9 @@ for (const map of getMaps()) {
     attacker.alive = false;
     attacker.respawnAt = Infinity;
     const bases = defuseBases(map, (x, z) => game.world.groundBelow(x, map.dropHeight, z, PLAYER_RADIUS));
-    const { site } = bombPlaces(map, bases, attacker.team);
-    const at = map.defuseSite ? { ...site, z: 112 } : site;
-    (game as unknown as { bomb: BombState }).bomb = { kind: 'planted', ...at, explodeAtTick: game.tick + FUSE_TICKS * 6, variant: 1, defuse: null };
+    const { sites: [site] } = bombPlaces(map, bases, attacker.team);
+    const at = map.id.startsWith('shopping') ? { ...site, z: 112 } : site;
+    (game as unknown as { bomb: BombState }).bomb = { kind: 'planted', siteLabel: 'A', ...at, explodeAtTick: game.tick + FUSE_TICKS * 6, variant: 1, defuse: null };
     let ticks = 0;
     while (ticks < BUDGET_TICKS && !events.includes('defused')) { game.update(); ticks++; }
     t.diagnostic(map.id + ': ticks-to-defuse=' + (events.includes('defused') ? ticks : 'none'));
@@ -152,11 +158,11 @@ function playShopping(seed: number, t: { diagnostic(message: string): void }): {
   const round = game as unknown as { attackers: number; bomb: BombState };
   for (let tick = 0; tick < SHOPPING_BUDGET_TICKS; tick++) {
     const previous = events.length;
-    const { site, siteRadius } = bombPlaces(game.map, bases, round.attackers);
+    const { sites: [site] } = bombPlaces(game.map, bases, round.attackers);
     game.update();
     if (events.slice(previous).includes('plant')) {
       assert.equal(round.bomb.kind, 'planted');
-      assert.ok(inSiteReach(site, siteRadius, round.bomb), 'the desk is inside the basin disc');
+      assert.ok(inSiteReach(site, site.radius, round.bomb), 'the desk is inside the basin disc');
       plants++;
     }
     for (const bot of game.players.values()) {
@@ -199,7 +205,7 @@ it('a bot approaching a solid desk diagonally defuses from the corner', () => {
   const startOffset = contact + PLAYER_RADIUS / 2;
   Object.assign(defender.state, { x: x + startOffset, y, z: z + startOffset, dropping: false, onGround: true });
   (game as unknown as { bomb: BombState }).bomb = {
-    kind: 'planted', x, y, z, explodeAtTick: game.tick + FUSE_TICKS, variant: 1, defuse: null,
+    kind: 'planted', siteLabel: 'A', x, y, z, explodeAtTick: game.tick + FUSE_TICKS, variant: 1, defuse: null,
   };
   const approachBudget = FUSE_TICKS - DEFUSE_TICKS;
   for (let tick = 0; tick < approachBudget && !events.includes('defuse'); tick++) game.update();

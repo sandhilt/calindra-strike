@@ -9,7 +9,7 @@ import {
   dropCarrapeta, frenzyAtTicks, halveVitals, holdExpired, setHalvedAmmo, stepCarrapeta, stepFrenzy,
   type CarrapetaState, type CarrapetaSnapshot, type FrenzyState,
   dropCarried, stepFlags, ctfBases, type FlagState, type FlagBase, PLAYER_RADIUS, isTeamMode, MODE_RULES, respawnTicksOf,
-  BLACK_FRIDAY_WINDOW_TICKS, BOMB_PLANT_TIMEOUT_SECONDS, BTN, DEBUG_SCENARIO_COUNT, bombPlaces, bombStandBox, defuseBases, standExit, hullHeight, blackFridayDue, blackFridayMarked, dropBomb, otherVariant, startBlackFriday, stepBomb, type BombState, type BombPlaces, type BombPoint, type BombRound,
+  BLACK_FRIDAY_WINDOW_TICKS, BOMB_PLANT_TIMEOUT_SECONDS, BOMB_SITE_LABELS, BTN, DEBUG_SCENARIO_COUNT, bombPlaces, bombStandBox, defuseBases, standExit, hullHeight, blackFridayDue, blackFridayMarked, dropBomb, otherVariant, startBlackFriday, stepBomb, type BombState, type BombPlaces, type BombPoint, type BombRound,
   MAX_SPECTATORS, RADIO_COOLDOWN_MS, SPECTATOR_PICK_MS, type SpectatorEntry, type SpectatorInfo,
   SUPPLY_COOLDOWN_TICKS, inSupplyReach, needsSupply, resupply,
   AIRDROP_FALL_SPEED, newBotChatMemory, pickBotChat, type BotChatMemory, type BotChatTrigger,
@@ -755,6 +755,7 @@ export class Game {
       bomb.kind === 'planting' ? this.msAt(bomb.doneAtTick) : 0,
       this.bombRound.blackFriday ? 1 : 0,
       this.bombRound.plantByTick === undefined || bomb.kind === 'planted' || practice ? 0 : this.msAt(this.bombRound.plantByTick),
+      ...(bomb.kind === 'planted' ? [BOMB_SITE_LABELS.indexOf(bomb.siteLabel)] : []),
     ];
   }
 
@@ -1605,7 +1606,7 @@ export class Game {
     // TDM: each side skydives in over its own half of the map (Bulldogs north, Martelos south)
     const minZ = teams && p.team === 1 ? 150 : a.minZ;
     const maxZ = teams && p.team === 0 ? -150 : a.maxZ;
-    const site = this.mode === 'defuse' ? this.bombPlaces().site : null;
+    const sites = this.mode === 'defuse' ? this.bombPlaces().sites : null;
     const enemies = [...this.players.values()]
       .filter((q) => q !== p && q.alive && (!teams || q.team !== p.team))
       .map((q) => q.state);
@@ -1613,15 +1614,17 @@ export class Game {
       hasLineOfSight(this.world, eye.x, eye.y, eye.z, enemy, sightHeights(enemy.stance));
     const standingEye = eyeHeight({ stance: STANCE.STAND });
     let best: { x: number; z: number; score: number } | null = null;
-    for (let i = 0; i < 12 || (best === null && i < SPAWN_DRAW_LIMIT); i++) {
+    for (let i = 0; i < SPAWN_DRAW_LIMIT; i++) {
+      // Two sites leave less room outside the keep-out area. Keep drawing if all candidates are inside it.
+      if (i >= 12 && best && (best.score >= 0 || (sites?.length ?? 0) < 2)) break;
       const x = a.minX + this.random() * (a.maxX - a.minX);
       const z = minZ + this.random() * (maxZ - minZ);
       // A landing over lava burns, so such a spot is drawn again rather than scored.
       if (overLava(this.map, x, z)) continue;
-      const score = site
+      const score = sites
         ? bombSpawnScore(
           enemies.reduce((nearest, enemy) => Math.min(nearest, Math.hypot(enemy.x - x, enemy.z - z)), 1e9),
-          Math.hypot(site.x - x, site.z - z),
+          Math.min(...sites.map(site => Math.hypot(site.x - x, site.z - z))),
         )
         : enemies.length === 0
           ? Infinity

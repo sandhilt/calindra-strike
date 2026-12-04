@@ -11,7 +11,7 @@ test('maps every wire state and clears outside the mode', () => {
   assert.deepEqual(bombView([1, 7, 10, 20, 30, 0, 0, 2, 1, 0, 0]), { ...at, state: 'carried', carrier: 7 });
   assert.deepEqual(bombView([2, 7, 10, 20, 30, 0, 0, 2, 1, 5000, 0]), { ...at, state: 'planting', carrier: 7, doneAt: 5000 });
   assert.deepEqual(bombView([3, -1, 10, 20, 30, 21000, 0, 2, 1, 0, 0]), { ...at, state: 'dropped', handOverAt: 21000 });
-  assert.deepEqual(bombView([4, 9, 10, 20, 30, 40000, 8000, 2, 1, 0, 0]), { ...at, state: 'planted', explodeAt: 40000, defuser: 9, defuseDoneAt: 8000 });
+  assert.deepEqual(bombView([4, 9, 10, 20, 30, 40000, 8000, 2, 1, 0, 0, 0, 1]), { ...at, state: 'planted', siteLabel: 'B', explodeAt: 40000, defuser: 9, defuseDoneAt: 8000 });
 });
 
 test('progress follows the server deadlines and stays within 0..1', () => {
@@ -42,8 +42,8 @@ test('status speaks to the carrier, the defuser and the rest', () => {
   assert.deepEqual([0, 1, -1].map(team => bombStatus(home, 0, 8, team, name)), ['pegue o bug na base', 'defenda o site', 'o bug está na base']);
   const planted = bombView([4, -1, 0, 0, 0, 23001, 0, 0, 0, 0]);
   assert.ok(planted);
-  assert.equal(bombStatus(planted, 0, 8, 0, name), 'bug plantado · 24s');
-  assert.equal(bombStatus(planted, 0, 8, 1, name), 'bug plantado · 24s · segure E perto dele');
+  assert.equal(bombStatus(planted, 0, 8, 0, name), 'bug plantado no site A · 24s');
+  assert.equal(bombStatus(planted, 0, 8, 1, name), 'bug plantado no site A · 24s · segure E perto dele');
   const defusing = bombView([4, 9, 0, 0, 0, 23000, 9000, 0, 0, 0]);
   assert.ok(defusing);
   assert.equal(bombStatus(defusing, 0, 9, 1, name), 'desarmando…');
@@ -68,7 +68,7 @@ test('only the player who holds the bug gets the carry warning', () => {
   const home = bombView([0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   const planted = bombView([4, 7, 0, 0, 0, 40000, 0, 0, 0, 0, 0]);
   assert.ok(carried && planting && home && planted);
-  assert.deepEqual(carryNotice(carried, 7), { title: 'você está com o bug', hint: 'leve até o círculo vermelho e segure E' });
+  assert.deepEqual(carryNotice(carried, 7), { title: 'você está com o bug', hint: 'leve o bug até o site A e segure E' });
   assert.deepEqual(carryNotice(planting, 7), { title: 'plantando o bug', hint: 'não solte o E até terminar' });
   assert.equal(carryNotice(carried, 8), null, 'a teammate or spectator is not warned');
   assert.equal(carryNotice(home, 7), null);
@@ -104,7 +104,7 @@ test('Black Friday uses the short fuse and labels the round in every state', () 
     'segure E no site para plantar',
     'plantando…',
     'o bug caiu · pegue-o · troca de lado em 15s',
-    'bug plantado · 15s',
+    'bug plantado no site A · 15s',
   ];
   for (const [state, status] of expectedStatuses.entries()) {
     const bomb = bombView([state, state === 4 ? -1 : 7, 0, 0, 0, explodeAt, 0, 0, 0, 0, 1]);
@@ -119,7 +119,7 @@ test('Black Friday uses the short fuse and labels the round in every state', () 
 });
 
 test('feed names the team that scored the round', () => {
-  assert.equal(bombMessage('plant', 0, 'Ana'), 'Ana plantou o bug!');
+  assert.equal(bombMessage('plant', 0, 'Ana', 'B'), 'bug plantado no site B');
   assert.equal(bombMessage('defused', 1, 'Ana'), 'Ana desarmou o bug · ponto dos Martelos');
   assert.equal(bombMessage('exploded', 0, ''), 'o bug explodiu · ponto dos Bulldogs');
   assert.equal(bombMessage('return', 0, ''), 'o bug voltou para a base');
@@ -143,16 +143,16 @@ test('pressing E explains what is missing instead of failing silently', () => {
   const site = { x: 1000, y: 0, z: 0 };
   const name = (id: number) => 'P' + id;
   const base = { x: 0, y: 0, z: 0, variant: 0, attackers: 0, blackFriday: false, plantByAt: 0 };
-  const attempt = (bomb: Parameters<typeof useRefusal>[0]['bomb'], myTeam: number, me = { x: 0, y: 0, z: 0 }) => useRefusal({ bomb, myId: 1, myTeam, me, site, siteRadius: 136, name });
+  const attempt = (bomb: Parameters<typeof useRefusal>[0]['bomb'], myTeam: number, me = { x: 0, y: 0, z: 0 }) => useRefusal({ bomb, myId: 1, myTeam, me, places: { sites: [{ ...site, radius: 136, label: 'A' }] }, name });
   assert.equal(attempt({ ...base, state: 'home' }, 0), 'encoste no bug para pegá-lo');
-  assert.equal(attempt({ ...base, state: 'carried', carrier: 1 }, 0), 'leve o bug até o site (círculo vermelho)');
+  assert.equal(attempt({ ...base, state: 'carried', carrier: 1 }, 0), 'leve o bug até o site A');
   assert.equal(attempt({ ...base, state: 'carried', carrier: 1 }, 0, { x: 990, y: 0, z: 0 }), null, 'carrier in the site plants');
   assert.equal(attempt({ ...base, state: 'carried', carrier: 1 }, 0, { x: 1136, y: 24, z: 0 }), null);
-  assert.equal(attempt({ ...base, state: 'carried', carrier: 1 }, 0, { x: 1137, y: 0, z: 0 }), 'leve o bug até o site (círculo vermelho)');
-  assert.equal(attempt({ ...base, state: 'carried', carrier: 1 }, 0, { x: 1000, y: 25, z: 0 }), 'leve o bug até o site (círculo vermelho)');
+  assert.equal(attempt({ ...base, state: 'carried', carrier: 1 }, 0, { x: 1137, y: 0, z: 0 }), 'leve o bug até o site A');
+  assert.equal(attempt({ ...base, state: 'carried', carrier: 1 }, 0, { x: 1000, y: 25, z: 0 }), 'leve o bug até o site A');
   assert.equal(attempt({ ...base, state: 'carried', carrier: 2 }, 0), 'P2 está com o bug');
   assert.equal(attempt({ ...base, state: 'home' }, 1), 'só dá para desarmar depois que o bug for plantado');
-  const planted = { ...base, state: 'planted' as const, explodeAt: 0, defuser: -1, defuseDoneAt: 0 };
+  const planted = { ...base, state: 'planted' as const, siteLabel: 'A' as const, explodeAt: 0, defuser: -1, defuseDoneAt: 0 };
   assert.equal(attempt(planted, 1, { x: 300, y: 0, z: 0 }), 'chegue mais perto do laptop para desarmar');
   assert.equal(attempt(planted, 1, { x: 20, y: 0, z: 0 }), null, 'defender next to the laptop defuses');
   assert.equal(attempt({ ...planted, defuser: 3 }, 1, { x: 20, y: 0, z: 0 }), 'P3 já está desarmando');
@@ -183,12 +183,12 @@ test('a dropped bug counts down to the hand-over, cut short by the plant window'
 test('in warmup the same E key plants before the bug is down and defuses after, whatever the team', () => {
   const at = { x: 0, y: 0, z: 0, variant: 0, attackers: 1, blackFriday: false, plantByAt: 0 };
   const me = { x: 0, y: 0, z: 0 };
-  const attempt = { myId: 3, myTeam: 0, me, site: me, siteRadius: 136, name: () => 'x', practice: true };
+  const attempt = { myId: 3, myTeam: 0, me, places: { sites: [{ ...me, radius: 136, label: 'A' as const }] }, name: () => 'x', practice: true };
   assert.equal(useRefusal({ ...attempt, bomb: { ...at, state: 'home' } }), 'encoste no bug para pegá-lo');
-  assert.equal(useRefusal({ ...attempt, bomb: { ...at, state: 'planted', explodeAt: 0, defuser: -1, defuseDoneAt: 0 } }), null);
+  assert.equal(useRefusal({ ...attempt, bomb: { ...at, state: 'planted', siteLabel: 'A', explodeAt: 0, defuser: -1, defuseDoneAt: 0 } }), null);
   assert.equal(bombRole({ ...at, state: 'home' }, 0, true)?.goal, 'plante o bug');
-  const status = bombStatus({ ...at, state: 'planted', explodeAt: 30000, defuser: -1, defuseDoneAt: 0 }, 0, 3, 0, () => 'x', true);
-  assert.equal(status, 'bug plantado · segure E perto dele');
+  const status = bombStatus({ ...at, state: 'planted', siteLabel: 'A', explodeAt: 30000, defuser: -1, defuseDoneAt: 0 }, 0, 3, 0, () => 'x', true);
+  assert.equal(status, 'bug plantado no site A · segure E perto dele');
 });
 
 test('the plant ring lies flat just above site height at the supplied radius', () => {

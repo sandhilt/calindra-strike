@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { CollisionWorld } from '../../shared/src/index.ts';
+import { CollisionWorld, inSiteReach } from '../../shared/src/index.ts';
 import type { Brain } from '../bot-driver.ts';
 import { defuseBrain } from '../brains.ts';
 import { SECONDS, SimBot, getMap, type PlayerState } from './driver-sim.ts';
@@ -24,12 +24,14 @@ function carrierRun(start: { x: number; z: number }, seconds: number, lag = 0) {
 
 describe('dev bot carrying the bug', () => {
   for (const lag of [0, 3, 6, 12]) {
-    it('leaves home and reaches the site with the snapshot ' + lag + ' ticks old', () => {
+    it('leaves home and reaches the assigned site with the snapshot ' + lag + ' ticks old', () => {
+      const site = getMap(FORJA).defuseSites?.[1][1];
+      assert.ok(site);
       const failures: string[] = [];
       for (const x of [-300, -100, 0, 150]) {
         for (const z of [-1500, -1350, -1250]) {
           const end = carrierRun({ x, z }, 70, lag).at(-1)!;
-          if (end.z < 1000) failures.push('from ' + x + ',' + z + ' ended at ' + [end.x, end.y, end.z].map(Math.round));
+          if (!inSiteReach(site, site.radius, end)) failures.push('from ' + x + ',' + z + ' ended at ' + [end.x, end.y, end.z].map(Math.round));
         }
       }
       assert.deepEqual(failures, []);
@@ -94,13 +96,15 @@ describe('dev bot orbits', () => {
 
     it('a defender walks the ring round the site without turning in circles with the snapshot ' + lag + ' ticks old', () => {
       const world = new CollisionWorld(getMap(FORJA));
-      const defender = new SimBot(defuseBrain, 3, 1, { x: 0, y: 0, z: 1200 }, lag);
+      const site = getMap(FORJA).defuseSites?.[1][0];
+      assert.ok(site);
+      const defender = new SimBot(defuseBrain, 3, 1, { x: site.x, y: site.y, z: site.z + 200 }, lag);
       const yaws: number[] = [];
       const farthest: number[] = [];
       for (let tick = 1; tick <= SECONDS(60); tick++) {
         defender.step(FORJA, world, tick, [0, -1, 0, 0, -1400, 0, 0, 0, 0, 0, 0, 0]);
         yaws.push(defender.state.yaw);
-        farthest.push(Math.hypot(defender.state.x, defender.state.z - 1400));
+        farthest.push(Math.hypot(defender.state.x - site.x, defender.state.z - site.z));
       }
       assert.ok(longestSpin(yaws) < ORBIT_RADIANS, 'turned ' + longestSpin(yaws).toFixed(1) + ' rad within one second');
       assert.ok(Math.max(...farthest) < 500, 'wandered ' + Math.round(Math.max(...farthest)) + ' units from the site');

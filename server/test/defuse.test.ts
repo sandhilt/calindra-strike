@@ -1,7 +1,7 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
 import { BLACK_FRIDAY_FUSE_MS, BOMB_DESK_SIZE_UNITS, waterSurfaceAt, BOMB_SPAWN_KEEPOUT_UNITS, PLAYER_RADIUS, STAND_HEIGHT, BOMB_DROPPED_TICKS, BTN, DEBUG_SCENARIO_COUNT, DEFUSE_TICKS, FUSE_TICKS, PLANT_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON, type GameMode, type ServerMsg } from '@calindra-strike/shared';
-import { bombPlaces, bombStandBox, defuseBases, type BombPlaces, type BombState } from '@calindra-strike/shared';
+import { bombPlaces, bombStandBox, defuseBases, type BombPlaces, type BombPoint, type BombState } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
 
 function setup(defuseLimit = 5, mode: GameMode = 'defuse', random = () => 0.5, maps?: string[]) {
@@ -18,9 +18,10 @@ function setup(defuseLimit = 5, mode: GameMode = 'defuse', random = () => 0.5, m
   const defender = players.find((p) => p.team !== attackers) as ServerPlayer;
   return { game, players, messages, attacker, defender };
 }
-function place(game: Game, p: ServerPlayer, base: number, using = false) {
-  const at = game.map.flagBases[base];
-  Object.assign(p.state, { ...at, y: game.world.groundBelow(at.x, game.map.dropHeight, at.z, 16), dropping: false, protect: 0 });
+function place(game: Game, p: ServerPlayer, base: number | BombPoint, using = false) {
+  const at = typeof base === 'number' ? game.map.flagBases[base] : base;
+  const y = 'y' in at ? at.y : game.world.groundBelow(at.x, game.map.dropHeight, at.z, PLAYER_RADIUS);
+  Object.assign(p.state, { ...at, y, dropping: false, protect: 0 });
   p.using = using;
 }
 function run(game: Game, ticks: number) {
@@ -32,7 +33,10 @@ function snapshot(game: Game, messages: ServerMsg[]) {
   assert.ok(snap?.t === 'snap');
   return snap;
 }
-const attackSite = (game: Game, attackers: number) => 1 - attackers;
+function attackSite(game: Game, attackers: number) {
+  const bases = defuseBases(game.map, (x, z) => game.world.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS));
+  return bombPlaces(game.map, bases, attackers).sites[0];
+}
 
 /** Takes the bomb at home, plants it at the site and returns the planting time. */
 function plant(game: Game, attacker: ServerPlayer, defender: ServerPlayer) {
@@ -450,10 +454,10 @@ for (const mapId of ['forja', 'shopping']) {
     const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
     const { game, attacker, defender } = setup(5, 'defuse', random, [mapId]);
     const bases = defuseBases(game.map, (x, z) => game.world.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS));
-    const { site } = bombPlaces(game.map, bases, attacker.team);
+    const { sites } = bombPlaces(game.map, bases, attacker.team);
     for (let i = 0; i < 200; i++) {
       (game as unknown as { spawn(p: ServerPlayer): void }).spawn(defender);
-      const distance = Math.hypot(defender.state.x - site.x, defender.state.z - site.z);
+      const distance = Math.min(...sites.map(site => Math.hypot(defender.state.x - site.x, defender.state.z - site.z)));
       assert.ok(distance >= BOMB_SPAWN_KEEPOUT_UNITS, `spawn ${i} started ${Math.round(distance)} units from the site`);
     }
   });
@@ -486,4 +490,18 @@ it('plants in the Shopping fountain basin, steps clear of the desk and lets the 
   defender.using = true;
   run(game, DEFUSE_TICKS + 1);
   assert.equal(game.teamScores[defender.team], 1);
+});
+
+it('reports site B in the plant event and trailing snapshot index', () => {
+  const { game, attacker, messages } = setup(5, 'defuse', () => 0.5, ['forja']);
+  const bases = defuseBases(game.map, (x, z) => game.world.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS));
+  const { home, sites: [, siteB] } = bombPlaces(game.map, bases, attacker.team);
+  place(game, attacker, home);
+  game.update();
+  place(game, attacker, siteB, true);
+  run(game, PLANT_TICKS + 1);
+  const { bm } = snapshot(game, messages);
+  assert.equal(bm[0], 4);
+  assert.equal(bm[12], 1);
+  assert.ok(messages.some(m => m.t === 'ev' && m.e.some(e => e.k === 'bomb' && e.what === 'plant' && e.siteLabel === 'B')));
 });

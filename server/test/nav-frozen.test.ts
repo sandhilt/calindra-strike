@@ -26,11 +26,10 @@ describe('NavGrid on the frozen fountain', () => {
   });
 
   it('reaches a lower-ice node inside the bot plant hold radius from the ground and rim', () => {
-    const site = natal.defuseSite;
+    const site = natal.defuseSites?.[0][0];
     assert.ok(site);
     assert.equal(site.y, LOWER_ICE);
-    assert.ok(natal.defuseSiteRadius);
-    const holdRadius = natal.defuseSiteRadius - PLANT_HOLD_MARGIN_UNITS;
+    const holdRadius = site.radius - PLANT_HOLD_MARGIN_UNITS;
     const fromGround = route([0, 0, -480], [site.x, site.y, site.z]);
     const plantNode = fromGround?.at(-1);
     assert.ok(plantNode);

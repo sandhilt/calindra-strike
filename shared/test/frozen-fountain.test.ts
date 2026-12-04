@@ -76,14 +76,14 @@ describe('the Christmas fountain is frozen, the Shopping one still runs', () => 
   });
 
   it('the bomb disc is centred on the fountain at the lower ice height', () => {
-    const site = natal.defuseSite;
+    const site = natal.defuseSites?.[0][0];
     assert.ok(site);
     const floor = natal.boxes.find((b) => b.mat === 'ice' && b.min.y === 0);
     assert.ok(floor);
     assert.equal(site.y, floor.max.y);
-    assert.deepEqual(site, { x: 0, y: floor.max.y, z: 0 });
-    assert.equal(natal.defuseSiteRadius, base.defuseSiteRadius);
-    assert.deepEqual(base.defuseSite, { x: 0, y: 0, z: 0 });
+    assert.partialDeepStrictEqual(site, { x: 0, y: floor.max.y, z: 0, label: 'A' });
+    assert.equal(site.radius, base.defuseSites?.[0][0].radius);
+    assert.deepEqual(base.defuseSites?.[0][0], { x: 0, y: 0, z: 0, radius: 136, label: 'A' });
   });
 
   it('shots pass the ice as they passed the water: same hits, and the pane still rings', () => {
@@ -134,7 +134,7 @@ describe('the frozen fountain plaque', () => {
 
   it('stands on open floor clear of every box, prop and the bomb site', () => {
     assert.equal(plaques.length, 2);
-    const site = natal.defuseSite;
+    const site = natal.defuseSites?.[0][0];
     assert.ok(site, 'the map has a bomb site');
     for (const p of plaques) {
       const min = [p.x - p.width / 2 - PLAQUE_CLEARANCE_UNITS, 0, p.z - PLAQUE_CLEARANCE_UNITS] as const;

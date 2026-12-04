@@ -1,5 +1,5 @@
 import {
-  PLANT_HOLD_MARGIN_UNITS, DEFUSE_RADIUS_UNITS, inBombReach, inSiteReach,
+  PLANT_HOLD_MARGIN_UNITS, assignedBombSite, DEFUSE_RADIUS_UNITS, inBombReach, inSiteReach,
   type BombPlaces, type BombPoint,
 } from '../shared/src/index.ts';
 import { patrolPoint, type BotPlayer, type Goal } from './drive-goals.ts';
@@ -27,11 +27,12 @@ export function pickDefuseGoal(
   bomb: NonNullable<ReturnType<typeof readBombRow>>, places: BombPlaces,
   self: BotPlayer, players: readonly BotPlayer[], leg: number,
 ): DefuseGoal {
+  const site = assignedBombSite(places, self.id);
   if (self.team === bomb.attackers) {
     if (bomb.kind === 'home') return { role: 'fetch', point: places.home };
     if (bomb.kind === 'dropped') return { role: 'fetch', point: bomb };
     if ((bomb.kind === 'carried' || bomb.kind === 'planting') && bomb.actor === self.id) {
-      return { role: 'plant', point: places.site, holdRadiusUnits: places.siteRadius - PLANT_HOLD_MARGIN_UNITS };
+      return { role: 'plant', point: site, holdRadiusUnits: site.radius - PLANT_HOLD_MARGIN_UNITS };
     }
   } else if (bomb.kind === 'planted') {
     // Continue an interaction already in progress. Otherwise all clients elect from the same snapshot rows.
@@ -43,7 +44,7 @@ export function pickDefuseGoal(
   }
   // A ring around a carrier on the move shifts every tick, so escorts trail the carrier instead and patrol only a bug that stays put.
   if (self.team === bomb.attackers && bomb.kind === 'carried') return { role: 'escort', point: bomb, settle: ESCORT_TRAIL_UNITS };
-  const center = bomb.kind === 'planted' || (self.team === bomb.attackers && bomb.kind === 'planting') ? bomb : places.site;
+  const center = bomb.kind === 'planted' || (self.team === bomb.attackers && bomb.kind === 'planting') ? bomb : site;
   return { role: 'patrol', point: patrolPoint(center, self.id, leg), roam: true };
 }
 
@@ -62,8 +63,9 @@ export function defuseGoal(
   const objective = pickDefuseGoal(bomb, places, self, players, leg);
   const duel = objective.role === 'plant' || objective.role === 'defuse';
   // Defenders intercept visible intruders near the site before returning to the perimeter.
+  const site = assignedBombSite(places, self.id);
   const intercepting = enemy && !closeEnemy && self.team !== bomb.attackers && bomb.kind !== 'planted'
-    && Math.hypot(enemy.x - places.site.x, enemy.z - places.site.z) < DEFENDER_PURSUIT_UNITS;
+    && Math.hypot(enemy.x - site.x, enemy.z - site.z) < DEFENDER_PURSUIT_UNITS;
   return {
     ...objective,
     use: canHoldUse(self, objective, closeEnemy),

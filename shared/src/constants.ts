@@ -2,7 +2,7 @@
  * World units follow the GoldSrc convention (1 unit ~ 1 inch) so movement
  * numbers read like a CS 1.6 server config.
  */
-export const PROTOCOL_VERSION = 42;
+export const PROTOCOL_VERSION = 43;
 
 export const TICK_RATE = 60;
 export const TICK_DT = 1 / TICK_RATE;
@@ -190,6 +190,7 @@ export const BOMB_DROPPED_MS = (BOMB_DROPPED_TICKS * 1000) / TICK_RATE;
 export const PLANT_MS = PLANT_TICKS * TICK_MS;
 export const DEFUSE_MS = DEFUSE_TICKS * TICK_MS;
 export const FUSE_MS = (FUSE_TICKS * 1000) / TICK_RATE;
+export const BOMB_SITE_MIN_SEPARATION_UNITS = 600;
 export const BOMB_SITE_RADIUS_UNITS = 160;
 export const BOMB_SITE_HEIGHT_UNITS = 24;
 export const PLANT_HOLD_MARGIN_UNITS = 12;

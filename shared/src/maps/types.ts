@@ -1,5 +1,5 @@
 import type { SaleBrand } from './sale.ts';
-import type { BombPoint } from '../defuse.ts';
+import type { BombPoint, BombSite } from '../defuse.ts';
 import type { Lift } from '../lift.ts';
 import type { SupplyPoint } from '../supply.ts';
 import type { Vec3 } from '../math.ts';
@@ -184,9 +184,8 @@ export interface MapDef {
   defuseBases?: readonly [BombPoint, BombPoint];
   /** CTF backpack bases by team, authored at their walking surface; flagBases stays the ground spot for the rest. */
   ctfBases?: readonly [BombPoint, BombPoint];
-  defuseSite?: BombPoint;
-  /** Horizontal plant radius in world units. Defaults to the standard site radius. */
-  defuseSiteRadius?: number;
+  /** Plant discs indexed by defending team. */
+  defuseSites?: readonly [readonly BombSite[], readonly BombSite[]];
   flagBases: readonly [{ x: number; z: number }, { x: number; z: number }];
   dropHeight: number;
   airdropPoints: { x: number; z: number }[];

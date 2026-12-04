@@ -197,7 +197,7 @@ export function buildForja({ volcano: withVolcano = false, neon: neonTint = FORJ
     restaurants: [],
     floors: [],
     lifts: [],
-    weather: true,
+    weather: 'forge',
     supplies: b.supplies,
     interiors: [],
     boxes: b.boxes,

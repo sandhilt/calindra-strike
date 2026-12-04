@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { WEATHER_FOG_DENSE_FAR_UNITS, WEATHER_FOG_FAR_FLOOR_UNITS, WEATHER_IDS, WEATHERS, denseFogShare, getMaps, weatherCycleOf, weatherMix, type DayPhase, type MapTheme } from '@calindra-strike/shared';
+import { WEATHER_FOG_DENSE_FAR_UNITS, WEATHER_FOG_FAR_FLOOR_UNITS, WEATHER_POOLS, WEATHERS, denseFogShare, getMaps, weatherCycleOf, weatherMix, type DayPhase, type MapTheme } from '@calindra-strike/shared';
 import { gradeForWeather } from '../src/game/render/weather-look.ts';
 import { DAY_EXPOSURE, buildLooks, copyLook, createLook, dimForSolarEclipse, lookAt } from '../src/game/render/day-look.ts';
 
@@ -88,9 +88,10 @@ test('a total solar eclipse dims the day but stays as readable as the night', ()
 
 test('night stays readable under the darkest weather too', () => {
   const reach = (hemi: number, exposure: number) => hemi * exposure;
-  for (const map of getMaps().filter((m) => m.weather)) {
+  for (const map of getMaps()) {
+    if (!map.weather) continue;
     const { day, afternoon, night } = buildLooks(map.theme);
-    for (const id of WEATHER_IDS) {
+    for (const id of WEATHER_POOLS[map.weather]) {
       for (const look of [day, afternoon, night]) {
         const out = createLook();
         copyLook(out, look);

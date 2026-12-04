@@ -38,8 +38,8 @@ import { ColleaguesView } from '../game/render/colleagues.ts';
 import { LunchTargetView } from '../game/render/lunch-target.ts';
 import { paintLaptopOverlay } from '../game/laptop/overlay.ts';
 import { SCENARIOS } from '../game/laptop/scenarios.ts';
-import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix } from '@calindra-strike/shared';
-import { CLIMATE_CHOICES, SKY_CHOICES, climateFunction, eclipseFormed, skyStateOf, skyViewAngles, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
+import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
+import { SKY_CHOICES, climateChoicesOf, climateFunction, climateOnMap, eclipseFormed, skyStateOf, skyViewAngles, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
 import { DAY_EXPOSURE, buildLooks, createLook, dimForSolarEclipse, mixLooks, type DayLook } from '../game/render/day-look.ts';
 import { advanceCloudDrift, createCloudDrift } from '../game/render/cloud-drift.ts';
 import { gradeForWeather } from '../game/render/weather-look.ts';
@@ -115,8 +115,8 @@ export function createScenarioExplorer(
   let collision = new CollisionWorld(map);
   let quality = initialQuality;
   let world = buildWorld(map, scene, QUALITY[quality]);
-  let climate: ClimateChoice = start.climate ?? 'auto';
-  let climateAt: ClimateAt = climateFunction(climate);
+  let climate: ClimateChoice = climateOnMap(start.climate ?? 'auto', map.weather);
+  let climateAt: ClimateAt = climateFunction(climate, map.weather);
   const climateCycle: WeatherCycle = createWeatherCycle();
   const levels: WeatherMix = createWeatherMix();
   const strike: Lightning = createLightning();
@@ -691,7 +691,7 @@ export function createScenarioExplorer(
   function selectClimate(next: ClimateChoice) {
     audio().resume();
     climate = next;
-    climateAt = climateFunction(next);
+    climateAt = climateFunction(next, map.weather);
   }
 
   /**
@@ -708,7 +708,7 @@ export function createScenarioExplorer(
     if (map.weather) {
       climateAt(now, climateCycle);
       weatherMix(climateCycle, levels);
-      const struck = lightningAt(now, strike, strikeProbe, climateAt);
+      const struck = lightningAt(now, strike, climateAt, strikeProbe);
       const flash = holdFlash ? levels.lightning : struck ? flashLevel(strike.sinceMs) * levels.lightning : 0;
       // A strike counts as heard only once the audio runs, so the first click's frame does not swallow it.
       if (struck && levels.lightning > 0 && strike.strike !== heardStrike && sfx?.ctx.state === 'running') {
@@ -734,6 +734,8 @@ export function createScenarioExplorer(
   function selectMap(next: MapDef) {
     if (next === map) return;
     shotFx.clear();
+    // Thunder queued by the old map's storm must not rumble over the next map's sky.
+    sfx?.silenceWeather();
     disposeWorld();
     map = next;
     effects?.clear();
@@ -749,6 +751,8 @@ export function createScenarioExplorer(
     setPreview(preview);
     restartLoops();
     resetStats();
+    climate = climateOnMap(climate, map.weather);
+    climateAt = climateFunction(climate, map.weather);
     syncClimateRow();
   }
 
@@ -825,15 +829,19 @@ export function createScenarioExplorer(
     showGun = v;
     resetStats();
   }, nothing);
-  const climateRow = choiceRow<ClimateChoice>('clima', CLIMATE_CHOICES, () => climate, selectClimate, nothing, CLIMATE_HINT);
-  const climateHint = climateRow.querySelector('.hint');
-  /** Locks the **clima** row on a map without weather, so nobody picks a climate that cannot show; the choice is kept for the next weather map. */
-  function syncClimateRow() {
-    const open = Boolean(map.weather);
-    for (const button of climateRow.querySelectorAll('button')) button.disabled = !open;
-    if (climateHint) climateHint.textContent = open ? CLIMATE_HINT : NO_CLIMATE_HINT;
+  /** The **clima** row of a pool, locked on a map without weather, so nobody picks a climate that cannot show. */
+  function climateRowOf(pool: WeatherPoolId | undefined): HTMLElement {
+    const row = choiceRow<ClimateChoice>('clima', climateChoicesOf(pool), () => climate, selectClimate, nothing, pool ? CLIMATE_HINT : NO_CLIMATE_HINT);
+    for (const button of row.querySelectorAll('button')) button.disabled = !pool;
+    return row;
   }
-  syncClimateRow();
+  let climateRow = climateRowOf(map.weather);
+  /** Rebuilds the **clima** row for the map now: the climates of its pool only. */
+  function syncClimateRow() {
+    const next = climateRowOf(map.weather);
+    climateRow.replaceWith(next);
+    climateRow = next;
+  }
   const controls = group(
     'cenário',
     choiceRow('mapa', maps.map((v) => ({ v, label: v.name })), () => map, selectMap, nothing),

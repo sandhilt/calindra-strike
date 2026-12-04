@@ -11,15 +11,17 @@ import {
   WEATHER_TRANSITION_MS,
   WEATHER_IDS,
   WEATHERS,
-  WEATHER_SCHEDULE,
+  WEATHER_POOLS,
   WEATHER_PERIOD_SLOTS,
   createLightning,
   createWeatherCycle,
   createWeatherMix,
   lightningAt,
+  scheduledClimateOf,
   thunderDelaySeconds,
   weatherAt,
   weatherCycleOf,
+  weatherSchedule,
   WEATHER_FOG_DENSE_FULL,
   WEATHER_FOG_DENSE_START,
   denseFogShare,
@@ -28,10 +30,14 @@ import {
   weatherFogRange,
   weatherMix,
   type WeatherId,
+  type WeatherPoolId,
 } from '../src/index.ts';
 
-const SLOTS_PER_PERIOD = WEATHER_SCHEDULE.length;
-const idAt = (slot: number): WeatherId => weatherAt(slot * WEATHER_SLOT_MS + 1).id;
+// Widened: the office pool's literal type leaves out the climates it does not hold, so tests index it as plain ids.
+const POOL_IDS: Readonly<Record<WeatherPoolId, readonly WeatherId[]>> = WEATHER_POOLS;
+const POOLS = Object.keys(POOL_IDS) as WeatherPoolId[];
+const SLOTS_PER_PERIOD = WEATHER_PERIOD_SLOTS;
+const idAt = (slot: number, pool: WeatherPoolId): WeatherId => weatherAt(slot * WEATHER_SLOT_MS + 1, pool).id;
 
 test('every climate has a label, levels between 0 and 1 and a positive weight', () => {
   for (const id of WEATHER_IDS) {
@@ -45,57 +51,113 @@ test('every climate has a label, levels between 0 and 1 and a positive weight', 
   assert.equal(new Set(WEATHER_IDS.map((id) => WEATHERS[id].label)).size, WEATHER_IDS.length);
 });
 
-test('the schedule is deterministic: the same clock gives the same climate on every client', () => {
-  const sample = [0, 1, WEATHER_SLOT_MS * 7 + 123, WEATHER_SLOT_MS * 1000, -WEATHER_SLOT_MS * 3];
-  for (const ms of sample) assert.deepEqual(weatherAt(ms), weatherAt(ms));
-  assert.equal(weatherAt(WEATHER_SLOT_MS * SLOTS_PER_PERIOD * 5).id, WEATHER_SCHEDULE[0]);
+test('the Forja pool holds every climate, the office pool keeps the open-sky office climates', () => {
+  assert.deepEqual(POOL_IDS.forge, WEATHER_IDS);
+  assert.deepEqual(POOL_IDS.office, WEATHER_IDS.filter((id) => id !== 'embers' && id !== 'sandstorm'));
+  const office: readonly string[] = POOL_IDS.office;
+  assert.ok(!office.includes('embers'), 'an office has no forge embers');
+  assert.ok(!office.includes('sandstorm'), 'an office has no sandstorm');
+  assert.equal(new Set(office).size, office.length);
 });
 
-test('a fresh server begins calm', () => {
-  assert.equal(weatherAt(0).id, 'clear');
-  assert.equal(weatherAt(WEATHER_SLOT_MS - 1).id, 'clear');
-});
-
-test('a climate never repeats back to back, across the period joint too', () => {
-  for (let slot = 0; slot < SLOTS_PER_PERIOD; slot++) {
-    assert.notEqual(WEATHER_SCHEDULE[slot], WEATHER_SCHEDULE[(slot + 1) % SLOTS_PER_PERIOD], `slot ${slot}`);
-    assert.equal(idAt(slot + SLOTS_PER_PERIOD), WEATHER_SCHEDULE[slot]);
+test('every pool starts on clear, names only known climates and fits its period', () => {
+  for (const pool of POOLS) {
+    assert.ok(POOL_IDS[pool].includes('clear'), pool);
+    assert.ok(POOL_IDS[pool].length <= SLOTS_PER_PERIOD, pool);
+    for (const id of POOL_IDS[pool]) assert.ok(WEATHER_IDS.includes(id), `${pool} ${id}`);
   }
 });
 
-test('every climate turns up at least once a period', () => {
-  for (const id of WEATHER_IDS) assert.ok(WEATHER_SCHEDULE.includes(id), id);
-  assert.equal(WEATHER_SCHEDULE.length, WEATHER_PERIOD_SLOTS);
+test('the schedule is deterministic: the same clock gives the same climate on every client', () => {
+  const sample = [0, 1, WEATHER_SLOT_MS * 7 + 123, WEATHER_SLOT_MS * 1000, -WEATHER_SLOT_MS * 3];
+  for (const pool of POOLS) {
+    for (const ms of sample) assert.deepEqual(weatherAt(ms, pool), weatherAt(ms, pool));
+    assert.equal(weatherAt(WEATHER_SLOT_MS * SLOTS_PER_PERIOD * 5, pool).id, weatherSchedule(pool)[0]);
+  }
+});
+
+test('a fresh server begins calm, whatever the pool', () => {
+  for (const pool of POOLS) {
+    assert.equal(weatherAt(0, pool).id, 'clear');
+    assert.equal(weatherAt(WEATHER_SLOT_MS - 1, pool).id, 'clear');
+  }
+});
+
+test('the two pools run different schedules on the same clock', () => {
+  assert.notDeepEqual(weatherSchedule('forge'), weatherSchedule('office'));
+});
+
+test('the function the explorer and the lightning read is the pool schedule', () => {
+  for (const pool of POOLS) {
+    for (const ms of [0, WEATHER_SLOT_MS * 9 + 77, WEATHER_SLOT_MS * 40]) {
+      assert.deepEqual(scheduledClimateOf(pool)(ms, createWeatherCycle()), weatherAt(ms, pool));
+    }
+  }
+});
+
+test('a climate never repeats back to back, across the period joint too', () => {
+  for (const pool of POOLS) {
+    const schedule = weatherSchedule(pool);
+    for (let slot = 0; slot < SLOTS_PER_PERIOD; slot++) {
+      assert.notEqual(schedule[slot], schedule[(slot + 1) % SLOTS_PER_PERIOD], `${pool} slot ${slot}`);
+      assert.equal(idAt(slot + SLOTS_PER_PERIOD, pool), schedule[slot]);
+    }
+  }
+});
+
+test('every climate of a pool turns up at least once a period, and no other', () => {
+  for (const pool of POOLS) {
+    const schedule = weatherSchedule(pool);
+    assert.equal(schedule.length, WEATHER_PERIOD_SLOTS, pool);
+    for (const id of POOL_IDS[pool]) assert.ok(schedule.includes(id), `${pool} ${id}`);
+    for (const id of schedule) assert.ok(POOL_IDS[pool].includes(id), `${pool} ${id} is outside its pool`);
+  }
+});
+
+test('the office never shows embers or a sandstorm, at any time of its clock', () => {
+  for (let slot = 0; slot < SLOTS_PER_PERIOD * 3; slot++) {
+    const id = idAt(slot, 'office');
+    assert.notEqual(id, 'embers');
+    assert.notEqual(id, 'sandstorm');
+  }
 });
 
 test('one period is varied: most climates appear and no one dominates', () => {
-  const counts = new Map<WeatherId, number>();
-  for (const id of WEATHER_SCHEDULE) counts.set(id, (counts.get(id) ?? 0) + 1);
-  assert.ok(counts.size >= 6, `${counts.size} climates in a period`);
-  assert.ok(Math.max(...counts.values()) <= SLOTS_PER_PERIOD / 3, 'no climate fills a third of the period');
+  for (const pool of POOLS) {
+    const counts = new Map<WeatherId, number>();
+    for (const id of weatherSchedule(pool)) counts.set(id, (counts.get(id) ?? 0) + 1);
+    assert.ok(counts.size >= 6, `${pool}: ${counts.size} climates in a period`);
+    assert.ok(Math.max(...counts.values()) <= SLOTS_PER_PERIOD / 3, `${pool}: no climate fills a third of the period`);
+  }
 });
 
 test('the blend stays between 0 and 1 and only starts in the last transition of a slot', () => {
   const transitionStart = WEATHER_SLOT_MS - WEATHER_TRANSITION_MS;
-  for (let ms = 0; ms < WEATHER_SLOT_MS * 3; ms += 997) {
-    const { blend } = weatherAt(ms);
-    assert.ok(blend >= 0 && blend <= 1, `blend ${blend} at ${ms}`);
-    if (ms % WEATHER_SLOT_MS < transitionStart) assert.equal(blend, 0, `blend early at ${ms}`);
+  for (const pool of POOLS) {
+    for (let ms = 0; ms < WEATHER_SLOT_MS * 3; ms += 997) {
+      const { blend } = weatherAt(ms, pool);
+      assert.ok(blend >= 0 && blend <= 1, `blend ${blend} at ${ms}`);
+      if (ms % WEATHER_SLOT_MS < transitionStart) assert.equal(blend, 0, `blend early at ${ms}`);
+    }
+    assert.ok(weatherAt(WEATHER_SLOT_MS - 1, pool).blend < 1);
   }
-  assert.ok(weatherAt(WEATHER_SLOT_MS - 1).blend < 1);
 });
 
 test('the blend hands over to the next climate, which is the next slot', () => {
-  const at = weatherAt(WEATHER_SLOT_MS - 1);
-  assert.equal(at.next, idAt(1));
-  assert.equal(weatherAt(WEATHER_SLOT_MS).id, idAt(1));
+  for (const pool of POOLS) {
+    const at = weatherAt(WEATHER_SLOT_MS - 1, pool);
+    assert.equal(at.next, idAt(1, pool));
+    assert.equal(weatherAt(WEATHER_SLOT_MS, pool).id, idAt(1, pool));
+  }
 });
 
 test('the blended levels are continuous across a slot edge', () => {
-  const before = weatherMix(weatherAt(WEATHER_SLOT_MS - 1));
-  const after = weatherMix(weatherAt(WEATHER_SLOT_MS));
-  for (const key of ['rain', 'snow', 'wind', 'fog', 'gloom', 'embers', 'dust', 'lightning'] as const) {
-    assert.ok(Math.abs(before[key] - after[key]) < 0.01, `${key} jumps ${before[key]} to ${after[key]}`);
+  for (const pool of POOLS) {
+    const before = weatherMix(weatherAt(WEATHER_SLOT_MS - 1, pool));
+    const after = weatherMix(weatherAt(WEATHER_SLOT_MS, pool));
+    for (const key of ['rain', 'snow', 'wind', 'fog', 'gloom', 'embers', 'dust', 'lightning'] as const) {
+      assert.ok(Math.abs(before[key] - after[key]) < 0.01, `${pool} ${key} jumps ${before[key]} to ${after[key]}`);
+    }
   }
 });
 
@@ -109,7 +171,7 @@ test('the mix of a settled climate is its own levels, and a blend moves between 
   const into = createWeatherMix();
   assert.equal(weatherMix(weatherCycleOf('clear'), into), into);
   const cycle = createWeatherCycle();
-  assert.equal(weatherAt(5, cycle), cycle);
+  assert.equal(weatherAt(5, 'forge', cycle), cycle);
 });
 
 test('light fog pulls the far plane in and never below the floor', () => {
@@ -148,7 +210,7 @@ test('the newer climates: sandstorm and blizzard close the air, dry thunder stri
 test('a gale can blow dry or with rain', () => {
   assert.equal(WEATHERS.gale.rain, 0);
   assert.ok(WEATHERS.squall.rain > 0 && WEATHERS.squall.wind === WEATHERS.gale.wind);
-  assert.ok(WEATHER_SCHEDULE.includes('gale') && WEATHER_SCHEDULE.includes('squall'), 'both turn up in the period');
+  assert.ok(weatherSchedule('forge').includes('gale') && weatherSchedule('forge').includes('squall'), 'both turn up in the period');
 });
 
 test('the cloud cover blends with the other levels', () => {
@@ -157,34 +219,39 @@ test('the cloud cover blends with the other levels', () => {
   assert.equal(weatherMix(weatherCycleOf('clear')).cloud, WEATHERS.clear.cloud);
 });
 
-test('lightning is deterministic and only comes in a climate with lightning', () => {
-  const a = createLightning();
-  const b = createLightning();
-  let strikes = 0;
-  for (let ms = 0; ms < WEATHER_SLOT_MS * SLOTS_PER_PERIOD; ms += 1_500) {
-    const found = lightningAt(ms, a);
-    assert.equal(lightningAt(ms, b), found);
-    if (!found) continue;
-    strikes++;
-    assert.deepEqual(a, b);
-    assert.ok(a.sinceMs >= 0 && a.sinceMs < WEATHER_STRIKE_WINDOW_MS * 8, 'a strike is recent');
-    assert.ok(a.distanceUnits >= WEATHER_STRIKE_MIN_UNITS && a.distanceUnits <= WEATHER_STRIKE_MAX_UNITS);
-    assert.ok(Math.abs(a.azimuth) <= Math.PI);
-    assert.equal(WEATHERS[weatherAt(ms - a.sinceMs).id].lightning, true, `strike at ${ms - a.sinceMs}`);
+test('lightning is deterministic and only comes in a climate with lightning, in each pool', () => {
+  for (const pool of POOLS) {
+    const climate = scheduledClimateOf(pool);
+    const a = createLightning();
+    const b = createLightning();
+    let strikes = 0;
+    for (let ms = 0; ms < WEATHER_SLOT_MS * SLOTS_PER_PERIOD; ms += 1_500) {
+      const found = lightningAt(ms, a, climate);
+      assert.equal(lightningAt(ms, b, climate), found);
+      if (!found) continue;
+      strikes++;
+      assert.deepEqual(a, b);
+      assert.ok(a.sinceMs >= 0 && a.sinceMs < WEATHER_STRIKE_WINDOW_MS * 8, 'a strike is recent');
+      assert.ok(a.distanceUnits >= WEATHER_STRIKE_MIN_UNITS && a.distanceUnits <= WEATHER_STRIKE_MAX_UNITS);
+      assert.ok(Math.abs(a.azimuth) <= Math.PI);
+      assert.equal(WEATHERS[weatherAt(ms - a.sinceMs, pool).id].lightning, true, `${pool} strike at ${ms - a.sinceMs}`);
+    }
+    assert.ok(strikes > 0, `${pool} has a stormy period with strikes`);
   }
-  assert.ok(strikes > 0, 'the schedule has a stormy period with strikes');
 });
 
 test('no strike is reported in a calm period', () => {
   const into = createLightning();
-  for (let ms = 0; ms < WEATHER_SLOT_MS; ms += 500) assert.equal(lightningAt(ms, into), false, `at ${ms}`);
+  const climate = scheduledClimateOf('forge');
+  for (let ms = 0; ms < WEATHER_SLOT_MS; ms += 500) assert.equal(lightningAt(ms, into, climate), false, `at ${ms}`);
 });
 
 test('each strike has its own number, so it sounds once', () => {
   const into = createLightning();
+  const climate = scheduledClimateOf('forge');
   const seen = new Set<number>();
   for (let ms = 0; ms < WEATHER_SLOT_MS * SLOTS_PER_PERIOD; ms += 1_000) {
-    if (lightningAt(ms, into)) seen.add(into.strike);
+    if (lightningAt(ms, into, climate)) seen.add(into.strike);
   }
   assert.ok(seen.size > 1);
 });
@@ -198,11 +265,12 @@ test('thunder arrives after the strike by its distance, and an old one is not pl
   assert.equal(thunderDelaySeconds(700, 60_000), null, 'a strike long past is not played when a player joins');
   assert.equal(thunderDelaySeconds(2100, 4_000), 0, 'thunder already due plays at once');
 });
+
 test('bots see as far as the fog lets a player: no limit without weather, short in the dense climates', () => {
   const theme = { fogNear: 1800, fogFar: 7800 };
-  const slotOf = (id: WeatherId) => WEATHER_SCHEDULE.indexOf(id) * WEATHER_SLOT_MS + 1;
+  const slotOf = (id: WeatherId) => weatherSchedule('forge').indexOf(id) * WEATHER_SLOT_MS + 1;
   assert.equal(weatherSightUnits({ theme } as Parameters<typeof weatherSightUnits>[0], slotOf('fog')), Infinity);
-  const forja = { weather: true as const, theme } as Parameters<typeof weatherSightUnits>[0];
+  const forja = { weather: 'forge' as const, theme } as Parameters<typeof weatherSightUnits>[0];
   const denseSight = WEATHER_FOG_DENSE_NEAR_UNITS + (WEATHER_FOG_DENSE_FAR_UNITS - WEATHER_FOG_DENSE_NEAR_UNITS) * WEATHER_BOT_SIGHT_FOG_SHARE;
   for (const id of ['fog', 'blizzard', 'sandstorm'] as const) {
     const sight = weatherSightUnits(forja, slotOf(id));
@@ -212,6 +280,13 @@ test('bots see as far as the fog lets a player: no limit without weather, short 
   assert.ok(weatherSightUnits(forja, slotOf('fog')) < weatherSightUnits(forja, slotOf('sandstorm')));
   assert.ok(weatherSightUnits(forja, slotOf('sandstorm')) < weatherSightUnits(forja, slotOf('blizzard')));
   assert.ok(weatherSightUnits(forja, slotOf('clear')) > 2000, 'a clear day leaves the bot its own sight');
+});
+
+test('the bot sight follows the office clock, which has its own fog slot', () => {
+  const office = { weather: 'office' as const, theme: { fogNear: 1800, fogFar: 7800 } } as Parameters<typeof weatherSightUnits>[0];
+  const foggy = weatherSchedule('office').indexOf('fog') * WEATHER_SLOT_MS + 1;
+  assert.ok(foggy > 0, 'the office schedule has a fog slot');
+  assert.ok(weatherSightUnits(office, foggy) < 1500);
 });
 
 test('the dense share is 0 below the dense start, 1 from the full one, and rises between', () => {

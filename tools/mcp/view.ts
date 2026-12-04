@@ -253,7 +253,7 @@ function timeOfDay(serverMs: number): { phase: string; next: string; blend: numb
  */
 export function weatherState(map: MapDef, serverMs: number): object | null {
   if (!map.weather) return null;
-  const cycle = weatherAt(serverMs);
+  const cycle = weatherAt(serverMs, map.weather);
   const { fog } = weatherMix(cycle);
   return {
     id: cycle.id,

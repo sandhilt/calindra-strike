@@ -171,8 +171,8 @@ export function buildEscritorio(): MapDef {
     restaurants: [],
     floors: [],
     lifts: [],
-    // The open space is open to the sky, so it has the Forja's climates on the same clock.
-    weather: true,
+    // The open space is open to the sky: the same clock as the Forja, but an office's pool of climates (no forge embers).
+    weather: 'office',
     supplies: b.supplies,
     interiors: [],
     boxes: b.boxes,

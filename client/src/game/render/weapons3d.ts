@@ -21,6 +21,8 @@ const mats = {
   lens: new THREE.MeshPhysicalMaterial({ color: '#1d3a46', emissive: '#a5fa00', emissiveIntensity: 0.12, roughness: 0.02, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0, transparent: true, opacity: 0.7 }),
   // The rune reticle of the ring sights: unlit, so it stays bright in shade.
   reticle: new THREE.MeshBasicMaterial({ color: '#a5fa00' }),
+  // Red dot optic: the dot is unlit so it stays bright in shade.
+  dot: new THREE.MeshBasicMaterial({ color: '#ff2a1a' }),
   hull: new THREE.MeshStandardMaterial({ color: '#b3261e', roughness: 0.55 }),
   brass: new THREE.MeshStandardMaterial({ color: '#c9a227', roughness: 0.3, metalness: 0.7 }),
   // Gold and walnut are reserved for the Carrapeta Dourada skin.
@@ -42,6 +44,9 @@ const mats = {
 
 /** The rune reticle of a ring sight. It stands clear of the ring on purpose, so the connectivity test skips it. */
 export const RETICLE_MATERIAL: THREE.Material = mats.reticle;
+
+/** The lit dot of a red dot optic. It sits inside its window on purpose, clear of the frame, so the connectivity test skips it. */
+export const RED_DOT_MATERIAL: THREE.Material = mats.dot;
 
 /** The material of each part finish a gun model names in its render spec. */
 const FINISH: Record<Finish, THREE.Material> = {
@@ -154,7 +159,30 @@ const RETICLE_BEHIND_UNITS = 0.3;
  * thin lens filling it and the rune as its reticle, lit, at the rear of the ring. The rune's origin is the ring's centre, and that is
  * the gun's `sightTop`, which `ads-view.ts` lifts to the eye line.
  */
-function ringSight(g: THREE.Group, { rail, z, scale: s, rune }: ReflexMount): void {
+/**
+ * A reflex optic standing on the gun: an open frame, the tinted glass at its front and the lit red dot at the rear, so the eye
+ * sees the dot clear of the tint. `mount.scale` 1 is the R7's. The dot is `REFLEX_RISE_UNITS` x scale over the rail, which
+ * is the `sightTop` that `ads-view.ts` lifts to the eye line.
+ */
+function redDotSight(g: THREE.Group, { rail, z, scale: s }: ReflexMount): void {
+  const dotY = rail + REFLEX_RISE_UNITS * s;
+  bx(g, 1.4 * s, 0.5 * s, 4.4 * s, mats.gun, 0, rail + 0.25 * s, z);
+  bx(g, 2.4 * s, 0.5 * s, 3.6 * s, mats.gun2, 0, rail + 0.75 * s, z);
+  for (const x of [-1.1, 1.1]) bx(g, 0.4 * s, 2.4 * s, 3.6 * s, mats.gun2, x * s, dotY, z);
+  bx(g, 2.4 * s, 0.5 * s, 3.6 * s, mats.gun2, 0, dotY + 1.45 * s, z);
+  bx(g, 1.8 * s, 2.4 * s, 0.12 * s, mats.lens, 0, dotY, z - 1.4 * s);
+  // The lit dot keeps a readable size on the small sights.
+  const dotSize = Math.max(DOT_MIN_UNITS, 0.5 * s);
+  bx(g, dotSize, dotSize, 0.1, mats.dot, 0, dotY, z + 1.2 * s);
+}
+
+/** The sight a reflex mount names: a rune ring sight when it has a rune, else the red dot optic. */
+function reflexSight(g: THREE.Group, mount: ReflexMount): void {
+  if (mount.rune) ringSight(g, mount, mount.rune);
+  else redDotSight(g, mount);
+}
+
+function ringSight(g: THREE.Group, { rail, z, scale: s }: ReflexMount, rune: RuneId): void {
   const centreY = rail + REFLEX_RISE_UNITS * s;
   // The ring stands on the collar and the collar on the wedge, so the parts overlap and the sight is one piece.
   bx(g, 2.2 * s, 0.9 * s, 3.2 * s, mats.gun, 0, rail + 0.45 * s, z);
@@ -757,12 +785,12 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
     const [width, height, length] = magazine.shape;
     bx(smgMag, width, 0.3, length * 0.65, mats.lime, 0, height / 2, 0);
     modelBox(g, magazine.sight, mats.gun);
-    if (rig.dot) ringSight(g, rig.dot);
+    if (rig.dot) reflexSight(g, rig.dot);
     rig.magDown.set(0, 1, 0);
     rig.supportBoltGrip = new THREE.Vector3(-1.9, 2.6, -2);
   } else {
     bx(g, 3.1, 0.5, 10, mats.lime, 0, 3.85, -3);
-    if (rig.dot) ringSight(g, rig.dot);
+    if (rig.dot) reflexSight(g, rig.dot);
     rig.magDown = magDownFor(magazine.shape[5]);
   }
   const smgHandle = part(g, 0, 0, 0);
@@ -780,7 +808,7 @@ function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily
   modelBox(pump, geometry.handguard, mats.limeDim);
   bx(pump, 2.9, 0.5, 7.2, mats.lime, 0, 1.75, -17);
   stock(g, geometry.stock);
-  if (rig.dot) ringSight(g, rig.dot);
+  if (rig.dot) reflexSight(g, rig.dot);
   bx(g, 2.2, 5, 2.6, mats[geometry.furniture], 0, -2.4, 3.5, -0.4);
   const shell = part(g, -0.5, -2.3, -5);
   cyl(shell, 0.95, 3.4, mats.hull, 0, 0, 0);
@@ -939,7 +967,7 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
   const [stockWidth, , stockLength, stockY, stockZ] = geometry.stock.shape;
   if (geometry.stock.kind === 'fixed') bx(g, stockWidth + 0.1, 0.6, stockLength - 2, mats.lime, 0, stockY + 1.5, stockZ);
   const { optic } = geometry;
-  if (rig.dot) ringSight(g, rig.dot);
+  if (rig.dot) reflexSight(g, rig.dot);
   else if (optic === 'iron') post(g, geometry.handguard, 0, guardZ, 0.5, 0.5, rig.sightTop, mats.gun);
   else if (optic !== 'none') {
     if (optic.kind === 'scope') scope(g, optic.shape, geometry.receiver);

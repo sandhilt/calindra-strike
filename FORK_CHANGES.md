@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-04
+- The R7 has its red dot optic back (frame, tinted glass and the lit red dot, `redDotSight` in `weapons3d.ts`), by the players' choice; the Skadi, Heimdall and Tyr keep their rune ring sights. A `reflex` mount with no rune is the red dot. Look only.
 - The Forja neblina has a faint hush: a third channel of the weather bed, band-limited white noise (250 to 3200 Hz) at a very low gain, as loud as the fog is dense (`weatherBedLevels` in `client/src/game/weather-bed.ts`, `WEATHER_HUSH_*` in `audio.ts`), so the sandstorm and nevasca carry part of it. Sound only, every tier.
 - The Forja weather sound stops when the match goes to the podium. The rain and wind bed was only updated by the HUD, which the podium skips, so the last round's sandstorm or storm kept playing over the results and on into the next match until the HUD ran again; queued thunder could also sound on the podium. The bed now updates before the podium branch (`weatherBedLevels`) and `Sfx.silenceWeather` drops queued thunder when the podium starts or a map loads.
 - Bots lose a player in the fog sooner: their sight is half of the fog range (`WEATHER_BOT_SIGHT_FOG_SHARE` 0.7 to 0.5), about 345 units in the neblina, 485 in the sandstorm and 950 in the nevasca, since the sandstorm's dust and sand-coloured sky hid players' targets before the bots lost theirs.

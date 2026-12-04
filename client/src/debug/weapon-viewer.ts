@@ -19,8 +19,9 @@ import { stepRap } from '../game/render/jam-anim.ts';
 import { DEFAULT_VIEWER_WEAPON, autoFireShots, previewAim, previewMovementSpeed, reloadTotal, scrubTo, startReload, stepReload, type ReloadScrub, opensScenario, scenarioStartOf, type ViewerRequest } from './weapon-debug.ts';
 import { createPerfHud } from './perf-hud.ts';
 import { createScenarioExplorer } from './scenario-explorer.ts';
+import { createModelInspector } from './model-inspector.ts';
 
-type DebugView = 'weapon' | 'scenario';
+type DebugView = 'weapon' | 'scenario' | 'model';
 
 const DEFAULT_FOV = 58;
 const BACKGROUND = 0x8a7a5e;
@@ -264,20 +265,22 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     if (checkbox) checkbox.checked = perf.visible;
   }, { signal: listeners.signal });
 
-  let mode: DebugView = opensScenario(request) ? 'scenario' : 'weapon';
+  let mode: DebugView = opensScenario(request) ? 'scenario' : request?.inspect ? 'model' : 'weapon';
   let scenario: ReturnType<typeof createScenarioExplorer> | undefined;
+  let inspector: ReturnType<typeof createModelInspector> | undefined;
   // `weather=` on the URL opens the explorer on the Forja in that climate, and `mode=` on a game mode's objective, so a harness can look at them.
   const scenarioStart = scenarioStartOf(request);
   const weaponControls = h('div', {}, [
     weaponHost, reloadHost, jamHost, placementHost, copied, readout, group('controles da partida', controlsList(settings.bindings)),
   ]);
   const scenarioHost = h('div', { hidden: true });
+  const modelHost = h('div', { hidden: true });
   const fullscreen = h('button', { class: 'btn', type: 'button', onclick: () => void toggleFullscreen(stage) });
   const panel = h('aside', { class: 'menu glass dbg-panel' }, [
     h('header', { class: 'menu-head' }, [h('h2', { text: 'debug' }), exit]),
     h('div', { class: 'menu-body' }, [h('div', { class: 'menu-col' }, [
-      choiceRow<DebugView>('modo', [{ v: 'weapon', label: 'arma' }, { v: 'scenario', label: 'cenário' }], () => mode, setMode, nothing),
-      fullscreen, fpsRow, weaponControls, scenarioHost,
+      choiceRow<DebugView>('modo', [{ v: 'weapon', label: 'arma' }, { v: 'model', label: 'modelo 3D' }, { v: 'scenario', label: 'cenário' }], () => mode, setMode, nothing),
+      fullscreen, fpsRow, weaponControls, modelHost, scenarioHost,
     ])]),
   ]);
   const scopeHost = h('div', { class: 'scope' }, [h('div', { class: 'scope-glass' })]);
@@ -294,25 +297,45 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     stage.append(...scenario.overlays);
   }
 
+  function enterModel() {
+    shotFx.clear();
+    scopeHost.className = 'scope';
+    inspector = createModelInspector(renderer, environment.texture, { weapon, skin, view: request?.view ?? undefined }, () => (panel.hidden ? 0 : panel.getBoundingClientRect().right));
+    modelHost.replaceChildren(inspector.controls);
+  }
+
   function setMode(next: DebugView) {
     if (next === mode) return;
     mode = next;
     weaponControls.hidden = mode !== 'weapon';
     scenarioHost.hidden = mode !== 'scenario';
+    modelHost.hidden = mode !== 'model';
     perf.reset();
+    scenario?.dispose();
+    scenario = undefined;
+    scenarioHost.replaceChildren();
+    inspector?.dispose();
+    inspector = undefined;
+    modelHost.replaceChildren();
     if (mode === 'scenario') {
       enterScenario();
       return;
     }
-    scenario?.dispose();
-    scenario = undefined;
-    scenarioHost.replaceChildren();
+    if (mode === 'model') {
+      enterModel();
+      return;
+    }
+    renderer.setClearColor(BACKGROUND);
     resize();
   }
 
   function resize() {
     if (scenario) {
       scenario.resize();
+      return;
+    }
+    if (inspector) {
+      inspector.resize();
       return;
     }
     renderer.setPixelRatio(renderPixelRatio(QUALITY[quality], window.devicePixelRatio));
@@ -348,15 +371,20 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     weaponControls.hidden = true;
     scenarioHost.hidden = false;
     enterScenario();
+  } else if (mode === 'model') {
+    weaponControls.hidden = true;
+    modelHost.hidden = false;
+    enterModel();
   }
   const tick = (now: number) => {
     const frameMs = last === undefined ? 0 : now - last;
     const dt = Math.min(MAX_FRAME_S, frameMs / 1000);
     last = now;
     frame = requestAnimationFrame(tick);
-    if (scenario) {
-      scenario.update(now, dt);
-      perf.render(scenario.draw, now, frameMs);
+    const other = scenario ?? inspector;
+    if (other) {
+      other.update(now, dt);
+      perf.render(other.draw, now, frameMs);
       if (reportReady) {
         document.title = 'viewer:ready';
         reportReady = false;
@@ -418,6 +446,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     cancelAnimationFrame(frame);
     listeners.abort();
     scenario?.dispose();
+    inspector?.dispose();
     perf.dispose();
     window.removeEventListener('resize', resize);
     view.dispose();

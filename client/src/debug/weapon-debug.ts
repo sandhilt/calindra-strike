@@ -4,6 +4,7 @@ import type { WeaponSkin } from '../game/render/weapons3d.ts';
 import { WEATHER_IDS, type WeatherId } from '@calindra-strike/shared';
 import { GAME_MODES, type GameMode } from '@calindra-strike/shared';
 import { type EclipseChoice, type ExplorerStart } from './climate.ts';
+import type { InspectView } from './model-inspect.ts';
 import { LAPTOP_STAGE_CHOICES, type LaptopStage } from './scenario-mode.ts';
 import { parseCarrying, parseSpectate, type Carrying, type SpectateChoice } from './scenario-spectate.ts';
 
@@ -35,6 +36,9 @@ export interface ViewerRequest {
   walk: boolean;
   /** With a mode, the map to open it on (`map=shopping`, an id). */
   map: string | null;
+  /** Opens the **modelo 3D** inspector on the weapon (`inspect=1`), from one of its fixed views (`view=left`). */
+  inspect: boolean;
+  view: InspectView | null;
 }
 
 /** Where the scenario explorer opens for a viewer request: the Forja and its climate, or a game mode's objective, when the URL names one. */
@@ -110,8 +114,17 @@ export function viewerRequest(search: string): ViewerRequest | null {
     carry: parseCarrying(params.get('carry')),
     walk: params.get('walk') === '1',
     map: params.get('map'),
+    inspect: params.get('inspect') === '1',
+    view: parseInspectView(params.get('view')),
   };
 }
+
+/** A fixed view of the model inspector by its key (`left`, `top`, ...), or null. */
+export function parseInspectView(value: string | null): InspectView | null {
+  return INSPECT_VIEW_KEYS.find((key) => key === value) ?? null;
+}
+
+const INSPECT_VIEW_KEYS: readonly InspectView[] = ['perspective', 'left', 'right', 'top', 'bottom', 'front', 'back'];
 
 /** The reload of the weapon on show: ticks since it began (-1 when none), and how it plays. */
 export interface ReloadScrub {

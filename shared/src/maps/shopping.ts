@@ -2,7 +2,7 @@ import { RECYCLE_BIN_DEPTH_UNITS, saleEasel, saleRibbon, trayStation, TRAY_COUNT
 import { brandMat, STORE_BRANDS, type FoodBrand, type ShopBrand } from './brands.ts';
 import { MapBuilder } from './builder.ts';
 import { coverShopping } from './shopping-cover.ts';
-import { shoppingOffices } from './shopping-offices.ts';
+import { MEETING_ROOM_CENTRE, MEETING_ROOM_SITE_RADIUS_UNITS, shoppingOffices } from './shopping-offices.ts';
 import { Room } from './room.ts';
 import { buildKitchen, counterTint, KITCHEN_DEPTH, KITCHEN_FLOOR, KITCHEN_HEIGHT, KITCHEN_WIDTH } from './shopping-kitchens.ts';
 import { CANOPY_BOTTOM, DECK, DECK3, DROP_HEIGHT, FACADE_Z, FOOD_CEILING, GALLERY_Z, RAIL, ROOF, ROOF_CLIP_MARGIN, SLAB, WALL, X, Z } from './shopping-levels.ts';
@@ -11,7 +11,6 @@ import { dressStore, storeAccent, TILL_HEIGHT } from './shopping-stores.ts';
 import { LIFT_GAP_HALF, topFloor, type MiranteShops } from './shopping-top.ts';
 import type { EscalatorTravel, MapDef } from './types.ts';
 import { mirroredBombSites, type BombPoint, type BombSite } from '../defuse.ts';
-import { BOMB_SITE_RADIUS_UNITS } from '../constants.ts';
 
 /** The food court's lamp bar over each kitchen's tray counter: its halo hangs on the bar, under the slab (units). */
 const FOOD_LAMP_COLOR = '#ffd9a0';
@@ -28,12 +27,13 @@ const ESCALATORS = [
 ] satisfies readonly { x1: number; x2: number; travel: EscalatorTravel; name: string }[];
 const ESCALATOR_FOOT_Z = -352;
 // The two Mirante spots, mirrored: the debug laptop homes and the CTF backpacks sit here.
-// The two debug defusion discs of the team that defends the north-west half, on open ground floor: A beside that team's
-// ground base, B out in the north atrium under the food court deck. The other team's pair is the 180 degree mirror. Both
+// The two debug defusion discs of the team that defends the north-west half, one in each "Sala de reuniões" (a bug is
+// planted in an office): A in the south-west room, the nearer one to that team's ground base, B in the north-east room.
+// The other team's pair is the 180 degree mirror, so both teams contest the same two rooms with the labels swapped. Both
 // variants share them: the Christmas dress adds no solid, and the frozen fountain is not in either disc.
 const SHOPPING_SITES: readonly BombSite[] = [
-  { x: -952, y: 0, z: -560, radius: BOMB_SITE_RADIUS_UNITS, label: 'A' },
-  { x: -232, y: 0, z: -1004, radius: BOMB_SITE_RADIUS_UNITS, label: 'B' },
+  { x: -MEETING_ROOM_CENTRE.x, y: MEETING_ROOM_CENTRE.y, z: -MEETING_ROOM_CENTRE.z, radius: MEETING_ROOM_SITE_RADIUS_UNITS, label: 'A' },
+  { ...MEETING_ROOM_CENTRE, radius: MEETING_ROOM_SITE_RADIUS_UNITS, label: 'B' },
 ];
 const MIRANTE_BASES: readonly [BombPoint, BombPoint] = [{ x: -1090, y: DECK3, z: -1020 }, { x: 1090, y: DECK3, z: 1020 }];
 const PILLAR_XS = [-760, -200, 200, 760];

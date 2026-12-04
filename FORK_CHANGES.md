@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-04
+- The Shopping Valhalla and Natal plant sites move into the offices: A and B are now one disc in each "Sala de reuniões" (the room's centre line, radius 48, `MEETING_ROOM_SITE_RADIUS_UNITS` in `shared/src/maps/shopping-offices.ts`), because a bug is planted in an office, not in the open atrium. A is the room nearer the defenders' ground base; the other team has the same two rooms with the letters swapped. The disc is wholly inside the room, so nobody plants through a wall or from the atrium. Protocol version 46.
 - The weather sound is softer: the rain, wind and fog beds are about 40% lower and the thunder is 60% of its old level, so the climate stays a mood under the game.
 - Ceiling fans are heard now: the `fan` ambient voice moved from a 110 Hz band, below what small speakers play, to a 700 Hz whir with a slightly deeper blade-rate pulse, still the quietest of the beds.
 - The Eu Entrego backpack shows its laptop, phone and earbud case again, leaning out of the open lid (they had been lost in the detailed rebuild). They are boxes in the merged details mesh, so no extra draw call.

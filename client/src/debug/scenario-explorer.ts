@@ -73,6 +73,7 @@ const OBJECTIVE_VIEW_DISTANCE_UNITS = 90;
 interface ModeScene {
   /** Where the objective stands, so the camera can go and look at it. */
   spot(): { x: number; y: number; z: number };
+  overview?(): FlyPose;
   update(now: number, seconds: number, dt: number): void;
   /** The view jumped (reset position): an objective placed from the view moves with it. */
   reset?(): void;
@@ -301,16 +302,24 @@ export function createScenarioExplorer(
   function buildDefuseScene(): ModeScene {
     const places = bombPlaces(map, defuseBases(map, floorUnder), 0);
     // The fountain disc is centred on a solid column, so show the laptop beside it.
-    const plantSpot = map.defuseSite ? { ...places.site, z: places.site.z + places.siteRadius - PLAYER_RADIUS } : places.site;
+    const [site, otherSite] = places.sites;
+    const plantSpot = places.sites.length === 1 ? { ...site, z: site.z + site.radius - PLAYER_RADIUS } : site;
     const renderer3d = new BombRenderer(QUALITY[quality].laptopScreenRefreshMs);
     scene.add(renderer3d.group);
     const planter = (spot: BombPoint): CarrierPose => ({ ...spot, yaw: 0, firstPerson: false });
     let overlayAt = 0;
     return {
       spot: () => (laptopStage === 'home' ? places.home : plantSpot),
+      overview: otherSite && (() => ({
+        x: (site.x + otherSite.x) / 2,
+        y: site.y + Math.hypot(site.x - otherSite.x, site.z - otherSite.z) + 2 * Math.max(site.radius, otherSite.radius),
+        z: (site.z + otherSite.z) / 2,
+        yaw: 0,
+        pitch: -Math.PI / 2,
+      })),
       update(now, seconds) {
         const spot = laptopStage === 'home' ? places.home : plantSpot;
-        renderer3d.update(bombViewFor(laptopStage, spot, laptopStory, now), now, seconds, camera.position, () => planter(spot), laptopStage === 'home' ? undefined : places);
+        renderer3d.update(bombViewFor(laptopStage, spot, laptopStory, now), now, seconds, camera.position, () => planter(spot), places);
         const screen = overlayFor(laptopStage, laptopStory, now);
         laptopOverlay.classList.toggle('hidden', screen === null);
         // Repainted at the tier's laptop refresh rate, as the 3D screen is, so a weak tier does not redraw it every frame.
@@ -403,7 +412,9 @@ export function createScenarioExplorer(
     activeScene?.dispose();
     activeScene = next === 'none' ? undefined : MODE_SCENES[next]?.();
     modeNote.textContent = next === 'none' ? '' : MODE_SCENE_HINT[next] + (MODE_SCENES[next] && !activeScene ? ': este mapa não tem o que mostrar' : '');
-    goToObjective();
+    const overview = mode === 'fly' ? activeScene?.overview?.() : undefined;
+    if (overview) pose = overview;
+    else goToObjective();
   }
 
   /** Drops the walker where the camera stands, so switching modes keeps the place. */

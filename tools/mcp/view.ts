@@ -25,7 +25,7 @@ import {
   weatherMix,
   WEATHERS,
   heardIntensity,
-  BOMB_SITE_HEIGHT_UNITS,
+  BOMB_SITE_HEIGHT_UNITS, BOMB_SITE_LABELS,
   bombPlaces as resolveBombPlaces,
   defuseBases,
   type BombPoint,
@@ -501,12 +501,12 @@ export function flagStates(v: WorldView): FlagState[] {
 }
 
 export function bombState(v: WorldView): BombState | undefined {
-  const [state, actor, x, y, z, explodeAt, defuseDoneAt, variant, , plantDoneAt] = v.bomb;
+  const [state, actor, x, y, z, explodeAt, defuseDoneAt, variant, , plantDoneAt, , , siteIndex = 0] = v.bomb;
   if (!v.bomb.length || v.match.mode !== 'defuse') return undefined;
   if (state === 1) return { kind: 'carried', carrier: actor };
   if (state === 2) return { kind: 'planting', carrier: actor, doneAtTick: plantDoneAt / TICK_MS };
   if (state === 3) return { kind: 'dropped', x, y, z, returnAtTick: explodeAt / TICK_MS };
-  if (state === 4) return { kind: 'planted', x, y, z, explodeAtTick: explodeAt / TICK_MS,
+  if (state === 4) return { kind: 'planted', siteLabel: BOMB_SITE_LABELS[siteIndex] ?? 'A', x, y, z, explodeAtTick: explodeAt / TICK_MS,
     variant, defuse: actor < 0 ? null : { by: actor, doneAtTick: defuseDoneAt / TICK_MS } };
   return { kind: 'home' };
 }
@@ -660,7 +660,9 @@ function describeBomb(v: WorldView, world?: CollisionWorld): object | null {
     defuserId: defuser ? actor : null, defuserName: defuser ? name(actor) : null,
     pos: [x, y, z], ...relative(v.self)({ x, z }),
     home: places ? describeBase(places.home) : null,
-    site: places ? { ...describeBase(places.site), radiusUnits: places.siteRadius, heightToleranceUnits: BOMB_SITE_HEIGHT_UNITS } : null,
+    sites: places?.sites.map(site => ({ ...site, ...describeBase(site) })) ?? [],
+    siteLabel: bomb.kind === 'planted' ? bomb.siteLabel : null,
+    heightToleranceUnits: BOMB_SITE_HEIGHT_UNITS,
     attackersTeam: attackers, role: team === attackers ? 'attacker' : team === 1 - attackers ? 'defender' : 'spectator',
     blackFriday, fuseSeconds: Math.round(fuseMs(blackFriday) / 1000),
     stand: prop && dimensions ? {

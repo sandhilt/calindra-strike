@@ -1,6 +1,6 @@
 import {
   carrapetaEnemies, isEliminationMode, isTeamMode, type CarrapetaState,
-  PLANT_HOLD_MARGIN_UNITS, inSiteReach,
+  PLANT_HOLD_MARGIN_UNITS, assignedBombSite, inSiteReach,
   BTN,
   DEFUSE_RADIUS_UNITS,
   type BombPlaces,
@@ -130,16 +130,17 @@ export interface BombGoal extends FlagBase {
 export function pickBombGoal(self: BotAgent, env: BotEnv): BombGoal | null {
   if (env.mode !== 'defuse' || !env.bomb || !env.bombPlaces || (self.team !== 0 && self.team !== 1)) return null;
   const { bomb, bombPlaces: places } = env;
+  const site = assignedBombSite(places, self.id);
   if (self.team !== places.attackers) {
     if (bomb.kind === 'planted') return { x: bomb.x, y: bomb.y, z: bomb.z, holdRadiusUnits: DEFUSE_HOLD_RADIUS_UNITS };
-    return { ...guardPatrolPoint(places.site, self, env.tick), holdRadiusUnits: null };
+    return { ...guardPatrolPoint(site, self, env.tick), holdRadiusUnits: null };
   }
   if (bomb.kind === 'home') return { ...places.home, holdRadiusUnits: null };
   if (bomb.kind === 'dropped') return { x: bomb.x, y: bomb.y, z: bomb.z, holdRadiusUnits: null };
   if (bomb.kind === 'planted') return { ...guardPatrolPoint(bomb, self, env.tick), holdRadiusUnits: null };
-  if (bomb.carrier === self.id) return { ...places.site, holdRadiusUnits: places.siteRadius - PLANT_HOLD_MARGIN_UNITS };
+  if (bomb.carrier === self.id) return { ...site, holdRadiusUnits: site.radius - PLANT_HOLD_MARGIN_UNITS };
   const carrier = [...env.players].find(p => p.id === bomb.carrier);
-  const anchor = carrier?.state ?? places.site;
+  const anchor = carrier?.state ?? site;
   if (bomb.kind === 'planting') return { ...guardPatrolPoint(anchor, self, env.tick), holdRadiusUnits: null };
   return { x: anchor.x, y: anchor.y, z: anchor.z, holdRadiusUnits: null, settleRadiusUnits: ESCORT_TRAIL_UNITS };
 }

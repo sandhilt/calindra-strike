@@ -148,7 +148,7 @@ function run(map: string, mode: string, bots: number, seconds: number, seed: num
   game.join('Observer', 0, WEAPON.RIFLE, () => {});
   const terrain = new CollisionWorld(game.map);
   const bombBases = mode === 'defuse' ? defuseBases(game.map, (x, z) => Math.max(0, terrain.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS))) : undefined;
-  const objectiveSpots = bombBases && [...bombBases, bombPlaces(game.map, bombBases, 0).site];
+  const objectiveSpots = bombBases && [...bombBases, ...bombPlaces(game.map, bombBases, 0).sites, ...bombPlaces(game.map, bombBases, 1).sites];
   // Backpacks have walking heights, so guarding needs the base's floor as well as the radius (a bot idle on the ground under the Mirante is not guarding).
   const ctfSpots = mode === 'ctf' ? ctfBases(game.map, (x, z) => Math.max(0, terrain.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS))) : undefined;
   const tally = newTally();

@@ -259,14 +259,14 @@ export function buildShopping({ displayCar = true, frozenFountain = false } = {}
     half++;
   });
 
+  const fountainSite = [{ x: 0, y: frozenFountain ? FOUNTAIN.poolTop : 0, z: 0, radius: FOUNTAIN.basinHalf, label: 'A' }] as const;
   return {
     id: 'shopping',
     name: 'Shopping Valhalla',
     subtitle: 'escada rolante, chafariz e praça de alimentação',
     bounds: { minX: -X, maxX: X, minZ: -Z, maxZ: Z },
     dropArea: { minX: -X + DROP_END_MARGIN, maxX: X - DROP_END_MARGIN, minZ: -600, maxZ: 600 },
-    defuseSite: { x: 0, y: frozenFountain ? FOUNTAIN.poolTop : 0, z: 0 },
-    defuseSiteRadius: FOUNTAIN.basinHalf,
+    defuseSites: [fountainSite, fountainSite],
     defuseBases: MIRANTE_BASES,
     ctfBases: MIRANTE_BASES,
     flagBases: [{ x: -1000, z: -480 }, { x: 1000, z: 480 }],

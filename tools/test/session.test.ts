@@ -922,14 +922,15 @@ async function defusion(map = welcome.match.map) {
 
 test('bomb perception exposes roles, names, progress, positions and all named events', async () => {
   const { session, socket, snap } = await defusion();
-  snap([4, 2, 110, 0, 0, 10200, 5200, 1, 0, 0, 1]);
+  snap([4, 2, 110, 0, 0, 10200, 5200, 1, 0, 0, 1, 0, 1]);
   const state = JSON.parse(JSON.stringify(session.getState()));
   assert.partialDeepStrictEqual(state.bomb, {
-    state: 'planted', defuserName: 'enemy', role: 'attacker',
+    state: 'planted', siteLabel: 'B', defuserName: 'enemy', role: 'attacker',
     attackersTeam: 0, blackFriday: true, fuseSeconds: 15, secondsToExplosion: 10, distance: 110, bearingDeg: 90,
     stand: { kind: 'desk', solid: true, size: [BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_DESK_SIZE_UNITS] },
   });
-  assert.ok(state.bomb.site.pos.length === 3);
+  assert.deepEqual(state.bomb.sites.map((site: { label: string }) => site.label), ['A', 'B']);
+  assert.partialDeepStrictEqual(state.bomb.sites[1], { x: -480, y: 0, z: 540, radius: 160, distance: 722 });
   assert.ok(state.bomb.defuseProgress >= 0);
   for (const what of ['take', 'drop', 'plant', 'defuse', 'defused', 'exploded', 'return'])
     socket.message({ t: 'ev', e: [{ k: 'bomb', what, team: 0, by: 2 }] });
@@ -952,7 +953,8 @@ test('Shopping bomb perception swaps the Mirante home and keeps the ground-floor
       bomb: {
         pos: [home.x, home.y, home.z],
         home: { pos: [home.x, home.y, home.z], floor: 'Mirante' },
-        site: { pos: [0, 0, 0], floor: 'térreo', radiusUnits: 136, heightToleranceUnits: 24 },
+        sites: [{ label: 'A', x: 0, y: 0, z: 0, floor: 'térreo', radius: 136 }],
+        heightToleranceUnits: 24,
       },
     });
   }

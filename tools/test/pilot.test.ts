@@ -112,7 +112,8 @@ test('hunt plants as carrier and defuses as defender using the server brain', ()
   for (const defending of [false, true]) {
     const { world, nav, view, s, pilot } = fixture();
     view.match.mode = 'defuse';
-    const site = getMap(0).flagBases[1];
+    const site = getMap(0).defuseSites?.[1][1];
+    assert.ok(site);
     s.x = site.x;
     s.z = site.z;
     s.y = world.groundBelow(site.x, getMap(0).dropHeight, site.z, 16);
@@ -132,8 +133,8 @@ test('hunt plants at the fountain on the ground floor', () => {
   const map = getMap(2);
   const world = new CollisionWorld(map);
   const nav = new NavGrid(world, map);
-  assert.ok(map.defuseSite);
-  const site = map.defuseSite;
+  const site = map.defuseSites?.[0][0];
+  assert.ok(site);
   for (const y of [192, site.y]) {
     const { view, s, pilot } = fixture();
     Object.assign(view.match, { mode: 'defuse', map: 2 });

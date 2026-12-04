@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOMB_SITE_HEIGHT_UNITS, BOMB_SITE_RADIUS_UNITS, inSiteReach, stepBomb, bombPlaces, defuseBases, practiceRound, bombSpawnScore, otherVariant, blackFridayDue, blackFridayMarked, startBlackFriday, bombStandBox, standExit, inBombReach, dropBomb, applyCmd, createPlayerState, CollisionWorld, getMaps, BTN, type BombActor, type BombPlaces, type BombState, NO_JAMS } from '../src/index.ts';
+import { BOMB_SITE_HEIGHT_UNITS, BOMB_SITE_RADIUS_UNITS, inSiteReach, stepBomb, siteAt, bombPlaces, defuseBases, practiceRound, bombSpawnScore, otherVariant, blackFridayDue, blackFridayMarked, startBlackFriday, bombStandBox, standExit, inBombReach, dropBomb, applyCmd, createPlayerState, CollisionWorld, getMaps, BTN, type BombActor, type BombPlaces, type BombState, NO_JAMS } from '../src/index.ts';
 import { BLACK_FRIDAY_FUSE_TICKS, BOMB_SPAWN_KEEPOUT_UNITS, BLACK_FRIDAY_GUARANTEE_ROUND, BOMB_CRATE_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_DESK_SIZE_UNITS, BOMB_DROPPED_TICKS, CTF_PICKUP_RADIUS_UNITS, DEFUSE_RADIUS_UNITS, DEFUSE_TICKS, FUSE_TICKS, PLANT_TICKS, PLAYER_RADIUS, STAND_HEIGHT } from '../src/constants.ts';
 
 it('uses authored defuse heights and resolves both flag bases on maps without them', () => {
@@ -12,17 +12,18 @@ it('uses authored defuse heights and resolves both flag bases on maps without th
   ]);
 });
 
-const places: BombPlaces = { home: { x: 0, y: 0, z: -1000 }, site: { x: 0, y: 0, z: 1000 }, siteRadius: BOMB_SITE_RADIUS_UNITS, attackers: 0 };
+const site = { x: 0, y: 0, z: 1000 };
+const places: BombPlaces = { home: { x: 0, y: 0, z: -1000 }, sites: [{ ...site, radius: BOMB_SITE_RADIUS_UNITS, label: 'A' }], attackers: 0 };
 const actor = (team: number, at: { x: number; y: number; z: number }, extra: Partial<BombActor> = {}): BombActor =>
   ({ id: team === 0 ? 7 : 9, team, alive: true, dropping: false, using: false, ...at, ...extra });
 const home: BombState = { kind: 'home' };
 const planted = (extra: Partial<Extract<BombState, { kind: 'planted' }>> = {}): BombState =>
-  ({ kind: 'planted', ...places.site, explodeAtTick: 1000, variant: 3, defuse: null, ...extra });
+  ({ kind: 'planted', siteLabel: 'A', ...site, explodeAtTick: 1000, variant: 3, defuse: null, ...extra });
 
 it('only living attackers take the home or dropped bomb', () => {
   assert.deepEqual(stepBomb(home, places, [actor(0, places.home)], 1, { variant: 0, blackFriday: false }).bomb, { kind: 'carried', carrier: 7 });
   assert.deepEqual(stepBomb(home, places, [actor(0, places.home)], 1, { variant: 0, blackFriday: false }).events, [{ k: 'bomb', what: 'take', team: 0, by: 7 }]);
-  for (const blocked of [actor(1, places.home), actor(0, places.home, { alive: false }), actor(0, places.home, { dropping: true }), actor(0, places.site)]) {
+  for (const blocked of [actor(1, places.home), actor(0, places.home, { alive: false }), actor(0, places.home, { dropping: true }), actor(0, site)]) {
     assert.deepEqual(stepBomb(home, places, [blocked], 1, { variant: 0, blackFriday: false }).bomb, home);
   }
   const dropped: BombState = { kind: 'dropped', x: 5, y: 0, z: 6, returnAtTick: 99 };
@@ -32,20 +33,20 @@ it('only living attackers take the home or dropped bomb', () => {
 
 it('carriers plant by holding use inside the site and the plant completes after the plant time', () => {
   const carried: BombState = { kind: 'carried', carrier: 7 };
-  assert.deepEqual(stepBomb(carried, places, [actor(0, places.site)], 1, { variant: 0, blackFriday: false }).bomb, carried);
+  assert.deepEqual(stepBomb(carried, places, [actor(0, site)], 1, { variant: 0, blackFriday: false }).bomb, carried);
   assert.deepEqual(stepBomb(carried, places, [actor(0, places.home, { using: true })], 1, { variant: 0, blackFriday: false }).bomb, carried);
-  const start = stepBomb(carried, places, [actor(0, places.site, { using: true })], 10, { variant: 0, blackFriday: false });
+  const start = stepBomb(carried, places, [actor(0, site, { using: true })], 10, { variant: 0, blackFriday: false });
   assert.deepEqual(start.bomb, { kind: 'planting', carrier: 7, doneAtTick: 10 + PLANT_TICKS });
-  const holding = [actor(0, places.site, { using: true })];
+  const holding = [actor(0, site, { using: true })];
   assert.equal(stepBomb(start.bomb, places, holding, 9 + PLANT_TICKS, { variant: 4, blackFriday: false }).bomb.kind, 'planting');
   const done = stepBomb(start.bomb, places, holding, 10 + PLANT_TICKS, { variant: 4, blackFriday: false });
-  assert.deepEqual(done.bomb, { kind: 'planted', ...places.site, explodeAtTick: 10 + PLANT_TICKS + FUSE_TICKS, variant: 4, defuse: null });
-  assert.deepEqual(done.events, [{ k: 'bomb', what: 'plant', team: 0, by: 7 }]);
+  assert.deepEqual(done.bomb, { kind: 'planted', siteLabel: 'A', ...site, explodeAtTick: 10 + PLANT_TICKS + FUSE_TICKS, variant: 4, defuse: null });
+  assert.deepEqual(done.events, [{ k: 'bomb', what: 'plant', team: 0, by: 7, siteLabel: 'A' }]);
 });
 
 it('releasing use or leaving the site returns a planting carrier to carried', () => {
   const planting: BombState = { kind: 'planting', carrier: 7, doneAtTick: 100 };
-  for (const state of [actor(0, places.site), actor(0, places.home, { using: true })]) {
+  for (const state of [actor(0, site), actor(0, places.home, { using: true })]) {
     assert.deepEqual(stepBomb(planting, places, [state], 50, { variant: 0, blackFriday: false }).bomb, { kind: 'carried', carrier: 7 });
   }
 });
@@ -75,9 +76,9 @@ it('the fuse explodes for the attackers exactly at the deadline', () => {
 });
 
 it('one defender holding use near the bomb defuses it after the defuse time; attackers cannot', () => {
-  const near = { ...places.site, x: 40 };
+  const near = { ...site, x: 40 };
   assert.deepEqual(stepBomb(planted(), places, [actor(0, near, { using: true })], 1, { variant: 0, blackFriday: false }).bomb, planted());
-  assert.deepEqual(stepBomb(planted(), places, [actor(1, { ...places.site, x: 200 }, { using: true })], 1, { variant: 0, blackFriday: false }).bomb, planted());
+  assert.deepEqual(stepBomb(planted(), places, [actor(1, { ...site, x: 200 }, { using: true })], 1, { variant: 0, blackFriday: false }).bomb, planted());
   const start = stepBomb(planted(), places, [actor(1, near, { using: true })], 20, { variant: 0, blackFriday: false });
   assert.deepEqual(start.bomb, planted({ defuse: { by: 9, doneAtTick: 20 + DEFUSE_TICKS } }));
   assert.deepEqual(start.events, [{ k: 'bomb', what: 'defuse', team: 1, by: 9 }]);
@@ -92,9 +93,9 @@ it('one defender holding use near the bomb defuses it after the defuse time; att
 });
 
 it('release, death or leaving cancel the defuse and progress starts over', () => {
-  const near = { ...places.site, x: 40 };
+  const near = { ...site, x: 40 };
   const defusing = planted({ defuse: { by: 9, doneAtTick: 100 } });
-  for (const state of [actor(1, near), actor(1, near, { using: true, alive: false }), actor(1, { ...places.site, x: 300 }, { using: true })]) {
+  for (const state of [actor(1, near), actor(1, near, { using: true, alive: false }), actor(1, { ...site, x: 300 }, { using: true })]) {
     assert.deepEqual(stepBomb(defusing, places, [state], 50, { variant: 0, blackFriday: false }).bomb, planted());
   }
   const restart = stepBomb(defusing, places, [actor(1, near, { using: true })], 99, { variant: 0, blackFriday: false });
@@ -104,7 +105,7 @@ it('release, death or leaving cancel the defuse and progress starts over', () =>
 });
 
 it('a defuse that cannot finish before the fuse loses to the explosion', () => {
-  const near = { ...places.site, x: 40 };
+  const near = { ...site, x: 40 };
   const late = planted({ explodeAtTick: 30, defuse: { by: 9, doneAtTick: 20 + DEFUSE_TICKS } });
   assert.equal(stepBomb(late, places, [actor(1, near, { using: true })], 30, { variant: 0, blackFriday: false }).outcome, 'exploded');
 });
@@ -112,7 +113,7 @@ it('a defuse that cannot finish before the fuse loses to the explosion', () => {
 it('does not mutate its inputs', () => {
   const bomb = planted();
   const frozen = structuredClone(bomb);
-  stepBomb(bomb, places, [actor(1, places.site, { using: true })], 5, { variant: 0, blackFriday: false });
+  stepBomb(bomb, places, [actor(1, site, { using: true })], 5, { variant: 0, blackFriday: false });
   assert.deepEqual(bomb, frozen);
 });
 
@@ -132,7 +133,7 @@ it('the movement sim ignores the use button', () => {
 it('starts the Black Friday fuse when planting completes', () => {
   const tick = PLANT_TICKS + 10;
   const planting = { kind: 'planting', carrier: 7, doneAtTick: tick } as const;
-  const result = stepBomb(planting, places, [actor(0, places.site, { using: true })], tick, { variant: 4, blackFriday: true });
+  const result = stepBomb(planting, places, [actor(0, site, { using: true })], tick, { variant: 4, blackFriday: true });
   assert.deepEqual(result.bomb, planted({ explodeAtTick: tick + BLACK_FRIDAY_FUSE_TICKS, variant: 4 }));
 });
 
@@ -158,7 +159,7 @@ it('a hull touching any side or corner of either stand can interact', () => {
   const round = { variant: 0, blackFriday: false };
   for (const [size, radius, at, bomb, team] of [
     [BOMB_CRATE_SIZE_UNITS, CTF_PICKUP_RADIUS_UNITS, places.home, home, 0],
-    [BOMB_DESK_SIZE_UNITS, DEFUSE_RADIUS_UNITS, places.site, planted(), 1],
+    [BOMB_DESK_SIZE_UNITS, DEFUSE_RADIUS_UNITS, site, planted(), 1],
   ] as const) {
     const contact = size / 2 + PLAYER_RADIUS;
     for (const dx of [-1, 0, 1]) {
@@ -209,12 +210,12 @@ it('the laptop goes to the other team when the attackers miss the plant window, 
     assert.deepEqual(late.events, [{ k: 'bomb', what: 'expired', team: 1, by: -1 }]);
   }
   const planting: BombState = { kind: 'planting', carrier: 7, doneAtTick: 520 };
-  const holding = [actor(0, places.site, { using: true })];
+  const holding = [actor(0, site, { using: true })];
   assert.equal(stepBomb(planting, places, holding, 510, round).outcome, undefined);
   assert.equal(stepBomb(planting, places, holding, 520, round).bomb.kind, 'planted');
-  const cancelled = stepBomb(planting, places, [actor(0, places.site)], 500, round);
+  const cancelled = stepBomb(planting, places, [actor(0, site)], 500, round);
   assert.equal(cancelled.outcome, 'expired', 'letting go of the plant on the deadline tick hands the laptop over at once');
-  assert.equal(stepBomb(planting, places, [actor(0, places.site)], 499, round).bomb.kind, 'carried');
+  assert.equal(stepBomb(planting, places, [actor(0, site)], 499, round).bomb.kind, 'carried');
   assert.equal(stepBomb(planted(), places, [], 600, { ...round, plantByTick: 1 }).outcome, undefined, 'a planted bug has no plant window');
   assert.equal(stepBomb(home, places, [], 99999, { variant: 0, blackFriday: false }).outcome, undefined, 'no limit without a deadline');
 });
@@ -286,7 +287,7 @@ it('in practice either team takes, plants and defuses, and the fuse and floor ti
   const defender = actor(1, places.home);
   const taken = stepBomb(home, places, [defender], 1, round);
   assert.deepEqual(taken.bomb, { kind: 'carried', carrier: 9 });
-  const carrier = actor(1, places.site, { using: true });
+  const carrier = actor(1, site, { using: true });
   const planting = stepBomb(taken.bomb, places, [carrier], 2, round).bomb;
   assert.equal(planting.kind, 'planting');
   const planted = stepBomb(planting, places, [carrier], 2 + PLANT_TICKS, round);
@@ -298,7 +299,7 @@ it('in practice either team takes, plants and defuses, and the fuse and floor ti
   assert.equal(idle.outcome, undefined, 'no explosion');
   assert.ok(idle.bomb.kind === 'planted' && idle.bomb.explodeAtTick > forever, 'the clock on the wire stays full');
 
-  const attacker = actor(0, places.site, { using: true });
+  const attacker = actor(0, site, { using: true });
   const started = stepBomb(idle.bomb, places, [attacker], forever, round).bomb;
   assert.ok(started.kind === 'planted' && started.defuse?.by === 7, 'the planting side may defuse too');
   const done = stepBomb(started, places, [attacker], forever + DEFUSE_TICKS, round);
@@ -311,7 +312,7 @@ it('in practice either team takes, plants and defuses, and the fuse and floor ti
 it('outside practice only defenders defuse and only attackers plant', () => {
   const round = { variant: 0, blackFriday: false };
   assert.deepEqual(stepBomb(home, places, [actor(1, places.home)], 1, round).bomb, home);
-  const attacker = actor(0, places.site, { using: true });
+  const attacker = actor(0, site, { using: true });
   assert.equal(stepBomb(planted(), places, [attacker], 5, round).bomb.kind, 'planted');
   assert.equal((stepBomb(planted(), places, [attacker], 5, round).bomb as Extract<BombState, { kind: 'planted' }>).defuse, null);
 });
@@ -330,19 +331,19 @@ it('a trace reports the material it hit: the map box, or a crate for the bug sta
 
 it('resolves a fixed plant site for either side and falls back to the opposing base', () => {
   const bases = [{ x: -10, y: 384, z: -20 }, { x: 10, y: 384, z: 20 }] as const;
-  const centre = { x: 0, y: 0, z: 0 };
+  const sites = [{ x: 0, y: 0, z: 0, radius: 136, label: 'A' }] as const;
   for (const attackers of [0, 1] as const) {
-    assert.deepEqual(bombPlaces({ defuseSite: centre, defuseSiteRadius: 136 }, bases, attackers), {
-      home: bases[attackers], site: centre, siteRadius: 136, attackers,
+    assert.deepEqual(bombPlaces({ defuseSites: [sites, sites] }, bases, attackers), {
+      home: bases[attackers], sites, attackers,
     });
     assert.deepEqual(bombPlaces({}, bases, attackers), {
-      home: bases[attackers], site: bases[1 - attackers], siteRadius: BOMB_SITE_RADIUS_UNITS, attackers,
+      home: bases[attackers], sites: [{ ...bases[1 - attackers], radius: BOMB_SITE_RADIUS_UNITS, label: 'A' }], attackers,
     });
   }
 });
 
 it('uses independent inclusive horizontal and vertical limits when planting', () => {
-  const { site, siteRadius } = places;
+  const [{ radius: siteRadius }] = places.sites;
   for (const [dx, dy, accepted] of [
     [siteRadius, BOMB_SITE_HEIGHT_UNITS, true],
     [siteRadius + 1, 0, false],
@@ -355,5 +356,24 @@ it('uses independent inclusive horizontal and vertical limits when planting', ()
     const carrier = { ...feet, id: 1, team: 0, alive: true, dropping: false, using: true };
     const result = stepBomb({ kind: 'carried', carrier: 1 }, places, [carrier], 0, { variant: 0, blackFriday: false });
     assert.equal(result.bomb.kind, accepted ? 'planting' : 'carried');
+  }
+});
+
+it('plants in either disc and refuses a plant between them', () => {
+  const a = places.sites[0];
+  const b = { ...a, x: 800, label: 'B' } as const;
+  const twoSites = { ...places, sites: [a, b] };
+  const round = { variant: 0, blackFriday: false };
+  const carried = { kind: 'carried', carrier: 7 } as const;
+  const between = { x: 400, y: a.y, z: a.z };
+  assert.equal(siteAt(twoSites, between), undefined);
+  assert.equal(stepBomb(carried, twoSites, [actor(0, between, { using: true })], 0, round).bomb.kind, 'carried');
+  for (const site of [a, b]) {
+    const actors = [actor(0, site, { using: true })];
+    const start = stepBomb(carried, twoSites, actors, 0, round);
+    assert.equal(start.bomb.kind, 'planting');
+    const finish = stepBomb(start.bomb, twoSites, actors, PLANT_TICKS, round);
+    assert.partialDeepStrictEqual(finish.bomb, { kind: 'planted', siteLabel: site.label });
+    assert.partialDeepStrictEqual(finish.events[0], { what: 'plant', siteLabel: site.label });
   }
 });

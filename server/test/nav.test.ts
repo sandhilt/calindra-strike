@@ -1,4 +1,4 @@
-import { CollisionWorld, getMaps, inSiteReach } from '@calindra-strike/shared';
+import { CollisionWorld, PLAYER_RADIUS, PLANT_HOLD_MARGIN_UNITS, bombPlaces, defuseBases, getMaps, inSiteReach } from '@calindra-strike/shared';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { NavGrid } from '../src/nav.ts';
@@ -110,13 +110,12 @@ describe('NavGrid', () => {
 
   it('connects both ground bases and the fountain to each Mirante laptop home', () => {
     assert.ok(shopping.defuseBases);
-    const site = shopping.defuseSite;
+    const site = shopping.defuseSites?.[0][0];
     assert.ok(site);
     const groundStart = navS.nearest(shopping.flagBases[0].x, 0, shopping.flagBases[0].z);
     assert.ok(groundStart);
     const reachable = navS.reachableFrom(groundStart);
-    assert.ok(shopping.defuseSiteRadius);
-    const siteRadius = shopping.defuseSiteRadius;
+    const siteRadius = site.radius;
     assert.ok(reachable.some(node => inSiteReach(site, siteRadius, node)), 'the plant disc has reachable walking nodes');
     for (const base of shopping.defuseBases) {
       for (const ground of shopping.flagBases) {
@@ -201,3 +200,23 @@ describe('NavGrid', () => {
     assert.equal(p!.every((n) => n.y < 1), true);
   });
 });
+
+for (const map of getMaps().filter(map => !map.id.startsWith('shopping'))) {
+  it('routes from each laptop home to both defending sites on ' + map.id, () => {
+    const world = new CollisionWorld(map);
+    const nav = map === forja ? navF : map === escritorio ? navE : new NavGrid(world, map);
+    const bases = defuseBases(map, (x, z) => world.groundBelow(x, map.dropHeight, z, PLAYER_RADIUS));
+    for (const attackers of [0, 1]) {
+      const { home, sites } = bombPlaces(map, bases, attackers);
+      assert.equal(sites.length, 2);
+      const start = nav.nearest(home.x, home.y, home.z);
+      assert.ok(start);
+      for (const site of sites) {
+        const goal = nav.nearest(site.x, site.y, site.z);
+        assert.ok(goal);
+        assert.ok(inSiteReach(site, site.radius - PLANT_HOLD_MARGIN_UNITS, goal));
+        assert.ok(nav.findPath(start, goal), `team ${attackers} cannot walk to site ${site.label}`);
+      }
+    }
+  });
+}

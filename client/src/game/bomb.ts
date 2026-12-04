@@ -1,4 +1,4 @@
-import { BLACK_FRIDAY_DISCOUNT_PERCENT, BLACK_FRIDAY_FUSE_MS, DEFUSE_MS, DEFUSE_RADIUS_UNITS, PLANT_MS, TEAMS, fuseMs, inBombReach, inSiteReach, type BombAction, type BombPoint, type GameMode } from '@calindra-strike/shared';
+import { BLACK_FRIDAY_DISCOUNT_PERCENT, BLACK_FRIDAY_FUSE_MS, DEFUSE_MS, DEFUSE_RADIUS_UNITS, PLANT_MS, TEAMS, BOMB_SITE_LABELS, fuseMs, inBombReach, siteAt, type BombAction, type BombPlaces, type BombPoint, type BombSiteLabel, type GameMode } from '@calindra-strike/shared';
 import { actionBindingLabel } from './bindings.ts';
 
 const DEFAULT_USE_LABEL = actionBindingLabel({}, 'use');
@@ -8,18 +8,18 @@ export type BombView = { x: number; y: number; z: number; variant: number; attac
   | { state: 'carried'; carrier: number }
   | { state: 'planting'; carrier: number; doneAt: number }
   | { state: 'dropped'; handOverAt: number }
-  | { state: 'planted'; explodeAt: number; defuser: number; defuseDoneAt: number }
+  | { state: 'planted'; siteLabel: BombSiteLabel; explodeAt: number; defuser: number; defuseDoneAt: number }
 );
 
 /** Parses the snapshot's bm row; an empty row means the mode has no bomb. */
 export function bombView(row: readonly number[]): BombView | null {
   if (row.length === 0) return null;
-  const [state, actor, x, y, z, explodeAt, defuseDoneAt, variant, attackers, plantDoneAt, blackFriday, plantByAt = 0] = row;
+  const [state, actor, x, y, z, explodeAt, defuseDoneAt, variant, attackers, plantDoneAt, blackFriday, plantByAt = 0, siteIndex = 0] = row;
   const at = { x, y, z, variant, attackers, blackFriday: blackFriday === 1, plantByAt };
   if (state === 1) return { ...at, state: 'carried', carrier: actor };
   if (state === 2) return { ...at, state: 'planting', carrier: actor, doneAt: plantDoneAt };
   if (state === 3) return { ...at, state: 'dropped', handOverAt: explodeAt };
-  if (state === 4) return { ...at, state: 'planted', explodeAt, defuser: actor, defuseDoneAt };
+  if (state === 4) return { ...at, state: 'planted', siteLabel: BOMB_SITE_LABELS[siteIndex] ?? 'A', explodeAt, defuser: actor, defuseDoneAt };
   return { ...at, state: 'home' };
 }
 
@@ -102,17 +102,17 @@ function phaseStatus(bomb: BombView, now: number, viewerId: number, viewerTeam: 
   const clock = practice ? '' : ` · ${secondsLeft(bomb, now)}s`;
   if (bomb.defuser >= 0) return `${name(bomb.defuser)} desarma o bug${clock}`;
   const hint = practice || (!attacking && !watching) ? ` · segure ${useLabel} perto dele` : '';
-  return `bug plantado${clock}${hint}`;
+  return `bug plantado no site ${bomb.siteLabel}${clock}${hint}`;
 }
 
 export interface CarryNotice { title: string; hint: string }
 
 /** The warning shown to the player who holds the bug, null for everyone else (spectators included). */
-export function carryNotice(bomb: BombView, viewerId: number, useLabel = DEFAULT_USE_LABEL): CarryNotice | null {
+export function carryNotice(bomb: BombView, viewerId: number, useLabel = DEFAULT_USE_LABEL, places?: Pick<BombPlaces, 'sites'>): CarryNotice | null {
   if ((bomb.state !== 'carried' && bomb.state !== 'planting') || bomb.carrier !== viewerId) return null;
   return bomb.state === 'planting'
     ? { title: 'plantando o bug', hint: `não solte o ${useLabel} até terminar` }
-    : { title: 'você está com o bug', hint: `leve até o círculo vermelho e segure ${useLabel}` };
+    : { title: 'você está com o bug', hint: `leve o bug até o site ${places?.sites.map(site => site.label).join(' ou ') ?? 'A'} e segure ${useLabel}` };
 }
 
 /** `event` is a standing tag for a running match event (Batata Quente), with no countdown in it. */
@@ -127,13 +127,13 @@ export function bombRole(bomb: BombView, viewerTeam: number, practice = false): 
   return { side: 'defend', label: 'defesa', goal: planted ? 'desarme o bug' : 'impeça o plantio' };
 }
 
-export function bombMessage(what: BombAction, team: number, name: string): string {
+export function bombMessage(what: BombAction, team: number, name: string, siteLabel?: BombSiteLabel): string {
   const winner = TEAMS[team]?.name ?? '';
   switch (what) {
     case 'take': return `${name} pegou o bug`;
     case 'drop': return `${name} derrubou o bug`;
     case 'return': return 'o bug voltou para a base';
-    case 'plant': return `${name} plantou o bug!`;
+    case 'plant': return `bug plantado no site ${siteLabel ?? 'A'}`;
     case 'defuse': return `${name} começou a desarmar o bug`;
     case 'defused': return `${name} desarmou o bug · ponto dos ${winner}`;
     case 'exploded': return `o bug explodiu · ponto dos ${winner}`;
@@ -154,21 +154,20 @@ export interface UseAttempt {
   myId: number;
   myTeam: number;
   me: BombPoint;
-  site: BombPoint;
-  siteRadius: number;
+  places: Pick<BombPlaces, 'sites'>;
   name: (id: number) => string;
   practice?: boolean;
 }
 
 /** Why pressing E does nothing where the player stands, or null when it plants or defuses. */
-export function useRefusal({ bomb, myId, myTeam, me, site, siteRadius, name, practice = false }: UseAttempt): string | null {
+export function useRefusal({ bomb, myId, myTeam, me, places, name, practice = false }: UseAttempt): string | null {
   if (myTeam !== 0 && myTeam !== 1) return null;
   const planting = practice ? bomb.state !== 'planted' : myTeam === bomb.attackers;
   if (planting) {
     if (bomb.state === 'home' || bomb.state === 'dropped') return 'encoste no bug para pegá-lo';
     if (bomb.state === 'planted') return 'o bug já está plantado · proteja-o';
     if (bomb.carrier !== myId) return `${name(bomb.carrier)} está com o bug`;
-    return inSiteReach(site, siteRadius, me) ? null : 'leve o bug até o site (círculo vermelho)';
+    return siteAt(places, me) ? null : `leve o bug até o site ${places.sites.map(site => site.label).join(' ou ')}`;
   }
   if (bomb.state !== 'planted') return 'só dá para desarmar depois que o bug for plantado';
   if (bomb.defuser >= 0 && bomb.defuser !== myId) return `${name(bomb.defuser)} já está desarmando`;

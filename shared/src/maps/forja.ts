@@ -1,3 +1,5 @@
+import { mirroredBombSites } from '../defuse.ts';
+import { BOMB_SITE_RADIUS_UNITS } from '../constants.ts';
 import { MapBuilder } from './builder.ts';
 import type { MapDef } from './types.ts';
 
@@ -186,6 +188,10 @@ export function buildForja({ volcano: withVolcano = false, neon: neonTint = FORJ
     bounds: { minX: -H, maxX: H, minZ: -H, maxZ: H },
     dropArea: { minX: -1450, maxX: 1450, minZ: -1450, maxZ: 1450 },
     flagBases: [{ x: 0, z: -1400 }, { x: 0, z: 1400 }],
+    defuseSites: mirroredBombSites([
+      { x: -480, y: 0, z: -540, radius: BOMB_SITE_RADIUS_UNITS, label: 'A' },
+      { x: 480, y: 0, z: -540, radius: BOMB_SITE_RADIUS_UNITS, label: 'B' },
+    ]),
     dropHeight: 1150,
     airdropPoints: b.points,
     restaurants: [],

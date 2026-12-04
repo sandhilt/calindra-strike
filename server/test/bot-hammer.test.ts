@@ -88,7 +88,7 @@ test('a bot keeps its gun while holding USE to plant', () => {
   const site = { x: 0, y: 0, z: 0 };
   env.mode = 'defuse';
   env.bomb = { kind: 'carried', carrier: self.id };
-  env.bombPlaces = { home: site, site, siteRadius: BOMB_SITE_RADIUS_UNITS, attackers: self.team };
+  env.bombPlaces = { home: site, sites: [{ ...site, radius: BOMB_SITE_RADIUS_UNITS, label: 'A' }], attackers: self.team };
   brain.think(self, env);
   self.state.health -= 40;
   env.tick++;
@@ -103,7 +103,7 @@ test('a laptop carrier far from the site keeps walking instead of rushing', () =
   const site = { x: 0, y: 0, z: 300 };
   env.mode = 'defuse';
   env.bomb = { kind: 'carried', carrier: self.id };
-  env.bombPlaces = { home: site, site, siteRadius: BOMB_SITE_RADIUS_UNITS, attackers: self.team };
+  env.bombPlaces = { home: site, sites: [{ ...site, radius: BOMB_SITE_RADIUS_UNITS, label: 'A' }], attackers: self.team };
   brain.think(self, env);
   self.state.health -= 40;
   env.tick++;

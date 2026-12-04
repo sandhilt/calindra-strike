@@ -70,7 +70,7 @@ describe('bot stairs and crates', () => {
 
   it('a bot fetching a bomb dropped on the Forja platform climbs to it and stays', () => {
     const { collision, nav } = world(forja);
-    const places: BombPlaces = { home: { x: 900, y: 0, z: 300 }, site: { x: -900, y: 0, z: -300 }, siteRadius: BOMB_SITE_RADIUS_UNITS, attackers: 0 };
+    const places: BombPlaces = { home: { x: 900, y: 0, z: 300 }, sites: [{ x: -900, y: 0, z: -300, radius: BOMB_SITE_RADIUS_UNITS, label: 'A' }], attackers: 0 };
     const self = agent(1, 0, -360, 0, 408);
     const bomb = { kind: 'dropped', x: -72, y: 96, z: 216, returnAtTick: Number.MAX_SAFE_INTEGER } as const;
     const env: BotEnv = { world: collision, nav, random: seeded(5), players: [self], airdrops: [], tick: 0, now: 0, mode: 'defuse', bomb, bombPlaces: places };
@@ -102,7 +102,7 @@ describe('bot escorts', () => {
     const carrier = pick(2);
     const escort = pick(4);
     const bases = map.flagBases.map((b) => ({ ...b, y: 0 }));
-    const places: BombPlaces = { home: bases[0], site: bases[1], siteRadius: BOMB_SITE_RADIUS_UNITS, attackers: 0 };
+    const places: BombPlaces = { home: bases[0], sites: [{ ...bases[1], radius: BOMB_SITE_RADIUS_UNITS, label: 'A' }], attackers: 0 };
     const env: BotEnv = {
       world: collision, nav, random, players: [carrier, escort], airdrops: [], tick: 0, now: 0, mode: 'defuse',
       bomb: { kind: 'carried', carrier: carrier.id }, bombPlaces: places,

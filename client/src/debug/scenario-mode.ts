@@ -57,9 +57,9 @@ export function bombViewFor(stage: LaptopStage, spot: BombPoint, variant: number
   if (stage === 'home') return { ...at, state: 'home' };
   if (stage === 'planting') return { ...at, state: 'planting', carrier: PREVIEW_ACTOR_ID, doneAt: now + left * PLANT_MS };
   const explodeAt = now + left * fuseMs(false);
-  if (stage === 'planted') return { ...at, state: 'planted', explodeAt, defuser: -1, defuseDoneAt: 0 };
+  if (stage === 'planted') return { ...at, state: 'planted', siteLabel: 'A', explodeAt, defuser: -1, defuseDoneAt: 0 };
   const defuseDoneAt = stage === 'fixed' ? now : now + left * DEFUSE_MS;
-  return { ...at, state: 'planted', explodeAt, defuser: PREVIEW_ACTOR_ID, defuseDoneAt };
+  return { ...at, state: 'planted', siteLabel: 'A', explodeAt, defuser: PREVIEW_ACTOR_ID, defuseDoneAt };
 }
 
 /**

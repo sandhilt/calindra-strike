@@ -1420,7 +1420,7 @@ export class ClientGame {
 
   private onBombEvent(e: Extract<GameEvent, { k: 'bomb' }>): void {
     const actor = this.nameOf(e.by);
-    this.hud.info(bombMessage(e.what, e.team, actor.name), e.by < 0 ? TEAMS[e.team].color : actor.color);
+    this.hud.info(bombMessage(e.what, e.team, actor.name, e.siteLabel), e.by < 0 ? TEAMS[e.team].color : actor.color);
     if (e.what === 'plant' || e.what === 'defused') this.sfx.beep(true);
     if (e.what === 'take' && e.by === this.myId) this.sfx.bombTaken();
     if (e.what === 'defused' && e.by === this.laptopViewerId()) {
@@ -1523,8 +1523,8 @@ export class ClientGame {
   private explainUse(): void {
     const bomb = this.bomb;
     if (!bomb) return;
-    const { site, siteRadius } = bombPlaces(this.map, this.bombBases, bomb.attackers);
-    const reason = useRefusal({ bomb, myId: this.myId, myTeam: this.myTeam, me: this.me, site, siteRadius, name: id => this.nameOf(id).name, practice: this.match.phase === 'warmup' });
+    const places = bombPlaces(this.map, this.bombBases, bomb.attackers);
+    const reason = useRefusal({ bomb, myId: this.myId, myTeam: this.myTeam, me: this.me, places, name: id => this.nameOf(id).name, practice: this.match.phase === 'warmup' });
     if (!reason) return;
     this.hud.info(reason);
     this.sfx.denied();
@@ -1570,7 +1570,7 @@ export class ClientGame {
       plant: plantProgress(bomb, now),
       role: bombRole(bomb, this.myTeam, this.match.phase === 'warmup'),
       blackFriday: bomb.blackFriday,
-      carry: this.spectator ? null : carryNotice(bomb, this.myId, this.controlLabels.use),
+      carry: this.spectator ? null : carryNotice(bomb, this.myId, this.controlLabels.use, bombPlaces(this.map, this.bombBases, bomb.attackers)),
       activity: this.spectator ? bombActivity(bomb, now, id => this.nameOf(id)) : null,
     });
     const defusing = bomb.state === 'planted' && bomb.defuser >= 0 && bomb.defuser === this.laptopViewerId();
@@ -2977,14 +2977,15 @@ export class ClientGame {
     if (!bomb) return;
     const carrying = !this.spectator && (bomb.state === 'carried' || bomb.state === 'planting') && bomb.carrier === this.myId;
     if (carrying) {
-      const { site } = bombPlaces(this.map, this.bombBases, bomb.attackers);
-      const markerY = site.y + 100;
-      targets.push({ ...site, y: markerY, label: `site · segure ${this.controlLabels.use} para plantar` });
+      const { sites } = bombPlaces(this.map, this.bombBases, bomb.attackers);
+      for (const site of sites) {
+        targets.push({ ...site, y: site.y + 100, label: `site ${site.label} · segure ${this.controlLabels.use} para plantar` });
+      }
       return;
     }
     const at = this.bombRenderer?.position() ?? bomb;
     const defending = this.myTeam >= 0 && this.myTeam !== bomb.attackers;
-    targets.push({ x: at.x, y: at.y + 60, z: at.z, label: bomb.state === 'planted' && defending ? 'desarme o bug' : 'o bug', fogged: true });
+    targets.push({ x: at.x, y: at.y + 60, z: at.z, label: bomb.state === 'planted' ? `${defending ? 'desarme o bug' : 'o bug'} · site ${bomb.siteLabel}` : 'o bug', fogged: true });
   }
 
   ranked(): ScoreRow[] {

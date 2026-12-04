@@ -7,6 +7,14 @@ import type { MapDef } from './maps/types.ts';
 import { groundedBases } from './ctf.ts';
 
 export interface BombPoint { x: number; y: number; z: number }
+export type BombSiteLabel = 'A' | 'B';
+export interface BombSite extends BombPoint { radius: number; label: BombSiteLabel }
+
+export const BOMB_SITE_LABELS = ['A', 'B'] as const;
+
+export function mirroredBombSites(sites: readonly BombSite[]): readonly [readonly BombSite[], readonly BombSite[]] {
+  return [sites, sites.map(site => ({ ...site, x: -site.x, z: -site.z }))];
+}
 
 /** Resolve the objective bases against static terrain when the map omits explicit heights. */
 export function defuseBases(map: Pick<MapDef, 'flagBases' | 'defuseBases'>, groundY: (x: number, z: number) => number): readonly [BombPoint, BombPoint] {
@@ -18,18 +26,30 @@ export type BombState =
   | { kind: 'planting'; carrier: number; doneAtTick: number }
   /** `returnAtTick`: when a bug nobody picked up hands the round to the other team. */
   | ({ kind: 'dropped'; returnAtTick: number } & BombPoint)
-  | ({ kind: 'planted'; explodeAtTick: number; variant: number; defuse: { by: number; doneAtTick: number } | null } & BombPoint);
+  | ({ kind: 'planted'; siteLabel: BombSiteLabel; explodeAtTick: number; variant: number; defuse: { by: number; doneAtTick: number } | null } & BombPoint);
 export type BombAction = 'take' | 'drop' | 'return' | 'plant' | 'defuse' | 'defused' | 'exploded' | 'expired' | 'abandoned';
 /** 'expired': the attackers ran out of time to plant or left the bug on the floor too long; nobody scores and the laptop goes to the other team. */
 export type BombOutcome = 'defused' | 'exploded' | 'expired';
 export interface BombActor extends BombPoint { id: number; team: number; alive: boolean; dropping: boolean; using: boolean }
 /** Outcome events carry the winning team (the new attackers for 'expired' and 'abandoned'); the others carry the acting player's team. */
-export interface BombEvent { k: 'bomb'; what: BombAction; team: number; by: number }
-export interface BombPlaces { home: BombPoint; site: BombPoint; siteRadius: number; attackers: number }
+export interface BombEvent { k: 'bomb'; what: BombAction; team: number; by: number; siteLabel?: BombSiteLabel }
+export interface BombPlaces { home: BombPoint; sites: readonly BombSite[]; attackers: number }
 
-/** The attackers' laptop base and where they plant: the map's shared site, else the other team's base. */
-export function bombPlaces(map: Pick<MapDef, 'defuseSite' | 'defuseSiteRadius'>, bases: readonly [BombPoint, BombPoint], attackers: number): BombPlaces {
-  return { home: bases[attackers], site: map.defuseSite ?? bases[1 - attackers], siteRadius: map.defuseSiteRadius ?? BOMB_SITE_RADIUS_UNITS, attackers };
+/** The attackers take the laptop at home and plant on the defending team's sites. */
+export function bombPlaces(map: Pick<MapDef, 'defuseSites'>, bases: readonly [BombPoint, BombPoint], attackers: number): BombPlaces {
+  const defending = 1 - attackers;
+  const sites = map.defuseSites?.[defending] ?? [{ ...bases[defending], radius: BOMB_SITE_RADIUS_UNITS, label: 'A' }];
+  return { home: bases[attackers], sites, attackers };
+}
+
+export function siteAt(places: Pick<BombPlaces, 'sites'>, feet: BombPoint): BombSite | undefined {
+  return places.sites.find(site => inSiteReach(site, site.radius, feet));
+}
+
+/** A stable assignment shared by the server bots and the client-side pilots. */
+export function assignedBombSite(places: BombPlaces, playerId: number): BombSite {
+  // Team assignment can alternate by ID, so mix the next bit to spread each team.
+  return places.sites[(playerId ^ (playerId >>> 1)) % places.sites.length];
 }
 
 export interface BombStep { bomb: BombState; events: BombEvent[]; outcome?: BombOutcome }
@@ -194,14 +214,14 @@ export function stepBomb(bomb: BombState, places: BombPlaces, actors: readonly B
     events.push({ k: 'bomb', what: 'return', team: places.attackers, by: -1 });
     return { bomb: { kind: 'home' }, events };
   }
-  const planting = carrier.using && inSiteReach(places.site, places.siteRadius, carrier);
+  const site = carrier.using ? siteAt(places, carrier) : undefined;
   if (next.kind === 'carried') {
-    return { bomb: planting ? { kind: 'planting', carrier: carrier.id, doneAtTick: tick + PLANT_TICKS } : next, events };
+    return { bomb: site ? { kind: 'planting', carrier: carrier.id, doneAtTick: tick + PLANT_TICKS } : next, events };
   }
-  if (!planting) return windowClosed ? expire() : { bomb: { kind: 'carried', carrier: carrier.id }, events };
+  if (!site) return windowClosed ? expire() : { bomb: { kind: 'carried', carrier: carrier.id }, events };
   if (tick < next.doneAtTick) return { bomb: next, events };
-  events.push({ k: 'bomb', what: 'plant', team: carrier.team, by: carrier.id });
-  return { bomb: { kind: 'planted', x: carrier.x, y: carrier.y, z: carrier.z, explodeAtTick: tick + fuseTicks(round.blackFriday), variant: round.variant, defuse: null }, events };
+  events.push({ k: 'bomb', what: 'plant', team: carrier.team, by: carrier.id, siteLabel: site.label });
+  return { bomb: { kind: 'planted', siteLabel: site.label, x: carrier.x, y: carrier.y, z: carrier.z, explodeAtTick: tick + fuseTicks(round.blackFriday), variant: round.variant, defuse: null }, events };
 }
 
 /**

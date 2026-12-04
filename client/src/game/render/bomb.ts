@@ -1,4 +1,4 @@
-import { BOMB_STAND_SIZE, PLAYER_RADIUS, type BombPlaces, type BombPoint } from '@calindra-strike/shared';
+import { BOMB_STAND_SIZE, PLAYER_RADIUS, type BombPlaces, type BombPoint, type BombSite, type BombSiteLabel } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { defuseProgress, fuseUrgency, plantProgress, secondsLeft, type BombView } from '../bomb.ts';
 import { TEX } from './textures.ts';
@@ -163,7 +163,37 @@ export function siteRingGeometry(radius: number): THREE.RingGeometry {
     .translate(0, SITE_RING_LIFT_UNITS, 0);
 }
 
-/** The bug: a laptop whose screen is a canvas texture, the desk or crate it rests on, plus a ring marking the plant site. */
+const SITE_LABEL_SIZE_UNITS = 108;
+const SITE_LABEL_HEIGHT_UNITS = 80;
+
+function siteMarker(site: BombSite) {
+  const ring = new THREE.Mesh(
+    siteRingGeometry(site.radius),
+    new THREE.MeshBasicMaterial({ color: SITE_COLOR, side: THREE.DoubleSide, transparent: true, opacity: 0.45, depthWrite: false }),
+  );
+  // Keep the boundary visible through the fountain's translucent water.
+  ring.renderOrder = 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+  ctx.font = 'bold 100px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.strokeStyle = '#411d18';
+  ctx.lineWidth = 9;
+  ctx.strokeText(site.label, 64, 68);
+  ctx.fillStyle = '#fff0d0';
+  ctx.fillText(site.label, 64, 68);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthWrite: false, toneMapped: false }));
+  label.scale.setScalar(SITE_LABEL_SIZE_UNITS);
+  label.position.y = SITE_LABEL_HEIGHT_UNITS;
+  ring.add(label);
+  return { ring, label, texture, radius: site.radius };
+}
+
+/** The laptop, its stand and the rings marking the plant sites. */
 export class BombRenderer {
   readonly group = new THREE.Group();
   private readonly station = new THREE.Group();
@@ -177,8 +207,7 @@ export class BombRenderer {
   private readonly badgeTextures: ReadonlyMap<LaptopModel, THREE.CanvasTexture>;
   private modelShown: LaptopModel | undefined;
   private readonly light: THREE.Mesh;
-  private readonly siteRing: THREE.Mesh;
-  private siteRingRadius = 0;
+  private readonly siteMarkers = new Map<BombSiteLabel, ReturnType<typeof siteMarker>>();
   private nextScreenAt = 0;
   private screenRefreshMs: number;
 
@@ -229,31 +258,32 @@ export class BombRenderer {
     castShadows(this.stands.crate, new Set());
     this.station.add(this.laptop, this.stands.desk, this.stands.crate);
 
-    this.siteRing = new THREE.Mesh(
-      new THREE.BufferGeometry(),
-      new THREE.MeshBasicMaterial({ color: SITE_COLOR, side: THREE.DoubleSide, transparent: true, opacity: 0.45, depthWrite: false }),
-    );
-    // Keep the boundary visible through the fountain’s translucent water.
-    this.siteRing.renderOrder = 1;
-    this.group.add(this.station, this.siteRing);
+    this.group.add(this.station);
     this.group.visible = false;
   }
 
-  update(bomb: BombView | null, now: number, seconds: number, camera: THREE.Vector3, carrier: (id: number) => CarrierPose | undefined, places?: Pick<BombPlaces, 'site' | 'siteRadius'>): void {
+  update(bomb: BombView | null, now: number, seconds: number, camera: THREE.Vector3, carrier: (id: number) => CarrierPose | undefined, places?: Pick<BombPlaces, 'sites'>): void {
     this.group.visible = bomb !== null;
     if (!bomb) {
       this.placedAt = '';
       return;
     }
-    this.siteRing.visible = places !== undefined;
-    if (places) {
-      const { site, siteRadius } = places;
-      if (this.siteRingRadius !== siteRadius) {
-        this.siteRing.geometry.dispose();
-        this.siteRing.geometry = siteRingGeometry(siteRadius);
-        this.siteRingRadius = siteRadius;
+    for (const marker of this.siteMarkers.values()) marker.ring.visible = false;
+    for (const site of places?.sites ?? []) {
+      let marker = this.siteMarkers.get(site.label);
+      if (!marker) {
+        marker = siteMarker(site);
+        this.siteMarkers.set(site.label, marker);
+        this.group.add(marker.ring);
       }
-      this.siteRing.position.set(site.x, site.y, site.z);
+      if (marker.radius !== site.radius) {
+        marker.ring.geometry.dispose();
+        marker.ring.geometry = siteRingGeometry(site.radius);
+        marker.radius = site.radius;
+      }
+      marker.ring.visible = true;
+      marker.ring.position.set(site.x, site.y, site.z);
+      marker.ring.material.opacity = bomb.state === 'planted' && bomb.siteLabel === site.label ? 0.8 : 0.45;
     }
     this.placeLaptop(bomb, camera, carrier);
     this.blink(bomb, now, seconds);
@@ -332,6 +362,11 @@ export class BombRenderer {
   dispose(): void {
     this.group.removeFromParent();
     this.screen.texture.dispose();
+    for (const marker of this.siteMarkers.values()) {
+      marker.texture.dispose();
+      marker.label.material.dispose();
+    }
+    this.siteMarkers.clear();
     for (const texture of this.badgeTextures.values()) texture.dispose();
     this.group.traverse(object => {
       if (object instanceof THREE.Mesh) {

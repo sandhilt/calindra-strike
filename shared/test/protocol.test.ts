@@ -159,6 +159,14 @@ describe('respawn time by mode', () => {
   });
 });
 
+it('accepts an armour buy request with no weapon or gold and nothing else', () => {
+  assert.deepEqual(parseClientMessage('{"t":"buy","item":"armor"}'), { t: 'buy', item: 'armor' });
+  for (const bad of [
+    { t: 'buy', item: 'helmet' }, { t: 'buy', item: 2 }, { t: 'buy', item: null }, { t: 'buy', item: ['armor'] },
+    { t: 'buy', item: '__proto__' }, { t: 'buy', item: 'armor', weapon: 2 }, { t: 'buy', item: 'armor', gold: true },
+  ]) assert.equal(parseClientMessage(JSON.stringify(bad)), null, JSON.stringify(bad));
+});
+
 it('accepts only boolean gold values on buy requests', () => {
   for (const gold of [true, false]) {
     const message = { t: 'buy', weapon: 2, gold };

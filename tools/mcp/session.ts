@@ -28,6 +28,7 @@ import {
   type WeaponCycleDirection,
   type PlayerState,
   type WeaponId,
+  type BuyItem,
   LUNCH_COLLEAGUES,
   LUNCH_USE_RADIUS_UNITS,
   LOOT_USE_WINDOW_MS,
@@ -104,7 +105,7 @@ export class GameSession {
   intent: Intent = { kind: 'idle' };
   private seq = 0;
   private using: { objective: UseObjective; finish: (outcome: string, reason: string) => void; initial: number; started: boolean } | undefined;
-  private buying: { weapon: WeaponId; finish: (answer: BuyAnswer) => void } | undefined;
+  private buying: { offer: WeaponId | BuyItem; finish: (answer: BuyAnswer) => void } | undefined;
   private readonly actions = new ActionOverlay();
   private names = new Map<number, string>();
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -549,16 +550,23 @@ export class GameSession {
    * normally comes within a tick; without one the purchase is reported as `no-answer` so the agent is not left waiting.
    */
   buy(weapon: WeaponId, gold = false): Promise<BuyAnswer> {
+    return this.ask(weapon, { t: 'buy', weapon, ...(gold ? { gold } : {}) });
+  }
+  /** Buys a non-weapon offer (armour) the same way. */
+  buyItem(item: BuyItem): Promise<BuyAnswer> {
+    return this.ask(item, { t: 'buy', item });
+  }
+  private ask(offer: WeaponId | BuyItem, request: Exclude<ClientMsg, { t: 'hello' }>): Promise<BuyAnswer> {
     const { view } = this.requirePlaying();
     if (!view.match.economy) throw new Error('No buy menu in this match');
     if (this.buying) throw new Error('Already buying');
-    this.send({ t: 'buy', weapon, ...(gold ? { gold } : {}) });
+    this.send(request);
     return new Promise(resolve => {
       const startedAt = this.options.clock.now();
       const timer = this.options.clock.setInterval(() => {
         if (this.options.clock.now() - startedAt >= BUY_ANSWER_MS) this.buying?.finish({ bought: false, why: 'no-answer' });
       }, 25);
-      this.buying = { weapon, finish: (answer) => {
+      this.buying = { offer, finish: (answer) => {
         this.options.clock.clearInterval(timer);
         this.buying = undefined;
         resolve(answer);
@@ -566,8 +574,9 @@ export class GameSession {
     });
   }
   private answerBuy(e: Extract<GameEvent, { k: 'buy' }>): void {
-    if (!this.buying || this.buying.weapon !== e.w) return;
-    this.buying.finish(e.ok === 1 ? { bought: true, ...(e.g === 1 ? { gold: true } : {}) } : { bought: false, why: e.why ?? 'unknown' });
+    if (!this.buying || this.buying.offer !== ('item' in e ? e.item : e.w)) return;
+    if (e.ok !== 1) this.buying.finish({ bought: false, why: e.why ?? 'unknown' });
+    else this.buying.finish({ bought: true, ...('g' in e && e.g === 1 ? { gold: true } : {}) });
   }
   private useObjective(view: WorldView, self: PlayerState): UseObjective {
     // A bag in reach is one cheap press, so it comes before the bomb and the colleagues: step away from it to plant or call.

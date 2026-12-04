@@ -1,4 +1,4 @@
-import { BUY_MENU_WEAPONS, GOLD_DAMAGE_MULT, effectiveBalance, priceOf, quoteFactor, weaponDef, type BuyRefusal, type WeaponCategory, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
+import { BUY_ITEMS, BUY_MENU_WEAPONS, GOLD_DAMAGE_MULT, effectiveBalance, priceOf, quoteFactor, weaponDef, type BuyRefusal, type WeaponCategory, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { numberedMenuItem, weaponPage, weaponCategories, weaponsInCategory, WEAPON_MENU_DIGITS, type WeaponMenuChoice } from './weapon-menu.ts';
 
 const BUY_SHORTCUTS = 10;
@@ -39,7 +39,7 @@ export function spendableZpc(wallet: number | null, nowMs: number, stepMs: numbe
 /** The buy hint under the ZPC chip: the menu key, the countdown and the rebuy key (`rebuy`). */
 export function buyHint(nowMs: number, untilMs: number | null, buyKeyLabel: string, rebuyKeyLabel: string): string | null {
   if (untilMs === null || nowMs >= untilMs) return null;
-  return `${buyKeyLabel} · comprar armas (${Math.ceil((untilMs - nowMs) / 1000)} s) · ${rebuyKeyLabel} recompra`;
+  return `${buyKeyLabel} · comprar armas e colete (${Math.ceil((untilMs - nowMs) / 1000)} s) · ${rebuyKeyLabel} recompra`;
 }
 
 export interface BuyChoice {
@@ -72,6 +72,31 @@ export interface BuyCursor {
   readonly gold: boolean;
 }
 
+/** The key that buys armour from any page of the buy menu, so the vest is always one press away. C is free while the menu is open: crouch cannot act then. */
+export const BUY_ARMOR_CODE = 'KeyC';
+
+/** The line shown under the buy menu once the vest is bought, in the notice's place. */
+export const ARMOR_BOUGHT_NOTICE = 'colete comprado';
+
+/** The vest as the menu shows it: the price, what is missing from the balance, and whether armour is already full. */
+export interface ArmorOffer {
+  readonly price: number;
+  readonly missing: number;
+  readonly full: boolean;
+}
+
+export function armorOffer(balance: number, armor: number): ArmorOffer {
+  const { price, full } = BUY_ITEMS.armor;
+  return { price, missing: Math.max(0, price - balance), full: full({ armor }) };
+}
+
+/** The item checks the server runs after the context ones (full armour, then broke): the first is the reason shown, null means send the buy. */
+export function armorRefusal(balance: number, armor: number): BuyRefusal | null {
+  const offer = armorOffer(balance, armor);
+  if (offer.full) return 'armor-full';
+  return offer.missing > 0 ? 'broke' : null;
+}
+
 /** What the buy menu shows: the balance (null until the first wallet event), the quote, the lines and the keyboard position. */
 export interface BuyMenuView {
   readonly balance: number | null;
@@ -81,6 +106,7 @@ export interface BuyMenuView {
   /** The server's reason for the last refused purchase, or empty. */
   readonly notice: string;
   readonly cursor: BuyCursor;
+  readonly armor: ArmorOffer;
 }
 
 /** Each column keeps the same shortcut order as the weapon list. */
@@ -180,6 +206,7 @@ const REFUSAL_TEXT: Readonly<Record<BuyRefusal, string>> = {
   airborne: 'espere pousar para comprar',
   late: 'o tempo de compra depois do spawn acabou',
   'not-for-sale': 'essa arma não está à venda',
+  'armor-full': 'colete cheio',
   broke: 'ZPC insuficiente',
 };
 

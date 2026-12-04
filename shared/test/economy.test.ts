@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { ECONOMY_SPAWN_PRIMARY, PRIMARY_CHOICES, effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_BALANCE_STEP_DEFAULT_MS, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, weaponSlot, ZPC_BALANCE_CAP, WEAPON, WEAPONS, canBuy, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
+import { ECONOMY_SPAWN_PRIMARY, PRIMARY_CHOICES, effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_BALANCE_STEP_DEFAULT_MS, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, weaponSlot, ZPC_BALANCE_CAP, WEAPON, WEAPONS, canBuy, canBuyItem, BUY_ITEMS, isBuyItem, MAX_ARMOR, ZPC_ARMOR_PRICE, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
 
 const open: BuyState = {
   serverOn: true,
@@ -87,6 +87,43 @@ describe('canBuy', () => {
   it('accepts a balance equal to the price up to the buy deadline', () => {
     assert.deepEqual(canBuy({ ...open, msSinceSpawn: 29_999, balance: 1500 }, WEAPON.SMG), { ok: true, price: 1500 });
     assert.deepEqual(canBuy({ ...open, msSinceSpawn: 30_000 }, WEAPON.SMG), { ok: false, why: 'late' });
+  });
+});
+
+describe('armour offer', () => {
+  const hurt = { armor: 0 };
+
+  it('is priced as a quarter-ish of the rifle, in the table, and recognised by its id only', () => {
+    assert.equal(BUY_ITEMS.armor.price, ZPC_ARMOR_PRICE);
+    assert.ok(ZPC_ARMOR_PRICE > 0 && ZPC_ARMOR_PRICE < (priceOf(WEAPON.RIFLE, false) ?? 0));
+    assert.equal(isBuyItem('armor'), true);
+    for (const v of ['helmet', 'toString', '__proto__', '', 2, null, undefined, {}]) assert.equal(isBuyItem(v), false);
+  });
+
+  it('sells to a player with room for armour and sets it to the maximum', () => {
+    assert.deepEqual(canBuyItem(open, hurt, 'armor'), { ok: true, price: ZPC_ARMOR_PRICE });
+    assert.deepEqual(canBuyItem(open, { armor: MAX_ARMOR - 1 }, 'armor'), { ok: true, price: ZPC_ARMOR_PRICE });
+    const state = { armor: 12 };
+    BUY_ITEMS.armor.give(state);
+    assert.equal(state.armor, MAX_ARMOR);
+  });
+
+  it('refuses at full armour, including a Carrapeta holder above the maximum, before asking for money', () => {
+    assert.deepEqual(canBuyItem(open, { armor: MAX_ARMOR }, 'armor'), { ok: false, why: 'armor-full' });
+    assert.deepEqual(canBuyItem(open, { armor: 200 }, 'armor'), { ok: false, why: 'armor-full' });
+    assert.deepEqual(canBuyItem({ ...open, balance: 0 }, { armor: MAX_ARMOR }, 'armor'), { ok: false, why: 'armor-full' });
+  });
+
+  it('keeps the weapon order: server, mode, phase, life, landing, window, then the item rules, then money', () => {
+    const at = (s: Partial<BuyState>, have = hurt) => canBuyItem({ ...open, ...s }, have, 'armor');
+    assert.deepEqual(at({ serverOn: false, modeOn: false, phase: 'warmup', alive: false }), { ok: false, why: 'server-off' });
+    assert.deepEqual(at({ modeOn: false, phase: 'warmup', alive: false }), { ok: false, why: 'mode' });
+    assert.deepEqual(at({ phase: 'warmup', alive: false }), { ok: false, why: 'phase' });
+    assert.deepEqual(at({ alive: false, landed: false }), { ok: false, why: 'dead' });
+    assert.deepEqual(at({ landed: false, msSinceSpawn: 99_999 }), { ok: false, why: 'airborne' });
+    assert.deepEqual(at({ msSinceSpawn: 30_000 }, { armor: MAX_ARMOR }), { ok: false, why: 'late' });
+    assert.deepEqual(at({ balance: ZPC_ARMOR_PRICE - 1 }), { ok: false, why: 'broke' });
+    assert.deepEqual(at({ balance: ZPC_ARMOR_PRICE }), { ok: true, price: ZPC_ARMOR_PRICE });
   });
 });
 

@@ -12,7 +12,7 @@ import { categoryMenuKey, categoryWeaponKey, isBackKey, isReadyKey, weaponMenuKe
 import { weaponPicker } from './weapon-picker.ts';
 import { ICONS, type IconName, gameLogo, h, svg } from './dom.ts';
 import { actionBindingLabel } from '../game/bindings.ts';
-import { type BuyMenuView, GOLD_DAMAGE_PERCENT, buyShortcutPage, formatZpc } from '../game/zpc.ts';
+import { ARMOR_BOUGHT_NOTICE, BUY_ARMOR_CODE, type BuyMenuView, GOLD_DAMAGE_PERCENT, buyShortcutPage, formatZpc } from '../game/zpc.ts';
 
 const CATEGORY_ICON: Readonly<Record<WeaponCategory, string>> = {
   pistol: ICONS.pistol, smg: ICONS.smg, shotgun: ICONS.shotgun, rifle: ICONS.rifle,
@@ -48,6 +48,7 @@ export interface OverlayHooks {
   /** A buy menu line was picked with the mouse. */
   buy(weapon: WeaponId, gold: boolean): void;
   buyCategory(category: WeaponCategory | null): void;
+  buyArmor(): void;
 }
 
 type OptionList<T> = readonly { v: T; label: string; style?: string; icon?: string }[];
@@ -469,12 +470,19 @@ export class Overlays {
     if (title) title.textContent = `${section} · ${view.balance === null ? '—' : formatZpc(view.balance)}`;
     if (quote) quote.textContent = `cotação ${formatZpc(view.quote)}`;
     if (notice && notice.textContent !== view.notice) notice.textContent = view.notice;
+    notice?.classList.toggle('ok', view.notice === ARMOR_BOUGHT_NOTICE);
     this.buyBox.querySelectorAll<HTMLElement>('.buy-row, .buy-category').forEach((line, r) => {
       const selected = r === view.cursor.row;
       if (selected && !line.classList.contains('cursor')) line.scrollIntoView({ block: 'nearest' });
       line.classList.toggle('cursor', selected);
     });
     const offers = view.rows.flatMap((row, r) => row.offers.map((offer) => ({ ...offer, row: r })));
+    const armor = this.buyBox.querySelector<HTMLButtonElement>('.buy-armor');
+    if (armor) {
+      armor.disabled = view.armor.full || view.armor.missing > 0;
+      const status = armor.querySelector<HTMLElement>('.buy-status');
+      if (status) status.textContent = view.armor.full ? 'cheio' : view.armor.missing > 0 ? `faltam ${view.armor.missing}` : '';
+    }
     this.buyBox.querySelectorAll<HTMLButtonElement>('.buy-offer').forEach((button, i) => {
       const offer = offers[i];
       button.disabled = offer.missing > 0;
@@ -493,6 +501,7 @@ export class Overlays {
 
   private buildBuyMenu(view: BuyMenuView): void {
     const close = actionBindingLabel(this.settings.bindings, 'buy');
+    const armorKey = BUY_ARMOR_CODE.replace('Key', '');
     const { page } = view;
     const categories = page.kind === 'categories' ? page.categories : [];
     const count = view.rows.length;
@@ -531,12 +540,18 @@ export class Overlays {
             h('small', { class: 'buy-missing' }),
           ])),
         ])),
+        h('button', { class: 'buy-armor', type: 'button', 'aria-label': 'Colete', onclick: () => this.hooks.buyArmor() }, [
+          h('kbd', { class: 'buy-key', text: armorKey }),
+          h('strong', { text: 'colete' }),
+          h('span', { text: formatZpc(view.armor.price) }),
+          h('small', { class: 'buy-status' }),
+        ]),
         h('div', { class: 'cs-foot buy-quote' }),
         h('div', { class: 'buy-notice', role: 'status' }),
         ...(digitRange ? [h('div', { class: 'cs-foot', text: digitRange })] : []),
         h('div', { class: 'cs-foot', text: page.kind === 'categories'
-          ? `Número ou ↑ ↓ e enter escolhe a categoria · ${close} ou esc fecha`
-          : `↑ ↓ escolhe · enter compra · ${goldHint}${close} ou esc fecha` }),
+          ? `Número ou ↑ ↓ e enter escolhe a categoria · ${armorKey} compra o colete · ${close} ou esc fecha`
+          : `↑ ↓ escolhe · enter compra · ${goldHint}${armorKey} compra o colete · ${close} ou esc fecha` }),
         ...(page.kind === 'weapons' ? [
           h('div', { class: 'cs-foot', text: 'Número compra a arma na coluna marcada · esc ou backspace volta às categorias' }),
         ] : []),

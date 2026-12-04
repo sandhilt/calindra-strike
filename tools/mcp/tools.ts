@@ -1,4 +1,4 @@
-import { CHAT_MAX_LEN, PRIMARY_CHOICES, GOLD_DAMAGE_MULT, LUNCH_USE_RADIUS_UNITS, PRONE_SWITCH_TICKS, SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, SLIDE_TICKS, STAMINA_MAX, STAMINA_RESUME, TICK_MS, RADIO_MENUS, RADIO_MENU_IDS, WEAPON, radioLineAt, radioMenuById, weaponDef, type WeaponId } from '../../shared/src/index.ts';
+import { BUY_ITEMS, CHAT_MAX_LEN, MAX_ARMOR, PRIMARY_CHOICES, isBuyItem, GOLD_DAMAGE_MULT, LUNCH_USE_RADIUS_UNITS, PRONE_SWITCH_TICKS, SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, SLIDE_TICKS, STAMINA_MAX, STAMINA_RESUME, TICK_MS, RADIO_MENUS, RADIO_MENU_IDS, WEAPON, radioLineAt, radioMenuById, weaponDef, type WeaponId } from '../../shared/src/index.ts';
 import { result, failure, type McpTool } from './jsonrpc.ts';
 import type { GameSession } from './session.ts';
 import { LEAN_SIDES, WEAPON_SLOT_REQUEST, type LeanSide, type WeaponSlot } from './actions.ts';
@@ -254,10 +254,21 @@ export const toolDefinitions: Definition[] = [
   },
   {
     name: 'buy',
-    description: `Buy a weapon with ZupoCoin (ZPC) using a key from the weapon enum and get_state.economy.weapons. Pistol purchases replace the secondary. It works only where get_state.economy is set (Eu Entrego, debug defusion and hora de almoçar), while you are alive and have landed, while economy.buyWindowSecondsLeft is above zero, and when economy.balance covers the listed price. Pass gold: true on primary offers for the golden variant at goldPrice, with ${Math.round((GOLD_DAMAGE_MULT - 1) * 100)}% more primary hitscan damage. Read you.gold to see if your primary is golden. The purchased weapon is in hand at once with full ammunition. The answer is { weapon, bought: true } (with gold: true for a golden purchase) or { weapon, bought: false, why } where why is server-off, mode, phase, dead, airborne, late, not-for-sale, broke, or no-answer when the server did not reply within a second. Bots never buy.`,
-    properties: { weapon: { type: 'string', enum: Array.from(BUY_AGENT_WEAPONS.keys()) }, gold: { type: 'boolean' } },
-    required: ['weapon'],
+    description: `Buy a weapon or armour with ZupoCoin (ZPC). Pass exactly one of: weapon (a key from the weapon enum and get_state.economy.weapons) or item ("armor", the vest: it sets your armour to ${MAX_ARMOR} for the price in get_state.economy.items, which also says whether you still need it; at full armour it is refused as armor-full and nothing is charged; it follows the same modes, window and balance rules as a weapon, and the answer is { item: "armor", bought: true } or bought: false with why). Pistol purchases replace the secondary. It works only where get_state.economy is set (Eu Entrego, debug defusion and hora de almoçar), while you are alive and have landed, while economy.buyWindowSecondsLeft is above zero, and when economy.balance covers the listed price. Pass gold: true on primary offers for the golden variant at goldPrice, with ${Math.round((GOLD_DAMAGE_MULT - 1) * 100)}% more primary hitscan damage. Read you.gold to see if your primary is golden. The purchased weapon is in hand at once with full ammunition. The answer is { weapon, bought: true } (with gold: true for a golden purchase) or { weapon, bought: false, why } where why is server-off, mode, phase, dead, airborne, late, not-for-sale, armor-full, broke, or no-answer when the server did not reply within a second. Bots never buy.`,
+    properties: {
+      weapon: { type: 'string', enum: Array.from(BUY_AGENT_WEAPONS.keys()) },
+      gold: { type: 'boolean' },
+      item: { type: 'string', enum: Object.keys(BUY_ITEMS) },
+    },
+    required: [],
     run: async (s, a) => {
+      if (a.item !== undefined) {
+        if (a.weapon !== undefined || a.gold !== undefined) throw new Error('Pass item or weapon, not both');
+        const item = string(a, 'item', Infinity);
+        if (!isBuyItem(item)) throw new Error('Invalid item');
+        return { item, ...(await s.buyItem(item)) };
+      }
+      if (a.weapon === undefined) throw new Error('Pass weapon or item');
       const name = string(a, 'weapon', Infinity);
       const id = BUY_AGENT_WEAPONS.get(name);
       if (id === undefined) throw new Error('Invalid weapon');

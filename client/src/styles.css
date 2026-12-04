@@ -2374,6 +2374,38 @@ input:focus-visible {
   color: #ff6b5b;
 }
 
+.buy-notice.ok {
+  color: var(--lime);
+}
+
+/* The vest sits under the offers on every page, one key press away. */
+.buy-armor {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px;
+  background: transparent;
+  border: 1px solid var(--lime-soft);
+  border-radius: 4px;
+  color: var(--lime);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.buy-armor:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.buy-armor:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--lime-soft);
+  outline: 1px solid currentColor;
+}
+
 .cs-foot {
   margin-top: 8px;
   color: var(--muted);

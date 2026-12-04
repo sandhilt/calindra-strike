@@ -264,7 +264,8 @@ function onConnection(ws: WebSocket, ip: string): void {
           game.setLoadout(player, msg.primary);
           break;
         case 'buy':
-          game.buy(player, msg.weapon, msg.gold);
+          if ('item' in msg) game.buyItem(player, msg.item);
+          else game.buy(player, msg.weapon, msg.gold);
           break;
         case 'vote': {
           const chosen = game.vote(player, msg.option);

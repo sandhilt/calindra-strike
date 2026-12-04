@@ -2,7 +2,9 @@ import { scene } from './scene.ts';
 import { NO_ACTIONS, weaponSlots, type ActionEcho } from './actions.ts';
 import type { LastSeen } from './perception.ts';
 import {
+  BUY_ITEMS,
   BUY_MENU_WEAPONS,
+  type BuyItem,
   EXPRESS_CAPTURE_POINTS,
   carrapetaEnemies,
   holdDeadlineMs,
@@ -457,6 +459,14 @@ export function describeEconomy(v: WorldView) {
         affordable: balance !== null && balance >= price,
         goldAffordable: goldPrice !== null && balance !== null && balance >= goldPrice,
       }];
+    }),
+    items: (Object.keys(BUY_ITEMS) as BuyItem[]).map((item) => {
+      const { price, full } = BUY_ITEMS[item];
+      return {
+        item, price,
+        needed: !full({ armor: v.self?.armor ?? 0 }),
+        affordable: balance !== null && balance >= price,
+      };
     }),
   };
 }

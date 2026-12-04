@@ -3,7 +3,7 @@ import type { CarrapetaEvent, CarrapetaPosition, FrenzyEvent } from './carrapeta
 import type { ExpressEvent, FlagEvent } from './ctf.ts';
 import type { BombEvent } from './defuse.ts';
 import type { LunchEvent } from './lunch.ts';
-import { isBuyableWeapon, type BuyRefusal } from './economy.ts';
+import { isBuyableWeapon, isBuyItem, type BuyItem, type BuyRefusal } from './economy.ts';
 import { BTN_MASK, CHAT_MAX_LEN, CMDS_PER_PACKET_MAX, NAME_MAX_LEN, PLAYER_COLORS, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS } from './constants.ts';
 import { radioLine } from './radio.ts';
 import type { Cmd, PlayerState } from './sim.ts';
@@ -24,6 +24,8 @@ export type ClientMsg =
   | { t: 'in'; c: Cmd[] }
   | { t: 'loadout'; primary: WeaponId }
   | { t: 'buy'; weapon: WeaponId; gold?: boolean }
+  /** A non-weapon offer (armour). Additive: an older server drops the message, because it has no `weapon`. */
+  | { t: 'buy'; item: BuyItem }
   | { t: 'ping'; c: number }
   | { t: 'chat'; text: string }
   | { t: 'radio'; line: number }
@@ -86,6 +88,7 @@ export function parseClientMessage(raw: string): ClientMsg | null {
     case 'loadout':
       return isPrimary(o.primary) ? { t: 'loadout', primary: o.primary } : null;
     case 'buy':
+      if (o.item !== undefined) return isBuyItem(o.item) && o.weapon === undefined && o.gold === undefined ? { t: 'buy', item: o.item } : null;
       if (!isBuyableWeapon(o.weapon) || (o.gold !== undefined && typeof o.gold !== 'boolean')) return null;
       return { t: 'buy', weapon: o.weapon, ...(o.gold === undefined ? {} : { gold: o.gold }) };
     case 'chat':
@@ -236,6 +239,9 @@ export type GameEvent =
   /** Sent to the buyer only: ok 1 when the weapon was bought, else 0 and the reason the server refused. */
   | { k: 'buy'; w: WeaponId; ok: 1; g?: 1 }
   | { k: 'buy'; w: WeaponId; ok: 0; why?: BuyRefusal }
+  /** The answer to an item purchase (armour), in the same shape: `item` stands where `w` does. */
+  | { k: 'buy'; item: BuyItem; ok: 1 }
+  | { k: 'buy'; item: BuyItem; ok: 0; why?: BuyRefusal }
   /** The gun of player `id` jammed (on 1) or its last rap cleared the jam (on 0). Broadcast to everyone, so the client can play it and show a notice. */
   | { k: 'jam'; id: number; on: 0 | 1 }
   /** Shot `by` was stopped by the shield of `id` (one event per shot and holder, not per ray). Broadcast to everyone, so the client can play the clang. */

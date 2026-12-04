@@ -105,7 +105,7 @@ import { NearbyLoops, ambientEmitters, SAME_FLOOR_UNITS } from './nearby-loops.t
 import { StationTracks } from './station-tracks.ts';
 import { radioMenuKey, type OpenRadioMenu, type RadioKeyResult } from './radio-menu.ts';
 import { buttonKeepsKey, isBackKey, numberedMenuItem } from './weapon-menu.ts';
-import { ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, buyHint, spendableZpc, BUY_WEAPONS, buyCursorRow, buyMenuKey, buyMenuPage, buyNavKey, buyRows, groupedBuyKey, rebuyRefusal, refusalText, type BuyChoice, type BuyCursor, type BuyMenuView } from './zpc.ts';
+import { ARMOR_BOUGHT_NOTICE, BUY_ARMOR_CODE, ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, armorOffer, armorRefusal, buyHint, spendableZpc, BUY_WEAPONS, buyCursorRow, buyMenuKey, buyMenuPage, buyNavKey, buyRows, groupedBuyKey, rebuyRefusal, refusalText, type BuyChoice, type BuyCursor, type BuyMenuView } from './zpc.ts';
 import { RADIO_VOICE, createSpeaker } from './speech.ts';
 import { streakTierOf } from './streak-tier.ts';
 import { type Bindings, actionBindingLabel } from './bindings.ts';
@@ -1389,9 +1389,16 @@ export class ClientGame {
         const rebuy = this.rebuyAsked;
         this.rebuyAsked = false;
         if (e.ok === 1) {
-          this.lastBought = { weapon: e.w, gold: e.g === 1 };
-          if (this.buyOpen || rebuy) this.sfx.loot();
-          if (this.buyOpen) this.closeBuy();
+          if ('item' in e) {
+            // The vest keeps the menu open: the player usually buys a weapon next. The armour bar follows the snapshot.
+            this.sfx.loot();
+            this.buyNotice = ARMOR_BOUGHT_NOTICE;
+            this.refreshBuy();
+          } else {
+            this.lastBought = { weapon: e.w, gold: e.g === 1 };
+            if (this.buyOpen || rebuy) this.sfx.loot();
+            if (this.buyOpen) this.closeBuy();
+          }
         } else if (this.buyOpen) {
           this.buyNotice = e.why ? refusalText(e.why) : 'compra recusada';
           this.refreshBuy();
@@ -1741,6 +1748,10 @@ export class ClientGame {
       this.closeBuy();
       return true;
     }
+    if (code === BUY_ARMOR_CODE) {
+      this.buyArmor();
+      return true;
+    }
     const page = buyMenuPage(BUY_WEAPONS, this.buyCategory);
     if (page.kind === 'categories') {
       const picked = numberedMenuItem(code, page.categories)
@@ -1806,6 +1817,19 @@ export class ClientGame {
     this.net.send({ t: 'buy', weapon, ...(gold ? { gold } : {}) });
   }
 
+  /** Asks the server for the vest. A refusal the client already knows (full armour, too little ZPC) shows its line without a message. */
+  buyArmor(): void {
+    if (!this.buyOpen || this.spectator) return;
+    const why = armorRefusal(spendableZpc(this.wallet, this.serverNow(), this.balanceStepMs()) ?? 0, this.serverState.armor);
+    if (why !== null) {
+      this.buyNotice = refusalText(why);
+      this.refreshBuy();
+      return;
+    }
+    this.buyNotice = '';
+    this.net.send({ t: 'buy', item: 'armor' });
+  }
+
   /** Closes the menu and takes the mouse back. If the browser refuses the lock, the player clicks the screen. */
   closeBuy(): void {
     this.hideBuy();
@@ -1837,7 +1861,10 @@ export class ClientGame {
       ? { weapon: this.serverState.secondary, gold: false }
       : { weapon: this.serverState.primary, gold: this.serverState.gold };
     const rows = page.kind === 'categories' ? [] : buyRows(balance ?? 0, equipped, page.weapons.map(({ id }) => id), page.kind === 'weapons');
-    this.ui.showBuy({ balance, quote: zpcQuoteAt(now), rows, page, notice: this.buyNotice, cursor: this.buyCursor });
+    this.ui.showBuy({
+      balance, quote: zpcQuoteAt(now), rows, page, notice: this.buyNotice, cursor: this.buyCursor,
+      armor: armorOffer(balance ?? 0, this.alive ? this.serverState.armor : 0),
+    });
   }
 
   /** The balance window from the match info; an older server sends none, so the default window applies. */

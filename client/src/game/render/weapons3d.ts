@@ -582,7 +582,7 @@ function buildSpecial(g: THREE.Group, rig: ReloadRig, skin: WeaponSkin): void {
   bx(g, 3.4, 3.2, 12.9, mats.gun, 0, -2, 2.45);
   bx(g, 3.6, 0.6, 9.2, finish.darkTrim, 0, -3.7, 0.5);
   bx(g, 2.8, 1.6, 9.5, mats.gun, 0, 5.6, 0.2);
-  bx(g, 3.1, 0.5, 9.7, finish.trim, 0, 6.55, 0.2);
+  bx(g, 3.1, 0.5, 9.7, finish.trim, 0, 6.65, 0.2);
   bx(g, 2.7, 5.4, 3, finish.furniture, 0, -4.4, 3.4, -0.28);
   bx(g, 3.1, 1, 3.4, finish.trim, 0, -7.4, 4.4, -0.28);
   bx(g, 0.8, 1.6, 3.2, mats.gun2, 0, -4.6, -1.4);
@@ -594,11 +594,13 @@ function buildSpecial(g: THREE.Group, rig: ReloadRig, skin: WeaponSkin): void {
   }
   // Barrel with its shroud, rings and an open sight rail.
   bx(g, 3.6, 1.4, 16, mats.gun2, 0, 7, -9.5);
-  cyl(g, 2, 12, mats.gun, 0, 4.6, -19);
+  // The barrel ends inside the muzzle ring, not level with it: two caps in one plane z-fight and the muzzle flickers.
+  cyl(g, 2, 11.5, mats.gun, 0, 4.6, -18.75);
   cyl(g, 2.45, 2, finish.rings, 0, 4.6, -24);
   cyl(g, 2.3, 0.8, finish.darkTrim, 0, 4.6, -14);
   cyl(g, 2.3, 0.8, finish.darkTrim, 0, 4.6, -20);
-  cyl(g, 1.45, 0.05, mats.poly, 0, 4.6, -25.01);
+  // The bore disc keeps its front 0.035 proud of the ring's cap (the bounds the render spec test pins) and sits well into the ring behind it, so no face of it shares the cap's plane.
+  cyl(g, 1.45, 0.2, mats.poly, 0, 4.6, -24.935);
   bx(g, 4, 2.4, 6, finish.furniture, 0, 1.4, -17);
   // Iron sights: a notch at the rear, a lit post at the front. The aimed gun is lifted to put them on the centre of the view.
   bx(g, 3.2, 1.2, 1.2, mats.gun, 0, 7.2, 0.8);

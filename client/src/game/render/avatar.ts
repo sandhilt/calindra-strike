@@ -77,6 +77,11 @@ export const COLLEAGUE_LOOK: AvatarLook = { armed: false, trim: '#dcdcd6', pants
 export const FESTIVE_SOLDIER_LOOK: AvatarLook = { ...SOLDIER_LOOK, festive: true };
 /** The colleague at Christmas, dressed the same way. */
 export const FESTIVE_COLLEAGUE_LOOK: AvatarLook = { ...COLLEAGUE_LOOK, festive: true };
+/** Shoulder pivot of each arm, under the shoulder pad (the pad is centred on x = ±14, the torso edge is ±12). Model units, tuning. */
+const SHOULDER_X = 13;
+/** How far each arm turns in so the hand reaches the gun: the right hand is 6 units in from its shoulder over 14 forward, the left fist 13 over 19. */
+const RIGHT_ARM_TOE_IN_RAD = Math.atan2(6, 14);
+const LEFT_ARM_TOE_IN_RAD = Math.atan2(13, 19);
 /** Where a remote shield sits across the body: on the left arm, the fist is at the centre of the chest. Model units, tuning. */
 const SHIELD_HOLD_X_UNITS = -5;
 /** Unarmed arms hang by the sides instead of pointing a gun forward (radians around the shoulders). */
@@ -198,15 +203,17 @@ export class Avatar {
 
     // weapon + arms rotate with pitch around the shoulders
     this.mount.position.set(0, 22, 0);
-    this.rightArm.position.set(9, 0, 0);
-    part(this.rightArm, 6, 6, 15, body, 0, -3, -6);
-    this.wrist.position.set(-2, -5, -14);
+    // Both arms start under the shoulder pads (x = ±SHOULDER_X) and angle in to the hands on the gun, instead of sprouting from the chest.
+    this.rightArm.position.set(SHOULDER_X, 0, 0);
+    const armR = part(this.rightArm, 6, 6, 15, body, -3, -3, -7);
+    armR.rotation.y = RIGHT_ARM_TOE_IN_RAD;
+    this.wrist.position.set(-6, -5, -14);
     part(this.wrist, 5, 5, 5, dark, 0, 0, 0);
     this.rightArm.add(this.wrist);
     this.mount.add(this.rightArm);
     this.mount.add(this.supportArm);
-    const armL = part(this.supportArm, 6, 6, 19, body, -7, -3, -10);
-    armL.rotation.y = 0.45;
+    const armL = part(this.supportArm, 6, 6, 23, body, -SHOULDER_X / 2, -3, -9.5);
+    armL.rotation.y = -LEFT_ARM_TOE_IN_RAD;
     this.supportFist = part(this.supportArm, 5, 5, 5, dark, 0, -3, -19);
     this.upper.add(this.mount);
 

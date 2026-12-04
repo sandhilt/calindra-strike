@@ -564,6 +564,10 @@ export class ClientGame {
       e.preventDefault();
     });
     this.hud.onSpectate = (action) => this.runSpectatorAction(action);
+    // The podium is HTML over the canvas, so the canvas handlers above never see a right click on it. Text fields keep their menu.
+    document.addEventListener('contextmenu', (e) => {
+      if (this.podiumActive && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) e.preventDefault();
+    });
     document.addEventListener('pointerlockchange', this.onLockChange);
     window.addEventListener('resize', this.onResize);
     window.addEventListener('blur', this.onBlur);

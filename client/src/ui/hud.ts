@@ -3,6 +3,7 @@ import { type ActionId, type Bindings, actionBindingLabel } from '../game/bindin
 import { BLACK_FRIDAY_PITCH, type BombRole, type CarryNotice } from '../game/bomb.ts';
 import { CARRAPETA_BANNERS, CARRAPETA_SYMBOL, type CarrapetaBanner } from '../game/carrapeta.ts';
 import type { FlagAlert } from '../game/flags.ts';
+import type { ExpressTag } from '../game/express.ts';
 import { FRIENDLY_FIRE_HINT, FRIENDLY_FIRE_LABEL } from '../game/friendly-fire.ts';
 import { LAVA_DEATH_BY, LAVA_FEED_VERB } from '../game/lava-kill.ts';
 import { dropEventBanner, emptyEventSlot, finishEventBanner, offerEventBanner, type EventBannerSlot, type EventSkin } from '../game/event-banner.ts';
@@ -140,6 +141,10 @@ export class Hud {
   private readonly flagStatus = h('div', { class: 'flag-status glass hidden' });
   private readonly flagAlertBox = h('div', { class: 'flag-alerts hidden', role: 'status' });
   private readonly bombRole = h('div', { class: 'bomb-role glass hidden' });
+  /** Standing Entrega Expressa tag: shown to everyone (spectators too), so it is not the role badge. */
+  private readonly expressTagBox = h('div', { class: 'express-tag glass hidden', role: 'status' });
+  /** The left column: the Entrega Expressa tag over the viewer's backpack alerts, so they never overlap. */
+  private readonly leftStack = h('div', { class: 'left-stack' }, [this.expressTagBox, this.flagAlertBox]);
   private readonly bombStatus = h('div', { class: 'bomb-status glass hidden' });
   /** The one big centred banner, shared by Black Friday and the deathmatch lead: skins differ, the slot and the box do not. */
   private readonly eventBanner = h('div', { class: 'event-banner hidden', role: 'alert' });
@@ -316,7 +321,7 @@ export class Hud {
       h('div', { class: 'topbar' }, [this.leadersLeft, this.timer, this.leadersRight]),
       this.feed,
       this.flagStatus,
-      this.flagAlertBox,
+      this.leftStack,
       this.bombRole,
       this.bombStatus,
       this.bombCarry,
@@ -667,6 +672,14 @@ export class Hud {
   }
 
   /** The bag hint is redrawn only when its text changes, so a steady hint costs no DOM work. */
+  /** The Entrega Expressa tag on the left, or null once the event is over. Built only when it changes. */
+  setExpressTag(tag: ExpressTag | null): void {
+    this.set('express-tag', JSON.stringify(tag), () => {
+      this.expressTagBox.classList.toggle('hidden', tag === null);
+      if (tag) this.expressTagBox.replaceChildren(h('b', { text: tag.title }), h('span', { text: tag.subtitle }));
+    });
+  }
+
   setLootHint(text: string | null): void {
     this.set('loot-hint', text ?? '', () => {
       this.lootHint.hidden = text === null;

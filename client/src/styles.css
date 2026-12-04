@@ -3135,9 +3135,6 @@ input:focus-visible {
 .lunch-row-tag { font-size: 11px; letter-spacing: 0.1em; color: #ff7a5c; animation: pulse 0.8s ease-in-out infinite; }
 /* The viewer's own backpack warnings: a column at the left under the top bar, clear of the centred banners and the status line. */
 .flag-alerts {
-  position: absolute;
-  left: 16px;
-  top: 128px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3172,7 +3169,6 @@ input:focus-visible {
 @media (max-width: 600px) {
   .flag-status { top: 82px; flex-direction: column; gap: 4px; width: max-content; }
   .flag-chip { font-size: 15px; padding: 5px 10px 5px 8px; }
-  .flag-alerts { top: 150px; }
 }
 
 .bomb-status, .bomb-bar {
@@ -3462,6 +3458,36 @@ input:focus-visible {
   box-shadow: 0 0 10px rgba(255, 90, 40, 0.6);
 }
 .bomb-role.has-event { border-left-color: #ff7a3a; }
+/* Left column under the top bar: the Entrega Expressa tag, then the viewer's backpack alerts. Clear of the centred banners and the status line. */
+.left-stack {
+  position: absolute;
+  left: 16px;
+  top: 94px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: min(380px, calc(100% - 32px));
+  pointer-events: none;
+}
+/* Standing Entrega Expressa tag: the event's name and what a capture is worth. No clock in it, so it never redraws. */
+.express-tag {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-left: 4px solid var(--lime, #a5fa00);
+  pointer-events: none;
+}
+/* Below 900px the centred flag panel can widen into the column, so it starts under it; short windows pull it back up so two alerts and the tag still fit. */
+@media (max-width: 900px) {
+  .left-stack { top: 170px; }
+}
+@media (max-height: 400px) {
+  .left-stack { top: 100px; }
+}
+.express-tag b { color: var(--lime, #a5fa00); font-size: 13px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; }
+.express-tag span { color: #e8edf3; font-size: 12px; font-weight: 600; }
 .bomb-carry {
   position: absolute;
   top: 156px;

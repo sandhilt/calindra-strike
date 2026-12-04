@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-04
+- Every gun wears Nordic runes on both sides: the rifles, SMGs, shotguns, snipers, the LMG, the hammer, the Azeitadora, the shield and the other guns that had none now carry one flush on a receiver, stock, hammer head, shield rim or launcher body (`runes` on a render spec, `engraveOn` in `weapon-render-spec.ts`; 13 new glyphs in `runes.ts`). Carrapeta matches gild them. The toy hammer has none. Look only.
 - Debug panel: the weapon picker's previous and next buttons sit together on their own line above the selects, so they no longer move as the names change; the explorer's **clima** row is locked on maps without weather, with a note to pick the Forja.
 - An eclipse picked in the explorer's **céu** row forms over 6 s instead of snapping: the solar one slides the moon across the sun while the scene's light dims, the lunar one turns the day to night and then reddens the moon (`eclipseFormed`, `skyStateOf` in `client/src/debug/climate.ts`, `mixLooks` in `day-look.ts`). Debug only; an eclipse opened by URL starts formed.
 - The R7 has its red dot optic back (frame, tinted glass and the lit red dot, `redDotSight` in `weapons3d.ts`), by the players' choice; the Skadi, Heimdall and Tyr keep their rune ring sights. A `reflex` mount with no rune is the red dot. Look only.

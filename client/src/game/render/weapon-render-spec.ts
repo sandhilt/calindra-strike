@@ -50,9 +50,21 @@ export interface Block { finish: Finish; box: Box3D; rot?: Point; sight?: true }
 export type PistolPlace = 'slide' | 'frame' | 'magazine';
 /** A four-sided point (its base radius and length, then its centre) that points at the muzzle. */
 type ConePart = { place: PistolPlace; finish: Finish; cone: readonly [radius: number, length: number, x: number, y: number, z: number] };
-/** A rune engraved in a side of the slide: `side` 1 for the right face, -1 for the left, at the face plane `x`. */
-type EngravePart = { engrave: RuneId; size: number; x: number; y: number; z: number; side: 1 | -1 };
-export type PistolPart = (Block & { place: PistolPlace }) | ConePart | EngravePart;
+/** The glyph's thin box is this deep (model units), and sits centred on the face plane, so half of it stands proud. */
+export const RUNE_DEPTH_UNITS = 0.12;
+
+/** A rune engraved in a side face of the gun: `x` is the centre plane of its thin box, `side` 1 for the right face and -1 for the left. */
+export type EngraveMark = { engrave: RuneId; size: number; x: number; y: number; z: number; side: 1 | -1 };
+
+/**
+ * A rune flush on a side face: its outer surface sits on the face at `face` (x, the face's plane), so it adds nothing to the model's
+ * bounds. `size` is the glyph's height, `y` and `z` its centre.
+ */
+export function engraveOn(face: number, side: 1 | -1, engrave: RuneId, size: number, y: number, z: number): EngraveMark {
+  return { engrave, size, x: face - side * RUNE_DEPTH_UNITS / 2, y, z, side };
+}
+
+export type PistolPart = (Block & { place: PistolPlace }) | ConePart | EngraveMark;
 
 export interface GeometryByFamily {
   revolver: {
@@ -116,6 +128,8 @@ export type RenderSpec = (GeometrySpec | { family: 'melee' | 'special'; dual?: n
   dot?: ReflexMount;
   /** Iron sights of a gun whose sight is not on the pistol slide: built on the gun's root, so they stay still. The top of the `sight` parts is `sightTop`. */
   sights?: readonly Block[];
+  /** Runes engraved on the gun's side faces, built on its root (so they stay still): `engraveOn` puts one flush on a face. A pistol's runes go in its slide's `style` instead. */
+  runes?: readonly EngraveMark[];
   casing: CasingSpec | null;
   smoke: { heatPerShot: number; sizeScale: number } | null;
   tracer: ProjectileRule;
@@ -267,6 +281,9 @@ const RENDER_PISTOL = {
       grip: { place: 'frame', finish: 'poly', box: [1.5, 4.6, 2.3, 0, -1.8, 0.8], rot: [-0.25, 0, 0] },
       trigger: { place: 'frame', finish: 'gun', box: [0.4, 1.6, 2.4, 0, -0.2, -1.4] },
       magazinePlate: { place: 'magazine', finish: 'lime', box: [1.6, 0.5, 2.4, 0, -2.3, 0] },
+      // Above the slide's stripe and behind it, where the rear of the slide is clear.
+      sowiloLeft: engraveOn(-0.8, -1, 'sowilo', 1.2, 2.05, 0.9),
+      sowiloRight: engraveOn(0.8, 1, 'sowilo', 1.2, 2.05, 0.9),
     },
   },
   exchangeFraming: { left: 2.2, up: 3.5, yaw: 0.95, roll: -0.2 },
@@ -298,6 +315,7 @@ const SNIPER_PRESENTATION = {
 
 const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.HAMMER]: {
+    runes: [engraveOn(7, 1, 'thurisaz', 4.6, 16, 0), engraveOn(-7, -1, 'thurisaz', 4.6, 16, 0)],
     family: 'melee',
     muzzle: [0, 16, -3.5],
     sightTop: 5,
@@ -310,6 +328,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     kick: DEFAULT_KICK,
   },
   [WEAPON.MGL]: {
+    runes: [engraveOn(5.56, 1, 'gebo', 2.2, 3.5, -8.5), engraveOn(-5.56, -1, 'gebo', 2.2, 3.5, -8.5)],
     family: 'special',
     muzzle: [0, 4.6, -25],
     sightTop: 9.5,
@@ -322,6 +341,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     kick: jolt(1.8),
   },
   [WEAPON.SHIELD]: {
+    runes: [engraveOn(9.1, 1, 'algiz', 4.4, 0, -1.1), engraveOn(-9.1, -1, 'algiz', 4.4, 0, -1.1)],
     family: 'special',
     // It never fires, so the muzzle, tracer and kick are placeholders: the front face and a single round.
     muzzle: [0, 0, -3],
@@ -360,6 +380,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.PISTOL]: RENDER_PISTOL,
   [WEAPON.RIFLE]: {
+    runes: [engraveOn(1.5, 1, 'raidho', 2.2, 1.5, -9.5), engraveOn(-1.5, -1, 'raidho', 2.2, 1.5, -9.5)],
     family: 'rifle',
     muzzle: [0, 1.8, -34],
     // The R7 keeps the red dot optic the players liked; the other dot guns carry rune ring sights.
@@ -386,6 +407,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineDropRoll: 0,
   },
   [WEAPON.SMG]: {
+    runes: [engraveOn(1.5, 1, 'hagalaz', 2.2, 1.5, -4), engraveOn(-1.5, -1, 'hagalaz', 2.2, 1.5, -4)],
     family: 'smg',
     sights: [{ finish: 'gun', box: [1, 1.4, 2.4, 0, 4.6, 0], sight: true }],
     muzzle: [0, 1.6, -14.5],
@@ -407,6 +429,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     flashSize: 9,
   },
   [WEAPON.SHOTGUN]: {
+    runes: [engraveOn(1.5, 1, 'laguz', 2, 1.2, -2), engraveOn(-1.5, -1, 'laguz', 2, 1.2, -2)],
     family: 'shotgun',
     muzzle: [0, 2.1, -29.5],
     sightTop: 3.5,
@@ -429,6 +452,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     reloadRiseUnits: 7,
   },
   [WEAPON.SNIPER]: {
+    runes: [engraveOn(1.5, 1, 'algiz', 2.2, 1.5, -4), engraveOn(-1.5, -1, 'algiz', 2.2, 1.5, -4)],
     family: 'sniper',
     muzzle: [0, 1.8, -42],
     sightTop: 5,
@@ -452,6 +476,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     kick: HEAVY_KICK,
   },
   [WEAPON.LMG]: {
+    runes: [engraveOn(2.3, 1, 'jera', 2.6, 1.5, -3), engraveOn(-2.3, -1, 'jera', 2.6, 1.5, -3)],
     family: 'lmg',
     muzzle: [0, 2, -34],
     sightTop: 6.7,
@@ -632,6 +657,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [1.25, -5.1, 2.2],
   },
   [WEAPON.TEMPESTADE]: {
+    runes: [engraveOn(1.7, 1, 'eihwaz', 2.4, 1.2, -2), engraveOn(-1.7, -1, 'eihwaz', 2.4, 1.2, -2)],
     family: 'shotgun',
     muzzle: [0, 2.1, -26],
     sightTop: 4.6,
@@ -661,6 +687,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     reloadRiseUnits: 7,
   },
   [WEAPON.LOKI]: {
+    runes: [engraveOn(1.8, 1, 'perthro', 2.2, 1.5, -5), engraveOn(-1.8, -1, 'perthro', 2.2, 1.5, -5)],
     ...SMG_PRESENTATION,
     sights: smgSights(-6.5),
     muzzle: [0, 1.7, -8.8],
@@ -684,6 +711,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     supportGrip: [-1, -1.4, -5.5],
   },
   [WEAPON.HEL]: {
+    runes: [engraveOn(1.4, 1, 'isa', 2.4, 1.5, -3), engraveOn(-1.4, -1, 'isa', 2.4, 1.5, -3)],
     ...SMG_PRESENTATION,
     sights: smgSights(-6.5),
     muzzle: [0, 1.8, -22.5],
@@ -700,6 +728,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     supportGrip: [-0.7, -1.6, -7.5],
   },
   [WEAPON.VALQUIRIA]: {
+    runes: [engraveOn(1.9, 1, 'raidho', 2.4, 1.2, -4.5), engraveOn(-1.9, -1, 'raidho', 2.4, 1.2, -4.5)],
     ...SMG_PRESENTATION,
     sights: smgSights(-6.5),
     muzzle: [0, 1.7, -21.6],
@@ -716,6 +745,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     supportGrip: [-0.65, -1.8, -12],
   },
   [WEAPON.SKADI]: {
+    runes: [engraveOn(1.95, 1, 'ingwaz', 2.4, 1.2, -5), engraveOn(-1.95, -1, 'ingwaz', 2.4, 1.2, -5)],
     ...SMG_PRESENTATION,
     muzzle: [0, 2.1, -16.6],
     ...reflex(5.4, -2, SMG_REFLEX_SCALE, 'ingwaz'),
@@ -735,6 +765,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineDropRoll: 0,
   },
   [WEAPON.BERSERKER]: {
+    runes: [engraveOn(1.6, 1, 'uruz', 2.4, 1.5, -4), engraveOn(-1.6, -1, 'uruz', 2.4, 1.5, -4)],
     ...RIFLE_PRESENTATION,
     muzzle: [0, 1.8, -34.9],
     sightTop: 5,
@@ -758,6 +789,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [-0.4, -7, -2],
   },
   [WEAPON.HEIMDALL]: {
+    runes: [engraveOn(1.55, 1, 'algiz', 2.2, 1.3, -4), engraveOn(-1.55, -1, 'algiz', 2.2, 1.3, -4)],
     ...RIFLE_PRESENTATION,
     muzzle: [0, 1.9, -34.9],
     ...reflex(3.4, -2.2, 1, 'algiz'),
@@ -775,6 +807,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [-0.5, -3.2, 0],
   },
   [WEAPON.TYR]: {
+    runes: [engraveOn(1.7, 1, 'tiwaz', 2.4, 1.9, -4), engraveOn(-1.7, -1, 'tiwaz', 2.4, 1.9, -4)],
     ...RIFLE_PRESENTATION,
     muzzle: [0, 1.9, -33.9],
     ...reflex(3.75, -2.5, 1, 'tiwaz'),
@@ -792,6 +825,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [-0.4, -7, -1],
   },
   [WEAPON.FREYR]: {
+    runes: [engraveOn(1.55, 1, 'fehu', 2.4, 1.3, -2), engraveOn(-1.55, -1, 'fehu', 2.4, 1.3, -2)],
     ...RIFLE_PRESENTATION,
     muzzle: [0, 1.85, -27.9],
     sightTop: 4.8,
@@ -815,6 +849,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [-0.6, -2.7, 0],
   },
   [WEAPON.VIDAR]: {
+    runes: [engraveOn(1.8, 1, 'othala', 2.4, 1.3, -2), engraveOn(-1.8, -1, 'othala', 2.4, 1.3, -2)],
     ...RIFLE_PRESENTATION,
     muzzle: [0, 1.95, -32.9],
     sightTop: 8.4,
@@ -833,6 +868,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [-0.6, -2.8, 0],
   },
   [WEAPON.ODIN]: {
+    runes: [engraveOn(1.65, 1, 'ansuz', 2.2, 1.5, -3), engraveOn(-1.65, -1, 'ansuz', 2.2, 1.5, -3)],
     ...RIFLE_PRESENTATION,
     muzzle: [0, 1.8, -32.9],
     sightTop: 8.5,
@@ -850,6 +886,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [-0.4, -6.9, -0.9],
   },
   [WEAPON.ULLR]: {
+    runes: [engraveOn(1.32, 1, 'tiwaz', 2, 1.8, -4), engraveOn(-1.32, -1, 'tiwaz', 2, 1.8, -4)],
     ...SNIPER_PRESENTATION,
     muzzle: [0, 1.7, -37.4],
     sightTop: 7.3,
@@ -869,6 +906,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [-0.95, -1.8, 0.65],
   },
   [WEAPON.FENRIR]: {
+    runes: [engraveOn(1.75, 1, 'nauthiz', 2.2, 1.5, -4), engraveOn(-1.75, -1, 'nauthiz', 2.2, 1.5, -4)],
     ...SNIPER_PRESENTATION,
     muzzle: [0, 1.9, -43.4],
     sightTop: 8.2,
@@ -886,6 +924,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [-1, -3.7, 0.8],
   },
   [WEAPON.SURTR]: {
+    runes: [engraveOn(1.65, 1, 'kaunan', 2.2, 1.45, -4), engraveOn(-1.65, -1, 'kaunan', 2.2, 1.45, -4)],
     ...SNIPER_PRESENTATION,
     muzzle: [0, 1.8, -40.4],
     sightTop: 7.8,

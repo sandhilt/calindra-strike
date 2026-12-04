@@ -2,6 +2,8 @@ import type { MapBuilder } from './builder.ts';
 import { Room } from './room.ts';
 import { computer, laptop, SEMSUNGA_TABLE_TOP, SEMSUNGA_TABLE_Z } from './shopping-boutiques.ts';
 import { DECK, SLAB } from './shopping-levels.ts';
+import { PLAYER_RADIUS } from '../constants.ts';
+import type { BombPoint } from '../defuse.ts';
 
 interface OfficeSpec {
   readonly name: string;
@@ -15,6 +17,8 @@ interface OfficeSpec {
 
 const WALL_THICKNESS = 8;
 const DOOR_HEIGHT = 104;
+/** The walkway through a room: its doorways and the strip of floor between the two wings that no solid stands on. */
+const WALKWAY_WIDTH = 96;
 const CEILING_HEIGHT = DECK - SLAB;
 const PING_PONG_HEIGHT = 32;
 const PING_PONG_TOP_TINT = 0x23754d;
@@ -37,11 +41,20 @@ export const OFFICE_TINTS = { chairSeat: 0x3b4a66, plantLeaf: 0x2f8f4e } as cons
 const OFFICES: readonly OfficeSpec[] = [
   {
     name: 'Sala de reuniões', x: 1184, z: -848, width: 448, depth: 144,
-    doors: { bay: { offset: 0, width: 96 }, atrium: { offset: 0, width: 96 } },
+    doors: { bay: { offset: 0, width: WALKWAY_WIDTH }, atrium: { offset: 0, width: WALKWAY_WIDTH } },
     furnish: meetingRoom,
   },
 ];
 
+const [MEETING_ROOM] = OFFICES;
+/** The open floor on the centre line of the east meeting room, where the walkway crosses it (the west room is its 180 degree mirror). */
+export const MEETING_ROOM_CENTRE: BombPoint = { x: MEETING_ROOM.x, y: 0, z: MEETING_ROOM.z + MEETING_ROOM.depth / 2 };
+/**
+ * The debug defusion disc of a meeting room: the biggest one whose planter's hull still fits the floor all round, between
+ * the walkway's furniture (half its width) and the two walls (half the inside depth less the hull). A disc that fits
+ * cannot reach through a wall, so a bug is planted inside the room, never from the atrium or the bay.
+ */
+export const MEETING_ROOM_SITE_RADIUS_UNITS = Math.min(WALKWAY_WIDTH / 2, (MEETING_ROOM.depth - 2 * WALL_THICKNESS) / 2 - PLAYER_RADIUS);
 /** A table-tennis table whose length runs along x, so it fits a wing with room to walk round both ends. */
 function pingPong(r: Room, x: number, z: number): void {
   const width = 68;

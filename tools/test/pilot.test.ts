@@ -10,6 +10,7 @@ import {
   BTN,
   RF_ALIVE,
   assignedBombSite,
+  PLANT_HOLD_MARGIN_UNITS,
   bombPlaces,
   defuseBases,
   RF_DROP,
@@ -144,7 +145,8 @@ test('hunt plants at its assigned Shopping plant disc on the ground floor and wa
     for (const y of [192, site.y]) {
       const { view, s, pilot } = fixture();
       Object.assign(view.match, { mode: 'defuse', map: 2 });
-      Object.assign(s, { x: site.x, y, z: site.z + 96 });
+      // Inside the bot's hold radius of the disc, which a meeting room's small disc makes much tighter than the old atrium ones.
+      Object.assign(s, { x: site.x, y, z: site.z + (site.radius - PLANT_HOLD_MARGIN_UNITS) / 2 });
       view.roster[0][3] = 0;
       view.bomb = [1, view.id, s.x, s.y, s.z, 0, 0, 0, 0];
       const cmd = pilot.nextCmd(view, { kind: 'hunt' }, nav, world, 1);

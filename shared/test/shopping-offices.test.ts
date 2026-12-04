@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { CollisionWorld, getMaps, type Box } from '../src/index.ts';
+import { CollisionWorld, getMaps, inSiteReach, PLANT_HOLD_MARGIN_UNITS, STAND_HEIGHT, type Box } from '../src/index.ts';
 import { MapBuilder } from '../src/maps/builder.ts';
 import { BAY_ESCALATORS, BAY_FOOT_Z, DECK, SLAB } from '../src/maps/shopping-levels.ts';
 import { OFFICE_TINTS, shoppingOffices } from '../src/maps/shopping-offices.ts';
@@ -36,6 +36,36 @@ describe('Shopping offices', () => {
           && other.min.x <= box.min.x && other.max.x >= box.max.x
           && other.min.z <= box.min.z && other.max.z >= box.max.z);
         assert.ok(ceiling, JSON.stringify(box));
+      }
+    });
+
+    it(`${id} plants its bugs in the meeting rooms, one disc per room for each defending team`, () => {
+      const east = offices.filter((box) => box.min.x > 0);
+      const left = Math.min(...east.map((box) => box.min.x)) + 8;
+      const right = Math.max(...east.map((box) => box.max.x)) - 8;
+      const front = Math.max(...east.map((box) => box.max.z)) - 8;
+      const back = Math.min(...east.map((box) => box.min.z)) + 8;
+      assert.ok(map.defuseSites);
+      for (const sites of map.defuseSites) {
+        assert.deepEqual(sites.map((site) => site.label), ['A', 'B']);
+        const rooms = sites.map((site) => (site.x > 0 ? 1 : -1));
+        assert.deepEqual(rooms.toSorted(), [-1, 1], 'a disc in each room');
+        for (const site of sites) {
+          const turn = site.x > 0 ? 1 : -1;
+          const [x, z] = [site.x * turn, site.z * turn];
+          // The whole disc lies on the room floor, so a bug cannot be planted through a wall or from the atrium.
+          assert.ok(x - site.radius >= left && x + site.radius <= right, `site ${site.label} leaves the room sideways`);
+          assert.ok(z - site.radius >= back && z + site.radius <= front, `site ${site.label} leaves the room through a wall`);
+          assert.equal(site.y, 0);
+          assert.equal(world.hullOverlaps(site.x, site.y, site.z, STAND_HEIGHT), false, 'the planter stands in the clear');
+          for (let turnAngle = 0; turnAngle < 8; turnAngle++) {
+            const hold = site.radius - PLANT_HOLD_MARGIN_UNITS;
+            const px = site.x + hold * Math.cos(turnAngle * Math.PI / 4);
+            const pz = site.z + hold * Math.sin(turnAngle * Math.PI / 4);
+            assert.equal(world.hullOverlaps(px, site.y, pz, STAND_HEIGHT), false, `hold point ${turnAngle} of ${site.label} is blocked`);
+            assert.ok(inSiteReach(site, site.radius, { x: px, y: 0, z: pz }));
+          }
+        }
       }
     });
 

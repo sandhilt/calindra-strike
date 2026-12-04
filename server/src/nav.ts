@@ -16,7 +16,8 @@ export interface NavNode {
   edges: NavEdge[];
 }
 
-const CELL = 48;
+/** Width of one nav cell (units). */
+export const CELL = 48;
 const MAX_STEP = 18; // walkable without jumping (stairs)
 const MAX_JUMP = 40; // plain jump reaches 45
 const MAX_DROP = 300; // roofs and perches: bots jump off

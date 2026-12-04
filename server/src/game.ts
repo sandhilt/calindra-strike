@@ -117,6 +117,7 @@ import {
   weatherSightUnits,
 } from '@calindra-strike/shared';
 import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, sightHeights } from './bot.ts';
+import { reachableDropSpot } from './carrapeta-drop.ts';
 import { NavGrid } from './nav.ts';
 
 const CONFIRMED: Readiness = { kind: 'confirmed' };
@@ -561,7 +562,8 @@ export class Game {
   /** The drop uses the pickup timeout by default. Hold expiry supplies its own redraw deadline. */
   private dropPlayerCarrapeta(p: ServerPlayer, rerollAtTick = this.tick + (this.opts.carrapetaPickupTimeoutSeconds ?? CARRAPETA_PICKUP_TIMEOUT_SECONDS) * TICK_RATE): void {
     const s = p.state;
-    const at = { x: s.x, y: this.groundY(s.x, s.y, s.z), z: s.z };
+    // A death on a perch, roof or in lava must not leave it where only a glider could take it.
+    const at = reachableDropSpot(navFor(this.map), this.map, { x: s.x, y: this.groundY(s.x, s.y, s.z), z: s.z });
     const result = dropCarrapeta(this.carrapeta, p.id, at, rerollAtTick);
     this.carrapeta = result.state;
     if (!result.event) return;

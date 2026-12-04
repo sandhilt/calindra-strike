@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-04
+- The Escritório has weather too (`weather: true` in `escritorio.ts`), on the same clock as the Forja, and a twentieth climate joins the table: **neve com chuva e trovão** (`thundersnow`, snow and rain under lightning). `?viewer&weather=<id>&map=escritorio` opens the explorer there.
 - Debug mode has a **modelo 3D** view: one gun model alone with an orbit camera, fixed views, edges, wireframe, bounding box with sizes and part counts, to look for flaws (`client/src/debug/model-inspector.ts`, `?viewer&inspect=1&weapon=<tag>&view=left`).
 - The map speakers play music: each station has an original song (`SONGS` in `client/src/game/music/songs.ts`) composed and synthesised at runtime in a Web Worker when no operator `.ogg` is supplied, so the repository still ships no audio files. `node client/scripts/render-station-music.ts <dir>` writes them as WAVs.
 - Debug panel: the weapon picker's previous and next buttons sit together on their own line above the selects, so they no longer move as the names change; the explorer's **clima** row is locked on maps without weather, with a note to pick the Forja.

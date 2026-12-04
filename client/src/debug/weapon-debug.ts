@@ -50,7 +50,7 @@ export function opensScenario(request: ViewerRequest | null | undefined): boolea
 export function scenarioStartOf(request: ViewerRequest | null | undefined): ExplorerStart {
   if (!request) return {};
   const climate: ExplorerStart = request.weather
-    ? { map: 'forja', climate: request.weather, flash: request.flash }
+    ? { map: request.map ?? 'forja', climate: request.weather, flash: request.flash }
     : request.gameMode
       ? { map: request.map ?? undefined, mode: request.gameMode, laptop: request.laptop ?? undefined, story: request.story ?? undefined }
       : {};

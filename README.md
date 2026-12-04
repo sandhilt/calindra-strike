@@ -99,9 +99,9 @@ The local client uses `ws://127.0.0.1:7350/ws`. Set `VITE_GAME_SERVER` at build 
 
 ### Map speakers
 
-Forja, Escritório, Shopping Valhalla and Shopping Valhalla: Natal have world speakers that play their map's station when you come within range. Adjust **música** next to **volume** in the pause menu. Music starts at 50%, follows the master volume and is muted at 0%. Station playback is browser ambience and is absent from MCP `get_state.sounds`.
+Every map has world speakers that play their map's station when you come within range. Adjust **música** next to **volume** in the pause menu. Music starts at 50%, follows the master volume and is muted at 0%. Station playback is browser ambience and is absent from MCP `get_state.sounds`.
 
-To supply your own music, create `client/public/music/` and place an Ogg audio file at `forja.ogg`, `escritorio.ogg`, `shopping.ogg` or `shopping-natal.ogg` for the corresponding map. Deploy the client with those files so they are served at `/music/<station>.ogg`. The game ships with no music files. A missing or unreadable track leaves its station silent until you reload the page.
+To supply your own music, create `client/public/music/` and place an Ogg audio file at `forja.ogg`, `escritorio.ogg`, `shopping.ogg` or `shopping-natal.ogg` for the corresponding map. Deploy the client with those files so they are served at `/music/<station>.ogg`. Without a file, each station plays its own original song, generated in the browser when you first come near a speaker: rock de oficina on the Forja, a heavier riff on the Vulcão, swung electric piano at the Escritório, a light bossa in the Shopping and a carol on bells in the Natal mall. The game ships with no music files. To listen to the songs outside the game, run `node client/scripts/render-station-music.ts <dir>`, which writes them as WAV files.
 
 ### Sound packs
 

@@ -1,3 +1,4 @@
+import { stationMusicBuffer } from './music/audio-buffer.ts';
 import {
   BTN,
   IDLE_WARNING_LEAD_MS,
@@ -893,7 +894,7 @@ export class ClientGame {
       if (this.settings.musicVolume === 0) return;
       const track = stationTracks.get(at.station);
       if (track.kind === 'ready') return this.sfx.trackLoop(track.buffer, at, at.station, this.serverNow());
-      if (track.kind === 'idle') void stationTracks.load(at.station, (data) => this.sfx.ctx.decodeAudioData(data));
+      if (track.kind === 'idle') void stationTracks.load(at.station, (data) => this.sfx.ctx.decodeAudioData(data), (station) => stationMusicBuffer(this.sfx.ctx, station));
     }, () => this.serverNow());
   }
 

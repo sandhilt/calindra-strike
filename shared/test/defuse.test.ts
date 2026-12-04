@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOMB_SITE_HEIGHT_UNITS, BOMB_SITE_RADIUS_UNITS, inSiteReach, stepBomb, siteAt, bombPlaces, defuseBases, practiceRound, bombSpawnScore, otherVariant, blackFridayDue, blackFridayMarked, startBlackFriday, bombStandBox, standExit, inBombReach, dropBomb, applyCmd, createPlayerState, CollisionWorld, getMaps, BTN, type BombActor, type BombPlaces, type BombState, NO_JAMS } from '../src/index.ts';
+import { allBombSites, BOMB_SITE_HEIGHT_UNITS, BOMB_SITE_RADIUS_UNITS, inSiteReach, stepBomb, siteAt, bombPlaces, defuseBases, practiceRound, bombSpawnScore, otherVariant, blackFridayDue, blackFridayMarked, startBlackFriday, bombStandBox, standExit, inBombReach, dropBomb, applyCmd, createPlayerState, CollisionWorld, getMaps, BTN, type BombActor, type BombPlaces, type BombState, NO_JAMS } from '../src/index.ts';
 import { BLACK_FRIDAY_FUSE_TICKS, BOMB_SPAWN_KEEPOUT_UNITS, BLACK_FRIDAY_GUARANTEE_ROUND, BOMB_CRATE_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_DESK_SIZE_UNITS, BOMB_DROPPED_TICKS, CTF_PICKUP_RADIUS_UNITS, DEFUSE_RADIUS_UNITS, DEFUSE_TICKS, FUSE_TICKS, PLANT_TICKS, PLAYER_RADIUS, STAND_HEIGHT } from '../src/constants.ts';
 
 it('uses authored defuse heights and resolves both flag bases on maps without them', () => {
@@ -339,6 +339,18 @@ it('resolves a fixed plant site for either side and falls back to the opposing b
     assert.deepEqual(bombPlaces({}, bases, attackers), {
       home: bases[attackers], sites: [{ ...bases[1 - attackers], radius: BOMB_SITE_RADIUS_UNITS, label: 'A' }], attackers,
     });
+  }
+});
+
+it('lists the sites of both teams for the respawn keep-out, and the two bases when the map has no sites', () => {
+  const bases = [{ x: -10, y: 384, z: -20 }, { x: 10, y: 384, z: 20 }] as const;
+  const mine = [{ x: 1, y: 0, z: 2, radius: 136, label: 'A' }, { x: 3, y: 0, z: 4, radius: 136, label: 'B' }] as const;
+  const theirs = [{ x: -1, y: 0, z: -2, radius: 136, label: 'A' }] as const;
+  assert.deepEqual(allBombSites({ defuseSites: [mine, theirs] }, bases), [...theirs, ...mine]);
+  assert.deepEqual(allBombSites({}, bases).map(({ x, z }) => ({ x, z })), [{ x: 10, z: 20 }, { x: -10, z: -20 }]);
+  for (const map of getMaps().filter(m => m.defuseSites)) {
+    const mapBases = defuseBases(map, () => 0);
+    assert.equal(allBombSites(map, mapBases).length, map.defuseSites![0].length + map.defuseSites![1].length, map.id);
   }
 });
 

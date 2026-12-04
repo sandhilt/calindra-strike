@@ -266,10 +266,11 @@ export const WEATHER_FOG_DENSE_NEAR_UNITS = 40;
 export const WEATHER_FOG_DENSE_START = 0.5;
 export const WEATHER_FOG_DENSE_FULL = 0.85;
 /**
- * Share of the fog range (near to far) a bot sees through: past it a player sees the enemy at about a fifth of its
- * colour, so the bot loses it there too (tuning value; 0.7 of a neblina's range is about 470 units).
+ * Share of the fog range (near to far) a bot sees through: at half of it a player still sees the enemy at half its
+ * colour, so the bot loses the player a little before the player loses the bot. Dust and a sand-coloured sky take
+ * contrast away on top of the fog (tuning value; 0.5 gives about 345 units in the neblina, 485 in the sandstorm).
  */
-export const WEATHER_BOT_SIGHT_FOG_SHARE = 0.7;
+export const WEATHER_BOT_SIGHT_FOG_SHARE = 0.5;
 export const WEATHER_STRIKE_WINDOW_MS = 6_000;
 /** Chance that a window holds a strike while its climate has lightning. */
 export const WEATHER_STRIKE_CHANCE = 0.6;

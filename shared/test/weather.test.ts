@@ -126,6 +126,12 @@ test('overcast is cloud with little gloom; the storm has the most gloom of the c
   for (const id of WEATHER_IDS) assert.ok(WEATHERS[id].cloud >= 0 && WEATHERS[id].cloud <= 1, id);
 });
 
+test('a gale can blow dry or with rain', () => {
+  assert.equal(WEATHERS.gale.rain, 0);
+  assert.ok(WEATHERS.squall.rain > 0 && WEATHERS.squall.wind === WEATHERS.gale.wind);
+  assert.ok(WEATHER_SCHEDULE.includes('gale') && WEATHER_SCHEDULE.includes('squall'), 'both turn up in the period');
+});
+
 test('the cloud cover blends with the other levels', () => {
   const half = weatherMix({ id: 'clear', next: 'overcast', blend: 0.5 });
   assert.ok(half.cloud > WEATHERS.clear.cloud && half.cloud < WEATHERS.overcast.cloud);

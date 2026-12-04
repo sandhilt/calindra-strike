@@ -7,7 +7,7 @@ import { parseEclipse } from '../src/debug/weapon-debug.ts';
 test('the explorer clima row offers the clock and every climate, in table order', () => {
   assert.deepEqual(CLIMATE_CHOICES.map((c) => c.v), ['auto', ...WEATHER_IDS]);
   assert.equal(CLIMATE_CHOICES[0].label, 'segue o relógio');
-  assert.equal(CLIMATE_CHOICES.length, 10);
+  assert.equal(CLIMATE_CHOICES.length, WEATHER_IDS.length + 1);
   for (const choice of CLIMATE_CHOICES.slice(1)) assert.ok(choice.label.length > 0);
 });
 

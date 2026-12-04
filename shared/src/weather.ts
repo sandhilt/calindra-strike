@@ -21,7 +21,7 @@ import {
  * The weather of a map that has it (`MapDef.weather`, Forja). It is a pure function of the server clock, like the day
  * cycle: every player sees the same climate with no message. It changes how the yard looks and sounds and nothing else.
  */
-export const WEATHER_IDS = ['clear', 'overcast', 'rain', 'storm', 'snow', 'gale', 'sleet', 'fog', 'embers'] as const;
+export const WEATHER_IDS = ['clear', 'overcast', 'rain', 'storm', 'snow', 'gale', 'squall', 'sleet', 'fog', 'embers'] as const;
 export type WeatherId = (typeof WEATHER_IDS)[number];
 
 export interface WeatherDef {
@@ -54,7 +54,8 @@ export const WEATHERS: Readonly<Record<WeatherId, WeatherDef>> = {
   rain: { label: 'chuva', rain: 0.7, snow: 0, wind: 0.3, fog: 0.1, gloom: 0.5, cloud: 1, embers: 0, dust: 0, lightning: false, weight: 2 },
   storm: { label: 'chuva com trovão', rain: 1, snow: 0, wind: 0.8, fog: 0.15, gloom: 0.8, cloud: 1, embers: 0, dust: 0.2, lightning: true, weight: 1 },
   snow: { label: 'neve', rain: 0, snow: 0.8, wind: 0.2, fog: 0.15, gloom: 0.3, cloud: 1, embers: 0, dust: 0, lightning: false, weight: 1 },
-  gale: { label: 'ventania', rain: 0.2, snow: 0, wind: 1, fog: 0, gloom: 0.3, cloud: 0.5, embers: 0, dust: 1, lightning: false, weight: 1 },
+  gale: { label: 'ventania', rain: 0, snow: 0, wind: 1, fog: 0, gloom: 0.2, cloud: 0.5, embers: 0, dust: 1, lightning: false, weight: 1 },
+  squall: { label: 'ventania com chuva', rain: 0.5, snow: 0, wind: 1, fog: 0.05, gloom: 0.45, cloud: 1, embers: 0, dust: 0.3, lightning: false, weight: 1 },
   sleet: { label: 'neve com chuva', rain: 0.6, snow: 0.6, wind: 0.5, fog: 0.2, gloom: 0.6, cloud: 1, embers: 0, dust: 0, lightning: false, weight: 1 },
   fog: { label: 'neblina', rain: 0, snow: 0, wind: 0.05, fog: 0.85, gloom: 0.4, cloud: 1, embers: 0, dust: 0, lightning: false, weight: 1 },
   embers: { label: 'brasas', rain: 0, snow: 0, wind: 0.3, fog: 0, gloom: 0.25, cloud: 0.3, embers: 1, dust: 0, lightning: false, weight: 1 },

@@ -1,7 +1,8 @@
-import { GOLD_PRICE_MULT, ZPC_BALANCE_CAP, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, ZPC_QUOTE_SEED, ZPC_QUOTE_STEP_MS, ZPC_QUOTE_SWING, ZPC_ROUND_LOSS_REWARD, ZPC_ROUND_WIN_REWARD, ZPC_TEAMKILL_PENALTY } from './constants.ts';
+import { GOLD_PRICE_MULT, MAX_ARMOR, ZPC_ARMOR_PRICE, ZPC_BALANCE_CAP, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, ZPC_QUOTE_SEED, ZPC_QUOTE_STEP_MS, ZPC_QUOTE_SWING, ZPC_ROUND_LOSS_REWARD, ZPC_ROUND_WIN_REWARD, ZPC_TEAMKILL_PENALTY } from './constants.ts';
 import { clamp, hashSeed } from './math.ts';
 import { WEAPON, WEAPONS, isWeaponId, weaponDef, weaponSlot, type WeaponId } from './weapons.ts';
 import type { MatchPhase } from './protocol.ts';
+import type { PlayerState } from './sim.ts';
 
 export function isBuyableWeapon(v: unknown): v is WeaponId {
   return isWeaponId(v) && weaponDef(v).price !== null;
@@ -12,6 +13,29 @@ export function priceOf(weapon: WeaponId, gold: boolean): number | null {
   if (gold && (weaponSlot(def) !== 1 || def.shield !== undefined)) return null;
   const price = def.price;
   return price === null ? null : price * (gold ? GOLD_PRICE_MULT : 1);
+}
+
+/** What the buy menu sells besides weapons. Each id travels on the wire (`buy` request and answer), so ids are append-only. */
+export type BuyItem = 'armor';
+
+interface BuyItemDef {
+  readonly price: number; // ZPC, fixed like the weapon prices
+  /** Whether buying would change nothing. */
+  readonly full: (have: Pick<PlayerState, 'armor'>) => boolean;
+  readonly give: (to: Pick<PlayerState, 'armor'>) => void;
+}
+
+/** Table-driven catalogue of the non-weapon offers: a new item is a row here and a refusal for `full`. */
+export const BUY_ITEMS: Readonly<Record<BuyItem, BuyItemDef>> = {
+  armor: {
+    price: ZPC_ARMOR_PRICE,
+    full: (have) => have.armor >= MAX_ARMOR,
+    give: (to) => { to.armor = MAX_ARMOR; },
+  },
+};
+
+export function isBuyItem(v: unknown): v is BuyItem {
+  return typeof v === 'string' && Object.hasOwn(BUY_ITEMS, v);
 }
 
 /** The weapons the buy menu sells, in shortcut order. */
@@ -49,24 +73,41 @@ export interface BuyState {
   buyWindowMs: number;
 }
 
-export type BuyRefusal = 'server-off' | 'mode' | 'phase' | 'dead' | 'airborne' | 'late' | 'not-for-sale' | 'broke';
+export type BuyRefusal = 'server-off' | 'mode' | 'phase' | 'dead' | 'airborne' | 'late' | 'not-for-sale' | 'armor-full' | 'broke';
 
 export type BuyResult = { ok: true; price: number } | { ok: false; why: BuyRefusal };
 
 const refuse = (why: BuyRefusal): BuyResult => ({ ok: false, why });
 
+/** The checks every purchase shares, in order: the first one that fails is the reason. */
+function contextRefusal(s: BuyState): BuyRefusal | null {
+  if (!s.serverOn) return 'server-off';
+  if (!s.modeOn) return 'mode';
+  if (s.phase !== 'live') return 'phase';
+  if (!s.alive) return 'dead';
+  if (!s.landed) return 'airborne';
+  if (s.msSinceSpawn >= s.buyWindowMs) return 'late';
+  return null;
+}
+
 /** Checked in this order: the first refusal is the reason both the server and the client show. */
 export function canBuy(s: BuyState, weapon: WeaponId, gold = false): BuyResult {
-  if (!s.serverOn) return refuse('server-off');
-  if (!s.modeOn) return refuse('mode');
-  if (s.phase !== 'live') return refuse('phase');
-  if (!s.alive) return refuse('dead');
-  if (!s.landed) return refuse('airborne');
-  if (s.msSinceSpawn >= s.buyWindowMs) return refuse('late');
+  const why = contextRefusal(s);
+  if (why !== null) return refuse(why);
   const price = priceOf(weapon, gold);
   if (price === null) return refuse('not-for-sale');
   if (s.balance < price) return refuse('broke');
   return { ok: true, price };
+}
+
+/** The same order as `canBuy`, with "already full" where a weapon says "not for sale": buying armour at full armour is refused, not charged. */
+export function canBuyItem(s: BuyState, have: Pick<PlayerState, 'armor'>, item: BuyItem): BuyResult {
+  const why = contextRefusal(s);
+  if (why !== null) return refuse(why);
+  const def = BUY_ITEMS[item];
+  if (def.full(have)) return refuse('armor-full');
+  if (s.balance < def.price) return refuse('broke');
+  return { ok: true, price: def.price };
 }
 
 const knotRoll = (knot: number): number => hashSeed(knot, ZPC_QUOTE_SEED) / 4294967296;

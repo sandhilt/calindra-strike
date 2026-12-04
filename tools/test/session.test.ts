@@ -5,7 +5,7 @@ import { createTools } from '../mcp/tools.ts';
 import type { Log } from '../mcp/log.ts';
 import { toolDefinitions } from '../mcp/tools.ts';
 import { BUY_AGENT_WEAPONS } from '../mcp/view.ts';
-import { LOOT_USE_WINDOW_MS, effectiveBalance, quoteFactor, PRIMARY_CHOICES, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, applyCmd, giveWeapon, NO_JAMS, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
+import { LOOT_USE_WINDOW_MS, MAX_ARMOR, ZPC_ARMOR_PRICE, effectiveBalance, quoteFactor, PRIMARY_CHOICES, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, applyCmd, giveWeapon, NO_JAMS, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
 class Socket implements SocketLike {
   readyState = 1;
   sent: string[] = [];
@@ -1618,6 +1618,11 @@ test('get_state.economy carries the wallet, the quote and the prices of the buy 
     { weapon: 'shield', price: 1800, goldPrice: null, affordable: false, goldAffordable: false },
     { weapon: 'draupnir', price: 700, goldPrice: null, affordable: true, goldAffordable: false },
   ]);
+  assert.deepEqual(economy.items, [{ item: 'armor', price: ZPC_ARMOR_PRICE, needed: true, affordable: true }]);
+  const full = createPlayerState();
+  full.armor = MAX_ARMOR;
+  socket.message({ t: 'snap', time, me: packState(full), ps: [], ad: [] });
+  assert.equal(JSON.parse((await callTool(session, 'get_state')).content[0].text).economy.items[0].needed, false);
   socket.message({ t: 'pong', s: time + 11_001 });
   assert.equal(session.getState().economy?.buyWindowSecondsLeft, 0);
   socket.message({ t: 'ev', e: [{ k: 'buyopen', until: time + 30_000 }, { k: 'kill', by: 2, to: welcome.id, w: WEAPON.SMG, hs: 0, streak: 1 }] });
@@ -1664,6 +1669,32 @@ test('buy sends the purchase and answers with the server reply, or no-answer aft
   const silent = callTool(session, 'buy', { weapon: 'sniper' });
   advance(1000);
   assert.deepEqual(JSON.parse((await silent).content[0].text), { weapon: 'sniper', bought: false, why: 'no-answer' });
+  session.close();
+});
+
+test('buy with item armor sends the item request and answers with the server reply', async () => {
+  const { session, socket, advance } = await joinedFor(true);
+  const bought = callTool(session, 'buy', { item: 'armor' });
+  assert.deepEqual(JSON.parse(socket.sent.at(-1)!), { t: 'buy', item: 'armor' });
+  socket.message({ t: 'ev', e: [{ k: 'buy', w: WEAPON.SMG, ok: 1 }] });
+  socket.message({ t: 'ev', e: [{ k: 'buy', item: 'armor', ok: 1 }] });
+  assert.deepEqual(JSON.parse((await bought).content[0].text), { item: 'armor', bought: true });
+
+  const full = callTool(session, 'buy', { item: 'armor' });
+  socket.message({ t: 'ev', e: [{ k: 'buy', item: 'armor', ok: 0, why: 'armor-full' }] });
+  assert.deepEqual(JSON.parse((await full).content[0].text), { item: 'armor', bought: false, why: 'armor-full' });
+
+  const silent = callTool(session, 'buy', { item: 'armor' });
+  advance(1000);
+  assert.deepEqual(JSON.parse((await silent).content[0].text), { item: 'armor', bought: false, why: 'no-answer' });
+
+  for (const args of [{}, { item: 'helmet' }, { item: 'armor', weapon: 'smg' }, { item: 'armor', gold: true }]) {
+    assert.equal((await callTool(session, 'buy', args)).isError, true, JSON.stringify(args));
+  }
+  assert.equal(socket.sent.filter((m) => m.includes('"buy"')).length, 3);
+  const buy = toolDefinitions.find((tool) => tool.name === 'buy');
+  assert.deepEqual(buy?.properties.item, { type: 'string', enum: ['armor'] });
+  assert.deepEqual(buy?.required, []);
   session.close();
 });
 

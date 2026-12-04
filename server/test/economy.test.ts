@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { ECONOMY_SPAWN_PRIMARY, effectiveBalance, quoteFactor, storedAfterSpend, priceOf, RF_GOLD, SNAPSHOT_EVERY_TICKS, WEAPON, ctfBases, weaponDef, type GameMode, type ServerMsg } from '@calindra-strike/shared';
+import { ECONOMY_SPAWN_PRIMARY, MAX_ARMOR, ZPC_ARMOR_PRICE, CARRAPETA_ARMOR, effectiveBalance, quoteFactor, storedAfterSpend, priceOf, RF_GOLD, SNAPSHOT_EVERY_TICKS, WEAPON, ctfBases, weaponDef, type GameMode, type ServerMsg } from '@calindra-strike/shared';
 import { Game, type GameOptions, type ServerPlayer, type ZpcOptions } from '../src/game.ts';
 
 const OPEN: ZpcOptions = { enabled: true, start: 800, cap: 16000, buyWindowMs: 30_000, balanceStepMs: 5000 };
@@ -222,6 +222,86 @@ it('gives bots no wallet and sells them nothing', () => {
   game.buy(bot, WEAPON.RIFLE);
   assert.equal(bot.wallet, null);
   assert.equal(bot.state.primary, bot.primaryChoice);
+});
+
+it('sells armour: sets it to the maximum, charges the price at the held quote and answers the buyer', () => {
+  const { game, players: [p] } = setup();
+  land(p);
+  p.state.armor = 20;
+  p.wallet = 2000;
+  p.events.length = 0;
+  game.buyItem(p, 'armor');
+  assert.equal(p.state.armor, MAX_ARMOR);
+  assert.equal(p.wallet, storedAfterSpend(2000, quoteFactor(game.now(), OPEN.balanceStepMs), ZPC_ARMOR_PRICE));
+  assert.ok(p.wallet < 2000);
+  assert.deepEqual(p.events.filter((e) => e.k === 'buy'), [{ k: 'buy', item: 'armor', ok: 1 }]);
+  assert.deepEqual(p.events.filter((e) => e.k === 'wallet'), [{ k: 'wallet', zpc: p.wallet }]);
+  assert.equal(p.state.weapon, WEAPON.RIFLE, 'the weapon in hand is untouched');
+});
+
+it('refuses armour when full or broke, outside the buy window, dead, airborne and in another mode, without charging', () => {
+  const { game, players: [p] } = setup();
+  land(p);
+  p.wallet = 5000;
+  p.state.armor = MAX_ARMOR;
+  game.buyItem(p, 'armor');
+  p.state.armor = CARRAPETA_ARMOR;
+  game.buyItem(p, 'armor');
+  p.state.armor = 0;
+  p.wallet = 5;
+  game.buyItem(p, 'armor');
+  p.wallet = 5000;
+  p.spawnTick = game.tick - 2000;
+  game.buyItem(p, 'armor');
+  p.spawnTick = game.tick;
+  p.alive = false;
+  game.buyItem(p, 'armor');
+  p.alive = true;
+  p.state.dropping = true;
+  game.buyItem(p, 'armor');
+  land(p);
+  assert.deepEqual(buyWhy(p), ['armor-full', 'armor-full', 'broke', 'late', 'dead', 'airborne']);
+  assert.equal(p.state.armor, 0);
+  assert.equal(p.wallet, 5000);
+
+  const tdm = setup(2, 'tdm');
+  const t = tdm.players[0];
+  land(t);
+  t.wallet = 5000;
+  tdm.game.buyItem(t, 'armor');
+  assert.deepEqual(buyWhy(t), ['mode']);
+  assert.equal(t.state.armor, 0);
+
+  const off = setup(2, 'ctf', { zpc: { ...OPEN, enabled: false } });
+  land(off.players[0]);
+  off.players[0].wallet = 5000;
+  off.game.buyItem(off.players[0], 'armor');
+  assert.deepEqual(buyWhy(off.players[0]), ['server-off']);
+});
+
+it('sells armour at the edge of affordability in the held quote window, and gives bots nothing', () => {
+  const { game, players: [p] } = setup();
+  land(p);
+  const factor = quoteFactor(game.now(), OPEN.balanceStepMs);
+  let edge = Math.floor(ZPC_ARMOR_PRICE / factor);
+  while (effectiveBalance(edge, factor) < ZPC_ARMOR_PRICE) edge++;
+  p.wallet = edge - 1;
+  game.buyItem(p, 'armor');
+  assert.deepEqual(buyWhy(p), ['broke']);
+  assert.equal(p.wallet, edge - 1);
+  p.wallet = edge;
+  game.buyItem(p, 'armor');
+  assert.equal(p.wallet, 0);
+  assert.equal(p.state.armor, MAX_ARMOR);
+
+  (game as any).addBot();
+  const bot = [...game.players.values()].find((q) => q.brain !== null);
+  assert.ok(bot);
+  land(bot);
+  const before = bot.state.armor;
+  game.buyItem(bot, 'armor');
+  assert.equal(bot.wallet, null);
+  assert.equal(bot.state.armor, before);
 });
 
 it('buys gold at twice the standard price and reports the equipped variant', () => {

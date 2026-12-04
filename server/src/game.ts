@@ -103,7 +103,7 @@ import {
   practiceRound,
   weaponDef,
   weaponDamage,
-  canBuy, ECONOMY_SPAWN_PRIMARY, effectiveBalance, quoteFactor, storedAfterSpend,
+  BUY_ITEMS, canBuy, canBuyItem, type BuyItem, type BuyState, ECONOMY_SPAWN_PRIMARY, effectiveBalance, quoteFactor, storedAfterSpend,
   hasEconomy,
   isFirstBlood,
   killReward,
@@ -1930,26 +1930,53 @@ export class Game {
   /** The menu asks the server; the server decides and answers the buyer with a `buy` event. */
   buy(p: ServerPlayer, weapon: WeaponId, gold = false): void {
     if (p.wallet === null) return;
-    const now = this.now();
-    const factor = quoteFactor(now, this.zpc.balanceStepMs);
-    const result = canBuy({
-      serverOn: this.zpc.enabled,
-      modeOn: hasEconomy(this.mode),
-      phase: this.phase,
-      alive: p.alive,
-      landed: !p.state.dropping,
-      balance: effectiveBalance(p.wallet, factor),
-      msSinceSpawn: now - Math.round(p.spawnTick * TICK_MS),
-      buyWindowMs: this.zpc.buyWindowMs,
-    }, weapon, gold);
+    const { state, factor } = this.buyContext(p, p.wallet);
+    const result = canBuy(state, weapon, gold);
     if (!result.ok) {
       p.events.push({ k: 'buy', w: weapon, ok: 0, why: result.why });
       return;
     }
-    this.credit(p, storedAfterSpend(p.wallet, factor, result.price) - p.wallet);
+    this.spend(p, p.wallet, factor, result.price);
     giveWeapon(p.state, weapon);
     if (gold) p.state.gold = true;
     p.events.push({ k: 'buy', w: weapon, ok: 1, ...(gold ? { g: 1 } : {}) });
+  }
+
+  /** Buys a non-weapon offer (armour) under the same wallet, window and quote-factor rules as a weapon. */
+  buyItem(p: ServerPlayer, item: BuyItem): void {
+    if (p.wallet === null) return;
+    const { state, factor } = this.buyContext(p, p.wallet);
+    const result = canBuyItem(state, p.state, item);
+    if (!result.ok) {
+      p.events.push({ k: 'buy', item, ok: 0, why: result.why });
+      return;
+    }
+    this.spend(p, p.wallet, factor, result.price);
+    BUY_ITEMS[item].give(p.state);
+    p.events.push({ k: 'buy', item, ok: 1 });
+  }
+
+  /** What the pure purchase rules read: the match, the player's window and the spendable balance at this instant's factor. */
+  private buyContext(p: ServerPlayer, wallet: number): { state: BuyState; factor: number } {
+    const now = this.now();
+    const factor = quoteFactor(now, this.zpc.balanceStepMs);
+    return {
+      factor,
+      state: {
+        serverOn: this.zpc.enabled,
+        modeOn: hasEconomy(this.mode),
+        phase: this.phase,
+        alive: p.alive,
+        landed: !p.state.dropping,
+        balance: effectiveBalance(wallet, factor),
+        msSinceSpawn: now - Math.round(p.spawnTick * TICK_MS),
+        buyWindowMs: this.zpc.buyWindowMs,
+      },
+    };
+  }
+
+  private spend(p: ServerPlayer, wallet: number, factor: number, price: number): void {
+    this.credit(p, storedAfterSpend(wallet, factor, price) - wallet);
   }
 
   // ------------------------------------------------------------ loot bags

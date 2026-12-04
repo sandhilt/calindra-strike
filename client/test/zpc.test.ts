@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { effectiveBalance, quoteFactor, BUY_MENU_WEAPONS, WEAPON, weaponDef, type BuyRefusal } from '@calindra-strike/shared';
+import { effectiveBalance, quoteFactor, BUY_MENU_WEAPONS, MAX_ARMOR, WEAPON, ZPC_ARMOR_PRICE, weaponDef, type BuyRefusal } from '@calindra-strike/shared';
 import { numberedMenuItem, WEAPON_MENU_DIGITS } from '../src/game/weapon-menu.ts';
-import { BUY_WEAPONS, buyMenuPage, groupedBuyKey, buyHint, buyChoiceAt, buyNavKey, rebuyRefusal, spendableZpc, buyMenuKey, buyRows, formatZpc, quoteTrend, refusalText, sparkPoints, BUY_FLIP_CODE, type BuyCursor } from '../src/game/zpc.ts';
+import { ARMOR_BOUGHT_NOTICE, BUY_ARMOR_CODE, BUY_WEAPONS, armorOffer, armorRefusal, buyMenuPage, groupedBuyKey, buyHint, buyChoiceAt, buyNavKey, rebuyRefusal, spendableZpc, buyMenuKey, buyRows, formatZpc, quoteTrend, refusalText, sparkPoints, BUY_FLIP_CODE, type BuyCursor } from '../src/game/zpc.ts';
 
 const original = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG];
 
@@ -42,11 +42,40 @@ test('money reads as ZPC and whole numbers', () => {
 });
 
 test('every refusal reason has its own line of text', () => {
-  const reasons: BuyRefusal[] = ['server-off', 'mode', 'phase', 'dead', 'airborne', 'late', 'not-for-sale', 'broke'];
+  const reasons: BuyRefusal[] = ['server-off', 'mode', 'phase', 'dead', 'airborne', 'late', 'not-for-sale', 'armor-full', 'broke'];
   const texts = reasons.map((why) => refusalText(why));
   assert.ok(texts.every((text) => text.length > 0));
   assert.equal(new Set(texts).size, reasons.length);
   assert.equal(refusalText('broke'), 'ZPC insuficiente');
+  assert.equal(refusalText('armor-full'), 'colete cheio');
+});
+
+test('the vest is one fixed key on every page, and no other menu key', () => {
+  assert.equal(BUY_ARMOR_CODE, 'KeyC');
+  assert.notEqual(BUY_ARMOR_CODE, BUY_FLIP_CODE);
+  assert.equal(buyNavKey(BUY_ARMOR_CODE, { row: 0, gold: false }), null);
+  assert.equal(buyMenuKey(BUY_ARMOR_CODE), null);
+  for (const category of [null, 'pistol', 'rifle'] as const) {
+    const page = buyMenuPage(BUY_WEAPONS, category);
+    const entries: readonly unknown[] = page.kind === 'categories' ? page.categories : page.weapons;
+    assert.equal(numberedMenuItem(BUY_ARMOR_CODE, entries), null);
+  }
+});
+
+test('the vest offer shows its price, the shortfall and whether armour is full', () => {
+  assert.deepEqual(armorOffer(5000, 0), { price: ZPC_ARMOR_PRICE, missing: 0, full: false });
+  assert.deepEqual(armorOffer(ZPC_ARMOR_PRICE - 50, 40), { price: ZPC_ARMOR_PRICE, missing: 50, full: false });
+  assert.deepEqual(armorOffer(5000, MAX_ARMOR), { price: ZPC_ARMOR_PRICE, missing: 0, full: true });
+  assert.equal(armorOffer(0, 200).full, true, 'a Carrapeta holder is above the maximum');
+  assert.equal(ARMOR_BOUGHT_NOTICE, 'colete comprado');
+});
+
+test('the vest checks run in the server order: full armour first, then money', () => {
+  assert.equal(armorRefusal(5000, 0), null);
+  assert.equal(armorRefusal(ZPC_ARMOR_PRICE, MAX_ARMOR - 1), null);
+  assert.equal(armorRefusal(ZPC_ARMOR_PRICE - 1, 0), 'broke');
+  assert.equal(armorRefusal(0, MAX_ARMOR), 'armor-full');
+  assert.equal(armorRefusal(5000, MAX_ARMOR), 'armor-full');
 });
 
 test('the chart line puts the oldest quote left and the highest at the top', () => {
@@ -92,8 +121,8 @@ test('buy rows use the live spendable balance for the shortfall', () => {
 
 test('the hint uses the current bindings, rounds up until the deadline and names the rebuy key', () => {
   assert.equal(buyHint(0, null, 'M', 'U'), null);
-  assert.equal(buyHint(1, 12000, 'M', 'U'), 'M · comprar armas (12 s) · U recompra');
-  assert.equal(buyHint(11999, 12000, 'K', 'L'), 'K · comprar armas (1 s) · L recompra');
+  assert.equal(buyHint(1, 12000, 'M', 'U'), 'M · comprar armas e colete (12 s) · U recompra');
+  assert.equal(buyHint(11999, 12000, 'K', 'L'), 'K · comprar armas e colete (1 s) · L recompra');
   assert.equal(buyHint(12000, 12000, 'K', 'L'), null);
   assert.equal(buyHint(12001, 12000, 'K', 'L'), null);
 });

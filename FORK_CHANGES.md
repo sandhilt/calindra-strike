@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-04
+- The Eu Entrego status line is a chip per team (backpack icon, team name in its colour and where its backpack is, 17 px, `.flag-chip` in `client/src/styles.css`, built by `Hud.setFlags`), and the backpack warnings on the left are larger (19 px title, 15 px detail), since players found them small. HUD only.
 - The Eu Entrego backpack carrier moves at 92% speed (`CTF_CARRY_SPEED_MULT`, `carrySpeedMult` in `shared/src/ctf.ts`). The server sets `PlayerState.carrying` from the flags and the packed self state carries it for prediction, so protocol 43.
 - Eu Entrego now schedules two Entrega Expressa events per match. Each doubles capture points for 40 seconds and adds a HUD countdown and MCP state (`shared/src/ctf.ts`). The snapshot deadline and transition events are additive.
 - Bots on the Forja no longer see through the fog: the server reads the climate from its clock and caps how far a bot picks up an enemy at 0.7 of the fog range (`weatherSightUnits` in `shared/src/weather.ts`, `WEATHER_BOT_SIGHT_FOG_SHARE`, passed as `BotEnv.sightUnits` to `BotBrain.scan`): about 470 units in the neblina, 640 in the sandstorm and 1230 in the nevasca, against up to 2000 before. A clear day leaves their sight as it was. The MCP `hunt` pilot gets the same cap. No protocol bump.

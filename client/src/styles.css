@@ -3093,6 +3093,23 @@ input:focus-visible {
   overflow-wrap: anywhere;
 }
 .flag-status { top: 94px; display: flex; gap: 16px; font-size: 12px; }
+/* One Eu Entrego backpack per chip: team colour border, the backpack icon, the team and where its backpack is, readable at a glance. */
+.flag-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 10px;
+  border: 2px solid var(--team);
+  border-radius: 10px;
+  background: rgba(19, 19, 18, 0.88);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--team) 30%, transparent);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.flag-chip svg { width: 24px; height: 24px; flex: none; color: var(--team); }
+.flag-chip b { color: var(--team); font-weight: 800; letter-spacing: 0.02em; }
 .lunch-row { display: flex; flex-direction: column; align-items: center; gap: 3px; white-space: nowrap; }
 .lunch-row-big { font-family: var(--mono); font-size: 30px; line-height: 1; letter-spacing: -0.02em; color: #fff; }
 .lunch-row small { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
@@ -3105,7 +3122,7 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: min(320px, calc(100% - 32px));
+  max-width: min(380px, calc(100% - 32px));
   pointer-events: none;
 }
 .flag-alert {
@@ -3123,10 +3140,10 @@ input:focus-visible {
 }
 .flag-alert[data-kind="stolen"] { --tone: #ff5b4d; animation: flag-alert-pulse 1.1s ease-in-out infinite; }
 .flag-alert[data-kind="away"] { --tone: #ffb020; }
-.flag-alert svg { width: 30px; height: 30px; flex: none; color: var(--tone); }
+.flag-alert svg { width: 38px; height: 38px; flex: none; color: var(--tone); }
 .flag-alert-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-.flag-alert-text b { font-size: 15px; letter-spacing: 0.02em; color: var(--tone); }
-.flag-alert-text span { font-size: 12px; color: #e8edf3; overflow-wrap: anywhere; }
+.flag-alert-text b { font-size: 19px; letter-spacing: 0.02em; color: var(--tone); }
+.flag-alert-text span { font-size: 15px; color: #e8edf3; overflow-wrap: anywhere; }
 @keyframes flag-alert-pulse {
   50% { box-shadow: 0 0 26px color-mix(in srgb, var(--tone) 70%, transparent); }
 }
@@ -3134,7 +3151,8 @@ input:focus-visible {
   .flag-alert[data-kind="stolen"] { animation: none; }
 }
 @media (max-width: 600px) {
-  .flag-status { top: 82px; flex-direction: column; gap: 3px; width: max-content; }
+  .flag-status { top: 82px; flex-direction: column; gap: 4px; width: max-content; }
+  .flag-chip { font-size: 15px; padding: 5px 10px 5px 8px; }
   .flag-alerts { top: 150px; }
 }
 

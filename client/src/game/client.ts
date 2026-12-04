@@ -157,7 +157,7 @@ import { surfaceOf } from './surface.ts';
 import { Panting } from './panting.ts';
 import { weatherBedLevels } from './weather-bed.ts';
 import { onDuct } from '@calindra-strike/shared';
-import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix } from '@calindra-strike/shared';
+import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { PodiumScene } from './render/podium.ts';
 import { FollowedViewTracker } from './render/follow-view.ts';
@@ -744,7 +744,7 @@ export class ClientGame {
     lookAt(look, looks, cycle);
     const solar = eclipse.kind === 'solar' ? eclipse.depth : 0;
     dimForSolarEclipse(look, solar);
-    if (this.map.weather) this.lightWeather(world, look, now);
+    if (this.map.weather) this.lightWeather(world, look, now, this.map.weather);
     world.setSky(moon, eclipse.kind === 'lunar' ? eclipse.depth : 0, solar, eclipse.progress);
     world.applyLook(look);
     this.renderer.toneMappingExposure = look.exposure;
@@ -755,12 +755,12 @@ export class ClientGame {
    * Grades the look into the weather of the map now and hands its levels to the world. A strike flashes the light for a
    * moment and its thunder is queued once, when it is first seen, timed by its distance.
    */
-  private lightWeather(world: WorldView, look: DayLook, now: number): void {
-    weatherAt(now, this.weatherCycle);
+  private lightWeather(world: WorldView, look: DayLook, now: number, pool: WeatherPoolId): void {
+    weatherAt(now, pool, this.weatherCycle);
     weatherMix(this.weatherCycle, this.weatherLevels);
     world.setWeather(this.weatherLevels);
     world.setClouds(this.weatherLevels.cloud, advanceCloudDrift(this.cloudDrift, this.weatherLevels.wind, now));
-    const struck = lightningAt(now, this.lightning, this.lightningProbe);
+    const struck = lightningAt(now, this.lightning, scheduledClimateOf(pool), this.lightningProbe);
     const { lightning } = this.weatherLevels;
     if (struck && lightning > 0 && this.lightning.strike !== this.lightningHeard) {
       this.lightningHeard = this.lightning.strike;

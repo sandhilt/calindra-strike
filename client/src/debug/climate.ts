@@ -1,4 +1,4 @@
-import { WEATHER_IDS, WEATHERS, eclipseAt, moonPhaseAt, weatherAt, type ClimateAt, type Eclipse, type GameMode, type MoonPhase, type WeatherId } from '@calindra-strike/shared';
+import { WEATHER_POOLS, WEATHERS, eclipseAt, moonPhaseAt, scheduledClimateOf, type ClimateAt, type Eclipse, type GameMode, type MoonPhase, type WeatherId, type WeatherPoolId } from '@calindra-strike/shared';
 import type { LaptopStage } from './scenario-mode.ts';
 import type { Carrying, SpectateChoice } from './scenario-spectate.ts';
 import { MAX_PITCH_RADIANS } from './fly-camera.ts';
@@ -90,18 +90,35 @@ export interface ExplorerStart {
   walking?: boolean;
 }
 
-/** The **clima** row of the explorer: the clock first, then every climate in schedule-table order. */
-export const CLIMATE_CHOICES: readonly { v: ClimateChoice; label: string }[] = [
-  { v: 'auto', label: 'segue o relógio' },
-  ...WEATHER_IDS.map((id) => ({ v: id, label: WEATHERS[id].label })),
-];
+/**
+ * The **clima** row of the explorer on a map: the clock first, then the climates of the map's pool in table order. A map
+ * without weather lists the clock only, and its row is locked.
+ */
+export function climateChoicesOf(pool: WeatherPoolId | undefined): readonly { v: ClimateChoice; label: string }[] {
+  const ids: readonly WeatherId[] = pool ? WEATHER_POOLS[pool] : [];
+  return [{ v: 'auto', label: 'segue o relógio' }, ...ids.map((id) => ({ v: id, label: WEATHERS[id].label }))];
+}
 
-/** A climate forced by the choice, or the schedule on the page clock: the same rules the match reads. */
-export function climateFunction(choice: ClimateChoice): ClimateAt {
-  if (choice === 'auto') return weatherAt;
+/**
+ * The climate choice a map shows: a climate outside the map's pool falls back to the clock. A map without weather keeps
+ * the choice, so it comes back on the next weather map.
+ */
+export function climateOnMap(choice: ClimateChoice, pool: WeatherPoolId | undefined): ClimateChoice {
+  if (!pool || choice === 'auto') return choice;
+  const ids: readonly WeatherId[] = WEATHER_POOLS[pool];
+  return ids.includes(choice) ? choice : 'auto';
+}
+
+/** A climate held for good by the choice, or the pool's schedule on the page clock. A map without weather never reads it, so its clock is clear. */
+export function climateFunction(choice: ClimateChoice, pool: WeatherPoolId | undefined): ClimateAt {
+  if (choice !== 'auto') return forcedClimate(choice);
+  return pool ? scheduledClimateOf(pool) : forcedClimate('clear');
+}
+
+function forcedClimate(id: WeatherId): ClimateAt {
   return (_at, into) => {
-    into.id = choice;
-    into.next = choice;
+    into.id = id;
+    into.next = id;
     into.blend = 0;
     return into;
   };

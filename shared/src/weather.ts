@@ -20,14 +20,27 @@ import {
 import type { MapDef } from './maps/types.ts';
 
 /**
- * The weather of a map that has it (`MapDef.weather`, Forja). It is a pure function of the server clock, like the day
- * cycle: every player sees the same climate with no message. It changes how the yard looks and sounds and nothing else.
+ * The weather of a map that has it (`MapDef.weather` names its pool, `WEATHER_POOLS`). It is a pure function of the
+ * server clock, like the day cycle: every player sees the same climate with no message. It changes how the yard looks
+ * and sounds and nothing else.
  */
 export const WEATHER_IDS = [
   'clear', 'overcast', 'rain', 'storm', 'snow', 'gale', 'squall', 'sleet', 'fog', 'embers',
   'extraSunny', 'clouds', 'clearing', 'drizzle', 'dryStorm', 'lightSnow', 'blizzard', 'smog', 'sandstorm', 'thundersnow',
 ] as const;
 export type WeatherId = (typeof WEATHER_IDS)[number];
+
+/**
+ * The climates each map's weather draws from (`MapDef.weather` names one). The Forja has every climate; the Escritório
+ * is an office open to the sky, so it has no forge embers and no sandstorm. Every pool holds `clear`, so its period
+ * starts calm.
+ */
+const OFFICE_CLIMATES: readonly WeatherId[] = WEATHER_IDS.filter((id) => id !== 'embers' && id !== 'sandstorm');
+export const WEATHER_POOLS = {
+  forge: WEATHER_IDS,
+  office: OFFICE_CLIMATES,
+} as const satisfies Record<string, readonly WeatherId[]>;
+export type WeatherPoolId = keyof typeof WEATHER_POOLS;
 
 export interface WeatherDef {
   label: string;
@@ -114,37 +127,36 @@ export function createWeatherMix(): WeatherMix {
   return { rain: 0, snow: 0, wind: 0, fog: 0, gloom: 0, cloud: 0, embers: 0, dust: 0, heat: 0, smog: 0, lightning: 0 };
 }
 
-/** The weather picked for one slot: a seeded roll weighted by `weight`, skipping the climates in `excluded`. */
-function pickWeather(roll: number, excluded: readonly WeatherId[]): WeatherId {
-  const open = WEATHER_IDS.filter((id) => !excluded.includes(id));
-  const total = open.reduce((sum, id) => sum + WEATHERS[id].weight, 0);
+/** The climate picked for one slot: a seeded roll weighted by `weight`, over the climates of a pool. */
+function pickWeather(roll: number, pool: readonly WeatherId[]): WeatherId {
+  const total = pool.reduce((sum, id) => sum + WEATHERS[id].weight, 0);
   let at = roll * total;
-  for (const id of open) {
+  for (const id of pool) {
     at -= WEATHERS[id].weight;
     if (at < 0) return id;
   }
-  return open[open.length - 1];
+  return pool[pool.length - 1];
 }
 
 /** Seed offset of the rolls that order the period, apart from the rolls that fill it. */
 const ORDER_SEED = 1000;
 
 /**
- * One period of climates. Every climate appears at least once, the other slots are drawn by `weight`, no climate
- * repeats back to back, the last slot differs from the first so the period joins up, and the first slot is clear.
- * Built once: it is a pure table, so every client holds the same one.
+ * One period of a pool's climates. Every climate of the pool appears at least once, the other slots are drawn by
+ * `weight`, no climate repeats back to back, the last slot differs from the first so the period joins up, and the first
+ * slot is clear. Built once per pool: it is a pure table, so every client holds the same one.
  */
-function buildSchedule(): readonly WeatherId[] {
-  const left = new Map<WeatherId, number>(WEATHER_IDS.map((id) => [id, 1]));
-  for (let slot = WEATHER_IDS.length; slot < WEATHER_PERIOD_SLOTS; slot++) {
-    const id = pickWeather(cycleRoll(slot), []);
+function buildSchedule(pool: readonly WeatherId[]): readonly WeatherId[] {
+  const left = new Map<WeatherId, number>(pool.map((id) => [id, 1]));
+  for (let slot = pool.length; slot < WEATHER_PERIOD_SLOTS; slot++) {
+    const id = pickWeather(cycleRoll(slot), pool);
     left.set(id, (left.get(id) ?? 0) + 1);
   }
   const ids: WeatherId[] = ['clear'];
   left.set('clear', (left.get('clear') ?? 1) - 1);
   for (let slot = 1; slot < WEATHER_PERIOD_SLOTS; slot++) {
     const remaining = WEATHER_PERIOD_SLOTS - slot;
-    const open = WEATHER_IDS.filter((id) => (left.get(id) ?? 0) > 0 && id !== ids[slot - 1] && (slot < WEATHER_PERIOD_SLOTS - 1 || id !== ids[0]));
+    const open = pool.filter((id) => (left.get(id) ?? 0) > 0 && id !== ids[slot - 1] && (slot < WEATHER_PERIOD_SLOTS - 1 || id !== ids[0]));
     // A climate holding half the slots left must go now, or it would end up back to back.
     const crowded = open.find((id) => (left.get(id) ?? 0) * 2 > remaining);
     const id = crowded ?? open[Math.floor(cycleRoll(slot + ORDER_SEED) * open.length)];
@@ -154,15 +166,25 @@ function buildSchedule(): readonly WeatherId[] {
   return ids;
 }
 
-export const WEATHER_SCHEDULE: readonly WeatherId[] = buildSchedule();
+/** The period of each pool, built once. Every period has `WEATHER_PERIOD_SLOTS` slots. */
+const SCHEDULES: Readonly<Record<WeatherPoolId, readonly WeatherId[]>> = {
+  forge: buildSchedule(WEATHER_POOLS.forge),
+  office: buildSchedule(WEATHER_POOLS.office),
+};
 
-/** The climate at a server time (time 0 is the first slot of the first period, which is clear). Pass `into` to reuse one object. */
-export function weatherAt(serverMs: number, into: WeatherCycle = createWeatherCycle()): WeatherCycle {
+/** One repeating period of a pool's climates, as the clock reads it. */
+export function weatherSchedule(pool: WeatherPoolId): readonly WeatherId[] {
+  return SCHEDULES[pool];
+}
+
+/** The climate of a pool at a server time (time 0 is the first slot of the first period, which is clear). Pass `into` to reuse one object. */
+export function weatherAt(serverMs: number, pool: WeatherPoolId, into: WeatherCycle = createWeatherCycle()): WeatherCycle {
+  const schedule = SCHEDULES[pool];
   const slot = Math.floor(serverMs / WEATHER_SLOT_MS);
   const within = serverMs - slot * WEATHER_SLOT_MS;
   const index = ((slot % WEATHER_PERIOD_SLOTS) + WEATHER_PERIOD_SLOTS) % WEATHER_PERIOD_SLOTS;
-  into.id = WEATHER_SCHEDULE[index];
-  into.next = WEATHER_SCHEDULE[(index + 1) % WEATHER_PERIOD_SLOTS];
+  into.id = schedule[index];
+  into.next = schedule[(index + 1) % WEATHER_PERIOD_SLOTS];
   into.blend = Math.max(0, (within - (WEATHER_SLOT_MS - WEATHER_TRANSITION_MS)) / WEATHER_TRANSITION_MS);
   return into;
 }
@@ -228,7 +250,7 @@ export function weatherFogRange(dayNearUnits: number, dayFarUnits: number, fog: 
  */
 export function weatherSightUnits(map: Pick<MapDef, 'weather' | 'theme'>, serverMs: number): number {
   if (!map.weather) return Infinity;
-  const { near, far } = weatherFogRange(map.theme.fogNear, map.theme.fogFar, weatherMix(weatherAt(serverMs)).fog);
+  const { near, far } = weatherFogRange(map.theme.fogNear, map.theme.fogFar, weatherMix(weatherAt(serverMs, map.weather)).fog);
   return near + (far - near) * WEATHER_BOT_SIGHT_FOG_SHARE;
 }
 
@@ -245,8 +267,19 @@ export function createLightning(): Lightning {
   return { strike: -1, sinceMs: 0, azimuth: 0, distanceUnits: 0 };
 }
 
-/** Where the climate of a time is read from: the schedule, or a climate forced by the scenario explorer. */
+/** Where the climate of a time is read from: a pool's schedule, or a climate forced by the scenario explorer. */
 export type ClimateAt = (serverMs: number, into: WeatherCycle) => WeatherCycle;
+
+/** The schedule of each pool as a climate function, one per pool, so reading it allocates nothing per frame. */
+const SCHEDULED_CLIMATES: Readonly<Record<WeatherPoolId, ClimateAt>> = {
+  forge: (serverMs, into) => weatherAt(serverMs, 'forge', into),
+  office: (serverMs, into) => weatherAt(serverMs, 'office', into),
+};
+
+/** The pool's schedule read on the clock: what the match, the MCP pilot and the explorer's clock setting use. */
+export function scheduledClimateOf(pool: WeatherPoolId): ClimateAt {
+  return SCHEDULED_CLIMATES[pool];
+}
 
 /** Each window's strike, or null: a seeded chance, a seeded moment inside the window, and only in a climate with lightning. */
 function strikeAt(window: number, probe: WeatherCycle, climateAt: ClimateAt): number | null {
@@ -259,7 +292,7 @@ function strikeAt(window: number, probe: WeatherCycle, climateAt: ClimateAt): nu
  * Finds the last strike within the lookback (none before time 0, so a fresh server stays calm) and writes it into `into`. Returns false when none is near. Every client
  * finds the same strikes, so the flash and the thunder land together.
  */
-export function lightningAt(serverMs: number, into: Lightning, probe: WeatherCycle = createWeatherCycle(), climateAt: ClimateAt = weatherAt): boolean {
+export function lightningAt(serverMs: number, into: Lightning, climateAt: ClimateAt, probe: WeatherCycle = createWeatherCycle()): boolean {
   const newest = Math.floor(serverMs / WEATHER_STRIKE_WINDOW_MS);
   for (let window = newest; window > newest - WEATHER_STRIKE_LOOKBACK_WINDOWS; window--) {
     const at = strikeAt(window, probe, climateAt);

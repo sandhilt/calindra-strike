@@ -6,6 +6,7 @@ import type { Vec3 } from '../math.ts';
 import type { BrandMat, FoodBrand, StoreScreenBrand } from './brands.ts';
 import type { StaffRole, StaffUniform } from './staff.ts';
 import type { StationId } from './stations.ts';
+import type { WeatherPoolId } from '../weather.ts';
 
 export type BaseMat =
   | 'ground'
@@ -195,8 +196,8 @@ export interface MapDef {
   floors: readonly { y: number; name: string }[];
   /** Glass lifts of the map; empty where there are none. */
   lifts: readonly Lift[];
-  /** Open to the weather (rain, snow, fog, lightning, embers): the look and sound follow the server clock. Unset elsewhere. */
-  weather?: true;
+  /** Open to the weather (rain, snow, fog, lightning, embers): the look and sound follow the server clock, drawn from this climate pool (`WEATHER_POOLS`). Unset elsewhere. */
+  weather?: WeatherPoolId;
   /** Places inside shops and rooms that roaming bots walk to now and then, so interiors are not left empty; empty where there are none. */
   interiors: readonly SupplyPoint[];
   /** Supply stands where a player restocks health, armour and ammunition; empty where there are none. */

@@ -1,22 +1,39 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DAY_CYCLE_MS, WEATHER_IDS, createWeatherCycle, eclipseKindAt, weatherAt, weatherCycleOf } from '../../shared/src/index.ts';
-import { CLIMATE_CHOICES, ECLIPSE_FORM_MS, SKY_BODY_ABOVE_CENTRE, SKY_CHOICES, climateFunction, eclipseFormed, skyStateOf, skyViewAngles } from '../src/debug/climate.ts';
+import { DAY_CYCLE_MS, WEATHER_IDS, WEATHER_POOLS, createWeatherCycle, eclipseKindAt, weatherAt, weatherCycleOf, type WeatherId } from '../../shared/src/index.ts';
+import { ECLIPSE_FORM_MS, SKY_BODY_ABOVE_CENTRE, SKY_CHOICES, climateChoicesOf, climateFunction, climateOnMap, eclipseFormed, skyStateOf, skyViewAngles } from '../src/debug/climate.ts';
 import { parseEclipse } from '../src/debug/weapon-debug.ts';
 
-test('the explorer clima row offers the clock and every climate, in table order', () => {
-  assert.deepEqual(CLIMATE_CHOICES.map((c) => c.v), ['auto', ...WEATHER_IDS]);
-  assert.equal(CLIMATE_CHOICES[0].label, 'segue o relógio');
-  assert.equal(CLIMATE_CHOICES.length, WEATHER_IDS.length + 1);
-  for (const choice of CLIMATE_CHOICES.slice(1)) assert.ok(choice.label.length > 0);
+test('the explorer clima row offers the clock and the climates of the map pool, in table order', () => {
+  const forge = climateChoicesOf('forge');
+  assert.deepEqual(forge.map((c) => c.v), ['auto', ...WEATHER_IDS]);
+  assert.equal(forge[0].label, 'segue o relógio');
+  for (const choice of forge.slice(1)) assert.ok(choice.label.length > 0);
+  const office = climateChoicesOf('office').map((c) => c.v);
+  const officeIds: readonly WeatherId[] = WEATHER_POOLS.office;
+  assert.deepEqual(office, ['auto', ...officeIds]);
+  assert.ok(!office.includes('embers') && !office.includes('sandstorm'));
+  assert.deepEqual(climateChoicesOf(undefined).map((c) => c.v), ['auto'], 'a map without weather lists the clock only');
 });
 
-test('auto follows the schedule on the clock, and a forced climate holds for any time', () => {
+test('a climate the map cannot show falls back to the clock; a map without weather keeps the choice', () => {
+  assert.equal(climateOnMap('storm', 'forge'), 'storm');
+  assert.equal(climateOnMap('storm', 'office'), 'storm');
+  assert.equal(climateOnMap('embers', 'office'), 'auto', 'forge embers are not in an office');
+  assert.equal(climateOnMap('sandstorm', 'office'), 'auto');
+  assert.equal(climateOnMap('auto', 'office'), 'auto');
+  assert.equal(climateOnMap('embers', undefined), 'embers', 'kept for the next weather map');
+});
+
+test('auto follows the pool schedule on the clock, and a forced climate holds for any time', () => {
   const into = createWeatherCycle();
-  assert.deepEqual(climateFunction('auto')(0, into), weatherAt(0));
+  for (const pool of ['forge', 'office'] as const) {
+    assert.deepEqual(climateFunction('auto', pool)(0, into), weatherAt(0, pool));
+    assert.deepEqual(climateFunction('auto', pool)(5_000_000, into), weatherAt(5_000_000, pool));
+  }
   for (const id of WEATHER_IDS) {
     for (const ms of [0, 123_456, 9_999_999]) {
-      assert.deepEqual(climateFunction(id)(ms, into), weatherCycleOf(id), `${id} at ${ms}`);
+      assert.deepEqual(climateFunction(id, 'forge')(ms, into), weatherCycleOf(id), `${id} at ${ms}`);
     }
   }
 });

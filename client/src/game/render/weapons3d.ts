@@ -16,6 +16,10 @@ const mats = {
   steel: new THREE.MeshStandardMaterial({ color: '#a2abb3', roughness: 0.3, metalness: 0.6 }),
   wood: new THREE.MeshStandardMaterial({ color: '#7b4a22', roughness: 0.65 }),
   lime: new THREE.MeshStandardMaterial({ color: '#a5fa00', emissive: '#a5fa00', emissiveIntensity: 1.1, roughness: 0.4 }),
+  // Engraved runes: the lime and gold finishes pulled toward the eye in depth, so a rune flush on a face draws over it instead of flickering.
+  rune: new THREE.MeshStandardMaterial({ color: '#a5fa00', emissive: '#a5fa00', emissiveIntensity: 1.1, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
+  // On the gilded finish a rune is a dark engraving, or gold on gold would hide it.
+  runeGold: new THREE.MeshStandardMaterial({ color: '#4a3000', emissive: '#2a1a00', emissiveIntensity: 0.2, roughness: 0.6, metalness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
   limeDim: new THREE.MeshStandardMaterial({ color: '#7fbf12', roughness: 0.5, metalness: 0.2 }),
   // Coated scope glass: a dark blue-green see-through lens with a faint lime coating glint.
   lens: new THREE.MeshPhysicalMaterial({ color: '#1d3a46', emissive: '#a5fa00', emissiveIntensity: 0.12, roughness: 0.02, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0, transparent: true, opacity: 0.7 }),
@@ -95,7 +99,7 @@ function buildShield(g: THREE.Group, skin: WeaponSkin): void {
 /** The gilded finish remaps the gun materials: dark metal turns to gold, polymer to walnut, the lime accents to bright gold. */
 const GILDED = new Map<THREE.Material, THREE.Material>([
   [mats.gun, mats.gold], [mats.gun2, mats.goldDark], [mats.steel, mats.gold], [mats.poly, mats.walnut],
-  [mats.lime, mats.gold], [mats.limeDim, mats.goldDark],
+  [mats.lime, mats.gold], [mats.limeDim, mats.goldDark], [mats.rune, mats.runeGold],
   [mats.bronze, mats.gold], [mats.raven, mats.goldDark], [mats.ash, mats.walnut], [mats.bone, mats.walnut],
 ]);
 
@@ -265,7 +269,7 @@ export const ENGRAVED_RUNE_NAME = 'engraved rune';
  * 1 for the right face and -1 for the left, so the glyph reads upright and forward from either side. Each stroke is a thin lit box,
  * `size` units tall.
  */
-function engraveRune(g: THREE.Object3D, rune: RuneId, size: number, x: number, y: number, z: number, side: 1 | -1, material: THREE.Material = mats.lime): void {
+function engraveRune(g: THREE.Object3D, rune: RuneId, size: number, x: number, y: number, z: number, side: 1 | -1, material: THREE.Material = mats.rune): void {
   for (const stroke of RUNES[rune]) {
     const { x: gx, y: gy, length, angle } = strokeBox(stroke, size);
     const turn = side === 1 ? angle + Math.PI : -angle;
@@ -1064,7 +1068,7 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
   // The toy hammer has no steel head to engrave, so its marks stay off.
   const isToyHammer = spec.family === 'melee' && skin !== 'standard';
   for (const mark of isToyHammer ? [] : spec.runes ?? []) {
-    engraveRune(g, mark.engrave, mark.size, mark.x, mark.y, mark.z, mark.side, skin === 'carrapeta' ? mats.gold : mats.lime);
+    engraveRune(g, mark.engrave, mark.size, mark.x, mark.y, mark.z, mark.side, skin === 'carrapeta' ? mats.runeGold : mats.rune);
   }
   g.add(muzzle);
   if (skin === 'carrapeta' && spec.family !== 'melee' && spec.family !== 'special') gild(g);

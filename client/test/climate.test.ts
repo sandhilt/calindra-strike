@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DAY_CYCLE_MS, WEATHER_IDS, createWeatherCycle, eclipseKindAt, weatherAt, weatherCycleOf } from '../../shared/src/index.ts';
-import { CLIMATE_CHOICES, SKY_BODY_ABOVE_CENTRE, SKY_CHOICES, climateFunction, skyStateOf, skyViewAngles } from '../src/debug/climate.ts';
+import { CLIMATE_CHOICES, ECLIPSE_FORM_MS, SKY_BODY_ABOVE_CENTRE, SKY_CHOICES, climateFunction, eclipseFormed, skyStateOf, skyViewAngles } from '../src/debug/climate.ts';
 import { parseEclipse } from '../src/debug/weapon-debug.ts';
 
 test('the explorer clima row offers the clock and every climate, in table order', () => {
@@ -26,18 +26,43 @@ test('the céu row holds a solar or lunar eclipse, or follows the clock', () => 
   const solar = skyStateOf('solar', 0);
   assert.equal(solar.solar, 1);
   assert.equal(solar.lunar, 0);
-  assert.equal(solar.night, false);
+  assert.equal(solar.night, 0);
   const lunar = skyStateOf('lunar', 0);
   assert.equal(lunar.lunar, 1);
   assert.equal(lunar.moon, 'full');
-  assert.equal(lunar.night, true, 'a lunar eclipse is drawn on the night look');
+  assert.equal(lunar.night, 1, 'a lunar eclipse is drawn on the night look');
+});
+
+test('a picked eclipse forms over ECLIPSE_FORM_MS, with the light following it, then holds', () => {
+  assert.equal(eclipseFormed(0), 0);
+  assert.equal(eclipseFormed(ECLIPSE_FORM_MS), 1);
+  assert.equal(eclipseFormed(Number.POSITIVE_INFINITY), 1, 'an eclipse opened by URL is already formed');
+  let last = -1;
+  for (let ms = 0; ms <= ECLIPSE_FORM_MS; ms += 250) {
+    const f = eclipseFormed(ms);
+    assert.ok(f >= last, 'it never goes back');
+    last = f;
+  }
+  const solarStart = skyStateOf('solar', 0, undefined, 0);
+  assert.equal(solarStart.solar, 0, 'the sun starts uncovered, so the day is not dimmed yet');
+  assert.ok(solarStart.progress < 0.5, 'the moon comes in from the side');
+  const solarHalf = skyStateOf('solar', 0, undefined, 0.5);
+  assert.ok(solarHalf.solar > 0 && solarHalf.solar < 1 && solarHalf.progress > solarStart.progress && solarHalf.progress < 0.5);
+  assert.equal(skyStateOf('solar', 0, undefined, 1).progress, 0.5, 'totality is centred on the sun');
+  const lunarStart = skyStateOf('lunar', 0, undefined, 0);
+  assert.equal(lunarStart.night, 0, 'a lunar eclipse starts from the day');
+  assert.equal(lunarStart.lunar, 0);
+  const dusk = skyStateOf('lunar', 0, undefined, 0.5);
+  assert.equal(dusk.night, 1, 'night falls first');
+  assert.equal(dusk.lunar, 0, 'then the moon reddens');
+  assert.ok(skyStateOf('lunar', 0, undefined, 0.75).lunar > 0);
 });
 
 test('the clock choice shows the eclipse the clock has, and no other', () => {
   const quiet = skyStateOf('auto', 1000);
   assert.equal(quiet.solar, 0);
   assert.equal(quiet.lunar, 0);
-  assert.equal(quiet.night, false);
+  assert.equal(quiet.night, 0);
   let solarAt = -1;
   for (let i = 0; i < 400 && solarAt < 0; i++) {
     // The solar eclipse sits in the middle of the day slot, about 2.5 minutes into the cycle.

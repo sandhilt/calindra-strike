@@ -38,8 +38,8 @@ import { LunchTargetView } from '../game/render/lunch-target.ts';
 import { paintLaptopOverlay } from '../game/laptop/overlay.ts';
 import { SCENARIOS } from '../game/laptop/scenarios.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix } from '@calindra-strike/shared';
-import { CLIMATE_CHOICES, SKY_CHOICES, climateFunction, skyStateOf, skyViewAngles, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
-import { DAY_EXPOSURE, buildLooks, copyLook, createLook, dimForSolarEclipse, type DayLook } from '../game/render/day-look.ts';
+import { CLIMATE_CHOICES, SKY_CHOICES, climateFunction, eclipseFormed, skyStateOf, skyViewAngles, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
+import { DAY_EXPOSURE, buildLooks, createLook, dimForSolarEclipse, mixLooks, type DayLook } from '../game/render/day-look.ts';
 import { advanceCloudDrift, createCloudDrift } from '../game/render/cloud-drift.ts';
 import { gradeForWeather } from '../game/render/weather-look.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
@@ -123,7 +123,9 @@ export function createScenarioExplorer(
   let dayLook: DayLook = looks.day;
   /** The **céu** row: the clock's sky or a held eclipse, and the sky it is drawn with each frame. */
   let sky: SkyChoice = start.eclipse ?? 'auto';
-  const skyState: SkyState = { moon: 'full', lunar: 0, solar: 0, progress: 0, night: false };
+  const skyState: SkyState = { moon: 'full', lunar: 0, solar: 0, progress: 0, night: 0 };
+  // When the held eclipse was picked: it forms from then. An eclipse opened by URL is already formed, for a still picture.
+  let skyPickedAt = Number.NEGATIVE_INFINITY;
   const cloudDrift = createCloudDrift();
   let heardStrike = -1;
   let bedAt = 0;
@@ -695,8 +697,8 @@ export function createScenarioExplorer(
    * writes values, and runs every frame, so the sky and the weather are the same on every map.
    */
   function applyLight(now: number) {
-    skyStateOf(sky, now, skyState);
-    copyLook(graded, skyState.night ? looks.night : dayLook);
+    skyStateOf(sky, now, skyState, eclipseFormed(performance.now() - skyPickedAt));
+    mixLooks(graded, dayLook, looks.night, skyState.night);
     // The light comes from where the sky puts it: the night's moon side at night, so the shadows match the moon.
     sunDir.copy(graded.sunDir);
     dimForSolarEclipse(graded, skyState.solar);
@@ -840,6 +842,7 @@ export function createScenarioExplorer(
     choiceRow<ClimateChoice>('clima', CLIMATE_CHOICES, () => climate, selectClimate, nothing, 'só nos mapas com tempo, como a Forja'),
     choiceRow<SkyChoice>('céu', SKY_CHOICES, () => sky, (v) => {
       sky = v;
+      skyPickedAt = performance.now();
       aimAtSky();
     }, nothing, 'eclipse solar escurece o dia no meio do sol; eclipse lunar põe a lua de sangue na noite'),
     checkRow('sons do cenário', 'ambientes, fontes e a música das caixas', () => soundsOn, setSounds, nothing),

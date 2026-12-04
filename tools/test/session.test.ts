@@ -1680,7 +1680,7 @@ test('buy refuses a second purchase while one waits, an unknown weapon, and leav
   assert.deepEqual(JSON.parse((await first).content[0].text), { weapon: 'rifle', bought: false, why: 'no-answer' });
 });
 
-async function lootRound(mode: 'lms' | 'gincana' | 'tdm' = 'lms') {
+async function lootRound(mode: 'lms' | 'gincana' | 'tdm' | 'ctf' | 'defuse' = 'lms') {
   const ctx = setup();
   const joined = ctx.session.join(args);
   ctx.socket.message({ ...welcome, match: { ...welcome.match, mode, map: 2 } });
@@ -1748,6 +1748,17 @@ test('use needs a bag within reach, not just one listed', async () => {
   snap([[7, 500, 0, 0, WEAPON.RIFLE]]);
   assert.throws(() => session.use(), /No loot bag within reach/);
   session.close();
+});
+
+test('use takes a bag in reach in the ZupoCoin modes, before the bomb', async () => {
+  for (const mode of ['ctf', 'defuse'] as const) {
+    const { session, socket, snap } = await lootRound(mode);
+    snap();
+    const taking = session.use();
+    socket.message({ t: 'ev', e: [{ k: 'take', id: welcome.id, bag: 7, w: WEAPON.RIFLE, swap: 0 }] });
+    assert.deepEqual(await taking, { outcome: 'took', reason: `Took ${weaponDef(WEAPON.RIFLE).name} rounds` });
+    session.close();
+  }
 });
 
 test('MCP kill events report the round first blood as firstBlood', async () => {

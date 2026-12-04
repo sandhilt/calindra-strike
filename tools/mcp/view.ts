@@ -130,7 +130,7 @@ export interface WorldView {
   lastSeen: Map<number, LastSeen>;
   perception: 'line-of-sight' | 'omniscient';
   airdrops: Airdrop[];
-  /** Loot bags on the floor in LMS and Gincana, decoded from the snapshot `lb` rows. */
+  /** Loot bags on the floor (LMS, Gincana, the ZupoCoin modes), decoded from the snapshot `lb` rows. */
   loot: LootSpot[];
   /** One entry per supply stand of the map: 0 while full, or the server ms when it fills again. */
   supplies: number[];

@@ -53,7 +53,7 @@ Coordinates: -z is norte, +x is leste. Game time keeps running while you think, 
 
 ## Elimination modes
 
-- In `lms` and `gincana`, a fallen player leaves a loot bag where they fell until the round ends. `get_state.loot` lists the bags on your floor (`id`, `weapon`, `distance`, `reachable`). Stand in reach and call `use` once: it takes the rounds your primary has room for, or swaps your gun for the bag's gun (your old gun stays in the bag). The answer is `took` or `interrupted`; a take has a short cooldown, so a second one needs a new call.
+- In `lms` and `gincana`, a fallen player leaves a loot bag where they fell until the round ends; in the ZupoCoin modes (Eu Entrego, debug defusion, hora de almoçar) it lies 60 seconds, holds the standard gun (never gold), and `use` takes a bag in reach before any bomb or colleague objective. `get_state.loot` lists the bags on your floor (`id`, `weapon`, `distance`, `reachable`). Stand in reach and call `use` once: it takes the rounds your primary has room for, or swaps your gun for the bag's gun (your old gun stays in the bag). The answer is `took` or `interrupted`; a take has a short cooldown, so a second one needs a new call.
 - In `lms`, every other player is a rival. In `gincana`, hunt the opposing team. Use `get_state.elimination` for the round number, state and alive counts. While waiting, the round starts as soon as two players are ready. While playing, `endsAt` is the round deadline in server milliseconds. At timeout the group with strictly the most survivors wins, and a tie is a draw. While paused, `nextAt` is the next round deadline. Once eliminated, wait for the next round. `hunt` resumes when you return. Lead announcements appear in recent events.
 
 ## Carrapeta Dourada

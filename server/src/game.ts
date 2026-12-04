@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import {
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava,
-  LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootRow, takeFromBag, type LootBag,
+  LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootExpired, lootRow, lootRule, takeFromBag, type LootBag, type LootRule,
   BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_HEALTH, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, DEATH_BANNER_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY,
   ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
   type EliminationRound, type EliminationSnapshot, type LeadState,
@@ -1964,15 +1964,32 @@ export class Game {
 
   // ------------------------------------------------------------ loot bags
 
-  /** Bags exist only while a round plays: a fallen player's gun waits on the floor for the rest of that round. */
-  private lootOn(): boolean {
-    return this.liveElimination() && this.elimination.kind === 'playing';
+  /**
+   * Whether a fallen player's gun lies on the floor (`MODE_RULES.loot`): until the round ends in LMS and Gincana, for
+   * `LOOT_BAG_LIFETIME_SECONDS` in the ZupoCoin modes, never elsewhere.
+   */
+  private lootRule(): LootRule {
+    return lootRule({
+      mode: this.mode,
+      live: this.phase === 'live',
+      roundPlaying: this.liveElimination() && this.elimination.kind === 'playing',
+      economyOn: this.economyOn(),
+    });
+  }
+
+  /** Bags with no round to clear them (the ZupoCoin modes) are picked up by the floor after their lifetime. */
+  private expireLoot(): void {
+    if (this.lootBags.length === 0) return;
+    const rule = this.lootRule();
+    if (this.lootBags.some((bag) => lootExpired(bag, this.tick, rule))) {
+      this.lootBags = this.lootBags.filter((bag) => !lootExpired(bag, this.tick, rule));
+    }
   }
 
   /** A player who falls off the map leaves nothing: there is no floor under them to take it from. */
   private dropLootBag(victim: ServerPlayer): void {
-    if (!this.lootOn() || this.outOfPlayableVolume(victim.state)) return;
-    const bag = bagFromPlayer(this.lootSeq, victim.state, victim.state);
+    if (this.lootRule() === 'off' || this.outOfPlayableVolume(victim.state)) return;
+    const bag = bagFromPlayer(this.lootSeq, victim.state, victim.state, this.tick);
     if (!bag) return;
     this.lootSeq++;
     this.lootBags.push(bag);
@@ -1984,7 +2001,7 @@ export class Game {
    * this player. Bots and the dead cannot, and a cooldown stops a swap from ping-ponging.
    */
   private takeLoot(p: ServerPlayer): void {
-    if (!this.lootOn() || p.brain || !p.alive || p.state.dropping || this.inCab(p.state) || this.tick < p.lootReadyTick) return;
+    if (this.lootRule() === 'off' || p.brain || !p.alive || p.state.dropping || this.inCab(p.state) || this.tick < p.lootReadyTick) return;
     const reach = this.lootBags
       .filter((bag) => inLootReach(p.state, bag))
       .sort((a, b) => lootDistance(p.state, a) - lootDistance(p.state, b));
@@ -2134,6 +2151,7 @@ export class Game {
       }
       this.updateAirdrops();
       this.updateSupplies();
+      this.expireLoot();
       if (this.tick % LAVA_BATCH_TICKS === 0) this.burnInLava();
     }
 

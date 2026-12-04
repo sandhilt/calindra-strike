@@ -2843,7 +2843,7 @@ export class ClientGame {
     hud.setLunchFollowers(following, this.lunch?.colleagues.length ?? 0, followersText(following, this.lunch?.colleagues.length ?? 0));
     this.updateEconomyHud(now);
     hud.setJamNotice(jamNotice(this.settings.bindings, { weaponJam: this.match.weaponJam, alive: this.alive && this.spectator === null, raps: s.jam[s.weapon] }));
-    hud.setLootHint(lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots }));
+    hud.setLootHint(lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', economy: this.match.economy !== undefined, alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots }));
     const showStamina = !this.spectator && this.alive && (s.sprinting || s.winded || s.stamina < STAMINA_MAX);
     hud.setStamina(s.stamina / STAMINA_MAX, showStamina, showStamina && s.winded);
     hud.setStance(s.stance, this.alive, s.lean);

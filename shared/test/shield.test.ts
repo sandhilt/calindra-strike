@@ -117,6 +117,6 @@ test('the shield row cannot fire, however often ATTACK is pulled', () => {
 });
 
 test('a fallen shield carrier leaves the shield in a loot bag, like any primary', () => {
-  const bag = bagFromPlayer(7, holder(), { x: 1, y: 2, z: 3 });
+  const bag = bagFromPlayer(7, holder(), { x: 1, y: 2, z: 3 }, 0);
   assert.equal(bag?.w, WEAPON.SHIELD);
 });

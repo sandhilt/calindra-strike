@@ -1,10 +1,12 @@
-import { inLootReach, isEliminationMode, lootDistance, weaponDef, type GameMode, type LootSpot, type WeaponId } from '@calindra-strike/shared';
+import { inLootReach, lootDistance, lootRule, weaponDef, type GameMode, type LootSpot, type WeaponId } from '@calindra-strike/shared';
 import { actionBindingLabel, type Bindings } from './bindings.ts';
 
 export interface LootHintInput {
   readonly mode: GameMode;
-  /** The match is in its live phase (bags exist only while a round plays). */
+  /** The match is in its live phase (bags exist only while a round plays, or in a live economy match). */
   readonly live: boolean;
+  /** The match runs the ZupoCoin economy (`MatchInfo.economy` is set): its modes leave bags too. */
+  readonly economy: boolean;
   /** The local player is alive and not spectating: the dead and spectators cannot take. */
   readonly alive: boolean;
   /** Gliding down from the spawn: the server refuses takes until the player lands. */
@@ -32,7 +34,7 @@ export function nearestLootInReach(me: LootHintInput['me'], bags: readonly LootS
  * shows the rounds line; the server then takes nothing.
  */
 export function lootHint(bindings: Bindings, input: LootHintInput): string | null {
-  if (!isEliminationMode(input.mode) || !input.live || !input.alive || input.dropping || input.inCab) return null;
+  if (lootRule({ mode: input.mode, live: input.live, roundPlaying: true, economyOn: input.economy }) === 'off' || !input.alive || input.dropping || input.inCab) return null;
   const bag = nearestLootInReach(input.me, input.bags);
   if (bag === null) return null;
   const key = actionBindingLabel(bindings, 'use');

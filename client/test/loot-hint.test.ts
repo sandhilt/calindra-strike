@@ -7,7 +7,7 @@ import { lootHint, nearestLootInReach, type LootHintInput } from '../src/game/lo
 const bindings = resetBindings();
 const bag = (id: number, w: WeaponId, x = 10, z = 0): LootSpot => ({ id, x, y: 0, z, w });
 const me = { x: 0, y: 0, z: 0, primary: WEAPON.RIFLE as WeaponId };
-const live: LootHintInput = { mode: 'lms', live: true, alive: true, dropping: false, inCab: false, me, bags: [bag(1, WEAPON.RIFLE)] };
+const live: LootHintInput = { mode: 'lms', live: true, economy: false, alive: true, dropping: false, inCab: false, me, bags: [bag(1, WEAPON.RIFLE)] };
 
 test('a bag of the primary the player holds offers the rounds', () => {
   assert.equal(lootHint(bindings, live), 'E · pegar munição');
@@ -45,6 +45,14 @@ test('a dropping player gets no line until they land', () => {
 test('modes without bags get no line', () => {
   assert.equal(lootHint(bindings, { ...live, mode: 'ffa' }), null);
   assert.equal(lootHint(bindings, { ...live, mode: 'tdm' }), null);
+});
+
+test('the ZupoCoin modes show the line only while the economy runs', () => {
+  assert.equal(lootHint(bindings, { ...live, mode: 'ctf', economy: true }), 'E · pegar munição');
+  assert.equal(lootHint(bindings, { ...live, mode: 'defuse', economy: true }), 'E · pegar munição');
+  assert.equal(lootHint(bindings, { ...live, mode: 'almoco', economy: true }), 'E · pegar munição');
+  assert.equal(lootHint(bindings, { ...live, mode: 'ctf', economy: false }), null);
+  assert.equal(lootHint(bindings, { ...live, mode: 'carrapeta', economy: false }), null);
 });
 
 test('a match that is not live gets no line', () => {

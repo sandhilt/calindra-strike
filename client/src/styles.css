@@ -2031,6 +2031,11 @@ input:focus-visible {
   font-size: 13px;
 }
 
+.seg button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .seg button svg {
   width: 28px;
   height: 14px;
@@ -2101,6 +2106,12 @@ input:focus-visible {
 .weapon-picker {
   display: flex;
   flex-wrap: wrap;
+  gap: 6px;
+}
+
+.weapon-picker .weapon-steps {
+  display: flex;
+  flex-basis: 100%;
   gap: 6px;
 }
 

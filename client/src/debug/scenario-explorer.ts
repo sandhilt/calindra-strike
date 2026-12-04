@@ -48,6 +48,8 @@ import { castSpray, chooseRainbow, sprayReady, sprayRequested, standingPose, typ
 import { lookDirection, shotPaths, spawnWalker, ticksDue, walkButtons, weaponRequest } from './scenario-walk.ts';
 
 const DEFAULT_FOV = 74;
+const CLIMATE_HINT = 'só nos mapas com tempo, como a Forja';
+const NO_CLIMATE_HINT = 'este mapa não tem clima: escolha a Forja para testar';
 const MOUSE_YAW_DEGREES = 0.022;
 /** Any simulation seed: the explorer is single-player, so its spread only needs to vary between shots. */
 const WALK_SEED = 1;
@@ -746,6 +748,7 @@ export function createScenarioExplorer(
     setPreview(preview);
     restartLoops();
     resetStats();
+    syncClimateRow();
   }
 
   function resize() {
@@ -821,6 +824,15 @@ export function createScenarioExplorer(
     showGun = v;
     resetStats();
   }, nothing);
+  const climateRow = choiceRow<ClimateChoice>('clima', CLIMATE_CHOICES, () => climate, selectClimate, nothing, CLIMATE_HINT);
+  const climateHint = climateRow.querySelector('.hint');
+  /** Locks the **clima** row on a map without weather, so nobody picks a climate that cannot show; the choice is kept for the next weather map. */
+  function syncClimateRow() {
+    const open = Boolean(map.weather);
+    for (const button of climateRow.querySelectorAll('button')) button.disabled = !open;
+    if (climateHint) climateHint.textContent = open ? CLIMATE_HINT : NO_CLIMATE_HINT;
+  }
+  syncClimateRow();
   const controls = group(
     'cenário',
     choiceRow('mapa', maps.map((v) => ({ v, label: v.name })), () => map, selectMap, nothing),
@@ -839,7 +851,7 @@ export function createScenarioExplorer(
     buttonRow(h('button', { class: 'btn', type: 'button', text: 'travar a arma agora', onclick: jamNow })),
     jamNote,
     choiceRow('gráficos', QUALITY_OPTIONS, () => quality, selectQuality, nothing),
-    choiceRow<ClimateChoice>('clima', CLIMATE_CHOICES, () => climate, selectClimate, nothing, 'só nos mapas com tempo, como a Forja'),
+    climateRow,
     choiceRow<SkyChoice>('céu', SKY_CHOICES, () => sky, (v) => {
       sky = v;
       skyPickedAt = performance.now();

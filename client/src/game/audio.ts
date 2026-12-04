@@ -106,13 +106,16 @@ export const AMBIENT_VOICES: Record<AmbientVoice, VoiceSpec> = {
 /** Tuning values of the weather bed and the thunder: filters (Hz), peak gains and timings. */
 const WEATHER_RAIN_HIGHPASS_HZ = 1800;
 const WEATHER_RAIN_LOWPASS_HZ = 7000;
-const WEATHER_RAIN_GAIN = 0.12;
+// Softened by about 40% (0.12, 0.09, 0.022 before): the bed is a mood under the game, never something to concentrate through.
+const WEATHER_RAIN_GAIN = 0.07;
 const WEATHER_WIND_HZ = 520;
-const WEATHER_WIND_GAIN = 0.09;
+const WEATHER_WIND_GAIN = 0.05;
 /** The dense fog's hush: band-limited white noise, kept very low so it is felt more than heard (tuning values). */
 const WEATHER_HUSH_HIGHPASS_HZ = 250;
 const WEATHER_HUSH_LOWPASS_HZ = 3200;
-const WEATHER_HUSH_GAIN = 0.022;
+const WEATHER_HUSH_GAIN = 0.014;
+/** The thunder's share of its authored level: a strike should be noticed, not startle. */
+const WEATHER_THUNDER_GAIN_SHARE = 0.6;
 const WEATHER_GUST_HZ = 0.13;
 const WEATHER_GUST_DEPTH = 0.3;
 const WEATHER_BED_SMOOTH_SECONDS = 0.8;
@@ -716,7 +719,7 @@ export class Sfx {
     pan.connect(this.master);
     let end = 0;
     for (const l of thunderLayers(distanceUnits)) {
-      this.noiseBurst(pan, t + l.at, l.hz, l.q, l.attack, l.decay, l.gain, l.filter);
+      this.noiseBurst(pan, t + l.at, l.hz, l.q, l.attack, l.decay, l.gain * WEATHER_THUNDER_GAIN_SHARE, l.filter);
       end = Math.max(end, l.at + l.attack + l.decay);
     }
     this.thunders.add(pan);

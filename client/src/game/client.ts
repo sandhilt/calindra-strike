@@ -115,6 +115,7 @@ import type { Connection } from './net.ts';
 import { BLACK_FRIDAY_PITCH, BLACK_FRIDAY_TAG, DEFUSE_BANNER_MS, useRefusal, beepIntervalMs, bombMessage, bombRole, bombStatus, bombView, carryNotice, defuseBannerScene, defuseProgress, fuseUrgency, plantProgress, scoreUnit, type BombView, type DefuseBanner } from './bomb.ts';
 import { flagViews, flagMessage, flagStatus, flagAlerts, type FlagView, type FlagViewer } from './flags.ts';
 import { DEATH_BANNER_MS, deathBannerFaded } from './death-banner.ts';
+import { dropPanelAltitude } from './drop-panel.ts';
 import { leadBanner } from './lead-banner.ts';
 import { EXPRESS_BANNER, expressStatus, expressTag } from './express.ts';
 import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
@@ -2903,7 +2904,7 @@ export class ClientGame {
 
     if (s.dropping) {
       const ground = this.collision.groundBelow(s.x, s.y, s.z, 16);
-      hud.setDrop(s.y - Math.max(0, ground));
+      hud.setDrop(dropPanelAltitude(s.y - Math.max(0, ground), this.input.locked, this.buyOpen));
       this.sfx.setWind(clamp(-s.vy / 950, 0, 1));
     } else {
       hud.setDrop(null);

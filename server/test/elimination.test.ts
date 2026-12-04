@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import {
   ELIMINATION_ENTRY_MS, ELIMINATION_PAUSE_MS, ELIMINATION_ROUND_MS, ELIMINATION_WIN_ROUNDS, LEAD_ANNOUNCEMENT_INTERVAL_MS,
-  RESPAWN_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON, type GameMode, type ServerMsg,
+  RESPAWN_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON, weaponDef, type GameMode, type ServerMsg,
 } from '@calindra-strike/shared';
 import { Game } from '../src/game.ts';
 
@@ -375,3 +375,36 @@ it('starts every player\'s idle clock over when a round begins', () => {
   assert.equal(game['eliminationSnapshot']()?.kind, 'playing', 'the next round has started');
   assert.deepEqual(kicks, [], 'the survivor was idle through the round and the pause, not through the new round');
 });
+
+for (const mode of ['lms', 'gincana'] as const) {
+  it(`${mode}: a primary picked while the round's drop is under way is the gun that lands`, () => {
+    const { game, join, run } = setup(mode);
+    const a = join('A');
+    join('B');
+    run(1);
+    assert.equal(a.alive, true);
+    assert.equal(a.state.dropping, true);
+    assert.equal(a.state.primary, WEAPON.RIFLE);
+
+    game.setLoadout(a, WEAPON.SHOTGUN);
+
+    assert.equal(a.state.primary, WEAPON.SHOTGUN, 'the gun of this drop changes, not only the next one');
+    assert.equal(a.state.weapon, WEAPON.SHOTGUN, 'and it is the one in hand');
+    assert.equal(a.state.mag[WEAPON.SHOTGUN], weaponDef(WEAPON.SHOTGUN).mag);
+    assert.equal(a.primaryChoice, WEAPON.SHOTGUN);
+  });
+
+  it(`${mode}: a primary picked after landing waits for the next round`, () => {
+    const { game, join, run } = setup(mode);
+    const a = join('A');
+    join('B');
+    run(1);
+    a.state.dropping = false;
+    a.state.onGround = true;
+
+    game.setLoadout(a, WEAPON.SHOTGUN);
+
+    assert.equal(a.state.primary, WEAPON.RIFLE, 'a landed player keeps the gun in hand');
+    assert.equal(a.primaryChoice, WEAPON.SHOTGUN, 'the choice is kept for the next spawn');
+  });
+}

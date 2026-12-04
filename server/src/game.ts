@@ -1310,6 +1310,9 @@ export class Game {
   setLoadout(p: ServerPlayer, primary: WeaponId): void {
     if (this.economyOn()) return;
     p.primaryChoice = primary;
+    // An elimination round spawns a revived player before their "pronto?" screen can ask which gun they want,
+    // so a pick made during the drop is the gun that lands. Once landed it waits for the next spawn.
+    if (p.alive && p.state.dropping && p.state.primary !== primary) giveWeapon(p.state, primary);
   }
 
   /** A player with a wallet spawns with the fixed economy primary; bots keep the roll they were given. */

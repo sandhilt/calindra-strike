@@ -137,6 +137,8 @@ export class Sfx {
   private lastImpactAt = -1;
   private lastHissAt = -1;
   private weatherBed: { rain: GainNode; wind: GainNode } | null = null;
+  /** Thunder queued and not yet over, so leaving the weather can drop it before it sounds. */
+  private readonly thunders = new Set<StereoPannerNode>();
 
   private readonly kit: SoundKit;
   private readonly packs = new Map<string, Partial<Sounds>>();
@@ -699,7 +701,18 @@ export class Sfx {
       this.noiseBurst(pan, t + l.at, l.hz, l.q, l.attack, l.decay, l.gain, l.filter);
       end = Math.max(end, l.at + l.attack + l.decay);
     }
-    setTimeout(() => pan.disconnect(), (delaySeconds + end + 1) * 1000);
+    this.thunders.add(pan);
+    setTimeout(() => {
+      pan.disconnect();
+      this.thunders.delete(pan);
+    }, (delaySeconds + end + 1) * 1000);
+  }
+
+  /** Leaves the weather: the bed fades out and any thunder still queued is dropped, so none sounds after it. */
+  silenceWeather(): void {
+    this.setWeatherBed(0, 0);
+    for (const pan of this.thunders) pan.disconnect();
+    this.thunders.clear();
   }
 
   private ambientFilter(spec: AmbientFilter): BiquadFilterNode {

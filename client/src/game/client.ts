@@ -153,6 +153,7 @@ import { AUTO_RT_START, INTEGRATED_RT_START, RT, resolveRtChoice, rtLabel, type 
 import { INTEGRATED_GPU_TIP, lightRtSupported } from './render/rt-support.ts';
 import { surfaceOf } from './surface.ts';
 import { Panting } from './panting.ts';
+import { weatherBedLevels } from './weather-bed.ts';
 import { onDuct } from '@calindra-strike/shared';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
@@ -767,12 +768,15 @@ export class ClientGame {
     gradeForWeather(look, this.weatherLevels, flash);
   }
 
-  /** The weather bed follows the map at the HUD rate, and falls silent where the map has none or on the podium. */
+  /**
+   * The weather bed follows the map at the HUD rate and falls silent where the map has none or on the podium. It runs
+   * every frame before the podium takes over the frame, so the podium never keeps the last round's level.
+   */
   private updateWeatherBed(now: number): void {
     if (now < this.weatherBedAt) return;
     this.weatherBedAt = now + WEATHER_BED_REFRESH_MS;
-    if (this.map.weather && this.match.phase !== 'podium') this.sfx.setWeatherBed(this.weatherLevels.rain, this.weatherLevels.wind);
-    else this.sfx.setWeatherBed(0, 0);
+    const { rain, wind } = weatherBedLevels(!!this.map.weather, this.podiumActive || this.match.phase === 'podium', this.weatherLevels);
+    this.sfx.setWeatherBed(rain, wind);
   }
 
   private announceDayPhase(target: DayPhase): void {
@@ -923,7 +927,7 @@ export class ClientGame {
     this.dayLit = false;
     this.lightningHeard = -1;
     this.weatherBedAt = 0;
-    this.sfx.setWeatherBed(0, 0);
+    this.sfx.silenceWeather();
     for (const a of this.airdrops.values()) {
       this.scene.remove(a.group);
       a.dispose();
@@ -1670,6 +1674,7 @@ export class ClientGame {
     this.hud.setVisible(false);
     this.sfx.fanfare();
     this.sfx.setWind(0);
+    this.sfx.silenceWeather();
     const next = info.next ? `${getMap(info.next.map).name} · ${MODE_LABEL[info.next.mode]}` : '';
     this.myVote = -1;
     this.voteCounts = info.vote?.counts ?? [];
@@ -2347,6 +2352,7 @@ export class ClientGame {
 
     if (this.ready.kind === 'pending' && this.ready.kickAt !== null) this.ui.updateReadyCountdown(Math.max(0, Math.ceil((this.ready.kickAt - this.serverNow()) / 1000)));
 
+    this.updateWeatherBed(this.serverNow());
     if (this.podiumActive) {
       this.podium.update(dt);
       this.podium.render(this.renderer);
@@ -2803,7 +2809,6 @@ export class ClientGame {
     const following = this.lunch && !this.spectator && this.alive ? followersOf(this.lunch, this.myId) : 0;
     hud.setLunchFollowers(following, this.lunch?.colleagues.length ?? 0, followersText(following, this.lunch?.colleagues.length ?? 0));
     this.updateEconomyHud(now);
-    this.updateWeatherBed(now);
     hud.setJamNotice(jamNotice(this.settings.bindings, { weaponJam: this.match.weaponJam, alive: this.alive && this.spectator === null, raps: s.jam[s.weapon] }));
     hud.setLootHint(lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots }));
     const showStamina = !this.spectator && this.alive && (s.sprinting || s.winded || s.stamina < STAMINA_MAX);

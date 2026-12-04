@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WEAPONS } from '@calindra-strike/shared';
 import { Box3, Mesh, Object3D, Vector3 } from 'three';
-import { buildSingleWeapon, RETICLE_MATERIAL } from '../src/game/render/weapons3d.ts';
+import { buildSingleWeapon, RED_DOT_MATERIAL, RETICLE_MATERIAL } from '../src/game/render/weapons3d.ts';
 
 /** Two meshes count as one piece when their boxes are this close (model units). */
 const TOUCH_UNITS = 0.05;
@@ -29,7 +29,7 @@ function restingParts(root: Object3D): Part[] {
   const parts: Part[] = [];
   root.traverse((node) => {
     const mesh = node as Mesh;
-    if (!mesh.isMesh || mesh.material === RETICLE_MATERIAL) return;
+    if (!mesh.isMesh || mesh.material === RETICLE_MATERIAL || mesh.material === RED_DOT_MATERIAL) return;
     for (let up: Object3D | null = mesh; up; up = up.parent) if (!up.visible) return;
     const box = new Box3().setFromObject(mesh, true);
     parts.push({ box, label: `x[${box.min.x.toFixed(2)},${box.max.x.toFixed(2)}] y[${box.min.y.toFixed(2)},${box.max.y.toFixed(2)}] z[${box.min.z.toFixed(2)},${box.max.z.toFixed(2)}]` });

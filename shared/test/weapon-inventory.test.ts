@@ -19,6 +19,13 @@ test('weapon rows have stable ids, unique keys and tags, and a slot for each cat
   assert.equal(new Set(WEAPONS.map(({ tag }) => tag)).size, WEAPON_COUNT);
 });
 
+test('Draupnir is the secondary at wire id 28', () => {
+  assert.equal(WEAPON.DRAUPNIR, 28);
+  const def = weaponDef(28);
+  assert.equal(def.key, 'draupnir');
+  assert.equal(weaponSlot(def), 2);
+});
+
 test('derived loadout and airdrop pools preserve the current order and odds', () => {
   // The menu offers only the three original guns; the other primaries are sold in the ZPC buy menu.
   assert.deepEqual(PRIMARY_CHOICES, [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN]);
@@ -65,7 +72,7 @@ test('giveWeapon replaces and equips the gun in its own slot and refuses melee',
 });
 
 test('self snapshot round-trips carried ammo and jams with a non-default secondary', () => {
-  const id = WEAPON.SKULD;
+  const id = WEAPON.DRAUPNIR;
   const s = createPlayerState();
   spawnState(s, 0, 0, 0, 0, WEAPON.RIFLE);
   giveWeapon(s, id);

@@ -6,6 +6,7 @@ import {
 } from './fx-tuning.ts';
 import type { KickFeel } from './kick-anim.ts';
 import type { GunPlacement } from './weapon-placement.ts';
+import type { RuneId } from './runes.ts';
 import type { ShotVoice } from '../sound-packs/voices.ts';
 
 type Point = readonly [x: number, y: number, z: number];
@@ -40,8 +41,31 @@ export interface MagazineExchange {
   liftsBolt: boolean;
 }
 
+/** The finishes a gun part can take; `weapons3d.ts` maps each to its material. */
+export type Finish = 'gun' | 'gun2' | 'poly' | 'steel' | 'wood' | 'bronze' | 'bone' | 'ash' | 'raven' | 'lime';
+/** A box on the gun: width, height, depth, then its centre, in model units. `rot` turns it about x, y and z (radians). */
+type Box3D = readonly [width: number, height: number, depth: number, x: number, y: number, z: number];
+/** A box part. `sight` marks the sight parts, whose top is the gun's `sightTop`. */
+export interface Block { finish: Finish; box: Box3D; rot?: Point; sight?: true }
+export type PistolPlace = 'slide' | 'frame' | 'magazine';
+/** A four-sided point (its base radius and length, then its centre) that points at the muzzle. */
+type ConePart = { place: PistolPlace; finish: Finish; cone: readonly [radius: number, length: number, x: number, y: number, z: number] };
+/** A rune engraved in a side of the slide: `side` 1 for the right face, -1 for the left, at the face plane `x`. */
+type EngravePart = { engrave: RuneId; size: number; x: number; y: number; z: number; side: 1 | -1 };
+export type PistolPart = (Block & { place: PistolPlace }) | ConePart | EngravePart;
+
 export interface GeometryByFamily {
-  pistol: { receiver: Box; barrel: Cylinder; magazine: Magazine };
+  revolver: {
+    frame: Box; barrel: Cylinder; underlug: Box; grip: Box;
+    cylinder: { chambers: number; radius: number; length: number; y: number; z: number };
+  };
+  pistol: {
+    receiver: Box; barrel: Cylinder; magazine: Magazine;
+    /** The slide's finish when it is not the gunmetal of the others (the Huginn's raven slide). */
+    slideFinish?: Finish;
+    /** The named parts that dress the pistol: the slide, the frame and the magazine each take some. */
+    style: Readonly<Record<string, PistolPart>>;
+  };
   smg: { receiver: Box; barrel: Box; stock: SmgStock; magazine: SmgMagazine };
   rifle: {
     receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture;
@@ -65,20 +89,22 @@ type GeometrySpec = {
 }[keyof GeometryByFamily];
 
 /**
- * A reflex (red dot) sight standing on the gun: `rail` is the model height it stands on, `z` its middle along the gun and
- * `scale` its size next to the rifle's (1). `reflex` builds it together with the `sightTop` that puts its dot on the eye line.
+ * A rune ring sight standing on the gun: `rail` is the model height it stands on, `z` its middle along the gun, `scale` its size
+ * next to the rifle's (1), and `rune` the rune drawn as its reticle. `reflex` builds it together with the `sightTop` that puts the
+ * rune's origin, the aim point, on the eye line.
  */
 export interface ReflexMount {
   rail: number;
   z: number;
   scale: number;
+  rune: RuneId;
 }
 
-/** How far the dot sits above its rail at scale 1 (model units): the R7's dot is 6.2 up on a receiver that tops out at 4. */
+/** How far the aim point sits above its rail at scale 1 (model units): the R7's ring is 6.2 up on a receiver that tops out at 4. */
 export const REFLEX_RISE_UNITS = 2.2;
 
-export function reflex(rail: number, z: number, scale = 1): { dot: ReflexMount; sightTop: number } {
-  return { dot: { rail, z, scale }, sightTop: rail + REFLEX_RISE_UNITS * scale };
+export function reflex(rail: number, z: number, scale: number, rune: RuneId): { dot: ReflexMount; sightTop: number } {
+  return { dot: { rail, z, scale, rune }, sightTop: rail + REFLEX_RISE_UNITS * scale };
 }
 
 export type RenderSpec = (GeometrySpec | { family: 'melee' | 'special'; dual?: never }) & {
@@ -87,6 +113,8 @@ export type RenderSpec = (GeometrySpec | { family: 'melee' | 'special'; dual?: n
   sightTop: number;
   /** The reflex sight on the gun, when it has one: its `ads.kind` is then 'dot'. Set with `reflex`, which also gives `sightTop`. */
   dot?: ReflexMount;
+  /** Iron sights of a gun whose sight is not on the pistol slide: built on the gun's root, so they stay still. The top of the `sight` parts is `sightTop`. */
+  sights?: readonly Block[];
   casing: CasingSpec | null;
   smoke: { heatPerShot: number; sizeScale: number } | null;
   tracer: ProjectileRule;
@@ -156,11 +184,34 @@ export const DEFAULT_KICK = jolt(0.7);
 const HEAVY_KICK = jolt(1.6);
 const LONG_GUN_EXCHANGE = { left: 0.5, up: 3, yaw: 0.5, roll: 0.3 };
 export const RIFLE_DOT_HEIGHT_UNITS = 4 + REFLEX_RISE_UNITS;
-/** The reflex sight is smaller on a pistol slide and a little smaller on a submachine gun than on the rifle (scale 1). Tuning values. */
-const PISTOL_REFLEX_SCALE = 0.6;
+/** The ring sight is a little smaller on a submachine gun than on the rifle (scale 1). Tuning value. */
 const SMG_REFLEX_SCALE = 0.9;
 /** The top of the lime rail along the straight-magazine submachine guns, which the sight stands on (model units). */
 const SMG_RAIL_TOP = 4.1;
+/** The sight line of the submachine guns with iron sights, in model units (their rear notch and front post top out here). */
+const SMG_SIGHT_TOP_UNITS = 5.3;
+
+/** Iron sights for a straight-magazine submachine gun: a rear notch on the lime rail and a front post with a lime insert, topped at the sight line. */
+function smgSights(frontZ: number): readonly Block[] {
+  const height = SMG_SIGHT_TOP_UNITS - SMG_RAIL_TOP;
+  const mid = (SMG_SIGHT_TOP_UNITS + SMG_RAIL_TOP) / 2;
+  return [
+    { finish: 'gun', box: [0.5, height, 2.2, -0.7, mid, 0], sight: true },
+    { finish: 'gun', box: [0.5, height, 2.2, 0.7, mid, 0], sight: true },
+    { finish: 'gun', box: [0.5, height - 0.25, 0.6, 0, mid - 0.125, frontZ], sight: true },
+    { finish: 'lime', box: [0.5, 0.25, 0.6, 0, SMG_SIGHT_TOP_UNITS - 0.125, frontZ], sight: true },
+  ];
+}
+
+/** The feather ribs on the sides of a raven slide: a pair at each z, slanted back in the side plane. */
+function featherRibs(zs: readonly number[]): Record<string, PistolPart> {
+  const ribs: Record<string, PistolPart> = {};
+  zs.forEach((z, i) => {
+    ribs[`featherLeft${i}`] = { place: 'slide', finish: 'raven', box: [0.12, 0.8, 0.3, -0.85, 2.2, z], rot: [0.4, 0, 0] };
+    ribs[`featherRight${i}`] = { place: 'slide', finish: 'raven', box: [0.12, 0.8, 0.3, 0.85, 2.2, z], rot: [0.4, 0, 0] };
+  });
+  return ribs;
+}
 
 const CASING_WORLD_BACK_UNITS = 10;
 function casing(variant: number, scale: number, port: Point): CasingSpec {
@@ -190,7 +241,7 @@ const SMG_PRESENTATION = {
   tracer: SINGLE_ROUND,
   reload: 'standard',
   placement: LONG_GUN,
-  sightTop: 5.3,
+  sightTop: SMG_SIGHT_TOP_UNITS,
   flashSize: 9,
 } satisfies Partial<RenderSpec>;
 
@@ -208,6 +259,14 @@ const RENDER_PISTOL = {
     receiver: [1.6, 1.8, 8, 2, -2.5],
     barrel: [0.56, 4, 2, -4.12],
     magazine: [1.1, 4.4, 1.8, -2.4, 0.9, -0.25],
+    style: {
+      frontSight: { place: 'slide', finish: 'lime', box: [0.5, 0.5, 0.5, 0, 3.1, -6.1] },
+      stripe: { place: 'slide', finish: 'lime', box: [1.62, 0.35, 5, 0, 1.4, -3] },
+      frame: { place: 'frame', finish: 'poly', box: [1.5, 1.2, 7, 0, 0.6, -2] },
+      grip: { place: 'frame', finish: 'poly', box: [1.5, 4.6, 2.3, 0, -1.8, 0.8], rot: [-0.25, 0, 0] },
+      trigger: { place: 'frame', finish: 'gun', box: [0.4, 1.6, 2.4, 0, -0.2, -1.4] },
+      magazinePlate: { place: 'magazine', finish: 'lime', box: [1.6, 0.5, 2.4, 0, -2.3, 0] },
+    },
   },
   exchangeFraming: { left: 2.2, up: 3.5, yaw: 0.95, roll: -0.2 },
   magazineGrip: [1.25, -3.9, 2.2],
@@ -275,11 +334,34 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     kick: jolt(0),
     supportGrip: SHIELD_GRIP,
   },
+  [WEAPON.DRAUPNIR]: {
+    family: 'revolver',
+    muzzle: [0, 2.02, -11],
+    sightTop: 3.31,
+    casing: null,
+    smoke: { heatPerShot: 0.24, sizeScale: 1 },
+    voice: { noiseFreq: 1250, noiseQ: 0.8, decay: 0.12, thump: 78, thumpDecay: 0.09, tail: 0.45, gain: 0.85, crack: 2600 },
+    tracer: SINGLE_ROUND,
+    reload: 'special',
+    reloadRiseUnits: 5,
+    exchangeFraming: { left: 1.6, up: 0.8, yaw: 0.24, roll: 0.62 },
+    placement: { ...PISTOL, position: [5, -5.4, -15], scale: 0.70 },
+    kick: jolt(1.7),
+    shotMotion: 'slide',
+    supportGrip: [-0.82, -2.15, 0.8],
+    geometry: {
+      frame: [2.18, 3.36, 2.08, 1.05, 0.52],
+      barrel: [0.57, 6.99, 2.02, -7.505],
+      underlug: [1.14, 1.36, 6.73, 1.34, -7.405],
+      grip: [1.2, 3.9, 1.65, -1.92, 0.81],
+      cylinder: { chambers: weaponDef(WEAPON.DRAUPNIR).mag, radius: 1.13, length: 3.32, y: 1.32, z: -2.22 },
+    },
+  },
   [WEAPON.PISTOL]: RENDER_PISTOL,
   [WEAPON.RIFLE]: {
     family: 'rifle',
     muzzle: [0, 1.8, -34],
-    ...reflex(4, -2),
+    ...reflex(4, -2, 1, 'naudiz'),
     casing: casing(CASING_BRASS.variant, 1.3, [1.5, 2.6, -5]),
     smoke: { heatPerShot: 0.22, sizeScale: 1.2 },
     voice: { noiseFreq: 1500, noiseQ: 0.7, decay: 0.13, thump: 95, thumpDecay: 0.09, tail: 0.45, gain: 0.75, crack: 2600 },
@@ -303,6 +385,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.SMG]: {
     family: 'smg',
+    sights: [{ finish: 'gun', box: [1, 1.4, 2.4, 0, 4.6, 0], sight: true }],
     muzzle: [0, 1.6, -14.5],
     sightTop: 5.3,
     casing: casing(CASING_BRASS.variant, 1.1, [1.5, 2.6, -2]),
@@ -388,38 +471,130 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.SKULD]: {
     ...RENDER_PISTOL,
-    ...reflex(2.9, -1.5, PISTOL_REFLEX_SCALE),
-    muzzle: [0, 2, -6.65],
+    muzzle: [0, 2, -7.5],
+    sightTop: 3.6,
     voice: { noiseFreq: 2250, noiseQ: 0.9, decay: 0.09, thump: 148, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3350 },
-    geometry: { receiver: [1.8, 1.6, 7.8, 2.1, -2.5], barrel: [0.53, 3.9, 2, -4.4], magazine: [1.18, 4.5, 1.85, -2.4, 0.9, -0.25] },
     kick: jolt(0.57),
+    geometry: {
+      receiver: [1.8, 1.8, 7.8, 2, -2.5],
+      barrel: [0.53, 3.9, 2, -4.4],
+      magazine: [1.2, 7, 1.85, -3.5, 0.9, -0.25],
+      style: {
+        compensator: { place: 'slide', finish: 'gun', box: [1.7, 1.6, 1.6, 0, 2.1, -6.6] },
+        portLeft: { place: 'slide', finish: 'poly', box: [0.45, 0.3, 1, -0.42, 2.95, -6.6] },
+        portRight: { place: 'slide', finish: 'poly', box: [0.45, 0.3, 1, 0.42, 2.95, -6.6] },
+        selector: { place: 'slide', finish: 'lime', box: [0.25, 0.4, 0.8, -0.95, 2.1, 0.4] },
+        rearSightLeft: { place: 'slide', finish: 'gun', box: [0.35, 0.7, 0.9, -0.5, 3.25, 0.6], sight: true },
+        rearSightRight: { place: 'slide', finish: 'gun', box: [0.35, 0.7, 0.9, 0.5, 3.25, 0.6], sight: true },
+        frontSight: { place: 'slide', finish: 'gun', box: [0.6, 0.4, 0.9, 0, 3.1, -5.6], sight: true },
+        frontInsert: { place: 'slide', finish: 'lime', box: [0.5, 0.3, 0.95, 0, 3.45, -5.6], sight: true },
+        naudizLeft: { engrave: 'naudiz', size: 1, x: -0.9, y: 2.1, z: -2.5, side: -1 },
+        naudizRight: { engrave: 'naudiz', size: 1, x: 0.9, y: 2.1, z: -2.5, side: 1 },
+        frame: { place: 'frame', finish: 'poly', box: [1.5, 1.4, 7, 0, 0.7, -2] },
+        grip: { place: 'frame', finish: 'poly', box: [1.6, 4.6, 2.4, 0, -1.8, 0.8], rot: [-0.25, 0, 0] },
+        panelLeft: { place: 'frame', finish: 'bone', box: [0.08, 3.8, 2, -0.79, -1.8, 0.8], rot: [-0.25, 0, 0] },
+        panelRight: { place: 'frame', finish: 'bone', box: [0.08, 3.8, 2, 0.79, -1.8, 0.8], rot: [-0.25, 0, 0] },
+        trigger: { place: 'frame', finish: 'gun', box: [0.4, 1.6, 2.4, 0, -0.2, -1.4] },
+        magazinePlate: { place: 'magazine', finish: 'bronze', box: [1.4, 0.4, 2.1, 0, -3.4, 0] },
+      },
+    },
+    magazineGrip: [1.25, -6.4, 2.2],
   },
   [WEAPON.SINDRI]: {
     ...RENDER_PISTOL,
-    ...reflex(2.9, -1.7, PISTOL_REFLEX_SCALE),
-    muzzle: [0, 2, -7.55],
+    muzzle: [0, 2, -7.35],
+    sightTop: 4.3,
     voice: { noiseFreq: 2050, noiseQ: 0.9, decay: 0.09, thump: 120, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3000 },
-    geometry: { receiver: [1.95, 2.05, 8.9, 1.875, -2.8], barrel: [0.64, 4.7, 2, -5], magazine: [1.25, 4.6, 2.05, -2.45, 0.85, -0.21] },
     kick: jolt(0.89),
+    geometry: {
+      receiver: [1.95, 2.05, 8.9, 1.875, -2.8],
+      barrel: [0.64, 4.7, 2, -5],
+      magazine: [1.25, 4.6, 2.05, -2.45, 0.85, -0.21],
+      style: {
+        topBand: { place: 'slide', finish: 'gun', box: [1.5, 0.8, 8.4, 0, 3.3, -2.8] },
+        hammer: { place: 'slide', finish: 'bronze', box: [0.7, 0.8, 0.5, 0, 2.7, 1.5] },
+        rearSightLeft: { place: 'slide', finish: 'gun', box: [0.3, 0.6, 0.9, -0.45, 4, 0.4], sight: true },
+        rearSightRight: { place: 'slide', finish: 'gun', box: [0.3, 0.6, 0.9, 0.45, 4, 0.4], sight: true },
+        frontSight: { place: 'slide', finish: 'gun', box: [0.5, 0.4, 0.9, 0, 3.9, -5.6], sight: true },
+        frontInsert: { place: 'slide', finish: 'lime', box: [0.5, 0.2, 0.95, 0, 4.2, -5.6], sight: true },
+        kaunanLeft: { engrave: 'kaunan', size: 1, x: -0.975, y: 1.5, z: -2.8, side: -1 },
+        kaunanRight: { engrave: 'kaunan', size: 1, x: 0.975, y: 1.5, z: -2.8, side: 1 },
+        frame: { place: 'frame', finish: 'poly', box: [1.5, 1.4, 7, 0, 0.7, -2] },
+        grip: { place: 'frame', finish: 'poly', box: [1.5, 4.6, 2.3, 0, -1.8, 0.8], rot: [-0.25, 0, 0] },
+        panelLeft: { place: 'frame', finish: 'ash', box: [0.08, 3.8, 2, -0.79, -1.8, 0.8], rot: [-0.25, 0, 0] },
+        panelRight: { place: 'frame', finish: 'ash', box: [0.08, 3.8, 2, 0.79, -1.8, 0.8], rot: [-0.25, 0, 0] },
+        rivetLeftHigh: { place: 'frame', finish: 'bronze', box: [0.12, 0.12, 0.12, -0.85, -1.2, 0.65] },
+        rivetLeftLow: { place: 'frame', finish: 'bronze', box: [0.12, 0.12, 0.12, -0.85, -2.4, 0.95] },
+        rivetRightHigh: { place: 'frame', finish: 'bronze', box: [0.12, 0.12, 0.12, 0.85, -1.2, 0.65] },
+        rivetRightLow: { place: 'frame', finish: 'bronze', box: [0.12, 0.12, 0.12, 0.85, -2.4, 0.95] },
+        guard: { place: 'frame', finish: 'bronze', box: [0.4, 1.6, 2.4, 0, -0.2, -1.4] },
+        guardFront: { place: 'frame', finish: 'bronze', box: [1.1, 0.35, 0.35, 0, -1, -2.6] },
+      },
+    },
   },
   [WEAPON.GUNGNIR]: {
     ...RENDER_PISTOL,
-    ...reflex(2.9, -2.3, PISTOL_REFLEX_SCALE),
-    muzzle: [0, 2, -10.1],
+    muzzle: [0, 2, -12.9],
+    sightTop: 4,
     casing: casing(CASING_BRASS.variant, 1.35, [1.16, 2, -1.5]),
     smoke: { heatPerShot: 0.42, sizeScale: 1.2 },
     flashSize: 12,
     voice: { noiseFreq: 1350, noiseQ: 0.9, decay: 0.09, thump: 85, thumpDecay: 0.06, tail: 0.25, gain: 0.78, crack: 2500 },
-    geometry: { receiver: [2.35, 2.2, 11.8, 1.8, -3.8], barrel: [0.88, 6, 2, -6.9], magazine: [1.35, 4.9, 2.2, -2.6, 0.95, -0.19] },
     kick: jolt(1.5),
+    geometry: {
+      receiver: [2.35, 2.2, 11.8, 1.8, -3.8],
+      barrel: [0.88, 6, 2, -6.9],
+      magazine: [1.35, 4.9, 2.2, -2.6, 0.95, -0.19],
+      style: {
+        brake: { place: 'slide', finish: 'bronze', box: [1.2, 1.2, 1.2, 0, 2, -10.3] },
+        spearPoint: { place: 'slide', finish: 'bronze', cone: [0.7, 2, 0, 2, -11.9] },
+        rib: { place: 'slide', finish: 'gun2', box: [1, 0.5, 6, 0, 3.15, -7.5] },
+        ventFront: { place: 'slide', finish: 'poly', box: [0.5, 0.2, 0.7, 0, 3.4, -6.3] },
+        ventRear: { place: 'slide', finish: 'poly', box: [0.5, 0.2, 0.7, 0, 3.4, -5.2] },
+        rearSightLeft: { place: 'slide', finish: 'gun', box: [0.4, 1.1, 0.9, -0.5, 3.45, 1.2], sight: true },
+        rearSightRight: { place: 'slide', finish: 'gun', box: [0.4, 1.1, 0.9, 0.5, 3.45, 1.2], sight: true },
+        frontSight: { place: 'slide', finish: 'gun', box: [0.5, 0.4, 0.8, 0, 3.6, -8], sight: true },
+        frontInsert: { place: 'slide', finish: 'lime', box: [0.4, 0.2, 0.8, 0, 3.9, -8], sight: true },
+        ansuzLeft: { engrave: 'ansuz', size: 1.5, x: -1.175, y: 1.8, z: -3.8, side: -1 },
+        ansuzRight: { engrave: 'ansuz', size: 1.5, x: 1.175, y: 1.8, z: -3.8, side: 1 },
+        frame: { place: 'frame', finish: 'poly', box: [1.5, 1.4, 7, 0, 0.7, -2] },
+        grip: { place: 'frame', finish: 'poly', box: [1.6, 4.6, 2.4, 0, -1.8, 0.8], rot: [-0.25, 0, 0] },
+        bandHigh: { place: 'frame', finish: 'wood', box: [1.7, 0.45, 2.5, 0, -0.7, 0.53], rot: [-0.25, 0, 0] },
+        bandMid: { place: 'frame', finish: 'wood', box: [1.7, 0.45, 2.5, 0, -2.2, 0.9], rot: [-0.25, 0, 0] },
+        bandLow: { place: 'frame', finish: 'wood', box: [1.7, 0.45, 2.5, 0, -3.6, 1.24], rot: [-0.25, 0, 0] },
+        buttCap: { place: 'frame', finish: 'bronze', box: [1.7, 0.4, 2.5, 0, -4.22, 1.42], rot: [-0.25, 0, 0] },
+        trigger: { place: 'frame', finish: 'gun', box: [0.4, 1.6, 2.4, 0, -0.2, -1.4] },
+      },
+    },
+    magazineGrip: [1.25, -5.1, 2.2],
   },
   [WEAPON.HUGINN]: {
     ...RENDER_PISTOL,
-    ...reflex(2.9, -2.2, PISTOL_REFLEX_SCALE),
-    muzzle: [0, 2, -8.55],
+    muzzle: [0, 2, -8.7],
+    sightTop: 3.6,
     voice: { noiseFreq: 2700, noiseQ: 0.9, decay: 0.09, thump: 155, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3700 },
-    geometry: { receiver: [1.65, 1.6, 9.8, 2.1, -3.4], barrel: [0.49, 5.2, 2, -5.8], magazine: [1.12, 5.0, 2.45, -2.65, 0.85, -0.26] },
     kick: jolt(0.62),
+    geometry: {
+      receiver: [1.65, 1.6, 9.8, 2.1, -3.4],
+      barrel: [0.49, 5.2, 2, -5.8],
+      magazine: [1.12, 5, 2.45, -2.65, 0.85, -0.26],
+      slideFinish: 'raven',
+      style: {
+        beak: { place: 'slide', finish: 'raven', box: [1.4, 1.1, 1.6, 0, 2.2, -7.7], rot: [0.45, 0, 0] },
+        ...featherRibs([-2.6, -1.8, -1, -0.2]),
+        frame: { place: 'frame', finish: 'raven', box: [1.5, 1.4, 7, 0, 0.7, -2] },
+        grip: { place: 'frame', finish: 'raven', box: [1.2, 4.8, 2, 0, -2, 0.6], rot: [-0.2, 0, 0] },
+        guard: { place: 'frame', finish: 'raven', box: [0.35, 1.5, 2.2, 0, -0.4, -1.3] },
+        hook: { place: 'frame', finish: 'raven', box: [0.35, 0.9, 0.35, 0, -1.2, -2.4] },
+        rearSightLeft: { place: 'slide', finish: 'gun', box: [0.3, 0.7, 0.8, -0.4, 3.25, 0.6], sight: true },
+        rearSightRight: { place: 'slide', finish: 'gun', box: [0.3, 0.7, 0.8, 0.4, 3.25, 0.6], sight: true },
+        frontSight: { place: 'slide', finish: 'gun', box: [0.4, 0.4, 0.8, 0, 3.1, -6], sight: true },
+        frontInsert: { place: 'slide', finish: 'lime', box: [0.35, 0.3, 0.85, 0, 3.45, -6], sight: true },
+        mannazLeft: { engrave: 'mannaz', size: 1, x: -0.825, y: 2.1, z: -3.4, side: -1 },
+        mannazRight: { engrave: 'mannaz', size: 1, x: 0.825, y: 2.1, z: -3.4, side: 1 },
+      },
+    },
+    magazineGrip: [1.25, -4.6, 2.2],
   },
   [WEAPON.CORVOS]: {
     ...RENDER_PISTOL,
@@ -427,15 +602,44 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     // Both guns rise so the magazine exchange happens in view, not below the screen edge (tuning value).
     reloadRiseUnits: 5,
     muzzle: [0, 2, -8.05],
+    sightTop: 3.55,
     voice: { noiseFreq: 2200, noiseQ: 0.9, decay: 0.09, thump: 127, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3150 },
-    geometry: { receiver: [1.9, 1.8, 8.4, 2, -2.6], barrel: [0.63, 5.4, 2, -5.2], magazine: [1.34, 6.5, 2.1, -3.35, 0.85, -0.24] },
-    magazineGrip: [1.25, -5.1, 2.2],
     kick: jolt(0.81),
+    geometry: {
+      receiver: [1.9, 1.8, 4, 2, -0.4],
+      barrel: [0.63, 5.4, 2, -5.2],
+      magazine: [1.34, 6.5, 2.1, -3.35, 0.85, -0.24],
+      style: {
+        railLeft: { place: 'slide', finish: 'gun', box: [0.3, 1.8, 4.6, -0.8, 2, -4.7] },
+        railRight: { place: 'slide', finish: 'gun', box: [0.3, 1.8, 4.6, 0.8, 2, -4.7] },
+        bridge: { place: 'slide', finish: 'gun', box: [1.9, 0.4, 0.5, 0, 2.75, -6.9] },
+        frontSight: { place: 'slide', finish: 'gun', box: [0.45, 0.4, 0.5, 0, 3.15, -6.9], sight: true },
+        frontInsert: { place: 'slide', finish: 'lime', box: [0.45, 0.2, 0.5, 0, 3.45, -6.9], sight: true },
+        rearSightLeft: { place: 'slide', finish: 'gun', box: [0.3, 0.7, 0.6, -0.5, 3.2, 0.8], sight: true },
+        rearSightRight: { place: 'slide', finish: 'gun', box: [0.3, 0.7, 0.6, 0.5, 3.2, 0.8], sight: true },
+        hammer: { place: 'slide', finish: 'bronze', box: [0.7, 0.8, 0.5, 0, 2.6, 1.85] },
+        daganLeft: { engrave: 'dagaz', size: 1.1, x: -0.95, y: 2, z: -0.4, side: -1 },
+        daganRight: { engrave: 'dagaz', size: 1.1, x: 0.95, y: 2, z: -0.4, side: 1 },
+        frame: { place: 'frame', finish: 'raven', box: [1.5, 1.4, 7, 0, 0.7, -2] },
+        grip: { place: 'frame', finish: 'poly', box: [1.5, 4.6, 2.3, 0, -1.8, 0.8], rot: [-0.25, 0, 0] },
+        panelLeft: { place: 'frame', finish: 'bone', box: [0.08, 3.8, 2, -0.79, -1.8, 0.8], rot: [-0.25, 0, 0] },
+        panelRight: { place: 'frame', finish: 'bone', box: [0.08, 3.8, 2, 0.79, -1.8, 0.8], rot: [-0.25, 0, 0] },
+        trigger: { place: 'frame', finish: 'gun', box: [0.4, 1.6, 2.4, 0, -0.2, -1.4] },
+      },
+    },
+    magazineGrip: [1.25, -5.1, 2.2],
   },
   [WEAPON.TEMPESTADE]: {
     family: 'shotgun',
     muzzle: [0, 2.1, -26],
-    ...reflex(3.6, -0.5),
+    sightTop: 4.6,
+    sights: [
+      { finish: 'gun', box: [0.4, 0.65, 0.5, -0.9, 3.925, 3.2], sight: true },
+      { finish: 'gun', box: [0.4, 0.65, 0.5, 0.9, 3.925, 3.2], sight: true },
+      { finish: 'gun', box: [2.2, 0.35, 0.5, 0, 4.425, 3.2], sight: true },
+      { finish: 'gun', box: [0.35, 1.475, 0.35, 0, 3.5625, -24.5], sight: true },
+      { finish: 'lime', box: [0.45, 0.3, 0.45, 0, 4.45, -24.5], sight: true },
+    ],
     casing: casing(CASING_SHELL.variant, 1.6, [1.7, 1.5, -4]),
     smoke: { heatPerShot: 0.36, sizeScale: 1.3 },
     voice: { noiseFreq: 1030, noiseQ: 0.55, decay: 0.17, thump: 88, thumpDecay: 0.12, tail: 0.5, gain: 0.88, crack: 2200 },
@@ -456,7 +660,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.LOKI]: {
     ...SMG_PRESENTATION,
-    ...reflex(SMG_RAIL_TOP, -0.8, SMG_REFLEX_SCALE),
+    sights: smgSights(-6.5),
     muzzle: [0, 1.7, -8.8],
     casing: casing(CASING_BRASS.variant, 1.15, [1.8, 2.6, -2]),
     smoke: { heatPerShot: 0.24, sizeScale: 1.15 },
@@ -479,7 +683,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.HEL]: {
     ...SMG_PRESENTATION,
-    ...reflex(SMG_RAIL_TOP, -1.7, SMG_REFLEX_SCALE),
+    sights: smgSights(-6.5),
     muzzle: [0, 1.8, -22.5],
     smoke: { heatPerShot: 0.24, sizeScale: 1.2 },
     casing: casing(CASING_BRASS.variant, 1, [1.5, 2.6, -2]),
@@ -495,7 +699,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.VALQUIRIA]: {
     ...SMG_PRESENTATION,
-    ...reflex(SMG_RAIL_TOP, -2.8, SMG_REFLEX_SCALE),
+    sights: smgSights(-6.5),
     muzzle: [0, 1.7, -21.6],
     casing: casing(CASING_BRASS.variant, 1.25, [1.9, 2.6, -2]),
     smoke: { heatPerShot: 0.24, sizeScale: 1.2 },
@@ -512,7 +716,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.SKADI]: {
     ...SMG_PRESENTATION,
     muzzle: [0, 2.1, -16.6],
-    ...reflex(5.4, -2, SMG_REFLEX_SCALE),
+    ...reflex(5.4, -2, SMG_REFLEX_SCALE, 'ingwaz'),
     casing: casing(CASING_BRASS.variant, 1, [0, -1.2, 4]),
     smoke: { heatPerShot: 0.17, sizeScale: 0.95 },
     voice: { noiseFreq: 2300, noiseQ: 0.82, decay: 0.075, thump: 145, thumpDecay: 0.045, tail: 0.25, gain: 0.58, crack: 3400 },
@@ -531,7 +735,13 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.BERSERKER]: {
     ...RIFLE_PRESENTATION,
     muzzle: [0, 1.8, -34.9],
-    ...reflex(3.8, -2),
+    sightTop: 5,
+    sights: [
+      { finish: 'gun', box: [0.5, 1.2, 1.2, -0.9, 4.4, 2.5], sight: true },
+      { finish: 'gun', box: [0.5, 1.2, 1.2, 0.9, 4.4, 2.5], sight: true },
+      { finish: 'gun', box: [0.5, 1.4, 0.6, 0, 4.05, -19.5], sight: true },
+      { finish: 'lime', box: [0.5, 0.25, 0.6, 0, 4.875, -19.5], sight: true },
+    ],
     casing: casing(CASING_BRASS.variant, 1.35, [1.7, 2.6, -4]),
     voice: { noiseFreq: 1330, noiseQ: 0.7, decay: 0.135, thump: 92, thumpDecay: 0.1, tail: 0.48, gain: 0.8, crack: 2550 },
     geometry: {
@@ -548,7 +758,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.HEIMDALL]: {
     ...RIFLE_PRESENTATION,
     muzzle: [0, 1.9, -34.9],
-    ...reflex(3.4, -2.2),
+    ...reflex(3.4, -2.2, 1, 'algiz'),
     casing: casing(CASING_BRASS.variant, 1.25, [1.7, 2.55, -4]),
     voice: { noiseFreq: 1780, noiseQ: 0.73, decay: 0.11, thump: 108, thumpDecay: 0.075, tail: 0.34, gain: 0.72, crack: 2800 },
     geometry: {
@@ -565,7 +775,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.TYR]: {
     ...RIFLE_PRESENTATION,
     muzzle: [0, 1.9, -33.9],
-    ...reflex(3.75, -2.5),
+    ...reflex(3.75, -2.5, 1, 'tiwaz'),
     casing: casing(CASING_BRASS.variant, 1.3, [1.8, 2.5, -4.5]),
     voice: { noiseFreq: 1460, noiseQ: 0.71, decay: 0.116, thump: 101, thumpDecay: 0.085, tail: 0.38, gain: 0.73, crack: 2650 },
     geometry: {
@@ -582,7 +792,13 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.FREYR]: {
     ...RIFLE_PRESENTATION,
     muzzle: [0, 1.85, -27.9],
-    ...reflex(3.75, 1.5),
+    sightTop: 4.8,
+    sights: [
+      { finish: 'gun', box: [0.5, 1.05, 1.2, -0.9, 4.275, 6], sight: true },
+      { finish: 'gun', box: [0.5, 1.05, 1.2, 0.9, 4.275, 6], sight: true },
+      { finish: 'gun', box: [0.5, 1.7, 0.6, 0, 3.7, -15.5], sight: true },
+      { finish: 'lime', box: [0.5, 0.25, 0.6, 0, 4.675, -15.5], sight: true },
+    ],
     casing: casing(CASING_BRASS.variant, 1.24, [1.8, 2.7, 4.4]),
     voice: { noiseFreq: 1820, noiseQ: 0.76, decay: 0.105, thump: 112, thumpDecay: 0.073, tail: 0.33, gain: 0.71, crack: 2980 },
     geometry: {

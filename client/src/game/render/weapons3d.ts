@@ -1,10 +1,11 @@
-import { WEAPON, type GameMode, type WeaponId } from '@calindra-strike/shared';
+import { WEAPON, weaponDef, type GameMode, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { isTracer, linkPlacement, reachedPath } from './belt-anim.ts';
 import { pistolPlacement } from './dual-pistols.ts';
-import { DRUM_CHAMBERS } from './drum-anim.ts';
+import { chamberStep } from './drum-anim.ts';
+import { RUNES, strokeBox, type RuneId } from './runes.ts';
 import type { ReloadPose } from './reload-anim.ts';
-import { REFLEX_RISE_UNITS, renderSpec, type GeometryByFamily, type ReflexMount, type RenderFamily, type RenderSpec } from './weapon-render-spec.ts';
+import { REFLEX_RISE_UNITS, renderSpec, type Block, type Finish, type GeometryByFamily, type PistolPart, type PistolPlace, type ReflexMount, type RenderFamily, type RenderSpec } from './weapon-render-spec.ts';
 
 export { RIFLE_DOT_HEIGHT_UNITS } from './weapon-render-spec.ts';
 
@@ -18,8 +19,8 @@ const mats = {
   limeDim: new THREE.MeshStandardMaterial({ color: '#7fbf12', roughness: 0.5, metalness: 0.2 }),
   // Coated scope glass: a dark blue-green see-through lens with a faint lime coating glint.
   lens: new THREE.MeshPhysicalMaterial({ color: '#1d3a46', emissive: '#a5fa00', emissiveIntensity: 0.12, roughness: 0.02, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0, transparent: true, opacity: 0.7 }),
-  // Red dot optic: the dot is unlit so it stays bright in shade.
-  dot: new THREE.MeshBasicMaterial({ color: '#ff2a1a' }),
+  // The rune reticle of the ring sights: unlit, so it stays bright in shade.
+  reticle: new THREE.MeshBasicMaterial({ color: '#a5fa00' }),
   hull: new THREE.MeshStandardMaterial({ color: '#b3261e', roughness: 0.55 }),
   brass: new THREE.MeshStandardMaterial({ color: '#c9a227', roughness: 0.3, metalness: 0.7 }),
   // Gold and walnut are reserved for the Carrapeta Dourada skin.
@@ -30,12 +31,23 @@ const mats = {
   toyRed: new THREE.MeshStandardMaterial({ color: '#e0261b', roughness: 0.35 }),
   toyYellow: new THREE.MeshStandardMaterial({ color: '#ffd21f', roughness: 0.35 }),
   pipOff: new THREE.MeshStandardMaterial({ color: '#17191c', roughness: 0.6 }),
+  // Nordic finishes of the newer guns: worked bronze fittings, bone and pale ash grips, and the blue-black of a raven's wing.
+  bronze: new THREE.MeshStandardMaterial({ color: '#9a6a32', roughness: 0.38, metalness: 0.75 }),
+  bone: new THREE.MeshStandardMaterial({ color: '#d9cfb4', roughness: 0.7 }),
+  ash: new THREE.MeshStandardMaterial({ color: '#b48a5a', roughness: 0.6 }),
+  raven: new THREE.MeshStandardMaterial({ color: '#1b2130', roughness: 0.35, metalness: 0.55 }),
   // The shield's viewport: a pale pane you see the world through. It writes no depth, so the pistol behind it never vanishes.
   shieldGlass: new THREE.MeshStandardMaterial({ color: '#a9d4e2', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false }),
 };
 
-/** The lit dot of a red dot optic. It sits inside its window on purpose, clear of the frame, so the connectivity test skips it. */
-export const RED_DOT_MATERIAL: THREE.Material = mats.dot;
+/** The rune reticle of a ring sight. It stands clear of the ring on purpose, so the connectivity test skips it. */
+export const RETICLE_MATERIAL: THREE.Material = mats.reticle;
+
+/** The material of each part finish a gun model names in its render spec. */
+const FINISH: Record<Finish, THREE.Material> = {
+  gun: mats.gun, gun2: mats.gun2, poly: mats.poly, steel: mats.steel, wood: mats.wood,
+  bronze: mats.bronze, bone: mats.bone, ash: mats.ash, raven: mats.raven, lime: mats.lime,
+};
 
 /** `carrapeta` is the gilded finish; `toy` is everyone else in a Carrapeta Dourada match, whose only change is the toy hammer. */
 export type WeaponSkin = 'standard' | 'carrapeta' | 'toy';
@@ -79,6 +91,7 @@ function buildShield(g: THREE.Group, skin: WeaponSkin): void {
 const GILDED = new Map<THREE.Material, THREE.Material>([
   [mats.gun, mats.gold], [mats.gun2, mats.goldDark], [mats.steel, mats.gold], [mats.poly, mats.walnut],
   [mats.lime, mats.gold], [mats.limeDim, mats.goldDark],
+  [mats.bronze, mats.gold], [mats.raven, mats.goldDark], [mats.ash, mats.walnut], [mats.bone, mats.walnut],
 ]);
 
 function gild(g: THREE.Object3D): void {
@@ -126,24 +139,40 @@ const LAUNCHER_SKINS: Record<WeaponSkin, {
   carrapeta: { furniture: mats.walnut, trim: mats.gold, rings: mats.gold, darkTrim: mats.goldDark, shells: mats.brass, emblem: true },
 };
 
-/** The smallest the lit dot of a reflex sight is drawn (model units), so it still reads on a pistol. Tuning value. */
+/** The smallest the centre dot of a ring sight is drawn (model units), so it still reads on a small sight. Tuning value. */
 const DOT_MIN_UNITS = 0.4;
+/** The ring's centre line at scale 1 (model units). Its tube is a quarter unit thick, so the outer edge stands 1.5 out. */
+const RING_RADIUS_UNITS = 1.25;
+/** The rune is drawn this tall at scale 1, inside the ring's inner edge. */
+const RUNE_HEIGHT_UNITS = 1.3;
+/** The reticle's stroke width, and how far behind the ring it is laid (scale 1, model units). */
+const RETICLE_STROKE_UNITS = 0.1;
+const RETICLE_BEHIND_UNITS = 0.3;
 
 /**
- * A reflex optic standing on the gun: an open frame, the tinted glass at its front and the lit red dot at the rear, so the eye
- * sees the dot clear of the tint. `mount.scale` 1 is the R7's. The dot is `REFLEX_RISE_UNITS` x scale over the rail, which
- * is the `sightTop` that `ads-view.ts` lifts to the eye line.
+ * A rune ring sight standing on the gun: a wedge on the rail under a bronze collar, a bronze ring upright round the line of sight, a
+ * thin lens filling it and the rune as its reticle, lit, at the rear of the ring. The rune's origin is the ring's centre, and that is
+ * the gun's `sightTop`, which `ads-view.ts` lifts to the eye line.
  */
-function reflexSight(g: THREE.Group, { rail, z, scale: s }: ReflexMount): void {
-  const dotY = rail + REFLEX_RISE_UNITS * s;
-  bx(g, 1.4 * s, 0.5 * s, 4.4 * s, mats.gun, 0, rail + 0.25 * s, z);
-  bx(g, 2.4 * s, 0.5 * s, 3.6 * s, mats.gun2, 0, rail + 0.75 * s, z);
-  for (const x of [-1.1, 1.1]) bx(g, 0.4 * s, 2.4 * s, 3.6 * s, mats.gun2, x * s, dotY, z);
-  bx(g, 2.4 * s, 0.5 * s, 3.6 * s, mats.gun2, 0, dotY + 1.45 * s, z);
-  bx(g, 1.8 * s, 2.4 * s, 0.12 * s, mats.lens, 0, dotY, z - 1.4 * s);
-  // The lit dot keeps a readable size on the small sights.
-  const dotSize = Math.max(DOT_MIN_UNITS, 0.5 * s);
-  bx(g, dotSize, dotSize, 0.1, mats.dot, 0, dotY, z + 1.2 * s);
+function ringSight(g: THREE.Group, { rail, z, scale: s, rune }: ReflexMount): void {
+  const centreY = rail + REFLEX_RISE_UNITS * s;
+  // The ring stands on the collar and the collar on the wedge, so the parts overlap and the sight is one piece.
+  bx(g, 2.2 * s, 0.9 * s, 3.2 * s, mats.gun, 0, rail + 0.45 * s, z);
+  bx(g, 1.6 * s, 0.4 * s, 2.4 * s, mats.bronze, 0, rail + 1 * s, z);
+  const ring = new THREE.Mesh(sightRingGeo, mats.bronze);
+  ring.scale.setScalar(RING_RADIUS_UNITS * s);
+  ring.position.set(0, centreY, z);
+  g.add(ring);
+  // The lens fills the ring's inner edge, which is 1.0 out at scale 1.
+  cyl(g, s, 0.1 * s, mats.lens, 0, centreY, z);
+  const stroke = RETICLE_STROKE_UNITS * s;
+  const rearZ = z + RETICLE_BEHIND_UNITS * s;
+  for (const line of RUNES[rune]) {
+    const { x, y, length, angle } = strokeBox(line, RUNE_HEIGHT_UNITS * s);
+    bx(g, length + stroke, stroke, stroke, RETICLE_MATERIAL, x, centreY + y, rearZ, 0, 0, angle);
+  }
+  const dot = Math.max(DOT_MIN_UNITS, 0.3 * s);
+  bx(g, dot, dot, stroke, RETICLE_MATERIAL, 0, centreY, rearZ);
 }
 
 function curvedMagazineGeometry(curve: number): THREE.ExtrudeGeometry {
@@ -162,12 +191,14 @@ const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 /** One round of the ammo belt, lying across the gun (axis X), and the glowing base of a tracer, on the end that faces outward. */
 const roundGeo = new THREE.CylinderGeometry(0.42, 0.42, 2.6, 8).rotateZ(Math.PI / 2);
 const tracerTipGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.7, 8).rotateZ(Math.PI / 2);
+/** The ring of a rune sight at unit size (a torus in the xy plane, so its axis runs along the gun), scaled per sight. */
+const sightRingGeo = new THREE.TorusGeometry(1, 0.2, 8, 28);
 
 export const SHARED_WEAPON_RESOURCES: ReadonlySet<THREE.BufferGeometry | THREE.Material | THREE.Texture> = new Set([
-  ...Object.values(mats), rifleMagazineGeo, boxGeo, roundGeo, tracerTipGeo,
+  ...Object.values(mats), rifleMagazineGeo, boxGeo, roundGeo, tracerTipGeo, sightRingGeo,
 ]);
 
-function bx(g: THREE.Group, w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Mesh {
+function bx(g: THREE.Object3D, w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Mesh {
   const mesh = new THREE.Mesh(boxGeo, m);
   mesh.scale.set(w, h, d);
   mesh.position.set(x, y, z);
@@ -195,6 +226,21 @@ function bodyUnder(bodies: readonly BoxShape[], z: number): BoxShape {
   const body = bodies.find(([, , depth, , bodyZ]) => Math.abs(z - bodyZ) <= depth / 2);
   if (!body) throw new RangeError(`No body under z ${z}`);
   return body;
+}
+
+const RUNE_DEPTH_UNITS = 0.12;
+const RUNE_STROKE_SHARE = 0.11;
+
+/**
+ * Engraves a rune on a side face of the gun: `x` is that face (its outer plane), `side` 1 for the right face and -1 for the left,
+ * so the glyph reads upright and forward from either side. Each stroke is a thin lit box sunk halfway into the face, `size` units tall.
+ */
+function engraveRune(g: THREE.Object3D, rune: RuneId, size: number, x: number, y: number, z: number, side: 1 | -1, material: THREE.Material = mats.lime): void {
+  for (const stroke of RUNES[rune]) {
+    const { x: gx, y: gy, length, angle } = strokeBox(stroke, size);
+    const turn = side === 1 ? angle + Math.PI : -angle;
+    bx(g, RUNE_DEPTH_UNITS, size * RUNE_STROKE_SHARE, length + size * RUNE_STROKE_SHARE, material, x, y + gy, z - side * gx, turn);
+  }
 }
 
 function cyl(g: THREE.Group, r: number, len: number, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
@@ -272,8 +318,8 @@ export interface ReloadRig {
   /** Hinged feed cover or launcher drum, opened by rotating about Z by `coverOpenRad`. */
   cover: THREE.Object3D | null;
   coverOpenRad: number;
-  /** The Azeitadora's chamber drum: the part that turns, one round per chamber, the rounds thrown out when fired or dropped on a reload, and where each chamber sits. */
-  drum: { group: THREE.Group; rounds: THREE.Object3D[]; loose: THREE.Object3D[]; chambers: THREE.Vector3[]; pips: { meshes: THREE.Mesh[]; on: THREE.Material; off: THREE.Material } } | null;
+  /** The rotating cylinder, the seated and loose cartridges, and the points the cartridges leave from. */
+  drum: DrumRig | null;
   /** The ammo belt: its rounds move along the belt path, which bends to follow the box while it is out. Null without a belt. */
   belt: { group: THREE.Group; links: THREE.Object3D[] } | null;
 }
@@ -379,6 +425,75 @@ function boxMagazine(g: THREE.Group, [w, h, d, y, z, pitch]: MagazineShape, x: n
 
 const DEFAULT_SUPPORT_GRIP = [-0.4, -1.4, -16] as const;
 
+interface DrumRig {
+  group: THREE.Group;
+  rounds: THREE.Object3D[];
+  loose: THREE.Object3D[];
+  tips: (THREE.Object3D | null)[];
+  looseTips: (THREE.Object3D | null)[];
+  chambers: THREE.Vector3[];
+  pips: { meshes: THREE.Mesh[]; on: THREE.Material; off: THREE.Material };
+  ejectOnFire: boolean;
+}
+
+interface DrumGeometry {
+  chambers: number;
+  radius: number;
+  length: number;
+  finish: THREE.Material;
+  rims: readonly { radius: number; length: number; z: number; finish: THREE.Material }[];
+  bore: { offset: number; radius: number; length: number };
+  flute: { offset: number; width: number; depth: number; length: number };
+  flight: { offset: number; z: number };
+}
+
+type DrumCartridge = { group: THREE.Group; tip: THREE.Object3D | null };
+
+function buildDrum(
+  parent: THREE.Group, drum: THREE.Group, geometry: DrumGeometry,
+  presentation: {
+    cartridge: (x: number, y: number, angle: number) => DrumCartridge;
+    looseCartridge: () => DrumCartridge;
+    pips: THREE.Mesh[];
+    ejectOnFire: boolean;
+  },
+): DrumRig {
+  const { chambers: count, radius, length, finish, rims, bore, flute, flight } = geometry;
+  cyl(drum, radius, length, finish, 0, 0, 0);
+  for (const rim of rims) cyl(drum, rim.radius, rim.length, rim.finish, 0, 0, rim.z);
+
+  const rounds: DrumCartridge[] = [];
+  const loose: DrumCartridge[] = [];
+  const chambers: THREE.Vector3[] = [];
+  const step = chamberStep(count);
+  for (let chamber = 0; chamber < count; chamber++) {
+    const angle = chamber * step;
+    const sin = Math.sin(angle);
+    const cos = Math.cos(angle);
+    const x = bore.offset * sin;
+    const y = bore.offset * cos;
+    cyl(drum, bore.radius, bore.length, mats.poly, x, y, 0);
+    const round = presentation.cartridge(x, y, angle);
+    drum.add(round.group);
+    rounds.push(round);
+    chambers.push(new THREE.Vector3(flight.offset * sin, flight.offset * cos, flight.z));
+    const groove = angle + step / 2;
+    bx(drum, flute.width, flute.depth, flute.length, mats.poly,
+      flute.offset * Math.sin(groove), flute.offset * Math.cos(groove), 0, 0, 0, -groove);
+  }
+  for (let chamber = 0; chamber < count; chamber++) {
+    const shell = presentation.looseCartridge();
+    shell.group.visible = false;
+    parent.add(shell.group);
+    loose.push(shell);
+  }
+  return {
+    group: drum, rounds: rounds.map((round) => round.group), loose: loose.map((round) => round.group),
+    tips: rounds.map((round) => round.tip), looseTips: loose.map((round) => round.tip), chambers,
+    pips: { meshes: presentation.pips, on: mats.lime, off: mats.pipOff }, ejectOnFire: presentation.ejectOnFire,
+  };
+}
+
 function buildSpecial(g: THREE.Group, rig: ReloadRig, skin: WeaponSkin): void {
   const finish = LAUNCHER_SKINS[skin];
   // Frame: a lower frame with the grip, and a thin top strap, with the sides between them open so the drum's rear face shows from behind.
@@ -412,52 +527,212 @@ function buildSpecial(g: THREE.Group, rig: ReloadRig, skin: WeaponSkin): void {
   // Drum: swings out on its hinge, and turns inside it one chamber per round.
   const hinge = part(g, -4.5, 0.4, -8.5);
   const drum = part(hinge, 4.5, 0.4, 0);
-  cyl(drum, 5.4, 9, mats.gun2, 0, 0, 0);
-  cyl(drum, 5.5, 1.1, finish.rings, 0, 0, -4.4);
-  cyl(drum, 5.5, 1.1, mats.gun, 0, 0, 4.4);
-  // The drum's rim carries a window over every chamber and a groove between them, so the turn and the rounds left read from the side and from above,
-  // where the receiver does not hide them. The case heads at the rear are the same rounds.
-  const rounds: THREE.Object3D[] = [];
-  const chambers: THREE.Vector3[] = [];
-  const RIM = 5.45;
-  for (let chamber = 0; chamber < DRUM_CHAMBERS; chamber++) {
-    const angle = chamber * Math.PI / 3;
-    const x = 3.65 * Math.sin(angle);
-    const y = 3.65 * Math.cos(angle);
-    cyl(drum, 1.38, 9.5, mats.poly, x, y, 0);
-    const round = new THREE.Group();
-    round.add(shellCase(round, finish.shells, x, y, 4.85));
-    bx(round, 2.5, 0.5, 8.2, finish.shells, RIM * Math.sin(angle), RIM * Math.cos(angle), 0, 0, 0, -angle);
-    drum.add(round);
-    rounds.push(round);
-    chambers.push(new THREE.Vector3(RIM * Math.sin(angle), RIM * Math.cos(angle), 0));
-    const groove = angle + Math.PI / 6;
-    bx(drum, 0.7, 0.45, 8.6, mats.poly, RIM * Math.sin(groove), RIM * Math.cos(groove), 0, 0, 0, -groove);
-  }
-  const loose = Array.from({ length: DRUM_CHAMBERS }, () => {
-    const shell = shellCase(g, finish.shells, 0, 0, 0);
-    shell.visible = false;
-    return shell;
+  const chambers = weaponDef(WEAPON.MGL).mag;
+  const rim = 5.45;
+  rig.drum = buildDrum(g, drum, {
+    chambers, radius: 5.4, length: 9, finish: mats.gun2,
+    rims: [
+      { radius: 5.5, length: 1.1, finish: finish.rings, z: -4.4 },
+      { radius: 5.5, length: 1.1, finish: mats.gun, z: 4.4 },
+    ],
+    bore: { offset: 3.65, radius: 1.38, length: 9.5 },
+    flute: { offset: rim, width: 0.7, depth: 0.45, length: 8.6 },
+    flight: { offset: rim, z: 0 },
+  }, {
+    cartridge: (x, y, angle) => {
+      const group = new THREE.Group();
+      shellCase(group, finish.shells, x, y, 4.85);
+      // The exposed strip lets the remaining rounds read from above and to the side.
+      bx(group, 2.5, 0.5, 8.2, finish.shells, rim * Math.sin(angle), rim * Math.cos(angle), 0, 0, 0, -angle);
+      return { group, tip: null };
+    },
+    looseCartridge: () => ({ group: shellCase(new THREE.Group(), finish.shells, 0, 0, 0), tip: null }),
+    pips: [],
+    ejectOnFire: true,
   });
-  // One lit pip per round left, along the top of the barrel where the shooter looks, since the frame hides most of the drum from behind.
-  const pips = Array.from({ length: DRUM_CHAMBERS }, (_, i) => bx(g, 0.9, 0.5, 1.2, mats.pipOff, -1.1, 7.95, -5 - i * 1.9));
-  rig.drum = { group: drum, rounds, loose, chambers, pips: { meshes: pips, on: mats.lime, off: mats.pipOff } };
+  // One pip per round along the barrel, where the frame does not block the shooter's view.
+  rig.drum.pips.meshes.push(...Array.from({ length: chambers }, (_, i) => bx(g, 0.9, 0.5, 1.2, mats.pipOff, -1.1, 7.95, -5 - i * 1.9)));
   rig.cover = hinge;
   rig.coverOpenRad = -1.65;
   rig.supportHandReach = new THREE.Vector3(-6, -4, -8.5);
 }
 
+/** A brass case with an exposed bullet and a bright live-primer mark, both hidden once fired. */
+function revolverCartridge(x: number, y: number, z: number, length: number): DrumCartridge {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  cyl(group, 0.22, length, mats.bronze, 0, 0, 0);
+  cyl(group, 0.25, 0.11, mats.bronze, 0, 0, length / 2);
+  cyl(group, 0.1, 0.13, mats.raven, 0, 0, length / 2);
+  const tip = part(group, 0, 0, 0);
+  cyl(tip, 0.16, 0.34, mats.steel, 0, 0, -length / 2);
+  cyl(tip, 0.08, 0.14, mats.bone, 0, 0, length / 2);
+  return { group, tip };
+}
+
+/** Turn a side profile drawn in Z and Y into a solid of the given width. */
+function revolverProfile(g: THREE.Group, shape: THREE.Shape, width: number, material: THREE.Material, x = 0): void {
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false, curveSegments: 8 });
+  geometry.translate(0, 0, -width / 2).rotateY(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.x = x;
+  g.add(mesh);
+}
+
+function revolverGrip(g: THREE.Group, [width, height, depth, y, z]: BoxShape): void {
+  const grip = part(g, 0, y, z);
+  grip.rotation.x = -0.3;
+  const top = height / 2;
+  const bottom = -top;
+  const front = -depth / 2;
+  const back = depth / 2;
+  const core = new THREE.Shape().moveTo(front, top).lineTo(front + 0.18, bottom + 0.42)
+    .quadraticCurveTo(front + 0.27, bottom, 0, bottom)
+    .quadraticCurveTo(back, bottom, back, bottom + 0.72).lineTo(back, top);
+  core.closePath();
+  revolverProfile(grip, core, width, mats.gun);
+
+  const panel = new THREE.Shape().moveTo(front + 0.12, top - 0.37).lineTo(front + 0.27, bottom + 0.54)
+    .quadraticCurveTo(front + 0.34, bottom + 0.17, 0, bottom + 0.17)
+    .quadraticCurveTo(back - 0.1, bottom + 0.17, back - 0.1, bottom + 0.75)
+    .lineTo(back - 0.1, top - 0.29).quadraticCurveTo(0, top - 0.06, front + 0.12, top - 0.37);
+  for (const side of [-1, 1]) {
+    revolverProfile(grip, panel, 0.24, mats.ash, side * (width / 2 + 0.08));
+  }
+
+  const cap = new THREE.Shape().moveTo(front + 0.17, bottom + 0.48)
+    .quadraticCurveTo(0, bottom + 0.1, back - 0.02, bottom + 0.72)
+    .quadraticCurveTo(back + 0.02, bottom - 0.14, 0, bottom - 0.14)
+    .quadraticCurveTo(front + 0.17, bottom - 0.14, front + 0.17, bottom + 0.48);
+  revolverProfile(grip, cap, width + 0.43, mats.bronze);
+
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.1, 10, 24), mats.bronze);
+  ring.rotation.y = Math.PI / 2;
+  ring.position.set(0, bottom - 0.63, 0);
+  grip.add(ring);
+}
+
+function buildRevolver(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['revolver'], sightTop: number): void {
+  const { frame, barrel, underlug, cylinder, grip } = geometry;
+  modelBox(g, frame, mats.gun);
+  revolverGrip(g, grip);
+  for (const side of [-1, 1] as const) {
+    engraveRune(g, 'othala', 0.94, side * frame[0] / 2, 1.12, 0.39, side);
+  }
+  bx(g, 1.86, 0.56, 5.15, mats.gun, 0, 0.22, -2.42);
+  const strap: BoxShape = [1.48, 0.34, 5.65, 2.57, -2.79];
+  modelBox(g, strap, mats.gun);
+
+  const [barrelRadius, barrelLength, boreY, barrelZ] = barrel;
+  const muzzleZ = barrelZ - barrelLength / 2;
+  const coneZ = barrelZ + barrelLength / 2;
+  const barrelProfile = [
+    [0, muzzleZ + 0.6], [0.31, muzzleZ + 0.6], [0.31, muzzleZ + 0.08], [0.36, muzzleZ],
+    [barrelRadius - 0.04, muzzleZ], [barrelRadius, muzzleZ + 0.04], [barrelRadius, coneZ - 0.38],
+    [0.74, coneZ - 0.24], [0.74, coneZ - 0.06], [0.66, coneZ], [0, coneZ],
+  ].map(([radius, z]) => new THREE.Vector2(radius, z));
+  const barrelMesh = new THREE.Mesh(new THREE.LatheGeometry(barrelProfile, 32), mats.gun);
+  barrelMesh.rotation.x = Math.PI / 2;
+  barrelMesh.position.y = boreY;
+  g.add(barrelMesh);
+
+  const [lugWidth, lugHeight, lugLength, lugY, lugZ] = underlug;
+  const lugFront = lugZ - lugLength / 2;
+  const lugRear = lugZ + lugLength / 2;
+  const lugTop = lugY + lugHeight / 2;
+  const lugBottom = lugY - lugHeight / 2;
+  const lug = new THREE.Shape().moveTo(lugFront, lugTop).lineTo(lugFront, lugBottom + 0.48)
+    .quadraticCurveTo(lugFront + 0.06, lugBottom, lugFront + 0.54, lugBottom)
+    .lineTo(lugRear, lugBottom).lineTo(lugRear, lugTop);
+  lug.closePath();
+  revolverProfile(g, lug, lugWidth, mats.gun);
+
+  const rib: BoxShape = [0.66, 0.18, 5.76, 2.87, -7.89];
+  modelBox(g, rib, mats.raven);
+  for (const z of [-5.25, -6.8, -8.35, -9.9, -10.57]) {
+    bx(g, 0.61, 0.24, 0.32, mats.gun, 0, 2.67, z);
+  }
+
+  // Rear notch and front blade share the same sight line.
+  for (const x of [-0.45, 0.45]) post(g, strap, x, -0.3, 0.34, 0.39, sightTop, mats.gun2);
+  post(g, rib, 0, -10.2, 0.37, 0.75, sightTop, mats.bronze);
+  bx(g, 0.24, 0.21, 0.08, mats.lime, 0, sightTop - 0.17, -9.82);
+
+  const guard = new THREE.Shape().moveTo(0.63, 0.04).lineTo(-2.08, 0.04)
+    .quadraticCurveTo(-2.13, -1.65, -1.36, -1.65).lineTo(0.47, -1.65);
+  guard.closePath();
+  const opening = new THREE.Path().moveTo(0.21, -0.24).lineTo(-1.78, -0.24)
+    .quadraticCurveTo(-1.75, -1.36, -1.16, -1.36).lineTo(0.09, -1.36);
+  opening.closePath();
+  guard.holes.push(opening);
+  revolverProfile(g, guard, 0.52, mats.gun);
+  bx(g, 0.29, 0.67, 0.28, mats.bronze, 0, -0.46, -0.64, 0.26);
+
+  const hammer = part(g, 0, 0, 0);
+  bx(hammer, 0.52, 0.89, 0.64, mats.bronze, 0, 2.36, 1.3, -0.28);
+  bx(hammer, 0.69, 0.23, 0.64, mats.bronze, 0, 2.82, 1.55);
+  rig.bolt = hammer;
+  rig.boltPull.set(0, 0, 0.36);
+
+  // The crane pivots from the lower frame. Positive Z rotation takes the cylinder left.
+  const hinge = part(g, -0.82, 0.25, cylinder.z);
+  bx(hinge, 0.42, 0.41, 0.53, mats.gun, 0.09, 0.05, -cylinder.length / 2 + 0.14);
+  bx(hinge, 0.88, 1.1, 0.49, mats.gun, 0.55, 0.51, -cylinder.length / 2 + 0.14, 0, 0, -0.29);
+  const drum = part(hinge, -hinge.position.x, cylinder.y - hinge.position.y, 0);
+  const { radius, length } = cylinder;
+  rig.drum = buildDrum(g, drum, {
+    ...cylinder, finish: mats.gun2,
+    rims: [
+      { radius: radius + 0.04, length: 0.18, finish: mats.gun, z: -length / 2 + 0.09 },
+      { radius: radius + 0.04, length: 0.18, finish: mats.gun, z: length / 2 - 0.09 },
+    ],
+    bore: { offset: 0.7, radius: 0.27, length: length + 0.04 },
+    flute: { offset: radius - 0.025, width: 0.42, depth: 0.15, length: length - 0.32 },
+    flight: { offset: 0.7, z: 0 },
+  }, {
+    cartridge: (x, y) => revolverCartridge(x, y, 0, length + 0.06),
+    looseCartridge: () => revolverCartridge(0, 0, 0, length + 0.06),
+    pips: [],
+    ejectOnFire: false,
+  });
+  rig.cover = hinge;
+  rig.coverOpenRad = 1.95;
+  rig.supportHandReach = new THREE.Vector3(-2.3, -1.25, cylinder.z + 0.5);
+}
+
+/** Adds one box part of a gun, at its own turn. */
+function addBlock(into: THREE.Object3D, { finish, box: [w, h, d, x, y, z], rot = [0, 0, 0] }: Block): void {
+  bx(into, w, h, d, FINISH[finish], x, y, z, rot[0], rot[1], rot[2]);
+}
+
+/** Adds one style part of a pistol to the slide, the frame or the magazine. A rune is engraved on the slide side. */
+function addPistolPart(piece: PistolPart, places: Record<PistolPlace, THREE.Object3D>): void {
+  if ('engrave' in piece) {
+    engraveRune(places.slide, piece.engrave, piece.size, piece.x, piece.y, piece.z, piece.side);
+    return;
+  }
+  if ('cone' in piece) {
+    const [radius, length, x, y, z] = piece.cone;
+    const point = new THREE.Mesh(new THREE.ConeGeometry(radius, length, 4), FINISH[piece.finish]);
+    // Turned so the four-sided point faces the muzzle, down the gun's -z.
+    point.rotation.x = -Math.PI / 2;
+    point.position.set(x, y, z);
+    places[piece.place].add(point);
+    return;
+  }
+  addBlock(places[piece.place], piece);
+}
+
+/**
+ * A pistol: the slide (the receiver box, which moves with the slide), its named style parts, the magazine and the barrel. The
+ * Faisca's style is the original gun, and every other pistol dresses the same base with its own parts.
+ */
 function buildPistol(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['pistol']): void {
   const slide = part(g, 0, 0, 0);
-  modelBox(slide, geometry.receiver, mats.gun);
-  bx(slide, 0.5, 0.5, 0.5, mats.lime, 0, 3.1, -6.1);
-  if (rig.dot) reflexSight(slide, rig.dot);
-  bx(slide, 1.62, 0.35, 5, mats.lime, 0, 1.4, -3);
-  bx(g, 1.5, 1.2, 7, mats.poly, 0, 0.6, -2);
-  bx(g, 1.5, 4.6, 2.3, mats.poly, 0, -1.8, 0.8, -0.25);
-  bx(g, 0.4, 1.6, 2.4, mats.gun, 0, -0.2, -1.4);
+  modelBox(slide, geometry.receiver, FINISH[geometry.slideFinish ?? 'gun']);
   const clip = boxMagazine(g, geometry.magazine, 0, mats.gun2);
-  bx(clip, 1.6, 0.5, 2.4, mats.lime, 0, -2.3, 0);
+  const places: Record<PistolPlace, THREE.Object3D> = { slide, frame: g, magazine: clip };
+  for (const piece of Object.values(geometry.style)) addPistolPart(piece, places);
   rig.magazine = clip;
   rig.magDown = magDownFor(geometry.magazine[5]);
   rig.bolt = slide;
@@ -482,13 +757,12 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
     const [width, height, length] = magazine.shape;
     bx(smgMag, width, 0.3, length * 0.65, mats.lime, 0, height / 2, 0);
     modelBox(g, magazine.sight, mats.gun);
-    if (rig.dot) reflexSight(g, rig.dot);
+    if (rig.dot) ringSight(g, rig.dot);
     rig.magDown.set(0, 1, 0);
     rig.supportBoltGrip = new THREE.Vector3(-1.9, 2.6, -2);
   } else {
     bx(g, 3.1, 0.5, 10, mats.lime, 0, 3.85, -3);
-    if (rig.dot) reflexSight(g, rig.dot);
-    else bx(g, 1, 1.4, 2.4, mats.gun, 0, 4.6, 0);
+    if (rig.dot) ringSight(g, rig.dot);
     rig.magDown = magDownFor(magazine.shape[5]);
   }
   const smgHandle = part(g, 0, 0, 0);
@@ -506,7 +780,7 @@ function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily
   modelBox(pump, geometry.handguard, mats.limeDim);
   bx(pump, 2.9, 0.5, 7.2, mats.lime, 0, 1.75, -17);
   stock(g, geometry.stock);
-  if (rig.dot) reflexSight(g, rig.dot);
+  if (rig.dot) ringSight(g, rig.dot);
   bx(g, 2.2, 5, 2.6, mats[geometry.furniture], 0, -2.4, 3.5, -0.4);
   const shell = part(g, -0.5, -2.3, -5);
   cyl(shell, 0.95, 3.4, mats.hull, 0, 0, 0);
@@ -665,7 +939,7 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
   const [stockWidth, , stockLength, stockY, stockZ] = geometry.stock.shape;
   if (geometry.stock.kind === 'fixed') bx(g, stockWidth + 0.1, 0.6, stockLength - 2, mats.lime, 0, stockY + 1.5, stockZ);
   const { optic } = geometry;
-  if (rig.dot) reflexSight(g, rig.dot);
+  if (rig.dot) ringSight(g, rig.dot);
   else if (optic === 'iron') post(g, geometry.handguard, 0, guardZ, 0.5, 0.5, rig.sightTop, mats.gun);
   else if (optic !== 'none') {
     if (optic.kind === 'scope') scope(g, optic.shape, geometry.receiver);
@@ -726,6 +1000,9 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
       if (id === WEAPON.SHIELD) buildShield(g, skin);
       else buildSpecial(g, rig, skin);
       break;
+    case 'revolver':
+      buildRevolver(g, rig, spec.geometry, spec.sightTop);
+      break;
     case 'pistol':
       buildPistol(g, rig, spec.geometry);
       break;
@@ -752,6 +1029,7 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
       throw new Error(`No model builder for weapon ${id}: ${String(unhandled)}`);
     }
   }
+  for (const block of spec.sights ?? []) addBlock(g, block);
   g.add(muzzle);
   if (skin === 'carrapeta' && spec.family !== 'melee' && spec.family !== 'special') gild(g);
   if (rig.magazine) rig.handTarget.copy(rig.magazine.position).add(new THREE.Vector3(0, -3.2, 0));

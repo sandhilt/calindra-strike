@@ -1,12 +1,16 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, WEAPON, WEAPON_COUNT, BTN, BTN_MASK, RF_AIM, RF_GOLD, RF_JAM, RF_SHIELD, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, hasEconomy, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags } from '../src/index.ts';
+import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, PROTOCOL_VERSION, WEAPON, WEAPON_COUNT, BTN, BTN_MASK, RF_AIM, RF_GOLD, RF_JAM, RF_SHIELD, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, hasEconomy, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags } from '../src/index.ts';
+
+it('uses protocol 42 for the roster containing the Draupnir', () => {
+  assert.equal(PROTOCOL_VERSION, 42);
+});
 
 describe('buy messages', () => {
   it('accepts a buy of a sold weapon', () => {
     assert.deepEqual(parseClientMessage('{"t":"buy","weapon":2}'), { t: 'buy', weapon: 2 });
     assert.deepEqual(parseClientMessage('{"t":"buy","weapon":6}'), { t: 'buy', weapon: 6 });
-    const pistol = { t: 'buy', weapon: WEAPON.SKULD };
+    const pistol = { t: 'buy', weapon: WEAPON.DRAUPNIR };
     assert.deepEqual(parseClientMessage(JSON.stringify(pistol)), pistol);
   });
 

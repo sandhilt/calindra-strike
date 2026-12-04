@@ -21,6 +21,7 @@ interface Flavour {
 
 const FLAVOUR: Readonly<Record<Family, Flavour>> = {
   pistol: { clickHz: 3600, bodyHz: 150, weight: 0.8, slideSeconds: 0.07, rackSeconds: 0.17 },
+  revolver: { clickHz: 3100, bodyHz: 130, weight: 1, slideSeconds: 0.08, rackSeconds: 0.12 },
   rifle: { clickHz: 3000, bodyHz: 120, weight: 1, slideSeconds: 0.11, rackSeconds: 0.22 },
   smg: { clickHz: 3400, bodyHz: 135, weight: 0.85, slideSeconds: 0.08, rackSeconds: 0.19 },
   sniper: { clickHz: 2500, bodyHz: 100, weight: 1.15, slideSeconds: 0.14, rackSeconds: 0.3 },
@@ -64,7 +65,7 @@ function magazineOut(kit: SoundKit, out: AudioNode, family: Family, f: Flavour, 
 function magazineIn(kit: SoundKit, out: AudioNode, family: Family, f: Flavour, t: number, g: number): void {
   clack(kit, out, t, f, g);
   click(kit, out, t + 0.06, f.clickHz * 0.8, g * 0.5);
-  if (family === 'special') {
+  if (family === 'special' || family === 'revolver') {
     for (let round = 0; round < 3; round++) click(kit, out, t + 0.11 + round * 0.07, f.clickHz + round * 150, g * 0.6);
   }
   if (family !== 'lmg') return;

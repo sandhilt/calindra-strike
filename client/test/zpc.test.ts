@@ -163,10 +163,10 @@ test('the live pistol page lists standard offers in table order', () => {
   const page = buyMenuPage(BUY_WEAPONS, 'pistol');
   assert.equal(page.kind, 'weapons');
   const pistols = page.weapons.map(({ id }) => id);
-  assert.deepEqual(pistols, [WEAPON.SKULD, WEAPON.SINDRI, WEAPON.GUNGNIR, WEAPON.HUGINN, WEAPON.CORVOS]);
+  assert.deepEqual(pistols, [WEAPON.SKULD, WEAPON.SINDRI, WEAPON.GUNGNIR, WEAPON.HUGINN, WEAPON.CORVOS, WEAPON.DRAUPNIR]);
   const rows = buyRows(800, { weapon: WEAPON.SKULD, gold: false }, pistols, true);
   assert.deepEqual(rows.map(({ offers }) => offers.map(({ key, gold, equipped }) => [key, gold, equipped])), [
-    [[1, false, true]], [[2, false, false]], [[3, false, false]], [[4, false, false]], [[5, false, false]],
+    [[1, false, true]], [[2, false, false]], [[3, false, false]], [[4, false, false]], [[5, false, false]], [[6, false, false]],
   ]);
 });
 

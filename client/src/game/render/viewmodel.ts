@@ -118,7 +118,7 @@ export interface ViewPose {
   hidden: boolean;
   /** -1 (left) to 1 (right): the gun is pushed out to that side, past where the eye goes. */
   lean?: number;
-  /** Rounds left in the equipped magazine and what it holds, for the Azeitadora's drum. */
+  /** Rounds left in the equipped magazine and what it holds, for a rotating drum. */
   rounds?: DrumRounds;
   /** The gun in hand is jammed (WEAPON_JAM): it hangs a little lower until the raps clear it. Default false. */
   jammed?: boolean;
@@ -323,7 +323,7 @@ export class ViewModel {
     }
     into = g;
     if (oneHanded || model.pistols) return null;
-    if (family === 'pistol') {
+    if (family === 'pistol' || family === 'revolver') {
       const support = new THREE.Group();
       g.add(support);
       into = support;
@@ -407,6 +407,7 @@ export class ViewModel {
     this.kickFeel = kickFeelFor(id);
     this.swing.stop();
     this.drumView.reset();
+    this.rounds = { mag: weaponDef(id).mag, capacity: weaponDef(id).mag };
     this.boltCycle = -1;
     this.pistolShotSeconds = Infinity;
     this.flashT = 0;
@@ -531,14 +532,16 @@ export class ViewModel {
     }
     if (this.model?.spec.shotMotion === 'bolt') this.boltCycle = 0;
     if (this.model?.family === 'lmg') this.belt.burst = BELT_BURST_S;
-    if (this.model?.rig.drum) this.drumView.eject();
+    if (this.model?.rig.drum?.ejectOnFire) this.drumView.eject();
     if (this.pistols) {
       this.lastPistol = pistol ?? firingPistol(this.pistolShots++);
       const fired = this.pistols[this.lastPistol];
       fired.shotSeconds = 0;
       fired.rig.muzzle.add(this.flash);
-    } else if (this.model?.spec.shotMotion === 'slide') this.pistolShotSeconds = 0;
-    else fireKick(this.kick, this.kickFeel);
+    } else {
+      if (this.model?.spec.shotMotion === 'slide') this.pistolShotSeconds = 0;
+      if (this.model?.spec.shotMotion !== 'slide' || this.model.family === 'revolver') fireKick(this.kick, this.kickFeel);
+    }
     this.flashT = 0.045;
     this.flash.visible = true;
     this.flash.material.rotation = Math.random() * Math.PI;
@@ -584,12 +587,14 @@ export class ViewModel {
     this.swayY = THREE.MathUtils.clamp(this.swayY, -2.5, 2.5);
     // recoil spring
     stepKick(this.kick, this.kickFeel, dt);
-    const kick = this.model?.spec.shotMotion === 'slide' ? 0 : kickTotal(this.kick);
+    const revolver = this.model?.family === 'revolver';
+    const kick = this.model?.spec.shotMotion === 'slide' && !revolver ? 0 : kickTotal(this.kick);
     stepBeltFlow(this.belt, dt);
     // reload / deploy dips
     const reload = this.currentReloadPose(p);
     this.pistolShotSeconds += dt;
     const pistolShot = pistolShotPose(this.pistolShotSeconds);
+    const pistolRecoil = revolver ? 0 : pistolShot.recoil;
     const framing = this.model?.spec.reloadFraming ?? FULL_RELOAD_FRAMING;
     const framingReload = this.pistols ? RESTING_RELOAD_POSE : reload;
     let dip = framingReload.dip * RELOAD_DIP_UNITS * framing.dip;
@@ -611,11 +616,11 @@ export class ViewModel {
     const tilt = this.jamTilt();
     this.kickGroup.position.set(
       -this.side * (rap.side + jamCatchShake(this.jamStart) + jamWobbleSide(this.jamClock) * tilt),
-      kick * 0.4 + pistolShot.recoil * PISTOL_KICK.riseUnits - seat * 0.5 + rap.lift + jamCatchLift(this.jamStart) + jamWobbleLift(this.jamClock) * tilt,
-      kick * 2.4 + pistolShot.recoil * PISTOL_KICK.backUnits + seat + jamCatchBack(this.jamStart),
+      kick * 0.4 + pistolRecoil * PISTOL_KICK.riseUnits - seat * 0.5 + rap.lift + jamCatchLift(this.jamStart) + jamWobbleLift(this.jamClock) * tilt,
+      kick * 2.4 + pistolRecoil * PISTOL_KICK.backUnits + seat + jamCatchBack(this.jamStart),
     );
     this.kickGroup.rotation.set(
-      kick * 0.09 + pistolShot.recoil * PISTOL_KICK.pitchRad + framingReload.tilt * RELOAD_PITCH - 0.14 * sprint + JAM_TILT_PITCH_RAD * tilt,
+      kick * 0.09 + pistolRecoil * PISTOL_KICK.pitchRad + framingReload.tilt * RELOAD_PITCH - 0.14 * sprint + JAM_TILT_PITCH_RAD * tilt,
       0.38 * sprint - this.side * rap.yaw,
       0.3 * sprint - 0.21 * slide - framingReload.tilt * (exchange?.roll ?? RELOAD_ROLL * framing.roll) - this.side * rap.roll - JAM_TILT_ROLL_RAD * tilt,
     );

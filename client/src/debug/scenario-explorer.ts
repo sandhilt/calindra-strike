@@ -576,7 +576,7 @@ export function createScenarioExplorer(
       reloadElapsed: reload.elapsed(p.tick),
       reloadShells: reload.shells,
       deployFrac: p.deploy > 0 ? 1 - p.deploy / def.deployTicks : -1,
-      rounds: { mag: p.mag[p.weapon], capacity: magCapacity(def, p.halvedAmmo) },
+      rounds: { mag: p.mag[p.weapon], capacity: magCapacity(def, p.halvedAmmo), reserve: p.reserve[p.weapon] },
       jammed: p.jam[p.weapon] > 0,
       jamRap: sinceRap(p.tick, p.jamRapAt),
       aim: aimT,

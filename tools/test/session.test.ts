@@ -1613,6 +1613,7 @@ test('get_state.economy carries the wallet, the quote and the prices of the buy 
     { weapon: 'fenrir', price: 5000, goldPrice: 10000, affordable: false, goldAffordable: false },
     { weapon: 'surtr', price: 4200, goldPrice: 8400, affordable: false, goldAffordable: false },
     { weapon: 'shield', price: 1800, goldPrice: null, affordable: false, goldAffordable: false },
+    { weapon: 'draupnir', price: 700, goldPrice: null, affordable: true, goldAffordable: false },
   ]);
   socket.message({ t: 'pong', s: time + 11_001 });
   assert.equal(session.getState().economy?.buyWindowSecondsLeft, 0);

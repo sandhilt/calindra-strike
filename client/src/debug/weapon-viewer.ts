@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { renderSpec } from '../game/render/weapon-render-spec.ts';
 import { ShotFx } from '../game/render/shot-fx.ts';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { PLAYER_COLORS, STANCE, WEAPONS, jams, reloadCursor, weaponDef, type WeaponId } from '@calindra-strike/shared';
+import { PLAYER_COLORS, STANCE, WEAPON, WEAPONS, jams, reloadCursor, weaponDef, type WeaponId } from '@calindra-strike/shared';
 import { QUALITY, QUALITY_OPTIONS, renderPixelRatio, type Quality } from '../game/render/quality.ts';
 import { ViewModel } from '../game/render/viewmodel.ts';
 import { type GunPlacement, formatPlacement, placementFor } from '../game/render/weapon-placement.ts';
@@ -86,10 +86,15 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   const carry = { ticks: 0 };
   let holdFire = false;
   let emptyPistols = false;
+  let revolverMag = weaponDef(WEAPON.DRAUPNIR).mag;
   const shotFx = new ShotFx();
   function previewShot(now: number): void {
     if (emptyPistols) return;
     const def = weaponDef(weapon);
+    if (weapon === WEAPON.DRAUPNIR) {
+      if (revolverMag === 0 || reload.elapsed >= 0) return;
+      revolverMag--;
+    }
     shotFx.play(def, (def.burst ?? 1) * def.pellets * 3, now, () => view.fire(false, def.id));
   }
   let walking = false;
@@ -116,6 +121,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     reload.elapsed = -1;
     reload.playing = false;
     emptyPistols = false;
+    revolverMag = weaponDef(WEAPON.DRAUPNIR).mag;
     scrub.value = '0';
     jammed = jammed && jams(weaponDef(id));
     rap.elapsed = -1;
@@ -359,7 +365,9 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     }
     const def = weaponDef(weapon);
     const total = reloadTotal(def, shells);
+    const beforeReload = reload.elapsed;
     stepReload(reload, dt, total);
+    if (weapon === WEAPON.DRAUPNIR && reload.elapsed < beforeReload) revolverMag = def.mag;
     rap.elapsed = stepRap(rap.elapsed, dt);
     shotFx.update(now);
     if (holdFire && def.fireTicks > 0) for (let i = autoFireShots(carry, dt, def.fireTicks); i > 0; i--) previewShot(now);
@@ -381,7 +389,9 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
       deployFrac: -1,
       aim: aimT,
       hidden: aim.overlay !== 'none',
-      rounds: emptyPistols ? { mag: 0, capacity: def.mag } : undefined,
+      rounds: weapon === WEAPON.DRAUPNIR || emptyPistols
+        ? { mag: emptyPistols ? 0 : revolverMag, capacity: def.mag }
+        : undefined,
       jammed: jammed && jams(def),
       jamRap: rap.elapsed,
     });

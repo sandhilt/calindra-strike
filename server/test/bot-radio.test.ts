@@ -143,4 +143,23 @@ describe('bot spotting', () => {
     brain.think(self, env);
     assert.equal(brain.takeSpotted(), false, 'the same target is not spotted again');
   });
+
+  it('a bot does not pick up an enemy past what the fog lets it see', () => {
+    const map = getMaps()[0];
+    const world = new CollisionWorld(map);
+    const nav = new NavGrid(world, map);
+    const base = map.flagBases[0];
+    const self: BotAgent = { id: 2, team: 0, alive: true, state: createPlayerState() };
+    const enemy: BotAgent = { id: 3, team: 1, alive: true, state: createPlayerState() };
+    Object.assign(self.state, { x: base.x, y: 0, z: base.z, dropping: false, yaw: 0 });
+    Object.assign(enemy.state, { x: base.x, y: 0, z: base.z - 100, dropping: false });
+    const env: BotEnv = { world, nav, tick: 2, now: 0, mode: 'tdm', random: () => 0.5, players: [self, enemy], airdrops: [], sightUnits: 60 };
+    const fogged = new BotBrain(1);
+    fogged.think(self, env);
+    assert.equal(fogged.takeSpotted(), false, 'the enemy 100 units off is lost in a 60 unit fog');
+    env.sightUnits = 150;
+    env.tick = 8;
+    fogged.think(self, env);
+    assert.equal(fogged.takeSpotted(), true, 'it comes out of the fog once the air opens');
+  });
 });

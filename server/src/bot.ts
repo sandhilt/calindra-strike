@@ -75,6 +75,8 @@ export interface BotEnv {
   /** An elimination round is being fought now (LMS or Gincana). Bots hunt the nearest rival instead of roaming. */
   roundLive?: boolean;
   airdrops: { x: number; y: number; z: number; landed: boolean }[];
+  /** How far the air lets a bot see now (`weatherSightUnits`): a fog hides enemies from bots as from players. Unset is clear. */
+  sightUnits?: number;
 }
 
 function pickCarrapetaGoal(self: BotAgent, env: BotEnv): FlagBase | null {
@@ -633,7 +635,7 @@ export class BotBrain {
       if (this.directive?.kind === 'engage' && q.id !== this.directive.targetId) continue;
       if (!this.isEnemy(self, q, env) || q.state.dropping) continue;
       const d = Math.hypot(q.state.x - ex, q.state.z - ez);
-      if (d > this.aim.sightUnits) continue;
+      if (d > Math.min(this.aim.sightUnits, env.sightUnits ?? Infinity)) continue;
       // field of view ~140 degrees, but close enemies are heard anyway
       const [yaw] = anglesTo(ex, ey, ez, q.state.x, q.state.y + aimHeight(q.state.stance, false), q.state.z);
       if (d > HEAR_RANGE && Math.abs(wrapAngle(yaw - this.yaw)) > 70 * DEG) continue;

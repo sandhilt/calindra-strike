@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-04
+- Debug mode has a **modelo 3D** view: one gun model alone with an orbit camera, fixed views, edges, wireframe, bounding box with sizes and part counts, to look for flaws (`client/src/debug/model-inspector.ts`, `?viewer&inspect=1&weapon=<tag>&view=left`).
 - The map speakers play music: each station has an original song (`SONGS` in `client/src/game/music/songs.ts`) composed and synthesised at runtime in a Web Worker when no operator `.ogg` is supplied, so the repository still ships no audio files. `node client/scripts/render-station-music.ts <dir>` writes them as WAVs.
 - Debug panel: the weapon picker's previous and next buttons sit together on their own line above the selects, so they no longer move as the names change; the explorer's **clima** row is locked on maps without weather, with a note to pick the Forja.
 - An eclipse picked in the explorer's **céu** row forms over 6 s instead of snapping: the solar one slides the moon across the sun while the scene's light dims, the lunar one turns the day to night and then reddens the moon (`eclipseFormed`, `skyStateOf` in `client/src/debug/climate.ts`, `mixLooks` in `day-look.ts`). Debug only; an eclipse opened by URL starts formed.

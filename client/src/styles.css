@@ -2103,6 +2103,14 @@ input:focus-visible {
   overflow: auto;
 }
 
+.dbg-model-readout {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
 .weapon-picker {
   display: flex;
   flex-wrap: wrap;

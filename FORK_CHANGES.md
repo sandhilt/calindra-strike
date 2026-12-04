@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-04
+- Ceiling fans are heard now: the `fan` ambient voice moved from a 110 Hz band, below what small speakers play, to a 700 Hz whir with a slightly deeper blade-rate pulse, still the quietest of the beds.
 - The Eu Entrego backpack shows its laptop, phone and earbud case again, leaning out of the open lid (they had been lost in the detailed rebuild). They are boxes in the merged details mesh, so no extra draw call.
 - Entrega Expressa shows a standing tag on the left of the HUD for the whole event, for every viewer including spectators, and clears it at the deadline (`client/src/game/express.ts` `expressTag`, `Hud.setExpressTag`, `.express-tag` in `styles.css`). The centred banner and the status countdown are unchanged. The backpack alerts now sit in the same left column under the tag (`.left-stack` in `styles.css`) and move with it.
 - The Escritório draws its climate from its own pool (`WEATHER_POOLS` in `shared/src/weather.ts`: every climate but **brasas** and **tempestade de areia**), so the two open-sky maps no longer share one schedule. `MapDef.weather` names the pool (`forge`, `office`). The explorer's **clima** row lists only the map's pool, and a climate the map lacks falls back to the clock on a map change. Look and sound only, no protocol bump: an older client still draws the Escritório from every climate.

@@ -110,6 +110,7 @@ test('ambient beds are about 25–33% softer and fan hum has the lowest gain', (
   assert.ok(air.filters[1].hz <= 2500, 'no bright top that reads as a leak');
   assert.ok(air.lfo && air.lfo.hz < 1, 'it breathes slowly');
   const { fan, boil, ...otherVoices } = AMBIENT_VOICES;
+  assert.ok(fan.filters[0].hz >= 400, 'a hum under 400 Hz is lost on small speakers, so the fans were never heard');
   assert.ok(boil.gain > fan.gain);
   assert.ok(Object.values(otherVoices).every(({ gain }) => gain > fan.gain));
 });

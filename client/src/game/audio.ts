@@ -60,9 +60,11 @@ export const AMBIENT_VOICES: Record<AmbientVoice, VoiceSpec> = {
     lfo: { hz: 0.25, depth: 0.25 },
   },
   fan: {
-    filters: [{ type: 'bandpass', hz: 110, q: 2 }, { type: 'lowpass', hz: 320 }],
-    gain: 0.022, fadeSeconds: AMBIENT_FADE_SECONDS, audibleUnits: 210, sameFloor: true,
-    lfo: { hz: 3, depth: 0.12 },
+    // A soft whir at the blade rate. It sat at 110 Hz, below what laptop speakers and most headphones reproduce, so nobody heard it;
+    // a 700 Hz band carries more audible energy at the same gain, which stays the lowest of the beds.
+    filters: [{ type: 'bandpass', hz: 700, q: 0.7 }, { type: 'lowpass', hz: 1500 }],
+    gain: 0.024, fadeSeconds: AMBIENT_FADE_SECONDS, audibleUnits: 210, sameFloor: true,
+    lfo: { hz: 3, depth: 0.2 },
   },
   toyTrain: {
     filters: [{ type: 'bandpass', hz: 440, q: 1.2 }, { type: 'lowpass', hz: 950 }],

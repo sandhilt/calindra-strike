@@ -160,6 +160,7 @@ import { onDuct } from '@calindra-strike/shared';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { PodiumScene } from './render/podium.ts';
+import { GALE_CALL, GaleCall } from './weather-call.ts';
 import { FollowedViewTracker } from './render/follow-view.ts';
 import { BOT_FIRING_HOLD_SECONDS, visualSprint } from './render/run-pose.ts';
 import { bombActivity } from './spectate/activity.ts';
@@ -322,6 +323,7 @@ export class ClientGame {
   private moonShown: MoonPhase | null = null;
   /** The weather of the map now: graded into the look every frame, handed to the world and the sound. */
   private readonly weatherCycle: WeatherCycle = createWeatherCycle();
+  private readonly galeCall = new GaleCall();
   private readonly weatherLevels: WeatherMix = createWeatherMix();
   private readonly lightning: Lightning = createLightning();
   private readonly lightningProbe: WeatherCycle = createWeatherCycle();
@@ -757,6 +759,10 @@ export class ClientGame {
    */
   private lightWeather(world: WorldView, look: DayLook, now: number, pool: WeatherPoolId): void {
     weatherAt(now, pool, this.weatherCycle);
+    if (this.galeCall.step(this.weatherCycle) && !this.podiumActive) {
+      this.hud.announce(GALE_CALL);
+      this.sfx.galeCall();
+    }
     weatherMix(this.weatherCycle, this.weatherLevels);
     world.setWeather(this.weatherLevels);
     world.setClouds(this.weatherLevels.cloud, advanceCloudDrift(this.cloudDrift, this.weatherLevels.wind, now));

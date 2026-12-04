@@ -36,3 +36,8 @@ export function announceStreak(sound: StreakSound, speak: Speak, volume: number,
 export function announceFirstBlood(speak: Speak, volume: number): void {
   speak(FIRST_BLOOD_LINE, volume);
 }
+
+/** Speaks the call for a gale that is about to start. */
+export function announceGale(speak: Speak, volume: number, line: string): void {
+  speak(line, volume);
+}

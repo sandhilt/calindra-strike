@@ -24,6 +24,32 @@ export const RUNES = {
   algiz: [[0, 0, 0, -0.5], [0, 0, -0.3, 0.35], [0, 0, 0.3, 0.35]],
   /** Ingwaz, a closed diamond for Skadi: aim at its centre. */
   ingwaz: [[0, 0.4, 0.3, 0], [0.3, 0, 0, -0.4], [0, -0.4, -0.3, 0], [-0.3, 0, 0, 0.4]],
+  /** Thurisaz, the thorn of Thor's hammer: the Martelo. */
+  thurisaz: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.5, 0.25, 0.15], [0.25, 0.15, -0.2, -0.1]],
+  /** Sowilo, the sun and the lightning bolt: the Faísca's spark. */
+  sowilo: [[-0.25, -0.5, 0.25, -0.1], [0.25, -0.1, -0.25, 0.1], [-0.25, 0.1, 0.25, 0.5]],
+  /** Raidho, the ride: the R7, and the valkyries who ride the field. */
+  raidho: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.5, 0.25, 0.2], [0.25, 0.2, -0.2, 0], [0, 0, 0.25, -0.5]],
+  /** Hagalaz, the hail: the rapid fire of Brokkr. */
+  hagalaz: [[-0.3, -0.5, -0.3, 0.5], [0.3, -0.5, 0.3, 0.5], [-0.3, 0.5, 0.3, -0.5]],
+  /** Laguz, the water: the spray of the Trovão's pellets. */
+  laguz: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.5, 0.25, 0]],
+  /** Jera, the harvest and the turn of the year: Ragnarök. */
+  jera: [[-0.3, 0.5, 0, 0.2], [0, 0.2, 0.3, 0.5], [-0.3, -0.1, 0, -0.4], [0, -0.4, 0.3, -0.1]],
+  /** Gebo, the gift: the olive oil of the Azeitadora. */
+  gebo: [[-0.35, -0.5, 0.35, 0.5], [-0.35, 0.5, 0.35, -0.5]],
+  /** Eihwaz, the yew and the world tree: the storm's spine. */
+  eihwaz: [[0, -0.5, 0, 0.5], [0, 0.5, -0.3, 0.1], [0, -0.5, 0.3, -0.1]],
+  /** Perthro, the cup of fate: Loki's lot. */
+  perthro: [[-0.25, -0.5, -0.25, 0.5], [-0.25, 0.5, 0.25, 0.3], [0.25, 0.3, -0.25, 0], [-0.25, -0.5, 0.25, -0.2]],
+  /** Isa, the ice: Hel's cold. */
+  isa: [[0, -0.5, 0, 0.5]],
+  /** Uruz, the aurochs: the wild strength of the berserkers. */
+  uruz: [[-0.2, -0.5, -0.2, 0.5], [-0.2, -0.5, 0.25, -0.25], [0.25, -0.25, 0.25, 0.5]],
+  /** Nauthiz, need: the fetter that bound Fenrir. */
+  nauthiz: [[0, -0.5, 0, 0.5], [-0.3, 0.3, 0.3, -0.2]],
+  /** Fehu, the cattle and wealth: Freyr's rune. */
+  fehu: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.5, 0.25, 0.25], [-0.2, 0.1, 0.25, -0.15]],
 } as const satisfies Record<string, readonly Stroke[]>;
 
 export type RuneId = keyof typeof RUNES;

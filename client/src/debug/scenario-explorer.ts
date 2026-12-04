@@ -1,3 +1,4 @@
+import { stationMusicBuffer } from '../game/music/audio-buffer.ts';
 import * as THREE from 'three';
 import { CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, PLAYER_RADIUS, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
@@ -666,7 +667,7 @@ export function createScenarioExplorer(
     if (settings.musicVolume === 0) return undefined;
     const track = stationTracks.get(at.station);
     if (track.kind === 'ready') return audio().trackLoop(track.buffer, at, at.station, performance.now());
-    if (track.kind === 'idle') void stationTracks.load(at.station, decodeTrack);
+    if (track.kind === 'idle') void stationTracks.load(at.station, decodeTrack, (station) => stationMusicBuffer(audio().ctx, station));
     return undefined;
   }
 

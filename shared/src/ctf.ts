@@ -1,4 +1,8 @@
-import { CTF_CAPTURE_RADIUS_UNITS, CTF_PICKUP_RADIUS_UNITS, CTF_RETURN_TICKS } from './constants.ts';
+import {
+  CTF_CAPTURE_RADIUS_UNITS, CTF_PICKUP_RADIUS_UNITS, CTF_RETURN_TICKS,
+  EXPRESS_CAPTURE_POINTS, EXPRESS_DURATION_SECONDS, EXPRESS_WINDOW_END, EXPRESS_WINDOW_START, TICK_RATE,
+} from './constants.ts';
+import { slicedEventTicks } from './event-schedule.ts';
 import type { MapDef } from './maps/types.ts';
 
 /** Both spots at the ground height under them: the fallback for a map that gives no walking heights. */
@@ -74,4 +78,25 @@ export function stepFlags(flags: readonly FlagState[], bases: readonly FlagBase[
     events.push({ k: 'flag', what: 'capture', team, by: actor.id });
   }
   return { flags: next, events, captured };
+}
+
+export type ExpressState = { kind: 'off' } | { kind: 'on'; untilTick: number };
+export type ExpressEvent = { k: 'express'; on: 1; until: number } | { k: 'express'; on: 0 };
+
+const EXPRESS_DURATION_TICKS = EXPRESS_DURATION_SECONDS * TICK_RATE;
+
+export function expressAtTicks(start: number, duration: number, rolls: readonly number[]): number[] {
+  return slicedEventTicks(start, duration, rolls, {
+    from: EXPRESS_WINDOW_START, to: EXPRESS_WINDOW_END, eventTicks: EXPRESS_DURATION_TICKS,
+  });
+}
+
+export function stepExpress(state: ExpressState, tick: number, at?: number): ExpressState {
+  if (state.kind === 'on') return tick >= state.untilTick ? { kind: 'off' } : state;
+  if (at === undefined || tick < at) return state;
+  return { kind: 'on', untilTick: tick + EXPRESS_DURATION_TICKS };
+}
+
+export function capturePoints(state: ExpressState): number {
+  return state.kind === 'on' ? EXPRESS_CAPTURE_POINTS : 1;
 }

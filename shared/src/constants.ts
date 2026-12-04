@@ -177,6 +177,11 @@ export const SPRAY_RAINBOW_CHANCE = 0.1; // probability a placed spray comes out
 export const CTF_PICKUP_RADIUS_UNITS = 48;
 export const CTF_CAPTURE_RADIUS_UNITS = 64;
 export const CTF_RETURN_TICKS = 30 * TICK_RATE;
+export const EXPRESS_PER_MATCH = 2;
+export const EXPRESS_DURATION_SECONDS = 40;
+export const EXPRESS_CAPTURE_POINTS = 2;
+export const EXPRESS_WINDOW_START = 0.25; // share of match duration
+export const EXPRESS_WINDOW_END = 0.75;
 
 export const CTF_ENGAGE_DISTANCE_UNITS = 600;
 

@@ -86,6 +86,7 @@ const LEAD_BANNER_MS = 4500;
 
 /** How long the round-end banner stays on screen, in ms; the start of the next round takes it down sooner. */
 const ROUND_BANNER_MS = 4500;
+const EXPRESS_BANNER_MS = 4500;
 
 /** One banner in the shared slot: its skin, its content and how long it stays. */
 interface EventBanner {
@@ -551,6 +552,13 @@ export class Hud {
       h('small', { class: 'event-kicker', text: 'fim de rodada' }),
       h('b', { class: 'round-big', text: banner.title }),
       h('span', { class: 'round-verb', text: banner.subtitle, style: banner.color ? `color:${banner.color}` : '' }),
+    ] });
+  }
+
+  announceExpress(banner: { title: string; subtitle: string }): void {
+    this.offerEvent({ skin: 'express', durationMs: EXPRESS_BANNER_MS, tone: 'gain', nodes: [
+      h('b', { class: 'round-big', text: banner.title }),
+      h('span', { class: 'round-verb', text: banner.subtitle }),
     ] });
   }
 

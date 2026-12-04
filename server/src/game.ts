@@ -8,6 +8,7 @@ import {
   eyeHeight, blastDamage, carrapetaEnemies, carrapetaKillPoints, carrapetaPointsPerSecond,
   dropCarrapeta, frenzyAtTicks, halveVitals, holdExpired, setHalvedAmmo, stepCarrapeta, stepFrenzy,
   type CarrapetaState, type CarrapetaSnapshot, type FrenzyState,
+  capturePoints, expressAtTicks, stepExpress, EXPRESS_PER_MATCH, type ExpressState,
   dropCarried, stepFlags, ctfBases, type FlagState, type FlagBase, PLAYER_RADIUS, isTeamMode, MODE_RULES, respawnTicksOf,
   BLACK_FRIDAY_WINDOW_TICKS, BOMB_PLANT_TIMEOUT_SECONDS, BTN, DEBUG_SCENARIO_COUNT, bombPlaces, bombStandBox, defuseBases, standExit, hullHeight, blackFridayDue, blackFridayMarked, dropBomb, otherVariant, startBlackFriday, stepBomb, type BombState, type BombPlaces, type BombPoint, type BombRound,
   MAX_SPECTATORS, RADIO_COOLDOWN_MS, SPECTATOR_PICK_MS, type SpectatorEntry, type SpectatorInfo,
@@ -312,7 +313,7 @@ export interface GameOptions {
   maps?: string[]; // map ids allowed in the rotation and the vote (empty = all)
   carrapetaPickupTimeoutSeconds?: number;
   deathBannerMs?: number; // how long the client keeps the "eliminado" banner up (default DEATH_BANNER_SECONDS)
-  ctfLimit?: number; // captures to win CTF early (0 = timer only)
+  ctfLimit?: number; // capture points to win CTF early (0 = timer only)
   defuseLimit?: number; // rounds to win debug defusion early (0 = timer only)
   weaponJam?: boolean; // guns can jam (WEAPON_JAM; off unless the operator turns it on)
   friendlyFire?: boolean; // team modes only: bullets hurt teammates (off unless the operator turns it on)
@@ -363,6 +364,8 @@ export class Game {
   private frenzy: FrenzyState = { kind: 'calm' };
   /** Frenzy starts still to come this match, earliest first. */
   private frenzyQueue: number[] = [];
+  private express: ExpressState = { kind: 'off' };
+  private expressQueue: number[] = [];
   /** The player whose Carrapeta just ran out of time: left out of the redraw while anyone else is landed. */
   private carrapetaSkip = -1;
   private lunchRound: LunchRound = { attackers: 0, endsAtTick: 0, target: 0, rush: false };
@@ -479,6 +482,8 @@ export class Game {
 
   private resetObjectives(): void {
     this.flags = [{ kind: 'home' }, { kind: 'home' }];
+    this.express = { kind: 'off' };
+    this.expressQueue = [];
     this.bomb = { kind: 'home' };
     this.attackers = 0;
     this.matchRounds = 0;
@@ -760,6 +765,14 @@ export class Game {
 
   private updateFlags(): void {
     if (this.mode !== 'ctf' || this.phase !== 'live') return;
+    const next = stepExpress(this.express, this.tick, this.expressQueue[0]);
+    if (next !== this.express) {
+      this.express = next;
+      if (next.kind === 'on') {
+        this.expressQueue.shift();
+        this.emit({ k: 'express', on: 1, until: this.msAt(next.untilTick) });
+      } else this.emit({ k: 'express', on: 0 });
+    }
     const actors = [...this.players.values()].map((p) => ({
       id: p.id, team: p.team, alive: p.alive,
       x: p.state.x, y: p.state.y, z: p.state.z, dropping: p.state.dropping,
@@ -771,7 +784,7 @@ export class Game {
       if (event.what === 'capture') this.rewardObjective(event.by);
     }
     for (const team of result.captured) {
-      this.teamScores[team]++;
+      this.teamScores[team] += capturePoints(this.express);
       this.scoreDirty = true;
       this.payRound(team);
       if (this.ctfLimit > 0 && this.teamScores[team] >= this.ctfLimit) this.endPending = true;
@@ -1496,6 +1509,9 @@ export class Game {
     } else {
       for (const p of this.players.values()) this.spawn(p);
     }
+    if (this.mode === 'ctf') {
+      this.expressQueue = expressAtTicks(this.tick, Math.floor(this.opts.matchMs / TICK_MS), Array.from({ length: EXPRESS_PER_MATCH }, () => this.random()));
+    }
     if (this.mode === 'carrapeta') {
       this.frenzyQueue = frenzyAtTicks(this.tick, Math.floor(this.opts.matchMs / TICK_MS), Array.from({ length: BATATA_PER_MATCH }, () => this.random()));
       this.updateCarrapeta();
@@ -1508,6 +1524,7 @@ export class Game {
     if (this.mode === 'defuse' && this.bomb.kind === 'planted') this.scoreBomb(this.attackers);
     this.scoreCarrapetaTime();
     if (this.frenzy.kind === 'frenzy') this.emit({ k: 'frenzy', what: 'off' });
+    if (this.express.kind === 'on') this.emit({ k: 'express', on: 0 });
     this.resetObjectives();
     this.phase = 'podium';
     this.phaseEnds = this.now() + this.opts.podiumMs;
@@ -2261,7 +2278,8 @@ export class Game {
     const el = this.eliminationSnapshot();
     const elimination = el ? `,"el":${JSON.stringify(el)}` : '';
     const objective = ca ? `,"ca":${JSON.stringify(ca)}` : '';
-    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}}`;
+    const express = this.mode === 'ctf' ? `,"ex":${this.express.kind === 'on' ? this.msAt(this.express.untilTick) : 0}` : '';
+    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}}`;
     const time = this.now();
     for (const p of this.recipients()) {
       const me = 'alive' in p && p.alive && this.phase !== 'podium' ? JSON.stringify(packState(p.state)) : 'null';

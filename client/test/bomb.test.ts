@@ -127,7 +127,7 @@ test('feed names the team that scored the round', () => {
 
 test('score unit per mode', () => {
   const modes = ['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta'] as const;
-  assert.deepEqual(modes.map(scoreUnit), ['kills', 'kills', 'capturas', 'pontos', 'rodadas', 'pontos']);
+  assert.deepEqual(modes.map(scoreUnit), ['kills', 'kills', 'pontos', 'pontos', 'rodadas', 'pontos']);
 });
 
 test('the defuser keeps the finished laptop with the banner for 3 s after the defuse', () => {

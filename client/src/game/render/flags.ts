@@ -87,7 +87,7 @@ export class FlagsView {
     this.group.visible = false;
   }
 
-  update(flags: readonly FlagView[], now: number, carrierBack: (id: number) => THREE.Object3D | undefined): void {
+  update(flags: readonly FlagView[], now: number, carrierBack: (id: number) => THREE.Object3D | undefined, _express = false): void {
     this.group.visible = flags.length > 0;
     this.items.forEach((item, team) => {
       const view = flags.find(f => f.team === team);

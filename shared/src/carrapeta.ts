@@ -1,3 +1,4 @@
+import { slicedEventTicks } from './event-schedule.ts';
 import type { CarrapetaSnapshot } from './protocol.ts';
 import {
   BATATA_BOUNTY_POINTS, BATATA_DOUBLE_EVERY_SECONDS, BATATA_DURATION_SECONDS,
@@ -55,16 +56,9 @@ export function dropCarrapeta(state: CarrapetaState, id: number, at: CarrapetaPo
   return { state: { kind: 'dropped', ...at, rerollAtTick }, event: { k: 'carrapeta', what: 'lose', by: id, at } };
 }
 
-/** The frenzy starts of a match, one per roll: the window is cut into equal slices and each event starts somewhere in its own slice, early enough to end inside it when the slice is long enough. */
 export function frenzyAtTicks(start: number, duration: number, rolls: readonly number[]): number[] {
-  const windowStart = Math.max(1, Math.ceil(duration * BATATA_WINDOW_START));
-  const windowEnd = Math.floor(duration * BATATA_WINDOW_END);
-  const slice = Math.floor((windowEnd - windowStart) / rolls.length);
-  const eventTicks = BATATA_DURATION_SECONDS * TICK_RATE;
-  return rolls.map((moment, i) => {
-    const first = windowStart + i * slice;
-    const last = Math.max(first, first + slice - eventTicks);
-    return start + first + Math.floor(moment * (last - first + 1));
+  return slicedEventTicks(start, duration, rolls, {
+    from: BATATA_WINDOW_START, to: BATATA_WINDOW_END, eventTicks: BATATA_DURATION_SECONDS * TICK_RATE,
   });
 }
 

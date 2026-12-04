@@ -3,6 +3,7 @@ import { NO_ACTIONS, weaponSlots, type ActionEcho } from './actions.ts';
 import type { LastSeen } from './perception.ts';
 import {
   BUY_MENU_WEAPONS,
+  EXPRESS_CAPTURE_POINTS,
   carrapetaEnemies,
   holdDeadlineMs,
   holdsShield,
@@ -89,7 +90,7 @@ export type ViewEvent =
   | (Extract<GameEvent, { k: 'flag' | 'bomb' }> & { byName?: string })
   | Extract<GameEvent, { k: 'lead' }>
   | (Extract<GameEvent, { k: 'carrapeta' | 'blast' }> & { byName?: string })
-  | Extract<GameEvent, { k: 'frenzy' }>
+  | Extract<GameEvent, { k: 'frenzy' | 'express' }>
   | (LunchEvent & { byName?: string; colleague?: string })
   | (Extract<GameEvent, { k: 'supply' }> & { name?: string })
   | Extract<GameEvent, { k: 'take' }>
@@ -134,6 +135,7 @@ export interface WorldView {
   /** One entry per supply stand of the map: 0 while full, or the server ms when it fills again. */
   supplies: number[];
   flags: number[][];
+  expressUntil?: number;
   bomb: number[];
   /** Hora de almoçar header `[attackers, endsAt]` and one row per colleague, empty in other modes. */
   lunch: number[];
@@ -212,6 +214,7 @@ export function decodeSnapshot(v: WorldView, m: Extract<ServerMsg, { t: 'snap' }
       };
     });
   v.flags = m.fl ?? [];
+  v.expressUntil = m.ex;
   v.bomb = m.bm ?? [];
   v.lunch = m.lu ?? [];
   v.colleagues = m.lc ?? [];
@@ -397,6 +400,7 @@ export function renderView(
     lunch: describeLunch(v, describeRelative),
     economy: describeEconomy(v),
     carrapeta: describeCarrapeta(v, describeRelative),
+    ctf: v.match.mode === 'ctf' ? { express: describeExpress(v) } : null,
     flags: v.flags.map((row, team) => ({
       team,
       state: row[0] === 0 ? 'at_base' : row[0] === 1 ? 'carried' : 'dropped',
@@ -420,6 +424,13 @@ export function renderView(
 export const BUY_AGENT_WEAPONS = new Map(BUY_MENU_WEAPONS.map((id) => [weaponDef(id).key, id]));
 
 /** The ZupoCoin wallet, the quote now and the prices, or null in a match without the economy. */
+function describeExpress(v: WorldView) {
+  const secondsLeft = ((v.expressUntil ?? 0) - v.time) / 1000;
+  return v.match.phase === 'live' && secondsLeft > 0
+    ? { secondsLeft, capturePoints: EXPRESS_CAPTURE_POINTS }
+    : null;
+}
+
 export function describeEconomy(v: WorldView) {
   const economy = v.match.economy;
   if (!economy) return null;

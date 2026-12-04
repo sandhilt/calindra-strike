@@ -259,6 +259,7 @@ export class GameSession {
         this.state.world.setProp(null);
       }
       if (m.match.phase !== 'live') v.elimination = undefined;
+      if (m.match.phase !== 'live' || m.match.mode !== 'ctf' || v.match.mode !== m.match.mode || v.match.map !== m.match.map) v.expressUntil = undefined;
       if (!m.match.economy || m.match.phase === 'podium') v.buyUntil = null;
       const enteringPodium = v.match.phase !== 'podium' && m.match.phase === 'podium';
       if (v.match.map !== m.match.map) {
@@ -314,6 +315,10 @@ export class GameSession {
         else if (e.k === 'lead') v.events.push(e);
         else if (e.k === 'carrapeta' || e.k === 'blast') v.events.push({ ...e, byName: this.names.get(e.by) });
         else if (e.k === 'frenzy') v.events.push(e);
+        else if (e.k === 'express') {
+          v.expressUntil = e.on ? e.until : 0;
+          v.events.push(e);
+        }
         else if (e.k === 'lunch') v.events.push({ ...e, byName: this.names.get(e.by), colleague: LUNCH_COLLEAGUES[e.who] });
         else if (e.k === 'join' || e.k === 'leave') v.events.push({ ...e, name: this.names.get(e.id) });
         else if (e.k === 'supply') v.events.push({ ...e, name: this.names.get(e.id) });

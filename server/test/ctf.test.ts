@@ -1,12 +1,12 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, CTF_RETURN_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON, ctfBases, getMaps, type ServerMsg, type GameMode } from '@calindra-strike/shared';
+import { CollisionWorld, CTF_RETURN_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, TICK_RATE, WEAPON, ctfBases, getMaps, type ServerMsg, type GameMode } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
 import { NavGrid } from '../src/nav.ts';
 
-function setup(count = 2, mode: GameMode = 'ctf', ctfLimit = 1) {
+function setup(count = 2, mode: GameMode = 'ctf', ctfLimit = 1, matchMs = 120000) {
   const messages: ServerMsg[] = [];
-  const game = new Game({ maxPlayers: 16, matchMs: 120000, podiumMs: 5000, warmupMinPlayers: 2, modes: mode, ctfLimit, random: () => 0.4 });
+  const game = new Game({ maxPlayers: 16, matchMs, podiumMs: 5000, warmupMinPlayers: 2, modes: mode, ctfLimit, random: () => 0.4 });
   const players: ServerPlayer[] = [];
   for (let i = 0; i < count; i++) {
     const p = game.join('P' + i, 0, WEAPON.RIFLE, (data) => messages.push(JSON.parse(data)));
@@ -46,6 +46,52 @@ it('captures, publishes global events and capture scores, and ends at the limit'
   assert.ok(messages.some((m) => m.t === 'ev' && m.e.some((e) => e.k === 'flag' && e.what === 'capture')));
   assert.ok(snapshot(game, messages).fl.every((row) => row[0] === 0));
 });
+it('starts and ends two Express events only in Eu Entrego and publishes the active deadline to late spectators', () => {
+  for (const mode of ['ctf', 'tdm'] as const) {
+    const { game, messages } = setup(2, mode, 0, 320000);
+    const start = game.tick;
+    for (const seconds of [80 + 16, 160 + 16]) {
+      const at = start + seconds * TICK_RATE;
+      game.tick = at - 2;
+      game.update();
+      assert.equal(messages.some((m) => m.t === 'ev' && m.e.some((event) => event.k === 'express')), false);
+      game.update();
+      if (mode === 'ctf') {
+        const until = Math.round((at + 40 * TICK_RATE) * TICK_MS);
+        const late: ServerMsg[] = [];
+        assert.notEqual(typeof game.spectate('viewer', (data) => late.push(JSON.parse(data))), 'string');
+        assert.equal(snapshot(game, late).ex, until);
+      } else assert.equal(snapshot(game, messages).ex, undefined);
+      game.tick = at + 40 * TICK_RATE - 1;
+      game.update();
+      const events = messages.flatMap((m) => m.t === 'ev' ? m.e.filter((event) => event.k === 'express') : []);
+      if (mode === 'ctf') {
+        const until = Math.round((at + 40 * TICK_RATE) * TICK_MS);
+        // Both players and any spectators receive the broadcast.
+        assert.ok(events.some((event) => event.on === 1 && event.until === until));
+        assert.ok(events.some((event) => event.on === 0));
+        assert.equal(snapshot(game, messages).ex, 0);
+      } else assert.deepEqual(events, []);
+      messages.length = 0;
+    }
+  }
+});
+
+it('uses two capture points toward the early win limit during Express', () => {
+  const { game, players, messages } = setup(2, 'ctf', 2, 320000);
+  game.tick += 96 * TICK_RATE - 1;
+  const p = players[0];
+  place(game, p, 1 - p.team);
+  game.update();
+  place(game, p, p.team);
+  game.update();
+  assert.equal(game.teamScores[p.team], 2);
+  game.update();
+  assert.equal(game.phase, 'podium');
+  assert.ok(messages.some((m) => m.t === 'ev' && m.e.some((event) => event.k === 'express' && event.on === 0)));
+  assert.equal(snapshot(game, messages).ex, 0);
+});
+
 it('drops on death with a server-clock return deadline and keeps kills personal', () => {
   const { game, players, messages } = setup();
   const [p, enemy] = players;

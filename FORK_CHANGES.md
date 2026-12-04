@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-04
+- The Eu Entrego backpack shows its laptop, phone and earbud case again, leaning out of the open lid (they had been lost in the detailed rebuild). They are boxes in the merged details mesh, so no extra draw call.
 - Every gun with a magazine has an ammo indicator on its receiver: a row of lit pips on the top rear at the left edge, one per round up to ten, that dims as the magazine empties (`client/src/game/render/ammo-pips.ts`, built in `weapons3d.ts`; nine guns whose top is covered by a rail, ridge or sight have an `ammoPips` override in `weapon-render-spec.ts`). The weapon viewer has a **munição** row and an `ammo=` URL parameter. Look only; the hammer, the MGL, the shield and the Draupnir keep what they had.
 - The Escritório has weather too (`weather: true` in `escritorio.ts`), on the same clock as the Forja, and a twentieth climate joins the table: **neve com chuva e trovão** (`thundersnow`, snow and rain under lightning). `?viewer&weather=<id>&map=escritorio` opens the explorer there.
 - Debug mode has a **modelo 3D** view: one gun model alone with an orbit camera, fixed views, edges, wireframe, bounding box with sizes and part counts, to look for flaws (`client/src/debug/model-inspector.ts`, `?viewer&inspect=1&weapon=<tag>&view=left`).

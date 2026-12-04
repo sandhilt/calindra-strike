@@ -2,7 +2,8 @@ import { firstBloodVoice, flagVoice } from './sound-packs/classic.ts';
 import { SPRAY_EMPTY_BURSTS, type CookVoice, type ReloadCue, type StationId, type WeaponId } from '@calindra-strike/shared';
 
 import { playReloadCue } from './reload-sounds.ts';
-import { announceFirstBlood, announceStreak, browserSpeaker } from './sound-packs/announcer.ts';
+import { announceFirstBlood, announceGale, announceStreak, browserSpeaker } from './sound-packs/announcer.ts';
+import { GALE_CALL } from './weather-call.ts';
 import { DEFAULT_SOUND_PACK, findSoundPack } from './sound-packs/index.ts';
 import type { Speak } from './speech.ts';
 import type { Pos, SoundKit, Sounds, StreakSound } from './sound-packs/types.ts';
@@ -445,6 +446,11 @@ export class Sfx {
   firstBlood(): void {
     (this.overrides.firstBlood ?? firstBloodVoice(this.kit))();
     if (this.announcer) announceFirstBlood(this.announcer, Math.min(1, this.master.gain.value / MASTER_GAIN_PER_VOLUME));
+  }
+
+  /** A gale is starting to build: the announcer voice calls it, when the announcer setting is on. */
+  galeCall(): void {
+    if (this.announcer) announceGale(this.announcer, Math.min(1, this.master.gain.value / MASTER_GAIN_PER_VOLUME), GALE_CALL);
   }
 
   private killSound(streak: number, sound: StreakSound): void {

@@ -86,7 +86,8 @@ function redHatchback(b: MapBuilder, x: number, z: number): void {
   b.block(x - 9, zc, 104, 52, 24, 'metal', 36, { tint: paint });
   // windshield and rear window stepped back like a rake, side glass set just proud of the cabin
   b.deco(x + 43, 37, zc - 24, x + 47, 52, zc + 24, 'glass', glass);
-  b.deco(x + 38, 52, zc - 24, x + 43, 59, zc + 24, 'glass', glass);
+  // The upper pane sits in front of the cabin, not inside it: inside, its front face was coplanar with the cabin's and flickered.
+  b.deco(x + 43, 52, zc - 24, x + 46, 59, zc + 24, 'glass', glass);
   b.deco(x - 62, 40, zc - 24, x - 60, 57, zc + 24, 'glass', glass);
   for (const side of [-1, 1]) {
     const face = zc + side * 26;

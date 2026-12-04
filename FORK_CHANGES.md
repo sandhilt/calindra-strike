@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-04
+- The Shopping display car's windshield no longer flickers: its upper pane sat inside the cabin with a face in the same plane as the cabin's, so the two fought for the pixel. The pane now stands in front of the cabin, and `shared/test/shopping-car-glass.test.ts` fails a car pane that shares a face plane with another finish.
 - The weather sound is softer: the rain, wind and fog beds are about 40% lower and the thunder is 60% of its old level, so the climate stays a mood under the game.
 - Ceiling fans are heard now: the `fan` ambient voice moved from a 110 Hz band, below what small speakers play, to a 700 Hz whir with a slightly deeper blade-rate pulse, still the quietest of the beds.
 - The Eu Entrego backpack shows its laptop, phone and earbud case again, leaning out of the open lid (they had been lost in the detailed rebuild). They are boxes in the merged details mesh, so no extra draw call.

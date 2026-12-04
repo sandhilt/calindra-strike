@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, CTF_RETURN_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, TICK_RATE, WEAPON, ctfBases, getMaps, type ServerMsg, type GameMode } from '@calindra-strike/shared';
+import { createPlayerState, packState, unpackState, CollisionWorld, CTF_RETURN_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, TICK_RATE, WEAPON, ctfBases, getMaps, type ServerMsg, type GameMode } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -173,3 +173,20 @@ for (const map of getMaps()) it('bots can reach both flag bases on ' + map.id, (
   assert.ok(nav.findPath(north, south));
   assert.ok(nav.findPath(south, north));
 });
+
+it('the backpack carrier is weighed down until the backpack leaves them', () => {
+  const { game, players } = setup(2, 'ctf', 3);
+  const p = players[0];
+  place(game, p, 1 - p.team);
+  game.update();
+  assert.equal(p.state.carrying, true, 'taking the enemy backpack');
+  const other = players[1];
+  assert.equal(other.state.carrying, false);
+  const unpacked = createPlayerState();
+  unpackState(packState(p.state), unpacked);
+  assert.equal(unpacked.carrying, true, 'the owner snapshot carries it for prediction');
+  place(game, p, p.team);
+  game.update();
+  assert.equal(p.state.carrying, false, 'the capture takes it off');
+});
+

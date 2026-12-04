@@ -364,6 +364,7 @@ export function renderView(
       jammed: s ? s.jam[s.weapon] > 0 : false,
       jamRaps: s ? s.jam[s.weapon] : 0,
       shield: s ? holdsShield(s) : false,
+      carryingBackpack: s?.carrying ?? false,
       ducked: s ? isLowered(s.stance) : false,
       stance: STANCE_NAMES[s?.stance ?? STANCE.STAND],
       sprinting: s?.sprinting ?? false,

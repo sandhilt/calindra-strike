@@ -1,5 +1,5 @@
 import {
-  CTF_CAPTURE_RADIUS_UNITS, CTF_PICKUP_RADIUS_UNITS, CTF_RETURN_TICKS,
+  CTF_CAPTURE_RADIUS_UNITS, CTF_CARRY_SPEED_MULT, CTF_PICKUP_RADIUS_UNITS, CTF_RETURN_TICKS,
   EXPRESS_CAPTURE_POINTS, EXPRESS_DURATION_SECONDS, EXPRESS_WINDOW_END, EXPRESS_WINDOW_START, TICK_RATE,
 } from './constants.ts';
 import { slicedEventTicks } from './event-schedule.ts';
@@ -78,6 +78,16 @@ export function stepFlags(flags: readonly FlagState[], bases: readonly FlagBase[
     events.push({ k: 'flag', what: 'capture', team, by: actor.id });
   }
   return { flags: next, events, captured };
+}
+
+/** Whether this player carries a backpack now. The server copies it into `PlayerState.carrying` every tick. */
+export function carriesBackpack(flags: readonly FlagState[], id: number): boolean {
+  return flags.some((flag) => flag.kind === 'carried' && flag.carrier === id);
+}
+
+/** The carrier's backpack weighs them down a little; everyone else moves as usual. */
+export function carrySpeedMult(s: { carrying: boolean }): number {
+  return s.carrying ? CTF_CARRY_SPEED_MULT : 1;
 }
 
 export type ExpressState = { kind: 'off' } | { kind: 'on'; untilTick: number };

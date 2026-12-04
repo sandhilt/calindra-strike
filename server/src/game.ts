@@ -8,7 +8,7 @@ import {
   eyeHeight, blastDamage, carrapetaEnemies, carrapetaKillPoints, carrapetaPointsPerSecond,
   dropCarrapeta, frenzyAtTicks, halveVitals, holdExpired, setHalvedAmmo, stepCarrapeta, stepFrenzy,
   type CarrapetaState, type CarrapetaSnapshot, type FrenzyState,
-  capturePoints, expressAtTicks, stepExpress, EXPRESS_PER_MATCH, type ExpressState,
+  capturePoints, carriesBackpack, expressAtTicks, stepExpress, EXPRESS_PER_MATCH, type ExpressState,
   dropCarried, stepFlags, ctfBases, type FlagState, type FlagBase, PLAYER_RADIUS, isTeamMode, MODE_RULES, respawnTicksOf,
   BLACK_FRIDAY_WINDOW_TICKS, BOMB_PLANT_TIMEOUT_SECONDS, BTN, DEBUG_SCENARIO_COUNT, bombPlaces, bombStandBox, defuseBases, standExit, hullHeight, blackFridayDue, blackFridayMarked, dropBomb, otherVariant, startBlackFriday, stepBomb, type BombState, type BombPlaces, type BombPoint, type BombRound,
   MAX_SPECTATORS, RADIO_COOLDOWN_MS, SPECTATOR_PICK_MS, type SpectatorEntry, type SpectatorInfo,
@@ -789,6 +789,12 @@ export class Game {
       this.payRound(team);
       if (this.ctfLimit > 0 && this.teamScores[team] >= this.ctfLimit) this.endPending = true;
     }
+  }
+
+  /** Copies who carries a backpack into each player's state, where the sim reads it for the carrier's speed. */
+  private syncCarriers(): void {
+    const ctf = this.mode === 'ctf';
+    for (const p of this.players.values()) p.state.carrying = ctf && carriesBackpack(this.flags, p.id);
   }
 
   private flagSnapshot(): number[][] {
@@ -2119,6 +2125,7 @@ export class Game {
     }
 
     this.updateFlags();
+    this.syncCarriers();
     this.updateBomb();
     this.updateLunch();
     this.updateElimination();

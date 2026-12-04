@@ -310,6 +310,7 @@ const F_DUCKHELD = 512;
 const F_AIM = 1024;
 const F_HALVED_AMMO = 2048;
 const F_INFINITE_MGL = 4096;
+const F_CARRYING = 8192;
 
 export function packState(s: PlayerState): number[] {
   const flags =
@@ -325,7 +326,8 @@ export function packState(s: PlayerState): number[] {
     (s.attack2Held ? F_ATK2 : 0) |
     (s.aiming ? F_AIM : 0) |
     (s.halvedAmmo ? F_HALVED_AMMO : 0) |
-    (s.infiniteMgl ? F_INFINITE_MGL : 0);
+    (s.infiniteMgl ? F_INFINITE_MGL : 0) |
+    (s.carrying ? F_CARRYING : 0);
   return [
     round(s.x, 1e3),
     round(s.y, 1e3),
@@ -389,6 +391,7 @@ export function unpackState(a: number[], s: PlayerState): void {
   s.aiming = (f & F_AIM) !== 0;
   s.halvedAmmo = (f & F_HALVED_AMMO) !== 0;
   s.infiniteMgl = (f & F_INFINITE_MGL) !== 0;
+  s.carrying = (f & F_CARRYING) !== 0;
   s.health = a[7];
   s.armor = a[8];
   s.weapon = a[9] as WeaponId;

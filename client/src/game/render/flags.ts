@@ -40,6 +40,12 @@ function buildBackpack(color: string) {
     .box(3.8, 4.6, 2.8, fabric, tracker)
     .box(2.7, 0.7, 0.25, hardware, { x: tracker.x, y: 21.4, z: 8.6 })
     .cylinder(0.42, 0.55, 2.4, 8, fabric, { x: 8, y: 23.5, z: 7 })
+    // Things packed in the open lid: the laptop leans up out of it, the phone and the earbud case stand in front.
+    .box(15, 8, 1.6, 0xadbcca, { x: -0.5, y: 25.5, z: 0.5, rot: [-0.16, 0, 0] }) // Laptop lid.
+    .box(13, 1, 0.2, 0x344353, { x: -0.5, y: 28.4, z: 0.9 }) // Laptop hinge strip.
+    .box(5, 6, 1.4, 0x101720, { x: 4, y: 24, z: 2.4, rot: [0, 0, -0.17] }) // Phone.
+    .box(3.8, 4.4, 0.2, 0x72bbd0, { x: 4, y: 24, z: 3.12, rot: [0, 0, -0.17] }) // Phone screen.
+    .box(4.5, 2.4, 3, 0xe1e9ed, { x: -4.5, y: 23, z: 3.2 }) // Earbud case.
     // The carry handle has an open grip and anchors on the body side.
     .box(6.5, 1.1, 2, fabric, { x: 0, y: 24.6, z: -4.8 });
 

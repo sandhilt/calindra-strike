@@ -1390,6 +1390,53 @@ test('move_to resolves a height near a floor to the height the pilot will actual
   assert.equal(intent.y, 192);
 });
 
+test('move_to inside the lift shaft is moved to the floor doorway, with a note, with or without y', async () => {
+  const { session } = await playOnShopping({ x: 0, y: 0, z: -450 }, 100);
+  const shaft = getMap(2)!.lifts[0];
+  type Moved = { intent: { x: number; z: number; y?: number }; note?: string };
+  const inside = (x: number, z: number) => x > shaft.minX && x < shaft.maxX && z > shaft.minZ && z < shaft.maxZ;
+  for (const y of [192, 384]) {
+    const moved = JSON.parse(JSON.stringify(session.setIntent({ kind: 'moveTo', x: 0, z: -590, y }))) as Moved;
+    assert.ok(!inside(moved.intent.x, moved.intent.z), `still in the shaft at ${moved.intent.x},${moved.intent.z}`);
+    assert.equal(moved.intent.y, y);
+    assert.match(moved.note ?? '', /^target \(0, -590\) is inside the lift shaft, where the cab carries you away: moved to the exit of floor y=/);
+  }
+  const noY = JSON.parse(JSON.stringify(session.setIntent({ kind: 'moveTo', x: 0, z: -590 }))) as Moved;
+  assert.ok(!inside(noY.intent.x, noY.intent.z));
+  assert.match(noY.note ?? '', /inside the lift shaft/);
+  // outside the footprint, but the nearest walkable spot is in the shaft: the note must not say the target is inside
+  assert.ok(!inside(-68, -648));
+  const edge = JSON.parse(JSON.stringify(session.setIntent({ kind: 'moveTo', x: -68, z: -648 }))) as Moved;
+  assert.ok(!inside(edge.intent.x, edge.intent.z));
+  assert.match(edge.note ?? '', /^target \(-68, -648\) has its nearest walkable spot inside the lift shaft/);
+  assert.doesNotMatch(edge.note ?? '', /is inside the lift shaft/);
+  const outside = JSON.parse(JSON.stringify(session.setIntent({ kind: 'moveTo', x: 0, z: -300 }))) as Moved;
+  assert.deepEqual([outside.intent.x, outside.intent.z, outside.note], [0, -300, undefined]);
+});
+
+test('move_to without y from mid-ride in the cab returns the exit floor height, and arrives there', async () => {
+  const { session, socket, jobs } = await playOnShopping({ x: 8, y: 100, z: -616 }, 100);
+  type Moved = { intent: { x: number; z: number; y?: number }; note?: string };
+  const moved = JSON.parse(JSON.stringify(session.setIntent({ kind: 'moveTo', x: 8, z: -616 }))) as Moved;
+  assert.ok(moved.note, 'a note says the target moved');
+  assert.ok(moved.intent.y !== undefined, 'the intent carries the exit floor');
+  assert.notEqual(moved.intent.y, 100, 'not the cab height at the time of the call');
+  // the player stands on the exit node: the goal is at the floor's own height, so the pilot can arrive
+  const s = createPlayerState();
+  Object.assign(s, { x: moved.intent.x, y: moved.intent.y, z: moved.intent.z, health: 100, onGround: true });
+  socket.message({
+    t: 'snap', time: 400, me: packState(s), ps: [[1, s.x, s.y, s.z, 0, 0, RF_ALIVE, 2]], ad: [], fl: [], bm: [], lu: [], lc: [], su: [0, 0],
+  });
+  for (let i = 0; i < 5; i++) for (const fn of [...jobs.values()]) fn();
+  const intent = JSON.parse(JSON.stringify(session.getState())).you.intent as { arrived?: boolean; y?: number };
+  assert.equal(intent.y, moved.intent.y);
+  assert.equal(intent.arrived, true);
+});
+
+// 'no walkable way out' (NavGrid.standTarget with a floor whose shaft cells have no flat way out) has no simple synthetic
+// world: it needs a real lift footprint walled in on every side at one stop. It is covered by the regex in
+// setIntentWhenReady, which gives that error the skydive suffix like "unreachable" and "No floor near".
+
 test('cycle_weapon steps the wheel from the weapon in hand and returns the weapon it lands on', async () => {
   for (const [held, direction, request, target] of [
     [WEAPON.RIFLE, 'next', 2, WEAPON.PISTOL],

@@ -3,11 +3,14 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md` and `AGENTS.md`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `061b782`
+- Covered through: `a9a1053`
 
 ## Log
 
 Changes made after the baseline, newest day first.
+
+### 2026-12-08
+- MCP: `move_to` to a point inside the glass lift shaft (Shopping Valhalla and its Natal variant) no longer traps the pilot. The pilot used to count as arrived each time the cab passed the floor, was carried off, and rode up and down until `stop`. The target now becomes the floor's doorway outside the shaft (`NavGrid.standTarget` and `liftExit` in `server/src/nav.ts`, `applyIntent` in `tools/mcp/session.ts`), the reply carries a `note` and the intent carries that floor's `y` even when none was asked, and `BotBrain` no longer reports a goto as reached while the player stands in a shaft (`server/src/bot.ts`).
 
 ### 2026-12-07
 - The verify skill's `up.sh` finds vite hoisted at the root `node_modules` (npm workspaces) or in `client/node_modules`, still started directly so the recorded pid is vite, and fails at once with "run npm ci" (stopping the server) when it is missing, instead of waiting 30 s.

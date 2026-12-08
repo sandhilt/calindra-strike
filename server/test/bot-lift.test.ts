@@ -97,4 +97,39 @@ describe('bots and the glass lift', () => {
     assert.ok(arrived > 0, 'stopped at ' + [self.state.x, self.state.y, self.state.z].map(Math.round));
     assert.ok(Math.abs(self.state.y) <= 20);
   });
+
+  it('a goto inside the shaft is never reached from the cab, and a goto at its doorway stays reached while the cab passes', () => {
+    const [shaft] = shopping.lifts;
+    const inside = (st: { x: number; y: number; z: number }) => liftAt(shopping.lifts, st.x, st.y, st.z) !== undefined;
+    // standing in the cab at the food court level is not arriving at a point in the shaft
+    const rider = agent(0, 192, -616);
+    const env: BotEnv = { world: collision, nav, random: seeded(5), players: [rider], airdrops: [], tick: 0, now: 0, mode: 'ffa' };
+    const brain = new BotBrain(0.5);
+    brain.setDirective({ kind: 'goto', x: 0, y: 192, z: -590 });
+    brain.think(rider, env);
+    assert.ok(inside(rider.state));
+    assert.equal(brain.arrived, false);
+
+    // the doorway node the session picks instead
+    const exit = nav.liftExit(nav.nearest(0, 192, -590)!, 0, -590);
+    assert.ok(exit);
+    const self = agent(0, 0, -450);
+    env.players = [self];
+    brain.setDirective({ kind: 'goto', x: exit.x, y: exit.y, z: exit.z });
+    let arrivedAt = -1;
+    const passes = new Set<number>();
+    for (env.tick = 1; env.tick <= TICK_RATE * 90; env.tick++) {
+      collision.liftTick = env.tick;
+      applyCmd(collision, self.state, brain.think(self, env), 1, NO_JAMS);
+      if (arrivedAt < 0 && brain.arrived) arrivedAt = env.tick;
+      if (arrivedAt >= 0) {
+        assert.ok(!inside(self.state), `back in the shaft at tick ${env.tick}`);
+        assert.ok(brain.arrived, `lost arrival at tick ${env.tick}`);
+        passes.add(Math.round(collision.liftTick / 30));
+      }
+    }
+    assert.ok(arrivedAt > 0, 'arrived');
+    assert.ok(Math.abs(self.state.y - exit.y) <= 20);
+    assert.ok(shaft && passes.size > 10, 'stayed out for many cab passes');
+  });
 });

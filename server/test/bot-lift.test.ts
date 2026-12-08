@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, TICK_RATE, WEAPON, applyCmd, createPlayerState, getMaps, liftAt, spawnState, NO_JAMS } from '@calindra-strike/shared';
+import { CollisionWorld, TICK_RATE, WEAPON, applyCmd, createPlayerState, getMaps, liftAt, liftCab, spawnState, NO_JAMS } from '@calindra-strike/shared';
 import { BotBrain, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -117,7 +117,9 @@ describe('bots and the glass lift', () => {
     env.players = [self];
     brain.setDirective({ kind: 'goto', x: exit.x, y: exit.y, z: exit.z });
     let arrivedAt = -1;
-    const passes = new Set<number>();
+    // a real pass is the cab arriving at the exit's floor and waiting there, counted once per arrival
+    let passes = 0;
+    let cabAtExit = false;
     for (env.tick = 1; env.tick <= TICK_RATE * 90; env.tick++) {
       collision.liftTick = env.tick;
       applyCmd(collision, self.state, brain.think(self, env), 1, NO_JAMS);
@@ -125,11 +127,17 @@ describe('bots and the glass lift', () => {
       if (arrivedAt >= 0) {
         assert.ok(!inside(self.state), `back in the shaft at tick ${env.tick}`);
         assert.ok(brain.arrived, `lost arrival at tick ${env.tick}`);
-        passes.add(Math.round(collision.liftTick / 30));
       }
+      // count the cab arriving at the exit's floor from elsewhere, after the pilot got there (an arrival already under way when
+      // the pilot arrives is not a pass yet)
+      const cab = liftCab(shaft, collision.liftTick);
+      const atExit = cab.moving === 0 && Math.abs(cab.y - exit.y) < 1;
+      if (arrivedAt < 0) cabAtExit = atExit;
+      else if (atExit && !cabAtExit) passes++;
+      cabAtExit = atExit;
     }
     assert.ok(arrivedAt > 0, 'arrived');
     assert.ok(Math.abs(self.state.y - exit.y) <= 20);
-    assert.ok(shaft && passes.size > 10, 'stayed out for many cab passes');
+    assert.ok(passes >= 3, `the cab stopped at the exit floor ${passes} times while the pilot stood outside`);
   });
 });

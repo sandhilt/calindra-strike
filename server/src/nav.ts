@@ -231,7 +231,7 @@ export class NavGrid {
    * Where a walker who wants to stand at a node inside a lift shaft can actually stand: the cab leaves, so the spot is the
    * doorway of that floor. Walks flat from `target` through nodes inside the footprint (no lift, jump or drop edge, so the
    * floor stays the same) and returns the node outside every footprint that is closest to (`x`, `z`), the point the caller
-   * asked for. The node itself when it is not in a shaft; null when the floor has no way out (the doorway is shut or absent).
+   * asked for. The node itself when it is not in a shaft; null when no flat walk from the shaft reaches a node outside every footprint (the grid is built with the lift doors open, so a shut door is not the cause: it is a footprint with no doorway on that floor).
    */
   liftExit(target: NavNode, x: number, z: number): NavNode | null {
     if (!this.inShaft(target.x, target.z)) return target;
@@ -265,6 +265,12 @@ export class NavGrid {
    * away. `moved` says the shaft rule replaced the node and `requestedInShaft` whether the point asked for (not just the node
    * found) is in the footprint, so a caller can word its note exactly. Null when nothing is near enough; `trappedAtY` when the
    * request is in a shaft whose floor has no flat way out (the grid is built with the doors open, so a shut door is not the cause).
+   *
+   * There is no ceiling on how far the exit may be from the request, on purpose. Each doorway has only a few exit nodes, and a
+   * request outside the footprint whose nearest node on that floor is a shaft node is moved the farthest (163 units at
+   * `(-56, 192, 536)`, across to the far doorway; `nav-lift-exit.test.ts` records it). A ceiling would answer "no way out" for a
+   * floor that has one, and falling back to the shaft node would bring back the cab-carries-you-off loop. Callers say where
+   * the target went (the session's `note`).
    */
   standTarget(x: number, y: number, z: number): StandTarget | null {
     const node = this.nearest(x, y, z);

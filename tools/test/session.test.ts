@@ -5,7 +5,7 @@ import { createTools } from '../mcp/tools.ts';
 import type { Log } from '../mcp/log.ts';
 import { toolDefinitions } from '../mcp/tools.ts';
 import { BUY_AGENT_WEAPONS } from '../mcp/view.ts';
-import { LOOT_USE_WINDOW_MS, MAX_ARMOR, ZPC_ARMOR_PRICE, effectiveBalance, quoteFactor, PRIMARY_CHOICES, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, applyCmd, giveWeapon, NO_JAMS, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
+import { LOOT_USE_WINDOW_MS, MAX_ARMOR, ZPC_ARMOR_PRICE, effectiveBalance, quoteFactor, PRIMARY_CHOICES, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, applyCmd, giveWeapon, NO_JAMS, getMap, liftAt, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
 class Socket implements SocketLike {
   readyState = 1;
   sent: string[] = [];
@@ -1390,52 +1390,160 @@ test('move_to resolves a height near a floor to the height the pilot will actual
   assert.equal(intent.y, 192);
 });
 
-test('move_to inside the lift shaft is moved to the floor doorway, with a note, with or without y', async () => {
+type Moved = { intent: { x: number; z: number; y?: number }; note?: string };
+const jsonOf = <T>(value: object): T => JSON.parse(JSON.stringify(value)) as T;
+
+// Both shafts of Shopping Valhalla (lifts[0] south, z -616; lifts[1] north, z 616), the pilot starting on the atrium side of each.
+for (const [index, side] of [[0, -1], [1, 1]] as const) {
+  const name = side < 0 ? 'south' : 'north';
+  test(`move_to inside the ${name} lift shaft is moved to the floor doorway, with a note, with or without y`, async () => {
+    const { session } = await playOnShopping({ x: 0, y: 0, z: side * 450 }, 100);
+    const shaft = getMap(2)!.lifts[index];
+    const inside = (x: number, z: number) => x > shaft.minX && x < shaft.maxX && z > shaft.minZ && z < shaft.maxZ;
+    const target = side * 590;
+    for (const y of [192, 384]) {
+      const moved = jsonOf<Moved>(session.setIntent({ kind: 'moveTo', x: 0, z: target, y }));
+      assert.ok(!inside(moved.intent.x, moved.intent.z), `still in the shaft at ${moved.intent.x},${moved.intent.z}`);
+      assert.equal(moved.intent.y, y);
+      assert.match(moved.note ?? '', new RegExp(`^target \\(0, ${target}\\) is inside the lift shaft, where the cab carries you away: moved to the exit of floor y=`));
+    }
+    const noY = jsonOf<Moved>(session.setIntent({ kind: 'moveTo', x: 0, z: target }));
+    assert.ok(!inside(noY.intent.x, noY.intent.z));
+    assert.match(noY.note ?? '', /inside the lift shaft/);
+    // outside the footprint, but the nearest walkable spot is in the shaft: the note must not say the target is inside
+    const edgeZ = side * 648;
+    assert.ok(!inside(-68, edgeZ));
+    const edge = jsonOf<Moved>(session.setIntent({ kind: 'moveTo', x: -68, z: edgeZ }));
+    assert.ok(!inside(edge.intent.x, edge.intent.z));
+    assert.match(edge.note ?? '', new RegExp(`^target \\(-68, ${edgeZ}\\) has its nearest walkable spot inside the lift shaft`));
+    assert.doesNotMatch(edge.note ?? '', /is inside the lift shaft/);
+    const outside = jsonOf<Moved>(session.setIntent({ kind: 'moveTo', x: 0, z: side * 300 }));
+    assert.deepEqual([outside.intent.x, outside.intent.z, outside.note], [0, side * 300, undefined]);
+  });
+}
+
+test('get_state keeps the move_to note on you.intent while that move_to is the intent, and drops it with the next intent', async () => {
   const { session } = await playOnShopping({ x: 0, y: 0, z: -450 }, 100);
-  const shaft = getMap(2)!.lifts[0];
-  type Moved = { intent: { x: number; z: number; y?: number }; note?: string };
-  const inside = (x: number, z: number) => x > shaft.minX && x < shaft.maxX && z > shaft.minZ && z < shaft.maxZ;
-  for (const y of [192, 384]) {
-    const moved = JSON.parse(JSON.stringify(session.setIntent({ kind: 'moveTo', x: 0, z: -590, y }))) as Moved;
-    assert.ok(!inside(moved.intent.x, moved.intent.z), `still in the shaft at ${moved.intent.x},${moved.intent.z}`);
-    assert.equal(moved.intent.y, y);
-    assert.match(moved.note ?? '', /^target \(0, -590\) is inside the lift shaft, where the cab carries you away: moved to the exit of floor y=/);
-  }
-  const noY = JSON.parse(JSON.stringify(session.setIntent({ kind: 'moveTo', x: 0, z: -590 }))) as Moved;
-  assert.ok(!inside(noY.intent.x, noY.intent.z));
-  assert.match(noY.note ?? '', /inside the lift shaft/);
-  // outside the footprint, but the nearest walkable spot is in the shaft: the note must not say the target is inside
-  assert.ok(!inside(-68, -648));
-  const edge = JSON.parse(JSON.stringify(session.setIntent({ kind: 'moveTo', x: -68, z: -648 }))) as Moved;
-  assert.ok(!inside(edge.intent.x, edge.intent.z));
-  assert.match(edge.note ?? '', /^target \(-68, -648\) has its nearest walkable spot inside the lift shaft/);
-  assert.doesNotMatch(edge.note ?? '', /is inside the lift shaft/);
-  const outside = JSON.parse(JSON.stringify(session.setIntent({ kind: 'moveTo', x: 0, z: -300 }))) as Moved;
-  assert.deepEqual([outside.intent.x, outside.intent.z, outside.note], [0, -300, undefined]);
+  const moved = jsonOf<Moved>(session.setIntent({ kind: 'moveTo', x: 0, z: -590, y: 192 }));
+  const shown = () => jsonOf<{ you: { intent: { kind: string; note?: string } } }>(session.getState()).you.intent;
+  assert.equal(shown().kind, 'moveTo');
+  assert.equal(shown().note, moved.note);
+  // a move_to that needed no move has no note, so a stale one is not shown
+  session.setIntent({ kind: 'moveTo', x: 0, z: -300 });
+  assert.equal(shown().note, undefined);
+  session.setIntent({ kind: 'moveTo', x: 0, z: -590, y: 192 });
+  assert.ok(shown().note);
+  session.setIntent({ kind: 'hunt' });
+  assert.deepEqual(shown(), { kind: 'hunt' });
+  session.setIntent({ kind: 'moveTo', x: 0, z: -590, y: 192 });
+  session.setIntent({ kind: 'idle' });
+  assert.deepEqual(shown(), { kind: 'idle' });
 });
 
-test('move_to without y from mid-ride in the cab returns the exit floor height, and arrives there', async () => {
-  const { session, socket, jobs } = await playOnShopping({ x: 8, y: 100, z: -616 }, 100);
-  type Moved = { intent: { x: number; z: number; y?: number }; note?: string };
-  const moved = JSON.parse(JSON.stringify(session.setIntent({ kind: 'moveTo', x: 8, z: -616 }))) as Moved;
+/**
+ * Plays the server's part for the session: each time the session sends its two commands, runs them through the shared sim
+ * on `world` (the session's own, so the pilot and the sim see one cab) and answers with the resulting snapshot.
+ */
+function drivePilot(
+  harness: Awaited<ReturnType<typeof playOnShopping>>,
+  player: ReturnType<typeof createPlayerState>,
+  world: CollisionWorld,
+  ticks: number,
+  until: () => boolean,
+) {
+  let seen = harness.socket.sent.length;
+  let time = 200;
+  let liftTick = 0;
+  const pending: number[][] = [];
+  for (let tick = 1; tick <= ticks; tick++) {
+    // the session sends its two commands every two ticks
+    if (tick % 2 === 1) for (const fn of [...harness.jobs.values()]) fn();
+    for (; seen < harness.socket.sent.length; seen++) {
+      const packet = JSON.parse(harness.socket.sent[seen]) as { t: string; c?: number[][] };
+      if (packet.t === 'in' && packet.c) pending.push(...packet.c);
+    }
+    // one command per tick and one cab tick per tick (the cab keeps moving with no command), as the server does
+    world.liftTick = ++liftTick;
+    const cmd = pending.shift();
+    if (cmd) {
+      const [cmdSeq, buttons, yaw, pitch, weapon, interp] = cmd;
+      applyCmd(world, player, { seq: cmdSeq, buttons, yaw, pitch, weapon, interp }, 1, NO_JAMS);
+    }
+    time += TICK_MS;
+    harness.socket.message({
+      t: 'snap', time, me: packState(player), ps: [[1, player.x, player.y, player.z, 0, 0, RF_ALIVE, 2]], ad: [], fl: [], bm: [], lu: [], lc: [], su: [0, 0],
+    });
+    if (until()) return tick;
+  }
+  return -1;
+}
+
+test('move_to without y from mid-ride in the cab returns the exit floor height, not the cab height', async () => {
+  const { session } = await playOnShopping({ x: 8, y: 100, z: -616 }, 100);
+  const moved = jsonOf<Moved>(session.setIntent({ kind: 'moveTo', x: 8, z: -616 }));
   assert.ok(moved.note, 'a note says the target moved');
   assert.ok(moved.intent.y !== undefined, 'the intent carries the exit floor');
   assert.notEqual(moved.intent.y, 100, 'not the cab height at the time of the call');
-  // the player stands on the exit node: the goal is at the floor's own height, so the pilot can arrive
-  const s = createPlayerState();
-  Object.assign(s, { x: moved.intent.x, y: moved.intent.y, z: moved.intent.z, health: 100, onGround: true });
-  socket.message({
-    t: 'snap', time: 400, me: packState(s), ps: [[1, s.x, s.y, s.z, 0, 0, RF_ALIVE, 2]], ad: [], fl: [], bm: [], lu: [], lc: [], su: [0, 0],
-  });
-  for (let i = 0; i < 5; i++) for (const fn of [...jobs.values()]) fn();
-  const intent = JSON.parse(JSON.stringify(session.getState())).you.intent as { arrived?: boolean; y?: number };
-  assert.equal(intent.y, moved.intent.y);
-  assert.equal(intent.arrived, true);
+  assert.ok([0, 192, 384].includes(moved.intent.y), 'a floor of the mall: ' + moved.intent.y);
 });
 
-// 'no walkable way out' (NavGrid.standTarget with a floor whose shaft cells have no flat way out) has no simple synthetic
-// world: it needs a real lift footprint walled in on every side at one stop. It is covered by the regex in
-// setIntentWhenReady, which gives that error the skydive suffix like "unreachable" and "No floor near".
+test('a pilot that walks a move_to into the shaft ends at the doorway, arrives, and is not carried off when the cab comes', async () => {
+  const harness = await playOnShopping({ x: 0, y: 0, z: -450 }, 100);
+  const { session } = harness;
+  assert.equal(session.state.phase, 'playing');
+  if (session.state.phase !== 'playing') return;
+  const { world } = session.state;
+  const shaft = getMap(2)!.lifts[0];
+  const player = createPlayerState();
+  Object.assign(player, { x: 0, y: 0, z: -450, health: 100, onGround: true });
+  const moved = jsonOf<Moved>(session.setIntent({ kind: 'moveTo', x: 0, z: -590, y: 192 }));
+  assert.equal(moved.intent.y, 192);
+  const arrived = () => jsonOf<{ you: { intent: { arrived?: boolean } } }>(session.getState()).you.intent.arrived === true;
+  const arrivedAt = drivePilot(harness, player, world, 60 * 40, arrived);
+  assert.ok(arrivedAt > 0, `never arrived, stopped at ${[player.x, player.y, player.z].map(Math.round)}`);
+  assert.ok(Math.abs(player.y - 192) <= 20, 'on the food court floor: ' + player.y);
+  assert.ok(!liftAt([shaft], player.x, player.y, player.z), 'outside the shaft');
+  // the cab keeps passing: the pilot stays on the landing and keeps arriving
+  let wasInside = false;
+  drivePilot(harness, player, world, 60 * 30, () => {
+    wasInside ||= liftAt([shaft], player.x, player.y, player.z) !== undefined;
+    return false;
+  });
+  assert.ok(!wasInside, 'carried into the shaft');
+  assert.ok(arrived(), 'still arrived');
+});
+
+test('move_to refuses with a clear error when the floor has no way out of the shaft, also while skydiving', async () => {
+  const harness = await playOnShopping({ x: 0, y: 0, z: -450 }, 100);
+  const { session } = harness;
+  assert.equal(session.state.phase, 'playing');
+  if (session.state.phase !== 'playing') return;
+  // The real grid has a way out of every shaft floor (the synthetic walled-in shaft is in server/test/nav-lift-exit.test.ts);
+  // only standTarget is replaced here, to prove the session turns the answer into the error and the skydive suffix.
+  const real = session.state.nav;
+  session.state.nav = Object.assign(Object.create(real) as typeof real, {
+    standTarget: () => ({ node: null, trappedAtY: 192 }),
+  });
+  assert.throws(
+    () => session.setIntent({ kind: 'moveTo', x: 0, z: -590, y: 192 }),
+    /^Error: Target is inside the lift shaft and floor y=192 has no walkable way out of it$/,
+  );
+  assert.equal(session.intent.kind, 'idle', 'the failed move_to sets no intent');
+
+  const dropping = await playOnShopping({ x: 0, y: 1100, z: -300 }, 100, [0, 0], true);
+  assert.equal(dropping.session.state.phase, 'playing');
+  if (dropping.session.state.phase !== 'playing') return;
+  const realDropping = dropping.session.state.nav;
+  dropping.session.state.nav = Object.assign(Object.create(realDropping) as typeof realDropping, {
+    standTarget: () => ({ node: null, trappedAtY: 192 }),
+  });
+  const pending = assert.rejects(
+    dropping.session.setIntentWhenReady({ kind: 'moveTo', x: 0, z: -590 }),
+    /no walkable way out of it: checked while you were still skydiving, waited 8\.\d s without landing; retry after landing or give y$/,
+  );
+  for (let i = 0; i < 20; i++) dropping.advance(500);
+  await pending;
+});
 
 test('cycle_weapon steps the wheel from the weapon in hand and returns the weapon it lands on', async () => {
   for (const [held, direction, request, target] of [

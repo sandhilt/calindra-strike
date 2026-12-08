@@ -566,7 +566,9 @@ export class GameSession {
     )
       throw new Error('Target not currently perceived or unavailable; consult lastSeen and use move_to to search');
     pilot.setIntent(intent, view.self?.y ?? 0);
-    this.intent = intent;
+    // The note lives on the stored intent so get_state shows why the point moved for as long as this move_to is the intent;
+    // every other intent replaces the object, which drops it.
+    this.intent = note && intent.kind === 'moveTo' ? { ...intent, note } : intent;
     this.actions.aim = null;
     return note ? { intent, distance, note } : { intent, distance };
   }

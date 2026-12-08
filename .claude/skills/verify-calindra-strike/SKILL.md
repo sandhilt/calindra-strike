@@ -7,7 +7,7 @@ description: Launch Calindra Strike (browser FPS: Vite client + Node WebSocket g
 
 Primary surface is a web UI (`client/`, Vite) talking to an authoritative WebSocket server (`server/`). There is no database and no auth. Server state is observable at `GET /status`, so most proofs combine a browser view with a `/status` read.
 
-Prerequisite: `node` >= 24 and `curl` on PATH (`nix develop` or direnv provides Node). Dependencies installed (`npm install`). Helper scripts live in `scripts/` next to this file and use only recorded pids, never process names.
+Prerequisite: `node` >= 24 and `curl` on PATH (`nix develop` or direnv provides Node). Dependencies installed (`npm install`); `up.sh` finds vite hoisted at the root `node_modules` or in `client/node_modules`, and stops at once with "run npm ci" if neither has it. Helper scripts live in `scripts/` next to this file and use only recorded pids, never process names.
 
 ## Launch
 

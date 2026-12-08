@@ -9,6 +9,9 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-07
+- The verify skill's `up.sh` finds vite hoisted at the root `node_modules` (npm workspaces) or in `client/node_modules`, still started directly so the recorded pid is vite, and fails at once with "run npm ci" (stopping the server) when it is missing, instead of waiting 30 s.
+
 ### 2026-12-04
 - The Shopping display car's windshield no longer flickers: its upper pane sat inside the cabin with a face in the same plane as the cabin's, so the two fought for the pixel. The pane now stands in front of the cabin, and `shared/test/shopping-car-glass.test.ts` fails a car pane that shares a face plane with another finish.
 - A fallen player's gun lies on the floor in the ZupoCoin modes too (Eu Entrego, debug defusion, hora de almoçar), not only in LMS and Gincana: a loot bag with the primary and pistol rounds, taken with the use key, gone after 60 seconds (`LOOT_BAG_LIFETIME_SECONDS`) since no round clears it, always the standard gun (gold stays with its buyer). The rule is a `loot` column in `MODE_RULES` read by `lootRule` (`shared/src/loot.ts`); the client hint, the MCP `use` (a bag in reach comes first) and `get_state.loot` follow it. No protocol bump: the `lb` rows and `take` event are unchanged.

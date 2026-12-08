@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { CombatLog, type CombatWho } from './combat-log.ts';
 import {
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava,
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootExpired, lootRow, lootRule, takeFromBag, type LootBag, type LootRule,
@@ -306,6 +307,7 @@ export interface RadioLimits {
 }
 
 export interface GameOptions {
+  combatLog?: (line: string) => void; // COMBAT_LOG: one `combat {json}` line per spawn, landing, shot, protection end, hit and kill (off when unset)
   maxPlayers: number;
   matchMs: number;
   podiumMs: number;
@@ -402,10 +404,12 @@ export class Game {
 
   private readonly opts: GameOptions;
   private readonly rules: SimRules;
+  private readonly combat: CombatLog | null;
 
   constructor(opts: GameOptions) {
     this.opts = opts;
     this.rules = { weaponJam: opts.weaponJam ?? false };
+    this.combat = opts.combatLog ? new CombatLog(opts.combatLog, () => ({ tick: this.tick, mode: this.mode, map: this.map.id })) : null;
     this.random = opts.random ?? Math.random;
     this.worlds = getMaps().map((m) => new CollisionWorld(m));
     const all = getMaps();
@@ -1676,6 +1680,11 @@ export class Game {
     p.nextSprayTick = 0;
     p.brain?.reset();
     this.clearHistory(p);
+    this.combat?.spawn(this.combatWho(p), [p.state.x, p.state.y, p.state.z]);
+  }
+
+  private combatWho(p: ServerPlayer): CombatWho {
+    return { id: p.id, name: p.name, bot: p.brain !== null };
   }
 
   private clearHistory(p: ServerPlayer): void {
@@ -1842,11 +1851,17 @@ export class Game {
     const ev: GameEvent = { k: 'hit', by: attacker.id, to: victim.id, dmg: Math.round(hp), zone, hp: Math.max(0, Math.ceil(s.health)), from };
     attacker.events.push(ev);
     if (victim !== attacker) victim.events.push(ev);
+    const facts = { by: this.combatWho(attacker), to: this.combatWho(victim), dmg: Math.round(hp), hp: Math.max(0, Math.ceil(s.health)), weapon: weaponDef(weapon).tag, victim: { protect: s.protect, inCab: this.inCab(s) } };
+    this.combat?.hit(facts);
     if (s.health > 0 && s.health <= BOT_RADIO_LOW_HEALTH) this.botRadioSay(victim, 'hurt');
-    if (s.health <= 0) this.kill(victim, attacker, weapon, head);
+    if (s.health <= 0) this.kill(victim, attacker, weapon, head, 'shot', facts.dmg);
   }
 
-  private kill(victim: ServerPlayer, killer: ServerPlayer, weapon: WeaponId, head: boolean, cause: DeathCause = 'shot'): void {
+  private kill(victim: ServerPlayer, killer: ServerPlayer, weapon: WeaponId, head: boolean, cause: DeathCause = 'shot', dmg = 0): void {
+    this.combat?.kill({
+      by: this.combatWho(killer), to: this.combatWho(victim), dmg, hp: 0, weapon: weaponDef(weapon).tag, headshot: head, cause,
+      victim: { protect: victim.state.protect, inCab: this.inCab(victim.state) },
+    });
     if (this.carrapeta.kind === 'held') {
       this.addCarrapetaPoints(killer, carrapetaKillPoints(this.frenzy, this.carrapeta.holder, killer.id, victim.id));
     }
@@ -2157,10 +2172,12 @@ export class Game {
         if (p.alive && this.phase !== 'podium') {
           this.world.liftTick = liftClockTick(cmd.interp, INTERP_DELAY_MS, this.tick);
           const jamBefore = p.state.jam.slice();
+          const cmdBefore = { dropping: p.state.dropping, protect: p.state.protect };
           const shot = applyCmd(this.world, p.state, cmd, p.id, this.rules);
           const jam = jamChange(jamBefore, p.state.jam);
           if (jam !== null) this.emit({ k: 'jam', id: p.id, on: jam });
           if (this.phase === 'warmup') refillReserve(p.state);
+          this.combat?.command(this.combatWho(p), cmdBefore, p.state, [p.state.x, p.state.y, p.state.z], shot ? weaponDef(shot.weapon).tag : null);
           if (shot) this.handleShot(p, shot, cmd.interp);
           this.keepInBounds(p);
           if (freshUse) this.takeLoot(p);
@@ -2330,6 +2347,7 @@ export class Game {
         (s.gold && s.weapon === s.primary ? RF_GOLD : 0) |
         (s.jam[s.weapon] > 0 ? RF_JAM : 0) |
         (holdsShield(s) ? RF_SHIELD : 0);
+      this.combat?.snapshotSent(p.id, (flags & RF_PROTECT) !== 0, this.inCab(s));
       ps.push([p.id, round(s.x, 10), round(s.y, 10), round(s.z, 10), round(s.yaw, 1000), round(s.pitch, 1000), flags, s.weapon, round(s.lean, LEAN_ROW_PRECISION)]);
     }
     const ad = this.airdrops.map((d) => [d.id, d.x, round(d.y, 10), d.z, d.w, d.landed ? 1 : 0]);

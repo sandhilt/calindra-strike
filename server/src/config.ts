@@ -24,6 +24,7 @@ export interface Config {
   botSkill: number;
   trustProxy: boolean;
   friendlyFire: boolean;
+  combatLog: boolean; // COMBAT_LOG: print one `combat {json}` line per spawn, landing, shot, protection end, hit and kill (off by default)
   weaponJam: boolean; // WEAPON_JAM: guns can jam and need raps to clear (on by default)
   readyKickMs: number; // 0 = never kick players who do not confirm "pronto"
   idleKickMs: number; // 0 = never kick idle players
@@ -141,6 +142,7 @@ export function loadConfig(): Config {
     botSkill: int('BOT_SKILL', 50, 0, 100) / 100,
     trustProxy: process.env.TRUST_PROXY === '1',
     friendlyFire: flag('FRIENDLY_FIRE'),
+    combatLog: flag('COMBAT_LOG'),
     weaponJam: flag('WEAPON_JAM', true),
     readyKickMs: flag('READY_KICK', true) ? int('READY_KICK_SECONDS', READY_KICK_SECONDS, 5, 600) * 1000 : 0,
     radio: {

@@ -9,6 +9,9 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-08
+- `COMBAT_LOG=1` makes the server print one `combat {json}` line per spawn, landing, shot, spawn-protection end, hit and kill (`server/src/combat-log.ts`, off by default, wired through `GameOptions.combatLog`), to measure how long spawn protection really lasts and who ends it. It changes no gameplay or protocol.
+
 ### 2026-12-07
 - The verify skill's `up.sh` finds vite hoisted at the root `node_modules` (npm workspaces) or in `client/node_modules`, still started directly so the recorded pid is vite, and fails at once with "run npm ci" (stopping the server) when it is missing, instead of waiting 30 s.
 - MCP: an active `hunt` now survives a map change (it used to fall back to `idle` and stand until `hunt` was called again), while `move_to` and `attack` still end there. `move_to` waits up to 8 s for a living player snapshot, and for the landing when no `y` is given, instead of failing at once: a goal checked during the spawn skydive could read as `Target unreachable on navigation grid` because the goal floor was the player's height in the air. The timeout error says why (no snapshot yet, dead and waiting to respawn, podium, elimination round not playing, still skydiving).

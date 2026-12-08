@@ -125,6 +125,14 @@ it('lets guns jam by default, and 0 turns it off', () => {
   assert.throws(() => loadConfig(), /WEAPON_JAM/);
 });
 
+it('keeps the combat log off unless COMBAT_LOG asks for it', () => {
+  stubEnv('COMBAT_LOG', '');
+  assert.equal(loadConfig().combatLog, false);
+  stubEnv('COMBAT_LOG', '1');
+  assert.equal(loadConfig().combatLog, true);
+  stubEnv('COMBAT_LOG', '');
+});
+
 it('turns friendly fire on only when the operator asks for it', () => {
   stubEnv('FRIENDLY_FIRE', '');
   assert.equal(loadConfig().friendlyFire, false);

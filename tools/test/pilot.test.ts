@@ -14,6 +14,7 @@ import {
   bombPlaces,
   defuseBases,
   RF_DROP,
+  RF_PROTECT,
   packState, NO_JAMS,
 } from '../../shared/src/index.ts';
 import { NavGrid } from '../../server/src/nav.ts';
@@ -93,6 +94,21 @@ test('adapter maps enemy peers and ends engage for teammates or dropping targets
   pilot.setIntent(intent, 0);
   pilot.nextCmd(view, intent, nav, world, 122);
   assert.ok(pilot.directiveEnded);
+});
+
+test('hunt does not shoot a protected peer and shoots it once the flag is gone', () => {
+  const { world, nav, view, s, pilot } = fixture();
+  view.peers = [{
+    id: 2, name: 'enemy', team: 1, enemy: true, alive: true, x: s.x, y: 0, z: s.z - 200, yaw: 0, pitch: 0,
+    flags: RF_ALIVE | RF_PROTECT, weapon: WEAPON.RIFLE, lean: 0,
+  }];
+  const intent = { kind: 'hunt' } as const;
+  let seq = 0;
+  for (; seq < 120; seq++) assert.equal(pilot.nextCmd(view, intent, nav, world, seq + 1).buttons & BTN.ATTACK, 0);
+  view.peers[0].flags = RF_ALIVE;
+  let fired = false;
+  for (let i = 0; i < 120; i++) fired ||= !!(pilot.nextCmd(view, intent, nav, world, ++seq + 1).buttons & BTN.ATTACK);
+  assert.ok(fired);
 });
 
 test('idle holds orientation and respawn resets the previous aim', () => {

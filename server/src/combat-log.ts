@@ -49,6 +49,13 @@ export function classifyCommand(before: CommandView, after: CommandView, shot: b
   };
 }
 
+/** The player a bot was aiming at when it pulled the trigger, as the server saw it at that moment. */
+export interface ShotTarget {
+  id: number;
+  protect: number;
+  inCab: boolean;
+}
+
 /** What the victim looked like when it was hit, read by `Game` at the moment of the hit. */
 export interface VictimView {
   protect: number;
@@ -113,7 +120,7 @@ export class CombatLog {
   }
 
   /** One applied command, with the state around it and the weapon tag when it shot. */
-  command(who: CombatWho, before: CommandView, after: CommandView, pos: Pos, shotWeapon: string | null): void {
+  command(who: CombatWho, before: CommandView, after: CommandView, pos: Pos, shotWeapon: string | null, target: ShotTarget | null = null): void {
     const track = this.tracks.get(who.id);
     if (!track) return;
     const out = classifyCommand(before, after, shotWeapon !== null);
@@ -129,7 +136,7 @@ export class CombatLog {
     if (shotWeapon !== null) {
       this.write('shot', {
         ...this.ident(who), weapon: shotWeapon, protectBefore: before.protect,
-        sinceLand: this.since(track.landTick), cancelledProtect: out.cancelledProtect,
+        sinceLand: this.since(track.landTick), cancelledProtect: out.cancelledProtect, target,
       });
     }
     if (out.protectEnd) {

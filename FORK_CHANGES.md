@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-08
+- Bots no longer aim at or shoot players that cannot be hurt (landing protection, lift cab): `isUntouchable` in `shared/src/protection.ts` is now the one rule, shared by the server's shot filter, `BotBrain` (server bots and the MCP pilot) and the dev bot driver (`tools/bot-driver.ts`). A bot that loses its target this way drops it and re-acquires with a fresh reaction delay, so it no longer cancels its own protection by shooting a protected enemy and kills on the first tick it ends. The `COMBAT_LOG` `shot` line gains `target` for bots. No protocol change.
 - `COMBAT_LOG=1` makes the server print one `combat {json}` line per spawn, landing, shot, spawn-protection end, hit and kill (`server/src/combat-log.ts`, off by default, wired through `GameOptions.combatLog`), to measure how long spawn protection really lasts and who ends it. It changes no gameplay or protocol.
 
 ### 2026-12-07

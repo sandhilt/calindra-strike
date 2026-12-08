@@ -14,6 +14,7 @@ import {
   type FlagBase,
   type PlayerState,
   STANCES,
+  isUntouchable,
   type Stance,
   WEAPON,
   type WeaponId,
@@ -77,6 +78,8 @@ export interface BotEnv {
   airdrops: { x: number; y: number; z: number; landed: boolean }[];
   /** How far the air lets a bot see now (`weatherSightUnits`): a fog hides enemies from bots as from players. Unset is clear. */
   sightUnits?: number;
+  /** Whether a player stands in a lift cab now (the game knows the clock). Unset means no cab: the MCP pilot's peers carry RF_PROTECT, which already covers it. */
+  inCab?: (s: PlayerState) => boolean;
 }
 
 function pickCarrapetaGoal(self: BotAgent, env: BotEnv): FlagBase | null {
@@ -625,6 +628,11 @@ export class BotBrain {
     return !isTeamMode(env.mode) || q.team !== self.team;
   }
 
+  /** A player the bot may aim at: an enemy that a bullet can hurt now. Protected and gliding enemies are not targets. */
+  private targetable(self: BotAgent, q: BotAgent, env: BotEnv): boolean {
+    return this.isEnemy(self, q, env) && !isUntouchable(q.state, env.inCab?.(q.state) ?? false);
+  }
+
   private scan(self: BotAgent, env: BotEnv): BotAgent | null {
     const s = self.state;
     const ex = s.x;
@@ -634,7 +642,7 @@ export class BotBrain {
     let bestD = Infinity;
     for (const q of env.players) {
       if (this.directive?.kind === 'engage' && q.id !== this.directive.targetId) continue;
-      if (!this.isEnemy(self, q, env) || q.state.dropping) continue;
+      if (!this.targetable(self, q, env)) continue;
       const d = Math.hypot(q.state.x - ex, q.state.z - ez);
       if (d > Math.min(this.aim.sightUnits, env.sightUnits ?? Infinity)) continue;
       // field of view ~140 degrees, but close enemies are heard anyway
@@ -856,7 +864,7 @@ export class BotBrain {
     let target: BotAgent | null = null;
     if (this.targetId >= 0) {
       for (const q of env.players) if (q.id === this.targetId) target = q;
-      if (!target || !this.isEnemy(self, target, env) || target.state.dropping) {
+      if (!target || !this.targetable(self, target, env)) {
         this.targetId = -1;
         target = null;
       }

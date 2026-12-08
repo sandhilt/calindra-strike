@@ -32,6 +32,18 @@ describe('classifyCommand', () => {
 });
 
 describe('CombatLog', () => {
+  it('writes the shot target, or null when the shooter had none', () => {
+    const lines: string[] = [];
+    const log = new CombatLog((l) => lines.push(l), () => ({ tick: 1, mode: 'tdm', map: 'forja' }));
+    const a = { id: 1, name: 'A', bot: true };
+    log.spawn(a, [0, 0, 0]);
+    const view = { dropping: false, protect: 0 };
+    log.command(a, view, view, [0, 0, 0], 'RIFLE', { id: 2, protect: 30, inCab: false });
+    log.command(a, view, view, [0, 0, 0], 'RIFLE');
+    const shots = lines.map((l) => JSON.parse(l.slice('combat '.length))).filter((e) => e.ev === 'shot');
+    assert.deepEqual(shots.map((e) => e.target), [{ id: 2, protect: 30, inCab: false }, null]);
+  });
+
   it('writes `combat {json}` lines with tick, mode and map, and reports the snapshot the victim last had', () => {
     const lines: string[] = [];
     let tick = 5;
@@ -127,6 +139,26 @@ describe('combat log in Game', () => {
     assert.ok(end);
     assert.equal(end.reason, 'shot');
     assert.equal(end.sinceLand, 11);
+    assert.equal(shot.target, null);
+  });
+
+  it('records the bot target on a shot line, and bots never shoot at an untouchable one', () => {
+    const lines: string[] = [];
+    const game = new Game({
+      maxPlayers: 8, matchMs: 600_000, podiumMs: 5000, warmupMinPlayers: 2, modes: 'ffa', random: Math.random, weaponJam: false,
+      botFill: 6, combatLog: (l) => lines.push(l),
+    });
+    game.join('Watcher', 0, WEAPON.RIFLE, () => {});
+    for (let i = 0; i < 2400; i++) game.update();
+    const botShots = parsed(lines, 'shot').filter((e) => e.bot);
+    assert.ok(botShots.length > 20, `bots fired ${botShots.length} times`);
+    const aimed = botShots.filter((e) => e.target !== null);
+    assert.ok(aimed.length > 0);
+    for (const e of aimed) {
+      const t = e.target as { id: number; protect: number; inCab: boolean };
+      assert.equal(typeof t.id, 'number');
+      assert.ok(t.protect === 0 && !t.inCab, `a bot shot at a protected target: ${JSON.stringify(e)}`);
+    }
   });
 
   it('a kill carries the victim protection fields, the headshot flag and the cause', () => {

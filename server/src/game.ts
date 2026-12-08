@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { CombatLog, type CombatWho } from './combat-log.ts';
+import { CombatLog, type CombatWho, type ShotTarget } from './combat-log.ts';
 import {
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava,
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootExpired, lootRow, lootRule, takeFromBag, type LootBag, type LootRule,
@@ -75,6 +75,7 @@ import {
   applyCmd,
   jamChange,
   inLiftCab,
+  isUntouchable,
   isActiveCommand, waitsOutRound,
   refillReserve,
   clamp,
@@ -1223,6 +1224,7 @@ export class Game {
       tick: this.tick,
       now: this.now(),
       sightUnits: weatherSightUnits(this.map, this.now()),
+      inCab: s => this.inCab(s),
       mode: this.mode,
       random: this.random,
       players: list,
@@ -1734,7 +1736,7 @@ export class Game {
         yaw: s.yaw,
         stance: s.stance,
         lean: s.lean,
-        hittable: p.alive && !s.dropping && s.protect === 0 && !this.inCab(s),
+        hittable: p.alive && !isUntouchable(s, this.inCab(s)),
       };
       if (p.history.length < HISTORY) p.history.push(e);
       else {
@@ -1749,6 +1751,13 @@ export class Game {
     return s.lift >= 0 || inLiftCab(this.map.lifts, s.x, s.y, s.z, this.tick);
   }
 
+  /** What a bot's trigger pull was aimed at, for the combat log: null for humans and for bots with no target. */
+  private combatTarget(p: ServerPlayer): ShotTarget | null {
+    if (!p.brain) return null;
+    const q = this.players.get(p.brain.diagnosis.target);
+    return q ? { id: q.id, protect: q.state.protect, inCab: this.inCab(q.state) } : null;
+  }
+
   private handleShot(p: ServerPlayer, shot: ShotInfo, interp: number): void {
     const def = weaponDef(shot.weapon);
     const now = this.now();
@@ -1756,7 +1765,7 @@ export class Game {
     const targets: { q: ServerPlayer; x: number; y: number; z: number; yaw: number; stance: Stance; lean: number }[] = [];
     const shooterSafe = this.inCab(p.state);
     for (const q of this.players.values()) {
-      if (shooterSafe || q === p || !q.alive || q.state.dropping || q.state.protect > 0 || this.inCab(q.state)) continue;
+      if (shooterSafe || q === p || !q.alive || isUntouchable(q.state, this.inCab(q.state))) continue;
       if (!carrapetaEnemies(this.carrapeta, p.id, q.id)) continue;
       if (!this.friendlyFire && this.sameTeam(p, q)) continue; // bullets pass through teammates unless friendly fire is on
       const h = this.historyAt(q, t);
@@ -2177,7 +2186,7 @@ export class Game {
           const jam = jamChange(jamBefore, p.state.jam);
           if (jam !== null) this.emit({ k: 'jam', id: p.id, on: jam });
           if (this.phase === 'warmup') refillReserve(p.state);
-          this.combat?.command(this.combatWho(p), cmdBefore, p.state, [p.state.x, p.state.y, p.state.z], shot ? weaponDef(shot.weapon).tag : null);
+          this.combat?.command(this.combatWho(p), cmdBefore, p.state, [p.state.x, p.state.y, p.state.z], shot ? weaponDef(shot.weapon).tag : null, shot && this.combat ? this.combatTarget(p) : null);
           if (shot) this.handleShot(p, shot, cmd.interp);
           this.keepInBounds(p);
           if (freshUse) this.takeLoot(p);

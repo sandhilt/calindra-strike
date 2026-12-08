@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { CombatLog, type CombatWho, type ShotTarget } from './combat-log.ts';
+import { CombatLog, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava,
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootExpired, lootRow, lootRule, takeFromBag, type LootBag, type LootRule,
@@ -154,6 +154,8 @@ function navFor(map: MapDef): NavGrid {
 
 /** Why a player died: a shot from another player, or lava (no killer). */
 type DeathCause = 'shot' | 'lava';
+/** What the combat log calls a death: a map-limit kill is no shot, but the game events treat it as one. */
+type LoggedCause = DeathCause | 'bounds';
 
 export type SpectatorView = { kind: 'choosing'; deadline: number } | { kind: 'watching'; team: number };
 export interface Spectator { id: number; name: string; view: SpectatorView; send: (data: string, essential?: boolean) => void }
@@ -1098,6 +1100,7 @@ export class Game {
     if (!p) return;
     this.dropObjective(p);
     this.players.delete(id);
+    this.combat?.forget(id);
     this.votes.delete(id);
     if (!p.brain && this.phase !== 'warmup') {
       this.ghosts.set(p.token, {
@@ -1860,17 +1863,18 @@ export class Game {
     const ev: GameEvent = { k: 'hit', by: attacker.id, to: victim.id, dmg: Math.round(hp), zone, hp: Math.max(0, Math.ceil(s.health)), from };
     attacker.events.push(ev);
     if (victim !== attacker) victim.events.push(ev);
-    const facts = { by: this.combatWho(attacker), to: this.combatWho(victim), dmg: Math.round(hp), hp: Math.max(0, Math.ceil(s.health)), weapon: weaponDef(weapon).tag, victim: { protect: s.protect, inCab: this.inCab(s) } };
-    this.combat?.hit(facts);
+    if (this.combat) this.combat.hit(this.hitFacts(attacker, victim, hp, weapon));
     if (s.health > 0 && s.health <= BOT_RADIO_LOW_HEALTH) this.botRadioSay(victim, 'hurt');
-    if (s.health <= 0) this.kill(victim, attacker, weapon, head, 'shot', facts.dmg);
+    if (s.health <= 0) this.kill(victim, attacker, weapon, head, 'shot', Math.round(hp));
   }
 
-  private kill(victim: ServerPlayer, killer: ServerPlayer, weapon: WeaponId, head: boolean, cause: DeathCause = 'shot', dmg = 0): void {
-    this.combat?.kill({
-      by: this.combatWho(killer), to: this.combatWho(victim), dmg, hp: 0, weapon: weaponDef(weapon).tag, headshot: head, cause,
-      victim: { protect: victim.state.protect, inCab: this.inCab(victim.state) },
-    });
+  private hitFacts(attacker: ServerPlayer, victim: ServerPlayer, hp: number, weapon: WeaponId): HitFacts {
+    const s = victim.state;
+    return { by: this.combatWho(attacker), to: this.combatWho(victim), dmg: Math.round(hp), hp: Math.max(0, Math.ceil(s.health)), weapon: weaponDef(weapon).tag, victim: { protect: s.protect, inCab: this.inCab(s) } };
+  }
+
+  private kill(victim: ServerPlayer, killer: ServerPlayer, weapon: WeaponId, head: boolean, cause: LoggedCause = 'shot', dmg = 0): void {
+    if (this.combat) this.combat.kill({ ...this.hitFacts(killer, victim, dmg, weapon), hp: 0, headshot: head, cause });
     if (this.carrapeta.kind === 'held') {
       this.addCarrapetaPoints(killer, carrapetaKillPoints(this.frenzy, this.carrapeta.holder, killer.id, victim.id));
     }
@@ -2181,12 +2185,14 @@ export class Game {
         if (p.alive && this.phase !== 'podium') {
           this.world.liftTick = liftClockTick(cmd.interp, INTERP_DELAY_MS, this.tick);
           const jamBefore = p.state.jam.slice();
-          const cmdBefore = { dropping: p.state.dropping, protect: p.state.protect };
+          const cmdBefore = this.combat ? { dropping: p.state.dropping, protect: p.state.protect } : null;
           const shot = applyCmd(this.world, p.state, cmd, p.id, this.rules);
           const jam = jamChange(jamBefore, p.state.jam);
           if (jam !== null) this.emit({ k: 'jam', id: p.id, on: jam });
           if (this.phase === 'warmup') refillReserve(p.state);
-          this.combat?.command(this.combatWho(p), cmdBefore, p.state, [p.state.x, p.state.y, p.state.z], shot ? weaponDef(shot.weapon).tag : null, shot && this.combat ? this.combatTarget(p) : null);
+          if (this.combat && cmdBefore) {
+            this.combat.command(this.combatWho(p), cmdBefore, p.state, [p.state.x, p.state.y, p.state.z], shot ? weaponDef(shot.weapon).tag : null, shot ? this.combatTarget(p) : null);
+          }
           if (shot) this.handleShot(p, shot, cmd.interp);
           this.keepInBounds(p);
           if (freshUse) this.takeLoot(p);
@@ -2225,7 +2231,7 @@ export class Game {
   private keepInBounds(p: ServerPlayer): void {
     if (!this.outOfPlayableVolume(p.state)) return;
     if (!this.liveElimination()) this.spawn(p);
-    else if (this.elimination.kind === 'playing') this.kill(p, p, p.state.weapon, false);
+    else if (this.elimination.kind === 'playing') this.kill(p, p, p.state.weapon, false, 'bounds');
   }
 
   private outOfPlayableVolume(s: { x: number; y: number; z: number }): boolean {

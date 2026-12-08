@@ -146,6 +146,16 @@ export class CombatLog {
     }
   }
 
+  /** Drops what the log remembers of a player who left, so a long match with churn does not grow it. */
+  forget(id: number): void {
+    this.tracks.delete(id);
+  }
+
+  /** Players the log is tracking (for tests). */
+  get tracked(): number {
+    return this.tracks.size;
+  }
+
   /** The protection flag and cab state a snapshot carried for this player, the value other clients drew. */
   snapshotSent(id: number, protectFlag: boolean, inCab: boolean): void {
     const track = this.tracks.get(id);

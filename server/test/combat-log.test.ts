@@ -179,4 +179,35 @@ describe('combat log in Game', () => {
     assert.ok('victimTicksSinceLand' in kill && 'victimTicksSinceProtectEnd' in kill && 'victimProtectEndReason' in kill);
     assert.equal(parsed(lines, 'hit').length >= 1, true);
   });
+
+  it('a death at the map limit in an elimination round is logged as `bounds`, not as a shot', () => {
+    const { game, p, lines } = setup(true);
+    Object.assign(p.state, { dropping: false, onGround: true, protect: 29 });
+    const internals = game as unknown as { elimination: { kind: string }; keepInBounds(q: ServerPlayer): void };
+    mock.method(game as unknown as { liveElimination(): boolean }, 'liveElimination', () => true);
+    internals.elimination = { kind: 'playing' };
+    p.state.y = -500;
+    internals.keepInBounds(p);
+    assert.equal(p.alive, false);
+    const kill = parsed(lines, 'kill')[0];
+    assert.partialDeepStrictEqual(kill, { cause: 'bounds', victimProtect: 29 });
+    assert.equal(parsed(lines, 'hit').length, 0);
+  });
+
+  it('forgets a player who leaves', () => {
+    const lines: string[] = [];
+    const log = new CombatLog((l) => lines.push(l), () => ({ tick: 1, mode: 'tdm', map: 'forja' }));
+    log.spawn({ id: 7, name: 'A', bot: false }, [0, 0, 0]);
+    assert.equal(log.tracked, 1);
+    log.forget(7);
+    assert.equal(log.tracked, 0);
+  });
+
+  it('Game.leave drops the player from the log', () => {
+    const { game, q } = setup(true);
+    const log = (game as unknown as { combat: CombatLog }).combat;
+    const before = log.tracked;
+    game.leave(q.id);
+    assert.equal(log.tracked, before - 1);
+  });
 });

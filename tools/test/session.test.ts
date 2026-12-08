@@ -1858,3 +1858,190 @@ test('get_state.you reports the shield while it is the carried primary', async (
   socket.message({ t: 'snap', time: 300, me: packState(state), ps: [[1, 0, 0, 0, 0, 0, RF_ALIVE, 2]], ad: [] });
   assert.equal(JSON.parse(JSON.stringify(session.getState())).you.shield, false);
 });
+
+const matchOn = (map: number, phase: string) => ({ ...welcome.match, map, phase });
+const reachable = () => {
+  const { x, z } = getMap(0).flagBases[0];
+  return { spot: { x, y: 0, z: z + 100 }, target: { kind: 'moveTo', x, z } as const };
+};
+const livingSnap = (socket: Socket, state: Partial<ReturnType<typeof createPlayerState>> = {}, extra: number[][] = []) => {
+  const s = createPlayerState();
+  s.health = 100;
+  Object.assign(s, state);
+  socket.message({ t: 'snap', time: 200, ack: 0, me: packState(s), ps: [[1, s.x, s.y, s.z, 0, 0, RF_ALIVE, s.weapon], ...extra], ad: [] });
+};
+const deadSnap = (socket: Socket) => socket.message({ t: 'snap', time: 200, ack: 0, me: null, ps: [], ad: [] });
+const joinedSession = async () => {
+  const ctx = setup();
+  const joined = ctx.session.join(args);
+  ctx.socket.message(welcome);
+  await joined;
+  return ctx;
+};
+const intentOf = (session: GameSession) => (JSON.parse(JSON.stringify(session.getState())) as { you: { intent: { kind: string } } }).you.intent.kind;
+const pending = (p: Promise<unknown>) => {
+  const state = { settled: false };
+  p.then(() => { state.settled = true; }, () => { state.settled = true; });
+  return state;
+};
+const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+test('an active hunt survives a map change and walks again once alive on the new map', async () => {
+  const { session, socket, jobs } = await joinedSession();
+  livingSnap(socket);
+  session.setIntent({ kind: 'hunt' });
+  socket.message({ t: 'match', match: matchOn(0, 'podium') });
+  socket.message({ t: 'match', match: matchOn(1, 'live') });
+  assert.equal(intentOf(session), 'hunt');
+  deadSnap(socket);
+  livingSnap(socket, { dropping: true, onGround: false });
+  livingSnap(socket, { x: 0, y: 0, z: 0, dropping: false, onGround: true });
+  for (let i = 0; i < 3; i++) for (const fn of jobs.values()) fn();
+  const buttons = (JSON.parse(socket.sent.at(-1)!).c as number[][]).map((c) => c[1]);
+  assert.ok(buttons.some((b) => b & BTN.FWD), 'the pilot walks on the new map, buttons ' + buttons);
+  assert.equal(intentOf(session), 'hunt');
+});
+
+test('moveTo and attack still end on a map change', async () => {
+  const { session, socket } = await joinedSession();
+  const { spot, target } = reachable();
+  livingSnap(socket, spot);
+  session.setIntent(target);
+  assert.equal(intentOf(session), 'moveTo');
+  socket.message({ t: 'match', match: matchOn(1, 'live') });
+  assert.equal(intentOf(session), 'idle');
+  socket.message({ t: 'match', match: matchOn(0, 'live') });
+  livingSnap(socket, {}, [[2, 100, 0, 0, 0, 0, RF_ALIVE, 2]]);
+  session.setIntent({ kind: 'attack', targetId: 2 });
+  assert.equal(intentOf(session), 'attack');
+  socket.message({ t: 'match', match: matchOn(1, 'live') });
+  assert.equal(intentOf(session), 'idle');
+});
+
+test('move_to waits for the first living snapshot, then applies', async () => {
+  const { session, socket } = await joinedSession();
+  const call = session.setIntentWhenReady(reachable().target);
+  const state = pending(call);
+  await flush();
+  assert.equal(state.settled, false);
+  livingSnap(socket, reachable().spot);
+  const result = (await call) as { intent: { kind: string } };
+  assert.equal(result.intent.kind, 'moveTo');
+  assert.equal(intentOf(session), 'moveTo');
+});
+
+test('move_to answers at once when a living snapshot is already there', async () => {
+  const { session, socket } = await joinedSession();
+  livingSnap(socket, reachable().spot);
+  const result = (await session.setIntentWhenReady(reachable().target)) as { intent: { kind: string } };
+  assert.equal(result.intent.kind, 'moveTo');
+});
+
+test('move_to with no snapshot at all fails after the timeout saying none was received', async () => {
+  const { session, advance } = await joinedSession();
+  const call = session.setIntentWhenReady(reachable().target);
+  const rejected = assert.rejects(call, /Waited 8\.0 s.*no snapshot received yet/);
+  advance(8000);
+  await rejected;
+});
+
+test('move_to while dead says the player is waiting to respawn', async () => {
+  const { session, socket, advance } = await joinedSession();
+  livingSnap(socket);
+  deadSnap(socket);
+  const call = session.setIntentWhenReady(reachable().target);
+  const rejected = assert.rejects(call, /dead and waiting to respawn/);
+  advance(8000);
+  await rejected;
+});
+
+test('move_to on the podium says the match is over', async () => {
+  const { session, socket, advance } = await joinedSession();
+  livingSnap(socket);
+  socket.message({ t: 'match', match: matchOn(0, 'podium') });
+  deadSnap(socket);
+  const call = session.setIntentWhenReady(reachable().target);
+  const rejected = assert.rejects(call, /on the podium/);
+  advance(8000);
+  await rejected;
+});
+
+test('move_to succeeds when the player respawns within the timeout', async () => {
+  const { session, socket, advance } = await joinedSession();
+  livingSnap(socket);
+  deadSnap(socket);
+  const call = session.setIntentWhenReady(reachable().target);
+  advance(5000);
+  livingSnap(socket, reachable().spot);
+  assert.equal(((await call) as { intent: { kind: string } }).intent.kind, 'moveTo');
+});
+
+test('move_to rejects when the session closes while waiting, and a later hunt supersedes it', async () => {
+  const first = await joinedSession();
+  const closing = first.session.setIntentWhenReady(reachable().target);
+  const closed = assert.rejects(closing, /Left game/);
+  first.session.close();
+  await closed;
+  const second = await joinedSession();
+  const waiting = second.session.setIntentWhenReady(reachable().target);
+  const superseded = assert.rejects(waiting, /Superseded/);
+  second.session.setIntent({ kind: 'hunt' });
+  await superseded;
+  assert.equal(intentOf(second.session), 'hunt');
+});
+
+// The playtester's first life on the Escritório (retest of 2026-12-07, /workspace/respawn-retest/samples.jsonl):
+// spawn in the skydive at [357, 1000, 923], landed near [35, 0, 90]. The goal [-1064, 632] is a ground node that the
+// check calls unreachable from the air (the goal floor is the player's height, so it snaps to a high ledge) and reachable
+// once landed.
+const escritorioSpawn = { x: 357, y: 1000, z: 923, dropping: true, onGround: false };
+const escritorioLanded = { x: 35, y: 0, z: 90, dropping: false, onGround: true };
+const escritorioGoal = { kind: 'moveTo', x: -1064, z: 632 } as const;
+const onEscritorio = async () => {
+  const ctx = await joinedSession();
+  ctx.socket.message({ t: 'match', match: matchOn(1, 'live') });
+  return ctx;
+};
+
+test('the synchronous move_to check fails in the skydive for a goal that works once landed (the retest case)', async () => {
+  const { session, socket } = await onEscritorio();
+  livingSnap(socket, escritorioSpawn);
+  assert.throws(() => session.setIntent(escritorioGoal), /Target unreachable on navigation grid/);
+  livingSnap(socket, escritorioLanded);
+  assert.doesNotThrow(() => session.setIntent(escritorioGoal));
+  session.close();
+});
+
+test('move_to in the skydive waits for the landing, then applies a goal that is reachable once landed', async () => {
+  const { session, socket } = await onEscritorio();
+  livingSnap(socket, escritorioSpawn);
+  const call = session.setIntentWhenReady(escritorioGoal);
+  const state = pending(call);
+  await flush();
+  assert.equal(state.settled, false, 'does not fail while skydiving');
+  livingSnap(socket, { ...escritorioSpawn, y: 400 });
+  await flush();
+  assert.equal(state.settled, false, 'still skydiving');
+  livingSnap(socket, escritorioLanded);
+  assert.equal(((await call) as { intent: { kind: string } }).intent.kind, 'moveTo');
+  assert.equal(intentOf(session), 'moveTo');
+  session.close();
+});
+
+test('move_to with y in the skydive does not wait for the landing', async () => {
+  const { session, socket } = await onEscritorio();
+  livingSnap(socket, escritorioSpawn);
+  const result = (await session.setIntentWhenReady({ ...escritorioGoal, y: 0 })) as { intent: { kind: string } };
+  assert.equal(result.intent.kind, 'moveTo');
+  session.close();
+});
+
+test('move_to still skydiving after the timeout says the check ran in the skydive', async () => {
+  const { session, socket, advance } = await onEscritorio();
+  livingSnap(socket, escritorioSpawn);
+  const call = session.setIntentWhenReady(escritorioGoal);
+  const rejected = assert.rejects(call, /Target unreachable on navigation grid: checked while you were still skydiving, waited 8\.0 s/);
+  advance(8000);
+  await rejected;
+  session.close();
+});

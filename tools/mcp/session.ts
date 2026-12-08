@@ -56,6 +56,14 @@ const inUseReach = (c: { x: number; y: number; z: number }, self: PlayerState) =
 type UseObjective = 'bomb' | 'lunch' | 'loot';
 /** How long a buy waits for the server's `buy` event (ms, tuning value; the server answers within a tick or two). */
 const BUY_ANSWER_MS = 1000;
+/**
+ * How long move_to waits for a living snapshot (tuning value). It covers the first snapshot after joining or a map change
+ * (about 50 ms) and a kill-mode respawn (5 s), but not an objective-mode respawn (12 s) or a podium (15 s): an agent should
+ * get the reason back instead of being blocked for a whole podium.
+ */
+const MOVE_TO_WAIT_MS = 8000;
+type MoveWaiter = { ready: () => boolean; finish: (outcome?: MoveWaitOutcome) => void };
+type MoveWaitOutcome = { kind: 'ready' } | { kind: 'still-dropping'; waited: number } | { kind: 'error'; error: Error };
 /** A purchase answer: `bought`, or the reason the server refused it (`no-answer` when it never came). */
 export type BuyAnswer = { bought: true; gold?: true } | { bought: false; why: string };
 export interface SocketLike {
@@ -105,6 +113,9 @@ export class GameSession {
   intent: Intent = { kind: 'idle' };
   private seq = 0;
   private using: { objective: UseObjective; finish: (outcome: string, reason: string) => void; initial: number; started: boolean } | undefined;
+  private moveWaiters = new Set<MoveWaiter>();
+  /** True once a snapshot arrived since joining or the last map change; tells "no snapshot yet" from "dead". */
+  private snapSeen = false;
   private buying: { offer: WeaponId | BuyItem; finish: (answer: BuyAnswer) => void } | undefined;
   private readonly actions = new ActionOverlay();
   private names = new Map<number, string>();
@@ -184,6 +195,7 @@ export class GameSession {
             for (const r of m.roster) this.names.set(r[0], r[1]);
             this.seq = 0;
             this.intent = { kind: 'idle' };
+            this.snapSeen = false;
             this.actions.reset();
             this.timer = this.options.clock.setInterval(() => this.tick(), Math.ceil(TICK_MS * 2));
             finish();
@@ -218,6 +230,7 @@ export class GameSession {
     const v = this.state.view;
     let targetOutOfSight = false;
     if (m.t === 'snap') {
+      this.snapSeen = true;
       const previousWeapon = v.self?.weapon;
       const wasDropping = v.self?.dropping ?? false;
       const before = v.self && v.self.health > 0 ? { weapon: v.self.weapon, mag: v.self.mag[v.self.weapon] } : null;
@@ -268,7 +281,10 @@ export class GameSession {
         this.state.world = new CollisionWorld(map);
         this.state.nav = new NavGrid(this.state.world, map);
         this.state.pilot = new Pilot(this.options.skill ?? 0.7, this.options.random);
-        this.intent = { kind: 'idle' };
+        // A hunt has no map-bound target, so it resumes by itself on the new map. A moveTo point belongs to the old map
+        // and an attack target to the old match, so those end.
+        if (this.intent.kind !== 'hunt') this.intent = { kind: 'idle' };
+        this.snapSeen = false;
         this.actions.reset();
         v.peers = [];
         v.lastSeen.clear();
@@ -357,6 +373,7 @@ export class GameSession {
         v.events.push({ k: 'intent', reason: targetOutOfSight ? 'Target out of sight' : 'Target dead, missing, friendly or dropping', id });
       }
     }
+    if (m.t === 'snap') for (const waiter of [...this.moveWaiters]) if (waiter.ready()) waiter.finish();
     v.events = v.events.slice(-20);
     v.sounds = v.sounds.slice(-MAX_SOUNDS);
     v.chat = v.chat.slice(-10);
@@ -444,7 +461,76 @@ export class GameSession {
     const intent = this.intent.kind === 'moveTo' ? { ...this.intent, arrived: pilot.arrived } : this.intent;
     return renderView(view, intent, this.actionState(), world);
   }
+  /**
+   * The move_to entry point: waits (up to MOVE_TO_WAIT_MS) for a snapshot of a living player that has landed, then
+   * validates and applies like `setIntent`. A later move_to, hunt, stop or aim supersedes a waiting one, so the last intent
+   * wins. Waiting for the landing: without `y`, the destination floor is the player's own height, and a skydiving player
+   * is up to 1000 units up, so the check snaps the goal to a high ledge with no way up and fails with
+   * "Target unreachable on navigation grid" for a goal that works once landed. With `y` the floor is the caller's, so
+   * the drop does not matter.
+   */
+  async setIntentWhenReady(requested: Intent): Promise<object> {
+    this.requirePlaying();
+    if (requested.kind !== 'moveTo') return this.setIntent(requested);
+    const ready = () => this.moveToReady(requested.y !== undefined);
+    if (ready()) return this.applyIntent(requested);
+    this.cancelMoveWaiters('Superseded by a later move_to');
+    const startedAt = this.options.clock.now();
+    const done: { outcome: MoveWaitOutcome } = { outcome: { kind: 'ready' } };
+    await new Promise<void>((resolve, reject) => {
+      const waiter: MoveWaiter = {
+        ready,
+        finish: (result = { kind: 'ready' }) => {
+          this.options.clock.clearInterval(timer);
+          this.moveWaiters.delete(waiter);
+          done.outcome = result;
+          if (result.kind === 'error') reject(result.error);
+          else resolve();
+        },
+      };
+      const timer = this.options.clock.setInterval(() => {
+        const waited = this.options.clock.now() - startedAt;
+        if (waited < MOVE_TO_WAIT_MS) return;
+        const self = this.requirePlaying().view.self;
+        // still skydiving when the wait runs out: check now rather than fail, and say so if the goal looks unreachable
+        if (self && self.health > 0 && self.dropping) waiter.finish({ kind: 'still-dropping', waited });
+        else waiter.finish({ kind: 'error', error: new Error(this.noLivingSnapshotReason(waited)) });
+      }, 25);
+      this.moveWaiters.add(waiter);
+    });
+    try {
+      return this.applyIntent(requested);
+    } catch (e) {
+      if (done.outcome.kind === 'still-dropping' && e instanceof Error && /unreachable|No floor near/.test(e.message))
+        throw new Error(
+          `${e.message}: checked while you were still skydiving, waited ${(done.outcome.waited / 1000).toFixed(1)} s without landing; retry after landing or give y`,
+        );
+      throw e;
+    }
+  }
+  /** A living snapshot, landed unless the caller picked the floor with `y`. */
+  private moveToReady(floorGiven: boolean): boolean {
+    if (this.state.phase !== 'playing') return false;
+    const self = this.state.view.self;
+    return !!self && self.health > 0 && (floorGiven || !self.dropping);
+  }
+  private cancelMoveWaiters(reason: string): void {
+    for (const waiter of [...this.moveWaiters]) waiter.finish({ kind: 'error', error: new Error(reason) });
+  }
+  private noLivingSnapshotReason(waitedMs: number): string {
+    const seconds = `Waited ${(waitedMs / 1000).toFixed(1)} s for a living player snapshot: `;
+    const { view } = this.requirePlaying();
+    if (view.match.phase === 'podium') return `${seconds}the match is on the podium, so nobody is in the world until the next match starts; retry then`;
+    if (view.elimination && view.elimination.kind !== 'playing')
+      return `${seconds}the elimination round is ${view.elimination.kind}, so nobody is in the world until the next round starts; retry then`;
+    if (!this.snapSeen) return `${seconds}no snapshot received yet since joining or the last map change`;
+    return `${seconds}you are dead and waiting to respawn; retry after you respawn`;
+  }
   setIntent(requested: Intent): object {
+    this.cancelMoveWaiters('Superseded by a later intent');
+    return this.applyIntent(requested);
+  }
+  private applyIntent(requested: Intent): object {
     const { view, nav, world, pilot } = this.requirePlaying();
     let intent = requested;
     let distance: number | undefined;
@@ -488,6 +574,7 @@ export class GameSession {
     const angles = 'yawDeg' in at
       ? { yaw: (at.yawDeg * Math.PI) / 180, pitch: (Math.max(-AIM_PITCH_LIMIT_DEG, Math.min(AIM_PITCH_LIMIT_DEG, at.pitchDeg)) * Math.PI) / 180 }
       : anglesToward(eye, at);
+    this.cancelMoveWaiters('Superseded by aim');
     pilot.setIntent({ kind: 'idle' }, self.y);
     this.intent = { kind: 'idle' };
     this.actions.aim = angles;
@@ -713,6 +800,7 @@ export class GameSession {
       return;
     }
     this.using?.finish('interrupted', reason);
+    this.cancelMoveWaiters(reason);
     this.buying?.finish({ bought: false, why: 'no-answer' });
     const previous = this.state;
     if (previous.phase === 'playing') this.log('leave', reason);

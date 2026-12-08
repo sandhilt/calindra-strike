@@ -5,7 +5,7 @@ import { createTools } from '../mcp/tools.ts';
 import type { Log } from '../mcp/log.ts';
 import { toolDefinitions } from '../mcp/tools.ts';
 import { BUY_AGENT_WEAPONS } from '../mcp/view.ts';
-import { LOOT_USE_WINDOW_MS, MAX_ARMOR, ZPC_ARMOR_PRICE, effectiveBalance, quoteFactor, PRIMARY_CHOICES, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, applyCmd, giveWeapon, NO_JAMS, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
+import { LOOT_USE_WINDOW_MS, getMaps, MAX_ARMOR, ZPC_ARMOR_PRICE, effectiveBalance, quoteFactor, PRIMARY_CHOICES, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, applyCmd, giveWeapon, NO_JAMS, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
 class Socket implements SocketLike {
   readyState = 1;
   sent: string[] = [];
@@ -2046,41 +2046,76 @@ test('move_to still skydiving after the timeout says the check ran in the skydiv
   session.close();
 });
 
-test('move_to names solid geometry and the floors that have ground at a landmark instead of blaming the grid', async () => {
-  const { session, socket } = await joinedSession();
-  livingSnap(socket, { x: 900, y: 0, z: 300, onGround: true });
-  // Bigorna: the centre of the anvil is its core at ground level; only its top is ground within 72 units of the centre
-  assert.throws(
-    () => session.setIntent({ kind: 'moveTo', x: 0, z: 0 }),
-    /^Error: Target intersects solid map geometry at y=0 .*Floors with ground near that x,z: y=208 \(not reachable on foot from here\)/,
+/** A session standing at `at` on map index `map`, as the MCP pilot of a player who just landed. */
+async function playOnMap(map: number, at: { x: number; y: number; z: number }, extra: Partial<ReturnType<typeof createPlayerState>> = {}) {
+  const harness = setup();
+  const joined = harness.session.join(args);
+  harness.socket.emit('open', {});
+  harness.socket.message({ ...welcome, match: { ...welcome.match, map } });
+  await joined;
+  livingSnap(harness.socket, { ...at, onGround: true, dropping: false, ...extra });
+  return harness;
+}
+const refusal = (session: GameSession, goal: { x: number; z: number; y?: number }): string => {
+  try {
+    session.setIntent({ kind: 'moveTo', ...goal });
+  } catch (e) {
+    return (e as Error).message;
+  }
+  return '';
+};
+/** The floors a refusal lists, read from inside its brackets so the "at y=N" before them is not taken for a floor. */
+const listedFloors = (message: string): { y: number; walkable: boolean }[] => {
+  const after = message.split('Floors with ground near that x,z: ')[1] ?? '';
+  const list = after.startsWith('[') ? after.slice(0, after.indexOf(']')) : after;
+  return [...list.matchAll(/y=(-?\d+)\W+(walkable|not reachable)/g)].map((m) => ({ y: Number(m[1]), walkable: m[2] === 'walkable' }));
+};
+const floorLine = (floors: { y: number; walkable: boolean }[]) => floors.map((f) => `${f.y}:${f.walkable}`).join(',');
+
+test('move_to refused at a landmark says why and lists the floors it can be asked for', async () => {
+  const forja = await playOnMap(0, { x: 900, y: 0, z: 300 });
+  // Bigorna centre: the core is solid; its top is ground but is not reachable on foot
+  const core = refusal(forja.session, { x: 0, z: 0 });
+  assert.match(core, /^Target intersects solid map geometry at y=0 \(/);
+  assert.equal(floorLine(listedFloors(core)), '208:false');
+  // the platform around it is the y=96 floor: the airdrop spot is refused at ground level, accepted with y 96
+  const airdrop = refusal(forja.session, { x: 0, z: -160, y: 0 });
+  assert.match(airdrop, /^Target intersects solid map geometry at y=0 \(/);
+  assert.equal(floorLine(listedFloors(airdrop)), '96:true');
+  const accepted = forja.session.setIntent({ kind: 'moveTo', x: 0, z: -160, y: 96 }) as { intent: { y: number } };
+  assert.ok(Math.abs(accepted.intent.y - 96) <= 16);
+  // Poleiro: a perch only a glider lands on. From the ground the point is inside the pillar; asked at its own floor the grid has no route
+  const perch = refusal(forja.session, { x: 288, z: -1312 });
+  assert.match(perch, /^Target intersects solid map geometry at y=0 \(/);
+  assert.equal(floorLine(listedFloors(perch)), '232:false');
+  assert.equal(
+    refusal(forja.session, { x: 288, z: -1312, y: 232 }),
+    'Target unreachable on navigation grid. Floors with ground near that x,z: [y=232 not reachable on foot from here]',
   );
-  // ...and the platform around it is the y=96 floor, walkable from the ground
-  assert.throws(
-    () => session.setIntent({ kind: 'moveTo', x: 0, z: -160, y: 0 }),
-    /Target intersects solid map geometry at y=0 .*y=96 \(walkable from here\)/,
-  );
-  // Poleiro: a perch only a glider lands on
-  assert.throws(() => session.setIntent({ kind: 'moveTo', x: 288, z: -1312 }), /Target (unreachable|intersects)/);
-  assert.throws(() => session.setIntent({ kind: 'moveTo', x: 288, z: -1312, y: 232 }), /y=232 \(not reachable on foot from here\)/);
-  // out of the map: no ground at all, so the grid really is the reason
-  assert.throws(
-    () => session.setIntent({ kind: 'moveTo', x: 1900, z: 0, y: 0 }),
-    /^Error: Target unreachable on navigation grid \(outside the map or in lava\)$/,
-  );
+  // a Contêiner roof is a floor of its own
+  const accepted104 = forja.session.setIntent({ kind: 'moveTo', x: 1040, z: -512, y: 104 }) as { intent: { y: number } };
+  assert.ok(Math.abs(accepted104.intent.y - 104) <= 16);
+  // out of the map there is no ground at all, so the grid really is the reason
+  assert.equal(refusal(forja.session, { x: 1900, z: 0, y: 0 }), 'Target unreachable on navigation grid (outside the map or in lava)');
+  forja.session.close();
+});
+
+test('a landmark in the middle of an escalator is refused as solid, with the tread floor listed at any height', async () => {
+  const { session } = await playOnMap(2, { x: 0, y: 0, z: -450 });
+  for (const y of [undefined, 80]) {
+    const message = refusal(session, { x: -528, z: -520, ...(y === undefined ? {} : { y }) });
+    assert.match(message, /^Target intersects solid map geometry at y=\d+ \(/, message);
+    assert.equal(floorLine(listedFloors(message)), '112:true', message);
+  }
   session.close();
 });
 
-test('move_to still accepts a landmark on its own floor, and names the escalator body on Shopping', async () => {
-  const forja = await joinedSession();
-  livingSnap(forja.socket, { x: 900, y: 0, z: 300, onGround: true });
-  const accepted = JSON.parse(JSON.stringify(forja.session.setIntent({ kind: 'moveTo', x: 1040, z: -512, y: 104 }))) as { intent: { y: number } };
-  assert.ok(Math.abs(accepted.intent.y - 104) <= 16);
-  forja.session.close();
-  const { session } = await playOnShopping({ x: 0, y: 0, z: -450 }, 100);
-  assert.throws(
-    () => session.setIntent({ kind: 'moveTo', x: -528, z: -520 }),
-    /^Error: Target intersects solid map geometry at y=0 .*Floors with ground near that x,z: .*y=112 /,
-  );
+test('a planted bug refuses move_to onto its desk and names the cause', async () => {
+  const { session, snap, self } = await defusion();
+  Object.assign(self, { x: 300, y: 0, z: 0, onGround: true, dropping: false });
+  snap([4, 2, 110, 0, 0, 10200, 5200, 1, 0, 0, 1, 0, 1]);
+  const message = refusal(session, { x: 110, z: 0 });
+  assert.match(message, /^Target intersects solid map geometry at y=0 \(a wall, a stair or escalator body, or a planted bug's desk\)/);
   session.close();
 });
 
@@ -2088,31 +2123,40 @@ test('move_to without y while skydiving is not called solid because of the clip 
   const { session, socket } = await onEscritorio();
   livingSnap(socket, escritorioSpawn);
   // beyond the walls the grid has no ground, and at skydive height the point is inside the roof's clip column
-  assert.throws(() => session.setIntent({ kind: 'moveTo', x: -1500, z: -1300 }), /^Error: Target unreachable on navigation grid$/);
+  assert.equal(refusal(session, { x: -1500, z: -1300 }), 'Target unreachable on navigation grid');
   session.close();
 });
 
-test('move_to onto a planted bug is refused as solid and names the floor, with the desk as one cause', async () => {
-  const { session, snap, self } = await defusion();
-  Object.assign(self, { x: 300, y: 0, z: 0, onGround: true, dropping: false });
-  snap([4, 2, 110, 0, 0, 10200, 5200, 1, 0, 0, 1, 0, 1]);
-  assert.throws(
-    () => session.setIntent({ kind: 'moveTo', x: 110, z: 0 }),
-    /^Error: Target intersects solid map geometry( at y=0 \(a wall, a stair or escalator body, or a planted bug's desk\))?\./,
-  );
-  session.close();
-});
-
-test('the floor list keeps the named floors when stairs and ramps add more heights near the point', async () => {
-  const { session } = await playOnShopping({ x: 0, y: 0, z: -450 }, 100);
-  // a store corner where eight heights are standable (treads, ledges and two floors): only six are listed, the named floors among them
-  assert.throws(() => session.setIntent({ kind: 'moveTo', x: -944, z: 1304, y: 0 }), (e: Error) => {
-    const listed = [...e.message.matchAll(/y=(\d+) \(/g)].map((m) => Number(m[1]));
-    assert.match(e.message, /^Target (intersects solid map geometry|unreachable on navigation grid)/);
-    assert.ok(listed.length > 0 && listed.length <= 6, e.message);
-    assert.ok(listed.includes(192) && listed.includes(384), e.message);
-    assert.deepEqual(listed, listed.toSorted((a, b) => a - b));
-    return true;
-  });
-  session.close();
+test('every floor a refusal labels walkable is accepted when move_to is asked for it, on every map and from every start', async () => {
+  const samples = { refused: 0, listed: 0, walkable: 0, namedWalkable: 0 };
+  for (const [index, map] of getMaps().entries()) {
+    const flag = map.flagBases[0];
+    // the ground, the opposite corner of it, and where the map authors an upper walking surface (the Mirante), so the walkable labels are checked from more than one place
+    const starts = [{ x: flag.x, y: 0, z: flag.z }, { x: -flag.x, y: 0, z: -flag.z }, ...(map.defuseBases ? [map.defuseBases[0]] : [])];
+    const named = map.floors.map((f) => f.y);
+    for (const start of starts) {
+      const { session } = await playOnMap(index, start);
+      for (let x = -1500 + (index % 3) * 17; x <= 1500; x += 112) {
+        for (let z = -1500 + (index % 2) * 29; z <= 1500; z += 112) {
+          const message = refusal(session, { x, z });
+          if (!message) continue;
+          samples.refused++;
+          const floors = listedFloors(message);
+          samples.listed += floors.length;
+          for (const floor of floors.filter((f) => f.walkable)) {
+            samples.walkable++;
+            const retry = refusal(session, { x, z, y: floor.y });
+            assert.equal(retry, '', `${map.id} from ${start.x},${start.y},${start.z} to ${x},${z}: listed y=${floor.y} walkable but the retry says: ${retry}`);
+          }
+          // a named floor that move_to accepts here is never the one the cap dropped
+          for (const y of named) {
+            if (floors.some((f) => f.walkable && Math.abs(f.y - y) <= 48)) { samples.namedWalkable++; continue; }
+            assert.notEqual(refusal(session, { x, z, y }), '', `${map.id} ${x},${z}: move_to accepts named floor y=${y} but the refusal does not list it (${message})`);
+          }
+        }
+      }
+      session.close();
+    }
+  }
+  assert.ok(samples.refused > 400 && samples.walkable > 100 && samples.namedWalkable > 20, JSON.stringify(samples));
 });

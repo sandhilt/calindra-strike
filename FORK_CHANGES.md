@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-08
+
+- MCP `move_to` says why it refuses a target. A point inside a wall, stair, escalator body or a planted bug's desk fails with "Target intersects solid map geometry at y=..." (it used to read "Target unreachable on navigation grid" whenever no standable node was within 72 units at the chosen floor), and both errors list the floors that have ground near that x,z and whether each can be walked to (`NavGrid.floorsAt` in `server/src/nav.ts`, `tools/mcp/session.ts`). Landmarks carry only x,z, so this is how an agent learns the `y` to give: the Bigorna centre is its core (use `y` 96 around it), the centre landmarks (Bigorna, Copa, Chafariz) are solid objects, the Poleiro perches are skydive-only, the Contêiner roofs need `y` 104 and the Shopping escalator landmark is mid-body. Accepted targets and the nav grid are unchanged. Documented in the README, `skills/calindra-strike-navigation` and `.claude/skills/play-calindra-strike`.
+
 ### 2026-12-07
 - The verify skill's `up.sh` finds vite hoisted at the root `node_modules` (npm workspaces) or in `client/node_modules`, still started directly so the recorded pid is vite, and fails at once with "run npm ci" (stopping the server) when it is missing, instead of waiting 30 s.
 - MCP: an active `hunt` now survives a map change (it used to fall back to `idle` and stand until `hunt` was called again), while `move_to` and `attack` still end there. `move_to` waits up to 8 s for a living player snapshot, and for the landing when no `y` is given, instead of failing at once: a goal checked during the spawn skydive could read as `Target unreachable on navigation grid` because the goal floor was the player's height in the air. The timeout error says why (no snapshot yet, dead and waiting to respawn, podium, elimination round not playing, still skydiving).

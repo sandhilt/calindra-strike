@@ -30,7 +30,18 @@ Anything above 40 units up, or farther than 300 down, is not an edge (except a l
 
 ## Choosing destinations
 
-- `move_to` is checked before it starts. The point must be within 72 units of a standable node, must not sit inside solid geometry, and must be connected to you by a path. Otherwise the call fails with an error that says which. Give a point on a surface a player can stand on. Right after a join or a map change, while dead, or while you are still skydiving (without `y`), `move_to` waits up to 8 s for a landed living snapshot before checking, and if none comes it fails with `Waited 8.0 s for a living player snapshot: ...` followed by the reason (no snapshot received yet, you are dead and waiting to respawn, the match is on the podium, or the elimination round is waiting or paused); a later `hunt`, `stop`, `aim` or `move_to` cancels the waiting call.
+- `move_to` is checked before it starts. The point must be within 72 units of a standable node, must not sit inside solid geometry, and must be connected to you by a path. Otherwise the call fails with an error that says which. Give a point on a surface a player can stand on. A point inside solid geometry fails with "Target intersects solid map geometry at y=..." and lists the floors that have ground near that x,z, each marked walkable from here or not reachable on foot from here; "Target unreachable on navigation grid" means no standable ground there or no path to it (it also lists other floors, or says "outside the map or in lava" when there are none). Landmarks in `get_state` `scene` carry only x,z, so the floor defaults to yours: retry with a `y` from the list, or move about 45 units off. Landmark notes:
+
+  | Landmark | What to give `move_to` |
+  | --- | --- |
+  | Forja / Vulcão Bigorna centre | It is the anvil's core. Use `y` 96 around it (for example `0,-160,y96`, where airdrops lie); only the core's top, `y` 208, is ground at the centre and is not reachable on foot |
+  | Centre `(0,0)`: Bigorna (Forja, Vulcão), Copa (Escritório), Chafariz (Shopping, Natal) | A solid object stands on the centre (core, kitchen island, fountain), so `move_to 0,0` is refused with or without `y`. Aim 100 to 150 units off it (on the Bigorna platform use `y` 96) |
+  | Poleiro (four) | Skydive-only perches (`y` 232); not reachable on foot |
+  | Contêiner roofs | Give `y` 104 |
+  | Shopping escalator | The landmark is mid-body (`y` 96 to 112); the foot is at z -352 |
+  | Planted bug | A 50 x 50 x 30 desk plus the hull radius around it |
+
+  Right after a join or a map change, while dead, or while you are still skydiving (without `y`), `move_to` waits up to 8 s for a landed living snapshot before checking, and if none comes it fails with `Waited 8.0 s for a living player snapshot: ...` followed by the reason (no snapshot received yet, you are dead and waiting to respawn, the match is on the podium, or the elimination round is waiting or paused); a later `hunt`, `stop`, `aim` or `move_to` cancels the waiting call.
 - A goal with no connected path returns no route. Pick another point. Do not retry the same one.
 - Re-issue `move_to` only when the goal changes. The intent persists between your calls and the pilot keeps following it. Server bots re-plan every 1.5 seconds and after every fight.
 - Higher ground is reachable by jump edges and then usable as cover. Dropping off a roof is allowed and fast but loses height you may not get back.

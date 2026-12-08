@@ -2045,3 +2045,74 @@ test('move_to still skydiving after the timeout says the check ran in the skydiv
   await rejected;
   session.close();
 });
+
+test('move_to names solid geometry and the floors that have ground at a landmark instead of blaming the grid', async () => {
+  const { session, socket } = await joinedSession();
+  livingSnap(socket, { x: 900, y: 0, z: 300, onGround: true });
+  // Bigorna: the centre of the anvil is its core at ground level; only its top is ground within 72 units of the centre
+  assert.throws(
+    () => session.setIntent({ kind: 'moveTo', x: 0, z: 0 }),
+    /^Error: Target intersects solid map geometry at y=0 .*Floors with ground near that x,z: y=208 \(not reachable on foot from here\)/,
+  );
+  // ...and the platform around it is the y=96 floor, walkable from the ground
+  assert.throws(
+    () => session.setIntent({ kind: 'moveTo', x: 0, z: -160, y: 0 }),
+    /Target intersects solid map geometry at y=0 .*y=96 \(walkable from here\)/,
+  );
+  // Poleiro: a perch only a glider lands on
+  assert.throws(() => session.setIntent({ kind: 'moveTo', x: 288, z: -1312 }), /Target (unreachable|intersects)/);
+  assert.throws(() => session.setIntent({ kind: 'moveTo', x: 288, z: -1312, y: 232 }), /y=232 \(not reachable on foot from here\)/);
+  // out of the map: no ground at all, so the grid really is the reason
+  assert.throws(
+    () => session.setIntent({ kind: 'moveTo', x: 1900, z: 0, y: 0 }),
+    /^Error: Target unreachable on navigation grid \(outside the map or in lava\)$/,
+  );
+  session.close();
+});
+
+test('move_to still accepts a landmark on its own floor, and names the escalator body on Shopping', async () => {
+  const forja = await joinedSession();
+  livingSnap(forja.socket, { x: 900, y: 0, z: 300, onGround: true });
+  const accepted = JSON.parse(JSON.stringify(forja.session.setIntent({ kind: 'moveTo', x: 1040, z: -512, y: 104 }))) as { intent: { y: number } };
+  assert.ok(Math.abs(accepted.intent.y - 104) <= 16);
+  forja.session.close();
+  const { session } = await playOnShopping({ x: 0, y: 0, z: -450 }, 100);
+  assert.throws(
+    () => session.setIntent({ kind: 'moveTo', x: -528, z: -520 }),
+    /^Error: Target intersects solid map geometry at y=0 .*Floors with ground near that x,z: .*y=112 /,
+  );
+  session.close();
+});
+
+test('move_to without y while skydiving is not called solid because of the clip column over the roof', async () => {
+  const { session, socket } = await onEscritorio();
+  livingSnap(socket, escritorioSpawn);
+  // beyond the walls the grid has no ground, and at skydive height the point is inside the roof's clip column
+  assert.throws(() => session.setIntent({ kind: 'moveTo', x: -1500, z: -1300 }), /^Error: Target unreachable on navigation grid$/);
+  session.close();
+});
+
+test('move_to onto a planted bug is refused as solid and names the floor, with the desk as one cause', async () => {
+  const { session, snap, self } = await defusion();
+  Object.assign(self, { x: 300, y: 0, z: 0, onGround: true, dropping: false });
+  snap([4, 2, 110, 0, 0, 10200, 5200, 1, 0, 0, 1, 0, 1]);
+  assert.throws(
+    () => session.setIntent({ kind: 'moveTo', x: 110, z: 0 }),
+    /^Error: Target intersects solid map geometry( at y=0 \(a wall, a stair or escalator body, or a planted bug's desk\))?\./,
+  );
+  session.close();
+});
+
+test('the floor list keeps the named floors when stairs and ramps add more heights near the point', async () => {
+  const { session } = await playOnShopping({ x: 0, y: 0, z: -450 }, 100);
+  // a store corner where eight heights are standable (treads, ledges and two floors): only six are listed, the named floors among them
+  assert.throws(() => session.setIntent({ kind: 'moveTo', x: -944, z: 1304, y: 0 }), (e: Error) => {
+    const listed = [...e.message.matchAll(/y=(\d+) \(/g)].map((m) => Number(m[1]));
+    assert.match(e.message, /^Target (intersects solid map geometry|unreachable on navigation grid)/);
+    assert.ok(listed.length > 0 && listed.length <= 6, e.message);
+    assert.ok(listed.includes(192) && listed.includes(384), e.message);
+    assert.deepEqual(listed, listed.toSorted((a, b) => a - b));
+    return true;
+  });
+  session.close();
+});

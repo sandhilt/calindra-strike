@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-07
 - The verify skill's `up.sh` finds vite hoisted at the root `node_modules` (npm workspaces) or in `client/node_modules`, still started directly so the recorded pid is vite, and fails at once with "run npm ci" (stopping the server) when it is missing, instead of waiting 30 s.
+- MCP: an active `hunt` now survives a map change (it used to fall back to `idle` and stand until `hunt` was called again), while `move_to` and `attack` still end there. `move_to` waits up to 8 s for a living player snapshot, and for the landing when no `y` is given, instead of failing at once: a goal checked during the spawn skydive could read as `Target unreachable on navigation grid` because the goal floor was the player's height in the air. The timeout error says why (no snapshot yet, dead and waiting to respawn, podium, elimination round not playing, still skydiving).
 
 ### 2026-12-04
 - The Shopping display car's windshield no longer flickers: its upper pane sat inside the cabin with a face in the same plane as the cabin's, so the two fought for the pixel. The pane now stands in front of the cabin, and `shared/test/shopping-car-glass.test.ts` fails a car pane that shares a face plane with another finish.

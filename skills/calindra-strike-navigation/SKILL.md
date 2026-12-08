@@ -30,7 +30,7 @@ Anything above 40 units up, or farther than 300 down, is not an edge (except a l
 
 ## Choosing destinations
 
-- `move_to` is checked before it starts. The point must be within 72 units of a standable node, must not sit inside solid geometry, and must be connected to you by a path. Otherwise the call fails with an error that says which. Give a point on a surface a player can stand on.
+- `move_to` is checked before it starts. The point must be within 72 units of a standable node, must not sit inside solid geometry, and must be connected to you by a path. Otherwise the call fails with an error that says which. Give a point on a surface a player can stand on. Right after a join or a map change, while dead, or while you are still skydiving (without `y`), `move_to` waits up to 8 s for a landed living snapshot before checking, and if none comes it fails with `Waited 8.0 s for a living player snapshot: ...` followed by the reason (no snapshot received yet, you are dead and waiting to respawn, the match is on the podium, or the elimination round is waiting or paused); a later `hunt`, `stop`, `aim` or `move_to` cancels the waiting call.
 - A goal with no connected path returns no route. Pick another point. Do not retry the same one.
 - Re-issue `move_to` only when the goal changes. The intent persists between your calls and the pilot keeps following it. Server bots re-plan every 1.5 seconds and after every fight.
 - Higher ground is reachable by jump edges and then usable as cover. Dropping off a roof is allowed and fast but loses height you may not get back.

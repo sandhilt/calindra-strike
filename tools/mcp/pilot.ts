@@ -16,7 +16,7 @@ import { bombState, bombPlaces, flagStates, carrapetaState, lunchColleagues, typ
 
 export type Intent =
   | { kind: 'idle' }
-  | { kind: 'moveTo'; x: number; z: number; y?: number }
+  | { kind: 'moveTo'; x: number; z: number; y?: number; note?: string }
   | { kind: 'attack'; targetId: number; ended?: boolean }
   | { kind: 'hunt' };
 

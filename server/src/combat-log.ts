@@ -62,6 +62,9 @@ export interface VictimView {
   inCab: boolean;
 }
 
+/** Deaths with no killer: the world did it, so the kill line has `by: null` (and `dmg` 0, there is no damage event). */
+export const ENVIRONMENT_CAUSES = ['lava', 'bounds'] as const;
+
 export interface HitFacts {
   by: CombatWho;
   to: CombatWho;
@@ -80,6 +83,8 @@ interface Track {
   snapProtect: boolean | null;
   snapInCab: boolean | null;
 }
+
+export type KillFacts = Omit<HitFacts, 'by'> & { by: CombatWho | null; headshot: boolean; cause: string };
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
@@ -184,9 +189,9 @@ export class CombatLog {
     });
   }
 
-  kill(f: HitFacts & { headshot: boolean; cause: string }): void {
+  kill(f: KillFacts): void {
     this.write('kill', {
-      by: this.ident(f.by), to: this.ident(f.to), dmg: f.dmg, hp: f.hp, weapon: f.weapon,
+      by: f.by && this.ident(f.by), to: this.ident(f.to), dmg: f.dmg, hp: f.hp, weapon: f.weapon,
       headshot: f.headshot, cause: f.cause, ...this.victimFields(f.to, f.victim),
     });
   }

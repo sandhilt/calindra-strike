@@ -75,7 +75,7 @@ describe('dev bot aim follows BOT_SKILL', () => {
 });
 
 describe('dev bot and protected enemies', () => {
-  it('does not shoot an enemy under landing protection or in a lift cab, and shoots it when the flag clears', () => {
+  it('does not shoot an enemy flagged RF_PROTECT, and shoots it when the flag clears', () => {
     const driver = new BotDriver(holdBrain, 1, seeded(5));
     const state = createPlayerState();
     spawnState(state, SELF.x, SELF.y, SELF.z, Math.PI / 2, WEAPON.RIFLE);

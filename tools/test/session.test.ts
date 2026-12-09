@@ -5,7 +5,7 @@ import { createTools } from '../mcp/tools.ts';
 import type { Log } from '../mcp/log.ts';
 import { toolDefinitions } from '../mcp/tools.ts';
 import { BUY_AGENT_WEAPONS } from '../mcp/view.ts';
-import { LOOT_USE_WINDOW_MS, MAX_ARMOR, ZPC_ARMOR_PRICE, effectiveBalance, quoteFactor, PRIMARY_CHOICES, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, applyCmd, giveWeapon, NO_JAMS, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
+import { LOOT_USE_WINDOW_MS, MAX_ARMOR, ZPC_ARMOR_PRICE, effectiveBalance, quoteFactor, PRIMARY_CHOICES, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, applyCmd, giveWeapon, NO_JAMS, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, RF_PROTECT, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
 class Socket implements SocketLike {
   readyState = 1;
   sent: string[] = [];
@@ -202,6 +202,31 @@ test('state reports ended attacks and emits an intent event only once', async ()
   assert.equal(state.events.filter((e: { k: string }) => e.k === 'intent').length, 1);
   socket.message({ ...snap, ps: [] });
   assert.deepEqual(JSON.parse(JSON.stringify(session.getState())).events, []);
+  session.close();
+});
+
+test('an attack on a target nobody can hurt ends with an intent event once the brain gives up', async () => {
+  const { session, socket, advance } = setup(true);
+  const joined = session.join(args);
+  socket.message(welcome);
+  await joined;
+  const self = createPlayerState();
+  Object.assign(self, { x: -300, y: 0, z: 0, health: 100, dropping: false });
+  const snap = (time: number) => socket.message({
+    t: 'snap', time, me: packState(self), ps: [[2, 300, 0, 0, 0, 0, RF_ALIVE | RF_PROTECT, 2]], ad: [],
+  });
+  snap(200);
+  session.setIntent({ kind: 'attack', targetId: 2 });
+  advance(50);
+  snap(300);
+  assert.equal(JSON.parse(JSON.stringify(session.getState())).you.intent.ended, undefined, 'the grace has not run out');
+  for (let i = 0; i < 200; i++) advance(50);
+  snap(400);
+  const state = JSON.parse(JSON.stringify(session.getState()));
+  assert.deepEqual(state.you.intent, { kind: 'attack', targetId: 2, ended: true });
+  const events = state.events.filter((e: { k: string }) => e.k === 'intent');
+  assert.equal(events.length, 1);
+  assert.match(events[0].reason, /cannot be hurt/);
   session.close();
 });
 

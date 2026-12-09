@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { CombatLog, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
+import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava,
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootExpired, lootRow, lootRule, takeFromBag, type LootBag, type LootRule,
@@ -1098,30 +1098,38 @@ export class Game {
   leave(id: number): void {
     const p = this.players.get(id);
     if (!p) return;
-    this.dropObjective(p);
-    this.players.delete(id);
-    this.combat?.forget(id);
-    this.votes.delete(id);
-    if (!p.brain && this.phase !== 'warmup') {
-      this.ghosts.set(p.token, {
-        name: p.name,
-        team: p.team,
-        kills: p.kills,
-        points: p.points,
-        deaths: p.deaths,
-        headshots: p.headshots,
-        bestStreak: p.bestStreak,
-        wallet: p.wallet,
-        matchId: this.matchId,
-        expires: this.tick + GHOST_TICKS,
-      });
-      if (this.ghosts.size > 200) this.ghosts.delete(this.ghosts.keys().next().value as string);
-    }
-    this.emit({ k: 'leave', id });
+    this.removePlayer(p);
+    if (!p.brain && this.phase !== 'warmup') this.keepGhost(p);
     this.scoreDirty = true;
     this.fillBots();
     this.broadcastRoster();
     if (this.players.size === 0) this.resetToWarmup();
+  }
+
+  /** The one way a player leaves the table (a human leaving or a bot culled): objective dropped, per-player state cleared, everyone told. */
+  private removePlayer(p: ServerPlayer): void {
+    this.dropObjective(p);
+    this.players.delete(p.id);
+    this.combat?.forget(p.id);
+    this.votes.delete(p.id);
+    this.emit({ k: 'leave', id: p.id });
+  }
+
+  /** A human who leaves mid-match can come back with their score through the token. */
+  private keepGhost(p: ServerPlayer): void {
+    this.ghosts.set(p.token, {
+      name: p.name,
+      team: p.team,
+      kills: p.kills,
+      points: p.points,
+      deaths: p.deaths,
+      headshots: p.headshots,
+      bestStreak: p.bestStreak,
+      wallet: p.wallet,
+      matchId: this.matchId,
+      expires: this.tick + GHOST_TICKS,
+    });
+    if (this.ghosts.size > 200) this.ghosts.delete(this.ghosts.keys().next().value as string);
   }
 
   // ------------------------------------------------------------ bots
@@ -1142,10 +1150,7 @@ export class Game {
       const bigger = this.teamSize(0) >= this.teamSize(1) ? 0 : 1;
       const pick =
         bots.find((b) => !b.alive && (!teams || b.team === bigger)) ?? bots.find((b) => !teams || b.team === bigger) ?? bots[0];
-      this.dropObjective(pick);
-      this.players.delete(pick.id);
-      this.votes.delete(pick.id);
-      this.emit({ k: 'leave', id: pick.id });
+      this.removePlayer(pick);
       bots = this.botList();
       changed = true;
     }
@@ -1874,7 +1879,10 @@ export class Game {
   }
 
   private kill(victim: ServerPlayer, killer: ServerPlayer, weapon: WeaponId, head: boolean, cause: LoggedCause = 'shot', dmg = 0): void {
-    if (this.combat) this.combat.kill({ ...this.hitFacts(killer, victim, dmg, weapon), hp: 0, headshot: head, cause });
+    if (this.combat) {
+      const by = (ENVIRONMENT_CAUSES as readonly string[]).includes(cause) ? null : this.combatWho(killer);
+      this.combat.kill({ ...this.hitFacts(killer, victim, dmg, weapon), by, hp: 0, headshot: head, cause });
+    }
     if (this.carrapeta.kind === 'held') {
       this.addCarrapetaPoints(killer, carrapetaKillPoints(this.frenzy, this.carrapeta.holder, killer.id, victim.id));
     }

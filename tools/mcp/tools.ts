@@ -87,7 +87,7 @@ export const toolDefinitions: Definition[] = [
   },
   {
     name: 'attack',
-    description: 'Attack a currently perceived enemy. Losing perception ends the intent; use lastSeen and move_to to search.',
+    description: 'Attack a currently perceived enemy. Losing perception ends the intent; use lastSeen and move_to to search. A target nobody can hurt (spawn protection, lift cab) is not shot; the intent ends after 2.5 s of that (ended: true) so you can pick another.',
     properties: { target_id: { type: 'integer', minimum: 0 } },
     required: ['target_id'],
     run: (s, a) => s.setIntent({ kind: 'attack', targetId: number(a, 'target_id', 0, 2 ** 31, true) }),

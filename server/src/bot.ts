@@ -28,6 +28,7 @@ import {
   overLava,
   LUNCH_USE_RADIUS_UNITS,
   MAX_ARMOR,
+  SPAWN_PROTECT_TICKS,
   TICK_RATE,
   MAX_HEALTH,
   needsSupply,
@@ -187,22 +188,37 @@ export function pickLunchGoal(self: BotAgent, env: BotEnv): BombGoal | null {
 }
 
 /**
+ * Nearest candidate to `from` on the ground plane. One a bullet can hurt wins over any nearer one that cannot (landing
+ * protection, a lift cab), so a bot is not drawn to a rival it can only stand beside; when every candidate is untouchable
+ * the nearest of them stands in, as before.
+ */
+function nearestHittable(from: { x: number; z: number }, candidates: readonly BotAgent[], env: Pick<BotEnv, 'inCab'>): BotAgent | null {
+  let nearest: BotAgent | null = null;
+  let nearestD = Infinity;
+  let hittable: BotAgent | null = null;
+  let hittableD = Infinity;
+  for (const q of candidates) {
+    const d = Math.hypot(q.state.x - from.x, q.state.z - from.z);
+    if (d < nearestD) {
+      nearest = q;
+      nearestD = d;
+    }
+    if (d < hittableD && !isUntouchable(q.state, env.inCab?.(q.state) ?? false)) {
+      hittable = q;
+      hittableD = d;
+    }
+  }
+  return hittable ?? nearest;
+}
+
+/**
  * Elimination rounds (LMS, Gincana): the nearest living rival, the other team's nearest survivor in Gincana. A round
  * is decided by fights, so a bot hunts instead of roaming shops, airdrops or random nodes. Null outside a live round.
  */
 export function pickEliminationGoal(self: BotAgent, env: BotEnv): { x: number; y: number; z: number } | null {
   if (!env.roundLive || !isEliminationMode(env.mode)) return null;
-  let best: BotAgent | null = null;
-  let bestD = Infinity;
-  for (const q of env.players) {
-    if (q === self || !q.alive || q.state.dropping) continue;
-    if (isTeamMode(env.mode) && q.team === self.team) continue;
-    const d = Math.hypot(q.state.x - self.state.x, q.state.z - self.state.z);
-    if (d < bestD) {
-      best = q;
-      bestD = d;
-    }
-  }
+  const rivals = [...env.players].filter((q) => q !== self && q.alive && !q.state.dropping && !(isTeamMode(env.mode) && q.team === self.team));
+  const best = nearestHittable(self.state, rivals, env);
   if (!best) return null;
   return { x: best.state.x, y: best.state.y, z: best.state.z };
 }
@@ -308,6 +324,8 @@ const WAYPOINT_PASSED_MARGIN_UNITS = 4; // ignore jitter when judging that the b
 const ARRIVE_RADIUS_UNITS = 60;
 export const REACH_MAX_HEIGHT_UNITS = 20; // a step is 18, so a bot standing a crate's height below is not there yet
 const REPATH_GOAL_DISTANCE_UNITS = 48; // one nav cell: a goal that moved less still ends at the same node
+/** An `engage` on a target nobody can hurt ends after this long: the landing protection plus a second (a cab never gets that short). */
+const ENGAGE_UNTOUCHABLE_GRACE_TICKS = SPAWN_PROTECT_TICKS + TICK_RATE;
 const SCAN_EVERY = 6; // ticks between target scans (100 ms)
 /** Where a bot points at a player of this stance, units above the feet. */
 export const aimHeight = (stance: Stance, head: boolean): number => (head ? STANCES[stance].aimHead : STANCES[stance].aimBody);
@@ -516,6 +534,8 @@ export class BotBrain {
   private directive: BotDirective | null = null;
   private reached = false;
   private ended = false;
+  /** Tick since which the engage target has been untouchable without a break; null while it can be hurt. */
+  private engageUntouchableSince: number | null = null;
   get arrived(): boolean { return this.reached; }
   /** Standing in a shop or room on purpose, looking around. */
   get browsing(): boolean { return this.browseUntil > 0; }
@@ -536,8 +556,13 @@ export class BotBrain {
     return spotted;
   }
   get directiveEnded(): boolean { return this.ended; }
+  private endDirective(): void {
+    this.setDirective(null);
+    this.ended = true;
+  }
   setDirective(directive: BotDirective | null): void {
     this.directive = directive;
+    this.engageUntouchableSince = null;
     this.reached = false;
     this.ended = false;
     this.targetId = -1;
@@ -608,6 +633,7 @@ export class BotBrain {
     this.previousHealth = null;
     this.closeHitTick = -Infinity;
     this.hammerRush = null;
+    this.engageUntouchableSince = null;
     this.aimInit = false;
     this.targetId = -1;
     this.path = [];
@@ -661,18 +687,11 @@ export class BotBrain {
   }
 
   private nearestEnemy(self: BotAgent, env: BotEnv): BotAgent | null {
-    let best: BotAgent | null = null;
-    let bestD = Infinity;
-    for (const q of env.players) {
-      if (!this.isEnemy(self, q, env) || q.state.dropping) continue;
-      if (env.carrapeta?.kind === 'held' && q.id === env.carrapeta.holder) return q;
-      const d = Math.hypot(q.state.x - self.state.x, q.state.z - self.state.z);
-      if (d < bestD) {
-        bestD = d;
-        best = q;
-      }
-    }
-    return best;
+    const enemies = [...env.players].filter((q) => this.isEnemy(self, q, env) && !q.state.dropping);
+    const held = env.carrapeta?.kind === 'held' ? env.carrapeta : null;
+    const holder = held ? enemies.find((q) => q.id === held.holder) : undefined;
+    if (holder && this.targetable(self, holder, env)) return holder;
+    return nearestHittable(self.state, enemies, env);
   }
 
   private pickGoal(self: BotAgent, env: BotEnv): void {
@@ -793,9 +812,12 @@ export class BotBrain {
     if (this.directive?.kind === 'engage') {
       const id = this.directive.targetId;
       const target = [...env.players].find(p => p.id === id);
-      if (!target || !this.isEnemy(self, target, env) || target.state.dropping) {
-        this.setDirective(null);
-        this.ended = true;
+      if (!target || !this.isEnemy(self, target, env) || target.state.dropping) this.endDirective();
+      else if (this.targetable(self, target, env)) this.engageUntouchableSince = null;
+      else {
+        // Landing protection is short, a lift cab is not: wait it out, then give the agent its answer.
+        this.engageUntouchableSince ??= env.tick;
+        if (env.tick - this.engageUntouchableSince >= ENGAGE_UNTOUCHABLE_GRACE_TICKS) this.endDirective();
       }
     }
     this.reached = this.directive?.kind === 'goto' && atPoint(s, this.directive);

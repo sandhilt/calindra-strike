@@ -1,21 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CollisionWorld, getMap, createPlayerState, spawnState, applyCmd, WEAPON, BTN, NO_JAMS, SPAWN_PROTECT_TICKS,
+  CollisionWorld, getMap, createPlayerState, spawnState, applyCmd, anglesToward, wrapAngle, WEAPON, BTN, NO_JAMS, SPAWN_PROTECT_TICKS, TICK_RATE,
 } from '@calindra-strike/shared';
-import { BotBrain, type BotAgent, type BotEnv } from '../src/bot.ts';
+import { BotBrain, pickEliminationGoal, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
+import { seededRandom } from './helpers.ts';
 
 /** The bot at (500, -600) facing -z, one enemy 200 units ahead in clear sight; nobody hurts anybody here, only shots are read. */
 function fixture() {
   const map = getMap(0);
   const world = new CollisionWorld(map);
   const nav = new NavGrid(world, map);
-  let seed = 12345;
-  const random = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 2 ** 32;
-  };
+  const random = seededRandom(12345);
   const make = (id: number, team: number, x: number, z: number): BotAgent => {
     const state = createPlayerState();
     spawnState(state, x, 0, z, 0, WEAPON.RIFLE);
@@ -111,4 +108,85 @@ test('engage stays alive while the target is protected, walks on without shootin
   const after = run(f, 120);
   assert.ok(after.length > 0);
   assert.ok(after[0] - end >= 9);
+});
+
+const GRACE_TICKS = SPAWN_PROTECT_TICKS + TICK_RATE;
+
+/** A third player, `dx` east and `dz` south of the bot, as a rival of the bot's (team 1). */
+function addRival(f: Fixture, id: number, dx: number, dz: number): BotAgent {
+  const rival = { id, team: 1, alive: true, state: createPlayerState() };
+  spawnState(rival.state, f.self.state.x + dx, 0, f.self.state.z + dz, 0, WEAPON.RIFLE);
+  Object.assign(rival.state, { dropping: false, onGround: true, protect: 0 });
+  f.env.players = [...f.env.players, rival];
+  return rival;
+}
+
+/** The yaw a gliding bot settles on, which points at the player its goal picked (no objective in tdm). */
+function glideYaw(f: Fixture): number {
+  f.self.state.dropping = true;
+  let yaw = 0;
+  for (f.env.tick++; f.env.tick <= 60; f.env.tick++) yaw = f.brain.think(f.self, f.env).yaw;
+  return yaw;
+}
+
+const yawTo = (from: BotAgent, to: BotAgent): number => anglesToward(from.state, to.state).yaw;
+
+test('the glide goal prefers an enemy a bullet can hurt over a nearer one in a lift cab', () => {
+  const f = fixture(); // f.enemy: 200 units north, in a cab
+  const far = addRival(f, 3, 1200, 0);
+  f.env.inCab = (s) => s === f.enemy.state;
+  assert.ok(Math.abs(wrapAngle(glideYaw(f) - yawTo(f.self, far))) < 0.1, 'glides to the far enemy');
+});
+
+test('with every enemy untouchable the nearest one is still the goal, as before', () => {
+  const f = fixture();
+  addRival(f, 3, 1200, 0);
+  f.env.inCab = () => true;
+  assert.ok(Math.abs(wrapAngle(glideYaw(f) - yawTo(f.self, f.enemy))) < 0.1, 'glides to the nearest enemy');
+});
+
+test('an elimination round hunts the nearest rival a bullet can hurt, not a nearer one in a cab', () => {
+  const f = fixture();
+  const far = addRival(f, 3, 1200, 0);
+  Object.assign(f.env, { mode: 'lms', roundLive: true, inCab: (s: BotAgent['state']) => s === f.enemy.state });
+  assert.partialDeepStrictEqual(pickEliminationGoal(f.self, f.env), { x: far.state.x, z: far.state.z });
+  f.env.inCab = (s) => s === f.enemy.state || s === far.state;
+  assert.partialDeepStrictEqual(pickEliminationGoal(f.self, f.env), { x: f.enemy.state.x, z: f.enemy.state.z });
+});
+
+/** Ticks the brain one by one while `untouchable(tick)` says the enemy is in a cab; returns the first tick the directive ended, or null. */
+function engageUntil(f: Fixture, from: number, to: number, untouchable: (tick: number) => boolean): number | null {
+  for (let tick = from; tick <= to; tick++) {
+    f.env.tick = tick;
+    f.env.inCab = untouchable(tick) ? (s) => s === f.enemy.state : undefined;
+    f.brain.think(f.self, f.env);
+    if (f.brain.directiveEnded) return tick;
+  }
+  return null;
+}
+
+test('engage on a target in a lift cab ends after the grace and not a tick before', () => {
+  const f = fixture();
+  f.brain.setDirective({ kind: 'engage', targetId: f.enemy.id });
+  const ended = engageUntil(f, 1, GRACE_TICKS * 2, () => true);
+  assert.equal(ended, 1 + GRACE_TICKS);
+});
+
+test('the engage grace counts unbroken time: one hittable tick starts it over', () => {
+  const f = fixture();
+  f.brain.setDirective({ kind: 'engage', targetId: f.enemy.id });
+  const G = GRACE_TICKS;
+  assert.equal(engageUntil(f, 1, G - 1, () => true), null); // one tick short of the grace
+  assert.equal(engageUntil(f, G, G, () => false), null); // hittable for a tick
+  assert.equal(engageUntil(f, G + 1, 2 * G, () => true), null); // a cumulative counter would have ended by now
+  assert.equal(engageUntil(f, 2 * G + 1, 3 * G, () => true), 2 * G + 1);
+});
+
+test('a respawn (reset) starts the engage grace over', () => {
+  const f = fixture();
+  f.brain.setDirective({ kind: 'engage', targetId: f.enemy.id });
+  assert.equal(engageUntil(f, 1, GRACE_TICKS - 1, () => true), null);
+  f.brain.reset();
+  // without the reset the old count would end the directive on the first tick after it
+  assert.equal(engageUntil(f, GRACE_TICKS, GRACE_TICKS + 5, () => true), null);
 });

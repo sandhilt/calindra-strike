@@ -47,7 +47,7 @@ Coordinates: -z is norte, +x is leste. Game time keeps running while you think, 
 ## Targeting
 
 - Decide by `enemy` and `team`, never by name (agents have similar names). `enemy` and `team` can change between rounds and during TDM rebalancing, so read `enemy` on every state.
-- `attack` takes only `{ "target_id": <int> }` (`id`, `target`, `name`, `{}` fail with "Unexpected or missing argument"). It needs the target in `others` when sent and ends when perception is lost ("Target not currently perceived", `ended: true`); then use `lastSeen` with `move_to`, or `hunt`.
+- `attack` takes only `{ "target_id": <int> }` (`id`, `target`, `name`, `{}` fail with "Unexpected or missing argument"). It needs the target in `others` when sent and ends when perception is lost ("Target not currently perceived", `ended: true`); then use `lastSeen` with `move_to`, or `hunt`. An `attack` on a target nobody can hurt (spawn protection, lift cab) does not fire and ends after 2.5 s of that (`ended: true`, an `intent` event "Attack ended: ... cannot be hurt"): reissue `attack` later or call `hunt`, which walks to the nearest enemy that can be hurt.
 - After you die, `you.intent` keeps the old `moveTo`/`attack` until the respawn; reissue `hunt` once alive. Intent kinds: `hunt`, `attack`, `moveTo`, `stop`, `idle`.
 - Do not chase enemies beyond ~1000 units and do not fight below ~50 HP; wait for the enemy to come closer.
 

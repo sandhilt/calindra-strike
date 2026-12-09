@@ -1,8 +1,9 @@
 import { describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { BTN, SPAWN_PROTECT_TICKS, WEAPON } from '@calindra-strike/shared';
+import { BTN, LAVA_BATCH_TICKS, SPAWN_PROTECT_TICKS, WEAPON } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
 import { CombatLog, classifyCommand } from '../src/combat-log.ts';
+import { seededRandom } from './helpers.ts';
 
 describe('classifyCommand', () => {
   it('sees a landing, and no end while protection runs', () => {
@@ -83,6 +84,11 @@ function setup(combatLog: boolean) {
 const parsed = (lines: string[], ev?: string): Line[] =>
   lines.map((l) => JSON.parse(l.slice('combat '.length)) as Line).filter((e) => ev === undefined || e.ev === ev);
 
+/** The one place this file reaches into `Game`'s private state (the combat log, the round state, the bounds net). */
+function internals(game: Game) {
+  return game as unknown as { combat: CombatLog; elimination: { kind: string }; liveElimination(): boolean; keepInBounds(q: ServerPlayer): void };
+}
+
 let seq = 0;
 function send(game: Game, p: ServerPlayer, buttons: number): void {
   p.queue.push({ seq: ++seq, buttons, yaw: 0, pitch: 0, weapon: 0, interp: 0 });
@@ -145,7 +151,7 @@ describe('combat log in Game', () => {
   it('records the bot target on a shot line, and bots never shoot at an untouchable one', () => {
     const lines: string[] = [];
     const game = new Game({
-      maxPlayers: 8, matchMs: 600_000, podiumMs: 5000, warmupMinPlayers: 2, modes: 'ffa', random: Math.random, weaponJam: false,
+      maxPlayers: 8, matchMs: 600_000, podiumMs: 5000, warmupMinPlayers: 2, modes: 'ffa', random: seededRandom(3), weaponJam: false,
       botFill: 6, combatLog: (l) => lines.push(l),
     });
     game.join('Watcher', 0, WEAPON.RIFLE, () => {});
@@ -183,15 +189,46 @@ describe('combat log in Game', () => {
   it('a death at the map limit in an elimination round is logged as `bounds`, not as a shot', () => {
     const { game, p, lines } = setup(true);
     Object.assign(p.state, { dropping: false, onGround: true, protect: 29 });
-    const internals = game as unknown as { elimination: { kind: string }; keepInBounds(q: ServerPlayer): void };
-    mock.method(game as unknown as { liveElimination(): boolean }, 'liveElimination', () => true);
-    internals.elimination = { kind: 'playing' };
+    const inner = internals(game);
+    mock.method(inner, 'liveElimination', () => true);
+    inner.elimination = { kind: 'playing' };
     p.state.y = -500;
-    internals.keepInBounds(p);
+    inner.keepInBounds(p);
     assert.equal(p.alive, false);
     const kill = parsed(lines, 'kill')[0];
-    assert.partialDeepStrictEqual(kill, { cause: 'bounds', victimProtect: 29 });
+    assert.partialDeepStrictEqual(kill, { by: null, cause: 'bounds', victimProtect: 29 });
+    assert.equal(kill.dmg, 0);
     assert.equal(parsed(lines, 'hit').length, 0);
+  });
+
+  it('a death in lava has no killer: `by` is null, `cause` lava, nothing is logged as a hit', () => {
+    const lines: string[] = [];
+    const game = new Game({
+      maxPlayers: 4, matchMs: 600_000, podiumMs: 5000, warmupMinPlayers: 1, modes: 'ffa', maps: ['forja-vulcao'], random: seededRandom(5),
+      weaponJam: false, combatLog: (l) => lines.push(l),
+    });
+    const p = game.join('P', 0, WEAPON.RIFLE, () => {}) as ServerPlayer;
+    game.update();
+    // the south-east pool, on the platform (see lava.test.ts)
+    Object.assign(p.state, { x: 190, y: 96, z: 190, vx: 0, vy: 0, vz: 0, dropping: false, onGround: true, protect: 0, deploy: 0, health: 1 });
+    for (let i = 0; i < LAVA_BATCH_TICKS && p.alive; i++) {
+      Object.assign(p.state, { x: 190, y: 96, z: 190, dropping: false, protect: 0 });
+      game.update();
+    }
+    assert.equal(p.alive, false);
+    const kill = parsed(lines, 'kill')[0];
+    assert.partialDeepStrictEqual(kill, { by: null, to: { id: p.id }, cause: 'lava', dmg: 0 });
+    assert.equal(parsed(lines, 'hit').length, 0);
+  });
+
+  it('a self-inflicted death that is not the world keeps `by` equal to `to` (a shooter, a real dmg)', () => {
+    const lines: string[] = [];
+    const log = new CombatLog((l) => lines.push(l), () => ({ tick: 1, mode: 'tdm', map: 'forja' }));
+    const a = { id: 1, name: 'A', bot: false };
+    log.spawn(a, [0, 0, 0]);
+    const victim = { dropping: false, protect: 0, snapProtect: false, snapInCab: false, inCab: false, ticksSinceLand: 0, ticksSinceProtectEnd: 0, protectEndReason: null };
+    log.kill({ by: a, to: a, dmg: 80, hp: 0, weapon: 'MGL', headshot: false, cause: 'explosion', victim } as never);
+    assert.partialDeepStrictEqual(parsed(lines, 'kill')[0], { by: { id: 1 }, to: { id: 1 }, dmg: 80, cause: 'explosion' });
   });
 
   it('forgets a player who leaves', () => {
@@ -205,7 +242,7 @@ describe('combat log in Game', () => {
 
   it('Game.leave drops the player from the log', () => {
     const { game, q } = setup(true);
-    const log = (game as unknown as { combat: CombatLog }).combat;
+    const log = internals(game).combat;
     const before = log.tracked;
     game.leave(q.id);
     assert.equal(log.tracked, before - 1);

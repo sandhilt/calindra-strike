@@ -15,7 +15,7 @@ import {
   defuseBases,
   RF_DROP,
   RF_PROTECT,
-  packState, NO_JAMS,
+  packState, NO_JAMS, SPAWN_PROTECT_TICKS, TICK_RATE,
 } from '../../shared/src/index.ts';
 import { NavGrid } from '../../server/src/nav.ts';
 import { ActionOverlay } from '../mcp/actions.ts';
@@ -96,7 +96,7 @@ test('adapter maps enemy peers and ends engage for teammates or dropping targets
   assert.ok(pilot.directiveEnded);
 });
 
-test('hunt does not shoot a protected peer and shoots it once the flag is gone', () => {
+test('hunt does not shoot a peer flagged RF_PROTECT, and shoots it once the flag is gone', () => {
   const { world, nav, view, s, pilot } = fixture();
   view.peers = [{
     id: 2, name: 'enemy', team: 1, enemy: true, alive: true, x: s.x, y: 0, z: s.z - 200, yaw: 0, pitch: 0,
@@ -109,6 +109,25 @@ test('hunt does not shoot a protected peer and shoots it once the flag is gone',
   let fired = false;
   for (let i = 0; i < 120; i++) fired ||= !!(pilot.nextCmd(view, intent, nav, world, ++seq + 1).buttons & BTN.ATTACK);
   assert.ok(fired);
+});
+
+const peerAt = (id: number, x: number, z: number, flags: number) => ({
+  id, name: `enemy${id}`, team: 1, enemy: true, alive: true, x, y: 0, z, yaw: 0, pitch: 0, flags, weapon: WEAPON.RIFLE, lean: 0,
+});
+
+test('engage on a peer flagged RF_PROTECT for good ends after the grace, not before', () => {
+  const { world, nav, view, s, pilot } = fixture();
+  view.peers = [peerAt(2, s.x, s.z - 200, RF_ALIVE | RF_PROTECT)];
+  const intent = { kind: 'attack', targetId: 2 } as const;
+  pilot.setIntent(intent, 0);
+  const grace = SPAWN_PROTECT_TICKS + TICK_RATE;
+  let seq = 0;
+  // the pilot advances its own tick once per command
+  for (; seq < grace - 1; seq++) assert.equal(pilot.nextCmd(view, intent, nav, world, seq + 1).buttons & BTN.ATTACK, 0);
+  assert.equal(pilot.directiveEnded, false);
+  pilot.nextCmd(view, intent, nav, world, ++seq + 1);
+  pilot.nextCmd(view, intent, nav, world, ++seq + 1);
+  assert.equal(pilot.directiveEnded, true);
 });
 
 test('idle holds orientation and respawn resets the previous aim', () => {

@@ -506,7 +506,7 @@ export class GameSession {
     try {
       return this.applyIntent(requested);
     } catch (e) {
-      if (done.outcome.kind === 'still-dropping' && e instanceof Error && /unreachable|No floor near/.test(e.message))
+      if (done.outcome.kind === 'still-dropping' && e instanceof Error && /unreachable|No floor near|no walkable way out/.test(e.message))
         throw new Error(
           `${e.message}: checked while you were still skydiving, waited ${(done.outcome.waited / 1000).toFixed(1)} s without landing; retry after landing or give y`,
         );
@@ -539,22 +539,30 @@ export class GameSession {
     const { view, nav, world, pilot } = this.requirePlaying();
     let intent = requested;
     let distance: number | undefined;
+    let note: string | undefined;
     if (intent.kind === 'moveTo') {
       const s = view.self;
       if (!s) throw new Error('No living player snapshot yet');
       const floorY = intent.y ?? s.y;
-      const start = nav.nearest(s.x, s.y, s.z),
-        end = nav.nearest(intent.x, floorY, intent.z);
-      if (!start || !end || Math.hypot(end.x - intent.x, end.z - intent.z) > 72 || !nav.findPath(start, end))
-        throw new Error('Target unreachable on navigation grid');
+      const start = nav.nearest(s.x, s.y, s.z);
+      const stand = nav.standTarget(intent.x, floorY, intent.z);
+      if (stand && !stand.node) throw new Error(`Target is inside the lift shaft and floor y=${stand.trappedAtY} has no walkable way out of it`);
+      const end = stand?.node;
+      if (!stand || !start || !end || !nav.findPath(start, end)) throw new Error('Target unreachable on navigation grid');
+      if (stand.node && stand.moved) {
+        const where = stand.requestedInShaft ? 'is inside the lift shaft, where the cab carries you away' : 'has its nearest walkable spot inside the lift shaft, where the cab carries you away';
+        note = `target (${intent.x}, ${intent.z}) ${where}: moved to the exit of floor y=${end.y}, (${end.x}, ${end.z})`;
+        intent = { ...intent, x: end.x, z: end.z };
+      }
       if (intent.y !== undefined && Math.abs(end.y - intent.y) > MOVE_TO_FLOOR_SLACK_UNITS)
         throw new Error('No floor near y=' + intent.y + ' at that x,z (the nearest is at y=' + end.y + ')');
       // a lift doorway is only shut for now: the target is judged with the doors open, like the grid
       const { x: targetX, z: targetZ } = intent;
       if (world.withDoorsOpen(() => world.hullOverlaps(targetX, end.y + 0.1, targetZ, STAND_HEIGHT)))
         throw new Error('Target intersects solid map geometry');
-      // the pilot arrives at a walkable height, so a floor the agent asked for is the one the grid has there
-      if (intent.y !== undefined) intent = { ...intent, y: end.y };
+      // the pilot arrives at a walkable height, so a floor the agent asked for is the one the grid has there; a target
+      // moved out of the shaft carries the exit's floor even with no y asked, or the pilot would aim at the cab's height
+      if (intent.y !== undefined || stand.moved) intent = { ...intent, y: end.y };
       distance = Math.hypot(intent.x - s.x, intent.z - s.z);
     }
     if (
@@ -563,9 +571,11 @@ export class GameSession {
     )
       throw new Error('Target not currently perceived or unavailable; consult lastSeen and use move_to to search');
     pilot.setIntent(intent, view.self?.y ?? 0);
-    this.intent = intent;
+    // The note lives on the stored intent so get_state shows why the point moved for as long as this move_to is the intent;
+    // every other intent replaces the object, which drops it.
+    this.intent = note && intent.kind === 'moveTo' ? { ...intent, note } : intent;
     this.actions.aim = null;
-    return { intent, distance };
+    return note ? { intent, distance, note } : { intent, distance };
   }
   /**
    * Holds the crosshair on a world point or at an angle, with the pilot standing still, and reports what a shot from here

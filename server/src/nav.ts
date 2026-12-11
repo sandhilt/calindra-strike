@@ -208,6 +208,23 @@ export class NavGrid {
     return best;
   }
 
+  /** Distinct heights, ascending, of the nodes whose column lies within `radius` horizontal units of the point. */
+  floorsAt(x: number, z: number, radius = 72): number[] {
+    const ci = Math.round((x - this.minX) / CELL);
+    const cj = Math.round((z - this.minZ) / CELL);
+    const reach = Math.ceil(radius / CELL) + 1;
+    const floors = new Set<number>();
+    for (let i = Math.max(0, ci - reach); i <= Math.min(this.nx - 1, ci + reach); i++) {
+      for (let j = Math.max(0, cj - reach); j <= Math.min(this.nz - 1, cj + reach); j++) {
+        for (const id of this.columns[i * this.nz + j]) {
+          const n = this.nodes[id];
+          if (Math.hypot(n.x - x, n.z - z) <= radius) floors.add(n.y);
+        }
+      }
+    }
+    return [...floors].toSorted((a, b) => a - b);
+  }
+
   /** Every node a player can reach on foot from `start`, walking, stepping, jumping up and dropping down. */
   reachableFrom(start: NavNode): NavNode[] {
     const seen = new Set<number>([start.id]);

@@ -35,7 +35,7 @@ import {
   inLootReach,
   isEliminationMode,
 } from '../../shared/src/index.ts';
-import { NavGrid } from '../../server/src/nav.ts';
+import { NavGrid, type NavNode } from '../../server/src/nav.ts';
 import { ActionOverlay, scopeRequestOn, weaponSlots, WEAPON_SLOT_REQUEST, type ActionEcho, type LeanSide, type WeaponSlot } from './actions.ts';
 import { Pilot, type Intent } from './pilot.ts';
 import { silent, type Log } from './log.ts';
@@ -43,6 +43,73 @@ import { welcome, decodeSnapshot, renderView, bombProp, lunchColleagues, type Vi
 /** Heard sounds waiting for the next read; older ones are dropped, as events are. */
 /** A move_to height may be this far from the floor the grid has at that spot before it counts as a wrong floor (units). */
 const MOVE_TO_FLOOR_SLACK_UNITS = 48;
+/** Floors listed in a refusal beyond the walkable ones, which are never dropped. */
+const MOVE_TO_FLOORS_LISTED = 8;
+/** Where a move_to target can end up, judged once for the call itself and for every floor a refusal lists. */
+type MoveToVerdict =
+  | { kind: 'ok'; end: NavNode; shaft?: ShaftMove }
+  | { kind: 'no-ground' }
+  | { kind: 'trapped'; trappedAtY: number }
+  | { kind: 'no-path'; end: NavNode; shaft?: ShaftMove }
+  | { kind: 'wrong-floor'; end: NavNode; shaft?: ShaftMove }
+  | { kind: 'solid'; end: NavNode; shaft?: ShaftMove };
+/** The lift shaft rule replaced the node: `end` is the doorway of the floor, and the target point is its x,z. */
+interface ShaftMove {
+  requestedInShaft: boolean;
+}
+const reachCache = new WeakMap<NavGrid, Map<number, Set<number>>>();
+/** Ids of the nodes walkable from `start`. The grid never changes, so one search serves every call from that node. */
+function reachableIds(nav: NavGrid, start: NavNode): ReadonlySet<number> {
+  let perStart = reachCache.get(nav);
+  if (!perStart) reachCache.set(nav, (perStart = new Map()));
+  let ids = perStart.get(start.id);
+  if (!ids) {
+    if (perStart.size >= 32) perStart.delete(perStart.keys().next().value!);
+    perStart.set(start.id, (ids = new Set(nav.reachableFrom(start).map((n) => n.id))));
+  }
+  return ids;
+}
+/**
+ * The one acceptance rule of move_to, in the order the call checks it: ground within 72 units (`NavGrid.standTarget`, which
+ * also moves a point in or beside a lift shaft to the floor's doorway, since the cab would carry anyone in the shaft away),
+ * a path from `start`, the asked floor (when `y` was given) and a hull that fits at the point the walker will stand on.
+ * The floor list of a refusal runs it per floor, so a floor it labels walkable is accepted when asked for with that `y`.
+ */
+function judgeMoveTo(nav: NavGrid, world: CollisionWorld, start: NavNode | null, x: number, z: number, floorY: number, askedY: number | undefined): MoveToVerdict {
+  const stand = start ? nav.standTarget(x, floorY, z) : null;
+  if (!stand) return { kind: 'no-ground' };
+  if (!stand.node) return { kind: 'trapped', trappedAtY: stand.trappedAtY };
+  const end = stand.node;
+  const shaft = stand.moved ? { shaft: { requestedInShaft: stand.requestedInShaft } } : {};
+  if (!reachableIds(nav, start!).has(end.id)) return { kind: 'no-path', end, ...shaft };
+  if (askedY !== undefined && Math.abs(end.y - askedY) > MOVE_TO_FLOOR_SLACK_UNITS) return { kind: 'wrong-floor', end, ...shaft };
+  // a lift doorway is only shut for now: the target is judged with the doors open, like the grid
+  const [px, pz] = stand.moved ? [end.x, end.z] : [x, z];
+  if (world.withDoorsOpen(() => world.hullOverlaps(px, end.y + 0.1, pz, STAND_HEIGHT))) return { kind: 'solid', end, ...shaft };
+  return { kind: 'ok', end, ...shaft };
+}
+/**
+ * The floors near x,z that move_to can be asked for with `y`, as "[y=96 walkable from here; y=208 not reachable on foot from
+ * here]", lowest first. A floor the call would refuse for another reason (the grid has another height there, or it is solid)
+ * is left out. Past the cap the named floors of the map come after the walkable ones, which are always listed.
+ */
+function floorsNear(nav: NavGrid, world: CollisionWorld, start: NavNode | null, x: number, z: number): string {
+  const seen = new Map<number, { y: number; walkable: boolean; gap: number }>();
+  for (const y of nav.floorsAt(x, z)) {
+    const v = judgeMoveTo(nav, world, start, x, z, y, y);
+    if (v.kind !== 'ok' && v.kind !== 'no-path') continue;
+    const gap = Math.abs(v.end.y - y);
+    const known = seen.get(v.end.id);
+    if (!known || gap < known.gap) seen.set(v.end.id, { y, walkable: v.kind === 'ok', gap });
+  }
+  const named = world.map.floors.map((f) => f.y);
+  const isNamed = (y: number) => named.some((n) => Math.abs(n - y) <= MOVE_TO_FLOOR_SLACK_UNITS);
+  const rows = [...seen.values()];
+  const rest = rows.filter((r) => !r.walkable).toSorted((a, c) => Number(isNamed(c.y)) - Number(isNamed(a.y)) || a.y - c.y);
+  const listed = [...rows.filter((r) => r.walkable), ...rest.slice(0, Math.max(0, MOVE_TO_FLOORS_LISTED - rows.filter((r) => r.walkable).length))];
+  if (!listed.length) return '';
+  return `[${listed.toSorted((a, c) => a.y - c.y).map((r) => `y=${r.y} ${r.walkable ? 'walkable from here' : 'not reachable on foot from here'}`).join('; ')}]`;
+}
 const MAX_SOUNDS = 48;
 const MAX_IMPACTS_PER_SHOT = 4;
 const MAX_OWN_SHOTS_PER_SNAPSHOT = 4;
@@ -545,24 +612,37 @@ export class GameSession {
       if (!s) throw new Error('No living player snapshot yet');
       const floorY = intent.y ?? s.y;
       const start = nav.nearest(s.x, s.y, s.z);
-      const stand = nav.standTarget(intent.x, floorY, intent.z);
-      if (stand && !stand.node) throw new Error(`Target is inside the lift shaft and floor y=${stand.trappedAtY} has no walkable way out of it`);
-      const end = stand?.node;
-      if (!stand || !start || !end || !nav.findPath(start, end)) throw new Error('Target unreachable on navigation grid');
-      if (stand.node && stand.moved) {
-        const where = stand.requestedInShaft ? 'is inside the lift shaft, where the cab carries you away' : 'has its nearest walkable spot inside the lift shaft, where the cab carries you away';
-        note = `target (${intent.x}, ${intent.z}) ${where}: moved to the exit of floor y=${end.y}, (${end.x}, ${end.z})`;
+      const { x: targetX, z: targetZ } = intent;
+      const verdict = judgeMoveTo(nav, world, start, targetX, targetZ, floorY, intent.y);
+      // in the skydive the floor is the air, so a floor list measured from there would only mislead
+      const inAir = s.dropping && intent.y === undefined;
+      // built only for a refusal
+      const floorList = () => (inAir ? '' : floorsNear(nav, world, start, targetX, targetZ));
+      const solid = (y: number) => {
+        const floors = floorList();
+        return new Error(
+          `Target intersects solid map geometry at y=${Math.round(y)} (a wall, a stair or escalator body, or a planted bug's desk)${floors ? `. Floors with ground near that x,z: ${floors}; retry with y, or move about 45 units off` : '; move about 45 units off'}`,
+        );
+      };
+      if (verdict.kind === 'trapped') throw new Error(`Target is inside the lift shaft and floor y=${verdict.trappedAtY} has no walkable way out of it`);
+      if (verdict.kind === 'no-ground' || verdict.kind === 'no-path') {
+        // the sky over a roof is a solid clip column, so a skydiving goal is judged on the ground it will land on, not here
+        if (!inAir && world.withDoorsOpen(() => world.hullOverlaps(targetX, floorY + 0.1, targetZ, STAND_HEIGHT))) throw solid(floorY);
+        const floors = floorList();
+        throw new Error('Target unreachable on navigation grid' + (floors ? `. Floors with ground near that x,z: ${floors}` : inAir ? '' : ' (outside the map or in lava)'));
+      }
+      if (verdict.kind === 'wrong-floor')
+        throw new Error('No floor near y=' + intent.y + ' at that x,z (the nearest is at y=' + verdict.end.y + ')');
+      const end = verdict.end;
+      if (verdict.kind === 'solid') throw solid(end.y);
+      if (verdict.shaft) {
+        const where = verdict.shaft.requestedInShaft ? 'is inside the lift shaft, where the cab carries you away' : 'has its nearest walkable spot inside the lift shaft, where the cab carries you away';
+        note = `target (${targetX}, ${targetZ}) ${where}: moved to the exit of floor y=${end.y}, (${end.x}, ${end.z})`;
         intent = { ...intent, x: end.x, z: end.z };
       }
-      if (intent.y !== undefined && Math.abs(end.y - intent.y) > MOVE_TO_FLOOR_SLACK_UNITS)
-        throw new Error('No floor near y=' + intent.y + ' at that x,z (the nearest is at y=' + end.y + ')');
-      // a lift doorway is only shut for now: the target is judged with the doors open, like the grid
-      const { x: targetX, z: targetZ } = intent;
-      if (world.withDoorsOpen(() => world.hullOverlaps(targetX, end.y + 0.1, targetZ, STAND_HEIGHT)))
-        throw new Error('Target intersects solid map geometry');
       // the pilot arrives at a walkable height, so a floor the agent asked for is the one the grid has there; a target
       // moved out of the shaft carries the exit's floor even with no y asked, or the pilot would aim at the cab's height
-      if (intent.y !== undefined || stand.moved) intent = { ...intent, y: end.y };
+      if (intent.y !== undefined || verdict.shaft) intent = { ...intent, y: end.y };
       distance = Math.hypot(intent.x - s.x, intent.z - s.z);
     }
     if (

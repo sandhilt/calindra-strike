@@ -34,6 +34,7 @@ import {
   LOOT_USE_WINDOW_MS,
   inLootReach,
   isEliminationMode,
+  inFootprint,
 } from '../../shared/src/index.ts';
 import { NavGrid, type NavNode } from '../../server/src/nav.ts';
 import { ActionOverlay, scopeRequestOn, weaponSlots, WEAPON_SLOT_REQUEST, type ActionEcho, type LeanSide, type WeaponSlot } from './actions.ts';
@@ -42,12 +43,15 @@ import { silent, type Log } from './log.ts';
 import { welcome, decodeSnapshot, renderView, bombProp, lunchColleagues, type ViewSound, type WorldView } from './view.ts';
 /** Heard sounds waiting for the next read; older ones are dropped, as events are. */
 /** A move_to height may be this far from the floor the grid has at that spot before it counts as a wrong floor (units). */
-const MOVE_TO_FLOOR_SLACK_UNITS = 48;
+export const MOVE_TO_FLOOR_SLACK_UNITS = 48;
 /** Floors listed in a refusal beyond the walkable ones, which are never dropped. */
 const MOVE_TO_FLOORS_LISTED = 8;
+/** How far a move_to target inside solid geometry may be moved to the nearest standable spot (units, a tuning value; a nav cell is 48). */
+export const MOVE_TO_SNAP_RADIUS_UNITS = 160;
 /** Where a move_to target can end up, judged once for the call itself and for every floor a refusal lists. */
 type MoveToVerdict =
   | { kind: 'ok'; end: NavNode; shaft?: ShaftMove }
+  | { kind: 'no-start' }
   | { kind: 'no-ground' }
   | { kind: 'trapped'; trappedAtY: number }
   | { kind: 'no-path'; end: NavNode; shaft?: ShaftMove }
@@ -75,25 +79,59 @@ function reachableIds(nav: NavGrid, start: NavNode): ReadonlySet<number> {
  * a path from `start`, the asked floor (when `y` was given) and a hull that fits at the point the walker will stand on.
  * The floor list of a refusal runs it per floor, so a floor it labels walkable is accepted when asked for with that `y`.
  */
-function judgeMoveTo(nav: NavGrid, world: CollisionWorld, start: NavNode | null, x: number, z: number, floorY: number, askedY: number | undefined): MoveToVerdict {
-  const stand = start ? nav.standTarget(x, floorY, z) : null;
+export function judgeMoveTo(nav: NavGrid, world: CollisionWorld, start: NavNode | null, x: number, z: number, floorY: number, askedY: number | undefined): MoveToVerdict {
+  if (!start) return { kind: 'no-start' };
+  const stand = nav.standTarget(x, floorY, z);
   if (!stand) return { kind: 'no-ground' };
   if (!stand.node) return { kind: 'trapped', trappedAtY: stand.trappedAtY };
   const end = stand.node;
   const shaft = stand.moved ? { shaft: { requestedInShaft: stand.requestedInShaft } } : {};
-  if (!reachableIds(nav, start!).has(end.id)) return { kind: 'no-path', end, ...shaft };
+  if (!reachableIds(nav, start).has(end.id)) return { kind: 'no-path', end, ...shaft };
   if (askedY !== undefined && Math.abs(end.y - askedY) > MOVE_TO_FLOOR_SLACK_UNITS) return { kind: 'wrong-floor', end, ...shaft };
   // a lift doorway is only shut for now: the target is judged with the doors open, like the grid
   const [px, pz] = stand.moved ? [end.x, end.z] : [x, z];
   if (world.withDoorsOpen(() => world.hullOverlaps(px, end.y + 0.1, pz, STAND_HEIGHT))) return { kind: 'solid', end, ...shaft };
   return { kind: 'ok', end, ...shaft };
 }
+/** A standable node a move_to target was moved to, and how far (horizontally, units) it lies from the asked x,z. */
+export interface MoveToSnap {
+  node: NavNode;
+  offsetUnits: number;
+}
+/**
+ * The nearest spot move_to can send a target that lies inside solid geometry: a node walkable from `start`, within
+ * MOVE_TO_SNAP_RADIUS_UNITS of x,z, on the asked floor when `askedY` is given and outside every lift shaft (the cab would
+ * carry the player off) and with room for a standing hull in the world as it is now (every node has it among the map's own
+ * solids, pinned in session.test.ts, but not among a bug's desk or crate), so the snapped spot is accepted by the same rule as a plain call. Cost is the horizontal distance plus the height gap to `floorY`,
+ * so a platform a step above beats the ground a long way off; ties go to the smaller height gap, then the lower id.
+ */
+export function snapToStandable(nav: NavGrid, world: Pick<CollisionWorld, 'map' | 'withDoorsOpen' | 'hullOverlaps'>, start: NavNode, x: number, z: number, floorY: number, askedY: number | undefined): MoveToSnap | null {
+  const reach = reachableIds(nav, start);
+  let best: { node: NavNode; cost: number; gap: number; horizontal: number } | null = null;
+  for (const node of nav.nodes) {
+    const horizontal = Math.hypot(node.x - x, node.z - z);
+    if (horizontal > MOVE_TO_SNAP_RADIUS_UNITS || !reach.has(node.id)) continue;
+    if (askedY !== undefined && Math.abs(node.y - askedY) > MOVE_TO_FLOOR_SLACK_UNITS) continue;
+    if (world.map.lifts.some((lift) => inFootprint(lift, node.x, node.z))) continue;
+    // the grid knows only the map's own solids: a planted bug's desk or a crate stand is added to the world later
+    if (world.withDoorsOpen(() => world.hullOverlaps(node.x, node.y + 0.1, node.z, STAND_HEIGHT))) continue;
+    const gap = Math.abs(node.y - floorY);
+    const cost = horizontal + gap;
+    if (!best || cost < best.cost || (cost === best.cost && (gap < best.gap || (gap === best.gap && node.id < best.node.id)))) best = { node, cost, gap, horizontal };
+  }
+  return best && { node: best.node, offsetUnits: Math.round(best.horizontal) };
+}
+/** Whether a refused target is refused because its spot is inside solid geometry: the same test for the snap and the "solid" refusal. */
+function targetIsSolid(world: CollisionWorld, verdict: MoveToVerdict, x: number, z: number, floorY: number): boolean {
+  if (verdict.kind === 'solid') return true;
+  return (verdict.kind === 'no-ground' || verdict.kind === 'no-path') && world.withDoorsOpen(() => world.hullOverlaps(x, floorY + 0.1, z, STAND_HEIGHT));
+}
 /**
  * The floors near x,z that move_to can be asked for with `y`, as "[y=96 walkable from here; y=208 not reachable on foot from
  * here]", lowest first. A floor the call would refuse for another reason (the grid has another height there, or it is solid)
  * is left out. Past the cap the named floors of the map come after the walkable ones, which are always listed.
  */
-function floorsNear(nav: NavGrid, world: CollisionWorld, start: NavNode | null, x: number, z: number): string {
+export function floorsNear(nav: NavGrid, world: CollisionWorld, start: NavNode | null, x: number, z: number): string {
   const seen = new Map<number, { y: number; walkable: boolean; gap: number }>();
   for (const y of nav.floorsAt(x, z)) {
     const v = judgeMoveTo(nav, world, start, x, z, y, y);
@@ -573,7 +611,7 @@ export class GameSession {
     try {
       return this.applyIntent(requested);
     } catch (e) {
-      if (done.outcome.kind === 'still-dropping' && e instanceof Error && /unreachable|No floor near|no walkable way out/.test(e.message))
+      if (done.outcome.kind === 'still-dropping' && e instanceof Error && /unreachable|No floor near|no walkable way out|No standing spot/.test(e.message))
         throw new Error(
           `${e.message}: checked while you were still skydiving, waited ${(done.outcome.waited / 1000).toFixed(1)} s without landing; retry after landing or give y`,
         );
@@ -607,6 +645,7 @@ export class GameSession {
     let intent = requested;
     let distance: number | undefined;
     let note: string | undefined;
+    let snapped: { from: { x: number; z: number; y?: number }; to: { x: number; z: number; y: number }; offsetUnits: number } | undefined;
     if (intent.kind === 'moveTo') {
       const s = view.self;
       if (!s) throw new Error('No living player snapshot yet');
@@ -614,6 +653,8 @@ export class GameSession {
       const start = nav.nearest(s.x, s.y, s.z);
       const { x: targetX, z: targetZ } = intent;
       const verdict = judgeMoveTo(nav, world, start, targetX, targetZ, floorY, intent.y);
+      if (verdict.kind === 'no-start')
+        throw new Error('No standing spot found for you on the navigation grid (you are not on walkable ground yet); retry after landing');
       // in the skydive the floor is the air, so a floor list measured from there would only mislead
       const inAir = s.dropping && intent.y === undefined;
       // built only for a refusal
@@ -625,24 +666,42 @@ export class GameSession {
         );
       };
       if (verdict.kind === 'trapped') throw new Error(`Target is inside the lift shaft and floor y=${verdict.trappedAtY} has no walkable way out of it`);
-      if (verdict.kind === 'no-ground' || verdict.kind === 'no-path') {
-        // the sky over a roof is a solid clip column, so a skydiving goal is judged on the ground it will land on, not here
-        if (!inAir && world.withDoorsOpen(() => world.hullOverlaps(targetX, floorY + 0.1, targetZ, STAND_HEIGHT))) throw solid(floorY);
-        const floors = floorList();
-        throw new Error('Target unreachable on navigation grid' + (floors ? `. Floors with ground near that x,z: ${floors}` : inAir ? '' : ' (outside the map or in lava)'));
+      // a point in or beside the lift shaft was moved to the floor's doorway: that is where the walker goes and what a snap measures from
+      const shaftMove = verdict.kind === 'ok' || verdict.kind === 'solid' ? verdict.shaft : undefined;
+      const shaftNote = (end: NavNode, shaft: ShaftMove) => {
+        const where = shaft.requestedInShaft ? 'is inside the lift shaft, where the cab carries you away' : 'has its nearest walkable spot inside the lift shaft, where the cab carries you away';
+        return `target (${targetX}, ${targetZ}) ${where}: moved to the exit of floor y=${end.y}, (${end.x}, ${end.z})`;
+      };
+      // the sky over a roof is a solid clip column, so a skydiving goal is judged on the ground it will land on, not here
+      const inSolid = !inAir && targetIsSolid(world, verdict, targetX, targetZ, verdict.kind === 'solid' ? verdict.end.y : floorY);
+      if (inSolid) {
+        const solidY = verdict.kind === 'solid' ? verdict.end.y : floorY;
+        const [fromX, fromZ] = shaftMove && verdict.kind === 'solid' ? [verdict.end.x, verdict.end.z] : [targetX, targetZ];
+        const snap = snapToStandable(nav, world, start!, fromX, fromZ, shaftMove && verdict.kind === 'solid' ? verdict.end.y : floorY, intent.y);
+        if (!snap) throw solid(solidY);
+        const { node, offsetUnits } = snap;
+        if (shaftMove && verdict.kind === 'solid') note = shaftNote(verdict.end, shaftMove);
+        const next = `target (${Math.round(fromX)}, ${Math.round(fromZ)}) is inside solid geometry at y=${Math.round(solidY)}: moved to the nearest reachable standable spot, (${Math.round(node.x)}, ${Math.round(node.z)}) at y=${Math.round(node.y)}, ${offsetUnits} units away`;
+        note = note ? `${note}; ${next}` : next;
+        snapped = { from: { x: fromX, z: fromZ, ...(intent.y !== undefined && { y: intent.y }) }, to: { x: node.x, z: node.z, y: node.y }, offsetUnits };
+        intent = { ...intent, x: node.x, z: node.z, y: node.y };
+      } else {
+        // skydiving without y: the snap is off, but a goal solid at its node's height is still refused, never handed to the pilot
+        if (verdict.kind === 'solid') throw solid(verdict.end.y);
+        if (verdict.kind === 'no-ground' || verdict.kind === 'no-path') {
+          const floors = floorList();
+          throw new Error('Target unreachable on navigation grid' + (floors ? `. Floors with ground near that x,z: ${floors}` : inAir ? '' : ' (outside the map or in lava)'));
+        }
+        if (verdict.kind === 'wrong-floor')
+          throw new Error('No floor near y=' + intent.y + ' at that x,z (the nearest is at y=' + verdict.end.y + ')');
+        if (verdict.shaft) {
+          note = shaftNote(verdict.end, verdict.shaft);
+          intent = { ...intent, x: verdict.end.x, z: verdict.end.z };
+        }
+        // the pilot arrives at a walkable height, so a floor the agent asked for is the one the grid has there; a target
+        // moved out of the shaft carries the exit's floor even with no y asked, or the pilot would aim at the cab's height
+        if (intent.y !== undefined || verdict.shaft) intent = { ...intent, y: verdict.end.y };
       }
-      if (verdict.kind === 'wrong-floor')
-        throw new Error('No floor near y=' + intent.y + ' at that x,z (the nearest is at y=' + verdict.end.y + ')');
-      const end = verdict.end;
-      if (verdict.kind === 'solid') throw solid(end.y);
-      if (verdict.shaft) {
-        const where = verdict.shaft.requestedInShaft ? 'is inside the lift shaft, where the cab carries you away' : 'has its nearest walkable spot inside the lift shaft, where the cab carries you away';
-        note = `target (${targetX}, ${targetZ}) ${where}: moved to the exit of floor y=${end.y}, (${end.x}, ${end.z})`;
-        intent = { ...intent, x: end.x, z: end.z };
-      }
-      // the pilot arrives at a walkable height, so a floor the agent asked for is the one the grid has there; a target
-      // moved out of the shaft carries the exit's floor even with no y asked, or the pilot would aim at the cab's height
-      if (intent.y !== undefined || verdict.shaft) intent = { ...intent, y: end.y };
       distance = Math.hypot(intent.x - s.x, intent.z - s.z);
     }
     if (
@@ -651,11 +710,11 @@ export class GameSession {
     )
       throw new Error('Target not currently perceived or unavailable; consult lastSeen and use move_to to search');
     pilot.setIntent(intent, view.self?.y ?? 0);
-    // The note lives on the stored intent so get_state shows why the point moved for as long as this move_to is the intent;
-    // every other intent replaces the object, which drops it.
+    // The note lives on the stored intent so get_state shows why the point moved for as long as this move_to is the intent
+    // (also after it arrived); every other intent replaces the object, which drops it.
     this.intent = note && intent.kind === 'moveTo' ? { ...intent, note } : intent;
     this.actions.aim = null;
-    return note ? { intent, distance, note } : { intent, distance };
+    return { intent: this.intent, distance, ...(note && { note }), ...(snapped && { snapped }) };
   }
   /**
    * Holds the crosshair on a world point or at an angle, with the pilot standing still, and reports what a shot from here

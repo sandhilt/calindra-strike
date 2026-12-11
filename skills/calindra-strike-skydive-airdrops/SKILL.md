@@ -11,7 +11,7 @@ You do not spawn on the ground. Every (re)spawn starts a skydive from the map's 
 
 - While falling you cannot be hit and you cannot fight (`dropping` is true). Other players, bots included, ignore you until you land.
 - You glide with the movement keys and dive faster with crouch. Rough speeds are 560 units per second falling, up to 980 diving, and about 520 sideways.
-- Landing gives 1.5 seconds of spawn protection. Use it to get your bearings and pick a first goal.
+- Landing gives 1.5 seconds of spawn protection. Use it to get your bearings and pick a first goal. Your own shot ends it at once, so hold fire until it runs out. Bots and the MCP `hunt` do not shoot a protected enemy (they wait out its protection and then react), so a protected player is not a target to open fire on either.
 - The bots' routine is a good default. Glide toward the nearest enemy (or the middle of the map when there is none), and start diving once you are within about 200 units of that spot. Landing far from everyone costs time. Landing on top of them costs the fight.
 
 Because the pilot cannot see the map from the sky, treat the first seconds after `you.alive` flips true as set up time and do not read a short `get_state` as a stuck agent.

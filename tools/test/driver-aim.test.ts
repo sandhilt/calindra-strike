@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { BTN, RF_ALIVE, TICK_MS, WEAPON, createPlayerState, packState, spawnState } from '../../shared/src/index.ts';
+import { BTN, RF_ALIVE, RF_PROTECT, TICK_MS, WEAPON, createPlayerState, packState, spawnState } from '../../shared/src/index.ts';
 import { aimSkill } from '../../server/src/bot.ts';
 import { BotDriver, type Brain, type Snap } from '../bot-driver.ts';
 
@@ -71,6 +71,30 @@ describe('dev bot aim follows BOT_SKILL', () => {
 
   it('never fires before its reaction time, even at full skill', () => {
     for (let seed = 0; seed < 20; seed++) assert.ok(ticksToFirstShot(1, seed) > aimSkill(1).reactTicks, 'seed ' + seed);
+  });
+});
+
+describe('dev bot and protected enemies', () => {
+  it('does not shoot an enemy flagged RF_PROTECT, and shoots it when the flag clears', () => {
+    const driver = new BotDriver(holdBrain, 1, seeded(5));
+    const state = createPlayerState();
+    spawnState(state, SELF.x, SELF.y, SELF.z, Math.PI / 2, WEAPON.RIFLE);
+    state.dropping = false;
+    state.onGround = true;
+    const teams = new Map([[1, 0], [2, 1]]);
+    const inputs = (from: number, ticks: number, flags: number) => {
+      const out = [];
+      for (let tick = from; tick < from + ticks; tick++) {
+        const snap: Snap = {
+          t: 'snap', time: tick * TICK_MS, ack: 0, me: packState(state),
+          ps: [[2, ENEMY.x, ENEMY.y, ENEMY.z, 0, 0, flags]], ad: [], fl: [], bm: [], lu: [], lc: [], su: [], lb: [],
+        };
+        out.push(driver.drive(snap, FORJA, 1, teams, tick));
+      }
+      return out;
+    };
+    assert.ok(inputs(1, 120, RF_ALIVE | RF_PROTECT).every((i) => !(i.buttons & BTN.ATTACK)));
+    assert.ok(inputs(121, 120, RF_ALIVE).some((i) => i.buttons & BTN.ATTACK));
   });
 });
 

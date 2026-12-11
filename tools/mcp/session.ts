@@ -423,6 +423,11 @@ export class GameSession {
         this.actions.apply(pilot.nextCmd(view, this.intent, nav, world, ++this.seq, this.actions.manualWeaponControl), view.self),
       );
       this.send({ t: 'in', c: commands }, JSON.stringify({ t: 'in', c: commands.map(encodeCmd) }));
+      // The brain ends an attack when the target is gone, gliding or nobody can hurt it for a grace (protection, lift cab): tell the agent.
+      if (this.intent.kind === 'attack' && !this.intent.ended && pilot.directiveEnded) {
+        this.intent = { kind: 'attack', targetId: this.intent.targetId, ended: true };
+        view.events.push({ k: 'intent', reason: 'Attack ended: target gone, gliding or cannot be hurt (spawn protection, lift cab)', id: this.intent.targetId });
+      }
     } catch (e) {
       this.close(String(e));
     }

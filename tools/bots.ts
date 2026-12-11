@@ -15,6 +15,7 @@ import {
 import { parseArgs } from 'node:util';
 import { botSkill } from '../server/src/bot.ts';
 import { BotDriver } from './bot-driver.ts';
+import { nearestPeerRow } from './drive-goals.ts';
 import { brainFor } from './brains.ts';
 import { DeathStreaks, fellLow, reactionsTo } from './bot-reaction.ts';
 import { createReconnectPolicy, parseBotReconnect, type ReconnectPolicy } from './bot-reconnect.ts';
@@ -168,15 +169,9 @@ function bot(i: number, policy: ReconnectPolicy): void {
       if (t % 120 === 0) buttons |= BTN.JUMP;
       if (me) {
         const [x, y, z] = me;
-        let best: number[] | null = null;
-        let bd = 1e9;
-        for (const o of others) {
-          const dd = Math.hypot(o[1] - x, o[3] - z);
-          if (dd < bd) {
-            bd = dd;
-            best = o;
-          }
-        }
+        const nearest = nearestPeerRow(others, x, z);
+        const best = nearest?.row ?? null;
+        const bd = nearest?.distance ?? Infinity;
         if (best && bd < (passive ? 4000 : 1500)) {
           const dx = best[1] - x;
           const dz = best[3] - z;
@@ -186,7 +181,7 @@ function bot(i: number, policy: ReconnectPolicy): void {
           if (passive) {
             // close in to ~320 units, then strafe slowly in view
             buttons = bd > 320 ? BTN.FWD : (Math.floor(t / 70) + i) % 2 ? BTN.LEFT | BTN.WALK : BTN.RIGHT | BTN.WALK;
-          } else if (t % 50 < 20) buttons |= BTN.ATTACK;
+          } else if (nearest?.hittable && t % 50 < 20) buttons |= BTN.ATTACK;
         } else buttons |= BTN.FWD;
       }
       cmds.push(encodeCmd({ seq: ++seq, buttons, yaw, pitch, weapon: 0, interp }));

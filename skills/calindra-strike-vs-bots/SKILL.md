@@ -18,6 +18,7 @@ Agents playing through the MCP perceive the world with the same sight and hearin
 | Hearing | Notices anyone within 420 units, even behind it |
 | Line of sight | Needs an unblocked ray from its eye to your chest (44 units up) or head (64 units up) |
 | Skydiving players | Ignored until they land |
+| Protected players | Ignored while they have landing protection or ride a lift cab: a bot drops that target, does not shoot, and takes a fresh reaction delay once the protection ends. Roaming and elimination bots also walk to the nearest rival that can be hurt first, so parking in a cab does not pull them to the shaft. Known residual: a bot can still fire on a target that enters a cab in that same tick (no damage, but it cancels the bot's own protection) |
 
 You are invisible to a bot that is looking away or behind cover beyond 420 units. Approaching from behind at a distance, or shooting from outside its cone, gets you the first shots.
 

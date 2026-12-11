@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GameSession, snapToStandable, floorsNear, judgeMoveTo, MOVE_TO_SNAP_RADIUS_UNITS, type SocketLike, type Clock } from '../mcp/session.ts';
+import { GameSession, snapToStandable, floorsNear, judgeMoveTo, MOVE_TO_SNAP_RADIUS_UNITS, MOVE_TO_FLOOR_SLACK_UNITS, type SocketLike, type Clock } from '../mcp/session.ts';
 import { NavGrid, type NavNode } from '../../server/src/nav.ts';
 import { createTools } from '../mcp/tools.ts';
 import type { Log } from '../mcp/log.ts';
 import { toolDefinitions } from '../mcp/tools.ts';
 import { BUY_AGENT_WEAPONS } from '../mcp/view.ts';
-import { LOOT_USE_WINDOW_MS, getMaps, MAX_ARMOR, ZPC_ARMOR_PRICE, effectiveBalance, quoteFactor, PRIMARY_CHOICES, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, applyCmd, giveWeapon, NO_JAMS, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, lavaAt, inFootprint, STAND_HEIGHT, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
+import { LOOT_USE_WINDOW_MS, getMaps, MAX_ARMOR, ZPC_ARMOR_PRICE, effectiveBalance, quoteFactor, PRIMARY_CHOICES, BUY_MENU_WEAPONS, KICK_CLOSE_CODE,SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, BOMB_DESK_SIZE_UNITS, BOMB_DESK_HEIGHT_UNITS, BOMB_CRATE_SIZE_UNITS, BOMB_CRATE_HEIGHT_UNITS, BTN, PROTOCOL_VERSION, WEAPON, applyCmd, giveWeapon, NO_JAMS, getMap, radioLineAt, radioMenuById, packState, CollisionWorld, surfaceOf, TICK_MS, STANCE, dirFromAngles, eyeHeight, createPlayerState, RF_ALIVE, lavaAt, inFootprint, STAND_HEIGHT, PLAYER_RADIUS, weaponDef, type CarrapetaSnapshot, type WeaponId } from '../../shared/src/index.ts';
 class Socket implements SocketLike {
   readyState = 1;
   sent: string[] = [];
@@ -2117,12 +2117,16 @@ test('move_to still refuses, with the floors it can be asked for, where no stand
 });
 
 type MoveReply = { intent: { x: number; z: number; y?: number; note?: string }; distance: number; note?: string; snapped?: { from: { x: number; z: number; y?: number }; to: { x: number; z: number; y: number }; offsetUnits: number } };
+/** The texts move_to refuses with. */
+const MOVE_TO_REFUSAL = /^(Target (intersects solid|unreachable)|No floor near|No standing spot)/;
 /** Whether move_to moved the target to another spot; a refusal is not a move. */
 const moved = (session: GameSession, goal: { x: number; z: number; y?: number }): boolean => {
   try {
     return !!move(session, goal).snapped;
-  } catch {
-    return false;
+  } catch (e) {
+    // a refusal is "not moved"; any other failure is a bug and must not hide here
+    if (e instanceof Error && MOVE_TO_REFUSAL.test(e.message)) return false;
+    throw e;
   }
 };
 const move = (session: GameSession, goal: { x: number; z: number; y?: number }) => session.setIntent({ kind: 'moveTo', ...goal }) as MoveReply;
@@ -2183,6 +2187,78 @@ test('wrong-floor, plain unreachable, outside-the-map and lava targets are refus
   const volcano = await playOnMap(lava, { x: 900, y: 0, z: 300 });
   assert.equal(refusal(volcano.session, { x: 0, z: 0, y: 192 }), 'Target unreachable on navigation grid (outside the map or in lava)');
   volcano.session.close();
+});
+
+const SNAP_NOTE = (from: string, to: string, offset: number) =>
+  `target (${from}) is inside solid geometry at y=0: moved to the nearest reachable standable spot, (${to}) at y=0, ${offset} units away`;
+
+test('a target outside the map that lies in the boundary wall is moved inside, with a note, snapped and the stored intent', async () => {
+  const { session } = await playOnMap(0, { x: 900, y: 0, z: 300 });
+  for (const y of [undefined, 0]) {
+    const reply = move(session, { x: -1600, z: -1600, ...(y !== undefined && { y }) });
+    assert.deepEqual(reply.snapped, { from: { x: -1600, z: -1600, ...(y !== undefined && { y }) }, to: { x: -1512, z: -1512, y: 0 }, offsetUnits: 124 });
+    assert.equal(reply.intent.x, -1512);
+    assert.equal(reply.intent.z, -1512);
+    assert.equal(reply.intent.y, 0);
+    assert.equal(reply.note, SNAP_NOTE('-1600, -1600', '-1512, -1512', 124));
+    const state = session.getState() as { you: { intent: { note?: string } } };
+    assert.equal(state.you.intent.note, reply.note);
+  }
+  session.close();
+  const idx = getMaps().findIndex((m) => m.id === 'escritorio');
+  const flag = getMaps()[idx].flagBases[0];
+  const office = await playOnMap(idx, { x: flag.x, y: 0, z: flag.z });
+  const reply = move(office.session, { x: 103, z: -1100 });
+  assert.deepEqual(reply.snapped, { from: { x: 103, z: -1100 }, to: { x: 88, z: -1000, y: 0 }, offsetUnits: 101 });
+  office.session.close();
+});
+
+test('an outside target is refused when the wall has no standable spot within the radius, or when there is no wall or ground at all', async () => {
+  const { session } = await playOnMap(0, { x: 900, y: 0, z: 300 });
+  // in the wall but farther than the radius from every reachable standable spot
+  assert.match(refusal(session, { x: -1700, z: -1700 }), /^Target intersects solid map geometry at y=0 \(/);
+  // beyond the outer face of the wall: not solid and no ground within 72 units
+  assert.equal(refusal(session, { x: 1900, z: 0, y: 0 }), 'Target unreachable on navigation grid (outside the map or in lava)');
+  assert.equal(refusal(session, { x: 9000, z: 9000 }), 'Target unreachable on navigation grid (outside the map or in lava)');
+  session.close();
+  const idx = getMaps().findIndex((m) => m.id === 'escritorio');
+  const flag = getMaps()[idx].flagBases[0];
+  const office = await playOnMap(idx, { x: flag.x, y: 0, z: flag.z });
+  assert.equal(refusal(office.session, { x: -1600, z: -1600 }), 'Target unreachable on navigation grid (outside the map or in lava)');
+  office.session.close();
+});
+
+test('every move_to target around and beyond the map either snaps to a spot with room within the radius or is refused with a documented text', async () => {
+  const documented = /^(Target intersects solid map geometry at y=-?\d+ \(|Target unreachable on navigation grid( \(outside the map or in lava\)$|\. Floors with ground near that x,z: \[|$)|No floor near y=)/;
+  const seen = { snapped: 0, refused: 0 };
+  for (const [index, map] of getMaps().entries()) {
+    const world = new CollisionWorld(map);
+    const nav = new NavGrid(world, map);
+    const reach = { x: Math.max(...nav.nodes.map((n) => Math.abs(n.x))) + 72, z: Math.max(...nav.nodes.map((n) => Math.abs(n.z))) + 72 };
+    const flag = map.flagBases[0];
+    const { session } = await playOnMap(index, { x: flag.x, y: 0, z: flag.z });
+    for (let x = -2400; x <= 2400; x += 40) {
+      for (let z = -2400; z <= 2400; z += 40) {
+        // only targets with no grid node within 72 units, so a plain accept is impossible and any accept is a snap
+        if (Math.abs(x) <= reach.x && Math.abs(z) <= reach.z) continue;
+        let reply: MoveReply;
+        try {
+          reply = move(session, { x, z });
+        } catch (e) {
+          assert.match((e as Error).message, documented, `${map.id} ${x},${z}`);
+          seen.refused++;
+          continue;
+        }
+        assert.ok(reply.snapped && reply.note, `${map.id} ${x},${z}: an accepted target outside the node box is a snap and says so`);
+        const { to, offsetUnits } = reply.snapped;
+        assert.ok(offsetUnits <= MOVE_TO_SNAP_RADIUS_UNITS, `${map.id} ${x},${z}: offset ${offsetUnits}`);
+        assert.ok(!world.withDoorsOpen(() => world.hullOverlaps(to.x, to.y + 0.1, to.z, STAND_HEIGHT)), `${map.id} ${x},${z}: snapped into a hull at ${to.x},${to.z}`);
+        seen.snapped++;
+      }
+    }
+    session.close();
+  }
+  assert.ok(seen.snapped > 20 && seen.refused > 1000, JSON.stringify(seen));
 });
 
 test('move_to without y while skydiving over a solid is not snapped', async () => {
@@ -2309,7 +2385,7 @@ test('the move_to snap agrees with an independent oracle on every map, many star
           (n) =>
             reach.has(n.id) &&
             Math.hypot(n.x - x, n.z - z) <= MOVE_TO_SNAP_RADIUS_UNITS &&
-            (y === undefined || Math.abs(n.y - y) <= 48) &&
+            (y === undefined || Math.abs(n.y - y) <= MOVE_TO_FLOOR_SLACK_UNITS) &&
             !map.lifts.some((l) => inFootprint(l, n.x, n.z)) &&
             !lavaAt(map, n.x, n.y, n.z) &&
             !world.withDoorsOpen(() => world.hullOverlaps(n.x, n.y + 0.1, n.z, STAND_HEIGHT)),
@@ -2417,18 +2493,21 @@ test('a landmark in the middle of an escalator is moved to the tread beside it w
 
 test('a planted bug moves move_to off its desk and says why', async () => {
   const { session, snap, self } = await defusion();
-  Object.assign(self, { x: 300, y: 0, z: 0, onGround: true, dropping: false });
-  snap([4, 2, 110, 0, 0, 10200, 5200, 1, 0, 0, 1, 0, 1]);
-  const reply = move(session, { x: 110, z: 0 });
-  assert.match(reply.note ?? '', /^target \(\d+, \d+\) is inside solid geometry at y=0: moved to the nearest reachable standable spot/);
-  session.close();
-});
-
-test('move_to without y while skydiving is not called solid because of the clip column over the roof', async () => {
-  const { session, socket } = await onEscritorio();
-  livingSnap(socket, escritorioSpawn);
-  // beyond the walls the grid has no ground, and at skydive height the point is inside the roof's clip column
-  assert.equal(refusal(session, { x: -1500, z: -1300 }), 'Target unreachable on navigation grid');
+  const map = getMap(welcome.match.map);
+  const { x, z } = map.flagBases[0];
+  Object.assign(self, { x, y: 0, z: z + 100, onGround: true, dropping: false });
+  snap([]);
+  assert.equal(move(session, { x, z }).snapped, undefined, 'without the desk the spot is plain ground');
+  snap([4, -1, x, 0, z, 20200, 0, 0, 0, 0, 1]);
+  const reply = move(session, { x, z });
+  assert.match(reply.note ?? '', /^target \(-?\d+, -?\d+\) is inside solid geometry at y=0: moved to the nearest reachable standable spot/);
+  assert.ok(reply.snapped, 'the desk is a solid: the target is moved');
+  const { to, offsetUnits } = reply.snapped;
+  // off the desk: beyond its half size and the hull's radius, so a standing player does not overlap it
+  assert.ok(Math.max(Math.abs(to.x - x), Math.abs(to.z - z)) > BOMB_DESK_SIZE_UNITS / 2 + PLAYER_RADIUS, `snapped ${to.x},${to.z} is on or against the desk`);
+  assert.ok(offsetUnits <= MOVE_TO_SNAP_RADIUS_UNITS);
+  const world = new CollisionWorld(map);
+  assert.ok(!world.withDoorsOpen(() => world.hullOverlaps(to.x, to.y + 0.1, to.z, STAND_HEIGHT)), 'no room for a standing hull at the snapped spot');
   session.close();
 });
 
@@ -2456,7 +2535,7 @@ test('every floor a refusal labels walkable is accepted when move_to is asked fo
           }
           // a named floor that move_to accepts here is never the one the cap dropped
           for (const y of named) {
-            if (floors.some((f) => f.walkable && Math.abs(f.y - y) <= 48)) { samples.namedWalkable++; continue; }
+            if (floors.some((f) => f.walkable && Math.abs(f.y - y) <= MOVE_TO_FLOOR_SLACK_UNITS)) { samples.namedWalkable++; continue; }
             if (moved(session, { x, z, y })) continue;
             assert.notEqual(refusal(session, { x, z, y }), '', `${map.id} ${x},${z}: move_to accepts named floor y=${y} but the refusal does not list it (${message})`);
           }

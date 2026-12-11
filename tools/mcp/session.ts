@@ -43,7 +43,7 @@ import { silent, type Log } from './log.ts';
 import { welcome, decodeSnapshot, renderView, bombProp, lunchColleagues, type ViewSound, type WorldView } from './view.ts';
 /** Heard sounds waiting for the next read; older ones are dropped, as events are. */
 /** A move_to height may be this far from the floor the grid has at that spot before it counts as a wrong floor (units). */
-const MOVE_TO_FLOOR_SLACK_UNITS = 48;
+export const MOVE_TO_FLOOR_SLACK_UNITS = 48;
 /** Floors listed in a refusal beyond the walkable ones, which are never dropped. */
 const MOVE_TO_FLOORS_LISTED = 8;
 /** How far a move_to target inside solid geometry may be moved to the nearest standable spot (units, a tuning value; a nav cell is 48). */

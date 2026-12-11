@@ -1430,9 +1430,9 @@ test('move_to resolves a height near a floor to the height the pilot will actual
 type Moved = { intent: { x: number; z: number; y?: number }; note?: string };
 const jsonOf = <T>(value: object): T => JSON.parse(JSON.stringify(value)) as T;
 
-// Both shafts of Shopping Valhalla (lifts[0] south, z -616; lifts[1] north, z 616), the pilot starting on the atrium side of each.
+// Both shafts of Shopping Valhalla (lifts[0] north, z -616; lifts[1] south, z 616; -z is north), the pilot starting on the atrium side of each.
 for (const [index, side] of [[0, -1], [1, 1]] as const) {
-  const name = side < 0 ? 'south' : 'north';
+  const name = side < 0 ? 'north' : 'south';
   test(`move_to inside the ${name} lift shaft is moved to the floor doorway, with a note, with or without y`, async () => {
     const { session } = await playOnShopping({ x: 0, y: 0, z: side * 450 }, 100);
     const shaft = getMap(2)!.lifts[index];
@@ -1458,6 +1458,67 @@ for (const [index, side] of [[0, -1], [1, 1]] as const) {
     assert.deepEqual([outside.intent.x, outside.intent.z, outside.note], [0, side * 300, undefined]);
   });
 }
+
+test('move_to inside the lift shaft: the doorway alone, and the doorway then the snap when a bug desk stands on it', async () => {
+  const { session, snap, self } = await defusion(2);
+  const shafts = getMap(2).lifts;
+  const inShaft = (x: number, z: number) => shafts.some((l) => inFootprint(l, x, z));
+  Object.assign(self, { x: 0, y: 0, z: -450, onGround: true, dropping: false });
+  snap([]);
+  const shaftNote = (x: number, z: number) => `target (0, -590) is inside the lift shaft, where the cab carries you away: moved to the exit of floor y=192, (${x}, ${z})`;
+  const plain = move(session, { x: 0, z: -590, y: 192 });
+  assert.ok(!inShaft(plain.intent.x, plain.intent.z), 'the doorway is outside the shaft');
+  assert.equal(plain.intent.y, 192);
+  assert.equal(plain.note, shaftNote(plain.intent.x, plain.intent.z), 'only the shaft note');
+  assert.equal(plain.snapped, undefined);
+  const exit = { x: plain.intent.x, z: plain.intent.z };
+
+  // a desk on the doorway exit: the target is first moved to the doorway, then off the desk
+  snap([4, -1, exit.x, 192, exit.z, 20200, 0, 0, 0, 0, 1]);
+  const reply = move(session, { x: 0, z: -590, y: 192 });
+  const shaftPart = shaftNote(exit.x, exit.z);
+  assert.ok(reply.snapped, 'the desk is solid: the doorway is moved off it');
+  assert.match(
+    reply.note ?? '',
+    new RegExp(`^${shaftPart.replace(/[()]/g, '\\$&')}; target \\(${exit.x}, ${exit.z}\\) is inside solid geometry at y=192: moved to the nearest reachable standable spot, \\(-?\\d+, -?\\d+\\) at y=192, \\d+ units away$`),
+  );
+  const { from, to, offsetUnits } = reply.snapped;
+  assert.deepEqual(from, { x: exit.x, z: exit.z, y: 192 }, 'the snap is measured from the doorway, not from the asked point');
+  assert.ok(!inShaft(to.x, to.z), 'the snapped spot is outside every lift footprint');
+  assert.ok(Math.hypot(to.x - exit.x, to.z - exit.z) <= MOVE_TO_SNAP_RADIUS_UNITS);
+  assert.equal(offsetUnits, Math.round(Math.hypot(to.x - exit.x, to.z - exit.z)));
+  assert.ok(Math.max(Math.abs(to.x - exit.x), Math.abs(to.z - exit.z)) > BOMB_DESK_SIZE_UNITS / 2, 'off the desk');
+  assert.deepEqual([reply.intent.x, reply.intent.z, reply.intent.y], [to.x, to.z, to.y]);
+  const shown = jsonOf<{ you: { intent: { note?: string } } }>(session.getState()).you.intent;
+  assert.equal(shown.note, reply.note, 'get_state shows the same note');
+  session.close();
+});
+
+test('every floor floorsNear lists as walkable beside a lift shaft resolves to a doorway outside it and is accepted by move_to', async () => {
+  let listed = 0;
+  for (const id of ['shopping', 'shopping-natal']) {
+    const index = getMaps().findIndex((m) => m.id === id);
+    const map = getMaps()[index];
+    const world = new CollisionWorld(map);
+    const nav = new NavGrid(world, map);
+    const start = nav.nearest(0, 0, -450)!;
+    const { session } = await playOnMap(index, { x: 0, y: 0, z: -450 });
+    for (const [x, z] of [[0, -616], [0, -590], [-68, -648], [0, 616]]) {
+      const floors = [...floorsNear(nav, world, start, x, z).matchAll(/y=(-?\d+) walkable/g)].map((m) => Number(m[1]));
+      for (const y of floors) {
+        listed++;
+        const verdict = judgeMoveTo(nav, world, start, x, z, y, y);
+        assert.equal(verdict.kind, 'ok', `${id} ${x},${z} y=${y}`);
+        if (verdict.kind !== 'ok') continue;
+        assert.ok(!map.lifts.some((l) => inFootprint(l, verdict.end.x, verdict.end.z)), `${id} ${x},${z} y=${y}: end ${verdict.end.x},${verdict.end.z} is in a shaft`);
+        const reply = move(session, { x, z, y });
+        assert.ok(!map.lifts.some((l) => inFootprint(l, reply.intent.x, reply.intent.z)), `${id} ${x},${z} y=${y}: move_to left the intent in a shaft`);
+      }
+    }
+    session.close();
+  }
+  assert.ok(listed >= 12, `only ${listed} listed floors checked`);
+});
 
 test('get_state keeps the move_to note on you.intent while that move_to is the intent, and drops it with the next intent', async () => {
   const { session } = await playOnShopping({ x: 0, y: 0, z: -450 }, 100);
@@ -1548,6 +1609,29 @@ test('a pilot that walks a move_to into the shaft ends at the doorway, arrives, 
   });
   assert.ok(!wasInside, 'carried into the shaft');
   assert.ok(arrived(), 'still arrived');
+});
+
+test('the snap note stays on you.intent after the pilot arrived at the snapped spot, and the next intent drops it', async () => {
+  const harness = await playOnShopping({ x: 0, y: 0, z: -450 }, 100);
+  const { session } = harness;
+  assert.equal(session.state.phase, 'playing');
+  if (session.state.phase !== 'playing') return;
+  const player = createPlayerState();
+  Object.assign(player, { x: 0, y: 0, z: -450, health: 100, onGround: true });
+  // the fountain's middle is inside its basin: moved to a spot beside it
+  const reply = jsonOf<MoveReply>(session.setIntent({ kind: 'moveTo', x: 0, z: 0 }));
+  assert.ok(reply.snapped && reply.note, 'the fountain target is a snap');
+  const shown = () => jsonOf<{ you: { intent: { kind: string; note?: string; arrived?: boolean } } }>(session.getState()).you.intent;
+  assert.equal(shown().arrived, false);
+  const arrivedAt = drivePilot(harness, player, session.state.world, 60 * 40, () => shown().arrived === true);
+  assert.ok(arrivedAt > 0, `never arrived, stopped at ${[player.x, player.y, player.z].map(Math.round)}`);
+  assert.equal(shown().note, reply.note, 'the note is still there once arrived');
+  session.setIntent({ kind: 'hunt' });
+  assert.deepEqual(shown(), { kind: 'hunt' });
+  session.setIntent({ kind: 'moveTo', x: 0, z: 0 });
+  session.setIntent({ kind: 'idle' });
+  assert.deepEqual(shown(), { kind: 'idle' });
+  session.close();
 });
 
 test('move_to refuses with a clear error when the floor has no way out of the shaft, also while skydiving', async () => {
@@ -2110,6 +2194,17 @@ test('moveTo and attack still end on a map change', async () => {
   assert.equal(intentOf(session), 'idle');
 });
 
+test('a move_to note does not survive a map change: the intent is idle with no note', async () => {
+  const { session, socket } = await playOnShopping({ x: 0, y: 0, z: -450 }, 100);
+  const shown = () => jsonOf<{ you: { intent: { kind: string; note?: string } } }>(session.getState()).you.intent;
+  const reply = jsonOf<Moved>(session.setIntent({ kind: 'moveTo', x: 0, z: -590, y: 192 }));
+  assert.ok(reply.note, 'the shaft note is there');
+  assert.equal(shown().note, reply.note);
+  socket.message({ t: 'match', match: matchOn(0, 'live') });
+  assert.deepEqual(shown(), { kind: 'idle' });
+  session.close();
+});
+
 test('move_to waits for the first living snapshot, then applies', async () => {
   const { session, socket } = await joinedSession();
   const call = session.setIntentWhenReady(reachable().target);
@@ -2311,6 +2406,15 @@ const moved = (session: GameSession, goal: { x: number; z: number; y?: number })
 };
 const move = (session: GameSession, goal: { x: number; z: number; y?: number }) => session.setIntent({ kind: 'moveTo', ...goal }) as MoveReply;
 
+test('moved() treats a known refusal as not moved and rethrows any other failure', () => {
+  const failing = (error: Error) => ({ setIntent: () => { throw error; } }) as unknown as GameSession;
+  for (const text of ['Target intersects solid map geometry at y=0 (a wall)', 'Target unreachable on navigation grid', 'No floor near y=192 at that x,z (the nearest is at y=0)'])
+    assert.equal(moved(failing(new Error(text)), { x: 0, z: 0 }), false, text);
+  const bug = new TypeError("Cannot read properties of undefined (reading 'x')");
+  assert.throws(() => moved(failing(bug), { x: 0, z: 0 }), (e) => e === bug);
+  assert.throws(() => moved(failing(new Error('Socket closed')), { x: 0, z: 0 }), /Socket closed/);
+});
+
 test('a landmark inside the Bigorna is moved to the platform step around it, with a note, the offset and the stored intent', async () => {
   const { session } = await playOnMap(0, { x: 900, y: 0, z: 300 });
   const reply = move(session, { x: 0, z: 0 });
@@ -2408,37 +2512,80 @@ test('an outside target is refused when the wall has no standable spot within th
   office.session.close();
 });
 
-test('every move_to target around and beyond the map either snaps to a spot with room within the radius or is refused with a documented text', async () => {
-  const documented = /^(Target intersects solid map geometry at y=-?\d+ \(|Target unreachable on navigation grid( \(outside the map or in lava\)$|\. Floors with ground near that x,z: \[|$)|No floor near y=)/;
-  const seen = { snapped: 0, refused: 0 };
+test('every move_to target around and beyond the map is classified by the rules alone: snapped to a cheapest qualifying spot, refused as solid, or unreachable', async () => {
+  // the radius the README states, kept as its own literal so a change of the constant cannot move the oracle with it
+  const DOCUMENTED_SNAP_RADIUS_UNITS = 160;
+  const counts: Record<string, { snapped: number; solidRefused: number; unreachable: number }> = {};
   for (const [index, map] of getMaps().entries()) {
     const world = new CollisionWorld(map);
     const nav = new NavGrid(world, map);
     const reach = { x: Math.max(...nav.nodes.map((n) => Math.abs(n.x))) + 72, z: Math.max(...nav.nodes.map((n) => Math.abs(n.z))) + 72 };
     const flag = map.flagBases[0];
+    const from = nav.nearest(flag.x, 0, flag.z)!;
+    const walkable = new Set(nav.reachableFrom(from).map((n) => n.id));
     const { session } = await playOnMap(index, { x: flag.x, y: 0, z: flag.z });
+    const seen = (counts[map.id] = { snapped: 0, solidRefused: 0, unreachable: 0 });
     for (let x = -2400; x <= 2400; x += 40) {
       for (let z = -2400; z <= 2400; z += 40) {
         // only targets with no grid node within 72 units, so a plain accept is impossible and any accept is a snap
         if (Math.abs(x) <= reach.x && Math.abs(z) <= reach.z) continue;
-        let reply: MoveReply;
+        const solid = world.withDoorsOpen(() => world.hullOverlaps(x, 0.1, z, STAND_HEIGHT));
+        const qualifying = solid
+          ? nav.nodes.filter(
+              (n) =>
+                walkable.has(n.id) &&
+                Math.hypot(n.x - x, n.z - z) <= DOCUMENTED_SNAP_RADIUS_UNITS &&
+                !map.lifts.some((l) => inFootprint(l, n.x, n.z)) &&
+                !world.withDoorsOpen(() => world.hullOverlaps(n.x, n.y + 0.1, n.z, STAND_HEIGHT)),
+            )
+          : [];
+        const cost = (n: NavNode) => Math.hypot(n.x - x, n.z - z) + Math.abs(n.y);
+        let reply: MoveReply | null = null;
+        let message = '';
         try {
           reply = move(session, { x, z });
         } catch (e) {
-          assert.match((e as Error).message, documented, `${map.id} ${x},${z}`);
-          seen.refused++;
-          continue;
+          message = (e as Error).message;
         }
-        assert.ok(reply.snapped && reply.note, `${map.id} ${x},${z}: an accepted target outside the node box is a snap and says so`);
-        const { to, offsetUnits } = reply.snapped;
-        assert.ok(offsetUnits <= MOVE_TO_SNAP_RADIUS_UNITS, `${map.id} ${x},${z}: offset ${offsetUnits}`);
-        assert.ok(!world.withDoorsOpen(() => world.hullOverlaps(to.x, to.y + 0.1, to.z, STAND_HEIGHT)), `${map.id} ${x},${z}: snapped into a hull at ${to.x},${to.z}`);
-        seen.snapped++;
+        const where = `${map.id} ${x},${z}`;
+        if (solid && qualifying.length > 0) {
+          assert.ok(reply?.snapped && reply.note, `${where}: solid with ${qualifying.length} qualifying spot(s) must snap, got: ${message}`);
+          const { to } = reply.snapped;
+          const picked = qualifying.find((n) => n.x === to.x && n.y === to.y && n.z === to.z);
+          assert.ok(picked, `${where}: snapped to ${JSON.stringify(to)}, which no rule allows`);
+          assert.ok(cost(picked) <= Math.min(...qualifying.map(cost)) + 1e-9, `${where}: a cheaper spot exists`);
+          seen.snapped++;
+        } else if (solid) {
+          assert.match(message, /^Target intersects solid map geometry at y=0 \(/, `${where}: solid with no spot must be refused as solid, got ${reply ? 'a snap' : message}`);
+          seen.solidRefused++;
+        } else {
+          assert.equal(message, 'Target unreachable on navigation grid (outside the map or in lava)', `${where}: not solid, so unreachable${reply ? ' (it was accepted)' : ''}`);
+          seen.unreachable++;
+        }
       }
     }
     session.close();
   }
-  assert.ok(seen.snapped > 20 && seen.refused > 1000, JSON.stringify(seen));
+  // Measured on the 40-unit sweep: snapped 644, solidRefused 1396, unreachable 6360 on every map but the Escritório (440, 1302,
+  // 9348). Each minimum is about half of that, so a rule that quietly stops snapping or refusing cannot pass on an empty sweep.
+  const minimum = { snapped: 320, solidRefused: 690, unreachable: 3180 };
+  const office = { snapped: 220, solidRefused: 650, unreachable: 4670 };
+  for (const [id, seen] of Object.entries(counts)) {
+    const floor = id === 'escritorio' ? office : minimum;
+    for (const key of ['snapped', 'solidRefused', 'unreachable'] as const) assert.ok(seen[key] >= floor[key], `${id}: ${key} ${seen[key]} < ${floor[key]}`);
+  }
+});
+
+test('an out-of-map target with a ground node within 72 units but the y of another floor is refused as "No floor near", and one in the wall with no spot on that floor as solid', async () => {
+  for (const id of ['shopping', 'shopping-natal']) {
+    const index = getMaps().findIndex((m) => m.id === id);
+    const { session } = await playOnMap(index, { x: 0, y: 0, z: -450 });
+    // outside the walls, within 72 units of a ground node
+    assert.equal(refusal(session, { x: 1518, z: -1504, y: 192 }), 'No floor near y=192 at that x,z (the nearest is at y=0)', id);
+    // in the wall, the food court deck has no node within the snap radius
+    assert.match(refusal(session, { x: -1800, z: -1800, y: 192 }), /^Target intersects solid map geometry at y=192 \(/, id);
+    session.close();
+  }
 });
 
 test('move_to without y while skydiving over a solid is not snapped', async () => {
@@ -2528,6 +2675,17 @@ test('snapToStandable breaks equal costs by the smaller height gap, then the sma
     assert.equal(snapToStandable(stubGrid(order), stubWorld(), start, 0, 0, 0, undefined)?.node.id, 3, 'the lower id wins a full tie');
   }
   assert.equal(snapToStandable(stubGrid([node(1, 161, 0, 0)]), stubWorld(), start, 0, 0, 0, undefined), null, 'beyond the radius');
+});
+
+test('snapToStandable takes a node at the radius and refuses one just past it', () => {
+  const start = node(0, 500, 0, 500);
+  for (const distance of [159, 160]) {
+    const hit = snapToStandable(stubGrid([node(1, 0, 0, distance)]), stubWorld(), start, 0, 0, 0, undefined);
+    assert.equal(hit?.node.id, 1, `a node ${distance} units away is in reach`);
+    assert.equal(hit?.offsetUnits, distance);
+  }
+  assert.equal(snapToStandable(stubGrid([node(1, 0, 0, 161)]), stubWorld(), start, 0, 0, 0, undefined), null, 'a node 161 units away is not');
+  assert.equal(MOVE_TO_SNAP_RADIUS_UNITS, 160, 'the radius the docs state');
 });
 
 test('snapToStandable weighs the height gap against the horizontal distance', () => {

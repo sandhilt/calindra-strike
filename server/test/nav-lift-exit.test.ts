@@ -115,8 +115,8 @@ for (const id of ['shopping', 'shopping-natal']) {
   map.lifts.forEach((lift, index) => {
     const centreZ = (lift.minZ + lift.maxZ) / 2;
     const side = Math.sign(centreZ);
-    // the playtest calls the shaft at z -616 the south one
-    const name = side < 0 ? 'south' : 'north';
+    // -z is north in this repo (shopping-levels.ts: the lift is "in the north half"), so the shaft at z -616 is the north one
+    const name = side < 0 ? 'north' : 'south';
     // two points inside the footprint, towards the atrium side of the shaft
     const points = [side * 590, side * 616];
 

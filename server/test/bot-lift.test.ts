@@ -138,6 +138,17 @@ describe('bots and the glass lift', () => {
     }
     assert.ok(arrivedAt > 0, 'arrived');
     assert.ok(Math.abs(self.state.y - exit.y) <= 20);
-    assert.ok(passes >= 3, `the cab stopped at the exit floor ${passes} times while the pilot stood outside`);
+    // Independent oracle: the cab is a pure function of the tick, so count from liftCab alone, in a loop of its own over the
+    // same ticks after the arrival, the rising edges of "cab stopped at the exit's floor"
+    const stoppedAtExit = (tick: number) => {
+      const cab = liftCab(shaft, tick);
+      return cab.moving === 0 && Math.abs(cab.y - exit.y) < 1;
+    };
+    let expected = 0;
+    for (let tick = arrivedAt; tick <= TICK_RATE * 90; tick++) if (stoppedAtExit(tick) && !stoppedAtExit(tick - 1)) expected++;
+    const secondsAfterArrival = (TICK_RATE * 90 - arrivedAt) / TICK_RATE;
+    assert.equal(passes, expected, 'the count is one per arrival of the cab at the exit floor');
+    assert.ok(expected > 0, 'the cab stopped at the exit floor while the pilot stood outside');
+    assert.ok(expected < secondsAfterArrival, `${expected} passes is not a per-second count (${secondsAfterArrival} s after arriving)`);
   });
 });

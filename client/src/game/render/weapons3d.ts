@@ -7,7 +7,7 @@ import { pistolPlacement } from './dual-pistols.ts';
 import { chamberStep } from './drum-anim.ts';
 import { RUNES, strokeBox, type RuneId } from './runes.ts';
 import type { ReloadPose } from './reload-anim.ts';
-import { REFLEX_RISE_UNITS, RUNE_DEPTH_UNITS, ammoPipsOf, renderSpec, type AmmoPipsMount, type Block, type Finish, type GeometryByFamily, type PistolPart, type PistolPlace, type ReflexMount, type RenderFamily, type RenderSpec } from './weapon-render-spec.ts';
+import { REFLEX_RISE_UNITS, RUNE_DEPTH_UNITS, ammoPipsOf, renderSpec, type AmmoPipsMount, type Block, type Finish, type FlatTop, type GeometryByFamily, type PistolPart, type ScopeGlass, type PistolPlace, type ReflexMount, type RenderFamily, type RenderSpec } from './weapon-render-spec.ts';
 
 export { RIFLE_DOT_HEIGHT_UNITS } from './weapon-render-spec.ts';
 
@@ -25,10 +25,13 @@ const mats = {
   limeDim: new THREE.MeshStandardMaterial({ color: '#7fbf12', roughness: 0.5, metalness: 0.2 }),
   // Coated scope glass: a dark blue-green see-through lens with a faint lime coating glint.
   lens: new THREE.MeshPhysicalMaterial({ color: '#1d3a46', emissive: '#a5fa00', emissiveIntensity: 0.12, roughness: 0.02, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0, transparent: true, opacity: 0.7 }),
+  // Green scope glass for the open tubes: see-through tints (the scene shows through), no depth write so the two lenses never hide each other.
+  scopeGlassDeep: new THREE.MeshPhysicalMaterial({ color: '#1f7a40', emissive: '#a5fa00', emissiveIntensity: 0.05, roughness: 0.02, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0, transparent: true, opacity: 0.6, depthWrite: false }),
+  scopeGlassRinged: new THREE.MeshPhysicalMaterial({ color: '#2f9a55', emissive: '#a5fa00', emissiveIntensity: 0.1, roughness: 0.02, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0, transparent: true, opacity: 0.45, depthWrite: false }),
+  // The open scope tube and its collars: the finish of `gun`, with the bore wall lit like the rest.
+  scopeShell: new THREE.MeshStandardMaterial({ color: '#2f3338', roughness: 0.45, metalness: 0.45 }),
   // The rune reticle of the ring sights: unlit, so it stays bright in shade.
   reticle: new THREE.MeshBasicMaterial({ color: '#a5fa00' }),
-  // Red dot optic: the dot is unlit so it stays bright in shade.
-  dot: new THREE.MeshBasicMaterial({ color: '#ff2a1a' }),
   hull: new THREE.MeshStandardMaterial({ color: '#b3261e', roughness: 0.55 }),
   brass: new THREE.MeshStandardMaterial({ color: '#c9a227', roughness: 0.3, metalness: 0.7 }),
   // Gold and walnut are reserved for the Carrapeta Dourada skin.
@@ -53,11 +56,9 @@ const mats = {
   shieldGlass: new THREE.MeshStandardMaterial({ color: '#a9d4e2', roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false }),
 };
 
-/** The rune reticle of a ring sight. It stands clear of the ring on purpose, so the connectivity test skips it. */
+/** The lit rune reticle of a reflex sight. It sits inside its window on purpose, clear of the frame, so the connectivity test skips it. */
 export const RETICLE_MATERIAL: THREE.Material = mats.reticle;
 
-/** The lit dot of a red dot optic. It sits inside its window on purpose, clear of the frame, so the connectivity test skips it. */
-export const RED_DOT_MATERIAL: THREE.Material = mats.dot;
 
 /** The material of each part finish a gun model names in its render spec. */
 const FINISH: Record<Finish, THREE.Material> = {
@@ -105,7 +106,7 @@ function buildShield(g: THREE.Group, skin: WeaponSkin): void {
 
 /** The gilded finish remaps the gun materials: dark metal turns to gold, polymer to walnut, the lime accents to bright gold. */
 const GILDED = new Map<THREE.Material, THREE.Material>([
-  [mats.gun, mats.gold], [mats.gun2, mats.goldDark], [mats.steel, mats.gold], [mats.poly, mats.walnut],
+  [mats.gun, mats.gold], [mats.scopeShell, mats.gold], [mats.gun2, mats.goldDark], [mats.steel, mats.gold], [mats.poly, mats.walnut],
   [mats.lime, mats.gold], [mats.limeDim, mats.goldDark], [mats.rune, mats.runeGold], [mats.ammoLime, mats.ammoGold],
   [mats.bronze, mats.gold], [mats.raven, mats.goldDark], [mats.ash, mats.walnut], [mats.bone, mats.walnut],
 ]);
@@ -155,57 +156,29 @@ const LAUNCHER_SKINS: Record<WeaponSkin, {
   carrapeta: { furniture: mats.walnut, trim: mats.gold, rings: mats.gold, darkTrim: mats.goldDark, shells: mats.brass, emblem: true },
 };
 
-/** The smallest the centre dot of a ring sight is drawn (model units), so it still reads on a small sight. Tuning value. */
+/** The smallest the centre dot of a reflex sight's reticle is drawn (model units), so it still reads on a small sight. Tuning value. */
 const DOT_MIN_UNITS = 0.4;
-/** The ring's centre line at scale 1 (model units). Its tube is a quarter unit thick, so the outer edge stands 1.5 out. */
-const RING_RADIUS_UNITS = 1.25;
-/** The rune is drawn this tall at scale 1, inside the ring's inner edge. */
+/** The rune is drawn this tall at scale 1, inside the frame's window (2.4 clear). */
 const RUNE_HEIGHT_UNITS = 1.3;
-/** The reticle's stroke width, and how far behind the ring it is laid (scale 1, model units). */
+/** The reticle's stroke width (scale 1, model units). */
 const RETICLE_STROKE_UNITS = 0.1;
-const RETICLE_BEHIND_UNITS = 0.3;
+/** How far behind the frame's centre the lit rune is laid, so the eye sees it clear of the tinted glass (scale 1, model units). */
+const RETICLE_REAR_UNITS = 1.2;
 
 /**
- * A rune ring sight standing on the gun: a wedge on the rail under a bronze collar, a bronze ring upright round the line of sight, a
- * thin lens filling it and the rune as its reticle, lit, at the rear of the ring. The rune's origin is the ring's centre, and that is
- * the gun's `sightTop`, which `ads-view.ts` lifts to the eye line.
- */
-/**
- * A reflex optic standing on the gun: an open frame, the tinted glass at its front and the lit red dot at the rear, so the eye
- * sees the dot clear of the tint. `mount.scale` 1 is the R7's. The dot is `REFLEX_RISE_UNITS` x scale over the rail, which
+ * A reflex optic standing on the gun: the R7's open dark frame, the tinted glass at its front and the lit rune at the rear, so the eye
+ * sees the rune clear of the tint. `mount.scale` 1 is the R7's. The rune's origin is `REFLEX_RISE_UNITS` x scale over the rail, which
  * is the `sightTop` that `ads-view.ts` lifts to the eye line.
  */
-function redDotSight(g: THREE.Group, { rail, z, scale: s }: ReflexMount): void {
-  const dotY = rail + REFLEX_RISE_UNITS * s;
+function reflexSight(g: THREE.Group, { rail, z, scale: s, rune }: ReflexMount): void {
+  const centreY = rail + REFLEX_RISE_UNITS * s;
   bx(g, 1.4 * s, 0.5 * s, 4.4 * s, mats.gun, 0, rail + 0.25 * s, z);
   bx(g, 2.4 * s, 0.5 * s, 3.6 * s, mats.gun2, 0, rail + 0.75 * s, z);
-  for (const x of [-1.1, 1.1]) bx(g, 0.4 * s, 2.4 * s, 3.6 * s, mats.gun2, x * s, dotY, z);
-  bx(g, 2.4 * s, 0.5 * s, 3.6 * s, mats.gun2, 0, dotY + 1.45 * s, z);
-  bx(g, 1.8 * s, 2.4 * s, 0.12 * s, mats.lens, 0, dotY, z - 1.4 * s);
-  // The lit dot keeps a readable size on the small sights.
-  const dotSize = Math.max(DOT_MIN_UNITS, 0.5 * s);
-  bx(g, dotSize, dotSize, 0.1, mats.dot, 0, dotY, z + 1.2 * s);
-}
-
-/** The sight a reflex mount names: a rune ring sight when it has a rune, else the red dot optic. */
-function reflexSight(g: THREE.Group, mount: ReflexMount): void {
-  if (mount.rune) ringSight(g, mount, mount.rune);
-  else redDotSight(g, mount);
-}
-
-function ringSight(g: THREE.Group, { rail, z, scale: s }: ReflexMount, rune: RuneId): void {
-  const centreY = rail + REFLEX_RISE_UNITS * s;
-  // The ring stands on the collar and the collar on the wedge, so the parts overlap and the sight is one piece.
-  bx(g, 2.2 * s, 0.9 * s, 3.2 * s, mats.gun, 0, rail + 0.45 * s, z);
-  bx(g, 1.6 * s, 0.4 * s, 2.4 * s, mats.bronze, 0, rail + 1 * s, z);
-  const ring = new THREE.Mesh(sightRingGeo, mats.bronze);
-  ring.scale.setScalar(RING_RADIUS_UNITS * s);
-  ring.position.set(0, centreY, z);
-  g.add(ring);
-  // The lens fills the ring's inner edge, which is 1.0 out at scale 1.
-  cyl(g, s, 0.1 * s, mats.lens, 0, centreY, z);
+  for (const x of [-1.1, 1.1]) bx(g, 0.4 * s, 2.4 * s, 3.6 * s, mats.gun2, x * s, centreY, z);
+  bx(g, 2.4 * s, 0.5 * s, 3.6 * s, mats.gun2, 0, centreY + 1.45 * s, z);
+  bx(g, 1.8 * s, 2.4 * s, 0.12 * s, mats.lens, 0, centreY, z - 1.4 * s);
   const stroke = RETICLE_STROKE_UNITS * s;
-  const rearZ = z + RETICLE_BEHIND_UNITS * s;
+  const rearZ = z + RETICLE_REAR_UNITS * s;
   for (const line of RUNES[rune]) {
     const { x, y, length, angle } = strokeBox(line, RUNE_HEIGHT_UNITS * s);
     bx(g, length + stroke, stroke, stroke, RETICLE_MATERIAL, x, centreY + y, rearZ, 0, 0, angle);
@@ -230,11 +203,9 @@ const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 /** One round of the ammo belt, lying across the gun (axis X), and the glowing base of a tracer, on the end that faces outward. */
 const roundGeo = new THREE.CylinderGeometry(0.42, 0.42, 2.6, 8).rotateZ(Math.PI / 2);
 const tracerTipGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.7, 8).rotateZ(Math.PI / 2);
-/** The ring of a rune sight at unit size (a torus in the xy plane, so its axis runs along the gun), scaled per sight. */
-const sightRingGeo = new THREE.TorusGeometry(1, 0.2, 8, 28);
 
 export const SHARED_WEAPON_RESOURCES: ReadonlySet<THREE.BufferGeometry | THREE.Material | THREE.Texture> = new Set([
-  ...Object.values(mats), rifleMagazineGeo, boxGeo, roundGeo, tracerTipGeo, sightRingGeo,
+  ...Object.values(mats), rifleMagazineGeo, boxGeo, roundGeo, tracerTipGeo,
 ]);
 
 function bx(g: THREE.Object3D, w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): THREE.Mesh {
@@ -873,17 +844,55 @@ function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily
   rig.handTarget.set(0, -3.4, -7);
 }
 
-/** A scope on its mount, which stands on the receiver and reaches up into the tube. */
-function scope(g: THREE.Group, shape: CylinderShape, receiver: BoxShape): void {
+/** How each scope glass is built: its lens, whether the tube is open (so the scene shows through) and whether a lime ring frames each lens. */
+const SCOPE_GLASS: Readonly<Record<ScopeGlass, { lens: THREE.Material; open: boolean; ring: boolean }>> = {
+  coated: { lens: mats.lens, open: false, ring: false },
+  green: { lens: mats.scopeGlassDeep, open: true, ring: false },
+  'green-ringed': { lens: mats.scopeGlassRinged, open: true, ring: true },
+};
+/** How far a scope's lens sits outside its collar (units), and how far its lime ring sits outside the lens. */
+const SCOPE_LENS_OFFSET_UNITS = 1.1;
+const SCOPE_RING_OFFSET_UNITS = 1.3;
+
+/** The scope's tube and both collars as one open shell, turned from a profile: the bore stays clear end to end. */
+function openScopeShell(g: THREE.Group, radius: number, front: number, rear: number, y: number, z: number): void {
+  const bore = radius - 0.2;
+  const profile: ReadonlyArray<readonly [number, number]> = [
+    [bore, front - 1], [radius + 0.4, front - 1], [radius + 0.4, front + 1], [radius, front + 1],
+    [radius, rear - 1], [radius + 0.2, rear - 1], [radius + 0.2, rear + 1], [bore, rear + 1], [bore, front - 1],
+  ];
+  const geometry = new THREE.LatheGeometry(profile.map(([r, at]) => new THREE.Vector2(r, at - z)), 14);
+  geometry.rotateX(Math.PI / 2);
+  const shell = new THREE.Mesh(geometry, mats.scopeShell);
+  shell.position.set(0, y, z);
+  g.add(shell);
+}
+
+/** A lime ring round each lens, merged into one mesh. The front one faces forward and the rear one faces the shooter. */
+function scopeRings(g: THREE.Group, radius: number, front: number, rear: number, y: number): void {
+  const rings = [front - SCOPE_RING_OFFSET_UNITS, rear + SCOPE_RING_OFFSET_UNITS].map((at, i) =>
+    new THREE.RingGeometry(radius - 0.35, radius + 0.1, 14).rotateY(i === 0 ? Math.PI : 0).translate(0, y, at));
+  const merged = mergeGeometries(rings);
+  for (const ring of rings) ring.dispose();
+  if (merged) g.add(new THREE.Mesh(merged, mats.lime));
+}
+
+/** A scope on its mount, which stands on the receiver and reaches up into the tube (or, on an open one, up to the tube's underside). */
+function scope(g: THREE.Group, shape: CylinderShape, receiver: BoxShape, glass: ScopeGlass): void {
   const [radius, length, y, z] = shape;
   const front = z - length / 2;
   const rear = z + length / 2;
-  modelCylinder(g, shape, mats.gun);
-  cyl(g, radius + 0.4, 2, mats.gun2, 0, y, front);
-  cyl(g, radius + 0.2, 2, mats.gun2, 0, y, rear);
-  cyl(g, radius + 0.1, 0.3, mats.lens, 0, y, front - 1.1);
-  cyl(g, radius - 0.1, 0.3, mats.lens, 0, y, rear + 1.1);
-  post(g, receiver, 0, z, 1.2, 1.6, y - 0.6, mats.gun);
+  const look = SCOPE_GLASS[glass];
+  if (look.open) openScopeShell(g, radius, front, rear, y, z);
+  else {
+    modelCylinder(g, shape, mats.gun);
+    cyl(g, radius + 0.4, 2, mats.gun2, 0, y, front);
+    cyl(g, radius + 0.2, 2, mats.gun2, 0, y, rear);
+  }
+  cyl(g, radius + 0.1, 0.3, look.lens, 0, y, front - SCOPE_LENS_OFFSET_UNITS);
+  cyl(g, radius - 0.1, 0.3, look.lens, 0, y, rear + SCOPE_LENS_OFFSET_UNITS);
+  if (look.ring) scopeRings(g, radius, front, rear, y);
+  post(g, receiver, 0, z, 1.2, 1.6, look.open ? y - radius + 0.1 : y - 0.6, mats.gun);
 }
 
 function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sniper']): void {
@@ -895,7 +904,7 @@ function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily[
   const railY = topOf(geometry.barrel) + RAIL_UNITS / 2;
   for (const side of [-1, 1]) bx(g, RAIL_UNITS, RAIL_UNITS, length - 4, mats.lime, side * barrelWidth / 2, railY, barrelZ + 1);
   if (geometry.handguard) modelBox(g, geometry.handguard, mats.poly);
-  scope(g, geometry.optic, geometry.receiver);
+  scope(g, geometry.optic, geometry.receiver, geometry.glass);
   stock(g, geometry.stock);
   const [, , stockLength, stockY, stockZ] = geometry.stock.shape;
   if (geometry.stock.kind === 'fixed') bx(g, 3.1, 1.2, stockLength - 4, mats.lime, 0, stockY + 1, stockZ);
@@ -994,6 +1003,38 @@ function carryHandle(g: THREE.Group, { span, z }: CarryOptic, bodies: readonly B
   }
 }
 
+/** The flat-top rail's rib width across the gun, its thickness and how far apart the ribs stand (model units). */
+const FLAT_TOP_WIDTH_UNITS = 1.7;
+const FLAT_TOP_RIB_UNITS = 0.5;
+const FLAT_TOP_RIB_THICKNESS_UNITS = 0.35;
+const FLAT_TOP_PITCH_UNITS = 1.1;
+/** How far the front sight's post rises over the barrel, and its width (model units). It stays under the reflex window's lower edge. */
+const FRONT_SIGHT_POST_TOP_UNITS = 4.1;
+const FRONT_SIGHT_POST_WIDTH_UNITS = 0.35;
+
+/**
+ * An M4's flat top: a slotted rail along the receiver and the handguard (one merged mesh of ribs on a thin spine), and a gas block with
+ * the front sight post and its two wings on the barrel. The ribs stand on the lower of the two tops, so the rail is one piece with the gun.
+ */
+function flatTop(g: THREE.Group, geometry: GeometryByFamily['rifle'], { from, to, sightZ }: FlatTop): void {
+  const base = Math.min(topOf(geometry.receiver), topOf(geometry.handguard));
+  const pieces: THREE.BufferGeometry[] = [];
+  for (let at = from; at - FLAT_TOP_RIB_UNITS >= to; at -= FLAT_TOP_PITCH_UNITS) {
+    pieces.push(new THREE.BoxGeometry(FLAT_TOP_WIDTH_UNITS, FLAT_TOP_RIB_THICKNESS_UNITS, FLAT_TOP_RIB_UNITS)
+      .translate(0, base + FLAT_TOP_RIB_THICKNESS_UNITS / 2, at - FLAT_TOP_RIB_UNITS / 2));
+  }
+  pieces.push(new THREE.BoxGeometry(FLAT_TOP_WIDTH_UNITS - 0.6, FLAT_TOP_RIB_THICKNESS_UNITS - 0.1, from - to)
+    .translate(0, base + (FLAT_TOP_RIB_THICKNESS_UNITS - 0.1) / 2, (from + to) / 2));
+  const rail = mergeGeometries(pieces);
+  for (const piece of pieces) piece.dispose();
+  if (rail) g.add(new THREE.Mesh(rail, mats.gun2));
+  const barrelTop = topOf(geometry.barrel);
+  bx(g, 1.5, 1, 2, mats.gun, 0, barrelTop + 0.3, sightZ);
+  const postBase = barrelTop + 0.8;
+  bx(g, FRONT_SIGHT_POST_WIDTH_UNITS, FRONT_SIGHT_POST_TOP_UNITS - postBase, FRONT_SIGHT_POST_WIDTH_UNITS, mats.gun2, 0, (postBase + FRONT_SIGHT_POST_TOP_UNITS) / 2, sightZ);
+  for (const side of [-1, 1]) bx(g, 0.25, 1, 0.7, mats.gun2, side * 0.5, postBase + 0.5, sightZ);
+}
+
 function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['rifle']): void {
   modelBox(g, geometry.receiver, mats.gun);
   modelBox(g, geometry.handguard, mats[geometry.furniture]);
@@ -1003,6 +1044,7 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
   modelBox(g, geometry.barrel, mats.steel);
   const [, , barrelLength, barrelY, barrelZ] = geometry.barrel;
   bx(g, 1.8, 1.8, 2.6, mats.gun, 0, barrelY, barrelZ - barrelLength / 2 - 0.5);
+  if (geometry.flatTop) flatTop(g, geometry, geometry.flatTop);
   const { magazine } = geometry;
   if (magazine.kind === 'curved') {
     const mag = part(g, 0, magazine.y, magazine.z, magazine.pitch);
@@ -1023,7 +1065,7 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
   if (rig.dot) reflexSight(g, rig.dot);
   else if (optic === 'iron') post(g, geometry.handguard, 0, guardZ, 0.5, 0.5, rig.sightTop, mats.gun);
   else if (optic !== 'none') {
-    if (optic.kind === 'scope') scope(g, optic.shape, geometry.receiver);
+    if (optic.kind === 'scope') scope(g, optic.shape, geometry.receiver, 'coated');
     else carryHandle(g, optic, [geometry.receiver, geometry.handguard], rig.sightTop);
   }
   const rifleHandle = part(g, 0, 0, 0);

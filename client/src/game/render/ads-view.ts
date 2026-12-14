@@ -4,7 +4,7 @@ import type { GunPlacement } from './weapon-placement.ts';
 
 /** Seconds the gun takes to come up to the eye (and back): about 130 ms. */
 export const ADS_BLEND_SECONDS = 0.13;
-/** A red dot weapon drops its crosshair once the gun is this far at the eye: the dot on the sight takes over. */
+/** A reflex sight weapon drops its crosshair once the gun is this far at the eye: the rune on the sight takes over. */
 export const DOT_IN_BLEND = 0.9;
 /** Share of the walking bob and the mouse sway that is left at full aim. */
 export const ADS_BOB_KEEP = 0.3;

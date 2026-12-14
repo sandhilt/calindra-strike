@@ -1,5 +1,5 @@
 /**
- * Elder Futhark runes as straight strokes, for the engravings on the guns and the reticles of their ring sights. Pure data, no WebGL.
+ * Elder Futhark runes as straight strokes, for the engravings on the guns and the reticles of their reflex sights. Pure data, no WebGL.
  * A glyph spans -0.5..0.5 on both axes (x right, y up); the aim point of a reticle is its origin, so every rune used as a reticle
  * is laid out around (0, 0).
  */

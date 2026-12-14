@@ -962,7 +962,7 @@ export const WEAPONS: readonly WeaponDef[] = [
   W({
     id: WEAPON.SHIELD,
     reloadTiming: null,
-    name: 'Escudo Balístico',
+    name: 'Svalinn Firewall',
     tag: 'ESCUDO',
     key: 'shield',
     category: 'special',

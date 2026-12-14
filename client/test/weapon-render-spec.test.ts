@@ -7,7 +7,7 @@ import { reloadPose } from '../src/game/render/reload-anim.ts';
 import { kickFeelFor } from '../src/game/render/kick-anim.ts';
 import { placementFor } from '../src/game/render/weapon-placement.ts';
 import { Box3, Mesh, Object3D, TorusGeometry, Vector3 } from 'three';
-import { RED_DOT_MATERIAL, RETICLE_MATERIAL, buildSingleWeapon, buildWeapon, type WeaponSkin } from '../src/game/render/weapons3d.ts';
+import { RETICLE_MATERIAL, buildSingleWeapon, buildWeapon, type WeaponSkin } from '../src/game/render/weapons3d.ts';
 import { RUNES } from '../src/game/render/runes.ts';
 import { REFLEX_RISE_UNITS } from '../src/game/render/weapon-render-spec.ts';
 
@@ -193,30 +193,20 @@ test('the Corvos rise while they reload, so each gun\'s magazine exchange is in 
   assert.ok((spec.reloadRiseUnits ?? 0) > 0);
 });
 
-/** The ring mesh of a rune sight: the one torus the sight is built from. */
-function ringOf(root: Object3D): Mesh | undefined {
-  const rings: Mesh[] = [];
-  root.traverse(node => {
-    if (node instanceof Mesh && node.geometry instanceof TorusGeometry) rings.push(node);
-  });
-  return rings[0];
-}
+/** Reflex sights: the R7's open frame with the lit rune of the table as its reticle, laid on the sight line. */
+const REFLEX_SIGHT_IDS = [WEAPON.RIFLE, WEAPON.SKADI, WEAPON.HEIMDALL, WEAPON.TYR];
 
-/** Rune ring sights: the reticle is laid on the sight line and carries a rune of the table. */
-const RING_SIGHT_IDS = [WEAPON.SKADI, WEAPON.HEIMDALL, WEAPON.TYR];
-
-test('every rune ring sight is centred on its sight line and carries a rune of the table', () => {
-  for (const id of RING_SIGHT_IDS) {
+test('every reflex sight is the open frame, with its rune centred on its sight line', () => {
+  for (const id of REFLEX_SIGHT_IDS) {
     const spec = renderSpec(id);
-    assert.ok(spec.dot, `${id} has a ring sight`);
-    assert.ok(spec.dot.rune && spec.dot.rune in RUNES, `${id} draws a rune of the table`);
+    assert.ok(spec.dot, `${id} has a reflex sight`);
+    assert.ok(spec.dot.rune in RUNES, `${id} draws a rune of the table`);
     assert.equal(spec.dot.rail + REFLEX_RISE_UNITS * spec.dot.scale, spec.sightTop);
     const { group } = buildSingleWeapon(id);
-    const ring = ringOf(group);
-    assert.ok(ring, `${id} builds its ring`);
-    group.updateMatrixWorld(true);
-    assert.ok(Math.abs(ring.getWorldPosition(new Vector3()).y - spec.sightTop) < 1e-9, `${id} ring is centred on sightTop`);
-    // The reticle's centre dot is the lit box laid on the ring's centre, at the rune's origin.
+    group.traverse(node => {
+      assert.ok(!(node instanceof Mesh && node.geometry instanceof TorusGeometry), `${id} has no ring round its sight`);
+    });
+    // The reticle's centre dot is the lit box laid on the rune's origin.
     const dots: Mesh[] = [];
     group.traverse(node => {
       if (node instanceof Mesh && node.material === RETICLE_MATERIAL) dots.push(node);
@@ -225,18 +215,22 @@ test('every rune ring sight is centred on its sight line and carries a rune of t
   }
 });
 
-test('the R7 keeps its red dot optic: no ring, and the lit red dot on its sight line', () => {
-  const spec = renderSpec(WEAPON.RIFLE);
-  assert.ok(spec.dot, 'the R7 has a reflex mount');
-  assert.equal(spec.dot.rune, undefined, 'no rune: the red dot optic');
-  const { group } = buildSingleWeapon(WEAPON.RIFLE);
-  assert.equal(ringOf(group), undefined, 'no ring sight');
-  const dots: Mesh[] = [];
+test('the M4 has a flat-top rail of ribs and a front sight post, and the sight stands on the rail', () => {
+  const spec = renderSpec(WEAPON.HEIMDALL);
+  assert.ok(spec.family === 'rifle' && spec.geometry.flatTop, 'the M4 names a flat top');
+  const { group } = buildSingleWeapon(WEAPON.HEIMDALL);
+  group.updateMatrixWorld(true);
+  const { from, to } = spec.geometry.flatTop;
+  const railMeshes: Mesh[] = [];
   group.traverse(node => {
-    if (node instanceof Mesh && node.material === RED_DOT_MATERIAL) dots.push(node);
+    if (!(node instanceof Mesh)) return;
+    const box = new Box3().setFromObject(node);
+    if (box.min.z <= to + 0.6 && box.max.z >= from - 0.6 && box.max.y - box.min.y < 0.4) railMeshes.push(node);
   });
-  assert.equal(dots.length, 1, 'one lit dot');
-  assert.ok(Math.abs(dots[0].position.y - spec.sightTop) < 1e-9, 'the dot is on sightTop');
+  assert.equal(railMeshes.length, 1, 'the rail is one merged mesh');
+  const rail = new Box3().setFromObject(railMeshes[0]);
+  assert.ok(Math.abs(rail.min.z - to) < 1e-3 && Math.abs(rail.max.z - from) < 1e-3, 'the rail runs the length it names');
+  assert.ok(rail.max.y < spec.sightTop - 1, 'the rail is well under the aim point');
 });
 
 /** Guns that lost the red dot and carry iron sights instead. */

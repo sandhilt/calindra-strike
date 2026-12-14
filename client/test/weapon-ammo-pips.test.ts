@@ -4,7 +4,7 @@ import { WEAPON, WEAPONS, weaponDef } from '@calindra-strike/shared';
 import { Box3, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
 import { AMMO_PIP_FILL_SHARE, AMMO_PIP_WIDTH_UNITS, ammoPipCount, ammoPipSpan, litAmmoPips } from '../src/game/render/ammo-pips.ts';
 import { ammoPipsOf, hasAmmoPips, renderSpec } from '../src/game/render/weapon-render-spec.ts';
-import { AMMO_PIPS_NAME, AMMO_TRACK_NAME, RED_DOT_MATERIAL, RETICLE_MATERIAL, buildSingleWeapon, showAmmoPips, type WeaponSkin } from '../src/game/render/weapons3d.ts';
+import { AMMO_PIPS_NAME, AMMO_TRACK_NAME, RETICLE_MATERIAL, buildSingleWeapon, showAmmoPips, type WeaponSkin } from '../src/game/render/weapons3d.ts';
 
 /** Bounds are compared with this slack (model units). */
 const BOUNDS_TOLERANCE_UNITS = 0.01;
@@ -23,7 +23,7 @@ function parts(root: Object3D): Part[] {
   const found: Part[] = [];
   root.traverse((node) => {
     const mesh = node as Mesh;
-    if (!mesh.isMesh || mesh.material === RETICLE_MATERIAL || mesh.material === RED_DOT_MATERIAL) return;
+    if (!mesh.isMesh || mesh.material === RETICLE_MATERIAL) return;
     for (let up: Object3D | null = mesh; up; up = up.parent) if (!up.visible) return;
     const indicator = mesh.name === AMMO_PIPS_NAME || mesh.name === AMMO_TRACK_NAME;
     found.push({ mesh, box: new Box3().setFromObject(mesh, true), indicator });

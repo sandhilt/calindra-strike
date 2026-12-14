@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WEAPONS } from '@calindra-strike/shared';
 import { Box3, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
-import { RED_DOT_MATERIAL, RETICLE_MATERIAL, buildSingleWeapon, ENGRAVED_RUNE_NAME, type WeaponSkin } from '../src/game/render/weapons3d.ts';
+import { RETICLE_MATERIAL, buildSingleWeapon, ENGRAVED_RUNE_NAME, type WeaponSkin } from '../src/game/render/weapons3d.ts';
 import { RUNE_DEPTH_UNITS } from '../src/game/render/weapon-render-spec.ts';
 
 /** A rune's outer face may sit a little off a host face (an older rune stands half its depth proud). */
@@ -24,7 +24,7 @@ function drawn(root: Object3D): Drawn[] {
   const parts: Drawn[] = [];
   root.traverse((node) => {
     const mesh = node as Mesh;
-    if (!mesh.isMesh || mesh.material === RETICLE_MATERIAL || mesh.material === RED_DOT_MATERIAL) return;
+    if (!mesh.isMesh || mesh.material === RETICLE_MATERIAL) return;
     for (let up: Object3D | null = mesh; up; up = up.parent) if (!up.visible) return;
     parts.push({ mesh, box: new Box3().setFromObject(mesh, true), rune: mesh.name === ENGRAVED_RUNE_NAME });
   });

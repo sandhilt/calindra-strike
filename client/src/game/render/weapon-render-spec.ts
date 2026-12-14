@@ -87,14 +87,31 @@ export interface GeometryByFamily {
     magazine: CurvedMagazine | StraightMagazine;
     foregrip?: Box;
     handguardTrim?: Box;
+    /** A slotted flat-top rail along the receiver and handguard with a front sight post on the barrel (the M4's look). */
+    flatTop?: FlatTop;
   };
   shotgun: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; magazine: Box };
   sniper: {
     receiver: Box; barrel: Box; stock: Stock; optic: Cylinder; magazine: Magazine;
+    /** How the scope's glass is drawn: `ScopeGlass`. */
+    glass: ScopeGlass;
     action?: 'self-loading'; handguard?: Box; floorplate?: Box;
   };
   lmg: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; magazine: Magazine };
 }
+
+/** The slotted rail runs from z `from` (rear) to z `to` (front); the front sight post stands on the barrel at z `sightZ`. */
+export interface FlatTop {
+  from: number;
+  to: number;
+  sightZ: number;
+}
+
+/**
+ * The glass of a scope. `coated` is the dark blue-green lens over a solid tube (the rifles' scopes). The two green ones leave the tube open, so
+ * the scene shows through, tinted: `green` is the deeper tint, `green-ringed` the lighter one with a lime ring round each lens.
+ */
+export type ScopeGlass = 'coated' | 'green' | 'green-ringed';
 
 type GeometrySpec = {
   [Family in keyof GeometryByFamily]: { family: Family; geometry: GeometryByFamily[Family] }
@@ -102,7 +119,7 @@ type GeometrySpec = {
 }[keyof GeometryByFamily];
 
 /**
- * A rune ring sight standing on the gun: `rail` is the model height it stands on, `z` its middle along the gun, `scale` its size
+ * A reflex sight standing on the gun: `rail` is the model height it stands on, `z` its middle along the gun, `scale` its size
  * next to the rifle's (1), and `rune` the rune drawn as its reticle. `reflex` builds it together with the `sightTop` that puts the
  * rune's origin, the aim point, on the eye line.
  */
@@ -110,15 +127,15 @@ export interface ReflexMount {
   rail: number;
   z: number;
   scale: number;
-  /** The rune of a ring sight. Without one the mount is the classic red dot optic (the R7's). */
-  rune?: RuneId;
+  /** The lit rune that is the sight's reticle. */
+  rune: RuneId;
 }
 
-/** How far the aim point sits above its rail at scale 1 (model units): the R7's ring is 6.2 up on a receiver that tops out at 4. */
+/** How far the aim point sits above its rail at scale 1 (model units): the R7's rune is 6.2 up on a receiver that tops out at 4. */
 export const REFLEX_RISE_UNITS = 2.2;
 
-export function reflex(rail: number, z: number, scale: number, rune?: RuneId): { dot: ReflexMount; sightTop: number } {
-  return { dot: rune ? { rail, z, scale, rune } : { rail, z, scale }, sightTop: rail + REFLEX_RISE_UNITS * scale };
+export function reflex(rail: number, z: number, scale: number, rune: RuneId): { dot: ReflexMount; sightTop: number } {
+  return { dot: { rail, z, scale, rune }, sightTop: rail + REFLEX_RISE_UNITS * scale };
 }
 
 export type RenderSpec = (GeometrySpec | { family: 'melee' | 'special'; dual?: never }) & {
@@ -386,8 +403,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     runes: [engraveOn(1.5, 1, 'raidho', 2.2, 1.5, -9.5), engraveOn(-1.5, -1, 'raidho', 2.2, 1.5, -9.5)],
     family: 'rifle',
     muzzle: [0, 1.8, -34],
-    // The R7 keeps the red dot optic the players liked; the other dot guns carry rune ring sights.
-    ...reflex(4, -2, 1),
+    ...reflex(4, -2, 1, 'naudiz'),
     casing: casing(CASING_BRASS.variant, 1.3, [1.5, 2.6, -5]),
     smoke: { heatPerShot: 0.22, sizeScale: 1.2 },
     voice: { noiseFreq: 1500, noiseQ: 0.7, decay: 0.13, thump: 95, thumpDecay: 0.09, tail: 0.45, gain: 0.75, crack: 2600 },
@@ -470,7 +486,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       receiver: [3, 4.5, 16, 1.5, -4],
       barrel: [1.5, 1.5, 26, 1.8, -25],
       stock: { kind: 'fixed', shape: [3, 5.2, 13, 0.6, 10], finish: 'gun2' },
-      optic: [1.5, 15, 5.7, -4],
+      glass: 'green', optic: [1.5, 15, 5.7, -4],
       magazine: [2.4, 6.6, 4.6, -3.6, -6, 0],
       floorplate: [2.5, 0.5, 4.7, -3.4, 0],
     },
@@ -811,7 +827,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       receiver: [3.1, 4.2, 17, 1.3, -4.3],
       barrel: [1.1, 1.1, 14, 1.9, -26],
       stock: { kind: 'fixed', shape: [2.3, 3.2, 11, 0.9, 9.7], finish: 'poly' },
-      furniture: 'poly', handguard: [3.55, 3.6, 12, 1.65, -17.7], optic: 'none',
+      furniture: 'poly', handguard: [3.55, 3.6, 12, 1.65, -17.7], optic: 'none', flatTop: { from: 3.6, to: -23.2, sightZ: -25 },
       magazine: { kind: 'straight', shape: [2.2, 7.4, 3.7, -4, -7.5, 0.15] },
     },
     kick: jolt(0.69),
@@ -910,7 +926,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       receiver: [2.65, 3.8, 15, 1.35, -3.7],
       barrel: [1.05, 1.05, 23, 1.7, -22],
       stock: { kind: 'fixed', shape: [2.8, 3.6, 12.5, 0.25, 9.6], finish: 'wood', pitch: 0.08 },
-      optic: [1.2, 11, 5.7, -3.8],
+      glass: 'green-ringed', optic: [1.2, 11, 5.7, -3.8],
       magazine: [2, 3.4, 3.5, -1.8, -5.75, 0],
     },
     kick: jolt(1.15),
@@ -928,7 +944,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       receiver: [3.5, 4.7, 18, 1.55, -4],
       barrel: [1.4, 1.4, 22, 1.9, -28.5],
       stock: { kind: 'fixed', shape: [3.3, 4.6, 13.6, 0.45, 11.3], finish: 'poly' },
-      optic: [1.65, 16.6, 6.15, -4.3], action: 'self-loading', handguard: [3.3, 3.7, 12.5, 1.05, -18.3],
+      glass: 'green', optic: [1.65, 16.6, 6.15, -4.3], action: 'self-loading', handguard: [3.3, 3.7, 12.5, 1.05, -18.3],
       magazine: [2.4, 8.2, 4.75, -4.5, -7.1, 0.09],
     },
     kick: jolt(1.03),
@@ -946,7 +962,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       receiver: [3.3, 4.4, 16.5, 1.45, -3.75],
       barrel: [1.25, 1.25, 15, 1.8, -29],
       stock: { kind: 'skeleton', shape: [1.5, 3.9, 12.5, 1.1, 10.25], finish: 'poly' },
-      optic: [1.35, 13.1, 6, -5], action: 'self-loading', handguard: [3.75, 3.45, 16.2, 1.35, -18.5],
+      glass: 'green-ringed', optic: [1.35, 13.1, 6, -5], action: 'self-loading', handguard: [3.75, 3.45, 16.2, 1.35, -18.5],
       magazine: [2.35, 10.1, 4, -5.5, -7.35, 0.23],
     },
     kick: jolt(0.9),

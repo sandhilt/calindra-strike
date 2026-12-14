@@ -168,7 +168,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
       }, (v) => `${v}°`, nothing),
       checkRow('andando', 'balanço de caminhada', () => walking, (v) => (walking = v), nothing),
       checkRow('correndo', 'pose de corrida', () => running, (v) => (running = v), nothing),
-      checkRow('mirando', 'pose de mira, com o ponto vermelho', () => aiming, (v) => (aiming = v), nothing),
+      checkRow('mirando', 'pose de mira, com a runa na mira', () => aiming, (v) => (aiming = v), nothing),
       checkRow('canhoto', 'arma no lado esquerdo', () => leftHanded, (v) => view.setLeftHanded((leftHanded = v)), nothing),
       checkRow('escudo', 'escudo na outra mão (vale para as armas de uma mão)', () => withShield, (v) => {
         withShield = v;

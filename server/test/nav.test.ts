@@ -16,6 +16,21 @@ function route(nav: NavGrid, a: [number, number, number], b: [number, number, nu
   return nav.findPath(s!, g!);
 }
 
+describe('NavGrid.floorsAt', () => {
+  it('lists each floor with ground near a point, ascending, and nothing outside the map', () => {
+    const floors = navF.floorsAt(0, -160);
+    assert.ok(floors.includes(96), 'the anvil platform is a floor there: ' + floors);
+    assert.deepEqual(floors, floors.toSorted((a, b) => a - b));
+    assert.equal(new Set(floors).size, floors.length);
+    assert.deepEqual(navF.floorsAt(1900, 0), []);
+  });
+
+  it('lists every level of a stack of floors', () => {
+    const floors = navS.floorsAt(543.97, 862.3);
+    assert.ok(floors.includes(192) && floors.includes(384), 'food court deck and Mirante: ' + floors);
+  });
+});
+
 describe('NavGrid', () => {
   it('keeps a grounded walker on the floor it stands on, not the food court 192 units below', () => {
     // Mirante deck over the food court, next to the ad board at the south end of the top floor's north-east bay: the

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava,
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootExpired, lootRow, lootRule, takeFromBag, type LootBag, type LootRule,
@@ -74,6 +75,7 @@ import {
   applyCmd,
   jamChange,
   inLiftCab,
+  isUntouchable,
   isActiveCommand, waitsOutRound,
   refillReserve,
   clamp,
@@ -152,6 +154,8 @@ function navFor(map: MapDef): NavGrid {
 
 /** Why a player died: a shot from another player, or lava (no killer). */
 type DeathCause = 'shot' | 'lava';
+/** What the combat log calls a death: a map-limit kill is no shot, but the game events treat it as one. */
+type LoggedCause = DeathCause | 'bounds';
 
 export type SpectatorView = { kind: 'choosing'; deadline: number } | { kind: 'watching'; team: number };
 export interface Spectator { id: number; name: string; view: SpectatorView; send: (data: string, essential?: boolean) => void }
@@ -306,6 +310,7 @@ export interface RadioLimits {
 }
 
 export interface GameOptions {
+  combatLog?: (line: string) => void; // COMBAT_LOG: one `combat {json}` line per spawn, landing, shot, protection end, hit and kill (off when unset)
   maxPlayers: number;
   matchMs: number;
   podiumMs: number;
@@ -402,10 +407,12 @@ export class Game {
 
   private readonly opts: GameOptions;
   private readonly rules: SimRules;
+  private readonly combat: CombatLog | null;
 
   constructor(opts: GameOptions) {
     this.opts = opts;
     this.rules = { weaponJam: opts.weaponJam ?? false };
+    this.combat = opts.combatLog ? new CombatLog(opts.combatLog, () => ({ tick: this.tick, mode: this.mode, map: this.map.id })) : null;
     this.random = opts.random ?? Math.random;
     this.worlds = getMaps().map((m) => new CollisionWorld(m));
     const all = getMaps();
@@ -1091,29 +1098,38 @@ export class Game {
   leave(id: number): void {
     const p = this.players.get(id);
     if (!p) return;
-    this.dropObjective(p);
-    this.players.delete(id);
-    this.votes.delete(id);
-    if (!p.brain && this.phase !== 'warmup') {
-      this.ghosts.set(p.token, {
-        name: p.name,
-        team: p.team,
-        kills: p.kills,
-        points: p.points,
-        deaths: p.deaths,
-        headshots: p.headshots,
-        bestStreak: p.bestStreak,
-        wallet: p.wallet,
-        matchId: this.matchId,
-        expires: this.tick + GHOST_TICKS,
-      });
-      if (this.ghosts.size > 200) this.ghosts.delete(this.ghosts.keys().next().value as string);
-    }
-    this.emit({ k: 'leave', id });
+    this.removePlayer(p);
+    if (!p.brain && this.phase !== 'warmup') this.keepGhost(p);
     this.scoreDirty = true;
     this.fillBots();
     this.broadcastRoster();
     if (this.players.size === 0) this.resetToWarmup();
+  }
+
+  /** The one way a player leaves the table (a human leaving or a bot culled): objective dropped, per-player state cleared, everyone told. */
+  private removePlayer(p: ServerPlayer): void {
+    this.dropObjective(p);
+    this.players.delete(p.id);
+    this.combat?.forget(p.id);
+    this.votes.delete(p.id);
+    this.emit({ k: 'leave', id: p.id });
+  }
+
+  /** A human who leaves mid-match can come back with their score through the token. */
+  private keepGhost(p: ServerPlayer): void {
+    this.ghosts.set(p.token, {
+      name: p.name,
+      team: p.team,
+      kills: p.kills,
+      points: p.points,
+      deaths: p.deaths,
+      headshots: p.headshots,
+      bestStreak: p.bestStreak,
+      wallet: p.wallet,
+      matchId: this.matchId,
+      expires: this.tick + GHOST_TICKS,
+    });
+    if (this.ghosts.size > 200) this.ghosts.delete(this.ghosts.keys().next().value as string);
   }
 
   // ------------------------------------------------------------ bots
@@ -1134,10 +1150,7 @@ export class Game {
       const bigger = this.teamSize(0) >= this.teamSize(1) ? 0 : 1;
       const pick =
         bots.find((b) => !b.alive && (!teams || b.team === bigger)) ?? bots.find((b) => !teams || b.team === bigger) ?? bots[0];
-      this.dropObjective(pick);
-      this.players.delete(pick.id);
-      this.votes.delete(pick.id);
-      this.emit({ k: 'leave', id: pick.id });
+      this.removePlayer(pick);
       bots = this.botList();
       changed = true;
     }
@@ -1219,6 +1232,7 @@ export class Game {
       tick: this.tick,
       now: this.now(),
       sightUnits: weatherSightUnits(this.map, this.now()),
+      inCab: s => this.inCab(s),
       mode: this.mode,
       random: this.random,
       players: list,
@@ -1676,6 +1690,11 @@ export class Game {
     p.nextSprayTick = 0;
     p.brain?.reset();
     this.clearHistory(p);
+    this.combat?.spawn(this.combatWho(p), [p.state.x, p.state.y, p.state.z]);
+  }
+
+  private combatWho(p: ServerPlayer): CombatWho {
+    return { id: p.id, name: p.name, bot: p.brain !== null };
   }
 
   private clearHistory(p: ServerPlayer): void {
@@ -1725,7 +1744,7 @@ export class Game {
         yaw: s.yaw,
         stance: s.stance,
         lean: s.lean,
-        hittable: p.alive && !s.dropping && s.protect === 0 && !this.inCab(s),
+        hittable: p.alive && !isUntouchable(s, this.inCab(s)),
       };
       if (p.history.length < HISTORY) p.history.push(e);
       else {
@@ -1740,6 +1759,13 @@ export class Game {
     return s.lift >= 0 || inLiftCab(this.map.lifts, s.x, s.y, s.z, this.tick);
   }
 
+  /** What a bot's trigger pull was aimed at, for the combat log: null for humans and for bots with no target. */
+  private combatTarget(p: ServerPlayer): ShotTarget | null {
+    if (!p.brain) return null;
+    const q = this.players.get(p.brain.diagnosis.target);
+    return q ? { id: q.id, protect: q.state.protect, inCab: this.inCab(q.state) } : null;
+  }
+
   private handleShot(p: ServerPlayer, shot: ShotInfo, interp: number): void {
     const def = weaponDef(shot.weapon);
     const now = this.now();
@@ -1747,7 +1773,7 @@ export class Game {
     const targets: { q: ServerPlayer; x: number; y: number; z: number; yaw: number; stance: Stance; lean: number }[] = [];
     const shooterSafe = this.inCab(p.state);
     for (const q of this.players.values()) {
-      if (shooterSafe || q === p || !q.alive || q.state.dropping || q.state.protect > 0 || this.inCab(q.state)) continue;
+      if (shooterSafe || q === p || !q.alive || isUntouchable(q.state, this.inCab(q.state))) continue;
       if (!carrapetaEnemies(this.carrapeta, p.id, q.id)) continue;
       if (!this.friendlyFire && this.sameTeam(p, q)) continue; // bullets pass through teammates unless friendly fire is on
       const h = this.historyAt(q, t);
@@ -1842,11 +1868,21 @@ export class Game {
     const ev: GameEvent = { k: 'hit', by: attacker.id, to: victim.id, dmg: Math.round(hp), zone, hp: Math.max(0, Math.ceil(s.health)), from };
     attacker.events.push(ev);
     if (victim !== attacker) victim.events.push(ev);
+    if (this.combat) this.combat.hit(this.hitFacts(attacker, victim, hp, weapon));
     if (s.health > 0 && s.health <= BOT_RADIO_LOW_HEALTH) this.botRadioSay(victim, 'hurt');
-    if (s.health <= 0) this.kill(victim, attacker, weapon, head);
+    if (s.health <= 0) this.kill(victim, attacker, weapon, head, 'shot', Math.round(hp));
   }
 
-  private kill(victim: ServerPlayer, killer: ServerPlayer, weapon: WeaponId, head: boolean, cause: DeathCause = 'shot'): void {
+  private hitFacts(attacker: ServerPlayer, victim: ServerPlayer, hp: number, weapon: WeaponId): HitFacts {
+    const s = victim.state;
+    return { by: this.combatWho(attacker), to: this.combatWho(victim), dmg: Math.round(hp), hp: Math.max(0, Math.ceil(s.health)), weapon: weaponDef(weapon).tag, victim: { protect: s.protect, inCab: this.inCab(s) } };
+  }
+
+  private kill(victim: ServerPlayer, killer: ServerPlayer, weapon: WeaponId, head: boolean, cause: LoggedCause = 'shot', dmg = 0): void {
+    if (this.combat) {
+      const by = (ENVIRONMENT_CAUSES as readonly string[]).includes(cause) ? null : this.combatWho(killer);
+      this.combat.kill({ ...this.hitFacts(killer, victim, dmg, weapon), by, hp: 0, headshot: head, cause });
+    }
     if (this.carrapeta.kind === 'held') {
       this.addCarrapetaPoints(killer, carrapetaKillPoints(this.frenzy, this.carrapeta.holder, killer.id, victim.id));
     }
@@ -2157,10 +2193,14 @@ export class Game {
         if (p.alive && this.phase !== 'podium') {
           this.world.liftTick = liftClockTick(cmd.interp, INTERP_DELAY_MS, this.tick);
           const jamBefore = p.state.jam.slice();
+          const cmdBefore = this.combat ? { dropping: p.state.dropping, protect: p.state.protect } : null;
           const shot = applyCmd(this.world, p.state, cmd, p.id, this.rules);
           const jam = jamChange(jamBefore, p.state.jam);
           if (jam !== null) this.emit({ k: 'jam', id: p.id, on: jam });
           if (this.phase === 'warmup') refillReserve(p.state);
+          if (this.combat && cmdBefore) {
+            this.combat.command(this.combatWho(p), cmdBefore, p.state, [p.state.x, p.state.y, p.state.z], shot ? weaponDef(shot.weapon).tag : null, shot ? this.combatTarget(p) : null);
+          }
           if (shot) this.handleShot(p, shot, cmd.interp);
           this.keepInBounds(p);
           if (freshUse) this.takeLoot(p);
@@ -2199,7 +2239,7 @@ export class Game {
   private keepInBounds(p: ServerPlayer): void {
     if (!this.outOfPlayableVolume(p.state)) return;
     if (!this.liveElimination()) this.spawn(p);
-    else if (this.elimination.kind === 'playing') this.kill(p, p, p.state.weapon, false);
+    else if (this.elimination.kind === 'playing') this.kill(p, p, p.state.weapon, false, 'bounds');
   }
 
   private outOfPlayableVolume(s: { x: number; y: number; z: number }): boolean {
@@ -2330,6 +2370,7 @@ export class Game {
         (s.gold && s.weapon === s.primary ? RF_GOLD : 0) |
         (s.jam[s.weapon] > 0 ? RF_JAM : 0) |
         (holdsShield(s) ? RF_SHIELD : 0);
+      this.combat?.snapshotSent(p.id, (flags & RF_PROTECT) !== 0, this.inCab(s));
       ps.push([p.id, round(s.x, 10), round(s.y, 10), round(s.z, 10), round(s.yaw, 1000), round(s.pitch, 1000), flags, s.weapon, round(s.lean, LEAN_ROW_PRECISION)]);
     }
     const ad = this.airdrops.map((d) => [d.id, d.x, round(d.y, 10), d.z, d.w, d.landed ? 1 : 0]);

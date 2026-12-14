@@ -1,5 +1,5 @@
 import {
-  BTN, CollisionWorld, DEG, TICK_MS, applyCmd, clamp, wrapAngle, PLAYER_RADIUS, RF_ALIVE, RF_DROP, WEAPON, stanceFromFlags, type Stance,
+  BTN, CollisionWorld, DEG, TICK_MS, applyCmd, clamp, wrapAngle, PLAYER_RADIUS, RF_ALIVE, RF_DROP, RF_PROTECT, isUntouchable, WEAPON, stanceFromFlags, type Stance,
   createPlayerState, ctfBases, defuseBases, eyeHeight, getMap, unpackState,
   carrapetaEnemies, isTeamMode, type BombPoint, type Cmd, type GameMode, type ServerMsg, NO_JAMS, type SimRules,
 } from '../shared/src/index.ts';
@@ -144,7 +144,8 @@ export class BotDriver {
     let enemyDistance = this.aim.sightUnits;
     for (const player of dropping ? [] : players) {
       // A dead enemy stays in snapshots until respawn; treating the body as a threat kept bots from ever finishing the objective.
-      if (player.id === id || player.dropping || !player.alive) continue;
+      // RF_PROTECT covers landing protection and the lift cab.
+      if (player.id === id || !player.alive || isUntouchable({ dropping: player.dropping, protect: player.flags & RF_PROTECT ? 1 : 0 }, false)) continue;
       if (teamMode && (player.team === team || player.team < 0)) continue;
       if (carrapeta && !carrapetaEnemies(carrapeta, id, player.id)) continue;
       const distance = Math.hypot(player.x - x, player.y - y, player.z - z);

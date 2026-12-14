@@ -31,7 +31,20 @@ export WARMUP_MIN_PLAYERS=${WARMUP_MIN_PLAYERS:-1} BOT_FILL=${BOT_FILL:-0}
 # Start the binaries directly (no npm/shell wrapper) so the recorded pid is the real process.
 (cd "$ROOT" && exec node server/src/index.ts) >"$RUN_DIR/server.log" 2>&1 &
 echo $! >"$RUN_DIR/server.pid"
-(cd "$ROOT/client" && VITE_GAME_SERVER="ws://127.0.0.1:$SERVER_PORT/ws" exec ./node_modules/.bin/vite --port "$CLIENT_PORT" --strictPort) >"$RUN_DIR/client.log" 2>&1 &
+# npm workspaces hoist vite to the root, so look in client/ first, then the root.
+VITE=()
+if [ -x "$ROOT/client/node_modules/.bin/vite" ]; then
+  VITE=("$ROOT/client/node_modules/.bin/vite")
+elif [ -x "$ROOT/node_modules/.bin/vite" ]; then
+  VITE=("$ROOT/node_modules/.bin/vite")
+elif [ -f "$ROOT/node_modules/vite/bin/vite.js" ]; then
+  VITE=(node "$ROOT/node_modules/vite/bin/vite.js")
+else
+  echo "vite not found in client/node_modules or $ROOT/node_modules: run npm ci" >&2
+  "$(dirname "$0")/down.sh" >/dev/null 2>&1 || true
+  exit 1
+fi
+(cd "$ROOT/client" && VITE_GAME_SERVER="ws://127.0.0.1:$SERVER_PORT/ws" exec "${VITE[@]}" --port "$CLIENT_PORT" --strictPort) >"$RUN_DIR/client.log" 2>&1 &
 echo $! >"$RUN_DIR/client.pid"
 
 for _ in $(seq 1 60); do

@@ -31,7 +31,8 @@ describe('Forja: Vulcão inherits the base map', () => {
     assert.deepEqual(variant.supplies, base.supplies);
     assert.deepEqual(variant.lifts, base.lifts);
     assert.deepEqual(variant.lights.map(({ color: _, ...light }) => light), base.lights.map(({ color: _, ...light }) => light));
-    assert.equal(variant.weather, base.weather);
+    assert.equal(base.weather, 'forge');
+    assert.equal(variant.weather, 'volcano');
   });
 
   it('keeps the base props, but the speakers play the variant station', () => {

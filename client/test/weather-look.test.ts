@@ -60,6 +60,14 @@ test('overcast is a bright silver sky, not a black cloud, and no climate goes da
   }
 });
 
+test('the hurricane has the darkest overcast sky (a clear sky is a deep blue, so it is left out)', () => {
+  const day = buildLooks(getMaps()[0].theme).day;
+  const hurricane = luma(graded(day, 'hurricane').skyTop);
+  for (const id of WEATHER_IDS) {
+    if (id !== 'hurricane' && mixOf(id).cloud > 0.5) assert.ok(hurricane <= luma(graded(day, id).skyTop) + 1e-9, `${id} is darker than the hurricane`);
+  }
+});
+
 test('a flash lifts the light and the exposure for its moment only', () => {
   const day = buildLooks(getMaps()[0].theme).day;
   const lit = graded(day, 'storm', 1);

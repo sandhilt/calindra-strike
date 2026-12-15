@@ -1,7 +1,7 @@
 import type { WeatherCycle, WeatherId } from '@calindra-strike/shared';
 
-/** The gale climates: the ventania, the ventania com chuva and the tempestade tropical. */
-const GALE_IDS: ReadonlySet<WeatherId> = new Set<WeatherId>(['gale', 'squall', 'tropical']);
+/** The gale climates: the ventania, the ventania com chuva, the tempestade tropical and the furacão. */
+const GALE_IDS: ReadonlySet<WeatherId> = new Set<WeatherId>(['gale', 'squall', 'tropical', 'hurricane']);
 
 /** What the announcer says and the banner shows when a gale starts building. */
 export const GALE_CALL = 'Tira a roupa da corda, vai começar o vendaval!';

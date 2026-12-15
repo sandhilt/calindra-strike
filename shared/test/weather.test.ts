@@ -220,9 +220,19 @@ test('the wet climates step up from the drizzle to the tropical storm', () => {
   assert.ok(mist.fog > WEATHERS.clear.fog && mist.fog < fog.fog);
 });
 
+test('the hurricane is the fiercest wet climate: full wind and debris, the darkest cloud, and still open air', () => {
+  const { hurricane, tropical, gale } = WEATHERS;
+  assert.ok(hurricane.lightning && hurricane.rain === 1 && hurricane.wind === 1);
+  assert.equal(hurricane.dust, gale.dust, 'the debris is a gale\'s');
+  assert.ok(hurricane.dust > tropical.dust && hurricane.gloom > tropical.gloom);
+  for (const id of WEATHER_IDS) assert.ok(WEATHERS[id].gloom <= hurricane.gloom, `${id} is not darker than the hurricane`);
+  assert.equal(denseFogShare(hurricane.fog), 0, 'a hurricane does not close the air, so players and bots still see each other');
+  assert.ok(hurricane.weight < tropical.weight, 'less likely than the tropical storm in the extra slots (each holds one slot a period either way)');
+});
+
 test('the new climates turn up in both pools', () => {
   for (const pool of POOLS) {
-    for (const id of ['downpour', 'tropical', 'mist'] as const) assert.ok(weatherSchedule(pool).includes(id), `${pool} holds ${id}`);
+    for (const id of ['downpour', 'tropical', 'mist', 'hurricane'] as const) assert.ok(weatherSchedule(pool).includes(id), `${pool} holds ${id}`);
   }
 });
 

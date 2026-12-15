@@ -27,7 +27,7 @@ import type { MapDef } from './maps/types.ts';
 export const WEATHER_IDS = [
   'clear', 'overcast', 'rain', 'storm', 'snow', 'gale', 'squall', 'sleet', 'fog', 'embers',
   'extraSunny', 'clouds', 'clearing', 'drizzle', 'dryStorm', 'lightSnow', 'blizzard', 'smog', 'sandstorm', 'thundersnow',
-  'downpour', 'tropical', 'mist',
+  'downpour', 'tropical', 'mist', 'hurricane',
 ] as const;
 export type WeatherId = (typeof WEATHER_IDS)[number];
 
@@ -95,10 +95,14 @@ export const WEATHERS: Readonly<Record<WeatherId, WeatherDef>> = {
   // Sleet under a thunderstorm: snow and rain together, dark cloud and lightning.
   thundersnow: { label: 'neve com chuva e trovão', rain: 0.7, snow: 0.6, wind: 0.7, fog: 0.25, gloom: 0.75, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: true, weight: 1 },
   // A downpour (rain at full, no thunder, little wind), a tropical storm (rain, a full gale, thunder and flying debris at
-  // once, the darkest and windiest of the wet climates) and a light mist that thins the air without closing it.
+  // once, the darkest and windiest of the wet climates short of the hurricane below) and a light mist that thins the air without closing it.
   downpour: { label: 'aguaceiro', rain: 1, snow: 0, wind: 0.4, fog: 0.2, gloom: 0.65, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
   tropical: { label: 'tempestade tropical', rain: 1, snow: 0, wind: 1, fog: 0.3, gloom: 0.85, cloud: 1, embers: 0, dust: 0.45, heat: 0, smog: 0, lightning: true, weight: 1 },
   mist: { label: 'bruma', rain: 0, snow: 0, wind: 0.03, fog: 0.48, gloom: 0.1, cloud: 0.45, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 2 },
+  // A hurricane: the tropical storm with the wind and the debris both at full (a gale's dust, not the tropical storm's
+  // 0.45), the darkest overcast sky and spray in the air. Every climate of a pool gets one slot a period, so the hurricane appears
+  // once like the rest; its weight 0.5 only makes it half as likely as a weight-1 climate to be drawn again in the extra slots.
+  hurricane: { label: 'furacão', rain: 1, snow: 0, wind: 1, fog: 0.4, gloom: 0.92, cloud: 1, embers: 0, dust: 1, heat: 0, smog: 0, lightning: true, weight: 0.5 },
   embers: { label: 'brasas', rain: 0, snow: 0, wind: 0.3, fog: 0, gloom: 0.25, cloud: 0.3, embers: 1, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
 };
 

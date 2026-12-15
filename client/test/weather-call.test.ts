@@ -24,6 +24,12 @@ test('the tropical storm is a gale too: called as it builds, not again when it t
   assert.equal(call.step({ id: 'tropical', next: 'storm', blend: 0.4 }), false);
 });
 
+test('the hurricane is a gale too: called as it builds, and not again when it eases to the tropical storm', () => {
+  const call = new GaleCall();
+  assert.equal(call.step({ id: 'storm', next: 'hurricane', blend: 0.3 }), true);
+  assert.equal(call.step({ id: 'hurricane', next: 'tropical', blend: 0.5 }), false);
+});
+
 test('a gale that turns into the other gale is not called twice, and joining mid-gale stays silent', () => {
   const call = new GaleCall();
   assert.equal(call.step({ id: 'gale', next: 'squall', blend: 0.4 }), false);

@@ -126,7 +126,7 @@ describe('Mjölnir (CS 1.6 AWP)', () => {
       const id = pickLegendary(i / 1000);
       counts.set(id, (counts.get(id) ?? 0) + 1);
     }
-    // the legendary weight is 0.65 against 0.1 for every other gun
+    // the AWP weighs 0.65 against 0.35 for the LMG and 0.1 for the shield
     assert.equal(counts.get(WEAPON.SNIPER), Math.max(...counts.values()));
   });
 });

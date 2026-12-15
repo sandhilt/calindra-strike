@@ -23,7 +23,7 @@ On Shopping Valhalla there is also a fixed supply stand on each top floor (the M
 During a live match, supply crates parachute in on a timer at fixed points per map, up to a small cap at once.
 
 - A crate falls at 140 units per second and cannot be claimed in the air except by standing on top of it. Once it lands, walk within 44 units of it.
-- Claiming it gives a legendary weapon, **full armour and full health**. About two crates in three hold the Mjölnir AWP. The rest hold the Ragnarök LMG.
+- Claiming it gives a weapon, **full armour and full health**. The regular crates hold a legendary: about half the Mjölnir AWP, a quarter the Ragnarök LMG, the rest the shield or, outside Carrapeta Dourada, the Azeitadora. Up to two extra crates, on a slower clock, hold any other gun the buy menu sells.
 - Crates appear in `get_state` under `airdrops` with distance and bearing. Check them whenever you are not in a fight.
 
 ### Worth it?

@@ -6,6 +6,7 @@ import { glowMaterial } from './glow.ts';
 import { isWalkIn } from './mat-sides.ts';
 import { clipHaloToBand } from './halo-clip.ts';
 import { buildProps } from './props.ts';
+import type { SightLine, Watched } from './security-cameras.ts';
 import { SnowView } from './snow.ts';
 import { WeatherView } from './weather-view.ts';
 import { signMaterial } from './store-signs.ts';
@@ -141,6 +142,8 @@ export interface WorldView {
   /** Advances the moving scenery (fans, escalator steps, fountain water, vent smoke) by dt seconds. */
   /** `serverTick` is the server clock, which the lift cab runs on; `camera` is where the falling snow gathers. */
   update(dt: number, serverTick: number, camera?: Vec3): void;
+  /** Tells the security cameras who stands where (feet) and whether a wall lies between two points; call before `update`. */
+  watch(people: readonly Watched[], clear: SightLine): void;
   /** Takes a graphics tier chosen mid-match: starts or stops the ambient motion and builds or drops the vent smoke. */
   setQuality(profile: QualityProfile): void;
   /** The weather of the map now (null where it has none). The view reads the levels each frame; nothing is copied. */
@@ -573,6 +576,9 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       u.lunarEclipse.value = lunarEclipse;
       u.solarEclipse.value = solarEclipse;
       u.solarProgress.value = solarProgress;
+    },
+    watch(people, clear) {
+      props.watch(people, clear);
     },
     update(dt, serverTick, camera) {
       props.update(dt, serverTick);

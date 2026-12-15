@@ -2459,6 +2459,7 @@ export class ClientGame {
     this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 60);
     this.muzzleLight.position.copy(this.camera.position).add(v3.set(0, 0, -40).applyQuaternion(this.camera.quaternion));
     if (this.world) {
+      this.world.watch(this.watchedPeople(), this.sightLine);
       this.world.update(dt, this.liftTick(), this.camera.position);
       this.updateDayLight(this.world);
       followShadow(this.world.sun, this.camera.position.x, this.camera.position.z, this.world.sunDir);
@@ -2731,6 +2732,34 @@ export class ClientGame {
   private liftTick(): number {
     return Math.round(this.serverNow() / TICK_MS);
   }
+
+  /** Reused every frame: the feet of everyone a security camera could see. */
+  private readonly watched: { x: number; y: number; z: number }[] = [];
+
+  /** The living players the security cameras watch: every visible remote, and the local player while they play. */
+  private watchedPeople(): readonly { x: number; y: number; z: number }[] {
+    let n = 0;
+    const put = (x: number, y: number, z: number): void => {
+      const slot = this.watched[n] ?? (this.watched[n] = { x: 0, y: 0, z: 0 });
+      slot.x = x;
+      slot.y = y;
+      slot.z = z;
+      n++;
+    };
+    for (const r of this.remotes.values()) if (r.visible) put(r.avatar.root.position.x, r.avatar.root.position.y, r.avatar.root.position.z);
+    if (this.alive && !this.watching()) put(this.me.x, this.me.y, this.me.z);
+    this.watched.length = n;
+    return this.watched;
+  }
+
+  /** Whether the map's collision leaves a straight line between two points, for the cameras' red light. */
+  private readonly sightLine = (fromX: number, fromY: number, fromZ: number, toX: number, toY: number, toZ: number): boolean => {
+    const dx = toX - fromX;
+    const dy = toY - fromY;
+    const dz = toZ - fromZ;
+    const distance = Math.hypot(dx, dy, dz);
+    return distance < 1 || !this.collision.trace(fromX, fromY, fromZ, dx / distance, dy / distance, dz / distance, distance);
+  };
 
   private updateRemotes(dt: number): void {
     const renderT = this.serverNow() - INTERP_DELAY_MS;

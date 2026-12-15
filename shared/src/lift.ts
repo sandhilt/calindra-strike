@@ -105,6 +105,17 @@ export function liftCab(lift: Lift, tick: number): LiftCab {
   return { y: legs[0].from, moving: 0 };
 }
 
+/** A drop point is kept this far (units, tuning value) from every shaft's footprint: a player's radius with room to spare, so a glider never lands on the cab. */
+export const LIFT_DROP_MARGIN_UNITS = 32;
+
+/**
+ * A drop or landing spot at (x, z) whose footprint, grown by the margin, touches a lift shaft at any height. A glider
+ * lands on whatever is under it, which in a shaft is the cab or the shaft's bottom, so the height does not matter.
+ */
+export function overLift(lifts: readonly Lift[], x: number, z: number, marginUnits = LIFT_DROP_MARGIN_UNITS): boolean {
+  return lifts.some((lift) => x >= lift.minX - marginUnits && x <= lift.maxX + marginUnits && z >= lift.minZ - marginUnits && z <= lift.maxZ + marginUnits);
+}
+
 /**
  * Whether a player stands in the cab: their centre is in the shaft and their feet are on the cab floor, moving or waiting
  * at a stop. Someone in the shaft with the cab on another floor is not in it.

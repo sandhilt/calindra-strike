@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
-  LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava,
+  LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava, overLift,
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootExpired, lootRow, lootRule, takeFromBag, type LootBag, type LootRule,
   BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_HEALTH, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, DEATH_BANNER_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY, LOOT_BAG_LIFETIME_SECONDS,
   ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
@@ -1673,6 +1673,8 @@ export class Game {
       const z = minZ + this.random() * (maxZ - minZ);
       // A landing over lava burns, so such a spot is drawn again rather than scored.
       if (overLava(this.map, x, z)) continue;
+      // ...and so does one over a lift shaft: the glass hides its inside from every rival's line, which the score likes
+      if (overLift(this.map.lifts, x, z)) continue;
       const score = sites
         ? bombSpawnScore(
           enemies.reduce((nearest, enemy) => Math.min(nearest, Math.hypot(enemy.x - x, enemy.z - z)), 1e9),
@@ -2087,7 +2089,7 @@ export class Game {
   // ------------------------------------------------------------ airdrops
 
   private spawnAirdrop(): void {
-    const pts = this.map.airdropPoints.filter((pt) => !overLava(this.map, pt.x, pt.z) && !this.airdrops.some((d) => Math.hypot(d.x - pt.x, d.z - pt.z) < 200));
+    const pts = this.map.airdropPoints.filter((pt) => !overLava(this.map, pt.x, pt.z) && !overLift(this.map.lifts, pt.x, pt.z, 0) && !this.airdrops.some((d) => Math.hypot(d.x - pt.x, d.z - pt.z) < 200));
     if (pts.length === 0) return;
     const pt = pts[Math.floor(this.random() * pts.length)];
     const startY = this.map.dropHeight + 250;

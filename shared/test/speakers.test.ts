@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { getMaps } from '../src/index.ts';
 import type { MapProp } from '../src/maps/types.ts';
+import { flatWallPropBoxes } from '../src/maps/speaker-spots.ts';
 
 type Speaker = Extract<MapProp, { kind: 'speaker' }>;
 
@@ -53,8 +54,8 @@ for (const map of getMaps()) {
       }));
     });
 
-    it('never hangs over a sign, mirror, screen or banner laid on the wall', () => {
-      const flush = drawn.filter((b) => !b.solid && (b.mat.startsWith('brand:') || FLUSH_MATS.has(b.mat)));
+    it('never hangs over a sign, mirror, screen, ad, ribbon, plaque, grille or banner laid on the wall', () => {
+      const flush = [...drawn.filter((b) => !b.solid && (b.mat.startsWith('brand:') || FLUSH_MATS.has(b.mat))), ...flatWallPropBoxes(map)];
       for (const s of speakers) {
         const f = facing(s.yaw);
         for (const b of flush) {

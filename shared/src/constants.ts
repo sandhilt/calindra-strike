@@ -343,6 +343,7 @@ export const LEAD_ANNOUNCEMENT_INTERVAL_MS = 45_000;
 export const ZPC_START_BALANCE = 800; // default ZPC_START
 export const GOLD_DAMAGE_MULT = 1.25; // Golden primary hitscan damage multiplier (tuning).
 export const GOLD_PRICE_MULT = 2; // Golden weapon price multiplier (tuning).
+export const ECONOMY_MGL_PRICE = 4200; // ZPC for the Azeitadora in the buy menu (tuning: a six-shot launcher with 125 splash damage, priced with the snipers; a holder in Carrapeta Dourada never buys it)
 export const ZPC_ARMOR_PRICE = 650; // ZPC for a vest that refills armour to MAX_ARMOR (tuning: about a quarter of the rifle's 2700, as the CS 1.6 kevlar is of the AK)
 export const ZPC_BALANCE_CAP = 16000; // default ZPC_CAP
 export const ZPC_BUY_WINDOW_SECONDS = 30; // default ZPC_BUY_WINDOW_SECONDS: after a spawn, time to land and still buy

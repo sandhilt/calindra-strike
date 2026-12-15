@@ -1,4 +1,4 @@
-import { CARRAPETA_AIRDROP_RESERVE, GOLD_DAMAGE_MULT } from './constants.ts';
+import { CARRAPETA_AIRDROP_RESERVE, ECONOMY_MGL_PRICE, GOLD_DAMAGE_MULT } from './constants.ts';
 import { DEG, clamp } from './math.ts';
 
 export const WEAPON = {
@@ -88,6 +88,8 @@ export interface WeaponDef {
   /** Selectable in the loadout menu. Only the three original primaries are; every other gun comes from the ZPC buy menu (price), or an airdrop. */
   loadout: boolean;
   special?: true;
+  /** The Carrapeta holder's gun (the Azeitadora): sold in the ZPC buy menu, but never in the extra airdrops (its regular airdrop has its own roll) and never golden. */
+  holderGun?: true;
   damage: number;
   pellets: number;
   headMult: number;
@@ -407,10 +409,11 @@ export const WEAPONS: readonly WeaponDef[] = [
     tag: 'AZT',
     key: 'mgl',
     category: 'special',
-    price: null,
+    price: ECONOMY_MGL_PRICE,
     killReward: 300,
     loadout: false,
     special: true,
+    holderGun: true,
     damage: 125,
     pellets: 1,
     headMult: 1,
@@ -1030,11 +1033,11 @@ const AIRDROP_POOL = WEAPONS.flatMap(({ id, airdrop }) => airdrop === undefined 
 const AIRDROP_WEIGHT = AIRDROP_POOL.reduce((total, entry) => total + entry.weight, 0);
 export const LEGENDARIES: readonly WeaponId[] = AIRDROP_POOL.map(({ id }) => id);
 /**
- * The extra airdrops' pool: every other gun the buy menu sells, each as likely as the next. The hammer, the stock pistol
- * and the Azeitadora have no price and keep out: everyone has the first two, and the third has its own roll.
+ * The extra airdrops' pool: every other gun the buy menu sells, each as likely as the next. The hammer and the stock pistol
+ * have no price (everyone has them) and the Azeitadora is a `holderGun` with its own regular-airdrop roll, so they keep out.
  */
-export const EXTRA_AIRDROP_WEAPONS: readonly WeaponId[] = WEAPONS.filter(({ airdrop, price }) => airdrop === undefined && price !== null).map(({ id }) => id);
-/** Every gun that can fall from the sky, in the table's order. */
+export const EXTRA_AIRDROP_WEAPONS: readonly WeaponId[] = WEAPONS.filter(({ airdrop, price, holderGun }) => airdrop === undefined && price !== null && !holderGun).map(({ id }) => id);
+/** Every gun that can fall from the sky, in the table's order (the Azeitadora included, through its own roll in the regular airdrop). */
 export const AIRDROP_WEAPONS: readonly WeaponId[] = WEAPONS.filter(({ airdrop, price }) => airdrop !== undefined || price !== null).map(({ id }) => id);
 
 export function weaponSlot(def: WeaponDef): 1 | 2 | 3 {

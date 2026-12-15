@@ -18,7 +18,12 @@ export const ICONS = {
   crate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M3 11h18M12 6v15M8 3l4 3 4-3"/></svg>',
   target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg>',
   pistol: '<svg viewBox="0 0 120 30" fill="currentColor"><path d="M23 4h70v8H66l-5 5H49l-5 12H27l6-17H23z"/></svg>',
-  special: '<svg viewBox="0 0 120 30" fill="currentColor"><path d="M5 12h23V8h18V5h32v4h36v8H83l-5 7H61l-2-7H44l-3 11H28l4-12H5z"/></svg>',
+  /** The Especiais category: a four-point spark, since the shield and the launcher have nothing in common with a gun outline. */
+  special: '<svg viewBox="0 0 120 30" fill="currentColor"><path d="M60 1l6 11 12 3-12 3-6 11-6-11-12-3 12-3z"/></svg>',
+  /** The tactical shield: a tall slab with a viewing window, drawn wide like the gun icons so the menu keeps one row height. */
+  shieldGun: '<svg viewBox="0 0 120 30" fill="currentColor" fill-rule="evenodd"><path d="M40 3h40l6 5v14l-6 5H40l-6-5V8zM46 9h28v6H46z"/></svg>',
+  /** The Azeitadora: a short launcher with a fat revolving drum behind the barrel. */
+  launcher: '<svg viewBox="0 0 120 30" fill="currentColor"><path d="M4 12h50v6H4z"/><path d="M52 6h26a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H52a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z"/><circle cx="65" cy="15" r="4.5" fill="#000" fill-opacity=".4"/><path d="M80 10h26v8H80z"/><path d="M104 8h12l-2 14h-8z"/><path d="M42 18h8l-3 10h-8z"/></svg>',
   rifle: '<svg viewBox="0 0 120 30" fill="currentColor"><path d="M4 12h30l4-4h40v3h30v4H78l-4 3H58l-3 9h-8l2-9H38l-8 6H6z"/></svg>',
   smg: '<svg viewBox="0 0 120 30" fill="currentColor"><path d="M20 10h52v-3h10v3h18v5H72l-3 3h-9v10h-7V18H40l-6 8h-8l4-8h-8l-6-3z"/></svg>',
   shotgun: '<svg viewBox="0 0 120 30" fill="currentColor"><path d="M4 14l26-4h84v4H64v4H48l-6 8h-9l4-8H30L8 22z"/><rect x="62" y="15" width="22" height="5" rx="2"/></svg>',

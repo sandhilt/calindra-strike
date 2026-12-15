@@ -51,7 +51,7 @@ import {
   TICK_MS,
   PLANT_MS, DEFUSE_MS, PLAYER_RADIUS, bombStandBox, BOMB_STAND_SIZE, fuseMs, type BombState,
   LUNCH_COLLEAGUES, LUNCH_SEAT_RADIUS_UNITS, LUNCH_USE_RADIUS_UNITS, colleagueFromRow, type Colleague, type LunchEvent,
-  floorAt, inSupplyReach, liftAt, liftRideSeconds, needsSupply, SUPPLY_COOLDOWN_SECONDS,
+  floorAt, inSupplyReach, liftAt, liftRideSeconds, needsSupply, supplyKindAt, SUPPLY_COOLDOWN_SECONDS, SUPPLY_KINDS,
   effectiveBalance, priceOf, quoteFactor, zpcQuoteAt,
   LOOT_LIST_RANGE_UNITS, inLootReach, lootDistance, lootFromRow, type LootSpot,
 } from '../../shared/src/index.ts';
@@ -605,6 +605,7 @@ function describeSupplies(v: WorldView, describeRelative: Relative): object[] {
   return map.supplies
     .map((stand, i) => {
       const readyAt = v.supplies[i] ?? 0;
+      const kind = supplyKindAt(v.time, i);
       return {
         pos: [stand.x, stand.y, stand.z],
         floor: floorAt(map.floors, stand.y)?.name ?? null,
@@ -612,8 +613,9 @@ function describeSupplies(v: WorldView, describeRelative: Relative): object[] {
         ready: readyAt === 0,
         secondsLeft: readyAt === 0 ? 0 : Math.max(0, Math.round((readyAt - v.time) / 100) / 10),
         inReach: !!s && inSupplyReach(s, stand),
-        youNeedIt: !!s && needsSupply(s),
-        about: `Walk onto it to restock health, armour and ammunition (only when you need it); it refills ${SUPPLY_COOLDOWN_SECONDS} s after someone takes it.`,
+        blackFriday: kind === 'blackFriday',
+        youNeedIt: !!s && needsSupply(s, kind),
+        about: `Walk onto it to restock health, armour and ammunition (only when you need it). A black and gold Black Friday box (blackFriday true) raises health and armour to ${SUPPLY_KINDS.blackFriday.health} and ${SUPPLY_KINDS.blackFriday.armor}, the usual one to ${SUPPLY_KINDS.standard.health} and ${SUPPLY_KINDS.standard.armor} (this one is the ${kind === 'blackFriday' ? 'Black Friday' : 'usual'} box); it refills ${SUPPLY_COOLDOWN_SECONDS} s after someone takes it.`,
       };
     })
     .sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0));

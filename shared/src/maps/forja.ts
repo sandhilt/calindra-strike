@@ -171,8 +171,6 @@ export function buildForja({ volcano: withVolcano = false, neon: neonTint = FORJ
     b.point(400, -960);
   });
 
-  b.mirrored(() => b.supply(776, 0, -1016));
-
   // Extra cover for close-range fights.
   b.crate(880, 240, 56);
   b.crate(1140, 220, 48);

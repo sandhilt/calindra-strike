@@ -137,6 +137,7 @@ import { jamNotice } from './jam-notice.ts';
 import { SHIELD_SPARK_HEIGHT_UNITS, blockCue, shieldSpark } from './shield-view.ts';
 import { sinceRap } from './render/jam-anim.ts';
 import { SuppliesView } from './render/supply.ts';
+import { SUPPLY_LOOKS, supplyKindOfEvent } from './render/supply-look.ts';
 import { Avatar, FESTIVE_SOLDIER_LOOK } from './render/avatar.ts';
 import type { GroundAt } from './render/debris-sim.ts';
 import { Wader } from './wading.ts';
@@ -1370,14 +1371,16 @@ export class ClientGame {
         this.sfx.bagTake(e.swap === 1);
         this.hud.info(e.swap === 1 ? `pegou a ${weaponDef(e.w).name} do chão` : 'pegou munição do chão');
         break;
-      case 'supply':
+      case 'supply': {
+        const look = SUPPLY_LOOKS[supplyKindOfEvent(e.bf)];
         if (e.id === this.myId) {
           this.sfx.loot();
-          this.hud.announce('suprimentos do mirante', 'vida, colete e munição repostos');
+          this.hud.announce(look.title, look.detail);
         } else {
-          this.hud.info(`${this.nameOf(e.id).name} pegou os suprimentos do Mirante`);
+          this.hud.info(`${this.nameOf(e.id).name} pegou ${look.feed}`);
         }
         break;
+      }
       case 'wallet':
         if (this.match.economy) this.wallet = e.zpc;
         this.refreshBuy();
@@ -2436,7 +2439,7 @@ export class ClientGame {
     this.updateRemotes(dt);
     this.updateCarrapetaView();
     for (const a of this.airdrops.values()) a.update(dt, this.elapsed, this.camera.position);
-    this.suppliesView?.update(this.supplyFull, this.elapsed);
+    this.suppliesView?.update(this.supplyFull, this.serverNow(), this.elapsed);
     this.lootView?.update(this.elapsed);
     const flagNow = this.serverNow();
     this.flagRenderer?.update(this.flags, flagNow, this.carrierBack, this.expressUntil > flagNow);

@@ -1373,7 +1373,7 @@ async function playOnShopping(at: { x: number; y: number; z: number }, health: n
 
 test('get_state names the floor, lists the glass lifts and the supply stands, and reports a restock', async () => {
   const { session, socket } = await playOnShopping({ x: 10, y: 384, z: -870 }, 75, [0, 120_000]);
-  socket.message({ t: 'ev', e: [{ k: 'supply', id: 2, at: 0 }] });
+  socket.message({ t: 'ev', e: [{ k: 'supply', id: 2, at: 0, bf: 1 }] });
   const state = JSON.parse(JSON.stringify(session.getState()));
   assert.deepEqual(state.you.floor, { index: 2, name: 'Mirante', y: 384 });
   assert.equal(state.lifts.length, 2);
@@ -1385,6 +1385,8 @@ test('get_state names the floor, lists the glass lifts and the supply stands, an
   assert.partialDeepStrictEqual(state.supplies[1], { ready: false, inReach: false });
   assert.ok(state.supplies[1].secondsLeft > 119);
   assert.deepEqual(state.events.map((e: { k: string; name?: string }) => [e.k, e.name]), [['supply', 'enemy']]);
+  assert.equal(state.events[0].bf, 1, 'the Black Friday box is flagged');
+  assert.equal(typeof state.supplies[0].blackFriday, 'boolean');
 });
 
 test('get_state names no floor while the player is still skydiving', async () => {

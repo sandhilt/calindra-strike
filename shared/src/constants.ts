@@ -2,7 +2,7 @@
  * World units follow the GoldSrc convention (1 unit ~ 1 inch) so movement
  * numbers read like a CS 1.6 server config.
  */
-export const PROTOCOL_VERSION = 46;
+export const PROTOCOL_VERSION = 47;
 
 export const TICK_RATE = 60;
 export const TICK_DT = 1 / TICK_RATE;
@@ -222,6 +222,13 @@ export const BLACK_FRIDAY_FUSE_MS = (BLACK_FRIDAY_FUSE_TICKS * 1000) / TICK_RATE
 
 export const SALE_SLOT_MS = 3 * 60 * 1000; // tuning value
 export const SALE_RIBBON_CHANCE = 0.35; // tuning value
+/** The Black Friday gift box of a supply stand (black and gold): health and armour it raises a player to. Lost like any bonus; only another Black Friday box gives it back (see AGENTS.md). */
+export const SUPPLY_BLACK_FRIDAY_HEALTH = 200; // tuning value
+export const SUPPLY_BLACK_FRIDAY_ARMOR = 200; // tuning value
+/** Each stand rolls its box once per slot of this length. */
+export const SUPPLY_BLACK_FRIDAY_SLOT_MS = 60 * 1000; // tuning value
+/** Chance a slot holds the Black Friday box instead of the usual one. */
+export const SUPPLY_BLACK_FRIDAY_CHANCE = 0.2; // tuning value
 /** Default time the attackers get to plant before the laptop goes to the other team (server setting, 0 = no limit). */
 export const BOMB_PLANT_TIMEOUT_SECONDS = 60;
 // The bug rests on square, solid stands, so any quarter turn of the model keeps the same collision box.

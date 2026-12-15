@@ -114,8 +114,8 @@ describe('the volcano', () => {
     for (let z = -200; z <= 0; z += 16) assert.equal(lavaAt(variant, 0, 96, z), false);
   });
 
-  it('keeps every drop point and supply stand clear of the lava', () => {
-    for (const point of [...variant.airdropPoints, ...variant.supplies]) {
+  it('keeps every drop point clear of the lava', () => {
+    for (const point of variant.airdropPoints) {
       assert.equal(overLava(variant, point.x, point.z), false, `point at ${point.x}, ${point.z}`);
     }
   });

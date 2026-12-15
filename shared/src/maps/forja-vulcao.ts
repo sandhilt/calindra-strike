@@ -25,6 +25,7 @@ export function buildForjaVulcao(): MapDef {
     id: 'forja-vulcao',
     name: 'Forja: Vulcão',
     subtitle: 'cratera no centro do pátio, cuidado com a lava',
+    weather: 'volcano',
     props: base.props.map(withVolcanoStation),
     lights: base.lights.map((light) => ({ ...light, color: VULCAO_LIGHT_RED })),
     theme: {

@@ -37,11 +37,26 @@ export type WeatherId = (typeof WEATHER_IDS)[number];
  * starts calm.
  */
 const OFFICE_CLIMATES: readonly WeatherId[] = WEATHER_IDS.filter((id) => id !== 'embers' && id !== 'sandstorm');
+/** Snow does not fall on a volcano: the Forja: Vulcão drops the snowy climates and keeps the rest of the forge's. */
+const SNOWY: ReadonlySet<WeatherId> = new Set(['snow', 'sleet', 'lightSnow', 'blizzard', 'thundersnow']);
+const VOLCANO_CLIMATES: readonly WeatherId[] = WEATHER_IDS.filter((id) => !SNOWY.has(id));
 export const WEATHER_POOLS = {
   forge: WEATHER_IDS,
   office: OFFICE_CLIMATES,
+  volcano: VOLCANO_CLIMATES,
 } as const satisfies Record<string, readonly WeatherId[]>;
 export type WeatherPoolId = keyof typeof WEATHER_POOLS;
+
+/**
+ * A pool's own weights for the extra slots of its period, over `WeatherDef.weight`. The volcano's embers weigh
+ * `VOLCANO_EMBERS_WEIGHT` (tuning value), so brasas is its most frequent climate by far.
+ */
+const VOLCANO_EMBERS_WEIGHT = 20;
+const POOL_WEIGHTS: Readonly<Record<WeatherPoolId, Partial<Record<WeatherId, number>>>> = {
+  forge: {},
+  office: {},
+  volcano: { embers: VOLCANO_EMBERS_WEIGHT },
+};
 
 export interface WeatherDef {
   label: string;
@@ -138,11 +153,12 @@ export function createWeatherMix(): WeatherMix {
 }
 
 /** The climate picked for one slot: a seeded roll weighted by `weight`, over the climates of a pool. */
-function pickWeather(roll: number, pool: readonly WeatherId[]): WeatherId {
-  const total = pool.reduce((sum, id) => sum + WEATHERS[id].weight, 0);
+function pickWeather(roll: number, pool: readonly WeatherId[], weights: Partial<Record<WeatherId, number>>): WeatherId {
+  const weightOf = (id: WeatherId): number => weights[id] ?? WEATHERS[id].weight;
+  const total = pool.reduce((sum, id) => sum + weightOf(id), 0);
   let at = roll * total;
   for (const id of pool) {
-    at -= WEATHERS[id].weight;
+    at -= weightOf(id);
     if (at < 0) return id;
   }
   return pool[pool.length - 1];
@@ -150,16 +166,60 @@ function pickWeather(roll: number, pool: readonly WeatherId[]): WeatherId {
 
 /** Seed offset of the rolls that order the period, apart from the rolls that fill it. */
 const ORDER_SEED = 1000;
+/** Seed offsets of the rolls that decide whether a slot follows the weather's flow, and which follower it takes. */
+const FLOW_SEED = 2000;
+const FLOW_PICK_SEED = 3000;
+/**
+ * Chance that a slot takes a climate that naturally follows the one before (`WEATHER_FLOW`), when one is still left to
+ * place (tuning value). The rest of the slots stay a free draw, so the weather builds up in runs, embers heating into
+ * cloud, cloud into drizzle, rain and a downpour, without becoming a fixed cycle.
+ */
+const WEATHER_FLOW_CHANCE = 0.7;
+/**
+ * What a climate tends to turn into: heat builds cloud, cloud thickens into drizzle, rain, a downpour and a storm, a storm
+ * breaks into a clearing sky, cold cloud turns to snow and a blizzard. Climates not listed only follow the free draw.
+ */
+const WEATHER_FLOW: Readonly<Partial<Record<WeatherId, readonly WeatherId[]>>> = {
+  embers: ['extraSunny', 'smog', 'dryStorm'],
+  extraSunny: ['clouds', 'mist', 'embers'],
+  smog: ['clouds', 'overcast'],
+  clear: ['extraSunny', 'clouds', 'embers'],
+  clouds: ['overcast', 'clearing', 'drizzle'],
+  mist: ['fog', 'clouds'],
+  fog: ['drizzle', 'clearing'],
+  overcast: ['drizzle', 'rain', 'lightSnow'],
+  drizzle: ['rain'],
+  rain: ['downpour', 'storm'],
+  downpour: ['storm', 'tropical'],
+  storm: ['squall', 'clearing'],
+  tropical: ['hurricane', 'squall'],
+  hurricane: ['clearing'],
+  squall: ['clearing', 'gale'],
+  dryStorm: ['gale', 'clearing'],
+  gale: ['sandstorm', 'squall', 'clearing'],
+  sandstorm: ['clearing'],
+  clearing: ['clear', 'clouds'],
+  lightSnow: ['snow', 'sleet'],
+  snow: ['blizzard', 'thundersnow'],
+  sleet: ['thundersnow', 'rain'],
+  blizzard: ['clearing'],
+  thundersnow: ['clearing'],
+};
+
+/** Whether `next` naturally follows `before` in `WEATHER_FLOW`. */
+export function followsWeatherFlow(before: WeatherId, next: WeatherId): boolean {
+  return WEATHER_FLOW[before]?.includes(next) ?? false;
+}
 
 /**
  * One period of a pool's climates. Every climate of the pool appears at least once, the other slots are drawn by
  * `weight`, no climate repeats back to back, the last slot differs from the first so the period joins up, and the first
  * slot is clear. Built once per pool: it is a pure table, so every client holds the same one.
  */
-function buildSchedule(pool: readonly WeatherId[]): readonly WeatherId[] {
+function buildSchedule(pool: readonly WeatherId[], weights: Partial<Record<WeatherId, number>> = {}): readonly WeatherId[] {
   const left = new Map<WeatherId, number>(pool.map((id) => [id, 1]));
   for (let slot = pool.length; slot < WEATHER_PERIOD_SLOTS; slot++) {
-    const id = pickWeather(cycleRoll(slot), pool);
+    const id = pickWeather(cycleRoll(slot), pool, weights);
     left.set(id, (left.get(id) ?? 0) + 1);
   }
   const ids: WeatherId[] = ['clear'];
@@ -169,7 +229,11 @@ function buildSchedule(pool: readonly WeatherId[]): readonly WeatherId[] {
     const open = pool.filter((id) => (left.get(id) ?? 0) > 0 && id !== ids[slot - 1] && (slot < WEATHER_PERIOD_SLOTS - 1 || id !== ids[0]));
     // A climate holding half the slots left must go now, or it would end up back to back.
     const crowded = open.find((id) => (left.get(id) ?? 0) * 2 > remaining);
-    const id = crowded ?? open[Math.floor(cycleRoll(slot + ORDER_SEED) * open.length)];
+    const flow = open.filter((candidate) => followsWeatherFlow(ids[slot - 1], candidate));
+    const followed = flow.length > 0 && cycleRoll(slot + FLOW_SEED) < WEATHER_FLOW_CHANCE
+      ? flow[Math.floor(cycleRoll(slot + FLOW_PICK_SEED) * flow.length)]
+      : undefined;
+    const id = crowded ?? followed ?? open[Math.floor(cycleRoll(slot + ORDER_SEED) * open.length)];
     ids.push(id);
     left.set(id, (left.get(id) ?? 0) - 1);
   }
@@ -180,6 +244,7 @@ function buildSchedule(pool: readonly WeatherId[]): readonly WeatherId[] {
 const SCHEDULES: Readonly<Record<WeatherPoolId, readonly WeatherId[]>> = {
   forge: buildSchedule(WEATHER_POOLS.forge),
   office: buildSchedule(WEATHER_POOLS.office),
+  volcano: buildSchedule(WEATHER_POOLS.volcano, POOL_WEIGHTS.volcano),
 };
 
 /** One repeating period of a pool's climates, as the clock reads it. */
@@ -284,6 +349,7 @@ export type ClimateAt = (serverMs: number, into: WeatherCycle) => WeatherCycle;
 const SCHEDULED_CLIMATES: Readonly<Record<WeatherPoolId, ClimateAt>> = {
   forge: (serverMs, into) => weatherAt(serverMs, 'forge', into),
   office: (serverMs, into) => weatherAt(serverMs, 'office', into),
+  volcano: (serverMs, into) => weatherAt(serverMs, 'volcano', into),
 };
 
 /** The pool's schedule read on the clock: what the match, the MCP pilot and the explorer's clock setting use. */

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  getMaps,
+  followsWeatherFlow,
   WEATHER_FOG_DENSE_FAR_UNITS,
   WEATHER_FOG_DENSE_NEAR_UNITS,
   WEATHER_FOG_FAR_FLOOR_UNITS,
@@ -83,8 +85,41 @@ test('a fresh server begins calm, whatever the pool', () => {
   }
 });
 
-test('the two pools run different schedules on the same clock', () => {
+test('the pools run different schedules on the same clock', () => {
   assert.notDeepEqual(weatherSchedule('forge'), weatherSchedule('office'));
+  assert.notDeepEqual(weatherSchedule('forge'), weatherSchedule('volcano'));
+});
+
+test('embers is the volcano\'s most frequent climate by far, and no snow falls on it', () => {
+  const count = new Map<WeatherId, number>();
+  for (const id of weatherSchedule('volcano')) count.set(id, (count.get(id) ?? 0) + 1);
+  const embers = count.get('embers') ?? 0;
+  for (const [id, n] of count) if (id !== 'embers') assert.ok(embers >= 2 * n, `embers ${embers} against ${id} ${n}`);
+  for (const id of ['snow', 'sleet', 'lightSnow', 'blizzard', 'thundersnow'] as const) assert.equal(count.has(id), false, id);
+});
+
+test('the weather builds up in runs that follow its flow, and the rest stays a free draw', () => {
+  for (const pool of POOLS) {
+    const schedule = weatherSchedule(pool);
+    let followed = 0;
+    let run = 0;
+    let longest = 0;
+    for (let i = 0; i < schedule.length; i++) {
+      const flows = followsWeatherFlow(schedule[i], schedule[(i + 1) % schedule.length]);
+      followed += flows ? 1 : 0;
+      run = flows ? run + 1 : 0;
+      longest = Math.max(longest, run);
+    }
+    assert.ok(followed >= schedule.length * 0.3, `${pool} follows the flow ${followed} times`);
+    assert.ok(followed < schedule.length * 0.8, `${pool} is still a draw, not a fixed cycle`);
+    assert.ok(longest >= 2, `${pool} has a run of at least three climates in a row (${longest + 1})`);
+  }
+});
+
+test('the Forja: Vulcão reads the volcano pool and the Forja keeps the forge one', () => {
+  const maps = getMaps();
+  assert.equal(maps.find((m) => m.id === 'forja-vulcao')?.weather, 'volcano');
+  assert.equal(maps.find((m) => m.id === 'forja')?.weather, 'forge');
 });
 
 test('the function the explorer and the lightning read is the pool schedule', () => {

@@ -34,9 +34,20 @@ export function buildForjaVulcao(): MapDef {
       sun: '#ff9a4a',
       hemiSky: '#ffb08a',
       hemiGround: '#4a2a1a',
+      snow: {
+        min: { x: base.bounds.minX, y: 0, z: base.bounds.minZ },
+        max: { x: base.bounds.maxX, y: ASH_CEILING_UNITS, z: base.bounds.maxZ },
+        flakes: ASH_FLAKES,
+        color: ASH_COLOR,
+      },
     },
   };
 }
+
+/** Ash from the crater drifts down over the whole yard, a thin fall and not a snowstorm (tuning values, units). */
+const ASH_FLAKES = 1400;
+const ASH_CEILING_UNITS = 520;
+const ASH_COLOR = '#8f867d';
 
 /** Speakers keep their place but play this map's station. */
 function withVolcanoStation(prop: MapProp): MapProp {

@@ -82,6 +82,19 @@ describe('Forja: Vulcão inherits the base map', () => {
     assert.notEqual(variant.subtitle, base.subtitle);
     assert.notEqual(variant.theme.skyTop, base.theme.skyTop);
   });
+
+  it('has ash falling over the whole yard, grey and not snow white, and the base map has none', () => {
+    const ash = variant.theme.snow;
+    assert.ok(ash, 'the Vulcão has a falling-flake volume');
+    assert.equal(base.theme.snow, undefined);
+    assert.notEqual(ash.color, undefined);
+    assert.notEqual(ash.color?.toLowerCase(), '#f5faff');
+    assert.ok(ash.flakes > 0 && ash.flakes <= 3000, 'a thin fall, not a storm');
+    const { minX, maxX, minZ, maxZ } = variant.bounds;
+    assert.deepEqual([ash.min.x, ash.max.x, ash.min.z, ash.max.z], [minX, maxX, minZ, maxZ]);
+    const craterTop = Math.max(...variant.boxes.filter((box) => box.mat === 'lava').map((box) => box.max.y));
+    assert.ok(ash.min.y <= 0 && ash.max.y > craterTop, 'it falls from above the crater down to the floor');
+  });
 });
 
 describe('the volcano', () => {

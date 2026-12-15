@@ -13,6 +13,8 @@ import {
 } from '../src/game/render/prop-motion.ts';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
 
+import { CHIMNEY_SMOKE_LOOK } from '../src/game/render/prop-motion.ts';
+
 const CRATER_RADIUS = 24;
 
 function puff(index: number, seconds: number, radius = CRATER_RADIUS): VolcanoPuffPose {
@@ -20,6 +22,21 @@ function puff(index: number, seconds: number, radius = CRATER_RADIUS): VolcanoPu
   volcanoPuffPose(out, index, seconds, radius);
   return out;
 }
+
+test('a chimney\'s soot rises lower and lighter than a crater\'s ash', () => {
+  const out: VolcanoPuffPose = { x: 0, y: 0, z: 0, alpha: 0 };
+  let peakY = 0;
+  let peakAlpha = 0;
+  for (let i = 0; i < VOLCANO_PUFFS; i++) {
+    for (let s = 0; s <= 20; s++) {
+      volcanoPuffPose(out, i, (s / 20) * VOLCANO_PUFF_LIFE_SECONDS, 9, CHIMNEY_SMOKE_LOOK);
+      peakY = Math.max(peakY, out.y);
+      peakAlpha = Math.max(peakAlpha, out.alpha);
+    }
+  }
+  assert.ok(peakY > 0 && peakY <= CHIMNEY_SMOKE_LOOK.rise && peakY < VOLCANO_PUFF_RISE_UNITS);
+  assert.ok(peakAlpha > 0 && peakAlpha <= CHIMNEY_SMOKE_LOOK.maxAlpha && peakAlpha < VOLCANO_PUFF_MAX_ALPHA);
+});
 
 test('volcano puffs rise, widen, fade in and out, and stay within bounds over a cycle', () => {
   const start = puff(0, 0);

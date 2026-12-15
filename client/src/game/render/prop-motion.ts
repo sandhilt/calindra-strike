@@ -158,6 +158,14 @@ const GOLDEN_RATIO_CONJUGATE = 0.6180339887498949;
 const VOLCANO_FADE_IN_END = 0.15;
 const VOLCANO_FADE_OUT_START = 0.35;
 
+/** How a column of puffs rises: its peak height (units) and its highest opacity. A crater's is the volcano's; a chimney's is smaller and lighter (tuning values). */
+export interface SmokeLook {
+  rise: number;
+  maxAlpha: number;
+}
+export const VOLCANO_SMOKE_LOOK: SmokeLook = { rise: VOLCANO_PUFF_RISE_UNITS, maxAlpha: VOLCANO_PUFF_MAX_ALPHA };
+export const CHIMNEY_SMOKE_LOOK: SmokeLook = { rise: 170, maxAlpha: 0.5 };
+
 export interface VolcanoPuffPose {
   /** Horizontal offset from the crater centre along X, in units. */
   x: number;
@@ -173,10 +181,10 @@ export interface VolcanoPuffPose {
  * Puff `index` of a volcano crater of `radius` units at `seconds`: it rises from the vent, widens as it climbs,
  * fades in and out over its life and loops seamlessly. Pure function of time and index, scaled by `radius`.
  */
-export function volcanoPuffPose(out: VolcanoPuffPose, index: number, seconds: number, radius = 1): void {
+export function volcanoPuffPose(out: VolcanoPuffPose, index: number, seconds: number, radius = 1, look: SmokeLook = VOLCANO_SMOKE_LOOK): void {
   const life = lifeFraction(seconds, VOLCANO_PUFF_LIFE_SECONDS, index / VOLCANO_PUFFS);
   // Decelerate gently as the hot ash cools and spreads near the top of the plume.
-  out.y = VOLCANO_PUFF_RISE_UNITS * life * (1.25 - 0.25 * life);
+  out.y = look.rise * life * (1.25 - 0.25 * life);
   // Fill the crater mouth from inner core to rim, then widen out as the puff climbs.
   const frac = index * GOLDEN_RATIO_CONJUGATE;
   const radialShare = 0.3 + 0.7 * Math.sqrt(frac - Math.floor(frac));
@@ -188,7 +196,7 @@ export function volcanoPuffPose(out: VolcanoPuffPose, index: number, seconds: nu
   const fadeOut = life > VOLCANO_FADE_OUT_START
     ? 1 - smoothstep((life - VOLCANO_FADE_OUT_START) / (1 - VOLCANO_FADE_OUT_START))
     : 1;
-  out.alpha = VOLCANO_PUFF_MAX_ALPHA * fadeIn * fadeOut;
+  out.alpha = look.maxAlpha * fadeIn * fadeOut;
 }
 
 export interface FlamePose {

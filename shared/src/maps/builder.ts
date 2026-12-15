@@ -158,6 +158,7 @@ export class MapBuilder {
       case 'flame':
       case 'steam':
       case 'volcanoSmoke':
+      case 'chimneySmoke':
       case 'cook':
         return { ...p, x, z };
       case 'escalator': {

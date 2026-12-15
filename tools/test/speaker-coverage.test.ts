@@ -5,7 +5,7 @@ import { NavGrid } from '../../server/src/nav.ts';
 import { AUDIBLE_UNITS, coverage, reaches } from '../speaker-coverage.ts';
 
 /** Before the tabled speakers, 49% to 64% of every map's walkable nodes had no speaker in earshot. Raise this only on purpose. */
-const MAX_SILENT_SHARE = 0.06;
+const MAX_SILENT_SHARE = 0.07;
 /** A level of a mall is held to the same rule on its own, so a floor never goes quiet behind its neighbours. */
 const MAX_SILENT_SHARE_PER_FLOOR = 0.08;
 

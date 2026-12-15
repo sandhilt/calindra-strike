@@ -1,6 +1,6 @@
 /**
  * Dev-only: chooses where the extra speakers hang, so music is heard all over a map and not only on its edges.
- *   node tools/speaker-spots.ts [mapId...] [--reach 360] [--max 400] [--write]
+ *   node tools/speaker-spots.ts [mapId...] [--reach 420] [--max 400] [--write]
  *
  * For each map it lists every place a cabinet can hang (a drawn solid wall face that keeps clear of the other
  * boxes, with walkable floor in front), then picks them greedily, the one that brings music to the most
@@ -29,11 +29,16 @@ const WALK_IN_FRONT_UNITS = 16;
 /** How far the cabinet's centre stands off the wall: the back plate reaches 10 behind it, so 9 buries one unit. */
 const STANDOFF_UNITS = 9;
 const BARE_STANDOFF_UNITS = 6;
-/** Spots along a wall face are this far apart (units), and keep this far from its ends. */
-const STEP_UNITS = 32;
+/**
+ * Spots along a wall face stand on a grid of this many units counted from the map's origin, so the cabinets of two walls
+ * (and of two rooms) line up in rows instead of each wall starting its own count. They keep `EDGE_MARGIN_UNITS` from its ends.
+ */
+const GRID_UNITS = 64;
+/** Two cabinets whose wall-normal coordinate is this close hang on the same wall plane (units). */
+const SAME_WALL_UNITS = 12;
 const EDGE_MARGIN_UNITS = 16;
-/** Heights over a level's floor a cabinet may hang at, preferred first (units). */
-const HEIGHTS_UNITS = [72, 96];
+/** Every cabinet hangs at this height over its level's floor (units), so they read as one row and never as a scatter of heights. */
+const HEIGHT_OVER_FLOOR_UNITS = 96;
 /** A level is a floor many nodes stand on, so a perch or a stair does not get a speaker of its own. */
 const LEVEL_MIN_NODES = 300;
 /** Open space a cabinet needs in front of it, and the floor it must face (units). */
@@ -98,6 +103,14 @@ export function chooseSpots(map: MapDef, nav: NavGrid, reach: number, max: numbe
   const levels = levelsOf(nodes);
   const speakers = map.props.filter((p) => p.kind === 'speaker');
   const bare = speakers[0]?.station === 'escritorio';
+  // A wall that already carries an authored cabinet facing the same way keeps its own row: a second one at another height
+  // beside it reads as crooked, so the generator leaves that wall face alone.
+  const authoredOnWall = (x: number, z: number, facing: SpeakerFacing): boolean => speakers.some((p) => {
+    const sx = Math.round(Math.sin(p.yaw ?? 0));
+    const sz = Math.round(Math.cos(p.yaw ?? 0));
+    const sameWay = (facing === '+x' && sx > 0) || (facing === '-x' && sx < 0) || (facing === '+z' && sz > 0) || (facing === '-z' && sz < 0);
+    return sameWay && (sx !== 0 ? Math.abs(p.x - x) : Math.abs(p.z - z)) <= SAME_WALL_UNITS;
+  });
   const standoff = bare ? BARE_STANDOFF_UNITS : STANDOFF_UNITS;
   const drawn = new BoxGrid(map.boxes.filter((b) => b.visible));
   const solid = new BoxGrid(map.boxes.filter((b) => b.solid));
@@ -131,12 +144,9 @@ export function chooseSpots(map: MapDef, nav: NavGrid, reach: number, max: numbe
       const hi = (alongX ? host.max.x : host.max.z) - EDGE_MARGIN_UNITS - WIDTH_UNITS / 2 + 8;
       if (hi < lo) continue;
       const plane = face.nx > 0 ? host.max.x : face.nx < 0 ? host.min.x : face.nz > 0 ? host.max.z : host.min.z;
-      const count = Math.floor((hi - lo) / STEP_UNITS);
-      const start = lo + (hi - lo - count * STEP_UNITS) / 2;
-      for (let k = 0; k <= count; k++) {
-        const t = start + k * STEP_UNITS;
+      for (let t = Math.ceil(lo / GRID_UNITS) * GRID_UNITS; t <= hi; t += GRID_UNITS) {
         for (const level of levels) {
-          for (const height of HEIGHTS_UNITS) {
+          for (const height of [HEIGHT_OVER_FLOOR_UNITS]) {
             const y = level + height;
             if (host.min.y > y - HEIGHT_UNITS / 2 || host.max.y < y + HEIGHT_UNITS / 2) continue;
             const x = alongX ? t : plane + face.nx * standoff;
@@ -155,6 +165,7 @@ export function chooseSpots(map: MapDef, nav: NavGrid, reach: number, max: numbe
             const fx = face.nx !== 0 ? FRONT_CLEAR_UNITS / 2 : WIDTH_UNITS / 2;
             const fz = face.nz !== 0 ? FRONT_CLEAR_UNITS / 2 : WIDTH_UNITS / 2;
             if (solid.hits({ x: frontX - fx, y: y - HEIGHT_UNITS / 2, z: frontZ - fz }, { x: frontX + fx, y: y + HEIGHT_UNITS / 2, z: frontZ + fz }, 0.5)) continue;
+            if (authoredOnWall(x, z, face.facing)) continue;
             if (placed.some((s) => Math.hypot(s.x - x, s.y - y, s.z - z) < MIN_SPACING_UNITS)) continue;
             // walkable floor of this level in front of it
             const wx = x + face.nx * FRONT_WALK_UNITS;
@@ -214,7 +225,7 @@ if (import.meta.main) {
     allowPositionals: true,
     options: { reach: { type: 'string' }, max: { type: 'string' }, write: { type: 'boolean' } },
   });
-  const reach = Number(values.reach ?? 360);
+  const reach = Number(values.reach ?? 420);
   const max = Number(values.max ?? 400);
   const tables: Record<string, Chosen[]> = {};
   for (const map of buildMaps().filter((m) => !positionals.length || positionals.includes(m.id))) {

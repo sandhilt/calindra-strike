@@ -30,7 +30,8 @@ const DUCT_HISS_GAIN = 0.16;
 const DUCT_HISS_FULL_LEVEL_UNITS = 140;
 /** Length of the shared noise buffer, in seconds. */
 const NOISE_BUFFER_SEC = 4;
-const MUSIC_BASE_GAIN = 0.04;
+/** Music gain at full slider: speaker music sits well under the shots but is plainly audible near a speaker (tuning value, was 0.04). */
+const MUSIC_BASE_GAIN = 0.12;
 const AMBIENT_FULL_LEVEL_UNITS = 40;
 const AMBIENT_FADE_SECONDS = 0.25;
 const NOISE_OFFSET_MARGIN_SECONDS = 0.5;

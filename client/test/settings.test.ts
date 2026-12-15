@@ -33,7 +33,7 @@ test('the gun is on the right by default and moves to the left only for an expli
 
 test('music volume defaults, preserves mute and clamps finite saved values', () => {
   for (const [musicVolume, expected] of [
-    [undefined, 0.5], ['0.2', 0.5], [null, 0.5], [0, 0], [0.3, 0.3], [-0.1, 0], [1.1, 1],
+    [undefined, 0.8], ['0.2', 0.8], [null, 0.8], [0, 0], [0.3, 0.3], [-0.1, 0], [1.1, 1],
   ]) {
     saved({ musicVolume });
     assert.equal(loadSettings().musicVolume, expected);

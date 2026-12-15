@@ -43,7 +43,7 @@ export const defaults = (): Settings => ({
   code: '',
   sensitivity: 2,
   volume: 0.7,
-  musicVolume: 0.5,
+  musicVolume: 0.8,
   soundPack: DEFAULT_SOUND_PACK,
   announcer: false,
   radioVoice: true,

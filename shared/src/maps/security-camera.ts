@@ -27,7 +27,7 @@ export const CAMERA_FRONT_UNITS = 19;
 export const CAMERA_BACK_UNITS = 4;
 export const CAMERA_HALF_WIDTH_UNITS = 4;
 /** The housing's vertical extent around the pivot: down, then up, including the pan head (units). */
-export const CAMERA_BELOW_UNITS = 4.5;
+export const CAMERA_BELOW_UNITS = 9;
 export const CAMERA_ABOVE_UNITS = 6;
 
 export interface SecurityCameraPlacement {
@@ -52,12 +52,12 @@ export function cameraHeading(camera: SecurityCameraPlacement, seconds: number):
 }
 
 /**
- * Whether `person` (their feet) falls inside the cone a camera at (x, y, z) shows at `heading`. This is the view only;
+ * Whether `person` (their feet, and `aim`, the height of the body above them that the camera looks at: the standing chest unless given) falls inside the cone a camera at (x, y, z) shows at `heading`. This is the view only;
  * the caller checks that no wall is in the way.
  */
-export function cameraSees(x: number, y: number, z: number, heading: number, person: { x: number; y: number; z: number }): boolean {
+export function cameraSees(x: number, y: number, z: number, heading: number, person: { x: number; y: number; z: number; aim?: number }): boolean {
   const dx = person.x - x;
-  const dy = person.y + CAMERA_TARGET_HEIGHT_UNITS - y;
+  const dy = person.y + (person.aim ?? CAMERA_TARGET_HEIGHT_UNITS) - y;
   const dz = person.z - z;
   const distance = Math.hypot(dx, dy, dz);
   if (distance > CAMERA_REACH_UNITS) return false;

@@ -114,7 +114,7 @@ export function createScenarioExplorer(
   let map = maps.find((m) => m.id === start.map) ?? maps[0];
   let collision = new CollisionWorld(map);
   // The explorer's camera is the one visitor the security cameras can see, so their light can be tried in fly mode too.
-  const visitor = [{ x: 0, y: 0, z: 0 }];
+  const visitor = [{ x: 0, y: 0, z: 0, aim: 0 }];
   const sightLine = (fromX: number, fromY: number, fromZ: number, toX: number, toY: number, toZ: number): boolean => {
     const dx = toX - fromX;
     const dy = toY - fromY;
@@ -936,11 +936,16 @@ export function createScenarioExplorer(
       followShadow(world.sun, eye.x, eye.z, sunDir);
       world.sky.position.copy(camera.position);
       applyLight(now);
-      visitor[0].x = eye.x;
-      visitor[0].y = eye.y - STANCES[STANCE.STAND].eye;
-      visitor[0].z = eye.z;
-      world.watch(visitor, sightLine);
       world.update(dt, Math.round(now / TICK_MS), camera.position);
+      if (world.watching()) {
+        // Walking, the visitor is the walker in their own stance; flying, a standing figure under the camera.
+        const feet = mode === 'walk' ? player : { x: eye.x, y: eye.y - STANCES[STANCE.STAND].eye, z: eye.z, stance: STANCE.STAND };
+        visitor[0].x = feet.x;
+        visitor[0].y = feet.y;
+        visitor[0].z = feet.z;
+        visitor[0].aim = STANCES[feet.stance].aimBody;
+        world.watch(visitor, sightLine);
+      }
       if (sfx) {
         const f = lookDirection(eye.yaw, eye.pitch);
         sfx.setListener(camera.position.x, camera.position.y, camera.position.z, f.x, f.y, f.z);

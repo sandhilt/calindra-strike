@@ -60,6 +60,8 @@ export interface PropGroup {
   setLight?(level: number): void;
   /** Tells the groups that watch people (the security cameras) who is where, and whether a wall stands between two points. */
   watch?(people: readonly Watched[], clear: SightLine): void;
+  /** Whether `watch` has any use now, so the caller skips building its list when no group needs it. */
+  watching?(): boolean;
 }
 
 export interface PropContext {
@@ -1124,6 +1126,8 @@ export interface PropsView {
   setLight(level: number): void;
   /** Hands the people in the world to the cameras that watch them. */
   watch(people: readonly Watched[], clear: SightLine): void;
+  /** True while some group watches people: a map with cameras on a tier that moves them. */
+  watching(): boolean;
 }
 
 export function buildProps(props: readonly MapProp[], materialOf: PropContext['materialOf'], profile: QualityProfile): PropsView {
@@ -1153,5 +1157,6 @@ export function buildProps(props: readonly MapProp[], materialOf: PropContext['m
     watch(people, clear) {
       for (const g of groups) g.watch?.(people, clear);
     },
+    watching: () => groups.some((g) => g.watching?.() === true),
   };
 }

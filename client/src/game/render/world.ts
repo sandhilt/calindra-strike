@@ -144,6 +144,8 @@ export interface WorldView {
   update(dt: number, serverTick: number, camera?: Vec3): void;
   /** Tells the security cameras who stands where (feet) and whether a wall lies between two points; call before `update`. */
   watch(people: readonly Watched[], clear: SightLine): void;
+  /** Whether any camera in this world can use `watch` now. */
+  watching(): boolean;
   /** Takes a graphics tier chosen mid-match: starts or stops the ambient motion and builds or drops the vent smoke. */
   setQuality(profile: QualityProfile): void;
   /** The weather of the map now (null where it has none). The view reads the levels each frame; nothing is copied. */
@@ -577,6 +579,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       u.solarEclipse.value = solarEclipse;
       u.solarProgress.value = solarProgress;
     },
+    watching: () => props.watching(),
     watch(people, clear) {
       props.watch(people, clear);
     },

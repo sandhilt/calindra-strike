@@ -54,6 +54,21 @@ test('the light is dark until a person stands in view with no wall between', () 
   assert.equal(lit(), true);
 });
 
+test('the light comes on in the frame it is seen, with no second update', () => {
+  const { view, lit } = build('high');
+  const seconds = [...Array(1600).keys()].map((i) => i / 100).find((t) => Math.abs(cameraHeading(camera, t) - camera.yaw) < 0.05) ?? 0;
+  const at = Math.round(seconds * TICKS_PER_SECOND);
+  view.update(0.016, at);
+  view.watch(ahead, OPEN);
+  assert.equal(lit(), true);
+});
+
+test('only the tiers that move the cameras ask to be fed people', () => {
+  const watching = QUALITY_TIERS.filter((tier) => build(tier).view.watching());
+  assert.deepEqual(watching, QUALITY_TIERS.filter((tier) => QUALITY[tier].ambientMotion));
+  assert.equal(buildProps([], () => undefined, QUALITY.high).watching(), false, 'a map with no cameras asks for nothing');
+});
+
 test('the light holds for a moment after the person leaves, then goes dark', () => {
   const { view, lit } = build('high');
   const seconds = [...Array(1600).keys()].map((i) => i / 100).find((t) => Math.abs(cameraHeading(camera, t) - camera.yaw) < 0.05) ?? 0;

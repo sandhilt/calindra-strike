@@ -9,8 +9,8 @@ import type { MapProp } from '../src/maps/types.ts';
 type Camera = Extract<MapProp, { kind: 'securityCamera' }>;
 
 /** Steps across the sweep, and along each edge of the housing, that the clearance check samples. */
-const SWEEP_STEPS = 12;
-const EDGE_STEP_UNITS = 2;
+const SWEEP_STEPS = 48;
+const EDGE_STEP_UNITS = 1;
 /** The housing may brush a face this much and no more (units, tuning value). */
 const SKIN_UNITS = 0.5;
 /** The least cameras the Shopping has, so every floor is covered (tuning value). */
@@ -50,6 +50,12 @@ describe('camera view', () => {
     assert.ok(!cameraSees(0, 150, 0, Math.PI, { x: 400, y: 0, z: 100 }));
     assert.ok(!cameraSees(0, 150, 0, Math.PI, { x: 0, y: 0, z: CAMERA_REACH_UNITS + 40 }));
     assert.ok(!cameraSees(0, 150, 0, Math.PI, { x: 0, y: 0, z: 20 }), 'a lens tilted down misses a person at its feet');
+  });
+
+  it('aims at the body the person shows: a prone one is lower, so a close lens tilted down misses it', () => {
+    const close = { x: 0, y: 0, z: 120 };
+    assert.ok(cameraSees(0, 150, 0, Math.PI, close), 'a standing chest is in view');
+    assert.ok(!cameraSees(0, 150, 0, Math.PI, { ...close, aim: 9 }), 'a prone torso is not');
   });
 
   it('follows the heading: turned toward one side it sees that side only', () => {
@@ -94,7 +100,7 @@ for (const map of getMaps().filter((m) => m.id.startsWith('shopping'))) {
           const rx = Math.cos(heading);
           const rz = -Math.sin(heading);
           for (let along = -CAMERA_BACK_UNITS; along <= CAMERA_FRONT_UNITS; along += EDGE_STEP_UNITS) {
-            for (let side = -CAMERA_HALF_WIDTH_UNITS; side <= CAMERA_HALF_WIDTH_UNITS; side += CAMERA_HALF_WIDTH_UNITS) {
+            for (let side = -CAMERA_HALF_WIDTH_UNITS; side <= CAMERA_HALF_WIDTH_UNITS; side += CAMERA_HALF_WIDTH_UNITS / 2) {
               const x = c.x + fx * along + rx * side;
               const z = c.z + fz * along + rz * side;
               const hit = drawn.find((b) => x > b.min.x + SKIN_UNITS && x < b.max.x - SKIN_UNITS && z > b.min.z + SKIN_UNITS && z < b.max.z - SKIN_UNITS

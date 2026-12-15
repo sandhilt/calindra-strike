@@ -15,11 +15,12 @@ import type { QualityProfile } from './quality.ts';
 
 type CameraProp = Extract<MapProp, { kind: 'securityCamera' }>;
 
-/** Someone a camera can see: their feet. */
+/** Someone a camera can see: their feet, and the height of the body above them the camera aims at (a standing chest if omitted). */
 export interface Watched {
   x: number;
   y: number;
   z: number;
+  aim?: number;
 }
 
 /** True when nothing solid stands between the two points, as the map's collision sees it. */
@@ -58,12 +59,13 @@ function addBracket(statics: Parts, c: CameraProp): void {
 /**
  * Security cameras. The housings and their red lights are two instanced meshes. Each housing sweeps with the server
  * clock (`cameraHeading`), so every screen shows the same pose, and its light turns bright red while a person stands in
- * its view with no wall between (`watch`, fed each frame by the client). Sweeping and watching follow
+ * its view with no wall between (`watch`, fed each frame by the client after `update`, so it tests the heading drawn that frame). Sweeping and watching follow
  * `QualityProfile.ambientMotion`; the performance tier keeps each camera still at its resting heading, light dark.
  */
 export function buildSecurityCameras(cameras: readonly CameraProp[], ctx: PropContext): PropGroup | null {
+  if (cameras.length === 0) return null;
   const geometry = movingParts();
-  if (cameras.length === 0 || !geometry) return null;
+  if (!geometry) return null;
   for (const c of cameras) addBracket(ctx.statics, c);
   const bodies = new THREE.InstancedMesh(geometry, newPropMaterial(), cameras.length);
   const lightGeometry = new THREE.BoxGeometry(LIGHT_SIZE_UNITS, LIGHT_SIZE_UNITS, LIGHT_SIZE_UNITS);
@@ -132,13 +134,15 @@ export function buildSecurityCameras(cameras: readonly CameraProp[], ctx: PropCo
       });
       poseAll();
     },
+    watching: () => animated,
     watch(people, clear) {
       if (!animated) return;
       cameras.forEach((c, i) => {
         for (const p of people) {
           if (!cameraSees(c.x, c.y, c.z, headings[i], p)) continue;
-          if (!clear(c.x, c.y, c.z, p.x, p.y + CAMERA_TARGET_HEIGHT_UNITS, p.z)) continue;
+          if (!clear(c.x, c.y, c.z, p.x, p.y + (p.aim ?? CAMERA_TARGET_HEIGHT_UNITS), p.z)) continue;
           litFor[i] = CAMERA_LIGHT_HOLD_SECONDS;
+          if (!shown[i]) paintLight(i, true);
           break;
         }
       });

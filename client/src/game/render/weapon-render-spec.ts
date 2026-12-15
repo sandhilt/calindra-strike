@@ -364,7 +364,8 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     kick: DEFAULT_KICK,
   },
   [WEAPON.MGL]: {
-    runes: [engraveOn(5.56, 1, 'gebo', 2.2, 3.5, -8.5), engraveOn(-5.56, -1, 'gebo', 2.2, 3.5, -8.5)],
+    // On the flat side of the fore-end block (x ±2, y 0.2..2.6, z -20..-14), which never moves. The drum is a round shell that turns, so a rune on its lugs floats off it.
+    runes: [engraveOn(2, 1, 'gebo', 1.8, 1.4, -17), engraveOn(-2, -1, 'gebo', 1.8, 1.4, -17)],
     family: 'special',
     muzzle: [0, 4.6, -25],
     sightTop: 9.5,

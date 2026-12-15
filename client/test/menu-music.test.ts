@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { compose, songSeconds } from '../src/game/music/compose.ts';
 import { MENU_SONG, SONGS } from '../src/game/music/songs.ts';
 import { STATION_MUSIC_RATE, renderMusic } from '../src/game/music/station-music.ts';
-import { MENU_FADE_IN_SECONDS, MENU_FADE_OUT_SECONDS, MenuMusic, menuMusicGain, type MenuAudio } from '../src/game/menu-music.ts';
+import { MENU_FADE_IN_SECONDS, MenuMusic, menuMusicGain, type MenuAudio } from '../src/game/menu-music.ts';
 
 test('the menu song is its own piece: no station shares its seed, and it has a pad, a bass, drums and a melody', () => {
   assert.ok(Object.values(SONGS).every((song) => song.seed !== MENU_SONG.seed));
@@ -31,7 +31,6 @@ interface Ramp { kind: 'set' | 'ramp'; value: number; at: number }
 function fakeAudio() {
   const ramps: Ramp[] = [];
   const events: string[] = [];
-  let endedListener: (() => void) | undefined;
   const gain = {
     gain: {
       value: 0,
@@ -46,24 +45,23 @@ function fakeAudio() {
     loop: false,
     connect() {},
     start() { events.push('start'); },
-    stop(at: number) { events.push(`stop@${at}`); },
-    addEventListener(_type: string, listener: () => void) { endedListener = listener; },
   };
-  const audio = {
-    state: 'suspended' as AudioContextState,
+  const audio: MenuAudio & { state: AudioContextState; allowResume: boolean } = {
+    state: 'suspended',
+    allowResume: true,
     currentTime: 10,
     destination: {} as AudioNode,
-    resume: async () => { events.push('resume'); },
+    async resume() { events.push('resume'); if (this.allowResume) this.state = 'running'; },
     close: async () => { events.push('close'); },
     createGain: () => gain as unknown as GainNode,
     createBufferSource: () => source as unknown as AudioBufferSourceNode,
-  } satisfies MenuAudio;
-  return { audio, ramps, events, source, ended: () => endedListener?.() };
+  };
+  return { audio, ramps, events, source };
 }
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-test('waits for a gesture, then swells in on a loop, and fades out and closes when the lobby goes', async () => {
+test('waits for a gesture, then swells in on a loop, and is cut at once when the lobby goes', async () => {
   const fake = fakeAudio();
   const target = new EventTarget();
   let created = 0;
@@ -86,11 +84,34 @@ test('waits for a gesture, then swells in on a loop, and fades out and closes wh
   assert.deepEqual(fake.ramps, [{ kind: 'set', value: 0, at: 10 }, { kind: 'ramp', value: 0.2, at: 10 + MENU_FADE_IN_SECONDS }]);
   music.stop();
   music.stop();
-  assert.deepEqual(fake.ramps.at(-1), { kind: 'ramp', value: 0, at: 10 + MENU_FADE_OUT_SECONDS });
-  assert.ok(fake.events.includes(`stop@${10 + MENU_FADE_OUT_SECONDS}`));
-  fake.ended();
+  assert.deepEqual(fake.events.filter((e) => e === 'close'), ['close'], 'closed once, right away');
+});
+
+test('keeps listening until a gesture really lets the audio run, as a touch only does on release', async () => {
+  const fake = fakeAudio();
+  fake.audio.allowResume = false;
+  const target = new EventTarget();
+  let created = 0;
+  const music = new MenuMusic({
+    createAudio: () => { created++; return fake.audio; },
+    loadLoop: async () => ({}) as AudioBuffer,
+    hasGesture: () => false,
+    target,
+    gain: 0.2,
+  });
+  music.start();
+  target.dispatchEvent(new Event('pointerdown'));
   await tick();
-  assert.equal(fake.events.at(-1), 'close');
+  fake.audio.allowResume = true;
+  target.dispatchEvent(new Event('pointerup'));
+  await tick();
+  assert.equal(created, 1);
+  assert.equal(fake.audio.state, 'running');
+  assert.deepEqual(fake.events.filter((e) => e === 'resume'), ['resume', 'resume']);
+  target.dispatchEvent(new Event('keydown'));
+  await tick();
+  assert.equal(fake.events.filter((e) => e === 'resume').length, 2, 'no listener left once it runs');
+  music.stop();
 });
 
 test('a lobby left before the loop is ready never starts it, and a muted one never builds audio', async () => {

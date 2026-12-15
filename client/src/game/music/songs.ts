@@ -126,8 +126,8 @@ export const SONGS: Record<StationId, Song> = {
 
 /**
  * The main menu's own music, "Briefing": a tactical piece in D minor for the lobby before a match. A dark detuned pad holds
- * i, i, VI and VII under a pulsing eighth-note bass, the kit is a syncopated kick with a ghosted military snare, and a filtered
- * square lead plays a sparse call over a dotted-eighth echo, silent through the first bars of every eight so it builds.
+ * i, i, VI and VII under a pulsing eighth-note bass, the kit is a syncopated kick with a ghosted military snare, and a soft
+ * triangle lead plays a sparse call over a dotted-eighth echo, silent through the first bars of every eight so it builds.
  * Not a station: it plays only on the lobby (`MenuMusic`). Every number is a tuning value.
  */
 export const MENU_SONG: Song = {
@@ -136,18 +136,18 @@ export const MENU_SONG: Song = {
   scale: MINOR,
   progression: [{ degree: 0 }, { degree: 0 }, { degree: 5 }, { degree: 6 }],
   bars: 32,
-  drums: bar('x.....x...x.....', '....x..o....x.oo', 'x.x.x.x.x.x.x.x.', 0.3),
+  drums: bar('x.....x...x.....', '....x..o......oo', 'x.......x.......', 0.22),
   fill: bar('x.....x...x.....', '....x..o..x.xxxx', 'x.x.x.x.x.......', 0.3),
   comping: 'pad',
   bass: 'eighths',
   melodyRhythm: grid('x.......o...o...', 0.8),
   melodyRests: [0, 1, 4],
   instruments: {
-    lead: { wave: 'square', attack: 0.03, decay: 0.5, sustain: 0.6, release: 0.35, cutoffHz: 1100, envCutoffHz: 900, drive: 1.4, gain: 0.26, detuneCents: 5 },
+    lead: { wave: 'triangle', attack: 0.03, decay: 0.5, sustain: 0.6, release: 0.35, cutoffHz: 1100, envCutoffHz: 900, drive: 1.4, gain: 0.2, detuneCents: 5 },
     chords: { wave: 'saw', attack: 0.9, decay: 1.2, sustain: 0.8, release: 1, cutoffHz: 650, envCutoffHz: 250, gain: 0.15, detuneCents: 14 },
     bass: { wave: 'saw', attack: 0.004, decay: 0.18, sustain: 0.55, release: 0.06, cutoffHz: 280, envCutoffHz: 380, drive: 1.6, gain: 0.5 },
   },
-  echo: [0.75, 0.35, 0.28],
+  echo: [0.75, 0.25, 0.18],
   drumGain: 0.55,
   seed: 1606,
 };

@@ -2,9 +2,8 @@ import { MASTER_GAIN_PER_VOLUME } from './audio.ts';
 
 /** The menu music at full sliders, under the master gain: plain background behind the lobby, never loud (tuning value). */
 export const MENU_MUSIC_GAIN = 0.35;
-/** Seconds the menu music takes to swell in, and to fade out when the lobby is left (tuning values). */
+/** Seconds the menu music takes to swell in (tuning value). It stops at once when the lobby goes, so it never plays into a match. */
 export const MENU_FADE_IN_SECONDS = 2.5;
-export const MENU_FADE_OUT_SECONDS = 0.6;
 
 /** The loop's gain from the saved volume and music sliders (both 0..1): silent when either is at zero. */
 export function menuMusicGain(volume: number, musicVolume: number): number {
@@ -34,18 +33,18 @@ export interface MenuMusicDeps<Audio extends MenuAudio> {
   gain: number;
 }
 
-const GESTURES = ['pointerdown', 'keydown'] as const;
+/** Mouse unlocks audio on press, touch and pen on release; the listeners stay until the context runs. */
+const GESTURES = ['pointerdown', 'pointerup', 'keydown'] as const;
 
 /**
- * The lobby's music: a loop that swells in once the browser lets audio start and fades out when the lobby goes. One per
- * lobby screen: `start` arms it, `stop` is final and safe to call twice. A gesture before the loop is rendered is fine,
- * the loop starts when it is ready, unless the lobby has gone by then.
+ * The lobby's music: a loop that swells in once the browser lets audio start and is cut the moment the lobby goes (joining
+ * a match, the debug viewer). One per lobby screen: `start` arms it, `stop` is final and safe to call twice, and closes the
+ * context, which silences it at once even if the context never ran. The loop starts when it is ready, unless the lobby has
+ * gone by then.
  */
 export class MenuMusic<Audio extends MenuAudio> {
   private readonly deps: MenuMusicDeps<Audio>;
   private audio: Audio | null = null;
-  private output: GainNode | null = null;
-  private source: AudioBufferSourceNode | null = null;
   private stopped = false;
   private readonly onGesture = (): void => this.begin();
 
@@ -55,43 +54,45 @@ export class MenuMusic<Audio extends MenuAudio> {
 
   start(): void {
     if (this.stopped || this.deps.gain <= 0) return;
-    if (this.deps.hasGesture()) {
-      this.begin();
-      return;
-    }
     for (const type of GESTURES) this.deps.target.addEventListener(type, this.onGesture);
+    if (this.deps.hasGesture()) this.begin();
   }
 
   stop(): void {
     if (this.stopped) return;
     this.stopped = true;
     this.unlisten();
-    const { audio, output, source } = this;
-    if (!audio) return;
-    if (!output || !source) {
-      void audio.close();
-      return;
-    }
-    const now = audio.currentTime;
-    output.gain.cancelScheduledValues(now);
-    output.gain.setValueAtTime(output.gain.value, now);
-    output.gain.linearRampToValueAtTime(0, now + MENU_FADE_OUT_SECONDS);
-    source.stop(now + MENU_FADE_OUT_SECONDS);
-    source.addEventListener('ended', () => void audio.close());
+    void this.audio?.close().catch(() => {});
   }
 
   private unlisten(): void {
     for (const type of GESTURES) this.deps.target.removeEventListener(type, this.onGesture);
   }
 
+  /** Each gesture tries to start audio; the first builds the context and the loop, later ones only resume it. */
   private begin(): void {
-    this.unlisten();
-    if (this.stopped || this.audio) return;
+    if (this.stopped) return;
+    if (this.audio) {
+      this.resume(this.audio);
+      return;
+    }
     const audio = this.deps.createAudio();
     this.audio = audio;
-    if (audio.state !== 'running') void audio.resume();
+    this.resume(audio);
     void this.deps.loadLoop(audio).then((buffer) => this.play(audio, buffer), () => {
       // No worker or no audio: the lobby stays quiet.
+    });
+  }
+
+  private resume(audio: Audio): void {
+    if (audio.state === 'running') {
+      this.unlisten();
+      return;
+    }
+    audio.resume().then(() => {
+      if (audio.state === 'running') this.unlisten();
+    }, () => {
+      // Not allowed yet: the next gesture tries again.
     });
   }
 
@@ -107,7 +108,5 @@ export class MenuMusic<Audio extends MenuAudio> {
     source.loop = true;
     source.connect(output);
     source.start(now);
-    this.output = output;
-    this.source = source;
   }
 }

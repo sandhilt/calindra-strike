@@ -46,3 +46,11 @@ export const LIFT_WALL = 6;
  * shot lands on the glass or flies over it, and a target is never half hidden behind a pane that lets shots through.
  */
 export const RAIL = 48;
+
+/**
+ * Security cameras hang on the atrium face of the pillars (the face the speakers share), at a height under each floor's ceiling,
+ * looking out over the aisle. `CAMERA_PILLARS` lists which pillars (by index into the four) carry one on each floor.
+ */
+export const CAMERA_HEIGHT_UNITS = 150;
+export const CAMERA_SWEEP_RADIANS = 1;
+export const CAMERA_PILLARS = { ground: [0, 3], deck: [1, 2], mirante: [0, 3] } as const;

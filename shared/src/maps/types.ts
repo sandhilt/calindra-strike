@@ -94,6 +94,8 @@ export type MapProp =
   | { kind: 'saleRibbon'; x: number; y: number; z: number; yaw: number; width: number; height: number; brand: SaleBrand }
   | { kind: 'recycleBin'; x: number; y: number; z: number; yaw: number }
   | { kind: 'speaker'; x: number; y: number; z: number; yaw: number; station: StationId }
+  /** A security camera on a bracket: (x, y, z) is its pan pivot, `yaw` its resting heading and `sweep` the half angle it pans either side. Look only; its bracket reaches `CAMERA_ARM_UNITS` behind it (local +z) to the wall. */
+  | { kind: 'securityCamera'; x: number; y: number; z: number; yaw: number; sweep: number }
   | { kind: 'ceilingFan'; x: number; y: number; z: number; radius: number }
   | { kind: 'santa'; x: number; y: number; z: number; yaw: number; pose: 'standing' | 'seated' }
   | { kind: 'twinkleLights'; x: number; y: number; z: number; x2: number; y2: number; z2: number; sag: number; bulbs: number }

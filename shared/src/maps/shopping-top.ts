@@ -3,7 +3,8 @@ import { brandMat, STORE_BRANDS, type FloorBrand, type ShopBrand, type StoreBran
 import { boutiqueShop, DOORWAY_HEIGHT, SHOP_WALL_HEIGHT, type CornerBoutique, type GiftBoutique, type LargeBoutique, type LoungeBoutique, type SmallBoutique } from './shopping-boutiques.ts';
 import type { MapBuilder } from './builder.ts';
 import { LIFT_DOOR_HEIGHT_UNITS } from '../lift.ts';
-import { BAY_ESCALATORS, BAY_FOOT_Z, BAY_TOP_Z, DECK, DECK3, FACADE_Z, GALLERY_Z, LIFT_MAX_X, LIFT_MAX_Z, LIFT_MIN_X, LIFT_MIN_Z, LIFT_WALL, RAIL, ROOF, SLAB, TOP_X, X, Z } from './shopping-levels.ts';
+import { CAMERA_ARM_UNITS } from './security-camera.ts';
+import { BAY_ESCALATORS, BAY_FOOT_Z, BAY_TOP_Z, CAMERA_HEIGHT_UNITS, CAMERA_PILLARS, CAMERA_SWEEP_RADIANS, DECK, DECK3, FACADE_Z, GALLERY_Z, LIFT_MAX_X, LIFT_MAX_Z, LIFT_MIN_X, LIFT_MIN_Z, LIFT_WALL, RAIL, ROOF, SLAB, TOP_X, X, Z } from './shopping-levels.ts';
 import { Room } from './room.ts';
 import { dressStore, storeAccent, STORE_HALF_WIDTH, TILL_HEIGHT } from './shopping-stores.ts';
 import type { EscalatorTravel } from './types.ts';
@@ -120,7 +121,12 @@ function cover(b: MapBuilder): void {
 
 /** Pillars that carry the roof; the food court ones below carry this slab. */
 function pillars(b: MapBuilder): void {
-  for (const px of [-760, -200, 200, 760]) b.block(px, -696, 40, 40, ROOF - DECK3, 'white', DECK3);
+  for (const [i, px] of [-760, -200, 200, 760].entries()) {
+    b.block(px, -696, 40, 40, ROOF - DECK3, 'white', DECK3);
+    if ((CAMERA_PILLARS.mirante as readonly number[]).includes(i)) {
+      b.prop({ kind: 'securityCamera', x: px, y: DECK3 + CAMERA_HEIGHT_UNITS, z: -696 + 20 + CAMERA_ARM_UNITS, yaw: Math.PI, sweep: CAMERA_SWEEP_RADIANS });
+    }
+  }
 }
 
 function bay(b: MapBuilder, x1: number, x2: number, travel: EscalatorTravel, sign: 1 | -1): void {

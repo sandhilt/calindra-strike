@@ -138,6 +138,7 @@ export class MapBuilder {
       case 'fountain':
         return { ...p, x, z };
       case 'speaker':
+      case 'securityCamera':
       case 'santa':
       case 'snowman':
       case 'toyTrain':

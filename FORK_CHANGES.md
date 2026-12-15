@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-15
+- Forja has forge furniture in each quadrant (`forgeYard` in `shared/src/maps/forja-forge.ts`): a brick furnace with chimney and glowing mouth, an anvil, a coal bin with barrels, an ingot pile, a smokestack and a workbench inside the warehouse, as low solid cover clear of the doors and plant discs. The Vulcão's shipping containers are tinted (`buildForja({ containerTint })`, `VULCAO_CONTAINER_TINT`) so the orange light no longer turns their lime into olive. New solids, so `PROTOCOL_VERSION` is 48.
 - The scenario explorer's **história** row says where it takes effect: the debug defusion laptop and the laptop carried on the stand-in's back (**carregando: laptop**), not only debug defusion. The row was always drawn; only its hint was wrong. Text only.
 
 ### 2026-12-11

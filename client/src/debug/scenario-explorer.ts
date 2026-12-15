@@ -886,7 +886,7 @@ export function createScenarioExplorer(
     }, nothing, 'só em debug defusion: a etapa do bug, com a tela sobre a vista ao desarmar'),
     choiceRow('história', SCENARIOS.map((s, i) => ({ v: i, label: s.title })), () => laptopStory, (v) => {
       laptopStory = v;
-    }, nothing, 'só em debug defusion: a história que o laptop conta'),
+    }, nothing, 'a história que o laptop conta, no debug defusion e no laptop carregado (carregando: laptop)'),
     buttonRow(h('button', { class: 'btn', type: 'button', text: 'ir até o objetivo', onclick: goToObjective })),
     choiceRow<RainbowMode>('spray', RAINBOW_CHOICES, () => rainbowMode, (v) => {
       rainbowMode = v;

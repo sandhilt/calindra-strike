@@ -85,6 +85,7 @@ import {
   giveWeapon,
   packState,
   pickLegendary,
+  pickExtraWeapon,
   rayHitbox,
   round,
   LUNCH_RUSH_CHANCE,
@@ -131,6 +132,14 @@ const CMD_BURST = 24;
 const MAX_CMDS_PER_TICK = 8;
 const AIRDROP_EVERY_MS = 35_000;
 const AIRDROP_MAX_ACTIVE = 2;
+/**
+ * The extra airdrops (any other gun the buy menu sells) run beside the regular ones and never take their places: they have their
+ * own clock and their own cap, so the legendaries keep falling as often as they always did (tuning values).
+ */
+const AIRDROP_EXTRA_EVERY_MS = 50_000;
+const AIRDROP_EXTRA_MAX_ACTIVE = 2;
+/** The first extra falls this long after the first regular airdrop (tuning value). */
+const AIRDROP_EXTRA_FIRST_DELAY_MS = 20_000;
 const TEAM_SWITCH_RESPAWN_TICKS = 90;
 /** Drop points drawn for a spawn when some are over lava; a map where no draw is dry falls back to a corner of the drop area. */
 const SPAWN_DRAW_LIMIT = 200;
@@ -301,6 +310,8 @@ interface Airdrop {
   landY: number;
   w: WeaponId;
   landed: boolean;
+  /** One of the extra airdrops (see `AIRDROP_EXTRA_EVERY_MS`), counted against its own cap. */
+  extra?: true;
 }
 
 export interface RadioLimits {
@@ -399,6 +410,7 @@ export class Game {
   /** Per supply stand of the map: the tick it is full again, 0 while it is full. */
   private supplyReadyAt: number[] = [];
   private nextAirdropAt = 0;
+  private nextExtraAirdropAt = 0;
   private airdropSeq = 1;
   private globalEvents: { ev: GameEvent; except: number }[] = [];
   private scoreDirty = true;
@@ -1529,6 +1541,7 @@ export class Game {
     this.lootBags = [];
     this.supplyReadyAt = this.map.supplies.map(() => 0);
     this.nextAirdropAt = this.now() + (this.opts.airdropFirstMs ?? 25_000);
+    this.nextExtraAirdropAt = this.nextAirdropAt + AIRDROP_EXTRA_FIRST_DELAY_MS;
     for (const p of this.players.values()) this.setWallet(p, this.zpc.start);
     this.endPending = false;
     this.resetScores();
@@ -2086,7 +2099,7 @@ export class Game {
 
   // ------------------------------------------------------------ airdrops
 
-  private spawnAirdrop(): void {
+  private spawnAirdrop(extra = false): void {
     const pts = this.map.airdropPoints.filter((pt) => !overLava(this.map, pt.x, pt.z) && !this.airdrops.some((d) => Math.hypot(d.x - pt.x, d.z - pt.z) < 200));
     if (pts.length === 0) return;
     const pt = pts[Math.floor(this.random() * pts.length)];
@@ -2094,10 +2107,12 @@ export class Game {
     const landY = Math.max(0, this.world.groundBelow(pt.x, startY, pt.z, AIRDROP_HALF));
     const roll = this.random();
     const withheld = this.shieldOn ? [] : [WEAPON.SHIELD];
-    const w = this.mode === 'carrapeta' ? pickLegendary(roll, withheld)
+    // The Azeitadora is the holder's gun, so it never falls in Carrapeta Dourada; the extras never carry it at all.
+    const w = extra ? pickExtraWeapon(roll)
+      : this.mode === 'carrapeta' ? pickLegendary(roll, withheld)
       : roll < CARRAPETA_AIRDROP_CHANCE ? WEAPON.MGL
       : pickLegendary((roll - CARRAPETA_AIRDROP_CHANCE) / (1 - CARRAPETA_AIRDROP_CHANCE), withheld);
-    const d: Airdrop = { id: this.airdropSeq++, x: pt.x, z: pt.z, y: startY, landY, w, landed: false };
+    const d: Airdrop = { id: this.airdropSeq++, x: pt.x, z: pt.z, y: startY, landY, w, landed: false, ...(extra ? { extra: true as const } : {}) };
     this.airdrops.push(d);
     this.emit({ k: 'drop', id: d.id, x: d.x, z: d.z, w });
   }
@@ -2106,7 +2121,11 @@ export class Game {
     const now = this.now();
     if (this.phase === 'live' && now >= this.nextAirdropAt) {
       this.nextAirdropAt = now + AIRDROP_EVERY_MS;
-      if (!this.economyOn() && this.airdrops.length < AIRDROP_MAX_ACTIVE) this.spawnAirdrop();
+      if (!this.economyOn() && this.airdrops.filter((d) => !d.extra).length < AIRDROP_MAX_ACTIVE) this.spawnAirdrop();
+    }
+    if (this.phase === 'live' && now >= this.nextExtraAirdropAt) {
+      this.nextExtraAirdropAt = now + AIRDROP_EXTRA_EVERY_MS;
+      if (!this.economyOn() && this.airdrops.filter((d) => d.extra).length < AIRDROP_EXTRA_MAX_ACTIVE) this.spawnAirdrop(true);
     }
     for (const d of this.airdrops) {
       if (!d.landed) {

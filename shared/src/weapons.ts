@@ -83,7 +83,7 @@ export interface WeaponDef {
   category: WeaponCategory;
   price: number | null; // ZPC, null if unavailable for purchase
   killReward: number; // ZPC
-  /** Weight in the airdrop pool, set only on the legendaries (the HUD marks them LENDÁRIA). Any other gun with a price drops at `AIRDROP_COMMON_WEIGHT`. */
+  /** Weight in the regular airdrop pool, set only on the legendaries (the HUD marks them LENDÁRIA). Any other gun with a price falls in the extra airdrops (`pickExtraWeapon`). */
   airdrop?: number;
   /** Selectable in the loadout menu. Only the three original primaries are; every other gun comes from the ZPC buy menu (price), or an airdrop. */
   loadout: boolean;
@@ -1025,18 +1025,23 @@ export const RELOAD_TIMING: Readonly<Partial<Record<WeaponId, ReloadTiming | nul
 
 export const WEAPON_COUNT = WEAPONS.length;
 export const PRIMARY_CHOICES: readonly WeaponId[] = WEAPONS.filter((def) => def.loadout).map((def) => def.id);
-/** Weight of a gun the buy menu sells in the airdrop pool, as rare as the rarest legendary (tuning value). The hammer, the stock pistol and the Azeitadora have no price and keep out: everyone has the first two, and the third has its own roll (`CARRAPETA_AIRDROP_CHANCE`). */
-export const AIRDROP_COMMON_WEIGHT = 0.1;
-const AIRDROP_POOL = WEAPONS.flatMap(({ id, airdrop, price }) =>
-  airdrop !== undefined ? [{ id, weight: airdrop }] : price !== null ? [{ id, weight: AIRDROP_COMMON_WEIGHT }] : []);
+/** The regular airdrop's pool: the legendaries, each at its `airdrop` weight (the Azeitadora has its own roll, `CARRAPETA_AIRDROP_CHANCE`). */
+const AIRDROP_POOL = WEAPONS.flatMap(({ id, airdrop }) => airdrop === undefined ? [] : [{ id, weight: airdrop }]);
 const AIRDROP_WEIGHT = AIRDROP_POOL.reduce((total, entry) => total + entry.weight, 0);
-export const AIRDROP_WEAPONS: readonly WeaponId[] = AIRDROP_POOL.map(({ id }) => id);
+export const LEGENDARIES: readonly WeaponId[] = AIRDROP_POOL.map(({ id }) => id);
+/**
+ * The extra airdrops' pool: every other gun the buy menu sells, each as likely as the next. The hammer, the stock pistol
+ * and the Azeitadora have no price and keep out: everyone has the first two, and the third has its own roll.
+ */
+export const EXTRA_AIRDROP_WEAPONS: readonly WeaponId[] = WEAPONS.filter(({ airdrop, price }) => airdrop === undefined && price !== null).map(({ id }) => id);
+/** Every gun that can fall from the sky, in the table's order. */
+export const AIRDROP_WEAPONS: readonly WeaponId[] = WEAPONS.filter(({ airdrop, price }) => airdrop !== undefined || price !== null).map(({ id }) => id);
 
 export function weaponSlot(def: WeaponDef): 1 | 2 | 3 {
   return def.category === 'melee' ? 3 : def.category === 'pistol' ? 2 : 1;
 }
 
-/** Pick a weapon from a uniform roll in [0, 1). `withheld` weapons are left out of the pool (an operator switch), the rest keep their weights. */
+/** Pick a legendary from a uniform roll in [0, 1). `withheld` weapons are left out of the pool (an operator switch), the rest keep their weights. */
 export function pickLegendary(r: number, withheld: readonly WeaponId[] = []): WeaponId {
   const pool = withheld.length === 0 ? AIRDROP_POOL : AIRDROP_POOL.filter(({ id }) => !withheld.includes(id));
   const total = withheld.length === 0 ? AIRDROP_WEIGHT : pool.reduce((sum, entry) => sum + entry.weight, 0);
@@ -1047,6 +1052,11 @@ export function pickLegendary(r: number, withheld: readonly WeaponId[] = []): We
     if (roll < cutoff) return id;
   }
   return pool[pool.length - 1].id;
+}
+
+/** Pick an extra airdrop gun from a uniform roll in [0, 1): any gun in `EXTRA_AIRDROP_WEAPONS`, all alike. */
+export function pickExtraWeapon(r: number): WeaponId {
+  return EXTRA_AIRDROP_WEAPONS[Math.min(EXTRA_AIRDROP_WEAPONS.length - 1, Math.floor(r * EXTRA_AIRDROP_WEAPONS.length))];
 }
 
 /** CS 1.6 AWP accuracy (cone units), straight from the 1.6 logic: stand still and scope. */

@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { siteRingGeometry } from '../src/game/render/bomb.ts';
+import * as THREE from 'three';
+import { CARRY_BACK_OFFSET_UNITS, siteRingGeometry } from '../src/game/render/bomb.ts';
+import { Avatar } from '../src/game/render/avatar.ts';
+import { AVATAR_BACK_FACE_UNITS } from '../src/game/render/avatar-proportions.ts';
 import { BLACK_FRIDAY_FUSE_MS, DEFUSE_MS, FUSE_MS, PLANT_MS, TEAMS } from '@calindra-strike/shared';
 import { DEFUSE_BANNER_MS, beepIntervalMs, bombView, bombRole, bombStatus, bombMessage, carryNotice, defuseBannerScene, defuseProgress, useRefusal, fuseUrgency, plantProgress, plantSecondsLeft, scoreUnit } from '../src/game/bomb.ts';
 
@@ -60,6 +63,20 @@ test('beeps speed up as the fuse burns down', () => {
   assert.ok(beepIntervalMs(0) > beepIntervalMs(0.5));
   assert.ok(beepIntervalMs(0.5) > beepIntervalMs(1));
   assert.equal(beepIntervalMs(5), beepIntervalMs(1));
+});
+
+test('the carried laptop rides on the avatar\'s back, not floating behind it', (t) => {
+  // The avatar draws its canopy on a canvas; Node has none, so give it a context that accepts every call.
+  const noop = () => {};
+  const context = new Proxy({}, { get: (_target, key) => (key === 'createRadialGradient' || key === 'createLinearGradient' ? () => ({ addColorStop: noop }) : key === 'measureText' ? () => ({ width: 20 }) : noop) });
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: () => ({ getContext: () => context }) } });
+  t.after(() => Reflect.deleteProperty(globalThis, 'document'));
+  const avatar = new Avatar('P', '#ff0000');
+  avatar.root.updateMatrixWorld(true);
+  const backFace = new THREE.Box3().setFromObject(avatar.backMount).max.z;
+  assert.ok(Math.abs(backFace - AVATAR_BACK_FACE_UNITS) < 1e-6, 'the avatar draws its pack where the constant says');
+  const gap = CARRY_BACK_OFFSET_UNITS - backFace;
+  assert.ok(gap >= 0 && gap <= 1, `the laptop's underside is ${gap} units off the back`);
 });
 
 test('only the player who holds the bug gets the carry warning', () => {

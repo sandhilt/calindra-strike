@@ -86,7 +86,7 @@ test('the viewer URL holds the jammed pose only when asked for it', () => {
 
 test('the viewer URL opens the explorer in a known climate only', () => {
   assert.equal(viewerRequest('?viewer&weather=storm')?.weather, 'storm');
-  assert.equal(viewerRequest('?viewer&weather=hurricane')?.weather, null);
+  assert.equal(viewerRequest('?viewer&weather=typhoon')?.weather, null);
   assert.equal(viewerRequest('?viewer&weather=clear&eclipse=solar')?.eclipse, 'solar');
   assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&weather=clear&eclipse=lunar')), { map: 'forja', climate: 'clear', flash: false, eclipse: 'lunar' });
   assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&eclipse=solar')), { eclipse: 'solar' }, 'an eclipse alone opens the explorer on the clock climate');

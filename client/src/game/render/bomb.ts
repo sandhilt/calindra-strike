@@ -1,5 +1,6 @@
 import { BOMB_STAND_SIZE, PLAYER_RADIUS, type BombPlaces, type BombPoint, type BombSite, type BombSiteLabel } from '@calindra-strike/shared';
 import * as THREE from 'three';
+import { AVATAR_BACK_FACE_UNITS } from './avatar-proportions.ts';
 import { defuseProgress, fuseUrgency, plantProgress, secondsLeft, type BombView } from '../bomb.ts';
 import { TEX } from './textures.ts';
 import { drawLidBadge } from '../laptop/badge.ts';
@@ -22,7 +23,9 @@ const LID_TILT_RAD = 0.28;
 const BEZEL_UNITS = 1.5;
 const LAPTOP_SCALE = 1;
 const QUARTER_TURN_RAD = Math.PI / 2;
-const CARRY_BACK_OFFSET_UNITS = PLAYER_RADIUS + 2;
+/** The carried laptop stands upright with its underside this far off the avatar's back pack, so it rides on the body instead of floating behind it (tuning value, units). */
+const CARRY_BACK_GAP_UNITS = 0.3;
+export const CARRY_BACK_OFFSET_UNITS = AVATAR_BACK_FACE_UNITS + CARRY_BACK_GAP_UNITS;
 const PLANT_FORWARD_OFFSET_UNITS = PLAYER_RADIUS + BASE_DEPTH_UNITS / 2;
 const CARRY_LIFT_UNITS = 36;
 const SITE_RING_WIDTH_UNITS = 6;

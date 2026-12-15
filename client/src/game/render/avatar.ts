@@ -1,4 +1,4 @@
-import { AVATAR_HEAD_WIDTH, AVATAR_HEAD_Y, AVATAR_HIP_Y, AVATAR_LEG_OFFSET, AVATAR_TORSO_DEPTH, AVATAR_TORSO_WIDTH } from './avatar-proportions.ts';
+import { AVATAR_HEAD_WIDTH, AVATAR_HEAD_Y, AVATAR_HIP_Y, AVATAR_LEG_OFFSET, AVATAR_PACK_DEPTH, AVATAR_PACK_Z, AVATAR_TORSO_DEPTH, AVATAR_TORSO_WIDTH } from './avatar-proportions.ts';
 import { STANCE, STANCES, type Stance, WEAPON, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { smoothBlend, stepBlend } from './movement-pose.ts';
@@ -183,7 +183,7 @@ export class Avatar {
     part(this.upper, AVATAR_TORSO_WIDTH, 21, AVATAR_TORSO_DEPTH, body, 0, 14, 0);
     part(this.upper, 19, 14, 2.4, dark, 0, 14, -8);
     part(this.upper, 19.2, 1.8, 2.6, lime, 0, 19, -8.2);
-    part(this.upper, 17, 18, 7, dark, 0, 14, 10);
+    part(this.upper, 17, 18, AVATAR_PACK_DEPTH, dark, 0, 14, AVATAR_PACK_Z);
     part(this.upper, 7, 7, 8, body, -14, 22, 0);
     part(this.upper, 7, 7, 8, body, 14, 22, 0);
     this.root.add(this.upper);

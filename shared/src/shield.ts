@@ -17,9 +17,26 @@ export function holdsShield(s: { primary: number; health: number }): boolean {
   return s.primary === WEAPON.SHIELD && s.health > 0;
 }
 
+type ShieldState = Parameters<typeof holdsShield>[0] & { weapon: number; aiming: boolean };
+type ShieldCoverage = Pick<ShieldDef, 'arcHalfRad' | 'blocksLegs'>;
+
+export function shieldRaised(s: ShieldState): boolean {
+  return holdsShield(s) && s.weapon === WEAPON.SHIELD && s.aiming;
+}
+
+const RAISED_COVERAGE: ShieldCoverage = {
+  arcHalfRad: SHIELD_RULES.raisedArcHalfRad,
+  blocksLegs: SHIELD_RULES.raisedBlocksLegs,
+};
+
+export function shieldCoverage(raised: boolean): ShieldCoverage {
+  return raised ? RAISED_COVERAGE : SHIELD_RULES;
+}
+
 /** The move speed multiplier the shield costs its holder (1 without one). */
-export function shieldSpeedMult(s: { primary: number; health: number }): number {
-  return holdsShield(s) ? SHIELD_RULES.speedMult : 1;
+export function shieldSpeedMult(s: ShieldState): number {
+  if (!holdsShield(s)) return 1;
+  return shieldRaised(s) ? SHIELD_RULES.raisedSpeedMult : SHIELD_RULES.speedMult;
 }
 
 /**
@@ -28,7 +45,7 @@ export function shieldSpeedMult(s: { primary: number; health: number }): number 
  * is (-sin yaw, -cos yaw) as in `wishDir` (sim.ts). Stance and lean do not move the arc. A shot from straight above
  * has no horizontal direction, so it is not stopped.
  */
-export function shieldBlocks(holderYaw: number, towardShooterX: number, towardShooterZ: number, zone: number, shield: ShieldDef): boolean {
+export function shieldBlocks(holderYaw: number, towardShooterX: number, towardShooterZ: number, zone: number, shield: ShieldCoverage): boolean {
   if (zone === ZONE_LEGS && !shield.blocksLegs) return false;
   const len = Math.hypot(towardShooterX, towardShooterZ);
   if (len === 0) return false;

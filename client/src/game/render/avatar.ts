@@ -107,6 +107,8 @@ const LEAN_BODY_TILT_RAD = 0.1;
 const LEAN_ARMS_UNITS = 12;
 /** Moves the support fist clear of the lead pistol in a two-gun stance. */
 const DUAL_SUPPORT_ARM_OFFSET_UNITS = -5;
+/** Forward travel of the shield arm when raised, in avatar model units. */
+const RAISED_SHIELD_REACH_UNITS = 5;
 /** Radians the held weapon lifts toward the eye at full aim. */
 const AIM_LIFT_RAD = 0.32;
 
@@ -375,6 +377,7 @@ export class Avatar {
     this.mount.rotation.x += -0.65 * sprint - 0.25 * slide + 1.42 * prone;
     this.head.rotation.x = p.pitch * 0.5 + 1.35 * prone;
     this.supportArm.rotation.x = -0.34 * stride * sprint;
+    this.supportArm.position.z = this.weaponId === WEAPON.SHIELD ? -RAISED_SHIELD_REACH_UNITS * smoothBlend(this.aimT) : 0;
     const blow = this.swing.step(dt);
     this.rightArm.rotation.set(...blow.arm);
     this.rightArm.rotation.x += 0.26 * stride * sprint;

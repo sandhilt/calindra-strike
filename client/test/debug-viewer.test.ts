@@ -191,12 +191,13 @@ test('the spectator and carry tags open the scenario explorer', () => {
   assert.equal(opensScenario(viewerRequest('?viewer&spectate=free')), false, 'free is the explorer flight, not a tag');
   assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&weapon=awp&shield=1')), {});
   assert.equal(viewerRequest('?viewer&weapon=faisca&shield=1')?.shield, true);
+  assert.partialDeepStrictEqual(viewerRequest('?viewer&weapon=escudo&aim=1'), { weapon: WEAPON.SHIELD, aim: true });
 });
 
 test('a weapon plays only the animations its table row allows', () => {
   const of = (id: number) => availableAnimations(weaponDef(id as never));
   assert.deepEqual(of(WEAPON.HAMMER), ['fire', 'burst', 'heavy', 'draw']);
-  assert.deepEqual(of(WEAPON.SHIELD), ['draw']);
+  assert.deepEqual(of(WEAPON.SHIELD), ['draw', 'aim']);
   assert.ok(of(WEAPON.RIFLE).includes('reload') && of(WEAPON.RIFLE).includes('jam') && of(WEAPON.RIFLE).includes('rap'));
   assert.ok(!of(WEAPON.MGL).includes('jam'), 'the Azeitadora never jams');
   for (const def of WEAPONS) {

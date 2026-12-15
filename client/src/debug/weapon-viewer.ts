@@ -188,7 +188,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
       checkRow('deitado', 'pose de arma deitado', () => motion.prone, (v) => (motion.prone = v), nothing),
       checkRow('no ar', 'pose de salto', () => motion.airborne, (v) => (motion.airborne = v), nothing),
       choiceRow('inclinar', [{ v: -1, label: 'esquerda' }, { v: 0, label: 'não' }, { v: 1, label: 'direita' }], () => motion.lean, (v) => (motion.lean = v), nothing),
-      checkRow('mirando', 'pose de mira, com a runa na mira', () => aiming, (v) => (aiming = v), nothing),
+      checkRow('mirando', 'pose de mira ou escudo levantado', () => aiming, (v) => (aiming = v), nothing),
       checkRow('escudo', 'escudo na outra mão (vale para as armas de uma mão)', () => withShield, (v) => {
         withShield = v;
         showWeapon();

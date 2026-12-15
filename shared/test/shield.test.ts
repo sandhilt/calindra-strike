@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BTN, CollisionWorld, bagFromPlayer, DEG, MapBuilder, NO_JAMS, SHIELD_RULES, WEAPON, ZONE_BODY, ZONE_HEAD, ZONE_LEGS, applyCmd, cloneState, createPlayerState, getMaps, holdsShield, maxSpeedFor, shieldBlocks, shieldSpeedMult, spawnState, weaponDef, type Cmd, type PlayerState, type WeaponId } from '../src/index.ts';
+import { BTN, CollisionWorld, bagFromPlayer, DEG, MapBuilder, NO_JAMS, SHIELD_RULES, WEAPON, ZONE_BODY, ZONE_HEAD, ZONE_LEGS, applyCmd, cloneState, createPlayerState, getMaps, holdsShield, maxSpeedFor, shieldBlocks, shieldCoverage, shieldRaised, shieldSpeedMult, spawnState, weaponDef, type Cmd, type PlayerState, type WeaponId } from '../src/index.ts';
 
 const floor = new MapBuilder();
 floor.add(-4000, -32, -4000, 4000, 0, 4000, 'ground');
 const world = new CollisionWorld({ ...getMaps()[0], boxes: floor.boxes });
 
 /** A holder facing `yaw`, with the shot coming from `angleDeg` off its facing (0 is straight ahead). */
-function frontal(yaw: number, angleDeg: number, zone = ZONE_BODY): boolean {
+function frontal(yaw: number, angleDeg: number, zone = ZONE_BODY, raised = false): boolean {
   const a = angleDeg * DEG;
   // facing is (-sin yaw, -cos yaw); turn it by `a` toward the holder's right, (cos yaw, -sin yaw)
   const fx = -Math.sin(yaw);
@@ -16,7 +16,7 @@ function frontal(yaw: number, angleDeg: number, zone = ZONE_BODY): boolean {
   const rz = -Math.sin(yaw);
   const dx = fx * Math.cos(a) + rx * Math.sin(a);
   const dz = fz * Math.cos(a) + rz * Math.sin(a);
-  return shieldBlocks(yaw, dx * 50, dz * 50, zone, SHIELD_RULES);
+  return shieldBlocks(yaw, dx * 50, dz * 50, zone, shieldCoverage(raised));
 }
 
 test('the shield row is a primary that never fires, reloads or stocks rounds', () => {
@@ -64,12 +64,12 @@ test('head and body are stopped, legs are not', () => {
 });
 
 test('a holder counts only while the shield is the primary and the holder lives', () => {
-  const holding = { primary: WEAPON.SHIELD, health: 100 };
+  const holding = { primary: WEAPON.SHIELD, health: 100, weapon: WEAPON.SHIELD, aiming: false };
   assert.equal(holdsShield(holding), true);
   assert.equal(holdsShield({ primary: WEAPON.RIFLE, health: 100 }), false);
   assert.equal(holdsShield({ primary: WEAPON.SHIELD, health: 0 }), false);
   assert.equal(shieldSpeedMult(holding), SHIELD_RULES.speedMult);
-  assert.equal(shieldSpeedMult({ primary: WEAPON.RIFLE, health: 100 }), 1);
+  assert.equal(shieldSpeedMult({ ...holding, primary: WEAPON.RIFLE }), 1);
 });
 
 function holder(weapon: WeaponId = WEAPON.PISTOL, primary: WeaponId = WEAPON.SHIELD): PlayerState {
@@ -100,6 +100,28 @@ test('the same commands give the same state on a clone, as client prediction nee
   walk(a, 90);
   walk(b, 90);
   assert.deepEqual(b, a);
+});
+
+test('holding aim raises the equipped shield and changes coverage and move speed', () => {
+  const s = holder(WEAPON.SHIELD);
+  const command = (buttons: number) =>
+    applyCmd(world, s, { seq: s.tick + 1, buttons, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 5, NO_JAMS);
+  assert.equal(shieldSpeedMult(s), 0.85);
+  command(BTN.ATTACK2);
+  assert.equal(shieldRaised(s), true);
+  assert.equal(s.zoom, 0);
+  assert.equal(shieldSpeedMult(s), 0.6);
+  assert.equal(maxSpeedFor(s), weaponDef(WEAPON.SHIELD).speed * 0.6);
+  assert.equal(SHIELD_RULES.raisedArcHalfRad, 85 * DEG);
+  assert.equal(frontal(0, 84.9, ZONE_BODY, true), true);
+  assert.equal(frontal(0, 85.1, ZONE_BODY, true), false);
+  assert.equal(frontal(0, 0, ZONE_LEGS, true), true);
+  command(0);
+  assert.equal(shieldRaised(s), false);
+  const pistol = holder();
+  pistol.aiming = true;
+  assert.equal(shieldRaised(pistol), false);
+  assert.equal(shieldSpeedMult(pistol), 0.85);
 });
 
 test('the shield row cannot fire, however often ATTACK is pulled', () => {

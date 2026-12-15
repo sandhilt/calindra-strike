@@ -2132,10 +2132,26 @@ test('get_state.you reports the shield while it is the carried primary', async (
   const state = createPlayerState();
   giveWeapon(state, WEAPON.SHIELD);
   socket.message({ t: 'snap', time: 200, me: packState(state), ps: [[1, 0, 0, 0, 0, 0, RF_ALIVE, 2]], ad: [] });
-  assert.equal(JSON.parse(JSON.stringify(session.getState())).you.shield, true);
+  assert.equal(JSON.parse(JSON.stringify(session.getState())).you.shield.carried, true);
   giveWeapon(state, WEAPON.RIFLE);
   socket.message({ t: 'snap', time: 300, me: packState(state), ps: [[1, 0, 0, 0, 0, 0, RF_ALIVE, 2]], ad: [] });
-  assert.equal(JSON.parse(JSON.stringify(session.getState())).you.shield, false);
+  assert.equal(JSON.parse(JSON.stringify(session.getState())).you.shield.carried, false);
+});
+
+test('zoom raises and lowers the equipped shield through ADS', async () => {
+  const { call, live, session, tickButtons } = await playing(WEAPON.SHIELD);
+  const you = () => JSON.parse(JSON.stringify(session.getState())).you;
+  live(WEAPON.SHIELD, true, false, { primary: WEAPON.SHIELD });
+  assert.equal((await call('zoom', { level: 1 })).isError, undefined);
+  assert.ok(tickButtons().every((b) => b & BTN.ATTACK2));
+  assert.deepEqual(you().shield, { carried: true, raised: false });
+  live(WEAPON.SHIELD, true, false, { primary: WEAPON.SHIELD, aiming: true });
+  assert.deepEqual(you().shield, { carried: true, raised: true });
+  await call('zoom', { level: 0 });
+  assert.ok(tickButtons().every((b) => !(b & BTN.ATTACK2)));
+  live(WEAPON.PISTOL, true, false, { primary: WEAPON.SHIELD, aiming: true });
+  assert.deepEqual(you().shield, { carried: true, raised: false });
+  session.close();
 });
 
 const matchOn = (map: number, phase: string) => ({ ...welcome.match, map, phase });

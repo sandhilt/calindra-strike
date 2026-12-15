@@ -53,8 +53,8 @@ export interface RecoilDef {
   recovery: number; // recoil index recovered per second when not firing
 }
 
-/** Both keep the gun in view, raised to the eye: 'sights' lines up the iron sights, 'dot' looks through a red dot optic on the gun. */
-export type AdsKind = 'sights' | 'dot';
+/** What the player looks through while aiming: iron sights, a reflex optic or the shield window. */
+export type AdsKind = 'sights' | 'dot' | 'shield';
 
 export interface AdsDef {
   kind: AdsKind;
@@ -71,6 +71,9 @@ export interface ShieldDef {
   arcHalfRad: number; // radians either side of the facing that the shield covers
   speedMult: number; // multiplies the holder's move speed
   blocksLegs: boolean; // whether a shot to the legs is stopped too
+  raisedArcHalfRad: number; // radians either side of facing with the shield raised
+  raisedSpeedMult: number; // multiplies move speed with the shield raised
+  raisedBlocksLegs: boolean; // whether the raised shield stops leg shots
 }
 
 export type WeaponCategory = 'melee' | 'pistol' | 'shotgun' | 'smg' | 'rifle' | 'sniper' | 'lmg' | 'special';
@@ -990,7 +993,11 @@ export const WEAPONS: readonly WeaponDef[] = [
     zoomFov: [],
     spread: { base: 0, move: 0, air: 0, duckMult: 1, perShot: 0, perShotMax: 0 },
     recoil: { climb: 0, maxPitch: 0, sway: 0, swayPeriod: 1, swayStart: 99, recovery: 10 },
-    shield: { arcHalfRad: 60 * DEG, speedMult: 0.85, blocksLegs: false },
+    ads: { kind: 'shield', fov: 90, speed: 240, spreadMult: 1 },
+    shield: {
+      arcHalfRad: 60 * DEG, speedMult: 0.85, blocksLegs: false,
+      raisedArcHalfRad: 85 * DEG, raisedSpeedMult: 0.6, raisedBlocksLegs: true,
+    },
   }),
   W({
     id: WEAPON.DRAUPNIR,

@@ -2,6 +2,7 @@ import { STANCE, type Stance, TICK_MS, WEAPON, type WeaponId, reloadCursor, relo
 import * as THREE from 'three';
 import { LONG_GUN } from './weapon-render-spec.ts';
 import { runPoseHeld, smoothBlend, stepBlend } from './movement-pose.ts';
+import { raisedShieldPose } from './shield-pose.ts';
 import { aimOffset, bobKeep } from './ads-view.ts';
 import { DrumView, type DrumRounds } from './drum-view.ts';
 import { RESTING_RELOAD_POSE, SHELL_PICKUP_OFFSET, type ReloadPose, boltCyclePose, reloadPose } from './reload-anim.ts';
@@ -126,6 +127,9 @@ export interface ViewPose {
   /** Seconds since the last rap on the jammed gun, -1 when none is playing (see `jamRapPose`). Default -1. */
   jamRap?: number;
 }
+
+/** How far the pistol lowers below the screen with the shield fully raised. */
+const SHIELD_SIDEARM_DROP_UNITS = 30;
 
 /** First-person weapon rendered in its own scene on top of the world. */
 export class ViewModel {
@@ -539,7 +543,7 @@ export class ViewModel {
     const ads = this.weaponId === -1 ? undefined : weaponDef(this.weaponId).ads;
     const p = this.placementNow;
     const offset = this.model?.spec.dual?.leftOffset;
-    if (ads && this.weaponId !== -1) {
+    if (ads && ads.kind !== 'shield' && this.weaponId !== -1) {
       const [x, y, z] = aimOffset(this.weaponId, p, ads.kind, this.side, this.model?.rig.sightTop);
       const centre = offset && new THREE.Vector3(...offset).multiplyScalar(p.scale / 2).applyEuler(new THREE.Euler(...p.rotation));
       this.aimShift = centre ? [x - this.side * centre.x, y - centre.y, z] : [x, y, z];
@@ -634,6 +638,7 @@ export class ViewModel {
     this.holder.visible = !p.hidden;
     this.fireRecovery = Math.max(0, this.fireRecovery - dt);
     const aim = this.aimedWeapon() ? smoothBlend(p.aim) : 0;
+    const shieldAim = this.weaponId === WEAPON.SHIELD ? aim : 0;
     const sprinting = runPoseHeld({ sprinting: p.sprinting, firing: p.firing, fireRecovery: this.fireRecovery, aim, reloading: p.reloadElapsed >= 0 });
     this.sprintT = p.hidden ? 0 : stepBlend(this.sprintT, sprinting, dt);
     this.slideT = stepBlend(this.slideT, p.sliding, dt);
@@ -680,6 +685,7 @@ export class ViewModel {
       bobY - dip - 2.8 * sprint - 2 * slide - 2.5 * prone * (1 - aim) - this.swayY + air + present * BOLT_PRESENT.upUnits + reload.tilt * (exchange?.up ?? 0) + toEye[1] * aim - this.jamDroop() * JAM_DROOP_UNITS,
       toEye[2] * aim,
     );
+    this.holder.position.multiplyScalar(1 - shieldAim);
     const seat = this.pistols ? 0 : reload.seatKick * SEAT_KICK_UNITS;
     const rap = jamRapPose(p.jamRap ?? -1);
     const tilt = this.jamTilt();
@@ -699,6 +705,21 @@ export class ViewModel {
       g.rotation.copy(this.baseRot);
       g.rotation.y += reload.tilt * (exchange?.yaw ?? 0);
       g.position.copy(this.basePos);
+      if (shieldAim > 0) {
+        const raised = raisedShieldPose(this.placementNow);
+        g.position.set(
+          THREE.MathUtils.lerp(g.position.x, raised.position[0], shieldAim),
+          THREE.MathUtils.lerp(g.position.y, raised.position[1], shieldAim),
+          THREE.MathUtils.lerp(g.position.z, raised.position[2], shieldAim),
+        );
+        g.rotation.set(g.rotation.x * (1 - shieldAim), g.rotation.y * (1 - shieldAim), g.rotation.z * (1 - shieldAim));
+        this.kickGroup.position.multiplyScalar(1 - shieldAim);
+        const rotation = this.kickGroup.rotation;
+        rotation.set(rotation.x * (1 - shieldAim), rotation.y * (1 - shieldAim), rotation.z * (1 - shieldAim));
+      }
+      if (this.sidearmGroup && this.weaponId === WEAPON.SHIELD && this.sidearmId !== -1) {
+        this.sidearmGroup.position.y = placementFor(this.sidearmId).position[1] - SHIELD_SIDEARM_DROP_UNITS * shieldAim;
+      }
       if (this.hammerWrist) this.poseHammerSwing(g, this.hammerWrist, dt);
       if (this.pistols) this.posePistols(p, reload, this.model.spec.magazineDropRoll ?? 0.7);
       else this.applyReloadPose(reload, pistolShot.slide);

@@ -2,8 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, PROTOCOL_VERSION, WEAPON, WEAPON_COUNT, BTN, BTN_MASK, RF_AIM, RF_GOLD, RF_JAM, RF_SHIELD, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, hasEconomy, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags } from '../src/index.ts';
 
-it('uses protocol 47, which takes the supply stands off the Forja and the Escritório', () => {
-  assert.equal(PROTOCOL_VERSION, 49);
+it('uses protocol 50, which adds the aguaceiro, tempestade tropical and bruma climates to both pools', () => {
+  assert.equal(PROTOCOL_VERSION, 50);
 });
 
 describe('buy messages', () => {

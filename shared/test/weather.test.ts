@@ -192,6 +192,7 @@ test('overcast is cloud with little gloom; the storm has the most gloom of the c
   assert.ok(WEATHERS.overcast.cloud === 1);
   assert.ok(WEATHERS.overcast.gloom < WEATHERS.rain.gloom);
   assert.ok(WEATHERS.storm.gloom > WEATHERS.rain.gloom);
+  assert.ok(WEATHERS.tropical.gloom > WEATHERS.storm.gloom, 'the tropical storm is the darkest');
   assert.ok(WEATHERS.clear.cloud < 0.5, 'a clear sky keeps only a few scattered clouds');
   for (const id of WEATHER_IDS) assert.ok(WEATHERS[id].cloud >= 0 && WEATHERS[id].cloud <= 1, id);
 });
@@ -205,6 +206,24 @@ test('the newer climates: sandstorm and blizzard close the air, dry thunder stri
   assert.ok(WEATHERS.clearing.rain > 0 && WEATHERS.clearing.cloud <= 0.5, 'rain clearing up under broken cloud');
   assert.equal(WEATHERS.extraSunny.heat, 1);
   assert.equal(WEATHERS.smog.smog, 1);
+});
+
+test('the wet climates step up from the drizzle to the tropical storm', () => {
+  const { drizzle, rain, downpour, storm, tropical, mist, fog } = WEATHERS;
+  assert.ok(drizzle.rain < rain.rain && rain.rain < downpour.rain, 'a downpour rains harder than rain');
+  assert.equal(downpour.lightning, false);
+  assert.ok(downpour.wind < storm.wind, 'a downpour is rain, not wind');
+  assert.ok(tropical.lightning && tropical.rain === 1 && tropical.wind === 1 && tropical.dust > storm.dust);
+  assert.ok(tropical.gloom > storm.gloom, 'the tropical storm is darker than the thunderstorm');
+  assert.equal(mist.rain, 0);
+  assert.equal(denseFogShare(mist.fog), 0, 'a mist thins the air without closing it');
+  assert.ok(mist.fog > WEATHERS.clear.fog && mist.fog < fog.fog);
+});
+
+test('the new climates turn up in both pools', () => {
+  for (const pool of POOLS) {
+    for (const id of ['downpour', 'tropical', 'mist'] as const) assert.ok(weatherSchedule(pool).includes(id), `${pool} holds ${id}`);
+  }
 });
 
 test('a gale can blow dry or with rain', () => {

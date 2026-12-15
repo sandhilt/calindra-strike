@@ -1341,7 +1341,7 @@ export class ClientGame {
         const def = weaponDef(e.w);
         if (e.id === this.myId) {
           this.sfx.loot();
-          this.hud.announce(`${def.name.toLowerCase()} na mão`, def.zoomFov.length ? 'botão direito: mira 40° → 10° · fique parado pra acertar' : def.ads ? 'botão direito: mirar · arma lendária + armadura completa' : 'arma lendária + armadura completa');
+          this.hud.announce(`${def.name.toLowerCase()} na mão`, def.zoomFov.length ? 'botão direito: mira 40° → 10° · fique parado pra acertar' : def.ads ? `botão direito: mirar · ${def.airdrop !== undefined ? 'arma lendária' : 'arma'} + armadura completa` : def.airdrop !== undefined ? 'arma lendária + armadura completa' : 'arma + armadura completa');
           this.setViewWeapon(e.w as WeaponId);
         } else {
           this.hud.info(`${this.nameOf(e.id).name} pegou ${def.name}`);

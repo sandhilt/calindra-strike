@@ -121,10 +121,13 @@ describe('Mjölnir (CS 1.6 AWP)', () => {
   });
 
   it('is the most common airdrop', () => {
-    let awp = 0;
-    for (let i = 0; i < 100; i++) if (pickLegendary(i / 100) === WEAPON.SNIPER) awp++;
-    // the pool weighs 0.65 + 0.35 + 0.1 (the shield), so the sniper takes 0.65 / 1.1 of the rolls
-    assert.equal(awp, 60);
+    const counts = new Map<number, number>();
+    for (let i = 0; i < 1000; i++) {
+      const id = pickLegendary(i / 1000);
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    // the legendary weight is 0.65 against 0.1 for every other gun
+    assert.equal(counts.get(WEAPON.SNIPER), Math.max(...counts.values()));
   });
 });
 

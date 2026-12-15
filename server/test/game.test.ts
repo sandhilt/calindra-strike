@@ -1,4 +1,4 @@
-import { RESPAWN_TICKS, SPRAYS_PER_SPAWN, SPRAY_COOLDOWN_TICKS, SPRAY_RAINBOW_CHANCE, TICK_RATE, BTN, CollisionWorld, type GameEvent, type MatchInfo, MapBuilder, WEAPON, getMaps, weaponDef } from '@calindra-strike/shared';
+import { AIRDROP_WEAPONS, RESPAWN_TICKS, SPRAYS_PER_SPAWN, SPRAY_COOLDOWN_TICKS, SPRAY_RAINBOW_CHANCE, TICK_RATE, BTN, CollisionWorld, type GameEvent, type MatchInfo, MapBuilder, WEAPON, getMaps, weaponDef } from '@calindra-strike/shared';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, type ServerPlayer } from '../src/game.ts';
@@ -167,7 +167,7 @@ describe('Game', () => {
     place(a, drop.x, drop.z + 30);
     a.state.y = (game as any).airdrops[0].landY + 0.05;
     game.update();
-    assert.ok(([WEAPON.SNIPER, WEAPON.LMG, WEAPON.MGL] as number[]).includes(drop.w));
+    assert.ok(([...AIRDROP_WEAPONS, WEAPON.MGL] as number[]).includes(drop.w));
     assert.equal(a.state.weapon, drop.w);
     assert.equal(a.state.armor, 100);
     assert.equal(events(inbox.get(a.id)!).some((e) => e.k === 'loot'), true);

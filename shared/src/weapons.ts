@@ -83,7 +83,8 @@ export interface WeaponDef {
   category: WeaponCategory;
   price: number | null; // ZPC, null if unavailable for purchase
   killReward: number; // ZPC
-  airdrop?: number; // relative weight in the airdrop pool
+  /** Weight in the airdrop pool, set only on the legendaries (the HUD marks them LENDÁRIA). Any other gun with a price drops at `AIRDROP_COMMON_WEIGHT`. */
+  airdrop?: number;
   /** Selectable in the loadout menu. Only the three original primaries are; every other gun comes from the ZPC buy menu (price), or an airdrop. */
   loadout: boolean;
   special?: true;
@@ -1024,9 +1025,12 @@ export const RELOAD_TIMING: Readonly<Partial<Record<WeaponId, ReloadTiming | nul
 
 export const WEAPON_COUNT = WEAPONS.length;
 export const PRIMARY_CHOICES: readonly WeaponId[] = WEAPONS.filter((def) => def.loadout).map((def) => def.id);
-const AIRDROP_POOL = WEAPONS.flatMap(({ id, airdrop }) => airdrop === undefined ? [] : [{ id, weight: airdrop }]);
+/** Weight of a gun the buy menu sells in the airdrop pool, as rare as the rarest legendary (tuning value). The hammer, the stock pistol and the Azeitadora have no price and keep out: everyone has the first two, and the third has its own roll (`CARRAPETA_AIRDROP_CHANCE`). */
+export const AIRDROP_COMMON_WEIGHT = 0.1;
+const AIRDROP_POOL = WEAPONS.flatMap(({ id, airdrop, price }) =>
+  airdrop !== undefined ? [{ id, weight: airdrop }] : price !== null ? [{ id, weight: AIRDROP_COMMON_WEIGHT }] : []);
 const AIRDROP_WEIGHT = AIRDROP_POOL.reduce((total, entry) => total + entry.weight, 0);
-export const LEGENDARIES: readonly WeaponId[] = AIRDROP_POOL.map(({ id }) => id);
+export const AIRDROP_WEAPONS: readonly WeaponId[] = AIRDROP_POOL.map(({ id }) => id);
 
 export function weaponSlot(def: WeaponDef): 1 | 2 | 3 {
   return def.category === 'melee' ? 3 : def.category === 'pistol' ? 2 : 1;

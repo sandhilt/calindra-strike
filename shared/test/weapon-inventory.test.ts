@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  LEGENDARIES, PACKED_STATE_LEN, PRIMARY_CHOICES, WEAPON, WEAPONS, WEAPON_COUNT,
+  AIRDROP_COMMON_WEIGHT, AIRDROP_WEAPONS, PACKED_STATE_LEN, PRIMARY_CHOICES, WEAPON, WEAPONS, WEAPON_COUNT,
   cloneState, copyState, createPlayerState, cycleWeaponSlot, giveWeapon, packState,
   pickLegendary, refillReserve, slotWeapon, spawnState, switchWeapon, unpackState, weaponDef, weaponSlot,
 } from '../src/index.ts';
@@ -29,12 +29,26 @@ test('Draupnir is the secondary at wire id 28', () => {
 test('derived loadout and airdrop pools preserve the current order and odds', () => {
   // The menu offers only the three original guns; the other primaries are sold in the ZPC buy menu.
   assert.deepEqual(PRIMARY_CHOICES, [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN]);
-  assert.deepEqual(LEGENDARIES, [WEAPON.SNIPER, WEAPON.LMG, WEAPON.SHIELD]);
-  assert.equal(pickLegendary(0), WEAPON.SNIPER);
-  assert.equal(pickLegendary(0.5), WEAPON.SNIPER);
-  assert.equal(pickLegendary(0.7), WEAPON.LMG);
-  assert.equal(pickLegendary(0.95), WEAPON.SHIELD);
-  assert.equal(pickLegendary(1 - Number.EPSILON), WEAPON.SHIELD);
+  // Every gun the buy menu sells can fall from the sky, and the three legendaries keep their own weights.
+  assert.deepEqual(AIRDROP_WEAPONS, WEAPONS.filter((def) => def.price !== null).map((def) => def.id));
+  for (const id of [WEAPON.HAMMER, WEAPON.PISTOL, WEAPON.MGL]) assert.equal(AIRDROP_WEAPONS.includes(id), false);
+  for (const id of [WEAPON.SNIPER, WEAPON.LMG, WEAPON.SHIELD]) assert.ok(AIRDROP_WEAPONS.includes(id));
+  assert.equal(pickLegendary(0), AIRDROP_WEAPONS[0]);
+  assert.equal(pickLegendary(1 - Number.EPSILON), AIRDROP_WEAPONS[AIRDROP_WEAPONS.length - 1]);
+  assert.equal(weaponDef(WEAPON.SMG).airdrop, undefined);
+  assert.ok(AIRDROP_COMMON_WEIGHT > 0);
+});
+
+test('every airdrop gun comes up, each in proportion to its weight', () => {
+  const rolls = 20_000;
+  const counts = new Map<number, number>();
+  for (let i = 0; i < rolls; i++) {
+    const id = pickLegendary(i / rolls);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  assert.deepEqual([...counts.keys()].toSorted((a, b) => a - b), [...AIRDROP_WEAPONS].toSorted((a, b) => a - b));
+  assert.ok(counts.get(WEAPON.SNIPER)! > counts.get(WEAPON.SMG)! * 6);
+  assert.equal(Math.abs(counts.get(WEAPON.SMG)! - counts.get(WEAPON.SKULD)!) <= 1, true);
 });
 
 test('giveWeapon replaces and equips the gun in its own slot and refuses melee', () => {

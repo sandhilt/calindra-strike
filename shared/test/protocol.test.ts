@@ -18,7 +18,6 @@ describe('buy messages', () => {
     '{"t":"buy"}',
     '{"t":"buy","weapon":1}',
     '{"t":"buy","weapon":0}',
-    '{"t":"buy","weapon":7}',
     JSON.stringify({ t: 'buy', weapon: WEAPON_COUNT }),
     '{"t":"buy","weapon":-1}',
     '{"t":"buy","weapon":2.5}',
@@ -175,5 +174,5 @@ it('accepts only boolean gold values on buy requests', () => {
   for (const gold of [null, 1, 0, 'true', [], {}]) {
     assert.equal(parseClientMessage(JSON.stringify({ t: 'buy', weapon: 2, gold })), null);
   }
-  assert.equal(parseClientMessage('{"t":"buy","weapon":7,"gold":true}'), null);
+  assert.equal(parseClientMessage('{"t":"buy","weapon":1,"gold":true}'), null);
 });

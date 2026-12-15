@@ -114,14 +114,28 @@ it('buys a secondary without changing the golden primary and refuses a golden pi
   assert.equal(p.state.gold, true);
 });
 
-it('refuses a sale for the spawn pistol, the hammer and the Azeitadora', () => {
+it('refuses a sale for the spawn pistol and the hammer', () => {
   const { game, players } = setup(2);
   const [p] = players;
   land(p);
   p.wallet = 99_999;
-  for (const w of [WEAPON.PISTOL, WEAPON.HAMMER, WEAPON.MGL]) game.buy(p, w);
-  assert.deepEqual(buyWhy(p), ['not-for-sale', 'not-for-sale', 'not-for-sale']);
+  for (const w of [WEAPON.PISTOL, WEAPON.HAMMER]) game.buy(p, w);
+  assert.deepEqual(buyWhy(p), ['not-for-sale', 'not-for-sale']);
   assert.equal(p.wallet, 99_999);
+});
+
+it('sells the Azeitadora at its standard price and refuses it golden', () => {
+  const { game, players } = setup(2);
+  const [p] = players;
+  land(p);
+  p.wallet = 99_999;
+  game.buy(p, WEAPON.MGL, true);
+  assert.deepEqual(buyWhy(p), ['not-for-sale']);
+  assert.equal(p.wallet, 99_999);
+  game.buy(p, WEAPON.MGL);
+  assert.equal(p.state.weapon, WEAPON.MGL);
+  assert.equal(p.state.gold, false);
+  assert.equal(p.wallet < 99_999, true);
 });
 
 it('refuses late, dead, airborne and in another mode, with the reason', () => {

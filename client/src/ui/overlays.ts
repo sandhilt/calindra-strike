@@ -19,6 +19,14 @@ const CATEGORY_ICON: Readonly<Record<WeaponCategory, string>> = {
   sniper: ICONS.sniper, lmg: ICONS.lmg, melee: ICONS.gun, special: ICONS.special,
 };
 
+/** A weapon's own icon in the buy menu: the shield and the launcher have a drawing each, every other gun wears its category's. */
+function weaponMenuIcon(id: WeaponId): string {
+  const def = weaponDef(id);
+  if (def.shield !== undefined) return ICONS.shieldGun;
+  if (def.holderGun) return ICONS.launcher;
+  return CATEGORY_ICON[def.category];
+}
+
 const WEAPON_BLURB: Partial<Record<WeaponId, string>> = {
   [WEAPON.RIFLE]: '1 tiro na cabeça. Spray que sobe.',
   [WEAPON.SMG]: 'Rápida e precisa correndo.',
@@ -523,7 +531,7 @@ export class Overlays {
         ] : []),
         ...view.rows.map((row) => h('div', { class: 'buy-row', role: 'group', 'aria-label': row.name }, [
           h('div', { class: 'buy-weapon' }, [
-            svg(CATEGORY_ICON[weaponDef(row.weapon).category]),
+            svg(weaponMenuIcon(row.weapon)),
             h('strong', { text: row.name }),
             h('small', { text: `${row.pellets > 1 ? `${row.pellets} × ` : ''}${row.damage} dano · ${row.mag} no carregador` }),
           ]),

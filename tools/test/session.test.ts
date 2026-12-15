@@ -1874,6 +1874,7 @@ test('get_state.economy carries the wallet, the quote and the prices of the buy 
     { weapon: 'shotgun', price: 1700, goldPrice: 3400, affordable: false, goldAffordable: false },
     { weapon: 'sniper', price: 4750, goldPrice: 9500, affordable: false, goldAffordable: false },
     { weapon: 'lmg', price: 5750, goldPrice: 11500, affordable: false, goldAffordable: false },
+    { weapon: 'mgl', price: 4200, goldPrice: null, affordable: false, goldAffordable: false },
     { weapon: 'skuld', price: 400, goldPrice: null, affordable: true, goldAffordable: false },
     { weapon: 'sindri', price: 600, goldPrice: null, affordable: true, goldAffordable: false },
     { weapon: 'gungnir', price: 650, goldPrice: null, affordable: true, goldAffordable: false },

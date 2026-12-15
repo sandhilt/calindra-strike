@@ -36,10 +36,12 @@ test('derived loadout and airdrop pools preserve the current order and odds', ()
   assert.equal(pickLegendary(0.7), WEAPON.LMG);
   assert.equal(pickLegendary(0.95), WEAPON.SHIELD);
   assert.equal(pickLegendary(1 - Number.EPSILON), WEAPON.SHIELD);
-  // The extras are every other gun the buy menu sells.
+  // Every gun the buy menu sells can fall. The extras are the ones that are neither legendary nor the Azeitadora, which falls only in the regular crate through its own roll.
   assert.deepEqual(AIRDROP_WEAPONS, WEAPONS.filter((def) => def.price !== null).map((def) => def.id));
-  assert.deepEqual(EXTRA_AIRDROP_WEAPONS, AIRDROP_WEAPONS.filter((id) => !LEGENDARIES.includes(id)));
-  for (const id of [WEAPON.HAMMER, WEAPON.PISTOL, WEAPON.MGL]) assert.equal(AIRDROP_WEAPONS.includes(id), false);
+  assert.deepEqual(EXTRA_AIRDROP_WEAPONS, AIRDROP_WEAPONS.filter((id) => !LEGENDARIES.includes(id) && id !== WEAPON.MGL));
+  for (const id of [WEAPON.HAMMER, WEAPON.PISTOL]) assert.equal(AIRDROP_WEAPONS.includes(id), false);
+  assert.equal(AIRDROP_WEAPONS.includes(WEAPON.MGL), true);
+  assert.equal(EXTRA_AIRDROP_WEAPONS.includes(WEAPON.MGL), false);
   assert.equal(weaponDef(WEAPON.SMG).airdrop, undefined);
 });
 

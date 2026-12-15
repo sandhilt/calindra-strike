@@ -21,20 +21,24 @@ describe('weapon tables', () => {
     assert.equal(killReward(WEAPON.SNIPER, false), 100);
   });
 
-  it('sells the arsenal while keeping the spawn pistol and special weapons unavailable', () => {
+  it('sells the arsenal while keeping the spawn pistol and the hammer unavailable', () => {
     assert.equal(priceOf(WEAPON.SKULD, false), 400);
     assert.equal(priceOf(WEAPON.TEMPESTADE, false), 3000);
     assert.equal(priceOf(WEAPON.RIFLE, false), 2700);
     assert.equal(priceOf(WEAPON.PISTOL, false), null);
-    assert.equal(priceOf(WEAPON.MGL, false), null);
-    assert.equal(isBuyableWeapon(WEAPON.MGL), false);
+    assert.equal(priceOf(WEAPON.HAMMER, false), null);
+    assert.equal(isBuyableWeapon(WEAPON.HAMMER), false);
+    // The Azeitadora is sold standard only: its golden finish and damage boost belong to nobody.
+    assert.equal(priceOf(WEAPON.MGL, false), 4200);
+    assert.equal(isBuyableWeapon(WEAPON.MGL), true);
+    assert.equal(priceOf(WEAPON.MGL, true), null);
     assert.equal(isBuyableWeapon(WEAPONS.length), false);
     assert.equal(isBuyableWeapon('2'), false);
   });
 
   it('lists every buyable weapon once, in the menu order', () => {
     assert.deepEqual(BUY_MENU_WEAPONS, [
-      WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG,
+      WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG, WEAPON.MGL,
       WEAPON.SKULD, WEAPON.SINDRI, WEAPON.GUNGNIR, WEAPON.HUGINN, WEAPON.CORVOS, WEAPON.TEMPESTADE,
       WEAPON.LOKI, WEAPON.HEL, WEAPON.VALQUIRIA, WEAPON.SKADI,
       WEAPON.BERSERKER, WEAPON.HEIMDALL, WEAPON.TYR, WEAPON.FREYR, WEAPON.VIDAR, WEAPON.ODIN,
@@ -161,7 +165,7 @@ it('offers gold variants for buyable primaries within the default cap', () => {
     const { id } = def;
     const standard = priceOf(id, false);
     const gold = priceOf(id, true);
-    if (standard === null || weaponSlot(def) !== 1 || def.shield !== undefined) {
+    if (standard === null || weaponSlot(def) !== 1 || def.shield !== undefined || def.holderGun) {
       assert.equal(gold, null);
     } else {
       assert.equal(gold, standard * 2);

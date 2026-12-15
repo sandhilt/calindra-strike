@@ -11,7 +11,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { CollisionWorld, buildMaps, type Box, type MapDef } from '../shared/src/index.ts';
+import { CollisionWorld, STAND_EYE, buildMaps, type Box, type MapDef } from '../shared/src/index.ts';
 import type { SpeakerFacing } from '../shared/src/maps/speaker-spots.ts';
 import { NavGrid } from '../server/src/nav.ts';
 import { walkableNodes } from './sightlines.ts';
@@ -22,6 +22,10 @@ const TABLE_PATH = new URL('../shared/src/maps/speaker-spots-table.ts', import.m
 const WIDTH_UNITS = 22;
 const HEIGHT_UNITS = 16;
 const HALF_DEPTH_UNITS = 6;
+/** The grille and cones reach this far in front of the centre, past the box (units). */
+const FRONT_REACH_UNITS = 8;
+/** Walkable floor must start at least this far in front of the centre, so a node behind the cabinet never counts (units). */
+const WALK_IN_FRONT_UNITS = 16;
 /** How far the cabinet's centre stands off the wall: the back plate reaches 10 behind it, so 9 buries one unit. */
 const STANDOFF_UNITS = 9;
 const BARE_STANDOFF_UNITS = 6;
@@ -37,7 +41,7 @@ const FRONT_CLEAR_UNITS = 24;
 const FRONT_WALK_UNITS = 48;
 const FRONT_WALK_RADIUS_UNITS = 64;
 const MIN_SPACING_UNITS = 24;
-const EYE_UNITS = 56;
+const EYE_UNITS = STAND_EYE;
 const CELL_UNITS = 128;
 const MIN_GAIN = 4;
 const STOP_SILENT = 0.012;
@@ -139,7 +143,12 @@ export function chooseSpots(map: MapDef, nav: NavGrid, reach: number, max: numbe
             const z = alongX ? plane + face.nz * standoff : t;
             const halfX = face.nx !== 0 ? HALF_DEPTH_UNITS : WIDTH_UNITS / 2;
             const halfZ = face.nz !== 0 ? HALF_DEPTH_UNITS : WIDTH_UNITS / 2;
-            if (drawn.hits({ x: x - halfX, y: y - HEIGHT_UNITS / 2, z: z - halfZ }, { x: x + halfX, y: y + HEIGHT_UNITS / 2, z: z + halfZ }, 0.5)) continue;
+            // the drawn cabinet: its box, and the grille that reaches `FRONT_REACH_UNITS` in front of the centre
+            const reachX = face.nx > 0 ? FRONT_REACH_UNITS : halfX;
+            const reachZ = face.nz > 0 ? FRONT_REACH_UNITS : halfZ;
+            const backX = face.nx < 0 ? FRONT_REACH_UNITS : halfX;
+            const backZ = face.nz < 0 ? FRONT_REACH_UNITS : halfZ;
+            if (drawn.hits({ x: x - backX, y: y - HEIGHT_UNITS / 2, z: z - backZ }, { x: x + reachX, y: y + HEIGHT_UNITS / 2, z: z + reachZ }, 0.5)) continue;
             // open air in front of it, so it never faces a wall a step away
             const frontX = x + face.nx * (HALF_DEPTH_UNITS + FRONT_CLEAR_UNITS / 2);
             const frontZ = z + face.nz * (HALF_DEPTH_UNITS + FRONT_CLEAR_UNITS / 2);
@@ -150,7 +159,8 @@ export function chooseSpots(map: MapDef, nav: NavGrid, reach: number, max: numbe
             // walkable floor of this level in front of it
             const wx = x + face.nx * FRONT_WALK_UNITS;
             const wz = z + face.nz * FRONT_WALK_UNITS;
-            const walkable = nodesNear(wx, level + EYE_UNITS, wz, FRONT_WALK_RADIUS_UNITS).length > 0;
+            const walkable = nodesNear(wx, level + EYE_UNITS, wz, FRONT_WALK_RADIUS_UNITS)
+              .some((i) => (nodes[i].x - x) * face.nx + (nodes[i].z - z) * face.nz >= WALK_IN_FRONT_UNITS);
             if (!walkable) continue;
             candidates.push({ x, y, z, facing: face.facing, level, covers: nodesNear(x, y, z, reach) });
           }

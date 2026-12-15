@@ -8,15 +8,15 @@
  * each level as a grid of 128-unit cells: `#` has a speaker within `--near`, `+` one in earshot, `.` none, a space is not walkable.
  */
 import { parseArgs } from 'node:util';
-import { CollisionWorld, getMaps, floorAt, type MapDef } from '../shared/src/index.ts';
+import { CollisionWorld, STAND_EYE, getMaps, floorAt, type MapDef } from '../shared/src/index.ts';
 import { NavGrid } from '../server/src/nav.ts';
 import { walkableNodes } from './sightlines.ts';
 
 /** Mirrors `SPEAKER_AUDIBLE_UNITS` (`client/src/game/station-tracks.ts`) and `SAME_FLOOR_UNITS` (`nearby-loops.ts`). */
 export const AUDIBLE_UNITS = 420;
 export const SAME_FLOOR_UNITS = 120;
-/** A node's eye is this high over its feet (units), the height speakers are compared at. */
-const EYE_UNITS = 56;
+/** A node's eye is a standing player's eye over its feet, the height speakers are compared at. */
+const EYE_UNITS = STAND_EYE;
 const CELL_UNITS = 128;
 
 export interface Coverage {

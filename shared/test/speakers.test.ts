@@ -24,7 +24,7 @@ const REST_SLACK_UNITS = 2;
  * The least speakers each map must have (tuning value, one per map family): the authored ones plus the table of
  * `speaker-spots-table.ts`. How well they cover the floor is `tools/test/speaker-coverage.test.ts`.
  */
-const MIN_SPEAKERS: Readonly<Record<string, number>> = { forja: 70, 'forja-vulcao': 70, escritorio: 32, shopping: 88, 'shopping-natal': 88 };
+const MIN_SPEAKERS: Readonly<Record<string, number>> = { forja: 56, 'forja-vulcao': 56, escritorio: 32, shopping: 86, 'shopping-natal': 86 };
 
 /** Which way the cabinet faces: three's rotation about y turns +z to (sin yaw, cos yaw). */
 const facing = (yaw: number) => ({ x: Math.round(Math.sin(yaw)), z: Math.round(Math.cos(yaw)) });

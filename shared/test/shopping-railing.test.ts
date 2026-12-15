@@ -32,20 +32,24 @@ for (const map of shoppingMaps) {
       assert.ok(RAIL < body.y1, 'the rail covers the whole body');
     });
 
-    it('stops a bullet instead of letting it through', () => {
-      for (const box of rails) assert.equal(box.shootThrough, false);
+    it('lets a bullet through, while the lift shaft glass still stops one', () => {
+      for (const box of rails) assert.equal(box.shootThrough, true);
+      const shaft = map.boxes.filter((box) => box.mat === 'glass' && box.solid && !isRail(box) && map.lifts.some((lift) =>
+        box.max.x >= lift.minX - 8 && box.min.x <= lift.maxX + 8 && box.max.z >= lift.minZ - 8 && box.min.z <= lift.maxZ + 8));
+      assert.ok(shaft.length > 0);
+      for (const box of shaft) assert.equal(box.shootThrough, false);
     });
 
-    it('lets a shot fly over it and stops one that is aimed at the glass', () => {
+    it('lets a shot aimed at the glass through and finds the pane it crossed', () => {
       const rail = rails.find((box) => box.min.y === DECK && box.max.x - box.min.x > 200);
       assert.ok(rail, 'no wide rail on the food court deck');
       const x = (rail.min.x + rail.max.x) / 2;
       const z = GALLERY_Z;
       // Fired from the deck toward the atrium (+z), one rail's depth past the glass.
       const low = world.trace(x, DECK + RAIL - MARGIN_UNITS, z - STANDOFF_UNITS, 0, 0, 1, 2 * STANDOFF_UNITS);
-      assert.ok(low, 'the low shot went through the glass');
-      assert.equal(low.mat, 'glass');
-      assert.ok(low.t < 2 * STANDOFF_UNITS);
+      assert.equal(low, null, `the low shot hit a ${low?.mat}`);
+      const pane = world.tracePane(x, DECK + RAIL - MARGIN_UNITS, z - STANDOFF_UNITS, 0, 0, 1, 2 * STANDOFF_UNITS);
+      assert.equal(pane?.mat, 'glass');
       const high = world.trace(x, DECK + RAIL + MARGIN_UNITS, z - STANDOFF_UNITS, 0, 0, 1, 2 * STANDOFF_UNITS);
       assert.equal(high, null, `the high shot hit a ${high?.mat}`);
     });

@@ -5,24 +5,28 @@ import type { MapDef, MapProp } from './types.ts';
 export const VULCAO_NEON_BLOOD_RED = 0xd4111c;
 
 /**
- * The shipping containers are lime in the base map. The Vulcão's orange sun and fog multiply the lime into olive, so the
- * paint is tinted down in red and blue to land back on the same green (0xRRGGBB, multiplied into the texture).
+ * The colour every lime of the base map turns to on the client (`MapTheme.accent`): the rim of the walls, the banner frames,
+ * the shipping containers and the Eitri and logo marks. A little lighter than the neon, so it still reads under the orange light.
  */
-export const VULCAO_CONTAINER_TINT = 0x9aff98;
+export const VULCAO_ACCENT = '#e0141c';
+/** The halos of the map's lights, in the same red (the base map's are lime green). */
+export const VULCAO_LIGHT_RED = '#ff4a30';
 
 /**
  * Forja with a volcano in the middle of the anvil and lava that burns. The base map is built with its volcano and
  * every other box, prop and rule comes from it, so a later fix to Forja shows up here too. Only the look and the
- * radio change: the neon turns blood red, the containers keep their green and the speakers play the Vulcão station.
+ * radio change: everything lime turns red (the neon, the containers, the banners, the light halos) and the speakers play the
+ * Vulcão station.
  */
 export function buildForjaVulcao(): MapDef {
-  const base = buildForja({ volcano: true, neon: VULCAO_NEON_BLOOD_RED, containerTint: VULCAO_CONTAINER_TINT });
+  const base = buildForja({ volcano: true, neon: VULCAO_NEON_BLOOD_RED });
   return {
     ...base,
     id: 'forja-vulcao',
     name: 'Forja: Vulcão',
     subtitle: 'cratera no centro do pátio, cuidado com a lava',
     props: base.props.map(withVolcanoStation),
+    lights: base.lights.map((light) => ({ ...light, color: VULCAO_LIGHT_RED })),
     theme: {
       ...base.theme,
       skyTop: '#140a08',
@@ -34,6 +38,7 @@ export function buildForjaVulcao(): MapDef {
       sun: '#ff9a4a',
       hemiSky: '#ffb08a',
       hemiGround: '#4a2a1a',
+      accent: VULCAO_ACCENT,
       snow: {
         min: { x: base.bounds.minX, y: 0, z: base.bounds.minZ },
         max: { x: base.bounds.maxX, y: ASH_CEILING_UNITS, z: base.bounds.maxZ },

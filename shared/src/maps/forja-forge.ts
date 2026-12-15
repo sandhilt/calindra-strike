@@ -20,14 +20,37 @@ interface FurnaceSpec {
   z: number;
 }
 
-/** A brick furnace facing +z (toward the yard), a hood over it and a chimney, with its mouth glowing. */
+/** The fire in a furnace's mouth: two flames side by side on its sill, each this tall (units, tuning values). */
+const MOUTH_FLAME_UNITS = 17;
+const MOUTH_FLAME_OFFSET_UNITS = 7;
+const MOUTH_SILL_UNITS = 14;
+/** The glowing coal bed on the sill, the only lit part of the mouth: the opening above it is dark, so the flames show against it (units). */
+const MOUTH_BED_UNITS = 5;
+/** The bed floats this far above the opening's floor and stands this far in from its sides, so no face shares a plane with the dark opening's (units). */
+const MOUTH_BED_INSET_UNITS = 0.5;
+/** A hot furnace crackles like a wood fire, heard from its mouth. */
+const MOUTH_VOICE = 'wood';
+/** How wide the soot column is over a chimney and over the taller smokestack (units, tuning values). */
+const CHIMNEY_SMOKE_RADIUS_UNITS = 9;
+const STACK_SMOKE_RADIUS_UNITS = 13;
+
+/** A brick furnace facing +z (toward the yard), a hood over it and a chimney, with a coal bed glowing in its dark mouth and flames over it. */
 function furnace(b: MapBuilder, { x, z }: FurnaceSpec): void {
   const [w, d, h] = [72, 56, 64];
   b.block(x, z, w, d, h, 'brick', 0, { tint: FURNACE_RED });
   b.block(x, z, 60, 44, 28, 'charcoal', h);
   b.block(x, z, 24, 24, 68, 'charcoal', h + 28);
-  b.deco(x - 14, 14, z + d / 2, x + 14, 40, z + d / 2 + 3, HOT);
+  b.deco(x - 14, MOUTH_SILL_UNITS, z + d / 2, x + 14, 40, z + d / 2 + 3.2, 'charcoal', 0x120a06);
+  const bedY = MOUTH_SILL_UNITS + MOUTH_BED_INSET_UNITS;
+  b.deco(x - 14 + MOUTH_BED_INSET_UNITS, bedY, z + d / 2, x + 14 - MOUTH_BED_INSET_UNITS, bedY + MOUTH_BED_UNITS, z + d / 2 + 3.5, HOT);
   b.deco(x - 18, 10, z + d / 2, x + 18, 14, z + d / 2 + 3, 'charcoal');
+  // fire in the mouth, on the coal bed in front of the dark opening, and soot from the chimney (top at h + 28 + 68)
+  const mouthZ = z + d / 2 + 4;
+  for (const dx of [-MOUTH_FLAME_OFFSET_UNITS, MOUTH_FLAME_OFFSET_UNITS]) {
+    b.prop({ kind: 'flame', x: x + dx, y: bedY, z: mouthZ, size: MOUTH_FLAME_UNITS });
+  }
+  b.prop({ kind: 'cook', x, y: bedY + MOUTH_FLAME_UNITS / 2, z: mouthZ + 4, voice: MOUTH_VOICE });
+  b.prop({ kind: 'chimneySmoke', x, y: h + 28 + 68, z, radius: CHIMNEY_SMOKE_RADIUS_UNITS });
 }
 
 /** An anvil on a stump: low enough to jump onto, which is how it is used as a step. */
@@ -57,6 +80,7 @@ function smokestack(b: MapBuilder, x: number, z: number): void {
   b.block(x, z, 40, 40, 144, 'brick', 0, { tint: FURNACE_RED });
   b.deco(x - 22, 112, z - 22, x + 22, 120, z + 22, HOT);
   b.block(x, z, 48, 48, 12, 'charcoal', 144);
+  b.prop({ kind: 'chimneySmoke', x, y: 144 + 12, z, radius: STACK_SMOKE_RADIUS_UNITS });
 }
 
 /** A workbench with a vice and a bellows, for the inside of a warehouse. */

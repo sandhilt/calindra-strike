@@ -88,7 +88,7 @@ export const WEATHERS: Readonly<Record<WeatherId, WeatherDef>> = {
   clearing: { label: 'abrindo', rain: 0.2, snow: 0, wind: 0.3, fog: 0.1, gloom: 0.1, cloud: 0.5, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
   drizzle: { label: 'garoa', rain: 0.3, snow: 0, wind: 0.15, fog: 0.2, gloom: 0.3, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 2 },
   dryStorm: { label: 'trovoada seca', rain: 0, snow: 0, wind: 0.6, fog: 0, gloom: 0.6, cloud: 1, embers: 0, dust: 0.25, heat: 0, smog: 0, lightning: true, weight: 1 },
-  lightSnow: { label: 'neve fraca', rain: 0, snow: 0.35, wind: 0.1, fog: 0.1, gloom: 0.15, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
+  lightSnow: { label: 'neve fraca', rain: 0, snow: 0.35, wind: 0.3, fog: 0.1, gloom: 0.15, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
   blizzard: { label: 'nevasca', rain: 0, snow: 1, wind: 1, fog: 0.7, gloom: 0.5, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
   smog: { label: 'poluição', rain: 0, snow: 0, wind: 0.05, fog: 0.35, gloom: 0.15, cloud: 0.3, embers: 0, dust: 0, heat: 0, smog: 1, lightning: false, weight: 1 },
   sandstorm: { label: 'tempestade de areia', rain: 0, snow: 0, wind: 1, fog: 0.8, gloom: 0.35, cloud: 0.6, embers: 0, dust: 1, heat: 0, smog: 0, lightning: false, weight: 1 },

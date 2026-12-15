@@ -119,6 +119,8 @@ export type MapProp =
   | { kind: 'steam'; x: number; y: number; z: number }
   /** Ash and smoke rising from a volcano crater centred on (x, y, z), `radius` wide at the vent. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */
   | { kind: 'volcanoSmoke'; x: number; y: number; z: number; radius: number }
+  /** Soot rising from a chimney or smokestack whose mouth is centred on (x, y, z), `radius` wide: the same puffs as a crater, smaller, lower and lighter. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */
+  | { kind: 'chimneySmoke'; x: number; y: number; z: number; radius: number }
   /** Where a kitchen cooks: a point the sound of `voice` comes from, heard within a few hundred units. Sound only. */
   | { kind: 'cook'; x: number; y: number; z: number; voice: CookVoice }
   /** A digital ad screen centred on (x, y, z), `width` by `height` units, facing local -z, that slides through a loop of store ads. Look only: the body behind it is a Box. */
@@ -144,6 +146,8 @@ export interface SnowTheme {
   max: Vec3;
   /** Particle budget for the area around the camera. */
   flakes: number;
+  /** The flakes' colour: snow white unless the map says otherwise (the Vulcão's ash is grey). */
+  color?: string;
 }
 
 export interface MapTheme {

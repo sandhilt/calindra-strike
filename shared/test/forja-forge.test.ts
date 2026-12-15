@@ -82,6 +82,33 @@ describe('the forge furniture of Forja', () => {
     assert.deepEqual(faults, []);
   });
 
+  it('burns in every furnace mouth: two flames standing on the glowing coal bed, outside every solid, with a crackle by them', () => {
+    const flames = map.props.filter((prop) => prop.kind === 'flame');
+    const crackles = map.props.filter((prop) => prop.kind === 'cook');
+    assert.equal(flames.length, 8, 'two per quadrant');
+    assert.equal(crackles.length, 4, 'one per quadrant');
+    const panels = map.boxes.filter((box) => box.mat === 'lamp' && !box.solid && box.min.y === 14.5 && box.max.y === 19.5);
+    const solids = map.boxes.filter((box) => box.solid);
+    for (const flame of flames) {
+      assert.ok(panels.some((p) => flame.x >= p.min.x - 1 && flame.x <= p.max.x + 1 && flame.z >= p.min.z - 1 && flame.z <= p.max.z + 1 && flame.y >= p.min.y && flame.y <= p.max.y), `a flame at ${flame.x},${flame.z} does not stand on a coal bed`);
+      assert.equal(solids.find((s) => flame.x > s.min.x && flame.x < s.max.x && flame.z > s.min.z && flame.z < s.max.z && flame.y > s.min.y && flame.y < s.max.y), undefined, 'a flame buried in a solid');
+    }
+    for (const crackle of crackles) {
+      assert.ok(flames.some((f) => Math.hypot(f.x - crackle.x, f.z - crackle.z) < 12), 'a crackle with no fire beside it');
+    }
+  });
+
+  it('sends soot up from every chimney and smokestack, from the top of the solid it stands on', () => {
+    const smokes = map.props.filter((prop) => prop.kind === 'chimneySmoke');
+    assert.equal(smokes.length, 8, 'a chimney and a smokestack per quadrant');
+    const solids = map.boxes.filter((box) => box.solid);
+    for (const smoke of smokes) {
+      const under = solids.find((s) => Math.abs(s.max.y - smoke.y) < 1e-9 && smoke.x >= s.min.x && smoke.x <= s.max.x && smoke.z >= s.min.z && smoke.z <= s.max.z);
+      assert.ok(under, `soot at ${smoke.x},${smoke.z} has no chimney under it`);
+      assert.ok(smoke.radius * 2 < under.max.x - under.min.x, 'the column starts narrower than its chimney');
+    }
+  });
+
   it('is in Forja: Vulcão too, because the variant builds on the base map', () => {
     const variant = buildForjaVulcao();
     const keys = new Set(variant.boxes.map(key));

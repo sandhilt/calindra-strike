@@ -24,10 +24,13 @@ import {
   stepGeometry,
   TREAD_THICKNESS_UNITS,
   VOLCANO_PUFFS,
+  VOLCANO_SMOKE_LOOK,
+  CHIMNEY_SMOKE_LOOK,
   volcanoPuffPose,
   wispPose,
   type DropPose,
   type FlamePose,
+  type SmokeLook,
   type StepSlot,
   type VolcanoPuffPose,
   type WispPose,
@@ -554,6 +557,8 @@ function buildSteam(items: readonly PropOf<'steam'>[], ctx: PropContext): PropGr
 
 /** Point size of a volcano ash-and-smoke puff in world units: larger than vent vapour (tuning value). */
 const VOLCANO_SMOKE_SIZE_UNITS = 96;
+/** Point size of a chimney's soot puff: a column about as wide as a smokestack (tuning value). */
+const CHIMNEY_SMOKE_SIZE_UNITS = 56;
 const VOLCANO_SMOKE_TEX_PX = 32;
 
 /** Soft radial smoke puff texture with no DOM dependency, owned by one `VolcanoSmoke` instance and disposed with it. */
@@ -591,11 +596,13 @@ class VolcanoSmoke {
   private readonly posAttr: THREE.BufferAttribute;
   private readonly colAttr: THREE.BufferAttribute;
   private readonly puff: VolcanoPuffPose = { x: 0, y: 0, z: 0, alpha: 0 };
-  private readonly sources: readonly PropOf<'volcanoSmoke'>[];
+  private readonly sources: readonly (PropOf<'volcanoSmoke'> | PropOf<'chimneySmoke'>)[];
+  private readonly look: SmokeLook;
   private seconds = 0;
 
-  constructor(sources: readonly PropOf<'volcanoSmoke'>[]) {
+  constructor(sources: readonly (PropOf<'volcanoSmoke'> | PropOf<'chimneySmoke'>)[], size: number, look: SmokeLook) {
     this.sources = sources;
+    this.look = look;
     const count = sources.length * VOLCANO_PUFFS;
     this.positions = new Float32Array(count * 3);
     this.colors = new Float32Array(count * 4);
@@ -613,7 +620,7 @@ class VolcanoSmoke {
     geometry.setAttribute('position', this.posAttr);
     geometry.setAttribute('color', this.colAttr);
     this.material = new THREE.PointsMaterial({
-      size: VOLCANO_SMOKE_SIZE_UNITS,
+      size,
       map: volcanoSmokeTexture(),
       vertexColors: true,
       transparent: true,
@@ -634,7 +641,7 @@ class VolcanoSmoke {
     for (let n = 0; n < this.sources.length; n++) {
       const v = this.sources[n];
       for (let i = 0; i < VOLCANO_PUFFS; i++) {
-        volcanoPuffPose(this.puff, i, this.seconds, v.radius);
+        volcanoPuffPose(this.puff, i, this.seconds, v.radius, this.look);
         const k = n * VOLCANO_PUFFS + i;
         this.positions[k * 3] = v.x + this.puff.x;
         this.positions[k * 3 + 1] = v.y + this.puff.y;
@@ -654,13 +661,14 @@ class VolcanoSmoke {
   }
 }
 
-function buildVolcanoSmoke(items: readonly PropOf<'volcanoSmoke'>[], ctx: PropContext): PropGroup {
+/** A column of puffs over each source, built only where `QualityProfile.ventSmoke` is on (high and low). */
+function buildSmoke(items: readonly (PropOf<'volcanoSmoke'> | PropOf<'chimneySmoke'>)[], ctx: PropContext, size: number, look: SmokeLook): PropGroup {
   const root = still();
   if (items.length === 0) return root;
   let smoke: VolcanoSmoke | null = null;
   function setQuality(profile: QualityProfile): void {
     if (profile.ventSmoke && !smoke) {
-      smoke = new VolcanoSmoke(items);
+      smoke = new VolcanoSmoke(items, size, look);
       root.object.add(smoke.points);
     } else if (!profile.ventSmoke && smoke) {
       smoke.dispose();
@@ -1092,7 +1100,8 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   lift: buildLifts,
   flame: buildFlames,
   steam: buildSteam,
-  volcanoSmoke: buildVolcanoSmoke,
+  volcanoSmoke: (items, ctx) => buildSmoke(items, ctx, VOLCANO_SMOKE_SIZE_UNITS, VOLCANO_SMOKE_LOOK),
+  chimneySmoke: (items, ctx) => buildSmoke(items, ctx, CHIMNEY_SMOKE_SIZE_UNITS, CHIMNEY_SMOKE_LOOK),
   cook: still,
   speaker: buildSpeakers,
   securityCamera: buildSecurityCameras,

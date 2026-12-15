@@ -26,6 +26,18 @@ test('snow falls and drifts deterministically, wrapping below the volume back to
   assert.equal(wrapSnow(100, 4, 96), 4);
 });
 
+test('snow is white unless the map gives its flakes a colour, as the Vulcão does for its ash', () => {
+  const natal = getMaps().find(({ id }) => id === 'shopping-natal')?.theme.snow;
+  const ash = getMaps().find(({ id }) => id === 'forja-vulcao')?.theme.snow;
+  assert.ok(natal && ash);
+  const white = new SnowView(natal);
+  const grey = new SnowView(ash);
+  assert.equal(white.mesh.material.color.getHexString(), 'f5faff');
+  assert.equal(grey.mesh.material.color.getHexString(), ash.color?.replace('#', '').toLowerCase());
+  white.dispose();
+  grey.dispose();
+});
+
 test('the snow mesh keeps every flake inside the exposed atrium and clears away from it', () => {
   const theme = getMaps().find(({ id }) => id === 'shopping-natal')?.theme.snow;
   assert.ok(theme);

@@ -5,6 +5,7 @@ import { softSpriteTexture } from './soft-sprite.ts';
 
 const FIELD_UNITS = 1120;
 const FLAKE_SIZE_UNITS = 3;
+const SNOW_COLOR = '#f5faff';
 /** How far a flake leans sideways per second at full wind (tuning value, about 16 degrees at a storm's wind). */
 const SNOW_LEAN_UNITS_PER_SECOND = 40;
 export const WEATHER_FLAKE_SIZE_UNITS = 6;
@@ -38,7 +39,7 @@ export class SnowView {
     geometry.setAttribute('position', this.positions);
     geometry.setDrawRange(0, 0);
     const material = new THREE.PointsMaterial({
-      color: '#f5faff', size, map: softSpriteTexture(), transparent: true, opacity: 0.8, depthWrite: false,
+      color: volume.color ?? SNOW_COLOR, size, map: softSpriteTexture(), transparent: true, opacity: 0.8, depthWrite: false,
     });
     this.mesh = new THREE.Points(geometry, material);
     this.mesh.frustumCulled = false;

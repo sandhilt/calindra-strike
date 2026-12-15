@@ -18,6 +18,8 @@ const BARE_BACK_REACH_UNITS = DEPTH_UNITS / 2;
 const MOUNT_PROBE_UNITS = 0.5;
 /** Two speakers closer than this are one placed twice (units, tuning value). */
 const MIN_SPACING_UNITS = 24;
+/** Materials of pieces laid flat on a wall besides the brand signs: a cabinet over one hides it. */
+const FLUSH_MATS: ReadonlySet<string> = new Set(['mirror', 'screen', 'logo', 'eitri']);
 /** A speaker that rests on a surface may float this far over it (units, tuning value). */
 const REST_SLACK_UNITS = 2;
 /**
@@ -49,6 +51,23 @@ for (const map of getMaps()) {
         const apart = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
         assert.ok(apart >= MIN_SPACING_UNITS, `speakers (${a.x}, ${a.y}, ${a.z}) and (${b.x}, ${b.y}, ${b.z}) are ${apart} apart`);
       }));
+    });
+
+    it('never hangs over a sign, mirror, screen or banner laid on the wall', () => {
+      const flush = drawn.filter((b) => !b.solid && (b.mat.startsWith('brand:') || FLUSH_MATS.has(b.mat)));
+      for (const s of speakers) {
+        const f = facing(s.yaw);
+        for (const b of flush) {
+          // the piece lies on the speaker's wall: it stands out of the wall plane the cabinet hangs on, within a few units of it
+          const front = f.x > 0 ? b.max.x - s.x : f.x < 0 ? s.x - b.min.x : f.z > 0 ? b.max.z - s.z : s.z - b.min.z;
+          const rear = f.x > 0 ? b.min.x - s.x : f.x < 0 ? s.x - b.max.x : f.z > 0 ? b.min.z - s.z : s.z - b.max.z;
+          if (front < -DEPTH_UNITS || rear > 0) continue;
+          const along = f.x !== 0 ? [b.min.z, b.max.z, s.z] : [b.min.x, b.max.x, s.x];
+          const covers = along[1] > along[2] - WIDTH_UNITS / 2 && along[0] < along[2] + WIDTH_UNITS / 2
+            && b.max.y > s.y - HEIGHT_UNITS / 2 && b.min.y < s.y + HEIGHT_UNITS / 2;
+          assert.equal(covers, false, `speaker (${s.x}, ${s.y}, ${s.z}) hangs over a ${b.mat} panel`);
+        }
+      }
     });
 
     it('hangs on a wall or rests on something, and never sits inside a drawn box', () => {

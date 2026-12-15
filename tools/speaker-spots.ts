@@ -36,6 +36,13 @@ const BARE_STANDOFF_UNITS = 6;
 const GRID_UNITS = 64;
 /** Two cabinets whose wall-normal coordinate is this close hang on the same wall plane (units). */
 const SAME_WALL_UNITS = 12;
+/** A cabinet keeps this much air (units) around a sign, banner, screen or any other piece laid flat on the wall, so it never hangs over one. */
+const FLUSH_DECOR_MARGIN_UNITS = 12;
+/** A piece counts as laid on the wall when it starts within this far of the wall plane and stands out past it (units). */
+const FLUSH_DECOR_REACH_UNITS = 2;
+/** What reads as a sign on a wall: brand panels (`brand:*`), mirrors, screens and the logo and Eitri banners. Plain wall dressing is not, or no wall would be left. */
+const FLUSH_DECOR_MATS: ReadonlySet<string> = new Set(['mirror', 'screen', 'logo', 'eitri']);
+const isFlushDecor = (b: Box): boolean => b.visible && !b.solid && (b.mat.startsWith('brand:') || FLUSH_DECOR_MATS.has(b.mat));
 const EDGE_MARGIN_UNITS = 16;
 /** Every cabinet hangs at this height over its level's floor (units), so they read as one row and never as a scatter of heights. */
 const HEIGHT_OVER_FLOOR_UNITS = 96;
@@ -98,6 +105,21 @@ function levelsOf(nodes: readonly { y: number }[]): number[] {
 
 export interface Chosen { x: number; y: number; z: number; facing: SpeakerFacing; }
 
+/** Whether a cabinet centred at `t` along the wall and height `y` would hang over a piece laid flat on the wall plane. */
+function coversFlushDecor(decor: readonly Box[], face: { nx: number; nz: number }, plane: number, t: number, y: number): boolean {
+  const alongX = face.nz !== 0;
+  const halfAlong = WIDTH_UNITS / 2 + FLUSH_DECOR_MARGIN_UNITS;
+  const halfUp = HEIGHT_UNITS / 2 + FLUSH_DECOR_MARGIN_UNITS;
+  return decor.some((b) => {
+    const front = face.nx > 0 ? b.max.x - plane : face.nx < 0 ? plane - b.min.x : face.nz > 0 ? b.max.z - plane : plane - b.min.z;
+    const rear = face.nx > 0 ? b.min.x - plane : face.nx < 0 ? plane - b.max.x : face.nz > 0 ? b.min.z - plane : plane - b.max.z;
+    if (front <= 0.2 || rear >= FLUSH_DECOR_REACH_UNITS) return false;
+    const lo = alongX ? b.min.x : b.min.z;
+    const hi = alongX ? b.max.x : b.max.z;
+    return hi > t - halfAlong && lo < t + halfAlong && b.max.y > y - halfUp && b.min.y < y + halfUp;
+  });
+}
+
 export function chooseSpots(map: MapDef, nav: NavGrid, reach: number, max: number): { chosen: Chosen[]; silent: number } {
   const nodes = walkableNodes(nav, map);
   const levels = levelsOf(nodes);
@@ -113,6 +135,9 @@ export function chooseSpots(map: MapDef, nav: NavGrid, reach: number, max: numbe
   });
   const standoff = bare ? BARE_STANDOFF_UNITS : STANDOFF_UNITS;
   const drawn = new BoxGrid(map.boxes.filter((b) => b.visible));
+  // Signs, banners and screens are thin boxes laid on a wall face. They do not collide with the cabinet (its back plate
+  // sits in the wall), but a cabinet in front of one covers it, so their area on the wall is off limits.
+  const flushDecor = map.boxes.filter(isFlushDecor);
   const solid = new BoxGrid(map.boxes.filter((b) => b.solid));
   const nodeCells = new Map<string, number[]>();
   nodes.forEach((n, i) => {
@@ -166,6 +191,7 @@ export function chooseSpots(map: MapDef, nav: NavGrid, reach: number, max: numbe
             const fz = face.nz !== 0 ? FRONT_CLEAR_UNITS / 2 : WIDTH_UNITS / 2;
             if (solid.hits({ x: frontX - fx, y: y - HEIGHT_UNITS / 2, z: frontZ - fz }, { x: frontX + fx, y: y + HEIGHT_UNITS / 2, z: frontZ + fz }, 0.5)) continue;
             if (authoredOnWall(x, z, face.facing)) continue;
+            if (coversFlushDecor(flushDecor, face, plane, alongX ? x : z, y)) continue;
             if (placed.some((s) => Math.hypot(s.x - x, s.y - y, s.z - z) < MIN_SPACING_UNITS)) continue;
             // walkable floor of this level in front of it
             const wx = x + face.nx * FRONT_WALK_UNITS;

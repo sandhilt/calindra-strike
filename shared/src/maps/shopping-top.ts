@@ -315,6 +315,7 @@ function pharmacyShop(b: MapBuilder, brand: ShopBrand): void {
   pharmacySideWalls(b, cx);
   pharmacyFloor(b, cx);
   b.interior(cx, DECK3, -Z + 142);
+  b.delivery(cx, DECK3, -Z + 142, STORE_BRANDS[brand].name);
   b.landmark(`${STORE_BRANDS[brand].name} (Mirante)`, cx, -Z + 152);
 }
 

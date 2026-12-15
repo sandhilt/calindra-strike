@@ -66,6 +66,7 @@ export function flagPoint(flag: CtfFlag, base: BombPoint): BombPoint {
 }
 
 export interface CtfView {
+  delivery: BombPoint;
   flags: readonly [CtfFlag, CtfFlag];
   bases: readonly [BombPoint, BombPoint];
   self: BotPlayer;
@@ -102,7 +103,7 @@ export function ctfGoal(view: CtfView): Goal {
   if (role === 'carrier') {
     // A capture needs the own flag at home, so wait close to it, moving, until it is back.
     return own.kind === 'home'
-      ? { role: 'capture', point: ownBase }
+      ? { role: 'capture', point: view.delivery }
       : { role: 'wait', point: nextTo(ownBase, WAIT_RING_UNITS), roam: true };
   }
   if (own.kind === 'carried') {

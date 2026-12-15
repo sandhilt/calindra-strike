@@ -39,11 +39,11 @@ export interface FlagAlert {
   detail: string;
 }
 
-export function flagAlerts(flags: readonly FlagView[], viewer: FlagViewer | null, now: number, name: (id: number) => string | undefined): FlagAlert[] {
+export function flagAlerts(flags: readonly FlagView[], viewer: FlagViewer | null, now: number, name: (id: number) => string | undefined, delivery?: string): FlagAlert[] {
   if (!viewer) return [];
   const alerts: FlagAlert[] = [];
   const carrying = flags.some(flag => flag.team !== viewer.team && flag.state === 'carried' && flag.carrier === viewer.id);
-  if (viewer.alive && carrying) alerts.push({ kind: 'carrying', title: 'Você está com a mochila', detail: 'leve-a até a sua base' });
+  if (viewer.alive && carrying) alerts.push({ kind: 'carrying', title: 'Você está com a mochila', detail: delivery ? `entregue em ${delivery}` : 'leve-a ao ponto de entrega' });
   const own = flags.find(flag => flag.team === viewer.team);
   if (own?.state === 'carried') {
     const thief = name(own.carrier);

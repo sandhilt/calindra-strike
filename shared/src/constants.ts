@@ -2,7 +2,7 @@
  * World units follow the GoldSrc convention (1 unit ~ 1 inch) so movement
  * numbers read like a CS 1.6 server config.
  */
-export const PROTOCOL_VERSION = 54;
+export const PROTOCOL_VERSION = 55;
 
 export const TICK_RATE = 60;
 export const TICK_DT = 1 / TICK_RATE;
@@ -175,7 +175,7 @@ export const SPRAY_RANGE = 128; // world units
 export const SPRAY_SIZE = 32; // world units, decal square side
 export const SPRAY_RAINBOW_CHANCE = 0.1; // probability a placed spray comes out rainbow (tuning value)
 export const CTF_PICKUP_RADIUS_UNITS = 48;
-export const CTF_CAPTURE_RADIUS_UNITS = 64;
+export const CTF_DELIVERY_RADIUS_UNITS = 72;
 export const CTF_RETURN_TICKS = 30 * TICK_RATE;
 /** A backpack carrier moves slightly slower, sprint and walk included (tuning value, share of the normal speed). */
 export const CTF_CARRY_SPEED_MULT = 0.92;

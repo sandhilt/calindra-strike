@@ -29,16 +29,18 @@ function setup() {
   return { self, enemy, env };
 }
 
-it('carrier closes distance to home while an enemy remains visible and still fires', () => {
+it('carrier closes distance to the delivery spot while an enemy remains visible and still fires', () => {
   const { self, enemy, env } = setup();
   const base = env.ctfBases![0];
+  const delivery = { ...base, z: base.z + 48 };
+  env.delivery = delivery;
   self.state.z += 300;
   self.state.yaw = -Math.PI / 2;
   enemy.state.z = self.state.z;
   enemy.state.x = self.state.x + 100;
   env.flags = [{ kind: 'home' }, { kind: 'carried', carrier: self.id }];
   const brain = new BotBrain(1);
-  const before = Math.hypot(self.state.x - base.x, self.state.z - base.z);
+  const before = Math.hypot(self.state.x - delivery.x, self.state.z - delivery.z);
   let attacks = 0;
   for (let tick = 0; tick < 60; tick++) {
     env.tick = tick;
@@ -48,7 +50,7 @@ it('carrier closes distance to home while an enemy remains visible and still fir
     if (cmd.buttons & BTN.ATTACK) attacks++;
     applyCmd(env.world, self.state, cmd, 1, NO_JAMS);
   }
-  const after = Math.hypot(self.state.x - base.x, self.state.z - base.z);
+  const after = Math.hypot(self.state.x - delivery.x, self.state.z - delivery.z);
   assert.ok(after < before - 100, `distance ${before} -> ${after}`);
   assert.ok(attacks > 0);
 });

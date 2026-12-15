@@ -20,8 +20,9 @@ export const defuseBrain: Brain = {
 export const ctfBrain: Brain = {
   decide({ snap, terrain, self, players, leg, enemy, closeEnemy }) {
     const flags = readFlags(snap.fl);
-    if (!flags || (self.team !== 0 && self.team !== 1)) return null;
-    return ctfGoal({ flags, bases: terrain.bases, self, players, leg, time: snap.time, enemy, closeEnemy });
+    const delivery = snap.dl === undefined ? undefined : terrain.world.map.deliveries[snap.dl];
+    if (!flags || !delivery || (self.team !== 0 && self.team !== 1)) return null;
+    return ctfGoal({ flags, delivery, bases: terrain.bases, self, players, leg, time: snap.time, enemy, closeEnemy });
   },
 };
 

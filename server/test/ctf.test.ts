@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlayerState, packState, unpackState, CollisionWorld, CTF_RETURN_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, TICK_RATE, WEAPON, ctfBases, getMaps, type ServerMsg, type GameMode } from '@calindra-strike/shared';
+import { createPlayerState, packState, unpackState, CollisionWorld, CTF_DELIVERY_RADIUS_UNITS, CTF_RETURN_TICKS, SNAPSHOT_EVERY_TICKS, TICK_MS, TICK_RATE, WEAPON, ctfBases, getMaps, type ServerMsg, type GameMode } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -27,13 +27,25 @@ function snapshot(game: Game, messages: ServerMsg[]) {
   assert.ok(snap?.t === 'snap');
   return snap;
 }
+function placeAtDelivery(game: Game, player: ServerPlayer, index: number | undefined) {
+  assert.notEqual(index, undefined);
+  const spot = index === undefined ? undefined : game.map.deliveries[index];
+  assert.ok(spot);
+  const { x, y, z } = spot;
+  Object.assign(player.state, { x, y, z, dropping: false, protect: 0 });
+}
+
 it('captures, publishes global events and capture scores, and ends at the limit', () => {
   const { game, players, messages } = setup();
   const p = players[0];
   place(game, p, 1 - p.team);
   game.update();
-  assert.deepEqual(snapshot(game, messages).fl[1 - p.team].slice(0, 2), [1, p.id]);
+  const before = snapshot(game, messages);
+  assert.deepEqual(before.fl[1 - p.team].slice(0, 2), [1, p.id]);
   place(game, p, p.team);
+  game.update();
+  assert.equal(game.teamScores[p.team], 0);
+  placeAtDelivery(game, p, before.dl);
   game.update();
   assert.equal(game.teamScores[p.team], 1);
   assert.equal(p.kills, 0);
@@ -45,6 +57,19 @@ it('captures, publishes global events and capture scores, and ends at the limit'
   assert.equal(match.match.winner, p.team);
   assert.ok(messages.some((m) => m.t === 'ev' && m.e.some((e) => e.k === 'flag' && e.what === 'capture')));
   assert.ok(snapshot(game, messages).fl.every((row) => row[0] === 0));
+});
+
+it('publishes a different shared delivery destination after a capture during the match', () => {
+  const { game, players: [p], messages } = setup(2, 'ctf', 0);
+  place(game, p, 1 - p.team);
+  const before = snapshot(game, messages);
+  placeAtDelivery(game, p, before.dl);
+  const after = snapshot(game, messages);
+  assert.equal(game.teamScores[p.team], 1);
+  assert.ok(after.dl !== undefined && game.map.deliveries[after.dl]);
+  assert.notEqual(after.dl, before.dl);
+  const draws = messages.flatMap(m => m.t === 'ev' ? m.e.filter(e => e.k === 'delivery').map(e => e.index) : []);
+  assert.deepEqual([...new Set(draws)], [before.dl, after.dl]);
 });
 it('starts and ends two Express events only in Eu Entrego and publishes the active deadline to late spectators', () => {
   for (const mode of ['ctf', 'tdm'] as const) {
@@ -83,7 +108,7 @@ it('uses two capture points toward the early win limit during Express', () => {
   const p = players[0];
   place(game, p, 1 - p.team);
   game.update();
-  place(game, p, p.team);
+  placeAtDelivery(game, p, snapshot(game, messages).dl);
   game.update();
   assert.equal(game.teamScores[p.team], 2);
   game.update();
@@ -127,7 +152,8 @@ it('drops on leaving and on a permitted team switch', () => {
 it('publishes home positions and empty flags outside CTF', () => {
   for (const mode of ['ctf', 'tdm', 'ffa'] as const) {
     const { game, messages } = setup(2, mode);
-    const fl = snapshot(game, messages).fl;
+    const { fl, dl } = snapshot(game, messages);
+    assert.equal(dl !== undefined, mode === 'ctf');
     assert.deepEqual(fl, mode === 'ctf' ? backpackBases(game).map((b) => [0, -1, b.x, b.y, b.z, 0]) : []);
     if (mode === 'ctf') assert.deepEqual(game.publicStatus().teams, [0, 0]);
   }
@@ -147,7 +173,7 @@ it('timer-only CTF ends with the capture winner or a draw', () => {
     const p = players[0];
     if (capture) {
       place(game, p, 1 - p.team); game.update();
-      place(game, p, p.team); game.update();
+      placeAtDelivery(game, p, snapshot(game, messages).dl); game.update();
       game.update();
       assert.equal(game.phase, 'live');
     }
@@ -158,7 +184,7 @@ it('timer-only CTF ends with the capture winner or a draw', () => {
     assert.equal(match.match.winner, capture ? p.team : -1);
   }
 });
-for (const map of getMaps()) it('bots can reach both flag bases on ' + map.id, () => {
+for (const map of getMaps()) it('bots can reach both flag bases and every delivery spot on ' + map.id, () => {
   const world = new CollisionWorld(map);
   const nav = new NavGrid(world, map);
   const bases = ctfBases(map, (x, z) => world.groundBelow(x, map.dropHeight, z, 16));
@@ -172,10 +198,17 @@ for (const map of getMaps()) it('bots can reach both flag bases on ' + map.id, (
   }
   assert.ok(nav.findPath(north, south));
   assert.ok(nav.findPath(south, north));
+  const fromNorth = new Set(nav.reachableFrom(north).map(node => node.id));
+  const fromSouth = new Set(nav.reachableFrom(south).map(node => node.id));
+  for (const spot of map.deliveries) {
+    const node = nav.nearest(spot.x, spot.y, spot.z);
+    assert.ok(node && node.y === spot.y && Math.hypot(node.x - spot.x, node.z - spot.z) <= CTF_DELIVERY_RADIUS_UNITS, spot.name);
+    assert.ok(fromNorth.has(node.id) && fromSouth.has(node.id), spot.name);
+  }
 });
 
 it('the backpack carrier is weighed down until the backpack leaves them', () => {
-  const { game, players } = setup(2, 'ctf', 3);
+  const { game, players, messages } = setup(2, 'ctf', 3);
   const p = players[0];
   place(game, p, 1 - p.team);
   game.update();
@@ -185,7 +218,7 @@ it('the backpack carrier is weighed down until the backpack leaves them', () => 
   const unpacked = createPlayerState();
   unpackState(packState(p.state), unpacked);
   assert.equal(unpacked.carrying, true, 'the owner snapshot carries it for prediction');
-  place(game, p, p.team);
+  placeAtDelivery(game, p, snapshot(game, messages).dl);
   game.update();
   assert.equal(p.state.carrying, false, 'the capture takes it off');
 });

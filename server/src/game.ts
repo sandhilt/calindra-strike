@@ -10,7 +10,7 @@ import {
   dropCarrapeta, frenzyAtTicks, halveVitals, holdExpired, setHalvedAmmo, stepCarrapeta, stepFrenzy,
   type CarrapetaState, type CarrapetaSnapshot, type FrenzyState,
   capturePoints, carriesBackpack, expressAtTicks, stepExpress, EXPRESS_PER_MATCH, type ExpressState,
-  dropCarried, stepFlags, ctfBases, type FlagState, type FlagBase, PLAYER_RADIUS, isTeamMode, MODE_RULES, respawnTicksOf,
+  dropCarried, pickDelivery, stepFlags, ctfBases, type FlagState, type FlagBase, PLAYER_RADIUS, isTeamMode, MODE_RULES, respawnTicksOf,
   BLACK_FRIDAY_WINDOW_TICKS, BOMB_PLANT_TIMEOUT_SECONDS, BOMB_SITE_LABELS, BTN, DEBUG_SCENARIO_COUNT, allBombSites, bombPlaces, bombStandBox, defuseBases, standExit, hullHeight, blackFridayDue, blackFridayMarked, dropBomb, otherVariant, startBlackFriday, stepBomb, type BombState, type BombPlaces, type BombPoint, type BombRound,
   MAX_SPECTATORS, RADIO_COOLDOWN_MS, SPECTATOR_PICK_MS, type SpectatorEntry, type SpectatorInfo,
   SUPPLY_COOLDOWN_TICKS, inSupplyReach, needsSupply, resupply, supplyKindAt,
@@ -370,6 +370,7 @@ export class Game {
   private roundEntry: { startedAt: number; roster: ReadonlySet<string> } = { startedAt: 0, roster: new Set() };
   private lead: LeadState = { announced: null, at: -Infinity };
   readonly teamScores = [0, 0];
+  private deliveryIndex?: number;
   private flags: FlagState[] = [{ kind: 'home' }, { kind: 'home' }];
   private readonly bombBasesByMap = new Map<string, ReturnType<typeof defuseBases>>();
   private readonly flagBasesByMap = new Map<string, FlagBase[]>();
@@ -505,6 +506,7 @@ export class Game {
   }
 
   private resetObjectives(): void {
+    this.deliveryIndex = undefined;
     this.flags = [{ kind: 'home' }, { kind: 'home' }];
     this.express = { kind: 'off' };
     this.expressQueue = [];
@@ -793,6 +795,15 @@ export class Game {
     ];
   }
 
+  private drawDelivery(): void {
+    this.deliveryIndex = pickDelivery(this.map.deliveries.length, this.deliveryIndex, this.random());
+    this.emit({ k: 'delivery', index: this.deliveryIndex });
+  }
+
+  private currentDelivery() {
+    return this.deliveryIndex === undefined ? undefined : this.map.deliveries[this.deliveryIndex];
+  }
+
   private updateFlags(): void {
     if (this.mode !== 'ctf' || this.phase !== 'live') return;
     const next = stepExpress(this.express, this.tick, this.expressQueue[0]);
@@ -807,13 +818,16 @@ export class Game {
       id: p.id, team: p.team, alive: p.alive,
       x: p.state.x, y: p.state.y, z: p.state.z, dropping: p.state.dropping,
     }));
-    const result = stepFlags(this.flags, this.ctfBases(), actors, this.tick);
+    const delivery = this.currentDelivery();
+    if (!delivery) return;
+    const result = stepFlags(this.flags, this.ctfBases(), delivery, actors, this.tick);
     this.flags = result.flags;
     for (const event of result.events) {
       this.emit(event);
       if (event.what === 'capture') this.rewardObjective(event.by);
     }
     for (const team of result.captured) {
+      this.drawDelivery();
       this.teamScores[team] += capturePoints(this.express);
       this.scoreDirty = true;
       this.payRound(team);
@@ -1255,6 +1269,7 @@ export class Game {
       airdrops: this.airdrops,
       carrapeta: this.carrapeta,
       flags: this.flags,
+      delivery: this.currentDelivery(),
       ctfBases: this.ctfBases(),
       bomb: this.bomb,
       bombPlaces: this.mode === 'defuse' ? this.bombPlaces() : undefined,
@@ -1559,6 +1574,7 @@ export class Game {
     }
     if (this.mode === 'ctf') {
       this.expressQueue = expressAtTicks(this.tick, Math.floor(this.opts.matchMs / TICK_MS), Array.from({ length: EXPRESS_PER_MATCH }, () => this.random()));
+      this.drawDelivery();
     }
     if (this.mode === 'carrapeta') {
       this.frenzyQueue = frenzyAtTicks(this.tick, Math.floor(this.opts.matchMs / TICK_MS), Array.from({ length: BATATA_PER_MATCH }, () => this.random()));
@@ -2414,7 +2430,8 @@ export class Game {
     const elimination = el ? `,"el":${JSON.stringify(el)}` : '';
     const objective = ca ? `,"ca":${JSON.stringify(ca)}` : '';
     const express = this.mode === 'ctf' ? `,"ex":${this.express.kind === 'on' ? this.msAt(this.express.untilTick) : 0}` : '';
-    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}}`;
+    const delivery = this.mode === 'ctf' && this.deliveryIndex !== undefined ? `,"dl":${this.deliveryIndex}` : '';
+    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${delivery}}`;
     const time = this.now();
     for (const p of this.recipients()) {
       const me = 'alive' in p && p.alive && this.phase !== 'podium' ? JSON.stringify(packState(p.state)) : 'null';

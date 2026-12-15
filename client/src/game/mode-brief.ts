@@ -29,7 +29,7 @@ export const MODE_BRIEFS: Record<GameMode, ModeBrief> = {
   ctf: {
     icon: 'backpack',
     title: 'Eu Entrego',
-    text: 'Roube a mochila do outro time e entregue na sua base, com a sua mochila em casa. Quem carrega anda mais devagar. Cada entrega vale pontos, o dobro na Entrega Expressa.',
+    text: 'Roube a mochila rival e leve-a ao ponto indicado enquanto a sua estiver na base. O destino muda a cada entrega. Quem carrega anda mais devagar e a Entrega Expressa vale o dobro.',
   },
   defuse: {
     icon: 'bug',

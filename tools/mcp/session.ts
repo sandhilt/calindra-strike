@@ -372,6 +372,7 @@ export class GameSession {
         v.sprays = [];
         v.bomb = [];
         v.lunch = [];
+        v.deliveryIndex = undefined;
         if ([v.match.mode, m.match.mode].some(hasPlayerPoints)) v.scores = [];
         v.carrapeta = undefined;
         v.colleagues = [];
@@ -437,6 +438,10 @@ export class GameSession {
         else if (e.k === 'lead') v.events.push(e);
         else if (e.k === 'carrapeta' || e.k === 'blast') v.events.push({ ...e, byName: this.names.get(e.by) });
         else if (e.k === 'frenzy') v.events.push(e);
+        else if (e.k === 'delivery') {
+          v.deliveryIndex = e.index;
+          v.events.push(e);
+        }
         else if (e.k === 'express') {
           v.expressUntil = e.on ? e.until : 0;
           v.events.push(e);

@@ -26,7 +26,7 @@ export interface LunchTarget {
 const GO_CAPTION = 'ALMOÇO AQUI';
 const BLOCK_CAPTION = 'IMPEÇA O ALMOÇO';
 
-function labelTexture(name: string, caption: string): THREE.CanvasTexture {
+export function objectiveLabelTexture(name: string, caption: string, captionColor: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = LABEL_W_PX;
   c.height = LABEL_H_PX;
@@ -37,7 +37,7 @@ function labelTexture(name: string, caption: string): THREE.CanvasTexture {
   g.font = 'bold 30px Arial, sans-serif';
   g.lineWidth = 6;
   g.strokeStyle = 'rgba(0,0,0,0.85)';
-  g.fillStyle = caption === BLOCK_CAPTION ? '#bfe9ff' : '#ffe9a8';
+  g.fillStyle = captionColor;
   g.strokeText(caption, LABEL_W_PX / 2, 30);
   g.fillText(caption, LABEL_W_PX / 2, 30);
   let size = 64;
@@ -95,7 +95,7 @@ export class LunchTargetView {
       this.name = key;
       const material = this.label.material;
       material.map?.dispose();
-      material.map = labelTexture(target.name, defend ? BLOCK_CAPTION : GO_CAPTION);
+      material.map = objectiveLabelTexture(target.name, defend ? BLOCK_CAPTION : GO_CAPTION, defend ? '#bfe9ff' : '#ffe9a8');
       material.needsUpdate = true;
     }
     const color = defend ? BLOCK_BLUE : target.rush ? RUSH_RED : GOLD;

@@ -863,6 +863,25 @@ test('CTF view reports flags, capture totals and named flag events', async () =>
   session.close();
 });
 
+test('CTF snapshots and delivery events report the current destination and its floor', async () => {
+  const { session, socket } = setup();
+  const joining = session.join(args);
+  socket.emit('open', {});
+  const match = { ...welcome.match, phase: 'live', map: 2, mode: 'ctf', teams: [0, 0] };
+  socket.message({ ...welcome, match });
+  await joining;
+  const map = getMap(match.map);
+  const first = map.deliveries.findIndex(spot => spot.y === 384);
+  const second = map.deliveries.findIndex(spot => spot.y === 0);
+  socket.message({ t: 'snap', time: 300, ack: 0, me: null, ps: [], ad: [], fl: [], dl: first });
+  assert.partialDeepStrictEqual(session.getState(), { ctf: { delivery: { ...map.deliveries[first], floor: 'Mirante' } } });
+  socket.message({ t: 'ev', e: [{ k: 'delivery', index: second }] });
+  assert.partialDeepStrictEqual(session.getState(), { ctf: { delivery: { ...map.deliveries[second], floor: 'térreo' } } });
+  socket.message({ t: 'match', match: { ...match, mode: 'tdm' } });
+  assert.partialDeepStrictEqual(session.getState(), { ctf: null });
+  session.close();
+});
+
 test('CTF flags name the floor they rest on, so a backpack on the Mirante reads as the Mirante', async () => {
   const { session, socket } = setup();
   const joining = session.join(args);

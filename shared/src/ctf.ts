@@ -1,5 +1,5 @@
 import {
-  CTF_CAPTURE_RADIUS_UNITS, CTF_CARRY_SPEED_MULT, CTF_PICKUP_RADIUS_UNITS, CTF_RETURN_TICKS,
+  CTF_DELIVERY_RADIUS_UNITS, CTF_CARRY_SPEED_MULT, CTF_PICKUP_RADIUS_UNITS, CTF_RETURN_TICKS,
   EXPRESS_CAPTURE_POINTS, EXPRESS_DURATION_SECONDS, EXPRESS_WINDOW_END, EXPRESS_WINDOW_START, TICK_RATE,
 } from './constants.ts';
 import { slicedEventTicks } from './event-schedule.ts';
@@ -40,7 +40,15 @@ export function dropCarried(flags: readonly FlagState[], carrierId: number, at: 
   return { flags: next, events };
 }
 
-export function stepFlags(flags: readonly FlagState[], bases: readonly FlagBase[], actors: readonly FlagActor[], tick: number): { flags: FlagState[]; events: FlagEvent[]; captured: number[] } {
+/** Draws uniformly from the spots other than the previous one when there is a choice. */
+export function pickDelivery(count: number, previous: number | undefined, roll: number): number {
+  if (count <= 1) return 0;
+  if (previous === undefined || previous < 0 || previous >= count) return Math.floor(roll * count);
+  const index = Math.floor(roll * (count - 1));
+  return index >= previous ? index + 1 : index;
+}
+
+export function stepFlags(flags: readonly FlagState[], bases: readonly FlagBase[], delivery: FlagBase, actors: readonly FlagActor[], tick: number): { flags: FlagState[]; events: FlagEvent[]; captured: number[] } {
   const next = [...flags];
   const events: FlagEvent[] = [];
   const captured: number[] = [];
@@ -72,7 +80,7 @@ export function stepFlags(flags: readonly FlagState[], bases: readonly FlagBase[
     if (flag.kind !== 'carried') continue;
     const actor = actors.find((a) => a.id === flag.carrier);
     if (!actor || !actor.alive || actor.dropping || (actor.team !== 0 && actor.team !== 1) || actor.team === team) continue;
-    if (next[actor.team]?.kind !== 'home' || !touches(actor, bases[actor.team], CTF_CAPTURE_RADIUS_UNITS)) continue;
+    if (next[actor.team]?.kind !== 'home' || !touches(actor, delivery, CTF_DELIVERY_RADIUS_UNITS)) continue;
     next[team] = { kind: 'home' };
     captured.push(actor.team);
     events.push({ k: 'flag', what: 'capture', team, by: actor.id });

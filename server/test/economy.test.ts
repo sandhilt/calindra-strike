@@ -61,13 +61,16 @@ it('pays a kill by its weapon, takes money for a teamkill and pays nothing in wa
 });
 
 it('pays a flag capture to the carrier and the round to both sides', () => {
-  const { game, players } = setup(2);
+  const { game, players, messages } = setup(2);
   const p = players[0];
   const foe = players.find((q) => q.team !== p.team);
   assert.ok(foe);
   place(game, p, 1 - p.team);
   game.update();
-  place(game, p, p.team);
+  const { dl } = snapshot(game, messages);
+  const spot = dl === undefined ? undefined : game.map.deliveries[dl];
+  assert.ok(spot);
+  Object.assign(p.state, { x: spot.x, y: spot.y, z: spot.z });
   game.update();
   assert.equal(game.teamScores[p.team], 1);
   assert.equal(p.wallet, 800 + 300 + 3250);

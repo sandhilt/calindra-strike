@@ -2,7 +2,7 @@ import type { Lift, LiftDoor } from '../lift.ts';
 import type { SupplyPoint } from '../supply.ts';
 import { vec3 } from '../math.ts';
 import { STORE_BRANDS, type FoodBrand } from './brands.ts';
-import type { Box, EscalatorTravel, MapFeature, MapLight, MapProp, Mat } from './types.ts';
+import type { Box, DeliverySpot, EscalatorTravel, MapFeature, MapLight, MapProp, Mat } from './types.ts';
 
 /** Top of the invisible columns that keep gliders inside a map, above the drop height (units). */
 const CLIP_TOP = 3200;
@@ -35,6 +35,7 @@ export class MapBuilder {
   readonly lights: MapLight[] = [];
   readonly props: MapProp[] = [];
   readonly points: { x: number; z: number }[] = [];
+  readonly deliveries: DeliverySpot[] = [];
   readonly restaurants: { x: number; y: number; z: number; name: string; brand: FoodBrand }[] = [];
   readonly lifts: Lift[] = [];
   readonly supplies: SupplyPoint[] = [];
@@ -198,6 +199,11 @@ export class MapBuilder {
   light(x: number, y: number, z: number, color = '#b6ff4a'): void {
     const [ax, az] = this.rotXZ(x, z);
     this.lights.push({ x: ax, y, z: az, color });
+  }
+
+  delivery(x: number, y: number, z: number, name: string): void {
+    const [ax, az] = this.rotXZ(x, z);
+    this.deliveries.push({ x: ax, y, z: az, name });
   }
 
   /** A food court counter; the brand gives the name the HUD shows and the logo of the round banner. */

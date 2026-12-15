@@ -6,6 +6,8 @@ import type { Mat } from './types.ts';
  * smokestack and a workbench, all in one quadrant's frame (it is replayed four times by `b.rotated`). Every piece is
  * cover no taller than a crate stack, or a short chimney, and stays out of the doorways, the plant discs and the
  * stairs, so the routes the bots and the plant sites rely on are the base map's (`shared/test/forja-forge.test.ts`).
+ * The furnace and the anvil stand against the warehouse's south wall, so the yard lane in front of it stays open, and
+ * the rest stands in the quiet east and north corners, off the corridor along the warehouse's east wall.
  */
 
 /** A hot opening glows warm white, the `lamp` look, so it never reads as the perimeter's `glow` neon. */
@@ -92,11 +94,11 @@ function workbench(b: MapBuilder, x: number, z: number): void {
 
 /** The forge's furniture of one quadrant, in that quadrant's frame (replayed four times by `b.rotated`). */
 export function forgeYard(b: MapBuilder): void {
-  b.landmark('Fornalha', 740, -640);
-  furnace(b, { x: 770, z: -690 });
-  anvil(b, 800, -620);
-  coalBin(b, 1090, -700);
-  ingotPile(b, 1250, -690);
-  smokestack(b, 520, -1240);
+  b.landmark('Fornalha', 752, -690);
+  furnace(b, { x: 752, z: -732 });
+  anvil(b, 818, -748);
+  coalBin(b, 1400, -900);
+  ingotPile(b, 1470, -1100);
+  smokestack(b, 1330, -1380);
   workbench(b, 1000, -1170);
 }

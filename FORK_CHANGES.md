@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-15
+- Shopping Valhalla balcony glass (food court deck and Mirante railings) is 48 units tall instead of 64 (`RAIL`, still above the 45 unit jump) and no longer lets bullets through, so shots land on the glass or fly over it. The drawn escalator glass sinks 32 units at the top (was 16) to stay level with the lower rail. `PROTOCOL_VERSION` is 48.
 - The scenario explorer's **história** row says where it takes effect: the debug defusion laptop and the laptop carried on the stand-in's back (**carregando: laptop**), not only debug defusion. The row was always drawn; only its hint was wrong. Text only.
 
 ### 2026-12-11

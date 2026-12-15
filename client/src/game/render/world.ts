@@ -54,7 +54,7 @@ function faceUV(n: [number, number, number], p: number[], scale: number, b: Box,
 }
 
 /** The materials whose texture holds lime paint, so `MapTheme.accent` repaints it. */
-const ACCENT_TEXTURES: ReadonlySet<Mat> = new Set(['container', 'crate']);
+const ACCENT_TEXTURES: ReadonlySet<Mat> = new Set(['container', 'crate', 'charcoal']);
 
 /** What a box is drawn as: its map material, or the bright galvanised sheet of an air duct. */
 type Look = Mat | 'duct';

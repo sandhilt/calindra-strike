@@ -1,11 +1,15 @@
 import { AIRDROP_HALF, type WeaponId, weaponDef } from '@calindra-strike/shared';
 import * as THREE from 'three';
+import { withAccent } from './accent.ts';
 import { drawEitri } from './textures.ts';
 
-let crateTex: THREE.CanvasTexture | null = null;
+/** One crate texture per map accent (`LIME` for a map with none), so a recoloured one never reaches another map. */
+const crateTextures = new Map<string, THREE.CanvasTexture>();
+const LIME = 'lime';
 
-function crateTexture(): THREE.CanvasTexture {
-  if (crateTex) return crateTex;
+function crateTexture(accent: string | undefined): THREE.CanvasTexture {
+  const cached = crateTextures.get(accent ?? LIME);
+  if (cached) return cached;
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d') as CanvasRenderingContext2D;
@@ -24,9 +28,19 @@ function crateTexture(): THREE.CanvasTexture {
     g.fill();
   }
   drawEitri(g, 128, 128, 170);
-  crateTex = new THREE.CanvasTexture(c);
-  crateTex.colorSpace = THREE.SRGBColorSpace;
-  return crateTex;
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  crateTextures.set(accent ?? LIME, withAccent(texture, accent));
+  return texture;
+}
+
+function sharedCrateTexture(map: THREE.Texture | null): boolean {
+  return map !== null && [...crateTextures.values()].includes(map as THREE.CanvasTexture);
+}
+
+/** The beam's colour as the shader writes it (no colour space conversion): the map's accent, or the lime of the base maps. */
+function beamColor(accent: string | undefined): THREE.Color {
+  return accent === undefined ? new THREE.Color().setRGB(0.65, 0.98, 0, THREE.LinearSRGBColorSpace) : new THREE.Color().setStyle(accent, THREE.LinearSRGBColorSpace);
 }
 
 /** Legendary supply crate: parachutes down with a tall lime beam marking where it lands. */
@@ -45,11 +59,12 @@ export class AirdropView {
     readonly z: number,
     y: number,
     weapon: WeaponId,
+    accent?: string,
   ) {
     this.weapon = weapon;
     this.y = y;
     const s = AIRDROP_HALF * 2;
-    const tex = crateTexture();
+    const tex = crateTexture(accent);
     this.crate = new THREE.Mesh(
       new THREE.BoxGeometry(s, s, s),
       new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: '#ffffff', emissiveIntensity: 0.35, roughness: 0.6, metalness: 0.2 }),
@@ -61,7 +76,7 @@ export class AirdropView {
     this.chute = new THREE.Group();
     const canopy = new THREE.Mesh(
       new THREE.SphereGeometry(60, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2.6),
-      new THREE.MeshStandardMaterial({ color: '#a5fa00', emissive: '#3c5c00', side: THREE.DoubleSide, roughness: 0.8 }),
+      new THREE.MeshStandardMaterial({ color: accent ?? '#a5fa00', emissive: new THREE.Color(accent ?? '#a5fa00').multiplyScalar(0.25), side: THREE.DoubleSide, roughness: 0.8 }),
     );
     canopy.scale.set(1, 0.5, 1);
     canopy.position.y = 150;
@@ -87,11 +102,11 @@ export class AirdropView {
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
-        uniforms: { time: { value: 0 }, near: { value: 1 } },
+        uniforms: { time: { value: 0 }, near: { value: 1 }, tint: { value: beamColor(accent) } },
         vertexShader: 'varying float vY; void main(){ vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
         fragmentShader:
           // fades in above the crate (so the crate stays readable up close) and out toward the sky
-          'uniform float time; uniform float near; varying float vY; void main(){ float a = (1.0 - vY / 2400.0); a = a * a * (0.55 + 0.15 * sin(time * 4.0 - vY * 0.01)); a *= smoothstep(30.0, 220.0, vY); gl_FragColor = vec4(0.65, 0.98, 0.0, a * 0.7 * near); }',
+          'uniform float time; uniform float near; uniform vec3 tint; varying float vY; void main(){ float a = (1.0 - vY / 2400.0); a = a * a * (0.55 + 0.15 * sin(time * 4.0 - vY * 0.01)); a *= smoothstep(30.0, 220.0, vY); gl_FragColor = vec4(tint, a * 0.7 * near); }',
       }),
     );
     this.beam.frustumCulled = false;
@@ -132,7 +147,7 @@ export class AirdropView {
       const m = o as THREE.Mesh;
       m.geometry?.dispose();
       const mat = m.material as THREE.Material | undefined;
-      if (mat && (mat as THREE.MeshStandardMaterial).map !== crateTex) mat.dispose();
+      if (mat && !sharedCrateTexture((mat as THREE.MeshStandardMaterial).map)) mat.dispose();
     });
   }
 }

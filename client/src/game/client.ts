@@ -1197,7 +1197,7 @@ export class ClientGame {
       present.add(id);
       let a = this.airdrops.get(id);
       if (!a) {
-        a = new AirdropView(id, x, z, y, w as WeaponId);
+        a = new AirdropView(id, x, z, y, w as WeaponId, this.map.theme.accent);
         a.groundY = Math.max(0, this.collision.groundBelow(x, this.map.dropHeight + 300, z, 22));
         this.scene.add(a.group);
         this.airdrops.set(id, a);

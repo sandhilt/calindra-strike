@@ -166,6 +166,50 @@ function pickWeather(roll: number, pool: readonly WeatherId[], weights: Partial<
 
 /** Seed offset of the rolls that order the period, apart from the rolls that fill it. */
 const ORDER_SEED = 1000;
+/** Seed offsets of the rolls that decide whether a slot follows the weather's flow, and which follower it takes. */
+const FLOW_SEED = 2000;
+const FLOW_PICK_SEED = 3000;
+/**
+ * Chance that a slot takes a climate that naturally follows the one before (`WEATHER_FLOW`), when one is still left to
+ * place (tuning value). The rest of the slots stay a free draw, so the weather builds up in runs, embers heating into
+ * cloud, cloud into drizzle, rain and a downpour, without becoming a fixed cycle.
+ */
+const WEATHER_FLOW_CHANCE = 0.7;
+/**
+ * What a climate tends to turn into: heat builds cloud, cloud thickens into drizzle, rain, a downpour and a storm, a storm
+ * breaks into a clearing sky, cold cloud turns to snow and a blizzard. Climates not listed only follow the free draw.
+ */
+const WEATHER_FLOW: Readonly<Partial<Record<WeatherId, readonly WeatherId[]>>> = {
+  embers: ['extraSunny', 'smog', 'dryStorm'],
+  extraSunny: ['clouds', 'mist', 'embers'],
+  smog: ['clouds', 'overcast'],
+  clear: ['extraSunny', 'clouds', 'embers'],
+  clouds: ['overcast', 'clearing', 'drizzle'],
+  mist: ['fog', 'clouds'],
+  fog: ['drizzle', 'clearing'],
+  overcast: ['drizzle', 'rain', 'lightSnow'],
+  drizzle: ['rain'],
+  rain: ['downpour', 'storm'],
+  downpour: ['storm', 'tropical'],
+  storm: ['squall', 'clearing'],
+  tropical: ['hurricane', 'squall'],
+  hurricane: ['clearing'],
+  squall: ['clearing', 'gale'],
+  dryStorm: ['gale', 'clearing'],
+  gale: ['sandstorm', 'squall', 'clearing'],
+  sandstorm: ['clearing'],
+  clearing: ['clear', 'clouds'],
+  lightSnow: ['snow', 'sleet'],
+  snow: ['blizzard', 'thundersnow'],
+  sleet: ['thundersnow', 'rain'],
+  blizzard: ['clearing'],
+  thundersnow: ['clearing'],
+};
+
+/** Whether `next` naturally follows `before` in `WEATHER_FLOW`. */
+export function followsWeatherFlow(before: WeatherId, next: WeatherId): boolean {
+  return WEATHER_FLOW[before]?.includes(next) ?? false;
+}
 
 /**
  * One period of a pool's climates. Every climate of the pool appears at least once, the other slots are drawn by
@@ -185,7 +229,11 @@ function buildSchedule(pool: readonly WeatherId[], weights: Partial<Record<Weath
     const open = pool.filter((id) => (left.get(id) ?? 0) > 0 && id !== ids[slot - 1] && (slot < WEATHER_PERIOD_SLOTS - 1 || id !== ids[0]));
     // A climate holding half the slots left must go now, or it would end up back to back.
     const crowded = open.find((id) => (left.get(id) ?? 0) * 2 > remaining);
-    const id = crowded ?? open[Math.floor(cycleRoll(slot + ORDER_SEED) * open.length)];
+    const flow = open.filter((candidate) => followsWeatherFlow(ids[slot - 1], candidate));
+    const followed = flow.length > 0 && cycleRoll(slot + FLOW_SEED) < WEATHER_FLOW_CHANCE
+      ? flow[Math.floor(cycleRoll(slot + FLOW_PICK_SEED) * flow.length)]
+      : undefined;
+    const id = crowded ?? followed ?? open[Math.floor(cycleRoll(slot + ORDER_SEED) * open.length)];
     ids.push(id);
     left.set(id, (left.get(id) ?? 0) - 1);
   }

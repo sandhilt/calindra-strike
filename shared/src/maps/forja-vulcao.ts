@@ -5,12 +5,18 @@ import type { MapDef, MapProp } from './types.ts';
 export const VULCAO_NEON_BLOOD_RED = 0xd4111c;
 
 /**
+ * The shipping containers are lime in the base map. The Vulcão's orange sun and fog multiply the lime into olive, so the
+ * paint is tinted down in red and blue to land back on the same green (0xRRGGBB, multiplied into the texture).
+ */
+export const VULCAO_CONTAINER_TINT = 0x9aff98;
+
+/**
  * Forja with a volcano in the middle of the anvil and lava that burns. The base map is built with its volcano and
  * every other box, prop and rule comes from it, so a later fix to Forja shows up here too. Only the look and the
- * radio change: the neon turns blood red and the speakers play the Vulcão station.
+ * radio change: the neon turns blood red, the containers keep their green and the speakers play the Vulcão station.
  */
 export function buildForjaVulcao(): MapDef {
-  const base = buildForja({ volcano: true, neon: VULCAO_NEON_BLOOD_RED });
+  const base = buildForja({ volcano: true, neon: VULCAO_NEON_BLOOD_RED, containerTint: VULCAO_CONTAINER_TINT });
   return {
     ...base,
     id: 'forja-vulcao',

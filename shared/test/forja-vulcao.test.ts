@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { FORJA_NEON_LIME, buildForja } from '../src/maps/forja.ts';
-import { VULCAO_NEON_BLOOD_RED, buildForjaVulcao } from '../src/maps/forja-vulcao.ts';
+import { VULCAO_CONTAINER_TINT, VULCAO_NEON_BLOOD_RED, buildForjaVulcao } from '../src/maps/forja-vulcao.ts';
 import { getMaps, lavaAt, overLava } from '../src/index.ts';
 import type { Box, MapDef } from '../src/maps/types.ts';
 
@@ -18,11 +18,11 @@ function missingFrom(from: readonly Box[], to: readonly Box[]): Box[] {
 }
 
 describe('Forja: Vulcão inherits the base map', () => {
-  it('is the base map with the anvil core replaced by the volcano', () => {
-    assert.deepEqual(missingFrom(base.boxes, variant.boxes).filter(notNeon).map((box) => box.mat), ['lime']);
+  it('is the base map with the anvil core replaced by the volcano and the containers retinted', () => {
+    assert.deepEqual(missingFrom(base.boxes, variant.boxes).filter(notNeon).map((box) => box.mat), ['lime', 'container', 'container', 'container', 'container']);
     const added = missingFrom(variant.boxes, base.boxes).filter(notNeon);
     assert.ok(added.length > 0);
-    assert.ok(added.every((box) => box.mat === 'lava' || box.mat === 'charcoal' || box.mat === 'brick'));
+    assert.ok(added.every((box) => box.mat === 'lava' || box.mat === 'charcoal' || box.mat === 'brick' || box.mat === 'container'));
   });
 
   it('keeps every other box, feature and landing point of the base', () => {
@@ -55,6 +55,14 @@ describe('Forja: Vulcão inherits the base map', () => {
     assert.ok(red.washes.every((p) => p.kind === 'neonWash' && p.color === VULCAO_NEON_BLOOD_RED));
     assert.deepEqual(red.stripes.map(({ tint: _, ...box }) => box), lime.stripes.map(({ tint: _, ...box }) => box));
     assert.deepEqual(red.washes.map((p) => ({ ...p, color: 0 })), lime.washes.map((p) => ({ ...p, color: 0 })));
+  });
+
+  it('keeps the shipping containers green under the warm light, by tinting them and nothing else about them', () => {
+    const containers = (map: MapDef) => map.boxes.filter((box) => box.mat === 'container');
+    assert.equal(containers(variant).length, 4);
+    assert.ok(containers(base).every((box) => box.tint === undefined));
+    assert.ok(containers(variant).every((box) => box.tint === VULCAO_CONTAINER_TINT));
+    assert.deepEqual(containers(variant).map(({ tint: _, ...box }) => box), containers(base).map(({ tint: _, ...box }) => box));
   });
 
   it('keeps the base map free of lava and volcano smoke', () => {

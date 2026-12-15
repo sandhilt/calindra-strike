@@ -377,12 +377,13 @@ export function packState(s: PlayerState): number[] {
     s.reserve[s.secondary],
     s.jam[s.secondary],
     s.gold ? 1 : 0,
+    s.shieldUp ? 1 : 0,
   ];
 }
 
 const PACKED_HEAD_LEN = 28;
-/** Head, then mag/reserve/jam for each carried gun in slot order, then the gold bit. */
-export const PACKED_STATE_LEN = PACKED_HEAD_LEN + 2 * 3 + 1;
+/** Head, then mag/reserve/jam for each carried gun in slot order, then the gold and shield pose bits. */
+export const PACKED_STATE_LEN = PACKED_HEAD_LEN + 2 * 3 + 2;
 
 export function unpackState(a: number[], s: PlayerState): void {
   s.x = a[0];
@@ -410,7 +411,8 @@ export function unpackState(a: number[], s: PlayerState): void {
   s.weapon = a[9] as WeaponId;
   s.lastWeapon = a[10] as WeaponId;
   s.primary = a[11] as WeaponId;
-  s.gold = a[PACKED_STATE_LEN - 1] === 1;
+  s.gold = a[PACKED_STATE_LEN - 2] === 1;
+  s.shieldUp = a[PACKED_STATE_LEN - 1] === 1;
   s.tick = a[12];
   s.nextFire = a[13];
   s.reload = a[14];
@@ -457,6 +459,8 @@ export const RF_GOLD = 2048;
 export const RF_JAM = 4096;
 /** The player carries the tactical shield in the primary slot, whatever gun is in hand (holdsShield). Additive: an older client ignores it. */
 export const RF_SHIELD = 8192;
+/** The carrier has raised the shield across their face. */
+export const RF_SHIELD_UP = 16384;
 
 export function stanceFromFlags(flags: number): Stance {
   if (flags & RF_PRONE) return STANCE.PRONE;

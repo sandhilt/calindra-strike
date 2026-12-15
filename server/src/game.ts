@@ -47,6 +47,7 @@ import {
   RF_GOLD,
   RF_JAM,
   RF_SHIELD,
+  RF_SHIELD_UP,
   RF_ZOOM,
   LEAN_ROW_PRECISION,
   STANCE,
@@ -2402,7 +2403,8 @@ export class Game {
         (s.aiming ? RF_AIM : 0) |
         (s.gold && s.weapon === s.primary ? RF_GOLD : 0) |
         (s.jam[s.weapon] > 0 ? RF_JAM : 0) |
-        (holdsShield(s) ? RF_SHIELD : 0);
+        (holdsShield(s) ? RF_SHIELD : 0) |
+        (shieldRaised(s) ? RF_SHIELD_UP : 0);
       this.combat?.snapshotSent(p.id, (flags & RF_PROTECT) !== 0, this.inCab(s));
       ps.push([p.id, round(s.x, 10), round(s.y, 10), round(s.z, 10), round(s.yaw, 1000), round(s.pitch, 1000), flags, s.weapon, round(s.lean, LEAN_ROW_PRECISION)]);
     }

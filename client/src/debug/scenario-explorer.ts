@@ -618,6 +618,7 @@ export function createScenarioExplorer(
       jammed: p.jam[p.weapon] > 0,
       jamRap: sinceRap(p.tick, p.jamRapAt),
       aim: aimT,
+      shieldUp: p.shieldUp,
       lean: p.lean,
       hidden: false,
     });

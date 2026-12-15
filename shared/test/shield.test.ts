@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BTN, CollisionWorld, bagFromPlayer, DEG, MapBuilder, NO_JAMS, SHIELD_RULES, WEAPON, ZONE_BODY, ZONE_HEAD, ZONE_LEGS, applyCmd, cloneState, createPlayerState, getMaps, holdsShield, maxSpeedFor, shieldBlocks, shieldCoverage, shieldRaised, shieldSpeedMult, spawnState, weaponDef, type Cmd, type PlayerState, type WeaponId } from '../src/index.ts';
+import { BTN, CollisionWorld, bagFromPlayer, DEG, MapBuilder, NO_JAMS, SHIELD_RULES, WEAPON, ZONE_BODY, ZONE_HEAD, ZONE_LEGS, applyCmd, cloneState, createPlayerState, getMaps, holdsShield, maxSpeedFor, shieldBlocks, shieldCoverage, shieldRaised, shieldSpeedMult, spawnState, giveWeapon, packState, unpackState, weaponDef, type Cmd, type PlayerState, type WeaponId } from '../src/index.ts';
 
 const floor = new MapBuilder();
 floor.add(-4000, -32, -4000, 4000, 0, 4000, 'ground');
@@ -64,7 +64,7 @@ test('head and body are stopped, legs are not', () => {
 });
 
 test('a holder counts only while the shield is the primary and the holder lives', () => {
-  const holding = { primary: WEAPON.SHIELD, health: 100, weapon: WEAPON.SHIELD, aiming: false };
+  const holding = { primary: WEAPON.SHIELD, health: 100, shieldUp: false };
   assert.equal(holdsShield(holding), true);
   assert.equal(holdsShield({ primary: WEAPON.RIFLE, health: 100 }), false);
   assert.equal(holdsShield({ primary: WEAPON.SHIELD, health: 0 }), false);
@@ -102,7 +102,7 @@ test('the same commands give the same state on a clone, as client prediction nee
   assert.deepEqual(b, a);
 });
 
-test('holding aim raises the equipped shield and changes coverage and move speed', () => {
+test('a fresh right click toggles the equipped shield and holding it preserves the pose', () => {
   const s = holder(WEAPON.SHIELD);
   const command = (buttons: number) =>
     applyCmd(world, s, { seq: s.tick + 1, buttons, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 5, NO_JAMS);
@@ -116,12 +116,12 @@ test('holding aim raises the equipped shield and changes coverage and move speed
   assert.equal(frontal(0, 84.9, ZONE_BODY, true), true);
   assert.equal(frontal(0, 85.1, ZONE_BODY, true), false);
   assert.equal(frontal(0, 0, ZONE_LEGS, true), true);
+  command(BTN.ATTACK2);
+  assert.equal(shieldRaised(s), true);
   command(0);
+  assert.equal(shieldRaised(s), true);
+  command(BTN.ATTACK2);
   assert.equal(shieldRaised(s), false);
-  const pistol = holder();
-  pistol.aiming = true;
-  assert.equal(shieldRaised(pistol), false);
-  assert.equal(shieldSpeedMult(pistol), 0.85);
 });
 
 test('the shield row cannot fire, however often ATTACK is pulled', () => {
@@ -141,4 +141,46 @@ test('the shield row cannot fire, however often ATTACK is pulled', () => {
 test('a fallen shield carrier leaves the shield in a loot bag, like any primary', () => {
   const bag = bagFromPlayer(7, holder(), { x: 1, y: 2, z: 3 }, 0);
   assert.equal(bag?.w, WEAPON.SHIELD);
+});
+
+test('a carried shield takes over pistol ADS and prevents firing only while raised', () => {
+  const s = holder();
+  const step = (buttons: number) =>
+    applyCmd(world, s, { seq: s.tick + 1, buttons, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 5, NO_JAMS);
+  const mag = s.mag[s.weapon];
+  assert.equal(step(BTN.ATTACK2 | BTN.ATTACK), null);
+  assert.equal(shieldRaised(s), true);
+  assert.equal(s.aiming, false);
+  assert.equal(s.mag[s.weapon], mag);
+  const unpacked = createPlayerState();
+  unpackState(packState(s), unpacked);
+  assert.equal(shieldRaised(unpacked), true);
+  assert.equal(unpacked.attack2Held, true);
+  step(0);
+  step(BTN.ATTACK2);
+  assert.equal(step(BTN.ATTACK)?.weapon, WEAPON.PISTOL);
+  assert.equal(s.mag[s.weapon], mag - 1);
+});
+
+test('reloading, equipping a two-handed gun, losing the shield and respawning lower it', () => {
+  const s = holder();
+  s.shieldUp = true;
+  s.mag[s.weapon]--;
+  applyCmd(world, s, { seq: 1, buttons: BTN.RELOAD, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 5, NO_JAMS);
+  assert.ok(s.reload > 0);
+  assert.equal(s.shieldUp, false);
+
+  s.shieldUp = true;
+  s.secondary = WEAPON.CORVOS;
+  applyCmd(world, s, { seq: 2, buttons: 0, yaw: 0, pitch: 0, weapon: 2, interp: 0 }, 5, NO_JAMS);
+  assert.equal(s.weapon, WEAPON.CORVOS);
+  assert.equal(s.shieldUp, false);
+
+  s.shieldUp = true;
+  giveWeapon(s, WEAPON.RIFLE);
+  assert.equal(s.shieldUp, false);
+
+  s.shieldUp = true;
+  spawnState(s, 0, 0, 0, 0, WEAPON.SHIELD);
+  assert.equal(s.shieldUp, false);
 });

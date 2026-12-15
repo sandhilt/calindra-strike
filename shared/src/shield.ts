@@ -1,5 +1,5 @@
 import { ZONE_LEGS } from './hit-zone.ts';
-import { WEAPON, weaponDef, type ShieldDef } from './weapons.ts';
+import { WEAPON, weaponDef, type ShieldDef, type WeaponId } from './weapons.ts';
 
 function shieldRules(): ShieldDef {
   const rules = weaponDef(WEAPON.SHIELD).shield;
@@ -17,11 +17,15 @@ export function holdsShield(s: { primary: number; health: number }): boolean {
   return s.primary === WEAPON.SHIELD && s.health > 0;
 }
 
-type ShieldState = Parameters<typeof holdsShield>[0] & { weapon: number; aiming: boolean };
+type ShieldState = Parameters<typeof holdsShield>[0] & { shieldUp: boolean };
 type ShieldCoverage = Pick<ShieldDef, 'arcHalfRad' | 'blocksLegs'>;
 
+export function canRaiseShieldWith(weapon: WeaponId): boolean {
+  return weapon === WEAPON.SHIELD || (weapon !== WEAPON.CORVOS && weaponDef(weapon).category === 'pistol');
+}
+
 export function shieldRaised(s: ShieldState): boolean {
-  return holdsShield(s) && s.weapon === WEAPON.SHIELD && s.aiming;
+  return holdsShield(s) && s.shieldUp;
 }
 
 const RAISED_COVERAGE: ShieldCoverage = {

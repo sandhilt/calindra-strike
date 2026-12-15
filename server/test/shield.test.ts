@@ -1,4 +1,4 @@
-import { DEG, RF_SHIELD, SNAPSHOT_EVERY_TICKS, WEAPON, giveWeapon, type GameEvent, type GameMode, type ServerMsg, type WeaponId } from '@calindra-strike/shared';
+import { DEG, RF_SHIELD, RF_SHIELD_UP, SNAPSHOT_EVERY_TICKS, WEAPON, giveWeapon, type GameEvent, type GameMode, type ServerMsg, type WeaponId } from '@calindra-strike/shared';
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, type GameOptions, type ServerPlayer, type ZpcOptions } from '../src/game.ts';
@@ -84,11 +84,12 @@ for (const { label, height, angle } of [
       const x = Math.sin(angle * DEG);
       const z = -Math.cos(angle * DEG);
       place(game, shooter, 100 * x, 100 * z, 0);
-      holder.state.aiming = raised;
+      holder.state.weapon = WEAPON.PISTOL;
+      holder.state.shieldUp = raised;
       game.tick = 1;
       game['recordHistory']();
       const interp = game.now();
-      holder.state.aiming = !raised;
+      holder.state.shieldUp = !raised;
       game.tick = 4;
       game['recordHistory']();
 
@@ -114,7 +115,7 @@ it('blocks only the pellets that reach the frontal holder in a blast', () => {
 it('does not stop an explosion', () => {
   const { game, players: [shooter, holder] } = setup();
   const { origin, toHolder } = frontalPair(game, shooter, holder);
-  holder.state.aiming = true;
+  holder.state.shieldUp = true;
   const events = fire(game, shooter, WEAPON.MGL, origin as [number, number, number], toHolder);
   assert.ok(holder.state.health < 100, 'the blast reached the holder');
   assert.equal(events.some((e) => e.k === 'blast'), true);
@@ -162,7 +163,7 @@ it('sells the shield in an economy match, in the primary slot, with no golden of
   assert.equal(p.state.weapon, WEAPON.SHIELD);
 });
 
-it('marks the carrier on the wire whatever gun is in hand, so everyone sees the shield stay up', () => {
+it('marks the carrier on the wire whatever gun is in hand, so everyone sees the shield pose', () => {
   const messages: ServerMsg[] = [];
   const game = new Game({ maxPlayers: 16, matchMs: 120_000, podiumMs: 5000, warmupMinPlayers: 2, modes: 'ffa', random: () => 0.4 });
   const carrier = game.join('A', 0, WEAPON.RIFLE, () => {}) as ServerPlayer;
@@ -179,5 +180,8 @@ it('marks the carrier on the wire whatever gun is in hand, so everyone sees the 
   giveWeapon(carrier.state, WEAPON.SHIELD);
   assert.equal(flags() & RF_SHIELD, RF_SHIELD, 'the shield in hand');
   carrier.state.weapon = carrier.state.secondary;
-  assert.equal(flags() & RF_SHIELD, RF_SHIELD, 'the pistol in hand, the shield still up');
+  assert.equal(flags() & RF_SHIELD, RF_SHIELD, 'the pistol in hand, the shield still carried');
+  assert.equal(flags() & RF_SHIELD_UP, 0);
+  carrier.state.shieldUp = true;
+  assert.equal(flags() & RF_SHIELD_UP, RF_SHIELD_UP);
 });

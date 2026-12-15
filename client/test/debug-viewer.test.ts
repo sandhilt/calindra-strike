@@ -190,7 +190,7 @@ test('the spectator and carry tags open the scenario explorer', () => {
   assert.equal(opensScenario(viewerRequest('?viewer&carry=laptop')), true);
   assert.equal(opensScenario(viewerRequest('?viewer&spectate=free')), false, 'free is the explorer flight, not a tag');
   assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&weapon=awp&shield=1')), {});
-  assert.equal(viewerRequest('?viewer&weapon=faisca&shield=1')?.shield, true);
+  assert.partialDeepStrictEqual(viewerRequest('?viewer&weapon=faisca&shield=1&aim=1'), { shield: true, aim: true });
   assert.partialDeepStrictEqual(viewerRequest('?viewer&weapon=escudo&aim=1'), { weapon: WEAPON.SHIELD, aim: true });
 });
 
@@ -203,7 +203,7 @@ test('a weapon plays only the animations its table row allows', () => {
   for (const def of WEAPONS) {
     const list = availableAnimations(def);
     assert.equal(list.includes('draw'), def.deployTicks > 0, def.tag);
-    assert.equal(list.includes('aim'), def.ads !== undefined, def.tag);
+    assert.equal(list.includes('aim'), def.ads !== undefined || def.shield !== undefined, def.tag);
     assert.equal(list.includes('reload'), def.reloadTiming !== null, def.tag);
     assert.equal(list.includes('heavy'), def.heavy !== undefined, def.tag);
   }

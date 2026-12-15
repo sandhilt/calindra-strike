@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { LONG_GUN } from './weapon-render-spec.ts';
 import { runPoseHeld, smoothBlend, stepBlend } from './movement-pose.ts';
 import { raisedShieldPose } from './shield-pose.ts';
-import { aimOffset, bobKeep } from './ads-view.ts';
+import { ADS_BLEND_SECONDS, aimOffset, bobKeep } from './ads-view.ts';
 import { DrumView, type DrumRounds } from './drum-view.ts';
 import { RESTING_RELOAD_POSE, SHELL_PICKUP_OFFSET, type ReloadPose, boltCyclePose, reloadPose } from './reload-anim.ts';
 import { buildSingleWeapon, buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, showAmmoPips, type WeaponModel, type WeaponPart, type WeaponSkin } from './weapons3d.ts';
@@ -117,6 +117,7 @@ export interface ViewPose {
   deployFrac: number; // 0..1 while deploying, -1 otherwise
   /** Linear 0..1 blend of the aim down sights (see `stepBlend`); the gun's own easing is applied here. 0 for a weapon with no aim. */
   aim: number;
+  shieldUp?: boolean;
   hidden: boolean;
   /** -1 (left) to 1 (right): the gun is pushed out to that side, past where the eye goes. */
   lean?: number;
@@ -165,6 +166,7 @@ export class ViewModel {
   private flashT = 0;
   private bobPhase = 0;
   private sprintT = 0;
+  private shieldT = 0;
   private slideT = 0;
   private proneT = 0;
   private fireRecovery = 0;
@@ -543,7 +545,7 @@ export class ViewModel {
     const ads = this.weaponId === -1 ? undefined : weaponDef(this.weaponId).ads;
     const p = this.placementNow;
     const offset = this.model?.spec.dual?.leftOffset;
-    if (ads && ads.kind !== 'shield' && this.weaponId !== -1) {
+    if (ads && this.weaponId !== -1) {
       const [x, y, z] = aimOffset(this.weaponId, p, ads.kind, this.side, this.model?.rig.sightTop);
       const centre = offset && new THREE.Vector3(...offset).multiplyScalar(p.scale / 2).applyEuler(new THREE.Euler(...p.rotation));
       this.aimShift = centre ? [x - this.side * centre.x, y - centre.y, z] : [x, y, z];
@@ -638,7 +640,10 @@ export class ViewModel {
     this.holder.visible = !p.hidden;
     this.fireRecovery = Math.max(0, this.fireRecovery - dt);
     const aim = this.aimedWeapon() ? smoothBlend(p.aim) : 0;
-    const shieldAim = this.weaponId === WEAPON.SHIELD ? aim : 0;
+    const shieldInHand = this.weaponId === WEAPON.SHIELD;
+    const shield = shieldInHand ? this.model?.group : this.sidearmId === WEAPON.SHIELD ? this.sidearmGroup : null;
+    this.shieldT = shield ? stepBlend(this.shieldT, p.shieldUp === true, dt, ADS_BLEND_SECONDS) : 0;
+    const shieldAim = smoothBlend(this.shieldT);
     const sprinting = runPoseHeld({ sprinting: p.sprinting, firing: p.firing, fireRecovery: this.fireRecovery, aim, reloading: p.reloadElapsed >= 0 });
     this.sprintT = p.hidden ? 0 : stepBlend(this.sprintT, sprinting, dt);
     this.slideT = stepBlend(this.slideT, p.sliding, dt);
@@ -705,14 +710,16 @@ export class ViewModel {
       g.rotation.copy(this.baseRot);
       g.rotation.y += reload.tilt * (exchange?.yaw ?? 0);
       g.position.copy(this.basePos);
-      if (shieldAim > 0) {
-        const raised = raisedShieldPose(this.placementNow);
-        g.position.set(
-          THREE.MathUtils.lerp(g.position.x, raised.position[0], shieldAim),
-          THREE.MathUtils.lerp(g.position.y, raised.position[1], shieldAim),
-          THREE.MathUtils.lerp(g.position.z, raised.position[2], shieldAim),
+      if (shield) {
+        const rest = shieldInHand ? this.placementNow : placementFor(WEAPON.SHIELD);
+        const raised = raisedShieldPose(rest);
+        shield.position.set(
+          THREE.MathUtils.lerp(rest.position[0], raised.position[0], shieldAim),
+          THREE.MathUtils.lerp(rest.position[1], raised.position[1], shieldAim),
+          THREE.MathUtils.lerp(rest.position[2], raised.position[2], shieldAim),
         );
-        g.rotation.set(g.rotation.x * (1 - shieldAim), g.rotation.y * (1 - shieldAim), g.rotation.z * (1 - shieldAim));
+        shield.rotation.set(rest.rotation[0] * (1 - shieldAim), rest.rotation[1] * (1 - shieldAim), rest.rotation[2] * (1 - shieldAim));
+        if (!shieldInHand) g.position.y -= SHIELD_SIDEARM_DROP_UNITS * shieldAim;
         this.kickGroup.position.multiplyScalar(1 - shieldAim);
         const rotation = this.kickGroup.rotation;
         rotation.set(rotation.x * (1 - shieldAim), rotation.y * (1 - shieldAim), rotation.z * (1 - shieldAim));

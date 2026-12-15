@@ -44,7 +44,7 @@ export function crosshairFor(def: WeaponDef, s: AimState, dropping: boolean, isS
 
 /** The horizontal field of view (CS, at 4:3) held while aiming, or 0 when the weapon is not aimed. It never widens the view. */
 export function aimFovFor(def: WeaponDef, aiming: boolean, settingsFov: number): number {
-  return aiming && def.ads && def.ads.kind !== 'shield' ? Math.min(def.ads.fov, settingsFov) : 0;
+  return aiming && def.ads ? Math.min(def.ads.fov, settingsFov) : 0;
 }
 
 /** Mouse scale while aiming: the scope's rule (fov ratio times the zoom ratio), but never faster than the hip. */
@@ -53,7 +53,7 @@ export function aimSensitivityScale(aimFov: number, settingsFov: number, zoomRat
 }
 
 /** Where the gun moves, in view units, when fully aimed: onto the centre line, its sights (or its red dot) at the eye line. */
-export function aimOffset(id: WeaponId, p: GunPlacement, kind: Exclude<AdsKind, 'shield'>, side: 1 | -1, sightTopUnits = renderSpec(id).sightTop): readonly [number, number, number] {
+export function aimOffset(id: WeaponId, p: GunPlacement, kind: AdsKind, side: 1 | -1, sightTopUnits = renderSpec(id).sightTop): readonly [number, number, number] {
   const sightTop = sightTopUnits * p.scale;
   const below = kind === 'dot' ? 0 : SIGHT_BELOW_CENTRE_UNITS;
   return [-side * p.position[0], -p.position[1] - sightTop - below, 0];

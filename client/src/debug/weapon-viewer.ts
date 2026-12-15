@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { renderSpec } from '../game/render/weapon-render-spec.ts';
 import { ShotFx } from '../game/render/shot-fx.ts';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { PLAYER_COLORS, WEAPON, WEAPONS, jams, reloadCursor, weaponDef, type WeaponId } from '@calindra-strike/shared';
+import { PLAYER_COLORS, WEAPON, WEAPONS, canRaiseShieldWith, jams, reloadCursor, weaponDef, type WeaponId } from '@calindra-strike/shared';
 import { QUALITY, QUALITY_OPTIONS, renderPixelRatio, type Quality } from '../game/render/quality.ts';
 import { ViewModel } from '../game/render/viewmodel.ts';
 import { type GunPlacement, formatPlacement, placementFor } from '../game/render/weapon-placement.ts';
@@ -95,7 +95,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   let revolverMag = weaponDef(WEAPON.DRAUPNIR).mag;
   const shotFx = new ShotFx();
   function previewShot(now: number): void {
-    if (emptyPistols) return;
+    if (emptyPistols || previewShieldUp()) return;
     const def = weaponDef(weapon);
     if (weapon === WEAPON.DRAUPNIR) {
       if (revolverMag === 0 || reload.elapsed >= 0) return;
@@ -117,8 +117,10 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   const rap = { elapsed: -1 };
   /** The **munição** row: the fraction of the magazine on show. It stays across weapon picks, so one level can be checked on each gun. */
   let ammo = request?.ammo ?? 1;
-  /** The **escudo** row: the shield stays up in the left hand beside the gun on show, as it does for a carrier in a match. */
+  /** The **escudo** row: the shield rests in the left hand beside the gun on show, as it does for a carrier in a match. */
   let withShield = request?.shield ?? false;
+  const hasShield = () => weapon === WEAPON.SHIELD || (withShield && canRaiseShieldWith(weapon));
+  const previewShieldUp = () => hasShield() && aiming;
   const showWeapon = () => view.setWeapon(weapon, skin, SHIELD_VIEWER_SIDEARM, withShield);
 
   const select = (id: WeaponId) => {
@@ -442,8 +444,8 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     draw.elapsed = stepDraw(draw.elapsed, dt, def.deployTicks);
     shotFx.update(now);
     if (holdFire && def.fireTicks > 0) for (let i = autoFireShots(carry, dt, def.fireTicks); i > 0; i--) previewShot(now);
-    aimT = stepBlend(aimT, previewAim(def, aiming && !motion.running, aimT).aiming, dt, ADS_BLEND_SECONDS);
-    const aim = previewAim(def, aiming && !motion.running, aimT);
+    aimT = stepBlend(aimT, previewAim(def, aiming && !hasShield() && !motion.running, aimT).aiming, dt, ADS_BLEND_SECONDS);
+    const aim = previewAim(def, aiming && !hasShield() && !motion.running, aimT);
     if (inWeaponView) scopeHost.className = `scope${aim.overlay === 'none' ? '' : ' on'}`;
     view.update({
       ...motionPose(motion),
@@ -455,6 +457,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
       reloadShells: shells,
       deployFrac: deployFracOf(draw.elapsed, def.deployTicks),
       aim: aimT,
+      shieldUp: previewShieldUp(),
       hidden: inWeaponView && aim.overlay !== 'none',
       rounds: weapon === WEAPON.DRAUPNIR || emptyPistols
         ? { mag: emptyPistols ? 0 : revolverMag, capacity: def.mag }

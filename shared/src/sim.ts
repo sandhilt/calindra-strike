@@ -47,7 +47,7 @@ import { escalatorDrift } from './escalator.ts';
 import { DEG, clamp, dirFromAngles, hashSeed, mulberry32, rayAabb, wrapAngle } from './math.ts';
 import type { CollisionWorld } from './physics.ts';
 import { STANCE, STANCES, isLowered, type BodyBox, type Stance } from './stance.ts';
-import { shieldSpeedMult } from './shield.ts';
+import { canRaiseShieldWith, holdsShield, shieldRaised, shieldSpeedMult } from './shield.ts';
 import { carrySpeedMult } from './ctf.ts';
 import {
   WEAPON,
@@ -96,6 +96,7 @@ export interface PlayerState {
   weapon: WeaponId;
   lastWeapon: WeaponId;
   primary: WeaponId;
+  shieldUp: boolean;
   secondary: WeaponId;
   gold: boolean;
   /** Carries an Eu Entrego backpack, which slows them (`carrySpeedMult`). Set by the server from the flag state. */
@@ -173,6 +174,7 @@ export function createPlayerState(): PlayerState {
     weapon: WEAPON.RIFLE,
     lastWeapon: WEAPON.PISTOL,
     primary: WEAPON.RIFLE,
+    shieldUp: false,
     secondary: WEAPON.PISTOL,
     gold: false,
     carrying: false,
@@ -259,6 +261,7 @@ export function spawnState(s: PlayerState, x: number, y: number, z: number, yaw:
   s.jam.fill(0);
   s.jamRapAt = -1000;
   s.primary = primary;
+  s.shieldUp = false;
   s.secondary = WEAPON.PISTOL;
   s.gold = false;
   s.carrying = false;
@@ -290,6 +293,7 @@ export function giveWeapon(s: PlayerState, id: WeaponId): void {
   s.jam[id] = 0;
   if (s.weapon !== id) s.lastWeapon = s.weapon;
   s.weapon = id;
+  if (!holdsShield(s) || !canRaiseShieldWith(id)) s.shieldUp = false;
   s.deploy = def.deployTicks;
   s.reload = 0;
   s.zoom = 0;
@@ -572,13 +576,13 @@ function updateStance(w: CollisionWorld, s: PlayerState, buttons: number): void 
 
 /** The aim button is down on a weapon that has sights and nothing is in the way: no reload, no deploy, no drop. */
 function aimHeld(s: PlayerState, buttons: number): boolean {
-  return (buttons & BTN.ATTACK2) !== 0 && weaponDef(s.weapon).ads !== undefined && !s.dropping && s.deploy === 0 && s.reload === 0;
+  return (buttons & BTN.ATTACK2) !== 0 && !holdsShield(s) && weaponDef(s.weapon).ads !== undefined && !s.dropping && s.deploy === 0 && s.reload === 0;
 }
 
 function canSprint(s: PlayerState, buttons: number): boolean {
   const wants = (buttons & BTN.SPRINT) !== 0 && (buttons & BTN.FWD) !== 0;
-  const aimsDownSights = (buttons & BTN.ATTACK2) !== 0 && weaponDef(s.weapon).ads !== undefined;
-  const blocked = (buttons & (BTN.BACK | BTN.WALK | BTN.ATTACK)) !== 0 || aimsDownSights;
+  const aimsDownSights = (buttons & BTN.ATTACK2) !== 0 && !holdsShield(s) && weaponDef(s.weapon).ads !== undefined;
+  const blocked = (buttons & (BTN.BACK | BTN.WALK | BTN.ATTACK)) !== 0 || aimsDownSights || shieldRaised(s);
   return wants && !blocked && s.onGround && s.stance === STANCE.STAND && s.slide === 0 && !s.winded && s.stamina > 0;
 }
 
@@ -767,6 +771,7 @@ function startReload(s: PlayerState, def: WeaponDef): void {
   if (!timing || s.reload > 0 || s.jam[def.id] > 0) return;
   const shells = shellsToLoad(def, s.mag[def.id], reloadReserve(s, def), s.halvedAmmo);
   if (shells <= 0) return;
+  s.shieldUp = false;
   s.reload = timing.kind === 'shells' ? timing.startTicks + shellStepTicks(timing, shells) : def.reloadTicks;
   s.zoom = 0;
   s.resumeZoom = 0;
@@ -836,6 +841,7 @@ export function switchWeapon(s: PlayerState, req: number): void {
   if (target !== WEAPON.HAMMER && target !== s.secondary && target !== s.primary) return;
   s.lastWeapon = s.weapon;
   s.weapon = target;
+  if (!canRaiseShieldWith(target)) s.shieldUp = false;
   s.deploy = weaponDef(target).deployTicks;
   s.reload = 0;
   s.zoom = 0;
@@ -951,8 +957,9 @@ function weaponTick(s: PlayerState, buttons: number, seedBase: number, rules: Si
   s.aiming = aimHeld(s, buttons) && !s.sprinting;
 
   // a jammed gun fires nothing until raps clear it; the rap press itself does not fire
-  const rapped = rapJam(s, def, attack);
-  const ready = !s.dropping && !s.sprinting && s.deploy === 0 && s.reload === 0 && s.tick >= s.nextFire && s.jam[def.id] <= 0 && !rapped;
+  const raised = shieldRaised(s);
+  const rapped = !raised && rapJam(s, def, attack);
+  const ready = !raised && !s.dropping && !s.sprinting && s.deploy === 0 && s.reload === 0 && s.tick >= s.nextFire && s.jam[def.id] <= 0 && !rapped;
   if (weaponSlot(def) === 3) {
     if (ready && (attack || attack2)) {
       const heavy = attack2 && !attack && !!def.heavy;
@@ -992,6 +999,8 @@ export function applyCmd(w: CollisionWorld, s: PlayerState, cmd: Cmd, seedBase: 
   s.yaw = wrapAngle(cmd.yaw);
   s.pitch = clamp(cmd.pitch, -MAX_PITCH, MAX_PITCH);
   if (cmd.weapon) switchWeapon(s, cmd.weapon);
+  if (!holdsShield(s) || !canRaiseShieldWith(s.weapon)) s.shieldUp = false;
+  else if ((cmd.buttons & BTN.ATTACK2) && !s.attack2Held && s.reload === 0) s.shieldUp = !s.shieldUp;
   playerMove(w, s, cmd.buttons, TICK_DT);
   return weaponTick(s, cmd.buttons, seedBase, rules);
 }

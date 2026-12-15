@@ -23,6 +23,8 @@ import {
   type GameEvent,
   type ClientMsg,
   weaponDef,
+  canRaiseShieldWith,
+  holdsShield,
   weaponSlot,
   cycleWeaponSlot,
   type WeaponCycleDirection,
@@ -935,7 +937,13 @@ export class GameSession {
     return { requested: true, check: 'get_state scene.facing.spray or scene.sprays shows whether it landed' };
   }
   setZoom(level: number): object {
-    const def = weaponDef(this.livingSelf().weapon);
+    const self = this.livingSelf();
+    const def = weaponDef(self.weapon);
+    if (holdsShield(self) && canRaiseShieldWith(self.weapon)) {
+      if (level !== 0 && level !== 1) throw new Error('Zoom level out of range');
+      this.actions.shieldZoom = level;
+      return { ...this.actionState(), zoom: level };
+    }
     if (def.ads) {
       if (level !== 0 && level !== 1) throw new Error('Zoom level out of range');
       this.actions.adsZoom = level;

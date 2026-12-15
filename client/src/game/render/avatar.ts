@@ -100,6 +100,7 @@ export interface AvatarPose {
   reloading: boolean;
   /** Holding the aim down sights: the gun comes up toward the eye. Absent counts as false. */
   aiming?: boolean;
+  shieldUp?: boolean;
 }
 
 /** At a full lean the torso only tilts a little while the arms and the gun reach out, so cover hides the body before the weapon. */
@@ -138,6 +139,7 @@ export class Avatar {
   private readonly tag: THREE.Sprite;
   private weapon: WeaponModel | null = null;
   /** The shield on the left arm while another gun is in hand (a carrier whose weapon in hand is not the shield). */
+  private shieldT = 0;
   private shieldProp: WeaponModel | null = null;
   private readonly corpseWeaponRefs = new Map<WeaponModel, number>();
   private weaponId: WeaponId | -1 = -1;
@@ -376,8 +378,10 @@ export class Avatar {
     if (this.look.armed) this.mount.rotation.x += AIM_LIFT_RAD * smoothBlend(this.aimT) * (1 - sprint);
     this.mount.rotation.x += -0.65 * sprint - 0.25 * slide + 1.42 * prone;
     this.head.rotation.x = p.pitch * 0.5 + 1.35 * prone;
-    this.supportArm.rotation.x = -0.34 * stride * sprint;
-    this.supportArm.position.z = this.weaponId === WEAPON.SHIELD ? -RAISED_SHIELD_REACH_UNITS * smoothBlend(this.aimT) : 0;
+    this.shieldT = stepBlend(this.shieldT, p.shieldUp === true, dt, ADS_BLEND_SECONDS);
+    const raised = smoothBlend(this.shieldT);
+    this.supportArm.rotation.x = -0.34 * stride * sprint + AIM_LIFT_RAD * raised;
+    this.supportArm.position.z = -RAISED_SHIELD_REACH_UNITS * raised;
     const blow = this.swing.step(dt);
     this.rightArm.rotation.set(...blow.arm);
     this.rightArm.rotation.x += 0.26 * stride * sprint;

@@ -284,14 +284,14 @@ async function playing(weapon: WeaponId = WEAPON.SNIPER, onGround = true) {
   const joined = ctx.session.join(args);
   ctx.socket.message(welcome);
   await joined;
-  const live = (w: WeaponId = weapon, ground = onGround, dropping = false, state: Partial<ReturnType<typeof createPlayerState>> = {}) => {
+  const live = (w: WeaponId = weapon, ground = onGround, dropping = false, state: Partial<ReturnType<typeof createPlayerState>> = {}, ack = 0) => {
     const s = createPlayerState();
     s.dropping = dropping;
     s.health = 100;
     s.weapon = w;
     s.onGround = ground;
     Object.assign(s, state);
-    ctx.socket.message({ t: 'snap', time: 200, ack: 0, me: packState(s), ps: [[1, 0, 0, 0, 0, 0, RF_ALIVE, w]], ad: [] });
+    ctx.socket.message({ t: 'snap', time: 200, ack, me: packState(s), ps: [[1, 0, 0, 0, 0, 0, RF_ALIVE, w]], ad: [] });
   };
   live();
   const call = (name: string, a: object = {}) => createTools(ctx.session).find((t) => t.name === name)!.call(a);
@@ -2138,19 +2138,34 @@ test('get_state.you reports the shield while it is the carried primary', async (
   assert.equal(JSON.parse(JSON.stringify(session.getState())).you.shield.carried, false);
 });
 
-test('zoom raises and lowers the equipped shield through ADS', async () => {
-  const { call, live, session, tickButtons } = await playing(WEAPON.SHIELD);
+test('zoom pulses the right button to set the shield pose with a pistol in hand', async (t) => {
+  const { call, live, session, socket, tickButtons } = await playing(WEAPON.PISTOL);
+  t.after(() => session.close());
   const you = () => JSON.parse(JSON.stringify(session.getState())).you;
-  live(WEAPON.SHIELD, true, false, { primary: WEAPON.SHIELD });
+  const primary = WEAPON.SHIELD;
+  const commands = (): number[][] => JSON.parse(socket.sent.at(-1)!).c;
+  const lastCommand = () => commands().at(-1)!;
+  const presses = () => commands().filter((command) => command[1] & BTN.ATTACK2);
+  live(WEAPON.PISTOL, true, false, { primary });
   assert.equal((await call('zoom', { level: 1 })).isError, undefined);
-  assert.ok(tickButtons().every((b) => b & BTN.ATTACK2));
+  tickButtons();
+  assert.equal(presses().length, 1);
+  const upSeq = presses()[0][0];
+  tickButtons();
+  const releaseSeq = lastCommand()[0];
+  assert.equal(lastCommand()[1] & BTN.ATTACK2, 0);
   assert.deepEqual(you().shield, { carried: true, raised: false });
-  live(WEAPON.SHIELD, true, false, { primary: WEAPON.SHIELD, aiming: true });
+  live(WEAPON.PISTOL, true, false, { primary, shieldUp: true, attack2Held: true }, upSeq);
   assert.deepEqual(you().shield, { carried: true, raised: true });
   await call('zoom', { level: 0 });
-  assert.ok(tickButtons().every((b) => !(b & BTN.ATTACK2)));
-  live(WEAPON.PISTOL, true, false, { primary: WEAPON.SHIELD, aiming: true });
+  tickButtons();
+  assert.equal(lastCommand()[1] & BTN.ATTACK2, 0);
+  live(WEAPON.PISTOL, true, false, { primary, shieldUp: true }, releaseSeq);
+  tickButtons();
+  assert.equal(presses().length, 1);
+  live(WEAPON.PISTOL, true, false, { primary }, lastCommand()[0]);
   assert.deepEqual(you().shield, { carried: true, raised: false });
+  assert.equal(you().aiming, false);
   session.close();
 });
 

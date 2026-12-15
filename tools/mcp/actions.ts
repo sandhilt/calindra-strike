@@ -1,5 +1,5 @@
 import {
-  BTN, JAM_RAP_MIN_TICKS, SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, TICK_MS, WEAPON, slotWeapon, weaponDef,
+  BTN, JAM_RAP_MIN_TICKS, SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, STAMINA_MAX, TICK_MS, WEAPON, canRaiseShieldWith, holdsShield, shieldRaised, slotWeapon, weaponDef,
   type Cmd, type PlayerState, type WeaponId,
 } from '../../shared/src/index.ts';
 
@@ -70,6 +70,10 @@ export class ActionOverlay {
   /** null leaves the bot's auto-scope alone, 0 forces it off, 1..n is the wanted level. */
   zoom: number | null = null;
   adsZoom: 0 | 1 | null = null;
+  /** A one-shot request to set the shield pose, compared against the acknowledged state. */
+  shieldZoom: 0 | 1 | null = null;
+  private shieldPressSeq = 0;
+  private attack2Sent = false;
   /** Where the agent holds the crosshair, in radians; replaces the view the brain wanted until cleared. */
   aim: { yaw: number; pitch: number } | null = null;
   private fireTicks = 0;
@@ -102,7 +106,7 @@ export class ActionOverlay {
   }
 
   get manualWeaponControl(): boolean {
-    return this.use || this.reloadPending || this.fireTicks > 0
+    return this.use || this.shieldZoom !== null || this.ack < this.shieldPressSeq || this.reloadPending || this.fireTicks > 0
       || this.weaponPending !== null || this.ack < this.weaponSeq;
   }
 
@@ -179,6 +183,9 @@ export class ActionOverlay {
     this.prone = false;
     this.zoom = null;
     this.adsZoom = null;
+    this.shieldZoom = null;
+    this.shieldPressSeq = 0;
+    this.attack2Sent = false;
     this.jumpPending = false;
     this.slidePending = false;
     this.pressSeq = 0;
@@ -215,8 +222,21 @@ export class ActionOverlay {
       this.jumpPending = false;
       if (self?.onGround) buttons |= BTN.JUMP;
     }
-    if (self && weaponDef(self.weapon).ads) {
-      const target = slotWeapon(self, weapon);
+    const target = self ? slotWeapon(self, weapon) : -1;
+    const shieldControls = self && holdsShield(self) && canRaiseShieldWith(target === -1 ? self.weapon : target);
+    if (self && !shieldControls) this.shieldZoom = null;
+    if (self && shieldControls) {
+      buttons &= ~BTN.ATTACK2;
+      if (!this.use && this.shieldZoom !== null && this.ack >= this.shieldPressSeq && this.ack >= this.weaponSeq
+          && canRaiseShieldWith(self.weapon) && self.reload === 0 && !(buttons & BTN.RELOAD)) {
+        if (shieldRaised(self) === (this.shieldZoom === 1)) this.shieldZoom = null;
+        else if (!this.attack2Sent && !self.attack2Held) {
+          buttons |= BTN.ATTACK2;
+          this.shieldPressSeq = cmd.seq;
+          this.shieldZoom = null;
+        }
+      }
+    } else if (self && weaponDef(self.weapon).ads) {
       if (target !== -1 && target !== self.weapon) {
         this.adsZoom = null;
         this.adsSwitchSeq = cmd.seq;
@@ -260,6 +280,7 @@ export class ActionOverlay {
     }
     this.useSent = (buttons & BTN.USE) !== 0;
     this.attackSent = (buttons & BTN.ATTACK) !== 0;
+    this.attack2Sent = (buttons & BTN.ATTACK2) !== 0;
     return this.aim ? { ...cmd, buttons, weapon, yaw: this.aim.yaw, pitch: this.aim.pitch } : { ...cmd, buttons, weapon };
   }
 

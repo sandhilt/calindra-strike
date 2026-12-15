@@ -137,6 +137,7 @@ function equipLooted(s: PlayerState, w: WeaponId, mag: number, reserve: number):
   const old = s.primary;
   const held = s.weapon === old;
   s.primary = w;
+  s.shieldUp = false;
   s.gold = false;
   s.mag[old] = 0;
   s.reserve[old] = 0;

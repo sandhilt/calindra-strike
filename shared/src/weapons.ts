@@ -54,7 +54,7 @@ export interface RecoilDef {
 }
 
 /** What the player looks through while aiming: iron sights, a reflex optic or the shield window. */
-export type AdsKind = 'sights' | 'dot' | 'shield';
+export type AdsKind = 'sights' | 'dot';
 
 export interface AdsDef {
   kind: AdsKind;
@@ -993,7 +993,6 @@ export const WEAPONS: readonly WeaponDef[] = [
     zoomFov: [],
     spread: { base: 0, move: 0, air: 0, duckMult: 1, perShot: 0, perShotMax: 0 },
     recoil: { climb: 0, maxPitch: 0, sway: 0, swayPeriod: 1, swayStart: 99, recovery: 10 },
-    ads: { kind: 'shield', fov: 90, speed: 240, spreadMult: 1 },
     shield: {
       arcHalfRad: 60 * DEG, speedMult: 0.85, blocksLegs: false,
       raisedArcHalfRad: 85 * DEG, raisedSpeedMult: 0.6, raisedBlocksLegs: true,

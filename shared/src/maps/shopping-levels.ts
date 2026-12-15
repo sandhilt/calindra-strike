@@ -40,5 +40,9 @@ export const LIFT_MIN_Z = GALLERY_Z;
 export const LIFT_MAX_Z = GALLERY_Z + 112;
 /** Glass walls of the lift shaft. */
 export const LIFT_WALL = 6;
-/** Glass balustrades stand above a jump, so nobody (bots' nav included) hops off a floor or an escalator. */
-export const RAIL = 64;
+/**
+ * Glass balustrades stand just above a jump (45), so nobody (bots' nav included) hops off a floor or an escalator, and
+ * low enough that a standing player's chest and head show over them. They stop bullets (they are not shoot-through), so a
+ * shot lands on the glass or flies over it, and a target is never half hidden behind a pane that lets shots through.
+ */
+export const RAIL = 48;

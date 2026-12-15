@@ -29,32 +29,32 @@ export const MODE_BRIEFS: Record<GameMode, ModeBrief> = {
   ctf: {
     icon: 'backpack',
     title: 'Eu Entrego',
-    text: 'Roube a mochila do outro time e entregue na sua base, com a sua mochila em casa. Quem carrega anda um pouco mais devagar. Vence quem fizer mais entregas.',
+    text: 'Roube a mochila do outro time e entregue na sua base, com a sua mochila em casa. Quem carrega anda mais devagar. Cada entrega vale pontos, o dobro na Entrega Expressa.',
   },
   defuse: {
     icon: 'bug',
     title: 'Debug defusion',
-    text: 'Os atacantes levam o bug até um ponto A ou B e seguram E para plantar. Os defensores seguram E no laptop para corrigir antes que a prod caia. Os lados trocam a cada rodada.',
+    text: 'Os atacantes levam o bug até o ponto A ou B e seguram a tecla de usar para plantar. Os defensores seguram a mesma tecla no laptop para corrigir antes que a prod caia.',
   },
   almoco: {
     icon: 'target',
     title: 'Hora de almoçar',
-    text: 'Os atacantes seguram E perto dos colegas de branco e os levam até o restaurante marcado. Os defensores impedem até o tempo acabar. Os lados trocam a cada rodada.',
+    text: 'Os atacantes seguram a tecla de usar perto dos colegas de branco e os levam ao restaurante marcado. Os defensores impedem até o tempo acabar. Os lados trocam a cada rodada.',
   },
   carrapeta: {
     icon: 'carrapeta',
     title: 'Carrapeta Dourada',
-    text: 'Pegue a Carrapeta e sobreviva para pontuar. Com um portador, só ele fere e só ele é ferido: todos contra ele. Sem portador, cada um por si.',
+    text: 'Pegue a Carrapeta e sobreviva para pontuar (no elevador não conta). Com um portador, só ele fere e só ele é ferido: todos contra ele. Sem portador, cada um por si.',
   },
   lms: {
     icon: 'eye',
     title: 'Último homem a sair do escritório',
-    text: 'Cada um por si, uma vida por rodada. O último vivo vence a rodada. Quem cai assiste até a próxima. Vence quem ganhar mais rodadas.',
+    text: 'Cada um por si, uma vida por rodada. O último vivo vence a rodada; se o tempo acabar com mais de um vivo, empata. Quem cai assiste até a próxima.',
   },
   gincana: {
     icon: 'users',
     title: 'Gincana da Calindra',
-    text: 'Times, uma vida por rodada. O time com alguém vivo no fim vence a rodada. Quem cai assiste até a próxima. Vence o time com mais rodadas.',
+    text: 'Times, uma vida por rodada. Vence a rodada o time que eliminar o outro, ou que tiver mais vivos quando o tempo acabar. Quem cai assiste até a próxima.',
   },
 };
 

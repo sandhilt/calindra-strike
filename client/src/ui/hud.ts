@@ -156,6 +156,7 @@ export class Hud {
   private modeBannerTimer: ReturnType<typeof setTimeout> | undefined;
   /** A brief that came while the lunch banner was up: the two share the middle of the screen, so it waits for the lunch one. */
   private waitingBrief: ModeBrief | undefined;
+  private shownBrief: ModeBrief | undefined;
   private lunchBannerTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly carrapetaBanner = h('div', { class: 'lunch-banner carrapeta-banner hidden', role: 'alert' });
   private carrapetaBannerTimer: ReturnType<typeof setTimeout> | undefined;
@@ -606,6 +607,12 @@ export class Hud {
   /** Big centred banner at the start of a lunch round: the restaurant's logo and name, and the rush hour call when it is one. */
   announceLunch(logo: HTMLCanvasElement, restaurant: string, rush: { tag: string; pitch: string } | null, durationMs = LUNCH_BANNER_MS): void {
     clearTimeout(this.lunchBannerTimer);
+    // A mode brief on screen steps aside and comes back whole when the lunch banner goes.
+    if (this.shownBrief && !this.modeBanner.classList.contains('hidden')) {
+      this.waitingBrief = this.shownBrief;
+      clearTimeout(this.modeBannerTimer);
+      this.modeBanner.classList.add('hidden');
+    }
     logo.className = 'lunch-logo';
     const nodes: Node[] = [h('span', { class: 'lunch-kicker', text: 'destino do almoço' }), logo, h('b', { class: 'lunch-name', text: restaurant })];
     if (rush) nodes.push(h('strong', { class: 'lunch-rush', text: rush.tag }), h('span', { class: 'lunch-pitch', text: rush.pitch }));
@@ -633,6 +640,7 @@ export class Hud {
       return;
     }
     clearTimeout(this.modeBannerTimer);
+    this.shownBrief = brief;
     this.modeBanner.replaceChildren(
       h('strong', { class: 'carrapeta-symbol', 'aria-hidden': 'true' }, [svg(ICONS[brief.icon])]),
       h('b', { class: 'lunch-name', text: brief.title }),
@@ -647,12 +655,12 @@ export class Hud {
 
   clearModeBrief(): void {
     this.waitingBrief = undefined;
+    this.shownBrief = undefined;
     clearTimeout(this.modeBannerTimer);
     this.modeBanner.classList.add('hidden');
   }
 
   announceCarrapeta(kind: CarrapetaBanner): void {
-    this.clearModeBrief();
     if (kind === 'take' && this.carrapetaBannerKind === 'on') {
       this.queuedCarrapetaTake = true;
       return;

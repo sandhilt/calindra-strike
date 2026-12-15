@@ -77,6 +77,24 @@ describe('the forge furniture of Forja', () => {
     }
   });
 
+  it('keeps the yard lane south of the warehouse open, with the furnace and the anvil against the wall', () => {
+    const solids = quadrant().filter((box) => box.solid);
+    // The warehouse's south wall faces the yard at z -768 and the container's north face is at z -560. The lane between
+    // them is the way across the quadrant, so nothing stands in its middle: only the wall's own band (the nearest 64
+    // units of it) is furnished.
+    const laneMiddle = { x1: 704, x2: 1290, z1: -704, z2: -560 };
+    const blocking = solids.filter((box) => box.min.x < laneMiddle.x2 && box.max.x > laneMiddle.x1 && box.min.z < laneMiddle.z2 && box.max.z > laneMiddle.z1);
+    assert.deepEqual(blocking.map((box) => box.mat), []);
+  });
+
+  it('keeps the corridor along the warehouse\'s east wall open', () => {
+    const solids = quadrant().filter((box) => box.solid);
+    // From the warehouse's east face (x 1216) to the concrete wall's start (x 1290) is the busiest way north to south.
+    const corridor = { x1: 1216, x2: 1290, z1: -1536, z2: -300 };
+    const blocking = solids.filter((box) => box.min.x < corridor.x2 && box.max.x > corridor.x1 && box.min.z < corridor.z2 && box.max.z > corridor.z1);
+    assert.deepEqual(blocking.map((box) => box.mat), []);
+  });
+
   it('adds no coplanar faces of different finishes', () => {
     const faults = coplanarOverlaps(map.boxes).filter(({ boxes }) => boxes.some((box) => forge.has(key(box))));
     assert.deepEqual(faults, []);

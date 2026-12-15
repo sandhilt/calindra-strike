@@ -13,7 +13,7 @@ import { type GunPlacement, placementFor } from './weapon-placement.ts';
 import { BELT_BURST_S, type BeltFlow, stepBeltFlow } from './belt-anim.ts';
 import { restingJumpPose, stepJumpPose } from './jump-pose.ts';
 import { SwingPlayer } from './hammer-swing.ts';
-import { type KickFeel, type KickState, fireKick, kickFeelFor, kickTotal, pistolShotPose, stepKick } from './kick-anim.ts';
+import { type KickFeel, type KickState, fireKick, kickFeelFor, kickTotal, pistolShotPose, stepKick, usesKickFeel } from './kick-anim.ts';
 import { JAM_DROOP_SECONDS, JAM_DROOP_UNITS, JAM_RECOVER_SECONDS, JAM_TILT_PITCH_RAD, JAM_TILT_ROLL_RAD, jamCatchBack, jamCatchLift, jamCatchShake, jamRapPose, jamRecover, jamSettle, jamWobbleLift, jamWobbleSide } from './jam-anim.ts';
 
 /** Sky light on the gun at full day; the day cycle scales it. */
@@ -372,6 +372,8 @@ export class ViewModel {
     if (id !== this.weaponId) {
       this.pistolShots = 0;
       this.lastPistol = 0;
+      this.kick.thump = 0;
+      this.kick.push = 0;
       this.jamT = 0;
       this.jamStart = -1;
       this.jamRelease = -1;
@@ -540,7 +542,7 @@ export class ViewModel {
       fired.rig.muzzle.add(this.flash);
     } else {
       if (this.model?.spec.shotMotion === 'slide') this.pistolShotSeconds = 0;
-      if (this.model?.spec.shotMotion !== 'slide' || this.model.family === 'revolver') fireKick(this.kick, this.kickFeel);
+      if (!this.model || usesKickFeel(this.model.spec)) fireKick(this.kick, this.kickFeel);
     }
     this.flashT = 0.045;
     this.flash.visible = true;
@@ -587,14 +589,14 @@ export class ViewModel {
     this.swayY = THREE.MathUtils.clamp(this.swayY, -2.5, 2.5);
     // recoil spring
     stepKick(this.kick, this.kickFeel, dt);
-    const revolver = this.model?.family === 'revolver';
-    const kick = this.model?.spec.shotMotion === 'slide' && !revolver ? 0 : kickTotal(this.kick);
+    const useKick = !this.model || usesKickFeel(this.model.spec);
+    const kick = useKick ? kickTotal(this.kick) : 0;
     stepBeltFlow(this.belt, dt);
     // reload / deploy dips
     const reload = this.currentReloadPose(p);
     this.pistolShotSeconds += dt;
     const pistolShot = pistolShotPose(this.pistolShotSeconds);
-    const pistolRecoil = revolver ? 0 : pistolShot.recoil;
+    const pistolRecoil = useKick ? 0 : pistolShot.recoil;
     const framing = this.model?.spec.reloadFraming ?? FULL_RELOAD_FRAMING;
     const framingReload = this.pistols ? RESTING_RELOAD_POSE : reload;
     let dip = framingReload.dip * RELOAD_DIP_UNITS * framing.dip;

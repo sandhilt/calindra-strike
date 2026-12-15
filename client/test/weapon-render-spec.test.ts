@@ -2,14 +2,13 @@ import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WEAPON, WEAPONS, reloadCursor, reloadTotalTicks, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
-import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
+import { DEFAULT_KICK, REFLEX_RISE_UNITS, renderSpec } from '../src/game/render/weapon-render-spec.ts';
 import { reloadPose } from '../src/game/render/reload-anim.ts';
-import { kickFeelFor } from '../src/game/render/kick-anim.ts';
+import { kickFeelFor, usesKickFeel } from '../src/game/render/kick-anim.ts';
 import { placementFor } from '../src/game/render/weapon-placement.ts';
 import { Box3, Mesh, Object3D, TorusGeometry, Vector3 } from 'three';
 import { RETICLE_MATERIAL, buildSingleWeapon, buildWeapon, type WeaponSkin } from '../src/game/render/weapons3d.ts';
 import { RUNES } from '../src/game/render/runes.ts';
-import { REFLEX_RISE_UNITS } from '../src/game/render/weapon-render-spec.ts';
 
 function measurements(id: WeaponId, skin: WeaponSkin) {
   const { group, muzzle, rig } = buildWeapon(id, 12, skin);
@@ -265,5 +264,16 @@ test('each new pistol reaches its muzzle at its front, so no part of it sticks o
     const { group, muzzle } = buildSingleWeapon(id);
     const bounds = new Box3().setFromObject(group, true);
     assert.ok(Math.abs(bounds.min.z - muzzle.position.z) <= 0.2, `${id} front ${bounds.min.z} vs muzzle ${muzzle.position.z}`);
+  }
+});
+
+test('every burst weapon uses a rolling KickFeel so its staggered rounds smooth out', () => {
+  const burstWeapons = WEAPONS.filter((def) => def.burst !== undefined);
+  assert.ok(burstWeapons.length >= 2);
+  for (const def of burstWeapons) {
+    const spec = renderSpec(def.id);
+    assert.equal(usesKickFeel(spec), true, `${def.tag} drives body recoil through KickFeel`);
+    assert.ok(spec.kick.pushPerShot > 0 && spec.kick.pushMax > 0, `${def.tag} accumulates a rolling push`);
+    assert.ok(spec.kick.thumpPerShot < DEFAULT_KICK.thumpPerShot, `${def.tag} uses a smaller per-round thump`);
   }
 });

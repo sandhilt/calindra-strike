@@ -127,6 +127,36 @@ export const soundNew = {
         }
         kit.noiseBurst(kit.master, t, 3000, 0.6, 0.004, 0.45, 0.22, 'highpass');
       },
+      // "Ferro em brasa": the godlike rise with a low furnace roar under it.
+      glowing: (t) => {
+        stingers.godlike(t);
+        kit.noiseBurst(kit.master, t, 260, 0.9, 0.08, 0.9, 0.22, 'lowpass');
+      },
+      // "Mestre ferreiro": three hammer blows on the anvil, each a ringing metal tone with a clang of noise, then a fifth.
+      smith: (t) => {
+        [0, 0.2, 0.4].forEach((dt, i) => {
+          kit.tone(kit.master, t + dt, 'triangle', 1320 - i * 90, 1180 - i * 90, 0.35, 0.22);
+          kit.noiseBurst(kit.master, t + dt, 4200, 1.5, 0.001, 0.06, 0.3, 'highpass');
+        });
+        synth(t + 0.6, { pitch: [330, 330], cutoff: [3000, 700], dur: 0.9, gain: 0.2, attack: 0.03 });
+        synth(t + 0.6, { pitch: [495, 495], cutoff: [3000, 700], dur: 0.9, gain: 0.16, attack: 0.03 });
+      },
+      // "Lenda da bigorna": the smith's blows, a wide chord and a long crash.
+      legend: (t) => {
+        stingers.smith(t);
+        for (const f of [220, 330, 440, 660]) {
+          synth(t + 0.6, { wave: 'triangle', pitch: [f, f], cutoff: [5000, 1500], dur: 1.6, gain: 0.14, attack: 0.05, detune: 6 });
+        }
+        kit.noiseBurst(kit.master, t + 0.6, 3000, 0.6, 0.004, 0.8, 0.22, 'highpass');
+      },
+      // "Vulcão em fúria": a deep rumble that swells, falling saws and a long roar of noise.
+      volcano: (t) => {
+        synth(t, { pitch: [70, 55], cutoff: [500, 120], dur: 1.8, gain: 0.34, attack: 0.15, detune: 14 });
+        synth(t + 0.2, { pitch: [880, 220], cutoff: [4000, 400], dur: 1.2, gain: 0.16, attack: 0.04, detune: 12 });
+        synth(t + 0.2, { pitch: [1320, 330], cutoff: [4000, 400], dur: 1.2, gain: 0.12, attack: 0.04, detune: 12 });
+        kit.noiseBurst(kit.master, t, 400, 0.7, 0.2, 1.6, 0.3, 'lowpass');
+        kit.noiseBurst(kit.master, t + 0.1, 3000, 0.6, 0.004, 0.5, 0.2, 'highpass');
+      },
     };
 
     function beeps(t: number, count: number): void {

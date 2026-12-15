@@ -57,8 +57,8 @@ test('the announcer speaks an original line for every streak tier past a single 
   const speak = (text: string, volume: number) => spoken.push([text, volume]);
   announceStreak('kill', speak, 0.5);
   assert.equal(spoken.length, 0, 'a single kill stays silent');
-  for (const sound of ['double', 'triple', 'multi', 'rampage', 'unstoppable', 'godlike'] as const) announceStreak(sound, speak, 0.5);
-  assert.deepEqual(spoken.map(([text]) => text), ['Dobradinha!', 'Trinca na forja!', 'Fornalha acesa!', 'Martelada geral!', 'Ninguém segura!', 'Deus da forja!']);
+  for (const sound of ['double', 'triple', 'multi', 'rampage', 'unstoppable', 'godlike', 'glowing', 'smith', 'legend', 'volcano'] as const) announceStreak(sound, speak, 0.5);
+  assert.deepEqual(spoken.map(([text]) => text), ['Dobradinha!', 'Trinca na forja!', 'Fornalha acesa!', 'Martelada geral!', 'Ninguém segura!', 'Deus da forja!', 'Ferro em brasa!', 'Mestre ferreiro!', 'Lenda da bigorna!', 'Vulcão em fúria!']);
   assert.ok(spoken.every(([, volume]) => volume === 0.5));
   assert.ok(Object.values(ANNOUNCER_LINES).every((line) => line === null || line.length <= 24));
 });

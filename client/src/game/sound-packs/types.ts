@@ -12,7 +12,7 @@ export interface SoundKit {
 }
 
 /** Kill stinger, one per streak tier (see the table in client.ts). */
-export type StreakSound = 'kill' | 'double' | 'triple' | 'multi' | 'rampage' | 'unstoppable' | 'godlike';
+export type StreakSound = 'kill' | 'double' | 'triple' | 'multi' | 'rampage' | 'unstoppable' | 'godlike' | 'glowing' | 'smith' | 'legend' | 'volcano';
 
 export interface Sounds {
   flag(action: 'take' | 'capture' | 'return', ownTeam: boolean): void;

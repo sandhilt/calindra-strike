@@ -18,6 +18,14 @@ test('a streak plays the highest tier it has reached', () => {
   assert.equal(streakTierOf(7)?.sound, 'unstoppable');
   assert.equal(streakTierOf(9)?.sound, 'unstoppable');
   assert.equal(streakTierOf(10)?.sound, 'godlike');
-  assert.equal(streakTierOf(25)?.sound, 'godlike');
+  assert.equal(streakTierOf(11)?.sound, 'godlike');
+  assert.equal(streakTierOf(12)?.sound, 'glowing');
+  assert.equal(streakTierOf(14)?.sound, 'glowing');
+  assert.equal(streakTierOf(15)?.sound, 'smith');
+  assert.equal(streakTierOf(19)?.sound, 'smith');
+  assert.equal(streakTierOf(20)?.sound, 'legend');
+  assert.equal(streakTierOf(29)?.sound, 'legend');
+  assert.equal(streakTierOf(30)?.sound, 'volcano');
+  assert.equal(streakTierOf(99)?.sound, 'volcano');
   assert.equal(streakTierOf(5), STREAKS[5]);
 });

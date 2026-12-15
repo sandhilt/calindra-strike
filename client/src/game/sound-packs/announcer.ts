@@ -13,6 +13,10 @@ export const ANNOUNCER_LINES: Readonly<Record<StreakSound, string | null>> = {
   rampage: 'Martelada geral!',
   unstoppable: 'Ninguém segura!',
   godlike: 'Deus da forja!',
+  glowing: 'Ferro em brasa!',
+  smith: 'Mestre ferreiro!',
+  legend: 'Lenda da bigorna!',
+  volcano: 'Vulcão em fúria!',
 };
 
 /** The line for a headshot that earns no streak title. A streak title is rarer, so it wins when both apply. */

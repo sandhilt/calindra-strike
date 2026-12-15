@@ -21,6 +21,7 @@ import { hasAmmoPips } from '../game/render/weapon-render-spec.ts';
 import { createPerfHud } from './perf-hud.ts';
 import { createScenarioExplorer } from './scenario-explorer.ts';
 import { createModelInspector } from './model-inspector.ts';
+import { lensBackdrop } from './lens-backdrop.ts';
 
 type DebugView = 'weapon' | 'scenario' | 'model';
 
@@ -63,6 +64,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
 
   let quality: Quality = settings.quality;
   const view = new ViewModel(PLAYER_COLORS[settings.color], quality);
+  const backdrop = lensBackdrop();
   view.setLeftHanded(settings.leftHanded);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const buildEnvironment = (size: number) => {
@@ -446,6 +448,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     perf.render(drawWeapon, now, frameMs);
   };
   function drawWeapon() {
+    view.renderScopeLens(renderer, backdrop.scene, view.camera);
     renderer.clear();
     view.render(renderer);
     if (reportReady) {
@@ -465,6 +468,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     perf.dispose();
     window.removeEventListener('resize', resize);
     view.dispose();
+    backdrop.dispose();
     scenarioGun?.dispose();
     environment.dispose();
     pmrem.dispose();

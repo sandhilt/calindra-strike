@@ -9,6 +9,7 @@ import { buildSingleWeapon, buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, show
 import { firingPistol, secondPistolReloadTick, type PistolHand } from './dual-pistols.ts';
 import { disposeMeshes } from './dispose-meshes.ts';
 import { QUALITY, type Quality } from './quality.ts';
+import { ScopeLens } from './scope-lens.ts';
 import { type GunPlacement, placementFor } from './weapon-placement.ts';
 import { BELT_BURST_S, type BeltFlow, stepBeltFlow } from './belt-anim.ts';
 import { restingJumpPose, stepJumpPose } from './jump-pose.ts';
@@ -230,7 +231,10 @@ export class ViewModel {
   private frameDt = 0;
   private readonly basePos = new THREE.Vector3();
   private readonly sleeve: THREE.MeshStandardMaterial;
-  private readonly sharedResources: typeof SHARED_WEAPON_RESOURCES;
+  private readonly sharedResources: Set<THREE.BufferGeometry | THREE.Material | THREE.Texture>;
+  /** What the scope sees, drawn into the sniper's rear lens; null on a tier with no lens target (performance). */
+  private scopeLens: ScopeLens | null = null;
+  private scopeLensPixels = 0;
   private readonly hemi: THREE.HemisphereLight;
   private readonly sun: THREE.DirectionalLight;
 
@@ -238,6 +242,7 @@ export class ViewModel {
     this.beltLinks = QUALITY[quality].fx.beltLinks;
     this.sleeve = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.55), roughness: 0.85 });
     this.sharedResources = new Set([...SHARED_WEAPON_RESOURCES, this.sleeve]);
+    this.scopeLens = this.buildScopeLens(quality);
     this.hemi = new THREE.HemisphereLight('#ffffff', '#444444', VIEWMODEL_HEMI_INTENSITY);
     this.sun = new THREE.DirectionalLight('#ffffff', 2.2);
     this.sun.position.set(-0.4, 1, 0.3);
@@ -266,9 +271,39 @@ export class ViewModel {
   /** A tier with another belt length rebuilds the machine gun the next time it is set. */
   setQuality(quality: Quality): void {
     const links = QUALITY[quality].fx.beltLinks;
-    if (links === this.beltLinks) return;
-    this.beltLinks = links;
-    if (this.model?.family === 'lmg') this.weaponId = -1;
+    if (links !== this.beltLinks) {
+      this.beltLinks = links;
+      if (this.model?.family === 'lmg') this.weaponId = -1;
+    }
+    const pixels = QUALITY[quality].scopeLens.pixels;
+    if (pixels === this.scopeLensPixels) return;
+    this.dropScopeLens();
+    this.scopeLens = this.buildScopeLens(quality);
+    // A scoped gun already in hand is built again, so its lens takes the new picture (or goes back to glass).
+    if (this.model?.rig.scopeLens) this.weaponId = -1;
+  }
+
+  private buildScopeLens(quality: Quality): ScopeLens | null {
+    const profile = QUALITY[quality].scopeLens;
+    this.scopeLensPixels = profile.pixels;
+    if (profile.pixels === 0) return null;
+    const lens = new ScopeLens(profile);
+    this.sharedResources.add(lens.material);
+    return lens;
+  }
+
+  private dropScopeLens(): void {
+    if (!this.scopeLens) return;
+    this.sharedResources.delete(this.scopeLens.material);
+    this.scopeLens.dispose();
+    this.scopeLens = null;
+  }
+
+  /** Draws what the scope sees into its lens, from the player's eye. Does nothing without a scope lens in hand or on a tier with none. */
+  renderScopeLens(renderer: THREE.WebGLRenderer, world: THREE.Scene, eye: THREE.PerspectiveCamera): void {
+    const zoom = weaponDef(this.weaponId).zoomFov[0];
+    if (!this.scopeLens || !this.model?.rig.scopeLens || zoom === undefined) return;
+    this.scopeLens.render(renderer, world, eye, zoom);
   }
 
   /** Lights the gun like the world. `hemiScale` is the world's sky light relative to full day, and Colors are copied, so this can run every frame. */
@@ -416,6 +451,7 @@ export class ViewModel {
     this.flash.visible = false;
     this.applyPlacement(m.group, placementFor(id));
     m.rig.muzzle.add(this.flash);
+    if (this.scopeLens && m.rig.scopeLens) m.rig.scopeLens.material = this.scopeLens.material;
     this.kickGroup.add(m.group);
   }
 
@@ -457,6 +493,7 @@ export class ViewModel {
 
   dispose(): void {
     this.releaseWeapon();
+    this.dropScopeLens();
     this.sleeve.dispose();
     this.flash.material.map?.dispose();
     this.flash.material.dispose();

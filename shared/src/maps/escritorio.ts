@@ -3,6 +3,13 @@ import { MapBuilder } from './builder.ts';
 import type { MapDef } from './types.ts';
 
 const OFFICE_SITE_RADIUS_UNITS = 136;
+/** Where a speaker's centre stands off the wall it hangs on (units): half the cabinet's depth plus its back plate. */
+const SPEAKER_STANDOFF_UNITS = 8;
+/** Wall speakers hang this high on the 224 unit perimeter (units), over the lockers and desks. */
+const WALL_SPEAKER_Y_UNITS = 170;
+/** Along the north wall (x) and the west wall (z); the mirror repeats both on the opposite walls. */
+const NORTH_WALL_SPEAKER_XS = [-400, 300, 1000] as const;
+const WEST_WALL_SPEAKER_ZS = [-300, 300] as const;
 
 /**
  * ESCRITÓRIO: the Calindra office, "open space" taken literally: no roof.
@@ -46,6 +53,11 @@ export function buildEscritorio(): MapDef {
   b.point(0, 300);
 
   b.landmark('Copa', 0, 0);
+  // speakers on the perimeter walls of every side, between the desks' screens and doors
+  b.mirrored(() => {
+    for (const x of NORTH_WALL_SPEAKER_XS) b.prop({ kind: 'speaker', x, y: WALL_SPEAKER_Y_UNITS, z: -Z + SPEAKER_STANDOFF_UNITS, yaw: 0, station: 'escritorio' });
+    for (const z of WEST_WALL_SPEAKER_ZS) b.prop({ kind: 'speaker', x: -X + SPEAKER_STANDOFF_UNITS, y: WALL_SPEAKER_Y_UNITS, z, yaw: Math.PI / 2, station: 'escritorio' });
+  });
   b.mirrored(() => {
     b.landmark('Mezanino', -900, -940);
     b.landmark('Sala Mjölnir', 480, -860);

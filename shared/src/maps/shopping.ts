@@ -38,6 +38,11 @@ const SHOPPING_SITES: readonly BombSite[] = [
 const MIRANTE_BASES: readonly [BombPoint, BombPoint] = [{ x: -1090, y: DECK3, z: -1020 }, { x: 1090, y: DECK3, z: 1020 }];
 const PILLAR_XS = [-760, -200, 200, 760];
 const PILLAR_Z = -696;
+/** A pillar speaker's centre stands 20 (half the pillar) plus 8 units from its axis, and this high over its floor. */
+const PILLAR_SPEAKER_STANDOFF_UNITS = 28;
+const PILLAR_SPEAKER_HEIGHT_UNITS = 72;
+/** On the food court deck the pillars wear a wood rail and a menu board stands by one, so the speaker hangs above them. */
+const DECK_PILLAR_SPEAKER_HEIGHT_UNITS = 96;
 /** Escalator sides rise higher still: a step two cells up must not reach the top of a lower panel with a jump. */
 const ESCALATOR_SIDE = 80;
 
@@ -233,8 +238,10 @@ export function buildShopping({ displayCar = true, frozenFountain = false } = {}
       b.block(px, PILLAR_Z, 40, 40, DECK - SLAB, 'white');
       b.block(px, PILLAR_Z, 40, 40, FOOD_CEILING - DECK, 'white', DECK);
     }
-    b.prop({ kind: 'speaker', x: PILLAR_XS[0], y: 72, z: PILLAR_Z + 28, yaw: 0, station: 'shopping' });
-    b.prop({ kind: 'speaker', x: PILLAR_XS[3], y: DECK + 72, z: PILLAR_Z + 28, yaw: 0, station: 'shopping' });
+    // a speaker on the atrium side of every pillar, on the ground floor and the food court deck
+    for (const px of PILLAR_XS) {
+      for (const y of [PILLAR_SPEAKER_HEIGHT_UNITS, DECK + DECK_PILLAR_SPEAKER_HEIGHT_UNITS]) b.prop({ kind: 'speaker', x: px, y, z: PILLAR_Z + PILLAR_SPEAKER_STANDOFF_UNITS, yaw: 0, station: 'shopping' });
+    }
     topFloor(b, MIRANTE_SHOPS[half]);
 
     // glass roof over the atrium: light comes in, airdrops and skydivers fall through

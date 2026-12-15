@@ -120,7 +120,10 @@ function cover(b: MapBuilder): void {
 
 /** Pillars that carry the roof; the food court ones below carry this slab. */
 function pillars(b: MapBuilder): void {
-  for (const px of [-760, -200, 200, 760]) b.block(px, -696, 40, 40, ROOF - DECK3, 'white', DECK3);
+  for (const px of [-760, -200, 200, 760]) {
+    b.block(px, -696, 40, 40, ROOF - DECK3, 'white', DECK3);
+    b.prop({ kind: 'speaker', x: px, y: DECK3 + 72, z: -696 + 28, yaw: 0, station: 'shopping' });
+  }
 }
 
 function bay(b: MapBuilder, x1: number, x2: number, travel: EscalatorTravel, sign: 1 | -1): void {

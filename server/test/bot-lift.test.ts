@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, TICK_RATE, WEAPON, applyCmd, createPlayerState, getMaps, liftAt, spawnState, NO_JAMS } from '@calindra-strike/shared';
+import { CollisionWorld, TICK_RATE, WEAPON, applyCmd, createPlayerState, getMaps, liftAt, liftCab, spawnState, NO_JAMS } from '@calindra-strike/shared';
 import { BotBrain, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -96,5 +96,59 @@ describe('bots and the glass lift', () => {
     }
     assert.ok(arrived > 0, 'stopped at ' + [self.state.x, self.state.y, self.state.z].map(Math.round));
     assert.ok(Math.abs(self.state.y) <= 20);
+  });
+
+  it('a goto inside the shaft is never reached from the cab, and a goto at its doorway stays reached while the cab passes', () => {
+    const [shaft] = shopping.lifts;
+    const inside = (st: { x: number; y: number; z: number }) => liftAt(shopping.lifts, st.x, st.y, st.z) !== undefined;
+    // standing in the cab at the food court level is not arriving at a point in the shaft
+    const rider = agent(0, 192, -616);
+    const env: BotEnv = { world: collision, nav, random: seeded(5), players: [rider], airdrops: [], tick: 0, now: 0, mode: 'ffa' };
+    const brain = new BotBrain(0.5);
+    brain.setDirective({ kind: 'goto', x: 0, y: 192, z: -590 });
+    brain.think(rider, env);
+    assert.ok(inside(rider.state));
+    assert.equal(brain.arrived, false);
+
+    // the doorway node the session picks instead
+    const exit = nav.liftExit(nav.nearest(0, 192, -590)!, 0, -590);
+    assert.ok(exit);
+    const self = agent(0, 0, -450);
+    env.players = [self];
+    brain.setDirective({ kind: 'goto', x: exit.x, y: exit.y, z: exit.z });
+    let arrivedAt = -1;
+    // a real pass is the cab arriving at the exit's floor and waiting there, counted once per arrival
+    let passes = 0;
+    let cabAtExit = false;
+    for (env.tick = 1; env.tick <= TICK_RATE * 90; env.tick++) {
+      collision.liftTick = env.tick;
+      applyCmd(collision, self.state, brain.think(self, env), 1, NO_JAMS);
+      if (arrivedAt < 0 && brain.arrived) arrivedAt = env.tick;
+      if (arrivedAt >= 0) {
+        assert.ok(!inside(self.state), `back in the shaft at tick ${env.tick}`);
+        assert.ok(brain.arrived, `lost arrival at tick ${env.tick}`);
+      }
+      // count the cab arriving at the exit's floor from elsewhere, after the pilot got there (an arrival already under way when
+      // the pilot arrives is not a pass yet)
+      const cab = liftCab(shaft, collision.liftTick);
+      const atExit = cab.moving === 0 && Math.abs(cab.y - exit.y) < 1;
+      if (arrivedAt < 0) cabAtExit = atExit;
+      else if (atExit && !cabAtExit) passes++;
+      cabAtExit = atExit;
+    }
+    assert.ok(arrivedAt > 0, 'arrived');
+    assert.ok(Math.abs(self.state.y - exit.y) <= 20);
+    // Independent oracle: the cab is a pure function of the tick, so count from liftCab alone, in a loop of its own over the
+    // same ticks after the arrival, the rising edges of "cab stopped at the exit's floor"
+    const stoppedAtExit = (tick: number) => {
+      const cab = liftCab(shaft, tick);
+      return cab.moving === 0 && Math.abs(cab.y - exit.y) < 1;
+    };
+    let expected = 0;
+    for (let tick = arrivedAt; tick <= TICK_RATE * 90; tick++) if (stoppedAtExit(tick) && !stoppedAtExit(tick - 1)) expected++;
+    const secondsAfterArrival = (TICK_RATE * 90 - arrivedAt) / TICK_RATE;
+    assert.equal(passes, expected, 'the count is one per arrival of the cab at the exit floor');
+    assert.ok(expected > 0, 'the cab stopped at the exit floor while the pilot stood outside');
+    assert.ok(expected < secondsAfterArrival, `${expected} passes is not a per-second count (${secondsAfterArrival} s after arriving)`);
   });
 });

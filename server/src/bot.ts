@@ -51,6 +51,10 @@ export interface BotAgent {
  readonly alive: boolean;
  readonly state: PlayerState;
 }
+/**
+ * A `goto` point must be somewhere a walker can stand outside every lift shaft (see `NavGrid.standTarget`): `think` never
+ * counts standing in a shaft as arriving, since the cab carries the bot off, so a goto inside one would run forever.
+ */
 export type BotDirective = { kind: 'goto'; x: number; y: number; z: number } | { kind: 'engage'; targetId: number };
 
 export interface BotEnv {
@@ -820,7 +824,8 @@ export class BotBrain {
         if (env.tick - this.engageUntouchableSince >= ENGAGE_UNTOUCHABLE_GRACE_TICKS) this.endDirective();
       }
     }
-    this.reached = this.directive?.kind === 'goto' && atPoint(s, this.directive);
+    // Whoever stands in a lift shaft is carried off by the cab, so being there is never arriving.
+    this.reached = this.directive?.kind === 'goto' && atPoint(s, this.directive) && !liftAt(env.world.map.lifts, s.x, s.y, s.z);
     const dt = 1 / TICK_RATE;
     this.updateTemper(s.health, env.tick);
     if (!this.aimInit) {

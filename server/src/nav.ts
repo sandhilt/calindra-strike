@@ -1,4 +1,4 @@
-import { type CollisionWorld, LAVA_MARGIN_UNITS, type Lift, type MapDef, MAX_SPEED, STAND_HEIGHT, lavaWithin, liftRideSeconds } from '@calindra-strike/shared';
+import { type CollisionWorld, LAVA_MARGIN_UNITS, type Lift, type MapDef, MAX_SPEED, STAND_HEIGHT, inFootprint, lavaWithin, liftRideSeconds } from '@calindra-strike/shared';
 
 export interface NavEdge {
   to: number;
@@ -18,6 +18,8 @@ export interface NavNode {
 
 /** Width of one nav cell (units). */
 export const CELL = 48;
+/** How far (horizontally, in units) the node a request resolves to may be from the requested point. */
+export const NAV_SNAP_UNITS = 72;
 const MAX_STEP = 18; // walkable without jumping (stairs)
 const MAX_JUMP = 40; // plain jump reaches 45
 const MAX_DROP = 300; // roofs and perches: bots jump off
@@ -33,6 +35,11 @@ const DIRS = [
   [-1, 1],
   [-1, -1],
 ] as const;
+
+/** What `NavGrid.standTarget` answers: the node to walk to, or the floor whose shaft has no way out. */
+export type StandTarget =
+  | { node: NavNode; moved: boolean; requestedInShaft: boolean }
+  | { node: null; trappedAtY: number };
 
 /**
  * Layered navigation grid generated from the collision boxes: every column of
@@ -201,6 +208,23 @@ export class NavGrid {
     return best;
   }
 
+  /** Distinct heights, ascending, of the nodes whose column lies within `radius` horizontal units of the point. */
+  floorsAt(x: number, z: number, radius = 72): number[] {
+    const ci = Math.round((x - this.minX) / CELL);
+    const cj = Math.round((z - this.minZ) / CELL);
+    const reach = Math.ceil(radius / CELL) + 1;
+    const floors = new Set<number>();
+    for (let i = Math.max(0, ci - reach); i <= Math.min(this.nx - 1, ci + reach); i++) {
+      for (let j = Math.max(0, cj - reach); j <= Math.min(this.nz - 1, cj + reach); j++) {
+        for (const id of this.columns[i * this.nz + j]) {
+          const n = this.nodes[id];
+          if (Math.hypot(n.x - x, n.z - z) <= radius) floors.add(n.y);
+        }
+      }
+    }
+    return [...floors].toSorted((a, b) => a - b);
+  }
+
   /** Every node a player can reach on foot from `start`, walking, stepping, jumping up and dropping down. */
   reachableFrom(start: NavNode): NavNode[] {
     const seen = new Set<number>([start.id]);
@@ -213,6 +237,65 @@ export class NavGrid {
       }
     }
     return queue;
+  }
+
+  /** Whether (x, z) is inside the footprint of any lift shaft, where the cab carries anyone away. */
+  inShaft(x: number, z: number): boolean {
+    return this.map.lifts.some((lift) => inFootprint(lift, x, z));
+  }
+
+  /**
+   * Where a walker who wants to stand at a node inside a lift shaft can actually stand: the cab leaves, so the spot is the
+   * doorway of that floor. Walks flat from `target` through nodes inside the footprint (no lift, jump or drop edge, so the
+   * floor stays the same) and returns the node outside every footprint that is closest to (`x`, `z`), the point the caller
+   * asked for. The node itself when it is not in a shaft; null when no flat walk from the shaft reaches a node outside every footprint (the grid is built with the lift doors open, so a shut door is not the cause: it is a footprint with no doorway on that floor).
+   */
+  liftExit(target: NavNode, x: number, z: number): NavNode | null {
+    if (!this.inShaft(target.x, target.z)) return target;
+    const seen = new Set<number>([target.id]);
+    const queue = [target];
+    let best: NavNode | null = null;
+    let bestD = Infinity;
+    for (let i = 0; i < queue.length; i++) {
+      for (const e of queue[i].edges) {
+        if (e.lift || e.jump || seen.has(e.to)) continue;
+        const n = this.nodes[e.to];
+        if (Math.abs(n.y - target.y) > MAX_STEP) continue;
+        seen.add(n.id);
+        if (this.inShaft(n.x, n.z)) {
+          queue.push(n);
+          continue;
+        }
+        const d = Math.hypot(n.x - x, n.z - z);
+        if (d < bestD) {
+          bestD = d;
+          best = n;
+        }
+      }
+    }
+    return best;
+  }
+
+  /**
+   * The node a walker can stand on for a request at (x, y, z): `nearest` within `NAV_SNAP_UNITS`, and when the request or the
+   * node it resolves to is inside a lift shaft, the floor's doorway (`liftExit`), because the cab carries anyone in the shaft
+   * away. `moved` says the shaft rule replaced the node and `requestedInShaft` whether the point asked for (not just the node
+   * found) is in the footprint, so a caller can word its note exactly. Null when nothing is near enough; `trappedAtY` when the
+   * request is in a shaft whose floor has no flat way out (the grid is built with the doors open, so a shut door is not the cause).
+   *
+   * There is no ceiling on how far the exit may be from the request, on purpose. Each doorway has only a few exit nodes, and a
+   * request outside the footprint whose nearest node on that floor is a shaft node is moved the farthest (163 units at
+   * `(-56, 192, 536)`, across to the far doorway; `nav-lift-exit.test.ts` records it). A ceiling would answer "no way out" for a
+   * floor that has one, and falling back to the shaft node would bring back the cab-carries-you-off loop. Callers say where
+   * the target went (the session's `note`).
+   */
+  standTarget(x: number, y: number, z: number): StandTarget | null {
+    const node = this.nearest(x, y, z);
+    if (!node || Math.hypot(node.x - x, node.z - z) > NAV_SNAP_UNITS) return null;
+    const requestedInShaft = this.inShaft(x, z);
+    if (!requestedInShaft && !this.inShaft(node.x, node.z)) return { node, moved: false, requestedInShaft };
+    const exit = this.liftExit(node, x, z);
+    return exit ? { node: exit, moved: true, requestedInShaft } : { node: null, trappedAtY: node.y };
   }
 
   randomNode(random: () => number): NavNode {

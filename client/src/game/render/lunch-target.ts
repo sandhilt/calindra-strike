@@ -108,7 +108,9 @@ export class LunchTargetView {
     this.ring.scale.setScalar(0.96 + 0.06 * pulse);
   }
 
+  /** Leaves the scene too: a map change replaces the view, and a group left behind keeps drawing the old restaurant's beacon on the new map. */
   dispose(): void {
+    this.group.removeFromParent();
     this.beam.geometry.dispose();
     this.ring.geometry.dispose();
     this.guardRing.geometry.dispose();

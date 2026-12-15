@@ -1,6 +1,7 @@
-import { SPRINT_SPEED_MULT, WEAPON, WEAPONS, jams, reloadTotalTicks, weaponDef, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
+import { SPRINT_SPEED_MULT, STANCE, WEAPON, WEAPONS, jams, reloadTotalTicks, weaponDef, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { type ScopeOverlay, scopeOverlay } from '../game/render/ads-view.ts';
 import type { WeaponSkin } from '../game/render/weapons3d.ts';
+import type { ViewPose } from '../game/render/viewmodel.ts';
 import { WEATHER_IDS, type WeatherId } from '@calindra-strike/shared';
 import { GAME_MODES, type GameMode } from '@calindra-strike/shared';
 import { type EclipseChoice, type ExplorerStart } from './climate.ts';
@@ -40,6 +41,8 @@ export interface ViewerRequest {
   map: string | null;
   /** Opens the **modelo 3D** inspector on the weapon (`inspect=1`), from one of its fixed views (`view=left`). */
   inspect: boolean;
+  /** With the inspector, starts with the gun animating (`animate=1`, the inspector's **animar** row), so a harness can hold a reload or a jam on it. */
+  animate: boolean;
   view: InspectView | null;
 }
 
@@ -119,6 +122,7 @@ export function viewerRequest(search: string): ViewerRequest | null {
     walk: params.get('walk') === '1',
     map: params.get('map'),
     inspect: params.get('inspect') === '1',
+    animate: params.get('animate') === '1',
     view: parseInspectView(params.get('view')),
   };
 }
@@ -190,4 +194,65 @@ const PREVIEW_WALK_SPEED = 250;
 export function previewMovementSpeed(walking: boolean, running: boolean): number {
   if (running) return PREVIEW_WALK_SPEED * SPRINT_SPEED_MULT;
   return walking ? PREVIEW_WALK_SPEED : 0;
+}
+
+/**
+ * Every animation the first-person gun can play, as the debug views offer them: a one-shot or held trigger (`fire`, `burst`), the
+ * hammer's heavy swing (`heavy`), the reload, the draw, the aim, and a jam with its rap. One weapon plays only some of them.
+ */
+export type WeaponAnimation = 'fire' | 'burst' | 'heavy' | 'reload' | 'draw' | 'aim' | 'jam' | 'rap';
+
+/** The animations `def` can play, from its own table row, so a row of the debug panel is enabled only where the game would play it. */
+export function availableAnimations(def: WeaponDef): readonly WeaponAnimation[] {
+  const out: WeaponAnimation[] = [];
+  if (def.fireTicks > 0) out.push('fire', 'burst');
+  if (def.heavy) out.push('heavy');
+  if (def.reloadTiming) out.push('reload');
+  if (def.deployTicks > 0) out.push('draw');
+  if (def.ads) out.push('aim');
+  if (jams(def)) out.push('jam', 'rap');
+  return out;
+}
+
+/** The draw (**sacar**) of the weapon on show: ticks since it began, -1 when none is playing. */
+export interface DrawScrub {
+  elapsed: number;
+}
+
+/** Plays the draw forward by `dtSeconds`; it ends (-1) after `deployTicks`. */
+export function stepDraw(elapsed: number, dtSeconds: number, deployTicks: number): number {
+  if (elapsed < 0) return -1;
+  const next = elapsed + dtSeconds * 60;
+  return next < deployTicks ? next : -1;
+}
+
+/** The `deployFrac` the viewmodel takes: how far the draw has come (0..1), -1 when it is not playing. */
+export function deployFracOf(elapsed: number, deployTicks: number): number {
+  return elapsed >= 0 && deployTicks > 0 ? Math.min(1, elapsed / deployTicks) : -1;
+}
+
+/** What the movement rows of the debug panel hold on the first-person gun, besides the aim. */
+export interface MotionHold {
+  walking: boolean;
+  running: boolean;
+  sliding: boolean;
+  prone: boolean;
+  airborne: boolean;
+  /** -1 (left), 0 or 1 (right). */
+  lean: number;
+}
+
+export const NO_MOTION: MotionHold = { walking: false, running: false, sliding: false, prone: false, airborne: false, lean: 0 };
+
+/** The `ViewPose` fields the movement rows decide. A slide or a lie-down ends a sprint, as in a match. */
+export function motionPose(m: MotionHold): Pick<ViewPose, 'speed' | 'stance' | 'sprinting' | 'sliding' | 'onGround' | 'lean'> {
+  const sprinting = m.running && !m.sliding && !m.prone;
+  return {
+    speed: previewMovementSpeed(m.walking, sprinting),
+    stance: m.prone ? STANCE.PRONE : STANCE.STAND,
+    sprinting,
+    sliding: m.sliding,
+    onGround: !m.airborne,
+    lean: m.lean,
+  };
 }

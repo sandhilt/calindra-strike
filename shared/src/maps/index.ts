@@ -3,6 +3,7 @@ import { buildForja } from './forja.ts';
 import { buildForjaVulcao } from './forja-vulcao.ts';
 import { buildShoppingNatal } from './shopping-natal.ts';
 import { buildShopping } from './shopping.ts';
+import { withSpeakerSpots } from './speaker-spots.ts';
 import type { MapDef } from './types.ts';
 
 export * from './types.ts';
@@ -22,9 +23,14 @@ export { isKitchenFloorSkin } from './shopping-kitchens.ts';
 
 let cache: MapDef[] | null = null;
 
+/** The maps as their builders author them, before the tabled speakers are added (`tools/speaker-spots.ts` reads these). */
+export function buildMaps(): MapDef[] {
+  return [buildForja(), buildEscritorio(), buildShopping(), buildShoppingNatal(), buildForjaVulcao()];
+}
+
 /** Map rotation order. Built lazily and cached (both client and server need identical data). */
 export function getMaps(): MapDef[] {
-  if (!cache) cache = [buildForja(), buildEscritorio(), buildShopping(), buildShoppingNatal(), buildForjaVulcao()];
+  if (!cache) cache = buildMaps().map(withSpeakerSpots);
   return cache;
 }
 

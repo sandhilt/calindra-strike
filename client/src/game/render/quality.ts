@@ -8,6 +8,12 @@
 export const QUALITY_TIERS = ['high', 'low', 'performance'] as const;
 export type Quality = (typeof QUALITY_TIERS)[number];
 
+/** Size and pace of the scope lens target; 0 pixels turns it off. */
+export interface ScopeLensProfile {
+  readonly pixels: number;
+  readonly everyFrames: number;
+}
+
 export const DEFAULT_QUALITY: Quality = 'high';
 
 /** Barrel smoke and casing budgets. A zero turns the effect off. */
@@ -86,6 +92,12 @@ export interface QualityProfile {
   twinkleLights: boolean;
   /** The neon light washing over a lit baseboard's wall and floor (one blended mesh). On for high and low; off for performance, where it is not built. */
   neonWash: boolean;
+  /**
+   * The sniper scope's rear lens shows what the gun sees: the world drawn again from the eye along the aim, at the scope's zoom,
+   * into a square target of `pixels` per side every `everyFrames` frames. High 256 each frame, low 128 every other frame,
+   * performance 0 (no target, no second draw, the lens stays a tinted glass).
+   */
+  scopeLens: ScopeLensProfile;
   /** Minimum gap between redraws of the defuse laptop screen, in ms. */
   laptopScreenRefreshMs: number;
   fx: FxProfile;
@@ -115,6 +127,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     weatherParticles: 1,
     twinkleLights: true,
     neonWash: true,
+    scopeLens: { pixels: 256, everyFrames: 1 },
     laptopScreenRefreshMs: 100,
     fx: { magazines: 8, casings: 32, smokePuffs: 72, tracers: 48, casingChance: 1, beltLinks: 10, sparkle: true, ductLeak: true },
   },
@@ -141,6 +154,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     weatherParticles: 0.5,
     twinkleLights: false,
     neonWash: true,
+    scopeLens: { pixels: 128, everyFrames: 2 },
     laptopScreenRefreshMs: 100,
     fx: { magazines: 4, casings: 8, smokePuffs: 24, tracers: 16, casingChance: 0.4, beltLinks: 6, sparkle: false, ductLeak: false },
   },
@@ -167,6 +181,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     weatherParticles: 0,
     twinkleLights: false,
     neonWash: false,
+    scopeLens: { pixels: 0, everyFrames: 1 },
     laptopScreenRefreshMs: 250,
     fx: { magazines: 2, casings: 0, smokePuffs: 0, tracers: 12, casingChance: 0, beltLinks: 4, sparkle: false, ductLeak: false },
   },

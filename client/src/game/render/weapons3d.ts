@@ -372,6 +372,8 @@ export interface ReloadRig {
   drum: DrumRig | null;
   /** The ammo indicator on the receiver, on a gun with a magazine (see `ammoPipsOf`); null otherwise. */
   ammo: AmmoPipRig | null;
+  /** The rear lens of an open-tube scope, the one that faces the shooter: the first-person view swaps its glass for the scope camera's picture. Null on guns without one. */
+  scopeLens: THREE.Mesh | null;
   /** The ammo belt: its rounds move along the belt path, which bends to follow the box while it is out. Null without a belt. */
   belt: { group: THREE.Group; links: THREE.Object3D[] } | null;
 }
@@ -879,8 +881,19 @@ function scopeRings(g: THREE.Group, radius: number, front: number, rear: number,
   if (merged) g.add(new THREE.Mesh(merged, mats.lime));
 }
 
+/**
+ * Maps a flat-capped cylinder's picture onto the cap that faces the shooter, upright and unmirrored: u follows the gun's x and v its up.
+ * The stock cap UVs turn with the cylinder's own axes, which the quarter turn that lays it along the barrel leaves on their side.
+ */
+function faceCapUvs(geometry: THREE.BufferGeometry, radius: number): void {
+  const position = geometry.getAttribute('position');
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / (2 * radius) + 0.5, 0.5 - position.getZ(i) / (2 * radius));
+  uv.needsUpdate = true;
+}
+
 /** A scope on its mount, which stands on the receiver and reaches up into the tube (or, on an open one, up to the tube's underside). */
-function scope(g: THREE.Group, shape: CylinderShape, receiver: BoxShape, glass: ScopeGlass): void {
+function scope(g: THREE.Group, shape: CylinderShape, receiver: BoxShape, glass: ScopeGlass): THREE.Mesh {
   const [radius, length, y, z] = shape;
   const front = z - length / 2;
   const rear = z + length / 2;
@@ -892,9 +905,11 @@ function scope(g: THREE.Group, shape: CylinderShape, receiver: BoxShape, glass: 
     cyl(g, radius + 0.2, 2, mats.gun2, 0, y, rear);
   }
   cyl(g, radius + 0.1, 0.3, look.lens, 0, y, front - SCOPE_LENS_OFFSET_UNITS);
-  cyl(g, radius - 0.1, 0.3, look.lens, 0, y, rear + SCOPE_LENS_OFFSET_UNITS);
+  const rearLens = cyl(g, radius - 0.1, 0.3, look.lens, 0, y, rear + SCOPE_LENS_OFFSET_UNITS);
+  faceCapUvs(rearLens.geometry, radius - 0.1);
   if (look.ring) scopeRings(g, radius, front, rear, y);
   post(g, receiver, 0, z, 1.2, 1.6, look.open ? y - radius + 0.1 : y - 0.6, mats.gun);
+  return rearLens;
 }
 
 function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sniper']): void {
@@ -906,7 +921,8 @@ function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily[
   const railY = topOf(geometry.barrel) + RAIL_UNITS / 2;
   for (const side of [-1, 1]) bx(g, RAIL_UNITS, RAIL_UNITS, length - 4, mats.lime, side * barrelWidth / 2, railY, barrelZ + 1);
   if (geometry.handguard) modelBox(g, geometry.handguard, mats.poly);
-  scope(g, geometry.optic, geometry.receiver, geometry.glass);
+  const rearLens = scope(g, geometry.optic, geometry.receiver, geometry.glass);
+  if (geometry.glass !== 'coated') rig.scopeLens = rearLens;
   stock(g, geometry.stock);
   const [, , stockLength, stockY, stockZ] = geometry.stock.shape;
   if (geometry.stock.kind === 'fixed') bx(g, 3.1, 1.2, stockLength - 4, mats.lime, 0, stockY + 1, stockZ);
@@ -1120,6 +1136,7 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
     drum: null,
     belt: null,
     ammo: null,
+    scopeLens: null,
   };
   switch (spec.family) {
     case 'special':

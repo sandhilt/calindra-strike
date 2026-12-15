@@ -955,6 +955,7 @@ export function createScenarioExplorer(
       else animateIdle(gun, dt);
     },
     draw() {
+      if (gunShown()) getGun().renderScopeLens(renderer, scene, camera);
       renderer.render(scene, camera);
       if (gunShown()) getGun().render(renderer);
     },

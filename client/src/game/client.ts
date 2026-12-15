@@ -2494,6 +2494,7 @@ export class ClientGame {
       });
     }
 
+    if (showView) this.view.renderScopeLens(this.renderer, this.scene, this.camera);
     this.drawScene();
     if (showView) this.view.render(this.renderer);
 

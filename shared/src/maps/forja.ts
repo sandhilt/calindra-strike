@@ -10,6 +10,14 @@ const ANVIL_TOP = 96;
 const CONE_TIERS = 4;
 const CONE_TIER_UNITS = 24;
 /** The bottom tier is 176 wide and every tier steps in by 16 on each side. */
+/** Where a speaker's centre stands off the wall it hangs on (units): half the cabinet's depth plus its back plate. */
+const SPEAKER_STANDOFF_UNITS = 8;
+/** Perimeter speakers hang between the brand banners (x) and above the baseboard wash (y), in units. */
+const PERIMETER_SPEAKER_XS = [-1000, -300, 300, 1000] as const;
+const PERIMETER_SPEAKER_Y_UNITS = 180;
+/** The anvil base's speakers stand either side of the stairs, low on its concrete side (units). */
+const ANVIL_SPEAKER_X_UNITS = 152;
+const ANVIL_SPEAKER_Y_UNITS = 56;
 const CONE_BASE_HALF_UNITS = 88;
 const CONE_STEP_IN_UNITS = 16;
 /** Lava boxes are this thick, lying on the surface under them (units). */
@@ -81,9 +89,15 @@ export function buildForja({ volcano: withVolcano = false, neon: neonTint = FORJ
     b.deco(-90, 60, -H, 90, 240, -H + 2, 'eitri');
     b.deco(-620, 70, -H, -460, 230, -H + 2, 'logo');
     b.deco(460, 70, -H, 620, 230, -H + 2, 'logo');
+    // speakers on every perimeter wall, between the banners
+    for (const x of PERIMETER_SPEAKER_XS) b.prop({ kind: 'speaker', x, y: PERIMETER_SPEAKER_Y_UNITS, z: -H + SPEAKER_STANDOFF_UNITS, yaw: 0, station: 'forja' });
   });
 
   b.landmark('Bigorna', 0, 0);
+  // the anvil's base carries a speaker either side of each stair
+  b.rotated(() => {
+    for (const x of [-ANVIL_SPEAKER_X_UNITS, ANVIL_SPEAKER_X_UNITS]) b.prop({ kind: 'speaker', x, y: ANVIL_SPEAKER_Y_UNITS, z: -224 - SPEAKER_STANDOFF_UNITS, yaw: Math.PI, station: 'forja' });
+  });
 
   // --- center: the anvil ---
   b.add(-224, 0, -224, 224, 96, 224, 'charcoal');

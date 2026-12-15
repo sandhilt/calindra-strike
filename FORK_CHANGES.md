@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-15
+- The precision guns' scope glass shows what the scope sees: on the high and low tiers the rear lens is a small render target of the world drawn from the eye along the aim at the scope's zoom (`ScopeLens`, `QualityProfile.scopeLens`), so the open tube no longer leaks the scene; performance keeps tinted glass. Client look only, no protocol change.
 - The scenario explorer's **história** row says where it takes effect: the debug defusion laptop and the laptop carried on the stand-in's back (**carregando: laptop**), not only debug defusion. The row was always drawn; only its hint was wrong. Text only.
 
 ### 2026-12-11

@@ -8,8 +8,8 @@
 export const ESCALATOR_GLASS_UNITS = 80;
 /** Depth of the dark handrail on top of the glass (units). */
 export const ESCALATOR_HANDRAIL_UNITS = 4;
-/** How far the glass and handrail sink at the top end, so they finish level with the floor railing (units). The glass ends 16 below the blockers. */
-export const ESCALATOR_TOP_DROP_UNITS = 16;
+/** How far the glass and handrail sink at the top end, so they finish level with the floor railing (units). The glass ends 32 below the blockers. */
+export const ESCALATOR_TOP_DROP_UNITS = 32;
 /** Length of the stretch at the top end over which the glass and handrail sink (units, tuning value). */
 export const ESCALATOR_TOP_TAPER_UNITS = 96;
 

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getMaps } from '@calindra-strike/shared';
+import { RAIL } from '../../shared/src/maps/shopping-levels.ts';
 import { stepGeometry } from '../src/game/render/prop-motion.ts';
 import { ESCALATOR_HANDRAIL_UNITS, ESCALATOR_TOP_DROP_UNITS, ESCALATOR_TOP_TAPER_UNITS, ESCALATOR_GLASS_UNITS, railEdge } from '../src/game/render/escalator-rail.ts';
 
-/** The floor railing at the top of each level: 64 units of glass (RAIL) under a 4 unit charcoal cap. */
-const FLOOR_GLASS_UNITS = 64;
-const FLOOR_CAP_TOP_UNITS = 68;
+/** The floor railing at the top of each level: RAIL units of glass under a 4 unit charcoal cap. */
+const FLOOR_GLASS_UNITS = RAIL;
+const FLOOR_CAP_TOP_UNITS = RAIL + 4;
 
 const SHAPE = { length: 320, height: 192 };
 const RISE = stepGeometry(SHAPE).rise;

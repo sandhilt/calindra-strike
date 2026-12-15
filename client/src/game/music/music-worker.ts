@@ -1,8 +1,7 @@
-import type { StationId } from '@calindra-strike/shared';
-import { stationMusic } from './station-music.ts';
+import { renderMusic, type MusicId } from './station-music.ts';
 
-// Renders a station's song off the main thread: a minute of music takes a second or two of CPU.
-addEventListener('message', (event: MessageEvent<StationId>) => {
-  const samples = stationMusic(event.data);
-  postMessage({ station: event.data, samples }, { transfer: [samples.buffer] });
+// Renders a song off the main thread: a minute of music takes a second or two of CPU.
+addEventListener('message', (event: MessageEvent<MusicId>) => {
+  const samples = renderMusic(event.data);
+  postMessage({ id: event.data, samples }, { transfer: [samples.buffer] });
 });

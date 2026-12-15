@@ -1,10 +1,10 @@
-// Renders every station's song to a WAV file, to listen to the station music outside the game:
+// Renders every station's song and the main menu's to WAV files, to listen to them outside the game:
 //   node client/scripts/render-station-music.ts [outDir]
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { compose } from '../src/game/music/compose.ts';
 import { renderSong } from '../src/game/music/synth.ts';
-import { SONGS } from '../src/game/music/songs.ts';
+import { MENU_SONG, SONGS } from '../src/game/music/songs.ts';
 import { STATION_MUSIC_RATE } from '../src/game/music/station-music.ts';
 
 function wav(samples: Float32Array, rate: number): Buffer {
@@ -28,7 +28,7 @@ function wav(samples: Float32Array, rate: number): Buffer {
 
 const out = process.argv[2] ?? 'station-music';
 mkdirSync(out, { recursive: true });
-for (const [station, song] of Object.entries(SONGS)) {
+for (const [station, song] of [...Object.entries(SONGS), ['menu', MENU_SONG] as const]) {
   const started = performance.now();
   const samples = renderSong(song, compose(song), STATION_MUSIC_RATE);
   writeFileSync(join(out, `${station}.wav`), wav(samples, STATION_MUSIC_RATE));

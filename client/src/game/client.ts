@@ -128,6 +128,7 @@ import { ColleaguesView } from './render/colleagues.ts';
 import { signCanvas } from './render/store-signs.ts';
 import { followersOf, followersText, lunchAnnouncement, LUNCH_RUSH_PITCH, LUNCH_RUSH_TAG, lunchMessage, lunchRole, lunchStatus, lunchView, type LunchView } from './lunch.ts';
 import { LunchTargetView, type LunchTarget } from './render/lunch-target.ts';
+import { MODE_BRIEFS, briefKey } from './mode-brief.ts';
 import { CARRAPETA_GOLD, CARRAPETA_SYMBOL, carrapetaFeed, carrapetaRole, carrapetaStatus, compareScoreRows, weaponAmmo } from './carrapeta.ts';
 import { CarrapetaView } from './render/carrapeta.ts';
 import { friendlyFireMarker } from './friendly-fire.ts';
@@ -398,6 +399,8 @@ export class ClientGame {
   private lunch: LunchView | null = null;
   private colleaguesView?: ColleaguesView;
   private lunchTargetView?: LunchTargetView;
+  /** The live match whose mode was last explained (`briefKey`). */
+  private briefed: string | null = null;
   private carrapeta: CarrapetaSnapshot | null = null;
   private carrapetaView?: CarrapetaView;
   private announcedCarrapeta = false;
@@ -1078,6 +1081,7 @@ export class ClientGame {
   }
 
   private onSnap(m: Extract<ServerMsg, { t: 'snap' }>): void {
+    this.briefMode();
     const wasWatchingRound = this.deadWatchingRound();
     if (m.el?.kind === 'playing' && m.el.number !== this.elimination?.number) {
       this.alive = false;
@@ -1609,6 +1613,16 @@ export class ClientGame {
     return this.cameraMode === 'first' ? this.followedId : -1;
   }
 
+  /** Explains the mode once as each live match starts, or as the player joins one, after the weapon list has closed and the player is in the drop. */
+  private briefMode(): void {
+    const key = briefKey(this.match);
+    if (key === this.briefed) return;
+    if (key && !this.spectator && !this.alive) return;
+    this.briefed = key;
+    if (key) this.hud.announceModeBrief(MODE_BRIEFS[this.match.mode]);
+    else this.hud.clearModeBrief();
+  }
+
   /** The restaurant of this round, for the beacon: null outside the mode. */
   private lunchTarget(): LunchTarget | null {
     const place = this.lunch ? this.map.restaurants[this.lunch.target] : undefined;
@@ -1644,6 +1658,7 @@ export class ClientGame {
   private onMatch(info: MatchInfo): void {
     const before = this.match;
     this.match = info;
+    this.briefMode();
     // The rebuy memory is per match: a new match going live forgets the last purchase.
     if (info.phase === 'live' && before.phase !== 'live') this.lastBought = null;
     this.syncLoadoutLock();

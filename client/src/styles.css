@@ -3391,6 +3391,8 @@ input:focus-visible {
   text-transform: uppercase;
 }
 .carrapeta-banner span { color: #fff1d7; }
+/* The mode brief ends just above the free-fall panel, so the drop readout never covers it; a lunch banner makes it wait (`Hud.announceModeBrief`). */
+.mode-banner { top: auto; bottom: calc(38% + 12px); max-width: min(640px, 86vw); }
 .carrapeta-status {
   max-width: calc(100% - 24px);
   color: #ffe9a8;

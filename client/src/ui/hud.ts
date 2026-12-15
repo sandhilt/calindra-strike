@@ -17,6 +17,7 @@ import type { SpectatorAction } from '../game/spectate/controls.ts';
 import { boardTotals, spectatorStrip, totalsLabel, watchingLabel, watchTint, type SpectatorRow } from '../game/spectate/board.ts';
 import type { ScopeOverlay } from '../game/render/ads-view.ts';
 import type { WeaponIcon } from '../game/render/weapon-icons.ts';
+import { MODE_BRIEF_MS, type ModeBrief } from '../game/mode-brief.ts';
 import { ICONS, h, svg } from './dom.ts';
 import { STANCE, type Stance } from '@calindra-strike/shared';
 import { STANCE_VIEWS, leanTilt } from './stance-view.ts';
@@ -151,6 +152,11 @@ export class Hud {
   private eventSlot: EventBannerSlot<EventBanner> = emptyEventSlot();
   private eventTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly lunchBanner = h('div', { class: 'lunch-banner hidden', role: 'alert' });
+  private readonly modeBanner = h('div', { class: 'lunch-banner carrapeta-banner mode-banner hidden', role: 'status' });
+  private modeBannerTimer: ReturnType<typeof setTimeout> | undefined;
+  /** A brief that came while the lunch banner was up: the two share the middle of the screen, so it waits for the lunch one. */
+  private waitingBrief: ModeBrief | undefined;
+  private shownBrief: ModeBrief | undefined;
   private lunchBannerTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly carrapetaBanner = h('div', { class: 'lunch-banner carrapeta-banner hidden', role: 'alert' });
   private carrapetaBannerTimer: ReturnType<typeof setTimeout> | undefined;
@@ -329,6 +335,7 @@ export class Hud {
       this.jamNotice,
       this.eventBanner,
       this.lunchBanner,
+      this.modeBanner,
       this.carrapetaAura,
       this.carrapetaBanner,
       this.carrapetaStatus,
@@ -600,6 +607,12 @@ export class Hud {
   /** Big centred banner at the start of a lunch round: the restaurant's logo and name, and the rush hour call when it is one. */
   announceLunch(logo: HTMLCanvasElement, restaurant: string, rush: { tag: string; pitch: string } | null, durationMs = LUNCH_BANNER_MS): void {
     clearTimeout(this.lunchBannerTimer);
+    // A mode brief on screen steps aside and comes back whole when the lunch banner goes.
+    if (this.shownBrief && !this.modeBanner.classList.contains('hidden')) {
+      this.waitingBrief = this.shownBrief;
+      clearTimeout(this.modeBannerTimer);
+      this.modeBanner.classList.add('hidden');
+    }
     logo.className = 'lunch-logo';
     const nodes: Node[] = [h('span', { class: 'lunch-kicker', text: 'destino do almoço' }), logo, h('b', { class: 'lunch-name', text: restaurant })];
     if (rush) nodes.push(h('strong', { class: 'lunch-rush', text: rush.tag }), h('span', { class: 'lunch-pitch', text: rush.pitch }));
@@ -609,12 +622,42 @@ export class Hud {
     this.lunchBanner.style.animation = 'none';
     void this.lunchBanner.offsetWidth;
     this.lunchBanner.style.animation = '';
-    this.lunchBannerTimer = setTimeout(() => this.lunchBanner.classList.add('hidden'), durationMs);
+    this.lunchBannerTimer = setTimeout(() => this.clearLunchBanner(), durationMs);
   }
 
   clearLunchBanner(): void {
     clearTimeout(this.lunchBannerTimer);
     this.lunchBanner.classList.add('hidden');
+    const waiting = this.waitingBrief;
+    this.waitingBrief = undefined;
+    if (waiting) this.announceModeBrief(waiting);
+  }
+
+  /** The mode's explanation as the match starts, drawn like the Carrapeta banners. */
+  announceModeBrief(brief: ModeBrief): void {
+    if (!this.lunchBanner.classList.contains('hidden')) {
+      this.waitingBrief = brief;
+      return;
+    }
+    clearTimeout(this.modeBannerTimer);
+    this.shownBrief = brief;
+    this.modeBanner.replaceChildren(
+      h('strong', { class: 'carrapeta-symbol', 'aria-hidden': 'true' }, [svg(ICONS[brief.icon])]),
+      h('b', { class: 'lunch-name', text: brief.title }),
+      h('span', { text: brief.text }),
+    );
+    this.modeBanner.style.setProperty('--carrapeta-banner-duration', `${MODE_BRIEF_MS}ms`);
+    this.modeBanner.classList.add('hidden');
+    void this.modeBanner.offsetWidth;
+    this.modeBanner.classList.remove('hidden');
+    this.modeBannerTimer = setTimeout(() => this.clearModeBrief(), MODE_BRIEF_MS);
+  }
+
+  clearModeBrief(): void {
+    this.waitingBrief = undefined;
+    this.shownBrief = undefined;
+    clearTimeout(this.modeBannerTimer);
+    this.modeBanner.classList.add('hidden');
   }
 
   announceCarrapeta(kind: CarrapetaBanner): void {

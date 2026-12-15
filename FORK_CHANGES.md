@@ -9,6 +9,9 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-15
+- The scenario explorer's **história** row says where it takes effect: the debug defusion laptop and the laptop carried on the stand-in's back (**carregando: laptop**), not only debug defusion. The row was always drawn; only its hint was wrong. Text only.
+
 ### 2026-12-11
 
 - Correction to the 2026-12-08 entry, which says outside-the-map targets still refuse: they follow the same snap rules as any other target. Docs and tests for MCP `move_to` now state that a target outside the map snaps inside when it lies in the map's boundary wall, because the wall counts as solid (Forja `(-1600, -1600)` goes to `(-1512, -1512)`). An outside target is still refused when the wall has no reachable standable spot within 160 units (the solid text) or when it lies past the wall's outer face with no solid and no ground within 72 units ("Target unreachable on navigation grid (outside the map or in lava)"). The docs also say the stored intent is the snapped one and keeps its `note` after arrival until another intent replaces it. Tests pin the boundary snap and both refusals and sweep every map outside its node box; `MOVE_TO_FLOOR_SLACK_UNITS` is exported for them, and the test helper `moved` no longer swallows unexpected errors (`tools/test/session.test.ts`).

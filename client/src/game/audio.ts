@@ -130,7 +130,7 @@ export interface AmbientLoop {
 }
 
 /** Settings volume 0..1 maps to master gain by this factor; the announcer voice reads the same knob back. */
-const MASTER_GAIN_PER_VOLUME = 0.9;
+export const MASTER_GAIN_PER_VOLUME = 0.9;
 
 /**
  * All sound effects are synthesized with WebAudio at runtime: no sampled

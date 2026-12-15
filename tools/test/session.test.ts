@@ -1922,7 +1922,8 @@ test('an active hunt survives a map change and walks again once alive on the new
   assert.equal(intentOf(session), 'hunt');
   deadSnap(socket);
   livingSnap(socket, { dropping: true, onGround: false });
-  livingSnap(socket, { x: 0, y: 0, z: 0, dropping: false, onGround: true });
+  // A rival gives the hunt a goal; the Escritório has no supply stand to walk to any more.
+  livingSnap(socket, { x: 0, y: 0, z: 0, dropping: false, onGround: true }, [[2, 100, 0, 0, 0, 0, RF_ALIVE, 2]]);
   for (let i = 0; i < 3; i++) for (const fn of jobs.values()) fn();
   const buttons = (JSON.parse(socket.sent.at(-1)!).c as number[][]).map((c) => c[1]);
   assert.ok(buttons.some((b) => b & BTN.FWD), 'the pilot walks on the new map, buttons ' + buttons);

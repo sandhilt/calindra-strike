@@ -116,6 +116,14 @@ const WEATHER_WIND_GAIN = 0.05;
 const WEATHER_HUSH_HIGHPASS_HZ = 250;
 const WEATHER_HUSH_LOWPASS_HZ = 3200;
 const WEATHER_HUSH_GAIN = 0.014;
+/**
+ * Falling snow: a soft, steady hiss of flakes, band-limited so it is a muffled sift and not the rain's sizzle. Snow used
+ * to sound only through its wind (0.2 of the wind bed), which was almost silent; the level scales this directly, so
+ * neve (0.8) plays at 0.04 and nevasca (1) at 0.05, under the rain's 0.07 (tuning values).
+ */
+const WEATHER_SNOW_HIGHPASS_HZ = 500;
+const WEATHER_SNOW_LOWPASS_HZ = 4200;
+const WEATHER_SNOW_GAIN = 0.05;
 /** The thunder's share of its authored level: a strike should be noticed, not startle. */
 const WEATHER_THUNDER_GAIN_SHARE = 0.6;
 const WEATHER_GUST_HZ = 0.13;
@@ -148,7 +156,7 @@ export class Sfx {
   private listenerPos = { x: 0, y: 0, z: 0 };
   private lastImpactAt = -1;
   private lastHissAt = -1;
-  private weatherBed: { rain: GainNode; wind: GainNode; hush: GainNode } | null = null;
+  private weatherBed: { rain: GainNode; wind: GainNode; hush: GainNode; snow: GainNode } | null = null;
   /** Thunder queued and not yet over, so leaving the weather can drop it before it sounds. */
   private readonly thunders = new Set<StereoPannerNode>();
 
@@ -661,22 +669,23 @@ export class Sfx {
   }
 
   /**
-   * The weather bed of a map with weather: a hiss of rain, a gusting wind and the hush of a dense fog, none positional,
+   * The weather bed of a map with weather: a hiss of rain, a gusting wind, the hush of a dense fog and the sift of snow, none positional,
    * each 0..1. Its gains ease toward the new levels, so a climate change is a slow fade. Called at the HUD rate, never
    * per frame.
    */
-  setWeatherBed({ rain, wind, hush }: WeatherBedLevels): void {
+  setWeatherBed({ rain, wind, hush, snow }: WeatherBedLevels): void {
     if (!this.weatherBed) {
-      if (rain <= 0.001 && wind <= 0.001 && hush <= 0.001) return;
+      if (rain <= 0.001 && wind <= 0.001 && hush <= 0.001 && snow <= 0.001) return;
       this.weatherBed = this.startWeatherBed();
     }
     const t = this.ctx.currentTime;
     this.weatherBed.rain.gain.setTargetAtTime(rain * WEATHER_RAIN_GAIN, t, WEATHER_BED_SMOOTH_SECONDS);
     this.weatherBed.wind.gain.setTargetAtTime(wind * WEATHER_WIND_GAIN, t, WEATHER_BED_SMOOTH_SECONDS);
     this.weatherBed.hush.gain.setTargetAtTime(hush * WEATHER_HUSH_GAIN, t, WEATHER_BED_SMOOTH_SECONDS);
+    this.weatherBed.snow.gain.setTargetAtTime(snow * WEATHER_SNOW_GAIN, t, WEATHER_BED_SMOOTH_SECONDS);
   }
 
-  private startWeatherBed(): { rain: GainNode; wind: GainNode; hush: GainNode } {
+  private startWeatherBed(): { rain: GainNode; wind: GainNode; hush: GainNode; snow: GainNode } {
     const rainSrc = this.ctx.createBufferSource();
     rainSrc.buffer = this.noise;
     rainSrc.loop = true;
@@ -707,11 +716,19 @@ export class Sfx {
     hush.gain.value = 0;
     hushSrc.connect(this.ambientFilter({ type: 'highpass', hz: WEATHER_HUSH_HIGHPASS_HZ })).connect(this.ambientFilter({ type: 'lowpass', hz: WEATHER_HUSH_LOWPASS_HZ })).connect(hush).connect(this.master);
 
+    const snowSrc = this.ctx.createBufferSource();
+    snowSrc.buffer = this.noise;
+    snowSrc.loop = true;
+    const snow = this.ctx.createGain();
+    snow.gain.value = 0;
+    snowSrc.connect(this.ambientFilter({ type: 'highpass', hz: WEATHER_SNOW_HIGHPASS_HZ })).connect(this.ambientFilter({ type: 'lowpass', hz: WEATHER_SNOW_LOWPASS_HZ })).connect(snow).connect(this.master);
+
     rainSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
     windSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
     hushSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
+    snowSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
     swell.start();
-    return { rain, wind, hush };
+    return { rain, wind, hush, snow };
   }
 
   /**
@@ -725,7 +742,7 @@ export class Sfx {
     pan.pan.value = Math.sin(azimuth) * WEATHER_THUNDER_PAN;
     pan.connect(this.master);
     let end = 0;
-    for (const l of thunderLayers(distanceUnits)) {
+    for (const l of thunderLayers(distanceUnits, Math.random())) {
       this.noiseBurst(pan, t + l.at, l.hz, l.q, l.attack, l.decay, l.gain * WEATHER_THUNDER_GAIN_SHARE, l.filter);
       end = Math.max(end, l.at + l.attack + l.decay);
     }

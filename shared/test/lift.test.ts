@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BTN, CollisionWorld, PLAYER_RADIUS, LIFT_CARRY_UNITS, LIFT_CLOCK_SLACK_TICKS, LIFT_SPEED_UNITS, LIFT_STOP_WAIT_TICKS, MapBuilder, TICK_MS, WEAPON,
-  applyCmd, carriedBy, createPlayerState, getMaps, inLiftCab, liftAt, liftCab, liftClockTick, liftDoorOpen, LIFT_DOOR_CLOSE_TICKS, liftRideSeconds, spawnState, type Cmd, type Lift, type MapDef, NO_JAMS,
+  applyCmd, carriedBy, createPlayerState, getMaps, inLiftCab, liftAt, liftCab, liftClockTick, liftDoorOpen, LIFT_DOOR_CLOSE_TICKS, liftRideSeconds, LIFT_DROP_MARGIN_UNITS, overLift, spawnState, type Cmd, type Lift, type MapDef, NO_JAMS,
 } from '../src/index.ts';
 
 const LIFT: Lift = { minX: -56, maxX: 56, minZ: 100, maxZ: 212, stops: [0, 192, 384], doors: [] };
@@ -390,5 +390,24 @@ describe('inLiftCab', () => {
 
   it('is false on a map with no lifts', () => {
     assert.equal(inLiftCab([], 0, 0, 150, waiting), false);
+  });
+});
+
+describe('overLift', () => {
+  it('is true inside the footprint and within the margin around it, at any height', () => {
+    assert.equal(overLift([LIFT], 0, 150), true);
+    assert.equal(overLift([LIFT], LIFT.maxX + LIFT_DROP_MARGIN_UNITS, LIFT.maxZ + LIFT_DROP_MARGIN_UNITS), true);
+  });
+
+  it('is false past the margin, and with a margin of 0 just outside the footprint', () => {
+    assert.equal(overLift([LIFT], LIFT.maxX + LIFT_DROP_MARGIN_UNITS + 1, 150), false);
+    assert.equal(overLift([LIFT], 0, LIFT.minZ - LIFT_DROP_MARGIN_UNITS - 1), false);
+    assert.equal(overLift([LIFT], LIFT.maxX + 1, 150, 0), false);
+    assert.equal(overLift([], 0, 150), false);
+  });
+
+  it('checks every shaft of a map', () => {
+    const second: Lift = { ...LIFT, minZ: -212, maxZ: -100 };
+    assert.equal(overLift([LIFT, second], 0, -150), true);
   });
 });

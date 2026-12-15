@@ -9,9 +9,15 @@ type Speaker = Extract<MapProp, { kind: 'speaker' }>;
 const WIDTH_UNITS = 22;
 const HEIGHT_UNITS = 16;
 const DEPTH_UNITS = 12;
-/** How far behind its centre a speaker's mount face stands, and how far past it the mount must reach (units). */
-const MOUNT_DISTANCE_UNITS = 8;
-const MOUNT_PROBE_UNITS = 1;
+/**
+ * How far behind its centre the cabinet's rearmost drawn piece reaches (units): the back plate of every station but the Escritório's,
+ * which draws the bare cabinet. A wall must stand within that reach, or a gap shows between the two.
+ */
+const BACK_PLATE_REACH_UNITS = 10;
+const BARE_BACK_REACH_UNITS = DEPTH_UNITS / 2;
+const MOUNT_PROBE_UNITS = 0.5;
+/** Two speakers closer than this are one placed twice (units, tuning value). */
+const MIN_SPACING_UNITS = 24;
 /** A speaker that rests on a surface may float this far over it (units, tuning value). */
 const REST_SLACK_UNITS = 2;
 /** The least speakers each map must have, so music is never far from a player (tuning value, one per map family). */
@@ -35,6 +41,13 @@ for (const map of getMaps()) {
       for (const s of speakers) assert.ok(Math.abs(Math.sin(2 * s.yaw)) < 1e-6, `(${s.x}, ${s.z}) yaw ${s.yaw}`);
     });
 
+    it('never places one twice', () => {
+      speakers.forEach((a, i) => speakers.slice(i + 1).forEach((b) => {
+        const apart = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+        assert.ok(apart >= MIN_SPACING_UNITS, `speakers (${a.x}, ${a.y}, ${a.z}) and (${b.x}, ${b.y}, ${b.z}) are ${apart} apart`);
+      }));
+    });
+
     it('hangs on a wall or rests on something, and never sits inside a drawn box', () => {
       for (const s of speakers) {
         const f = facing(s.yaw);
@@ -45,8 +58,9 @@ for (const map of getMaps()) {
           s.y + HEIGHT_UNITS / 2 > b.min.y + 0.5 && s.y - HEIGHT_UNITS / 2 < b.max.y - 0.5 &&
           s.z + halfZ > b.min.z + 0.5 && s.z - halfZ < b.max.z - 0.5);
         assert.equal(inside, undefined, `speaker (${s.x}, ${s.y}, ${s.z}) is inside a drawn ${inside?.mat} box`);
-        const bx = s.x - f.x * (MOUNT_DISTANCE_UNITS + MOUNT_PROBE_UNITS);
-        const bz = s.z - f.z * (MOUNT_DISTANCE_UNITS + MOUNT_PROBE_UNITS);
+        const reach = s.station === 'escritorio' ? BARE_BACK_REACH_UNITS : BACK_PLATE_REACH_UNITS;
+        const bx = s.x - f.x * (reach + MOUNT_PROBE_UNITS);
+        const bz = s.z - f.z * (reach + MOUNT_PROBE_UNITS);
         const hung = solids.some((b) => bx >= b.min.x && bx <= b.max.x && bz >= b.min.z && bz <= b.max.z && s.y >= b.min.y && s.y <= b.max.y);
         const floor = s.y - HEIGHT_UNITS / 2;
         const rests = solids.some((b) => s.x >= b.min.x && s.x <= b.max.x && s.z >= b.min.z && s.z <= b.max.z && Math.abs(b.max.y - floor) <= REST_SLACK_UNITS);
@@ -55,3 +69,20 @@ for (const map of getMaps()) {
     });
   });
 }
+
+describe('shopping pillar speakers', () => {
+  const PILLAR_XS = [-760, -200, 200, 760];
+  /** Ground floor, food court deck and Mirante heights, as authored in `shopping.ts` and `shopping-top.ts`. */
+  const HEIGHTS = [72, 192 + 96, 384 + 72];
+  for (const id of ['shopping', 'shopping-natal']) {
+    it(`${id} has exactly one on each pillar's atrium side, per floor and per half`, () => {
+      const map = getMaps().find((m) => m.id === id);
+      assert.ok(map);
+      const speakers = map.props.filter((p): p is Speaker => p.kind === 'speaker');
+      for (const x of PILLAR_XS) for (const y of HEIGHTS) for (const half of [1, -1]) {
+        const here = speakers.filter((s) => s.x === half * x && s.y === y && s.z === half * -668);
+        assert.equal(here.length, 1, `pillar x ${half * x}, height ${y}`);
+      }
+    });
+  }
+});

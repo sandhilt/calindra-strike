@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { FORJA_NEON_LIME, buildForja } from '../src/maps/forja.ts';
-import { VULCAO_CONTAINER_TINT, VULCAO_NEON_BLOOD_RED, buildForjaVulcao } from '../src/maps/forja-vulcao.ts';
+import { VULCAO_ACCENT, VULCAO_LIGHT_RED, VULCAO_NEON_BLOOD_RED, buildForjaVulcao } from '../src/maps/forja-vulcao.ts';
 import { getMaps, lavaAt, overLava } from '../src/index.ts';
 import type { Box, MapDef } from '../src/maps/types.ts';
 
@@ -18,11 +18,11 @@ function missingFrom(from: readonly Box[], to: readonly Box[]): Box[] {
 }
 
 describe('Forja: Vulcão inherits the base map', () => {
-  it('is the base map with the anvil core replaced by the volcano and the containers retinted', () => {
-    assert.deepEqual(missingFrom(base.boxes, variant.boxes).filter(notNeon).map((box) => box.mat), ['lime', 'container', 'container', 'container', 'container']);
+  it('is the base map with the anvil core replaced by the volcano', () => {
+    assert.deepEqual(missingFrom(base.boxes, variant.boxes).filter(notNeon).map((box) => box.mat), ['lime']);
     const added = missingFrom(variant.boxes, base.boxes).filter(notNeon);
     assert.ok(added.length > 0);
-    assert.ok(added.every((box) => box.mat === 'lava' || box.mat === 'charcoal' || box.mat === 'brick' || box.mat === 'container'));
+    assert.ok(added.every((box) => box.mat === 'lava' || box.mat === 'charcoal' || box.mat === 'brick'));
   });
 
   it('keeps every other box, feature and landing point of the base', () => {
@@ -30,7 +30,7 @@ describe('Forja: Vulcão inherits the base map', () => {
     assert.deepEqual(variant.airdropPoints, base.airdropPoints);
     assert.deepEqual(variant.supplies, base.supplies);
     assert.deepEqual(variant.lifts, base.lifts);
-    assert.deepEqual(variant.lights, base.lights);
+    assert.deepEqual(variant.lights.map(({ color: _, ...light }) => light), base.lights.map(({ color: _, ...light }) => light));
     assert.equal(variant.weather, base.weather);
   });
 
@@ -57,12 +57,15 @@ describe('Forja: Vulcão inherits the base map', () => {
     assert.deepEqual(red.washes.map((p) => ({ ...p, color: 0 })), lime.washes.map((p) => ({ ...p, color: 0 })));
   });
 
-  it('keeps the shipping containers green under the warm light, by tinting them and nothing else about them', () => {
+  it('repaints every lime in red: the theme accent and the light halos, with the boxes untouched', () => {
+    assert.equal(base.theme.accent, undefined);
+    assert.equal(variant.theme.accent, VULCAO_ACCENT);
+    assert.ok(variant.lights.length > 0 && variant.lights.length === base.lights.length);
+    assert.ok(variant.lights.every((light) => light.color === VULCAO_LIGHT_RED));
+    assert.ok(base.lights.every((light) => light.color !== VULCAO_LIGHT_RED));
     const containers = (map: MapDef) => map.boxes.filter((box) => box.mat === 'container');
     assert.equal(containers(variant).length, 4);
-    assert.ok(containers(base).every((box) => box.tint === undefined));
-    assert.ok(containers(variant).every((box) => box.tint === VULCAO_CONTAINER_TINT));
-    assert.deepEqual(containers(variant).map(({ tint: _, ...box }) => box), containers(base).map(({ tint: _, ...box }) => box));
+    assert.deepEqual(containers(variant), containers(base));
   });
 
   it('keeps the base map free of lava and volcano smoke', () => {

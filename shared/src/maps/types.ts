@@ -163,6 +163,11 @@ export interface MapTheme {
   hemiSky: string;
   hemiGround: string;
   hemiIntensity: number;
+  /**
+   * Repaints the map's lime (the neon and banner trim, the containers, the Eitri and logo marks) in this colour (`#rrggbb`).
+   * Look only, read by the client; a map without one keeps the lime.
+   */
+  accent?: string;
   snow?: SnowTheme;
   /** Replaces what the day cycle would derive from this day theme for the afternoon or the night. */
   phases?: Partial<Record<'afternoon' | 'night', Partial<Omit<MapTheme, 'phases' | 'snow'>>>>;

@@ -2,6 +2,7 @@ import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, type Box, type Map
 import * as THREE from 'three';
 import type { DayLook } from './day-look.ts';
 import type { QualityProfile } from './quality.ts';
+import { withAccent } from './accent.ts';
 import { glowMaterial } from './glow.ts';
 import { isWalkIn } from './mat-sides.ts';
 import { clipHaloToBand } from './halo-clip.ts';
@@ -52,10 +53,13 @@ function faceUV(n: [number, number, number], p: number[], scale: number, b: Box,
   return [(p[0] * n[2]) / scale, p[1] / scale];
 }
 
+/** The materials whose texture holds lime paint, so `MapTheme.accent` repaints it. */
+const ACCENT_TEXTURES: ReadonlySet<Mat> = new Set(['container', 'crate', 'charcoal']);
+
 /** What a box is drawn as: its map material, or the bright galvanised sheet of an air duct. */
 type Look = Mat | 'duct';
 
-function materialFor(look: Look, christmas: boolean): THREE.Material {
+function materialFor(look: Look, christmas: boolean, accent: string | undefined): THREE.Material {
   // Ducts ring as metal but need a light, low-metalness sheet so they do not read as dark concrete indoors.
   if (look === 'duct') return new THREE.MeshStandardMaterial({ map: TEX.metal(), roughness: 0.35, metalness: 0.2, vertexColors: true });
   const mat = look;
@@ -67,7 +71,7 @@ function materialFor(look: Look, christmas: boolean): THREE.Material {
     case 'lamp':
       return new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: '#ffe7b0', emissiveIntensity: 1.5, roughness: 0.5 });
     case 'lime':
-      return new THREE.MeshStandardMaterial({ color: '#a5fa00', emissive: '#a5fa00', emissiveIntensity: 1.8, roughness: 0.4 });
+      return new THREE.MeshStandardMaterial({ color: accent ?? '#a5fa00', emissive: accent ?? '#a5fa00', emissiveIntensity: 1.8, roughness: 0.4 });
     case 'glass':
       return new THREE.MeshStandardMaterial({
         color: '#cdeeff',
@@ -83,12 +87,12 @@ function materialFor(look: Look, christmas: boolean): THREE.Material {
       return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.9, roughness: 0.3 });
     }
     case 'eitri': {
-      const t = TEX.eitri();
+      const t = withAccent(TEX.eitri(), accent);
       // painted mural: transparent mark with a soft shadow, no square behind it
       return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.45, transparent: true, alphaTest: 0.02, depthWrite: false, roughness: 0.6 });
     }
     case 'logo': {
-      const t = TEX.logo();
+      const t = withAccent(TEX.logo(), accent);
       return new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.7, roughness: 0.5 });
     }
     case 'water':
@@ -112,7 +116,9 @@ function materialFor(look: Look, christmas: boolean): THREE.Material {
     case 'plant':
       return new THREE.MeshStandardMaterial({ map: TEX.plant(), roughness: 0.9, vertexColors: true, side: isWalkIn(mat) ? THREE.DoubleSide : THREE.FrontSide });
     default: {
-      const tex = TEX[mat]?.();
+      const raw = TEX[mat]?.();
+      // the containers and crates carry lime paint and the Eitri mark; a map with an accent repaints it
+      const tex = raw && ACCENT_TEXTURES.has(mat) ? withAccent(raw, accent) : raw;
       const rough: Partial<Record<Mat, number>> = { mirror: 0.08, metal: 0.45, container: 0.55, charcoal: 0.75, desk: 0.55, tile: 0.35 };
       const metal: Partial<Record<Mat, number>> = { mirror: 0.35, metal: 0.55, container: 0.3 };
       return new THREE.MeshStandardMaterial({
@@ -442,7 +448,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     geo.setAttribute('color', new THREE.Float32BufferAttribute(bk.col, 3));
     geo.setIndex(bk.idx);
     geo.computeBoundingSphere();
-    const material = materialFor(mat, map.id === 'shopping-natal');
+    const material = materialFor(mat, map.id === 'shopping-natal', map.theme.accent);
     materials.set(mat, material);
     const mesh = new THREE.Mesh(geo, material);
     const caster = !isBrandMat(mat) && !['glass', 'water', 'ice', 'lava', 'lime', 'lamp', 'glow', 'screen', 'ground', 'carpet', 'eitri', 'logo'].includes(mat);

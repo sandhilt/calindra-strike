@@ -920,7 +920,8 @@ function buildLifts(items: readonly PropOf<'lift'>[], ctx: PropContext): PropGro
 function buildSpeakers(speakers: readonly PropOf<'speaker'>[], { statics }: PropContext): PropGroup {
   const cases: Record<StationId, number> = {
     forja: 0x61503a,
-    'forja-vulcao': 0x61503a,
+    // near black, since the Vulcão's brown walls and red light swallowed the Forja's brown cabinet
+    'forja-vulcao': 0x2a1f22,
     escritorio: 0xddd6c8,
     shopping: 0xe8e9e5,
     'shopping-natal': 0xe8e9e5,

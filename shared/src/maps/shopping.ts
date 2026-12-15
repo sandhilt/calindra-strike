@@ -5,7 +5,8 @@ import { coverShopping } from './shopping-cover.ts';
 import { MEETING_ROOM_CENTRE, MEETING_ROOM_SITE_RADIUS_UNITS, shoppingOffices } from './shopping-offices.ts';
 import { Room } from './room.ts';
 import { buildKitchen, counterTint, KITCHEN_DEPTH, KITCHEN_FLOOR, KITCHEN_HEIGHT, KITCHEN_WIDTH } from './shopping-kitchens.ts';
-import { CANOPY_BOTTOM, DECK, DECK3, DROP_HEIGHT, FACADE_Z, FOOD_CEILING, GALLERY_Z, RAIL, ROOF, ROOF_CLIP_MARGIN, SLAB, WALL, X, Z } from './shopping-levels.ts';
+import { CAMERA_ARM_UNITS } from './security-camera.ts';
+import { CAMERA_HEIGHT_UNITS, CAMERA_PILLARS, CAMERA_SWEEP_RADIANS, CANOPY_BOTTOM, DECK, DECK3, DROP_HEIGHT, FACADE_Z, FOOD_CEILING, GALLERY_Z, RAIL, ROOF, ROOF_CLIP_MARGIN, SLAB, WALL, X, Z } from './shopping-levels.ts';
 import { BASEBOARD_DEPTH_UNITS, dressDeckWalls } from './shopping-deck-walls.ts';
 import { dressStore, storeAccent, TILL_HEIGHT } from './shopping-stores.ts';
 import { LIFT_GAP_HALF, topFloor, type MiranteShops } from './shopping-top.ts';
@@ -43,6 +44,8 @@ const PILLAR_SPEAKER_STANDOFF_UNITS = 28;
 const PILLAR_SPEAKER_HEIGHT_UNITS = 72;
 /** On the food court deck the pillars wear a wood rail and a menu board stands by one, so the speaker hangs above them. */
 const DECK_PILLAR_SPEAKER_HEIGHT_UNITS = 96;
+/** Half the pillars' width: the distance from a pillar's axis to its face (units). */
+const PILLAR_FACE_UNITS = 20;
 /** Escalator sides rise higher still: a step two cells up must not reach the top of a lower panel with a jump. */
 const ESCALATOR_SIDE = 80;
 
@@ -241,6 +244,9 @@ export function buildShopping({ displayCar = true, frozenFountain = false } = {}
     // a speaker on the atrium side of every pillar, on the ground floor and the food court deck
     for (const px of PILLAR_XS) {
       for (const y of [PILLAR_SPEAKER_HEIGHT_UNITS, DECK + DECK_PILLAR_SPEAKER_HEIGHT_UNITS]) b.prop({ kind: 'speaker', x: px, y, z: PILLAR_Z + PILLAR_SPEAKER_STANDOFF_UNITS, yaw: 0, station: 'shopping' });
+    }
+    for (const [floorY, pillars] of [[0, CAMERA_PILLARS.ground], [DECK, CAMERA_PILLARS.deck]] as const) {
+      for (const i of pillars) b.prop({ kind: 'securityCamera', x: PILLAR_XS[i], y: floorY + CAMERA_HEIGHT_UNITS, z: PILLAR_Z + PILLAR_FACE_UNITS + CAMERA_ARM_UNITS, yaw: Math.PI, sweep: CAMERA_SWEEP_RADIANS });
     }
     topFloor(b, MIRANTE_SHOPS[half]);
 

@@ -42,6 +42,7 @@ import { plaqueTexture } from './plaque-art.ts';
 import { storeScreenAtlas } from './store-screen-art.ts';
 import { buildRecycleBins, buildSaleEasels, buildSaleRibbons } from './mall-scenery.ts';
 import { buildTwinkleLights } from './twinkle-lights.ts';
+import { buildSecurityCameras, type SightLine, type Watched } from './security-cameras.ts';
 import { washMesh } from './neon-wash.ts';
 import { buildToyTrains } from './toy-train.ts';
 import { canvasTexture } from './textures.ts';
@@ -57,6 +58,10 @@ export interface PropGroup {
   setQuality(profile: QualityProfile): void;
   /** Dims the group's additive light (0..1). Only groups with additive light have it: a dense fog takes it away, since fog would add its colour. */
   setLight?(level: number): void;
+  /** Tells the groups that watch people (the security cameras) who is where, and whether a wall stands between two points. */
+  watch?(people: readonly Watched[], clear: SightLine): void;
+  /** Whether `watch` has any use now, so the caller skips building its list when no group needs it. */
+  watching?(): boolean;
 }
 
 export interface PropContext {
@@ -1090,6 +1095,7 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   volcanoSmoke: buildVolcanoSmoke,
   cook: still,
   speaker: buildSpeakers,
+  securityCamera: buildSecurityCameras,
   adScreen: buildAdScreens,
   neonWash: buildNeonWashes,
   storeScreen: buildStoreScreens,
@@ -1118,6 +1124,10 @@ export interface PropsView {
   setQuality(profile: QualityProfile): void;
   /** Dims every prop's additive light (0..1), as the look asks. */
   setLight(level: number): void;
+  /** Hands the people in the world to the cameras that watch them. */
+  watch(people: readonly Watched[], clear: SightLine): void;
+  /** True while some group watches people: a map with cameras on a tier that moves them. */
+  watching(): boolean;
 }
 
 export function buildProps(props: readonly MapProp[], materialOf: PropContext['materialOf'], profile: QualityProfile): PropsView {
@@ -1144,5 +1154,9 @@ export function buildProps(props: readonly MapProp[], materialOf: PropContext['m
     setLight(level) {
       for (const g of groups) g.setLight?.(level);
     },
+    watch(people, clear) {
+      for (const g of groups) g.watch?.(people, clear);
+    },
+    watching: () => groups.some((g) => g.watching?.() === true),
   };
 }

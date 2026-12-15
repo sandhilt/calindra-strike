@@ -55,6 +55,7 @@ import {
   type SpectatorEntry,
   STAND_EYE,
   STAMINA_MAX,
+  STANCE,
   STANCES,
   type ServerMsg,
   type ShotInfo,
@@ -205,6 +206,8 @@ interface Snap {
 
 interface Remote {
   id: number;
+  /** Height of the body the security cameras aim at, from the stance last seen (units above the feet). */
+  watchAim: number;
   avatar: Avatar;
   buf: Snap[];
   visible: boolean;
@@ -1172,7 +1175,7 @@ export class ClientGame {
       let r = this.remotes.get(id);
       if (!r) {
         const n = this.nameOf(id);
-        r = { id, avatar: new Avatar(n.name, n.color, this.map.festive ? FESTIVE_SOLDIER_LOOK : undefined), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader() };
+        r = { id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, this.map.festive ? FESTIVE_SOLDIER_LOOK : undefined), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader() };
         this.scene.add(r.avatar.root);
         this.remotes.set(id, r);
       }
@@ -2460,6 +2463,7 @@ export class ClientGame {
     this.muzzleLight.position.copy(this.camera.position).add(v3.set(0, 0, -40).applyQuaternion(this.camera.quaternion));
     if (this.world) {
       this.world.update(dt, this.liftTick(), this.camera.position);
+      if (this.world.watching()) this.world.watch(this.watchedPeople(), this.sightLine);
       this.updateDayLight(this.world);
       followShadow(this.world.sun, this.camera.position.x, this.camera.position.z, this.world.sunDir);
       this.world.sky.position.copy(this.camera.position);
@@ -2732,6 +2736,38 @@ export class ClientGame {
     return Math.round(this.serverNow() / TICK_MS);
   }
 
+  /** Reused every frame: the feet of everyone a security camera could see. */
+  private readonly watched: { x: number; y: number; z: number; aim: number }[] = [];
+  private readonly watchedSlots: { x: number; y: number; z: number; aim: number }[] = [];
+
+  /** The living players the security cameras watch: every visible remote, and the local player while they play. */
+  private watchedPeople(): readonly { x: number; y: number; z: number; aim: number }[] {
+    this.watched.length = 0;
+    for (const r of this.remotes.values()) if (r.visible) this.watchPut(r.avatar.root.position.x, r.avatar.root.position.y, r.avatar.root.position.z, r.watchAim);
+    if (this.alive && !this.watching()) this.watchPut(this.me.x, this.me.y, this.me.z, STANCES[this.me.stance].aimBody);
+    return this.watched;
+  }
+
+  /** Adds one person to `watched`, reusing a pooled slot so the list never allocates after the first frames. */
+  private watchPut(x: number, y: number, z: number, aim: number): void {
+    const n = this.watched.length;
+    const slot = this.watchedSlots[n] ?? (this.watchedSlots[n] = { x: 0, y: 0, z: 0, aim: 0 });
+    slot.x = x;
+    slot.y = y;
+    slot.z = z;
+    slot.aim = aim;
+    this.watched.push(slot);
+  }
+
+  /** Whether the map's collision leaves a straight line between two points, for the cameras' red light. */
+  private readonly sightLine = (fromX: number, fromY: number, fromZ: number, toX: number, toY: number, toZ: number): boolean => {
+    const dx = toX - fromX;
+    const dy = toY - fromY;
+    const dz = toZ - fromZ;
+    const distance = Math.hypot(dx, dy, dz);
+    return distance < 1 || !this.collision.trace(fromX, fromY, fromZ, dx / distance, dy / distance, dz / distance, distance);
+  };
+
   private updateRemotes(dt: number): void {
     const renderT = this.serverNow() - INTERP_DELAY_MS;
     const camFwd = v3b.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
@@ -2785,6 +2821,7 @@ export class ClientGame {
       r.avatar.setWeapon(s.w as WeaponId, this.skinOf(r.id, s.flags), (s.flags & RF_SHIELD) !== 0);
       this.remoteReloadSounds(r, s);
       const stance = stanceFromFlags(s.flags);
+      r.watchAim = STANCES[stance].aimBody;
       // Bots never send RF_SPRINT, so their run pose follows their speed (run-pose.ts).
       r.running = visualSprint({
         flagged: sprinting,

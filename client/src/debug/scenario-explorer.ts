@@ -1,6 +1,6 @@
 import { stationMusicBuffer } from '../game/music/audio-buffer.ts';
 import * as THREE from 'three';
-import { CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
+import { CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, STANCES, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
 import { SILENT_WEATHER, weatherBedLevels } from '../game/weather-bed.ts';
 import { actionBindingLabel, mouseBinding } from '../game/bindings.ts';
@@ -113,6 +113,15 @@ export function createScenarioExplorer(
   const nothing = () => {};
   let map = maps.find((m) => m.id === start.map) ?? maps[0];
   let collision = new CollisionWorld(map);
+  // The explorer's camera is the one visitor the security cameras can see, so their light can be tried in fly mode too.
+  const visitor = [{ x: 0, y: 0, z: 0, aim: 0 }];
+  const sightLine = (fromX: number, fromY: number, fromZ: number, toX: number, toY: number, toZ: number): boolean => {
+    const dx = toX - fromX;
+    const dy = toY - fromY;
+    const dz = toZ - fromZ;
+    const distance = Math.hypot(dx, dy, dz);
+    return distance < 1 || !collision.trace(fromX, fromY, fromZ, dx / distance, dy / distance, dz / distance, distance);
+  };
   let quality = initialQuality;
   let world = buildWorld(map, scene, QUALITY[quality]);
   let climate: ClimateChoice = climateOnMap(start.climate ?? 'auto', map.weather);
@@ -928,6 +937,15 @@ export function createScenarioExplorer(
       world.sky.position.copy(camera.position);
       applyLight(now);
       world.update(dt, Math.round(now / TICK_MS), camera.position);
+      if (world.watching()) {
+        // Walking, the visitor is the walker in their own stance; flying, a standing figure under the camera.
+        const feet = mode === 'walk' ? player : { x: eye.x, y: eye.y - STANCES[STANCE.STAND].eye, z: eye.z, stance: STANCE.STAND };
+        visitor[0].x = feet.x;
+        visitor[0].y = feet.y;
+        visitor[0].z = feet.z;
+        visitor[0].aim = STANCES[feet.stance].aimBody;
+        world.watch(visitor, sightLine);
+      }
       if (sfx) {
         const f = lookDirection(eye.yaw, eye.pitch);
         sfx.setListener(camera.position.x, camera.position.y, camera.position.z, f.x, f.y, f.z);

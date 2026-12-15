@@ -67,7 +67,7 @@ export function lunchAnnouncement(view: LunchView, restaurant: string): { destin
 
 /** `scored` is false in the warmup, where rounds end without a point. */
 export function lunchMessage(e: LunchEvent, actor: string, colleague: string, scored: boolean): string {
-  const point = scored ? ` ponto dos ${TEAMS[e.team].name}` : ' (aquecimento, sem ponto)';
+  const point = scored ? ` ponto dos ${TEAMS[e.team].name}` : ' (homolog, sem ponto)';
   switch (e.what) {
     case 'follow':
       return `${actor} chamou ${colleague} pro almoço`;

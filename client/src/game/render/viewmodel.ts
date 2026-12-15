@@ -235,6 +235,8 @@ export class ViewModel {
   /** What the scope sees, drawn into the sniper's rear lens; null on a tier with no lens target (performance). */
   private scopeLens: ScopeLens | null = null;
   private scopeLensPixels = 0;
+  /** The glass the gun in hand had before the lens took its place, put back if the lens is dropped under it. */
+  private lensGlass: THREE.Material | null = null;
   private readonly hemi: THREE.HemisphereLight;
   private readonly sun: THREE.DirectionalLight;
 
@@ -294,6 +296,9 @@ export class ViewModel {
 
   private dropScopeLens(): void {
     if (!this.scopeLens) return;
+    const lensMesh = this.model?.rig.scopeLens;
+    if (lensMesh && this.lensGlass && lensMesh.material === this.scopeLens.material) lensMesh.material = this.lensGlass;
+    this.lensGlass = null;
     this.sharedResources.delete(this.scopeLens.material);
     this.scopeLens.dispose();
     this.scopeLens = null;
@@ -451,7 +456,10 @@ export class ViewModel {
     this.flash.visible = false;
     this.applyPlacement(m.group, placementFor(id));
     m.rig.muzzle.add(this.flash);
-    if (this.scopeLens && m.rig.scopeLens) m.rig.scopeLens.material = this.scopeLens.material;
+    if (this.scopeLens && m.rig.scopeLens) {
+      this.lensGlass = m.rig.scopeLens.material as THREE.Material;
+      m.rig.scopeLens.material = this.scopeLens.material;
+    }
     this.kickGroup.add(m.group);
   }
 

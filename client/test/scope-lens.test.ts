@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { WEAPON, WEAPONS, weaponDef } from '@calindra-strike/shared';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
 import { lensDueOnFrame, scopeLensFov } from '../src/game/render/scope-lens.ts';
@@ -38,5 +39,21 @@ test('every open-tube sniper has a rear lens to carry the picture, and no other 
     const open = spec.family === 'sniper' && spec.geometry.glass !== 'coated';
     const rig = buildWeapon(def.id).rig;
     assert.equal(rig.scopeLens !== null, open, def.name);
+  }
+});
+
+test('the rear lens shows its picture upright and unmirrored, as the shooter sees it', () => {
+  const lens = buildWeapon(WEAPON.SNIPER).rig.scopeLens;
+  assert.ok(lens);
+  lens.updateMatrix();
+  const position = lens.geometry.getAttribute('position');
+  const uv = lens.geometry.getAttribute('uv');
+  const point = new THREE.Vector3();
+  let radius = 0;
+  for (let i = 0; i < position.count; i++) radius = Math.max(radius, Math.abs(position.getX(i)), Math.abs(position.getZ(i)));
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i).applyMatrix4(lens.matrix).sub(lens.position);
+    assert.ok(Math.abs(uv.getX(i) - (point.x / (2 * radius) + 0.5)) < 1e-6, 'u follows the gun to the right');
+    assert.ok(Math.abs(uv.getY(i) - (point.y / (2 * radius) + 0.5)) < 1e-6, 'v follows the gun up');
   }
 });

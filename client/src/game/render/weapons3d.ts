@@ -881,6 +881,17 @@ function scopeRings(g: THREE.Group, radius: number, front: number, rear: number,
   if (merged) g.add(new THREE.Mesh(merged, mats.lime));
 }
 
+/**
+ * Maps a flat-capped cylinder's picture onto the cap that faces the shooter, upright and unmirrored: u follows the gun's x and v its up.
+ * The stock cap UVs turn with the cylinder's own axes, which the quarter turn that lays it along the barrel leaves on their side.
+ */
+function faceCapUvs(geometry: THREE.BufferGeometry, radius: number): void {
+  const position = geometry.getAttribute('position');
+  const uv = geometry.getAttribute('uv');
+  for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / (2 * radius) + 0.5, 0.5 - position.getZ(i) / (2 * radius));
+  uv.needsUpdate = true;
+}
+
 /** A scope on its mount, which stands on the receiver and reaches up into the tube (or, on an open one, up to the tube's underside). */
 function scope(g: THREE.Group, shape: CylinderShape, receiver: BoxShape, glass: ScopeGlass): THREE.Mesh {
   const [radius, length, y, z] = shape;
@@ -895,6 +906,7 @@ function scope(g: THREE.Group, shape: CylinderShape, receiver: BoxShape, glass: 
   }
   cyl(g, radius + 0.1, 0.3, look.lens, 0, y, front - SCOPE_LENS_OFFSET_UNITS);
   const rearLens = cyl(g, radius - 0.1, 0.3, look.lens, 0, y, rear + SCOPE_LENS_OFFSET_UNITS);
+  faceCapUvs(rearLens.geometry, radius - 0.1);
   if (look.ring) scopeRings(g, radius, front, rear, y);
   post(g, receiver, 0, z, 1.2, 1.6, look.open ? y - radius + 0.1 : y - 0.6, mats.gun);
   return rearLens;

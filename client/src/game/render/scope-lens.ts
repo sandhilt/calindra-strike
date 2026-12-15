@@ -23,22 +23,35 @@ export function lensDueOnFrame(profile: ScopeLensProfile, frame: number): boolea
  */
 export class ScopeLens {
   readonly material: THREE.MeshBasicMaterial;
-  private readonly target: THREE.WebGLRenderTarget;
+  /** Built on the first draw, when the renderer says which colour format it can draw into. */
+  private target: THREE.WebGLRenderTarget | null = null;
   private readonly camera = new THREE.PerspectiveCamera(20, 1, 0.5, 4000);
   private readonly profile: ScopeLensProfile;
+  private readonly clearColor = new THREE.Color();
   private frame = 0;
 
   constructor(profile: ScopeLensProfile) {
     this.profile = profile;
-    // Half floats keep the light above 1, because the lens is tone mapped like the rest of the gun when it is drawn.
-    this.target = new THREE.WebGLRenderTarget(profile.pixels, profile.pixels, { type: THREE.HalfFloatType, depthBuffer: true });
-    this.material = new THREE.MeshBasicMaterial({ map: this.target.texture, color: LENS_TINT });
+    this.material = new THREE.MeshBasicMaterial({ color: LENS_TINT });
+  }
+
+  private ensureTarget(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
+    if (this.target) return this.target;
+    // Half floats keep the light above 1, because the lens is tone mapped like the rest of the gun when it is drawn. A card that
+    // cannot draw into them gets 8 bits, which clips the brightest light but never leaves the lens broken.
+    const { extensions } = renderer;
+    const type = extensions.has('EXT_color_buffer_float') || extensions.has('EXT_color_buffer_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
+    this.target = new THREE.WebGLRenderTarget(this.profile.pixels, this.profile.pixels, { type, depthBuffer: true });
+    this.material.map = this.target.texture;
+    this.material.needsUpdate = true;
+    return this.target;
   }
 
   /** Redraws the picture when it is due: the world seen from `eye`'s position and heading at `zoomFov`. */
   render(renderer: THREE.WebGLRenderer, world: THREE.Scene, eye: THREE.PerspectiveCamera, zoomFov: number): void {
     if (!lensDueOnFrame(this.profile, this.frame++)) return;
-    const { camera, target } = this;
+    const { camera } = this;
+    const target = this.ensureTarget(renderer);
     camera.fov = scopeLensFov(zoomFov);
     camera.near = eye.near;
     camera.far = eye.far;
@@ -48,7 +61,7 @@ export class ScopeLens {
     const previousTarget = renderer.getRenderTarget();
     const shadows = renderer.shadowMap.autoUpdate;
     // Drawing a scene with a background sets the clear colour, which the main view and the viewer did not ask for.
-    const clearColor = renderer.getClearColor(new THREE.Color());
+    const clearColor = renderer.getClearColor(this.clearColor);
     const clearAlpha = renderer.getClearAlpha();
     // The shadow maps drawn for the main view stay valid, so the second draw does not rebuild them.
     renderer.shadowMap.autoUpdate = false;
@@ -60,7 +73,7 @@ export class ScopeLens {
   }
 
   dispose(): void {
-    this.target.dispose();
+    this.target?.dispose();
     this.material.dispose();
   }
 }

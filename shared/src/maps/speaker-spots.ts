@@ -1,5 +1,5 @@
 import { SPEAKER_SPOTS } from './speaker-spots-table.ts';
-import type { MapDef } from './types.ts';
+import type { Box, MapDef, MapProp } from './types.ts';
 
 export type SpeakerFacing = '+z' | '-z' | '+x' | '-x';
 /** Centre x, y, z (units) and the way the cabinet faces. */
@@ -21,4 +21,30 @@ export function withSpeakerSpots(map: MapDef): MapDef {
     ...map,
     props: [...map.props, ...spots.map(([x, y, z, facing]) => ({ kind: 'speaker' as const, x, y, z, yaw: FACING_YAW[facing], station }))],
   };
+}
+
+/** Props drawn flat on a wall: screens, sale ribbons, plaques and grilles. A speaker never hangs over one. */
+const FLAT_WALL_PROPS: ReadonlySet<MapProp['kind']> = new Set(['adScreen', 'storeScreen', 'saleRibbon', 'plaque', 'vent']);
+/** Half the depth given to a flat prop's stand-in box, around its plane (units). */
+const FLAT_PROP_HALF_DEPTH_UNITS = 1;
+
+/**
+ * The flat wall props of a map as thin look-only boxes over their faces, so the speaker generator and its test can treat a
+ * screen, ribbon, plaque or grille like a sign laid on the wall. A prop faces local -z turned by its yaw, so one with a yaw
+ * near 0 or 180 degrees lies along x.
+ */
+export function flatWallPropBoxes(map: MapDef): Box[] {
+  const boxes: Box[] = [];
+  for (const p of map.props) {
+    if (!FLAT_WALL_PROPS.has(p.kind) || !('width' in p) || !('height' in p) || !('yaw' in p) || !('y' in p)) continue;
+    const alongX = Math.abs(Math.cos(p.yaw)) > Math.SQRT1_2;
+    const halfX = alongX ? p.width / 2 : FLAT_PROP_HALF_DEPTH_UNITS;
+    const halfZ = alongX ? FLAT_PROP_HALF_DEPTH_UNITS : p.width / 2;
+    boxes.push({
+      min: { x: p.x - halfX, y: p.y - p.height / 2, z: p.z - halfZ },
+      max: { x: p.x + halfX, y: p.y + p.height / 2, z: p.z + halfZ },
+      mat: 'screen', solid: false, shootThrough: true, visible: true,
+    });
+  }
+  return boxes;
 }

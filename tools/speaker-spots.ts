@@ -12,7 +12,7 @@
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { CollisionWorld, STAND_EYE, buildMaps, type Box, type MapDef } from '../shared/src/index.ts';
-import type { SpeakerFacing } from '../shared/src/maps/speaker-spots.ts';
+import { flatWallPropBoxes, type SpeakerFacing } from '../shared/src/maps/speaker-spots.ts';
 import { NavGrid } from '../server/src/nav.ts';
 import { walkableNodes } from './sightlines.ts';
 import { SAME_FLOOR_UNITS } from './speaker-coverage.ts';
@@ -137,7 +137,7 @@ export function chooseSpots(map: MapDef, nav: NavGrid, reach: number, max: numbe
   const drawn = new BoxGrid(map.boxes.filter((b) => b.visible));
   // Signs, banners and screens are thin boxes laid on a wall face. They do not collide with the cabinet (its back plate
   // sits in the wall), but a cabinet in front of one covers it, so their area on the wall is off limits.
-  const flushDecor = map.boxes.filter(isFlushDecor);
+  const flushDecor = [...map.boxes.filter(isFlushDecor), ...flatWallPropBoxes(map)];
   const solid = new BoxGrid(map.boxes.filter((b) => b.solid));
   const nodeCells = new Map<string, number[]>();
   nodes.forEach((n, i) => {

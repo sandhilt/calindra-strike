@@ -47,6 +47,7 @@ import {
   RF_GOLD,
   RF_JAM,
   RF_SHIELD,
+  RF_SHIELD_UP,
   RF_ZOOM,
   LEAN_ROW_PRECISION,
   STANCE,
@@ -68,9 +69,10 @@ import {
   type WeaponId,
   ZONE_HEAD,
   ZONE_LEGS,
-  SHIELD_RULES,
   holdsShield,
   shieldBlocks,
+  shieldCoverage,
+  shieldRaised,
   absorbArmor,
   applyCmd,
   jamChange,
@@ -244,6 +246,7 @@ interface HistoryEntry {
   stance: Stance;
   lean: number;
   hittable: boolean;
+  shieldRaised: boolean;
 }
 
 export interface ServerPlayer {
@@ -1745,6 +1748,7 @@ export class Game {
           stance: t < 0.5 ? prev.stance : e.stance,
           lean: prev.lean + (e.lean - prev.lean) * t,
           hittable: prev.hittable && e.hittable,
+          shieldRaised: t < 0.5 ? prev.shieldRaised : e.shieldRaised,
         };
       }
       prev = e;
@@ -1764,6 +1768,7 @@ export class Game {
         yaw: s.yaw,
         stance: s.stance,
         lean: s.lean,
+        shieldRaised: shieldRaised(s),
         hittable: p.alive && !isUntouchable(s, this.inCab(s)),
       };
       if (p.history.length < HISTORY) p.history.push(e);
@@ -1790,7 +1795,7 @@ export class Game {
     const def = weaponDef(shot.weapon);
     const now = this.now();
     const t = clamp(interp, now - LAGCOMP_MAX_MS, now);
-    const targets: { q: ServerPlayer; x: number; y: number; z: number; yaw: number; stance: Stance; lean: number }[] = [];
+    const targets: { q: ServerPlayer; x: number; y: number; z: number; yaw: number; stance: Stance; lean: number; shieldRaised: boolean }[] = [];
     const shooterSafe = this.inCab(p.state);
     for (const q of this.players.values()) {
       if (shooterSafe || q === p || !q.alive || isUntouchable(q.state, this.inCab(q.state))) continue;
@@ -1799,7 +1804,7 @@ export class Game {
       const h = this.historyAt(q, t);
       if (h && !h.hittable) continue;
       const { x, y, z, yaw, stance, lean } = h ?? q.state;
-      targets.push({ q, x, y, z, yaw, stance, lean });
+      targets.push({ q, x, y, z, yaw, stance, lean, shieldRaised: h?.shieldRaised ?? shieldRaised(q.state) });
     }
 
     const damageBy = new Map<ServerPlayer, { dmg: number; head: boolean; zone: number; armorLoss?: number }>();
@@ -1812,10 +1817,10 @@ export class Game {
       const dz = shot.dirs[i + 2];
       const wall = this.world.trace(ox, oy, oz, dx, dy, dz, def.range);
       const limit = wall ? wall.t : def.range;
-      let best: { t: number; zone: number; q: ServerPlayer; x: number; z: number; yaw: number } | null = null;
+      let best: ({ t: number; zone: number } & (typeof targets)[number]) | null = null;
       for (const tg of targets) {
         const hit = rayHitbox(ox, oy, oz, dx, dy, dz, tg.x, tg.y, tg.z, tg.stance, tg.lean, tg.yaw, limit);
-        if (hit && (!best || hit.t < best.t)) best = { ...hit, q: tg.q, x: tg.x, z: tg.z, yaw: tg.yaw };
+        if (hit && (!best || hit.t < best.t)) best = { ...hit, ...tg };
       }
       const dist = best ? best.t : limit;
       ends.push(round(ox + dx * dist, 10), round(oy + dy * dist, 10), round(oz + dz * dist, 10));
@@ -1868,8 +1873,8 @@ export class Game {
   }
 
   /** A frontal hitscan ray that reaches a holder of the shield is stopped there (shield.ts). Explosions are not stopped. */
-  private shieldStops(hit: { q: ServerPlayer; x: number; z: number; yaw: number; zone: number }, ox: number, oz: number): boolean {
-    return holdsShield(hit.q.state) && shieldBlocks(hit.yaw, ox - hit.x, oz - hit.z, hit.zone, SHIELD_RULES);
+  private shieldStops(hit: { q: ServerPlayer; x: number; z: number; yaw: number; zone: number; shieldRaised: boolean }, ox: number, oz: number): boolean {
+    return holdsShield(hit.q.state) && shieldBlocks(hit.yaw, ox - hit.x, oz - hit.z, hit.zone, shieldCoverage(hit.shieldRaised));
   }
 
   private sameTeam(a: ServerPlayer, b: ServerPlayer): boolean {
@@ -2398,7 +2403,8 @@ export class Game {
         (s.aiming ? RF_AIM : 0) |
         (s.gold && s.weapon === s.primary ? RF_GOLD : 0) |
         (s.jam[s.weapon] > 0 ? RF_JAM : 0) |
-        (holdsShield(s) ? RF_SHIELD : 0);
+        (holdsShield(s) ? RF_SHIELD : 0) |
+        (shieldRaised(s) ? RF_SHIELD_UP : 0);
       this.combat?.snapshotSent(p.id, (flags & RF_PROTECT) !== 0, this.inCab(s));
       ps.push([p.id, round(s.x, 10), round(s.y, 10), round(s.z, 10), round(s.yaw, 1000), round(s.pitch, 1000), flags, s.weapon, round(s.lean, LEAN_ROW_PRECISION)]);
     }

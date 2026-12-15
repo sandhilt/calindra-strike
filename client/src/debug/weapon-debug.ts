@@ -209,7 +209,7 @@ export function availableAnimations(def: WeaponDef): readonly WeaponAnimation[] 
   if (def.heavy) out.push('heavy');
   if (def.reloadTiming) out.push('reload');
   if (def.deployTicks > 0) out.push('draw');
-  if (def.ads) out.push('aim');
+  if (def.ads || def.shield) out.push('aim');
   if (jams(def)) out.push('jam', 'rap');
   return out;
 }

@@ -1,9 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, PROTOCOL_VERSION, WEAPON, WEAPON_COUNT, BTN, BTN_MASK, RF_AIM, RF_GOLD, RF_JAM, RF_SHIELD, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, hasEconomy, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags } from '../src/index.ts';
+import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, PROTOCOL_VERSION, WEAPON, WEAPON_COUNT, BTN, BTN_MASK, RF_AIM, RF_GOLD, RF_JAM, RF_SHIELD, RF_SHIELD_UP, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, hasEconomy, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags } from '../src/index.ts';
 
-it('uses protocol 54, which gives the Vulcão its own climate pool and the weather its flow', () => {
-  assert.equal(PROTOCOL_VERSION, 54);
+it('uses protocol 55 for the raised shield simulation', () => {
+  assert.equal(PROTOCOL_VERSION, 55);
 });
 
 describe('buy messages', () => {
@@ -131,7 +131,7 @@ describe('remote player rows', () => {
   });
 
   it('gives every row flag its own bit', () => {
-    const bits = [RF_DUCK, RF_ALIVE, RF_GROUND, RF_ZOOM, RF_PRONE, RF_SPRINT, RF_SLIDE, RF_AIM, RF_GOLD, RF_JAM, RF_SHIELD];
+    const bits = [RF_DUCK, RF_ALIVE, RF_GROUND, RF_ZOOM, RF_PRONE, RF_SPRINT, RF_SLIDE, RF_AIM, RF_GOLD, RF_JAM, RF_SHIELD, RF_SHIELD_UP];
     assert.equal(new Set(bits).size, bits.length);
     assert.equal(bits.reduce((all, bit) => all | bit, 0), bits.reduce((all, bit) => all + bit, 0));
   });

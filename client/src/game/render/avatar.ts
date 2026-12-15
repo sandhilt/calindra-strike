@@ -100,6 +100,7 @@ export interface AvatarPose {
   reloading: boolean;
   /** Holding the aim down sights: the gun comes up toward the eye. Absent counts as false. */
   aiming?: boolean;
+  shieldUp?: boolean;
 }
 
 /** At a full lean the torso only tilts a little while the arms and the gun reach out, so cover hides the body before the weapon. */
@@ -107,6 +108,8 @@ const LEAN_BODY_TILT_RAD = 0.1;
 const LEAN_ARMS_UNITS = 12;
 /** Moves the support fist clear of the lead pistol in a two-gun stance. */
 const DUAL_SUPPORT_ARM_OFFSET_UNITS = -5;
+/** Forward travel of the shield arm when raised, in avatar model units. */
+const RAISED_SHIELD_REACH_UNITS = 5;
 /** Radians the held weapon lifts toward the eye at full aim. */
 const AIM_LIFT_RAD = 0.32;
 
@@ -135,6 +138,7 @@ export class Avatar {
   private readonly canopy = new THREE.Group();
   private readonly tag: THREE.Sprite;
   private weapon: WeaponModel | null = null;
+  private shieldT = 0;
   /** The shield on the left arm while another gun is in hand (a carrier whose weapon in hand is not the shield). */
   private shieldProp: WeaponModel | null = null;
   private readonly corpseWeaponRefs = new Map<WeaponModel, number>();
@@ -374,7 +378,10 @@ export class Avatar {
     if (this.look.armed) this.mount.rotation.x += AIM_LIFT_RAD * smoothBlend(this.aimT) * (1 - sprint);
     this.mount.rotation.x += -0.65 * sprint - 0.25 * slide + 1.42 * prone;
     this.head.rotation.x = p.pitch * 0.5 + 1.35 * prone;
-    this.supportArm.rotation.x = -0.34 * stride * sprint;
+    this.shieldT = stepBlend(this.shieldT, p.shieldUp === true, dt, ADS_BLEND_SECONDS);
+    const raised = smoothBlend(this.shieldT);
+    this.supportArm.rotation.x = -0.34 * stride * sprint + AIM_LIFT_RAD * raised;
+    this.supportArm.position.z = -RAISED_SHIELD_REACH_UNITS * raised;
     const blow = this.swing.step(dt);
     this.rightArm.rotation.set(...blow.arm);
     this.rightArm.rotation.x += 0.26 * stride * sprint;

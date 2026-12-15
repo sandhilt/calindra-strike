@@ -1,3 +1,4 @@
+import { SHIELD_WINDOW_CENTRE } from './shield-pose.ts';
 import { WEAPON, weaponDef, type GameMode, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -98,7 +99,7 @@ function buildShield(g: THREE.Group, skin: WeaponSkin): void {
   bx(g, 17.6, 1.2, 3, finish.rim, 0, 14.1, -1.1);
   bx(g, 17.6, 1.2, 3, finish.rim, 0, -14.1, -1.1);
   for (const x of [-8.5, 8.5]) bx(g, 1.2, 28, 3, finish.rim, x, 0, -1.1);
-  bx(g, 11.6, 7.6, 0.5, mats.shieldGlass, 0, 8.7, -0.6);
+  bx(g, 11.6, 7.6, 0.5, mats.shieldGlass, ...SHIELD_WINDOW_CENTRE);
   for (const x of [-6.5, 6.5]) for (const y of [-9, 9]) bx(g, 1, 1, 0.6, finish.trim, x, y, 0.9);
   bx(g, 3, 5.6, 2.4, finish.grip, 0, 0, 1.6);
   for (const y of [-2.2, 2.2]) bx(g, 7, 0.9, 1.4, finish.grip, 0, y, 3);

@@ -1,4 +1,4 @@
-import { RF_SHIELD, SNAPSHOT_EVERY_TICKS, WEAPON, giveWeapon, type GameEvent, type GameMode, type ServerMsg, type WeaponId } from '@calindra-strike/shared';
+import { DEG, RF_SHIELD, RF_SHIELD_UP, SNAPSHOT_EVERY_TICKS, WEAPON, giveWeapon, type GameEvent, type GameMode, type ServerMsg, type WeaponId } from '@calindra-strike/shared';
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, type GameOptions, type ServerPlayer, type ZpcOptions } from '../src/game.ts';
@@ -24,11 +24,11 @@ function place(game: Game, p: ServerPlayer, x: number, z: number, yaw: number): 
 }
 
 /** Fires one shot from (ox, oy, oz) along `dirs` and returns the events it emitted. */
-function fire(game: Game, shooter: ServerPlayer, weapon: WeaponId, origin: [number, number, number], dirs: number[]): GameEvent[] {
+function fire(game: Game, shooter: ServerPlayer, weapon: WeaponId, origin: [number, number, number], dirs: number[], interp = game.now()): GameEvent[] {
   const globals = game['globalEvents'] as { ev: GameEvent }[];
   globals.length = 0;
   const [ox, oy, oz] = origin;
-  game['handleShot'](shooter, { weapon, heavy: false, ox, oy, oz, dirs, tick: game.tick }, game.now());
+  game['handleShot'](shooter, { weapon, heavy: false, ox, oy, oz, dirs, tick: game.tick }, interp);
   return globals.map(({ ev }) => ev);
 }
 
@@ -73,6 +73,33 @@ it('lets a shot to the legs hurt the frontal holder', () => {
   assert.deepEqual(blocks(events), []);
 });
 
+for (const { label, height, angle } of [
+  { label: 'frontal leg shot', height: 10, angle: 0 },
+  { label: 'shot from 75 degrees', height: 40, angle: 75 },
+]) {
+  it(`uses the rewound shield pose for a ${label}`, () => {
+    for (const raised of [true, false]) {
+      const { game, players: [shooter, holder] } = setup();
+      const { y } = frontalPair(game, shooter, holder);
+      const x = Math.sin(angle * DEG);
+      const z = -Math.cos(angle * DEG);
+      place(game, shooter, 100 * x, 100 * z, 0);
+      holder.state.weapon = WEAPON.PISTOL;
+      holder.state.shieldUp = raised;
+      game.tick = 1;
+      game['recordHistory']();
+      const interp = game.now();
+      holder.state.shieldUp = !raised;
+      game.tick = 4;
+      game['recordHistory']();
+
+      const events = fire(game, shooter, WEAPON.RIFLE, [100 * x, y + height, 100 * z], [-x, 0, -z], interp);
+      assert.equal(blocks(events).length, Number(raised));
+      assert.equal(holder.state.health === 100, raised);
+    }
+  });
+}
+
 it('blocks only the pellets that reach the frontal holder in a blast', () => {
   const { game, players: [shooter, holder, other] } = setup();
   const { origin, toHolder } = frontalPair(game, shooter, holder);
@@ -88,6 +115,7 @@ it('blocks only the pellets that reach the frontal holder in a blast', () => {
 it('does not stop an explosion', () => {
   const { game, players: [shooter, holder] } = setup();
   const { origin, toHolder } = frontalPair(game, shooter, holder);
+  holder.state.shieldUp = true;
   const events = fire(game, shooter, WEAPON.MGL, origin as [number, number, number], toHolder);
   assert.ok(holder.state.health < 100, 'the blast reached the holder');
   assert.equal(events.some((e) => e.k === 'blast'), true);
@@ -135,7 +163,7 @@ it('sells the shield in an economy match, in the primary slot, with no golden of
   assert.equal(p.state.weapon, WEAPON.SHIELD);
 });
 
-it('marks the carrier on the wire whatever gun is in hand, so everyone sees the shield stay up', () => {
+it('marks the carrier on the wire whatever gun is in hand, so everyone sees the shield pose', () => {
   const messages: ServerMsg[] = [];
   const game = new Game({ maxPlayers: 16, matchMs: 120_000, podiumMs: 5000, warmupMinPlayers: 2, modes: 'ffa', random: () => 0.4 });
   const carrier = game.join('A', 0, WEAPON.RIFLE, () => {}) as ServerPlayer;
@@ -152,5 +180,8 @@ it('marks the carrier on the wire whatever gun is in hand, so everyone sees the 
   giveWeapon(carrier.state, WEAPON.SHIELD);
   assert.equal(flags() & RF_SHIELD, RF_SHIELD, 'the shield in hand');
   carrier.state.weapon = carrier.state.secondary;
-  assert.equal(flags() & RF_SHIELD, RF_SHIELD, 'the pistol in hand, the shield still up');
+  assert.equal(flags() & RF_SHIELD, RF_SHIELD, 'the pistol in hand, the shield still carried');
+  assert.equal(flags() & RF_SHIELD_UP, 0);
+  carrier.state.shieldUp = true;
+  assert.equal(flags() & RF_SHIELD_UP, RF_SHIELD_UP);
 });

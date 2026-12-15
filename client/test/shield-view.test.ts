@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { WEAPON, WEAPONS } from '@calindra-strike/shared';
+import { STANCE, WEAPON, WEAPONS } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { ViewModel } from '../src/game/render/viewmodel.ts';
 import { Avatar } from '../src/game/render/avatar.ts';
@@ -178,3 +178,26 @@ function meshCount(root: THREE.Object3D): number {
   });
   return count;
 }
+
+test('with a pistol equipped, the raised shield centres its window and drops the pistol', (t) => {
+  stubCanvas(t);
+  const view = new ViewModel('#ffffff', 'high');
+  t.after(() => view.dispose());
+  view.setWeapon(WEAPON.PISTOL, 'standard', -1, true);
+  const pistol = view['model']?.group;
+  const shield = view['sidearmGroup'];
+  assert.ok(pistol && shield);
+  const loweredPistolY = pistol.position.y;
+  const pane = shield.children.find((child) => child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial && child.material.transparent && !child.material.depthWrite);
+  assert.ok(pane);
+  const pose = {
+    dt: 1, speed: 0, stance: STANCE.STAND, sprinting: false, sliding: false, firing: false,
+    onGround: true, lookDX: 0, lookDY: 0, reloadElapsed: -1, reloadShells: 0, deployFrac: -1, aim: 0, hidden: false,
+  };
+  view.update({ ...pose, shieldUp: true });
+  const window = pane.getWorldPosition(new THREE.Vector3()).project(view.camera);
+  assert.ok(Math.hypot(window.x, window.y) < 0.001);
+  assert.ok(pistol.position.y < loweredPistolY);
+  view.update({ ...pose, shieldUp: false });
+  assert.equal(pistol.position.y, loweredPistolY);
+});

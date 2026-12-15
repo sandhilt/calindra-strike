@@ -48,6 +48,8 @@ import {
   RF_AIM,
   RF_GOLD,
   RF_SHIELD,
+  RF_SHIELD_UP,
+  shieldRaised,
   priceOf,
   type BuyRefusal,
   type ResultRow,
@@ -2508,6 +2510,7 @@ export class ClientGame {
         deployFrac: this.me.deploy > 0 ? 1 - this.me.deploy / def.deployTicks : -1,
         rounds: { mag: this.me.mag[this.me.weapon], capacity: magCapacity(def, this.me.halvedAmmo), reserve: this.me.reserve[this.me.weapon] },
         aim: this.aimT,
+        shieldUp: shieldRaised(this.me),
         lean: this.me.lean,
         hidden: !showView,
       });
@@ -2549,7 +2552,7 @@ export class ClientGame {
       dt,
     );
     this.view.setWeapon(weapon, this.skinOf(this.followedId, sample.flags), -1, (sample.flags & RF_SHIELD) !== 0);
-    this.view.update(pose);
+    this.view.update({ ...pose, shieldUp: (sample.flags & RF_SHIELD_UP) !== 0 });
     return !pose.hidden;
   }
 
@@ -2859,6 +2862,7 @@ export class ClientGame {
         protect: (s.flags & RF_PROTECT) !== 0,
         reloading: (s.flags & RF_RELOAD) !== 0,
         aiming: (s.flags & RF_AIM) !== 0,
+        shieldUp: (s.flags & RF_SHIELD_UP) !== 0,
       });
       // name tags only up close or when aimed at (no wallhack-style radar)
       const to = v3.set(s.x - this.camera.position.x, s.y + STANCES[stance].aimHead - this.camera.position.y, s.z - this.camera.position.z);

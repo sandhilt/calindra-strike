@@ -138,8 +138,8 @@ export class Avatar {
   private readonly canopy = new THREE.Group();
   private readonly tag: THREE.Sprite;
   private weapon: WeaponModel | null = null;
-  /** The shield on the left arm while another gun is in hand (a carrier whose weapon in hand is not the shield). */
   private shieldT = 0;
+  /** The shield on the left arm while another gun is in hand (a carrier whose weapon in hand is not the shield). */
   private shieldProp: WeaponModel | null = null;
   private readonly corpseWeaponRefs = new Map<WeaponModel, number>();
   private weaponId: WeaponId | -1 = -1;

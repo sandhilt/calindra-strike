@@ -999,7 +999,7 @@ export function applyCmd(w: CollisionWorld, s: PlayerState, cmd: Cmd, seedBase: 
   s.yaw = wrapAngle(cmd.yaw);
   s.pitch = clamp(cmd.pitch, -MAX_PITCH, MAX_PITCH);
   if (cmd.weapon) switchWeapon(s, cmd.weapon);
-  if (!holdsShield(s) || !canRaiseShieldWith(s.weapon)) s.shieldUp = false;
+  if (!holdsShield(s) || !canRaiseShieldWith(s.weapon) || s.dropping) s.shieldUp = false;
   else if ((cmd.buttons & BTN.ATTACK2) && !s.attack2Held && s.reload === 0) s.shieldUp = !s.shieldUp;
   playerMove(w, s, cmd.buttons, TICK_DT);
   return weaponTick(s, cmd.buttons, seedBase, rules);

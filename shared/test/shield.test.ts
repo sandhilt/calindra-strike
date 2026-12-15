@@ -184,3 +184,11 @@ test('reloading, equipping a two-handed gun, losing the shield and respawning lo
   spawnState(s, 0, 0, 0, 0, WEAPON.SHIELD);
   assert.equal(s.shieldUp, false);
 });
+
+test('the shield cannot be raised during the skydive', () => {
+  const s = holder(WEAPON.SHIELD);
+  s.dropping = true;
+  applyCmd(world, s, { seq: s.tick + 1, buttons: BTN.ATTACK2, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 5, NO_JAMS);
+  assert.equal(s.shieldUp, false);
+  assert.equal(shieldRaised(s), false);
+});

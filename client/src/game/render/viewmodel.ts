@@ -142,6 +142,9 @@ export class ViewModel {
   /** While the shield is in hand, the pistol the right hand keeps (look only, it never moves). -1 otherwise. */
   private sidearmId: WeaponId | -1 = -1;
   private sidearmGroup: THREE.Group | null = null;
+  /** Every glove and sleeve box of the hands, so the model inspector can show the gun without them (see `setHandsVisible`). */
+  private handMeshes: THREE.Mesh[] = [];
+  private handsVisible = true;
   private pistolShots = 0;
   private lastPistol: PistolHand = 0;
   private leftHand: THREE.Group | null = null;
@@ -337,6 +340,7 @@ export class ViewModel {
       mesh.position.set(x, y, z);
       mesh.rotation.set(rx, ry, 0);
       into.add(mesh);
+      this.handMeshes.push(mesh);
     };
     this.rightHand = null;
     this.hammerWrist = null;
@@ -393,6 +397,7 @@ export class ViewModel {
       mesh.position.set(x, y, z);
       mesh.rotation.set(rx, ry, 0);
       free.add(mesh);
+      this.handMeshes.push(mesh);
     };
     part(2.1, 2.2, 2.2, glove, 0, 0, 0);
     part(2, 2, 7, this.sleeve, -1.1, -2.15, 2.5, -0.3, 0.62);
@@ -461,6 +466,22 @@ export class ViewModel {
       m.rig.scopeLens.material = this.scopeLens.material;
     }
     this.kickGroup.add(m.group);
+    this.setHandsVisible(this.handsVisible);
+  }
+
+  /** Shows or hides the gloves and sleeves, which stay hidden across weapon changes until shown again. Look only: the poses do not change. */
+  setHandsVisible(on: boolean): void {
+    this.handsVisible = on;
+    for (const mesh of this.handMeshes) mesh.visible = on;
+  }
+
+  /** Moves the gun's whole rig (holder, kick, hands) under `parent`, so a scene with its own camera can draw it; `unmount` gives it back. */
+  mount(parent: THREE.Object3D): void {
+    parent.add(this.holder);
+  }
+
+  unmount(): void {
+    this.camera.add(this.holder);
   }
 
   /**
@@ -486,6 +507,7 @@ export class ViewModel {
     this.model?.group.removeFromParent();
     this.looseHand?.removeFromParent();
     this.sidearmGroup?.removeFromParent();
+    this.handMeshes = [];
     disposeMeshes([this.model?.group ?? null, this.looseHand, this.sidearmGroup], this.sharedResources);
     this.sidearmGroup = null;
     this.sidearmId = -1;

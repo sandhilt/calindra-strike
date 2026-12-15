@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { renderSpec } from '../game/render/weapon-render-spec.ts';
 import { ShotFx } from '../game/render/shot-fx.ts';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { PLAYER_COLORS, STANCE, WEAPON, WEAPONS, jams, reloadCursor, weaponDef, type WeaponId } from '@calindra-strike/shared';
+import { PLAYER_COLORS, WEAPON, WEAPONS, jams, reloadCursor, weaponDef, type WeaponId } from '@calindra-strike/shared';
 import { QUALITY, QUALITY_OPTIONS, renderPixelRatio, type Quality } from '../game/render/quality.ts';
 import { ViewModel } from '../game/render/viewmodel.ts';
 import { type GunPlacement, formatPlacement, placementFor } from '../game/render/weapon-placement.ts';
@@ -16,11 +16,11 @@ import { stepBlend } from '../game/render/movement-pose.ts';
 import { ADS_BLEND_SECONDS } from '../game/render/ads-view.ts';
 import { SHIELD_VIEWER_SIDEARM } from '../game/shield-view.ts';
 import { stepRap } from '../game/render/jam-anim.ts';
-import { DEFAULT_VIEWER_WEAPON, ammoRounds, autoFireShots, previewAim, previewMovementSpeed, reloadTotal, scrubTo, startReload, stepReload, type ReloadScrub, opensScenario, scenarioStartOf, type ViewerRequest } from './weapon-debug.ts';
+import { DEFAULT_VIEWER_WEAPON, NO_MOTION, ammoRounds, autoFireShots, availableAnimations, deployFracOf, motionPose, previewAim, reloadTotal, scrubTo, startReload, stepDraw, stepReload, type MotionHold, type ReloadScrub, opensScenario, scenarioStartOf, type ViewerRequest } from './weapon-debug.ts';
 import { hasAmmoPips } from '../game/render/weapon-render-spec.ts';
 import { createPerfHud } from './perf-hud.ts';
 import { createScenarioExplorer } from './scenario-explorer.ts';
-import { createModelInspector } from './model-inspector.ts';
+import { createModelInspector, type InspectorAnimation } from './model-inspector.ts';
 import { lensBackdrop } from './lens-backdrop.ts';
 
 type DebugView = 'weapon' | 'scenario' | 'model';
@@ -84,6 +84,8 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     return scenarioGun;
   };
 
+  /** Centred, unscaled, unturned: the model inspector's orbit views are then true side views of the model, as it is built. */
+  const NEUTRAL_PLACEMENT: GunPlacement = { position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 };
   let weapon = request?.weapon ?? DEFAULT_VIEWER_WEAPON;
   let skin: WeaponSkin = request?.skin ?? 'standard';
   const reload: ReloadScrub = { elapsed: -1, playing: false, speed: 1, loop: true };
@@ -101,8 +103,10 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     }
     shotFx.play(def, (def.burst ?? 1) * def.pellets * 3, now, () => view.fire(false, def.id));
   }
-  let walking = false;
-  let running = request?.run ?? false;
+  /** The movement rows (andando, correndo, deslizando, deitado, no ar, inclinar); the aim and the draw are held apart. */
+  const motion: MotionHold = { ...NO_MOTION, running: request?.run ?? false };
+  /** The draw (**sacar**): ticks since it began, -1 when it is not playing. */
+  const draw = { elapsed: -1 };
   let aiming = request?.aim ?? false;
   let aimT = previewAim(weaponDef(weapon), aiming, 1).aiming ? 1 : 0;
   let leftHanded = settings.leftHanded;
@@ -131,12 +135,15 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     scrub.value = '0';
     jammed = jammed && jams(weaponDef(id));
     rap.elapsed = -1;
+    draw.elapsed = -1;
     placementHost.replaceChildren(placementGroup());
     reloadHost.replaceChildren(reloadGroup());
     jamHost.replaceChildren(jamGroup());
     ammoHost.replaceChildren(ammoGroup());
   };
-  const place = () => view.setPlacement(placement);
+  /** True while the model inspector animates this gun: it sits at a neutral placement there, so a rebuilt gun must not jump to the player's. */
+  let inInspector = false;
+  const place = () => view.setPlacement(inInspector ? NEUTRAL_PLACEMENT : placement);
   const nothing = () => {};
 
   const weaponGroup = () =>
@@ -168,14 +175,25 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
         view.camera.fov = v;
         view.camera.updateProjectionMatrix();
       }, (v) => `${v}°`, nothing),
-      checkRow('andando', 'balanço de caminhada', () => walking, (v) => (walking = v), nothing),
-      checkRow('correndo', 'pose de corrida', () => running, (v) => (running = v), nothing),
-      checkRow('mirando', 'pose de mira, com a runa na mira', () => aiming, (v) => (aiming = v), nothing),
       checkRow('canhoto', 'arma no lado esquerdo', () => leftHanded, (v) => view.setLeftHanded((leftHanded = v)), nothing),
+    );
+
+  /** The poses held on the gun in hand. Shared by the weapon view and the model inspector's animation, so both play the same ones. */
+  const poseGroup = () =>
+    group(
+      'poses',
+      checkRow('andando', 'balanço de caminhada', () => motion.walking, (v) => (motion.walking = v), nothing),
+      checkRow('correndo', 'pose de corrida', () => motion.running, (v) => (motion.running = v), nothing),
+      checkRow('deslizando', 'pose de deslize', () => motion.sliding, (v) => (motion.sliding = v), nothing),
+      checkRow('deitado', 'pose de arma deitado', () => motion.prone, (v) => (motion.prone = v), nothing),
+      checkRow('no ar', 'pose de salto', () => motion.airborne, (v) => (motion.airborne = v), nothing),
+      choiceRow('inclinar', [{ v: -1, label: 'esquerda' }, { v: 0, label: 'não' }, { v: 1, label: 'direita' }], () => motion.lean, (v) => (motion.lean = v), nothing),
+      checkRow('mirando', 'pose de mira, com a runa na mira', () => aiming, (v) => (aiming = v), nothing),
       checkRow('escudo', 'escudo na outra mão (vale para as armas de uma mão)', () => withShield, (v) => {
         withShield = v;
         showWeapon();
         place();
+        inspector?.refreshEdges();
       }, nothing),
     );
 
@@ -184,11 +202,14 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   const reloadGroup = () => {
     const def = weaponDef(weapon);
     const total = reloadTotal(def, shells);
+    const available = availableAnimations(def);
     scrub.disabled = total === 0;
     return group(
       'ações',
       buttonRow(
-        h('button', { class: 'btn btn-primary', type: 'button', text: 'atirar', onclick: () => previewShot(performance.now()) }),
+        h('button', { class: 'btn btn-primary', type: 'button', text: available.includes('heavy') ? 'golpe leve' : 'atirar', disabled: !available.includes('fire'), onclick: () => previewShot(performance.now()) }),
+        ...(available.includes('heavy') ? [h('button', { class: 'btn', type: 'button', text: 'golpe forte', onclick: () => view.fire(true, weapon) })] : []),
+        h('button', { class: 'btn', type: 'button', text: 'sacar', disabled: !available.includes('draw'), onclick: () => (draw.elapsed = 0) }),
         h('button', { class: 'btn', type: 'button', text: 'recarregar', disabled: total === 0, onclick: () => startReload(reload) }),
         h('button', { class: 'btn', type: 'button', text: reload.playing ? 'pausar' : 'continuar', onclick: (e: Event) => {
           reload.playing = !reload.playing && reload.elapsed >= 0;
@@ -255,6 +276,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   };
 
   const placementHost = h('div');
+  const poseHost = h('div', {}, [poseGroup()]);
   const reloadHost = h('div');
   const jamHost = h('div');
   const ammoHost = h('div');
@@ -287,8 +309,10 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   let inspector: ReturnType<typeof createModelInspector> | undefined;
   // `weather=` on the URL opens the explorer on the Forja in that climate, and `mode=` on a game mode's objective, so a harness can look at them.
   const scenarioStart = scenarioStartOf(request);
+  /** Poses, trigger, reload, draw, jam and magazine rows: the whole animation panel, moved into the model inspector while it animates. */
+  const animHost = h('div', {}, [poseHost, reloadHost, jamHost, ammoHost]);
   const weaponControls = h('div', {}, [
-    weaponHost, reloadHost, jamHost, ammoHost, placementHost, copied, readout, group('controles da partida', controlsList(settings.bindings)),
+    weaponHost, animHost, placementHost, copied, readout, group('controles da partida', controlsList(settings.bindings)),
   ]);
   const scenarioHost = h('div', { hidden: true });
   const modelHost = h('div', { hidden: true });
@@ -314,10 +338,32 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     stage.append(...scenario.overlays);
   }
 
+  const inspectorAnimation: InspectorAnimation = {
+    view,
+    controls: animHost,
+    show(id, s) {
+      const changed = id !== weapon;
+      skin = s;
+      // A pick resets the reload, the jam and the rest; showing the same gun again (a skin, or the first look) keeps what is held.
+      inInspector = true;
+      if (changed) select(id);
+      else showWeapon();
+      place();
+    },
+    step: (now, dt) => stepPose(now, dt, false),
+    release() {
+      inInspector = false;
+      view.unmount();
+      view.setHandsVisible(true);
+      weaponControls.insertBefore(animHost, weaponHost.nextSibling);
+      place();
+    },
+  };
+
   function enterModel() {
     shotFx.clear();
     scopeHost.className = 'scope';
-    inspector = createModelInspector(renderer, environment.texture, { weapon, skin, view: request?.view ?? undefined }, () => (panel.hidden ? 0 : panel.getBoundingClientRect().right));
+    inspector = createModelInspector(renderer, environment.texture, { weapon, skin, view: request?.view ?? undefined, animate: request?.animate }, () => (panel.hidden ? 0 : panel.getBoundingClientRect().right), inspectorAnimation);
     modelHost.replaceChildren(inspector.controls);
   }
 
@@ -381,6 +427,48 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   }
   resize();
 
+  /**
+   * Advances the gun in hand by one frame: the reload, the draw, the rap, the trigger held, the aim blend and the poses, then poses the
+   * viewmodel. The weapon view calls it with `inWeaponView` true (the scope overlay and a hidden gun while scoped); the model inspector
+   * calls it with false, so a scoped gun never blanks the stage and the overlay stays off.
+   */
+  function stepPose(now: number, dt: number, inWeaponView: boolean): void {
+    const def = weaponDef(weapon);
+    const total = reloadTotal(def, shells);
+    const beforeReload = reload.elapsed;
+    stepReload(reload, dt, total);
+    if (weapon === WEAPON.DRAUPNIR && reload.elapsed < beforeReload) revolverMag = def.mag;
+    rap.elapsed = stepRap(rap.elapsed, dt);
+    draw.elapsed = stepDraw(draw.elapsed, dt, def.deployTicks);
+    shotFx.update(now);
+    if (holdFire && def.fireTicks > 0) for (let i = autoFireShots(carry, dt, def.fireTicks); i > 0; i--) previewShot(now);
+    aimT = stepBlend(aimT, previewAim(def, aiming && !motion.running, aimT).aiming, dt, ADS_BLEND_SECONDS);
+    const aim = previewAim(def, aiming && !motion.running, aimT);
+    if (inWeaponView) scopeHost.className = `scope${aim.overlay === 'none' ? '' : ' on'}`;
+    view.update({
+      ...motionPose(motion),
+      firing: holdFire,
+      dt,
+      lookDX: 0,
+      lookDY: 0,
+      reloadElapsed: reload.elapsed,
+      reloadShells: shells,
+      deployFrac: deployFracOf(draw.elapsed, def.deployTicks),
+      aim: aimT,
+      hidden: inWeaponView && aim.overlay !== 'none',
+      rounds: weapon === WEAPON.DRAUPNIR || emptyPistols
+        ? { mag: emptyPistols ? 0 : revolverMag, capacity: def.mag }
+        : ammoRounds(def, ammo),
+      jammed: jammed && jams(def),
+      jamRap: rap.elapsed,
+    });
+    if (reload.playing && total > 0) scrub.value = String(Math.round((reload.elapsed / total) * SCRUB_STEPS));
+    const cursor = def.reloadTiming && reload.elapsed >= 0 ? reloadCursor(def.reloadTiming, reload.elapsed, shells) : null;
+    phase.textContent = cursor ? `${cursor.phase} ${Math.round(cursor.t * 100)}%` : '';
+    const spec = renderSpec(def.id);
+    readout.textContent = `${def.name} · ${spec.dual ? 'duas pistolas' : spec.family}\nposição ${placement.position.map((v) => v.toFixed(1)).join(' ')}\ngiro ${placement.rotation.map(degrees).join(' ')}\nescala ${placement.scale.toFixed(2)}`;
+  }
+
   let last: number | undefined;
   let frame = 0;
   let reportReady = request !== undefined;
@@ -408,43 +496,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
       }
       return;
     }
-    const def = weaponDef(weapon);
-    const total = reloadTotal(def, shells);
-    const beforeReload = reload.elapsed;
-    stepReload(reload, dt, total);
-    if (weapon === WEAPON.DRAUPNIR && reload.elapsed < beforeReload) revolverMag = def.mag;
-    rap.elapsed = stepRap(rap.elapsed, dt);
-    shotFx.update(now);
-    if (holdFire && def.fireTicks > 0) for (let i = autoFireShots(carry, dt, def.fireTicks); i > 0; i--) previewShot(now);
-    aimT = stepBlend(aimT, previewAim(def, aiming && !running, aimT).aiming, dt, ADS_BLEND_SECONDS);
-    const aim = previewAim(def, aiming && !running, aimT);
-    scopeHost.className = `scope${aim.overlay === 'none' ? '' : ' on'}`;
-    view.update({
-      speed: previewMovementSpeed(walking, running),
-      stance: STANCE.STAND,
-      sprinting: running,
-      sliding: false,
-      firing: holdFire,
-      onGround: true,
-      dt,
-      lookDX: 0,
-      lookDY: 0,
-      reloadElapsed: reload.elapsed,
-      reloadShells: shells,
-      deployFrac: -1,
-      aim: aimT,
-      hidden: aim.overlay !== 'none',
-      rounds: weapon === WEAPON.DRAUPNIR || emptyPistols
-        ? { mag: emptyPistols ? 0 : revolverMag, capacity: def.mag }
-        : ammoRounds(def, ammo),
-      jammed: jammed && jams(def),
-      jamRap: rap.elapsed,
-    });
-    if (reload.playing && total > 0) scrub.value = String(Math.round((reload.elapsed / total) * SCRUB_STEPS));
-    const cursor = def.reloadTiming && reload.elapsed >= 0 ? reloadCursor(def.reloadTiming, reload.elapsed, shells) : null;
-    phase.textContent = cursor ? `${cursor.phase} ${Math.round(cursor.t * 100)}%` : '';
-    const spec = renderSpec(def.id);
-    readout.textContent = `${def.name} · ${spec.dual ? 'duas pistolas' : spec.family}\nposição ${placement.position.map((v) => v.toFixed(1)).join(' ')}\ngiro ${placement.rotation.map(degrees).join(' ')}\nescala ${placement.scale.toFixed(2)}`;
+    stepPose(now, dt, true);
     perf.render(drawWeapon, now, frameMs);
   };
   function drawWeapon() {

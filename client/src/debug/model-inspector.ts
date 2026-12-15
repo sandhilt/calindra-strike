@@ -3,12 +3,25 @@ import { WEAPONS, type WeaponId } from '@calindra-strike/shared';
 import { disposeMeshes } from '../game/render/dispose-meshes.ts';
 import { renderSpec } from '../game/render/weapon-render-spec.ts';
 import { SHARED_WEAPON_RESOURCES, buildSingleWeapon, type WeaponSkin } from '../game/render/weapons3d.ts';
+import type { ViewModel } from '../game/render/viewmodel.ts';
 import { weaponPicker } from '../ui/weapon-picker.ts';
 import { buttonRow, checkRow, choiceRow, group } from '../ui/controls.ts';
 import { h } from '../ui/dom.ts';
 import { INSPECT_VIEWS, dragOrbit, fitDistance, orbitPosition, panOrbit, zoomOrbit, type InspectView, type Orbit } from './model-inspect.ts';
 
 const FOV_DEGREES = 35;
+
+/** The box of the meshes that show, hands and spare parts that are hidden left out (`Box3.setFromObject` counts them). */
+function visibleBox(root: THREE.Object3D): THREE.Box3 {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  root.traverseVisible((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    node.geometry.boundingBox ??= new THREE.Box3().setFromBufferAttribute(node.geometry.getAttribute('position'));
+    box.union(node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld));
+  });
+  return box;
+}
 /** Edges drawn where faces meet at more than this angle (degrees), so the box seams show and smooth curves do not. */
 const EDGE_THRESHOLD_DEGREES = 20;
 /** Turntable speed (radians per second; tuning value). */
@@ -25,6 +38,24 @@ export interface ModelInspectorStart {
   weapon: WeaponId;
   skin: WeaponSkin;
   view?: InspectView;
+  /** Opens with the gun animating (the **animar** row on). Ignored without an `InspectorAnimation`. */
+  animate?: boolean;
+}
+
+/**
+ * What the weapon view lends the inspector so the gun can play its animations under the orbit camera: the real first-person
+ * `ViewModel` (the same poses, reload, jam and shots as a match), the panel rows that drive it, and how to step and give it back.
+ */
+export interface InspectorAnimation {
+  view: ViewModel;
+  /** The animation rows (poses, trigger, reload, draw, jam, magazine). The inspector shows them while it animates and `release` takes them back. */
+  controls: HTMLElement;
+  /** Puts this gun in hand at a neutral placement (centred, unscaled, unturned) so the orbit views are true side views. */
+  show(weapon: WeaponId, skin: WeaponSkin): void;
+  /** Advances the gun's pose by `dt` seconds (0 to hold the rest pose). */
+  step(now: number, dt: number): void;
+  /** Gives the view model, its placement and the rows back to the weapon view. */
+  release(): void;
 }
 
 /**
@@ -32,7 +63,7 @@ export interface ModelInspectorStart {
  * right drag or Shift drag pans, double click frames it again), fixed views, edges, wireframe and the model's size and part
  * counts, to look for flaws and details from any side.
  */
-export function createModelInspector(renderer: THREE.WebGLRenderer, environment: THREE.Texture, start: ModelInspectorStart, coveredLeftPx: () => number) {
+export function createModelInspector(renderer: THREE.WebGLRenderer, environment: THREE.Texture, start: ModelInspectorStart, coveredLeftPx: () => number, animation?: InspectorAnimation) {
   const scene = new THREE.Scene();
   scene.environment = environment;
   const camera = new THREE.PerspectiveCamera(FOV_DEGREES, 1, 0.05, 2000);
@@ -45,7 +76,9 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
   const wire = new THREE.MeshBasicMaterial({ color: 0xa5fa00, wireframe: true });
   const edgeMaterial = new THREE.LineBasicMaterial({ color: 0x101010 });
   const holder = new THREE.Group();
-  scene.add(holder);
+  /** Where the animated gun hangs while **animar** is on; the still model in `holder` is hidden then. */
+  const rig = new THREE.Group();
+  scene.add(holder, rig);
   let grid: THREE.GridHelper | undefined;
   let bounds: THREE.Box3Helper | undefined;
   let edges: THREE.LineSegments[] = [];
@@ -59,6 +92,8 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
   let showBounds = true;
   let showGrid = true;
   let turntable = false;
+  let animate = false;
+  let hands = false;
   let fit = 1;
   /** Pixels of the screen's left side under the panel. */
   let covered = 0;
@@ -69,16 +104,20 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
   function disposeModel() {
     if (!model) return;
     holder.remove(model);
-    for (const line of edges) line.geometry.dispose();
-    edges = [];
+    dropEdges();
     disposeMeshes([model], SHARED_WEAPON_RESOURCES);
     model = undefined;
   }
 
+  /** What is inspected now: the still model, or the animated gun. */
+  const subject = (): THREE.Object3D | undefined => (animate ? rig : model);
+
   function addEdges() {
-    if (!model || !showEdges || edges.length > 0) return;
-    model.traverse((node) => {
-      if (!(node instanceof THREE.Mesh) || !node.visible) return;
+    const root = subject();
+    if (!root || !showEdges || edges.length > 0) return;
+    // Hidden meshes get lines too: a line hides with its mesh, and the spare magazine or the hands show up later.
+    root.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
       const line = new THREE.LineSegments(new THREE.EdgesGeometry(node.geometry, EDGE_THRESHOLD_DEGREES), edgeMaterial);
       node.add(line);
       edges.push(line);
@@ -100,7 +139,13 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
     model = buildSingleWeapon(weapon, 0, skin).group;
     holder.add(model);
     model.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(model, true);
+    let box = new THREE.Box3().setFromObject(model, true);
+    if (animate && animation) {
+      animation.show(weapon, skin);
+      animation.view.setHandsVisible(hands);
+      animation.step(performance.now(), 0);
+      box = visibleBox(rig);
+    }
     const centre = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
     fit = fitDistance(size.length() / 2, FOV_DEGREES, (window.innerWidth - covered) / window.innerHeight);
@@ -118,11 +163,18 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
     grid.visible = showGrid;
     scene.add(grid);
     addEdges();
+    measured = size;
+    writeReadout();
+  }
+
+  /** The size of what is on show, and what it is made of: the still model, or the animated gun with the hands only when they show. */
+  let measured = new THREE.Vector3();
+  function writeReadout() {
     let meshes = 0;
     let triangles = 0;
     const materials = new Set<THREE.Material>();
-    model.traverse((node) => {
-      if (!(node instanceof THREE.Mesh) || !node.visible) return;
+    subject()?.traverseVisible((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
       meshes++;
       const geometry: THREE.BufferGeometry = node.geometry;
       triangles += (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3;
@@ -131,7 +183,7 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
     const def = WEAPONS.find((w) => w.id === weapon);
     readout.textContent = [
       `${def?.name ?? weapon} · ${renderSpec(weapon).family}`,
-      `comprimento ${size.z.toFixed(1)} · altura ${size.y.toFixed(1)} · largura ${size.x.toFixed(1)} (unidades)`,
+      `comprimento ${measured.z.toFixed(1)} · altura ${measured.y.toFixed(1)} · largura ${measured.x.toFixed(1)} (unidades)`,
       `peças ${meshes} · triângulos ${Math.round(triangles)} · materiais ${materials.size}`,
     ].join('\n');
   }
@@ -170,6 +222,30 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
     orbit = { ...orbit, ...INSPECT_VIEWS[next], distance: fit };
   }
 
+  /** Turns the gun's animation on or off: the still model hides, the weapon view's real first-person gun plays under the orbit camera. */
+  function setAnimate(on: boolean) {
+    if (!animation || on === animate) return;
+    dropEdges();
+    animate = on;
+    holder.visible = !on;
+    animSlot.hidden = !on;
+    if (on) {
+      animSlot.append(handsRow, animation.controls);
+      animation.view.mount(rig);
+    } else {
+      animation.release();
+    }
+    rebuild();
+  }
+
+  const animSlot = h('div', { hidden: true });
+  const animateRow = checkRow('animar', 'a arma da mão toca tiro, recarga, sacar e as outras animações', () => animate, setAnimate, () => undefined);
+  const handsRow = checkRow('mãos', 'luvas e mangas da vista em primeira pessoa', () => hands, (v) => {
+    hands = v;
+    animation?.view.setHandsVisible(v);
+    writeReadout();
+  }, () => undefined);
+
   const viewRow = choiceRow<InspectView>('vista', (Object.keys(INSPECT_VIEWS) as InspectView[]).map((v) => ({ v, label: INSPECT_VIEWS[v].label })), () => view, setView, () => undefined,
     'arraste para girar, roda para aproximar, botão direito ou Shift para mover, duplo clique enquadra de novo');
   const controls = group(
@@ -182,6 +258,7 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
       skin = v;
       rebuild();
     }, () => undefined),
+    ...(animation ? [animateRow, animSlot] : []),
     viewRow,
     checkRow('girar', 'gira o modelo sozinho', () => turntable, (v) => { turntable = v; }, () => undefined),
     checkRow('arestas', 'contorna as faces das peças', () => showEdges, (v) => {
@@ -216,11 +293,23 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
 
   resize();
   rebuild();
+  if (animation && start.animate) {
+    setAnimate(true);
+    const box = animateRow.querySelector('input');
+    if (box) box.checked = true;
+  }
 
   return {
     controls,
     resize,
-    update(_now: number, dt: number) {
+    /** Puts the edge lines on the current meshes again, after the weapon view rebuilt the gun (the shield row does). */
+    refreshEdges() {
+      dropEdges();
+      addEdges();
+      writeReadout();
+    },
+    update(now: number, dt: number) {
+      if (animate) animation?.step(now, dt);
       if (turntable && !dragging) orbit = { ...orbit, yaw: orbit.yaw + TURNTABLE_RADIANS_PER_SECOND * dt };
       camera.position.set(...orbitPosition(orbit));
       camera.lookAt(...orbit.target);
@@ -233,6 +322,10 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
     },
     dispose() {
       listeners.abort();
+      if (animate) {
+        dropEdges();
+        animation?.release();
+      }
       disposeModel();
       bounds?.dispose();
       grid?.dispose();

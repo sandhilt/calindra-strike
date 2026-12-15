@@ -138,9 +138,9 @@ it('keeps the shield on by default, and SHIELD_ENABLED=0 takes it out', () => {
 
 it('reads how long a dropped gun lies from LOOT_BAG_SECONDS', () => {
   stubEnv('LOOT_BAG_SECONDS', '');
-  assert.equal(loadConfig().lootBagSeconds, 60);
-  stubEnv('LOOT_BAG_SECONDS', '30');
   assert.equal(loadConfig().lootBagSeconds, 30);
+  stubEnv('LOOT_BAG_SECONDS', '90');
+  assert.equal(loadConfig().lootBagSeconds, 90);
   for (const bad of ['4', '601', '1.5', 'soon']) {
     stubEnv('LOOT_BAG_SECONDS', bad);
     assert.throws(() => loadConfig(), /LOOT_BAG_SECONDS/);

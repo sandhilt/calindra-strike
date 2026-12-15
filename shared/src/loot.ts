@@ -74,9 +74,9 @@ export function lootRule(ctx: LootContext): LootRule {
   return 'off';
 }
 
-/** A `timed` bag goes after LOOT_BAG_LIFETIME_TICKS; a `round` bag stays until the server clears the round. */
-export function lootExpired(bag: LootBag, tick: number, rule: LootRule): boolean {
-  return rule === 'timed' && tick - bag.dropTick >= LOOT_BAG_LIFETIME_TICKS;
+/** A `timed` bag goes after `lifetimeTicks` (LOOT_BAG_SECONDS, LOOT_BAG_LIFETIME_TICKS by default); a `round` bag stays until the server clears the round. */
+export function lootExpired(bag: LootBag, tick: number, rule: LootRule, lifetimeTicks = LOOT_BAG_LIFETIME_TICKS): boolean {
+  return rule === 'timed' && tick - bag.dropTick >= lifetimeTicks;
 }
 
 /** Only these primaries go on the floor and come off it: the hammer has no rounds, the pistol is never a primary, and the MGL is an airdrop gun. */

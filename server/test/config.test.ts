@@ -125,6 +125,28 @@ it('lets guns jam by default, and 0 turns it off', () => {
   assert.throws(() => loadConfig(), /WEAPON_JAM/);
 });
 
+it('keeps the shield on by default, and SHIELD_ENABLED=0 takes it out', () => {
+  stubEnv('SHIELD_ENABLED', '');
+  assert.equal(loadConfig().shield, true);
+  for (const value of ['0', 'false']) {
+    stubEnv('SHIELD_ENABLED', value);
+    assert.equal(loadConfig().shield, false);
+  }
+  stubEnv('SHIELD_ENABLED', 'maybe');
+  assert.throws(() => loadConfig(), /SHIELD_ENABLED/);
+});
+
+it('reads how long a dropped gun lies from LOOT_BAG_SECONDS', () => {
+  stubEnv('LOOT_BAG_SECONDS', '');
+  assert.equal(loadConfig().lootBagSeconds, 60);
+  stubEnv('LOOT_BAG_SECONDS', '30');
+  assert.equal(loadConfig().lootBagSeconds, 30);
+  for (const bad of ['4', '601', '1.5', 'soon']) {
+    stubEnv('LOOT_BAG_SECONDS', bad);
+    assert.throws(() => loadConfig(), /LOOT_BAG_SECONDS/);
+  }
+});
+
 it('keeps the combat log off unless COMBAT_LOG asks for it', () => {
   stubEnv('COMBAT_LOG', '');
   assert.equal(loadConfig().combatLog, false);

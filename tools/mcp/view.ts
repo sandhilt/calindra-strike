@@ -452,8 +452,9 @@ export function describeEconomy(v: WorldView) {
       ? Math.max(0, Math.ceil((v.buyUntil - v.time) / 1000))
       : 0,
     weapons: Array.from(BUY_AGENT_WEAPONS).flatMap(([weapon, id]) => {
-      const price = priceOf(id, false);
-      const goldPrice = priceOf(id, true);
+      const shieldOn = v.match.shield !== false;
+      const price = priceOf(id, false, shieldOn);
+      const goldPrice = priceOf(id, true, shieldOn);
       return price === null ? [] : [{
         weapon, price, goldPrice,
         affordable: balance !== null && balance >= price,

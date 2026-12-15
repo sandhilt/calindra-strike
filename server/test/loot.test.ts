@@ -1,10 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BTN, LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, SNAPSHOT_EVERY_TICKS, WEAPON, reserveCapacity, weaponDef,
+  BTN, TICK_RATE, LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, SNAPSHOT_EVERY_TICKS, WEAPON, reserveCapacity, weaponDef,
   LOOT_BAG_LIFETIME_TICKS, isEliminationMode, giveWeapon, type Cmd, type GameEvent, type GameMode, type LootBag, type WeaponId,
 } from '@calindra-strike/shared';
-import { Game, type ServerPlayer } from '../src/game.ts';
+import { Game, type GameOptions, type ServerPlayer } from '../src/game.ts';
 
 const RIFLE_RESERVE = reserveCapacity(weaponDef(WEAPON.RIFLE), false);
 
@@ -23,9 +23,9 @@ interface Round {
  * A playing round in an elimination mode, or a live match in any other mode, with A and B on the ground, and C and D as survivors so that a kill of B
  * or A does not end the round. A holds `aPrimary`, the others a rifle. Placed by hand; physics settles them.
  */
-function playingRound(mode: GameMode, aPrimary: WeaponId = WEAPON.RIFLE): Round {
+function playingRound(mode: GameMode, aPrimary: WeaponId = WEAPON.RIFLE, options: Partial<GameOptions> = {}): Round {
   const game = new Game({
-    maxPlayers: 8, matchMs: 180_000, podiumMs: 5000, warmupMinPlayers: 2, maps: [mode === 'almoco' ? 'shopping' : 'forja'], modes: mode, requireReady: false,
+    maxPlayers: 8, matchMs: 180_000, podiumMs: 5000, warmupMinPlayers: 2, maps: [mode === 'almoco' ? 'shopping' : 'forja'], modes: mode, requireReady: false, ...options,
   });
   const inbox = new Map<number, Record<string, unknown>[]>();
   const join = (name: string, primary: WeaponId): ServerPlayer => {
@@ -268,6 +268,15 @@ describe('loot bags: ZupoCoin modes', () => {
     const { game, a, b, bags, run } = playingRound('ctf');
     game['kill'](b, a, WEAPON.RIFLE, false);
     run(LOOT_BAG_LIFETIME_TICKS - 2);
+    assert.equal(bags().length, 1);
+    run(2);
+    assert.deepEqual(bags(), []);
+  });
+
+  it('lasts LOOT_BAG_SECONDS when the operator sets it', () => {
+    const { game, a, b, bags, run } = playingRound('ctf', WEAPON.RIFLE, { lootBagSeconds: 10 });
+    game['kill'](b, a, WEAPON.RIFLE, false);
+    run(10 * TICK_RATE - 2);
     assert.equal(bags().length, 1);
     run(2);
     assert.deepEqual(bags(), []);

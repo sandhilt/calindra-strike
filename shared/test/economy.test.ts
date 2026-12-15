@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { ECONOMY_SPAWN_PRIMARY, PRIMARY_CHOICES, effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_BALANCE_STEP_DEFAULT_MS, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, weaponSlot, ZPC_BALANCE_CAP, WEAPON, WEAPONS, canBuy, canBuyItem, BUY_ITEMS, isBuyItem, MAX_ARMOR, ZPC_ARMOR_PRICE, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, type BuyState } from '../src/index.ts';
+import { ECONOMY_SPAWN_PRIMARY, PRIMARY_CHOICES, effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_BALANCE_STEP_DEFAULT_MS, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, weaponSlot, ZPC_BALANCE_CAP, WEAPON, WEAPONS, canBuy, canBuyItem, BUY_ITEMS, isBuyItem, MAX_ARMOR, ZPC_ARMOR_PRICE, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, pickLegendary, type BuyState } from '../src/index.ts';
 
 const open: BuyState = {
   serverOn: true,
@@ -11,6 +11,7 @@ const open: BuyState = {
   balance: 5000,
   msSinceSpawn: 10_000,
   buyWindowMs: 30_000,
+  shieldOn: true,
 };
 
 describe('weapon tables', () => {
@@ -289,4 +290,25 @@ it('clamps spendable ZPC and converts a purchase at the fixed price back to stor
 it('the economy spawn primary is a loadout choice that the buy menu also sells', () => {
   assert.ok(PRIMARY_CHOICES.includes(ECONOMY_SPAWN_PRIMARY));
   assert.ok(BUY_MENU_WEAPONS.includes(ECONOMY_SPAWN_PRIMARY));
+});
+
+describe('SHIELD_ENABLED off', () => {
+  it('takes the shield out of the sale and keeps every other price', () => {
+    assert.equal(priceOf(WEAPON.SHIELD, false), weaponDef(WEAPON.SHIELD).price);
+    assert.equal(priceOf(WEAPON.SHIELD, false, false), null);
+    assert.equal(priceOf(WEAPON.SMG, false, false), weaponDef(WEAPON.SMG).price);
+    assert.deepEqual(canBuy(open, WEAPON.SHIELD), { ok: true, price: 1800 });
+    assert.deepEqual(canBuy({ ...open, shieldOn: false }, WEAPON.SHIELD), { ok: false, why: 'not-for-sale' });
+    assert.deepEqual(canBuy({ ...open, shieldOn: false }, WEAPON.SMG), { ok: true, price: 1500 });
+  });
+
+  it('leaves the shield out of the airdrop pool and still picks every other gun', () => {
+    const rolls = Array.from({ length: 2000 }, (_, i) => i / 2000);
+    assert.ok(rolls.some((r) => pickLegendary(r) === WEAPON.SHIELD));
+    const picked = new Set(rolls.map((r) => pickLegendary(r, [WEAPON.SHIELD])));
+    assert.equal(picked.has(WEAPON.SHIELD), false);
+    assert.equal(pickLegendary(0.9999999, [WEAPON.SHIELD]) !== WEAPON.SHIELD, true);
+    const all = new Set(rolls.map((r) => pickLegendary(r)));
+    assert.deepEqual([...all].filter((id) => !picked.has(id)), [WEAPON.SHIELD]);
+  });
 });

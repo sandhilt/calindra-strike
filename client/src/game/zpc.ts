@@ -5,6 +5,11 @@ const BUY_SHORTCUTS = 10;
 const BUY_VARIANTS = [false, true];
 export const BUY_WEAPONS = BUY_MENU_WEAPONS.map(weaponDef);
 
+/** The offers a match shows: with SHIELD_ENABLED off (`MatchInfo.shield === false`) the shield is not in the menu. */
+export function offeredWeapons(shieldOn: boolean): readonly WeaponDef[] {
+  return shieldOn ? BUY_WEAPONS : BUY_WEAPONS.filter(({ id }) => priceOf(id, false, false) !== null);
+}
+
 type BuyMenuPage<T> =
   | { readonly kind: 'flat'; readonly weapons: readonly T[] }
   | { readonly kind: 'categories'; readonly categories: readonly WeaponCategory[] }

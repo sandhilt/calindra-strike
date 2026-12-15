@@ -26,6 +26,8 @@ const game = new Game({
   objectiveRespawnMs: cfg.objectiveRespawnMs,
   friendlyFire: cfg.friendlyFire,
   weaponJam: cfg.weaponJam,
+  shield: cfg.shield,
+  lootBagSeconds: cfg.lootBagSeconds,
   combatLog: cfg.combatLog ? (line) => console.log(line) : undefined,
   airdropFirstMs: cfg.airdropFirstMs,
   botFill: cfg.botFill,

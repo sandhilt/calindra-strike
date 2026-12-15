@@ -95,6 +95,8 @@ describe('lootExpired', () => {
   it('a timed bag goes exactly at its lifetime', () => {
     assert.equal(lootExpired(dropped, 100 + LOOT_BAG_LIFETIME_TICKS - 1, 'timed'), false);
     assert.equal(lootExpired(dropped, 100 + LOOT_BAG_LIFETIME_TICKS, 'timed'), true);
+    assert.equal(lootExpired(dropped, 100 + 29, 'timed', 30), false);
+    assert.equal(lootExpired(dropped, 100 + 30, 'timed', 30), true);
   });
 
   it('a round bag never expires by age, and an off rule leaves the bag to whoever clears it', () => {

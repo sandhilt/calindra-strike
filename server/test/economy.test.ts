@@ -473,3 +473,28 @@ it('honours the loadout outside the economy modes', () => {
   game['spawn'](p);
   assert.equal(p.state.primary, WEAPON.SMG);
 });
+
+it('refuses the shield and keeps it out of airdrops when SHIELD_ENABLED is off', () => {
+  const on = setup(2);
+  land(on.players[0]);
+  on.players[0].wallet = 9000;
+  on.game.buy(on.players[0], WEAPON.SHIELD);
+  assert.equal(on.players[0].state.primary, WEAPON.SHIELD);
+
+  const { game, players: [p] } = setup(2, 'ctf', { shield: false });
+  land(p);
+  p.wallet = 9000;
+  game.buy(p, WEAPON.SHIELD);
+  assert.deepEqual(buyWhy(p), ['not-for-sale']);
+  assert.equal(p.wallet, 9000);
+  assert.notEqual(p.state.primary, WEAPON.SHIELD);
+  assert.equal(game['matchInfo']().shield, false);
+
+  let n = 0;
+  const drops = setup(2, 'tdm', { shield: false, random: () => (n++ % 1000) / 1000 });
+  for (let i = 0; i < 400; i++) {
+    drops.game['airdrops'] = [];
+    drops.game['spawnAirdrop']();
+    for (const d of drops.game['airdrops'] as { w: number }[]) assert.notEqual(d.w, WEAPON.SHIELD);
+  }
+});

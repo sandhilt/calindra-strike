@@ -3,7 +3,7 @@ import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type Shot
 import {
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava,
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootExpired, lootRow, lootRule, takeFromBag, type LootBag, type LootRule,
-  BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_HEALTH, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, DEATH_BANNER_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY,
+  BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_HEALTH, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, DEATH_BANNER_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY, LOOT_BAG_LIFETIME_SECONDS,
   ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
   type EliminationRound, type EliminationSnapshot, type LeadState,
   eyeHeight, blastDamage, carrapetaEnemies, carrapetaKillPoints, carrapetaPointsPerSecond,
@@ -322,6 +322,8 @@ export interface GameOptions {
   ctfLimit?: number; // capture points to win CTF early (0 = timer only)
   defuseLimit?: number; // rounds to win debug defusion early (0 = timer only)
   weaponJam?: boolean; // guns can jam (WEAPON_JAM; off unless the operator turns it on)
+  shield?: boolean; // the tactical shield is sold and falls in airdrops (SHIELD_ENABLED; on unless the operator turns it off)
+  lootBagSeconds?: number; // how long a dropped gun lies in the ZupoCoin modes (LOOT_BAG_SECONDS; default LOOT_BAG_LIFETIME_SECONDS)
   friendlyFire?: boolean; // team modes only: bullets hurt teammates (off unless the operator turns it on)
   objectiveRespawnMs?: number; // what a death costs in the objective modes (default RESPAWN_OBJECTIVE_SECONDS)
   plantTimeoutMs?: number; // time the attackers have to plant before the laptop goes to the other team (0 = no limit)
@@ -453,6 +455,8 @@ export class Game {
   private get zpc(): ZpcOptions { return this.opts.zpc ?? DEFAULT_ZPC; }
   get friendlyFire(): boolean { return this.opts.friendlyFire ?? false; }
   get weaponJam(): boolean { return this.rules.weaponJam; }
+  get shieldOn(): boolean { return this.opts.shield ?? true; }
+  private get lootBagTicks(): number { return (this.opts.lootBagSeconds ?? LOOT_BAG_LIFETIME_SECONDS) * TICK_RATE; }
   private respawnTicks(): number { return respawnTicksOf(this.mode, this.opts.objectiveRespawnMs === undefined ? undefined : Math.round(this.opts.objectiveRespawnMs / TICK_MS)); }
   get plantTimeoutMs(): number { return this.opts.plantTimeoutMs ?? BOMB_PLANT_TIMEOUT_SECONDS * 1000; }
 
@@ -1400,6 +1404,7 @@ export class Game {
       deathBannerMs: this.opts.deathBannerMs ?? DEATH_BANNER_SECONDS * 1000,
       friendlyFire: this.friendlyFire && isTeamMode(this.mode),
       weaponJam: this.weaponJam,
+      shield: this.shieldOn,
       economy: this.economyOn() ? { buyWindowMs: this.zpc.buyWindowMs, balanceStepMs: this.zpc.balanceStepMs } : undefined,
     };
   }
@@ -2017,6 +2022,7 @@ export class Game {
         balance: effectiveBalance(wallet, factor),
         msSinceSpawn: now - Math.round(p.spawnTick * TICK_MS),
         buyWindowMs: this.zpc.buyWindowMs,
+        shieldOn: this.shieldOn,
       },
     };
   }
@@ -2029,7 +2035,7 @@ export class Game {
 
   /**
    * Whether a fallen player's gun lies on the floor (`MODE_RULES.loot`): until the round ends in LMS and Gincana, for
-   * `LOOT_BAG_LIFETIME_SECONDS` in the ZupoCoin modes, never elsewhere.
+   * `LOOT_BAG_SECONDS` in the ZupoCoin modes, never elsewhere.
    */
   private lootRule(): LootRule {
     return lootRule({
@@ -2044,8 +2050,8 @@ export class Game {
   private expireLoot(): void {
     if (this.lootBags.length === 0) return;
     const rule = this.lootRule();
-    if (this.lootBags.some((bag) => lootExpired(bag, this.tick, rule))) {
-      this.lootBags = this.lootBags.filter((bag) => !lootExpired(bag, this.tick, rule));
+    if (this.lootBags.some((bag) => lootExpired(bag, this.tick, rule, this.lootBagTicks))) {
+      this.lootBags = this.lootBags.filter((bag) => !lootExpired(bag, this.tick, rule, this.lootBagTicks));
     }
   }
 
@@ -2087,9 +2093,10 @@ export class Game {
     const startY = this.map.dropHeight + 250;
     const landY = Math.max(0, this.world.groundBelow(pt.x, startY, pt.z, AIRDROP_HALF));
     const roll = this.random();
-    const w = this.mode === 'carrapeta' ? pickLegendary(roll)
+    const withheld = this.shieldOn ? [] : [WEAPON.SHIELD];
+    const w = this.mode === 'carrapeta' ? pickLegendary(roll, withheld)
       : roll < CARRAPETA_AIRDROP_CHANCE ? WEAPON.MGL
-      : pickLegendary((roll - CARRAPETA_AIRDROP_CHANCE) / (1 - CARRAPETA_AIRDROP_CHANCE));
+      : pickLegendary((roll - CARRAPETA_AIRDROP_CHANCE) / (1 - CARRAPETA_AIRDROP_CHANCE), withheld);
     const d: Airdrop = { id: this.airdropSeq++, x: pt.x, z: pt.z, y: startY, landY, w, landed: false };
     this.airdrops.push(d);
     this.emit({ k: 'drop', id: d.id, x: d.x, z: d.z, w });

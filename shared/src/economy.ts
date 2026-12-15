@@ -8,8 +8,10 @@ export function isBuyableWeapon(v: unknown): v is WeaponId {
   return isWeaponId(v) && weaponDef(v).price !== null;
 }
 
-export function priceOf(weapon: WeaponId, gold: boolean): number | null {
+/** `shieldOn` is the match's SHIELD_ENABLED: with it off the shield has no price, like any weapon not for sale. */
+export function priceOf(weapon: WeaponId, gold: boolean, shieldOn = true): number | null {
   const def = weaponDef(weapon);
+  if (!shieldOn && def.shield !== undefined) return null;
   if (gold && (weaponSlot(def) !== 1 || def.shield !== undefined)) return null;
   const price = def.price;
   return price === null ? null : price * (gold ? GOLD_PRICE_MULT : 1);
@@ -71,6 +73,7 @@ export interface BuyState {
   balance: number;
   msSinceSpawn: number;
   buyWindowMs: number;
+  shieldOn: boolean; // SHIELD_ENABLED: off leaves the shield out of the menu
 }
 
 export type BuyRefusal = 'server-off' | 'mode' | 'phase' | 'dead' | 'airborne' | 'late' | 'not-for-sale' | 'armor-full' | 'broke';
@@ -94,7 +97,7 @@ function contextRefusal(s: BuyState): BuyRefusal | null {
 export function canBuy(s: BuyState, weapon: WeaponId, gold = false): BuyResult {
   const why = contextRefusal(s);
   if (why !== null) return refuse(why);
-  const price = priceOf(weapon, gold);
+  const price = priceOf(weapon, gold, s.shieldOn);
   if (price === null) return refuse('not-for-sale');
   if (s.balance < price) return refuse('broke');
   return { ok: true, price };

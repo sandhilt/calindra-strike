@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-15
+- Two operator settings. `SHIELD_ENABLED=0` takes the tactical shield (Svalinn Firewall) out of the ZPC buy menu (`priceOf` has no price, `canBuy` answers `not-for-sale`, the client lists no offer) and out of the airdrop pool (`pickLegendary(r, withheld)`, the other weights unchanged); `MatchInfo.shield` is additive, so there is no `PROTOCOL_VERSION` bump. `LOOT_BAG_SECONDS` (5-600, default 60, the old constant) is how long a fallen player's gun lies on the floor in the ZupoCoin modes. Both are in `.env.example`, `compose.yaml`, the README table and `server/test/config.test.ts`.
 - The scenario explorer's **história** row says where it takes effect: the debug defusion laptop and the laptop carried on the stand-in's back (**carregando: laptop**), not only debug defusion. The row was always drawn; only its hint was wrong. Text only.
 
 ### 2026-12-11

@@ -1032,15 +1032,17 @@ export function weaponSlot(def: WeaponDef): 1 | 2 | 3 {
   return def.category === 'melee' ? 3 : def.category === 'pistol' ? 2 : 1;
 }
 
-/** Pick a weapon from a uniform roll in [0, 1). */
-export function pickLegendary(r: number): WeaponId {
-  const roll = r * AIRDROP_WEIGHT;
+/** Pick a weapon from a uniform roll in [0, 1). `withheld` weapons are left out of the pool (an operator switch), the rest keep their weights. */
+export function pickLegendary(r: number, withheld: readonly WeaponId[] = []): WeaponId {
+  const pool = withheld.length === 0 ? AIRDROP_POOL : AIRDROP_POOL.filter(({ id }) => !withheld.includes(id));
+  const total = withheld.length === 0 ? AIRDROP_WEIGHT : pool.reduce((sum, entry) => sum + entry.weight, 0);
+  const roll = r * total;
   let cutoff = 0;
-  for (const { id, weight } of AIRDROP_POOL) {
+  for (const { id, weight } of pool) {
     cutoff += weight;
     if (roll < cutoff) return id;
   }
-  return LEGENDARIES[LEGENDARIES.length - 1];
+  return pool[pool.length - 1].id;
 }
 
 /** CS 1.6 AWP accuracy (cone units), straight from the 1.6 logic: stand still and scope. */

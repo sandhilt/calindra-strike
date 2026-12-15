@@ -200,6 +200,8 @@ export interface MatchInfo {
   friendlyFire?: boolean; // true when bullets hurt teammates in this match: a team mode on a server with FRIENDLY_FIRE on (older servers omit it)
   /** WEAPON_JAM: guns can jam in this match. The client's prediction runs the same rule (`SimRules`). */
   weaponJam: boolean;
+  /** SHIELD_ENABLED: false when the operator took the tactical shield out of the buy menu and the airdrops (absent on older servers: on). */
+  shield?: boolean;
   economy?: { buyWindowMs: number; balanceStepMs: number }; // present when the buy menu runs in this match: buyWindowMs is the time after a spawn to buy, balanceStepMs the window the spendable balance holds one quote factor for
 }
 

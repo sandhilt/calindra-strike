@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { effectiveBalance, quoteFactor, BUY_MENU_WEAPONS, MAX_ARMOR, WEAPON, ZPC_ARMOR_PRICE, weaponDef, type BuyRefusal } from '@calindra-strike/shared';
 import { numberedMenuItem, WEAPON_MENU_DIGITS } from '../src/game/weapon-menu.ts';
-import { ARMOR_BOUGHT_NOTICE, BUY_ARMOR_CODE, BUY_WEAPONS, armorOffer, armorRefusal, buyMenuPage, groupedBuyKey, buyHint, buyChoiceAt, buyNavKey, rebuyRefusal, spendableZpc, buyMenuKey, buyRows, formatZpc, quoteTrend, refusalText, sparkPoints, BUY_FLIP_CODE, type BuyCursor } from '../src/game/zpc.ts';
+import { offeredWeapons, ARMOR_BOUGHT_NOTICE, BUY_ARMOR_CODE, BUY_WEAPONS, armorOffer, armorRefusal, buyMenuPage, groupedBuyKey, buyHint, buyChoiceAt, buyNavKey, rebuyRefusal, spendableZpc, buyMenuKey, buyRows, formatZpc, quoteTrend, refusalText, sparkPoints, BUY_FLIP_CODE, type BuyCursor } from '../src/game/zpc.ts';
 
 const original = [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.LMG];
 
@@ -233,4 +233,10 @@ test('the live grouped buy menu reaches every rifle and sniper in order', () => 
       assert.deepEqual(groupedBuyKey(`Numpad${digit}`, page.weapons, { row, gold: true }), { weapon: id, gold: true });
     });
   }
+});
+
+test('the buy menu drops the shield when the match says SHIELD_ENABLED is off', () => {
+  assert.ok(offeredWeapons(true).some(({ id }) => id === WEAPON.SHIELD));
+  assert.equal(offeredWeapons(false).some(({ id }) => id === WEAPON.SHIELD), false);
+  assert.equal(offeredWeapons(false).length, offeredWeapons(true).length - 1);
 });

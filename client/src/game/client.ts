@@ -105,7 +105,7 @@ import { NearbyLoops, ambientEmitters, SAME_FLOOR_UNITS } from './nearby-loops.t
 import { StationTracks } from './station-tracks.ts';
 import { radioMenuKey, type OpenRadioMenu, type RadioKeyResult } from './radio-menu.ts';
 import { buttonKeepsKey, isBackKey, numberedMenuItem } from './weapon-menu.ts';
-import { ARMOR_BOUGHT_NOTICE, BUY_ARMOR_CODE, ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, armorOffer, armorRefusal, buyHint, spendableZpc, BUY_WEAPONS, buyCursorRow, buyMenuKey, buyMenuPage, buyNavKey, buyRows, groupedBuyKey, rebuyRefusal, refusalText, type BuyChoice, type BuyCursor, type BuyMenuView } from './zpc.ts';
+import { ARMOR_BOUGHT_NOTICE, BUY_ARMOR_CODE, ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, armorOffer, armorRefusal, buyHint, spendableZpc, offeredWeapons, buyCursorRow, buyMenuKey, buyMenuPage, buyNavKey, buyRows, groupedBuyKey, rebuyRefusal, refusalText, type BuyChoice, type BuyCursor, type BuyMenuView } from './zpc.ts';
 import { RADIO_VOICE, createSpeaker } from './speech.ts';
 import { streakTierOf } from './streak-tier.ts';
 import { type Bindings, actionBindingLabel } from './bindings.ts';
@@ -1755,7 +1755,7 @@ export class ClientGame {
       this.buyArmor();
       return true;
     }
-    const page = buyMenuPage(BUY_WEAPONS, this.buyCategory);
+    const page = buyMenuPage(offeredWeapons(this.shieldOn()), this.buyCategory);
     if (page.kind === 'categories') {
       const picked = numberedMenuItem(code, page.categories)
         ?? ((code === 'Enter' || code === 'NumpadEnter') ? page.categories[this.buyCursor.row] : undefined);
@@ -1796,7 +1796,7 @@ export class ClientGame {
     const choice: BuyChoice = this.lastBought ?? { weapon: this.serverState.primary, gold: this.serverState.gold };
     const now = this.serverNow();
     const why = rebuyRefusal({
-      alive: this.alive, nowMs: now, buyUntilMs: this.buyUntil, price: priceOf(choice.weapon, choice.gold),
+      alive: this.alive, nowMs: now, buyUntilMs: this.buyUntil, price: priceOf(choice.weapon, choice.gold, this.shieldOn()),
       balance: spendableZpc(this.wallet, now, this.balanceStepMs()) ?? 0,
     });
     if (why !== null) {
@@ -1807,6 +1807,11 @@ export class ClientGame {
     this.net.send({ t: 'buy', weapon: choice.weapon, ...(choice.gold ? { gold: true } : {}) });
   }
 
+  /** SHIELD_ENABLED as the server announced it; an older server says nothing and keeps the shield on. */
+  private shieldOn(): boolean {
+    return this.match.shield !== false;
+  }
+
   /** The weapons come from the buy menu in an economy match: the loadout selectors lock and say where to buy. */
   private syncLoadoutLock(): void {
     this.ui.setLoadoutLock(this.match.economy ? actionBindingLabel(this.settings.bindings, 'buy') : null);
@@ -1815,7 +1820,7 @@ export class ClientGame {
   /** Asks the server for a weapon; its `buy` event answers, and a bought weapon closes the menu. */
   buy(weapon: WeaponId, gold: boolean): void {
     if (!this.buyOpen || this.spectator) return;
-    const price = priceOf(weapon, gold);
+    const price = priceOf(weapon, gold, this.shieldOn());
     if (price === null || (spendableZpc(this.wallet, this.serverNow(), this.balanceStepMs()) ?? 0) < price) return;
     this.net.send({ t: 'buy', weapon, ...(gold ? { gold } : {}) });
   }
@@ -1859,7 +1864,7 @@ export class ClientGame {
   private refreshBuy(now = this.serverNow()): void {
     if (!this.buyOpen) return;
     const balance = spendableZpc(this.wallet, now, this.balanceStepMs());
-    const page = buyMenuPage(BUY_WEAPONS, this.buyCategory);
+    const page = buyMenuPage(offeredWeapons(this.shieldOn()), this.buyCategory);
     const equipped = !this.alive ? null : page.kind === 'weapons' && page.category === 'pistol'
       ? { weapon: this.serverState.secondary, gold: false }
       : { weapon: this.serverState.primary, gold: this.serverState.gold };

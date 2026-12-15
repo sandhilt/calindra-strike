@@ -5,7 +5,7 @@ import { brandMat, isBrandMat } from '../src/maps/brands.ts';
 import { buildShopping } from '../src/maps/shopping.ts';
 import { buildShoppingNatal, covers, GARLAND_TINTS, SNOWMAN_EXIT_CLEARANCE, TREE_TINTS } from '../src/maps/shopping-natal.ts';
 import { coplanarOverlaps } from '../src/maps/coplanar.ts';
-import { BAY_ESCALATORS, BAY_TOP_Z, CANOPY_BOTTOM, DECK, DECK3, FACADE_Z, GALLERY_Z, TOP_X, X, Z } from '../src/maps/shopping-levels.ts';
+import { BAY_ESCALATORS, BAY_TOP_Z, CANOPY_BOTTOM, DECK, DECK3, FACADE_Z, GALLERY_Z, RAIL, TOP_X, X, Z } from '../src/maps/shopping-levels.ts';
 import type { Box } from '../src/maps/types.ts';
 
 /** Overlaps thinner than this (units) are faces that merely touch. */
@@ -320,7 +320,7 @@ it('hangs mirrored swags on all three floors, under the canopy and at storefront
   assert.equal(strands.length, 58);
   assert.equal(strands.reduce((total, strand) => total + strand.bulbs, 0), 390);
   assert.ok(getMaps().filter(({ id }) => id !== natal.id).every((map) => map.props.every(({ kind }) => kind !== 'twinkleLights')));
-  for (const y of [DECK - 18, DECK + 64, DECK3 + 64]) {
+  for (const y of [DECK - 18, DECK + RAIL, DECK3 + RAIL]) {
     assert.equal(strands.filter((p) => p.y === y && Math.abs(p.z) === -GALLERY_Z - 4).length, 4);
   }
   assert.equal(strands.filter((p) => p.y === CANOPY_BOTTOM - 3).length, 6);

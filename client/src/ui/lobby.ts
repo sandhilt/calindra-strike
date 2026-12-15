@@ -273,7 +273,7 @@ export function renderLobby(app: HTMLElement, settings: Settings, error: string,
         ? `${status.map} · ${mode} · ${fmt(status.endsInMs)}`
         : status.phase === 'podium'
           ? `${status.map} · pódio`
-          : `${status.map} · ${mode} · aquecimento`;
+          : `${status.map} · ${mode} · homolog`;
     sTitle.textContent = status.players > 0 ? 'Partida rolando' : 'Arena vazia: chegue primeiro';
     sSub.textContent = phase;
     sCount.textContent = `${status.players}/${status.maxPlayers} online${status.bots ? ` · ${status.bots} bots` : ''}`;

@@ -1714,7 +1714,7 @@ export class ClientGame {
       } else if (info.mode === 'carrapeta' && info.phase === 'live') {
         if (!this.announcedCarrapeta) this.hud.announce(MODE_LABEL.carrapeta, 'sobreviva com a Carrapeta para pontuar');
       } else if (info.phase === 'live') this.hud.announce('todos contra todos', `${this.map.name} · ${min} min · mais kills vence`);
-      else if (before.phase !== 'warmup') this.hud.announce('aquecimento', 'esperando mais jogadores', true);
+      else if (before.phase !== 'warmup') this.hud.announce('homolog', 'esperando mais jogadores', true);
     }
   }
 
@@ -2907,7 +2907,7 @@ export class ClientGame {
         this.lastBeep = sec;
         this.sfx.beep(sec <= 3);
       }
-    } else hud.setTimer('aquec.', 'esperando jogadores', false);
+    } else hud.setTimer('homolog', 'esperando jogadores', false);
 
     const rows = this.ranked();
     const leader = (r: ScoreRow, i: number): LeaderRow => ({ name: r.name, color: r.color, score: r.points ?? r.kills, rank: i + 1, me: r.me, fallen: r.fallen });

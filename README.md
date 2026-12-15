@@ -157,7 +157,7 @@ Serve `client/dist` as static files and start the game server with `node --run s
 | `ZPC_ENABLED` / `ZPC_START` / `ZPC_CAP` / `ZPC_BUY_WINDOW_SECONDS` / `ZPC_BALANCE_SECONDS` | `1` / `800` / `16000` / `30` / `5` | ZupoCoin (ZPC) buy menu in Eu Entrego, debug defusion and hora de almoçar. `0` switches it off and gives those modes their airdrops back. `ZPC_START` is the balance each match starts with (0-1000000), `ZPC_CAP` the most a player can hold (1-1000000, not below `ZPC_START`), and `ZPC_BUY_WINDOW_SECONDS` how long after a spawn a player can still buy, skydive included (1-600), and `ZPC_BALANCE_SECONDS` the window in seconds for which the spendable balance holds one quote factor before it steps (1-60; the quote line itself keeps moving). Clients learn the window from the match info (`balanceStepMs`); an older client falls back to 5 s |
 | `TDM_SCORE_LIMIT` | `50` | Team kill target; `0` uses the timer only |
 | `MATCH_SECONDS` / `PODIUM_SECONDS` | `300` / `15` | Match and podium duration |
-| `WARMUP_MIN_PLAYERS` | `2` | Players needed to start a match |
+| `WARMUP_MIN_PLAYERS` | `2` | Players needed to start a match; until then the server plays the warmup, which the game calls **homolog** (the lobby, the timer and the announcement say so) |
 | `MAX_PLAYERS` | `24` | Human player limit |
 | `BOT_FILL` | `0` | Optional server bot population target |
 | `BOT_SKILL` | `50` | Bot skill, 0–100: reaction time, first-shot aim error and turn speed. The dev bots (`node --run bots`, which reads `.env`) use it too |

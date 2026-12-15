@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { coplanarOverlaps } from '../src/maps/coplanar.ts';
+import { MapBuilder } from '../src/maps/builder.ts';
+import { forgeYard } from '../src/maps/forja-forge.ts';
 import { buildForja } from '../src/maps/forja.ts';
 
 const map = buildForja();
@@ -42,8 +44,11 @@ test('Forja has one inward-facing neon wash per baseboard and no lime halos', ()
   }
 });
 
-test('Forja solid boxes match the layout before the neon change', () => {
-  const solids = map.boxes.filter((box) => box.solid);
+test('Forja solid boxes, the forge furniture aside, match the layout before the neon change', () => {
+  const furniture = new MapBuilder();
+  furniture.rotated(() => forgeYard(furniture));
+  const furnished = new Set(furniture.boxes.map((box) => JSON.stringify(box)));
+  const solids = map.boxes.filter((box) => box.solid && !furnished.has(JSON.stringify(box)));
   // SHA-256 of the ordered solid boxes from 67f5632, including material and collision flags.
   assert.equal(
     createHash('sha256').update(JSON.stringify(solids)).digest('hex'),

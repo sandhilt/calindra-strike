@@ -1,6 +1,7 @@
 import { mirroredBombSites } from '../defuse.ts';
 import { BOMB_SITE_RADIUS_UNITS } from '../constants.ts';
 import { MapBuilder } from './builder.ts';
+import { forgeYard } from './forja-forge.ts';
 import type { MapDef } from './types.ts';
 
 /** Height of the Bigorna platform top, where the volcano's cone starts (units). */
@@ -53,8 +54,11 @@ function volcano(b: MapBuilder): void {
  */
 export const FORJA_NEON_LIME = 0xa5fa00;
 
-/** `neon` colours the perimeter baseboards and their wash; the base map is lime. */
-export function buildForja({ volcano: withVolcano = false, neon: neonTint = FORJA_NEON_LIME }: { volcano?: boolean; neon?: number } = {}): MapDef {
+/**
+ * `neon` colours the perimeter baseboards and their wash; the base map is lime. `containerTint` multiplies the shipping
+ * containers' lime paint, so a variant under a warm light can keep them green instead of olive.
+ */
+export function buildForja({ volcano: withVolcano = false, neon: neonTint = FORJA_NEON_LIME, containerTint }: { volcano?: boolean; neon?: number; containerTint?: number } = {}): MapDef {
   const b = new MapBuilder();
   const H = 1536;
 
@@ -136,9 +140,12 @@ export function buildForja({ volcano: withVolcano = false, neon: neonTint = FORJ
     b.block(960, -1000, 160, 24, 44, 'metal');
 
     // Container + crate jump chain (40 -> 72 -> 104)
-    b.add(880, 0, -560, 1200, 104, -464, 'container');
+    b.add(880, 0, -560, 1200, 104, -464, 'container', { tint: containerTint });
     b.block(820, -532, 40, 40, 40, 'crate');
     b.block(860, -528, 40, 48, 72, 'crate');
+
+    // the forge's furniture: furnace, anvil, coal, ingots, smokestack and workbench
+    forgeYard(b);
 
     // yard crates by the center lane
     b.crate(540, -260, 64);

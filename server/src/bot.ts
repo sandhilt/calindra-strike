@@ -111,7 +111,7 @@ export function pickCtfGoal(self: BotAgent, env: BotEnv): FlagBase | null {
   if (enemy.kind === 'carried' && enemy.carrier === self.id) {
     if (own.kind === 'home') return env.delivery ?? null;
     if (own.kind === 'dropped') return own;
-    return carrier?.state ?? env.delivery ?? null;
+    return carrier?.state ?? ownBase;
   }
   if (own.kind === 'dropped') return own;
   const defender = ctfRole(self, env) === 'defender';

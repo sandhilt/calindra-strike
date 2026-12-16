@@ -12,6 +12,7 @@ Changes made after the baseline, newest day first.
 ### 2026-12-16
 
 - The weather order changes each time the server starts. The schedule used to restart at the same clear slot after every restart, so players saw the same sequence. The server now draws `weatherSeed` at boot and sends it in `MatchInfo`. The seed moves the start slot and draws a new order every period of 96 min, while every climate of the pool still appears in each period with no repeat back to back. Seed 0 is the old fixed table. `PROTOCOL_VERSION` 57. Tests: `shared/test/weather-seed.test.ts`, `server/test/weather-seed.test.ts`.
+- The lunar eclipse turns the moon blood red. It used to be salmon under a white halo. Now it is copper red with a lighter limb, and its halo and glow are red too (sky shader in `client/src/game/render/world.ts`). The moon outside an eclipse is unchanged. Client only.
 - `AGENTS.md` is split: it went from 179k to about 17k characters and keeps the cross-cutting rules (determinism, server authority, protocol bump rule, maps, assets, config, design, performance tier, documentation, git) plus an index. The subsystem detail moved verbatim to topic files under `docs/`: `debug-mode.md`, `weapons.md`, `game-modes.md`, `maps.md`, `bots-and-mcp.md`, `protocol.md` (with the full `PROTOCOL_VERSION` history) and `client.md` (with the ray tracing levels). The documentation skill now sends developer detail to the matching topic file and keeps `AGENTS.md` under 150,000 characters; the verify and record skills point at the new files.
 
 ### 2026-12-15

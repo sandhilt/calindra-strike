@@ -283,7 +283,8 @@ function skyMaterial(uniforms: SkyUniforms, clouds: boolean): THREE.ShaderMateri
         float covered = solarEclipse > 0.0 && s > 0.0 ? 1.0 - smoothstep(0.92, 1.0, length(occ)) : 0.0;
         float core = pow(s, 900.0) * 6.0 * (1.0 - covered) * (1.0 - stars);
         float glow = (pow(s, 18.0) * 0.35 + pow(s, 3.0) * 0.08) * (1.0 - 0.8 * solarEclipse);
-        c += sunColor * (core + glow);
+        // A lunar eclipse turns the moon's own halo copper too, so no white glow washes the red disc out.
+        c += sunColor * mix(vec3(1.0), vec3(0.85, 0.22, 0.1), lunarEclipse) * (core + glow * (1.0 - 0.5 * lunarEclipse));
         c += sunColor * solarEclipse * solarEclipse * (1.0 - smoothstep(1.0, 1.6, length(q))) * step(0.0, dot(d, sunDir)) * (1.0 - covered) * 0.6;
         c = mix(c, c * 0.15, covered * solarEclipse);
         // The moon: the disc at the night light's direction, lit up to the terminator for its phase.
@@ -292,12 +293,15 @@ function skyMaterial(uniforms: SkyUniforms, clouds: boolean): THREE.ShaderMateri
           float k = cos(6.2831853 * moonPhase) * w;
           float x = q.x * HEMI;
           float lit = moonPhase < 0.5 ? smoothstep(k - 0.06, k + 0.06, x) : 1.0 - smoothstep(-k - 0.06, -k + 0.06, x);
-          vec3 moonCol = mix(vec3(0.95, 0.95, 0.88), vec3(0.75, 0.22, 0.1), lunarEclipse);
-          float bright = mix(1.6, 0.55, lunarEclipse);
+          // A blood moon is deep copper, lighter at the limb nearest the edge of the Earth's shadow.
+          float limb = smoothstep(-0.9, 1.0, q.x * HEMI + 0.35 * q.y);
+          vec3 bloodCol = mix(vec3(0.4, 0.04, 0.02), vec3(0.88, 0.2, 0.06), limb);
+          vec3 moonCol = mix(vec3(0.95, 0.95, 0.88), bloodCol, lunarEclipse);
+          float bright = mix(1.6, 1.0, lunarEclipse);
           vec3 earthshine = c * 0.55 + vec3(0.02, 0.025, 0.04);
           c = mix(c, mix(earthshine, moonCol * bright, lit), inDisc * stars);
         }
-        if (stars > 0.0) c += vec3(0.75, 0.8, 1.0) * pow(s, 400.0) * 0.6 * stars * (1.0 - step(moonPhase, 0.01)) * (1.0 - 0.7 * lunarEclipse);
+        if (stars > 0.0) c += mix(vec3(0.75, 0.8, 1.0), vec3(0.7, 0.14, 0.05), lunarEclipse) * pow(s, 400.0) * 0.6 * stars * (1.0 - step(moonPhase, 0.01)) * (1.0 - 0.6 * lunarEclipse);
         if (stars > 0.0 && h > 0.04) {
           vec3 p = d * 170.0;
           vec3 cell = floor(p);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { WEAPON, ZOOM_SENSITIVITY_RATIO, weaponDef } from '@calindra-strike/shared';
+import { WEAPON, WEAPONS, ZOOM_SENSITIVITY_RATIO, weaponDef } from '@calindra-strike/shared';
 import { csToVertical, verticalToCs } from '../src/game/render/ads-view.ts';
 import { adsView, flyAim, flyShieldUp } from '../src/debug/scenario-ads.ts';
 
@@ -67,10 +67,10 @@ test('flying, a gun with no sights ignores the button and the shield goes up wit
   assert.equal(flyShieldUp(shield, false), false);
 });
 
-test('every weapon the viewer offers answers the aim button with a view it can hold', () => {
-  for (const def of [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN, WEAPON.SNIPER, WEAPON.PISTOL, WEAPON.MGL, WEAPON.HAMMER, WEAPON.SHIELD].map(weaponDef)) {
-    const view = adsView(def, flyAim(def, true, 1), BASE);
-    assert.ok(view.fov > 0 && view.fov <= BASE, `${def.tag} field of view`);
+test('every weapon answers the aim button with a view it can hold, at the narrowest and widest hip view', () => {
+  for (const base of [BASE, csToVertical(40), csToVertical(110)]) for (const def of WEAPONS) for (let zoom = 0; zoom <= def.zoomFov.length; zoom++) {
+    const view = adsView(def, { zoom, aiming: zoom === 0 && def.ads !== undefined, blend: 1 }, base);
+    assert.ok(view.fov > 0 && view.fov <= base + 1e-9, `${def.tag} field of view`);
     assert.equal(view.hidden, view.overlay !== 'none', `${def.tag} gun behind the scope`);
     assert.ok(view.sensitivity > 0 && view.sensitivity <= 1, `${def.tag} mouse scale`);
   }

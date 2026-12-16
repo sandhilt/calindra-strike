@@ -841,6 +841,8 @@ export function createScenarioExplorer(
   document.addEventListener('pointerlockchange', () => {
     pressed.clear();
     pendingWeapon = 0;
+    // Leaving the mouse drops a raised scope, so the panel never opens behind a scope or with a slowed mouse.
+    if (!locked() && mode === 'walk') player.zoom = 0;
     onLock(locked());
   }, options);
   document.addEventListener('mousemove', (event) => {

@@ -20,13 +20,14 @@ export interface AdsView {
 export function adsView(def: WeaponDef, aim: AimState, baseFov: number): AdsView {
   const baseCs = verticalToCs(baseFov);
   const zoomed = aim.zoom > 0 && def.zoomFov.length > 0;
-  const zoomCs = zoomed ? def.zoomFov[aim.zoom - 1] : 0;
+  // A scope never widens the view, even under the explorer's narrowest hip field of view (40).
+  const zoomCs = zoomed ? Math.min(def.zoomFov[aim.zoom - 1], baseCs) : 0;
   const aimCs = zoomed ? 0 : aimFovFor(def, aim.aiming, baseCs);
   return {
     fov: zoomed ? csToVertical(zoomCs) : aimCs > 0 ? csToVertical(aimCs) : baseFov,
     overlay: scopeOverlay(def, aim),
     sensitivity: zoomed
-      ? (zoomCs / baseCs) * ZOOM_SENSITIVITY_RATIO
+      ? Math.min(1, (zoomCs / baseCs) * ZOOM_SENSITIVITY_RATIO)
       : aimCs > 0 ? aimSensitivityScale(aimCs, baseCs, ZOOM_SENSITIVITY_RATIO) : 1,
     // Nobody parachutes in the explorer, so only a scope hides the gun.
     hidden: gunHidden(def, aim, false),

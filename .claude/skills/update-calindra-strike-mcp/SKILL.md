@@ -13,7 +13,7 @@ Any change that alters what the MCP server does: `tools/mcp/**`, plus files it i
 
 ## Steps
 
-1. Update the tool's own `description` (agents read it), the README section "Play with an AI agent (MCP)" and `.claude/skills/play-calindra-strike/SKILL.md` when a tool or a `get_state` field changes.
+1. Update the tool's own `description` (agents read it), the README section "Play with an AI agent (MCP)" and `.claude/skills/play-calindra-strike/SKILL.md` when a tool or a `get_state` field changes. Copy that skill over its plugin mirror `skills/play-calindra-strike/SKILL.md`; `tools/test/play-skill-copies.test.ts` fails while the two differ.
 2. A new input bit in `BTN` or a remappable action needs its tool: `tools/test/mcp-actions-cover.test.ts` fails until it has one.
 3. Run `node --run test` and `node --run typecheck`.
 4. Check the server starts from the tree: `printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"probe","version":"0"}}}' | node tools/mcp/launch.ts` answers with `serverInfo`.

@@ -5,7 +5,35 @@ import { RELOAD_CUE_AT, WEAPONS, reloadCursor } from '@calindra-strike/shared';
 import { buildSingleWeapon } from '../src/game/render/weapons3d.ts';
 import { reloadMechanism, reloadPose, shellPickupOf } from '../src/game/render/reload-anim.ts';
 import { type MagazinePair, poseMagazines, supportHandAt } from '../src/game/render/reload-hands.ts';
+import type { ActionClose, ReloadMechanism } from '../src/game/render/reload-style.ts';
 import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
+
+/** The stroke that closes a mechanism's action, or null for the ones that are shut by a cover rather than worked. */
+function actionOf(mechanism: ReloadMechanism): ActionClose | null {
+  switch (mechanism.kind) {
+    case 'magazine': return mechanism.action;
+    case 'shells': return mechanism.close;
+    case 'belt': return mechanism.rack;
+    default: return null;
+  }
+}
+
+test('every hand a reload style sends to the action has a hold on the gun that wears it', () => {
+  for (const def of WEAPONS) {
+    const mechanism = reloadMechanism(def.id);
+    const action = actionOf(mechanism);
+    if (!action) continue;
+    const { rig } = buildSingleWeapon(def.id);
+    assert.ok(rig.bolt, `${def.tag}: the style works a slide, handle or pump the model does not have`);
+    assert.ok(!action.lift || rig.boltLift > 0,
+      `${def.tag}: the style raises the handle out of its notch, but the rig gives it no lift`);
+    // A gun fed one round at a time is worked at the forend, which is the supporting hand's own grip: the hand rides the
+    // pump through `boltPull` and needs no hold of its own.
+    if (mechanism.kind === 'shells') continue;
+    const hold = action.hand === 'shooting' ? rig.boltGrip : rig.supportBoltGrip;
+    assert.ok(hold, `${def.tag}: the ${action.hand} hand is sent to the handle with nowhere on it to hold`);
+  }
+});
 
 /**
  * How far the supporting hand's glove may be from the magazine it is carrying, in model units (tuning value). The glove is a

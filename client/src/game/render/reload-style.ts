@@ -67,6 +67,8 @@ export interface BeltMechanism {
   beltSwingsIn: readonly [number, number];
   beltLays: readonly [number, number];
   coverShutsFrom: number;
+  /** The charging handle run once the cover is shut. */
+  rack: ActionClose;
 }
 
 /** A gun loaded through a swung-out cylinder or drum: the revolver's crane and the launcher's drum. */
@@ -251,6 +253,7 @@ export const RELOAD_STYLES = {
     kind: 'belt',
     coverOpens: [0.05, 0.3], beltLifts: [0.12, 0.28], beltSwingsOut: [0.22, 0.38],
     beltSwingsIn: [0.76, 0.88], beltLays: [0.84, 0.94], coverShutsFrom: 0.92,
+    rack: { pull: 1, lift: false, hand: 'support', work: [0.1, 0.4, 0.4, 0.58] },
   },
   /** Azeitadora: the drum swings wide, the spent rounds tip out and fresh ones go in as it turns. */
   drumSwing: { kind: 'drum', coverOpenAt: 0.85 },

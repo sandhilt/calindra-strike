@@ -356,7 +356,10 @@ export interface ReloadRig {
   boltPull: THREE.Vector3;
   /** Extra upward travel of `bolt` (the bolt handle of the sniper rifle is lifted before it is pulled). */
   boltLift: number;
-  /** Where the shooting hand holds the bolt handle at rest, on guns that hand works (bolt action); null otherwise. */
+  /**
+   * Where a hand takes hold of `bolt` at rest. `boltGrip` is the shooting hand's hold and `supportBoltGrip` the supporting
+   * hand's; a gun offers the hold its reload style asks for (`client/test/reload-hands.test.ts` pairs the two), null otherwise.
+   */
   boltGrip: THREE.Vector3 | null;
   supportBoltGrip: THREE.Vector3 | null;
   /** Shotgun shell, hidden at rest. */
@@ -835,7 +838,6 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
     modelBox(g, magazine.sight, mats.gun);
     if (rig.dot) reflexSight(g, rig.dot);
     rig.magDown.set(0, 1, 0);
-    rig.supportBoltGrip = new THREE.Vector3(-1.9, 2.6, -2);
   } else {
     bx(g, 3.1, 0.5, 10, mats.lime, 0, 3.85, -3);
     if (rig.dot) reflexSight(g, rig.dot);
@@ -846,7 +848,14 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
   rig.magazine = smgMag;
   rig.bolt = smgHandle;
   rig.boltPull.set(0, 0, 4.5);
+  // The handle stands clear on the right of the receiver, so the supporting hand comes off the magazine onto it, and it rides
+  // up into its notch before it is drawn (the Brokkr's slap).
+  rig.supportBoltGrip = new THREE.Vector3(2.6, 2.6, -2);
+  rig.boltLift = HANDLE_NOTCH_UNITS;
 }
+
+/** How far a charging handle rides up into its notch before it is drawn back, in model units (tuning value). */
+const HANDLE_NOTCH_UNITS = 1.2;
 
 function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['shotgun']): void {
   modelBox(g, geometry.receiver, mats.gun);
@@ -952,6 +961,7 @@ function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily[
     bx(boltHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
     rig.supportBoltGrip = new THREE.Vector3(2.4, 2.6, -5);
     rig.boltPull.set(0, 0, 4.5);
+    rig.boltLift = HANDLE_NOTCH_UNITS;
   } else {
     bx(boltHandle, 2.6, 0.8, 0.8, mats.steel, 2, 2.6, 1.5);
     bx(boltHandle, 1.1, 1.1, 1.1, mats.steel, 3.4, 2.6, 1.5);
@@ -1004,6 +1014,8 @@ function buildLmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['lm
   rig.magazine = box;
   rig.magDown = magDownFor(geometry.magazine[5]);
   rig.bolt = lmgHandle;
+  // Once the cover is shut the supporting hand leaves the feed tray for the handle on the right of the receiver.
+  rig.supportBoltGrip = new THREE.Vector3(3.9, 3, -1);
   rig.boltPull.set(0, 0, 5);
   stock(g, geometry.stock);
   bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.6, 3, -0.3);
@@ -1109,7 +1121,11 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
   const rifleHandle = part(g, 0, 0, 0);
   bx(rifleHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
   rig.bolt = rifleHandle;
+  // The handle sits between both hands: the supporting hand reaches it over the magazine well, and a bullpup's shooting hand
+  // comes off the grip for it instead (`bullpupBehindGrip`). It lifts into its notch on the guns whose style draws it that way.
   rig.supportBoltGrip = new THREE.Vector3(2.4, 2.6, -5);
+  rig.boltGrip = new THREE.Vector3(2.4, 2.6, -5);
+  rig.boltLift = HANDLE_NOTCH_UNITS;
   rig.boltPull.set(0, 0, 4.5);
 }
 

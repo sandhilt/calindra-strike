@@ -30,10 +30,10 @@ const BASELINE: Readonly<Record<string, ReturnType<typeof measurements>[]>> = {
   ],
   // The R7's red dot optic tops out at 7.9 (its upper frame bar over the dot, 6.2 up).
   rifle: [
-    [[-1.65,-9.65446,-33.8],[2.55,7.9,14.5],[0,1.8,-34],[0,-0.9,-8],[0,-0.98723,-0.15932],[0,0,0],[0,0,4.5],null,[2.4,2.6,-5],[0,-4.1,-8],null,null,null,null,null],
+    [[-1.65,-9.65446,-33.8],[2.55,7.9,14.5],[0,1.8,-34],[0,-0.9,-8],[0,-0.98723,-0.15932],[0,0,0],[0,0,4.5],[2.4,2.6,-5],[2.4,2.6,-5],[0,-4.1,-8],null,null,null,null,null],
   ],
   smg: [
-    [[-1.55,-8.99621,-14],[2.8,5.3,11.5],[0,1.6,-14.5],[0,-4,-5.5],[0,-0.9968,-0.07991],[0,0,0],[0,0,4.5],null,null,[0,-7.2,-5.5],null,null,null,null,null],
+    [[-1.55,-8.99621,-14],[2.8,5.3,11.5],[0,1.6,-14.5],[0,-4,-5.5],[0,-0.9968,-0.07991],[0,0,0],[0,0,4.5],null,[2.6,2.6,-2],[0,-7.2,-5.5],null,null,null,null,null],
   ],
   shotgun: [
     [[-1.52367,-5.2089,-29],[1.5,3.45,16.72261],[0,2.1,-29.5],null,[0,-1,0],[0,0,0],[0,0,5],null,null,[0,-3.4,-7],[-0.5,-2.3,-5],null,null,null,null],
@@ -42,7 +42,7 @@ const BASELINE: Readonly<Record<string, ReturnType<typeof measurements>[]>> = {
     [[-1.85236,-7.25,-41.7],[3.95,7.6,16.5],[0,1.8,-42],[0,-3.6,-6],[0,-1,0],[0,0,0],[0,0,5.5],[4.4,2.2,1.8],null,[0,-6.8,-6],null,[2.2,2.4,1],null,null,null],
   ],
   lmg: [
-    [[-4.8,-7.05,-33.5],[3.9,6.7,15],[0,2,-34],[-0.6,-3.8,-4],[0,-1,0],[0,0,0],[0,0,5],null,null,[-4.5,4,-6],null,null,[2.3,4.5,-7.5],null,[-4.5,4,-6]],
+    [[-4.8,-7.05,-33.5],[3.9,6.7,15],[0,2,-34],[-0.6,-3.8,-4],[0,-1,0],[0,0,0],[0,0,5],null,[3.9,3,-1],[-4.5,4,-6],null,null,[2.3,4.5,-7.5],null,[-4.5,4,-6]],
   ],
   mgl: [
     [[-5.675,-8.35033,-25.035],[5.675,9.6,10.7],[0,4.6,-25],null,[0,-1,0],null,[0,0,0],null,null,[-6,-4,-8.5],null,null,[-4.5,0.4,-8.5],[4.5,0.4,0],[-6,-4,-8.5]],
@@ -130,12 +130,12 @@ test('the bullpup rifles seat their magazines behind the firing grip', () => {
   }
 });
 
-test('self-loading snipers rack their charging handle without lifting a bolt', () => {
+test('self-loading snipers rack their charging handle with the supporting hand, not by turning a bolt', () => {
   for (const id of [WEAPON.FENRIR, WEAPON.SURTR]) {
     const { spec, rig } = buildWeapon(id);
-    assert.ok(rig.bolt && rig.supportBoltGrip);
+    // The handle rides up into its notch (the Fenrir's slap), but the shooting hand never leaves the grip and no bolt is turned.
+    assert.ok(rig.bolt && rig.supportBoltGrip && rig.boltLift > 0);
     assert.equal(rig.boltGrip, null);
-    assert.equal(rig.boltLift, 0);
     assert.equal(spec.shotMotion, undefined);
   }
   const scout = buildWeapon(WEAPON.ULLR);

@@ -247,7 +247,7 @@ function beltPose({ phase, t }: ReloadCursor, m: BeltMechanism): ReloadPose {
       pose.spareVisible = true;
       pose.spareLift = 0;
       pose.tilt = 0.8 * (1 - ramp(t, 0, 0.5));
-      const worked = actionAt(BELT_RACK, t);
+      const worked = actionAt(m.rack, t);
       pose.boltPull = worked.pull;
       pose.boltLift = worked.lift;
       break;
@@ -256,9 +256,6 @@ function beltPose({ phase, t }: ReloadCursor, m: BeltMechanism): ReloadPose {
   pose.dip = 0.5 * pose.tilt;
   return pose;
 }
-
-/** The machine gun's charging handle, drawn once the cover is shut. */
-const BELT_RACK: ActionClose = { pull: 1, lift: false, hand: 'support', work: [0.1, 0.4, 0.4, 0.58] };
 
 function drumPose({ phase, t }: ReloadCursor, m: DrumMechanism): ReloadPose {
   const pose = { ...RESTING_RELOAD_POSE };

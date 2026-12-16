@@ -306,7 +306,8 @@ export const WEATHER_THUNDER_TAIL_MS = 2_000;
 export const DEATH_BANNER_SECONDS = 8;
 
 export const CARRAPETA_PICKUP_TIMEOUT_SECONDS = 20;
-export const CARRAPETA_AIRDROP_CHANCE = 0.2;
+/** Share of regular airdrops that carry the Azeitadora, outside Carrapeta Dourada (tuning). */
+export const CARRAPETA_AIRDROP_CHANCE = 0.1;
 export const CARRAPETA_AIRDROP_RESERVE = 6;
 export const CARRAPETA_BLAST_RADIUS_UNITS = 160;
 export const CARRAPETA_SELF_DAMAGE_SCALE = 0.35;

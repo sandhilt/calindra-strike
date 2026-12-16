@@ -975,7 +975,7 @@ export const WEAPONS: readonly WeaponDef[] = [
     category: 'special',
     price: 1800,
     killReward: 300,
-    airdrop: 0.1,
+    airdrop: 0.05,
     loadout: false,
     damage: 0,
     pellets: 1,

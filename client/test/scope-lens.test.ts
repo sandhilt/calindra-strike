@@ -33,10 +33,10 @@ test('a scope narrows the lens view: more zoom, smaller vertical field', () => {
   assert.ok(Math.abs(scopeLensFov(90) - 73.74) < 0.01);
 });
 
-test('every open-tube sniper has a rear lens to carry the picture, and no other gun does', () => {
+test('every gun with a scope has a rear lens to carry the picture, the rifle scopes too, and no other gun does', () => {
   for (const def of WEAPONS) {
     const spec = renderSpec(def.id);
-    const open = spec.family === 'sniper' && spec.geometry.glass !== 'coated';
+    const open = spec.family === 'sniper' || (spec.family === 'rifle' && typeof spec.geometry.optic === 'object' && spec.geometry.optic.kind === 'scope');
     const rig = buildWeapon(def.id).rig;
     assert.equal(rig.scopeLens !== null, open, def.name);
   }
@@ -56,4 +56,8 @@ test('the rear lens shows its picture upright and unmirrored, as the shooter see
     assert.ok(Math.abs(uv.getX(i) - (point.x / (2 * radius) + 0.5)) < 1e-6, 'u follows the gun to the right');
     assert.ok(Math.abs(uv.getY(i) - (point.y / (2 * radius) + 0.5)) < 1e-6, 'v follows the gun up');
   }
+});
+
+test('the Vidar AUG and the Odin SG show the live picture in their scopes', () => {
+  for (const id of [WEAPON.VIDAR, WEAPON.ODIN]) assert.ok(buildWeapon(id).rig.scopeLens, String(id));
 });

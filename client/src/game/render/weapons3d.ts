@@ -922,8 +922,7 @@ function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily[
   const railY = topOf(geometry.barrel) + RAIL_UNITS / 2;
   for (const side of [-1, 1]) bx(g, RAIL_UNITS, RAIL_UNITS, length - 4, mats.lime, side * barrelWidth / 2, railY, barrelZ + 1);
   if (geometry.handguard) modelBox(g, geometry.handguard, mats.poly);
-  const rearLens = scope(g, geometry.optic, geometry.receiver, geometry.glass);
-  if (geometry.glass !== 'coated') rig.scopeLens = rearLens;
+  rig.scopeLens = scope(g, geometry.optic, geometry.receiver, geometry.glass);
   stock(g, geometry.stock);
   const [, , stockLength, stockY, stockZ] = geometry.stock.shape;
   if (geometry.stock.kind === 'fixed') bx(g, 3.1, 1.2, stockLength - 4, mats.lime, 0, stockY + 1, stockZ);
@@ -1084,7 +1083,7 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
   if (rig.dot) reflexSight(g, rig.dot);
   else if (optic === 'iron') post(g, geometry.handguard, 0, guardZ, 0.5, 0.5, rig.sightTop, mats.gun);
   else if (optic !== 'none') {
-    if (optic.kind === 'scope') scope(g, optic.shape, geometry.receiver, 'coated');
+    if (optic.kind === 'scope') rig.scopeLens = scope(g, optic.shape, geometry.receiver, 'coated');
     else carryHandle(g, optic, [geometry.receiver, geometry.handguard], rig.sightTop);
   }
   const rifleHandle = part(g, 0, 0, 0);

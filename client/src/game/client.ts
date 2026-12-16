@@ -1,3 +1,4 @@
+import { clearFallSide, fallSpec } from './render/corpse-fall.ts';
 import { stationMusicBuffer } from './music/audio-buffer.ts';
 import {
   BTN,
@@ -1344,7 +1345,13 @@ export class ClientGame {
         } else {
           const r = this.remotes.get(e.to);
           if (r?.visible) {
-            this.effects.corpse(r.avatar.corpse());
+            const corpse = r.avatar.corpse();
+            const victim = corpse.obj.position;
+            const spec = fallSpec({
+              yaw: corpse.yaw, victim, killer: lava ? null : this.bodyFeet(e.by),
+              headshot: e.hs === 1, speed: r.speed, rand: Math.random(), rollRand: Math.random(),
+            });
+            this.effects.corpse(corpse, clearFallSide(spec, corpse.yaw, victim, (...ray) => this.collision.trace(...ray)));
             this.effects.burst(v3.copy(r.avatar.root.position).setY(r.avatar.root.position.y + 40), v.color, 22);
             r.avatar.root.visible = false;
             r.visible = false;

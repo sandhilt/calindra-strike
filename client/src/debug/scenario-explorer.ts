@@ -1,3 +1,4 @@
+import { clearFallSide, fallSpec } from '../game/render/corpse-fall.ts';
 import { stationMusicBuffer } from '../game/music/audio-buffer.ts';
 import * as THREE from 'three';
 import { BTN, CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, STANCES, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
@@ -178,8 +179,9 @@ export function createScenarioExplorer(
   /** The amber line over the view while the walker's gun is jammed: the overlay the weapon viewer puts on the stage. */
   const jamLine = h('div', { class: 'jam-notice glass', role: 'status', hidden: true });
   /** The aura row: a stand-in holder in view and the first-person screen-edge glow. Built on first use, so the calm explorer costs nothing. */
-  let aura: AuraMode = 'none';
+  let aura: AuraMode = start.aura ?? 'none';
   let standIn: Avatar | undefined;
+  let carrierCorpse: THREE.Object3D | undefined;
   let auraView: CarrapetaView | undefined;
   let auraElapsed = 0;
   const auraEdge = h('div', { class: 'carrapeta-aura hidden', 'aria-hidden': 'true' });
@@ -232,7 +234,7 @@ export function createScenarioExplorer(
 
   /** The stand-in is in the scene while the aura, the carry or a spectator camera needs it, and only then. */
   function syncStandIn() {
-    const wanted = aura !== 'none' || carrying !== 'none' || spectate !== 'own';
+    const wanted = start.fall !== undefined || aura !== 'none' || carrying !== 'none' || spectate !== 'own';
     if (!wanted) {
       standIn?.root.removeFromParent();
       return;
@@ -279,19 +281,19 @@ export function createScenarioExplorer(
     standIn.root.position.set(spot.x, y, spot.z);
     standIn.root.rotation.y = spot.yaw;
     standIn.update(dt, { ...STAND_IN_POSE, speed: spot.speed });
-    const hidden = carrierHidden(spectate);
+    const hidden = carrierHidden(spectate) || !!carrierCorpse?.parent;
     standIn.root.visible = !hidden;
     const bases = (carrierBases ??= ctfBases(map, floorUnder));
     if (carrying.startsWith('flag') && !carrierFlags) {
       carrierFlags = new FlagsView(bases);
       scene.add(carrierFlags.group);
     }
-    if (carrying !== 'laptop' && carrierLaptop) {
+    if ((carrying !== 'laptop' || carrierCorpse?.parent) && carrierLaptop) {
       carrierLaptop.group.removeFromParent();
       carrierLaptop.dispose();
       carrierLaptop = undefined;
     }
-    if (carrying === 'laptop' && !carrierLaptop) {
+    if (carrying === 'laptop' && !carrierLaptop && !carrierCorpse?.parent) {
       carrierLaptop = new BombRenderer(QUALITY[quality].laptopScreenRefreshMs);
       scene.add(carrierLaptop.group);
     }
@@ -555,6 +557,31 @@ export function createScenarioExplorer(
     return effects;
   }
 
+  function fallCarrier(shooter: { x: number; z: number }, holdAtSeconds?: number) {
+    if (!standIn?.root.parent || carrierCorpse?.parent) return;
+    auraView?.update(null, undefined, auraElapsed, QUALITY[quality], false);
+    const corpse = standIn.corpse();
+    const victim = corpse.obj.position;
+    const spec = fallSpec({
+      yaw: corpse.yaw, victim, killer: shooter, headshot: false,
+      speed: carrierAt(carrierCentre, carrierSeconds, carrierWalking).speed,
+      rand: holdAtSeconds === undefined ? Math.random() : 0.75,
+      rollRand: holdAtSeconds === undefined ? Math.random() : 0.25,
+    });
+    getEffects().corpse(corpse, clearFallSide(spec, corpse.yaw, victim, (...ray) => collision.trace(...ray)), holdAtSeconds);
+    carrierCorpse = corpse.obj;
+    standIn.root.visible = false;
+  }
+
+  function holdCarrierFall() {
+    if (start.fall !== undefined && standIn) {
+      // An oblique view shows the knee bend and whether the body meets the floor.
+      standIn.root.rotation.y += 0.65;
+      pose = { ...pose, pitch: -0.21 };
+      fallCarrier(pose, start.fall);
+    }
+  }
+
   /** The shot as the client plays its own: kick, shot, tracers and each impact with its sound. */
   function fire(shot: ShotInfo) {
     const def = weaponDef(shot.weapon);
@@ -783,6 +810,7 @@ export function createScenarioExplorer(
     disposeWorld();
     map = next;
     effects?.clear();
+    carrierCorpse = undefined;
     collision = new CollisionWorld(map);
     dropCarryViews();
     world = buildWorld(map, scene, QUALITY[quality]);
@@ -894,6 +922,9 @@ export function createScenarioExplorer(
     climateRow.replaceWith(next);
     climateRow = next;
   }
+  const fallButton = h('button', {
+    class: 'btn', type: 'button', text: 'derrubar o portador', onclick: () => fallCarrier(camera.position),
+  });
   const controls = group(
     'cenário',
     choiceRow('mapa', maps.map((v) => ({ v, label: v.name })), () => map, selectMap, nothing),
@@ -930,6 +961,7 @@ export function createScenarioExplorer(
       carrierWalking = v;
       carrierSeconds = 0;
     }, nothing, 'o boneco que as câmeras seguem: parado ou andando em volta'),
+    buttonRow(fallButton),
     choiceRow<Carrying>('carregando', CARRYING_CHOICES, () => carrying, setCarrying, nothing, 'o portador leva nas costas a mochila do Eu Entrego ou o laptop do debug defusion'),
     choiceRow<ModePreview>('modo de jogo', MODE_PREVIEW_CHOICES, () => preview, setPreview, nothing, 'o objetivo do modo na cena: laptop, mochilas, restaurante ou Carrapeta'),
     modeNote,
@@ -950,6 +982,8 @@ export function createScenarioExplorer(
   orientSun();
   resetPose();
   syncStandIn();
+  syncEdge();
+  holdCarrierFall();
   if (start.mode) setPreview(start.mode);
   resize();
   return {
@@ -959,6 +993,7 @@ export function createScenarioExplorer(
     update(now: number, dt: number) {
       shotFx.update(now);
       auraElapsed += dt;
+      if (!carrierCorpse?.parent) carrierCorpse = undefined;
       const followed = updateCarrier(now, dt);
       // A spectator camera does not walk or fly: the stand-in does, and the mouse only turns the free chase.
       const spectating = followed !== null && spectate !== 'own';
@@ -997,10 +1032,11 @@ export function createScenarioExplorer(
       loops?.update(dt, camera.position);
       effects?.update(dt, (x, y, z) => Math.max(0, collision.groundBelow(x, y, z, 0)));
       activeScene?.update(now, auraElapsed, dt);
+      fallButton.disabled = !standIn?.root.parent || !!carrierCorpse?.parent;
       const look = auraLook(aura);
       if (look.wearing && standIn) {
         auraView ??= new CarrapetaView(scene);
-        auraView.update(STAND_IN_STATE, standIn.root, auraElapsed, QUALITY[quality], look.frenzy);
+        auraView.update(STAND_IN_STATE, standIn.root.visible ? standIn.root : undefined, auraElapsed, QUALITY[quality], look.frenzy);
       }
       if (spectate !== 'own' || (!gunShown() && gunWeapon === undefined)) return;
       const gun = getGun();
@@ -1033,6 +1069,7 @@ export function createScenarioExplorer(
       dropCarryViews();
       auraView?.dispose();
       auraView = undefined;
+      effects?.clear();
       standIn?.root.removeFromParent();
       standIn?.dispose();
       standIn = undefined;

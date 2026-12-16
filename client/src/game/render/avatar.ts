@@ -113,9 +113,24 @@ const RAISED_SHIELD_REACH_UNITS = 5;
 /** Radians the held weapon lifts toward the eye at full aim. */
 const AIM_LIFT_RAD = 0.32;
 
+const CORPSE_RIG_NAMES = {
+  upper: 'avatar-upper',
+  head: 'avatar-head',
+  legL: 'avatar-leg-l',
+  legR: 'avatar-leg-r',
+  rightArm: 'avatar-arm-r',
+  supportArm: 'avatar-arm-support',
+  mount: 'avatar-arm-mount',
+} as const;
+
+type CorpseRig = Record<keyof typeof CORPSE_RIG_NAMES, THREE.Object3D>;
+
 /** A detached death copy, and the release of the weapon geometry it still shares with its avatar. */
 export interface AvatarCorpse {
   obj: THREE.Object3D;
+  rig: CorpseRig;
+  yaw: number;
+  supportShoulderX: number;
   releaseWeapon(): void;
 }
 
@@ -169,6 +184,14 @@ export class Avatar {
     const lime = this.mat({ color: '#a5fa00', emissive: '#a5fa00', emissiveIntensity: 0.9 });
     const visor = this.mat({ color: '#0b0c0b', roughness: 0.1, metalness: 0.8, emissive: '#1d2f05', emissiveIntensity: 1 });
     const boots = this.mat({ color: look.boots, roughness: 0.9 });
+
+    this.upper.name = CORPSE_RIG_NAMES.upper;
+    this.head.name = CORPSE_RIG_NAMES.head;
+    this.legL.name = CORPSE_RIG_NAMES.legL;
+    this.legR.name = CORPSE_RIG_NAMES.legR;
+    this.rightArm.name = CORPSE_RIG_NAMES.rightArm;
+    this.supportArm.name = CORPSE_RIG_NAMES.supportArm;
+    this.mount.name = CORPSE_RIG_NAMES.mount;
 
     // legs pivot at the hip
     for (const [leg, x] of [
@@ -416,12 +439,28 @@ export class Avatar {
     });
     const canopy = c.children.find((ch) => ch.children.some((k) => (k as THREE.LineSegments).isLineSegments));
     if (canopy) canopy.visible = false;
+    function joint(key: keyof CorpseRig): THREE.Object3D {
+      const part = c.getObjectByName(CORPSE_RIG_NAMES[key]);
+      if (!part) throw new Error('Missing corpse joint: ' + key);
+      return part;
+    }
+    const rig: CorpseRig = {
+      upper: joint('upper'), head: joint('head'), legL: joint('legL'), legR: joint('legR'),
+      rightArm: joint('rightArm'), supportArm: joint('supportArm'), mount: joint('mount'),
+    };
+    // The live support arm aims around the gun. The loose arm swings from its shoulder.
+    rig.supportArm.position.add(new THREE.Vector3(-SHOULDER_X, 0, 0).applyQuaternion(rig.supportArm.quaternion));
+    for (const child of rig.supportArm.children) child.position.x += SHOULDER_X;
+    c.visible = true;
     // Three.js clones the meshes but shares their resources.
     const carried = [this.weapon, this.shieldProp].filter((m): m is WeaponModel => m !== null);
     for (const model of carried) this.corpseWeaponRefs.set(model, (this.corpseWeaponRefs.get(model) ?? 0) + 1);
     let released = false;
     return {
       obj: c,
+      rig,
+      yaw: this.root.rotation.y,
+      supportShoulderX: -SHOULDER_X,
       releaseWeapon: () => {
         // A second release would drop another corpse's reference to the same weapon.
         if (released) return;

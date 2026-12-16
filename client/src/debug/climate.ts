@@ -1,3 +1,4 @@
+import type { AuraMode } from './scenario-aura.ts';
 import { WEATHER_POOLS, WEATHERS, eclipseAt, moonPhaseAt, scheduledClimateOf, type ClimateAt, type Eclipse, type GameMode, type MoonPhase, type WeatherId, type WeatherPoolId } from '@calindra-strike/shared';
 import type { LaptopStage } from './scenario-mode.ts';
 import type { Carrying, SpectateChoice } from './scenario-spectate.ts';
@@ -88,6 +89,8 @@ export interface ExplorerStart {
   spectate?: SpectateChoice;
   carry?: Carrying;
   walking?: boolean;
+  aura?: AuraMode;
+  fall?: number;
 }
 
 /**

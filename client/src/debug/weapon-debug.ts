@@ -1,3 +1,5 @@
+import { CORPSE_LIFE_SECONDS } from '../game/render/corpse-fall.ts';
+import type { AuraMode } from './scenario-aura.ts';
 import { SPRINT_SPEED_MULT, STANCE, WEAPON, WEAPONS, jams, reloadTotalTicks, weaponDef, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { type ScopeOverlay, scopeOverlay } from '../game/render/ads-view.ts';
 import type { WeaponSkin } from '../game/render/weapons3d.ts';
@@ -37,6 +39,8 @@ export interface ViewerRequest {
   spectate: SpectateChoice | null;
   carry: Carrying | null;
   walk: boolean;
+  aura: AuraMode | null;
+  fall: number | null;
   /** With a mode, the map to open it on (`map=shopping`, an id). */
   map: string | null;
   /** Opens the **modelo 3D** inspector on the weapon (`inspect=1`), from one of its fixed views (`view=left`). */
@@ -49,7 +53,7 @@ export interface ViewerRequest {
 /** Where the scenario explorer opens for a viewer request: the Forja and its climate, or a game mode's objective, when the URL names one. */
 /** Whether the viewer URL asks for the scenario explorer: a climate, a game mode, a spectator camera or something carried. */
 export function opensScenario(request: ViewerRequest | null | undefined): boolean {
-  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.spectate !== null || request.carry !== null);
+  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.spectate !== null || request.carry !== null || request.aura !== null || request.fall !== null);
 }
 
 export function scenarioStartOf(request: ViewerRequest | null | undefined): ExplorerStart {
@@ -60,8 +64,13 @@ export function scenarioStartOf(request: ViewerRequest | null | undefined): Expl
       ? { map: request.map ?? undefined, mode: request.gameMode, laptop: request.laptop ?? undefined, story: request.story ?? undefined }
       : {};
   const base: ExplorerStart = request.eclipse ? { ...climate, eclipse: request.eclipse } : climate;
-  if (request.spectate === null && request.carry === null) return base;
-  return { ...base, map: base.map ?? request.map ?? undefined, spectate: request.spectate ?? undefined, carry: request.carry ?? undefined, walking: request.walk };
+  const standIn: ExplorerStart = request.spectate !== null || request.carry !== null
+    ? { map: base.map ?? request.map ?? undefined, spectate: request.spectate ?? undefined, carry: request.carry ?? undefined, walking: request.walk }
+    : {};
+  if (request.aura !== null) standIn.aura = request.aura;
+  if (request.fall !== null) standIn.fall = request.fall;
+  if (request.aura !== null || request.fall !== null) standIn.map = base.map ?? request.map ?? undefined;
+  return { ...base, ...standIn };
 }
 
 export function parseGameMode(tag: string | null): GameMode | null {
@@ -100,6 +109,8 @@ export function viewerRequest(search: string): ViewerRequest | null {
   if (!params.has('viewer')) return null;
 
   const reload = Number(params.get('reload')?.trim() || NaN);
+  const fall = Number(params.get('fall')?.trim() || NaN);
+  const aura = params.get('aura');
   const ammo = Number(params.get('ammo')?.trim() || NaN);
   const weapon = weaponByTag(params.get('weapon') ?? '') ?? DEFAULT_VIEWER_WEAPON;
   return {
@@ -120,6 +131,8 @@ export function viewerRequest(search: string): ViewerRequest | null {
     spectate: parseSpectate(params.get('spectate')),
     carry: parseCarrying(params.get('carry')),
     walk: params.get('walk') === '1',
+    aura: aura === 'gold' || aura === 'frenzy' ? aura : null,
+    fall: fall >= 0 && fall < CORPSE_LIFE_SECONDS ? fall : null,
     map: params.get('map'),
     inspect: params.get('inspect') === '1',
     animate: params.get('animate') === '1',

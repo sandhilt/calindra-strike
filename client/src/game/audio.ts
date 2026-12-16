@@ -2,8 +2,9 @@ import { firstBloodVoice, flagVoice } from './sound-packs/classic.ts';
 import { SPRAY_EMPTY_BURSTS, type CookVoice, type ReloadCue, type StationId, type WeaponId } from '@calindra-strike/shared';
 
 import { playReloadCue } from './reload-sounds.ts';
-import { announceFirstBlood, announceGale, announceStreak, browserSpeaker } from './sound-packs/announcer.ts';
+import { announceFirstBlood, announceLine, announceStreak, browserSpeaker } from './sound-packs/announcer.ts';
 import { GALE_CALL } from './weather-call.ts';
+import { JAM_TAUNT } from './jam-notice.ts';
 import { DEFAULT_SOUND_PACK, findSoundPack } from './sound-packs/index.ts';
 import type { Speak } from './speech.ts';
 import type { Pos, SoundKit, Sounds, StreakSound } from './sound-packs/types.ts';
@@ -451,7 +452,12 @@ export class Sfx {
 
   /** A gale is starting to build: the announcer voice calls it, when the announcer setting is on. */
   galeCall(): void {
-    if (this.announcer) announceGale(this.announcer, Math.min(1, this.master.gain.value / MASTER_GAIN_PER_VOLUME), GALE_CALL);
+    if (this.announcer) announceLine(this.announcer, Math.min(1, this.master.gain.value / MASTER_GAIN_PER_VOLUME), GALE_CALL);
+  }
+
+  /** The local gun jammed: the announcer voice shouts the taunt, when the announcer setting is on. */
+  jamTaunt(): void {
+    if (this.announcer) announceLine(this.announcer, Math.min(1, this.master.gain.value / MASTER_GAIN_PER_VOLUME), JAM_TAUNT);
   }
 
   private killSound(streak: number, sound: StreakSound): void {

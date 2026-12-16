@@ -9,6 +9,9 @@ export interface JamNoticeInput {
   readonly raps: number;
 }
 
+/** What the player shouts when the gun in hand jams: shown centred and said by the announcer voice. */
+export const JAM_TAUNT = 'quero dar um soco na sua cara!';
+
 /**
  * The line above the ammo while the gun in hand is jammed: how many raps clear it, and the bound fire key to rap with.
  * Null when there is nothing to say. The key follows the binding, so a rebind shows here too.

@@ -281,7 +281,7 @@ Enter `↑ ↑ ↓ ↓ ← → ← → B A` in the lobby to preview weapons, pic
 
 In **cenário**, the **modo de jogo** row puts a game mode's objective in the scene so you can look at it before a match: the debug defusion laptop and labeled plant circles (pick the laptop stage and story, and see the screen that covers the view while defusing), the Eu Entrego backpacks, the hora de almoçar restaurant with its colleagues, or the dropped Carrapeta. `?viewer&mode=defuse&laptop=defusing&story=2&map=shopping` opens it directly.
 
-The weapon viewer (**arma**) has a **travada** toggle that holds the jammed pose and a **bater** button that plays one rap, for the guns that can jam. `?viewer&weapon=<tag>&jam=1` opens it jammed.
+When your gun jams you shout "quero dar um soco na sua cara!" (on screen, and in the announcer voice when it is on). The weapon viewer (**arma**) has a **travada** toggle that holds the jammed pose and a **bater** button that plays one rap, for the guns that can jam. `?viewer&weapon=<tag>&jam=1` opens it jammed.
 
 ### Graphics (modo desempenho)
 

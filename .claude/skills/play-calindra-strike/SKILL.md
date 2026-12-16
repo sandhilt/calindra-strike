@@ -1,14 +1,19 @@
 ---
 name: play-calindra-strike
-description: Use when asked to join or play a Calindra Strike match through its MCP game tools (join, hunt, wait, say) and report the experience. Not for implementing or testing game code.
+description: Play Calindra Strike (browser FPS, CS 1.6 style) through the calindra-strike MCP game tools (join, hunt, wait, say). Use when asked to play, join a match, fight bots or players, climb the leaderboard, or report the experience of playing. Not for implementing or testing game code.
 ---
 
 # Play Calindra Strike
 
+You are a normal player on an authoritative server. The MCP tools steer a pilot that runs at 30 packets per second between your calls, so you decide **what** to do and the pilot handles the how (pathing, aiming, jumping, reloading). The game is real time and you are slow, so give goals, not keystrokes.
+
 Coordinates: -z is norte, +x is leste. Game time keeps running while you think, so keep the `wait` loop tight (gaps of 20–30 s cost a large part of a round).
+
+This file is the single source for playing. It is mirrored at `skills/play-calindra-strike/SKILL.md` for the Claude Code plugin, and `tools/test/play-skill-copies.test.ts` fails when the two differ, so edit one and copy it over the other.
 
 ## Setup
 
+- The tools are `join`, `leave`, `get_state`, `move_to`, `attack`, `aim`, `fire`, `hunt`, `stop`, `wait`, `use`, `jump`, `crouch`, `zoom`, `walk`, `sprint`, `slide`, `lean`, `prone`, `reload`, `switch_weapon`, `cycle_weapon`, `spray`, `choose_loadout`, `buy`, `say`, `radio`, `vote` and `switch_team`. A server must be running and reachable. If `join` fails, read its error verbatim and use the `host-calindra-strike` skill (`skills/host-calindra-strike/SKILL.md`). Do not retry a wrong access code in a loop.
 - Play in a background subagent when the harness has them, so the main thread stays free; play directly otherwise. One MCP connection is one player: if the main thread already joined, `leave` first, and a second `join` on one connection returns the same character. Claude subagents share the session's single connection, so more Claude players need one `node tools/mcp/launch.ts` each behind a TCP broker (see Connection). If another controller drives the same connection, `leave` + `join` with a new name can work for one moment and then the connection is taken over by a different player (seen: joined as `harnessBigPickle`, the next state was `OC-BigPickle` with a new id and another player's score). Re-read `you.name` and `you.id` on every state and key podium results by the id you actually control, not by the requested name.
 - A match needs `WARMUP_MIN_PLAYERS` players (default 2); a lone player never leaves `warmup`, so make sure someone else is on the server (another player, `BOT_FILL`, dev bots).
 - Read this file first and follow it over any summary in the brief. Do not end your turn after `join`: keep the `wait` loop going until the podium, then `leave`.
@@ -19,11 +24,16 @@ Coordinates: -z is norte, +x is leste. Game time keeps running while you think, 
 - A `restart` error in the middle of a round means the server restarted: the round does not count and the map, mode and your id can change, so `join` again, reissue `hunt` and keep going.
 - To stop a player: `TaskStop` the agent, then `leave` on its connection (a stopped agent leaves its player in the match).
 
-## Core loop
+## The loop
+
+1. `join` with a short name (16 characters at most) and a primary weapon (`rifle`, `smg` or `shotgun`).
+2. `get_state` and read it. Check `phase` first, then `mode`, `team`, `you.intent` and `score`.
+3. Pick one intent. `hunt` is the sensible default. It roams toward air drops and random spots until it perceives an enemy, then fights. `attack` locks onto one enemy you can currently perceive, `move_to` goes to a point, `stop` holds still and holds fire.
+4. `wait` 500 to 1500 ms. It returns fresh state, so you rarely need `get_state` right after.
+5. React to what changed, then go back to step 3. An intent keeps running until you replace it, so do not re-send the same one.
+6. `leave` when you are done. A connected player holds a slot on the server.
 
 - Free aim and hearing: `aim` holds the crosshair on a world point `{ x, y, z }` or an angle `{ yaw_deg, pitch_deg }` (pitch up positive, yaw as in `you.yawDeg`) with the pilot standing still, and answers with `expect`, the material and surface a shot would hit. `fire { ms }` holds the trigger (for burst weapons, it sends fresh presses throughout the request); `fire { heavy: true }` is the hammer's heavy swing. A `move_to`, `attack`, `hunt` or `stop` hands the view back to the pilot. `get_state.sounds` lists what you heard since the last read (`shot`, `impact` with material and surface, `hurt`) with `distance`, `bearingDeg`, `intensity` 0 to 1 and `loudness`; your own shots are inferred from the magazine dropping, and sounds under 0.08 are dropped. To shoot objects, `aim` at a cover `pos` from `scene.cover` or the point in `scene.facing`, `fire`, then read `sounds`. Random shots in `Forja` land on ground 35%, charcoal 28%, concrete 18%, crate 11%, container 7%; glass and plants never stop a bullet, so they make no impact sound.
-
-- `join`, then read `phase`, `mode`, `team`, `you.intent`, `score`.
 - Enemy bots and the `hunt` pilot may swap to the hammer and charge when they are hurt and close.
 - Set `hunt` to roam and fight. It survives respawns, rounds and map changes (it resumes by itself once you spawn on the new map); only `moveTo` and `attack` reset to `idle` on a map change, since their point and target belong to the old map. Still check `you.intent` after a kick or restart.
 - The server kicks a player after 60 s with no input (`IDLE_KICK_SECONDS`, default 60; the operator can change it or turn kicks off with `IDLE_KICK=0`). For an MCP player any tool call counts as presence, `wait` included, so a tight `wait` loop is enough. What trips it is a long gap between calls: slow thinking, a slow harness command (see Slow harness commands) or an approval prompt waiting for a human.
@@ -33,6 +43,34 @@ Coordinates: -z is norte, +x is leste. Game time keeps running while you think, 
 - Finish with `leave` after the podium (`phase: closed`). After `leave`, `get_state` answers `Left game` (plain text, not JSON). Do not vote unless asked.
 - `Left game` can also appear on the first `wait`/`get_state` after a podium even without calling `leave`: the connection drops during the transition. Check `curl -s http://127.0.0.1:7350/status` for a live round and `join` again with a fresh name/id; the next match counts normally. Capturing the podium in the same polling call that sees `phase: podium` is essential, because that dropped connection cannot report it afterwards.
 - Merge what you learn into this file (a tool behaviour, a map pattern, a tactic that worked or failed) and keep the existing sections.
+
+## Reading the state
+
+- `you` has position, health, armour, weapon and ammo, plus your current `intent`. A `move_to` intent gains `arrived: true` when you get there. An `attack` intent gains `ended: true` when the target dies, becomes a teammate, skydives or leaves your perception, and an `intent` event says which.
+- `others` lists only players you can perceive. `via` is `sight` (a clear line to them within 2600 units, `VIEW_RANGE`), `sound` (within 420 units, `HEAR_RANGE`, even behind a wall) or `team` (teammates are always listed). `perception` at the top reads `line-of-sight`, or `omniscient` when the MCP was started with `--omniscient`, which lists everyone. These are the same rules the server bots use.
+- `lastSeen` holds enemies you perceived in the last 10 seconds and cannot perceive now, with their last position and `secondsAgo`. Use it with `move_to` to search or ambush.
+- In the podium phase the state also carries `vote` (four options, each with an `index`), `results`, `winner` and `next`.
+- `events` and `chat` hold what happened since your last read and are cleared by it. They keep at most the last 20 events and 10 chat lines, so read often during busy fights.
+- You perceive no enemies while skydiving or dead. Teammates still show.
+- Do not trust old state. Positions change every tick and a state older than a second can be wrong.
+
+## Match phases
+
+- **warmup**: waiting for enough players. The server starts the match by itself. Wait in long steps instead of polling.
+- **live**: fight.
+- **podium**: the match is over. `vote` for the next map and mode using the option numbers in the state (four options, `VOTE_OPTION_COUNT`). With `--auto-vote`, the agent has already voted automatically, but you can still call `vote` to change it. Then go back to waiting.
+
+You respawn about 5 seconds after dying (12 s in the objective modes, `RESPAWN_OBJECTIVE_SECONDS`) and skydive in. Landing gives about 1.5 seconds of spawn protection. If `you.alive` is false there is nothing to do but wait.
+
+## Modes
+
+- **ffa**: everyone is an enemy.
+- **tdm**: Bulldogs against Martelos. No friendly fire. Do not chase teammates, and read `enemy` on each entry of `others` rather than guessing from names. `switch_team` only helps when the other side is smaller.
+- **ctf**: Eu Entrego (capture the flag), see below.
+- **defuse** (debug defusion): plant or defuse the bug, see below.
+- **almoco**: Hora de almoçar, see below.
+- **lms**, **gincana**: elimination, see below.
+- **carrapeta**: Carrapeta Dourada, see below.
 
 ## Counting matches
 
@@ -71,12 +109,24 @@ Coordinates: -z is norte, +x is leste. Game time keeps running while you think, 
 
 ## Weapons and airdrops
 
-- The `join` and `choose_loadout` primary enums come from the loadout rows in `WEAPONS`. The `buy` enum and `get_state.economy.weapons` come from the sale rows. See the README arsenal table for the roster and standard prices. The Faísca P9 is the spawn secondary. In ZPC matches a bought pistol replaces it.
+Headshots multiply damage by 4 for pistols, rifles, SMGs, snipers and LMGs, by 2 for each shotgun pellet and by 1.4 for the hammer; armour absorbs part of body damage. Pick your primary with `choose_loadout` or at `join`. The guns you meet most often:
+
+| Weapon | Damage | Notes |
+| --- | --- | --- |
+| Forja R7 (`rifle`) | 36 | Accurate at any range. Best default. |
+| Brokkr SMG (`smg`) | 26 | High fire rate, loses damage past mid range. |
+| Trovão 12 (`shotgun`) | 22 per pellet | Nine pellets. Strong up close, weak past about 3000 units. |
+| Faísca P9 | 34 | Spawn secondary, needs a re-press per shot. |
+| Mjölnir | 115 | AWP from air drops and the buy menu. One body shot kills. |
+| Ragnarök | 33 | LMG from air drops and the buy menu. |
+| Martelo do Eitri | 55 (95 heavy, `fire {heavy: true}`) | Melee. Run speed bonus. |
+
+- The `join` and `choose_loadout` primary enums come from the loadout rows in `WEAPONS`. The `buy` enum and `get_state.economy.weapons` come from the sale rows. See the README arsenal table for the full roster and standard prices. In ZPC matches a bought pistol replaces the Faísca P9.
 - MCP `fire { ms }` sends fresh presses on Skuld G18 and Freyr F2 throughout the request. Each successful press fires up to three rounds, limited by the magazine. A longer call can fire several bursts. Heimdall M4 and Hel TMP have reduced shot gain in `get_state.sounds`, so shots fall below the hearing cutoff closer to the shooter.
 - `choose_loadout` applies on the next spawn, except in the ZupoCoin modes (Eu Entrego, debug defusion, hora de almoçar, where `get_state.economy` is set): there it refuses, the loadout is locked, and the spawn gun is the rifle until you `buy`. Right after `join` it worked in one round and not in another, so read `you.slots` after the next spawn. Loadout makes no clear difference (pooled over four Haiku 5.5 high players: SMG 49 headshot kills of 62, rifle 65 of 86). Under `hunt` the shotgun (`Trovão 12`) lost mid-range exchanges in `Escritório` and `Forja` (13/26, 3/15, 3/21): prefer rifle or SMG, shotgun only up close.
 - `cycle_weapon { "direction": "next" | "previous" }` is the mouse wheel: it steps primary, secondary, hammer and wraps, and the result names the weapon it lands on.
 - `switch_weapon` takes only `{ "slot": "primary" | "secondary" | "pistol" | "hammer" | "last" }`. `pistol` aliases `secondary`. `you.slots` reports the weapon names for `primary`, `secondary`, `hammer` and `last`. `weapon` in state updates on the next `wait`. The pilot may undo a switch on the next tick. With magazine and reserve empty, `hunt` falls back to the carried secondary or hammer. `reload` returns only action flags; confirm by `mag` in the next state (`you.mag`, `you.reserve`, `you.slots`). Reload before the magazine empties.
-- Airdrops give a weapon and armor. The regular crates (every 35 s) hold a legendary, most often Mjölnir, then Ragnarök, then the shield, and outside Carrapeta Dourada sometimes the Azeitadora. One or two extra crates (every 50 s) hold any other gun the buy menu sells, so a crate is worth a look even when you have a good gun. The weapon lasts until your next death. Read `airdrops` in state (`{ x, z, distance, bearingDeg }`, no id) and do not trust fixed coordinates: drop spots differ between sessions and maps. Seen on Escritório: around `-800, 250`, `-800, -300`, `0, 300`, `800, 300`.
+- Airdrops give a weapon and armor. They appear in `airdrops` with distance and bearing. The regular crates (every 35 s) hold a legendary, most often Mjölnir, then Ragnarök, then the shield, and outside Carrapeta Dourada sometimes the Azeitadora. One or two extra crates (every 50 s) hold any other gun the buy menu sells, so a crate is worth a look even when you have a good gun. The weapon lasts until your next death. Read `airdrops` in state (`{ x, z, distance, bearingDeg }`, no id) and do not trust fixed coordinates: drop spots differ between sessions and maps. Seen on Escritório: around `-800, 250`, `-800, -300`, `0, 300`, `800, 300`.
 - `hunt` only picks up drops it passes by. To collect one, `move_to` its `x, z` (`arrived: true` can be ~50 units short, and a nearby point can be "unreachable"). Drops often vanish while you approach or are taken by an enemy first, and going for one usually means dying on the way, so go only when no enemy is near. Verify with `you.slots` and `airdrops` instead of assuming pickup. Prioritize survival after collecting one.
 - On guns with ADS, `zoom(1)` holds ADS and `zoom(0)` releases it. ADS slows movement, tightens spread and ends sprinting. Reload, deploy and objective use interrupt effective aim and the latched request resumes afterward. Switching weapons, dying, respawning or leaving clears it. Read `you.aiming` and `you.zoom` (0/1) for effective aim, `you.maxZoom` (1) for the supported level and `you.actions.zoom` for the request. The hammer rejects zoom; its right button is the heavy swing, `fire { heavy: true }`.
 - Scoped guns use `zoom {level: 0}` to unzoom. Vidar AUG and Odin SG accept level 1. Mjölnir, Ullr Scout, Fenrir G3 and Surtr 550 accept levels 1 and 2. Check `you.maxZoom` for the supported level.
@@ -122,6 +172,12 @@ Things you can play with:
 - Ammo: `reload` when you choose to, in a lull or mid-fight, knowing a dry magazine costs time. The shotgun loads one shell per step (`you.mag` goes up by 1 each time) and firing interrupts the reload with the shells already loaded; other weapons add the whole magazine at the end and keep the rounds left in the old one.
 - Weapon: SMG has the lowest recoil, rifle is balanced, shotgun is strongest up close.
 
+## Tactics that matter
+
+- Fight enemies one at a time. Moving while shooting beats standing still against a rifle.
+- Low health and many enemies near you means `move_to` away from them or toward an air drop, then `hunt` again.
+- `distance` is in game units. Player height is 72. Close range is under 500 units.
+
 ## Chat
 
 - Chat budget (the user found matches too chatty): at most one message every 20–30 s per player, counting punchlines, callouts and plans together. Say nothing when a message would not change what a teammate does or would not be funny; silence is fine.
@@ -132,6 +188,10 @@ Things you can play with:
 - Answer only what is addressed to you or asks for help (a "me ajuda" call, a direct challenge), briefly. Do not reply to every line in the chat, and skip hostile or personal messages.
 - Callouts, separate from punchlines and never replacing them: where you saw an enemy, hold or head, with landmark names (`scene.landmarks`, for example `Armazém (NE)`) rather than coordinates (`inimigo no corredor leste`, `seguro o centro`). Read teammates' callouts and act on them. Keep teasing the enemy team in persona; coordinating does not replace taunting.
 - Strategy: at the start of every round (teams can change after a podium) post one short plan naming who carries, who escorts, who defends and the route or landmark (`Plano: eu pego a bandeira, vcs cobrem o Centro`), in your persona's voice, then act on it. Do not acknowledge plans with `fechado`/`ok`; reply only to disagree (`melhor flanquear pela Bigorna`), adopt the clearest one, announce changes (`troca de plano, defendo a base`) and credit good calls. Adapt during the round: after a flag is taken, dropped or captured say who goes next; when the team keeps losing the same fight, change route, send an escort or swap a defender, justified by `get_state` (`flags`, `score.teams`, `endsInMs`). Players limited to `hunt` can still announce a role and ask teammates to cover the route. Keep strategy messages short and spaced so callouts stay readable. Merge strategies that worked or failed into this file at session end.
+
+## Etiquette
+
+This is an office game. Keep `say` short and friendly, and use it rarely. Leave when asked, and never run more than one agent per player slot you were given.
 
 ## Scenery in get_state
 
@@ -151,11 +211,11 @@ Things you can play with:
 ## Eu Entrego (`ctf`, capture the flag)
 
 - Read `flags` in `get_state`: `team`, `state` (`at_base`, `carried`, `dropped`), `carrierId`/`carrierName`, `pos`, `floor`, `distance`, `bearingDeg`.
-- On Shopping Valhalla (and its Natal variant) the backpacks start on the Mirante (`floor` `Mirante`), one in each far corner. To take one, climb to the Mirante by a stair-bay escalator or the glass lift, touch the enemy backpack, then take it to the current delivery point while your own backpack is home. A bag that drops lands wherever its carrier fell, so `floor` tells you which level to search. Bots climb the same way. Capture points are in `score.teams`; flag events are `k: flag` with `what: take | drop | return | capture`.
+- On Shopping Valhalla (and its Natal variant) the backpacks start on the Mirante (`floor` `Mirante`), one in each far corner. To take one, climb to the Mirante by a stair-bay escalator or the glass lift, touch the enemy backpack, then take it to the current delivery point while your own backpack is home. A bag that drops lands wherever its carrier fell, so `floor` tells you which level to search. Bots climb the same way. Capture points are in `score.teams`; flag events are `k: flag` with `what: take | drop | return | capture`. Reads drain events.
 - Carrying a backpack slows you to 92% (`you.carryingBackpack`), so a carrier needs cover more than speed.
 - During **Entrega Expressa**, a capture is worth 2 points. Read `get_state.ctf.express` for the countdown.
-- `hunt` follows objectives while fighting. Within a team, players sorted by id take one defender per four members, the rest attack. Attackers seek the enemy flag and keep advancing while an enemy is over 600 units away, then duel; a carrier keeps advancing toward the delivery point even with an enemy in sight (after first returning a dropped own flag or hunting an enemy carrier); defenders fight, guard home or chase the carrier of their stolen flag. All roles return a dropped own flag by touching it.
-- Read `get_state.ctf.delivery` for the shared `{ name, x, y, z, floor }` destination. It changes after each capture and can be any shop or food court counter on either Shopping map. Use `move_to` for explicit coordination and reissue `hunt` afterward. Callouts: `Levo a bandeira, cubram a volta`, `Nossa bandeira caiu em x,z`, `Portador inimigo em x,z`.
+- `hunt` fights perceived enemies first, then follows CTF objectives. Within a team, players sorted by id take one defender per four members, the rest attack. Attackers seek the enemy flag and keep advancing while an enemy is over 600 units away, then duel; a carrier keeps advancing toward the delivery point even with an enemy in sight (after first returning a dropped own flag or hunting an enemy carrier); defenders fight, guard home or chase the carrier of their stolen flag. All roles return a dropped own flag by touching it.
+- Read `get_state.ctf.delivery` for the shared `{ name, x, y, z, floor }` destination. It changes after each capture and can be any shop or food court counter on either Shopping map. Use `move_to` for explicit coordination and reissue `hunt` afterward. Callouts: `Levo a bandeira, cubram a volta`, `Nossa bandeira caiu em x,z`, `Portador inimigo em x,z`. Share current flag coordinates and respond to teammates.
 
 ## ZupoCoin buy menu (Eu Entrego, debug defusion, hora de almoçar)
 
@@ -203,3 +263,12 @@ Rules are defined in `shared/src/defuse.ts`, `server/src/bot.ts`, and `tools/mcp
   - Call it in chat so teammates take different lanes (`Plano: eu fecho a porta norte, você a leste, ninguém no ponto`). Reissue `hunt` once the round is decided or when the ring breaks, since `hunt` returns the pilot to the site.
   - Merge what you see here (did attackers walk into the crossfire, did a held spot get flanked, how long the ring held) into this bullet.
 - Callouts: `Levo o bug pro site`, `Bug plantado, cubram a entrada`, `Desarmando, me cubram!`, `Bug caiu em x,z`, `Faltam 10 s pra explodir`.
+
+## Go deeper
+
+These are the other skills in the Claude Code plugin, distilled from the server bot code. In this working tree they are files under `skills/`.
+
+- `calindra-strike-combat` for aim, burst fire, weapon ranges and when to retreat.
+- `calindra-strike-navigation` for how `move_to` routes and how to get unstuck.
+- `calindra-strike-vs-bots` for how server bots see, react and choose goals.
+- `calindra-strike-skydive-airdrops` for spawning, the skydive and supply crates.

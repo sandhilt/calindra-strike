@@ -375,6 +375,8 @@ export interface ReloadRig {
   ammo: AmmoPipRig | null;
   /** The rear lens of an open-tube scope, the one that faces the shooter: the first-person view swaps its glass for the scope camera's picture. Null on guns without one. */
   scopeLens: THREE.Mesh | null;
+  /** The tint over the scope camera's picture on `scopeLens`, from the scope's glass (`SCOPE_GLASS`). */
+  scopeTint: string;
   /** The ammo belt: its rounds move along the belt path, which bends to follow the box while it is out. Null without a belt. */
   belt: { group: THREE.Group; links: THREE.Object3D[] } | null;
 }
@@ -849,11 +851,15 @@ function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily
   rig.handTarget.set(0, -3.4, -7);
 }
 
-/** How each scope glass is built: its lens, whether the tube is open (so the scene shows through) and whether a lime ring frames each lens. */
-const SCOPE_GLASS: Readonly<Record<ScopeGlass, { lens: THREE.Material; open: boolean; ring: boolean }>> = {
-  coated: { lens: mats.lens, open: false, ring: false },
-  green: { lens: mats.scopeGlassDeep, open: true, ring: false },
-  'green-ringed': { lens: mats.scopeGlassRinged, open: true, ring: true },
+/**
+ * How each scope glass is built: its lens, whether the tube is open (so the scene shows through), whether a lime ring frames
+ * each lens, and the tint over the live picture on the rear lens (tuning values). The coated rifle glass keeps half the green
+ * of its old solid teal lens, so the AUG and SG read greener than the clear sniper glass.
+ */
+const SCOPE_GLASS: Readonly<Record<ScopeGlass, { lens: THREE.Material; open: boolean; ring: boolean; picture: string }>> = {
+  coated: { lens: mats.lens, open: false, ring: false, picture: '#9fdcae' },
+  green: { lens: mats.scopeGlassDeep, open: true, ring: false, picture: '#d6ffd2' },
+  'green-ringed': { lens: mats.scopeGlassRinged, open: true, ring: true, picture: '#d6ffd2' },
 };
 /** How far a scope's lens sits outside its collar (units), and how far its lime ring sits outside the lens. */
 const SCOPE_LENS_OFFSET_UNITS = 1.1;
@@ -922,8 +928,8 @@ function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily[
   const railY = topOf(geometry.barrel) + RAIL_UNITS / 2;
   for (const side of [-1, 1]) bx(g, RAIL_UNITS, RAIL_UNITS, length - 4, mats.lime, side * barrelWidth / 2, railY, barrelZ + 1);
   if (geometry.handguard) modelBox(g, geometry.handguard, mats.poly);
-  const rearLens = scope(g, geometry.optic, geometry.receiver, geometry.glass);
-  if (geometry.glass !== 'coated') rig.scopeLens = rearLens;
+  rig.scopeLens = scope(g, geometry.optic, geometry.receiver, geometry.glass);
+  rig.scopeTint = SCOPE_GLASS[geometry.glass].picture;
   stock(g, geometry.stock);
   const [, , stockLength, stockY, stockZ] = geometry.stock.shape;
   if (geometry.stock.kind === 'fixed') bx(g, 3.1, 1.2, stockLength - 4, mats.lime, 0, stockY + 1, stockZ);
@@ -1084,7 +1090,10 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
   if (rig.dot) reflexSight(g, rig.dot);
   else if (optic === 'iron') post(g, geometry.handguard, 0, guardZ, 0.5, 0.5, rig.sightTop, mats.gun);
   else if (optic !== 'none') {
-    if (optic.kind === 'scope') scope(g, optic.shape, geometry.receiver, 'coated');
+    if (optic.kind === 'scope') {
+      rig.scopeLens = scope(g, optic.shape, geometry.receiver, 'coated');
+      rig.scopeTint = SCOPE_GLASS.coated.picture;
+    }
     else carryHandle(g, optic, [geometry.receiver, geometry.handguard], rig.sightTop);
   }
   const rifleHandle = part(g, 0, 0, 0);
@@ -1138,6 +1147,7 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
     belt: null,
     ammo: null,
     scopeLens: null,
+    scopeTint: SCOPE_GLASS.green.picture,
   };
   switch (spec.family) {
     case 'special':

@@ -3,12 +3,17 @@ import assert from 'node:assert/strict';
 import { JAM_RAP_MIN_TICKS, TICK_MS } from '@calindra-strike/shared';
 import {
   JAM_CATCH_SECONDS,
+  JAM_DROOP_UNITS,
+  JAM_INSPECT_BACK_UNITS,
+  JAM_INSPECT_SIDE_UNITS,
+  JAM_TILT_ROLL_RAD,
   JAM_RAP_SECONDS,
   JAM_RECOVER_SECONDS,
   JAM_SETTLE_SECONDS,
   jamCatchBack,
   jamCatchLift,
   jamCatchShake,
+  jamRack,
   jamRapPose,
   jamRecover,
   jamSettle,
@@ -29,11 +34,14 @@ test('a rap lasts the server gap between two raps', () => {
 
 test('the rap pose is at rest before, after and when no rap happened', () => {
   for (const elapsed of [-1, -0.5, JAM_RAP_SECONDS, JAM_RAP_SECONDS + 1]) {
-    assert.deepEqual(jamRapPose(elapsed), { side: 0, lift: 0, yaw: 0, roll: 0 }, String(elapsed));
+    assert.deepEqual(jamRapPose(elapsed), { side: 0, lift: 0, yaw: 0, roll: 0, pitch: 0 }, String(elapsed));
   }
 });
 
-test('the rap is a side slap that peaks early, comes back and starts from rest', () => {
+test('the rap is a blow that lands fast, kicks the muzzle up, comes back and starts from rest', () => {
+  const curve = samples(0, JAM_RAP_SECONDS, 200, (t) => jamRapPose(t).side);
+  assert.ok(curve.indexOf(Math.max(...curve)) <= 200 * 0.2, 'the blow lands in the first fifth of the rap');
+  assert.ok(jamRapPose(JAM_RAP_SECONDS * 0.18).pitch > 0, 'the muzzle kicks up');
   const start = jamRapPose(0);
   const mid = jamRapPose(JAM_RAP_SECONDS / 2);
   const late = jamRapPose(JAM_RAP_SECONDS * 0.9);
@@ -136,4 +144,23 @@ test('the other jam curves never overshoot', () => {
   const quiet = [...samples(0, JAM_CATCH_SECONDS, 100, jamCatchBack), ...samples(0, JAM_CATCH_SECONDS, 100, jamCatchLift)];
   assert.ok(quiet.every((v) => v >= 0), 'the catch jerk goes back and up, never down');
   assert.ok(samples(0, 2, 100, jamSettle).every((v) => v >= 0 && v <= 1));
+});
+
+test('the jammed gun is brought in to be looked at: rolled over, toward the middle and closer, more than it drops', () => {
+  assert.ok(JAM_TILT_ROLL_RAD >= 0.3, 'the roll is big enough to read as turning the port to the eye');
+  assert.ok(JAM_INSPECT_SIDE_UNITS > 0 && JAM_INSPECT_BACK_UNITS > 0, 'the gun comes toward the middle and closer');
+  assert.ok(JAM_INSPECT_BACK_UNITS > JAM_DROOP_UNITS, 'it is pulled in more than it sinks, so it reads as inspected, not dropped');
+});
+
+test('the clearing rap racks the gun: a fast pull back, a snap forward past rest, and rest when the recover ends', () => {
+  assert.equal(jamRack(-1), 0, 'no clear, no rack');
+  assert.equal(jamRack(0), 0, 'it starts from rest');
+  assert.equal(jamRack(JAM_RECOVER_SECONDS), 0, 'it is over with the recover');
+  const curve = samples(0, JAM_RECOVER_SECONDS, 300, jamRack);
+  const peak = Math.max(...curve);
+  const low = Math.min(...curve);
+  assert.ok(Math.abs(peak - 1) < 1e-3, 'the pull reaches the full rack');
+  assert.ok(curve.indexOf(peak) < curve.length * 0.4, 'the pull is fast, in the first part of the recover');
+  assert.ok(low < -0.05 && low > -0.3, `the snap forward springs a little past rest (${low})`);
+  assert.ok(curve.indexOf(low) > curve.indexOf(peak), 'the spring comes after the pull');
 });

@@ -592,8 +592,9 @@ export class Game {
   private dropPlayerCarrapeta(p: ServerPlayer, rerollAtTick = this.tick + (this.opts.carrapetaPickupTimeoutSeconds ?? CARRAPETA_PICKUP_TIMEOUT_SECONDS) * TICK_RATE): void {
     const s = p.state;
     const nav = navFor(this.map);
-    // In a lift shaft the shared cab carries it off or hides it, so it leaves the shaft on the floor the holder was on.
-    // Anywhere else, a death on a perch, roof or in lava must not leave it where only a glider could take it.
+    // In a lift shaft the shared cab carries it off or hides it, so it leaves the shaft on the floor the holder was on,
+    // read from their own feet, which the ground under a shaft does not give. Anywhere else, a death on a perch, roof
+    // or in lava must not leave it where only a glider could take it; neither answer is ever inside a shaft.
     const at = liftSafeDropSpot(nav, this.map, s)
       ?? reachableDropSpot(nav, this.map, { x: s.x, y: this.groundY(s.x, s.y, s.z), z: s.z });
     const result = dropCarrapeta(this.carrapeta, p.id, at, rerollAtTick);
@@ -2112,6 +2113,7 @@ export class Game {
   private dropLootBag(victim: ServerPlayer): void {
     if (this.lootRule() === 'off' || this.outOfPlayableVolume(victim.state)) return;
     // A bag in a lift shaft rides the shared cab away, so it lies outside the shaft on the floor the victim fell on.
+    // `runBots` builds the map's nav grid on the first tick of every match, so this never pays for one.
     const at = liftSafeDropSpot(navFor(this.map), this.map, victim.state) ?? victim.state;
     const bag = bagFromPlayer(this.lootSeq, victim.state, at, this.tick);
     if (!bag) return;

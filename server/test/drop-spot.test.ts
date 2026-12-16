@@ -74,7 +74,8 @@ describe('reachableDropSpot', () => {
       const start = nav.nearest(base.x, 0, base.z);
       assert.ok(start);
       const walkable = nav.reachableFrom(start);
-      for (const node of walkable.filter((_, i) => i % 40 === 0)) {
+      // A node a shaft covers is the one exception: the cab would take the drop, so the shaft rule moves it out.
+      for (const node of walkable.filter((n, i) => i % 40 === 0 && !overLift(map.lifts, n.x, n.z))) {
         const at = drop(world, node.x, node.y + 1, node.z);
         assert.deepEqual(reachableDropSpot(nav, map, at), at, `node ${node.x},${node.y},${node.z}`);
       }

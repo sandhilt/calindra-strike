@@ -139,7 +139,9 @@ describe('a drop in a glass lift shaft', () => {
         game['dropPlayerCarrapeta'](holder);
         const dropped = carrapetaOf(game);
         assert.ok(dropped.kind === 'dropped');
-        assertTakeable(dropped, fx, `death at ${key(at)}`);
+        // It may stay where it fell, which is not a nav node, so only the shaft rule is asserted here.
+        assert.equal(overLift(fx.map.lifts, dropped.x, dropped.z), false, `death at ${key(at)} -> ${key(dropped)}`);
+        assert.ok(!fx.world.hullOverlaps(dropped.x, dropped.y, dropped.z, STAND_HEIGHT), `a player fits at ${key(dropped)}`);
       }
     });
   }

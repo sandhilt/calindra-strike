@@ -111,7 +111,7 @@ import { radioMenuKey, type OpenRadioMenu, type RadioKeyResult } from './radio-m
 import { buttonKeepsKey, isBackKey, numberedMenuItem } from './weapon-menu.ts';
 import { ARMOR_BOUGHT_NOTICE, BUY_ARMOR_CODE, ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, armorOffer, armorRefusal, buyHint, spendableZpc, offeredWeapons, buyCursorRow, buyMenuKey, buyMenuPage, buyNavKey, buyRows, groupedBuyKey, rebuyRefusal, refusalText, type BuyChoice, type BuyCursor, type BuyMenuView } from './zpc.ts';
 import { RADIO_VOICE, createSpeaker } from './speech.ts';
-import { streakTierOf } from './streak-tier.ts';
+import { streakCallOf } from './streak-tier.ts';
 import { type Bindings, actionBindingLabel } from './bindings.ts';
 import { Input } from './input.ts';
 import { ReloadPlayback } from './reload-playback.ts';
@@ -1322,9 +1322,9 @@ export class ClientGame {
           this.sfx.firstBlood();
           this.hud.announce('primeiro abatido', `${k.name} abateu ${v.name}`);
         } else if (e.by === this.myId && e.to !== this.myId) {
-          const tier = streakTierOf(e.streak);
-          this.sfx.kill(e.streak, tier?.sound ?? 'kill', e.hs === 1);
-          if (tier) this.hud.announce(tier.text, `${e.streak} em sequência`);
+          const call = streakCallOf(e.streak);
+          this.sfx.kill(e.streak, call?.sound ?? 'kill', call?.voice ?? null, e.hs === 1);
+          if (call) this.hud.announce(call.text, `${e.streak} em sequência`);
           else if (e.hs) this.hud.announce('headshot', undefined, true);
         }
         if (e.to === this.myId) {

@@ -470,6 +470,7 @@ export class ViewModel {
     if (this.scopeLens && m.rig.scopeLens) {
       this.lensGlass = m.rig.scopeLens.material as THREE.Material;
       m.rig.scopeLens.material = this.scopeLens.material;
+      this.scopeLens.material.color.set(m.rig.scopeTint);
     }
     this.kickGroup.add(m.group);
     this.setHandsVisible(this.handsVisible);

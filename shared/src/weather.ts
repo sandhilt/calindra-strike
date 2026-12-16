@@ -216,10 +216,10 @@ export function followsWeatherFlow(before: WeatherId, next: WeatherId): boolean 
  * `weight`, no climate repeats back to back, the last slot differs from the first so the period joins up, and the first
  * slot is clear. Built once per pool: it is a pure table, so every client holds the same one.
  */
-function buildSchedule(pool: readonly WeatherId[], weights: Partial<Record<WeatherId, number>> = {}): readonly WeatherId[] {
+function buildSchedule(pool: readonly WeatherId[], weights: Partial<Record<WeatherId, number>> = {}, roll: (n: number) => number = cycleRoll): readonly WeatherId[] {
   const left = new Map<WeatherId, number>(pool.map((id) => [id, 1]));
   for (let slot = pool.length; slot < WEATHER_PERIOD_SLOTS; slot++) {
-    const id = pickWeather(cycleRoll(slot), pool, weights);
+    const id = pickWeather(roll(slot), pool, weights);
     left.set(id, (left.get(id) ?? 0) + 1);
   }
   const ids: WeatherId[] = ['clear'];
@@ -230,10 +230,10 @@ function buildSchedule(pool: readonly WeatherId[], weights: Partial<Record<Weath
     // A climate holding half the slots left must go now, or it would end up back to back.
     const crowded = open.find((id) => (left.get(id) ?? 0) * 2 > remaining);
     const flow = open.filter((candidate) => followsWeatherFlow(ids[slot - 1], candidate));
-    const followed = flow.length > 0 && cycleRoll(slot + FLOW_SEED) < WEATHER_FLOW_CHANCE
-      ? flow[Math.floor(cycleRoll(slot + FLOW_PICK_SEED) * flow.length)]
+    const followed = flow.length > 0 && roll(slot + FLOW_SEED) < WEATHER_FLOW_CHANCE
+      ? flow[Math.floor(roll(slot + FLOW_PICK_SEED) * flow.length)]
       : undefined;
-    const id = crowded ?? followed ?? open[Math.floor(cycleRoll(slot + ORDER_SEED) * open.length)];
+    const id = crowded ?? followed ?? open[Math.floor(roll(slot + ORDER_SEED) * open.length)];
     ids.push(id);
     left.set(id, (left.get(id) ?? 0) - 1);
   }
@@ -247,19 +247,51 @@ const SCHEDULES: Readonly<Record<WeatherPoolId, readonly WeatherId[]>> = {
   volcano: buildSchedule(WEATHER_POOLS.volcano, POOL_WEIGHTS.volcano),
 };
 
-/** One repeating period of a pool's climates, as the clock reads it. */
-export function weatherSchedule(pool: WeatherPoolId): readonly WeatherId[] {
-  return SCHEDULES[pool];
+/*
+ * A server's weather seed (`MatchInfo.weatherSeed`, a positive 31 bit integer the server draws at start). 0 reads the
+ * fixed table every period from a clear first slot: the scenario explorer, tests and older servers. Any other seed starts
+ * the clock at a slot of its own and draws a new period table every `WEATHER_PERIOD_SLOTS` slots, so restarts and long
+ * sessions do not replay one order.
+ */
+
+/** Seed offset of the roll that picks a seeded clock's first slot. */
+const START_SEED = 0x51ed;
+/** Period tables kept per seed, so a frame and the lightning lookback never rebuild one (a period lasts 96 minutes). */
+const SEEDED_CACHE_LIMIT = 16;
+const seededSchedules = new Map<string, readonly WeatherId[]>();
+
+function seededSchedule(pool: WeatherPoolId, seed: number, period: number): readonly WeatherId[] {
+  const key = `${pool}/${seed}/${period}`;
+  const cached = seededSchedules.get(key);
+  if (cached) return cached;
+  const base = Math.imul(seed | 0, 0x27d4eb2d) ^ Math.imul(period | 0, 0x165667b1);
+  const schedule = buildSchedule(WEATHER_POOLS[pool], POOL_WEIGHTS[pool], (n) => cycleRoll(base ^ Math.imul(n, 0x9e3779b1)));
+  if (seededSchedules.size >= SEEDED_CACHE_LIMIT) seededSchedules.delete(seededSchedules.keys().next().value ?? key);
+  seededSchedules.set(key, schedule);
+  return schedule;
 }
 
-/** The climate of a pool at a server time (time 0 is the first slot of the first period, which is clear). Pass `into` to reuse one object. */
-export function weatherAt(serverMs: number, pool: WeatherPoolId, into: WeatherCycle = createWeatherCycle()): WeatherCycle {
-  const schedule = SCHEDULES[pool];
-  const slot = Math.floor(serverMs / WEATHER_SLOT_MS);
-  const within = serverMs - slot * WEATHER_SLOT_MS;
-  const index = ((slot % WEATHER_PERIOD_SLOTS) + WEATHER_PERIOD_SLOTS) % WEATHER_PERIOD_SLOTS;
-  into.id = schedule[index];
-  into.next = schedule[(index + 1) % WEATHER_PERIOD_SLOTS];
+function scheduleOf(pool: WeatherPoolId, seed: number, period: number): readonly WeatherId[] {
+  return seed === 0 ? SCHEDULES[pool] : seededSchedule(pool, seed, period);
+}
+
+/** One period of a pool's climates as the clock reads it: the fixed table, or with a seed the table of that period. */
+export function weatherSchedule(pool: WeatherPoolId, seed = 0, period = 0): readonly WeatherId[] {
+  return scheduleOf(pool, seed, period);
+}
+
+/**
+ * The climate of a pool at a server time. With seed 0, time 0 is the first slot of the first period, which is clear; a
+ * seed moves the start to a slot of its own and changes the table each period. Pass `into` to reuse one object.
+ */
+export function weatherAt(serverMs: number, pool: WeatherPoolId, into: WeatherCycle = createWeatherCycle(), seed = 0): WeatherCycle {
+  const clockSlot = Math.floor(serverMs / WEATHER_SLOT_MS);
+  const within = serverMs - clockSlot * WEATHER_SLOT_MS;
+  const slot = clockSlot + (seed === 0 ? 0 : Math.floor(cycleRoll(seed ^ START_SEED) * WEATHER_PERIOD_SLOTS));
+  const period = Math.floor(slot / WEATHER_PERIOD_SLOTS);
+  const index = slot - period * WEATHER_PERIOD_SLOTS;
+  into.id = scheduleOf(pool, seed, period)[index];
+  into.next = index + 1 < WEATHER_PERIOD_SLOTS ? scheduleOf(pool, seed, period)[index + 1] : scheduleOf(pool, seed, period + 1)[0];
   into.blend = Math.max(0, (within - (WEATHER_SLOT_MS - WEATHER_TRANSITION_MS)) / WEATHER_TRANSITION_MS);
   return into;
 }
@@ -323,9 +355,9 @@ export function weatherFogRange(dayNearUnits: number, dayFarUnits: number, fog: 
  * loses an enemy about where the fog hides it from a player. Infinity on a map without weather. The server and the MCP
  * pilot pass it to the bot brain as `BotEnv.sightUnits`.
  */
-export function weatherSightUnits(map: Pick<MapDef, 'weather' | 'theme'>, serverMs: number): number {
+export function weatherSightUnits(map: Pick<MapDef, 'weather' | 'theme'>, serverMs: number, seed = 0): number {
   if (!map.weather) return Infinity;
-  const { near, far } = weatherFogRange(map.theme.fogNear, map.theme.fogFar, weatherMix(weatherAt(serverMs, map.weather)).fog);
+  const { near, far } = weatherFogRange(map.theme.fogNear, map.theme.fogFar, weatherMix(weatherAt(serverMs, map.weather, undefined, seed)).fog);
   return near + (far - near) * WEATHER_BOT_SIGHT_FOG_SHARE;
 }
 
@@ -352,9 +384,19 @@ const SCHEDULED_CLIMATES: Readonly<Record<WeatherPoolId, ClimateAt>> = {
   volcano: (serverMs, into) => weatherAt(serverMs, 'volcano', into),
 };
 
-/** The pool's schedule read on the clock: what the match, the MCP pilot and the explorer's clock setting use. */
-export function scheduledClimateOf(pool: WeatherPoolId): ClimateAt {
-  return SCHEDULED_CLIMATES[pool];
+const seededClimates = new Map<string, ClimateAt>();
+
+/** The pool's schedule read on the clock with the server's seed: what the match, the MCP pilot and the explorer's clock setting use. */
+export function scheduledClimateOf(pool: WeatherPoolId, seed = 0): ClimateAt {
+  if (seed === 0) return SCHEDULED_CLIMATES[pool];
+  const key = `${pool}/${seed}`;
+  let climate = seededClimates.get(key);
+  if (!climate) {
+    climate = (serverMs, into) => weatherAt(serverMs, pool, into, seed);
+    seededClimates.clear();
+    seededClimates.set(key, climate);
+  }
+  return climate;
 }
 
 /** Each window's strike, or null: a seeded chance, a seeded moment inside the window, and only in a climate with lightning. */

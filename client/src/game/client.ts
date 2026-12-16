@@ -775,7 +775,8 @@ export class ClientGame {
    * moment and its thunder is queued once, when it is first seen, timed by its distance.
    */
   private lightWeather(world: WorldView, look: DayLook, now: number, pool: WeatherPoolId): void {
-    weatherAt(now, pool, this.weatherCycle);
+    const seed = this.match.weatherSeed ?? 0;
+    weatherAt(now, pool, this.weatherCycle, seed);
     if (this.galeCall.step(this.weatherCycle) && !this.podiumActive) {
       this.hud.announce(GALE_CALL);
       this.sfx.galeCall();
@@ -783,7 +784,7 @@ export class ClientGame {
     weatherMix(this.weatherCycle, this.weatherLevels);
     world.setWeather(this.weatherLevels);
     world.setClouds(this.weatherLevels.cloud, advanceCloudDrift(this.cloudDrift, this.weatherLevels.wind, now));
-    const struck = lightningAt(now, this.lightning, scheduledClimateOf(pool), this.lightningProbe);
+    const struck = lightningAt(now, this.lightning, scheduledClimateOf(pool, seed), this.lightningProbe);
     const { lightning } = this.weatherLevels;
     if (struck && lightning > 0 && this.lightning.strike !== this.lightningHeard) {
       this.lightningHeard = this.lightning.strike;

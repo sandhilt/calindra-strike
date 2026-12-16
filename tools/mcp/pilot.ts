@@ -108,7 +108,7 @@ export class Pilot {
       tick: this.tick,
       manualWeaponControl: manualWeaponControl || intent.kind !== 'hunt',
       now: view.time,
-      sightUnits: weatherSightUnits(map, view.time),
+      sightUnits: weatherSightUnits(map, view.time, view.match.weatherSeed ?? 0),
       mode: view.match.mode,
       random: this.random,
       players,

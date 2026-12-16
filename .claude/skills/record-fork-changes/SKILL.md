@@ -37,7 +37,7 @@ A commit that touched the file is taken as recorded, and a merge shows up only w
 Add a bullet under `## Log`, in a `### YYYY-MM-DD` heading for today (newest day first).
 
 - Write in English, one bullet per change a reader would notice: behaviour, setting, protocol, tool, map, dependency or skill. Several commits for one thing share a bullet.
-- Say what differs now and name the key file or setting. Leave how it works to `README.md` and `AGENTS.md`.
+- Say what differs now and name the key file or setting. Leave how it works to `README.md`, `AGENTS.md` and `docs/`.
 - A change that undoes or replaces an earlier entry gets its own bullet saying so. Leave old entries and the baseline as they are.
 - Skip edits with no effect on the fork's behaviour or rules, such as typo fixes.
 - The commit that carries your change should include `FORK_CHANGES.md`. Commit only when the user asks.

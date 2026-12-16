@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-16
+
+- `AGENTS.md` is split: it went from 179k to about 17k characters and keeps the cross-cutting rules (determinism, server authority, protocol bump rule, maps, assets, config, design, performance tier, documentation, git) plus an index. The subsystem detail moved verbatim to topic files under `docs/`: `debug-mode.md`, `weapons.md`, `game-modes.md`, `maps.md`, `bots-and-mcp.md`, `protocol.md` (with the full `PROTOCOL_VERSION` history) and `client.md` (with the ray tracing levels). The documentation skill now sends developer detail to the matching topic file and keeps `AGENTS.md` under 150,000 characters; the verify and record skills point at the new files.
+
 ### 2026-12-15
 
 - The home screen can mute the menu music. A round speaker button in the hero links, beside **controles** (`menuMuteButton`, `client/src/ui/menu-mute.ts`), switches the new persisted setting `Settings.menuMusicMuted` (default false, parsed as `=== true`, so a save from before it keeps its music). Muting closes the running context at once and unmuting starts the loop from the click (after about a second of rendering when the lobby loaded muted, since a muted lobby never renders it); the button is a toggle with `aria-pressed` and a fixed accessible name; `menuMusicGain(volume, musicVolume, muted)` returns zero while muted, so a later lobby builds no `AudioContext` and does not even generate the song. It reaches the lobby's music only, not the map stations or the match sounds. Client only, no protocol change. Tests: `client/test/menu-mute.test.ts`, plus the gain and settings cases. Checked in headless Chromium: default plays, the button mutes and saves, a reload stays silent through a click, and the keyboard (Tab, Enter) unmutes and the context runs.

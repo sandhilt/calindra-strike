@@ -1,4 +1,6 @@
 import { firstBloodVoice, flagVoice } from './sound-packs/classic.ts';
+import { breathVoice } from './breath-voice.ts';
+import type { Breath } from './panting.ts';
 import { SPRAY_EMPTY_BURSTS, type CookVoice, type ReloadCue, type StationId, type WeaponId } from '@calindra-strike/shared';
 
 import { playReloadCue } from './reload-sounds.ts';
@@ -463,13 +465,38 @@ export class Sfx {
   }
 
   /** One deep breath of a winded player: a slow airy draw in, or a longer, lower push out. */
-  breath(breath: 'in' | 'out', loud: number): void {
+  breath(breath: Breath, loud: number, seconds: number): void {
+    const voice = breathVoice(breath, loud, seconds, Math.random());
+    if (voice.gain <= 0) return;
     const t = this.ctx.currentTime;
-    if (breath === 'in') this.noiseBurst(this.master, t, 1300, 1.1, 0.22, 0.28, 0.07 * loud);
-    else {
-      this.noiseBurst(this.master, t, 650, 0.9, 0.05, 0.45, 0.1 * loud);
-      this.noiseBurst(this.master, t, 260, 1.2, 0.05, 0.3, 0.05 * loud, 'lowpass');
-    }
+    const end = t + voice.attack + voice.release;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(voice.gain, t + voice.attack);
+    env.gain.exponentialRampToValueAtTime(0.0001, end);
+    const nodes: AudioNode[] = [env];
+    const branch = (type: BiquadFilterType, from: number, to: number, q: number, weight: number) => {
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = type;
+      filter.Q.value = q;
+      filter.frequency.setValueAtTime(from, t);
+      filter.frequency.linearRampToValueAtTime(to, end);
+      const level = this.ctx.createGain();
+      level.gain.value = weight;
+      src.connect(filter).connect(level).connect(env);
+      nodes.push(filter, level);
+    };
+    for (const f of voice.formants) branch('bandpass', f.from, f.to, f.q, f.weight);
+    if (voice.chest.weight > 0) branch('lowpass', voice.chest.freq, voice.chest.freq, 0.7, voice.chest.weight);
+    env.connect(this.master);
+    src.start(t, Math.random() * 1.5);
+    src.stop(end + 0.05);
+    src.onended = () => {
+      src.disconnect();
+      for (const node of nodes) node.disconnect();
+    };
   }
 
   hurt(): void {

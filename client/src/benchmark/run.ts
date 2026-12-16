@@ -10,7 +10,7 @@ import { benchmarkSetup, isRtVariant, type BenchmarkOptions, type BenchmarkTier 
 import { gpuName, heapMb } from './perf-sources.ts';
 import { createGpuTimer, medianTiming } from './gpu-timer.ts';
 import { recommend, summarize } from './score.ts';
-import { buildTour, sampleTour, tourPoints } from './tours.ts';
+import { buildTour, sampleTour, tourPace, tourPoints } from './tours.ts';
 
 const WARMUP_MS = 1000;
 const TOUR_PITCH = -0.05;
@@ -104,11 +104,12 @@ async function measure(
     const sunDir = new THREE.Vector3(map.theme.sunDir.x, map.theme.sunDir.y, map.theme.sunDir.z).normalize();
     const collision = new CollisionWorld(map);
     const tour = buildTour(tourPoints(map));
+    const pace = tourPace(tour, ms);
     const gl = renderer.getContext();
     const gpu = gpuName(gl) ?? 'unknown';
     gpuTimer = gl instanceof WebGL2RenderingContext ? createGpuTimer(gl) : null;
     const draw = (elapsedMs: number, dtMs: number) => {
-      const { x, y, z, yaw } = sampleTour(tour, collision, elapsedMs);
+      const { x, y, z, yaw } = sampleTour(tour, collision, elapsedMs * pace);
       camera.position.set(x, y, z);
       camera.rotation.set(TOUR_PITCH, yaw, 0, 'YXZ');
       followShadow(view.sun, x, z, sunDir);

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, pickVoteOptions } from '../src/game.ts';
-import type { GameMode } from '@calindra-strike/shared';
+import { VOTE_OPTION_COUNT, type GameMode } from '@calindra-strike/shared';
 
 const MATCH_COUNT_PER_SWEEP = 12;
 const SEEDS = 200;
@@ -36,6 +36,14 @@ describe('end-of-match vote options', () => {
         assert.deepEqual(new Set(options.map((o) => o.mode)), new Set(['tdm', 'ffa', 'ctf']));
         assert.equal(options.some((o) => o.map === current.map && o.mode === current.mode), false);
       }
+    }
+  });
+
+  it('fills every slot when there are enough combos', () => {
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      const { options } = votesFor(['tdm', 'ffa', 'ctf'], ['forja', 'escritorio'], seed, 0);
+      assert.equal(options.length, VOTE_OPTION_COUNT);
+      assert.equal(new Set(options.map((o) => `${o.mode}@${o.map}`)).size, VOTE_OPTION_COUNT);
     }
   });
 

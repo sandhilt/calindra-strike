@@ -10,6 +10,7 @@ import {
   type SpectatorInfo,
   type Cmd,
   CMDS_PER_PACKET_MAX,
+  VOTE_OPTION_COUNT,
   CollisionWorld,
   DEG,
   LEAN_OFFSET_UNITS,
@@ -1970,7 +1971,7 @@ export class ClientGame {
     this.refreshBuy(now);
   }
 
-  /** Map vote on the podium (keys 1-3 or click). */
+  /** Map vote on the podium (number keys or click). */
   vote(option: number): void {
     if (this.spectator || !this.podiumActive || !this.match.vote || option < 0 || option >= this.match.vote.options.length) return;
     this.myVote = option;
@@ -2000,8 +2001,9 @@ export class ClientGame {
       if (down && !e.repeat && !buttonKeepsKey(onMenuButton, code) && this.onBuyKey(code)) e.preventDefault();
       return true;
     }
-    if (this.podiumActive && down && /^(Digit|Numpad)[1-3]$/.test(code)) {
-      this.vote(Number(code.slice(-1)) - 1);
+    const digit = Number(/^(?:Digit|Numpad)([1-9])$/.exec(code)?.[1] ?? 0);
+    if (this.podiumActive && down && digit >= 1 && digit <= VOTE_OPTION_COUNT) {
+      this.vote(digit - 1);
       return true;
     }
     const action = spectatorAction(code);

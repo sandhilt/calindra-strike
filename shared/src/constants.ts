@@ -307,6 +307,9 @@ export const DEATH_BANNER_SECONDS = 8;
 
 export const CARRAPETA_PICKUP_TIMEOUT_SECONDS = 20;
 /** Share of regular airdrops that carry the Azeitadora, outside Carrapeta Dourada (tuning). */
+/** Maps and modes offered in the podium vote, picked with the number keys. */
+export const VOTE_OPTION_COUNT = 4;
+
 export const CARRAPETA_AIRDROP_CHANCE = 0.1;
 export const CARRAPETA_AIRDROP_RESERVE = 6;
 export const CARRAPETA_BLAST_RADIUS_UNITS = 160;

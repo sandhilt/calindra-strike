@@ -92,7 +92,7 @@ describe('bots', () => {
 });
 
 describe('map vote', () => {
-  it('offers 3 other map/mode combos and plays the most voted one', () => {
+  it('offers 4 other map/mode combos and plays the most voted one', () => {
     const { game, join, inbox } = setup({ modes: 'mixed', botFill: 0, matchMs: 20_000 });
     const a = join('A');
     const b = join('B');
@@ -100,14 +100,14 @@ describe('map vote', () => {
     game.update();
     assert.equal(game.phase, 'podium');
     const match = inbox.get(a.id)!.filter((m) => m.t === 'match').pop().match;
-    assert.equal((match.vote.options).length, 3);
+    assert.equal((match.vote.options).length, 4);
     assert.equal(match.vote.options.some((o: any) => o.map === game.mapIndex && o.mode === game.mode), false);
     const pick = match.vote.options[2];
     assert.deepEqual(game.vote(a, 2), pick, 'an accepted vote returns the option, which the server logs');
     assert.equal(game.vote(a, 2), null, 'a repeat is ignored');
     assert.equal(game.vote(a, 9), null, 'an unknown option is ignored');
     game.vote(b, 2);
-    assert.deepEqual(inbox.get(a.id)!.filter((m) => m.t === 'votes').pop().counts, [0, 0, 2]);
+    assert.deepEqual(inbox.get(a.id)!.filter((m) => m.t === 'votes').pop().counts, [0, 0, 2, 0]);
     for (let i = 0; i < 5 * 60 + 2; i++) game.update();
     assert.equal(game.phase, 'live');
     assert.deepEqual({ map: game.mapIndex, mode: game.mode }, pick);

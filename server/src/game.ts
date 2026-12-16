@@ -19,6 +19,7 @@ import {
   BOT_RADIO_LOW_HEALTH, pickBotRadio, type BotRadioTrigger, newTalkMemory, recordTalk, type TalkMemory,
   AIRDROP_HALF,
   AIRDROP_PICKUP_RADIUS,
+  VOTE_OPTION_COUNT,
   type Cmd,
   CollisionWorld,
   type GameEvent,
@@ -210,9 +211,6 @@ function rotationFor(maps: number[], modes: GameMode[]): { map: number; mode: Ga
   }
   return out;
 }
-
-/** Choices shown in the end-of-match vote. */
-const VOTE_OPTION_COUNT = 3;
 
 /**
  * Vote options: `first` (the rotation default) then, while slots remain, a

@@ -228,17 +228,48 @@ it('restores the balance of a player who rejoins the same match with their token
   assert.equal((again as ServerPlayer).wallet, 1234);
 });
 
-it('gives bots no wallet and sells them nothing', () => {
+it('gives bots the wallet of a player, with the same refusals', () => {
   const { game } = setup(2);
   (game as any).addBot();
   const bot = [...game.players.values()].find((p) => p.brain !== null);
   assert.ok(bot);
-  assert.equal(bot.wallet, null);
-  assert.ok(bot.events.every((e) => e.k !== 'buyopen'));
+  assert.equal(bot.wallet, 800);
   land(bot);
   game.buy(bot, WEAPON.RIFLE);
-  assert.equal(bot.wallet, null);
-  assert.equal(bot.state.primary, bot.primaryChoice);
+  assert.deepEqual(buyWhy(bot), ['broke']);
+  assert.equal(bot.wallet, 800);
+});
+
+it('a server bot in an economy match buys one gun after it lands, spends its wallet on it, and buys no second one', () => {
+  const { game } = setup(2);
+  (game as any).addBot();
+  const bot = [...game.players.values()].find((p) => p.brain !== null);
+  assert.ok(bot);
+  bot.wallet = 16000;
+  (game as any).spawn(bot);
+  land(bot);
+  const held = [bot.state.primary, bot.state.secondary];
+  game.update();
+  assert.ok(bot.wallet < 16000, 'the landed bot spends its wallet');
+  assert.notDeepEqual([bot.state.primary, bot.state.secondary], held);
+  const after = bot.wallet;
+  for (let i = 0; i < 30; i++) game.update();
+  assert.equal(bot.wallet, after, 'one purchase per life');
+});
+
+it('a server bot outside an economy mode buys nothing', () => {
+  const { game } = setup(2, 'tdm');
+  (game as any).addBot();
+  const bot = [...game.players.values()].find((p) => p.brain !== null);
+  assert.ok(bot);
+  bot.wallet = 16000;
+  (game as any).spawn(bot);
+  land(bot);
+  const held = [bot.state.primary, bot.state.secondary];
+  game.update();
+  game.update();
+  assert.equal(bot.wallet, 16000);
+  assert.deepEqual([bot.state.primary, bot.state.secondary], held);
 });
 
 it('sells armour: sets it to the maximum, charges the price at the held quote and answers the buyer', () => {
@@ -311,14 +342,6 @@ it('sells armour at the edge of affordability in the held quote window, and give
   assert.equal(p.wallet, 0);
   assert.equal(p.state.armor, MAX_ARMOR);
 
-  (game as any).addBot();
-  const bot = [...game.players.values()].find((q) => q.brain !== null);
-  assert.ok(bot);
-  land(bot);
-  const before = bot.state.armor;
-  game.buyItem(bot, 'armor');
-  assert.equal(bot.wallet, null);
-  assert.equal(bot.state.armor, before);
 });
 
 it('buys gold at twice the standard price and reports the equipped variant', () => {

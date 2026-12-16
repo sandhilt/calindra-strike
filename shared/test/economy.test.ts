@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { ECONOMY_SPAWN_PRIMARY, PRIMARY_CHOICES, effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_BALANCE_STEP_DEFAULT_MS, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, weaponSlot, ZPC_BALANCE_CAP, WEAPON, WEAPONS, canBuy, canBuyItem, BUY_ITEMS, isBuyItem, MAX_ARMOR, ZPC_ARMOR_PRICE, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, pickLegendary, type BuyState } from '../src/index.ts';
+import { ECONOMY_SPAWN_PRIMARY, PRIMARY_CHOICES, effectiveBalance, quoteFactor, storedAfterSpend, ZPC_QUOTE_BALANCE_SWING, ZPC_QUOTE_BASE, ZPC_BALANCE_STEP_DEFAULT_MS, BUY_MENU_WEAPONS, PACKED_STATE_LEN, createPlayerState, giveWeapon, packState, priceOf, spawnState, unpackState, weaponDamage, weaponDef, weaponSlot, ZPC_BALANCE_CAP, WEAPON, WEAPONS, canBuy, canBuyItem, BUY_ITEMS, isBuyItem, MAX_ARMOR, ZPC_ARMOR_PRICE, hasEconomy, isBuyableWeapon, killReward, roundReward, zpcBalanceAfter, zpcQuoteAt, zpcSeries, ZPC_QUOTE_MAX, ZPC_QUOTE_MIN, GAME_MODES, pickLegendary, botPurchase, type BuyState } from '../src/index.ts';
 
 const open: BuyState = {
   serverOn: true,
@@ -314,5 +314,40 @@ describe('SHIELD_ENABLED off', () => {
     assert.equal(pickLegendary(0.9999999, [WEAPON.SHIELD]) !== WEAPON.SHIELD, true);
     const all = new Set(rolls.map((r) => pickLegendary(r)));
     assert.deepEqual([...all].filter((id) => !picked.has(id)), [WEAPON.SHIELD]);
+  });
+});
+
+describe('botPurchase', () => {
+  const ROLLS = Array.from({ length: 1000 }, (_, i) => i / 1000);
+  const priceFor = (weapon: (typeof BUY_MENU_WEAPONS)[number], shieldOn = true) => priceOf(weapon, false, shieldOn) ?? Infinity;
+
+  it('picks only a gun the balance covers, never the held primary', () => {
+    for (const balance of [0, 400, 1500, 3000, 5000]) {
+      for (const roll of ROLLS) {
+        const weapon = botPurchase(balance, WEAPON.RIFLE, true, roll);
+        if (weapon === null) continue;
+        assert.notEqual(weapon, WEAPON.RIFLE);
+        assert.ok(priceFor(weapon) <= balance, `${String(weapon)} costs more than ${balance}`);
+      }
+    }
+  });
+
+  it('covers exactly the guns the balance pays for across rolls', () => {
+    const expected = new Set(BUY_MENU_WEAPONS.filter((w) => w !== WEAPON.RIFLE && priceFor(w) <= 400));
+    assert.deepEqual(new Set(ROLLS.map((roll) => botPurchase(400, WEAPON.RIFLE, true, roll))), expected);
+  });
+
+  it('covers every buyable gun with a large balance, and leaves the shield out when it is off', () => {
+    const all = new Set(ROLLS.map((roll) => botPurchase(1_000_000, WEAPON.RIFLE, true, roll)));
+    assert.deepEqual(all, new Set(BUY_MENU_WEAPONS.filter((w) => w !== WEAPON.RIFLE)));
+    const noShield = new Set(ROLLS.map((roll) => botPurchase(1_000_000, WEAPON.RIFLE, false, roll)));
+    assert.equal(noShield.has(WEAPON.SHIELD), false);
+    assert.equal(noShield.size, all.size - 1);
+  });
+
+  it('returns null when the balance covers no gun', () => {
+    const cheapest = Math.min(...BUY_MENU_WEAPONS.filter((w) => w !== WEAPON.RIFLE).map((w) => priceFor(w)));
+    assert.equal(botPurchase(cheapest - 1, WEAPON.RIFLE, true, 0.5), null);
+    assert.notEqual(botPurchase(cheapest, WEAPON.RIFLE, true, 0.5), null);
   });
 });

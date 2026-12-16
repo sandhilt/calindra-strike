@@ -49,6 +49,20 @@ export const BUY_MENU_WEAPONS: readonly WeaponId[] = WEAPONS.filter((def) => def
  */
 export const ECONOMY_SPAWN_PRIMARY: WeaponId = WEAPON.RIFLE;
 
+/**
+ * The gun a server bot buys with its spendable balance: any weapon the buy menu sells (standard finish) that the
+ * balance covers, other than the primary it holds. `roll` is a uniform draw in [0, 1) from the caller's random source,
+ * so the same roll always gives the same gun. Null when nothing is affordable.
+ */
+export function botPurchase(balance: number, held: WeaponId, shieldOn: boolean, roll: number): WeaponId | null {
+  const affordable = BUY_MENU_WEAPONS.filter((weapon) => {
+    const price = priceOf(weapon, false, shieldOn);
+    return weapon !== held && price !== null && price <= balance;
+  });
+  if (affordable.length === 0) return null;
+  return affordable[Math.floor(roll * affordable.length)];
+}
+
 /** One rule for every change to a wallet: a gain or a loss, kept between zero and the cap. */
 export function zpcBalanceAfter(balance: number, delta: number, cap: number = ZPC_BALANCE_CAP): number {
   return clamp(balance + delta, 0, cap);

@@ -76,7 +76,7 @@ export function controlRows(bindings: Bindings, group: ControlGroup): { keys: st
     { keys: RADIO_MENUS.map((menu) => bindingLabel(menu.key)).join(' '), label: 'abrir o rádio (fixo)' },
     { keys: '1–9 / 0', label: 'escolher / fechar no rádio aberto (fixo)' },
     { keys: 'Enter / Esc', label: 'enviar / fechar no chat aberto (fixo)' },
-    { keys: '1–3', label: 'escolher arma em «pronto?» / votar no pódio (fixo)' },
+    { keys: '1–4', label: 'escolher arma em «pronto?» (1–3) / votar no pódio (fixo)' },
     { keys: 'Enter / Espaço', label: 'jogar em «pronto?» (fixo)' },
     { keys: '← → / Home / End', label: 'navegar na barra de abas (fixo)' },
     { keys: 'WASD / Shift / E / Q / C', label: 'voar com a câmera livre (fixo)' },

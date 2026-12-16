@@ -666,7 +666,7 @@ export class Overlays {
   podiumCountdown(seconds: number): void {
     if (seconds === this.lastSeconds) return;
     this.lastSeconds = seconds;
-    this.podiumNext.replaceChildren('próxima partida em ', h('b', { text: `${seconds}s` }), this.vote ? ' · vote no próximo mapa (1, 2 ou 3)' : this.nextMap ? ` · ${this.nextMap}` : '');
+    this.podiumNext.replaceChildren('próxima partida em ', h('b', { text: `${seconds}s` }), this.vote ? ` · vote no próximo mapa (1–${this.vote.options.length})` : this.nextMap ? ` · ${this.nextMap}` : '');
   }
 
   readyCountdown(seconds: number | null): void {

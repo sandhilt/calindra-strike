@@ -131,7 +131,7 @@ import { ColleaguesView } from './render/colleagues.ts';
 import { signCanvas } from './render/store-signs.ts';
 import { followersOf, followersText, lunchAnnouncement, LUNCH_RUSH_PITCH, LUNCH_RUSH_TAG, lunchMessage, lunchRole, lunchStatus, lunchView, type LunchView } from './lunch.ts';
 import { LunchTargetView, type LunchTarget } from './render/lunch-target.ts';
-import { MODE_BRIEFS, briefKey } from './mode-brief.ts';
+import { MODE_BRIEFS, briefKey, keepsModeBrief } from './mode-brief.ts';
 import { CARRAPETA_GOLD, CARRAPETA_SYMBOL, carrapetaFeed, carrapetaRole, carrapetaStatus, compareScoreRows, weaponAmmo } from './carrapeta.ts';
 import { CarrapetaView } from './render/carrapeta.ts';
 import { friendlyFireMarker } from './friendly-fire.ts';
@@ -1628,6 +1628,7 @@ export class ClientGame {
 
   /** Explains the mode once as each live match starts, or as the player joins one, after the weapon list has closed and the player is in the drop. */
   private briefMode(): void {
+    if (this.briefed && !keepsModeBrief({ spectator: this.spectator !== null, dropping: this.alive && this.serverState.dropping })) this.hud.clearModeBrief();
     const key = briefKey(this.match);
     if (key === this.briefed) return;
     if (key && !this.spectator && !this.alive) return;

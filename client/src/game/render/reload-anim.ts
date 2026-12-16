@@ -107,6 +107,24 @@ const LIFT_LEAD = 0.08;
 const LIFT_FALL = 0.14;
 /** The second tap of a two-tap seating is this share of the first, over the same span again. */
 const SECOND_TAP = 0.6;
+
+/**
+ * When the heel of the hand starts and stops slapping the magazine home, as shares of the in phase: one tap over the gun's own
+ * `seat`, and a second of the same length right behind it. Every tap has to land inside the phase, or the kick is cut off
+ * mid-slap when the bolt phase takes over and the gun snaps (`client/test/reload-style.test.ts` holds every row to it).
+ */
+export function seatingWindow({ seat, seatTaps }: MagazineMechanism): readonly [from: number, to: number] {
+  const from = RELOAD_CUE_AT.in + seat[0];
+  return [from, from + (seat[1] - seat[0]) * seatTaps];
+}
+
+/** The slap itself at one moment of the in phase: one pulse, or two with the second a little softer. */
+function seatingKick(m: MagazineMechanism, t: number): number {
+  const [from, to] = seatingWindow(m);
+  const tap = (to - from) / m.seatTaps;
+  return pulse(t, from, from + tap) + (m.seatTaps === 2 ? SECOND_TAP * pulse(t, from + tap, to) : 0);
+}
+
 /**
  * Shares of the out phase: how early a free-dropping gun's fresh magazine is already in the hand, and how long the hand takes
  * to close on it. Both are slow enough that the hand never jumps on the shortest reload in the roster (tuning values).
@@ -151,8 +169,7 @@ function magazinePose({ phase, t }: ReloadCursor, m: MagazineMechanism): ReloadP
       pose.spareVisible = true;
       pose.spareLift = approach * (1 - ramp(t, 0, seated));
       pose.sparePitch = rockRad * (1 - ramp(t, 0.35, seated));
-      pose.seatKick = pulse(t, seated + seat[0], seated + seat[1])
-        + (seatTaps === 2 ? SECOND_TAP * pulse(t, seated + seat[1], seated + 2 * seat[1] - seat[0]) : 0);
+      pose.seatKick = seatingKick(m, t);
       pose.hand = 1;
       pose.supportBolt = supportWorks ? ramp(t, seated + 0.04, 1) : 0;
       // The shooting hand starts for the bolt before the phase begins, so it is already there when the bolt phase opens.

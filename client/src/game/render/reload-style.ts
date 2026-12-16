@@ -35,7 +35,10 @@ export interface MagazineMechanism {
   rockRad: number;
   /** Where the spare comes from, in model units: toward the middle of the view, then toward the eye. `[0, 0]` is straight up the well. */
   spareFrom: readonly [inward: number, forward: number];
-  /** Start and end of the seating clack, as offsets from the seated cue inside the in phase. */
+  /**
+   * Start and end of one seating clack, as offsets from the seated cue inside the in phase. A second tap follows right behind
+   * the first, so the whole slap runs `seatTaps` spans long and must still end inside the phase (`seatingWindow`).
+   */
   seat: readonly [number, number];
   /** How often the heel of the hand slaps the magazine home. */
   seatTaps: 1 | 2;
@@ -117,7 +120,7 @@ export const RELOAD_STYLES = {
   /** Gungnir .50: the heavy magazine is stripped out, rocked in and slammed home twice with the heel of the hand. */
   pistolPalmSlam: exchange({
     release: 'stripped', clearAt: 0.66, approach: 0.5, rockRad: 0.3, spareFrom: [0, 0],
-    seat: [-0.05, 0.2], seatTaps: 2, dip: 0, settle: [0.6, 1],
+    seat: [-0.05, 0.09], seatTaps: 2, dip: 0, settle: [0.6, 1],
     action: { pull: 0.85, lift: false, hand: 'support', work: [0.12, 0.5, 0.52, 0.64] },
   }),
   /** Huginn 5-7: the spare crosses the view from the inside and is fed on the turn, the slide dropped on the way back. */
@@ -143,7 +146,7 @@ export const RELOAD_STYLES = {
   /** Berserker AK: the empty is rocked out nose first, the fresh one hooked on the front lug and rocked back hard. */
   rifleRockLock: exchange({
     release: 'stripped', clearAt: 0.74, approach: 0.55, rockRad: 1.05, spareFrom: [0, 0],
-    seat: [0.02, 0.26], seatTaps: 1, dip: 0, settle: [0.58, 1],
+    seat: [0.02, 0.24], seatTaps: 1, dip: 0, settle: [0.58, 1],
     action: { pull: 1, lift: false, hand: 'support', work: [0.14, 0.5, 0.52, 0.6] },
   }),
   /** Heimdall M4: the empty drops free and the bolt catch is slapped, so the carrier runs home with no handle drawn. */
@@ -173,7 +176,7 @@ export const RELOAD_STYLES = {
   /** Odin SG: the magazines are clipped side by side, so the fresh one swings in from beside the well and locks with two taps. */
   rifleClippedMags: exchange({
     release: 'drops', clearAt: 0.6, approach: 0.42, rockRad: 0.4, spareFrom: [7, 0],
-    seat: [-0.02, 0.14], seatTaps: 2, dip: 0, settle: [0.48, 0.95],
+    seat: [-0.02, 0.1], seatTaps: 2, dip: 0, settle: [0.48, 0.95],
     action: { pull: 0.6, lift: true, hand: 'support', work: [0.08, 0.32, 0.34, 0.44] },
   }),
 
@@ -231,7 +234,7 @@ export const RELOAD_STYLES = {
   /** Surtr 550: the empty drops free and the handle on the side is drawn and ridden home, with two taps on the fresh magazine. */
   sniperSideRack: exchange({
     release: 'drops', clearAt: 0.6, approach: 0.4, rockRad: 0.3, spareFrom: [0, 0],
-    seat: [-0.02, 0.16], seatTaps: 2, dip: 0, settle: [0.45, 0.95],
+    seat: [-0.03, 0.1], seatTaps: 2, dip: 0, settle: [0.45, 0.95],
     action: { pull: 0.8, lift: false, hand: 'support', work: [0.08, 0.36, 0.4, 0.6] },
   }),
 

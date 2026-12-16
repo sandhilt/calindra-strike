@@ -64,7 +64,7 @@ const STORES: readonly (readonly ShopBrand[])[] = [
   ['cacau-chou', 'americas', 'riachuela', 'travessura'],
 ];
 
-/** Escalator rising toward -z from the atrium floor to the food court, with glass sides and a dark handrail. The client moves the steps. */
+/** Escalator rising toward -z from the atrium floor to the food court, with glass sides and a steel handrail. The client moves the steps. */
 function escalator(b: MapBuilder, x1: number, x2: number, travel: EscalatorTravel): void {
   b.escalator(x1, x2, GALLERY_Z, ESCALATOR_FOOT_Z, '-z', DECK, travel);
   const steps = Math.ceil(DECK / 16);
@@ -234,7 +234,7 @@ export function buildShopping({ displayCar = true, frozenFountain = false } = {}
     b.deco(-X, DECK - SLAB, GALLERY_Z, X, DECK - SLAB + 4, GALLERY_Z + 3);
     for (const [a, c] of [[-X, -576], [-480, -LIFT_GAP_HALF], [LIFT_GAP_HALF, 480], [576, X]] as const) {
       b.add(a, DECK, GALLERY_Z - 4, c, DECK + RAIL, GALLERY_Z, 'glass', { shoot: true });
-      b.deco(a, DECK + RAIL, GALLERY_Z - 5, c, DECK + RAIL + 4, GALLERY_Z + 1, 'charcoal');
+      b.deco(a, DECK + RAIL, GALLERY_Z - 5, c, DECK + RAIL + 4, GALLERY_Z + 1, 'metal');
     }
     b.add(-X, ROOF, -Z, X, ROOF + SLAB, GALLERY_Z, 'white');
     // the roof top is outside the mall and nobody can walk there from the floor, so a glider hits the side of this column instead of landing

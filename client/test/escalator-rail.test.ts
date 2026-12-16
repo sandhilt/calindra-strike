@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getMaps } from '@calindra-strike/shared';
-import { RAIL } from '../../shared/src/maps/shopping-levels.ts';
+import { getMaps, type Box } from '@calindra-strike/shared';
+import { DECK, GALLERY_Z, RAIL } from '../../shared/src/maps/shopping-levels.ts';
 import { stepGeometry } from '../src/game/render/prop-motion.ts';
-import { ESCALATOR_HANDRAIL_UNITS, ESCALATOR_TOP_DROP_UNITS, ESCALATOR_TOP_TAPER_UNITS, ESCALATOR_GLASS_UNITS, railEdge } from '../src/game/render/escalator-rail.ts';
+import { ESCALATOR_GLASS_DEPTH_UNITS, ESCALATOR_HANDRAIL_DEPTH_UNITS, ESCALATOR_HANDRAIL_UNITS, ESCALATOR_GLASS_UNITS, ESCALATOR_SIDE_BAND_UNITS, railEdge } from '../src/game/render/escalator-rail.ts';
 
-/** The floor railing at the top of each level: RAIL units of glass under a 4 unit charcoal cap. */
+/** The floor railing at the top of each level: RAIL units of glass under a 4 unit steel cap. */
 const FLOOR_GLASS_UNITS = RAIL;
 const FLOOR_CAP_TOP_UNITS = RAIL + 4;
+/** The invisible step blockers stand this high over each step (ESCALATOR_SIDE in the shopping maps). */
+const BLOCKER_UNITS = 80;
 
 const SHAPE = { length: 320, height: 192 };
 const RISE = stepGeometry(SHAPE).rise;
@@ -22,33 +24,34 @@ function heightAt(edge: readonly (readonly [number, number])[], u: number): numb
   throw new Error(`u ${u} is off the edge`);
 }
 
-test('the glass and handrail keep their full height up the climb, until the taper', () => {
-  const full = railEdge(SHAPE, RISE, ESCALATOR_GLASS_UNITS, 0);
-  const tapered = railEdge(SHAPE, RISE, ESCALATOR_GLASS_UNITS, ESCALATOR_TOP_DROP_UNITS);
-  const taperFrom = SHAPE.length - ESCALATOR_TOP_TAPER_UNITS;
-  for (let u = 0; u <= taperFrom; u += 8) assert.ok(Math.abs(heightAt(tapered, u) - heightAt(full, u)) < 1e-9, `u ${u}`);
-  assert.equal(heightAt(tapered, 0), RISE + ESCALATOR_GLASS_UNITS);
+test('the escalator glass is the floor railing glass, with the same cap on top', () => {
+  assert.equal(ESCALATOR_GLASS_UNITS, FLOOR_GLASS_UNITS);
+  assert.equal(ESCALATOR_GLASS_UNITS + ESCALATOR_HANDRAIL_UNITS, FLOOR_CAP_TOP_UNITS);
 });
 
-test('the glass ends at the floor glass height and the handrail at the floor cap, level with the railing', () => {
-  const glass = railEdge(SHAPE, RISE, ESCALATOR_GLASS_UNITS, ESCALATOR_TOP_DROP_UNITS);
-  const rail = railEdge(SHAPE, RISE, ESCALATOR_GLASS_UNITS + ESCALATOR_HANDRAIL_UNITS, ESCALATOR_TOP_DROP_UNITS);
-  assert.equal(heightAt(glass, SHAPE.length), SHAPE.height + FLOOR_GLASS_UNITS);
-  assert.equal(heightAt(rail, SHAPE.length), SHAPE.height + FLOOR_CAP_TOP_UNITS);
-  assert.equal(ESCALATOR_HANDRAIL_UNITS, FLOOR_CAP_TOP_UNITS - FLOOR_GLASS_UNITS);
+const shopping = getMaps().find((map) => map.id === 'shopping');
+assert.ok(shopping, 'the shopping map');
+/** One stretch of the deck railing the ground escalators run out into, and the cap over it. */
+const deckRail = (y: number, mat: Box['mat']): Box => {
+  const box = shopping.boxes.find((b) => b.visible && b.mat === mat && b.min.y === y && b.max.z === GALLERY_Z + (mat === 'glass' ? 0 : 1));
+  assert.ok(box, `the deck railing ${mat} at y ${y}`);
+  return box;
+};
+
+test('the escalator balustrade is as thick as the floor railing it runs into', () => {
+  const pane = deckRail(DECK, 'glass');
+  const cap = deckRail(DECK + RAIL, 'metal');
+  assert.equal(ESCALATOR_GLASS_DEPTH_UNITS, pane.max.z - pane.min.z);
+  assert.equal(ESCALATOR_HANDRAIL_DEPTH_UNITS, cap.max.z - cap.min.z);
+  // The cap stands proud of its pane by the same hair on each side, so the handrail reads as a cap and not as a bar.
+  assert.equal(ESCALATOR_HANDRAIL_DEPTH_UNITS - ESCALATOR_GLASS_DEPTH_UNITS, 2);
 });
 
-test('the taper only ever sinks, by no more than the drop, and the glass pane still starts on the step nose', () => {
-  const edge = railEdge(SHAPE, RISE, ESCALATOR_GLASS_UNITS, ESCALATOR_TOP_DROP_UNITS);
-  const full = railEdge(SHAPE, RISE, ESCALATOR_GLASS_UNITS, 0);
-  let last = 0;
-  for (let u = SHAPE.length - ESCALATOR_TOP_TAPER_UNITS; u <= SHAPE.length; u += 2) {
-    const sink = heightAt(edge, u) - heightAt(full, u);
-    assert.ok(sink <= last + 1e-9, `rises at u ${u}`);
-    assert.ok(sink >= -ESCALATOR_TOP_DROP_UNITS - 1e-9, `sinks past the drop at u ${u}`);
-    last = sink;
-  }
-  assert.equal(heightAt(railEdge(SHAPE, RISE, 0, 0), 0), RISE);
+test('the glass keeps one height over the nose line the whole way up, and starts on the step nose', () => {
+  const nose = railEdge(SHAPE, RISE, 0);
+  const glass = railEdge(SHAPE, RISE, ESCALATOR_GLASS_UNITS);
+  for (let u = 0; u <= SHAPE.length; u += 8) assert.ok(Math.abs(heightAt(glass, u) - heightAt(nose, u) - ESCALATOR_GLASS_UNITS) < 1e-9, `u ${u}`);
+  assert.equal(heightAt(nose, 0), RISE);
 });
 
 const escalators = getMaps().flatMap((map) => map.props.flatMap((p) => (p.kind === 'escalator' ? [{ map, e: p }] : [])));
@@ -61,24 +64,25 @@ for (const [index, { map, e }] of escalators.entries()) {
   test(`escalator ${index} (${map.name} at ${e.x},${e.z}, ${e.travel}) ends level with its floor railing`, () => {
     const shape = { length: e.length, height: e.height };
     const rise = stepGeometry(shape).rise;
-    const glass = railEdge(shape, rise, ESCALATOR_GLASS_UNITS, ESCALATOR_TOP_DROP_UNITS);
-    const rail = railEdge(shape, rise, ESCALATOR_GLASS_UNITS + ESCALATOR_HANDRAIL_UNITS, ESCALATOR_TOP_DROP_UNITS);
-    assert.equal(e.y + heightAt(glass, shape.length), e.y + e.height + FLOOR_GLASS_UNITS);
-    assert.equal(e.y + heightAt(rail, shape.length), e.y + e.height + FLOOR_CAP_TOP_UNITS);
+    const glass = railEdge(shape, rise, ESCALATOR_GLASS_UNITS);
+    const rail = railEdge(shape, rise, ESCALATOR_GLASS_UNITS + ESCALATOR_HANDRAIL_UNITS);
+    assert.equal(heightAt(glass, shape.length), e.height + FLOOR_GLASS_UNITS);
+    assert.equal(heightAt(rail, shape.length), e.height + FLOOR_CAP_TOP_UNITS);
 
-    // The invisible step blockers still stand ESCALATOR_GLASS_UNITS over the last step: at most the taper's drop above the drawn glass.
-    const cos = e.dirX;
-    const sin = e.dirZ;
+    // The invisible step blockers keep their height, so they stand over the drawn glass by the same margin all the way.
     const sides = map.boxes.filter((b) => {
-      if (b.visible || b.mat !== 'glass' || b.max.y <= e.y + e.height) return false;
+      if (b.visible || b.mat !== 'glass') return false;
       const cx = (b.min.x + b.max.x) / 2 - e.x;
       const cz = (b.min.z + b.max.z) / 2 - e.z;
-      const u = cx * cos + cz * sin;
-      const across = Math.abs(-cx * sin + cz * cos);
-      return u > shape.length - ESCALATOR_TOP_TAPER_UNITS && u <= shape.length + 8 && across <= e.width / 2 + 12;
+      const u = cx * e.dirX + cz * e.dirZ;
+      const across = Math.abs(-cx * e.dirZ + cz * e.dirX);
+      return u > 0 && u <= shape.length + 8 && across <= e.width / 2 + 12 && b.min.y >= e.y && b.min.y <= e.y + e.height;
     });
-    assert.ok(sides.length > 0, 'the step blockers at the top');
-    const blockTop = Math.max(...sides.map((b) => b.max.y)) - e.y;
-    assert.ok(blockTop - (e.height + FLOOR_GLASS_UNITS) <= ESCALATOR_TOP_DROP_UNITS, `blocker ${blockTop} above the drawn glass`);
+    assert.ok(sides.length > 0, 'the step blockers');
+    for (const b of sides) {
+      assert.equal(b.max.y - b.min.y, BLOCKER_UNITS, 'blocker height');
+      // The drawn balustrade stands in the band the blockers occupy, so the pane and its handrail never cross the steps.
+      assert.equal(Math.abs(e.dirZ) * (b.max.x - b.min.x) + Math.abs(e.dirX) * (b.max.z - b.min.z), ESCALATOR_SIDE_BAND_UNITS, 'blocker band');
+    }
   });
 }

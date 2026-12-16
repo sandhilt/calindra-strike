@@ -27,7 +27,7 @@ export const SUPPLY_STAND = { x: 0, z: -880 } as const;
 
 const ESCALATOR_SIDE = 80;
 
-/** Escalator climbing toward -z from the deck to the top floor, with glass sides and a dark handrail. */
+/** Escalator climbing toward -z from the deck to the top floor, with glass sides and a steel handrail. */
 export function bayEscalator(b: MapBuilder, x1: number, x2: number, travel: EscalatorTravel): void {
   b.escalator(x1, x2, BAY_TOP_Z, BAY_FOOT_Z, '-z', DECK3 - DECK, travel, 'metal', DECK);
   const steps = Math.ceil((DECK3 - DECK) / 16);
@@ -45,7 +45,7 @@ export function bayEscalator(b: MapBuilder, x1: number, x2: number, travel: Esca
 
 function glassRail(b: MapBuilder, x1: number, z1: number, x2: number, z2: number): void {
   b.add(x1, DECK3, z1, x2, DECK3 + RAIL, z2, 'glass', { shoot: true });
-  b.deco(x1 - 1, DECK3 + RAIL, z1 - 1, x2 + 1, DECK3 + RAIL + 4, z2 + 1, 'charcoal');
+  b.deco(x1 - 1, DECK3 + RAIL, z1 - 1, x2 + 1, DECK3 + RAIL + 4, z2 + 1, 'metal');
 }
 
 function planter(b: MapBuilder, x: number, z: number, w: number, d: number, hedge = HOPPABLE_HEDGE): void {

@@ -55,7 +55,8 @@ test('a click on the switch mutes, saves the setting and tells the lobby to foll
   let followed = 0;
   const button = menuMuteButton(settings, () => { followed += 1; }) as unknown as FakeElement;
 
-  assert.equal(button.attrs.get('aria-label'), 'silenciar música do menu');
+  assert.equal(button.attrs.get('aria-label'), 'música do menu');
+  assert.equal(button.attrs.get('aria-pressed'), 'false');
   assert.equal(button.title, 'silenciar música do menu');
   assert.equal(button.classes.has('muted'), false);
 
@@ -63,12 +64,14 @@ test('a click on the switch mutes, saves the setting and tells the lobby to foll
   assert.equal(settings.menuMusicMuted, true);
   assert.equal(followed, 1);
   assert.equal(loadSettings().menuMusicMuted, true, 'the mute survives a reload');
-  assert.equal(button.attrs.get('aria-label'), 'tocar música do menu');
+  assert.equal(button.attrs.get('aria-label'), 'música do menu');
+  assert.equal(button.attrs.get('aria-pressed'), 'true');
   assert.equal(button.classes.has('muted'), true);
 
   button.dispatchEvent(new Event('click'));
   assert.equal(settings.menuMusicMuted, false);
   assert.equal(followed, 2);
   assert.equal(loadSettings().menuMusicMuted, false, 'and so does unmuting');
-  assert.equal(button.attrs.get('aria-label'), 'silenciar música do menu');
+  assert.equal(button.attrs.get('aria-label'), 'música do menu');
+  assert.equal(button.attrs.get('aria-pressed'), 'false');
 });

@@ -10,7 +10,7 @@ export function menuMuteLook(muted: boolean): { icon: IconName; label: string } 
 
 /**
  * The home screen's menu-music switch. A click flips the saved setting, stores it and calls `onChange`, the one place
- * the music follows it: the click is the gesture the browser wants, so unmuting starts the loop at once. The setting
+ * the music follows it: the click is the gesture the browser wants, so unmuting starts the loop on that click, after the worker renders it when a muted lobby never did (about a second). The setting
  * only ever reaches the lobby's own music; the sliders, the station music and the match sounds are untouched.
  */
 export function menuMuteButton(settings: Settings, onChange: () => void): HTMLButtonElement {
@@ -22,7 +22,8 @@ export function menuMuteButton(settings: Settings, onChange: () => void): HTMLBu
     button.replaceChildren(icon);
     button.classList.toggle('muted', settings.menuMusicMuted);
     button.title = look.label;
-    button.setAttribute('aria-label', look.label);
+    button.setAttribute('aria-label', 'música do menu');
+    button.setAttribute('aria-pressed', String(settings.menuMusicMuted));
   };
   draw();
   button.addEventListener('click', () => {

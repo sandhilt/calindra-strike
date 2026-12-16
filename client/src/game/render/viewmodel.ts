@@ -16,7 +16,7 @@ import { BELT_BURST_S, type BeltFlow, stepBeltFlow } from './belt-anim.ts';
 import { restingJumpPose, stepJumpPose } from './jump-pose.ts';
 import { SwingPlayer } from './hammer-swing.ts';
 import { type KickFeel, type KickState, fireKick, kickFeelFor, kickTotal, pistolShotPose, stepKick, usesKickFeel } from './kick-anim.ts';
-import { JAM_DROOP_SECONDS, JAM_DROOP_UNITS, JAM_RECOVER_SECONDS, JAM_TILT_PITCH_RAD, JAM_TILT_ROLL_RAD, jamCatchBack, jamCatchLift, jamCatchShake, jamRapPose, jamRecover, jamSettle, jamWobbleLift, jamWobbleSide } from './jam-anim.ts';
+import { JAM_DROOP_SECONDS, JAM_DROOP_UNITS, JAM_INSPECT_BACK_UNITS, JAM_INSPECT_SIDE_UNITS, JAM_RACK_BACK_UNITS, JAM_RACK_PITCH_RAD, JAM_RECOVER_SECONDS, JAM_TILT_PITCH_RAD, JAM_TILT_ROLL_RAD, jamCatchBack, jamCatchLift, jamCatchShake, jamRack, jamRapPose, jamRecover, jamSettle, jamWobbleLift, jamWobbleSide } from './jam-anim.ts';
 
 /** Sky light on the gun at full day; the day cycle scales it. */
 const VIEWMODEL_HEMI_INTENSITY = 1.4;
@@ -694,15 +694,17 @@ export class ViewModel {
     const seat = this.pistols ? 0 : reload.seatKick * SEAT_KICK_UNITS;
     const rap = jamRapPose(p.jamRap ?? -1);
     const tilt = this.jamTilt();
+    const rack = this.jamRelease < 0 ? 0 : jamRack(this.jamRelease);
     this.kickGroup.position.set(
-      -this.side * (rap.side + jamCatchShake(this.jamStart) + jamWobbleSide(this.jamClock) * tilt),
+      // kickGroup sits under the mirror group, which already flips x for the left hand, so no side factor here.
+      -(rap.side + jamCatchShake(this.jamStart) + jamWobbleSide(this.jamClock) * tilt + JAM_INSPECT_SIDE_UNITS * tilt),
       kick * 0.4 + pistolRecoil * PISTOL_KICK.riseUnits - seat * 0.5 + rap.lift + jamCatchLift(this.jamStart) + jamWobbleLift(this.jamClock) * tilt,
-      kick * 2.4 + pistolRecoil * PISTOL_KICK.backUnits + seat + jamCatchBack(this.jamStart),
+      kick * 2.4 + pistolRecoil * PISTOL_KICK.backUnits + seat + jamCatchBack(this.jamStart) + JAM_INSPECT_BACK_UNITS * tilt + JAM_RACK_BACK_UNITS * rack,
     );
     this.kickGroup.rotation.set(
-      kick * 0.09 + pistolRecoil * PISTOL_KICK.pitchRad + framingReload.tilt * RELOAD_PITCH - 0.14 * sprint + JAM_TILT_PITCH_RAD * tilt,
-      0.38 * sprint - this.side * rap.yaw,
-      0.3 * sprint - 0.21 * slide - framingReload.tilt * (exchange?.roll ?? RELOAD_ROLL * framing.roll) - this.side * rap.roll - JAM_TILT_ROLL_RAD * tilt,
+      kick * 0.09 + pistolRecoil * PISTOL_KICK.pitchRad + framingReload.tilt * RELOAD_PITCH - 0.14 * sprint + JAM_TILT_PITCH_RAD * tilt + JAM_RACK_PITCH_RAD * rack + rap.pitch,
+      0.38 * sprint - rap.yaw,
+      0.3 * sprint - 0.21 * slide - framingReload.tilt * (exchange?.roll ?? RELOAD_ROLL * framing.roll) - rap.roll + JAM_TILT_ROLL_RAD * tilt,
     );
 
     if (this.model) {

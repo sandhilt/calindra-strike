@@ -139,7 +139,7 @@ import { friendlyFireMarker } from './friendly-fire.ts';
 import { AirdropView } from './render/airdrop.ts';
 import { LootView } from './render/loot.ts';
 import { lootHint } from './loot-hint.ts';
-import { jamNotice } from './jam-notice.ts';
+import { JAM_TAUNT, jamNotice } from './jam-notice.ts';
 import { SHIELD_SPARK_HEIGHT_UNITS, blockCue, shieldSpark } from './shield-view.ts';
 import { sinceRap } from './render/jam-anim.ts';
 import { SuppliesView } from './render/supply.ts';
@@ -1382,6 +1382,10 @@ export class ClientGame {
         const at = e.id !== this.myId && r?.visible ? { x: r.avatar.root.position.x, y: r.avatar.root.position.y + 40, z: r.avatar.root.position.z } : null;
         if (e.on === 1) this.sfx.jam(at);
         else this.sfx.jamClear(at);
+        if (e.on === 1 && e.id === this.myId) {
+          this.hud.announce(JAM_TAUNT);
+          this.sfx.jamTaunt();
+        }
         break;
       }
       case 'block': {

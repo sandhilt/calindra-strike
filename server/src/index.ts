@@ -17,6 +17,7 @@ const game = new Game({
   modes: cfg.modes,
   maps: cfg.maps,
   firstRotation: randomInt(1_000_000),
+  weatherSeed: randomInt(1, 0x7fffffff),
   tdmLimit: cfg.tdmLimit,
   ctfLimit: cfg.ctfLimit,
   carrapetaPickupTimeoutSeconds: cfg.carrapetaPickupTimeoutSeconds,

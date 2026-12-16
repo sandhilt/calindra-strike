@@ -1,3 +1,4 @@
+import { clearFallSide, fallSpec } from './render/corpse-fall.ts';
 import { stationMusicBuffer } from './music/audio-buffer.ts';
 import {
   BTN,
@@ -775,7 +776,8 @@ export class ClientGame {
    * moment and its thunder is queued once, when it is first seen, timed by its distance.
    */
   private lightWeather(world: WorldView, look: DayLook, now: number, pool: WeatherPoolId): void {
-    weatherAt(now, pool, this.weatherCycle);
+    const seed = this.match.weatherSeed ?? 0;
+    weatherAt(now, pool, this.weatherCycle, seed);
     if (this.galeCall.step(this.weatherCycle) && !this.podiumActive) {
       this.hud.announce(GALE_CALL);
       this.sfx.galeCall();
@@ -783,7 +785,7 @@ export class ClientGame {
     weatherMix(this.weatherCycle, this.weatherLevels);
     world.setWeather(this.weatherLevels);
     world.setClouds(this.weatherLevels.cloud, advanceCloudDrift(this.cloudDrift, this.weatherLevels.wind, now));
-    const struck = lightningAt(now, this.lightning, scheduledClimateOf(pool), this.lightningProbe);
+    const struck = lightningAt(now, this.lightning, scheduledClimateOf(pool, seed), this.lightningProbe);
     const { lightning } = this.weatherLevels;
     if (struck && lightning > 0 && this.lightning.strike !== this.lightningHeard) {
       this.lightningHeard = this.lightning.strike;
@@ -1343,7 +1345,13 @@ export class ClientGame {
         } else {
           const r = this.remotes.get(e.to);
           if (r?.visible) {
-            this.effects.corpse(r.avatar.corpse());
+            const corpse = r.avatar.corpse();
+            const victim = corpse.obj.position;
+            const spec = fallSpec({
+              yaw: corpse.yaw, victim, killer: lava ? null : this.bodyFeet(e.by),
+              headshot: e.hs === 1, speed: r.speed, rand: Math.random(), rollRand: Math.random(),
+            });
+            this.effects.corpse(corpse, clearFallSide(spec, corpse.yaw, victim, (...ray) => this.collision.trace(...ray)));
             this.effects.burst(v3.copy(r.avatar.root.position).setY(r.avatar.root.position.y + 40), v.color, 22);
             r.avatar.root.visible = false;
             r.visible = false;

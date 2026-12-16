@@ -1,6 +1,6 @@
 # Weapon viewer
 
-Check a weapon's model, skin and poses in the real first-person view. Use it for every change to a weapon. The parameters are described under "Debug mode" in `AGENTS.md`.
+Check a weapon's model, skin and poses in the real first-person view. Use it for every change to a weapon. The parameters are described in `docs/debug-mode.md`.
 
 ## Steps
 

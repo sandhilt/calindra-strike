@@ -348,6 +348,8 @@ export interface GameOptions {
   random?: () => number;
   /** Rotation entry the first match plays, taken modulo the rotation length (unset: the first entry). The server draws it at start so the first map and mode vary. */
   firstRotation?: number;
+  /** The weather seed (`weatherAt`): the server draws it at start so each run has its own climate order. Unset: 0, the fixed table. */
+  weatherSeed?: number;
   requireReady?: boolean; // new players wait on the "pronto" screen until they confirm (unset: they join in play)
   readyKickMs?: number; // pending players are kicked after this, and when the match ends (0 or unset: never)
   radio?: RadioLimits; // unset: the CS 1.6 gap only, no window cap
@@ -1264,7 +1266,7 @@ export class Game {
       nav: navFor(this.map),
       tick: this.tick,
       now: this.now(),
-      sightUnits: weatherSightUnits(this.map, this.now()),
+      sightUnits: weatherSightUnits(this.map, this.now(), this.opts.weatherSeed ?? 0),
       inCab: s => this.inCab(s),
       mode: this.mode,
       random: this.random,
@@ -1435,6 +1437,7 @@ export class Game {
       friendlyFire: this.friendlyFire && isTeamMode(this.mode),
       weaponJam: this.weaponJam,
       shield: this.shieldOn,
+      weatherSeed: this.opts.weatherSeed ?? 0,
       economy: this.economyOn() ? { buyWindowMs: this.zpc.buyWindowMs, balanceStepMs: this.zpc.balanceStepMs } : undefined,
     };
   }

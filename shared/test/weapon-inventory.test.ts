@@ -29,12 +29,13 @@ test('Draupnir is the secondary at wire id 28', () => {
 test('derived loadout and airdrop pools preserve the current order and odds', () => {
   // The menu offers only the three original guns; the other primaries are sold in the ZPC buy menu.
   assert.deepEqual(PRIMARY_CHOICES, [WEAPON.RIFLE, WEAPON.SMG, WEAPON.SHOTGUN]);
-  // The regular airdrop is the three legendaries at their own weights, as it always was.
+  // The regular airdrop is the three legendaries at their own weights (0.65, 0.35, 0.05).
   assert.deepEqual(LEGENDARIES, [WEAPON.SNIPER, WEAPON.LMG, WEAPON.SHIELD]);
   assert.equal(pickLegendary(0), WEAPON.SNIPER);
   assert.equal(pickLegendary(0.5), WEAPON.SNIPER);
   assert.equal(pickLegendary(0.7), WEAPON.LMG);
-  assert.equal(pickLegendary(0.95), WEAPON.SHIELD);
+  assert.equal(pickLegendary(0.94), WEAPON.LMG);
+  assert.equal(pickLegendary(0.97), WEAPON.SHIELD);
   assert.equal(pickLegendary(1 - Number.EPSILON), WEAPON.SHIELD);
   // Every gun the buy menu sells can fall. The extras are the ones that are neither legendary nor the Azeitadora, which falls only in the regular crate through its own roll.
   assert.deepEqual(AIRDROP_WEAPONS, WEAPONS.filter((def) => def.price !== null).map((def) => def.id));

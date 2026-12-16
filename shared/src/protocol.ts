@@ -202,6 +202,8 @@ export interface MatchInfo {
   weaponJam: boolean;
   /** SHIELD_ENABLED: false when the operator took the tactical shield out of the buy menu and the airdrops (absent on older servers: on). */
   shield?: boolean;
+  /** The server's weather seed (`weatherAt`): every client and bot reads the same climate from it. Absent on older servers: 0, the fixed table. */
+  weatherSeed?: number;
   economy?: { buyWindowMs: number; balanceStepMs: number }; // present when the buy menu runs in this match: buyWindowMs is the time after a spawn to buy, balanceStepMs the window the spendable balance holds one quote factor for
 }
 

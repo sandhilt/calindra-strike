@@ -1,4 +1,7 @@
+import { AVATAR_HIP_Y } from './avatar-proportions.ts';
+import { CORPSE_LIFE_SECONDS, CORPSE_SINK_AFTER_SECONDS, corpsePose, fallDirection, type FallSpec } from './corpse-fall.ts';
 import type { AvatarCorpse } from './avatar.ts';
+import { smoothBlend } from './movement-pose.ts';
 import * as THREE from 'three';
 import { SPRAY_SIZE } from '@calindra-strike/shared';
 import { sparkPlan, type Surface } from '../surface.ts';
@@ -11,6 +14,57 @@ import { projectileRay } from './tracer-policy.ts';
 import { QUALITY, type Quality } from './quality.ts';
 import { WaterFx } from './water-fx.ts';
 import { drawSprayShape, isRainbowPaint, paintRainbowSpray } from './spray-look.ts';
+
+const CORPSE_RELEASE_POSE_SECONDS = 0.16;
+const CORPSE_SINK_SPEED_UNITS_PER_SECOND = 30;
+
+interface FallingCorpse extends AvatarCorpse {
+  readonly origin: THREE.Vector3;
+  readonly spec: FallSpec;
+  readonly holdAtSeconds: number | undefined;
+  readonly startingRig: readonly {
+    readonly joint: THREE.Object3D;
+    readonly position: THREE.Vector3;
+    readonly rotation: THREE.Quaternion;
+    readonly scale: THREE.Vector3;
+  }[];
+  elapsed: number;
+}
+
+function applyCorpsePose(c: FallingCorpse, t: number): void {
+  const p = corpsePose(c.spec, t);
+  const { obj, rig, origin, yaw } = c;
+  const direction = fallDirection(yaw, c.spec.side);
+  obj.rotation.set(p.pitch, yaw + p.yawOffset, p.roll, 'YXZ');
+  // Keep the hip over the slide path while the feet sweep up around it.
+  obj.position.set(0, AVATAR_HIP_Y, 0).applyQuaternion(obj.quaternion);
+  const sink = Math.max(0, t - CORPSE_SINK_AFTER_SECONDS) * CORPSE_SINK_SPEED_UNITS_PER_SECOND;
+  obj.position.set(
+    origin.x + direction.x * p.slide - obj.position.x,
+    origin.y - p.drop - sink,
+    origin.z + direction.z * p.slide - obj.position.z,
+  );
+  rig.upper.position.y = rig.legL.position.y = rig.legR.position.y = AVATAR_HIP_Y;
+  rig.legL.scale.y = rig.legR.scale.y = 1;
+  rig.mount.position.x = 0;
+  rig.mount.rotation.set(0, 0, 0);
+  rig.supportArm.position.set(c.supportShoulderX, 0, 0);
+  rig.upper.rotation.set(p.upperX, 0, 0);
+  rig.head.rotation.set(p.headX, 0, 0);
+  rig.legL.rotation.set(p.legLX, 0, 0);
+  rig.legR.rotation.set(p.legRX, 0, 0);
+  rig.rightArm.rotation.set(p.rightArmX, 0, p.rightArmZ, 'ZXY');
+  rig.supportArm.rotation.set(p.supportArmX, 0, p.supportArmZ, 'ZXY');
+
+  if (t < CORPSE_RELEASE_POSE_SECONDS) {
+    const weight = 1 - smoothBlend(t / CORPSE_RELEASE_POSE_SECONDS);
+    for (const start of c.startingRig) {
+      start.joint.position.lerp(start.position, weight);
+      start.joint.quaternion.slerp(start.rotation, weight);
+      start.joint.scale.lerp(start.scale, weight);
+    }
+  }
+}
 
 interface Tracer {
   mesh: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
@@ -81,7 +135,7 @@ export class Effects {
   private readonly cubes: (Particle & { r: THREE.Euler; w: THREE.Vector3; color: THREE.Color })[] = [];
   private readonly cubeMesh: THREE.InstancedMesh;
   private readonly flashes: { s: THREE.Sprite; t: number }[] = [];
-  private readonly corpses: (AvatarCorpse & { t: number; dir: number })[] = [];
+  private readonly corpses: FallingCorpse[] = [];
   private readonly tmpM = new THREE.Matrix4();
   private readonly tmpQ = new THREE.Quaternion();
   private readonly tmpS = new THREE.Vector3();
@@ -267,9 +321,14 @@ export class Effects {
     }
   }
 
-  corpse(corpse: AvatarCorpse): void {
-    this.scene.add(corpse.obj);
-    this.corpses.push({ ...corpse, t: 0, dir: Math.random() > 0.5 ? 1 : -1 });
+  corpse(corpse: AvatarCorpse, spec: FallSpec, holdAtSeconds?: number): void {
+    const startingRig = Object.values(corpse.rig).map((joint) => ({
+      joint, position: joint.position.clone(), rotation: joint.quaternion.clone(), scale: joint.scale.clone(),
+    }));
+    const c: FallingCorpse = { ...corpse, origin: corpse.obj.position.clone(), spec, holdAtSeconds, startingRig, elapsed: 0 };
+    applyCorpsePose(c, holdAtSeconds ?? 0);
+    this.scene.add(c.obj);
+    this.corpses.push(c);
   }
 
   update(dt: number, groundAt: GroundAt): void {
@@ -362,11 +421,10 @@ export class Effects {
 
     for (let i = this.corpses.length - 1; i >= 0; i--) {
       const c = this.corpses[i];
-      c.t += dt;
-      const fall = Math.min(1, c.t / 0.45);
-      c.obj.rotation.x = -fall * fall * (Math.PI / 2) * c.dir;
-      if (c.t > 2.6) c.obj.position.y -= dt * 30;
-      if (c.t > 3.6) {
+      if (c.holdAtSeconds !== undefined) continue;
+      c.elapsed += dt;
+      applyCorpsePose(c, c.elapsed);
+      if (c.elapsed >= CORPSE_LIFE_SECONDS) {
         this.scene.remove(c.obj);
         c.releaseWeapon();
         this.corpses.splice(i, 1);

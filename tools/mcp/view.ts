@@ -257,9 +257,9 @@ function timeOfDay(serverMs: number): { phase: string; next: string; blend: numb
  * The weather of a map that has it, now: its climate, what it is blending into and how far, and about how far the fog
  * lets you see. Only the look and the sound follow it, so null on maps without weather.
  */
-export function weatherState(map: MapDef, serverMs: number): object | null {
+export function weatherState(map: MapDef, serverMs: number, seed = 0): object | null {
   if (!map.weather) return null;
-  const cycle = weatherAt(serverMs, map.weather);
+  const cycle = weatherAt(serverMs, map.weather, undefined, seed);
   const { fog } = weatherMix(cycle);
   return {
     id: cycle.id,
@@ -324,7 +324,7 @@ export function renderView(
     elimination: v.elimination ?? null,
     map: getMap(v.match.map).name,
     timeOfDay: timeOfDay(v.time),
-    weather: weatherState(getMap(v.match.map), v.time),
+    weather: weatherState(getMap(v.match.map), v.time, v.match.weatherSeed ?? 0),
     endsInMs: v.match.phase === 'warmup' ? null : Math.max(0, v.match.endsAt - v.time),
     ...(v.match.phase === 'podium'
       ? {

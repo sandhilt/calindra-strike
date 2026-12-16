@@ -61,6 +61,21 @@ function label(b: Box): string {
   return `${b.mat} ${b.tint?.toString(16) ?? ''} x ${b.min.x}..${b.max.x} y ${b.min.y}..${b.max.y} z ${b.min.z}..${b.max.z}`;
 }
 
+/** A bookcase shelf is a board this thin; the plinths and the display tables are thicker (units). */
+const SHELF_THICKNESS_UNITS = 1.6;
+
+/** The boxes resting on a board: their base is its top and their footprints meet. */
+function standingOn(boxes: readonly Box[], shelf: Box): Box[] {
+  return boxes.filter((b) => b !== shelf && Math.abs(b.min.y - shelf.max.y) < SLACK_UNITS
+    && Math.min(b.max.x, shelf.max.x) - Math.max(b.min.x, shelf.min.x) > SLACK_UNITS
+    && Math.min(b.max.z, shelf.max.z) - Math.max(b.min.z, shelf.min.z) > SLACK_UNITS);
+}
+
+/** How far a box hangs off the board it stands on, on its worst side (units). */
+function overhang(b: Box, shelf: Box): number {
+  return Math.max(shelf.min.x - b.min.x, b.max.x - shelf.max.x, shelf.min.z - b.min.z, b.max.z - shelf.max.z);
+}
+
 describe('shop fittings stand against the walls', () => {
   for (const brand of SHOPS) {
     it(`${brand}: nothing reaches through a wall to its far face`, () => {
@@ -79,5 +94,19 @@ describe('shop fittings stand against the walls', () => {
     assert.equal(left.min.x, shell.left.inner, 'the left bookcase stands on the side wall');
     assert.equal(right.max.x, shell.right.inner, 'the right bookcase stands on the side wall');
     assert.equal(back.min.z, shell.back.inner, 'the back bookcase stands on the back wall');
+  });
+
+  /**
+   * The books stand on the shelves, not off the ends of them: a run laid along the wrong axis of a shelf leaves its
+   * books hanging in the air beyond the plank. The shelves are the Livraria's thin boards (`SHELF_THICKNESS_UNITS`).
+   */
+  it('no Travessura book overhangs the shelf it stands on', () => {
+    const boxes = dressing('travessura');
+    const shelves = boxes.filter((b) => !b.solid && b.mat === 'desk' && Math.abs(b.max.y - b.min.y - SHELF_THICKNESS_UNITS) < SLACK_UNITS);
+    assert.equal(shelves.length, 18, 'six shelves on each of the three bookcases');
+    const overhangs = shelves.flatMap((shelf) => standingOn(boxes, shelf)
+      .filter((book) => overhang(book, shelf) > SLACK_UNITS)
+      .map((book) => `over ${overhang(book, shelf)} of ${label(shelf)}: ${label(book)}`));
+    assert.deepEqual(overhangs, []);
   });
 });

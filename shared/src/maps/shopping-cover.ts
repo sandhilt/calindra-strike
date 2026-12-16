@@ -298,11 +298,17 @@ function foodCourt(b: MapBuilder): void {
 
 const BIN_SIDE = 28;
 const BIN_HEIGHT = 46;
-/** Escalator glass sides are 6 units thick; a bin set flush against one leaves no pocket a walker could wedge into. */
+/** Escalator glass sides are 6 units thick. */
 const ESCALATOR_GLASS = 6;
-const BIN_BESIDE_GLASS = ESCALATOR_GLASS + BIN_SIDE / 2;
+/**
+ * Air between a bin's body and an escalator side (units). The lid and flaps stand 1 unit proud of the body, so flush
+ * they shared planes with the drawn pane and apron and flickered; 2 units clears them and is still far too narrow to
+ * wedge into.
+ */
+export const BIN_GLASS_GAP_UNITS = 2;
+const BIN_BESIDE_GLASS = ESCALATOR_GLASS + BIN_GLASS_GAP_UNITS + BIN_SIDE / 2;
 
-const BIN_STEEL = 0xc2c8ce;
+export const BIN_STEEL = 0xc2c8ce;
 const BIN_LID_HEIGHT = 6;
 const BIN_FLAP_WIDTH = 16;
 const BIN_FLAP_HEIGHT = 11;
@@ -337,7 +343,7 @@ function escalatorBin(b: MapBuilder, x1: number, x2: number, footZ: number): voi
  * as wide as the slit, at its two ends, keeps anybody out of it.
  */
 function slitBin(b: MapBuilder, x1: number, x2: number, z: number, y0: number): void {
-  const [from, to] = x1 + x2 < 0 ? [-X, x1 - ESCALATOR_GLASS] : [x2 + ESCALATOR_GLASS, X];
+  const [from, to] = x1 + x2 < 0 ? [-X, x1 - ESCALATOR_GLASS - BIN_GLASS_GAP_UNITS] : [x2 + ESCALATOR_GLASS + BIN_GLASS_GAP_UNITS, X];
   trashBin(b, (from + to) / 2, z, y0, to - from);
 }
 

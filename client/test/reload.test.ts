@@ -279,7 +279,7 @@ test('no part of any reload that stays in view jumps from one frame to the next'
   const MAX_SNAP_PER_TICK = 0.6;
   // The empty magazine's fall is left out: it only moves while `magGone` is false, and the phase it leaves in resets it.
   const channels = ['tilt', 'dip', 'hand', 'boltHand', 'spareLift', 'sparePitch',
-    'supportBolt', 'cover', 'beltLaid', 'beltClear'] as const;
+    'supportBolt', 'supportFeed', 'cover', 'beltLaid', 'beltClear'] as const;
   const snapChannels = ['boltPull', 'boltLift', 'seatKick'] as const;
   for (const def of WEAPONS) {
     const timing = def.reloadTiming;

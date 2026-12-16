@@ -38,6 +38,8 @@ export interface ReloadPose {
   boltHand: number;
   /** Supporting hand moves from the magazine grip to the slide or charging handle, 0..1. */
   supportBolt: number;
+  /** Supporting hand moves from the magazine it carries to what the gun is fed through, 0..1: the belt gun's tray and cover. */
+  supportFeed: number;
   /** The shell below the loading port, 1 far below .. 0 at the port. */
   shellLift: number;
   /** How far the supporting hand is from the loading port along the shell's path, 0..1. */
@@ -77,6 +79,7 @@ export const RESTING_RELOAD_POSE: Readonly<ReloadPose> = {
   boltLift: 0,
   boltHand: 0,
   supportBolt: 0,
+  supportFeed: 0,
   shellLift: 1,
   shellHandLift: 0,
   shellVisible: false,
@@ -213,6 +216,9 @@ const BOX_FALL_SPAN = 0.3;
  * Machine gun. Out: the cover opens, the belt end lifts off the tray and is swung out clear of the receiver, and only then does
  * the box fall with it. In: the fresh box seats first (the clack at RELOAD_CUE_AT.in), the belt end swings back over the tray,
  * is set down, and the cover is slapped shut in the last stretch.
+ *
+ * `supportFeed` says where the glove is through all of it: on the tray and cover while they are worked, and on the box only
+ * while it is being carried, so nothing opens, lays itself down or shuts with no hand on it.
  */
 function beltPose({ phase, t }: ReloadCursor, m: BeltMechanism): ReloadPose {
   const pose = { ...RESTING_RELOAD_POSE };
@@ -229,18 +235,24 @@ function beltPose({ phase, t }: ReloadCursor, m: BeltMechanism): ReloadPose {
       pose.cover = ramp(t, m.coverOpens[0], m.coverOpens[1]);
       pose.beltLaid = 1 - ramp(t, m.beltLifts[0], m.beltLifts[1]);
       pose.beltClear = ramp(t, m.beltSwingsOut[0], m.beltSwingsOut[1]);
+      // The hand opens the cover and takes the belt off the tray; it leaves only once the fresh box is in view to be carried,
+      // so it never follows the empty one down.
+      pose.supportFeed = 1 - ramp(t, spareAppears, 1);
       break;
     }
     case 'in':
       pose.magGone = true;
       pose.spareVisible = true;
       pose.tilt = 1 - 0.2 * ramp(t, RELOAD_CUE_AT.in, 1);
-      pose.hand = 1 - ramp(t, 0.8, 1);
+      // The hand stays on the gun right through: it carries the box in, then lays the belt and slaps the cover shut.
+      pose.hand = 1;
       pose.spareLift = 0.25 * (1 - ramp(t, 0, RELOAD_CUE_AT.in));
       pose.seatKick = pulse(t, RELOAD_CUE_AT.in, 1);
       pose.beltClear = 1 - ramp(t, m.beltSwingsIn[0], m.beltSwingsIn[1]);
       pose.beltLaid = ramp(t, m.beltLays[0], m.beltLays[1]);
       pose.cover = 1 - ramp(t, m.coverShutsFrom, 1);
+      // Once the box has clacked home the hand goes back to the belt end, lays it on the tray and slaps the cover down.
+      pose.supportFeed = ramp(t, RELOAD_CUE_AT.in, m.beltLays[0]);
       break;
     case 'bolt': {
       pose.magGone = true;
@@ -250,6 +262,11 @@ function beltPose({ phase, t }: ReloadCursor, m: BeltMechanism): ReloadPose {
       const worked = actionAt(m.rack, t);
       pose.boltPull = worked.pull;
       pose.boltLift = worked.lift;
+      // The same hand slides off the shut cover onto the charging handle, draws it, and comes back to the handguard.
+      const [reach] = m.rack.work;
+      pose.supportFeed = 1 - ramp(t, 0, reach);
+      pose.supportBolt = ramp(t, 0, reach);
+      pose.hand = 1 - ramp(t, 0.7, 0.95);
       break;
     }
   }

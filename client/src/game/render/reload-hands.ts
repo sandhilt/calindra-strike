@@ -44,10 +44,11 @@ export function poseMagazines(pair: MagazinePair | null, pose: ReloadPose, dropR
 const TO_BOLT = new THREE.Vector3();
 
 /**
- * Where the supporting hand's glove goes for one moment of a reload, in the gun's own units: on the magazine it is carrying
- * while that magazine moves, then on the slide or charging handle as `supportBolt` takes it there, and back on `supportGrip`
- * as `hand` falls to zero. A gun with no magazine of its own (the shotguns, the machine gun, the launcher, the revolver)
- * reaches for `handTarget` instead, the loading port or the open cylinder.
+ * Where the supporting hand's glove goes for one moment of a reload, in the gun's own units: on the magazine or box it is
+ * carrying while that moves, on what the gun is fed through as `supportFeed` takes it there (the machine gun's tray and
+ * cover), on the slide or charging handle as `supportBolt` does, and back on `supportGrip` as `hand` falls to zero. A gun
+ * with no magazine of its own (the shotguns, the launcher, the revolver) reaches for `handTarget` throughout, the loading
+ * port or the open cylinder.
  *
  * Pure, so `client/test/reload-hands.test.ts` can hold every gun to it without WebGL.
  */
@@ -60,6 +61,7 @@ export function supportHandAt(
 ): THREE.Vector3 {
   if (magazine && rig.magazineGrip) {
     out.copy(rig.magazineGrip).applyQuaternion(magazine.quaternion).add(magazine.position);
+    out.lerp(rig.handTarget, pose.supportFeed);
     if (rig.supportBoltGrip && rig.bolt) {
       out.lerp(TO_BOLT.copy(rig.supportBoltGrip).add(rig.bolt.position), pose.supportBolt);
     }

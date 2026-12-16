@@ -147,16 +147,17 @@ test('an unregistered weapon cannot build an icon using another weapon model', (
   assert.throws(() => buildWeapon(-1 as WeaponId), /Missing render spec/);
 });
 
-// P1b samples every half tick, including single-shell and full shotgun reloads.
+// Samples every half tick, including single-shell and full shotgun reloads. The hash covers the whole `ReloadPose`, so adding
+// a field to it moves every row; only the machine gun's own values changed when `supportFeed` was added.
 const ANIMATION_BASELINE: Readonly<Record<string, string>> = {
   hammer: 'd026c23ff3f25a61001df3b89654709875e356ed9f9fd02238285f333ba1b164',
-  pistol: '5a0801c63c162a97c465c745b685cdce25296fed4cfea14498710aaaa9725023',
-  rifle: 'c08a52d4e73e43b65780856ba93008ca89b93f32eff1e1a0f95e06fabfb4b242',
-  smg: 'a479eead81786d1e7a11b018696c09aa5d5626bac02a8d64e651d426a3ef9c47',
-  shotgun: 'd0b1352b70faf689d8c4b5a95a28afde793fd7a1889743fe41e9900e82032140',
-  sniper: 'cb3a62aea0bbef22ee1731f363f383e43158b51c47616b5350d42e4d2410b454',
-  lmg: '3394809139989b4e6a8999d754a6e4485fdfa2581b4b92616940b3c0b28c15da',
-  mgl: '885cf8932722e243e3f3b0c27d164c6fe416da5ec8ebc3addc1cb0733052624e',
+  pistol: '96131916f6aa3842a7bcf1bc20f0c6cbaa5ebc3e0f38543c6fbad561c68bc869',
+  rifle: 'b2a8f0475cd07eea3684a190975405861cb852754c2ba4e6c557816982cf9bd8',
+  smg: 'eab3e8600f44f377f1d2253d1b809524da3a2d2c1e5291423713b6bd627f4f9c',
+  shotgun: '63dad9dccf46162f785f75a2c9b7ea52ed3dcf52633c04a1a3401d0aa3d9c4ae',
+  sniper: '49c5cbfbd9c1e2e78402c0236a8072cdff38042c4a70177b74b2e3e851f7cb2c',
+  lmg: 'a1bc28e97b54f0b2e979bc0eccc33ac9c5d0fe6a0cb127a66756d8facf5347c9',
+  mgl: '74ae74059b334694259c21d22a14b82d0a0831c334828212c98ddb5d768cb580',
 };
 
 function sampleAnimation(def: WeaponDef): string {

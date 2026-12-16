@@ -40,3 +40,12 @@ test('a winded player gulps air in quickly and breathes out longer, and each bre
   assert.ok(inhale && exhale);
   assert.ok(inhale.seconds < exhale.seconds);
 });
+
+test('a breath ending exactly on a step does not start the next one a frame early', () => {
+  const p = new Panting();
+  const step = (0.9 * 0.4) / 16;
+  const starts: number[] = [];
+  for (let i = 0; i < 60; i++) if (p.step(step, true, true)) starts.push(i);
+  const gaps = starts.slice(1).map((s, i) => s - starts[i]);
+  assert.ok(gaps.every((g) => g >= 15), `no breath starts a step after the last: ${gaps.join(',')}`);
+});

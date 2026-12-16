@@ -11,6 +11,8 @@ export type Breath = 'in' | 'out';
 /** Deep, quick breaths while the sprint meter is spent, slowing down for a few seconds once it recovers. */
 export class Panting {
   private phase = 0;
+  /** A breath has started since the last reset. Kept apart from `phase`, which lands on exactly 0 at a slot boundary. */
+  private started = false;
   private sinceWinded = Infinity;
   private next: Breath = 'in';
 
@@ -28,7 +30,8 @@ export class Panting {
     const loud = winded ? 1 : 1 - this.sinceWinded / RECOVERY_S;
     const cycle = winded ? WINDED_BREATH_S : RECOVERY_BREATH_S;
     const slot = (breath: Breath) => cycle * (breath === 'in' ? IN_SHARE : 1 - IN_SHARE);
-    const fresh = this.phase === 0;
+    const fresh = !this.started;
+    this.started = true;
     this.phase += dt;
     // The breath that just ended is the other one: the next breath starts once that one's slot has run.
     if (!fresh && this.phase < slot(this.next === 'in' ? 'out' : 'in')) return null;
@@ -40,6 +43,7 @@ export class Panting {
 
   private reset(since = Infinity): void {
     this.phase = 0;
+    this.started = false;
     this.sinceWinded = since;
     this.next = 'in';
   }

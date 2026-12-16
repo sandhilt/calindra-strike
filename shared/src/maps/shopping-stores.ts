@@ -7,6 +7,13 @@ import { placeStoreScreen } from './store-screens.ts';
 export const STORE_HALF_WIDTH = 344;
 export const STORE_DEPTH = 272;
 const CEILING = 176;
+/**
+ * The shell's walls are 2 units thick. A fitting that stands against one ends on the wall's inner face: the back wall
+ * fills z 0 to 2 and each side wall |x| 341.5 to 343.5, so anything past these faces is inside the wall, not against it.
+ */
+const WALL_THICKNESS = 2;
+const BACK_WALL_FACE_Z = WALL_THICKNESS;
+const SIDE_WALL_FACE_X = STORE_HALF_WIDTH - 2.5;
 /** A grille on the 30 unit shell duct, short enough to leave a strip of duct above and below it (units). */
 const DUCT_VENT_HEIGHT = 22;
 type Hex = number;
@@ -27,8 +34,8 @@ const LAMP_BAR_Z = 150;
 
 function shell(r: Room, d: Dress): void {
   r.box(0, STORE_DEPTH / 2 - 1, 2 * STORE_HALF_WIDTH - 4, STORE_DEPTH - 6, 0.5, 0, d.floor, d.floorTint);
-  r.box(0, 1, 2 * STORE_HALF_WIDTH - 4, 2, CEILING - 6, 0, 'white', d.wall);
-  for (const side of [-1, 1]) r.box(side * (STORE_HALF_WIDTH - 1.5), STORE_DEPTH / 2, 2, STORE_DEPTH - 6, CEILING - 6, 0, 'white', d.wall);
+  r.box(0, WALL_THICKNESS / 2, 2 * STORE_HALF_WIDTH - 4, WALL_THICKNESS, CEILING - 6, 0, 'white', d.wall);
+  for (const side of [-1, 1]) r.box(side * (SIDE_WALL_FACE_X + WALL_THICKNESS / 2), STORE_DEPTH / 2, WALL_THICKNESS, STORE_DEPTH - 6, CEILING - 6, 0, 'white', d.wall);
   r.box(0, 1.4, 2 * STORE_HALF_WIDTH - 4, 2.4, 6, 0, 'white', d.trim);
   r.box(0, 1.4, 2 * STORE_HALF_WIDTH - 4, 2.4, 3, 112, 'white', d.trim);
   r.duct(0, 15, 2 * STORE_HALF_WIDTH - 8, 30, 30, CEILING - 36);
@@ -522,30 +529,61 @@ function americas(r: Room): void {
 
 const BOOKS = [0x8b2e2e, 0x2e5d8b, 0x2f6b3a, 0xc9a227, 0x5a3b7a, 0xd8cdb0, 0x1f3d2b, 0xb5503a];
 
-function bookRun(r: Room, x: number, z: number, y: number, width: number, depth: number, rnd: () => number): void {
-  let cursor = x - width / 2;
-  while (cursor < x + width / 2 - 6) {
-    const w = Math.min(6 + rnd() * 10, x + width / 2 - cursor);
-    r.box(cursor + w / 2, z, w - 0.6, depth - 3, 12 + rnd() * 8, y, 'white', BOOKS[Math.floor(rnd() * BOOKS.length)]);
+/** The narrowest book, the air between two of them, and how far a book keeps its edges inside the board's depth (units). */
+const BOOK_MIN_WIDTH = 6;
+const BOOK_GAP = 0.6;
+const BOOK_INSET = 3;
+
+/**
+ * A row of books standing side by side on a shelf: `length` along `axis`, `depth` across it. A back wall shelf runs
+ * along x, a side wall one along z. Every book stays within both spans, so a run laid on a plank never overhangs it.
+ */
+function bookRun(r: Room, x: number, z: number, y: number, length: number, depth: number, rnd: () => number, axis: 'x' | 'z' = 'x'): void {
+  const centre = axis === 'x' ? x : z;
+  const end = centre + length / 2;
+  let cursor = centre - length / 2;
+  while (cursor < end - BOOK_MIN_WIDTH) {
+    const w = Math.min(BOOK_MIN_WIDTH + rnd() * 10, end - cursor);
+    const height = 12 + rnd() * 8;
+    const tint = BOOKS[Math.floor(rnd() * BOOKS.length)];
+    const mid = cursor + w / 2;
+    if (axis === 'x') r.box(mid, z, w - BOOK_GAP, depth - BOOK_INSET, height, y, 'white', tint);
+    else r.box(x, mid, depth - BOOK_INSET, w - BOOK_GAP, height, y, 'white', tint);
     cursor += w;
   }
 }
+
+/**
+ * Each bookcase fills the space in front of its wall, with its back on the wall's inner face. The back one stops at
+ * z 16, clear of the till cubby and its crew, so it is 14 deep; the side ones keep the usual 16.
+ */
+const BACK_BOOKCASE_DEPTH = 14;
+const SIDE_BOOKCASE_DEPTH = 16;
+const BACK_BOOKCASE_Z = BACK_WALL_FACE_Z + BACK_BOOKCASE_DEPTH / 2;
+const SIDE_BOOKCASE_X = SIDE_WALL_FACE_X - SIDE_BOOKCASE_DEPTH / 2;
+/** A side bookcase runs from z 40 to 260 along its wall, in three sections of books with a gap between them (units). */
+const SIDE_BOOKCASE_Z = 150;
+const SIDE_BOOKCASE_LENGTH = 220;
+const SIDE_BOOK_RUN_LENGTH = 68;
+const SIDE_BOOK_RUN_OFFSETS = [-74, 0, 74] as const;
 
 function travessura(r: Room): void {
   shell(r, { floor: 'desk', floorTint: 0xa07a52, wall: 0x2e5a3f, trim: 0xefe6cf });
   counter(r, 0x4a2d18, 0xefe6cf);
   const rnd = seeded(61);
   const levels = [14, 36, 58, 80, 102, 124];
-  r.solid(0, 8, 310, 16, 6, 0, 'desk', 0x4a2d18);
+  r.solid(0, BACK_BOOKCASE_Z, 310, BACK_BOOKCASE_DEPTH, 6, 0, 'desk', 0x4a2d18);
   for (const y of levels) {
-    r.box(0, 8, 310, 16, 1.6, y, 'desk', 0x4a2d18);
-    bookRun(r, 0, 8, y + 1.6, 306, 16, rnd);
+    r.box(0, BACK_BOOKCASE_Z, 310, BACK_BOOKCASE_DEPTH, 1.6, y, 'desk', 0x4a2d18);
+    bookRun(r, 0, BACK_BOOKCASE_Z, y + 1.6, 306, BACK_BOOKCASE_DEPTH, rnd);
   }
   for (const side of [-1, 1]) {
-    r.solid(side * 328, 150, 16, 220, 6, 0, 'desk', 0x4a2d18);
+    r.solid(side * SIDE_BOOKCASE_X, SIDE_BOOKCASE_Z, SIDE_BOOKCASE_DEPTH, SIDE_BOOKCASE_LENGTH, 6, 0, 'desk', 0x4a2d18);
     for (const y of levels) {
-      r.box(side * 328, 150, 16, 220, 1.6, y, 'desk', 0x4a2d18);
-      for (const z of [60, 140, 220]) bookRun(r, side * 328, z, y + 1.6, 16, 76, rnd);
+      r.box(side * SIDE_BOOKCASE_X, SIDE_BOOKCASE_Z, SIDE_BOOKCASE_DEPTH, SIDE_BOOKCASE_LENGTH, 1.6, y, 'desk', 0x4a2d18);
+      for (const d of SIDE_BOOK_RUN_OFFSETS) {
+        bookRun(r, side * SIDE_BOOKCASE_X, SIDE_BOOKCASE_Z + d, y + 1.6, SIDE_BOOK_RUN_LENGTH, SIDE_BOOKCASE_DEPTH, rnd, 'z');
+      }
     }
     r.solid(side * 240, 70, 90, 46, 24, 0, 'desk', 0x4a2d18);
     if (side < 0) for (let i = 0; i < 6; i++) r.box(-276 + i * 14, 70, 11, 30, 5 + (i % 3) * 3, 24, 'white', BOOKS[(i + 2) % BOOKS.length]);
@@ -557,7 +595,7 @@ function travessura(r: Room): void {
   r.solid(-228, 238, 24, 24, 20, 0, 'wood', 0x4a2d18);
   r.box(-228, 238, 6, 6, 40, 20, 'wood', 0x4a2d18);
   r.box(-228, 238, 22, 22, 14, 60, 'white', 0xfff0c0);
-  r.box(-60, 8, 120, 1, 14, 150, 'white', 0xefe6cf);
+  r.box(-60, BACK_BOOKCASE_Z, 120, 1, 14, 150, 'white', 0xefe6cf);
   r.box(240, 91, 66, 2, 13, 24, 'white', 0x2e5a3f);
   for (const [i, x] of [212, 240, 268].entries()) {
     r.box(x, 71, 20, 17, 4, 24, 'white', BOOKS[i + 3]);

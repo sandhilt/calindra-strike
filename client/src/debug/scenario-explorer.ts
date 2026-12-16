@@ -1,6 +1,6 @@
 import { stationMusicBuffer } from '../game/music/audio-buffer.ts';
 import * as THREE from 'three';
-import { CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, STANCES, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
+import { BTN, CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, STANCES, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
 import { SILENT_WEATHER, weatherBedLevels } from '../game/weather-bed.ts';
 import { actionBindingLabel, mouseBinding } from '../game/bindings.ts';
@@ -12,7 +12,10 @@ import { ShotFx } from '../game/render/shot-fx.ts';
 import { SUPPRESSED_FLASH_SCALE } from '../game/render/fx-tuning.ts';
 import { Avatar, type AvatarPose } from '../game/render/avatar.ts';
 import { CarrapetaView } from '../game/render/carrapeta.ts';
-import { ADS_BLEND_SECONDS } from '../game/render/ads-view.ts';
+import { ADS_BLEND_SECONDS, type AimState } from '../game/render/ads-view.ts';
+import { adsView, flyAim, flyShieldUp } from './scenario-ads.ts';
+import { easeFov } from '../game/render/zoom.ts';
+import { scopeElement } from '../ui/scope.ts';
 import { stepBlend } from '../game/render/movement-pose.ts';
 import { RAINBOW_PAINT } from '../game/render/spray-look.ts';
 import { sinceRap } from '../game/render/jam-anim.ts';
@@ -152,6 +155,16 @@ export function createScenarioExplorer(
   let pendingWeapon = 0;
   let gunWeapon: WeaponId | undefined;
   let aimT = 0;
+  /** The **campo de visão** row: the hip view. Aiming narrows the camera from it and never widens it. */
+  let baseFov = DEFAULT_FOV;
+  /** Mouse scale of the aim in hand, as the match slows the look behind a scope. */
+  let aimSens = 1;
+  /** The gun stands behind the scope overlay, so it is not drawn; `applyAim` decides it each frame. */
+  let gunBehindScope = false;
+  /** Flying runs no simulation, so the aim button is read from the keys held instead of from a player's state. */
+  let flyAiming = false;
+  /** The full-screen scope, the one the match HUD hangs over the view. */
+  const scopeHost = scopeElement();
   /** Built on the first shot, so flying never pays for the pooled tracers and decals. */
   let effects: Effects | undefined;
   const reload = new ReloadPlayback();
@@ -408,7 +421,7 @@ export function createScenarioExplorer(
   /** Turns the camera to the sun (the moon, for a lunar eclipse) when a held eclipse is chosen, so the eclipse fills the view. A camera move only. */
   function aimAtSky() {
     if (sky === 'auto') return;
-    pose = { ...pose, ...skyViewAngles((sky === 'lunar' ? looks.night : looks.day).sunDir, camera.fov) };
+    pose = { ...pose, ...skyViewAngles((sky === 'lunar' ? looks.night : looks.day).sunDir, baseFov) };
   }
 
   /** Puts the camera in front of the objective, looking at it, so choosing a mode shows it at once. */
@@ -597,6 +610,26 @@ export function createScenarioExplorer(
     audio().spray({ x: hit.x, y: hit.y, z: hit.z }, false);
   }
 
+  /**
+   * The aim button over the camera: the field of view, the scope overlay and the mouse scale the match holds for the gun in hand.
+   * Walking, the state is the simulation's own (so a scoped gun cycles its levels and the shield toggles); flying, the button
+   * alone decides. With no gun on show there is nothing to aim, so the explorer keeps its own view.
+   */
+  function applyAim(dt: number) {
+    const shown = gunShown();
+    const def = weaponDef(mode === 'walk' ? player.weapon : weapon);
+    flyAiming = shown && mode === 'fly' && (walkButtons(pressed, settings.bindings) & BTN.ATTACK2) !== 0;
+    const aim: AimState = mode === 'walk' ? { zoom: player.zoom, aiming: player.aiming, blend: aimT } : flyAim(def, flyAiming, aimT);
+    const view = shown ? adsView(def, aim, baseFov) : { fov: baseFov, overlay: 'none' as const, sensitivity: 1, hidden: false };
+    aimSens = view.sensitivity;
+    gunBehindScope = view.hidden;
+    scopeHost.classList.toggle('on', view.overlay !== 'none');
+    const fov = easeFov(camera.fov, view.fov, dt);
+    if (fov === camera.fov) return;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+
   /** Drives the held weapon's pose from the walker, so the sway, sprint, ADS and reload match the match. */
   function animateGun(gun: ViewModel, p: PlayerState, dt: number) {
     const def = weaponDef(p.weapon);
@@ -620,13 +653,14 @@ export function createScenarioExplorer(
       aim: aimT,
       shieldUp: p.shieldUp,
       lean: p.lean,
-      hidden: false,
+      hidden: gunBehindScope,
     });
   }
 
-  /** The gun at rest while flying, so a pose from walking does not stay on screen. */
+  /** The gun at rest while flying: it only answers the aim button, so a pose from walking does not stay on screen. */
   function animateIdle(gun: ViewModel, dt: number) {
-    aimT = stepBlend(aimT, false, dt, ADS_BLEND_SECONDS);
+    const def = weaponDef(weapon);
+    aimT = stepBlend(aimT, flyAim(def, flyAiming, aimT).aiming, dt, ADS_BLEND_SECONDS);
     gun.update({
       speed: 0,
       stance: STANCE.STAND,
@@ -641,8 +675,9 @@ export function createScenarioExplorer(
       reloadShells: 0,
       deployFrac: -1,
       aim: aimT,
+      shieldUp: flyShieldUp(def, flyAiming),
       lean: 0,
-      hidden: false,
+      hidden: gunBehindScope,
     });
   }
 
@@ -809,7 +844,12 @@ export function createScenarioExplorer(
     onLock(locked());
   }, options);
   document.addEventListener('mousemove', (event) => {
-    if (locked()) pose = lookBy(pose, event.movementX, event.movementY, settings.sensitivity * MOUSE_YAW_DEGREES * DEG);
+    // A raised scope turns as slowly as it does in a match: the aim's own mouse scale.
+    if (locked()) pose = lookBy(pose, event.movementX, event.movementY, settings.sensitivity * aimSens * MOUSE_YAW_DEGREES * DEG);
+  }, options);
+  // The aim button is the right one: its menu would cover the view and break the hold.
+  window.addEventListener('contextmenu', (event) => {
+    if (locked()) event.preventDefault();
   }, options);
   window.addEventListener('keydown', (event) => {
     if (!locked() || event.metaKey) return;
@@ -834,6 +874,7 @@ export function createScenarioExplorer(
     positive === negative ? 0 : positive ? 1 : -1;
   const either = (left: string, right: string) => pressed.has(left) || pressed.has(right);
   const sprayKey = actionBindingLabel(settings.bindings, 'spray');
+  const aimKey = actionBindingLabel(settings.bindings, 'aim');
   const gunToggle = checkRow('mostrar arma', 'arma em primeira pessoa', () => showGun, (v) => {
     showGun = v;
     resetStats();
@@ -876,9 +917,8 @@ export function createScenarioExplorer(
       aimAtSky();
     }, nothing, 'eclipse solar escurece o dia no meio do sol; eclipse lunar põe a lua de sangue na noite'),
     checkRow('sons do cenário', 'ambientes, fontes e a música das caixas', () => soundsOn, setSounds, nothing),
-    rangeRow('campo de visão', { min: 40, max: 110, step: 1 }, () => camera.fov, (v) => {
-      camera.fov = v;
-      camera.updateProjectionMatrix();
+    rangeRow('campo de visão', { min: 40, max: 110, step: 1 }, () => baseFov, (v) => {
+      baseFov = v;
     }, (v) => `${v}°`, nothing),
     buttonRow(h('button', { class: 'btn', type: 'button', text: 'voltar ao início', onclick: resetPose })),
     gunToggle,
@@ -902,7 +942,7 @@ export function createScenarioExplorer(
       rainbowMode = v;
     }, nothing, 'cor do spray colocado com a tecla de spray'),
     buttonRow(h('button', { class: 'btn', type: 'button', text: 'limpar sprays', onclick: () => effects?.clearSprays() })),
-    h('small', { class: 'hint', text: `Clique no cenário para entrar. Voar: WASD move, Espaço sobe, Ctrl desce e Shift acelera. Andar: WASD anda, Espaço pula, Ctrl agacha, Shift corre, clique esquerdo atira (numa arma travada, bate nela) e R recarrega. ${sprayKey} pinta a parede à frente, nos dois modos. Esc volta ao painel.` }),
+    h('small', { class: 'hint', text: `Clique no cenário para entrar. Voar: WASD move, Espaço sobe, Ctrl desce e Shift acelera. Andar: WASD anda, Espaço pula, Ctrl agacha, Shift corre, clique esquerdo atira (numa arma travada, bate nela) e R recarrega. ${aimKey} mira nos dois modos: fecha o campo de visão da arma, abre a luneta das armas que têm uma e levanta o escudo. ${sprayKey} pinta a parede à frente, nos dois modos. Esc volta ao painel.` }),
   );
 
   orientSun();
@@ -912,7 +952,7 @@ export function createScenarioExplorer(
   resize();
   return {
     controls,
-    overlays: [jamLine, auraEdge, laptopOverlay],
+    overlays: [jamLine, auraEdge, laptopOverlay, scopeHost],
     resize,
     update(now: number, dt: number) {
       shotFx.update(now);
@@ -934,6 +974,7 @@ export function createScenarioExplorer(
       const eye: FlyPose = (spectating && spectatorPose(spectate, followed, collision, map.bounds, pose)) || pose;
       camera.position.set(eye.x, eye.y, eye.z);
       camera.rotation.set(eye.pitch, eye.yaw, 0, 'YXZ');
+      applyAim(dt);
       followShadow(world.sun, eye.x, eye.z, sunDir);
       world.sky.position.copy(camera.position);
       applyLight(now);
@@ -983,6 +1024,7 @@ export function createScenarioExplorer(
       listeners.abort();
       jamLine.remove();
       auraEdge.remove();
+      scopeHost.remove();
       activeScene?.dispose();
       activeScene = undefined;
       laptopOverlay.remove();

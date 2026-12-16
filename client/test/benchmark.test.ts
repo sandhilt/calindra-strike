@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CollisionWorld, getMaps, MAX_SPEED, STEP_SIZE, strandBulbs, strandPoint, WALK_SPEED_MULT } from '@calindra-strike/shared';
 import { medianTiming } from '../src/benchmark/gpu-timer.ts';
-import { buildTour, groundAt, sampleTour, TOURS, TOUR_EYE_HEIGHT } from '../src/benchmark/tours.ts';
+import { buildTour, groundAt, sampleTour, tourPace, tourPoints, TOURS, TOUR_EYE_HEIGHT } from '../src/benchmark/tours.ts';
 import { parseBenchmarkParams } from '../src/benchmark/options.ts';
 import { recommend, summarize } from '../src/benchmark/score.ts';
 
@@ -39,7 +39,7 @@ test('benchmark parameters select known IDs and preserve explicit order', () => 
 test('benchmark defaults invalid inputs and accepts only HTTP(S) loopback reporting', () => {
   for (const report of ['https://localhost.example/report', 'ftp://localhost/report', 'http://localhost@remote.test/', '/report']) {
     assert.deepEqual(parseBenchmarkParams(`?tiers=invalid&maps=1&rounds=-1&ms=NaN&report=${encodeURIComponent(report)}`, mapIds), {
-      enabled: false, options: { tiers: ['high', 'low', 'performance'], maps: mapIds, rounds: 1, ms: 3000 }, report: null,
+      enabled: false, options: { tiers: ['high', 'low', 'performance'], maps: mapIds, rounds: 1, ms: 8000 }, report: null,
     });
   }
   assert.equal(parseBenchmarkParams('?benchmark&report=http://localhost:8000/', mapIds).report, 'http://localhost:8000/');
@@ -128,4 +128,26 @@ test('shopping tour climbs to the food court and descends to the atrium', () => 
     assert.ok(Math.abs(eye(0.5) - (TOUR_EYE_HEIGHT + foodCourtY / 2)) <= STEP_SIZE);
     assert.equal(eye(1.05), TOUR_EYE_HEIGHT + (leg.to.y ?? 0));
   }
+});
+
+test('a measured run walks the whole tour of every map, not just its first leg', () => {
+  for (const map of getMaps()) {
+    const tour = buildTour(tourPoints(map));
+    const runMs = 8000;
+    const pace = tourPace(tour, runMs);
+    const world = new CollisionWorld(map);
+    const visited = new Set<number>();
+    for (let t = 0; t < runMs; t += 50) {
+      const at = sampleTour(tour, world, t * pace);
+      const near = tour.legs.findIndex((leg) => Math.hypot(at.x - leg.to.x, at.z - leg.to.z) < 40);
+      if (near >= 0) visited.add(near);
+    }
+    assert.ok(visited.size >= tour.legs.length - 1, `${map.id}: reached ${visited.size} of ${tour.legs.length} corners`);
+  }
+});
+
+test('the tour keeps walking pace when the loop already fits in the run', () => {
+  const tour = buildTour(tourPoints(getMaps()[0]));
+  assert.equal(tourPace(tour, 1e9), 1);
+  assert.ok(tourPace(tour, 1000) > 1);
 });

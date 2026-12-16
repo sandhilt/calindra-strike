@@ -93,6 +93,15 @@ function pointAt(tour: Tour, distance: number) {
   };
 }
 
+/**
+ * How much faster than walking the tour runs so a measured run of `runMs` covers the whole loop: 1 when the loop fits
+ * at walking pace, more when it does not. Position and turns both follow the scaled clock, so every tier walks the same path.
+ */
+export function tourPace(tour: Tour, runMs: number): number {
+  if (!tour.length || runMs <= 0) return 1;
+  return Math.max(1, (tour.length / tour.speed) * 1000 / runMs);
+}
+
 export function groundAt(world: CollisionWorld, point: TourPoint): number {
   return world.groundBelow(point.x, (point.y ?? 0) + STEP_SIZE, point.z, GROUND_PROBE_RADIUS);
 }

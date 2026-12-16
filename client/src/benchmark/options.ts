@@ -29,7 +29,8 @@ export interface BenchmarkOptions {
 }
 
 const DEFAULT_ROUNDS = 1;
-const DEFAULT_MEASURE_MS = 3000;
+/** Measurement per run (ms, tuning value): long enough that the tour, sped up to one loop per run, still reads as walking. */
+const DEFAULT_MEASURE_MS = 8000;
 
 function select<T extends string>(value: string | null, allowed: readonly T[], fallback = allowed): readonly T[] {
   if (value === null) return fallback;

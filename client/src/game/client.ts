@@ -182,7 +182,7 @@ import { isLavaKill } from './lava-kill.ts';
 import { LEAN_ROLL_RAD, SPRINT_FOV_KICK_DEG, movementEye, stepBlend } from './render/movement-pose.ts';
 import { easeFov } from './render/zoom.ts';
 import { RAINBOW_PAINT } from './render/spray-look.ts';
-import { ADS_BLEND_SECONDS, type AimState, aimFovFor, aimSensitivityScale, crosshairFor, gunHidden, scopeOverlay, type ScopeOverlay } from './render/ads-view.ts';
+import { ADS_BLEND_SECONDS, type AimState, aimFovFor, aimSensitivityScale, crosshairFor, csToVertical, gunHidden, scopeOverlay, type ScopeOverlay } from './render/ads-view.ts';
 import { saveScreenshot } from '../screenshot.ts';
 import { unloadGuard } from './unload-guard.ts';
 import { type WorldView, applyShadowQuality, buildWorld, followShadow } from './render/world.ts';
@@ -2726,7 +2726,6 @@ export class ClientGame {
     this.punch = Math.max(0, this.punch - dt * 8);
 
     // field of view: CS-style horizontal FOV defined at 4:3, Hor+ for wider screens
-    const csToVertical = (h: number) => (2 * Math.atan(Math.tan((h * DEG) / 2) * 0.75)) / DEG;
     const baseV = csToVertical(this.settings.fov);
     let vfov = baseV;
     const zoomed = this.alive && s.zoom > 0 && def.zoomFov.length > 0;

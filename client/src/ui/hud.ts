@@ -641,6 +641,11 @@ export class Hud {
     this.modeBannerTimer = setTimeout(() => this.clearModeBrief(), MODE_BRIEF_MS);
   }
 
+  /** A mode brief waits behind the lunch banner and has not been shown yet. */
+  modeBriefQueued(): boolean {
+    return this.waitingBrief !== undefined;
+  }
+
   clearModeBrief(): void {
     this.waitingBrief = undefined;
     this.shownBrief = undefined;

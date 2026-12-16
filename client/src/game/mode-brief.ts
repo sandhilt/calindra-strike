@@ -8,8 +8,16 @@ export interface ModeBrief {
   text: string;
 }
 
-/** How long the brief stays on screen (ms, tuning value): long enough to read three short sentences. */
-export const MODE_BRIEF_MS = 7000;
+/** How long the brief stays on screen at most (ms, tuning value): about the glider drop, so a player reads it on the way down. */
+export const MODE_BRIEF_MS = 5000;
+
+/**
+ * Whether the brief may stay on screen: a spectator keeps it for its whole time, a player only while still in the drop,
+ * so it is gone the moment they land and the fight can start.
+ */
+export function keepsModeBrief(viewer: { readonly spectator: boolean; readonly dropping: boolean }): boolean {
+  return viewer.spectator || viewer.dropping;
+}
 
 /**
  * The explanation of every mode, shown as a banner like the Carrapeta Dourada's when its match starts. A `Record` over

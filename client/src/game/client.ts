@@ -132,7 +132,7 @@ import { ColleaguesView } from './render/colleagues.ts';
 import { signCanvas } from './render/store-signs.ts';
 import { followersOf, followersText, lunchAnnouncement, LUNCH_RUSH_PITCH, LUNCH_RUSH_TAG, lunchMessage, lunchRole, lunchStatus, lunchView, type LunchView } from './lunch.ts';
 import { LunchTargetView, type LunchTarget } from './render/lunch-target.ts';
-import { MODE_BRIEFS, briefKey } from './mode-brief.ts';
+import { MODE_BRIEFS, briefKey, keepsModeBrief } from './mode-brief.ts';
 import { CARRAPETA_GOLD, CARRAPETA_SYMBOL, carrapetaFeed, carrapetaRole, carrapetaStatus, compareScoreRows, weaponAmmo } from './carrapeta.ts';
 import { CarrapetaView } from './render/carrapeta.ts';
 import { friendlyFireMarker } from './friendly-fire.ts';
@@ -1179,6 +1179,7 @@ export class ClientGame {
       this.input.clearProne();
     }
 
+    this.dropBriefOnLanding();
     if (this.alive !== wasAlive || this.serverState.primary !== previousPrimary || this.serverState.gold !== previousGold) this.refreshBuy();
     if (!wasWatchingRound && this.deadWatchingRound()) this.enterRoundWatch();
 
@@ -1642,10 +1643,24 @@ export class ClientGame {
   private briefMode(): void {
     const key = briefKey(this.match);
     if (key === this.briefed) return;
-    if (key && !this.spectator && !this.alive) return;
+    if (key && !keepsModeBrief(this.briefViewer())) return;
     this.briefed = key;
     if (key) this.hud.announceModeBrief(MODE_BRIEFS[this.match.mode]);
     else this.hud.clearModeBrief();
+  }
+
+  private briefViewer(): { spectator: boolean; dropping: boolean } {
+    return { spectator: this.spectator !== null, dropping: this.alive && this.serverState.dropping };
+  }
+
+  /**
+   * Takes the brief away as the player lands, so it never covers the fight. A brief still queued behind the lunch banner
+   * was never seen, so the match counts as unexplained again and the brief comes back on the next drop.
+   */
+  private dropBriefOnLanding(): void {
+    if (!this.briefed || keepsModeBrief(this.briefViewer())) return;
+    if (this.hud.modeBriefQueued()) this.briefed = null;
+    this.hud.clearModeBrief();
   }
 
   private deliveryTarget() {

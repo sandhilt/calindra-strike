@@ -5,6 +5,7 @@ import { type Settings, saveSettings } from '../settings.ts';
 import { issuesLink } from './issues-link.ts';
 import { controlsList } from './controls.ts';
 import { fullscreenButtonLabel, toggleFullscreen } from './fullscreen.ts';
+import { menuMuteButton } from './menu-mute.ts';
 import { ICONS, eitriLogo, gameLogo, h, svg } from './dom.ts';
 
 interface Status {
@@ -29,8 +30,11 @@ function fmt(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** `benchmark` opens the graphics test as soon as the lobby is up (the pause menu leaves the match to run it). */
-export function renderLobby(app: HTMLElement, settings: Settings, error: string, onPlay: (s: Settings, spectate: boolean) => void, benchmark = false): () => void {
+/**
+ * `benchmark` opens the graphics test as soon as the lobby is up (the pause menu leaves the match to run it).
+ * `onMusicMute` is called after the home screen's music switch saved the new setting, so the lobby music follows it.
+ */
+export function renderLobby(app: HTMLElement, settings: Settings, error: string, onPlay: (s: Settings, spectate: boolean) => void, benchmark = false, onMusicMute: () => void = () => {}): () => void {
   let status: Status | null = null;
   let disposed = false;
   let closeBenchmark: (() => void) | undefined;
@@ -225,6 +229,7 @@ export function renderLobby(app: HTMLElement, settings: Settings, error: string,
     ]),
     h('div', { class: 'hero-links' }, [
       controlsButton,
+      menuMuteButton(settings, onMusicMute),
       issuesLink(),
     ]),
   ]);

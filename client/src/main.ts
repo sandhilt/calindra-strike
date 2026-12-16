@@ -57,38 +57,62 @@ class Rejected extends Error {
 /** The menu loop's samples, rendered once per page and kept, so coming back to the lobby plays it at once. */
 let menuSamples: Promise<Float32Array<ArrayBuffer>> | undefined;
 
+/** The lobby's music: `stop` is final, `follow` picks the saved mute setting up again, cutting the loop or starting it. */
+interface LobbyMusic {
+  follow(): void;
+  stop(): void;
+}
+
+/** The benchmark measures frames from its lobby, so it gets no music and no rendering beside it. */
+const NO_LOBBY_MUSIC: LobbyMusic = { follow: () => {}, stop: () => {} };
+
 /**
- * Starts the lobby's music (after the first gesture, if the page has had none) and returns what stops it. The loop is
- * rendered at once, before any gesture, so the first click finds it ready instead of waiting seconds for the worker.
+ * Starts the lobby's music (after the first gesture, if the page has had none). The loop is rendered at once, before
+ * any gesture, so the first click finds it ready instead of waiting seconds for the worker. A muted lobby renders
+ * nothing and builds no audio context, since `menuMusicGain` is then zero.
  */
-function lobbyMusic(): () => void {
-  const gain = menuMusicGain(settings.volume, settings.musicVolume);
-  if (gain > 0) menuSamples ??= generateMusic('menu');
-  const music = new MenuMusic({
-    createAudio: () => new AudioContext(),
-    loadLoop: async (audio) => {
-      menuSamples ??= generateMusic('menu');
-      const samples = await menuSamples;
-      const buffer = audio.createBuffer(1, samples.length, STATION_MUSIC_RATE);
-      buffer.copyToChannel(samples, 0);
-      return buffer;
+function lobbyMusic(): LobbyMusic {
+  let music: MenuMusic<AudioContext> | null = null;
+  const silence = () => {
+    music?.stop();
+    music = null;
+  };
+  const play = () => {
+    const gain = menuMusicGain(settings.volume, settings.musicVolume, settings.menuMusicMuted);
+    if (gain <= 0) return;
+    menuSamples ??= generateMusic('menu');
+    music = new MenuMusic({
+      createAudio: () => new AudioContext(),
+      loadLoop: async (audio) => {
+        menuSamples ??= generateMusic('menu');
+        const samples = await menuSamples;
+        const buffer = audio.createBuffer(1, samples.length, STATION_MUSIC_RATE);
+        buffer.copyToChannel(samples, 0);
+        return buffer;
+      },
+      hasGesture: () => navigator.userActivation?.hasBeenActive ?? false,
+      target: document,
+      gain,
+    });
+    music.start();
+  };
+  play();
+  return {
+    follow: () => {
+      silence();
+      play();
     },
-    hasGesture: () => navigator.userActivation?.hasBeenActive ?? false,
-    target: document,
-    gain,
-  });
-  music.start();
-  return () => music.stop();
+    stop: silence,
+  };
 }
 
 function lobby(error = '', benchmark = false): void {
   stopLobby?.();
-  const stopScreen = renderLobby(app, settings, error, (s, spectate) => void play(s, spectate), benchmark);
-  // The benchmark measures frames from this lobby, so it gets no music rendering beside it.
-  const stopMusic = benchmark ? () => {} : lobbyMusic();
+  const music = benchmark ? NO_LOBBY_MUSIC : lobbyMusic();
+  const stopScreen = renderLobby(app, settings, error, (s, spectate) => void play(s, spectate), benchmark, () => music.follow());
   stopLobby = () => {
     stopScreen();
-    stopMusic();
+    music.stop();
   };
 }
 

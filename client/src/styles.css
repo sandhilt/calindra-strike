@@ -410,6 +410,10 @@ input:focus-visible {
 .github-link:hover { border-color: rgba(165, 250, 0, 0.55); color: var(--lime); transform: translateY(-1px); }
 .github-link:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
 
+/* The menu music switch: a round icon button in the hero row, dimmed and crossed out while the music is muted. */
+.music-mute { width: 40px; min-height: 40px; padding: 0; border-radius: 999px; }
+.music-mute svg { width: 18px; height: 18px; flex: none; }
+.music-mute.muted { color: var(--muted); }
 
 .card {
   position: relative;

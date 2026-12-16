@@ -1,5 +1,5 @@
 /**
- * The see-through sides and the dark handrail of a moving staircase, as outlines in its own frame: `u` runs up the
+ * The see-through sides and the steel handrail of a moving staircase, as outlines in its own frame: `u` runs up the
  * incline from the foot (0) to the top (`length`) and `v` is up from the floor it stands on. Pure, so the top end
  * can be checked without a renderer.
  */

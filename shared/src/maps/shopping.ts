@@ -64,7 +64,7 @@ const STORES: readonly (readonly ShopBrand[])[] = [
   ['cacau-chou', 'americas', 'riachuela', 'travessura'],
 ];
 
-/** Escalator rising toward -z from the atrium floor to the food court, with glass sides and a dark handrail. The client moves the steps. */
+/** Escalator rising toward -z from the atrium floor to the food court, with glass sides and a steel handrail. The client moves the steps. */
 function escalator(b: MapBuilder, x1: number, x2: number, travel: EscalatorTravel): void {
   b.escalator(x1, x2, GALLERY_Z, ESCALATOR_FOOT_Z, '-z', DECK, travel);
   const steps = Math.ceil(DECK / 16);

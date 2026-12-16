@@ -27,7 +27,7 @@ export const SUPPLY_STAND = { x: 0, z: -880 } as const;
 
 const ESCALATOR_SIDE = 80;
 
-/** Escalator climbing toward -z from the deck to the top floor, with glass sides and a dark handrail. */
+/** Escalator climbing toward -z from the deck to the top floor, with glass sides and a steel handrail. */
 export function bayEscalator(b: MapBuilder, x1: number, x2: number, travel: EscalatorTravel): void {
   b.escalator(x1, x2, BAY_TOP_Z, BAY_FOOT_Z, '-z', DECK3 - DECK, travel, 'metal', DECK);
   const steps = Math.ceil((DECK3 - DECK) / 16);

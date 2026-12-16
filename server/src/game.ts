@@ -123,7 +123,7 @@ import {
   weatherSightUnits,
 } from '@calindra-strike/shared';
 import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, sightHeights } from './bot.ts';
-import { reachableDropSpot } from './carrapeta-drop.ts';
+import { liftSafeDropSpot, reachableDropSpot } from './drop-spot.ts';
 import { NavGrid } from './nav.ts';
 
 const CONFIRMED: Readiness = { kind: 'confirmed' };
@@ -591,8 +591,11 @@ export class Game {
   /** The drop uses the pickup timeout by default. Hold expiry supplies its own redraw deadline. */
   private dropPlayerCarrapeta(p: ServerPlayer, rerollAtTick = this.tick + (this.opts.carrapetaPickupTimeoutSeconds ?? CARRAPETA_PICKUP_TIMEOUT_SECONDS) * TICK_RATE): void {
     const s = p.state;
-    // A death on a perch, roof or in lava must not leave it where only a glider could take it.
-    const at = reachableDropSpot(navFor(this.map), this.map, { x: s.x, y: this.groundY(s.x, s.y, s.z), z: s.z });
+    const nav = navFor(this.map);
+    // In a lift shaft the shared cab carries it off or hides it, so it leaves the shaft on the floor the holder was on.
+    // Anywhere else, a death on a perch, roof or in lava must not leave it where only a glider could take it.
+    const at = liftSafeDropSpot(nav, this.map, s)
+      ?? reachableDropSpot(nav, this.map, { x: s.x, y: this.groundY(s.x, s.y, s.z), z: s.z });
     const result = dropCarrapeta(this.carrapeta, p.id, at, rerollAtTick);
     this.carrapeta = result.state;
     if (!result.event) return;
@@ -2108,7 +2111,9 @@ export class Game {
   /** A player who falls off the map leaves nothing: there is no floor under them to take it from. */
   private dropLootBag(victim: ServerPlayer): void {
     if (this.lootRule() === 'off' || this.outOfPlayableVolume(victim.state)) return;
-    const bag = bagFromPlayer(this.lootSeq, victim.state, victim.state, this.tick);
+    // A bag in a lift shaft rides the shared cab away, so it lies outside the shaft on the floor the victim fell on.
+    const at = liftSafeDropSpot(navFor(this.map), this.map, victim.state) ?? victim.state;
+    const bag = bagFromPlayer(this.lootSeq, victim.state, at, this.tick);
     if (!bag) return;
     this.lootSeq++;
     this.lootBags.push(bag);

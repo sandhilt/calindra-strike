@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { CTF_PICKUP_RADIUS_UNITS, CollisionWorld, PLAYER_RADIUS, STAND_HEIGHT, getMaps, type MapDef } from '@calindra-strike/shared';
-import { reachableDropSpot } from '../src/carrapeta-drop.ts';
+import { CTF_PICKUP_RADIUS_UNITS, CollisionWorld, LIFT_DROP_MARGIN_UNITS, PLAYER_RADIUS, STAND_HEIGHT, getMaps, overLift, type MapDef } from '@calindra-strike/shared';
+import { liftSafeDropSpot, reachableDropSpot } from '../src/drop-spot.ts';
 import { NavGrid } from '../src/nav.ts';
 
 const navs = new Map<string, { map: MapDef; world: CollisionWorld; nav: NavGrid }>();
@@ -69,11 +69,55 @@ describe('reachableDropSpot', () => {
     });
   }
 
+  it('still leaves a drop in a lift shaft alone: the shaft rule is the one that moves it', () => {
+    const { map, nav } = navOf('shopping');
+    const lift = map.lifts[0];
+    const at = { x: (lift.minX + lift.maxX) / 2, y: 0, z: (lift.minZ + lift.maxZ) / 2 };
+    assert.deepEqual(reachableDropSpot(nav, map, at), at);
+  });
+
   it('moves a drop out of the Vulcão lava to dry ground', () => {
     const { map, world, nav } = navOf('forja-vulcao');
     const at = { x: 0, y: 120, z: 0 };
     const spot = reachableDropSpot(nav, map, at);
     assert.ok(Math.hypot(spot.x - at.x, spot.z - at.z) < CTF_PICKUP_RADIUS_UNITS * 6);
     assert.ok(!world.hullOverlaps(spot.x, spot.y, spot.z, STAND_HEIGHT));
+  });
+});
+
+describe('liftSafeDropSpot', () => {
+  it('leaves every map without a shaft alone', () => {
+    for (const { map, nav } of getMaps().filter((m) => m.lifts.length === 0).map((m) => navOf(m.id))) {
+      assert.equal(liftSafeDropSpot(nav, map, { x: 0, y: 0, z: 0 }), undefined, map.id);
+    }
+  });
+
+  for (const id of ['shopping', 'shopping-natal'] as const) {
+    it(`moves a drop out of every ${id} shaft, at every stop, and keeps its floor`, () => {
+      const { map, world, nav } = navOf(id);
+      for (const lift of map.lifts) {
+        const x = (lift.minX + lift.maxX) / 2;
+        const z = (lift.minZ + lift.maxZ) / 2;
+        for (const stop of lift.stops) {
+          const spot = liftSafeDropSpot(nav, map, { x, y: stop, z });
+          assert.ok(spot, `stop ${stop}`);
+          assert.equal(overLift(map.lifts, spot.x, spot.z), false, `stop ${stop}: clear of every footprint and its margin`);
+          assert.equal(spot.y, stop, `stop ${stop}: on the same floor`);
+          assert.ok(Math.hypot(spot.x - x, spot.z - z) < 200, `stop ${stop}: next to the doorway, not across the mall`);
+          assert.ok(!world.hullOverlaps(spot.x, spot.y, spot.z, STAND_HEIGHT), `stop ${stop}: a player fits there`);
+        }
+      }
+    });
+  }
+
+  it('moves a drop in the margin ring around a shaft, and leaves one just outside it where it is', () => {
+    const { map, nav } = navOf('shopping');
+    const lift = map.lifts[0];
+    const x = (lift.minX + lift.maxX) / 2;
+    const inRing = { x, y: 0, z: lift.minZ - LIFT_DROP_MARGIN_UNITS };
+    const moved = liftSafeDropSpot(nav, map, inRing);
+    assert.ok(moved);
+    assert.equal(overLift(map.lifts, moved.x, moved.z), false);
+    assert.equal(liftSafeDropSpot(nav, map, { x, y: 0, z: lift.minZ - LIFT_DROP_MARGIN_UNITS - 1 }), undefined);
   });
 });

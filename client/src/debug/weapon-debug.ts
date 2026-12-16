@@ -47,6 +47,8 @@ export interface ViewerRequest {
   inspect: boolean;
   /** With the inspector, starts with the gun animating (`animate=1`, the inspector's **animar** row), so a harness can hold a reload or a jam on it. */
   animate: boolean;
+  /** With the animated inspector, starts with the gloves and sleeves on (`hands=1`, its **mãos** row), to look at what the hands do. */
+  hands: boolean;
   view: InspectView | null;
 }
 
@@ -136,6 +138,7 @@ export function viewerRequest(search: string): ViewerRequest | null {
     map: params.get('map'),
     inspect: params.get('inspect') === '1',
     animate: params.get('animate') === '1',
+    hands: params.get('hands') === '1',
     view: parseInspectView(params.get('view')),
   };
 }

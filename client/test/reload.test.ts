@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RELOAD_CUE_AT, WEAPON, WEAPONS, reloadCursor, weaponDef } from '@calindra-strike/shared';
+import { RELOAD_CUE_AT, WEAPON, WEAPONS, reloadCursor, reloadTotalTicks, weaponDef } from '@calindra-strike/shared';
 import { ReloadPlayback } from '../src/game/reload-playback.ts';
-import { RESTING_RELOAD_POSE, SHELL_PICKUP_OFFSET, type ReloadPose, reloadPose, boltCyclePose } from '../src/game/render/reload-anim.ts';
+import { RESTING_RELOAD_POSE, type ReloadPose, boltCyclePose, reloadMechanism, reloadPose, shellPickupOf } from '../src/game/render/reload-anim.ts';
 import { playReloadCue } from '../src/game/reload-sounds.ts';
 import type { SoundKit } from '../src/game/sound-packs/types.ts';
 
@@ -82,11 +82,11 @@ test('following another player starts on the flag, restarts on a weapon change a
 });
 
 test('the pose is at rest outside a reload and moves the magazine and bolt inside it', () => {
-  assert.equal(reloadPose(null), RESTING_RELOAD_POSE);
+  assert.equal(reloadPose(null, WEAPON.RIFLE), RESTING_RELOAD_POSE);
   const rifle = weaponDef(WEAPON.RIFLE);
   const timing = rifle.reloadTiming;
   assert.ok(timing?.kind === 'magazine');
-  const at = (tick: number) => reloadPose(reloadCursor(timing, tick, 0));
+  const at = (tick: number) => reloadPose(reloadCursor(timing, tick, 0), WEAPON.RIFLE);
   assert.equal(at(timing.outTicks * 0.2).magGone, false);
   assert.equal(at(timing.outTicks - 1).magGone, true);
   assert.equal(at(timing.outTicks - 1).spareVisible, true);
@@ -101,21 +101,26 @@ test('the pose is at rest outside a reload and moves the magazine and bolt insid
 test('the shotgun pose shows one shell going in per step and a pump at the end', () => {
   const timing = weaponDef(WEAPON.SHOTGUN).reloadTiming;
   assert.ok(timing?.kind === 'shells');
-  const at = (tick: number) => reloadPose(reloadCursor(timing, tick, 2));
+  const at = (tick: number) => reloadPose(reloadCursor(timing, tick, 2), WEAPON.SHOTGUN, 2);
   const firstShell = at(timing.startTicks + timing.shellTicks * 0.5);
   assert.equal(firstShell.shellVisible, true);
   assert.ok(firstShell.shellLift > 0 && firstShell.shellLift < 1);
   assert.equal(at(timing.startTicks + timing.shellTicks * 0.95).shellVisible, false);
   const secondShell = at(timing.startTicks + timing.shellTicks * 1.5);
   assert.equal(secondShell.shellVisible, true);
-  assert.ok(at(timing.startTicks + timing.shellTicks * 2 + timing.pumpTicks * 0.45).boltPull > 0.9);
+  // The stroke waits for the hand to come back from the loading port, so full draw is where the style says, not at the start.
+  const pump = reloadMechanism(WEAPON.SHOTGUN);
+  assert.ok(pump.kind === 'shells');
+  assert.ok(at(timing.startTicks + timing.shellTicks * 2 + timing.pumpTicks * pump.close.work[1]).boltPull > 0.9);
 });
 
 test('every shotgun shell travels with the supporting hand and seats at the sound cue', () => {
   const { mag, reloadTiming: timing } = weaponDef(WEAPON.SHOTGUN);
   assert.ok(timing?.kind === 'shells');
   const at = (tick: number): ReloadPose => reloadPose(reloadCursor(timing, tick, mag), WEAPON.SHOTGUN, mag);
-  const travel = Math.hypot(...SHELL_PICKUP_OFFSET);
+  const pickup = shellPickupOf(WEAPON.SHOTGUN);
+  assert.ok(pickup);
+  const travel = Math.hypot(...pickup);
   assert.equal(at(timing.startTicks - 1).shellVisible, false);
   for (let shell = 0; shell < mag; shell++) {
     const start: number = timing.startTicks + shell * timing.shellTicks;
@@ -220,7 +225,7 @@ test('at the end of an AWP reload the shooting hand takes the bolt, works it and
   assert.ok(at(boltStart + timing.boltTicks - 1).boltHand < 0.01, 'back on the grip when the reload ends');
 });
 
-for (const weapon of [WEAPON.SNIPER, WEAPON.PISTOL, WEAPON.RIFLE]) {
+for (const weapon of [WEAPON.SNIPER, WEAPON.ULLR, WEAPON.FREYR]) {
   test(`${weaponDef(weapon).name} reaches the bolt hand pose before the bolt phase starts`, () => {
     const timing = weaponDef(weapon).reloadTiming;
     assert.ok(timing?.kind === 'magazine');
@@ -234,44 +239,72 @@ for (const weapon of [WEAPON.SNIPER, WEAPON.PISTOL, WEAPON.RIFLE]) {
   });
 }
 
-for (const weapon of [WEAPON.PISTOL, WEAPON.RIFLE]) {
-  test(`${weaponDef(weapon).name} clears the magazine, seats the spare and works the action`, () => {
-    const timing = weaponDef(weapon).reloadTiming;
-    assert.ok(timing?.kind === 'magazine');
+test('the magazine guns all clear the empty, seat the spare and work the action their own way', () => {
+  for (const def of WEAPONS) {
+    const timing = def.reloadTiming;
+    const mechanism = reloadMechanism(def.id);
+    if (!timing || timing.kind !== 'magazine' || mechanism.kind !== 'magazine') continue;
     const { outTicks, inTicks, boltTicks } = timing;
-    const at = (tick: number) => reloadPose(reloadCursor(timing, tick, 0), weapon);
+    const at = (tick: number) => reloadPose(reloadCursor(timing, tick, 0), def.id);
 
-    const releasing = at(outTicks * 0.51);
-    assert.ok(releasing.tilt > 0.95);
-    assert.equal(releasing.magGone, false);
-    assert.ok(releasing.magDrop > 0);
-    const removed = at(outTicks * 0.8);
-    assert.equal(removed.magGone, true);
-    assert.ok(removed.spareLift > 0.6);
-    if (weapon === WEAPON.RIFLE) {
-      assert.ok(releasing.magPitch > 0.4, 'rock the floorplate away while the top is still near the well');
-      assert.ok(removed.sparePitch > 0.4, 'present the new magazine at an angle');
-    } else {
-      assert.equal(releasing.magPitch, 0, 'the pistol magazine falls down the grip axis');
+    const releasing = at(outTicks * (mechanism.clearAt - 0.02));
+    assert.ok(releasing.tilt > 0.95, `${def.tag}: the gun is rolled over before the empty leaves`);
+    assert.equal(releasing.magGone, false, `${def.tag}: the empty is still in view`);
+    assert.ok(releasing.magDrop > 0, `${def.tag}: and it is on its way out`);
+    assert.ok(Math.abs(releasing.magPitch - mechanism.rockRad) < mechanism.rockRad * 0.1 + 1e-9,
+      `${def.tag}: it is rocked by the mechanism's own angle`);
+
+    const removed = at(outTicks * Math.min(0.99, mechanism.clearAt + 0.1));
+    assert.equal(removed.magGone, true, `${def.tag}: the empty is gone`);
+    assert.equal(removed.spareVisible, true, `${def.tag}: and the fresh one is in view`);
+    assert.ok(removed.hand > 0.6, `${def.tag}: with the supporting hand on it`);
+
+    const seated = at(outTicks + inTicks * 0.82);
+    assert.equal(seated.spareLift, 0, `${def.tag}: the fresh magazine is home at the seating cue`);
+    assert.equal(seated.sparePitch, 0, `${def.tag}: and straight`);
+    assert.ok(seated.seatKick > 0, `${def.tag}: the gun takes the clack`);
+    assert.equal(seated.boltPull, 0, `${def.tag}: nothing is drawn back before the bolt phase`);
+    assert.equal(seated.hand, 1, `${def.tag}: the hand is still on the magazine`);
+
+    const [drawFrom, drawTo] = mechanism.action.work;
+    const drawn = at(outTicks + inTicks + boltTicks * (drawFrom + drawTo) / 2);
+    assert.ok(drawn.boltPull > mechanism.action.pull * 0.4,
+      `${def.tag}: the action is worked by ${mechanism.action.pull} of its stroke`);
+    assert.equal(drawn.supportBolt, mechanism.action.hand === 'support' ? 1 : 0, `${def.tag}: by the right hand`);
+    assert.deepEqual(at(outTicks + inTicks + boltTicks), RESTING_RELOAD_POSE, `${def.tag}: and the gun is at rest after`);
+  }
+});
+
+test('no part of any reload that stays in view jumps from one frame to the next', () => {
+  // Tuning value: at 60 Hz a channel crosses its range in no less than five ticks.
+  const MAX_STEP_PER_TICK = 0.2;
+  // A part that is worked or struck snaps: it may cross its range in three frames, but never in one.
+  const MAX_SNAP_PER_TICK = 0.6;
+  // The empty magazine's fall is left out: it only moves while `magGone` is false, and the phase it leaves in resets it.
+  const channels = ['tilt', 'dip', 'hand', 'boltHand', 'spareLift', 'sparePitch',
+    'supportBolt', 'supportFeed', 'cover', 'beltLaid', 'beltClear'] as const;
+  const snapChannels = ['boltPull', 'boltLift', 'seatKick'] as const;
+  for (const def of WEAPONS) {
+    const timing = def.reloadTiming;
+    if (!timing) continue;
+    const shells = timing.kind === 'shells' ? def.mag : 0;
+    const poseAt = (tick: number) => reloadPose(reloadCursor(timing, tick, shells), def.id, shells);
+    let before = poseAt(0);
+    // The last tick is left out: the pose resets to rest when the reload ends, which is leaving the reload, not a move.
+    for (let tick = 1; tick < reloadTotalTicks(timing, shells); tick++) {
+      const pose = poseAt(tick);
+      for (const channel of channels) {
+        const step = Math.abs(pose[channel] - before[channel]);
+        assert.ok(step <= MAX_STEP_PER_TICK, `${def.tag} ${channel} moves ${step.toFixed(3)} in one tick at tick ${tick}`);
+      }
+      for (const channel of snapChannels) {
+        const step = Math.abs(pose[channel] - before[channel]);
+        assert.ok(step <= MAX_SNAP_PER_TICK, `${def.tag} ${channel} snaps ${step.toFixed(3)} in one tick at tick ${tick}`);
+      }
+      before = pose;
     }
-
-    const seated = at(outTicks + inTicks * 0.75);
-    assert.ok(seated.spareVisible);
-    assert.equal(seated.spareLift, 0);
-    assert.equal(seated.sparePitch, 0);
-    assert.ok(seated.seatKick > 0);
-    assert.equal(seated.boltPull, 0);
-
-    const rack = at(outTicks + inTicks + boltTicks * 0.4);
-    assert.equal(rack.spareLift, 0);
-    assert.ok(rack.boltPull > 0.95);
-    assert.equal(rack.boltLift, 0);
-    assert.equal(rack.supportBolt, 1);
-    assert.equal(rack.hand, 1);
-    assert.equal(at(outTicks + inTicks + boltTicks * 0.6).boltPull, 0);
-    assert.deepEqual(at(outTicks + inTicks + boltTicks), RESTING_RELOAD_POSE);
-  });
-}
+  }
+});
 
 test('the AWP rolls back to its normal view as its bolt is worked, not after the reload', () => {
   const tilt = (t: number) => reloadPose({ phase: 'bolt', t, shell: 0 }, WEAPON.SNIPER).tilt;
@@ -294,24 +327,6 @@ test('the AWP swaps its magazine through the rifle exchange, with the gun held u
   assert.equal(seated.sparePitch, 0, 'the fresh magazine straightens as it seats');
   assert.equal(seated.spareLift, 0);
   assert.equal(reloadPose({ phase: 'out', t: 0.9, shell: 0 }, WEAPON.LMG).magPitch, 0, 'other guns are not rocked');
-});
-
-test('no part of the AWP reload that stays in view jumps from one frame to the next', () => {
-  const timing = weaponDef(WEAPON.SNIPER).reloadTiming;
-  assert.ok(timing?.kind === 'magazine');
-  const total = timing.outTicks + timing.inTicks + timing.boltTicks;
-  const MAX_STEP_PER_TICK = 0.2; // tuning value: at 60 Hz a channel crosses its range in no less than 5 ticks
-  const channels = ['tilt', 'hand', 'boltHand', 'spareLift', 'sparePitch', 'supportBolt', 'seatKick'] as const;
-  let before = reloadPose(reloadCursor(timing, 0, 0), WEAPON.SNIPER);
-  // The last tick is left out: the pose resets to rest when the reload ends, which is the gun leaving the reload, not a move.
-  for (let tick = 1; tick < total; tick++) {
-    const pose = reloadPose(reloadCursor(timing, tick, 0), WEAPON.SNIPER);
-    for (const channel of channels) {
-      const step = Math.abs(pose[channel] - before[channel]);
-      assert.ok(step <= MAX_STEP_PER_TICK, `${channel} moves ${step.toFixed(3)} in one tick at tick ${tick}`);
-    }
-    before = pose;
-  }
 });
 
 test('the AWP handle lifts before it is drawn back and drops once it is home', () => {

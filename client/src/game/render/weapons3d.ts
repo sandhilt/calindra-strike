@@ -1,6 +1,7 @@
 import { SHIELD_WINDOW_CENTRE } from './shield-pose.ts';
 import { WEAPON, weaponDef, type GameMode, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
+import { defaultMagazineGrip } from './reload-hands.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AMMO_PIP_DEPTH_UNITS, AMMO_PIP_FILL_SHARE, AMMO_PIP_WIDTH_UNITS, ammoPipCount, ammoPipSpan, litAmmoPips } from './ammo-pips.ts';
 import { isTracer, linkPlacement, reachedPath } from './belt-anim.ts';
@@ -355,7 +356,10 @@ export interface ReloadRig {
   boltPull: THREE.Vector3;
   /** Extra upward travel of `bolt` (the bolt handle of the sniper rifle is lifted before it is pulled). */
   boltLift: number;
-  /** Where the shooting hand holds the bolt handle at rest, on guns that hand works (bolt action); null otherwise. */
+  /**
+   * Where a hand takes hold of `bolt` at rest. `boltGrip` is the shooting hand's hold and `supportBoltGrip` the supporting
+   * hand's; a gun offers the hold its reload style asks for (`client/test/reload-hands.test.ts` pairs the two), null otherwise.
+   */
   boltGrip: THREE.Vector3 | null;
   supportBoltGrip: THREE.Vector3 | null;
   /** Shotgun shell, hidden at rest. */
@@ -369,6 +373,11 @@ export interface ReloadRig {
   /** Hinged feed cover or launcher drum, opened by rotating about Z by `coverOpenRad`. */
   cover: THREE.Object3D | null;
   coverOpenRad: number;
+  /**
+   * Where the hand throws the cover open and slaps it shut, in the cover's own frame: its swinging edge, the far side from the
+   * hinge. Set on a gun whose reload is worked at the cover, so the glove rides the edge round instead of waiting beside it.
+   */
+  coverHandle: THREE.Vector3 | null;
   /** The rotating cylinder, the seated and loose cartridges, and the points the cartridges leave from. */
   drum: DrumRig | null;
   /** The ammo indicator on the receiver, on a gun with a magazine (see `ammoPipsOf`); null otherwise. */
@@ -452,6 +461,22 @@ export function poseFeed(
 
 /** Direction a magazine hanging below a pivot tilted by `rx` leaves the gun. */
 const magDownFor = (rx: number): THREE.Vector3 => new THREE.Vector3(0, -Math.cos(rx), -Math.sin(rx));
+
+/** The box a part's own meshes fill, in the part's frame, so an anchor can be read off a magazine whatever its shape. */
+function localBox(group: THREE.Object3D): THREE.Box3 {
+  const box = new THREE.Box3();
+  const corner = new THREE.Vector3();
+  for (const child of group.children) {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) continue;
+    mesh.geometry.computeBoundingBox();
+    const bounds = mesh.geometry.boundingBox;
+    if (!bounds) continue;
+    box.expandByPoint(corner.copy(bounds.min).multiply(mesh.scale).add(mesh.position));
+    box.expandByPoint(corner.copy(bounds.max).multiply(mesh.scale).add(mesh.position));
+  }
+  return box;
+}
 
 /** Original low-poly weapon models. Barrel points toward -Z, origin at the firing hand. */
 type BoxShape = GeometryByFamily['rifle']['receiver'];
@@ -738,6 +763,8 @@ function buildRevolver(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamil
   bx(hinge, 0.42, 0.41, 0.53, mats.gun, 0.09, 0.05, -cylinder.length / 2 + 0.14);
   bx(hinge, 0.88, 1.1, 0.49, mats.gun, 0.55, 0.51, -cylinder.length / 2 + 0.14, 0, 0, -0.29);
   const drum = part(hinge, -hinge.position.x, cylinder.y - hinge.position.y, 0);
+  // The loading hand goes to the cylinder once it is swung out on its crane.
+  rig.supportHandReach = new THREE.Vector3(-2.6, 0.4, cylinder.z);
   const { radius, length } = cylinder;
   rig.drum = buildDrum(g, drum, {
     ...cylinder, finish: mats.gun2,
@@ -818,7 +845,6 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
     modelBox(g, magazine.sight, mats.gun);
     if (rig.dot) reflexSight(g, rig.dot);
     rig.magDown.set(0, 1, 0);
-    rig.supportBoltGrip = new THREE.Vector3(-1.9, 2.6, -2);
   } else {
     bx(g, 3.1, 0.5, 10, mats.lime, 0, 3.85, -3);
     if (rig.dot) reflexSight(g, rig.dot);
@@ -829,7 +855,14 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
   rig.magazine = smgMag;
   rig.bolt = smgHandle;
   rig.boltPull.set(0, 0, 4.5);
+  // The handle stands clear on the right of the receiver, so the supporting hand comes off the magazine onto it, and it rides
+  // up into its notch before it is drawn (the Brokkr's slap).
+  rig.supportBoltGrip = new THREE.Vector3(2.6, 2.6, -2);
+  rig.boltLift = HANDLE_NOTCH_UNITS;
 }
+
+/** How far a charging handle rides up into its notch before it is drawn back, in model units (tuning value). */
+const HANDLE_NOTCH_UNITS = 1.2;
 
 function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['shotgun']): void {
   modelBox(g, geometry.receiver, mats.gun);
@@ -939,6 +972,7 @@ function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily[
     bx(boltHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
     rig.supportBoltGrip = new THREE.Vector3(2.4, 2.6, -5);
     rig.boltPull.set(0, 0, 4.5);
+    rig.boltLift = HANDLE_NOTCH_UNITS;
   } else {
     bx(boltHandle, 2.6, 0.8, 0.8, mats.steel, 2, 2.6, 1.5);
     bx(boltHandle, 1.1, 1.1, 1.1, mats.steel, 3.4, 2.6, 1.5);
@@ -979,6 +1013,8 @@ function buildLmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['lm
   bx(cover, 0.9, 0.18, 9.1, mats.lime, -1, 0.72, 0);
   rig.cover = cover;
   rig.coverOpenRad = -1.75;
+  // The panel runs from the hinge out to local x -4.6: the hand takes it just inside that edge, on top.
+  rig.coverHandle = new THREE.Vector3(-4.3, 0.7, 0);
   rig.supportHandReach = new THREE.Vector3(-4.5, 4, -6);
   if (beltLinks > 0) {
     const group = part(g, 0, 0, 0);
@@ -991,6 +1027,8 @@ function buildLmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['lm
   rig.magazine = box;
   rig.magDown = magDownFor(geometry.magazine[5]);
   rig.bolt = lmgHandle;
+  // Once the cover is shut the supporting hand leaves the feed tray for the handle on the right of the receiver.
+  rig.supportBoltGrip = new THREE.Vector3(3.9, 3, -1);
   rig.boltPull.set(0, 0, 5);
   stock(g, geometry.stock);
   bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.6, 3, -0.3);
@@ -1099,7 +1137,11 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
   const rifleHandle = part(g, 0, 0, 0);
   bx(rifleHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
   rig.bolt = rifleHandle;
+  // The handle sits between both hands: the supporting hand reaches it over the magazine well, and a bullpup's shooting hand
+  // comes off the grip for it instead (`bullpupBehindGrip`). It lifts into its notch on the guns whose style draws it that way.
   rig.supportBoltGrip = new THREE.Vector3(2.4, 2.6, -5);
+  rig.boltGrip = new THREE.Vector3(2.4, 2.6, -5);
+  rig.boltLift = HANDLE_NOTCH_UNITS;
   rig.boltPull.set(0, 0, 4.5);
 }
 
@@ -1143,6 +1185,7 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
     supportHandReach: null,
     cover: null,
     coverOpenRad: 0,
+    coverHandle: null,
     drum: null,
     belt: null,
     ammo: null,
@@ -1196,6 +1239,8 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
   if (skin === 'carrapeta' && spec.family !== 'melee' && spec.family !== 'special') gild(g);
   if (rig.magazine) rig.handTarget.copy(rig.magazine.position).add(new THREE.Vector3(0, -3.2, 0));
   if (rig.supportHandReach) rig.handTarget.copy(rig.supportHandReach);
+  // Every magazine is carried in by the supporting hand, so a gun whose spec names no hold gets one off its own magazine.
+  if (rig.magazine && !rig.magazineGrip) rig.magazineGrip = defaultMagazineGrip(localBox(rig.magazine));
   g.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.castShadow = true;
   });

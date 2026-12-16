@@ -7,6 +7,7 @@ import {
 import type { KickFeel } from './kick-anim.ts';
 import type { GunPlacement } from './weapon-placement.ts';
 import type { RuneId } from './runes.ts';
+import type { ReloadStyleId } from './reload-style.ts';
 import { AMMO_PIP_WIDTH_UNITS } from './ammo-pips.ts';
 import type { ShotVoice } from '../sound-packs/voices.ts';
 
@@ -28,18 +29,6 @@ interface CasingSpec {
   port: Point;
   /** The pooled world effect projects its origin back from the rendered muzzle. */
   backFromMuzzleUnits: number;
-}
-
-export interface MagazineExchange {
-  clearAt: number;
-  approach: number;
-  rockRad: number;
-  /** Fraction of the bolt phase over which the gun returns to hip. */
-  settle: readonly [number, number];
-  /** Start and end offsets from the seated cue. */
-  seat: readonly [number, number];
-  freeFall: boolean;
-  liftsBolt: boolean;
 }
 
 /** The finishes a gun part can take; `weapons3d.ts` maps each to its material. */
@@ -156,7 +145,8 @@ export type RenderSpec = (GeometrySpec | { family: 'melee' | 'special'; dual?: n
   voice: ShotVoice | null;
   placement: GunPlacement;
   kick: KickFeel;
-  reload: 'special' | 'standard' | MagazineExchange;
+  /** The mechanism its reload shows, from `RELOAD_STYLES`: no two guns of a category share one. */
+  reload: ReloadStyleId;
   reloadFraming?: { roll: number; dip: number };
   reloadRiseUnits?: number;
   shotMotion?: 'slide' | 'bolt';
@@ -175,15 +165,6 @@ const MGL: GunPlacement = { position: [6.5, -7.6, -15.5], rotation: [0, 0.06, 0]
 /** The shield is held out to the left, so the sidearm in the right hand has the right half of the view. Tuning values. */
 const SHIELD: GunPlacement = { position: [-6.5, -4.5, -14], rotation: [0, 0.2, 0], scale: 0.62 };
 export const LONG_GUN: GunPlacement = { position: [6, -6.4, -13], rotation: [0, 0.045, 0], scale: 0.62 };
-
-const AWP_MAG_ROCK_RAD = 0.5;
-const EXCHANGE = {
-  // `settle`: the share of the bolt phase over which the gun rolls back to its normal view.
-  // `seat`: where the seating clack starts and ends in the in phase, as offsets from the seated cue; the AWP spreads it so the heavy gun is not jolted.
-  pistol: { freeFall: true, liftsBolt: false, clearAt: 0.59, approach: 0.34, rockRad: 0, settle: [0.52, 1], seat: [-0.02, 0.15] },
-  rifle: { freeFall: false, liftsBolt: false, clearAt: 0.69, approach: 0.46, rockRad: 0.55, settle: [0.52, 1], seat: [-0.02, 0.15] },
-  sniper: { freeFall: false, liftsBolt: true, clearAt: 0.69, approach: 0.46, rockRad: AWP_MAG_ROCK_RAD, settle: [0, 0.5], seat: [-0.15, 0.25] },
-} satisfies Record<string, MagazineExchange>;
 
 /** The shield's grip (the back hub, where the left hand closes) and its top edge, in model units. */
 const SHIELD_GRIP: Point = [0, 0, 2.6];
@@ -290,7 +271,6 @@ const TRACER = {
 const SMG_PRESENTATION = {
   family: 'smg',
   tracer: SINGLE_ROUND,
-  reload: 'standard',
   placement: LONG_GUN,
   sightTop: SMG_SIGHT_TOP_UNITS,
   flashSize: 9,
@@ -305,7 +285,7 @@ const RENDER_PISTOL = {
   voice: { noiseFreq: 2400, noiseQ: 0.9, decay: 0.09, thump: 140, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3200 },
   tracer: SINGLE_ROUND,
   shotMotion: 'slide',
-  reload: EXCHANGE.pistol,
+  reload: 'pistolSlideStop',
   geometry: {
     receiver: [1.6, 1.8, 8, 2, -2.5],
     barrel: [0.56, 4, 2, -4.12],
@@ -333,7 +313,6 @@ const RENDER_PISTOL = {
 const RIFLE_PRESENTATION = {
   family: 'rifle',
   tracer: SINGLE_ROUND,
-  reload: EXCHANGE.rifle,
   placement: LONG_GUN,
   smoke: { heatPerShot: 0.22, sizeScale: 1.2 },
   exchangeFraming: LONG_GUN_EXCHANGE,
@@ -343,7 +322,6 @@ const RIFLE_PRESENTATION = {
 const SNIPER_PRESENTATION = {
   family: 'sniper',
   tracer: TRACER.sniper,
-  reload: EXCHANGE.rifle,
   placement: LONG_GUN,
   smoke: { heatPerShot: 0.35, sizeScale: 1.3 },
   exchangeFraming: LONG_GUN_EXCHANGE,
@@ -359,7 +337,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     smoke: null,
     voice: null,
     tracer: TRACER.melee,
-    reload: 'standard',
+    reload: 'none',
     placement: HAMMER,
     kick: DEFAULT_KICK,
   },
@@ -373,7 +351,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     smoke: null,
     voice: { noiseFreq: 530, noiseQ: 0.65, decay: 0.13, thump: 62, thumpDecay: 0.16, tail: 0.36, gain: 0.85, crack: 1700 },
     tracer: SINGLE_ROUND,
-    reload: 'special',
+    reload: 'drumSwing',
     placement: MGL,
     kick: jolt(1.8),
   },
@@ -387,7 +365,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     smoke: null,
     voice: null,
     tracer: SINGLE_ROUND,
-    reload: 'standard',
+    reload: 'none',
     placement: SHIELD,
     kick: jolt(0),
     supportGrip: SHIELD_GRIP,
@@ -400,7 +378,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     smoke: { heatPerShot: 0.24, sizeScale: 1 },
     voice: { noiseFreq: 1250, noiseQ: 0.8, decay: 0.12, thump: 78, thumpDecay: 0.09, tail: 0.45, gain: 0.85, crack: 2600 },
     tracer: SINGLE_ROUND,
-    reload: 'special',
+    reload: 'cylinderCrane',
     reloadRiseUnits: 5,
     exchangeFraming: { left: 1.6, up: 0.8, yaw: 0.24, roll: 0.62 },
     placement: { ...PISTOL, position: [5, -5.4, -15], scale: 0.70 },
@@ -425,7 +403,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     smoke: { heatPerShot: 0.22, sizeScale: 1.2 },
     voice: { noiseFreq: 1500, noiseQ: 0.7, decay: 0.13, thump: 95, thumpDecay: 0.09, tail: 0.45, gain: 0.75, crack: 2600 },
     tracer: SINGLE_ROUND,
-    reload: EXCHANGE.rifle,
+    reload: 'rifleSideHandle',
     geometry: {
       receiver: [3, 5, 16, 1.5, -4],
       barrel: [1.2, 1.2, 10, 1.8, -27],
@@ -453,7 +431,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     smoke: { heatPerShot: 0.2, sizeScale: 1.1 },
     voice: { noiseFreq: 2100, noiseQ: 0.8, decay: 0.08, thump: 120, thumpDecay: 0.05, tail: 0.3, gain: 0.55, crack: 3000 },
     tracer: SINGLE_ROUND,
-    reload: 'standard',
+    reload: 'smgHkSlap',
     geometry: {
       receiver: [3, 4.5, 12, 1.5, -3],
       barrel: [1.1, 1.1, 5, 1.6, -11.5],
@@ -474,7 +452,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     smoke: { heatPerShot: 0.45, sizeScale: 1.4 },
     voice: { noiseFreq: 900, noiseQ: 0.5, decay: 0.22, thump: 70, thumpDecay: 0.16, tail: 0.6, gain: 0.95, crack: 1800 },
     tracer: TRACER.shotgun(weaponDef(WEAPON.SHOTGUN).pellets),
-    reload: 'standard',
+    reload: 'shellsPumpUnder',
     geometry: {
       receiver: [3, 4.5, 12, 1.2, -2],
       barrel: [1.6, 1.6, 22, 2.1, -18],
@@ -498,7 +476,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     voice: { noiseFreq: 1100, noiseQ: 0.6, decay: 0.25, thump: 60, thumpDecay: 0.2, tail: 1.1, gain: 1.0, crack: 4200 },
     tracer: TRACER.sniper,
     shotMotion: 'bolt',
-    reload: EXCHANGE.sniper,
+    reload: 'boltTurnDown',
     geometry: {
       receiver: [3, 4.5, 16, 1.5, -4],
       barrel: [1.5, 1.5, 26, 1.8, -25],
@@ -522,7 +500,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     smoke: { heatPerShot: 0.2, sizeScale: 1.3 },
     voice: { noiseFreq: 1300, noiseQ: 0.7, decay: 0.12, thump: 85, thumpDecay: 0.1, tail: 0.5, gain: 0.75, crack: 2400 },
     tracer: TRACER.lmg,
-    reload: 'standard',
+    reload: 'beltBox',
     geometry: {
       receiver: [4.6, 6, 18, 1.5, -3],
       barrel: [1.3, 1.3, 6, 2, -30.5],
@@ -537,6 +515,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.SKULD]: {
     ammoPips: { x: -0.65, y: 2.9, z: -1.85, length: 3.9 },
     ...RENDER_PISTOL,
+    reload: 'pistolLongMag',
     muzzle: [0, 2, -7.5],
     sightTop: 3.6,
     voice: { noiseFreq: 2250, noiseQ: 0.9, decay: 0.09, thump: 148, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3350 },
@@ -569,6 +548,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.SINDRI]: {
     ammoPips: { x: -0.72, y: 3.7, z: -3.52, length: 4.45 },
     ...RENDER_PISTOL,
+    reload: 'pistolSlingshot',
     muzzle: [0, 2, -7.35],
     sightTop: 4.3,
     voice: { noiseFreq: 2050, noiseQ: 0.9, decay: 0.09, thump: 120, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3000 },
@@ -601,6 +581,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.GUNGNIR]: {
     ...RENDER_PISTOL,
+    reload: 'pistolPalmSlam',
     muzzle: [0, 2, -12.9],
     sightTop: 4,
     casing: casing(CASING_BRASS.variant, 1.35, [1.16, 2, -1.5]),
@@ -638,6 +619,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.HUGINN]: {
     ammoPips: { x: -0.57, y: 2.9, z: -2.3, length: 4.9 },
     ...RENDER_PISTOL,
+    reload: 'pistolCrossFeed',
     muzzle: [0, 2, -8.7],
     sightTop: 3.6,
     voice: { noiseFreq: 2700, noiseQ: 0.9, decay: 0.09, thump: 155, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3700 },
@@ -670,6 +652,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     dual: { leftOffset: [-16.8, 0, 0] },
     // Both guns rise so the magazine exchange happens in view, not below the screen edge (tuning value).
     reloadRiseUnits: 5,
+    reload: 'pistolPair',
     muzzle: [0, 2, -8.05],
     sightTop: 3.55,
     voice: { noiseFreq: 2200, noiseQ: 0.9, decay: 0.09, thump: 127, thumpDecay: 0.06, tail: 0.25, gain: 0.55, crack: 3150 },
@@ -714,7 +697,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     smoke: { heatPerShot: 0.36, sizeScale: 1.3 },
     voice: { noiseFreq: 1030, noiseQ: 0.55, decay: 0.17, thump: 88, thumpDecay: 0.12, tail: 0.5, gain: 0.88, crack: 2200 },
     tracer: TRACER.shotgun(weaponDef(WEAPON.TEMPESTADE).pellets),
-    reload: 'standard',
+    reload: 'shellsSideRelease',
     geometry: {
       receiver: [3.4, 4.8, 13, 1.2, -2],
       barrel: [1.45, 1.45, 18, 2.1, -16.5],
@@ -732,6 +715,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     ammoPips: { x: -1.55, y: 4.1, z: -2.27, length: 4.75 },
     runes: [engraveOn(1.8, 1, 'perthro', 2.2, 1.5, -5), engraveOn(-1.8, -1, 'perthro', 2.2, 1.5, -5)],
     ...SMG_PRESENTATION,
+    reload: 'smgGripFed',
     sights: smgSights(-6.5),
     muzzle: [0, 1.7, -8.8],
     casing: casing(CASING_BRASS.variant, 1.15, [1.8, 2.6, -2]),
@@ -757,6 +741,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     ammoPips: { x: -1.15, y: 4.1, z: -4.47, length: 5 },
     runes: [engraveOn(1.4, 1, 'isa', 2.4, 1.5, -3), engraveOn(-1.4, -1, 'isa', 2.4, 1.5, -3)],
     ...SMG_PRESENTATION,
+    reload: 'smgCloseHold',
     sights: smgSights(-6.5),
     muzzle: [0, 1.8, -22.5],
     smoke: { heatPerShot: 0.24, sizeScale: 1.2 },
@@ -775,6 +760,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     ammoPips: { x: -1.65, y: 4.1, z: -3, length: 8 },
     runes: [engraveOn(1.9, 1, 'raidho', 2.4, 1.2, -4.5), engraveOn(-1.9, -1, 'raidho', 2.4, 1.2, -4.5)],
     ...SMG_PRESENTATION,
+    reload: 'smgLeftRack',
     sights: smgSights(-6.5),
     muzzle: [0, 1.7, -21.6],
     casing: casing(CASING_BRASS.variant, 1.25, [1.9, 2.6, -2]),
@@ -792,6 +778,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.SKADI]: {
     runes: [engraveOn(1.95, 1, 'ingwaz', 2.4, 1.2, -5), engraveOn(-1.95, -1, 'ingwaz', 2.4, 1.2, -5)],
     ...SMG_PRESENTATION,
+    reload: 'smgTopPlate',
     muzzle: [0, 2.1, -16.6],
     ...reflex(5.4, -2, SMG_REFLEX_SCALE, 'ingwaz'),
     casing: casing(CASING_BRASS.variant, 1, [0, -1.2, 4]),
@@ -812,6 +799,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.BERSERKER]: {
     runes: [engraveOn(1.6, 1, 'uruz', 2.4, 1.5, -4), engraveOn(-1.6, -1, 'uruz', 2.4, 1.5, -4)],
     ...RIFLE_PRESENTATION,
+    reload: 'rifleRockLock',
     muzzle: [0, 1.8, -34.9],
     sightTop: 5,
     sights: [
@@ -836,6 +824,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.HEIMDALL]: {
     runes: [engraveOn(1.55, 1, 'algiz', 2.2, 1.3, -4), engraveOn(-1.55, -1, 'algiz', 2.2, 1.3, -4)],
     ...RIFLE_PRESENTATION,
+    reload: 'rifleBoltCatch',
     muzzle: [0, 1.9, -34.9],
     ...reflex(3.4, -2.2, 1, 'algiz'),
     casing: casing(CASING_BRASS.variant, 1.25, [1.7, 2.55, -4]),
@@ -854,6 +843,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.TYR]: {
     runes: [engraveOn(1.7, 1, 'tiwaz', 2.4, 1.9, -4), engraveOn(-1.7, -1, 'tiwaz', 2.4, 1.9, -4)],
     ...RIFLE_PRESENTATION,
+    reload: 'rifleHandleUp',
     muzzle: [0, 1.9, -33.9],
     ...reflex(3.75, -2.5, 1, 'tiwaz'),
     casing: casing(CASING_BRASS.variant, 1.3, [1.8, 2.5, -4.5]),
@@ -872,6 +862,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.FREYR]: {
     runes: [engraveOn(1.55, 1, 'fehu', 2.4, 1.3, -2), engraveOn(-1.55, -1, 'fehu', 2.4, 1.3, -2)],
     ...RIFLE_PRESENTATION,
+    reload: 'bullpupBehindGrip',
     muzzle: [0, 1.85, -27.9],
     sightTop: 4.8,
     sights: [
@@ -896,6 +887,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.VIDAR]: {
     runes: [engraveOn(1.8, 1, 'othala', 2.4, 1.3, -2), engraveOn(-1.8, -1, 'othala', 2.4, 1.3, -2)],
     ...RIFLE_PRESENTATION,
+    reload: 'bullpupLongPull',
     muzzle: [0, 1.95, -32.9],
     sightTop: 8.4,
     casing: casing(CASING_BRASS.variant, 1.25, [1.8, 2.75, 5.7]),
@@ -915,6 +907,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.ODIN]: {
     runes: [engraveOn(1.65, 1, 'ansuz', 2.2, 1.5, -3), engraveOn(-1.65, -1, 'ansuz', 2.2, 1.5, -3)],
     ...RIFLE_PRESENTATION,
+    reload: 'rifleClippedMags',
     muzzle: [0, 1.8, -32.9],
     sightTop: 8.5,
     casing: casing(CASING_BRASS.variant, 1.28, [1.85, 2.6, -3]),
@@ -938,7 +931,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     casing: casing(CASING_BRASS.variant, 1.38, [1.9, 2.4, 1]),
     voice: { noiseFreq: 1240, noiseQ: 0.67, decay: 0.18, thump: 78, thumpDecay: 0.13, tail: 0.7, gain: 0.88, crack: 3750 },
     shotMotion: 'bolt',
-    reload: EXCHANGE.sniper,
+    reload: 'boltShortThrow',
     geometry: {
       receiver: [2.65, 3.8, 15, 1.35, -3.7],
       barrel: [1.05, 1.05, 23, 1.7, -22],
@@ -953,6 +946,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.FENRIR]: {
     runes: [engraveOn(1.75, 1, 'nauthiz', 2.2, 1.5, -4), engraveOn(-1.75, -1, 'nauthiz', 2.2, 1.5, -4)],
     ...SNIPER_PRESENTATION,
+    reload: 'sniperSlapHandle',
     muzzle: [0, 1.9, -43.4],
     sightTop: 8.2,
     casing: casing(CASING_BRASS.variant, 1.45, [2, 2.75, -4.6]),
@@ -971,6 +965,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   [WEAPON.SURTR]: {
     runes: [engraveOn(1.65, 1, 'kaunan', 2.2, 1.45, -4), engraveOn(-1.65, -1, 'kaunan', 2.2, 1.45, -4)],
     ...SNIPER_PRESENTATION,
+    reload: 'sniperSideRack',
     muzzle: [0, 1.8, -40.4],
     sightTop: 7.8,
     casing: casing(CASING_BRASS.variant, 1.34, [1.85, 2.6, -4.8]),

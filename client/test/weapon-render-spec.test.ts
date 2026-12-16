@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WEAPON, WEAPONS, reloadCursor, reloadTotalTicks, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { DEFAULT_KICK, REFLEX_RISE_UNITS, renderSpec } from '../src/game/render/weapon-render-spec.ts';
-import { reloadPose } from '../src/game/render/reload-anim.ts';
+import { reloadMechanism, reloadPose } from '../src/game/render/reload-anim.ts';
 import { kickFeelFor, usesKickFeel } from '../src/game/render/kick-anim.ts';
 import { placementFor } from '../src/game/render/weapon-placement.ts';
 import { Box3, Mesh, Object3D, TorusGeometry, Vector3 } from 'three';
@@ -30,10 +30,10 @@ const BASELINE: Readonly<Record<string, ReturnType<typeof measurements>[]>> = {
   ],
   // The R7's red dot optic tops out at 7.9 (its upper frame bar over the dot, 6.2 up).
   rifle: [
-    [[-1.65,-9.65446,-33.8],[2.55,7.9,14.5],[0,1.8,-34],[0,-0.9,-8],[0,-0.98723,-0.15932],[0,0,0],[0,0,4.5],null,[2.4,2.6,-5],[0,-4.1,-8],null,null,null,null,null],
+    [[-1.65,-9.65446,-33.8],[2.55,7.9,14.5],[0,1.8,-34],[0,-0.9,-8],[0,-0.98723,-0.15932],[0,0,0],[0,0,4.5],[2.4,2.6,-5],[2.4,2.6,-5],[0,-4.1,-8],null,null,null,null,null],
   ],
   smg: [
-    [[-1.55,-8.99621,-14],[2.8,5.3,11.5],[0,1.6,-14.5],[0,-4,-5.5],[0,-0.9968,-0.07991],[0,0,0],[0,0,4.5],null,null,[0,-7.2,-5.5],null,null,null,null,null],
+    [[-1.55,-8.99621,-14],[2.8,5.3,11.5],[0,1.6,-14.5],[0,-4,-5.5],[0,-0.9968,-0.07991],[0,0,0],[0,0,4.5],null,[2.6,2.6,-2],[0,-7.2,-5.5],null,null,null,null,null],
   ],
   shotgun: [
     [[-1.52367,-5.2089,-29],[1.5,3.45,16.72261],[0,2.1,-29.5],null,[0,-1,0],[0,0,0],[0,0,5],null,null,[0,-3.4,-7],[-0.5,-2.3,-5],null,null,null,null],
@@ -42,7 +42,7 @@ const BASELINE: Readonly<Record<string, ReturnType<typeof measurements>[]>> = {
     [[-1.85236,-7.25,-41.7],[3.95,7.6,16.5],[0,1.8,-42],[0,-3.6,-6],[0,-1,0],[0,0,0],[0,0,5.5],[4.4,2.2,1.8],null,[0,-6.8,-6],null,[2.2,2.4,1],null,null,null],
   ],
   lmg: [
-    [[-4.8,-7.05,-33.5],[3.9,6.7,15],[0,2,-34],[-0.6,-3.8,-4],[0,-1,0],[0,0,0],[0,0,5],null,null,[-4.5,4,-6],null,null,[2.3,4.5,-7.5],null,[-4.5,4,-6]],
+    [[-4.8,-7.05,-33.5],[3.9,6.7,15],[0,2,-34],[-0.6,-3.8,-4],[0,-1,0],[0,0,0],[0,0,5],null,[3.9,3,-1],[-4.5,4,-6],null,null,[2.3,4.5,-7.5],null,[-4.5,4,-6]],
   ],
   mgl: [
     [[-5.675,-8.35033,-25.035],[5.675,9.6,10.7],[0,4.6,-25],null,[0,-1,0],null,[0,0,0],null,null,[-6,-4,-8.5],null,null,[-4.5,0.4,-8.5],[4.5,0.4,0],[-6,-4,-8.5]],
@@ -89,7 +89,7 @@ test('every weapon supplies render tuning and the parts required by its family',
     }
     assert.ok(spec.voice && spec.voice.gain > 0);
     assert.ok(def.reloadTiming && reloadTotalTicks(def.reloadTiming, def.mag) > 0);
-    if (spec.reload === 'special') {
+    if (reloadMechanism(def.id).kind === 'drum') {
       assert.ok(rig.drum && rig.cover && rig.supportHandReach);
       assert.equal(rig.drum.chambers.length, def.mag);
       assert.equal(rig.drum.ejectOnFire, family === 'special');
@@ -130,12 +130,12 @@ test('the bullpup rifles seat their magazines behind the firing grip', () => {
   }
 });
 
-test('self-loading snipers rack their charging handle without lifting a bolt', () => {
+test('self-loading snipers rack their charging handle with the supporting hand, not by turning a bolt', () => {
   for (const id of [WEAPON.FENRIR, WEAPON.SURTR]) {
     const { spec, rig } = buildWeapon(id);
-    assert.ok(rig.bolt && rig.supportBoltGrip);
+    // The handle rides up into its notch (the Fenrir's slap), but the shooting hand never leaves the grip and no bolt is turned.
+    assert.ok(rig.bolt && rig.supportBoltGrip && rig.boltLift > 0);
     assert.equal(rig.boltGrip, null);
-    assert.equal(rig.boltLift, 0);
     assert.equal(spec.shotMotion, undefined);
   }
   const scout = buildWeapon(WEAPON.ULLR);
@@ -147,16 +147,17 @@ test('an unregistered weapon cannot build an icon using another weapon model', (
   assert.throws(() => buildWeapon(-1 as WeaponId), /Missing render spec/);
 });
 
-// P1b samples every half tick, including single-shell and full shotgun reloads.
+// Samples every half tick, including single-shell and full shotgun reloads. The hash covers the whole `ReloadPose`, so adding
+// a field changes the hashes of sampled reloads. Ragnarök and Trovão also change existing pose channels.
 const ANIMATION_BASELINE: Readonly<Record<string, string>> = {
   hammer: 'd026c23ff3f25a61001df3b89654709875e356ed9f9fd02238285f333ba1b164',
-  pistol: '40ffcf408936a42cc8397e5010835322348ccf42dfe87013d147923e54e57f73',
-  rifle: 'c32fe6b2dda3ffd935e98ce237ed422cf0f86324754770eb006a3a940d4a7bee',
-  smg: '6a6171eacde496d860fab9c04e4174bde7ddeef9426e5fa1af0a7211cea52be4',
-  shotgun: '8fa38889358dffacef4eab315246dd8fbc045cf94483e72f6e1938e966341fec',
-  sniper: '6c142903f61085307a55758558401c1be92a48592423269ab27e8b3eb911c394',
-  lmg: 'f5086e606f68564fd05bf25409925cfd5a1e31f623c282eea996b3134e71a38b',
-  mgl: 'a3298d7ae5b58e7012d5a8172259e81ed8ff7868b283970c817118aca5c54ca0',
+  pistol: '6c5fe4a76c0e282dd9e326d8a70166493b5f411a9774f6f5990a25ef24f153e8',
+  rifle: '8ad8cf41656219cbd481b8f54021169e323f4bdc6d9499315ca5615f9f4572f1',
+  smg: '0584a3327cdb94dbf250f27196d2db3ca9b88dbc9e1fc572832735e9516ae6a4',
+  shotgun: '78660c90b6695c4f1bf96e11fb2753448cb546193b2c9340d59d66b0147e5145',
+  sniper: '207eee73feae106e923ae031d9c407ab72a36ff20e46380f0af77c1bd2a88387',
+  lmg: 'c19a1e4acb7b1bf8384ef0a570338bf1af88c409ff3c0a5080df985b5fcbc344',
+  mgl: 'ac986761dacdf558317aa9c654c9d59cbea86810ac2825abc317409b501bd047',
 };
 
 function sampleAnimation(def: WeaponDef): string {

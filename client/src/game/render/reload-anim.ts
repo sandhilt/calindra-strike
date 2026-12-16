@@ -1,5 +1,9 @@
 import { RELOAD_CUE_AT, type ReloadCursor, type WeaponId } from '@calindra-strike/shared';
-import { renderSpec, type MagazineExchange } from './weapon-render-spec.ts';
+import { renderSpec } from './weapon-render-spec.ts';
+import {
+  type ActionClose, type BeltMechanism, type DrumMechanism, type MagazineMechanism, type ReloadMechanism,
+  type ShellMechanism, SPARE_APPEARS_DELAY, reloadStyle,
+} from './reload-style.ts';
 
 /**
  * What the viewmodel does at one moment of a reload, as unit amounts the
@@ -20,6 +24,10 @@ export interface ReloadPose {
   spareVisible: boolean;
   /** Pitch away from the seated angle, in radians. */
   sparePitch: number;
+  /** How far the fresh magazine still stands toward the middle of the view, in model units (see `MagazineMechanism.spareFrom`). */
+  spareSide: number;
+  /** How far it still stands toward the eye, in model units. */
+  spareForward: number;
   /** Short jolt as the fresh magazine seats or a shell drops in, 0..1. */
   seatKick: number;
   /** Slide, handle or pump drawn back, 0..1. */
@@ -30,6 +38,12 @@ export interface ReloadPose {
   boltHand: number;
   /** Supporting hand moves from the magazine grip to the slide or charging handle, 0..1. */
   supportBolt: number;
+  /** Supporting hand moves from the magazine it carries to what the gun is fed through, 0..1: the belt gun's tray and cover. */
+  supportFeed: number;
+  /** Within the feed, 0 the hand is on the tray end of the belt, 1 on the swinging edge of the cover it throws open and shuts. */
+  handOnCover: number;
+  /** Supporting hand blends from its last grip on the empty magazine to the fresh one, 0..1. */
+  spareHand: number;
   /** The shell below the loading port, 1 far below .. 0 at the port. */
   shellLift: number;
   /** How far the supporting hand is from the loading port along the shell's path, 0..1. */
@@ -62,11 +76,16 @@ export const RESTING_RELOAD_POSE: Readonly<ReloadPose> = {
   spareLift: 1,
   spareVisible: false,
   sparePitch: 0,
+  spareSide: 0,
+  spareForward: 0,
   seatKick: 0,
   boltPull: 0,
   boltLift: 0,
   boltHand: 0,
   supportBolt: 0,
+  supportFeed: 0,
+  handOnCover: 0,
+  spareHand: 0,
   shellLift: 1,
   shellHandLift: 0,
   shellVisible: false,
@@ -89,85 +108,215 @@ const smooth = (v: number): number => {
 const ramp = (t: number, from: number, to: number): number => smooth((t - from) / (to - from));
 const pulse = (t: number, from: number, to: number): number => Math.sin(Math.PI * clamp01((t - from) / (to - from)));
 
-/** Share of the out phase the old magazine takes to fall clear. */
-const MAG_FALL_SPAN = 0.3;
-/** The fresh magazine takes over where the old one left the view, so a belt hanging from it does not jump. */
-const SPARE_APPEARS_AT = RELOAD_CUE_AT.out + MAG_FALL_SPAN;
-const SPARE_ARRIVES_BELOW_WELL = 0.25;
-const TILT_WHILE_SEATING = 0.8;
-const SHELL_TILT = 0.55;
-/** The AWP magazine is rocked toward the shooter as it leaves and as the fresh one arrives, like the R7, so it reads from the front (tuning value, radians). */
-/** Offset from the loading port to the pickup point, in local viewmodel units. */
-export const SHELL_PICKUP_OFFSET = [-2, -16, -6] as const;
-/**
- * Machine gun. Out: the cover opens, the belt end lifts off the tray and is swung out clear of the receiver, and only then does
- * the box fall with it. In: the fresh box seats first (the clack at RELOAD_CUE_AT.in), the belt end swings back over the tray,
- * is set down, and the cover is slapped shut in the last stretch.
- */
-const COVER_OPENS = { from: 0.05, to: 0.3 } as const;
-const BELT_LIFTS = { from: 0.12, to: 0.28 } as const;
-const BELT_SWINGS_OUT = { from: 0.22, to: 0.38 } as const;
-const BELT_SWINGS_IN = { from: 0.76, to: 0.88 } as const;
-const BELT_LAYS = { from: 0.84, to: 0.94 } as const;
-const COVER_SHUTS = { from: 0.92 } as const;
+/** How far the handle is raised before it is drawn back, and how long it takes to drop once it is home (shares of the phase). */
+const LIFT_LEAD = 0.08;
+const LIFT_FALL = 0.14;
+/** The second tap of a two-tap seating is this share of the first, over the same span again. */
+const SECOND_TAP = 0.6;
 
-function boltCurve(t: number): { pull: number; lift: number } {
-  const pull = ramp(t, 0.1, 0.4) * (1 - ramp(t, 0.4, 0.58));
-  const lift = ramp(t, 0, 0.1) * (1 - ramp(t, 0.62, 0.78));
+/**
+ * When the heel of the hand starts and stops slapping the magazine home, as shares of the in phase: one tap over the gun's own
+ * `seat`, and a second of the same length right behind it. Every tap has to land inside the phase, or the kick is cut off
+ * mid-slap when the bolt phase takes over and the gun snaps (`client/test/reload-style.test.ts` holds every row to it).
+ */
+export function seatingWindow({ seat, seatTaps }: MagazineMechanism): readonly [from: number, to: number] {
+  const from = RELOAD_CUE_AT.in + seat[0];
+  return [from, from + (seat[1] - seat[0]) * seatTaps];
+}
+
+/** The slap itself at one moment of the in phase: one pulse, or two with the second a little softer. */
+function seatingKick(m: MagazineMechanism, t: number): number {
+  const [from, to] = seatingWindow(m);
+  const tap = (to - from) / m.seatTaps;
+  return pulse(t, from, from + tap) + (m.seatTaps === 2 ? SECOND_TAP * pulse(t, from + tap, to) : 0);
+}
+
+/**
+ * Shares of the out phase: how early a free-dropping gun's fresh magazine is already in the hand, and how long the hand takes
+ * to close on it. Both are slow enough that the hand never jumps on the shortest reload in the roster (tuning values).
+ */
+const SPARE_LEAD = 0.2;
+const HAND_GRAB = 0.18;
+
+/** The moving part at one moment of the stroke that closes the action, `t` running over its phase. */
+function actionAt(close: ActionClose, t: number): { pull: number; lift: number } {
+  const [drawFrom, drawTo, homeFrom, homeTo] = close.work;
+  const pull = close.pull * ramp(t, drawFrom, drawTo) * (1 - ramp(t, homeFrom, homeTo));
+  const lift = close.lift ? ramp(t, Math.max(0, drawFrom - LIFT_LEAD), drawFrom) * (1 - ramp(t, homeTo, homeTo + LIFT_FALL)) : 0;
   return { pull, lift };
 }
 
-function exchangePose({ phase, t }: ReloadCursor, exchange: MagazineExchange): ReloadPose {
+function magazinePose({ phase, t }: ReloadCursor, m: MagazineMechanism): ReloadPose {
   const pose = { ...RESTING_RELOAD_POSE };
-  const { clearAt, approach, rockRad, settle, seat, freeFall, liftsBolt } = exchange;
+  const { clearAt, approach, rockRad, release, settle, seat, seatTaps, spareFrom, action } = m;
+  const [inward, forward] = spareFrom;
   const released = RELOAD_CUE_AT.out;
   const seated = RELOAD_CUE_AT.in;
-  const racking = RELOAD_CUE_AT.bolt;
+  const drops = release === 'drops';
+  const supportWorks = action.hand === 'support';
   switch (phase) {
     case 'out': {
+      // `drops`: the hand comes up with the fresh magazine while the empty is still falling. `stripped`: the same hand pulls
+      // the empty out, lets it go and comes back with the fresh one. Either way it is on the magazine the player can see.
+      const spareAt = drops ? Math.max(0.02, clearAt - SPARE_LEAD) : clearAt + SPARE_APPEARS_DELAY;
       pose.tilt = ramp(t, 0, released);
       pose.magGone = t >= clearAt;
-      const spareAt = clearAt + 0.08;
       pose.spareVisible = t >= spareAt;
       pose.spareLift = 1 - (1 - approach) * ramp(t, spareAt, 1);
-      pose.magDrop = freeFall ? ramp(t, released, clearAt) ** 2 : ramp(t, 0.47, clearAt);
-      pose.magPitch = rockRad * ramp(t, released, 0.52);
+      pose.magDrop = drops ? ramp(t, released, clearAt) ** 2 : ramp(t, 0.47, clearAt);
+      pose.magPitch = rockRad * ramp(t, released, clearAt);
       pose.sparePitch = rockRad;
-      pose.hand = freeFall ? ramp(t, spareAt, 0.85) : ramp(t, 0.05, released);
+      pose.hand = drops ? ramp(t, spareAt, spareAt + HAND_GRAB) : ramp(t, 0.05, released);
+      // A stripped magazine's drop and pitch stop at clearAt. The hand holds that release point until the spare appears,
+      // then crosses to the spare before it starts into the well. A free drop sends the hand straight to the spare.
+      pose.spareHand = drops ? 1 : ramp(t, spareAt, 1);
       break;
     }
     case 'in':
       pose.tilt = 1;
       pose.magGone = true;
       pose.spareVisible = true;
+      pose.spareHand = 1;
       pose.spareLift = approach * (1 - ramp(t, 0, seated));
       pose.sparePitch = rockRad * (1 - ramp(t, 0.35, seated));
-      pose.seatKick = pulse(t, seated + seat[0], seated + seat[1]);
+      pose.seatKick = seatingKick(m, t);
       pose.hand = 1;
-      pose.supportBolt = ramp(t, seated + 0.04, 1);
+      pose.supportBolt = supportWorks ? ramp(t, seated + 0.04, 1) : 0;
       // The shooting hand starts for the bolt before the phase begins, so it is already there when the bolt phase opens.
-      pose.boltHand = ramp(t, 0.6, 1);
+      pose.boltHand = supportWorks ? 0 : ramp(t, 0.6, 1);
       break;
-    case 'bolt':
+    case 'bolt': {
       pose.tilt = 1 - ramp(t, settle[0], settle[1]);
       pose.magGone = true;
       pose.spareVisible = true;
+      pose.spareHand = 1;
       pose.spareLift = 0;
-      pose.boltPull = ramp(t, racking, 0.39) * (1 - ramp(t, 0.42, 0.54));
-      // The handle rises before it slides back and drops after it has gone home; only the bolt-action rifle has one.
-      if (liftsBolt) pose.boltLift = ramp(t, Math.max(0, racking - 0.08), racking) * (1 - ramp(t, 0.54, 0.62));
-      pose.boltHand = 1 - ramp(t, 0.65, 0.97);
+      const worked = actionAt(action, t);
+      pose.boltPull = worked.pull;
+      pose.boltLift = worked.lift;
+      pose.boltHand = supportWorks ? 0 : 1 - ramp(t, 0.65, 0.97);
       pose.hand = 1 - ramp(t, 0.54, 0.93);
-      pose.supportBolt = 1;
+      pose.supportBolt = supportWorks ? 1 : 0;
       break;
+    }
   }
+  pose.spareSide = inward * pose.spareLift;
+  pose.spareForward = forward * pose.spareLift;
+  pose.dip = m.dip * pose.tilt;
   return pose;
 }
 
-function launcherReloadPose({ phase, t }: ReloadCursor, coverOpenAt: number): ReloadPose {
+function shellPose({ phase, t, shell }: ReloadCursor, m: ShellMechanism, shells: number): ReloadPose {
+  const pose = { ...RESTING_RELOAD_POSE };
+  switch (phase) {
+    case 'start':
+      pose.tilt = m.tilt * ramp(t, 0, 1);
+      pose.hand = ramp(t, 0, 1);
+      pose.shellHandLift = 1;
+      break;
+    case 'shell':
+      pose.tilt = m.tilt;
+      pose.hand = 1;
+      pose.shellVisible = t < RELOAD_CUE_AT.shell;
+      pose.shellLift = 1 - ramp(t, 0, RELOAD_CUE_AT.shell);
+      pose.shellHandLift = pose.shellLift;
+      if (shell + 1 < shells) pose.shellHandLift += ramp(t, RELOAD_CUE_AT.shell, 1);
+      pose.seatKick = 0.5 * pulse(t, RELOAD_CUE_AT.shell, 1);
+      break;
+    case 'pump': {
+      const worked = actionAt(m.close, t);
+      pose.tilt = m.tilt * (1 - ramp(t, 0, 0.6));
+      // The hand comes off the loading port onto what it works before the stroke draws, so the gun is never pumped from the
+      // port with the glove a hand's reach behind the forend.
+      pose.hand = 1 - ramp(t, 0, m.handLeaves);
+      pose.boltPull = worked.pull;
+      pose.boltLift = worked.lift;
+      break;
+    }
+  }
+  pose.dip = 0.5 * pose.tilt;
+  return pose;
+}
+
+/** Share of the machine gun's out phase the ammunition box takes to fall clear, so the belt hanging from it does not jump. */
+const BOX_FALL_SPAN = 0.3;
+
+/**
+ * Machine gun. Out: the cover opens, the belt end lifts off the tray and is swung out clear of the receiver, and only then does
+ * the box fall with it. In: the fresh box seats first (the clack at RELOAD_CUE_AT.in), the belt end swings back over the tray,
+ * is set down, and the cover is slapped shut in the last stretch.
+ *
+ * `supportFeed` says where the glove is through all of it: on the tray and cover while they are worked, and on the box only
+ * while it is being carried, so nothing opens, lays itself down or shuts with no hand on it. `handOnCover` splits the feed
+ * between the two parts that move, so the glove rides the belt end off and back onto the tray and the cover's edge round its
+ * hinge, rather than standing beside the receiver while they move themselves.
+ */
+function beltPose({ phase, t }: ReloadCursor, m: BeltMechanism): ReloadPose {
+  const pose = { ...RESTING_RELOAD_POSE };
+  const spareAppears = RELOAD_CUE_AT.out + BOX_FALL_SPAN;
+  switch (phase) {
+    case 'out': {
+      const dropped = clamp01((t - RELOAD_CUE_AT.out) / BOX_FALL_SPAN);
+      pose.tilt = ramp(t, 0, 0.3);
+      // The hand leaves the handguard for the cover first: it is on it before the cover starts to swing.
+      pose.hand = ramp(t, 0, m.coverOpens[0]);
+      pose.magDrop = dropped * dropped;
+      pose.magGone = dropped >= 1;
+      pose.spareVisible = t >= spareAppears;
+      pose.spareLift = 1 - 0.75 * ramp(t, spareAppears, 1);
+      pose.cover = ramp(t, m.coverOpens[0], m.coverOpens[1]);
+      pose.beltLaid = 1 - ramp(t, m.beltLifts[0], m.beltLifts[1]);
+      pose.beltClear = ramp(t, m.beltSwingsOut[0], m.beltSwingsOut[1]);
+      // The hand opens the cover and takes the belt off the tray; it leaves only once the fresh box is in view to be carried,
+      // so it never follows the empty one down.
+      pose.supportFeed = 1 - ramp(t, spareAppears, 1);
+      pose.handOnCover = 1 - ramp(t, m.coverOpens[1], m.beltLifts[0]);
+      pose.spareHand = 1;
+      break;
+    }
+    case 'in':
+      pose.magGone = true;
+      pose.spareVisible = true;
+      pose.spareHand = 1;
+      pose.tilt = 1 - 0.2 * ramp(t, RELOAD_CUE_AT.in, 1);
+      // The hand stays on the gun right through: it carries the box in, then lays the belt and slaps the cover shut.
+      pose.hand = 1;
+      pose.spareLift = 0.25 * (1 - ramp(t, 0, RELOAD_CUE_AT.in));
+      pose.seatKick = pulse(t, RELOAD_CUE_AT.in, 1);
+      pose.beltClear = 1 - ramp(t, m.beltSwingsIn[0], m.beltSwingsIn[1]);
+      pose.beltLaid = ramp(t, m.beltLays[0], m.beltLays[1]);
+      pose.cover = 1 - ramp(t, m.coverShutsFrom, 1);
+      // Once the box has clacked home the hand goes back to the belt end, lays it on the tray and slaps the cover down.
+      pose.supportFeed = ramp(t, RELOAD_CUE_AT.in, m.beltSwingsIn[0]);
+      // Having set the belt down it sweeps on to the cover's edge and takes it with it.
+      pose.handOnCover = ramp(t, m.beltLays[1], m.coverShutsFrom);
+      break;
+    case 'bolt': {
+      pose.magGone = true;
+      pose.spareVisible = true;
+      pose.spareHand = 1;
+      // It leaves the cover for the handle, so it is still on the cover where the in phase left it.
+      pose.handOnCover = 1;
+      pose.spareLift = 0;
+      pose.tilt = 0.8 * (1 - ramp(t, 0, 0.5));
+      const worked = actionAt(m.rack, t);
+      pose.boltPull = worked.pull;
+      pose.boltLift = worked.lift;
+      // The same hand slides off the shut cover onto the charging handle, draws it, and comes back to the handguard.
+      pose.supportFeed = 1;
+      pose.supportBolt = ramp(t, 0, m.rack.work[0]);
+      pose.hand = 1 - ramp(t, 0.7, 0.95);
+      break;
+    }
+  }
+  pose.dip = 0.5 * pose.tilt;
+  return pose;
+}
+
+function drumPose({ phase, t }: ReloadCursor, m: DrumMechanism): ReloadPose {
   const pose = { ...RESTING_RELOAD_POSE };
   if (phase === 'out') {
-    pose.cover = ramp(t, RELOAD_CUE_AT.out, coverOpenAt);
+    pose.cover = ramp(t, RELOAD_CUE_AT.out, m.coverOpenAt);
     pose.drumDump = ramp(t, 0.45, 1);
   }
   if (phase === 'in') {
@@ -187,77 +336,27 @@ function launcherReloadPose({ phase, t }: ReloadCursor, coverOpenAt: number): Re
   return pose;
 }
 
-export function reloadPose(cursor: ReloadCursor | null, weapon?: WeaponId, reloadShells = 0): ReloadPose {
+/** The mechanism a weapon's reload shows, from its render spec's `reload` style. */
+export function reloadMechanism(weapon: WeaponId): ReloadMechanism {
+  return reloadStyle(renderSpec(weapon).reload);
+}
+
+export function reloadPose(cursor: ReloadCursor | null, weapon: WeaponId, reloadShells = 0): ReloadPose {
   if (!cursor) return RESTING_RELOAD_POSE;
-  const spec = weapon === undefined ? undefined : renderSpec(weapon);
-  const reload = spec?.reload;
-  if (reload === 'special') return launcherReloadPose(cursor, spec?.family === 'revolver' ? 0.45 : 0.85);
-  if (typeof reload === 'object') return exchangePose(cursor, reload);
-  const { phase, t } = cursor;
-  const pose: ReloadPose = { ...RESTING_RELOAD_POSE };
-  switch (phase) {
-    case 'out': {
-      pose.tilt = ramp(t, 0, 0.3);
-      pose.hand = ramp(t, 0, 0.4);
-      const fall = clamp01((t - RELOAD_CUE_AT.out) / MAG_FALL_SPAN);
-      pose.magDrop = fall * fall;
-      pose.magGone = fall >= 1;
-      pose.spareVisible = t >= SPARE_APPEARS_AT;
-      pose.spareLift = 1 - (1 - SPARE_ARRIVES_BELOW_WELL) * ramp(t, SPARE_APPEARS_AT, 1);
-      pose.cover = ramp(t, COVER_OPENS.from, COVER_OPENS.to);
-      pose.beltLaid = 1 - ramp(t, BELT_LIFTS.from, BELT_LIFTS.to);
-      pose.beltClear = ramp(t, BELT_SWINGS_OUT.from, BELT_SWINGS_OUT.to);
-      break;
-    }
-    case 'in': {
-      pose.magGone = true;
-      pose.spareVisible = true;
-      pose.tilt = 1 - (1 - TILT_WHILE_SEATING) * ramp(t, RELOAD_CUE_AT.in, 1);
-      pose.hand = 1 - ramp(t, 0.8, 1);
-      pose.spareLift = SPARE_ARRIVES_BELOW_WELL * (1 - ramp(t, 0, RELOAD_CUE_AT.in));
-      pose.seatKick = pulse(t, RELOAD_CUE_AT.in, 1);
-      pose.boltHand = ramp(t, 0.85, 1);
-      pose.beltClear = 1 - ramp(t, BELT_SWINGS_IN.from, BELT_SWINGS_IN.to);
-      pose.beltLaid = ramp(t, BELT_LAYS.from, BELT_LAYS.to);
-      pose.cover = 1 - ramp(t, COVER_SHUTS.from, 1);
-      break;
-    }
-    case 'bolt': {
-      pose.magGone = true;
-      pose.spareVisible = true;
-      pose.spareLift = 0;
-      pose.tilt = TILT_WHILE_SEATING * (1 - ramp(t, 0, 0.5));
-      const bolt = boltCurve(t);
-      pose.boltPull = bolt.pull;
-      pose.boltLift = bolt.lift;
-      pose.boltHand = 1 - ramp(t, 0.8, 0.95);
-      break;
-    }
-    case 'start': {
-      pose.tilt = SHELL_TILT * ramp(t, 0, 1);
-      pose.hand = ramp(t, 0, 1);
-      pose.shellHandLift = 1;
-      break;
-    }
-    case 'shell': {
-      pose.tilt = SHELL_TILT;
-      pose.hand = 1;
-      pose.shellVisible = t < RELOAD_CUE_AT.shell;
-      pose.shellLift = 1 - ramp(t, 0, RELOAD_CUE_AT.shell);
-      pose.shellHandLift = pose.shellLift;
-      if (cursor.shell + 1 < reloadShells) pose.shellHandLift += ramp(t, RELOAD_CUE_AT.shell, 1);
-      pose.seatKick = 0.5 * pulse(t, RELOAD_CUE_AT.shell, 1);
-      break;
-    }
-    case 'pump': {
-      pose.tilt = SHELL_TILT * (1 - ramp(t, 0, 0.6));
-      pose.hand = 1 - ramp(t, 0, 0.2);
-      pose.boltPull = ramp(t, 0, 0.45) * (1 - ramp(t, 0.45, 0.8));
-      break;
-    }
+  const mechanism = reloadMechanism(weapon);
+  switch (mechanism.kind) {
+    case 'magazine': return magazinePose(cursor, mechanism);
+    case 'shells': return shellPose(cursor, mechanism, reloadShells);
+    case 'belt': return beltPose(cursor, mechanism);
+    case 'drum': return drumPose(cursor, mechanism);
+    case 'none': return RESTING_RELOAD_POSE;
   }
-  pose.dip = 0.5 * pose.tilt;
-  return pose;
+}
+
+/** Offset from the loading port to where the hand picks a round up, for a gun fed one round at a time; null for every other gun. */
+export function shellPickupOf(weapon: WeaponId): readonly [number, number, number] | null {
+  const mechanism = reloadMechanism(weapon);
+  return mechanism.kind === 'shells' ? mechanism.feedFrom : null;
 }
 
 /** Shares of the AWP bolt cycle after a shot, CS 1.6 style: the kick settles, the gun rolls, the bolt is worked, it returns. */
@@ -276,6 +375,9 @@ const BOLT_CYCLE = {
   casingTo: 0.8,
 } as const;
 
+/** The stroke the shooting hand works between two bolt-action shots: the same lift, draw and drive as a reload's. */
+const SHOT_BOLT: ActionClose = { pull: 1, lift: true, hand: 'shooting', work: [0.1, 0.4, 0.4, 0.58] };
+
 /** How far the spent cartridge has flown, 0..1, for the bolt's work `u` (0..1), or -1 while none is in the air. */
 function casingFlight(u: number): number {
   const { casingFrom, casingTo } = BOLT_CYCLE;
@@ -290,14 +392,15 @@ export function boltCyclePose(t: number): ReloadPose | null {
   if (t < 0 || t >= 1) return null;
   const c = BOLT_CYCLE;
   const roll = ramp(t, c.rollFrom, c.rollIn) * (1 - ramp(t, c.rollOut, 1));
-  const bolt = boltCurve((t - c.workFrom) / (c.workTo - c.workFrom));
+  const u = (t - c.workFrom) / (c.workTo - c.workFrom);
+  const worked = actionAt(SHOT_BOLT, u);
   return {
     ...RESTING_RELOAD_POSE,
     tilt: c.roll * roll,
     dip: 0.35 * roll,
-    boltPull: t < c.workFrom ? 0 : bolt.pull,
-    boltLift: t < c.workFrom ? 0 : bolt.lift,
+    boltPull: t < c.workFrom ? 0 : worked.pull,
+    boltLift: t < c.workFrom ? 0 : worked.lift,
     boltHand: ramp(t, c.reachFrom, c.workFrom) * (1 - ramp(t, c.releaseFrom, c.releaseTo)),
-    casing: casingFlight((t - c.workFrom) / (c.workTo - c.workFrom)),
+    casing: casingFlight(u),
   };
 }

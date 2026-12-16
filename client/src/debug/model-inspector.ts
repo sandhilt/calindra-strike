@@ -40,6 +40,8 @@ export interface ModelInspectorStart {
   view?: InspectView;
   /** Opens with the gun animating (the **animar** row on). Ignored without an `InspectorAnimation`. */
   animate?: boolean;
+  /** Whether the animated gun starts with its gloves and sleeves on. */
+  hands?: boolean;
 }
 
 /**
@@ -297,6 +299,13 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
     setAnimate(true);
     const box = animateRow.querySelector('input');
     if (box) box.checked = true;
+    if (start.hands) {
+      hands = true;
+      animation.view.setHandsVisible(true);
+      const handsBox = handsRow.querySelector('input');
+      if (handsBox) handsBox.checked = true;
+      writeReadout();
+    }
   }
 
   return {

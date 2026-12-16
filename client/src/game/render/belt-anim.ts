@@ -83,6 +83,15 @@ export function reachedPath(laid: number, clear: number, fall: BeltPoint = NO_FA
   });
 }
 
+/**
+ * The tray end of the belt, which is where the supporting hand holds it: the last waypoint of the bent path. The hand follows
+ * this instead of a fixed point on the receiver, so the belt is never lifted off the tray or laid back on it by itself.
+ */
+export function beltEndAt(laid: number, clear: number, fall: BeltPoint = NO_FALL): BeltPoint {
+  const bent = reachedPath(laid, clear, fall);
+  return bent[bent.length - 1];
+}
+
 /** Slots per second the belt travels while the gun fires, how quickly it gets to and from that pace, and how long one shot keeps it going. */
 export const BELT_FLOW_SLOTS_PER_S = 5;
 const BELT_FLOW_EASE_PER_S = 14;

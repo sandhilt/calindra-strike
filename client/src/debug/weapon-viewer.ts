@@ -385,7 +385,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   function enterModel() {
     shotFx.clear();
     scopeHost.classList.remove('on');
-    inspector = createModelInspector(renderer, environment.texture, { weapon, skin, view: request?.view ?? undefined, animate: request?.animate }, () => (panel.hidden ? 0 : panel.getBoundingClientRect().right), inspectorAnimation);
+    inspector = createModelInspector(renderer, environment.texture, { weapon, skin, view: request?.view ?? undefined, animate: request?.animate, hands: request?.hands }, () => (panel.hidden ? 0 : panel.getBoundingClientRect().right), inspectorAnimation);
     modelHost.replaceChildren(inspector.controls);
   }
 

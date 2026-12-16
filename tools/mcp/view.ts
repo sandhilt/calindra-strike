@@ -94,7 +94,7 @@ export type ViewEvent =
   | (Extract<GameEvent, { k: 'flag' | 'bomb' }> & { byName?: string })
   | Extract<GameEvent, { k: 'lead' }>
   | (Extract<GameEvent, { k: 'carrapeta' | 'blast' }> & { byName?: string })
-  | Extract<GameEvent, { k: 'frenzy' | 'express' }>
+  | Extract<GameEvent, { k: 'frenzy' | 'express' | 'delivery' }>
   | (LunchEvent & { byName?: string; colleague?: string })
   | (Extract<GameEvent, { k: 'supply' }> & { name?: string })
   | Extract<GameEvent, { k: 'take' }>
@@ -140,6 +140,7 @@ export interface WorldView {
   supplies: number[];
   flags: number[][];
   expressUntil?: number;
+  deliveryIndex?: number;
   bomb: number[];
   /** Hora de almoçar header `[attackers, endsAt]` and one row per colleague, empty in other modes. */
   lunch: number[];
@@ -219,6 +220,7 @@ export function decodeSnapshot(v: WorldView, m: Extract<ServerMsg, { t: 'snap' }
     });
   v.flags = m.fl ?? [];
   v.expressUntil = m.ex;
+  v.deliveryIndex = m.dl;
   v.bomb = m.bm ?? [];
   v.lunch = m.lu ?? [];
   v.colleagues = m.lc ?? [];
@@ -405,7 +407,7 @@ export function renderView(
     lunch: describeLunch(v, describeRelative),
     economy: describeEconomy(v),
     carrapeta: describeCarrapeta(v, describeRelative),
-    ctf: v.match.mode === 'ctf' ? { express: describeExpress(v) } : null,
+    ctf: v.match.mode === 'ctf' ? { express: describeExpress(v), delivery: describeDelivery(v) } : null,
     flags: v.flags.map((row, team) => ({
       team,
       state: row[0] === 0 ? 'at_base' : row[0] === 1 ? 'carried' : 'dropped',
@@ -505,6 +507,16 @@ function describeCarrapeta(v: WorldView, describeRelative: Relative) {
     frenzySecondsLeft: frenzyMsLeft / 1000,
     points: v.scores.find(row => row[0] === v.id)?.[6] ?? 0,
   };
+}
+
+export function deliveryOf(v: WorldView) {
+  if (v.match.mode !== 'ctf' || v.deliveryIndex === undefined) return undefined;
+  return getMap(v.match.map).deliveries[v.deliveryIndex];
+}
+
+function describeDelivery(v: WorldView) {
+  const spot = deliveryOf(v);
+  return spot ? { ...spot, floor: floorAt(getMap(v.match.map).floors, spot.y)?.name ?? null } : null;
 }
 
 export function flagStates(v: WorldView): FlagState[] {

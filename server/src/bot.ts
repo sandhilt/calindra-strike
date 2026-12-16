@@ -68,6 +68,7 @@ export interface BotEnv {
   players: Iterable<BotAgent>;
   carrapeta?: CarrapetaState;
   flags?: readonly FlagState[];
+  delivery?: FlagBase;
   ctfBases?: readonly FlagBase[];
   bomb?: BombState;
   bombPlaces?: BombPlaces;
@@ -108,6 +109,7 @@ export function pickCtfGoal(self: BotAgent, env: BotEnv): FlagBase | null {
   if (!ownBase || !enemyBase || !own || !enemy) return null;
   const carrier = own.kind === 'carried' ? [...env.players].find(p => p.id === own.carrier) : null;
   if (enemy.kind === 'carried' && enemy.carrier === self.id) {
+    if (own.kind === 'home') return env.delivery ?? null;
     if (own.kind === 'dropped') return own;
     return carrier?.state ?? ownBase;
   }

@@ -125,6 +125,7 @@ import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
 import { isFallen } from './fallen.ts';
 import { roundClockSeconds } from './round-clock.ts';
 import { BombRenderer, type CarrierPose } from './render/bomb.ts';
+import { DeliveryTargetView } from './render/delivery-target.ts';
 import { FlagsView } from './render/flags.ts';
 import { ColleaguesView } from './render/colleagues.ts';
 import { signCanvas } from './render/store-signs.ts';
@@ -395,6 +396,8 @@ export class ClientGame {
   private flags: FlagView[] = [];
   private expressUntil = 0;
   private flagRenderer?: FlagsView;
+  private deliveryIndex?: number;
+  private readonly deliveryView = new DeliveryTargetView();
   private flagBaseSpots: readonly { x: number; y: number; z: number }[] = [];
   /** The last leader the server announced in this match, in the mode's own key space (a team index in team modes). */
   private leadHolder: number | null = null;
@@ -894,8 +897,9 @@ export class ClientGame {
     const wanted = this.match.mode === 'ctf';
     if (wanted && !this.flagRenderer) {
       this.flagRenderer = new FlagsView(this.flagBaseSpots);
-      this.scene.add(this.flagRenderer.group);
+      this.scene.add(this.flagRenderer.group, this.deliveryView.group);
     } else if (!wanted && this.flagRenderer) {
+      this.deliveryView.group.removeFromParent();
       this.flagRenderer.dispose();
       this.flagRenderer = undefined;
     }
@@ -964,6 +968,9 @@ export class ClientGame {
     this.scene.add(this.suppliesView.group);
     this.supplyFull = this.map.supplies.map(() => true);
     this.flags = [];
+    this.deliveryIndex = undefined;
+    this.deliveryView.update(null);
+    this.deliveryView.group.removeFromParent();
     this.setExpress(0);
     this.bomb = null;
     this.announcedBombRound = '';
@@ -1093,6 +1100,7 @@ export class ClientGame {
     this.onRoundSnap(this.elimination, m.el);
     this.elimination = m.el;
     this.flags = flagViews(m.fl);
+    this.setDelivery(m.dl);
     this.setExpress(this.match.mode === 'ctf' && this.match.phase === 'live' && (m.ex ?? 0) > m.time ? m.ex ?? 0 : 0);
     this.carrapeta = this.match.mode === 'carrapeta' && this.match.phase === 'live' ? m.ca ?? null : null;
     const state = this.carrapeta;
@@ -1225,6 +1233,9 @@ export class ClientGame {
         this.effects.spray(new THREE.Vector3(...e.p), new THREE.Vector3(...e.n), e.r,
           e.rb ? RAINBOW_PAINT : this.names.get(e.id)?.personal ?? '#9b9b94');
         this.sfx.spray({ x: e.p[0], y: e.p[1], z: e.p[2] }, e.left === 0);
+        break;
+      case 'delivery':
+        this.setDelivery(e.index);
         break;
       case 'flag': {
         const actor = this.nameOf(e.by);
@@ -1625,6 +1636,19 @@ export class ClientGame {
     else this.hud.clearModeBrief();
   }
 
+  private deliveryTarget() {
+    return this.deliveryIndex === undefined ? null : this.map.deliveries[this.deliveryIndex] ?? null;
+  }
+
+  private setDelivery(index?: number): void {
+    const next = this.match.mode === 'ctf' && this.match.phase === 'live' ? index : undefined;
+    if (this.deliveryIndex === next) return;
+    this.deliveryIndex = next;
+    const spot = this.deliveryTarget();
+    this.deliveryView.update(spot);
+    if (spot) this.hud.info(`Ponto de entrega: ${spot.name}`);
+  }
+
   /** The restaurant of this round, for the beacon: null outside the mode. */
   private lunchTarget(): LunchTarget | null {
     const place = this.lunch ? this.map.restaurants[this.lunch.target] : undefined;
@@ -1679,6 +1703,7 @@ export class ClientGame {
     }
     if (info.mode !== 'carrapeta' || info.phase !== 'live') this.clearCarrapeta();
     if (info.mode !== 'ctf') this.flags = [];
+    if (info.phase !== 'live' || info.mode !== before.mode || info.map !== before.map) this.setDelivery();
     if (info.mode !== 'ctf' || info.phase !== 'live' || info.mode !== before.mode || info.map !== before.map) this.setExpress(0);
     if (info.mode !== 'almoco') {
       this.lunch = null;
@@ -2902,9 +2927,11 @@ export class ClientGame {
     if (this.match.phase === 'live') {
       const left = Math.max(0, this.match.endsAt - now);
       const sec = Math.ceil(left / 1000);
+      const delivery = this.deliveryTarget();
+      const objectiveStatus = [delivery && `entregue em ${delivery.name}`, expressStatus(this.expressUntil, now)].filter(Boolean).join(' · ');
       const status = round?.kind === 'waiting' ? 'esperando jogadores'
         : round?.kind === 'pause' ? `próxima rodada em ${Math.max(0, Math.ceil((round.nextAt - now) / 1000))} s`
-        : round ? `rodada ${round.number} · ${round.teamsAlive?.join(' × ') ?? round.alive} vivos` : expressStatus(this.expressUntil, now);
+        : round ? `rodada ${round.number} · ${round.teamsAlive?.join(' × ') ?? round.alive} vivos` : objectiveStatus;
       const mode = MODE_LABEL[this.match.mode];
       hud.setTimer(formatCountdown(sec), status ? `${mode} · ${status}` : `${this.map.name} · ${mode}`, sec <= 30);
       if (sec <= 10 && sec > 0 && sec !== this.lastBeep) {
@@ -2927,7 +2954,7 @@ export class ClientGame {
     hud.setSpectatorBar(this.spectatorBar());
     const title = `${this.map.name} · ${MODE_LABEL[this.match.mode]}`;
     hud.showScoreboard(this.watching() ? this.scoreboardOpen : this.input.down('scoreboard'), rows, title, tdm ? this.teamScores : null, scoreUnit(this.match.mode), spectatorRows(this.spectators, this.myId));
-    hud.setFlags(this.lunch ? lunchStatus(this.lunch, now, this.map.restaurants[this.lunch.target]?.name ?? 'almoço') : this.flags.map(flag => ({ team: flag.team, text: flagStatus(flag, now, id => this.nameOf(id).name) })), flagAlerts(this.flags, this.flagViewer(), now, id => this.names.get(id)?.name));
+    hud.setFlags(this.lunch ? lunchStatus(this.lunch, now, this.map.restaurants[this.lunch.target]?.name ?? 'almoço') : this.flags.map(flag => ({ team: flag.team, text: flagStatus(flag, now, id => this.nameOf(id).name) })), flagAlerts(this.flags, this.flagViewer(), now, id => this.names.get(id)?.name, this.deliveryTarget()?.name));
     this.updateBombHud(hud, now);
     hud.setExpressTag(expressTag(this.expressUntil, now));
     hud.setCarrapetaStatus(this.carrapeta ? carrapetaStatus(this.carrapeta, now, id => id === this.myId ? 'você está com ela' : this.nameOf(id).name) : null);
@@ -3123,6 +3150,7 @@ export class ClientGame {
     this.flagRenderer?.dispose();
     this.colleaguesView?.dispose();
     this.lunchTargetView?.dispose();
+    this.deliveryView.dispose();
     this.bombRenderer?.dispose();
     this.lootView?.dispose();
     this.lootView = null;

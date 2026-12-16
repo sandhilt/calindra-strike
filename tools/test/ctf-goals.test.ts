@@ -4,6 +4,7 @@ import { ctfGoal, electRoles, readFlags, type CtfFlag, type CtfView } from '../c
 import { patrolPoint, type BotPlayer } from '../drive-goals.ts';
 
 const bases = [{ x: -900, y: 0, z: 0 }, { x: 900, y: 0, z: 0 }] as const;
+const delivery = { x: 100, y: 0, z: 200 };
 const home: CtfFlag = { kind: 'home', carrier: -1, ...bases[0] };
 const theirsHome: CtfFlag = { kind: 'home', carrier: -1, ...bases[1] };
 const atStart: [CtfFlag, CtfFlag] = [home, theirsHome];
@@ -13,7 +14,7 @@ function player(id: number, x: number, extra: Partial<BotPlayer> = {}): BotPlaye
 }
 
 function goalFor(self: BotPlayer, players: BotPlayer[], flags: [CtfFlag, CtfFlag], extra: Partial<CtfView> = {}) {
-  return ctfGoal({ flags, bases, self, players, leg: 0, time: 0, enemy: null, closeEnemy: false, ...extra });
+  return ctfGoal({ flags, bases, delivery, self, players, leg: 0, time: 0, enemy: null, closeEnemy: false, ...extra });
 }
 
 test('read flag rows and reject malformed ones', () => {
@@ -81,7 +82,7 @@ test('the runner steals the enemy flag, or picks it up where it was dropped', ()
 test('the carrier captures when its own flag is home and waits moving near home when it is not', () => {
   const carrying: CtfFlag = { kind: 'carried', carrier: 1, x: 0, y: 0, z: 0 };
   const players = [player(1, 0), player(2, -800)];
-  assert.deepEqual(goalFor(players[0], players, [home, carrying]), { role: 'capture', point: bases[0] });
+  assert.deepEqual(goalFor(players[0], players, [home, carrying]), { role: 'capture', point: delivery });
   const taken: CtfFlag = { kind: 'carried', carrier: 9, x: 500, y: 0, z: 0 };
   const waiting = goalFor(players[0], players, [taken, carrying]);
   assert.equal(waiting.role, 'wait');

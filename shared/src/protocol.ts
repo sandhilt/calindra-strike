@@ -219,6 +219,7 @@ export type GameEvent =
   | { k: 'spray'; id: number; p: number[]; n: number[]; r: number; left: number; rb?: 1 }
   | { k: 'lead'; what: 'takes' | 'continues'; leader: number; score: number }
   | FlagEvent
+  | { k: 'delivery'; index: number }
   | ExpressEvent
   | BombEvent
   | LunchEvent
@@ -276,12 +277,13 @@ export type ServerMsg =
   // state: 0 home, 1 carried, 2 planting, 3 dropped, 4 planted. actorId is the carrier (carried, planting) or the defuser (planted), -1 if none.
   // x,y,z follow the carrier while carried or planting. Deadlines are server ms, 0 when not running.
   // lu (hora de almoçar only, [] otherwise): [attackers, roundEndsAtMs]; lc: one colleagueRow per colleague.
+  // dl indexes the current Eu Entrego destination in MapDef.deliveries.
   // ps rows: [id, x, y, z, yaw, pitch, flags (RF_*), weapon, lean]. lean (-1 left .. 1 right, 0.01 steps) is absent on older rows, read it with leanOfRow.
   // The stance is in the flags: RF_PRONE, else RF_DUCK (crouch), else standing; read it with stanceFromFlags. RF_SPRINT and RF_SLIDE mark the run and the slide, RF_AIM the held aim (RF_ZOOM is the AWP scope).
   // su: one entry per supply stand of the map, 0 while it is full or the server ms when it fills again.
   // lb: the loot bags on the floor (LMS and Gincana, [] otherwise), one lootRow per bag: [id, x, y, z, w]; decode with lootFromRow. Additive: older clients ignore it.
   // ex is the Entrega Expressa deadline in server ms, or 0 while off.
-  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; el?: EliminationSnapshot }
+  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; dl?: number; el?: EliminationSnapshot }
   | { t: 'ev'; e: GameEvent[] }
   | { t: 'roster'; roster: RosterEntry[] }
   // The spectators the Tab board lists. Sent with the welcome and after every change: a join, a leave, a side picked or moved by the match.

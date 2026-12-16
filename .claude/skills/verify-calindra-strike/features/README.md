@@ -32,6 +32,7 @@ Maintained source for verifying user-facing behavior. Read this index, then the 
 - [Access control](./access-control.md): allowed origins and the optional join code.
 - [Spectating](./spectate.md): timed team choice, independent spectator capacity, server broadcasts and action restrictions.
 - [Remap match controls](./rebind-controls.md): keyboard and mouse capture, conflicts, resets and persistence in a WebGL-capable browser.
+- [Eu Entrego deliveries](./ctf-delivery.md) covers destination markers, capture scoring and redraws.
 - [Shopping debug defusion](./shopping-defusion.md) covers the Mirante bases, the laptop and the A/B rings on Forja and Escritório.
 - [Carrapeta Dourada](./carrapeta.md) covers possession, the Azeitadora and Batata Quente.
 - [Map speakers](./map-speakers.md) covers asset loading and the music control in an audio-capable browser.

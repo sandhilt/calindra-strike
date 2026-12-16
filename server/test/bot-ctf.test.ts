@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, PLAYER_RADIUS, createPlayerState, ctfBases, getMaps, BTN, WEAPON, type FlagState, type ServerMsg } from '@calindra-strike/shared';
+import { CollisionWorld, CTF_DELIVERY_RADIUS_UNITS, PLAYER_RADIUS, createPlayerState, ctfBases, getMaps, BTN, WEAPON, type FlagState, type ServerMsg } from '@calindra-strike/shared';
 import { BotBrain, pickCtfGoal, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 import { Game } from '../src/game.ts';
@@ -15,16 +15,16 @@ function setup() {
   const defender = agent(6, 0);
   const fillers = [agent(4, 0), agent(5, 0)];
   const enemy = agent(3, 1);
-  const env: BotEnv = { world, nav, tick: 2, now: 0, mode: 'ctf', random: () => 0.5, players: [self, ...fillers, defender, enemy], airdrops: [], flags: [{ kind: 'home' }, { kind: 'home' }], ctfBases: bases };
+  const env: BotEnv = { world, nav, tick: 2, now: 0, mode: 'ctf', random: () => 0.5, players: [self, ...fillers, defender, enemy], airdrops: [], flags: [{ kind: 'home' }, { kind: 'home' }], ctfBases: bases, delivery: map.deliveries[0] };
   return { self, defender, fillers, enemy, env };
 }
-it('CTF carriers return their dropped flag before heading home', () => {
+it('CTF carriers return their dropped flag before heading to the delivery spot', () => {
   const { self, defender, env } = setup();
   const dropped = { kind: 'dropped', x: 12, y: 0, z: 34, returnAtTick: 100 } as const;
   env.flags = [dropped, { kind: 'carried', carrier: self.id }];
   assert.deepEqual(pickCtfGoal(self, env), dropped);
   env.flags = [{ kind: 'home' }, { kind: 'carried', carrier: self.id }];
-  assert.deepEqual(pickCtfGoal(self, env), bases[0]);
+  assert.deepEqual(pickCtfGoal(self, env), map.deliveries[0]);
   env.flags = [dropped, { kind: 'carried', carrier: self.id }];
   assert.deepEqual(pickCtfGoal(defender, env), dropped);
 });
@@ -108,7 +108,7 @@ it('carried flag snapshot coordinates follow the carrier rather than the enemy b
   assert.deepEqual(snap.fl[1 - carrier.team].slice(0, 5), [1, carrier.id, carrier.state.x, carrier.state.y, carrier.state.z]);
 });
 
-it('a real Shopping match takes and captures the backpacks only at Mirante height', () => {
+it('Shopping bots take backpacks on the Mirante and capture at the current destination', () => {
   const mirante = getMaps().find(m => m.id === 'shopping')!.ctfBases![0].y;
   let seed = 4242;
   const random = () => { seed = (1664525 * seed + 1013904223) >>> 0; return seed / 2 ** 32; };
@@ -117,15 +117,23 @@ it('a real Shopping match takes and captures the backpacks only at Mirante heigh
   assert.ok(typeof observer !== 'string');
   observer.brain = new BotBrain(0.5);
   // Read each actor's height when the game emits its event: the flag logic has just used that position.
-  const internals = game as unknown as { flags: FlagState[]; emit(ev: { k: string; what?: string; team?: number; by?: number }): void };
+  const internals = game as unknown as { flags: FlagState[]; deliveryIndex?: number; emit(ev: { k: string; what?: string; team?: number; by?: number; index?: number }): void };
   const emit = internals.emit.bind(game);
   let flagsAtTickStart = internals.flags.map(flag => ({ ...flag }));
   const takes: number[] = [];
   const captures: number[] = [];
+  let deliveryIndex = internals.deliveryIndex;
   internals.emit = ev => {
     // A take from the base starts from home; picking a dropped bag up off the floor is not a base take.
     if (ev.k === 'flag' && ev.what === 'take' && ev.team !== undefined && flagsAtTickStart[ev.team].kind === 'home') takes.push(game.players.get(ev.by!)?.state.y ?? NaN);
-    if (ev.k === 'flag' && ev.what === 'capture') captures.push(game.players.get(ev.by!)?.state.y ?? NaN);
+    if (ev.k === 'delivery') deliveryIndex = ev.index;
+    if (ev.k === 'flag' && ev.what === 'capture') {
+      const carrier = ev.by === undefined ? undefined : game.players.get(ev.by);
+      const spot = deliveryIndex === undefined ? undefined : game.map.deliveries[deliveryIndex];
+      assert.ok(carrier && spot);
+      const { x, y, z } = carrier.state;
+      captures.push(Math.hypot(x - spot.x, y - spot.y, z - spot.z));
+    }
     emit(ev);
   };
   for (let tick = 0; tick < CAPTURE_BUDGET_TICKS && (takes.length === 0 || captures.length === 0); tick++) {
@@ -134,5 +142,6 @@ it('a real Shopping match takes and captures the backpacks only at Mirante heigh
   }
   assert.ok(takes.length > 0, 'no backpack was taken from the base');
   assert.ok(captures.length > 0, 'no backpack was captured');
-  for (const y of [...takes, ...captures]) assert.ok(y >= mirante, `a flag moved at height ${y}, below the Mirante ${mirante}`);
+  for (const distance of captures) assert.ok(distance <= CTF_DELIVERY_RADIUS_UNITS);
+  for (const y of takes) assert.ok(y >= mirante, `a flag moved at height ${y}, below the Mirante ${mirante}`);
 });

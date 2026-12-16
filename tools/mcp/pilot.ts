@@ -12,7 +12,7 @@ import {
 } from '../../shared/src/index.ts';
 import { BotBrain, type BotAgent } from '../../server/src/bot.ts';
 import type { NavGrid } from '../../server/src/nav.ts';
-import { bombState, bombPlaces, flagStates, carrapetaState, lunchColleagues, type WorldView } from './view.ts';
+import { bombState, bombPlaces, deliveryOf, flagStates, carrapetaState, lunchColleagues, type WorldView } from './view.ts';
 
 export type Intent =
   | { kind: 'idle' }
@@ -115,6 +115,7 @@ export class Pilot {
       airdrops: view.airdrops,
       carrapeta: carrapetaState(view),
       flags: flagStates(view),
+      delivery: deliveryOf(view),
       bomb: bombState(view),
       bombPlaces: view.bomb.length ? bombPlaces(view, world) : undefined,
       lunchPlaces: colleagues ? { attackers: view.lunch[0], hold: flagBases[1 - view.lunch[0]] } : undefined,

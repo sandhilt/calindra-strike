@@ -164,6 +164,13 @@ export function buildEscritorio(): MapDef {
   b.crate(-1040, 200, 48);
   b.add(-1110, 0, 300, -990, 56, 332, 'metal');
 
+  for (const [sign, side] of [[1, 'Norte'], [-1, 'Sul']] as const) {
+    b.delivery(0, 0, -132 * sign, `Copa ${side}`);
+    b.delivery(-820 * sign, 0, -750 * sign, `Mesas ${side}`);
+    b.delivery(488 * sign, 0, -770 * sign, `Sala Mjölnir ${side}`);
+    b.delivery(856 * sign, 0, -424 * sign, `Lounge ${side}`);
+  }
+
   return {
     id: 'escritorio',
     name: 'Escritório',
@@ -179,6 +186,7 @@ export function buildEscritorio(): MapDef {
     dropHeight: 1000,
     airdropPoints: b.points,
     restaurants: [],
+    deliveries: b.deliveries,
     floors: [],
     lifts: [],
     // The open space is open to the sky: the same clock as the Forja, but an office's pool of climates (no forge embers).

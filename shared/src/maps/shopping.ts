@@ -140,6 +140,7 @@ function storefronts(b: MapBuilder, brands: readonly ShopBrand[]): void {
     saleRibbon(b, brand, cx + 192, 78, FACADE_Z + 4, 144);
     dressStore(new Room(b, cx, 0, -Z), brand);
     b.interior(cx, 0, -Z + 142);
+    b.delivery(cx, 0, -Z + 142, STORE_BRANDS[brand].name);
   });
 }
 
@@ -172,6 +173,7 @@ function foodCourt(b: MapBuilder, brands: readonly FoodBrand[]): void {
     b.light(cx, FOOD_CEILING - FOOD_LAMP_THICKNESS_UNITS, -Z + FOOD_LAMP_Z, FOOD_LAMP_COLOR);
     b.landmark(STORE_BRANDS[brand].name, cx, -Z + 152);
     b.restaurant(cx, DECK, -Z + 162, brand);
+    b.delivery(cx, DECK, -Z + 162, STORE_BRANDS[brand].name);
   });
   // Recycling stations stand against the back wall in the alcoves beside the kitchens. Each pilaster skirt reaches 2 units
   // past its pilaster, so the outer stations sit 2 units inside those skirts (x ±942 and 174 rather than ±944 and 176).
@@ -293,6 +295,7 @@ export function buildShopping({ displayCar = true, frozenFountain = false } = {}
     dropHeight: DROP_HEIGHT,
     airdropPoints: b.points,
     restaurants: b.restaurants,
+    deliveries: b.deliveries,
     floors: [{ y: 0, name: 'térreo' }, { y: DECK, name: 'praça de alimentação' }, { y: DECK3, name: 'Mirante' }],
     lifts: b.lifts,
     supplies: b.supplies,

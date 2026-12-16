@@ -186,7 +186,10 @@ export function floorAt(floors: readonly { y: number; name: string }[], y: numbe
   return index < 0 ? null : { index, name: floors[index].name };
 }
 
+export interface DeliverySpot { x: number; y: number; z: number; name: string }
+
 export interface MapDef {
+  deliveries: readonly DeliverySpot[];
   id: string;
   name: string;
   subtitle: string;

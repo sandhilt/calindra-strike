@@ -197,6 +197,13 @@ export function buildForja({ volcano: withVolcano = false, neon: neonTint = FORJ
   b.crate(-1120, 380, 48);
   b.add(-1180, 0, 180, -1060, 40, 196, 'concrete');
 
+  for (const [sign, side] of [[1, 'Norte'], [-1, 'Sul']] as const) {
+    b.delivery(920 * sign, 0, -1100 * sign, `Galpão ${side}`);
+    b.delivery(960 * sign, 0, -320 * sign, `Contêineres ${side}`);
+    b.delivery(1376 * sign, 0, -1000 * sign, `Corredor externo ${side}`);
+    b.delivery(400 * sign, 0, -960 * sign, `Pátio da forja ${side}`);
+  }
+
   return {
     id: 'forja',
     name: 'Forja',
@@ -211,6 +218,7 @@ export function buildForja({ volcano: withVolcano = false, neon: neonTint = FORJ
     dropHeight: 1150,
     airdropPoints: b.points,
     restaurants: [],
+    deliveries: b.deliveries,
     floors: [],
     lifts: [],
     weather: 'forge',

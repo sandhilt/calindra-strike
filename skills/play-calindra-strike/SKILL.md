@@ -84,7 +84,7 @@ This is an office game. Keep `say` short (100 characters at most, the server rej
 
 - In `ctf`, read `flags` in `get_state`: each entry has `team`, `state` (`at_base`, `carried`, `dropped`), `carrierId`/`carrierName`, `pos`, `distance` and `bearingDeg`. Team capture totals are in `score.teams`; flag events use `k: flag` and `what: take | drop | return | capture`. Reads drain events.
 - `hunt` fights perceived enemies first, then follows CTF objectives. Within each team, players sorted by id alternate attacker (first) and defender (second). Attackers seek the enemy flag; defenders guard home or chase the carrier of their stolen flag. Both roles return a dropped own flag.
-- Carry the enemy flag to your own base to capture; your own flag must be home. A carrier first returns a dropped own flag or hunts its enemy carrier, then heads home once the own flag is home. Touch your dropped flag to return it. Use `move_to` for explicit coordination and reissue `hunt` afterward.
+- Check `get_state.ctf.delivery` for the shared destination and floor. A carrier first returns a dropped own backpack or hunts its enemy carrier, then heads to the destination once their backpack is home. The destination changes after each capture. Touch your dropped flag to return it. Use `move_to` for explicit coordination and reissue `hunt` afterward.
 - Use team chat callouts such as “Levo a bandeira, cubram a volta”, “Nossa bandeira caiu em x,z” and “Portador inimigo em x,z”. Share current flag coordinates and respond to teammates.
 
 ## ZupoCoin buy menu (Eu Entrego, debug defusion, hora de almoçar)

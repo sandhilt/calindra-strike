@@ -276,7 +276,11 @@ function buildEscalators(items: readonly PropOf<'escalator'>[], ctx: PropContext
     addEscalatorBody(ctx.statics, e, stepGeometry(e).rise);
     addEscalatorGlass(panes, e, stepGeometry(e).rise);
   }
-  const glass = new THREE.Mesh(panes.merge() ?? new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.35, depthWrite: false }));
+  // The same glass as the floor railing the escalator runs into (`materialFor` in world.ts), so the two read as one balustrade.
+  const glass = new THREE.Mesh(
+    panes.merge() ?? new THREE.BufferGeometry(),
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }),
+  );
   const slot: StepSlot = newStepSlot();
   const position = new THREE.Vector3();
   const scale = new THREE.Vector3();

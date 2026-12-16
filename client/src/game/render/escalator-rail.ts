@@ -10,8 +10,14 @@
  * onto a lower panel from a step.
  */
 export const ESCALATOR_GLASS_UNITS = 48;
-/** Depth of the dark handrail on top of the glass, the floor railing's cap (units). */
+/** Height of the handrail on top of the glass, the floor railing's cap (units). */
 export const ESCALATOR_HANDRAIL_UNITS = 4;
+/** The band beside the steps the balustrade stands in, as wide as the map's step blockers (units). */
+export const ESCALATOR_SIDE_BAND_UNITS = 6;
+/** Thickness of the glass pane, the floor railing's pane (units). */
+export const ESCALATOR_GLASS_DEPTH_UNITS = 4;
+/** Thickness of the handrail: a hair proud of the glass on each side, as the floor railing's cap is (units). */
+export const ESCALATOR_HANDRAIL_DEPTH_UNITS = ESCALATOR_GLASS_DEPTH_UNITS + 2;
 
 export interface RailShape {
   readonly length: number;

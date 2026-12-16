@@ -2,7 +2,7 @@ import type { MapProp } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { ARM_REST, type ArmPose } from './prop-motion.ts';
 import type { Parts } from './prop-parts.ts';
-import { glassOutline, handrailOutline } from './escalator-rail.ts';
+import { ESCALATOR_GLASS_DEPTH_UNITS, ESCALATOR_HANDRAIL_DEPTH_UNITS, ESCALATOR_SIDE_BAND_UNITS, glassOutline, handrailOutline } from './escalator-rail.ts';
 
 type Of<K extends MapProp['kind']> = Extract<MapProp, { kind: K }>;
 
@@ -142,10 +142,20 @@ export function addVentFrame(parts: Parts, v: Of<'vent'>): void {
   }
 }
 
+/**
+ * The balustrade of an escalator reads as the floor railing it runs into: the same pale glass tint and a slim
+ * brushed-steel handrail, instead of a near-black bar over a pane nobody could see.
+ */
+const ESCALATOR_GLASS_TINT = 0xcdeeff;
+const ESCALATOR_HANDRAIL_COLOR = 0x9aa0a8;
+/** The skirt beside the steps and the truss under them, light enough that the staircase does not read as a black wedge. */
+const ESCALATOR_APRON_COLOR = 0x8a9099;
+const ESCALATOR_TRUSS_COLOR = 0x474c54;
+
 /** The see-through sides of each escalator, one straight pane per side instead of the stepped collision boxes. */
 export function addEscalatorGlass(parts: Parts, e: Of<'escalator'>, rise: number): void {
   parts.at(e.x, e.y, e.z, Math.atan2(-e.dirZ, e.dirX));
-  for (const side of [-1, 1]) parts.prism(glassOutline(e, rise), 6, 0xbfd6e0, { x: 0, y: 0, z: (side * (e.width + 6)) / 2 });
+  for (const side of [-1, 1]) parts.prism(glassOutline(e, rise), ESCALATOR_GLASS_DEPTH_UNITS, ESCALATOR_GLASS_TINT, { x: 0, y: 0, z: (side * (e.width + ESCALATOR_SIDE_BAND_UNITS)) / 2 });
 }
 
 /**
@@ -155,13 +165,13 @@ export function addEscalatorGlass(parts: Parts, e: Of<'escalator'>, rise: number
 export function addEscalatorBody(parts: Parts, e: Of<'escalator'>, rise: number): void {
   const yaw = Math.atan2(-e.dirZ, e.dirX);
   parts.at(e.x, e.y, e.z, yaw);
-  parts.prism([[0, 0], [e.length, 0], [e.length, e.height - 2]], e.width, 0x2b2e33, { x: 0, y: 0, z: 0 });
+  parts.prism([[0, 0], [e.length, 0], [e.length, e.height - 2]], e.width, ESCALATOR_TRUSS_COLOR, { x: 0, y: 0, z: 0 });
   const slope = e.height / e.length;
   const flatFrom = (e.height - rise) / slope;
   const apron = [[0, 0], [e.length, 0], [e.length, e.height], [flatFrom, e.height], [0, rise]] as const;
   for (const side of [-1, 1]) {
-    const z = (side * (e.width + 6)) / 2;
-    parts.prism(apron, 6, 0x41454c, { x: 0, y: 0, z });
-    parts.prism(handrailOutline(e, rise), 10, 0x25262a, { x: 0, y: 0, z });
+    const z = (side * (e.width + ESCALATOR_SIDE_BAND_UNITS)) / 2;
+    parts.prism(apron, ESCALATOR_SIDE_BAND_UNITS, ESCALATOR_APRON_COLOR, { x: 0, y: 0, z });
+    parts.prism(handrailOutline(e, rise), ESCALATOR_HANDRAIL_DEPTH_UNITS, ESCALATOR_HANDRAIL_COLOR, { x: 0, y: 0, z });
   }
 }

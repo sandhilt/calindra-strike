@@ -20,10 +20,16 @@ test('the menu loop renders to its full length, loud enough and never clipping',
 });
 
 test('the gain follows both sliders and is silent when either is at zero', () => {
-  assert.equal(menuMusicGain(0, 1), 0);
-  assert.equal(menuMusicGain(1, 0), 0);
-  assert.ok(menuMusicGain(1, 1) > menuMusicGain(0.5, 1));
-  assert.ok(menuMusicGain(1, 1) > menuMusicGain(1, 0.5));
+  assert.equal(menuMusicGain(0, 1, false), 0);
+  assert.equal(menuMusicGain(1, 0, false), 0);
+  assert.ok(menuMusicGain(1, 1, false) > menuMusicGain(0.5, 1, false));
+  assert.ok(menuMusicGain(1, 1, false) > menuMusicGain(1, 0.5, false));
+});
+
+test('the lobby mute silences the menu music whatever the sliders say', () => {
+  assert.equal(menuMusicGain(1, 1, true), 0);
+  assert.equal(menuMusicGain(0.5, 0.5, true), 0);
+  assert.ok(menuMusicGain(1, 1, false) > 0, 'and unmuting gives it back');
 });
 
 interface Ramp { kind: 'set' | 'ramp'; value: number; at: number }

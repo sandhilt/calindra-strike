@@ -31,6 +31,19 @@ test('the gun is on the right by default and moves to the left only for an expli
   }
 });
 
+test('the menu music plays unless a save explicitly mutes it', () => {
+  saved({});
+  assert.equal(loadSettings().menuMusicMuted, false, 'a save from before the button keeps its music');
+  saved({ menuMusicMuted: true });
+  assert.equal(loadSettings().menuMusicMuted, true);
+  saved({ menuMusicMuted: false });
+  assert.equal(loadSettings().menuMusicMuted, false);
+  for (const bad of ['true', 1, null]) {
+    saved({ menuMusicMuted: bad });
+    assert.equal(loadSettings().menuMusicMuted, false, String(bad));
+  }
+});
+
 test('music volume defaults, preserves mute and clamps finite saved values', () => {
   for (const [musicVolume, expected] of [
     [undefined, 0.8], ['0.2', 0.8], [null, 0.8], [0, 0], [0.3, 0.3], [-0.1, 0], [1.1, 1],

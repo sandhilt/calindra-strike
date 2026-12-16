@@ -5,8 +5,12 @@ export const MENU_MUSIC_GAIN = 0.35;
 /** Seconds the menu music takes to swell in (tuning value). It stops at once when the lobby goes, so it never plays into a match. */
 export const MENU_FADE_IN_SECONDS = 2.5;
 
-/** The loop's gain from the saved volume and music sliders (both 0..1): silent when either is at zero. */
-export function menuMusicGain(volume: number, musicVolume: number): number {
+/**
+ * The loop's gain from the saved volume and music sliders (both 0..1) and the lobby's mute: silent when either slider is
+ * at zero or the player muted the menu music. A zero gain builds nothing at all, no context and no render.
+ */
+export function menuMusicGain(volume: number, musicVolume: number, muted: boolean): number {
+  if (muted) return 0;
   return volume * MASTER_GAIN_PER_VOLUME * musicVolume * MENU_MUSIC_GAIN;
 }
 

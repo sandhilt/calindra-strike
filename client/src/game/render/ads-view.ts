@@ -1,4 +1,4 @@
-import { type AdsKind, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
+import { DEG, type AdsKind, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { renderSpec } from './weapon-render-spec.ts';
 import type { GunPlacement } from './weapon-placement.ts';
 
@@ -45,6 +45,19 @@ export function crosshairFor(def: WeaponDef, s: AimState, dropping: boolean, isS
 /** The horizontal field of view (CS, at 4:3) held while aiming, or 0 when the weapon is not aimed. It never widens the view. */
 export function aimFovFor(def: WeaponDef, aiming: boolean, settingsFov: number): number {
   return aiming && def.ads ? Math.min(def.ads.fov, settingsFov) : 0;
+}
+
+/** Height of a 4:3 screen over its width: CS states the field of view horizontally at that shape. */
+const FOUR_THIRDS = 0.75;
+
+/** The vertical field of view three.js takes, from the horizontal CS one (defined at 4:3, Hor+ on wider screens). */
+export function csToVertical(csDegrees: number): number {
+  return (2 * Math.atan(Math.tan((csDegrees * DEG) / 2) * FOUR_THIRDS)) / DEG;
+}
+
+/** The CS field of view that a vertical one stands for: the way back, so a view set in vertical degrees can be compared with a weapon's. */
+export function verticalToCs(verticalDegrees: number): number {
+  return (2 * Math.atan(Math.tan((verticalDegrees * DEG) / 2) / FOUR_THIRDS)) / DEG;
 }
 
 /** Mouse scale while aiming: the scope's rule (fov ratio times the zoom ratio), but never faster than the hip. */

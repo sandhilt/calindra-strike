@@ -22,6 +22,7 @@ import { createPerfHud } from './perf-hud.ts';
 import { createScenarioExplorer } from './scenario-explorer.ts';
 import { createModelInspector, type InspectorAnimation } from './model-inspector.ts';
 import { lensBackdrop } from './lens-backdrop.ts';
+import { scopeElement } from '../ui/scope.ts';
 
 type DebugView = 'weapon' | 'scenario' | 'model';
 
@@ -29,6 +30,8 @@ const DEFAULT_FOV = 58;
 const BACKGROUND = 0x8a7a5e;
 const MAX_FRAME_S = 0.05;
 const SCRUB_STEPS = 1000;
+/** DOM button number of the right mouse button, the aim button. */
+const RIGHT_BUTTON = 2;
 const SPEEDS = [0.25, 0.5, 1, 2];
 
 /** Mutable copy of a placement, so a slider can move one number at a time. */
@@ -108,6 +111,9 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   /** The draw (**sacar**): ticks since it began, -1 when it is not playing. */
   const draw = { elapsed: -1 };
   let aiming = request?.aim ?? false;
+  /** The aim button held over the stage: it holds the aim pose while pressed, and leaves the **mirando** row as it is. */
+  let aimHeld = false;
+  const wantsAim = () => aiming || aimHeld;
   let aimT = previewAim(weaponDef(weapon), aiming, 1).aiming ? 1 : 0;
   let leftHanded = settings.leftHanded;
   let shells = 0;
@@ -120,7 +126,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   /** The **escudo** row: the shield rests in the left hand beside the gun on show, as it does for a carrier in a match. */
   let withShield = request?.shield ?? false;
   const hasShield = () => weapon === WEAPON.SHIELD || (withShield && canRaiseShieldWith(weapon));
-  const previewShieldUp = () => hasShield() && aiming;
+  const previewShieldUp = () => hasShield() && wantsAim();
   const showWeapon = () => view.setWeapon(weapon, skin, SHIELD_VIEWER_SIDEARM, withShield);
 
   const select = (id: WeaponId) => {
@@ -294,6 +300,11 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     }
   }
 
+  const holdAim = (held: boolean) => {
+    // The scenario explorer and the model inspector read the right button themselves, so only the weapon view takes it here.
+    aimHeld = held && mode === 'weapon';
+  };
+
   const perf = createPerfHud(renderer);
   const fpsRow = checkRow('mostrar FPS', 'tempos de quadro e memória', () => perf.visible, (v) => perf.setVisible(v), nothing);
   const listeners = new AbortController();
@@ -305,6 +316,15 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     const checkbox = fpsRow.querySelector('input');
     if (checkbox) checkbox.checked = perf.visible;
   }, { signal: listeners.signal });
+  // The aim button over the gun holds the aim pose while it is down, as it does in a match.
+  renderer.domElement.addEventListener('mousedown', (event) => {
+    if (event.button === RIGHT_BUTTON) holdAim(true);
+  }, { signal: listeners.signal });
+  renderer.domElement.addEventListener('contextmenu', (event) => event.preventDefault(), { signal: listeners.signal });
+  window.addEventListener('mouseup', (event) => {
+    if (event.button === RIGHT_BUTTON) holdAim(false);
+  }, { signal: listeners.signal });
+  window.addEventListener('blur', () => holdAim(false), { signal: listeners.signal });
 
   let mode: DebugView = opensScenario(request) ? 'scenario' : request?.inspect ? 'model' : 'weapon';
   let scenario: ReturnType<typeof createScenarioExplorer> | undefined;
@@ -326,13 +346,13 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
       fullscreen, fpsRow, weaponControls, modelHost, scenarioHost,
     ])]),
   ]);
-  const scopeHost = h('div', { class: 'scope' }, [h('div', { class: 'scope-glass' })]);
+  const scopeHost = scopeElement();
   const stage = h('div', { class: 'dbg-stage' }, [renderer.domElement, scopeHost, panel, perf.element]);
   root.replaceChildren(stage);
 
   function enterScenario() {
     shotFx.clear();
-    scopeHost.className = 'scope';
+    scopeHost.classList.remove('on');
     scenario = createScenarioExplorer(renderer, quality, settings, getScenarioGun, (locked) => {
       panel.hidden = locked;
     }, perf.reset, scenarioStart);
@@ -364,7 +384,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
 
   function enterModel() {
     shotFx.clear();
-    scopeHost.className = 'scope';
+    scopeHost.classList.remove('on');
     inspector = createModelInspector(renderer, environment.texture, { weapon, skin, view: request?.view ?? undefined, animate: request?.animate }, () => (panel.hidden ? 0 : panel.getBoundingClientRect().right), inspectorAnimation);
     modelHost.replaceChildren(inspector.controls);
   }
@@ -372,6 +392,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   function setMode(next: DebugView) {
     if (next === mode) return;
     mode = next;
+    aimHeld = false;
     weaponControls.hidden = mode !== 'weapon';
     scenarioHost.hidden = mode !== 'scenario';
     modelHost.hidden = mode !== 'model';
@@ -444,9 +465,10 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     draw.elapsed = stepDraw(draw.elapsed, dt, def.deployTicks);
     shotFx.update(now);
     if (holdFire && def.fireTicks > 0) for (let i = autoFireShots(carry, dt, def.fireTicks); i > 0; i--) previewShot(now);
-    aimT = stepBlend(aimT, previewAim(def, aiming && !hasShield() && !motion.running, aimT).aiming, dt, ADS_BLEND_SECONDS);
-    const aim = previewAim(def, aiming && !hasShield() && !motion.running, aimT);
-    if (inWeaponView) scopeHost.className = `scope${aim.overlay === 'none' ? '' : ' on'}`;
+    const aims = wantsAim() && !hasShield() && !motion.running;
+    aimT = stepBlend(aimT, previewAim(def, aims, aimT).aiming, dt, ADS_BLEND_SECONDS);
+    const aim = previewAim(def, aims, aimT);
+    if (inWeaponView) scopeHost.classList.toggle('on', aim.overlay !== 'none');
     view.update({
       ...motionPose(motion),
       firing: holdFire,

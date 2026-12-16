@@ -232,7 +232,7 @@ export function buildShopping({ displayCar = true, frozenFountain = false } = {}
     b.deco(-X, DECK - SLAB, GALLERY_Z, X, DECK - SLAB + 4, GALLERY_Z + 3);
     for (const [a, c] of [[-X, -576], [-480, -LIFT_GAP_HALF], [LIFT_GAP_HALF, 480], [576, X]] as const) {
       b.add(a, DECK, GALLERY_Z - 4, c, DECK + RAIL, GALLERY_Z, 'glass');
-      b.deco(a, DECK + RAIL, GALLERY_Z - 5, c, DECK + RAIL + 4, GALLERY_Z + 1, 'charcoal');
+      b.deco(a, DECK + RAIL, GALLERY_Z - 5, c, DECK + RAIL + 4, GALLERY_Z + 1, 'metal');
     }
     b.add(-X, ROOF, -Z, X, ROOF + SLAB, GALLERY_Z, 'white');
     // the roof top is outside the mall and nobody can walk there from the floor, so a glider hits the side of this column instead of landing

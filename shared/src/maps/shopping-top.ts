@@ -45,7 +45,7 @@ export function bayEscalator(b: MapBuilder, x1: number, x2: number, travel: Esca
 
 function glassRail(b: MapBuilder, x1: number, z1: number, x2: number, z2: number): void {
   b.add(x1, DECK3, z1, x2, DECK3 + RAIL, z2, 'glass');
-  b.deco(x1 - 1, DECK3 + RAIL, z1 - 1, x2 + 1, DECK3 + RAIL + 4, z2 + 1, 'charcoal');
+  b.deco(x1 - 1, DECK3 + RAIL, z1 - 1, x2 + 1, DECK3 + RAIL + 4, z2 + 1, 'metal');
 }
 
 function planter(b: MapBuilder, x: number, z: number, w: number, d: number, hedge = HOPPABLE_HEDGE): void {

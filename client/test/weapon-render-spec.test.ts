@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WEAPON, WEAPONS, reloadCursor, reloadTotalTicks, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { DEFAULT_KICK, REFLEX_RISE_UNITS, renderSpec } from '../src/game/render/weapon-render-spec.ts';
-import { reloadPose } from '../src/game/render/reload-anim.ts';
+import { reloadMechanism, reloadPose } from '../src/game/render/reload-anim.ts';
 import { kickFeelFor, usesKickFeel } from '../src/game/render/kick-anim.ts';
 import { placementFor } from '../src/game/render/weapon-placement.ts';
 import { Box3, Mesh, Object3D, TorusGeometry, Vector3 } from 'three';
@@ -89,7 +89,7 @@ test('every weapon supplies render tuning and the parts required by its family',
     }
     assert.ok(spec.voice && spec.voice.gain > 0);
     assert.ok(def.reloadTiming && reloadTotalTicks(def.reloadTiming, def.mag) > 0);
-    if (spec.reload === 'special') {
+    if (reloadMechanism(def.id).kind === 'drum') {
       assert.ok(rig.drum && rig.cover && rig.supportHandReach);
       assert.equal(rig.drum.chambers.length, def.mag);
       assert.equal(rig.drum.ejectOnFire, family === 'special');
@@ -150,13 +150,13 @@ test('an unregistered weapon cannot build an icon using another weapon model', (
 // P1b samples every half tick, including single-shell and full shotgun reloads.
 const ANIMATION_BASELINE: Readonly<Record<string, string>> = {
   hammer: 'd026c23ff3f25a61001df3b89654709875e356ed9f9fd02238285f333ba1b164',
-  pistol: '40ffcf408936a42cc8397e5010835322348ccf42dfe87013d147923e54e57f73',
-  rifle: 'c32fe6b2dda3ffd935e98ce237ed422cf0f86324754770eb006a3a940d4a7bee',
-  smg: '6a6171eacde496d860fab9c04e4174bde7ddeef9426e5fa1af0a7211cea52be4',
-  shotgun: '8fa38889358dffacef4eab315246dd8fbc045cf94483e72f6e1938e966341fec',
-  sniper: '6c142903f61085307a55758558401c1be92a48592423269ab27e8b3eb911c394',
-  lmg: 'f5086e606f68564fd05bf25409925cfd5a1e31f623c282eea996b3134e71a38b',
-  mgl: 'a3298d7ae5b58e7012d5a8172259e81ed8ff7868b283970c817118aca5c54ca0',
+  pistol: '5a0801c63c162a97c465c745b685cdce25296fed4cfea14498710aaaa9725023',
+  rifle: 'c08a52d4e73e43b65780856ba93008ca89b93f32eff1e1a0f95e06fabfb4b242',
+  smg: 'a479eead81786d1e7a11b018696c09aa5d5626bac02a8d64e651d426a3ef9c47',
+  shotgun: 'd0b1352b70faf689d8c4b5a95a28afde793fd7a1889743fe41e9900e82032140',
+  sniper: 'cb3a62aea0bbef22ee1731f363f383e43158b51c47616b5350d42e4d2410b454',
+  lmg: '3394809139989b4e6a8999d754a6e4485fdfa2581b4b92616940b3c0b28c15da',
+  mgl: '885cf8932722e243e3f3b0c27d164c6fe416da5ec8ebc3addc1cb0733052624e',
 };
 
 function sampleAnimation(def: WeaponDef): string {

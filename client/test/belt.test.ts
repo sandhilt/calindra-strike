@@ -118,7 +118,7 @@ test('through the whole machine gun reload, no round of the belt sits inside the
   const total = timing.outTicks + timing.inTicks + timing.boltTicks;
   const count = QUALITY.high.fx.beltLinks;
   for (let tick = 0; tick < total; tick++) {
-    const pose = reloadPose(reloadCursor(timing, tick, 0));
+    const pose = reloadPose(reloadCursor(timing, tick, 0), WEAPON.LMG);
     const fall = (pose.magGone ? pose.spareLift : pose.magDrop) * 12;
     const bent = reachedPath(pose.beltLaid, pose.beltClear, { x: 0, y: -fall, z: 0 });
     for (const feed of [0, 0.5]) {
@@ -139,7 +139,7 @@ test('the belt hangs from the box without a jump where the fresh box takes over 
   let last = 0;
   let worst = 0;
   for (let s = 0; s < timing.outTicks * 8; s++) {
-    const pose = reloadPose(reloadCursor(timing, s / 8, 0));
+    const pose = reloadPose(reloadCursor(timing, s / 8, 0), WEAPON.LMG);
     const fall = pose.magGone ? pose.spareLift : pose.magDrop;
     if (s > 0) worst = Math.max(worst, Math.abs(fall - last));
     last = fall;
@@ -187,7 +187,7 @@ test('the belt flows at a steady pace while firing and coasts to a stop after, w
 test('the machine gun opens its cover, takes the belt off, lays a new one and shuts the cover before the bolt', () => {
   const timing = weaponDef(WEAPON.LMG).reloadTiming;
   assert.ok(timing?.kind === 'magazine');
-  const at = (frac: number) => reloadPose(reloadCursor(timing, Math.floor((timing.outTicks + timing.inTicks + timing.boltTicks) * frac), 0));
+  const at = (frac: number) => reloadPose(reloadCursor(timing, Math.floor((timing.outTicks + timing.inTicks + timing.boltTicks) * frac), 0), WEAPON.LMG);
   const total = timing.outTicks + timing.inTicks + timing.boltTicks;
   const out = (f: number) => at((timing.outTicks * f) / total);
   const inn = (f: number) => at((timing.outTicks + timing.inTicks * f) / total);
@@ -206,7 +206,7 @@ test('the machine gun opens its cover, takes the belt off, lays a new one and sh
   assert.ok(inn(0.99).beltClear < 0.01 && inn(0.99).beltLaid > 0.99, 'swung back and set down by the end');
   assert.equal(bolt(0.5).cover, 0);
   assert.equal(bolt(0.5).beltLaid, 1);
-  assert.equal(reloadPose(null).cover, 0);
+  assert.equal(reloadPose(null, WEAPON.LMG).cover, 0);
 });
 
 test('the rifle, which has no cover, never asks for one to move', () => {

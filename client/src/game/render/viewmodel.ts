@@ -5,7 +5,8 @@ import { runPoseHeld, smoothBlend, stepBlend } from './movement-pose.ts';
 import { raisedShieldPose } from './shield-pose.ts';
 import { ADS_BLEND_SECONDS, aimOffset, bobKeep } from './ads-view.ts';
 import { DrumView, type DrumRounds } from './drum-view.ts';
-import { RESTING_RELOAD_POSE, SHELL_PICKUP_OFFSET, type ReloadPose, boltCyclePose, reloadPose } from './reload-anim.ts';
+import { RESTING_RELOAD_POSE, type ReloadPose, boltCyclePose, reloadPose, shellPickupOf } from './reload-anim.ts';
+import { MAG_FALL_UNITS, poseMagazines, supportHandAt } from './reload-hands.ts';
 import { buildSingleWeapon, buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, showAmmoPips, type WeaponModel, type WeaponPart, type WeaponSkin } from './weapons3d.ts';
 import { firingPistol, secondPistolReloadTick, type PistolHand } from './dual-pistols.ts';
 import { disposeMeshes } from './dispose-meshes.ts';
@@ -22,19 +23,12 @@ import { JAM_DROOP_SECONDS, JAM_DROOP_UNITS, JAM_RECOVER_SECONDS, JAM_TILT_PITCH
 const VIEWMODEL_HEMI_INTENSITY = 1.4;
 /** Strength of the studio reflections on the gun at full day, scaled the same way. */
 const VIEWMODEL_ENV_INTENSITY = 0.55;
-/** Model units the old magazine falls before it leaves the view, and the spare starts below the well. */
-const MAG_FALL_UNITS = 12;
 /** Roll and pitch of the gun at full tilt while reloading, in radians. */
 const RELOAD_ROLL = 0.5;
 const RELOAD_PITCH = 0.12;
-const SHELL_PICKUP = new THREE.Vector3(...SHELL_PICKUP_OFFSET);
 /** Viewmodel units the gun lowers at full dip, and kick when a magazine or shell seats. */
 const RELOAD_DIP_UNITS = 6;
 const SEAT_KICK_UNITS = 1.2;
-/** How far toward the middle of the view a Corvos fresh magazine starts, in model units, so it arrives between the guns instead of behind the forearm (tuning value). */
-const DUAL_SPARE_INWARD_UNITS = 7;
-/** How far toward the eye it starts, so it crosses in front of the forearm until it seats (tuning value). */
-const DUAL_SPARE_FORWARD_UNITS = 9;
 /** Where the spent AWP cartridge goes in weapon units: out to the right of the port, over a short arc, then down. */
 const CASING_THROW = { rightUnits: 7, riseUnits: 6, fallUnits: 11, backUnits: 3, spinRad: 9 } as const;
 const PISTOL_KICK = { riseUnits: 0.85, backUnits: 3.6, pitchRad: 0.26 };
@@ -55,17 +49,6 @@ function magazineAnimation(part: WeaponPart) {
   return { magazine, spare, rest: magazine.position.clone(), pitch: magazine.rotation.x, down: part.rig.magDown };
 }
 
-function poseMagazine(animation: ReturnType<typeof magazineAnimation>, pose: ReloadPose, dropRoll: number): void {
-  if (!animation) return;
-  const { magazine, spare, rest, pitch, down } = animation;
-  magazine.visible = !pose.magGone;
-  magazine.position.copy(rest).addScaledVector(down, pose.magDrop * MAG_FALL_UNITS);
-  magazine.rotation.x = pitch + pose.magPitch;
-  magazine.rotation.z = pose.magDrop * dropRoll;
-  spare.visible = pose.spareVisible;
-  spare.rotation.x = pitch + pose.sparePitch;
-  spare.position.copy(rest).addScaledVector(down, pose.spareLift * MAG_FALL_UNITS);
-}
 
 function pistolAnimation(part: WeaponPart) {
   return { ...part, rest: part.group.position.clone(), magazine: magazineAnimation(part), shotSeconds: Infinity };
@@ -159,6 +142,8 @@ export class ViewModel {
   private readonly handRest = new THREE.Vector3();
   private readonly supportTarget = new THREE.Vector3();
   private readonly shellRest = new THREE.Vector3();
+  /** Offset from the loading port to where the hand picks a round up, from the gun's reload style. */
+  private readonly shellPickup = new THREE.Vector3();
   private readonly casingRest = new THREE.Vector3();
   private weaponId: WeaponId | -1 = -1;
   private weaponSkin: WeaponSkin = 'standard';
@@ -453,6 +438,7 @@ export class ViewModel {
       this.magazine = magazineAnimation(m);
     }
     if (m.rig.shell) this.shellRest.copy(m.rig.shell.position);
+    this.shellPickup.set(...(shellPickupOf(id) ?? [0, 0, 0]));
     if (m.rig.casing) this.casingRest.copy(m.rig.casing.position);
     this.model = m;
     this.weaponId = id;
@@ -765,12 +751,7 @@ export class ViewModel {
       pistol.group.position.z += shot.recoil * PISTOL_KICK.backUnits + seat;
       pistol.group.rotation.x = shot.recoil * PISTOL_KICK.pitchRad + pose.tilt * RELOAD_PITCH;
       pistol.group.rotation.z = (index === 0 ? -1 : 1) * pose.tilt * RELOAD_ROLL;
-      poseMagazine(pistol.magazine, pose, dropRoll);
-      // Local -x is toward the middle of the view for both guns: the left one is the mirrored copy.
-      if (pistol.magazine) {
-        pistol.magazine.spare.position.x -= pose.spareLift * DUAL_SPARE_INWARD_UNITS;
-        pistol.magazine.spare.position.z += pose.spareLift * DUAL_SPARE_FORWARD_UNITS;
-      }
+      poseMagazines(pistol.magazine, pose, dropRoll);
       const locked = !reloading && p.rounds?.mag === 0;
       pistol.rig.bolt?.position.copy(pistol.rig.boltPull).multiplyScalar(locked ? 1 : Math.max(pose.boltPull, shot.slide));
     }
@@ -822,7 +803,7 @@ export class ViewModel {
   private applyReloadPose(pose: ReloadPose, shotSlide: number): void {
     const rig = this.model?.rig;
     if (!rig) return;
-    poseMagazine(this.magazine, pose, this.model?.spec.magazineDropRoll ?? 0.7);
+    poseMagazines(this.magazine, pose, this.model?.spec.magazineDropRoll ?? 0.7);
     const spareMagazine = this.magazine?.spare;
     if (rig.bolt) {
       rig.bolt.position.copy(rig.boltPull).multiplyScalar(Math.max(pose.boltPull, shotSlide));
@@ -836,25 +817,13 @@ export class ViewModel {
     if (rig.casing) this.poseCasing(rig.casing, pose.casing);
     if (rig.shell) {
       rig.shell.visible = pose.shellVisible;
-      rig.shell.position.copy(this.shellRest).addScaledVector(SHELL_PICKUP, pose.shellLift);
+      rig.shell.position.copy(this.shellRest).addScaledVector(this.shellPickup, pose.shellLift);
     }
-    const magazine = pose.spareVisible ? spareMagazine : rig.magazine;
-    if (this.leftHand && magazine && rig.magazineGrip && rig.supportBoltGrip && rig.bolt) {
-      this.supportTarget.copy(rig.magazineGrip).applyQuaternion(magazine.quaternion).add(magazine.position);
-      this.leftHand.position.copy(rig.supportBoltGrip).add(rig.bolt.position);
-      this.supportTarget.lerp(this.leftHand.position, pose.supportBolt);
-      this.leftHand.position.copy(this.supportTarget).sub(this.handRest).multiplyScalar(pose.hand);
-    } else if (this.leftHand && rig.magazineGrip && rig.boltGrip && spareMagazine?.visible) {
-      const spare = spareMagazine;
-      this.leftHand.position.copy(rig.magazineGrip).applyQuaternion(spare.quaternion)
-        .add(spare.position).sub(this.handRest).multiplyScalar(pose.hand);
-    } else {
-      this.leftHand?.position.copy(rig.handTarget).sub(this.handRest).multiplyScalar(pose.hand);
-    }
-    if (rig.shell && rig.bolt) {
-      this.leftHand?.position
-        .addScaledVector(SHELL_PICKUP, pose.shellHandLift * pose.hand)
-        .addScaledVector(rig.boltPull, pose.boltPull);
+    // The supporting hand carries whichever magazine is moving, so the player sees it take the fresh one and push it home.
+    const carried = pose.spareVisible ? spareMagazine : rig.magazine;
+    if (this.leftHand) {
+      supportHandAt(rig, pose, carried ?? null, this.shellPickup, this.supportTarget);
+      this.leftHand.position.copy(this.supportTarget).sub(this.handRest);
     }
   }
 

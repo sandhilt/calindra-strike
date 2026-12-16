@@ -110,6 +110,7 @@ test('the viewer URL start opens the Forja in the climate and holds the flash on
 test('the viewer URL selects the skin and aim pose and clamps reload progress', () => {
   assert.deepEqual(viewerRequest('?viewer&skin=carrapeta&aim=1&reload=0.35'), {
     weapon: WEAPON.MGL, skin: 'carrapeta', ammo: 1, aim: true, run: false, reload: 0.35, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, map: null, spectate: null, carry: null, walk: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null,
+  });
   assert.equal(viewerRequest('?viewer&reload=-1')?.reload, 0);
   assert.equal(viewerRequest('?viewer&reload=2')?.reload, 1);
 });

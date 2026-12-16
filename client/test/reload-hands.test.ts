@@ -1,0 +1,95 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { RELOAD_CUE_AT, WEAPONS, reloadCursor } from '@calindra-strike/shared';
+import { buildSingleWeapon } from '../src/game/render/weapons3d.ts';
+import { reloadMechanism, reloadPose, shellPickupOf } from '../src/game/render/reload-anim.ts';
+import { type MagazinePair, poseMagazines, supportHandAt } from '../src/game/render/reload-hands.ts';
+import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
+
+/**
+ * How far the supporting hand's glove may be from the magazine it is carrying, in model units (tuning value). The glove is a
+ * four-unit box and a magazine is two to three wide, so anything inside this reads as a hand holding it.
+ */
+const HAND_REACH_UNITS = 5;
+
+/** The magazine's own box, in the magazine's frame, so the hand is measured against the part and not against its pivot. */
+function magazineBox(magazine: THREE.Object3D): THREE.Box3 {
+  const box = new THREE.Box3();
+  const corner = new THREE.Vector3();
+  for (const child of magazine.children) {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) continue;
+    mesh.geometry.computeBoundingBox();
+    const bounds = mesh.geometry.boundingBox;
+    if (!bounds) continue;
+    box.expandByPoint(corner.copy(bounds.min).multiply(mesh.scale).add(mesh.position));
+    box.expandByPoint(corner.copy(bounds.max).multiply(mesh.scale).add(mesh.position));
+  }
+  return box;
+}
+
+test('every gun fed by a magazine has a hold on it, so the hand can carry it in', () => {
+  for (const def of WEAPONS) {
+    const { rig } = buildSingleWeapon(def.id);
+    if (!rig.magazine) continue;
+    assert.ok(rig.magazineGrip, `${def.tag}: a magazine with no hold would fly into the well on its own`);
+  }
+});
+
+test('a gun loaded by hand but not from a magazine still reaches for what it loads', () => {
+  for (const def of WEAPONS) {
+    const mechanism = reloadMechanism(def.id);
+    if (mechanism.kind !== 'shells' && mechanism.kind !== 'belt' && mechanism.kind !== 'drum') continue;
+    const { rig } = buildSingleWeapon(def.id);
+    assert.ok(rig.handTarget.lengthSq() > 0, `${def.tag}: the loading hand has nowhere to go`);
+    assert.ok(rig.handTarget.distanceTo(rig.supportGrip) > 1,
+      `${def.tag}: the loading hand never leaves its rest, so no one sees it load`);
+  }
+});
+
+test('the supporting hand is on the fresh magazine all the way into the well', () => {
+  const glove = new THREE.Vector3();
+  const pickup = new THREE.Vector3();
+  const nearest = new THREE.Vector3();
+  for (const def of WEAPONS) {
+    const timing = def.reloadTiming;
+    const mechanism = reloadMechanism(def.id);
+    if (!timing || timing.kind !== 'magazine' || mechanism.kind !== 'magazine') continue;
+    // The Corvos have a gun in each hand: their magazines arrive with no third hand to carry them.
+    if (renderSpec(def.id).dual) continue;
+    const model = buildSingleWeapon(def.id);
+    const { rig } = model;
+    assert.ok(rig.magazine);
+    const spare = rig.magazine.clone();
+    model.group.add(spare);
+    const pair: MagazinePair = {
+      magazine: rig.magazine,
+      spare,
+      rest: rig.magazine.position.clone(),
+      pitch: rig.magazine.rotation.x,
+      down: rig.magDown,
+    };
+    const box = magazineBox(spare);
+    pickup.set(...(shellPickupOf(def.id) ?? [0, 0, 0]));
+
+    // The hand closes on the fresh magazine while the gun is still open, and holds it all the way to the seating cue.
+    const seated = timing.outTicks + timing.inTicks * RELOAD_CUE_AT.in;
+    let closed = -1;
+    for (let tick = 0; tick <= seated; tick++) {
+      const pose = reloadPose(reloadCursor(timing, tick, 0), def.id);
+      if (!pose.spareVisible || pose.hand < 0.9) continue;
+      if (closed < 0) closed = tick;
+      poseMagazines(pair, pose, 0);
+      supportHandAt(rig, pose, spare, pickup, glove);
+      // The glove in the magazine's own frame, then the closest point of the magazine to it.
+      const local = spare.worldToLocal(glove.clone());
+      box.clampPoint(local, nearest);
+      assert.ok(local.distanceTo(nearest) <= HAND_REACH_UNITS,
+        `${def.tag}: the hand is ${local.distanceTo(nearest).toFixed(1)} units off the magazine at tick ${tick}`);
+    }
+    assert.ok(closed >= 0, `${def.tag}: the hand never takes hold of the fresh magazine`);
+    assert.ok(closed <= timing.outTicks,
+      `${def.tag}: the hand only takes the magazine ${closed - timing.outTicks} ticks after it starts into the well`);
+  }
+});

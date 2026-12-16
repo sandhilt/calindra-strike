@@ -1,6 +1,7 @@
 import { SHIELD_WINDOW_CENTRE } from './shield-pose.ts';
 import { WEAPON, weaponDef, type GameMode, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
+import { defaultMagazineGrip } from './reload-hands.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AMMO_PIP_DEPTH_UNITS, AMMO_PIP_FILL_SHARE, AMMO_PIP_WIDTH_UNITS, ammoPipCount, ammoPipSpan, litAmmoPips } from './ammo-pips.ts';
 import { isTracer, linkPlacement, reachedPath } from './belt-anim.ts';
@@ -451,6 +452,22 @@ export function poseFeed(
 /** Direction a magazine hanging below a pivot tilted by `rx` leaves the gun. */
 const magDownFor = (rx: number): THREE.Vector3 => new THREE.Vector3(0, -Math.cos(rx), -Math.sin(rx));
 
+/** The box a part's own meshes fill, in the part's frame, so an anchor can be read off a magazine whatever its shape. */
+function localBox(group: THREE.Object3D): THREE.Box3 {
+  const box = new THREE.Box3();
+  const corner = new THREE.Vector3();
+  for (const child of group.children) {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) continue;
+    mesh.geometry.computeBoundingBox();
+    const bounds = mesh.geometry.boundingBox;
+    if (!bounds) continue;
+    box.expandByPoint(corner.copy(bounds.min).multiply(mesh.scale).add(mesh.position));
+    box.expandByPoint(corner.copy(bounds.max).multiply(mesh.scale).add(mesh.position));
+  }
+  return box;
+}
+
 /** Original low-poly weapon models. Barrel points toward -Z, origin at the firing hand. */
 type BoxShape = GeometryByFamily['rifle']['receiver'];
 type CylinderShape = GeometryByFamily['pistol']['barrel'];
@@ -736,6 +753,8 @@ function buildRevolver(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamil
   bx(hinge, 0.42, 0.41, 0.53, mats.gun, 0.09, 0.05, -cylinder.length / 2 + 0.14);
   bx(hinge, 0.88, 1.1, 0.49, mats.gun, 0.55, 0.51, -cylinder.length / 2 + 0.14, 0, 0, -0.29);
   const drum = part(hinge, -hinge.position.x, cylinder.y - hinge.position.y, 0);
+  // The loading hand goes to the cylinder once it is swung out on its crane.
+  rig.supportHandReach = new THREE.Vector3(-2.6, 0.4, cylinder.z);
   const { radius, length } = cylinder;
   rig.drum = buildDrum(g, drum, {
     ...cylinder, finish: mats.gun2,
@@ -1186,6 +1205,8 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
   if (skin === 'carrapeta' && spec.family !== 'melee' && spec.family !== 'special') gild(g);
   if (rig.magazine) rig.handTarget.copy(rig.magazine.position).add(new THREE.Vector3(0, -3.2, 0));
   if (rig.supportHandReach) rig.handTarget.copy(rig.supportHandReach);
+  // Every magazine is carried in by the supporting hand, so a gun whose spec names no hold gets one off its own magazine.
+  if (rig.magazine && !rig.magazineGrip) rig.magazineGrip = defaultMagazineGrip(localBox(rig.magazine));
   g.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.castShadow = true;
   });

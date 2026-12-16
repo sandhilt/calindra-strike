@@ -2465,7 +2465,7 @@ export class ClientGame {
     this.elapsed += dt;
     this.shotFx.update(now);
     const breath = this.panting.step(dt, this.me.winded, this.alive && !this.spectator);
-    if (breath) this.sfx.breath(breath.breath, breath.loud);
+    if (breath) this.sfx.breath(breath.breath, breath.loud, breath.seconds);
     this.fpsAcc += dt;
     this.fpsN++;
     if (this.fpsAcc >= 0.5) {

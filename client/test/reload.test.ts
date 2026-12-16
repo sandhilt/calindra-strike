@@ -108,7 +108,10 @@ test('the shotgun pose shows one shell going in per step and a pump at the end',
   assert.equal(at(timing.startTicks + timing.shellTicks * 0.95).shellVisible, false);
   const secondShell = at(timing.startTicks + timing.shellTicks * 1.5);
   assert.equal(secondShell.shellVisible, true);
-  assert.ok(at(timing.startTicks + timing.shellTicks * 2 + timing.pumpTicks * 0.45).boltPull > 0.9);
+  // The stroke waits for the hand to come back from the loading port, so full draw is where the style says, not at the start.
+  const pump = reloadMechanism(WEAPON.SHOTGUN);
+  assert.ok(pump.kind === 'shells');
+  assert.ok(at(timing.startTicks + timing.shellTicks * 2 + timing.pumpTicks * pump.close.work[1]).boltPull > 0.9);
 });
 
 test('every shotgun shell travels with the supporting hand and seats at the sound cue', () => {

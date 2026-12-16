@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { RELOAD_CUE_AT, WEAPON, WEAPONS, reloadCursor } from '@calindra-strike/shared';
-import { buildSingleWeapon } from '../src/game/render/weapons3d.ts';
+import { RELOAD_CUE_AT, WEAPON, WEAPONS, reloadCursor, reloadTotalTicks } from '@calindra-strike/shared';
+import { buildSingleWeapon, poseFeed } from '../src/game/render/weapons3d.ts';
 import { reloadMechanism, reloadPose, shellPickupOf } from '../src/game/render/reload-anim.ts';
-import { type MagazinePair, poseMagazines, supportHandAt } from '../src/game/render/reload-hands.ts';
-import type { ActionClose, ReloadMechanism } from '../src/game/render/reload-style.ts';
+import { MAG_FALL_UNITS, type MagazinePair, poseMagazines, supportHandAt } from '../src/game/render/reload-hands.ts';
+import { reachedPath } from '../src/game/render/belt-anim.ts';
+import { SPARE_APPEARS_DELAY, type ActionClose, type ReloadMechanism } from '../src/game/render/reload-style.ts';
 import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
 
 /** The stroke that closes a mechanism's action, or null for the ones that are shut by a cover rather than worked. */
@@ -109,7 +110,7 @@ test('the supporting hand is on the fresh magazine all the way into the well', (
       if (!pose.spareVisible || pose.hand < 0.9) continue;
       if (closed < 0) closed = tick;
       poseMagazines(pair, pose, 0);
-      supportHandAt(rig, pose, spare, pickup, glove);
+      supportHandAt(rig, pose, pair, pickup, glove);
       // The glove in the magazine's own frame, then the closest point of the magazine to it.
       const local = spare.worldToLocal(glove.clone());
       box.clampPoint(local, nearest);
@@ -145,40 +146,147 @@ test('the machine gun works its cover and belt with the glove on them, not on th
   };
   const glove = new THREE.Vector3();
   const onBox = new THREE.Vector3();
+  const onCover = new THREE.Vector3();
   const { outTicks, inTicks } = timing;
   const box = rig.magazine;
   const grip = rig.magazineGrip;
+  const cover = rig.cover;
+  const coverHandle = rig.coverHandle;
+  assert.ok(cover && coverHandle, 'the machine gun offers the hand a hold on its feed cover');
 
-  /** Where the glove and the box's own hold stand at one moment, both in the gun's units. */
+  /** Where the glove stands at one moment, and how far it is from each part that could be moving, in the gun's units. */
   const at = (phase: 'out' | 'in', t: number) => {
     const pose = reloadPose({ phase, t, shell: 0 }, def.id);
     poseMagazines(pair, pose, 0);
+    poseFeed(rig, pose, 0, MAG_FALL_UNITS);
     const carried = pose.spareVisible ? spare : box;
-    supportHandAt(rig, pose, carried, new THREE.Vector3(), glove);
+    supportHandAt(rig, pose, pair, new THREE.Vector3(), glove);
     onBox.copy(grip).applyQuaternion(carried.quaternion).add(carried.position);
-    return { pose, feed: glove.distanceTo(rig.handTarget), box: glove.distanceTo(onBox) };
+    cover.localToWorld(onCover.copy(coverHandle));
+    const fall = rig.magDown.clone().multiplyScalar((pose.magGone ? pose.spareLift : pose.magDrop) * MAG_FALL_UNITS);
+    const end = reachedPath(pose.beltLaid, pose.beltClear, fall).at(-1);
+    assert.ok(end);
+    return {
+      pose,
+      belt: glove.distanceTo(new THREE.Vector3(end.x, end.y, end.z)),
+      cover: glove.distanceTo(onCover),
+      box: glove.distanceTo(onBox),
+    };
   };
 
-  for (const [phase, t, what] of [
-    ['out', mechanism.coverOpens[1], 'the cover is swung open'],
-    ['out', mechanism.beltLifts[1], 'the belt comes off the tray'],
-    ['out', mechanism.beltSwingsOut[1], 'the belt is swung clear'],
-    ['in', mechanism.beltLays[1], 'the belt is laid back on the tray'],
-    ['in', 1, 'the cover is slapped shut'],
+  // Stay with each part throughout its stroke, including the first and last moving frames.
+  for (const [phase, [start, stop], part, motion] of [
+    ['out', mechanism.coverOpens, 'cover', 'opening the cover'],
+    ['out', mechanism.beltLifts, 'belt', 'lifting the belt'],
+    ['out', mechanism.beltSwingsOut, 'belt', 'swinging the belt clear'],
+    ['in', mechanism.beltSwingsIn, 'belt', 'swinging the belt in'],
+    ['in', mechanism.beltLays, 'belt', 'laying the belt'],
+    ['in', [mechanism.coverShutsFrom, 1], 'cover', 'closing the cover'],
   ] as const) {
-    const { feed, box } = at(phase, t);
-    assert.ok(feed < box, `${what}: the glove is ${feed.toFixed(1)} from the feed but ${box.toFixed(1)} from the box`);
+    for (let frame = 0; frame <= 20; frame++) {
+      const t = start + (stop - start) * frame / 20;
+      const error = at(phase, t)[part];
+      assert.ok(error < 1e-6, `${motion} at ${t.toFixed(3)}: the glove is ${error.toFixed(3)} units off the ${part}`);
+    }
   }
 
   // While the empty box falls away the hand is already at the feed, so it never rides the box down.
   const falling = at('out', RELOAD_CUE_AT.out + 0.1);
-  assert.ok(falling.pose.magDrop > 0 && falling.feed < falling.box, 'the glove does not follow the empty box down');
+  assert.ok(falling.pose.magDrop > 0 && falling.belt < falling.box, 'the glove does not follow the empty box down');
 
   // It is on the fresh box from the moment it appears until the box clacks home.
   const carrying = at('in', RELOAD_CUE_AT.in * 0.5);
-  assert.ok(carrying.box < carrying.feed, 'the fresh box is carried in by hand');
+  assert.ok(carrying.box < carrying.belt && carrying.box < carrying.cover, 'the fresh box is carried in by hand');
 
   // And it leaves the shut cover for the charging handle, which never runs on its own.
   const racking = reloadPose(reloadCursor(timing, outTicks + inTicks + timing.boltTicks * 0.5, 0), def.id);
   assert.ok(racking.boltPull > 0.5 && racking.supportBolt > 0.9 && racking.hand > 0.9, 'a hand runs the charging handle');
+});
+
+/**
+ * A reload is drawn one tick at a time, so the glove has to travel: what it may never do is leap. A leap is not a speed, it is
+ * a discontinuity, so the rule is a ratio against the steps on either side rather than a limit in units: a gun that snatches a
+ * magazine fast still reads as one motion, while a target swapped in a single frame does not.
+ */
+test('the glove never leaps from one frame to the next on any gun fed by a magazine', () => {
+  /** A step longer than this many times its neighbours is a teleport, not a hand moving (tuning value). */
+  const JUMP_FACTOR = 2.5;
+  /** Below this, in model units, the glove is as good as still and a ratio between two steps says nothing (tuning value). */
+  const STILL_UNITS = 0.2;
+  const glove = new THREE.Vector3();
+  const pickup = new THREE.Vector3();
+  for (const def of WEAPONS) {
+    const timing = def.reloadTiming;
+    const mechanism = reloadMechanism(def.id);
+    const { kind } = mechanism;
+    // The Corvos have a gun in each hand: no glove crosses between them. The launcher is timed like a magazine gun but is
+    // loaded round by round into a drum, with nothing for the glove to carry.
+    if (!timing || timing.kind !== 'magazine' || renderSpec(def.id).dual) continue;
+    if (kind !== 'magazine' && kind !== 'belt') continue;
+    const model = buildSingleWeapon(def.id, 10);
+    const { rig } = model;
+    assert.ok(rig.magazine, `${def.tag}: a gun fed by a magazine has one to show`);
+    const spare = rig.magazine.clone();
+    model.group.add(spare);
+    const pair: MagazinePair = {
+      magazine: rig.magazine, spare,
+      rest: rig.magazine.position.clone(), pitch: rig.magazine.rotation.x, down: rig.magDown,
+    };
+    pickup.set(...(shellPickupOf(def.id) ?? [0, 0, 0]));
+    const dropRoll = renderSpec(def.id).magazineDropRoll ?? 0.7;
+    const at = (tick: number): THREE.Vector3 => {
+      const pose = reloadPose(reloadCursor(timing, tick, 0), def.id);
+      poseMagazines(pair, pose, dropRoll);
+      poseFeed(rig, pose, 0, MAG_FALL_UNITS);
+      if (rig.bolt) {
+        rig.bolt.position.copy(rig.boltPull).multiplyScalar(pose.boltPull);
+        rig.bolt.position.y += rig.boltLift * pose.boltLift;
+      }
+      return supportHandAt(rig, pose, pair, pickup, glove).clone();
+    };
+    if (mechanism.kind === 'magazine' && mechanism.release === 'stripped') {
+      const cleared = mechanism.clearAt * timing.outTicks;
+      const appeared = (mechanism.clearAt + SPARE_APPEARS_DELAY) * timing.outTicks;
+      const held = at(cleared - 1e-5);
+      for (const tick of [cleared, (cleared + appeared) / 2, appeared - 1e-5, appeared + 1e-5]) {
+        const moved = at(tick).distanceTo(held);
+        assert.ok(moved < 1e-5, `${def.tag}: glove moved ${moved.toFixed(3)} units at the stripped-magazine handoff`);
+      }
+    }
+
+    const total = reloadTotalTicks(timing, def.mag);
+    const steps: number[] = [];
+    let previous = at(0);
+    for (let tick = 1; tick <= total; tick++) {
+      const now = at(tick);
+      steps.push(now.distanceTo(previous));
+      previous = now;
+    }
+    for (let i = 1; i < steps.length - 1; i++) {
+      const beside = Math.max(steps[i - 1], steps[i + 1], STILL_UNITS);
+      assert.ok(steps[i] <= JUMP_FACTOR * beside,
+        `${def.tag}: the glove jumps ${steps[i].toFixed(1)} units at tick ${i + 1} of ${total}, ` +
+        `with only ${beside.toFixed(1)} either side`);
+    }
+  }
+});
+
+test('the Trovão glove is on the forend for the entire pump stroke', () => {
+  const { rig } = buildSingleWeapon(WEAPON.SHOTGUN);
+  assert.ok(rig.bolt);
+  const glove = new THREE.Vector3();
+  const pickup = new THREE.Vector3();
+  const forend = new THREE.Vector3();
+  let fullDraw = 0;
+  for (let frame = 0; frame <= 100; frame++) {
+    const t = frame / 100;
+    const pose = reloadPose({ phase: 'pump', t, shell: 0 }, WEAPON.SHOTGUN, 1);
+    if (pose.boltPull === 0) continue;
+    rig.bolt.position.copy(rig.boltPull).multiplyScalar(pose.boltPull);
+    forend.copy(rig.supportGrip).add(rig.bolt.position);
+    const error = supportHandAt(rig, pose, null, pickup, glove).distanceTo(forend);
+    assert.ok(error < 1e-6, `pump at ${t}: the glove is ${error.toFixed(3)} units off the forend`);
+    fullDraw = Math.max(fullDraw, pose.boltPull);
+  }
+  assert.ok(fullDraw > 0.99, 'the moving forend completes its stroke');
 });

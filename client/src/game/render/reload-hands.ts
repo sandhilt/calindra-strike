@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { beltEndAt } from './belt-anim.ts';
 import type { ReloadPose } from './reload-anim.ts';
 import type { ReloadRig } from './weapons3d.ts';
 
 /** Where the magazine the hand is working with stands, in the gun's own frame. */
-export interface MagazineAt {
+interface MagazineAt {
   position: THREE.Vector3;
   quaternion: THREE.Quaternion;
 }
@@ -42,26 +43,54 @@ export function poseMagazines(pair: MagazinePair | null, pose: ReloadPose, dropR
 }
 
 const TO_BOLT = new THREE.Vector3();
+const ON_EMPTY = new THREE.Vector3();
+const ON_FEED = new THREE.Vector3();
+const ON_COVER = new THREE.Vector3();
+const FALLEN = new THREE.Vector3();
+
+/** The hold on a magazine standing where `at` puts it, in the gun's own frame. */
+function gripOn(grip: THREE.Vector3, at: MagazineAt, out: THREE.Vector3): THREE.Vector3 {
+  return out.copy(grip).applyQuaternion(at.quaternion).add(at.position);
+}
+
+/**
+ * Where the hand works the feed of a belt-fed gun: on the swinging edge of the cover as `handOnCover` says, otherwise on the
+ * tray end of the belt, which travels its own path as the belt is lifted, swung clear and laid back down. Both move, so the
+ * glove uses the cover's posed transform and the belt path used by `poseFeed`.
+ */
+function feedHandAt(rig: ReloadRig, pose: ReloadPose, out: THREE.Vector3): THREE.Vector3 {
+  if (!rig.cover || !rig.coverHandle) return out.copy(rig.handTarget);
+  ON_COVER.copy(rig.coverHandle).applyQuaternion(rig.cover.quaternion).add(rig.cover.position);
+  if (pose.handOnCover === 1) return out.copy(ON_COVER);
+  FALLEN.copy(rig.magDown).multiplyScalar((pose.magGone ? pose.spareLift : pose.magDrop) * MAG_FALL_UNITS);
+  const end = beltEndAt(pose.beltLaid, pose.beltClear, FALLEN);
+  return out.set(end.x, end.y, end.z).lerp(ON_COVER, pose.handOnCover);
+}
 
 /**
  * Where the supporting hand's glove goes for one moment of a reload, in the gun's own units: on the magazine or box it is
- * carrying while that moves, on what the gun is fed through as `supportFeed` takes it there (the machine gun's tray and
+ * carrying while that moves, on what the gun is fed through as `supportFeed` takes it there (the machine gun's belt end and
  * cover), on the slide or charging handle as `supportBolt` does, and back on `supportGrip` as `hand` falls to zero. A gun
  * with no magazine of its own (the shotguns, the launcher, the revolver) reaches for `handTarget` throughout, the loading
  * port or the open cylinder.
+ *
+ * Call after posing the magazines, feed and bolt. The empty magazine's last pose is the release point for a stripped reload.
  *
  * Pure, so `client/test/reload-hands.test.ts` can hold every gun to it without WebGL.
  */
 export function supportHandAt(
   rig: ReloadRig,
   pose: ReloadPose,
-  magazine: MagazineAt | null,
+  magazines: MagazinePair | null,
   shellPickup: THREE.Vector3,
   out: THREE.Vector3,
 ): THREE.Vector3 {
-  if (magazine && rig.magazineGrip) {
-    out.copy(rig.magazineGrip).applyQuaternion(magazine.quaternion).add(magazine.position);
-    out.lerp(rig.handTarget, pose.supportFeed);
+  if (magazines && rig.magazineGrip) {
+    gripOn(rig.magazineGrip, magazines.spare, out);
+    if (pose.spareHand < 1) {
+      out.lerp(gripOn(rig.magazineGrip, magazines.magazine, ON_EMPTY), 1 - pose.spareHand);
+    }
+    if (pose.supportFeed > 0) out.lerp(feedHandAt(rig, pose, ON_FEED), pose.supportFeed);
     if (rig.supportBoltGrip && rig.bolt) {
       out.lerp(TO_BOLT.copy(rig.supportBoltGrip).add(rig.bolt.position), pose.supportBolt);
     }

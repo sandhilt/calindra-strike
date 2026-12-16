@@ -56,6 +56,11 @@ export interface ShellMechanism {
   tilt: number;
   /** Offset from the loading port to where the hand picks a round up, in model units. */
   feedFrom: readonly [number, number, number];
+  /**
+   * Share of the pump phase spent returning from the loading port to the resting grip. A forend pump waits for the hand
+   * before drawing. A release beside the port can move as the hand leaves.
+   */
+  handLeaves: number;
   close: ActionClose;
 }
 
@@ -242,11 +247,15 @@ export const RELOAD_STYLES = {
   /** Trovão 12: rounds pushed up through the port under the receiver, then the forend is worked its full stroke. */
   shellsPumpUnder: {
     kind: 'shells', tilt: 0.55, feedFrom: [-2, -16, -6],
-    close: { pull: 1, lift: false, hand: 'support', work: [0, 0.45, 0.45, 0.8] },
+    // The forend is ten units ahead of the loading port, so the stroke only starts once the hand has made the trip.
+    handLeaves: 0.45,
+    close: { pull: 1, lift: false, hand: 'support', work: [0.45, 0.72, 0.72, 0.96] },
   },
   /** Tempestade X14: self-loading, so the gun is held flatter, rounds go in from the side and the bolt release shuts it. */
   shellsSideRelease: {
     kind: 'shells', tilt: 0.32, feedFrom: [-6, -12, -2],
+    // The release sits on the receiver beside the port, under the thumb that just fed the last round: nothing to reach for.
+    handLeaves: 0.9,
     close: { pull: 0.22, lift: false, hand: 'support', work: [0, 0.14, 0.16, 0.3] },
   },
 
@@ -254,8 +263,9 @@ export const RELOAD_STYLES = {
   /** Ragnarök: the feed cover opens, the belt comes off the tray and swings clear, then a fresh box and belt go on. */
   beltBox: {
     kind: 'belt',
-    coverOpens: [0.05, 0.3], beltLifts: [0.12, 0.28], beltSwingsOut: [0.22, 0.38],
-    beltSwingsIn: [0.76, 0.88], beltLays: [0.84, 0.94], coverShutsFrom: 0.92,
+    // Leave time between the cover and belt strokes for the hand to cross. The box seats before the hand reaches for the belt.
+    coverOpens: [0.08, 0.17], beltLifts: [0.215, 0.3], beltSwingsOut: [0.265, 0.35],
+    beltSwingsIn: [0.82, 0.89], beltLays: [0.83, 0.9], coverShutsFrom: 0.93,
     // The draw waits for the hand, which has to come off the cover it just slapped shut before it can take the handle.
     rack: { pull: 1, lift: false, hand: 'support', work: [0.18, 0.46, 0.46, 0.64] },
   },

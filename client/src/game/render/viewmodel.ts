@@ -804,7 +804,6 @@ export class ViewModel {
     const rig = this.model?.rig;
     if (!rig) return;
     poseMagazines(this.magazine, pose, this.model?.spec.magazineDropRoll ?? 0.7);
-    const spareMagazine = this.magazine?.spare;
     if (rig.bolt) {
       rig.bolt.position.copy(rig.boltPull).multiplyScalar(Math.max(pose.boltPull, shotSlide));
       rig.bolt.position.y += rig.boltLift * pose.boltLift;
@@ -819,10 +818,8 @@ export class ViewModel {
       rig.shell.visible = pose.shellVisible;
       rig.shell.position.copy(this.shellRest).addScaledVector(this.shellPickup, pose.shellLift);
     }
-    // The supporting hand carries whichever magazine is moving, so the player sees it take the fresh one and push it home.
-    const carried = pose.spareVisible ? spareMagazine : rig.magazine;
     if (this.leftHand) {
-      supportHandAt(rig, pose, carried ?? null, this.shellPickup, this.supportTarget);
+      supportHandAt(rig, pose, this.magazine, this.shellPickup, this.supportTarget);
       this.leftHand.position.copy(this.supportTarget).sub(this.handRest);
     }
   }

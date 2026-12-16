@@ -373,6 +373,11 @@ export interface ReloadRig {
   /** Hinged feed cover or launcher drum, opened by rotating about Z by `coverOpenRad`. */
   cover: THREE.Object3D | null;
   coverOpenRad: number;
+  /**
+   * Where the hand throws the cover open and slaps it shut, in the cover's own frame: its swinging edge, the far side from the
+   * hinge. Set on a gun whose reload is worked at the cover, so the glove rides the edge round instead of waiting beside it.
+   */
+  coverHandle: THREE.Vector3 | null;
   /** The rotating cylinder, the seated and loose cartridges, and the points the cartridges leave from. */
   drum: DrumRig | null;
   /** The ammo indicator on the receiver, on a gun with a magazine (see `ammoPipsOf`); null otherwise. */
@@ -1002,6 +1007,8 @@ function buildLmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['lm
   bx(cover, 0.9, 0.18, 9.1, mats.lime, -1, 0.72, 0);
   rig.cover = cover;
   rig.coverOpenRad = -1.75;
+  // The panel runs from the hinge out to local x -4.6: the hand takes it just inside that edge, on top.
+  rig.coverHandle = new THREE.Vector3(-4.3, 0.7, 0);
   rig.supportHandReach = new THREE.Vector3(-4.5, 4, -6);
   if (beltLinks > 0) {
     const group = part(g, 0, 0, 0);
@@ -1169,6 +1176,7 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
     supportHandReach: null,
     cover: null,
     coverOpenRad: 0,
+    coverHandle: null,
     drum: null,
     belt: null,
     ammo: null,

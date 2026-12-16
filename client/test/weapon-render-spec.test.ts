@@ -148,16 +148,16 @@ test('an unregistered weapon cannot build an icon using another weapon model', (
 });
 
 // Samples every half tick, including single-shell and full shotgun reloads. The hash covers the whole `ReloadPose`, so adding
-// a field to it moves every row; only the machine gun's own values changed when `supportFeed` was added.
+// a field changes the hashes of sampled reloads. Ragnarök and Trovão also change existing pose channels.
 const ANIMATION_BASELINE: Readonly<Record<string, string>> = {
   hammer: 'd026c23ff3f25a61001df3b89654709875e356ed9f9fd02238285f333ba1b164',
-  pistol: '96131916f6aa3842a7bcf1bc20f0c6cbaa5ebc3e0f38543c6fbad561c68bc869',
-  rifle: 'b2a8f0475cd07eea3684a190975405861cb852754c2ba4e6c557816982cf9bd8',
-  smg: 'eab3e8600f44f377f1d2253d1b809524da3a2d2c1e5291423713b6bd627f4f9c',
-  shotgun: '63dad9dccf46162f785f75a2c9b7ea52ed3dcf52633c04a1a3401d0aa3d9c4ae',
-  sniper: '49c5cbfbd9c1e2e78402c0236a8072cdff38042c4a70177b74b2e3e851f7cb2c',
-  lmg: 'a1bc28e97b54f0b2e979bc0eccc33ac9c5d0fe6a0cb127a66756d8facf5347c9',
-  mgl: '74ae74059b334694259c21d22a14b82d0a0831c334828212c98ddb5d768cb580',
+  pistol: '6c5fe4a76c0e282dd9e326d8a70166493b5f411a9774f6f5990a25ef24f153e8',
+  rifle: '8ad8cf41656219cbd481b8f54021169e323f4bdc6d9499315ca5615f9f4572f1',
+  smg: '0584a3327cdb94dbf250f27196d2db3ca9b88dbc9e1fc572832735e9516ae6a4',
+  shotgun: '78660c90b6695c4f1bf96e11fb2753448cb546193b2c9340d59d66b0147e5145',
+  sniper: '207eee73feae106e923ae031d9c407ab72a36ff20e46380f0af77c1bd2a88387',
+  lmg: 'c19a1e4acb7b1bf8384ef0a570338bf1af88c409ff3c0a5080df985b5fcbc344',
+  mgl: 'ac986761dacdf558317aa9c654c9d59cbea86810ac2825abc317409b501bd047',
 };
 
 function sampleAnimation(def: WeaponDef): string {

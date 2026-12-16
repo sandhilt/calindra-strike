@@ -108,7 +108,7 @@ import {
   practiceRound,
   weaponDef,
   weaponDamage,
-  BUY_ITEMS, canBuy, canBuyItem, type BuyItem, type BuyState, ECONOMY_SPAWN_PRIMARY, effectiveBalance, quoteFactor, storedAfterSpend,
+  BUY_ITEMS, botPurchase, canBuy, canBuyItem, type BuyItem, type BuyState, ECONOMY_SPAWN_PRIMARY, effectiveBalance, quoteFactor, storedAfterSpend,
   hasEconomy,
   isFirstBlood,
   killReward,
@@ -179,7 +179,7 @@ interface Ghost {
   deaths: number;
   headshots: number;
   bestStreak: number;
-  wallet: number | null;
+  wallet: number;
   matchId: number;
   expires: number;
 }
@@ -289,8 +289,9 @@ export interface ServerPlayer {
   lastActiveAt: number; // server ms of the last command that isActiveCommand counts
   lastCmd: Pick<Cmd, 'buttons' | 'yaw' | 'pitch'>; // what the activity rule compares the next command against
   ready: Readiness; // pending players stay out of the world until they confirm
-  wallet: number | null; // ZupoCoin balance; null for server bots, which neither earn nor buy
+  wallet: number; // ZupoCoin balance, kept between 0 and ZPC_CAP; server bots hold one too
   spawnTick: number; // tick of the last spawn, which starts the buy window
+  shopped: boolean; // a server bot has bought its gun this life (botShop)
 }
 
 export interface ZpcOptions {
@@ -1026,6 +1027,7 @@ export class Game {
       ready: this.initialReadiness(),
       wallet: this.zpc.start,
       spawnTick: this.tick,
+      shopped: false,
     };
     if (isTeamMode(this.mode)) p.team = this.pickTeam();
     if (ghost && ghost.expires >= this.tick && ghost.matchId === this.matchId) {
@@ -1043,7 +1045,7 @@ export class Game {
       this.roundEntry.roster = new Set([...this.roundEntry.roster, p.token]);
     }
     this.players.set(id, p);
-    if (p.wallet !== null) this.setWallet(p, p.wallet);
+    this.setWallet(p, p.wallet);
     p.send(
       JSON.stringify({
         t: 'welcome',
@@ -1250,8 +1252,9 @@ export class Game {
       lastActiveAt: 0,
       lastCmd: { buttons: 0, yaw: 0, pitch: 0 },
       ready: CONFIRMED,
-      wallet: null,
+      wallet: this.zpc.start,
       spawnTick: 0,
+      shopped: false,
     };
     this.players.set(id, p);
     this.emit({ k: 'join', id });
@@ -1288,6 +1291,7 @@ export class Game {
     // Survivors stand still through the pause: the round is over, and a roaming goal would walk them off into a shop.
     const pause = this.liveElimination() && this.elimination.kind === 'pause';
     for (const p of list) {
+      this.botShop(p);
       if (!p.brain || !p.alive || pause || p.queue.length >= 2) continue;
       p.queue.push(p.brain.think(p, env));
       if (p.brain.takeSpotted()) this.botRadioSay(p, 'enemySpotted');
@@ -1369,9 +1373,9 @@ export class Game {
     if (p.alive && p.state.dropping && p.state.primary !== primary) giveWeapon(p.state, primary);
   }
 
-  /** A player with a wallet spawns with the fixed economy primary; bots keep the roll they were given. */
+  /** In an economy match everyone, bots included, spawns with the fixed economy primary; elsewhere the roll they were given. */
   private spawnPrimary(p: ServerPlayer): WeaponId {
-    return this.economyOn() && p.wallet !== null ? ECONOMY_SPAWN_PRIMARY : p.primaryChoice;
+    return this.economyOn() ? ECONOMY_SPAWN_PRIMARY : p.primaryChoice;
   }
 
   chat(p: ServerPlayer, text: string): void {
@@ -1725,7 +1729,8 @@ export class Game {
     spawnState(p.state, landing.x, this.map.dropHeight, landing.z, yaw, this.spawnPrimary(p));
     p.alive = true;
     p.spawnTick = this.tick;
-    if (this.economyOn() && p.wallet !== null) {
+    p.shopped = false;
+    if (this.economyOn()) {
       p.events.push({ k: 'buyopen', until: this.now() + this.zpc.buyWindowMs });
     }
     p.sprayCharges = SPRAYS_PER_SPAWN;
@@ -1986,16 +1991,14 @@ export class Game {
     return this.zpc.enabled && hasEconomy(this.mode);
   }
 
-  /** The one place a balance is stored, and its owner told. Bots have no wallet. */
+  /** The one place a balance is stored, and its owner told. */
   private setWallet(p: ServerPlayer, zpc: number): void {
-    if (p.wallet === null) return;
     p.wallet = zpc;
     p.events.push({ k: 'wallet', zpc });
   }
 
   /** Every change to a balance (rewards, penalties, purchases) goes through the pure rule, kept between zero and the cap. */
   private credit(p: ServerPlayer, delta: number): void {
-    if (p.wallet === null) return;
     this.setWallet(p, zpcBalanceAfter(p.wallet, delta, this.zpc.cap));
   }
 
@@ -2019,7 +2022,6 @@ export class Game {
 
   /** The menu asks the server; the server decides and answers the buyer with a `buy` event. */
   buy(p: ServerPlayer, weapon: WeaponId, gold = false): void {
-    if (p.wallet === null) return;
     const { state, factor } = this.buyContext(p, p.wallet);
     const result = canBuy(state, weapon, gold);
     if (!result.ok) {
@@ -2034,7 +2036,6 @@ export class Game {
 
   /** Buys a non-weapon offer (armour) under the same wallet, window and quote-factor rules as a weapon. */
   buyItem(p: ServerPlayer, item: BuyItem): void {
-    if (p.wallet === null) return;
     const { state, factor } = this.buyContext(p, p.wallet);
     const result = canBuyItem(state, p.state, item);
     if (!result.ok) {
@@ -2044,6 +2045,18 @@ export class Game {
     this.spend(p, p.wallet, factor, result.price);
     BUY_ITEMS[item].give(p.state);
     p.events.push({ k: 'buy', item, ok: 1 });
+  }
+
+  /**
+   * A server bot buys one gun per life, once it has landed in an economy match: the buy path with the gun
+   * `botPurchase` picks from its balance. A bot that lands after the window is refused there, as a player would be.
+   */
+  private botShop(p: ServerPlayer): void {
+    if (!p.brain || p.shopped || !p.alive || p.state.dropping || !this.economyOn() || this.phase !== 'live') return;
+    p.shopped = true;
+    const { state } = this.buyContext(p, p.wallet);
+    const weapon = botPurchase(state.balance, p.state.primary, state.shieldOn, this.random());
+    if (weapon !== null) this.buy(p, weapon);
   }
 
   /** What the pure purchase rules read: the match, the player's window and the spendable balance at this instant's factor. */

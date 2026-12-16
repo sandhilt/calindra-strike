@@ -1,6 +1,6 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANNOUNCER_LINES, HEADSHOT_LINE, announceFirstBlood, announceStreak } from '../src/game/sound-packs/announcer.ts';
+import { HEADSHOT_LINE, announceFirstBlood, announceStreak } from '../src/game/sound-packs/announcer.ts';
 import { classic, firstBloodVoice } from '../src/game/sound-packs/classic.ts';
 import type { SoundKit } from '../src/game/sound-packs/types.ts';
 import { DEFAULT_SOUND_PACK, SOUND_PACKS, findSoundPack, isSoundPackId } from '../src/game/sound-packs/index.ts';
@@ -52,23 +52,21 @@ test('old saved settings without a sound pack use the default', () => {
   assert.equal(settings.volume, 0.4);
 });
 
-test('the announcer speaks an original line for every streak tier past a single kill, at the given volume', () => {
+test('the announcer speaks the streak call it is given, at the given volume, and a plain kill stays silent', () => {
   const spoken: [string, number][] = [];
   const speak = (text: string, volume: number) => spoken.push([text, volume]);
-  announceStreak('kill', speak, 0.5);
+  announceStreak(null, speak, 0.5);
   assert.equal(spoken.length, 0, 'a single kill stays silent');
-  for (const sound of ['double', 'triple', 'multi', 'rampage', 'unstoppable', 'godlike', 'glowing', 'smith', 'legend', 'volcano'] as const) announceStreak(sound, speak, 0.5);
-  assert.deepEqual(spoken.map(([text]) => text), ['Dobradinha!', 'Trinca na forja!', 'Fornalha acesa!', 'Martelada geral!', 'Ninguém segura!', 'Deus da forja!', 'Ferro em brasa!', 'Mestre ferreiro!', 'Lenda da bigorna!', 'Vulcão em fúria!']);
-  assert.ok(spoken.every(([, volume]) => volume === 0.5));
-  assert.ok(Object.values(ANNOUNCER_LINES).every((line) => line === null || line.length <= 24));
+  announceStreak('Dobradinha!', speak, 0.5);
+  assert.deepEqual(spoken, [['Dobradinha!', 0.5]]);
 });
 
 test('a headshot speaks when the kill has no streak title, and the streak title wins when it has one', () => {
   const spoken: string[] = [];
   const speak = (text: string) => spoken.push(text);
-  announceStreak('kill', speak, 0.5, true);
-  announceStreak('triple', speak, 0.5, true);
-  announceStreak('kill', speak, 0.5, false);
+  announceStreak(null, speak, 0.5, true);
+  announceStreak('Trinca na forja!', speak, 0.5, true);
+  announceStreak(null, speak, 0.5, false);
   assert.deepEqual(spoken, [HEADSHOT_LINE, 'Trinca na forja!']);
   assert.ok(HEADSHOT_LINE.length <= 24);
 });

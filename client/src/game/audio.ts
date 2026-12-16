@@ -438,9 +438,10 @@ export class Sfx {
     this.announcer = on ? (this.announcer ?? browserSpeaker()) : null;
   }
 
-  kill(streak: number, sound: StreakSound, headshot = false): void {
+  /** A kill by the local player: the pack's stinger for the tier, and the announcer says `voice` (the streak call), or the headshot line. */
+  kill(streak: number, sound: StreakSound, voice: string | null, headshot = false): void {
     this.killSound(streak, sound);
-    if (this.announcer) announceStreak(sound, this.announcer, Math.min(1, this.master.gain.value / MASTER_GAIN_PER_VOLUME), headshot);
+    if (this.announcer) announceStreak(voice, this.announcer, Math.min(1, this.master.gain.value / MASTER_GAIN_PER_VOLUME), headshot);
   }
 
   /** The round's first kill: the fanfare replaces the single-kill stinger, and the voice follows the announcer setting. */

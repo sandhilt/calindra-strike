@@ -1373,11 +1373,11 @@ export class ClientGame {
         const r = this.remotes.get(e.id);
         const at = e.id !== this.myId && r?.visible ? { x: r.avatar.root.position.x, y: r.avatar.root.position.y + 40, z: r.avatar.root.position.z } : null;
         if (e.on === 1) this.sfx.jam(at);
+        else this.sfx.jamClear(at);
         if (e.on === 1 && e.id === this.myId) {
           this.hud.announce(JAM_TAUNT);
           this.sfx.jamTaunt();
         }
-        else this.sfx.jamClear(at);
         break;
       }
       case 'block': {

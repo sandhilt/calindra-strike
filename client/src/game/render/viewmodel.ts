@@ -696,14 +696,15 @@ export class ViewModel {
     const tilt = this.jamTilt();
     const rack = this.jamRelease < 0 ? 0 : jamRack(this.jamRelease);
     this.kickGroup.position.set(
-      -this.side * (rap.side + jamCatchShake(this.jamStart) + jamWobbleSide(this.jamClock) * tilt + JAM_INSPECT_SIDE_UNITS * tilt),
+      // kickGroup sits under the mirror group, which already flips x for the left hand, so no side factor here.
+      -(rap.side + jamCatchShake(this.jamStart) + jamWobbleSide(this.jamClock) * tilt + JAM_INSPECT_SIDE_UNITS * tilt),
       kick * 0.4 + pistolRecoil * PISTOL_KICK.riseUnits - seat * 0.5 + rap.lift + jamCatchLift(this.jamStart) + jamWobbleLift(this.jamClock) * tilt,
       kick * 2.4 + pistolRecoil * PISTOL_KICK.backUnits + seat + jamCatchBack(this.jamStart) + JAM_INSPECT_BACK_UNITS * tilt + JAM_RACK_BACK_UNITS * rack,
     );
     this.kickGroup.rotation.set(
       kick * 0.09 + pistolRecoil * PISTOL_KICK.pitchRad + framingReload.tilt * RELOAD_PITCH - 0.14 * sprint + JAM_TILT_PITCH_RAD * tilt + JAM_RACK_PITCH_RAD * rack + rap.pitch,
-      0.38 * sprint - this.side * rap.yaw,
-      0.3 * sprint - 0.21 * slide - framingReload.tilt * (exchange?.roll ?? RELOAD_ROLL * framing.roll) - this.side * rap.roll + this.side * JAM_TILT_ROLL_RAD * tilt,
+      0.38 * sprint - rap.yaw,
+      0.3 * sprint - 0.21 * slide - framingReload.tilt * (exchange?.roll ?? RELOAD_ROLL * framing.roll) - rap.roll + JAM_TILT_ROLL_RAD * tilt,
     );
 
     if (this.model) {

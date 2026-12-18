@@ -7,7 +7,7 @@ import { ACTIONS, type ActionId } from '../../client/src/game/bindings.ts';
 /**
  * Every input bit a player can press, and how an MCP agent presses it. A new BTN bit fails the typecheck
  * and this test until it names a tool (or the pilot) and says why, so a new action cannot ship read-only.
- * Adding the tool also means its description, README.md, the play skill and the MCP pin (see AGENTS.md).
+ * Adding the tool also means its description, docs/play-with-ai.md, the play skill and the MCP pin (see AGENTS.md).
  */
 const COVER: Record<keyof typeof BTN, { by: string; why: string }> = {
   FWD: { by: 'brain', why: 'move_to, attack and hunt walk the pilot along its route' },

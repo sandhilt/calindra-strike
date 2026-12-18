@@ -1,0 +1,25 @@
+# Development notes
+
+Extra notes for contributors. The basic commands are in the [README](../README.md#development).
+
+## Map speakers
+
+Every map has world speakers that play their map's station when you come within range. They hang all over each map, on perimeter walls, pillars, shipping containers, partitions and shop walls, so almost nowhere you can walk is out of earshot of one: about 48 on the Forja and the Vulcão, 24 in the Escritório and about 80 in the Shopping and the Natal mall. None hangs over a sign, poster, ad screen or banner. Adjust **música** next to **volume** in the pause menu. Music starts at 80% and plays three times louder than before at any slider position, follows the master volume and is muted at 0%. Station playback is browser ambience and is absent from MCP `get_state.sounds`.
+
+To supply your own music, create `client/public/music/` and place an Ogg audio file at `forja.ogg`, `escritorio.ogg`, `shopping.ogg` or `shopping-natal.ogg` for the corresponding map. Deploy the client with those files so they are served at `/music/<station>.ogg`. Without a file, each station plays its own original song, generated in the browser when you first come near a speaker: rock de oficina on the Forja, a heavier riff on the Vulcão, swung electric piano at the Escritório, a light bossa in the Shopping and a carol on bells in the Natal mall. The game ships with no music files. The main menu plays its own tactical theme, a dark D minor loop with a pad, a pulsing bass and quiet snare taps, generated in the browser too: it starts with your first click or key on the lobby, follows the saved **volume** and **música** sliders (0% keeps it silent) and stops the moment you join a match. The round speaker button on the home screen, between **controles** and **issues?**, silences it: muted, it cuts the loop at once, your browser remembers it, and every later lobby stays quiet without even generating the song. Click it again to play it. It is the menu music only, never the map stations or the match sounds. To listen to the songs outside the game, run `node client/scripts/render-station-music.ts <dir>`, which writes them as WAV files (the menu's as `menu.wav`).
+
+## Sound packs
+
+Choose clássico or sound-new in the in-game sound pack menu. The separate anunciador checkbox adds a voice on top of either pack: original Portuguese kill-streak lines through the browser's speech synthesis (every kill from the second in a row speaks, each kill in a tier gets a new call, a title and its line, so a long streak does not repeat itself (forge, Nordic and dev themed, such as "valhalla te espera" and "hotfix em produção"), the forge titles run on past the god of the forge with ferro em brasa at 12, mestre ferreiro at 15, lenda da bigorna at 20 and vulcão em fúria at 30, and a headshot with no streak title says "Na cabeça!") (no audio files; silent where the browser has none). It only speaks, so shots and flags sound the same with it on or off. Packs live in `client/src/game/sound-packs/`: add a file exporting a SoundPack and register it in SOUND_PACKS in index.ts. Omitted voices fall back to classic. Runtime-loaded mods are not supported.
+
+## Radio lines (Calindra menu)
+
+Press B for Calindra or N for Calindra 2. The in-game menus, server validation, MCP `radio` tool and bots all read `RADIO_MENUS` in `shared/src/radio.ts`. Calindra fills its nine slots, and Calindra 2 has room for more lines.
+
+- **Append at the end.** The wire carries an id built from the position (menu number times ten plus the slot, so Calindra uses 41-49 and Calindra 2 uses 51-52). Inserting or reordering changes what the existing ids mean for a client or an MCP agent built before the change.
+- **Nine lines at most.** Players pick a line with the digits 1-9; a test fails past nine.
+- **`speech` is optional.** `text` is what the feed and the menu show. Add `speech` when the text reads badly aloud (stretched letters, English words, acronyms), with the spelling the browser's speech synthesis should say.
+- **Bots use it on their own.** Server bots and dev bots draw from both Calindra menus now and then (`BOT_RADIO_LINES.calindra` in `shared/src/bot-radio.ts`). To have bots say it on a specific moment instead (round start, enemy down, a plant), add its exact `text` to that trigger's list in the same file.
+- **Update the agreed lines.** The first test in `shared/test/radio.test.ts` lists each menu's size and the Calindra texts on purpose, so a changed line shows up in review. Add the new one there, then run `node --run test` and `node --run typecheck`.
+- **Ship server and client together.** A server without the line drops it as an unknown id, silently. Old clients still work, they just do not offer it. No `PROTOCOL_VERSION` bump is needed.
+- **MCP agents.** The `radio` tool lists the lines in its description, so agents see the new one once their MCP runs the new code. The MCP runs from this working tree (`.mcp.json`), so reconnect it (`/mcp` in Claude Code) to load the new code; see the `update-calindra-strike-mcp` skill.

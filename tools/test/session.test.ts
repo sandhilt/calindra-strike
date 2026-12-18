@@ -2567,7 +2567,7 @@ test('an outside target is refused when the wall has no standable spot within th
 });
 
 test('every move_to target around and beyond the map is classified by the rules alone: snapped to a cheapest qualifying spot, refused as solid, or unreachable', async () => {
-  // the radius the README states, kept as its own literal so a change of the constant cannot move the oracle with it
+  // the radius the docs state, kept as its own literal so a change of the constant cannot move the oracle with it
   const DOCUMENTED_SNAP_RADIUS_UNITS = 160;
   const counts: Record<string, { snapped: number; solidRefused: number; unreachable: number }> = {};
   for (const [index, map] of getMaps().entries()) {

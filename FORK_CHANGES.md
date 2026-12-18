@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-18
+
+- `README.md` is a short overview again, close to the upstream one (about 6 KB, was 99 KB). The detail moved into `docs/features.md` (the feature list by area and the arsenal table), `docs/controls.md` (keys, movimento experimental, graphics, benchmark, spectating), `docs/hosting.md` (builds, every server setting, security), `docs/play-with-ai.md` (the MCP tools and the plugin) and `docs/development.md` (map speakers, sound packs, radio lines). `AGENTS.md`, the document, MCP and play skills now point to those files. The text is unchanged except one cross-reference. No code or protocol change.
+
 ### 2026-12-16
 
 - The two copies of the play skill are one text again. `.claude/skills/play-calindra-strike/SKILL.md` (the project skill) and `skills/play-calindra-strike/SKILL.md` (the plugin skill) had drifted into different files: the plugin copy still described three vote options, a 20/35 s Black Friday fuse, a five-weapon buy menu, alternating CTF roles and a tool list missing `aim`, `fire`, `radio`, `sprint`, `slide`, `lean` and `prone`, while the project copy had no onboarding loop, no perception ranges and no damage table. The merged text keeps every section of both, corrected against `tools/mcp/tools.ts`, `shared/src/constants.ts`, `shared/src/defuse.ts`, `shared/src/weapons.ts` and the README. `tools/test/play-skill-copies.test.ts` now fails while the two files differ, and `AGENTS.md`, `update-calindra-strike-mcp` and `document-calindra-strike-feature` say to copy one over the other.

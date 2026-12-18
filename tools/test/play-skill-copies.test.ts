@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 /**
  * The play skill is loaded from two places: `.claude/skills/` for work in this repository and
- * `skills/` for the Claude Code plugin the README tells players to install. They are one text.
+ * `skills/` for the Claude Code plugin `docs/play-with-ai.md` tells players to install. They are one text.
  * Editing one and forgetting the other is how they drifted before, so this test fails on any
  * difference: copy the file you edited over the other one.
  */

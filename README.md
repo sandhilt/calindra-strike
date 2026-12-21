@@ -10,7 +10,7 @@ An original browser FPS with Counter-Strike 1.6 style gameplay, made for the Cal
 - **Maps**: Forja, Escritório and the three-floor Shopping Valhalla, with Christmas and volcano variants. They change from day to night, and the open-sky maps have weather.
 - **Game modes**: Team Deathmatch (**Bulldogs** vs **Martelos**), free-for-all, capture the flag (Eu Entrego), debug defusion, hostage rescue (Hora de almoçar), Carrapeta Dourada, last man standing and Gincana.
 - **Air drop**: you skydive into the arena on every (re)spawn and steer to land anywhere. Supply crates parachute in with legendary weapons, usually the **Mjölnir AWP**.
-- **Arsenal**: the original eight guns, 19 Norse-themed weapons and a tactical shield. Objective modes have a ZupoCoin (ZPC) buy menu.
+- **Arsenal**: the original eight guns, 20 Norse-themed weapons and a tactical shield. Eu Entrego, debug defusion and Hora de almoçar have a ZupoCoin (ZPC) buy menu.
 - **CS feel**: GoldSrc movement, spray patterns, first-shot accuracy, 4x headshots and armour penetration.
 - **Bots** (off by default, enable with `BOT_FILL`): server-side bots fill empty slots and leave as people join.
 - **Netcode**: authoritative server at 60 Hz, client-side prediction, lag-compensated hitscan.

@@ -1,6 +1,6 @@
 # Fork changes
 
-What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md` and `AGENTS.md`.
+What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
 - Covered through: `a9a1053`
@@ -8,6 +8,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 ## Log
 
 Changes made after the baseline, newest day first.
+
+### 2026-12-21
+
+- `README.md` and `docs/features.md` now count 20 Norse-themed weapons (they said 19), and the README names the three modes with the ZPC buy menu.
 
 ### 2026-12-18
 

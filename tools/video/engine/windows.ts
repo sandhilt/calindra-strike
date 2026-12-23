@@ -50,6 +50,7 @@ export async function gpuPage(chrome: string, run: (port: number) => Promise<voi
   } finally {
     server.close()
     for (const child of children) child.kill()
-    await probe('powershell.exe', [...stop, tag])
+    // A hung cleanup must not lose a finished shot: kill it after 15 s and ignore the failure.
+    await probe('powershell.exe', [...stop, tag], { timeout: 15000, killSignal: 'SIGKILL' }).catch(() => {})
   }
 }

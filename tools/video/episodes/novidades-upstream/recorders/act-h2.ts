@@ -1,7 +1,7 @@
 import { present } from './types.ts'
 import { mkdirSync } from 'node:fs'
 import type { Message, Point } from './types.ts'
-// Scripted matches for y04 (shield), the unused grenade take and y06 (jam) on the own server, port 7463.
+// Scripted matches for y04 (shield) and y06 (jam) on the own server, port 7463.
 // node x<scene>.ts; writes tools/video/out/novidades-upstream/match-x<scene>.json in the format the engine replays.
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { GameSession } from '../../../../../tools/mcp/session.ts';
 
 mkdirSync('tools/video/out/novidades-upstream', { recursive: true })
 
-export async function run(scene: 'shield'|'gren'|'jam') {
+export async function run(scene: 'shield'|'jam') {
   const REPO = '.', ORIGIN = 'http://127.0.0.1:5273', PORT = '7463', VIDEO = 'tools/video/out/novidades-upstream';
   const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)), gun = (tag: string) => present(WEAPONS.find(w => w.tag.toLowerCase() === tag)).id, kids: import('node:child_process').ChildProcess[] = [];
   let t0 = 0;
@@ -78,66 +78,6 @@ export async function run(scene: 'shield'|'gren'|'jam') {
     return !cw.trace(a.x, a.y, a.z, dx / L, dy / L, dz / L, L - 8);
   };
   const teamOf = (a: GameSession, name: string) => a.requirePlaying().view.roster?.find(r => r[1] === name)?.[3];
-  async function gren(h: typeof helpers) {
-    const S = await h.actor('Tech lead', 3, 2), V1 = await h.actor('PO', 4, 2);
-    // a dummy on the shooter's team takes the tie, so the second victim joins V1's team (tie joins land on team 0)
-    const D = await h.actor('Dummy', 1, 2);
-    const V2 = await h.actor('Dev júnior', 6, 2);
-    await h.ready(S);
-    await h.ready(V1);
-    await h.ready(D);
-    await h.ready(V2);
-    await sleep(500);
-    await h.still(D);
-    if (teamOf(S, 'Tech lead') === teamOf(V1, 'PO') || teamOf(V2, 'Dev júnior') !== teamOf(V1, 'PO')) {
-      console.log('TEAMS retry', teamOf(S, 'Tech lead'), teamOf(V1, 'PO'), teamOf(V2, 'Dev júnior'), teamOf(D, 'Dummy'));
-      process.exit(3);
-    }
-    await h.still(S);
-    console.log('buy azt', JSON.stringify(await S.buy(gun('azt'))));
-    await sleep(300);
-    S.switchWeapon('primary');
-    await sleep(300);
-    // the victims carry the shield: it never fires, so they walk in without shooting at the shooter
-    console.log('shields', JSON.stringify(await V1.buy(gun('escudo'))), JSON.stringify(await V2.buy(gun('escudo'))));
-    await sleep(300);
-    const sp = h.self(S), eye = { x: sp.x, y: sp.y + 50, z: sp.z };
-    const { nav } = S.requirePlaying(), start = nav.nearest(sp.x, sp.y, sp.z);
-    if (!start) {
-      console.log('no nav at spawn');
-      process.exit(4);
-    }
-    const reach = nav.reachableFrom(start), dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
-    const cand = reach.filter(n => {
-      const d = dist(n, sp);
-      return d > 330 && d < 470 && Math.abs(n.y - sp.y) < 40 && clear(eye, { x: n.x, y: n.y + 50, z: n.z });
-    });
-    let best = null;
-    for (const n of cand) {
-      const m = cand.find(q => {
-        const d = dist(q, n);
-        return d > 60 && d < 100;
-      });
-      if (m) {
-        best = [n, m]; break;
-      } }
-    if (!best) {
-      console.log('no spot', reach.length, cand.length);
-      process.exit(4);
-    }
-    console.log('spots', JSON.stringify(best.map(p => [Math.round(p.x), Math.round(p.z)])), 'from', Math.round(sp.x), Math.round(sp.z));
-    await Promise.all([h.go(V1, best[0].x, best[0].z, 30, 12000), h.go(V2, best[1].x, best[1].z, 30, 12000)]);
-    await h.still(V1);
-    await h.still(V2);
-    const v1 = h.self(V1), v2 = h.self(V2), M = { x: (v1.x + v2.x) / 2, z: (v1.z + v2.z) / 2 }, My = floorY(M.x, M.z);
-    console.log('victims', Math.round(v1.x), Math.round(v1.z), Math.round(v2.x), Math.round(v2.z), 'clear', clear(eye, { x: M.x, y: My + 50, z: M.z }));
-    S.aim({ x: M.x, y: My, z: M.z });
-    await sleep(400);
-    h.mark('aim');
-    S.fire(150);
-    h.mark('boom');
-    await sleep(3000);
-  }
   async function jam(h: typeof helpers) {
     const A = await h.actor('Estagiário', 5, 2, true);
     await h.ready(A);
@@ -183,7 +123,7 @@ export async function run(scene: 'shield'|'gren'|'jam') {
     h.mark('shot');
     await sleep(2500);
   }
-  const S = { shield: { secs: 90, env: ECON, run: shieldRun }, gren: { secs: 90, env: { ...ECON, FRIENDLY_FIRE: '1' }, run: gren }, jam: { secs: 900, env: ECON, player: true, run: jam } }[scene];
+  const S = { shield: { secs: 90, env: ECON, run: shieldRun }, jam: { secs: 900, env: ECON, player: true, run: jam } }[scene];
   const env = { ...process.env, HOST: '127.0.0.1', PORT, ALLOWED_ORIGINS: ORIGIN, GAME_MODES: 'ctf', GAME_MAPS: 'shopping', WARMUP_MIN_PLAYERS: '1', PODIUM_SECONDS: '5', BOT_FILL: '0', IDLE_KICK: '0', READY_KICK: '0', ZPC_ENABLED: '1', ...S.env };
   process.on('exit', () => {
     for (const kid of kids) kid.kill() })

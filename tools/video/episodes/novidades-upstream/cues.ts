@@ -43,6 +43,10 @@ export const CUES: Cue[] = [
   {"block":"detail","kind":"ratchet","at":7.2},
   {"block":"detail","kind":"ratchet","at":8.6},
   {"block":"detail","kind":"ratchet","at":10},
+  {"block":"pecas","kind":"slowBurst","at":0.5,"seconds":5},
+  {"block":"pecas","kind":"sniper","at":6},
+  {"block":"pecas","kind":"bolt","at":7.1},
+  {"block":"pecas","kind":"slowShot","at":9.4},
   {"block":"reload","kind":"reload","at":0},
   {"block":"reload","kind":"reload","at":5.3},
   {"block":"reload","kind":"reload","at":10.7},
@@ -99,4 +103,3 @@ export const CUES: Cue[] = [
   {"block":"vulcao","kind":"lava","at":2.5,"seconds":7.5},
   {"block":"end","kind":"finalHit","at":0},
 ]
-

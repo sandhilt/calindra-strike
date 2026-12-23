@@ -25,9 +25,6 @@ Run carrapeta before h12-forja. The two peek views share a clock and a single ru
 | xpick | act-pick.ts | e16q | No, pilot combat and loot position vary |
 | xespiarF | act-h15.ts | y33a | Scripted peek, approach time varies |
 | xespiarN | act-h15.ts | y33b | Same peek as xespiarF, first person |
-| xalmoco | xalmoco.ts | Unused alternate | No, bot match |
-| xgren | xgren.ts | Unused alternate | No, teams and grenade timing vary |
-| xloose | act-h10.ts | Unused alternate | No, fights for the dropped top vary |
 
 The scene scripts share the launchers in act.ts, act-h2.ts and record.ts.
 The original spectator recorder took an already running room. The three bot

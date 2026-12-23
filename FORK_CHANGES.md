@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-23
 
+- Bring the novidades-upstream episode up to date with its working copy: a pecas block with three close-ups of the weapons in motion, 4 s breaths with two new ones (sky, close), cut timings from the measured voices, and the Windows render cleanup now gives up after 15 s, so a finished shot is kept. Unused recorders and takes are removed.
+
 - Add the novidades-upstream episode, recording recipes and timing tests under `tools/video`. Release videos now default to 1080p and support layered shots, animated HTML cards, game ambience, musical breaths and adjustable ducking.
 
 - Extend `tools/video` with block voices and score themes, timed cards, synthesized effects, camera tracks, replay cuts and optional Windows GPU capture. See `docs/video.md` for the episode format.

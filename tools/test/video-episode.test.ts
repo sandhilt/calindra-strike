@@ -16,8 +16,8 @@ import { measured } from '../video/episodes/novidades-upstream/timing.ts'
 
 test('novidades-upstream resolves every cut and nested source at the measured speech timings', () => {
   const t = timeline({ ...episode, CUES, CUTS }, measured)
-  assert.equal(t.total, 704.4 + 4)
-  assert.equal(t.cuts.reduce((n, c) => n + c.frames, 0), 21252)
+  assert.equal(t.total, 735.4 + 4)
+  assert.equal(t.cuts.reduce((n, c) => n + c.frames, 0), 22182)
   const ids = new Set(t.blocks.map(b => b.id))
   for (const item of [...CUES, ...episode.LINES, ...episode.GAME]) assert.ok(ids.has(item.block), item.block)
   for (const c of CUTS) validateShot(SHOTS, c.shot)

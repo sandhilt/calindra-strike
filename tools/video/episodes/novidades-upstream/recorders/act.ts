@@ -9,7 +9,7 @@ import { GameSession } from '../../../../../tools/mcp/session.ts';
 
 mkdirSync('tools/video/out/novidades-upstream', { recursive: true })
 
-export async function run(scene: 'move'|'agents'|'ctf'|'almoco'|'lunch'|'zpc') {
+export async function run(scene: 'move'|'agents'|'ctf'|'lunch'|'zpc') {
   const REPO = '.', ORIGIN = 'http://127.0.0.1:5273', sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
   const gun = (tag: string) => present(WEAPONS.find(w => w.tag.toLowerCase() === tag)).id, kids: import('node:child_process').ChildProcess[] = [];
   const S = {
@@ -75,9 +75,6 @@ export async function run(scene: 'move'|'agents'|'ctf'|'almoco'|'lunch'|'zpc') {
         } } },
     ctf: { port: 7463, map: 'shopping', mode: 'ctf', secs: 165, bots: 8, env: { MATCH_SECONDS: '170' }, async run() {
         await sleep(160000);
-      } },
-    almoco: { port: 7464, map: 'shopping', mode: 'almoco', secs: 185, bots: 8, env: { MATCH_SECONDS: '200' }, async run() {
-        await sleep(180000);
       } },
     zpc: { port: 7465, map: 'shopping', mode: 'ctf', secs: 45, player: true, env: { ZPC_START: '4200' }, async run(h: typeof helpers) {
         const a = await h.actor('Estagiário', 4, 'faísca', true);

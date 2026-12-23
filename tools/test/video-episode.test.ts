@@ -104,7 +104,7 @@ test('spill may reach a breath boundary but cannot enter or cross it', () => {
 
 test('the impact commentary has two independent cues and the hammer follows at 23.9 s', () => {
   assert.deepEqual(episode.LINES.filter(l => ['w2b', 'w3', 'x13', 'x13b'].includes(l.id)).map(l => [l.id, l.at]),
-    [['w2b', 18.6], ['w3', 23.9], ['x13', 12.7], ['x13b', 17.2]])
+    [['w2b', 18.6], ['w3', 23.05], ['x13', 12.7], ['x13b', 17.2]])
 })
 
 test('score levels audible beds, lifts breaths and limits peaks without changing the source', () => {

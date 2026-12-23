@@ -12,12 +12,12 @@ Run carrapeta before h12-forja. The two peek views share a clock and a single ru
 | h12-forja | h12-forja.ts | y26a, y26b, y26c, y20, y05, y09g, y23c, y23d, y27b | Same as the local carrapeta take with weather seed 9. New bot matches differ |
 | lms | lms.ts | e13a, m5, y07, y27a | No, bot match |
 | gincana | gincana.ts | m6, e13b, s13b | No, bot match |
-| xctf | xctf.ts | e03e, y01, e16k, y09, y27c | No, bot match |
+| xctf | xctf.ts | e03e2, y01b, e16k, y09t, y27c | No, bot match |
 | xagents | xagents.ts | e10a, e10b, e10d | No, scripted chat with bots |
 | xlunch | xlunch.ts | m2 | No, four pilots hunt |
 | xnatal | record-natal.ts | y03a, y03b | Scripted lineup, spawn and standing order vary |
 | xmove | xmove.ts | e08a, e18b, e08c | Scripted route, timing varies |
-| xzpc | xzpc.ts | e06, y10b, y11, y12, y11d, y22 | Scripted buys, landing time varies |
+| xzpc | xzpc.ts | e06, y10b, y11, y12, y11d, y22b | Scripted buys, landing time varies |
 | xgold | act-h14.ts | y29 for y29x | Scripted buy, landing and purchase times vary |
 | xshield | xshield.ts | y04 | No, actors find a firing lane at runtime |
 | xjam | xjam.ts | y06 | No, waits for a random jam |
@@ -25,6 +25,8 @@ Run carrapeta before h12-forja. The two peek views share a clock and a single ru
 | xpick | act-pick.ts | e16q | No, pilot combat and loot position vary |
 | xespiarF | act-h15.ts | y33a | Scripted peek, approach time varies |
 | xespiarN | act-h15.ts | y33b | Same peek as xespiarF, first person |
+
+The e03e2 and y01b shots use the xctfm variant of xctf. The flaglessTdm replay transform sets match.mode to tdm and clears fl in every snapshot in memory. No second recording is needed.
 
 The scene scripts share the launchers in act.ts, act-h2.ts and record.ts.
 The original spectator recorder took an already running room. The three bot

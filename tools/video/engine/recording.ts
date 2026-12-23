@@ -3,17 +3,27 @@ import { readFileSync, writeFileSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { PROTOCOL_VERSION } from '../../../shared/src/constants.ts'
+import type { ServerMsg } from '../../../shared/src/protocol.ts'
 import { safeId } from './timeline.ts'
 
 const file = (out: string, id: string) => join(out, 'match-' + safeId(id) + '.json')
 
-export function recording(out: string, id: string): [number, string][] {
+export function recording(out: string, id: string, transform?: 'flaglessTdm'): [number, string][] {
   const rows: [number, unknown][] = JSON.parse(readFileSync(file(out, id), 'utf8'))
   const messages: [number, string][] = rows.map(([ms, data]) => [
     ms,
     typeof data === 'string' ? data : JSON.stringify(data),
   ])
   if (!messages.length || JSON.parse(messages[0][1]).t !== 'welcome') throw Error('Missing spectator welcome')
+  if (transform === 'flaglessTdm') {
+    for (const row of messages) {
+      const message: ServerMsg = JSON.parse(row[1])
+      if (message.t === 'welcome' || message.t === 'match') message.match.mode = 'tdm'
+      else if (message.t === 'snap') message.fl = []
+      else continue
+      row[1] = JSON.stringify(message)
+    }
+  }
   return messages
 }
 

@@ -102,9 +102,9 @@ test('spill may reach a breath boundary but cannot enter or cross it', () => {
   for (const call of [1.001, 1.5]) assert.throws(() => timeline(scene, { call }), /call overlaps a breath/)
 })
 
-test('the impact commentary has two independent cues and the hammer follows at 25.2 s', () => {
+test('the impact commentary has two independent cues and the hammer follows at 23.9 s', () => {
   assert.deepEqual(episode.LINES.filter(l => ['w2b', 'w3', 'x13', 'x13b'].includes(l.id)).map(l => [l.id, l.at]),
-    [['w2b', 18.6], ['w3', 25.2], ['x13', 12.7], ['x13b', 17.2]])
+    [['w2b', 18.6], ['w3', 23.9], ['x13', 12.7], ['x13b', 17.2]])
 })
 
 test('score levels audible beds, lifts breaths and limits peaks without changing the source', () => {
@@ -130,4 +130,20 @@ test('score levels audible beds, lifts breaths and limits peaks without changing
   assert.ok(out.every(x => Math.abs(x) <= 1))
   const capped = levelScore(source, { ...t, mix: { ...t.mix, maxGainDb: 0 } })
   assert.equal(capped[index(1.9)], source[index(1.9)])
+})
+
+test('the delivered cut uses every take and holds the hammer for four seconds', () => {
+  const used = new Set(CUTS.map(c => c.shot))
+  for (const id of used) {
+    const shot = SHOTS[id]
+    if ('compose' in shot) for (const layer of shot.compose.layers) used.add(layer.shot)
+  }
+  assert.deepEqual(used, new Set(Object.keys(SHOTS)))
+  const roll = CUTS.filter(c => c.shot.startsWith('roll'))
+  assert.equal(roll[23].shot, 'roll0')
+  assert.deepEqual(roll.map(c => c.seconds), Array.from({ length: 29 }, (_, i) => i === 23 ? 4 : 1))
+  assert.deepEqual(SHOTS.y34b3, { compose: {
+    layers: [{ shot: 'y34b2', seconds: 0.95, speed: 1 / 2.6 }],
+    grade: { gamma: 1.35, contrast: 1.05 },
+  } })
 })

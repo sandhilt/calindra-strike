@@ -32,11 +32,16 @@ export const SHOTS: Record<string, Shot> = {
     ...keys.map((code,i) => ({ at: 0.3 + i/10, js: H.key(code) })),
     { at: 2, js: H.btn('modelo 3D') + H.chk('gira o modelo sozinho', true) },
   ] },
-  y24a: { ...takes.y02, viewer: 'map=shopping&mode=ffa', cam: [[0,260,96,240,0,70,0,62],[5,195,90,230,0,70,0,58]] },
-  y24: { ...takes.y02, cam: [[0,260,96,240,0,70,0,62],[5,155,80,272,0,74,180,58]] },
-  e19c: takes.e19n,
+  y24a: { warmup: 0.2, css: CSS, viewer: 'map=shopping&mode=ffa', cam: [[0,260,96,240,0,70,0,62],[5,195,90,230,0,70,0,58]] },
+  y24: { warmup: 0.2, css: CSS, viewer: 'map=shopping-natal&mode=ffa', cam: [[0,260,96,240,0,70,0,62],[5,155,80,272,0,74,180,58]] },
   y35az: { compose: { layers: [{ shot: 'y35a', crop: [320,180,1280,720] }] } },
-  y34b2: takes.y34b,
+  y35es: { compose: { layers: [{ shot: 'y35e', speed: 1 / 1.21 }] } },
+  y21s: { compose: { layers: [{ shot: 'y21', speed: 1 / 1.26 }] } },
+  s12bs: { compose: { layers: [{ shot: 's12b', speed: 1 / 1.3 }] } },
+  y34b3: { compose: {
+    layers: [{ shot: 'y34b2', seconds: 0.95, speed: 1 / 2.6 }],
+    grade: { gamma: 1.35, contrast: 1.05 },
+  } },
   y20m: { compose: { layers: [{ shot: 'y20', from: 3.35, seconds: 0.85, speed: 1 / 3.25, crop: [577, 500, 800, 450] }] } },
   yp1d: { compose: { layers: [{ shot: 'yp1', speed: 1 / 1.14, crop: [640, 430, 1120, 630] }] } },
   yp2c: { compose: { layers: [{ shot: 'yp2', crop: [480, 270, 1440, 810] }] } },
@@ -60,7 +65,7 @@ export const SHOTS: Record<string, Shot> = {
 const weapons = ['martelo','faisca','r7','brokkr','trovao','awp','ragnarok','azt','skuld','sindri','gungnir','huginn','corvos','tempest','loki','hel','valq','skadi','berserk','heimdall','tyr','freyr','vidar','odin','ullr','fenrir','surtr','escudo','draupnir'];
 for (const [i, weapon] of weapons.entries()) {
   const layers = ['standard','carrapeta'].map((skin,k): Layer => {
-    const shot = 'w' + i + (k ? 'g' : 's')
+    const shot = 'w' + i + (k ? 'g' : 's') + (i === 0 ? 'l' : '')
     SHOTS[shot] = {
       viewer: H.insp(weapon, 'perspective', (weapon === 'corvos' ? '&animate=1' : '') + '&skin=' + skin),
       css: CSS, warmup: 0.2,

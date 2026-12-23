@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:
 import { join } from 'node:path'
 import test from 'node:test'
 import { page } from '../video/engine/cdp.ts'
-import { saveTake } from '../video/engine/recording.ts'
+import { recording, saveTake } from '../video/engine/recording.ts'
 import { serverListening } from '../video/episodes/novidades-upstream/recorders/server.ts'
 
 test('only the child listen message for the exact loopback port signals readiness', () => {
@@ -39,4 +39,21 @@ test('a failed Chromium launch removes its temporary profile', async t => {
   await assert.rejects(page({ out, browser: './missing-browser', ffmpeg: '', ffprobe: '', uv: '' },
     async () => assert.fail('unexpected browser')), /ENOENT|EPERM/)
   assert.deepEqual(readdirSync(out), [])
+})
+
+test('flagless views leave the original CTF recording intact', t => {
+  const dir = folder()
+  t.after(() => rmSync(dir, { recursive: true }))
+  saveTake(join(dir, 'match-xctf.json'), [
+    [0, JSON.stringify({ t: 'welcome', match: { mode: 'ctf' } })],
+    [1, '{"t":"match","match":{"mode":"ctf"}}'],
+    [2, JSON.stringify({ t: 'snap', fl: [[1]] })],
+    [3, JSON.stringify({ t: 'snap', fl: [[2]] })],
+  ])
+  const rows = recording(dir, 'xctf', 'flaglessTdm')
+  assert.deepEqual(rows.map(([, data]) => JSON.parse(data)), [
+    { t: 'welcome', match: { mode: 'tdm' } }, { t: 'match', match: { mode: 'tdm' } },
+    { t: 'snap', fl: [] }, { t: 'snap', fl: [] },
+  ])
+  assert.match(recording(dir, 'xctf')[0][1], /ctf/)
 })

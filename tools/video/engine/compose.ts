@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { page } from './cdp.ts'
-import type { Options } from './io.ts'
+import { encode, type Options } from './io.ts'
 import { FPS } from './timeline.ts'
 
 type Rect = [number, number, number, number]
@@ -17,6 +17,7 @@ export type Layer = {
   loop?: boolean
 }
 export type Composition = {
+  grade?: { gamma: number; contrast: number }
   layers: Layer[]
   overlay?: (time: number) => string
 }
@@ -71,7 +72,20 @@ export async function compose(o: Options, spec: Composition, dir: string, first:
           }
         }
       })()`)
-      writeFileSync(join(dir, i + '.jpg'), await tab.capture('jpeg'))
+      const prefix = spec.grade ? 'raw-' : ''
+      writeFileSync(join(dir, prefix + i + '.jpg'), await tab.capture('jpeg'))
     }
   })
+  if (spec.grade) {
+    const { gamma, contrast } = spec.grade
+    const starts = stills ? new Set([0, Math.floor(frames / 2), frames - 1]) : [0]
+    for (const start of starts) {
+      await encode(o, [
+        '-start_number', String(start), '-i', join(dir, 'raw-%d.jpg'),
+        '-vf', 'eq=gamma=' + gamma + ':contrast=' + contrast,
+        '-frames:v', String(stills ? 1 : frames), '-q:v', '2',
+        '-start_number', String(start), join(dir, '%d.jpg'),
+      ])
+    }
+  }
 }

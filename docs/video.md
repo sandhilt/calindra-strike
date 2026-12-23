@@ -147,6 +147,8 @@ const comparison = { compose: {
 } }
 ```
 
+A composition can set `grade: { gamma: 1.35, contrast: 1.05 }` to apply FFmpeg’s `eq` filter to the completed frames, including stills. On a replay, `transform: 'flaglessTdm'` presents a CTF take as team deathmatch without flags.
+
 A layer appears at `at`, samples from source time `from` and advances at
 `speed` (defaults 0, 0 and 1). Supply `seconds` to limit the source range.
 Its last frame holds until the cut ends unless `loop: true` repeats the range.

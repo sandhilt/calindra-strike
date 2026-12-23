@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `c5aed64`
+- Covered through: `1122e84`
 
 ## Log
 
@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-23
 
+- Match the delivered novidades-upstream cut, including the four-second hammer hold, flagless xctf views and graded Forja shot.
+- Enable Chrome page scripts before capture, run Windows video scripts with process-local execution policy and adjust the example voices and timings.
 - Isolate temporary video servers and publish completed takes by rename. Clean up Chromium profiles after capture.
 - Reject source options on composite shots and speech spilling into breaths. Keep client audio out of timing drafts and save per-line recognition scores in `heard.json`.
 - Update novidades-upstream narration and Carrapeta and arsenal cards, splitting the impact commentary into two lines. Use measured durations for every line and start w2b at 18.6 s.

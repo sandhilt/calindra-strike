@@ -10,7 +10,7 @@ import { record, replay, type Match } from './scripted-players.ts'
 import { client, encode, type Options } from './io.ts'
 import { FPS, type Timeline } from './timeline.ts'
 
-export type Shot = ({ viewer: string } | { match: Match } | { replay: string; player?: boolean } | { compose: Composition } | { lobby: true }) & {
+export type Shot = ({ viewer: string } | { match: Match } | { replay: string; transform?: 'flaglessTdm'; player?: boolean } | { compose: Composition } | { lobby: true }) & {
   setup?: string
   warmup?: number
   each?: string
@@ -94,7 +94,7 @@ export async function film(o: Options, timeline: Timeline, shots: Record<string,
         `
         if ('match' in shot || 'replay' in shot) {
           const duration = elapsed(cut.first + cut.frames)
-          const rows = 'match' in shot ? record(shot.match, duration) : recording(o.out, shot.replay)
+          const rows = 'match' in shot ? record(shot.match, duration) : recording(o.out, shot.replay, shot.transform)
           if (rows[rows.length - 1][0] < duration * 1000 - 200) throw Error('Short recording for ' + cut.shot)
           if ('match' in shot) writeFileSync(join(o.out, i + '.json'), JSON.stringify(rows))
           source += replay(rows)

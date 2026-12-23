@@ -31,6 +31,8 @@ export function record(match: Match, seconds: number) {
 export function replay(rows: ReturnType<typeof record>) {
   return `
     const rows = ${JSON.stringify(rows)}
+    const epoch = JSON.parse(rows[0][1]).time
+    window.__pump = () => window.pump(window.elapsed ?? 0)
     let next = 0, live
     window.pump = ms => {
       while (live && next < rows.length && rows[next][0] <= ms) live.emit(rows[next++][1])
@@ -46,7 +48,8 @@ export function replay(rows: ReturnType<typeof record>) {
       send(data) {
         const m = JSON.parse(data)
         if (m.t === 'hello') setTimeout(() => { live = this; this.emit(rows[next++][1]) }, 5)
-        if (m.t === 'ping') this.emit(JSON.stringify({ t: 'pong', c: m.c, s: window.elapsed ?? 0 }))
+        if (m.t === 'watch') this.emit(JSON.stringify({t:'spectate',state:{kind:'watching', team:m.team}}))
+        if (m.t === 'ping') this.emit(JSON.stringify({ t: 'pong', c: m.c, s: epoch + (window.elapsed ?? 0) }))
       }
       close() { this.readyState = 3 }
     }

@@ -1,0 +1,55 @@
+import { spawn, type ChildProcess } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { createServer } from 'node:net'
+import { join } from 'node:path'
+import { probe } from './io.ts'
+
+export async function windowsPath(file: string) {
+  return (await probe('wslpath', ['-w', file])).stdout.trim()
+}
+
+async function script(name: string) {
+  return ['-NoProfile', '-File', await windowsPath(join(import.meta.dirname, name + '.ps1'))]
+}
+
+// WSL may have a different loopback device. Forward CDP through Windows stdio.
+export async function gpuPage(chrome: string, run: (port: number) => Promise<void>) {
+  const tag = 'strike-film-' + randomUUID()
+  const children = new Set<ChildProcess>()
+  const relay = await script('relay')
+  const stop = await script('win-end')
+  const server = createServer()
+  try {
+    const { stdout } = await probe('powershell.exe', [
+      ...(await script('win-start')),
+      await windowsPath(chrome),
+      tag,
+    ])
+    const port = stdout.trim()
+    if (!/^\d+$/.test(port)) throw Error('Invalid Windows CDP port')
+    server.on('connection', (socket) => {
+      const child = spawn('powershell.exe', [...relay, port], { stdio: ['pipe', 'pipe', 'inherit'] })
+      children.add(child)
+      socket.setNoDelay().pipe(child.stdin)
+      child.stdout.pipe(socket)
+      child.stdin.on('error', () => socket.destroy())
+      child.on('error', () => socket.destroy())
+      child.on('exit', () => {
+        children.delete(child)
+        socket.destroy()
+      })
+      socket.on('error', () => socket.destroy())
+      socket.on('close', () => child.kill())
+    })
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const address = server.address()
+    if (!address || typeof address === 'string') throw Error('Missing relay')
+    await run(address.port)
+  } finally {
+    server.close()
+    for (const child of children) child.kill()
+    await probe('powershell.exe', [...stop, tag])
+  }
+}

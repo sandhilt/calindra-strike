@@ -1,13 +1,18 @@
+import type { Effect } from './effects.ts'
+import type { Theme } from './score.ts'
 import type { MusicId } from './stations.ts'
 
 export const FPS = 30
-export type Block = { id: string, seconds: number }
-type Placement = { block: string, at: number }
-export type Line = Placement & { id: string, text: string, voice: string }
-export type Cue = Placement & { kind: 'hit' | 'chime' }
-export type Music = Placement & { station: MusicId, seconds: number, skip?: number }
-export type Cut = { shot: string, seconds: number }
+export type Block = { id: string; seconds: number; voice?: string; theme?: Theme; progression?: string }
+type Placement = { block: string; at: number }
+export type Line = Placement & { id: string; text: string; voice?: string; role?: 'radio' | 'announcer' }
+export type Cue = Placement & { kind: Effect; seconds?: number }
+export type Music = Placement & { station: MusicId; seconds: number; skip?: number }
+export type Cut = { shot: string; seconds: number; inPoint?: number }
 export interface Script {
+  VOICES?: Record<string, { name: string; rate?: number; pitch?: number; trimEnd?: number }>
+  SAY?: Record<string, string>
+  MAX_GAP?: number
   BLOCKS: Block[]
   LINES: Line[]
   GAME: Line[]
@@ -29,57 +34,100 @@ function duration(seconds: number, id: string) {
 
 // Round boundaries once. Independently rounding short cuts accumulates drift.
 export function cutFrames(cuts: Cut[], total: number) {
-  let time = 0, frame = 0
-  const result = cuts.map(({ shot, seconds }) => {
-    time += duration(seconds, safeId(shot))
+  let time = 0,
+    frame = 0
+  const result = cuts.map(({ shot, seconds, inPoint = 0 }) => {
+    if (!Number.isFinite(inPoint) || inPoint < 0) throw Error('Invalid in-point')
+    duration(seconds, safeId(shot))
+    time += seconds
     const next = Math.round(time * FPS)
     const frames = next - frame
     if (!frames) throw Error('Empty shot ' + shot)
     frame = next
-    return { shot, frames }
+    return { shot, frames, first: Math.round(inPoint * FPS) }
   })
   if (round(time) !== total) throw Error('Cuts must cover ' + total + ' seconds')
   return result
 }
 
-export function timeline(script: Script, lengths: Record<string, number>, maxGap = 3) {
+export function timeline(script: Script, lengths: Record<string, number>, maxGap = script.MAX_GAP ?? 3) {
+  if (!Number.isFinite(maxGap) || maxGap < 0) throw Error('Invalid gap')
   let total = 0
-  const blocks = script.BLOCKS.map(({ id, seconds }) => {
+  const blocks = script.BLOCKS.map(({ id, seconds, theme, progression }) => {
     const start = total
     total = round(total + duration(seconds, safeId(id)))
-    return { id, start, end: total }
+    return { id, theme, progression, start, end: total }
   })
-  const index = new Map(blocks.map(b => [b.id, b]))
+  const index = new Map(blocks.map((b) => [b.id, b]))
   if (!total || index.size !== blocks.length) throw Error('Missing or duplicate blocks')
   function place({ block, at }: Placement, seconds = 0) {
     const b = index.get(block)
     if (!b) throw Error('Unknown block ' + block)
-    const time = round(b.start + at), end = round(time + seconds)
+    const time = round(b.start + at),
+      end = round(time + seconds)
     if (!(at >= 0 && time < b.end && end <= b.end)) throw Error('Outside block ' + block + ' at ' + at)
     return { time, end }
   }
-  const ids = new Set<string>()
-  function speech(line: Line) {
-    if (ids.has(safeId(line.id)) || !line.text.trim()) throw Error('Invalid line ' + line.id)
-    ids.add(line.id)
+  const { lines: narration, game: dialogue } = resolveSpeech(script)
+  function speech(line: Speech) {
     return { ...line, ...place(line, duration(lengths[line.id], line.id)) }
   }
-  const lines = script.LINES.map(speech), game = script.GAME.map(speech)
-  const cues = script.CUES.map(c => ({ ...c, time: place(c).time }))
-  const music = script.MUSIC.map(m => {
+  const lines = narration.map(speech).sort((a, b) => a.time - b.time)
+  const game = dialogue.map(speech)
+  let previous = -1
+  for (const line of lines) {
+    const delay = round(previous + 0.22 - line.time)
+    if (delay > 0.7) throw Error('Overlap at ' + line.id)
+    if (delay > 0) {
+      const shifted = place({ block: line.block, at: line.at + delay }, line.end - line.time)
+      Object.assign(line, shifted)
+    }
+    previous = line.end
+  }
+  const cues = script.CUES.map((c) => {
+    if (c.seconds !== undefined) duration(c.seconds, c.kind)
+    return { ...c, time: place(c).time }
+  })
+  const music = script.MUSIC.map((m) => {
     if (!Number.isFinite(m.skip ?? 0) || (m.skip ?? 0) < 0) throw Error('Invalid station offset')
     return { ...m, ...place(m, duration(m.seconds, m.station)) }
   })
-  let end = 0
-  for (const line of [...lines, ...game].sort((a,b) => a.time - b.time)) {
-    if (line.time < end) throw Error('Overlap at ' + line.id)
+  let end = -1
+  for (const line of [...lines, ...game].sort((a, b) => a.time - b.time)) {
+    if (line.time < round(end + 0.08)) throw Error('Overlap at ' + line.id)
     end = line.end
   }
   end = 0
-  for (const span of [...lines, ...game, ...music, { time: total, end: total }].sort((a,b) => a.time - b.time)) {
+  for (const span of [...lines, ...game, ...music, { time: total, end: total }].sort((a, b) => a.time - b.time)) {
     if (round(span.time - end) > maxGap) throw Error('Silence from ' + end + ' to ' + span.time)
     end = Math.max(end, span.end)
   }
   return { total, blocks, lines, game, cues, music, cuts: cutFrames(script.CUTS, total) }
 }
 export type Timeline = ReturnType<typeof timeline>
+
+type Speech = Line & { voice: string; spoken: string; rate: number; pitch: number; trimEnd: number }
+
+export function resolveSpeech(script: Script) {
+  const ids = new Set<string>()
+  const voices = new Map(script.BLOCKS.map((b) => [b.id, b.voice]))
+  function resolve(line: Line): Speech {
+    if (ids.has(safeId(line.id))) throw Error('Duplicate line ' + line.id)
+    ids.add(line.id)
+    const key = line.voice ?? voices.get(line.block)
+    if (!key || !line.text.trim()) throw Error('Invalid line ' + line.id)
+    const profile = script.VOICES && Object.hasOwn(script.VOICES, key) ? script.VOICES[key] : undefined
+    const { name = key, rate = 1, pitch = 1, trimEnd = 0 } = profile ?? {}
+    if (![rate, pitch].every((n) => Number.isFinite(n) && n > 0)) throw Error('Invalid voice ' + key)
+    if (!Number.isFinite(trimEnd) || trimEnd < 0) throw Error('Invalid trim for ' + key)
+    const spoken = Object.entries(script.SAY ?? {}).reduce(
+      (text, [word, sound]) => text.replaceAll(word, () => sound),
+      line.text,
+    )
+    return { ...line, voice: name, rate, pitch, trimEnd, spoken }
+  }
+  return {
+    lines: script.LINES.map(resolve),
+    game: script.GAME.map((l) => resolve({ ...l, role: l.role ?? 'announcer' })),
+  }
+}

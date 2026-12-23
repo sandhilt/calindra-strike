@@ -1,3 +1,4 @@
+import { gpuPage } from './windows.ts'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
@@ -14,30 +15,40 @@ export async function until(test: () => Promise<unknown>) {
 }
 
 export async function page(o: Options, run: (tab: Tab) => Promise<void>) {
+  if (o.gpu) return gpuPage(o.gpu, port => connect(port, run))
   const profile = mkdtempSync(join(o.out, 'chrome-'))
   const child = spawn(o.browser, ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
     '--ignore-gpu-blocklist', '--disable-background-networking', '--remote-debugging-port=0',
     '--user-data-dir=' + profile, 'about:blank'], { stdio: 'inherit', cwd: o.out })
   await once(child, 'spawn')
-  let socket: WebSocket | undefined
   try {
     const file = join(profile, 'DevToolsActivePort')
     await until(async () => {
-      if (child.exitCode !== null) throw Error('Browser exited')
+      if (child.exitCode !== null || child.signalCode) throw Error('Browser exited: ' + (child.signalCode ?? child.exitCode))
       return existsSync(file) && readFileSync(file, 'utf8').includes('\n')
     })
     const port = Number(readFileSync(file, 'utf8').split('\n')[0])
+    await connect(port,run)
+  } finally {
+    child.kill()
+  }
+}
+
+async function connect(port: number, run: (tab: Tab) => Promise<void>) {
+  let socket: WebSocket | undefined
+  try {
     const response = await fetch('http://127.0.0.1:' + port + '/json/new?about:blank', { method: 'PUT' })
     const target = await response.json()
     if (!target || typeof target !== "object" || !("webSocketDebuggerUrl" in target) || typeof target.webSocketDebuggerUrl !== "string") throw Error("Missing CDP target")
-    socket = new WebSocket(target.webSocketDebuggerUrl)
+    const url = new URL(target.webSocketDebuggerUrl)
+    url.host = '127.0.0.1:' + port
+    socket = new WebSocket(url)
     await once(socket, 'open', { signal: AbortSignal.timeout(10000) })
     const tab = new Tab(socket)
     await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
     await run(tab)
   } finally {
     socket?.close()
-    child.kill()
   }
 }
 
@@ -99,6 +110,7 @@ export const CLOCK = `(() => {
   }
   window.cancelAnimationFrame = key => queue.delete(key)
   window.__clock = {
+    now: () => time,
     freeze() { time = now(); frozen = true },
     step(ms) {
       time += ms

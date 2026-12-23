@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 export const client = fileURLToPath(new URL('../../../client/', import.meta.url))
 export interface Options {
   out: string
+  gpu?: string
   browser: string
   ffmpeg: string
   ffprobe: string

@@ -3,13 +3,15 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `cb3f2f7`
+- Covered through: `27454e9`
 
 ## Log
 
 Changes made after the baseline, newest day first.
 
 ### 2026-12-23
+
+- Extend `tools/video` with block voices and score themes, timed cards, synthesized effects, camera tracks, replay cuts and optional Windows GPU capture. See `docs/video.md` for the episode format.
 
 - `node --run video` builds release videos from episode data in `tools/video/episodes`. The `exemplo` template covers narration, private match replay, viewer capture, captions, music, assembly and optional speech verification. See `docs/video.md`.
 

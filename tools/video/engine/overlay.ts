@@ -1,3 +1,4 @@
+import { markup, placeCards, type Cards } from './cards.ts'
 import { createRequire } from 'node:module'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,29 +17,50 @@ export function splitCaption(text: string, width = 54) {
   return rows
 }
 
-export async function overlay(o: Options, t: Timeline, cards: Record<string, string>) {
-  const font = readFileSync(createRequire(join(client, 'package.json')).resolve('@fontsource/fragment-mono/files/fragment-mono-latin-400-normal.woff2'))
-  const speech = [...t.lines, ...t.game]
-  const times = [...new Set([...t.blocks.map(b => b.start), ...speech.flatMap(l => [l.time, l.end]), t.total])].sort((a,b) => a-b)
-  await page(o, async tab => {
+export function captions(t: Timeline) {
+  return [...t.lines, ...t.game].flatMap((line) => {
+    const text = line.role === 'radio' ? '(RÁDIO) ' + line.text : line.role ? '“' + line.text + '”' : line.text
+    const rows = splitCaption(text)
+    const pages = Math.ceil(rows.length / 2)
+    const at = (page: number) => line.time + ((line.end - line.time) * page) / pages
+    return Array.from({ length: pages }, (_, i) => ({
+      time: at(i),
+      end: i + 1 === pages ? line.end : at(i + 1),
+      text: rows.slice(i * 2, i * 2 + 2).join('\n'),
+    }))
+  })
+}
+
+export async function overlay(o: Options, t: Timeline, cards: Cards) {
+  const font = readFileSync(
+    createRequire(join(client, 'package.json')).resolve(
+      '@fontsource/fragment-mono/files/fragment-mono-latin-400-normal.woff2',
+    ),
+  )
+  const speech = captions(t),
+    placed = placeCards(t, cards)
+  const times = [...new Set([0, ...[...placed, ...speech].flatMap((l) => [l.time, l.end]), t.total])].sort(
+    (a, b) => a - b,
+  )
+  await page(o, async (tab) => {
     await tab.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } })
-    const css = `@font-face{font-family:video;src:url(data:font/woff2;base64,${font.toString('base64')})}
-      body{font:30px video;color:white;text-align:center}
-      header,footer{position:absolute;background:#071225ee;padding:12px 22px;white-space:pre}
-      header{left:45px;top:40px;border-left:7px solid #51efbd;color:#51efbd}
-      footer{bottom:48px;left:50%;transform:translateX(-50%)}:empty:is(header,footer){display:none}`
+    const css =
+      `@font-face{font-family:video;src:url(data:font/woff2;base64,${font.toString('base64')})}` +
+      readFileSync(join(import.meta.dirname, 'cards.css'), 'utf8')
     await tab.eval(`document.head.append(Object.assign(document.createElement('style'),{textContent:${JSON.stringify(css)}}));
-      document.body.innerHTML='<header></header><footer></footer>';document.fonts.load('30px video').then(()=>true)`)
+      document.body.innerHTML='<main></main><footer></footer>';document.fonts.load('30px video').then(()=>true)`)
     const manifest = []
-    for (const [i, time] of times.slice(0,-1).entries()) {
-      const block = t.blocks.find(b => b.start <= time && time < b.end)
-      const line = speech.find(l => l.time <= time && time < l.end)
-      const caption = splitCaption(line?.text ?? '').join('\n')
-      await tab.eval(`document.querySelector('header').textContent=${JSON.stringify(cards[block?.id ?? ''] ?? '')};
+    for (const [i, time] of times.slice(0, -1).entries()) {
+      const html = placed
+        .filter((c) => c.time <= time && time < c.end)
+        .map((c) => markup(c.card))
+        .join('')
+      const caption = speech.find((l) => l.time <= time && time < l.end)?.text ?? ''
+      await tab.eval(`document.querySelector('main').innerHTML=${JSON.stringify(html)};
         document.querySelector('footer').textContent=${JSON.stringify(caption)}`)
       const file = 'card-' + i + '.png'
       writeFileSync(join(o.out, file), await tab.capture('png'))
-      manifest.push('file ' + file, 'duration ' + (times[i+1] - time))
+      manifest.push('file ' + file, 'duration ' + (times[i + 1] - time).toFixed(6))
     }
     writeFileSync(join(o.out, 'cards.txt'), [...manifest, manifest.at(-2)].join('\n') + '\n')
   })

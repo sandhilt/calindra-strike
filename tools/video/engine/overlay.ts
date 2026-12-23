@@ -3,7 +3,8 @@ import { createRequire } from 'node:module'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { page } from './cdp.ts'
-import { client, type Options } from './io.ts'
+import { client } from '../game/browser.ts'
+import type { Options } from './io.ts'
 import { FPS, type Timeline } from './timeline.ts'
 
 export function splitCaption(text: string, width = 54) {

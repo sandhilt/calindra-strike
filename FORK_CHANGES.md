@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `57de8f0`
+- Covered through: `243adf2`
 
 ## Log
 
@@ -11,6 +11,10 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-23
 
+- The novidades-upstream release video uses darker brass, bass pulses and percussion from selectable themes in `tools/video/engine/score.ts`.
+- Move the release video guide into `tools/video/README.md` and record the preferences for these videos in `tools/video/PREFERENCES.md`.
+- Isolate release video integration in `tools/video/game/` and use Daniel throughout the `exemplo` template.
+- The `novidades-upstream` episode tours every spectator camera and the Konami debug viewer.
 - The video `--listen` check can use uv-managed Python in `listen.ts`.
 - The arsenal theme in `score.ts` plays one beat per second through the full block.
 - Speech tracks in `assemble.ts` preserve leading silence when FFmpeg mixes delayed inputs.

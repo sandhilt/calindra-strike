@@ -1,5 +1,6 @@
 import { placeCards, type Cards } from './engine/cards.ts'
-import { capture } from './engine/recording.ts'
+import { defaultOrigin } from './game/browser.ts'
+import { capture } from './game/recording.ts'
 import { parseArgs } from 'node:util'
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,7 +17,7 @@ const { values, positionals } = parseArgs({
   options: {
     gpu: { type: 'string' },
     port: { type: 'string' },
-    origin: { type: 'string', default: 'http://127.0.0.1:5273' },
+    origin: { type: 'string', default: defaultOrigin },
     seconds: { type: 'string' },
     id: { type: 'string' },
     browser: { type: 'string', default: 'chromium' },

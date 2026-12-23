@@ -9,6 +9,7 @@ How the owner of these videos wants them made. Read this before writing a script
 - Say what the viewer is looking at, while it is on screen. If the line names a thing, the shot shows that thing. If something was replaced, show the old one first.
 - Check every rule in the code before narrating it. "The holder plays with golden guns" sounded as if all of them were available, and only two are.
 - Do not present a new feature as if it had always existed. "The speakers now play music" implied the speakers were already there. Say that the maps gained speakers.
+- Say each mode by the full name the game shows, such as Gincana da Calindra.
 - Do not limit a fact to one map or mode when it holds for all of them.
 - Check how the voice reads foreign words and plurals, and fix them in `SAY`. A speech recogniser finds most problems, a person has the last word.
 

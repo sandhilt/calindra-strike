@@ -10,7 +10,7 @@ export async function windowsPath(file: string) {
 }
 
 async function script(name: string) {
-  return ['-NoProfile', '-File', await windowsPath(join(import.meta.dirname, name + '.ps1'))]
+  return ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', await windowsPath(join(import.meta.dirname, name + '.ps1'))]
 }
 
 // WSL may have a different loopback device. Forward CDP through Windows stdio.

@@ -1,9 +1,9 @@
 import type { Block, Line, Music } from '../../engine/timeline.ts'
 
 export const VOICES = {
-  host: { name: 'Maria', rate: 1.16 },
-  guest: { name: 'Daniel', rate: 1.12 },
-  radio: { name: 'Maria', rate: 1.05, pitch: 1.1 },
+  host: { name: 'Maria', rate: 1.16, trimEnd: 0.5 },
+  guest: { name: 'Daniel', rate: 1.12, trimEnd: 0.5 },
+  radio: { name: 'Maria', rate: 1.05, pitch: 1.1, trimEnd: 0.5 },
 }
 export const SAY = { Forja: 'Fórja' }
 export const BLOCKS: Block[] = [
@@ -22,7 +22,7 @@ export const GAME: Line[] = [
     at: 0.4,
     voice: 'radio',
     role: 'radio',
-    text: 'Já estamos na Forja. Vamos para a partida!',
+    text: 'Estamos na Forja. Bora!',
   },
 ]
 export const MUSIC: Music[] = [{ block: 'arena', at: 3, seconds: 2, station: 'menu' }]

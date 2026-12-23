@@ -44,7 +44,7 @@ export const CUTS: Cut[] = [
   {"shot":"y25s1","seconds":1.3},
   {"shot":"y25s2c","seconds":1.3},
   {"shot":"y25s3","seconds":1.4},
-  {"shot":"m2","seconds":4,"inPoint":2},
+  {"shot":"m2","seconds":4,"inPoint":0.2},
   {"shot":"s01","seconds":6,"inPoint":2},
   {"shot":"s04c","seconds":8},
   {"shot":"blank","seconds":53},

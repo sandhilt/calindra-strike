@@ -99,6 +99,7 @@ export async function film(o: Options, timeline: Timeline, shots: Record<string,
           if ('match' in shot) writeFileSync(join(o.out, i + '.json'), JSON.stringify(rows))
           source += replay(rows)
         }
+        await tab.send('Page.enable') // without it Chrome ignores the script below
         await tab.send('Page.addScriptToEvaluateOnNewDocument', { source })
         await tab.send('Page.navigate', { url: url + ('viewer' in shot ? '?viewer&' + shot.viewer : '') })
         if ('match' in shot || 'replay' in shot) {

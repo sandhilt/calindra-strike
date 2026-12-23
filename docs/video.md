@@ -94,7 +94,7 @@ Each cut starts fresh. The following timing controls apply to source shots only.
 
 ### Browser selection
 
-Default capture uses headless Chromium with SwiftShader. On WSL add `--gpu "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"` to `film`, `overlay` or `all` to request hardware acceleration. Windows must reach the WSL Vite server over localhost. PowerShell scripts must be permitted, with `powershell.exe` and `wslpath` on PATH. A loopback relay carries CDP over stdio. Windows uses a temporary profile under its TEMP directory. If interrupted, inspect `win-list.ps1` and run `win-end.ps1 <strike-film-tag>` for that profile only. Omit `--gpu` to return to software rendering.
+Default capture uses headless Chromium with SwiftShader. On WSL add `--gpu "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"` to `film`, `overlay` or `all` to request hardware acceleration. Windows must reach the WSL Vite server over localhost. The engine starts its own PowerShell scripts with a per-process `-ExecutionPolicy Bypass`, which leaves the system setting alone (a group policy can still refuse them), with `powershell.exe` and `wslpath` on PATH. A loopback relay carries CDP over stdio. Windows uses a temporary profile under its TEMP directory. If interrupted, inspect `win-list.ps1` and run `win-end.ps1 <strike-film-tag>` for that profile only. Omit `--gpu` to return to software rendering.
 
 Run `node --test --test-isolation=none tools/test/video*.test.ts`. Keep files under `tools/video/` to UTF-8 source text of at most 200,000 bytes each. Only `out/` holds generated media.
 

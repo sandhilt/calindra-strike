@@ -1,7 +1,7 @@
 import { BTN } from '../../../../shared/src/constants.ts'
+import { CSS as css } from '../../engine/actions.ts'
 import type { Shot } from '../../engine/film.ts'
 
-const css = '.dbg-panel{display:none}'
 export const SHOTS: Record<string, Shot> = {
   rifle: { viewer: 'inspect=1&weapon=awp&view=left', css },
   chase: { slow: 0.75, quality: 'high', viewer: 'map=shopping&spectate=chase&carry=flag-1&walk=1', css },

@@ -18,7 +18,7 @@ export const windows: Voice = async (lines, dir) => {
   const path = process.platform === 'win32' ? (p: string) => p : windowsPath
   await probe(
     'powershell.exe',
-    ['-NoProfile', '-File', await path(join(import.meta.dirname, 'tts.ps1')), await path(input), await path(dir)],
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', await path(join(import.meta.dirname, 'tts.ps1')), await path(input), await path(dir)],
     { cwd: dir },
   )
 }

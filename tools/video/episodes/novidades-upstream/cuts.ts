@@ -139,6 +139,8 @@ export const CUTS: Cut[] = [
   {"shot":"e18b","seconds":1.7},
   {"shot":"y33","seconds":3},
   {"shot":"e08c","seconds":2.3,"inPoint":0.6},
+  {"shot":"aim1","seconds":4.6},
+  {"shot":"aim2","seconds":1.9},
   {"shot":"e08d","seconds":5.5},
   {"shot":"e09a","seconds":5},
   {"shot":"y13","seconds":9.2},

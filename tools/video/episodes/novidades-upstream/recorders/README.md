@@ -44,3 +44,7 @@ make the spectator follow action fail. Review the stills before the full run.
 ## Old start screen on the cover
 
 The delivered cut opens with the original game's start screen before `e00`. The episode does not rebuild that part, because the screen only exists in `upstream/main`. To film it, check out `upstream/main` in a temporary worktree, start its server with `node --experimental-transform-types server/src/index.ts`, serve its client with Vite (`VITE_GAME_SERVER` pointing at that server) and capture the page at 1920 × 1080. Remove the worktree afterwards.
+
+## Parts that only exist in the delivered cut
+
+The delivered cut has two parts that this module cannot rebuild from the repository. The before and after of six original guns needs the old models from `upstream/main`, which this branch does not contain. The turning 3D models of the Carrapeta and the Azeitadora on the Carrapeta cards exist only as rendered sheets, and those sheets are not committed.

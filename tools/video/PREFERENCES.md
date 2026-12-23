@@ -44,6 +44,8 @@ How the owner of these videos wants them made. Read this before writing a script
 - Use moments with action. A character that stands still, spins or trembles is a bad take.
 - Show an overview at least once when the subject is a place or a match.
 - Highlight small details, such as an indicator light, with a zoom or an arrow.
+- When the narration names an object or a weapon, show its 3D model on the card.
+- When an original gun or screen changed, show before and after side by side.
 
 ## Delivery
 

@@ -1,17 +1,17 @@
+import { startServer } from './server.ts'
 import { present } from './types.ts'
 import { mkdirSync } from 'node:fs'
 import type { Message, Point } from './types.ts'
 // Scripted matches for y04 (shield) and y06 (jam) on the own server, port 7463.
 // node x<scene>.ts; writes tools/video/out/novidades-upstream/match-x<scene>.json in the format the engine replays.
-import { spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { saveTake } from '../../../engine/recording.ts'
 import { PROTOCOL_VERSION, WEAPONS, CollisionWorld, getMaps } from '../../../../../shared/src/index.ts';
 import { GameSession } from '../../../../../tools/mcp/session.ts';
 
 mkdirSync('tools/video/out/novidades-upstream', { recursive: true })
 
 export async function run(scene: 'shield'|'jam') {
-  const REPO = '.', ORIGIN = 'http://127.0.0.1:5273', PORT = '7463', VIDEO = 'tools/video/out/novidades-upstream';
+  const ORIGIN = 'http://127.0.0.1:5273', PORT = '7463', VIDEO = 'tools/video/out/novidades-upstream';
   const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)), gun = (tag: string) => present(WEAPONS.find(w => w.tag.toLowerCase() === tag)).id, kids: import('node:child_process').ChildProcess[] = [];
   let t0 = 0;
   const rel = () => performance.now() - t0;
@@ -124,17 +124,11 @@ export async function run(scene: 'shield'|'jam') {
     await sleep(2500);
   }
   const S = { shield: { secs: 90, env: ECON, run: shieldRun }, jam: { secs: 900, env: ECON, player: true, run: jam } }[scene];
-  const env = { ...process.env, HOST: '127.0.0.1', PORT, ALLOWED_ORIGINS: ORIGIN, GAME_MODES: 'ctf', GAME_MAPS: 'shopping', WARMUP_MIN_PLAYERS: '1', PODIUM_SECONDS: '5', BOT_FILL: '0', IDLE_KICK: '0', READY_KICK: '0', ZPC_ENABLED: '1', ...S.env };
+  const env = { PORT, ALLOWED_ORIGINS: ORIGIN, GAME_MODES: 'ctf', GAME_MAPS: 'shopping', WARMUP_MIN_PLAYERS: '1', PODIUM_SECONDS: '5', BOT_FILL: '0', IDLE_KICK: '0', READY_KICK: '0', ZPC_ENABLED: '1', ...S.env };
   process.on('exit', () => {
     for (const kid of kids) kid.kill() })
-  kids.push(spawn('node', ['server/src/index.ts'], { cwd: REPO, env, stdio: 'ignore' }));
+  kids.push(await startServer(env));
   const url = 'ws://127.0.0.1:' + PORT + '/ws';
-  for (let i = 0; i < 100; i++) {
-    try {
-      if ((await fetch('http://127.0.0.1:' + PORT + '/health')).ok) break;
-    } catch {}
-    await sleep(100);
-  }
   const rows: [number, Message][] = [];
   let started = false, blocks = 0;
   const keep = (m: Message) => {
@@ -169,6 +163,7 @@ export async function run(scene: 'shield'|'jam') {
     async actor(name: string, color: number, primary: 2, tee = false) {
       const s = new GameSession({ url, origin: ORIGIN, skill: 0.7, random: Math.random, clock: { now: () => Date.now(), setInterval, clearInterval }, connect: (u, o) => {
           const w = new WebSocket(u, { headers: { Origin: o } });
+          if (tee) w.addEventListener('close', () => stop('disconnected'));
           if (tee) w.addEventListener('message', e => keep(JSON.parse(String(e.data))));
           return w;
         } });
@@ -190,6 +185,7 @@ export async function run(scene: 'shield'|'jam') {
     } };
   if (scene !== 'jam') {
     const ws = new WebSocket(url, { headers: { Origin: ORIGIN } });
+    ws.onclose = () => stop('disconnected');
     ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: 'camera', color: 0, primary: 2, code: '', token: '', spectate: true }));
     ws.onmessage = e => {
       const m = JSON.parse(String(e.data));
@@ -199,10 +195,10 @@ export async function run(scene: 'shield'|'jam') {
     setInterval(() => ws.readyState === 1 && ws.send(JSON.stringify({ t: 'ping', c: performance.now() })), 2000);
   }
   function stop(msg: string): never {
-    writeFileSync(VIDEO + '/match-x' + scene + '.json', JSON.stringify(rows));
+    if (msg === 'ok') saveTake(VIDEO + '/match-x' + scene + '.json', rows);
     console.log(scene, msg, rows.length, 'marks', JSON.stringify(marks));
     for (const k of kids) k.kill();
-    process.exit(msg === 'error' || msg === 'time' ? 1 : 0);
+    process.exit(msg === 'ok' ? 0 : 1);
   };
   setTimeout(() => stop('time'), S.secs * 1000 + 20000);
   try {

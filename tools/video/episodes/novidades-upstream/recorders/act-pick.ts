@@ -1,27 +1,20 @@
+import { startServer } from './server.ts'
 import { mkdirSync } from 'node:fs'
 import type { Message } from './types.ts'
 // Records a scripted pick-up on a throwaway LMS server: node act-pick.ts. Output tools/video/out/novidades-upstream/match-xpick.json, rows [ms, message] like act.ts.
 // The scripted player A hunts a stationary dummy B (no bots: they shoot back and would kill A), B dies and leaves a bag,
 // A walks to it, stands and takes it with one press of USE. C is a second stationary dummy so the round outlives B.
-import { spawn } from 'node:child_process';
-import { openSync, writeFileSync } from 'node:fs';
+import { saveTake } from '../../../engine/recording.ts'
 import { PROTOCOL_VERSION } from '../../../../../shared/src/index.ts';
 import { GameSession } from '../../../../../tools/mcp/session.ts';
 
 mkdirSync('tools/video/out/novidades-upstream', { recursive: true })
 
-const REPO = '.', ORIGIN = 'http://127.0.0.1:5273', PORT = 7461, OUT = 'tools/video/out/novidades-upstream/match-xpick.json', LOG = 'tools/video/out/novidades-upstream/server-pick.log';
+const ORIGIN = 'http://127.0.0.1:5273', PORT = 7461, OUT = 'tools/video/out/novidades-upstream/match-xpick.json', LOG = 'tools/video/out/novidades-upstream/server-pick.log';
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)), kids: import('node:child_process').ChildProcess[] = [];
-const env = { ...process.env, HOST: '127.0.0.1', PORT: '' + PORT, ALLOWED_ORIGINS: ORIGIN, GAME_MODES: 'lms', GAME_MAPS: 'escritorio', WARMUP_MIN_PLAYERS: '1', MATCH_SECONDS: '300', PODIUM_SECONDS: '5', BOT_FILL: '0', IDLE_KICK: '0', READY_KICK: '0', ZPC_ENABLED: '0' };
-const fd = openSync(LOG, 'w');
-kids.push(spawn('node', ['server/src/index.ts'], { cwd: REPO, env, stdio: ['ignore', fd, fd] }));
+const env = { PORT: '' + PORT, ALLOWED_ORIGINS: ORIGIN, GAME_MODES: 'lms', GAME_MAPS: 'escritorio', WARMUP_MIN_PLAYERS: '1', MATCH_SECONDS: '300', PODIUM_SECONDS: '5', BOT_FILL: '0', IDLE_KICK: '0', READY_KICK: '0', ZPC_ENABLED: '0' };
+kids.push(await startServer(env, LOG));
 const url = 'ws://127.0.0.1:' + PORT + '/ws';
-for (let i = 0; i < 150; i++) {
-  try {
-    if ((await fetch('http://127.0.0.1:' + PORT + '/health')).ok) break;
-  } catch {}
-  await sleep(100);
-}
 const rows: [number, Message][] = [], marks: Record<string,unknown> = {};
 let t0 = 0;
 const now = () => performance.now();
@@ -31,15 +24,16 @@ const keep = (m: Message) => {
 };
 const T = () => Math.round(now() - t0) / 1000;
 function stop(msg: string): never {
-  writeFileSync(OUT, JSON.stringify(rows));
+  if (msg === 'ok') saveTake(OUT, rows);
   const kinds: Record<string, number> = {};
   for (const [, m] of rows) kinds[m.t] = (kinds[m.t] ?? 0) + 1;
   const lbs = rows.filter(([, m]) => m.t === 'snap').map(([t, m]) => [t, (m.lb ?? []).map(b => b[0])] as const);
   console.log(msg, 'rows', rows.length, JSON.stringify(kinds), 'marks', JSON.stringify(marks), 'bagSeen', lbs.find(([, ids]) => ids.length)?.[0], 'bagLast', lbs.findLast(([, ids]) => ids.length)?.[0]);
   for (const k of kids) k.kill();
-  process.exit(msg === 'error' || msg === 'time' ? 1 : 0);
+  process.exit(msg === 'ok' ? 0 : 1);
 };
 const ws = new WebSocket(url, { headers: { Origin: ORIGIN } });
+ws.onclose = () => stop('disconnected');
 ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: 'camera', color: 0, primary: 2, code: '', token: '', spectate: true }));
 ws.onmessage = e => {
   const m = JSON.parse(String(e.data));
@@ -97,7 +91,7 @@ try {
   marks.take = T();
   console.log('use', JSON.stringify(res), 'round', view(A).elimination?.number, 'alive', view(A).elimination?.alive);
   await sleep(2500);
-  stop('outcome' in res ? String(res.outcome) : 'done');
+  stop('ok');
 } catch (e) {
   console.log(e);
   stop('error');

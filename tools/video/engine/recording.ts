@@ -1,5 +1,5 @@
 import { once } from 'node:events'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { PROTOCOL_VERSION } from '../../../shared/src/constants.ts'
@@ -50,9 +50,23 @@ export async function capture(out: string, id: string, port: number, seconds: nu
     ws.onclose = () => abort.abort()
     await wait(seconds * 1000, undefined, { signal: abort.signal })
     if (!rows.length || JSON.parse(rows[0][1]).t !== 'welcome') throw Error('Spectator rejected')
-    writeFileSync(path, JSON.stringify(rows))
+    saveTake(path, rows)
   } finally {
     clearInterval(ping)
     ws.close()
+  }
+}
+
+export function saveTake(path: string, rows: [number, string | { t: string }][]) {
+  const first = rows[0]?.[1]
+  if ((typeof first === 'string' ? JSON.parse(first) : first)?.t !== 'welcome' ||
+      !rows.some(([, data]) => (typeof data === 'string' ? JSON.parse(data) : data).t === 'snap'))
+    throw Error('Incomplete recording')
+  const temp = path + '.' + crypto.randomUUID() + '.tmp'
+  try {
+    writeFileSync(temp, JSON.stringify(rows), { flag: 'wx' })
+    renameSync(temp, path)
+  } finally {
+    rmSync(temp, { force: true })
   }
 }

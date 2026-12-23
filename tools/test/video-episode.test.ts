@@ -81,3 +81,27 @@ test('only labelled demonstrations replace the score inside their sample range',
   assert.ok(Math.abs(mix[96000] - 10 ** (-21 / 20)) < 1e-6)
   assert.equal(mix[144000], 0.5)
 })
+
+test('composites reject source controls even on nested shots', () => {
+  for (const option of [{ slow: 1 }, { from: 0 }, { actions: [] }, { cam: [] }]) {
+    assert.throws(() => validateShot({
+      outer: { compose: { layers: [{ shot: 'inner' }] } },
+      inner: { compose: { layers: [] }, ...option },
+    }, 'outer'), new RegExp('Composite shot inner does not support ' + Object.keys(option)[0]))
+  }
+})
+
+test('spill may reach a breath boundary but cannot enter or cross it', () => {
+  const scene = {
+    ...script, BLOCKS: [{ id: 'intro', seconds: 1 }, ...script.BLOCKS],
+    GAME: [{ id: 'call', block: 'intro', at: 0, text: 'Oi', voice: 'Maria', spill: true }],
+    CUTS: [{ shot: 'title', seconds: 1.6 }],
+  }
+  timeline(scene, { call: 1 })
+  for (const call of [1.001, 1.5]) assert.throws(() => timeline(scene, { call }), /call overlaps a breath/)
+})
+
+test('the impact commentary has two independent cues and the hammer follows at 25.2 s', () => {
+  assert.deepEqual(episode.LINES.filter(l => ['w3', 'x13', 'x13b'].includes(l.id)).map(l => [l.id, l.at]),
+    [['w3', 25.2], ['x13', 12.7], ['x13b', 17.2]])
+})

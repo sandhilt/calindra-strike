@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { saveTake } from '../../../engine/recording.ts'
+import { readFileSync } from 'node:fs'
 import { out } from './record.ts'
 
 // Keep the same action but remove the blizzard for these camera angles.
@@ -10,4 +11,4 @@ for (const row of rows) {
     row[1] = JSON.stringify(message)
   }
 }
-writeFileSync(out + '/match-h12-forja.json', JSON.stringify(rows))
+saveTake(out + '/match-h12-forja.json', rows)

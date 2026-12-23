@@ -1,7 +1,7 @@
 import { gpuPage } from './windows.ts'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import type { Options } from './io.ts'
@@ -17,6 +17,14 @@ export async function until(test: () => Promise<unknown>) {
 export async function page(o: Options, run: (tab: Tab) => Promise<void>) {
   if (o.gpu) return gpuPage(o.gpu, port => connect(port, run))
   const profile = mkdtempSync(join(o.out, 'chrome-'))
+  try {
+    await withBrowser(o, profile, run)
+  } finally {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
+  }
+}
+
+async function withBrowser(o: Options, profile: string, run: (tab: Tab) => Promise<void>) {
   const child = spawn(o.browser, ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
     '--ignore-gpu-blocklist', '--disable-background-networking', '--remote-debugging-port=0',
     '--user-data-dir=' + profile, 'about:blank'], { stdio: 'inherit', cwd: o.out })
@@ -30,7 +38,12 @@ export async function page(o: Options, run: (tab: Tab) => Promise<void>) {
     const port = Number(readFileSync(file, 'utf8').split('\n')[0])
     await connect(port,run)
   } finally {
-    child.kill()
+    if (child.exitCode === null && !child.signalCode) {
+      const closed = once(child, 'close')
+      child.kill()
+      const timeout = setTimeout(() => child.kill('SIGKILL'), 3000)
+      try { await closed } finally { clearTimeout(timeout) }
+    }
   }
 }
 

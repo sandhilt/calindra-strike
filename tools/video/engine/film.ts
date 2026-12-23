@@ -39,10 +39,12 @@ export function validateShot(shots: Record<string, Shot>, id: string, path: stri
   if (!Object.hasOwn(shots, id)) throw Error('Missing shot ' + id)
   if (path.includes(id)) throw Error('Circular composition ' + [...path, id].join(' -> '))
   const shot = shots[id]
-  shotTiming(shot)
   if ('compose' in shot) {
+    for (const key of Object.keys(shot)) {
+      if (key !== 'compose') throw Error('Composite shot ' + id + ' does not support ' + key + '. Set it on a source shot.')
+    }
     for (const layer of shot.compose.layers) validateShot(shots, layer.shot, [...path, id])
-  }
+  } else shotTiming(shot)
 }
 
 export async function film(o: Options, timeline: Timeline, shots: Record<string, Shot>, stills: boolean) {

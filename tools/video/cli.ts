@@ -8,7 +8,6 @@ import { safeId, resolveSpeech, timeline, type Script } from './engine/timeline.
 import { lengths, recordings, speak, windows } from './engine/voice.ts'
 import { film, validateShot, type Shot } from './engine/film.ts'
 import { overlay } from './engine/overlay.ts'
-import { music } from './engine/music.ts'
 import { assemble, check } from './engine/assemble.ts'
 import { listen } from './engine/listen.ts'
 
@@ -94,7 +93,7 @@ for (const action of step === 'all' ? steps : [step]) {
       await overlay(o, t, CARDS)
       break
     case 'music':
-      await music(o, t)
+      await (await import('./engine/music.ts')).music(o, t)
       break
     case 'assemble':
       await assemble(o, t)

@@ -88,6 +88,10 @@ export function timeline(script: Script, lengths: Record<string, number>, maxGap
     throw Error('Invalid music mix')
   const lines = narration.map(speech).sort((a, b) => a.time - b.time)
   const game = dialogue.map(speech)
+  for (const line of game) {
+    if (breaths.some(b => line.time < b.end && line.end > b.time))
+      throw Error('Game line ' + line.id + ' overlaps a breath')
+  }
   let previous = -1
   for (const line of lines) {
     const delay = round(previous + 0.22 - line.time)

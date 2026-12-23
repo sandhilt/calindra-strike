@@ -6,6 +6,8 @@ Start with the changes since the last video in `FORK_CHANGES.md`. Check the curr
 
 Use Node 24 or newer and the game's installed workspaces. A timing draft only needs Node and the workspace dependencies. Production uses Chromium with WebGL and CDP, FFmpeg with libx264 and AAC, and ffprobe. Override their executable names with `--browser`, `--ffmpeg` and `--ffprobe` using paths on PATH or absolute paths. The overlay uses the client's installed Fragment Mono font.
 
+Video tooling has a narrow exception to the client dependency rule. The music step loads the client station generator and ambient presets to keep songs and sounds in sync. Film uses the client quality type and serves the client through Vite. Timing drafts load no client runtime modules.
+
 For Windows speech use Windows PowerShell with WinRT speech voices installed, directly or from WSL with `wslpath`. The example uses Maria and Daniel. Alternatively record one WAV per line. Optional Portuguese recognition requires uv (`--uv`), system Python and room for faster-whisper and its large-v3-turbo model. The first check downloads them.
 
 ## Make an episode
@@ -26,7 +28,7 @@ node --run video -- assemble novidades
 node --run video -- check novidades --listen
 ```
 
-Each step rebuilds its own outputs. After edits rebuild the timeline and rerun affected steps. Use `node --run video -- all novidades --voice windows --listen` for a full rebuild through verification. Without `--listen`, check verifies frame count and audio duration only. With it, compare the words heard in the final mix with each script line. Review scores below 0.8 (a tuning threshold), names and numbers in `heard.json`. Listen to `video.mp4` and watch the cuts before sharing. Correct pronunciation, replace recordings or adjust timing and repeat.
+Each step rebuilds its own outputs. After edits rebuild the timeline and rerun affected steps. Use `node --run video -- all novidades --voice windows --listen` for a full rebuild through verification. Without `--listen`, check verifies frame count and audio duration only. With it, compare the words heard in the final mix with each script line. In `heard.json`, `words` holds timestamped words and `lines` holds each expected line with its recognized text (`heard`) and `score`. Review scores below 0.8 (a tuning threshold), names and numbers. Listen to `video.mp4` and watch the cuts before sharing. Correct pronunciation, replace recordings or adjust timing and repeat.
 
 ## Episode format
 
@@ -42,7 +44,7 @@ Use named exports in five TypeScript modules. All times are seconds unless marke
 | | `MAX_GAP?` | Maximum gap in seconds (default 3), including the start and end. Speech, featured music and explicit breaths count. |
 | | `MUSIC: Music[]` | `{block, at, station, seconds, skip?}`. Replace score with a generated loop from `menu`, `forja`, `escritorio`, `shopping`, `shopping-natal` or `forja-vulcao`. Skip defaults to 0. |
 | `cues.ts` | `CUES: Cue[]` | `{block, at, kind, seconds?}`. Start inside the block. Optional duration caps the effect, which may ring into the next block. |
-| `shots.ts` | `SHOTS: Record<string, Shot>` | Each ID selects `{viewer}`, `{match}`, `{replay}`, `{lobby}` or `{compose}`. Optional common fields are `cam, from, slow, quality, css, actions`. |
+| `shots.ts` | `SHOTS: Record<string, Shot>` | Each ID selects `{viewer}`, `{match}`, `{replay}`, `{lobby}` or `{compose}`. Only non-composite shots accept `cam, from, slow, quality, css, actions`. |
 | `cuts.ts` | `CUTS: Cut[]` | Ordered `{shot, seconds, inPoint?}`. Shot ID, output duration and offset into the shot (default 0). Boundaries round cumulatively to 30 fps. |
 | `cards.ts` | `CARDS: Cards` | Record keyed by block ID. A string gives a chapter title for the whole block. Otherwise use an array of timed cards below. |
 
@@ -88,7 +90,7 @@ export const SHOTS: Record<string, Shot> = {
 }
 ```
 
-Each cut starts fresh. The engine advances `from` seconds (default 0) before the shot. Shot time drives actions and camera keys. Simulated time is `from + shotTime * slow`, where `slow` defaults to 1. A cut with `inPoint: 2` runs two seconds of shot actions before saving its first frame. Capture is 1920 × 1080 at 30 fps without live audio.
+Each cut starts fresh. The following timing controls apply to source shots only. The engine advances `from` seconds (default 0) before the shot. Shot time drives actions and camera keys. Simulated time is `from + shotTime * slow`, where `slow` defaults to 1. A cut with `inPoint: 2` runs two seconds of shot actions before saving its first frame. Capture is 1920 × 1080 at 30 fps without live audio.
 
 ### Browser selection
 
@@ -111,7 +113,7 @@ The next theme starts at the beginning of the breath and continues across the
 boundary. Gap checking skips the breath. A breath cannot end an episode.
 Set `MIX = { volume: 1.35, threshold: 0.045, ratio: 2.6 }` to override the
 music multiplier and sidechain settings individually. These are the defaults.
-A GAME line with `spill: true` can finish in the next block. Overlap and
+A GAME line with `spill: true` can finish in the next block unless it overlaps a breath. Overlap and
 episode end checks still apply.
 
 ### Custom cards and composite shots
@@ -121,7 +123,7 @@ An HTML card receives seconds since its own start. For example,
 HTML and shot actions are trusted episode code. The overlay samples animations
 at 30 fps and draws captions above the cards.
 
-A composition references other shot IDs in paint order. Crop and destination
+A composite shot accepts only `compose`. Build rejects top-level `slow`, `from`, `actions`, `cam` and other source options. Put them on the referenced shots or use layer timing below. A composition references other shot IDs in paint order. Crop and destination
 rectangles use [left, top, width, height] in pixels, defaulting to the full
 1920 × 1080 frame. A grid uses one layer per cell with an optional label.
 A single crop fills the frame for a zoom. An empty layer list gives a dark
@@ -151,8 +153,9 @@ before `warmup` seconds of settling. `each` runs after every step with
 
 Follow the [recording table](../tools/video/episodes/novidades-upstream/recorders/README.md)
 first. Use the commands above with `novidades-upstream` and Windows voices
-Daniel and Maria. The original 704.4-second body follows a four-second cover.
-The timing fixture holds the measured durations for tests. Production measures
+Daniel and Maria. Temporary servers use explicit scene settings and refuse occupied ports. Recording waits for the child to confirm its bind and stops if it exits. Successful takes replace the previous JSON by rename.
+The original 735.4-second body follows a four-second cover.
+The test fixture retains prior t1 and y22 durations and splits the original x13 recording provisionally at the second sentence. Production measures
 the new WAVs. The final silent card accounts for the episode's seven-second gap
 allowance. The fixed 2.5-second draft runs past the end of the sons block.
 

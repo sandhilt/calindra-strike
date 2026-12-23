@@ -11,7 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-23
 
-- The video engine compresses the score and ducks effects under speech in `tools/video/engine/assemble.ts`. The novidades-upstream episode gains a topic column on the right, a shorter Eu Entrego section and a corrected line about the golden Azeitadora and pistol.
+- The video engine compresses the score and ducks effects under speech in `tools/video/engine/assemble.ts`. The novidades-upstream episode gains a topic column on the right, a shorter Eu Entrego section corrected lines about the golden guns and the new features, and aiming with the right button.
 - The novidades-upstream release video uses darker brass, bass pulses and percussion from selectable themes in `tools/video/engine/score.ts`.
 - Move the release video guide into `tools/video/README.md` and record the preferences for these videos in `tools/video/PREFERENCES.md`.
 - Isolate release video integration in `tools/video/game/` and use Daniel throughout the `exemplo` template.

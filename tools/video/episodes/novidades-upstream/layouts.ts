@@ -12,3 +12,24 @@ export const cover = `(async () => {
   title.innerHTML = '<div style="font-size:152px;line-height:.9;letter-spacing:-7px">calindra<br><span style="color:#a5fa00">strike</span></div><p>O que mudou no nosso fork</p><div style="font-size:30px">8 modos　 5 mapas　 29 armas　 <b style="background:#a5fa00;color:#131313;padding:10px">versão estendida</b></div>'
   document.body.append(title)
 })()`
+
+// the lobby closes in on "só assistir" while a drawn cursor points at it and clicks at 3.6 s
+export const watchButton = `(() => {
+  const button = [...document.querySelectorAll('button')].find(b => b.textContent === 'só assistir')
+  button.scrollIntoView({ block: 'center' })
+  const { x, y, width: w, height: h } = button.getBoundingClientRect()
+  const ring = document.createElement('div'), cursor = document.createElement('div')
+  ring.style.cssText = 'position:fixed;z-index:99999;border:5px solid #a5fa00;border-radius:16px;box-shadow:0 0 40px #a5fa00aa;pointer-events:none'
+  cursor.style.cssText = 'position:fixed;z-index:100000;pointer-events:none'
+  cursor.innerHTML = '<svg width="54" height="54" viewBox="0 0 24 24"><path d="M4 2l16 11-7 1 4 7-3 1.6-4-7-6 5z" fill="#fff" stroke="#131313" stroke-width="1.4"/></svg>'
+  document.body.append(ring, cursor)
+  document.body.style.transformOrigin = '0 0'
+  const ease = v => 1 - (1 - Math.min(1, Math.max(0, v))) ** 3
+  const pan = (size, focus, zoom) => -Math.min(size * (zoom - 1), Math.max(0, size * (focus * zoom - 0.5)))
+  window.__watchButton = t => {
+    const pad = 8 + 3 * Math.sin(t * 6), near = ease((t - 1.2) / 1.4), zoom = 1 + 0.75 * ease((t - 0.8) / 1.4), clicked = t > 3.6
+    Object.assign(ring.style, { left: x - pad + 'px', top: y - pad + 'px', width: w + 2 * pad - 10 + 'px', height: h + 2 * pad - 10 + 'px', opacity: ease((t - 0.9) / 0.4), background: clicked ? '#a5fa0055' : 'none' })
+    Object.assign(cursor.style, { left: 1500 + (x + w * 0.86 - 1500) * near + 'px', top: 980 + (y + h * 0.74 - 980) * near + 'px', transform: clicked && t < 3.85 ? 'scale(.82)' : 'none' })
+    document.body.style.transform = 'translate(' + pan(innerWidth, 0.72, zoom) + 'px,' + pan(innerHeight, 0.6, zoom) + 'px) scale(' + zoom + ')'
+  }
+})()`

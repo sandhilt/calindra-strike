@@ -3,13 +3,20 @@ import type { Theme } from './score.ts'
 import type { MusicId } from './stations.ts'
 
 export const FPS = 30
-export type Block = { id: string; seconds: number; voice?: string; theme?: Theme; progression?: string }
+export type Block = { id: string; seconds: number; voice?: string; breath?: boolean; theme?: Theme; progression?: string }
 type Placement = { block: string; at: number }
-export type Line = Placement & { id: string; text: string; voice?: string; role?: 'radio' | 'announcer' }
+export type Line = Placement & { id: string; text: string; voice?: string; spill?: boolean; role?: 'radio' | 'announcer' }
 export type Cue = Placement & { kind: Effect; seconds?: number }
-export type Music = Placement & { station: MusicId; seconds: number; skip?: number }
+export type Music = Placement & { station: MusicId; title?: string; style?: string; seconds: number; skip?: number }
 export type Cut = { shot: string; seconds: number; inPoint?: number }
+export type Sound = Placement & {
+  kind: 'air' | 'fan' | 'toyTrain' | 'boil' | 'water' | 'fryer' | 'griddle' | 'charcoal'
+  seconds: number
+  label?: string
+}
 export interface Script {
+  SOUNDS?: Sound[]
+  MIX?: { volume?: number; threshold?: number; ratio?: number }
   VOICES?: Record<string, { name: string; rate?: number; pitch?: number; trimEnd?: number }>
   SAY?: Record<string, string>
   MAX_GAP?: number
@@ -53,25 +60,32 @@ export function cutFrames(cuts: Cut[], total: number) {
 export function timeline(script: Script, lengths: Record<string, number>, maxGap = script.MAX_GAP ?? 3) {
   if (!Number.isFinite(maxGap) || maxGap < 0) throw Error('Invalid gap')
   let total = 0
-  const blocks = script.BLOCKS.map(({ id, seconds, theme, progression }) => {
+  const blocks = script.BLOCKS.map(({ id, seconds, breath, theme, progression }) => {
     const start = total
     total = round(total + duration(seconds, safeId(id)))
-    return { id, theme, progression, start, end: total }
+    return { id, ...(breath ? { breath } : {}), theme, progression, start, end: total }
   })
   const index = new Map(blocks.map((b) => [b.id, b]))
   if (!total || index.size !== blocks.length) throw Error('Missing or duplicate blocks')
-  function place({ block, at }: Placement, seconds = 0) {
+  function place({ block, at }: Placement, seconds = 0, limit?: number) {
     const b = index.get(block)
     if (!b) throw Error('Unknown block ' + block)
     const time = round(b.start + at),
       end = round(time + seconds)
-    if (!(at >= 0 && time < b.end && end <= b.end)) throw Error('Outside block ' + block + ' at ' + at)
+    if (!(at >= 0 && time < b.end && end <= (limit ?? b.end))) throw Error('Outside block ' + block + ' at ' + at)
     return { time, end }
   }
   const { lines: narration, game: dialogue } = resolveSpeech(script)
   function speech(line: Speech) {
-    return { ...line, ...place(line, duration(lengths[line.id], line.id)) }
+    return { ...line, ...place(line, duration(lengths[line.id], line.id), line.role && line.spill ? total : undefined) }
   }
+  const breaths = blocks.filter(b => b.breath).map(b => ({ time: b.start, end: b.end }))
+  if (blocks.at(-1)?.breath || [...narration, ...dialogue].some(l => index.get(l.block)?.breath))
+    throw Error('A breath needs silence and a following block')
+  const sounds = (script.SOUNDS ?? []).map(s => ({ ...s, ...place(s, duration(s.seconds, s.kind)) }))
+  const { volume = 1.35, threshold = 0.045, ratio = 2.6 } = script.MIX ?? {}
+  if (!(Number.isFinite(volume) && volume >= 0 && threshold >= 0.000976563 && threshold <= 1 && ratio >= 1 && ratio <= 20))
+    throw Error('Invalid music mix')
   const lines = narration.map(speech).sort((a, b) => a.time - b.time)
   const game = dialogue.map(speech)
   let previous = -1
@@ -98,11 +112,11 @@ export function timeline(script: Script, lengths: Record<string, number>, maxGap
     end = line.end
   }
   end = 0
-  for (const span of [...lines, ...game, ...music, { time: total, end: total }].sort((a, b) => a.time - b.time)) {
+  for (const span of [...lines, ...game, ...music, ...breaths, { time: total, end: total }].sort((a, b) => a.time - b.time)) {
     if (round(span.time - end) > maxGap) throw Error('Silence from ' + end + ' to ' + span.time)
     end = Math.max(end, span.end)
   }
-  return { total, blocks, lines, game, cues, music, cuts: cutFrames(script.CUTS, total) }
+  return { total, blocks, lines, game, cues, music, sounds, mix: { volume, threshold, ratio }, cuts: cutFrames(script.CUTS, total) }
 }
 export type Timeline = ReturnType<typeof timeline>
 

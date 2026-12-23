@@ -18,7 +18,7 @@ export function cameraAt(keys: Key[], seconds: number) {
 export const cameraHook = `(async () => {
   const url = performance.getEntriesByType('resource').find(r => /deps\\/three\\.js/.test(r.name))?.name
   if (!url) throw Error('Missing Three module')
-  const { PerspectiveCamera } = await import(url)
+  const { PerspectiveCamera, Mesh } = await import(url)
   const proto = PerspectiveCamera.prototype, update = proto.updateMatrixWorld
   proto.updateMatrixWorld = function(force) {
     if (window.__cam && this.far > 2000) {
@@ -27,6 +27,20 @@ export const cameraHook = `(async () => {
       this.lookAt(tx,ty,tz)
       if (fov) { this.fov = fov; this.updateProjectionMatrix() }
     }
+    if (window.__nogun && this.far <= 400) this.layers.disableAll()
+    if (window.__fov && this.far > 2000) { this.fov = window.__fov; this.updateProjectionMatrix() }
     update.call(this,force)
+    if (!window.__cam && this.far > 2000) {
+      const e = this.matrixWorld.elements
+      window.__eye = [this.position.x,this.position.y,this.position.z,-e[8],-e[9],-e[10]]
+    }
+  }
+  const meshUpdate = Mesh.prototype.updateMatrixWorld
+  Mesh.prototype.updateMatrixWorld = function(force) {
+    meshUpdate.call(this,force)
+    if (!window.__trail && this.visible && Math.abs(this.scale.x-2.1)<1e-6 && this.scale.z>1) {
+      const e=this.matrixWorld.elements, l=Math.hypot(e[8],e[9],e[10])
+      window.__trail=[this.position.x,this.position.y,this.position.z,-e[8]/l,-e[9]/l,-e[10]/l]
+    }
   }
 })()`

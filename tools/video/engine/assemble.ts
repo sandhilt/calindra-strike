@@ -33,11 +33,13 @@ export async function assemble(o: Options, t: Timeline) {
     filters.push(mix(inputs) + '[' + name + ']')
     buses.push('[' + name + ']')
   }
+  const { volume, threshold, ratio } = t.mix
+  filters.push('[2:a]volume=' + volume + '[music]')
   if (buses.length) {
     filters.push(mix(buses) + ',apad=whole_dur=' + t.total + ',asplit[voice][key]')
-    filters.push('[2:a][key]sidechaincompress=threshold=0.03:ratio=4:attack=20:release=300[bed]')
+    filters.push('[music][key]sidechaincompress=threshold=' + threshold + ':ratio=' + ratio + ':attack=30:release=220[bed]')
   }
-  const tracks = buses.length ? ['[bed]', '[voice]', '[3:a]'] : ['[2:a]', '[3:a]']
+  const tracks = buses.length ? ['[bed]', '[voice]', '[3:a]'] : ['[music]', '[3:a]']
   filters.push(mix(tracks) + ',alimiter=limit=0.95:latency=1[a]')
   writeFileSync(join(o.out, 'filters.txt'), filters.join(';\n'))
   await encode(o, [
@@ -47,7 +49,7 @@ export async function assemble(o: Options, t: Timeline) {
     'clips.txt',
     '-f',
     'concat',
-    '-i',
+    '-safe', '0', '-i',
     'cards.txt',
     '-i',
     'music.wav',

@@ -3,13 +3,15 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `27454e9`
+- Covered through: `9ad5501`
 
 ## Log
 
 Changes made after the baseline, newest day first.
 
 ### 2026-12-23
+
+- Add the novidades-upstream episode, recording recipes and timing tests under `tools/video`. Release videos now default to 1080p and support layered shots, animated HTML cards, game ambience, musical breaths and adjustable ducking.
 
 - Extend `tools/video` with block voices and score themes, timed cards, synthesized effects, camera tracks, replay cuts and optional Windows GPU capture. See `docs/video.md` for the episode format.
 

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { safeId, resolveSpeech, timeline, type Script } from './engine/timeline.ts'
 import { lengths, recordings, speak, windows } from './engine/voice.ts'
-import { film, shotTiming, type Shot } from './engine/film.ts'
+import { film, validateShot, type Shot } from './engine/film.ts'
 import { overlay } from './engine/overlay.ts'
 import { music } from './engine/music.ts'
 import { assemble, check } from './engine/assemble.ts'
@@ -76,8 +76,7 @@ for (const action of step === 'all' ? steps : [step]) {
   const t = timeline(script, durations)
   placeCards(t, CARDS)
   for (const { shot } of t.cuts) {
-    if (!Object.hasOwn(SHOTS, shot)) throw Error('Missing shot ' + shot)
-    shotTiming(SHOTS[shot])
+    validateShot(SHOTS, shot)
   }
   const json = JSON.stringify({ ...t, fake }, null, 2)
   if (action === 'build') {

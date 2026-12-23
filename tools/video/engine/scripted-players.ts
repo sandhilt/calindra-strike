@@ -49,6 +49,7 @@ export function replay(rows: ReturnType<typeof record>) {
         const m = JSON.parse(data)
         if (m.t === 'hello') setTimeout(() => { live = this; this.emit(rows[next++][1]) }, 5)
         if (m.t === 'watch') this.emit(JSON.stringify({t:'spectate',state:{kind:'watching', team:m.team}}))
+        if (m.t === 'radio') this.emit(JSON.stringify({t:'radio',id:JSON.parse(rows[0][1]).id,line:m.line}))
         if (m.t === 'ping') this.emit(JSON.stringify({ t: 'pong', c: m.c, s: epoch + (window.elapsed ?? 0) }))
       }
       close() { this.readyState = 3 }

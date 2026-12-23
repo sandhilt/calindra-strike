@@ -34,15 +34,15 @@ Use named exports in five TypeScript modules. All times are seconds unless marke
 
 | File | Export | Fields |
 | --- | --- | --- |
-| `script.ts` | `BLOCKS: Block[]` | Ordered `{id, seconds, voice?, theme?, progression?}`. Unique IDs. Blocks run back to back. |
+| `script.ts` | `BLOCKS: Block[]` | Ordered `{id, seconds, voice?, breath?, theme?, progression?}`. Unique IDs. Blocks run back to back. |
 | | `VOICES?` | Record keyed by alias. Each value is `{name, rate?, pitch?, trimEnd?}`. Name matches part of the installed WinRT display name. Positive multipliers default to 1. |
 | | `SAY?` | Record of written strings to spoken strings. Literal case-sensitive replacements in property order, including inside words. Captions and recognition targets retain the written text. |
 | | `LINES: Line[]` | `{id, block, at, text, voice?}`. Use the block voice or override per line. A voice is an alias or a WinRT name. |
 | | `GAME: Line[]` | Same fields plus `role?`. Use `radio` for 350–3400 Hz compressed speech or `announcer` (default) for boosted speech. Game lines stay fixed and mix on a separate bus. |
-| | `MAX_GAP?` | Maximum gap in seconds (default 3), including the start and end. Only speech and featured music count. |
+| | `MAX_GAP?` | Maximum gap in seconds (default 3), including the start and end. Speech, featured music and explicit breaths count. |
 | | `MUSIC: Music[]` | `{block, at, station, seconds, skip?}`. Replace score with a generated loop from `menu`, `forja`, `escritorio`, `shopping`, `shopping-natal` or `forja-vulcao`. Skip defaults to 0. |
 | `cues.ts` | `CUES: Cue[]` | `{block, at, kind, seconds?}`. Start inside the block. Optional duration caps the effect, which may ring into the next block. |
-| `shots.ts` | `SHOTS: Record<string, Shot>` | Each ID selects one of `{viewer}`, `{match}` or `{replay}`. Optional common fields are `cam, from, slow, quality, css, actions`. |
+| `shots.ts` | `SHOTS: Record<string, Shot>` | Each ID selects `{viewer}`, `{match}`, `{replay}`, `{lobby}` or `{compose}`. Optional common fields are `cam, from, slow, quality, css, actions`. |
 | `cuts.ts` | `CUTS: Cut[]` | Ordered `{shot, seconds, inPoint?}`. Shot ID, output duration and offset into the shot (default 0). Boundaries round cumulatively to 30 fps. |
 | `cards.ts` | `CARDS: Cards` | Record keyed by block ID. A string gives a chapter title for the whole block. Otherwise use an array of timed cards below. |
 
@@ -65,6 +65,7 @@ Each object needs `at`, `seconds` and `kind`. Arrange cards to avoid covering on
 | `versus` | `title, sides: [left, right], rows: [criterion, leftValue, rightValue][]` on a full screen |
 | `station` | `title, style` |
 | `tier` | `label` |
+| `html` | `render(seconds)` returns trusted markup |
 
 ### Shots and recordings
 
@@ -87,10 +88,77 @@ export const SHOTS: Record<string, Shot> = {
 }
 ```
 
-Each cut starts fresh. The engine advances `from` seconds (default 0) before the shot. Shot time drives actions and camera keys. Simulated time is `from + shotTime * slow`, where `slow` defaults to 1. A cut with `inPoint: 2` runs two seconds of shot actions before saving its first frame. Capture is 1280 × 720 at 30 fps without live audio.
+Each cut starts fresh. The engine advances `from` seconds (default 0) before the shot. Shot time drives actions and camera keys. Simulated time is `from + shotTime * slow`, where `slow` defaults to 1. A cut with `inPoint: 2` runs two seconds of shot actions before saving its first frame. Capture is 1920 × 1080 at 30 fps without live audio.
 
 ### Browser selection
 
 Default capture uses headless Chromium with SwiftShader. On WSL add `--gpu "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"` to `film`, `overlay` or `all` to request hardware acceleration. Windows must reach the WSL Vite server over localhost. PowerShell scripts must be permitted, with `powershell.exe` and `wslpath` on PATH. A loopback relay carries CDP over stdio. Windows uses a temporary profile under its TEMP directory. If interrupted, inspect `win-list.ps1` and run `win-end.ps1 <strike-film-tag>` for that profile only. Omit `--gpu` to return to software rendering.
 
 Run `node --test --test-isolation=none tools/test/video*.test.ts`. Keep files under `tools/video/` to UTF-8 source text of at most 200,000 bytes each. Only `out/` holds generated media.
+
+### Sound demonstrations and musical transitions
+
+In script.ts export optional `SOUNDS: Sound[]` with `{block, at, seconds, kind, label?}`.
+Use fryer, griddle, boil, charcoal, toyTrain, fan, water or air. The music step
+filters seeded white noise through the game’s AMBIENT_VOICES filters and LFO
+with FFmpeg. An unlabelled sound plays under the score. Adding a label replaces
+the score for that interval and shows an animated sound card. The tuning targets
+are −31 and −21 dB RMS respectively. Avoid overlapping a featured song and a
+labelled demonstration.
+
+Use `breath: true` on an unvoiced block immediately before a narrated block.
+The next theme starts at the beginning of the breath and continues across the
+boundary. Gap checking skips the breath. A breath cannot end an episode.
+Set `MIX = { volume: 1.35, threshold: 0.045, ratio: 2.6 }` to override the
+music multiplier and sidechain settings individually. These are the defaults.
+A GAME line with `spill: true` can finish in the next block. Overlap and
+episode end checks still apply.
+
+### Custom cards and composite shots
+
+An HTML card receives seconds since its own start. For example,
+`{kind: 'html', at: 0, seconds: 2, render: t => \`<div style="position:absolute;inset:0;background:black">\${t.toFixed(1)}</div>\`}`.
+HTML and shot actions are trusted episode code. The overlay samples animations
+at 30 fps and draws captions above the cards.
+
+A composition references other shot IDs in paint order. Crop and destination
+rectangles use [left, top, width, height] in pixels, defaulting to the full
+1920 × 1080 frame. A grid uses one layer per cell with an optional label.
+A single crop fills the frame for a zoom. An empty layer list gives a dark
+background. Use an overlay returning HTML or inline SVG for arrows or stills.
+
+```ts
+const comparison = { compose: {
+  layers: [
+    { shot: 'left', crop: [480,0,960,1080], box: [0,0,960,1080], label: 'Antes' },
+    { shot: 'right', crop: [480,0,960,1080], box: [960,0,960,1080], label: 'Depois',
+      at: 0.2, from: 1, speed: 0.5, seconds: 2 },
+  ],
+  overlay: (t: number) => t < 1 ? '' : '<span style="font-size:80px">→</span>',
+} }
+```
+
+A layer appears at `at`, samples from source time `from` and advances at
+`speed` (defaults 0, 0 and 1). Supply `seconds` to limit the source range.
+Its last frame holds until the cut ends unless `loop: true` repeats the range.
+Even preview renders need the underlying source frames. Allow disk space for
+the frame directories. Use `lobby: true` for a lobby capture, or `player: true`
+on a replay of a player's own connection. On camera shots, `setup` runs once
+before `warmup` seconds of settling. `each` runs after every step with
+`window.shotTime` in seconds.
+
+### Rebuilding novidades-upstream
+
+Follow the [recording table](../tools/video/episodes/novidades-upstream/recorders/README.md)
+first. Use the commands above with `novidades-upstream` and Windows voices
+Daniel and Maria. The original 704.4-second body follows a four-second cover.
+The timing fixture holds the measured durations for tests. Production measures
+the new WAVs. The final silent card accounts for the episode's seven-second gap
+allowance. The fixed 2.5-second draft runs past the end of the sons block.
+
+The prototype supplied only rendered versions for some edits. The episode
+reconstructs e00 with the client poster, y23s with lobby key presses, y24 and
+y24a with fountain cameras, and e19c, y35az, y34b2, y20m and y29x from the
+corresponding unedited takes. The y27 split and y33 crops approximate the
+finished framing. The agenda uses system sans-serif when Inter is unavailable.
+Expect different footage, typography, captions and mix levels on a new render.

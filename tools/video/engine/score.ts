@@ -29,7 +29,11 @@ export type Theme =
   | 'end'
   | 'silent'
 
-export function score({ blocks, cues }: Timeline, synth: Synth) {
+export function score({ blocks: script, cues }: Timeline, synth: Synth) {
+  const blocks: Timeline['blocks'] = []
+  for (const b of script) {
+    if (!b.breath) blocks.push({ ...b, start: blocks.at(-1)?.end ?? 0 })
+  }
   const { mix, voice, tone, air, rand, bell, clack, fade, until } = synth
   const { sin, exp, PI } = Math,
     tau = 2 * PI

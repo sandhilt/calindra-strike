@@ -45,7 +45,7 @@ async function connect(port: number, run: (tab: Tab) => Promise<void>) {
     socket = new WebSocket(url)
     await once(socket, 'open', { signal: AbortSignal.timeout(10000) })
     const tab = new Tab(socket)
-    await tab.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
+    await tab.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
     await run(tab)
   } finally {
     socket?.close()

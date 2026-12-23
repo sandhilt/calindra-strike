@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { page } from './cdp.ts'
 import { client, type Options } from './io.ts'
-import type { Timeline } from './timeline.ts'
+import { FPS, type Timeline } from './timeline.ts'
 
 export function splitCaption(text: string, width = 54) {
   if (!Number.isInteger(width) || width < 1) throw Error('Invalid caption width')
@@ -39,9 +39,14 @@ export async function overlay(o: Options, t: Timeline, cards: Cards) {
   )
   const speech = captions(t),
     placed = placeCards(t, cards)
-  const times = [...new Set([0, ...[...placed, ...speech].flatMap((l) => [l.time, l.end]), t.total])].sort(
-    (a, b) => a - b,
-  )
+  const times = [0, ...[...placed, ...speech].flatMap(l => [l.time, l.end]), t.total]
+  for (const { card, time, end } of placed) {
+    if (card.kind !== 'html') continue
+    for (let i = Math.floor(time * FPS) + 1; i / FPS < end; i++) times.push(i / FPS)
+  }
+  const boundaries = [...new Set(times.map(t => Math.round(t * FPS)))].sort((a,b) => a-b)
+  const active = (start: number, end: number, frame: number) =>
+    Math.round(start * FPS) <= frame && frame < Math.round(end * FPS)
   await page(o, async (tab) => {
     await tab.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } })
     const css =
@@ -50,18 +55,18 @@ export async function overlay(o: Options, t: Timeline, cards: Cards) {
     await tab.eval(`document.head.append(Object.assign(document.createElement('style'),{textContent:${JSON.stringify(css)}}));
       document.body.innerHTML='<main></main><footer></footer>';document.fonts.load('30px video').then(()=>true)`)
     const manifest = []
-    for (const [i, time] of times.slice(0, -1).entries()) {
+    for (const [i, frame] of boundaries.slice(0, -1).entries()) {
       const html = placed
-        .filter((c) => c.time <= time && time < c.end)
-        .map((c) => markup(c.card))
+        .filter((c) => active(c.time, c.end, frame))
+        .map((c) => markup(c.card, Math.max(0, frame / FPS - c.time)))
         .join('')
-      const caption = speech.find((l) => l.time <= time && time < l.end)?.text ?? ''
+      const caption = speech.find((l) => active(l.time, l.end, frame))?.text ?? ''
       await tab.eval(`document.querySelector('main').innerHTML=${JSON.stringify(html)};
         document.querySelector('footer').textContent=${JSON.stringify(caption)}`)
       const file = 'card-' + i + '.png'
       writeFileSync(join(o.out, file), await tab.capture('png'))
-      manifest.push('file ' + file, 'duration ' + (times[i + 1] - time).toFixed(6))
+      manifest.push('file ' + file, 'option framerate ' + FPS, 'duration ' + ((boundaries[i + 1] - frame) / FPS).toFixed(6))
     }
-    writeFileSync(join(o.out, 'cards.txt'), [...manifest, manifest.at(-2)].join('\n') + '\n')
+    writeFileSync(join(o.out, 'cards.txt'), [...manifest, ...manifest.slice(-3, -1)].join('\n') + '\n')
   })
 }

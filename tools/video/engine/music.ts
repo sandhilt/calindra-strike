@@ -1,19 +1,13 @@
-import { createRequire } from 'node:module'
+import { AMBIENT_VOICES } from '../game/ambient.ts'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { RATE as stationRate, stations } from './stations.ts'
+import { RATE as stationRate, stations } from '../game/stations.ts'
 import { encode, probe, type Options } from './io.ts'
 import type { Timeline, Sound } from './timeline.ts'
 import { synth, RATE, frame } from './synth.ts'
 import { library } from './effects.ts'
 import { levelScore } from './level.ts'
 import { score } from './score.ts'
-
-// Load the game's actual table without pulling DOM-only Web Audio types into Node tools.
-const { AMBIENT_VOICES }: { AMBIENT_VOICES: Record<Sound['kind'], {
-  filters: { type: string; hz: number; q?: number }[]
-  lfo?: { hz: number; depth: number }
-}> } = createRequire(import.meta.url)('../../../client/src/game/audio.ts')
 
 export async function music(o: Options, t: Timeline) {
   const audio = synth(t.total)

@@ -1,5 +1,4 @@
-import { BTN } from '../../../../shared/src/constants.ts'
-import { CSS as css } from '../../engine/actions.ts'
+import { BTN, CSS as css } from '../../game/actions.ts'
 import type { Shot } from '../../engine/film.ts'
 
 export const SHOTS: Record<string, Shot> = {

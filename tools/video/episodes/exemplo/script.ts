@@ -1,14 +1,13 @@
 import type { Block, Line, Music } from '../../engine/timeline.ts'
 
 export const VOICES = {
-  host: { name: 'Maria', rate: 1.16, trimEnd: 0.5 },
-  guest: { name: 'Daniel', rate: 1.12, trimEnd: 0.5 },
-  radio: { name: 'Maria', rate: 1.05, pitch: 1.1, trimEnd: 0.5 },
+  host: { name: 'Daniel', rate: 1.12, trimEnd: 0.5 },
+  radio: { name: 'Daniel', rate: 1.05, pitch: 1.1, trimEnd: 0.5 },
 }
 export const SAY = { Forja: 'Fórja' }
 export const BLOCKS: Block[] = [
   { id: 'scope', voice: 'host', theme: 'keys', seconds: 5 },
-  { id: 'carrier', voice: 'guest', theme: 'ctf', seconds: 5 },
+  { id: 'carrier', voice: 'host', theme: 'ctf', seconds: 5 },
   { id: 'arena', theme: 'heavy', seconds: 5 },
 ]
 export const LINES: Line[] = [

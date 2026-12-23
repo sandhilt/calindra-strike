@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { timeline, cutFrames, type Script } from '../video/engine/timeline.ts'
@@ -81,8 +81,9 @@ test('tracked video files and new sources fit the 200 kB limit', async () => {
 
 test('speech profiles keep spelling and timing separate from captions', () => {
   const t = timeline(example, lengths)
-  assert.partialDeepStrictEqual(t.lines[0], { voice: 'Maria', rate: 1.16, pitch: 1 })
+  assert.partialDeepStrictEqual(t.lines[0], { voice: 'Daniel', rate: 1.12, pitch: 1 })
   assert.equal(t.lines[1].voice, 'Daniel')
+  assert.equal(t.game[0].voice, 'Daniel')
   assert.match(t.game[0].spoken, /Fórja/)
   assert.match(t.game[0].text, /Forja/)
   assert.equal(t.game[0].pitch, 1.1)
@@ -103,4 +104,13 @@ test('narration can slip by 700 ms including the pause but must fit its block', 
   assert.equal(withSecond(2.42, 1).lines[1].time, 3.12)
   assert.throws(() => withSecond(2.419, 1), /Overlap/)
   assert.throws(() => withSecond(2.9, 2), /Outside/)
+})
+
+test('engine and CLI access game sources only through the adapter', () => {
+  const root = new URL('../video/', import.meta.url)
+  const files = readdirSync(new URL('engine/', root), { recursive: true, withFileTypes: true })
+  const paths = files.filter(file => file.isFile()).map(file => join(file.parentPath, file.name))
+  for (const file of [...paths, new URL('cli.ts', root)]) {
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /\b(client|server|shared)\//, String(file))
+  }
 })

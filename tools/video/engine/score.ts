@@ -1,5 +1,5 @@
 import { library } from './effects.ts'
-import { frame, hz, type Synth } from './synth.ts'
+import { frame, hz, RATE, type Synth } from './synth.ts'
 import type { Timeline } from './timeline.ts'
 
 export type Theme =
@@ -9,6 +9,10 @@ export type Theme =
   | 'snow'
   | 'tick'
   | 'heavy'
+  | 'heavyRush'
+  | 'heavyMetal'
+  | 'heavySurge'
+  | 'heavyLow'
   | 'chip'
   | 'pad'
   | 'build'
@@ -63,12 +67,9 @@ export function score({ blocks: script, cues }: Timeline, synth: Synth) {
     air(t, 0.21, a, 0.13, 650, 4700, 0.003, 14)
   }
   function part(s: number, end: number, seq: string, style: string) {
-    const origin = s
     for (let j = 0; s < end; s += 2, j++) {
       const [root, ...keys] = chords[seq[j % seq.length]]
-      const span = Math.min(2, end - s),
-        build = style === 'build'
-      const g = build ? 0.5 + (0.95 * (s - origin)) / (end - origin) : 1
+      const span = Math.min(2, end - s)
       if (style === 'pad') {
         for (const [i, n] of [root, ...keys].entries())
           for (const p of [-0.7, 0.7])
@@ -78,27 +79,15 @@ export function score({ blocks: script, cues }: Timeline, synth: Synth) {
       }
       const light = style === 'toy',
         chip = style === 'chip',
-        heavy = style === 'heavy'
-      const sparse = style === 'tick',
-        drive = style === 'drive' || build
+        sparse = style === 'tick'
+      const kicks = light || sparse ? [0, 10] : style === 'drive' ? [0, 4, 8, 12] : [0, 6, 8, 14]
       for (let i = 0; i < 8 * span; i++) {
         const t = s + i / 8,
           n = keys[[0, 2, 1, 3, 2, 1, 3, 0][((i >> 1) + (j % 2)) % 8]]
         const p = i % 4 ? 0.48 : -0.48
-        if (
-          (light
-            ? [0, 10]
-            : heavy
-              ? [0, 3, 6, 8, 12]
-              : sparse
-                ? [0, 10]
-                : drive
-                  ? [0, 4, 8, 12]
-                  : [0, 6, 8, 14]
-          ).includes(i)
-        ) {
-          kick(t, (light || sparse ? 0.23 : 0.48) * g)
-          tone(t, 0.36, hz(root + (i === 6 ? 12 : 0)), 0.24 * g, 0, 2, heavy ? 0.78 : 0.32)
+        if (kicks.includes(i)) {
+          kick(t, light || sparse ? 0.23 : 0.48)
+          tone(t, 0.36, hz(root + (i === 6 ? 12 : 0)), 0.24, 0, 2, 0.32)
         }
         if (chip) {
           if (i % 8 !== 7)
@@ -122,17 +111,14 @@ export function score({ blocks: script, cues }: Timeline, synth: Synth) {
               0.45,
               light ? 65 : 0,
             )
-        } else if ([0, 6, 11].includes(i) && (!heavy || i === 0)) {
-          keys.forEach((v, k) =>
-            tone(t + k * 0.009, heavy ? 1.8 : 0.55, hz(v), 0.075 * g, (k - 1.5) * 0.35, heavy ? 0.6 : 3, 0.27),
-          )
+        } else if ([0, 6, 11].includes(i)) {
+          keys.forEach((v, k) => tone(t + k * 0.009, 0.55, hz(v), 0.075, (k - 1.5) * 0.35, 3, 0.27))
         }
-        if (!light && !sparse && (heavy ? i === 8 : i % 8 === 4)) snap(t, 0.25 * g)
-        if (!sparse && i % 2 === 0) air(t, 0.105, 0.1 * g, p, 4600, 10500, 0.002, 16)
+        if (!light && !sparse && i % 8 === 4) snap(t, 0.25)
+        if (!sparse && i % 2 === 0) air(t, 0.105, 0.1, p, 4600, 10500, 0.002, 16)
         if (style === 'snow' && i % 2 === 0) bell(t, 2900 + rand() * 900, 0.029, p, 0.18)
-        if (build && i % (g < 0.8 ? 4 : g < 1.1 ? 2 : 1) === 0) snap(t, 0.15 * g)
       }
-      if (span === 2 && !chip && !sparse && !heavy && j % 4 < 2) hook(s, j % 4 ? answer : phrase, g)
+      if (span === 2 && !chip && !sparse && j % 4 < 2) hook(s, j % 4 ? answer : phrase)
     }
   }
   function rise(t: number, d: number, a: number) {
@@ -158,12 +144,9 @@ export function score({ blocks: script, cues }: Timeline, synth: Synth) {
   const modes: Record<string, [number, number, number[]]> = {
     ctf: [152, 41, [0, -2, -5, -7]],
     almoco: [108, 36, [0, 5, 2, -5]],
-    defuse: [120, 28, [0, 0, 1, -2]],
     bf: [196, 28, [0, 1]],
     fix: [96, 28, [0, 5, 7, 0]],
     telas: [112, 28, [0, 3, 5, 1]],
-    carrapeta: [96, 34, [0, 5, 7, 3]],
-    lms: [72, 33, [0, 0, -4, -2]],
     gincana: [128, 31, [0, 5, 7, 0]],
   }
   const reveals = new Set(['ctf', 'almoco', 'defuse', 'carrapeta', 'lms', 'gincana'])
@@ -199,29 +182,7 @@ export function score({ blocks: script, cues }: Timeline, synth: Synth) {
           tone(t, 0.085, 382, 0.16 * g, -0.38, 34, 0.5, 140)
         }
         if (on(0, 3, 6, 10, 12)) bell(t, on(3, 10) ? 810 : 540, 0.14 * g, 0.63, 0.18)
-        if (on(1, 4, 7, 9, 12, 15))
-          tone(t, 0.24, hz(r + 24 + [4, 7, 9, 12][(i + j) % 4]), 0.16 * g, -0.21, 13, 0.8, 35)
-      } else if (id === 'carrapeta') {
-        if (on(0, 3, 6, 8, 14)) {
-          kick(t, 0.56 * g)
-          bass(0, 0.46, variant ? 1 : 0.42)
-        }
-        if (on(4, 12)) snap(t, 0.42 * g)
-        if (on(0, 6, 12))
-          for (const n of [12, 19, 24]) reed(t, r + n, 0.47, 0.102 * g, (n - 18) / 10, variant ? 7 : 1.35)
-        if (!i)
-          for (const a of [-0.76, 0.76])
-            for (const n of [24, 28, 31])
-              tone(t, 16 * step, hz(r + n) * (1 + a * 0.005), 0.047 * g, a, 0.32, 0.35, 0, 0.34)
-      } else if (id === 'lms') {
-        if (on(0, 8)) kick(t, 0.61 * g)
-        if (i % 4 < 2) tone(t, 0.24, i % 4 ? 58 : 46, (i % 4 ? 0.28 : 0.43) * g, 0, 14, 0.2, 22)
-        if (!i) bass(0, 1.7, 0.12)
-        if (on(0, 6, 11)) {
-          const f = hz(r + (i === 6 ? 19 : i ? 15 : 12))
-          tone(t, 0.84, f, 0.21 * g, -0.3, 4, 1.08, 57)
-          tone(t + 0.29, 0.88, f * 0.996, 0.08 * g, 0.76, 3, 0.6, 12)
-        }
+        if (on(1, 4, 7, 9, 12, 15)) tone(t, 0.24, hz(r + 24 + [4, 7, 9, 12][(i + j) % 4]), 0.16 * g, -0.21, 13, 0.8, 35)
       } else if (id === 'gincana') {
         if (on(0, 2, 8, 10)) {
           kick(t, 0.53 * g)
@@ -260,21 +221,180 @@ export function score({ blocks: script, cues }: Timeline, synth: Synth) {
       }
     }
   }
+  // BPM, pedal, extra drum strokes, point where the pulse doubles.
+  type Pattern = [bpm: number, key: number] | [bpm: number, key: number, fills: number[], double: number]
+  const patterns: Partial<Record<Theme, Pattern>> = {
+    defuse: [96, 28, [], 0.62],
+    lms: [112, 33, [3, 11, 14], 0.26],
+    arsenal: [60, 30, [], 0.66],
+    heavy: [92, 31, [6, 14], 0.55],
+    heavyRush: [116, 34, [3, 10], 0.4],
+    heavyMetal: [100, 29, [6, 7, 14], 0.48],
+    heavySurge: [108, 28, [3, 6, 11, 15], 0.2],
+    heavyLow: [88, 33, [], 0.8],
+    jam: [120, 32, [3, 7, 10], 0.32],
+    carrapeta: [123, 34],
+    fx: [120, 30],
+    sky: [92, 31],
+    build: [120, 33],
+  }
+
+  function pulse(t: number, n: number, d: number, a: number) {
+    const f = hz(n)
+    voice(t, d, a, 0, 0.012, (u) => {
+      const q = tau * f * u + 0.12 * sin(32 * u)
+      const grit = Math.tanh(2.6 * (sin(5 * q) + 0.48 * sin(8 * q) + 0.28 * sin(11 * q)))
+      return (0.54 * sin(q) + 0.63 * grit) * exp(-1.7 * u)
+    })
+  }
+  function skin(t: number, a: number, p: number) {
+    tone(t, 0.31, 222, a * 0.67, p, 9, 0.35, 74, 0.002)
+    air(t, 0.082, a * 2, p, 1900, 4300, 0.001, 38)
+  }
+  function strike(t: number, a: number) {
+    kick(t, a * 0.54)
+    skin(t + 0.006, a, 0)
+  }
+  function brass(t: number, d: number, f: number, a: number, p: number) {
+    const h = Math.ceil(320 / f)
+    voice(t, d, a, p, 0.045, (u) => {
+      const q = tau * f * u + 0.35 * sin(18 * u)
+      const buzz = sin(h * q) + 0.58 * sin((h + 1) * q) + 0.34 * sin((2 * h + 1) * q)
+      return (0.55 * sin(q) + Math.tanh(1.6 * buzz)) * exp(-0.44 * u)
+    })
+  }
+  function pressure(id: Theme, pattern: Pattern, s: number, e: number, hunt = false) {
+    const [bpm, key, fills, double] = pattern
+    const step = 15 / bpm,
+      guns = id === 'arsenal',
+      timer = id === 'defuse'
+    for (let k = 0; s + k * step < e; k++) {
+      const t = s + k * step,
+        i = k % 16,
+        bar = k >> 4,
+        x = (t - s) / (e - s),
+        p = k % 4 < 2 ? -0.6 : 0.6
+      const tick = (level: number) => {
+        const a = level * 1.85
+        air(t, 0.064, a, p, 5200, 13500, 0.001, 30)
+        tone(t, 0.048, i % 4 ? 6890 : 4830, a * 0.29, -p, 52, 0)
+      }
+      if (hunt) {
+        if (e - t < 0.45) break
+        if (!i) {
+          for (const side of [-0.82, 0.82]) {
+            tone(t, Math.min(3.5, e - t - 0.4), hz(key + 19) * (0.998 + side * 0.006), 0.065, side, 0.28, 0.1, 0, 0.88)
+            tone(t, Math.min(2, e - t - 0.4), 4620 + side * 5, 0.008, side, 0.55, 0, -60, 0.65)
+          }
+          strike(t, 0.42)
+          pulse(t, key, 0.42, 0.32)
+          brass(t, 1.8, hz(key + 19), 0.14, 0.3)
+          tone(t + 0.39, 0.45, 85, 0.09, 0.7, 7, 0.1, 30)
+        }
+        if (x > 0.38 && i % (x > 0.83 ? 2 : 4) === 0) pulse(t, key, 0.17, 0.21 * x)
+        if (i === 10) tick(0.12)
+        continue
+      }
+      if (fills && double !== undefined) {
+        const g = (id === 'heavyLow' ? 0.68 : 1) * (timer ? 0.45 + 0.7 * x : 0.86 + 0.24 * x)
+        const stomp = i % 4 === 0 && (!timer || x > 0.29 || !i)
+        if (stomp) {
+          strike(t, 0.54 * g)
+          tone(t + 0.018, 0.5, guns ? 96 : 77, 0.19 * g, 0, 7, 0.32, 67)
+          if (guns) clack(t, 0.34, 0.36)
+        }
+        if (fills.includes(i) && x > 0.18) {
+          tone(t, 0.32, i % 2 ? 114 : 89, 0.19 * g, p, 10, 0.45, 52)
+          skin(t, 0.34 * g, p)
+        }
+        if (i % 2 === 0 || x > double) {
+          const a = i % 2 ? 0.14 : i % 4 ? 0.29 : 0.23
+          pulse(t + (stomp ? 0.048 : 0), key, step * (i % 2 || x > double ? 0.81 : 1.38), a * g)
+        }
+        if (i % (x > double ? 1 : 2) === 0) tick((i % 4 ? 0.16 : 0.3) * g)
+        if ((id === 'heavyMetal' && fills.includes(i)) || (id === 'heavyRush' && i === 15)) tick(0.48)
+        if ((i === 8 || (!i && id === 'heavySurge')) && (x > 0.2 || id === 'jam')) {
+          for (const side of [-0.7, 0.7])
+            brass(t, step * 8, hz(key + (side < 0 ? 12 : bar % 2 ? 15 : 19)) * (1 + side * 0.005), 0.135 * g, side)
+        }
+        continue
+      }
+      // Leave the last two subdivisions empty before alternate downbeats.
+      const lift = x > (id === 'build' ? 0.33 : 0.7),
+        stop = bar % 2 === 1 || id === 'fx'
+      if (stop && i >= 14) continue
+      const g = (id === 'sky' ? 0.72 : id === 'fx' ? 0.84 : 1) * (lift ? 1.12 : 0.92)
+      const root = key + (lift ? [3, 5, 7, 7][bar % 4] : 0)
+      if (!i) {
+        for (const side of [-0.74, 0.74]) {
+          const n = root + (side < 0 ? 12 : lift ? 19 : 7)
+          brass(t, step * 12, hz(n) * (1 + side * 0.006), 0.19 * g, side)
+          if (lift) tone(t, step * 12, hz(root + 16), 0.065 * g, side, 0.42, 0.16, 0, 0.43)
+          else air(t, step * 10, 0.064, side, 4900, 11500, step * 5)
+        }
+      }
+      if ([0, 6, 8].includes(i) || (!stop && i === 14)) {
+        strike(t, 0.61 * g)
+        pulse(t + 0.048, root, step * (i === 0 ? 3.35 : 1.48), 0.37 * g)
+      }
+      if (i === 4 || i === 12) {
+        tone(t, 0.34, 220, 0.34 * g, 0, 11, 0.28, 75)
+        for (const side of [-0.65, 0.65]) air(t + 0.009 * (1 + side), 0.23, 0.54 * g, side, 4100, 13200, 0.002, 15)
+      }
+      if ((lift && i % 2) || i === 10) tick(0.22 * g)
+      if (id === 'fx' && i === 11) tick(0.36)
+    }
+  }
+  function finishPressure(s: number, e: number, gain: number) {
+    // Second-order Butterworth high-pass, reset at each cut.
+    const k = Math.tan((PI * 66) / RATE),
+      a = 1 / (1 + Math.SQRT2 * k + k * k)
+    for (let c = 0; c < 2; c++) {
+      let z1 = 0,
+        z2 = 0
+      for (let j = 2 * frame(s) + c; j < 2 * frame(e); j += 2) {
+        const v = mix[j] * a,
+          y = v + z1
+        z1 = z2 - 2 * v + 2 * (1 - k * k) * a * y
+        z2 = v - (1 - Math.SQRT2 * k + k * k) * a * y
+        mix[j] = 2 * Math.tanh((gain * y) / 2)
+      }
+    }
+    fade(e)
+  }
   function section({ theme: id = 'keys', start: s, end: e, progression = 'dbga' }: Timeline['blocks'][number]) {
     if (id === 'silent') return
     if (!/^[dbgfcax]+$/.test(progression)) throw Error('Invalid chord sequence ' + progression)
     const cue = (kind: string) => cues.find((c) => c.kind === kind && c.time >= s && c.time < e)?.time ?? e
     until(e)
+    const pattern = patterns[id]
+    if (pattern) {
+      const start = id === 'jam' ? cue('bolt') : s
+      const end = id === 'defuse' ? cue('boom') : e
+      if (id === 'jam') {
+        part(s, start, 'xd', 'tick')
+        impact(start)
+      }
+      const drop = id === 'carrapeta' ? cue('fire') : start
+      if (drop > start) {
+        until(drop)
+        pressure(id, pattern, start, drop, true)
+      }
+      until(end)
+      pressure(id, pattern, drop, end)
+      const gain = id === 'sky' ? 1.95 : id === 'build' ? 1.1 : id === 'arsenal' ? 1.8 : 1.5
+      finishPressure(start, end, gain)
+      return
+    }
     if (reveals.has(id)) impact(s)
     if (modes[id]) {
-      const cut =
-        id === 'almoco' ? Math.max(s, e - 4) : id === 'carrapeta' ? cue('fire') : id === 'defuse' ? cue('boom') : e
+      const cut = id === 'almoco' ? Math.max(s, e - 4) : e
       until(cut)
       theme(id, s, cut, s)
       if (cut < e) {
         fade(cut)
         until(e)
-        if (id !== 'defuse') theme(id, cut, e, s, true)
+        theme(id, cut, e, s, true)
       }
     } else if (id === 'cover') {
       const { finalHit, whoosh } = library(synth)
@@ -284,29 +404,6 @@ export function score({ blocks: script, cues }: Timeline, synth: Synth) {
       whoosh(s + 1.9 * unit)
       clack(s + 3.2 * unit, 0.12, 0.65)
       rise(s + 3.3 * unit, 0.7 * unit, 0.54)
-    } else if (id === 'arsenal') {
-      const beat = 1
-      for (let j = 0; s + j * beat < e; j++) {
-        const t = s + j * beat
-        kick(t, 0.64)
-        tone(t, 0.72, hz([38, 34, 31, 33][(j >> 3) % 4]), 0.34, 0, 2, 0.76)
-        clack(t, 0.34, 0.32)
-        snap(t + beat / 2, 0.31)
-        for (let k = 0; k < 4; k++) air(t + (k * beat) / 4, 0.1, 0.11, -0.42, 3200, 9000, 0.002, 17)
-        if (j % 4 === 3) snap(t + beat * 0.875, 0.19)
-      }
-    } else if (id === 'fx') {
-      for (let t = s, j = 0; t < e; t += 4, j++) {
-        kick(t, 0.38)
-        tone(t, 3.9, hz([38, 34, 31, 33][j % 4]), 0.28, 0, 0.57, 0.27)
-        for (const p of [-0.84, 0.84]) tone(t + 1 + p * 0.28, 3, 146 + p * 0.5, 0.09, p, 0.61, 0.12, 0, 0.52)
-        air(t + 2, 0.88, 0.16, 0.48, 300, 1800, 0.015, 4)
-      }
-    } else if (id === 'jam') {
-      const t = cue('bolt')
-      part(s, t, 'xd', 'tick')
-      impact(t)
-      part(t, e, 'xa', 'heavy')
     } else if (id === 'end') {
       impact(s)
       hook(s, [69, 72, 74, 77, 76, 74])
@@ -314,12 +411,7 @@ export function score({ blocks: script, cues }: Timeline, synth: Synth) {
         tone(s + i * 0.027, e - s, hz(n), i ? 0.104 : 0.28, i ? (i - 3) * 0.19 : 0, 1, 0.22)
       bell(s + 1.75, hz(74), 0.112, 0.21, 3)
     } else {
-      part(s, e, progression, id === 'sky' ? 'pad' : id)
-      if (id === 'sky' || id === 'build') {
-        const d = Math.min(e - s, id === 'sky' ? 8 : 6)
-        rise(e - d, d, id === 'sky' ? 0.2 : 0.45)
-        if (id === 'build') hook(Math.max(s, e - 2), [64, 67, 69, 73, 76])
-      }
+      part(s, e, progression, id)
     }
     fade(e)
   }

@@ -30,6 +30,7 @@ const nextPlayer = "document.querySelector('.watch-btn[aria-label=\"próximo jog
 const panel = '.dbg-panel{zoom:1.3}.dbg-perf{display:none!important}'
 // rings the control in use, so a viewer can follow the panel
 const ring = (find: string) => "{const e=" + find + ";if(!e)throw new Error('no control');e.scrollIntoView({block:'center'});Object.assign(e.style,{outline:'4px solid #a5fa00',outlineOffset:'3px',borderRadius:'8px'});window.__ringed?.style.removeProperty('outline');window.__ringed=e;}"
+const announcer = "[...document.querySelectorAll('label')].find(l=>l.offsetParent&&l.textContent.includes('headshots'))"
 const tap = (label: string) => ring("[...document.querySelectorAll('.dbg-panel button')].filter(b=>b.offsetParent&&b.textContent.trim()===" + JSON.stringify(label) + ").at(-1)") + H.btn(label)
 const tick = (label: string) => ring("[...document.querySelectorAll('.dbg-panel label')].find(l=>l.offsetParent&&l.textContent.includes(" + JSON.stringify(label) + "))") + H.chk(label, true)
 const holdMouse = "Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>document.querySelector('.game canvas')});document.dispatchEvent(new Event('pointerlockchange'));"
@@ -50,6 +51,12 @@ export const SHOTS: Record<string, Shot> = {
       { at: 12.2, js: nextView + nextView + nextPlayer },
       { at: 14.4, js: nextPlayer },
     ] },
+  // the announcer option, ticked while the narrator names it
+  y07o: { ...takes.y22b, actions: [
+    { at: 0.1, js: takes.y22b.actions![0].js }, { at: 0.4, js: takes.y22b.actions![1].js },
+    { at: 1, js: ring(announcer) }, { at: 1.8, js: '{const i=' + announcer + ".querySelector('input');if(!i.checked)i.click();}" },
+  ] },
+  y07p: { compose: { layers: [{ shot: 'y07o', from: 0.6, crop: [390, 230, 1120, 630] }] } },
   // the debug mode tour, in the order of the card's list in agenda.mjs
   kd1: { lobby: true, css: panel, actions: keys.map((code, i) => ({ at: 1 + i * 7 / 30, js: H.key(code) })) },
   kd2: { viewer: 'weapon=heimdall', warmup: 0.2, css: panel, actions: [

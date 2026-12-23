@@ -17,7 +17,7 @@ Run carrapeta before h12-forja. The two peek views share a clock and a single ru
 | xlunch | xlunch.ts | m2 | No, four pilots hunt |
 | xnatal | record-natal.ts | y03a, y03b | Scripted lineup, spawn and standing order vary |
 | xmove | xmove.ts | e08a, e18b, e08c | Scripted route, timing varies |
-| xzpc | xzpc.ts | e06, y10b, y11, y12, y11d, y22b | Scripted buys, landing time varies |
+| xzpc | xzpc.ts | e06, y10b, y11, y12, y11d, y22b, y07o | Scripted buys, landing time varies |
 | xgold | act-h14.ts | y29 for y29x | Scripted buy, landing and purchase times vary |
 | xshield | xshield.ts | y04 | No, actors find a firing lane at runtime |
 | xjam | xjam.ts | y06 | No, waits for a random jam |

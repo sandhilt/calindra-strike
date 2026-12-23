@@ -1,0 +1,48 @@
+# Video preferences
+
+How the owner of these videos wants them made. Read this before writing a script. It holds taste, not mechanics, which are in [README.md](README.md). Add to it when a review brings a new preference, and replace a rule when a later review contradicts it.
+
+## Voice and script
+
+- One narrator, the Windows voice **Daniel**, for every line. Two alternating voices were tried and dropped. The game's own announcer and radio keep their effects.
+- Brazilian Portuguese, informal and short. Speak to the viewer (`você`) and allow a joke.
+- Say what the viewer is looking at, while it is on screen. If the line names a thing, the shot shows that thing. If something was replaced, show the old one first.
+- Do not present a new feature as if it had always existed.
+- Do not limit a fact to one map or mode when it holds for all of them.
+- Check how the voice reads foreign words and plurals, and fix them in `SAY`. A speech recogniser finds most problems, a person has the last word.
+
+## Pace
+
+- Between modes, pause only a little longer than between other topics. About three seconds without voice, the same for every mode, with the next theme already playing. Five to seven seconds was too long.
+- Longer musical pauses (about five seconds) belong at large changes of subject, such as from modes to weapons.
+- No accidental silence. More than three seconds without voice, featured music or a planned pause is a mistake.
+- A longer video is fine when it explains more. About 12 to 13 minutes is the upper end so far.
+- Simple modes go faster than modes with many rules.
+
+## Music and sound
+
+- Music must be felt, not only present. Lower it under the voice, but never bury it.
+- Each mode gets its own theme, which also works as the transition into it.
+- Tense modes, weapons and the finale want a dark, cinematic mood: pulsing bass, war drums, low brass, room before a hit. Comic modes keep their light themes.
+- Reference tracks are for mood only. Never copy a melody or a sample, never commit the files, and never change the game's own music for a video.
+- Check the level above 200 Hz as well as the total. Laptop and phone speakers barely play what is below it.
+- When the subject is a sound, such as a radio station, a kitchen or a toy train, let it play without score or voice over it.
+
+## Picture
+
+- One continuous take beats several cuts when the subject is a change of state: cameras, reloads, leaning out.
+- Nothing may cover the subject. Hide titles, lists and the HUD when they are in the way.
+- Name each option on screen when it is used, with its key, and ring the control being clicked.
+- Show all variations. Group similar ones in a grid and loop them two or three times so they can be read.
+- Explain a mode step by step with a real match: goal, route, rules, time limits, special events.
+- Use moments with action. A character that stands still, spins or trembles is a bad take.
+- Show an overview at least once when the subject is a place or a match.
+- Highlight small details, such as an indicator light, with a zoom or an arrow.
+
+## Delivery
+
+- Start with a cover made from the game's start screen.
+- 1080p, 30 fps, MP4. Give each delivery a new version number and never replace an earlier one.
+- Copy the final file to the owner's downloads folder.
+- Keep media, recordings and model caches out of git. Only text goes in.
+- Before delivery, watch the frames of every changed scene in the final file, not in the draft.

@@ -113,6 +113,13 @@ The next theme starts at the beginning of the breath and continues across the
 boundary. Gap checking skips the breath. A breath cannot end an episode.
 Set `MIX = { volume: 1.35, threshold: 0.045, ratio: 2.6 }` to override the
 music multiplier and sidechain settings individually. These are the defaults.
+Before adding stations and ambience, the engine levels each score block.
+The optional MIX tuning values are `bedDb` (−23.5 dB RMS), `breathDb` (−19 dB RMS)
+and `maxGainDb` (14 dB maximum boost). Silence, station intervals and labelled
+sounds are excluded from measurement. Blocks with less than 0.25 s of audible
+score keep unity gain. Gain changes ramp over 0.35 s before soft limiting.
+Assembly limits the final mix to 0.81 of full scale.
+
 A GAME line with `spill: true` can finish in the next block unless it overlaps a breath. Overlap and
 episode end checks still apply.
 
@@ -155,8 +162,7 @@ Follow the [recording table](../tools/video/episodes/novidades-upstream/recorder
 first. Use the commands above with `novidades-upstream` and Windows voices
 Daniel and Maria. Temporary servers use explicit scene settings and refuse occupied ports. Recording waits for the child to confirm its bind and stops if it exits. Successful takes replace the previous JSON by rename.
 The original 735.4-second body follows a four-second cover.
-The test fixture retains prior t1 and y22 durations and splits the original x13 recording provisionally at the second sentence. Production measures
-the new WAVs. The final silent card accounts for the episode's seven-second gap
+The timing fixture uses measured lengths for every line, including x13b. Production measures the new WAVs. The final silent card accounts for the episode's seven-second gap
 allowance. The fixed 2.5-second draft runs past the end of the sons block.
 
 The prototype supplied only rendered versions for some edits. The episode

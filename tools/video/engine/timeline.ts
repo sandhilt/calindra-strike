@@ -16,7 +16,7 @@ export type Sound = Placement & {
 }
 export interface Script {
   SOUNDS?: Sound[]
-  MIX?: { volume?: number; threshold?: number; ratio?: number }
+  MIX?: { volume?: number; threshold?: number; ratio?: number; bedDb?: number; breathDb?: number; maxGainDb?: number }
   VOICES?: Record<string, { name: string; rate?: number; pitch?: number; trimEnd?: number }>
   SAY?: Record<string, string>
   MAX_GAP?: number
@@ -83,8 +83,9 @@ export function timeline(script: Script, lengths: Record<string, number>, maxGap
   if (blocks.at(-1)?.breath || [...narration, ...dialogue].some(l => index.get(l.block)?.breath))
     throw Error('A breath needs silence and a following block')
   const sounds = (script.SOUNDS ?? []).map(s => ({ ...s, ...place(s, duration(s.seconds, s.kind)) }))
-  const { volume = 1.35, threshold = 0.045, ratio = 2.6 } = script.MIX ?? {}
-  if (!(Number.isFinite(volume) && volume >= 0 && threshold >= 0.000976563 && threshold <= 1 && ratio >= 1 && ratio <= 20))
+  const { volume = 1.35, threshold = 0.045, ratio = 2.6, bedDb = -23.5, breathDb = -19, maxGainDb = 14 } = script.MIX ?? {}
+  if (!(Number.isFinite(volume) && volume >= 0 && threshold >= 0.000976563 && threshold <= 1 && ratio >= 1 && ratio <= 20
+    && [bedDb, breathDb, maxGainDb].every(Number.isFinite) && maxGainDb >= 0))
     throw Error('Invalid music mix')
   const lines = narration.map(speech).sort((a, b) => a.time - b.time)
   const game = dialogue.map(speech)
@@ -120,7 +121,7 @@ export function timeline(script: Script, lengths: Record<string, number>, maxGap
     if (round(span.time - end) > maxGap) throw Error('Silence from ' + end + ' to ' + span.time)
     end = Math.max(end, span.end)
   }
-  return { total, blocks, lines, game, cues, music, sounds, mix: { volume, threshold, ratio }, cuts: cutFrames(script.CUTS, total) }
+  return { total, blocks, lines, game, cues, music, sounds, mix: { volume, threshold, ratio, bedDb, breathDb, maxGainDb }, cuts: cutFrames(script.CUTS, total) }
 }
 export type Timeline = ReturnType<typeof timeline>
 

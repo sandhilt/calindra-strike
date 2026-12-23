@@ -6,6 +6,7 @@ import { encode, probe, type Options } from './io.ts'
 import type { Timeline, Sound } from './timeline.ts'
 import { synth, RATE, frame } from './synth.ts'
 import { library } from './effects.ts'
+import { levelScore } from './level.ts'
 import { score } from './score.ts'
 
 // Load the game's actual table without pulling DOM-only Web Audio types into Node tools.
@@ -25,6 +26,7 @@ export async function music(o: Options, t: Timeline) {
   }
   score(t, audio)
   for (let i = 0; i < mix.length; i++) mix[i] *= 0.23
+  mix.set(levelScore(mix, t))
   if (t.music.length) {
     const songs = new Float32Array(Math.ceil(t.total * stationRate))
     stations(t, songs)

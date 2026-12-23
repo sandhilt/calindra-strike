@@ -1,4 +1,3 @@
-// t1 and y22 retain the prior takes pending new recordings.
 // Measured WinRT durations in seconds, excluding the trailing half second. Test fixture only.
 export const measured = {
   "n01": 7.709,
@@ -40,7 +39,7 @@ export const measured = {
   "n06": 7.56,
   "n07": 7.703,
   "f7": 3.882,
-  "t1": 9.049,
+  "t1": 9.159,
   "t2": 4.459,
   "i4": 6.284,
   "r1": 8.019,
@@ -57,7 +56,7 @@ export const measured = {
   "x09b": 7.224,
   "n08": 9.119,
   "w2": 5.487,
-  "w2b": 3.6,
+  "w2b": 3.599,
   "w3": 5.508,
   "x10": 14.968,
   "yp1": 4.961,
@@ -70,9 +69,8 @@ export const measured = {
   "y20": 4.669,
   "x11": 5.377,
   "x12": 3.8,
-  // Provisional split of voice3/x13.wav at the second sentence onset (3.23 s).
-  "x13": 3.23,
-  "x13b": 4.503,
+  "x13": 2.635,
+  "x13b": 4.598,
   "x14": 2.993,
   "x15": 2.098,
   "x15b": 5.754,
@@ -95,7 +93,7 @@ export const measured = {
   "y09": 5.787,
   "y09g": 4.43,
   "y21": 7.146,
-  "y22": 5.388,
+  "y22": 5.39,
   "x20": 6.481,
   "n11": 11.192,
   "x21": 7.78,

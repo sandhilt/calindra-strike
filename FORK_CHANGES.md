@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `de8c6d1`
+- Covered through: `c5aed64`
 
 ## Log
 
@@ -13,11 +13,11 @@ Changes made after the baseline, newest day first.
 
 - Isolate temporary video servers and publish completed takes by rename. Clean up Chromium profiles after capture.
 - Reject source options on composite shots and speech spilling into breaths. Keep client audio out of timing drafts and save per-line recognition scores in `heard.json`.
-- Update novidades-upstream narration and Carrapeta and arsenal cards, splitting the impact commentary into two lines.
+- Update novidades-upstream narration and Carrapeta and arsenal cards, splitting the impact commentary into two lines. Use measured durations for every line and start w2b at 18.6 s.
 
 - Bring the novidades-upstream episode up to date with its working copy: a pecas block with three close-ups of the weapons in motion, 4 s breaths with two new ones (sky, close), cut timings from the measured voices, and the Windows render cleanup now gives up after 15 s, so a finished shot is kept. Unused recorders and takes are removed.
 
-- Add the novidades-upstream episode, recording recipes and timing tests under `tools/video`. Release videos now default to 1080p and support layered shots, animated HTML cards, game ambience, musical breaths and adjustable ducking.
+- Add the novidades-upstream episode, recording recipes and timing tests under `tools/video`. Release videos now default to 1080p and support layered shots, animated HTML cards, game ambience, musical breaths and adjustable ducking. Episode `MIX` settings level the score per block and lift breaths. Assembly limits peaks to 0.81.
 
 - Extend `tools/video` with block voices and score themes, timed cards, synthesized effects, camera tracks, replay cuts and optional Windows GPU capture. See `docs/video.md` for the episode format.
 

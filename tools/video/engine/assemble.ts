@@ -40,7 +40,7 @@ export async function assemble(o: Options, t: Timeline) {
     filters.push('[music][key]sidechaincompress=threshold=' + threshold + ':ratio=' + ratio + ':attack=30:release=220[bed]')
   }
   const tracks = buses.length ? ['[bed]', '[voice]', '[3:a]'] : ['[music]', '[3:a]']
-  filters.push(mix(tracks) + ',alimiter=limit=0.95:latency=1[a]')
+  filters.push(mix(tracks) + ',alimiter=limit=0.81:level=0:latency=1[a]')
   writeFileSync(join(o.out, 'filters.txt'), filters.join(';\n'))
   await encode(o, [
     '-f',

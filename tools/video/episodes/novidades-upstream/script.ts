@@ -118,7 +118,7 @@ export const LINES: Line[] = [
   {"id":"x09b","block":"zpc","at":11.4,"text":"Dá até pra comprar arma dourada. Custa o dobro, e dá vinte e cinco por cento a mais de dano."},
   {"id":"n08","block":"arsenal","at":0.4,"text":"Aproveita que abriu a loja. São vinte e uma armas novas. E o jogo ganhou o primeiro escudo, o Svalinn Firewall."},
   {"id":"w2","block":"arsenal","at":11,"text":"De pistola a sniper. E quem pega a Carrapeta joga com elas douradas."},
-  {"id":"w2b","block":"arsenal","at":17.8,"text":"Do lado direito, a versão especial de cada uma."},
+  {"id":"w2b","block":"arsenal","at":18.6,"text":"Do lado direito, a versão especial de cada uma."},
   {"id":"w3","block":"arsenal","at":25.2,"text":"Até o martelo entra na festa. Na Carrapeta, ele vira de brinquedo."},
   {"id":"x10","block":"detail","at":0.3,"text":"A arma tem um indicador de munição. As luzes apagam conforme o pente esvazia. O tambor da Azeitadora gira a cada tiro e cospe o cartucho. Com silenciador, menos clarão e nenhuma fumaça."},
   {"id":"yp1","block":"pecas","at":0.3,"text":"Olha a metralhadora. A fita de balas anda enquanto ela atira."},

@@ -3,11 +3,15 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `a9a1053`
+- Covered through: `cb3f2f7`
 
 ## Log
 
 Changes made after the baseline, newest day first.
+
+### 2026-12-23
+
+- `node --run video` builds release videos from episode data in `tools/video/episodes`. The `exemplo` template covers narration, private match replay, viewer capture, captions, music, assembly and optional speech verification. See `docs/video.md`.
 
 ### 2026-12-21
 
@@ -18,6 +22,8 @@ Changes made after the baseline, newest day first.
 - `README.md` is a short overview again, close to the upstream one (about 6 KB, was 99 KB). The detail moved into `docs/features.md` (the feature list by area and the arsenal table), `docs/controls.md` (keys, movimento experimental, graphics, benchmark, spectating), `docs/hosting.md` (builds, every server setting, security), `docs/play-with-ai.md` (the MCP tools and the plugin) and `docs/development.md` (map speakers, sound packs, radio lines). `AGENTS.md`, the document, MCP and play skills now point to those files. The text is unchanged except one cross-reference. No code or protocol change.
 
 ### 2026-12-16
+
+- A remote jam plays the clearing sound only when the jam ends (`client/src/game/client.ts`).
 
 - The two copies of the play skill are one text again. `.claude/skills/play-calindra-strike/SKILL.md` (the project skill) and `skills/play-calindra-strike/SKILL.md` (the plugin skill) had drifted into different files: the plugin copy still described three vote options, a 20/35 s Black Friday fuse, a five-weapon buy menu, alternating CTF roles and a tool list missing `aim`, `fire`, `radio`, `sprint`, `slide`, `lean` and `prone`, while the project copy had no onboarding loop, no perception ranges and no damage table. The merged text keeps every section of both, corrected against `tools/mcp/tools.ts`, `shared/src/constants.ts`, `shared/src/defuse.ts`, `shared/src/weapons.ts` and the README. `tools/test/play-skill-copies.test.ts` now fails while the two files differ, and `AGENTS.md`, `update-calindra-strike-mcp` and `document-calindra-strike-feature` say to copy one over the other.
 - A Carrapeta Dourada drop and a loot bag never land in a glass lift shaft. A player killed in a shaft or riding the cab on the Shopping Valhalla maps left the objective or their bag inside the footprint, where the shared cab carried it up the shaft or stood over it out of reach. Both drops now pass through one rule, `liftSafeDropSpot` (`server/src/drop-spot.ts`, the file that was `carrapeta-drop.ts`): a spot inside a footprint, or within `LIFT_DROP_MARGIN_UNITS` (32) of one, moves to the closest nav node outside every footprint and its margin, on the floor the player was on, read from the shaft's own stops, so a death in the moving cab lands on the floor under it rather than the one it was climbing to. No drop rule may answer with a spot a shaft covers: `reachableDropSpot`, which handles a death anywhere else, shares the same search and used to move a drop that fell just beside a doorway into the shaft. The search prefers what a walker from the first base reaches and falls back to the rest of the grid. A drop clear of every shaft is untouched. Server only, no protocol change. Tests: `server/test/drop-in-lift.test.ts`, `server/test/drop-spot.test.ts`.
@@ -48,6 +54,9 @@ Changes made after the baseline, newest day first.
 - The Trovão waits for the support glove to reach the forend before the pump moves, then keeps it there throughout the stroke. The pump's visual timing changes inside the existing phase.
 
 ### 2026-12-15
+
+- In Eu Entrego, a bot carrying the opposing backpack waits at its base when it loses sight of its own backpack (`server/src/bot.ts`).
+- The tactical shield stays down during the skydive (`shared/src/sim.ts`).
 
 - The home screen can mute the menu music. A round speaker button in the hero links, beside **controles** (`menuMuteButton`, `client/src/ui/menu-mute.ts`), switches the new persisted setting `Settings.menuMusicMuted` (default false, parsed as `=== true`, so a save from before it keeps its music). Muting closes the running context at once and unmuting starts the loop from the click (after about a second of rendering when the lobby loaded muted, since a muted lobby never renders it); the button is a toggle with `aria-pressed` and a fixed accessible name; `menuMusicGain(volume, musicVolume, muted)` returns zero while muted, so a later lobby builds no `AudioContext` and does not even generate the song. It reaches the lobby's music only, not the map stations or the match sounds. Client only, no protocol change. Tests: `client/test/menu-mute.test.ts`, plus the gain and settings cases. Checked in headless Chromium: default plays, the button mutes and saves, a reload stays silent through a click, and the keyboard (Tab, Enter) unmutes and the context runs.
 - The right mouse button aims in the Konami debug mode. The scenario explorer only moved the gun to its aim pose while walking, with no zoom, no scope and nothing while flying. Now both explorer modes follow the match (`adsView`, `client/src/debug/scenario-ads.ts`): the ADS field of view, scope levels, the full-screen scope overlay (shared with the HUD through `client/src/ui/scope.ts`) and the slower mouse; flying, holding the button aims, opens a sniper's first level or raises the shield. In the weapon viewer the button holds the aim pose. Client only.

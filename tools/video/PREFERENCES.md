@@ -8,6 +8,7 @@ How the owner of these videos wants them made. Read this before writing a script
 - Brazilian Portuguese, informal and short. Speak to the viewer (`você`) and allow a joke.
 - Say what the viewer is looking at, while it is on screen. If the line names a thing, the shot shows that thing. If something was replaced, show the old one first.
 - Check every rule in the code before narrating it. "The holder plays with golden guns" sounded as if all of them were available, and only two are.
+- Keep one running theme and return to it. The novidades video is a lunch invitation, and "Antes de comer, uma entrega" ties a mode to it.
 - Do not present a new feature as if it had always existed. "The speakers now play music" implied the speakers were already there. Say that the maps gained speakers.
 - Say each mode by the full name the game shows, such as Gincana da Calindra.
 - Do not limit a fact to one map or mode when it holds for all of them.

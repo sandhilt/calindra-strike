@@ -86,7 +86,7 @@ export const LINES: Line[] = [
   {"id":"y02","block":"natal","at":8.2,"text":"A fonte congelou, com placa e tudo. Dá até pra andar no gelo."},
   {"id":"y03","block":"natal","at":13.3,"text":"Todo mundo no clima. Gorro de Noel e chifre de rena."},
   {"id":"y25","block":"natal","at":18.6,"text":"E tem enfeite do térreo ao Mirante."},
-  {"id":"i1","block":"ctf","at":0.2,"text":"São seis modos novos. O primeiro, Eu Entrego, é em equipe."},
+  {"id":"i1","block":"ctf","at":0.2,"text":"Antes de comer, uma entrega. Eu Entrego, o primeiro de seis modos."},
   {"id":"n04","block":"ctf","at":5.9,"text":"Cada time guarda uma mochila na base. Roube a do rival.","voice":"D"},
   {"id":"k2","block":"ctf","at":11,"text":"A loja de destino é sorteada, e muda a cada entrega.","voice":"D"},
   {"id":"k3","block":"ctf","at":15.4,"text":"Aqui saiu a Droga Raio, no terceiro piso. Desce, cruza o shopping e sobe do outro lado. E a mochila pesa, você anda mais devagar.","voice":"D"},

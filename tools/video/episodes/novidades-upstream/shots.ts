@@ -24,9 +24,14 @@ function split(...shots: string[]): Shot {
 const arrow = '<svg width="1920" height="1080"><path d="M1090 190 Q1290 420 1130 690 M1186 650 L1126 698 L1112 622" stroke="#a6ff00" fill="none" stroke-width="14" stroke-linecap="round"/></svg>'
 const keys = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','KeyB','KeyA']
 
-const tick = 'window.__pump();__clock.step(1);'
-const nextView = "document.querySelector('.watch-mode').click();" + tick
-const nextPlayer = "document.querySelector('.watch-btn[aria-label=\"próximo jogador\"]').click();" + tick
+const pump = 'window.__pump();__clock.step(1);'
+const nextView = "document.querySelector('.watch-mode').click();" + pump
+const nextPlayer = "document.querySelector('.watch-btn[aria-label=\"próximo jogador\"]').click();" + pump
+const panel = '.dbg-panel{zoom:1.3}.dbg-perf{display:none!important}'
+// rings the control in use, so a viewer can follow the panel
+const ring = (find: string) => "{const e=" + find + ";if(!e)throw new Error('no control');e.scrollIntoView({block:'center'});Object.assign(e.style,{outline:'4px solid #a5fa00',outlineOffset:'3px',borderRadius:'8px'});window.__ringed?.style.removeProperty('outline');window.__ringed=e;}"
+const tap = (label: string) => ring("[...document.querySelectorAll('.dbg-panel button')].filter(b=>b.offsetParent&&b.textContent.trim()===" + JSON.stringify(label) + ").at(-1)") + H.btn(label)
+const tick = (label: string) => ring("[...document.querySelectorAll('.dbg-panel label')].find(l=>l.offsetParent&&l.textContent.includes(" + JSON.stringify(label) + "))") + H.chk(label, true)
 const holdMouse = "Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>document.querySelector('.game canvas')});document.dispatchEvent(new Event('pointerlockchange'));"
 export const SHOTS: Record<string, Shot> = {
   ...takes,
@@ -45,10 +50,26 @@ export const SHOTS: Record<string, Shot> = {
       { at: 12.2, js: nextView + nextView + nextPlayer },
       { at: 14.4, js: nextPlayer },
     ] },
-  y23s: { lobby: true, actions: [
-    ...keys.map((code,i) => ({ at: 0.3 + i/10, js: H.key(code) })),
-    { at: 2, js: H.btn('modelo 3D') + H.chk('gira o modelo sozinho', true) },
+  // the debug mode tour, in the order of the card's list in agenda.mjs
+  kd1: { lobby: true, css: panel, actions: keys.map((code, i) => ({ at: 1 + i * 7 / 30, js: H.key(code) })) },
+  kd2: { viewer: 'weapon=heimdall', warmup: 0.2, css: panel, actions: [
+    { at: 0.7, js: tap('carrapeta') }, { at: 1.8, js: tap('atirar') }, { at: 2.7, js: tap('recarregar') },
   ] },
+  kd3: { viewer: H.insp('heimdall', 'perspective'), warmup: 0.2, css: panel,
+    setup: H.chk('gira o modelo sozinho', true) + H.chk('limites do modelo', false), actions: [
+      { at: 1.4, js: tick('contorna as faces') },
+      { at: 3, js: H.chk('grade de referência', false) + tick('só os triângulos') },
+    ] },
+  kd4a: { viewer: 'map=shopping&mode=ffa', warmup: 0.2, css: panel, actions: [{ at: 0.1, js: tap('voar') }],
+    cam: [[0,300,330,330,0,200,-420,66],[3,60,300,60,0,200,-616,66]] },
+  kd4b: { viewer: 'map=forja-vulcao&mode=tdm', warmup: 0.2, css: panel, actions: [{ at: 0.1, js: tap('voar') }],
+    cam: [[0,0,170,640,0,90,0,62],[2.8,90,290,480,0,110,0,64]] },
+  kd5a: { viewer: 'map=forja&mode=tdm', warmup: 0.2, css: panel, actions: [
+    { at: 0.5, js: tap('dourada') }, { at: 1.9, js: tap('Batata Quente') },
+  ] },
+  kd5b: { viewer: 'map=shopping&mode=defuse&laptop=planted&story=0', css: panel, actions: [
+    { at: 0.4, js: tap('desarmando') }, { at: 1.9, js: tap('bug corrigido') },
+  ], cam: [[0,1230,75,-700,1178,42,-784,50],[3.4,1200,66,-720,1178,45,-786,46]] },
   y24a: { warmup: 0.2, css: CSS, viewer: 'map=shopping&mode=ffa', cam: [[0,260,96,240,0,70,0,62],[5,195,90,230,0,70,0,58]] },
   y24: { warmup: 0.2, css: CSS, viewer: 'map=shopping-natal&mode=ffa', cam: [[0,260,96,240,0,70,0,62],[5,155,80,272,0,74,180,58]] },
   y35az: { compose: { layers: [{ shot: 'y35a', crop: [320,180,1280,720] }] } },

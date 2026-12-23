@@ -55,7 +55,8 @@ export const BLOCKS: Block[] = [
   {"id":"sky","seconds":22.6,"voice":"M","theme":"sky","progression":"gxbdgba"},
   {"id":"forja","seconds":11,"voice":"D","theme":"heavy","progression":"xgbx"},
   {"id":"vulcao","seconds":9,"voice":"D","theme":"heavy","progression":"xgbga"},
-  {"id":"mais","seconds":10.3,"voice":"M","theme":"drive","progression":"dbfc"},
+  {"id":"konami","seconds":29,"voice":"M","theme":"chip","progression":"fcga"},
+  {"id":"mais","seconds":6.8,"voice":"D","theme":"drive","progression":"dbfc"},
   {"id":"b_close","seconds":4,"voice":"D","breath":true},
   {"id":"close","seconds":8,"voice":"D","theme":"build","progression":"dbfgbaa"},
   {"id":"end","seconds":5,"voice":"D","theme":"end"},
@@ -167,7 +168,12 @@ export const LINES: Line[] = [
   {"id":"fj1","block":"forja","at":0.3,"text":"A Forja agora parece uma forja. Tem fornalha acesa e chaminé."},
   {"id":"fj2","block":"forja","at":5.8,"text":"Bigorna, carvão, lingote, e neon no chão."},
   {"id":"n12","block":"vulcao","at":0.3,"text":"E o rock pesado é daqui, da versão com vulcão. Cuidado: a lava ignora o seu colete."},
-  {"id":"y23","block":"mais","at":0.3,"text":"E ainda tem mais. Segredo no código Konami, arma nova na caixa de paraquedas, e robô que provoca no chat."},
+  {"id":"kk1","block":"konami","at":0.3,"text":"Na tela inicial, digita o código Konami, e abre o modo debug."},
+  {"id":"kk2","block":"konami","at":5.6,"text":"É um laboratório. Testa pintura, tiro e recarga."},
+  {"id":"kk3","block":"konami","at":11.2,"text":"Gira o modelo, e mostra até os triângulos."},
+  {"id":"kk4","block":"konami","at":16.6,"text":"Voa por qualquer mapa, sem ninguém atirando em você."},
+  {"id":"kk5","block":"konami","at":22.4,"text":"E liga o que é de cada modo. A aura, o laptop, até o bug corrigido."},
+  {"id":"y23","block":"mais","at":0.3,"text":"E ainda tem mais. Arma nova na caixa de paraquedas, e robô que provoca no chat."},
   {"id":"x22","block":"close","at":0.3,"text":"De dois pra oito modos. A próxima rodada é sua. Bora?"},
 ]
 

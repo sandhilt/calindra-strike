@@ -1,0 +1,5 @@
+param([int]$port)
+$c = New-Object Net.Sockets.TcpClient('127.0.0.1', $port); $c.NoDelay = $true; $n = $c.GetStream()
+$i = [Console]::OpenStandardInput(); $o = [Console]::OpenStandardOutput()
+$a = $i.CopyToAsync($n, 65536); $b = $n.CopyToAsync($o, 262144)
+[Threading.Tasks.Task]::WaitAny(@($a, $b)) | Out-Null; $o.Flush(); $c.Close()

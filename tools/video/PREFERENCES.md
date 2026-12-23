@@ -45,7 +45,7 @@ How the owner of these videos wants them made. Read this before writing a script
 
 ## Delivery
 
-- Start with a cover made from the game's start screen.
+- Start with a cover made from the game's start screen. When the start screen itself changed, open with the old one for about two seconds and wipe to the new one on a musical hit, with ANTES and DEPOIS labels.
 - 1080p, 30 fps, MP4. Give each delivery a new version number and never replace an earlier one.
 - Copy the final file to the owner's downloads folder.
 - Keep media, recordings and model caches out of git. Only text goes in.

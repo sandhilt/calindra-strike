@@ -3,6 +3,10 @@ import { join } from 'node:path'
 import { encode, probe, type Options } from './io.ts'
 import type { Timeline } from './timeline.ts'
 
+// Tuning values. The bed never swells past the narrator between sentences, and effects step back under speech.
+const BED_CEILING = 'acompressor=threshold=-24dB:ratio=4:attack=60:release=350:detection=rms'
+const EFFECTS_DUCK = 'sidechaincompress=threshold=0.03:ratio=4:attack=5:release=180'
+
 export async function assemble(o: Options, t: Timeline) {
   writeFileSync(join(o.out, 'clips.txt'), t.cuts.map((_, i) => 'file ' + i + '.mp4\n').join(''))
   const speech = [...t.lines, ...t.game]
@@ -36,10 +40,11 @@ export async function assemble(o: Options, t: Timeline) {
   const { volume, threshold, ratio } = t.mix
   filters.push('[2:a]volume=' + volume + '[music]')
   if (buses.length) {
-    filters.push(mix(buses) + ',apad=whole_dur=' + t.total + ',asplit[voice][key]')
-    filters.push('[music][key]sidechaincompress=threshold=' + threshold + ':ratio=' + ratio + ':attack=30:release=220[bed]')
+    filters.push(mix(buses) + ',apad=whole_dur=' + t.total + ',asplit=3[voice][key][fxkey]')
+    filters.push('[music][key]sidechaincompress=threshold=' + threshold + ':ratio=' + ratio + ':attack=30:release=220,' + BED_CEILING + '[bed]')
+    filters.push('[3:a][fxkey]' + EFFECTS_DUCK + '[fx]')
   }
-  const tracks = buses.length ? ['[bed]', '[voice]', '[3:a]'] : ['[music]', '[3:a]']
+  const tracks = buses.length ? ['[bed]', '[voice]', '[fx]'] : ['[music]', '[3:a]']
   filters.push(mix(tracks) + ',alimiter=limit=0.81:level=0:latency=1[a]')
   writeFileSync(join(o.out, 'filters.txt'), filters.join(';\n'))
   await encode(o, [

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
 import test from 'node:test'
 import { markup, placeCards } from '../video/engine/cards.ts'
 import { layerFrame } from '../video/engine/compose.ts'
@@ -17,8 +18,8 @@ import { measured } from '../video/episodes/novidades-upstream/timing.ts'
 
 test('novidades-upstream resolves every cut and nested source at the measured speech timings', () => {
   const t = timeline({ ...episode, CUES, CUTS }, measured)
-  assert.equal(t.total, 761.9 + 4)
-  assert.equal(t.cuts.reduce((n, c) => n + c.frames, 0), 22977)
+  assert.equal(t.total, 747.5 + 4)
+  assert.equal(t.cuts.reduce((n, c) => n + c.frames, 0), 22545)
   const ids = new Set(t.blocks.map(b => b.id))
   for (const item of [...CUES, ...episode.LINES, ...episode.GAME]) assert.ok(ids.has(item.block), item.block)
   for (const c of CUTS) validateShot(SHOTS, c.shot)
@@ -61,6 +62,21 @@ test('ambient filtering, labelled intervals, animated cards and mix options', ()
   assert.deepEqual(t.mix, { volume: 1.35, threshold: 0.045, ratio: 2.6, bedDb: -23.5, breathDb: -19, maxGainDb: 14 })
   const MIX = { volume: 0, threshold: 0.1, ratio: 4, bedDb: -24, breathDb: -18, maxGainDb: 12 }
   assert.deepEqual(timeline({ ...script, MIX }, {}).mix, MIX)
+})
+
+test('the topic column lights exactly one topic in every narrated scene of novidades-upstream', () => {
+  const { agenda, topicsAt } = createRequire(import.meta.url)('../video/episodes/novidades-upstream/agenda.mjs')
+  const { blocks } = timeline({ ...episode, CUES, CUTS }, measured)
+  agenda(blocks, [])
+  for (const { id, start } of blocks) {
+    if (['cover', 'open', 'end'].includes(id)) continue
+    const lit = topicsAt(start + 0.1).match(/class="new"/g)?.length
+    assert.equal(lit, id.includes('close') ? 8 : 1, id)
+  }
+  const konami = blocks.find(b => b.id === 'konami')
+  assert.ok(konami)
+  assert.equal(topicsAt(konami.start + 6), '')
+  assert.equal(topicsAt(blocks[4].start, 'roll'), '')
 })
 
 test('source frame selection supports offsets, retiming, looping and last-frame holds', () => {

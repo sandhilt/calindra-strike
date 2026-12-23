@@ -7,7 +7,8 @@ How the owner of these videos wants them made. Read this before writing a script
 - One narrator, the Windows voice **Daniel**, for every line. Two alternating voices were tried and dropped. The game's own announcer and radio keep their effects.
 - Brazilian Portuguese, informal and short. Speak to the viewer (`você`) and allow a joke.
 - Say what the viewer is looking at, while it is on screen. If the line names a thing, the shot shows that thing. If something was replaced, show the old one first.
-- Do not present a new feature as if it had always existed.
+- Check every rule in the code before narrating it. "The holder plays with golden guns" sounded as if all of them were available, and only two are.
+- Do not present a new feature as if it had always existed. "The speakers now play music" implied the speakers were already there. Say that the maps gained speakers.
 - Do not limit a fact to one map or mode when it holds for all of them.
 - Check how the voice reads foreign words and plurals, and fix them in `SAY`. A speech recogniser finds most problems, a person has the last word.
 
@@ -22,6 +23,7 @@ How the owner of these videos wants them made. Read this before writing a script
 ## Music and sound
 
 - Music must be felt, not only present. Lower it under the voice, but never bury it.
+- Music never gets louder than the narrator, not even with nobody talking. With the voice near −16 LUFS, keep it at or below about −26.5 under speech, −23 between sentences and −19.5 in the pauses between modes. A featured radio station may reach −17.5 while it plays alone. Effects over speech stay below −24.
 - Each mode gets its own theme, which also works as the transition into it.
 - Tense modes, weapons and the finale want a dark, cinematic mood: pulsing bass, war drums, low brass, room before a hit. Comic modes keep their light themes.
 - Reference tracks are for mood only. Never copy a melody or a sample, never commit the files, and never change the game's own music for a video.
@@ -34,7 +36,8 @@ How the owner of these videos wants them made. Read this before writing a script
 - Nothing may cover the subject. Hide titles, lists and the HUD when they are in the way.
 - Name each option on screen when it is used, with its key, and ring the control being clicked.
 - Show all variations. Group similar ones in a grid and loop them two or three times so they can be read.
-- Explain a mode step by step with a real match: goal, route, rules, time limits, special events.
+- Explain a mode step by step with a real match: goal, route, rules, time limits, special events. Keep each step to one or two short sentences. 67 seconds for Eu Entrego felt slow.
+- Keep a topic column on the right with every topic of the current chapter and light the current one. Hide it where a card already uses that side.
 - Use moments with action. A character that stands still, spins or trembles is a bad take.
 - Show an overview at least once when the subject is a place or a match.
 - Highlight small details, such as an indicator light, with a zoom or an arrow.

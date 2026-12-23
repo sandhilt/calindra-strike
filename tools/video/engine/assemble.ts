@@ -18,7 +18,7 @@ export async function assemble(o: Options, t: Timeline) {
           ? 'volume=1.3,'
           : ''
     filters.push(
-      `[${i + 4}:a]${trim}aresample=48000,aformat=channel_layouts=mono,loudnorm=I=-16:TP=-2,aresample=48000,aformat=channel_layouts=stereo,${effect}adelay=${Math.round(line.time * 1000)}:all=1[s${i}]`,
+      `[${i + 4}:a]${trim}aresample=48000,aformat=channel_layouts=mono,loudnorm=I=-16:TP=-2,aresample=48000,aformat=channel_layouts=stereo,${effect}adelay=${Math.round(line.time * 1000)}:all=1,aresample=async=1:first_pts=0[s${i}]`,
     )
     const bus = i < t.lines.length ? narration : dialogue
     bus.push('[s' + i + ']')

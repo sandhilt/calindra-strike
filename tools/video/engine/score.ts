@@ -285,11 +285,11 @@ export function score({ blocks: script, cues }: Timeline, synth: Synth) {
       clack(s + 3.2 * unit, 0.12, 0.65)
       rise(s + 3.3 * unit, 0.7 * unit, 0.54)
     } else if (id === 'arsenal') {
-      const beat = (e - s) / 32
-      for (let j = 0; j < 32 && s + j * beat < e; j++) {
+      const beat = 1
+      for (let j = 0; s + j * beat < e; j++) {
         const t = s + j * beat
         kick(t, 0.64)
-        tone(t, 0.72, hz([38, 34, 31, 33][j >> 3]), 0.34, 0, 2, 0.76)
+        tone(t, 0.72, hz([38, 34, 31, 33][(j >> 3) % 4]), 0.34, 0, 2, 0.76)
         clack(t, 0.34, 0.32)
         snap(t + beat / 2, 0.31)
         for (let k = 0; k < 4; k++) air(t + (k * beat) / 4, 0.1, 0.11, -0.42, 3200, 9000, 0.002, 17)

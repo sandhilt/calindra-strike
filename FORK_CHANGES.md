@@ -3,13 +3,17 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `1122e84`
+- Covered through: `57de8f0`
 
 ## Log
 
 Changes made after the baseline, newest day first.
 
 ### 2026-12-23
+
+- The video `--listen` check can use uv-managed Python in `listen.ts`.
+- The arsenal theme in `score.ts` plays one beat per second through the full block.
+- Speech tracks in `assemble.ts` preserve leading silence when FFmpeg mixes delayed inputs.
 
 - Match the delivered novidades-upstream cut, including the four-second hammer hold, flagless xctf views and graded Forja shot.
 - Enable Chrome page scripts before capture, run Windows video scripts with process-local execution policy and adjust the example voices and timings.

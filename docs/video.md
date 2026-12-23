@@ -8,7 +8,7 @@ Use Node 24 or newer and the game's installed workspaces. A timing draft only ne
 
 Video tooling has a narrow exception to the client dependency rule. The music step loads the client station generator and ambient presets to keep songs and sounds in sync. Film uses the client quality type and serves the client through Vite. Timing drafts load no client runtime modules.
 
-For Windows speech use Windows PowerShell with WinRT speech voices installed, directly or from WSL with `wslpath`. The example uses Maria and Daniel. Alternatively record one WAV per line. Optional Portuguese recognition requires uv (`--uv`), system Python and room for faster-whisper and its large-v3-turbo model. The first check downloads them.
+For Windows speech use Windows PowerShell with WinRT speech voices installed, directly or from WSL with `wslpath`. The example uses Maria and Daniel. Alternatively record one WAV per line. Optional Portuguese recognition requires uv (`--uv`) and room for faster-whisper and its large-v3-turbo model. The first check downloads them. If no suitable Python is installed, uv can download a managed interpreter.
 
 ## Make an episode
 

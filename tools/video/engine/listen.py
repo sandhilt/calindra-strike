@@ -3,13 +3,18 @@ import difflib
 import json
 import os
 import re
+import wave
 from pathlib import Path
 
 os.environ["HF_HOME"] = str(Path("models").resolve())
+import numpy as np
 from faster_whisper import WhisperModel
 
 model = WhisperModel("large-v3-turbo", device="cpu", compute_type="int8", download_root="models")
-segments, _ = model.transcribe("listen.wav", language="pt", word_timestamps=True,
+# Samples instead of a file name: faster-whisper's own decoder breaks with recent PyAV releases.
+with wave.open("listen.wav") as wav:
+    samples = np.frombuffer(wav.readframes(wav.getnframes()), np.int16).astype(np.float32) / 32768
+segments, _ = model.transcribe(samples, language="pt", word_timestamps=True,
                                condition_on_previous_text=False)
 words = [(w.start, w.end, w.word) for s in segments for w in s.words or []]
 

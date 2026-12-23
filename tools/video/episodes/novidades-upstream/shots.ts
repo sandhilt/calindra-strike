@@ -36,6 +36,8 @@ const tick = (label: string) => ring("[...document.querySelectorAll('.dbg-panel 
 const holdMouse = "Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>document.querySelector('.game canvas')});document.dispatchEvent(new Event('pointerlockchange'));"
 export const SHOTS: Record<string, Shot> = {
   ...takes,
+  // the spectator take a third faster, so no camera change is cut
+  vs2q: { compose: { layers: [{ shot: 'vs2', speed: 18 / 13.8 }] } },
   e00: { lobby: true, setup: cover },
   blank: { compose: { layers: [] } },
   telas: { lobby: true, setup: screens, each: '__tel(shotTime)' },

@@ -9,10 +9,10 @@ Run carrapeta before h12-forja. The two peek views share a clock and a single ru
 | Recording | Script | Shots (including composition inputs) | Same scene on rerun? |
 | --- | --- | --- | --- |
 | carrapeta | carrapeta.ts | m4, s13c | No, bot match |
-| h12-forja | h12-forja.ts | y26a, y26b, y26c, y20, y05, y09g, y23c, y23d, y27b | Same as the local carrapeta take with weather seed 9. New bot matches differ |
+| h12-forja | h12-forja.ts | y26a, y26b, y26c, y20, y05, vs2, y23c, y23d, y27b | Same as the local carrapeta take with weather seed 9. New bot matches differ |
 | lms | lms.ts | e13a, m5, y07, y27a | No, bot match |
 | gincana | gincana.ts | m6, e13b, s13b | No, bot match |
-| xctf | xctf.ts | e03e2, y01b, e16k, y09t, y27c | No, bot match |
+| xctf | xctf.ts | e03e2, y01b, e16k, y27c | No, bot match |
 | xagents | xagents.ts | e10a, e10b, e10d | No, scripted chat with bots |
 | xlunch | xlunch.ts | m2 | No, four pilots hunt |
 | xnatal | record-natal.ts | y03a, y03b | Scripted lineup, spawn and standing order vary |

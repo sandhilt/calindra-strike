@@ -163,7 +163,7 @@ before `warmup` seconds of settling. `each` runs after every step with
 Follow the [recording table](../tools/video/episodes/novidades-upstream/recorders/README.md)
 first. Use the commands above with `novidades-upstream` and Windows voices
 Daniel and Maria. Temporary servers use explicit scene settings and refuse occupied ports. Recording waits for the child to confirm its bind and stops if it exits. Successful takes replace the previous JSON by rename.
-The original 735.4-second body follows a four-second cover.
+The original 747.6-second body follows a four-second cover.
 The timing fixture uses measured lengths for every line, including x13b. Production measures the new WAVs. The final silent card accounts for the episode's seven-second gap
 allowance. The fixed 2.5-second draft runs past the end of the sons block.
 

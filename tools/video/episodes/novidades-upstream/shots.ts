@@ -1,7 +1,7 @@
 import { H, CSS } from '../../engine/actions.ts'
 import type { Shot } from '../../engine/film.ts'
 import type { Layer } from '../../engine/compose.ts'
-import { cover, grids, lens, screens } from './layouts.ts'
+import { cover, grids, lens, screens, watchButton } from './layouts.ts'
 import { takes } from './takes.ts'
 
 function grid(index: number): Shot {
@@ -23,11 +23,28 @@ function split(...shots: string[]): Shot {
 
 const arrow = '<svg width="1920" height="1080"><path d="M1090 190 Q1290 420 1130 690 M1186 650 L1126 698 L1112 622" stroke="#a6ff00" fill="none" stroke-width="14" stroke-linecap="round"/></svg>'
 const keys = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','KeyB','KeyA']
+
+const tick = 'window.__pump();__clock.step(1);'
+const nextView = "document.querySelector('.watch-mode').click();" + tick
+const nextPlayer = "document.querySelector('.watch-btn[aria-label=\"próximo jogador\"]').click();" + tick
+const holdMouse = "Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>document.querySelector('.game canvas')});document.dispatchEvent(new Event('pointerlockchange'));"
 export const SHOTS: Record<string, Shot> = {
   ...takes,
   e00: { lobby: true, setup: cover },
   blank: { compose: { layers: [] } },
   telas: { lobby: true, setup: screens, each: '__tel(shotTime)' },
+  vs1: { lobby: true, setup: watchButton, each: '__watchButton(shotTime)' },
+  // one take through the spectator cameras, in the order of the card's list in agenda.mjs
+  vs2: { replay: 'h12-forja', from: 63, warmup: 0.2, setup: H.follow('BOT Frigg', '1ª'),
+    css: CSS.replace('.watch-bar,', '') + '.watch-bar{top:44px!important;bottom:auto!important;left:50%!important;transform:translateX(-50%) scale(1.5)!important;transform-origin:top center}',
+    actions: [
+      { at: 3.9, js: nextView },
+      { at: 6.3, js: nextView + holdMouse },
+      ...Array.from({ length: 66 }, (_, i) => ({ at: 6.5 + i / 30, js: H.turn(-0.968) })),
+      { at: 8.9, js: nextView + nextView },
+      { at: 12.2, js: nextView + nextView + nextPlayer },
+      { at: 14.4, js: nextPlayer },
+    ] },
   y23s: { lobby: true, actions: [
     ...keys.map((code,i) => ({ at: 0.3 + i/10, js: H.key(code) })),
     { at: 2, js: H.btn('modelo 3D') + H.chk('gira o modelo sozinho', true) },

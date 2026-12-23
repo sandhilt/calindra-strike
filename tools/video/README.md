@@ -130,7 +130,9 @@ The optional MIX tuning values are `bedDb` (−23.5 dB RMS), `breathDb` (−19 d
 and `maxGainDb` (14 dB maximum boost). Silence, station intervals and labelled
 sounds are excluded from measurement. Blocks with less than 0.25 s of audible
 score keep unity gain. Gain changes ramp over 0.35 s before soft limiting.
-Assembly limits the final mix to 0.81 of full scale.
+Assembly compresses the ducked bed (`BED_CEILING`) so it does not swell past the
+narrator between sentences, ducks effects under speech (`EFFECTS_DUCK`), and limits
+the final mix to 0.81 of full scale. Both are tuning values in `engine/assemble.ts`.
 
 A GAME line with `spill: true` can finish in the next block unless it overlaps a breath. Overlap and
 episode end checks still apply.

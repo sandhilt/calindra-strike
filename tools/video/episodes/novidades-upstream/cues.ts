@@ -2,10 +2,10 @@ import type { Cue } from '../../engine/timeline.ts'
 
 export const CUES: Cue[] = [
   {"block":"open","kind":"bell","at":0.5},
-  {"block":"life","kind":"trainToot","at":11},
-  {"block":"life","kind":"cameraBeep","at":13.8},
-  {"block":"life","kind":"supplyChime","at":17.5},
-  {"block":"life","kind":"supplyChime","at":21.6},
+  {"block":"life","kind":"trainToot","at":17.7},
+  {"block":"life","kind":"cameraBeep","at":20.5},
+  {"block":"life","kind":"supplyChime","at":24.2},
+  {"block":"life","kind":"supplyChime","at":28.3},
   {"block":"miudos","kind":"burst","at":1.8},
   {"block":"miudos","kind":"spray","at":2},
   {"block":"natal","kind":"bell","at":9.6},

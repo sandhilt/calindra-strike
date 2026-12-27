@@ -2,7 +2,7 @@ import { shotTiming } from '../video/engine/film.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
-import { cameraAt, type Key } from '../video/engine/camera.ts'
+import { cameraAt, flowAt, type Key } from '../video/engine/camera.ts'
 import { cutFrames, timeline } from '../video/engine/timeline.ts'
 import { markup, placeCards } from '../video/engine/cards.ts'
 import { captions } from '../video/engine/overlay.ts'
@@ -15,6 +15,15 @@ import { CUES } from '../video/episodes/exemplo/cues.ts'
 import { CUTS } from '../video/episodes/exemplo/cuts.ts'
 
 const t = timeline({ ...script, CUES, CUTS }, { intro: 2.5, bag: 2.5, call: 2.5 })
+
+test('a flowing camera passes every key without stopping at the middle one', () => {
+  const keys: Key[] = [[0, 0, 0, 0, 0, 0, 0], [1, 10, 0, 0, 0, 0, 0], [2, 20, 0, 0, 0, 0, 0]]
+  const speed = (at: typeof cameraAt) => (at(keys, 1.05)[0]! - at(keys, 0.95)[0]!) / 0.1
+  assert.ok(Math.abs(flowAt(keys, 1)[0]! - 10) < 1e-9)
+  assert.ok(speed(flowAt) > 9)
+  assert.ok(speed(cameraAt) < 3)
+  assert.deepEqual(flowAt(keys, 5), [20, 0, 0, 0, 0, 0])
+})
 
 test('camera eases position, target and field of view and holds the last key', () => {
   const keys: Key[] = [

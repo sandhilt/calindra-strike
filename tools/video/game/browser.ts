@@ -41,6 +41,20 @@ export function gameSetup(quality?: Quality) {
   `
 }
 
+// Rain, dust and snow gather around the camera the game passes in, so a filming camera elsewhere would see them as a distant cube.
+export const weatherHook = `(async () => {
+  const names = performance.getEntriesByType('resource').map(r => r.name)
+  for (const [file, view] of [['/render/weather-view.ts','WeatherView'],['/render/snow.ts','SnowView']]) {
+    const url = names.find(n => n.includes(file))
+    if (!url) continue
+    const proto = (await import(url))[view].prototype, update = proto.update
+    proto.update = function(dt, camera, ...rest) {
+      const c = window.__cam
+      return update.call(this, dt, c ? {x:c[0],y:c[1],z:c[2]} : camera, ...rest)
+    }
+  }
+})()`
+
 export async function navigate(tab: Tab, port: number, shot: Exclude<Shot, { compose: unknown }>) {
   const url = 'http://127.0.0.1:' + port + '/'
   await tab.send('Page.navigate', { url: url + ('viewer' in shot ? '?viewer&' + shot.viewer : '') })

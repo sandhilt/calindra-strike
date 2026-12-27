@@ -36,7 +36,9 @@ const steps = ['speak', 'build', 'film', 'overlay', 'music', 'assemble', 'check'
 if (positionals.length !== 2 || !['record', 'new', 'all', ...steps].includes(step)) {
   throw Error('Usage: node --run video -- <record|new|' + steps.join('|') + '|all> <episode>')
 }
-if (values.fake !== undefined && step !== 'build') throw Error('--fake requires build')
+if (values.fake !== undefined && step !== 'build' && !(step === 'film' && values.stills)) {
+  throw Error('--fake requires build or film --stills')
+}
 if (values.stills && step !== 'film') throw Error('--stills requires film')
 if (!['windows', 'wav'].includes(values.voice)) throw Error('Use --voice wav or --voice windows')
 const episodes = join(import.meta.dirname, 'episodes')

@@ -9,6 +9,12 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-27
+
+- The novidades-upstream release video follows the v7 cut in `tools/video/episodes/novidades-upstream/`: new breath blocks and lines for the modes, the tier comparisons (`v7q1` to `v7q4`), the drop and rule cards and the Batata Quente aura. Its new clips live in `takes-v7.ts`. The before and after of the six guns and its narration stay out, because this module cannot rebuild them; the 3D spin of the Carrapeta and Azeitadora cards stays out too.
+- `tools/video/AGENTS.md` guides any agent through making and reviewing a video. The film camera gains `flow` (smooth path through all keys), weather follows the film camera, and `film --stills` accepts `--fake`.
+- `recorders/act-pick7.ts` records the `xpick7` pick-up take, and `tools/video/PREFERENCES.md` gains the pacing and picture rules of the v7 review (3.8 seconds between modes, no repeated scenes in the pauses, one smooth camera move).
+
 ### 2026-12-23
 
 - The video engine compresses the score and ducks effects under speech in `tools/video/engine/assemble.ts`. The novidades-upstream episode gains a topic column on the right, a shorter Eu Entrego section corrected lines about the golden guns and the new features, and aiming with the right button.

@@ -7,26 +7,27 @@ Reserve loopback ports 7461–7469 for these temporary servers. Each take replac
 Run carrapeta before h12-forja. The two peek views share a clock and a single run.
 
 | Recording | Script | Shots (including composition inputs) | Same scene on rerun? |
-| --- | --- | --- | --- |
+| --- | --- | none in the cut now | --- |
 | carrapeta | carrapeta.ts | m4, s13c | No, bot match |
-| h12-forja | h12-forja.ts | y26a, y26b, y26c, y20, y05, vs2, y23c, y23d, y27b | Same as the local carrapeta take with weather seed 9. New bot matches differ |
-| lms | lms.ts | e13a, m5, y07, y27a | No, bot match |
-| gincana | gincana.ts | m6, e13b, s13b | No, bot match |
-| xctf | xctf.ts | e03e2, y01b, e16k, y27c | No, bot match |
+| h12-forja | h12-forja.ts | v7car, v7end, v7fall, v7g5, v7hunt, v7trio, vs2q, y05, y20, y20m, y23c, y23d, y26a, y26b, y26c, y27 | Same as the local carrapeta take with weather seed 9. New bot matches differ |
+| lms | lms.ts | e17n, m5, v7c2, v7c7, v7lms, y07, y27 | No, bot match |
+| gincana | gincana.ts | r7e13b, r7m6, r7s13b, v7c8, v7g8, v7gin, v7q3 | No, bot match |
+| xctf | xctf.ts | e03e2, e16k, v7ars, v7c1, v7c3, v7ctf, v7g1, v7g6, y01b, y27 | No, bot match |
 | xagents | xagents.ts | e10a, e10b, e10d | No, scripted chat with bots |
-| xlunch | xlunch.ts | m2 | No, four pilots hunt |
-| xnatal | record-natal.ts | y03a, y03b | Scripted lineup, spawn and standing order vary |
-| xmove | xmove.ts | e08a, e18b, e08c | Scripted route, timing varies |
-| xzpc | xzpc.ts | e06, y10b, y11, y12, y11d, y22b, y07o | Scripted buys, landing time varies |
-| xgold | act-h14.ts | y29 for y29x | Scripted buy, landing and purchase times vary |
-| xshield | xshield.ts | y04 | No, actors find a firing lane at runtime |
+| xlunch | xlunch.ts | almB, m2, v7alm, v7c4 | No, four pilots hunt |
+| xnatal | record-natal.ts | v7g3, v7q1, y03a, y03b | Scripted lineup, spawn and standing order vary |
+| xmove | xmove.ts | e08a, e08c, e18b | Scripted route, timing varies |
+| xzpc | xzpc.ts | e06, v7zpc, y07p, y10b, y11, y11d, y12, y22b | Scripted buys, landing time varies |
+| xgold | act-h14.ts | y29x | Scripted buy, landing and purchase times vary |
+| xshield | xshield.ts | y04s | No, actors find a firing lane at runtime |
 | xjam | xjam.ts | y06 | No, waits for a random jam |
-| xstreak | act-streak.ts | y08 | No, pilot combat and kill times vary |
-| xpick | act-pick.ts | e16q | No, pilot combat and loot position vary |
-| xespiarF | act-h15.ts | y33a | Scripted peek, approach time varies |
-| xespiarN | act-h15.ts | y33b | Same peek as xespiarF, first person |
+| xstreak | act-streak.ts | v7g2 | No, pilot combat and kill times vary |
+| xpick | act-pick.ts | none in the cut (superseded by xpick7) | No, pilot combat and loot position vary |
+| xpick7 | act-pick7.ts | v7pick | No, pilot combat and loot position vary |
+| xespiarF | act-h15.ts | v7lean | Scripted peek, approach time varies |
+| xespiarN | act-h15.ts | none in the cut (the peek now uses xespiarF) | Same peek as xespiarF, first person |
 
-The e03e2 and y01b shots use the xctfm variant of xctf. The flaglessTdm replay transform sets match.mode to tdm and clears fl in every snapshot in memory. No second recording is needed.
+The e03e2, v7c1 and y01b shots use the xctfm variant of xctf. The flaglessTdm replay transform sets match.mode to tdm and clears fl in every snapshot in memory. No second recording is needed.
 
 The scene scripts share the launchers in act.ts, act-h2.ts and record.ts.
 The original spectator recorder took an already running room. The three bot
@@ -47,4 +48,4 @@ The delivered cut opens with the original game's start screen before `e00`. The 
 
 ## Parts that only exist in the delivered cut
 
-The delivered cut has two parts that this module cannot rebuild from the repository. The before and after of six original guns needs the old models from `upstream/main`, which this branch does not contain. The turning 3D models of the Carrapeta and the Azeitadora on the Carrapeta cards exist only as rendered sheets, and those sheets are not committed.
+The delivered cut has two parts that this module cannot rebuild from the repository. The before and after of six original guns needs the old models from `upstream/main`, which this branch does not contain, so that part of the move scene and its narration line are left out. The turning 3D models of the Carrapeta and the Azeitadora on the Carrapeta cards exist only as rendered sheets, and those sheets are not committed.

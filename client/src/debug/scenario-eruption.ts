@@ -38,15 +38,24 @@ export interface ExplorerEruption {
 }
 
 /** The eruption a choice shows at the explorer's clock `sceneMs`, or null for `none`. */
-export function explorerEruption(choice: EruptionChoice, sceneMs: number): ExplorerEruption | null {
+export function explorerEruption(choice: EruptionChoice, sceneMs: number, floodAt: number | null = null): ExplorerEruption | null {
   if (choice === 'none') return null;
-  const at = choice === 'cycle' ? sceneMs % ERUPTION_CYCLE_MS : STILL_MS[choice];
+  const at = choice === 'cycle'
+    ? sceneMs % ERUPTION_CYCLE_MS
+    : choice === 'flood' && floodAt !== null ? WARNING_MS + floodAt * 1000 : STILL_MS[choice];
   const view: EruptionView | null = at < WARNING_MS
     ? { phase: 'warning', untilMs: WARNING_MS }
     : at < FLOOD_END_MS
       ? { phase: 'flood', untilMs: FLOOD_END_MS }
       : null;
   return { view, mood: eruptionMood(view, at, FLOOD_END_MS), at };
+}
+
+/** The `?floodAt=` URL value: a second of the flood (0 to its length, decimals allowed), or null when missing or out of range. */
+export function parseFloodAt(tag: string | null): number | null {
+  if (tag === null || tag.trim() === '') return null;
+  const seconds = Number(tag);
+  return Number.isFinite(seconds) && seconds >= 0 && seconds <= ERUPTION_FLOOD_SECONDS ? seconds : null;
 }
 
 /** The `?eruption=` URL value, or null when the parameter is missing or unknown. `none` opens the explorer on the Vulcão with no eruption. */

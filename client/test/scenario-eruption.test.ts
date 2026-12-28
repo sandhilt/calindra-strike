@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import { ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
 import assert from 'node:assert/strict';
-import { ERUPTION_CHOICES, ERUPTION_CYCLE_MS, explorerEruption, parseEruption } from '../src/debug/scenario-eruption.ts';
+import { ERUPTION_CHOICES, ERUPTION_CYCLE_MS, explorerEruption, parseEruption, parseFloodAt } from '../src/debug/scenario-eruption.ts';
 import { viewerRequest } from '../src/debug/weapon-debug.ts';
 
 describe('the explorer eruption row', () => {
@@ -38,6 +38,16 @@ describe('the explorer eruption row', () => {
     assert.equal(parseEruption('none'), 'none');
     assert.equal(parseEruption('lava'), null);
     assert.equal(parseEruption(null), null);
+  });
+
+  it('holds the flood still at a given second of the flood, only for flood', () => {
+    assert.equal(parseFloodAt('3'), 3);
+    assert.equal(parseFloodAt('2.5'), 2.5);
+    assert.equal(parseFloodAt(String(ERUPTION_FLOOD_SECONDS + 1)), null);
+    assert.equal(parseFloodAt('-1'), null);
+    assert.equal(parseFloodAt(null), null);
+    assert.equal(explorerEruption('flood', 0, 3)?.at, (ERUPTION_WARNING_SECONDS + 3) * 1000);
+    assert.equal(explorerEruption('rising', 0, 3)?.at, 10_750, 'floodAt only moves the flood still');
   });
 
   it('opens the explorer on the Vulcão from the URL', () => {

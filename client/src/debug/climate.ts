@@ -98,6 +98,8 @@ export interface ExplorerStart {
   restaurant?: number;
   /** The Vulcão's eruption held or played (`eruption=`, see `scenario-eruption.ts`). */
   eruption?: EruptionChoice;
+  /** The flood's second the `flood` still holds at (`floodAt=`), 0 to the flood's length. */
+  floodAt?: number;
   /** Hora de almoçar's walk in (`lunch=arrival`): the colleagues come from the far side and sit down one by one. */
   lunch?: 'arrival';
 }

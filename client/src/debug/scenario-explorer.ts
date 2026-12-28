@@ -131,8 +131,7 @@ export function createScenarioExplorer(
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(DEFAULT_FOV, 1, WORLD_NEAR_UNITS, WORLD_FAR_UNITS);
-  const maps = getMaps();
+  const camera = new THREE.PerspectiveCamera(DEFAULT_FOV, 1, WORLD_NEAR_UNITS, WORLD_FAR_UNITS);  const maps = getMaps();
   const pressed = new Set<string>();
   const sunDir = new THREE.Vector3();
   const nothing = () => {};
@@ -333,6 +332,7 @@ export function createScenarioExplorer(
   /** The **erupção** row: the Vulcão's lava plane and banner, built on the first eruption and only on the map that erupts. */
   let eruption: EruptionChoice = start.eruption ?? 'none';
   let eruptionState: ExplorerEruption | null = null;
+  const eruptionFloodAt = start.floodAt ?? null;
   let eruptionLava: EruptionLava | undefined;
   let eruptionLavaMap: MapDef | undefined;
   let eruptionGlow: CraterGlow | undefined;
@@ -925,7 +925,7 @@ export function createScenarioExplorer(
         audio().setWeatherBed(weatherBedLevels(true, false, levels));
       }
     }
-    eruptionState = map.erupts === true ? explorerEruption(eruption, now) : null;
+    eruptionState = map.erupts === true ? explorerEruption(eruption, now, eruptionFloodAt) : null;
     if (eruptionState) gradeForEruption(graded, eruptionState.mood);
     world.setSky(skyState.moon, skyState.lunar, skyState.solar, skyState.progress);
     world.applyLook(graded);

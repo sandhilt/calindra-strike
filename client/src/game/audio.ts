@@ -663,6 +663,13 @@ export class Sfx {
     this.noiseBurst(this.master, t, 5200, 0.8, 0.3, 1.5, 0.12, 'highpass');
   }
 
+  /** A small eruption: a low thump under the spit, with no siren and no shake. */
+  volcanoThump(): void {
+    const t = this.ctx.currentTime;
+    this.tone(this.master, t, 'sine', 58, 26, 0.9, 0.5, 0.01);
+    this.noiseBurst(this.master, t, 180, 0.6, 0.01, 0.7, 0.25, 'lowpass');
+  }
+
   bombTaken(): void {
     const t = this.ctx.currentTime;
     this.tone(this.master, t, 'triangle', 660, 660, 0.09, 0.12);

@@ -124,8 +124,10 @@ import { dropPanelAltitude } from './drop-panel.ts';
 import { leadBanner } from './lead-banner.ts';
 import { EXPRESS_BANNER, expressStatus, expressTag } from './express.ts';
 import { ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS } from '@calindra-strike/shared';
-import { LAVA_RISE_MS, eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, lavaLevelUnits, quakeOffset, type EruptionMood, type EruptionView } from './eruption.ts';
+import { LAVA_RISE_MS, eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, floodShare, lavaLevelUnits, quakeOffset, type EruptionMood, type EruptionView } from './eruption.ts';
 import { createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from './render/eruption-lava.ts';
+import { VolcanoLife } from './render/volcano-life-view.ts';
+import { SMALL_ERUPTION_HEARD_UNITS, SmallEruptions } from './render/volcano-life.ts';
 import type { VolcanoFrame } from './render/world.ts';
 import { ashSpot, eruptionBursts } from './eruption-fx.ts';
 import { gradeForEruption } from './render/eruption-look.ts';
@@ -417,6 +419,10 @@ export class ClientGame {
   /** The crater's vent, where the lava blocks and the embers come from. */
   private crater: THREE.Vector3 | undefined;
   private craterGlow: CraterGlow | undefined;
+  /** The living volcano's particles (not built on performance) and the small eruptions, read from the match seed. */
+  private volcanoLife: VolcanoLife | undefined;
+  private smallEruptions: SmallEruptions | undefined;
+  private smallHeard = -1;
   private readonly reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   private flagRenderer?: FlagsView;
   private deliveryIndex?: number;
@@ -982,6 +988,10 @@ export class ClientGame {
     this.craterGlow?.dispose();
     this.craterGlow = this.crater && QUALITY[this.settings.quality].eruptionFx > 0 ? createCraterGlow(this.crater) : undefined;
     if (this.craterGlow) this.scene.add(this.craterGlow.sprite);
+    this.volcanoLife?.dispose();
+    this.volcanoLife = this.crater && this.map.erupts === true && QUALITY[this.settings.quality].volcanoLife > 0 ? new VolcanoLife(this.map, this.crater, QUALITY[this.settings.quality]) : undefined;
+    if (this.volcanoLife) this.scene.add(this.volcanoLife.root);
+    this.smallHeard = -1;
     this.eruption = null;
     this.lastFloodEndMs = 0;
     this.eruptionKey = '';
@@ -1607,6 +1617,31 @@ export class ClientGame {
     this.craterGlow?.setShare(mood.glow);
     this.updateEruptionBanner(now);
     this.spawnEruptionFx(dt, mood);
+    this.updateVolcanoLife(dt, now);
+  }
+
+  /**
+   * The living volcano: a small eruption thumps near the crater (no banner, siren or shake), and its particles follow the
+   * state. The schedule runs on every tier; the particles are only built where the tier has them.
+   */
+  private updateVolcanoLife(dt: number, now: number): void {
+    const seed = this.match.weatherSeed ?? 0;
+    if (this.smallEruptions?.seed !== seed) this.smallEruptions = new SmallEruptions(seed);
+    const small = this.smallEruptions.at(now);
+    if (small && small.index !== this.smallHeard) {
+      this.smallHeard = small.index;
+      if (this.crater && this.camera.position.distanceTo(this.crater) <= SMALL_ERUPTION_HEARD_UNITS) this.sfx.volcanoThump();
+    }
+    this.volcanoLife?.update(dt, {
+      nowMs: now,
+      eruption: this.eruption,
+      flood: floodShare(this.eruption, now),
+      lavaY: lavaLevelUnits(this.eruption, now),
+      embers: this.weatherLevels.embers,
+      small,
+      camera: this.camera,
+      viewportHeightPx: this.renderer.domElement.height,
+    });
   }
 
   /** The big banner, offered again only when its words change, so the countdown ticks once a second. */

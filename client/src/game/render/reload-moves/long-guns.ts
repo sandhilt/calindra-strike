@@ -73,8 +73,8 @@ const surtr: MovesTrack = {
 /** Trovão 12: turned belly up with the loading port facing the player in the middle of the view, the rounds are thumbed in one by one, then it is turned back and pumped once, hard. */
 const trovao: MovesTrack = {
   keys: [
-    key({ phase: 'start', at: 1, gun: { roll: 1.0, up: 0.6 } }),
-    key({ phase: 'load', at: 1, gun: { roll: 1.0, up: 0.6 } }),
+    key({ phase: 'start', at: 1, gun: { roll: 1.0, up: 0.1, toward: 1.2 } }),
+    key({ phase: 'load', at: 1, gun: { roll: 1.0, up: 0.1, toward: 1.2 } }),
     key({ phase: 'pump', at: 0.5, gun: { roll: 0.4, up: 0.2 } }),
     key({ phase: 'pump', at: 0.7, gun: { roll: 0, up: -0.4, toward: -0.6 } }),
     key({ phase: 'pump', at: 0.9, gun: { roll: 0, up: 0, toward: 0 } }),

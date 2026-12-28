@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NO_OUTFIT, OUTFITS } from '@calindra-strike/shared';
 import { QUALITY } from '../src/game/render/quality.ts';
-import { START_YAW_RAD, SHELVES, previewRenderOptions, TURN_SECONDS, faceAngleToCamera, isFestiveMap, isOutfitArrow, nearestOutfit, shelfOf, startingOutfit, turnRadPerSecond } from '../src/ui/outfit-nav.ts';
+import { START_YAW_RAD, SHELVES, previewRenderOptions, previewStepSeconds, TURN_SECONDS, faceAngleToCamera, isFestiveMap, isOutfitArrow, nearestOutfit, shelfOf, startingOutfit, turnRadPerSecond } from '../src/ui/outfit-nav.ts';
 
 /** Cards laid out as rows of centres: row r, column c sits at (c * 100, r * 100). */
 function grid(rows: readonly (readonly number[])[]) {
@@ -81,4 +81,10 @@ test('the high tier keeps antialiasing and shadows, and its pixel ratio stays un
   assert.equal(options.antialias, true);
   assert.equal(options.shadows, true);
   assert.equal(options.pixelRatio, QUALITY.high.maxPixelRatio);
+});
+
+test('the preview never steps back in time, and a stall is cut short', () => {
+  assert.equal(previewStepSeconds(1000, 1400), 0);
+  assert.equal(previewStepSeconds(1016, 1000), 0.016);
+  assert.equal(previewStepSeconds(9000, 1000), 0.1);
 });

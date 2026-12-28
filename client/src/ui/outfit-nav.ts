@@ -8,6 +8,17 @@ export const TURN_SECONDS = 20;
  */
 export const START_YAW_RAD = Math.PI + 0.6;
 
+/** Largest frame step counted, so a stall (a hidden tab, a slow frame) does not jump the figure. */
+const MAX_STEP_S = 0.1;
+
+/**
+ * Seconds from the last frame to this one. The first frame's timestamp can be older than the moment the loop started, and
+ * a negative step would run the figure's pose blends backwards, into a crouch, so the step is never below zero.
+ */
+export function previewStepSeconds(nowMs: number, lastMs: number): number {
+  return Math.min(MAX_STEP_S, Math.max(0, (nowMs - lastMs) / 1000));
+}
+
 export function turnRadPerSecond(): number {
   return (2 * Math.PI) / TURN_SECONDS;
 }

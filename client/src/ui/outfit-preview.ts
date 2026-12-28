@@ -2,12 +2,10 @@ import * as THREE from 'three';
 import { OUTFITS, type OutfitId, STANCE } from '@calindra-strike/shared';
 import { Avatar, type AvatarPose, playerLook } from '../game/render/avatar.ts';
 import { QUALITY, type Quality } from '../game/render/quality.ts';
-import { START_YAW_RAD, previewRenderOptions, turnRadPerSecond } from './outfit-nav.ts';
+import { START_YAW_RAD, previewRenderOptions, previewStepSeconds, turnRadPerSecond } from './outfit-nav.ts';
 
 /** A drag turns the figure this far per pixel of pointer travel (radians). */
 const DRAG_RAD_PER_PX = 0.01;
-/** Largest frame step counted, so a stall (a hidden tab, a slow frame) does not jump the figure. */
-const MAX_STEP_S = 0.1;
 /** Camera sits this far from the figure, with a vertical field of view, in model units. */
 const CAMERA_DISTANCE = 200;
 const CAMERA_FOV_DEG = 30;
@@ -152,7 +150,7 @@ export function createOutfitPreview(canvas: HTMLCanvasElement, name: string, col
   let raf = 0;
   let last = performance.now();
   const frame = (now: number): void => {
-    const dt = Math.min(MAX_STEP_S, (now - last) / 1000);
+    const dt = previewStepSeconds(now, last);
     last = now;
     yaw += turnRadPerSecond() * dt;
     if (avatar) {

@@ -9,6 +9,11 @@ const GREEN = 0x176448;
 const PINE = 0x227b55;
 const GOLD = 0xffcc59;
 const TWIG = 0x6b4426;
+/**
+ * How far cab decoration stops short of the parts it meets (units): the green baubles sit in from the pine ones beside them, and
+ * the gold ribbon's top sits below the gift box's, so neither pair shares a plane (the coplanar check in `client/src/debug/coplanar-faces.ts`).
+ */
+const DECOR_INSET_UNITS = 0.1;
 
 /** A snowman of three snowballs with coal eyes and buttons, a carrot nose, twig arms, a red scarf and a top hat. Forward is -z. */
 export function addSnowman(parts: Parts, { x, y, z, yaw, scale: s }: Extract<MapProp, { kind: 'snowman' }>): void {
@@ -46,11 +51,12 @@ export function addCabDecor(parts: Parts, width: number, depth: number, ceiling:
     }
     for (let i = 0; i < 10; i++) {
       const angle = (i * Math.PI) / 5;
-      parts.box(3, 5, 5, i % 2 ? GREEN : PINE, { x: wall, y: 58 + Math.sin(angle) * 9, z: Math.cos(angle) * 9 });
+      const green = i % 2 === 1;
+      parts.box(3, 5, 5, green ? GREEN : PINE, { x: wall - (green ? side * DECOR_INSET_UNITS : 0), y: 58 + Math.sin(angle) * 9, z: Math.cos(angle) * 9 });
     }
     parts.box(3.4, 5, 8, RED, { x: wall - side * 0.6, y: 47, z: 0 });
     parts.box(10, 10, 10, side < 0 ? RED : GREEN, { x: wall - side * 5, y: 5, z: 12 });
-    parts.box(10.4, 10, 2.4, GOLD, { x: wall - side * 5, y: 5, z: 12 });
+    parts.box(10.4, 10 - DECOR_INSET_UNITS, 2.4, GOLD, { x: wall - side * 5, y: 5 - DECOR_INSET_UNITS / 2, z: 12 });
     parts.box(7, 7, 7, side < 0 ? GOLD : RED, { x: wall - side * 4, y: 3.5, z: 2 });
   }
 }

@@ -234,8 +234,16 @@ function surfaceOf(mesh: Mesh): CoplanarSurface {
   };
 }
 
-/** The coplanar faces of a scene, one hit per pair of meshes. Invisible meshes (and their children) are not checked. */
-export function coplanarFaces(root: Object3D): CoplanarHit[] {
+export interface CoplanarOptions {
+  /** Faces whose outward normal this accepts are left out: undersides and other faces no player can see from where they stand. */
+  unseen?: (normal: Vec3) => boolean;
+}
+
+/**
+ * The coplanar faces of a scene, one hit per pair of meshes. Invisible meshes (and their children) are not checked, nor are the
+ * faces `options.unseen` names.
+ */
+export function coplanarFaces(root: Object3D, options: CoplanarOptions = {}): CoplanarHit[] {
   root.updateMatrixWorld(true);
   const meshes: Mesh[] = [];
   const faces: PlanarFace[] = [];
@@ -244,8 +252,10 @@ export function coplanarFaces(root: Object3D): CoplanarHit[] {
     if (!mesh.isMesh || !visibleChain(mesh)) return;
     facesOf(mesh, meshes.push(mesh) - 1, faces);
   });
+  const unseen = options.unseen;
+  const seen = unseen ? faces.filter((face) => !unseen(face.normal)) : faces;
   const hits = new Map<string, { hit: CoplanarHit; area: number }>();
-  for (const pair of findCoplanarPairs(faces)) {
+  for (const pair of findCoplanarPairs(seen)) {
     const key = Math.min(pair.a, pair.b) + '|' + Math.max(pair.a, pair.b);
     const seen = hits.get(key);
     if (seen) {

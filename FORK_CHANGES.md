@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-28
+
+- Props stop flickering at the figures and cab baubles: a mannequin's or staff member's waist and feet, Santa's boots and the festive lift's green baubles and gift ribbon stand 0.1 units inside the parts they met, so their faces no longer share a plane (`addMannequinBody` in `client/src/game/render/prop-models.ts`, `santa.ts`, `addCabDecor` in `christmas.ts`). The undersides that still touch face down and no player sees them; `coplanarFaces` takes an `unseen` filter for them (`client/test/prop-coplanar.test.ts`).
+
 ### 2026-12-27
 
 - The chocolate shop Cacau Chou is now called Espetáculo do Cacau, on its sign, promo screens, landmarks and lunch board. The internal id `cacau-chou` stays.

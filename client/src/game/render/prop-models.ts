@@ -12,6 +12,11 @@ const DARK = 0x26272a;
 const STEEL = 0x9aa0a8;
 /** Height of the mannequin's round base. */
 const BASE_UNITS = 2.5;
+/**
+ * The waist and the feet stop this far short of the torso's sides and front and of the legs' back. Their faces would otherwise
+ * share a plane with the part they meet (the coplanar check in `client/src/debug/coplanar-faces.ts`), and the two would fight.
+ */
+const JOIN_INSET_UNITS = 0.1;
 
 /** Where a mannequin's shoulder pivot sits on its body: out to the side and over the feet (units). */
 const SHOULDER_X = 15.5;
@@ -82,10 +87,10 @@ export function addMannequinBody(parts: Parts, m: Pick<Of<'mannequin'>, 'x' | 'y
   } else {
     for (const side of [-5.5, 5.5]) {
       parts.box(9, 28, 10, legs, { x: side, y: y + 14, z: 0 });
-      parts.box(9.6, 5, 12, SKIN, { x: side, y: y + 2.5, z: -1 });
+      parts.box(9.6, 5, 12 - JOIN_INSET_UNITS, SKIN, { x: side, y: y + 2.5, z: -1 - JOIN_INSET_UNITS / 2 });
     }
   }
-  parts.box(24, 6, 14, dress ? top : legs, { x: 0, y: y + 33, z: 0 });
+  parts.box(24 - 2 * JOIN_INSET_UNITS, 6, 14 - 2 * JOIN_INSET_UNITS, dress ? top : legs, { x: 0, y: y + 33, z: 0 });
   parts.box(24, 21, 14, top, { x: 0, y: y + 46, z: 0 });
   parts.box(24.6, 2.4, 14.6, trim, { x: 0, y: y + 35.5, z: 0 });
   parts.box(10, 2.4, 9, trim, { x: 0, y: y + 57, z: 0 });

@@ -120,3 +120,14 @@ test('instances of an instanced mesh are placed at their own matrices', () => {
   const hits = coplanarFaces(scene);
   assert.equal(hits.length, 1, 'only the instance on the floor overlaps it');
 });
+
+test('faces the caller marks unseen are left out of the scene check', () => {
+  const scene = new THREE.Group();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(4, 4).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+  const strip = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xa5fa00 }));
+  scene.add(floor, strip);
+  scene.updateMatrixWorld(true);
+  assert.equal(coplanarFaces(scene).length, 1, 'the two faces are checked by default');
+  assert.deepEqual(coplanarFaces(scene, { unseen: (n) => n[1] > 0.5 }), [], 'upward faces left out: nothing is left to fight');
+  assert.equal(coplanarFaces(scene, { unseen: (n) => n[1] < -0.5 }).length, 1, 'faces that point elsewhere are still checked');
+});

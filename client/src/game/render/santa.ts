@@ -8,6 +8,8 @@ const GOLD = 0xffcc59;
 const SKIN = 0xf3ba95;
 /** Height of the mannequin's hips over its feet, the seated anchor. */
 const HIP = 28;
+/** The standing boots stop this far short of the legs' back, so their back faces do not share the legs' plane (units). */
+const BOOT_INSET_UNITS = 0.1;
 
 /** Santa is the store mannequin's body (`addMannequin`) in a Santa suit, without the plinth. Forward is -z. A seated prop is anchored at its hips. */
 export function addSanta(parts: Parts, { x, y, z, yaw, pose }: Extract<MapProp, { kind: 'santa' }>): void {
@@ -21,7 +23,7 @@ export function addSanta(parts: Parts, { x, y, z, yaw, pose }: Extract<MapProp, 
       parts.box(9.6, 5, 12, BLACK, { x: side, y: y0 + HIP - 25.5, z: -17 });
     } else {
       parts.box(9, 28, 10, RED, { x: side, y: y0 + 14, z: 0 });
-      parts.box(9.6, 6, 12, BLACK, { x: side, y: y0 + 3, z: -1 });
+      parts.box(9.6, 6, 12 - BOOT_INSET_UNITS, BLACK, { x: side, y: y0 + 3, z: -1 - BOOT_INSET_UNITS / 2 });
     }
   }
   parts.box(24, 6, 14, RED, { x: 0, y: y0 + 33, z: 0 });

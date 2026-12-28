@@ -6,7 +6,7 @@ import type { GunMove, MoveKey, MovesTrack, PartMove } from '../reload-track.ts'
  *
  * Each track says what makes its gun's reload its own: the Forja rolls left and punches its side handle, the Berserker knocks the
  * empty out forward and racks from under the gun, the Heimdall throws the magazine with a wrist jerk and slaps the bolt catch,
- * the Tyr sets the barrel on the shoulder and racks from above, the Freyr tucks its butt under the arm, the Vidar points up and
+ * the Tyr sets the barrel on the shoulder and racks from above, the Freyr lies on its side and has its top handle pulled, the Vidar points up and
  * has the magazine slapped in from behind, the Odin flips a taped pair of magazines.
  */
 
@@ -72,16 +72,23 @@ const tyr: MovesTrack = {
   ],
 };
 
-/** Freyr F2: the butt is tucked under the arm and the muzzle goes up, and the fresh magazine comes in from behind the grip. */
+/** Freyr F2: the gun lies on its side with its left face up, the empty drops out of the rear well, then the gun comes back over and the top
+ * handle is drawn and left to snap home while the hand is already clear of it. */
+const FREYR_ON_SIDE: GunMove = { roll: -1.3, yaw: 0.7, pitch: 0.5, side: 6, up: 6, toward: -9 };
+const FREYR_HANDLE_UP: GunMove = { roll: 0.45, yaw: 0.5, pitch: 0.25, side: 5, up: 6, toward: -9 };
 const freyr: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.2, gun: { pitch: 0.5, toward: 4, side: 4, up: -2 } }),
-    key({ phase: 'in', at: 0.6, gun: { pitch: 0.5, toward: 4, side: 4, up: -2 } }),
-    key({ phase: 'in', at: 0.95, gun: { pitch: 0, toward: 0, side: 0, up: 0 } }),
-    key({ phase: 'out', at: 0.36, spare: { z: 0 } }),
-    key({ phase: 'out', at: 0.5, spare: { z: 5 } }),
-    key({ phase: 'in', at: 0.5, spare: { z: 5 } }),
-    key({ phase: 'in', at: 0.75, spare: { z: 0 } }),
+    key({ phase: 'out', at: 0.3, gun: FREYR_ON_SIDE }),
+    key({ phase: 'out', at: 0.42, spare: { x: 0, y: 0, z: 0 } }),
+    key({ phase: 'out', at: 0.9, spare: { y: 3, z: 2 } }),
+    key({ phase: 'in', at: 0.3, spare: { y: 2, z: 1 } }),
+    key({ phase: 'in', at: 0.75, gun: FREYR_ON_SIDE, spare: SEATED }),
+    key({ phase: 'bolt', at: 0.08, gun: FREYR_HANDLE_UP }),
+    key({ phase: 'bolt', at: 0.42, support: { x: 0, y: 0, z: 0 } }),
+    key({ phase: 'bolt', at: 0.55, support: { x: -6, y: -1.5, z: 1 } }),
+    key({ phase: 'bolt', at: 0.66, gun: FREYR_HANDLE_UP }),
+    key({ phase: 'bolt', at: 0.75, support: { x: -6, y: -1.5, z: 1 } }),
+    key({ phase: 'bolt', at: 0.95, gun: LEVEL, support: { x: 0, y: 0, z: 0 } }),
   ],
 };
 

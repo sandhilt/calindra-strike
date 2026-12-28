@@ -1100,6 +1100,10 @@ function flatTop(g: THREE.Group, geometry: GeometryByFamily['rifle'], { from, to
   for (const side of [-1, 1]) bx(g, 0.25, 1, 0.7, mats.gun2, side * 0.5, postBase + 0.5, sightZ);
 }
 
+/** The top charging handle's width (wider than the receiver, so its ends show from the side) and its centre above the receiver. */
+const TOP_HANDLE_WIDTH_UNITS = 5.6;
+const TOP_HANDLE_RISE_UNITS = 0.25;
+
 function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['rifle']): void {
   modelBox(g, geometry.receiver, mats.gun);
   modelBox(g, geometry.handguard, mats[geometry.furniture]);
@@ -1143,12 +1147,18 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
     else carryHandle(g, optic, [geometry.receiver, geometry.handguard], rig.sightTop);
   }
   const rifleHandle = part(g, 0, 0, 0);
-  bx(rifleHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
+  const { topHandle } = geometry;
+  const [, receiverHeight, , receiverY] = geometry.receiver;
+  // Kept below the sight line: it rests on the receiver's top, sunk a little so no face is shared.
+  const handleY = receiverY + receiverHeight / 2 + TOP_HANDLE_RISE_UNITS;
+  if (topHandle === undefined) bx(rifleHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
+  else bx(rifleHandle, TOP_HANDLE_WIDTH_UNITS, 0.7, 1.8, mats.lime, 0, handleY, topHandle);
   rig.bolt = rifleHandle;
   // The handle sits between both hands: the supporting hand reaches it over the magazine well, and a bullpup's shooting hand
-  // comes off the grip for it instead (`bullpupBehindGrip`). It lifts into its notch on the guns whose style draws it that way.
-  rig.supportBoltGrip = new THREE.Vector3(2.4, 2.6, -5);
-  rig.boltGrip = new THREE.Vector3(2.4, 2.6, -5);
+  // can come off the grip for it instead. It lifts into its notch on the guns whose style draws it that way.
+  const grip = topHandle === undefined ? [2.4, 2.6, -5] as const : [-TOP_HANDLE_WIDTH_UNITS / 2 - 0.8, handleY, topHandle] as const;
+  rig.supportBoltGrip = new THREE.Vector3(...grip);
+  rig.boltGrip = new THREE.Vector3(...grip);
   rig.boltLift = HANDLE_NOTCH_UNITS;
   rig.boltPull.set(0, 0, 4.5);
 }

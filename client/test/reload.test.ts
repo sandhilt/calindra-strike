@@ -225,7 +225,7 @@ test('at the end of an AWP reload the shooting hand takes the bolt, works it and
   assert.ok(at(boltStart + timing.boltTicks - 1).boltHand < 0.01, 'back on the grip when the reload ends');
 });
 
-for (const weapon of [WEAPON.SNIPER, WEAPON.ULLR, WEAPON.FREYR]) {
+for (const weapon of [WEAPON.SNIPER, WEAPON.ULLR]) {
   test(`${weaponDef(weapon).name} reaches the bolt hand pose before the bolt phase starts`, () => {
     const timing = weaponDef(weapon).reloadTiming;
     assert.ok(timing?.kind === 'magazine');

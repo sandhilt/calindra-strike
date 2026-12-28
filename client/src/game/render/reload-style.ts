@@ -176,11 +176,11 @@ export const RELOAD_STYLES = {
     seat: [-0.02, 0.18], seatTaps: 1, dip: 0, settle: [0.5, 1],
     action: { pull: 0.9, lift: true, hand: 'support', work: [0.1, 0.42, 0.44, 0.54] },
   }),
-  /** Freyr F2: a bullpup, so the shooting hand leaves the grip for the handle under the carry handle. */
+  /** Freyr F2: a bullpup whose empty falls out of the rear well on its side; the support hand then pulls the top handle and lets it snap home. */
   bullpupBehindGrip: exchange({ moves: RIFLE_MOVES.bullpupBehindGrip,
     release: 'drops', clearAt: 0.62, approach: 0.45, rockRad: 0.28, spareFrom: [0, 0],
     seat: [-0.02, 0.16], seatTaps: 1, dip: 0.15, settle: [0.3, 0.75],
-    action: { pull: 1, lift: false, hand: 'shooting', work: [0.12, 0.46, 0.5, 0.64] },
+    action: { pull: 1, lift: false, hand: 'support', work: [0.14, 0.4, 0.62, 0.68] },
   }),
   /** Vidar AUG: a bullpup too, but the muzzle goes up, the magazine is pulled back out of the butt by hand and slapped in from behind. */
   bullpupLongPull: exchange({ moves: RIFLE_MOVES.bullpupLongPull,

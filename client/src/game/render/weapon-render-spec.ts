@@ -78,6 +78,8 @@ export interface GeometryByFamily {
     handguardTrim?: Box;
     /** A slotted flat-top rail along the receiver and handguard with a front sight post on the barrel (the M4's look). */
     flatTop?: FlatTop;
+    /** A T-shaped charging handle on top of the receiver at this z, instead of the side handle (the Freyr's). */
+    topHandle?: number;
   };
   shotgun: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; magazine: Box };
   sniper: {
@@ -878,6 +880,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       barrel: [1.1, 1.1, 8, 1.85, -22],
       stock: { kind: 'fixed', shape: [3.3, 4.6, 5.5, 0.55, 10.7], finish: 'poly' },
       furniture: 'poly', handguard: [3.2, 3.4, 9.5, 1.15, -13.5], optic: 'none',
+      topHandle: -6,
       magazine: { kind: 'straight', shape: [2.15, 6.55, 3.45, -3.8, 4.5, -0.04] },
     },
     kick: burstKick(0.12, 0.13, 0.44),

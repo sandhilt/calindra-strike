@@ -1,5 +1,6 @@
 import { RELOAD_CUE_AT, type ReloadCursor, type WeaponId } from '@calindra-strike/shared';
 import { renderSpec } from './weapon-render-spec.ts';
+import { type MoveOffsets, type MovesTrack, NO_MOVES, compileMoves, sampleMoves } from './reload-track.ts';
 import {
   type ActionClose, type BeltMechanism, type DrumMechanism, type MagazineMechanism, type ReloadMechanism,
   type ShellMechanism, SPARE_APPEARS_DELAY, reloadStyle,
@@ -9,7 +10,7 @@ import {
  * What the viewmodel does at one moment of a reload, as unit amounts the
  * weapon's rig scales to its own size. Pure so it can be tested without WebGL.
  */
-export interface ReloadPose {
+export interface ReloadPose extends MoveOffsets {
   /** The gun rolls to open the magazine well, 0..1. */
   tilt: number;
   /** The gun lowers a little, 0..1. */
@@ -48,6 +49,10 @@ export interface ReloadPose {
   shellLift: number;
   /** How far the supporting hand is from the loading port along the shell's path, 0..1. */
   shellHandLift: number;
+  /** Shells pushed into the port from a pair held in the hand, 0 none .. 2 both. */
+  shellPush: number;
+  /** How far the glove has followed that push, in shells: unlike `shellPush` it eases back while the next pair is fetched. */
+  shellStroke: number;
   /** The spent cartridge thrown from the AWP's port, 0 as it leaves .. 1 when it has fallen out of view, -1 when none is in the air. */
   casing: number;
   shellVisible: boolean;
@@ -68,6 +73,7 @@ export interface ReloadPose {
 }
 
 export const RESTING_RELOAD_POSE: Readonly<ReloadPose> = {
+  ...NO_MOVES,
   tilt: 0,
   dip: 0,
   magDrop: 0,
@@ -75,6 +81,10 @@ export const RESTING_RELOAD_POSE: Readonly<ReloadPose> = {
   magPitch: 0,
   spareLift: 1,
   spareVisible: false,
+  clipX: 0,
+  clipY: 0,
+  clipZ: 0,
+  clipShow: 0,
   sparePitch: 0,
   spareSide: 0,
   spareForward: 0,
@@ -89,6 +99,8 @@ export const RESTING_RELOAD_POSE: Readonly<ReloadPose> = {
   shellLift: 1,
   shellHandLift: 0,
   shellVisible: false,
+  shellPush: 0,
+  shellStroke: 0,
   casing: -1,
   hand: 0,
   cover: 0,
@@ -146,7 +158,29 @@ function actionAt(close: ActionClose, t: number): { pull: number; lift: number }
   return { pull, lift };
 }
 
-function magazinePose({ phase, t }: ReloadCursor, m: MagazineMechanism): ReloadPose {
+/**
+ * A gun topped up from a stripper clip: its magazine stays put. The shooting hand works the bolt open at the start and shut at the
+ * end, and the supporting hand is away from its grip from the moment it fetches the clip until the clip is empty. The clip itself,
+ * the open bolt and the gun's turn are the style's track.
+ */
+function clipPose({ phase, t }: ReloadCursor, m: MagazineMechanism): ReloadPose {
+  const pose = { ...RESTING_RELOAD_POSE };
+  if (phase === 'out') {
+    pose.boltHand = ramp(t, 0, 0.24) * (1 - ramp(t, 0.44, 0.62));
+    pose.hand = ramp(t, 0.42, 0.72);
+  }
+  if (phase === 'in') {
+    pose.hand = 1 - ramp(t, 0.8, 1);
+    pose.boltHand = ramp(t, 0.7, 1);
+    pose.seatKick = seatingKick(m, t);
+  }
+  if (phase === 'bolt') pose.boltHand = 1 - ramp(t, 0.6, 0.95);
+  return pose;
+}
+
+function magazinePose(cursor: ReloadCursor, m: MagazineMechanism): ReloadPose {
+  if (m.release === 'stays') return clipPose(cursor, m);
+  const { phase, t } = cursor;
   const pose = { ...RESTING_RELOAD_POSE };
   const { clearAt, approach, rockRad, release, settle, seat, seatTaps, spareFrom, action } = m;
   const [inward, forward] = spareFrom;
@@ -208,6 +242,8 @@ function magazinePose({ phase, t }: ReloadCursor, m: MagazineMechanism): ReloadP
 
 function shellPose({ phase, t, shell }: ReloadCursor, m: ShellMechanism, shells: number): ReloadPose {
   const pose = { ...RESTING_RELOAD_POSE };
+  if (phase === 'shell' && m.pairs) return pairPose(t, shell, shells, m);
+  if (phase === 'pump' && m.pairs) pose.shellStroke = 2;
   switch (phase) {
     case 'start':
       pose.tilt = m.tilt * ramp(t, 0, 1);
@@ -234,6 +270,43 @@ function shellPose({ phase, t, shell }: ReloadCursor, m: ShellMechanism, shells:
       break;
     }
   }
+  pose.dip = 0.5 * pose.tilt;
+  return pose;
+}
+
+/** Shares of a pair's two steps: the pair is up at the port, the thumb starts pushing and the second shell is home (tuning values). */
+const PAIR = { arrived: 0.3, frontHome: 0.48, rearHome: 0.925 } as const;
+/** How far the gun rolls and drops as a pair goes in: radians and model units (tuning values). */
+const PAIR_ROCK = { roll: 0.16, up: -1.2 } as const;
+
+/**
+ * Two shells at a time, one behind the other. A pair lasts two of the sim's shell steps, so each shell goes home on its own
+ * click, in one push; an odd last shell comes alone, where the rear one would be.
+ */
+function pairPose(t: number, shell: number, shells: number, m: ShellMechanism): ReloadPose {
+  const pose = { ...RESTING_RELOAD_POSE };
+  const second = shell % 2 === 1;
+  const single = !second && shell + 1 >= shells;
+  const u = single ? t : ((second ? 1 : 0) + t) / 2;
+  const from = single ? 1 : 0;
+  const rearPush = ramp(u, PAIR.frontHome, PAIR.rearHome);
+  const push = single ? 1 + rearPush : ramp(u, PAIR.arrived, PAIR.frontHome) + rearPush;
+  const lift = 1 - ramp(u, 0, PAIR.arrived);
+  pose.tilt = m.tilt;
+  pose.hand = 1;
+  pose.shellVisible = push < 2;
+  pose.shellPush = push;
+  // The glove comes back from the last push while it fetches the next pair.
+  const back = shell === 0 ? 0 : 2 - from;
+  pose.shellStroke = push + back * (1 - ramp(u, 0, PAIR.arrived));
+  pose.shellLift = lift;
+  // The first pair comes up with the hand, which the start phase has already sent down to fetch it.
+  const fetching = shell === 0 ? lift : pulse(u, 0, PAIR.arrived);
+  pose.shellHandLift = fetching;
+  const rock = pulse(u, PAIR.arrived, 1);
+  pose.gunRoll = PAIR_ROCK.roll * rock;
+  pose.gunUp = PAIR_ROCK.up * rock;
+  pose.seatKick = 0.5 * rock;
   pose.dip = 0.5 * pose.tilt;
   return pose;
 }
@@ -341,14 +414,20 @@ export function reloadMechanism(weapon: WeaponId): ReloadMechanism {
   return reloadStyle(renderSpec(weapon).reload);
 }
 
-export function reloadPose(cursor: ReloadCursor | null, weapon: WeaponId, reloadShells = 0): ReloadPose {
+/** Adds a style's own track to the pose it already has, for the gun in `lane` (0, or 1 for the Corvos' second gun). */
+function withMoves(pose: ReloadPose, track: MovesTrack | undefined, cursor: ReloadCursor, lane: 0 | 1, shells = 1): ReloadPose {
+  if (track) sampleMoves(compileMoves(track, lane), cursor, pose, shells);
+  return pose;
+}
+
+export function reloadPose(cursor: ReloadCursor | null, weapon: WeaponId, reloadShells = 0, lane: 0 | 1 = 0): ReloadPose {
   if (!cursor) return RESTING_RELOAD_POSE;
   const mechanism = reloadMechanism(weapon);
   switch (mechanism.kind) {
-    case 'magazine': return magazinePose(cursor, mechanism);
-    case 'shells': return shellPose(cursor, mechanism, reloadShells);
-    case 'belt': return beltPose(cursor, mechanism);
-    case 'drum': return drumPose(cursor, mechanism);
+    case 'magazine': return withMoves(magazinePose(cursor, mechanism), mechanism.moves, cursor, lane);
+    case 'shells': return withMoves(shellPose(cursor, mechanism, reloadShells), mechanism.moves, cursor, lane, reloadShells);
+    case 'belt': return withMoves(beltPose(cursor, mechanism), mechanism.moves, cursor, lane);
+    case 'drum': return withMoves(drumPose(cursor, mechanism), mechanism.moves, cursor, lane);
     case 'none': return RESTING_RELOAD_POSE;
   }
 }

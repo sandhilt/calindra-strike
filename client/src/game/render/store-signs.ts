@@ -242,7 +242,7 @@ const SIGNS: Record<StoreBrand, (g: G, christmas?: boolean) => void> = {
     g.scale(1.3, 1);
     label(g, 'SEMSUNGA', 0, 3, 74, '#ffffff', 'Arial Black, Arial, sans-serif', 300);
     g.restore();
-    label(g, 'ELETRÔNICOS · CELULARES · TABLETS', W / 2, 228, 22, '#1428a0', 'Arial, sans-serif', W - 80, 'bold');
+    label(g, 'CELULARES · DOBRÁVEIS · ACESSÓRIOS', W / 2, 228, 22, '#1428a0', 'Arial, sans-serif', W - 80, 'bold');
   },
   'ray-bao'(g) {
     panel(g, '#161616');

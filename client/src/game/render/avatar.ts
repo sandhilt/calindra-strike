@@ -8,6 +8,7 @@ import { disposeMeshes } from './dispose-meshes.ts';
 import { firingPistol, type PistolHand } from './dual-pistols.ts';
 import { buildWeapon, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
 import { festiveGeometry, festiveKitFor } from './festive-kits.ts';
+import { outfitGeometry, outfitKitFor } from './outfit-kits.ts';
 import { avatarHand } from '../shield-view.ts';
 
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -202,12 +203,13 @@ export class Avatar {
     this.name = name;
     this.color = color;
     this.look = look;
+    const outfit = outfitKitFor(look.outfit ?? NO_OUTFIT);
     const body = this.mat({ color, roughness: 0.6 });
-    const dark = this.mat({ color: look.trim, roughness: 0.8 });
-    const pants = this.mat({ color: look.pants, roughness: 0.9 });
+    const dark = this.mat({ color: outfit?.trim ?? look.trim, roughness: 0.8 });
+    const pants = this.mat({ color: outfit?.pants ?? look.pants, roughness: 0.9 });
     const lime = this.mat({ color: '#a5fa00', emissive: '#a5fa00', emissiveIntensity: 0.9 });
     const visor = this.mat({ color: '#0b0c0b', roughness: 0.1, metalness: 0.8, emissive: '#1d2f05', emissiveIntensity: 1 });
-    const boots = this.mat({ color: look.boots, roughness: 0.9 });
+    const boots = this.mat({ color: outfit?.boots ?? look.boots, roughness: 0.9 });
 
     this.upper.name = CORPSE_RIG_NAMES.upper;
     this.head.name = CORPSE_RIG_NAMES.head;
@@ -262,6 +264,16 @@ export class Avatar {
       this.head.add(kit);
     }
     this.upper.add(this.head);
+    if (outfit) {
+      const geometry = outfitGeometry(outfit);
+      const material = this.mat({ vertexColors: true, roughness: 0.85 });
+      const head = new THREE.Mesh(geometry.head, material);
+      head.castShadow = true;
+      this.head.add(head);
+      const torso = new THREE.Mesh(geometry.torso, material);
+      torso.castShadow = true;
+      this.upper.add(torso);
+    }
 
     // weapon + arms rotate with pitch around the shoulders
     this.mount.position.set(0, 22, 0);

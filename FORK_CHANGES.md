@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- The Berserker's and Tyr's support hand holds still while the stripped magazine is let go and fetched: their support axes are keyed at rest until the magazine is home (`client/src/game/render/reload-moves/rifles.ts`).
 - Switching to a lower graphics tier frees the grates' stream and smoke instance buffers and the smoke material (`client/src/game/render/lava-drains-view.ts`).
 - The lava's run-off hiss and gurgle sound once after each flood, not at its start, and the second hiss on a timer is gone (`DrainCue` in `client/src/game/render/lava-drain-look.ts`).
 - The flood's lava covers all the floor the server burns again: behind the front the body of lava runs in irregular tongues, and a thin glowing sheet fills the bays up to the rule's edge (`FLOOD_SHEET` in `client/src/game/render/volcano-lava.ts`).

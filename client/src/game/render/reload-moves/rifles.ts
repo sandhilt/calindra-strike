@@ -1,3 +1,4 @@
+import { RELOAD_CUE_AT } from '@calindra-strike/shared';
 import type { GunMove, MoveKey, MovesTrack, PartMove } from '../reload-track.ts';
 
 /**
@@ -36,6 +37,10 @@ const berserker: MovesTrack = {
     key({ phase: 'out', at: 0.36, old: { x: 0, y: 0, z: 0, rx: 0, rz: 0 } }),
     key({ phase: 'out', at: 0.5, old: { z: -1, rx: -0.2 } }),
     key({ phase: 'out', at: 0.72, old: { z: -6, y: -2, rx: -0.5 } }),
+    // Held until the spare appears: the hand stands at the point it let the empty go.
+    key({ phase: 'out', at: 1, old: { z: -6, y: -2, rx: -0.5 } }),
+    // The hand stays on its own target until the magazine is home, then starts for the handle.
+    key({ phase: 'in', at: RELOAD_CUE_AT.in, support: { x: 0, y: 0, z: 0 } }),
     key({ phase: 'bolt', at: 0.1, support: { y: -2.5, z: 2 } }),
     key({ phase: 'bolt', at: 0.4, support: { x: -4.5, y: -2.5, z: 6 } }),
     key({ phase: 'bolt', at: 0.6, support: { x: -4.5, y: -2.5, z: 6 } }),
@@ -66,6 +71,7 @@ const tyr: MovesTrack = {
     key({ phase: 'out', at: 0.3, gun: { pitch: 0.9, up: 1.5, toward: 2, side: -2 } }),
     key({ phase: 'in', at: 0.7, gun: { pitch: 0.9, up: 1.5, toward: 2, side: -2 } }),
     key({ phase: 'in', at: 0.95, gun: { pitch: 0, up: 0, toward: 0, side: 0 } }),
+    key({ phase: 'in', at: RELOAD_CUE_AT.in, support: { x: 0, y: 0, z: 0 } }),
     key({ phase: 'bolt', at: 0.5, support: { x: -3, y: -3, z: 3 } }),
     key({ phase: 'bolt', at: 0.6, support: { x: -3, y: -3, z: 3 } }),
     key({ phase: 'bolt', at: 0.7, support: { x: 0, y: 0, z: 0 } }),

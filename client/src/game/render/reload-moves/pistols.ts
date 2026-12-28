@@ -26,8 +26,9 @@ const faisca: MovesTrack = {
 /** Skuld G18: the gun lies on its side, the long magazine comes out and goes back in along the side, the slide goes on its side. */
 const skuld: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.22, gun: { roll: 1.45, side: 4 } }),
-    key({ phase: 'bolt', at: 0.55, gun: { roll: 1.45, side: 4 } }),
+    key({ phase: 'out', at: 0.22, gun: { roll: 0.9, side: 0 } }),
+    key({ phase: 'in', at: 0.2, gun: { roll: 0.9, side: 0 } }),
+    key({ phase: 'bolt', at: 0.3, gun: { roll: 1.45, side: 4 } }),
     key({ phase: 'bolt', at: 0.95, gun: { roll: 0, side: 0 } }),
   ],
 };
@@ -87,15 +88,15 @@ const corvos: MovesTrack = {
 /** Draupnir .44: muzzle up and a slap on the ejector rod dumps the cases, muzzle down for the rounds, the wrist flicks it shut. */
 const draupnir: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.2, gun: { pitch: 1.25 } }),
-    key({ phase: 'out', at: 0.44, gun: { pitch: 1.25 } }),
-    key({ phase: 'out', at: 0.47, gun: { pitch: 1.05 } }),
-    key({ phase: 'out', at: 0.53, gun: { pitch: 1.3 } }),
-    key({ phase: 'out', at: 0.62, gun: { pitch: 0.4 } }),
-    key({ phase: 'in', at: 0.2, gun: { pitch: -0.25 } }),
-    key({ phase: 'in', at: 0.7, gun: { pitch: -0.25 } }),
-    key({ phase: 'bolt', at: 0.3, gun: { pitch: 0, roll: 0.25 } }),
-    key({ phase: 'bolt', at: 0.6, gun: { pitch: 0, roll: 0 } }),
+    key({ phase: 'out', at: 0.2, gun: { pitch: 1.25, up: 3, side: -2 } }),
+    key({ phase: 'out', at: 0.44, gun: { pitch: 1.25, up: 3, side: -2 } }),
+    key({ phase: 'out', at: 0.47, gun: { pitch: 1.05, up: 3, side: -2 } }),
+    key({ phase: 'out', at: 0.53, gun: { pitch: 1.3, up: 3, side: -2 } }),
+    key({ phase: 'out', at: 0.62, gun: { pitch: 0.4, up: 2, side: -1 } }),
+    key({ phase: 'in', at: 0.2, gun: { pitch: -0.25, up: 1, side: 0 } }),
+    key({ phase: 'in', at: 0.7, gun: { pitch: -0.25, up: 1, side: 0 } }),
+    key({ phase: 'bolt', at: 0.3, gun: { pitch: 0, roll: 0.25, up: 0 } }),
+    key({ phase: 'bolt', at: 0.6, gun: { pitch: 0, roll: 0, up: 0 } }),
   ],
 };
 

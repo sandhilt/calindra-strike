@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { MapProp } from '@calindra-strike/shared';
 import {
+  BASKET_GRIP_HEIGHT_UNITS,
   FRYER_BASKET_LOWERED_UNITS,
   FRYER_BUBBLES,
   WISPS_PER_VENT,
@@ -78,7 +79,7 @@ function basketGeometry(): THREE.BufferGeometry {
 
 /**
  * The handle: a bar from the basket's wall out to a black grip over the vat rim. It belongs to the basket, so on the high tier
- * it is part of the moving geometry; on the other tiers one static copy stands where the lowered basket would hold it.
+ * it is part of the moving geometry; the other tiers draw one still copy of the lowered basket.
  */
 const HANDLE_ARM_COLOR = 0xaab1ba;
 const HANDLE_GRIP_COLOR = 0x2b2b2b;
@@ -91,7 +92,7 @@ const HANDLE_GRIP_HEIGHT_UNITS = 3;
 const HANDLE_GRIP_FROM_Z_UNITS = 17.5;
 const HANDLE_GRIP_TO_Z_UNITS = 24.5;
 /** Height of the handle's middle above the basket bottom (units): the arm and grip overlap there. */
-const HANDLE_MIDDLE_UNITS = 3;
+const HANDLE_MIDDLE_UNITS = BASKET_GRIP_HEIGHT_UNITS;
 
 /** The handle in basket-local units, its bottom at y 0 and its centre on the basket's centre. */
 function handleParts(parts: Parts): void {
@@ -102,13 +103,6 @@ function handleParts(parts: Parts): void {
   parts.box(HANDLE_GRIP_WIDTH_UNITS, HANDLE_GRIP_HEIGHT_UNITS, HANDLE_GRIP_TO_Z_UNITS - HANDLE_GRIP_FROM_Z_UNITS, HANDLE_GRIP_COLOR, {
     x: 0, y: HANDLE_MIDDLE_UNITS, z: (HANDLE_GRIP_FROM_Z_UNITS + HANDLE_GRIP_TO_Z_UNITS) / 2,
   });
-}
-
-/** The static handle of the other tiers: the lowered basket's handle, at the vat, never moving. */
-function staticHandleGeometry(): THREE.BufferGeometry {
-  const parts = new Parts();
-  handleParts(parts);
-  return parts.merge() ?? new THREE.BufferGeometry();
 }
 
 /** The fries: a raw base and a few sticks of different heights and tilts, all inside the basket's walls (units). */
@@ -191,7 +185,7 @@ interface FryerMotion {
 
 /**
  * The moving parts of every fryer: one instanced basket (and its fries), one Points for the bubbles and one for the steam.
- * A basket moves only in the hands of its fry cook; the others rest on the grate, bubbling.
+ * A basket moves only in the hands of its fry cook; the others rest in the oil, bubbling.
  */
 function createFryerMotion(items: readonly Fryer[], softBlob: () => THREE.Texture, clock: FryerClock): FryerMotion {
   const count = items.length;
@@ -300,19 +294,19 @@ function createFryerMotion(items: readonly Fryer[], softBlob: () => THREE.Textur
   };
 }
 
-/** One static handle per fryer, at the grate's place: the basket rests there and the fry cook's hand, when there is one, holds it. */
-function createStaticHandles(items: readonly Fryer[]): THREE.InstancedMesh {
-  const geometry = staticHandleGeometry();
-  const handles = new THREE.InstancedMesh(geometry, newPropMaterial(), items.length);
+/** One still basket per fryer, lowered in the oil: the fry cook's hand, when there is one, holds its grip. */
+function createStillBaskets(items: readonly Fryer[]): THREE.InstancedMesh {
+  const geometry = basketGeometry();
+  const still = new THREE.InstancedMesh(geometry, newPropMaterial(), items.length);
   const transform = new THREE.Object3D();
   items.forEach((fryer, i) => {
     transform.position.set(fryer.x, fryer.y + FRYER_BASKET_LOWERED_UNITS, fryer.z);
     transform.rotation.set(0, fryer.yaw, 0);
     transform.updateMatrix();
-    handles.setMatrixAt(i, transform.matrix);
+    still.setMatrixAt(i, transform.matrix);
   });
-  handles.frustumCulled = false;
-  return handles;
+  still.frustumCulled = false;
+  return still;
 }
 
 export interface FryerGroup {
@@ -323,30 +317,30 @@ export interface FryerGroup {
 
 /**
  * The fryers' motion, built only where `QualityProfile.fryerMotion` is on and dropped when the tier turns it off mid match.
- * Off, the fryers keep one static handle each, so every tier shows the handle.
+ * Off, the fryers keep one still basket each, so every tier shows the basket and its handle.
  */
 export function buildFryers(items: readonly Fryer[], profile: QualityProfile, softBlob: () => THREE.Texture, clock: FryerClock): FryerGroup {
   const object = new THREE.Group();
   let motion: FryerMotion | null = null;
-  let handles: THREE.InstancedMesh | null = null;
+  let stillBaskets: THREE.InstancedMesh | null = null;
   function setQuality(next: QualityProfile): void {
     if (next.fryerMotion && !motion && items.length > 0) {
-      handles?.removeFromParent();
-      if (handles) {
-        handles.geometry.dispose();
-        (handles.material as THREE.Material).dispose();
-        handles.dispose();
+      stillBaskets?.removeFromParent();
+      if (stillBaskets) {
+        stillBaskets.geometry.dispose();
+        (stillBaskets.material as THREE.Material).dispose();
+        stillBaskets.dispose();
       }
-      handles = null;
+      stillBaskets = null;
       motion = createFryerMotion(items, softBlob, clock);
       object.add(motion.object);
     } else if (!next.fryerMotion && motion) {
       motion.dispose();
       motion = null;
     }
-    if (!motion && !handles && items.length > 0) {
-      handles = createStaticHandles(items);
-      object.add(handles);
+    if (!motion && !stillBaskets && items.length > 0) {
+      stillBaskets = createStillBaskets(items);
+      object.add(stillBaskets);
     }
   }
   setQuality(profile);

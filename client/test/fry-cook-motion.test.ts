@@ -67,7 +67,7 @@ test('the arm model draws the fist where the pure arm math puts it', () => {
   }
 });
 
-test('the basket rests on the grate and hangs on the hook at the heights the kitchen gives it', () => {
+test('the basket is dipped and raised to its two heights', () => {
   for (const side of [1, -1] as const) {
     const frame = newFryCookFrame();
     const seed = fryHandSeed(side);
@@ -81,7 +81,7 @@ test('the basket rests on the grate and hangs on the hook at the heights the kit
       high = Math.max(high, basket.lift);
     }
     assert.ok(Math.abs(low - FRYER_BASKET_LOWERED_UNITS) < 0.01, `lowest ${low}`);
-    // The shake rolls the hand by a few hundredths of a radian, so the top is a fraction of a unit above the hook's height.
+    // The shake rolls the hand by a few hundredths of a radian, so the top is a fraction of a unit above the raised height.
     assert.ok(Math.abs(high - FRYER_BASKET_RAISED_UNITS) < 0.1, `highest ${high}`);
   }
 });
@@ -183,7 +183,7 @@ test('on the high tier the cook\'s working hand moves with the basket', () => wi
   assert.notDeepEqual(Array.from(sleeves.instanceMatrix.array), before, 'the arms move on high');
 }));
 
-test('on the low and performance tiers the cook holds the grip on the grate and nothing moves', () => withCanvas(() => {
+test('on the low and performance tiers the cook holds the still basket and nothing moves', () => withCanvas(() => {
   for (const profile of [QUALITY.low, QUALITY.performance]) {
     const view = buildProps(cookAndFryers, () => undefined, profile);
     const sleeves = sleevesOf(view.group);
@@ -193,6 +193,6 @@ test('on the low and performance tiers the cook holds the grip on the grate and 
   }
 }));
 
-test('the basket is lifted at least 12 units off the grate, so the lift reads from the customer side', () => {
+test('the basket is lifted at least 12 units out of the oil, so the lift reads from the customer side', () => {
   assert.ok(FRYER_BASKET_RAISED_UNITS - FRYER_BASKET_LOWERED_UNITS >= 12);
 });

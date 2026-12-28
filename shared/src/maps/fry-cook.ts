@@ -13,9 +13,9 @@ export const FRYER_Z_UNITS = 17;
 export const FRYER_TOP_UNITS = 34;
 /**
  * How far in front of the fryers the fry cook stands (units). From here the arm, 20 units from shoulder to grip, reaches the
- * lowered grip with the hand just under the shoulder (tuning value derived from the arm: see prop-motion.ts).
+ * lowered grip, held over the vat's rim, with the basket on the vat's centre (derived from the arm: see prop-motion.ts).
  */
-export const FRY_COOK_STANDOFF_UNITS = 25.41;
+export const FRY_COOK_STANDOFF_UNITS = 29.7;
 
 /** The hand that works a basket: a fry cook has one hand per basket, the left one on the lower fryer of its pair. */
 export type FryHand = 'left' | 'right';

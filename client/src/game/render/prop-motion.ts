@@ -227,7 +227,7 @@ export function flamePose(out: FlamePose, seconds: number, seed: number): void {
 export const SHOULDER_X_UNITS = 15.5;
 export const SHOULDER_Y_UNITS = 58.5;
 /** A fryer basket's grip: its centre sits this high above the basket's bottom and this far toward the handle's end (units). */
-export const BASKET_GRIP_HEIGHT_UNITS = 3;
+export const BASKET_GRIP_HEIGHT_UNITS = 10.5;
 export const BASKET_GRIP_REACH_UNITS = 21;
 /** The point of the hand that closes on the grip, in the arm's frame from its shoulder (units): the lower half of the hand. */
 const FIST_X_UNITS = 1.4;
@@ -235,17 +235,17 @@ const FIST_Y_UNITS = -20;
 const FIST_RADIUS_UNITS = Math.hypot(FIST_X_UNITS, FIST_Y_UNITS);
 
 /**
- * The basket's bottom above the vat top: raised hangs on the hook, lowered rests on the grate over the oil (units). The fry cook
- * lowers it to the grate and lifts it to the hook, and the grip rides these two heights.
+ * The basket's bottom above the vat top: raised it drains clear of the rim, lowered it sits under the oil (units). The fry cook
+ * dips it and lifts it, and the grip rides these two heights: lowered, the handle still clears the rim.
  */
-export const FRYER_BASKET_RAISED_UNITS = 14;
-export const FRYER_BASKET_LOWERED_UNITS = 2;
+export const FRYER_BASKET_RAISED_UNITS = 8;
+export const FRYER_BASKET_LOWERED_UNITS = -4;
 
 /**
  * One cycle of a fry cook's hand, in seconds (tuning values): reach to the grip, lift, shake the basket twice or three times to
  * drain, hold it up, lower it into the oil, let go, and wait while it fries. The basket moves only while a hand holds it.
  */
-export const FRY_CYCLE_SECONDS = 16;
+export const FRY_CYCLE_SECONDS = 12;
 const FRY_REACH_SECONDS = 0.8;
 const FRY_LIFT_SECONDS = 1.2;
 const FRY_SHAKE_SECONDS = 1.2;
@@ -255,7 +255,7 @@ const FRY_SHAKE_RAD = 0.035;
 const FRY_HOLD_SECONDS = 0.6;
 const FRY_LOWER_SECONDS = 1.2;
 const FRY_RELEASE_SECONDS = 0.8;
-/** The frying wait is what is left of the cycle: the basket rests on the grate in the oil and bubbles. */
+/** The frying wait is what is left of the cycle: the basket sits in the oil and bubbles. */
 const FRY_WAIT_SECONDS = FRY_CYCLE_SECONDS - FRY_REACH_SECONDS - FRY_LIFT_SECONDS - FRY_SHAKE_SECONDS - FRY_HOLD_SECONDS - FRY_LOWER_SECONDS - FRY_RELEASE_SECONDS;
 const T_REACH = FRY_WAIT_SECONDS;
 const T_LIFT = T_REACH + FRY_REACH_SECONDS;
@@ -352,17 +352,17 @@ function gripFromShoulder(side: 1 | -1, gripY: number): FryPoint {
 }
 
 interface FryKeys {
-  /** The hand on the grip with the basket on the grate. */
+  /** The hand on the grip with the basket in the oil. */
   readonly grip: Readonly<ArmPose>;
-  /** The hand on the grip with the basket on the hook. */
-  readonly hook: Readonly<ArmPose>;
+  /** The hand on the grip with the basket raised. */
+  readonly raised: Readonly<ArmPose>;
 }
 
 /** The two holds of each arm, solved once: the arms reach the grips' heights on the basket's own path. */
 function solveKeys(side: 1 | -1): FryKeys {
   const grip = reachAngles(side, gripFromShoulder(side, FRYER_BASKET_LOWERED_UNITS + BASKET_GRIP_HEIGHT_UNITS), { pitch: 0.2, roll: 0 });
-  const hook = reachAngles(side, gripFromShoulder(side, FRYER_BASKET_RAISED_UNITS + BASKET_GRIP_HEIGHT_UNITS), grip);
-  return { grip, hook };
+  const raised = reachAngles(side, gripFromShoulder(side, FRYER_BASKET_RAISED_UNITS + BASKET_GRIP_HEIGHT_UNITS), grip);
+  return { grip, raised };
 }
 
 const KEYS_RIGHT = solveKeys(1);
@@ -383,7 +383,7 @@ function blend(out: ArmPose, from: Readonly<ArmPose>, to: Readonly<ArmPose>, u: 
   return out;
 }
 
-/** The hand's and the basket's poses at one moment of a fry cook's cycle. `lift` is 0 on the grate and 1 on the hook. */
+/** The hand's and the basket's poses at one moment of a fry cook's cycle. `lift` is 0 in the oil and 1 raised. */
 export interface FryCookFrame {
   readonly hand: ArmPose;
   readonly basket: ArmPose;
@@ -403,7 +403,7 @@ export function fryCycleSeconds(seconds: number, seed: number): number {
 /**
  * The hand and the basket of one fry cook's arm `side` at `seconds`, with the hand's `seed`. While the basket moves the hand
  * holds its grip with the same angles, so the hand and the grip are one position by construction. While the hand reaches,
- * releases or the basket waits in the oil, the basket stays on the grate and only the hand moves.
+ * releases or the basket waits in the oil, the basket stays in the oil and only the hand moves.
  */
 export function fryCookFrame(out: FryCookFrame, side: 1 | -1, seconds: number, seed: number): FryCookFrame {
   const keys = keysOf(side);
@@ -422,22 +422,22 @@ export function fryCookFrame(out: FryCookFrame, side: 1 | -1, seconds: number, s
     }
   } else if (tau < T_SHAKE) {
     const u = smoothstepUnit((tau - T_LIFT) / FRY_LIFT_SECONDS);
-    blend(hand, keys.grip, keys.hook, u);
+    blend(hand, keys.grip, keys.raised, u);
     blend(basket, hand, hand, 0);
     out.lift = u;
   } else if (tau < T_HOLD) {
     const shake = FRY_SHAKE_RAD * Math.sin((2 * Math.PI * FRY_SHAKE_COUNT * (tau - T_SHAKE)) / FRY_SHAKE_SECONDS);
-    hand.pitch = keys.hook.pitch;
-    hand.roll = keys.hook.roll + shake;
+    hand.pitch = keys.raised.pitch;
+    hand.roll = keys.raised.roll + shake;
     blend(basket, hand, hand, 0);
     out.lift = 1;
   } else if (tau < T_LOWER) {
-    blend(hand, keys.hook, keys.hook, 0);
+    blend(hand, keys.raised, keys.raised, 0);
     blend(basket, hand, hand, 0);
     out.lift = 1;
   } else if (tau < T_RELEASE) {
     const u = smoothstepUnit((tau - T_LOWER) / FRY_LOWER_SECONDS);
-    blend(hand, keys.hook, keys.grip, u);
+    blend(hand, keys.raised, keys.grip, u);
     blend(basket, hand, hand, 0);
     out.lift = 1 - u;
   } else {
@@ -448,7 +448,7 @@ export function fryCookFrame(out: FryCookFrame, side: 1 | -1, seconds: number, s
   return out;
 }
 
-/** The arm of a fry cook holding its grip on the grate: what the hand shows when the basket does not move (low and performance tiers). */
+/** The arm of a fry cook holding its grip over the oil: what the hand shows when the basket does not move (low and performance tiers). */
 export function fryGripPose(out: ArmPose, side: 1 | -1): ArmPose {
   const grip = keysOf(side).grip;
   out.pitch = grip.pitch;

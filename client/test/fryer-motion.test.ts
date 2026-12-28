@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import type { MapProp } from '@calindra-strike/shared';
 import { buildProps } from '../src/game/render/props.ts';
 import {
+  BASKET_GRIP_HEIGHT_UNITS,
   FRYER_BASKET_LOWERED_UNITS,
+  FRYER_BASKET_RAISED_UNITS,
   FRYER_BUBBLES,
   FRYER_BUBBLE_LIFE_SECONDS,
   FRYER_BUBBLE_MAX_ALPHA,
@@ -22,24 +24,26 @@ import { MapBuilder, type Box } from '@calindra-strike/shared';
 import { buildKitchen } from '../../shared/src/maps/shopping-kitchens.ts';
 import { Room } from '../../shared/src/maps/room.ts';
 
-/**
- * The grate's height above the vat top, read from the built kitchen: the bars are the 1 by 14 boxes over the first vat
- * (a 24 by 32 box). Nothing here is the motion's own constant, so the lowered basket is checked against the geometry.
- */
-function grateAboveVat(): number {
+/** The oil's surface and the rim's top above the vat top, read from the built kitchen, not from the motion's own constants. */
+function vatHeights(): { oil: number; rim: number } {
   const b = new MapBuilder();
   buildKitchen(new Room(b, 0, 0, 0), 'kfg');
   const size = (box: Box) => [box.max.x - box.min.x, box.max.z - box.min.z] as const;
-  const centreX = (box: Box) => (box.min.x + box.max.x) / 2;
   const vat = b.boxes.find((box) => { const [w, d] = size(box); return w === 24 && d === 32; });
   assert.ok(vat, 'the kitchen builds a fryer vat');
-  const bars = b.boxes.filter((box) => { const [w, d] = size(box); return w === 1 && d === 14 && Math.abs(centreX(box) - centreX(vat)) < 12; });
-  assert.equal(bars.length, 3, 'three grate bars over the vat');
-  return Math.max(...bars.map((bar) => bar.max.y)) - vat.max.y;
+  const inside = b.boxes.filter((box) => box.min.y >= vat.max.y && box.min.x >= vat.min.x && box.max.x <= vat.max.x && box.max.z <= vat.max.z && box.min.z >= vat.min.z);
+  const oil = inside.find((box) => { const [w, d] = size(box); return w === 20 && d === 26; });
+  const rims = inside.filter((box) => Math.abs(box.max.y - box.min.y - 4) < 1e-6);
+  assert.ok(oil, 'the vat has oil');
+  assert.equal(rims.length, 4, 'the vat has a rim on each side');
+  return { oil: oil.max.y - vat.max.y, rim: Math.max(...rims.map((r) => r.max.y)) - vat.max.y };
 }
 
-test('the basket rests on the grate the kitchen builds over the oil', () => {
-  assert.equal(FRYER_BASKET_LOWERED_UNITS, grateAboveVat());
+test('the lowered basket dips under the oil, its handle clears the rim, and raised it hangs clear of both', () => {
+  const { oil, rim } = vatHeights();
+  assert.ok(FRYER_BASKET_LOWERED_UNITS < oil - 3, 'the bottom of the basket is well under the oil');
+  assert.ok(FRYER_BASKET_LOWERED_UNITS + BASKET_GRIP_HEIGHT_UNITS - 1 > rim, 'the handle passes over the rim');
+  assert.ok(FRYER_BASKET_RAISED_UNITS > rim, 'the raised basket drains over the rim');
 });
 
 /** The fryer's soft bubble texture is drawn on a canvas, which the node test runner does not have. */
@@ -114,7 +118,7 @@ test('buildProps builds the basket and the bubbles only on high, and disposes th
   const points = (root: THREE.Object3D) => root.getObjectsByProperty('isPoints', true) as THREE.Points[];
 
   const view = buildProps(fryers, () => undefined, QUALITY.performance);
-  assert.equal(instanced(view.group).length, 1, 'performance keeps one static handle per fryer');
+  assert.equal(instanced(view.group).length, 1, 'performance keeps one still basket per fryer');
   assert.equal(instanced(view.group)[0].count, fryers.length);
   assert.equal(points(view.group).length, 0);
   view.update(0.5, 0);
@@ -125,7 +129,7 @@ test('buildProps builds the basket and the bubbles only on high, and disposes th
   handle.geometry.addEventListener('dispose', () => { disposedHandles++; });
   (handle.material as THREE.Material).addEventListener('dispose', () => { disposedHandles++; });
   view.setQuality(QUALITY.high);
-  assert.equal(disposedHandles, 2, 'the static handles free their geometry and material');
+  assert.equal(disposedHandles, 2, 'the still baskets free their geometry and material');
   const [basket] = instanced(view.group);
   assert.ok(basket, 'high builds one instanced basket for the fryers');
   assert.equal(basket.count, fryers.length);
@@ -136,14 +140,14 @@ test('buildProps builds the basket and the bubbles only on high, and disposes th
   basket.geometry.computeBoundingBox();
   assert.ok((basket.geometry.boundingBox?.max.z ?? 0) > 10, 'the handle is part of the basket geometry on high');
   const before = Array.from(basket.instanceMatrix.array);
-  // The right hand lifts its basket from the cycle's 11.0 s to 12.2 s, so 11.5 s is mid-lift.
-  view.update(11.5, 0);
+  // The right hand lifts its basket from the cycle's 7.0 s to 8.2 s, so 7.5 s is mid-lift.
+  view.update(7.5, 0);
   assert.notDeepEqual(Array.from(basket.instanceMatrix.array), before, 'the basket moves on high');
 
   let disposedBasket = 0;
   basket.geometry.addEventListener('dispose', () => { disposedBasket++; });
   view.setQuality(QUALITY.low);
-  assert.equal(instanced(view.group).length, 1, 'low drops the basket and keeps the static handle');
+  assert.equal(instanced(view.group).length, 1, 'low drops the basket and keeps the still one');
   assert.equal(points(view.group).length, 0);
   assert.equal(disposedBasket, 1);
 

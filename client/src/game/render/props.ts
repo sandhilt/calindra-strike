@@ -227,7 +227,7 @@ function buildStaff(items: readonly PropOf<'staff'>[], ctx: PropContext): PropGr
     hands.setMatrixAt(index, matrix);
   };
   let fryerMotion = ctx.profile.fryerMotion;
-  /** A fry cook's arm: the working hand follows its basket while the fryers move, holds the grip on the grate otherwise, and rests when the cook has no basket in that hand. */
+  /** A fry cook's arm: the working hand follows its basket while the fryers move, holds the still basket otherwise, and rests when the cook has no basket in that hand. */
   const fryArm = (s: PropOf<'staff'>, side: 1 | -1, seconds: number | null): Readonly<ArmPose> => {
     if (!s.fryHands?.includes(side > 0 ? 'right' : 'left')) return ARM_REST;
     if (seconds === null || !fryerMotion) return fryGripPose(pose, side);

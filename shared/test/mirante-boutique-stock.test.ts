@@ -1,10 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { STORE_BRANDS, getMaps, type BoutiqueBrand } from '../src/index.ts';
+import { STORE_BRANDS, buildMaps, type BoutiqueBrand } from '../src/index.ts';
 import { DECK3, FACADE_Z, Z } from '../src/maps/shopping-levels.ts';
 import type { Box } from '../src/maps/types.ts';
 
-const shopping = getMaps().find((m) => m.id === 'shopping');
+// The authored fixtures: the carve (`carveCoplanarOverlaps`) splits a solid into pieces, which is not a new fixture.
+const shopping = buildMaps().find((m) => m.id === 'shopping');
 if (!shopping) throw new Error('no shopping map');
 
 /** The boutiques whose side walls and tables used to read as bare, checked on the built map. */

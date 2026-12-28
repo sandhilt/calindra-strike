@@ -524,19 +524,24 @@ const FRAMES = [0x161616, 0xd71f26, 0x6b4a32, 0xf5f5f5];
  * fights that surface for the pixel and flickers as the camera moves. Lenses sit this far above what holds them.
  */
 const LENS_LIFT_UNITS = 0.2;
+/** How far a lens's bottom stands above the bridge's bottom (units): both are drawn from the same level otherwise. */
+const LENS_BRIDGE_CLEAR_UNITS = 0.05;
 
 function glasses(r: Room, x: number, z: number, y: number, tint: Hex): void {
   const base = y + LENS_LIFT_UNITS;
-  r.box(x - 4.5, z, 7, 1.4, 5, base, 'glass', tint);
-  r.box(x + 4.5, z, 7, 1.4, 5, base, 'glass', tint);
+  // The bridge starts level with the lenses' bottom; the lenses start a hair higher, so the two bottoms never share a plane.
+  const lensBase = base + LENS_BRIDGE_CLEAR_UNITS;
+  r.box(x - 4.5, z, 7, 1.4, 5 - LENS_BRIDGE_CLEAR_UNITS, lensBase, 'glass', tint);
+  r.box(x + 4.5, z, 7, 1.4, 5 - LENS_BRIDGE_CLEAR_UNITS, lensBase, 'glass', tint);
   r.box(x, z, 3, 1.2, 1.2, base + 3, 'charcoal', 0x161616);
 }
 
 /** A pair of sunglasses lying on a table, lenses up. */
 function glassesFlat(r: Room, x: number, z: number, y: number, tint: Hex): void {
   const base = y + LENS_LIFT_UNITS;
-  r.box(x - 4.5, z, 7, 5, 1.4, base, 'glass', tint);
-  r.box(x + 4.5, z, 7, 5, 1.4, base, 'glass', tint);
+  const lensBase = base + LENS_BRIDGE_CLEAR_UNITS;
+  r.box(x - 4.5, z, 7, 5, 1.4 - LENS_BRIDGE_CLEAR_UNITS, lensBase, 'glass', tint);
+  r.box(x + 4.5, z, 7, 5, 1.4 - LENS_BRIDGE_CLEAR_UNITS, lensBase, 'glass', tint);
   r.box(x, z, 3, 1.2, 1.2, base, 'charcoal', 0x161616);
 }
 

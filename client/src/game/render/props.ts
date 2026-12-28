@@ -253,6 +253,8 @@ function buildClothesRacks(items: readonly PropOf<'clothesRack'>[], ctx: PropCon
 }
 
 const ESCALATOR_STEP_COLOR = 0xaeb4bb;
+/** How far each moving tread stops short of its run's ends (units): the ends meet the balcony edge and the apron (look only). */
+const ESCALATOR_TREAD_INSET_UNITS = 0.1;
 const ESCALATOR_RISER_COLOR = 0x4a4e55;
 const ESCALATOR_NOSING_COLOR = 0xf2c200;
 
@@ -307,7 +309,8 @@ function buildEscalators(items: readonly PropOf<'escalator'>[], ctx: PropContext
         const length = slot.treadTo - slot.treadFrom;
         if (slot.treadOn && length > 0.01) {
           const thick = Math.min(TREAD_THICKNESS_UNITS, slot.treadTop);
-          place(treads, index, e, yaws[n], (slot.treadFrom + slot.treadTo) / 2, slot.treadTop - thick / 2, length, thick, width);
+          // The treads stop a hair short of their ends: at the top the tread would share the plane of the balcony edge it runs into.
+          place(treads, index, e, yaws[n], (slot.treadFrom + slot.treadTo) / 2, slot.treadTop - thick / 2, length - ESCALATOR_TREAD_INSET_UNITS, thick, width);
         } else {
           place(treads, index, e, yaws[n], 0, 0, 0, 0, 0);
         }

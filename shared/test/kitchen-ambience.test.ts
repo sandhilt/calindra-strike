@@ -58,7 +58,8 @@ describe('kitchen ambience on Shopping Valhalla', () => {
 
   it('puts fire only where something is cooked over fire: burners, grills and the wood oven', () => {
     for (const f of flames) {
-      assert.ok(f.size >= 6 && f.size <= 24, `a flame ${f.size} units tall`);
+      // A ring flame's prop is 4 units: the tongues it draws are shorter still (kitchen-flame.ts).
+      assert.ok(f.size >= 3 && f.size <= 24, `a flame ${f.size} units tall`);
       const near = cooks.some((c) => Math.abs(c.x - f.x) <= KITCHEN_HALF_WIDTH && Math.sign(c.z) === Math.sign(f.z));
       assert.ok(near, `a flame at ${f.x},${f.z} with no cooking sound in its kitchen`);
     }

@@ -82,9 +82,9 @@ export class Room {
     this.b.prop({ kind: 'clothesRack', x: this.ox + x, y: this.oy + y, z: this.oz + z, yaw: GAZE_YAW[gaze], length, palette });
   }
 
-  /** A flame `size` units tall standing at (x, z) on height y. */
-  flame(x: number, z: number, y: number, size: number, style?: 'burner'): void {
-    this.b.prop({ kind: 'flame', x: this.ox + x, y: this.oy + y, z: this.oz + z, size, ...(style ? { burner: true } : {}) });
+  /** A flame `size` units tall standing at (x, z) on height y; `style` makes it a gas burner's blue and/or a ring round the cookware over it. */
+  flame(x: number, z: number, y: number, size: number, style?: { burner?: true; ring?: 'all' | 'sides' }): void {
+    this.b.prop({ kind: 'flame', x: this.ox + x, y: this.oy + y, z: this.oz + z, size, ...style });
   }
 
   steam(x: number, z: number, y: number): void {

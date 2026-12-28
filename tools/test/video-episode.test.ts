@@ -87,6 +87,21 @@ test('the topic column lights exactly one topic in every narrated scene of novid
   assert.equal(topicsAt(shops.end - 10), '', 'the shop signs stay in view')
 })
 
+test('the side list never shows a topic before the video reaches it', () => {
+  const { agenda, topicsAt, TOPICS } = createRequire(import.meta.url)('../video/episodes/novidades-upstream/agenda.mjs')
+  const { blocks } = timeline({ ...episode, CUES, CUTS }, measured)
+  agenda(blocks, [], episode.LINES)
+  for (const [i, b] of blocks.entries()) {
+    if (['cover', 'open', 'end', 'close'].includes(b.id)) continue
+    const id = b.id.startsWith('b_') ? blocks[i + 1]?.id : b.id
+    const group = TOPICS.find(([, topics]: [string, [string, string][]]) => topics.some(([key]) => key.split(',').includes(id)))
+    if (!group) continue
+    const cur = group[1].findIndex(([key]: [string, string]) => key.split(',').includes(id))
+    const html = topicsAt(b.start + 0.1)
+    for (const [, name] of group[1].slice(cur + 1)) assert.ok(!html.includes('>' + name + '</div>'), name + ' at ' + b.id)
+  }
+})
+
 test('every change of subject gets a banner or a breath, and finished chapters fold', () => {
   const { agenda, topicsAt, bannerAt, TOPICS } = createRequire(import.meta.url)('../video/episodes/novidades-upstream/agenda.mjs')
   const { blocks, total } = timeline({ ...episode, CUES, CUTS }, measured)

@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- The release video's side topic list draws a topic only once the video reaches it: a topic to come is not drawn, and its row slides in from the right when the topic starts (`topicsAt` in `tools/video/episodes/novidades-upstream/agenda.mjs`, row timing in `topic-rows.mjs`). The closing recap of the 8 modes still shows all of them.
+
 - A pan or a pot on a food court burner heats over one gas flame again, instead of a ring of small loose tongues. The flame is cut flat at the bottom of the cookware (`under` on the `flame` prop), so it still never passes through it, and the brick grills' flames stand close enough to read as one fire. `client/test/kitchen-flame.test.ts` checks that each burner has one flame that stays under its cookware.
 - The toy train's track in Tô de Brinques is drawn by the client along the path the train drives (`trackLoop` and `addTrack` in `client/src/game/render/toy-train.ts`): bed, rails and sleepers form one closed band, so the rails no longer cross or stop short at the corners. The corners have a 14 unit radius instead of 6, and the eight straight bars left the shared map (`toDeBrinques` in `shared/src/maps/shopping-boutiques.ts`). No `PROTOCOL_VERSION` bump, since the removed boxes were look-only.
 - Whoever watches a sniper in first person, as a spectator or after dying in an elimination round, sees the scope: the mask and the first zoom level while the followed player has it up (`watchedFov` in `client/src/game/render/ads-view.ts`). Until now the gun disappeared and nothing took its place. Client only, from the `RF_ZOOM` flag that was already on the wire.

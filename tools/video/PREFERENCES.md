@@ -42,7 +42,7 @@ How the owner of these videos wants them made. Read this before writing a script
 - Show a scene once. When a scene has a sound, let it be heard on that first visit instead of coming back to the same place later for the sound.
 - Show every variation of a set. Show them side by side at the same time, in a grid that loops two or three times so they can be read.
 - Explain a mode step by step with a real match: goal, route, rules, time limits, special events. Keep each step to one or two short sentences. 67 seconds for Eu Entrego felt slow.
-- Keep a topic column on the right with every topic of the current chapter and light the current one. Hide it where a card already uses that side.
+- The side topic list never gives away what comes next. It shows the topics of the current chapter told so far and lights the current one; a topic to come is not drawn, and its row slides in from the right when the topic starts (about 0.45 s, 0.4 s after the chapter card for a chapter's first topic). The closing recap of the modes shows all of them. Hide the list where a card already uses that side.
 - Every change of subject gets a small banner with the chapter and the topic. It sits in the top left corner, where no gun or subject is.
 - A finished chapter folds into a green pill at the top of the topic column.
 - No static or empty scene. People move and the camera glides.

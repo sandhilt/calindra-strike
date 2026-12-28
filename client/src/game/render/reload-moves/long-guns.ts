@@ -91,14 +91,15 @@ const trovao: MovesTrack = {
   ],
 };
 
-/** Tempestade X14: stays upright but swings its right side towards the player, muzzle to the left. Shells go into the side port, and the run ends with a tap on the bolt release instead of a pump. */
+/** Where the Tempestade is held: on its side in the middle of the view, muzzle to the left, the loading port underneath turned to the eye. */
+const TEMPEST_SHOWN = { pitch: 0.05, yaw: 1.05, roll: -1, side: 7.9, up: 7.9, toward: -2.5 } as const;
+
+/** Tempestade X14: laid on its side, pairs of shells are pushed in (`pairPose` rocks the gun), then it is turned back upright. */
 const tempestade: MovesTrack = {
   keys: [
-    key({ phase: 'start', at: 1, gun: { roll: 0.9, yaw: 0.5, side: -0.8, up: 0.4, toward: -0.3 } }),
-    key({ phase: 'load', at: 1, gun: { roll: 0.9, yaw: 0.5, side: -0.8, up: 0.4, toward: -0.3 } }),
-    key({ phase: 'pump', at: 0.5, gun: { roll: 0.3, yaw: 0.25, side: -0.4, up: 0.2 } }),
-    key({ phase: 'pump', at: 0.8, gun: { roll: 0, yaw: 0, side: 0, up: -0.4 } }),
-    key({ phase: 'pump', at: 0.92, gun: { up: 0 } }),
+    key({ phase: 'start', at: 1, gun: TEMPEST_SHOWN }),
+    key({ phase: 'load', at: 1, gun: TEMPEST_SHOWN }),
+    key({ phase: 'pump', at: 0.9, gun: { pitch: 0, yaw: 0, roll: 0, side: 0, up: 0, toward: 0 } }),
   ],
 };
 

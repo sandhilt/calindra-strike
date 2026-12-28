@@ -376,6 +376,12 @@ export interface ReloadRig {
   supportBoltGrip: THREE.Vector3 | null;
   /** Shotgun shell, hidden at rest. */
   shell: THREE.Object3D | null;
+  /** The front and rear shell of a pair held together inside `shell`; null for a gun fed one at a time. */
+  shellPair: readonly [THREE.Object3D, THREE.Object3D] | null;
+  /** How far the glove travels to push one shell of a pair home, in model units. */
+  shellStroke: number;
+  /** The fingers under a held pair, which carry the rear shell. */
+  shellFingers: THREE.Object3D | null;
   /** The sniper's spent cartridge, hidden until the bolt throws it. */
   casing: THREE.Object3D | null;
   /** Where the supporting hand goes to swap the magazine or feed a shell. */
@@ -881,6 +887,35 @@ const HANDLE_NOTCH_UNITS = 1.2;
 /** The loose shotgun shell is drawn this many times its size, so a round reads at the viewer's arm's length (tuning value). */
 const SHOTGUN_SHELL_SCALE = 3.4;
 
+/** Where the front shell of a held pair sits behind the port, in model units (a tuning value). */
+export const PAIR_STAGED_UNITS = 5.5;
+
+/** Two shells held one behind the other: their size, and how far apart their middles are (tuning values). */
+const PAIR_SHELL = { scale: 1.9, spacing: 9.2, staged: PAIR_STAGED_UNITS, below: 4.4 } as const;
+
+/** A dark loading port under the receiver, and the two shells the hand holds behind it, hidden until the reload shows them. */
+function buildShellPair(g: THREE.Group, rig: ReloadRig, [, height, , y, z]: BoxShape): void {
+  const underside = y - height / 2;
+  bx(g, 2.6, 0.3, 8, mats.poly, 0, underside - 0.05, z - 5);
+  bx(g, 3.1, 0.2, 8.6, mats.steel, 0, underside, z - 5);
+  const { scale, spacing, staged, below } = PAIR_SHELL;
+  const pair = part(g, 0, underside - below, z - 7);
+  const shells = [0, 1].map((i) => {
+    const shell = part(pair, 0, 0, staged + i * spacing);
+    shell.scale.setScalar(scale);
+    cyl(shell, 0.95, 3.4, mats.hull, 0, 0, 0);
+    cyl(shell, 1.15, 1.3, mats.cartridge, 0, 0, 2.3);
+    return shell;
+  });
+  rig.shellFingers = bx(pair, 1.4, 1.6, 11, mats.glove, 2.4, -0.4, 0);
+  pair.visible = false;
+  rig.shell = pair;
+  rig.shellPair = [shells[0], shells[1]];
+  rig.shellStroke = spacing;
+  // Behind the rear shell, with the thumb on its base.
+  rig.handTarget.set(0, underside - below - 0.5, z - 7 + staged + spacing + 6);
+}
+
 function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['shotgun']): void {
   modelBox(g, geometry.receiver, mats.gun);
   modelBox(g, geometry.barrel, mats.steel);
@@ -891,15 +926,19 @@ function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily
   stock(g, geometry.stock);
   if (rig.dot) reflexSight(g, rig.dot);
   bx(g, 2.2, 5, 2.6, mats[geometry.furniture], 0, -2.4, 3.5, -0.4);
-  const shell = part(g, -0.5, -2.3, -5);
-  shell.scale.setScalar(SHOTGUN_SHELL_SCALE);
-  cyl(shell, 0.95, 3.4, mats.hull, 0, 0, 0);
-  cyl(shell, 1.05, 1, mats.brass, 0, 0, 1.9);
-  shell.visible = false;
+  if (geometry.loadingPort) {
+    buildShellPair(g, rig, geometry.receiver);
+  } else {
+    const shell = part(g, -0.5, -2.3, -5);
+    shell.scale.setScalar(SHOTGUN_SHELL_SCALE);
+    cyl(shell, 0.95, 3.4, mats.hull, 0, 0, 0);
+    cyl(shell, 1.05, 1, mats.brass, 0, 0, 1.9);
+    shell.visible = false;
+    rig.shell = shell;
+    rig.handTarget.set(0, -3.4, -7);
+  }
   rig.bolt = pump;
   rig.boltPull.set(0, 0, 5);
-  rig.shell = shell;
-  rig.handTarget.set(0, -3.4, -7);
 }
 
 /**
@@ -1236,6 +1275,9 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
     clipRounds: null,
     clipGrip: null,
     clipThumb: null,
+    shellFingers: null,
+    shellPair: null,
+    shellStroke: 0,
     magDown: new THREE.Vector3(0, -1, 0),
     bolt: null,
     boltPull: new THREE.Vector3(),

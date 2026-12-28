@@ -73,6 +73,8 @@ export interface ShellMechanism {
    */
   handLeaves: number;
   close: ActionClose;
+  /** Rounds are held and pushed in two at a time, one behind the other, instead of one by one. */
+  readonly pairs?: boolean;
 }
 
 /** A belt-fed gun: the feed cover opens, the belt comes off the tray, a fresh box and belt go on. */
@@ -266,9 +268,9 @@ export const RELOAD_STYLES = {
     handLeaves: 0.45,
     close: { pull: 1, lift: false, hand: 'support', work: [0.45, 0.72, 0.72, 0.96] },
   },
-  /** Tempestade X14: self-loading, so the gun is held flatter, rounds go in from the side and the bolt release shuts it. */
+  /** Tempestade X14: laid on its side, rounds are pushed in two at a time and the bolt release shuts it. */
   shellsSideRelease: {
-    kind: 'shells', moves: LONG_GUN_MOVES.shellsSideRelease, tilt: 0.32, feedFrom: [6, -12, -2],
+    kind: 'shells', moves: LONG_GUN_MOVES.shellsSideRelease, pairs: true, tilt: 0.1, feedFrom: [13, -3, 3],
     // The release sits on the receiver beside the port, under the thumb that just fed the last round: nothing to reach for.
     handLeaves: 0.9,
     close: { pull: 0.22, lift: false, hand: 'support', work: [0, 0.14, 0.16, 0.3] },

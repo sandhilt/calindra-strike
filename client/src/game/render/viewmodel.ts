@@ -7,7 +7,7 @@ import { raisedShieldPose } from './shield-pose.ts';
 import { ADS_BLEND_SECONDS, aimOffset, bobKeep } from './ads-view.ts';
 import { DrumView, type DrumRounds } from './drum-view.ts';
 import { RESTING_RELOAD_POSE, type ReloadPose, boltCyclePose, reloadPose, shellPickupOf } from './reload-anim.ts';
-import { MAG_FALL_UNITS, poseClip, poseMagazines, supportHandAt } from './reload-hands.ts';
+import { MAG_FALL_UNITS, poseClip, poseShellPair, poseMagazines, supportHandAt } from './reload-hands.ts';
 import { buildSingleWeapon, buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, showAmmoPips, type WeaponModel, type WeaponPart, type WeaponSkin } from './weapons3d.ts';
 import { firingPistol, pairCursor, type PistolHand } from './dual-pistols.ts';
 import { disposeMeshes } from './dispose-meshes.ts';
@@ -895,6 +895,7 @@ export class ViewModel {
     if (rig.shell) {
       rig.shell.visible = pose.shellVisible;
       rig.shell.position.copy(this.shellRest).addScaledVector(this.shellPickup, pose.shellLift);
+      if (rig.shellPair) poseShellPair(rig, pose);
     }
     if (this.leftHand) {
       supportHandAt(rig, pose, this.magazine, this.shellPickup, this.supportTarget);

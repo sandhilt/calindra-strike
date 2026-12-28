@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RELOAD_CUE_AT, WEAPON, WEAPONS, reloadCursor, reloadTotalTicks } from '@calindra-strike/shared';
 import { buildSingleWeapon, poseFeed } from '../src/game/render/weapons3d.ts';
 import { reloadMechanism, reloadPose, shellPickupOf } from '../src/game/render/reload-anim.ts';
-import { MAG_FALL_UNITS, type MagazinePair, poseClip, poseMagazines, supportHandAt } from '../src/game/render/reload-hands.ts';
+import { MAG_FALL_UNITS, type MagazinePair, poseClip, poseMagazines, poseShellPair, supportHandAt } from '../src/game/render/reload-hands.ts';
 import { reachedPath } from '../src/game/render/belt-anim.ts';
 import { SPARE_APPEARS_DELAY, type ActionClose, type ReloadMechanism } from '../src/game/render/reload-style.ts';
 import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
@@ -143,6 +143,21 @@ test('a clip-fed gun keeps its magazine in, with the glove at the clip while the
     pushed = pose.clipPush;
   }
   assert.equal(pushed, 1, 'the rounds are home on the in cue');
+});
+
+test('a pair of shells goes home in order, with the fingers leaving with the rear one', () => {
+  const { rig } = buildSingleWeapon(WEAPON.TEMPESTADE);
+  assert.ok(rig.shellPair && rig.shellFingers);
+  const [front, rear] = rig.shellPair;
+  const at = (shell: number, t: number) => {
+    const pose = reloadPose({ phase: 'shell', t, shell }, WEAPON.TEMPESTADE, 7);
+    poseShellPair(rig, pose);
+    return [front.visible, rear.visible];
+  };
+  assert.deepEqual(at(0, 0.7), [true, true], 'two shells are held at the port');
+  assert.deepEqual(at(1, 0.2), [false, true], 'the front one is home first');
+  assert.deepEqual(at(1, 0.99), [false, false]);
+  assert.deepEqual(at(6, 0.2), [false, true], 'an odd last shell comes alone');
 });
 
 /**

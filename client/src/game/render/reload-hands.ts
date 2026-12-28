@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { beltEndAt } from './belt-anim.ts';
 import type { ReloadPose } from './reload-anim.ts';
-import type { ReloadRig } from './weapons3d.ts';
+import { PAIR_STAGED_UNITS, type ReloadRig } from './weapons3d.ts';
 
 /** Where the magazine the hand is working with stands, in the gun's own frame. */
 interface MagazineAt {
@@ -55,6 +55,8 @@ const TRACK_CLIP = new THREE.Vector3();
 
 /** How far the glove's thumb travels as it pushes the rounds off a clip (model units, a tuning value). */
 const CLIP_PUSH_UNITS = 4.6;
+/** How far a shell rises into the receiver as it goes home, and where the front one is held behind the port (model units). */
+const PAIR_ENTRY_RISE_UNITS = 5.6;
 /** Where the emptied clip flies to from its seat, and how far it tumbles (model units and radians, tuning values). */
 const CLIP_FLIGHT = new THREE.Vector3(-2, 9, 6);
 const CLIP_TUMBLE_RAD = 4;
@@ -70,6 +72,25 @@ export function poseClip(rig: ReloadRig, pose: ReloadPose): void {
   if (rig.clipThumb) {
     rig.clipThumb.visible = pose.clipFling === 0;
     rig.clipThumb.position.y = -pose.clipPush * CLIP_PUSH_UNITS;
+  }
+}
+
+/**
+ * Slides a held pair forward into the port: the front shell goes first and the rear one takes its place, then follows it. A shell
+ * rises into the receiver as it arrives, so it is seen to go in and is gone once home.
+ */
+export function poseShellPair(rig: ReloadRig, pose: ReloadPose): void {
+  if (!rig.shell || !rig.shellPair) return;
+  const [front, rear] = rig.shellPair;
+  for (const [shell, place, entered] of [[front, 0, pose.shellPush], [rear, 1, pose.shellPush - 1]] as const) {
+    const slid = Math.min(place, pose.shellPush);
+    const home = Math.min(1, Math.max(0, entered));
+    shell.position.set(0, home * home * PAIR_ENTRY_RISE_UNITS, PAIR_STAGED_UNITS + (place - slid - home) * rig.shellStroke);
+    shell.visible = home < 1;
+  }
+  if (rig.shellFingers) {
+    rig.shellFingers.position.z = rear.position.z - 0.5;
+    rig.shellFingers.visible = rear.visible;
   }
 }
 
@@ -127,6 +148,7 @@ export function supportHandAt(
   out.sub(rig.supportGrip).multiplyScalar(pose.hand);
   if (rig.shell && rig.bolt) {
     out.addScaledVector(shellPickup, pose.shellHandLift * pose.hand).addScaledVector(rig.boltPull, pose.boltPull);
+    out.z -= pose.shellStroke * rig.shellStroke * pose.hand;
   }
   out.add(rig.supportGrip);
   return out.add(TRACK_HAND.set(pose.supportX, pose.supportY, pose.supportZ));

@@ -81,7 +81,7 @@ export interface GeometryByFamily {
     /** A stripper clip the supporting hand presses in from above: its seat on the receiver, in model units. */
     clip?: [number, number, number];
   };
-  shotgun: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; magazine: Box; };
+  shotgun: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; magazine: Box; /** A side-loading port under the receiver, fed two shells at a time. */ loadingPort?: boolean };
   sniper: {
     receiver: Box; barrel: Box; stock: Stock; optic: Cylinder; magazine: Magazine;
     /** How the scope's glass is drawn: `ScopeGlass`. */
@@ -709,6 +709,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       furniture: 'poly',
       handguard: [3.05, 2.8, 9, 0.3, -16.5],
       magazine: [1.55, 1.55, 18, 0.3, -15.5],
+      loadingPort: true,
     },
     placement: LONG_GUN,
     kick: jolt(1.15),

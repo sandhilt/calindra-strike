@@ -181,33 +181,29 @@ void main() {
   float r = length(c);
   vec2 dir = c / max(r, 0.001);
   float ang = atan(c.y, c.x);
-  // The edge sits 0..24 units past the rule's front, never inside it, so no floor the server burns looks bare.
-  float lobe = ashNoise(vec2(cos(ang), sin(ang)) * 1.6 + vec2(3.1, 7.7));
-  float fine = ashNoise(c / 5.5);
-  float edge = uFront + 24.0 * clamp(0.5 + 0.6 * lobe + 0.25 * fine, 0.0, 1.0);
-  float ahead = r - edge;
-  float depth = -ahead;
+  // Tongues reach the rule's front and bays stop up to 60 units behind it, so the lava never shows past where the server burns.
+  float lobe = ashNoise(vec2(cos(ang), sin(ang)) * 3.2 + vec2(3.1, 7.7));
+  float tongue = smoothstep(-0.5, 0.7, lobe);
+  float edge = uFront - 60.0 + 60.0 * tongue;
+  float depth = edge - r;
+  float ahead = -depth;
   float px = vDist * uPixelScale;
   // The texture is sampled uFlowPhase units nearer the crater, so its features travel outward.
   vec2 w = uCenter + dir * (r - uFlowPhase * uAnimated);
   vec3 col = lavaColour(w, 0.0, uHeat, px);
   col *= mix(1.12, 1.0, smoothstep(40.0, 260.0, r));
-  // Dark rolling crust behind a bright lip at the edge.
-  float roll = ashNoise(c / 7.0 + vec2(uFlowPhase * 0.3 * uAnimated, 0.0));
-  float crust = smoothstep(4.5, 9.0, depth) * (1.0 - smoothstep(16.0, 30.0, depth));
-  col = mix(col, vec3(0.10, 0.035, 0.025) * (0.6 + 0.4 * roll), crust * 0.75);
-  float lip = 1.0 - smoothstep(0.0, 4.5, depth);
-  col = mix(col, vec3(1.0, 0.8, 0.4), lip * 0.9);
-  // Just ahead of the edge: a glow, and small splashes where the tier has them.
-  float halo = exp(-max(ahead, 0.0) / 2.8);
-  float splash = 0.0;
-#if FLOOD_SPLASH
-  splash = step(0.6, ashNoise(c * 0.8 + vec2(uFlowPhase * 0.5 * uAnimated))) * smoothstep(0.0, 1.0, ahead) * (1.0 - smoothstep(3.0, 7.0, ahead));
-#endif
+  // A smooth bright rim about 10 units wide, then a dark cooled skin behind it: no noise on the edge itself.
+  float rim = 1.0 - smoothstep(4.0, 10.0, depth);
+  float skin = smoothstep(8.0, 14.0, depth) * (1.0 - smoothstep(30.0, 60.0, depth));
+  col = mix(col, vec3(0.10, 0.035, 0.025), skin * 0.8);
+  col = mix(col, vec3(1.0, 0.7, 0.26), rim * 0.95);
+  col = mix(col, vec3(1.0, 0.94, 0.66), 1.0 - smoothstep(0.0, 2.5, depth));
+  // Just ahead of the edge: a soft glow on the floor.
+  float halo = exp(-max(ahead, 0.0) / 6.0);
   float outside = smoothstep(-0.6, 0.6, ahead);
-  vec3 halo3 = mix(vec3(1.0, 0.42, 0.1), vec3(1.0, 0.85, 0.5), clamp(halo + splash, 0.0, 1.0));
+  vec3 halo3 = mix(vec3(1.0, 0.42, 0.1), vec3(1.0, 0.85, 0.5), clamp(halo, 0.0, 1.0));
   col = mix(col, halo3, outside);
-  float alpha = mix(uAlpha, clamp(halo * 0.85 + splash * 0.9, 0.0, 1.0), outside);
+  float alpha = mix(uAlpha, clamp(halo * 0.85, 0.0, 1.0), outside);
   if (alpha <= 0.01) discard;
   gl_FragColor = vec4(col, alpha);
   #include <fog_fragment>

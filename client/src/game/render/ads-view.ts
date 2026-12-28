@@ -47,6 +47,14 @@ export function aimFovFor(def: WeaponDef, aiming: boolean, settingsFov: number):
   return aiming && def.ads ? Math.min(def.ads.fov, settingsFov) : 0;
 }
 
+/**
+ * The field of view (CS, at 4:3) of a player watched through their own eyes: the scope's first level while it is up, else the
+ * viewer's own. The wire only says that the scope is up, not at which level.
+ */
+export function watchedFov(def: WeaponDef, scoped: boolean, settingsFov: number): number {
+  return scoped && def.zoomFov.length > 0 ? def.zoomFov[0] : settingsFov;
+}
+
 /** Height of a 4:3 screen over its width: CS states the field of view horizontally at that shape. */
 const FOUR_THIRDS = 0.75;
 

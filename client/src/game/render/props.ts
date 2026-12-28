@@ -50,7 +50,7 @@ import { buildSecurityCameras, type SightLine, type Watched } from './security-c
 import { washMesh } from './neon-wash.ts';
 import { buildToyTrains } from './toy-train.ts';
 import { buildFryers } from './fryer.ts';
-import { flameSites } from './kitchen-flame.ts';
+import { FLAME_CUT_RATIO, FLAME_FOOT_RATIO } from './kitchen-flame.ts';
 import { canvasTexture } from './textures.ts';
 
 type PropOf<K extends PropKind> = Extract<MapProp, { kind: K }>;
@@ -685,7 +685,8 @@ function buildSmoke(items: readonly (PropOf<'volcanoSmoke'> | PropOf<'chimneySmo
 }
 
 const FLAME_RADIAL_SEGMENTS = 5;
-const FLAME_RADIUS_RATIO = 0.5;
+/** A gas flame is rounder than an open fire's spike. */
+const GAS_FLAME_RADIAL_SEGMENTS = 8;
 const FLAME_CORE_RADIUS_RATIO = 0.55;
 const FLAME_CORE_HEIGHT_RATIO = 0.62;
 
@@ -699,28 +700,17 @@ function flameLayer(geometry: THREE.BufferGeometry, count: number, opacity: numb
   return mesh;
 }
 
-function createFlames(items: readonly PropOf<'flame'>[]) {
-  // A ring flame is several tongues, so the instances are the flames' sites, not the props.
-  const sites = items.flatMap(flameSites);
-  const geometry = new THREE.ConeGeometry(FLAME_RADIUS_RATIO, 1, FLAME_RADIAL_SEGMENTS, 1, true);
+/** Open fires: a cone each, with a brighter core, that flickers and sways. */
+function openFlames(items: readonly PropOf<'flame'>[]) {
+  const geometry = new THREE.ConeGeometry(FLAME_FOOT_RATIO, 1, FLAME_RADIAL_SEGMENTS, 1, true);
   geometry.translate(0, 0.5, 0);
-  const outer = flameLayer(geometry, sites.length, 0.72);
-  const core = flameLayer(geometry, sites.length, 0.9);
-  const color = new THREE.Color();
-  sites.forEach(({ burner }, i) => {
-    outer.setColorAt(i, color.setHex(burner ? 0x326aff : 0xff640e));
-    core.setColorAt(i, color.setHex(burner ? 0xff9a3a : 0xffdc46));
-  });
-  const object = groupOf(outer, core);
-  const transform = new THREE.Object3D();
-  const pose: FlamePose = { height: 1, width: 1, swayRadians: 0 };
-  let seconds = 0;
-
-  function update(dt: number): void {
-    seconds += dt;
-    for (let i = 0; i < sites.length; i++) {
-      const flame = sites[i];
-      flamePose(pose, seconds, i);
+  const outer = flameLayer(geometry, items.length, 0.72);
+  const core = flameLayer(geometry, items.length, 0.9);
+  return {
+    geometries: [geometry],
+    outer,
+    core,
+    place(i: number, flame: PropOf<'flame'>, pose: FlamePose, transform: THREE.Object3D): void {
       const width = flame.size * pose.width;
       const height = flame.size * pose.height;
       transform.position.set(flame.x, flame.y, flame.z);
@@ -732,9 +722,66 @@ function createFlames(items: readonly PropOf<'flame'>[]) {
       transform.scale.set(coreWidth, height * FLAME_CORE_HEIGHT_RATIO, coreWidth);
       transform.updateMatrix();
       core.setMatrixAt(i, transform.matrix);
+    },
+  };
+}
+
+/** Flames under a pan or a pot: one each, cut flat at the bottom that stops it, so it pulses in width and never rises through. */
+function cookwareFlames(items: readonly PropOf<'flame'>[]) {
+  const shell = new THREE.CylinderGeometry(FLAME_CUT_RATIO, FLAME_FOOT_RATIO, 1, GAS_FLAME_RADIAL_SEGMENTS, 1, true);
+  const cone = new THREE.ConeGeometry(FLAME_FOOT_RATIO, 1, GAS_FLAME_RADIAL_SEGMENTS, 1, true);
+  for (const geometry of [shell, cone]) geometry.translate(0, 0.5, 0);
+  const outer = flameLayer(shell, items.length, 0.72);
+  const core = flameLayer(cone, items.length, 0.9);
+  return {
+    geometries: [shell, cone],
+    outer,
+    core,
+    place(i: number, flame: PropOf<'flame'>, pose: FlamePose, transform: THREE.Object3D): void {
+      const gap = flame.under ?? flame.size;
+      const width = flame.size * pose.width;
+      transform.position.set(flame.x, flame.y, flame.z);
+      transform.rotation.z = 0;
+      transform.scale.set(width, gap, width);
+      transform.updateMatrix();
+      outer.setMatrixAt(i, transform.matrix);
+      const coreWidth = width * FLAME_CORE_RADIUS_RATIO;
+      transform.scale.set(coreWidth, Math.min(gap, flame.size * pose.height * FLAME_CORE_HEIGHT_RATIO), coreWidth);
+      transform.updateMatrix();
+      core.setMatrixAt(i, transform.matrix);
+    },
+  };
+}
+
+function createFlames(items: readonly PropOf<'flame'>[]) {
+  const layers = [
+    { flames: items.filter((flame) => flame.under === undefined), build: openFlames },
+    { flames: items.filter((flame) => flame.under !== undefined), build: cookwareFlames },
+  ]
+    .filter(({ flames }) => flames.length > 0)
+    .map(({ flames, build }) => ({ flames, ...build(flames) }));
+  const color = new THREE.Color();
+  for (const { flames, outer, core } of layers) {
+    flames.forEach(({ burner }, i) => {
+      outer.setColorAt(i, color.setHex(burner ? 0x326aff : 0xff640e));
+      core.setColorAt(i, color.setHex(burner ? 0xff9a3a : 0xffdc46));
+    });
+  }
+  const object = groupOf(...layers.flatMap(({ outer, core }) => [outer, core]));
+  const transform = new THREE.Object3D();
+  const pose: FlamePose = { height: 1, width: 1, swayRadians: 0 };
+  let seconds = 0;
+
+  function update(dt: number): void {
+    seconds += dt;
+    for (const { flames, outer, core, place } of layers) {
+      flames.forEach((flame, i) => {
+        flamePose(pose, seconds, i);
+        place(i, flame, pose, transform);
+      });
+      outer.instanceMatrix.needsUpdate = true;
+      core.instanceMatrix.needsUpdate = true;
     }
-    outer.instanceMatrix.needsUpdate = true;
-    core.instanceMatrix.needsUpdate = true;
   }
 
   update(0);
@@ -743,11 +790,13 @@ function createFlames(items: readonly PropOf<'flame'>[]) {
     update,
     dispose() {
       object.removeFromParent();
-      outer.dispose();
-      core.dispose();
-      outer.material.dispose();
-      core.material.dispose();
-      geometry.dispose();
+      for (const { outer, core, geometries } of layers) {
+        for (const mesh of [outer, core]) {
+          mesh.dispose();
+          mesh.material.dispose();
+        }
+        for (const geometry of geometries) geometry.dispose();
+      }
     },
   };
 }

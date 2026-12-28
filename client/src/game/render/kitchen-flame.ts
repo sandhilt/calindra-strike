@@ -1,61 +1,21 @@
 /**
- * Where a flame's tongues stand and how far the outer cone of each can reach. Pure: no three import. `props.ts` draws the
- * sites as one instanced mesh, and `client/test/kitchen-flame.test.ts` checks every flame of every map against the cookware
- * that stands over it, so a tongue never passes through a pan, pot, grate or skewer.
+ * The shape of a kitchen flame and how far it can reach. Pure: no three import. `props.ts` draws the shape, and
+ * `client/test/kitchen-flame.test.ts` checks every flame of every map against the cookware that stands over it.
  *
- * A plain flame is one cone. A ring flame (`ring: true`) stands under a pan or a pot: its tongues are placed round the
- * outside of the cookware's footprint, so they lick out from below and around the rim instead of passing through it.
+ * An open fire (coals, a wood oven, a flame grill) is a cone that flickers and sways. A flame `under` a pan or a pot is
+ * one flame too, cut flat where it meets the bottom: cookware stops a gas flame, which never comes out through it.
  */
 import type { MapProp } from '@calindra-strike/shared';
 
 export type Flame = Extract<MapProp, { kind: 'flame' }>;
 
-export interface FlameSite {
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-  readonly size: number;
-  readonly burner: boolean;
-}
-
 /** The flicker range of `flamePose` (prop-motion.ts): height 1 plus or minus 0.25, width 1 plus or minus 0.18, sway 0.17 radians. */
 export const FLAME_HEIGHT_RANGE: readonly [number, number] = [0.75, 1.25];
 export const FLAME_WIDTH_RANGE: readonly [number, number] = [0.82, 1.18];
 export const FLAME_SWAY_RADIANS = 0.17;
-/** Half the footprint of a pan or a pot, the cookware a ring flame licks around (units). */
-export const FLAME_RING_HALF_UNITS = 8;
-/**
- * Each tongue's height as a share of the ring's size, by its place round the square: 0 is the +x side, the index goes round
- * counter-clockwise (tuning values). The two tongues on the z sides are short, since a pan's handle stands on one of them.
- */
-const RING_SHARES: readonly number[] = [1, 0.7, 0.35, 0.6, 0.95, 0.65, 0.35, 0.75];
-/** Which tongues a ring has: all of them, or only the two at the ends (0 and 4), where a grill's skewers stand behind the pan. */
-const RING_PLACES: Record<'all' | 'sides', readonly number[]> = { all: [0, 1, 2, 3, 4, 5, 6, 7], sides: [0, 4] };
-/** Base radius of a tongue as a share of its size, the widest its cone spreads from its foot (half of 1.18 times its size). */
-const TONGUE_RADIUS_SHARE = 0.59;
-/** Air kept between a tongue's widest spread and the cookware's edge (units). */
-const RING_CLEARANCE_UNITS = 0.25;
-
-/** The places a flame's cones stand, one per tongue for a ring and one for a plain flame. */
-export function flameSites(flame: Flame): readonly FlameSite[] {
-  const burner = flame.burner === true;
-  if (!flame.ring) return [{ x: flame.x, y: flame.y, z: flame.z, size: flame.size, burner }];
-  return RING_PLACES[flame.ring ?? 'all'].map((k) => {
-    const share = RING_SHARES[k];
-    const angle = (k / RING_SHARES.length) * Math.PI * 2;
-    const dx = Math.cos(angle);
-    const dz = Math.sin(angle);
-    const size = flame.size * share;
-    // Out to the square that surrounds the footprint, at the distance a tongue of this size needs to stand clear of it.
-    const reach = ringReach(size);
-    const scale = reach / Math.max(Math.abs(dx), Math.abs(dz));
-    return { x: flame.x + dx * scale, y: flame.y, z: flame.z + dz * scale, size, burner };
-  });
-}
-
-function ringReach(size: number): number {
-  return FLAME_RING_HALF_UNITS + TONGUE_RADIUS_SHARE * size + RING_CLEARANCE_UNITS;
-}
+/** Radius of a flame's foot, and of its cut top under cookware, as shares of its size (tuning values). */
+export const FLAME_FOOT_RATIO = 0.5;
+export const FLAME_CUT_RATIO = 0.17;
 
 export interface FlamePose {
   readonly height: number;
@@ -88,12 +48,9 @@ export interface FlameCone {
   readonly tip: Vec3;
 }
 
-/**
- * The cone of a site at a pose, placed the way `createFlames` places its instance: scaled by (width, height, width), turned
- * about z by the sway, then moved to the site.
- */
-export function flameCone(site: FlameSite, pose: FlamePose): FlameCone {
-  const radius = 0.5 * pose.width * site.size;
+/** The cone of an open flame at a pose, placed the way `createFlames` places its instance: scaled, turned about z by the sway, then moved. */
+export function flameCone(flame: Pick<Flame, 'x' | 'y' | 'z' | 'size'>, pose: FlamePose): FlameCone {
+  const radius = FLAME_FOOT_RATIO * pose.width * flame.size;
   const turn = (x: number, y: number): [number, number] => [
     x * Math.cos(pose.sway) - y * Math.sin(pose.sway),
     x * Math.sin(pose.sway) + y * Math.cos(pose.sway),
@@ -102,10 +59,10 @@ export function flameCone(site: FlameSite, pose: FlamePose): FlameCone {
   for (let k = 0; k < 5; k++) {
     const theta = (k / 5) * Math.PI * 2;
     const [rx, ry] = turn(radius * Math.sin(theta), 0);
-    foot.push([site.x + rx, site.y + ry, site.z + radius * Math.cos(theta)]);
+    foot.push([flame.x + rx, flame.y + ry, flame.z + radius * Math.cos(theta)]);
   }
-  const [tx, ty] = turn(0, site.size * pose.height);
-  return { foot, tip: [site.x + tx, site.y + ty, site.z] };
+  const [tx, ty] = turn(0, flame.size * pose.height);
+  return { foot, tip: [flame.x + tx, flame.y + ty, flame.z] };
 }
 
 export interface BoxCorners {

@@ -1,15 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getMaps, type Box, type MapDef } from '@calindra-strike/shared';
-import {
-  coneTouchesBox,
-  flameCone,
-  flamePoses,
-  flameSites,
-  FLAME_RING_HALF_UNITS,
-  type Flame,
-  type FlameSite,
-} from '../src/game/render/kitchen-flame.ts';
+import { coneTouchesBox, flameCone, flamePoses, FLAME_CUT_RATIO, FLAME_FOOT_RATIO, FLAME_WIDTH_RANGE, type Flame } from '../src/game/render/kitchen-flame.ts';
 
 /**
  * A box's underside this far above a flame's foot is cookware standing over the fire. Boxes at the foot's level or only
@@ -21,9 +13,9 @@ const MASONRY = 'brick';
 
 const corners = (box: Box) => ({ min: [box.min.x, box.min.y, box.min.z] as const, max: [box.max.x, box.max.y, box.max.z] as const });
 
-/** Boxes that stand over a site: visible cookware or fittings whose underside clears the fire, not its bed or its masonry. */
-function overSite(map: MapDef, site: FlameSite): Box[] {
-  return map.boxes.filter((box) => box.visible && box.mat !== 'clip' && box.mat !== MASONRY && box.min.y > site.y + OVER_FIRE_UNITS);
+/** Boxes that stand over a flame: visible cookware or fittings whose underside clears the fire, not its bed or its masonry. */
+function overFlame(map: MapDef, flame: Flame): Box[] {
+  return map.boxes.filter((box) => box.visible && box.mat !== 'clip' && box.mat !== MASONRY && box.min.y > flame.y + OVER_FIRE_UNITS);
 }
 
 /** The axis-aligned bounds of a set of points. */
@@ -47,25 +39,35 @@ function flamesOf(map: MapDef): Flame[] {
   return map.props.filter((prop): prop is Flame => prop.kind === 'flame');
 }
 
-test('a plain flame keeps its place and size; a ring flame stands round the cookware, one tongue per share', () => {
-  const plain: Flame = { kind: 'flame', x: 10, y: 35, z: 20, size: 13 };
-  assert.deepEqual(flameSites(plain), [{ x: 10, y: 35, z: 20, size: 13, burner: false }]);
-  const ring: Flame = { kind: 'flame', x: 0, y: 36, z: 0, size: 4, burner: true, ring: 'all' };
-  const sites = flameSites(ring);
-  assert.equal(sites.length, 8);
-  assert.equal(flameSites({ ...ring, ring: 'sides' }).length, 2, 'sides has the two ends only');
-  assert.ok(sites.every((site) => site.burner && site.y === 36));
-  for (const site of sites) {
-    // Every foot stands clear of the square footprint: the cone's widest spread from the foot is 0.59 of its size.
-    const outside = Math.max(Math.abs(site.x), Math.abs(site.z));
-    assert.ok(outside >= FLAME_RING_HALF_UNITS + 0.59 * site.size, `tongue at ${site.x.toFixed(2)},${site.z.toFixed(2)} stands off the footprint`);
+/** The box whose underside is `under` units over the flame's foot and that covers it: the cookware the flame heats. */
+function cookwareOf(map: MapDef, flame: Flame): Box | undefined {
+  const top = flame.y + (flame.under ?? 0);
+  return overFlame(map, flame).find((box) => Math.abs(box.min.y - top) < 1e-6 && box.min.x < flame.x && box.max.x > flame.x && box.min.z < flame.z && box.max.z > flame.z);
+}
+
+test('a flame under a pan or a pot is one, meets its bottom and stays inside its footprint', () => {
+  const widest = Math.max(FLAME_FOOT_RATIO, FLAME_CUT_RATIO) * FLAME_WIDTH_RANGE[1];
+  let seen = 0;
+  for (const map of getMaps()) {
+    const under = flamesOf(map).filter((flame) => flame.under !== undefined);
+    for (const flame of under) {
+      const cookware = cookwareOf(map, flame);
+      const where = `${map.id} ${flame.x},${flame.y},${flame.z}`;
+      assert.ok(cookware, `no cookware stands on the flame at ${where}`);
+      const reach = widest * flame.size;
+      assert.ok(cookware.min.x <= flame.x - reach && cookware.max.x >= flame.x + reach && cookware.min.z <= flame.z - reach && cookware.max.z >= flame.z + reach, `the flame at ${where} comes out from under its cookware`);
+      const twins = flamesOf(map).filter((other) => other !== flame && Math.hypot(other.x - flame.x, other.z - flame.z) < reach * 2);
+      assert.equal(twins.length, 0, `more than one flame under the cookware at ${where}`);
+      seen++;
+    }
   }
+  assert.ok(seen > 0, 'the food court has pots and pans over burners');
 });
 
 test('a cone touches a box it passes through and misses one beside, above or below it', () => {
-  const site: FlameSite = { x: 0, y: 0, z: 0, size: 10, burner: false };
+  const flame: Flame = { kind: 'flame', x: 0, y: 0, z: 0, size: 10 };
   const pose = { height: 1, width: 1, sway: 0 };
-  const cone = flameCone(site, pose);
+  const cone = flameCone(flame, pose);
   assert.ok(coneTouchesBox(cone, { min: [-1, 1, -1], max: [1, 2, 1] }), 'a box across the cone at height 1 is hit');
   assert.ok(!coneTouchesBox(cone, { min: [6, 1, -1], max: [8, 2, 1] }), 'a box beside the cone at height 1 is missed');
   assert.ok(!coneTouchesBox(cone, { min: [-1, 12, -1], max: [1, 13, 1] }), 'a box above the tip is missed');
@@ -76,16 +78,15 @@ for (const map of getMaps()) {
   test(`${map.id}: no flame reaches into the cookware or cooking surface over it`, () => {
     const poses = flamePoses();
     const failures: string[] = [];
-    for (const flame of flamesOf(map)) {
-      for (const site of flameSites(flame)) {
-        const cones = poses.map((pose) => flameCone(site, pose));
-        const reach = bounds(cones.flatMap((cone) => [...cone.foot, cone.tip]));
-        const boxes = overSite(map, site).filter((box) => overlapsBounds(corners(box), reach));
-        for (const cone of cones) {
-          for (const box of boxes) {
-            if (coneTouchesBox(cone, corners(box))) {
-              failures.push(`flame at ${site.x.toFixed(1)},${site.y},${site.z.toFixed(1)} size ${site.size.toFixed(1)} reaches ${box.mat} ${box.min.x},${box.min.y},${box.min.z}..${box.max.x},${box.max.y},${box.max.z}`);
-            }
+    // A flame under cookware is cut at its bottom, so only the open fires can reach into something.
+    for (const flame of flamesOf(map).filter(({ under }) => under === undefined)) {
+      const cones = poses.map((pose) => flameCone(flame, pose));
+      const reach = bounds(cones.flatMap((cone) => [...cone.foot, cone.tip]));
+      const boxes = overFlame(map, flame).filter((box) => overlapsBounds(corners(box), reach));
+      for (const cone of cones) {
+        for (const box of boxes) {
+          if (coneTouchesBox(cone, corners(box))) {
+            failures.push(`flame at ${flame.x.toFixed(1)},${flame.y},${flame.z.toFixed(1)} size ${flame.size.toFixed(1)} reaches ${box.mat} ${box.min.x},${box.min.y},${box.min.z}..${box.max.x},${box.max.y},${box.max.z}`);
           }
         }
       }

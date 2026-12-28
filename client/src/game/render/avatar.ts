@@ -409,9 +409,9 @@ export class Avatar {
     return (this.weapon.pistols?.[this.lastPistol].rig ?? this.weapon.rig).muzzle.getWorldPosition(out);
   }
 
-  /** Where the held weapon's magazine is, or the middle of the torso for a weapon without one. */
-  magazineWorld(out: THREE.Vector3): THREE.Vector3 {
-    const magazine = this.weapon?.rig.magazine;
+  /** Where the held weapon's magazine is, or the middle of the torso for a weapon without one. `pistol` is the gun of a pair. */
+  magazineWorld(out: THREE.Vector3, pistol: PistolHand = 0): THREE.Vector3 {
+    const magazine = (this.weapon?.pistols?.[pistol].rig ?? this.weapon?.rig)?.magazine;
     if (!magazine) return this.root.getWorldPosition(out).setY(out.y + 40);
     return magazine.getWorldPosition(out);
   }

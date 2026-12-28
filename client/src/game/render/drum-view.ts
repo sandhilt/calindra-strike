@@ -99,8 +99,8 @@ export class DrumView {
     if (loader) {
       loader.group.visible = pose.spareVisible;
       loader.group.position.z = pose.spareLift * LOADER_REACH_UNITS;
-      // Once the rounds are in the chambers the empty loader comes back out without them.
-      for (const round of loader.rounds) round.visible = pose.drumFill < 1;
+      // It carries only the rounds this reload loads, and once they are in the chambers it comes back out empty.
+      loader.rounds.forEach((round, k) => { round.visible = reloadLayout.loaded[k] && pose.drumFill < 1; });
     }
 
     if (this.pendingEject) {

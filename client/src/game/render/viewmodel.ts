@@ -644,9 +644,9 @@ export class ViewModel {
     return point.multiplyScalar(distance).add(world.position);
   }
 
-  /** Magazine position in this viewmodel's own scene, or false when the weapon has none. */
-  magazineWorld(out: THREE.Vector3): boolean {
-    const magazine = this.model?.rig.magazine;
+  /** Magazine position in this viewmodel's own scene, or false when the weapon has none. `pistol` is the gun of a pair. */
+  magazineWorld(out: THREE.Vector3, pistol: PistolHand = 0): boolean {
+    const magazine = (this.model?.pistols?.[pistol].rig ?? this.model?.rig)?.magazine;
     if (!magazine) return false;
     magazine.getWorldPosition(out);
     return true;

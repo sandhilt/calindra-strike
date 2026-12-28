@@ -183,6 +183,7 @@ import { NO_OUTFIT, lavaDrains, onDuct, type OutfitId } from '@calindra-strike/s
 import { avatarsNeedRebuild } from './look-rebuild.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
+import { pistolLoading, type PistolHand } from './render/dual-pistols.ts';
 import { PodiumScene } from './render/podium.ts';
 import { GALE_CALL, GaleCall } from './weather-call.ts';
 import { FollowedViewTracker } from './render/follow-view.ts';
@@ -2546,7 +2547,7 @@ export class ClientGame {
     if (s.reload > 0 && !this.localReload.active) this.localReload.begin(def, shellsToLoad(def, s.mag[def.id], s.reserve[def.id]), s.tick);
     for (const cue of this.localReload.due(s.tick)) {
       this.sfx.reload(s.weapon, cue);
-      if (cue === 'out') this.dropLocalMagazine();
+      if (cue === 'out') this.dropLocalMagazine(pistolLoading(this.localReload.progress(s.tick)));
     }
   }
 
@@ -2577,8 +2578,8 @@ export class ClientGame {
     return this.alive && !this.spectator ? scopeOverlay(def, this.aimView) : 'none';
   }
 
-  private dropLocalMagazine(): void {
-    if (!this.viewmodelVisible() || !this.view.magazineWorld(fxPoint)) return;
+  private dropLocalMagazine(pistol: PistolHand): void {
+    if (!this.viewmodelVisible() || !this.view.magazineWorld(fxPoint, pistol)) return;
     this.effects.gun.dropMagazine(this.viewmodelPointInWorld(fxPoint, VIEWMODEL_MAGAZINE_FX_DISTANCE_UNITS), this.me.vx, this.me.vz);
   }
 
@@ -3236,7 +3237,7 @@ export class ClientGame {
     const at = { x: s.x, y: s.y + 40, z: s.z };
     for (const cue of r.reload.due(nowTicks)) {
       this.sfx.reload(s.w as WeaponId, cue, at);
-      if (cue === 'out') this.effects.gun.dropMagazine(r.avatar.magazineWorld(fxPoint), 0, 0);
+      if (cue === 'out') this.effects.gun.dropMagazine(r.avatar.magazineWorld(fxPoint, pistolLoading(r.reload.progress(nowTicks))), 0, 0);
     }
   }
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WEAPON, WEAPONS, reloadTotalTicks, weaponDef } from '@calindra-strike/shared';
-import { firingPistol, pairCues, pairCursor, pistolPlacement } from '../src/game/render/dual-pistols.ts';
+import { firingPistol, pairCues, pairCursor, pistolLoading, pistolPlacement } from '../src/game/render/dual-pistols.ts';
 import { ReloadPlayback } from '../src/game/reload-playback.ts';
 import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
 import { buildWeapon } from '../src/game/render/weapons3d.ts';
@@ -64,4 +64,12 @@ test('each Corvo has its own reload sounds, in its own half of the reload', () =
   const playback = new ReloadPlayback();
   playback.begin(def, def.mag, 0);
   assert.equal(playback.due(total).length, 6);
+});
+
+test('the magazine that falls to the floor comes from the Corvo being loaded', () => {
+  const def = weaponDef(WEAPON.CORVOS);
+  const timing = def.reloadTiming;
+  assert.ok(timing);
+  const outs = pairCues(timing).filter((c) => c.cue === 'out').map((c) => pistolLoading(c.tick / reloadTotalTicks(timing, def.mag)));
+  assert.deepEqual(outs, [1, 0]);
 });

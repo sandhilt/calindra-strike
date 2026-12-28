@@ -33,3 +33,8 @@ export function pairCues(timing: ReloadTiming): ReloadCueAt[] {
   const single = reloadCues(timing, 0);
   return [0, half].flatMap((start) => single.map(({ tick, cue }) => ({ tick: start + tick / 2, cue })));
 }
+
+/** The gun of a pair being loaded at this share (0..1) of the reload: the left one first (see `pairCursor`). */
+export function pistolLoading(progress: number): PistolHand {
+  return progress < 0.5 ? 1 : 0;
+}

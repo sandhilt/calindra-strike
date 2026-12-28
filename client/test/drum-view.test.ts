@@ -92,3 +92,16 @@ test('the Draupnir turns and retains spent cases until the cylinder dumps them',
   assert.equal(visible(), 4);
   assert.equal(drum.rounds.filter((round, index) => round.visible && drum.tips[index]?.visible).length, 3);
 });
+
+test('the speedloader carries only the rounds the reload loads', () => {
+  const drum = buildWeapon(WEAPON.DRAUPNIR).rig.drum;
+  assert.ok(drum?.loader);
+  const { loader } = drum;
+  const carried = (mag: number, capacity: number, reserve: number) => {
+    new DrumView().update(drum, { ...RESTING_RELOAD_POSE, spareVisible: true, drumFill: 0 }, { mag, capacity, reserve }, 1 / 60);
+    return loader.rounds.filter((round) => round.visible).length;
+  };
+  assert.equal(carried(0, 6, 36), 6);
+  assert.equal(carried(1, 6, 1), 2);
+  assert.equal(carried(0, 3, 36), 3);
+});

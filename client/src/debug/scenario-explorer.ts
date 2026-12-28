@@ -55,7 +55,7 @@ import { createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLav
 import { VolcanoLife } from '../game/render/volcano-life-view.ts';
 import { SmallEruptions } from '../game/render/volcano-life.ts';
 import { ashSpot, eruptionBursts } from '../game/eruption-fx.ts';
-import { floodSecondsOf, floodShare, eruptionBanner } from '../game/eruption.ts';
+import { floodSecondsOf, floodShare, eruptionBanner, sootCover } from '../game/eruption.ts';
 import { ERUPTION_CHOICES, explorerEruption, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
 
@@ -968,6 +968,10 @@ export function createScenarioExplorer(
     }
     eruptionState = map.erupts === true ? explorerEruption(eruption, now) : null;
     if (eruptionState) gradeForEruption(graded, eruptionState.mood);
+    if (map.erupts === true) {
+      const mood = eruptionState?.mood ?? null;
+      world.setVolcano({ time: now / 1000, flood: mood?.flood ?? 0, glow: mood?.glow ?? 0, soot: sootCover(true, mood), viewportHeightPx: renderer.domElement.height }, camera);
+    }
     world.setSky(skyState.moon, skyState.lunar, skyState.solar, skyState.progress);
     world.applyLook(graded);
     renderer.toneMappingExposure = graded.exposure;

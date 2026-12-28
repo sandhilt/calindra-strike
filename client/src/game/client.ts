@@ -124,7 +124,7 @@ import { dropPanelAltitude } from './drop-panel.ts';
 import { leadBanner } from './lead-banner.ts';
 import { EXPRESS_BANNER, expressStatus, expressTag } from './express.ts';
 import { ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS } from '@calindra-strike/shared';
-import { LAVA_RISE_MS, eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, floodSecondsOf, floodShare, quakeOffset, type EruptionMood, type EruptionView } from './eruption.ts';
+import { LAVA_RISE_MS, eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, floodSecondsOf, floodShare, quakeOffset, sootCover, type EruptionMood, type EruptionView } from './eruption.ts';
 import { createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from './render/eruption-lava.ts';
 import { VolcanoLife } from './render/volcano-life-view.ts';
 import { SMALL_ERUPTION_HEARD_UNITS, SmallEruptions } from './render/volcano-life.ts';
@@ -290,8 +290,6 @@ const v3 = new THREE.Vector3();
 const v3b = new THREE.Vector3();
 /** How long the calm line stays on the banner once the flood is over, in ms (tuning value). */
 const ERUPTION_CALM_MS = 4000;
-/** The soot that stays on the volcano's ground all match, 0..1 (tuning value). The flood takes it to full. */
-const VOLCANO_SOOT_BASE = 0.3;
 const fogDepthV = new THREE.Vector3();
 const fogFwdV = new THREE.Vector3();
 const paneAt = new THREE.Vector3();
@@ -1598,7 +1596,7 @@ export class ClientGame {
       time: this.elapsed,
       flood: mood.flood,
       glow: mood.glow,
-      soot: this.map.erupts === true ? Math.max(VOLCANO_SOOT_BASE, mood.soot) : 0,
+      soot: sootCover(this.map.erupts === true, mood),
       viewportHeightPx: this.renderer.domElement.height,
     };
   }

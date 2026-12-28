@@ -7,6 +7,7 @@ import { createLook, type DayLook } from '../src/game/render/day-look.ts';
 import {
   CALM_TITLE, FLOOD_TITLE, LAVA_RISE_MS, floodSecondsOf, SOOT_CLEAR_MS, WARNING_TITLE, eruptionBanner, eruptionBannerMs,
   eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, floodShare, quakeOffset, type EruptionView,
+  sootCover,
 } from '../src/game/eruption.ts';
 
 // The server's clock in ms: a flood that ends at FLOOD_END, its warning ended FLOOD_SECONDS before.
@@ -188,4 +189,12 @@ describe('the shake', () => {
     assert.ok(Math.hypot(moving.x, moving.y, moving.z) > 0);
     assert.ok(Math.hypot(moving.x, moving.y, moving.z) <= 2 * 1.6);
   });
+});
+
+it('soot lies on the volcano all match, fills in the flood and never on another map', () => {
+  const base = sootCover(true, null);
+  assert.ok(base > 0 && base < 1);
+  assert.equal(sootCover(true, { soot: 0 }), base);
+  assert.equal(sootCover(true, { soot: 1 }), 1);
+  assert.equal(sootCover(false, { soot: 1 }), 0);
 });

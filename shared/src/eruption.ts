@@ -1,5 +1,5 @@
 import {
-  ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS, ERUPTION_WINDOW_END, ERUPTION_WINDOW_START, ERUPTIONS_PER_MATCH_MAX, TICK_RATE,
+  ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_FRONT_START_UNITS, ERUPTION_SPREAD_SECONDS, ERUPTION_WARNING_SECONDS, ERUPTION_WINDOW_END, ERUPTION_WINDOW_START, ERUPTIONS_PER_MATCH_MAX, TICK_RATE,
 } from './constants.ts';
 import { slicedEventTicks } from './event-schedule.ts';
 import type { MapDef } from './maps/types.ts';
@@ -37,6 +37,25 @@ export function stepEruption(state: EruptionState, tick: number, at: number | un
 /** Whether feet at this height stand in the flood. Every crate, ledge and roof is above it. */
 export function underFlood(state: EruptionState, feetY: number): boolean {
   return state.kind === 'flood' && feetY < ERUPTION_FLOOD_HEIGHT_UNITS;
+}
+
+/**
+ * How far from the middle of the map the lava has run, `seconds` after the flood began: from the volcano's foot to the
+ * farthest corner at an even speed. The server burns inside it and the client draws its edge there, so what looks like
+ * bare floor never burns.
+ */
+export function floodFrontUnits(bounds: MapDef['bounds'], seconds: number): number {
+  const farthest = Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2;
+  const share = Math.min(1, Math.max(0, seconds / ERUPTION_SPREAD_SECONDS));
+  return ERUPTION_FRONT_START_UNITS + (farthest - ERUPTION_FRONT_START_UNITS) * share;
+}
+
+/** Whether feet at this spot stand in the flood at `tick`: low enough, and inside the front. */
+export function floodReaches(map: Pick<MapDef, 'bounds'>, state: EruptionState, tick: number, feet: { x: number; y: number; z: number }): boolean {
+  if (!underFlood(state, feet.y) || state.kind !== 'flood') return false;
+  const { minX, maxX, minZ, maxZ } = map.bounds;
+  const seconds = (tick - (state.untilTick - FLOOD_TICKS)) / TICK_RATE;
+  return Math.hypot(feet.x - (minX + maxX) / 2, feet.z - (minZ + maxZ) / 2) <= floodFrontUnits(map.bounds, seconds);
 }
 
 export function mapErupts(map: Pick<MapDef, 'erupts'>): boolean {

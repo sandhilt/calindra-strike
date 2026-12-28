@@ -81,8 +81,12 @@ export const LAVA_BATCH_TICKS = 10;
 export const ERUPTIONS_PER_MATCH_MAX = 2;
 /** From the siren to the lava, time to climb onto something (tuning value, seconds). */
 export const ERUPTION_WARNING_SECONDS = 10;
-/** How long the lava covers the floor (tuning value, seconds). */
-export const ERUPTION_FLOOD_SECONDS = 12;
+/** How long the lava is on the floor, the spread included (tuning value, seconds). */
+export const ERUPTION_FLOOD_SECONDS = 16;
+/** Share of the flood in which the lava runs from the volcano's foot out to the farthest corner; it covers all of the floor after it (tuning value, seconds). */
+export const ERUPTION_SPREAD_SECONDS = 6;
+/** The lava leaves the volcano's platform here, measured from the middle of the map (units). */
+export const ERUPTION_FRONT_START_UNITS = 260;
 /** Height of the lava over the floor. Under the lowest crate (28 units), so anything a player climbs is safe (units). */
 export const ERUPTION_FLOOD_HEIGHT_UNITS = 20;
 /** Share of the match in which an eruption may start. */

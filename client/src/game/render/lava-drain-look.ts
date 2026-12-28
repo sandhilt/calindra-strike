@@ -46,6 +46,31 @@ export const DRAIN_WISP_MS = 1200;
 export const DRAIN_WISP_PEAK = 0.5;
 export const DRAIN_COOL_SMOKE_PEAK = 0.35;
 
+/**
+ * The hiss and gurgle of the lava running off, once per completed flood. Armed with the server time the flood ended, so
+ * nothing sounds before a flood has ended, and a cue that comes due after the fall is dropped, not played late.
+ */
+export class DrainCue {
+  private endMs: number | null = null;
+
+  arm(floodEndMs: number): void {
+    this.endMs = floodEndMs;
+  }
+
+  clear(): void {
+    this.endMs = null;
+  }
+
+  /** True on the one call that finds the armed flood's lava falling. */
+  take(nowMs: number): boolean {
+    if (this.endMs === null) return false;
+    const since = nowMs - this.endMs;
+    if (since < DRAIN_HOLD_MS) return false;
+    this.endMs = null;
+    return since < DRAIN_HOLD_MS + DRAIN_FALL_MS;
+  }
+}
+
 /** Writes the look for `clock` into `out` and returns it, so the caller keeps one object and allocates nothing per frame. */
 export function drainLookInto(out: DrainLook, clock: DrainClock): DrainLook {
   const { phase, sinceFloodMs: since, nowMs } = clock;

@@ -123,15 +123,15 @@ import { DEATH_BANNER_MS, deathBannerFaded } from './death-banner.ts';
 import { dropPanelAltitude } from './drop-panel.ts';
 import { leadBanner } from './lead-banner.ts';
 import { EXPRESS_BANNER, expressStatus, expressTag } from './express.ts';
-import { ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS } from '@calindra-strike/shared';
-import { LAVA_RISE_MS, eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, drainShareOf, floodSecondsOf, floodShare, quakeOffset, sootCover, type EruptionMood, type EruptionView } from './eruption.ts';
+import { ERUPTION_FLOOD_HEIGHT_UNITS } from '@calindra-strike/shared';
+import { eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, drainShareOf, floodSecondsOf, floodShare, quakeOffset, sootCover, type EruptionMood, type EruptionView } from './eruption.ts';
 import { SHEET_UNITS, createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from './render/eruption-lava.ts';
 import { VolcanoLife } from './render/volcano-life-view.ts';
 import { SMALL_ERUPTION_HEARD_UNITS, SmallEruptions } from './render/volcano-life.ts';
 import type { VolcanoFrame } from './render/world.ts';
 import { ashSpot, eruptionBursts } from './eruption-fx.ts';
 import { gradeForEruption } from './render/eruption-look.ts';
-import { DRAIN_HOLD_MS } from './render/lava-drain-look.ts';
+import { DrainCue } from './render/lava-drain-look.ts';
 import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
 import { isFallen } from './fallen.ts';
 import { roundClockSeconds } from './round-clock.ts';
@@ -423,7 +423,7 @@ export class ClientGame {
   /** The server time the last flood ended, so the soot clears from it. 0 before any flood on this map. */
   private lastFloodEndMs = 0;
   /** Whether the lava grates' hiss has played for the current flood's end. */
-  private drainHissed = false;
+  private readonly drainCue = new DrainCue();
   private eruptionKey = '';
   private eruptionSecond = -1;
   private lava: EruptionLava | undefined;
@@ -1043,6 +1043,7 @@ export class ClientGame {
     this.smallHeard = -1;
     this.eruption = null;
     this.lastFloodEndMs = 0;
+    this.drainCue.clear();
     this.eruptionKey = '';
     this.toyTrain = this.map.props.find((prop) => prop.kind === 'toyTrain');
     this.heardTrainHornAt = -Infinity;
@@ -1629,15 +1630,16 @@ export class ClientGame {
       return;
     }
     this.sfx.eruptionRoar();
-    setTimeout(() => this.sfx.eruptionHiss(), ERUPTION_FLOOD_SECONDS * 1000 - LAVA_RISE_MS);
   }
 
   /** Keeps the volcano's state; the flood's end is remembered so the soot can clear from it. */
   private setEruption(next: EruptionView | null): void {
     const current = this.eruption;
     if (next?.phase === current?.phase && next?.untilMs === current?.untilMs) return;
-    if (current?.phase === 'flood' && next?.phase !== 'flood') this.lastFloodEndMs = current.untilMs;
-    if (next?.phase === 'flood') this.drainHissed = false;
+    if (current?.phase === 'flood' && next?.phase !== 'flood') {
+      this.lastFloodEndMs = current.untilMs;
+      this.drainCue.arm(current.untilMs);
+    }
     this.eruption = next;
     if (!next) this.eruptionKey = '';
   }
@@ -1666,8 +1668,7 @@ export class ClientGame {
     const sinceFloodMs = this.lastFloodEndMs > 0 ? now - this.lastFloodEndMs : Infinity;
     this.lava.setFlood(floodSecondsOf(this.eruption, now), drainShareOf(sinceFloodMs));
     this.world?.setDrains({ phase: this.eruption?.phase ?? 'quiet', sinceFloodMs, nowMs: now });
-    if (!this.drainHissed && sinceFloodMs >= DRAIN_HOLD_MS) {
-      this.drainHissed = true;
+    if (this.drainCue.take(now)) {
       this.sfx.eruptionHiss();
       this.sfx.eruptionGurgle(lavaDrains(this.map).map((d) => ({ x: d.x, y: 0, z: d.z })));
     }

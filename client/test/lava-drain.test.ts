@@ -11,6 +11,7 @@ import {
   DRAIN_QUIET_GLOW,
   DRAIN_WISP_MS,
   DRAIN_WISP_PEAK,
+  DrainCue,
   drainLookInto,
   type DrainClock,
   type DrainLook,
@@ -151,4 +152,20 @@ test('the built grates draw the falling lava and the soot only on the tiers that
   assert.ok(names('low').includes('lavaDrainStream') && !names('low').includes('lavaDrainSmoke'));
   assert.ok(!names('performance').includes('lavaDrainStream') && !names('performance').includes('lavaDrainSmoke'));
   assert.equal(buildLavaDrains([], QUALITY.high, undefined), null);
+});
+
+test('the run-off sounds once per completed flood, inside the fall', () => {
+  const cue = new DrainCue();
+  assert.equal(cue.take(1_000_000), false, 'nothing before any flood has ended');
+  for (const end of [20_000, 90_000]) {
+    cue.arm(end);
+    assert.equal(cue.take(end), false, 'the grates hold first');
+    assert.equal(cue.take(end + DRAIN_HOLD_MS), true);
+    assert.equal(cue.take(end + DRAIN_HOLD_MS + 16), false, 'once');
+  }
+  cue.arm(20_000);
+  assert.equal(cue.take(20_000 + DRAIN_HOLD_MS + DRAIN_FALL_MS), false, 'too late to be heard');
+  cue.arm(20_000);
+  cue.clear();
+  assert.equal(cue.take(20_000 + DRAIN_HOLD_MS), false, 'a map change drops it');
 });

@@ -1,4 +1,4 @@
-import { STANCE, type Stance, TICK_MS, WEAPON, type WeaponId, reloadCursor, reloadTotalTicks, weaponDef } from '@calindra-strike/shared';
+import { STANCE, type Stance, TICK_MS, WEAPON, type WeaponId, reloadCursor, weaponDef } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { LONG_GUN } from './weapon-render-spec.ts';
 import { runPoseHeld, smoothBlend, stepBlend } from './movement-pose.ts';
@@ -8,7 +8,7 @@ import { DrumView, type DrumRounds } from './drum-view.ts';
 import { RESTING_RELOAD_POSE, type ReloadPose, boltCyclePose, reloadPose, shellPickupOf } from './reload-anim.ts';
 import { MAG_FALL_UNITS, poseMagazines, supportHandAt } from './reload-hands.ts';
 import { buildSingleWeapon, buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, showAmmoPips, type WeaponModel, type WeaponPart, type WeaponSkin } from './weapons3d.ts';
-import { firingPistol, secondPistolReloadTick, type PistolHand } from './dual-pistols.ts';
+import { firingPistol, pairCursor, type PistolHand } from './dual-pistols.ts';
 import { disposeMeshes } from './dispose-meshes.ts';
 import { QUALITY, type Quality } from './quality.ts';
 import { ScopeLens } from './scope-lens.ts';
@@ -739,13 +739,13 @@ export class ViewModel {
     if (!this.pistols || this.weaponId === -1) return;
     const timing = weaponDef(this.weaponId).reloadTiming;
     const reloading = p.reloadElapsed >= 0 && timing?.kind === 'magazine';
-    const second = reloading
-      ? reloadPose(reloadCursor(timing, secondPistolReloadTick(p.reloadElapsed, timing.outTicks + timing.inTicks,
-        reloadTotalTicks(timing, p.reloadShells)), p.reloadShells), this.weaponId, p.reloadShells, 1)
-      : reload;
+    const weapon = this.weaponId;
+    const poses = timing && reloading
+      ? ([0, 1] as const).map((lane) => reloadPose(pairCursor(timing, p.reloadElapsed, lane), weapon, p.reloadShells, lane))
+      : [reload, reload];
 
     for (const [index, pistol] of this.pistols.entries()) {
-      const pose = index === 0 ? reload : second;
+      const pose = poses[index];
       pistol.shotSeconds = reloading ? Infinity : pistol.shotSeconds + p.dt;
       const shot = pistolShotPose(pistol.shotSeconds);
       const seat = pose.seatKick * SEAT_KICK_UNITS;

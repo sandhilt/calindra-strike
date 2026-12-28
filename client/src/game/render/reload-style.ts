@@ -182,7 +182,7 @@ export const RELOAD_STYLES = {
     seat: [-0.02, 0.16], seatTaps: 1, dip: 0.15, settle: [0.3, 0.75],
     action: { pull: 1, lift: false, hand: 'shooting', work: [0.12, 0.46, 0.5, 0.64] },
   }),
-  /** Vidar AUG: a bullpup too, but the magazine is drawn straight down well clear of the butt and pushed back the same way. */
+  /** Vidar AUG: a bullpup too, but the muzzle goes up, the magazine is pulled back out of the butt by hand and slapped in from behind. */
   bullpupLongPull: exchange({ moves: RIFLE_MOVES.bullpupLongPull,
     release: 'stripped', clearAt: 0.78, approach: 0.66, rockRad: 0, spareFrom: [0, 0],
     seat: [0, 0.2], seatTaps: 1, dip: 0.2, settle: [0.55, 1],

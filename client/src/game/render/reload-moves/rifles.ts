@@ -1,4 +1,4 @@
-import type { MoveKey, MovesTrack } from '../reload-track.ts';
+import type { GunMove, MoveKey, MovesTrack, PartMove } from '../reload-track.ts';
 
 /**
  * Rifle choreography, keyed by reload style. Look only: the reload time, the cues and every rule stay as `reload-style.ts` and
@@ -6,11 +6,15 @@ import type { MoveKey, MovesTrack } from '../reload-track.ts';
  *
  * Each track says what makes its gun's reload its own: the Forja rolls left and punches its side handle, the Berserker knocks the
  * empty out forward and racks from under the gun, the Heimdall throws the magazine with a wrist jerk and slaps the bolt catch,
- * the Tyr sets the barrel on the shoulder and racks from above, the Freyr tucks its butt under the arm, the Vidar rolls over and
- * lays the magazine in from above, the Odin flips a taped pair of magazines.
+ * the Tyr sets the barrel on the shoulder and racks from above, the Freyr tucks its butt under the arm, the Vidar points up and
+ * has the magazine slapped in from behind, the Odin flips a taped pair of magazines.
  */
 
 const key = (k: MoveKey): MoveKey => k;
+
+/** A part back in its seat, and the gun back level. */
+const SEATED: PartMove = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
+const LEVEL: GunMove = { roll: 0, pitch: 0, yaw: 0, side: 0, up: 0, toward: 0 };
 
 /** Forja R7: the gun rolls left so the well turns to the hand, and a fist strikes the side handle once the fresh magazine is in. */
 const r7: MovesTrack = {
@@ -81,16 +85,27 @@ const freyr: MovesTrack = {
   ],
 };
 
-/** About 50 degrees, the butt turned toward the middle of the view, so the magazine rises into the lower part of the frame. */
-const VIDAR_ROLL = -0.87;
-
-/** Vidar AUG: the gun rolls over so the rear well faces up, the clear magazine is laid in from above and tapped. */
+/** Vidar AUG: the muzzle goes up and the whole butt comes into view. The old magazine is drawn back and out, the fresh one comes in
+ * from behind, stops short, and the palm drops away and slaps it home under the butt. */
+const VIDAR_MUZZLE_UP: GunMove = { pitch: 0.45, yaw: 0.5, roll: -0.6, side: 6, up: 7, toward: -11 };
 const vidar: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.3, gun: { roll: VIDAR_ROLL } }),
-    key({ phase: 'in', at: 0.6, gun: { roll: VIDAR_ROLL } }),
-    key({ phase: 'bolt', at: 0.2, gun: { roll: VIDAR_ROLL } }),
-    key({ phase: 'bolt', at: 0.7, gun: { roll: 0 } }),
+    key({ phase: 'out', at: 0.3, gun: VIDAR_MUZZLE_UP }),
+    key({ phase: 'out', at: 0.47, old: { y: 0, z: 0 } }),
+    key({ phase: 'out', at: 0.62, old: { y: 3, z: 4 } }),
+    key({ phase: 'out', at: 0.78, old: { y: 12, z: 9 } }),
+    key({ phase: 'out', at: 0.9, old: { y: 12, z: 9 }, spare: { y: 5, z: 9 } }),
+    key({ phase: 'out', at: 1, old: { y: 12, z: 9 }, spare: { y: 5, z: 9 } }),
+    key({ phase: 'in', at: 0.15, spare: { y: 4.5, z: 9 } }),
+    key({ phase: 'in', at: 0.45, spare: { y: 1, z: 4 } }),
+    key({ phase: 'in', at: 0.56, support: { y: 0, z: 0 } }),
+    key({ phase: 'in', at: 0.62, gun: VIDAR_MUZZLE_UP, spare: { y: -2.4, z: 0.8 } }),
+    key({ phase: 'in', at: 0.66, support: { y: -4.5, z: 2 }, spare: { y: -2.4, z: 0.8 } }),
+    key({ phase: 'in', at: 0.75, support: { y: 1.2, z: 1.5 }, spare: SEATED }),
+    key({ phase: 'in', at: 0.8, support: { y: 1.2, z: 1.5 }, gun: { ...VIDAR_MUZZLE_UP, pitch: 0.52, up: 8 } }),
+    key({ phase: 'in', at: 0.95, support: { y: 0, z: 0 }, gun: VIDAR_MUZZLE_UP }),
+    key({ phase: 'bolt', at: 0.55, gun: VIDAR_MUZZLE_UP }),
+    key({ phase: 'bolt', at: 0.95, gun: LEVEL }),
   ],
 };
 

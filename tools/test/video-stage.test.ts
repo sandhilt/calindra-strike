@@ -38,7 +38,7 @@ test('staging checks report a camera that cannot see, and the shot carries one k
   assert.deepEqual(stageProblems(duel), [])
   const behind = stageProblems({ ...duel, camera: () => ({ eye: F(0, 260, 100), target: F(0, 520, 100), fov: 60 }) })
   assert.ok(behind.some(p => p.startsWith('out of frame: 1')))
-  const buried = stageProblems({ ...duel, camera: () => ({ eye: F(0, 0, -40), target: F(100, 0), fov: 60 }) })
+  const buried = stageProblems({ ...duel, camera: () => ({ eye: [0, 100, 260], target: F(0, 0), fov: 60 }) })
   assert.ok(buried.some(p => p.startsWith('camera inside the map')))
   assert.ok(Math.abs(project(duel.camera(0), F(0, 0, 40)).x) < 1e-9)
   assert.deepEqual(add([1, 2, 3], [1, 1, 1]), [2, 3, 4])

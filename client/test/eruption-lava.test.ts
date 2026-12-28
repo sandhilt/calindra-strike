@@ -69,6 +69,18 @@ describe('the flood plane', () => {
     lava.dispose();
   });
 
+  it('fades the sheet on performance instead of running it to the grates', () => {
+    for (const tier of ['high', 'low', 'performance'] as const) {
+      const lava = createEruptionLava(map, QUALITY[tier]);
+      const material = lava.mesh.material as THREE.ShaderMaterial;
+      assert.equal(material.defines.DRAIN_COUNT, tier === 'performance' ? 0 : 1, tier);
+      lava.setFlood(null, 0.5);
+      assert.equal(lava.mesh.visible, true);
+      assert.equal(material.uniforms.uDrain.value, 0.5);
+      lava.dispose();
+    }
+  });
+
   it('has nowhere to run off without grates, so it ends with the flood', () => {
     const lava = createEruptionLava({ ...map, props: [] }, QUALITY.high);
     lava.setFlood(null, 0.5);

@@ -182,3 +182,14 @@ test('a tier change frees the instances and materials of the parts it drops', ()
   view.setQuality(QUALITY.performance);
   assert.deepEqual(freed.toSorted(), ['lavaDrainSmoke instances', 'lavaDrainSmoke material', 'lavaDrainStream instances', 'lavaDrainStream material']);
 });
+
+test('the shaft glow sinks with the lava on high and low and stays deep on performance', () => {
+  const map = getMaps().find((m) => lavaDrains(m).length > 0)!;
+  const sink = (tier: 'high' | 'low' | 'performance') => {
+    const view = buildLavaDrains(lavaDrains(map), QUALITY[tier], undefined)!;
+    view.setDrains({ phase: 'flood', sinceFloodMs: Infinity, nowMs: 0 });
+    const opening = view.object.getObjectByName('lavaDrainOpening') as THREE.InstancedMesh;
+    return (opening.material as THREE.ShaderMaterial).uniforms.uSink.value;
+  };
+  assert.deepEqual([sink('high'), sink('low'), sink('performance')], [0, 0, 1]);
+});

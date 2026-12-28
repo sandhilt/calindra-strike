@@ -124,7 +124,10 @@ export interface QualityProfile {
   twinkleLights: boolean;
   /** The neon light washing over a lit baseboard's wall and floor (one blended mesh). On for high and low; off for performance, where it is not built. */
   neonWash: boolean;
-  /** Falling lava through the Vulcão's lava grates, and the grates' glow sinking into the shaft. On for high and low; performance keeps the static grate, which only changes colour. */
+  /**
+   * The lava running off after a flood: the sheet drawing back to the grates, the streams falling through them and the glow
+   * sinking into the shaft. On for high and low; performance fades the sheet and keeps the static grate, which only changes colour.
+   */
   lavaDrainFlow: boolean;
   /** Soot over the lava grates while they cool. High only. */
   lavaDrainSmoke: boolean;

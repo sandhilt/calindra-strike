@@ -196,7 +196,8 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
   const applyLook = (): void => {
     ironMaterial.emissiveIntensity = look.heat * IRON_HEAT_EMISSIVE;
     wellUniforms.uGlow.value = look.glow;
-    wellUniforms.uSink.value = look.sink;
+    // Without the flow the glow stays deep, as on a quiet grate.
+    wellUniforms.uSink.value = moves ? look.sink : 1;
     if (smoke) smoke.material.opacity = look.smoke;
   };
   applyQuality(profile);

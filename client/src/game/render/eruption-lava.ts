@@ -78,13 +78,15 @@ function drainReach(bounds: MapDef['bounds'], drains: readonly THREE.Vector4[]):
   return farthest;
 }
 
-export function createEruptionLava(map: Pick<MapDef, 'bounds' | 'props'>, quality: Pick<QualityProfile, 'lavaDetail'>): EruptionLava {
+export function createEruptionLava(map: Pick<MapDef, 'bounds' | 'props'>, quality: Pick<QualityProfile, 'lavaDetail' | 'lavaDrainFlow'>): EruptionLava {
   const { minX, maxX, minZ, maxZ } = map.bounds;
   const geometry = new THREE.PlaneGeometry(maxX - minX, maxZ - minZ);
   geometry.rotateX(-Math.PI / 2);
   const center = new THREE.Vector2((minX + maxX) / 2, (minZ + maxZ) / 2);
   const drains = lavaDrains(map).map((d) => new THREE.Vector4(d.x, d.z, d.width / 2, d.depth / 2));
-  const { material, uniforms } = floodLavaMaterial(quality.lavaDetail, center, 0.5, FLOOD_LAVA_ALPHA, drains, drains.length > 0 ? drainReach(map.bounds, drains) : 0);
+  // Without the drain flow (performance) the shader is built with no grates, so the sheet only fades out.
+  const pulls = quality.lavaDrainFlow ? drains : [];
+  const { material, uniforms } = floodLavaMaterial(quality.lavaDetail, center, 0.5, FLOOD_LAVA_ALPHA, pulls, pulls.length > 0 ? drainReach(map.bounds, pulls) : 0);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(center.x, SHEET_UNITS, center.y);
   mesh.frustumCulled = false;

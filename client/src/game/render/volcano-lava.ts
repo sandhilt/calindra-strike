@@ -256,6 +256,9 @@ void main() {
   col = mix(col, halo3, outside);
   float sheet = mix(${FLOOD_SHEET.sheetAlpha}, uAlpha, body);
   float alpha = mix(sheet, clamp(halo * mix(0.35, 0.85, fresh), 0.0, 1.0), outside);
+#if DRAIN_COUNT == 0
+  alpha *= 1.0 - uDrain;
+#endif
   if (alpha <= 0.01) discard;
   gl_FragColor = vec4(col, alpha);
   #include <fog_fragment>
@@ -272,7 +275,10 @@ export interface FloodLavaMaterial {
   };
 }
 
-/** `drains` are the grates the sheet runs off into, as centre and half size; `reach` is the farthest any floor lies from one. */
+/**
+ * `drains` are the grates the sheet runs off into, as centre and half size; `reach` is the farthest any floor lies from one.
+ * With no grates the shader has no run-off and `uDrain` only fades the whole sheet.
+ */
 export function floodLavaMaterial(detail: LavaDetail, center: THREE.Vector2, heat: number, alpha: number, drains: readonly THREE.Vector4[] = [], reach = 0): FloodLavaMaterial {
   const uFront = { value: 0 };
   const uFlowPhase = { value: 0 };

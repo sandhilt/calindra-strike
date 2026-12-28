@@ -238,7 +238,7 @@ const FIST_RADIUS_UNITS = Math.hypot(FIST_X_UNITS, FIST_Y_UNITS);
  * The basket's bottom above the vat top: raised hangs on the hook, lowered rests on the grate over the oil (units). The fry cook
  * lowers it to the grate and lifts it to the hook, and the grip rides these two heights.
  */
-export const FRYER_BASKET_RAISED_UNITS = 8;
+export const FRYER_BASKET_RAISED_UNITS = 14;
 export const FRYER_BASKET_LOWERED_UNITS = 2;
 
 /**

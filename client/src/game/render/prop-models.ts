@@ -51,7 +51,8 @@ export function addMannequinSleeve(parts: Parts, color: number): void {
 
 /** The bare forearm and hand of a mannequin, around its shoulder pivot. */
 export function addMannequinHand(parts: Parts): void {
-  parts.box(5.2, 12, 6, SKIN, { x: 1.4, y: -17, z: 0, rot: [0, 0, ARM_TILT] });
+  // Reaches up into the sleeve, so the forearm and the upper arm read as one arm, with no gap at the elbow.
+  parts.box(5.2, 14, 6, SKIN, { x: 1.4, y: -16, z: 0, rot: [0, 0, ARM_TILT] });
 }
 
 /** Both arms of a mannequin, fixed in a pose, into a static mesh. */

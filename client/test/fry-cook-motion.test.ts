@@ -192,3 +192,7 @@ test('on the low and performance tiers the cook holds the grip on the grate and 
     assert.deepEqual(Array.from(sleeves.instanceMatrix.array), before, 'the arms rest on the grip');
   }
 }));
+
+test('the basket is lifted at least 12 units off the grate, so the lift reads from the customer side', () => {
+  assert.ok(FRYER_BASKET_RAISED_UNITS - FRYER_BASKET_LOWERED_UNITS >= 12);
+});

@@ -169,3 +169,16 @@ test('the run-off sounds once per completed flood, inside the fall', () => {
   cue.clear();
   assert.equal(cue.take(20_000 + DRAIN_HOLD_MS), false, 'a map change drops it');
 });
+
+test('a tier change frees the instances and materials of the parts it drops', () => {
+  const map = getMaps().find((m) => lavaDrains(m).length > 0)!;
+  const view = buildLavaDrains(lavaDrains(map), QUALITY.high, undefined)!;
+  const freed: string[] = [];
+  for (const name of ['lavaDrainStream', 'lavaDrainSmoke']) {
+    const mesh = view.object.getObjectByName(name) as THREE.InstancedMesh;
+    mesh.addEventListener('dispose', () => freed.push(`${name} instances`));
+    (mesh.material as THREE.Material).addEventListener('dispose', () => freed.push(`${name} material`));
+  }
+  view.setQuality(QUALITY.performance);
+  assert.deepEqual(freed.toSorted(), ['lavaDrainSmoke instances', 'lavaDrainSmoke material', 'lavaDrainStream instances', 'lavaDrainStream material']);
+});

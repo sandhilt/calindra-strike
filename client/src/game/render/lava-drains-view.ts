@@ -36,6 +36,11 @@ const FALLBACK_LAVA = 0xff5a10;
 
 const dummy = new THREE.Object3D();
 
+interface Smoke {
+  readonly mesh: THREE.InstancedMesh;
+  readonly material: THREE.MeshBasicMaterial;
+}
+
 interface Flow {
   readonly streams: THREE.InstancedMesh;
   readonly streamList: readonly DrainStream[];
@@ -128,7 +133,6 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
   const collarMaterial = new THREE.MeshStandardMaterial({ color: 0x7d786e, roughness: 1 });
   const wellUniforms = { uDepth: { value: DRAIN_WELL_UNITS }, uGlow: { value: 0 }, uSink: { value: 1 } };
   const openingMaterial = new THREE.ShaderMaterial({ uniforms: wellUniforms, vertexShader: WELL_VERTEX, fragmentShader: WELL_FRAGMENT });
-  const smokeMaterial = new THREE.MeshBasicMaterial({ map: softSpriteTexture(), color: 0x6b6b6b, transparent: true, opacity: 0, depthWrite: false });
 
   const object = new THREE.Group();
   const iron = instanced('lavaDrainIron', layouts.reduce((n, l) => n + l.rim.length + l.bars.length, 0), ironMaterial);
@@ -143,7 +147,7 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
   const look: DrainLook = drainLookInto({ heat: 0, falling: 0, sink: 1, smoke: 0, glow: 0 }, { phase: 'quiet', sinceFloodMs: Infinity, nowMs: 0 });
   let moves = false;
   let flow: Flow | null = null;
-  let smoke: THREE.InstancedMesh | null = null;
+  let smoke: Smoke | null = null;
 
   const makeFlow = (): Flow => {
     const streamList = layouts.flatMap((layout) => drainStreams(layout));
@@ -158,23 +162,24 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
     return { streams, streamList, material: streamMaterial };
   };
 
-  const makeSmoke = (): THREE.InstancedMesh => {
+  const makeSmoke = (): Smoke => {
     const geometry = new THREE.PlaneGeometry(1, 1);
     geometry.rotateX(-Math.PI / 2);
-    const mesh = new THREE.InstancedMesh(geometry, smokeMaterial, drains.length);
+    const material = new THREE.MeshBasicMaterial({ map: softSpriteTexture(), color: 0x6b6b6b, transparent: true, opacity: 0, depthWrite: false });
+    const mesh = new THREE.InstancedMesh(geometry, material, drains.length);
     mesh.name = 'lavaDrainSmoke';
     mesh.frustumCulled = false;
     floors.forEach((f, i) => place(mesh, i, f.x, SMOKE_HEIGHT_UNITS, f.z, f.sx * 1.2, 1, f.sz * 1.2));
     object.add(mesh);
-    return mesh;
+    return { mesh, material };
   };
 
   const applyQuality = (next: QualityProfile): void => {
     moves = next.lavaDrainFlow;
     if (next.lavaDrainFlow && !flow) flow = makeFlow();
-    if (!next.lavaDrainFlow && flow) flow = dropFlow(object, flow);
+    if (!next.lavaDrainFlow && flow) flow = dropPart(object, flow.streams, flow.material);
     if (next.lavaDrainSmoke && !smoke) smoke = makeSmoke();
-    if (!next.lavaDrainSmoke && smoke) smoke = dropMesh(object, smoke);
+    if (!next.lavaDrainSmoke && smoke) smoke = dropPart(object, smoke.mesh, smoke.material);
   };
 
   // Each stream is written from the fall's share, so it breaks and ends at its own moment.
@@ -192,7 +197,7 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
     ironMaterial.emissiveIntensity = look.heat * IRON_HEAT_EMISSIVE;
     wellUniforms.uGlow.value = look.glow;
     wellUniforms.uSink.value = look.sink;
-    smokeMaterial.opacity = look.smoke;
+    if (smoke) smoke.material.opacity = look.smoke;
   };
   applyQuality(profile);
   applyLook();
@@ -208,6 +213,7 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
     },
     setQuality(next) {
       applyQuality(next);
+      applyLook();
     },
     setDrains(clock) {
       drainLookInto(look, clock);
@@ -230,17 +236,11 @@ function place(mesh: THREE.InstancedMesh, index: number, x: number, y: number, z
   mesh.setMatrixAt(index, dummy.matrix);
 }
 
-/** Takes a part off the group and frees its own geometry; a shared material is left to its owner. */
-function dropMesh(object: THREE.Group, mesh: THREE.InstancedMesh): null {
+/** Takes a part off the group and frees its geometry, instance buffer and material. The smoke's sprite stays with its owner. */
+function dropPart(object: THREE.Group, mesh: THREE.InstancedMesh, material: THREE.Material): null {
   object.remove(mesh);
   mesh.geometry.dispose();
-  return null;
-}
-
-/** Takes the falling lava off the group and frees its geometry and materials. */
-function dropFlow(object: THREE.Group, flow: Flow): null {
-  object.remove(flow.streams);
-  flow.streams.geometry.dispose();
-  flow.material.dispose();
+  mesh.dispose();
+  material.dispose();
   return null;
 }

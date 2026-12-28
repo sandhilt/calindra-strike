@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- Switching to a lower graphics tier frees the grates' stream and smoke instance buffers and the smoke material (`client/src/game/render/lava-drains-view.ts`).
 - The lava's run-off hiss and gurgle sound once after each flood, not at its start, and the second hiss on a timer is gone (`DrainCue` in `client/src/game/render/lava-drain-look.ts`).
 - The flood's lava covers all the floor the server burns again: behind the front the body of lava runs in irregular tongues, and a thin glowing sheet fills the bays up to the rule's edge (`FLOOD_SHEET` in `client/src/game/render/volcano-lava.ts`).
 - The explorer shows the first-person burn on `desempenho` with the flat DOM edge, for **eu, em chamas** and **saindo**, as a match does.

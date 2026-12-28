@@ -193,3 +193,10 @@ test('the shaft glow sinks with the lava on high and low and stays deep on perfo
   };
   assert.deepEqual([sink('high'), sink('low'), sink('performance')], [0, 0, 1]);
 });
+
+test('the shaft shader never raises a signed distance with pow', () => {
+  const map = getMaps().find((m) => lavaDrains(m).length > 0)!;
+  const view = buildLavaDrains(lavaDrains(map), QUALITY.high, undefined)!;
+  const opening = view.object.getObjectByName('lavaDrainOpening') as THREE.InstancedMesh;
+  assert.doesNotMatch((opening.material as THREE.ShaderMaterial).fragmentShader, /pow\(\(/);
+});

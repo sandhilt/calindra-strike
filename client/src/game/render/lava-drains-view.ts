@@ -94,7 +94,9 @@ void main() {
   float share = clamp(-p.y / uDepth, 0.0, 1.0);
   float centre = 0.9 * uSink;
   float width = 0.3 + 0.5 * (1.0 - uSink);
-  float glow = exp(-pow((share - centre) / width, 2.0));
+  // Squared by hand: GLSL's pow is undefined for a negative base.
+  float off = (share - centre) / width;
+  float glow = exp(-off * off);
   float grain = noise(p.xz * 0.9 + vec2(p.y * 0.4, 0.0));
   vec3 hot = vec3(1.0, 0.36, 0.08);
   vec3 col;

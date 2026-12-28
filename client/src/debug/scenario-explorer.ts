@@ -52,7 +52,7 @@ import { gradeForWeather } from '../game/render/weather-look.ts';
 import { gradeForEruption } from '../game/render/eruption-look.ts';
 import { createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from '../game/render/eruption-lava.ts';
 import { ashSpot, eruptionBursts } from '../game/eruption-fx.ts';
-import { lavaLevelUnits, eruptionBanner } from '../game/eruption.ts';
+import { floodSecondsOf, eruptionBanner } from '../game/eruption.ts';
 import { ERUPTION_CHOICES, explorerEruption, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
 
@@ -379,7 +379,7 @@ export function createScenarioExplorer(
     }
     eruptionBox.classList.toggle('hidden', !wanted);
     if (!wanted || !eruptionLava || !eruptionState) return;
-    eruptionLava.setLevel(lavaLevelUnits(eruptionState.view, eruptionState.at));
+    eruptionLava.setFlood(floodSecondsOf(eruptionState.view, eruptionState.at));
     eruptionGlow?.setShare(eruptionState.mood.glow);
     // The banner's words change once a second, so the box is only rebuilt when they do; the phase plays its sound once.
     const banner = eruptionBanner(eruptionState.view, eruptionState.at, false);

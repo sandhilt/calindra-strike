@@ -87,7 +87,7 @@ vec3 lavaColour(vec2 w, float t, float heat, float px) {
     float ribs = 0.0;
 #endif
     float relief = 0.098+0.042*fold+0.045*chip+0.038*grit+0.061*dust+0.037*ribs;
-    vec3 crust = vec3(1.02,0.88,0.85)*max(0.025,relief);
+    vec3 crust = vec3(0.62,0.52,0.5)*pow(max(0.02,relief),1.35);
 #if LAVA_DETAIL >= 1
     float split = abs(ashBand(spin*q,13.0,px)+0.19*chip+0.06*grit);
     float ember = (1.0-smoothstep(0.01,0.115,split))*smoothstep(0.05,0.67,fold);
@@ -98,7 +98,8 @@ vec3 lavaColour(vec2 w, float t, float heat, float px) {
     crust += vec3(0.68,0.068,0.009)*pores*(0.63+0.37*sin(t*1.25+7.0*fold));
 #endif
     crust += vec3(0.35,0.047,0.004)*exp2(min(depth,0.0)*10.0);
-    return min(vec3(1.0),mix(crust,melt,openMelt));
+    vec3 c = mix(crust,melt,openMelt);
+    return c/max(1.0,max(c.r,max(c.g,c.b)));
 }
 `;
 
@@ -160,6 +161,94 @@ export function lavaMaterial(detail: LavaDetail, heat: number, alpha = 1): THREE
     depthWrite: alpha >= 1,
     side: THREE.DoubleSide,
   });
+}
+
+/** The flood's lava: the same lava, cut by the flood's front (`uFront`) and moving outward from the crater (`uFlowPhase`). */
+const FLOOD_FRAGMENT = `
+uniform vec2 uCenter;
+uniform float uFront;
+uniform float uFlowPhase;
+uniform float uAnimated;
+uniform float uHeat;
+uniform float uAlpha;
+uniform float uPixelScale;
+varying vec3 vWorld;
+varying float vDist;
+#include <fog_pars_fragment>
+${LAVA_GLSL}
+void main() {
+  vec2 c = vWorld.xz - uCenter;
+  float r = length(c);
+  vec2 dir = c / max(r, 0.001);
+  float ang = atan(c.y, c.x);
+  // The edge sits 0..24 units past the rule's front, never inside it, so no floor the server burns looks bare.
+  float lobe = ashNoise(vec2(cos(ang), sin(ang)) * 1.6 + vec2(3.1, 7.7));
+  float fine = ashNoise(c / 5.5);
+  float edge = uFront + 24.0 * clamp(0.5 + 0.6 * lobe + 0.25 * fine, 0.0, 1.0);
+  float ahead = r - edge;
+  float depth = -ahead;
+  float px = vDist * uPixelScale;
+  // The texture is sampled uFlowPhase units nearer the crater, so its features travel outward.
+  vec2 w = uCenter + dir * (r - uFlowPhase * uAnimated);
+  vec3 col = lavaColour(w, 0.0, uHeat, px);
+  col *= mix(1.12, 1.0, smoothstep(40.0, 260.0, r));
+  // Dark rolling crust behind a bright lip at the edge.
+  float roll = ashNoise(c / 7.0 + vec2(uFlowPhase * 0.3 * uAnimated, 0.0));
+  float crust = smoothstep(4.5, 9.0, depth) * (1.0 - smoothstep(16.0, 30.0, depth));
+  col = mix(col, vec3(0.10, 0.035, 0.025) * (0.6 + 0.4 * roll), crust * 0.75);
+  float lip = 1.0 - smoothstep(0.0, 4.5, depth);
+  col = mix(col, vec3(1.0, 0.8, 0.4), lip * 0.9);
+  // Just ahead of the edge: a glow, and small splashes where the tier has them.
+  float halo = exp(-max(ahead, 0.0) / 2.8);
+  float splash = 0.0;
+#if FLOOD_SPLASH
+  splash = step(0.6, ashNoise(c * 0.8 + vec2(uFlowPhase * 0.5 * uAnimated))) * smoothstep(0.0, 1.0, ahead) * (1.0 - smoothstep(3.0, 7.0, ahead));
+#endif
+  float outside = smoothstep(-0.6, 0.6, ahead);
+  vec3 halo3 = mix(vec3(1.0, 0.42, 0.1), vec3(1.0, 0.85, 0.5), clamp(halo + splash, 0.0, 1.0));
+  col = mix(col, halo3, outside);
+  float alpha = mix(uAlpha, clamp(halo * 0.85 + splash * 0.9, 0.0, 1.0), outside);
+  if (alpha <= 0.01) discard;
+  gl_FragColor = vec4(col, alpha);
+  #include <fog_fragment>
+}
+`;
+
+/** The flood's material: the lava cut by the front around `center`. `FLOOD_SPLASH` (high only) adds the sparks ahead of the edge. */
+export interface FloodLavaMaterial {
+  readonly material: THREE.ShaderMaterial;
+  readonly uniforms: {
+    readonly uFront: THREE.IUniform<number>;
+    readonly uFlowPhase: THREE.IUniform<number>;
+  };
+}
+
+export function floodLavaMaterial(detail: LavaDetail, center: THREE.Vector2, heat: number, alpha: number): FloodLavaMaterial {
+  const uFront = { value: 0 };
+  const uFlowPhase = { value: 0 };
+  const material = new THREE.ShaderMaterial({
+    defines: { LAVA_DETAIL: detail, FLOOD_SPLASH: detail >= 2 ? 1 : 0 },
+    uniforms: THREE.UniformsUtils.merge([
+      THREE.UniformsLib.fog,
+      {
+        uCenter: { value: center },
+        uFront,
+        uFlowPhase,
+        uPixelScale: VOLCANO_UNIFORMS.uPixelScale,
+        uAnimated: { value: detail > 0 ? 1 : 0 },
+        uHeat: { value: heat },
+        uAlpha: { value: alpha },
+      },
+    ]),
+    vertexShader: VERTEX,
+    fragmentShader: FLOOD_FRAGMENT,
+    fog: true,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  // UniformsUtils.merge clones the values, so read the uniforms back from the material.
+  return { material, uniforms: { uFront: material.uniforms.uFront, uFlowPhase: material.uniforms.uFlowPhase } };
 }
 
 /** Pixel size per unit of distance, for a camera and the height of the drawing buffer in pixels. */

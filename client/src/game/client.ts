@@ -124,7 +124,7 @@ import { dropPanelAltitude } from './drop-panel.ts';
 import { leadBanner } from './lead-banner.ts';
 import { EXPRESS_BANNER, expressStatus, expressTag } from './express.ts';
 import { ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS } from '@calindra-strike/shared';
-import { LAVA_RISE_MS, eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, lavaLevelUnits, quakeOffset, type EruptionMood, type EruptionView } from './eruption.ts';
+import { LAVA_RISE_MS, eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, floodSecondsOf, quakeOffset, type EruptionMood, type EruptionView } from './eruption.ts';
 import { createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from './render/eruption-lava.ts';
 import type { VolcanoFrame } from './render/world.ts';
 import { ashSpot, eruptionBursts } from './eruption-fx.ts';
@@ -1602,7 +1602,7 @@ export class ClientGame {
     const now = this.serverNow();
     this.world?.setVolcano(this.volcanoFrame(now), this.camera);
     if (!this.lava) return;
-    this.lava.setLevel(lavaLevelUnits(this.eruption, now));
+    this.lava.setFlood(floodSecondsOf(this.eruption, now));
     const mood = this.moodAt(now);
     this.craterGlow?.setShare(mood.glow);
     this.updateEruptionBanner(now);

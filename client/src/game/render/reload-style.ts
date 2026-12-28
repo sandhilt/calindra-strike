@@ -60,6 +60,8 @@ export interface MagazineMechanism {
 /** A tube-fed gun: one round at a time through a loading port, then the action is closed. */
 export interface ShellMechanism {
   kind: 'shells';
+  /** The whole choreography of the reload, on the load timeline (see `reload-track.ts`). */
+  readonly moves?: MovesTrack;
   /** How far the gun is rolled over while rounds go in, 0 level to 1 a full roll. */
   tilt: number;
   /** Offset from the loading port to where the hand picks a round up, in model units. */
@@ -75,6 +77,8 @@ export interface ShellMechanism {
 /** A belt-fed gun: the feed cover opens, the belt comes off the tray, a fresh box and belt go on. */
 export interface BeltMechanism {
   kind: 'belt';
+  /** The whole choreography of the reload, if the style has one (see `reload-track.ts`). */
+  readonly moves?: MovesTrack;
   /** Shares of the out phase: the cover swings open, the belt lifts off the tray, its end swings clear of the receiver. */
   coverOpens: readonly [number, number];
   beltLifts: readonly [number, number];
@@ -256,14 +260,14 @@ export const RELOAD_STYLES = {
   // Shotguns.
   /** Trovão 12: rounds pushed up through the port under the receiver, then the forend is worked its full stroke. */
   shellsPumpUnder: {
-    kind: 'shells', tilt: 0.55, feedFrom: [-2, -16, -6],
+    kind: 'shells', moves: LONG_GUN_MOVES.shellsPumpUnder, tilt: 0.55, feedFrom: [-2, -16, -6],
     // The forend is ten units ahead of the loading port, so the stroke only starts once the hand has made the trip.
     handLeaves: 0.45,
     close: { pull: 1, lift: false, hand: 'support', work: [0.45, 0.72, 0.72, 0.96] },
   },
   /** Tempestade X14: self-loading, so the gun is held flatter, rounds go in from the side and the bolt release shuts it. */
   shellsSideRelease: {
-    kind: 'shells', tilt: 0.32, feedFrom: [-6, -12, -2],
+    kind: 'shells', moves: LONG_GUN_MOVES.shellsSideRelease, tilt: 0.32, feedFrom: [-6, -12, -2],
     // The release sits on the receiver beside the port, under the thumb that just fed the last round: nothing to reach for.
     handLeaves: 0.9,
     close: { pull: 0.22, lift: false, hand: 'support', work: [0, 0.14, 0.16, 0.3] },
@@ -272,7 +276,7 @@ export const RELOAD_STYLES = {
   // Belt, drum and cylinder.
   /** Ragnarök: the feed cover opens, the belt comes off the tray and swings clear, then a fresh box and belt go on. */
   beltBox: {
-    kind: 'belt',
+    kind: 'belt', moves: LONG_GUN_MOVES.beltBox,
     // Leave time between the cover and belt strokes for the hand to cross. The box seats before the hand reaches for the belt.
     coverOpens: [0.08, 0.17], beltLifts: [0.215, 0.3], beltSwingsOut: [0.265, 0.35],
     beltSwingsIn: [0.82, 0.89], beltLays: [0.83, 0.9], coverShutsFrom: 0.93,

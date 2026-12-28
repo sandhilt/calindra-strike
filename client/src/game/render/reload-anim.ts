@@ -344,8 +344,8 @@ export function reloadMechanism(weapon: WeaponId): ReloadMechanism {
 }
 
 /** Adds a style's own track to the pose it already has, for the gun in `lane` (0, or 1 for the Corvos' second gun). */
-function withMoves(pose: ReloadPose, track: MovesTrack | undefined, cursor: ReloadCursor, lane: 0 | 1): ReloadPose {
-  if (track) sampleMoves(compileMoves(track, lane), cursor, pose);
+function withMoves(pose: ReloadPose, track: MovesTrack | undefined, cursor: ReloadCursor, lane: 0 | 1, shells = 1): ReloadPose {
+  if (track) sampleMoves(compileMoves(track, lane), cursor, pose, shells);
   return pose;
 }
 
@@ -354,8 +354,8 @@ export function reloadPose(cursor: ReloadCursor | null, weapon: WeaponId, reload
   const mechanism = reloadMechanism(weapon);
   switch (mechanism.kind) {
     case 'magazine': return withMoves(magazinePose(cursor, mechanism), mechanism.moves, cursor, lane);
-    case 'shells': return shellPose(cursor, mechanism, reloadShells);
-    case 'belt': return beltPose(cursor, mechanism);
+    case 'shells': return withMoves(shellPose(cursor, mechanism, reloadShells), mechanism.moves, cursor, lane, reloadShells);
+    case 'belt': return withMoves(beltPose(cursor, mechanism), mechanism.moves, cursor, lane);
     case 'drum': return withMoves(drumPose(cursor, mechanism), mechanism.moves, cursor, lane);
     case 'none': return RESTING_RELOAD_POSE;
   }

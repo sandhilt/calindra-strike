@@ -1,4 +1,120 @@
-import type { MovesTrack } from '../reload-track.ts';
+import type { MoveKey, MovesTrack } from '../reload-track.ts';
 
-/** long-guns tracks, keyed by reload style. Add a track here: `reload-style.ts` already reads this table by style id. */
-export const LONG_GUN_MOVES: Readonly<Record<string, MovesTrack>> = {};
+/**
+ * Long-gun choreography, keyed by reload style. Look only: the reload time, the cues and every rule stay as `reload-style.ts` and
+ * `reload-anim.ts` have them. Gun angles are radians, lengths model units (see `reload-track.ts`). The shotguns run on the load
+ * timeline (start, load, pump); the others on out, in and bolt.
+ */
+
+const key = (k: MoveKey): MoveKey => k;
+
+/** Mjölnir AWP: the muzzle dips while the empty leaves. In the bolt phase the handle is raised and the bolt drawn open, held open for a beat, then shoved home hard, the gun kicked into the shoulder. */
+const mjolnir: MovesTrack = {
+  keys: [
+    key({ phase: 'out', at: 0.3, gun: { pitch: 0.14, up: -1.5 } }),
+    key({ phase: 'in', at: 0.5, gun: { pitch: 0.14, up: -1.5 } }),
+    key({ phase: 'in', at: 0.9, gun: { pitch: 0, up: 0 }, bolt: { pull: 0, lift: 0 } }),
+    key({ phase: 'bolt', at: 0.08, bolt: { pull: 0, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.2, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.26, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.34, bolt: { pull: 1, lift: 0 } }),
+    key({ phase: 'bolt', at: 0.56, gun: { toward: 0 }, bolt: { pull: 1, lift: 0 } }),
+    key({ phase: 'bolt', at: 0.66, gun: { toward: -1.2, pitch: -0.05 }, bolt: { pull: 0, lift: 0 } }),
+    key({ phase: 'bolt', at: 0.8, gun: { toward: 0, pitch: 0 } }),
+  ],
+};
+
+/** Ullr Scout: the bolt is thrown open and held while two short clips are pressed in from above with the thumb, then it shuts. The hand follows the clip. */
+const ullr: MovesTrack = {
+  keys: [
+    key({ phase: 'in', at: 0.9, spare: { y: 0 }, support: { y: 0 }, bolt: { pull: 0, lift: 0 } }),
+    key({ phase: 'bolt', at: 0.1, bolt: { pull: 0, lift: 0 } }),
+    key({ phase: 'bolt', at: 0.2, bolt: { pull: 1, lift: 0 } }),
+    key({ phase: 'bolt', at: 0.22, spare: { y: 2 }, support: { y: 2 } }),
+    key({ phase: 'bolt', at: 0.38, spare: { y: 0 }, support: { y: 0 } }),
+    key({ phase: 'bolt', at: 0.42, spare: { y: 2 }, support: { y: 2 } }),
+    key({ phase: 'bolt', at: 0.58, spare: { y: 0 }, support: { y: 0 } }),
+    key({ phase: 'bolt', at: 0.64, bolt: { pull: 0, lift: 0 } }),
+  ],
+};
+
+/** Fenrir G3: the handle is raised and worked back, then locked up and forward, and is slapped down. The magazine is rocked in under it. */
+const fenrir: MovesTrack = {
+  keys: [
+    key({ phase: 'out', at: 0.4, gun: { pitch: 0.1 } }),
+    key({ phase: 'in', at: 0.3, gun: { pitch: 0.1 } }),
+    key({ phase: 'in', at: 0.7, gun: { pitch: 0 } }),
+    key({ phase: 'in', at: 0.9, bolt: { pull: 0, lift: 0 } }),
+    key({ phase: 'bolt', at: 0.06, bolt: { pull: 0, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.14, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.3, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.4, bolt: { pull: 0, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.46, gun: { pitch: -0.06 }, bolt: { pull: 0, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.52, gun: { pitch: 0 }, bolt: { pull: 0, lift: 0 } }),
+  ],
+};
+
+/** Surtr 550: the gun is canted over on its side for the change and rights itself as the long side handle is worked. */
+const surtr: MovesTrack = {
+  keys: [
+    key({ phase: 'out', at: 0.15, gun: { roll: 0.32, side: 1.5 } }),
+    key({ phase: 'bolt', at: 0.7, gun: { roll: 0.32, side: 1.5 } }),
+  ],
+};
+
+/** Trovão 12: turned belly up, the rounds are thumbed in one by one, turned back and pumped. */
+const trovao: MovesTrack = {
+  keys: [
+    key({ phase: 'start', at: 1, gun: { roll: 1.05, up: -1 } }),
+    key({ phase: 'load', at: 1, gun: { roll: 1.05, up: -1 } }),
+    key({ phase: 'pump', at: 0.6, gun: { roll: 0.4, up: -0.5 } }),
+    key({ phase: 'pump', at: 0.95, gun: { roll: 0, up: 0 } }),
+  ],
+};
+
+/** Tempestade X14: rolled onto its side at once, rounds fed into the side port, and the release slapped to run it home. */
+const tempestade: MovesTrack = {
+  keys: [
+    key({ phase: 'start', at: 1, gun: { roll: 1.0, side: 2 } }),
+    key({ phase: 'load', at: 1, gun: { roll: 1.0, side: 2 } }),
+    key({ phase: 'load', at: 1, gun: { up: 0 } }),
+    key({ phase: 'pump', at: 0, gun: { roll: 1.0, side: 2 } }),
+    key({ phase: 'pump', at: 0.2, gun: { up: -0.8 } }),
+    key({ phase: 'pump', at: 0.95, gun: { roll: 0, side: 0, up: 0 } }),
+  ],
+};
+
+/** Ragnarök: the cover is thrown open with the gun leaning to it, the old box comes off to the side, the new one goes on from the front, and the cover is patted shut. */
+const ragnarok: MovesTrack = {
+  keys: [
+    key({ phase: 'out', at: 0.15, gun: { roll: -0.12, pitch: 0.06 } }),
+    key({ phase: 'out', at: 0.6, spare: { z: 0 }, support: { z: 0 } }),
+    key({ phase: 'out', at: 0.9, spare: { z: 6 }, support: { z: 6 } }),
+    key({ phase: 'in', at: 0.7, spare: { z: 0 }, support: { z: 0 } }),
+    key({ phase: 'in', at: 0.9, gun: { up: 0 } }),
+    key({ phase: 'in', at: 0.94, gun: { up: -0.6 } }),
+    key({ phase: 'in', at: 0.965, gun: { up: 0 } }),
+    key({ phase: 'in', at: 0.99, gun: { up: -0.6 } }),
+    key({ phase: 'bolt', at: 0.1, gun: { roll: 0, pitch: 0, up: 0 } }),
+  ],
+};
+
+/** Azeitadora: the drum swings wide and the muzzle tips up so the spent rounds tip out; it is brought back level before the drum shuts. */
+const azeitadora: MovesTrack = {
+  keys: [
+    key({ phase: 'out', at: 0.6, gun: { pitch: 0.35 } }),
+    key({ phase: 'in', at: 0.3, gun: { pitch: 0.35 } }),
+    key({ phase: 'in', at: 0.7, gun: { pitch: 0 } }),
+  ],
+};
+
+export const LONG_GUN_MOVES: Readonly<Record<string, MovesTrack>> = {
+  boltTurnDown: mjolnir,
+  boltShortThrow: ullr,
+  sniperSlapHandle: fenrir,
+  sniperSideRack: surtr,
+  shellsPumpUnder: trovao,
+  shellsSideRelease: tempestade,
+  beltBox: ragnarok,
+  drumSwing: azeitadora,
+};

@@ -13,7 +13,11 @@ import type { ReloadCursor } from '@calindra-strike/shared';
  * Lengths are model units, the same as the magazine's fall (`MAG_FALL_UNITS`).
  */
 
-export type MovePhase = 'out' | 'in' | 'bolt';
+/**
+ * The timeline a track is written on. A magazine, belt or drum track runs out, in, bolt. A shotgun track runs start, load (the whole
+ * loading of every round, one share of it per round) and pump, so a track holds its gun across the rounds without a key per round.
+ */
+export type MovePhase = 'out' | 'in' | 'bolt' | 'start' | 'load' | 'pump';
 
 /** The whole gun. */
 export interface GunMove {
@@ -35,6 +39,15 @@ export interface PartMove {
   readonly rz?: number;
 }
 
+/**
+ * The bolt, handle or slide held by the track, not by the action: the value replaces the action's own stroke wherever the track
+ * has a key for it, so a gun can hold its bolt open through the magazine change. `pull` 0 closed .. 1 drawn back, `lift` 0 down .. 1 raised.
+ */
+export interface BoltMove {
+  readonly pull?: number;
+  readonly lift?: number;
+}
+
 /** The supporting hand's target in the gun's frame, added to the target the magazine or grip gives it. */
 export interface SupportMove {
   readonly x?: number;
@@ -52,6 +65,7 @@ export interface MoveKey {
   readonly spare?: PartMove;
   readonly old?: PartMove;
   readonly support?: SupportMove;
+  readonly bolt?: BoltMove;
 }
 
 export interface MovesTrack {
@@ -81,6 +95,8 @@ export interface MoveOffsets {
   supportX: number;
   supportY: number;
   supportZ: number;
+  boltPull: number;
+  boltLift: number;
 }
 
 export const NO_MOVES: Readonly<MoveOffsets> = {
@@ -88,41 +104,52 @@ export const NO_MOVES: Readonly<MoveOffsets> = {
   spareX: 0, spareY: 0, spareZ: 0, spareRx: 0, spareRy: 0, spareRz: 0,
   oldX: 0, oldY: 0, oldZ: 0, oldRx: 0, oldRy: 0, oldRz: 0,
   supportX: 0, supportY: 0, supportZ: 0,
+  boltPull: 0, boltLift: 0,
 };
 
-/** One channel of the track: the pose field it writes and the key value it reads. */
+/**
+ * One channel of the track: the pose field it writes, the key value it reads, and how it lands. An `add` channel adds its offset to
+ * the field, so a gun's own value (the drum's loading turn) is kept. A `set` channel takes over the field, but only where the track
+ * has a key for it, so the action keeps the bolt wherever the track says nothing.
+ */
 interface Channel {
   readonly field: keyof MoveOffsets;
   readonly read: (k: MoveKey) => number | undefined;
+  readonly mode: 'add' | 'set';
 }
 
+const add = (field: keyof MoveOffsets, read: Channel['read']): Channel => ({ field, read, mode: 'add' });
+
 export const CHANNELS: readonly Channel[] = [
-  { field: 'gunRoll', read: (k) => k.gun?.roll },
-  { field: 'gunPitch', read: (k) => k.gun?.pitch },
-  { field: 'gunYaw', read: (k) => k.gun?.yaw },
-  { field: 'gunSide', read: (k) => k.gun?.side },
-  { field: 'gunUp', read: (k) => k.gun?.up },
-  { field: 'gunToward', read: (k) => k.gun?.toward },
-  { field: 'spareX', read: (k) => k.spare?.x },
-  { field: 'spareY', read: (k) => k.spare?.y },
-  { field: 'spareZ', read: (k) => k.spare?.z },
-  { field: 'spareRx', read: (k) => k.spare?.rx },
-  { field: 'spareRy', read: (k) => k.spare?.ry },
-  { field: 'spareRz', read: (k) => k.spare?.rz },
-  { field: 'oldX', read: (k) => k.old?.x },
-  { field: 'oldY', read: (k) => k.old?.y },
-  { field: 'oldZ', read: (k) => k.old?.z },
-  { field: 'oldRx', read: (k) => k.old?.rx },
-  { field: 'oldRy', read: (k) => k.old?.ry },
-  { field: 'oldRz', read: (k) => k.old?.rz },
-  { field: 'supportX', read: (k) => k.support?.x },
-  { field: 'supportY', read: (k) => k.support?.y },
-  { field: 'supportZ', read: (k) => k.support?.z },
+  add('gunRoll', (k) => k.gun?.roll),
+  add('gunPitch', (k) => k.gun?.pitch),
+  add('gunYaw', (k) => k.gun?.yaw),
+  add('gunSide', (k) => k.gun?.side),
+  add('gunUp', (k) => k.gun?.up),
+  add('gunToward', (k) => k.gun?.toward),
+  add('spareX', (k) => k.spare?.x),
+  add('spareY', (k) => k.spare?.y),
+  add('spareZ', (k) => k.spare?.z),
+  add('spareRx', (k) => k.spare?.rx),
+  add('spareRy', (k) => k.spare?.ry),
+  add('spareRz', (k) => k.spare?.rz),
+  add('oldX', (k) => k.old?.x),
+  add('oldY', (k) => k.old?.y),
+  add('oldZ', (k) => k.old?.z),
+  add('oldRx', (k) => k.old?.rx),
+  add('oldRy', (k) => k.old?.ry),
+  add('oldRz', (k) => k.old?.rz),
+  add('supportX', (k) => k.support?.x),
+  add('supportY', (k) => k.support?.y),
+  add('supportZ', (k) => k.support?.z),
+  { field: 'boltPull', read: (k) => k.bolt?.pull, mode: 'set' },
+  { field: 'boltLift', read: (k) => k.bolt?.lift, mode: 'set' },
 ];
 
-/** Where each phase starts on the track's one timeline: out, then in, then bolt, each one unit long. */
-const PHASE_START: Readonly<Record<MovePhase, number>> = { out: 0, in: 1, bolt: 2 };
+/** Where each phase starts on the track's one timeline: out, in, bolt, or start, load, pump, each one unit long. */
+const PHASE_START: Readonly<Record<MovePhase, number>> = { out: 0, in: 1, bolt: 2, start: 0, load: 1, pump: 2 };
 const TRACK_END = 3;
+const LOAD_PHASES: readonly MovePhase[] = ['start', 'load', 'pump'];
 
 /** A channel's keys in timeline order, bracketed by rest at both ends. */
 interface Curve {
@@ -130,12 +157,18 @@ interface Curve {
   readonly value: Float64Array;
 }
 
-/** A track compiled for one gun of a pair (lane 0 for a single gun), one curve per channel. */
-export type CompiledMoves = readonly Curve[];
+/**
+ * A track compiled for one gun of a pair (lane 0 for a single gun): one curve per channel, `null` for a `set` channel the track
+ * never keys. `loads` says the track runs on the shotgun's timeline (start, load, pump) and not the magazine's.
+ */
+export interface CompiledMoves {
+  readonly curves: readonly (Curve | null)[];
+  readonly loads: boolean;
+}
 
 const compiled = new WeakMap<MovesTrack, CompiledMoves[]>();
 
-function curveOf(track: MovesTrack, lane: 0 | 1, channel: Channel): Curve {
+function curveOf(track: MovesTrack, lane: 0 | 1, channel: Channel): Curve | null {
   const points: [number, number][] = [[0, 0]];
   for (const k of track.keys) {
     if (k.lane !== undefined && k.lane !== lane) continue;
@@ -143,6 +176,7 @@ function curveOf(track: MovesTrack, lane: 0 | 1, channel: Channel): Curve {
     if (v === undefined) continue;
     points.push([PHASE_START[k.phase] + clamp01(k.at), v]);
   }
+  if (channel.mode === 'set' && points.length === 1) return null;
   points.push([TRACK_END, 0]);
   points.sort((a, b) => a[0] - b[0]);
   return { at: Float64Array.from(points, (p) => p[0]), value: Float64Array.from(points, (p) => p[1]) };
@@ -157,9 +191,10 @@ export function compileMoves(track: MovesTrack, lane: 0 | 1): CompiledMoves {
   }
   const cached = lanes[lane];
   if (cached) return cached;
-  const curves = CHANNELS.map((c) => curveOf(track, lane, c));
-  lanes[lane] = curves;
-  return curves;
+  const loads = track.keys.some((k) => LOAD_PHASES.includes(k.phase));
+  const result: CompiledMoves = { curves: CHANNELS.map((c) => curveOf(track, lane, c)), loads };
+  lanes[lane] = result;
+  return result;
 }
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
@@ -180,21 +215,37 @@ function sample(curve: Curve, at: number): number {
   return ys[ys.length - 1];
 }
 
-/** Writes the track's offsets for one moment of a reload into `out`. A phase the track does not cover writes rest. */
-export function sampleMoves(curves: CompiledMoves, cursor: ReloadCursor, out: MoveOffsets): void {
-  const start = PHASE_START[cursor.phase as MovePhase];
-  if (start === undefined) {
-    Object.assign(out, NO_MOVES);
-    return;
+/** Where the cursor is on the track's timeline, or undefined when the track does not run in that phase of the reload. */
+function timelineAt({ phase, t, shell }: ReloadCursor, loads: boolean, shells: number): number | undefined {
+  if (loads) {
+    if (phase === 'shell') return PHASE_START.load + clamp01((shell + clamp01(t)) / Math.max(1, shells));
+    if (phase === 'start' || phase === 'pump') return PHASE_START[phase] + clamp01(t);
+    return undefined;
   }
-  const at = start + clamp01(cursor.t);
-  for (let i = 0; i < CHANNELS.length; i++) out[CHANNELS[i].field] = sample(curves[i], at);
+  if (phase === 'out' || phase === 'in' || phase === 'bolt') return PHASE_START[phase] + clamp01(t);
+  return undefined;
+}
+
+/**
+ * Writes the track's offsets for one moment of a reload into `out`, on top of what `out` already holds (`add` channels) or over it
+ * where the track keys the field (`set` channels). A phase the track does not run in leaves `out` as it is. `shells` is the number
+ * of rounds a shotgun loads, so its one load timeline spans all of them.
+ */
+export function sampleMoves(moves: CompiledMoves, cursor: ReloadCursor, out: MoveOffsets, shells = 1): void {
+  const at = timelineAt(cursor, moves.loads, shells);
+  if (at === undefined) return;
+  for (let i = 0; i < CHANNELS.length; i++) {
+    const curve = moves.curves[i];
+    if (!curve) continue;
+    const { field, mode } = CHANNELS[i];
+    const v = sample(curve, at);
+    out[field] = mode === 'add' ? out[field] + v : v;
+  }
 }
 
 /** The offsets of a style's track at one moment, for tests and for the pose writer. Allocates: not for the frame loop. */
-export function movesAt(track: MovesTrack, lane: 0 | 1, cursor: ReloadCursor): MoveOffsets {
+export function movesAt(track: MovesTrack, lane: 0 | 1, cursor: ReloadCursor, shells = 1): MoveOffsets {
   const out: MoveOffsets = { ...NO_MOVES };
-  sampleMoves(compileMoves(track, lane), cursor, out);
+  sampleMoves(compileMoves(track, lane), cursor, out, shells);
   return out;
 }
-

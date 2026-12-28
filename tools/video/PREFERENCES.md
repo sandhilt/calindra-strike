@@ -16,9 +16,11 @@ How the owner of these videos wants them made. Read this before writing a script
 
 ## Pace
 
-- Between modes, pause only a little longer than between other topics. About three seconds without voice, the same for every mode, with the next theme already playing. Five to seven seconds was too long.
+- Between modes, pause only a little longer than between other topics. About 3.8 seconds without voice, the same for every mode, with the next theme already playing. Five to seven seconds was too long.
 - Longer musical pauses (about five seconds) belong at large changes of subject, such as from modes to weapons.
+- In the pauses between modes, never repeat a scene. Each pause gets its own shot.
 - No accidental silence. More than three seconds without voice, featured music or a planned pause is a mistake.
+- Show more gameplay before the ending.
 - A longer video is fine when it explains more. About 12 to 13 minutes is the upper end so far.
 - Simple modes go faster than modes with many rules.
 
@@ -46,6 +48,12 @@ How the owner of these videos wants them made. Read this before writing a script
 - Highlight small details, such as an indicator light, with a zoom or an arrow.
 - When the narration names an object or a weapon, show its 3D model on the card.
 - When an original gun or screen changed, show before and after side by side.
+- No first person shot may face the floor.
+- Move the camera in one smooth, eased movement, not back and forth.
+- A quality comparison uses several examples whose difference reads at a glance, side by side.
+- Show all options of a rule at once, and light the one the narrator names.
+- Weather fills the whole frame, not a box in the middle of it.
+- Do not stretch a clip so that its frames repeat. Film it at the length it is shown.
 
 ## Delivery
 

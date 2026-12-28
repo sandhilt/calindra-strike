@@ -3,6 +3,7 @@ import type { Shot } from '../../engine/film.ts'
 import type { Layer } from '../../engine/compose.ts'
 import { cover, grids, lens, screens, watchButton } from './layouts.ts'
 import { takes } from './takes.ts'
+import { takes7 } from './takes-v7.ts'
 
 function grid(index: number): Shot {
   const large = index >= 2
@@ -36,6 +37,7 @@ const tick = (label: string) => ring("[...document.querySelectorAll('.dbg-panel 
 const holdMouse = "Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>document.querySelector('.game canvas')});document.dispatchEvent(new Event('pointerlockchange'));"
 export const SHOTS: Record<string, Shot> = {
   ...takes,
+  ...takes7,
   // the spectator take a third faster, so no camera change is cut
   vs2q: { compose: { layers: [{ shot: 'vs2', speed: 18 / 13.8 }] } },
   e00: { lobby: true, setup: cover },
@@ -83,31 +85,28 @@ export const SHOTS: Record<string, Shot> = {
   y24: { warmup: 0.2, css: CSS, viewer: 'map=shopping-natal&mode=ffa', cam: [[0,260,96,240,0,70,0,62],[5,155,80,272,0,74,180,58]] },
   y35az: { compose: { layers: [{ shot: 'y35a', crop: [320,180,1280,720] }] } },
   y35es: { compose: { layers: [{ shot: 'y35e', speed: 1 / 1.21 }] } },
-  y21s: { compose: { layers: [{ shot: 'y21', speed: 1 / 1.26 }] } },
-  s12bs: { compose: { layers: [{ shot: 's12b', speed: 1 / 1.3 }] } },
-  y34b3: { compose: {
-    layers: [{ shot: 'y34b2', seconds: 0.95, speed: 1 / 2.6 }],
-    grade: { gamma: 1.35, contrast: 1.05 },
-  } },
   y20m: { compose: { layers: [{ shot: 'y20', from: 3.35, seconds: 0.85, speed: 1 / 3.25, crop: [577, 500, 800, 450] }] } },
   yp1d: { compose: { layers: [{ shot: 'yp1', speed: 1 / 1.14, crop: [640, 430, 1120, 630] }] } },
   yp2c: { compose: { layers: [{ shot: 'yp2', crop: [480, 270, 1440, 810] }] } },
   yp4d: { compose: { layers: [{ shot: 'yp4', speed: 1 / 1.15, crop: [640, 360, 1280, 720] }] } },
   y04s: { compose: { layers: [{ shot: 'y04', speed: 1 / 1.15 }] } },
-  y28is: { compose: { layers: [{ shot: 'y28i', speed: 1 / 1.15 }] } },
   y29x: { compose: { layers: [{ shot: 'y29', seconds: 6.9 }] } },
   y19a: grid(0), y19b: grid(1), y32a: grid(2), y32b: grid(3),
-  y21: split('y21h','y21l','y21p'),
   y27: split('y27a','y27b','y27c'),
-  y33: { compose: { layers: [
-    { shot: 'y33a', crop: [840,0,960,1080], box: [0,0,960,1080] },
-    { shot: 'y33b', crop: [560,0,960,1080], box: [960,0,960,1080] },
-  ] } },
   y18: { compose: { layers: [{ shot: 'y18a', crop: [640,60,1120,630] }],
     overlay: t => [0.6,2,3.4].some(s => t>=s && t<=s+0.9) ? arrow : '' } },
   y31: { compose: { layers: [{ shot: 'y31a' },
     { shot: 'y31a', at: 0.7, from: 0.7, crop: [1232,734,216,135], box: [98,402,800,500] }],
     overlay: t => t>=0.7 ? lens : '' } },
+  // the tier comparisons: the same scene at high, low and performance, one centre crop each
+  v7q1: split('q7ah', 'q7al', 'q7ap'),
+  v7q2: split('q7bh', 'q7bl', 'q7bp'),
+  v7q3: split('q7dh', 'q7dl', 'q7dp'),
+  v7q4: split('v7q4h', 'v7q4l', 'v7q4p'),
+  v7lean: { compose: { layers: [
+    { shot: 'v7leana', crop: [840,0,960,1080], box: [0,0,960,1080] },
+    { shot: 'v7leanb', crop: [560,0,960,1080], box: [960,0,960,1080] },
+  ] } },
 }
 const weapons = ['martelo','faisca','r7','brokkr','trovao','awp','ragnarok','azt','skuld','sindri','gungnir','huginn','corvos','tempest','loki','hel','valq','skadi','berserk','heimdall','tyr','freyr','vidar','odin','ullr','fenrir','surtr','escudo','draupnir'];
 for (const [i, weapon] of weapons.entries()) {

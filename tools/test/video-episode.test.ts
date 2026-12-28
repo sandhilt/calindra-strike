@@ -18,8 +18,8 @@ import { measured } from '../video/episodes/novidades-upstream/timing.ts'
 
 test('novidades-upstream resolves every cut and nested source at the measured speech timings', () => {
   const t = timeline({ ...episode, CUES, CUTS }, measured)
-  assert.equal(t.total, 733.1 + 4)
-  assert.equal(t.cuts.reduce((n, c) => n + c.frames, 0), 22113)
+  assert.equal(t.total, 754.8 + 4)
+  assert.equal(t.cuts.reduce((n, c) => n + c.frames, 0), 22764)
   const ids = new Set(t.blocks.map(b => b.id))
   for (const item of [...CUES, ...episode.LINES, ...episode.GAME]) assert.ok(ids.has(item.block), item.block)
   for (const c of CUTS) validateShot(SHOTS, c.shot)
@@ -67,7 +67,7 @@ test('ambient filtering, labelled intervals, animated cards and mix options', ()
 test('the topic column lights exactly one topic in every narrated scene of novidades-upstream', () => {
   const { agenda, topicsAt } = createRequire(import.meta.url)('../video/episodes/novidades-upstream/agenda.mjs')
   const { blocks } = timeline({ ...episode, CUES, CUTS }, measured)
-  agenda(blocks, [])
+  agenda(blocks, [], episode.LINES)
   for (const { id, start } of blocks) {
     if (['cover', 'open', 'end'].includes(id)) continue
     const lit = topicsAt(start + 0.1).match(/class="new"/g)?.length
@@ -158,8 +158,23 @@ test('the delivered cut uses every take and holds the hammer for four seconds', 
   const roll = CUTS.filter(c => c.shot.startsWith('roll'))
   assert.equal(roll[23].shot, 'roll0')
   assert.deepEqual(roll.map(c => c.seconds), Array.from({ length: 29 }, (_, i) => i === 23 ? 4 : 1))
-  assert.deepEqual(SHOTS.y34b3, { compose: {
-    layers: [{ shot: 'y34b2', seconds: 0.95, speed: 1 / 2.6 }],
-    grade: { gamma: 1.35, contrast: 1.05 },
-  } })
+  const tier = SHOTS.v7q1
+  assert.ok('compose' in tier)
+  assert.deepEqual(tier.compose.layers.map(l => l.shot), ['q7ah', 'q7al', 'q7ap'])
+})
+
+test('a shot used by a breath block appears in no other cut', () => {
+  const t = timeline({ ...episode, CUES, CUTS }, measured)
+  const blockAt = (time: number) => t.blocks.find(b => time >= b.start && time < b.end)
+  let start = 0
+  const cuts = CUTS.map(cut => {
+    const block = blockAt(start + 0.01)
+    start += cut.seconds
+    return { shot: cut.shot, breath: !!block?.breath }
+  })
+  cuts.forEach(({ shot, breath }, i) => {
+    if (!breath) return
+    for (const [j, other] of cuts.entries()) if (j !== i) assert.notEqual(other.shot, shot, shot + ' at cut ' + j)
+  })
+  assert.ok(cuts.some(c => c.breath))
 })

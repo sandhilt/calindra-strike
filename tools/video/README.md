@@ -1,5 +1,7 @@
 # Release videos
 
+Agents and other harnesses: start with [AGENTS.md](AGENTS.md), a guide that needs no chat history.
+
 Read [PREFERENCES.md](PREFERENCES.md) first. It says how these videos should look and sound. This guide says how to make them.
 
 Start with the changes since the last video in `FORK_CHANGES.md`. Check the current game before scripting each claim. Pick one visible change per topic and put the shot on screen while the speaker names it. Leave at most three seconds between lines, including the opening and ending. A featured station song can fill a gap. The background score and effects do not count.
@@ -87,7 +89,7 @@ For a viewer give the part after `?viewer&` in [debug mode](../../docs/debug-mod
 
 For an optional external take, run `node --run video -- record novidades --id duel --port 7450 --seconds 60` against your own local server. Set `--origin` to its allowed browser origin (default `http://127.0.0.1:5273`). This connects as a spectator and replaces `out/novidades/match-duel.json`. Select it with `replay: 'duel'`. Rows are pairs of elapsed milliseconds and a server message (object or JSON string), starting with welcome. Use the same game revision for replay. This option requires the ignored recording on each machine.
 
-The camera moves in world coordinates. Each key is `[second, eyeX, eyeY, eyeZ, targetX, targetY, targetZ, fovDegrees?]`. Use increasing times and either specify FOV throughout or omit it throughout. The camera eases between keys and holds the endpoints. Set `quality` to `performance`, `low` or `high` (default). CSS can hide the HUD. Use trusted page code in `actions: [{at, js}]`. Import `CSS` and `H` from `../../engine/actions.ts` for the clean view and viewer controls.
+The camera moves in world coordinates. Each key is `[second, eyeX, eyeY, eyeZ, targetX, targetY, targetZ, fovDegrees?]`. Use increasing times and either specify FOV throughout or omit it throughout. The camera eases between keys and holds the endpoints. With three or more keys, set `flow: true` for one path that does not stop at the middle ones. Set `quality` to `performance`, `low` or `high` (default). CSS can hide the HUD. Use trusted page code in `actions: [{at, js}]`. Import `CSS` and `H` from `../../engine/actions.ts` for the clean view and viewer controls.
 
 ```ts
 import type { Shot } from '../../engine/film.ts'
@@ -177,7 +179,7 @@ before `warmup` seconds of settling. `each` runs after every step with
 Follow the [recording table](episodes/novidades-upstream/recorders/README.md)
 first. Use the commands above with `novidades-upstream` and the Windows voice
 Daniel. Temporary servers use explicit scene settings and refuse occupied ports. Recording waits for the child to confirm its bind and stops if it exits. Successful takes replace the previous JSON by rename.
-The original 761.9-second body follows a four-second cover.
+The body is 754.8 seconds without the before and after of the move scene, which the delivered v7 cut (762.3 seconds) includes; it follows a four-second cover.
 The timing fixture uses measured lengths for every line, including x13b. Production measures the new WAVs. The final silent card accounts for the episode's seven-second gap
 allowance. The fixed 2.5-second draft runs past the end of the sons block.
 

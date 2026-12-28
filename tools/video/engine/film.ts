@@ -1,7 +1,7 @@
 import { compose, type Composition } from './compose.ts'
-import { cameraAt, cameraHook, type Key } from './camera.ts'
+import { cameraAt, cameraHook, flowAt, type Key } from './camera.ts'
 import { recording } from '../game/recording.ts'
-import { createGameServer, gameSetup, navigate, readyPlayer, type Quality } from '../game/browser.ts'
+import { createGameServer, gameSetup, navigate, readyPlayer, weatherHook, type Quality } from '../game/browser.ts'
 import { join } from 'node:path'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { CLOCK, page } from './cdp.ts'
@@ -15,6 +15,8 @@ export type Shot = ({ viewer: string } | { match: Match } | { replay: string; tr
   each?: string
   quality?: Quality
   cam?: Key[]
+  /** One smooth path through every key, instead of easing to a stop at each. */
+  flow?: boolean
   slow?: number
   from?: number
   css?: string
@@ -78,7 +80,10 @@ await navigate(tab, server.httpServer.address().port, shot)
           `document.head.append(Object.assign(document.createElement("style"),{textContent:${JSON.stringify(shot.css ?? '')}}));__clock.freeze()`,
         )
         if (shot.cam || shot.setup || shot.each) {
-          if (!('lobby' in shot)) await tab.eval(cameraHook)
+          if (!('lobby' in shot)) {
+            await tab.eval(cameraHook)
+            await tab.eval(weatherHook)
+          }
           await tab.eval('__clock.step(33)')
         }
         for (let ms = 0; ms < from * 1000; ms += 100) {
@@ -96,7 +101,7 @@ if ('player' in shot && shot.player) await tab.eval(readyPlayer)
             const action = actions.shift()
             if (action) await tab.eval(action.js)
           }
-          const camera = shot.cam ? JSON.stringify(cameraAt(shot.cam, time)) : 'window.__cam'
+          const camera = shot.cam ? JSON.stringify((shot.flow ? flowAt : cameraAt)(shot.cam, time)) : 'window.__cam'
           await tab.eval(
             `window.__cam=${camera};window.shotTime=${time};window.elapsed=${elapsed(frame + cut.first) * 1000};window.pump?.(elapsed);__clock.step(${stepMs})`,
           )

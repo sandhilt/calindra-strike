@@ -32,8 +32,8 @@ import { buttonRow, checkRow, choiceRow, group, rangeRow } from '../ui/controls.
 import { h } from '../ui/dom.ts';
 import { lookBy, stepFly, type FlyInput, type FlyPose } from './fly-camera.ts';
 import { forceJam, jamCue, jamPull, jamRules, jamStateOf, type JamCue, type JamMode } from './scenario-jam.ts';
-import { AURA_CHOICES, auraLook, edgeLook, standInSpot, type AuraMode, type EdgeLook } from './scenario-aura.ts';
-import { BURN_CHOICES, burnScene, type BurnMoment } from './scenario-burn.ts';
+import { AURA_CHOICES, STAND_IN_DISTANCE_UNITS, auraLook, edgeLook, standInSpot, type AuraMode, type EdgeLook } from './scenario-aura.ts';
+import { BURN_CHOICES, BURN_STAND_IN_DISTANCE_UNITS, burnScene, type BurnMoment } from './scenario-burn.ts';
 import { BurnView } from '../game/render/burning-view.ts';
 import { BurnEdge } from '../game/render/burning-edge.ts';
 import { batchPulse } from '../game/burning.ts';
@@ -257,10 +257,15 @@ export function createScenarioExplorer(
     activeScene?.reset?.();
   }
 
-  /** Puts the stand-in holder ahead of the view on the ground. Called when the view jumps: reset, map change, aura on. */
+  /** The fire row stands its burning body closer than the aura's holder, so the flames read at the screen's scale. */
+  function standInDistance(): number {
+    return burn === 'none' ? STAND_IN_DISTANCE_UNITS : BURN_STAND_IN_DISTANCE_UNITS;
+  }
+
+  /** Puts the stand-in holder ahead of the view on the ground. Called when the view jumps: reset, map change, aura on, fire row. */
   function placeStandIn() {
     if (!standIn) return;
-    const spot = standInSpot(pose);
+    const spot = standInSpot(pose, standInDistance());
     carrierCentre = { x: spot.x, z: spot.z, yaw: spot.yaw };
     carrierSeconds = 0;
     standIn.root.position.set(spot.x, floorUnder(spot.x, spot.z), spot.z);
@@ -436,6 +441,7 @@ export function createScenarioExplorer(
   /** The fire row. The stand-in is kept in the scene while it burns, and its fire is drawn by the match's own view. */
   function setBurn(next: BurnMoment) {
     burn = next;
+    placeStandIn();
     if (next === 'none') {
       burnFire?.dispose();
       burnFire = undefined;

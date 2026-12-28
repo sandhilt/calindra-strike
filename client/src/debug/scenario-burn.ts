@@ -33,6 +33,9 @@ export interface BurnScene {
 const RUN_SPEED_UNITS = 300;
 const STILL: BurnLean = { x: 0, z: 0 };
 
+/** How far in front of the view the burning stand-in stands, in units (tuning value, close enough to read the fire). */
+export const BURN_STAND_IN_DISTANCE_UNITS = 90;
+
 /** The stand-in at a moment. Between the moments the fire is at its full height, as the match holds it. */
 export function burnScene(moment: BurnMoment): BurnScene {
   switch (moment) {

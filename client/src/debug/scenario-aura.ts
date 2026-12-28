@@ -14,7 +14,7 @@ export const AURA_CHOICES: readonly { v: AuraMode; label: string }[] = [
 ];
 
 /** How far in front of the view the stand-in holder stands, in units (tuning value, about two player heights). */
-export const STAND_IN_DISTANCE_UNITS = 150;
+export const STAND_IN_DISTANCE_UNITS = 160;
 
 /** Whether a stand-in holder is in view, and whether it wears the Batata Quente red layer. */
 export interface AuraLook {

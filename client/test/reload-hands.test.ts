@@ -45,16 +45,17 @@ const HAND_REACH_UNITS = 5;
 /** The magazine's own box, in the magazine's frame, so the hand is measured against the part and not against its pivot. */
 function magazineBox(magazine: THREE.Object3D): THREE.Box3 {
   const box = new THREE.Box3();
-  const corner = new THREE.Vector3();
-  for (const child of magazine.children) {
+  const part = new THREE.Box3();
+  magazine.updateWorldMatrix(true, true);
+  const toMagazine = magazine.matrixWorld.clone().invert();
+  // Meshes may sit in groups of their own (a clamped pair), so each is brought into the magazine's frame.
+  magazine.traverse((child) => {
     const mesh = child as THREE.Mesh;
-    if (!mesh.isMesh) continue;
+    if (!mesh.isMesh) return;
     mesh.geometry.computeBoundingBox();
     const bounds = mesh.geometry.boundingBox;
-    if (!bounds) continue;
-    box.expandByPoint(corner.copy(bounds.min).multiply(mesh.scale).add(mesh.position));
-    box.expandByPoint(corner.copy(bounds.max).multiply(mesh.scale).add(mesh.position));
-  }
+    if (bounds) box.union(part.copy(bounds).applyMatrix4(mesh.matrixWorld).applyMatrix4(toMagazine));
+  });
   return box;
 }
 
@@ -283,7 +284,7 @@ test('the glove never leaps from one frame to the next on any gun fed by a magaz
     };
     if (mechanism.kind === 'magazine' && mechanism.release === 'stripped') {
       const cleared = mechanism.clearAt * timing.outTicks;
-      const appeared = (mechanism.clearAt + SPARE_APPEARS_DELAY) * timing.outTicks;
+      const appeared = (mechanism.clearAt + (mechanism.spareDelay ?? SPARE_APPEARS_DELAY)) * timing.outTicks;
       const held = at(cleared - 1e-5);
       for (const tick of [cleared, (cleared + appeared) / 2, appeared - 1e-5, appeared + 1e-5]) {
         const moved = at(tick).distanceTo(held);

@@ -80,7 +80,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   /** The clock's frame on show: what a shot fired from a button or a rebuilt gun reads. */
   let frameNow: SceneFrame = { now: performance.now(), dt: 0 };
   const time = createTimeControls(clock);
-  const view = new ViewModel(PLAYER_COLORS[settings.color], quality);
+  const view = new ViewModel(PLAYER_COLORS[request?.color ?? settings.color], quality);
   const backdrop = lensBackdrop();
   view.setLeftHanded(settings.leftHanded);
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -95,7 +95,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   let scenarioGun: ViewModel | undefined;
   const getScenarioGun = () => {
     if (scenarioGun) return scenarioGun;
-    scenarioGun = new ViewModel(PLAYER_COLORS[settings.color], quality);
+    scenarioGun = new ViewModel(PLAYER_COLORS[request?.color ?? settings.color], quality);
     scenarioGun.setLeftHanded(settings.leftHanded);
     scenarioGun.setEnvironment(environment.texture);
     return scenarioGun;
@@ -321,6 +321,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
 
   const perf = createPerfHud(renderer);
   const fpsRow = checkRow('mostrar FPS', 'tempos de quadro e memória', () => perf.visible, (v) => perf.setVisible(v), nothing);
+  if (request?.fps != null) perf.setVisible(request.fps);
   const listeners = new AbortController();
   window.addEventListener('keydown', (event) => {
     if (studioPress(event, !!document.pointerLockElement) && !typingIn(event.target) && !boundToGame(settings.bindings, event.code) && timeKey(clock, event.code)) {
@@ -368,6 +369,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   ]);
   const scopeHost = scopeElement();
   const stage = h('div', { class: 'dbg-stage' }, [renderer.domElement, scopeHost, panel, perf.element]);
+  if (request && !request.panel) panel.hidden = true;
   root.replaceChildren(stage);
 
   function enterScenario() {

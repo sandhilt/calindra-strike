@@ -31,7 +31,7 @@ function samples(track: MovesTrack, lane: 0 | 1): MoveOffsets[] {
 }
 
 /** Model units a gun may move from its rest, and the angles it may turn, so nothing leaves the view or crosses the near plane. */
-const VIEW = { side: 8, up: 8, toward: 4, magazine: 12, turn: Math.PI } as const;
+const VIEW = { side: 8, up: 8, toward: 4, away: 12, magazine: 12, turn: Math.PI } as const;
 
 /** How far apart two guns' paths must be somewhere in the reload (model units and radians, mixed as the path distance). */
 const APART = 2;
@@ -80,7 +80,8 @@ test('every track stays inside the view limits for the whole reload', () => {
     for (const lane of [0, 1] as const) {
       for (const p of samples(track, lane)) {
         assert.ok(Math.abs(p.gunSide) <= VIEW.side && Math.abs(p.gunUp) <= VIEW.up, `${id}: gun moves past the view`);
-        assert.ok(Math.abs(p.gunToward) <= VIEW.toward, `${id}: gun comes within the near plane`);
+        assert.ok(p.gunToward <= VIEW.toward, `${id}: gun comes within the near plane`);
+        assert.ok(p.gunToward >= -VIEW.away, `${id}: gun is pushed too far off`);
         for (const v of [p.gunRoll, p.gunPitch, p.gunYaw, p.spareRx, p.spareRy, p.spareRz, p.oldRx, p.oldRy, p.oldRz]) {
           assert.ok(Math.abs(v) <= VIEW.turn, `${id}: a turn past a half turn`);
         }

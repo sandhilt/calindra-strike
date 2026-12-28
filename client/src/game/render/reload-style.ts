@@ -38,6 +38,8 @@ export interface MagazineMechanism {
   readonly moves?: MovesTrack;
   /** Share of the out phase by which the empty magazine has left the view. */
   clearAt: number;
+  /** Share of the out phase between `clearAt` and the spare showing; 0 where both are one object in the hand (the Odin's pair). */
+  spareDelay?: number;
   /** How far below the well the spare waits before the push, 0 seated to 1 a full magazine fall. */
   approach: number;
   /** The magazine is rocked nose first into the well by this much (radians): an AK rocks hard, a straight well not at all. */
@@ -183,21 +185,21 @@ export const RELOAD_STYLES = {
     seat: [-0.02, 0.18], seatTaps: 1, dip: 0, settle: [0.5, 1],
     action: { pull: 0.9, lift: true, hand: 'support', work: [0.1, 0.42, 0.44, 0.54] },
   }),
-  /** Freyr F2: a bullpup, so the shooting hand leaves the grip for the handle under the carry handle. */
+  /** Freyr F2: a bullpup whose empty falls out of the rear well on its side; the support hand then pulls the top handle and lets it snap home. */
   bullpupBehindGrip: exchange({ moves: RIFLE_MOVES.bullpupBehindGrip,
     release: 'drops', clearAt: 0.62, approach: 0.45, rockRad: 0.28, spareFrom: [0, 0],
     seat: [-0.02, 0.16], seatTaps: 1, dip: 0.15, settle: [0.3, 0.75],
-    action: { pull: 1, lift: false, hand: 'shooting', work: [0.12, 0.46, 0.5, 0.64] },
+    action: { pull: 1, lift: false, hand: 'support', work: [0.14, 0.4, 0.62, 0.68] },
   }),
-  /** Vidar AUG: a bullpup too, but the magazine is drawn straight down well clear of the butt and pushed back the same way. */
+  /** Vidar AUG: a bullpup too, but the muzzle goes up, the magazine is pulled back out of the butt by hand and slapped in from behind. */
   bullpupLongPull: exchange({ moves: RIFLE_MOVES.bullpupLongPull,
     release: 'stripped', clearAt: 0.78, approach: 0.66, rockRad: 0, spareFrom: [0, 0],
     seat: [0, 0.2], seatTaps: 1, dip: 0.2, settle: [0.55, 1],
     action: { pull: 0.75, lift: false, hand: 'support', work: [0.1, 0.44, 0.46, 0.6] },
   }),
-  /** Odin SG: the magazines are clipped side by side, so the fresh one swings in from beside the well and locks with two taps. */
+  /** Odin SG: the clamped pair is pulled out, flipped over in the hand and the full side goes in, locked with two taps. */
   rifleClippedMags: exchange({ moves: RIFLE_MOVES.rifleClippedMags,
-    release: 'drops', clearAt: 0.6, approach: 0.42, rockRad: 0.4, spareFrom: [7, 0],
+    release: 'stripped', clearAt: 0.88, spareDelay: 0, approach: 0.42, rockRad: 0.3, spareFrom: [0, 0],
     seat: [-0.02, 0.1], seatTaps: 2, dip: 0, settle: [0.48, 0.95],
     action: { pull: 0.6, lift: true, hand: 'support', work: [0.08, 0.32, 0.34, 0.44] },
   }),

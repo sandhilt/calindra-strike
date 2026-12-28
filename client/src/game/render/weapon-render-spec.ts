@@ -16,7 +16,11 @@ type Box = readonly [width: number, height: number, length: number, y: number, z
 type Cylinder = readonly [radius: number, length: number, y: number, z: number];
 type Furniture = 'poly' | 'wood' | 'gun2' | 'steel';
 type Stock = { shape: Box; finish: Furniture; pitch?: number; kind: 'fixed' | 'skeleton' };
-type CurvedMagazine = { kind: 'curved'; y: number; z: number; pitch: number; curve: number };
+type CurvedMagazine = {
+  kind: 'curved'; y: number; z: number; pitch: number; curve: number;
+  /** Two magazines clamped side by side, the second one upside down, pivoting about the pair's middle (the Odin's). */
+  clamped?: true;
+};
 type StraightMagazine = { kind: 'straight'; shape: Magazine };
 type Magazine = readonly [width: number, height: number, length: number, y: number, z: number, pitch: number];
 type SmgMagazine = StraightMagazine | { kind: 'top'; shape: Magazine; sight: Box };
@@ -80,6 +84,8 @@ export interface GeometryByFamily {
     flatTop?: FlatTop;
     /** A stripper clip the supporting hand presses in from above: its seat on the receiver, in model units. */
     clip?: [number, number, number];
+    /** A T-shaped charging handle on top of the receiver at this z, instead of the side handle (the Freyr's). */
+    topHandle?: number;
   };
   shotgun: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; magazine: Box; /** A side-loading port under the receiver, fed two shells at a time. */ loadingPort?: boolean };
   sniper: {
@@ -883,6 +889,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       barrel: [1.1, 1.1, 8, 1.85, -22],
       stock: { kind: 'fixed', shape: [3.3, 4.6, 5.5, 0.55, 10.7], finish: 'poly' },
       furniture: 'poly', handguard: [3.2, 3.4, 9.5, 1.15, -13.5], optic: 'none',
+      topHandle: -6,
       magazine: { kind: 'straight', shape: [2.15, 6.55, 3.45, -3.8, 4.5, -0.04] },
     },
     kick: burstKick(0.12, 0.13, 0.44),
@@ -922,11 +929,12 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       barrel: [1.28, 1.28, 9, 1.8, -26.5],
       stock: { kind: 'skeleton', shape: [1.35, 3.25, 12.3, 1.2, 10], finish: 'poly' },
       furniture: 'poly', handguard: [3.75, 3.95, 12.8, 1.3, -16.1], optic: { kind: 'scope', shape: [1.4, 11, 6.7, -5.6] },
-      magazine: { kind: 'curved', y: -0.6, z: -7.4, pitch: 0.11, curve: 0.72 },
+      magazine: { kind: 'curved', y: -0.6, z: -7.4, pitch: 0.11, curve: 0.72, clamped: true },
     },
     kick: jolt(0.83),
     supportGrip: [-0.5, -1.3, -16],
-    magazineGrip: [-0.4, -6.9, -0.9],
+    // On the pair's turning axis, behind it from the eye, so the glove stays put while the pair flips over.
+    magazineGrip: [0, 0, -3],
   },
   [WEAPON.ULLR]: {
     runes: [engraveOn(1.32, 1, 'tiwaz', 2, 1.8, -4), engraveOn(-1.32, -1, 'tiwaz', 2, 1.8, -4)],

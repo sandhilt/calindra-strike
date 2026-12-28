@@ -6,6 +6,7 @@ import { withAccent } from './accent.ts';
 import { glowMaterial } from './glow.ts';
 import { isWalkIn } from './mat-sides.ts';
 import { clipHaloToBand } from './halo-clip.ts';
+import { flushLifts, liftOf } from './flush-faces.ts';
 import { buildProps } from './props.ts';
 import type { SightLine, Watched } from './security-cameras.ts';
 import { SnowView } from './snow.ts';
@@ -417,6 +418,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   const buckets = new Map<Look, Bucket>();
   const materials = new Map<Look, THREE.Material>();
 
+  const lifts = flushLifts(map.boxes);
   for (const b of map.boxes) {
     if (!b.visible || b.mat === 'clip') continue;
     const look: Look = b.duct ? 'duct' : b.mat === 'phoneScreen' ? PHONE_LOOKS[pictureOf(b.min)] : b.mat;
@@ -432,8 +434,9 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       if (f.n[1] === -1 && b.min.y <= 0.01) continue; // never visible
       const base = bk.pos.length / 3;
       const verts = f.v(b);
+      const lift = liftOf(lifts, b, f.n);
       verts.forEach((p, ci) => {
-        bk.pos.push(p[0], p[1], p[2]);
+        bk.pos.push(p[0] + f.n[0] * lift, p[1] + f.n[1] * lift, p[2] + f.n[2] * lift);
         bk.nrm.push(f.n[0], f.n[1], f.n[2]);
         const [u, v] = faceUV(f.n, p, scale, b, ci);
         bk.uv.push(u, v);

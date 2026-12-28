@@ -91,6 +91,11 @@ export class Room {
     this.b.prop({ kind: 'steam', x: this.ox + x, y: this.oy + y, z: this.oz + z });
   }
 
+  /** The top of a deep fryer's vat at (x, z) on height y: the client moves the basket and bubbles from it. Look only. */
+  fryer(x: number, z: number, y: number): void {
+    this.b.prop({ kind: 'fryer', x: this.ox + x, y: this.oy + y, z: this.oz + z });
+  }
+
   /** The spot a cooking sound comes from. */
   cook(x: number, z: number, y: number, voice: CookVoice): void {
     this.b.prop({ kind: 'cook', x: this.ox + x, y: this.oy + y, z: this.oz + z, voice });

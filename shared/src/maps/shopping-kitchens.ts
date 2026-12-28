@@ -61,6 +61,7 @@ function fridge(r: Room, x: number, accent: Hex): void {
 }
 
 function fryer(r: Room, x: number): void {
+  r.fryer(x, 17, 34);
   r.box(x, 17, 24, 32, 34, 0, 'white', STEEL);
   r.box(x, 17, 20, 26, 1, 34, 'white', 0xa26228);
   r.box(x, 31.5, 22, 2.4, 7, 28, 'charcoal', IRON);

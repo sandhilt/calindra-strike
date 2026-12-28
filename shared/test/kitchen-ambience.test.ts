@@ -5,8 +5,10 @@ import { getMap, type CookVoice, type MapProp } from '../src/index.ts';
 const map = getMap(2);
 type Cook = Extract<MapProp, { kind: 'cook' }>;
 type Flame = Extract<MapProp, { kind: 'flame' }>;
+type Fryer = Extract<MapProp, { kind: 'fryer' }>;
 const cooks = map.props.filter((p): p is Cook => p.kind === 'cook');
 const flames = map.props.filter((p): p is Flame => p.kind === 'flame');
+const fryers = map.props.filter((p): p is Fryer => p.kind === 'fryer');
 
 /** The food court deck is at 192 and the kitchen platform 28 above it; the lid is at 176 over the deck. */
 const KITCHEN_Y_MIN = 192 + 28;
@@ -21,6 +23,16 @@ describe('kitchen ambience on Shopping Valhalla', () => {
     for (const p of [...cooks, ...flames]) {
       assert.ok(Math.abs(p.z) >= KITCHEN_Z_MIN && Math.abs(p.z) <= KITCHEN_Z_MAX, `${p.kind} at z ${p.z} is outside the kitchens`);
       assert.ok(p.y >= KITCHEN_Y_MIN && p.y <= KITCHEN_Y_MAX, `${p.kind} at y ${p.y} is not over a kitchen platform`);
+    }
+  });
+
+  it('sets a fryer vat over the cooking sound of its own kitchen', () => {
+    assert.ok(fryers.length >= 8, `only ${fryers.length} fryers`);
+    for (const fryer of fryers) {
+      assert.ok(Math.abs(fryer.z) >= KITCHEN_Z_MIN && Math.abs(fryer.z) <= KITCHEN_Z_MAX, `fryer at z ${fryer.z} is outside the kitchens`);
+      assert.ok(fryer.y >= KITCHEN_Y_MIN && fryer.y <= KITCHEN_Y_MAX, `fryer at y ${fryer.y} is not over a kitchen platform`);
+      const frying = cooks.some((c) => c.voice === 'fryer' && Math.abs(c.x - fryer.x) <= KITCHEN_HALF_WIDTH && Math.sign(c.z) === Math.sign(fryer.z));
+      assert.ok(frying, `fryer at ${fryer.x},${fryer.z} has no fryer sound in its kitchen`);
     }
   });
 

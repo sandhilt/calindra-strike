@@ -19,16 +19,30 @@ export function supportedRecording(): string | undefined {
   return recordingMime((type) => MediaRecorder.isTypeSupported(type));
 }
 
-/** Records what the canvas shows until `stop`, then saves it as a download. Everything stays in the browser. */
+/**
+ * Records what the canvas shows until `stop`, then saves it as a download. Everything stays in the browser. Throws when the browser
+ * cannot start, with the canvas capture already stopped.
+ */
 export function recordCanvas(canvas: HTMLCanvasElement, mimeType: string, fileName: () => string, onSaved: (name: string) => void): { stop(): void } {
   const stream = canvas.captureStream(RECORD_FPS);
-  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: RECORD_BITS_PER_SECOND });
+  const release = () => {
+    for (const track of stream.getTracks()) track.stop();
+  };
   const chunks: Blob[] = [];
+  let recorder: MediaRecorder;
+  try {
+    recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: RECORD_BITS_PER_SECOND });
+    recorder.start();
+  } catch (error) {
+    release();
+    throw error;
+  }
+  // Both events fire in a later task, so attaching them after `start` misses nothing.
   recorder.ondataavailable = (event) => {
     if (event.data.size > 0) chunks.push(event.data);
   };
   recorder.onstop = () => {
-    for (const track of stream.getTracks()) track.stop();
+    release();
     const url = URL.createObjectURL(new Blob(chunks, { type: mimeType }));
     const link = document.createElement('a');
     link.href = url;
@@ -38,7 +52,6 @@ export function recordCanvas(canvas: HTMLCanvasElement, mimeType: string, fileNa
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     onSaved(link.download);
   };
-  recorder.start();
   return {
     stop() {
       if (recorder.state !== 'inactive') recorder.stop();

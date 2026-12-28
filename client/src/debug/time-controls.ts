@@ -21,6 +21,10 @@ export function createTimeControls(clock: SceneClock, title = 'tempo'): { elemen
     } })),
     h('small', { class: 'hint', text: 'P pausa, ponto avança um quadro, [ e ] mudam a velocidade, mesmo sem o painel.' }),
   ));
+  // The slider moves a speed the buttons show pressed: show it again once the slider is let go.
+  element.addEventListener('change', (event) => {
+    if ((event.target as HTMLInputElement).type === 'range') redraw();
+  });
   redraw();
   return { element, redraw };
 }

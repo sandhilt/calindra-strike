@@ -1926,7 +1926,9 @@ input:focus-visible {
 /* The studio's clean picture: nothing over the canvas but the scene's own. */
 .dbg-clean .dbg-panel,
 .dbg-clean .dbg-perf,
-.dbg-clean .jam-notice {
+.dbg-clean .jam-notice,
+.dbg-bare .carrapeta-aura,
+.dbg-bare .defuse-overlay {
   display: none !important;
 }
 

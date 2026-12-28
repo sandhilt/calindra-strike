@@ -20,6 +20,15 @@ test('a new key goes in time order and replaces one at the same time', () => {
   assert.equal(nextKeyTime([]), 0);
 });
 
+test('keys written without a field of view get one, so a key added to them leaves a track the video takes', () => {
+  const pasted = parseShot('[0, 1, 2, 3, 4, 5, 6], [2, 1, 2, 3, 4, 5, 6]');
+  assert.ok(!('error' in pasted));
+  const added = insertKey(pasted.keys, keyOf(4, { x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, 1, 60));
+  assert.deepEqual(added.map((k) => k[7]), [74, 74, 60]);
+  assert.ok(!('error' in parseShot(formatShot('estudio', { keys: added, flow: false, slow: 1 }))));
+  assert.deepEqual(parseCamParam('0,1,2,3,4,5,6'), [[0, 1, 2, 3, 4, 5, 6, 74]]);
+});
+
 test('both interpolations pass through every key', () => {
   for (const at of [cameraAt, flowAt]) {
     for (const key of KEYS) assert.deepEqual(at(KEYS, key[0]).map((v) => Math.round(v ?? NaN)), key.slice(1));
@@ -34,12 +43,18 @@ test('the pose of a sample looks at its look point', () => {
   assert.equal(fov, 55);
 });
 
-test('a path plays to its end, then stops or starts over', () => {
-  assert.deepEqual(advancePath({ seconds: 1, playing: false }, 1, 5, false), { seconds: 1, playing: false });
-  assert.deepEqual(advancePath({ seconds: 1, playing: true }, 1, 5, false), { seconds: 2, playing: true });
-  assert.deepEqual(advancePath({ seconds: 4.5, playing: true }, 1, 5, false), { seconds: 5, playing: false });
-  assert.deepEqual(advancePath({ seconds: 4.5, playing: true }, 1, 5, true), { seconds: 0.5, playing: true });
-  assert.deepEqual(advancePath({ seconds: 0, playing: true }, 1, 0, true), { seconds: 0, playing: false });
+test('a path plays to its last key, then stops or starts over from its first', () => {
+  assert.deepEqual(advancePath({ seconds: 1, playing: false }, 1, 0, 5, false), { seconds: 1, playing: false });
+  assert.deepEqual(advancePath({ seconds: 1, playing: true }, 1, 0, 5, false), { seconds: 2, playing: true });
+  assert.deepEqual(advancePath({ seconds: 4.5, playing: true }, 1, 0, 5, false), { seconds: 5, playing: false });
+  assert.deepEqual(advancePath({ seconds: 4.5, playing: true }, 1, 0, 5, true), { seconds: 0.5, playing: true });
+  assert.deepEqual(advancePath({ seconds: 4.5, playing: true }, 1, 2, 5, true), { seconds: 2.5, playing: true });
+  assert.deepEqual(advancePath({ seconds: 0, playing: true }, 1, 0, 0, true), { seconds: 0, playing: false });
+});
+
+test('a shot entry written as JSON, with quoted names, reads in full', () => {
+  const text = '"estudio": { "viewer": "scene=1&map=shopping", "cam": [[0, 1, 2, 3, 4, 5, 6, 70]], "flow": true, "slow": 0.16 }';
+  assert.partialDeepStrictEqual(parseShot(text), { viewer: 'scene=1&map=shopping', flow: true, slow: 0.16 });
 });
 
 test('a shot entry reads back as it was copied', () => {
@@ -50,10 +65,9 @@ test('a shot entry reads back as it was copied', () => {
 });
 
 test('only the keys pasted are read too, and a broken track says why', () => {
-  assert.deepEqual(parseShot('[[0, 1, 2, 3, 4, 5, 6], [1.5, 1, 2, 3, 4, 5, -6]]'), { keys: [[0, 1, 2, 3, 4, 5, 6], [1.5, 1, 2, 3, 4, 5, -6]], flow: false, slow: 1 });
+  assert.deepEqual(parseShot('[[0, 1, 2, 3, 4, 5, 6, 70], [1.5, 1, 2, 3, 4, 5, -6]]'), { keys: [[0, 1, 2, 3, 4, 5, 6, 70], [1.5, 1, 2, 3, 4, 5, -6, 74]], flow: false, slow: 1 });
   assert.ok('error' in parseShot('cam: []'));
   assert.ok('error' in parseShot('[1, 0, 0, 0, 0, 0, 0, 70], [1, 0, 0, 0, 0, 0, 0, 70]'), 'times must rise');
-  assert.ok('error' in parseShot('[0, 0, 0, 0, 0, 0, 0, 70], [1, 0, 0, 0, 0, 0, 0]'), 'keys of one length');
 });
 
 test('the cam parameter carries the keys, and a broken one is no path', () => {

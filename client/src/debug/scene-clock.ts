@@ -14,6 +14,11 @@ export interface SceneFrame {
   dt: number;
 }
 
+/** The page's frame: `dt` is capped for what is simulated, `elapsed` is the time that really passed, for what must keep pace. */
+export interface RealFrame extends SceneFrame {
+  elapsed: number;
+}
+
 /**
  * The one clock of everything that animates in the debug views (props, weather, guns, effects, the stand-in), so slow motion, pause
  * and step hold them all together. Its time starts at the first tick's real time and then moves by the scaled frame time. The free

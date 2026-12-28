@@ -9,6 +9,8 @@ export type CameraKey = [number, number, number, number, number, number, number,
 /** What a path gives for a moment: [eye x, y, z, look x, y, z, field of view]. */
 export type CameraSample = readonly (number | undefined)[];
 
+/** The explorer's own field of view, and so what a key written without one films in. */
+export const VIEW_FOV_DEGREES = 74;
 /** Where a key added after the last one lands by default, in seconds. */
 export const KEY_GAP_SECONDS = 2;
 
@@ -92,12 +94,15 @@ export interface PathPlayback {
   playing: boolean;
 }
 
-/** Plays a path of `end` seconds forward; at the end it starts over when it loops, and otherwise stops on the last key. */
-export function advancePath(state: PathPlayback, dt: number, end: number, loop: boolean): PathPlayback {
+/**
+ * Plays a path from `start` to `end` (its first and last key's seconds) forward; at the end it starts over from the first key when
+ * it loops, and otherwise stops on the last.
+ */
+export function advancePath(state: PathPlayback, dt: number, start: number, end: number, loop: boolean): PathPlayback {
   if (!state.playing) return state;
   const seconds = state.seconds + dt;
   if (seconds < end) return { seconds, playing: true };
-  if (loop && end > 0) return { seconds: seconds % end, playing: true };
+  if (loop && end > start) return { seconds: start + ((seconds - start) % (end - start)), playing: true };
   return { seconds: end, playing: false };
 }
 
@@ -114,12 +119,14 @@ export function parseCamParam(text: string | null): CameraKey[] {
   return validKeys(tuples) ?? [];
 }
 
-/** The keys of a shot: seven or eight finite numbers each, the same count in all, times from zero and strictly rising. */
+/**
+ * The keys of a shot read from text: seven or eight finite numbers each, times from zero and strictly rising. Every key comes out
+ * with a field of view, since a shot needs keys of one length and the keys added here always carry one.
+ */
 function validKeys(tuples: number[][]): CameraKey[] | null {
   const ok = tuples.length > 0 && tuples.every((key, i) =>
-    (key.length === 7 || key.length === 8) && key.length === tuples[0].length && key.every(Number.isFinite)
-    && key[0] >= 0 && (i === 0 || key[0] > tuples[i - 1][0]));
-  return ok ? (tuples as CameraKey[]) : null;
+    (key.length === 7 || key.length === 8) && key.every(Number.isFinite) && key[0] >= 0 && (i === 0 || key[0] > tuples[i - 1][0]));
+  return ok ? tuples.map(([t, x, y, z, tx, ty, tz, fov = VIEW_FOV_DEGREES]): CameraKey => [t, x, y, z, tx, ty, tz, fov]) : null;
 }
 
 /** What a shot entry of an episode's `shots.ts` says about the camera and the scene. */
@@ -161,12 +168,13 @@ export function parseShot(text: string): ShotEntry | { error: string } {
   const tuples = [...text.matchAll(TUPLE)].map((match) => match[1].split(',').map(Number));
   if (!tuples.length) return { error: 'nenhuma chave [t, x, y, z, tx, ty, tz, fov] no texto' };
   const keys = validKeys(tuples);
-  if (!keys) return { error: 'chaves inválidas: mesmo tamanho em todas e tempos crescentes a partir de 0' };
-  const slow = Number(/\bslow\s*:\s*([\d.]+)/.exec(text)?.[1] ?? 1);
-  const viewer = /\bviewer\s*:\s*(['"`])(.*?)\1/.exec(text)?.[2];
+  if (!keys) return { error: 'chaves inválidas: números finitos e tempos crescentes a partir de 0' };
+  // A property name may come quoted, as in an entry written as JSON.
+  const slow = Number(/\bslow["']?\s*:\s*([\d.]+)/.exec(text)?.[1] ?? 1);
+  const viewer = /\bviewer["']?\s*:\s*(['"`])(.*?)\1/.exec(text)?.[2];
   return {
     keys,
-    flow: /\bflow\s*:\s*true\b/.test(text),
+    flow: /\bflow["']?\s*:\s*true\b/.test(text),
     slow: Number.isFinite(slow) && slow > 0 ? slow : 1,
     ...(viewer === undefined ? {} : { viewer }),
   };

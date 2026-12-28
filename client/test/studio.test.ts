@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DAY_CYCLE_MS, dayCycleAt } from '@calindra-strike/shared';
+import { DAY_CYCLE_MS, WEAPON, dayCycleAt } from '@calindra-strike/shared';
 import { SceneClock } from '../src/debug/scene-clock.ts';
-import { SHAKE_UNITS, boundToGame, parseClock, parseStudio, parseTod, phaseSeconds, shakeOffset, timeKey, typingIn, viewerQuery } from '../src/debug/studio.ts';
+import { MAX_RECORD_SECONDS, SHAKE_UNITS, boundToGame, studioPress, parseClock, parseStudio, parseTod, phaseSeconds, shakeOffset, timeKey, typingIn, viewerQuery } from '../src/debug/studio.ts';
 import { opensScenario, scenarioStartOf, viewerRequest } from '../src/debug/weapon-debug.ts';
 
 test('the shake swings both ways and never past its size', () => {
@@ -34,6 +34,23 @@ test('the studio keys give way to the game keys and to typing', () => {
   assert.equal(typingIn(null), false);
 });
 
+test('a held key and a browser shortcut are no studio key, unless the mouse holds the keys', () => {
+  const press = { repeat: false, ctrlKey: false, altKey: false, metaKey: false };
+  assert.equal(studioPress(press, false), true);
+  assert.equal(studioPress({ ...press, repeat: true }, false), false);
+  assert.equal(studioPress({ ...press, ctrlKey: true }, false), false, 'Ctrl+P prints');
+  assert.equal(studioPress({ ...press, altKey: true }, false), false);
+  assert.equal(studioPress({ ...press, metaKey: true }, true), false);
+  assert.equal(studioPress({ ...press, ctrlKey: true }, true), true, 'Ctrl is the camera going down');
+});
+
+test('record takes a finite number of seconds, up to the longest recording', () => {
+  const seconds = (value: string) => parseStudio(new URLSearchParams('record=' + value)).recordSeconds;
+  assert.equal(seconds('5'), 5);
+  assert.equal(seconds('1e9'), MAX_RECORD_SECONDS);
+  for (const bad of ['Infinity', '-1', '0', 'x', '']) assert.equal(seconds(bad), null, bad);
+});
+
 test('tod takes a phase by name or a second of the cycle, in the steady light of that phase', () => {
   for (const phase of ['day', 'afternoon', 'night'] as const) {
     const seconds = parseTod(phase);
@@ -54,7 +71,7 @@ test('the clock parameters', () => {
 
 test('the studio parameters open the explorer, the clock ones alone do not', () => {
   assert.equal(opensScenario(viewerRequest('?viewer&speed=0.5&pause=1')), false);
-  for (const query of ['scene=1', 'hud=0', 'shake=1', 'tod=night', 'record=3', 'cam=0,1,2,3,4,5,6,70']) {
+  for (const query of ['scene=1', 'gun=0', 'hud=0', 'shake=1', 'tod=night', 'record=3', 'cam=0,1,2,3,4,5,6,70']) {
     assert.equal(opensScenario(viewerRequest('?viewer&' + query)), true, query);
   }
   assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&scene=1&map=shopping')), { map: 'shopping' });
@@ -65,10 +82,10 @@ test('the studio parameters open the explorer, the clock ones alone do not', () 
 });
 
 test('the viewer query of a copied shot sets the same scene up again', () => {
-  const query = viewerQuery({ map: 'shopping', weather: null, eclipse: 'solar', tod: phaseSeconds('night'), gameMode: 'defuse', laptop: 'defusing', story: 2, aura: 'gold', carry: 'laptop', walk: true, gun: 'show', paused: true });
+  const query = viewerQuery({ map: 'shopping', weather: null, eclipse: 'solar', tod: phaseSeconds('night'), gameMode: 'defuse', laptop: 'defusing', story: 2, aura: 'gold', carry: 'laptop', walk: true, gun: 'show', weapon: 'AWP', paused: true, speed: 2, layers: true });
   const request = viewerRequest('?viewer&' + query);
-  assert.partialDeepStrictEqual(request, { map: 'shopping', eclipse: 'solar', gameMode: 'defuse', laptop: 'defusing', story: 2, aura: 'gold', carry: 'laptop', walk: true, studio: { scene: true, clean: true, gun: 'show', tod: phaseSeconds('night') }, clock: { paused: true } });
-  assert.partialDeepStrictEqual(scenarioStartOf(request), { map: 'shopping', mode: 'defuse', aura: 'gold', carry: 'laptop', walking: true });
+  assert.partialDeepStrictEqual(request, { map: 'shopping', eclipse: 'solar', gameMode: 'defuse', laptop: 'defusing', story: 2, aura: 'gold', carry: 'laptop', walk: true, studio: { scene: true, clean: true, layers: true, gun: 'show', tod: phaseSeconds('night') }, clock: { paused: true, speed: 2 } });
+  assert.partialDeepStrictEqual(scenarioStartOf(request), { map: 'shopping', mode: 'defuse', aura: 'gold', carry: 'laptop', walking: true, weapon: WEAPON.SNIPER });
 });
 
 test('a climate and a game mode on one URL both show', () => {

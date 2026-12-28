@@ -12,6 +12,25 @@ export function shakeOffset(seconds: number): number {
   return SHAKE_UNITS * Math.sin(2 * Math.PI * SHAKE_HZ * seconds);
 }
 
+/** The longest recording `record=` may ask for, in seconds: the file is held in memory until it is saved. */
+export const MAX_RECORD_SECONDS = 600;
+
+/** What a key press says besides its key. */
+export interface KeyModifiers {
+  repeat: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+}
+
+/**
+ * Whether a press may be a studio or time key: never a held key's repeat, nor a browser shortcut such as Ctrl+P. With the mouse
+ * locked Ctrl flies the camera down, and the game holds every key, so a modifier no longer marks a shortcut.
+ */
+export function studioPress(press: KeyModifiers, locked: boolean): boolean {
+  return !press.repeat && !press.metaKey && (locked || !(press.ctrlKey || press.altKey));
+}
+
 export const SPEED_PRESETS: readonly number[] = [0.05, 0.1, 0.25, 0.5, 1, 1.5, 2];
 
 /** The time keys of the debug views, which work with the panel hidden. */
@@ -76,9 +95,13 @@ export interface StudioStart {
   flow: boolean;
   /** `hud=0` hides the panel and the HUD. */
   clean: boolean;
+  /** `layers=1` keeps the laptop's screen and the aura's edge glow on a clean picture, for a shot of them. */
+  layers: boolean;
   shake: boolean;
   tod: number | null;
   gun: StudioGun;
+  /** The `weapon=` tag as written, so the explorer takes the viewer's weapon only when the URL names one. */
+  weapon: string | null;
   /** `record=5` records that many seconds of the canvas and saves them. */
   recordSeconds: number | null;
 }
@@ -92,7 +115,8 @@ export function parseClock(params: URLSearchParams): ClockStart {
 export function parseStudio(params: URLSearchParams): StudioStart {
   const keys = parseCamParam(params.get('cam'));
   const camSeconds = Number(params.get('camt')?.trim() || NaN);
-  const record = Number(params.get('record')?.trim() || NaN);
+  const asked = Number(params.get('record')?.trim() || NaN);
+  const record = Number.isFinite(asked) && asked > 0 ? Math.min(asked, MAX_RECORD_SECONDS) : null;
   const gun = params.get('gun');
   const start: StudioStart = {
     scene: false,
@@ -102,12 +126,14 @@ export function parseStudio(params: URLSearchParams): StudioStart {
     loop: params.get('loop') === '1',
     flow: params.get('flow') === '1',
     clean: params.get('hud') === '0',
+    layers: params.get('layers') === '1',
     shake: params.get('shake') === '1',
     tod: parseTod(params.get('tod')),
     gun: gun === '1' ? 'show' : gun === '0' ? 'hide' : 'auto',
-    recordSeconds: record > 0 ? record : null,
+    weapon: params.get('weapon'),
+    recordSeconds: record,
   };
-  start.scene = params.get('scene') === '1' || keys.length > 0 || start.clean || start.shake || start.tod !== null || start.recordSeconds !== null;
+  start.scene = params.get('scene') === '1' || keys.length > 0 || start.clean || start.shake || start.tod !== null || start.gun !== 'auto' || start.recordSeconds !== null;
   return start;
 }
 
@@ -125,7 +151,13 @@ export interface SceneState {
   carry: string | null;
   walk: boolean;
   gun: StudioGun;
+  /** The gun's tag while one is on screen. */
+  weapon: string | null;
   paused: boolean;
+  /** The laptop's screen and the aura's glow stay on the clean picture. */
+  layers: boolean;
+  /** A speed above 1, which a shot's `slow` cannot carry: the video's frame would be longer than the viewer takes in one. */
+  speed: number | null;
 }
 
 /** The query of a viewer URL that opens the explorer on this scene with the panel hidden, for a shot's `viewer`. */
@@ -142,7 +174,10 @@ export function viewerQuery(state: SceneState): string {
     carry: state.carry,
     walk: state.walk ? '1' : null,
     gun: state.gun === 'show' ? '1' : state.gun === 'hide' ? '0' : null,
+    weapon: state.weapon,
     pause: state.paused ? '1' : null,
+    layers: state.layers ? '1' : null,
+    speed: state.speed === null ? null : String(state.speed),
   };
   for (const [key, value] of Object.entries(optional)) if (value !== null) params.set(key, value);
   return params.toString();

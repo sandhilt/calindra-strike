@@ -24,7 +24,7 @@ import { createModelInspector, type InspectorAnimation } from './model-inspector
 import { lensBackdrop } from './lens-backdrop.ts';
 import { scopeElement } from '../ui/scope.ts';
 import { SceneClock, type SceneFrame } from './scene-clock.ts';
-import { boundToGame, parseClock, parseStudio, timeKey, typingIn } from './studio.ts';
+import { boundToGame, parseClock, parseStudio, studioPress, timeKey, typingIn } from './studio.ts';
 import { createTimeControls } from './time-controls.ts';
 
 type DebugView = 'weapon' | 'scenario' | 'model';
@@ -75,7 +75,8 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   clock.speed = clockStart.speed;
   clock.paused = clockStart.paused;
   if (clockStart.at !== null) clock.holdAt(clockStart.at);
-  const studioStart = request?.studio ?? parseStudio(new URLSearchParams());
+  /** The URL's studio state, for the first visit to the explorer only: a later one starts clear. */
+  let studioStart = request?.studio;
   /** The clock's frame on show: what a shot fired from a button or a rebuilt gun reads. */
   let frameNow: SceneFrame = { now: performance.now(), dt: 0 };
   const time = createTimeControls(clock);
@@ -322,7 +323,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   const fpsRow = checkRow('mostrar FPS', 'tempos de quadro e memória', () => perf.visible, (v) => perf.setVisible(v), nothing);
   const listeners = new AbortController();
   window.addEventListener('keydown', (event) => {
-    if (!event.metaKey && !typingIn(event.target) && !boundToGame(settings.bindings, event.code) && timeKey(clock, event.code)) {
+    if (studioPress(event, !!document.pointerLockElement) && !typingIn(event.target) && !boundToGame(settings.bindings, event.code) && timeKey(clock, event.code)) {
       event.preventDefault();
       time.redraw();
       scenario?.timeChanged();
@@ -374,9 +375,11 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     scopeHost.classList.remove('on');
     scenario = createScenarioExplorer(renderer, quality, settings, getScenarioGun, (locked) => {
       panel.hidden = locked;
-    }, perf.reset, scenarioStart, clock, studioStart, (clean) => stage.classList.toggle('dbg-clean', clean));
-    // The URL's studio state is for the first look only: a later visit to the explorer starts clear.
-    Object.assign(studioStart, parseStudio(new URLSearchParams()));
+    }, perf.reset, scenarioStart, clock, studioStart ?? parseStudio(new URLSearchParams()), (clean, layers) => {
+      stage.classList.toggle('dbg-clean', clean);
+      stage.classList.toggle('dbg-bare', clean && !layers);
+    });
+    studioStart = undefined;
     scenarioHost.replaceChildren(scenario.controls);
     stage.append(...scenario.overlays);
   }
@@ -533,10 +536,16 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     const dt = Math.min(MAX_FRAME_S, frameMs / 1000);
     last = now;
     frame = requestAnimationFrame(tick);
+    const wasPaused = clock.paused;
     frameNow = clock.tick(now, dt);
+    // `at=` paused the scene by itself: the rows have to say so.
+    if (clock.paused !== wasPaused) {
+      time.redraw();
+      scenario?.timeChanged();
+    }
     const other = scenario ?? inspector;
     if (other) {
-      if (scenario) scenario.update(frameNow, { now, dt });
+      if (scenario) scenario.update(frameNow, { now, dt, elapsed: frameMs / 1000 });
       else inspector?.update(frameNow, dt);
       perf.render(other.draw, now, frameMs);
       if (reportReady) {

@@ -6,7 +6,7 @@ import { markFlickerFaces } from './flicker-marker.ts';
 import type { FlyPose } from './fly-camera.ts';
 import { recordCanvas, recordingName, supportedRecording } from './recorder.ts';
 import type { SceneClock } from './scene-clock.ts';
-import { DAY_CYCLE_SECONDS, parseTod, phaseSeconds, shakeOffset, viewerQuery, type SceneState, type StudioGun, type StudioStart } from './studio.ts';
+import { DAY_CYCLE_SECONDS, parseStudio, parseTod, phaseSeconds, shakeOffset, viewerQuery, type SceneState, type StudioGun, type StudioStart } from './studio.ts';
 
 /** How far ahead a key's look point may sit, in units: the surface in view, so the path keeps it centred, within these bounds. */
 const MIN_LOOK_UNITS = 20;
@@ -21,12 +21,12 @@ export interface StudioHost {
   /** Units to the first solid surface along a unit direction, or `max`. */
   distanceAhead(eye: THREE.Vector3, direction: THREE.Vector3, max: number): number;
   /** The scene on show, for a shot's `viewer` query; the studio adds its own rows. */
-  sceneState(): Omit<SceneState, 'tod' | 'gun' | 'paused'>;
+  sceneState(): Omit<SceneState, 'tod' | 'paused' | 'speed' | 'layers'>;
   quality(): string;
-  /** Shows a map and a forced climate a pasted shot names; null leaves the map, and the clock's climate. */
-  showScene(map: string | null, weather: string | null): void;
-  /** Hides or brings back the panel and the HUD. */
-  setClean(clean: boolean): void;
+  /** Sets up the scene a pasted shot's `viewer` query names. */
+  showScene(query: string): void;
+  /** Hides or brings back the panel and the HUD; `layers` keeps the laptop's screen and the aura's glow while hidden. */
+  setClean(clean: boolean, layers: boolean): void;
   /** A loaded shot changed the scene's speed: the time rows are stale. */
   timeChanged(): void;
 }
@@ -55,6 +55,9 @@ export function createStudio(host: StudioHost, clock: SceneClock, start: StudioS
   let playback: PathPlayback = { seconds: start.camSeconds ?? keys[0]?.[0] ?? 0, playing: start.play };
   let cleanOnPlay = true;
   let clean = false;
+  let layers = start.layers;
+  /** Frames drawn so far. The first ones carry the time the scene took to compile, which is no part of a path or a recording. */
+  let drawn = 0;
   /** The clean picture came from **tocar**, so the end of the path brings the panel back. */
   let cleanFromPlay = false;
   let recording: { stop(): void } | undefined;
@@ -77,7 +80,7 @@ export function createStudio(host: StudioHost, clock: SceneClock, start: StudioS
     cleanFromPlay = false;
     if (next === clean) return;
     clean = next;
-    host.setClean(next);
+    host.setClean(next, layers);
   }
 
   function hold(seconds: number) {
@@ -113,7 +116,8 @@ export function createStudio(host: StudioHost, clock: SceneClock, start: StudioS
     const eye = host.camera.position;
     const direction = host.camera.getWorldDirection(eye.clone());
     const distance = Math.max(MIN_LOOK_UNITS, host.distanceAhead(eye, direction, MAX_LOOK_UNITS));
-    const seconds = Number(keyTime.value);
+    // An empty box is no time at all, not second zero.
+    const seconds = keyTime.value.trim() === '' ? NaN : Number(keyTime.value);
     const key = keyOf(Number.isFinite(seconds) ? seconds : nextKeyTime(keys), eye, direction, distance, host.camera.fov);
     keys = insertKey(keys, key);
     keyTime.value = String(nextKeyTime(keys));
@@ -143,11 +147,11 @@ export function createStudio(host: StudioHost, clock: SceneClock, start: StudioS
     }
     const quality = host.quality();
     const entry = formatShot('estudio', {
-      viewer: viewerQuery({ ...host.sceneState(), tod, gun, paused: clock.paused }),
+      viewer: viewerQuery({ ...host.sceneState(), tod, layers, paused: clock.paused, speed: clock.speed > 1 ? clock.speed : null }),
       ...(quality === 'high' ? {} : { quality }),
       keys,
       flow,
-      slow: clock.speed,
+      slow: Math.min(1, clock.speed),
     });
     text.value = entry;
     try {
@@ -165,10 +169,14 @@ export function createStudio(host: StudioHost, clock: SceneClock, start: StudioS
       return;
     }
     const query = new URLSearchParams(shot.viewer ?? '');
-    if (shot.viewer !== undefined) host.showScene(query.get('map'), query.get('weather'));
-    if (shot.viewer !== undefined) tod = parseTod(query.get('tod'));
+    if (shot.viewer !== undefined) {
+      host.showScene(shot.viewer);
+      tod = parseTod(query.get('tod'));
+      ({ gun, layers } = parseStudio(query));
+      clock.paused = query.get('pause') === '1';
+    }
     flow = shot.flow;
-    clock.setSpeed(shot.slow);
+    clock.setSpeed(shot.slow === 1 ? Number(query.get('speed') ?? 1) : shot.slow);
     host.timeChanged();
     setKeys(shot.keys);
     hold(keys[0][0]);
@@ -183,7 +191,13 @@ export function createStudio(host: StudioHost, clock: SceneClock, start: StudioS
       recording = undefined;
       recordLeft = null;
     } else {
-      recording = recordCanvas(host.canvas, mimeType, () => recordingName(host.sceneState().map, new Date()), (name) => say(`salvo: ${name}`));
+      try {
+        recording = recordCanvas(host.canvas, mimeType, () => recordingName(host.sceneState().map, new Date()), (name) => say(`salvo: ${name}`));
+      } catch (error) {
+        recordLeft = null;
+        say(`não deu para gravar: ${error instanceof Error ? error.message : String(error)}`);
+        return;
+      }
       say('gravando o que a tela mostra, sem o painel e sem as camadas em HTML (luneta, avisos)');
     }
     recordButton.textContent = recording ? 'parar gravação (J)' : 'gravar (J)';
@@ -197,6 +211,10 @@ export function createStudio(host: StudioHost, clock: SceneClock, start: StudioS
   }
 
   const element = h('div');
+  // A slider moves a value another row shows pressed: show it again once the slider is let go.
+  element.addEventListener('change', (event) => {
+    if ((event.target as HTMLInputElement).type === 'range') draw();
+  });
   /** Builds the rows again, after a loaded shot changed what they show. */
   function draw() {
     drawKeys();
@@ -227,6 +245,7 @@ export function createStudio(host: StudioHost, clock: SceneClock, start: StudioS
       checkRow('repetir', 'o caminho recomeça ao terminar', () => loop, (v) => (loop = v), nothing),
       choiceRow<boolean>('interpolação', [{ v: false, label: 'suave por trecho' }, { v: true, label: 'contínua' }], () => flow, (v) => (flow = v), nothing, 'as duas dos planos do vídeo: cameraAt para em cada chave, flow passa por elas'),
       checkRow('limpar ao tocar', 'esconde o painel enquanto o caminho toca', () => cleanOnPlay, (v) => (cleanOnPlay = v), nothing),
+      checkRow('camadas', 'manter a tela do laptop e o brilho da aura na imagem limpa', () => layers, (v) => (layers = v), nothing),
       buttonRow(
         h('button', { class: 'btn', type: 'button', text: 'esconder painel (H)', onclick: () => setClean(true) }),
         ...(mimeType ? [recordButton] : []),
@@ -255,23 +274,27 @@ export function createStudio(host: StudioHost, clock: SceneClock, start: StudioS
     get playing() {
       return playback.playing;
     },
-    /** Moves a playing path on by the real frame time and returns the camera it holds, if it holds one. */
-    pathFrame(realDt: number): PathView | undefined {
+    /** Moves a playing path on by the time that really passed and returns the camera it holds, if it holds one. */
+    pathFrame(elapsed: number): PathView | undefined {
       if (!held || !keys.length) return undefined;
       const wasPlaying = playback.playing;
-      playback = advancePath(playback, realDt, end(), loop);
+      playback = advancePath(playback, drawn < 2 ? 0 : elapsed, keys[0][0], end(), loop);
       if (wasPlaying && !playback.playing && cleanFromPlay) setClean(false);
       return sample();
     },
     /** Shakes the drawn camera sideways and starts what the URL asked for once there is a picture to record. */
-    frame(camera: THREE.PerspectiveCamera, realDt: number) {
+    frame(camera: THREE.PerspectiveCamera, elapsed: number) {
       if (shake) {
-        shakeSeconds += realDt;
+        shakeSeconds += elapsed;
         camera.translateX(shakeOffset(shakeSeconds));
+      }
+      if (drawn < 2) {
+        drawn++;
+        return;
       }
       if (recordLeft === null || !mimeType) return;
       if (!recording) toggleRecording();
-      else if ((recordLeft -= realDt) <= 0) toggleRecording();
+      else if ((recordLeft -= elapsed) <= 0) toggleRecording();
     },
     /** The studio's keys, locked or not; says whether the key was one. */
     hotkey(code: string): boolean {

@@ -52,7 +52,7 @@ const UNTOUCHED = { clock: parseClock(new URLSearchParams()), studio: parseStudi
 test('the viewer URL requires its own key and defaults unknown choices', () => {
   assert.equal(viewerRequest('?weapon=awp&aim=1'), null);
   const defaults = { weapon: WEAPON.MGL, skin: 'standard', ammo: 1, aim: false, run: false, reload: null, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, map: null, spectate: null, carry: null, walk: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, ...UNTOUCHED };
-  assert.deepEqual(viewerRequest('?viewer&weapon=unknown&skin=unknown&aim=true&reload=bad'), defaults);
+  assert.deepEqual(viewerRequest('?viewer&weapon=unknown&skin=unknown&aim=true&reload=bad'), { ...defaults, studio: { ...defaults.studio, weapon: 'unknown' } });
   assert.deepEqual(viewerRequest('?viewer&skin=standard&reload='), defaults);
 });
 

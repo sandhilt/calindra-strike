@@ -71,7 +71,9 @@ export function scenarioStartOf(request: ViewerRequest | null | undefined): Expl
   const objective: ExplorerStart = request.gameMode
     ? { map: climate.map ?? request.map ?? undefined, mode: request.gameMode, laptop: request.laptop ?? undefined, story: request.story ?? undefined }
     : {};
-  const studio: ExplorerStart = request.studio.scene && request.map ? { map: request.map } : {};
+  const studio: ExplorerStart = request.studio.scene
+    ? { ...(request.map ? { map: request.map } : {}), ...(request.studio.weapon === null ? {} : { weapon: request.weapon }) }
+    : {};
   const scene: ExplorerStart = { ...studio, ...climate, ...objective };
   const base: ExplorerStart = request.eclipse ? { ...scene, eclipse: request.eclipse } : scene;
   const standIn: ExplorerStart = request.spectate !== null || request.carry !== null

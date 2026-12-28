@@ -6,7 +6,7 @@ import type { Outfit } from './types.ts';
  * What a store employee does at their post: works the till, cooks at a station, passes orders over the counter,
  * sells, restocks, dispenses at a pharmacy or cleans for the mall.
  */
-export type StaffRole = 'cashier' | 'cook' | 'server' | 'seller' | 'stocker' | 'pharmacist' | 'cleaner';
+export type StaffRole = 'cashier' | 'cook' | 'fryCook' | 'server' | 'seller' | 'stocker' | 'pharmacist' | 'cleaner';
 
 /** The brands of the small atrium kiosks, each with an attendant behind its serving window. */
 export type KioskBrand = 'bobis' | 'travessura' | 'mequi' | 'kfg';
@@ -80,6 +80,7 @@ const ROLE_DRESS: Readonly<Record<StaffRole, (polo: Outfit) => Outfit>> = {
   server: (polo) => polo,
   seller: (polo) => polo,
   cook: (polo) => outfit(WHITE, CHARCOAL, brandColour(polo)),
+  fryCook: (polo) => outfit(WHITE, CHARCOAL, brandColour(polo)),
   pharmacist: (polo) => outfit(LAB_COAT, CHARCOAL, brandColour(polo)),
   stocker: (polo) => outfit(polo.top, WORK_DENIM, polo.trim),
   cleaner: () => MALL_JANITOR,

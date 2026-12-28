@@ -84,3 +84,4 @@ Everything the game does, by area. For how to play see [controls.md](controls.md
 - **Netcode**: authoritative server at 60 Hz, client-side prediction with reconciliation, 100 ms entity interpolation, lag-compensated hitscan (rewind up to 250 ms), shared deterministic simulation and spread seeds.
 - **Beta**: the lobby shows a lime “BETA” ribbon on the top right corner of the join card.
 - **Calindra × Eitri** look: `#131312` charcoal, `#A5FA00` lime, Inter + Fragment Mono, glass tiles. All art, models and sounds are generated at runtime (no copyrighted assets).
+- **Fry cooks.** The fast food kitchens with fryers have a cook at the fryers who lifts a basket, shakes it to drain and lowers it back into the oil, while the other baskets bubble on their grates. Only the high tier animates the baskets; the other tiers show the cook's hand on the grip.

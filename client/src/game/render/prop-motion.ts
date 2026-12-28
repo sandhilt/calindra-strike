@@ -1,4 +1,4 @@
-import { ESCALATOR_SPEED_UNITS, type EscalatorTravel, type StaffRole } from '@calindra-strike/shared';
+import { ESCALATOR_SPEED_UNITS, FRY_COOK_STANDOFF_UNITS, FRYER_PITCH_UNITS, FRYER_TOP_UNITS, type EscalatorTravel, type StaffRole } from '@calindra-strike/shared';
 
 /**
  * Pure motion rules of the animated scenery (escalator steps, fountain drops, vent wisps, fan spin).
@@ -223,82 +223,275 @@ export function flamePose(out: FlamePose, seconds: number, seed: number): void {
   out.swayRadians = FLAME_SWAY_AMPLITUDE_RAD * Math.sin(seconds * FLAME_SWAY_RAD_PER_S + phase);
 }
 
-/** A fryer's basket drops onto the grate over the oil and comes back up over one cycle, with a small shake while it rests there (tuning values). */
-export const FRYER_CYCLE_SECONDS = 6;
-/** Bottom of the basket above the vat top when raised, and when lowered onto the grate (units). */
+/** Shoulder pivot of a mannequin: out to each side, and this high above its feet (units). `prop-models.ts` mounts the arms there. */
+export const SHOULDER_X_UNITS = 15.5;
+export const SHOULDER_Y_UNITS = 58.5;
+/** A fryer basket's grip: its centre sits this high above the basket's bottom and this far toward the handle's end (units). */
+export const BASKET_GRIP_HEIGHT_UNITS = 3;
+export const BASKET_GRIP_REACH_UNITS = 21;
+/** The point of the hand that closes on the grip, in the arm's frame from its shoulder (units): the lower half of the hand. */
+const FIST_X_UNITS = 1.4;
+const FIST_Y_UNITS = -20;
+const FIST_RADIUS_UNITS = Math.hypot(FIST_X_UNITS, FIST_Y_UNITS);
+
+/**
+ * The basket's bottom above the vat top: raised hangs on the hook, lowered rests on the grate over the oil (units). The fry cook
+ * lowers it to the grate and lifts it to the hook, and the grip rides these two heights.
+ */
 export const FRYER_BASKET_RAISED_UNITS = 8;
-/** The grate of three bars over the oil stands this far above the vat top (`fryer()` in shopping-kitchens.ts); the fryer test reads it from the built map. */
 export const FRYER_BASKET_LOWERED_UNITS = 2;
-/** Where the cycle turns: down over the first 30%, resting on the grate to 50%, back up to 80%, then raised until the cycle ends. */
-const FRYER_DIP_END = 0.3;
-const FRYER_DWELL_END = 0.5;
-const FRYER_RISE_END = 0.8;
-export const FRYER_SHAKE_UNITS = 0.3;
-/** Shake frequency in Hz. Chosen so it fits whole times into the cycle, so the motion repeats exactly. */
-const FRYER_SHAKE_HZ = 9;
 
-export interface FryerBasketPose {
-  /** Height of the basket's bottom above the vat top, in units. */
+/**
+ * One cycle of a fry cook's hand, in seconds (tuning values): reach to the grip, lift, shake the basket twice or three times to
+ * drain, hold it up, lower it into the oil, let go, and wait while it fries. The basket moves only while a hand holds it.
+ */
+export const FRY_CYCLE_SECONDS = 16;
+const FRY_REACH_SECONDS = 0.8;
+const FRY_LIFT_SECONDS = 1.2;
+const FRY_SHAKE_SECONDS = 1.2;
+const FRY_SHAKE_COUNT = 3;
+/** Roll swing of one shake, in radians: about half a unit at the grip (tuning value). */
+const FRY_SHAKE_RAD = 0.035;
+const FRY_HOLD_SECONDS = 0.6;
+const FRY_LOWER_SECONDS = 1.2;
+const FRY_RELEASE_SECONDS = 0.8;
+/** The frying wait is what is left of the cycle: the basket rests on the grate in the oil and bubbles. */
+const FRY_WAIT_SECONDS = FRY_CYCLE_SECONDS - FRY_REACH_SECONDS - FRY_LIFT_SECONDS - FRY_SHAKE_SECONDS - FRY_HOLD_SECONDS - FRY_LOWER_SECONDS - FRY_RELEASE_SECONDS;
+const T_REACH = FRY_WAIT_SECONDS;
+const T_LIFT = T_REACH + FRY_REACH_SECONDS;
+const T_SHAKE = T_LIFT + FRY_LIFT_SECONDS;
+const T_HOLD = T_SHAKE + FRY_SHAKE_SECONDS;
+const T_LOWER = T_HOLD + FRY_HOLD_SECONDS;
+const T_RELEASE = T_LOWER + FRY_LOWER_SECONDS;
+/** Seconds the basket fries from the moment it drops (its `T_LOWER`) until it is raised again. */
+const FRY_FRYING_SECONDS = FRY_CYCLE_SECONDS - FRY_HOLD_SECONDS;
+/** The cooked portion tips out in the first part of the hold, and the raw one grows in during the rest of it (seconds, tuning). */
+const FRY_TIP_SECONDS = 0.3;
+const FRY_GROW_SECONDS = FRY_HOLD_SECONDS - FRY_TIP_SECONDS;
+/** Hand seed of each side: the two hands of one cook work their baskets half a cycle apart. */
+export function fryHandSeed(side: 1 | -1): number {
+  return side > 0 ? 0 : 0.5;
+}
+
+export interface FryPoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** The shoulder of a fry cook's arm `side` in its basket's frame: the vat top is the origin (units). */
+function shoulderOfBasket(side: 1 | -1): FryPoint {
+  return {
+    x: side * (SHOULDER_X_UNITS - FRYER_PITCH_UNITS / 2),
+    y: SHOULDER_Y_UNITS - FRYER_TOP_UNITS,
+    z: FRY_COOK_STANDOFF_UNITS,
+  };
+}
+
+/**
+ * The fist's place relative to its shoulder for an arm turned `pitch` forward and `roll` out, the turns `armMatrix` applies
+ * (pitch about the x axis, then roll about the arm's own axis, mirrored for the left arm). Pure math, so it is tested against
+ * the three.js matrix the arm is drawn with.
+ */
+export function fistOffset(out: FryPoint, side: 1 | -1, pitch: number, roll: number): FryPoint {
+  const x0 = side * FIST_X_UNITS;
+  const cp = Math.cos(pitch);
+  const sp = Math.sin(pitch);
+  const y1 = FIST_Y_UNITS * cp;
+  const z1 = FIST_Y_UNITS * sp;
+  const theta = side * roll;
+  const ct = Math.cos(theta);
+  const st = Math.sin(theta);
+  out.x = x0 * ct - y1 * st;
+  out.y = x0 * st + y1 * ct;
+  out.z = z1;
+  return out;
+}
+
+const SOLVE_STEP_RAD = 1e-6;
+const SOLVE_ITERATIONS = 60;
+
+/** The arm angles that put the fist on `target` (relative to the shoulder), by Gauss-Newton from `guess`. */
+function reachAngles(side: 1 | -1, target: FryPoint, guess: ArmPose): ArmPose {
+  let pitch = guess.pitch;
+  let roll = guess.roll;
+  const at = { x: 0, y: 0, z: 0 };
+  const dp = { x: 0, y: 0, z: 0 };
+  const dr = { x: 0, y: 0, z: 0 };
+  const base = { x: 0, y: 0, z: 0 };
+  for (let i = 0; i < SOLVE_ITERATIONS; i++) {
+    fistOffset(base, side, pitch, roll);
+    fistOffset(dp, side, pitch + SOLVE_STEP_RAD, roll);
+    fistOffset(dr, side, pitch, roll + SOLVE_STEP_RAD);
+    const jp = [(dp.x - base.x) / SOLVE_STEP_RAD, (dp.y - base.y) / SOLVE_STEP_RAD, (dp.z - base.z) / SOLVE_STEP_RAD];
+    const jr = [(dr.x - base.x) / SOLVE_STEP_RAD, (dr.y - base.y) / SOLVE_STEP_RAD, (dr.z - base.z) / SOLVE_STEP_RAD];
+    const res = [base.x - target.x, base.y - target.y, base.z - target.z];
+    const a = jp[0] * jp[0] + jp[1] * jp[1] + jp[2] * jp[2];
+    const b = jp[0] * jr[0] + jp[1] * jr[1] + jp[2] * jr[2];
+    const c = jr[0] * jr[0] + jr[1] * jr[1] + jr[2] * jr[2];
+    const g1 = jp[0] * res[0] + jp[1] * res[1] + jp[2] * res[2];
+    const g2 = jr[0] * res[0] + jr[1] * res[1] + jr[2] * res[2];
+    const det = a * c - b * b;
+    if (Math.abs(det) < 1e-12) break;
+    const stepP = (b * g2 - c * g1) / det;
+    const stepR = (b * g1 - a * g2) / det;
+    pitch += stepP;
+    roll += stepR;
+    if (Math.abs(stepP) + Math.abs(stepR) < 1e-12) break;
+  }
+  return { pitch, roll };
+}
+
+/** The grip's place relative to a shoulder when the grip is at `gripY` (basket frame): on the reach sphere, in front of the cook. */
+function gripFromShoulder(side: 1 | -1, gripY: number): FryPoint {
+  const shoulder = shoulderOfBasket(side);
+  const dx = -shoulder.x;
+  const dy = gripY - shoulder.y;
+  const dz = -Math.sqrt(FIST_RADIUS_UNITS * FIST_RADIUS_UNITS - dx * dx - dy * dy);
+  return { x: dx, y: dy, z: dz };
+}
+
+interface FryKeys {
+  /** The hand on the grip with the basket on the grate. */
+  readonly grip: Readonly<ArmPose>;
+  /** The hand on the grip with the basket on the hook. */
+  readonly hook: Readonly<ArmPose>;
+}
+
+/** The two holds of each arm, solved once: the arms reach the grips' heights on the basket's own path. */
+function solveKeys(side: 1 | -1): FryKeys {
+  const grip = reachAngles(side, gripFromShoulder(side, FRYER_BASKET_LOWERED_UNITS + BASKET_GRIP_HEIGHT_UNITS), { pitch: 0.2, roll: 0 });
+  const hook = reachAngles(side, gripFromShoulder(side, FRYER_BASKET_RAISED_UNITS + BASKET_GRIP_HEIGHT_UNITS), grip);
+  return { grip, hook };
+}
+
+const KEYS_RIGHT = solveKeys(1);
+const KEYS_LEFT = solveKeys(-1);
+function keysOf(side: 1 | -1): FryKeys {
+  return side > 0 ? KEYS_RIGHT : KEYS_LEFT;
+}
+
+/** Arm hanging at the side: the rest between cycles, when the hand is not on a basket. */
+function smoothstepUnit(u: number): number {
+  const t = Math.min(1, Math.max(0, u));
+  return t * t * (3 - 2 * t);
+}
+
+function blend(out: ArmPose, from: Readonly<ArmPose>, to: Readonly<ArmPose>, u: number): ArmPose {
+  out.pitch = from.pitch + (to.pitch - from.pitch) * u;
+  out.roll = from.roll + (to.roll - from.roll) * u;
+  return out;
+}
+
+/** The hand's and the basket's poses at one moment of a fry cook's cycle. `lift` is 0 on the grate and 1 on the hook. */
+export interface FryCookFrame {
+  readonly hand: ArmPose;
+  readonly basket: ArmPose;
   lift: number;
-  shakeX: number;
-  shakeZ: number;
 }
 
-function fraction(x: number): number {
-  return x - Math.floor(x);
+export function newFryCookFrame(): FryCookFrame {
+  return { hand: { pitch: 0, roll: 0 }, basket: { pitch: 0, roll: 0 }, lift: 0 };
 }
 
-/** The basket of a fryer, `seed` (0 to 1 of a cycle) into its cycle at `seconds`: a pure function of time, so it loops. */
-export function fryerBasketPose(out: FryerBasketPose, seconds: number, seed: number): void {
-  const p = lifeFraction(seconds, FRYER_CYCLE_SECONDS, seed);
-  let down = 0;
-  if (p < FRYER_DIP_END) down = smoothstep(p / FRYER_DIP_END);
-  else if (p < FRYER_DWELL_END) down = 1;
-  else if (p < FRYER_RISE_END) down = 1 - smoothstep((p - FRYER_DWELL_END) / (FRYER_RISE_END - FRYER_DWELL_END));
-  out.lift = FRYER_BASKET_RAISED_UNITS + (FRYER_BASKET_LOWERED_UNITS - FRYER_BASKET_RAISED_UNITS) * down;
-  // The shake fades in and out over the dwell, so the basket never jumps where the dwell starts and ends.
-  const dwell = p >= FRYER_DIP_END && p < FRYER_DWELL_END ? Math.sin((Math.PI * (p - FRYER_DIP_END)) / (FRYER_DWELL_END - FRYER_DIP_END)) : 0;
-  const phase = (seconds * FRYER_SHAKE_HZ + seed) * Math.PI * 2;
-  out.shakeX = FRYER_SHAKE_UNITS * dwell * Math.sin(phase);
-  out.shakeZ = FRYER_SHAKE_UNITS * dwell * Math.cos(phase);
+/** Seconds into the cycle, from the shared clock and the hand's seed. */
+export function fryCycleSeconds(seconds: number, seed: number): number {
+  const phase = (((seconds / FRY_CYCLE_SECONDS + seed) % 1) + 1) % 1;
+  return phase * FRY_CYCLE_SECONDS;
 }
 
 /**
- * The fries leave the basket in this many seconds once it is raised, and a raw portion grows into it in this many seconds
- * before it drops again, so nothing un-cooks on screen (tuning values, seconds).
+ * The hand and the basket of one fry cook's arm `side` at `seconds`, with the hand's `seed`. While the basket moves the hand
+ * holds its grip with the same angles, so the hand and the grip are one position by construction. While the hand reaches,
+ * releases or the basket waits in the oil, the basket stays on the grate and only the hand moves.
  */
-export const FRYER_FRIES_SHRINK_SECONDS = 0.4;
-export const FRYER_FRIES_GROW_SECONDS = 0.4;
-/** Seconds into a cycle when the cooked portion starts to leave, and when the raw one starts to arrive. */
-const FRYER_FRIES_TIP_AT = FRYER_RISE_END * FRYER_CYCLE_SECONDS;
-const FRYER_FRIES_GROW_AT = FRYER_CYCLE_SECONDS - FRYER_FRIES_GROW_SECONDS;
-
-function friesSeconds(seconds: number, seed: number): number {
-  return lifeFraction(seconds, FRYER_CYCLE_SECONDS, seed) * FRYER_CYCLE_SECONDS;
+export function fryCookFrame(out: FryCookFrame, side: 1 | -1, seconds: number, seed: number): FryCookFrame {
+  const keys = keysOf(side);
+  const tau = fryCycleSeconds(seconds, seed);
+  const hand = out.hand as ArmPose;
+  const basket = out.basket as ArmPose;
+  if (tau < T_LIFT) {
+    if (tau < T_REACH) {
+      blend(hand, ARM_REST, keys.grip, 0);
+      blend(basket, keys.grip, keys.grip, 0);
+      out.lift = 0;
+    } else {
+      blend(hand, ARM_REST, keys.grip, smoothstepUnit((tau - T_REACH) / FRY_REACH_SECONDS));
+      blend(basket, keys.grip, keys.grip, 0);
+      out.lift = 0;
+    }
+  } else if (tau < T_SHAKE) {
+    const u = smoothstepUnit((tau - T_LIFT) / FRY_LIFT_SECONDS);
+    blend(hand, keys.grip, keys.hook, u);
+    blend(basket, hand, hand, 0);
+    out.lift = u;
+  } else if (tau < T_HOLD) {
+    const shake = FRY_SHAKE_RAD * Math.sin((2 * Math.PI * FRY_SHAKE_COUNT * (tau - T_SHAKE)) / FRY_SHAKE_SECONDS);
+    hand.pitch = keys.hook.pitch;
+    hand.roll = keys.hook.roll + shake;
+    blend(basket, hand, hand, 0);
+    out.lift = 1;
+  } else if (tau < T_LOWER) {
+    blend(hand, keys.hook, keys.hook, 0);
+    blend(basket, hand, hand, 0);
+    out.lift = 1;
+  } else if (tau < T_RELEASE) {
+    const u = smoothstepUnit((tau - T_LOWER) / FRY_LOWER_SECONDS);
+    blend(hand, keys.hook, keys.grip, u);
+    blend(basket, hand, hand, 0);
+    out.lift = 1 - u;
+  } else {
+    blend(hand, keys.grip, ARM_REST, smoothstepUnit((tau - T_RELEASE) / FRY_RELEASE_SECONDS));
+    blend(basket, keys.grip, keys.grip, 0);
+    out.lift = 0;
+  }
+  return out;
 }
 
-/**
- * How big the fries in the basket are, 0 to 1: a full portion while the basket dips, rests and rises, a shrink to nothing
- * as it is tipped out at the top, an empty basket, and a raw portion that grows in just before the basket drops.
- */
+/** The arm of a fry cook holding its grip on the grate: what the hand shows when the basket does not move (low and performance tiers). */
+export function fryGripPose(out: ArmPose, side: 1 | -1): ArmPose {
+  const grip = keysOf(side).grip;
+  out.pitch = grip.pitch;
+  out.roll = grip.roll;
+  return out;
+}
+
+/** Where a basket is in its fryer's frame, before the fryer's own turn: `x` and `z` from the vat's centre, `lift` above the vat top. */
+export interface FryBasketPose {
+  x: number;
+  lift: number;
+  z: number;
+}
+
+/** The basket hung from a fry cook's hand at `angles`: its grip is the fist, so the basket follows the hand exactly. */
+export function fryBasketAt(out: FryBasketPose, side: 1 | -1, angles: Readonly<ArmPose>): FryBasketPose {
+  const shoulder = shoulderOfBasket(side);
+  const fist = fistOffset({ x: 0, y: 0, z: 0 }, side, angles.pitch, angles.roll);
+  out.x = shoulder.x + fist.x;
+  out.lift = shoulder.y + fist.y - BASKET_GRIP_HEIGHT_UNITS;
+  out.z = shoulder.z + fist.z - BASKET_GRIP_REACH_UNITS;
+  return out;
+}
+
+/** The fries' portion in a basket, 0 (none) to 1 (all): the cooked one tips out at the top, and the raw one grows in before it drops. */
 export function fryerFriesScale(seconds: number, seed: number): number {
-  const t = friesSeconds(seconds, seed);
-  if (t < FRYER_FRIES_TIP_AT) return 1;
-  if (t < FRYER_FRIES_TIP_AT + FRYER_FRIES_SHRINK_SECONDS) return 1 - smoothstep((t - FRYER_FRIES_TIP_AT) / FRYER_FRIES_SHRINK_SECONDS);
-  if (t < FRYER_FRIES_GROW_AT) return 0;
-  return smoothstep((t - FRYER_FRIES_GROW_AT) / FRYER_FRIES_GROW_SECONDS);
+  const age = (fryCycleSeconds(seconds, seed) - T_LOWER + FRY_CYCLE_SECONDS) % FRY_CYCLE_SECONDS;
+  if (age < FRY_FRYING_SECONDS) return 1;
+  if (age < FRY_FRYING_SECONDS + FRY_TIP_SECONDS) return 1 - smoothstepUnit((age - FRY_FRYING_SECONDS) / FRY_TIP_SECONDS);
+  return smoothstepUnit((age - FRY_FRYING_SECONDS - FRY_TIP_SECONDS) / FRY_GROW_SECONDS);
 }
 
-/**
- * How far the fries have browned, from 0 raw to 1 dark: raw as they go in, golden in the oil, dark as they come out and stay
- * dark until they are tipped out. The raw portion is only in the basket once it has grown in, so a portion's browning never falls.
- */
+/** How far the fries have browned, 0 raw to 1 dark: they darken while they fry, and the raw portion is always raw. */
 export function fryerFriesBrowning(seconds: number, seed: number): number {
-  const p = lifeFraction(seconds, FRYER_CYCLE_SECONDS, seed);
-  if (p < FRYER_DIP_END) return 0;
-  if (p < FRYER_DWELL_END) return 0.5 * smoothstep((p - FRYER_DIP_END) / (FRYER_DWELL_END - FRYER_DIP_END));
-  if (p < FRYER_RISE_END) return 0.5 + 0.5 * smoothstep((p - FRYER_DWELL_END) / (FRYER_RISE_END - FRYER_DWELL_END));
-  return friesSeconds(seconds, seed) < FRYER_FRIES_GROW_AT ? 1 : 0;
+  const age = (fryCycleSeconds(seconds, seed) - T_LOWER + FRY_CYCLE_SECONDS) % FRY_CYCLE_SECONDS;
+  if (age < FRY_FRYING_SECONDS) return Math.min(1, age / FRY_FRYING_SECONDS);
+  if (age < FRY_FRYING_SECONDS + FRY_TIP_SECONDS) return 1;
+  return 0;
+}
+
+/** The part of `u` after its whole turns: 0 to 1. */
+function fraction(u: number): number {
+  return u - Math.floor(u);
 }
 
 /** Bubbles per fryer, and how far from the basket's centre they may form: inside the rim with room for a bubble (units, tuning values). */
@@ -400,7 +593,7 @@ export const ARM_REST: Readonly<ArmPose> = { pitch: 0, roll: 0 };
 
 /** One work cycle of each staff role, in seconds (tuning values). */
 export const STAFF_CYCLE_SECONDS: Readonly<Record<StaffRole, number>> = {
-  cook: 1.2, cashier: 1.6, server: 3.2, seller: 3.2, pharmacist: 3.2, stocker: 1.6, cleaner: 1.2,
+  cook: 1.2, fryCook: FRY_CYCLE_SECONDS, cashier: 1.6, server: 3.2, seller: 3.2, pharmacist: 3.2, stocker: 1.6, cleaner: 1.2,
 };
 
 const TAU = Math.PI * 2;
@@ -456,6 +649,16 @@ function hoverGesture(out: ArmPose, a: number, phase: number): ArmPose {
   return out;
 }
 
+const fryScratch = newFryCookFrame();
+
+/** A fry cook's working arm: the hand of its basket's cycle (the seed says which hand). */
+function fryCookArm(out: ArmPose, side: 1 | -1, seconds: number, seed: number): ArmPose {
+  const hand = fryCookFrame(fryScratch, side, seconds, seed).hand;
+  out.pitch = hand.pitch;
+  out.roll = hand.roll;
+  return out;
+}
+
 /**
  * The pose of one arm (`side` 1 right, -1 left) of a working staff member at `seconds`, offset by its own `seed` (0
  * to 1) so neighbours do not move in step. Every arm moves over the cycle: the working hand of a till works the cubby,
@@ -467,6 +670,8 @@ export function staffArmPose(out: ArmPose, role: StaffRole, side: 1 | -1, second
   const phase = (((seconds / STAFF_CYCLE_SECONDS[role] + seed) % 1) + 1) % 1;
   const a = phase * TAU;
   switch (role) {
+    case 'fryCook':
+      return fryCookArm(out, side, seconds, seed);
     case 'cook':
       if (side > 0) {
         out.pitch = 1 + 0.18 * Math.sin(a);

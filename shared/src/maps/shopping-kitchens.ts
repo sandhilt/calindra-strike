@@ -1,4 +1,5 @@
 import type { FoodBrand } from './brands.ts';
+import { FRY_COOK_STANDOFF_UNITS, FRYER_PITCH_UNITS, FRYER_TOP_UNITS, FRYER_Z_UNITS, type FryHand } from './fry-cook.ts';
 import type { Box } from './types.ts';
 import { Room } from './room.ts';
 import { DECK, FOOD_CEILING } from './shopping-levels.ts';
@@ -60,8 +61,8 @@ function fridge(r: Room, x: number, accent: Hex): void {
   r.box(x, 31.6, 26, 0.8, 5, 82 - 6, 'white', accent);
 }
 
-function fryer(r: Room, x: number): void {
-  r.fryer(x, 17, 34);
+function fryer(r: Room, x: number, hand?: FryHand): void {
+  r.fryer(x, FRYER_Z_UNITS, FRYER_TOP_UNITS, hand);
   r.box(x, 17, 24, 32, 34, 0, 'white', STEEL);
   r.box(x, 17, 20, 26, 1, 34, 'white', 0xa26228);
   r.box(x, 31.5, 22, 2.4, 7, 28, 'charcoal', IRON);
@@ -252,9 +253,6 @@ export function isKitchenFloorSkin(box: Box): boolean {
   return isKitchenFloor(box) && Math.abs(box.max.y - box.min.y - KITCHEN_FLOOR_SKIN_UNITS) < 0.01;
 }
 
-/** Distance between two fryers along the kitchen. */
-const FRYER_PITCH = 28;
-
 /** Low flames licking up under the patties of a flame grilled griddle. */
 function flameGrill(r: Room, x: number): void {
   r.flame(x - 14, 24, 35, 13);
@@ -299,16 +297,31 @@ function kitchenStaff(r: Room, brand: FoodBrand): void {
   register(r, REGISTER_X, REGISTER_Z);
 }
 
+/**
+ * The fryers one fry cook works: the middle pair of a kitchen, one basket per hand, the left hand on the lower fryer of the
+ * pair (a kitchen with one fryer gives it the left hand). The cook stands between the pair, midway.
+ */
+function frySlots(count: number): { first: number; hands: readonly FryHand[]; handOf: (i: number) => FryHand | undefined } {
+  const first = Math.max(0, Math.floor(count / 2) - 1);
+  const hands: readonly FryHand[] = count > 1 ? ['left', 'right'] : ['left'];
+  const handOf = (i: number): FryHand | undefined => (i >= first && i < first + hands.length ? hands[i - first] : undefined);
+  return { first, hands, handOf };
+}
+
 function fastKitchen(r: Room, spec: FastSpec, brand: FoodBrand): void {
   shell(r, spec.accent);
   fridge(r, -138, spec.accent);
   fridge(r, 138, spec.accent);
-  let x = -92;
-  if (spec.fryers > 0) r.cook(x + ((spec.fryers - 1) * FRYER_PITCH) / 2, 17, 34, 'fryer');
-  for (let i = 0; i < spec.fryers; i++, x += FRYER_PITCH) fryer(r, x);
+  const x0 = -92;
+  let x = x0;
+  const frying = frySlots(spec.fryers);
+  if (spec.fryers > 0) r.cook(x0 + ((spec.fryers - 1) * FRYER_PITCH_UNITS) / 2, FRYER_Z_UNITS, FRYER_TOP_UNITS, 'fryer');
+  for (let i = 0; i < spec.fryers; i++, x += FRYER_PITCH_UNITS) fryer(r, x, frying.handOf(i));
   if (spec.griddle) {
-    griddle(r, x + 22, 60);
-    if (spec.flameGrilled) flameGrill(r, x + 22);
+    // Set 8 units further along than the fryers' last basket, so a fry cook standing in front of the first fryer clears its edge.
+    const grillX = x + 30;
+    griddle(r, grillX, 60);
+    if (spec.flameGrilled) flameGrill(r, grillX);
     x += 64;
   }
   hood(r, (-92 + x - 28) / 2, Math.max(70, x + 92 - 8));
@@ -317,6 +330,10 @@ function fastKitchen(r: Room, spec: FastSpec, brand: FoodBrand): void {
   shelf(r, -70, 56, 60, [spec.accent, 0xfff4d6, spec.accent, 0xfff4d6, spec.accent]);
   spec.extras(r);
   kitchenStaff(r, brand);
+  if (spec.fryers > 0) {
+    const cookX = x0 + frying.first * FRYER_PITCH_UNITS + FRYER_PITCH_UNITS / 2;
+    r.staff(cookX, FRYER_Z_UNITS + FRY_COOK_STANDOFF_UNITS, 'back', 'fryCook', brand, 0, frying.hands);
+  }
 }
 
 function bucketStack(r: Room, x: number): void {

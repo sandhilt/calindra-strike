@@ -36,6 +36,7 @@ import { AURA_CHOICES, STAND_IN_DISTANCE_UNITS, auraLook, edgeLook, standInSpot,
 import { BURN_CHOICES, BURN_STAND_IN_DISTANCE_UNITS, burnScene, type BurnMoment } from './scenario-burn.ts';
 import { BurnView } from '../game/render/burning-view.ts';
 import { BurnEdge } from '../game/render/burning-edge.ts';
+import { burnEdgeLevel } from '../game/render/burning-look.ts';
 import { BURN_CORPSE_SECONDS, batchPulse } from '../game/burning.ts';
 import type { FollowedPlayer } from '../game/spectate/camera.ts';
 import { CARRYING_CHOICES, SPECTATE_CHOICES, STAND_IN_ID, carriedViews, carrierAt, carrierHidden, followedStandIn, spectatorPose, type Carrying, type SpectateChoice } from './scenario-spectate.ts';
@@ -532,7 +533,12 @@ export function createScenarioExplorer(
     }
     if (moment.level > 0 && standIn.root.visible) burnFire.claim(standIn.root, moment.level, moment.stature, moment.tilt, 0, auraElapsed);
     burnFire.end(dt, auraElapsed);
-    burnFire.setScreen(moment.screen, batchPulse(auraElapsed, moment.screen > 0.5));
+    const pulse = batchPulse(auraElapsed, moment.screen > 0.5);
+    burnFire.setScreen(moment.screen, pulse);
+    // As in a match, but the explorer draws the gun's view whenever the player burns, so only the tier decides.
+    const edge = burnEdgeLevel(moment.screen, QUALITY[quality].burning.screenTongues, true);
+    if (edge > 0) burnEdge ??= new BurnEdge(renderer.domElement.parentElement ?? document.body);
+    burnEdge?.set(edge, pulse);
   }
 
   /**

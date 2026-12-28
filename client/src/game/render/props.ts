@@ -1,3 +1,5 @@
+import { buildLavaDrains } from './lava-drains-view.ts';
+import type { DrainClock } from './lava-drain-look.ts';
 import { LIFT_DOOR_CLOSE_TICKS, LIFT_DOOR_HEIGHT_UNITS, liftCab, STORE_SCREEN_CONTENT, type Lift, type MapProp, type Mat, type PropKind, type StationId, type StoreBrand, staffOutfit } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -71,6 +73,8 @@ export interface PropGroup {
   watch?(people: readonly Watched[], clear: SightLine): void;
   /** Whether `watch` has any use now, so the caller skips building its list when no group needs it. */
   watching?(): boolean;
+  /** The volcano's state for the groups that follow it (the lava grates): their heat, falling lava and soot. */
+  setDrains?(clock: DrainClock): void;
 }
 
 export interface PropContext {
@@ -1185,6 +1189,7 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   volcanoSmoke: (items, ctx) => buildSmoke(items, ctx, VOLCANO_SMOKE_SIZE_UNITS, VOLCANO_SMOKE_LOOK),
   chimneySmoke: (items, ctx) => buildSmoke(items, ctx, CHIMNEY_SMOKE_SIZE_UNITS, CHIMNEY_SMOKE_LOOK),
   cook: still,
+  lavaDrain: (items, { profile, materialOf }) => buildLavaDrains(items, profile, materialOf('lava')),
   speaker: buildSpeakers,
   securityCamera: buildSecurityCameras,
   adScreen: buildAdScreens,
@@ -1215,6 +1220,8 @@ export interface PropsView {
   setQuality(profile: QualityProfile): void;
   /** Dims every prop's additive light (0..1), as the look asks. */
   setLight(level: number): void;
+  /** Hands the volcano's state to the groups that follow it. */
+  setDrains(clock: DrainClock): void;
   /** Hands the people in the world to the cameras that watch them. */
   watch(people: readonly Watched[], clear: SightLine): void;
   /** True while some group watches people: a map with cameras on a tier that moves them. */
@@ -1237,6 +1244,9 @@ export function buildProps(props: readonly MapProp[], materialOf: PropContext['m
   for (const g of groups) group.add(g.object);
   return {
     group,
+    setDrains(clock) {
+      for (const g of groups) g.setDrains?.(clock);
+    },
     update(dt, serverTick) {
       sceneClock.seconds += dt;
       for (const g of groups) g.update(dt, serverTick);

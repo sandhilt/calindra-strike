@@ -51,17 +51,16 @@ import { SCENARIOS } from '../game/laptop/scenarios.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { SKY_CHOICES, climateChoicesOf, climateFunction, climateOnMap, eclipseFormed, skyStateOf, skyViewAngles, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
 import { dayCycleAt, type DayCycle } from '@calindra-strike/shared';
-import { ERUPTION_FLOOD_HEIGHT_UNITS } from '@calindra-strike/shared';
 import { DAY_EXPOSURE, buildLooks, createLook, dimForSolarEclipse, mixLooks, type DayLook } from '../game/render/day-look.ts';
 import { advanceCloudDrift, createCloudDrift } from '../game/render/cloud-drift.ts';
 import { gradeForWeather } from '../game/render/weather-look.ts';
 import { gradeForEruption } from '../game/render/eruption-look.ts';
-import { createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from '../game/render/eruption-lava.ts';
+import { SHEET_UNITS, createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from '../game/render/eruption-lava.ts';
 import { VolcanoLife } from '../game/render/volcano-life-view.ts';
 import { SmallEruptions } from '../game/render/volcano-life.ts';
 import { ashSpot, eruptionBursts } from '../game/eruption-fx.ts';
-import { floodSecondsOf, floodShare, eruptionBanner, sootCover } from '../game/eruption.ts';
-import { ERUPTION_CHOICES, explorerEruption, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
+import { drainShareOf, floodSecondsOf, floodShare, eruptionBanner, sootCover } from '../game/eruption.ts';
+import { ERUPTION_CHOICES, explorerDrainClock, explorerEruption, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
 
 import type { RealFrame, SceneClock, SceneFrame } from './scene-clock.ts';
@@ -139,8 +138,7 @@ export function createScenarioExplorer(
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(DEFAULT_FOV, 1, WORLD_NEAR_UNITS, WORLD_FAR_UNITS);
-  const maps = getMaps();
+  const camera = new THREE.PerspectiveCamera(DEFAULT_FOV, 1, WORLD_NEAR_UNITS, WORLD_FAR_UNITS);  const maps = getMaps();
   const pressed = new Set<string>();
   const sunDir = new THREE.Vector3();
   const nothing = () => {};
@@ -353,6 +351,7 @@ export function createScenarioExplorer(
   /** The **erupção** row: the Vulcão's lava plane and banner, built on the first eruption and only on the map that erupts. */
   let eruption: EruptionChoice = start.eruption ?? 'none';
   let eruptionState: ExplorerEruption | null = null;
+  const eruptionFloodAt = start.floodAt ?? null;
   let eruptionLava: EruptionLava | undefined;
   let eruptionLavaMap: MapDef | undefined;
   let eruptionGlow: CraterGlow | undefined;
@@ -407,7 +406,9 @@ export function createScenarioExplorer(
       eruptionBox.replaceChildren();
     }
     if (!wanted || !eruptionLava || !eruptionState) return;
-    eruptionLava.setFlood(floodSecondsOf(eruptionState.view, eruptionState.at));
+    const drains = explorerDrainClock(eruptionState);
+    eruptionLava.setFlood(floodSecondsOf(eruptionState.view, eruptionState.at), drainShareOf(drains.sinceFloodMs));
+    world.setDrains(drains);
     eruptionGlow?.setShare(eruptionState.mood.glow);
     // The banner's words change once a second, so the box is only rebuilt when they do; the phase plays its sound once.
     const key = banner ? `${banner.title}|${banner.subtitle}|${banner.compact}` : '';
@@ -474,7 +475,7 @@ export function createScenarioExplorer(
       nowMs: eruptionNow,
       eruption: state?.view ?? null,
       flood: state ? floodShare(state.view, state.at) : 0,
-      lavaY: state ? floodShare(state.view, state.at) * ERUPTION_FLOOD_HEIGHT_UNITS : -3,
+      lavaY: SHEET_UNITS,
       embers: levels.embers,
       small: smallEruptions.at(now - lifeStartMs),
       camera,
@@ -1057,7 +1058,7 @@ export function createScenarioExplorer(
         audio().setWeatherBed(weatherBedLevels(true, false, levels));
       }
     }
-    eruptionState = map.erupts === true ? explorerEruption(eruption, now) : null;
+    eruptionState = map.erupts === true ? explorerEruption(eruption, now, eruptionFloodAt) : null;
     if (eruptionState) gradeForEruption(graded, eruptionState.mood);
     if (map.erupts === true) {
       const mood = eruptionState?.mood ?? null;

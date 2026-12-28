@@ -15,6 +15,7 @@ export * from './fry-cook.ts';
 export { MapBuilder } from './builder.ts';
 export * from './water.ts';
 export * from './lava.ts';
+export * from './lava-drains.ts';
 export * from './light-band.ts';
 export * from './duct.ts';
 export * from './security-camera.ts';

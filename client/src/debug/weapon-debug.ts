@@ -1,7 +1,7 @@
 import { CORPSE_LIFE_SECONDS } from '../game/render/corpse-fall.ts';
 import type { AuraMode } from './scenario-aura.ts';
 import { parseBurn, type BurnMoment } from './scenario-burn.ts';
-import { parseEruption, type EruptionChoice } from './scenario-eruption.ts';
+import { parseEruption, parseFloodAt, type EruptionChoice } from './scenario-eruption.ts';
 import { SPRINT_SPEED_MULT, STANCE, WEAPON, WEAPONS, jams, reloadTotalTicks, weaponDef, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { type ScopeOverlay, scopeOverlay } from '../game/render/ads-view.ts';
 import type { WeaponSkin } from '../game/render/weapons3d.ts';
@@ -41,6 +41,8 @@ export interface ViewerRequest {
   lunch: 'arrival' | null;
   /** Opens the explorer on the Vulcão's eruption (`eruption=cycle`, `warning`, `rising`, `flood` or `after`); null keeps the scene calm. */
   eruption: EruptionChoice | null;
+  /** The flood second the `flood` still holds at (`floodAt=`), or null for the flood's own timing. */
+  floodAt: number | null;
   /** With `mode=defuse`, the laptop's stage (`laptop=defusing`), and its story (`story=2`, an index). */
   laptop: LaptopStage | null;
   story: number | null;
@@ -101,7 +103,9 @@ export function scenarioStartOf(request: ViewerRequest | null | undefined): Expl
   if (request.burn !== null) standIn.burn = request.burn;
   if (request.fall !== null) standIn.fall = request.fall;
   if (request.aura !== null || request.burn !== null || request.fall !== null) standIn.map = base.map ?? request.map ?? undefined;
-  const eruption: ExplorerStart = request.eruption ? { map: request.map ?? 'forja-vulcao', eruption: request.eruption } : {};
+  const eruption: ExplorerStart = request.eruption
+    ? { map: request.map ?? 'forja-vulcao', eruption: request.eruption, ...(request.floodAt === null ? {} : { floodAt: request.floodAt }) }
+    : {};
   return { ...base, ...standIn, ...eruption };
 }
 
@@ -171,6 +175,7 @@ export function viewerRequest(search: string): ViewerRequest | null {
     restaurant: parseIndex(params.get('restaurant')),
     lunch: parseLunch(params.get('lunch')),
     eruption: parseEruption(params.get('eruption')),
+    floodAt: parseFloodAt(params.get('floodAt')),
     spectate: parseSpectate(params.get('spectate')),
     burn: parseBurn(params.get('burn')),
     carry: parseCarrying(params.get('carry')),

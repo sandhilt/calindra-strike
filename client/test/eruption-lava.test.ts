@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { ERUPTION_FLOOD_SECONDS, floodFrontUnits, type MapDef } from '@calindra-strike/shared';
 import { QUALITY } from '../src/game/render/quality.ts';
+import { drainShareOf } from '../src/game/eruption.ts';
+import { DRAIN_SHEET_MS } from '../src/game/render/lava-drain-look.ts';
 import { createEruptionLava } from '../src/game/render/eruption-lava.ts';
 
-const map = { bounds: { minX: -200, maxX: 200, minZ: -100, maxZ: 100, minY: 0, maxY: 400 } } as unknown as Pick<MapDef, 'bounds'>;
+const map = { bounds: { minX: -200, maxX: 200, minZ: -100, maxZ: 100, minY: 0, maxY: 400 }, props: [{ kind: 'lavaDrain', x: 0, y: 0, z: -50, width: 40, depth: 20 }] } as unknown as Pick<MapDef, 'bounds' | 'props'>;
 
 describe('the flood plane', () => {
   it('is hidden while no flood runs and shows from the flood start', () => {
@@ -35,16 +37,25 @@ describe('the flood plane', () => {
     lava.dispose();
   });
 
-  it('adds the splash sparks only on the high tier', () => {
-    const splash = (tier: 'high' | 'low' | 'performance') => {
-      const lava = createEruptionLava(map, QUALITY[tier]);
-      const defines = (lava.mesh.material as THREE.ShaderMaterial).defines;
-      lava.dispose();
-      return defines.FLOOD_SPLASH;
-    };
-    assert.equal(splash('high'), 1);
-    assert.equal(splash('low'), 0);
-    assert.equal(splash('performance'), 0);
+  it('runs off into the grates after the flood, then goes', () => {
+    const lava = createEruptionLava(map, QUALITY.high);
+    const { uniforms } = lava.mesh.material as THREE.ShaderMaterial;
+    lava.setFlood(ERUPTION_FLOOD_SECONDS, null);
+    assert.equal(uniforms.uDrain.value, 0);
+    lava.setFlood(null, drainShareOf(DRAIN_SHEET_MS / 2));
+    assert.equal(lava.mesh.visible, true);
+    assert.equal(uniforms.uDrain.value, 0.5);
+    assert.deepEqual(uniforms.uDrains.value[0].toArray(), [0, -50, 20, 10]);
+    lava.setFlood(null, drainShareOf(DRAIN_SHEET_MS));
+    assert.equal(lava.mesh.visible, false);
+    lava.dispose();
+  });
+
+  it('has nowhere to run off without grates, so it ends with the flood', () => {
+    const lava = createEruptionLava({ ...map, props: [] }, QUALITY.high);
+    lava.setFlood(null, 0.5);
+    assert.equal(lava.mesh.visible, false);
+    lava.dispose();
   });
 
   it('stills the texture on the performance tier', () => {

@@ -181,6 +181,11 @@ export class MapBuilder {
       case 'chimneySmoke':
       case 'cook':
         return { ...p, x, z };
+      case 'lavaDrain': {
+        // A quarter turn of the block swaps the grate's width and depth, as it swaps the footprint of any box.
+        const [width, depth] = this.rot % 2 ? [p.depth, p.width] : [p.width, p.depth];
+        return { ...p, x, z, width, depth };
+      }
       case 'escalator': {
         const [dirX, dirZ] = this.rotXZ(p.dirX, p.dirZ);
         return { ...p, x, z, dirX, dirZ };

@@ -1,4 +1,5 @@
 import { ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
+import { DRAIN_SHEET_MS } from './render/lava-drain-look.ts';
 
 /** The banner moves up and shrinks once it has been up this long in its phase, so it stops covering the aim (ms, tuning value). */
 export const BANNER_COMPACT_AFTER_MS = 2000;
@@ -49,6 +50,11 @@ export function floodSecondsOf(view: EruptionView | null, nowMs: number): number
   if (view?.phase !== 'flood') return null;
   const startMs = view.untilMs - ERUPTION_FLOOD_SECONDS * 1000;
   return clamp01((nowMs - startMs) / (ERUPTION_FLOOD_SECONDS * 1000)) * ERUPTION_FLOOD_SECONDS;
+}
+
+/** How far the yard's lava has run off into the grates, 0..1, or null before the flood ends and once it is gone. It no longer burns. */
+export function drainShareOf(sinceFloodMs: number): number | null {
+  return sinceFloodMs >= 0 && sinceFloodMs < DRAIN_SHEET_MS ? sinceFloodMs / DRAIN_SHEET_MS : null;
 }
 
 /**

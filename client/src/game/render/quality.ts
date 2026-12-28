@@ -124,6 +124,10 @@ export interface QualityProfile {
   twinkleLights: boolean;
   /** The neon light washing over a lit baseboard's wall and floor (one blended mesh). On for high and low; off for performance, where it is not built. */
   neonWash: boolean;
+  /** Falling lava through the Vulcão's lava grates, and the grates' glow sinking into the shaft. On for high and low; performance keeps the static grate, which only changes colour. */
+  lavaDrainFlow: boolean;
+  /** Soot over the lava grates while they cool. High only. */
+  lavaDrainSmoke: boolean;
   /**
    * The sniper scope's rear lens shows what the gun sees: the world drawn again from the eye along the aim, at the scope's zoom,
    * into a square target of `pixels` per side every `everyFrames` frames. High 256 each frame, low 128 every other frame,
@@ -169,6 +173,8 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     wetPuddles: true,
     twinkleLights: true,
     neonWash: true,
+    lavaDrainFlow: true,
+    lavaDrainSmoke: true,
     scopeLens: { pixels: 256, everyFrames: 1 },
     laptopScreenRefreshMs: 100,
     burning: { sheets: 3, embers: 14, smoke: 3, screenTongues: 14 },
@@ -205,6 +211,8 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     wetPuddles: false,
     twinkleLights: false,
     neonWash: true,
+    lavaDrainFlow: true,
+    lavaDrainSmoke: false,
     scopeLens: { pixels: 128, everyFrames: 2 },
     laptopScreenRefreshMs: 100,
     burning: { sheets: 2, embers: 5, smoke: 0, screenTongues: 8 },
@@ -241,6 +249,8 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     wetPuddles: false,
     twinkleLights: false,
     neonWash: false,
+    lavaDrainFlow: false,
+    lavaDrainSmoke: false,
     scopeLens: { pixels: 0, everyFrames: 1 },
     laptopScreenRefreshMs: 250,
     burning: { sheets: 1, embers: 0, smoke: 0, screenTongues: 0 },

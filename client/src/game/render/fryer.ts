@@ -1,15 +1,19 @@
 import * as THREE from 'three';
 import type { MapProp } from '@calindra-strike/shared';
 import {
+  BASKET_GRIP_HEIGHT_UNITS,
   FRYER_BASKET_LOWERED_UNITS,
   FRYER_BUBBLES,
   WISPS_PER_VENT,
-  fryerBasketPose,
+  fryBasketAt,
+  fryCookFrame,
+  fryHandSeed,
   fryerBubblePose,
   fryerFriesBrowning,
   fryerFriesScale,
+  newFryCookFrame,
   wispPose,
-  type FryerBasketPose,
+  type FryBasketPose,
   type FryerBubblePose,
   type WispPose,
 } from './prop-motion.ts';
@@ -37,7 +41,7 @@ const STEAM_ALPHA_SHARE = 1.8;
 const OIL_ABOVE_VAT_UNITS = 1;
 /** Steam starts this far above the oil. */
 const STEAM_START_UNITS = 2;
-/** Spreads the fryers' cycles apart so they never dip in step. */
+/** Spreads the bubbles and the steam of each fryer apart so no two fryers bubble in step. */
 const SEED_STEP = 0.6180339887;
 
 /**
@@ -75,7 +79,7 @@ function basketGeometry(): THREE.BufferGeometry {
 
 /**
  * The handle: a bar from the basket's wall out to a black grip over the vat rim. It belongs to the basket, so on the high tier
- * it is part of the moving geometry; on the other tiers one static copy stands where the lowered basket would hold it.
+ * it is part of the moving geometry; the other tiers draw one still copy of the lowered basket.
  */
 const HANDLE_ARM_COLOR = 0xaab1ba;
 const HANDLE_GRIP_COLOR = 0x2b2b2b;
@@ -88,7 +92,7 @@ const HANDLE_GRIP_HEIGHT_UNITS = 3;
 const HANDLE_GRIP_FROM_Z_UNITS = 17.5;
 const HANDLE_GRIP_TO_Z_UNITS = 24.5;
 /** Height of the handle's middle above the basket bottom (units): the arm and grip overlap there. */
-const HANDLE_MIDDLE_UNITS = 3;
+const HANDLE_MIDDLE_UNITS = BASKET_GRIP_HEIGHT_UNITS;
 
 /** The handle in basket-local units, its bottom at y 0 and its centre on the basket's centre. */
 function handleParts(parts: Parts): void {
@@ -99,13 +103,6 @@ function handleParts(parts: Parts): void {
   parts.box(HANDLE_GRIP_WIDTH_UNITS, HANDLE_GRIP_HEIGHT_UNITS, HANDLE_GRIP_TO_Z_UNITS - HANDLE_GRIP_FROM_Z_UNITS, HANDLE_GRIP_COLOR, {
     x: 0, y: HANDLE_MIDDLE_UNITS, z: (HANDLE_GRIP_FROM_Z_UNITS + HANDLE_GRIP_TO_Z_UNITS) / 2,
   });
-}
-
-/** The static handle of the other tiers: the lowered basket's handle, at the vat, never moving. */
-function staticHandleGeometry(): THREE.BufferGeometry {
-  const parts = new Parts();
-  handleParts(parts);
-  return parts.merge() ?? new THREE.BufferGeometry();
 }
 
 /** The fries: a raw base and a few sticks of different heights and tilts, all inside the basket's walls (units). */
@@ -160,14 +157,37 @@ function pointsOf(count: number, color: number, size: number, map: THREE.Texture
   return points;
 }
 
+/** The clock the whole scene shares (props.ts), so a fry cook's hand and its basket move in step. */
+export interface FryerClock {
+  readonly seconds: number;
+}
+
+/** The side of the cook's hand that works a basket, or null for a basket nobody holds. */
+function handSideOf(fryer: Fryer): 1 | -1 | null {
+  if (fryer.hand === undefined) return null;
+  return fryer.hand === 'right' ? 1 : -1;
+}
+
+/** The offset (x, z) of a fryer's frame turned by its yaw into the world (units), as `makeRotationY` turns it. */
+function turnedOffset(out: { x: number; z: number }, yaw: number, x: number, z: number): { x: number; z: number } {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  out.x = x * c + z * s;
+  out.z = -x * s + z * c;
+  return out;
+}
+
 interface FryerMotion {
   readonly object: THREE.Group;
-  update(dt: number): void;
+  update(): void;
   dispose(): void;
 }
 
-/** The moving parts of every fryer: one instanced basket, one Points for the bubbles and one for the steam. */
-function createFryerMotion(items: readonly Fryer[], softBlob: () => THREE.Texture): FryerMotion {
+/**
+ * The moving parts of every fryer: one instanced basket (and its fries), one Points for the bubbles and one for the steam.
+ * A basket moves only in the hands of its fry cook; the others rest in the oil, bubbling.
+ */
+function createFryerMotion(items: readonly Fryer[], softBlob: () => THREE.Texture, clock: FryerClock): FryerMotion {
   const count = items.length;
   const texture = softBlob();
   const basketGeo = basketGeometry();
@@ -187,42 +207,61 @@ function createFryerMotion(items: readonly Fryer[], softBlob: () => THREE.Textur
   object.add(basket, fries, bubbles, steam);
 
   const transform = new THREE.Object3D();
-  const basketPose: FryerBasketPose = { lift: 0, shakeX: 0, shakeZ: 0 };
+  const frame = newFryCookFrame();
+  const basketPose: FryBasketPose = { x: 0, lift: FRYER_BASKET_LOWERED_UNITS, z: 0 };
+  const offset = { x: 0, z: 0 };
   const bubblePose: FryerBubblePose = { dx: 0, dz: 0, rise: 0, alpha: 0 };
   const wisp: WispPose = { out: 0, down: 0, side: 0, alpha: 0 };
   const bubblePositions = bubbles.geometry.getAttribute('position') as THREE.BufferAttribute;
   const bubbleColors = bubbles.geometry.getAttribute('color') as THREE.BufferAttribute;
   const steamPositions = steam.geometry.getAttribute('position') as THREE.BufferAttribute;
   const steamColors = steam.geometry.getAttribute('color') as THREE.BufferAttribute;
-  let seconds = 0;
 
-  function update(dt: number): void {
-    seconds += dt;
+  function update(): void {
+    const seconds = clock.seconds;
     for (let i = 0; i < count; i++) {
       const fryer = items[i];
+      const side = handSideOf(fryer);
       const seed = (i * SEED_STEP) % 1;
-      fryerBasketPose(basketPose, seconds, seed);
-      transform.position.set(fryer.x + basketPose.shakeX, fryer.y + basketPose.lift, fryer.z + basketPose.shakeZ);
+      let immersion = 1;
+      let fryScale = 1;
+      let browning = 0.5;
+      basketPose.x = 0;
+      basketPose.z = 0;
+      basketPose.lift = FRYER_BASKET_LOWERED_UNITS;
+      if (side !== null) {
+        const handSeed = fryHandSeed(side);
+        fryCookFrame(frame, side, seconds, handSeed);
+        fryBasketAt(basketPose, side, frame.basket);
+        immersion = 1 - frame.lift;
+        fryScale = fryerFriesScale(seconds, handSeed);
+        browning = fryerFriesBrowning(seconds, handSeed);
+      }
+      turnedOffset(offset, fryer.yaw, basketPose.x, basketPose.z);
+      transform.position.set(fryer.x + offset.x, fryer.y + basketPose.lift, fryer.z + offset.z);
+      transform.rotation.set(0, fryer.yaw, 0);
+      transform.scale.setScalar(1);
       transform.updateMatrix();
       basket.setMatrixAt(i, transform.matrix);
-      transform.scale.setScalar(fryerFriesScale(seconds, seed));
+      transform.scale.setScalar(fryScale);
       transform.updateMatrix();
       fries.setMatrixAt(i, transform.matrix);
-      transform.scale.setScalar(1);
-      fries.setColorAt(i, friesColor(friesTint, fryerFriesBrowning(seconds, seed)));
+      fries.setColorAt(i, friesColor(friesTint, browning));
 
       const oilY = fryer.y + OIL_ABOVE_VAT_UNITS;
       for (let j = 0; j < FRYER_BUBBLES; j++) {
         fryerBubblePose(bubblePose, j, seconds, seed);
         const k = i * FRYER_BUBBLES + j;
-        bubblePositions.setXYZ(k, fryer.x + bubblePose.dx, oilY + bubblePose.rise, fryer.z + bubblePose.dz);
-        bubbleColors.setW(k, bubblePose.alpha);
+        turnedOffset(offset, fryer.yaw, bubblePose.dx, bubblePose.dz);
+        bubblePositions.setXYZ(k, fryer.x + offset.x, oilY + bubblePose.rise, fryer.z + offset.z);
+        bubbleColors.setW(k, bubblePose.alpha * immersion);
       }
       for (let j = 0; j < WISPS_PER_VENT; j++) {
         wispPose(wisp, j, seconds, seed);
         const k = i * WISPS_PER_VENT + j;
-        steamPositions.setXYZ(k, fryer.x + wisp.side, oilY + STEAM_START_UNITS + wisp.out * 0.6, fryer.z);
-        steamColors.setW(k, wisp.alpha * STEAM_ALPHA_SHARE);
+        turnedOffset(offset, fryer.yaw, wisp.side, 0);
+        steamPositions.setXYZ(k, fryer.x + offset.x, oilY + STEAM_START_UNITS + wisp.out * 0.6, fryer.z + offset.z);
+        steamColors.setW(k, wisp.alpha * STEAM_ALPHA_SHARE * immersion);
       }
     }
     basket.instanceMatrix.needsUpdate = true;
@@ -234,7 +273,7 @@ function createFryerMotion(items: readonly Fryer[], softBlob: () => THREE.Textur
     steamColors.needsUpdate = true;
   }
 
-  update(0);
+  update();
   return {
     object,
     update,
@@ -255,58 +294,59 @@ function createFryerMotion(items: readonly Fryer[], softBlob: () => THREE.Textur
   };
 }
 
-/** One static handle per fryer, at the lowered basket's place over the vat. Only the tiers without the basket's motion draw it. */
-function createStaticHandles(items: readonly Fryer[]): THREE.InstancedMesh {
-  const geometry = staticHandleGeometry();
-  const handles = new THREE.InstancedMesh(geometry, newPropMaterial(), items.length);
+/** One still basket per fryer, lowered in the oil: the fry cook's hand, when there is one, holds its grip. */
+function createStillBaskets(items: readonly Fryer[]): THREE.InstancedMesh {
+  const geometry = basketGeometry();
+  const still = new THREE.InstancedMesh(geometry, newPropMaterial(), items.length);
   const transform = new THREE.Object3D();
   items.forEach((fryer, i) => {
     transform.position.set(fryer.x, fryer.y + FRYER_BASKET_LOWERED_UNITS, fryer.z);
+    transform.rotation.set(0, fryer.yaw, 0);
     transform.updateMatrix();
-    handles.setMatrixAt(i, transform.matrix);
+    still.setMatrixAt(i, transform.matrix);
   });
-  handles.frustumCulled = false;
-  return handles;
+  still.frustumCulled = false;
+  return still;
 }
 
 export interface FryerGroup {
   readonly object: THREE.Group;
-  update(dt: number): void;
+  update(): void;
   setQuality(profile: QualityProfile): void;
 }
 
 /**
  * The fryers' motion, built only where `QualityProfile.fryerMotion` is on and dropped when the tier turns it off mid match.
- * Off, the fryers keep one static handle each, so every tier shows the handle.
+ * Off, the fryers keep one still basket each, so every tier shows the basket and its handle.
  */
-export function buildFryers(items: readonly Fryer[], profile: QualityProfile, softBlob: () => THREE.Texture): FryerGroup {
+export function buildFryers(items: readonly Fryer[], profile: QualityProfile, softBlob: () => THREE.Texture, clock: FryerClock): FryerGroup {
   const object = new THREE.Group();
   let motion: FryerMotion | null = null;
-  let handles: THREE.InstancedMesh | null = null;
+  let stillBaskets: THREE.InstancedMesh | null = null;
   function setQuality(next: QualityProfile): void {
     if (next.fryerMotion && !motion && items.length > 0) {
-      handles?.removeFromParent();
-      if (handles) {
-        handles.geometry.dispose();
-        (handles.material as THREE.Material).dispose();
-        handles.dispose();
+      stillBaskets?.removeFromParent();
+      if (stillBaskets) {
+        stillBaskets.geometry.dispose();
+        (stillBaskets.material as THREE.Material).dispose();
+        stillBaskets.dispose();
       }
-      handles = null;
-      motion = createFryerMotion(items, softBlob);
+      stillBaskets = null;
+      motion = createFryerMotion(items, softBlob, clock);
       object.add(motion.object);
     } else if (!next.fryerMotion && motion) {
       motion.dispose();
       motion = null;
     }
-    if (!motion && !handles && items.length > 0) {
-      handles = createStaticHandles(items);
-      object.add(handles);
+    if (!motion && !stillBaskets && items.length > 0) {
+      stillBaskets = createStillBaskets(items);
+      object.add(stillBaskets);
     }
   }
   setQuality(profile);
   return {
     object,
-    update: (dt) => motion?.update(dt),
+    update: () => motion?.update(),
     setQuality,
   };
 }

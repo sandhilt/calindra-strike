@@ -1,6 +1,6 @@
 import type { MapProp } from '@calindra-strike/shared';
 import * as THREE from 'three';
-import { ARM_REST, type ArmPose } from './prop-motion.ts';
+import { ARM_REST, type ArmPose, SHOULDER_X_UNITS, SHOULDER_Y_UNITS } from './prop-motion.ts';
 import type { Parts } from './prop-parts.ts';
 import { BACK_PLATE_DEPTH_UNITS, SLAT_DEPTH, SLAT_HEIGHT, SLAT_TILT, VENT_BORDER_UNITS, ventLayout, ventSlatCentres } from './fan-layout.ts';
 import { ESCALATOR_GLASS_DEPTH_UNITS, ESCALATOR_HANDRAIL_DEPTH_UNITS, ESCALATOR_SIDE_BAND_UNITS, glassOutline, handrailOutline } from './escalator-rail.ts';
@@ -19,8 +19,6 @@ const BASE_UNITS = 2.5;
 const JOIN_INSET_UNITS = 0.1;
 
 /** Where a mannequin's shoulder pivot sits on its body: out to the side and over the feet (units). */
-const SHOULDER_X = 15.5;
-const SHOULDER_Y = BASE_UNITS + 56;
 /** The arm model hangs a little off the vertical, top out and hand in: each part leans about its own centre (rad). */
 const ARM_TILT = -0.1;
 
@@ -39,7 +37,7 @@ const scratchEuler = new THREE.Euler();
  */
 export function armMatrix(out: THREE.Matrix4, m: Placed, side: ArmSide, pose: ArmPose): THREE.Matrix4 {
   out.makeRotationY(m.yaw).scale(scratchScale.setScalar(m.scale ?? 1)).setPosition(m.x, m.y, m.z);
-  out.multiply(scratch.makeTranslation(side * SHOULDER_X, SHOULDER_Y, 0));
+  out.multiply(scratch.makeTranslation(side * SHOULDER_X_UNITS, SHOULDER_Y_UNITS, 0));
   scratchEuler.set(pose.pitch, 0, side * pose.roll, 'ZXY');
   out.multiply(scratch.makeRotationFromQuaternion(scratchQuat.setFromEuler(scratchEuler)));
   if (side < 0) out.multiply(scratch.makeRotationY(Math.PI));
@@ -53,7 +51,8 @@ export function addMannequinSleeve(parts: Parts, color: number): void {
 
 /** The bare forearm and hand of a mannequin, around its shoulder pivot. */
 export function addMannequinHand(parts: Parts): void {
-  parts.box(5.2, 12, 6, SKIN, { x: 1.4, y: -17, z: 0, rot: [0, 0, ARM_TILT] });
+  // Reaches up into the sleeve, so the forearm and the upper arm read as one arm, with no gap at the elbow.
+  parts.box(5.2, 14, 6, SKIN, { x: 1.4, y: -16, z: 0, rot: [0, 0, ARM_TILT] });
 }
 
 /** Both arms of a mannequin, fixed in a pose, into a static mesh. */

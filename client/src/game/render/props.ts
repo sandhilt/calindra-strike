@@ -5,6 +5,8 @@ import { ceilingBlades, CEILING_BLADE_RADIUS, rotorBlades, ventLayout } from './
 import {
   adScroll,
   ARM_REST,
+  fryGripPose,
+  fryHandSeed,
   staffArmPose,
   type ArmPose,
   CASCADE_DROP,
@@ -49,7 +51,7 @@ import { buildTwinkleLights } from './twinkle-lights.ts';
 import { buildSecurityCameras, type SightLine, type Watched } from './security-cameras.ts';
 import { washMesh } from './neon-wash.ts';
 import { buildToyTrains } from './toy-train.ts';
-import { buildFryers } from './fryer.ts';
+import { buildFryers, type FryerClock } from './fryer.ts';
 import { FLAME_CUT_RATIO, FLAME_FOOT_RATIO } from './kitchen-flame.ts';
 import { canvasTexture } from './textures.ts';
 
@@ -75,6 +77,8 @@ export interface PropContext {
   readonly statics: Parts;
   readonly materialOf: (mat: Mat) => THREE.Material | undefined;
   readonly profile: QualityProfile;
+  /** The clock every scene motion shares, so a fry cook's hand and its basket move in step. */
+  readonly sceneClock: FryerClock;
 }
 
 type Builder<K extends PropKind> = (props: readonly PropOf<K>[], ctx: PropContext) => PropGroup | null;
@@ -222,27 +226,39 @@ function buildStaff(items: readonly PropOf<'staff'>[], ctx: PropContext): PropGr
     sleeves.setMatrixAt(index, matrix);
     hands.setMatrixAt(index, matrix);
   };
+  let fryerMotion = ctx.profile.fryerMotion;
+  /** A fry cook's arm: the working hand follows its basket while the fryers move, holds the still basket otherwise, and rests when the cook has no basket in that hand. */
+  const fryArm = (s: PropOf<'staff'>, side: 1 | -1, seconds: number | null): Readonly<ArmPose> => {
+    if (!s.fryHands?.includes(side > 0 ? 'right' : 'left')) return ARM_REST;
+    if (seconds === null || !fryerMotion) return fryGripPose(pose, side);
+    return staffArmPose(pose, 'fryCook', side, seconds, fryHandSeed(side));
+  };
+  const armAt = (i: number, s: PropOf<'staff'>, side: 1 | -1, running: boolean): Readonly<ArmPose> => {
+    if (s.role === 'fryCook') return fryArm(s, side, running ? ctx.sceneClock.seconds : null);
+    return running ? staffArmPose(pose, s.role, side, clock.seconds, seeds[i]) : ARM_REST;
+  };
   // Runs every frame: plain loops over the scratch matrix and pose above, nothing allocated.
-  const place = (seconds: number | null): void => {
+  const place = (running: boolean): void => {
     for (let i = 0; i < items.length; i++) {
       const s = items[i];
-      placeArm(i * 2, s, 1, seconds === null ? ARM_REST : staffArmPose(pose, s.role, 1, seconds, seeds[i]));
-      placeArm(i * 2 + 1, s, -1, seconds === null ? ARM_REST : staffArmPose(pose, s.role, -1, seconds, seeds[i]));
+      placeArm(i * 2, s, 1, armAt(i, s, 1, running));
+      placeArm(i * 2 + 1, s, -1, armAt(i, s, -1, running));
     }
     sleeves.instanceMatrix.needsUpdate = true;
     hands.instanceMatrix.needsUpdate = true;
   };
-  place(null);
   const clock = new MotionClock(ctx.profile);
   clock.running = ctx.profile.staffMotion;
+  place(false);
   return {
     object: groupOf(sleeves, hands),
     update(dt) {
-      if (clock.tick(dt)) place(clock.seconds);
+      if (clock.tick(dt)) place(true);
     },
     setQuality(profile) {
       clock.running = profile.staffMotion;
-      if (!clock.running) place(null);
+      fryerMotion = profile.fryerMotion;
+      place(clock.running);
     },
   };
 }
@@ -1157,7 +1173,7 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   lift: buildLifts,
   flame: buildFlames,
   steam: buildSteam,
-  fryer: (items, { profile }) => buildFryers(items, profile, softBlob),
+  fryer: (items, { profile, sceneClock }) => buildFryers(items, profile, softBlob, sceneClock),
   volcanoSmoke: (items, ctx) => buildSmoke(items, ctx, VOLCANO_SMOKE_SIZE_UNITS, VOLCANO_SMOKE_LOOK),
   chimneySmoke: (items, ctx) => buildSmoke(items, ctx, CHIMNEY_SMOKE_SIZE_UNITS, CHIMNEY_SMOKE_LOOK),
   cook: still,
@@ -1199,7 +1215,8 @@ export interface PropsView {
 
 export function buildProps(props: readonly MapProp[], materialOf: PropContext['materialOf'], profile: QualityProfile): PropsView {
   const statics = new Parts();
-  const ctx: PropContext = { statics, materialOf, profile };
+  const sceneClock = { seconds: 0 };
+  const ctx: PropContext = { statics, materialOf, profile, sceneClock };
   const groups = Object.keys(PROP_BUILDERS).filter(isPropKind).map((kind) => buildKind(kind, props, ctx)).filter((group) => group !== null);
   const group = new THREE.Group();
   const geometry = statics.merge();
@@ -1213,6 +1230,7 @@ export function buildProps(props: readonly MapProp[], materialOf: PropContext['m
   return {
     group,
     update(dt, serverTick) {
+      sceneClock.seconds += dt;
       for (const g of groups) g.update(dt, serverTick);
     },
     setQuality(next) {

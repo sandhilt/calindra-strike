@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { DECK3 } from '../src/maps/shopping-levels.ts';
+import { isKitchenFloor } from '../src/maps/shopping-kitchens.ts';
 import { getMaps, isKitchenFloorSkin, STORE_BRANDS, type Box, type MapDef, type MapProp, MALL_JANITOR, STAFF_UNIFORMS, staffOutfit } from '../src/index.ts';
 
 type Staff = Extract<MapProp, { kind: 'staff' }>;
@@ -63,11 +64,14 @@ function closedIn(map: MapDef, p: Staff): boolean {
 /** How far a staff member's feet may sit from the solid floor players walk on (tuning value, units). */
 const FEET_TO_FLOOR_UNITS = 4;
 
-/** Top of the highest solid floor under (x, z) at or below height y: the level players stand on there. */
+/**
+ * Top of the highest solid floor under (x, z) at or below height y: the level players stand on there. A kitchen's tiled
+ * platform is not solid (players never enter a kitchen), but a cook stands on it, so it counts as a floor.
+ */
 function walkableFloor(map: MapDef, x: number, z: number, y: number): number {
   let top = -Infinity;
   for (const box of map.boxes) {
-    if (!box.solid || box.mat === 'clip') continue;
+    if (!(box.solid || isKitchenFloor(box)) || box.mat === 'clip') continue;
     if (x < box.min.x || x > box.max.x || z < box.min.z || z > box.max.z) continue;
     if (box.max.y <= y + FEET_TO_FLOOR_UNITS && box.max.y > top) top = box.max.y;
   }

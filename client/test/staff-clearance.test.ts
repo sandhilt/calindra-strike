@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { type Box, getMaps, type MapProp, staffOutfit } from '@calindra-strike/shared';
 import { Parts } from '../src/game/render/prop-parts.ts';
 import { addMannequinBody, addMannequinHand, addMannequinSleeve, armMatrix } from '../src/game/render/prop-models.ts';
-import { ARM_REST, type ArmPose, STAFF_CYCLE_SECONDS, staffArmPose } from '../src/game/render/prop-motion.ts';
+import { ARM_REST, type ArmPose, fryHandSeed, STAFF_CYCLE_SECONDS, staffArmPose } from '../src/game/render/prop-motion.ts';
 
 /*
  * Every staff arm, in every pose of its work cycle, against every drawn box and every other figure, on every map.
@@ -26,6 +26,23 @@ const SAMPLES = 48;
 const COUNTER_MIN_WIDTH_UNITS = 60;
 const COUNTER_TOP_MIN_UNITS = 38;
 const COUNTER_TOP_MAX_UNITS = 60;
+/**
+ * A fry cook's hand holds its basket's grip, and the grip is over its own vat: the vat's grate bars and the rim lie under the
+ * hand, so they are not kept clear. The vat's own box is still no entry (first test). Half sizes of a vat's footprint, and the
+ * height of the grate above the vat top (units).
+ */
+const VAT_HALF_X_UNITS = 14;
+const VAT_HALF_Z_UNITS = 18;
+const GRATE_TOP_ABOVE_VAT_UNITS = 6;
+
+/** A grate or rim box sitting over a fryer's vat that a fry cook's hand holds the basket over. */
+function isHeldFryerPart(box: Box, p: Staff, fryers: readonly Extract<MapProp, { kind: 'fryer' }>[]): boolean {
+  if (p.role !== 'fryCook') return false;
+  return fryers.some((f) => box.min.x > f.x - VAT_HALF_X_UNITS && box.max.x < f.x + VAT_HALF_X_UNITS
+    && box.min.z > f.z - VAT_HALF_Z_UNITS && box.max.z < f.z + VAT_HALF_Z_UNITS
+    && box.max.y <= f.y + GRATE_TOP_ABOVE_VAT_UNITS);
+}
+
 /** Boxes farther than this from a figure are too far for any of its parts to reach (units). */
 const NEAR_UNITS = 100;
 
@@ -116,14 +133,20 @@ function touchPoint(part: Float32Array, box: Bounds, grow: number): number | nul
   return deepest;
 }
 
-/** Every pose a figure goes through: its rest pose, then one work cycle of its role, for both arms. */
-function poses(role: Staff['role']): { side: 1 | -1; pose: ArmPose; label: string }[] {
+/**
+ * Every pose a figure goes through: its rest pose, then one work cycle of its role, for each arm that works. A fry cook's
+ * resting hand is only the rest pose; its working hands follow their basket's cycle with their own seed.
+ */
+function poses(p: Staff): { side: 1 | -1; pose: ArmPose; label: string }[] {
   const out: { side: 1 | -1; pose: ArmPose; label: string }[] = [];
   for (const side of [1, -1] as const) {
     out.push({ side, pose: { ...ARM_REST }, label: 'rest' });
+    const working = p.role !== 'fryCook' || (p.fryHands?.includes(side > 0 ? 'right' : 'left') ?? false);
+    if (!working) continue;
+    const seed = p.role === 'fryCook' ? fryHandSeed(side) : 0;
     for (let i = 0; i < SAMPLES; i++) {
-      const seconds = (i / SAMPLES) * STAFF_CYCLE_SECONDS[role];
-      out.push({ side, pose: { ...staffArmPose({ pitch: 0, roll: 0 }, role, side, seconds, 0) }, label: `${seconds.toFixed(2)}s` });
+      const seconds = (i / SAMPLES) * STAFF_CYCLE_SECONDS[p.role];
+      out.push({ side, pose: { ...staffArmPose({ pitch: 0, roll: 0 }, p.role, side, seconds, seed) }, label: `${seconds.toFixed(2)}s` });
     }
   }
   return out;
@@ -179,7 +202,7 @@ for (const map of maps) {
     const contacts: Contact[] = [];
     for (const p of figures) {
       const obstacles = nearBoxes(drawn, p);
-      for (const { side, pose, label } of poses(p.role)) {
+      for (const { side, pose, label } of poses(p)) {
         const parts = armParts(p, side, pose);
         for (const [part, name] of [[parts.sleeve, 'sleeve'], [parts.forearm, 'forearm']] as const) {
           for (const box of obstacles) {
@@ -197,9 +220,9 @@ for (const map of maps) {
     for (const p of figures) {
       const near = nearBoxes(drawn, p);
       const counters = near.filter((box) => isCounter(box, p));
-      const obstacles = near.filter((box) => !isCounterPiece(box, p, counters));
+      const obstacles = near.filter((box) => !isCounterPiece(box, p, counters) && !isHeldFryerPart(box, p, map.props.filter((q): q is Extract<MapProp, { kind: 'fryer' }> => q.kind === 'fryer')));
       const others = figures.filter((o) => o !== p);
-      for (const { side, pose, label } of poses(p.role)) {
+      for (const { side, pose, label } of poses(p)) {
         const parts = armParts(p, side, pose);
         for (const [part, name] of [[parts.sleeve, 'sleeve'], [parts.forearm, 'forearm']] as const) {
           for (const box of obstacles) {

@@ -4,6 +4,7 @@ import type { Lift } from '../lift.ts';
 import type { SupplyPoint } from '../supply.ts';
 import type { Vec3 } from '../math.ts';
 import type { BrandMat, FoodBrand, StoreScreenBrand } from './brands.ts';
+import type { FryHand } from './fry-cook.ts';
 import type { StaffRole, StaffUniform } from './staff.ts';
 import type { StationId } from './stations.ts';
 import type { WeatherPoolId } from '../weather.ts';
@@ -106,7 +107,7 @@ export type MapProp =
   | { kind: 'toyTrain'; x: number; y: number; z: number; yaw: number; halfX: number; halfZ: number }
   | { kind: 'mannequin'; x: number; y: number; z: number; yaw: number; outfit: Outfit; scale?: number /* child figures; 1 when omitted */ }
   /** A store employee behind a till or inside a kitchen: a mannequin in a uniform. Scenery only, never a player, bot or target. */
-  | { kind: 'staff'; x: number; y: number; z: number; yaw: number; role: StaffRole; uniform: StaffUniform }
+  | { kind: 'staff'; x: number; y: number; z: number; yaw: number; role: StaffRole; uniform: StaffUniform; /** A fry cook's hands that work a basket; the other hand rests. */ fryHands?: readonly FryHand[] }
   | { kind: 'clothesRack'; x: number; y: number; z: number; yaw: number; length: number; palette: readonly number[] }
   /** A moving staircase over the foot-to-top `stairs` boxes: foot centre (at height `y`) and the unit direction that goes uphill. */
   | { kind: 'escalator'; travel: EscalatorTravel; y: number; x: number; z: number; dirX: number; dirZ: number; width: number; length: number; height: number }
@@ -123,8 +124,8 @@ export type MapProp =
    */
   | { kind: 'flame'; x: number; y: number; z: number; size: number; burner?: true; under?: number }
   | { kind: 'steam'; x: number; y: number; z: number }
-  /** A deep fryer's vat whose top stands at (x, y, z): the oil lies one unit above it and its basket drops onto the grate over it. Look only; the vat itself is a Box. */
-  | { kind: 'fryer'; x: number; y: number; z: number }
+  /** A deep fryer's vat whose top stands at (x, y, z), its handle turned by `yaw` (0: the handle reaches +z). The oil lies one unit above the vat and its basket rests on the grate over it, lifted and lowered by the fry cook's `hand` when one works it. Look only; the vat itself is a Box. */
+  | { kind: 'fryer'; x: number; y: number; z: number; yaw: number; hand?: FryHand }
   /** Ash and smoke rising from a volcano crater centred on (x, y, z), `radius` wide at the vent. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */
   | { kind: 'volcanoSmoke'; x: number; y: number; z: number; radius: number }
   /** Soot rising from a chimney or smokestack whose mouth is centred on (x, y, z), `radius` wide: the same puffs as a crater, smaller, lower and lighter. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */

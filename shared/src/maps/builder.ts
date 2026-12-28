@@ -163,6 +163,7 @@ export class MapBuilder {
       case 'toyTrain':
       case 'mannequin':
       case 'staff':
+      case 'fryer':
       case 'clothesRack':
       case 'vent':
       case 'lift':
@@ -176,7 +177,6 @@ export class MapBuilder {
         return { ...p, x, z, yaw: p.yaw - turn };
       case 'flame':
       case 'steam':
-      case 'fryer':
       case 'volcanoSmoke':
       case 'chimneySmoke':
       case 'cook':

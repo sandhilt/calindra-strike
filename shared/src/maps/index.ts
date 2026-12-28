@@ -11,6 +11,7 @@ export { coplanarOverlaps, type CoplanarOverlap } from './coplanar.ts';
 export * from './brands.ts';
 export * from './stations.ts';
 export * from './staff.ts';
+export * from './fry-cook.ts';
 export { MapBuilder } from './builder.ts';
 export * from './water.ts';
 export * from './lava.ts';

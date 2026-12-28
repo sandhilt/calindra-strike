@@ -264,15 +264,41 @@ export function fryerBasketPose(out: FryerBasketPose, seconds: number, seed: num
 }
 
 /**
- * How far the fries have browned, from 0 raw to 1 dark, over one cycle: raw as the basket goes in, golden in the oil, dark
- * as it comes out, and back to raw while it rests raised, so the cycle loops with no jump.
+ * The fries leave the basket in this many seconds once it is raised, and a raw portion grows into it in this many seconds
+ * before it drops again, so nothing un-cooks on screen (tuning values, seconds).
+ */
+export const FRYER_FRIES_SHRINK_SECONDS = 0.4;
+export const FRYER_FRIES_GROW_SECONDS = 0.4;
+/** Seconds into a cycle when the cooked portion starts to leave, and when the raw one starts to arrive. */
+const FRYER_FRIES_TIP_AT = FRYER_RISE_END * FRYER_CYCLE_SECONDS;
+const FRYER_FRIES_GROW_AT = FRYER_CYCLE_SECONDS - FRYER_FRIES_GROW_SECONDS;
+
+function friesSeconds(seconds: number, seed: number): number {
+  return lifeFraction(seconds, FRYER_CYCLE_SECONDS, seed) * FRYER_CYCLE_SECONDS;
+}
+
+/**
+ * How big the fries in the basket are, 0 to 1: a full portion while the basket dips, rests and rises, a shrink to nothing
+ * as it is tipped out at the top, an empty basket, and a raw portion that grows in just before the basket drops.
+ */
+export function fryerFriesScale(seconds: number, seed: number): number {
+  const t = friesSeconds(seconds, seed);
+  if (t < FRYER_FRIES_TIP_AT) return 1;
+  if (t < FRYER_FRIES_TIP_AT + FRYER_FRIES_SHRINK_SECONDS) return 1 - smoothstep((t - FRYER_FRIES_TIP_AT) / FRYER_FRIES_SHRINK_SECONDS);
+  if (t < FRYER_FRIES_GROW_AT) return 0;
+  return smoothstep((t - FRYER_FRIES_GROW_AT) / FRYER_FRIES_GROW_SECONDS);
+}
+
+/**
+ * How far the fries have browned, from 0 raw to 1 dark: raw as they go in, golden in the oil, dark as they come out and stay
+ * dark until they are tipped out. The raw portion is only in the basket once it has grown in, so a portion's browning never falls.
  */
 export function fryerFriesBrowning(seconds: number, seed: number): number {
   const p = lifeFraction(seconds, FRYER_CYCLE_SECONDS, seed);
   if (p < FRYER_DIP_END) return 0;
   if (p < FRYER_DWELL_END) return 0.5 * smoothstep((p - FRYER_DIP_END) / (FRYER_DWELL_END - FRYER_DIP_END));
   if (p < FRYER_RISE_END) return 0.5 + 0.5 * smoothstep((p - FRYER_DWELL_END) / (FRYER_RISE_END - FRYER_DWELL_END));
-  return 1 - smoothstep((p - FRYER_RISE_END) / (1 - FRYER_RISE_END));
+  return friesSeconds(seconds, seed) < FRYER_FRIES_GROW_AT ? 1 : 0;
 }
 
 /** Bubbles per fryer, and how far from the basket's centre they may form: inside the rim with room for a bubble (units, tuning values). */

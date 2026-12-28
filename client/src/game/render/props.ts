@@ -50,6 +50,7 @@ import { buildSecurityCameras, type SightLine, type Watched } from './security-c
 import { washMesh } from './neon-wash.ts';
 import { buildToyTrains } from './toy-train.ts';
 import { buildFryers } from './fryer.ts';
+import { flameSites } from './kitchen-flame.ts';
 import { canvasTexture } from './textures.ts';
 
 type PropOf<K extends PropKind> = Extract<MapProp, { kind: K }>;
@@ -696,12 +697,14 @@ function flameLayer(geometry: THREE.BufferGeometry, count: number, opacity: numb
 }
 
 function createFlames(items: readonly PropOf<'flame'>[]) {
+  // A ring flame is several tongues, so the instances are the flames' sites, not the props.
+  const sites = items.flatMap(flameSites);
   const geometry = new THREE.ConeGeometry(FLAME_RADIUS_RATIO, 1, FLAME_RADIAL_SEGMENTS, 1, true);
   geometry.translate(0, 0.5, 0);
-  const outer = flameLayer(geometry, items.length, 0.72);
-  const core = flameLayer(geometry, items.length, 0.9);
+  const outer = flameLayer(geometry, sites.length, 0.72);
+  const core = flameLayer(geometry, sites.length, 0.9);
   const color = new THREE.Color();
-  items.forEach(({ burner }, i) => {
+  sites.forEach(({ burner }, i) => {
     outer.setColorAt(i, color.setHex(burner ? 0x326aff : 0xff640e));
     core.setColorAt(i, color.setHex(burner ? 0xff9a3a : 0xffdc46));
   });
@@ -712,8 +715,8 @@ function createFlames(items: readonly PropOf<'flame'>[]) {
 
   function update(dt: number): void {
     seconds += dt;
-    for (let i = 0; i < items.length; i++) {
-      const flame = items[i];
+    for (let i = 0; i < sites.length; i++) {
+      const flame = sites[i];
       flamePose(pose, seconds, i);
       const width = flame.size * pose.width;
       const height = flame.size * pose.height;

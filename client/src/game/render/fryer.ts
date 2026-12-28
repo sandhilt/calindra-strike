@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import type { MapProp } from '@calindra-strike/shared';
 import {
+  FRYER_BASKET_LOWERED_UNITS,
   FRYER_BUBBLES,
   WISPS_PER_VENT,
   fryerBasketPose,
   fryerBubblePose,
   fryerFriesBrowning,
+  fryerFriesScale,
   wispPose,
   type FryerBasketPose,
   type FryerBubblePose,
@@ -67,6 +69,42 @@ function basketGeometry(): THREE.BufferGeometry {
     });
   }
   parts.box(BASKET_SIDE_UNITS * 0.95, WIRE_UNITS, WIRE_UNITS, BASKET_COLOR, { x: 0, y: BASKET_HANDLE_TOP_UNITS - WIRE_UNITS / 2, z: 0 });
+  handleParts(parts);
+  return parts.merge() ?? new THREE.BufferGeometry();
+}
+
+/**
+ * The handle: a bar from the basket's wall out to a black grip over the vat rim. It belongs to the basket, so on the high tier
+ * it is part of the moving geometry; on the other tiers one static copy stands where the lowered basket would hold it.
+ */
+const HANDLE_ARM_COLOR = 0xaab1ba;
+const HANDLE_GRIP_COLOR = 0x2b2b2b;
+const HANDLE_ARM_WIDTH_UNITS = 2;
+const HANDLE_ARM_HEIGHT_UNITS = 2;
+const HANDLE_ARM_FROM_Z_UNITS = 3.5;
+const HANDLE_ARM_TO_Z_UNITS = 18.5;
+const HANDLE_GRIP_WIDTH_UNITS = 4;
+const HANDLE_GRIP_HEIGHT_UNITS = 3;
+const HANDLE_GRIP_FROM_Z_UNITS = 17.5;
+const HANDLE_GRIP_TO_Z_UNITS = 24.5;
+/** Height of the handle's middle above the basket bottom (units): the arm and grip overlap there. */
+const HANDLE_MIDDLE_UNITS = 3;
+
+/** The handle in basket-local units, its bottom at y 0 and its centre on the basket's centre. */
+function handleParts(parts: Parts): void {
+  const armLength = HANDLE_ARM_TO_Z_UNITS - HANDLE_ARM_FROM_Z_UNITS;
+  parts.box(HANDLE_ARM_WIDTH_UNITS, HANDLE_ARM_HEIGHT_UNITS, armLength, HANDLE_ARM_COLOR, {
+    x: 0, y: HANDLE_MIDDLE_UNITS, z: (HANDLE_ARM_FROM_Z_UNITS + HANDLE_ARM_TO_Z_UNITS) / 2,
+  });
+  parts.box(HANDLE_GRIP_WIDTH_UNITS, HANDLE_GRIP_HEIGHT_UNITS, HANDLE_GRIP_TO_Z_UNITS - HANDLE_GRIP_FROM_Z_UNITS, HANDLE_GRIP_COLOR, {
+    x: 0, y: HANDLE_MIDDLE_UNITS, z: (HANDLE_GRIP_FROM_Z_UNITS + HANDLE_GRIP_TO_Z_UNITS) / 2,
+  });
+}
+
+/** The static handle of the other tiers: the lowered basket's handle, at the vat, never moving. */
+function staticHandleGeometry(): THREE.BufferGeometry {
+  const parts = new Parts();
+  handleParts(parts);
   return parts.merge() ?? new THREE.BufferGeometry();
 }
 
@@ -167,7 +205,10 @@ function createFryerMotion(items: readonly Fryer[], softBlob: () => THREE.Textur
       transform.position.set(fryer.x + basketPose.shakeX, fryer.y + basketPose.lift, fryer.z + basketPose.shakeZ);
       transform.updateMatrix();
       basket.setMatrixAt(i, transform.matrix);
+      transform.scale.setScalar(fryerFriesScale(seconds, seed));
+      transform.updateMatrix();
       fries.setMatrixAt(i, transform.matrix);
+      transform.scale.setScalar(1);
       fries.setColorAt(i, friesColor(friesTint, fryerFriesBrowning(seconds, seed)));
 
       const oilY = fryer.y + OIL_ABOVE_VAT_UNITS;
@@ -214,23 +255,48 @@ function createFryerMotion(items: readonly Fryer[], softBlob: () => THREE.Textur
   };
 }
 
+/** One static handle per fryer, at the lowered basket's place over the vat. Only the tiers without the basket's motion draw it. */
+function createStaticHandles(items: readonly Fryer[]): THREE.InstancedMesh {
+  const geometry = staticHandleGeometry();
+  const handles = new THREE.InstancedMesh(geometry, newPropMaterial(), items.length);
+  const transform = new THREE.Object3D();
+  items.forEach((fryer, i) => {
+    transform.position.set(fryer.x, fryer.y + FRYER_BASKET_LOWERED_UNITS, fryer.z);
+    transform.updateMatrix();
+    handles.setMatrixAt(i, transform.matrix);
+  });
+  handles.frustumCulled = false;
+  return handles;
+}
+
 export interface FryerGroup {
   readonly object: THREE.Group;
   update(dt: number): void;
   setQuality(profile: QualityProfile): void;
 }
 
-/** The fryers' motion, built only where `QualityProfile.fryerMotion` is on and dropped when the tier turns it off mid match. */
+/**
+ * The fryers' motion, built only where `QualityProfile.fryerMotion` is on and dropped when the tier turns it off mid match.
+ * Off, the fryers keep one static handle each, so every tier shows the handle.
+ */
 export function buildFryers(items: readonly Fryer[], profile: QualityProfile, softBlob: () => THREE.Texture): FryerGroup {
   const object = new THREE.Group();
   let motion: FryerMotion | null = null;
+  let handles: THREE.InstancedMesh | null = null;
   function setQuality(next: QualityProfile): void {
     if (next.fryerMotion && !motion && items.length > 0) {
+      handles?.removeFromParent();
+      handles?.dispose();
+      handles = null;
       motion = createFryerMotion(items, softBlob);
       object.add(motion.object);
     } else if (!next.fryerMotion && motion) {
       motion.dispose();
       motion = null;
+    }
+    if (!motion && !handles && items.length > 0) {
+      handles = createStaticHandles(items);
+      object.add(handles);
     }
   }
   setQuality(profile);

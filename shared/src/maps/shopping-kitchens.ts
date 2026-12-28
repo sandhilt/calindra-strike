@@ -70,8 +70,6 @@ function fryer(r: Room, x: number): void {
     r.box(x, 17 + side * 8.5, 14.6, 1.4, 4, 35.2, 'white', STEEL);
   }
   for (const dx of [-5, 0, 5]) r.box(x + dx, 17, 1, 14, 1, 35, 'white', STEEL);
-  r.box(x, 30, 2, 11, 2, 38, 'white', STEEL);
-  r.box(x, 38, 4, 7, 3, 37.5, 'charcoal');
 }
 
 
@@ -104,7 +102,7 @@ function burnerPot(r: Room, x: number, z: number, y: number, style: Pot): void {
   const lid = base + height;
   r.box(x, z, 22, 22, 2, y, 'charcoal', IRON);
   for (const side of [-1, 1]) r.box(x + side * 8, z, 2, 15, 4, y + 2, 'charcoal');
-  r.flame(x, z, y + 2, 6, 'burner');
+  r.flame(x, z, y + 2, COOKWARE_FLAME_UNITS, GAS_RING);
   potLayer(r, x, z, base, 16, height, STEEL);
   potLayer(r, x, z, lid, 17, 2, STEEL_DARK);
   for (const side of [-1, 1]) r.box(x + side * 10, z, 5, 4, 2, lid - 3, 'charcoal');
@@ -173,7 +171,7 @@ function griddle(r: Room, x: number, width: number): void {
   r.box(x, 33.5, width, 3, 4, 34, 'white', STEEL_DARK);
   r.box(x - width / 4, 13, 8, 5, 4, 36, 'wood', 0x5a2a1a);
   const panX = x + width / 5;
-  r.flame(panX, 22, 35.6, 6, 'burner');
+  r.flame(panX, 22, 35.6, COOKWARE_FLAME_UNITS, GAS_RING);
   for (const side of [-1, 1]) r.box(panX + side * 6, 22, 2, 12, 3.9, 35.6, 'charcoal', IRON);
   pan(r, panX, 22, 39.5);
 }
@@ -254,7 +252,8 @@ const FRYER_PITCH = 28;
 
 /** Low flames licking up under the patties of a flame grilled griddle. */
 function flameGrill(r: Room, x: number): void {
-  for (const dx of [-14, 14]) r.flame(x + dx, 17, 35, 13);
+  r.flame(x - 14, 24, 35, 13);
+  r.flame(x + 14, 6, 35, 9);
 }
 
 /**
@@ -404,12 +403,24 @@ const FAST_SPECS = {
 
 /** Flames along the coal bed of a brick grill, under the skewers. */
 const GRILL_FLAMES = 6;
+/** Clearance a coal flame keeps from the grill pan's centre, past its rim (units, tuning value). */
+const PAN_CLEAR_UNITS = 16;
+/** Height of a flame on the coal bed (units): short enough to clear the steak skewers' rods and meat, which stand 1 and 11 units over it. */
+const GRILL_FLAME_UNITS = 11;
+/** Height of a tongue of a ring flame under a pan or pot (units): the ring licks out round the cookware (kitchen-flame.ts). */
+const COOKWARE_FLAME_UNITS = 4;
+/** A ring of gas-blue tongues round a burner's pan or pot, and a ring of coal-orange ones round a grill pan. */
+const GAS_RING = { burner: true, ring: 'all' } as const;
+const COAL_RING = { ring: 'sides' } as const;
 
 function brickGrill(r: Room, x: number, width: number): void {
   r.cook(x, 18, 40, 'charcoal');
   const panX = x - width / 2 + 14;
-  for (let i = 1; i < GRILL_FLAMES; i++) r.flame(panX + (i * (width - 28)) / (GRILL_FLAMES - 1), 18, 33, 17 + (i % 2) * 5);
-  r.flame(panX, 19, 33, 6);
+  // The flames start beyond the pan's rim and run to the far end of the bed, so none stands under the pan.
+  const first = panX + PAN_CLEAR_UNITS;
+  const last = x + width / 2 - PAN_CLEAR_UNITS;
+  for (let i = 0; i < GRILL_FLAMES - 1; i++) r.flame(first + (i * (last - first)) / (GRILL_FLAMES - 2), 18, 33, GRILL_FLAME_UNITS);
+  r.flame(panX, 19, 33, COOKWARE_FLAME_UNITS, COAL_RING);
   r.box(x, 18, width, 34, 30, 0, 'brick', 0x7a3f2e);
   r.box(x, 18, width - 6, 26, 3, 30, 'brick', 0xff6a2a);
   pan(r, panX, 19, 34.4);

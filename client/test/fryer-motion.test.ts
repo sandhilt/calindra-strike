@@ -17,6 +17,9 @@ import {
   fryerBasketPose,
   fryerBubblePose,
   fryerFriesBrowning,
+  fryerFriesScale,
+  FRYER_FRIES_GROW_SECONDS,
+  FRYER_FRIES_SHRINK_SECONDS,
   type FryerBasketPose,
   type FryerBubblePose,
 } from '../src/game/render/prop-motion.ts';
@@ -129,15 +132,44 @@ test('the fries go in raw, brown in the oil, darken as they come out, and loop w
   assert.equal(browning(0), 0, 'raw as the basket goes in');
   assert.ok(Math.abs(browning(at(0.5)) - 0.5) < 1e-9, 'golden when the dwell ends');
   assert.ok(browning(at(0.7)) > 0.5 && browning(at(0.7)) < 1, 'darkening as it comes out');
-  assert.ok(browning(at(0.95)) < browning(at(0.8)), 'back to raw while it rests raised');
   let previous = browning(0);
   for (let i = 1; i <= 6000; i++) {
     const value = browning((i / 6000) * FRYER_CYCLE_SECONDS);
     assert.ok(value >= 0 && value <= 1, `sample ${i} stays in range`);
-    assert.ok(Math.abs(value - previous) < 0.01, `sample ${i} does not jump`);
+    assert.ok(Math.abs(value - previous) < 0.01 || value === 0 || previous === 0, `sample ${i} does not jump`);
     previous = value;
   }
   for (const seed of [0, 0.37]) assert.ok(Math.abs(browning(1.3, seed) - browning(1.3 + FRYER_CYCLE_SECONDS * 2, seed)) < 1e-9, 'loops');
+});
+
+test('the cooked fries leave the basket at the top, the basket stays empty, and a raw portion grows in before it drops', () => {
+  const scale = (seconds: number, seed = 0) => fryerFriesScale(seconds, seed);
+  const tip = at(0.8);
+  const grow = FRYER_CYCLE_SECONDS - FRYER_FRIES_GROW_SECONDS;
+  assert.equal(scale(at(0.5)), 1, 'a full portion while it dwells in the oil');
+  assert.ok(Math.abs(scale(tip + FRYER_FRIES_SHRINK_SECONDS)) < 1e-9, 'gone once the shrink ends');
+  assert.ok(scale(tip + FRYER_FRIES_SHRINK_SECONDS / 2) > 0 && scale(tip + FRYER_FRIES_SHRINK_SECONDS / 2) < 1, 'shrinking in between');
+  assert.equal(scale(at(0.9)), 0, 'the basket is empty before the raw portion arrives');
+  assert.ok(Math.abs(scale(grow)) < 1e-9, 'the raw portion starts to grow in');
+  assert.ok(Math.abs(scale(FRYER_CYCLE_SECONDS) - 1) < 1e-9, 'and is whole when the basket drops');
+  assert.ok(FRYER_FRIES_SHRINK_SECONDS <= 0.4 + 1e-9 && FRYER_FRIES_GROW_SECONDS <= 0.4 + 1e-9, 'both take 0.4 seconds at most');
+
+  // One portion's life, from the moment it grows in to the end of its shrink in the next cycle, never un-cooks and never jumps.
+  const gone = FRYER_CYCLE_SECONDS + tip + FRYER_FRIES_SHRINK_SECONDS;
+  const steps = 6000;
+  let previousBrowning = 0;
+  let previousScale = 0;
+  for (let i = 0; i <= steps; i++) {
+    const t = grow + ((gone - grow) * i) / steps;
+    const s = scale(t);
+    const b = fryerFriesBrowning(t, 0);
+    if (s > 0) {
+      assert.ok(b >= previousBrowning - 1e-9, `sample ${i} does not un-cook`);
+      previousBrowning = b;
+    }
+    assert.ok(Math.abs(s - previousScale) < 0.02, `sample ${i} does not jump in size`);
+    previousScale = s;
+  }
 });
 
 test('the basket motion loops exactly, and neighbouring fryers do not dip in step', () => {
@@ -188,10 +220,11 @@ test('buildProps builds the basket and the bubbles only on high, and disposes th
   const points = (root: THREE.Object3D) => root.getObjectsByProperty('isPoints', true) as THREE.Points[];
 
   const view = buildProps(fryers, () => undefined, QUALITY.performance);
-  assert.equal(instanced(view.group).length, 0);
+  assert.equal(instanced(view.group).length, 1, 'performance keeps one static handle per fryer');
+  assert.equal(instanced(view.group)[0].count, fryers.length);
   assert.equal(points(view.group).length, 0);
   view.update(0.5, 0);
-  assert.equal(instanced(view.group).length, 0, 'performance builds no motion');
+  assert.equal(instanced(view.group).length, 1, 'performance builds no motion');
 
   view.setQuality(QUALITY.high);
   const [basket] = instanced(view.group);
@@ -201,6 +234,8 @@ test('buildProps builds the basket and the bubbles only on high, and disposes th
   const bubbles = points(view.group).find((p) => p.geometry.getAttribute('position').count === fryers.length * FRYER_BUBBLES);
   assert.ok(bubbles, 'one bubble per slot of each fryer');
 
+  basket.geometry.computeBoundingBox();
+  assert.ok((basket.geometry.boundingBox?.max.z ?? 0) > 10, 'the handle is part of the basket geometry on high');
   const before = Array.from(basket.instanceMatrix.array);
   view.update(1.5, 0);
   assert.notDeepEqual(Array.from(basket.instanceMatrix.array), before, 'the basket moves on high');
@@ -208,7 +243,7 @@ test('buildProps builds the basket and the bubbles only on high, and disposes th
   let disposedBasket = 0;
   basket.geometry.addEventListener('dispose', () => { disposedBasket++; });
   view.setQuality(QUALITY.low);
-  assert.equal(instanced(view.group).length, 0, 'low drops the basket');
+  assert.equal(instanced(view.group).length, 1, 'low drops the basket and keeps the static handle');
   assert.equal(points(view.group).length, 0);
   assert.equal(disposedBasket, 1);
 

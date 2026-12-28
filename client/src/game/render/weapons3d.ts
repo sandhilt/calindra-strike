@@ -348,6 +348,9 @@ export interface ReloadRig {
   /** The reflex sight to build on the gun, from its render spec. */
   dot: ReflexMount | null;
   magazine: THREE.Object3D | null;
+  /** A stripper clip the supporting hand carries and presses in, hidden until shown; `clipRest` is its seat. Null without one. */
+  clip: THREE.Object3D | null;
+  clipRest: THREE.Vector3 | null;
   /** Unit vector along which the magazine leaves the gun. */
   magDown: THREE.Vector3;
   /** Slide, charging handle, bolt handle or pump: whatever is worked at the end of a reload. */
@@ -969,6 +972,7 @@ function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily[
   const [, , stockLength, stockY, stockZ] = geometry.stock.shape;
   if (geometry.stock.kind === 'fixed') bx(g, 3.1, 1.2, stockLength - 4, mats.lime, 0, stockY + 1, stockZ);
   bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 2, -0.3);
+  if (geometry.clip) buildClip(g, rig, geometry.clip);
   const boltHandle = part(g, 0, 0, 0);
   if (geometry.action === 'self-loading') {
     bx(boltHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
@@ -1100,6 +1104,16 @@ function flatTop(g: THREE.Group, geometry: GeometryByFamily['rifle'], { from, to
   for (const side of [-1, 1]) bx(g, 0.25, 1, 0.7, mats.gun2, side * 0.5, postBase + 0.5, sightZ);
 }
 
+/** A stripper clip: a steel strip with three cartridge tips standing up out of it. Hidden until the reload shows it. */
+function buildClip(g: THREE.Group, rig: ReloadRig, [x, y, z]: [number, number, number]): void {
+  const clip = part(g, x, y, z);
+  bx(clip, 1.5, 0.35, 3.4, mats.steel, 0, 0, 0);
+  for (const dz of [-1.1, 0, 1.1]) bx(clip, 0.7, 0.9, 0.7, mats.brass, 0, 0.6, dz);
+  clip.visible = false;
+  rig.clip = clip;
+  rig.clipRest = new THREE.Vector3(x, y, z);
+}
+
 function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['rifle']): void {
   modelBox(g, geometry.receiver, mats.gun);
   modelBox(g, geometry.handguard, mats[geometry.furniture]);
@@ -1122,6 +1136,7 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
     rig.magazine = boxMagazine(g, magazine.shape, 0, mats.gun2);
     rig.magDown = magDownFor(magazine.shape[5]);
   }
+  if (geometry.clip) buildClip(g, rig, geometry.clip);
   bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 0, -0.3);
   stock(g, geometry.stock);
   const [stockWidth, , stockLength, stockY, stockZ] = geometry.stock.shape;
@@ -1181,6 +1196,8 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
     sightTop: spec.sightTop,
     dot: spec.dot ?? null,
     magazine: null,
+    clip: null,
+    clipRest: null,
     magDown: new THREE.Vector3(0, -1, 0),
     bolt: null,
     boltPull: new THREE.Vector3(),

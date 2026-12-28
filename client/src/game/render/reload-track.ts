@@ -66,6 +66,10 @@ export interface MoveKey {
   readonly old?: PartMove;
   readonly support?: SupportMove;
   readonly bolt?: BoltMove;
+  /** A loose part held by the supporting hand, such as a stripper clip: its offset from its rest. */
+  readonly clip?: PartMove;
+  /** Whether the loose part is shown, 0 hidden .. 1 shown. */
+  readonly show?: number;
 }
 
 export interface MovesTrack {
@@ -95,6 +99,10 @@ export interface MoveOffsets {
   supportX: number;
   supportY: number;
   supportZ: number;
+  clipX: number;
+  clipY: number;
+  clipZ: number;
+  clipShow: number;
   boltPull: number;
   boltLift: number;
 }
@@ -104,6 +112,7 @@ export const NO_MOVES: Readonly<MoveOffsets> = {
   spareX: 0, spareY: 0, spareZ: 0, spareRx: 0, spareRy: 0, spareRz: 0,
   oldX: 0, oldY: 0, oldZ: 0, oldRx: 0, oldRy: 0, oldRz: 0,
   supportX: 0, supportY: 0, supportZ: 0,
+  clipX: 0, clipY: 0, clipZ: 0, clipShow: 0,
   boltPull: 0, boltLift: 0,
 };
 
@@ -142,6 +151,10 @@ export const CHANNELS: readonly Channel[] = [
   add('supportX', (k) => k.support?.x),
   add('supportY', (k) => k.support?.y),
   add('supportZ', (k) => k.support?.z),
+  add('clipX', (k) => k.clip?.x),
+  add('clipY', (k) => k.clip?.y),
+  add('clipZ', (k) => k.clip?.z),
+  { field: 'clipShow', read: (k) => k.show, mode: 'set' },
   { field: 'boltPull', read: (k) => k.bolt?.pull, mode: 'set' },
   { field: 'boltLift', read: (k) => k.bolt?.lift, mode: 'set' },
 ];

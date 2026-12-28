@@ -78,6 +78,8 @@ export interface GeometryByFamily {
     handguardTrim?: Box;
     /** A slotted flat-top rail along the receiver and handguard with a front sight post on the barrel (the M4's look). */
     flatTop?: FlatTop;
+    /** A stripper clip the supporting hand presses in from above: its seat on the receiver, in model units. */
+    clip?: [number, number, number];
   };
   shotgun: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; magazine: Box };
   sniper: {
@@ -85,6 +87,8 @@ export interface GeometryByFamily {
     /** How the scope's glass is drawn: `ScopeGlass`. */
     glass: ScopeGlass;
     action?: 'self-loading'; handguard?: Box; floorplate?: Box;
+    /** A stripper clip the supporting hand presses in from above: its seat on the receiver, in model units. */
+    clip?: [number, number, number];
   };
   lmg: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; magazine: Magazine };
 }
@@ -938,6 +942,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       stock: { kind: 'fixed', shape: [2.8, 3.6, 12.5, 0.25, 9.6], finish: 'wood', pitch: 0.08 },
       glass: 'green-ringed', optic: [1.2, 11, 5.7, -3.8],
       magazine: [2, 3.4, 3.5, -1.8, -5.75, 0],
+      clip: [0, 3.45, -6],
     },
     kick: jolt(1.15),
     supportGrip: [-0.45, -0.7, -14],

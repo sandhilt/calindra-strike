@@ -51,6 +51,18 @@ const ON_FEED = new THREE.Vector3();
 const ON_COVER = new THREE.Vector3();
 const FALLEN = new THREE.Vector3();
 const TRACK_HAND = new THREE.Vector3();
+const TO_CLIP = new THREE.Vector3();
+const TRACK_CLIP = new THREE.Vector3();
+
+/** How far above the clip the glove's knuckles sit while it presses the clip in (model units, a tuning value). */
+const CLIP_HAND_HOVER_UNITS = 1.2;
+
+/** Seats a stripper clip on its track offset, and shows it while the track says so. */
+export function poseClip(rig: ReloadRig, pose: ReloadPose): void {
+  if (!rig.clip || !rig.clipRest) return;
+  rig.clip.visible = pose.clipShow > 0.5;
+  rig.clip.position.copy(rig.clipRest).add(TRACK_CLIP.set(pose.clipX, pose.clipY, pose.clipZ));
+}
 
 /** The hold on a magazine standing where `at` puts it, in the gun's own frame. */
 function gripOn(grip: THREE.Vector3, at: MagazineAt, out: THREE.Vector3): THREE.Vector3 {
@@ -100,6 +112,9 @@ export function supportHandAt(
     }
   } else {
     out.copy(rig.handTarget);
+  }
+  if (rig.clip && rig.clipRest && pose.clipShow > 0) {
+    out.lerp(TO_CLIP.copy(rig.clipRest).add(TRACK_CLIP.set(pose.clipX, pose.clipY + CLIP_HAND_HOVER_UNITS, pose.clipZ)), pose.clipShow);
   }
   out.sub(rig.supportGrip).multiplyScalar(pose.hand);
   if (rig.shell && rig.bolt) {

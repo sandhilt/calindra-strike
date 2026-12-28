@@ -21,7 +21,7 @@ const SNOW_LINE_THIN = 0.8;
 const SNOW_LINE_FULL = 0.4;
 const SNOW_EDGE = 0.26;
 /** Soot is a dark grey dust on the scenery; it is one more share of this hook, not a second system. */
-const SOOT_COLOR = '0.1, 0.095, 0.09';
+const SOOT_COLOR = '0.045, 0.04, 0.038';
 
 const VERTEX_HEAD = /* glsl */ `
 varying vec3 vWetPosition;
@@ -97,8 +97,8 @@ export const FRAGMENT_COLOR = /* glsl */ `
     if (wetSoot > 0.0 && open > 0.0) {
       float sootPatch = wetNoise(vWetPosition.xz * 0.04) * 0.6 + wetNoise(vWetPosition.xz * 0.18) * 0.4;
       float sootStreak = wetNoise(vec2((vWetPosition.x + vWetPosition.z) * 0.35, vWetPosition.y * 0.03));
-      float sootCover = mix(smoothstep(0.3, 0.75, sootPatch) * 0.9, smoothstep(0.4, 0.8, sootStreak) * 0.7, 1.0 - flatness);
-      float far = mix(1.0, 0.45, smoothstep(300.0, 1400.0, distance(vWetPosition, wetVent)));
+      float sootCover = mix(smoothstep(0.25, 0.62, sootPatch), smoothstep(0.4, 0.8, sootStreak) * 0.7, 1.0 - flatness);
+      float far = mix(1.0, 0.6, smoothstep(300.0, 1400.0, distance(vWetPosition, wetVent)));
       sootAmount = wetSoot * open * far * sootCover * 0.85;
     }
     if (wetPuddles > 0.0 && wetShare > 0.0 && flatness > 0.0) {

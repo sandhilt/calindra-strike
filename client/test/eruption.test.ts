@@ -5,8 +5,9 @@ import { QUALITY } from '../src/game/render/quality.ts';
 import { gradeForEruption } from '../src/game/render/eruption-look.ts';
 import { createLook, type DayLook } from '../src/game/render/day-look.ts';
 import {
-  CALM_TITLE, FLOOD_TITLE, LAVA_BELOW_FLOOR_UNITS, LAVA_RISE_MS, SOOT_CLEAR_MS, WARNING_TITLE, eruptionBanner, eruptionBannerMs,
-  eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, floodShare, lavaLevelUnits, quakeOffset, type EruptionView,
+  CALM_TITLE, FLOOD_TITLE, LAVA_RISE_MS, floodSecondsOf, SOOT_CLEAR_MS, WARNING_TITLE, eruptionBanner, eruptionBannerMs,
+  eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, floodShare, quakeOffset, type EruptionView,
+  sootCover,
 } from '../src/game/eruption.ts';
 
 // The server's clock in ms: a flood that ends at FLOOD_END, its warning ended FLOOD_SECONDS before.
@@ -15,32 +16,24 @@ const FLOOD_START = FLOOD_END - ERUPTION_FLOOD_SECONDS * 1000;
 const WARNING_END = FLOOD_START;
 const flood: EruptionView = { phase: 'flood', untilMs: FLOOD_END };
 const warning: EruptionView = { phase: 'warning', untilMs: WARNING_END };
-const BELOW = -LAVA_BELOW_FLOOR_UNITS;
 
-describe('the snapshot field and the lava height', () => {
+describe('the snapshot field and the flood clock', () => {
   it('reads the flood flag and the until time of the `er` field, and nothing while quiet', () => {
     assert.deepEqual(eruptionViewOf([1, FLOOD_END]), flood);
     assert.deepEqual(eruptionViewOf([0, WARNING_END]), warning);
     assert.equal(eruptionViewOf(undefined), null);
   });
 
-  it('keeps the lava under the floor while it is quiet or warning', () => {
-    assert.equal(lavaLevelUnits(null, FLOOD_END), BELOW);
-    assert.equal(lavaLevelUnits(warning, WARNING_END - 1), BELOW);
-    assert.ok(BELOW < 0, 'a level under zero is hidden below the floor top');
+  it('has no flood seconds while it is quiet or warning', () => {
+    assert.equal(floodSecondsOf(null, FLOOD_END), null);
+    assert.equal(floodSecondsOf(warning, WARNING_END - 1), null);
   });
 
-  it('rises from under the floor to the flood height in LAVA_RISE_MS, then holds', () => {
-    assert.equal(floodShare(flood, FLOOD_START), 0);
-    assert.equal(lavaLevelUnits(flood, FLOOD_START), BELOW);
-    assert.equal(floodShare(flood, FLOOD_START + LAVA_RISE_MS / 2), 0.5);
-    assert.equal(lavaLevelUnits(flood, FLOOD_START + LAVA_RISE_MS), ERUPTION_FLOOD_HEIGHT_UNITS);
-    assert.equal(lavaLevelUnits(flood, FLOOD_START + 5000), ERUPTION_FLOOD_HEIGHT_UNITS);
-  });
-
-  it('sinks back under the floor over the last LAVA_RISE_MS of the flood', () => {
-    assert.equal(lavaLevelUnits(flood, FLOOD_END - LAVA_RISE_MS), ERUPTION_FLOOD_HEIGHT_UNITS);
-    assert.equal(lavaLevelUnits(flood, FLOOD_END), BELOW);
+  it('counts the flood in seconds from its start, clamped to its length', () => {
+    assert.equal(floodSecondsOf(flood, FLOOD_START), 0);
+    assert.equal(floodSecondsOf(flood, FLOOD_START + 2500), 2.5);
+    assert.equal(floodSecondsOf(flood, FLOOD_START - 9000), 0);
+    assert.equal(floodSecondsOf(flood, FLOOD_END + 9000), ERUPTION_FLOOD_SECONDS);
   });
 
   it('is clamped when a late joiner arrives before the rise or after the sink', () => {
@@ -196,4 +189,12 @@ describe('the shake', () => {
     assert.ok(Math.hypot(moving.x, moving.y, moving.z) > 0);
     assert.ok(Math.hypot(moving.x, moving.y, moving.z) <= 2 * 1.6);
   });
+});
+
+it('soot lies on the volcano all match, fills in the flood and never on another map', () => {
+  const base = sootCover(true, null);
+  assert.ok(base > 0 && base < 1);
+  assert.equal(sootCover(true, { soot: 0 }), base);
+  assert.equal(sootCover(true, { soot: 1 }), 1);
+  assert.equal(sootCover(false, { soot: 1 }), 0);
 });

@@ -99,6 +99,8 @@ export interface QualityProfile {
   lavaDetail: LavaDetail;
   /** Share of the eruption's extra particles (lava blocks thrown from the crater, the warning's embers, the falling ash): 1 on high, half on low, 0 on performance. */
   eruptionFx: number;
+  /** The living volcano: bubbles in the lava, the small eruptions, the fountain's blocks and the crater's embers. 1 on high, half on low, 0 on performance, where it is never built. */
+  volcanoLife: number;
   /** Rain wets the scenery it reaches: darker, shinier surfaces and puddles (high and low; performance keeps the plain shader). */
   wetGround: boolean;
   /** Standing water in the flat hollows of wet ground (high only: the noise costs a few texture reads a pixel). */
@@ -145,6 +147,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     lavaAnimated: true,
     lavaDetail: 2,
     eruptionFx: 1,
+    volcanoLife: 1,
     wetGround: true,
     wetPuddles: true,
     twinkleLights: true,
@@ -179,6 +182,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     lavaAnimated: true,
     lavaDetail: 1,
     eruptionFx: 0.5,
+    volcanoLife: 0.5,
     wetGround: true,
     wetPuddles: false,
     twinkleLights: false,
@@ -213,6 +217,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     lavaAnimated: false,
     lavaDetail: 0,
     eruptionFx: 0,
+    volcanoLife: 0,
     wetGround: false,
     wetPuddles: false,
     twinkleLights: false,

@@ -29,6 +29,7 @@ import {
   VOLCANO_PUFFS,
   VOLCANO_SMOKE_LOOK,
   CHIMNEY_SMOKE_LOOK,
+  plumeLitShare,
   volcanoPuffPose,
   wispPose,
   type DropPose,
@@ -576,8 +577,15 @@ function buildSteam(items: readonly PropOf<'steam'>[], ctx: PropContext): PropGr
   return { object: root.object, update: (dt) => steam?.update(dt), setQuality };
 }
 
-/** Point size of a volcano ash-and-smoke puff in world units: larger than vent vapour (tuning value). */
-const VOLCANO_SMOKE_SIZE_UNITS = 96;
+/** Point size of a volcano ash-and-smoke puff in world units: large enough that the puffs overlap into one plume (tuning value). */
+const VOLCANO_SMOKE_SIZE_UNITS = 128;
+/** Soot shades before the tint: brown-black, varied puff to puff so the column is not one flat tone (tuning values). */
+const SOOT_SHADE_MIN = 0.04;
+const SOOT_SHADE_SPAN = 0.05;
+/** The warm tint keeps the soot from reading blue-grey against the orange sky. */
+const SOOT_TINT = [1.35, 1, 0.8] as const;
+/** The crater's light on a plume's base, orange (the rgb of the lava's glow). */
+const CRATER_LIT = [1, 0.42, 0.1] as const;
 /** Point size of a chimney's soot puff: a column about as wide as a smokestack (tuning value). */
 const CHIMNEY_SMOKE_SIZE_UNITS = 56;
 const VOLCANO_SMOKE_TEX_PX = 32;
@@ -614,6 +622,7 @@ class VolcanoSmoke {
   private readonly material: THREE.PointsMaterial;
   private readonly positions: Float32Array;
   private readonly colors: Float32Array;
+  private readonly shades: Float32Array;
   private readonly posAttr: THREE.BufferAttribute;
   private readonly colAttr: THREE.BufferAttribute;
   private readonly puff: VolcanoPuffPose = { x: 0, y: 0, z: 0, alpha: 0 };
@@ -627,25 +636,21 @@ class VolcanoSmoke {
     const count = sources.length * VOLCANO_PUFFS;
     this.positions = new Float32Array(count * 3);
     this.colors = new Float32Array(count * 4);
-    for (let i = 0; i < count; i++) {
-      // Dark ash and soot shades, subtly warm so the column reads smoky over the glowing crater.
-      const shade = 0.14 + 0.12 * (((i * 7) % 10) / 9);
-      this.colors[i * 4] = shade + 0.03;
-      this.colors[i * 4 + 1] = shade + 0.01;
-      this.colors[i * 4 + 2] = shade;
-      this.colors[i * 4 + 3] = 0;
-    }
+    this.shades = new Float32Array(count);
+    for (let i = 0; i < count; i++) this.shades[i] = SOOT_SHADE_MIN + SOOT_SHADE_SPAN * (((i * 7) % 10) / 9);
     this.posAttr = new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage);
     this.colAttr = new THREE.BufferAttribute(this.colors, 4).setUsage(THREE.DynamicDrawUsage);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', this.posAttr);
     geometry.setAttribute('color', this.colAttr);
+    // Not fogged: the haze would lift the soot to the sky's grey, and it should stay brown-black at a distance.
     this.material = new THREE.PointsMaterial({
       size,
       map: volcanoSmokeTexture(),
       vertexColors: true,
       transparent: true,
       depthWrite: false,
+      fog: false,
     });
     this.points = new THREE.Points(geometry, this.material);
     this.points.frustumCulled = false;
@@ -668,6 +673,9 @@ class VolcanoSmoke {
         this.positions[k * 3 + 1] = v.y + this.puff.y;
         this.positions[k * 3 + 2] = v.z + this.puff.z;
         this.colors[k * 4 + 3] = this.puff.alpha;
+        const lit = plumeLitShare(this.puff.y / this.look.rise);
+        const shade = this.shades[k];
+        for (let c = 0; c < 3; c++) this.colors[k * 4 + c] = shade * SOOT_TINT[c] * (1 - lit) + CRATER_LIT[c] * lit;
       }
     }
     this.posAttr.needsUpdate = true;

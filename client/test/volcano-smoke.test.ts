@@ -13,7 +13,7 @@ import {
 } from '../src/game/render/prop-motion.ts';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
 
-import { CHIMNEY_SMOKE_LOOK } from '../src/game/render/prop-motion.ts';
+import { CHIMNEY_SMOKE_LOOK, PLUME_LIT_SHARE, plumeLitShare } from '../src/game/render/prop-motion.ts';
 
 const CRATER_RADIUS = 24;
 
@@ -158,4 +158,11 @@ test('forja-vulcao speakers merge into the static scenery mesh with the same cas
   assert.ok(speakers.length >= 2);
   const view = buildProps(speakers, () => undefined, QUALITY.performance);
   assert.equal(view.group.getObjectsByProperty('isMesh', true).length, 1);
+});
+
+test('a plume takes the crater\'s light at its base and goes dark up the column', () => {
+  assert.equal(plumeLitShare(0), PLUME_LIT_SHARE);
+  assert.equal(plumeLitShare(1), 0);
+  assert.ok(plumeLitShare(0.5) < plumeLitShare(0.2));
+  assert.equal(plumeLitShare(-1), PLUME_LIT_SHARE);
 });

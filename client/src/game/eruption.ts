@@ -1,4 +1,4 @@
-import { ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
+import { ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
 
 /** The banner moves up and shrinks once it has been up this long in its phase, so it stops covering the aim (ms, tuning value). */
 export const BANNER_COMPACT_AFTER_MS = 2000;
@@ -9,8 +9,6 @@ export const BANNER_COMPACT_AFTER_MS = 2000;
  * spectator see the same eruption as the players.
  */
 
-/** The lava sits this far under the floor while it is down, so it never meets the floor's top face (units). */
-export const LAVA_BELOW_FLOOR_UNITS = 3;
 /** How long the lava takes to rise to its height at the start of the flood, and to sink at its end (ms, tuning value). */
 export const LAVA_RISE_MS = 1500;
 /** How long the soot takes to clear off the scenery after the flood (ms, tuning value). */
@@ -46,10 +44,11 @@ export function floodShare(view: EruptionView | null, nowMs: number): number {
   return clamp01(Math.min(rise, sink));
 }
 
-/** Height of the lava surface over the floor, in units: below the floor while it is down, up to the flood height. */
-export function lavaLevelUnits(view: EruptionView | null, nowMs: number): number {
-  const bottom = -LAVA_BELOW_FLOOR_UNITS;
-  return bottom + (ERUPTION_FLOOD_HEIGHT_UNITS - bottom) * floodShare(view, nowMs);
+/** Seconds since the flood began, or null while no flood runs. The lava's front is a pure function of this (`floodFrontUnits`). */
+export function floodSecondsOf(view: EruptionView | null, nowMs: number): number | null {
+  if (view?.phase !== 'flood') return null;
+  const startMs = view.untilMs - ERUPTION_FLOOD_SECONDS * 1000;
+  return clamp01((nowMs - startMs) / (ERUPTION_FLOOD_SECONDS * 1000)) * ERUPTION_FLOOD_SECONDS;
 }
 
 /**
@@ -71,6 +70,14 @@ export function eruptionMood(view: EruptionView | null, nowMs: number, lastFlood
   if (view?.phase === 'flood') return { glow: 1, flood: floodShare(view, nowMs), soot: 1 };
   const sinceMs = nowMs - lastFloodEndMs;
   return { glow: 0, flood: 0, soot: lastFloodEndMs > 0 ? clamp01(1 - sinceMs / SOOT_CLEAR_MS) : 0 };
+}
+
+/** The soot that lies on the volcano's ground all match, 0..1 (tuning value). The flood takes it to full. */
+const VOLCANO_SOOT_BASE = 0.45;
+
+/** The soot on the scenery 0..1: never below the base on a map that erupts, none on any other. */
+export function sootCover(erupts: boolean, mood: Pick<EruptionMood, 'soot'> | null): number {
+  return erupts ? Math.max(VOLCANO_SOOT_BASE, mood?.soot ?? 0) : 0;
 }
 
 /** Whether the mood changes nothing on screen, so the day look can keep its cheap path. */

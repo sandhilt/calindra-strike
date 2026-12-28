@@ -39,7 +39,9 @@ varying vec3 vVolNormal;
 varying float vVolDist;
 `;
 
-const FRAGMENT_HEAD = `
+/** The lava helpers read `LAVA_DETAIL` in `#if`, so the rock defines it too: an undefined macro fails the whole program. */
+const fragmentHead = (detail: LavaDetail) => `
+#define LAVA_DETAIL ${detail}
 uniform float uPixelScale;
 uniform float uSeam;
 varying vec3 vVolWorld;
@@ -59,7 +61,7 @@ export function basaltMaterial(detail: LavaDetail): THREE.MeshStandardMaterial {
   vVolWorld = volWorld.xyz;
   vVolNormal = normalize(mat3(modelMatrix) * objectNormal);
   vVolDist = length(cameraPosition - volWorld.xyz);`);
-    shader.fragmentShader = FRAGMENT_HEAD + shader.fragmentShader
+    shader.fragmentShader = fragmentHead(detail) + shader.fragmentShader
       .replace('#include <color_fragment>', () => `diffuseColor.rgb = rockColour(vVolWorld, normalize(vVolNormal), vVolDist * uPixelScale);
 #include <color_fragment>`)
       // The bright parts of the rock are its seams: they glow more in the warning and the flood.

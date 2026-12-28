@@ -1,22 +1,26 @@
 import * as THREE from 'three';
-import type { MapDef } from '@calindra-strike/shared';
+import { floodFrontUnits, type MapDef } from '@calindra-strike/shared';
 import type { QualityProfile } from './quality.ts';
 import { softSpriteTexture } from './soft-sprite.ts';
-import { lavaMaterial } from './volcano-lava.ts';
+import { floodLavaMaterial } from './volcano-lava.ts';
 
 /**
- * The flood's lava: one plane over the map bounds, moved up and down by the level the server state gives. It draws the
- * volcano's own lava (`volcano-lava.ts`), one draw call on every tier.
+ * The flood's lava: one plane over the map bounds that lies on the floor from the flood's start. Its shader cuts it at the
+ * rule's front (`floodFrontUnits`), so the lava spreads outward from the volcano instead of rising everywhere at once.
  */
 export interface EruptionLava {
   readonly mesh: THREE.Mesh;
-  /** Height of the surface over the floor in units (see `lavaLevelUnits`). */
-  setLevel(units: number): void;
+  /** Shows the flood from its start: `seconds` since the flood began, or null while no flood runs (the plane is hidden). */
+  setFlood(seconds: number | null): void;
   dispose(): void;
 }
 
+/** The sheet's height over the floor in units, low enough to read as lying on the floor (tuning value). */
+const SHEET_UNITS = 0.6;
 /** The flood's lava is a little see-through, so a player standing in it still reads at range (tuning value, 0..1). */
 const FLOOD_LAVA_ALPHA = 0.9;
+/** Speed of the texture, outward from the volcano, in units a second (tuning value, inside the 1.6..2.4 range). */
+const FLOW_UNITS_PER_SECOND = 2;
 
 /** The crater's glow while the volcano builds and floods: one soft additive sprite over the vent. */
 export interface CraterGlow {
@@ -62,14 +66,19 @@ export function createEruptionLava(map: Pick<MapDef, 'bounds'>, quality: Pick<Qu
   const { minX, maxX, minZ, maxZ } = map.bounds;
   const geometry = new THREE.PlaneGeometry(maxX - minX, maxZ - minZ);
   geometry.rotateX(-Math.PI / 2);
-  const material = lavaMaterial(quality.lavaDetail, 0.5, FLOOD_LAVA_ALPHA);
+  const center = new THREE.Vector2((minX + maxX) / 2, (minZ + maxZ) / 2);
+  const { material, uniforms } = floodLavaMaterial(quality.lavaDetail, center, 0.5, FLOOD_LAVA_ALPHA);
   const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
+  mesh.position.set(center.x, SHEET_UNITS, center.y);
   mesh.frustumCulled = false;
+  mesh.visible = false;
   return {
     mesh,
-    setLevel(units) {
-      mesh.position.y = units;
+    setFlood(seconds) {
+      mesh.visible = seconds !== null;
+      if (seconds === null) return;
+      uniforms.uFront.value = floodFrontUnits(map.bounds, seconds);
+      uniforms.uFlowPhase.value = FLOW_UNITS_PER_SECOND * seconds;
     },
     dispose() {
       geometry.dispose();

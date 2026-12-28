@@ -102,3 +102,12 @@ teammates, falls back to the other team if needed, and lets you switch teams wit
 
 Whatever player a spectator follows, planting or defusing the bug shows a progress
 bar with who is doing it.
+
+## Outfit screen
+
+Shown after **jogar agora**, before the connection (`client/src/ui/outfit-screen.ts`).
+
+- **Arrow keys** move the selection between the cards (left and right by one, up and down by a row). The selected card is the one Enter confirms.
+- **Enter** saves the outfit and joins. **Escape** or **voltar** returns to the lobby without connecting.
+- **Mouse:** click a card to select it. Drag the figure to turn it; it also turns slowly on its own.
+- The cards are a radio group, so screen readers announce the selection.

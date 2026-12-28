@@ -84,3 +84,9 @@ Everything the game does, by area. For how to play see [controls.md](controls.md
 - **Netcode**: authoritative server at 60 Hz, client-side prediction with reconciliation, 100 ms entity interpolation, lag-compensated hitscan (rewind up to 250 ms), shared deterministic simulation and spread seeds.
 - **Beta**: the lobby shows a lime “BETA” ribbon on the top right corner of the join card.
 - **Calindra × Eitri** look: `#131312` charcoal, `#A5FA00` lime, Inter + Fragment Mono, glass tiles. All art, models and sounds are generated at runtime (no copyrighted assets).
+
+## Outfits
+
+Before a player joins from **jogar agora**, a screen titled *Escolha seu traje* shows six outfits: the plain soldier (*Sem traje*), *Ursinho do Mel*, *Sapo*, *Capivara*, *Pato de Debug* and *Viking*. The outfit only changes the look: hitboxes, speed, the team and the player colour stay the same, and every other player sees the chosen one. The table is `OUTFITS` in `shared/src/outfit.ts`; the index is what travels on the wire, so new outfits are appended. The choice is saved with the other settings. **só assistir** and a reconnect skip the screen.
+
+On the Christmas map (`Shopping Valhalla: Natal`) the kit is drawn from the name and cannot be changed for now, so the screen says the choice counts on the other maps.

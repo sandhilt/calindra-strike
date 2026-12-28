@@ -14,6 +14,7 @@ import { Connection } from './game/net.ts';
 import { type Settings, loadSettings } from './settings.ts';
 import { h } from './ui/dom.ts';
 import { renderLobby } from './ui/lobby.ts';
+import { renderOutfitScreen } from './ui/outfit-screen.ts';
 import { Overlays } from './ui/overlays.ts';
 import { unloadGuard } from './game/unload-guard.ts';
 
@@ -109,11 +110,17 @@ function lobbyMusic(): LobbyMusic {
 function lobby(error = '', benchmark = false): void {
   stopLobby?.();
   const music = benchmark ? NO_LOBBY_MUSIC : lobbyMusic();
-  const stopScreen = renderLobby(app, settings, error, (s, spectate) => void play(s, spectate), benchmark, () => music.follow());
+  const stopScreen = renderLobby(app, settings, error, (s, spectate) => void (spectate ? play(s, true) : chooseOutfit(s)), benchmark, () => music.follow());
   stopLobby = () => {
     stopScreen();
     music.stop();
   };
+}
+
+/** "jogar agora" shows the outfit screen first; the connection starts from its "entrar". Watching goes straight in. */
+function chooseOutfit(s: Settings): void {
+  stopLobby?.();
+  stopLobby = renderOutfitScreen(app, s, { onEnter: () => void play(s, false), onBack: () => lobby() });
 }
 
 /** The Konami code on the lobby opens the weapon viewer. */

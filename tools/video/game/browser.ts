@@ -1,6 +1,6 @@
 import type { Quality } from '../../../client/src/game/render/quality.ts'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { until, type Tab } from '../engine/cdp.ts'
 import type { Shot } from '../engine/film.ts'
 import { fileURLToPath } from 'node:url'
@@ -9,10 +9,12 @@ export const client = fileURLToPath(new URL('../../../client/', import.meta.url)
 export type { Quality }
 export const defaultOrigin = 'http://127.0.0.1:5273'
 
-export function createGameServer(out: string) {
+/** `tree` serves the client of another checkout, with its own installed packages. */
+export function createGameServer(out: string, tree?: string) {
   const { createServer } = createRequire(join(client, 'package.json'))('vite')
+  const root = tree ? join(resolve(tree), 'client') : client
   return createServer({
-    root: client,
+    root,
     plugins: [{
       name: 'video-day-cycle',
       transform(code: string, id: string) {
@@ -21,12 +23,12 @@ export function createGameServer(out: string) {
     }],
     configFile: false,
     envDir: false,
-    cacheDir: join(out, 'vite'),
+    cacheDir: join(out, tree ? 'vite-before' : 'vite'),
     define: {
       __BUILD_COMMIT__: JSON.stringify('video'),
       'import.meta.env.VITE_GAME_SERVER': JSON.stringify('ws://localhost/ws'),
     },
-    server: { host: '127.0.0.1', port: 0, hmr: false, fs: { allow: [join(client, '..')] } },
+    server: { host: '127.0.0.1', port: 0, hmr: false, fs: { allow: [join(root, '..')] } },
   })
 }
 
@@ -58,7 +60,7 @@ export const weatherHook = `(async () => {
 export async function navigate(tab: Tab, port: number, shot: Exclude<Shot, { compose: unknown }>) {
   const url = 'http://127.0.0.1:' + port + '/'
   await tab.send('Page.navigate', { url: url + ('viewer' in shot ? '?viewer&' + shot.viewer : '') })
-  if ('match' in shot || 'replay' in shot) {
+  if ('match' in shot || 'replay' in shot || 'stage' in shot) {
     await until(() => tab.eval('!!document.querySelector("#nick")'))
     await tab.eval(`document.querySelector("#nick").value="Camera";
       [...document.querySelectorAll("button")].find(b=>b.textContent==="${"player" in shot && shot.player ? "jogar agora" : "só assistir"}").click()`)

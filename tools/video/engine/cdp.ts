@@ -24,10 +24,16 @@ export async function page(o: Options, run: (tab: Tab) => Promise<void>) {
   }
 }
 
-async function withBrowser(o: Options, profile: string, run: (tab: Tab) => Promise<void>) {
-  const child = spawn(o.browser, ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+// Every browser has its own profile and lets the system pick its debugging port (0). Films running side by side
+// that drew ports from one small range once shared a browser and mixed their frames.
+export function browserArgs(profile: string) {
+  return ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
     '--ignore-gpu-blocklist', '--disable-background-networking', '--remote-debugging-port=0',
-    '--user-data-dir=' + profile, 'about:blank'], { stdio: 'inherit', cwd: o.out })
+    '--user-data-dir=' + profile, 'about:blank']
+}
+
+async function withBrowser(o: Options, profile: string, run: (tab: Tab) => Promise<void>) {
+  const child = spawn(o.browser, browserArgs(profile), { stdio: 'inherit', cwd: o.out })
   await once(child, 'spawn')
   try {
     const file = join(profile, 'DevToolsActivePort')

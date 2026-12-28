@@ -117,11 +117,11 @@ export type MapProp =
   /** A wall grille with a fan behind it, a hum nearby and a faint wisp of vapour. It faces local -z. */
   | { kind: 'vent'; x: number; y: number; z: number; yaw: number; width: number; height: number }
   /**
-   * A flickering flame of `size` units tall standing on its base point: coals, a wood oven mouth, a flame grill. `ring` draws
-   * short tongues round the outside of the pan or pot over it instead of one cone: `all` round the whole footprint, `sides`
-   * only at its two ends where skewers stand behind it (the client's `kitchen-flame.ts`). Look only.
+   * A flickering flame of `size` units tall standing on its base point: coals, a wood oven mouth, a flame grill. `under` is
+   * the gap (units) up to the bottom of the pan or pot standing over it, which cuts the flame flat (the client's
+   * `kitchen-flame.ts`). Look only.
    */
-  | { kind: 'flame'; x: number; y: number; z: number; size: number; burner?: true; ring?: 'all' | 'sides' }
+  | { kind: 'flame'; x: number; y: number; z: number; size: number; burner?: true; under?: number }
   | { kind: 'steam'; x: number; y: number; z: number }
   /** A deep fryer's vat whose top stands at (x, y, z): the oil lies one unit above it and its basket drops onto the grate over it. Look only; the vat itself is a Box. */
   | { kind: 'fryer'; x: number; y: number; z: number }

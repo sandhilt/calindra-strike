@@ -99,7 +99,7 @@ function buildShield(g: THREE.Group, skin: WeaponSkin): void {
   for (const x of [-7.1, 7.1]) bx(g, 2.8, 7.4, 2.6, mats.gun, x, 8.7, -0.6);
   bx(g, 17.6, 1.2, 3, finish.rim, 0, 14.1, -1.1);
   bx(g, 17.6, 1.2, 3, finish.rim, 0, -14.1, -1.1);
-  for (const x of [-8.5, 8.5]) bx(g, 1.2, 28, 3, finish.rim, x, 0, -1.1);
+  for (const x of [-8.5, 8.5]) bx(g, 1.2, 27.8, 3, finish.rim, x, 0, -1.1);
   bx(g, 11.6, 7.6, 0.5, mats.shieldGlass, ...SHIELD_WINDOW_CENTRE);
   for (const x of [-6.5, 6.5]) for (const y of [-9, 9]) bx(g, 1, 1, 0.6, finish.trim, x, y, 0.9);
   bx(g, 3, 5.6, 2.4, finish.grip, 0, 0, 1.6);
@@ -832,7 +832,7 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
   modelBox(g, geometry.barrel, mats.steel);
   const { magazine, stock: smgStock } = geometry;
   const smgMag = boxMagazine(g, magazine.shape, 0, mats.gun2);
-  if (magazine.kind === 'straight') bx(smgMag, 2.2, 0.6, 2.8, mats.lime, 0, -4.6, 0);
+  if (magazine.kind === 'straight') bx(smgMag, 2.1, 0.6, 2.8, mats.lime, 0, -4.6, 0);
   bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 1, -0.3);
   if ('frame' in smgStock) {
     for (const [width, height, length, y, z, x = 0] of smgStock.frame) {
@@ -841,7 +841,7 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
   } else stock(g, smgStock);
   if (magazine.kind === 'top') {
     const [width, height, length] = magazine.shape;
-    bx(smgMag, width, 0.3, length * 0.65, mats.lime, 0, height / 2, 0);
+    bx(smgMag, width, 0.3, length * 0.65, mats.lime, 0, height / 2 + 0.15, 0);
     modelBox(g, magazine.sight, mats.gun);
     if (rig.dot) reflexSight(g, rig.dot);
     rig.magDown.set(0, 1, 0);

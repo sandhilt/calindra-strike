@@ -40,7 +40,8 @@ const LIGHT_AT = { x: 1.8, y: -3.4, z: -15.5 };
 /** The part of a camera that turns: pan head, housing, sun visor and lens, looking along -z from the pivot. */
 function movingParts(): THREE.BufferGeometry | null {
   const parts = new Parts();
-  parts.cylinder(3, 3, 3, 12, BRACKET, { x: 0, y: 4.5, z: 0 });
+  // The pan head's foot starts 0.1 above the visor's underside: flush, the two bottoms fought from below.
+  parts.cylinder(3, 3, 3, 12, BRACKET, { x: 0, y: 4.6, z: 0 });
   parts.box(6, 6, 23, HOUSING, { x: 0, y: 0, z: -7.5 });
   parts.box(7.4, 0.8, 24, VISOR, { x: 0, y: 3.4, z: -8 });
   parts.box(7.4, 3, 0.8, VISOR, { x: 0, y: 1.9, z: -19.5 });
@@ -53,7 +54,8 @@ function movingParts(): THREE.BufferGeometry | null {
 function addBracket(statics: Parts, c: CameraProp): void {
   statics.at(c.x, c.y, c.z, c.yaw)
     .box(2.4, 2.4, CAMERA_ARM_UNITS, BRACKET, { x: 0, y: 4.5, z: CAMERA_ARM_UNITS / 2 })
-    .box(10, 12, 1.2, BRACKET, { x: 0, y: 4.5, z: CAMERA_ARM_UNITS + 0.6 });
+    // The plate stands 0.3 proud of the wall and sinks 0.9 into it: its face is never flush with the wall it hangs on.
+    .box(10, 12, 1.2, BRACKET, { x: 0, y: 4.5, z: CAMERA_ARM_UNITS + 0.3 });
 }
 
 /**

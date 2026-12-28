@@ -33,7 +33,8 @@ const shopping = getMaps().find((map) => map.id === 'shopping');
 assert.ok(shopping, 'the shopping map');
 /** One stretch of the deck railing the ground escalators run out into, and the cap over it. */
 const deckRail = (y: number, mat: Box['mat']): Box => {
-  const box = shopping.boxes.find((b) => b.visible && b.mat === mat && b.min.y === y && b.max.z === GALLERY_Z + (mat === 'glass' ? 0 : 1));
+  // The railing glass is its solid (MapBuilder.glassWall): the drawn pane sits inside it.
+  const box = shopping.boxes.find((b) => (b.visible || b.solid) && b.mat === mat && b.min.y === y && b.max.z === GALLERY_Z + (mat === 'glass' ? 0 : 1));
   assert.ok(box, `the deck railing ${mat} at y ${y}`);
   return box;
 };

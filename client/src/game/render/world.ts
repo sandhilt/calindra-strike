@@ -1,3 +1,4 @@
+import type { DrainClock } from './lava-drain-look.ts';
 import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, type Box, type MapDef, type Mat, type MoonPhase, type Vec3, type WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import type { DayLook } from './day-look.ts';
@@ -137,6 +138,8 @@ function materialFor(look: Look, christmas: boolean, accent: string | undefined)
 }
 
 export interface WorldView {
+  /** The volcano's state for the lava grates (see `LavaDrainsView`). */
+  setVolcano(clock: DrainClock): void;
   group: THREE.Group;
   sky: THREE.Mesh;
   sun: THREE.DirectionalLight;
@@ -606,6 +609,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       u.solarEclipse.value = solarEclipse;
       u.solarProgress.value = solarProgress;
     },
+    setVolcano: (clock) => props.setVolcano(clock),
     watching: () => props.watching(),
     watch(people, clear) {
       props.watch(people, clear);

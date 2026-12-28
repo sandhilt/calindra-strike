@@ -128,6 +128,7 @@ import { LAVA_RISE_MS, eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eru
 import { createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from './render/eruption-lava.ts';
 import { ashSpot, eruptionBursts } from './eruption-fx.ts';
 import { gradeForEruption } from './render/eruption-look.ts';
+import { DRAIN_HOLD_MS } from './render/lava-drain-look.ts';
 import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
 import { isFallen } from './fallen.ts';
 import { roundClockSeconds } from './round-clock.ts';
@@ -408,6 +409,8 @@ export class ClientGame {
   private eruption: EruptionView | null = null;
   /** The server time the last flood ended, so the soot clears from it. 0 before any flood on this map. */
   private lastFloodEndMs = 0;
+  /** Whether the lava grates' hiss has played for the current flood's end. */
+  private drainHissed = false;
   private eruptionKey = '';
   private eruptionSecond = -1;
   private lava: EruptionLava | undefined;
@@ -1574,6 +1577,7 @@ export class ClientGame {
     const current = this.eruption;
     if (next?.phase === current?.phase && next?.untilMs === current?.untilMs) return;
     if (current?.phase === 'flood' && next?.phase !== 'flood') this.lastFloodEndMs = current.untilMs;
+    if (next?.phase === 'flood') this.drainHissed = false;
     this.eruption = next;
     if (!next) this.eruptionKey = '';
   }
@@ -1587,6 +1591,12 @@ export class ClientGame {
     if (!this.lava) return;
     const now = this.serverNow();
     this.lava.setLevel(lavaLevelUnits(this.eruption, now));
+    const sinceFloodMs = this.lastFloodEndMs > 0 ? now - this.lastFloodEndMs : Infinity;
+    this.world?.setVolcano({ phase: this.eruption?.phase ?? 'quiet', sinceFloodMs, nowMs: now });
+    if (!this.drainHissed && sinceFloodMs >= DRAIN_HOLD_MS) {
+      this.drainHissed = true;
+      this.sfx.eruptionHiss();
+    }
     this.lava.setTime(this.elapsed);
     const mood = this.moodAt(now);
     this.craterGlow?.setShare(mood.glow);

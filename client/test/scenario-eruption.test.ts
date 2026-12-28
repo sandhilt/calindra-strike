@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { ERUPTION_CHOICES, ERUPTION_CYCLE_MS, explorerEruption, parseEruption } from '../src/debug/scenario-eruption.ts';
+import { ERUPTION_CHOICES, ERUPTION_CYCLE_MS, explorerDrainClock, explorerEruption, parseEruption } from '../src/debug/scenario-eruption.ts';
 import { viewerRequest } from '../src/debug/weapon-debug.ts';
 
 describe('the explorer eruption row', () => {
@@ -8,6 +8,13 @@ describe('the explorer eruption row', () => {
     const values = ERUPTION_CHOICES.map((choice) => choice.v);
     assert.equal(values[0], 'none');
     assert.equal(new Set(values).size, values.length);
+  });
+
+  it('shows the draining and cooling grates as stills, with the clock they read', () => {
+    assert.equal(explorerEruption('drain', 0)?.view, null);
+    assert.equal(explorerDrainClock(explorerEruption('drain', 0)!).sinceFloodMs, 4500);
+    assert.equal(explorerDrainClock(explorerEruption('cool', 0)!).sinceFloodMs, 9000);
+    assert.equal(explorerDrainClock(explorerEruption('warning', 0)!).phase, 'warning');
   });
 
   it('shows nothing for none, whatever the clock says', () => {

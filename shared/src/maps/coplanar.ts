@@ -47,6 +47,15 @@ function sameFinish(a: Box, b: Box): boolean {
     && (a.tint ?? 0xffffff) === (b.tint ?? 0xffffff);
 }
 
+/**
+ * How a face of a box is shaded in the batched world (world.ts): the bottom of a vertical face darkens from its foot up, so two
+ * faces of one finish only look the same where their feet and heights match. Top faces and bottoms are one shade each.
+ */
+function shade(box: Box, axis: Axis, side: 'min' | 'max'): string {
+  if (axis === 'y') return side === 'max' ? 'top' : 'bottom';
+  return `foot ${box.min.y} ${box.max.y - box.min.y > 120}`;
+}
+
 function opaque(box: Box): boolean {
   return box.mat !== 'glass' && box.mat !== 'water' && box.mat !== 'ice' && box.mat !== 'eitri';
 }
@@ -69,7 +78,9 @@ export function coplanarOverlaps(boxes: readonly Box[]): CoplanarOverlap[] {
         for (let j = i + 1; j < faces.length; j++) {
           const b = faces[j];
           if (b.plane - a.plane > PLANE_TOLERANCE_UNITS) break;
-          if (sameFinish(a.box, b.box)) continue;
+          if (sameFinish(a.box, b.box) && shade(a.box, axis, side) === shade(b.box, axis, side)) continue;
+          // Two drawn panes never fight: glass is transparent and writes no depth, so their order is only a blend.
+          if (a.box.mat === 'glass' && b.box.mat === 'glass') continue;
           const overlap = intersection(a, b);
           if (!overlap) continue;
           let exposed = [overlap];

@@ -57,7 +57,7 @@ export function needsRainReach(tier: { readonly wetGround: boolean; readonly gro
 
 /** Seconds of falling snow that build a full cover, and seconds a full cover takes to melt in still, cold air (tuning values). */
 export const SNOW_GATHER_SECONDS = 40;
-export const SNOW_MELT_SECONDS = 240;
+export const SNOW_MELT_SECONDS = 150;
 
 /**
  * How deep the snow lies on the open ground (0 bare, 1 full cover). It gathers toward the snow that falls and melts

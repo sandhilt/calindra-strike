@@ -7,9 +7,9 @@ import { surfaceHeight, type RainReach } from './rain-wet.ts';
 // A ring is drawn at up to 420 units, so it stays wide enough to read at 100 to 250 units.
 const RING_UNITS = 3.2;
 const REST_UNITS = 0.6;
-const CROWN_SCALE = 0.35;
+const CROWN_SCALE = 0.6;
 const PUDDLE_SCALE = 1.5;
-const RAIN_PEAK = 0.2;
+const RAIN_PEAK = 0.5;
 const SNOW_PEAK = 0.35;
 /** How much a ring stretches along the wind at full wind. */
 const LEAN = 0.35;
@@ -69,7 +69,11 @@ export class GroundHitsView {
   private readonly position = new THREE.Vector3();
   private readonly scale = new THREE.Vector3();
   private readonly flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+  private readonly upright = new THREE.Quaternion();
+  private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly spotAt = { x: 0, z: 0 };
+  /** The crown's life as the pool stores it (32 bit), which tells a crown from a ring. */
+  private readonly crownLife = Math.fround(CROWN_SECONDS);
   private rainCarry = 0;
   private snowCarry = 0;
   private rainBusy = false;
@@ -99,6 +103,8 @@ export class GroundHitsView {
       this.snowCarry -= 1;
       this.restSnow(camera, forward, weather.snow >= BLIZZARD_SNOW);
     }
+    // The crown stands up and faces the camera: the floor hides its lower half, so an arc of water jumps where the drop lands.
+    this.upright.setFromAxisAngle(this.up, Math.atan2(forward.x, forward.z));
     const rainBusy = this.rainHits.step(step) > 0 || weather.rain > 0;
     this.draw(this.rain, this.rainHits, RAIN_PEAK, wind, true, rainBusy, this.rainBusy);
     this.rainBusy = rainBusy;
@@ -140,7 +146,7 @@ export class GroundHitsView {
       this.position.set(pool.x[i], pool.y[i] + LIFT, pool.z[i]);
       // Wind stretches a splash along its lean and lifts the crown's drops with it.
       this.scale.set(size * (1 + LEAN * wind), size, size * (1 - LEAN * wind * 0.5));
-      this.matrix.compose(this.position, this.flat, this.scale);
+      this.matrix.compose(this.position, isRain && pool.life[i] === this.crownLife ? this.upright : this.flat, this.scale);
       layer.mesh.setMatrixAt(i, this.matrix);
       layer.alpha.setX(i, peak * fade);
     }

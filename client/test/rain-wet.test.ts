@@ -97,7 +97,7 @@ test('the rain surfaces are built only for a tier that shows them: performance b
 test('snow noise is computed only where snow lies, and the hash does not use sin', () => {
   assert.ok(!FRAGMENT_HEAD.includes('sin('), 'the wet ground hash is sin-free');
   const gate = FRAGMENT_COLOR.indexOf('snowCover > 0.0');
-  const noise = FRAGMENT_COLOR.indexOf('wetNoise(vWetPosition.xz * 0.05)');
+  const noise = FRAGMENT_COLOR.indexOf('float drift = wetNoise');
   assert.ok(gate > 0 && noise > gate, 'the snow patch sits behind the snow test');
   assert.ok(FRAGMENT_COLOR.slice(gate, noise).includes('open > 0.0') && FRAGMENT_COLOR.slice(gate, noise).includes('flatness > 0.0'));
 });

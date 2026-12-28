@@ -12,9 +12,14 @@ const PUDDLE_ROUGHNESS = 0.04;
 const WALL_SHARE = 0.45;
 const PUDDLE_SCALE_PER_UNIT = 0.011;
 // Gathered snow stays thin and uneven: at most half white, never a full cover, so players stay easy to see.
-const SNOW_MAX = 0.9;
-const SNOW_ROUGHNESS = 0.85;
-const SNOW_COLOR = '0.97, 0.98, 1.0';
+const SNOW_MAX = 0.88;
+const SNOW_ROUGHNESS = 0.95;
+/** Warm of white, since the overcast sky light that falls on it is blue. */
+const SNOW_COLOR = '1.3, 1.16, 0.96';
+/** The noise height snow starts to lie at, thin and at a full cover: the patches shrink from their edges as it melts. */
+const SNOW_LINE_THIN = 0.8;
+const SNOW_LINE_FULL = 0.4;
+const SNOW_EDGE = 0.26;
 
 const VERTEX_HEAD = /* glsl */ `
 varying vec3 vWetPosition;
@@ -65,10 +70,10 @@ export const FRAGMENT_COLOR = /* glsl */ `
     vec2 cell = (vWetPosition.xz + wetUp.xz * ${RAIN_CELL_UNITS.toFixed(1)} - wetGrid.xy) / ${RAIN_CELL_UNITS.toFixed(1)} - 0.5;
     vec2 low = floor(cell);
     vec2 part = cell - low;
-    // Open only when all four cells around the point are open, so a roof edge never leaks into the ground beside it.
-    float open = min(
-      min(wetOpen(low, vWetPosition.y), wetOpen(low + vec2(1.0, 0.0), vWetPosition.y)),
-      min(wetOpen(low + vec2(0.0, 1.0), vWetPosition.y), wetOpen(low + vec2(1.0, 1.0), vWetPosition.y)));
+    // Blended over the four cells around the point and dry until most of them are open, so a roof's edge is soft and never leaks in.
+    float open = smoothstep(0.5, 0.95, mix(
+      mix(wetOpen(low, vWetPosition.y), wetOpen(low + vec2(1.0, 0.0), vWetPosition.y), part.x),
+      mix(wetOpen(low + vec2(0.0, 1.0), vWetPosition.y), wetOpen(low + vec2(1.0, 1.0), vWetPosition.y), part.x), part.y));
     float flatness = smoothstep(0.6, 0.95, wetUp.y);
     float side = step(-0.5, wetUp.y) * ${WALL_SHARE.toFixed(2)};
     wetShare = wetness * open * mix(side, 1.0, flatness);
@@ -76,8 +81,11 @@ export const FRAGMENT_COLOR = /* glsl */ `
     // Snow noise runs only where snow lies: above zero, on open flat ground.
     float snowShare = 0.0;
     if (snowCover > 0.0 && open > 0.0 && flatness > 0.0) {
-      float snowPatch = smoothstep(0.44, 0.6, wetNoise(vWetPosition.xz * 0.05) * 0.7 + wetNoise(vWetPosition.xz * 0.2) * 0.3);
-      snowShare = snowCover * open * flatness * snowPatch;
+      vec2 spot = vWetPosition.xz;
+      float drift = wetNoise(spot * 0.013) * 0.4 + wetNoise(spot * 0.047 + 3.1) * 0.35 + wetNoise(spot * 0.21 + 9.7) * 0.25;
+      float line = mix(${SNOW_LINE_THIN.toFixed(2)}, ${SNOW_LINE_FULL.toFixed(2)}, snowCover);
+      float grain = 0.82 + 0.18 * wetNoise(spot * 0.9);
+      snowShare = min(1.0, snowCover * 5.0) * open * flatness * grain * smoothstep(line, line + ${SNOW_EDGE.toFixed(2)}, drift);
     }
     snowAmount = ${SNOW_MAX.toFixed(2)} * snowShare;
     if (wetPuddles > 0.0 && wetShare > 0.0 && flatness > 0.0) {

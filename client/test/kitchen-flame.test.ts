@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getMaps, type Box, type MapDef } from '@calindra-strike/shared';
+import { getMaps, type Box, type MapDef, type MapProp } from '@calindra-strike/shared';
 import { coneTouchesBox, flameCone, flamePoses, FLAME_CUT_RATIO, FLAME_FOOT_RATIO, FLAME_WIDTH_RANGE, type Flame } from '../src/game/render/kitchen-flame.ts';
 
 /**
@@ -94,3 +94,62 @@ for (const map of getMaps()) {
     assert.deepEqual([...new Set(failures)].slice(0, 20), []);
   });
 }
+
+type Cook = Extract<MapProp, { kind: 'cook' }>;
+
+/** Cooking voices that stand over a gas ring: the pots and the griddle's frying pan. */
+const GAS_VOICES: readonly Cook['voice'][] = ['boil', 'griddle'];
+/** How far a gas flame may stand from its cook point and still be the one under it (units, tuning value): a griddle's pan sits a few units off its point. */
+const BURNER_REACH_UNITS = 16;
+/** Half the width of a brick grill's coal bed, from its cook point (units, tuning value): the coals run about 33 units either side. */
+const COAL_BED_HALF_UNITS = 40;
+
+function cooksOf(map: MapDef): Cook[] {
+  return map.props.filter((prop): prop is Cook => prop.kind === 'cook');
+}
+
+test('every gas ring under a pot or a griddle pan has exactly one burner flame under it', () => {
+  let rings = 0;
+  for (const map of getMaps()) {
+    const flames = flamesOf(map);
+    for (const cook of cooksOf(map).filter((c) => GAS_VOICES.includes(c.voice))) {
+      const where = `${map.id} ${cook.voice} ${cook.x},${cook.y},${cook.z}`;
+      const burners = flames.filter((f) => f.burner === true && Math.hypot(f.x - cook.x, f.z - cook.z) <= BURNER_REACH_UNITS);
+      assert.equal(burners.length, 1, `${where} has ${burners.length} burner flames under it, want one`);
+      const [flame] = burners;
+      assert.ok(flame.under !== undefined && flame.under > 0 && flame.y < cook.y, `the burner flame at ${where} is not under the cookware`);
+      rings++;
+    }
+  }
+  assert.ok(rings > 0, 'the food court has gas rings');
+});
+
+test('a flame cut under cookware is a gas burner', () => {
+  for (const map of getMaps()) {
+    for (const flame of flamesOf(map).filter((f) => f.under !== undefined)) {
+      assert.equal(flame.burner, true, `${map.id} flame at ${flame.x},${flame.y},${flame.z} is cut under cookware but is not a gas burner`);
+    }
+  }
+});
+
+test('the coal flames of a brick grill overlap into one bed', () => {
+  let beds = 0;
+  for (const map of getMaps()) {
+    const flames = flamesOf(map);
+    for (const cook of cooksOf(map).filter((c) => c.voice === 'charcoal')) {
+      const where = `${map.id} grill ${cook.x},${cook.y},${cook.z}`;
+      const coals = flames
+        .filter((f) => f.under === undefined && f.z === cook.z && Math.abs(f.x - cook.x) <= COAL_BED_HALF_UNITS)
+        .sort((a, b) => a.x - b.x);
+      assert.ok(coals.length >= 2, `the grill at ${where} has ${coals.length} coal flames`);
+      for (let i = 1; i < coals.length; i++) {
+        const [a, b] = [coals[i - 1], coals[i]];
+        const gap = Math.hypot(b.x - a.x, b.z - a.z);
+        const reach = FLAME_FOOT_RATIO * (a.size + b.size);
+        assert.ok(gap < reach, `coal flames at ${a.x} and ${b.x} of the grill at ${where} do not overlap (${gap.toFixed(1)} apart, feet reach ${reach.toFixed(1)})`);
+      }
+      beds++;
+    }
+  }
+  assert.ok(beds > 0, 'the food court has brick grills');
+});

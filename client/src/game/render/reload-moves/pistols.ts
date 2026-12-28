@@ -59,27 +59,27 @@ const gungnir: MovesTrack = {
 /** Huginn 5-7: the gun turns upside down, the empty is pulled out upwards, the fresh one drops in from above, it turns over on the slide. */
 const huginn: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.4, gun: { roll: 3.1 } }),
-    key({ phase: 'bolt', at: 0.4, gun: { roll: 3.1 } }),
-    key({ phase: 'bolt', at: 0.9, gun: { roll: 0 } }),
+    key({ phase: 'out', at: 0.4, gun: { roll: 2.3, up: -2 } }),
+    key({ phase: 'bolt', at: 0.4, gun: { roll: 2.3, up: -2 } }),
+    key({ phase: 'bolt', at: 0.9, gun: { roll: 0, up: 0 } }),
   ],
 };
 
 /**
  * Corvos: one gun at a time. `pairCursor` gives each gun its own exchange in turn. The gun being loaded tips its muzzle up and
- * turns its grip toward the middle of the view, so the empty drops out downwards and the fresh magazine comes up from below
- * into the grip, where the other hand holds it (the forearm stays below the view's middle). Then it goes back to rest. The other
- * gun waits at rest, and both slides close together in the bolt phase.
+ * turns its grip toward the middle of the view, so the empty drops out downwards. Its own grip hand takes the fresh magazine from
+ * below (the glove is held under it, `support` lowers the glove a little while the magazine rises into the well) and then goes
+ * back to the grip. The other gun waits at rest, and both slides close together in the bolt phase.
  */
 const corvos: MovesTrack = {
   keys: [
     key({ phase: 'out', at: 0.2, gun: { pitch: 1.1, roll: -0.6, side: 6, toward: 2 } }),
     key({ phase: 'out', at: 0.35, old: { y: 0 } }),
     key({ phase: 'out', at: 0.59, old: { y: -8 } }),
-    key({ phase: 'out', at: 0.99, spare: { y: -6 }, old: { y: -8 } }),
-    key({ phase: 'in', at: 0.3, spare: { y: -6 } }),
-    key({ phase: 'in', at: 0.75, spare: { y: 0 } }),
-    key({ phase: 'in', at: 0.9, gun: { pitch: 1.1, roll: -0.6, side: 6, toward: 2 } }),
+    key({ phase: 'out', at: 0.99, old: { y: -8 } }),
+    key({ phase: 'in', at: 0, support: { y: -4 } }),
+    key({ phase: 'in', at: 0.75, support: { y: -4 } }),
+    key({ phase: 'in', at: 0.9, gun: { pitch: 1.1, roll: -0.6, side: 6, toward: 2 }, support: { y: 0 } }),
     key({ phase: 'in', at: 1, gun: { pitch: 0, roll: 0, side: 0, toward: 0 } }),
   ],
 };

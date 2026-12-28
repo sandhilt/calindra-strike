@@ -7,7 +7,7 @@ import { raisedShieldPose } from './shield-pose.ts';
 import { ADS_BLEND_SECONDS, aimOffset, bobKeep } from './ads-view.ts';
 import { DrumView, type DrumRounds } from './drum-view.ts';
 import { RESTING_RELOAD_POSE, type ReloadPose, boltCyclePose, reloadPose, shellPickupOf } from './reload-anim.ts';
-import { MAG_FALL_UNITS, poseMagazines, supportHandAt } from './reload-hands.ts';
+import { MAG_FALL_UNITS, gunHandOnSpare, poseMagazines, supportHandAt } from './reload-hands.ts';
 import { buildSingleWeapon, buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, showAmmoPips, type WeaponModel, type WeaponPart, type WeaponSkin } from './weapons3d.ts';
 import { firingPistol, pairCursor, type PistolHand } from './dual-pistols.ts';
 import { disposeMeshes } from './dispose-meshes.ts';
@@ -36,6 +36,8 @@ const PISTOL_KICK = { riseUnits: 0.85, backUnits: 3.6, pitchRad: 0.26 };
 const FULL_RELOAD_FRAMING = { roll: 1, dip: 1 } as const;
 /** Where the shooting hand's glove sits on the grip, in weapon units. */
 const GRIP_HAND = new THREE.Vector3(0.2, -2, 0.6);
+const HAND_OFFSET = new THREE.Vector3();
+const HAND_ON_SPARE = new THREE.Vector3();
 /** How far a bolt-action gun is brought toward the centre while its bolt is worked, so the hand on the handle is in view. */
 const BOLT_PRESENT = { leftUnits: 3.5, upUnits: 3 } as const;
 /** The right shoulder, in hammer units from the fist, out along the forearm: the hammer arm swings about it. */
@@ -51,8 +53,9 @@ function magazineAnimation(part: WeaponPart) {
 }
 
 
-function pistolAnimation(part: WeaponPart) {
-  return { ...part, rest: part.group.position.clone(), magazine: magazineAnimation(part), shotSeconds: Infinity };
+/** A Corvo: its own part, the rest of its group, its magazines and the grip hand that holds its magazine while it reloads. */
+function pistolAnimation(part: WeaponPart, hand: THREE.Group | null) {
+  return { ...part, rest: part.group.position.clone(), magazine: magazineAnimation(part), shotSeconds: Infinity, hand };
 }
 
 export function flashTexture(): THREE.CanvasTexture {
@@ -455,8 +458,9 @@ export class ViewModel {
     if (m.pistols) {
       const [right, left] = m.pistols;
       this.arms(m, right);
+      const rightHand = this.rightHand;
       this.arms(m, left);
-      this.pistols = [pistolAnimation(right), pistolAnimation(left)];
+      this.pistols = [pistolAnimation(right, rightHand), pistolAnimation(left, this.rightHand)];
     } else {
       this.leftHand = this.arms(m, m, handBusy);
       this.magazine = magazineAnimation(m);
@@ -813,9 +817,24 @@ export class ViewModel {
       pistol.group.rotation.z = (index === 0 ? -1 : 1) * pose.tilt * RELOAD_ROLL;
       this.moveGun(pistol.group, pose, index === 0 ? -1 : 1);
       poseMagazines(pistol.magazine, pose, dropRoll);
+      this.poseGunHand(pistol, pose);
       const locked = !reloading && p.rounds?.mag === 0;
       pistol.rig.bolt?.position.copy(pistol.rig.boltPull).multiplyScalar(locked ? 1 : Math.max(pose.boltPull, shot.slide));
     }
+  }
+
+  /**
+   * The grip hand of a Corvo moves with its own fresh magazine: from the grip to the magazine as the hand comes up (`hand`), and back
+   * to the grip once it is seated and the slide closes. Its sleeve hangs from the glove, so the forearm follows. The track's
+   * `support` offsets add to it. Look only: the poses of the other guns are not touched.
+   */
+  private poseGunHand(pistol: ReturnType<typeof pistolAnimation>, pose: ReloadPose): void {
+    const hand = pistol.hand;
+    if (!hand) return;
+    HAND_OFFSET.set(pose.supportX, pose.supportY, pose.supportZ);
+    const onSpare = pistol.magazine && pistol.rig.magazineGrip ? gunHandOnSpare(pistol.rig, pistol.magazine, HAND_ON_SPARE) : null;
+    if (onSpare) HAND_OFFSET.add(HAND_ON_SPARE.sub(GRIP_HAND).multiplyScalar(pose.hand));
+    hand.position.copy(HAND_OFFSET);
   }
 
   /**

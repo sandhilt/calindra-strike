@@ -3,7 +3,7 @@ import { test, type TestContext } from 'node:test';
 import * as THREE from 'three';
 import { STANCE, WEAPONS, reloadTotalTicks } from '@calindra-strike/shared';
 import { ViewModel, type ViewPose } from '../src/game/render/viewmodel.ts';
-import { armShare, elbowInView, lowerEdgeY, reloadTurn, sleevePose, type SleeveRest } from '../src/game/render/sleeve-anchor.ts';
+import { ANCHORED_SLEEVE_WIDTH, armShare, elbowInView, lowerEdgeY, reloadTurn, sleevePose, type SleeveRest } from '../src/game/render/sleeve-anchor.ts';
 
 /** Moments of a reload every gun is held to (tuning value, spread evenly over the reload). */
 const MOMENTS = 40;
@@ -45,6 +45,7 @@ test('a sleeve with no reload turn is put back on its rest pose exactly', () => 
   assert.deepEqual(out.position.toArray(), REST.position.toArray());
   assert.deepEqual(out.quaternion.toArray(), REST.quaternion.toArray());
   assert.equal(out.scale.z, REST.depth);
+  assert.deepEqual(out.scale.toArray(), [1, 1, REST.depth], 'built width');
 });
 
 test('a fully anchored sleeve runs from the wrist to the elbow', () => {
@@ -57,6 +58,8 @@ test('a fully anchored sleeve runs from the wrist to the elbow', () => {
   assert.ok(out.position.distanceTo(wrist.clone().add(elbow).multiplyScalar(0.5)) < 1e-9, 'centred between the ends');
   assert.ok(direction.distanceTo(span.normalize()) < 1e-9, 'points from the wrist to the elbow');
   assert.ok(Math.abs(out.scale.z - wrist.distanceTo(elbow)) < 1e-9, 'as long as the arm');
+  assert.equal(out.scale.x, ANCHORED_SLEEVE_WIDTH, 'narrowed to its anchored width');
+  assert.equal(out.scale.y, ANCHORED_SLEEVE_WIDTH);
 });
 
 test('the elbow anchors sit below the lower edge of the view, on both sides', () => {

@@ -144,9 +144,9 @@ export const RELOAD_STYLES = {
     seat: [-0.02, 0.1], seatTaps: 1, dip: 0, settle: [0.4, 0.85],
     action: { pull: 0.5, lift: false, hand: 'support', work: [0.05, 0.22, 0.24, 0.34] },
   }),
-  /** Corvos: two guns reloaded one after the other (`pairCursor`), each spare arriving from between them. */
+  /** Corvos: two guns reloaded one after the other (`pairCursor`), each fresh magazine carried up into its gun by that gun's own grip hand. */
   pistolPair: exchange({ moves: PISTOL_MOVES.pistolPair,
-    release: 'drops', clearAt: 0.59, approach: 0.34, rockRad: 0, spareFrom: [7, 9],
+    release: 'drops', clearAt: 0.59, approach: 0.6, rockRad: 0, spareFrom: [0, 0],
     seat: [-0.02, 0.15], seatTaps: 1, dip: 0, settle: [0.52, 1],
     action: { pull: 1, lift: false, hand: 'support', work: [0.08, 0.39, 0.42, 0.54] },
   }),

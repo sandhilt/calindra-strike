@@ -124,7 +124,7 @@ export const STORE_SCREEN_CONTENT: { readonly [B in FoodBrand]: MenuScreen } & {
   'droga-raio': { kind: 'promo', title: 'Droga Raio', accent: 0x1f4fa8, lines: ['Dipirona 20 comprimidos R$ 6,90', 'Fraldas com cashback'] },
   'pague-pouco': { kind: 'promo', title: 'Pague Pouco', accent: 0x2f9e44, lines: ['Vitamina C com 50% off', 'Aferição de pressão grátis'] },
   travessura: { kind: 'promo', title: 'Livraria da Travessura', accent: 0xf2c200, lines: ['Gibis em promoção', 'Clube de leitura às terças'] },
-  samsong: { kind: 'promo', title: 'Semsunga Galaxy', accent: 0x1428a0, lines: ['Celular em 12x sem juros', 'Fones de ouvido em oferta'] },
+  samsong: { kind: 'promo', title: 'Semsunga Galáxia', accent: 0x1428a0, lines: ['Celular dobrável em 12x sem juros', 'Capinhas e carregadores em oferta'] },
   'ray-bao': { kind: 'promo', title: 'Ray-Bão', accent: 0xd71f26, lines: ['Óculos de sol a partir de R$ 99', 'Teste grátis na hora'] },
   pandorgas: { kind: 'promo', title: 'Pandorgas', accent: 0xe77aa6, lines: ['Bolsas de festa com 30% off', 'Balões e brigadeiros'] },
   sentauro: { kind: 'promo', title: 'Minotauro Esportes', accent: 0xe4002b, lines: ['Tênis de corrida com 25% off', 'Bicicleta ergométrica em 10x'] },

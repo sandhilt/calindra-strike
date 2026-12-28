@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- Leaving the scenario explorer removes the eruption banner and frees the flood lava, the crater glow and the volcano particles.
 - A graphics tier chosen mid-match now applies to the volcano and the fire, in a match and in the scenario explorer: the flood lava, crater glow, particles, fire and the lava and basalt materials are rebuilt, so `desempenho` drops every extra and a higher tier gets them.
 - The first-person burn edge clears when the fire ends or the view switches to a safe player, and shows behind a scope on `alta` and `leve`, where the 3D screen fire is hidden with the gun (`burnEdgeLevel` in `client/src/game/render/burning-look.ts`).
 - `PROTOCOL_VERSION` is 60 (was 59): an older client ignores the eruption data, so it saw no warning and no lava and died on floor it showed as safe (`shared/src/constants.ts`, `docs/protocol.md`).

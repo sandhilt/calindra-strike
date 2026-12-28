@@ -1442,6 +1442,9 @@ export function createScenarioExplorer(
       burnFire = undefined;
       burnEdge?.dispose();
       burnEdge = undefined;
+      dropEruptionViews();
+      dropVolcanoLife();
+      eruptionBox.remove();
       effects?.clear();
       standIn?.root.removeFromParent();
       standIn?.dispose();

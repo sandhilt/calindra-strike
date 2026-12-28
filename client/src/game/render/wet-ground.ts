@@ -16,6 +16,8 @@ const PUDDLE_SCALE_PER_UNIT = 0.011;
 const SNOW_MAX = 0.4;
 const SNOW_ROUGHNESS = 0.85;
 const SNOW_COLOR = '0.9, 0.92, 0.95';
+/** Soot is a dark grey dust on the scenery; it is one more share of this hook, not a second system. */
+const SOOT_COLOR = '0.1, 0.095, 0.09';
 
 const VERTEX_HEAD = /* glsl */ `
 varying vec3 vWetPosition;
@@ -35,6 +37,8 @@ const FRAGMENT_HEAD = /* glsl */ `
 uniform float wetness;
 uniform float wetPuddles;
 uniform float snowCover;
+uniform float wetSoot;
+uniform vec3 wetVent;
 uniform sampler2D wetReach;
 uniform vec4 wetGrid;
 varying vec3 vWetPosition;
@@ -55,7 +59,8 @@ const FRAGMENT_COLOR = /* glsl */ `
   float wetShare = 0.0;
   float wetPuddle = 0.0;
   float snowAmount = 0.0;
-  if (wetness > 0.0 || snowCover > 0.0) {
+  float sootAmount = 0.0;
+  if (wetness > 0.0 || snowCover > 0.0 || wetSoot > 0.0) {
     vec3 wetUp = normalize(vWetNormal);
     // A wall asks about the open cell in front of it, not about the one it stands in.
     vec2 cell = (vWetPosition.xz + wetUp.xz * ${RAIN_CELL_UNITS.toFixed(1)} - wetGrid.xy) / ${RAIN_CELL_UNITS.toFixed(1)} - 0.5;
@@ -72,6 +77,14 @@ const FRAGMENT_COLOR = /* glsl */ `
     float snowPatch = smoothstep(0.52, 0.86, wetNoise(vWetPosition.xz * 0.05) * 0.7 + wetNoise(vWetPosition.xz * 0.2) * 0.3);
     float snowShare = snowCover * open * flatness * snowPatch;
     snowAmount = ${SNOW_MAX.toFixed(2)} * snowShare;
+    // Soot lies thin and uneven on flat open ground, streaks down walls, and thins with distance from the volcano's vent.
+    if (wetSoot > 0.0 && open > 0.0) {
+      float sootPatch = wetNoise(vWetPosition.xz * 0.04) * 0.6 + wetNoise(vWetPosition.xz * 0.18) * 0.4;
+      float sootStreak = wetNoise(vec2((vWetPosition.x + vWetPosition.z) * 0.35, vWetPosition.y * 0.03));
+      float sootCover = mix(smoothstep(0.3, 0.75, sootPatch) * 0.9, smoothstep(0.4, 0.8, sootStreak) * 0.7, 1.0 - flatness);
+      float far = mix(1.0, 0.45, smoothstep(300.0, 1400.0, distance(vWetPosition, wetVent)));
+      sootAmount = wetSoot * open * far * sootCover * 0.85;
+    }
     if (wetPuddles > 0.0 && wetShare > 0.0 && flatness > 0.0) {
       vec2 pool = vWetPosition.xz * ${PUDDLE_SCALE_PER_UNIT.toFixed(4)};
       float depth = wetNoise(pool) * 0.7 + wetNoise(pool * 3.1 + 7.3) * 0.3;
@@ -79,12 +92,14 @@ const FRAGMENT_COLOR = /* glsl */ `
     }
     diffuseColor.rgb *= (1.0 - ${WET_DARKEN.toFixed(2)} * wetShare) * (1.0 - ${PUDDLE_DARKEN.toFixed(2)} * wetPuddle);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${SNOW_COLOR}), snowAmount);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${SOOT_COLOR}), sootAmount);
   }
 `;
 const FRAGMENT_ROUGHNESS = /* glsl */ `
   roughnessFactor = mix(roughnessFactor, min(roughnessFactor, ${WET_ROUGHNESS.toFixed(2)}), wetShare);
   roughnessFactor = mix(roughnessFactor, ${PUDDLE_ROUGHNESS.toFixed(2)}, wetPuddle);
   roughnessFactor = mix(roughnessFactor, ${SNOW_ROUGHNESS.toFixed(2)}, snowAmount);
+  roughnessFactor = mix(roughnessFactor, 0.95, sootAmount);
 `;
 
 function after(shader: string, chunk: string, code: string): string {
@@ -117,6 +132,8 @@ export class WetGround {
   private readonly reach: THREE.DataTexture;
   private readonly wetness = { value: 0 };
   private readonly snow = { value: 0 };
+  private readonly soot = { value: 0 };
+  private readonly sootVent = { value: new THREE.Vector3() };
   private readonly puddles: { value: number };
   private started = false;
 
@@ -129,6 +146,8 @@ export class WetGround {
       wetness: this.wetness,
       wetPuddles: this.puddles,
       snowCover: this.snow,
+      wetSoot: this.soot,
+      wetVent: this.sootVent,
       wetReach: { value: this.reach },
       wetGrid: { value: new THREE.Vector4(minX, minZ, columns, rows) },
     };
@@ -147,6 +166,12 @@ export class WetGround {
       material.dispose();
       material.needsUpdate = true;
     }
+  }
+
+  /** The soot on the scenery 0..1 (a light cover on the volcano's ground, full in the flood) and the vent it thins from. */
+  setSoot(level: number, vent?: { readonly x: number; readonly y: number; readonly z: number }): void {
+    this.soot.value = level;
+    if (vent) this.sootVent.value.set(vent.x, vent.y, vent.z);
   }
 
   /** The first call takes the ground as the weather has left it, so whoever joins in a storm does not watch it soak or pile up. */

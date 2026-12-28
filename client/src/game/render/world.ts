@@ -12,6 +12,9 @@ import type { SightLine, Watched } from './security-cameras.ts';
 import { SnowView } from './snow.ts';
 import { WeatherView } from './weather-view.ts';
 import { WetGround } from './wet-ground.ts';
+import { lavaMaterial, pixelScaleOf, setVolcanoFrame } from './volcano-lava.ts';
+import { basaltMaterial } from './volcano-rock.ts';
+import type { LavaDetail } from './volcano-lava.ts';
 import { signMaterial } from './store-signs.ts';
 import { TEX, TEX_SCALE } from './textures.ts';
 import { isPhoneScreenLook, PHONE_LOOKS, pictureOf, type PhoneScreenLook } from './phone-screen-look.ts';
@@ -63,7 +66,7 @@ const ACCENT_TEXTURES: ReadonlySet<Mat> = new Set(['container', 'crate', 'charco
 /** What a box is drawn as: its map material, or the bright galvanised sheet of an air duct. */
 type Look = Mat | 'duct' | PhoneScreenLook;
 
-function materialFor(look: Look, christmas: boolean, accent: string | undefined): THREE.Material {
+function materialFor(look: Look, christmas: boolean, accent: string | undefined, detail: LavaDetail): THREE.Material {
   if (isPhoneScreenLook(look)) return phoneScreenMaterial(look);
   // Ducts ring as metal but need a light, low-metalness sheet so they do not read as dark concrete indoors.
   if (look === 'duct') return new THREE.MeshStandardMaterial({ map: TEX.metal(), roughness: 0.35, metalness: 0.2, vertexColors: true });
@@ -117,7 +120,9 @@ function materialFor(look: Look, christmas: boolean, accent: string | undefined)
       return new THREE.MeshStandardMaterial({ color: '#c9ecff', emissive: '#6fbfe6', emissiveIntensity: 0.22, transparent: true, opacity: 0.9, roughness: 0.3, metalness: 0.05, depthWrite: false });
     case 'lava':
       // Molten rock: self-lit orange-red; its emissive intensity scales at night with `emissives` in `applyLook`.
-      return new THREE.MeshStandardMaterial({ color: '#b01800', emissive: '#ff3a00', emissiveIntensity: 1.5, roughness: 0.6 });
+      return lavaMaterial(detail, 0.5);
+    case 'basalt':
+      return basaltMaterial(detail);
     case 'plant':
       return new THREE.MeshStandardMaterial({ map: TEX.plant(), roughness: 0.9, vertexColors: true, side: isWalkIn(mat) ? THREE.DoubleSide : THREE.FrontSide });
     default: {
@@ -161,7 +166,17 @@ export interface WorldView {
   setQuality(profile: QualityProfile): void;
   /** The weather of the map now (null where it has none). The view reads the levels each frame; nothing is copied. */
   setWeather(mix: WeatherMix | null): void;
+  /** The volcano's frame: its clock, the flood and glow levels, the soot (the cover on the scenery), and the viewport's height. Writes uniforms only. */
+  setVolcano(frame: VolcanoFrame, camera: THREE.PerspectiveCamera): void;
   dispose(): void;
+}
+
+export interface VolcanoFrame {
+  readonly time: number;
+  readonly flood: number;
+  readonly glow: number;
+  readonly soot: number;
+  readonly viewportHeightPx: number;
 }
 
 const WHITE = new THREE.Color(1, 1, 1);
@@ -459,7 +474,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     geo.setAttribute('color', new THREE.Float32BufferAttribute(bk.col, 3));
     geo.setIndex(bk.idx);
     geo.computeBoundingSphere();
-    const material = materialFor(mat, map.id === 'shopping-natal', map.theme.accent);
+    const material = materialFor(mat, map.id === 'shopping-natal', map.theme.accent, profile.lavaDetail);
     materials.set(mat, material);
     const mesh = new THREE.Mesh(geo, material);
     const caster = !isBrandMat(mat) && !isPhoneScreenLook(mat) && !['glass', 'water', 'ice', 'lava', 'lime', 'lamp', 'glow', 'screen', 'ground', 'carpet', 'eitri', 'logo'].includes(mat);
@@ -605,6 +620,11 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       u.lunarEclipse.value = lunarEclipse;
       u.solarEclipse.value = solarEclipse;
       u.solarProgress.value = solarProgress;
+    },
+    setVolcano(frame, camera) {
+      setVolcanoFrame({ time: frame.time, flood: frame.flood, glow: frame.glow, pixelScale: pixelScaleOf(camera, frame.viewportHeightPx) });
+      const vent = map.props.find((prop) => prop.kind === 'volcanoSmoke');
+      wet?.setSoot(frame.soot, vent?.kind === 'volcanoSmoke' ? { x: vent.x, y: vent.y, z: vent.z } : undefined);
     },
     watching: () => props.watching(),
     watch(people, clear) {

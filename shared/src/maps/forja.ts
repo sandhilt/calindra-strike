@@ -37,7 +37,7 @@ function volcano(b: MapBuilder): void {
     const half = CONE_BASE_HALF_UNITS - tier * CONE_STEP_IN_UNITS;
     const y = ANVIL_TOP + tier * CONE_TIER_UNITS;
     // Dark rock all the way up: the lighter 'brick' texture read as cream next to the glowing lava.
-    b.add(-half, y, -half, half, y + CONE_TIER_UNITS, half, 'charcoal', { tint: tier % 2 ? 0xb07a5c : 0xffffff });
+    b.add(-half, y, -half, half, y + CONE_TIER_UNITS, half, 'basalt', { tint: tier % 2 ? 0xb07a5c : 0xffffff });
   }
   const crater = ANVIL_TOP + CONE_TIERS * CONE_TIER_UNITS;
   b.deco(-CRATER_HALF_UNITS, crater, -CRATER_HALF_UNITS, CRATER_HALF_UNITS, crater + LAVA_THICKNESS_UNITS, CRATER_HALF_UNITS, 'lava');

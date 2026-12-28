@@ -8,6 +8,7 @@ export const SURFACE_OF: Readonly<Record<BaseMat, Surface>> = {
   ground: 'ground',
   concrete: 'concrete',
   charcoal: 'concrete',
+  basalt: 'concrete',
   clip: 'concrete',
   white: 'plaster',
   eitri: 'plaster',

@@ -369,7 +369,7 @@ export function createScenarioExplorer(
       eruptionGlow = undefined;
     }
     if (wanted && !eruptionLava) {
-      eruptionLava = createEruptionLava(map, QUALITY[quality], vent);
+      eruptionLava = createEruptionLava(map, QUALITY[quality]);
       eruptionLavaMap = map;
       scene.add(eruptionLava.mesh);
       if (vent && QUALITY[quality].eruptionFx > 0) {
@@ -380,7 +380,6 @@ export function createScenarioExplorer(
     eruptionBox.classList.toggle('hidden', !wanted);
     if (!wanted || !eruptionLava || !eruptionState) return;
     eruptionLava.setLevel(lavaLevelUnits(eruptionState.view, eruptionState.at));
-    eruptionLava.setTime(now / 1000);
     eruptionGlow?.setShare(eruptionState.mood.glow);
     // The banner's words change once a second, so the box is only rebuilt when they do; the phase plays its sound once.
     const banner = eruptionBanner(eruptionState.view, eruptionState.at, false);

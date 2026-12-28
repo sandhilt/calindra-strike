@@ -38,6 +38,8 @@ export type BaseMat =
   | 'ice'
   /** Molten rock: drawn glowing, never solid and shot through, and it burns feet that stand in it (`lavaAt`). */
   | 'lava'
+  /** The volcano's cone rock: drawn as basalt with glowing seams (look only; the client draws it, the boxes still collide as stone). */
+  | 'basalt'
   | 'mirror';
 
 /** A brand mat is a store sign, drawn whole on each face like the banners. */

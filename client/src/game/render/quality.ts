@@ -1,3 +1,4 @@
+import type { LavaDetail } from './volcano-lava.ts';
 /**
  * Graphics tiers. Every per-tier difference lives in this one table, so the
  * renderer, the world builder and the effects read a profile instead of
@@ -92,6 +93,8 @@ export interface QualityProfile {
   weatherParticles: number;
   /** The volcano's lava moves: the crust drifts and the glow shimmers. On for high and low; performance draws the same plane still. The lava itself is drawn on every tier, since it kills. */
   lavaAnimated: boolean;
+  /** The volcano's lava and rock detail: 2 the full look (high), 1 fewer octaves (low), 0 one still octave, with the plain rock (performance). */
+  lavaDetail: LavaDetail;
   /** Share of the eruption's extra particles (lava blocks thrown from the crater, the warning's embers, the falling ash): 1 on high, half on low, 0 on performance. */
   eruptionFx: number;
   /** Rain wets the scenery it reaches: darker, shinier surfaces and puddles (high and low; performance keeps the plain shader). */
@@ -137,6 +140,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     skyClouds: true,
     weatherParticles: 1,
     lavaAnimated: true,
+    lavaDetail: 2,
     eruptionFx: 1,
     wetGround: true,
     wetPuddles: true,
@@ -169,6 +173,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     skyClouds: true,
     weatherParticles: 0.5,
     lavaAnimated: true,
+    lavaDetail: 1,
     eruptionFx: 0.5,
     wetGround: true,
     wetPuddles: false,
@@ -201,6 +206,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     skyClouds: false,
     weatherParticles: 0,
     lavaAnimated: false,
+    lavaDetail: 0,
     eruptionFx: 0,
     wetGround: false,
     wetPuddles: false,

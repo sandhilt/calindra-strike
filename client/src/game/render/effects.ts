@@ -147,10 +147,10 @@ export class Effects {
   /** Ripples where feet meet water. */
   readonly water: WaterFx;
 
-  constructor(private readonly scene: THREE.Scene) {
+  constructor(private readonly scene: THREE.Scene, now?: () => number) {
     const tgeo = new THREE.BoxGeometry(0.6, 0.6, 1);
     tgeo.translate(0, 0, -0.5);
-    this.gun = new GunFx(scene);
+    this.gun = new GunFx(scene, Math.random, now);
     this.water = new WaterFx(scene);
     // Each pooled tracer owns its material, so a shot seen through the fog can fade its own tracer (`projectile`'s fade).
     const tracerMaterial = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });

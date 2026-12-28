@@ -7,6 +7,7 @@ import type { ViewPose } from '../game/render/viewmodel.ts';
 import { WEATHER_IDS, type WeatherId } from '@calindra-strike/shared';
 import { GAME_MODES, type GameMode } from '@calindra-strike/shared';
 import { type EclipseChoice, type ExplorerStart } from './climate.ts';
+import { parseClock, parseStudio, type ClockStart, type StudioStart } from './studio.ts';
 import type { InspectView } from './model-inspect.ts';
 import { LAPTOP_STAGE_CHOICES, type LaptopStage } from './scenario-mode.ts';
 import { parseCarrying, parseSpectate, type Carrying, type SpectateChoice } from './scenario-spectate.ts';
@@ -50,22 +51,29 @@ export interface ViewerRequest {
   /** With the animated inspector, starts with the gloves and sleeves on (`hands=1`, its **mãos** row), to look at what the hands do. */
   hands: boolean;
   view: InspectView | null;
+  /** The scene clock (`speed=0.25`, `pause=1`, `at=2`), in all three views. */
+  clock: ClockStart;
+  /** The explorer's studio (`scene=1`, `cam=`, `camt=`, `play=1`, `tod=night`, `hud=0`, `shake=1`, `gun=0`, `record=5`). */
+  studio: StudioStart;
 }
 
 /** Where the scenario explorer opens for a viewer request: the Forja and its climate, or a game mode's objective, when the URL names one. */
 /** Whether the viewer URL asks for the scenario explorer: a climate, a game mode, a spectator camera or something carried. */
 export function opensScenario(request: ViewerRequest | null | undefined): boolean {
-  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.spectate !== null || request.carry !== null || request.aura !== null || request.fall !== null);
+  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.spectate !== null || request.carry !== null || request.aura !== null || request.fall !== null || request.studio.scene);
 }
 
 export function scenarioStartOf(request: ViewerRequest | null | undefined): ExplorerStart {
   if (!request) return {};
   const climate: ExplorerStart = request.weather
     ? { map: request.map ?? 'forja', climate: request.weather, flash: request.flash }
-    : request.gameMode
-      ? { map: request.map ?? undefined, mode: request.gameMode, laptop: request.laptop ?? undefined, story: request.story ?? undefined }
-      : {};
-  const base: ExplorerStart = request.eclipse ? { ...climate, eclipse: request.eclipse } : climate;
+    : {};
+  const objective: ExplorerStart = request.gameMode
+    ? { map: climate.map ?? request.map ?? undefined, mode: request.gameMode, laptop: request.laptop ?? undefined, story: request.story ?? undefined }
+    : {};
+  const studio: ExplorerStart = request.studio.scene && request.map ? { map: request.map } : {};
+  const scene: ExplorerStart = { ...studio, ...climate, ...objective };
+  const base: ExplorerStart = request.eclipse ? { ...scene, eclipse: request.eclipse } : scene;
   const standIn: ExplorerStart = request.spectate !== null || request.carry !== null
     ? { map: base.map ?? request.map ?? undefined, spectate: request.spectate ?? undefined, carry: request.carry ?? undefined, walking: request.walk }
     : {};
@@ -140,6 +148,8 @@ export function viewerRequest(search: string): ViewerRequest | null {
     animate: params.get('animate') === '1',
     hands: params.get('hands') === '1',
     view: parseInspectView(params.get('view')),
+    clock: parseClock(params),
+    studio: parseStudio(params),
   };
 }
 

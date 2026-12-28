@@ -44,15 +44,23 @@ import { paintLaptopOverlay } from '../game/laptop/overlay.ts';
 import { SCENARIOS } from '../game/laptop/scenarios.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { SKY_CHOICES, climateChoicesOf, climateFunction, climateOnMap, eclipseFormed, skyStateOf, skyViewAngles, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
+import { dayCycleAt, type DayCycle } from '@calindra-strike/shared';
 import { DAY_EXPOSURE, buildLooks, createLook, dimForSolarEclipse, mixLooks, type DayLook } from '../game/render/day-look.ts';
 import { advanceCloudDrift, createCloudDrift } from '../game/render/cloud-drift.ts';
 import { gradeForWeather } from '../game/render/weather-look.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
 
+import type { SceneClock, SceneFrame } from './scene-clock.ts';
+import { boundToGame, typingIn, type StudioStart } from './studio.ts';
+import { createStudio } from './studio-panel.ts';
+import { createTimeControls } from './time-controls.ts';
 import { castSpray, chooseRainbow, sprayReady, sprayRequested, standingPose, type RainbowMode } from './scenario-spray.ts';
 import { lookDirection, shotPaths, spawnWalker, ticksDue, walkButtons, weaponRequest } from './scenario-walk.ts';
 
 const DEFAULT_FOV = 74;
+/** The keys that fly the camera, and the walker's movement buttons: moving takes the camera back from a path. */
+const FLY_CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ControlLeft', 'ControlRight'];
+const MOVE_BUTTONS = BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT | BTN.JUMP | BTN.DUCK;
 const CLIMATE_HINT = 'só nos mapas com tempo, como a Forja';
 const NO_CLIMATE_HINT = 'este mapa não tem clima: escolha a Forja para testar';
 const MOUSE_YAW_DEGREES = 0.022;
@@ -104,7 +112,10 @@ export function createScenarioExplorer(
   getGun: () => ViewModel,
   onLock: (locked: boolean) => void,
   resetStats: () => void,
-  start: ExplorerStart = {},
+  start: ExplorerStart,
+  clock: SceneClock,
+  studioStart: StudioStart,
+  setClean: (clean: boolean) => void,
 ) {
   const canvas = renderer.domElement;
   const listeners = new AbortController();
@@ -145,6 +156,12 @@ export function createScenarioExplorer(
   const cloudDrift = createCloudDrift();
   let heardStrike = -1;
   let bedAt = 0;
+  /** The scene clock's time of the frame on show, which everything that animates runs on; `realNow` is the page's, for sounds. */
+  let sceneNow = performance.now();
+  let realNow = sceneNow;
+  /** The **ciclo do dia** of the studio, graded into the daylight base. */
+  const todLook = createLook();
+  const cycle: DayCycle = { phase: 'day', next: 'afternoon', blend: 0 };
   // `flash=1` on the viewer URL holds the lightning at its peak, so a still picture shows the flash.
   const holdFlash = start.flash ?? false;
   let pose: FlyPose;
@@ -351,8 +368,9 @@ export function createScenarioExplorer(
         const screen = overlayFor(laptopStage, laptopStory, now);
         laptopOverlay.classList.toggle('hidden', screen === null);
         // Repainted at the tier's laptop refresh rate, as the 3D screen is, so a weak tier does not redraw it every frame.
-        if (screen && now >= overlayAt) {
-          overlayAt = now + QUALITY[quality].laptopScreenRefreshMs;
+        // Throttled on the page clock, so a change of stage still paints while the scene is paused.
+        if (screen && realNow >= overlayAt) {
+          overlayAt = realNow + QUALITY[quality].laptopScreenRefreshMs;
           paintLaptopOverlay(laptopOverlay, screen);
         }
       },
@@ -451,7 +469,7 @@ export function createScenarioExplorer(
     carry = 0;
   }
 
-  const gunShown = () => (showGun || mode === 'walk') && spectate === 'own';
+  const gunShown = () => spectate === 'own' && studio.gun !== 'hide' && (studio.gun === 'show' || showGun || mode === 'walk');
 
   function setMode(next: Mode) {
     if (next === mode) return;
@@ -551,7 +569,8 @@ export function createScenarioExplorer(
   const shotFx = new ShotFx();
   function getEffects(): Effects {
     if (!effects) {
-      effects = new Effects(scene);
+      // Barrel smoke heats and cools on the scene clock, as the rest does.
+      effects = new Effects(scene, () => sceneNow / 1000);
       effects.setQuality(quality);
     }
     return effects;
@@ -586,7 +605,7 @@ export function createScenarioExplorer(
   function fire(shot: ShotInfo) {
     const def = weaponDef(shot.weapon);
     const paths = shotPaths(collision, shot);
-    shotFx.play(def, shot.dirs.length, performance.now(), (start, end) => {
+    shotFx.play(def, shot.dirs.length, sceneNow, (start, end) => {
       playRound(shot, start, paths.slice(start / 3, end / 3));
     });
   }
@@ -771,8 +790,14 @@ export function createScenarioExplorer(
    * writes values, and runs every frame, so the sky and the weather are the same on every map.
    */
   function applyLight(now: number) {
-    skyStateOf(sky, now, skyState, eclipseFormed(performance.now() - skyPickedAt));
-    mixLooks(graded, dayLook, looks.night, skyState.night);
+    skyStateOf(sky, now, skyState, eclipseFormed(now - skyPickedAt));
+    let base = dayLook;
+    if (studio.tod !== null) {
+      dayCycleAt(studio.tod * 1000, cycle);
+      mixLooks(todLook, looks[cycle.phase], looks[cycle.next], cycle.blend);
+      base = todLook;
+    }
+    mixLooks(graded, base, looks.night, skyState.night);
     // The light comes from where the sky puts it: the night's moon side at night, so the shadows match the moon.
     sunDir.copy(graded.sunDir);
     dimForSolarEclipse(graded, skyState.solar);
@@ -790,8 +815,8 @@ export function createScenarioExplorer(
       gradeForWeather(graded, levels, flash);
       world.setWeather(levels);
       world.setClouds(levels.cloud, advanceCloudDrift(cloudDrift, levels.wind, now));
-      if (soundsOn && now >= bedAt) {
-        bedAt = now + BED_REFRESH_MS;
+      if (soundsOn && realNow >= bedAt) {
+        bedAt = realNow + BED_REFRESH_MS;
         audio().setWeatherBed(weatherBedLevels(true, false, levels));
       }
     }
@@ -875,14 +900,22 @@ export function createScenarioExplorer(
   }, options);
   document.addEventListener('mousemove', (event) => {
     // A raised scope turns as slowly as it does in a match: the aim's own mouse scale.
-    if (locked()) pose = lookBy(pose, event.movementX, event.movementY, settings.sensitivity * aimSens * MOUSE_YAW_DEGREES * DEG);
+    if (!locked()) return;
+    if (!studio.playing && (event.movementX || event.movementY)) studio.release();
+    pose = lookBy(pose, event.movementX, event.movementY, settings.sensitivity * aimSens * MOUSE_YAW_DEGREES * DEG);
   }, options);
   // The aim button is the right one: its menu would cover the view and break the hold.
   window.addEventListener('contextmenu', (event) => {
     if (locked()) event.preventDefault();
   }, options);
   window.addEventListener('keydown', (event) => {
-    if (!locked() || event.metaKey) return;
+    if (event.metaKey || event.ctrlKey && !locked()) return;
+    // The studio's keys work with or without the mouse, except while typing and for a key the player bound to the game.
+    if (!event.repeat && !typingIn(event.target) && !boundToGame(settings.bindings, event.code) && studio.hotkey(event.code)) {
+      event.preventDefault();
+      return;
+    }
+    if (!locked()) return;
     event.preventDefault();
     pressed.add(event.code);
     if (mode === 'walk') pendingWeapon = weaponRequest(event.code, settings.bindings) || pendingWeapon;
@@ -925,9 +958,43 @@ export function createScenarioExplorer(
   const fallButton = h('button', {
     class: 'btn', type: 'button', text: 'derrubar o portador', onclick: () => fallCarrier(camera.position),
   });
-  const controls = group(
+  const mapRowOf = () => choiceRow('mapa', maps.map((v) => ({ v, label: v.name })), () => map, selectMap, nothing);
+  let mapRow = mapRowOf();
+  /** A pasted shot names its map and climate: show them, and the rows that say so. */
+  function showScene(id: string | null, weather: string | null) {
+    const next = maps.find((m) => m.id === id);
+    if (next) selectMap(next);
+    selectClimate(climateChoicesOf(map.weather).find((c) => c.v === weather)?.v ?? 'auto');
+    syncClimateRow();
+    const row = mapRowOf();
+    mapRow.replaceWith(row);
+    mapRow = row;
+  }
+  const time = createTimeControls(clock, 'estúdio: tempo');
+  const studio = createStudio({
+    canvas,
+    camera,
+    scene,
+    distanceAhead: (eye, d, max) => collision.trace(eye.x, eye.y, eye.z, d.x, d.y, d.z, max)?.t ?? max,
+    sceneState: () => ({
+      map: map.id,
+      weather: map.weather && climate !== 'auto' ? climate : null,
+      eclipse: sky === 'auto' ? null : sky,
+      gameMode: preview === 'none' ? null : preview,
+      laptop: laptopStage,
+      story: laptopStory,
+      aura: aura === 'none' ? null : aura,
+      carry: carrying === 'none' ? null : carrying,
+      walk: carrierWalking,
+    }),
+    quality: () => quality,
+    showScene,
+    setClean,
+    timeChanged: () => time.redraw(),
+  }, clock, studioStart);
+  const scenarioRows = group(
     'cenário',
-    choiceRow('mapa', maps.map((v) => ({ v, label: v.name })), () => map, selectMap, nothing),
+    mapRow,
     choiceRow<Mode>('movimento', [{ v: 'fly', label: 'voar' }, { v: 'walk', label: 'andar' }], () => mode, setMode, nothing),
     weaponPicker('arma', WEAPONS, weapon, (id) => {
       // Picking a gun shows it, as the checkbox would, so the choice is seen at once.
@@ -946,7 +1013,7 @@ export function createScenarioExplorer(
     climateRow,
     choiceRow<SkyChoice>('céu', SKY_CHOICES, () => sky, (v) => {
       sky = v;
-      skyPickedAt = performance.now();
+      skyPickedAt = sceneNow;
       aimAtSky();
     }, nothing, 'eclipse solar escurece o dia no meio do sol; eclipse lunar põe a lua de sangue na noite'),
     checkRow('sons do cenário', 'ambientes, fontes e a música das caixas', () => soundsOn, setSounds, nothing),
@@ -979,6 +1046,8 @@ export function createScenarioExplorer(
     h('small', { class: 'hint', text: `Clique no cenário para entrar. Voar: WASD move, Espaço sobe, Ctrl desce e Shift acelera. Andar: WASD anda, Espaço pula, Ctrl agacha, Shift corre, clique esquerdo atira (numa arma travada, bate nela) e R recarrega. ${aimKey} mira nos dois modos: fecha o campo de visão da arma, abre a luneta das armas que têm uma e levanta o escudo. ${sprayKey} pinta a parede à frente, nos dois modos. Esc volta ao painel.` }),
   );
 
+  const controls = h('div', {}, [time.element, studio.element, scenarioRows]);
+
   orientSun();
   resetPose();
   syncStandIn();
@@ -986,11 +1055,18 @@ export function createScenarioExplorer(
   holdCarrierFall();
   if (start.mode) setPreview(start.mode);
   resize();
+  studio.start();
   return {
     controls,
+    /** Draws the time rows again, after a key changed the clock. */
+    timeChanged: () => time.redraw(),
     overlays: [jamLine, auraEdge, laptopOverlay, scopeHost],
     resize,
-    update(now: number, dt: number) {
+    /** `frame` is the scene clock's, `real` the page's: the free camera, the camera path and the sounds keep real time. */
+    update(frame: SceneFrame, real: SceneFrame) {
+      const { now, dt } = frame;
+      sceneNow = now;
+      realNow = real.now;
       shotFx.update(now);
       auraElapsed += dt;
       if (!carrierCorpse?.parent) carrierCorpse = undefined;
@@ -1006,12 +1082,28 @@ export function createScenarioExplorer(
           right: axis(pressed.has('KeyD'), pressed.has('KeyA')),
           up: axis(pressed.has('Space'), either('ControlLeft', 'ControlRight')),
           fast: either('ShiftLeft', 'ShiftRight'),
-        }, dt);
+        }, real.dt);
       }
-      const eye: FlyPose = (spectating && spectatorPose(spectate, followed, collision, map.bounds, pose)) || pose;
+      // Moving by hand takes the camera back from a path.
+      const moving = mode === 'walk'
+        ? (walkButtons(pressed, settings.bindings) & MOVE_BUTTONS) !== 0
+        : FLY_CODES.some((code) => pressed.has(code));
+      if (locked() && moving) studio.release();
+      const path = studio.pathFrame(real.dt);
+      // Flying, the camera stays where the path left it.
+      if (path && mode === 'fly') {
+        pose = path.pose;
+        baseFov = path.fov ?? baseFov;
+      }
+      const eye: FlyPose = path?.pose ?? ((spectating && spectatorPose(spectate, followed, collision, map.bounds, pose)) || pose);
       camera.position.set(eye.x, eye.y, eye.z);
       camera.rotation.set(eye.pitch, eye.yaw, 0, 'YXZ');
-      applyAim(dt);
+      applyAim(real.dt);
+      if (path?.fov !== undefined && path.fov !== camera.fov) {
+        camera.fov = path.fov;
+        camera.updateProjectionMatrix();
+      }
+      studio.frame(camera, real.dt);
       followShadow(world.sun, eye.x, eye.z, sunDir);
       world.sky.position.copy(camera.position);
       applyLight(now);
@@ -1029,7 +1121,7 @@ export function createScenarioExplorer(
         const f = lookDirection(eye.yaw, eye.pitch);
         sfx.setListener(camera.position.x, camera.position.y, camera.position.z, f.x, f.y, f.z);
       }
-      loops?.update(dt, camera.position);
+      loops?.update(real.dt, camera.position);
       effects?.update(dt, (x, y, z) => Math.max(0, collision.groundBelow(x, y, z, 0)));
       activeScene?.update(now, auraElapsed, dt);
       fallButton.disabled = !standIn?.root.parent || !!carrierCorpse?.parent;
@@ -1058,6 +1150,8 @@ export function createScenarioExplorer(
       if (gunShown()) getGun().render(renderer);
     },
     dispose() {
+      studio.dispose();
+      setClean(false);
       shotFx.clear();
       listeners.abort();
       jamLine.remove();

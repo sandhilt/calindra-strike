@@ -1923,6 +1923,26 @@ input:focus-visible {
   display: none;
 }
 
+/* The studio's clean picture: nothing over the canvas but the scene's own. */
+.dbg-clean .dbg-panel,
+.dbg-clean .dbg-perf,
+.dbg-clean .jam-notice {
+  display: none !important;
+}
+
+.dbg-panel .dbg-shot {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--mono);
+  font-size: 11px;
+  white-space: pre;
+}
+
+.dbg-panel input[type='number'] {
+  width: 100%;
+  box-sizing: border-box;
+}
+
 .dbg-panel .menu-body {
   grid-template-columns: minmax(0, 1fr);
 }

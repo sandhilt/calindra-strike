@@ -4,7 +4,7 @@ import { getMaps } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { QUALITY } from '../src/game/render/quality.ts';
 import {
-  buildToyTrains, trainHornAt, trainLoopUnits, trainPose, trainPuffAt,
+  buildToyTrains, trackLoop, trainHornAt, trainLoopUnits, trainPose, trainPuffAt,
   TRAIN_ENGINE_OFFSET_UNITS, TRAIN_SPEED_UNITS_PER_SECOND, type ToyTrain,
 } from '../src/game/render/toy-train.ts';
 
@@ -34,6 +34,31 @@ test('the train rests on the near straight and completes a tangent-continuous lo
       assert.ok(Math.hypot(a.x - repeat.x, a.z - repeat.z) < 1e-8);
     }
   }
+});
+
+test('the track is one closed loop under the whole path of the train', () => {
+  const view = buildToyTrains([train], QUALITY.performance, () => new THREE.Texture());
+  assert.ok(view);
+  const track = view.object.children[2];
+  assert.ok(track instanceof THREE.Mesh);
+  track.updateMatrixWorld();
+  const ray = new THREE.Raycaster();
+  const down = new THREE.Vector3(0, -1, 0);
+  const topAt = (x: number, z: number) => {
+    ray.set(new THREE.Vector3(x, train.y + 50, z), down);
+    return ray.intersectObject(track)[0]?.point.y;
+  };
+  const periodMs = trainLoopUnits(train) * 1000 / TRAIN_SPEED_UNITS_PER_SECOND;
+  for (let t = 0; t < periodMs; t += 20) {
+    const at = pose(t);
+    for (const [across, top] of [[-4, 4], [0, 3], [4, 4]] as const) {
+      const y = topAt(at.x + across * Math.sin(at.yaw), at.z + across * Math.cos(at.yaw));
+      assert.ok(y !== undefined && y >= train.y + top - 1e-4 && y < train.y + top + 0.5, `${across} across the track at ${t} ms`);
+    }
+  }
+  const loop = trackLoop(train);
+  const gaps = loop.map((p, i) => Math.hypot(p.x - loop[(i + 1) % loop.length].x, p.z - loop[(i + 1) % loop.length].z));
+  assert.ok(Math.max(...gaps) <= 2 * train.halfX, 'the last point joins the first');
 });
 
 test('puff and horn times are deterministic and have bounded gaps', () => {
@@ -84,7 +109,7 @@ test('only high updates car matrices and creates puffs, including after a tier c
   view.update(0, 300);
   assert.equal(wagons.instanceMatrix.version, stoppedVersion);
   assert.ok(rest.visible && !moving.visible);
-  assert.equal(view.object.children.length, 2);
+  assert.equal(view.object.children.length, 3, 'no puffs left behind, only the parked train, the moving one and the track');
 });
 
 test('several puffs are in the air at once, each older one left earlier', () => {

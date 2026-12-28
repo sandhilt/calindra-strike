@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- The toy train's track in the Brinco Center is drawn by the client along the path the train drives (`trackLoop` and `addTrack` in `client/src/game/render/toy-train.ts`): bed, rails and sleepers form one closed band, so the rails no longer cross or stop short at the corners. The corners have a 14 unit radius instead of 6, and the eight straight bars left the shared map (`toDeBrinques` in `shared/src/maps/shopping-boutiques.ts`). No `PROTOCOL_VERSION` bump, since the removed boxes were look-only.
 - In the release video module the topic banner sits in the top left corner, the Batata Quente lines stay clear of the player and the announcer card leaves the audio menu in view (`agenda.mjs`).
 - A server with bots prepares bot navigation only for the maps in its rotation, not for every map, so one with `GAME_MAPS` set opens its port sooner (`Game` in `server/src/game.ts`). The MCP integration test waits until the server answers or exits instead of a fixed number of tries, so a busy machine no longer fails it.
 - `PROTOCOL_VERSION` is 59: the mall kiosk walls changed size, and the client collides with them from its own copy of the map (`docs/protocol.md`).

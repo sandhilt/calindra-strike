@@ -206,10 +206,14 @@ function smallKiosk(b: MapBuilder, x: number, z: number, brand: KioskBrand, role
   const half = SMALL_KIOSK / 2;
   const front = z + half;
   const body = { tint: PAINT };
-  b.block(x, z - half + KIOSK_WALL / 2, SMALL_KIOSK, KIOSK_WALL, SMALL_KIOSK_HEIGHT, 'white', 0, body);
-  for (const side of [-1, 1]) b.block(x + side * (half - KIOSK_WALL / 2), z, KIOSK_WALL, SMALL_KIOSK, SMALL_KIOSK_HEIGHT, 'white', 0, body);
-  b.block(x, front - KIOSK_WALL / 2, SMALL_KIOSK, KIOSK_WALL, KIOSK_COUNTER_HEIGHT, 'white', 0, body);
-  b.block(x, front - KIOSK_WALL / 2, SMALL_KIOSK, KIOSK_WALL, SMALL_KIOSK_HEIGHT - KIOSK_WINDOW_TOP, 'white', KIOSK_WINDOW_TOP, body);
+  // The side walls run the full depth and stop under the roof; the back and the counter walls stand between them. No two
+  // walls share a corner, so no two outer faces share a plane (the roof band and the walls flickered where they met).
+  const wallTop = SMALL_KIOSK_HEIGHT - KIOSK_ROOF;
+  const between = SMALL_KIOSK - 2 * KIOSK_WALL;
+  b.block(x, z - half + KIOSK_WALL / 2, between, KIOSK_WALL, wallTop, 'white', 0, body);
+  for (const side of [-1, 1]) b.block(x + side * (half - KIOSK_WALL / 2), z, KIOSK_WALL, SMALL_KIOSK, wallTop, 'white', 0, body);
+  b.block(x, front - KIOSK_WALL / 2, between, KIOSK_WALL, KIOSK_COUNTER_HEIGHT, 'white', 0, body);
+  b.block(x, front - KIOSK_WALL / 2, between, KIOSK_WALL, wallTop - KIOSK_WINDOW_TOP, 'white', KIOSK_WINDOW_TOP, body);
   b.block(x, z, SMALL_KIOSK, SMALL_KIOSK, KIOSK_ROOF, 'white', SMALL_KIOSK_HEIGHT - KIOSK_ROOF, body);
   b.add(x - half, 0, z - half, x + half, SMALL_KIOSK_HEIGHT - KIOSK_ROOF, z + half, 'clip', { visible: false, shoot: true });
   b.deco(x - half - 4, SMALL_KIOSK_HEIGHT, z - half - 4, x + half + 4, SMALL_KIOSK_HEIGHT + 6, z + half + 4, 'white', tint);

@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import { markup, placeCards } from '../video/engine/cards.ts'
+import { cameraHook } from '../video/engine/camera.ts'
 import { layerFrame } from '../video/engine/compose.ts'
-import { validateShot } from '../video/engine/film.ts'
+import { needsBefore, validateShot } from '../video/engine/film.ts'
+import { stageProblems } from '../video/game/stage.ts'
+import { SCENES } from '../video/episodes/novidades-upstream/stages-v8.ts'
 import { ambientFilters, mixSound } from '../video/engine/music.ts'
 import { score } from '../video/engine/score.ts'
 import { levelScore } from '../video/engine/level.ts'
@@ -18,8 +22,8 @@ import { measured } from '../video/episodes/novidades-upstream/timing.ts'
 
 test('novidades-upstream resolves every cut and nested source at the measured speech timings', () => {
   const t = timeline({ ...episode, CUES, CUTS }, measured)
-  assert.equal(t.total, 754.8 + 4)
-  assert.equal(t.cuts.reduce((n, c) => n + c.frames, 0), 22764)
+  assert.equal(t.total, 830.9 + 8)
+  assert.equal(t.cuts.reduce((n, c) => n + c.frames, 0), 25167)
   const ids = new Set(t.blocks.map(b => b.id))
   for (const item of [...CUES, ...episode.LINES, ...episode.GAME]) assert.ok(ids.has(item.block), item.block)
   for (const c of CUTS) validateShot(SHOTS, c.shot)
@@ -77,6 +81,41 @@ test('the topic column lights exactly one topic in every narrated scene of novid
   assert.ok(konami)
   assert.equal(topicsAt(konami.start + 6), '')
   assert.equal(topicsAt(blocks[4].start, 'roll'), '')
+  const shops = blocks.find(b => b.id === 'lojas')
+  assert.ok(shops)
+  assert.notEqual(topicsAt(shops.end - 16), '')
+  assert.equal(topicsAt(shops.end - 10), '', 'the shop signs stay in view')
+})
+
+test('every change of subject gets a banner or a breath, and finished chapters fold', () => {
+  const { agenda, topicsAt, bannerAt, TOPICS } = createRequire(import.meta.url)('../video/episodes/novidades-upstream/agenda.mjs')
+  const { blocks, total } = timeline({ ...episode, CUES, CUTS }, measured)
+  const narrated = blocks.filter(b => b.id !== 'cover').map(b => ({ ...b, start: b.start - 8, end: b.end - 8 }))
+  agenda(narrated, [], episode.LINES)
+  for (const [i, b] of narrated.entries()) {
+    const listed = TOPICS.some(([, topics]: [string, [string, string][]]) => topics.some(([id]) => id.split(',')[0] === b.id))
+    const announced = narrated[i - 1]?.id.startsWith('b_')
+    assert.equal(!!bannerAt(b.start + 0.5), listed && !announced && b.id !== 'shop', b.id)
+  }
+  assert.equal(topicsAt(total - 8 - 6).match(/<i>✓/g)?.length, TOPICS.length - 1)
+})
+
+test('the film leaves out the bomb site letters at the size the game draws them', () => {
+  const bomb = readFileSync(new URL('../../client/src/game/render/bomb.ts', import.meta.url), 'utf8')
+  const size = bomb.match(/SITE_LABEL_SIZE_UNITS = (\d+)/)?.[1]
+  assert.ok(cameraHook.includes('this.scale.x === ' + size))
+})
+
+test('the hand staged scenes are clear, in frame and on the floor', () => {
+  for (const [id, scene] of Object.entries(SCENES)) assert.deepEqual(stageProblems(scene), [], id)
+})
+
+test('the cover holds the old menu and dissolves into the new one, filmed from the older checkout', () => {
+  const cover = SHOTS.e00f
+  assert.ok('compose' in cover)
+  assert.deepEqual(cover.compose.layers.map(l => [l.shot, l.at ?? 0]), [['oldMenu', 0], ['newMenu', 2.2], ['newMenu', 4]])
+  assert.ok(needsBefore(SHOTS, ['e00f']) && needsBefore(SHOTS, ['ba0']))
+  assert.ok(!needsBefore(SHOTS, ['newMenu', 'v8l1']))
 })
 
 test('source frame selection supports offsets, retiming, looping and last-frame holds', () => {
@@ -170,11 +209,15 @@ test('a shot used by a breath block appears in no other cut', () => {
   const cuts = CUTS.map(cut => {
     const block = blockAt(start + 0.01)
     start += cut.seconds
-    return { shot: cut.shot, breath: !!block?.breath }
+    return { shot: cut.shot, breath: !!block?.breath, inPoint: cut.inPoint ?? 0, seconds: cut.seconds }
   })
-  cuts.forEach(({ shot, breath }, i) => {
+  cuts.forEach(({ shot, breath, inPoint, seconds }, i) => {
     if (!breath) return
-    for (const [j, other] of cuts.entries()) if (j !== i) assert.notEqual(other.shot, shot, shot + ' at cut ' + j)
+    for (const [j, other] of cuts.entries()) {
+      // one take may run on from the breath into the block it announces
+      const runsOn = j === i + 1 && other.inPoint === inPoint + seconds
+      if (j !== i && !runsOn) assert.notEqual(other.shot, shot, shot + ' at cut ' + j)
+    }
   })
   assert.ok(cuts.some(c => c.breath))
 })

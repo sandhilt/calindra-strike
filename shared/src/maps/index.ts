@@ -7,6 +7,7 @@ import { withSpeakerSpots } from './speaker-spots.ts';
 import type { MapDef } from './types.ts';
 
 export * from './types.ts';
+export { coplanarOverlaps, type CoplanarOverlap } from './coplanar.ts';
 export * from './brands.ts';
 export * from './stations.ts';
 export * from './staff.ts';

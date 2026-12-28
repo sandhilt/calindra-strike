@@ -38,7 +38,7 @@ export function flowAt(keys: Key[], seconds: number) {
 export const cameraHook = `(async () => {
   const url = performance.getEntriesByType('resource').find(r => /deps\\/three\\.js/.test(r.name))?.name
   if (!url) throw Error('Missing Three module')
-  const { PerspectiveCamera, Mesh } = await import(url)
+  const { PerspectiveCamera, Mesh, Sprite } = await import(url)
   const proto = PerspectiveCamera.prototype, update = proto.updateMatrixWorld
   proto.updateMatrixWorld = function(force) {
     if (window.__cam && this.far > 2000) {
@@ -54,6 +54,12 @@ export const cameraHook = `(async () => {
       const e = this.matrixWorld.elements
       window.__eye = [this.position.x,this.position.y,this.position.z,-e[8],-e[9],-e[10]]
     }
+  }
+  // The bomb site letters (108 units) float at head height and fill the frame of a camera near a site.
+  const spriteUpdate = Sprite.prototype.updateMatrixWorld
+  Sprite.prototype.updateMatrixWorld = function(force) {
+    if (this.scale.x === 108) this.visible = false
+    spriteUpdate.call(this,force)
   }
   const meshUpdate = Mesh.prototype.updateMatrixWorld
   Mesh.prototype.updateMatrixWorld = function(force) {

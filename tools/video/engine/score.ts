@@ -27,6 +27,9 @@ export type Theme =
   | 'lms'
   | 'gincana'
   | 'cover'
+  | 'reveal'
+  | 'anthem'
+  | 'anthemBed'
   | 'arsenal'
   | 'fx'
   | 'jam'
@@ -362,6 +365,83 @@ export function score({ blocks: script, cues }: Timeline, synth: Synth) {
     }
     fade(e)
   }
+  // The opening theme: electro rock in A minor at 150 BPM. 'anthem' plays Am F C G in eight step chords with the
+  // full lead and a fill on E. 'anthemBed' sits under a voice: a chord lasts a bar and the lead only answers.
+  const lead = [[[0, 69, 3], [3, 72, 2], [6, 74, 2], [8, 77, 3], [11, 76, 2], [14, 72, 2]],
+    [[0, 72, 3], [3, 76, 2], [6, 79, 2], [8, 74, 3], [11, 71, 2], [14, 74, 2]]]
+  const opening: [root: number, chord: number[]][] = [[33, [12, 15, 19]], [29, [16, 19, 24]], [36, [12, 16, 19]], [31, [16, 19, 24]]]
+  function bass(t: number, n: number, d: number, a: number) {
+    voice(t, d, a, 0, 0.004, (u) => {
+      const q = tau * hz(n) * u
+      return Math.tanh(1.5 * (sin(q) + 0.45 * sin(2 * q) + 0.22 * sin(3 * q))) * exp((-2.5 * u) / d)
+    })
+  }
+  function saw(t: number, d: number, n: number, a: number, p: number, drive: number, soft: number) {
+    voice(t, d, a, p, 0.005, (u) => {
+      let x = 0
+      for (const detune of [0.997, 1.003])
+        for (let h = 1; h <= 4; h++) x += sin(tau * hz(n) * detune * h * u) / h ** soft
+      return Math.tanh(drive * x * 0.6) * exp((-1.9 * u) / d)
+    })
+  }
+  function anthem(s: number, e: number, voiced: boolean) {
+    const step = 0.1,
+      per = voiced ? 16 : 8
+    for (let k = 0; s + k * step < e - 0.01; k++) {
+      const t = s + k * step,
+        i = k % 16,
+        bar = k >> 4,
+        turn = !voiced && k >= 32 && k < 40
+      const [r, chord] = turn ? [28, [16, 19, 24]] as const : opening[Math.floor(k / per) % 4]
+      const fill = turn ? k - 32 : voiced && bar % 4 === 3 && i >= 12 ? i - 8 : -1
+      if ((bar % 4 === 3 ? [0, 6, 8, 12, 14, 15] : [0, 6, 8, 14]).includes(i) && fill < 4) {
+        kick(t, 0.68)
+        tone(t, 0.1, 1400, 0.022, 0, 90, 0)
+      }
+      if ((i === 4 || i === 12) && fill < 0) {
+        snap(t, 0.42)
+        clap(t, 0.38)
+      }
+      if (bar % 2 && i === 15 && fill < 0) snap(t, 0.16)
+      if (fill >= 4) {
+        tone(t, 0.2, [180, 150, 120, 95][fill - 4] ?? 95, 0.34, (fill - 5.5) * 0.3, 12, 0.35, 50)
+        snap(t, 0.16 + 0.07 * (fill - 4))
+      }
+      if (i % 4 === 2 && fill < 4) air(t, 0.12, 0.14, 0.3, 4500, 9500, 0.001, 16)
+      if (i % 2 && fill < 4) air(t, 0.05, 0.075, -0.35, 5000, 9000, 0.001, 40)
+      if ([0, 2, 3, 6, 8, 10, 12, 14].includes(i) && fill < 4) {
+        const d = [0, 6, 8, 12].includes(i) ? 0.2 : 0.11
+        bass(t, r + (i === 6 || i === 14 ? 12 : 0), d, 0.4)
+        if (r < 33 && i !== 6 && i !== 14) bass(t, r + 12, d, 0.13)
+      }
+      if (([0, 6, 12].includes(i) || (per === 8 && i === 8)) && fill < 4)
+        for (const [j, n] of chord.entries())
+          saw(t, turn ? 0.32 : i === 12 ? 0.42 : 0.34, r + n, voiced ? 0.045 : 0.085, (j - 1) * 0.7, 1.3, 1.4)
+      if (!voiced && fill < 0)
+        for (const [at, n, length] of lead[bar % 2])
+          if (at === i) saw(t, length * step + 0.08, n, 0.16, at % 4 ? -0.18 : 0.18, 1.6, 1.3)
+      if (!voiced && fill === 0) saw(t, 0.36, 76, 0.16, 0, 1.6, 1.3)
+      if (voiced && bar % 4 > 1 && fill < 0 && [0, 6, 8].includes(i))
+        saw(t, 0.28, r + (i === 6 ? 43 : 36), 0.045, i % 4 ? 0.18 : -0.18, 1.4, 1.4)
+    }
+  }
+  // A thin pulse while the old picture waits, a hit at the middle of the block and the anthem after it.
+  function reveal(s: number, e: number) {
+    const u = (e - s) / 8
+    for (const [j, at] of [0.1, 0.9, 1.7, 2.5, 2.9, 3.3, 3.5, 3.7].entries()) {
+      tone(s + at * u, Math.min(0.45, (3.83 - at) * u), hz(28), 0.27 + j * 0.024, 0, 7, 0.3, 40)
+      if (j < 4) tone(s + (at + 0.2) * u, 0.28, hz(28), 0.17, 0, 9, 0.3, 30)
+    }
+    for (const [n, a, p, from] of [[57, 0.07, -0.5, 0.1], [60, 0.05, 0.5, 0.1], [64, 0.06, 0, 0.1], [68, 0.07, 0.2, 2.1]])
+      tone(s + from * u, (3.85 - from) * u, hz(n), a, p, 0.1, 0.3, 0, (3.85 - from) * u * 0.8)
+    for (const p of [-0.6, 0.6]) air(s + 1.9 * u, 1.93 * u, 0.3, p, 350, 5200, 1.7 * u, 1)
+    for (let i = 0; i < 14; i++) snap(s + (3.72 - 1.35 * (1 - i / 14) ** 1.4) * u, 0.06 + i * 0.02)
+    const hit = s + 4 * u
+    tone(hit, 1.6, hz(33), 0.36, 0, 2.4, 0.3, 85)
+    for (const p of [-0.45, 0.45]) air(hit, 1.1, 0.26, p, 2200, 9500, 0.002, 3.8)
+    bell(hit + 0.02, hz(81), 0.08, 0.25, 1.5)
+    anthem(hit, e, false)
+  }
   function section({ theme: id = 'keys', start: s, end: e, progression = 'dbga' }: Timeline['blocks'][number]) {
     if (id === 'silent') return
     if (!/^[dbgfcax]+$/.test(progression)) throw Error('Invalid chord sequence ' + progression)
@@ -404,6 +484,10 @@ export function score({ blocks: script, cues }: Timeline, synth: Synth) {
       whoosh(s + 1.9 * unit)
       clack(s + 3.2 * unit, 0.12, 0.65)
       rise(s + 3.3 * unit, 0.7 * unit, 0.54)
+    } else if (id === 'reveal') {
+      reveal(s, e)
+    } else if (id === 'anthem' || id === 'anthemBed') {
+      anthem(s, e, id === 'anthemBed')
     } else if (id === 'end') {
       impact(s)
       hook(s, [69, 72, 74, 77, 76, 74])

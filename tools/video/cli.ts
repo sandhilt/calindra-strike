@@ -16,6 +16,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     gpu: { type: 'string' },
+    before: { type: 'string' },
     port: { type: 'string' },
     origin: { type: 'string', default: defaultOrigin },
     seconds: { type: 'string' },

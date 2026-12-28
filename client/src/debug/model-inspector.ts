@@ -97,6 +97,8 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
   let animate = false;
   let hands = false;
   let fit = 1;
+  /** The scene clock's time of the last frame, for a gun rebuilt between frames. */
+  let sceneNow = performance.now();
   /** Pixels of the screen's left side under the panel. */
   let covered = 0;
   let orbit: Orbit = { ...INSPECT_VIEWS[view], distance: 1, target: [0, 0, 0] };
@@ -145,7 +147,7 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
     if (animate && animation) {
       animation.show(weapon, skin);
       animation.view.setHandsVisible(hands);
-      animation.step(performance.now(), 0);
+      animation.step(sceneNow, 0);
       box = visibleBox(rig);
     }
     const centre = box.getCenter(new THREE.Vector3());
@@ -317,8 +319,10 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
       addEdges();
       writeReadout();
     },
-    update(now: number, dt: number) {
-      if (animate) animation?.step(now, dt);
+    /** The gun animates on the scene clock; the turntable is a camera move and keeps real time. */
+    update(frame: { now: number; dt: number }, dt: number) {
+      sceneNow = frame.now;
+      if (animate) animation?.step(frame.now, frame.dt);
       if (turntable && !dragging) orbit = { ...orbit, yaw: orbit.yaw + TURNTABLE_RADIANS_PER_SECOND * dt };
       camera.position.set(...orbitPosition(orbit));
       camera.lookAt(...orbit.target);

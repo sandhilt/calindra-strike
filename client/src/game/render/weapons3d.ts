@@ -99,7 +99,7 @@ function buildShield(g: THREE.Group, skin: WeaponSkin): void {
   for (const x of [-7.1, 7.1]) bx(g, 2.8, 7.4, 2.6, mats.gun, x, 8.7, -0.6);
   bx(g, 17.6, 1.2, 3, finish.rim, 0, 14.1, -1.1);
   bx(g, 17.6, 1.2, 3, finish.rim, 0, -14.1, -1.1);
-  for (const x of [-8.5, 8.5]) bx(g, 1.2, 28, 3, finish.rim, x, 0, -1.1);
+  for (const x of [-8.5, 8.5]) bx(g, 1.2, 27.8, 3, finish.rim, x, 0, -1.1);
   bx(g, 11.6, 7.6, 0.5, mats.shieldGlass, ...SHIELD_WINDOW_CENTRE);
   for (const x of [-6.5, 6.5]) for (const y of [-9, 9]) bx(g, 1, 1, 0.6, finish.trim, x, y, 0.9);
   bx(g, 3, 5.6, 2.4, finish.grip, 0, 0, 1.6);
@@ -769,8 +769,9 @@ function buildRevolver(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamil
   rig.drum = buildDrum(g, drum, {
     ...cylinder, finish: mats.gun2,
     rims: [
-      { radius: radius + 0.04, length: 0.18, finish: mats.gun, z: -length / 2 + 0.09 },
-      { radius: radius + 0.04, length: 0.18, finish: mats.gun, z: length / 2 - 0.09 },
+      // Each rim stands 0.05 proud of the drum's end, past the bores' caps (0.02 proud): flush, the faces fought (Draupnir).
+      { radius: radius + 0.04, length: 0.18, finish: mats.gun, z: -length / 2 + 0.04 },
+      { radius: radius + 0.04, length: 0.18, finish: mats.gun, z: length / 2 - 0.04 },
     ],
     bore: { offset: 0.7, radius: 0.27, length: length + 0.04 },
     flute: { offset: radius - 0.025, width: 0.42, depth: 0.15, length: length - 0.32 },
@@ -832,7 +833,7 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
   modelBox(g, geometry.barrel, mats.steel);
   const { magazine, stock: smgStock } = geometry;
   const smgMag = boxMagazine(g, magazine.shape, 0, mats.gun2);
-  if (magazine.kind === 'straight') bx(smgMag, 2.2, 0.6, 2.8, mats.lime, 0, -4.6, 0);
+  if (magazine.kind === 'straight') bx(smgMag, 2.1, 0.6, 2.8, mats.lime, 0, -4.6, 0);
   bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 1, -0.3);
   if ('frame' in smgStock) {
     for (const [width, height, length, y, z, x = 0] of smgStock.frame) {
@@ -841,12 +842,13 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
   } else stock(g, smgStock);
   if (magazine.kind === 'top') {
     const [width, height, length] = magazine.shape;
-    bx(smgMag, width, 0.3, length * 0.65, mats.lime, 0, height / 2, 0);
+    bx(smgMag, width, 0.3, length * 0.65, mats.lime, 0, height / 2 + 0.15, 0);
     modelBox(g, magazine.sight, mats.gun);
     if (rig.dot) reflexSight(g, rig.dot);
     rig.magDown.set(0, 1, 0);
   } else {
-    bx(g, 3.1, 0.5, 10, mats.lime, 0, 3.85, -3);
+    // Ends 0.05 inside the receiver's ends: flush, the rail's end faces shared the receiver's planes (Hel).
+    bx(g, 3.1, 0.5, 9.9, mats.lime, 0, 3.85, -3);
     if (rig.dot) reflexSight(g, rig.dot);
     rig.magDown = magDownFor(magazine.shape[5]);
   }
@@ -1123,7 +1125,13 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
   bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 0, -0.3);
   stock(g, geometry.stock);
   const [stockWidth, , stockLength, stockY, stockZ] = geometry.stock.shape;
-  if (geometry.stock.kind === 'fixed') bx(g, stockWidth + 0.1, 0.6, stockLength - 2, mats.lime, 0, stockY + 1.5, stockZ);
+  if (geometry.stock.kind === 'fixed') {
+    // The trim starts at the receiver's back face: inside the receiver its sides would share the receiver's planes (Vidar).
+    const receiverBack = geometry.receiver[4] + geometry.receiver[2] / 2;
+    const rear = stockZ + (stockLength - 2) / 2;
+    const front = Math.max(stockZ - (stockLength - 2) / 2, receiverBack);
+    bx(g, stockWidth + 0.1, 0.6, rear - front, mats.lime, 0, stockY + 1.5, (rear + front) / 2);
+  }
   const { optic } = geometry;
   if (rig.dot) reflexSight(g, rig.dot);
   else if (optic === 'iron') post(g, geometry.handguard, 0, guardZ, 0.5, 0.5, rig.sightTop, mats.gun);

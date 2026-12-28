@@ -28,6 +28,8 @@ export type BaseMat =
   | 'tile'
   | 'plant'
   | 'screen'
+  /** A phone or tablet screen: the client draws it with a phone picture (clock, app grid, camera, music), not the advert. */
+  | 'phoneScreen'
   | 'sofa'
   | 'eitri' // official Eitri icon banner
   | 'logo' // Calindra Strike logo banner
@@ -114,9 +116,15 @@ export type MapProp =
   | { kind: 'plaque'; x: number; y: number; z: number; yaw: number; width: number; height: number; text: PlaqueId }
   /** A wall grille with a fan behind it, a hum nearby and a faint wisp of vapour. It faces local -z. */
   | { kind: 'vent'; x: number; y: number; z: number; yaw: number; width: number; height: number }
-  /** A flickering flame of `size` units tall standing on its base point: coals, a wood oven mouth, a flame grill. Look only. */
-  | { kind: 'flame'; x: number; y: number; z: number; size: number; burner?: true }
+  /**
+   * A flickering flame of `size` units tall standing on its base point: coals, a wood oven mouth, a flame grill. `ring` draws
+   * short tongues round the outside of the pan or pot over it instead of one cone: `all` round the whole footprint, `sides`
+   * only at its two ends where skewers stand behind it (the client's `kitchen-flame.ts`). Look only.
+   */
+  | { kind: 'flame'; x: number; y: number; z: number; size: number; burner?: true; ring?: 'all' | 'sides' }
   | { kind: 'steam'; x: number; y: number; z: number }
+  /** A deep fryer's vat whose top stands at (x, y, z): the oil lies one unit above it and its basket drops onto the grate over it. Look only; the vat itself is a Box. */
+  | { kind: 'fryer'; x: number; y: number; z: number }
   /** Ash and smoke rising from a volcano crater centred on (x, y, z), `radius` wide at the vent. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */
   | { kind: 'volcanoSmoke'; x: number; y: number; z: number; radius: number }
   /** Soot rising from a chimney or smokestack whose mouth is centred on (x, y, z), `radius` wide: the same puffs as a crater, smaller, lower and lighter. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */
@@ -139,6 +147,9 @@ export type MapProp =
   | { kind: 'lift'; x: number; z: number; yaw: number; width: number; depth: number; height: number; stops: readonly LiftStopDoor[]; festive?: true };
 
 export type PropKind = MapProp['kind'];
+
+/** A seat for Hora de almoçar: its floor point, how high the seat is over the floor, and the heading (`yaw`, as `rotation.y`) that faces its table. */
+export interface LunchSeat { x: number; y: number; z: number; height: number; yaw: number }
 
 /** A volume exposed to falling snow, in world units. */
 export interface SnowTheme {
@@ -206,6 +217,8 @@ export interface MapDef {
   airdropPoints: { x: number; z: number }[];
   /** Food court counters where Hora de almoçar seats colleagues; empty on maps that cannot play it. */
   restaurants: { x: number; y: number; z: number; name: string; brand: FoodBrand }[];
+  /** Food court chairs and benches the colleagues sit on, beside the restaurants' tables; empty where Hora de almoçar cannot be played. */
+  seats: readonly LunchSeat[];
   /** Named floors, lowest first; empty on maps with a single level. Agents read the floor they stand on from it. */
   floors: readonly { y: number; name: string }[];
   /** Glass lifts of the map; empty where there are none. */

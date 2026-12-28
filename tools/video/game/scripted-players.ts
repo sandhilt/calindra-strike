@@ -37,6 +37,11 @@ export function replay(rows: ReturnType<typeof record>) {
     window.pump = ms => {
       while (live && next < rows.length && rows[next][0] <= ms) live.emit(rows[next++][1])
     }
+    // The client smooths each pong into its server clock, so a burst sets it: the page clock runs while the
+    // page loads and warms up, and the replay does not. ms is the replay time the next drawn frame should show.
+    window.__sync = ms => {
+      for (let i = 0; i < 80; i++) live?.emit(JSON.stringify({ t: 'pong', c: performance.now(), s: epoch + ms }))
+    }
     window.WebSocket = class extends EventTarget {
       static OPEN = 1
       readyState = 0

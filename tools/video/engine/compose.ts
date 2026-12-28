@@ -15,8 +15,12 @@ export type Layer = {
   speed?: number
   seconds?: number
   loop?: boolean
+  /** Seconds the layer takes to fade in, from `at`. */
+  fade?: number
 }
 export type Composition = {
+  /** The colour behind the layers, where they leave part of the frame empty. */
+  background?: string
   grade?: { gamma: number; contrast: number }
   layers: Layer[]
   overlay?: (time: number) => string
@@ -29,6 +33,10 @@ export function layerFrame(layer: Layer, time: number) {
   const length = seconds === undefined ? Infinity : Math.round(seconds * FPS)
   if (!(speed > 0 && from >= 0 && length > 0)) throw Error('Invalid layer ' + layer.shot)
   return Math.round(from * FPS) + (loop ? frame % length : Math.min(frame, length - 1))
+}
+
+export function layerAlpha({ at = 0, fade = 0 }: Layer, time: number) {
+  return fade > 0 ? Math.min(1, Math.max(0, (time - at) / fade)) : 1
 }
 
 export async function compose(o: Options, spec: Composition, dir: string, first: number, frames: number,
@@ -50,18 +58,20 @@ export async function compose(o: Options, spec: Composition, dir: string, first:
         const frame = layerFrame(layer, time)
         const path = paths.get(layer.shot)
         if (!path || frame < 0) return []
-        return [{ ...layer, data: readFileSync(join(path, frame + '.jpg'), 'base64') }]
+        return [{ ...layer, alpha: layerAlpha(layer, time), data: readFileSync(join(path, frame + '.jpg'), 'base64') }]
       })
       await tab.eval(`(async () => {
         const ctx = document.querySelector('canvas').getContext('2d')
-        ctx.clearRect(0,0,1920,1080)
+        ctx.fillStyle = ${JSON.stringify(spec.background ?? '#17181c')}
+        ctx.fillRect(0,0,1920,1080)
         const labels = document.querySelector('#labels')
         labels.innerHTML = ${JSON.stringify(spec.overlay?.(time) ?? '')}
         const full = [0,0,1920,1080]
-        for (const {data, box=full, crop=full, label} of ${JSON.stringify(layers)}) {
+        for (const {data, box=full, crop=full, label, alpha} of ${JSON.stringify(layers)}) {
           const image = new Image()
           image.src = 'data:image/jpeg;base64,' + data
           await image.decode()
+          ctx.globalAlpha = alpha
           ctx.drawImage(image, ...crop, ...box)
           if (label) {
             ctx.font = 'bold 24px sans-serif'
@@ -70,6 +80,7 @@ export async function compose(o: Options, spec: Composition, dir: string, first:
             ctx.fillStyle = '#fff'
             ctx.fillText(label,box[0]+10,box[1]+box[3]-9,box[2]-20)
           }
+          ctx.globalAlpha = 1
         }
       })()`)
       const prefix = spec.grade ? 'raw-' : ''

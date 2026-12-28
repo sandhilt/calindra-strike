@@ -230,8 +230,7 @@ export const COMPUTER_TINTS = {
   mouse: 0xf0f0f0,
 } as const;
 
-/** Centre-to-centre distance of the three desks on a Semsunga table, and the table's centre line. */
-const COMPUTER_SLOT_SPACING = 28;
+/** The Semsunga table centre line and top, from the table centre toward the customer at +z. */
 export const SEMSUNGA_TABLE_Z = 140;
 export const SEMSUNGA_TABLE_TOP = 34;
 
@@ -241,11 +240,6 @@ interface ComputerSpec {
   readonly accent: Hex;
 }
 
-const SEMSUNGA_COMPUTERS: readonly ComputerSpec[] = [
-  { screen: 0xc3eeff, accent: 0x2ecc71 },
-  { screen: 0xd8d4ff, accent: 0x3b82f6 },
-  { screen: 0xb5edff, accent: 0xff7a1a },
-];
 
 /** Sizes in units. Z offsets are from the table centre line, toward the customer at +z. */
 const FACE_PROUD_UNITS = 0.4;
@@ -344,42 +338,183 @@ export function computer(r: Room, x: number, spec: ComputerSpec): void {
   r.box(x + TAG_X_OFFSET, z + TAG_Z_OFFSET, TAG_WIDTH, TAG_DEPTH, TAG_HEIGHT, top, 'white', TAG_TINT);
 }
 
+/** Semsunga's blue: the till, the shop trim, the sign's wordmark and the giant phone's body. */
+const SEMSUNGA_BLUE = 0x1428a0;
+/** Phone finishes on the tables and the case wall, each its own tint. */
+export const PHONE_FINISHES = { navy: SEMSUNGA_BLUE, sky: 0x7fb2ff, mint: 0x8fe3c7, lilac: 0xc9b6ff, white: 0xf5f7fb } as const;
+const CASE_TINTS: readonly Hex[] = Object.values(PHONE_FINISHES);
+/** The lit glass of a phone on show, the dark hinge of a foldable, the yellow price card and the laptop on the service counter. */
+export const PHONE_SCREEN_TINT = 0xc3eeff;
+export const FOLDABLE_HINGE_TINT = 0x161616;
+export const PRICE_TAG_TINT = 0xffe14d;
+export const LAPTOP_SCREEN_TINT = 0xd8d4ff;
+/** The giant phone's body and the launch totem's body, so a test can find them. */
+export const GIANT_PHONE_TINT = 0x0d1b5e;
+export const TOTEM_TINT = 0x2a2e38;
+
+/** Slab phone bodies in units: width and height, the small and the big model. */
+const SLAB_SIZES = { small: { width: 6.5, height: 13 }, big: { width: 8, height: 17 } } as const;
+type SlabSize = keyof typeof SLAB_SIZES;
+const PHONE_DEPTH = 1.2;
+const SCREEN_DEPTH = 0.2;
+/** The screen sits proud of the body's front face; its centre is this far in front of the phone's centre. */
+const SCREEN_OFFSET_Z = PHONE_DEPTH / 2 + SCREEN_DEPTH / 2;
+const STAND_PLATE = { width: 10, depth: 6, height: 0.8 } as const;
+/** The wedge behind a phone leans it back: it touches the body's back face. */
+const STAND_WEDGE = { width: 8, depth: 1.8, height: 3 } as const;
+const CARD = { offsetX: 7.5, offsetZ: 4.5, width: 3.5, depth: 0.4, height: 2.2 } as const;
+const CABLE_LENGTH = 4;
+const BOOK = { panelOffset: 3.9, panelWidth: 7.4, height: 14, hingeWidth: 0.4, plateWidth: 16 } as const;
+const FLIP = { lowerHeight: 12, foldDepth: 5.4, foldThick: 0.8, foldOffsetZ: 3 } as const;
+const GIANT = { x: 104, z: 244, width: 26, depth: 3, height: 66, plinthWidth: 36, plinthDepth: 20, bodyBase: 1.6 } as const;
+const TOTEM = { x: -96, z: 246, width: 14, depth: 6, height: 110, plateWidth: 18, plateDepth: 10 } as const;
+
+/** The stand a phone or foldable rests on: a plate, and a wedge behind the body that leans it back. */
+function phoneStand(r: Room, x: number, z: number, y: number, plateWidth: number = STAND_PLATE.width): void {
+  r.box(x, z, plateWidth, STAND_PLATE.depth, STAND_PLATE.height, y, 'metal', ALUMINIUM);
+  r.box(x, z - (PHONE_DEPTH / 2 + STAND_WEDGE.depth / 2), STAND_WEDGE.width, STAND_WEDGE.depth, STAND_WEDGE.height, y + STAND_PLATE.height, 'metal', ALUMINIUM);
+}
+
+/** The yellow price card beside a phone, and a security cable running from its stand to the table's front edge. */
+function priceAndCable(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z + STAND_PLATE.depth / 2 + CABLE_LENGTH / 2, 0.5, CABLE_LENGTH, 0.5, y, 'charcoal', DRIVE_TINT);
+  r.box(x + CARD.offsetX, z + CARD.offsetZ, CARD.width, CARD.depth, CARD.height, y, 'white', PRICE_TAG_TINT);
+}
+
+/** A slab phone on its stand, its screen toward the aisle (+z), in a small or a big size. */
+function slabPhone(r: Room, x: number, z: number, y: number, size: SlabSize, finish: Hex): void {
+  const { width, height } = SLAB_SIZES[size];
+  phoneStand(r, x, z, y);
+  const base = y + STAND_PLATE.height;
+  r.box(x, z, width, PHONE_DEPTH, height, base, 'white', finish);
+  r.box(x, z + SCREEN_OFFSET_Z, width - 1.2, SCREEN_DEPTH, height - 1.6, base + 0.8, 'phoneScreen', PHONE_SCREEN_TINT);
+  priceAndCable(r, x, z, y);
+}
+
+/** A foldable half open like a flip: the lower half stands on its stand, the upper half folds forward over the hinge with its screen up. */
+function flipPhone(r: Room, x: number, z: number, y: number, finish: Hex): void {
+  phoneStand(r, x, z, y);
+  const base = y + STAND_PLATE.height;
+  const fold = base + FLIP.lowerHeight;
+  r.box(x, z, SLAB_SIZES.small.width, PHONE_DEPTH, FLIP.lowerHeight, base, 'white', finish);
+  r.box(x, z + FLIP.foldOffsetZ, SLAB_SIZES.small.width, FLIP.foldDepth, FLIP.foldThick, fold, 'white', finish);
+  r.box(x, z + FLIP.foldOffsetZ, SLAB_SIZES.small.width - 1.3, FLIP.foldDepth - 0.8, SCREEN_DEPTH, fold + FLIP.foldThick, 'phoneScreen', PHONE_SCREEN_TINT);
+  priceAndCable(r, x, z, y);
+}
+
+/** A foldable open like a book: two panels stand side by side on one stand, with a dark hinge between them. */
+function bookPhone(r: Room, x: number, z: number, y: number, finish: Hex): void {
+  phoneStand(r, x, z, y, BOOK.plateWidth);
+  const base = y + STAND_PLATE.height;
+  for (const side of [-1, 1]) {
+    const px = x + side * BOOK.panelOffset;
+    r.box(px, z, BOOK.panelWidth, PHONE_DEPTH, BOOK.height, base, 'white', finish);
+    r.box(px, z + SCREEN_OFFSET_Z, BOOK.panelWidth - 1.2, SCREEN_DEPTH, BOOK.height - 1.6, base + 0.8, 'phoneScreen', PHONE_SCREEN_TINT);
+  }
+  r.box(x, z, BOOK.hingeWidth, PHONE_DEPTH + 0.2, BOOK.height, base, 'charcoal', FOLDABLE_HINGE_TINT);
+  priceAndCable(r, x, z, y);
+}
+
+/** A case or a charger on the case wall: a case in a finish, or a charger with its cable. */
+const caseOrCharger: SideItem = (r, x, z, y, index) => {
+  if (index % 3 === 2) {
+    r.box(x, z, 4, 4, 2, y, 'white', 0xffffff);
+    r.box(x, z + 3.25, 0.6, 2.5, 0.6, y, 'charcoal', DRIVE_TINT);
+    return;
+  }
+  r.box(x, z, 6, 6, 2.4, y, 'white', CASE_TINTS[index % CASE_TINTS.length]);
+};
+
+/** Small earbuds in a tray, the two buds standing on it. */
+function sideEarbuds(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 8, 9, 1, y, 'white', 0xf5f5f7);
+  for (const dz of [-2.5, 2.5]) r.box(x, z + dz, 2, 2, 2, y + 1, 'white', 0xffffff);
+}
+
+/** A tablet on a low stand, screen up. */
+function tabletStand(r: Room, x: number, z: number, y: number): void {
+  r.box(x, z, 6, 6, 2, y, 'metal', ALUMINIUM);
+  tablet(r, x, z, y + 2);
+}
+
+/** Watches, earbuds and tablets on the right wall, in turn. */
+const watchEarbudOrTablet: SideItem = (r, x, z, y, index) => {
+  const kind = index % 3;
+  if (kind === 0) watchStand(r, x, z, y);
+  else if (kind === 1) sideEarbuds(r, x, z, y);
+  else tabletStand(r, x, z, y);
+};
+
+/** The giant phone near the door: a slab taller than a player on a plinth, its screen facing the entrance. Look only. */
+function giantPhone(r: Room): void {
+  r.box(GIANT.x, GIANT.z, GIANT.plinthWidth, GIANT.plinthDepth, 2, 0, 'metal', ALUMINIUM);
+  r.box(GIANT.x, GIANT.z, GIANT.width, GIANT.depth, GIANT.height, GIANT.bodyBase, 'white', GIANT_PHONE_TINT);
+  r.box(GIANT.x, GIANT.z + GIANT.depth / 2 + SCREEN_DEPTH / 2, GIANT.width - 4, SCREEN_DEPTH, GIANT.height - 6, GIANT.bodyBase + GIANT.height / 2, 'phoneScreen', PHONE_SCREEN_TINT);
+}
+
+/** The launch totem by the door: a slim standing post with a screen for the latest launches. Look only. */
+function launchTotem(r: Room): void {
+  r.box(TOTEM.x, TOTEM.z, TOTEM.plateWidth, TOTEM.plateDepth, 1.5, 0, 'metal', ALUMINIUM);
+  r.box(TOTEM.x, TOTEM.z, TOTEM.width, TOTEM.depth, TOTEM.height, 1.2, 'white', TOTEM_TINT);
+  r.box(TOTEM.x, TOTEM.z + TOTEM.depth / 2 + SCREEN_DEPTH / 2, TOTEM.width - 2, SCREEN_DEPTH, 40, 55, 'phoneScreen', PHONE_SCREEN_TINT);
+}
+
+/**
+ * Semsunga, a phone shop in blue and white: phones in five finishes on the two front tables, a flip and a book foldable,
+ * the case and charger wall and the watch, earbud and tablet wall on the sides, a service counter with one laptop at the back,
+ * three TVs above the till, and a giant phone and a launch totem by the door. The solids (tables, desk, till) are unchanged.
+ */
 function samsong(r: Room, half: number): void {
-  const tvSpacing = (2 * half - 24) / 5;
-  for (const column of [-2, -1, 0, 1, 2]) {
-    displayScreen(r, column * tvSpacing, 6, 76, tvSpacing - 10, 40, column % 2 ? 0xa4c8ff : 0xffffff);
-  }
   const aisleDisplay = half * 0.58;
-  till(r, 0, 110, 0x1428a0);
-  r.solid(-aisleDisplay, 140, 94, 56, 34, 0, 'white', 0xf2f4f8);
-  for (const z of [125, 152]) {
-    for (const dx of [-30, -10, 10, 30]) {
-      r.box(-aisleDisplay + dx, z, 12, 8, 2, 34, 'wood', 0xa8b1c2);
-      displayScreen(r, -aisleDisplay + dx, z, 36, 8, 15, z === 125 ? 0xd8d4ff : 0xb5edff);
-    }
+  const left = -aisleDisplay;
+  const right = aisleDisplay;
+  const top = SEMSUNGA_TABLE_TOP;
+  for (const [x, tint] of [[-44, 0xa4c8ff], [0, 0xffffff], [44, 0xa4c8ff]] as const) displayScreen(r, x, 6, 84, 36, 24, tint);
+  till(r, 0, 110, SEMSUNGA_BLUE);
+  // Left back counter: boxed phones on the shelf.
+  r.box(left, 16, 92, 20, 3, 45, 'desk', 0xe8ecf3);
+  for (const dx of [-30, 0, 30]) {
+    r.box(left + dx, 16, 23, 14, 16, 48, 'white', 0xe8ecf3);
+    r.box(left + dx, 23.3, 12, 0.6, 7, 52, 'white', SEMSUNGA_BLUE);
   }
-  r.solid(aisleDisplay, SEMSUNGA_TABLE_Z, 94, 56, SEMSUNGA_TABLE_TOP, 0, 'white', 0xf2f4f8);
-  SEMSUNGA_COMPUTERS.forEach((spec, i) => computer(r, aisleDisplay + (i - 1) * COMPUTER_SLOT_SPACING, spec));
-  r.solid(-aisleDisplay, 210, 92, 28, 38, 0, 'desk', 0x1428a0);
-  r.box(-aisleDisplay, 216, 83, 8, 2, 38, 'charcoal');
+  // Left front table: four slabs in a row, a flip and a book at the back.
+  r.solid(left, 140, 94, 56, 34, 0, 'white', 0xf2f4f8);
+  slabPhone(r, left - 36, 154, top, 'big', PHONE_FINISHES.navy);
+  slabPhone(r, left - 16, 154, top, 'small', PHONE_FINISHES.sky);
+  slabPhone(r, left + 4, 154, top, 'big', PHONE_FINISHES.white);
+  slabPhone(r, left + 24, 154, top, 'small', PHONE_FINISHES.mint);
+  flipPhone(r, left - 26, 126, top, PHONE_FINISHES.lilac);
+  bookPhone(r, left + 18, 126, top, PHONE_FINISHES.navy);
+  // Right front table: four slabs in a row and three smaller ones at the back.
+  r.solid(right, SEMSUNGA_TABLE_Z, 94, 56, SEMSUNGA_TABLE_TOP, 0, 'white', 0xf2f4f8);
+  slabPhone(r, right - 34, 154, top, 'big', PHONE_FINISHES.sky);
+  slabPhone(r, right - 14, 154, top, 'small', PHONE_FINISHES.white);
+  slabPhone(r, right + 6, 154, top, 'big', PHONE_FINISHES.navy);
+  slabPhone(r, right + 26, 154, top, 'small', PHONE_FINISHES.lilac);
+  slabPhone(r, right - 24, 126, top, 'small', PHONE_FINISHES.mint);
+  slabPhone(r, right + 4, 126, top, 'small', PHONE_FINISHES.sky);
+  slabPhone(r, right + 24, 126, top, 'big', PHONE_FINISHES.lilac);
+  // Service counter at the back: the laptop, a phone on the repair tray and a backup drive, under a blue board.
+  r.box(right, 16, 92, 18, 3, 45, 'desk', 0xe8ecf3);
+  laptopBody(r, right, 18, 48, LAPTOP_SCREEN_TINT);
+  r.box(right - 30, 17, 14, 10, 1.2, 48, 'metal', ALUMINIUM);
+  r.box(right - 30, 17, SLAB_SIZES.small.width, 1.2, 12, 49.2, 'white', PHONE_FINISHES.white);
+  r.box(right + 30, 16, 10, 7, 2.5, 48, 'charcoal', DRIVE_TINT);
+  r.box(right, 4.4, 40, 0.8, 10, 58, 'desk', SEMSUNGA_BLUE);
+  r.box(right, 5, 30, 0.4, 2, 62, 'white', 0xffffff);
+  // Front desk by the door: three screens on its top.
+  r.solid(left, 210, 92, 28, 38, 0, 'desk', SEMSUNGA_BLUE);
+  r.box(left, 216, 83, 8, 2, 38, 'charcoal');
   for (const dx of [-28, 0, 28]) {
-    r.box(-aisleDisplay + dx, 217, 9, 14, 2, 40, 'charcoal');
-    r.box(-aisleDisplay + dx, 217, 7, 11, 0.6, 42, 'screen');
-    r.box(-aisleDisplay + dx, 209, 1, 5, 0.5, 38, 'white');
+    r.box(left + dx, 217, 9, 14, 2, 40, 'charcoal');
+    r.box(left + dx, 217, 7, 11, 0.6, 42, 'screen');
+    r.box(left + dx, 209, 1, 5, 0.5, 38, 'white');
   }
-  r.box(aisleDisplay, 16, 92, 18, 3, 45, 'desk', 0xe8ecf3);
-  for (const dx of [-30, 0, 30]) {
-    const x = aisleDisplay + dx;
-    r.box(x, 16, 9, 10, 2, 48, 'charcoal');
-    r.box(x, 16, 2, 3, 17, 50, 'wood', 0xa8b1c2);
-    r.box(x, 16, 18, 5, 3, 64, 'charcoal');
-    for (const ear of [-7, 7]) r.box(x + ear, 16, 5, 6, 11, 53, 'charcoal');
-  }
-  r.box(-aisleDisplay, 16, 92, 20, 3, 45, 'desk', 0xe8ecf3);
-  for (const dx of [-30, 0, 30]) {
-    r.box(-aisleDisplay + dx, 16, 23, 14, 16, 48, 'white', 0xe8ecf3);
-    r.box(-aisleDisplay + dx, 23.3, 12, 0.6, 7, 52, 'white', 0x1428a0);
-  }
+  // Side walls: cases and chargers on the left, watches, earbuds and tablets on the right.
+  sideWallUnit(r, -1, half, 28, 96, [46, 72, 98], PHONE_FINISHES.white, caseOrCharger, 12);
+  sideWallUnit(r, 1, half, 28, 96, [46, 80], 0xe8ecf3, watchEarbudOrTablet, 16);
+  giantPhone(r);
+  launchTotem(r);
 }
 
 const FRAMES = [0x161616, 0xd71f26, 0x6b4a32, 0xf5f5f5];
@@ -389,19 +524,24 @@ const FRAMES = [0x161616, 0xd71f26, 0x6b4a32, 0xf5f5f5];
  * fights that surface for the pixel and flickers as the camera moves. Lenses sit this far above what holds them.
  */
 const LENS_LIFT_UNITS = 0.2;
+/** How far a lens's bottom stands above the bridge's bottom (units): both are drawn from the same level otherwise. */
+const LENS_BRIDGE_CLEAR_UNITS = 0.05;
 
 function glasses(r: Room, x: number, z: number, y: number, tint: Hex): void {
   const base = y + LENS_LIFT_UNITS;
-  r.box(x - 4.5, z, 7, 1.4, 5, base, 'glass', tint);
-  r.box(x + 4.5, z, 7, 1.4, 5, base, 'glass', tint);
+  // The bridge starts level with the lenses' bottom; the lenses start a hair higher, so the two bottoms never share a plane.
+  const lensBase = base + LENS_BRIDGE_CLEAR_UNITS;
+  r.box(x - 4.5, z, 7, 1.4, 5 - LENS_BRIDGE_CLEAR_UNITS, lensBase, 'glass', tint);
+  r.box(x + 4.5, z, 7, 1.4, 5 - LENS_BRIDGE_CLEAR_UNITS, lensBase, 'glass', tint);
   r.box(x, z, 3, 1.2, 1.2, base + 3, 'charcoal', 0x161616);
 }
 
 /** A pair of sunglasses lying on a table, lenses up. */
 function glassesFlat(r: Room, x: number, z: number, y: number, tint: Hex): void {
   const base = y + LENS_LIFT_UNITS;
-  r.box(x - 4.5, z, 7, 5, 1.4, base, 'glass', tint);
-  r.box(x + 4.5, z, 7, 5, 1.4, base, 'glass', tint);
+  const lensBase = base + LENS_BRIDGE_CLEAR_UNITS;
+  r.box(x - 4.5, z, 7, 5, 1.4 - LENS_BRIDGE_CLEAR_UNITS, lensBase, 'glass', tint);
+  r.box(x + 4.5, z, 7, 5, 1.4 - LENS_BRIDGE_CLEAR_UNITS, lensBase, 'glass', tint);
   r.box(x, z, 3, 1.2, 1.2, base, 'charcoal', 0x161616);
 }
 
@@ -716,7 +856,7 @@ const SCREEN_BLUE = 0x9fd3ff;
 /** A phone standing on its edge on the table, its screen turned to the aisle (+z). */
 function phone(r: Room, x: number, z: number, y: number): void {
   r.box(x, z, 7, 1.4, 12, y, 'charcoal', 0x1b1b1b);
-  r.box(x, z + 0.8, 6, 0.4, 10, y + 1, 'screen', SCREEN_BLUE);
+  r.box(x, z + 0.8, 6, 0.4, 10, y + 1, 'phoneScreen', SCREEN_BLUE);
 }
 
 /** The pear of the iPera sign in graphite, the colour of its logo. */
@@ -733,18 +873,23 @@ function pear(r: Room, x: number, z: number, y: number): void {
   for (const part of parts) r.box(x, z - PEAR_THICKNESS / 2, part.w, PEAR_THICKNESS, part.h, y + part.y, 'white', PEAR_GRAPHITE);
 }
 
-/** A laptop open on the table, its lid standing at the back edge with the screen toward the aisle and the store's pear on the back of the lid. */
-export function laptop(r: Room, x: number, z: number, y: number): void {
+/** A laptop open on the table, its lid standing at the back edge with the screen toward the aisle. */
+export function laptopBody(r: Room, x: number, z: number, y: number, screen: Hex): void {
   r.box(x, z, 20, 13, 1, y, 'metal', ALUMINIUM);
   r.box(x, z - 6, 20, 1, 13, y + 1, 'metal', ALUMINIUM);
-  r.box(x, z - 5.4, 18, 0.4, 11, y + 2, 'screen', SCREEN_BLUE);
+  r.box(x, z - 5.4, 18, 0.4, 11, y + 2, 'screen', screen);
+}
+
+/** iPera's laptop: a laptop body with the store's pear on the back of the lid. */
+export function laptop(r: Room, x: number, z: number, y: number): void {
+  laptopBody(r, x, z, y, SCREEN_BLUE);
   pear(r, x, z - 6.5, y + 5.2);
 }
 
 /** A tablet propped flat on the table, screen up. */
 function tablet(r: Room, x: number, z: number, y: number): void {
   r.box(x, z, 12, 8, 0.8, y, 'charcoal', 0x2b2f36);
-  r.box(x, z, 10.4, 6.4, 0.2, y + 0.8, 'screen', SCREEN_BLUE);
+  r.box(x, z, 10.4, 6.4, 0.2, y + 0.8, 'phoneScreen', SCREEN_BLUE);
 }
 
 /** A watch on a slim steel stand, its face up. */

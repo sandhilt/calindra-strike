@@ -9,7 +9,12 @@ import { record, replay, type Match } from '../game/scripted-players.ts'
 import { encode, type Options } from './io.ts'
 import { FPS, type Timeline } from './timeline.ts'
 
-export type Shot = ({ viewer: string } | { match: Match } | { replay: string; transform?: 'flaglessTdm'; player?: boolean } | { compose: Composition } | { lobby: true }) & {
+/** Spectator rows written by hand for a given length in seconds, as [milliseconds, message]. */
+export type Staged = (seconds: number) => [number, string][]
+
+export type Shot = ({ viewer: string } | { match: Match } | { replay: string; transform?: 'flaglessTdm'; player?: boolean } | { stage: Staged } | { compose: Composition } | { lobby: true }) & {
+  /** Film the older checkout of the game given with --before. */
+  before?: boolean
   setup?: string
   warmup?: number
   each?: string
@@ -48,10 +53,21 @@ export function validateShot(shots: Record<string, Shot>, id: string, path: stri
   } else shotTiming(shot)
 }
 
+export function needsBefore(shots: Record<string, Shot>, ids: string[]): boolean {
+  return ids.some(id => {
+    const shot = shots[id]
+    return 'compose' in shot ? needsBefore(shots, shot.compose.layers.map(l => l.shot)) : !!shot.before
+  })
+}
+
 export async function film(o: Options, timeline: Timeline, shots: Record<string, Shot>, stills: boolean) {
-const server = await createGameServer(o.out)
+  const older = needsBefore(shots, timeline.cuts.map(c => c.shot))
+  if (older && !o.before) throw Error('This episode films the game as it was: pass --before <checkout of the older game>')
+  const server = await createGameServer(o.out)
+  const past = older && o.before ? await createGameServer(o.out, o.before) : undefined
   try {
     await server.listen()
+    await past?.listen()
     async function render(i: string, cut: Timeline['cuts'][number], parents: string[]): Promise<string> {
       if (!Object.hasOwn(shots, cut.shot) || parents.includes(cut.shot)) throw Error('Invalid shot ' + cut.shot)
       const preview = stills && !parents.length
@@ -66,16 +82,19 @@ const server = await createGameServer(o.out)
       } else await page(o, async (tab) => {
         const { from, stepMs, elapsed } = shotTiming(shot)
 let source = CLOCK + gameSetup(shot.quality)
-        if ('match' in shot || 'replay' in shot) {
+        const played = 'match' in shot || 'replay' in shot || 'stage' in shot
+        if (played) {
           const duration = elapsed(cut.first + cut.frames)
-          const rows = 'match' in shot ? record(shot.match, duration) : recording(o.out, shot.replay, shot.transform)
+          const rows = 'match' in shot ? record(shot.match, duration)
+            : 'stage' in shot ? shot.stage(duration) : recording(o.out, shot.replay, shot.transform)
           if (rows[rows.length - 1][0] < duration * 1000 - 200) throw Error('Short recording for ' + cut.shot)
           if ('match' in shot) writeFileSync(join(o.out, i + '.json'), JSON.stringify(rows))
           source += replay(rows)
         }
         await tab.send('Page.enable') // without it Chrome ignores the script below
         await tab.send('Page.addScriptToEvaluateOnNewDocument', { source })
-await navigate(tab, server.httpServer.address().port, shot)
+        const host = shot.before && past ? past : server
+        await navigate(tab, host.httpServer.address().port, shot)
         await tab.eval(
           `document.head.append(Object.assign(document.createElement("style"),{textContent:${JSON.stringify(shot.css ?? '')}}));__clock.freeze()`,
         )
@@ -86,6 +105,7 @@ await navigate(tab, server.httpServer.address().port, shot)
           }
           await tab.eval('__clock.step(33)')
         }
+        if (played) await tab.eval('window.__sync(0)')
         for (let ms = 0; ms < from * 1000; ms += 100) {
           await tab.eval(
             `window.elapsed=${ms};window.pump?.(elapsed);__clock.step(${Math.min(100, from * 1000 - ms)})`,
@@ -94,6 +114,8 @@ await navigate(tab, server.httpServer.address().port, shot)
 if ('player' in shot && shot.player) await tab.eval(readyPlayer)
         if (shot.setup) await tab.eval(shot.setup)
         for (let i = 0; i < Math.round((shot.warmup ?? 0) * FPS); i++) await tab.eval('__clock.step(1000/30)')
+        // setup and warmup step the page clock while the replay stands still
+        if (played) await tab.eval(`window.__sync(${from * 1000 - stepMs})`)
         const actions = (shot.actions ?? []).toSorted((a, b) => a.at - b.at)
         for (let frame = -cut.first; frame < cut.frames; frame++) {
           const time = (frame + cut.first) / FPS
@@ -133,5 +155,6 @@ if ('player' in shot && shot.player) await tab.eval(readyPlayer)
     for (const [i, cut] of timeline.cuts.entries()) await render(String(i), cut, [])
   } finally {
     await server.close()
+    await past?.close()
   }
 }

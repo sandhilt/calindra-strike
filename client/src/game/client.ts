@@ -987,7 +987,7 @@ export class ClientGame {
     this.clearCarrapeta();
     this.lunch = null;
     this.colleaguesView?.dispose();
-    this.colleaguesView = new ColleaguesView(this.map.festive === true);
+    this.colleaguesView = new ColleaguesView(this.map.festive === true, { seats: this.map.seats, boxes: this.map.boxes });
     this.scene.add(this.colleaguesView.group);
     this.lunchTargetView?.dispose();
     this.lunchTargetView = new LunchTargetView();

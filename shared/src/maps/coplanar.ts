@@ -47,8 +47,47 @@ function sameFinish(a: Box, b: Box): boolean {
     && (a.tint ?? 0xffffff) === (b.tint ?? 0xffffff);
 }
 
+/**
+ * How a face of a box is shaded in the batched world (world.ts): the bottom of a vertical face darkens from its foot up, so two
+ * faces of one finish only look the same where their feet and heights match. Top faces and bottoms are one shade each.
+ */
+function shade(box: Box, axis: Axis, side: 'min' | 'max'): string {
+  if (axis === 'y') return side === 'max' ? 'top' : 'bottom';
+  return `foot ${box.min.y} ${box.max.y - box.min.y > 120}`;
+}
+
 function opaque(box: Box): boolean {
   return box.mat !== 'glass' && box.mat !== 'water' && box.mat !== 'ice' && box.mat !== 'eitri';
+}
+
+/** Cell size (units) of the grid that finds the boxes which may cover an overlap, and the most cells a box may take before it is checked for every overlap. */
+const GRID_CELL_UNITS = 32;
+const GRID_MAX_CELLS = 64;
+
+/** Boxes indexed by the cells their footprint touches, so an overlap is only checked against the boxes near it. */
+function footprintGrid<T extends { u1: number; u2: number; v1: number; v2: number }>(rects: readonly T[]) {
+  const cells = new Map<string, T[]>();
+  const large: T[] = [];
+  for (const rect of rects) {
+    const cu1 = Math.floor(rect.u1 / GRID_CELL_UNITS), cu2 = Math.floor(rect.u2 / GRID_CELL_UNITS);
+    const cv1 = Math.floor(rect.v1 / GRID_CELL_UNITS), cv2 = Math.floor(rect.v2 / GRID_CELL_UNITS);
+    if ((cu2 - cu1 + 1) * (cv2 - cv1 + 1) > GRID_MAX_CELLS) { large.push(rect); continue; }
+    for (let cu = cu1; cu <= cu2; cu++) for (let cv = cv1; cv <= cv2; cv++) {
+      const key = cu + ',' + cv;
+      const list = cells.get(key);
+      if (list) list.push(rect);
+      else cells.set(key, [rect]);
+    }
+  }
+  return (rect: { u1: number; u2: number; v1: number; v2: number }): Set<T> => {
+    const found = new Set<T>(large);
+    for (let cu = Math.floor(rect.u1 / GRID_CELL_UNITS); cu <= Math.floor(rect.u2 / GRID_CELL_UNITS); cu++) {
+      for (let cv = Math.floor(rect.v1 / GRID_CELL_UNITS); cv <= Math.floor(rect.v2 / GRID_CELL_UNITS); cv++) {
+        for (const r of cells.get(cu + ',' + cv) ?? []) found.add(r);
+      }
+    }
+    return found;
+  };
 }
 
 /** Find same-facing map box overlaps with different finishes, as batched by buildWorld. */
@@ -60,6 +99,7 @@ export function coplanarOverlaps(boxes: readonly Box[]): CoplanarOverlap[] {
       box, u1: box.min[u], u2: box.max[u], v1: box.min[v], v2: box.max[v],
     }));
     const occluders = projected.filter(({ box }) => opaque(box));
+    const near = footprintGrid(occluders);
     for (const side of ['min', 'max'] as const) {
       const faces: Face[] = projected
         .filter(({ box }) => !(axis === 'y' && side === 'min' && box.min.y <= 0.01))
@@ -69,11 +109,13 @@ export function coplanarOverlaps(boxes: readonly Box[]): CoplanarOverlap[] {
         for (let j = i + 1; j < faces.length; j++) {
           const b = faces[j];
           if (b.plane - a.plane > PLANE_TOLERANCE_UNITS) break;
-          if (sameFinish(a.box, b.box)) continue;
           const overlap = intersection(a, b);
           if (!overlap) continue;
+          if (sameFinish(a.box, b.box) && shade(a.box, axis, side) === shade(b.box, axis, side)) continue;
+          // Two drawn panes never fight: glass is transparent and writes no depth, so their order is only a blend.
+          if (a.box.mat === 'glass' && b.box.mat === 'glass') continue;
           let exposed = [overlap];
-          for (const cover of occluders) {
+          for (const cover of near(overlap)) {
             if (cover.box === a.box || cover.box === b.box) continue;
             // A third box must extend past both faces to cover their overlap.
             const { min, max } = cover.box;

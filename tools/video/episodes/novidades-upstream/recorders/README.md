@@ -9,7 +9,7 @@ Run carrapeta before h12-forja. The two peek views share a clock and a single ru
 | Recording | Script | Shots (including composition inputs) | Same scene on rerun? |
 | --- | --- | none in the cut now | --- |
 | carrapeta | carrapeta.ts | m4, s13c | No, bot match |
-| h12-forja | h12-forja.ts | v7car, v7end, v7fall, v7g5, v7hunt, v7trio, vs2q, y05, y20, y20m, y23c, y23d, y26a, y26b, y26c, y27 | Same as the local carrapeta take with weather seed 9. New bot matches differ |
+| h12-forja | h12-forja.ts | v7car, v7fall, v7g5, v7hunt, v7trio, vs2q, y05, y20, y20m, y23c, y23d, y26a, y26b, y26c, y27 | Same as the local carrapeta take with weather seed 9. New bot matches differ |
 | lms | lms.ts | e17n, m5, v7c2, v7c7, v7lms, y07, y27 | No, bot match |
 | gincana | gincana.ts | r7e13b, r7m6, r7s13b, v7c8, v7g8, v7gin, v7q3 | No, bot match |
 | xctf | xctf.ts | e03e2, e16k, v7ars, v7c1, v7c3, v7ctf, v7g1, v7g6, y01b, y27 | No, bot match |

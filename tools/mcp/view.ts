@@ -470,6 +470,7 @@ function describeExpress(v: WorldView) {
     : null;
 }
 
+/** The ZupoCoin wallet, the quote now and the prices, or null in a match without the economy. */
 export function describeEconomy(v: WorldView) {
   const economy = v.match.economy;
   if (!economy) return null;

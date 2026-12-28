@@ -869,6 +869,9 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
 /** How far a charging handle rides up into its notch before it is drawn back, in model units (tuning value). */
 const HANDLE_NOTCH_UNITS = 1.2;
 
+/** The loose shotgun shell is drawn this many times its size, so a round reads at the viewer's arm's length (tuning value). */
+const SHOTGUN_SHELL_SCALE = 3.4;
+
 function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['shotgun']): void {
   modelBox(g, geometry.receiver, mats.gun);
   modelBox(g, geometry.barrel, mats.steel);
@@ -880,6 +883,7 @@ function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily
   if (rig.dot) reflexSight(g, rig.dot);
   bx(g, 2.2, 5, 2.6, mats[geometry.furniture], 0, -2.4, 3.5, -0.4);
   const shell = part(g, -0.5, -2.3, -5);
+  shell.scale.setScalar(SHOTGUN_SHELL_SCALE);
   cyl(shell, 0.95, 3.4, mats.hull, 0, 0, 0);
   cyl(shell, 1.05, 1, mats.brass, 0, 0, 1.9);
   shell.visible = false;

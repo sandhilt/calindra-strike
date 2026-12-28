@@ -70,14 +70,14 @@ const surtr: MovesTrack = {
   ],
 };
 
-/** Trovão 12: turned belly up with the loading port facing the player in the middle of the view, the rounds are thumbed in one by one, then it is turned back and pumped once, hard. */
+/** Trovão 12: turned belly up to the eye, muzzle up and to the left, so the loading port under the receiver faces the player in the middle of the view. Each round is thumbed in and the gun nudges on each push; then it is turned back and pumped once, hard. */
 const trovao: MovesTrack = {
   keys: [
-    key({ phase: 'start', at: 1, gun: { roll: 1.0, up: 0.1, toward: 1.2 } }),
-    key({ phase: 'load', at: 1, gun: { roll: 1.0, up: 0.1, toward: 1.2 } }),
-    key({ phase: 'pump', at: 0.5, gun: { roll: 0.4, up: 0.2 } }),
-    key({ phase: 'pump', at: 0.7, gun: { roll: 0, up: -0.4, toward: -0.6 } }),
-    key({ phase: 'pump', at: 0.9, gun: { roll: 0, up: 0, toward: 0 } }),
+    key({ phase: 'start', at: 1, gun: { pitch: 0.9, yaw: 0.3, up: 0.3, side: -0.3, toward: -0.5 } }),
+    key({ phase: 'load', at: 1, gun: { pitch: 0.9, yaw: 0.3, up: 0.3, side: -0.3, toward: -0.5 } }),
+    key({ phase: 'pump', at: 0.2, gun: { pitch: 0.9, yaw: 0.3 } }),
+    key({ phase: 'pump', at: 0.6, gun: { pitch: 0.3, yaw: 0.1, up: -0.6, toward: -0.6 } }),
+    key({ phase: 'pump', at: 0.9, gun: { pitch: 0, yaw: 0, up: 0, toward: 0 } }),
   ],
 };
 

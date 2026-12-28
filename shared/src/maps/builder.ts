@@ -7,6 +7,12 @@ import type { Box, DeliverySpot, EscalatorTravel, MapFeature, MapLight, MapProp,
 /** Top of the invisible columns that keep gliders inside a map, above the drop height (units). */
 const CLIP_TOP = 3200;
 
+/**
+ * How far a drawn glass pane sits inside its solid (units): past the 0.02 of `coplanar-faces.ts`, and small enough that a shot
+ * through the margin still crosses the pane and finds it.
+ */
+export const GLASS_INSET_UNITS = 0.05;
+
 /** Galvanised steel colour of the air conditioning ducts. */
 export const DUCT_TINT = 0xc9ced6;
 
@@ -115,6 +121,17 @@ export class MapBuilder {
   /** Sheet metal air conditioning duct: walked through like scenery, but it stops bullets and rings as metal. */
   duct(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number): void {
     this.add(x1, y1, z1, x2, y2, z2, 'metal', { solid: false, tint: DUCT_TINT, duct: true });
+  }
+
+  /**
+   * Glass that stops the player: the solid keeps its exact box but is not drawn, and the pane is drawn `GLASS_INSET_UNITS` inside
+   * it on every side. `shoot` says bullets pass through (rails do, the lift shaft does not), as `BoxOpts.shoot` does. A drawn pane then never shares a plane with the slab, roof or column it meets, which z-fights (the
+   * flicker of coplanar faces, see docs/maps.md).
+   */
+  glassWall(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, shoot: boolean): void {
+    this.add(x1, y1, z1, x2, y2, z2, 'glass', { shoot, visible: false });
+    const i = GLASS_INSET_UNITS;
+    this.add(x1 + i, y1 + i, z1 + i, x2 - i, y2 - i, z2 - i, 'glass', { solid: false, shoot });
   }
 
   /** Non-solid decorative strip (neon trims etc). */

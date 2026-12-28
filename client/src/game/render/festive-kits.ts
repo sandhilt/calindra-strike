@@ -99,16 +99,22 @@ export function festiveKitFor(name: string): FestiveKit {
   return FESTIVE_KITS[hash % FESTIVE_KITS.length];
 }
 
+/** Merges kit boxes into one vertex-coloured geometry. A kit with no boxes is a bug, so it throws. */
+export function mergeKit(label: string, boxes: readonly KitBox[]): THREE.BufferGeometry {
+  const parts = new Parts();
+  for (const b of boxes) parts.box(b.w, b.h, b.d, b.color, { x: b.x, y: b.y, z: b.z, rot: b.rot });
+  const geometry = parts.merge();
+  if (!geometry) throw new Error(`${label} has no boxes`);
+  return geometry;
+}
+
 const geometries = new Map<FestiveKit['id'], THREE.BufferGeometry>();
 
 /** One vertex-coloured geometry per kit, built once and shared by every avatar that wears it, so a kit costs one draw call. */
 export function festiveGeometry(kit: FestiveKit): THREE.BufferGeometry {
   const cached = geometries.get(kit.id);
   if (cached) return cached;
-  const parts = new Parts();
-  for (const b of kit.boxes) parts.box(b.w, b.h, b.d, b.color, { x: b.x, y: b.y, z: b.z, rot: b.rot });
-  const geometry = parts.merge();
-  if (!geometry) throw new Error(`festive kit ${kit.id} has no boxes`);
+  const geometry = mergeKit(`festive kit ${kit.id}`, kit.boxes);
   geometries.set(kit.id, geometry);
   return geometry;
 }

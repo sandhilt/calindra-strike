@@ -229,7 +229,7 @@ function onConnection(ws: WebSocket, ip: string): void {
           log('spectator join', JSON.stringify(res.name));
           return;
         }
-        const res = game.join(sanitizeName(msg.name), msg.color, msg.primary, (d, essential) => send(d, essential), msg.token);
+        const res = game.join(sanitizeName(msg.name), msg.color, msg.primary, (d, essential) => send(d, essential), msg.token, msg.outfit);
         if (typeof res === 'string') {
           send(JSON.stringify({ t: 'reject', reason: res, code: 'full' }), true);
           ws.close(4002, 'full');

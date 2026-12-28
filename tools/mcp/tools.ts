@@ -1,4 +1,4 @@
-import { BUY_ITEMS, CHAT_MAX_LEN, MAX_ARMOR, PRIMARY_CHOICES, isBuyItem, GOLD_DAMAGE_MULT, LUNCH_USE_RADIUS_UNITS, PRONE_SWITCH_TICKS, SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, SLIDE_TICKS, STAMINA_MAX, STAMINA_RESUME, TICK_MS, RADIO_MENUS, RADIO_MENU_IDS, WEAPON, radioLineAt, radioMenuById, weaponDef, type WeaponId } from '../../shared/src/index.ts';
+import { BUY_ITEMS, CHAT_MAX_LEN, NO_OUTFIT, OUTFITS, type OutfitId, MAX_ARMOR, PRIMARY_CHOICES, isBuyItem, GOLD_DAMAGE_MULT, LUNCH_USE_RADIUS_UNITS, PRONE_SWITCH_TICKS, SLIDE_MIN_SPEED, SLIDE_STAMINA_COST, SLIDE_TICKS, STAMINA_MAX, STAMINA_RESUME, TICK_MS, RADIO_MENUS, RADIO_MENU_IDS, WEAPON, radioLineAt, radioMenuById, weaponDef, type WeaponId } from '../../shared/src/index.ts';
 import { result, failure, type McpTool } from './jsonrpc.ts';
 import type { GameSession } from './session.ts';
 import { LEAN_SIDES, WEAPON_SLOT_REQUEST, type LeanSide, type WeaponSlot } from './actions.ts';
@@ -27,6 +27,12 @@ const string = (a: Args, k: string, max: number, fallback?: string): string => {
 };
 const loadout = PRIMARY_CHOICES.map(weaponDef);
 const primarySchema = { type: 'string', enum: loadout.map(({ key }) => key) };
+const outfit = (a: Args): OutfitId => {
+  if (a.outfit === undefined) return NO_OUTFIT;
+  const index = OUTFITS.findIndex(({ key }) => key === a.outfit);
+  if (index < 0) throw new Error('Invalid outfit');
+  return index;
+};
 const primary = (a: Args): WeaponId => {
   if (a.primary === undefined) return WEAPON.RIFLE;
   const choice = loadout.find(({ key }) => key === a.primary);
@@ -44,11 +50,12 @@ export const toolDefinitions: Definition[] = [
   {
     name: 'join',
     description:
-      'Join the game. Defaults are agent, the Forja R7 key rifle and color 0. The primary enum comes from the weapon loadout table. Pistols come from ZupoCoin purchases. Repeated joins return your current state.',
+      `Join the game. Defaults are agent, the Forja R7 key rifle, color 0 and no outfit. The primary enum comes from the weapon loadout table. Pistols come from ZupoCoin purchases. outfit is one of ${OUTFITS.map(({ key }) => key).join(', ')}: the look worn over the soldier (none is the plain uniform). On the Christmas map the festive kit picked from the name wins, so outfit has no effect there. Repeated joins return your current state.`,
     properties: {
       name: { type: 'string', maxLength: 16 },
       color: { type: 'integer', minimum: 0, maximum: 11 },
       primary: primarySchema,
+      outfit: { type: 'string', enum: OUTFITS.map(({ key }) => key) },
       code: { type: 'string', maxLength: 64 },
     },
     run: (s, a, code) => {
@@ -58,6 +65,7 @@ export const toolDefinitions: Definition[] = [
         name: string(a, 'name', 16, 'agent'),
         color: a.color === undefined ? 0 : number(a, 'color', 0, 11, true),
         primary: primary(a),
+        outfit: outfit(a),
         code: c,
       });
     },

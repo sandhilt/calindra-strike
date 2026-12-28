@@ -1,5 +1,5 @@
 import { AVATAR_HEAD_WIDTH, AVATAR_HEAD_Y, AVATAR_HIP_Y, AVATAR_LEG_OFFSET, AVATAR_PACK_DEPTH, AVATAR_PACK_Z, AVATAR_TORSO_DEPTH, AVATAR_TORSO_WIDTH } from './avatar-proportions.ts';
-import { STANCE, STANCES, type Stance, WEAPON, type WeaponId } from '@calindra-strike/shared';
+import { NO_OUTFIT, type OutfitId, STANCE, STANCES, type Stance, WEAPON, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { smoothBlend, stepBlend } from './movement-pose.ts';
 import { ADS_BLEND_SECONDS } from './ads-view.ts';
@@ -8,9 +8,16 @@ import { disposeMeshes } from './dispose-meshes.ts';
 import { firingPistol, type PistolHand } from './dual-pistols.ts';
 import { buildWeapon, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
 import { festiveGeometry, festiveKitFor } from './festive-kits.ts';
+import { outfitKitFor, outfitParts, shirtColorFor } from './outfit-kits.ts';
 import { avatarHand } from '../shield-view.ts';
 
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+function outfitMesh(geometry: THREE.BufferGeometry, material: THREE.Material): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.castShadow = true;
+  return mesh;
+}
 
 function part(parent: THREE.Object3D, w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
   const mesh = new THREE.Mesh(boxGeo, m);
@@ -66,6 +73,12 @@ export interface AvatarLook {
   armed: boolean;
   /** A hat, beard, antlers or scarf picked from the name (`festiveKitFor`), drawn as one mesh. Absent counts as false. */
   festive?: boolean;
+  /** The outfit the player chose, by its index in `OUTFITS`. Absent is the plain soldier. */
+  outfit?: OutfitId;
+  /** The colour of the head box and the cap when an outfit is worn (the costume is the head). Absent keeps the body colour and the dark cap. */
+  helmet?: string;
+  /** The colour of the outfit's shirt. Absent paints it the player colour (team modes, or no shirt). */
+  shirt?: string;
   trim: string;
   pants: string;
   boots: string;
@@ -79,6 +92,14 @@ export const COLLEAGUE_LOOK: AvatarLook = { armed: false, trim: '#dcdcd6', pants
 export const FESTIVE_SOLDIER_LOOK: AvatarLook = { ...SOLDIER_LOOK, festive: true };
 /** The colleague at Christmas, dressed the same way. */
 export const FESTIVE_COLLEAGUE_LOOK: AvatarLook = { ...COLLEAGUE_LOOK, festive: true };
+
+/** How a player looks: on a `festive` map the Christmas kit picked from the name wins over the chosen outfit. */
+export function playerLook(outfit: OutfitId, festive: boolean, teams = false): AvatarLook {
+  if (festive) return FESTIVE_SOLDIER_LOOK;
+  const kit = outfitKitFor(outfit);
+  if (!kit) return SOLDIER_LOOK;
+  return { ...SOLDIER_LOOK, outfit, helmet: kit.helmet, shirt: shirtColorFor(kit, teams) ?? undefined, trim: kit.trim, pants: kit.pants, boots: kit.boots };
+}
 /** Shoulder pivot of each arm, under the shoulder pad (the pad is centred on x = ±14, the torso edge is ±12). Model units, tuning. */
 const SHOULDER_X = 13;
 /** How far each arm turns in so the hand reaches the gun: the right hand is 6 units in from its shoulder over 14 forward, the left fist 13 over 19. */
@@ -194,7 +215,10 @@ export class Avatar {
     this.name = name;
     this.color = color;
     this.look = look;
+    const kit = look.outfit === undefined ? null : outfitKitFor(look.outfit);
+    const parts = kit ? outfitParts(kit, look.shirt !== undefined) : null;
     const body = this.mat({ color, roughness: 0.6 });
+    const headBody = look.helmet === undefined ? body : this.mat({ color: look.helmet, roughness: 0.6 });
     const dark = this.mat({ color: look.trim, roughness: 0.8 });
     const pants = this.mat({ color: look.pants, roughness: 0.9 });
     const lime = this.mat({ color: '#a5fa00', emissive: '#a5fa00', emissiveIntensity: 0.9 });
@@ -226,17 +250,19 @@ export class Avatar {
         this.knees.push(knee);
       } else {
         part(leg, 9, 28, 10, pants, 0, -14, 0);
-        part(leg, 10, 5, 13, boots, 0, -29.5, -1.5);
+        if (!parts?.feet) part(leg, 10, 5, 12.8, boots, 0, -29.5, -1.6);
       }
       part(leg, 9.4, 4, 2, dark, 0, -12, -5.2);
       this.root.add(leg);
     }
 
     this.upper.position.y = AVATAR_HIP_Y;
-    part(this.upper, 24, 6, 14, dark, 0, 1, 0);
-    part(this.upper, AVATAR_TORSO_WIDTH, 21, AVATAR_TORSO_DEPTH, body, 0, 14, 0);
+    // The belt ends where the torso starts (y 3.5), so their faces do not share a plane over the waist.
+    part(this.upper, 24, 6, 14, dark, 0, 0.5, 0);
+    if (parts) this.upper.add(outfitMesh(parts.playerTorso, body));
+    else part(this.upper, AVATAR_TORSO_WIDTH, 21, AVATAR_TORSO_DEPTH, body, 0, 14, 0);
     part(this.upper, 19, 14, 2.4, dark, 0, 14, -8);
-    part(this.upper, 19.2, 1.8, 2.6, lime, 0, 19, -8.2);
+    part(this.upper, 19.2, 1.8, 2.4, lime, 0, 19, -8.2);
     part(this.upper, 17, 18, AVATAR_PACK_DEPTH, dark, 0, 14, AVATAR_PACK_Z);
     part(this.upper, 7, 7, 8, body, -14, 22, 0);
     part(this.upper, 7, 7, 8, body, 14, 22, 0);
@@ -244,16 +270,30 @@ export class Avatar {
 
     this.head.position.set(0, AVATAR_HEAD_Y - AVATAR_HIP_Y, 0);
     part(this.head, 7, 4, 7, dark, 0, 1, 0);
-    part(this.head, AVATAR_HEAD_WIDTH, 12, AVATAR_HEAD_WIDTH, body, 0, 8.5, 0);
-    part(this.head, 15, 3, 15, dark, 0, 13.5, 0);
+    if (parts) {
+      this.head.add(outfitMesh(parts.helmet, headBody));
+    } else {
+      part(this.head, AVATAR_HEAD_WIDTH, 12, AVATAR_HEAD_WIDTH, headBody, 0, 8.5, 0);
+      part(this.head, 15, 3, 15, dark, 0, 13.5, 0);
+    }
     part(this.head, 12, 5, 2, visor, 0, 8, -7.4);
-    part(this.head, 12.2, 0.8, 2.2, lime, 0, 5.4, -7.5);
+    part(this.head, 12.2, 0.8, 2.0, lime, 0, 5.4, -7.5);
     if (look.festive) {
       const kit = new THREE.Mesh(festiveGeometry(festiveKitFor(name)), this.mat({ vertexColors: true, roughness: 0.85 }));
       kit.castShadow = true;
       this.head.add(kit);
     }
     this.upper.add(this.head);
+    if (parts) {
+      const kitMaterial = this.mat({ vertexColors: true, roughness: 0.85 });
+      this.head.add(outfitMesh(parts.head, kitMaterial));
+      if (parts.torso) this.upper.add(outfitMesh(parts.torso, kitMaterial));
+      if (parts.shirt) this.upper.add(outfitMesh(parts.shirt, this.mat({ color: look.shirt ?? color, roughness: 0.85 })));
+      if (parts.feet) {
+        const feetMaterial = this.mat({ vertexColors: true, roughness: 0.85 });
+        for (const leg of [this.legL, this.legR]) leg.add(outfitMesh(parts.feet, feetMaterial));
+      }
+    }
 
     // weapon + arms rotate with pitch around the shoulders
     this.mount.position.set(0, 22, 0);

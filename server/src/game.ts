@@ -55,6 +55,8 @@ import {
   type Stance,
   type ResultRow,
   type RosterEntry,
+  NO_OUTFIT,
+  type OutfitId,
   type SimRules,
   SNAPSHOT_EVERY_TICKS,
   SPRAY_RANGE,
@@ -251,6 +253,8 @@ export interface ServerPlayer {
   id: number;
   name: string;
   color: number;
+  /** What the player wears over the soldier (an index in `OUTFITS`). Bots wear NO_OUTFIT. */
+  outfit: OutfitId;
   team: number; // 0 Bulldogs, 1 Martelos, -1 free-for-all
   primaryChoice: WeaponId;
   state: PlayerState;
@@ -982,7 +986,7 @@ export class Game {
     return n;
   }
 
-  join(name: string, color: number, primary: WeaponId, send: (data: string, essential?: boolean) => void, token = ''): ServerPlayer | string {
+  join(name: string, color: number, primary: WeaponId, send: (data: string, essential?: boolean) => void, token = '', outfit: OutfitId = NO_OUTFIT): ServerPlayer | string {
     if (this.humanCount() >= this.opts.maxPlayers) return 'Servidor cheio';
     const ghost = token ? this.ghosts.get(token) : undefined;
     if (ghost) this.ghosts.delete(token);
@@ -992,6 +996,7 @@ export class Game {
       id,
       name: this.uniqueName(name || `Jogador ${id}`),
       color: clamp(color, 0, PLAYER_COLORS.length - 1),
+      outfit,
       team: -1,
       primaryChoice: primary,
       state: createPlayerState(),
@@ -1219,6 +1224,7 @@ export class Game {
       id,
       name,
       color: Math.floor(this.random() * PLAYER_COLORS.length),
+      outfit: NO_OUTFIT,
       team: isTeamMode(this.mode) ? this.pickTeam() : -1,
       primaryChoice: PRIMARY_CHOICES[Math.floor(this.random() * PRIMARY_CHOICES.length)],
       state: createPlayerState(),
@@ -1615,6 +1621,7 @@ export class Game {
         id: p.id,
         name: p.name,
         color: p.color,
+        outfit: p.outfit,
         kills: p.kills,
         points: hasPlayerPoints(this.mode) ? p.points : undefined,
         deaths: p.deaths,
@@ -2475,7 +2482,7 @@ export class Game {
   }
 
   private roster(): RosterEntry[] {
-    return [...this.players.values()].map((p) => [p.id, p.name, p.color, p.team, p.brain ? 1 : 0]);
+    return [...this.players.values()].map((p) => [p.id, p.name, p.color, p.team, p.brain ? 1 : 0, p.outfit]);
   }
 
   private broadcastRoster(): void {

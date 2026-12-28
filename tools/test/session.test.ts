@@ -61,7 +61,7 @@ function setup(omniscient = false, autoVote = false, log?: Log) {
   return { session, socket, jobs, advance: (ms: number) => { now += ms; for (const fn of [...jobs.values()]) fn(); } };
 }
 const noActions = { crouch: false, walk: false, zoom: null, sprint: false, lean: 'off', prone: false };
-const args = { name: 'agent', color: 0, primary: WEAPON.RIFLE, code: 'secret' };
+const args = { name: 'agent', color: 0, primary: WEAPON.RIFLE, outfit: 2, code: 'secret' };
 const welcome = {
   t: 'welcome', spectators: [],
   id: 1,

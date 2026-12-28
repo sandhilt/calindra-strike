@@ -1,4 +1,4 @@
-import { PLAYER_COLORS, PRIMARY_CHOICES, WEAPON, type WeaponId } from '@calindra-strike/shared';
+import { isOutfitId, NO_OUTFIT, type OutfitId, PLAYER_COLORS, PRIMARY_CHOICES, WEAPON, type WeaponId } from '@calindra-strike/shared';
 
 import { type Bindings, parseBindings } from './game/bindings.ts';
 import { type Quality, parseQuality } from './game/render/quality.ts';
@@ -9,6 +9,8 @@ export interface Settings {
   name: string;
   color: number;
   primary: WeaponId;
+  /** The outfit worn over the soldier outside the Christmas map (`OUTFITS` index). */
+  outfit: OutfitId;
   code: string;
   sensitivity: number; // CS 1.6 scale (m_yaw 0.022)
   volume: number;
@@ -42,6 +44,7 @@ export const defaults = (): Settings => ({
   name: '',
   color: Math.floor(Math.random() * PLAYER_COLORS.length),
   primary: WEAPON.RIFLE,
+  outfit: NO_OUTFIT,
   code: '',
   sensitivity: 2,
   volume: 0.7,
@@ -78,6 +81,7 @@ export function loadSettings(): Settings {
     name: typeof o.name === 'string' ? o.name.slice(0, 16) : d.name,
     color: num(o.color, 0, PLAYER_COLORS.length - 1, d.color),
     primary: PRIMARY_CHOICES.find((id) => id === o.primary) ?? d.primary,
+    outfit: isOutfitId(o.outfit) ? o.outfit : d.outfit,
     code: typeof o.code === 'string' ? o.code.slice(0, 64) : '',
     sensitivity: num(o.sensitivity, 0.1, 15, d.sensitivity),
     volume: num(o.volume, 0, 1, d.volume),

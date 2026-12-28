@@ -134,7 +134,7 @@ export const EASEL_PRODUCTS = {
   lucciano: 'perfume',
   lendarium: 'gift',
   'tique-toque': 'gift',
-  samsong: 'laptop',
+  samsong: 'phone',
   'to-de-brinques': 'teddy',
   multishop: 'fryer',
   ipera: 'phone',

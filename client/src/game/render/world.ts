@@ -12,6 +12,8 @@ import { SnowView } from './snow.ts';
 import { WeatherView } from './weather-view.ts';
 import { signMaterial } from './store-signs.ts';
 import { TEX, TEX_SCALE } from './textures.ts';
+import { isPhoneScreenLook, PHONE_LOOKS, pictureOf, type PhoneScreenLook } from './phone-screen-look.ts';
+import { phoneScreenMaterial } from './phone-screen-art.ts';
 import { CLOUD_EDGE, CLOUD_LIT_FULL_LUMA, CLOUD_SCALE, cloudThreshold } from './cloud-cover.ts';
 
 interface Bucket {
@@ -57,9 +59,10 @@ function faceUV(n: [number, number, number], p: number[], scale: number, b: Box,
 const ACCENT_TEXTURES: ReadonlySet<Mat> = new Set(['container', 'crate', 'charcoal']);
 
 /** What a box is drawn as: its map material, or the bright galvanised sheet of an air duct. */
-type Look = Mat | 'duct';
+type Look = Mat | 'duct' | PhoneScreenLook;
 
 function materialFor(look: Look, christmas: boolean, accent: string | undefined): THREE.Material {
+  if (isPhoneScreenLook(look)) return phoneScreenMaterial(look);
   // Ducts ring as metal but need a light, low-metalness sheet so they do not read as dark concrete indoors.
   if (look === 'duct') return new THREE.MeshStandardMaterial({ map: TEX.metal(), roughness: 0.35, metalness: 0.2, vertexColors: true });
   const mat = look;
@@ -416,13 +419,13 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
 
   for (const b of map.boxes) {
     if (!b.visible || b.mat === 'clip') continue;
-    const look: Look = b.duct ? 'duct' : b.mat;
+    const look: Look = b.duct ? 'duct' : b.mat === 'phoneScreen' ? PHONE_LOOKS[pictureOf(b.min)] : b.mat;
     let bk = buckets.get(look);
     if (!bk) {
       bk = { pos: [], nrm: [], uv: [], col: [], idx: [] };
       buckets.set(look, bk);
     }
-    const scale = look === 'duct' ? TEX_SCALE.metal ?? 128 : isBrandMat(look) ? 0 : TEX_SCALE[look] ?? 128;
+    const scale = look === 'duct' ? TEX_SCALE.metal ?? 128 : isBrandMat(look) || isPhoneScreenLook(look) ? 0 : TEX_SCALE[look] ?? 128;
     const tint = b.tint === undefined ? WHITE : TINT.set(b.tint);
     const h = b.max.y - b.min.y;
     for (const f of FACES) {
@@ -455,7 +458,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     const material = materialFor(mat, map.id === 'shopping-natal', map.theme.accent);
     materials.set(mat, material);
     const mesh = new THREE.Mesh(geo, material);
-    const caster = !isBrandMat(mat) && !['glass', 'water', 'ice', 'lava', 'lime', 'lamp', 'glow', 'screen', 'ground', 'carpet', 'eitri', 'logo'].includes(mat);
+    const caster = !isBrandMat(mat) && !isPhoneScreenLook(mat) && !['glass', 'water', 'ice', 'lava', 'lime', 'lamp', 'glow', 'screen', 'ground', 'carpet', 'eitri', 'logo'].includes(mat);
     mesh.castShadow = caster;
     mesh.receiveShadow = mat !== 'lime' && mat !== 'glass' && mat !== 'water' && mat !== 'ice' && mat !== 'lava';
     if (mat === 'glass' || mat === 'water' || mat === 'ice') mesh.renderOrder = 5;

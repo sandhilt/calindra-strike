@@ -24,6 +24,7 @@ export const SURFACE_OF: Readonly<Record<BaseMat, Surface>> = {
   crate: 'crate',
   glass: 'glass',
   screen: 'screen',
+  phoneScreen: 'screen',
   carpet: 'cloth',
   sofa: 'cloth',
   plant: 'plant',

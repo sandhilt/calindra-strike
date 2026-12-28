@@ -28,6 +28,8 @@ export type BaseMat =
   | 'tile'
   | 'plant'
   | 'screen'
+  /** A phone or tablet screen: the client draws it with a phone picture (clock, app grid, camera, music), not the advert. */
+  | 'phoneScreen'
   | 'sofa'
   | 'eitri' // official Eitri icon banner
   | 'logo' // Calindra Strike logo banner

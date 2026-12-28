@@ -7,11 +7,11 @@ const MARK_POLE_UNITS = 40;
 const MARK_COLOR = 0xff00ff;
 
 /**
- * Marks the faces under `root` that z-fight, for the studio's **marcar faces que piscam** row, and returns what takes the marks
- * away again. A pair with one side pulled toward the eye does not flicker, so it gets no mark. The check runs once, when the
+ * Marks the faces under `root` that z-fight, for the studio's **marcar faces que piscam** row, and returns how many it marked and what takes
+ * the marks away again. A pair with one side pulled toward the eye does not flicker, so it gets no mark. The check runs once, when the
  * row is switched on: things that move afterwards keep the mark where they were.
  */
-export function markFlickerFaces(root: Object3D): () => void {
+export function markFlickerFaces(root: Object3D): { count: number; unmark(): void } {
   const hits = coplanarFaces(root).filter((hit) => !hit.pulled);
   const marks = new Group();
   marks.name = 'flicker-marks';
@@ -27,8 +27,11 @@ export function markFlickerFaces(root: Object3D): () => void {
   }
   marks.renderOrder = 999;
   root.add(marks);
-  return () => {
-    marks.removeFromParent();
-    for (const owned of [ball, pole, ballMaterial, poleMaterial]) owned.dispose();
+  return {
+    count: hits.length,
+    unmark() {
+      marks.removeFromParent();
+      for (const owned of [ball, pole, ballMaterial, poleMaterial]) owned.dispose();
+    },
   };
 }

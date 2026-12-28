@@ -207,7 +207,11 @@ export function createStudio(host: StudioHost, clock: SceneClock, start: StudioS
   function setFlickerMarks(on: boolean) {
     marking = on;
     unmark?.();
-    unmark = on ? markFlickerFaces(host.scene) : undefined;
+    unmark = undefined;
+    if (!on) return;
+    const marks = markFlickerFaces(host.scene);
+    unmark = marks.unmark;
+    say(marks.count === 0 ? 'nenhuma face piscando nesta cena' : `${marks.count} pares de faces marcados em rosa`);
   }
 
   const element = h('div');

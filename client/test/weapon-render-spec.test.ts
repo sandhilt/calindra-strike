@@ -36,7 +36,8 @@ const BASELINE: Readonly<Record<string, ReturnType<typeof measurements>[]>> = {
     [[-1.55,-8.99621,-14],[2.8,5.3,11.5],[0,1.6,-14.5],[0,-4,-5.5],[0,-0.9968,-0.07991],[0,0,0],[0,0,4.5],null,[2.6,2.6,-2],[0,-7.2,-5.5],null,null,null,null,null],
   ],
   shotgun: [
-    [[-1.52367,-5.2089,-29],[1.5,3.45,16.72261],[0,2.1,-29.5],null,[0,-1,0],[0,0,0],[0,0,5],null,null,[0,-3.4,-7],[-0.5,-2.3,-5],null,null,null,null],
+    // The hidden loose shell, drawn large, sets min X and Y and max X.
+    [[-3.98049,-5.87,-29],[2.98049,3.45,16.72261],[0,2.1,-29.5],null,[0,-1,0],[0,0,0],[0,0,5],null,null,[0,-3.4,-7],[-0.5,-2.3,-5],null,null,null,null],
   ],
   sniper: [
     [[-1.85236,-7.25,-41.7],[3.95,7.6,16.5],[0,1.8,-42],[0,-3.6,-6],[0,-1,0],[0,0,0],[0,0,5.5],[4.4,2.2,1.8],null,[0,-6.8,-6],null,[2.2,2.4,1],null,null,null],
@@ -58,6 +59,10 @@ for (const def of WEAPONS) {
     assert.deepEqual(measurements(def.id, 'toy'), baseline[1] ?? baseline[0]);
   });
 }
+
+test('the loose TROVÃO shell is drawn large enough to read at the port', () => {
+  assert.equal(buildWeapon(WEAPON.SHOTGUN, 12).rig.shell?.scale.x, 3.4);
+});
 
 test('every weapon supplies render tuning and the parts required by its family', () => {
   for (const def of WEAPONS) {

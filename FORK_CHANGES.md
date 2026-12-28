@@ -11,6 +11,13 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-27
 
+- Flicker on the mall: the Mirante and food court glass rails and the glass lift shaft draw their pane inset 0.05 units inside the solid (`MapBuilder.glassWall` in `shared/src/maps/builder.ts`), so no pane shares the slab, roof or column face it met. Collision and bullets stay as they were. The lime strip at the lift stops short of the posts, and the charcoal band over the shaft starts above the roof (`shared/src/maps/shopping.ts`, `shopping-top.ts`).
+- The small atrium kiosks are built so that no two walls share a corner (`shared/src/maps/shopping-cover.ts`); the solid volume is the same as before.
+- The security camera plate stands 0.3 units off its wall instead of lying flush, and the pan head sits 0.1 higher, clear of the visor underside (`client/src/game/render/security-cameras.ts`).
+- Flush weapon parts are inset so they stop fighting: the Mjölnir stock, the Corvos frame, the Faísca slide stripe and frame, the Skadi stock and magazine strip, the Valquíria magazine strip, the Fenrir handguard and the Svalinn rims (`weapon-render-spec.ts`, `weapons3d.ts`). The Heimdall, the Hel and Vidar trims and the Draupnir chamber rims are still flagged, see `docs/weapons.md`.
+- Wall vent fans: the rotor sits between the grille bars and the back plate, the housing is deeper and the bars stand out from it. The blades and their spin are unchanged (`client/src/game/render/fan-layout.ts`).
+- The coplanar face checker moved from the test folder to `client/src/debug/coplanar-faces.ts` and returns typed hits (both meshes, world position, a pulled flag for runes). It also counts faces of one material with different vertex shading. The map checker in `shared/src/maps/coplanar.ts` counts same-finish overlaps whose feet or heights differ, and exempts glass on glass.
+
 - The novidades-upstream release video follows the v7 cut in `tools/video/episodes/novidades-upstream/`: new breath blocks and lines for the modes, the tier comparisons (`v7q1` to `v7q4`), the drop and rule cards and the Batata Quente aura. Its new clips live in `takes-v7.ts`. The before and after of the six guns and its narration stay out, because this module cannot rebuild them; the 3D spin of the Carrapeta and Azeitadora cards stays out too.
 - `tools/video/AGENTS.md` guides any agent through making and reviewing a video. The film camera gains `flow` (smooth path through all keys), weather follows the film camera, and `film --stills` accepts `--fake`.
 - `recorders/act-pick7.ts` records the `xpick7` pick-up take, and `tools/video/PREFERENCES.md` gains the pacing and picture rules of the v7 review (3.8 seconds between modes, no repeated scenes in the pauses, one smooth camera move).

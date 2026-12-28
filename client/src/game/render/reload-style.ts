@@ -196,11 +196,11 @@ export const RELOAD_STYLES = {
   }),
 
   // Submachine guns.
-  /** Brokkr SMG: the handle is pulled up into its notch and slapped down and forward, the fastest way home of any gun. */
+  /** Brokkr SMG: the empty falls by its own weight, the fresh one is knocked home and the handle on the right is drawn and let go. */
   smgHkSlap: exchange({ moves: SMG_MOVES.smgHkSlap,
-    release: 'stripped', clearAt: 0.66, approach: 0.44, rockRad: 0.35, spareFrom: [0, 0],
-    seat: [-0.02, 0.16], seatTaps: 1, dip: 0.45, settle: [0.5, 1],
-    action: { pull: 1, lift: true, hand: 'support', work: [0.1, 0.46, 0.48, 0.58] },
+    release: 'drops', clearAt: 0.78, approach: 0.5, rockRad: 0.2, spareFrom: [0, 0],
+    seat: [-0.02, 0.16], seatTaps: 1, dip: 0, settle: [0.6, 1],
+    action: { pull: 1, lift: true, hand: 'support', work: [0.18, 0.4, 0.48, 0.58] },
   }),
   /** Loki M10: the magazine lives in the grip, so the gun is rolled right over to feed it. */
   smgGripFed: exchange({ moves: SMG_MOVES.smgGripFed,

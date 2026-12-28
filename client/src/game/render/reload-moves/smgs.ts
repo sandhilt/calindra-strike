@@ -1,4 +1,4 @@
-import type { MoveKey, MovesTrack } from '../reload-track.ts';
+import type { GunMove, MoveKey, MovesTrack, PartMove } from '../reload-track.ts';
 
 /**
  * Submachine gun choreography, keyed by reload style. Look only: the reload time, the cues and every rule stay as `reload-style.ts`
@@ -12,18 +12,39 @@ import type { MoveKey, MovesTrack } from '../reload-track.ts';
 
 const key = (k: MoveKey): MoveKey => k;
 
-/**
- * Brokkr SMG: the handle is held back by its catch while the arm comes down in one hard slap on it: a pause, then the handle is let
- * go and the gun jolts. Nothing is drawn back during the magazine change, which the base reload invariant keeps.
- */
+const LEVEL: GunMove = { roll: 0, pitch: 0, yaw: 0, side: 0, up: 0, toward: 0 };
+const SEATED: PartMove = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
+const AT_GRIP = { x: 0, y: 0, z: 0 } as const;
+
+const BROKKR_PRESENTED: GunMove = { roll: -0.15, yaw: 1.2, pitch: 0.12, side: 6, up: 8, toward: -8 };
+/** Level on its side, the handle on the left facing the eye. */
+const BROKKR_RACK: GunMove = { roll: 0.3, yaw: 1.25, pitch: 0.05, side: 6, up: 6, toward: -8 };
+/** The glove takes the handle from underneath, so the handle shows above it from the eye. */
+const OVER_HANDLE = { x: -1.2, y: -2.8, z: 0 } as const;
+
+/** Brokkr SMG: the empty tumbles out under its own weight, the fresh one stops short and is knocked home, then the handle is pulled. */
 const brokkr: MovesTrack = {
   keys: [
-    key({ phase: 'in', at: 0.85, bolt: { pull: 0 } }),
-    key({ phase: 'bolt', at: 0, bolt: { pull: 1 } }),
-    key({ phase: 'bolt', at: 0.46, bolt: { pull: 1 } }),
-    key({ phase: 'bolt', at: 0.56, gun: { pitch: 0.09, up: -0.6 } }),
-    key({ phase: 'bolt', at: 0.68, bolt: { pull: 0 } }),
-    key({ phase: 'bolt', at: 0.8, gun: { pitch: 0, up: 0 } }),
+    key({ phase: 'out', at: 0.3, gun: BROKKR_PRESENTED }),
+    key({ phase: 'out', at: 0.35, old: SEATED }),
+    key({ phase: 'out', at: 0.75, old: { rz: 1.1, rx: 0.5, z: 4, y: -2 } }),
+    key({ phase: 'out', at: 0.55, spare: { z: -8 } }),
+    key({ phase: 'out', at: 0.85, spare: { z: -7 } }),
+    key({ phase: 'in', at: 0.3, spare: { y: -2, z: -4 } }),
+    key({ phase: 'in', at: 0.62, spare: { y: -4, z: 0 } }),
+    key({ phase: 'in', at: 0.75, spare: { y: 0, z: 0 }, gun: BROKKR_PRESENTED }),
+    key({ phase: 'in', at: 0.82, gun: { ...BROKKR_PRESENTED, pitch: 0.5, roll: 0.15 } }),
+    key({ phase: 'in', at: 0.92, gun: BROKKR_PRESENTED }),
+    key({ phase: 'in', at: 0.92, support: AT_GRIP }),
+    key({ phase: 'bolt', at: 0.15, gun: BROKKR_RACK, support: OVER_HANDLE }),
+    // The handle is let go: the hand stays where it was as it flies home under it.
+    key({ phase: 'bolt', at: 0.48, support: OVER_HANDLE }),
+    key({ phase: 'bolt', at: 0.52, gun: BROKKR_RACK }),
+    key({ phase: 'bolt', at: 0.58, support: { ...OVER_HANDLE, z: 4.5 } }),
+    key({ phase: 'bolt', at: 0.62, gun: { ...BROKKR_RACK, pitch: 0.4, roll: 0.55 } }),
+    key({ phase: 'bolt', at: 0.74, gun: BROKKR_RACK }),
+    key({ phase: 'bolt', at: 0.9, support: AT_GRIP }),
+    key({ phase: 'bolt', at: 0.97, gun: LEVEL }),
   ],
 };
 

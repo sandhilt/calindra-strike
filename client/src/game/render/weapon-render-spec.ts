@@ -68,7 +68,11 @@ export interface GeometryByFamily {
     /** The named parts that dress the pistol: the slide, the frame and the magazine each take some. */
     style: Readonly<Record<string, PistolPart>>;
   };
-  smg: { receiver: Box; barrel: Box; stock: SmgStock; magazine: SmgMagazine };
+  smg: {
+    receiver: Box; barrel: Box; stock: SmgStock; magazine: SmgMagazine;
+    /** The charging handle stands on the left of the receiver, facing the eye and the supporting hand, at this height (HK style). */
+    leftHandleY?: number;
+  };
   rifle: {
     receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture;
     /** 'none' leaves the sight to the spec's `dot`, the reflex sight on the receiver. */
@@ -434,6 +438,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     reload: 'smgHkSlap',
     geometry: {
       receiver: [3, 4.5, 12, 1.5, -3],
+      leftHandleY: 3.3,
       barrel: [1.1, 1.1, 5, 1.6, -11.5],
       stock: { kind: 'skeleton', shape: [0.8, 3, 9, 1.2, 7], finish: 'steel' },
       magazine: { kind: 'straight', shape: [2, 9, 2.6, -4, -5.5, 0.08] },

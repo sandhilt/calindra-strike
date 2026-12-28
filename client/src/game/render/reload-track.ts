@@ -206,4 +206,3 @@ export function movesAt(track: MovesTrack, lane: 0 | 1, cursor: ReloadCursor): M
   sampleMoves(compileMoves(track, lane), cursor, out);
   return out;
 }
-

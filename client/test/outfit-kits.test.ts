@@ -3,14 +3,12 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { OUTFITS } from '@calindra-strike/shared';
 import { coplanarFaces } from '../src/debug/coplanar-faces.ts';
-import { FESTIVE_KITS } from '../src/game/render/festive-kits.ts';
+import { type KitBox, FESTIVE_KITS } from '../src/game/render/festive-kits.ts';
 import { NORDIC_OUTFIT_KITS } from '../src/game/render/outfit-kits-nordic.ts';
-import { outfitGeometry, outfitKitFor, type OutfitKit } from '../src/game/render/outfit-kits.ts';
+import { outfitKitFor, outfitParts, type OutfitKit, shirtColorFor } from '../src/game/render/outfit-kits.ts';
 
-/**
- * The aiming part of the visor on the front of the head, in head units: the middle, which no outfit may cover. A strap or a
- * patch may sit over the outer sides of the visor (the Odin patch), so only this part is kept clear. The soldier's trousers and boots, which no outfit may copy.
- */
+/** The visor on the front of the head, in head units. The soldier's trousers and boots, which no outfit may copy. */
+/** The aiming middle of the visor. A strap or a patch may sit over its outer sides (the Odin patch), so only this part stays clear. */
 const VISOR = { minX: -3, maxX: 3, minY: 5.5, maxY: 10.5, frontZ: -7.4 };
 const SOLDIER_PANTS = '#30302e';
 const SOLDIER_BOOTS = '#151515';
@@ -22,7 +20,6 @@ const SIDE_REACH_UNITS = 4;
 const BOOT_WIDTH_UNITS = 10;
 
 interface Region { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number }
-interface Box { x: number; y: number; z: number; w: number; h: number; d: number }
 
 /**
  * Where the player colour must stay visible on the torso: the torso sides, the shoulder pads, the arms in front of the chest
@@ -36,7 +33,7 @@ const TORSO_KEEP_CLEAR: readonly Region[] = [
   { minX: 9, maxX: 11, minY: 6, maxY: 22, minZ: 6, maxZ: 8 },
 ];
 
-const overlaps = (b: Box, r: Region): boolean =>
+const overlaps = (b: KitBox, r: Region): boolean =>
   b.x - b.w / 2 < r.maxX && b.x + b.w / 2 > r.minX && b.y - b.h / 2 < r.maxY && b.y + b.h / 2 > r.minY
   && b.z - b.d / 2 < r.maxZ && b.z + b.d / 2 > r.minZ;
 
@@ -44,6 +41,11 @@ const kits = (): OutfitKit[] => OUTFITS.flatMap((_, id) => {
   const kit = outfitKitFor(id);
   return kit ? [kit] : [];
 });
+const kitNamed = (key: string): OutfitKit => {
+  const kit = kits().find((k) => k.key === key);
+  assert.ok(kit, `${key} has a kit`);
+  return kit;
+};
 
 test('every outfit has a kit and the plain soldier has none', () => {
   assert.equal(outfitKitFor(0), null, 'none has no kit');
@@ -69,11 +71,31 @@ test('the trousers and boots of every outfit differ from the soldier\'s', () => 
 });
 
 test('feet that are drawn on are wider than the boots', () => {
-  const byKey = new Map(kits().map((k) => [k.key, k]));
-  for (const key of ['honey-bear', 'frog', 'debug-duck'] as const) {
-    const feet = byKey.get(key)?.feet ?? [];
+  for (const key of ['honey-bear', 'frog', 'debug-duck', 'capybara']) {
+    const feet = kitNamed(key).feet;
     assert.ok(feet.length > 0, `${key} has feet`);
     assert.ok(Math.max(...feet.map((b) => b.w)) > BOOT_WIDTH_UNITS + 2, `${key} feet are wider than the boots`);
+  }
+});
+
+test('the shirt is red in free-for-all and the player colour in a team mode', () => {
+  const bear = kitNamed('honey-bear');
+  assert.equal(shirtColorFor(bear, false), bear.shirt?.color);
+  assert.equal(shirtColorFor(bear, true), null, 'team modes paint the shirt the team colour');
+  for (const key of ['frog', 'capybara', 'debug-duck', 'viking']) {
+    assert.equal(shirtColorFor(kitNamed(key), false), null, `${key} has no shirt`);
+  }
+});
+
+test('the chest keeps the player colour on both sides of its patch', () => {
+  for (const key of ['frog', 'capybara', 'debug-duck']) {
+    const kit = kitNamed(key);
+    assert.ok(kit.body.length > 0, `${key} paints its chest in the player colour`);
+    const reach = kit.body.map((b) => [b.x - b.w / 2, b.x + b.w / 2]).flat();
+    assert.ok(Math.min(...reach) <= -8 && Math.max(...reach) >= 8, `${key} body colour runs past both sides of the chest`);
+    const patch = kit.torso.filter((b) => b.z < -11);
+    assert.ok(patch.length > 0, `${key} has a chest patch`);
+    for (const b of patch) assert.ok(b.w <= 7, `${key} patch is narrow (${b.w} wide)`);
   }
 });
 
@@ -89,7 +111,8 @@ test('the visor\'s aiming part stays clear in every outfit', () => {
 
 test('the torso keeps the player colour on its sides, shoulder pads, arms and back', () => {
   for (const kit of kits()) {
-    for (const b of kit.torso) {
+    const painted = [...kit.torso, ...kit.body, ...(kit.shirt?.boxes ?? [])];
+    for (const b of painted) {
       for (const r of TORSO_KEEP_CLEAR) assert.ok(!overlaps(b, r), `${kit.key} torso box at ${b.x}, ${b.y}, ${b.z} covers the player colour`);
     }
   }
@@ -101,19 +124,18 @@ test('no outfit is taller above the head or wider past the torso than the limits
       assert.ok(b.y + b.h / 2 <= FESTIVE_TOP_UNITS, `${kit.key} head box reaches ${b.y + b.h / 2} above the head`);
       assert.ok(Math.abs(b.x) + b.w / 2 <= TORSO_HALF_WIDTH + SIDE_REACH_UNITS, `${kit.key} head box is too wide`);
     }
-    for (const b of [...kit.torso, ...kit.feet]) {
+    for (const b of [...kit.torso, ...kit.body, ...(kit.shirt?.boxes ?? []), ...kit.feet]) {
       assert.ok(Math.abs(b.x) + b.w / 2 <= TORSO_HALF_WIDTH + SIDE_REACH_UNITS, `${kit.key} box sticks out past the sides`);
     }
   }
 });
 
-test('each part builds as one shared, vertex-coloured mesh with no coplanar visible faces', () => {
+test('each part builds as one shared mesh with no coplanar visible faces', () => {
   for (const kit of kits()) {
-    const geometry = outfitGeometry(kit);
-    assert.equal(outfitGeometry(kit), geometry, 'built once and shared');
-    const parts = [geometry.head, geometry.torso, geometry.feet].filter((p): p is THREE.BufferGeometry => p !== null);
+    const geometry = outfitParts(kit, false);
+    assert.equal(outfitParts(kit, false), geometry, 'built once and shared');
+    const parts = [geometry.helmet, geometry.head, geometry.torso, geometry.playerTorso, geometry.shirt, geometry.feet].filter((p): p is THREE.BufferGeometry => p !== null);
     for (const part of parts) {
-      assert.ok(part.getAttribute('color'), `${kit.key} has vertex colours`);
       assert.ok(part.getAttribute('position').count > 0);
       assert.equal(part.index, null);
       const group = new THREE.Group();
@@ -123,7 +145,6 @@ test('each part builds as one shared, vertex-coloured mesh with no coplanar visi
     }
   }
 });
-
 test('the Christmas outfits wear the festive boxes of their kit, not a copy', () => {
   for (const id of ['santa', 'elf', 'reindeer'] as const) {
     const festive = FESTIVE_KITS.find((k) => k.id === id);

@@ -3,22 +3,23 @@ import type { OutfitKit } from './outfit-kits.ts';
 
 /*
  * The six Nordic outfits, drawn from the myths (Odin, the valkyries, the frost giants, the wolf Fenrir, the dwarf smiths and
- * the draugr). Each one has its own flat silhouette: a brim, wings, spikes, a muzzle, a beard and a hood. Units follow
- * avatar-proportions.ts: the head is drawn in head units (y up from the neck, the visor at z -7.4), the torso in torso units.
+ * the draugr). Each one has its own flat silhouette: a brim, wings, spikes, a muzzle, a beard and a hood. Head units follow
+ * avatar-proportions.ts (y up from the neck, the visor at z -7.4); torso units have y 0 at the hips.
  */
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: number, rot?: readonly [number, number, number]): KitBox =>
   ({ w, h, d, x, y, z, color, rot });
 
 /* Odin */
-const ODIN_HAT = 0x1d2f5c;
+const ODIN_HAT = 0x2f3d52;
 const ODIN_SKIN = 0xe0c3a6;
-const ODIN_BEARD = 0xa3acb6;
-const ODIN_BEARD_TIP = 0x8c96a1;
+const ODIN_BEARD = 0xb4bcc6;
+const ODIN_BEARD_TIP = 0x9aa4af;
+const ODIN_GOLD = 0xd9a441;
 const LEATHER = 0x5a3a22;
 const RAVEN = 0x14161a;
 const RAVEN_BEAK = 0x3a3a3a;
-const CLOAK = 0x5f7388;
+const CLOAK = 0x1f2f57;
 /* Valkyrie */
 const STEEL = 0xc7d0d9;
 const STEEL_DARK = 0x9aa6b2;
@@ -26,6 +27,7 @@ const WING = 0xeef2f5;
 const BLOND = 0xffe08a;
 const BLOND_DARK = 0xe8c060;
 const GOLD = 0xd9a441;
+const GOLD_LIGHT = 0xf1d27a;
 /* Frost giant */
 const ICE = 0xbfe3ef;
 const ICE_DARK = 0x7fb9d4;
@@ -35,25 +37,30 @@ const FUR_WHITE = 0xf2f6f8;
 /* Fenrir */
 const WOLF = 0x4b5058;
 const WOLF_DARK = 0x2c2f35;
+const WOLF_MUZZLE = 0xd9dde2;
 const INNER_EAR = 0x8a8f97;
 const NOSE_BLACK = 0x14161a;
 const TEETH = 0xf4f1e8;
-const CHAIN = 0x9aa3ac;
+const CHAIN_BRIGHT = 0xe8edf2;
 /* Forge dwarf */
 const DWARF_SKIN = 0xc98f68;
 const LEATHER_CAP = 0x6b4a2b;
 const IRON = 0x8e979e;
+const BRASS = 0xc9962e;
 const LENS = 0x7fd3e0;
-const DWARF_BEARD = 0xa3361f;
+const DWARF_BEARD = 0xc8642a;
 const APRON = 0x4e3524;
 const SOOT_LEATHER = 0x3b2516;
+const WOOD = 0x6b4226;
 /* Draugr */
-const DRAUGR_SKIN = 0x6f8c7e;
-const RUST = 0x9a4f2a;
-const RUST_DARK = 0x6b3a20;
+const DRAUGR_SKIN = 0xb6d9cc;
+const RUST = 0xb5612e;
+const RUST_DARK = 0x7a3e1e;
 const BONE = 0xe6dcc4;
 const BONE_DARK = 0xb8ab8c;
-const EYE_GLOW = 0x7fd8ff;
+const WRAP = 0xd8d2c0;
+const WRAP_DARK = 0xb3ac98;
+const EYE_GLOW = 0x9ee8ff;
 const HOOD = 0x6b717a;
 const HOOD_DARK = 0x4d535b;
 
@@ -77,32 +84,40 @@ const ICICLES: readonly (readonly [number, number])[] = [
 
 export type NordicOutfitKey = 'odin' | 'valkyrie' | 'frost-giant' | 'fenrir-wolf' | 'forge-dwarf' | 'draugr';
 
-/** Head units of each helmet: the cap top is at y 15, the visor sits at z -7.4 (y 5.5 to 10.5). Torso units: y 0 at the hips. */
+/** One side of a valkyrie's wing: four feathers, each a little higher and further back than the last. */
+function wing(side: 1 | -1): KitBox[] {
+  return [0, 1, 2, 3].map((i) =>
+    box(2.8, 7.4 - i * 0.6, 2.6, side * (8.6 + i * 1.6), 16.2 + i * 1.7, 2.6 + i * 2.4, WING, [-0.7 - i * 0.12, 0, side * (0.5 + i * 0.15)]),
+  );
+}
+
 export const NORDIC_OUTFIT_KITS: { readonly [K in NordicOutfitKey]: OutfitKit } = {
   odin: {
     key: 'odin',
     helmet: '#e0c3a6',
     head: [
-      // A wide-brimmed dark blue traveller's hat.
-      box(24, 1.2, 24, 0, 15.2, 0, ODIN_HAT),
+      // A wide traveller's hat in darker blue-grey, its brim drooping at the front and back.
+      box(27, 1.0, 22, 0, 14.6, -0.5, ODIN_HAT, [0.12, 0, 0]),
       box(10, 6, 10, 0, 18.4, 0, ODIN_HAT),
-      // A long grey beard down from the visor's bottom edge, with a narrower tip.
-      box(6.4, 9, 2.6, 0, -0.5, -8.1, ODIN_BEARD),
-      box(3.6, 5, 2.2, 0, -8.5, -8.1, ODIN_BEARD_TIP),
-      // A leather patch strap over the right side of the visor, clear of its aiming middle, and the strap round the side.
-      box(3, 4, 0.8, 4.6, 8, -8.2, LEATHER),
-      box(0.8, 9, 14.4, 7, 7, 0, LEATHER),
+      // A long grey beard down the chest from the visor's bottom edge, with a longer tip.
+      box(7.2, 21, 2.6, 0, -6.5, -8.4, ODIN_BEARD),
+      box(4.4, 5, 2.4, 0, -19.5, -8.4, ODIN_BEARD_TIP),
+      // A gold patch over the right side of the visor, clear of its aiming middle, and the leather strap round the side.
+      box(3, 4, 0.8, 4.6, 8, -8.2, ODIN_GOLD),
+      box(0.8, 8.6, 14.4, 7, 7.2, 0, LEATHER),
     ],
     torso: [
-      box(24, 3.2, 14.6, 0, 1.4, 0, 0x3b2a1c),
-      // A grey-blue cloak over the pack.
+      box(23.6, 3.2, 14.6, 0, 1.4, 0, 0x3b2a1c),
+      // A dark blue cloak over the pack.
       box(18, 22, 1.8, 0, 13.5, 14.7, CLOAK),
-      // A black raven on the left shoulder base, its beak to the front.
-      box(5.2, 3.8, 6.6, -13, 26.6, 0.4, RAVEN),
-      box(3, 3, 3, -13.2, 29.2, -2.6, RAVEN),
-      box(1.6, 1.2, 2.4, -13.2, 29.2, -5, RAVEN_BEAK),
-      box(2.6, 1, 5, -13, 25.2, 4.6, RAVEN),
+      // A clear black raven on the left shoulder base, its beak to the front.
+      box(5.6, 4.4, 8, -12.8, 26.8, 0.4, RAVEN),
+      box(3.4, 3.4, 3.4, -13, 30, -3, RAVEN),
+      box(1.8, 1.4, 3, -13, 30, -5.2, RAVEN_BEAK),
+      box(2.6, 1, 5, -13, 25.2, 5, RAVEN),
     ],
+    body: [],
+    shirt: null,
     feet: [],
     trim: '#3b2a1c',
     pants: '#3a3f48',
@@ -115,7 +130,7 @@ export const NORDIC_OUTFIT_KITS: { readonly [K in NordicOutfitKey]: OutfitKit } 
       // A light steel winged helmet: a dome with a rim, and feathered wings swept back and up from each side.
       box(12.6, 3, 12.6, 0, 16.4, 0, STEEL),
       box(9, 2, 9, 0, 18.9, 0, STEEL),
-      box(14.8, 1, 14.8, 0, 14.5, 0, STEEL_DARK),
+      box(14.8, 0.8, 14.8, 0, 14.4, 0, STEEL_DARK),
       ...wing(1),
       ...wing(-1),
       // A long blond braid over the back, from the head down behind the pack.
@@ -128,9 +143,11 @@ export const NORDIC_OUTFIT_KITS: { readonly [K in NordicOutfitKey]: OutfitKit } 
     ],
     torso: [
       // A gold belt with a buckle.
-      box(24.6, 3.2, 14.6, 0, 1.4, 0, GOLD),
-      box(3.6, 3, 1, 0, 1.4, -7.8, 0xf1d27a),
+      box(24.2, 3.2, 14.6, 0, 1.4, 0, GOLD),
+      box(3.6, 3, 1, 0, 1.4, -7.8, GOLD_LIGHT),
     ],
+    body: [],
+    shirt: null,
     feet: [],
     trim: '#4a4f57',
     pants: '#2f3a4a',
@@ -149,8 +166,10 @@ export const NORDIC_OUTFIT_KITS: { readonly [K in NordicOutfitKey]: OutfitKit } 
     ],
     torso: [
       // Fur round the hips, above the legs.
-      box(26, 4.6, 16, 0, 1.2, 0, FUR_WHITE),
+      box(26, 4.6, 16, 0, 1.0, 0, FUR_WHITE),
     ],
+    body: [],
+    shirt: null,
     feet: [],
     trim: '#5d8ea6',
     pants: '#6e8fa3',
@@ -160,29 +179,33 @@ export const NORDIC_OUTFIT_KITS: { readonly [K in NordicOutfitKey]: OutfitKit } 
     key: 'fenrir-wolf',
     helmet: '#4b5058',
     head: [
-      // Upright pointed ears with a pale inside.
-      box(3.6, 4.6, 2.6, -4.2, 16.6, 0.4, WOLF, [0, 0, 0.12]),
-      box(3.6, 4.6, 2.6, 4.2, 16.6, 0.4, WOLF, [0, 0, -0.12]),
-      box(2.2, 2.4, 1.8, -4.2, 20.4, 0.4, WOLF, [0, 0, 0.15]),
-      box(2.2, 2.4, 1.8, 4.2, 20.4, 0.4, WOLF, [0, 0, -0.15]),
-      box(1.6, 3.4, 0.6, -4.2, 17.4, -1, INNER_EAR),
-      box(1.6, 3.4, 0.6, 4.2, 17.4, -1, INNER_EAR),
-      // A long muzzle under the visor, a black nose and teeth.
-      box(6.4, 4, 8.6, 0, 2.6, -10.4, WOLF),
+      // Tall upright pointed ears with a pale inside.
+      box(3.6, 6, 2.6, -4.2, 17.4, 0.4, WOLF, [0, 0, 0.1]),
+      box(3.6, 6, 2.6, 4.2, 17.4, 0.4, WOLF, [0, 0, -0.1]),
+      box(2.2, 4, 1.8, -4.2, 22.4, 0.4, WOLF, [0, 0, 0.15]),
+      box(2.2, 4, 1.8, 4.2, 22.4, 0.4, WOLF, [0, 0, -0.15]),
+      box(1.6, 5.2, 0.6, -4.2, 18.6, -1, INNER_EAR),
+      box(1.6, 5.2, 0.6, 4.2, 18.6, -1, INNER_EAR),
+      // A long grey-white muzzle under the visor, a black nose and teeth.
+      box(6.4, 4, 8.6, 0, 2.6, -10.4, WOLF_MUZZLE),
       box(2.6, 2.2, 1.6, 0, 3.4, -15.1, NOSE_BLACK),
       ...[-2.2, -0.7, 0.8, 2.3].map((x) => box(0.9, 1.8, 0.9, x, 0.4, -14.9, TEETH)),
     ],
     torso: [
-      // A broken chain hanging from the neck: three links on the chest, a gap, and the loose end.
-      box(1.4, 2.6, 0.5, 0, 20.4, -9.4, CHAIN),
-      box(1.4, 2.6, 0.5, -1.2, 18, -9.6, CHAIN, [0, 0, 0.7]),
-      box(1.4, 2.6, 0.5, 1.2, 15.6, -9.4, CHAIN, [0, 0, -0.7]),
-      box(1.4, 2.6, 0.5, 2.6, 9.6, -9.6, CHAIN, [0, 0, 0.9]),
+      // Grey-white fur on the chest.
+      box(8, 9, 1.4, 0, 7, -9.6, WOLF_MUZZLE),
+      // A broken bright chain at the neck: three links on the chest, a gap, and the loose end.
+      box(1.4, 2.6, 0.5, 0, 20.4, -9.4, CHAIN_BRIGHT),
+      box(1.4, 2.6, 0.5, -1.2, 18, -9.6, CHAIN_BRIGHT, [0, 0, 0.7]),
+      box(1.4, 2.6, 0.5, 1.2, 15.6, -9.4, CHAIN_BRIGHT, [0, 0, -0.7]),
+      box(1.4, 2.6, 0.5, 2.6, 13.4, -9.6, CHAIN_BRIGHT, [0, 0, 0.9]),
       // A bushy tail from the bottom of the pack.
       box(3.6, 3.6, 8, 0, 4.4, 17.4, WOLF),
       box(2.8, 2.8, 6, 0, 2.4, 24.4, WOLF),
       box(2.4, 2.4, 2.8, 0, 2.4, 28, WOLF_DARK),
     ],
+    body: [],
+    shirt: null,
     feet: [],
     trim: '#2c2f35',
     pants: '#3c4148',
@@ -192,23 +215,33 @@ export const NORDIC_OUTFIT_KITS: { readonly [K in NordicOutfitKey]: OutfitKit } 
     key: 'forge-dwarf',
     helmet: '#c98f68',
     head: [
-      // A round leather cap with an iron band, and welding goggles pushed up on it.
-      box(15, 1.2, 15, 0, 14.4, 0, IRON),
+      // A round leather cap with an iron band.
+      box(14.8, 1.2, 14.8, 0, 14.2, 0, IRON),
       box(14.4, 3.2, 14.4, 0, 16.2, 0, LEATHER_CAP),
       box(12.2, 2, 12.2, 0, 18.8, 0, LEATHER_CAP),
-      box(4.4, 3.8, 0.5, -3.4, 17.4, -7.75, IRON),
-      box(4.4, 3.8, 0.5, 3.4, 17.4, -7.75, IRON),
-      box(3.2, 3, 0.7, -3.4, 17.4, -7.5, LENS),
-      box(3.2, 3, 0.7, 3.4, 17.4, -7.5, LENS),
-      // A very wide square red beard down to the belt.
-      box(13.2, 29, 5.6, 0, -10.5, -8, DWARF_BEARD),
+      // Big round brass welding goggles pushed up on the brow: a brass ring in two bars, and a blue lens.
+      ...[-3.6, 3.6].flatMap((x) => [
+        box(5, 3.4, 0.6, x, 17.4, -7.9, BRASS),
+        box(3.4, 5, 0.6, x, 17.4, -7.7, BRASS),
+        box(3.2, 3.2, 0.8, x, 17.4, -7.3, LENS),
+      ]),
+      // A very wide, long ginger beard down to the belt, with two iron rings in it.
+      box(20, 29.2, 5.6, 0, -10.4, -8, DWARF_BEARD),
+      box(2.4, 1.6, 1.4, -4, -8, -11, IRON),
+      box(2.4, 1.6, 1.4, 4, -8, -11, IRON),
     ],
     torso: [
-      box(24.6, 3.2, 14.6, 0, 1.4, 0, SOOT_LEATHER),
-      box(3.4, 3, 1, 0, 1.4, -7.8, IRON),
+      // The belt is wider than the body, so it sits under the beard.
+      box(28, 3.2, 15.6, 0, 1.4, 0, SOOT_LEATHER),
+      box(3.4, 3, 1, 0, 1.4, -8.2, IRON),
       // A soot-brown leather apron below the beard.
       box(15.4, 12.4, 1.2, 0, -5.2, -9, APRON),
+      // A hammer on the back, its head across the pack.
+      box(1.2, 16, 4.2, 4, 13, 15.9, WOOD),
+      box(5, 3.6, 3.2, 4, 22, 15.6, IRON),
     ],
+    body: [],
+    shirt: null,
     feet: [],
     trim: '#3b2516',
     pants: '#4a3b2c',
@@ -216,42 +249,40 @@ export const NORDIC_OUTFIT_KITS: { readonly [K in NordicOutfitKey]: OutfitKit } 
   },
   draugr: {
     key: 'draugr',
-    helmet: '#6f8c7e',
+    helmet: '#b6d9cc',
     head: [
-      // A rusty, dented helmet with a broken horn: a stub on one side and a jagged horn on the other.
-      box(14.6, 1, 14.6, 0, 14.5, 0, RUST_DARK),
+      // A rusted, dented helmet of orange-brown rust with a broken horn: a stub on one side and a jagged horn on the other.
+      box(14.6, 0.8, 14.6, 0, 14.4, 0, RUST_DARK),
       box(13.2, 3, 13.2, 0, 16.4, 0, RUST),
       box(4.4, 1.2, 3.6, 3, 18.4, -2.2, RUST_DARK),
       box(2.4, 3.2, 2.4, -7.6, 16.4, 0, BONE, [0, 0, 0.35]),
       box(2.2, 4.2, 2.2, 7.8, 17.8, 0, BONE, [0, 0, -0.55]),
       box(1.6, 1.6, 1.6, 9.9, 20.2, 0.3, BONE_DARK, [0.3, 0, -0.9]),
-      // Cold blue eyes painted at the visor's edges, outside its middle.
-      box(1.6, 1.4, 0.8, -5.2, 8.2, -8, EYE_GLOW),
-      box(1.6, 1.4, 0.8, 5.2, 8.2, -8, EYE_GLOW),
+      // A bony brow and cheekbones on the pale face, and cold ice-blue eyes glowing at the visor's edges.
+      box(12.4, 1.2, 1.4, 0, 11.4, -7.8, BONE),
+      box(1.6, 3, 1.2, -5.6, 3.6, -7.6, BONE),
+      box(1.6, 3, 1.2, 5.6, 3.6, -7.6, BONE),
+      box(1.2, 1.4, 0.8, -5.2, 8.2, -8.2, EYE_GLOW),
+      box(1.2, 1.4, 0.8, 5.2, 8.2, -8.2, EYE_GLOW),
     ],
     torso: [
       box(24.6, 3.2, 14.6, 0, 1.4, 0, 0x2a2e2c),
       box(3.4, 3, 1, 0, 1.4, -7.8, BONE),
-      // Bones across the chest.
-      box(1.2, 8, 0.7, -2.6, 13, -9.6, BONE),
-      box(1.2, 8, 0.7, 2.6, 13, -9.6, BONE),
-      box(7, 1.1, 0.7, 0, 15.5, -10, BONE_DARK),
+      // Torn pale wraps across the chest.
+      box(1.2, 11, 0.6, -2.8, 12, -10.3, WRAP),
+      box(1.6, 8, 0.6, 2.8, 10.5, -10.4, WRAP),
+      box(6.6, 1, 0.6, 0, 16.5, -10.5, WRAP_DARK),
       // A torn grey hood over the shoulders and down the back.
       box(16.4, 3.4, 15, 0, 24.8, 0, HOOD),
       box(13, 9, 1.6, -1, 17, 14.6, HOOD),
       box(4, 4, 1.6, -4.4, 8.2, 14.6, HOOD_DARK),
       box(3, 3, 1.6, 2.5, 9.4, 14.6, HOOD_DARK),
     ],
+    body: [],
+    shirt: null,
     feet: [],
     trim: '#2a2e2c',
     pants: '#3d4541',
     boots: '#1f2422',
   },
 };
-
-/** One side of a valkyrie's wing: four feathers, each a little higher and further back than the last. */
-function wing(side: 1 | -1): KitBox[] {
-  return [0, 1, 2, 3].map((i) =>
-    box(2.8, 7.4 - i * 0.6, 2.6, side * (8.6 + i * 1.6), 16.2 + i * 1.7, 2.6 + i * 2.4, WING, [-0.7 - i * 0.12, 0, side * (0.5 + i * 0.15)]),
-  );
-}

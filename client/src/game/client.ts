@@ -166,6 +166,7 @@ import { surfaceOf } from './surface.ts';
 import { Panting } from './panting.ts';
 import { weatherBedLevels } from './weather-bed.ts';
 import { NO_OUTFIT, onDuct, type OutfitId } from '@calindra-strike/shared';
+import { avatarsNeedRebuild } from './look-rebuild.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { PodiumScene } from './render/podium.ts';
@@ -1193,7 +1194,7 @@ export class ClientGame {
       let r = this.remotes.get(id);
       if (!r) {
         const n = this.nameOf(id);
-        r = { id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true)), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader() };
+        r = { id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode))), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader() };
         this.scene.add(r.avatar.root);
         this.remotes.set(id, r);
       }
@@ -1750,10 +1751,8 @@ export class ClientGame {
       this.hideBuy();
     }
     if (Array.isArray(info.teams)) this.teamScores = info.teams;
-    if (info.mode !== before.mode) {
-      this.dropAllAvatars();
-      this.view.setSleeveColor(this.nameOf(this.myId).color);
-    }
+    if (avatarsNeedRebuild({ mode: before.mode, festive: getMap(this.mapIndex).festive === true }, { mode: info.mode, festive: getMap(info.map).festive === true })) this.dropAllAvatars();
+    if (info.mode !== before.mode) this.view.setSleeveColor(this.nameOf(this.myId).color);
     if (info.map !== this.mapIndex) this.loadMap(info.map);
     this.syncFlagView();
     if (info.phase === 'podium') {
@@ -1784,7 +1783,7 @@ export class ClientGame {
     const featured = tdm && winner >= 0 ? results.filter((r) => r.team === winner) : results;
     const colorFor = (r: ResultRow) => (tdm && r.team >= 0 ? TEAMS[r.team].color : (PLAYER_COLORS[r.color] ?? '#f0f0f0'));
     this.podiumActive = true;
-    this.podium.setResults(featured.slice(0, 3), colorFor, (r) => playerLook(this.names.get(r.id)?.outfit ?? NO_OUTFIT, this.map.festive === true));
+    this.podium.setResults(featured.slice(0, 3), colorFor, (r) => playerLook(r.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(info.mode)));
     this.hud.setVisible(false);
     this.sfx.fanfare();
     this.sfx.setWind(0);

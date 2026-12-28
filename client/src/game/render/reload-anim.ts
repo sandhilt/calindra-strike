@@ -1,5 +1,6 @@
 import { RELOAD_CUE_AT, type ReloadCursor, type WeaponId } from '@calindra-strike/shared';
 import { renderSpec } from './weapon-render-spec.ts';
+import { type MoveOffsets, type MovesTrack, NO_MOVES, compileMoves, sampleMoves } from './reload-track.ts';
 import {
   type ActionClose, type BeltMechanism, type DrumMechanism, type MagazineMechanism, type ReloadMechanism,
   type ShellMechanism, SPARE_APPEARS_DELAY, reloadStyle,
@@ -9,7 +10,7 @@ import {
  * What the viewmodel does at one moment of a reload, as unit amounts the
  * weapon's rig scales to its own size. Pure so it can be tested without WebGL.
  */
-export interface ReloadPose {
+export interface ReloadPose extends MoveOffsets {
   /** The gun rolls to open the magazine well, 0..1. */
   tilt: number;
   /** The gun lowers a little, 0..1. */
@@ -68,6 +69,7 @@ export interface ReloadPose {
 }
 
 export const RESTING_RELOAD_POSE: Readonly<ReloadPose> = {
+  ...NO_MOVES,
   tilt: 0,
   dip: 0,
   magDrop: 0,
@@ -341,14 +343,20 @@ export function reloadMechanism(weapon: WeaponId): ReloadMechanism {
   return reloadStyle(renderSpec(weapon).reload);
 }
 
-export function reloadPose(cursor: ReloadCursor | null, weapon: WeaponId, reloadShells = 0): ReloadPose {
+/** Adds a style's own track to the pose it already has, for the gun in `lane` (0, or 1 for the Corvos' second gun). */
+function withMoves(pose: ReloadPose, track: MovesTrack | undefined, cursor: ReloadCursor, lane: 0 | 1): ReloadPose {
+  if (track) sampleMoves(compileMoves(track, lane), cursor, pose);
+  return pose;
+}
+
+export function reloadPose(cursor: ReloadCursor | null, weapon: WeaponId, reloadShells = 0, lane: 0 | 1 = 0): ReloadPose {
   if (!cursor) return RESTING_RELOAD_POSE;
   const mechanism = reloadMechanism(weapon);
   switch (mechanism.kind) {
-    case 'magazine': return magazinePose(cursor, mechanism);
+    case 'magazine': return withMoves(magazinePose(cursor, mechanism), mechanism.moves, cursor, lane);
     case 'shells': return shellPose(cursor, mechanism, reloadShells);
     case 'belt': return beltPose(cursor, mechanism);
-    case 'drum': return drumPose(cursor, mechanism);
+    case 'drum': return withMoves(drumPose(cursor, mechanism), mechanism.moves, cursor, lane);
     case 'none': return RESTING_RELOAD_POSE;
   }
 }

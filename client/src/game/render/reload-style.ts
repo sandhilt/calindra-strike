@@ -1,3 +1,9 @@
+import type { MovesTrack } from './reload-track.ts';
+import { PISTOL_MOVES } from './reload-moves/pistols.ts';
+import { RIFLE_MOVES } from './reload-moves/rifles.ts';
+import { SMG_MOVES } from './reload-moves/smgs.ts';
+import { LONG_GUN_MOVES } from './reload-moves/long-guns.ts';
+
 /**
  * How each gun is reloaded on screen. Every weapon names one `ReloadStyleId`, and the table below is the only place a
  * mechanism is described: `reload-anim.ts` turns a style into the frame's `ReloadPose`, with no branch on a weapon id.
@@ -27,6 +33,8 @@ export interface MagazineMechanism {
    * `stripped`: the hand pulls the empty out and brings the spare in its place.
    */
   release: 'drops' | 'stripped';
+  /** The whole choreography of the reload, if the style has one (see `reload-track.ts`); absent, the mechanism runs as it always did. */
+  readonly moves?: MovesTrack;
   /** Share of the out phase by which the empty magazine has left the view. */
   clearAt: number;
   /** How far below the well the spare waits before the push, 0 seated to 1 a full magazine fall. */
@@ -82,6 +90,8 @@ export interface BeltMechanism {
 /** A gun loaded through a swung-out cylinder or drum: the revolver's crane and the launcher's drum. */
 export interface DrumMechanism {
   kind: 'drum';
+  /** The whole choreography of the reload, if the style has one (see `reload-track.ts`). */
+  readonly moves?: MovesTrack;
   /** Share of the out phase by which the cylinder or drum stands wide open. */
   coverOpenAt: number;
 }
@@ -105,37 +115,37 @@ export const RELOAD_STYLES = {
 
   // Pistols. Every one swaps a magazine in the grip, so they are told apart by how the empty leaves and how the slide closes.
   /** Faísca P9: the catch drops the empty, the thumb drops the slide. Nothing is drawn back, so it is the quickest of them. */
-  pistolSlideStop: exchange({
+  pistolSlideStop: exchange({ moves: PISTOL_MOVES.pistolSlideStop,
     release: 'drops', clearAt: 0.59, approach: 0.34, rockRad: 0, spareFrom: [0, 0],
     seat: [-0.02, 0.15], seatTaps: 1, dip: 0, settle: [0.52, 1],
     action: { pull: 0.22, lift: false, hand: 'support', work: [0.08, 0.2, 0.22, 0.32] },
   }),
   /** Skuld G18: the long magazine is pulled clear by hand, pushed deep into the grip, then the slide is slingshot. */
-  pistolLongMag: exchange({
+  pistolLongMag: exchange({ moves: PISTOL_MOVES.pistolLongMag,
     release: 'stripped', clearAt: 0.72, approach: 0.62, rockRad: 0.14, spareFrom: [0, 0],
     seat: [0, 0.22], seatTaps: 1, dip: 0, settle: [0.52, 1],
     action: { pull: 1, lift: false, hand: 'support', work: [0.1, 0.45, 0.48, 0.62] },
   }),
   /** Sindri P2: the empty falls free and the support hand comes over the top of the slide to rack it. */
-  pistolSlingshot: exchange({
+  pistolSlingshot: exchange({ moves: PISTOL_MOVES.pistolSlingshot,
     release: 'drops', clearAt: 0.55, approach: 0.3, rockRad: 0, spareFrom: [0, 0],
     seat: [-0.04, 0.12], seatTaps: 1, dip: 0, settle: [0.45, 0.9],
     action: { pull: 1, lift: false, hand: 'support', work: [0.06, 0.3, 0.32, 0.42] },
   }),
   /** Gungnir .50: the heavy magazine is stripped out, rocked in and slammed home twice with the heel of the hand. */
-  pistolPalmSlam: exchange({
+  pistolPalmSlam: exchange({ moves: PISTOL_MOVES.pistolPalmSlam,
     release: 'stripped', clearAt: 0.66, approach: 0.5, rockRad: 0.3, spareFrom: [0, 0],
     seat: [-0.05, 0.09], seatTaps: 2, dip: 0, settle: [0.6, 1],
     action: { pull: 0.85, lift: false, hand: 'support', work: [0.12, 0.5, 0.52, 0.64] },
   }),
   /** Huginn 5-7: the spare crosses the view from the inside and is fed on the turn, the slide dropped on the way back. */
-  pistolCrossFeed: exchange({
+  pistolCrossFeed: exchange({ moves: PISTOL_MOVES.pistolCrossFeed,
     release: 'drops', clearAt: 0.5, approach: 0.28, rockRad: 0.22, spareFrom: [6, 5],
     seat: [-0.02, 0.1], seatTaps: 1, dip: 0, settle: [0.4, 0.85],
     action: { pull: 0.5, lift: false, hand: 'support', work: [0.05, 0.22, 0.24, 0.34] },
   }),
   /** Corvos: two guns, each spare arriving from between them, the off hand a beat behind (`DUAL_RELOAD_LAG_TICKS`). */
-  pistolPair: exchange({
+  pistolPair: exchange({ moves: PISTOL_MOVES.pistolPair,
     release: 'drops', clearAt: 0.59, approach: 0.34, rockRad: 0, spareFrom: [7, 9],
     seat: [-0.02, 0.15], seatTaps: 1, dip: 0, settle: [0.52, 1],
     action: { pull: 1, lift: false, hand: 'support', work: [0.08, 0.39, 0.42, 0.54] },
@@ -143,43 +153,43 @@ export const RELOAD_STYLES = {
 
   // Rifles. All seven take a box magazine in front of the grip or behind it, so the rock, the hand and the stroke tell them apart.
   /** Forja R7: the magazine is stripped and rocked out, and the handle on the right is run by the support hand. */
-  rifleSideHandle: exchange({
+  rifleSideHandle: exchange({ moves: RIFLE_MOVES.rifleSideHandle,
     release: 'stripped', clearAt: 0.69, approach: 0.46, rockRad: 0.55, spareFrom: [0, 0],
     seat: [-0.02, 0.15], seatTaps: 1, dip: 0, settle: [0.52, 1],
     action: { pull: 1, lift: false, hand: 'support', work: [0.08, 0.39, 0.42, 0.54] },
   }),
   /** Berserker AK: the empty is rocked out nose first, the fresh one hooked on the front lug and rocked back hard. */
-  rifleRockLock: exchange({
+  rifleRockLock: exchange({ moves: RIFLE_MOVES.rifleRockLock,
     release: 'stripped', clearAt: 0.74, approach: 0.55, rockRad: 1.05, spareFrom: [0, 0],
     seat: [0.02, 0.24], seatTaps: 1, dip: 0, settle: [0.58, 1],
     action: { pull: 1, lift: false, hand: 'support', work: [0.14, 0.5, 0.52, 0.6] },
   }),
   /** Heimdall M4: the empty drops free and the bolt catch is slapped, so the carrier runs home with no handle drawn. */
-  rifleBoltCatch: exchange({
+  rifleBoltCatch: exchange({ moves: RIFLE_MOVES.rifleBoltCatch,
     release: 'drops', clearAt: 0.58, approach: 0.38, rockRad: 0, spareFrom: [0, 0],
     seat: [-0.04, 0.12], seatTaps: 1, dip: 0, settle: [0.4, 0.8],
     action: { pull: 0.18, lift: false, hand: 'support', work: [0.06, 0.16, 0.18, 0.24] },
   }),
   /** Tyr Galil: the handle is lifted out of its notch, drawn back over the top of the receiver and let go. */
-  rifleHandleUp: exchange({
+  rifleHandleUp: exchange({ moves: RIFLE_MOVES.rifleHandleUp,
     release: 'stripped', clearAt: 0.7, approach: 0.5, rockRad: 0.72, spareFrom: [0, 0],
     seat: [-0.02, 0.18], seatTaps: 1, dip: 0, settle: [0.5, 1],
     action: { pull: 0.9, lift: true, hand: 'support', work: [0.1, 0.42, 0.44, 0.54] },
   }),
   /** Freyr F2: a bullpup, so the shooting hand leaves the grip for the handle under the carry handle. */
-  bullpupBehindGrip: exchange({
+  bullpupBehindGrip: exchange({ moves: RIFLE_MOVES.bullpupBehindGrip,
     release: 'drops', clearAt: 0.62, approach: 0.45, rockRad: 0.28, spareFrom: [0, 0],
     seat: [-0.02, 0.16], seatTaps: 1, dip: 0.15, settle: [0.3, 0.75],
     action: { pull: 1, lift: false, hand: 'shooting', work: [0.12, 0.46, 0.5, 0.64] },
   }),
   /** Vidar AUG: a bullpup too, but the magazine is drawn straight down well clear of the butt and pushed back the same way. */
-  bullpupLongPull: exchange({
+  bullpupLongPull: exchange({ moves: RIFLE_MOVES.bullpupLongPull,
     release: 'stripped', clearAt: 0.78, approach: 0.66, rockRad: 0, spareFrom: [0, 0],
     seat: [0, 0.2], seatTaps: 1, dip: 0.2, settle: [0.55, 1],
     action: { pull: 0.75, lift: false, hand: 'support', work: [0.1, 0.44, 0.46, 0.6] },
   }),
   /** Odin SG: the magazines are clipped side by side, so the fresh one swings in from beside the well and locks with two taps. */
-  rifleClippedMags: exchange({
+  rifleClippedMags: exchange({ moves: RIFLE_MOVES.rifleClippedMags,
     release: 'drops', clearAt: 0.6, approach: 0.42, rockRad: 0.4, spareFrom: [7, 0],
     seat: [-0.02, 0.1], seatTaps: 2, dip: 0, settle: [0.48, 0.95],
     action: { pull: 0.6, lift: true, hand: 'support', work: [0.08, 0.32, 0.34, 0.44] },
@@ -187,31 +197,31 @@ export const RELOAD_STYLES = {
 
   // Submachine guns.
   /** Brokkr SMG: the handle is pulled up into its notch and slapped down and forward, the fastest way home of any gun. */
-  smgHkSlap: exchange({
+  smgHkSlap: exchange({ moves: SMG_MOVES.smgHkSlap,
     release: 'stripped', clearAt: 0.66, approach: 0.44, rockRad: 0.35, spareFrom: [0, 0],
     seat: [-0.02, 0.16], seatTaps: 1, dip: 0.45, settle: [0.5, 1],
     action: { pull: 1, lift: true, hand: 'support', work: [0.1, 0.46, 0.48, 0.58] },
   }),
   /** Loki M10: the magazine lives in the grip, so the gun is rolled right over to feed it. */
-  smgGripFed: exchange({
+  smgGripFed: exchange({ moves: SMG_MOVES.smgGripFed,
     release: 'drops', clearAt: 0.56, approach: 0.32, rockRad: 0, spareFrom: [0, 0],
     seat: [-0.03, 0.13], seatTaps: 1, dip: 0.6, settle: [0.42, 0.85],
     action: { pull: 0.55, lift: false, hand: 'support', work: [0.06, 0.26, 0.28, 0.38] },
   }),
   /** Hel TMP: held close to the chest, a short magazine pushed a short way and the catch flicked. */
-  smgCloseHold: exchange({
+  smgCloseHold: exchange({ moves: SMG_MOVES.smgCloseHold,
     release: 'drops', clearAt: 0.5, approach: 0.26, rockRad: 0.12, spareFrom: [0, 3],
     seat: [-0.02, 0.1], seatTaps: 1, dip: 0.7, settle: [0.35, 0.7],
     action: { pull: 0.3, lift: false, hand: 'support', work: [0.05, 0.18, 0.2, 0.28] },
   }),
   /** Valquíria U45: the empty drops free and the handle on the left is drawn its full stroke and released. */
-  smgLeftRack: exchange({
+  smgLeftRack: exchange({ moves: SMG_MOVES.smgLeftRack,
     release: 'drops', clearAt: 0.64, approach: 0.48, rockRad: 0.2, spareFrom: [0, 0],
     seat: [-0.02, 0.18], seatTaps: 1, dip: 0.4, settle: [0.52, 1],
     action: { pull: 1, lift: false, hand: 'support', work: [0.1, 0.44, 0.46, 0.58] },
   }),
   /** Skadi P90: the magazine lies on top, so the empty is lifted off and a fresh one laid on from the front. */
-  smgTopPlate: exchange({
+  smgTopPlate: exchange({ moves: SMG_MOVES.smgTopPlate,
     release: 'stripped', clearAt: 0.7, approach: 0.5, rockRad: 0, spareFrom: [0, 8],
     seat: [0, 0.2], seatTaps: 1, dip: 0.3, settle: [0.5, 1],
     action: { pull: 0.7, lift: false, hand: 'support', work: [0.1, 0.4, 0.42, 0.54] },
@@ -219,25 +229,25 @@ export const RELOAD_STYLES = {
 
   // Sniper rifles.
   /** Mjölnir AWP: the shooting hand lifts the bolt, draws it the full way, drives it home and turns it down. */
-  boltTurnDown: exchange({
+  boltTurnDown: exchange({ moves: LONG_GUN_MOVES.boltTurnDown,
     release: 'stripped', clearAt: 0.69, approach: 0.46, rockRad: 0.5, spareFrom: [0, 0],
     seat: [-0.15, 0.25], seatTaps: 1, dip: 0, settle: [0, 0.5],
     action: { pull: 1, lift: true, hand: 'shooting', work: [0.08, 0.39, 0.42, 0.54] },
   }),
   /** Ullr Scout: a short, quick throw of the bolt with the gun barely off the shoulder. */
-  boltShortThrow: exchange({
+  boltShortThrow: exchange({ moves: LONG_GUN_MOVES.boltShortThrow,
     release: 'stripped', clearAt: 0.6, approach: 0.36, rockRad: 0.22, spareFrom: [0, 0],
     seat: [-0.05, 0.14], seatTaps: 1, dip: 0, settle: [0, 0.3],
     action: { pull: 0.55, lift: true, hand: 'shooting', work: [0.1, 0.26, 0.28, 0.38] },
   }),
   /** Fenrir G3: the handle is pulled up into the notch at the front of its tube and slapped home. */
-  sniperSlapHandle: exchange({
+  sniperSlapHandle: exchange({ moves: LONG_GUN_MOVES.sniperSlapHandle,
     release: 'stripped', clearAt: 0.72, approach: 0.52, rockRad: 0.45, spareFrom: [0, 0],
     seat: [-0.02, 0.2], seatTaps: 1, dip: 0, settle: [0.55, 1],
     action: { pull: 1, lift: true, hand: 'support', work: [0.12, 0.5, 0.52, 0.57] },
   }),
   /** Surtr 550: the empty drops free and the handle on the side is drawn and ridden home, with two taps on the fresh magazine. */
-  sniperSideRack: exchange({
+  sniperSideRack: exchange({ moves: LONG_GUN_MOVES.sniperSideRack,
     release: 'drops', clearAt: 0.6, approach: 0.4, rockRad: 0.3, spareFrom: [0, 0],
     seat: [-0.03, 0.1], seatTaps: 2, dip: 0, settle: [0.45, 0.95],
     action: { pull: 0.8, lift: false, hand: 'support', work: [0.08, 0.36, 0.4, 0.6] },
@@ -270,9 +280,9 @@ export const RELOAD_STYLES = {
     rack: { pull: 1, lift: false, hand: 'support', work: [0.18, 0.46, 0.46, 0.64] },
   },
   /** Azeitadora: the drum swings wide, the spent rounds tip out and fresh ones go in as it turns. */
-  drumSwing: { kind: 'drum', coverOpenAt: 0.85 },
+  drumSwing: { kind: 'drum', moves: LONG_GUN_MOVES.drumSwing, coverOpenAt: 0.85 },
   /** Draupnir .44: the cylinder swings left on its crane, the cases are dumped and six fresh rounds dropped in. */
-  cylinderCrane: { kind: 'drum', coverOpenAt: 0.62 },
+  cylinderCrane: { kind: 'drum', moves: PISTOL_MOVES.cylinderCrane, coverOpenAt: 0.62 },
 } as const satisfies Record<string, ReloadMechanism>;
 
 export type ReloadStyleId = keyof typeof RELOAD_STYLES;

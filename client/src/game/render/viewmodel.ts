@@ -741,7 +741,7 @@ export class ViewModel {
     const reloading = p.reloadElapsed >= 0 && timing?.kind === 'magazine';
     const second = reloading
       ? reloadPose(reloadCursor(timing, secondPistolReloadTick(p.reloadElapsed, timing.outTicks + timing.inTicks,
-        reloadTotalTicks(timing, p.reloadShells)), p.reloadShells), this.weaponId, p.reloadShells)
+        reloadTotalTicks(timing, p.reloadShells)), p.reloadShells), this.weaponId, p.reloadShells, 1)
       : reload;
 
     for (const [index, pistol] of this.pistols.entries()) {
@@ -754,10 +754,25 @@ export class ViewModel {
       pistol.group.position.z += shot.recoil * PISTOL_KICK.backUnits + seat;
       pistol.group.rotation.x = shot.recoil * PISTOL_KICK.pitchRad + pose.tilt * RELOAD_PITCH;
       pistol.group.rotation.z = (index === 0 ? -1 : 1) * pose.tilt * RELOAD_ROLL;
+      this.moveGun(pistol.group, pose, index === 0 ? -1 : 1);
       poseMagazines(pistol.magazine, pose, dropRoll);
       const locked = !reloading && p.rounds?.mag === 0;
       pistol.rig.bolt?.position.copy(pistol.rig.boltPull).multiplyScalar(locked ? 1 : Math.max(pose.boltPull, shot.slide));
     }
+  }
+
+  /**
+   * Adds the track's whole-gun offsets to a gun's group. Model units, so they scale with the placement as the magazines do; the roll
+   * takes the sign of the gun's own tilt roll, so a track reads the same on both Corvos.
+   */
+  private moveGun(group: THREE.Object3D, pose: ReloadPose, rollSign = 1): void {
+    const k = this.placementNow.scale;
+    group.position.x -= pose.gunSide * k;
+    group.position.y += pose.gunUp * k;
+    group.position.z += pose.gunToward * k;
+    group.rotation.x += pose.gunPitch;
+    group.rotation.y += pose.gunYaw;
+    group.rotation.z += rollSign * pose.gunRoll;
   }
 
   private poseHammerSwing(g: THREE.Group, wrist: THREE.Group, dt: number): void {
@@ -805,7 +820,8 @@ export class ViewModel {
   /** Sets every moving part of the weapon each frame, so nothing stays displaced once the reload ends. */
   private applyReloadPose(pose: ReloadPose, shotSlide: number): void {
     const rig = this.model?.rig;
-    if (!rig) return;
+    if (!rig || !this.model) return;
+    this.moveGun(this.model.group, pose);
     poseMagazines(this.magazine, pose, this.model?.spec.magazineDropRoll ?? 0.7);
     if (rig.bolt) {
       rig.bolt.position.copy(rig.boltPull).multiplyScalar(Math.max(pose.boltPull, shotSlide));

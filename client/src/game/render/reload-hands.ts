@@ -32,13 +32,16 @@ export function poseMagazines(pair: MagazinePair | null, pose: ReloadPose, dropR
   const { magazine, spare, rest, pitch, down } = pair;
   magazine.visible = !pose.magGone;
   magazine.position.copy(rest).addScaledVector(down, pose.magDrop * MAG_FALL_UNITS);
-  magazine.rotation.x = pitch + pose.magPitch;
-  magazine.rotation.z = pose.magDrop * dropRoll;
+  magazine.position.x -= pose.oldX;
+  magazine.position.y += pose.oldY;
+  magazine.position.z += pose.oldZ;
+  magazine.rotation.set(pitch + pose.magPitch + pose.oldRx, pose.oldRy, pose.magDrop * dropRoll + pose.oldRz);
   spare.visible = pose.spareVisible;
-  spare.rotation.x = pitch + pose.sparePitch;
+  spare.rotation.set(pitch + pose.sparePitch + pose.spareRx, pose.spareRy, pose.spareRz);
   spare.position.copy(rest).addScaledVector(down, pose.spareLift * MAG_FALL_UNITS);
-  spare.position.x -= pose.spareSide;
-  spare.position.z += pose.spareForward;
+  spare.position.x -= pose.spareSide + pose.spareX;
+  spare.position.y += pose.spareY;
+  spare.position.z += pose.spareForward + pose.spareZ;
   spare.updateMatrixWorld(true);
 }
 
@@ -47,6 +50,7 @@ const ON_EMPTY = new THREE.Vector3();
 const ON_FEED = new THREE.Vector3();
 const ON_COVER = new THREE.Vector3();
 const FALLEN = new THREE.Vector3();
+const TRACK_HAND = new THREE.Vector3();
 
 /** The hold on a magazine standing where `at` puts it, in the gun's own frame. */
 function gripOn(grip: THREE.Vector3, at: MagazineAt, out: THREE.Vector3): THREE.Vector3 {
@@ -101,7 +105,8 @@ export function supportHandAt(
   if (rig.shell && rig.bolt) {
     out.addScaledVector(shellPickup, pose.shellHandLift * pose.hand).addScaledVector(rig.boltPull, pose.boltPull);
   }
-  return out.add(rig.supportGrip);
+  out.add(rig.supportGrip);
+  return out.add(TRACK_HAND.set(pose.supportX, pose.supportY, pose.supportZ));
 }
 
 /**

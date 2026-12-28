@@ -27,6 +27,9 @@ const ESCALATORS = [
   { x1: -576, x2: -480, travel: 'down', name: 'Escada rolante que desce' },
 ] satisfies readonly { x1: number; x2: number; travel: EscalatorTravel; name: string }[];
 const ESCALATOR_FOOT_Z = -352;
+/** The food court chairs stand this far either side of their table's centre, and every seat (chair or bench) is this high (units). */
+const TABLE_CHAIR_OFFSET_UNITS = 52;
+const SEAT_HEIGHT_UNITS = 18;
 // The two Mirante spots, mirrored: the debug laptop homes and the CTF backpacks sit here.
 // The two debug defusion discs of the team that defends the north-west half, one in each "Sala de reuniões" (a bug is
 // planted in an office): A in the south-west room, the nearer one to that team's ground base, B in the north-east room.
@@ -150,9 +153,13 @@ const CHAIR_TINTS = [0xd9a05b, 0xb86a3a, 0xe0b878, 0x9a5a30] as const;
 /** A booth in the alcove between two kitchens: two benches facing each other across a table. */
 function booth(b: MapBuilder, x: number, tint: number): void {
   const back = -Z;
-  b.block(x, back + 14, 110, 24, 18, 'white', DECK, { tint });
+  b.block(x, back + 14, 110, 24, SEAT_HEIGHT_UNITS, 'white', DECK, { tint });
   b.deco(x - 55, DECK + 18, back, x + 55, DECK + 58, back + 6, 'white', tint);
-  b.block(x, back + 99, 110, 24, 18, 'white', DECK, { tint });
+  b.block(x, back + 99, 110, 24, SEAT_HEIGHT_UNITS, 'white', DECK, { tint });
+  for (const dx of [-30, 30]) {
+    b.seat(x + dx, DECK, back + 14, x, back + 56, SEAT_HEIGHT_UNITS);
+    b.seat(x + dx, DECK, back + 99, x, back + 56, SEAT_HEIGHT_UNITS);
+  }
   b.deco(x - 55, DECK + 18, back + 105, x + 55, DECK + 50, back + 111, 'white', tint);
   b.block(x, back + 56, 70, 40, 30, 'wood', DECK);
   b.deco(x - 38, DECK + 28, back + 34, x + 38, DECK + 30.4, back + 78, 'white', 0xf1ece0);
@@ -190,7 +197,11 @@ function foodCourt(b: MapBuilder, brands: readonly FoodBrand[]): void {
     b.block(tx, tz, 64, 64, 30, 'wood', DECK);
     b.deco(tx - 36, DECK + 28, tz - 36, tx + 36, DECK + 30.4, tz + 36, 'white', TABLECLOTHS[i % TABLECLOTHS.length]);
     b.deco(tx - 4, DECK + 30.4, tz - 4, tx + 4, DECK + 40, tz + 4, 'plant');
-    for (const side of [-1, 1]) b.block(tx + side * 52, tz, 22, 22, 18, 'desk', DECK, { tint: CHAIR_TINTS[i % CHAIR_TINTS.length] });
+    for (const side of [-1, 1]) {
+      const chairX = tx + side * TABLE_CHAIR_OFFSET_UNITS;
+      b.block(chairX, tz, 22, 22, SEAT_HEIGHT_UNITS, 'desk', DECK, { tint: CHAIR_TINTS[i % CHAIR_TINTS.length] });
+      b.seat(chairX, DECK, tz, tx, tz, SEAT_HEIGHT_UNITS);
+    }
   });
   for (const x of [-1150, -880, -520, -200, 200, 520, 880, 1150]) b.prop({ kind: 'ceilingFan', x, y: FOOD_CEILING - 44, z: -870, radius: 44 });
   for (const x of STORE_PARTITIONS) booth(b, x, 0xb8452f);
@@ -295,6 +306,7 @@ export function buildShopping({ displayCar = true, frozenFountain = false } = {}
     dropHeight: DROP_HEIGHT,
     airdropPoints: b.points,
     restaurants: b.restaurants,
+    seats: b.seats,
     deliveries: b.deliveries,
     floors: [{ y: 0, name: 'térreo' }, { y: DECK, name: 'praça de alimentação' }, { y: DECK3, name: 'Mirante' }],
     lifts: b.lifts,

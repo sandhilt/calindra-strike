@@ -186,6 +186,7 @@ export function buildEscritorio(): MapDef {
     dropHeight: 1000,
     airdropPoints: b.points,
     restaurants: [],
+    seats: [],
     deliveries: b.deliveries,
     floors: [],
     lifts: [],

@@ -1,6 +1,6 @@
 import { CORPSE_LIFE_SECONDS } from '../game/render/corpse-fall.ts';
 import type { AuraMode } from './scenario-aura.ts';
-import { SPRINT_SPEED_MULT, STANCE, WEAPON, WEAPONS, jams, reloadTotalTicks, weaponDef, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
+import { PLAYER_COLORS, SPRINT_SPEED_MULT, STANCE, WEAPON, WEAPONS, jams, reloadTotalTicks, weaponDef, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { type ScopeOverlay, scopeOverlay } from '../game/render/ads-view.ts';
 import type { WeaponSkin } from '../game/render/weapons3d.ts';
 import type { ViewPose } from '../game/render/viewmodel.ts';
@@ -48,6 +48,12 @@ export interface ViewerRequest {
   fall: number | null;
   /** With a mode, the map to open it on (`map=shopping`, an id). */
   map: string | null;
+  /** The control panel shows unless `panel=0`, so a still of the gun can be taken without it. */
+  panel: boolean;
+  /** `fps=1` or `fps=0` sets the frame-time box at start; null keeps its default. */
+  fps: boolean | null;
+  /** The player colour, an index into `PLAYER_COLORS` (`color=3`), in place of the settings'; null keeps the settings'. */
+  color: number | null;
   /** Opens the **modelo 3D** inspector on the weapon (`inspect=1`), from one of its fixed views (`view=left`). */
   inspect: boolean;
   /** With the inspector, starts with the gun animating (`animate=1`, the inspector's **animar** row), so a harness can hold a reload or a jam on it. */
@@ -168,6 +174,9 @@ export function viewerRequest(search: string): ViewerRequest | null {
     aura: aura === 'gold' || aura === 'frenzy' ? aura : null,
     fall: fall >= 0 && fall < CORPSE_LIFE_SECONDS ? fall : null,
     map: params.get('map'),
+    panel: params.get('panel') !== '0',
+    fps: params.get('fps') === null ? null : params.get('fps') === '1',
+    color: parseColor(params.get('color')),
     inspect: params.get('inspect') === '1',
     animate: params.get('animate') === '1',
     hands: params.get('hands') === '1',
@@ -180,6 +189,13 @@ export function viewerRequest(search: string): ViewerRequest | null {
 /** The magazine the viewer shows at a fraction of full: rounds left, and what it holds when full. */
 export function ammoRounds(def: WeaponDef, fraction: number): { mag: number; capacity: number } {
   return { mag: Math.round(fraction * def.mag), capacity: def.mag };
+}
+
+/** A player colour by its index, or null when the value is missing or not one of `PLAYER_COLORS`. */
+export function parseColor(value: string | null): number | null {
+  if (!value?.trim()) return null;
+  const index = Number(value);
+  return Number.isInteger(index) && index >= 0 && index < PLAYER_COLORS.length ? index : null;
 }
 
 /** A fixed view of the model inspector by its key (`left`, `top`, ...), or null. */

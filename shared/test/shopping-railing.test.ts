@@ -12,8 +12,11 @@ const MARGIN_UNITS = 6;
 
 const shoppingMaps = getMaps().filter((map) => map.id.startsWith('shopping'));
 
-/** The balcony rails: glass that stands one `RAIL` tall on a floor's edge. */
-const isRail = (box: Box): boolean => box.mat === 'glass' && box.solid && box.visible
+/**
+ * The balcony rails: the solid glass that stands one `RAIL` tall on a floor's edge. Its drawn pane is a non-solid box inside it
+ * (`MapBuilder.glassWall`), so only the solid counts.
+ */
+const isRail = (box: Box): boolean => box.mat === 'glass' && box.solid
   && (box.min.y === DECK || box.min.y === DECK3) && box.max.y - box.min.y === RAIL;
 
 for (const map of shoppingMaps) {

@@ -1,5 +1,5 @@
 import type { AuraMode } from './scenario-aura.ts';
-import { WEATHER_POOLS, WEATHERS, eclipseAt, moonPhaseAt, scheduledClimateOf, type ClimateAt, type Eclipse, type GameMode, type MoonPhase, type WeatherId, type WeatherPoolId } from '@calindra-strike/shared';
+import { WEATHER_POOLS, WEATHERS, eclipseAt, moonPhaseAt, scheduledClimateOf, type ClimateAt, type Eclipse, type GameMode, type MoonPhase, type WeaponId, type WeatherId, type WeatherPoolId } from '@calindra-strike/shared';
 import type { LaptopStage } from './scenario-mode.ts';
 import type { Carrying, SpectateChoice } from './scenario-spectate.ts';
 import { MAX_PITCH_RADIANS } from './fly-camera.ts';
@@ -77,6 +77,8 @@ export function skyViewAngles(body: { x: number; y: number; z: number }, vertica
 /** Where the scenario explorer opens: a map by id, a climate, and whether the lightning flash is held at its peak. */
 export interface ExplorerStart {
   map?: string;
+  /** The gun in the **arma** row (`weapon=` with a studio parameter). */
+  weapon?: WeaponId;
   climate?: ClimateChoice;
   /** The **céu** row's held eclipse (`eclipse=solar` or `eclipse=lunar` on the viewer URL). */
   eclipse?: EclipseChoice;
@@ -91,6 +93,10 @@ export interface ExplorerStart {
   walking?: boolean;
   aura?: AuraMode;
   fall?: number;
+  /** The restaurant of the hora de almoçar objective (`restaurant=2`, an index into the map's restaurants). */
+  restaurant?: number;
+  /** Hora de almoçar's walk in (`lunch=arrival`): the colleagues come from the far side and sit down one by one. */
+  lunch?: 'arrival';
 }
 
 /**

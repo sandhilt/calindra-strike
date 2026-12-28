@@ -1,7 +1,7 @@
 import { saleRibbon } from './shopping-scenery.ts';
 import { brandMat, STORE_BRANDS, type FloorBrand, type ShopBrand, type StoreBrand } from './brands.ts';
 import { boutiqueShop, DOORWAY_HEIGHT, SHOP_WALL_HEIGHT, type CornerBoutique, type GiftBoutique, type LargeBoutique, type LoungeBoutique, type SmallBoutique } from './shopping-boutiques.ts';
-import type { MapBuilder } from './builder.ts';
+import { GLASS_INSET_UNITS, type MapBuilder } from './builder.ts';
 import { LIFT_DOOR_HEIGHT_UNITS } from '../lift.ts';
 import { CAMERA_ARM_UNITS } from './security-camera.ts';
 import { BAY_ESCALATORS, BAY_FOOT_Z, BAY_TOP_Z, CAMERA_HEIGHT_UNITS, CAMERA_PILLARS, CAMERA_SWEEP_RADIANS, DECK, DECK3, FACADE_Z, GALLERY_Z, LIFT_MAX_X, LIFT_MAX_Z, LIFT_MIN_X, LIFT_MIN_Z, LIFT_WALL, RAIL, ROOF, SLAB, TOP_X, X, Z } from './shopping-levels.ts';
@@ -17,6 +17,8 @@ import type { EscalatorTravel } from './types.ts';
 
 /** Doorway in the front rail for the lift: the shaft walls stand just outside it. */
 export const LIFT_GAP_HALF = 62;
+/** The lime strip along each slab edge stops this far (units) in front of the gallery: the lift posts end 3 units out, and a longer strip would share their front plane. */
+const LIFT_STRIP_DEPTH_UNITS = 2.5;
 const HOPPABLE_HEDGE = 10;
 const LOW_HEDGE = 22;
 const BOARD = 104;
@@ -44,7 +46,7 @@ export function bayEscalator(b: MapBuilder, x1: number, x2: number, travel: Esca
 }
 
 function glassRail(b: MapBuilder, x1: number, z1: number, x2: number, z2: number): void {
-  b.add(x1, DECK3, z1, x2, DECK3 + RAIL, z2, 'glass', { shoot: true });
+  b.glassWall(x1, DECK3, z1, x2, DECK3 + RAIL, z2, true);
   b.deco(x1 - 1, DECK3 + RAIL, z1 - 1, x2 + 1, DECK3 + RAIL + 4, z2 + 1, 'metal');
 }
 
@@ -167,7 +169,7 @@ function levelSigns(b: MapBuilder, x0: number, x1: number, zFront: number, zBack
  */
 function liftShaft(b: MapBuilder): void {
   const doorTop = LIFT_DOOR_HEIGHT_UNITS;
-  const wall = (x1: number, z1: number, x2: number, z2: number, y1: number, y2: number): void => b.add(x1, y1, z1, x2, y2, z2, 'glass');
+  const wall = (x1: number, z1: number, x2: number, z2: number, y1: number, y2: number): void => b.glassWall(x1, y1, z1, x2, y2, z2, false);
   const x0 = LIFT_MIN_X - LIFT_WALL;
   const x1 = LIFT_MAX_X + LIFT_WALL;
   const zFront = LIFT_MIN_Z - LIFT_WALL;
@@ -179,7 +181,8 @@ function liftShaft(b: MapBuilder): void {
   wall(x0, zFront, x1, LIFT_MIN_Z, DECK + doorTop, DECK3);
   wall(x0, zFront, x1, LIFT_MIN_Z, DECK3 + doorTop, ROOF);
   levelSigns(b, x0, x1, zFront, zBack);
-  b.deco(x0 - 2, ROOF, zFront - 2, x1 + 2, ROOF + 4, zBack + 2, 'charcoal');
+  // Starts above the roof's underside (ROOF): where the band sits over the roof's edge, its bottom would share the roof's plane.
+  b.deco(x0 - 2, ROOF + GLASS_INSET_UNITS, zFront - 2, x1 + 2, ROOF + 4, zBack + 2, 'charcoal');
   // The shaft has no floor at the upper stops: each doorway is shut across (see LiftDoor) unless the cab waits there.
   const door = (y: number, minZ: number, maxZ: number) => ({ y, minX: x0, maxX: x1, minZ, maxZ });
   b.lift(LIFT_MIN_X, LIFT_MIN_Z, LIFT_MAX_X, LIFT_MAX_Z, [0, DECK, DECK3], [
@@ -332,7 +335,7 @@ function boutiques(b: MapBuilder, shops: MiranteShops): void {
 export function topFloor(b: MapBuilder, shops: MiranteShops): void {
   liftShaft(b);
   b.add(-TOP_X, DECK3 - SLAB, -Z, TOP_X, DECK3, GALLERY_Z, 'tile');
-  b.deco(-TOP_X, DECK3 - SLAB, GALLERY_Z, TOP_X, DECK3 - SLAB + 4, GALLERY_Z + 3);
+  b.deco(-TOP_X, DECK3 - SLAB, GALLERY_Z, TOP_X, DECK3 - SLAB + 4, GALLERY_Z + LIFT_STRIP_DEPTH_UNITS);
   glassRail(b, -TOP_X, GALLERY_Z - 4, -LIFT_GAP_HALF, GALLERY_Z);
   glassRail(b, LIFT_GAP_HALF, GALLERY_Z - 4, TOP_X, GALLERY_Z);
   for (const { x1, x2, travel } of BAY_ESCALATORS) bay(b, x1, x2, travel, x1 > 0 ? 1 : -1);

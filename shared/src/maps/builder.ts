@@ -2,10 +2,16 @@ import type { Lift, LiftDoor } from '../lift.ts';
 import type { SupplyPoint } from '../supply.ts';
 import { vec3 } from '../math.ts';
 import { STORE_BRANDS, type FoodBrand } from './brands.ts';
-import type { Box, DeliverySpot, EscalatorTravel, MapFeature, MapLight, MapProp, Mat } from './types.ts';
+import type { Box, DeliverySpot, EscalatorTravel, LunchSeat, MapFeature, MapLight, MapProp, Mat } from './types.ts';
 
 /** Top of the invisible columns that keep gliders inside a map, above the drop height (units). */
 const CLIP_TOP = 3200;
+
+/**
+ * How far a drawn glass pane sits inside its solid (units): past the 0.02 of `coplanar-faces.ts`, and small enough that a shot
+ * through the margin still crosses the pane and finds it.
+ */
+export const GLASS_INSET_UNITS = 0.05;
 
 /** Galvanised steel colour of the air conditioning ducts. */
 export const DUCT_TINT = 0xc9ced6;
@@ -37,6 +43,7 @@ export class MapBuilder {
   readonly points: { x: number; z: number }[] = [];
   readonly deliveries: DeliverySpot[] = [];
   readonly restaurants: { x: number; y: number; z: number; name: string; brand: FoodBrand }[] = [];
+  readonly seats: LunchSeat[] = [];
   readonly lifts: Lift[] = [];
   readonly supplies: SupplyPoint[] = [];
   readonly interiors: SupplyPoint[] = [];
@@ -117,6 +124,17 @@ export class MapBuilder {
     this.add(x1, y1, z1, x2, y2, z2, 'metal', { solid: false, tint: DUCT_TINT, duct: true });
   }
 
+  /**
+   * Glass that stops the player: the solid keeps its exact box but is not drawn, and the pane is drawn `GLASS_INSET_UNITS` inside
+   * it on every side. `shoot` says bullets pass through (rails do, the lift shaft does not), as `BoxOpts.shoot` does. A drawn pane then never shares a plane with the slab, roof or column it meets, which z-fights (the
+   * flicker of coplanar faces, see docs/maps.md).
+   */
+  glassWall(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, shoot: boolean): void {
+    this.add(x1, y1, z1, x2, y2, z2, 'glass', { shoot, visible: false });
+    const i = GLASS_INSET_UNITS;
+    this.add(x1 + i, y1 + i, z1 + i, x2 - i, y2 - i, z2 - i, 'glass', { solid: false, shoot });
+  }
+
   /** Non-solid decorative strip (neon trims etc). */
   deco(x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, mat: Mat = 'lime', tint?: number): void {
     this.add(x1, y1, z1, x2, y2, z2, mat, { solid: false, shoot: true, tint });
@@ -158,6 +176,7 @@ export class MapBuilder {
         return { ...p, x, z, yaw: p.yaw - turn };
       case 'flame':
       case 'steam':
+      case 'fryer':
       case 'volcanoSmoke':
       case 'chimneySmoke':
       case 'cook':
@@ -210,6 +229,13 @@ export class MapBuilder {
   restaurant(x: number, y: number, z: number, brand: FoodBrand): void {
     const [ax, az] = this.rotXZ(x, z);
     this.restaurants.push({ x: ax, y, z: az, name: STORE_BRANDS[brand].name, brand });
+  }
+
+  /** A Hora de almoçar seat, its floor at `y`, turned to face the table centred on (tx, tz), as the rotated half sees it. */
+  seat(x: number, y: number, z: number, tx: number, tz: number, height: number): void {
+    const [ax, az] = this.rotXZ(x, z);
+    const [bx, bz] = this.rotXZ(tx, tz);
+    this.seats.push({ x: ax, y, z: az, height, yaw: Math.atan2(-(bx - ax), -(bz - az)) });
   }
 
   /** A lift shaft's inner footprint, the floors it serves and the wall slab of each doorway, turned with the half being replayed. */

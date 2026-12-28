@@ -2,6 +2,7 @@ import type { MapProp } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { ARM_REST, type ArmPose } from './prop-motion.ts';
 import type { Parts } from './prop-parts.ts';
+import { BACK_PLATE_DEPTH_UNITS, SLAT_DEPTH, SLAT_HEIGHT, SLAT_TILT, VENT_BORDER_UNITS, ventLayout, ventSlatCentres } from './fan-layout.ts';
 import { ESCALATOR_GLASS_DEPTH_UNITS, ESCALATOR_HANDRAIL_DEPTH_UNITS, ESCALATOR_SIDE_BAND_UNITS, glassOutline, handrailOutline } from './escalator-rail.ts';
 
 type Of<K extends MapProp['kind']> = Extract<MapProp, { kind: K }>;
@@ -11,6 +12,11 @@ const DARK = 0x26272a;
 const STEEL = 0x9aa0a8;
 /** Height of the mannequin's round base. */
 const BASE_UNITS = 2.5;
+/**
+ * The waist and the feet stop this far short of the torso's sides and front and of the legs' back. Their faces would otherwise
+ * share a plane with the part they meet (the coplanar check in `client/src/debug/coplanar-faces.ts`), and the two would fight.
+ */
+const JOIN_INSET_UNITS = 0.1;
 
 /** Where a mannequin's shoulder pivot sits on its body: out to the side and over the feet (units). */
 const SHOULDER_X = 15.5;
@@ -81,10 +87,10 @@ export function addMannequinBody(parts: Parts, m: Pick<Of<'mannequin'>, 'x' | 'y
   } else {
     for (const side of [-5.5, 5.5]) {
       parts.box(9, 28, 10, legs, { x: side, y: y + 14, z: 0 });
-      parts.box(9.6, 5, 12, SKIN, { x: side, y: y + 2.5, z: -1 });
+      parts.box(9.6, 5, 12 - JOIN_INSET_UNITS, SKIN, { x: side, y: y + 2.5, z: -1 - JOIN_INSET_UNITS / 2 });
     }
   }
-  parts.box(24, 6, 14, dress ? top : legs, { x: 0, y: y + 33, z: 0 });
+  parts.box(24 - 2 * JOIN_INSET_UNITS, 6, 14 - 2 * JOIN_INSET_UNITS, dress ? top : legs, { x: 0, y: y + 33, z: 0 });
   parts.box(24, 21, 14, top, { x: 0, y: y + 46, z: 0 });
   parts.box(24.6, 2.4, 14.6, trim, { x: 0, y: y + 35.5, z: 0 });
   parts.box(10, 2.4, 9, trim, { x: 0, y: y + 57, z: 0 });
@@ -126,19 +132,18 @@ export function addFanMount(parts: Parts, f: Of<'ceilingFan'>): void {
   parts.cylinder(4, 3, 3, 10, 0xfff0c8, { x: 0, y: -2.5, z: 0 });
 }
 
-/** The wall plate of a vent: a steel frame, a dark opening and slanted slats in front of the fan. */
+/** The wall plate of a vent: a steel frame, a dark back plate and slanted grille bars in front of the fan (fan-layout.ts). */
 export function addVentFrame(parts: Parts, v: Of<'vent'>): void {
-  const border = 2.2;
-  const depth = 2.6;
+  const border = VENT_BORDER_UNITS;
+  const layout = ventLayout(v.width, v.height);
+  const depth = layout.housingDepth;
   parts.at(v.x, v.y, v.z, v.yaw);
   parts.box(v.width, border, depth, STEEL, { x: 0, y: (v.height - border) / 2, z: -depth / 2 });
   parts.box(v.width, border, depth, STEEL, { x: 0, y: -(v.height - border) / 2, z: -depth / 2 });
   for (const side of [-1, 1]) parts.box(border, v.height - 2 * border, depth, STEEL, { x: (side * (v.width - border)) / 2, y: 0, z: -depth / 2 });
-  parts.box(v.width - 2 * border, v.height - 2 * border, 0.4, 0x0f1012, { x: 0, y: 0, z: -0.2 });
-  const slats = Math.floor((v.height - 2 * border) / 4.4);
-  for (let i = 0; i < slats; i++) {
-    const y = ((i + 0.5) / slats - 0.5) * (v.height - 2 * border);
-    parts.box(v.width - 2 * border, 1.1, 1.6, 0xd2d6db, { x: 0, y, z: -2.1, rot: [0.5, 0, 0] });
+  parts.box(v.width - 2 * border, v.height - 2 * border, BACK_PLATE_DEPTH_UNITS, 0x0f1012, { x: 0, y: 0, z: -BACK_PLATE_DEPTH_UNITS / 2 });
+  for (const y of ventSlatCentres(v.height)) {
+    parts.box(v.width - 2 * border, SLAT_HEIGHT, SLAT_DEPTH, 0xd2d6db, { x: 0, y, z: layout.slatZ, rot: [SLAT_TILT, 0, 0] });
   }
 }
 

@@ -5,6 +5,7 @@ import { weaponPickerGroups } from '../src/game/weapon-menu.ts';
 import { KONAMI_CODE, sequenceMatcher } from '../src/easter-egg.ts';
 import { formatPlacement, placementFor } from '../src/game/render/weapon-placement.ts';
 import { NO_MOTION, availableAnimations, deployFracOf, motionPose, stepDraw, ammoRounds, autoFireShots, previewMovementSpeed, reloadTotal, scrubTo, opensScenario, scenarioStartOf, startReload, stepReload, viewerRequest, weaponByTag, type ReloadScrub } from '../src/debug/weapon-debug.ts';
+import { parseClock, parseStudio } from '../src/debug/studio.ts';
 
 const feed = (match: (code: string) => boolean, codes: readonly string[]) => codes.map(match);
 
@@ -45,10 +46,13 @@ test('the viewer URL accepts every weapon tag, including unaccented lowercase ta
   assert.equal(viewerRequest('?viewer&weapon=ragnarok')?.weapon, WEAPON.LMG);
 });
 
+/** The scene clock and the studio rows of a URL that names neither. */
+const UNTOUCHED = { clock: parseClock(new URLSearchParams()), studio: parseStudio(new URLSearchParams()) };
+
 test('the viewer URL requires its own key and defaults unknown choices', () => {
   assert.equal(viewerRequest('?weapon=awp&aim=1'), null);
-  const defaults = { weapon: WEAPON.MGL, skin: 'standard', ammo: 1, aim: false, run: false, reload: null, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, map: null, spectate: null, carry: null, walk: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null };
-  assert.deepEqual(viewerRequest('?viewer&weapon=unknown&skin=unknown&aim=true&reload=bad'), defaults);
+  const defaults = { weapon: WEAPON.MGL, skin: 'standard', ammo: 1, aim: false, run: false, reload: null, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, restaurant: null, lunch: null, map: null, spectate: null, carry: null, walk: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, ...UNTOUCHED };
+  assert.deepEqual(viewerRequest('?viewer&weapon=unknown&skin=unknown&aim=true&reload=bad'), { ...defaults, studio: { ...defaults.studio, weapon: 'unknown' } });
   assert.deepEqual(viewerRequest('?viewer&skin=standard&reload='), defaults);
 });
 
@@ -109,7 +113,7 @@ test('the viewer URL start opens the Forja in the climate and holds the flash on
 
 test('the viewer URL selects the skin and aim pose and clamps reload progress', () => {
   assert.deepEqual(viewerRequest('?viewer&skin=carrapeta&aim=1&reload=0.35'), {
-    weapon: WEAPON.MGL, skin: 'carrapeta', ammo: 1, aim: true, run: false, reload: 0.35, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, map: null, spectate: null, carry: null, walk: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null,
+    weapon: WEAPON.MGL, skin: 'carrapeta', ammo: 1, aim: true, run: false, reload: 0.35, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, restaurant: null, lunch: null, map: null, spectate: null, carry: null, walk: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, ...UNTOUCHED,
   });
   assert.equal(viewerRequest('?viewer&reload=-1')?.reload, 0);
   assert.equal(viewerRequest('?viewer&reload=2')?.reload, 1);

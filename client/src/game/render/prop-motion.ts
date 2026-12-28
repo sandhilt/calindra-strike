@@ -223,6 +223,115 @@ export function flamePose(out: FlamePose, seconds: number, seed: number): void {
   out.swayRadians = FLAME_SWAY_AMPLITUDE_RAD * Math.sin(seconds * FLAME_SWAY_RAD_PER_S + phase);
 }
 
+/** A fryer's basket drops onto the grate over the oil and comes back up over one cycle, with a small shake while it rests there (tuning values). */
+export const FRYER_CYCLE_SECONDS = 6;
+/** Bottom of the basket above the vat top when raised, and when lowered onto the grate (units). */
+export const FRYER_BASKET_RAISED_UNITS = 8;
+/** The grate of three bars over the oil stands this far above the vat top (`fryer()` in shopping-kitchens.ts); the fryer test reads it from the built map. */
+export const FRYER_BASKET_LOWERED_UNITS = 2;
+/** Where the cycle turns: down over the first 30%, resting on the grate to 50%, back up to 80%, then raised until the cycle ends. */
+const FRYER_DIP_END = 0.3;
+const FRYER_DWELL_END = 0.5;
+const FRYER_RISE_END = 0.8;
+export const FRYER_SHAKE_UNITS = 0.3;
+/** Shake frequency in Hz. Chosen so it fits whole times into the cycle, so the motion repeats exactly. */
+const FRYER_SHAKE_HZ = 9;
+
+export interface FryerBasketPose {
+  /** Height of the basket's bottom above the vat top, in units. */
+  lift: number;
+  shakeX: number;
+  shakeZ: number;
+}
+
+function fraction(x: number): number {
+  return x - Math.floor(x);
+}
+
+/** The basket of a fryer, `seed` (0 to 1 of a cycle) into its cycle at `seconds`: a pure function of time, so it loops. */
+export function fryerBasketPose(out: FryerBasketPose, seconds: number, seed: number): void {
+  const p = lifeFraction(seconds, FRYER_CYCLE_SECONDS, seed);
+  let down = 0;
+  if (p < FRYER_DIP_END) down = smoothstep(p / FRYER_DIP_END);
+  else if (p < FRYER_DWELL_END) down = 1;
+  else if (p < FRYER_RISE_END) down = 1 - smoothstep((p - FRYER_DWELL_END) / (FRYER_RISE_END - FRYER_DWELL_END));
+  out.lift = FRYER_BASKET_RAISED_UNITS + (FRYER_BASKET_LOWERED_UNITS - FRYER_BASKET_RAISED_UNITS) * down;
+  // The shake fades in and out over the dwell, so the basket never jumps where the dwell starts and ends.
+  const dwell = p >= FRYER_DIP_END && p < FRYER_DWELL_END ? Math.sin((Math.PI * (p - FRYER_DIP_END)) / (FRYER_DWELL_END - FRYER_DIP_END)) : 0;
+  const phase = (seconds * FRYER_SHAKE_HZ + seed) * Math.PI * 2;
+  out.shakeX = FRYER_SHAKE_UNITS * dwell * Math.sin(phase);
+  out.shakeZ = FRYER_SHAKE_UNITS * dwell * Math.cos(phase);
+}
+
+/**
+ * The fries leave the basket in this many seconds once it is raised, and a raw portion grows into it in this many seconds
+ * before it drops again, so nothing un-cooks on screen (tuning values, seconds).
+ */
+export const FRYER_FRIES_SHRINK_SECONDS = 0.4;
+export const FRYER_FRIES_GROW_SECONDS = 0.4;
+/** Seconds into a cycle when the cooked portion starts to leave, and when the raw one starts to arrive. */
+const FRYER_FRIES_TIP_AT = FRYER_RISE_END * FRYER_CYCLE_SECONDS;
+const FRYER_FRIES_GROW_AT = FRYER_CYCLE_SECONDS - FRYER_FRIES_GROW_SECONDS;
+
+function friesSeconds(seconds: number, seed: number): number {
+  return lifeFraction(seconds, FRYER_CYCLE_SECONDS, seed) * FRYER_CYCLE_SECONDS;
+}
+
+/**
+ * How big the fries in the basket are, 0 to 1: a full portion while the basket dips, rests and rises, a shrink to nothing
+ * as it is tipped out at the top, an empty basket, and a raw portion that grows in just before the basket drops.
+ */
+export function fryerFriesScale(seconds: number, seed: number): number {
+  const t = friesSeconds(seconds, seed);
+  if (t < FRYER_FRIES_TIP_AT) return 1;
+  if (t < FRYER_FRIES_TIP_AT + FRYER_FRIES_SHRINK_SECONDS) return 1 - smoothstep((t - FRYER_FRIES_TIP_AT) / FRYER_FRIES_SHRINK_SECONDS);
+  if (t < FRYER_FRIES_GROW_AT) return 0;
+  return smoothstep((t - FRYER_FRIES_GROW_AT) / FRYER_FRIES_GROW_SECONDS);
+}
+
+/**
+ * How far the fries have browned, from 0 raw to 1 dark: raw as they go in, golden in the oil, dark as they come out and stay
+ * dark until they are tipped out. The raw portion is only in the basket once it has grown in, so a portion's browning never falls.
+ */
+export function fryerFriesBrowning(seconds: number, seed: number): number {
+  const p = lifeFraction(seconds, FRYER_CYCLE_SECONDS, seed);
+  if (p < FRYER_DIP_END) return 0;
+  if (p < FRYER_DWELL_END) return 0.5 * smoothstep((p - FRYER_DIP_END) / (FRYER_DWELL_END - FRYER_DIP_END));
+  if (p < FRYER_RISE_END) return 0.5 + 0.5 * smoothstep((p - FRYER_DWELL_END) / (FRYER_RISE_END - FRYER_DWELL_END));
+  return friesSeconds(seconds, seed) < FRYER_FRIES_GROW_AT ? 1 : 0;
+}
+
+/** Bubbles per fryer, and how far from the basket's centre they may form: inside the rim with room for a bubble (units, tuning values). */
+export const FRYER_BUBBLES = 10;
+export const FRYER_OIL_HALF_X_UNITS = 5.5;
+export const FRYER_OIL_HALF_Z_UNITS = 6.5;
+/** Second irrational step that spreads the bubbles along Z, beside the golden ratio step used along X. */
+const FRYER_SPOT_STEP_Z = 0.7548776662;
+export const FRYER_BUBBLE_LIFE_SECONDS = 1.1;
+/** How far a bubble rises above the oil before it breaks, in units. */
+export const FRYER_BUBBLE_RISE_UNITS = 1.4;
+export const FRYER_BUBBLE_MAX_ALPHA = 0.9;
+
+export interface FryerBubblePose {
+  dx: number;
+  dz: number;
+  /** Height above the oil surface, in units. */
+  rise: number;
+  alpha: number;
+}
+
+/**
+ * Bubble `index` of a fryer at `seconds`: it forms on the oil, rises and breaks, fading in and out over its life. The spots
+ * come from two irrational steps, so the bubbles scatter over the oil without a row pattern.
+ */
+export function fryerBubblePose(out: FryerBubblePose, index: number, seconds: number, seed: number): void {
+  const life = lifeFraction(seconds, FRYER_BUBBLE_LIFE_SECONDS, index / FRYER_BUBBLES + seed);
+  out.dx = (2 * fraction(index * GOLDEN_RATIO_CONJUGATE + seed) - 1) * FRYER_OIL_HALF_X_UNITS;
+  out.dz = (2 * fraction(index * FRYER_SPOT_STEP_Z + seed) - 1) * FRYER_OIL_HALF_Z_UNITS;
+  out.rise = FRYER_BUBBLE_RISE_UNITS * life;
+  out.alpha = FRYER_BUBBLE_MAX_ALPHA * Math.sin(Math.PI * life);
+}
+
 /** Spin of a fan in radians after `seconds`; each fan starts at its own angle so they never move in step. */
 export function fanAngle(seconds: number, radiansPerSecond: number, seed: number): number {
   return (seconds * radiansPerSecond + seed * 2.399) % (Math.PI * 2);

@@ -69,10 +69,12 @@ export interface AvatarLook {
   trim: string;
   pants: string;
   boots: string;
+  /** A figure that sits down (the colleagues): its legs bend at the knee, with a thigh and a shin each. Absent counts as false, so a soldier keeps one-piece legs. */
+  sits?: boolean;
 }
 const SOLDIER_LOOK: AvatarLook = { armed: true, trim: '#232322', pants: '#30302e', boots: '#151515' };
 /** Hora de almoçar colleagues: the same figure, white from head to toe and unarmed. */
-export const COLLEAGUE_LOOK: AvatarLook = { armed: false, trim: '#dcdcd6', pants: '#ecece8', boots: '#d2d2cc' };
+export const COLLEAGUE_LOOK: AvatarLook = { armed: false, trim: '#dcdcd6', pants: '#ecece8', boots: '#d2d2cc', sits: true };
 /** The soldier at Christmas: the same figure with a kit on, for maps flagged `festive`. */
 export const FESTIVE_SOLDIER_LOOK: AvatarLook = { ...SOLDIER_LOOK, festive: true };
 /** The colleague at Christmas, dressed the same way. */
@@ -101,7 +103,18 @@ export interface AvatarPose {
   /** Holding the aim down sights: the gun comes up toward the eye. Absent counts as false. */
   aiming?: boolean;
   shieldUp?: boolean;
+  /** Sitting on a seat (a food court chair or bench): hips on the seat, thighs forward, shins down, over `SEAT_BLEND_SECONDS`. Absent counts as false. */
+  seated?: boolean;
 }
+
+/** Hip height of a figure sitting on a food court seat: the chair is 18 units high and the pelvis sits on it (model units, tuning). */
+const SEAT_HIP_UNITS = 19;
+/** How long a figure takes to sit down or stand up (seconds). */
+const SEAT_BLEND_SECONDS = 0.5;
+/** Length of a sitting figure's thigh and of its shin, from hip to knee and from knee to ankle (model units). */
+const LEG_SEGMENT_UNITS = 14;
+/** A thigh pointing forward, straight out from the hip. */
+const SEATED_THIGH_RAD = Math.PI / 2;
 
 /** At a full lean the torso only tilts a little while the arms and the gun reach out, so cover hides the body before the weapon. */
 const LEAN_BODY_TILT_RAD = 0.1;
@@ -169,6 +182,9 @@ export class Avatar {
   private slideT = 0;
   private proneT = 0;
   private aimT = 0;
+  private seatT = 0;
+  /** The knee of each leg of a sitting figure, left then right; none on a figure that cannot sit. */
+  private readonly knees: THREE.Group[] = [];
 
   readonly name: string;
   readonly color: string;
@@ -199,8 +215,19 @@ export class Avatar {
       [this.legR, AVATAR_LEG_OFFSET],
     ] as const) {
       leg.position.set(x, AVATAR_HIP_Y, 0);
-      part(leg, 9, 28, 10, pants, 0, -14, 0);
-      part(leg, 10, 5, 13, boots, 0, -29.5, -1.5);
+      if (look.sits) {
+        // The thigh is the leg down to the knee; the shin and the boots hang from it, so the leg can bend to sit.
+        part(leg, 9, LEG_SEGMENT_UNITS, 10, pants, 0, -LEG_SEGMENT_UNITS / 2, 0);
+        const knee = new THREE.Group();
+        knee.position.set(0, -LEG_SEGMENT_UNITS, 0);
+        part(knee, 9, LEG_SEGMENT_UNITS, 10, pants, 0, -LEG_SEGMENT_UNITS / 2, 0);
+        part(knee, 10, 5, 13, boots, 0, -LEG_SEGMENT_UNITS - 1.5, -1.5);
+        leg.add(knee);
+        this.knees.push(knee);
+      } else {
+        part(leg, 9, 28, 10, pants, 0, -14, 0);
+        part(leg, 10, 5, 13, boots, 0, -29.5, -1.5);
+      }
       part(leg, 9.4, 4, 2, dark, 0, -12, -5.2);
       this.root.add(leg);
     }
@@ -375,17 +402,19 @@ export class Avatar {
     this.slideT = stepBlend(this.slideT, p.sliding, dt);
     this.proneT = stepBlend(this.proneT, p.stance === STANCE.PRONE, dt);
     this.aimT = stepBlend(this.aimT, p.aiming === true, dt, ADS_BLEND_SECONDS);
+    this.seatT = stepBlend(this.seatT, p.seated === true, dt, SEAT_BLEND_SECONDS);
     const c = smoothBlend(this.crouchT);
     const sprint = smoothBlend(this.sprintT);
     const slide = smoothBlend(this.slideT);
     const prone = smoothBlend(this.proneT);
-    const hip = THREE.MathUtils.lerp(32 - 24 * c, 12, prone);
+    const seat = smoothBlend(this.seatT);
+    const hip = THREE.MathUtils.lerp(THREE.MathUtils.lerp(32 - 24 * c, 12, prone), SEAT_HIP_UNITS, seat);
     this.upper.position.y = this.legL.position.y = this.legR.position.y = hip;
     this.upper.rotation.x = THREE.MathUtils.lerp(-0.35 * c - 0.28 * sprint + 0.85 * slide, -Math.PI / 2, prone);
     this.upper.rotation.z = -LEAN_BODY_TILT_RAD * p.lean;
     this.mount.position.x = LEAN_ARMS_UNITS * p.lean;
     this.legL.scale.y = this.legR.scale.y = THREE.MathUtils.lerp(1 - 0.7 * c, 1, prone);
-    this.tag.position.y = STANCES[p.stance].height + 18;
+    this.tag.position.y = STANCES[p.stance].height + 18 - (32 - SEAT_HIP_UNITS) * seat;
 
     const moving = p.onGround && p.speed > 20;
     if (moving) this.phase += dt * (p.speed / 26 + 4 * sprint);
@@ -393,8 +422,9 @@ export class Avatar {
     const stride = moving ? Math.sin(this.phase) * (Math.min(0.75, p.speed / 300) + 0.3 * sprint) : 0;
     const swingL = p.onGround ? stride : 0.5;
     const swingR = p.onGround ? -stride : -0.2;
-    this.legL.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(swingL, 1.35, slide), -Math.PI / 2 + 0.12 * stride, prone);
-    this.legR.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(swingR, -0.55, slide), -Math.PI / 2 - 0.12 * stride, prone);
+    this.legL.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(THREE.MathUtils.lerp(swingL, 1.35, slide), -Math.PI / 2 + 0.12 * stride, prone), SEATED_THIGH_RAD, seat);
+    this.legR.rotation.x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(THREE.MathUtils.lerp(swingR, -0.55, slide), -Math.PI / 2 - 0.12 * stride, prone), SEATED_THIGH_RAD, seat);
+    for (const knee of this.knees) knee.rotation.x = -SEATED_THIGH_RAD * seat;
 
     this.recoil = Math.max(0, this.recoil - dt * 10);
     this.mount.rotation.x = this.look.armed ? p.pitch * 0.85 + (this.weapon?.pistols ? 0 : this.recoil * 0.12) + (p.reloading ? -0.5 : 0) : HANGING_ARMS_RAD;

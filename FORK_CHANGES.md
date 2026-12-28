@@ -3,11 +3,70 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `a9a1053`
+- Covered through: `4931221`
 
 ## Log
 
 Changes made after the baseline, newest day first.
+
+### 2026-12-28
+
+- `PROTOCOL_VERSION` is 59: the mall kiosk walls changed size, and the client collides with them from its own copy of the map (`docs/protocol.md`).
+- The studio's **marcar faces que piscam** row marks every pair of faces that share a plane in the scene and says how many it found (`client/src/debug/flicker-marker.ts`). The check used to skip five of the six sides of a box with one material.
+- The release video module follows the v8 cut (`tools/video/episodes/novidades-upstream/`, staged scenes in `tools/video/game/stage.ts`, `--before` for the older game, layer fades and opening themes), and the engine closes its browser after a failure or an interruption as well.
+- Props stop flickering at the figures and cab baubles: a mannequin's or staff member's waist and feet, Santa's boots and the festive lift's green baubles and gift ribbon stand 0.1 units inside the parts they met, so their faces no longer share a plane (`addMannequinBody` in `client/src/game/render/prop-models.ts`, `santa.ts`, `addCabDecor` in `christmas.ts`). The undersides that still touch face down and no player sees them; `coplanarFaces` takes an `unseen` filter for them (`client/test/prop-coplanar.test.ts`).
+
+### 2026-12-27
+
+- The chocolate shop Cacau Chou is now called Espetáculo do Cacau, on its sign, promo screens, landmarks and lunch board. The internal id `cacau-chou` stays.
+- Flicker on the mall: the Mirante and food court glass rails and the glass lift shaft draw their pane inset 0.05 units inside the solid (`MapBuilder.glassWall` in `shared/src/maps/builder.ts`), so no pane shares the slab, roof or column face it met. Collision and bullets stay as they were. The lime strip at the lift stops short of the posts, and the charcoal band over the shaft starts above the roof (`shared/src/maps/shopping.ts`, `shopping-top.ts`).
+- The small atrium kiosks are built so that no two walls share a corner (`shared/src/maps/shopping-cover.ts`); the walls are 136 units tall instead of 140 and the cross walls 8 units narrower.
+- The security camera plate stands 0.3 units off its wall instead of lying flush, and the pan head sits 0.1 higher, clear of the visor underside (`client/src/game/render/security-cameras.ts`).
+- Flush weapon parts are inset so they stop fighting: the Mjölnir stock, the Corvos frame, the Faísca slide stripe and frame, the Skadi stock and magazine strip, the Valquíria magazine strip, the Fenrir handguard and the Svalinn rims (`weapon-render-spec.ts`, `weapons3d.ts`). The Heimdall, the Hel and Vidar trims and the Draupnir chamber rims are still flagged, see `docs/weapons.md`.
+- Wall vent fans: the rotor sits between the grille bars and the back plate, the housing is deeper and the bars stand out from it. The blades and their spin are unchanged (`client/src/game/render/fan-layout.ts`).
+- Flush faces on the maps and the guns no longer z-fight on the playable scene: the renderer draws the smaller of two flush faces 0.05 units in front (`client/src/game/render/flush-faces.ts`), with the solids unchanged, the Ray-Bão lenses and sunglasses lift 0.05 above their bridges, the Escritório lime rail is inset from the glass, the Hel rail and Vidar stock trim stay off the receiver, the Draupnir drum rims stand clear of the bore caps, and the moving escalator treads stop 0.1 short of their ends (`shared/src/maps/`, `client/src/game/render/weapons3d.ts`, `props.ts`).
+- The coplanar face checker moved from the test folder to `client/src/debug/coplanar-faces.ts` and returns typed hits (both meshes, world position, a pulled flag for runes). It also counts faces of one material with different vertex shading. The map checker in `shared/src/maps/coplanar.ts` counts same-finish overlaps whose feet or heights differ, and exempts glass on glass.
+- The food court flames no longer pass through the cookware over them: the pan and pot flames of the griddle and the range burners are short tongues in a ring round the footprint (`ring` on the `flame` prop, `client/src/game/render/kitchen-flame.ts`), and the brick grills' flames are 11 units tall, starting beyond the pan's rim so they clear the steak skewers. `client/test/kitchen-flame.test.ts` checks every flame of every map against the cookware over it.
+- The fryer fries leave the basket at the top and a raw portion drops in before it goes down (`fryerFriesScale`), so nothing un-cooks on screen. The fryer's handle moves with the basket on the high tier; the other tiers keep one static handle per fryer, and the static handle leaves the kitchen map. The fryer motion test reads the grate height from the built kitchen.
+- The food court fryers move on the high tier (`QualityProfile.fryerMotion`): the wire basket with golden fries drops onto the grate over the oil and comes back up over a 6 second cycle, with a small shake while it rests there and the fries browning through it; bubbles break on the oil and light steam rises. Each vat is a look-only `fryer` map prop (`Room.fryer` in `shopping-kitchens.ts`); `client/src/game/render/fryer.ts` builds the motion, and the other tiers keep the static vat.
+- `client/shot.html` takes `quality` (`high`, `low` or `performance`), so the one-frame harness can show each tier.
+- Hora de almoçar colleagues sit on the food court's chairs and benches instead of crouching on the floor. Once seated, each walks to the nearest free seat near its restaurant (within 260 units, a clear walk, never through a counter or a wall), sits on it facing its table, and the seated pose blends in over half a second; with no seat in reach it still crouches where it stands. Both Shopping maps list the seats (`MapDef.seats`, placed by `MapBuilder.seat`), and `pickLunchSeat` in `client/src/game/lunch-seats.ts` picks them. Client only: no protocol change, no rule change.
+- The scenario explorer plays the lunch walk in with `?viewer&map=shopping&lunch=arrival&restaurant=<n>` (`client/src/debug/scenario-lunch.ts`): three colleagues come in one behind the other from 500 units away and sit one by one in about 9 seconds, then hold. Debug only; without the parameter the lunch scene is unchanged.
+- The video module gets an agent guide (`tools/video/AGENTS.md`), smooth camera paths and camera weather.
+
+- The Konami debug views are a small film studio: one scene clock with slow motion (0.05x to 2x), pause and step, and in the scenario explorer a time of day row, a camera path in the release video's key format with copy and paste of a `shots.ts` entry, a clean picture, WebM recording and a camera shake, all with URL parameters (`docs/debug-mode.md`).
+- Semsunga is a phone shop (`shopping-boutiques.ts`, `store-screens.ts`, `store-signs.ts`, `easel-art.ts`): its two front tables carry phones in five finishes on angled stands with a security cable and a price card, a row of small and big sizes, a flip-style foldable half open and a book-style foldable open, all with lit screens. The side walls hold a wall of cases and chargers and a wall of watches, earbuds and tablets, a laptop stands on the back service counter (the desk computers on the table are gone), three TVs hang above the till, and a giant phone and a launch totem stand by the door. The solids are unchanged, so `PROTOCOL_VERSION` stays. The promo reads "Semsunga Galáxia" and the sign subtitle reads "CELULARES · DOBRÁVEIS · ACESSÓRIOS".
+- Phones, tablets and the giant phone and totem screens show phone pictures (a clock on a gradient, an app grid, a camera view, a music card) through a new `phoneScreen` material, picked by place on the table grid. The four pictures are drawn once on canvas (`client/src/game/render/phone-screen-art.ts`, `phone-screen-look.ts`), so every tier pays for four textures and no extra lights. The TVs, the laptops and the desk screens keep the advert; iPera's phones and tablets use the same pictures.
+- The novidades-upstream release video follows the v7 cut in `tools/video/episodes/novidades-upstream/`: new breath blocks and lines for the modes, the tier comparisons (`v7q1` to `v7q4`), the drop and rule cards and the Batata Quente aura. Its new clips live in `takes-v7.ts`. The before and after of the six guns and its narration stay out, because this module cannot rebuild them; the 3D spin of the Carrapeta and Azeitadora cards stays out too.
+- `tools/video/AGENTS.md` guides any agent through making and reviewing a video. The film camera gains `flow` (smooth path through all keys), weather follows the film camera, and `film --stills` accepts `--fake`.
+- `recorders/act-pick7.ts` records the `xpick7` pick-up take, and `tools/video/PREFERENCES.md` gains the pacing and picture rules of the v7 review (3.8 seconds between modes, no repeated scenes in the pauses, one smooth camera move).
+
+### 2026-12-23
+
+- The release video (`tools/video`) gets its v7 cut and small fixes: the lunch invitation ties into Eu Entrego, the modes are named as the game names them, the kitchen sounds play on their first visit, the engraved hammer is tagged as modified, and the cover and the spectator, aiming and elimination scenes are shortened or reworded.
+
+- The video engine compresses the score and ducks effects under speech in `tools/video/engine/assemble.ts`. The novidades-upstream episode gains a topic column on the right, a shorter Eu Entrego section corrected lines about the golden guns and the new features, and aiming with the right button.
+- The novidades-upstream release video uses darker brass, bass pulses and percussion from selectable themes in `tools/video/engine/score.ts`.
+- Move the release video guide into `tools/video/README.md` and record the preferences for these videos in `tools/video/PREFERENCES.md`.
+- Isolate release video integration in `tools/video/game/` and use Daniel throughout the `exemplo` template.
+- The `novidades-upstream` episode tours every spectator camera and the Konami debug viewer.
+- The video `--listen` check can use uv-managed Python in `listen.ts`.
+- The arsenal theme in `score.ts` plays one beat per second through the full block.
+- Speech tracks in `assemble.ts` preserve leading silence when FFmpeg mixes delayed inputs.
+
+- Match the delivered novidades-upstream cut, including the four-second hammer hold, flagless xctf views and graded Forja shot.
+- Enable Chrome page scripts before capture, run Windows video scripts with process-local execution policy and adjust the example voices and timings.
+- Isolate temporary video servers and publish completed takes by rename. Clean up Chromium profiles after capture.
+- Reject source options on composite shots and speech spilling into breaths. Keep client audio out of timing drafts and save per-line recognition scores in `heard.json`.
+- Update novidades-upstream narration and Carrapeta and arsenal cards, splitting the impact commentary into two lines. Use measured durations for every line and start w2b at 18.6 s.
+
+- Bring the novidades-upstream episode up to date with its working copy: a pecas block with three close-ups of the weapons in motion, 4 s breaths with two new ones (sky, close), cut timings from the measured voices, and the Windows render cleanup now gives up after 15 s, so a finished shot is kept. Unused recorders and takes are removed.
+
+- Add the novidades-upstream episode, recording recipes and timing tests under `tools/video`. Release videos now default to 1080p and support layered shots, animated HTML cards, game ambience, musical breaths and adjustable ducking. Episode `MIX` settings level the score per block and lift breaths. Assembly limits peaks to 0.81.
+
+- Extend `tools/video` with block voices and score themes, timed cards, synthesized effects, camera tracks, replay cuts and optional Windows GPU capture. See `docs/video.md` for the episode format.
+
+- `node --run video` builds release videos from episode data in `tools/video/episodes`. The `exemplo` template covers narration, private match replay, viewer capture, captions, music, assembly and optional speech verification. See `docs/video.md`.
 
 ### 2026-12-22
 
@@ -22,6 +81,8 @@ Changes made after the baseline, newest day first.
 - `README.md` is a short overview again, close to the upstream one (about 6 KB, was 99 KB). The detail moved into `docs/features.md` (the feature list by area and the arsenal table), `docs/controls.md` (keys, movimento experimental, graphics, benchmark, spectating), `docs/hosting.md` (builds, every server setting, security), `docs/play-with-ai.md` (the MCP tools and the plugin) and `docs/development.md` (map speakers, sound packs, radio lines). `AGENTS.md`, the document, MCP and play skills now point to those files. The text is unchanged except one cross-reference. No code or protocol change.
 
 ### 2026-12-16
+
+- A remote jam plays the clearing sound only when the jam ends (`client/src/game/client.ts`).
 
 - The two copies of the play skill are one text again. `.claude/skills/play-calindra-strike/SKILL.md` (the project skill) and `skills/play-calindra-strike/SKILL.md` (the plugin skill) had drifted into different files: the plugin copy still described three vote options, a 20/35 s Black Friday fuse, a five-weapon buy menu, alternating CTF roles and a tool list missing `aim`, `fire`, `radio`, `sprint`, `slide`, `lean` and `prone`, while the project copy had no onboarding loop, no perception ranges and no damage table. The merged text keeps every section of both, corrected against `tools/mcp/tools.ts`, `shared/src/constants.ts`, `shared/src/defuse.ts`, `shared/src/weapons.ts` and the README. `tools/test/play-skill-copies.test.ts` now fails while the two files differ, and `AGENTS.md`, `update-calindra-strike-mcp` and `document-calindra-strike-feature` say to copy one over the other.
 - A Carrapeta Dourada drop and a loot bag never land in a glass lift shaft. A player killed in a shaft or riding the cab on the Shopping Valhalla maps left the objective or their bag inside the footprint, where the shared cab carried it up the shaft or stood over it out of reach. Both drops now pass through one rule, `liftSafeDropSpot` (`server/src/drop-spot.ts`, the file that was `carrapeta-drop.ts`): a spot inside a footprint, or within `LIFT_DROP_MARGIN_UNITS` (32) of one, moves to the closest nav node outside every footprint and its margin, on the floor the player was on, read from the shaft's own stops, so a death in the moving cab lands on the floor under it rather than the one it was climbing to. No drop rule may answer with a spot a shaft covers: `reachableDropSpot`, which handles a death anywhere else, shares the same search and used to move a drop that fell just beside a doorway into the shaft. The search prefers what a walker from the first base reaches and falls back to the rest of the grid. A drop clear of every shaft is untouched. Server only, no protocol change. Tests: `server/test/drop-in-lift.test.ts`, `server/test/drop-spot.test.ts`.
@@ -52,6 +113,9 @@ Changes made after the baseline, newest day first.
 - The Trovão waits for the support glove to reach the forend before the pump moves, then keeps it there throughout the stroke. The pump's visual timing changes inside the existing phase.
 
 ### 2026-12-15
+
+- In Eu Entrego, a bot carrying the opposing backpack waits at its base when it loses sight of its own backpack (`server/src/bot.ts`).
+- The tactical shield stays down during the skydive (`shared/src/sim.ts`).
 
 - The home screen can mute the menu music. A round speaker button in the hero links, beside **controles** (`menuMuteButton`, `client/src/ui/menu-mute.ts`), switches the new persisted setting `Settings.menuMusicMuted` (default false, parsed as `=== true`, so a save from before it keeps its music). Muting closes the running context at once and unmuting starts the loop from the click (after about a second of rendering when the lobby loaded muted, since a muted lobby never renders it); the button is a toggle with `aria-pressed` and a fixed accessible name; `menuMusicGain(volume, musicVolume, muted)` returns zero while muted, so a later lobby builds no `AudioContext` and does not even generate the song. It reaches the lobby's music only, not the map stations or the match sounds. Client only, no protocol change. Tests: `client/test/menu-mute.test.ts`, plus the gain and settings cases. Checked in headless Chromium: default plays, the button mutes and saves, a reload stays silent through a click, and the keyboard (Tab, Enter) unmutes and the context runs.
 - The right mouse button aims in the Konami debug mode. The scenario explorer only moved the gun to its aim pose while walking, with no zoom, no scope and nothing while flying. Now both explorer modes follow the match (`adsView`, `client/src/debug/scenario-ads.ts`): the ADS field of view, scope levels, the full-screen scope overlay (shared with the HUD through `client/src/ui/scope.ts`) and the slower mouse; flying, holding the button aims, opens a sniper's first level or raises the shield. In the weapon viewer the button holds the aim pose. Client only.

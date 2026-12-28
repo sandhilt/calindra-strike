@@ -102,7 +102,8 @@ export function buildEscritorio(): MapDef {
     b.add(240, 0, -Z, 248, 160, -712, 'glass', { shoot: true });
     b.add(712, 0, -Z, 720, 160, -712, 'glass', { shoot: true });
     b.add(440, 128, -712, 536, 160, -704, 'glass', { shoot: true });
-    b.deco(240, 156, -716, 720, 162, -700);
+    // Inset from the glass ends at x 240 and 720: the strip's ends would share the glass walls' end planes.
+    b.deco(240.05, 156, -716, 719.95, 162, -700);
     b.add(360, 0, -920, 600, 30, -824, 'desk');
     b.deco(380, 60, -Z, 580, 150, -Z + 4, 'screen');
 
@@ -186,6 +187,7 @@ export function buildEscritorio(): MapDef {
     dropHeight: 1000,
     airdropPoints: b.points,
     restaurants: [],
+    seats: [],
     deliveries: b.deliveries,
     floors: [],
     lifts: [],

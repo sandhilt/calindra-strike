@@ -1,6 +1,7 @@
 import { LIFT_DOOR_CLOSE_TICKS, LIFT_DOOR_HEIGHT_UNITS, liftCab, STORE_SCREEN_CONTENT, type Lift, type MapProp, type Mat, type PropKind, type StationId, type StoreBrand, staffOutfit } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ceilingBlades, CEILING_BLADE_RADIUS, rotorBlades, ventLayout } from './fan-layout.ts';
 import {
   adScroll,
   ARM_REST,
@@ -48,6 +49,8 @@ import { buildTwinkleLights } from './twinkle-lights.ts';
 import { buildSecurityCameras, type SightLine, type Watched } from './security-cameras.ts';
 import { washMesh } from './neon-wash.ts';
 import { buildToyTrains } from './toy-train.ts';
+import { buildFryers } from './fryer.ts';
+import { flameSites } from './kitchen-flame.ts';
 import { canvasTexture } from './textures.ts';
 
 type PropOf<K extends PropKind> = Extract<MapProp, { kind: K }>;
@@ -156,15 +159,11 @@ function groupOf(...children: THREE.Object3D[]): THREE.Group {
 
 function buildCeilingFans(fans: readonly PropOf<'ceilingFan'>[], ctx: PropContext): PropGroup {
   if (fans.length === 0) return still();
-  const BLADE_RADIUS = 40;
   const blades = new Parts();
-  for (let k = 0; k < 4; k++) {
-    const a = (k * Math.PI) / 2;
-    blades.box(BLADE_RADIUS - 7, 0.9, 8.5, 0xdcc9a0, { x: Math.cos(a) * (BLADE_RADIUS / 2 + 3), y: 0, z: -Math.sin(a) * (BLADE_RADIUS / 2 + 3), rot: [0.12, a, 0] });
-  }
+  for (const b of ceilingBlades()) blades.box(b.w, b.h, b.d, 0xdcc9a0, { x: b.x, y: b.y, z: b.z, rot: [...b.rot] });
   blades.cylinder(5.2, 5.2, 2.4, 12, 0x3a3128, { x: 0, y: 0, z: 0 });
   for (const f of fans) addFanMount(ctx.statics, f);
-  const slots = fans.map((f): SpinSlot => ({ x: f.x, y: f.y, z: f.z, yaw: 0, scale: f.radius / BLADE_RADIUS, axis: AXIS_Y, seed: seedOf(f.x, f.z) * 6 }));
+  const slots = fans.map((f): SpinSlot => ({ x: f.x, y: f.y, z: f.z, yaw: 0, scale: f.radius / CEILING_BLADE_RADIUS, axis: AXIS_Y, seed: seedOf(f.x, f.z) * 6 }));
   const geometry = blades.merge();
   if (!geometry) return still();
   const spinners = new Spinners(geometry, newPropMaterial(), slots, CEILING_FAN_RAD_PER_S);
@@ -254,6 +253,8 @@ function buildClothesRacks(items: readonly PropOf<'clothesRack'>[], ctx: PropCon
 }
 
 const ESCALATOR_STEP_COLOR = 0xaeb4bb;
+/** How far each moving tread stops short of its run's ends (units): the ends meet the balcony edge and the apron (look only). */
+const ESCALATOR_TREAD_INSET_UNITS = 0.1;
 const ESCALATOR_RISER_COLOR = 0x4a4e55;
 const ESCALATOR_NOSING_COLOR = 0xf2c200;
 
@@ -306,9 +307,10 @@ function buildEscalators(items: readonly PropOf<'escalator'>[], ctx: PropContext
         const index = n * per + i;
         fillStepSlot(slot, i - 1 + phase, e);
         const length = slot.treadTo - slot.treadFrom;
-        if (slot.treadOn && length > 0.01) {
+        if (slot.treadOn && length > ESCALATOR_TREAD_INSET_UNITS) {
           const thick = Math.min(TREAD_THICKNESS_UNITS, slot.treadTop);
-          place(treads, index, e, yaws[n], (slot.treadFrom + slot.treadTo) / 2, slot.treadTop - thick / 2, length, thick, width);
+          // The treads stop a hair short of their ends: at the top the tread would share the plane of the balcony edge it runs into.
+          place(treads, index, e, yaws[n], (slot.treadFrom + slot.treadTo) / 2, slot.treadTop - thick / 2, length - ESCALATOR_TREAD_INSET_UNITS, thick, width);
         } else {
           place(treads, index, e, yaws[n], 0, 0, 0, 0, 0);
         }
@@ -422,7 +424,6 @@ function buildRunningFountains(items: readonly PropOf<'fountain'>[], ctx: PropCo
 }
 
 const SMOKE_SIZE_UNITS = 15;
-const VENT_FAN_REFERENCE_RADIUS = 10;
 
 function softBlob(): THREE.CanvasTexture {
   return canvasTexture(64, (g, s) => {
@@ -497,22 +498,22 @@ class Vapour {
 function buildVents(items: readonly PropOf<'vent'>[], ctx: PropContext): PropGroup {
   if (items.length === 0) return still();
   const blades = new Parts();
-  const R = VENT_FAN_REFERENCE_RADIUS;
-  for (let k = 0; k < 5; k++) {
-    const a = (k * Math.PI * 2) / 5;
-    blades.box(R - 1.5, 3, 0.5, 0x4a4d53, { x: Math.cos(a) * (R / 2 + 0.7), y: Math.sin(a) * (R / 2 + 0.7), z: 0, rot: [0.5, 0, a] });
-  }
+  for (const b of rotorBlades()) blades.box(b.w, b.h, b.d, 0x4a4d53, { x: b.x, y: b.y, z: b.z, rot: [...b.rot] });
   blades.cylinder(1.8, 1.8, 1.4, 8, 0x9a9fa6, { x: 0, y: 0, z: 0, rot: [Math.PI / 2, 0, 0] });
   for (const v of items) addVentFrame(ctx.statics, v);
-  const slots = items.map((v): SpinSlot => ({
-    x: v.x - Math.sin(v.yaw) * 1,
-    y: v.y,
-    z: v.z - Math.cos(v.yaw) * 1,
-    yaw: v.yaw,
-    scale: (Math.min(v.width, v.height) / 2 - 3) / R,
-    axis: AXIS_Z,
-    seed: seedOf(v.x, v.z) * 6,
-  }));
+  // The hub sits where the layout puts it, in front of the back plate and clear of the grille bars.
+  const slots = items.map((v): SpinSlot => {
+    const layout = ventLayout(v.width, v.height);
+    return {
+      x: v.x + Math.sin(v.yaw) * layout.hubZ,
+      y: v.y,
+      z: v.z + Math.cos(v.yaw) * layout.hubZ,
+      yaw: v.yaw,
+      scale: layout.scale,
+      axis: AXIS_Z,
+      seed: seedOf(v.x, v.z) * 6,
+    };
+  });
   const geometry = blades.merge();
   if (!geometry) return still();
   const spinners = new Spinners(geometry, newPropMaterial(), slots, VENT_FAN_RAD_PER_S);
@@ -699,12 +700,14 @@ function flameLayer(geometry: THREE.BufferGeometry, count: number, opacity: numb
 }
 
 function createFlames(items: readonly PropOf<'flame'>[]) {
+  // A ring flame is several tongues, so the instances are the flames' sites, not the props.
+  const sites = items.flatMap(flameSites);
   const geometry = new THREE.ConeGeometry(FLAME_RADIUS_RATIO, 1, FLAME_RADIAL_SEGMENTS, 1, true);
   geometry.translate(0, 0.5, 0);
-  const outer = flameLayer(geometry, items.length, 0.72);
-  const core = flameLayer(geometry, items.length, 0.9);
+  const outer = flameLayer(geometry, sites.length, 0.72);
+  const core = flameLayer(geometry, sites.length, 0.9);
   const color = new THREE.Color();
-  items.forEach(({ burner }, i) => {
+  sites.forEach(({ burner }, i) => {
     outer.setColorAt(i, color.setHex(burner ? 0x326aff : 0xff640e));
     core.setColorAt(i, color.setHex(burner ? 0xff9a3a : 0xffdc46));
   });
@@ -715,8 +718,8 @@ function createFlames(items: readonly PropOf<'flame'>[]) {
 
   function update(dt: number): void {
     seconds += dt;
-    for (let i = 0; i < items.length; i++) {
-      const flame = items[i];
+    for (let i = 0; i < sites.length; i++) {
+      const flame = sites[i];
       flamePose(pose, seconds, i);
       const width = flame.size * pose.width;
       const height = flame.size * pose.height;
@@ -1105,6 +1108,7 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   lift: buildLifts,
   flame: buildFlames,
   steam: buildSteam,
+  fryer: (items, { profile }) => buildFryers(items, profile, softBlob),
   volcanoSmoke: (items, ctx) => buildSmoke(items, ctx, VOLCANO_SMOKE_SIZE_UNITS, VOLCANO_SMOKE_LOOK),
   chimneySmoke: (items, ctx) => buildSmoke(items, ctx, CHIMNEY_SMOKE_SIZE_UNITS, CHIMNEY_SMOKE_LOOK),
   cook: still,

@@ -16,7 +16,7 @@ export const STORE_BRANDS = {
   siya: { name: 'S&iya', kind: 'shop' },
   brenner: { name: 'Brenner', kind: 'shop' },
   sm: { name: 'S&M', kind: 'shop' },
-  'cacau-chou': { name: 'Cacau Chou', kind: 'shop' },
+  'cacau-chou': { name: 'Espetáculo do Cacau', kind: 'shop' },
   americas: { name: 'Américas', kind: 'shop' },
   riachuela: { name: 'Riachuela', kind: 'shop' },
   'droga-raio': { name: 'Droga Raio', kind: 'shop' },

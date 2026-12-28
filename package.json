@@ -18,6 +18,7 @@
     "test": "node --test \"shared/test/*.test.ts\" \"server/test/*.test.ts\" \"tools/test/*.test.ts\" \"client/test/*.test.ts\"",
     "bots": "node --env-file-if-exists=.env tools/bots.ts",
     "bench": "node tools/bench.ts",
+    "video": "node tools/video/cli.ts",
     "mcp": "node tools/mcp/launch.ts"
   },
   "engines": {

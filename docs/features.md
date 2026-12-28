@@ -87,6 +87,6 @@ Everything the game does, by area. For how to play see [controls.md](controls.md
 
 ## Outfits
 
-Before a player joins from **jogar agora**, a screen titled *Escolha seu traje* shows six outfits: the plain soldier (*Sem traje*), *Ursinho do Mel*, *Sapo*, *Capivara*, *Pato de Debug* and *Viking*. The outfit only changes the look: hitboxes, speed, the team and the player colour stay the same, and every other player sees the chosen one. Each card shows a picture of its figure. The table is `OUTFITS` in `shared/src/outfit.ts`; the index is what travels on the wire, so new outfits are appended. The choice is saved with the other settings. **só assistir** and a reconnect skip the screen.
+Before a player joins from **jogar agora**, a screen titled *Escolha seu traje* shows fifteen outfits on three shelves: *Da casa* (the plain soldier, *Ursinho do Mel*, *Sapo*, *Capivara*, *Pato de Debug*), *Nórdicos* and *Natal*. The outfit only changes the look: hitboxes, speed, the team and the player colour stay the same, and every other player sees the chosen one. Each card shows a picture of its figure. The table is `OUTFITS` in `shared/src/outfit.ts`; the index is what travels on the wire, so new outfits are appended. The choice is saved with the other settings. **só assistir** and a reconnect skip the screen.
 
 On the Christmas map (`Shopping Valhalla: Natal`) the kit is drawn from the name and cannot be changed for now, so the screen says the choice counts on the other maps.

@@ -1,4 +1,4 @@
-import { NO_OUTFIT, OUTFITS, type OutfitId, isOutfitId } from '@calindra-strike/shared';
+import { NO_OUTFIT, type OutfitId, isOutfitId } from '@calindra-strike/shared';
 
 /** One full turn of the figure takes this long (seconds). */
 export const TURN_SECONDS = 20;
@@ -8,36 +8,77 @@ export const TURN_SECONDS = 20;
  */
 export const START_YAW_RAD = Math.PI + 0.6;
 
+export function turnRadPerSecond(): number {
+  return (2 * Math.PI) / TURN_SECONDS;
+}
+
 /** Angle between where the figure looks and the camera, for a yaw (radians, 0 = facing the camera). */
 export function faceAngleToCamera(yawRad: number): number {
   const lookZ = -Math.cos(yawRad);
   return Math.acos(Math.min(1, Math.max(-1, lookZ)));
 }
 
-export function turnRadPerSecond(): number {
-  return (2 * Math.PI) / TURN_SECONDS;
-}
-
-/** The outfit cards sit in a grid this many wide; Up and Down move a whole row. */
-export const OUTFIT_COLUMNS = 3;
-
 export type OutfitArrow = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown';
 
-const ARROW_STEP: Record<OutfitArrow, (columns: number) => number> = {
-  ArrowLeft: () => -1,
-  ArrowRight: () => 1,
-  ArrowUp: (columns) => -columns,
-  ArrowDown: (columns) => columns,
-};
+const ARROWS: ReadonlySet<string> = new Set<OutfitArrow>(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
 export function isOutfitArrow(key: string): key is OutfitArrow {
-  return Object.hasOwn(ARROW_STEP, key);
+  return ARROWS.has(key);
 }
 
-/** The card an arrow key moves to, clamped to the table: the selection stops at the first and last card. */
-export function moveOutfit(current: OutfitId, arrow: OutfitArrow, count: number = OUTFITS.length, columns: number = OUTFIT_COLUMNS): OutfitId {
-  const next = current + ARROW_STEP[arrow](columns);
-  return Math.min(count - 1, Math.max(0, next));
+/** The shelves of the outfit screen, top to bottom. */
+export type ShelfGroup = 'house' | 'nordic' | 'christmas';
+export const SHELVES: readonly { readonly group: ShelfGroup; readonly title: string }[] = [
+  { group: 'house', title: 'Da casa' },
+  { group: 'nordic', title: 'Nórdicos' },
+  { group: 'christmas', title: 'Natal' },
+];
+
+/** The shelf an outfit stands on. An outfit without a group stands on the house shelf. */
+export function shelfOf(outfit: object): ShelfGroup {
+  const group = 'group' in outfit ? outfit.group : undefined;
+  return group === 'nordic' || group === 'christmas' ? group : 'house';
+}
+
+/** A card's centre on screen. */
+export interface CardPoint {
+  readonly id: OutfitId;
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * The card an arrow key goes to, as the eye sees the screen: the nearest card in that direction, where a card straight
+ * ahead counts as nearer than one off to the side. Stays on the current card when there is none that way.
+ */
+export function nearestOutfit(points: readonly CardPoint[], current: OutfitId, arrow: OutfitArrow): OutfitId {
+  const from = points.find((p) => p.id === current);
+  if (!from) return current;
+  const horizontal = arrow === 'ArrowLeft' || arrow === 'ArrowRight';
+  const sign = arrow === 'ArrowLeft' || arrow === 'ArrowUp' ? -1 : 1;
+  let best: { id: OutfitId; score: number } | null = null;
+  for (const p of points) {
+    if (p.id === current) continue;
+    const dx = p.x - from.x;
+    const dy = p.y - from.y;
+    const along = sign * (horizontal ? dx : dy);
+    if (along <= 0) continue;
+    const score = along + 2 * Math.abs(horizontal ? dy : dx);
+    if (!best || score < best.score) best = { id: p.id, score };
+  }
+  return best?.id ?? current;
+}
+
+/** What the preview's renderer is created with, from a quality tier and the screen's device pixel ratio. */
+export interface PreviewRenderOptions {
+  readonly antialias: boolean;
+  readonly shadows: boolean;
+  readonly pixelRatio: number;
+}
+
+/** The performance tier (no antialiasing, no shadows, pixel ratio capped at 1) comes from its profile, not from a tier name. */
+export function previewRenderOptions(profile: { readonly antialias: boolean; readonly shadows: boolean; readonly maxPixelRatio: number }, devicePixelRatio: number): PreviewRenderOptions {
+  return { antialias: profile.antialias, shadows: profile.shadows, pixelRatio: Math.min(devicePixelRatio || 1, profile.maxPixelRatio) };
 }
 
 /** The outfit a saved setting opens on: the plain soldier when nothing valid was saved. */

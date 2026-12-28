@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OUTFITS, type OutfitId, STANCE } from '@calindra-strike/shared';
 import { Avatar, type AvatarPose, playerLook } from '../game/render/avatar.ts';
 import { QUALITY, type Quality } from '../game/render/quality.ts';
-import { START_YAW_RAD, turnRadPerSecond } from './outfit-nav.ts';
+import { START_YAW_RAD, previewRenderOptions, turnRadPerSecond } from './outfit-nav.ts';
 
 /** A drag turns the figure this far per pixel of pointer travel (radians). */
 const DRAG_RAD_PER_PX = 0.01;
@@ -28,12 +28,14 @@ export interface OutfitPreview {
   readonly pictures: readonly string[];
   /** Swaps the figure for another outfit, back to the three quarter view. */
   setOutfit(outfit: OutfitId): void;
+  /** Stops the figure from being dragged, once the player has chosen. */
+  lock(): void;
   /** Stops the loop, frees the figure and gives the WebGL context back. */
   dispose(): void;
 }
 
 /** Soft light and the floor disc. The shadow map is only switched on where the tier has shadows. */
-function addStage(scene: THREE.Scene, shadows: boolean): void {
+function addStage(scene: THREE.Scene, shadows: boolean): THREE.Mesh {
   scene.add(new THREE.HemisphereLight(0xe6ffc0, 0x0c0d08, 0.9));
   scene.add(new THREE.AmbientLight(0xffffff, 0.6));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -47,6 +49,7 @@ function addStage(scene: THREE.Scene, shadows: boolean): void {
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = shadows;
   scene.add(floor);
+  return floor;
 }
 
 function figure(name: string, color: string, outfit: OutfitId): Avatar {
@@ -80,19 +83,19 @@ function pictureView(root: THREE.Object3D): { targetY: number; distance: number 
  * The performance tier draws at pixel ratio 1 with no antialiasing and no shadows.
  */
 export function createOutfitPreview(canvas: HTMLCanvasElement, name: string, color: string, quality: Quality, outfit: OutfitId): OutfitPreview | null {
-  const profile = QUALITY[quality];
+  const options = previewRenderOptions(QUALITY[quality], window.devicePixelRatio);
   let renderer: THREE.WebGLRenderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: profile.antialias, alpha: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: options.antialias, alpha: true, powerPreference: 'high-performance' });
   } catch {
     return null;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profile.maxPixelRatio));
+  renderer.setPixelRatio(options.pixelRatio);
   renderer.setClearColor(0x000000, 0);
-  renderer.shadowMap.enabled = profile.shadows;
+  renderer.shadowMap.enabled = options.shadows;
 
   const scene = new THREE.Scene();
-  addStage(scene, profile.shadows);
+  const floor = addStage(scene, options.shadows);
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEG, 1, 1, 2000);
   camera.position.set(0, CAMERA_TARGET_Y + 4, CAMERA_DISTANCE);
   camera.lookAt(0, CAMERA_TARGET_Y, 0);
@@ -143,6 +146,8 @@ export function createOutfitPreview(canvas: HTMLCanvasElement, name: string, col
 
   let yaw = START_YAW_RAD;
   let dragging = false;
+  /** Once the player presses "entrar" the figure is frozen: no more dragging. */
+  let locked = false;
   let lastX = 0;
   let raf = 0;
   let last = performance.now();
@@ -169,6 +174,7 @@ export function createOutfitPreview(canvas: HTMLCanvasElement, name: string, col
   const onVisibility = (): void => (document.hidden ? stop() : start());
 
   const onDown = (e: PointerEvent): void => {
+    if (locked) return;
     dragging = true;
     lastX = e.clientX;
     canvas.setPointerCapture(e.pointerId);
@@ -196,6 +202,10 @@ export function createOutfitPreview(canvas: HTMLCanvasElement, name: string, col
       yaw = START_YAW_RAD;
       place(next);
     },
+    lock() {
+      locked = true;
+      dragging = false;
+    },
     dispose() {
       stop();
       observer.disconnect();
@@ -206,12 +216,9 @@ export function createOutfitPreview(canvas: HTMLCanvasElement, name: string, col
       canvas.removeEventListener('pointercancel', onUp);
       if (avatar) avatar.dispose();
       avatar = null;
-      scene.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.geometry.dispose();
-          (o.material as THREE.Material).dispose();
-        }
-      });
+      // The figure's geometry is shared with the game (outfit-kits caches it), so only the floor this preview made is freed.
+      floor.geometry.dispose();
+      (floor.material as THREE.Material).dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     },

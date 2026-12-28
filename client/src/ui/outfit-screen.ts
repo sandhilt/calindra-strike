@@ -2,7 +2,7 @@ import { OUTFITS, type OutfitId, PLAYER_COLORS, getMaps } from '@calindra-strike
 import { SERVER_HTTP } from '../config.ts';
 import { type Settings, saveSettings } from '../settings.ts';
 import { h } from './dom.ts';
-import { isFestiveMap, isOutfitArrow, moveOutfit, startingOutfit } from './outfit-nav.ts';
+import { SHELVES, type CardPoint, isFestiveMap, isOutfitArrow, nearestOutfit, shelfOf, startingOutfit } from './outfit-nav.ts';
 import { createOutfitPreview } from './outfit-preview.ts';
 
 const FESTIVE_NOTE = 'No Shopping de Natal o traje é sorteado. Sua escolha vale nos outros mapas.';
@@ -32,9 +32,10 @@ export interface OutfitScreenOptions {
 }
 
 /**
- * The screen between "jogar agora" and the connection: six outfit cards (a radio group, each with a picture of its
- * figure where WebGL works) and a turning 3D figure in the player's colour. Enter goes in with the selected outfit,
- * Escape goes back. Returns the disposer, which also drops the pictures.
+ * The screen between "jogar agora" and the connection. On the left, a turning 3D figure in the player's colour with
+ * its name and blurb, and the buttons. On the right, the outfits on three shelves (Da casa, Nórdicos, Natal), each a
+ * small card with a picture where WebGL works. The arrow keys follow the cards as they sit on screen, and the
+ * selection saves the outfit's index. Enter goes in, Escape goes back. Returns the disposer.
  */
 export function renderOutfitScreen(app: HTMLElement, settings: Settings, opts: OutfitScreenOptions): () => void {
   let selected = startingOutfit(settings.outfit);
@@ -51,21 +52,30 @@ export function renderOutfitScreen(app: HTMLElement, settings: Settings, opts: O
   let pictures: readonly string[] | null = preview && preview.pictures.length === OUTFITS.length ? preview.pictures : null;
   const thumbs: HTMLImageElement[] = [];
 
-  const cards = OUTFITS.map((outfit, i) => {
-    const picture = pictures?.[i];
+  const cards: HTMLButtonElement[] = [];
+  function card(index: number): HTMLButtonElement {
+    const picture = pictures?.[index];
     const thumb = picture ? h('img', { class: 'outfit-thumb', src: picture, alt: '', draggable: 'false' }) : null;
     if (thumb) thumbs.push(thumb);
-    return h('button', {
+    const button = h('button', {
       class: 'outfit-card',
       type: 'button',
       role: 'radio',
-      'aria-checked': String(i === selected),
-      tabindex: i === selected ? '0' : '-1',
-      'data-outfit': String(i),
-      onclick: () => choose(i, false),
-    }, [thumb, h('span', { class: 'outfit-name', text: outfit.name }), h('span', { class: 'outfit-blurb', text: outfit.blurb })]);
+      'aria-checked': String(index === selected),
+      tabindex: index === selected ? '0' : '-1',
+      'data-outfit': String(index),
+      onclick: () => choose(index, false),
+    }, [thumb, h('span', { class: 'outfit-name', text: OUTFITS[index].name })]);
+    cards[index] = button;
+    return button;
+  }
+  const shelves = SHELVES.map(({ group, title: label }) => {
+    const heading = h('h2', { class: 'outfit-shelf-title', id: `outfit-shelf-${group}`, text: label });
+    const members = OUTFITS.map((_, i) => i).filter((i) => shelfOf(OUTFITS[i]) === group);
+    const grid = h('div', { class: pictures ? 'outfit-grid' : 'outfit-grid no-pictures', role: 'group', 'aria-labelledby': `outfit-shelf-${group}` }, members.map(card));
+    return h('section', { class: 'outfit-shelf' }, [heading, grid]);
   });
-  const grid = h('div', { class: pictures ? 'outfit-grid' : 'outfit-grid no-pictures', role: 'radiogroup', 'aria-labelledby': 'outfit-title' }, cards);
+  const shelfList = h('div', { class: 'outfit-shelves', role: 'radiogroup', 'aria-labelledby': 'outfit-title' }, shelves);
 
   const captionName = h('strong', { class: 'outfit-caption-name' });
   const captionBlurb = h('span', { class: 'outfit-caption-blurb' });
@@ -79,21 +89,30 @@ export function renderOutfitScreen(app: HTMLElement, settings: Settings, opts: O
   const enter = h('button', { class: 'btn btn-primary outfit-enter', type: 'button', text: 'entrar', onclick: () => confirm() });
 
   function paintSelection(): void {
-    cards.forEach((card, i) => {
-      card.setAttribute('aria-checked', String(i === selected));
-      card.tabIndex = i === selected ? 0 : -1;
+    cards.forEach((c, i) => {
+      c.setAttribute('aria-checked', String(i === selected));
+      c.tabIndex = i === selected ? 0 : -1;
     });
     captionName.textContent = OUTFITS[selected].name;
     captionBlurb.textContent = OUTFITS[selected].blurb;
   }
 
   function choose(outfit: OutfitId, focus: boolean): void {
+    if (entering) return;
     if (outfit !== selected) {
       selected = outfit;
       paintSelection();
       preview?.setOutfit(outfit);
     }
     if (focus) cards[outfit].focus();
+  }
+
+  /** Where each card sits now, so the arrows follow the screen rather than the table's order. */
+  function points(): CardPoint[] {
+    return cards.map((c, id) => {
+      const r = c.getBoundingClientRect();
+      return { id, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
   }
 
   function confirm(): void {
@@ -103,17 +122,23 @@ export function renderOutfitScreen(app: HTMLElement, settings: Settings, opts: O
     saveSettings(settings);
     enter.disabled = true;
     back.disabled = true;
+    for (const c of cards) c.disabled = true;
+    preview?.lock();
     enter.textContent = 'conectando…';
     opts.onEnter();
   }
 
-  const body = h('div', { class: pictures ? 'outfit-body' : 'outfit-body no-pictures' }, [grid, stage]);
   const root = h('section', { class: 'lobby outfit-screen', 'aria-labelledby': 'outfit-title' }, [
     h('div', { class: 'lobby-cover', 'aria-hidden': 'true' }),
     h('div', { class: 'outfit-inner' }, [
-      h('header', { class: 'outfit-head' }, [title, subtitle]),
-      body,
-      h('div', { class: 'outfit-foot' }, [festiveNote, h('div', { class: 'join-actions outfit-actions' }, [back, enter])]),
+      h('div', { class: pictures ? 'outfit-body' : 'outfit-body no-pictures' }, [
+        h('div', { class: 'outfit-main' }, [
+          h('header', { class: 'outfit-head' }, [title, subtitle]),
+          stage,
+          h('div', { class: 'outfit-foot' }, [festiveNote, h('div', { class: 'join-actions outfit-actions' }, [back, enter])]),
+        ]),
+        shelfList,
+      ]),
     ]),
   ]);
 
@@ -132,7 +157,7 @@ export function renderOutfitScreen(app: HTMLElement, settings: Settings, opts: O
     }
     if (isOutfitArrow(e.key)) {
       e.preventDefault();
-      choose(moveOutfit(selected, e.key), true);
+      choose(nearestOutfit(points(), selected, e.key), true);
     }
   };
   document.addEventListener('keydown', onKey);

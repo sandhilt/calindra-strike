@@ -3776,7 +3776,7 @@ input:focus-visible {
 }
 .binding-capture::backdrop { background: rgb(0 0 0 / 65%); }
 
-/* Outfit screen: between "jogar agora" and the connection. It fits 1280x720 and 1920x1080 without scrolling. */
+/* Outfit screen: between "jogar agora" and the connection. Fits 1280x720 and 1920x1080 without scrolling. */
 .outfit-screen {
   overflow: hidden;
 }
@@ -3792,15 +3792,32 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: clamp(12px, 2.6vh, 26px);
-  padding: clamp(18px, 4.5vh, 52px) clamp(24px, 4vw, 64px);
+  padding: clamp(16px, 4vh, 40px) clamp(24px, 4vw, 64px);
   max-width: 1440px;
   margin: 0 auto;
 }
 
+.outfit-body {
+  height: min(600px, 84vh);
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: clamp(20px, 3vw, 44px);
+}
+
+.outfit-body.no-pictures {
+  height: auto;
+}
+
+.outfit-main {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .outfit-head h1 {
   margin: 0;
-  font: 800 clamp(26px, 4.4vh, 42px) / 1.1 var(--font);
+  font: 800 clamp(26px, 4.4vh, 40px) / 1.1 var(--font);
   letter-spacing: -0.01em;
 }
 
@@ -3810,100 +3827,9 @@ input:focus-visible {
   font-size: 14px;
 }
 
-.outfit-body {
-  flex: none;
-  height: clamp(300px, 60vh, 460px);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  gap: clamp(16px, 3vw, 40px);
-}
-
-.outfit-body.no-pictures {
-  height: auto;
-}
-
-.outfit-grid {
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-/* Without WebGL the cards are compact: name and blurb only. */
-.outfit-grid.no-pictures {
-  grid-template-rows: repeat(2, auto);
-  align-content: center;
-}
-
-.outfit-card {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  padding: 12px;
-  text-align: left;
-  color: var(--text);
-  border: 1px solid var(--line-2);
-  border-radius: 18px;
-  background: rgba(19, 19, 18, 0.96);
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
-}
-
-.outfit-grid.no-pictures .outfit-card {
-  justify-content: flex-end;
-  padding: 16px;
-  gap: 6px;
-}
-
-.outfit-thumb {
-  flex: 1 1 0;
-  min-height: 0;
-  width: 100%;
-  object-fit: contain;
-  border-radius: 12px;
-  background: #0c0c0b;
-  pointer-events: none;
-}
-
-.outfit-card:hover {
-  border-color: rgba(165, 250, 0, 0.45);
-}
-
-.outfit-card[aria-checked='true'] {
-  border-color: var(--lime);
-  background: rgba(30, 40, 14, 0.96);
-  box-shadow: var(--glow);
-}
-
-.outfit-card:focus-visible {
-  outline: 2px solid var(--lime);
-  outline-offset: 2px;
-}
-
-.outfit-name {
-  padding: 0 4px;
-  font-weight: 700;
-  font-size: 16px;
-}
-
-/* Two lines always, so the picture boxes keep one height whatever the blurb. */
-.outfit-blurb {
-  padding: 0 4px;
-  min-height: calc(2 * 1.35em);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.35;
-}
-
 .outfit-stage {
   position: relative;
+  flex: 1;
   min-height: 0;
   margin: 0;
   display: flex;
@@ -3974,9 +3900,8 @@ input:focus-visible {
 
 .outfit-foot {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .outfit-note {
@@ -3990,11 +3915,88 @@ input:focus-visible {
 }
 
 .outfit-actions {
-  margin-left: auto;
+  justify-content: flex-end;
 }
 
 .outfit-enter {
   min-width: 200px;
+}
+
+/* The three shelves: a small heading over each row of cards, all visible without scrolling. */
+.outfit-shelves {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  overflow: hidden;
+}
+
+.outfit-shelf-title {
+  margin: 0 0 8px;
+  font: 500 11px / 1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.outfit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: 10px;
+}
+
+.outfit-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  text-align: left;
+  color: var(--text);
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: rgba(19, 19, 18, 0.96);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+/* Without WebGL the shelves show the names only. */
+.outfit-grid.no-pictures .outfit-card {
+  justify-content: center;
+  padding: 14px 10px;
+}
+
+.outfit-thumb {
+  flex: none;
+  height: 72px;
+  width: 100%;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #0c0c0b;
+  pointer-events: none;
+}
+
+.outfit-card:hover {
+  border-color: rgba(165, 250, 0, 0.45);
+}
+
+.outfit-card[aria-checked='true'] {
+  border-color: var(--lime);
+  background: rgba(30, 40, 14, 0.96);
+  box-shadow: var(--glow);
+}
+
+.outfit-card:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+.outfit-name {
+  padding: 0 2px;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.25;
 }
 
 @media (max-width: 900px) {

@@ -2,16 +2,25 @@ import * as THREE from 'three';
 import { OUTFITS, type OutfitId, type OutfitKey } from '@calindra-strike/shared';
 import { type KitBox, mergeKit } from './festive-kits.ts';
 
+/** A part painted in one colour of its own, or in the player colour when the avatar says so. */
+export interface PaintedPart {
+  readonly color: string;
+  readonly boxes: readonly KitBox[];
+}
+
 /**
  * A player's outfit as boxes. The head is the costume: `helmet` colours the head box and the cap, so no body colour shows between
- * the hat and the neck. The torso kit covers the chest, the shoulder base and the pack, and leaves the torso sides, the shoulder
- * pads, the arms and part of the back in the player colour. The feet kit is drawn on each foot.
+ * the hat and the neck. The torso kit covers the chest, the shoulder base and the pack. `body` boxes are drawn in the player colour,
+ * so the colour shows round a narrow patch on the chest. `shirt` is painted its own colour in free-for-all and the player colour in
+ * team modes. The feet kit is drawn on each foot.
  */
 export interface OutfitKit {
   readonly key: Exclude<OutfitKey, 'none'>;
   readonly helmet: string;
   readonly head: readonly KitBox[];
   readonly torso: readonly KitBox[];
+  readonly body: readonly KitBox[];
+  readonly shirt: PaintedPart | null;
   readonly feet: readonly KitBox[];
   /** The dark parts of the body (belt, pack, cap under the helmet) in this outfit's colour. */
   readonly trim: string;
@@ -19,11 +28,19 @@ export interface OutfitKit {
   readonly boots: string;
 }
 
-/** The merged meshes of an outfit: head and torso, and the feet when the outfit has any. */
+/** The merged meshes of an outfit. A part is null when the outfit has none of it. */
 export interface OutfitGeometry {
   readonly head: THREE.BufferGeometry;
   readonly torso: THREE.BufferGeometry;
+  readonly body: THREE.BufferGeometry | null;
+  readonly shirt: THREE.BufferGeometry | null;
   readonly feet: THREE.BufferGeometry | null;
+}
+
+/** The shirt's colour for a match: its own colour in free-for-all, the player colour (null) in a team mode. */
+export function shirtColorFor(kit: OutfitKit, teams: boolean): string | null {
+  if (!kit.shirt || teams) return null;
+  return kit.shirt.color;
 }
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: number, rot?: readonly [number, number, number]): KitBox =>
@@ -38,7 +55,6 @@ const RED = 0xd3202c;
 const BELLY = 0xfbeed0;
 const POT = 0xb5651d;
 /* Frog */
-const GREEN = 0x3fb34f;
 const GREEN_LIGHT = 0x9ee07a;
 const GREEN_FOOT = 0x6cc24f;
 const EYE = 0xf8fbef;
@@ -67,6 +83,9 @@ const RED_BEARD = 0xb3361f;
 const LEATHER = 0x6b4226;
 const GOLD = 0xd9a441;
 
+/** The chest in the player colour. A narrow patch of the outfit's colour sits on it, so the body colour shows on both sides. */
+const PLAYER_CHEST: readonly KitBox[] = [box(18, 9, 2.2, 0, 10.5, -10.2, 0)];
+
 /**
  * Head units follow the soldier's head: y up from the neck, the visor at z -7.4 (y 5.5 to 10.5), the helmet top at 15. Torso units
  * follow the upper body: y 0 at the hips, the chest front at z -7, the pack at z 6.5 to 13.5, the shoulder pads at x ±14.
@@ -77,20 +96,17 @@ const OUTFIT_KITS: { readonly [K in Exclude<OutfitKey, 'none'>]: OutfitKit } = {
     key: 'honey-bear',
     helmet: '#f2b41c',
     head: [
-      // Round ears on the sides of the head, with a pale inside.
-      box(8, 8, 2.4, -8.4, 14, 0, HONEY),
-      box(8, 8, 2.4, 8.4, 14, 0, HONEY),
-      box(5, 5, 0.8, -8.4, 14, -1.6, EAR_PALE),
-      box(5, 5, 0.8, 8.4, 14, -1.6, EAR_PALE),
+      // Round ears on the sides of the head, lower down, with a pale inside.
+      box(8, 8, 2.4, -8.4, 11.5, 0, HONEY),
+      box(8, 8, 2.4, 8.4, 11.5, 0, HONEY),
+      box(5, 5, 0.8, -8.4, 11.5, -1.6, EAR_PALE),
+      box(5, 5, 0.8, 8.4, 11.5, -1.6, EAR_PALE),
       // A pale muzzle that sticks out under the visor, with a dark nose on top.
       box(8, 4.4, 3.4, 0, 3.2, -8.6, HONEY_PALE),
       box(6, 3, 1.4, 0, 2.4, -10.8, HONEY_PALE),
       box(3, 2, 1.4, 0, 4.4, -11.2, NOSE),
     ],
     torso: [
-      // A red shirt over the chest plate, with a collar at the shoulders' base.
-      box(19.6, 9.4, 2.4, 0, 10.5, -10.2, RED),
-      box(17.6, 1.8, 6.4, 0, 23.5, -4.2, RED),
       // A pale round belly under the shirt.
       box(9.4, 4, 2.2, 0, 4.2, -10.5, BELLY),
       box(6.6, 2.6, 2.8, 0, 2.6, -10.6, BELLY),
@@ -100,6 +116,15 @@ const OUTFIT_KITS: { readonly [K in Exclude<OutfitKey, 'none'>]: OutfitKit } = {
       box(1.6, 2.4, 1.6, -3, 15.2, 21.2, HONEY),
       box(1.6, 2.4, 1.6, 3, 15.2, 21.2, HONEY),
     ],
+    body: [],
+    // A red shirt over the chest plate, with a collar at the shoulders' base.
+    shirt: {
+      color: '#d3202c',
+      boxes: [
+        box(19.6, 9.4, 2.4, 0, 10.5, -10.2, RED),
+        box(17.6, 1.8, 6.4, 0, 23.5, -4.2, RED),
+      ],
+    },
     feet: [box(12.8, 5.6, 15, 0, -29.6, -1.6, HONEY)],
     trim: '#6b4423',
     pants: '#f2c230',
@@ -110,20 +135,17 @@ const OUTFIT_KITS: { readonly [K in Exclude<OutfitKey, 'none'>]: OutfitKit } = {
     helmet: '#3fb34f',
     head: [
       // Two big round eyes at the sides of the top of the head, white with black pupils looking forward.
-      box(6.4, 6.4, 4.2, -5.2, 15, -3.4, EYE),
-      box(4.4, 4.4, 5.2, -5.2, 15, -3.4, EYE),
-      box(6.4, 6.4, 4.2, 5.2, 15, -3.4, EYE),
-      box(4.4, 4.4, 5.2, 5.2, 15, -3.4, EYE),
-      box(3, 3, 1, -5.2, 15.2, -6.3, PUPIL),
-      box(3, 3, 1, 5.2, 15.2, -6.3, PUPIL),
+      ...[-1, 1].flatMap((s) => [
+        box(6.4, 5, 4.4, s * 6, 15.2, -3.6, EYE),
+        box(5, 6.4, 3.6, s * 6, 15.2, -3.6, EYE),
+        box(3, 3, 1, s * 6, 15.4, -6.2, PUPIL),
+      ]),
       // A wide dark mouth line as wide as the face, under the visor.
       box(12.6, 0.9, 0.9, 0, 3.6, -7.5, MOUTH),
     ],
-    torso: [
-      // A pale round belly.
-      box(9.6, 8, 2.2, 0, 10.2, -10.2, BELLY_FROG),
-      box(7.4, 6.4, 1.6, 0, 10.2, -11.7, BELLY_FROG),
-    ],
+    torso: [box(6, 7, 1.2, 0, 10.5, -12.2, BELLY_FROG)],
+    body: PLAYER_CHEST,
+    shirt: null,
     feet: [box(13.6, 4.2, 16, 0, -30.4, -2.4, GREEN_FOOT)],
     trim: '#2e8a3f',
     pants: '#9ee07a',
@@ -133,24 +155,22 @@ const OUTFIT_KITS: { readonly [K in Exclude<OutfitKey, 'none'>]: OutfitKit } = {
     key: 'capybara',
     helmet: '#8a5a2e',
     head: [
-      // Small ears far back on the head.
-      box(3.6, 4.4, 2.6, -5.4, 17.2, 4.4, CAPY_BROWN),
-      box(3.6, 4.4, 2.6, 5.4, 17.2, 4.4, CAPY_BROWN),
-      // A long blunt snout that sticks out under the visor, with nostrils at its end.
-      box(9.6, 4.6, 5.2, 0, 2.8, -9.2, SNOUT),
-      box(7.6, 3.6, 1.6, 0, 2.4, -12.2, SNOUT),
-      box(1.4, 1, 0.6, -2, 3.4, -13.2, NOSTRIL),
-      box(1.4, 1, 0.6, 2, 3.4, -13.2, NOSTRIL),
+      // Small ears far back on the head, further apart.
+      box(2.4, 2.8, 2, -6.4, 16.4, 3.6, CAPY_BROWN),
+      box(2.4, 2.8, 2, 6.4, 16.4, 3.6, CAPY_BROWN),
+      // A long, square snout that sticks out under the visor, with nostrils at its end.
+      box(9, 4.6, 8.4, 0, 2.8, -10.4, SNOUT),
+      box(8.6, 4, 1.6, 0, 2.6, -14.8, SNOUT),
+      box(1.4, 1, 0.6, -2, 3.4, -16.1, NOSTRIL),
+      box(1.4, 1, 0.6, 2, 3.4, -16.1, NOSTRIL),
       // An orange on the head with a green leaf.
       box(5, 5, 5, 0, 17.6, -1.6, ORANGE),
       box(3, 0.5, 1.6, 1.8, 20.2, -1.8, LEAF, [0, 0, -0.5]),
       box(1.6, 0.5, 1.2, 3.4, 20.6, -1.6, LEAF_LIGHT, [0, 0, -0.8]),
     ],
-    torso: [
-      // A warm tan belly.
-      box(9, 7, 2.4, 0, 10.5, -10.4, TAN),
-      box(6.4, 5.2, 1.4, 0, 10.5, -11.8, TAN),
-    ],
+    torso: [box(6, 7, 1.2, 0, 10.5, -12.2, TAN)],
+    body: PLAYER_CHEST,
+    shirt: null,
     feet: [box(12.4, 4.4, 15.2, 0, -30.2, -1.8, CAPY_DARK)],
     trim: '#6a4324',
     pants: '#a06b3a',
@@ -164,19 +184,20 @@ const OUTFIT_KITS: { readonly [K in Exclude<OutfitKey, 'none'>]: OutfitKit } = {
       box(16.4, 4, 16.4, 0, 13.6, 0.2, YELLOW),
       box(13.4, 2.6, 13.4, 0, 16.6, 0.2, YELLOW),
       box(2.2, 3.4, 2.2, 0.6, 19.6, 0.2, YELLOW),
-      // A flat, wide orange beak under the visor.
-      box(9.8, 2.4, 5.2, 0, 3.4, -9.4, BEAK),
-      box(7, 1.4, 2.4, 0, 2.3, -12.4, BEAK),
+      // A thick, flat, wide orange beak that sticks out under the visor.
+      box(12, 3.2, 6, 0, 3.2, -9.6, BEAK),
+      box(9, 2, 2.6, 0, 1.8, -13.2, BEAK),
     ],
     torso: [
-      // A white chest with a rounded front.
-      box(9, 7, 2.4, 0, 10.4, -10.4, WHITE),
-      box(6, 6, 1.2, 0, 10.4, -11.9, WHITE),
+      // A white patch on the chest.
+      box(6, 7, 1.2, 0, 10.5, -12.2, WHITE),
       // Small wings on the sides of the pack, and a tail that points up.
       box(1.6, 9, 5, -9.6, 14, 11.6, YELLOW),
       box(1.6, 9, 5, 9.6, 14, 11.6, YELLOW),
       box(4.6, 6, 3.2, 0, 24.6, 14.8, YELLOW),
     ],
+    body: PLAYER_CHEST,
+    shirt: null,
     feet: [box(14.4, 3.6, 17.2, 0, -30.8, -3, BEAK)],
     trim: '#e0b000',
     pants: '#ffd21f',
@@ -193,13 +214,13 @@ const OUTFIT_KITS: { readonly [K in Exclude<OutfitKey, 'none'>]: OutfitKit } = {
       // A nose guard beside the visor.
       box(1.2, 6.2, 1.2, -6.9, 8.1, -7.9, IRON),
       box(1.2, 6.2, 1.2, 6.9, 8.1, -7.9, IRON),
-      // Horns that curve outwards from the sides.
-      box(2.4, 4.4, 2.4, -8.2, 14.8, 0, HORN, [0, 0, 0.5]),
-      box(2.4, 4.4, 2.4, 8.2, 14.8, 0, HORN, [0, 0, -0.5]),
-      box(2.2, 4, 2.2, -10.2, 18.2, 0, HORN, [0, 0, 0.9]),
-      box(2.2, 4, 2.2, 10.2, 18.2, 0, HORN, [0, 0, -0.9]),
-      box(1.8, 3.4, 1.8, -11.8, 21.2, 0, HORN, [0, 0, 1.3]),
-      box(1.8, 3.4, 1.8, 11.8, 21.2, 0, HORN, [0, 0, -1.3]),
+      // Thick horns that curve outwards from the sides.
+      ...[-1, 1].flatMap((s) => [
+        box(3, 4.6, 3, s * 8.4, 14.4, 0, HORN, [0, 0, -s * 0.35]),
+        box(2.8, 4, 2.8, s * 10.4, 17.8, 0, HORN, [0, 0, -s * 0.8]),
+        box(2.6, 3.4, 2.6, s * 11.8, 20.8, 0, HORN, [0, 0, -s * 1.2]),
+        box(2.2, 2.4, 2.2, s * 12.4, 23.4, 0, HORN, [0, 0, -s * 1.6]),
+      ]),
       // A long red beard in two braids over the chest, and its top under the visor.
       box(9, 5.2, 2.8, 0, 2.6, -7.8, RED_BEARD),
       box(2.2, 9, 2.2, -2.2, -3.6, -8.6, RED_BEARD),
@@ -214,6 +235,8 @@ const OUTFIT_KITS: { readonly [K in Exclude<OutfitKey, 'none'>]: OutfitKit } = {
       box(24.6, 3.2, 14.6, 0, 1.4, 0, LEATHER),
       box(3.6, 3, 1, 0, 1.4, -7.8, GOLD),
     ],
+    body: [],
+    shirt: null,
     feet: [],
     trim: '#4b3a2a',
     pants: '#4a4238',
@@ -230,14 +253,18 @@ export function outfitKitFor(id: OutfitId): OutfitKit | null {
   return OUTFIT_KITS[key];
 }
 
-/** Merged meshes built once per outfit and shared by every avatar that wears it, so an outfit costs two or three draw calls. */
+const optional = (label: string, boxes: readonly KitBox[]): THREE.BufferGeometry | null => (boxes.length > 0 ? mergeKit(label, boxes) : null);
+
+/** Merged meshes built once per outfit and shared by every avatar that wears it. */
 export function outfitGeometry(kit: OutfitKit): OutfitGeometry {
   const cached = built.get(kit.key);
   if (cached) return cached;
   const geometry: OutfitGeometry = {
     head: mergeKit(`outfit ${kit.key} head`, kit.head),
     torso: mergeKit(`outfit ${kit.key} torso`, kit.torso),
-    feet: kit.feet.length > 0 ? mergeKit(`outfit ${kit.key} feet`, kit.feet) : null,
+    body: optional(`outfit ${kit.key} body`, kit.body),
+    shirt: kit.shirt ? mergeKit(`outfit ${kit.key} shirt`, kit.shirt.boxes) : null,
+    feet: optional(`outfit ${kit.key} feet`, kit.feet),
   };
   built.set(kit.key, geometry);
   return geometry;

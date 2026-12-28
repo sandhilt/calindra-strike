@@ -8,7 +8,7 @@ import { disposeMeshes } from './dispose-meshes.ts';
 import { firingPistol, type PistolHand } from './dual-pistols.ts';
 import { buildWeapon, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
 import { festiveGeometry, festiveKitFor } from './festive-kits.ts';
-import { outfitGeometry, outfitKitFor } from './outfit-kits.ts';
+import { outfitGeometry, outfitKitFor, shirtColorFor } from './outfit-kits.ts';
 import { avatarHand } from '../shield-view.ts';
 
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -77,6 +77,8 @@ export interface AvatarLook {
   outfit?: OutfitId;
   /** The colour of the head box and the cap when an outfit is worn (the costume is the head). Absent keeps the body colour and the dark cap. */
   helmet?: string;
+  /** The colour of the outfit's shirt. Absent paints it the player colour (team modes, or no shirt). */
+  shirt?: string;
   trim: string;
   pants: string;
   boots: string;
@@ -92,11 +94,11 @@ export const FESTIVE_SOLDIER_LOOK: AvatarLook = { ...SOLDIER_LOOK, festive: true
 export const FESTIVE_COLLEAGUE_LOOK: AvatarLook = { ...COLLEAGUE_LOOK, festive: true };
 
 /** How a player looks: on a `festive` map the Christmas kit picked from the name wins over the chosen outfit. */
-export function playerLook(outfit: OutfitId, festive: boolean): AvatarLook {
+export function playerLook(outfit: OutfitId, festive: boolean, teams = false): AvatarLook {
   if (festive) return FESTIVE_SOLDIER_LOOK;
   const kit = outfitKitFor(outfit);
   if (!kit) return SOLDIER_LOOK;
-  return { ...SOLDIER_LOOK, outfit, helmet: kit.helmet, trim: kit.trim, pants: kit.pants, boots: kit.boots };
+  return { ...SOLDIER_LOOK, outfit, helmet: kit.helmet, shirt: shirtColorFor(kit, teams) ?? undefined, trim: kit.trim, pants: kit.pants, boots: kit.boots };
 }
 /** Shoulder pivot of each arm, under the shoulder pad (the pad is centred on x = ±14, the torso edge is ±12). Model units, tuning. */
 const SHOULDER_X = 13;
@@ -280,6 +282,8 @@ export class Avatar {
       const material = this.mat({ vertexColors: true, roughness: 0.85 });
       this.head.add(outfitMesh(geometry.head, material));
       this.upper.add(outfitMesh(geometry.torso, material));
+      if (geometry.body) this.upper.add(outfitMesh(geometry.body, body));
+      if (geometry.shirt) this.upper.add(outfitMesh(geometry.shirt, this.mat({ color: look.shirt ?? color, roughness: 0.85 })));
       if (geometry.feet) for (const leg of [this.legL, this.legR]) leg.add(outfitMesh(geometry.feet, material));
     }
 

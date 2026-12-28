@@ -77,6 +77,8 @@ export interface QualityProfile {
   toyTrainMotion: boolean;
   /** Flickering kitchen flames. On for high and low; off for performance, where they are not built. */
   kitchenFire: boolean;
+  /** A fryer's basket dips into the oil and comes back up, with bubbles and light steam. High only: the other tiers keep the static vat. */
+  fryerMotion: boolean;
   /** Store staff working (arms stirring, scanning, handing over). On for high and low; performance holds them at rest with no per-frame work. */
   staffMotion: boolean;
   /** Falling snow where the map theme enables it. On for high and low; off for performance, where it is never built. */
@@ -121,6 +123,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     ventSmoke: true,
     toyTrainMotion: true,
     kitchenFire: true,
+    fryerMotion: true,
     staffMotion: true,
     fallingSnow: true,
     skyClouds: true,
@@ -148,6 +151,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     ventSmoke: true,
     toyTrainMotion: false,
     kitchenFire: true,
+    fryerMotion: false,
     staffMotion: true,
     fallingSnow: true,
     skyClouds: true,
@@ -175,6 +179,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     ventSmoke: false,
     toyTrainMotion: false,
     kitchenFire: false,
+    fryerMotion: false,
     staffMotion: false,
     fallingSnow: false,
     skyClouds: false,

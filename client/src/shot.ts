@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getMap } from '@calindra-strike/shared';
-import { QUALITY } from './game/render/quality.ts';
+import { QUALITY, parseQuality } from './game/render/quality.ts';
 import { buildWorld } from './game/render/world.ts';
 import { WORLD_FAR_UNITS, WORLD_NEAR_UNITS } from './game/render/world-camera.ts';
 import { DAY_EXPOSURE, buildLooks } from './game/render/day-look.ts';
@@ -19,7 +19,7 @@ renderer.toneMappingExposure = DAY_EXPOSURE;
 document.body.append(renderer.domElement);
 
 const scene = new THREE.Scene();
-const world = buildWorld(map, scene, QUALITY.low);
+const world = buildWorld(map, scene, QUALITY[parseQuality(q.get('quality') ?? 'low')]);
 const looks = buildLooks(map.theme);
 world.applyLook(looks.day);
 renderer.toneMappingExposure = looks.day.exposure;

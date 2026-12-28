@@ -184,7 +184,7 @@ import { isLavaKill } from './lava-kill.ts';
 import { LEAN_ROLL_RAD, SPRINT_FOV_KICK_DEG, movementEye, stepBlend } from './render/movement-pose.ts';
 import { easeFov } from './render/zoom.ts';
 import { RAINBOW_PAINT } from './render/spray-look.ts';
-import { ADS_BLEND_SECONDS, type AimState, aimFovFor, aimSensitivityScale, crosshairFor, csToVertical, gunHidden, scopeOverlay, type ScopeOverlay } from './render/ads-view.ts';
+import { ADS_BLEND_SECONDS, type AimState, aimFovFor, aimSensitivityScale, crosshairFor, csToVertical, gunHidden, scopeOverlay, type ScopeOverlay, watchedFov } from './render/ads-view.ts';
 import { saveScreenshot } from '../screenshot.ts';
 import { unloadGuard } from './unload-guard.ts';
 import { type WorldView, applyShadowQuality, buildWorld, followShadow } from './render/world.ts';
@@ -2763,7 +2763,12 @@ export class ClientGame {
     else if (aimFov > 0) vfov = csToVertical(aimFov);
     if (this.alive && s.dropping) vfov = baseV + 8;
     if (!zoomed && aimFov === 0 && this.alive && s.sprinting) vfov += SPRINT_FOV_KICK_DEG;
-    if (this.watching()) vfov = baseV + (this.updateSpectatorCamera(dt) ? SPRINT_FOV_KICK_DEG : 0);
+    if (this.watching()) {
+      const sprinting = this.updateSpectatorCamera(dt);
+      const watched = this.cameraMode === 'first' ? this.followedSample() : null;
+      const watchedBase = watched ? csToVertical(watchedFov(weaponDef(watched.w as WeaponId), (watched.flags & RF_ZOOM) !== 0, this.settings.fov)) : baseV;
+      vfov = watchedBase + (sprinting ? SPRINT_FOV_KICK_DEG : 0);
+    }
     if (this.camera.fov !== vfov) {
       this.camera.fov = easeFov(this.camera.fov, vfov, dt);
       this.camera.updateProjectionMatrix();
@@ -3001,10 +3006,13 @@ export class ClientGame {
       if (this.deadWatchingRound()) hud.setRespawn('', null);
       // other players' crosshair settings are not on the wire, so the viewer's own style is drawn
       const target = this.followedSample();
-      const open = this.cameraMode === 'first' && !!target && crosshairFor(weaponDef(target.w as WeaponId), { zoom: target.flags & RF_ZOOM ? 1 : 0, aiming: (target.flags & RF_AIM) !== 0, blend: this.aimT }, (target.flags & RF_DROP) !== 0, target.w === WEAPON.SNIPER).visible;
+      const watched = this.cameraMode === 'first' && target
+        ? { def: weaponDef(target.w as WeaponId), aim: { zoom: target.flags & RF_ZOOM ? 1 : 0, aiming: (target.flags & RF_AIM) !== 0, blend: this.aimT }, dropping: (target.flags & RF_DROP) !== 0 }
+        : null;
+      const open = !!watched && crosshairFor(watched.def, watched.aim, watched.dropping, watched.def.id === WEAPON.SNIPER).visible;
       hud.setCrosshair(this.settings.crosshairGap, this.settings.crosshairSize, this.settings.crosshairColor, open);
       hud.setDrop(null);
-      hud.setScope('none');
+      hud.setScope(watched ? scopeOverlay(watched.def, watched.aim) : 'none');
       hud.setProtect(false);
       this.sfx.setWind(0);
       hud.setMarkers(this.markers());

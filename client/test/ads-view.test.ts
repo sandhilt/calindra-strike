@@ -12,6 +12,7 @@ import {
   crosshairFor,
   gunHidden,
   scopeOverlay,
+  watchedFov,
 } from '../src/game/render/ads-view.ts';
 import { smoothBlend, stepBlend } from '../src/game/render/movement-pose.ts';
 import { placementFor } from '../src/game/render/weapon-placement.ts';
@@ -109,6 +110,14 @@ test('the weapon viewer previews the pose only for weapons that aim', () => {
   assert.deepEqual(previewAim(weaponDef(WEAPON.PISTOL), true, 1), { aiming: true, overlay: 'none' });
   assert.deepEqual(previewAim(weaponDef(WEAPON.SNIPER), true, 1), { aiming: false, overlay: 'none' });
   assert.deepEqual(previewAim(weaponDef(WEAPON.RIFLE), false, 1), { aiming: false, overlay: 'none' });
+});
+
+test('a spectator looks through the scope of the player they follow, at its own field of view', () => {
+  const sniper = weaponDef(WEAPON.SNIPER);
+  assert.equal(watchedFov(sniper, true, 90), sniper.zoomFov[0]);
+  assert.equal(scopeOverlay(sniper, { zoom: 1, aiming: false, blend: 0 }), 'awp');
+  assert.equal(watchedFov(sniper, false, 90), 90, 'the scope is down');
+  assert.equal(watchedFov(weaponDef(WEAPON.RIFLE), true, 90), 90, 'a gun without a scope keeps the view');
 });
 
 test('a spectator sees the gun hidden only behind an AWP scope', () => {

@@ -63,4 +63,16 @@ describe('player outfits in the roster', () => {
     game.leave(ana.id);
     assert.equal(join('Gabi', undefined, token).outfit, NO_OUTFIT);
   });
+
+  it('keeps the outfit in the podium rows, so a winner who left still shows it', () => {
+    const { game, join, inbox } = setup();
+    const ana = join('Ana', 2);
+    join('Bia');
+    (game as any).phaseEnds = game.now();
+    game.update(); // -> podium
+    assert.equal(game.phase, 'podium');
+    const match = inbox.get(ana.id)!.filter((m) => m.t === 'match').pop();
+    if (match?.t !== 'match') throw new Error('no podium match message');
+    assert.partialDeepStrictEqual(match.match.results?.find((r) => r.id === ana.id), { id: ana.id, outfit: 2 });
+  });
 });

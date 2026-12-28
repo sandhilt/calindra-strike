@@ -1621,6 +1621,7 @@ export class Game {
         id: p.id,
         name: p.name,
         color: p.color,
+        outfit: p.outfit,
         kills: p.kills,
         points: hasPlayerPoints(this.mode) ? p.points : undefined,
         deaths: p.deaths,

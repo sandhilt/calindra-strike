@@ -186,6 +186,8 @@ export interface ResultRow {
   best: number; // best streak
   team: number; // -1 in free-for-all
   bot: number; // 1 for server bots
+  /** What the player wore, so a podium still shows it after the player left. Absent on older servers: NO_OUTFIT. */
+  outfit?: OutfitId;
 }
 
 export interface MatchInfo {

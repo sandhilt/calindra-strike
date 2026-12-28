@@ -81,6 +81,10 @@ test('the topic column lights exactly one topic in every narrated scene of novid
   assert.ok(konami)
   assert.equal(topicsAt(konami.start + 6), '')
   assert.equal(topicsAt(blocks[4].start, 'roll'), '')
+  const shops = blocks.find(b => b.id === 'lojas')
+  assert.ok(shops)
+  assert.notEqual(topicsAt(shops.end - 16), '')
+  assert.equal(topicsAt(shops.end - 10), '', 'the shop signs stay in view')
 })
 
 test('every change of subject gets a banner or a breath, and finished chapters fold', () => {

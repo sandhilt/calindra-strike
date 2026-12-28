@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `582b0ad`
+- Covered through: `4931221`
 
 ## Log
 
@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- `PROTOCOL_VERSION` is 59: the mall kiosk walls changed size, and the client collides with them from its own copy of the map (`docs/protocol.md`).
+- The studio's **marcar faces que piscam** row marks every pair of faces that share a plane in the scene and says how many it found (`client/src/debug/flicker-marker.ts`). The check used to skip five of the six sides of a box with one material.
 - The release video module follows the v8 cut (`tools/video/episodes/novidades-upstream/`, staged scenes in `tools/video/game/stage.ts`, `--before` for the older game, layer fades and opening themes), and the engine closes its browser after a failure or an interruption as well.
 - Props stop flickering at the figures and cab baubles: a mannequin's or staff member's waist and feet, Santa's boots and the festive lift's green baubles and gift ribbon stand 0.1 units inside the parts they met, so their faces no longer share a plane (`addMannequinBody` in `client/src/game/render/prop-models.ts`, `santa.ts`, `addCabDecor` in `christmas.ts`). The undersides that still touch face down and no player sees them; `coplanarFaces` takes an `unseen` filter for them (`client/test/prop-coplanar.test.ts`).
 
@@ -18,7 +20,7 @@ Changes made after the baseline, newest day first.
 
 - The chocolate shop Cacau Chou is now called Espetáculo do Cacau, on its sign, promo screens, landmarks and lunch board. The internal id `cacau-chou` stays.
 - Flicker on the mall: the Mirante and food court glass rails and the glass lift shaft draw their pane inset 0.05 units inside the solid (`MapBuilder.glassWall` in `shared/src/maps/builder.ts`), so no pane shares the slab, roof or column face it met. Collision and bullets stay as they were. The lime strip at the lift stops short of the posts, and the charcoal band over the shaft starts above the roof (`shared/src/maps/shopping.ts`, `shopping-top.ts`).
-- The small atrium kiosks are built so that no two walls share a corner (`shared/src/maps/shopping-cover.ts`); the solid volume is the same as before.
+- The small atrium kiosks are built so that no two walls share a corner (`shared/src/maps/shopping-cover.ts`); the walls are 136 units tall instead of 140 and the cross walls 8 units narrower.
 - The security camera plate stands 0.3 units off its wall instead of lying flush, and the pan head sits 0.1 higher, clear of the visor underside (`client/src/game/render/security-cameras.ts`).
 - Flush weapon parts are inset so they stop fighting: the Mjölnir stock, the Corvos frame, the Faísca slide stripe and frame, the Skadi stock and magazine strip, the Valquíria magazine strip, the Fenrir handguard and the Svalinn rims (`weapon-render-spec.ts`, `weapons3d.ts`). The Heimdall, the Hel and Vidar trims and the Draupnir chamber rims are still flagged, see `docs/weapons.md`.
 - Wall vent fans: the rotor sits between the grille bars and the back plate, the housing is deeper and the bars stand out from it. The blades and their spin are unchanged (`client/src/game/render/fan-layout.ts`).

@@ -78,10 +78,12 @@ export const TOPICS=[['Shopping Valhalla',[['shop','O mapa'],['lojas','As lojas'
 ['8 modos',[['close0','Mata-mata em equipe'],['close0','Todos contra todos'],['close0','Eu Entrego'],['close0','Hora de almoçar'],['close0','Debug defusion'],['close0','Carrapeta Dourada'],['close0','Último homem'],['close0','Gincana da Calindra']]]];
 let BL=[];const HIDE=new Set(['inv','bf','roll','none','vs','swap','pick','path','rule','draw','batata','end']);
 
+// The last 15.5 s of the shop tour are split screens whose signs reach both top corners, so the card and the list step aside.
+const signsInView=t=>{const b=BL.find(b=>b.id==='lojas');return !!b&&t>=b.end-15.5&&t<b.end-.05;};
 // a finished chapter folds into one green pill, and the last one closes in front of the viewer
 export const topicsAt=(t,card)=>{const i=BL.findIndex(b=>t>=b.start&&t<b.end),b=BL[i],id=b?.id.startsWith('b_')?BL[i+1]?.id:b?.id;
  const g=id==='close'?TOPICS.at(-1):TOPICS.find(g=>g[1].some(x=>x[0].split(',').includes(id)));
- if(!g||HIDE.has(card)||id==='konami'&&t-b.start>=5.2)return '';
+ if(!g||signsInView(t)||HIDE.has(card)||id==='konami'&&t-b.start>=5.2)return '';
  const G=TOPICS.indexOf(g),from=x=>{const j=BL.findIndex(b=>x[1].some(y=>y[0].split(',').includes(b.id)));return j<0?0:BL[j-1]?.id.startsWith('b_')?BL[j-1].start:BL[j].start;},t0=id==='close'?BL.find(b=>b.id==='b_close').start:from(g),u=out((t-t0)/.7),cur=g[1].findIndex(x=>x[0].split(',').includes(id));
  const pill=x=>'<i>✓ '+x[0]+'</i>',row=([k,n],i)=>'<div class="'+(id==='close'||i===cur?'new':i<cur?'old':'')+'">'+(id!=='close'&&i<cur?'✓ ':'')+n+'</div>';
  const prev=G>0?TOPICS[G-1]:null;
@@ -98,7 +100,7 @@ export function agenda(blocks,music,lines) {
     // in DOM order: a full screen card covers the chapter card, and the topic column and banner stay on top
     const banner=bannerAt(t)
     const i=SC.findIndex(s=>t>=s[0]&&t<s[1]),s=SC[i]
-    if(s && !banner && c?.[2]!=='swap' && !(s[3] === 'Código Konami' && t >= s[0] + 3.2 || s[3] === 'Só assistir' && t >= s[0] + 4)) {
+    if(s && !banner && !signsInView(t) && c?.[2]!=='swap' && !(s[3] === 'Código Konami' && t >= s[0] + 3.2 || s[3] === 'Só assistir' && t >= s[0] + 4)) {
       const a=out((t-s[0])/.45)*(1-out((t-s[1]+.25)/.25)),prev=SC[i-1]
       const when=(prev&&prev[2]!==s[2]?'<s>'+prev[2]+' '+prev[3]+'</s>':'')+s[2]
       html+='<div id="card" class="abs" style="opacity:'+a+';transform:translateX('+(a-1)*60+'px)"><div class="bar"></div><div class="in"><div class="when">'+when+'</div><div class="t">'+s[3]+'</div><div class="s">'+s[4]+'</div></div></div>'

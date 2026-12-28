@@ -150,6 +150,29 @@ const BRIGHT = [1, 0.78, 0.3] as const;
 const EMBER = hexRgb(EMBER_COLOUR);
 const ASH = hexRgb(ASH_COLOUR);
 const LAVA_COLOURS = LAVA_BLOCK_COLOURS.map(hexRgb);
+/** A ring adds its light, so a white one fades through grey on the dark crust: it is molten orange and fades to a dull red. */
+const RING_COLOUR = [1, 0.14, 0.01] as const;
+/** How wide the ring of a burst grows, in bubble radii: a wider one leaves the pool and hangs in the air. */
+const BURST_RING_REACH = 1.8;
+/** How far a bubble goes from orange to the bright yellow: all the way reads as a flat yellow ball (tuning value). */
+const BUBBLE_WARM_MAX = 0.35;
+/** The share of light the bubble's cooling skin keeps on its top, and of its patches (tuning values). */
+const BUBBLE_SKIN = { top: 0.3, patches: 0.45, green: 0.42, blue: 0.1 } as const;
+
+/** A half sphere whose skin is glowing at the foot, where the hot lava is, and darkens in patches toward the top. */
+function bubbleGeometry(): THREE.BufferGeometry {
+  const hemi = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  const at = hemi.getAttribute('position');
+  const shade = new Float32Array(at.count * 3);
+  for (let i = 0; i < at.count; i++) {
+    const patch = 0.5 + 0.5 * Math.sin(at.getX(i) * 7 + at.getY(i) * 5) * Math.cos(at.getZ(i) * 6 - at.getY(i) * 4);
+    const light = (1 - (1 - BUBBLE_SKIN.top) * at.getY(i) ** 1.5) * (1 - BUBBLE_SKIN.patches * patch);
+    // The cooler the skin, the redder: green and blue fall faster than red.
+    shade.set([light, light ** 1.7 * BUBBLE_SKIN.green, light ** 2.4 * BUBBLE_SKIN.blue], i * 3);
+  }
+  hemi.setAttribute('color', new THREE.BufferAttribute(shade, 3));
+  return hemi;
+}
 
 function hexRgb(hex: string): [number, number, number] {
   const n = parseInt(hex.slice(1), 16);
@@ -251,13 +274,13 @@ export class VolcanoLife {
     this.sprays = new Store(scaled(360));
 
     const box = this.track(new THREE.BoxGeometry(1, 1, 1));
-    const hemi = this.track(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2));
+    const hemi = this.track(bubbleGeometry());
     const ring = this.track(new THREE.RingGeometry(0.8, 1, 24));
     ring.rotateX(-Math.PI / 2);
 
     const blockMat = this.material(new THREE.MeshBasicMaterial({ toneMapped: false }));
     this.blockMesh = this.instanced(box, blockMat, this.blocks.cap + this.drops.cap + this.sprays.cap);
-    const domeMat = this.material(new THREE.MeshBasicMaterial({ toneMapped: false }));
+    const domeMat = this.material(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
     this.domeMesh = this.instanced(hemi, domeMat, this.domes.cap);
     const ringMat = this.material(new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     this.ringMesh = this.instanced(ring, ringMat, this.rings.cap);
@@ -460,7 +483,7 @@ export class VolcanoLife {
     const d = this.blocks.data;
     const size = d[o + S0];
     if (size < 5) return;
-    this.rings.add(d[o + X], d[o + Y] + 0.5, d[o + Z], 0, 0, 0, SPLASH_LIFE_S, SPLASH_UNITS[0], SPLASH_UNITS[1], 0, 0, BRIGHT);
+    this.rings.add(d[o + X], d[o + Y] + 0.5, d[o + Z], 0, 0, 0, SPLASH_LIFE_S, SPLASH_UNITS[0], SPLASH_UNITS[1], 0, 0, RING_COLOUR);
   }
 
   private onDomeEnd(i: number): void {
@@ -468,7 +491,7 @@ export class VolcanoLife {
     const d = this.domes.data;
     const radius = d[o + S0];
     const x = d[o + X], y = d[o + Y], z = d[o + Z];
-    this.rings.add(x, y + 0.5, z, 0, 0, 0, BURST_LIFE_S, radius * 1.2, radius * 3.2, 0, 0, BRIGHT);
+    this.rings.add(x, y + 0.5, z, 0, 0, 0, BURST_LIFE_S, radius * 1.1, radius * BURST_RING_REACH, 0, 0, RING_COLOUR);
     const drops = 5;
     for (let k = 0; k < drops; k++) {
       const angle = (k / drops) * Math.PI * 2 + Math.random();
@@ -552,9 +575,9 @@ export class VolcanoLife {
     this.scale.set(radius, radius * bubbleStretchShare(life), radius);
     this.matrix.compose(this.position, this.quaternion, this.scale);
     this.domeMesh.setMatrixAt(i, this.matrix);
-    // Orange turning to bright yellow as it swells, past 1 so it glows.
+    // Orange turning to a hotter orange as it swells, past 1 so it glows. The skin's own shades are in `bubbleGeometry`.
     const glow = bubbleGlow(life);
-    const warm = clampUnit01(life);
+    const warm = clampUnit01(life) * BUBBLE_WARM_MAX;
     this.colour.setRGB(
       lerp(d[o + R], BRIGHT[0], warm) * glow,
       lerp(d[o + G], BRIGHT[1], warm) * glow,

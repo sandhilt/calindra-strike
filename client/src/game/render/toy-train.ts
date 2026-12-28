@@ -8,10 +8,21 @@ export type ToyTrain = Extract<MapProp, { kind: 'toyTrain' }>;
 export interface TrainPose { x: number; y: number; z: number; yaw: number }
 
 export const TRAIN_SPEED_UNITS_PER_SECOND = 30;
-const CORNER_RADIUS_UNITS = 6;
+/** Wide enough for the inner rail to bend too, and to leave the straight that runs through the tunnel. */
+const CORNER_RADIUS_UNITS = 14;
 export const TRAIN_ENGINE_OFFSET_UNITS = 19;
 const CAR_OFFSETS_UNITS = [TRAIN_ENGINE_OFFSET_UNITS, -3, -23];
 const RAIL_HEIGHT_ABOVE_TABLE_UNITS = 4.1;
+/** Cross-section of the track, across the centreline (outwards positive) and up from the train's base (units). */
+const TRACK_BANDS = [
+  { from: -5.5, to: 5.5, bottom: 2, top: 3, color: 0x4a3a2c },
+  { from: -4.5, to: -3.5, bottom: 3, top: 4, color: 0xb9c0c7 },
+  { from: 3.5, to: 4.5, bottom: 3, top: 4, color: 0xb9c0c7 },
+] as const;
+const TRACK_CORNER_SEGMENTS = 8;
+/** Wooden sleepers about this far apart, lying in the bed and under the rails (units). */
+const SLEEPER_PITCH_UNITS = 5.5;
+const SLEEPER = { along: 2, across: 10, height: 0.4, color: 0x9a6b43 } as const;
 const SMOKESTACK_X_UNITS = 6;
 const SMOKESTACK_TOP_UNITS = 15;
 /** A puff leaves the stack about every 2.5 s (1.5 to 3.5 s apart), lives 2.2 s and rises 12 units; the pool holds the ones in flight. */
@@ -66,6 +77,61 @@ export function trainPose(out: TrainPose, train: ToyTrain, serverMs: number, off
   out.yaw = train.yaw + yaw + (sign < 0 ? Math.PI : 0);
 }
 
+/** The closed centreline the train drives, sampled at the ends of the straights and along the corners. */
+export function trackLoop(train: ToyTrain): TrainPose[] {
+  const r = CORNER_RADIUS_UNITS;
+  const arc = Math.PI * r / 2;
+  const points: TrainPose[] = [];
+  // Distance 0 of the loop is the start of the near straight, half a straight before the resting point of `trainPose`.
+  let start = -(train.halfX - r);
+  for (const straight of [train.halfX - r, train.halfZ - r, train.halfX - r, train.halfZ - r]) {
+    start += 2 * straight;
+    for (let i = 0; i <= TRACK_CORNER_SEGMENTS; i++) {
+      const pose: TrainPose = { x: 0, y: 0, z: 0, yaw: 0 };
+      trainPose(pose, train, 0, start + arc * i / TRACK_CORNER_SEGMENTS);
+      points.push(pose);
+    }
+    start += arc;
+  }
+  return points;
+}
+
+/** One band of the track swept round the whole loop: its top and both sides, with no ends to leave open. */
+function bandGeometry(loop: readonly TrainPose[], baseY: number, band: (typeof TRACK_BANDS)[number]): THREE.BufferGeometry {
+  const corners = loop.map((p) => {
+    const point = (across: number, up: number) => [p.x + across * Math.sin(p.yaw), baseY + up, p.z + across * Math.cos(p.yaw)] as const;
+    return {
+      innerTop: point(band.from, band.top), outerTop: point(band.to, band.top),
+      innerBottom: point(band.from, band.bottom), outerBottom: point(band.to, band.bottom),
+    };
+  });
+  const positions: number[] = [];
+  const quad = (a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[]) => positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+  corners.forEach((here, i) => {
+    const next = corners[(i + 1) % corners.length];
+    quad(here.outerTop, next.outerTop, next.innerTop, here.innerTop);
+    quad(here.outerBottom, next.outerBottom, next.outerTop, here.outerTop);
+    quad(next.innerBottom, here.innerBottom, here.innerTop, next.innerTop);
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function addTrack(parts: Parts, train: ToyTrain): void {
+  const loop = trackLoop(train);
+  for (const band of TRACK_BANDS) parts.add(bandGeometry(loop, train.y, band), band.color, { x: 0, y: 0, z: 0 });
+  const length = trainLoopUnits(train);
+  const count = Math.round(length / SLEEPER_PITCH_UNITS);
+  const pose: TrainPose = { x: 0, y: 0, z: 0, yaw: 0 };
+  for (let i = 0; i < count; i++) {
+    trainPose(pose, train, 0, length * i / count);
+    parts.at(pose.x, train.y + TRACK_BANDS[0].top, pose.z, pose.yaw);
+    parts.box(SLEEPER.along, SLEEPER.height, SLEEPER.across, SLEEPER.color, { x: 0, y: SLEEPER.height / 2, z: 0 });
+  }
+}
+
 function lastEventMs(nowMs: number, periodMs: number, jitterMs: number, salt: number): number {
   const slot = Math.floor(nowMs / periodMs);
   const at = slot * periodMs + cycleRoll(slot + salt) * jitterMs;
@@ -118,8 +184,10 @@ export function buildToyTrains(
     return { train, offset, mesh: i === 0 ? engines : cars, instance: i === 0 ? n : n * 2 + i - 1 };
   }));
   const rest = new THREE.Mesh(parts.merge() ?? undefined, material);
+  for (const train of trains) addTrack(parts.at(0, 0, 0), train);
+  const track = new THREE.Mesh(parts.merge() ?? undefined, material);
   const matrix = new THREE.Matrix4();
-  object.add(rest, moving);
+  object.add(rest, moving, track);
 
   let puffs: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>[] = [];
   const setQuality = (next: QualityProfile) => {

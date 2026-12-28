@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { MapBuilder } from '../src/maps/builder.ts';
 import { lavaDrains, type LavaDrain } from '../src/maps/lava-drains.ts';
 import { buildForja } from '../src/maps/forja.ts';
+import { allBombSites } from '../src/defuse.ts';
 import { buildForjaVulcao } from '../src/maps/forja-vulcao.ts';
 import type { Box, MapDef } from '../src/maps/types.ts';
 
@@ -46,7 +47,7 @@ describe('lava grates (look only)', () => {
     for (const d of drains) {
       const [x1, x2, z1, z2] = rect(d);
       const near = (x: number, z: number, r: number) => x > x1 - r && x < x2 + r && z > z1 - r && z < z2 + r;
-      for (const site of variant.defuseSites) assert.equal(near(site.x, site.z, site.radius), false, `grate near site ${site.label}`);
+      for (const site of allBombSites(variant, [{ x: 0, y: 0, z: -1400 }, { x: 0, y: 0, z: 1400 }])) assert.equal(near(site.x, site.z, site.radius), false, `grate near site ${site.label}`);
       for (const base of variant.flagBases) assert.equal(near(base.x, base.z, 48), false, 'grate near a flag base');
       for (const spot of variant.deliveries) assert.equal(near(spot.x, spot.z, 48), false, `grate near ${spot.name}`);
     }

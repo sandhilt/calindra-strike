@@ -37,6 +37,8 @@ export interface MagazineMechanism {
   readonly moves?: MovesTrack;
   /** Share of the out phase by which the empty magazine has left the view. */
   clearAt: number;
+  /** Share of the out phase between `clearAt` and the spare showing; 0 where both are one object in the hand (the Odin's pair). */
+  spareDelay?: number;
   /** How far below the well the spare waits before the push, 0 seated to 1 a full magazine fall. */
   approach: number;
   /** The magazine is rocked nose first into the well by this much (radians): an AK rocks hard, a straight well not at all. */
@@ -188,9 +190,9 @@ export const RELOAD_STYLES = {
     seat: [0, 0.2], seatTaps: 1, dip: 0.2, settle: [0.55, 1],
     action: { pull: 0.75, lift: false, hand: 'support', work: [0.1, 0.44, 0.46, 0.6] },
   }),
-  /** Odin SG: the magazines are clipped side by side, so the fresh one swings in from beside the well and locks with two taps. */
+  /** Odin SG: the clamped pair is pulled out, flipped over in the hand and the full side goes in, locked with two taps. */
   rifleClippedMags: exchange({ moves: RIFLE_MOVES.rifleClippedMags,
-    release: 'drops', clearAt: 0.6, approach: 0.42, rockRad: 0.4, spareFrom: [7, 0],
+    release: 'stripped', clearAt: 0.88, spareDelay: 0, approach: 0.42, rockRad: 0.3, spareFrom: [0, 0],
     seat: [-0.02, 0.1], seatTaps: 2, dip: 0, settle: [0.48, 0.95],
     action: { pull: 0.6, lift: true, hand: 'support', work: [0.08, 0.32, 0.34, 0.44] },
   }),

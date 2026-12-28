@@ -8,7 +8,7 @@ import { ADS_BLEND_SECONDS, aimOffset, bobKeep } from './ads-view.ts';
 import { DrumView, type DrumRounds } from './drum-view.ts';
 import { RESTING_RELOAD_POSE, type ReloadPose, boltCyclePose, reloadPose, shellPickupOf } from './reload-anim.ts';
 import { MAG_FALL_UNITS, poseMagazines, supportHandAt } from './reload-hands.ts';
-import { buildSingleWeapon, buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, showAmmoPips, type WeaponModel, type WeaponPart, type WeaponSkin } from './weapons3d.ts';
+import { buildSingleWeapon, buildWeapon, poseFeed, PAIR_ROUNDS, SHARED_WEAPON_RESOURCES, showAmmoPips, type WeaponModel, type WeaponPart, type WeaponSkin } from './weapons3d.ts';
 import { firingPistol, pairCursor, type PistolHand } from './dual-pistols.ts';
 import { disposeMeshes } from './dispose-meshes.ts';
 import { QUALITY, type Quality } from './quality.ts';
@@ -46,6 +46,13 @@ function magazineAnimation(part: WeaponPart) {
   if (!magazine) return null;
   const spare = magazine.clone();
   spare.visible = false;
+  // A clamped pair comes back flipped: the rounds move from the hanging magazine to the one going into the well.
+  const restRounds = spare.getObjectByName(PAIR_ROUNDS.rest);
+  const flippedRounds = spare.getObjectByName(PAIR_ROUNDS.flipped);
+  if (restRounds && flippedRounds) {
+    restRounds.visible = false;
+    flippedRounds.visible = true;
+  }
   part.group.add(spare);
   return { magazine, spare, rest: magazine.position.clone(), pitch: magazine.rotation.x, down: part.rig.magDown };
 }

@@ -160,7 +160,7 @@ function magazinePose({ phase, t }: ReloadCursor, m: MagazineMechanism): ReloadP
     case 'out': {
       // `drops`: the hand comes up with the fresh magazine while the empty is still falling. `stripped`: the same hand pulls
       // the empty out, lets it go and comes back with the fresh one. Either way it is on the magazine the player can see.
-      const spareAt = drops ? Math.max(0.02, clearAt - SPARE_LEAD) : clearAt + SPARE_APPEARS_DELAY;
+      const spareAt = drops ? Math.max(0.02, clearAt - SPARE_LEAD) : clearAt + (m.spareDelay ?? SPARE_APPEARS_DELAY);
       pose.tilt = ramp(t, 0, released);
       pose.magGone = t >= clearAt;
       pose.spareVisible = t >= spareAt;

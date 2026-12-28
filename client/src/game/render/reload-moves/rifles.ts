@@ -6,8 +6,8 @@ import type { GunMove, MoveKey, MovesTrack, PartMove } from '../reload-track.ts'
  *
  * Each track says what makes its gun's reload its own: the Forja rolls left and punches its side handle, the Berserker knocks the
  * empty out forward and racks from under the gun, the Heimdall throws the magazine with a wrist jerk and slaps the bolt catch,
- * the Tyr sets the barrel on the shoulder and racks from above, the Freyr lies on its side and has its top handle pulled, the Vidar points up and
- * has the magazine slapped in from behind, the Odin flips a taped pair of magazines.
+ * the Tyr sets the barrel on the shoulder and racks from above, the Freyr lies on its side and has its top handle pulled, the Vidar
+ * points up and has the magazine slapped in from behind, the Odin flips a clamped pair of magazines.
  */
 
 const key = (k: MoveKey): MoveKey => k;
@@ -116,13 +116,26 @@ const vidar: MovesTrack = {
   ],
 };
 
-/** Odin SG: two magazines taped together, the pair is pulled out and flipped over, the fresh one goes back in. */
+/** Odin SG: the clamped pair is pulled out, turned half a circle in the hand so the full one is up, and pushed back in. The fresh
+ * pair is the same object to the eye, so it takes over exactly where the turned one stands. */
+const ODIN_PRESENTED: GunMove = { roll: -0.5, yaw: 0.45, pitch: 0.3, side: 7, up: 8, toward: -10 };
+const HALF_TURN = Math.PI;
+/** Where the turned pair waits under the well. */
+const FLIPPED: PartMove = { x: 3, y: 8, z: 3, rz: HALF_TURN };
 const odin: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.36, old: { y: 0, z: 0, rx: 0 } }),
-    key({ phase: 'out', at: 0.45, old: { y: -1.5 } }),
-    key({ phase: 'out', at: 0.45, old: { y: -3, z: -2, rx: 1.6 } }),
-    key({ phase: 'out', at: 0.6, old: { y: -4, z: -2, rx: 3.14 } }),
+    key({ phase: 'out', at: 0.3, gun: ODIN_PRESENTED }),
+    key({ phase: 'out', at: 0.42, old: { x: 0, y: 0, z: 0, rz: 0 } }),
+    key({ phase: 'out', at: 0.55, old: { x: 3, y: -0.5, z: 3, rz: 0 } }),
+    key({ phase: 'out', at: 0.66, old: { y: 3, rz: 0.7 } }),
+    key({ phase: 'out', at: 0.76, old: { y: 6, rz: 2.2 } }),
+    key({ phase: 'out', at: 0.86, old: FLIPPED }),
+    key({ phase: 'out', at: 0.88, old: FLIPPED, spare: { x: 3, y: 8, z: 3 } }),
+    key({ phase: 'out', at: 1, old: FLIPPED, spare: { x: 3, y: 1, z: 3 } }),
+    key({ phase: 'in', at: 0.35, spare: { x: 1.5, y: 0, z: 1 } }),
+    key({ phase: 'in', at: 0.75, gun: ODIN_PRESENTED, spare: SEATED }),
+    key({ phase: 'bolt', at: 0.2, gun: ODIN_PRESENTED }),
+    key({ phase: 'bolt', at: 0.8, gun: LEVEL }),
   ],
 };
 

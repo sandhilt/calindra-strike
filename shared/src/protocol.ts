@@ -2,6 +2,7 @@ import type { EliminationSnapshot } from './elimination.ts';
 import type { CarrapetaEvent, CarrapetaPosition, FrenzyEvent } from './carrapeta.ts';
 import type { ExpressEvent, FlagEvent } from './ctf.ts';
 import type { BombEvent } from './defuse.ts';
+import type { EruptionEvent } from './eruption.ts';
 import type { LunchEvent } from './lunch.ts';
 import { isBuyableWeapon, isBuyItem, type BuyItem, type BuyRefusal } from './economy.ts';
 import { BTN_MASK, CHAT_MAX_LEN, CMDS_PER_PACKET_MAX, NAME_MAX_LEN, PLAYER_COLORS, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS } from './constants.ts';
@@ -229,6 +230,7 @@ export type GameEvent =
   | FlagEvent
   | { k: 'delivery'; index: number }
   | ExpressEvent
+  | EruptionEvent
   | BombEvent
   | LunchEvent
   | CarrapetaEvent
@@ -291,7 +293,7 @@ export type ServerMsg =
   // su: one entry per supply stand of the map, 0 while it is full or the server ms when it fills again.
   // lb: the loot bags on the floor (LMS and Gincana, [] otherwise), one lootRow per bag: [id, x, y, z, w]; decode with lootFromRow. Additive: older clients ignore it.
   // ex is the Entrega Expressa deadline in server ms, or 0 while off.
-  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; dl?: number; el?: EliminationSnapshot }
+  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot }
   | { t: 'ev'; e: GameEvent[] }
   | { t: 'roster'; roster: RosterEntry[] }
   // The spectators the Tab board lists. Sent with the welcome and after every change: a join, a leave, a side picked or moved by the match.

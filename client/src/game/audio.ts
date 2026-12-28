@@ -640,6 +640,29 @@ export class Sfx {
     this.tone(out, t, 'square', 180, 120, 0.02, 0.03);
   }
 
+  /** The warning: a siren that sweeps up and down over a low rumble, for the climb. */
+  eruptionSiren(): void {
+    const t = this.ctx.currentTime;
+    this.noiseBurst(this.master, t, 140, 0.6, 0.05, 2.6, 0.3, 'lowpass');
+    this.tone(this.master, t, 'sawtooth', 620, 1180, 0.8, 0.1);
+    this.tone(this.master, t + 0.8, 'sawtooth', 1180, 620, 0.8, 0.1);
+    this.tone(this.master, t + 1.6, 'sawtooth', 620, 1180, 0.8, 0.1);
+  }
+
+  /** The flood: a long roar of low noise with a deep body under it. */
+  eruptionRoar(): void {
+    const t = this.ctx.currentTime;
+    this.noiseBurst(this.master, t, 260, 0.5, 0.2, 2.8, 0.7, 'lowpass');
+    this.noiseBurst(this.master, t, 900, 0.7, 0.3, 2.4, 0.35);
+    this.tone(this.master, t, 'sine', 70, 38, 2.6, 0.5, 0.2);
+  }
+
+  /** The lava sinking back: a low, thin hiss that fades. */
+  eruptionHiss(): void {
+    const t = this.ctx.currentTime;
+    this.noiseBurst(this.master, t, 5200, 0.8, 0.3, 1.5, 0.12, 'highpass');
+  }
+
   bombTaken(): void {
     const t = this.ctx.currentTime;
     this.tone(this.master, t, 'triangle', 660, 660, 0.09, 0.12);

@@ -11,8 +11,9 @@ import {
   weatherSightUnits,
 } from '../../shared/src/index.ts';
 import { BotBrain, type BotAgent } from '../../server/src/bot.ts';
+import { shelterFieldOf } from '../../server/src/shelter-field.ts';
 import type { NavGrid } from '../../server/src/nav.ts';
-import { bombState, bombPlaces, deliveryOf, flagStates, carrapetaState, lunchColleagues, type WorldView } from './view.ts';
+import { bombState, bombPlaces, deliveryOf, eruptionOf, flagStates, carrapetaState, lunchColleagues, type WorldView } from './view.ts';
 
 export type Intent =
   | { kind: 'idle' }
@@ -26,6 +27,8 @@ export class Pilot {
   private alive = false;
   private dropping = false;
   private agents = new Map<number, BotAgent>();
+  /** The shelters this pilot claims while the volcano runs (see `pickShelter` in server/src/bot.ts). */
+  private readonly shelterClaims = new Map<number, number>();
 
   private readonly random: () => number;
 
@@ -124,6 +127,9 @@ export class Pilot {
       interiors: map.interiors,
       supplies: map.supplies.map((stand, i) => ({ ...stand, ready: (view.supplies[i] ?? 0) === 0 })),
       ctfBases: backpacks,
+      eruption: eruptionOf(view),
+      shelterField: shelterFieldOf(nav),
+      shelterClaims: this.shelterClaims,
     });
     if (this.brain.directiveEnded) return idle;
     return { ...cmd, seq };

@@ -36,3 +36,4 @@ export * from './loot.ts';
 export * from './first-blood.ts';
 export * from './lava.ts';
 export * from './outfit.ts';
+export * from './eruption.ts';

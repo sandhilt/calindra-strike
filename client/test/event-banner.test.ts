@@ -35,6 +35,13 @@ test('the same skin on screen is replaced in place, and the wait of another skin
   assert.deepEqual(offerEventBanner(slot, bf(4)), { shown: bf(4), queued: lead(2) });
 });
 
+test('an eruption outranks Black Friday and the lead in the wait, and a waiting one is never displaced by a lower skin', () => {
+  const eruption = (id: number): Banner => ({ skin: 'eruption', id });
+  const slot = { shown: lead(1), queued: bf(2) };
+  assert.deepEqual(offerEventBanner(slot, eruption(3)), { shown: lead(1), queued: eruption(3) });
+  assert.deepEqual(offerEventBanner({ shown: lead(1), queued: eruption(3) }, bf(4)), { shown: lead(1), queued: eruption(3) });
+});
+
 test('when the shown banner ends, the waiting one takes the screen and nothing is left queued', () => {
   assert.deepEqual(finishEventBanner({ shown: lead(1), queued: bf(2) }), { shown: bf(2), queued: null });
   assert.deepEqual(finishEventBanner({ shown: lead(1), queued: null }), { shown: null, queued: null });

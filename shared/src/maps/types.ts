@@ -39,6 +39,8 @@ export type BaseMat =
   | 'ice'
   /** Molten rock: drawn glowing, never solid and shot through, and it burns feet that stand in it (`lavaAt`). */
   | 'lava'
+  /** The volcano's cone rock: drawn as basalt with glowing seams (look only; the client draws it, the boxes still collide as stone). */
+  | 'basalt'
   | 'mirror';
 
 /** A brand mat is a store sign, drawn whole on each face like the banners. */
@@ -237,4 +239,6 @@ export interface MapDef {
   theme: MapTheme;
   /** A Christmas map: the hora de almoçar colleagues wear a hat, beard, antlers or scarf. Players never do. Look only. */
   festive?: true;
+  /** The volcano floods the floor with lava once or twice a match (`eruption.ts`). */
+  erupts?: true;
 }

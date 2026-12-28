@@ -226,6 +226,8 @@ export class GameSession {
   private moveWaiters = new Set<MoveWaiter>();
   /** True once a snapshot arrived since joining or the last map change; tells "no snapshot yet" from "dead". */
   private snapSeen = false;
+  /** Waits that end early when an urgent event arrives (the volcano's warning or flood). */
+  private readonly urgentWaiters = new Set<() => void>();
   private buying: { offer: WeaponId | BuyItem; finish: (answer: BuyAnswer) => void } | undefined;
   private readonly actions = new ActionOverlay();
   private names = new Map<number, string>();
@@ -447,6 +449,12 @@ export class GameSession {
           v.deliveryIndex = e.index;
           v.events.push(e);
         }
+        else if (e.k === 'eruption') {
+          // The event is newer than the snapshot field: it sets the state now, so a read after the warning shows it.
+          v.eruption = e.phase === 'quiet' ? undefined : [e.phase === 'flood' ? 1 : 0, e.until];
+          v.events.push(e);
+          if (e.phase !== 'quiet') for (const wake of [...this.urgentWaiters]) wake();
+        }
         else if (e.k === 'express') {
           v.expressUntil = e.on ? e.until : 0;
           v.events.push(e);
@@ -576,6 +584,19 @@ export class GameSession {
     }
     socket.send(raw ?? JSON.stringify(msg));
   }
+  /** Sleeps ms, or less when an urgent event arrives first, so `wait` hands the turn back in time to climb. */
+  waitOrUrgent(ms: number): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const wake = (): void => {
+        clearTimeout(timer);
+        this.urgentWaiters.delete(wake);
+        resolve();
+      };
+      const timer = setTimeout(wake, ms);
+      this.urgentWaiters.add(wake);
+    });
+  }
+
   getState() {
     const { view, pilot, world } = this.requirePlaying();
     const intent = this.intent.kind === 'moveTo' ? { ...this.intent, arrived: pilot.arrived } : this.intent;

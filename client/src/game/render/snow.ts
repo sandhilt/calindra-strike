@@ -1,6 +1,7 @@
 import type { SnowTheme, Vec3 } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { snowPosition, wrapSnow, type Snowflake } from './snow-motion.ts';
+import { surfaceHeight, type RainReach } from './rain-wet.ts';
 import { softSpriteTexture } from './soft-sprite.ts';
 
 const FIELD_UNITS = 1120;
@@ -16,12 +17,14 @@ export class SnowView {
   private readonly positions: THREE.BufferAttribute;
   private readonly position = { x: 0, y: 0, z: 0 };
   private readonly volume: SnowTheme;
+  private readonly surface: RainReach | undefined;
   private seconds = 0;
   private lean = 0;
 
   /** `size` is the flake's point size in units; the map's own snow keeps the default. */
-  constructor(volume: SnowTheme, size = FLAKE_SIZE_UNITS) {
+  constructor(volume: SnowTheme, size = FLAKE_SIZE_UNITS, surface?: RainReach) {
     this.volume = volume;
+    this.surface = surface;
     let state = 12345;
     const sample = () => {
       state = (Math.imul(1664525, state) + 1013904223) >>> 0;
@@ -65,6 +68,8 @@ export class SnowView {
         const z = wrapSnow(this.position.z, front, FIELD_UNITS);
         if (x < min.x || x >= max.x || z < min.z || z >= max.z) continue;
         const y = wrapSnow(this.position.y, min.y, max.y - min.y);
+        // A flake under a roof is not drawn: it has landed on the roof or it falls on the floor beside it.
+        if (this.surface && y < surfaceHeight(this.surface, x, z)) continue;
         this.positions.setXYZ(count++, x, y, z);
       }
     }

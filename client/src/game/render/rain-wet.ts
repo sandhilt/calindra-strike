@@ -12,6 +12,9 @@ export interface RainReach {
   readonly minZ: number;
   readonly columns: number;
   readonly rows: number;
+  /** The map's own far edges: a point past them is off the map, even inside the last cell. */
+  readonly maxX: number;
+  readonly maxZ: number;
   /** Row by row along z, in units. */
   readonly heights: Float32Array;
 }
@@ -39,7 +42,7 @@ export function rainReach(boxes: readonly Box[], bounds: MapDef['bounds']): Rain
       }
     }
   }
-  return { minX, minZ, columns, rows, heights };
+  return { minX, minZ, columns, rows, maxX: bounds.maxX, maxZ: bounds.maxZ, heights };
 }
 
 /** Seconds of falling snow that build a full cover, and seconds a full cover takes to melt in still, cold air (tuning values). */
@@ -55,6 +58,15 @@ export function stepSnowCover(cover: number, snow: number, rain: number, heat: n
   if (cover < target) return Math.min(target, cover + dt / SNOW_GATHER_SECONDS);
   const melt = 1 + 2 * Math.min(1, Math.max(0, rain)) + 3 * Math.min(1, Math.max(0, heat));
   return Math.max(target, cover - (dt * melt) / SNOW_MELT_SECONDS);
+}
+
+/** The height of the surface the rain meets over a point: the highest box under the sky there, 0 off the map. */
+export function surfaceHeight(reach: RainReach, x: number, z: number): number {
+  const column = Math.floor((x - reach.minX) / RAIN_CELL_UNITS);
+  const row = Math.floor((z - reach.minZ) / RAIN_CELL_UNITS);
+  if (x < reach.minX || z < reach.minZ || x > reach.maxX || z > reach.maxZ) return 0;
+  if (column < 0 || row < 0 || column >= reach.columns || row >= reach.rows) return 0;
+  return reach.heights[row * reach.columns + column];
 }
 
 /** How wet the open ground is (0 dry, 1 soaked) after `dt` seconds of `rain` (0..1). A drizzle still soaks it, only less. */

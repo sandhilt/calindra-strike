@@ -12,6 +12,8 @@ import type { SightLine, Watched } from './security-cameras.ts';
 import { SnowView } from './snow.ts';
 import { WeatherView } from './weather-view.ts';
 import { WetGround } from './wet-ground.ts';
+import { GroundHitsView } from './ground-hits-view.ts';
+import { rainReach } from './rain-wet.ts';
 import { signMaterial } from './store-signs.ts';
 import { TEX, TEX_SCALE } from './textures.ts';
 import { isPhoneScreenLook, PHONE_LOOKS, pictureOf, type PhoneScreenLook } from './phone-screen-look.ts';
@@ -505,11 +507,13 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   let weather: WeatherView | undefined;
   let weatherShare = 0;
   let weatherLevels: WeatherMix | null = null;
+  // The surfaces rain and snow stop on: built once for a map with weather, on every tier (one pass over the boxes).
+  const reach = map.weather ? rainReach(map.boxes, map.bounds) : undefined;
   function setWeatherQuality(quality: QualityProfile): void {
-    const share = map.weather ? quality.weatherParticles : 0;
+    const share = reach ? quality.weatherParticles : 0;
     if (share === weatherShare) return;
     weather?.dispose();
-    weather = share > 0 ? new WeatherView(share, map.bounds) : undefined;
+    weather = share > 0 && reach ? new WeatherView(share, map.bounds, reach) : undefined;
     if (weather) group.add(weather.root);
     weatherShare = share;
   }
@@ -517,13 +521,24 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   let wet: WetGround | undefined;
   let wetPuddles = false;
   function setWetQuality(quality: QualityProfile): void {
-    const wanted = map.weather !== undefined && quality.wetGround;
+    const wanted = reach !== undefined && quality.wetGround;
     if (wanted && wet && wetPuddles === quality.wetPuddles) return;
     wet?.dispose();
-    wet = wanted ? new WetGround(map, materials.values(), quality.wetPuddles) : undefined;
+    wet = wanted ? new WetGround(reach, materials.values(), quality.wetPuddles) : undefined;
     wetPuddles = quality.wetPuddles;
   }
   setWetQuality(profile);
+  let groundHits: GroundHitsView | undefined;
+  let hitsShare = 0;
+  function setHitsQuality(quality: QualityProfile): void {
+    const share = reach ? quality.groundHits : 0;
+    if (share === hitsShare) return;
+    groundHits?.dispose();
+    groundHits = share > 0 && reach ? new GroundHitsView(reach, share) : undefined;
+    if (groundHits) group.add(groundHits.root);
+    hitsShare = share;
+  }
+  setHitsQuality(profile);
   const dome = skyDome(map, profile.skyClouds);
   let skyClouds = profile.skyClouds;
   function setSkyQuality(quality: QualityProfile): void {
@@ -615,12 +630,14 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       if (camera) snow?.update(dt, camera);
       if (camera && weatherLevels) weather?.update(dt, camera, weatherLevels);
       if (weatherLevels) wet?.update(dt, weatherLevels);
+      if (camera && weatherLevels) groundHits?.update(dt, camera, weatherLevels, weatherLevels.wind, wet?.soaked ?? 0);
     },
     setQuality(next) {
       props.setQuality(next);
       setSnowQuality(next);
       setWeatherQuality(next);
       setWetQuality(next);
+      setHitsQuality(next);
       setSkyQuality(next);
     },
     setWeather(mix) {
@@ -633,6 +650,8 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       weather = undefined;
       wet?.dispose();
       wet = undefined;
+      groundHits?.dispose();
+      groundHits = undefined;
       scene.remove(group);
       group.traverse((o) => {
         if (o instanceof THREE.InstancedMesh) o.dispose();

@@ -90,6 +90,8 @@ export interface QualityProfile {
    * 0 on performance, where the particles are never built. The look and the sound of the weather run on every tier.
    */
   weatherParticles: number;
+  /** Rain splashes and snow rests on the surfaces the sky sees (a share of the draw budget): full on high, half on low, 0 on performance, where nothing is built. */
+  groundHits: number;
   /** Rain wets the scenery it reaches: darker, shinier surfaces and puddles (high and low; performance keeps the plain shader). */
   wetGround: boolean;
   /** Standing water in the flat hollows of wet ground (high only: the noise costs a few texture reads a pixel). */
@@ -132,6 +134,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     fallingSnow: true,
     skyClouds: true,
     weatherParticles: 1,
+    groundHits: 1,
     wetGround: true,
     wetPuddles: true,
     twinkleLights: true,
@@ -162,6 +165,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     fallingSnow: true,
     skyClouds: true,
     weatherParticles: 0.5,
+    groundHits: 0.5,
     wetGround: true,
     wetPuddles: false,
     twinkleLights: false,
@@ -192,6 +196,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     fallingSnow: false,
     skyClouds: false,
     weatherParticles: 0,
+    groundHits: 0,
     wetGround: false,
     wetPuddles: false,
     twinkleLights: false,

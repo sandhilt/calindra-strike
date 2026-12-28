@@ -1,7 +1,6 @@
-import type { MapDef } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import type { WeatherMix } from '@calindra-strike/shared';
-import { RAIN_CELL_UNITS, rainReach, stepSnowCover, stepWetness } from './rain-wet.ts';
+import { RAIN_CELL_UNITS, stepSnowCover, stepWetness, type RainReach } from './rain-wet.ts';
 
 // Tuning values of the wet look.
 const WET_DARKEN = 0.5;
@@ -120,8 +119,8 @@ export class WetGround {
   private readonly puddles: { value: number };
   private started = false;
 
-  constructor(map: Pick<MapDef, 'boxes' | 'bounds'>, materials: Iterable<THREE.Material>, puddles: boolean) {
-    const { minX, minZ, columns, rows, heights } = rainReach(map.boxes, map.bounds);
+  constructor(reach: RainReach, materials: Iterable<THREE.Material>, puddles: boolean) {
+    const { minX, minZ, columns, rows, heights } = reach;
     this.reach = new THREE.DataTexture(heights, columns, rows, THREE.RedFormat, THREE.FloatType);
     this.reach.needsUpdate = true;
     this.puddles = { value: puddles ? 1 : 0 };
@@ -147,6 +146,11 @@ export class WetGround {
       material.dispose();
       material.needsUpdate = true;
     }
+  }
+
+  /** How wet the open ground is now (0 dry, 1 soaked): the puddles of the ground hits follow it. */
+  get soaked(): number {
+    return this.wetness.value;
   }
 
   /** The first call takes the ground as the weather has left it, so whoever joins in a storm does not watch it soak or pile up. */

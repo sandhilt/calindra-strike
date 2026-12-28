@@ -34,7 +34,7 @@ Each step has a check. Do not start a step until the check before it passes.
 1. **Find what changed.** Read the newest entries in `FORK_CHANGES.md` since the last video. Pick one visible change per topic. Check: every topic has a named change.
 2. **Check claims in code.** Find the code for each claim, and see it in the game (a viewer URL, see [debug mode](../../docs/debug-mode.md)). Check: each sentence can be traced to a line you read.
 3. **Script.** Write `script.ts`: blocks, `LINES`, `GAME`, `MUSIC`, `SAY`. Check: `build <name> --fake 2.5` passes and no line runs past its block.
-4. **Cues, cards, shots, cuts.** Write `cues.ts`, `cards.ts`, `shots.ts`, and order the cuts in `cuts.ts`. Check: `build --fake` validates every shot, and the cut seconds add up to the script length.
+4. **Cues, cards, shots, cuts.** Write `cues.ts`, `cards.ts`, `shots.ts`, and order the cuts in `cuts.ts`. A camera shot of the scenery can be made by hand in the debug studio: **copiar para o vídeo** gives the entry ([debug mode](../../docs/debug-mode.md), Estúdio). Check: `build --fake` validates every shot, and the cut seconds add up to the script length.
 5. **Timing draft.** Record or synthesize the lines (`speak`), then `build <name>` without `--fake`. Check: measured lengths, no overlap or gap error.
 6. **Stills.** Run `film <name> --stills` and look at the JPEGs. Check: framing, legibility, and the right action visible at each spoken time. Fix and repeat.
 7. **Film.** `film <name>`. Check: `<cut>.mp4` exists for every cut and has the frame count in `timeline.json`.

@@ -1777,7 +1777,7 @@ test('Carrapeta state follows the snapshot and treats everyone as an enemy while
   snap({ kind: 'held', holder: 1, sinceMs: 1100, frenzyUntilMs: 9000 }, 1200);
   const holding = session.getState();
   assert.equal(holding.carrapeta?.youHoldIt, true);
-  assert.partialDeepStrictEqual(holding.you, { weapon: 'Azeitadora', magCapacity: 3, infiniteReserve: true, halvedAmmo: true });
+  assert.partialDeepStrictEqual(holding.you, { weapon: 'Azeitadora Fafnir MGL', magCapacity: 3, infiniteReserve: true, halvedAmmo: true });
 
   const at = { x: 120, y: 0, z: 0 };
   self.infiniteMgl = self.halvedAmmo = false;

@@ -77,6 +77,17 @@ export const SPAWN_EXPOSURE_PENALTY_UNITS = 1600;
 export const LAVA_DAMAGE_PER_SECOND = 40;
 /** The server applies lava damage once every this many ticks, as one batch of health. */
 export const LAVA_BATCH_TICKS = 10;
+/** A volcano map erupts at most this many times a match; each match draws 1 to this many (tuning value). */
+export const ERUPTIONS_PER_MATCH_MAX = 2;
+/** From the siren to the lava, time to climb onto something (tuning value, seconds). */
+export const ERUPTION_WARNING_SECONDS = 10;
+/** How long the lava covers the floor (tuning value, seconds). */
+export const ERUPTION_FLOOD_SECONDS = 12;
+/** Height of the lava over the floor. Under the lowest crate (28 units), so anything a player climbs is safe (units). */
+export const ERUPTION_FLOOD_HEIGHT_UNITS = 20;
+/** Share of the match in which an eruption may start. */
+export const ERUPTION_WINDOW_START = 0.2;
+export const ERUPTION_WINDOW_END = 0.85;
 /** Spawns, airdrops and bot goals keep this far from a lava box's edge, horizontally (units). */
 export const LAVA_MARGIN_UNITS = 24;
 /** Feet this far under a lava box's bottom still count as standing in it, for float slack on the ground (units). */

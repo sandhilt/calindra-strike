@@ -1,7 +1,7 @@
-import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { WEAPON, WEAPONS } from '@calindra-strike/shared';
-import { firingPistol, pistolPlacement, secondPistolReloadTick, DUAL_RELOAD_LAG_TICKS } from '../src/game/render/dual-pistols.ts';
+import assert from 'node:assert/strict';
+import { WEAPON, WEAPONS, reloadTotalTicks, weaponDef } from '@calindra-strike/shared';
+import { firingPistol, pairCursor, pistolPlacement } from '../src/game/render/dual-pistols.ts';
 import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
 import { buildWeapon } from '../src/game/render/weapons3d.ts';
 import { buildWeaponIconModel } from '../src/game/render/weapon-icons.ts';
@@ -15,11 +15,17 @@ test('only the off-hand pistol is offset and mirrored', () => {
   assert.deepEqual(pistolPlacement(1, [-16, 2, 3]), { offset: [-16, 2, 3], mirrorX: -1 });
 });
 
-test('the second reload lags through the exchange and catches up during the rack', () => {
-  assert.equal(secondPistolReloadTick(0, 40, 60), -DUAL_RELOAD_LAG_TICKS);
-  assert.equal(secondPistolReloadTick(40, 40, 60), 40 - DUAL_RELOAD_LAG_TICKS);
-  assert.equal(secondPistolReloadTick(50, 40, 60), 50 - DUAL_RELOAD_LAG_TICKS / 2);
-  assert.equal(secondPistolReloadTick(60, 40, 60), 60);
+test('the Corvos reload one gun after the other: each exchange takes its half, then both slides close together', () => {
+  const timing = weaponDef(WEAPON.CORVOS).reloadTiming;
+  assert.ok(timing?.kind === 'magazine');
+  const half = (timing.outTicks + timing.inTicks) / 2;
+  assert.equal(pairCursor(timing, 0, 0)?.phase, 'out', 'the first gun starts at once');
+  assert.equal(pairCursor(timing, 0, 1), null, 'the second waits at rest');
+  assert.deepEqual(pairCursor(timing, half + 1, 0), { phase: 'in', t: 1, shell: 0 }, 'the first is done and seated');
+  assert.equal(pairCursor(timing, half + 1, 1)?.phase, 'out', 'the second starts when the first is done');
+  assert.equal(pairCursor(timing, 2 * half, 0)?.phase, 'bolt', 'the slides close together');
+  assert.equal(pairCursor(timing, 2 * half, 1)?.phase, 'bolt');
+  assert.equal(pairCursor(timing, reloadTotalTicks(timing, 0), 0), null, 'the reload is over');
 });
 
 test('Corvos alone specify two pistols with independent rigs in each skin', () => {

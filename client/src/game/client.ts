@@ -144,6 +144,11 @@ import { LunchTargetView, type LunchTarget } from './render/lunch-target.ts';
 import { MODE_BRIEFS, briefKey, keepsModeBrief } from './mode-brief.ts';
 import { CARRAPETA_GOLD, CARRAPETA_SYMBOL, carrapetaFeed, carrapetaRole, carrapetaStatus, compareScoreRows, weaponAmmo } from './carrapeta.ts';
 import { CarrapetaView } from './render/carrapeta.ts';
+import { BurnView } from './render/burning-view.ts';
+import { BurnEdge } from './render/burning-edge.ts';
+import { burnLean, burnStature, type BurnLean } from './render/burning-look.ts';
+import { BURN_CORPSE_SECONDS, BURN_FADE_SECONDS, BURN_GROW_SECONDS, BURN_SCREEN_FADE_SECONDS, BURN_SCREEN_GROW_SECONDS, batchPulse, burnsAt, floodAt, stepLevel } from './burning.ts';
+import type { Stance } from '@calindra-strike/shared';
 import { friendlyFireMarker } from './friendly-fire.ts';
 import { AirdropView } from './render/airdrop.ts';
 import { LootView } from './render/loot.ts';
@@ -238,6 +243,10 @@ interface Remote {
   firedAt: number;
   reload: ReloadPlayback;
   wader: Wader;
+  /** Burn level 0 to 1 and the fire's tilt and stature (`stepRemoteBurn`). */
+  burn: number;
+  burnTilt: BurnLean;
+  burnHeight: number;
 }
 
 export interface Welcome {
@@ -436,6 +445,12 @@ export class ClientGame {
   private briefed: string | null = null;
   private carrapeta: CarrapetaSnapshot | null = null;
   private carrapetaView?: CarrapetaView;
+  /** The fire on burning bodies and the first-person screen's edge (`updateBurn`), built when the first fire is needed. */
+  private burnView?: BurnView;
+  private burnEdge?: BurnEdge;
+  /** The local player's burn level, 0 to 1, and the time until the next crackle. */
+  private localBurn = 0;
+  private burnCrackleIn = 0;
   private announcedCarrapeta = false;
   private announcedFrenzy = false;
   /** The `endsAt` of the round last announced: it changes once per round. */
@@ -979,6 +994,11 @@ export class ClientGame {
     this.world = buildWorld(this.map, this.scene, QUALITY[this.settings.quality]);
     if (this.lava) this.scene.remove(this.lava.mesh);
     this.lava?.dispose();
+    this.burnView?.dispose();
+    this.burnView = undefined;
+    this.burnEdge?.dispose();
+    this.burnEdge = undefined;
+    this.localBurn = 0;
     const vent = this.map.props.find((prop) => prop.kind === 'volcanoSmoke');
     this.crater = vent?.kind === 'volcanoSmoke' ? new THREE.Vector3(vent.x, vent.y, vent.z) : undefined;
     this.lava = this.map.erupts === true ? createEruptionLava(this.map, QUALITY[this.settings.quality]) : undefined;
@@ -1239,7 +1259,7 @@ export class ClientGame {
       let r = this.remotes.get(id);
       if (!r) {
         const n = this.nameOf(id);
-        r = { id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode))), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader() };
+        r = { id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode))), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader(), burn: 0, burnTilt: { x: 0, z: 0 }, burnHeight: 1 };
         this.scene.add(r.avatar.root);
         this.remotes.set(id, r);
       }
@@ -1402,7 +1422,8 @@ export class ClientGame {
               yaw: corpse.yaw, victim, killer: lava ? null : this.bodyFeet(e.by),
               headshot: e.hs === 1, speed: r.speed, rand: Math.random(), rollRand: Math.random(),
             });
-            this.effects.corpse(corpse, clearFallSide(spec, corpse.yaw, victim, (...ray) => this.collision.trace(...ray)));
+            this.effects.corpse(corpse, clearFallSide(spec, corpse.yaw, victim, (...ray) => this.collision.trace(...ray)), undefined, lava ? BURN_CORPSE_SECONDS : undefined);
+            if (lava) this.fire().addCorpse(corpse.obj, BURN_CORPSE_SECONDS);
             this.effects.burst(v3.copy(r.avatar.root.position).setY(r.avatar.root.position.y + 40), v.color, 22);
             r.avatar.root.visible = false;
             r.visible = false;
@@ -1725,6 +1746,56 @@ export class ClientGame {
       ? this.me.gold && this.me.weapon === this.me.primary
       : (flags & RF_GOLD) !== 0;
     return weaponSkin(this.match.mode, state?.kind === 'held' && state.holder === id, gold);
+  }
+
+  /** The burn of a remote body this frame: whether lava burns it now, how far its fire has climbed, and how it leans. */
+  private stepRemoteBurn(r: Remote, s: Snap, dt: number, fromX: number, fromZ: number, dropping: boolean, stance: Stance, sliding: boolean): void {
+    const burning = burnsAt(this.map, floodAt(this.eruption, this.serverNow()), { x: s.x, y: s.y, z: s.z, alive: true, dropping, protect: (s.flags & RF_PROTECT) !== 0 });
+    r.burn = stepLevel(r.burn, burning, dt, BURN_GROW_SECONDS, BURN_FADE_SECONDS);
+    r.burnHeight = burnStature(stance, sliding);
+    r.burnTilt = dt > 0 ? burnLean((s.x - fromX) / dt, (s.z - fromZ) / dt, s.yaw) : { x: 0, z: 0 };
+  }
+
+  /** The fire on burning bodies, and the first-person screen's edge and sounds for the body the player sees (their own, or the one they watch). Look only. */
+  private updateBurn(dt: number): void {
+    const now = this.serverNow();
+    const flood = floodAt(this.eruption, now);
+    const me = this.me;
+    const localBurning = this.alive && burnsAt(this.map, flood, { x: me.x, y: me.y, z: me.z, alive: true, dropping: me.dropping, protect: me.protect > 0 });
+    const followed = this.watching() && this.cameraMode === 'first' ? this.remotes.get(this.followedId) : undefined;
+    const wasBurning = this.localBurn;
+    this.localBurn = stepLevel(this.localBurn, localBurning, dt, BURN_SCREEN_GROW_SECONDS, BURN_SCREEN_FADE_SECONDS);
+    const screen = followed ? followed.burn : this.localBurn;
+    let burners = 0;
+    for (const r of this.remotes.values()) if (r.burn > 0 && r.visible) burners++;
+    if (!this.burnView && burners === 0 && screen === 0) return;
+    const fire = this.fire();
+    fire.begin();
+    for (const r of this.remotes.values()) {
+      if (r.burn > 0 && r.visible) fire.claim(r.avatar.root, r.burn, r.burnHeight, r.burnTilt, r.id * 0.7, this.elapsed);
+    }
+    fire.end(dt, this.elapsed);
+    const pulse = batchPulse(this.elapsed, screen > 0.5);
+    fire.setScreen(screen, pulse);
+    // A tier without the screen's 3D fire gets the flat DOM glow instead.
+    if (QUALITY[this.settings.quality].burning.screenTongues === 0 && screen > 0) {
+      this.burnEdge ??= new BurnEdge(this.renderer.domElement.parentElement ?? document.body);
+      this.burnEdge.set(screen, pulse);
+    }
+    if (localBurning && wasBurning === 0) this.sfx.burnRoar();
+    if (this.localBurn > 0.5) {
+      this.burnCrackleIn -= dt;
+      if (this.burnCrackleIn <= 0) {
+        this.sfx.burnCrackle();
+        this.burnCrackleIn = 0.6 + Math.random() * 0.6;
+      }
+    }
+  }
+
+  /** The burning bodies' fire is built with the first one, on the tier's columns. */
+  private fire(): BurnView {
+    this.burnView ??= new BurnView(this.scene, this.view.scene, this.view.camera, QUALITY[this.settings.quality].burning);
+    return this.burnView;
   }
 
   private updateCarrapetaView(): void {
@@ -2683,6 +2754,7 @@ export class ClientGame {
     this.shakeCamera();
     this.updateRemotes(dt);
     this.updateCarrapetaView();
+    this.updateBurn(dt);
     for (const a of this.airdrops.values()) a.update(dt, this.elapsed, this.camera.position);
     this.suppliesView?.update(this.supplyFull, this.serverNow(), this.elapsed);
     this.lootView?.update(this.elapsed);
@@ -3024,6 +3096,7 @@ export class ClientGame {
         r.wader.reset();
         r.reload.end();
         r.running = false;
+        r.burn = 0;
         continue;
       }
       const pos = r.avatar.root.position;
@@ -3035,6 +3108,8 @@ export class ClientGame {
       const moved = wasVisible ? Math.hypot(s.x - r.last.x, s.z - r.last.z) : 0;
       const inst = dt > 0 ? moved / dt : 0;
       r.speed += (Math.min(inst, 600) - r.speed) * Math.min(1, dt * 10);
+      const fromX = r.last.x;
+      const fromZ = r.last.z;
       r.last.set(s.x, s.y, s.z);
       const ground = (s.flags & RF_GROUND) !== 0;
       const dropping = (s.flags & RF_DROP) !== 0;
@@ -3090,6 +3165,7 @@ export class ClientGame {
         aiming: (s.flags & RF_AIM) !== 0,
         shieldUp: (s.flags & RF_SHIELD_UP) !== 0,
       });
+      this.stepRemoteBurn(r, s, dt, fromX, fromZ, dropping, stance, sliding);
       // name tags only up close or when aimed at (no wallhack-style radar)
       const to = v3.set(s.x - this.camera.position.x, s.y + STANCES[stance].aimHead - this.camera.position.y, s.z - this.camera.position.z);
       const dist = to.length();

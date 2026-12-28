@@ -32,7 +32,11 @@ import { buttonRow, checkRow, choiceRow, group, rangeRow } from '../ui/controls.
 import { h } from '../ui/dom.ts';
 import { lookBy, stepFly, type FlyInput, type FlyPose } from './fly-camera.ts';
 import { forceJam, jamCue, jamPull, jamRules, jamStateOf, type JamCue, type JamMode } from './scenario-jam.ts';
-import { AURA_CHOICES, auraLook, edgeLook, standInSpot, type AuraMode, type EdgeLook } from './scenario-aura.ts';
+import { AURA_CHOICES, STAND_IN_DISTANCE_UNITS, auraLook, edgeLook, standInSpot, type AuraMode, type EdgeLook } from './scenario-aura.ts';
+import { BURN_CHOICES, BURN_STAND_IN_DISTANCE_UNITS, burnScene, type BurnMoment } from './scenario-burn.ts';
+import { BurnView } from '../game/render/burning-view.ts';
+import { BurnEdge } from '../game/render/burning-edge.ts';
+import { BURN_CORPSE_SECONDS, batchPulse } from '../game/burning.ts';
 import type { FollowedPlayer } from '../game/spectate/camera.ts';
 import { CARRYING_CHOICES, SPECTATE_CHOICES, STAND_IN_ID, carriedViews, carrierAt, carrierHidden, followedStandIn, spectatorPose, type Carrying, type SpectateChoice } from './scenario-spectate.ts';
 import { LAPTOP_STAGE_CHOICES, MODE_PREVIEW_CHOICES, MODE_SCENE_HINT, bombViewFor, colleaguesAround, homeFlags, overlayFor, viewFacing, type LaptopStage, type ModePreview } from './scenario-mode.ts';
@@ -215,6 +219,13 @@ export function createScenarioExplorer(
   let auraView: CarrapetaView | undefined;
   let auraElapsed = 0;
   const auraEdge = h('div', { class: 'carrapeta-aura hidden', 'aria-hidden': 'true' });
+  /** The fire row: a stand-in on fire at a moment of a burn, and the first-person edge when the player burns. Built on first use. */
+  let burn: BurnMoment = start.burn ?? 'none';
+  let burnFire: BurnView | undefined;
+  /** Where the cadáver's fall stops, so the fallen body is still for its fire (tuning value, seconds). */
+  const CORPSE_STILL_SECONDS = 1.5;
+  let corpseLit = false;
+  let burnEdge: BurnEdge | undefined;
   /**
    * The spectator rows. The stand-in holder walks (or stands) ahead of the view; `spectate` puts the camera where a match spectator's
    * camera would be, and `carrying` hangs a backpack or the laptop on its back, drawn by the match's own views.
@@ -252,10 +263,15 @@ export function createScenarioExplorer(
     activeScene?.reset?.();
   }
 
-  /** Puts the stand-in holder ahead of the view on the ground. Called when the view jumps: reset, map change, aura on. */
+  /** The fire row stands its burning body closer than the aura's holder, so the flames read at the screen's scale. */
+  function standInDistance(): number {
+    return burn === 'none' ? STAND_IN_DISTANCE_UNITS : BURN_STAND_IN_DISTANCE_UNITS;
+  }
+
+  /** Puts the stand-in holder ahead of the view on the ground. Called when the view jumps: reset, map change, aura on, fire row. */
   function placeStandIn() {
     if (!standIn) return;
-    const spot = standInSpot(pose);
+    const spot = standInSpot(pose, standInDistance());
     carrierCentre = { x: spot.x, z: spot.z, yaw: spot.yaw };
     carrierSeconds = 0;
     standIn.root.position.set(spot.x, floorUnder(spot.x, spot.z), spot.z);
@@ -264,7 +280,7 @@ export function createScenarioExplorer(
 
   /** The stand-in is in the scene while the aura, the carry or a spectator camera needs it, and only then. */
   function syncStandIn() {
-    const wanted = start.fall !== undefined || aura !== 'none' || carrying !== 'none' || spectate !== 'own';
+    const wanted = start.fall !== undefined || aura !== 'none' || burn !== 'none' || carrying !== 'none' || spectate !== 'own';
     if (!wanted) {
       standIn?.root.removeFromParent();
       return;
@@ -310,8 +326,8 @@ export function createScenarioExplorer(
     const y = floorUnder(spot.x, spot.z);
     standIn.root.position.set(spot.x, y, spot.z);
     standIn.root.rotation.y = spot.yaw;
-    standIn.update(dt, { ...STAND_IN_POSE, speed: spot.speed });
-    const hidden = carrierHidden(spectate) || !!carrierCorpse?.parent;
+    standIn.update(dt, { ...STAND_IN_POSE, speed: spot.speed, stance: burnScene(burn).stance });
+    const hidden = carrierHidden(spectate) || !!carrierCorpse?.parent || burn === 'self';
     standIn.root.visible = !hidden;
     const bases = (carrierBases ??= ctfBases(map, floorUnder));
     if (carrying.startsWith('flag') && !carrierFlags) {
@@ -465,6 +481,44 @@ export function createScenarioExplorer(
     syncEdge();
   }
 
+  /** The fire row. The stand-in is kept in the scene while it burns, and its fire is drawn by the match's own view. */
+  function setBurn(next: BurnMoment) {
+    const prev = burn;
+    burn = next;
+    placeStandIn();
+    if (next === 'none') {
+      burnFire?.dispose();
+      burnFire = undefined;
+      burnEdge?.dispose();
+      burnEdge = undefined;
+    }
+    syncStandIn();
+    // The cadáver is a real fall, as in a match: its fire is registered once, and leaving it drops the body and its fire.
+    if (prev === 'corpse' && next !== 'corpse') {
+      burnFire?.dispose();
+      burnFire = undefined;
+      carrierCorpse?.removeFromParent();
+      carrierCorpse = undefined;
+    }
+    corpseLit = false;
+    if (next === 'corpse') fallCarrier(null, CORPSE_STILL_SECONDS);
+  }
+
+  function updateBurn(dt: number) {
+    if (burn === 'none' || !standIn) return;
+    const moment = burnScene(burn);
+    const gun = getGun();
+    burnFire ??= new BurnView(scene, gun.scene, gun.camera, QUALITY[quality].burning);
+    burnFire.begin();
+    if (burn === 'corpse' && carrierCorpse?.parent && !corpseLit) {
+      burnFire.addCorpse(carrierCorpse, BURN_CORPSE_SECONDS);
+      corpseLit = true;
+    }
+    if (moment.level > 0 && standIn.root.visible) burnFire.claim(standIn.root, moment.level, moment.stature, moment.tilt, 0, auraElapsed);
+    burnFire.end(dt, auraElapsed);
+    burnFire.setScreen(moment.screen, batchPulse(auraElapsed, moment.screen > 0.5));
+  }
+
   /** The screen-edge glow, as the first-person view shows it. Its classes change only here, on the aura or the tier. */
   function syncEdge() {
     const look: EdgeLook = edgeLook(aura, QUALITY[quality]);
@@ -615,7 +669,7 @@ export function createScenarioExplorer(
     carry = 0;
   }
 
-  const gunShown = () => spectate === 'own' && studio.gun !== 'hide' && (studio.gun === 'show' || showGun || mode === 'walk');
+  const gunShown = () => spectate === 'own' && studio.gun !== 'hide' && (studio.gun === 'show' || showGun || mode === 'walk' || burn === 'self');
 
   function setMode(next: Mode) {
     if (next === mode) return;
@@ -722,7 +776,7 @@ export function createScenarioExplorer(
     return effects;
   }
 
-  function fallCarrier(shooter: { x: number; z: number }, holdAtSeconds?: number) {
+  function fallCarrier(shooter: { x: number; z: number } | null, holdAtSeconds?: number) {
     if (!standIn?.root.parent || carrierCorpse?.parent) return;
     auraView?.update(null, undefined, auraElapsed, QUALITY[quality], false);
     const corpse = standIn.corpse();
@@ -1211,6 +1265,7 @@ export function createScenarioExplorer(
       gunToggle,
       choiceRow<EruptionChoice>('erupção', ERUPTION_CHOICES, () => eruption, taking(setEruption), nothing, 'o Vulcão: aviso, lava subindo, lava cobrindo e depois (fuligem); tocar erupção repete a sequência com o som. Só no Vulcão'),
       choiceRow<AuraMode>('aura', AURA_CHOICES, () => aura, setAura, nothing, 'um portador de Carrapeta à frente, com a aura da partida; Batata Quente põe o vermelho'),
+      choiceRow<BurnMoment>('fogo', BURN_CHOICES, () => burn, setBurn, nothing, 'um portador em chamas, em um momento do fogo: pegando, correndo, agachado, deitado, cadáver ou saindo da lava; eu põe a borda de fogo na primeira pessoa'),
       choiceRow<SpectateChoice>('câmera de espectador', SPECTATE_CHOICES, () => spectate, taking(setSpectate), nothing, 'segue o portador como na partida: 1ª pessoa, 3ª pessoa travada, 3ª pessoa livre (o mouse orbita) ou visão geral. Câmera livre é o movimento voar. Minha volta a voar ou andar'),
       choiceRow<boolean>('portador', [{ v: false, label: 'parado' }, { v: true, label: 'andando' }], () => carrierWalking, (v) => {
         carrierWalking = v;
@@ -1325,6 +1380,7 @@ export function createScenarioExplorer(
         auraView ??= new CarrapetaView(scene);
         auraView.update(STAND_IN_STATE, standIn.root.visible ? standIn.root : undefined, auraElapsed, QUALITY[quality], look.frenzy);
       }
+      updateBurn(dt);
       if (spectate !== 'own' || (!gunShown() && gunWeapon === undefined)) return;
       const gun = getGun();
       gun.setQuality(quality);
@@ -1340,9 +1396,11 @@ export function createScenarioExplorer(
       else animateIdle(gun, dt);
     },
     draw() {
+      // The first-person edge fire stands in the gun's scene, so it is drawn with the gun when a burn is on screen.
+      const edgeFire = burn === 'self' || burn === 'leave';
       if (gunShown()) getGun().renderScopeLens(renderer, scene, camera);
       renderer.render(scene, camera);
-      if (gunShown()) getGun().render(renderer);
+      if (gunShown() || edgeFire) getGun().render(renderer);
     },
     dispose() {
       studio.dispose();
@@ -1358,6 +1416,10 @@ export function createScenarioExplorer(
       dropCarryViews();
       auraView?.dispose();
       auraView = undefined;
+      burnFire?.dispose();
+      burnFire = undefined;
+      burnEdge?.dispose();
+      burnEdge = undefined;
       effects?.clear();
       standIn?.root.removeFromParent();
       standIn?.dispose();

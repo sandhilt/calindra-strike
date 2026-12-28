@@ -1,5 +1,6 @@
 import { CORPSE_LIFE_SECONDS } from '../game/render/corpse-fall.ts';
 import type { AuraMode } from './scenario-aura.ts';
+import { parseBurn, type BurnMoment } from './scenario-burn.ts';
 import { parseEruption, type EruptionChoice } from './scenario-eruption.ts';
 import { SPRINT_SPEED_MULT, STANCE, WEAPON, WEAPONS, jams, reloadTotalTicks, weaponDef, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { type ScopeOverlay, scopeOverlay } from '../game/render/ads-view.ts';
@@ -48,6 +49,8 @@ export interface ViewerRequest {
   carry: Carrying | null;
   walk: boolean;
   aura: AuraMode | null;
+  /** A stand-in on fire at one moment of a burn (`burn=prone`, `scenario-burn.ts`). */
+  burn: BurnMoment | null;
   fall: number | null;
   /** With a mode, the map to open it on (`map=shopping`, an id). */
   map: string | null;
@@ -67,7 +70,7 @@ export interface ViewerRequest {
 /** Where the scenario explorer opens for a viewer request: the Forja and its climate, or a game mode's objective, when the URL names one. */
 /** Whether the viewer URL asks for the scenario explorer: a climate, a game mode, a spectator camera or something carried. */
 export function opensScenario(request: ViewerRequest | null | undefined): boolean {
-  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.lunch !== null || request.spectate !== null || request.carry !== null || request.aura !== null || request.fall !== null || request.eruption !== null || request.studio.scene);
+  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.lunch !== null || request.spectate !== null || request.carry !== null || request.aura !== null || request.burn !== null || request.fall !== null || request.eruption !== null || request.studio.scene);
 }
 
 export function scenarioStartOf(request: ViewerRequest | null | undefined): ExplorerStart {
@@ -95,8 +98,9 @@ export function scenarioStartOf(request: ViewerRequest | null | undefined): Expl
     ? { map: base.map ?? request.map ?? undefined, spectate: request.spectate ?? undefined, carry: request.carry ?? undefined, walking: request.walk }
     : {};
   if (request.aura !== null) standIn.aura = request.aura;
+  if (request.burn !== null) standIn.burn = request.burn;
   if (request.fall !== null) standIn.fall = request.fall;
-  if (request.aura !== null || request.fall !== null) standIn.map = base.map ?? request.map ?? undefined;
+  if (request.aura !== null || request.burn !== null || request.fall !== null) standIn.map = base.map ?? request.map ?? undefined;
   const eruption: ExplorerStart = request.eruption ? { map: request.map ?? 'forja-vulcao', eruption: request.eruption } : {};
   return { ...base, ...standIn, ...eruption };
 }
@@ -168,6 +172,7 @@ export function viewerRequest(search: string): ViewerRequest | null {
     lunch: parseLunch(params.get('lunch')),
     eruption: parseEruption(params.get('eruption')),
     spectate: parseSpectate(params.get('spectate')),
+    burn: parseBurn(params.get('burn')),
     carry: parseCarrying(params.get('carry')),
     walk: params.get('walk') === '1',
     aura: aura === 'gold' || aura === 'frenzy' ? aura : null,

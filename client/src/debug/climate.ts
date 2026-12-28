@@ -1,3 +1,4 @@
+import type { BurnMoment } from './scenario-burn.ts';
 import type { AuraMode } from './scenario-aura.ts';
 import type { EruptionChoice } from './scenario-eruption.ts';
 import { WEATHER_POOLS, WEATHERS, eclipseAt, moonPhaseAt, scheduledClimateOf, type ClimateAt, type Eclipse, type GameMode, type MoonPhase, type WeaponId, type WeatherId, type WeatherPoolId } from '@calindra-strike/shared';
@@ -78,6 +79,8 @@ export function skyViewAngles(body: { x: number; y: number; z: number }, vertica
 /** Where the scenario explorer opens: a map by id, a climate, and whether the lightning flash is held at its peak. */
 export interface ExplorerStart {
   map?: string;
+  /** A stand-in on fire at one moment of a burn (`burn=prone`). */
+  burn?: BurnMoment;
   /** The gun in the **arma** row (`weapon=` with a studio parameter). */
   weapon?: WeaponId;
   climate?: ClimateChoice;

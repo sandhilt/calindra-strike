@@ -22,6 +22,7 @@ interface FallingCorpse extends AvatarCorpse {
   readonly origin: THREE.Vector3;
   readonly spec: FallSpec;
   readonly holdAtSeconds: number | undefined;
+  readonly lifeSeconds: number;
   readonly startingRig: readonly {
     readonly joint: THREE.Object3D;
     readonly position: THREE.Vector3;
@@ -321,11 +322,11 @@ export class Effects {
     }
   }
 
-  corpse(corpse: AvatarCorpse, spec: FallSpec, holdAtSeconds?: number): void {
+  corpse(corpse: AvatarCorpse, spec: FallSpec, holdAtSeconds?: number, lifeSeconds = CORPSE_LIFE_SECONDS): void {
     const startingRig = Object.values(corpse.rig).map((joint) => ({
       joint, position: joint.position.clone(), rotation: joint.quaternion.clone(), scale: joint.scale.clone(),
     }));
-    const c: FallingCorpse = { ...corpse, origin: corpse.obj.position.clone(), spec, holdAtSeconds, startingRig, elapsed: 0 };
+    const c: FallingCorpse = { ...corpse, origin: corpse.obj.position.clone(), spec, holdAtSeconds, lifeSeconds, startingRig, elapsed: 0 };
     applyCorpsePose(c, holdAtSeconds ?? 0);
     this.scene.add(c.obj);
     this.corpses.push(c);
@@ -424,7 +425,7 @@ export class Effects {
       if (c.holdAtSeconds !== undefined) continue;
       c.elapsed += dt;
       applyCorpsePose(c, c.elapsed);
-      if (c.elapsed >= CORPSE_LIFE_SECONDS) {
+      if (c.elapsed >= c.lifeSeconds) {
         this.scene.remove(c.obj);
         c.releaseWeapon();
         this.corpses.splice(i, 1);

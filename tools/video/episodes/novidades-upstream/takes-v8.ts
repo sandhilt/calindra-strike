@@ -3,7 +3,7 @@ import type { Layer } from '../../engine/compose.ts'
 import type { Shot } from '../../engine/film.ts'
 import { CSS as clean, H } from '../../engine/actions.ts'
 import { stagedShot } from '../../game/stage.ts'
-import { grid, gunBoard, panel, ring, tap, tick } from './layouts.ts'
+import { BOARD, grid, gunBoard, panel, SHEET, tap, tick, turntable } from './layouts.ts'
 import { SCENES } from './stages-v8.ts'
 import { takes } from './takes.ts'
 
@@ -59,14 +59,10 @@ const noAura = '.carrapeta-aura{display:none!important}'
 const studio = '.dbg-panel{opacity:1!important}' + panel
 // Forja and Forja: Vulcão from one camera path, so one can burn into the other
 const forge: Shot['cam'] = [[0, -40, 330, 760, 0, 90, 0, 62], [13, 150, 250, 560, 0, 125, 0, 62]]
-// a turn around the dropped Carrapeta, for the cards that name it
-const orbit: Shot = { viewer: 'map=forja&aura=gold', css: clean, warmup: 0.2, flow: true,
-  cam: Array.from({ length: 19 }, (_, i) => {
-    const a = i * Math.PI / 9
-    return [i * 0.5, Math.round(-20 + 120 * Math.sin(a)), 80, Math.round(-625 + 120 * Math.cos(a)), -20, 48, -625, 40]
-  }) }
-const spin = (shot: string, x: number, at = 0): Layer =>
-  ({ shot, at, fade: 0.35, crop: [480, 60, 960, 960], box: [x, 400, 380, 380] })
+// the dropped Carrapeta and the golden Azeitadora turn under the sheets that name them
+const spinning = (item: 'top' | 'mgl'): Shot => ({ lobby: true, setup: turntable(item), each: '__draw(shotTime)' })
+const spin = (shot: string, x: number, y: number, size: number, at = 0): Layer =>
+  ({ shot, at, fade: 0.35, crop: [0, 0, 880, 880], box: [x, y, size, size] })
 
 // The first six guns, as the original game drew them and as they are now. Each turns in its own light.
 const GUNS = [['RIFLE', 2, 0.1, 0.75], ['SMG', 1.1, 0.15, 0.5], ['SHOTGUN', 1.1, 0.15, 0.5], ['PISTOL', 1.1, 0.15, 0.5],
@@ -84,7 +80,7 @@ function guns() {
     const half = (shot: string, x: number): Layer => gun === 'PISTOL'
       ? { shot, crop: [0, 0, 960, 836], box: [x + 150, 290, 660, 574] }
       : { shot, crop: [80, 70, 800, 697], box: [x, 150, 960, 836] }
-    shots['ba' + i] = { compose: { layers: [half('baOld' + i, 0), half('baNew' + i, 960)] } }
+    shots['ba' + i] = { compose: { background: BOARD, layers: [half('baOld' + i, 0), half('baNew' + i, 960)] } }
   }
   return shots
 }
@@ -154,9 +150,10 @@ export const takes8: Record<string, Shot> = {
   v8k3: { viewer: 'scene=1&map=shopping&gun=0', css: studio,
     cam: [[0, 95, 100, -395, 10, 60, -600, 62], [2.9, 40, 92, -420, 0, 56, -600, 60]],
     actions: [{ at: 0.7, js: tick('destaca faces coplanares') }] },
-  carrapetaSpin: orbit,
-  drawSpin: { compose: { layers: [spin('carrapetaSpin', 1130), spin('w7g', 1480, 2.7)] } },
-  limitSpin: { compose: { layers: [spin('carrapetaSpin', 1380)] } },
+  topSpin: spinning('top'),
+  mglSpin: spinning('mgl'),
+  drawSpin: { compose: { background: SHEET, layers: [spin('topSpin', 1130, 400, 380), spin('mglSpin', 1480, 400, 380, 2.7)] } },
+  limitSpin: { compose: { background: SHEET, layers: [spin('topSpin', 1380, 480, 420)] } },
   ...Object.fromEntries(Object.entries(SCENES).map(([id, scene]) => [id, stagedShot(scene)])),
   ...guns(),
 }

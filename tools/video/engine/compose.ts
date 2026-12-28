@@ -19,6 +19,8 @@ export type Layer = {
   fade?: number
 }
 export type Composition = {
+  /** The colour behind the layers, where they leave part of the frame empty. */
+  background?: string
   grade?: { gamma: number; contrast: number }
   layers: Layer[]
   overlay?: (time: number) => string
@@ -60,7 +62,8 @@ export async function compose(o: Options, spec: Composition, dir: string, first:
       })
       await tab.eval(`(async () => {
         const ctx = document.querySelector('canvas').getContext('2d')
-        ctx.clearRect(0,0,1920,1080)
+        ctx.fillStyle = ${JSON.stringify(spec.background ?? '#17181c')}
+        ctx.fillRect(0,0,1920,1080)
         const labels = document.querySelector('#labels')
         labels.innerHTML = ${JSON.stringify(spec.overlay?.(time) ?? '')}
         const full = [0,0,1920,1080]

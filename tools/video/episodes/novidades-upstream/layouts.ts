@@ -48,35 +48,82 @@ export function grid(shots: string[], columns: number, rows: number, pop = 0.18)
   })) } }
 }
 
-// One gun model on a plain stage, drawn by the client of the tree being filmed, so two trees compare at one scale.
-export const gunBoard = (gun: string) => `(async () => {
+export const SHEET = '#131313'
+/** The board colour of the gun comparison, which also fills what its halves leave empty. */
+export const BOARD = '#2b2e34'
+
+// a page that draws game models with the client's own Three.js, for boards no viewer screen has
+const studio = (width: number, height: number, background: string, body: string) => `(async () => {
   const names = performance.getEntriesByType('resource').map(r => r.name)
   const T = await import(names.find(n => n.includes('deps/three.js')))
   const W = await import('/src/game/render/weapons3d.ts')
   const S = await import(names.find(n => n.includes('shared/src/index.ts')))
-  document.body.innerHTML = '<canvas width="960" height="836" style="position:fixed;left:0;top:0;width:960px;height:836px"></canvas>'
+  document.body.innerHTML = '<canvas style="position:fixed;left:0;top:0;width:${width}px;height:${height}px"></canvas>'
   const renderer = new T.WebGLRenderer({ canvas: document.querySelector('canvas'), antialias: true, preserveDrawingBuffer: true })
-  renderer.setSize(960, 836, false)
+  renderer.setSize(${width}, ${height}, false)
   renderer.toneMapping = T.ACESFilmicToneMapping
   const scene = new T.Scene()
-  scene.background = new T.Color('#2b2e34')
+  scene.background = new T.Color('${background}')
+  const light = (color, strength, x, y, z) => {
+    const l = new T.DirectionalLight(color, strength)
+    l.position.set(x, y, z)
+    scene.add(l)
+  }
+  const camera = new T.PerspectiveCamera(28, ${width} / ${height}, 0.5, 2000)
+  const centre = object => {
+    object.updateMatrixWorld(true)
+    return new T.Box3().setFromObject(object)
+  }
+  ${body}
+})()`
+
+// One gun model on a plain stage, drawn by the client of the tree being filmed, so two trees compare at one scale.
+export const gunBoard = (gun: string) => studio(960, 836, BOARD, `
   scene.add(new T.HemisphereLight('#ffffff', '#8a919c', 5))
-  const key = new T.DirectionalLight('#ffffff', 6), fill = new T.DirectionalLight('#cfe0ff', 4)
-  key.position.set(-60, 40, 10)
-  fill.position.set(-30, 10, 50)
-  scene.add(key, fill)
+  light('#ffffff', 6, -60, 40, 10)
+  light('#cfe0ff', 4, -30, 10, 50)
   const model = W.buildWeapon(S.WEAPON[${JSON.stringify(gun)}]).group
-  model.updateMatrixWorld(true)
-  model.position.sub(new T.Box3().setFromObject(model).getCenter(new T.Vector3()))
+  model.position.sub(centre(model).getCenter(new T.Vector3()))
   const pivot = new T.Group()
   pivot.add(model)
   scene.add(pivot)
-  const camera = new T.PerspectiveCamera(28, 960 / 836, 1, 1000)
   window.__draw = (angle, length) => {
     pivot.rotation.y = angle
     const d = length * 2.35
     camera.position.set(-d, d * 0.2, 0)
     camera.lookAt(0, 0, 0)
     renderer.render(scene, camera)
+  }`)
+
+// The dropped Carrapeta or the golden Azeitadora turning, on the colour of the card sheet over it.
+export const turntable = (item: 'top' | 'mgl') => studio(880, 880, SHEET, `
+  scene.add(new T.HemisphereLight('#fff6dc', '#a08a50', 5))
+  light('#ffffff', 6, -60, 60, 40)
+  light('#ffe9b0', 4, 50, 20, 40)
+  const top = ${item === 'top'}
+  let turn
+  if (top) {
+    const C = await import('/src/game/render/carrapeta.ts')
+    const view = new C.CarrapetaView(scene)
+    turn = time => view.update({ kind: 'dropped', x: 0, y: 0, z: 0 }, undefined, time,
+      { carrapetaAura: false, carrapetaGlowPulse: false }, false)
+    turn(0)
+  } else {
+    const model = W.buildSingleWeapon(S.WEAPON.MGL, 0, 'carrapeta').group
+    model.position.sub(centre(model).getCenter(new T.Vector3()))
+    const pivot = new T.Group()
+    pivot.add(model)
+    scene.add(pivot)
+    turn = time => { pivot.rotation.y = time / 3 * Math.PI * 2 }
+    turn(0)
   }
-})()`
+  const box = centre(scene), middle = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3())
+  const d = Math.max(size.x, size.y, size.z) * (top ? 3.1 : 2.45)
+  camera.fov = 26
+  camera.updateProjectionMatrix()
+  camera.position.set(middle.x, middle.y + d * 0.22, middle.z + d)
+  camera.lookAt(middle)
+  window.__draw = time => {
+    turn(time)
+    renderer.render(scene, camera)
+  }`)

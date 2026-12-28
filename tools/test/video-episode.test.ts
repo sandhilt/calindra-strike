@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import { markup, placeCards } from '../video/engine/cards.ts'
+import { cameraHook } from '../video/engine/camera.ts'
 import { layerFrame } from '../video/engine/compose.ts'
 import { needsBefore, validateShot } from '../video/engine/film.ts'
 import { stageProblems } from '../video/game/stage.ts'
@@ -92,6 +94,12 @@ test('every change of subject gets a banner or a breath, and finished chapters f
     assert.equal(!!bannerAt(b.start + 0.5), listed && !announced && b.id !== 'shop', b.id)
   }
   assert.equal(topicsAt(total - 8 - 6).match(/<i>✓/g)?.length, TOPICS.length - 1)
+})
+
+test('the film leaves out the bomb site letters at the size the game draws them', () => {
+  const bomb = readFileSync(new URL('../../client/src/game/render/bomb.ts', import.meta.url), 'utf8')
+  const size = bomb.match(/SITE_LABEL_SIZE_UNITS = (\d+)/)?.[1]
+  assert.ok(cameraHook.includes('this.scale.x === ' + size))
 })
 
 test('the hand staged scenes are clear, in frame and on the floor', () => {

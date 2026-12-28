@@ -28,12 +28,19 @@ export interface OutfitKit {
   readonly boots: string;
 }
 
-/** The merged meshes of an outfit. A part is null when the outfit has none of it. */
-export interface OutfitGeometry {
+/** The meshes an outfit draws. Each one replaces the soldier parts it covers (see `outfitParts`). */
+export interface OutfitParts {
+  /** Replaces the soldier's head box and cap: the helmet colour, one mesh. */
+  readonly helmet: THREE.BufferGeometry;
+  /** The kit's head boxes, in their own colours. */
   readonly head: THREE.BufferGeometry;
-  readonly torso: THREE.BufferGeometry;
-  readonly body: THREE.BufferGeometry | null;
+  /** The kit's torso boxes, in their own colours. Null when the kit has none. */
+  readonly torso: THREE.BufferGeometry | null;
+  /** Replaces the soldier's torso box: the player colour, with the body boxes and, in a team mode, the shirt. */
+  readonly playerTorso: THREE.BufferGeometry;
+  /** The shirt in its own colour (free-for-all). Null when the kit has none or the shirt follows the team. */
   readonly shirt: THREE.BufferGeometry | null;
+  /** Replaces the soldier's boots on each leg, with the kit's feet. Null when the kit has no feet. */
   readonly feet: THREE.BufferGeometry | null;
 }
 
@@ -244,8 +251,6 @@ const OUTFIT_KITS: { readonly [K in Exclude<OutfitKey, 'none'>]: OutfitKit } = {
   },
 };
 
-const built = new Map<OutfitKey, OutfitGeometry>();
-
 /** The kit of an outfit by its index in `OUTFITS`, or null for the plain soldier. */
 export function outfitKitFor(id: OutfitId): OutfitKit | null {
   const key = OUTFITS[id]?.key;
@@ -255,17 +260,37 @@ export function outfitKitFor(id: OutfitId): OutfitKit | null {
 
 const optional = (label: string, boxes: readonly KitBox[]): THREE.BufferGeometry | null => (boxes.length > 0 ? mergeKit(label, boxes) : null);
 
-/** Merged meshes built once per outfit and shared by every avatar that wears it. */
-export function outfitGeometry(kit: OutfitKit): OutfitGeometry {
-  const cached = built.get(kit.key);
+/** A colour as the vertex colour a box takes. */
+const colorNumber = (hex: string): number => Number.parseInt(hex.slice(1), 16);
+
+const partsCache = new Map<string, OutfitParts>();
+
+/**
+ * The kit's head, torso and feet meshes as a plain-soldier view: the torso is the player torso, which carries the body boxes.
+ * Kept for the avatar tests that check where an outfit's meshes attach.
+ */
+export function outfitGeometry(kit: OutfitKit): { head: THREE.BufferGeometry; torso: THREE.BufferGeometry; feet: THREE.BufferGeometry | null } {
+  const parts = outfitParts(kit, false);
+  return { head: parts.head, torso: parts.playerTorso, feet: parts.feet };
+}
+
+/**
+ * The meshes an outfit draws, built once per kit and shirt rule. Each one replaces the soldier parts it covers, so an outfit adds
+ * at most two draw calls: the helmet replaces the head box and cap, the player torso replaces the torso box, and the feet replace the boots.
+ */
+export function outfitParts(kit: OutfitKit, shirtOwnColour: boolean): OutfitParts {
+  const id = `${kit.key}:${shirtOwnColour}`;
+  const cached = partsCache.get(id);
   if (cached) return cached;
-  const geometry: OutfitGeometry = {
+  const shirtInBody = kit.shirt !== null && !shirtOwnColour ? kit.shirt.boxes : [];
+  const built: OutfitParts = {
+    helmet: mergeKit(`outfit ${kit.key} helmet`, [box(14, 12, 14, 0, 8.5, 0, 0), box(15, 3, 15, 0, 13.5, 0, 0)]),
     head: mergeKit(`outfit ${kit.key} head`, kit.head),
-    torso: mergeKit(`outfit ${kit.key} torso`, kit.torso),
-    body: optional(`outfit ${kit.key} body`, kit.body),
-    shirt: kit.shirt ? mergeKit(`outfit ${kit.key} shirt`, kit.shirt.boxes) : null,
-    feet: optional(`outfit ${kit.key} feet`, kit.feet),
+    torso: optional(`outfit ${kit.key} torso`, kit.torso),
+    playerTorso: mergeKit(`outfit ${kit.key} player torso`, [box(24, 21, 14, 0, 14, 0, 0), ...kit.body, ...shirtInBody]),
+    shirt: kit.shirt !== null && shirtOwnColour ? mergeKit(`outfit ${kit.key} shirt`, kit.shirt.boxes) : null,
+    feet: kit.feet.length > 0 ? mergeKit(`outfit ${kit.key} feet`, [box(10, 5, 13, 0, -29.5, -1.5, colorNumber(kit.boots)), ...kit.feet]) : null,
   };
-  built.set(kit.key, geometry);
-  return geometry;
+  partsCache.set(id, built);
+  return built;
 }

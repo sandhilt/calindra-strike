@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OUTFITS } from '@calindra-strike/shared';
 import { coplanarFaces } from '../src/debug/coplanar-faces.ts';
 import { type KitBox, FESTIVE_KITS } from '../src/game/render/festive-kits.ts';
-import { outfitGeometry, outfitKitFor, type OutfitKit, shirtColorFor } from '../src/game/render/outfit-kits.ts';
+import { outfitKitFor, outfitParts, type OutfitKit, shirtColorFor } from '../src/game/render/outfit-kits.ts';
 
 /** The visor on the front of the head, in head units. The soldier's trousers and boots, which no outfit may copy. */
 const VISOR = { minX: -6, maxX: 6, minY: 5.5, maxY: 10.5, frontZ: -7.4 };
@@ -130,9 +130,9 @@ test('no outfit is taller above the head or wider past the torso than the limits
 
 test('each part builds as one shared mesh with no coplanar visible faces', () => {
   for (const kit of kits()) {
-    const geometry = outfitGeometry(kit);
-    assert.equal(outfitGeometry(kit), geometry, 'built once and shared');
-    const parts = [geometry.head, geometry.torso, geometry.body, geometry.shirt, geometry.feet].filter((p): p is THREE.BufferGeometry => p !== null);
+    const geometry = outfitParts(kit, false);
+    assert.equal(outfitParts(kit, false), geometry, 'built once and shared');
+    const parts = [geometry.helmet, geometry.head, geometry.torso, geometry.playerTorso, geometry.shirt, geometry.feet].filter((p): p is THREE.BufferGeometry => p !== null);
     for (const part of parts) {
       assert.ok(part.getAttribute('position').count > 0);
       assert.equal(part.index, null);

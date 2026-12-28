@@ -8,7 +8,7 @@ import { disposeMeshes } from './dispose-meshes.ts';
 import { firingPistol, type PistolHand } from './dual-pistols.ts';
 import { buildWeapon, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
 import { festiveGeometry, festiveKitFor } from './festive-kits.ts';
-import { outfitGeometry, outfitKitFor, shirtColorFor } from './outfit-kits.ts';
+import { outfitKitFor, outfitParts, shirtColorFor } from './outfit-kits.ts';
 import { avatarHand } from '../shield-view.ts';
 
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -216,6 +216,7 @@ export class Avatar {
     this.color = color;
     this.look = look;
     const kit = look.outfit === undefined ? null : outfitKitFor(look.outfit);
+    const parts = kit ? outfitParts(kit, look.shirt !== undefined) : null;
     const body = this.mat({ color, roughness: 0.6 });
     const headBody = look.helmet === undefined ? body : this.mat({ color: look.helmet, roughness: 0.6 });
     const dark = this.mat({ color: look.trim, roughness: 0.8 });
@@ -249,7 +250,7 @@ export class Avatar {
         this.knees.push(knee);
       } else {
         part(leg, 9, 28, 10, pants, 0, -14, 0);
-        part(leg, 10, 5, 13, boots, 0, -29.5, -1.5);
+        if (!parts?.feet) part(leg, 10, 5, 13, boots, 0, -29.5, -1.5);
       }
       part(leg, 9.4, 4, 2, dark, 0, -12, -5.2);
       this.root.add(leg);
@@ -257,7 +258,8 @@ export class Avatar {
 
     this.upper.position.y = AVATAR_HIP_Y;
     part(this.upper, 24, 6, 14, dark, 0, 1, 0);
-    part(this.upper, AVATAR_TORSO_WIDTH, 21, AVATAR_TORSO_DEPTH, body, 0, 14, 0);
+    if (parts) this.upper.add(outfitMesh(parts.playerTorso, body));
+    else part(this.upper, AVATAR_TORSO_WIDTH, 21, AVATAR_TORSO_DEPTH, body, 0, 14, 0);
     part(this.upper, 19, 14, 2.4, dark, 0, 14, -8);
     part(this.upper, 19.2, 1.8, 2.6, lime, 0, 19, -8.2);
     part(this.upper, 17, 18, AVATAR_PACK_DEPTH, dark, 0, 14, AVATAR_PACK_Z);
@@ -267,8 +269,12 @@ export class Avatar {
 
     this.head.position.set(0, AVATAR_HEAD_Y - AVATAR_HIP_Y, 0);
     part(this.head, 7, 4, 7, dark, 0, 1, 0);
-    part(this.head, AVATAR_HEAD_WIDTH, 12, AVATAR_HEAD_WIDTH, headBody, 0, 8.5, 0);
-    part(this.head, 15, 3, 15, look.helmet === undefined ? dark : headBody, 0, 13.5, 0);
+    if (parts) {
+      this.head.add(outfitMesh(parts.helmet, headBody));
+    } else {
+      part(this.head, AVATAR_HEAD_WIDTH, 12, AVATAR_HEAD_WIDTH, headBody, 0, 8.5, 0);
+      part(this.head, 15, 3, 15, dark, 0, 13.5, 0);
+    }
     part(this.head, 12, 5, 2, visor, 0, 8, -7.4);
     part(this.head, 12.2, 0.8, 2.2, lime, 0, 5.4, -7.5);
     if (look.festive) {
@@ -277,14 +283,15 @@ export class Avatar {
       this.head.add(kit);
     }
     this.upper.add(this.head);
-    if (kit) {
-      const geometry = outfitGeometry(kit);
-      const material = this.mat({ vertexColors: true, roughness: 0.85 });
-      this.head.add(outfitMesh(geometry.head, material));
-      this.upper.add(outfitMesh(geometry.torso, material));
-      if (geometry.body) this.upper.add(outfitMesh(geometry.body, body));
-      if (geometry.shirt) this.upper.add(outfitMesh(geometry.shirt, this.mat({ color: look.shirt ?? color, roughness: 0.85 })));
-      if (geometry.feet) for (const leg of [this.legL, this.legR]) leg.add(outfitMesh(geometry.feet, material));
+    if (parts) {
+      const kitMaterial = this.mat({ vertexColors: true, roughness: 0.85 });
+      this.head.add(outfitMesh(parts.head, kitMaterial));
+      if (parts.torso) this.upper.add(outfitMesh(parts.torso, kitMaterial));
+      if (parts.shirt) this.upper.add(outfitMesh(parts.shirt, this.mat({ color: look.shirt ?? color, roughness: 0.85 })));
+      if (parts.feet) {
+        const feetMaterial = this.mat({ vertexColors: true, roughness: 0.85 });
+        for (const leg of [this.legL, this.legR]) leg.add(outfitMesh(parts.feet, feetMaterial));
+      }
     }
 
     // weapon + arms rotate with pitch around the shoulders

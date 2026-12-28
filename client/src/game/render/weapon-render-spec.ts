@@ -81,7 +81,7 @@ export interface GeometryByFamily {
     /** A stripper clip the supporting hand presses in from above: its seat on the receiver, in model units. */
     clip?: [number, number, number];
   };
-  shotgun: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; magazine: Box };
+  shotgun: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; magazine: Box; };
   sniper: {
     receiver: Box; barrel: Box; stock: Stock; optic: Cylinder; magazine: Magazine;
     /** How the scope's glass is drawn: `ScopeGlass`. */
@@ -942,7 +942,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       stock: { kind: 'fixed', shape: [2.8, 3.6, 12.5, 0.25, 9.6], finish: 'wood', pitch: 0.08 },
       glass: 'green-ringed', optic: [1.2, 11, 5.7, -3.8],
       magazine: [2, 3.4, 3.5, -1.8, -5.75, 0],
-      clip: [0, 3.45, -6],
+      clip: [-2, 3.45, -6],
     },
     kick: jolt(1.15),
     supportGrip: [-0.45, -0.7, -14],

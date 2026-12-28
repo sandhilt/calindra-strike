@@ -86,13 +86,13 @@ test('the rounds do not show before the in cue: the clip and the shells come onl
   assert.equal(reloadMechanism(WEAPON.LMG).kind, 'belt');
 });
 
-test('the ullr clip is built on the receiver and shown only from the bolt start, seated at rest', () => {
+test('the ullr clip comes up as the bolt opens, rides through the push and is gone before the bolt shuts', () => {
   const model = buildSingleWeapon(WEAPON.ULLR);
   assert.ok(model.rig.clip && model.rig.clipRest, 'the ullr has a stripper clip');
   const ullr = LONG_GUN_MOVES.boltShortThrow;
-  const before = movesAt(ullr, 0, { phase: 'in', t: 1, shell: 0 });
-  assert.equal(before.clipShow, 0, 'the clip is hidden through the in phase');
-  const during = movesAt(ullr, 0, { phase: 'bolt', t: 0.3, shell: 0 });
-  assert.equal(during.clipShow, 1, 'the clip is shown while the bolt is worked');
-  assert.equal(movesAt(ullr, 0, { phase: 'bolt', t: 1, shell: 0 }).clipShow, 0, 'the clip is hidden again at the end');
+  assert.equal(movesAt(ullr, 0, { phase: 'out', t: 0.3, shell: 0 }).clipShow, 0, 'hidden while the bolt is drawn');
+  const seated = movesAt(ullr, 0, { phase: 'in', t: 0.2, shell: 0 });
+  assert.deepEqual([seated.clipShow, seated.clipX, seated.clipY, seated.clipZ, seated.clipPush, seated.boltPull], [1, 0, 0, 0, 0, 1]);
+  assert.equal(movesAt(ullr, 0, { phase: 'bolt', t: 0.4, shell: 0 }).clipShow, 0, 'the empty clip is gone');
+  assert.equal(movesAt(ullr, 0, { phase: 'bolt', t: 0.4, shell: 0 }).boltPull, 0, 'the bolt is shut');
 });

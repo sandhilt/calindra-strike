@@ -70,6 +70,10 @@ export interface MoveKey {
   readonly clip?: PartMove;
   /** Whether the loose part is shown, 0 hidden .. 1 shown. */
   readonly show?: number;
+  /** How far the rounds on a stripper clip have been pushed down into the gun, 0..1. */
+  readonly push?: number;
+  /** How far the emptied stripper clip has flown off the gun, 0..1. */
+  readonly fling?: number;
 }
 
 export interface MovesTrack {
@@ -103,6 +107,8 @@ export interface MoveOffsets {
   clipY: number;
   clipZ: number;
   clipShow: number;
+  clipPush: number;
+  clipFling: number;
   boltPull: number;
   boltLift: number;
 }
@@ -112,7 +118,7 @@ export const NO_MOVES: Readonly<MoveOffsets> = {
   spareX: 0, spareY: 0, spareZ: 0, spareRx: 0, spareRy: 0, spareRz: 0,
   oldX: 0, oldY: 0, oldZ: 0, oldRx: 0, oldRy: 0, oldRz: 0,
   supportX: 0, supportY: 0, supportZ: 0,
-  clipX: 0, clipY: 0, clipZ: 0, clipShow: 0,
+  clipX: 0, clipY: 0, clipZ: 0, clipShow: 0, clipPush: 0, clipFling: 0,
   boltPull: 0, boltLift: 0,
 };
 
@@ -154,6 +160,8 @@ export const CHANNELS: readonly Channel[] = [
   add('clipX', (k) => k.clip?.x),
   add('clipY', (k) => k.clip?.y),
   add('clipZ', (k) => k.clip?.z),
+  add('clipPush', (k) => k.push),
+  add('clipFling', (k) => k.fling),
   { field: 'clipShow', read: (k) => k.show, mode: 'set' },
   { field: 'boltPull', read: (k) => k.bolt?.pull, mode: 'set' },
   { field: 'boltLift', read: (k) => k.bolt?.lift, mode: 'set' },

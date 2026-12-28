@@ -243,7 +243,8 @@ test('the magazine guns all clear the empty, seat the spare and work the action 
   for (const def of WEAPONS) {
     const timing = def.reloadTiming;
     const mechanism = reloadMechanism(def.id);
-    if (!timing || timing.kind !== 'magazine' || mechanism.kind !== 'magazine') continue;
+    // A clip-fed gun exchanges no magazine (`reload-hands.test.ts` holds it to its clip).
+    if (!timing || timing.kind !== 'magazine' || mechanism.kind !== 'magazine' || mechanism.release === 'stays') continue;
     const { outTicks, inTicks, boltTicks } = timing;
     const at = (tick: number) => reloadPose(reloadCursor(timing, tick, 0), def.id);
 

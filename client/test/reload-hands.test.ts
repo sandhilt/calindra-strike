@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RELOAD_CUE_AT, WEAPON, WEAPONS, reloadCursor, reloadTotalTicks } from '@calindra-strike/shared';
 import { buildSingleWeapon, poseFeed } from '../src/game/render/weapons3d.ts';
 import { reloadMechanism, reloadPose, shellPickupOf } from '../src/game/render/reload-anim.ts';
-import { MAG_FALL_UNITS, type MagazinePair, poseMagazines, supportHandAt } from '../src/game/render/reload-hands.ts';
+import { MAG_FALL_UNITS, type MagazinePair, poseClip, poseMagazines, supportHandAt } from '../src/game/render/reload-hands.ts';
 import { reachedPath } from '../src/game/render/belt-anim.ts';
 import { SPARE_APPEARS_DELAY, type ActionClose, type ReloadMechanism } from '../src/game/render/reload-style.ts';
 import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
@@ -86,7 +86,8 @@ test('the supporting hand is on the fresh magazine all the way into the well', (
     const mechanism = reloadMechanism(def.id);
     if (!timing || timing.kind !== 'magazine' || mechanism.kind !== 'magazine') continue;
     // The Corvos have a gun in each hand: their magazines arrive with no third hand to carry them.
-    if (renderSpec(def.id).dual) continue;
+    // A clip-fed gun keeps its magazine: the next test holds its glove to the clip instead.
+    if (renderSpec(def.id).dual || mechanism.release === 'stays') continue;
     const model = buildSingleWeapon(def.id);
     const { rig } = model;
     assert.ok(rig.magazine);
@@ -121,6 +122,27 @@ test('the supporting hand is on the fresh magazine all the way into the well', (
     assert.ok(closed <= timing.outTicks,
       `${def.tag}: the hand only takes the magazine ${closed - timing.outTicks} ticks after it starts into the well`);
   }
+});
+
+test('a clip-fed gun keeps its magazine in, with the glove at the clip while the thumb pushes the rounds', () => {
+  const def = WEAPONS[WEAPON.ULLR];
+  const timing = def.reloadTiming;
+  assert.ok(timing?.kind === 'magazine');
+  const { rig } = buildSingleWeapon(def.id);
+  assert.ok(rig.clip && rig.clipRest && rig.clipRounds && rig.clipThumb);
+  const glove = new THREE.Vector3();
+  let pushed = 0;
+  for (let frame = 0; frame <= 20; frame++) {
+    const pose = reloadPose({ phase: 'in', t: 0.15 + 0.6 * frame / 20, shell: 0 }, def.id);
+    assert.equal(pose.magGone, false);
+    assert.equal(pose.spareVisible, false);
+    poseClip(rig, pose);
+    supportHandAt(rig, pose, null, new THREE.Vector3(), glove);
+    assert.ok(rig.clip.visible, 'the clip stays on the action');
+    assert.ok(glove.distanceTo(rig.clip.position) <= 9, 'the glove is at the end of the clip');
+    pushed = pose.clipPush;
+  }
+  assert.equal(pushed, 1, 'the rounds are home on the in cue');
 });
 
 /**

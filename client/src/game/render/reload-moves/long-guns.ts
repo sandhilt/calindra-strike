@@ -22,21 +22,31 @@ const mjolnir: MovesTrack = {
   ],
 };
 
-/** Ullr Scout: the gun tips its open action towards the player, the bolt held back. The hand brings a clip of cartridges down from above and presses it into the receiver, then brings the second one; the bolt shuts once it is seated. The clip is shown only from the bolt's start, after the magazine has seated. */
+/** Where the Ullr is held for its clip: across the middle of the view, muzzle to the left, the open action rolled to the eye. */
+const ULLR_SHOWN = { pitch: 0.05, yaw: 1.15, roll: 0.35, side: 4.4, up: 3.9, toward: -3.1 } as const;
+
+/**
+ * Ullr Scout: the bolt goes back and stays back. The hand brings a clip of five rounds up, sets it over the open action, the
+ * thumb pushes the rounds down (home on the in cue), the empty clip flies off and the bolt shuts.
+ */
 const ullr: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.5, gun: { pitch: 0.9 }, bolt: { pull: 1, lift: 1 } }),
-    key({ phase: 'in', at: 0.9, gun: { pitch: 0.9 }, spare: { y: 0 }, bolt: { pull: 1, lift: 1 } }),
-    key({ phase: 'bolt', at: 0.05, gun: { pitch: 0.9 }, bolt: { pull: 1, lift: 1 } }),
-    key({ phase: 'bolt', at: 0, show: 0, clip: { y: 0 } }),
-    key({ phase: 'bolt', at: 0.12, show: 1, clip: { y: 2.5 } }),
-    key({ phase: 'bolt', at: 0.2, show: 1, clip: { y: 2.5 } }),
-    key({ phase: 'bolt', at: 0.28, clip: { y: 0 } }),
-    key({ phase: 'bolt', at: 0.36, clip: { y: 2.5 } }),
-    key({ phase: 'bolt', at: 0.44, clip: { y: 2.5 } }),
-    key({ phase: 'bolt', at: 0.52, show: 1, clip: { y: 0 } }),
-    key({ phase: 'bolt', at: 0.6, show: 0, bolt: { pull: 0, lift: 0 } }),
-    key({ phase: 'bolt', at: 0.8, gun: { pitch: 0 } }),
+    key({ phase: 'out', at: 0.12, bolt: { pull: 0, lift: 0 } }),
+    key({ phase: 'out', at: 0.2, bolt: { pull: 0, lift: 1 } }),
+    key({ phase: 'out', at: 0.42, gun: ULLR_SHOWN, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'out', at: 0.5, show: 0, clip: { x: -5, y: -7, z: -8 } }),
+    key({ phase: 'out', at: 0.66, show: 1, clip: { x: -4, y: -3, z: -6 } }),
+    key({ phase: 'out', at: 0.9, clip: { x: -0.5, y: 3, z: 0 } }),
+    key({ phase: 'in', at: 0.1, show: 1, clip: { x: 0, y: 0, z: 0 } }),
+    key({ phase: 'in', at: 0.34, push: 0, gun: ULLR_SHOWN }),
+    key({ phase: 'in', at: 0.55, gun: { ...ULLR_SHOWN, up: ULLR_SHOWN.up - 0.5 } }),
+    key({ phase: 'in', at: 0.75, push: 1, gun: { ...ULLR_SHOWN, up: ULLR_SHOWN.up - 1 } }),
+    key({ phase: 'in', at: 0.8, fling: 0, gun: ULLR_SHOWN }),
+    key({ phase: 'bolt', at: 0.14, show: 1, fling: 1 }),
+    key({ phase: 'bolt', at: 0.16, show: 0, gun: ULLR_SHOWN, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.4, bolt: { pull: 0, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.55, gun: ULLR_SHOWN, bolt: { pull: 0, lift: 0 } }),
+    key({ phase: 'bolt', at: 0.9, gun: { pitch: 0, yaw: 0, roll: 0, side: 0, up: 0, toward: 0 }, push: 1, fling: 1 }),
   ],
 };
 

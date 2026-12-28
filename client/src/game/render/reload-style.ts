@@ -31,8 +31,9 @@ export interface MagazineMechanism {
   /**
    * `drops`: the catch is pressed and the empty falls free while the hand is already fetching the spare.
    * `stripped`: the hand pulls the empty out and brings the spare in its place.
+   * `stays`: the magazine is not changed; the gun is topped up through its open action from a stripper clip (`clipPose`).
    */
-  release: 'drops' | 'stripped';
+  release: 'drops' | 'stripped' | 'stays';
   /** The whole choreography of the reload, if the style has one (see `reload-track.ts`); absent, the mechanism runs as it always did. */
   readonly moves?: MovesTrack;
   /** Share of the out phase by which the empty magazine has left the view. */
@@ -238,11 +239,11 @@ export const RELOAD_STYLES = {
     seat: [-0.15, 0.25], seatTaps: 1, dip: 0, settle: [0, 0.5],
     action: { pull: 1, lift: true, hand: 'shooting', work: [0.08, 0.39, 0.42, 0.54] },
   }),
-  /** Ullr Scout: a short, quick throw of the bolt with the gun barely off the shoulder. */
+  /** Ullr Scout: the magazine stays in; the bolt is held open while five rounds are pushed in from a stripper clip. */
   boltShortThrow: exchange({ moves: LONG_GUN_MOVES.boltShortThrow,
-    release: 'stripped', clearAt: 0.6, approach: 0.36, rockRad: 0.22, spareFrom: [0, 0],
+    release: 'stays', clearAt: 0, approach: 0, rockRad: 0, spareFrom: [0, 0],
     seat: [-0.05, 0.14], seatTaps: 1, dip: 0, settle: [0, 0.3],
-    action: { pull: 0.55, lift: true, hand: 'shooting', work: [0.1, 0.26, 0.28, 0.38] },
+    action: { pull: 1, lift: true, hand: 'shooting', work: [0.1, 0.26, 0.28, 0.38] },
   }),
   /** Fenrir G3: the handle is pulled up into the notch at the front of its tube and slapped home. */
   sniperSlapHandle: exchange({ moves: LONG_GUN_MOVES.sniperSlapHandle,

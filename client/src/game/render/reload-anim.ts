@@ -152,7 +152,29 @@ function actionAt(close: ActionClose, t: number): { pull: number; lift: number }
   return { pull, lift };
 }
 
-function magazinePose({ phase, t }: ReloadCursor, m: MagazineMechanism): ReloadPose {
+/**
+ * A gun topped up from a stripper clip: its magazine stays put. The shooting hand works the bolt open at the start and shut at the
+ * end, and the supporting hand is away from its grip from the moment it fetches the clip until the clip is empty. The clip itself,
+ * the open bolt and the gun's turn are the style's track.
+ */
+function clipPose({ phase, t }: ReloadCursor, m: MagazineMechanism): ReloadPose {
+  const pose = { ...RESTING_RELOAD_POSE };
+  if (phase === 'out') {
+    pose.boltHand = ramp(t, 0, 0.24) * (1 - ramp(t, 0.44, 0.62));
+    pose.hand = ramp(t, 0.42, 0.72);
+  }
+  if (phase === 'in') {
+    pose.hand = 1 - ramp(t, 0.8, 1);
+    pose.boltHand = ramp(t, 0.7, 1);
+    pose.seatKick = seatingKick(m, t);
+  }
+  if (phase === 'bolt') pose.boltHand = 1 - ramp(t, 0.6, 0.95);
+  return pose;
+}
+
+function magazinePose(cursor: ReloadCursor, m: MagazineMechanism): ReloadPose {
+  if (m.release === 'stays') return clipPose(cursor, m);
+  const { phase, t } = cursor;
   const pose = { ...RESTING_RELOAD_POSE };
   const { clearAt, approach, rockRad, release, settle, seat, seatTaps, spareFrom, action } = m;
   const [inward, forward] = spareFrom;

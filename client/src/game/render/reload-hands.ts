@@ -51,17 +51,26 @@ const ON_FEED = new THREE.Vector3();
 const ON_COVER = new THREE.Vector3();
 const FALLEN = new THREE.Vector3();
 const TRACK_HAND = new THREE.Vector3();
-const TO_CLIP = new THREE.Vector3();
 const TRACK_CLIP = new THREE.Vector3();
 
-/** How far above the clip the glove's knuckles sit while it presses the clip in (model units, a tuning value). */
-const CLIP_HAND_HOVER_UNITS = 1.2;
+/** How far the glove's thumb travels as it pushes the rounds off a clip (model units, a tuning value). */
+const CLIP_PUSH_UNITS = 4.6;
+/** Where the emptied clip flies to from its seat, and how far it tumbles (model units and radians, tuning values). */
+const CLIP_FLIGHT = new THREE.Vector3(-2, 9, 6);
+const CLIP_TUMBLE_RAD = 4;
 
 /** Seats a stripper clip on its track offset, and shows it while the track says so. */
 export function poseClip(rig: ReloadRig, pose: ReloadPose): void {
   if (!rig.clip || !rig.clipRest) return;
-  rig.clip.visible = pose.clipShow > 0.5;
-  rig.clip.position.copy(rig.clipRest).add(TRACK_CLIP.set(pose.clipX, pose.clipY, pose.clipZ));
+  rig.clip.visible = pose.clipShow > 0.5 && pose.clipFling < 0.97;
+  rig.clip.position.copy(rig.clipRest).add(TRACK_CLIP.set(pose.clipX, pose.clipY, pose.clipZ)).addScaledVector(CLIP_FLIGHT, pose.clipFling);
+  rig.clip.rotation.x = CLIP_TUMBLE_RAD * pose.clipFling;
+  if (rig.clipRounds) rig.clipRounds.scale.y = Math.max(0.01, 1 - pose.clipPush);
+  if (rig.clipRounds) rig.clipRounds.visible = pose.clipPush < 0.98;
+  if (rig.clipThumb) {
+    rig.clipThumb.visible = pose.clipFling === 0;
+    rig.clipThumb.position.y = -pose.clipPush * CLIP_PUSH_UNITS;
+  }
 }
 
 /** The hold on a magazine standing where `at` puts it, in the gun's own frame. */
@@ -101,7 +110,9 @@ export function supportHandAt(
   shellPickup: THREE.Vector3,
   out: THREE.Vector3,
 ): THREE.Vector3 {
-  if (magazines && rig.magazineGrip) {
+  if (rig.clipRest && rig.clipGrip) {
+    out.copy(rig.clipRest).add(rig.clipGrip).add(TRACK_CLIP.set(pose.clipX, pose.clipY, pose.clipZ));
+  } else if (magazines && rig.magazineGrip) {
     gripOn(rig.magazineGrip, magazines.spare, out);
     if (pose.spareHand < 1) {
       out.lerp(gripOn(rig.magazineGrip, magazines.magazine, ON_EMPTY), 1 - pose.spareHand);
@@ -112,9 +123,6 @@ export function supportHandAt(
     }
   } else {
     out.copy(rig.handTarget);
-  }
-  if (rig.clip && rig.clipRest && pose.clipShow > 0) {
-    out.lerp(TO_CLIP.copy(rig.clipRest).add(TRACK_CLIP.set(pose.clipX, pose.clipY + CLIP_HAND_HOVER_UNITS, pose.clipZ)), pose.clipShow);
   }
   out.sub(rig.supportGrip).multiplyScalar(pose.hand);
   if (rig.shell && rig.bolt) {

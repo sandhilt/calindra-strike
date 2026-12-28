@@ -12,9 +12,12 @@ import {
   FRYER_BUBBLE_RISE_UNITS,
   FRYER_CYCLE_SECONDS,
   FRYER_GRATE_TOP_UNITS,
+  FRYER_OIL_HALF_X_UNITS,
+  FRYER_OIL_HALF_Z_UNITS,
   FRYER_SHAKE_UNITS,
   fryerBasketPose,
   fryerBubblePose,
+  fryerFriesBrowning,
   type FryerBasketPose,
   type FryerBubblePose,
 } from '../src/game/render/prop-motion.ts';
@@ -102,6 +105,22 @@ test('the shake is small and only happens while the basket rests on the grate, f
   for (const pose of edges) assert.ok(Math.hypot(pose.shakeX, pose.shakeZ) < 1e-6, 'the shake starts and ends at rest');
 });
 
+test('the fries go in raw, brown in the oil, darken as they come out, and loop with no jump', () => {
+  const browning = (seconds: number, seed = 0) => fryerFriesBrowning(seconds, seed);
+  assert.equal(browning(0), 0, 'raw as the basket goes in');
+  assert.ok(Math.abs(browning(at(0.5)) - 0.5) < 1e-9, 'golden when the dwell ends');
+  assert.ok(browning(at(0.7)) > 0.5 && browning(at(0.7)) < 1, 'darkening as it comes out');
+  assert.ok(browning(at(0.95)) < browning(at(0.8)), 'back to raw while it rests raised');
+  let previous = browning(0);
+  for (let i = 1; i <= 6000; i++) {
+    const value = browning((i / 6000) * FRYER_CYCLE_SECONDS);
+    assert.ok(value >= 0 && value <= 1, `sample ${i} stays in range`);
+    assert.ok(Math.abs(value - previous) < 0.01, `sample ${i} does not jump`);
+    previous = value;
+  }
+  for (const seed of [0, 0.37]) assert.ok(Math.abs(browning(1.3, seed) - browning(1.3 + FRYER_CYCLE_SECONDS * 2, seed)) < 1e-9, 'loops');
+});
+
 test('the basket motion loops exactly, and neighbouring fryers do not dip in step', () => {
   for (const seed of [0, 0.37, 0.9]) {
     for (const t of [0.37, 4.2, -1.5]) {
@@ -124,10 +143,10 @@ test('bubbles form on the oil, rise a little and break, fading in and out over t
     spots.add(`${start.dx.toFixed(4)},${start.dz.toFixed(4)}`);
     let peak = 0;
     for (let i = 0; i <= 200; i++) {
-      const pose = bubbleAt(index, (i / 200) * 1.1);
+      const pose = bubbleAt(index, (i / 200) * FRYER_BUBBLE_LIFE_SECONDS);
       assert.ok(pose.alpha >= 0 && pose.alpha <= FRYER_BUBBLE_MAX_ALPHA + 1e-9);
       assert.ok(pose.rise >= 0 && pose.rise <= FRYER_BUBBLE_RISE_UNITS + 1e-9);
-      assert.ok(Math.abs(pose.dx) <= 6 && Math.abs(pose.dz) <= 8, 'a bubble stays on the oil');
+      assert.ok(Math.abs(pose.dx) <= FRYER_OIL_HALF_X_UNITS && Math.abs(pose.dz) <= FRYER_OIL_HALF_Z_UNITS, 'a bubble stays inside the rim');
       peak = Math.max(peak, pose.alpha);
     }
     assert.ok(Math.abs(peak - FRYER_BUBBLE_MAX_ALPHA) < 1e-6, `bubble ${index} reaches full strength`);
@@ -135,7 +154,7 @@ test('bubbles form on the oil, rise a little and break, fading in and out over t
   assert.equal(spots.size, FRYER_BUBBLES, 'bubbles scatter over the oil, none on the same spot');
   for (const t of [0.37, 2.2]) {
     const a = bubbleAt(3, t);
-    const b = bubbleAt(3, t + 1.1 * 4);
+    const b = bubbleAt(3, t + FRYER_BUBBLE_LIFE_SECONDS * 4);
     assert.ok(Math.abs(a.rise - b.rise) < 1e-9 && Math.abs(a.alpha - b.alpha) < 1e-9, 'bubbles loop');
   }
 });
@@ -175,7 +194,7 @@ test('buildProps builds the basket and the bubbles only on high, and disposes th
   assert.equal(disposedBasket, 1);
 
   view.setQuality(QUALITY.high);
-  assert.equal(instanced(view.group).length, 1, 'high rebuilds it on the switch back');
+  assert.equal(instanced(view.group).length, 2, 'high rebuilds the basket and the fries on the switch back');
 
   assert.equal(instanced(buildProps([], () => undefined, QUALITY.high).group).length, 0, 'no fryers, nothing built');
 }));

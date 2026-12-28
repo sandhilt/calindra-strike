@@ -264,10 +264,24 @@ export function fryerBasketPose(out: FryerBasketPose, seconds: number, seed: num
   out.shakeZ = FRYER_SHAKE_UNITS * dwell * Math.cos(phase);
 }
 
-/** Bubbles per fryer, and how they spread over the oil (units from the basket's centre; tuning values). */
+/**
+ * How far the fries have browned, from 0 raw to 1 dark, over one cycle: raw as the basket goes in, golden in the oil, dark
+ * as it comes out, and back to raw while it rests raised, so the cycle loops with no jump.
+ */
+export function fryerFriesBrowning(seconds: number, seed: number): number {
+  const p = lifeFraction(seconds, FRYER_CYCLE_SECONDS, seed);
+  if (p < FRYER_DIP_END) return 0;
+  if (p < FRYER_DWELL_END) return 0.5 * smoothstep((p - FRYER_DIP_END) / (FRYER_DWELL_END - FRYER_DIP_END));
+  if (p < FRYER_RISE_END) return 0.5 + 0.5 * smoothstep((p - FRYER_DWELL_END) / (FRYER_RISE_END - FRYER_DWELL_END));
+  return 1 - smoothstep((p - FRYER_RISE_END) / (1 - FRYER_RISE_END));
+}
+
+/** Bubbles per fryer, and how far from the basket's centre they may form: inside the rim with room for a bubble (units, tuning values). */
 export const FRYER_BUBBLES = 10;
-const FRYER_OIL_HALF_X_UNITS = 6;
-const FRYER_OIL_HALF_Z_UNITS = 8;
+export const FRYER_OIL_HALF_X_UNITS = 5.5;
+export const FRYER_OIL_HALF_Z_UNITS = 6.5;
+/** Second irrational step that spreads the bubbles along Z, beside the golden ratio step used along X. */
+const FRYER_SPOT_STEP_Z = 0.7548776662;
 export const FRYER_BUBBLE_LIFE_SECONDS = 1.1;
 /** How far a bubble rises above the oil before it breaks, in units. */
 export const FRYER_BUBBLE_RISE_UNITS = 1.4;
@@ -287,8 +301,8 @@ export interface FryerBubblePose {
  */
 export function fryerBubblePose(out: FryerBubblePose, index: number, seconds: number, seed: number): void {
   const life = lifeFraction(seconds, FRYER_BUBBLE_LIFE_SECONDS, index / FRYER_BUBBLES + seed);
-  out.dx = (2 * fraction(index * 0.6180339887) - 1) * FRYER_OIL_HALF_X_UNITS;
-  out.dz = (2 * fraction(index * 0.7548776662) - 1) * FRYER_OIL_HALF_Z_UNITS;
+  out.dx = (2 * fraction(index * GOLDEN_RATIO_CONJUGATE + seed) - 1) * FRYER_OIL_HALF_X_UNITS;
+  out.dz = (2 * fraction(index * FRYER_SPOT_STEP_Z + seed) - 1) * FRYER_OIL_HALF_Z_UNITS;
   out.rise = FRYER_BUBBLE_RISE_UNITS * life;
   out.alpha = FRYER_BUBBLE_MAX_ALPHA * Math.sin(Math.PI * life);
 }

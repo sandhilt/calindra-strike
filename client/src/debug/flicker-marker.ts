@@ -1,10 +1,34 @@
-import type { Object3D } from 'three';
+import { BufferGeometry, Group, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, SphereGeometry, Vector3, type Object3D } from 'three';
+import { coplanarFaces } from './coplanar-faces.ts';
 
-/** Marks the faces under `root` that z-fight, and returns what takes the marks away again. */
-export type MarkFlickerFaces = (root: Object3D) => () => void;
+/** A mark is a ball of this radius with a pole of this height, drawn over everything (units). */
+const MARK_RADIUS_UNITS = 3;
+const MARK_POLE_UNITS = 40;
+const MARK_COLOR = 0xff00ff;
 
 /**
- * The seam of the studio's **marcar faces que piscam** row. The coplanar face detector (`client/src/debug/coplanar-faces.ts`,
- * being moved there on another branch) plugs in here; while this is undefined the row is not shown.
+ * Marks the faces under `root` that z-fight, for the studio's **marcar faces que piscam** row, and returns what takes the marks
+ * away again. A pair with one side pulled toward the eye does not flicker, so it gets no mark. The check runs once, when the
+ * row is switched on: things that move afterwards keep the mark where they were.
  */
-export const markFlickerFaces: MarkFlickerFaces | undefined = undefined;
+export function markFlickerFaces(root: Object3D): () => void {
+  const hits = coplanarFaces(root).filter((hit) => !hit.pulled);
+  const marks = new Group();
+  marks.name = 'flicker-marks';
+  const ball = new SphereGeometry(MARK_RADIUS_UNITS, 8, 6);
+  const pole = new BufferGeometry().setFromPoints([new Vector3(), new Vector3(0, MARK_POLE_UNITS, 0)]);
+  const ballMaterial = new MeshBasicMaterial({ color: MARK_COLOR, depthTest: false, fog: false });
+  const poleMaterial = new LineBasicMaterial({ color: MARK_COLOR, depthTest: false, fog: false });
+  for (const { at } of hits) {
+    const mark = new Group();
+    mark.position.set(at[0], at[1], at[2]);
+    mark.add(new Mesh(ball, ballMaterial), new Line(pole, poleMaterial));
+    marks.add(mark);
+  }
+  marks.renderOrder = 999;
+  root.add(marks);
+  return () => {
+    marks.removeFromParent();
+    for (const owned of [ball, pole, ballMaterial, poleMaterial]) owned.dispose();
+  };
+}

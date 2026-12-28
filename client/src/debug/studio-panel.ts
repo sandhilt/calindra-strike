@@ -207,7 +207,7 @@ export function createStudio(host: StudioHost, clock: SceneClock, start: StudioS
   function setFlickerMarks(on: boolean) {
     marking = on;
     unmark?.();
-    unmark = on ? markFlickerFaces?.(host.scene) : undefined;
+    unmark = on ? markFlickerFaces(host.scene) : undefined;
   }
 
   const element = h('div');
@@ -231,7 +231,7 @@ export function createStudio(host: StudioHost, clock: SceneClock, start: StudioS
       }, nothing),
       rangeRow('ciclo do dia', { min: 0, max: DAY_CYCLE_SECONDS - 1, step: 1 }, () => tod ?? 0, (v) => (tod = v), (v) => `${Math.round(v)} s`, nothing),
       checkRow('tremer a câmera', 'vai e volta 0,2 unidade para o lado: faces que piscam aparecem', () => shake, (v) => (shake = v), nothing),
-      ...(markFlickerFaces ? [checkRow('marcar faces que piscam', 'destaca faces coplanares', () => marking, setFlickerMarks, nothing)] : []),
+      checkRow('marcar faces que piscam', 'destaca faces coplanares; confere a cena uma vez, ao ligar', () => marking, setFlickerMarks, nothing),
       choiceRow<StudioGun>('arma na imagem', [{ v: 'auto', label: 'como está' }, { v: 'show', label: 'mostrar' }, { v: 'hide', label: 'esconder' }], () => gun, (v) => (gun = v), nothing, 'V esconde e mostra, também durante a gravação'),
       row('tempo da chave (s)', keyTime),
       buttonRow(h('button', { class: 'btn btn-primary', type: 'button', text: 'adicionar chave (K)', onclick: addKey })),

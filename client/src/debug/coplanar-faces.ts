@@ -188,7 +188,9 @@ function facesOf(mesh: Mesh, owner: number, out: PlanarFace[]): void {
   const colours = mesh.geometry.getAttribute('color') ?? null;
   const uuids = materialsOf(mesh).map((m) => m.uuid);
   // A mesh with material groups draws each triangle with its group's material.
+  // With one material the groups are ignored, as three.js does (every BoxGeometry has six groups).
   const materialAt = (first: number): string => {
+    if (!Array.isArray(mesh.material)) return uuids[0];
     const group = mesh.geometry.groups.find((g) => first >= g.start && first < g.start + g.count);
     return uuids[group?.materialIndex ?? 0] ?? '';
   };

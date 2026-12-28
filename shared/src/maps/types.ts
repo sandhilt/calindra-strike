@@ -4,6 +4,7 @@ import type { Lift } from '../lift.ts';
 import type { SupplyPoint } from '../supply.ts';
 import type { Vec3 } from '../math.ts';
 import type { BrandMat, FoodBrand, StoreScreenBrand } from './brands.ts';
+import type { FryHand } from './fry-cook.ts';
 import type { StaffRole, StaffUniform } from './staff.ts';
 import type { StationId } from './stations.ts';
 import type { WeatherPoolId } from '../weather.ts';
@@ -38,6 +39,8 @@ export type BaseMat =
   | 'ice'
   /** Molten rock: drawn glowing, never solid and shot through, and it burns feet that stand in it (`lavaAt`). */
   | 'lava'
+  /** The volcano's cone rock: drawn as basalt with glowing seams (look only; the client draws it, the boxes still collide as stone). */
+  | 'basalt'
   | 'mirror';
 
 /** A brand mat is a store sign, drawn whole on each face like the banners. */
@@ -106,7 +109,7 @@ export type MapProp =
   | { kind: 'toyTrain'; x: number; y: number; z: number; yaw: number; halfX: number; halfZ: number }
   | { kind: 'mannequin'; x: number; y: number; z: number; yaw: number; outfit: Outfit; scale?: number /* child figures; 1 when omitted */ }
   /** A store employee behind a till or inside a kitchen: a mannequin in a uniform. Scenery only, never a player, bot or target. */
-  | { kind: 'staff'; x: number; y: number; z: number; yaw: number; role: StaffRole; uniform: StaffUniform }
+  | { kind: 'staff'; x: number; y: number; z: number; yaw: number; role: StaffRole; uniform: StaffUniform; /** A fry cook's hands that work a basket; the other hand rests. */ fryHands?: readonly FryHand[] }
   | { kind: 'clothesRack'; x: number; y: number; z: number; yaw: number; length: number; palette: readonly number[] }
   /** A moving staircase over the foot-to-top `stairs` boxes: foot centre (at height `y`) and the unit direction that goes uphill. */
   | { kind: 'escalator'; travel: EscalatorTravel; y: number; x: number; z: number; dirX: number; dirZ: number; width: number; length: number; height: number }
@@ -117,16 +120,18 @@ export type MapProp =
   /** A wall grille with a fan behind it, a hum nearby and a faint wisp of vapour. It faces local -z. */
   | { kind: 'vent'; x: number; y: number; z: number; yaw: number; width: number; height: number }
   /**
-   * A flickering flame of `size` units tall standing on its base point: coals, a wood oven mouth, a flame grill. `ring` draws
-   * short tongues round the outside of the pan or pot over it instead of one cone: `all` round the whole footprint, `sides`
-   * only at its two ends where skewers stand behind it (the client's `kitchen-flame.ts`). Look only.
+   * A flickering flame of `size` units tall standing on its base point: coals, a wood oven mouth, a flame grill. `under` is
+   * the gap (units) up to the bottom of the pan or pot standing over it, which cuts the flame flat (the client's
+   * `kitchen-flame.ts`). Look only.
    */
-  | { kind: 'flame'; x: number; y: number; z: number; size: number; burner?: true; ring?: 'all' | 'sides' }
+  | { kind: 'flame'; x: number; y: number; z: number; size: number; burner?: true; under?: number }
   | { kind: 'steam'; x: number; y: number; z: number }
-  /** A deep fryer's vat whose top stands at (x, y, z): the oil lies one unit above it and its basket drops onto the grate over it. Look only; the vat itself is a Box. */
-  | { kind: 'fryer'; x: number; y: number; z: number }
+  /** A deep fryer's vat whose top stands at (x, y, z), its handle turned by `yaw` (0: the handle reaches +z). The oil lies one unit above the vat and its basket rests on the grate over it, lifted and lowered by the fry cook's `hand` when one works it. Look only; the vat itself is a Box. */
+  | { kind: 'fryer'; x: number; y: number; z: number; yaw: number; hand?: FryHand }
   /** Ash and smoke rising from a volcano crater centred on (x, y, z), `radius` wide at the vent. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */
   | { kind: 'volcanoSmoke'; x: number; y: number; z: number; radius: number }
+  /** A grate flat in the floor where the volcano's lava runs off and sinks out of sight. Look only: no collision, and the lava itself stays where it is. */
+  | { kind: 'lavaDrain'; x: number; y: number; z: number; width: number; depth: number }
   /** Soot rising from a chimney or smokestack whose mouth is centred on (x, y, z), `radius` wide: the same puffs as a crater, smaller, lower and lighter. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */
   | { kind: 'chimneySmoke'; x: number; y: number; z: number; radius: number }
   /** Where a kitchen cooks: a point the sound of `voice` comes from, heard within a few hundred units. Sound only. */
@@ -236,4 +241,6 @@ export interface MapDef {
   theme: MapTheme;
   /** A Christmas map: the hora de almoçar colleagues wear a hat, beard, antlers or scarf. Players never do. Look only. */
   festive?: true;
+  /** The volcano floods the floor with lava once or twice a match (`eruption.ts`). */
+  erupts?: true;
 }

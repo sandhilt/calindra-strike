@@ -16,6 +16,7 @@ import { IMPACT_SOUND } from './surface-sound.ts';
 import { SPEAKER_AUDIBLE_UNITS, trackOffsetSeconds } from './station-tracks.ts';
 import { AIR_AUDIBLE_UNITS } from './render/prop-motion.ts';
 import { DUCT_LEAK_SECONDS, ductHissCurve } from './render/duct-leak.ts';
+import { GURGLE_SECONDS, gurgleBubbles } from './lava-gurgle.ts';
 import { thunderLayers } from './thunder.ts';
 import { SILENT_WEATHER, type WeatherBedLevels } from './weather-bed.ts';
 
@@ -24,6 +25,12 @@ const VOICE_LIFETIME_MS = 2000;
 /** Two impacts closer than this are one: a shotgun's pellets land together and would stack into a burst of noise. */
 const IMPACT_GAP_SECONDS = 0.02;
 
+/** Tuning values of the lava's gurgle at a draining grate: how near a listener must be (units), the level it holds full, the bed's filter (Hz) and gains. */
+const GURGLE_AUDIBLE_UNITS = 500;
+const GURGLE_FULL_LEVEL_UNITS = 140;
+const GURGLE_BED_HZ = 420;
+const GURGLE_BED_GAIN = 0.12;
+const GURGLE_POP_GAIN = 0.05;
 /** A shotgun's pellets can open several holes in one duct together; the hiss of one leak stands for them. */
 const DUCT_HISS_GAP_SECONDS = 0.25;
 /** Tuning values of the hiss of air out of a shot duct: its filter (Hz), peak gain and the distance it holds full level. */
@@ -638,6 +645,65 @@ export class Sfx {
     const out = this.out(pos, 260);
     this.noiseBurst(out, t, 3200 + Math.random() * 1800, 2.5, 0.001, 0.035, 0.22, 'bandpass');
     this.tone(out, t, 'square', 180, 120, 0.02, 0.03);
+  }
+
+  /** The warning: a siren that sweeps up and down over a low rumble, for the climb. */
+  eruptionSiren(): void {
+    const t = this.ctx.currentTime;
+    this.noiseBurst(this.master, t, 140, 0.6, 0.05, 2.6, 0.3, 'lowpass');
+    this.tone(this.master, t, 'sawtooth', 620, 1180, 0.8, 0.1);
+    this.tone(this.master, t + 0.8, 'sawtooth', 1180, 620, 0.8, 0.1);
+    this.tone(this.master, t + 1.6, 'sawtooth', 620, 1180, 0.8, 0.1);
+  }
+
+  /** The flood: a long roar of low noise with a deep body under it. */
+  /** Catching fire: a muffled roar of flame, low and long, with a little hiss on top. */
+  burnRoar(): void {
+    const t = this.ctx.currentTime;
+    this.noiseBurst(this.master, t, 320, 0.5, 0.08, 1.2, 0.4, 'lowpass');
+    this.noiseBurst(this.master, t, 760, 0.6, 0.1, 0.9, 0.16);
+  }
+
+  /** A crackle of burning under the player: a few short bright clicks. */
+  burnCrackle(): void {
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 3; i++) this.noiseBurst(this.master, t + i * 0.04 + Math.random() * 0.05, 2600 + Math.random() * 2200, 2.2, 0.001, 0.03, 0.1);
+  }
+
+  eruptionRoar(): void {
+    const t = this.ctx.currentTime;
+    this.noiseBurst(this.master, t, 260, 0.5, 0.2, 2.8, 0.7, 'lowpass');
+    this.noiseBurst(this.master, t, 900, 0.7, 0.3, 2.4, 0.35);
+    this.tone(this.master, t, 'sine', 70, 38, 2.6, 0.5, 0.2);
+  }
+
+  /** The lava running down the grates: a low wet bed under bubble pops that thin out, heard only near a grate. */
+  eruptionGurgle(points: readonly NonNullable<Pos>[]): void {
+    const listener = this.listenerPos;
+    if (!listener) return;
+    const t = this.ctx.currentTime;
+    for (const pos of points) {
+      const dx = pos.x - listener.x;
+      const dz = pos.z - listener.z;
+      if (dx * dx + dz * dz > GURGLE_AUDIBLE_UNITS * GURGLE_AUDIBLE_UNITS) continue;
+      const out = this.out(pos, GURGLE_FULL_LEVEL_UNITS);
+      this.noiseBurst(out, t, GURGLE_BED_HZ, 0.6, 0.3, GURGLE_SECONDS, GURGLE_BED_GAIN, 'lowpass');
+      for (const b of gurgleBubbles(Math.random)) this.tone(out, t + b.at, 'sine', b.hz, b.hz * 1.9, b.seconds, GURGLE_POP_GAIN, 0.003);
+      setTimeout(() => out.disconnect(), (GURGLE_SECONDS + 0.5) * 1000);
+    }
+  }
+
+  /** The lava sinking back: a low, thin hiss that fades. */
+  eruptionHiss(): void {
+    const t = this.ctx.currentTime;
+    this.noiseBurst(this.master, t, 5200, 0.8, 0.3, 1.5, 0.12, 'highpass');
+  }
+
+  /** A small eruption: a low thump under the spit, with no siren and no shake. */
+  volcanoThump(): void {
+    const t = this.ctx.currentTime;
+    this.tone(this.master, t, 'sine', 58, 26, 0.9, 0.5, 0.01);
+    this.noiseBurst(this.master, t, 180, 0.6, 0.01, 0.7, 0.25, 'lowpass');
   }
 
   bombTaken(): void {

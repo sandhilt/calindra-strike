@@ -53,7 +53,8 @@ export class Parts {
     return this.add(geometry, color, p);
   }
 
-  private add(source: THREE.BufferGeometry, color: number, p: Placement): this {
+  /** Any other geometry, placed like the primitives. The collector owns it from here on. */
+  add(source: THREE.BufferGeometry, color: number, p: Placement): this {
     const geometry = source.index ? source.toNonIndexed() : source;
     if (geometry !== source) source.dispose();
     if (p.rot) {

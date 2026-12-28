@@ -61,7 +61,7 @@ function setup(omniscient = false, autoVote = false, log?: Log) {
   return { session, socket, jobs, advance: (ms: number) => { now += ms; for (const fn of [...jobs.values()]) fn(); } };
 }
 const noActions = { crouch: false, walk: false, zoom: null, sprint: false, lean: 'off', prone: false };
-const args = { name: 'agent', color: 0, primary: WEAPON.RIFLE, code: 'secret' };
+const args = { name: 'agent', color: 0, primary: WEAPON.RIFLE, outfit: 2, code: 'secret' };
 const welcome = {
   t: 'welcome', spectators: [],
   id: 1,
@@ -1777,7 +1777,7 @@ test('Carrapeta state follows the snapshot and treats everyone as an enemy while
   snap({ kind: 'held', holder: 1, sinceMs: 1100, frenzyUntilMs: 9000 }, 1200);
   const holding = session.getState();
   assert.equal(holding.carrapeta?.youHoldIt, true);
-  assert.partialDeepStrictEqual(holding.you, { weapon: 'Azeitadora', magCapacity: 3, infiniteReserve: true, halvedAmmo: true });
+  assert.partialDeepStrictEqual(holding.you, { weapon: 'Azeitadora Fafnir MGL', magCapacity: 3, infiniteReserve: true, halvedAmmo: true });
 
   const at = { x: 120, y: 0, z: 0 };
   self.infiniteMgl = self.halvedAmmo = false;
@@ -2952,4 +2952,15 @@ test('every floor a refusal labels walkable is accepted when move_to is asked fo
   // be refused with a floor list and is now moved, so only the refusals that are not solid still list floors.
   // The thresholds keep about half of what is measured now.
   assert.ok(samples.refused > 1000 && samples.walkable > 50 && samples.namedWalkable > 40, JSON.stringify(samples));
+});
+
+test('wait ends at the volcano warning and reports the warning, not safe, to a player on the floor', async () => {
+  const lava = getMaps().findIndex((m) => m.id === 'forja-vulcao');
+  const { session, socket } = await playOnMap(lava, { x: 0, y: 0, z: -300 });
+  const waiting = createTools(session).find((t) => t.name === 'wait')!.call({ ms: 5000 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  socket.message({ t: 'ev', e: [{ k: 'eruption', phase: 'warning', until: 60_000 }] });
+  const state = JSON.parse((await waiting).content[0].text);
+  assert.equal(state.eruption.phase, 'warning');
+  assert.equal(state.eruption.safe, false);
 });

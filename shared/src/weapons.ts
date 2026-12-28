@@ -408,7 +408,7 @@ export const WEAPONS: readonly WeaponDef[] = [
   W({
     id: WEAPON.MGL,
     reloadTiming: { kind: 'magazine', outTicks: 40, inTicks: 80, boltTicks: 35 },
-    name: 'Azeitadora',
+    name: 'Azeitadora Fafnir MGL',
     tag: 'AZT',
     key: 'mgl',
     category: 'special',

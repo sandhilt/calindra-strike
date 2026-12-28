@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { RELOAD_CUE_AT, WEAPON, WEAPONS, reloadCursor, reloadTotalTicks } from '@calindra-strike/shared';
 import { buildSingleWeapon, poseFeed } from '../src/game/render/weapons3d.ts';
 import { reloadMechanism, reloadPose, shellPickupOf } from '../src/game/render/reload-anim.ts';
-import { MAG_FALL_UNITS, type MagazinePair, poseMagazines, supportHandAt } from '../src/game/render/reload-hands.ts';
+import { MAG_FALL_UNITS, type MagazinePair, gunHandOnSpare, poseClip, poseMagazines, poseShellPair, supportHandAt } from '../src/game/render/reload-hands.ts';
 import { reachedPath } from '../src/game/render/belt-anim.ts';
 import { SPARE_APPEARS_DELAY, type ActionClose, type ReloadMechanism } from '../src/game/render/reload-style.ts';
 import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
+import type { ReloadRig } from '../src/game/render/weapons3d.ts';
 
 /** The stroke that closes a mechanism's action, or null for the ones that are shut by a cover rather than worked. */
 function actionOf(mechanism: ReloadMechanism): ActionClose | null {
@@ -45,16 +46,17 @@ const HAND_REACH_UNITS = 5;
 /** The magazine's own box, in the magazine's frame, so the hand is measured against the part and not against its pivot. */
 function magazineBox(magazine: THREE.Object3D): THREE.Box3 {
   const box = new THREE.Box3();
-  const corner = new THREE.Vector3();
-  for (const child of magazine.children) {
+  const part = new THREE.Box3();
+  magazine.updateWorldMatrix(true, true);
+  const toMagazine = magazine.matrixWorld.clone().invert();
+  // Meshes may sit in groups of their own (a clamped pair), so each is brought into the magazine's frame.
+  magazine.traverse((child) => {
     const mesh = child as THREE.Mesh;
-    if (!mesh.isMesh) continue;
+    if (!mesh.isMesh) return;
     mesh.geometry.computeBoundingBox();
     const bounds = mesh.geometry.boundingBox;
-    if (!bounds) continue;
-    box.expandByPoint(corner.copy(bounds.min).multiply(mesh.scale).add(mesh.position));
-    box.expandByPoint(corner.copy(bounds.max).multiply(mesh.scale).add(mesh.position));
-  }
+    if (bounds) box.union(part.copy(bounds).applyMatrix4(mesh.matrixWorld).applyMatrix4(toMagazine));
+  });
   return box;
 }
 
@@ -86,7 +88,8 @@ test('the supporting hand is on the fresh magazine all the way into the well', (
     const mechanism = reloadMechanism(def.id);
     if (!timing || timing.kind !== 'magazine' || mechanism.kind !== 'magazine') continue;
     // The Corvos have a gun in each hand: their magazines arrive with no third hand to carry them.
-    if (renderSpec(def.id).dual) continue;
+    // A clip-fed gun keeps its magazine: the next test holds its glove to the clip instead.
+    if (renderSpec(def.id).dual || mechanism.release === 'stays') continue;
     const model = buildSingleWeapon(def.id);
     const { rig } = model;
     assert.ok(rig.magazine);
@@ -123,10 +126,55 @@ test('the supporting hand is on the fresh magazine all the way into the well', (
   }
 });
 
+test('a clip-fed gun keeps its magazine in, with the glove at the clip while the thumb pushes the rounds', () => {
+  const def = WEAPONS[WEAPON.ULLR];
+  const timing = def.reloadTiming;
+  assert.ok(timing?.kind === 'magazine');
+  const { rig } = buildSingleWeapon(def.id);
+  assert.ok(rig.clip && rig.clipRest && rig.clipRounds && rig.clipThumb);
+  const glove = new THREE.Vector3();
+  let pushed = 0;
+  for (let frame = 0; frame <= 20; frame++) {
+    const pose = reloadPose({ phase: 'in', t: 0.15 + 0.6 * frame / 20, shell: 0 }, def.id);
+    assert.equal(pose.magGone, false);
+    assert.equal(pose.spareVisible, false);
+    poseClip(rig, pose);
+    supportHandAt(rig, pose, null, new THREE.Vector3(), glove);
+    assert.ok(rig.clip.visible, 'the clip stays on the action');
+    assert.ok(glove.distanceTo(rig.clip.position) <= 9, 'the glove is at the end of the clip');
+    pushed = pose.clipPush;
+  }
+  assert.equal(pushed, 1, 'the rounds are home on the in cue');
+});
+
+test('a pair of shells goes home in order, with the fingers leaving with the rear one', () => {
+  const { rig } = buildSingleWeapon(WEAPON.TEMPESTADE);
+  assert.ok(rig.shellPair && rig.shellFingers);
+  const [front, rear] = rig.shellPair;
+  const at = (shell: number, t: number) => {
+    const pose = reloadPose({ phase: 'shell', t, shell }, WEAPON.TEMPESTADE, 7);
+    poseShellPair(rig, pose);
+    return [front.visible, rear.visible];
+  };
+  assert.deepEqual(at(0, 0.7), [true, true], 'two shells are held at the port');
+  assert.deepEqual(at(1, 0.2), [false, true], 'the front one is home first');
+  assert.deepEqual(at(1, 0.99), [false, false]);
+  assert.deepEqual(at(6, 0.2), [false, true], 'an odd last shell comes alone');
+});
+
 /**
  * The machine gun is the one gun whose reload is worked in two places: the ammunition box it carries in, and the feed tray and
  * cover above it. The glove must be on whichever of the two is moving, so nothing opens, lays itself down or shuts by itself.
  */
+test('a Corvo grip hand closes on the fresh magazine it carries, and a gun with no hold names none', () => {
+  const spare = new THREE.Object3D();
+  spare.position.set(0, -4, 0.5);
+  const magazines = { magazine: spare, spare, rest: new THREE.Vector3(), pitch: 0, down: new THREE.Vector3(0, -1, 0) } as MagazinePair;
+  const held = gunHandOnSpare({ magazineGrip: new THREE.Vector3(-0.8, -1.4, 0) } as unknown as ReloadRig, magazines, new THREE.Vector3());
+  assert.deepEqual(held?.toArray(), [-0.8, -5.4, 0.5], 'the hold is the magazine\'s own point, in the gun\'s frame');
+  assert.equal(gunHandOnSpare({} as unknown as ReloadRig, magazines, new THREE.Vector3()), null);
+});
+
 test('the machine gun works its cover and belt with the glove on them, not on the ammunition box', () => {
   const def = WEAPONS[WEAPON.LMG];
   const timing = def.reloadTiming;
@@ -246,7 +294,7 @@ test('the glove never leaps from one frame to the next on any gun fed by a magaz
     };
     if (mechanism.kind === 'magazine' && mechanism.release === 'stripped') {
       const cleared = mechanism.clearAt * timing.outTicks;
-      const appeared = (mechanism.clearAt + SPARE_APPEARS_DELAY) * timing.outTicks;
+      const appeared = (mechanism.clearAt + (mechanism.spareDelay ?? SPARE_APPEARS_DELAY)) * timing.outTicks;
       const held = at(cleared - 1e-5);
       for (const tick of [cleared, (cleared + appeared) / 2, appeared - 1e-5, appeared + 1e-5]) {
         const moved = at(tick).distanceTo(held);

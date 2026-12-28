@@ -1,5 +1,6 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { NO_OUTFIT } from '@calindra-strike/shared';
 import { loadSettings } from '../src/settings.ts';
 
 const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -50,5 +51,16 @@ test('music volume defaults, preserves mute and clamps finite saved values', () 
   ]) {
     saved({ musicVolume });
     assert.equal(loadSettings().musicVolume, expected);
+  }
+});
+
+test('the outfit is the plain soldier by default and keeps a saved id of the table', () => {
+  saved({});
+  assert.equal(loadSettings().outfit, NO_OUTFIT);
+  saved({ outfit: 3 });
+  assert.equal(loadSettings().outfit, 3);
+  for (const bad of [99, -1, 1.5, 'frog', null]) {
+    saved({ outfit: bad });
+    assert.equal(loadSettings().outfit, NO_OUTFIT, String(bad));
   }
 });

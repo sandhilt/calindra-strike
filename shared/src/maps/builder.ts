@@ -163,6 +163,7 @@ export class MapBuilder {
       case 'toyTrain':
       case 'mannequin':
       case 'staff':
+      case 'fryer':
       case 'clothesRack':
       case 'vent':
       case 'lift':
@@ -176,11 +177,15 @@ export class MapBuilder {
         return { ...p, x, z, yaw: p.yaw - turn };
       case 'flame':
       case 'steam':
-      case 'fryer':
       case 'volcanoSmoke':
       case 'chimneySmoke':
       case 'cook':
         return { ...p, x, z };
+      case 'lavaDrain': {
+        // A quarter turn of the block swaps the grate's width and depth, as it swaps the footprint of any box.
+        const [width, depth] = this.rot % 2 ? [p.depth, p.width] : [p.width, p.depth];
+        return { ...p, x, z, width, depth };
+      }
       case 'escalator': {
         const [dirX, dirZ] = this.rotXZ(p.dirX, p.dirZ);
         return { ...p, x, z, dirX, dirZ };

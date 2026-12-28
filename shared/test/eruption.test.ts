@@ -1,0 +1,171 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_FRONT_START_UNITS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_TAIL_SECONDS, ERUPTION_WARNING_SECONDS, ERUPTIONS_PER_MATCH_MAX, TICK_RATE } from '../src/constants.ts';
+import { eruptionAtTicks, eruptionField, eruptionFits, floodEndTick, floodFrontUnits, floodReaches, mapErupts, QUIET, stepEruption, type EruptionState } from '../src/eruption.ts';
+import { getMaps } from '../src/index.ts';
+
+const WARNING_TICKS = ERUPTION_WARNING_SECONDS * TICK_RATE;
+const FLOOD_TICKS = ERUPTION_FLOOD_SECONDS * TICK_RATE;
+const DURATION_TICKS = 60 * 60 * TICK_RATE; // a one-hour match, so the eruptions fit with room to spare
+
+describe('eruptionAtTicks', () => {
+  it('draws one eruption or two, never more than the cap', () => {
+    assert.equal(eruptionAtTicks(0, DURATION_TICKS, 0, [0.5, 0.5]).length, 1);
+    assert.equal(eruptionAtTicks(0, DURATION_TICKS, 0.99, [0.5, 0.5]).length, ERUPTIONS_PER_MATCH_MAX);
+    assert.equal(ERUPTIONS_PER_MATCH_MAX, 2);
+  });
+
+  it('starts every eruption inside the match window, in order, and never two that overlap', () => {
+    const start = 1000;
+    for (let i = 0; i < 200; i++) {
+      const rolls = [i / 200, (i * 7 % 200) / 200];
+      const ticks = eruptionAtTicks(start, DURATION_TICKS, rolls[0], rolls);
+      for (const [k, at] of ticks.entries()) {
+        assert.ok(at >= start + DURATION_TICKS * 0.2, `eruption ${k} starts too early at ${at}`);
+        assert.ok(at + WARNING_TICKS + FLOOD_TICKS <= start + DURATION_TICKS * 0.85, `eruption ${k} runs past the window`);
+        if (k > 0) assert.ok(at >= ticks[k - 1] + WARNING_TICKS + FLOOD_TICKS, `eruptions ${k - 1} and ${k} overlap`);
+      }
+    }
+  });
+});
+
+describe('stepEruption', () => {
+  it('goes quiet, warning, flood, quiet on the due ticks', () => {
+    let state: EruptionState = QUIET;
+    const at = 500;
+    state = stepEruption(state, at - 1, at, false);
+    assert.deepEqual(state, QUIET);
+    state = stepEruption(state, at, at, false);
+    assert.deepEqual(state, { kind: 'warning', untilTick: at + WARNING_TICKS });
+    state = stepEruption(state, at + WARNING_TICKS - 1, undefined, false);
+    assert.equal(state.kind, 'warning');
+    state = stepEruption(state, at + WARNING_TICKS, undefined, false);
+    assert.deepEqual(state, { kind: 'flood', untilTick: at + WARNING_TICKS + FLOOD_TICKS });
+    state = stepEruption(state, at + WARNING_TICKS + FLOOD_TICKS, undefined, false);
+    assert.deepEqual(state, QUIET);
+  });
+
+  it('keeps a due eruption waiting while a bug is planted, and runs it once the bug is gone', () => {
+    const state = stepEruption(QUIET, 900, 500, true);
+    assert.deepEqual(state, QUIET);
+    assert.equal(stepEruption(state, 901, 500, false).kind, 'warning');
+  });
+
+  it('never stops a warning or a flood that has started, even when a bug is planted', () => {
+    const warning: EruptionState = { kind: 'warning', untilTick: 100 };
+    assert.equal(stepEruption(warning, 50, undefined, true), warning);
+    const flood: EruptionState = { kind: 'flood', untilTick: 200 };
+    assert.equal(stepEruption(flood, 150, undefined, true), flood);
+  });
+
+  it('stays quiet with nothing due', () => {
+    assert.equal(stepEruption(QUIET, 10, undefined, false), QUIET);
+  });
+});
+
+const BOUNDS = { minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1000 };
+const CENTRE = { x: 0, z: 0 };
+const FAR_CORNER = { x: 990, z: 990 };
+const flood = (untilTick: number): EruptionState => ({ kind: 'flood', untilTick });
+
+describe('floodReaches', () => {
+  const floodStart = 10_000;
+  const untilTick = floodStart + ERUPTION_FLOOD_SECONDS * TICK_RATE;
+
+  it('covers only the floor below the flood level, and nothing while the volcano is not flooding', () => {
+    assert.equal(floodReaches({ bounds: BOUNDS }, flood(untilTick), floodStart, { ...CENTRE, y: 0 }), true);
+    assert.equal(floodReaches({ bounds: BOUNDS }, flood(untilTick), floodStart, { ...CENTRE, y: ERUPTION_FLOOD_HEIGHT_UNITS }), false);
+    assert.equal(floodReaches({ bounds: BOUNDS }, flood(untilTick), floodStart, { ...CENTRE, y: 28 }), false);
+    assert.equal(floodReaches({ bounds: BOUNDS }, { kind: 'warning', untilTick }, floodStart, { ...CENTRE, y: 0 }), false);
+    assert.equal(floodReaches({ bounds: BOUNDS }, QUIET, floodStart, { ...CENTRE, y: 0 }), false);
+  });
+
+  it('starts at the volcano and runs out to the far corner over the spread, so bare floor ahead of the front stays dry', () => {
+    const spread = ERUPTION_SPREAD_SECONDS * TICK_RATE;
+    const at = (tick: number, feet: { x: number; z: number }) => floodReaches({ bounds: BOUNDS }, flood(untilTick), tick, { ...feet, y: 0 });
+    assert.equal(at(floodStart, CENTRE), true, 'the middle is flooded at once');
+    assert.equal(at(floodStart, FAR_CORNER), false, 'the far corner is still dry when the flood starts');
+    assert.equal(at(floodStart + spread, FAR_CORNER), true, 'and is reached when the spread ends');
+    const edge = { x: ERUPTION_FRONT_START_UNITS + 50, z: 0 };
+    assert.equal(at(floodStart, edge), false, 'a point just beyond the start radius is not yet in the flood');
+  });
+
+  it('keeps the front monotonic and its radius within the map corners', () => {
+    let previous = 0;
+    for (let s = 0; s <= ERUPTION_SPREAD_SECONDS + 2; s += 0.5) {
+      const r = floodFrontUnits(BOUNDS, s);
+      assert.ok(r >= previous);
+      previous = r;
+    }
+    assert.ok(previous <= Math.hypot(2000, 2000) / 2 + 1e-9);
+  });
+});
+
+describe('mapErupts', () => {
+  it('is true only for the maps that set erupts', () => {
+    assert.equal(mapErupts({ erupts: true }), true);
+    assert.equal(mapErupts({}), false);
+  });
+
+  it('is set on the Forja: Vulcão and on no other map', () => {
+    const erupting = getMaps().filter((map) => mapErupts(map)).map((map) => map.id);
+    assert.deepEqual(erupting, ['forja-vulcao']);
+  });
+});
+
+describe('eruptionAtTicks schedule', () => {
+  const MATCH = (s: number) => s * TICK_RATE;
+  const E = (ERUPTION_WARNING_SECONDS + ERUPTION_FLOOD_SECONDS) * TICK_RATE;
+
+  it('leaves the tail and the quiet gap around every eruption, in every seed', () => {
+    for (const minutes of [5, 8, 12]) {
+      const duration = MATCH(minutes * 60);
+      for (let i = 0; i < 300; i++) {
+        const rolls = [(i * 13 % 300) / 300, (i * 29 % 300) / 300];
+        const ticks = eruptionAtTicks(0, duration, i / 300, rolls);
+        assert.ok(ticks.length >= 1 && ticks.length <= 2);
+        ticks.forEach((at, k) => {
+          assert.ok(at + E + ERUPTION_TAIL_SECONDS * TICK_RATE <= duration, `eruption ${k} runs into the match end`);
+          if (k > 0) assert.ok(at - (ticks[k - 1] + E) >= ERUPTION_MIN_GAP_SECONDS * TICK_RATE, `less than the quiet gap between ${k - 1} and ${k}`);
+        });
+      }
+    }
+  });
+
+  it('gives at least one eruption from 90 s up, and none in a match too short for one', () => {
+    for (let s = 90; s <= 600; s += 15) {
+      assert.ok(eruptionAtTicks(0, MATCH(s), 0, [0.5, 0.5]).length >= 1, `${s} s`);
+    }
+    assert.deepEqual(eruptionAtTicks(0, MATCH(30), 0.9, [0.5, 0.5]), []);
+  });
+
+  it('gives fewer when the match is too short for two', () => {
+    assert.equal(eruptionAtTicks(0, MATCH(120), 0.99, [0.5, 0.5]).length, 1);
+  });
+});
+
+describe('eruptionFits', () => {
+  it('needs the warning, the flood and the tail to fit before the match end', () => {
+    const need = (ERUPTION_WARNING_SECONDS + ERUPTION_FLOOD_SECONDS + ERUPTION_TAIL_SECONDS) * TICK_RATE;
+    assert.equal(eruptionFits(100, 100 + need), true);
+    assert.equal(eruptionFits(101, 100 + need), false);
+  });
+});
+
+describe('eruptionField', () => {
+  it('reads [flood, until] and treats anything malformed as no eruption', () => {
+    assert.deepEqual(eruptionField([1, 12000]), [1, 12000]);
+    assert.deepEqual(eruptionField([0, 0]), [0, 0]);
+    for (const bad of [undefined, null, 'x', [], [1], [2, 5], [1, '5'], [1, Number.NaN], [1, Infinity], { 0: 1, 1: 2 }, [1, 2, 3]]) {
+      assert.equal(eruptionField(bad), undefined, JSON.stringify(bad));
+    }
+  });
+});
+
+describe('floodEndTick', () => {
+  it('counts the flood end from the warning or the flood, and is undefined while quiet', () => {
+    assert.equal(floodEndTick({ kind: 'warning', untilTick: 100 }), 100 + FLOOD_TICKS);
+    assert.equal(floodEndTick({ kind: 'flood', untilTick: 500 }), 500);
+    assert.equal(floodEndTick(QUIET), undefined);
+  });
+});

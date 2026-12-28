@@ -16,7 +16,11 @@ type Box = readonly [width: number, height: number, length: number, y: number, z
 type Cylinder = readonly [radius: number, length: number, y: number, z: number];
 type Furniture = 'poly' | 'wood' | 'gun2' | 'steel';
 type Stock = { shape: Box; finish: Furniture; pitch?: number; kind: 'fixed' | 'skeleton' };
-type CurvedMagazine = { kind: 'curved'; y: number; z: number; pitch: number; curve: number };
+type CurvedMagazine = {
+  kind: 'curved'; y: number; z: number; pitch: number; curve: number;
+  /** Two magazines clamped side by side, the second one upside down, pivoting about the pair's middle (the Odin's). */
+  clamped?: true;
+};
 type StraightMagazine = { kind: 'straight'; shape: Magazine };
 type Magazine = readonly [width: number, height: number, length: number, y: number, z: number, pitch: number];
 type SmgMagazine = StraightMagazine | { kind: 'top'; shape: Magazine; sight: Box };
@@ -68,7 +72,11 @@ export interface GeometryByFamily {
     /** The named parts that dress the pistol: the slide, the frame and the magazine each take some. */
     style: Readonly<Record<string, PistolPart>>;
   };
-  smg: { receiver: Box; barrel: Box; stock: SmgStock; magazine: SmgMagazine };
+  smg: {
+    receiver: Box; barrel: Box; stock: SmgStock; magazine: SmgMagazine;
+    /** The charging handle stands on the left of the receiver, facing the eye and the supporting hand, at this height (HK style). */
+    leftHandleY?: number;
+  };
   rifle: {
     receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture;
     /** 'none' leaves the sight to the spec's `dot`, the reflex sight on the receiver. */
@@ -78,13 +86,19 @@ export interface GeometryByFamily {
     handguardTrim?: Box;
     /** A slotted flat-top rail along the receiver and handguard with a front sight post on the barrel (the M4's look). */
     flatTop?: FlatTop;
+    /** A stripper clip the supporting hand presses in from above: its seat on the receiver, in model units. */
+    clip?: [number, number, number];
+    /** A T-shaped charging handle on top of the receiver at this z, instead of the side handle (the Freyr's). */
+    topHandle?: number;
   };
-  shotgun: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; magazine: Box };
+  shotgun: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; magazine: Box; /** A side-loading port under the receiver, fed two shells at a time. */ loadingPort?: boolean };
   sniper: {
     receiver: Box; barrel: Box; stock: Stock; optic: Cylinder; magazine: Magazine;
     /** How the scope's glass is drawn: `ScopeGlass`. */
     glass: ScopeGlass;
     action?: 'self-loading'; handguard?: Box; floorplate?: Box;
+    /** A stripper clip the supporting hand presses in from above: its seat on the receiver, in model units. */
+    clip?: [number, number, number];
   };
   lmg: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; magazine: Magazine };
 }
@@ -434,6 +448,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     reload: 'smgHkSlap',
     geometry: {
       receiver: [3, 4.5, 12, 1.5, -3],
+      leftHandleY: 3.3,
       barrel: [1.1, 1.1, 5, 1.6, -11.5],
       stock: { kind: 'skeleton', shape: [0.8, 3, 9, 1.2, 7], finish: 'steel' },
       magazine: { kind: 'straight', shape: [2, 9, 2.6, -4, -5.5, 0.08] },
@@ -543,7 +558,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
         magazinePlate: { place: 'magazine', finish: 'bronze', box: [1.4, 0.4, 2.1, 0, -3.4, 0] },
       },
     },
-    magazineGrip: [1.25, -6.4, 2.2],
+    magazineGrip: [0, -6, 0],
   },
   [WEAPON.SINDRI]: {
     ammoPips: { x: -0.72, y: 3.7, z: -3.52, length: 4.45 },
@@ -644,7 +659,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
         mannazRight: { engrave: 'mannaz', size: 1, x: 0.825, y: 2.1, z: -3.4, side: 1 },
       },
     },
-    magazineGrip: [1.25, -4.6, 2.2],
+    magazineGrip: [0, -4.8, 0],
   },
   [WEAPON.CORVOS]: {
     ammoPips: { x: -0.7, y: 2.9, z: -0.55, length: 2 },
@@ -679,7 +694,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
         trigger: { place: 'frame', finish: 'gun', box: [0.4, 1.6, 2.4, 0, -0.2, -1.4] },
       },
     },
-    magazineGrip: [1.25, -5.1, 2.2],
+    magazineGrip: [0, -5.7, 0],
   },
   [WEAPON.TEMPESTADE]: {
     runes: [engraveOn(1.7, 1, 'eihwaz', 2.4, 1.2, -2), engraveOn(-1.7, -1, 'eihwaz', 2.4, 1.2, -2)],
@@ -705,6 +720,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       furniture: 'poly',
       handguard: [3.05, 2.8, 9, 0.3, -16.5],
       magazine: [1.55, 1.55, 18, 0.3, -15.5],
+      loadingPort: true,
     },
     placement: LONG_GUN,
     kick: jolt(1.15),
@@ -723,6 +739,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     voice: { noiseFreq: 1950, noiseQ: 0.8, decay: 0.09, thump: 115, thumpDecay: 0.06, tail: 0.28, gain: 0.63, crack: 2900 },
     geometry: {
       receiver: [3.6, 4.5, 9.5, 1.5, -2],
+      leftHandleY: 3.3,
       barrel: [1.35, 1.35, 2.4, 1.7, -7.7],
       stock: {
         finish: 'steel',
@@ -749,6 +766,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     voice: { noiseFreq: 2050, noiseQ: 0.8, decay: 0.09, thump: 130, thumpDecay: 0.055, tail: 0.23, gain: 0.65, crack: 2700 },
     geometry: {
       receiver: [2.8, 4.3, 10, 1.5, -3],
+      leftHandleY: 3.3,
       barrel: [2.65, 2.65, 14.8, 1.8, -15],
       stock: { kind: 'fixed', shape: [2.8, 2.6, 2, 1.1, 3], finish: 'poly' },
       magazine: { kind: 'straight', shape: [1.7, 8.8, 2.3, -4.55, 0.55, -0.26] },
@@ -768,6 +786,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     voice: { noiseFreq: 1700, noiseQ: 0.72, decay: 0.105, thump: 100, thumpDecay: 0.075, tail: 0.36, gain: 0.69, crack: 2650 },
     geometry: {
       receiver: [3.8, 4.9, 16, 1.2, -4.8],
+      leftHandleY: 3.3,
       barrel: [1.35, 1.35, 9, 1.7, -17],
       stock: { finish: 'poly', frame: [[1.45, 0.9, 10.5, 2.5, 8.1], [1.45, 0.85, 10.5, -0.05, 8.1], [1.9, 3.6, 0.95, 1.2, 13.1]] },
       magazine: { kind: 'straight', shape: [2.2, 9, 3.2, -4.35, -6, 0.02] },
@@ -878,6 +897,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       barrel: [1.1, 1.1, 8, 1.85, -22],
       stock: { kind: 'fixed', shape: [3.3, 4.6, 5.5, 0.55, 10.7], finish: 'poly' },
       furniture: 'poly', handguard: [3.2, 3.4, 9.5, 1.15, -13.5], optic: 'none',
+      topHandle: -6,
       magazine: { kind: 'straight', shape: [2.15, 6.55, 3.45, -3.8, 4.5, -0.04] },
     },
     kick: burstKick(0.12, 0.13, 0.44),
@@ -917,11 +937,12 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       barrel: [1.28, 1.28, 9, 1.8, -26.5],
       stock: { kind: 'skeleton', shape: [1.35, 3.25, 12.3, 1.2, 10], finish: 'poly' },
       furniture: 'poly', handguard: [3.75, 3.95, 12.8, 1.3, -16.1], optic: { kind: 'scope', shape: [1.4, 11, 6.7, -5.6] },
-      magazine: { kind: 'curved', y: -0.6, z: -7.4, pitch: 0.11, curve: 0.72 },
+      magazine: { kind: 'curved', y: -0.6, z: -7.4, pitch: 0.11, curve: 0.72, clamped: true },
     },
     kick: jolt(0.83),
     supportGrip: [-0.5, -1.3, -16],
-    magazineGrip: [-0.4, -6.9, -0.9],
+    // On the pair's turning axis, behind it from the eye, so the glove stays put while the pair flips over.
+    magazineGrip: [0, 0, -3],
   },
   [WEAPON.ULLR]: {
     runes: [engraveOn(1.32, 1, 'tiwaz', 2, 1.8, -4), engraveOn(-1.32, -1, 'tiwaz', 2, 1.8, -4)],
@@ -938,6 +959,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       stock: { kind: 'fixed', shape: [2.8, 3.6, 12.5, 0.25, 9.6], finish: 'wood', pitch: 0.08 },
       glass: 'green-ringed', optic: [1.2, 11, 5.7, -3.8],
       magazine: [2, 3.4, 3.5, -1.8, -5.75, 0],
+      clip: [-2, 3.45, -6],
     },
     kick: jolt(1.15),
     supportGrip: [-0.45, -0.7, -14],

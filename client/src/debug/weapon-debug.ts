@@ -1,6 +1,8 @@
 import { CORPSE_LIFE_SECONDS } from '../game/render/corpse-fall.ts';
 import type { AuraMode } from './scenario-aura.ts';
-import { SPRINT_SPEED_MULT, STANCE, WEAPON, WEAPONS, jams, reloadTotalTicks, weaponDef, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
+import { parseBurn, type BurnMoment } from './scenario-burn.ts';
+import { parseEruption, parseFloodAt, type EruptionChoice } from './scenario-eruption.ts';
+import { PLAYER_COLORS, SPRINT_SPEED_MULT, STANCE, WEAPON, WEAPONS, jams, reloadTotalTicks, weaponDef, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { type ScopeOverlay, scopeOverlay } from '../game/render/ads-view.ts';
 import type { WeaponSkin } from '../game/render/weapons3d.ts';
 import type { ViewPose } from '../game/render/viewmodel.ts';
@@ -37,6 +39,10 @@ export interface ViewerRequest {
   restaurant: number | null;
   /** Opens the hora de almoçar walk in (`lunch=arrival`): the colleagues come in from the far side and sit down one by one. Implies the lunch mode. */
   lunch: 'arrival' | null;
+  /** Opens the explorer on the Vulcão's eruption (`eruption=cycle`, `warning`, `rising`, `flood` or `after`); null keeps the scene calm. */
+  eruption: EruptionChoice | null;
+  /** The flood second the `flood` still holds at (`floodAt=`), or null for the flood's own timing. */
+  floodAt: number | null;
   /** With `mode=defuse`, the laptop's stage (`laptop=defusing`), and its story (`story=2`, an index). */
   laptop: LaptopStage | null;
   story: number | null;
@@ -45,9 +51,17 @@ export interface ViewerRequest {
   carry: Carrying | null;
   walk: boolean;
   aura: AuraMode | null;
+  /** A stand-in on fire at one moment of a burn (`burn=prone`, `scenario-burn.ts`). */
+  burn: BurnMoment | null;
   fall: number | null;
   /** With a mode, the map to open it on (`map=shopping`, an id). */
   map: string | null;
+  /** The control panel shows unless `panel=0`, so a still of the gun can be taken without it. */
+  panel: boolean;
+  /** `fps=1` or `fps=0` sets the frame-time box at start; null keeps its default. */
+  fps: boolean | null;
+  /** The player colour, an index into `PLAYER_COLORS` (`color=3`), in place of the settings'; null keeps the settings'. */
+  color: number | null;
   /** Opens the **modelo 3D** inspector on the weapon (`inspect=1`), from one of its fixed views (`view=left`). */
   inspect: boolean;
   /** With the inspector, starts with the gun animating (`animate=1`, the inspector's **animar** row), so a harness can hold a reload or a jam on it. */
@@ -64,7 +78,7 @@ export interface ViewerRequest {
 /** Where the scenario explorer opens for a viewer request: the Forja and its climate, or a game mode's objective, when the URL names one. */
 /** Whether the viewer URL asks for the scenario explorer: a climate, a game mode, a spectator camera or something carried. */
 export function opensScenario(request: ViewerRequest | null | undefined): boolean {
-  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.lunch !== null || request.spectate !== null || request.carry !== null || request.aura !== null || request.fall !== null || request.studio.scene);
+  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.lunch !== null || request.spectate !== null || request.carry !== null || request.aura !== null || request.burn !== null || request.fall !== null || request.eruption !== null || request.studio.scene);
 }
 
 export function scenarioStartOf(request: ViewerRequest | null | undefined): ExplorerStart {
@@ -92,9 +106,13 @@ export function scenarioStartOf(request: ViewerRequest | null | undefined): Expl
     ? { map: base.map ?? request.map ?? undefined, spectate: request.spectate ?? undefined, carry: request.carry ?? undefined, walking: request.walk }
     : {};
   if (request.aura !== null) standIn.aura = request.aura;
+  if (request.burn !== null) standIn.burn = request.burn;
   if (request.fall !== null) standIn.fall = request.fall;
-  if (request.aura !== null || request.fall !== null) standIn.map = base.map ?? request.map ?? undefined;
-  return { ...base, ...standIn };
+  if (request.aura !== null || request.burn !== null || request.fall !== null) standIn.map = base.map ?? request.map ?? undefined;
+  const eruption: ExplorerStart = request.eruption
+    ? { map: request.map ?? 'forja-vulcao', eruption: request.eruption, ...(request.floodAt === null ? {} : { floodAt: request.floodAt }) }
+    : {};
+  return { ...base, ...standIn, ...eruption };
 }
 
 export function parseGameMode(tag: string | null): GameMode | null {
@@ -162,12 +180,18 @@ export function viewerRequest(search: string): ViewerRequest | null {
     story: parseStory(params.get('story')),
     restaurant: parseIndex(params.get('restaurant')),
     lunch: parseLunch(params.get('lunch')),
+    eruption: parseEruption(params.get('eruption')),
+    floodAt: parseFloodAt(params.get('floodAt')),
     spectate: parseSpectate(params.get('spectate')),
+    burn: parseBurn(params.get('burn')),
     carry: parseCarrying(params.get('carry')),
     walk: params.get('walk') === '1',
     aura: aura === 'gold' || aura === 'frenzy' ? aura : null,
     fall: fall >= 0 && fall < CORPSE_LIFE_SECONDS ? fall : null,
     map: params.get('map'),
+    panel: params.get('panel') !== '0',
+    fps: params.get('fps') === null ? null : params.get('fps') === '1',
+    color: parseColor(params.get('color')),
     inspect: params.get('inspect') === '1',
     animate: params.get('animate') === '1',
     hands: params.get('hands') === '1',
@@ -180,6 +204,13 @@ export function viewerRequest(search: string): ViewerRequest | null {
 /** The magazine the viewer shows at a fraction of full: rounds left, and what it holds when full. */
 export function ammoRounds(def: WeaponDef, fraction: number): { mag: number; capacity: number } {
   return { mag: Math.round(fraction * def.mag), capacity: def.mag };
+}
+
+/** A player colour by its index, or null when the value is missing or not one of `PLAYER_COLORS`. */
+export function parseColor(value: string | null): number | null {
+  if (!value?.trim()) return null;
+  const index = Number(value);
+  return Number.isInteger(index) && index >= 0 && index < PLAYER_COLORS.length ? index : null;
 }
 
 /** A fixed view of the model inspector by its key (`left`, `top`, ...), or null. */

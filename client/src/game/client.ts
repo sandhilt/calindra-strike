@@ -123,6 +123,15 @@ import { DEATH_BANNER_MS, deathBannerFaded } from './death-banner.ts';
 import { dropPanelAltitude } from './drop-panel.ts';
 import { leadBanner } from './lead-banner.ts';
 import { EXPRESS_BANNER, expressStatus, expressTag } from './express.ts';
+import { ERUPTION_FLOOD_HEIGHT_UNITS } from '@calindra-strike/shared';
+import { eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, drainShareOf, floodSecondsOf, floodShare, quakeOffset, sootCover, type EruptionMood, type EruptionView } from './eruption.ts';
+import { SHEET_UNITS, createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from './render/eruption-lava.ts';
+import { VolcanoLife } from './render/volcano-life-view.ts';
+import { SMALL_ERUPTION_HEARD_UNITS, SmallEruptions } from './render/volcano-life.ts';
+import type { VolcanoFrame } from './render/world.ts';
+import { ashSpot, eruptionBursts } from './eruption-fx.ts';
+import { gradeForEruption } from './render/eruption-look.ts';
+import { DrainCue } from './render/lava-drain-look.ts';
 import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
 import { isFallen } from './fallen.ts';
 import { roundClockSeconds } from './round-clock.ts';
@@ -136,6 +145,11 @@ import { LunchTargetView, type LunchTarget } from './render/lunch-target.ts';
 import { MODE_BRIEFS, briefKey, keepsModeBrief } from './mode-brief.ts';
 import { CARRAPETA_GOLD, CARRAPETA_SYMBOL, carrapetaFeed, carrapetaRole, carrapetaStatus, compareScoreRows, weaponAmmo } from './carrapeta.ts';
 import { CarrapetaView } from './render/carrapeta.ts';
+import { BurnView } from './render/burning-view.ts';
+import { BurnEdge } from './render/burning-edge.ts';
+import { burnEdgeLevel, burnLean, burnStature, type BurnLean } from './render/burning-look.ts';
+import { BURN_CORPSE_SECONDS, BURN_FADE_SECONDS, BURN_GROW_SECONDS, BURN_SCREEN_FADE_SECONDS, BURN_SCREEN_GROW_SECONDS, batchPulse, burnsAt, floodAt, stepLevel } from './burning.ts';
+import type { Stance } from '@calindra-strike/shared';
 import { friendlyFireMarker } from './friendly-fire.ts';
 import { AirdropView } from './render/airdrop.ts';
 import { LootView } from './render/loot.ts';
@@ -145,7 +159,7 @@ import { SHIELD_SPARK_HEIGHT_UNITS, blockCue, shieldSpark } from './shield-view.
 import { sinceRap } from './render/jam-anim.ts';
 import { SuppliesView } from './render/supply.ts';
 import { SUPPLY_LOOKS, supplyKindOfEvent } from './render/supply-look.ts';
-import { Avatar, FESTIVE_SOLDIER_LOOK } from './render/avatar.ts';
+import { Avatar, playerLook } from './render/avatar.ts';
 import type { GroundAt } from './render/debris-sim.ts';
 import { Wader } from './wading.ts';
 import { Effects } from './render/effects.ts';
@@ -165,9 +179,11 @@ import { INTEGRATED_GPU_TIP, lightRtSupported } from './render/rt-support.ts';
 import { surfaceOf } from './surface.ts';
 import { Panting } from './panting.ts';
 import { weatherBedLevels } from './weather-bed.ts';
-import { onDuct } from '@calindra-strike/shared';
+import { NO_OUTFIT, lavaDrains, onDuct, type OutfitId } from '@calindra-strike/shared';
+import { avatarsNeedRebuild } from './look-rebuild.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
+import { pistolLoading, type PistolHand } from './render/dual-pistols.ts';
 import { PodiumScene } from './render/podium.ts';
 import { GALE_CALL, GaleCall } from './weather-call.ts';
 import { FollowedViewTracker } from './render/follow-view.ts';
@@ -184,7 +200,7 @@ import { isLavaKill } from './lava-kill.ts';
 import { LEAN_ROLL_RAD, SPRINT_FOV_KICK_DEG, movementEye, stepBlend } from './render/movement-pose.ts';
 import { easeFov } from './render/zoom.ts';
 import { RAINBOW_PAINT } from './render/spray-look.ts';
-import { ADS_BLEND_SECONDS, type AimState, aimFovFor, aimSensitivityScale, crosshairFor, csToVertical, gunHidden, scopeOverlay, type ScopeOverlay } from './render/ads-view.ts';
+import { ADS_BLEND_SECONDS, type AimState, aimFovFor, aimSensitivityScale, crosshairFor, csToVertical, gunHidden, scopeOverlay, type ScopeOverlay, watchedFov } from './render/ads-view.ts';
 import { saveScreenshot } from '../screenshot.ts';
 import { unloadGuard } from './unload-guard.ts';
 import { type WorldView, applyShadowQuality, buildWorld, followShadow } from './render/world.ts';
@@ -229,6 +245,10 @@ interface Remote {
   firedAt: number;
   reload: ReloadPlayback;
   wader: Wader;
+  /** Burn level 0 to 1 and the fire's tilt and stature (`stepRemoteBurn`). */
+  burn: number;
+  burnTilt: BurnLean;
+  burnHeight: number;
 }
 
 export interface Welcome {
@@ -280,6 +300,8 @@ export interface UiHooks {
 
 const v3 = new THREE.Vector3();
 const v3b = new THREE.Vector3();
+/** How long the calm line stays on the banner once the flood is over, in ms (tuning value). */
+const ERUPTION_CALM_MS = 4000;
 const fogDepthV = new THREE.Vector3();
 const fogFwdV = new THREE.Vector3();
 const paneAt = new THREE.Vector3();
@@ -344,7 +366,7 @@ export class ClientGame {
   private dayAnnounced: DayPhase | null = null;
 
   readonly myId: number;
-  private readonly names = new Map<number, { name: string; personal: string; team: number; bot: boolean }>();
+  private readonly names = new Map<number, { name: string; personal: string; team: number; bot: boolean; outfit: OutfitId }>();
   private myVote = -1;
   private voteCounts: number[] = [];
   private teamScores = [0, 0];
@@ -397,6 +419,23 @@ export class ClientGame {
   private readonly aliveRemotes = new Set<number>();
   private flags: FlagView[] = [];
   private expressUntil = 0;
+  /** The volcano now: its phase and the server time it ends, or null while quiet (`er` and the eruption events). */
+  private eruption: EruptionView | null = null;
+  /** The server time the last flood ended, so the soot clears from it. 0 before any flood on this map. */
+  private lastFloodEndMs = 0;
+  /** Whether the lava grates' hiss has played for the current flood's end. */
+  private readonly drainCue = new DrainCue();
+  private eruptionKey = '';
+  private eruptionSecond = -1;
+  private lava: EruptionLava | undefined;
+  /** The crater's vent, where the lava blocks and the embers come from. */
+  private crater: THREE.Vector3 | undefined;
+  private craterGlow: CraterGlow | undefined;
+  /** The living volcano's particles (not built on performance) and the small eruptions, read from the match seed. */
+  private volcanoLife: VolcanoLife | undefined;
+  private smallEruptions: SmallEruptions | undefined;
+  private smallHeard = -1;
+  private readonly reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   private flagRenderer?: FlagsView;
   private deliveryIndex?: number;
   private readonly deliveryView = new DeliveryTargetView();
@@ -410,6 +449,15 @@ export class ClientGame {
   private briefed: string | null = null;
   private carrapeta: CarrapetaSnapshot | null = null;
   private carrapetaView?: CarrapetaView;
+  /** The fire on burning bodies and the first-person screen's edge (`updateBurn`), built when the first fire is needed. */
+  private burnView?: BurnView;
+  private burnEdge?: BurnEdge;
+  /** The first-person fire this frame: its level (0 to 1) and the lava pulse, for the edge drawn after the view is known. */
+  private burnScreen = 0;
+  private burnPulse = 0;
+  /** The local player's burn level, 0 to 1, and the time until the next crackle. */
+  private localBurn = 0;
+  private burnCrackleIn = 0;
   private announcedCarrapeta = false;
   private announcedFrenzy = false;
   /** The `endsAt` of the round last announced: it changes once per round. */
@@ -691,7 +739,12 @@ export class ClientGame {
     const quality = this.settings.quality;
     const profile = QUALITY[quality];
     const trainMotionChanged = (this.appliedQuality === 'high') !== profile.toyTrainMotion;
+    const tierChanged = this.appliedQuality !== null && this.appliedQuality !== quality;
     this.appliedQuality = quality;
+    if (tierChanged) {
+      this.buildVolcano();
+      this.rebuildBurnView();
+    }
     if (trainMotionChanged && this.toyTrain) this.resetNearbyLoops();
     this.renderer.setPixelRatio(renderPixelRatio(profile, window.devicePixelRatio));
     this.applyLightRt(this.wantedRtLevel());
@@ -758,11 +811,13 @@ export class ClientGame {
     const wasEclipsed = eclipse.depth > 0;
     eclipseAt(now, eclipse);
     const moon = moonPhaseAt(now);
-    if (settled && cycle.blend === 0 && cycle.phase === before && !wasEclipsed && eclipse.depth === 0 && moon === this.moonShown && !this.map.weather) return;
+    const mood = eruptionMood(this.eruption, now, this.lastFloodEndMs);
+    if (settled && cycle.blend === 0 && cycle.phase === before && !wasEclipsed && eclipse.depth === 0 && moon === this.moonShown && !this.map.weather && eruptionIdle(mood)) return;
     this.moonShown = moon;
     this.dayLit = true;
     const look = this.dayLook;
     lookAt(look, looks, cycle);
+    gradeForEruption(look, mood);
     const solar = eclipse.kind === 'solar' ? eclipse.depth : 0;
     dimForSolarEclipse(look, solar);
     if (this.map.weather) this.lightWeather(world, look, now, this.map.weather);
@@ -836,11 +891,11 @@ export class ClientGame {
 
   private setRoster(roster: RosterEntry[]): void {
     this.online.clear();
-    for (const [id, name, color, team, bot] of roster) {
+    for (const [id, name, color, team, bot, outfit = NO_OUTFIT] of roster) {
       const prev = this.names.get(id);
-      this.names.set(id, { name, personal: PLAYER_COLORS[color] ?? '#f0f0f0', team, bot: bot === 1 });
+      this.names.set(id, { name, personal: PLAYER_COLORS[color] ?? '#f0f0f0', team, bot: bot === 1, outfit });
       this.online.add(id);
-      if (prev && prev.team !== team) this.dropAvatar(id); // rebuilt next snapshot in the new team colour
+      if (prev && (prev.team !== team || prev.outfit !== outfit)) this.dropAvatar(id); // rebuilt next snapshot in the new team colour and outfit
     }
     for (const id of [...this.remotes.keys()]) if (!this.online.has(id)) this.dropAvatar(id);
     this.view.setSleeveColor(this.nameOf(this.myId).color);
@@ -940,6 +995,35 @@ export class ClientGame {
     if (Math.hypot(listener.x - pose.x, listener.y - pose.y, listener.z - pose.z) <= AMBIENT_VOICES.toyTrain.audibleUnits) this.sfx.toyTrainHorn(pose);
   }
 
+  /** The volcano's extras of the current map on the current tier, replacing any it had. A part the tier lacks is not built. */
+  private buildVolcano(): void {
+    this.disposeVolcano();
+    const tier = QUALITY[this.settings.quality];
+    if (this.map.erupts === true) {
+      this.lava = createEruptionLava(this.map, tier);
+      this.scene.add(this.lava.mesh);
+    }
+    if (this.crater && tier.eruptionFx > 0) {
+      this.craterGlow = createCraterGlow(this.crater);
+      this.scene.add(this.craterGlow.sprite);
+    }
+    if (this.crater && this.map.erupts === true && tier.volcanoLife > 0) {
+      this.volcanoLife = new VolcanoLife(this.map, this.crater, tier);
+      this.scene.add(this.volcanoLife.root);
+    }
+  }
+
+  private disposeVolcano(): void {
+    this.lava?.mesh.removeFromParent();
+    this.lava?.dispose();
+    this.lava = undefined;
+    this.craterGlow?.sprite.removeFromParent();
+    this.craterGlow?.dispose();
+    this.craterGlow = undefined;
+    this.volcanoLife?.dispose();
+    this.volcanoLife = undefined;
+  }
+
   private loadMap(index: number): void {
     if (index === this.mapIndex) return;
     this.shotFx.clear();
@@ -949,6 +1033,19 @@ export class ClientGame {
     this.spectatorPose = overviewPose(this.map.bounds);
     this.world?.dispose();
     this.world = buildWorld(this.map, this.scene, QUALITY[this.settings.quality]);
+    this.burnView?.dispose();
+    this.burnView = undefined;
+    this.burnEdge?.dispose();
+    this.burnEdge = undefined;
+    this.localBurn = 0;
+    const vent = this.map.props.find((prop) => prop.kind === 'volcanoSmoke');
+    this.crater = vent?.kind === 'volcanoSmoke' ? new THREE.Vector3(vent.x, vent.y, vent.z) : undefined;
+    this.buildVolcano();
+    this.smallHeard = -1;
+    this.eruption = null;
+    this.lastFloodEndMs = 0;
+    this.drainCue.clear();
+    this.eruptionKey = '';
     this.toyTrain = this.map.props.find((prop) => prop.kind === 'toyTrain');
     this.heardTrainHornAt = -Infinity;
     this.resetNearbyLoops();
@@ -1105,6 +1202,7 @@ export class ClientGame {
     this.flags = flagViews(m.fl);
     this.setDelivery(m.dl);
     this.setExpress(this.match.mode === 'ctf' && this.match.phase === 'live' && (m.ex ?? 0) > m.time ? m.ex ?? 0 : 0);
+    this.setEruption(eruptionViewOf(m.er));
     this.carrapeta = this.match.mode === 'carrapeta' && this.match.phase === 'live' ? m.ca ?? null : null;
     const state = this.carrapeta;
     if (state) {
@@ -1193,7 +1291,7 @@ export class ClientGame {
       let r = this.remotes.get(id);
       if (!r) {
         const n = this.nameOf(id);
-        r = { id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, this.map.festive ? FESTIVE_SOLDIER_LOOK : undefined), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader() };
+        r = { id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode))), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader(), burn: 0, burnTilt: { x: 0, z: 0 }, burnHeight: 1 };
         this.scene.add(r.avatar.root);
         this.remotes.set(id, r);
       }
@@ -1274,6 +1372,9 @@ export class ClientGame {
           else this.announceCarrapetaTake();
         }
         break;
+      case 'eruption':
+        this.onEruption(e);
+        break;
       case 'express':
         if (this.match.mode === 'ctf' && this.match.phase === 'live') this.setExpress(e.on ? e.until : 0);
         break;
@@ -1353,7 +1454,8 @@ export class ClientGame {
               yaw: corpse.yaw, victim, killer: lava ? null : this.bodyFeet(e.by),
               headshot: e.hs === 1, speed: r.speed, rand: Math.random(), rollRand: Math.random(),
             });
-            this.effects.corpse(corpse, clearFallSide(spec, corpse.yaw, victim, (...ray) => this.collision.trace(...ray)));
+            this.effects.corpse(corpse, clearFallSide(spec, corpse.yaw, victim, (...ray) => this.collision.trace(...ray)), undefined, lava ? BURN_CORPSE_SECONDS : undefined);
+            if (lava) this.fire().addCorpse(corpse.obj, BURN_CORPSE_SECONDS);
             this.effects.burst(v3.copy(r.avatar.root.position).setY(r.avatar.root.position.y + 40), v.color, 22);
             r.avatar.root.visible = false;
             r.visible = false;
@@ -1514,6 +1616,132 @@ export class ClientGame {
     this.sfx.bombTaken();
   }
 
+  /** The volcano's events: the warning sounds the siren, the flood the roar and then the hiss as the lava sinks, and the calm line ends it. */
+  private onEruption(e: Extract<GameEvent, { k: 'eruption' }>): void {
+    if (this.map.erupts !== true) return;
+    if (e.phase === 'quiet') {
+      this.setEruption(null);
+      this.hud.clearEventBanner('eruption');
+      this.hud.announceEruption(eruptionCalmBanner(), ERUPTION_CALM_MS);
+      return;
+    }
+    this.setEruption({ phase: e.phase, untilMs: e.until });
+    if (e.phase === 'warning') {
+      this.sfx.eruptionSiren();
+      return;
+    }
+    this.sfx.eruptionRoar();
+  }
+
+  /** Keeps the volcano's state; the flood's end is remembered so the soot can clear from it. */
+  private setEruption(next: EruptionView | null): void {
+    const current = this.eruption;
+    if (next?.phase === current?.phase && next?.untilMs === current?.untilMs) return;
+    if (current?.phase === 'flood' && next?.phase !== 'flood') {
+      this.lastFloodEndMs = current.untilMs;
+      this.drainCue.arm(current.untilMs);
+    }
+    this.eruption = next;
+    if (!next) this.eruptionKey = '';
+  }
+
+  /** The volcano's frame: the flood and glow, the soot (its base on the Vulcão all match, full in the flood) and the viewport. */
+  private volcanoFrame(now: number): VolcanoFrame {
+    const mood = this.moodAt(now);
+    return {
+      time: this.elapsed,
+      flood: mood.flood,
+      glow: mood.glow,
+      soot: sootCover(this.map.erupts === true, mood),
+      viewportHeightPx: this.renderer.domElement.height,
+    };
+  }
+
+  private moodAt(now: number): EruptionMood {
+    return eruptionMood(this.eruption, now, this.lastFloodEndMs);
+  }
+
+  /** The lava's height and crust clock, the banner and the extra particles. A map without a volcano does nothing. */
+  private updateEruption(dt: number): void {
+    const now = this.serverNow();
+    this.world?.setVolcano(this.volcanoFrame(now), this.camera);
+    if (!this.lava) return;
+    const sinceFloodMs = this.lastFloodEndMs > 0 ? now - this.lastFloodEndMs : Infinity;
+    this.lava.setFlood(floodSecondsOf(this.eruption, now), drainShareOf(sinceFloodMs));
+    this.world?.setDrains({ phase: this.eruption?.phase ?? 'quiet', sinceFloodMs, nowMs: now });
+    if (this.drainCue.take(now)) {
+      this.sfx.eruptionHiss();
+      this.sfx.eruptionGurgle(lavaDrains(this.map).map((d) => ({ x: d.x, y: 0, z: d.z })));
+    }
+    const mood = this.moodAt(now);
+    this.craterGlow?.setShare(mood.glow);
+    this.updateEruptionBanner(now);
+    this.spawnEruptionFx(dt, mood);
+    this.updateVolcanoLife(dt, now);
+  }
+
+  /**
+   * The living volcano: a small eruption thumps near the crater (no banner, siren or shake), and its particles follow the
+   * state. The schedule runs on every tier; the particles are only built where the tier has them.
+   */
+  private updateVolcanoLife(dt: number, now: number): void {
+    const seed = this.match.weatherSeed ?? 0;
+    if (this.smallEruptions?.seed !== seed) this.smallEruptions = new SmallEruptions(seed);
+    const small = this.smallEruptions.at(now);
+    if (small && small.index !== this.smallHeard) {
+      this.smallHeard = small.index;
+      if (this.crater && this.camera.position.distanceTo(this.crater) <= SMALL_ERUPTION_HEARD_UNITS) this.sfx.volcanoThump();
+    }
+    this.volcanoLife?.update(dt, {
+      nowMs: now,
+      eruption: this.eruption,
+      flood: floodShare(this.eruption, now),
+      lavaY: SHEET_UNITS,
+      embers: this.weatherLevels.embers,
+      small,
+      camera: this.camera,
+      viewportHeightPx: this.renderer.domElement.height,
+    });
+  }
+
+  /** The big banner, offered again only when its words change, so the countdown ticks once a second. */
+  private updateEruptionBanner(now: number): void {
+    const view = this.eruption;
+    if (!view) return;
+    const onFloor = this.alive && !this.spectator && this.me.y < ERUPTION_FLOOD_HEIGHT_UNITS;
+    const banner = eruptionBanner(view, now, onFloor);
+    if (!banner) return;
+    const key = `${banner.title}|${banner.subtitle}|${banner.tone}|${banner.compact}`;
+    if (key === this.eruptionKey) return;
+    // The stronger tone for a player still on the floor: a beep each second, on top of the red banner.
+    if (banner.tone === 'danger' && banner.second !== this.eruptionSecond) this.sfx.rushBeep(null, 1);
+    this.eruptionSecond = banner.second;
+    this.eruptionKey = key;
+    this.hud.announceEruption(banner, eruptionBannerMs(view, now));
+  }
+
+  /** The extra particles of the plan: lava blocks and embers at the crater, ash in the air over the players. */
+  private spawnEruptionFx(dt: number, mood: EruptionMood): void {
+    if (!this.crater) return;
+    for (const burst of eruptionBursts(mood, dt, QUALITY[this.settings.quality].eruptionFx, Math.random)) {
+      if (burst.at === 'crater') {
+        this.effects.burst(this.crater, burst.colour, burst.count);
+      } else {
+        const spot = ashSpot(this.camera.position, Math.random);
+        this.effects.burst(v3.set(spot.x, spot.y, spot.z), burst.colour, burst.count);
+      }
+    }
+  }
+
+  /** The ground shakes softly while the lava comes and covers the floor. It is set from the camera's place each frame, so it never drifts. */
+  private shakeCamera(): void {
+    if (!this.lava) return;
+    const shake = quakeOffset(this.moodAt(this.serverNow()), this.elapsed, this.reducedMotion);
+    this.camera.position.x += shake.x;
+    this.camera.position.y += shake.y;
+    this.camera.position.z += shake.z;
+  }
+
   private announceFrenzy(): void {
     if (this.announcedFrenzy) return;
     this.announcedFrenzy = true;
@@ -1558,6 +1786,69 @@ export class ClientGame {
       ? this.me.gold && this.me.weapon === this.me.primary
       : (flags & RF_GOLD) !== 0;
     return weaponSkin(this.match.mode, state?.kind === 'held' && state.holder === id, gold);
+  }
+
+  /** The burn of a remote body this frame: whether lava burns it now, how far its fire has climbed, and how it leans. */
+  private stepRemoteBurn(r: Remote, s: Snap, dt: number, fromX: number, fromZ: number, dropping: boolean, stance: Stance, sliding: boolean): void {
+    const burning = burnsAt(this.map, floodAt(this.eruption, this.serverNow()), { x: s.x, y: s.y, z: s.z, alive: true, dropping, protect: (s.flags & RF_PROTECT) !== 0 });
+    r.burn = stepLevel(r.burn, burning, dt, BURN_GROW_SECONDS, BURN_FADE_SECONDS);
+    r.burnHeight = burnStature(stance, sliding);
+    r.burnTilt = dt > 0 ? burnLean((s.x - fromX) / dt, (s.z - fromZ) / dt, s.yaw) : { x: 0, z: 0 };
+  }
+
+  /** The fire on burning bodies, and the first-person screen's edge and sounds for the body the player sees (their own, or the one they watch). Look only. */
+  private updateBurn(dt: number): void {
+    const now = this.serverNow();
+    const flood = floodAt(this.eruption, now);
+    const me = this.me;
+    const localBurning = this.alive && burnsAt(this.map, flood, { x: me.x, y: me.y, z: me.z, alive: true, dropping: me.dropping, protect: me.protect > 0 });
+    const followed = this.watching() && this.cameraMode === 'first' ? this.remotes.get(this.followedId) : undefined;
+    const wasBurning = this.localBurn;
+    this.localBurn = stepLevel(this.localBurn, localBurning, dt, BURN_SCREEN_GROW_SECONDS, BURN_SCREEN_FADE_SECONDS);
+    const screen = followed ? followed.burn : this.localBurn;
+    const pulse = batchPulse(this.elapsed, screen > 0.5);
+    this.burnScreen = screen;
+    this.burnPulse = pulse;
+    let burners = 0;
+    for (const r of this.remotes.values()) if (r.burn > 0 && r.visible) burners++;
+    if (!this.burnView && burners === 0 && screen === 0) return;
+    const fire = this.fire();
+    fire.begin();
+    for (const r of this.remotes.values()) {
+      if (r.burn > 0 && r.visible) fire.claim(r.avatar.root, r.burn, r.burnHeight, r.burnTilt, r.id * 0.7, this.elapsed);
+    }
+    fire.end(dt, this.elapsed);
+    fire.setScreen(screen, pulse);
+    if (localBurning && wasBurning === 0) this.sfx.burnRoar();
+    if (this.localBurn > 0.5) {
+      this.burnCrackleIn -= dt;
+      if (this.burnCrackleIn <= 0) {
+        this.sfx.burnCrackle();
+        this.burnCrackleIn = 0.6 + Math.random() * 0.6;
+      }
+    }
+  }
+
+  /** The DOM edge is built on the first time it is needed and gets every level after that, zero included. */
+  private syncBurnEdge(viewDrawn: boolean): void {
+    const level = burnEdgeLevel(this.burnScreen, QUALITY[this.settings.quality].burning.screenTongues, viewDrawn);
+    if (level > 0) this.burnEdge ??= new BurnEdge(this.renderer.domElement.parentElement ?? document.body);
+    this.burnEdge?.set(level, this.burnPulse);
+  }
+
+  /** A new tier's fire replaces the old one, which takes its screen fire with it; burning corpses keep their time. */
+  private rebuildBurnView(): void {
+    const old = this.burnView;
+    if (!old) return;
+    this.burnView = undefined;
+    old.handOver(this.fire());
+    old.dispose();
+  }
+
+  /** The burning bodies' fire is built with the first one, on the tier's columns. */
+  private fire(): BurnView {
+    this.burnView ??= new BurnView(this.scene, this.view.scene, this.view.camera, QUALITY[this.settings.quality].burning);
+    return this.burnView;
   }
 
   private updateCarrapetaView(): void {
@@ -1750,10 +2041,8 @@ export class ClientGame {
       this.hideBuy();
     }
     if (Array.isArray(info.teams)) this.teamScores = info.teams;
-    if (info.mode !== before.mode) {
-      this.dropAllAvatars();
-      this.view.setSleeveColor(this.nameOf(this.myId).color);
-    }
+    if (avatarsNeedRebuild({ mode: before.mode, festive: getMap(this.mapIndex).festive === true }, { mode: info.mode, festive: getMap(info.map).festive === true })) this.dropAllAvatars();
+    if (info.mode !== before.mode) this.view.setSleeveColor(this.nameOf(this.myId).color);
     if (info.map !== this.mapIndex) this.loadMap(info.map);
     this.syncFlagView();
     if (info.phase === 'podium') {
@@ -1784,7 +2073,7 @@ export class ClientGame {
     const featured = tdm && winner >= 0 ? results.filter((r) => r.team === winner) : results;
     const colorFor = (r: ResultRow) => (tdm && r.team >= 0 ? TEAMS[r.team].color : (PLAYER_COLORS[r.color] ?? '#f0f0f0'));
     this.podiumActive = true;
-    this.podium.setResults(featured.slice(0, 3), colorFor, this.map.festive ? FESTIVE_SOLDIER_LOOK : undefined);
+    this.podium.setResults(featured.slice(0, 3), colorFor, (r) => playerLook(r.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(info.mode)));
     this.hud.setVisible(false);
     this.sfx.fanfare();
     this.sfx.setWind(0);
@@ -2258,7 +2547,7 @@ export class ClientGame {
     if (s.reload > 0 && !this.localReload.active) this.localReload.begin(def, shellsToLoad(def, s.mag[def.id], s.reserve[def.id]), s.tick);
     for (const cue of this.localReload.due(s.tick)) {
       this.sfx.reload(s.weapon, cue);
-      if (cue === 'out') this.dropLocalMagazine();
+      if (cue === 'out') this.dropLocalMagazine(pistolLoading(this.localReload.progress(s.tick)));
     }
   }
 
@@ -2289,8 +2578,8 @@ export class ClientGame {
     return this.alive && !this.spectator ? scopeOverlay(def, this.aimView) : 'none';
   }
 
-  private dropLocalMagazine(): void {
-    if (!this.viewmodelVisible() || !this.view.magazineWorld(fxPoint)) return;
+  private dropLocalMagazine(pistol: PistolHand): void {
+    if (!this.viewmodelVisible() || !this.view.magazineWorld(fxPoint, pistol)) return;
     this.effects.gun.dropMagazine(this.viewmodelPointInWorld(fxPoint, VIEWMODEL_MAGAZINE_FX_DISTANCE_UNITS), this.me.vx, this.me.vz);
   }
 
@@ -2494,6 +2783,7 @@ export class ClientGame {
 
     this.updateWeatherBed(this.serverNow());
     if (this.podiumActive) {
+      this.burnEdge?.set(0, 0);
       this.podium.update(dt);
       this.podium.render(this.renderer);
       const left = Math.max(0, Math.ceil((this.match.endsAt - this.serverNow()) / 1000));
@@ -2515,8 +2805,10 @@ export class ClientGame {
 
     const [ldx, ldy] = this.input.takeLook();
     this.updateCamera(dt);
+    this.shakeCamera();
     this.updateRemotes(dt);
     this.updateCarrapetaView();
+    this.updateBurn(dt);
     for (const a of this.airdrops.values()) a.update(dt, this.elapsed, this.camera.position);
     this.suppliesView?.update(this.supplyFull, this.serverNow(), this.elapsed);
     this.lootView?.update(this.elapsed);
@@ -2530,10 +2822,12 @@ export class ClientGame {
     this.beepBomb(this.serverNow());
     this.typeOnBomb();
     this.effects.update(dt, this.debrisGround);
+    this.updateEruption(dt);
     this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 60);
     this.muzzleLight.position.copy(this.camera.position).add(v3.set(0, 0, -40).applyQuaternion(this.camera.quaternion));
     if (this.world) {
-      this.world.update(dt, this.liftTick(), this.camera.position);
+      const facing = this.camera.getWorldDirection(v3b);
+      this.world.update(dt, this.liftTick(), this.camera.position, { x: facing.x, z: facing.z, seconds: frameSeconds });
       if (this.world.watching()) this.world.watch(this.watchedPeople(), this.sightLine);
       this.updateDayLight(this.world);
       followShadow(this.world.sun, this.camera.position.x, this.camera.position.z, this.world.sunDir);
@@ -2573,6 +2867,7 @@ export class ClientGame {
     if (showView) this.view.renderScopeLens(this.renderer, this.scene, this.camera);
     this.drawScene();
     if (showView) this.view.render(this.renderer);
+    this.syncBurnEdge(showView);
 
     this.updateHud(overlay);
     const f = v3.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
@@ -2763,7 +3058,12 @@ export class ClientGame {
     else if (aimFov > 0) vfov = csToVertical(aimFov);
     if (this.alive && s.dropping) vfov = baseV + 8;
     if (!zoomed && aimFov === 0 && this.alive && s.sprinting) vfov += SPRINT_FOV_KICK_DEG;
-    if (this.watching()) vfov = baseV + (this.updateSpectatorCamera(dt) ? SPRINT_FOV_KICK_DEG : 0);
+    if (this.watching()) {
+      const sprinting = this.updateSpectatorCamera(dt);
+      const watched = this.cameraMode === 'first' ? this.followedSample() : null;
+      const watchedBase = watched ? csToVertical(watchedFov(weaponDef(watched.w as WeaponId), (watched.flags & RF_ZOOM) !== 0, this.settings.fov)) : baseV;
+      vfov = watchedBase + (sprinting ? SPRINT_FOV_KICK_DEG : 0);
+    }
     if (this.camera.fov !== vfov) {
       this.camera.fov = easeFov(this.camera.fov, vfov, dt);
       this.camera.updateProjectionMatrix();
@@ -2851,6 +3151,7 @@ export class ClientGame {
         r.wader.reset();
         r.reload.end();
         r.running = false;
+        r.burn = 0;
         continue;
       }
       const pos = r.avatar.root.position;
@@ -2862,6 +3163,8 @@ export class ClientGame {
       const moved = wasVisible ? Math.hypot(s.x - r.last.x, s.z - r.last.z) : 0;
       const inst = dt > 0 ? moved / dt : 0;
       r.speed += (Math.min(inst, 600) - r.speed) * Math.min(1, dt * 10);
+      const fromX = r.last.x;
+      const fromZ = r.last.z;
       r.last.set(s.x, s.y, s.z);
       const ground = (s.flags & RF_GROUND) !== 0;
       const dropping = (s.flags & RF_DROP) !== 0;
@@ -2917,6 +3220,7 @@ export class ClientGame {
         aiming: (s.flags & RF_AIM) !== 0,
         shieldUp: (s.flags & RF_SHIELD_UP) !== 0,
       });
+      this.stepRemoteBurn(r, s, dt, fromX, fromZ, dropping, stance, sliding);
       // name tags only up close or when aimed at (no wallhack-style radar)
       const to = v3.set(s.x - this.camera.position.x, s.y + STANCES[stance].aimHead - this.camera.position.y, s.z - this.camera.position.z);
       const dist = to.length();
@@ -2933,7 +3237,7 @@ export class ClientGame {
     const at = { x: s.x, y: s.y + 40, z: s.z };
     for (const cue of r.reload.due(nowTicks)) {
       this.sfx.reload(s.w as WeaponId, cue, at);
-      if (cue === 'out') this.effects.gun.dropMagazine(r.avatar.magazineWorld(fxPoint), 0, 0);
+      if (cue === 'out') this.effects.gun.dropMagazine(r.avatar.magazineWorld(fxPoint, pistolLoading(r.reload.progress(nowTicks))), 0, 0);
     }
   }
 
@@ -3001,10 +3305,13 @@ export class ClientGame {
       if (this.deadWatchingRound()) hud.setRespawn('', null);
       // other players' crosshair settings are not on the wire, so the viewer's own style is drawn
       const target = this.followedSample();
-      const open = this.cameraMode === 'first' && !!target && crosshairFor(weaponDef(target.w as WeaponId), { zoom: target.flags & RF_ZOOM ? 1 : 0, aiming: (target.flags & RF_AIM) !== 0, blend: this.aimT }, (target.flags & RF_DROP) !== 0, target.w === WEAPON.SNIPER).visible;
+      const watched = this.cameraMode === 'first' && target
+        ? { def: weaponDef(target.w as WeaponId), aim: { zoom: target.flags & RF_ZOOM ? 1 : 0, aiming: (target.flags & RF_AIM) !== 0, blend: this.aimT }, dropping: (target.flags & RF_DROP) !== 0 }
+        : null;
+      const open = !!watched && crosshairFor(watched.def, watched.aim, watched.dropping, watched.def.id === WEAPON.SNIPER).visible;
       hud.setCrosshair(this.settings.crosshairGap, this.settings.crosshairSize, this.settings.crosshairColor, open);
       hud.setDrop(null);
-      hud.setScope('none');
+      hud.setScope(watched ? scopeOverlay(watched.def, watched.aim) : 'none');
       hud.setProtect(false);
       this.sfx.setWind(0);
       hud.setMarkers(this.markers());
@@ -3183,6 +3490,9 @@ export class ClientGame {
     this.lootView?.dispose();
     this.lootView = null;
     this.suppliesView?.dispose();
+    this.burnEdge?.dispose();
+    this.burnView?.dispose();
+    this.disposeVolcano();
     this.world?.dispose();
     this.nearbyLoops?.dispose();
     this.lightRt?.dispose();

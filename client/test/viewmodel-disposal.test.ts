@@ -4,7 +4,6 @@ import { STANCE, WEAPON, RELOAD_CUE_AT, weaponDef } from '@calindra-strike/share
 import * as THREE from 'three';
 import { ViewModel, type ViewPose } from '../src/game/render/viewmodel.ts';
 import { Avatar } from '../src/game/render/avatar.ts';
-import { DUAL_RELOAD_LAG_TICKS } from '../src/game/render/dual-pistols.ts';
 import { buildWeapon, SHARED_WEAPON_RESOURCES } from '../src/game/render/weapons3d.ts';
 
 type Resource = THREE.BufferGeometry | THREE.Material | THREE.Texture;
@@ -207,12 +206,14 @@ test('Corvos magazines exchange in order and ADS raises the centre of the pair',
   assert.ok(pistols && timing?.kind === 'magazine');
   const [right, left] = pistols;
   assert.ok(right.magazine && left.magazine);
-  const reloadElapsed = Math.floor(timing.outTicks * RELOAD_CUE_AT.out) + DUAL_RELOAD_LAG_TICKS;
-  view.update({ ...idle, reloadElapsed });
-  assert.ok(right.magazine.magazine.position.y < right.magazine.rest.y || !right.magazine.magazine.visible);
-  assert.deepEqual(left.magazine.magazine.position, left.magazine.rest);
-  view.update({ ...idle, reloadElapsed: reloadElapsed + DUAL_RELOAD_LAG_TICKS });
+  // The left gun first: each gun's exchange is its own half of the reload, at double speed.
+  const half = (timing.outTicks + timing.inTicks + timing.boltTicks) / 2;
+  const released = Math.floor((timing.outTicks * RELOAD_CUE_AT.out) / 2) + 2;
+  view.update({ ...idle, reloadElapsed: released });
   assert.ok(left.magazine.magazine.position.y < left.magazine.rest.y || !left.magazine.magazine.visible);
+  assert.deepEqual(right.magazine.magazine.position, right.magazine.rest);
+  view.update({ ...idle, reloadElapsed: Math.ceil(half) + released });
+  assert.ok(right.magazine.magazine.position.y < right.magazine.rest.y || !right.magazine.magazine.visible);
   view.update({ ...idle, aim: 1 });
   assert.equal(right.magazine.magazine.visible, true);
   assert.equal(left.magazine.magazine.visible, true);

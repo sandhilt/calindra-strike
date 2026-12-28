@@ -1,3 +1,4 @@
+import type { DrainClock } from './lava-drain-look.ts';
 import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, type Box, type MapDef, type Mat, type MoonPhase, type Vec3, type WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import type { DayLook } from './day-look.ts';
@@ -11,6 +12,12 @@ import { buildProps } from './props.ts';
 import type { SightLine, Watched } from './security-cameras.ts';
 import { SnowView } from './snow.ts';
 import { WeatherView } from './weather-view.ts';
+import { WetGround } from './wet-ground.ts';
+import { GroundHitsView } from './ground-hits-view.ts';
+import { needsRainReach, rainReach, type RainReach } from './rain-wet.ts';
+import { lavaMaterial, pixelScaleOf, setVolcanoFrame } from './volcano-lava.ts';
+import { basaltMaterial, remakeVolcanoSurfaces, type VolcanoSurface } from './volcano-rock.ts';
+import type { LavaDetail } from './volcano-lava.ts';
 import { signMaterial } from './store-signs.ts';
 import { TEX, TEX_SCALE } from './textures.ts';
 import { isPhoneScreenLook, PHONE_LOOKS, pictureOf, type PhoneScreenLook } from './phone-screen-look.ts';
@@ -62,7 +69,7 @@ const ACCENT_TEXTURES: ReadonlySet<Mat> = new Set(['container', 'crate', 'charco
 /** What a box is drawn as: its map material, or the bright galvanised sheet of an air duct. */
 type Look = Mat | 'duct' | PhoneScreenLook;
 
-function materialFor(look: Look, christmas: boolean, accent: string | undefined): THREE.Material {
+function materialFor(look: Look, christmas: boolean, accent: string | undefined, detail: LavaDetail): THREE.Material {
   if (isPhoneScreenLook(look)) return phoneScreenMaterial(look);
   // Ducts ring as metal but need a light, low-metalness sheet so they do not read as dark concrete indoors.
   if (look === 'duct') return new THREE.MeshStandardMaterial({ map: TEX.metal(), roughness: 0.35, metalness: 0.2, vertexColors: true });
@@ -116,7 +123,9 @@ function materialFor(look: Look, christmas: boolean, accent: string | undefined)
       return new THREE.MeshStandardMaterial({ color: '#c9ecff', emissive: '#6fbfe6', emissiveIntensity: 0.22, transparent: true, opacity: 0.9, roughness: 0.3, metalness: 0.05, depthWrite: false });
     case 'lava':
       // Molten rock: self-lit orange-red; its emissive intensity scales at night with `emissives` in `applyLook`.
-      return new THREE.MeshStandardMaterial({ color: '#b01800', emissive: '#ff3a00', emissiveIntensity: 1.5, roughness: 0.6 });
+      return lavaMaterial(detail, 0.5);
+    case 'basalt':
+      return basaltMaterial(detail);
     case 'plant':
       return new THREE.MeshStandardMaterial({ map: TEX.plant(), roughness: 0.9, vertexColors: true, side: isWalkIn(mat) ? THREE.DoubleSide : THREE.FrontSide });
     default: {
@@ -136,6 +145,8 @@ function materialFor(look: Look, christmas: boolean, accent: string | undefined)
 }
 
 export interface WorldView {
+  /** The clock of the lava grates (see `LavaDrainsView`). */
+  setDrains(clock: DrainClock): void;
   group: THREE.Group;
   sky: THREE.Mesh;
   sun: THREE.DirectionalLight;
@@ -151,7 +162,7 @@ export interface WorldView {
   setClouds(cover: number, drift: number): void;
   /** Advances the moving scenery (fans, escalator steps, fountain water, vent smoke) by dt seconds. */
   /** `serverTick` is the server clock, which the lift cab runs on; `camera` is where the falling snow gathers. */
-  update(dt: number, serverTick: number, camera?: Vec3): void;
+  update(dt: number, serverTick: number, camera?: Vec3, look?: { readonly x: number; readonly z: number; readonly seconds: number }): void;
   /** Tells the security cameras who stands where (feet) and whether a wall lies between two points; call before `update`. */
   watch(people: readonly Watched[], clear: SightLine): void;
   /** Whether any camera in this world can use `watch` now. */
@@ -160,7 +171,17 @@ export interface WorldView {
   setQuality(profile: QualityProfile): void;
   /** The weather of the map now (null where it has none). The view reads the levels each frame; nothing is copied. */
   setWeather(mix: WeatherMix | null): void;
+  /** The volcano's frame: its clock, the flood and glow levels, the soot (the cover on the scenery), and the viewport's height. Writes uniforms only. */
+  setVolcano(frame: VolcanoFrame, camera: THREE.PerspectiveCamera): void;
   dispose(): void;
+}
+
+export interface VolcanoFrame {
+  readonly time: number;
+  readonly flood: number;
+  readonly glow: number;
+  readonly soot: number;
+  readonly viewportHeightPx: number;
 }
 
 const WHITE = new THREE.Color(1, 1, 1);
@@ -450,6 +471,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     }
   }
 
+  const volcanoSurfaces: VolcanoSurface[] = [];
   for (const [mat, bk] of buckets) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(bk.pos, 3));
@@ -458,13 +480,14 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     geo.setAttribute('color', new THREE.Float32BufferAttribute(bk.col, 3));
     geo.setIndex(bk.idx);
     geo.computeBoundingSphere();
-    const material = materialFor(mat, map.id === 'shopping-natal', map.theme.accent);
+    const material = materialFor(mat, map.id === 'shopping-natal', map.theme.accent, profile.lavaDetail);
     materials.set(mat, material);
     const mesh = new THREE.Mesh(geo, material);
     const caster = !isBrandMat(mat) && !isPhoneScreenLook(mat) && !['glass', 'water', 'ice', 'lava', 'lime', 'lamp', 'glow', 'screen', 'ground', 'carpet', 'eitri', 'logo'].includes(mat);
     mesh.castShadow = caster;
     mesh.receiveShadow = mat !== 'lime' && mat !== 'glass' && mat !== 'water' && mat !== 'ice' && mat !== 'lava';
     if (mat === 'glass' || mat === 'water' || mat === 'ice') mesh.renderOrder = 5;
+    if (mat === 'lava' || mat === 'basalt') volcanoSurfaces.push({ look: mat, mesh });
     group.add(mesh);
   }
 
@@ -504,15 +527,56 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   let weather: WeatherView | undefined;
   let weatherShare = 0;
   let weatherLevels: WeatherMix | null = null;
+  // The surfaces rain and snow stop on: built once for a map with weather, on every tier (one pass over the boxes).
+  let reachGrid: RainReach | undefined;
+  /** The grid is built the first time a tier that shows rain or snow on surfaces asks, so performance never builds it. */
+  function reachFor(quality: QualityProfile): RainReach | undefined {
+    if (!map.weather || !needsRainReach(quality)) return undefined;
+    reachGrid ??= rainReach(map.boxes, map.bounds);
+    return reachGrid;
+  }
   function setWeatherQuality(quality: QualityProfile): void {
-    const share = map.weather ? quality.weatherParticles : 0;
+    const reach = reachFor(quality);
+    const share = reach ? quality.weatherParticles : 0;
     if (share === weatherShare) return;
     weather?.dispose();
-    weather = share > 0 ? new WeatherView(share, map.bounds) : undefined;
+    weather = share > 0 && reach ? new WeatherView(share, map.bounds, reach) : undefined;
     if (weather) group.add(weather.root);
     weatherShare = share;
   }
   setWeatherQuality(profile);
+  let wet: WetGround | undefined;
+  let wetPuddles = false;
+  function setWetQuality(quality: QualityProfile): void {
+    const reach = reachFor(quality);
+    const wanted = reach !== undefined && quality.wetGround;
+    if (wanted && wet && wetPuddles === quality.wetPuddles) return;
+    wet?.dispose();
+    wet = reach && wanted ? new WetGround(reach, materials.values(), quality.wetPuddles) : undefined;
+    wetPuddles = quality.wetPuddles;
+  }
+  setWetQuality(profile);
+  let lavaDetail = profile.lavaDetail;
+  function setLavaQuality(quality: QualityProfile): void {
+    if (quality.lavaDetail === lavaDetail) return;
+    lavaDetail = quality.lavaDetail;
+    // The wet ground hooks the materials it was built with: it lets go here and `setWetQuality` hooks the new ones.
+    wet?.dispose();
+    wet = undefined;
+    remakeVolcanoSurfaces(volcanoSurfaces, materials, lavaDetail);
+  }
+  let groundHits: GroundHitsView | undefined;
+  let hitsShare = 0;
+  function setHitsQuality(quality: QualityProfile): void {
+    const reach = reachFor(quality);
+    const share = reach ? quality.groundHits : 0;
+    if (share === hitsShare) return;
+    groundHits?.dispose();
+    groundHits = share > 0 && reach ? new GroundHitsView(reach, share) : undefined;
+    if (groundHits) group.add(groundHits.root);
+    hitsShare = share;
+  }
+  setHitsQuality(profile);
   const dome = skyDome(map, profile.skyClouds);
   let skyClouds = profile.skyClouds;
   function setSkyQuality(quality: QualityProfile): void {
@@ -595,19 +659,30 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       u.solarEclipse.value = solarEclipse;
       u.solarProgress.value = solarProgress;
     },
+    setVolcano(frame, camera) {
+      setVolcanoFrame({ time: frame.time, flood: frame.flood, glow: frame.glow, pixelScale: pixelScaleOf(camera, frame.viewportHeightPx) });
+      const vent = map.props.find((prop) => prop.kind === 'volcanoSmoke');
+      wet?.setSoot(frame.soot, vent?.kind === 'volcanoSmoke' ? { x: vent.x, y: vent.y, z: vent.z } : undefined);
+    },
+    setDrains: (clock) => props.setDrains(clock),
     watching: () => props.watching(),
     watch(people, clear) {
       props.watch(people, clear);
     },
-    update(dt, serverTick, camera) {
+    update(dt, serverTick, camera, look) {
       props.update(dt, serverTick);
       if (camera) snow?.update(dt, camera);
       if (camera && weatherLevels) weather?.update(dt, camera, weatherLevels);
+      if (weatherLevels) wet?.update(look?.seconds ?? dt, weatherLevels);
+      if (camera && weatherLevels) groundHits?.update(dt, camera, weatherLevels, weatherLevels.wind, wet?.soaked ?? 0, look);
     },
     setQuality(next) {
       props.setQuality(next);
       setSnowQuality(next);
       setWeatherQuality(next);
+      setLavaQuality(next);
+      setWetQuality(next);
+      setHitsQuality(next);
       setSkyQuality(next);
     },
     setWeather(mix) {
@@ -618,6 +693,10 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       snow = undefined;
       weather?.dispose();
       weather = undefined;
+      wet?.dispose();
+      wet = undefined;
+      groundHits?.dispose();
+      groundHits = undefined;
       scene.remove(group);
       group.traverse((o) => {
         if (o instanceof THREE.InstancedMesh) o.dispose();

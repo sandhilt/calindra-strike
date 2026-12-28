@@ -33,10 +33,11 @@ const BASELINE: Readonly<Record<string, ReturnType<typeof measurements>[]>> = {
     [[-1.65,-9.65446,-33.8],[2.55,7.9,14.5],[0,1.8,-34],[0,-0.9,-8],[0,-0.98723,-0.15932],[0,0,0],[0,0,4.5],[2.4,2.6,-5],[2.4,2.6,-5],[0,-4.1,-8],null,null,null,null,null],
   ],
   smg: [
-    [[-1.55,-8.99621,-14],[2.8,5.3,11.5],[0,1.6,-14.5],[0,-4,-5.5],[0,-0.9968,-0.07991],[0,0,0],[0,0,4.5],null,[2.6,2.6,-2],[0,-7.2,-5.5],null,null,null,null,null],
+    [[-2.85,-8.99621,-14],[1.55,5.3,11.5],[0,1.6,-14.5],[0,-4,-5.5],[0,-0.9968,-0.07991],[0,0,0],[0,0,4.5],null,[-2.65,3.3,-2],[0,-7.2,-5.5],null,null,null,null,null],
   ],
   shotgun: [
-    [[-1.52367,-5.2089,-29],[1.5,3.45,16.72261],[0,2.1,-29.5],null,[0,-1,0],[0,0,0],[0,0,5],null,null,[0,-3.4,-7],[-0.5,-2.3,-5],null,null,null,null],
+    // The hidden loose shell, drawn large, sets min X and Y and max X.
+    [[-3.98049,-5.87,-29],[2.98049,3.45,16.72261],[0,2.1,-29.5],null,[0,-1,0],[0,0,0],[0,0,5],null,null,[0,-3.4,-7],[-0.5,-2.3,-5],null,null,null,null],
   ],
   sniper: [
     [[-1.85236,-7.25,-41.7],[3.95,7.6,16.5],[0,1.8,-42],[0,-3.6,-6],[0,-1,0],[0,0,0],[0,0,5.5],[4.4,2.2,1.8],null,[0,-6.8,-6],null,[2.2,2.4,1],null,null,null],
@@ -58,6 +59,10 @@ for (const def of WEAPONS) {
     assert.deepEqual(measurements(def.id, 'toy'), baseline[1] ?? baseline[0]);
   });
 }
+
+test('the loose TROVÃO shell is drawn large enough to read at the port', () => {
+  assert.equal(buildWeapon(WEAPON.SHOTGUN, 12).rig.shell?.scale.x, 3.4);
+});
 
 test('every weapon supplies render tuning and the parts required by its family', () => {
   for (const def of WEAPONS) {
@@ -148,16 +153,17 @@ test('an unregistered weapon cannot build an icon using another weapon model', (
 });
 
 // Samples every half tick, including single-shell and full shotgun reloads. The hash covers the whole `ReloadPose`, so adding
-// a field changes the hashes of sampled reloads. Ragnarök and Trovão also change existing pose channels.
+// a field changes the hashes of sampled reloads. Refresh them when a reload is choreographed again, after checking that the kick and
+// the placement are the same.
 const ANIMATION_BASELINE: Readonly<Record<string, string>> = {
   hammer: 'd026c23ff3f25a61001df3b89654709875e356ed9f9fd02238285f333ba1b164',
-  pistol: '6c5fe4a76c0e282dd9e326d8a70166493b5f411a9774f6f5990a25ef24f153e8',
-  rifle: '8ad8cf41656219cbd481b8f54021169e323f4bdc6d9499315ca5615f9f4572f1',
-  smg: '0584a3327cdb94dbf250f27196d2db3ca9b88dbc9e1fc572832735e9516ae6a4',
-  shotgun: '78660c90b6695c4f1bf96e11fb2753448cb546193b2c9340d59d66b0147e5145',
-  sniper: '207eee73feae106e923ae031d9c407ab72a36ff20e46380f0af77c1bd2a88387',
-  lmg: 'c19a1e4acb7b1bf8384ef0a570338bf1af88c409ff3c0a5080df985b5fcbc344',
-  mgl: 'ac986761dacdf558317aa9c654c9d59cbea86810ac2825abc317409b501bd047',
+  pistol: '61eabe5c37075d563000ae533b16c877c27e9300e7ae67378bd0ea02b6c6e2ff',
+  rifle: '51cd53d0aefe289b900c34a877aff34d026a4ddbff0be620d3a16d7013d03cdd',
+  smg: '3fb045f6f0902141be75d13caf0d268370c566a4c6bf48439b5e27c16fb1a70d',
+  shotgun: '522ea7360f4e4c0c3ee8b9466dc6cba0a683cc3f95f187185c527b22c1f21848',
+  sniper: '214543588ef87565fe8f39985e61a5eb9b2090c60a943e45521b871cfbbff0c1',
+  lmg: '3d8e94e2bbc3658b0ae39103eee9f7186651964b5b2a40f17f36d348bf853ec5',
+  mgl: '605921ae80f0ee8f447ed4dd0322a919634fb9bb22aae9ce34ccfc8a819e32ce',
 };
 
 function sampleAnimation(def: WeaponDef): string {

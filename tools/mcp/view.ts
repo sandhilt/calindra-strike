@@ -13,6 +13,11 @@ import {
   shieldRaised,
   lavaAt,
   magCapacity,
+  ERUPTION_FLOOD_HEIGHT_UNITS,
+  type EruptionState,
+  mapErupts,
+  floodReaches,
+
   WEAPON,
   type CarrapetaSnapshot,
   type EliminationSnapshot,
@@ -94,7 +99,7 @@ export type ViewEvent =
   | (Extract<GameEvent, { k: 'flag' | 'bomb' }> & { byName?: string })
   | Extract<GameEvent, { k: 'lead' }>
   | (Extract<GameEvent, { k: 'carrapeta' | 'blast' }> & { byName?: string })
-  | Extract<GameEvent, { k: 'frenzy' | 'express' | 'delivery' }>
+  | Extract<GameEvent, { k: 'frenzy' | 'express' | 'delivery' | 'eruption' }>
   | (LunchEvent & { byName?: string; colleague?: string })
   | (Extract<GameEvent, { k: 'supply' }> & { name?: string })
   | Extract<GameEvent, { k: 'take' }>
@@ -140,6 +145,8 @@ export interface WorldView {
   supplies: number[];
   flags: number[][];
   expressUntil?: number;
+  /** The volcano's snapshot field: [flood 0 or 1, server ms the phase ends]; undefined while it is quiet or the map does not erupt. */
+  eruption?: number[];
   deliveryIndex?: number;
   bomb: number[];
   /** Hora de almoçar header `[attackers, endsAt]` and one row per colleague, empty in other modes. */
@@ -220,6 +227,7 @@ export function decodeSnapshot(v: WorldView, m: Extract<ServerMsg, { t: 'snap' }
     });
   v.flags = m.fl ?? [];
   v.expressUntil = m.ex;
+  v.eruption = m.er ? [...m.er] : undefined;
   v.deliveryIndex = m.dl;
   v.bomb = m.bm ?? [];
   v.lunch = m.lu ?? [];
@@ -379,7 +387,7 @@ export function renderView(
       stamina: s ? Math.round((s.stamina / STAMINA_MAX) * 100) / 100 : 0,
       lean: s ? Math.round(s.lean * 100) / 100 : 0,
       onGround: s?.onGround ?? false,
-      inLava: s ? lavaAt(getMap(v.match.map), s.x, s.y, s.z) : false,
+      inLava: s ? lavaAt(getMap(v.match.map), s.x, s.y, s.z) || floodOn(v, s) : false,
       floor: s ? floorOf(v, s) : null,
       aiming: s?.aiming ?? false,
       zoom: equipped?.ads ? Number(s?.aiming ?? false) : s?.zoom ?? 0,
@@ -408,6 +416,7 @@ export function renderView(
     economy: describeEconomy(v),
     carrapeta: describeCarrapeta(v, describeRelative),
     ctf: v.match.mode === 'ctf' ? { express: describeExpress(v), delivery: describeDelivery(v) } : null,
+    eruption: mapErupts(getMap(v.match.map)) ? describeEruption(v) : null,
     flags: v.flags.map((row, team) => ({
       team,
       state: row[0] === 0 ? 'at_base' : row[0] === 1 ? 'carried' : 'dropped',
@@ -430,7 +439,30 @@ export function renderView(
 /** The buy menu offers, keyed by the stable names accepted by the buy tool. */
 export const BUY_AGENT_WEAPONS = new Map(BUY_MENU_WEAPONS.map((id) => [weaponDef(id).key, id]));
 
-/** The ZupoCoin wallet, the quote now and the prices, or null in a match without the economy. */
+/** The pilot's and the bots' view of the volcano: quiet, warning or flood, and the feet's height in it. */
+export function eruptionOf(v: WorldView): { readonly kind: EruptionState['kind'] } {
+  if (v.eruption === undefined) return { kind: 'quiet' };
+  return { kind: v.eruption[0] === 1 ? 'flood' : 'warning' };
+}
+
+/**
+ * Whether the flood has reached these feet now. The view's times are in ms, and the rule counts ticks, so both are scaled by
+ * the same tick length: the flood's end and the time now as ticks of TICK_MS.
+ */
+function floodOn(v: WorldView, s: { x: number; y: number; z: number }): boolean {
+  const e = v.eruption;
+  if (!e || e[0] !== 1) return false;
+  return floodReaches(getMap(v.match.map), { kind: 'flood', untilTick: e[1] / TICK_MS }, v.time / TICK_MS, s);
+}
+
+/** get_state eruption: the phase, seconds left in it, and whether you stand out of the flood's reach (above its line). */
+function describeEruption(v: WorldView) {
+  const phase = eruptionOf(v).kind;
+  const secondsLeft = v.eruption === undefined ? 0 : Math.max(0, ((v.eruption[1] ?? 0) - v.time) / 1000);
+  const s = v.self;
+  return { phase, secondsLeft, safe: s ? phase === 'quiet' || s.y >= ERUPTION_FLOOD_HEIGHT_UNITS : null };
+}
+
 function describeExpress(v: WorldView) {
   const secondsLeft = ((v.expressUntil ?? 0) - v.time) / 1000;
   return v.match.phase === 'live' && secondsLeft > 0
@@ -438,6 +470,7 @@ function describeExpress(v: WorldView) {
     : null;
 }
 
+/** The ZupoCoin wallet, the quote now and the prices, or null in a match without the economy. */
 export function describeEconomy(v: WorldView) {
   const economy = v.match.economy;
   if (!economy) return null;

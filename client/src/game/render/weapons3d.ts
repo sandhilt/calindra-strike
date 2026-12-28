@@ -36,6 +36,9 @@ const mats = {
   reticle: new THREE.MeshBasicMaterial({ color: '#a5fa00' }),
   hull: new THREE.MeshStandardMaterial({ color: '#b3261e', roughness: 0.55 }),
   brass: new THREE.MeshStandardMaterial({ color: '#c9a227', roughness: 0.3, metalness: 0.7 }),
+  // A loose rifle round on its clip glows a little, so five of them read against a dark receiver.
+  glove: new THREE.MeshStandardMaterial({ color: '#1c1c1b', roughness: 0.9 }),
+  cartridge: new THREE.MeshStandardMaterial({ color: '#ffcc3d', emissive: '#7a5200', emissiveIntensity: 0.6, roughness: 0.25, metalness: 0.6 }),
   // Gold and walnut are reserved for the Carrapeta Dourada skin.
   gold: new THREE.MeshStandardMaterial({ color: '#d9a520', emissive: '#6b4a00', emissiveIntensity: 0.3, roughness: 0.28, metalness: 0.85 }),
   goldDark: new THREE.MeshStandardMaterial({ color: '#8a6a1a', roughness: 0.4, metalness: 0.75 }),
@@ -348,6 +351,15 @@ export interface ReloadRig {
   /** The reflex sight to build on the gun, from its render spec. */
   dot: ReflexMount | null;
   magazine: THREE.Object3D | null;
+  /** A stripper clip the supporting hand carries and presses in, hidden until shown; `clipRest` is its seat. Null without one. */
+  clip: THREE.Object3D | null;
+  clipRest: THREE.Vector3 | null;
+  /** The cartridges standing on the clip, shrunk toward the strip as they are pushed in. */
+  clipRounds: THREE.Object3D | null;
+  /** Where the supporting hand holds the clip, from the clip's seat. Null without one. */
+  clipGrip: THREE.Vector3 | null;
+  /** The thumb that pushes the rounds off the clip. */
+  clipThumb: THREE.Object3D | null;
   /** Unit vector along which the magazine leaves the gun. */
   magDown: THREE.Vector3;
   /** Slide, charging handle, bolt handle or pump: whatever is worked at the end of a reload. */
@@ -364,6 +376,12 @@ export interface ReloadRig {
   supportBoltGrip: THREE.Vector3 | null;
   /** Shotgun shell, hidden at rest. */
   shell: THREE.Object3D | null;
+  /** The front and rear shell of a pair held together inside `shell`; null for a gun fed one at a time. */
+  shellPair: readonly [THREE.Object3D, THREE.Object3D] | null;
+  /** How far the glove travels to push one shell of a pair home, in model units. */
+  shellStroke: number;
+  /** The fingers under a held pair, which carry the rear shell. */
+  shellFingers: THREE.Object3D | null;
   /** The sniper's spent cartridge, hidden until the bolt throws it. */
   casing: THREE.Object3D | null;
   /** Where the supporting hand goes to swap the magazine or feed a shell. */
@@ -516,6 +534,8 @@ interface DrumRig {
   chambers: THREE.Vector3[];
   pips: { meshes: THREE.Mesh[]; on: THREE.Material; off: THREE.Material };
   ejectOnFire: boolean;
+  /** The speedloader that brings the revolver's fresh rounds, a part of the cylinder so it follows the crane; null for the others. */
+  loader: { group: THREE.Group; rounds: readonly THREE.Object3D[]; knob: THREE.Object3D } | null;
 }
 
 interface DrumGeometry {
@@ -573,6 +593,7 @@ function buildDrum(
     group: drum, rounds: rounds.map((round) => round.group), loose: loose.map((round) => round.group),
     tips: rounds.map((round) => round.tip), looseTips: loose.map((round) => round.tip), chambers,
     pips: { meshes: presentation.pips, on: mats.lime, off: mats.pipOff }, ejectOnFire: presentation.ejectOnFire,
+    loader: null,
   };
 }
 
@@ -652,6 +673,25 @@ function revolverCartridge(x: number, y: number, z: number, length: number): Dru
   cyl(tip, 0.16, 0.34, mats.steel, 0, 0, -length / 2);
   cyl(tip, 0.08, 0.14, mats.bone, 0, 0, length / 2);
   return { group, tip };
+}
+
+/**
+ * A speedloader: one brass case per chamber held by a disc with a knob. It sits behind the cylinder, on its axis, with the cases
+ * pointing into the chambers, and stays hidden outside a reload. `DrumView` moves it.
+ */
+function speedloader(drum: THREE.Group, chambers: readonly THREE.Vector3[], length: number): NonNullable<DrumRig['loader']> {
+  const group = part(drum, 0, 0, 0);
+  group.visible = false;
+  const rounds = chambers.map(({ x, y }) => {
+    const round = part(group, x, y, 0);
+    cyl(round, 0.3, length * 0.8, mats.brass, 0, 0, length * 0.1);
+    cyl(round, 0.22, 0.55, mats.steel, 0, 0, -length * 0.3 - 0.27);
+    return round;
+  });
+  cyl(group, 1.12, 0.6, mats.gun2, 0, 0, length / 2 + 0.3);
+  const knob = part(group, 0, 0, length / 2 + 1.2);
+  cyl(knob, 0.5, 1.2, mats.lime, 0, 0, 0);
+  return { group, rounds, knob };
 }
 
 /** Turn a side profile drawn in Z and Y into a solid of the given width. */
@@ -778,10 +818,16 @@ function buildRevolver(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamil
     flight: { offset: 0.7, z: 0 },
   }, {
     cartridge: (x, y) => revolverCartridge(x, y, 0, length + 0.06),
-    looseCartridge: () => revolverCartridge(0, 0, 0, length + 0.06),
+    looseCartridge: () => {
+      // The empties are drawn thicker than the seated rounds, so they can be seen falling.
+      const spent = revolverCartridge(0, 0, 0, length + 0.06);
+      spent.group.scale.set(1.8, 1.8, 1);
+      return spent;
+    },
     pips: [],
     ejectOnFire: false,
   });
+  rig.drum.loader = speedloader(drum, rig.drum.chambers, length);
   rig.cover = hinge;
   rig.coverOpenRad = 1.95;
   rig.supportHandReach = new THREE.Vector3(-2.3, -1.25, cylinder.z + 0.5);
@@ -853,18 +899,52 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
     rig.magDown = magDownFor(magazine.shape[5]);
   }
   const smgHandle = part(g, 0, 0, 0);
-  bx(smgHandle, 1.4, 1.2, 2.6, mats.steel, 2.1, 2.6, -2);
+  const { leftHandleY } = geometry;
+  const [handleX, handleY] = leftHandleY === undefined ? [2.1, 2.6] : [-geometry.receiver[0] / 2 - 0.65, leftHandleY];
+  bx(smgHandle, 1.4, 1.2, 2.6, mats.steel, handleX, handleY, -2);
   rig.magazine = smgMag;
   rig.bolt = smgHandle;
   rig.boltPull.set(0, 0, 4.5);
-  // The handle stands clear on the right of the receiver, so the supporting hand comes off the magazine onto it, and it rides
+  // The handle stands clear of the side of the receiver, so the supporting hand comes off the magazine onto it, and it rides
   // up into its notch before it is drawn (the Brokkr's slap).
-  rig.supportBoltGrip = new THREE.Vector3(2.6, 2.6, -2);
+  rig.supportBoltGrip = new THREE.Vector3(leftHandleY === undefined ? 2.6 : handleX - 0.5, handleY, -2);
   rig.boltLift = HANDLE_NOTCH_UNITS;
 }
 
 /** How far a charging handle rides up into its notch before it is drawn back, in model units (tuning value). */
 const HANDLE_NOTCH_UNITS = 1.2;
+
+/** The loose shotgun shell is drawn this many times its size, so a round reads at the viewer's arm's length (tuning value). */
+const SHOTGUN_SHELL_SCALE = 3.4;
+
+/** Where the front shell of a held pair sits behind the port, in model units (a tuning value). */
+export const PAIR_STAGED_UNITS = 5.5;
+
+/** Two shells held one behind the other: their size, and how far apart their middles are (tuning values). */
+const PAIR_SHELL = { scale: 1.9, spacing: 9.2, staged: PAIR_STAGED_UNITS, below: 4.4 } as const;
+
+/** A dark loading port under the receiver, and the two shells the hand holds behind it, hidden until the reload shows them. */
+function buildShellPair(g: THREE.Group, rig: ReloadRig, [, height, , y, z]: BoxShape): void {
+  const underside = y - height / 2;
+  bx(g, 2.6, 0.3, 8, mats.poly, 0, underside - 0.05, z - 5);
+  bx(g, 3.1, 0.2, 8.6, mats.steel, 0, underside, z - 5);
+  const { scale, spacing, staged, below } = PAIR_SHELL;
+  const pair = part(g, 0, underside - below, z - 7);
+  const shells = [0, 1].map((i) => {
+    const shell = part(pair, 0, 0, staged + i * spacing);
+    shell.scale.setScalar(scale);
+    cyl(shell, 0.95, 3.4, mats.hull, 0, 0, 0);
+    cyl(shell, 1.15, 1.3, mats.cartridge, 0, 0, 2.3);
+    return shell;
+  });
+  rig.shellFingers = bx(pair, 1.4, 1.6, 11, mats.glove, 2.4, -0.4, 0);
+  pair.visible = false;
+  rig.shell = pair;
+  rig.shellPair = [shells[0], shells[1]];
+  rig.shellStroke = spacing;
+  // Behind the rear shell, with the thumb on its base.
+  rig.handTarget.set(0, underside - below - 0.5, z - 7 + staged + spacing + 6);
+}
 
 function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['shotgun']): void {
   modelBox(g, geometry.receiver, mats.gun);
@@ -876,14 +956,19 @@ function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily
   stock(g, geometry.stock);
   if (rig.dot) reflexSight(g, rig.dot);
   bx(g, 2.2, 5, 2.6, mats[geometry.furniture], 0, -2.4, 3.5, -0.4);
-  const shell = part(g, -0.5, -2.3, -5);
-  cyl(shell, 0.95, 3.4, mats.hull, 0, 0, 0);
-  cyl(shell, 1.05, 1, mats.brass, 0, 0, 1.9);
-  shell.visible = false;
+  if (geometry.loadingPort) {
+    buildShellPair(g, rig, geometry.receiver);
+  } else {
+    const shell = part(g, -0.5, -2.3, -5);
+    shell.scale.setScalar(SHOTGUN_SHELL_SCALE);
+    cyl(shell, 0.95, 3.4, mats.hull, 0, 0, 0);
+    cyl(shell, 1.05, 1, mats.brass, 0, 0, 1.9);
+    shell.visible = false;
+    rig.shell = shell;
+    rig.handTarget.set(0, -3.4, -7);
+  }
   rig.bolt = pump;
   rig.boltPull.set(0, 0, 5);
-  rig.shell = shell;
-  rig.handTarget.set(0, -3.4, -7);
 }
 
 /**
@@ -969,7 +1054,10 @@ function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily[
   const [, , stockLength, stockY, stockZ] = geometry.stock.shape;
   if (geometry.stock.kind === 'fixed') bx(g, 3.1, 1.2, stockLength - 4, mats.lime, 0, stockY + 1, stockZ);
   bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 2, -0.3);
+  if (geometry.clip) buildClip(g, rig, geometry.clip);
   const boltHandle = part(g, 0, 0, 0);
+  // A clip-fed action is seen open: the bolt's body slides back out of the receiver.
+  if (geometry.clip) bx(boltHandle, 1.3, 1.1, 7, mats.steel, -0.3, geometry.clip[1] - 0.45, 0.2);
   if (geometry.action === 'self-loading') {
     bx(boltHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
     rig.supportBoltGrip = new THREE.Vector3(2.4, 2.6, -5);
@@ -1100,6 +1188,72 @@ function flatTop(g: THREE.Group, geometry: GeometryByFamily['rifle'], { from, to
   for (const side of [-1, 1]) bx(g, 0.25, 1, 0.7, mats.gun2, side * 0.5, postBase + 0.5, sightZ);
 }
 
+/** The five rounds of a stripper clip: how far apart they stand along the gun, and their size (model units, tuning values). */
+const CLIP_ROUNDS = { count: 5, pitch: 1.6, radius: 0.7, caseLength: 3.6, neckLength: 1.5 } as const;
+
+/** A stripper clip: five cartridges standing side by side on a steel strip, broad side to the gun's flank. Hidden until the reload shows it. */
+function buildClip(g: THREE.Group, rig: ReloadRig, [x, y, z]: [number, number, number]): void {
+  const clip = part(g, x, y, z);
+  const { count, pitch, radius, caseLength, neckLength } = CLIP_ROUNDS;
+  bx(clip, 1.9, 0.9, count * pitch + 0.6, mats.steel, 0, 0, 0);
+  const rounds = part(clip, 0, 0.45, 0);
+  for (let i = 0; i < count; i++) {
+    const z = (i - (count - 1) / 2) * pitch;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, caseLength, 12), mats.cartridge);
+    body.position.set(0, caseLength / 2, z);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.25, radius * 0.85, neckLength, 12), mats.cartridge);
+    neck.position.set(0, caseLength + neckLength / 2, z);
+    rounds.add(body, neck);
+  }
+  rig.clipRounds = rounds;
+  // The thumb on top of the rounds, hooked up behind them from the hand at the end of the strip.
+  const thumbTop = 0.45 + caseLength + neckLength + 0.6;
+  const thumb = part(clip, 0, 0, 0);
+  bx(thumb, 2.2, 1.5, 5.4, mats.glove, 0.2, thumbTop, 2.4);
+  bx(thumb, 1.4, thumbTop, 1.5, mats.glove, 0.8, thumbTop / 2, count * pitch * 0.5 + 1);
+  rig.clipThumb = thumb;
+  rig.clipGrip = new THREE.Vector3(1, -0.4, count * pitch * 0.5 + 2.2);
+  clip.visible = false;
+  rig.clip = clip;
+  rig.clipRest = new THREE.Vector3(x, y, z);
+}
+
+/** How far to the left of the seated magazine its clamped twin stands, and the names of the rounds showing at a feed end. */
+const TWIN_OFFSET_UNITS = 2.7;
+export const PAIR_ROUNDS = { rest: 'rounds-rest', flipped: 'rounds-flipped' } as const;
+
+/**
+ * Clamps a second magazine, upside down, beside the one in `mag`, and moves `mag`'s origin to the middle of the pair, so a turn
+ * of half a circle about the barrel axis swaps the two exactly. Only the twin's rounds show at rest; the fresh pair the viewmodel
+ * carries in shows them on the magazine going into the well instead (`PAIR_ROUNDS`).
+ */
+function clampPair(mag: THREE.Group): void {
+  const inner = new THREE.Group();
+  inner.add(...mag.children);
+  const box = new THREE.Box3().setFromObject(inner);
+  const centre = new THREE.Vector3(-TWIN_OFFSET_UNITS / 2, (box.min.y + box.max.y) / 2, (box.min.z + box.max.z) / 2);
+  const twin = inner.clone();
+  twin.rotation.z = Math.PI;
+  twin.position.set(-TWIN_OFFSET_UNITS, 2 * centre.y, 0);
+  const rounds = (name: string, x: number, y: number): THREE.Mesh => {
+    const mesh = bx(inner, 1.4, 0.7, 2.2, mats.brass, x, y, 0);
+    mesh.name = name;
+    return mesh;
+  };
+  rounds(PAIR_ROUNDS.rest, -TWIN_OFFSET_UNITS, 2 * centre.y - box.max.y - 0.3);
+  rounds(PAIR_ROUNDS.flipped, 0, box.max.y + 0.3).visible = false;
+  // The clamp itself, a band round both.
+  bx(inner, TWIN_OFFSET_UNITS + 2.8, 1.1, 3.9, mats.lime, centre.x, centre.y, centre.z);
+  inner.add(twin);
+  inner.position.copy(centre).negate();
+  mag.add(inner);
+  mag.position.add(centre.applyEuler(mag.rotation));
+}
+
+/** The top charging handle's width (wider than the receiver, so its ends show from the side) and its centre above the receiver. */
+const TOP_HANDLE_WIDTH_UNITS = 5.6;
+const TOP_HANDLE_RISE_UNITS = 0.25;
+
 function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['rifle']): void {
   modelBox(g, geometry.receiver, mats.gun);
   modelBox(g, geometry.handguard, mats[geometry.furniture]);
@@ -1116,12 +1270,14 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
     const mesh = magazine.curve === 1 ? rifleMagazineGeo : curvedMagazineGeometry(magazine.curve);
     mag.add(new THREE.Mesh(mesh, mats.gun2));
     bx(mag, 2.5, 0.45, 3.5, mats.lime, 0, -8.35, -1.85 * magazine.curve, -0.32 * magazine.curve);
+    if (magazine.clamped) clampPair(mag);
     rig.magazine = mag;
     rig.magDown = magDownFor(magazine.pitch);
   } else {
     rig.magazine = boxMagazine(g, magazine.shape, 0, mats.gun2);
     rig.magDown = magDownFor(magazine.shape[5]);
   }
+  if (geometry.clip) buildClip(g, rig, geometry.clip);
   bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 0, -0.3);
   stock(g, geometry.stock);
   const [stockWidth, , stockLength, stockY, stockZ] = geometry.stock.shape;
@@ -1143,12 +1299,18 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
     else carryHandle(g, optic, [geometry.receiver, geometry.handguard], rig.sightTop);
   }
   const rifleHandle = part(g, 0, 0, 0);
-  bx(rifleHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
+  const { topHandle } = geometry;
+  const [, receiverHeight, , receiverY] = geometry.receiver;
+  // Kept below the sight line: it rests on the receiver's top, sunk a little so no face is shared.
+  const handleY = receiverY + receiverHeight / 2 + TOP_HANDLE_RISE_UNITS;
+  if (topHandle === undefined) bx(rifleHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
+  else bx(rifleHandle, TOP_HANDLE_WIDTH_UNITS, 0.7, 1.8, mats.lime, 0, handleY, topHandle);
   rig.bolt = rifleHandle;
   // The handle sits between both hands: the supporting hand reaches it over the magazine well, and a bullpup's shooting hand
-  // comes off the grip for it instead (`bullpupBehindGrip`). It lifts into its notch on the guns whose style draws it that way.
-  rig.supportBoltGrip = new THREE.Vector3(2.4, 2.6, -5);
-  rig.boltGrip = new THREE.Vector3(2.4, 2.6, -5);
+  // can come off the grip for it instead. It lifts into its notch on the guns whose style draws it that way.
+  const grip = topHandle === undefined ? [2.4, 2.6, -5] as const : [-TOP_HANDLE_WIDTH_UNITS / 2 - 0.8, handleY, topHandle] as const;
+  rig.supportBoltGrip = new THREE.Vector3(...grip);
+  rig.boltGrip = new THREE.Vector3(...grip);
   rig.boltLift = HANDLE_NOTCH_UNITS;
   rig.boltPull.set(0, 0, 4.5);
 }
@@ -1181,6 +1343,14 @@ export function buildSingleWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin 
     sightTop: spec.sightTop,
     dot: spec.dot ?? null,
     magazine: null,
+    clip: null,
+    clipRest: null,
+    clipRounds: null,
+    clipGrip: null,
+    clipThumb: null,
+    shellFingers: null,
+    shellPair: null,
+    shellStroke: 0,
     magDown: new THREE.Vector3(0, -1, 0),
     bolt: null,
     boltPull: new THREE.Vector3(),

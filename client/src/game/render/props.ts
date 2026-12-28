@@ -1,3 +1,5 @@
+import { buildLavaDrains } from './lava-drains-view.ts';
+import type { DrainClock } from './lava-drain-look.ts';
 import { LIFT_DOOR_CLOSE_TICKS, LIFT_DOOR_HEIGHT_UNITS, liftCab, STORE_SCREEN_CONTENT, type Lift, type MapProp, type Mat, type PropKind, type StationId, type StoreBrand, staffOutfit } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -5,6 +7,8 @@ import { ceilingBlades, CEILING_BLADE_RADIUS, rotorBlades, ventLayout } from './
 import {
   adScroll,
   ARM_REST,
+  fryGripPose,
+  fryHandSeed,
   staffArmPose,
   type ArmPose,
   CASCADE_DROP,
@@ -27,6 +31,7 @@ import {
   VOLCANO_PUFFS,
   VOLCANO_SMOKE_LOOK,
   CHIMNEY_SMOKE_LOOK,
+  plumeLitShare,
   volcanoPuffPose,
   wispPose,
   type DropPose,
@@ -49,8 +54,8 @@ import { buildTwinkleLights } from './twinkle-lights.ts';
 import { buildSecurityCameras, type SightLine, type Watched } from './security-cameras.ts';
 import { washMesh } from './neon-wash.ts';
 import { buildToyTrains } from './toy-train.ts';
-import { buildFryers } from './fryer.ts';
-import { flameSites } from './kitchen-flame.ts';
+import { buildFryers, type FryerClock } from './fryer.ts';
+import { FLAME_CUT_RATIO, FLAME_FOOT_RATIO } from './kitchen-flame.ts';
 import { canvasTexture } from './textures.ts';
 
 type PropOf<K extends PropKind> = Extract<MapProp, { kind: K }>;
@@ -68,6 +73,8 @@ export interface PropGroup {
   watch?(people: readonly Watched[], clear: SightLine): void;
   /** Whether `watch` has any use now, so the caller skips building its list when no group needs it. */
   watching?(): boolean;
+  /** The volcano's state for the groups that follow it (the lava grates): their heat, falling lava and soot. */
+  setDrains?(clock: DrainClock): void;
 }
 
 export interface PropContext {
@@ -75,6 +82,8 @@ export interface PropContext {
   readonly statics: Parts;
   readonly materialOf: (mat: Mat) => THREE.Material | undefined;
   readonly profile: QualityProfile;
+  /** The clock every scene motion shares, so a fry cook's hand and its basket move in step. */
+  readonly sceneClock: FryerClock;
 }
 
 type Builder<K extends PropKind> = (props: readonly PropOf<K>[], ctx: PropContext) => PropGroup | null;
@@ -222,27 +231,39 @@ function buildStaff(items: readonly PropOf<'staff'>[], ctx: PropContext): PropGr
     sleeves.setMatrixAt(index, matrix);
     hands.setMatrixAt(index, matrix);
   };
+  let fryerMotion = ctx.profile.fryerMotion;
+  /** A fry cook's arm: the working hand follows its basket while the fryers move, holds the still basket otherwise, and rests when the cook has no basket in that hand. */
+  const fryArm = (s: PropOf<'staff'>, side: 1 | -1, seconds: number | null): Readonly<ArmPose> => {
+    if (!s.fryHands?.includes(side > 0 ? 'right' : 'left')) return ARM_REST;
+    if (seconds === null || !fryerMotion) return fryGripPose(pose, side);
+    return staffArmPose(pose, 'fryCook', side, seconds, fryHandSeed(side));
+  };
+  const armAt = (i: number, s: PropOf<'staff'>, side: 1 | -1, running: boolean): Readonly<ArmPose> => {
+    if (s.role === 'fryCook') return fryArm(s, side, running ? ctx.sceneClock.seconds : null);
+    return running ? staffArmPose(pose, s.role, side, clock.seconds, seeds[i]) : ARM_REST;
+  };
   // Runs every frame: plain loops over the scratch matrix and pose above, nothing allocated.
-  const place = (seconds: number | null): void => {
+  const place = (running: boolean): void => {
     for (let i = 0; i < items.length; i++) {
       const s = items[i];
-      placeArm(i * 2, s, 1, seconds === null ? ARM_REST : staffArmPose(pose, s.role, 1, seconds, seeds[i]));
-      placeArm(i * 2 + 1, s, -1, seconds === null ? ARM_REST : staffArmPose(pose, s.role, -1, seconds, seeds[i]));
+      placeArm(i * 2, s, 1, armAt(i, s, 1, running));
+      placeArm(i * 2 + 1, s, -1, armAt(i, s, -1, running));
     }
     sleeves.instanceMatrix.needsUpdate = true;
     hands.instanceMatrix.needsUpdate = true;
   };
-  place(null);
   const clock = new MotionClock(ctx.profile);
   clock.running = ctx.profile.staffMotion;
+  place(false);
   return {
     object: groupOf(sleeves, hands),
     update(dt) {
-      if (clock.tick(dt)) place(clock.seconds);
+      if (clock.tick(dt)) place(true);
     },
     setQuality(profile) {
       clock.running = profile.staffMotion;
-      if (!clock.running) place(null);
+      fryerMotion = profile.fryerMotion;
+      place(clock.running);
     },
   };
 }
@@ -560,8 +581,15 @@ function buildSteam(items: readonly PropOf<'steam'>[], ctx: PropContext): PropGr
   return { object: root.object, update: (dt) => steam?.update(dt), setQuality };
 }
 
-/** Point size of a volcano ash-and-smoke puff in world units: larger than vent vapour (tuning value). */
-const VOLCANO_SMOKE_SIZE_UNITS = 96;
+/** Point size of a volcano ash-and-smoke puff in world units: large enough that the puffs overlap into one plume (tuning value). */
+const VOLCANO_SMOKE_SIZE_UNITS = 128;
+/** Soot shades before the tint: brown-black, varied puff to puff so the column is not one flat tone (tuning values). */
+const SOOT_SHADE_MIN = 0.04;
+const SOOT_SHADE_SPAN = 0.05;
+/** The warm tint keeps the soot from reading blue-grey against the orange sky. */
+const SOOT_TINT = [1.35, 1, 0.8] as const;
+/** The crater's light on a plume's base, orange (the rgb of the lava's glow). */
+const CRATER_LIT = [1, 0.42, 0.1] as const;
 /** Point size of a chimney's soot puff: a column about as wide as a smokestack (tuning value). */
 const CHIMNEY_SMOKE_SIZE_UNITS = 56;
 const VOLCANO_SMOKE_TEX_PX = 32;
@@ -598,6 +626,7 @@ class VolcanoSmoke {
   private readonly material: THREE.PointsMaterial;
   private readonly positions: Float32Array;
   private readonly colors: Float32Array;
+  private readonly shades: Float32Array;
   private readonly posAttr: THREE.BufferAttribute;
   private readonly colAttr: THREE.BufferAttribute;
   private readonly puff: VolcanoPuffPose = { x: 0, y: 0, z: 0, alpha: 0 };
@@ -611,25 +640,21 @@ class VolcanoSmoke {
     const count = sources.length * VOLCANO_PUFFS;
     this.positions = new Float32Array(count * 3);
     this.colors = new Float32Array(count * 4);
-    for (let i = 0; i < count; i++) {
-      // Dark ash and soot shades, subtly warm so the column reads smoky over the glowing crater.
-      const shade = 0.14 + 0.12 * (((i * 7) % 10) / 9);
-      this.colors[i * 4] = shade + 0.03;
-      this.colors[i * 4 + 1] = shade + 0.01;
-      this.colors[i * 4 + 2] = shade;
-      this.colors[i * 4 + 3] = 0;
-    }
+    this.shades = new Float32Array(count);
+    for (let i = 0; i < count; i++) this.shades[i] = SOOT_SHADE_MIN + SOOT_SHADE_SPAN * (((i * 7) % 10) / 9);
     this.posAttr = new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage);
     this.colAttr = new THREE.BufferAttribute(this.colors, 4).setUsage(THREE.DynamicDrawUsage);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', this.posAttr);
     geometry.setAttribute('color', this.colAttr);
+    // Not fogged: the haze would lift the soot to the sky's grey, and it should stay brown-black at a distance.
     this.material = new THREE.PointsMaterial({
       size,
       map: volcanoSmokeTexture(),
       vertexColors: true,
       transparent: true,
       depthWrite: false,
+      fog: false,
     });
     this.points = new THREE.Points(geometry, this.material);
     this.points.frustumCulled = false;
@@ -652,6 +677,9 @@ class VolcanoSmoke {
         this.positions[k * 3 + 1] = v.y + this.puff.y;
         this.positions[k * 3 + 2] = v.z + this.puff.z;
         this.colors[k * 4 + 3] = this.puff.alpha;
+        const lit = plumeLitShare(this.puff.y / this.look.rise);
+        const shade = this.shades[k];
+        for (let c = 0; c < 3; c++) this.colors[k * 4 + c] = shade * SOOT_TINT[c] * (1 - lit) + CRATER_LIT[c] * lit;
       }
     }
     this.posAttr.needsUpdate = true;
@@ -685,7 +713,8 @@ function buildSmoke(items: readonly (PropOf<'volcanoSmoke'> | PropOf<'chimneySmo
 }
 
 const FLAME_RADIAL_SEGMENTS = 5;
-const FLAME_RADIUS_RATIO = 0.5;
+/** A gas flame is rounder than an open fire's spike. */
+const GAS_FLAME_RADIAL_SEGMENTS = 8;
 const FLAME_CORE_RADIUS_RATIO = 0.55;
 const FLAME_CORE_HEIGHT_RATIO = 0.62;
 
@@ -699,28 +728,17 @@ function flameLayer(geometry: THREE.BufferGeometry, count: number, opacity: numb
   return mesh;
 }
 
-function createFlames(items: readonly PropOf<'flame'>[]) {
-  // A ring flame is several tongues, so the instances are the flames' sites, not the props.
-  const sites = items.flatMap(flameSites);
-  const geometry = new THREE.ConeGeometry(FLAME_RADIUS_RATIO, 1, FLAME_RADIAL_SEGMENTS, 1, true);
+/** Open fires: a cone each, with a brighter core, that flickers and sways. */
+function openFlames(items: readonly PropOf<'flame'>[]) {
+  const geometry = new THREE.ConeGeometry(FLAME_FOOT_RATIO, 1, FLAME_RADIAL_SEGMENTS, 1, true);
   geometry.translate(0, 0.5, 0);
-  const outer = flameLayer(geometry, sites.length, 0.72);
-  const core = flameLayer(geometry, sites.length, 0.9);
-  const color = new THREE.Color();
-  sites.forEach(({ burner }, i) => {
-    outer.setColorAt(i, color.setHex(burner ? 0x326aff : 0xff640e));
-    core.setColorAt(i, color.setHex(burner ? 0xff9a3a : 0xffdc46));
-  });
-  const object = groupOf(outer, core);
-  const transform = new THREE.Object3D();
-  const pose: FlamePose = { height: 1, width: 1, swayRadians: 0 };
-  let seconds = 0;
-
-  function update(dt: number): void {
-    seconds += dt;
-    for (let i = 0; i < sites.length; i++) {
-      const flame = sites[i];
-      flamePose(pose, seconds, i);
+  const outer = flameLayer(geometry, items.length, 0.72);
+  const core = flameLayer(geometry, items.length, 0.9);
+  return {
+    geometries: [geometry],
+    outer,
+    core,
+    place(i: number, flame: PropOf<'flame'>, pose: FlamePose, transform: THREE.Object3D): void {
       const width = flame.size * pose.width;
       const height = flame.size * pose.height;
       transform.position.set(flame.x, flame.y, flame.z);
@@ -732,9 +750,66 @@ function createFlames(items: readonly PropOf<'flame'>[]) {
       transform.scale.set(coreWidth, height * FLAME_CORE_HEIGHT_RATIO, coreWidth);
       transform.updateMatrix();
       core.setMatrixAt(i, transform.matrix);
+    },
+  };
+}
+
+/** Flames under a pan or a pot: one each, cut flat at the bottom that stops it, so it pulses in width and never rises through. */
+function cookwareFlames(items: readonly PropOf<'flame'>[]) {
+  const shell = new THREE.CylinderGeometry(FLAME_CUT_RATIO, FLAME_FOOT_RATIO, 1, GAS_FLAME_RADIAL_SEGMENTS, 1, true);
+  const cone = new THREE.ConeGeometry(FLAME_FOOT_RATIO, 1, GAS_FLAME_RADIAL_SEGMENTS, 1, true);
+  for (const geometry of [shell, cone]) geometry.translate(0, 0.5, 0);
+  const outer = flameLayer(shell, items.length, 0.72);
+  const core = flameLayer(cone, items.length, 0.9);
+  return {
+    geometries: [shell, cone],
+    outer,
+    core,
+    place(i: number, flame: PropOf<'flame'>, pose: FlamePose, transform: THREE.Object3D): void {
+      const gap = flame.under ?? flame.size;
+      const width = flame.size * pose.width;
+      transform.position.set(flame.x, flame.y, flame.z);
+      transform.rotation.z = 0;
+      transform.scale.set(width, gap, width);
+      transform.updateMatrix();
+      outer.setMatrixAt(i, transform.matrix);
+      const coreWidth = width * FLAME_CORE_RADIUS_RATIO;
+      transform.scale.set(coreWidth, Math.min(gap, flame.size * pose.height * FLAME_CORE_HEIGHT_RATIO), coreWidth);
+      transform.updateMatrix();
+      core.setMatrixAt(i, transform.matrix);
+    },
+  };
+}
+
+function createFlames(items: readonly PropOf<'flame'>[]) {
+  const layers = [
+    { flames: items.filter((flame) => flame.under === undefined), build: openFlames },
+    { flames: items.filter((flame) => flame.under !== undefined), build: cookwareFlames },
+  ]
+    .filter(({ flames }) => flames.length > 0)
+    .map(({ flames, build }) => ({ flames, ...build(flames) }));
+  const color = new THREE.Color();
+  for (const { flames, outer, core } of layers) {
+    flames.forEach(({ burner }, i) => {
+      outer.setColorAt(i, color.setHex(burner ? 0x326aff : 0xff640e));
+      core.setColorAt(i, color.setHex(burner ? 0xff9a3a : 0xffdc46));
+    });
+  }
+  const object = groupOf(...layers.flatMap(({ outer, core }) => [outer, core]));
+  const transform = new THREE.Object3D();
+  const pose: FlamePose = { height: 1, width: 1, swayRadians: 0 };
+  let seconds = 0;
+
+  function update(dt: number): void {
+    seconds += dt;
+    for (const { flames, outer, core, place } of layers) {
+      flames.forEach((flame, i) => {
+        flamePose(pose, seconds, i);
+        place(i, flame, pose, transform);
+      });
+      outer.instanceMatrix.needsUpdate = true;
+      core.instanceMatrix.needsUpdate = true;
     }
-    outer.instanceMatrix.needsUpdate = true;
-    core.instanceMatrix.needsUpdate = true;
   }
 
   update(0);
@@ -743,11 +818,13 @@ function createFlames(items: readonly PropOf<'flame'>[]) {
     update,
     dispose() {
       object.removeFromParent();
-      outer.dispose();
-      core.dispose();
-      outer.material.dispose();
-      core.material.dispose();
-      geometry.dispose();
+      for (const { outer, core, geometries } of layers) {
+        for (const mesh of [outer, core]) {
+          mesh.dispose();
+          mesh.material.dispose();
+        }
+        for (const geometry of geometries) geometry.dispose();
+      }
     },
   };
 }
@@ -1108,10 +1185,11 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   lift: buildLifts,
   flame: buildFlames,
   steam: buildSteam,
-  fryer: (items, { profile }) => buildFryers(items, profile, softBlob),
+  fryer: (items, { profile, sceneClock }) => buildFryers(items, profile, softBlob, sceneClock),
   volcanoSmoke: (items, ctx) => buildSmoke(items, ctx, VOLCANO_SMOKE_SIZE_UNITS, VOLCANO_SMOKE_LOOK),
   chimneySmoke: (items, ctx) => buildSmoke(items, ctx, CHIMNEY_SMOKE_SIZE_UNITS, CHIMNEY_SMOKE_LOOK),
   cook: still,
+  lavaDrain: (items, { profile, materialOf }) => buildLavaDrains(items, profile, materialOf('lava')),
   speaker: buildSpeakers,
   securityCamera: buildSecurityCameras,
   adScreen: buildAdScreens,
@@ -1142,6 +1220,8 @@ export interface PropsView {
   setQuality(profile: QualityProfile): void;
   /** Dims every prop's additive light (0..1), as the look asks. */
   setLight(level: number): void;
+  /** Hands the volcano's state to the groups that follow it. */
+  setDrains(clock: DrainClock): void;
   /** Hands the people in the world to the cameras that watch them. */
   watch(people: readonly Watched[], clear: SightLine): void;
   /** True while some group watches people: a map with cameras on a tier that moves them. */
@@ -1150,7 +1230,8 @@ export interface PropsView {
 
 export function buildProps(props: readonly MapProp[], materialOf: PropContext['materialOf'], profile: QualityProfile): PropsView {
   const statics = new Parts();
-  const ctx: PropContext = { statics, materialOf, profile };
+  const sceneClock = { seconds: 0 };
+  const ctx: PropContext = { statics, materialOf, profile, sceneClock };
   const groups = Object.keys(PROP_BUILDERS).filter(isPropKind).map((kind) => buildKind(kind, props, ctx)).filter((group) => group !== null);
   const group = new THREE.Group();
   const geometry = statics.merge();
@@ -1163,7 +1244,11 @@ export function buildProps(props: readonly MapProp[], materialOf: PropContext['m
   for (const g of groups) group.add(g.object);
   return {
     group,
+    setDrains(clock) {
+      for (const g of groups) g.setDrains?.(clock);
+    },
     update(dt, serverTick) {
+      sceneClock.seconds += dt;
       for (const g of groups) g.update(dt, serverTick);
     },
     setQuality(next) {

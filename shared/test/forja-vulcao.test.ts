@@ -22,7 +22,7 @@ describe('Forja: Vulcão inherits the base map', () => {
     assert.deepEqual(missingFrom(base.boxes, variant.boxes).filter(notNeon).map((box) => box.mat), ['lime']);
     const added = missingFrom(variant.boxes, base.boxes).filter(notNeon);
     assert.ok(added.length > 0);
-    assert.ok(added.every((box) => box.mat === 'lava' || box.mat === 'charcoal' || box.mat === 'brick'));
+    assert.ok(added.every((box) => box.mat === 'lava' || box.mat === 'basalt' || box.mat === 'brick'));
   });
 
   it('keeps every other box, feature and landing point of the base', () => {
@@ -36,7 +36,7 @@ describe('Forja: Vulcão inherits the base map', () => {
   });
 
   it('keeps the base props, but the speakers play the variant station', () => {
-    const others = (map: MapDef) => map.props.filter((p) => p.kind !== 'speaker' && p.kind !== 'volcanoSmoke' && p.kind !== 'neonWash');
+    const others = (map: MapDef) => map.props.filter((p) => p.kind !== 'speaker' && p.kind !== 'volcanoSmoke' && p.kind !== 'neonWash' && p.kind !== 'lavaDrain');
     assert.deepEqual(others(variant), others(base));
     const speakers = variant.props.filter((p) => p.kind === 'speaker');
     assert.equal(speakers.length, base.props.filter((p) => p.kind === 'speaker').length);
@@ -103,7 +103,7 @@ describe('Forja: Vulcão inherits the base map', () => {
 
 describe('the volcano', () => {
   const added = missingFrom(variant.boxes, base.boxes);
-  const cone = added.filter((box) => box.mat === 'charcoal' || box.mat === 'brick');
+  const cone = added.filter((box) => box.mat === 'basalt' || box.mat === 'brick');
 
   it('steps up in tiers a player can jump', () => {
     const tops = [...new Set(cone.map((box) => box.max.y))].sort((a, b) => a - b);

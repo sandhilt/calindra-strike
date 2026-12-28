@@ -771,14 +771,7 @@ function toDeBrinques(r: Room, half: number): void {
   }
   r.solid(displayX, 156, 106, 72, 28, 0, 'wood', 0xb98a58);
   r.box(displayX, 156, 102, 68, 2, 28, 'carpet', 0x2f9e44);
-  for (const z of [135, 177]) {
-    r.box(displayX, z, 81, 11, 1, 30, 'wood', 0x6b4a32);
-    for (const rail of [-4, 4]) r.box(displayX, z + rail, 82, 1, 1, 31, 'metal');
-  }
-  for (const side of [-1, 1]) {
-    r.box(displayX + side * 40, 156, 11, 31, 1, 30, 'wood', 0x6b4a32);
-    for (const rail of [-4, 4]) r.box(displayX + side * 40 + rail, 156, 1, 43, 1, 31.1, 'metal');
-  }
+  // The client draws the track under the train, along the path it drives.
   addToyTunnel(r, displayX, 135);
   r.b.prop({ kind: 'toyTrain', x: r.ox + displayX, y: r.oy + 28, z: r.oz + 156, yaw: 0, halfX: 40, halfZ: 21 });
   // Children's mannequins on the open floor behind the tables, clear of the cashier's half of the till and of the browse spot.

@@ -32,7 +32,12 @@ import { buttonRow, checkRow, choiceRow, group, rangeRow } from '../ui/controls.
 import { h } from '../ui/dom.ts';
 import { lookBy, stepFly, type FlyInput, type FlyPose } from './fly-camera.ts';
 import { forceJam, jamCue, jamPull, jamRules, jamStateOf, type JamCue, type JamMode } from './scenario-jam.ts';
-import { AURA_CHOICES, auraLook, edgeLook, standInSpot, type AuraMode, type EdgeLook } from './scenario-aura.ts';
+import { AURA_CHOICES, STAND_IN_DISTANCE_UNITS, auraLook, edgeLook, standInSpot, type AuraMode, type EdgeLook } from './scenario-aura.ts';
+import { BURN_CHOICES, BURN_STAND_IN_DISTANCE_UNITS, burnScene, type BurnMoment } from './scenario-burn.ts';
+import { BurnView } from '../game/render/burning-view.ts';
+import { BurnEdge } from '../game/render/burning-edge.ts';
+import { burnEdgeLevel } from '../game/render/burning-look.ts';
+import { BURN_CORPSE_SECONDS, batchPulse } from '../game/burning.ts';
 import type { FollowedPlayer } from '../game/spectate/camera.ts';
 import { CARRYING_CHOICES, SPECTATE_CHOICES, STAND_IN_ID, carriedViews, carrierAt, carrierHidden, followedStandIn, spectatorPose, type Carrying, type SpectateChoice } from './scenario-spectate.ts';
 import { LAPTOP_STAGE_CHOICES, MODE_PREVIEW_CHOICES, MODE_SCENE_HINT, bombViewFor, colleaguesAround, homeFlags, overlayFor, viewFacing, type LaptopStage, type ModePreview } from './scenario-mode.ts';
@@ -49,6 +54,13 @@ import { dayCycleAt, type DayCycle } from '@calindra-strike/shared';
 import { DAY_EXPOSURE, buildLooks, createLook, dimForSolarEclipse, mixLooks, type DayLook } from '../game/render/day-look.ts';
 import { advanceCloudDrift, createCloudDrift } from '../game/render/cloud-drift.ts';
 import { gradeForWeather } from '../game/render/weather-look.ts';
+import { gradeForEruption } from '../game/render/eruption-look.ts';
+import { SHEET_UNITS, createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from '../game/render/eruption-lava.ts';
+import { VolcanoLife } from '../game/render/volcano-life-view.ts';
+import { SmallEruptions } from '../game/render/volcano-life.ts';
+import { ashSpot, eruptionBursts } from '../game/eruption-fx.ts';
+import { drainShareOf, floodSecondsOf, floodShare, eruptionBanner, sootCover } from '../game/eruption.ts';
+import { ERUPTION_CHOICES, explorerDrainClock, explorerEruption, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
 
 import type { RealFrame, SceneClock, SceneFrame } from './scene-clock.ts';
@@ -126,8 +138,7 @@ export function createScenarioExplorer(
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(DEFAULT_FOV, 1, WORLD_NEAR_UNITS, WORLD_FAR_UNITS);
-  const maps = getMaps();
+  const camera = new THREE.PerspectiveCamera(DEFAULT_FOV, 1, WORLD_NEAR_UNITS, WORLD_FAR_UNITS);  const maps = getMaps();
   const pressed = new Set<string>();
   const sunDir = new THREE.Vector3();
   const nothing = () => {};
@@ -207,6 +218,13 @@ export function createScenarioExplorer(
   let auraView: CarrapetaView | undefined;
   let auraElapsed = 0;
   const auraEdge = h('div', { class: 'carrapeta-aura hidden', 'aria-hidden': 'true' });
+  /** The fire row: a stand-in on fire at a moment of a burn, and the first-person edge when the player burns. Built on first use. */
+  let burn: BurnMoment = start.burn ?? 'none';
+  let burnFire: BurnView | undefined;
+  /** Where the cadáver's fall stops, so the fallen body is still for its fire (tuning value, seconds). */
+  const CORPSE_STILL_SECONDS = 1.5;
+  let corpseLit = false;
+  let burnEdge: BurnEdge | undefined;
   /**
    * The spectator rows. The stand-in holder walks (or stands) ahead of the view; `spectate` puts the camera where a match spectator's
    * camera would be, and `carrying` hangs a backpack or the laptop on its back, drawn by the match's own views.
@@ -244,10 +262,15 @@ export function createScenarioExplorer(
     activeScene?.reset?.();
   }
 
-  /** Puts the stand-in holder ahead of the view on the ground. Called when the view jumps: reset, map change, aura on. */
+  /** The fire row stands its burning body closer than the aura's holder, so the flames read at the screen's scale. */
+  function standInDistance(): number {
+    return burn === 'none' ? STAND_IN_DISTANCE_UNITS : BURN_STAND_IN_DISTANCE_UNITS;
+  }
+
+  /** Puts the stand-in holder ahead of the view on the ground. Called when the view jumps: reset, map change, aura on, fire row. */
   function placeStandIn() {
     if (!standIn) return;
-    const spot = standInSpot(pose);
+    const spot = standInSpot(pose, standInDistance());
     carrierCentre = { x: spot.x, z: spot.z, yaw: spot.yaw };
     carrierSeconds = 0;
     standIn.root.position.set(spot.x, floorUnder(spot.x, spot.z), spot.z);
@@ -256,7 +279,7 @@ export function createScenarioExplorer(
 
   /** The stand-in is in the scene while the aura, the carry or a spectator camera needs it, and only then. */
   function syncStandIn() {
-    const wanted = start.fall !== undefined || aura !== 'none' || carrying !== 'none' || spectate !== 'own';
+    const wanted = start.fall !== undefined || aura !== 'none' || burn !== 'none' || carrying !== 'none' || spectate !== 'own';
     if (!wanted) {
       standIn?.root.removeFromParent();
       return;
@@ -302,8 +325,8 @@ export function createScenarioExplorer(
     const y = floorUnder(spot.x, spot.z);
     standIn.root.position.set(spot.x, y, spot.z);
     standIn.root.rotation.y = spot.yaw;
-    standIn.update(dt, { ...STAND_IN_POSE, speed: spot.speed });
-    const hidden = carrierHidden(spectate) || !!carrierCorpse?.parent;
+    standIn.update(dt, { ...STAND_IN_POSE, speed: spot.speed, stance: burnScene(burn).stance });
+    const hidden = carrierHidden(spectate) || !!carrierCorpse?.parent || burn === 'self';
     standIn.root.visible = !hidden;
     const bases = (carrierBases ??= ctfBases(map, floorUnder));
     if (carrying.startsWith('flag') && !carrierFlags) {
@@ -325,6 +348,142 @@ export function createScenarioExplorer(
     return followedStandIn(spot, y);
   }
 
+  /** The **erupção** row: the Vulcão's lava plane and banner, built on the first eruption and only on the map that erupts. */
+  let eruption: EruptionChoice = start.eruption ?? 'none';
+  let eruptionState: ExplorerEruption | null = null;
+  const eruptionFloodAt = start.floodAt ?? null;
+  let eruptionLava: EruptionLava | undefined;
+  let eruptionLavaMap: MapDef | undefined;
+  let eruptionGlow: CraterGlow | undefined;
+  let eruptionPhase = '';
+  let eruptionKey = '';
+  const eruptionBox = h('div', { class: 'event-banner hidden', role: 'status', 'aria-hidden': 'true' });
+
+  function setEruption(next: EruptionChoice) {
+    eruption = next;
+    eruptionKey = '';
+    eruptionPhase = '';
+  }
+
+  /** The Vulcão's vent: the crater the lava heats and the blocks and embers come from. */
+  function ventOf(current: MapDef): { x: number; y: number; z: number } | undefined {
+    const vent = current.props.find((prop) => prop.kind === 'volcanoSmoke');
+    return vent?.kind === 'volcanoSmoke' ? { x: vent.x, y: vent.y, z: vent.z } : undefined;
+  }
+
+  function dropEruptionViews() {
+    eruptionLava?.mesh.removeFromParent();
+    eruptionLava?.dispose();
+    eruptionLava = undefined;
+    eruptionLavaMap = undefined;
+    eruptionGlow?.sprite.removeFromParent();
+    eruptionGlow?.dispose();
+    eruptionGlow = undefined;
+  }
+
+  /**
+   * Lava, glow, banner and particles follow the row: the lava and the crater glow only on the map that erupts, dropped again
+   * on any other map or on none. The particles are the match's plan (`eruptionBursts`), spawned on the explorer's effects.
+   */
+  function syncEruption(now: number, dt: number) {
+    const wanted = map.erupts === true && eruption !== 'none';
+    const vent = wanted ? ventOf(map) : undefined;
+    if (!wanted || eruptionLavaMap !== map) dropEruptionViews();
+    if (wanted && !eruptionLava) {
+      eruptionLava = createEruptionLava(map, QUALITY[quality]);
+      eruptionLavaMap = map;
+      scene.add(eruptionLava.mesh);
+      if (vent && QUALITY[quality].eruptionFx > 0) {
+        eruptionGlow = createCraterGlow(new THREE.Vector3(vent.x, vent.y, vent.z));
+        scene.add(eruptionGlow.sprite);
+      }
+    }
+    // No eruption, or the soot after it, has no banner: the box hides and empties, so no old words are left up.
+    const banner = wanted && eruptionState ? eruptionBanner(eruptionState.view, eruptionState.at, false) : null;
+    eruptionBox.classList.toggle('hidden', !banner);
+    if (!banner) {
+      eruptionKey = '';
+      eruptionBox.replaceChildren();
+    }
+    // The grates are told first: with no eruption they go back to quiet, or they would stay hot and flowing.
+    const drains = explorerDrainClock(wanted ? eruptionState : null, now);
+    world.setDrains(drains);
+    if (!wanted || !eruptionLava || !eruptionState) return;
+    eruptionLava.setFlood(floodSecondsOf(eruptionState.view, eruptionState.at), drainShareOf(drains.sinceFloodMs));
+    eruptionGlow?.setShare(eruptionState.mood.glow);
+    // The banner's words change once a second, so the box is only rebuilt when they do; the phase plays its sound once.
+    const key = banner ? `${banner.title}|${banner.subtitle}|${banner.compact}` : '';
+    if (key !== eruptionKey && banner) {
+      eruptionKey = key;
+      eruptionBox.dataset.skin = 'eruption';
+      eruptionBox.dataset.tone = banner.tone;
+      eruptionBox.classList.toggle('compact', banner.compact);
+      eruptionBox.replaceChildren(h('b', { class: 'eruption-big', text: banner.title }), h('span', { class: 'eruption-sub', text: banner.subtitle }));
+    }
+    const phase = eruptionState.view?.phase ?? 'quiet';
+    if (phase !== eruptionPhase) {
+      eruptionPhase = phase;
+      if (eruption === 'cycle' && sfx) {
+        if (phase === 'warning') sfx.eruptionSiren();
+        else if (phase === 'flood') sfx.eruptionRoar();
+      }
+    }
+    const share = QUALITY[quality].eruptionFx;
+    if (vent && share > 0) {
+      const fx = getEffects();
+      for (const burst of eruptionBursts(eruptionState.mood, dt, share, Math.random)) {
+        if (burst.at === 'crater') {
+          fx.burst(new THREE.Vector3(vent.x, vent.y, vent.z), burst.colour, burst.count);
+        } else {
+          const spot = ashSpot(camera.position, Math.random);
+          fx.burst(new THREE.Vector3(spot.x, spot.y, spot.z), burst.colour, burst.count);
+        }
+      }
+    }
+  }
+
+  /**
+   * The living volcano runs on the Vulcão whatever the **erupção** row says: its small eruptions and particles, and the
+   * flood's bubbles and fountain while the row shows the eruption. Its clock starts when the explorer does.
+   */
+  let volcanoLife: VolcanoLife | undefined;
+  let volcanoLifeMap: MapDef | undefined;
+  let lifeStartMs: number | undefined;
+  let smallEruptions: SmallEruptions | undefined;
+  function dropVolcanoLife() {
+    volcanoLife?.dispose();
+    volcanoLife = undefined;
+    volcanoLifeMap = undefined;
+  }
+
+  function syncVolcanoLife(now: number, dt: number) {
+    const vent = map.erupts === true ? ventOf(map) : undefined;
+    if (!vent || QUALITY[quality].volcanoLife <= 0) {
+      dropVolcanoLife();
+      return;
+    }
+    if (volcanoLifeMap !== map) {
+      volcanoLife?.dispose();
+      volcanoLife = new VolcanoLife(map, new THREE.Vector3(vent.x, vent.y, vent.z), QUALITY[quality]);
+      volcanoLifeMap = map;
+      scene.add(volcanoLife.root);
+    }
+    lifeStartMs ??= now;
+    smallEruptions ??= new SmallEruptions(0);
+    const state = eruptionState;
+    const eruptionNow = state?.at ?? 0;
+    volcanoLife?.update(dt, {
+      nowMs: eruptionNow,
+      eruption: state?.view ?? null,
+      flood: state ? floodShare(state.view, state.at) : 0,
+      lavaY: SHEET_UNITS,
+      embers: levels.embers,
+      small: smallEruptions.at(now - lifeStartMs),
+      camera,
+      viewportHeightPx: renderer.domElement.height,
+    });
+  }
+
   /** The aura row. The stand-in is built on first use and kept in the scene only while the aura is on. */
   function setAura(next: AuraMode) {
     aura = next;
@@ -334,6 +493,69 @@ export function createScenarioExplorer(
     }
     syncStandIn();
     syncEdge();
+  }
+
+  /** The fire row. The stand-in is kept in the scene while it burns, and its fire is drawn by the match's own view. */
+  function setBurn(next: BurnMoment) {
+    const prev = burn;
+    burn = next;
+    placeStandIn();
+    if (next === 'none') {
+      burnFire?.dispose();
+      burnFire = undefined;
+      burnEdge?.dispose();
+      burnEdge = undefined;
+    }
+    syncStandIn();
+    // The cadáver is a real fall, as in a match: its fire is registered once, and leaving it drops the body and its fire.
+    if (prev === 'corpse' && next !== 'corpse') {
+      burnFire?.dispose();
+      burnFire = undefined;
+      carrierCorpse?.removeFromParent();
+      carrierCorpse = undefined;
+    }
+    fallBurningCorpse();
+  }
+
+  /** The cadáver's fall, from the row, the URL or a map change, with its fire still to be lit. */
+  function fallBurningCorpse() {
+    corpseLit = false;
+    if (burn === 'corpse') fallCarrier(null, CORPSE_STILL_SECONDS);
+  }
+
+  function updateBurn(dt: number) {
+    if (burn === 'none' || !standIn) return;
+    const moment = burnScene(burn);
+    const gun = getGun();
+    burnFire ??= new BurnView(scene, gun.scene, gun.camera, QUALITY[quality].burning);
+    burnFire.begin();
+    if (burn === 'corpse' && carrierCorpse?.parent && !corpseLit) {
+      burnFire.addCorpse(carrierCorpse, BURN_CORPSE_SECONDS);
+      corpseLit = true;
+    }
+    if (moment.level > 0 && standIn.root.visible) burnFire.claim(standIn.root, moment.level, moment.stature, moment.tilt, 0, auraElapsed);
+    burnFire.end(dt, auraElapsed);
+    const pulse = batchPulse(auraElapsed, moment.screen > 0.5);
+    burnFire.setScreen(moment.screen, pulse);
+    // As in a match, but the explorer draws the gun's view whenever the player burns, so only the tier decides.
+    const edge = burnEdgeLevel(moment.screen, QUALITY[quality].burning.screenTongues, true);
+    if (edge > 0) burnEdge ??= new BurnEdge(renderer.domElement.parentElement ?? document.body);
+    burnEdge?.set(edge, pulse);
+  }
+
+  /**
+   * The volcano's and the fire's views hold the tier they were built on. The volcano's go and the next frame builds the new
+   * tier's; the fire is replaced at once, so its burning corpse keeps its time.
+   */
+  function rebuildTierViews() {
+    dropEruptionViews();
+    dropVolcanoLife();
+    const old = burnFire;
+    if (!old) return;
+    const gun = getGun();
+    burnFire = new BurnView(scene, gun.scene, gun.camera, QUALITY[quality].burning);
+    old.handOver(burnFire);
+    old.dispose();
   }
 
   /** The screen-edge glow, as the first-person view shows it. Its classes change only here, on the aura or the tier. */
@@ -486,7 +708,7 @@ export function createScenarioExplorer(
     carry = 0;
   }
 
-  const gunShown = () => spectate === 'own' && studio.gun !== 'hide' && (studio.gun === 'show' || showGun || mode === 'walk');
+  const gunShown = () => spectate === 'own' && studio.gun !== 'hide' && (studio.gun === 'show' || showGun || mode === 'walk' || burn === 'self');
 
   function setMode(next: Mode) {
     if (next === mode) return;
@@ -593,7 +815,7 @@ export function createScenarioExplorer(
     return effects;
   }
 
-  function fallCarrier(shooter: { x: number; z: number }, holdAtSeconds?: number) {
+  function fallCarrier(shooter: { x: number; z: number } | null, holdAtSeconds?: number) {
     if (!standIn?.root.parent || carrierCorpse?.parent) return;
     auraView?.update(null, undefined, auraElapsed, QUALITY[quality], false);
     const corpse = standIn.corpse();
@@ -837,6 +1059,12 @@ export function createScenarioExplorer(
         audio().setWeatherBed(weatherBedLevels(true, false, levels));
       }
     }
+    eruptionState = map.erupts === true ? explorerEruption(eruption, now, eruptionFloodAt) : null;
+    if (eruptionState) gradeForEruption(graded, eruptionState.mood);
+    if (map.erupts === true) {
+      const mood = eruptionState?.mood ?? null;
+      world.setVolcano({ time: now / 1000, flood: mood?.flood ?? 0, glow: mood?.glow ?? 0, soot: sootCover(true, mood), viewportHeightPx: renderer.domElement.height }, camera);
+    }
     world.setSky(skyState.moon, skyState.lunar, skyState.solar, skyState.progress);
     world.applyLook(graded);
     renderer.toneMappingExposure = graded.exposure;
@@ -862,6 +1090,7 @@ export function createScenarioExplorer(
     if (!map.weather) sfx?.setWeatherBed(SILENT_WEATHER);
     orientSun();
     resetPose();
+    fallBurningCorpse();
     setPreview(preview);
     studio.mapChanged();
     restartLoops();
@@ -886,6 +1115,7 @@ export function createScenarioExplorer(
     applyShadowQuality(world.sun, QUALITY[quality]);
     world.setQuality(QUALITY[quality]);
     effects?.setQuality(quality);
+    rebuildTierViews();
     activeScene?.setQuality?.();
     carrierLaptop?.setScreenRefreshMs(QUALITY[quality].laptopScreenRefreshMs);
     resize();
@@ -1074,7 +1304,9 @@ export function createScenarioExplorer(
       }), (v) => `${v}°`, nothing),
       buttonRow(h('button', { class: 'btn', type: 'button', text: 'voltar ao início', onclick: taking(resetPose) })),
       gunToggle,
+      choiceRow<EruptionChoice>('erupção', ERUPTION_CHOICES, () => eruption, taking(setEruption), nothing, 'o Vulcão: aviso, lava subindo, lava cobrindo e depois (fuligem); tocar erupção repete a sequência com o som. Só no Vulcão'),
       choiceRow<AuraMode>('aura', AURA_CHOICES, () => aura, setAura, nothing, 'um portador de Carrapeta à frente, com a aura da partida; Batata Quente põe o vermelho'),
+      choiceRow<BurnMoment>('fogo', BURN_CHOICES, () => burn, setBurn, nothing, 'um portador em chamas, em um momento do fogo: pegando, correndo, agachado, deitado, cadáver ou saindo da lava; eu põe a borda de fogo na primeira pessoa'),
       choiceRow<SpectateChoice>('câmera de espectador', SPECTATE_CHOICES, () => spectate, taking(setSpectate), nothing, 'segue o portador como na partida: 1ª pessoa, 3ª pessoa travada, 3ª pessoa livre (o mouse orbita) ou visão geral. Câmera livre é o movimento voar. Minha volta a voar ou andar'),
       choiceRow<boolean>('portador', [{ v: false, label: 'parado' }, { v: true, label: 'andando' }], () => carrierWalking, (v) => {
         carrierWalking = v;
@@ -1108,6 +1340,7 @@ export function createScenarioExplorer(
   syncStandIn();
   syncEdge();
   holdCarrierFall();
+  fallBurningCorpse();
   if (start.mode) setPreview(start.mode);
   drawScenarioRows();
   resize();
@@ -1116,7 +1349,7 @@ export function createScenarioExplorer(
     controls,
     /** Draws the time rows again, after a key changed the clock. */
     timeChanged: () => time.redraw(),
-    overlays: [jamLine, auraEdge, laptopOverlay, scopeHost],
+    overlays: [jamLine, auraEdge, laptopOverlay, scopeHost, eruptionBox],
     resize,
     /** `frame` is the scene clock's, `real` the page's: the free camera, the camera path and the sounds keep real time. */
     update(frame: SceneFrame, real: RealFrame) {
@@ -1163,7 +1396,10 @@ export function createScenarioExplorer(
       followShadow(world.sun, eye.x, eye.z, sunDir);
       world.sky.position.copy(camera.position);
       applyLight(now);
-      world.update(dt, Math.round(now / TICK_MS), camera.position);
+      syncEruption(now, dt);
+      syncVolcanoLife(now, dt);
+      const facing = camera.getWorldDirection(new THREE.Vector3());
+      world.update(dt, Math.round(now / TICK_MS), camera.position, { x: facing.x, z: facing.z, seconds: dt });
       if (world.watching()) {
         // Walking, the visitor is the walker in their own stance; flying, a standing figure under the camera.
         const feet = mode === 'walk' ? player : { x: eye.x, y: eye.y - STANCES[STANCE.STAND].eye, z: eye.z, stance: STANCE.STAND };
@@ -1186,6 +1422,7 @@ export function createScenarioExplorer(
         auraView ??= new CarrapetaView(scene);
         auraView.update(STAND_IN_STATE, standIn.root.visible ? standIn.root : undefined, auraElapsed, QUALITY[quality], look.frenzy);
       }
+      updateBurn(dt);
       if (spectate !== 'own' || (!gunShown() && gunWeapon === undefined)) return;
       const gun = getGun();
       gun.setQuality(quality);
@@ -1201,9 +1438,11 @@ export function createScenarioExplorer(
       else animateIdle(gun, dt);
     },
     draw() {
+      // The first-person edge fire stands in the gun's scene, so it is drawn with the gun when a burn is on screen.
+      const edgeFire = burn === 'self' || burn === 'leave';
       if (gunShown()) getGun().renderScopeLens(renderer, scene, camera);
       renderer.render(scene, camera);
-      if (gunShown()) getGun().render(renderer);
+      if (gunShown() || edgeFire) getGun().render(renderer);
     },
     dispose() {
       studio.dispose();
@@ -1219,6 +1458,13 @@ export function createScenarioExplorer(
       dropCarryViews();
       auraView?.dispose();
       auraView = undefined;
+      burnFire?.dispose();
+      burnFire = undefined;
+      burnEdge?.dispose();
+      burnEdge = undefined;
+      dropEruptionViews();
+      dropVolcanoLife();
+      eruptionBox.remove();
       effects?.clear();
       standIn?.root.removeFromParent();
       standIn?.dispose();

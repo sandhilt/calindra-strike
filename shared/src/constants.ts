@@ -2,7 +2,7 @@
  * World units follow the GoldSrc convention (1 unit ~ 1 inch) so movement
  * numbers read like a CS 1.6 server config.
  */
-export const PROTOCOL_VERSION = 59;
+export const PROTOCOL_VERSION = 60;
 
 export const TICK_RATE = 60;
 export const TICK_DT = 1 / TICK_RATE;
@@ -77,6 +77,25 @@ export const SPAWN_EXPOSURE_PENALTY_UNITS = 1600;
 export const LAVA_DAMAGE_PER_SECOND = 40;
 /** The server applies lava damage once every this many ticks, as one batch of health. */
 export const LAVA_BATCH_TICKS = 10;
+/** A volcano map erupts at most this many times a match; each match draws 1 to this many (tuning value). */
+export const ERUPTIONS_PER_MATCH_MAX = 2;
+/** From the siren to the lava, time to climb onto something (tuning value, seconds). */
+export const ERUPTION_WARNING_SECONDS = 10;
+/** How long the lava is on the floor, the spread included (tuning value, seconds). */
+export const ERUPTION_FLOOD_SECONDS = 16;
+/** Share of the flood in which the lava runs from the volcano's foot out to the farthest corner; it covers all of the floor after it (tuning value, seconds). */
+export const ERUPTION_SPREAD_SECONDS = 6;
+/** The lava leaves the volcano's platform here, measured from the middle of the map (units). */
+export const ERUPTION_FRONT_START_UNITS = 260;
+/** Height of the lava over the floor. Under the lowest crate (28 units), so anything a player climbs is safe (units). */
+export const ERUPTION_FLOOD_HEIGHT_UNITS = 20;
+/** Share of the match in which an eruption may start. */
+export const ERUPTION_WINDOW_START = 0.2;
+export const ERUPTION_WINDOW_END = 0.85;
+/** Match time that must remain after an eruption's flood ends, so it never runs into the match end (seconds, tuning value). */
+export const ERUPTION_TAIL_SECONDS = 10;
+/** Quiet between two eruptions of one match (seconds, tuning value). */
+export const ERUPTION_MIN_GAP_SECONDS = 30;
 /** Spawns, airdrops and bot goals keep this far from a lava box's edge, horizontally (units). */
 export const LAVA_MARGIN_UNITS = 24;
 /** Feet this far under a lava box's bottom still count as standing in it, for float slack on the ground (units). */

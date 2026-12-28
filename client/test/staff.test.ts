@@ -91,13 +91,14 @@ test('switching to performance mid-match puts the arms back at rest', () => {
  * The store mannequin as d0e329b drew it, before its arms were split off to move: sha256 of its sorted vertex
  * positions (rounded to 0.01) and its bounds, for a kfg cook at (40, 28, -20) turned 2.5 rad. Captured from that
  * commit's `addMannequin`, so a change to the shared arm model that moves the rest pose fails here. The digest was recaptured
- * when the waist and feet joins moved 0.1 units inward (`JOIN_INSET_UNITS`); the vertex count and bounds did not change.
+ * when the waist and feet joins moved 0.1 units inward (`JOIN_INSET_UNITS`); the vertex count and bounds did not change. It was recaptured again when the forearm grew
+ * up into the sleeve (`addMannequinHand`).
  */
 const BEFORE_ARMS_MOVED = {
-  sha256: '6bfcf2faff7e0c49aebf8071ce30b99f989798e70c3f6d99bb8965dc3925964a',
+  sha256: '24e15e3885c8bf6afaf7b8c215bdf0c7dd9ec7908adaa21d1c29d618209ef2ec',
   vertices: 768,
-  min: [22.11, 28, -35.7],
-  max: [57.89, 104.5, -4.3],
+  min: [22.03, 28, -35.7],
+  max: [57.97, 104.5, -4.3],
 };
 
 function positionDigest(group: THREE.Object3D): { sha256: string; vertices: number; min: number[]; max: number[] } {

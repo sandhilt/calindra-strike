@@ -8,6 +8,7 @@ import { FRIENDLY_FIRE_HINT, FRIENDLY_FIRE_LABEL } from '../game/friendly-fire.t
 import { LAVA_DEATH_BY, LAVA_FEED_VERB } from '../game/lava-kill.ts';
 import { dropEventBanner, emptyEventSlot, finishEventBanner, offerEventBanner, type EventBannerSlot, type EventSkin } from '../game/event-banner.ts';
 import type { LeadBanner } from '../game/lead-banner.ts';
+import type { EruptionBanner } from '../game/eruption.ts';
 import type { RoundBanner } from '../game/round-banner.ts';
 import type { LunchRow } from '../game/lunch.ts';
 import { paintLaptopOverlay, type LaptopOverlayScene } from '../game/laptop/overlay.ts';
@@ -96,7 +97,9 @@ interface EventBanner {
   skin: EventSkin;
   durationMs: number;
   /** Colour treatment of the lead and round skins: a gain, a keep, a loss, a draw or a plain change. */
-  tone?: LeadBanner['tone'] | RoundBanner['tone'];
+  tone?: LeadBanner['tone'] | RoundBanner['tone'] | EruptionBanner['tone'];
+  /** The eruption's banner moves up and shrinks once it has been up a while (`compact`, the `compact` class). */
+  compact?: boolean;
   nodes: Node[];
 }
 
@@ -541,6 +544,14 @@ export class Hud {
     ] });
   }
 
+  /** The volcano in the big banner: the climb line and its countdown, the flood's seconds left, or the calm line after it. */
+  announceEruption(banner: EruptionBanner, durationMs: number): void {
+    this.offerEvent({ skin: 'eruption', durationMs, tone: banner.tone, compact: banner.compact, nodes: [
+      h('b', { class: 'eruption-big', text: banner.title }),
+      h('span', { class: 'eruption-sub', text: banner.subtitle }),
+    ] });
+  }
+
   /** The deathmatch lead in the big banner's lead skin: whose lead it is, what happened and the score it had at the time. */
   announceLead(banner: LeadBanner, durationMs = LEAD_BANNER_MS): void {
     this.offerEvent({ skin: 'lead', durationMs, tone: banner.tone, nodes: [
@@ -582,6 +593,7 @@ export class Hud {
     if (!shown) return;
     this.eventBanner.dataset.skin = shown.skin;
     this.eventBanner.dataset.tone = shown.tone ?? '';
+    this.eventBanner.classList.toggle('compact', shown.compact === true);
     this.eventBanner.replaceChildren(...shown.nodes);
     this.eventBanner.style.animation = 'none';
     void this.eventBanner.offsetWidth;

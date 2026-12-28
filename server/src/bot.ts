@@ -38,12 +38,26 @@ import {
   weaponDef,
   weaponSlot,
   wrapAngle,
+  ERUPTION_FLOOD_HEIGHT_UNITS,
+  type EruptionState,
 } from '@calindra-strike/shared';
 import { BOT_TEMPER, calmTemper, meleeChoice, stepTemper, type Temper } from './bot-temper.ts';
+import { SHELTER_SPACING_UNITS, walkTo, type ShelterField } from './shelter-field.ts';
 import type { NavGrid, NavNode } from './nav.ts';
 
 /** A bot this close to lava (horizontally, on its level) holds its ground in a fight: a strafe covers this much. */
 const LAVA_COMBAT_CLEARANCE_UNITS = 160;
+/** A failed look for a shelter waits this long before the next look (ticks, 0.5 s). */
+const SHELTER_LOOK_TICKS = TICK_RATE / 2;
+/** Added to a shelter's cost when it lies nearer the volcano than the bot while the flood runs: the bot runs away from the front. */
+const BEHIND_THE_FRONT_COST = 1e6;
+/** A walk to one shelter that takes longer than this is stuck (a ledge no jump reaches): the bot picks another (tuning value, ticks). */
+const SHELTER_GIVE_UP_TICKS = 3 * TICK_RATE;
+/** Within this many units of its shelter, a walking bot on the ground jumps (tuning value). */
+const SHELTER_JUMP_UNITS = 90;
+/** The movement keys: a bot standing on its shelter holds still and only shoots. */
+const MOVE_KEYS = BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT;
+
 
 export interface BotAgent {
  readonly id: number;
@@ -86,6 +100,12 @@ export interface BotEnv {
   sightUnits?: number;
   /** Whether a player stands in a lift cab now (the game knows the clock). Unset means no cab: the MCP pilot's peers carry RF_PROTECT, which already covers it. */
   inCab?: (s: PlayerState) => boolean;
+  /** The volcano now (quiet on a map that does not erupt). While it runs, bots shelter above the flood (`pickShelter`). */
+  eruption?: { readonly kind: EruptionState['kind'] };
+  /** The shelters of this map and the walk to each (`shelterFieldOf`), set on maps that erupt. */
+  shelterField?: ShelterField;
+  /** Shelter index -> the bot that claimed it for this eruption; the game clears it when the eruption ends. */
+  shelterClaims?: Map<number, number>;
 }
 
 function pickCarrapetaGoal(self: BotAgent, env: BotEnv): FlagBase | null {
@@ -621,6 +641,20 @@ export class BotBrain {
   private glideSpot: NavNode | null = null;
   /** The nav node of a goal the last repath found no walk to, and the tick until which it is avoided. */
   private noRoute: { node: NavNode; until: number } | null = null;
+  /** The standing place above the flood this bot walks to or holds for the running eruption (see `pickShelter`). */
+  private shelter: NavNode | null = null;
+  /** Index of that shelter in the map's field, -1 while none. */
+  private shelterSite = -1;
+  /** Shelters this bot gave up on, by index, until the tick given. */
+  private readonly shelterBanned = new Map<number, number>();
+  /** No new look for a shelter before this tick (a failed look waits, it does not search again each tick). */
+  private shelterLookAt = 0;
+  /** The tick the walk to the current shelter began, for the give-up rule in `pickShelter`. */
+  private shelterSince = 0;
+  /** True while the bot walks to, or stands on, its shelter: a shelter bot does not pick objectives or roam. */
+  private sheltering = false;
+  /** Set by `think` for the tick: a bot standing on its shelter holds still, and `cmd` drops its movement keys. */
+  private holdingShelter = false;
 
   noteEnemyHit(distanceUnits: number): void {
     if (distanceUnits <= BOT_TEMPER.closeHitUnits) this.closeHitTick = this.temperTick;
@@ -635,6 +669,11 @@ export class BotBrain {
   /** Called when the bot (re)spawns so it forgets the previous life. */
   reset(): void {
     this.glideSpot = null;
+    this.shelter = null;
+    this.shelterSite = -1;
+    this.shelterBanned.clear();
+    this.shelterLookAt = 0;
+    this.sheltering = false;
     this.temper = calmTemper();
     this.previousHealth = null;
     this.closeHitTick = -Infinity;
@@ -702,6 +741,7 @@ export class BotBrain {
 
   private pickGoal(self: BotAgent, env: BotEnv): void {
     const s = self.state;
+    if (this.sheltering) return;
     this.goalIsInterior = false;
     this.browseUntil = 0;
     if (this.directive?.kind === 'goto' && !lavaAt(env.world.map, this.directive.x, this.directive.y, this.directive.z)) {
@@ -762,6 +802,94 @@ export class BotBrain {
     this.repathAt = 0;
   }
 
+  /** Standing on the floor above the flood line, out of the rock: where a bot waits out the eruption. */
+  private onShelter(s: PlayerState, env: BotEnv): boolean {
+    return s.onGround && s.y >= ERUPTION_FLOOD_HEIGHT_UNITS && !lavaAt(env.world.map, s.x, s.y, s.z);
+  }
+
+  /**
+   * The standing place above the flood this bot walks to: the one it holds while that is still free, else the nearest
+   * free one it has a walk to. Another live bot's claim, or a bot standing on the place, takes it, so the bots spread
+   * over the crates instead of fighting for one. Null when no shelter is in reach.
+   */
+  private pickShelter(self: BotAgent, env: BotEnv): NavNode | null {
+    const claims = env.shelterClaims;
+    const field = env.shelterField;
+    if (!claims || !field) return null;
+    if (this.shelterSite >= 0 && env.tick - this.shelterSince > SHELTER_GIVE_UP_TICKS) this.giveUpShelter(self, env, claims);
+    const others = [...env.players].filter((q) => q !== self && q.alive);
+    const alive = new Set(others.map((q) => q.id));
+    // A shelter is free when no other live bot claims it, it is not one this bot gave up, and nobody stands on it.
+    const free = (k: number): boolean => {
+      const owner = claims.get(k);
+      if (owner !== undefined && owner !== self.id && alive.has(owner)) return false;
+      if ((this.shelterBanned.get(k) ?? 0) > env.tick) return false;
+      const node = field.sites[k];
+      return !others.some((q) => q.state.onGround && Math.abs(q.state.y - node.y) < REACH_MAX_HEIGHT_UNITS
+        && Math.hypot(q.state.x - node.x, q.state.z - node.z) < SHELTER_SPACING_UNITS);
+    };
+    if (this.shelterSite >= 0 && free(this.shelterSite)) {
+      claims.set(this.shelterSite, self.id);
+      return this.shelter;
+    }
+    if (env.tick < this.shelterLookAt) return null;
+    const s = self.state;
+    const from = (s.onGround && env.nav.nearest(s.x, s.y, s.z, s.y - REACH_MAX_HEIGHT_UNITS)) || env.nav.nearest(s.x, s.y, s.z);
+    const best = from ? this.bestShelter(from, env, free) : -1;
+    const ids = best >= 0 && from ? walkTo(field, best, from.id) : null;
+    if (!from || best < 0 || !ids) {
+      this.shelterLookAt = env.tick + SHELTER_LOOK_TICKS;
+      return null;
+    }
+    if (this.shelterSite >= 0 && claims.get(this.shelterSite) === self.id) claims.delete(this.shelterSite);
+    claims.set(best, self.id);
+    this.shelterSite = best;
+    this.shelterSince = env.tick;
+    this.shelter = field.sites[best];
+    this.path = ids.map((id) => env.nav.nodes[id]);
+    this.jumps = this.path.map((n, i) => env.nav.edgeBetween(i === 0 ? from : this.path[i - 1], n)?.jump ?? false);
+    this.lifts = this.path.map((n, i) => env.nav.edgeBetween(i === 0 ? from : this.path[i - 1], n)?.lift ?? false);
+    this.pathIdx = 0;
+    this.waypointClosest = Infinity;
+    return this.shelter;
+  }
+
+  /** The cheapest free shelter from `from`, read off the field. While the flood runs, one nearer the volcano than the bot is last. */
+  private bestShelter(from: NavNode, env: BotEnv, free: (k: number) => boolean): number {
+    const field = env.shelterField as ShelterField;
+    const { minX, maxX, minZ, maxZ } = env.world.map.bounds;
+    const cx = (minX + maxX) / 2;
+    const cz = (minZ + maxZ) / 2;
+    const ownRange = Math.hypot(from.x - cx, from.z - cz);
+    const flooding = env.eruption?.kind === 'flood';
+    let best = -1;
+    let bestCost = Infinity;
+    for (let k = 0; k < field.sites.length; k++) {
+      let cost = field.dist[k][from.id];
+      if (!Number.isFinite(cost)) continue;
+      const site = field.sites[k];
+      if (flooding && Math.hypot(site.x - cx, site.z - cz) < ownRange) cost += BEHIND_THE_FRONT_COST;
+      if (cost < bestCost && free(k)) {
+        best = k;
+        bestCost = cost;
+      }
+    }
+    return best;
+  }
+
+  /** A walk that ran too long is stuck (a ledge no jump reaches): the bot drops that shelter for a while and looks again. */
+  private giveUpShelter(self: BotAgent, env: BotEnv, claims: Map<number, number>): void {
+    if (claims.get(this.shelterSite) === self.id) claims.delete(this.shelterSite);
+    this.shelterBanned.set(this.shelterSite, env.tick + NO_ROUTE_TICKS);
+    this.shelterSite = -1;
+    this.shelter = null;
+    this.goal = null;
+    this.path = [];
+    this.repathAt = 0;
+    this.shelterLookAt = 0;
+  }
+
+
   /** True for a spot in lava, and while a recent repath found no walk to this spot: the bot should pick somewhere else. */
   private noRouteTo(goal: { x: number; y: number; z: number }, env: BotEnv): boolean {
     if (lavaAt(env.world.map, goal.x, goal.y, goal.z)) return true;
@@ -815,6 +943,9 @@ export class BotBrain {
 
   think(self: BotAgent, env: BotEnv): Cmd {
     const s = self.state;
+    const erupting = env.eruption !== undefined && env.eruption.kind !== 'quiet';
+    const onShelf = erupting && !s.dropping && this.onShelter(s, env);
+    this.holdingShelter = onShelf;
     if (this.directive?.kind === 'engage') {
       const id = this.directive.targetId;
       const target = [...env.players].find(p => p.id === id);
@@ -852,6 +983,14 @@ export class BotBrain {
       let tz = objective?.z ?? (enemy ? enemy.state.z : 0);
       // A dive onto lava burns, and the default aim is the map centre (the crater on Vulcão): glide to a dry node instead,
       // also when the glide already drifts over lava.
+      // In the flood a dive lands on a standing place above the lava, as a spawn drop does.
+      if (env.eruption?.kind === 'flood') {
+        const shelter = this.pickShelter(self, env);
+        if (shelter) {
+          tx = shelter.x;
+          tz = shelter.z;
+        }
+      }
       if (overLava(env.world.map, tx, tz) || overLava(env.world.map, s.x, s.z)) {
         const spot = this.glideSpot ?? env.nav.randomNode(env.random);
         this.glideSpot = spot;
@@ -869,8 +1008,19 @@ export class BotBrain {
     const escape = this.leaveLava(self, env);
     if (escape) return escape;
 
+    // While the volcano runs, a bot on foot walks to a shelter above the flood, and fights from there.
+    const shelter = erupting && !onShelf ? this.pickShelter(self, env) : null;
+    const wasSheltering = this.sheltering;
+    this.sheltering = erupting && (onShelf || shelter !== null);
+    if (wasSheltering && !this.sheltering) {
+      this.goalUntil = 0;
+      this.path = [];
+      this.repathAt = 0;
+    }
+
     const bombGoal = pickBombGoal(self, env) ?? pickLunchGoal(self, env);
-    const holding = holdsPosition(self, bombGoal, env.bomb?.kind);
+    // A bug carrier who must climb does not hold USE in the disc: climbing comes first from the warning on.
+    const holding = !erupting && holdsPosition(self, bombGoal, env.bomb?.kind);
 
     // --- perception
     if (env.tick % SCAN_EVERY === self.id % SCAN_EVERY) {
@@ -949,7 +1099,7 @@ export class BotBrain {
     // A hammer in hand that is not rushing has no business walking at a target it cannot reach: the walk stays on the
     // nav path (and the unstick check) unless the target is inside swing reach.
     const hammerIdle = weaponSlot(def) === 3 && !rushForward && (!target || distance3(s, target.state) >= BOT_TEMPER.swingReachUnits);
-    if (target && !hammerIdle) {
+    if (target && !hammerIdle && shelter === null) {
       // --- combat
       const t = target.state;
       const ex = s.x;
@@ -1029,10 +1179,16 @@ export class BotBrain {
       return this.cmd(s, buttons, weapon, env);
     }
 
+    // A bot on its shelter does not walk: it only shoots (the movement keys are dropped in `cmd`).
+    if (onShelf) {
+      if (this.wantsReload(s, def)) buttons |= BTN.RELOAD;
+      return this.cmd(s, buttons, weapon, env);
+    }
+
     // --- navigation
     if (holding) return this.cmd(s, BTN.USE, weapon, env);
     if (returning && weapon) return this.cmd(s, 0, weapon, env);
-    if (this.reached || settledNear(s, bombGoal)) {
+    if (!this.sheltering && (this.reached || settledNear(s, bombGoal))) {
       if (this.wantsReload(s, def)) buttons |= BTN.RELOAD;
       return this.cmd(s, buttons, weapon, env);
     }
@@ -1066,6 +1222,9 @@ export class BotBrain {
         if (this.jumps[this.pathIdx] && readyToJump(s, next)) buttons |= BTN.JUMP;
       }
     }
+
+    // A shelter a crate's height up is reached by jumping at it, the way a player does: a bot near it keeps jumping.
+    if (this.sheltering && this.shelter && s.onGround && Math.hypot(this.shelter.x - s.x, this.shelter.z - s.z) < SHELTER_JUMP_UNITS) buttons |= BTN.JUMP;
 
     // unstick: jump, then pick somewhere else
     if (env.tick - this.lastCheck.tick >= 45) {
@@ -1107,8 +1266,11 @@ export class BotBrain {
 
   private navigationNode(self: BotAgent, env: BotEnv): NavNode | undefined {
     const s = self.state;
-    if (!this.goal || (env.tick >= this.goalUntil && !this.browsing)) this.pickGoal(self, env);
-    if (env.tick >= this.repathAt) this.repath(self, env);
+    // A shelter walk follows the path the field gave it: no goal is picked and no search runs.
+    if (!this.sheltering) {
+      if (!this.goal || (env.tick >= this.goalUntil && !this.browsing)) this.pickGoal(self, env);
+      if (env.tick >= this.repathAt) this.repath(self, env);
+    }
     let node = this.path[this.pathIdx];
     while (node && Math.abs(node.y - s.y) <= REACH_MAX_HEIGHT_UNITS) {
       const distance = Math.hypot(node.x - s.x, node.z - s.z);
@@ -1183,7 +1345,7 @@ export class BotBrain {
   }
 
   private cmd(s: PlayerState, buttons: number, weapon: number, env: BotEnv): Cmd {
-    const pressed = rapButtons(s, buttons);
+    const pressed = rapButtons(s, this.holdingShelter ? buttons & ~MOVE_KEYS : buttons);
     this.prevButtons = pressed;
     return { seq: ++this.seq, buttons: pressed, yaw: this.yaw, pitch: clamp(this.pitch, -1.5, 1.5), weapon, interp: env.now };
   }

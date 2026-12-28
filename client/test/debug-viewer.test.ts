@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SPRINT_SPEED_MULT, WEAPON, WEAPONS, weaponDef } from '@calindra-strike/shared';
+import { PLAYER_COLORS, SPRINT_SPEED_MULT, WEAPON, WEAPONS, weaponDef } from '@calindra-strike/shared';
 import { weaponPickerGroups } from '../src/game/weapon-menu.ts';
 import { KONAMI_CODE, sequenceMatcher } from '../src/easter-egg.ts';
 import { formatPlacement, placementFor } from '../src/game/render/weapon-placement.ts';
-import { NO_MOTION, availableAnimations, deployFracOf, motionPose, stepDraw, ammoRounds, autoFireShots, previewMovementSpeed, reloadTotal, scrubTo, opensScenario, scenarioStartOf, startReload, stepReload, viewerRequest, weaponByTag, type ReloadScrub } from '../src/debug/weapon-debug.ts';
+import { NO_MOTION, availableAnimations, deployFracOf, motionPose, stepDraw, ammoRounds, autoFireShots, previewMovementSpeed, reloadTotal, scrubTo, opensScenario, scenarioStartOf, parseColor, startReload, stepReload, viewerRequest, weaponByTag, type ReloadScrub } from '../src/debug/weapon-debug.ts';
 import { parseClock, parseStudio } from '../src/debug/studio.ts';
 
 const feed = (match: (code: string) => boolean, codes: readonly string[]) => codes.map(match);
@@ -51,7 +51,7 @@ const UNTOUCHED = { clock: parseClock(new URLSearchParams()), studio: parseStudi
 
 test('the viewer URL requires its own key and defaults unknown choices', () => {
   assert.equal(viewerRequest('?weapon=awp&aim=1'), null);
-  const defaults = { weapon: WEAPON.MGL, skin: 'standard', ammo: 1, aim: false, run: false, reload: null, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, restaurant: null, lunch: null, map: null, spectate: null, carry: null, walk: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, ...UNTOUCHED };
+  const defaults = { weapon: WEAPON.MGL, skin: 'standard', ammo: 1, aim: false, run: false, reload: null, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, restaurant: null, lunch: null, eruption: null, floodAt: null, burn: null, map: null, panel: true, fps: null, color: null, spectate: null, carry: null, walk: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, ...UNTOUCHED };
   assert.deepEqual(viewerRequest('?viewer&weapon=unknown&skin=unknown&aim=true&reload=bad'), { ...defaults, studio: { ...defaults.studio, weapon: 'unknown' } });
   assert.deepEqual(viewerRequest('?viewer&skin=standard&reload='), defaults);
 });
@@ -113,7 +113,7 @@ test('the viewer URL start opens the Forja in the climate and holds the flash on
 
 test('the viewer URL selects the skin and aim pose and clamps reload progress', () => {
   assert.deepEqual(viewerRequest('?viewer&skin=carrapeta&aim=1&reload=0.35'), {
-    weapon: WEAPON.MGL, skin: 'carrapeta', ammo: 1, aim: true, run: false, reload: 0.35, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, restaurant: null, lunch: null, map: null, spectate: null, carry: null, walk: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, ...UNTOUCHED,
+    weapon: WEAPON.MGL, skin: 'carrapeta', ammo: 1, aim: true, run: false, reload: 0.35, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, restaurant: null, lunch: null, eruption: null, floodAt: null, burn: null, map: null, panel: true, fps: null, color: null, spectate: null, carry: null, walk: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, ...UNTOUCHED,
   });
   assert.equal(viewerRequest('?viewer&reload=-1')?.reload, 0);
   assert.equal(viewerRequest('?viewer&reload=2')?.reload, 1);
@@ -242,4 +242,17 @@ test('fall opens the explorer and holds the carrier at the requested time', () =
   for (const invalid of ['', '-0.1', '3.6', 'Infinity', 'bad']) {
     assert.equal(opensScenario(viewerRequest('?viewer&fall=' + invalid)), false);
   }
+});
+
+test('the viewer URL can hide the panel, set the frame box and pick the player colour', () => {
+  const plain = viewerRequest('?viewer');
+  assert.equal(plain?.panel, true);
+  assert.equal(plain?.fps, null);
+  assert.equal(plain?.color, null);
+  const still = viewerRequest('?viewer&panel=0&fps=0&color=3');
+  assert.equal(still?.panel, false);
+  assert.equal(still?.fps, false);
+  assert.equal(still?.color, 3);
+  assert.equal(viewerRequest('?viewer&fps=1')?.fps, true);
+  for (const bad of ['', '  ', '-1', '1.5', 'x', String(PLAYER_COLORS.length)]) assert.equal(parseColor(bad), null, `color=${bad}`);
 });

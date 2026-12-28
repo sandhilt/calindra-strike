@@ -1,3 +1,4 @@
+import type { LavaDetail } from './volcano-lava.ts';
 /**
  * Graphics tiers. Every per-tier difference lives in this one table, so the
  * renderer, the world builder and the effects read a profile instead of
@@ -15,6 +16,21 @@ export interface ScopeLensProfile {
 }
 
 export const DEFAULT_QUALITY: Quality = 'high';
+
+/**
+ * The fire on a body standing in lava (`burning-view.ts`). Zero turns a part off. Performance draws one cheap sheet per burning
+ * body and nothing else; its screen edge is the flat glow of the DOM layer, not the screen's fire.
+ */
+export interface BurnProfile {
+  /** Crossed sheets of fire around the body (0 draws no fire). */
+  sheets: number;
+  /** Embers thrown off per burning body per second. */
+  embers: number;
+  /** Dark smoke rising from the shoulders per burning body per second. */
+  smoke: number;
+  /** Tongues of the flames at the screen's lower edge and sides, in first person (0 draws none). */
+  screenTongues: number;
+}
 
 /** Barrel smoke and casing budgets. A zero turns the effect off. */
 export interface FxProfile {
@@ -90,10 +106,31 @@ export interface QualityProfile {
    * 0 on performance, where the particles are never built. The look and the sound of the weather run on every tier.
    */
   weatherParticles: number;
+  /** Rain splashes and snow rests on the surfaces the sky sees (a share of the draw budget): full on high, half on low, 0 on performance, where nothing is built. */
+  groundHits: number;
+  /** The volcano's lava moves: the crust drifts and the glow shimmers. On for high and low; performance draws the same plane still. The lava itself is drawn on every tier, since it kills. */
+  lavaAnimated: boolean;
+  /** The volcano's lava and rock detail: 2 the full look (high), 1 fewer octaves (low), 0 one still octave, with the plain rock (performance). */
+  lavaDetail: LavaDetail;
+  /** Share of the eruption's extra particles (lava blocks thrown from the crater, the warning's embers, the falling ash): 1 on high, half on low, 0 on performance. */
+  eruptionFx: number;
+  /** The living volcano: bubbles in the lava, the small eruptions, the fountain's blocks and the crater's embers. 1 on high, half on low, 0 on performance, where it is never built. */
+  volcanoLife: number;
+  /** Rain wets the scenery it reaches: darker, shinier surfaces and puddles (high and low; performance keeps the plain shader). */
+  wetGround: boolean;
+  /** Standing water in the flat hollows of wet ground (high only: the noise costs a few texture reads a pixel). */
+  wetPuddles: boolean;
   /** Christmas string lights and their glow (high only). */
   twinkleLights: boolean;
   /** The neon light washing over a lit baseboard's wall and floor (one blended mesh). On for high and low; off for performance, where it is not built. */
   neonWash: boolean;
+  /**
+   * The lava running off after a flood: the sheet drawing back to the grates, the streams falling through them and the glow
+   * sinking into the shaft. On for high and low; performance fades the sheet and keeps the static grate, which only changes colour.
+   */
+  lavaDrainFlow: boolean;
+  /** Soot over the lava grates while they cool. High only. */
+  lavaDrainSmoke: boolean;
   /**
    * The sniper scope's rear lens shows what the gun sees: the world drawn again from the eye along the aim, at the scope's zoom,
    * into a square target of `pixels` per side every `everyFrames` frames. High 256 each frame, low 128 every other frame,
@@ -102,6 +139,8 @@ export interface QualityProfile {
   scopeLens: ScopeLensProfile;
   /** Minimum gap between redraws of the defuse laptop screen, in ms. */
   laptopScreenRefreshMs: number;
+  /** The fire on a burning body and in first person (`BurnProfile`). */
+  burning: BurnProfile;
   fx: FxProfile;
 }
 
@@ -128,10 +167,20 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     fallingSnow: true,
     skyClouds: true,
     weatherParticles: 1,
+    groundHits: 1,
+    lavaAnimated: true,
+    lavaDetail: 2,
+    eruptionFx: 1,
+    volcanoLife: 1,
+    wetGround: true,
+    wetPuddles: true,
     twinkleLights: true,
     neonWash: true,
+    lavaDrainFlow: true,
+    lavaDrainSmoke: true,
     scopeLens: { pixels: 256, everyFrames: 1 },
     laptopScreenRefreshMs: 100,
+    burning: { sheets: 3, embers: 14, smoke: 3, screenTongues: 14 },
     fx: { magazines: 8, casings: 32, smokePuffs: 72, tracers: 48, casingChance: 1, beltLinks: 10, sparkle: true, ductLeak: true },
   },
   low: {
@@ -156,10 +205,20 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     fallingSnow: true,
     skyClouds: true,
     weatherParticles: 0.5,
+    groundHits: 0.5,
+    lavaAnimated: true,
+    lavaDetail: 1,
+    eruptionFx: 0.5,
+    volcanoLife: 0.5,
+    wetGround: true,
+    wetPuddles: false,
     twinkleLights: false,
     neonWash: true,
+    lavaDrainFlow: true,
+    lavaDrainSmoke: false,
     scopeLens: { pixels: 128, everyFrames: 2 },
     laptopScreenRefreshMs: 100,
+    burning: { sheets: 2, embers: 5, smoke: 0, screenTongues: 8 },
     fx: { magazines: 4, casings: 8, smokePuffs: 24, tracers: 16, casingChance: 0.4, beltLinks: 6, sparkle: false, ductLeak: false },
   },
   performance: {
@@ -184,10 +243,20 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     fallingSnow: false,
     skyClouds: false,
     weatherParticles: 0,
+    groundHits: 0,
+    lavaAnimated: false,
+    lavaDetail: 0,
+    eruptionFx: 0,
+    volcanoLife: 0,
+    wetGround: false,
+    wetPuddles: false,
     twinkleLights: false,
     neonWash: false,
+    lavaDrainFlow: false,
+    lavaDrainSmoke: false,
     scopeLens: { pixels: 0, everyFrames: 1 },
     laptopScreenRefreshMs: 250,
+    burning: { sheets: 1, embers: 0, smoke: 0, screenTongues: 0 },
     fx: { magazines: 2, casings: 0, smokePuffs: 0, tracers: 12, casingChance: 0, beltLinks: 4, sparkle: false, ductLeak: false },
   },
 };

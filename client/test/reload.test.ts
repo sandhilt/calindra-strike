@@ -216,7 +216,7 @@ test('at the end of an AWP reload the shooting hand takes the bolt, works it and
   const at = (tick: number) => reloadPose(reloadCursor(timing, tick, 0), WEAPON.SNIPER);
   assert.equal(at(timing.outTicks * 0.5).boltHand, 0, 'on the grip while the magazine comes out');
   const lifting = at(boltStart + timing.boltTicks * 0.05);
-  assert.ok(lifting.boltLift > 0 && lifting.boltPull === 0, 'the handle lifts before sliding back');
+  assert.ok(lifting.boltLift > 0.99 && lifting.boltPull > 0.99, 'the handle is raised and held open from the magazine change into the bolt phase');
   for (let tick = boltStart; tick < boltStart + timing.boltTicks; tick++) {
     const pose = at(tick);
     if (pose.boltPull > 0.05) assert.ok(pose.boltHand > 0.99, `hand on the handle while the bolt moves (tick ${tick})`);
@@ -225,7 +225,7 @@ test('at the end of an AWP reload the shooting hand takes the bolt, works it and
   assert.ok(at(boltStart + timing.boltTicks - 1).boltHand < 0.01, 'back on the grip when the reload ends');
 });
 
-for (const weapon of [WEAPON.SNIPER, WEAPON.ULLR, WEAPON.FREYR]) {
+for (const weapon of [WEAPON.SNIPER, WEAPON.ULLR]) {
   test(`${weaponDef(weapon).name} reaches the bolt hand pose before the bolt phase starts`, () => {
     const timing = weaponDef(weapon).reloadTiming;
     assert.ok(timing?.kind === 'magazine');
@@ -243,7 +243,8 @@ test('the magazine guns all clear the empty, seat the spare and work the action 
   for (const def of WEAPONS) {
     const timing = def.reloadTiming;
     const mechanism = reloadMechanism(def.id);
-    if (!timing || timing.kind !== 'magazine' || mechanism.kind !== 'magazine') continue;
+    // A clip-fed gun exchanges no magazine (`reload-hands.test.ts` holds it to its clip).
+    if (!timing || timing.kind !== 'magazine' || mechanism.kind !== 'magazine' || mechanism.release === 'stays') continue;
     const { outTicks, inTicks, boltTicks } = timing;
     const at = (tick: number) => reloadPose(reloadCursor(timing, tick, 0), def.id);
 
@@ -263,7 +264,8 @@ test('the magazine guns all clear the empty, seat the spare and work the action 
     assert.equal(seated.spareLift, 0, `${def.tag}: the fresh magazine is home at the seating cue`);
     assert.equal(seated.sparePitch, 0, `${def.tag}: and straight`);
     assert.ok(seated.seatKick > 0, `${def.tag}: the gun takes the clack`);
-    assert.equal(seated.boltPull, 0, `${def.tag}: nothing is drawn back before the bolt phase`);
+    // The AWP, the Ullr, the Loki and the Hel hold their bolts open through the change (their tracks, `reload-moves/`); the rest keep it shut.
+    if (![WEAPON.SNIPER, WEAPON.ULLR, WEAPON.LOKI, WEAPON.HEL].some((id) => id === def.id)) assert.equal(seated.boltPull, 0, `${def.tag}: nothing is drawn back before the bolt phase`);
     assert.equal(seated.hand, 1, `${def.tag}: the hand is still on the magazine`);
 
     const [drawFrom, drawTo] = mechanism.action.work;
@@ -331,7 +333,7 @@ test('the AWP swaps its magazine through the rifle exchange, with the gun held u
 
 test('the AWP handle lifts before it is drawn back and drops once it is home', () => {
   const pose = (t: number) => reloadPose({ phase: 'bolt', t, shell: 0 }, WEAPON.SNIPER);
-  const pulling = pose(0.25);
-  assert.ok(pulling.boltPull > 0.5 && pulling.boltLift > 0.99, 'raised while it slides back');
+  const pulling = pose(0.15);
+  assert.ok(pulling.boltPull > 0.99 && pulling.boltLift > 0.99, 'raised while it is held back');
   assert.ok(pose(0.9).boltLift < 0.01 && pose(0.9).boltPull < 0.01, 'down and home at the end');
 });

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { beltEndAt } from './belt-anim.ts';
 import type { ReloadPose } from './reload-anim.ts';
-import type { ReloadRig } from './weapons3d.ts';
+import { PAIR_STAGED_UNITS, type ReloadRig } from './weapons3d.ts';
 
 /** Where the magazine the hand is working with stands, in the gun's own frame. */
 interface MagazineAt {
@@ -32,13 +32,16 @@ export function poseMagazines(pair: MagazinePair | null, pose: ReloadPose, dropR
   const { magazine, spare, rest, pitch, down } = pair;
   magazine.visible = !pose.magGone;
   magazine.position.copy(rest).addScaledVector(down, pose.magDrop * MAG_FALL_UNITS);
-  magazine.rotation.x = pitch + pose.magPitch;
-  magazine.rotation.z = pose.magDrop * dropRoll;
+  magazine.position.x -= pose.oldX;
+  magazine.position.y += pose.oldY;
+  magazine.position.z += pose.oldZ;
+  magazine.rotation.set(pitch + pose.magPitch + pose.oldRx, pose.oldRy, pose.magDrop * dropRoll + pose.oldRz);
   spare.visible = pose.spareVisible;
-  spare.rotation.x = pitch + pose.sparePitch;
+  spare.rotation.set(pitch + pose.sparePitch + pose.spareRx, pose.spareRy, pose.spareRz);
   spare.position.copy(rest).addScaledVector(down, pose.spareLift * MAG_FALL_UNITS);
-  spare.position.x -= pose.spareSide;
-  spare.position.z += pose.spareForward;
+  spare.position.x -= pose.spareSide + pose.spareX;
+  spare.position.y += pose.spareY;
+  spare.position.z += pose.spareForward + pose.spareZ;
   spare.updateMatrixWorld(true);
 }
 
@@ -47,6 +50,49 @@ const ON_EMPTY = new THREE.Vector3();
 const ON_FEED = new THREE.Vector3();
 const ON_COVER = new THREE.Vector3();
 const FALLEN = new THREE.Vector3();
+const TRACK_HAND = new THREE.Vector3();
+const TRACK_CLIP = new THREE.Vector3();
+
+/** How far the glove's thumb travels as it pushes the rounds off a clip (model units, a tuning value). */
+const CLIP_PUSH_UNITS = 4.6;
+/** How far a shell rises into the receiver as it goes home, and where the front one is held behind the port (model units). */
+const PAIR_ENTRY_RISE_UNITS = 5.6;
+/** Where the emptied clip flies to from its seat, and how far it tumbles (model units and radians, tuning values). */
+const CLIP_FLIGHT = new THREE.Vector3(-2, 9, 6);
+const CLIP_TUMBLE_RAD = 4;
+
+/** Seats a stripper clip on its track offset, and shows it while the track says so. */
+export function poseClip(rig: ReloadRig, pose: ReloadPose): void {
+  if (!rig.clip || !rig.clipRest) return;
+  rig.clip.visible = pose.clipShow > 0.5 && pose.clipFling < 0.97;
+  rig.clip.position.copy(rig.clipRest).add(TRACK_CLIP.set(pose.clipX, pose.clipY, pose.clipZ)).addScaledVector(CLIP_FLIGHT, pose.clipFling);
+  rig.clip.rotation.x = CLIP_TUMBLE_RAD * pose.clipFling;
+  if (rig.clipRounds) rig.clipRounds.scale.y = Math.max(0.01, 1 - pose.clipPush);
+  if (rig.clipRounds) rig.clipRounds.visible = pose.clipPush < 0.98;
+  if (rig.clipThumb) {
+    rig.clipThumb.visible = pose.clipFling === 0;
+    rig.clipThumb.position.y = -pose.clipPush * CLIP_PUSH_UNITS;
+  }
+}
+
+/**
+ * Slides a held pair forward into the port: the front shell goes first and the rear one takes its place, then follows it. A shell
+ * rises into the receiver as it arrives, so it is seen to go in and is gone once home.
+ */
+export function poseShellPair(rig: ReloadRig, pose: ReloadPose): void {
+  if (!rig.shell || !rig.shellPair) return;
+  const [front, rear] = rig.shellPair;
+  for (const [shell, place, entered] of [[front, 0, pose.shellPush], [rear, 1, pose.shellPush - 1]] as const) {
+    const slid = Math.min(place, pose.shellPush);
+    const home = Math.min(1, Math.max(0, entered));
+    shell.position.set(0, home * home * PAIR_ENTRY_RISE_UNITS, PAIR_STAGED_UNITS + (place - slid - home) * rig.shellStroke);
+    shell.visible = home < 1;
+  }
+  if (rig.shellFingers) {
+    rig.shellFingers.position.z = rear.position.z - 0.5;
+    rig.shellFingers.visible = rear.visible;
+  }
+}
 
 /** The hold on a magazine standing where `at` puts it, in the gun's own frame. */
 function gripOn(grip: THREE.Vector3, at: MagazineAt, out: THREE.Vector3): THREE.Vector3 {
@@ -85,7 +131,9 @@ export function supportHandAt(
   shellPickup: THREE.Vector3,
   out: THREE.Vector3,
 ): THREE.Vector3 {
-  if (magazines && rig.magazineGrip) {
+  if (rig.clipRest && rig.clipGrip) {
+    out.copy(rig.clipRest).add(rig.clipGrip).add(TRACK_CLIP.set(pose.clipX, pose.clipY, pose.clipZ));
+  } else if (magazines && rig.magazineGrip) {
     gripOn(rig.magazineGrip, magazines.spare, out);
     if (pose.spareHand < 1) {
       out.lerp(gripOn(rig.magazineGrip, magazines.magazine, ON_EMPTY), 1 - pose.spareHand);
@@ -100,8 +148,19 @@ export function supportHandAt(
   out.sub(rig.supportGrip).multiplyScalar(pose.hand);
   if (rig.shell && rig.bolt) {
     out.addScaledVector(shellPickup, pose.shellHandLift * pose.hand).addScaledVector(rig.boltPull, pose.boltPull);
+    out.z -= pose.shellStroke * rig.shellStroke * pose.hand;
   }
-  return out.add(rig.supportGrip);
+  out.add(rig.supportGrip);
+  return out.add(TRACK_HAND.set(pose.supportX, pose.supportY, pose.supportZ));
+}
+
+/**
+ * Where the glove of a gun that holds its own fresh magazine closes on it, in the gun's own frame: the Corvos give each gun its own
+ * hand, so its grip hand takes the magazine it is loading. Null when the rig names no hold (`magazineGrip`).
+ */
+export function gunHandOnSpare(rig: ReloadRig, magazines: MagazinePair, out: THREE.Vector3): THREE.Vector3 | null {
+  if (!rig.magazineGrip) return null;
+  return gripOn(rig.magazineGrip, magazines.spare, out);
 }
 
 /**

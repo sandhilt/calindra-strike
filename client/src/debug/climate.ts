@@ -1,4 +1,6 @@
+import type { BurnMoment } from './scenario-burn.ts';
 import type { AuraMode } from './scenario-aura.ts';
+import type { EruptionChoice } from './scenario-eruption.ts';
 import { WEATHER_POOLS, WEATHERS, eclipseAt, moonPhaseAt, scheduledClimateOf, type ClimateAt, type Eclipse, type GameMode, type MoonPhase, type WeaponId, type WeatherId, type WeatherPoolId } from '@calindra-strike/shared';
 import type { LaptopStage } from './scenario-mode.ts';
 import type { Carrying, SpectateChoice } from './scenario-spectate.ts';
@@ -77,6 +79,8 @@ export function skyViewAngles(body: { x: number; y: number; z: number }, vertica
 /** Where the scenario explorer opens: a map by id, a climate, and whether the lightning flash is held at its peak. */
 export interface ExplorerStart {
   map?: string;
+  /** A stand-in on fire at one moment of a burn (`burn=prone`). */
+  burn?: BurnMoment;
   /** The gun in the **arma** row (`weapon=` with a studio parameter). */
   weapon?: WeaponId;
   climate?: ClimateChoice;
@@ -95,6 +99,10 @@ export interface ExplorerStart {
   fall?: number;
   /** The restaurant of the hora de almoçar objective (`restaurant=2`, an index into the map's restaurants). */
   restaurant?: number;
+  /** The Vulcão's eruption held or played (`eruption=`, see `scenario-eruption.ts`). */
+  eruption?: EruptionChoice;
+  /** The flood's second the `flood` still holds at (`floodAt=`), 0 to the flood's length. */
+  floodAt?: number;
   /** Hora de almoçar's walk in (`lunch=arrival`): the colleagues come from the far side and sit down one by one. */
   lunch?: 'arrival';
 }

@@ -1,6 +1,7 @@
 import type { MapDef, WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { SnowView, WEATHER_FLAKE_SIZE_UNITS } from './snow.ts';
+import { clearOfSurface, type RainReach } from './rain-wet.ts';
 import { softSpriteTexture } from './soft-sprite.ts';
 import {
   DUST_MOTE,
@@ -68,7 +69,8 @@ export class WeatherView {
   /** The wind's lean so far, summed over time (see `windDrift`). */
   private drift = 0;
 
-  constructor(readonly share: number, bounds: MapDef['bounds']) {
+  /** `surface` is where rain and snow stop: the streaks end on a roof and the flakes do not fall beneath one. */
+  constructor(readonly share: number, bounds: MapDef['bounds'], private readonly surface: RainReach) {
     const streaks = Math.round(RAIN_STREAKS * share);
     this.rainSpecks = seedSpecks(streaks, RAIN_SEED);
     this.rainPositions = new THREE.BufferAttribute(new Float32Array(streaks * 6), 3).setUsage(THREE.DynamicDrawUsage);
@@ -89,7 +91,7 @@ export class WeatherView {
       min: { x: bounds.minX, y: 0, z: bounds.minZ },
       max: { x: bounds.maxX, y: RAIN_BAND_UNITS, z: bounds.maxZ },
       flakes: Math.round(SNOW_FLAKES * share),
-    }, WEATHER_FLAKE_SIZE_UNITS);
+    }, WEATHER_FLAKE_SIZE_UNITS, surface);
     this.root.add(this.rain, ...this.dust.map(({ points }) => points), this.embers, this.snow.mesh);
   }
 
@@ -135,6 +137,9 @@ export class WeatherView {
     for (let i = 0; i < count; i++) {
       rainHead(this.rainSpecks[i], this.seconds, this.drift, this.field, this.head);
       rainTail(this.head, wind, this.tail);
+      // A streak stops on the roof under its head or under its tail, so the tail cannot poke through one.
+      this.head.y = clearOfSurface(this.surface, this.head.x, this.head.y, this.head.z);
+      this.tail.y = clearOfSurface(this.surface, this.tail.x, this.tail.y, this.tail.z);
       this.rainPositions.setXYZ(2 * i, this.head.x, this.head.y, this.head.z);
       this.rainPositions.setXYZ(2 * i + 1, this.tail.x, this.tail.y, this.tail.z);
     }

@@ -7,6 +7,9 @@ type FaceSide = `${'x' | 'y' | 'z'}-${'min' | 'max'}`;
 /** Units each lifted face stands out along its normal. Faces that are not listed stay where the map puts them. */
 export type FlushLifts = ReadonlyMap<Box, Partial<Record<FaceSide, number>>>;
 
+/** Maps never change once built, so coming back to one costs nothing. */
+const cache = new WeakMap<readonly Box[], FlushLifts>();
+
 const volumeOf = (b: Box): number => (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z);
 
 /**
@@ -15,6 +18,8 @@ const volumeOf = (b: Box): number => (b.max.x - b.min.x) * (b.max.y - b.min.y) *
  * Only the drawing changes: the solids stay exactly as the simulation has them.
  */
 export function flushLifts(boxes: readonly Box[]): FlushLifts {
+  const known = cache.get(boxes);
+  if (known) return known;
   const order = new Map(boxes.map((box, i) => [box, i]));
   const under = (a: Box, b: Box): number => volumeOf(b) - volumeOf(a) || (order.get(a) ?? 0) - (order.get(b) ?? 0);
   const pairs = coplanarOverlaps(boxes).map(({ axis, side, boxes: [a, b] }) => {
@@ -28,6 +33,7 @@ export function flushLifts(boxes: readonly Box[]): FlushLifts {
     faces[face] = Math.max(faces[face] ?? 0, (lifts.get(loser)?.[face] ?? 0) + FLUSH_LIFT_UNITS);
     lifts.set(winner, faces);
   }
+  cache.set(boxes, lifts);
   return lifts;
 }
 

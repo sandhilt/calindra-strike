@@ -307,7 +307,7 @@ function buildEscalators(items: readonly PropOf<'escalator'>[], ctx: PropContext
         const index = n * per + i;
         fillStepSlot(slot, i - 1 + phase, e);
         const length = slot.treadTo - slot.treadFrom;
-        if (slot.treadOn && length > 0.01) {
+        if (slot.treadOn && length > ESCALATOR_TREAD_INSET_UNITS) {
           const thick = Math.min(TREAD_THICKNESS_UNITS, slot.treadTop);
           // The treads stop a hair short of their ends: at the top the tread would share the plane of the balcony edge it runs into.
           place(treads, index, e, yaws[n], (slot.treadFrom + slot.treadTo) / 2, slot.treadTop - thick / 2, length - ESCALATOR_TREAD_INSET_UNITS, thick, width);

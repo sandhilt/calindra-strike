@@ -286,7 +286,11 @@ export function buildFryers(items: readonly Fryer[], profile: QualityProfile, so
   function setQuality(next: QualityProfile): void {
     if (next.fryerMotion && !motion && items.length > 0) {
       handles?.removeFromParent();
-      handles?.dispose();
+      if (handles) {
+        handles.geometry.dispose();
+        (handles.material as THREE.Material).dispose();
+        handles.dispose();
+      }
       handles = null;
       motion = createFryerMotion(items, softBlob);
       object.add(motion.object);

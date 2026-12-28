@@ -104,16 +104,10 @@ function musicCard(g: Ctx): void {
 
 const DRAWINGS: readonly ((g: Ctx) => void)[] = [wallpaperWithClock, appGrid, cameraView, musicCard];
 
-const materials = new Map<PhoneScreenLook, THREE.MeshStandardMaterial>();
-
-/** The material of one phone picture: lit like the other screens, but glassier. Built once per picture. */
+/** The material of one phone picture: lit like the other screens, but glassier. The world that asks for it owns it. */
 export function phoneScreenMaterial(look: PhoneScreenLook): THREE.MeshStandardMaterial {
-  const known = materials.get(look);
-  if (known) return known;
   const index = PHONE_LOOKS.indexOf(look);
   const draw = DRAWINGS[index];
   const map = canvasTexture(PICTURE_WIDTH, (g) => draw(g), false, PICTURE_WIDTH, PICTURE_HEIGHT);
-  const material = new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.8, roughness: 0.2 });
-  materials.set(look, material);
-  return material;
+  return new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: 0.8, roughness: 0.2 });
 }

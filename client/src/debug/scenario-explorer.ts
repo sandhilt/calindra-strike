@@ -863,6 +863,7 @@ export function createScenarioExplorer(
     orientSun();
     resetPose();
     setPreview(preview);
+    studio.mapChanged();
     restartLoops();
     resetStats();
     climate = climateOnMap(climate, map.weather);

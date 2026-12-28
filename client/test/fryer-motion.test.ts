@@ -226,7 +226,12 @@ test('buildProps builds the basket and the bubbles only on high, and disposes th
   view.update(0.5, 0);
   assert.equal(instanced(view.group).length, 1, 'performance builds no motion');
 
+  let disposedHandles = 0;
+  const [handle] = instanced(view.group);
+  handle.geometry.addEventListener('dispose', () => { disposedHandles++; });
+  (handle.material as THREE.Material).addEventListener('dispose', () => { disposedHandles++; });
   view.setQuality(QUALITY.high);
+  assert.equal(disposedHandles, 2, 'the static handles free their geometry and material');
   const [basket] = instanced(view.group);
   assert.ok(basket, 'high builds one instanced basket for the fryers');
   assert.equal(basket.count, fryers.length);

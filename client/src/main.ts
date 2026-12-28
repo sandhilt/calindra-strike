@@ -182,7 +182,7 @@ async function connect(s: Settings, spectate: boolean): Promise<{ net: Connectio
   const net = new Connection(SERVER_WS);
   try {
     await Promise.all([net.opened(), loadBrand()]);
-    net.send({ t: 'hello', v: PROTOCOL_VERSION, name: s.name, color: s.color, primary: s.primary, code: s.code, spectate, token: spectate ? undefined : token.get() });
+    net.send({ t: 'hello', v: PROTOCOL_VERSION, name: s.name, color: s.color, primary: s.primary, outfit: s.outfit, code: s.code, spectate, token: spectate ? undefined : token.get() });
     const welcome = await waitWelcome(net, 8000);
     if (!spectate) token.set(welcome.token);
     return { net, welcome };

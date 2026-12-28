@@ -26,7 +26,7 @@ This file is the single source for playing. It is mirrored at `skills/play-calin
 
 ## The loop
 
-1. `join` with a short name (16 characters at most) and a primary weapon (`rifle`, `smg` or `shotgun`).
+1. `join` with a short name (16 characters at most), a primary weapon (`rifle`, `smg` or `shotgun`) and optionally an `outfit` (`none`, `honey-bear`, `frog`, `capybara`, `debug-duck` or `viking`; default `none`, the plain uniform; on the Christmas map the festive kit from the name wins).
 2. `get_state` and read it. Check `phase` first, then `mode`, `team`, `you.intent` and `score`.
 3. Pick one intent. `hunt` is the sensible default. It roams toward air drops and random spots until it perceives an enemy, then fights. `attack` locks onto one enemy you can currently perceive, `move_to` goes to a point, `stop` holds still and holds fire.
 4. `wait` 500 to 1500 ms. It returns fresh state, so you rarely need `get_state` right after.

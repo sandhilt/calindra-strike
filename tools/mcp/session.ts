@@ -38,6 +38,7 @@ import {
   isEliminationMode,
   inFootprint,
 } from '../../shared/src/index.ts';
+import type { OutfitId } from '../../shared/src/index.ts';
 import { NavGrid, type NavNode } from '../../server/src/nav.ts';
 import { ActionOverlay, scopeRequestOn, weaponSlots, WEAPON_SLOT_REQUEST, type ActionEcho, type LeanSide, type WeaponSlot } from './actions.ts';
 import { Pilot, type Intent } from './pilot.ts';
@@ -213,6 +214,8 @@ export interface JoinArgs {
   name: string;
   color: number;
   primary: WeaponId;
+  /** The outfit over the soldier, an index in `OUTFITS`. Absent is the plain soldier. */
+  outfit?: OutfitId;
   code: string;
 }
 export class GameSession {

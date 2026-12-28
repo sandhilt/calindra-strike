@@ -6,6 +6,7 @@ import type { LunchEvent } from './lunch.ts';
 import { isBuyableWeapon, isBuyItem, type BuyItem, type BuyRefusal } from './economy.ts';
 import { BTN_MASK, CHAT_MAX_LEN, CMDS_PER_PACKET_MAX, NAME_MAX_LEN, PLAYER_COLORS, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS } from './constants.ts';
 import { radioLine } from './radio.ts';
+import { isOutfitId, NO_OUTFIT, type OutfitId } from './outfit.ts';
 import type { Cmd, PlayerState } from './sim.ts';
 import { STANCE, type Stance } from './stance.ts';
 import { PRIMARY_CHOICES, type WeaponId } from './weapons.ts';
@@ -19,7 +20,8 @@ export type ClientMsg =
   | { t: 'ready' }
   // At the controls without moving, e.g. an agent's wait: counts as activity for the idle kick.
   | { t: 'active' }
-  | { t: 'hello'; v: number; name: string; color: number; primary: WeaponId; code: string; token: string; spectate?: boolean }
+  /** The outfit the player wears over the soldier, an index in `OUTFITS`. Absent is NO_OUTFIT. Additive: an older server ignores it. */
+  | { t: 'hello'; v: number; name: string; color: number; primary: WeaponId; code: string; token: string; spectate?: boolean; outfit?: OutfitId }
   | { t: 'watch'; team: 0 | 1 }
   | { t: 'in'; c: Cmd[] }
   | { t: 'loadout'; primary: WeaponId }
@@ -83,7 +85,9 @@ export function parseClientMessage(raw: string): ClientMsg | null {
       const token = o.token === undefined ? '' : o.token;
       if (!isStr(token, 64) || !/^[0-9a-f]*$/.test(token)) return null;
       if (o.spectate !== undefined && typeof o.spectate !== 'boolean') return null;
-      return { t: 'hello', v: o.v, name: o.name, color: o.color, primary: o.primary, code, token, spectate: o.spectate ?? false };
+      const outfit = o.outfit === undefined ? NO_OUTFIT : o.outfit;
+      if (!isOutfitId(outfit)) return null;
+      return { t: 'hello', v: o.v, name: o.name, color: o.color, primary: o.primary, code, token, spectate: o.spectate ?? false, outfit };
     }
     case 'loadout':
       return isPrimary(o.primary) ? { t: 'loadout', primary: o.primary } : null;
@@ -306,7 +310,8 @@ export type Readiness = { kind: 'confirmed' } | { kind: 'pending'; kickAt: numbe
 export type KickReason = 'afk' | 'podium' | 'idle';
 export const KICK_CLOSE_CODE = 4004;
 
-export type RosterEntry = [id: number, name: string, color: number, team: number, bot: number];
+/** The optional last item is the player's outfit (absent on older servers: NO_OUTFIT). */
+export type RosterEntry = [id: number, name: string, color: number, team: number, bot: number, outfit?: OutfitId];
 
 /** A spectator on the Tab board: id, name and the side it watches (0 or 1). -1 while it still picks one, or watches free-for-all. Spectators have no token, so none is listed. */
 export type SpectatorEntry = [id: number, name: string, watching: number];

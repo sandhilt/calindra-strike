@@ -405,10 +405,11 @@ export function createScenarioExplorer(
       eruptionKey = '';
       eruptionBox.replaceChildren();
     }
-    if (!wanted || !eruptionLava || !eruptionState) return;
-    const drains = explorerDrainClock(eruptionState);
-    eruptionLava.setFlood(floodSecondsOf(eruptionState.view, eruptionState.at), drainShareOf(drains.sinceFloodMs));
+    // The grates are told first: with no eruption they go back to quiet, or they would stay hot and flowing.
+    const drains = explorerDrainClock(wanted ? eruptionState : null, now);
     world.setDrains(drains);
+    if (!wanted || !eruptionLava || !eruptionState) return;
+    eruptionLava.setFlood(floodSecondsOf(eruptionState.view, eruptionState.at), drainShareOf(drains.sinceFloodMs));
     eruptionGlow?.setShare(eruptionState.mood.glow);
     // The banner's words change once a second, so the box is only rebuilt when they do; the phase plays its sound once.
     const key = banner ? `${banner.title}|${banner.subtitle}|${banner.compact}` : '';

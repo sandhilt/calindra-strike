@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- Choosing **nenhuma** in the explorer's **erupção** row cools the lava grates and stops their streams (`client/src/debug/scenario-explorer.ts`).
 - On `desempenho` the flood's sheet fades out after the flood instead of running to the grates, whose shader code is not built, and the shaft glow stays still (`lavaDrainFlow`).
 - The Berserker's and Tyr's support hand holds still while the stripped magazine is let go and fetched: their support axes are keyed at rest until the magazine is home (`client/src/game/render/reload-moves/rifles.ts`).
 - Switching to a lower graphics tier frees the grates' stream and smoke instance buffers and the smoke material (`client/src/game/render/lava-drains-view.ts`).

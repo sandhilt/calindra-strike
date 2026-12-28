@@ -1,4 +1,6 @@
 import { type ReloadCue, type ReloadCueAt, type WeaponDef, reloadCues, reloadTotalTicks } from '@calindra-strike/shared';
+import { pairCues } from './render/dual-pistols.ts';
+import { renderSpec } from './render/weapon-render-spec.ts';
 
 /**
  * One reload as the client plays it: when it began, how many rounds it loads
@@ -26,7 +28,7 @@ export class ReloadPlayback {
     if (!def.reloadTiming) return;
     this.def = def;
     this.plannedShells = shells;
-    this.cues = reloadCues(def.reloadTiming, shells);
+    this.cues = renderSpec(def.id).dual ? pairCues(def.reloadTiming) : reloadCues(def.reloadTiming, shells);
     this.nextCue = 0;
     this.origin = nowTicks;
   }

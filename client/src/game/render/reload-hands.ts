@@ -155,6 +155,15 @@ export function supportHandAt(
 }
 
 /**
+ * Where the glove of a gun that holds its own fresh magazine closes on it, in the gun's own frame: the Corvos give each gun its own
+ * hand, so its grip hand takes the magazine it is loading. Null when the rig names no hold (`magazineGrip`).
+ */
+export function gunHandOnSpare(rig: ReloadRig, magazines: MagazinePair, out: THREE.Vector3): THREE.Vector3 | null {
+  if (!rig.magazineGrip) return null;
+  return gripOn(rig.magazineGrip, magazines.spare, out);
+}
+
+/**
  * The hold the supporting hand takes on a magazine when the weapon's render spec names none: just outside its left face and a
  * little below it, so the glove reads as wrapped round the magazine it is carrying. `box` is the magazine's own, in its frame.
  * Every magazine gets one, so no gun can ship a reload with the magazine flying into the well on its own.

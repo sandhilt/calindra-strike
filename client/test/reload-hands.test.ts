@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { RELOAD_CUE_AT, WEAPON, WEAPONS, reloadCursor, reloadTotalTicks } from '@calindra-strike/shared';
 import { buildSingleWeapon, poseFeed } from '../src/game/render/weapons3d.ts';
 import { reloadMechanism, reloadPose, shellPickupOf } from '../src/game/render/reload-anim.ts';
-import { MAG_FALL_UNITS, type MagazinePair, poseClip, poseMagazines, poseShellPair, supportHandAt } from '../src/game/render/reload-hands.ts';
+import { MAG_FALL_UNITS, type MagazinePair, gunHandOnSpare, poseClip, poseMagazines, poseShellPair, supportHandAt } from '../src/game/render/reload-hands.ts';
 import { reachedPath } from '../src/game/render/belt-anim.ts';
 import { SPARE_APPEARS_DELAY, type ActionClose, type ReloadMechanism } from '../src/game/render/reload-style.ts';
 import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
+import type { ReloadRig } from '../src/game/render/weapons3d.ts';
 
 /** The stroke that closes a mechanism's action, or null for the ones that are shut by a cover rather than worked. */
 function actionOf(mechanism: ReloadMechanism): ActionClose | null {
@@ -165,6 +166,15 @@ test('a pair of shells goes home in order, with the fingers leaving with the rea
  * The machine gun is the one gun whose reload is worked in two places: the ammunition box it carries in, and the feed tray and
  * cover above it. The glove must be on whichever of the two is moving, so nothing opens, lays itself down or shuts by itself.
  */
+test('a Corvo grip hand closes on the fresh magazine it carries, and a gun with no hold names none', () => {
+  const spare = new THREE.Object3D();
+  spare.position.set(0, -4, 0.5);
+  const magazines = { magazine: spare, spare, rest: new THREE.Vector3(), pitch: 0, down: new THREE.Vector3(0, -1, 0) } as MagazinePair;
+  const held = gunHandOnSpare({ magazineGrip: new THREE.Vector3(-0.8, -1.4, 0) } as unknown as ReloadRig, magazines, new THREE.Vector3());
+  assert.deepEqual(held?.toArray(), [-0.8, -5.4, 0.5], 'the hold is the magazine\'s own point, in the gun\'s frame');
+  assert.equal(gunHandOnSpare({} as unknown as ReloadRig, magazines, new THREE.Vector3()), null);
+});
+
 test('the machine gun works its cover and belt with the glove on them, not on the ammunition box', () => {
   const def = WEAPONS[WEAPON.LMG];
   const timing = def.reloadTiming;

@@ -386,21 +386,41 @@ function beltPose({ phase, t }: ReloadCursor, m: BeltMechanism): ReloadPose {
   return pose;
 }
 
+/**
+ * Shares of the revolver's in phase: the speedloader travels to the cylinder, lets go of the rounds on the clack
+ * (`RELOAD_CUE_AT.in`) and is pulled away again.
+ */
+const LOADER_PATH = { from: 0.25, seated: RELOAD_CUE_AT.in, away: 0.8, gone: 0.97 } as const;
+
+/** The revolver's in phase: `spareLift` is the speedloader's distance, `supportFeed` how far the hand is on it. */
+function speedloaderIn(pose: ReloadPose, t: number): void {
+  const { from, seated, away, gone } = LOADER_PATH;
+  pose.spareVisible = t < gone;
+  pose.spareLift = t < away ? 1 - ramp(t, from, seated) : ramp(t, away, gone);
+  pose.drumFill = t >= seated ? 1 : 0;
+  pose.supportFeed = ramp(t, 0, from) * (1 - ramp(t, away, 1));
+  pose.seatKick = 0.5 * pulse(t, seated, 1);
+}
+
 function drumPose({ phase, t }: ReloadCursor, m: DrumMechanism): ReloadPose {
   const pose = { ...RESTING_RELOAD_POSE };
   if (phase === 'out') {
-    pose.cover = ramp(t, RELOAD_CUE_AT.out, m.coverOpenAt);
+    pose.cover = ramp(t, m.speedloader ? 0.1 : RELOAD_CUE_AT.out, m.coverOpenAt);
     pose.drumDump = ramp(t, 0.45, 1);
   }
   if (phase === 'in') {
     pose.cover = 1;
-    pose.drumFill = ramp(t, 0.1, 0.9);
-    pose.drumTurn = pose.drumFill;
+    if (m.speedloader) speedloaderIn(pose, t);
+    else {
+      pose.drumFill = ramp(t, 0.1, 0.9);
+      pose.drumTurn = pose.drumFill;
+    }
   }
   if (phase === 'bolt') {
     pose.cover = 1 - ramp(t, RELOAD_CUE_AT.bolt, 0.45);
     pose.drumFill = 1;
-    pose.drumTurn = 1;
+    // The revolver's cylinder never turned while it was fed, so it stays where it is.
+    pose.drumTurn = m.speedloader ? 0 : 1;
   }
   pose.hand = phase === 'out' ? ramp(t, 0, RELOAD_CUE_AT.out)
     : phase === 'bolt' ? 1 - ramp(t, 0.45, 1) : 1;

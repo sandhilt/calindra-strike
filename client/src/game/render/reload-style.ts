@@ -103,6 +103,8 @@ export interface DrumMechanism {
   readonly moves?: MovesTrack;
   /** Share of the out phase by which the cylinder or drum stands wide open. */
   coverOpenAt: number;
+  /** The rounds arrive all at once on a speedloader the hand carries (the revolver), instead of one by one as the drum turns. */
+  readonly speedloader?: boolean;
 }
 
 /** The hammer and the shield: they are carried, never reloaded. */
@@ -131,13 +133,13 @@ export const RELOAD_STYLES = {
   }),
   /** Skuld G18: the long magazine is pulled clear by hand, pushed deep into the grip, then the slide is slingshot. */
   pistolLongMag: exchange({ moves: PISTOL_MOVES.pistolLongMag,
-    release: 'stripped', clearAt: 0.72, approach: 0.62, rockRad: 0.14, spareFrom: [0, 0],
+    release: 'stripped', clearAt: 0.72, approach: 0.8, rockRad: 0.14, spareFrom: [0, 0],
     seat: [0, 0.22], seatTaps: 1, dip: 0, settle: [0.52, 1],
     action: { pull: 1, lift: false, hand: 'support', work: [0.1, 0.45, 0.48, 0.62] },
   }),
   /** Sindri P2: the empty falls free and the support hand comes over the top of the slide to rack it. */
   pistolSlingshot: exchange({ moves: PISTOL_MOVES.pistolSlingshot,
-    release: 'drops', clearAt: 0.55, approach: 0.3, rockRad: 0, spareFrom: [0, 0],
+    release: 'drops', clearAt: 0.55, approach: 0.65, rockRad: 0, spareFrom: [0, 0],
     seat: [-0.04, 0.12], seatTaps: 1, dip: 0, settle: [0.45, 0.9],
     action: { pull: 1, lift: false, hand: 'support', work: [0.06, 0.3, 0.32, 0.42] },
   }),
@@ -153,9 +155,9 @@ export const RELOAD_STYLES = {
     seat: [-0.02, 0.1], seatTaps: 1, dip: 0, settle: [0.4, 0.85],
     action: { pull: 0.5, lift: false, hand: 'support', work: [0.05, 0.22, 0.24, 0.34] },
   }),
-  /** Corvos: two guns reloaded one after the other (`pairCursor`), each spare arriving from between them. */
+  /** Corvos: two guns reloaded one after the other, left first (`pairCursor`), each fresh magazine brought up by the other hand. */
   pistolPair: exchange({ moves: PISTOL_MOVES.pistolPair,
-    release: 'drops', clearAt: 0.59, approach: 0.34, rockRad: 0, spareFrom: [7, 9],
+    release: 'drops', clearAt: 0.59, approach: 0.75, rockRad: 0, spareFrom: [0, 0],
     seat: [-0.02, 0.15], seatTaps: 1, dip: 0, settle: [0.52, 1],
     action: { pull: 1, lift: false, hand: 'support', work: [0.08, 0.39, 0.42, 0.54] },
   }),
@@ -291,7 +293,7 @@ export const RELOAD_STYLES = {
   /** Azeitadora: the drum swings wide, the spent rounds tip out and fresh ones go in as it turns. */
   drumSwing: { kind: 'drum', moves: LONG_GUN_MOVES.drumSwing, coverOpenAt: 0.85 },
   /** Draupnir .44: the cylinder swings left on its crane, the cases are dumped and six fresh rounds dropped in. */
-  cylinderCrane: { kind: 'drum', moves: PISTOL_MOVES.cylinderCrane, coverOpenAt: 0.62 },
+  cylinderCrane: { kind: 'drum', moves: PISTOL_MOVES.cylinderCrane, coverOpenAt: 0.45, speedloader: true },
 } as const satisfies Record<string, ReloadMechanism>;
 
 export type ReloadStyleId = keyof typeof RELOAD_STYLES;

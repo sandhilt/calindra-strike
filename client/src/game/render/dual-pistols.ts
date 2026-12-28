@@ -1,4 +1,4 @@
-import { type ReloadCursor, type ReloadTiming, reloadCursor } from '@calindra-strike/shared';
+import { type ReloadCueAt, type ReloadCursor, type ReloadTiming, reloadCues, reloadCursor } from '@calindra-strike/shared';
 
 export type PistolHand = 0 | 1;
 
@@ -11,21 +11,25 @@ export function pistolPlacement(hand: PistolHand, leftOffset: readonly [number, 
 }
 
 /**
- * The Corvos reload one gun after the other. Each gun's exchange (its out and in phases) takes half of the out and in time, so
- * the first gun is loaded while the second waits at rest, and the second follows. The bolt phase is shared: both slides close
- * together. Outside its own exchange a gun shows its rest pose, or the seated magazine once its exchange is done. Look only, so
- * the reload time and its cues stay as the table has them.
+ * The Corvos reload one gun after the other, the left one first. Each gun takes half of the reload time for a whole exchange of its
+ * own (magazine out, magazine in, slide closed), so the left gun is finished before the right one starts. Before its turn a gun
+ * shows its rest pose (null), after it the end of its own bolt phase (seated and closed). Look only, so the reload time stays as the table
+ * has it; `pairCues` gives the sounds that go with it.
  */
 export function pairCursor(timing: ReloadTiming, elapsed: number, lane: PistolHand): ReloadCursor | null {
   if (timing.kind !== 'magazine') return null;
-  const exchange = (timing.outTicks + timing.inTicks) / 2;
-  const boltAt = 2 * exchange;
-  if (elapsed >= boltAt) return reloadCursor(timing, elapsed, 0);
-  const local = elapsed - lane * exchange;
+  const half = (timing.outTicks + timing.inTicks + timing.boltTicks) / 2;
+  if (elapsed >= 2 * half) return null;
+  const local = elapsed - (lane === 1 ? 0 : half);
   if (local < 0) return null;
-  if (local >= exchange) return { phase: 'in', t: 1, shell: 0 };
-  const outLen = exchange * timing.outTicks / (timing.outTicks + timing.inTicks);
-  return local < outLen
-    ? { phase: 'out', t: local / outLen, shell: 0 }
-    : { phase: 'in', t: (local - outLen) / (exchange - outLen), shell: 0 };
+  if (local >= half) return { phase: 'bolt', t: 1, shell: 0 };
+  return reloadCursor(timing, local * 2, 0);
+}
+
+/** The sounds of a pair's reload: each gun's own magazine out, magazine in and slide, within its half of the time (see `pairCursor`). */
+export function pairCues(timing: ReloadTiming): ReloadCueAt[] {
+  if (timing.kind !== 'magazine') return reloadCues(timing, 0);
+  const half = (timing.outTicks + timing.inTicks + timing.boltTicks) / 2;
+  const single = reloadCues(timing, 0);
+  return [0, half].flatMap((start) => single.map(({ tick, cue }) => ({ tick: start + tick / 2, cue })));
 }

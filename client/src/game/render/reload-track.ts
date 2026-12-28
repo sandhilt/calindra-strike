@@ -48,7 +48,7 @@ export interface BoltMove {
   readonly lift?: number;
 }
 
-/** The supporting hand's target in the gun's frame, added to the target the magazine or grip gives it. */
+/** The supporting hand's target in the gun's frame, added to the target the magazine or grip gives it. A Corvo has no supporting hand: its grip hand takes these offsets too. */
 export interface SupportMove {
   readonly x?: number;
   readonly y?: number;

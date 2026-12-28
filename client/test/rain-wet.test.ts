@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Box } from '@calindra-strike/shared';
-import { DRY_SECONDS, RAIN_CELL_UNITS, rainReach, SOAK_SECONDS, stepWetness, type RainReach } from '../src/game/render/rain-wet.ts';
+import { getMaps } from '@calindra-strike/shared';
+import { DRY_SECONDS, RAIN_CELL_UNITS, rainReach, SNOW_GATHER_SECONDS, SNOW_MELT_SECONDS, SOAK_SECONDS, stepSnowCover, stepWetness, type RainReach } from '../src/game/render/rain-wet.ts';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
 
 const BOUNDS = { minX: -80, maxX: 80, minZ: -80, maxZ: 80 };
@@ -43,6 +44,33 @@ test('the ground soaks in the rain, dries slowly after it and stays between dry 
   assert.equal(stepWetness(1, 0, DRY_SECONDS), 0);
   assert.equal(stepWetness(0, 1, Infinity), 1, 'a storm already falling');
   assert.ok(stepWetness(0, 0.3, Infinity) < 1, 'a drizzle leaves it less wet');
+});
+
+test('snow gathers while it falls, toward the snow that comes down and never past full cover', () => {
+  assert.ok(stepSnowCover(0, 0.8, 0, 0, SNOW_GATHER_SECONDS / 2) > 0.3, 'a thin cover builds fast');
+  assert.ok(stepSnowCover(0, 0.8, 0, 0, SNOW_GATHER_SECONDS / 2) < 0.8, 'not in a moment');
+  assert.equal(stepSnowCover(0, 0.8, 0, 0, Infinity), 0.8, 'a snowfall already falling settles at its share');
+  assert.equal(stepSnowCover(0, 1, 0, 0, Infinity), 1);
+  assert.equal(stepSnowCover(0.5, 2, 0, 0, Infinity), 1, 'a snow value above one is clamped');
+});
+
+test('snow melts slowly after it stops, faster with rain and heat, and clears in time', () => {
+  const half = stepSnowCover(1, 0, 0, 0, SNOW_MELT_SECONDS / 2);
+  assert.ok(Math.abs(half - 0.5) < 1e-9, 'still cold and dry it takes the melt time for a full cover');
+  assert.ok(stepSnowCover(1, 0, 1, 0, SNOW_MELT_SECONDS / 2) < half, 'rain melts it faster');
+  assert.ok(stepSnowCover(1, 0, 0, 1, SNOW_MELT_SECONDS / 2) < half, 'heat melts it faster');
+  assert.equal(stepSnowCover(1, 0, 0, 0, SNOW_MELT_SECONDS), 0);
+  assert.equal(stepSnowCover(1, 0, 0, 0, Infinity), 0, 'no snow and no time left: bare');
+});
+
+test('sleet settles at the snow share, not at the rain', () => {
+  assert.equal(stepSnowCover(0, 0.6, 0.6, 0, Infinity), 0.6);
+  assert.equal(stepSnowCover(0.6, 0.6, 1, 1, SNOW_MELT_SECONDS), 0.6, 'falling snow holds the cover it has');
+});
+
+test('Natal keeps its own snow: it has no weather pool, so the ground does not gather any', () => {
+  const natal = getMaps().find((m) => m.id === 'shopping-natal');
+  assert.equal(natal?.weather, undefined);
 });
 
 test('only the high and low tiers wet the ground', () => {

@@ -1,6 +1,7 @@
 import type { MapDef } from '@calindra-strike/shared';
 import * as THREE from 'three';
-import { RAIN_CELL_UNITS, rainReach, stepWetness } from './rain-wet.ts';
+import type { WeatherMix } from '@calindra-strike/shared';
+import { RAIN_CELL_UNITS, rainReach, stepSnowCover, stepWetness } from './rain-wet.ts';
 
 // Tuning values of the wet look.
 const WET_DARKEN = 0.5;
@@ -11,6 +12,10 @@ const PUDDLE_ROUGHNESS = 0.04;
 /** Walls only catch the rain blown at them. */
 const WALL_SHARE = 0.45;
 const PUDDLE_SCALE_PER_UNIT = 0.011;
+// Gathered snow stays thin and uneven: at most half white, never a full cover, so players stay easy to see.
+const SNOW_MAX = 0.4;
+const SNOW_ROUGHNESS = 0.85;
+const SNOW_COLOR = '0.9, 0.92, 0.95';
 
 const VERTEX_HEAD = /* glsl */ `
 varying vec3 vWetPosition;
@@ -29,6 +34,7 @@ const VERTEX_BODY = /* glsl */ `
 const FRAGMENT_HEAD = /* glsl */ `
 uniform float wetness;
 uniform float wetPuddles;
+uniform float snowCover;
 uniform sampler2D wetReach;
 uniform vec4 wetGrid;
 varying vec3 vWetPosition;
@@ -48,7 +54,8 @@ float wetOpen(vec2 cell, float y) {
 const FRAGMENT_COLOR = /* glsl */ `
   float wetShare = 0.0;
   float wetPuddle = 0.0;
-  if (wetness > 0.0) {
+  float snowAmount = 0.0;
+  if (wetness > 0.0 || snowCover > 0.0) {
     vec3 wetUp = normalize(vWetNormal);
     // A wall asks about the open cell in front of it, not about the one it stands in.
     vec2 cell = (vWetPosition.xz + wetUp.xz * ${RAIN_CELL_UNITS.toFixed(1)} - wetGrid.xy) / ${RAIN_CELL_UNITS.toFixed(1)} - 0.5;
@@ -61,17 +68,23 @@ const FRAGMENT_COLOR = /* glsl */ `
     float flatness = smoothstep(0.6, 0.95, wetUp.y);
     float side = step(-0.5, wetUp.y) * ${WALL_SHARE.toFixed(2)};
     wetShare = wetness * open * mix(side, 1.0, flatness);
+    // Snow lies only on flat open ground, unevenly, and never on a puddle.
+    float snowPatch = smoothstep(0.52, 0.86, wetNoise(vWetPosition.xz * 0.05) * 0.7 + wetNoise(vWetPosition.xz * 0.2) * 0.3);
+    float snowShare = snowCover * open * flatness * snowPatch;
+    snowAmount = ${SNOW_MAX.toFixed(2)} * snowShare;
     if (wetPuddles > 0.0 && wetShare > 0.0 && flatness > 0.0) {
       vec2 pool = vWetPosition.xz * ${PUDDLE_SCALE_PER_UNIT.toFixed(4)};
       float depth = wetNoise(pool) * 0.7 + wetNoise(pool * 3.1 + 7.3) * 0.3;
-      wetPuddle = flatness * wetShare * smoothstep(0.92 - 0.2 * wetness, 1.0 - 0.2 * wetness, depth);
+      wetPuddle = flatness * wetShare * smoothstep(0.92 - 0.2 * wetness, 1.0 - 0.2 * wetness, depth) * (1.0 - smoothstep(0.0, 0.2, snowShare));
     }
     diffuseColor.rgb *= (1.0 - ${WET_DARKEN.toFixed(2)} * wetShare) * (1.0 - ${PUDDLE_DARKEN.toFixed(2)} * wetPuddle);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${SNOW_COLOR}), snowAmount);
   }
 `;
 const FRAGMENT_ROUGHNESS = /* glsl */ `
   roughnessFactor = mix(roughnessFactor, min(roughnessFactor, ${WET_ROUGHNESS.toFixed(2)}), wetShare);
   roughnessFactor = mix(roughnessFactor, ${PUDDLE_ROUGHNESS.toFixed(2)}, wetPuddle);
+  roughnessFactor = mix(roughnessFactor, ${SNOW_ROUGHNESS.toFixed(2)}, snowAmount);
 `;
 
 function after(shader: string, chunk: string, code: string): string {
@@ -103,6 +116,7 @@ export class WetGround {
   private readonly saved = new Map<THREE.MeshStandardMaterial, Hooks>();
   private readonly reach: THREE.DataTexture;
   private readonly wetness = { value: 0 };
+  private readonly snow = { value: 0 };
   private readonly puddles: { value: number };
   private started = false;
 
@@ -114,6 +128,7 @@ export class WetGround {
     const uniforms = {
       wetness: this.wetness,
       wetPuddles: this.puddles,
+      snowCover: this.snow,
       wetReach: { value: this.reach },
       wetGrid: { value: new THREE.Vector4(minX, minZ, columns, rows) },
     };
@@ -134,9 +149,11 @@ export class WetGround {
     }
   }
 
-  /** The first call takes the ground as the rain has left it, so whoever joins in a storm does not watch it soak. */
-  update(dt: number, rain: number): void {
-    this.wetness.value = stepWetness(this.wetness.value, rain, this.started ? dt : Infinity);
+  /** The first call takes the ground as the weather has left it, so whoever joins in a storm does not watch it soak or pile up. */
+  update(dt: number, weather: Pick<WeatherMix, 'rain' | 'snow' | 'heat'>): void {
+    const step = this.started ? dt : Infinity;
+    this.wetness.value = stepWetness(this.wetness.value, weather.rain, step);
+    this.snow.value = stepSnowCover(this.snow.value, weather.snow, weather.rain, weather.heat, step);
     this.started = true;
   }
 

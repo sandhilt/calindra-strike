@@ -614,7 +614,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       props.update(dt, serverTick);
       if (camera) snow?.update(dt, camera);
       if (camera && weatherLevels) weather?.update(dt, camera, weatherLevels);
-      if (weatherLevels) wet?.update(dt, weatherLevels.rain);
+      if (weatherLevels) wet?.update(dt, weatherLevels);
     },
     setQuality(next) {
       props.setQuality(next);

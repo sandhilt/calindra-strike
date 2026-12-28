@@ -42,6 +42,21 @@ export function rainReach(boxes: readonly Box[], bounds: MapDef['bounds']): Rain
   return { minX, minZ, columns, rows, heights };
 }
 
+/** Seconds of falling snow that build a full cover, and seconds a full cover takes to melt in still, cold air (tuning values). */
+export const SNOW_GATHER_SECONDS = 40;
+export const SNOW_MELT_SECONDS = 240;
+
+/**
+ * How deep the snow lies on the open ground (0 bare, 1 full cover). It gathers toward the snow that falls and melts
+ * slowly once it stops; rain and heat melt it faster (a rate of 1 in still cold air, 3 with full rain, 4 with full heat).
+ */
+export function stepSnowCover(cover: number, snow: number, rain: number, heat: number, dt: number): number {
+  const target = Math.min(1, Math.max(0, snow));
+  if (cover < target) return Math.min(target, cover + dt / SNOW_GATHER_SECONDS);
+  const melt = 1 + 2 * Math.min(1, Math.max(0, rain)) + 3 * Math.min(1, Math.max(0, heat));
+  return Math.max(target, cover - (dt * melt) / SNOW_MELT_SECONDS);
+}
+
 /** How wet the open ground is (0 dry, 1 soaked) after `dt` seconds of `rain` (0..1). A drizzle still soaks it, only less. */
 export function stepWetness(wetness: number, rain: number, dt: number): number {
   const target = Math.sqrt(Math.min(1, Math.max(0, rain)));

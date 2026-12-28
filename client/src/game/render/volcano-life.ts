@@ -118,6 +118,27 @@ export function volcanoNear(distanceUnits: number): boolean {
   return distanceUnits <= VOLCANO_IDLE_UNITS;
 }
 
+/** A bubble stretches as it swells: its dome goes from a low cap to a tall one, as a share of its radius (0..1, the lake's rule). */
+export function bubbleStretchShare(life: number): number {
+  return 0.3 + 0.7 * clampUnit(life);
+}
+
+/** How much brighter a bubble glows as it swells, 1 at birth to `BUBBLE_GLOW_PEAK` as it bursts (tuning value). */
+export const BUBBLE_GLOW_PEAK = 1.6;
+export function bubbleGlow(life: number): number {
+  const t = clampUnit(life);
+  return 1 + (BUBBLE_GLOW_PEAK - 1) * t * t * t;
+}
+
+/** Trail specks a second from each block still in the air (tuning value). */
+export const TRAIL_PER_S = 30;
+/** How long a trail speck glows (seconds). */
+export const TRAIL_LIFE_S = 0.35;
+
+function clampUnit(x: number): number {
+  return Math.min(1, Math.max(0, x));
+}
+
 /** Expected embers a second: a steady trickle, thicker in the brasas climate (`level` 0..1, the weather's embers). */
 export const EMBER_BASE_PER_S = 5;
 export const EMBER_BRASAS_PER_S = 24;

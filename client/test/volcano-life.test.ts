@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { QUALITY } from '../src/game/render/quality.ts';
 import {
   EMBER_BASE_PER_S, EMBER_BRASAS_PER_S, LIFE_GRAVITY_UNITS, SMALL_ERUPTION_GAP_MIN_MS, SMALL_ERUPTION_GAP_SPAN_MS, SMALL_ERUPTION_LIFE_MS, SMALL_GLOW_MS,
-  SmallEruptions, apexSpeedUnits, coneSurfaceUnits, emberRatePerSecond, fountainVelocity, smallGlowShare, swellShare, unitHash, volcanoNear,
+  BUBBLE_GLOW_PEAK, SmallEruptions, apexSpeedUnits, bubbleGlow, bubbleStretchShare, coneSurfaceUnits, emberRatePerSecond, fountainVelocity, smallGlowShare,
+  swellShare, unitHash, volcanoNear,
 } from '../src/game/render/volcano-life.ts';
 
 /** The first start, found by walking the clock (the gap is seeded). */
@@ -115,5 +116,22 @@ describe('the living volcano tiers', () => {
     assert.equal(QUALITY.high.volcanoLife, 1);
     assert.equal(QUALITY.low.volcanoLife, 0.5);
     assert.equal(QUALITY.performance.volcanoLife, 0);
+  });
+});
+
+describe('the bubbles', () => {
+  it('stretch from a low cap to a tall dome as they swell, and stay within the range', () => {
+    assert.equal(bubbleStretchShare(0), 0.3);
+    assert.equal(bubbleStretchShare(1), 1);
+    assert.ok(bubbleStretchShare(0.5) > bubbleStretchShare(0.2));
+    assert.equal(bubbleStretchShare(-1), 0.3);
+    assert.equal(bubbleStretchShare(2), 1);
+  });
+
+  it('turn bright as they swell, peaking past 1 as they burst', () => {
+    assert.equal(bubbleGlow(0), 1);
+    assert.equal(bubbleGlow(1), BUBBLE_GLOW_PEAK);
+    assert.ok(bubbleGlow(0.5) < bubbleGlow(0.9));
+    assert.ok(BUBBLE_GLOW_PEAK > 1);
   });
 });

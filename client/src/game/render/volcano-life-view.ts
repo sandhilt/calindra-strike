@@ -5,7 +5,8 @@ import type { EruptionView } from '../eruption.ts';
 import type { QualityProfile } from './quality.ts';
 import { softSpriteTexture } from './soft-sprite.ts';
 import {
-  SMALL_ERUPTION_LIFE_MS, type SmallEruption, apexSpeedUnits, coneSurfaceUnits, emberRatePerSecond, fountainVelocity, smallGlowShare, swellShare, volcanoNear,
+  SMALL_ERUPTION_LIFE_MS, TRAIL_LIFE_S, TRAIL_PER_S, type SmallEruption, apexSpeedUnits, bubbleGlow, bubbleStretchShare, coneSurfaceUnits, emberRatePerSecond,
+  fountainVelocity, smallGlowShare, swellShare, volcanoNear,
 } from './volcano-life.ts';
 
 /**
@@ -18,16 +19,15 @@ import {
  */
 
 // Tuning values. Counts are at the full share (high); the tier scales every pool and rate.
-const BUBBLE_RATE_PER_POOL_PER_S = 0.8;
-const BUBBLE_RADIUS_UNITS = [3, 9] as const;
-const BUBBLE_LIFE_MS = [900, 1800] as const;
+const BUBBLE_RATE_PER_POOL_PER_S = 2.2;
+const BUBBLE_RADIUS_UNITS = [6, 13] as const;
+const BUBBLE_LIFE_MS = [1200, 2200] as const;
 const FLOOD_BUBBLE_RATE_PER_S = 2.5;
 const FLOOD_BUBBLE_RADIUS_UNITS = [5, 9] as const;
 const FLOOD_BUBBLE_MIN_SHARE = 0.6;
-const DOME_HEIGHT_SHARE = 0.45;
 const DROP_UNITS = [0.6, 1.1] as const;
-const SPIT_BLOCKS = 12;
-const SPIT_BLOCK_UNITS = [3, 6] as const;
+const SPIT_BLOCKS = [14, 24] as const;
+const SPIT_BLOCK_UNITS = [4, 9] as const;
 const SPIT_APEX_UNITS = [60, 120] as const;
 const SPIT_EMBERS = 30;
 const SMOKE_PUFFS = 6;
@@ -148,6 +148,10 @@ function hexRgb(hex: string): [number, number, number] {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
+function clampUnit01(x: number): number {
+  return Math.min(1, Math.max(0, x));
+}
+
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
@@ -229,9 +233,9 @@ export class VolcanoLife {
     const scaled = (n: number) => Math.round(n * this.share);
     this.blocks = new Store(scaled(160));
     this.drops = new Store(scaled(120));
-    this.domes = new Store(scaled(40));
+    this.domes = new Store(scaled(72));
     this.rings = new Store(scaled(64));
-    this.air = new Store(scaled(420));
+    this.air = new Store(scaled(640));
 
     const box = this.track(new THREE.BoxGeometry(1, 1, 1));
     const hemi = this.track(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2));
@@ -309,6 +313,7 @@ export class VolcanoLife {
     this.live = true;
     this.spawn(dt, frame);
     this.blocks.step(dt, true, coneSurfaceUnits, (i, landed) => this.onBlockEnd(i, landed));
+    this.trails(dt, Math.random);
     this.drops.step(dt, false, undefined, () => undefined);
     this.domes.step(dt, false, undefined, (i) => this.onDomeEnd(i));
     this.rings.step(dt, false, undefined, () => undefined);
@@ -381,7 +386,7 @@ export class VolcanoLife {
   /** The small eruption: blocks thrown into the air, a few embers, a dark puff and the glow, read by `glow` from its age. */
   private spit(): void {
     const random = Math.random;
-    const count = Math.round(SPIT_BLOCKS * this.share);
+    const count = Math.round(between(SPIT_BLOCKS, random) * this.share);
     for (let i = 0; i < count; i++) {
       const apex = between(SPIT_APEX_UNITS, random);
       const v = fountainVelocity(apex, 30 + random() * 60, random() * Math.PI * 2, 20);
@@ -390,6 +395,16 @@ export class VolcanoLife {
     for (let i = 0; i < Math.round(SPIT_EMBERS * this.share); i++) this.ember(random, true);
     for (let i = 0; i < Math.round(SMOKE_PUFFS * this.share); i++) {
       this.air.add(this.vent.x + (random() - 0.5) * 40, this.vent.y + 10, this.vent.z + (random() - 0.5) * 40, 0, 28 + random() * 20, 0, SMALL_ERUPTION_LIFE_MS / 1000, between(SMOKE_UNITS, random) * 0.3, between(SMOKE_UNITS, random), 0, 0.3, SMOKE_COLOUR, 0.55);
+    }
+  }
+
+  /** Each block still in the air leaves a short trail of glowing specks behind it. */
+  private trails(dt: number, random: () => number): void {
+    const d = this.blocks.data;
+    for (let i = 0; i < this.blocks.cap; i++) {
+      const o = i * STRIDE;
+      if (d[o + LIFE] <= 0 || d[o + GRAV] <= 0 || random() >= dt * TRAIL_PER_S) continue;
+      this.air.add(d[o + X], d[o + Y], d[o + Z], 0, 0, 0, TRAIL_LIFE_S, d[o + S0] * 0.6, 0.2, 0, 0.5, BRIGHT, 0.8);
     }
   }
 
@@ -484,12 +499,20 @@ export class VolcanoLife {
     const live = d[o + LIFE] > 0;
     const share = live ? swellShare(d[o + AGE] * 1000, d[o + LIFE] * 1000) : 0;
     const radius = d[o + S0] * share;
+    const life = live ? d[o + AGE] / d[o + LIFE] : 1;
     this.position.set(d[o + X], d[o + Y], d[o + Z]);
     this.quaternion.identity();
-    this.scale.set(radius, radius * DOME_HEIGHT_SHARE, radius);
+    this.scale.set(radius, radius * bubbleStretchShare(life), radius);
     this.matrix.compose(this.position, this.quaternion, this.scale);
     this.domeMesh.setMatrixAt(i, this.matrix);
-    this.colour.setRGB(d[o + R], d[o + G], d[o + B]);
+    // Orange turning to bright yellow as it swells, past 1 so it glows.
+    const glow = bubbleGlow(life);
+    const warm = clampUnit01(life);
+    this.colour.setRGB(
+      lerp(d[o + R], BRIGHT[0], warm) * glow,
+      lerp(d[o + G], BRIGHT[1], warm) * glow,
+      lerp(d[o + B], BRIGHT[2], warm) * glow,
+    );
     this.domeMesh.setColorAt(i, this.colour);
   }
 

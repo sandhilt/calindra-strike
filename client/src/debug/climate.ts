@@ -91,6 +91,10 @@ export interface ExplorerStart {
   walking?: boolean;
   aura?: AuraMode;
   fall?: number;
+  /** The restaurant of the hora de almoçar objective (`restaurant=2`, an index into the map's restaurants). */
+  restaurant?: number;
+  /** Hora de almoçar's walk in (`lunch=arrival`): the colleagues come from the far side and sit down one by one. */
+  lunch?: 'arrival';
 }
 
 /**

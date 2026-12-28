@@ -32,6 +32,10 @@ export interface ViewerRequest {
   eclipse: EclipseChoice | null;
   /** Opens the scenario explorer with this game mode's objective in the scene (`mode=defuse`); null keeps the weapon viewer. */
   gameMode: GameMode | null;
+  /** With `mode=almoco` (or `lunch`), the restaurant to mark (`restaurant=2`, an index into the map's restaurants); null is the first one. */
+  restaurant: number | null;
+  /** Opens the hora de almoçar walk in (`lunch=arrival`): the colleagues come in from the far side and sit down one by one. Implies the lunch mode. */
+  lunch: 'arrival' | null;
   /** With `mode=defuse`, the laptop's stage (`laptop=defusing`), and its story (`story=2`, an index). */
   laptop: LaptopStage | null;
   story: number | null;
@@ -55,15 +59,23 @@ export interface ViewerRequest {
 /** Where the scenario explorer opens for a viewer request: the Forja and its climate, or a game mode's objective, when the URL names one. */
 /** Whether the viewer URL asks for the scenario explorer: a climate, a game mode, a spectator camera or something carried. */
 export function opensScenario(request: ViewerRequest | null | undefined): boolean {
-  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.spectate !== null || request.carry !== null || request.aura !== null || request.fall !== null);
+  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.lunch !== null || request.spectate !== null || request.carry !== null || request.aura !== null || request.fall !== null);
 }
 
 export function scenarioStartOf(request: ViewerRequest | null | undefined): ExplorerStart {
   if (!request) return {};
+  const mode: GameMode | null = request.lunch ? 'almoco' : request.gameMode;
   const climate: ExplorerStart = request.weather
     ? { map: request.map ?? 'forja', climate: request.weather, flash: request.flash }
-    : request.gameMode
-      ? { map: request.map ?? undefined, mode: request.gameMode, laptop: request.laptop ?? undefined, story: request.story ?? undefined }
+    : mode
+      ? {
+        map: request.map ?? undefined,
+        mode,
+        laptop: request.laptop ?? undefined,
+        story: request.story ?? undefined,
+        ...(request.restaurant !== null ? { restaurant: request.restaurant } : {}),
+        ...(request.lunch !== null ? { lunch: request.lunch } : {}),
+      }
       : {};
   const base: ExplorerStart = request.eclipse ? { ...climate, eclipse: request.eclipse } : climate;
   const standIn: ExplorerStart = request.spectate !== null || request.carry !== null
@@ -83,10 +95,18 @@ export function parseLaptopStage(tag: string | null): LaptopStage | null {
   return LAPTOP_STAGE_CHOICES.find((choice) => choice.v === tag)?.v ?? null;
 }
 
-/** A story index from the URL: a whole number from zero, or null. */
-export function parseStory(tag: string | null): number | null {
+/** An index from the URL: a whole number from zero, or null. */
+export function parseIndex(tag: string | null): number | null {
   const value = Number(tag?.trim() || NaN);
   return Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+export function parseStory(tag: string | null): number | null {
+  return parseIndex(tag);
+}
+
+export function parseLunch(tag: string | null): 'arrival' | null {
+  return tag === 'arrival' ? 'arrival' : null;
 }
 
 export function parseWeather(tag: string | null): WeatherId | null {
@@ -130,6 +150,8 @@ export function viewerRequest(search: string): ViewerRequest | null {
     gameMode: parseGameMode(params.get('mode')),
     laptop: parseLaptopStage(params.get('laptop')),
     story: parseStory(params.get('story')),
+    restaurant: parseIndex(params.get('restaurant')),
+    lunch: parseLunch(params.get('lunch')),
     spectate: parseSpectate(params.get('spectate')),
     carry: parseCarrying(params.get('carry')),
     walk: params.get('walk') === '1',

@@ -40,6 +40,7 @@ import { BombRenderer, type CarrierPose } from '../game/render/bomb.ts';
 import { FlagsView } from '../game/render/flags.ts';
 import { ColleaguesView } from '../game/render/colleagues.ts';
 import { LunchTargetView } from '../game/render/lunch-target.ts';
+import { arrivalPoses, arrivalView, planArrival } from './scenario-lunch.ts';
 import { paintLaptopOverlay } from '../game/laptop/overlay.ts';
 import { SCENARIOS } from '../game/laptop/scenarios.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
@@ -80,6 +81,8 @@ const OBJECTIVE_VIEW_DISTANCE_UNITS = 90;
 interface ModeScene {
   /** Where the objective stands, so the camera can go and look at it. */
   spot(): { x: number; y: number; z: number };
+  /** Where the camera stands to look at the objective, when the default view in front of `spot` does not show it. */
+  view?(): { x: number; y: number; z: number; yaw: number; pitch: number };
   overview?(): FlyPose;
   update(now: number, seconds: number, dt: number): void;
   /** The view jumped (reset position): an objective placed from the view moves with it. */
@@ -377,19 +380,31 @@ export function createScenarioExplorer(
     };
   }
 
-  /** Hora de almoçar: the first restaurant marked as for a round and the colleagues around it. */
+  /**
+   * Hora de almoçar: the restaurant of the request (the first by default) marked as for a round, and the colleagues around it.
+   * With `lunch=arrival` they walk in from the far side and sit down one by one (`planArrival`), timed from when the scene starts.
+   */
   function buildLunchScene(): ModeScene | undefined {
-    const place = map.restaurants[0];
+    const index = Math.min(start.restaurant ?? 0, map.restaurants.length - 1);
+    const place = map.restaurants[index];
     if (!place) return undefined;
     const target = new LunchTargetView();
     const colleagues = new ColleaguesView(map.festive === true);
     scene.add(target.group, colleagues.group);
     const around = colleaguesAround(place);
+    const plan = start.lunch === 'arrival' ? planArrival(map, index) : null;
+    let begunAt: number | null = null;
     return {
       spot: () => place,
+      ...(plan ? { view: () => arrivalView(plan, place, TOUR_EYE_HEIGHT) } : {}),
       update(_now, seconds, dt) {
         target.update({ ...place, rush: false, side: 'attack' }, seconds);
-        colleagues.update(around, dt);
+        if (!plan) {
+          colleagues.update(around, dt);
+          return;
+        }
+        begunAt ??= seconds;
+        colleagues.place(arrivalPoses(plan, seconds - begunAt), dt);
       },
       dispose() {
         target.group.removeFromParent();
@@ -430,7 +445,7 @@ export function createScenarioExplorer(
   function goToObjective() {
     const spot = activeScene?.spot();
     if (!spot) return;
-    pose = { ...pose, ...viewFacing(spot, OBJECTIVE_VIEW_DISTANCE_UNITS, TOUR_EYE_HEIGHT) };
+    pose = { ...pose, ...(activeScene?.view?.() ?? viewFacing(spot, OBJECTIVE_VIEW_DISTANCE_UNITS, TOUR_EYE_HEIGHT)) };
     if (mode === 'walk') spawnPlayer();
   }
 

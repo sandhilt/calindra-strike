@@ -142,6 +142,9 @@ export type MapProp =
 
 export type PropKind = MapProp['kind'];
 
+/** A seat for Hora de almoçar: its floor point, how high the seat is over the floor, and the heading (`yaw`, as `rotation.y`) that faces its table. */
+export interface LunchSeat { x: number; y: number; z: number; height: number; yaw: number }
+
 /** A volume exposed to falling snow, in world units. */
 export interface SnowTheme {
   min: Vec3;
@@ -208,6 +211,8 @@ export interface MapDef {
   airdropPoints: { x: number; z: number }[];
   /** Food court counters where Hora de almoçar seats colleagues; empty on maps that cannot play it. */
   restaurants: { x: number; y: number; z: number; name: string; brand: FoodBrand }[];
+  /** Food court chairs and benches the colleagues sit on, beside the restaurants' tables; empty where Hora de almoçar cannot be played. */
+  seats: readonly LunchSeat[];
   /** Named floors, lowest first; empty on maps with a single level. Agents read the floor they stand on from it. */
   floors: readonly { y: number; name: string }[];
   /** Glass lifts of the map; empty where there are none. */

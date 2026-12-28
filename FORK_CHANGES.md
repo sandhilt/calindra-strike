@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `243adf2`
+- Covered through: `582b0ad`
 
 ## Log
 
@@ -20,12 +20,17 @@ Changes made after the baseline, newest day first.
 - The coplanar face checker moved from the test folder to `client/src/debug/coplanar-faces.ts` and returns typed hits (both meshes, world position, a pulled flag for runes). It also counts faces of one material with different vertex shading. The map checker in `shared/src/maps/coplanar.ts` counts same-finish overlaps whose feet or heights differ, and exempts glass on glass.
 - The food court fryers move on the high tier (`QualityProfile.fryerMotion`): the wire basket with golden fries drops onto the grate over the oil and comes back up over a 6 second cycle, with a small shake while it rests there and the fries browning through it; bubbles break on the oil and light steam rises. Each vat is a look-only `fryer` map prop (`Room.fryer` in `shopping-kitchens.ts`); `client/src/game/render/fryer.ts` builds the motion, and the other tiers keep the static vat.
 - `client/shot.html` takes `quality` (`high`, `low` or `performance`), so the one-frame harness can show each tier.
+- Hora de almoçar colleagues sit on the food court's chairs and benches instead of crouching on the floor. Once seated, each walks to the nearest free seat near its restaurant (within 260 units, a clear walk, never through a counter or a wall), sits on it facing its table, and the seated pose blends in over half a second; with no seat in reach it still crouches where it stands. Both Shopping maps list the seats (`MapDef.seats`, placed by `MapBuilder.seat`), and `pickLunchSeat` in `client/src/game/lunch-seats.ts` picks them. Client only: no protocol change, no rule change.
+- The scenario explorer plays the lunch walk in with `?viewer&map=shopping&lunch=arrival&restaurant=<n>` (`client/src/debug/scenario-lunch.ts`): three colleagues come in one behind the other from 500 units away and sit one by one in about 9 seconds, then hold. Debug only; without the parameter the lunch scene is unchanged.
+- The video module gets an agent guide (`tools/video/AGENTS.md`), smooth camera paths and camera weather.
 
 - The novidades-upstream release video follows the v7 cut in `tools/video/episodes/novidades-upstream/`: new breath blocks and lines for the modes, the tier comparisons (`v7q1` to `v7q4`), the drop and rule cards and the Batata Quente aura. Its new clips live in `takes-v7.ts`. The before and after of the six guns and its narration stay out, because this module cannot rebuild them; the 3D spin of the Carrapeta and Azeitadora cards stays out too.
 - `tools/video/AGENTS.md` guides any agent through making and reviewing a video. The film camera gains `flow` (smooth path through all keys), weather follows the film camera, and `film --stills` accepts `--fake`.
 - `recorders/act-pick7.ts` records the `xpick7` pick-up take, and `tools/video/PREFERENCES.md` gains the pacing and picture rules of the v7 review (3.8 seconds between modes, no repeated scenes in the pauses, one smooth camera move).
 
 ### 2026-12-23
+
+- The release video (`tools/video`) gets its v7 cut and small fixes: the lunch invitation ties into Eu Entrego, the modes are named as the game names them, the kitchen sounds play on their first visit, the engraved hammer is tagged as modified, and the cover and the spectator, aiming and elimination scenes are shortened or reworded.
 
 - The video engine compresses the score and ducks effects under speech in `tools/video/engine/assemble.ts`. The novidades-upstream episode gains a topic column on the right, a shorter Eu Entrego section corrected lines about the golden guns and the new features, and aiming with the right button.
 - The novidades-upstream release video uses darker brass, bass pulses and percussion from selectable themes in `tools/video/engine/score.ts`.

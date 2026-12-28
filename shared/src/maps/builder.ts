@@ -2,7 +2,7 @@ import type { Lift, LiftDoor } from '../lift.ts';
 import type { SupplyPoint } from '../supply.ts';
 import { vec3 } from '../math.ts';
 import { STORE_BRANDS, type FoodBrand } from './brands.ts';
-import type { Box, DeliverySpot, EscalatorTravel, MapFeature, MapLight, MapProp, Mat } from './types.ts';
+import type { Box, DeliverySpot, EscalatorTravel, LunchSeat, MapFeature, MapLight, MapProp, Mat } from './types.ts';
 
 /** Top of the invisible columns that keep gliders inside a map, above the drop height (units). */
 const CLIP_TOP = 3200;
@@ -43,6 +43,7 @@ export class MapBuilder {
   readonly points: { x: number; z: number }[] = [];
   readonly deliveries: DeliverySpot[] = [];
   readonly restaurants: { x: number; y: number; z: number; name: string; brand: FoodBrand }[] = [];
+  readonly seats: LunchSeat[] = [];
   readonly lifts: Lift[] = [];
   readonly supplies: SupplyPoint[] = [];
   readonly interiors: SupplyPoint[] = [];
@@ -228,6 +229,13 @@ export class MapBuilder {
   restaurant(x: number, y: number, z: number, brand: FoodBrand): void {
     const [ax, az] = this.rotXZ(x, z);
     this.restaurants.push({ x: ax, y, z: az, name: STORE_BRANDS[brand].name, brand });
+  }
+
+  /** A Hora de almoçar seat, its floor at `y`, turned to face the table centred on (tx, tz), as the rotated half sees it. */
+  seat(x: number, y: number, z: number, tx: number, tz: number, height: number): void {
+    const [ax, az] = this.rotXZ(x, z);
+    const [bx, bz] = this.rotXZ(tx, tz);
+    this.seats.push({ x: ax, y, z: az, height, yaw: Math.atan2(-(bx - ax), -(bz - az)) });
   }
 
   /** A lift shaft's inner footprint, the floors it serves and the wall slab of each doorway, turned with the half being replayed. */

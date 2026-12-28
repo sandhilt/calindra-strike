@@ -218,6 +218,7 @@ export function buildForja({ volcano: withVolcano = false, neon: neonTint = FORJ
     dropHeight: 1150,
     airdropPoints: b.points,
     restaurants: [],
+    seats: [],
     deliveries: b.deliveries,
     floors: [],
     lifts: [],

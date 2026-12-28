@@ -537,6 +537,11 @@ export class BurnView {
     }
   }
 
+  /** Hands the burning corpses, with the time each has left, to the view of another tier that replaces this one. */
+  handOver(next: BurnView): void {
+    for (const corpse of this.corpses) if (corpse.root) next.addCorpse(corpse.root, corpse.left);
+  }
+
   end(dt: number, elapsed: number): void {
     for (let i = 0; i < this.corpses.length; i++) {
       const corpse = this.corpses[i];

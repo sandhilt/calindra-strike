@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LAVA_GLSL, VOLCANO_UNIFORMS, type LavaDetail } from './volcano-lava.ts';
+import { LAVA_GLSL, VOLCANO_UNIFORMS, lavaMaterial, type LavaDetail } from './volcano-lava.ts';
 
 /**
  * The volcano's basalt: the cone's rock, looked at as rock with thin seams that glow. It is look only; the boxes that
@@ -70,4 +70,23 @@ export function basaltMaterial(detail: LavaDetail): THREE.MeshStandardMaterial {
   };
   material.customProgramCacheKey = () => 'basalt-' + detail;
   return material;
+}
+
+/** A map mesh whose material holds the tier's volcano detail. */
+export interface VolcanoSurface {
+  readonly look: 'lava' | 'basalt';
+  readonly mesh: THREE.Mesh;
+}
+
+/**
+ * Takes a new detail level on a built map: each volcano surface gets a new material and the old one is disposed. A hook
+ * that patched the old materials (`WetGround`) has to be disposed before and built again after.
+ */
+export function remakeVolcanoSurfaces(surfaces: readonly VolcanoSurface[], materials: Map<string, THREE.Material>, detail: LavaDetail): void {
+  for (const { look, mesh } of surfaces) {
+    materials.get(look)?.dispose();
+    const material = look === 'lava' ? lavaMaterial(detail, 0.5) : basaltMaterial(detail);
+    materials.set(look, material);
+    mesh.material = material;
+  }
 }

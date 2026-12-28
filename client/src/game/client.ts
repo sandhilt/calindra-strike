@@ -735,7 +735,12 @@ export class ClientGame {
     const quality = this.settings.quality;
     const profile = QUALITY[quality];
     const trainMotionChanged = (this.appliedQuality === 'high') !== profile.toyTrainMotion;
+    const tierChanged = this.appliedQuality !== null && this.appliedQuality !== quality;
     this.appliedQuality = quality;
+    if (tierChanged) {
+      this.buildVolcano();
+      this.rebuildBurnView();
+    }
     if (trainMotionChanged && this.toyTrain) this.resetNearbyLoops();
     this.renderer.setPixelRatio(renderPixelRatio(profile, window.devicePixelRatio));
     this.applyLightRt(this.wantedRtLevel());
@@ -986,6 +991,35 @@ export class ClientGame {
     if (Math.hypot(listener.x - pose.x, listener.y - pose.y, listener.z - pose.z) <= AMBIENT_VOICES.toyTrain.audibleUnits) this.sfx.toyTrainHorn(pose);
   }
 
+  /** The volcano's extras of the current map on the current tier, replacing any it had. A part the tier lacks is not built. */
+  private buildVolcano(): void {
+    this.disposeVolcano();
+    const tier = QUALITY[this.settings.quality];
+    if (this.map.erupts === true) {
+      this.lava = createEruptionLava(this.map, tier);
+      this.scene.add(this.lava.mesh);
+    }
+    if (this.crater && tier.eruptionFx > 0) {
+      this.craterGlow = createCraterGlow(this.crater);
+      this.scene.add(this.craterGlow.sprite);
+    }
+    if (this.crater && this.map.erupts === true && tier.volcanoLife > 0) {
+      this.volcanoLife = new VolcanoLife(this.map, this.crater, tier);
+      this.scene.add(this.volcanoLife.root);
+    }
+  }
+
+  private disposeVolcano(): void {
+    this.lava?.mesh.removeFromParent();
+    this.lava?.dispose();
+    this.lava = undefined;
+    this.craterGlow?.sprite.removeFromParent();
+    this.craterGlow?.dispose();
+    this.craterGlow = undefined;
+    this.volcanoLife?.dispose();
+    this.volcanoLife = undefined;
+  }
+
   private loadMap(index: number): void {
     if (index === this.mapIndex) return;
     this.shotFx.clear();
@@ -995,8 +1029,6 @@ export class ClientGame {
     this.spectatorPose = overviewPose(this.map.bounds);
     this.world?.dispose();
     this.world = buildWorld(this.map, this.scene, QUALITY[this.settings.quality]);
-    if (this.lava) this.scene.remove(this.lava.mesh);
-    this.lava?.dispose();
     this.burnView?.dispose();
     this.burnView = undefined;
     this.burnEdge?.dispose();
@@ -1004,15 +1036,7 @@ export class ClientGame {
     this.localBurn = 0;
     const vent = this.map.props.find((prop) => prop.kind === 'volcanoSmoke');
     this.crater = vent?.kind === 'volcanoSmoke' ? new THREE.Vector3(vent.x, vent.y, vent.z) : undefined;
-    this.lava = this.map.erupts === true ? createEruptionLava(this.map, QUALITY[this.settings.quality]) : undefined;
-    if (this.lava) this.scene.add(this.lava.mesh);
-    if (this.craterGlow) this.scene.remove(this.craterGlow.sprite);
-    this.craterGlow?.dispose();
-    this.craterGlow = this.crater && QUALITY[this.settings.quality].eruptionFx > 0 ? createCraterGlow(this.crater) : undefined;
-    if (this.craterGlow) this.scene.add(this.craterGlow.sprite);
-    this.volcanoLife?.dispose();
-    this.volcanoLife = this.crater && this.map.erupts === true && QUALITY[this.settings.quality].volcanoLife > 0 ? new VolcanoLife(this.map, this.crater, QUALITY[this.settings.quality]) : undefined;
-    if (this.volcanoLife) this.scene.add(this.volcanoLife.root);
+    this.buildVolcano();
     this.smallHeard = -1;
     this.eruption = null;
     this.lastFloodEndMs = 0;
@@ -1797,6 +1821,15 @@ export class ClientGame {
     const level = burnEdgeLevel(this.burnScreen, QUALITY[this.settings.quality].burning.screenTongues, viewDrawn);
     if (level > 0) this.burnEdge ??= new BurnEdge(this.renderer.domElement.parentElement ?? document.body);
     this.burnEdge?.set(level, this.burnPulse);
+  }
+
+  /** A new tier's fire replaces the old one, which takes its screen fire with it; burning corpses keep their time. */
+  private rebuildBurnView(): void {
+    const old = this.burnView;
+    if (!old) return;
+    this.burnView = undefined;
+    old.handOver(this.fire());
+    old.dispose();
   }
 
   /** The burning bodies' fire is built with the first one, on the tier's columns. */
@@ -3445,6 +3478,8 @@ export class ClientGame {
     this.lootView = null;
     this.suppliesView?.dispose();
     this.burnEdge?.dispose();
+    this.burnView?.dispose();
+    this.disposeVolcano();
     this.world?.dispose();
     this.nearbyLoops?.dispose();
     this.lightRt?.dispose();

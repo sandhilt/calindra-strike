@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { basaltMaterial } from '../src/game/render/volcano-rock.ts';
+import { basaltMaterial, remakeVolcanoSurfaces, type VolcanoSurface } from '../src/game/render/volcano-rock.ts';
 import { rainReach } from '../src/game/render/rain-wet.ts';
 import { WetGround } from '../src/game/render/wet-ground.ts';
 import type { LavaDetail } from '../src/game/render/volcano-lava.ts';
@@ -66,4 +66,22 @@ describe('the basalt rock shader', () => {
       assertComposes(fragment, detail === 0 ? WET_USES : [...BASALT_USES, ...WET_USES]);
     });
   }
+});
+
+describe('a tier change on a built map', () => {
+  it('replaces the volcano materials, disposes the old ones, and takes the wet hook again', () => {
+    const materials = new Map<string, THREE.Material>();
+    const surfaces: VolcanoSurface[] = (['lava', 'basalt'] as const).map((look) => ({ look, mesh: new THREE.Mesh() }));
+    remakeVolcanoSurfaces(surfaces, materials, 2);
+    let disposed = 0;
+    for (const material of materials.values()) material.addEventListener('dispose', () => disposed++);
+    remakeVolcanoSurfaces(surfaces, materials, 0);
+    assert.equal(disposed, 2);
+    for (const { look, mesh } of surfaces) assert.equal(mesh.material, materials.get(look));
+    assert.equal((surfaces[0].mesh.material as THREE.ShaderMaterial).defines.LAVA_DETAIL, 0);
+    const basalt = surfaces[1].mesh.material as THREE.MeshStandardMaterial;
+    assert.equal(compose(basalt).fragment, FRAGMENT_STUB, 'plain charcoal');
+    new WetGround(rainReach([], { minX: -200, maxX: 200, minZ: -200, maxZ: 200 }), materials.values(), false);
+    assertComposes(compose(basalt).fragment, WET_USES);
+  });
 });

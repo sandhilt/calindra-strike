@@ -371,6 +371,16 @@ export function createScenarioExplorer(
     return vent?.kind === 'volcanoSmoke' ? { x: vent.x, y: vent.y, z: vent.z } : undefined;
   }
 
+  function dropEruptionViews() {
+    eruptionLava?.mesh.removeFromParent();
+    eruptionLava?.dispose();
+    eruptionLava = undefined;
+    eruptionLavaMap = undefined;
+    eruptionGlow?.sprite.removeFromParent();
+    eruptionGlow?.dispose();
+    eruptionGlow = undefined;
+  }
+
   /**
    * Lava, glow, banner and particles follow the row: the lava and the crater glow only on the map that erupts, dropped again
    * on any other map or on none. The particles are the match's plan (`eruptionBursts`), spawned on the explorer's effects.
@@ -378,15 +388,7 @@ export function createScenarioExplorer(
   function syncEruption(now: number, dt: number) {
     const wanted = map.erupts === true && eruption !== 'none';
     const vent = wanted ? ventOf(map) : undefined;
-    if (!wanted || eruptionLavaMap !== map) {
-      eruptionLava?.mesh.removeFromParent();
-      eruptionLava?.dispose();
-      eruptionLava = undefined;
-      eruptionLavaMap = undefined;
-      eruptionGlow?.sprite.removeFromParent();
-      eruptionGlow?.dispose();
-      eruptionGlow = undefined;
-    }
+    if (!wanted || eruptionLavaMap !== map) dropEruptionViews();
     if (wanted && !eruptionLava) {
       eruptionLava = createEruptionLava(map, QUALITY[quality]);
       eruptionLavaMap = map;
@@ -440,12 +442,16 @@ export function createScenarioExplorer(
   let volcanoLifeMap: MapDef | undefined;
   let lifeStartMs: number | undefined;
   let smallEruptions: SmallEruptions | undefined;
+  function dropVolcanoLife() {
+    volcanoLife?.dispose();
+    volcanoLife = undefined;
+    volcanoLifeMap = undefined;
+  }
+
   function syncVolcanoLife(now: number, dt: number) {
     const vent = map.erupts === true ? ventOf(map) : undefined;
     if (!vent || QUALITY[quality].volcanoLife <= 0) {
-      volcanoLife?.dispose();
-      volcanoLife = undefined;
-      volcanoLifeMap = undefined;
+      dropVolcanoLife();
       return;
     }
     if (volcanoLifeMap !== map) {
@@ -517,6 +523,21 @@ export function createScenarioExplorer(
     if (moment.level > 0 && standIn.root.visible) burnFire.claim(standIn.root, moment.level, moment.stature, moment.tilt, 0, auraElapsed);
     burnFire.end(dt, auraElapsed);
     burnFire.setScreen(moment.screen, batchPulse(auraElapsed, moment.screen > 0.5));
+  }
+
+  /**
+   * The volcano's and the fire's views hold the tier they were built on. The volcano's go and the next frame builds the new
+   * tier's; the fire is replaced at once, so its burning corpse keeps its time.
+   */
+  function rebuildTierViews() {
+    dropEruptionViews();
+    dropVolcanoLife();
+    const old = burnFire;
+    if (!old) return;
+    const gun = getGun();
+    burnFire = new BurnView(scene, gun.scene, gun.camera, QUALITY[quality].burning);
+    old.handOver(burnFire);
+    old.dispose();
   }
 
   /** The screen-edge glow, as the first-person view shows it. Its classes change only here, on the aura or the tier. */
@@ -1075,6 +1096,7 @@ export function createScenarioExplorer(
     applyShadowQuality(world.sun, QUALITY[quality]);
     world.setQuality(QUALITY[quality]);
     effects?.setQuality(quality);
+    rebuildTierViews();
     activeScene?.setQuality?.();
     carrierLaptop?.setScreenRefreshMs(QUALITY[quality].laptopScreenRefreshMs);
     resize();

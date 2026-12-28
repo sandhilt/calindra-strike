@@ -15,7 +15,7 @@ import { WetGround } from './wet-ground.ts';
 import { GroundHitsView } from './ground-hits-view.ts';
 import { needsRainReach, rainReach, type RainReach } from './rain-wet.ts';
 import { lavaMaterial, pixelScaleOf, setVolcanoFrame } from './volcano-lava.ts';
-import { basaltMaterial } from './volcano-rock.ts';
+import { basaltMaterial, remakeVolcanoSurfaces, type VolcanoSurface } from './volcano-rock.ts';
 import type { LavaDetail } from './volcano-lava.ts';
 import { signMaterial } from './store-signs.ts';
 import { TEX, TEX_SCALE } from './textures.ts';
@@ -468,6 +468,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     }
   }
 
+  const volcanoSurfaces: VolcanoSurface[] = [];
   for (const [mat, bk] of buckets) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(bk.pos, 3));
@@ -483,6 +484,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     mesh.castShadow = caster;
     mesh.receiveShadow = mat !== 'lime' && mat !== 'glass' && mat !== 'water' && mat !== 'ice' && mat !== 'lava';
     if (mat === 'glass' || mat === 'water' || mat === 'ice') mesh.renderOrder = 5;
+    if (mat === 'lava' || mat === 'basalt') volcanoSurfaces.push({ look: mat, mesh });
     group.add(mesh);
   }
 
@@ -551,6 +553,15 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     wetPuddles = quality.wetPuddles;
   }
   setWetQuality(profile);
+  let lavaDetail = profile.lavaDetail;
+  function setLavaQuality(quality: QualityProfile): void {
+    if (quality.lavaDetail === lavaDetail) return;
+    lavaDetail = quality.lavaDetail;
+    // The wet ground hooks the materials it was built with: it lets go here and `setWetQuality` hooks the new ones.
+    wet?.dispose();
+    wet = undefined;
+    remakeVolcanoSurfaces(volcanoSurfaces, materials, lavaDetail);
+  }
   let groundHits: GroundHitsView | undefined;
   let hitsShare = 0;
   function setHitsQuality(quality: QualityProfile): void {
@@ -665,6 +676,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       props.setQuality(next);
       setSnowQuality(next);
       setWeatherQuality(next);
+      setLavaQuality(next);
       setWetQuality(next);
       setHitsQuality(next);
       setSkyQuality(next);

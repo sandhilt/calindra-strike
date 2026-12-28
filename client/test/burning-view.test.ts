@@ -129,3 +129,30 @@ describe('lying flame height', () => {
     for (let t = 0; t < 10; t += 0.37) assert.ok(Math.abs(burnFlicker(t, 1) - 1) <= 0.12 + 1e-9);
   });
 });
+
+describe('a tier change', () => {
+  it('moves a burning corpse to the new view with the time it has left, and clears the old one', () => {
+    const old = burnView();
+    const root = lyingBody('x');
+    old.scene.add(root);
+    old.view.addCorpse(root, BURN_CORPSE_SECONDS);
+    runBurn(old.view, 0, 1);
+    const next = burnView();
+    next.scene.add(root);
+    old.view.handOver(next.view);
+    old.view.dispose();
+    assert.equal(old.scene.children.length, 0, 'the old fire left its scene, and the body moved to the new one');
+    const reached = runBurn(next.view, 1, BURN_CORPSE_SECONDS - 0.2);
+    assert.equal(flameMesh(next.scene).visible, true, 'still burning just before the first time is up');
+    runBurn(next.view, reached, BURN_CORPSE_SECONDS + 0.2);
+    assert.equal(flameMesh(next.scene).visible, false, 'the time did not start over');
+  });
+
+  it('builds no screen fire, embers or smoke on performance', () => {
+    const scene = new THREE.Scene();
+    const screen = new THREE.Scene();
+    new BurnView(scene, screen, new THREE.PerspectiveCamera(), QUALITY.performance.burning);
+    assert.equal(screen.children.length, 0);
+    assert.equal(scene.children.length, 1, 'the one flame sheet');
+  });
+});

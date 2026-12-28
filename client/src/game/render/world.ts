@@ -11,6 +11,7 @@ import { buildProps } from './props.ts';
 import type { SightLine, Watched } from './security-cameras.ts';
 import { SnowView } from './snow.ts';
 import { WeatherView } from './weather-view.ts';
+import { WetGround } from './wet-ground.ts';
 import { signMaterial } from './store-signs.ts';
 import { TEX, TEX_SCALE } from './textures.ts';
 import { isPhoneScreenLook, PHONE_LOOKS, pictureOf, type PhoneScreenLook } from './phone-screen-look.ts';
@@ -513,6 +514,16 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     weatherShare = share;
   }
   setWeatherQuality(profile);
+  let wet: WetGround | undefined;
+  let wetPuddles = false;
+  function setWetQuality(quality: QualityProfile): void {
+    const wanted = map.weather !== undefined && quality.wetGround;
+    if (wanted && wet && wetPuddles === quality.wetPuddles) return;
+    wet?.dispose();
+    wet = wanted ? new WetGround(map, materials.values(), quality.wetPuddles) : undefined;
+    wetPuddles = quality.wetPuddles;
+  }
+  setWetQuality(profile);
   const dome = skyDome(map, profile.skyClouds);
   let skyClouds = profile.skyClouds;
   function setSkyQuality(quality: QualityProfile): void {
@@ -603,11 +614,13 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       props.update(dt, serverTick);
       if (camera) snow?.update(dt, camera);
       if (camera && weatherLevels) weather?.update(dt, camera, weatherLevels);
+      if (weatherLevels) wet?.update(dt, weatherLevels.rain);
     },
     setQuality(next) {
       props.setQuality(next);
       setSnowQuality(next);
       setWeatherQuality(next);
+      setWetQuality(next);
       setSkyQuality(next);
     },
     setWeather(mix) {
@@ -618,6 +631,8 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       snow = undefined;
       weather?.dispose();
       weather = undefined;
+      wet?.dispose();
+      wet = undefined;
       scene.remove(group);
       group.traverse((o) => {
         if (o instanceof THREE.InstancedMesh) o.dispose();

@@ -57,33 +57,38 @@ const fenrir: MovesTrack = {
   ],
 };
 
-/** Surtr 550: the gun is canted over on its side for the change and rights itself as the long side handle is worked. */
+/** Surtr 550: the gun rolls about 80 degrees so its underside faces the player, the magazine goes in sideways, and it is turned back while the side handle is pulled long. */
 const surtr: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.15, gun: { roll: 0.32, side: 1.5 } }),
-    key({ phase: 'bolt', at: 0.7, gun: { roll: 0.32, side: 1.5 } }),
+    key({ phase: 'out', at: 0.3, gun: { roll: 1.4, side: 1.5 } }),
+    key({ phase: 'in', at: 0.25, spare: { rz: 1.2 } }),
+    key({ phase: 'in', at: 0.7, spare: { rz: 0 } }),
+    key({ phase: 'in', at: 0.9, bolt: { pull: 0 } }),
+    key({ phase: 'bolt', at: 0.1, gun: { roll: 1.4, side: 1.5 }, bolt: { pull: 0.8 } }),
+    key({ phase: 'bolt', at: 0.6, bolt: { pull: 0.8 } }),
+    key({ phase: 'bolt', at: 0.72, gun: { roll: 0, side: 0 }, bolt: { pull: 0 } }),
   ],
 };
 
-/** Trovão 12: turned belly up, the rounds are thumbed in one by one, turned back and pumped. */
+/** Trovão 12: turned belly up with the loading port facing the player in the middle of the view, the rounds are thumbed in one by one, then it is turned back and pumped once, hard. */
 const trovao: MovesTrack = {
   keys: [
-    key({ phase: 'start', at: 1, gun: { roll: 1.05, up: -1 } }),
-    key({ phase: 'load', at: 1, gun: { roll: 1.05, up: -1 } }),
-    key({ phase: 'pump', at: 0.6, gun: { roll: 0.4, up: -0.5 } }),
-    key({ phase: 'pump', at: 0.95, gun: { roll: 0, up: 0 } }),
+    key({ phase: 'start', at: 1, gun: { roll: 1.0, up: 0.6 } }),
+    key({ phase: 'load', at: 1, gun: { roll: 1.0, up: 0.6 } }),
+    key({ phase: 'pump', at: 0.5, gun: { roll: 0.4, up: 0.2 } }),
+    key({ phase: 'pump', at: 0.7, gun: { roll: 0, up: -0.4, toward: -0.6 } }),
+    key({ phase: 'pump', at: 0.9, gun: { roll: 0, up: 0, toward: 0 } }),
   ],
 };
 
-/** Tempestade X14: rolled onto its side at once, rounds fed into the side port, and the release slapped to run it home. */
+/** Tempestade X14: stays upright but swings its right side towards the player, muzzle to the left. Shells go into the side port, and the run ends with a tap on the bolt release instead of a pump. */
 const tempestade: MovesTrack = {
   keys: [
-    key({ phase: 'start', at: 1, gun: { roll: 1.0, side: 2 } }),
-    key({ phase: 'load', at: 1, gun: { roll: 1.0, side: 2 } }),
-    key({ phase: 'load', at: 1, gun: { up: 0 } }),
-    key({ phase: 'pump', at: 0, gun: { roll: 1.0, side: 2 } }),
-    key({ phase: 'pump', at: 0.2, gun: { up: -0.8 } }),
-    key({ phase: 'pump', at: 0.95, gun: { roll: 0, side: 0, up: 0 } }),
+    key({ phase: 'start', at: 1, gun: { roll: 0.9, yaw: 0.5, side: 1 } }),
+    key({ phase: 'load', at: 1, gun: { roll: 0.9, yaw: 0.5, side: 1 } }),
+    key({ phase: 'pump', at: 0.5, gun: { roll: 0.3, yaw: 0.25, side: 0.5 } }),
+    key({ phase: 'pump', at: 0.8, gun: { roll: 0, yaw: 0, side: 0, up: -0.4 } }),
+    key({ phase: 'pump', at: 0.92, gun: { up: 0 } }),
   ],
 };
 

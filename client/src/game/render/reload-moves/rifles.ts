@@ -81,12 +81,15 @@ const freyr: MovesTrack = {
   ],
 };
 
+/** About 50 degrees, the butt turned toward the middle of the view, so the magazine rises into the lower part of the frame. */
+const VIDAR_ROLL = -0.87;
+
 /** Vidar AUG: the gun rolls over so the rear well faces up, the clear magazine is laid in from above and tapped. */
 const vidar: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.3, gun: { roll: 2.3 } }),
-    key({ phase: 'in', at: 0.6, gun: { roll: 2.3 } }),
-    key({ phase: 'bolt', at: 0.2, gun: { roll: 2.3 } }),
+    key({ phase: 'out', at: 0.3, gun: { roll: VIDAR_ROLL } }),
+    key({ phase: 'in', at: 0.6, gun: { roll: VIDAR_ROLL } }),
+    key({ phase: 'bolt', at: 0.2, gun: { roll: VIDAR_ROLL } }),
     key({ phase: 'bolt', at: 0.7, gun: { roll: 0 } }),
   ],
 };

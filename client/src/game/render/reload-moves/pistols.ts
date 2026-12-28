@@ -66,15 +66,21 @@ const huginn: MovesTrack = {
 };
 
 /**
- * Corvos: one gun at a time. `pairCursor` gives each gun its own exchange in turn, and the gun in its exchange is turned up
- * to the eye with the grip toward the player, so its empty falls toward the camera and the fresh magazine goes in there. The
- * other gun waits at rest, and both slides close together in the bolt phase.
+ * Corvos: one gun at a time. `pairCursor` gives each gun its own exchange in turn. The gun being loaded tips its muzzle up and
+ * turns its grip toward the middle of the view, so the empty drops out downwards and the fresh magazine comes up from below
+ * into the grip, where the other hand holds it (the forearm stays below the view's middle). Then it goes back to rest. The other
+ * gun waits at rest, and both slides close together in the bolt phase.
  */
 const corvos: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.2, gun: { pitch: -1.2, side: 7, toward: 4 } }),
-    key({ phase: 'in', at: 0.9, gun: { pitch: -1.2, side: 7, toward: 4 } }),
-    key({ phase: 'in', at: 1, gun: { pitch: 0, side: 0, toward: 0 } }),
+    key({ phase: 'out', at: 0.2, gun: { pitch: 1.1, roll: -0.6, side: 6, toward: 2 } }),
+    key({ phase: 'out', at: 0.35, old: { y: 0 } }),
+    key({ phase: 'out', at: 0.59, old: { y: -8 } }),
+    key({ phase: 'out', at: 0.99, spare: { y: -6 }, old: { y: -8 } }),
+    key({ phase: 'in', at: 0.3, spare: { y: -6 } }),
+    key({ phase: 'in', at: 0.75, spare: { y: 0 } }),
+    key({ phase: 'in', at: 0.9, gun: { pitch: 1.1, roll: -0.6, side: 6, toward: 2 } }),
+    key({ phase: 'in', at: 1, gun: { pitch: 0, roll: 0, side: 0, toward: 0 } }),
   ],
 };
 

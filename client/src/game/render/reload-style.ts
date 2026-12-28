@@ -207,28 +207,28 @@ export const RELOAD_STYLES = {
   }),
 
   // Submachine guns.
-  /** Brokkr SMG: the handle is pulled up into its notch and slapped down and forward, the fastest way home of any gun. */
+  /** Brokkr SMG: the empty falls by its own weight, the fresh one is knocked home and the handle on the right is drawn and let go. */
   smgHkSlap: exchange({ moves: SMG_MOVES.smgHkSlap,
-    release: 'stripped', clearAt: 0.66, approach: 0.44, rockRad: 0.35, spareFrom: [0, 0],
-    seat: [-0.02, 0.16], seatTaps: 1, dip: 0.45, settle: [0.5, 1],
-    action: { pull: 1, lift: true, hand: 'support', work: [0.1, 0.46, 0.48, 0.58] },
+    release: 'drops', clearAt: 0.78, approach: 0.5, rockRad: 0.2, spareFrom: [0, 0],
+    seat: [-0.02, 0.16], seatTaps: 1, dip: 0, settle: [0.6, 1],
+    action: { pull: 1, lift: true, hand: 'support', work: [0.18, 0.4, 0.48, 0.58] },
   }),
-  /** Loki M10: the magazine lives in the grip, so the gun is rolled right over to feed it. */
+  /** Loki M10: the magazine lives in the grip and is swapped fast; the bolt, held open, is let go by a slap on its release. */
   smgGripFed: exchange({ moves: SMG_MOVES.smgGripFed,
-    release: 'drops', clearAt: 0.56, approach: 0.32, rockRad: 0, spareFrom: [0, 0],
-    seat: [-0.03, 0.13], seatTaps: 1, dip: 0.6, settle: [0.42, 0.85],
-    action: { pull: 0.55, lift: false, hand: 'support', work: [0.06, 0.26, 0.28, 0.38] },
+    release: 'drops', clearAt: 0.62, approach: 0.45, rockRad: 0, spareFrom: [0, 0],
+    seat: [-0.03, 0.13], seatTaps: 1, dip: 0, settle: [0.6, 1],
+    action: { pull: 0, lift: false, hand: 'support', work: [0.06, 0.26, 0.28, 0.38] },
   }),
-  /** Hel TMP: held close to the chest, a short magazine pushed a short way and the catch flicked. */
+  /** Hel TMP: the handle is locked back first, the magazine is rocked out and in by hand, and the handle is slapped down. */
   smgCloseHold: exchange({ moves: SMG_MOVES.smgCloseHold,
-    release: 'drops', clearAt: 0.5, approach: 0.26, rockRad: 0.12, spareFrom: [0, 3],
-    seat: [-0.02, 0.1], seatTaps: 1, dip: 0.7, settle: [0.35, 0.7],
-    action: { pull: 0.3, lift: false, hand: 'support', work: [0.05, 0.18, 0.2, 0.28] },
+    release: 'stripped', clearAt: 0.64, approach: 0.45, rockRad: 0.6, spareFrom: [0, 0],
+    seat: [-0.02, 0.1], seatTaps: 1, dip: 0, settle: [0.6, 1],
+    action: { pull: 0, lift: false, hand: 'support', work: [0.05, 0.18, 0.2, 0.28] },
   }),
   /** Valquíria U45: the empty drops free and the handle on the left is drawn its full stroke and released. */
   smgLeftRack: exchange({ moves: SMG_MOVES.smgLeftRack,
     release: 'drops', clearAt: 0.64, approach: 0.48, rockRad: 0.2, spareFrom: [0, 0],
-    seat: [-0.02, 0.18], seatTaps: 1, dip: 0.4, settle: [0.52, 1],
+    seat: [-0.02, 0.18], seatTaps: 1, dip: 0, settle: [0.6, 1],
     action: { pull: 1, lift: false, hand: 'support', work: [0.1, 0.44, 0.46, 0.58] },
   }),
   /** Skadi P90: the magazine lies on top, so the empty is lifted off and a fresh one laid on from the front. */

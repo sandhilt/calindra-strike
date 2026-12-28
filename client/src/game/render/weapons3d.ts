@@ -899,13 +899,15 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
     rig.magDown = magDownFor(magazine.shape[5]);
   }
   const smgHandle = part(g, 0, 0, 0);
-  bx(smgHandle, 1.4, 1.2, 2.6, mats.steel, 2.1, 2.6, -2);
+  const { leftHandleY } = geometry;
+  const [handleX, handleY] = leftHandleY === undefined ? [2.1, 2.6] : [-geometry.receiver[0] / 2 - 0.65, leftHandleY];
+  bx(smgHandle, 1.4, 1.2, 2.6, mats.steel, handleX, handleY, -2);
   rig.magazine = smgMag;
   rig.bolt = smgHandle;
   rig.boltPull.set(0, 0, 4.5);
-  // The handle stands clear on the right of the receiver, so the supporting hand comes off the magazine onto it, and it rides
+  // The handle stands clear of the side of the receiver, so the supporting hand comes off the magazine onto it, and it rides
   // up into its notch before it is drawn (the Brokkr's slap).
-  rig.supportBoltGrip = new THREE.Vector3(2.6, 2.6, -2);
+  rig.supportBoltGrip = new THREE.Vector3(leftHandleY === undefined ? 2.6 : handleX - 0.5, handleY, -2);
   rig.boltLift = HANDLE_NOTCH_UNITS;
 }
 

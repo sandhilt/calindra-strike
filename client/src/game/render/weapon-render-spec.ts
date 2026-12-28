@@ -72,7 +72,11 @@ export interface GeometryByFamily {
     /** The named parts that dress the pistol: the slide, the frame and the magazine each take some. */
     style: Readonly<Record<string, PistolPart>>;
   };
-  smg: { receiver: Box; barrel: Box; stock: SmgStock; magazine: SmgMagazine };
+  smg: {
+    receiver: Box; barrel: Box; stock: SmgStock; magazine: SmgMagazine;
+    /** The charging handle stands on the left of the receiver, facing the eye and the supporting hand, at this height (HK style). */
+    leftHandleY?: number;
+  };
   rifle: {
     receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture;
     /** 'none' leaves the sight to the spec's `dot`, the reflex sight on the receiver. */
@@ -444,6 +448,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     reload: 'smgHkSlap',
     geometry: {
       receiver: [3, 4.5, 12, 1.5, -3],
+      leftHandleY: 3.3,
       barrel: [1.1, 1.1, 5, 1.6, -11.5],
       stock: { kind: 'skeleton', shape: [0.8, 3, 9, 1.2, 7], finish: 'steel' },
       magazine: { kind: 'straight', shape: [2, 9, 2.6, -4, -5.5, 0.08] },
@@ -734,6 +739,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     voice: { noiseFreq: 1950, noiseQ: 0.8, decay: 0.09, thump: 115, thumpDecay: 0.06, tail: 0.28, gain: 0.63, crack: 2900 },
     geometry: {
       receiver: [3.6, 4.5, 9.5, 1.5, -2],
+      leftHandleY: 3.3,
       barrel: [1.35, 1.35, 2.4, 1.7, -7.7],
       stock: {
         finish: 'steel',
@@ -760,6 +766,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     voice: { noiseFreq: 2050, noiseQ: 0.8, decay: 0.09, thump: 130, thumpDecay: 0.055, tail: 0.23, gain: 0.65, crack: 2700 },
     geometry: {
       receiver: [2.8, 4.3, 10, 1.5, -3],
+      leftHandleY: 3.3,
       barrel: [2.65, 2.65, 14.8, 1.8, -15],
       stock: { kind: 'fixed', shape: [2.8, 2.6, 2, 1.1, 3], finish: 'poly' },
       magazine: { kind: 'straight', shape: [1.7, 8.8, 2.3, -4.55, 0.55, -0.26] },
@@ -779,6 +786,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     voice: { noiseFreq: 1700, noiseQ: 0.72, decay: 0.105, thump: 100, thumpDecay: 0.075, tail: 0.36, gain: 0.69, crack: 2650 },
     geometry: {
       receiver: [3.8, 4.9, 16, 1.2, -4.8],
+      leftHandleY: 3.3,
       barrel: [1.35, 1.35, 9, 1.7, -17],
       stock: { finish: 'poly', frame: [[1.45, 0.9, 10.5, 2.5, 8.1], [1.45, 0.85, 10.5, -0.05, 8.1], [1.9, 3.6, 0.95, 1.2, 13.1]] },
       magazine: { kind: 'straight', shape: [2.2, 9, 3.2, -4.35, -6, 0.02] },

@@ -264,8 +264,8 @@ test('the magazine guns all clear the empty, seat the spare and work the action 
     assert.equal(seated.spareLift, 0, `${def.tag}: the fresh magazine is home at the seating cue`);
     assert.equal(seated.sparePitch, 0, `${def.tag}: and straight`);
     assert.ok(seated.seatKick > 0, `${def.tag}: the gun takes the clack`);
-    // The AWP and the Ullr hold their bolts open through the change (their tracks, `reload-moves/long-guns.ts`); the rest keep it shut.
-    if (def.id !== WEAPON.SNIPER && def.id !== WEAPON.ULLR) assert.equal(seated.boltPull, 0, `${def.tag}: nothing is drawn back before the bolt phase`);
+    // The AWP, the Ullr, the Loki and the Hel hold their bolts open through the change (their tracks, `reload-moves/`); the rest keep it shut.
+    if (![WEAPON.SNIPER, WEAPON.ULLR, WEAPON.LOKI, WEAPON.HEL].some((id) => id === def.id)) assert.equal(seated.boltPull, 0, `${def.tag}: nothing is drawn back before the bolt phase`);
     assert.equal(seated.hand, 1, `${def.tag}: the hand is still on the magazine`);
 
     const [drawFrom, drawTo] = mechanism.action.work;

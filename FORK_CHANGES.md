@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- The explorer's **cadáver** burn starts with the fallen body from a `burn=corpse` URL and after a map change, not with a standing avatar.
 - The explorer no longer keeps the flood warning on screen during the soot phase: its banner hides when there is none.
 - Leaving the scenario explorer removes the eruption banner and frees the flood lava, the crater glow and the volcano particles.
 - A graphics tier chosen mid-match now applies to the volcano and the fire, in a match and in the scenario explorer: the flood lava, crater glow, particles, fire and the lava and basalt materials are rebuilt, so `desempenho` drops every extra and a higher tier gets them.

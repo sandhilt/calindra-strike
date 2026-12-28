@@ -511,8 +511,13 @@ export function createScenarioExplorer(
       carrierCorpse?.removeFromParent();
       carrierCorpse = undefined;
     }
+    fallBurningCorpse();
+  }
+
+  /** The cadáver's fall, from the row, the URL or a map change, with its fire still to be lit. */
+  function fallBurningCorpse() {
     corpseLit = false;
-    if (next === 'corpse') fallCarrier(null, CORPSE_STILL_SECONDS);
+    if (burn === 'corpse') fallCarrier(null, CORPSE_STILL_SECONDS);
   }
 
   function updateBurn(dt: number) {
@@ -1077,6 +1082,7 @@ export function createScenarioExplorer(
     if (!map.weather) sfx?.setWeatherBed(SILENT_WEATHER);
     orientSun();
     resetPose();
+    fallBurningCorpse();
     setPreview(preview);
     studio.mapChanged();
     restartLoops();
@@ -1326,6 +1332,7 @@ export function createScenarioExplorer(
   syncStandIn();
   syncEdge();
   holdCarrierFall();
+  fallBurningCorpse();
   if (start.mode) setPreview(start.mode);
   drawScenarioRows();
   resize();

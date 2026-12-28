@@ -160,3 +160,28 @@ test('the Nordic outfits are in the table and each has its own boxes', () => {
   for (const kit of kits()) shapes.add(JSON.stringify([kit.head, kit.torso, kit.feet]));
   assert.equal(shapes.size, kits().length, 'no two outfits share the same boxes');
 });
+
+test('the forge dwarf has a moustache, a beard in two ginger shades and two braids with iron rings', () => {
+  const kit = kitNamed('forge-dwarf');
+  const GINGER = 0xc8642a;
+  const GINGER_LIGHT = 0xe39a4f;
+  const IRON_RING = 0x8e979e;
+  const colours = new Set(kit.head.map((b) => b.color));
+  assert.ok(colours.has(GINGER) && colours.has(GINGER_LIGHT), 'the beard has two shades of ginger');
+  const beard = kit.head.filter((b) => b.color === GINGER || b.color === GINGER_LIGHT);
+  assert.ok(beard.every((b) => b.y + b.h / 2 <= VISOR.minY), 'the beard stays under the visor');
+  const braids = kit.head.filter((b) => b.color === GINGER_LIGHT && b.y < -20);
+  assert.equal(braids.length, 2, 'two braid tips');
+  assert.ok(Math.abs(braids[0].x + braids[1].x) < 0.01, 'the braids mirror each other');
+  const rings = kit.head.filter((b) => b.color === IRON_RING && b.y < -15);
+  assert.equal(rings.length, 2, 'each braid has an iron ring');
+  const widest = Math.max(...beard.map((b) => b.w));
+  assert.ok(Math.min(...beard.filter((b) => b.y < -20).map((b) => b.w)) < widest / 2, 'the beard tapers to the braids');
+});
+
+test('the forge dwarf belt is as wide as the body, so the waist line is straight', () => {
+  const kit = kitNamed('forge-dwarf');
+  const belt = kit.torso.find((b) => b.y === 1.4 && b.h === 3.2);
+  assert.ok(belt, 'the forge dwarf has a belt');
+  assert.ok(belt.w <= TORSO_HALF_WIDTH * 2 + 0.6, `the belt (${belt.w} wide) does not stick out past the body`);
+});

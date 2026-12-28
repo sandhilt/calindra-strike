@@ -49,6 +49,7 @@ const IRON = 0x8e979e;
 const BRASS = 0xc9962e;
 const LENS = 0x7fd3e0;
 const DWARF_BEARD = 0xc8642a;
+const DWARF_BEARD_LIGHT = 0xe39a4f;
 const APRON = 0x4e3524;
 const SOOT_LEATHER = 0x3b2516;
 const WOOD = 0x6b4226;
@@ -225,15 +226,25 @@ export const NORDIC_OUTFIT_KITS: { readonly [K in NordicOutfitKey]: OutfitKit } 
         box(3.4, 5, 0.6, x, 17.4, -7.7, BRASS),
         box(3.2, 3.2, 0.8, x, 17.4, -7.3, LENS),
       ]),
-      // A very wide, long ginger beard down to the belt, with two iron rings in it.
-      box(20, 29.2, 5.6, 0, -10.4, -8, DWARF_BEARD),
-      box(2.4, 1.6, 1.4, -4, -8, -11, IRON),
-      box(2.4, 1.6, 1.4, 4, -8, -11, IRON),
+      // A moustache in the lighter ginger, its ends curled up, under the visor.
+      box(15, 2.6, 2.6, 0, 3.8, -10.6, DWARF_BEARD_LIGHT),
+      ...[-1, 1].map((s) => box(2.4, 2.4, 2.4, s * 8.2, 3.2, -9.8, DWARF_BEARD_LIGHT)),
+      // The beard, in two shades of ginger and stepping in as it goes down. Each step sits a little further forward than the
+      // one above, so it reads as a beard with depth and not a flat board.
+      box(20, 6.2, 4.2, 0, -0.6, -8.2, DWARF_BEARD),
+      box(16, 9.7, 3.6, 0, -8.55, -9, DWARF_BEARD),
+      box(11, 5, 3.4, 0, -15.9, -9.6, DWARF_BEARD_LIGHT),
+      // Two braids hang from the last step, with a gap between them where the leather apron shows, each with an iron ring.
+      ...[-1, 1].flatMap((s) => [
+        box(3.4, 3.2, 3.4, s * 3.7, -20, -10, DWARF_BEARD),
+        box(4.2, 1.2, 4.2, s * 3.7, -22.2, -10, IRON),
+        box(3, 2.2, 3, s * 3.7, -23.9, -10, DWARF_BEARD_LIGHT),
+      ]),
     ],
     torso: [
-      // The belt is wider than the body, so it sits under the beard.
-      box(28, 3.2, 15.6, 0, 1.4, 0, SOOT_LEATHER),
-      box(3.4, 3, 1, 0, 1.4, -8.2, IRON),
+      // The belt is the same width and depth as the body, so the waist line is straight.
+      box(24.6, 3.2, 14.6, 0, 1.4, 0, SOOT_LEATHER),
+      box(3.4, 3, 1, 0, 1.4, -7.8, IRON),
       // A soot-brown leather apron below the beard.
       box(15.4, 12.4, 1.2, 0, -5.2, -9, APRON),
       // A hammer on the back, its head across the pack.

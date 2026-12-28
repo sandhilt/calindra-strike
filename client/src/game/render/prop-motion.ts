@@ -166,6 +166,15 @@ export interface SmokeLook {
 export const VOLCANO_SMOKE_LOOK: SmokeLook = { rise: VOLCANO_PUFF_RISE_UNITS, maxAlpha: VOLCANO_PUFF_MAX_ALPHA };
 export const CHIMNEY_SMOKE_LOOK: SmokeLook = { rise: 170, maxAlpha: 0.5 };
 
+/** The crater's light on a plume's base (0..1, tuning value): the soot near the vent takes it from below, and the column goes dark above. */
+export const PLUME_LIT_SHARE = 0.55;
+
+/** How much of the crater's orange lights a puff at `heightShare` (0 at the vent, 1 at the top of its rise): a square fall-off. */
+export function plumeLitShare(heightShare: number): number {
+  const t = Math.min(1, Math.max(0, heightShare));
+  return PLUME_LIT_SHARE * (1 - t) * (1 - t);
+}
+
 export interface VolcanoPuffPose {
   /** Horizontal offset from the crater centre along X, in units. */
   x: number;

@@ -72,6 +72,14 @@ export function eruptionMood(view: EruptionView | null, nowMs: number, lastFlood
   return { glow: 0, flood: 0, soot: lastFloodEndMs > 0 ? clamp01(1 - sinceMs / SOOT_CLEAR_MS) : 0 };
 }
 
+/** The soot that lies on the volcano's ground all match, 0..1 (tuning value). The flood takes it to full. */
+const VOLCANO_SOOT_BASE = 0.45;
+
+/** The soot on the scenery 0..1: never below the base on a map that erupts, none on any other. */
+export function sootCover(erupts: boolean, mood: Pick<EruptionMood, 'soot'> | null): number {
+  return erupts ? Math.max(VOLCANO_SOOT_BASE, mood?.soot ?? 0) : 0;
+}
+
 /** Whether the mood changes nothing on screen, so the day look can keep its cheap path. */
 export function eruptionIdle(mood: EruptionMood): boolean {
   return mood.glow === 0 && mood.flood === 0 && mood.soot === 0;

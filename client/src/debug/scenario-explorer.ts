@@ -46,13 +46,16 @@ import { SCENARIOS } from '../game/laptop/scenarios.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { SKY_CHOICES, climateChoicesOf, climateFunction, climateOnMap, eclipseFormed, skyStateOf, skyViewAngles, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
 import { dayCycleAt, type DayCycle } from '@calindra-strike/shared';
+import { ERUPTION_FLOOD_HEIGHT_UNITS } from '@calindra-strike/shared';
 import { DAY_EXPOSURE, buildLooks, createLook, dimForSolarEclipse, mixLooks, type DayLook } from '../game/render/day-look.ts';
 import { advanceCloudDrift, createCloudDrift } from '../game/render/cloud-drift.ts';
 import { gradeForWeather } from '../game/render/weather-look.ts';
 import { gradeForEruption } from '../game/render/eruption-look.ts';
 import { createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from '../game/render/eruption-lava.ts';
+import { VolcanoLife } from '../game/render/volcano-life-view.ts';
+import { SmallEruptions } from '../game/render/volcano-life.ts';
 import { ashSpot, eruptionBursts } from '../game/eruption-fx.ts';
-import { floodSecondsOf, eruptionBanner } from '../game/eruption.ts';
+import { floodSecondsOf, floodShare, eruptionBanner, sootCover } from '../game/eruption.ts';
 import { ERUPTION_CHOICES, explorerEruption, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
 
@@ -411,6 +414,44 @@ export function createScenarioExplorer(
         }
       }
     }
+  }
+
+  /**
+   * The living volcano runs on the Vulcão whatever the **erupção** row says: its small eruptions and particles, and the
+   * flood's bubbles and fountain while the row shows the eruption. Its clock starts when the explorer does.
+   */
+  let volcanoLife: VolcanoLife | undefined;
+  let volcanoLifeMap: MapDef | undefined;
+  let lifeStartMs: number | undefined;
+  let smallEruptions: SmallEruptions | undefined;
+  function syncVolcanoLife(now: number, dt: number) {
+    const vent = map.erupts === true ? ventOf(map) : undefined;
+    if (!vent || QUALITY[quality].volcanoLife <= 0) {
+      volcanoLife?.dispose();
+      volcanoLife = undefined;
+      volcanoLifeMap = undefined;
+      return;
+    }
+    if (volcanoLifeMap !== map) {
+      volcanoLife?.dispose();
+      volcanoLife = new VolcanoLife(map, new THREE.Vector3(vent.x, vent.y, vent.z), QUALITY[quality]);
+      volcanoLifeMap = map;
+      scene.add(volcanoLife.root);
+    }
+    lifeStartMs ??= now;
+    smallEruptions ??= new SmallEruptions(0);
+    const state = eruptionState;
+    const eruptionNow = state?.at ?? 0;
+    volcanoLife?.update(dt, {
+      nowMs: eruptionNow,
+      eruption: state?.view ?? null,
+      flood: state ? floodShare(state.view, state.at) : 0,
+      lavaY: state ? floodShare(state.view, state.at) * ERUPTION_FLOOD_HEIGHT_UNITS : -3,
+      embers: levels.embers,
+      small: smallEruptions.at(now - lifeStartMs),
+      camera,
+      viewportHeightPx: renderer.domElement.height,
+    });
   }
 
   /** The aura row. The stand-in is built on first use and kept in the scene only while the aura is on. */
@@ -927,6 +968,10 @@ export function createScenarioExplorer(
     }
     eruptionState = map.erupts === true ? explorerEruption(eruption, now, eruptionFloodAt) : null;
     if (eruptionState) gradeForEruption(graded, eruptionState.mood);
+    if (map.erupts === true) {
+      const mood = eruptionState?.mood ?? null;
+      world.setVolcano({ time: now / 1000, flood: mood?.flood ?? 0, glow: mood?.glow ?? 0, soot: sootCover(true, mood), viewportHeightPx: renderer.domElement.height }, camera);
+    }
     world.setSky(skyState.moon, skyState.lunar, skyState.solar, skyState.progress);
     world.applyLook(graded);
     renderer.toneMappingExposure = graded.exposure;
@@ -1255,6 +1300,7 @@ export function createScenarioExplorer(
       world.sky.position.copy(camera.position);
       applyLight(now);
       syncEruption(now, dt);
+      syncVolcanoLife(now, dt);
       world.update(dt, Math.round(now / TICK_MS), camera.position);
       if (world.watching()) {
         // Walking, the visitor is the walker in their own stance; flying, a standing figure under the camera.

@@ -79,16 +79,42 @@ const loki: MovesTrack = {
   ],
 };
 
-/**
- * Hel TMP: the gun comes up close to the face with the muzzle to the upper left, a blind feed by one hand, and a flick of the
- * wrist that closes it; nothing is held on the bolt.
- */
+/** Side on and canted a little, the handle on the left facing the eye. */
+const HEL_HANDLE_UP: GunMove = { roll: 0.35, yaw: 1.2, pitch: 0.05, side: 6, up: 6, toward: -8 };
+const HEL_WELL_UP: GunMove = { roll: -0.6, yaw: 1.15, pitch: 0.4, side: 6, up: 8, toward: -8 };
+/** From the resting grip under the barrel to the handle's grip. */
+/** The hand under the handle while it is drawn. The stripping hand is already on its way to the magazine under these offsets, so each
+ * key carries the share it has to undo (tuning values, checked in the viewer). */
+const HEL_TO_HANDLE = { x: -3.4, y: 3.5, z: 4.4 } as const;
+const HEL_DRAWN = { x: -2.8, y: 8.6, z: 4.4 } as const;
+const HEL_CAUGHT = { x: -2.6, y: 11.4, z: 2.5 } as const;
+
+/** Hel TMP: the handle is drawn and caught in its notch, the magazine rocked out and in, and the handle slapped down out of it. */
 const hel: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.18, gun: { toward: 4, up: 1, pitch: 0.25, yaw: 0.35 } }),
-    key({ phase: 'in', at: 0.95, gun: { toward: 4, up: 1, pitch: 0.25, yaw: 0.35 } }),
-    key({ phase: 'bolt', at: 0.12, gun: { roll: 0.2, toward: 4, up: 1, pitch: 0.25, yaw: 0.35 } }),
-    key({ phase: 'bolt', at: 0.3, gun: { roll: 0, toward: 0, up: 0, pitch: 0, yaw: 0 } }),
+    key({ phase: 'out', at: 0, support: AT_GRIP, bolt: { pull: 0, lift: 0 } }),
+    key({ phase: 'out', at: 0.12, gun: HEL_HANDLE_UP, support: HEL_TO_HANDLE, bolt: { pull: 0 } }),
+    key({ phase: 'out', at: 0.24, support: HEL_DRAWN, bolt: { pull: 1, lift: 0 } }),
+    key({ phase: 'out', at: 0.3, support: HEL_CAUGHT, bolt: { lift: 1 }, gun: HEL_HANDLE_UP }),
+    key({ phase: 'out', at: 0.45, support: AT_GRIP, gun: HEL_WELL_UP }),
+    key({ phase: 'out', at: 0.47, old: SEATED }),
+    key({ phase: 'out', at: 0.55, old: { y: 6, rx: -1, z: 3 } }),
+    key({ phase: 'out', at: 0.64, old: { y: 9, rx: -1.2, z: 5 } }),
+    // The fresh one shows where the empty was let go, so the hand never leaves a magazine between them.
+    key({ phase: 'out', at: 0.72, old: { y: 9, rx: -1.2, z: 5 }, spare: { y: 9, z: 5, rx: -1.2 } }),
+    key({ phase: 'out', at: 1, old: { y: 9, rx: -1.2, z: 5 }, spare: { y: 6, z: 0, rx: -0.6 } }),
+    key({ phase: 'in', at: 0.2, spare: { y: 4, z: -4 } }),
+    key({ phase: 'in', at: 0.45, spare: { y: -1, z: -1, rx: -1 } }),
+    key({ phase: 'in', at: 0.75, spare: SEATED }),
+    key({ phase: 'in', at: 0.75, gun: HEL_WELL_UP }),
+    key({ phase: 'in', at: 0.8, support: AT_GRIP }),
+    key({ phase: 'bolt', at: 0.12, gun: HEL_HANDLE_UP, support: { x: -2, y: 7, z: -5 } }),
+    key({ phase: 'bolt', at: 0.22, support: { x: -2, y: 7, z: -5 }, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.3, support: { x: -1, y: 1.4, z: 0 }, bolt: { lift: 0 }, gun: HEL_HANDLE_UP }),
+    key({ phase: 'bolt', at: 0.36, support: { x: -1, y: -2, z: -4.5 }, bolt: { pull: 0 }, gun: { ...HEL_HANDLE_UP, pitch: -0.05, up: 6 } }),
+    key({ phase: 'bolt', at: 0.55, support: { x: -5, y: 4, z: 0 }, gun: HEL_HANDLE_UP }),
+    key({ phase: 'bolt', at: 0.93, support: AT_GRIP }),
+    key({ phase: 'bolt', at: 0.97, gun: LEVEL }),
   ],
 };
 

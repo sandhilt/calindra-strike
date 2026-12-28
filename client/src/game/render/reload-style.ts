@@ -208,11 +208,11 @@ export const RELOAD_STYLES = {
     seat: [-0.03, 0.13], seatTaps: 1, dip: 0, settle: [0.6, 1],
     action: { pull: 0, lift: false, hand: 'support', work: [0.06, 0.26, 0.28, 0.38] },
   }),
-  /** Hel TMP: held close to the chest, a short magazine pushed a short way and the catch flicked. */
+  /** Hel TMP: the handle is locked back first, the magazine is rocked out and in by hand, and the handle is slapped down. */
   smgCloseHold: exchange({ moves: SMG_MOVES.smgCloseHold,
-    release: 'drops', clearAt: 0.5, approach: 0.26, rockRad: 0.12, spareFrom: [0, 3],
-    seat: [-0.02, 0.1], seatTaps: 1, dip: 0.7, settle: [0.35, 0.7],
-    action: { pull: 0.3, lift: false, hand: 'support', work: [0.05, 0.18, 0.2, 0.28] },
+    release: 'stripped', clearAt: 0.64, approach: 0.45, rockRad: 0.6, spareFrom: [0, 0],
+    seat: [-0.02, 0.1], seatTaps: 1, dip: 0, settle: [0.6, 1],
+    action: { pull: 0, lift: false, hand: 'support', work: [0.05, 0.18, 0.2, 0.28] },
   }),
   /** Valquíria U45: the empty drops free and the handle on the left is drawn its full stroke and released. */
   smgLeftRack: exchange({ moves: SMG_MOVES.smgLeftRack,

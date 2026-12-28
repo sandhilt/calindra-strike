@@ -45,6 +45,8 @@ export interface SupportMove {
 /** The handle or slide the track holds back, 0..1 of its stroke. It adds to the action's own draw (a catch that keeps a bolt locked back). */
 export interface BoltMove {
   readonly pull?: number;
+  /** The handle raised into its notch, 0..1, as a lock that holds it there does. It adds to the action's own lift. */
+  readonly lift?: number;
 }
 
 export interface MoveKey {
@@ -88,6 +90,7 @@ export interface MoveOffsets {
   supportY: number;
   supportZ: number;
   boltHold: number;
+  boltRaise: number;
 }
 
 export const NO_MOVES: Readonly<MoveOffsets> = {
@@ -96,6 +99,7 @@ export const NO_MOVES: Readonly<MoveOffsets> = {
   oldX: 0, oldY: 0, oldZ: 0, oldRx: 0, oldRy: 0, oldRz: 0,
   supportX: 0, supportY: 0, supportZ: 0,
   boltHold: 0,
+  boltRaise: 0,
 };
 
 /** One channel of the track: the pose field it writes and the key value it reads. */
@@ -127,6 +131,7 @@ export const CHANNELS: readonly Channel[] = [
   { field: 'supportY', read: (k) => k.support?.y },
   { field: 'supportZ', read: (k) => k.support?.z },
   { field: 'boltHold', read: (k) => k.bolt?.pull },
+  { field: 'boltRaise', read: (k) => k.bolt?.lift },
 ];
 
 /** Where each phase starts on the track's one timeline: out, then in, then bolt, each one unit long. */
@@ -206,3 +211,4 @@ export function movesAt(track: MovesTrack, lane: 0 | 1, cursor: ReloadCursor): M
   sampleMoves(compileMoves(track, lane), cursor, out);
   return out;
 }
+

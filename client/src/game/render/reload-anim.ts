@@ -348,6 +348,7 @@ function withMoves(pose: ReloadPose, track: MovesTrack | undefined, cursor: Relo
   if (!track) return pose;
   sampleMoves(compileMoves(track, lane), cursor, pose);
   pose.boltPull = Math.min(1, pose.boltPull + pose.boltHold);
+  pose.boltLift = Math.min(1, pose.boltLift + pose.boltRaise);
   return pose;
 }
 

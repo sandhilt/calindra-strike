@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- The release video module follows the v8 cut (`tools/video/episodes/novidades-upstream/`, staged scenes in `tools/video/game/stage.ts`, `--before` for the older game, layer fades and opening themes), and the engine closes its browser after a failure or an interruption as well.
 - Props stop flickering at the figures and cab baubles: a mannequin's or staff member's waist and feet, Santa's boots and the festive lift's green baubles and gift ribbon stand 0.1 units inside the parts they met, so their faces no longer share a plane (`addMannequinBody` in `client/src/game/render/prop-models.ts`, `santa.ts`, `addCabDecor` in `christmas.ts`). The undersides that still touch face down and no player sees them; `coplanarFaces` takes an `unseen` filter for them (`client/test/prop-coplanar.test.ts`).
 
 ### 2026-12-27

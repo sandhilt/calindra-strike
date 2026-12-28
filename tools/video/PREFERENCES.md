@@ -40,9 +40,13 @@ How the owner of these videos wants them made. Read this before writing a script
 - Nothing may cover the subject. Hide titles, lists and the HUD when they are in the way.
 - Name each option on screen when it is used, with its key, and ring the control being clicked.
 - Show a scene once. When a scene has a sound, let it be heard on that first visit instead of coming back to the same place later for the sound.
-- Show all variations. Group similar ones in a grid and loop them two or three times so they can be read.
+- Show every variation of a set. Show them side by side at the same time, in a grid that loops two or three times so they can be read.
 - Explain a mode step by step with a real match: goal, route, rules, time limits, special events. Keep each step to one or two short sentences. 67 seconds for Eu Entrego felt slow.
 - Keep a topic column on the right with every topic of the current chapter and light the current one. Hide it where a card already uses that side.
+- Every change of subject gets a small banner with the chapter and the topic.
+- A finished chapter folds into a green pill at the top of the topic column.
+- No static or empty scene. People move and the camera glides.
+- Closing scenes are staged, near and clear, and bodies fall inside the picture. Show several modes, some in slow motion.
 - Use moments with action. A character that stands still, spins or trembles is a bad take.
 - Show an overview at least once when the subject is a place or a match.
 - Highlight small details, such as an indicator light, with a zoom or an arrow.
@@ -58,7 +62,8 @@ How the owner of these videos wants them made. Read this before writing a script
 
 ## Delivery
 
-- Start with a cover made from the game's start screen. When the start screen itself changed, open with the old one for about two seconds and wipe to the new one on a musical hit, with ANTES and DEPOIS labels.
+- Start with a cover made from the game's start screen. When the start screen itself changed, hold the old one for about two seconds and let it meet the new one in a slow fade, as a surprise, on a musical hit, with ANTES and DEPOIS labels.
+- The opening music is energetic.
 - 1080p, 30 fps, MP4. Give each delivery a new version number and never replace an earlier one.
 - Copy the final file to the owner's downloads folder.
 - Keep media, recordings and model caches out of git. Only text goes in.

@@ -56,7 +56,7 @@ Use named exports in five TypeScript modules. All times are seconds unless marke
 | | `MAX_GAP?` | Maximum gap in seconds (default 3), including the start and end. Speech, featured music and explicit breaths count. |
 | | `MUSIC: Music[]` | `{block, at, station, seconds, skip?}`. Replace score with a generated loop from `menu`, `forja`, `escritorio`, `shopping`, `shopping-natal` or `forja-vulcao`. Skip defaults to 0. |
 | `cues.ts` | `CUES: Cue[]` | `{block, at, kind, seconds?}`. Start inside the block. Optional duration caps the effect, which may ring into the next block. |
-| `shots.ts` | `SHOTS: Record<string, Shot>` | Each ID selects `{viewer}`, `{match}`, `{replay}`, `{lobby}` or `{compose}`. Only non-composite shots accept `cam, from, slow, quality, css, actions`. |
+| `shots.ts` | `SHOTS: Record<string, Shot>` | Each ID selects `{viewer}`, `{match}`, `{replay}`, `{stage}`, `{lobby}` or `{compose}`. Only non-composite shots accept `cam, from, slow, quality, css, actions, before`. |
 | `cuts.ts` | `CUTS: Cut[]` | Ordered `{shot, seconds, inPoint?}`. Shot ID, output duration and offset into the shot (default 0). Boundaries round cumulatively to 30 fps. |
 | `cards.ts` | `CARDS: Cards` | Record keyed by block ID. A string gives a chapter title for the whole block. Otherwise use an array of timed cards below. |
 
@@ -66,7 +66,7 @@ Block-relative `at` is measured from the start of the named block. Line IDs must
 
 Reference tracks are inspiration only.
 
-Choose a `theme` independently of the block ID. The repeating styles are `keys` (default), `drive`, `toy`, `snow`, `tick`, `chip` and `pad`. Their `progression` is a nonempty string of chord keys from `dbgfcax`, default `dbga`, one chord every two seconds. Other presets have their own arrangements. Use `heavy`, `heavyRush`, `heavyMetal`, `heavySurge`, `heavyLow`, `sky`, `build`, `ctf`, `almoco`, `defuse`, `bf`, `fix`, `telas`, `carrapeta`, `lms`, `gincana`, `cover`, `arsenal`, `fx`, `jam`, `end` or `silent`. A `boom` stops the defuse theme, `fire` changes the carrapeta rhythm and `bolt` switches jam to a fast march. Put cues in playback order.
+Choose a `theme` independently of the block ID. The repeating styles are `keys` (default), `drive`, `toy`, `snow`, `tick`, `chip` and `pad`. Their `progression` is a nonempty string of chord keys from `dbgfcax`, default `dbga`, one chord every two seconds. Other presets have their own arrangements. Use `heavy`, `heavyRush`, `heavyMetal`, `heavySurge`, `heavyLow`, `sky`, `build`, `ctf`, `almoco`, `defuse`, `bf`, `fix`, `telas`, `carrapeta`, `lms`, `gincana`, `cover`, `arsenal`, `fx`, `jam`, `end`, `reveal`, `anthem`, `anthemBed` or `silent`. The last three before `silent` open a video: `reveal` holds a thin pulse, hits at the middle of the block and starts the anthem (use it under a cover that dissolves from old to new), `anthem` is the energetic theme alone and `anthemBed` the same theme under a voice. A `boom` stops the defuse theme, `fire` changes the carrapeta rhythm and `bolt` switches jam to a fast march. Put cues in playback order.
 
 Effect names in `engine/effects.ts` are `hit chime whoosh bell trainToot cameraBeep supplyChime typing keys boom shopBell clack success alarm fire coin register ratchet reload slowShot slowBurst ricochet woodHit sniper dryClick rap bolt burst steps slide breath cloth scope spray squelch join crickets rain thunder lava finalHit`. For typing, keys, slowBurst, steps, breath, crickets, rain and lava the default pattern length is one second. Other effects have fixed envelopes. Assembly ducks the music under speech and mixes `sfx.wav` independently.
 
@@ -108,7 +108,7 @@ Each cut starts fresh. The following timing controls apply to source shots only.
 
 ### Browser selection
 
-Default capture uses headless Chromium with SwiftShader. On WSL add `--gpu "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"` to `film`, `overlay` or `all` to request hardware acceleration. Windows must reach the WSL Vite server over localhost. The engine starts its own PowerShell scripts with a per-process `-ExecutionPolicy Bypass`, which leaves the system setting alone (a group policy can still refuse them), with `powershell.exe` and `wslpath` on PATH. A loopback relay carries CDP over stdio. Windows uses a temporary profile under its TEMP directory. If interrupted, inspect `win-list.ps1` and run `win-end.ps1 <strike-film-tag>` for that profile only. Omit `--gpu` to return to software rendering.
+Default capture uses headless Chromium with SwiftShader. On WSL add `--gpu "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"` to `film`, `overlay` or `all` to request hardware acceleration. Windows must reach the WSL Vite server over localhost. The engine starts its own PowerShell scripts with a per-process `-ExecutionPolicy Bypass`, which leaves the system setting alone (a group policy can still refuse them), with `powershell.exe` and `wslpath` on PATH. A loopback relay carries CDP over stdio. Windows uses a temporary profile under its TEMP directory. The engine closes its browser, on both paths, after success, a failure, Ctrl+C, SIGTERM or an uncaught error (`engine/closing.ts`). Only a `SIGKILL` leaves one behind: then `win-list.ps1` lists each film browser with its tag, and `win-end.ps1 <tag>` closes that one. Close only the ones you started. Omit `--gpu` to return to software rendering.
 
 Run `node --test --test-isolation=none tools/test/video*.test.ts`. Keep files under `tools/video/` to UTF-8 source text of at most 200,000 bytes each. Only `out/` holds generated media.
 
@@ -163,6 +163,10 @@ const comparison = { compose: {
 } }
 ```
 
+A layer with `fade` takes that many seconds to fade in, from its `at`, so two
+stills and a delayed layer make a slow dissolve. `background` colours what the
+layers leave empty (default `#17181c`).
+
 A composition can set `grade: { gamma: 1.35, contrast: 1.05 }` to apply FFmpeg’s `eq` filter to the completed frames, including stills. On a replay, `transform: 'flaglessTdm'` presents a CTF take as team deathmatch without flags.
 
 A layer appears at `at`, samples from source time `from` and advances at
@@ -174,18 +178,94 @@ on a replay of a player's own connection. On camera shots, `setup` runs once
 before `warmup` seconds of settling. `each` runs after every step with
 `window.shotTime` in seconds.
 
+### Before and after
+
+A shot with `before: true` is filmed from another checkout of the game, the one
+to compare with. Pass it to `film` (and `all`) as `--before <path>`:
+
+```sh
+git worktree add --detach ../game-before upstream/main
+npm ci --prefix ../game-before
+node --run video -- film <episode> --before ../game-before
+```
+
+Only shots that the older client can run work there: `lobby` and page scripts
+in `setup`, not viewer screens or features it does not have. Put the two
+versions in one composition, side by side or one fading into the other. Remove
+the worktree afterwards.
+
+### Staging a scene
+
+When no recorded match has the moment, write it by hand. `game/stage.ts` turns a
+`Scene` into the spectator messages of a match, and `stagedShot(scene)` returns
+the `Shot`. A scene names a map and a mode, players with a position (and an aim
+or a yaw) as functions of the clip second, shots fired (`kill`, `headshot`,
+`blast`), who dies and when, and a camera. `slow: 0.4` plays the moment in slow
+motion. `localFrame` gives a scene its own forward and sideways axes and
+`lookAt` puts a point at a chosen place of the screen.
+
+Check every scene before filming: `stageProblems(scene)` returns the moments
+where the camera is inside a wall or under the floor, a player is outside the
+map, on lava, hidden behind the map or out of the frame. An empty list is
+required, and a test can assert it for all scenes, as
+`tools/test/video-episode.test.ts` does. Then look at stills. Keep the players
+moving, place the camera close and let it glide, and make the death fall inside
+the frame.
+
+Replays and staged scenes share the client's clock sync: the film sends the
+pongs itself after the page has loaded, so the client draws the players at the
+time the rows say.
+
+### Filming in parallel
+
+`film` writes `frames-<cut index>/` under the output directory, so two runs of
+one episode must not share it. A script that calls `film()` with a subset of the
+cuts needs its own `out`. Each browser takes its own debugging port and
+temporary profile. After filming in parallel, still look for frames of one scene
+inside another: list the scene changes of each cut (see AGENTS.md, section 4)
+and check every change that the shot does not explain.
+
 ### Rebuilding novidades-upstream
 
 Follow the [recording table](episodes/novidades-upstream/recorders/README.md)
-first. Use the commands above with `novidades-upstream` and the Windows voice
-Daniel. Temporary servers use explicit scene settings and refuse occupied ports. Recording waits for the child to confirm its bind and stops if it exits. Successful takes replace the previous JSON by rename.
-The body is 754.8 seconds without the before and after of the move scene, which the delivered v7 cut (762.3 seconds) includes; it follows a four-second cover.
-The timing fixture uses measured lengths for every line, including x13b. Production measures the new WAVs. The final silent card accounts for the episode's seven-second gap
-allowance. The fixed 2.5-second draft runs past the end of the sons block.
+first. Use the commands above with `novidades-upstream`, the Windows voice
+Daniel, and `--before` with a checkout of `upstream/main` (see **Before and
+after**), which films the old start screen on the cover and the old models in the
+gun comparison. Temporary servers use explicit scene settings and refuse occupied
+ports. Recording waits for the child to confirm its bind and stops if it exits.
+Successful takes replace the previous JSON by rename.
+
+The episode follows the v8 cut: an eight second cover and 830.9 seconds of body.
+The timing fixture uses measured lengths for every line. Production measures the
+new WAVs. The cover has music only, which the episode's gap allowance accounts
+for. The fixed 2.5-second draft runs past the end of the sons block.
+
+The staged closing scenes are in `stages-v8.ts`, the split screens, the gun
+boards and the turntables in `takes-v8.ts` and `layouts.ts`.
 
 The prototype supplied only rendered versions for some edits. The episode
-reconstructs e00 with the client poster, kd1 with lobby key presses, y24 and
-y24a with fountain cameras, and e19c, y35az, y34b2, y20m and y29x from the
-corresponding unedited takes. The y27 split and y33 crops approximate the
-finished framing. The agenda uses system sans-serif when Inter is unavailable.
-Expect different footage, typography, captions and mix levels on a new render.
+reconstructs kd1 with lobby key presses, y24 and y24a with fountain cameras, and
+e19c, y35az, y20m and y29x from the corresponding unedited takes. The y27 split
+approximates the finished framing. The agenda uses system sans-serif when Inter
+is unavailable.
+
+Read the printed event times before filming. Repeat failed takes and check
+the actor names, camera targets and `from` in takes.ts against the new rows.
+For example, set y29 to the buy time minus 4.4 seconds. The original y23c camera
+follows the original crate path. Reframe it for the new drop. A different player
+name can also make the spectator follow action fail. Review the stills before the
+full run.
+
+## Parts that differ from the delivered cut
+
+- The death comparison in the particles scene shows only the current fall. The
+  script that composed its old half was not kept, and the older game has no debug
+  viewer to film it with.
+- The closing shots v8g3 and v8g5 came from recorded matches that were not kept.
+  Takes of the xctf and h12-forja recordings stand in.
+- The Forja to Forja: Vulcão change is a fade with an orange flash, not the burn
+  edge.
+- The turntables of the Carrapeta cards are shots under the card instead of
+  rendered sheets, on the sheet's own colour.
+- The delivered mix rides the level of each scene by hand and writes numbers in
+  captions as digits. Neither step is in the engine.

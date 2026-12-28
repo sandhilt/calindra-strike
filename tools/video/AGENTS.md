@@ -34,7 +34,7 @@ Each step has a check. Do not start a step until the check before it passes.
 1. **Find what changed.** Read the newest entries in `FORK_CHANGES.md` since the last video. Pick one visible change per topic. Check: every topic has a named change.
 2. **Check claims in code.** Find the code for each claim, and see it in the game (a viewer URL, see [debug mode](../../docs/debug-mode.md)). Check: each sentence can be traced to a line you read.
 3. **Script.** Write `script.ts`: blocks, `LINES`, `GAME`, `MUSIC`, `SAY`. Check: `build <name> --fake 2.5` passes and no line runs past its block.
-4. **Cues, cards, shots, cuts.** Write `cues.ts`, `cards.ts`, `shots.ts`, and order the cuts in `cuts.ts`. A camera shot of the scenery can be made by hand in the debug studio: **copiar para o vídeo** gives the entry ([debug mode](../../docs/debug-mode.md), Estúdio). Check: `build --fake` validates every shot, and the cut seconds add up to the script length.
+4. **Cues, cards, shots, cuts.** Write `cues.ts`, `cards.ts`, `shots.ts`, and order the cuts in `cuts.ts`. A moment no match recorded can be staged by hand, and an older version of the game filmed beside the new one ([README.md](README.md), Staging a scene and Before and after). A camera shot of the scenery can be made by hand in the debug studio: **copiar para o vídeo** gives the entry ([debug mode](../../docs/debug-mode.md), Estúdio). Check: `build --fake` validates every shot, and the cut seconds add up to the script length.
 5. **Timing draft.** Record or synthesize the lines (`speak`), then `build <name>` without `--fake`. Check: measured lengths, no overlap or gap error.
 6. **Stills.** Run `film <name> --stills` and look at the JPEGs. Check: framing, legibility, and the right action visible at each spoken time. Fix and repeat.
 7. **Film.** `film <name>`. Check: `<cut>.mp4` exists for every cut and has the frame count in `timeline.json`.
@@ -60,7 +60,7 @@ One owner holds `script.ts`, `cues.ts`, `cards.ts` and `cuts.ts`. Helpers send s
 
 Brief template. Every brief has six parts: **goal** (one sentence), **shots or lines** it owns, **files it may write** (explicit list), **preview** (the command), **limits** (no commit, push or PR; no media in git; one browser; stop only its own processes), **report** (under 200 words, timestamps, absolute paths).
 
-At most five browsers at once. Each recorder takes its own port, 7461 to 7469 (`record --port`).
+Parallel films need separate output directories (README.md, Filming in parallel), and their cuts are scanned for foreign frames (section 4). At most five browsers at once. Each recorder takes its own port, 7461 to 7469 (`record --port`).
 
 ## 4. Review without playing the video
 
@@ -106,7 +106,7 @@ Frame difference, one value per frame in `diff.txt`. A run of values at or near 
 ffmpeg -hide_banner -nostats -i video.mp4 -vf "tblend=all_mode=difference,signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG:file=diff.txt" -f null -
 ```
 
-Cut times (compare with `timeline.json`):
+Cut times and foreign frames. Compare with `timeline.json`: a change that is neither a cut nor something the shot does is a frame from another scene, which parallel filming can leave behind:
 
 ```sh
 ffmpeg -hide_banner -nostats -i video.mp4 -vf "select='gt(scene,0.4)',showinfo" -f null - 2>&1 | grep -o "pts_time:[0-9.]*"
@@ -142,9 +142,14 @@ Symptom, cause, fix for each.
 7. **Graphics tiers look alike.** Cause: the chosen scenes do not differ between tiers. Fix: pick scenes where the rows of `client/src/game/render/quality.ts` differ between `high` and `low`. Compare the stills side by side.
 8. **Music and voice levels overlap.** Symptom: the narrator is hard to hear over the score. Cause: the score is louder than PREFERENCES.md allows. Fix: measure each section (section 4), then lower the score under speech using the `MIX` values in the episode script.
 
+9. **A replay draws players at the wrong time.** Symptom: shots and falls miss their moment in a replayed or staged scene. Cause: the page clock ran while the take was loading, so the client's server time drifted. Fix: the film resyncs with pongs (`window.__sync` in `game/scripted-players.ts`). A player script that answers `ping` must keep it. A view button clicked during a take moves the page clock too, so click before the take starts.
+10. **Frames of another scene.** Symptom: one scene flashes inside another after filming in parallel. Cause: two runs writing the same `frames-<cut>/`, or sharing a browser. Fix: one output directory per run, and the scene change scan of section 4.
+11. **A letter fills the frame.** Symptom: a huge A or B covers a close camera in a defuse map. Cause: the bomb site letters float at head height. The film hook hides them (`engine/camera.ts`), and a test ties its size to the game's.
+
 ## 7. Rules
 
 - No media in git. `out/` stays ignored. No MP4, WAV, MP3 or JPEG under `episodes/`.
 - No commit, push or pull request without the owner's permission for that action.
 - No personal data (names, e-mail addresses, user names in paths, tokens) in requests to outside services.
 - Stop only the processes you started, by PID. Film runs its own loopback server; never point it at someone else's.
+- As soon as you are done filming or testing, check that none of your browsers is left: `pgrep -af chrom` in Linux, `engine/win-list.ps1` for Windows Chrome. The engine closes its own; after a `SIGKILL` close yours by tag or PID, never somebody else's.

@@ -27,7 +27,7 @@ async function stop(child: ChildProcess): Promise<void> {
     child.kill('SIGTERM');
   });
 }
-test('stdio MCP plays against the real authoritative WebSocket server', { timeout: 14000 }, async (t) => {
+test('stdio MCP plays against the real authoritative WebSocket server', { timeout: 30000 }, async (t) => {
   const port = await freePort(),
     origin = 'http://localhost:5173',
     url = `http://127.0.0.1:${port}`;
@@ -54,7 +54,8 @@ test('stdio MCP plays against the real authoritative WebSocket server', { timeou
     logs += String(c);
   });
   let ready = false;
-  for (let i = 0; i < 80; i++) {
+  // a busy machine starts the server late: wait until it answers or exits, within the test's own timeout
+  while (game.exitCode === null && game.signalCode === null && !t.signal.aborted) {
     try {
       const r = await fetch(url + '/status', { signal: AbortSignal.timeout(200) });
       if (r.ok) {
@@ -62,7 +63,6 @@ test('stdio MCP plays against the real authoritative WebSocket server', { timeou
         break;
       }
     } catch {}
-    if (game.exitCode !== null) break;
     await delay(50);
   }
   assert.ok(ready, logs);

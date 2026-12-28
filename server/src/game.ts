@@ -450,8 +450,8 @@ export class Game {
     this.world = this.worlds[0];
     this.applyRotation();
     this.resetObjectives();
-    // build bot navigation up front so the first bot never causes a hitch mid-game
-    if ((opts.botFill ?? 0) > 0) getMaps().forEach(navFor);
+    // build bot navigation up front so the first bot never causes a hitch mid-game, only for the maps this server plays: each grid delays the start
+    if ((opts.botFill ?? 0) > 0) for (const map of new Set(this.rotation.map((r) => r.map))) navFor(getMap(map));
   }
 
   get tdmLimit(): number {

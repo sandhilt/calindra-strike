@@ -118,7 +118,7 @@ export const STORE_SCREEN_CONTENT: { readonly [B in FoodBrand]: MenuScreen } & {
   siya: { kind: 'promo', title: 'S&iya', accent: 0xc9a227, lines: ['Jeans com 30% off', 'Vestidos da nova coleção'] },
   brenner: { kind: 'promo', title: 'Brenner Inverno', accent: 0x6b4a32, lines: ['Jaquetas em dobro', 'Cadastre-se e ganhe 10%'] },
   sm: { kind: 'promo', title: 'S&M Casa', accent: 0x3b5b7a, lines: ['Lençóis a partir de R$ 89,90', 'Entrega grátis acima de R$ 199'] },
-  'cacau-chou': { kind: 'promo', title: 'Cacau Chou', accent: 0x4a2513, lines: ['Chocolate 70% com desconto', 'Caixa presente com 12 bombons'] },
+  'cacau-chou': { kind: 'promo', title: 'Espetáculo do Cacau', accent: 0x4a2513, lines: ['Chocolate 70% com desconto', 'Caixa presente com 12 bombons'] },
   americas: { kind: 'promo', title: 'Américas', accent: 0x0d47a1, lines: ['Camisa do time com 20% off', 'Ventilador grátis acima de R$ 500'] },
   riachuela: { kind: 'promo', title: 'Riachuela Verão', accent: 0x1f8a70, lines: ['Sandálias a R$ 19,90', 'Sapatos em 6x sem juros'] },
   'droga-raio': { kind: 'promo', title: 'Droga Raio', accent: 0x1f4fa8, lines: ['Dipirona 20 comprimidos R$ 6,90', 'Fraldas com cashback'] },

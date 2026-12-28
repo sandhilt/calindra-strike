@@ -53,6 +53,7 @@ How the owner of these videos wants them made. Read this before writing a script
 - A quality comparison uses several examples whose difference reads at a glance, side by side.
 - Show all options of a rule at once, and light the one the narrator names.
 - Weather fills the whole frame, not a box in the middle of it.
+- A defect seen in the video, such as a flickering face or a bad gun, is fixed in the game and the scene is filmed again. The video shows the game as it is today. Never hide the defect with an edit or another angle.
 - Do not stretch a clip so that its frames repeat. Film it at the length it is shown.
 
 ## Delivery

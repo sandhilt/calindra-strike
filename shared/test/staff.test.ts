@@ -203,7 +203,7 @@ describe('the shopping floor staff', () => {
   const STORE_CREW_X = 34;
   const landmarks = shopping.features.flatMap((f) => (f.kind === 'landmark' ? [f] : []));
   const shopNames = Object.values(STORE_BRANDS).filter((b) => b.kind === 'shop').map((b) => b.name);
-  const stores = landmarks.filter((f) => shopNames.some((n) => f.name.startsWith(n)) && !f.name.startsWith('Cacau Chou (Mirante)'));
+  const stores = landmarks.filter((f) => shopNames.some((n) => f.name.startsWith(n)) && !f.name.startsWith('Espetáculo do Cacau (Mirante)'));
 
   it('puts a cashier and a till mate behind the counter of every store and Mirante pharmacy', () => {
     assert.ok(stores.length >= 10, `found ${stores.length} stores`);

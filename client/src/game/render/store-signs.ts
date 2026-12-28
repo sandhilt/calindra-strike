@@ -202,8 +202,9 @@ const SIGNS: Record<StoreBrand, (g: G, christmas?: boolean) => void> = {
   },
   'cacau-chou'(g) {
     panel(g, '#4a2513');
-    label(g, 'Cacau Chou', W / 2, 112, 92, '#e9c27a', 'Brush Script MT, ' + SERIF, W - 50, 'italic bold');
-    label(g, 'CHOCOLATES', W / 2, 196, 30, '#f5e6c8', 'Arial, sans-serif', W - 80, 'bold');
+    label(g, 'Espetáculo', W / 2, 74, 88, '#e9c27a', 'Brush Script MT, ' + SERIF, W - 50, 'italic bold');
+    label(g, 'do Cacau', W / 2, 150, 66, '#e9c27a', 'Brush Script MT, ' + SERIF, W - 50, 'italic bold');
+    label(g, 'CHOCOLATES', W / 2, 214, 26, '#f5e6c8', 'Arial, sans-serif', W - 80, 'bold');
   },
   americas(g) {
     panel(g, '#e60014');

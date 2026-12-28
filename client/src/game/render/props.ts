@@ -1,6 +1,7 @@
 import { LIFT_DOOR_CLOSE_TICKS, LIFT_DOOR_HEIGHT_UNITS, liftCab, STORE_SCREEN_CONTENT, type Lift, type MapProp, type Mat, type PropKind, type StationId, type StoreBrand, staffOutfit } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ceilingBlades, CEILING_BLADE_RADIUS, rotorBlades, ventLayout } from './fan-layout.ts';
 import {
   adScroll,
   ARM_REST,
@@ -156,15 +157,11 @@ function groupOf(...children: THREE.Object3D[]): THREE.Group {
 
 function buildCeilingFans(fans: readonly PropOf<'ceilingFan'>[], ctx: PropContext): PropGroup {
   if (fans.length === 0) return still();
-  const BLADE_RADIUS = 40;
   const blades = new Parts();
-  for (let k = 0; k < 4; k++) {
-    const a = (k * Math.PI) / 2;
-    blades.box(BLADE_RADIUS - 7, 0.9, 8.5, 0xdcc9a0, { x: Math.cos(a) * (BLADE_RADIUS / 2 + 3), y: 0, z: -Math.sin(a) * (BLADE_RADIUS / 2 + 3), rot: [0.12, a, 0] });
-  }
+  for (const b of ceilingBlades()) blades.box(b.w, b.h, b.d, 0xdcc9a0, { x: b.x, y: b.y, z: b.z, rot: [...b.rot] });
   blades.cylinder(5.2, 5.2, 2.4, 12, 0x3a3128, { x: 0, y: 0, z: 0 });
   for (const f of fans) addFanMount(ctx.statics, f);
-  const slots = fans.map((f): SpinSlot => ({ x: f.x, y: f.y, z: f.z, yaw: 0, scale: f.radius / BLADE_RADIUS, axis: AXIS_Y, seed: seedOf(f.x, f.z) * 6 }));
+  const slots = fans.map((f): SpinSlot => ({ x: f.x, y: f.y, z: f.z, yaw: 0, scale: f.radius / CEILING_BLADE_RADIUS, axis: AXIS_Y, seed: seedOf(f.x, f.z) * 6 }));
   const geometry = blades.merge();
   if (!geometry) return still();
   const spinners = new Spinners(geometry, newPropMaterial(), slots, CEILING_FAN_RAD_PER_S);
@@ -422,7 +419,6 @@ function buildRunningFountains(items: readonly PropOf<'fountain'>[], ctx: PropCo
 }
 
 const SMOKE_SIZE_UNITS = 15;
-const VENT_FAN_REFERENCE_RADIUS = 10;
 
 function softBlob(): THREE.CanvasTexture {
   return canvasTexture(64, (g, s) => {
@@ -497,22 +493,22 @@ class Vapour {
 function buildVents(items: readonly PropOf<'vent'>[], ctx: PropContext): PropGroup {
   if (items.length === 0) return still();
   const blades = new Parts();
-  const R = VENT_FAN_REFERENCE_RADIUS;
-  for (let k = 0; k < 5; k++) {
-    const a = (k * Math.PI * 2) / 5;
-    blades.box(R - 1.5, 3, 0.5, 0x4a4d53, { x: Math.cos(a) * (R / 2 + 0.7), y: Math.sin(a) * (R / 2 + 0.7), z: 0, rot: [0.5, 0, a] });
-  }
+  for (const b of rotorBlades()) blades.box(b.w, b.h, b.d, 0x4a4d53, { x: b.x, y: b.y, z: b.z, rot: [...b.rot] });
   blades.cylinder(1.8, 1.8, 1.4, 8, 0x9a9fa6, { x: 0, y: 0, z: 0, rot: [Math.PI / 2, 0, 0] });
   for (const v of items) addVentFrame(ctx.statics, v);
-  const slots = items.map((v): SpinSlot => ({
-    x: v.x - Math.sin(v.yaw) * 1,
-    y: v.y,
-    z: v.z - Math.cos(v.yaw) * 1,
-    yaw: v.yaw,
-    scale: (Math.min(v.width, v.height) / 2 - 3) / R,
-    axis: AXIS_Z,
-    seed: seedOf(v.x, v.z) * 6,
-  }));
+  // The hub sits where the layout puts it, in front of the back plate and clear of the grille bars.
+  const slots = items.map((v): SpinSlot => {
+    const layout = ventLayout(v.width, v.height);
+    return {
+      x: v.x + Math.sin(v.yaw) * layout.hubZ,
+      y: v.y,
+      z: v.z + Math.cos(v.yaw) * layout.hubZ,
+      yaw: v.yaw,
+      scale: layout.scale,
+      axis: AXIS_Z,
+      seed: seedOf(v.x, v.z) * 6,
+    };
+  });
   const geometry = blades.merge();
   if (!geometry) return still();
   const spinners = new Spinners(geometry, newPropMaterial(), slots, VENT_FAN_RAD_PER_S);

@@ -36,7 +36,7 @@ describe('Forja: Vulcão inherits the base map', () => {
   });
 
   it('keeps the base props, but the speakers play the variant station', () => {
-    const others = (map: MapDef) => map.props.filter((p) => p.kind !== 'speaker' && p.kind !== 'volcanoSmoke' && p.kind !== 'neonWash');
+    const others = (map: MapDef) => map.props.filter((p) => p.kind !== 'speaker' && p.kind !== 'volcanoSmoke' && p.kind !== 'neonWash' && p.kind !== 'lavaDrain');
     assert.deepEqual(others(variant), others(base));
     const speakers = variant.props.filter((p) => p.kind === 'speaker');
     assert.equal(speakers.length, base.props.filter((p) => p.kind === 'speaker').length);

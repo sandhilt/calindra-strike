@@ -1161,6 +1161,7 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   volcanoSmoke: (items, ctx) => buildSmoke(items, ctx, VOLCANO_SMOKE_SIZE_UNITS, VOLCANO_SMOKE_LOOK),
   chimneySmoke: (items, ctx) => buildSmoke(items, ctx, CHIMNEY_SMOKE_SIZE_UNITS, CHIMNEY_SMOKE_LOOK),
   cook: still,
+  lavaDrain: still,
   speaker: buildSpeakers,
   securityCamera: buildSecurityCameras,
   adScreen: buildAdScreens,

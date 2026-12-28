@@ -26,6 +26,9 @@ const CRATER_HALF_UNITS = 24;
 /** Lava pools sit at the four diagonal corners of the platform, 56 units wide, clear of the crates and the stairs. */
 const POOL_CENTRE_UNITS = 190;
 const POOL_HALF_UNITS = 28;
+/** The two lava grates lie flat on the yard in front of the stairs, and one long gutter by the perimeter wall (units). */
+const DRAIN_YARD = { x: 0, z: -620, width: 160, depth: 56 } as const;
+const DRAIN_GUTTER = { x: 700, z: -1490, width: 200, depth: 40 } as const;
 
 /**
  * The volcano of the Vulcão variant: a stepped cone of dark rock on the anvil, a crater lake on its top tier with a smoke
@@ -49,6 +52,10 @@ function volcano(b: MapBuilder): void {
       b.deco(cx - POOL_HALF_UNITS, ANVIL_TOP, cz - POOL_HALF_UNITS, cx + POOL_HALF_UNITS, ANVIL_TOP + LAVA_THICKNESS_UNITS, cz + POOL_HALF_UNITS, 'lava');
     }
   }
+  // Four quarter-turned copies, so every side of the yard drains the same way.
+  b.rotated(() => {
+    for (const drain of [DRAIN_YARD, DRAIN_GUTTER]) b.prop({ kind: 'lavaDrain', x: drain.x, y: 0, z: drain.z, width: drain.width, depth: drain.depth });
+  });
 }
 
 /**

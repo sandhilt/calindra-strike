@@ -163,6 +163,22 @@ export function lavaMaterial(detail: LavaDetail, heat: number, alpha = 1): THREE
   });
 }
 
+/**
+ * The flood sheet's cover. It fills everything the server burns, out to `uFront`: a body of lava whose irregular front
+ * reaches the rule in tongues and stops `tongueUnits` behind it in bays, and between the two a thin glowing sheet of
+ * `sheetAlpha` (tuning values).
+ */
+export const FLOOD_SHEET = { tongueUnits: 60, sheetAlpha: 0.78 } as const;
+
+/**
+ * The sheet's opacity `insideUnits` behind the rule's front (negative: ahead of it, where only the shader's faint halo is),
+ * where the lobe's `tongue` is 0 (bay) to 1 (tongue). The GLSL below does the same with the same numbers.
+ */
+export function floodSheetAlpha(insideUnits: number, tongue: number, bodyAlpha: number): number {
+  if (insideUnits <= 0) return 0;
+  return insideUnits > FLOOD_SHEET.tongueUnits * (1 - tongue) ? bodyAlpha : FLOOD_SHEET.sheetAlpha;
+}
+
 /** The flood's lava: the same lava, cut by the flood's front (`uFront`) and moving outward from the crater (`uFlowPhase`). */
 const FLOOD_FRAGMENT = `
 uniform vec2 uCenter;
@@ -187,11 +203,12 @@ void main() {
   float r = length(c);
   vec2 dir = c / max(r, 0.001);
   float ang = atan(c.y, c.x);
-  // Tongues reach the rule's front and bays stop up to 60 units behind it, so the lava never shows past where the server burns.
+  // The server burns everything inside uFront, so lava is drawn all the way there. The body's tongues reach it and its bays
+  // stop behind it, where a thin glowing sheet fills the rest.
   float lobe = ashNoise(vec2(cos(ang), sin(ang)) * 3.2 + vec2(3.1, 7.7));
   float tongue = smoothstep(-0.5, 0.7, lobe);
-  float edge = uFront - 60.0 + 60.0 * tongue;
-  float depth = edge - r;
+  float inside = uFront - r;
+  float depth = inside - ${FLOOD_SHEET.tongueUnits.toFixed(1)} * (1.0 - tongue);
   vec2 pull = vec2(0.0);
 #if DRAIN_COUNT > 0
   if (uDrain > 0.0) {
@@ -208,11 +225,13 @@ void main() {
     // The edge draws back in fingers, and the lava on it runs toward the grate.
     float finger = ashNoise(vWorld.xz / 46.0) * 0.6 + ashNoise(vWorld.xz / 17.0 + 5.0) * 0.4;
     float left = 1.0 - uDrain;
-    depth = min(depth, uDrainReach * left * left + 34.0 * finger * min(1.0, uDrain * 6.0) * left - near);
+    float drawn = uDrainReach * left * left + 34.0 * finger * min(1.0, uDrain * 6.0) * left - near;
+    depth = min(depth, drawn);
+    inside = min(inside, drawn);
     pull = to * uDrain * 150.0;
   }
 #endif
-  float ahead = -depth;
+  float ahead = -inside;
   float px = vDist * uPixelScale;
   // The texture is sampled uFlowPhase units nearer the crater, so its features travel outward.
   vec2 w = uCenter + dir * (r - uFlowPhase * uAnimated);
@@ -226,12 +245,17 @@ void main() {
   float fresh = 1.0 - min(1.0, uDrain * 5.0);
   col = mix(col, mix(vec3(0.45, 0.07, 0.02), vec3(1.0, 0.7, 0.26), fresh), rim * 0.95);
   col = mix(col, vec3(1.0, 0.94, 0.66), fresh * (1.0 - smoothstep(0.0, 2.5, depth)));
-  // Just ahead of the edge: a soft glow on the floor.
+  // Between the body's front and the rule's: the thin sheet, brighter toward the body and along the rule's edge.
+  float body = step(0.0, depth);
+  vec3 thin = mix(vec3(0.85, 0.2, 0.02), vec3(1.0, 0.5, 0.08), max(exp(min(depth, 0.0) / 14.0), 1.0 - smoothstep(1.0, 7.0, inside)));
+  col = mix(mix(col, thin, fresh), col, body);
+  // Just ahead of the rule's edge: a soft glow on the floor.
   float halo = exp(-max(ahead, 0.0) / 6.0);
   float outside = smoothstep(-0.6, 0.6, ahead);
   vec3 halo3 = mix(vec3(1.0, 0.42, 0.1), vec3(1.0, 0.85, 0.5), clamp(halo, 0.0, 1.0));
   col = mix(col, halo3, outside);
-  float alpha = mix(uAlpha, clamp(halo * mix(0.35, 0.85, fresh), 0.0, 1.0), outside);
+  float sheet = mix(${FLOOD_SHEET.sheetAlpha}, uAlpha, body);
+  float alpha = mix(sheet, clamp(halo * mix(0.35, 0.85, fresh), 0.0, 1.0), outside);
   if (alpha <= 0.01) discard;
   gl_FragColor = vec4(col, alpha);
   #include <fog_fragment>

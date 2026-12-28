@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- The flood's lava covers all the floor the server burns again: behind the front the body of lava runs in irregular tongues, and a thin glowing sheet fills the bays up to the rule's edge (`FLOOD_SHEET` in `client/src/game/render/volcano-lava.ts`).
 - The explorer shows the first-person burn on `desempenho` with the flat DOM edge, for **eu, em chamas** and **saindo**, as a match does.
 - The explorer's **cadáver** burn starts with the fallen body from a `burn=corpse` URL and after a map change, not with a standing avatar.
 - The explorer no longer keeps the flood warning on screen during the soot phase: its banner hides when there is none.

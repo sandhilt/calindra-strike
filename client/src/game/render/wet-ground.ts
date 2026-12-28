@@ -12,9 +12,9 @@ const PUDDLE_ROUGHNESS = 0.04;
 const WALL_SHARE = 0.45;
 const PUDDLE_SCALE_PER_UNIT = 0.011;
 // Gathered snow stays thin and uneven: at most half white, never a full cover, so players stay easy to see.
-const SNOW_MAX = 0.4;
+const SNOW_MAX = 0.9;
 const SNOW_ROUGHNESS = 0.85;
-const SNOW_COLOR = '0.9, 0.92, 0.95';
+const SNOW_COLOR = '0.97, 0.98, 1.0';
 
 const VERTEX_HEAD = /* glsl */ `
 varying vec3 vWetPosition;
@@ -76,7 +76,7 @@ export const FRAGMENT_COLOR = /* glsl */ `
     // Snow noise runs only where snow lies: above zero, on open flat ground.
     float snowShare = 0.0;
     if (snowCover > 0.0 && open > 0.0 && flatness > 0.0) {
-      float snowPatch = smoothstep(0.52, 0.86, wetNoise(vWetPosition.xz * 0.05) * 0.7 + wetNoise(vWetPosition.xz * 0.2) * 0.3);
+      float snowPatch = smoothstep(0.44, 0.6, wetNoise(vWetPosition.xz * 0.05) * 0.7 + wetNoise(vWetPosition.xz * 0.2) * 0.3);
       snowShare = snowCover * open * flatness * snowPatch;
     }
     snowAmount = ${SNOW_MAX.toFixed(2)} * snowShare;

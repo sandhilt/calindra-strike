@@ -267,7 +267,7 @@ export const RELOAD_STYLES = {
   },
   /** Tempestade X14: self-loading, so the gun is held flatter, rounds go in from the side and the bolt release shuts it. */
   shellsSideRelease: {
-    kind: 'shells', moves: LONG_GUN_MOVES.shellsSideRelease, tilt: 0.32, feedFrom: [-6, -12, -2],
+    kind: 'shells', moves: LONG_GUN_MOVES.shellsSideRelease, tilt: 0.32, feedFrom: [6, -12, -2],
     // The release sits on the receiver beside the port, under the thumb that just fed the last round: nothing to reach for.
     handLeaves: 0.9,
     close: { pull: 0.22, lift: false, hand: 'support', work: [0, 0.14, 0.16, 0.3] },

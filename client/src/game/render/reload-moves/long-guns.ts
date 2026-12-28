@@ -84,9 +84,9 @@ const trovao: MovesTrack = {
 /** Tempestade X14: stays upright but swings its right side towards the player, muzzle to the left. Shells go into the side port, and the run ends with a tap on the bolt release instead of a pump. */
 const tempestade: MovesTrack = {
   keys: [
-    key({ phase: 'start', at: 1, gun: { roll: 0.9, yaw: 0.5, side: 1 } }),
-    key({ phase: 'load', at: 1, gun: { roll: 0.9, yaw: 0.5, side: 1 } }),
-    key({ phase: 'pump', at: 0.5, gun: { roll: 0.3, yaw: 0.25, side: 0.5 } }),
+    key({ phase: 'start', at: 1, gun: { roll: 0.9, yaw: 0.5, side: -0.8, up: 0.4, toward: -0.3 } }),
+    key({ phase: 'load', at: 1, gun: { roll: 0.9, yaw: 0.5, side: -0.8, up: 0.4, toward: -0.3 } }),
+    key({ phase: 'pump', at: 0.5, gun: { roll: 0.3, yaw: 0.25, side: -0.4, up: 0.2 } }),
     key({ phase: 'pump', at: 0.8, gun: { roll: 0, yaw: 0, side: 0, up: -0.4 } }),
     key({ phase: 'pump', at: 0.92, gun: { up: 0 } }),
   ],

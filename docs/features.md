@@ -64,7 +64,7 @@ Everything the game does, by area. For how to play see [controls.md](controls.md
   | Sniper | Fenrir G3 | G3SG1 | 5000 | 20-round magazine |
   | Sniper | Surtr 550 | SG550 | 4200 | 30-round magazine |
   | Special | Svalinn Firewall | Tactical Shield | 1800 | Blocks frontal shots, no rounds |
-  | Special | Azeitadora | Grenade launcher | 4200 | Six-shot drum, splash damage, standard only |
+  | Special | Azeitadora Fafnir MGL | Grenade launcher | 4200 | Six-shot drum, splash damage, standard only |
 
 - **Burst and suppression**. Skuld G18 and Freyr F2 fire up to three rounds per trigger press, limited by the rounds left in the magazine. The rounds hit on the same simulation tick. The client staggers their effects and rolls the first-person recoil smoothly across the three rounds. Heimdall M4 and Hel TMP have quieter shots, smaller flashes, fainter tracers and no muzzle smoke.
 - **Svalinn Firewall**. A tactical shield in the primary slot (**1**), sold under **Especiais** in ZPC matches and occasionally found in airdrops. Like in Counter-Strike 1.6, click the right mouse button to raise or lower it while holding the shield or a single pistol. The shield takes over the pistol’s aim button. Lowered, it rests on your left arm, covers a 120 degree frontal arc above the legs and slows you to 85% speed. Raised, its window centres over the crosshair, the pistol drops out of view and firing is disabled. Coverage extends to the legs and widens to 170 degrees, with movement at 60% speed. Starting a reload, switching to an incompatible weapon or respawning lowers it. Blast damage reaches you in either pose. Stopped bullets throw sparks and sound a metal clang.

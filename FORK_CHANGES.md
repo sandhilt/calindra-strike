@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- The grenade launcher is named **Azeitadora Fafnir MGL** in the game, the buy menu, the HUD and MCP (its short name stays **Azeitadora** in running text and its tag stays `AZT`). The name is one row of `WEAPONS` in `shared/src/weapons.ts`, and a test keeps every weapon name unique.
 - In the release video module the topic banner sits in the top left corner, the Batata Quente lines stay clear of the player and the announcer card leaves the audio menu in view (`agenda.mjs`).
 - A server with bots prepares bot navigation only for the maps in its rotation, not for every map, so one with `GAME_MAPS` set opens its port sooner (`Game` in `server/src/game.ts`). The MCP integration test waits until the server answers or exits instead of a fixed number of tries, so a busy machine no longer fails it.
 - `PROTOCOL_VERSION` is 59: the mall kiosk walls changed size, and the client collides with them from its own copy of the map (`docs/protocol.md`).

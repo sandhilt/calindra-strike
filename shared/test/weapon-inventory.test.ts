@@ -19,6 +19,11 @@ test('weapon rows have stable ids, unique keys and tags, and a slot for each cat
   assert.equal(new Set(WEAPONS.map(({ tag }) => tag)).size, WEAPON_COUNT);
 });
 
+test('weapon names are unique, and the Azeitadora carries its model name MGL', () => {
+  assert.equal(new Set(WEAPONS.map(({ name }) => name)).size, WEAPON_COUNT);
+  assert.equal(weaponDef(WEAPON.MGL).name, 'Azeitadora Fafnir MGL');
+});
+
 test('Draupnir is the secondary at wire id 28', () => {
   assert.equal(WEAPON.DRAUPNIR, 28);
   const def = weaponDef(28);

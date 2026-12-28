@@ -1,9 +1,5 @@
 import * as THREE from 'three';
-import { flameMesh } from './flame-look.ts';
-import {
-  BURN_CORPSE_STATURE, BURN_DARK_RED, BURN_EMBER, BURN_GLOW_OPACITY, BURN_ORANGE, BURN_ORANGE_OPACITY, BURN_SMOKE, BURN_YELLOW, BURN_YELLOW_OPACITY,
-  burnFlicker, burnHeightScale, tongueStrips, type BurnLean,
-} from './burning-look.ts';
+import { burnFlicker, sheetAngles, type BurnLean, BURN_CORPSE_STATURE, BURN_EMBER, BURN_ORANGE_OPACITY, BURN_SMOKE, BURN_CHEST_UNITS } from './burning-look.ts';
 import { softSpriteTexture } from './soft-sprite.ts';
 import type { BurnProfile } from './quality.ts';
 
@@ -17,33 +13,8 @@ const EMBERS_PER_BODY = 16;
 const SMOKE_PER_BODY = 8;
 /** Scale that turns a particle's world size into pixels: pixels = size * this / depth (tuning value). */
 const POINT_SCALE = 420;
-/** Where the fire is drawn for the ember and smoke sources: the shoulders, in units above the feet (tuning values). */
+/** Where the fire's embers and smoke start: the shoulders, in units above the feet (tuning value). */
 const SHOULDER_UNITS = 46;
-const LOWER_GLOW_RADIUS_UNITS = 15;
-/** The yellow heart's width against the orange tongues (tuning value). */
-const HEART_WIDTH_SHARE = 0.55;
-
-/** A body the fire sits on this frame: its root (the avatar or a corpse, feet at its origin) and the fire's numbers. */
-interface Slot {
-  readonly group: THREE.Group;
-  /** The slot's own materials, so its fade is set per body and disposed with the view. */
-  readonly materials: THREE.Material[];
-  tongue?: THREE.Mesh;
-  tongueMaterial?: THREE.ShaderMaterial;
-  yellow?: THREE.Mesh;
-  glow?: THREE.Mesh;
-  /** Ember and smoke emitters' fractional counts, so a rate below one per frame still comes out right. */
-  emberDue: number;
-  smokeDue: number;
-  root: THREE.Object3D | null;
-  level: number;
-  stature: number;
-}
-
-interface Corpse {
-  readonly root: THREE.Object3D;
-  left: number;
-}
 
 /**
  * A fixed set of point particles with a ring of slots, drawn as soft sprites in one draw call. Positions and fades are
@@ -153,43 +124,108 @@ void main() {
 }
 `;
 
-/** The body's tongues: each strip bends in the shader, so the flame curls and licks up with no per-vertex work on the CPU. */
-const TONGUE_VERTEX = `
-attribute float aT;
-attribute float aSide;
-attribute float aPhase;
-attribute vec2 aTan;
+/**
+ * A body's fire: a few crossed sheets of flame, each a camera-facing quad that the vertex shader turns to face the camera
+ * and bends away from the running direction. The fragment shader draws ragged noise tongues of different heights,
+ * yellow-white at the core, orange, and dark red at the edge, and fades them out toward the tips. The sheets stand on the
+ * body's feet, so the fire climbs with the level and moves with the body. Nothing is built per frame.
+ */
+const SHEET_VERTEX = `
+uniform float uAngle;
+uniform float uWidth;
+uniform float uHeight;
+uniform float uClimb;
+uniform vec2 uBend;
 uniform float uTime;
-varying float vT;
-varying float vSide;
+uniform float uPhase;
+varying vec2 vUv;
 void main() {
-  float sway = sin(uTime * 7.0 + aPhase + aT * 2.5) * 0.12 + sin(uTime * 11.0 + aPhase * 2.0) * 0.04;
-  float bend = sway * aT * aT * 22.0;
-  vec3 p = position;
-  p.x += aTan.x * bend;
-  p.z += aTan.y * bend;
-  vT = aT;
-  vSide = aSide;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  vec3 origin = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  vec3 toCamera = cameraPosition - origin;
+  toCamera.y = 0.0;
+  vec3 right0 = normalize(cross(vec3(0.0, 1.0, 0.0), toCamera) + vec3(1e-5, 0.0, 0.0));
+  vec3 forward = cross(vec3(0.0, 1.0, 0.0), right0);
+  vec3 right = right0 * cos(uAngle) + forward * sin(uAngle);
+  float t = position.y;
+  float sway = sin(uTime * 9.0 + uPhase + t * 3.0) * 0.08 * t * t;
+  float x = (position.x + sway) * uWidth;
+  float y = t * uHeight * uClimb;
+  vec3 p = origin + right * x + vec3(0.0, y, 0.0) + vec3(uBend.x, 0.0, uBend.y) * t * t;
+  vUv = vec2(position.x + 0.5, t);
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
 
-/** Dark red at the edges, orange in the body of each tongue, a yellow heart near the foot, and nothing at the tip. */
-const TONGUE_FRAGMENT = `
-uniform vec3 uOuter;
-uniform vec3 uMid;
-uniform vec3 uCore;
+const SHEET_FRAGMENT = `
+uniform float uTime;
 uniform float uOpacity;
-varying float vT;
-varying float vSide;
+uniform float uPhase;
+varying vec2 vUv;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * noise(p);
+    p = p * 2.03 + 7.1;
+    a *= 0.5;
+  }
+  return v;
+}
+
 void main() {
-  float edge = abs(vSide);
-  vec3 col = mix(uMid, uCore, smoothstep(0.55, 0.0, vT) * (1.0 - edge));
-  col = mix(uOuter, col, smoothstep(1.0, 0.45, edge + vT * 0.4));
-  float a = uOpacity * pow(1.0 - vT, 0.9) * (1.0 - edge * 0.5);
-  gl_FragColor = vec4(col, a);
+  float edge = abs(vUv.x - 0.5) * 2.0;
+  float n = fbm(vec2(vUv.x * 6.0 + uPhase, vUv.y * 3.0 - uTime * 2.5));
+  float tip = 0.55 + 0.45 * n;
+  float tongue = smoothstep(tip + 0.15, tip - 0.3, vUv.y);
+  float body = smoothstep(1.0, 0.55, edge);
+  float a = tongue * body * uOpacity * (1.0 - 0.25 * vUv.y);
+  vec3 outer = vec3(0.6, 0.08, 0.02);
+  vec3 mid = vec3(1.0, 0.42, 0.06);
+  vec3 core = vec3(1.0, 0.96, 0.7);
+  vec3 col = mix(outer, mid, smoothstep(1.0, 0.4, edge));
+  float heat = smoothstep(0.7, 0.0, edge) * (1.0 - vUv.y * 0.6);
+  col = mix(col, core, heat * smoothstep(0.4, 0.9, n));
+  gl_FragColor = vec4(col * 2.2, a);
 }
 `;
+
+const SHEET_WIDTH_UNITS = 34;
+const SHEET_HEIGHT_UNITS = 60;
+const BEND_UNITS = 60;
+
+function sheetGeometry(): THREE.BufferGeometry {
+  // A unit quad standing on the feet: x from -0.5 to 0.5, y from 0 at the feet to 1 at the top.
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3));
+  return geometry;
+}
+
+/** A body the fire sits on this frame: its root (the avatar or a corpse, feet at its origin) and the fire's numbers. */
+interface Slot {
+  readonly group: THREE.Group;
+  /** The slot's own materials, so its fade is set per body and disposed with the view. */
+  readonly materials: THREE.Material[];
+  sheets: THREE.Mesh[];
+  sheetMaterials: THREE.ShaderMaterial[];
+  /** Ember and smoke emitters' fractional counts, so a rate below one per frame still comes out right. */
+  emberDue: number;
+  smokeDue: number;
+  root: THREE.Object3D | null;
+  level: number;
+  stature: number;
+}
+
+interface Corpse {
+  readonly root: THREE.Object3D;
+  left: number;
+}
 
 /**
  * The first-person screen's fire: one quad over the view, drawn in screen space. Noise tongues rise from the lower edge (up
@@ -257,42 +293,17 @@ void main() {
 }
 `;
 
-function tongueGeometry(count: number): THREE.BufferGeometry {
-  const strips = tongueStrips(count);
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(strips.positions, 3));
-  geometry.setAttribute('aT', new THREE.Float32BufferAttribute(strips.along, 1));
-  geometry.setAttribute('aSide', new THREE.Float32BufferAttribute(strips.side, 1));
-  geometry.setAttribute('aPhase', new THREE.Float32BufferAttribute(strips.phase, 1));
-  geometry.setAttribute('aTan', new THREE.Float32BufferAttribute(strips.tangent, 2));
-  return geometry;
-}
-
-function shapeGeometry(positions: readonly number[], shades: readonly number[]): THREE.BufferGeometry {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(shades.flatMap((s) => [s, s, s]), 3));
-  return geometry;
-}
-
-/** The lower-body glow: a tapering cylinder from the feet, unit height 70 so it scales with the fire's height. */
-function cylinderShape(): THREE.BufferGeometry {
-  return new THREE.CylinderGeometry(LOWER_GLOW_RADIUS_UNITS, LOWER_GLOW_RADIUS_UNITS + 4, 70, 12).translate(0, 35, 0);
-}
-
 /**
  * The fire on burning bodies, and the flames at the first-person screen's edge.
  *
- * A body's fire is curled tongues from its feet (a shader bends them), a yellow heart and an orange glow on the lower
- * body. It stands on the body's root, so it moves, crouches and lies with the body (the stature sets its height). Embers
- * and dark smoke come from the shoulders, and only where the tier has them. The shapes are shared and the bodies draw
- * from a fixed pool, so a burning body costs a few writes per frame and no allocation.
+ * A body's fire is `sheets` crossed camera-facing sheets from its feet (`SHEET_VERTEX`), with embers and dark smoke from the
+ * shoulders where the tier has them. It stands on the body's root, so it moves, crouches and lies with the body (the stature
+ * sets its height). The shapes are shared and the bodies draw from a fixed pool, so a burning body costs a few writes per
+ * frame and no allocation.
  */
 export class BurnView {
   private readonly scene: THREE.Scene;
-  private readonly tongues?: THREE.BufferGeometry;
-  private readonly heart?: THREE.BufferGeometry;
-  private readonly glowShape?: THREE.BufferGeometry;
+  private readonly sheetGeometry: THREE.BufferGeometry;
   private readonly tier: BurnProfile;
   private readonly slots: Slot[] = [];
   private readonly corpses: Corpse[] = [];
@@ -314,12 +325,7 @@ export class BurnView {
     this.camera = camera;
     this.tier = tier;
     this.texture = softSpriteTexture();
-    if (tier.tongues > 0) this.tongues = tongueGeometry(tier.tongues);
-    if (tier.core) {
-      const heart = flameMesh([], true);
-      this.heart = shapeGeometry(heart.positions, heart.shades);
-    }
-    if (tier.glow) this.glowShape = cylinderShape();
+    this.sheetGeometry = sheetGeometry();
     if (tier.embers > 0) this.embers = new Particles(BURN_SLOTS * EMBERS_PER_BODY, BURN_EMBER, THREE.AdditiveBlending, this.texture);
     if (tier.smoke > 0) this.smoke = new Particles(BURN_SLOTS * SMOKE_PER_BODY, BURN_SMOKE, THREE.NormalBlending, this.texture);
     for (const particles of [this.embers, this.smoke]) if (particles) scene.add(particles.points);
@@ -397,9 +403,7 @@ export class BurnView {
     this.smoke?.dispose();
     this.embers?.points.removeFromParent();
     this.smoke?.points.removeFromParent();
-    this.tongues?.dispose();
-    this.heart?.dispose();
-    this.glowShape?.dispose();
+    this.sheetGeometry.dispose();
     if (this.screen) {
       this.screen.mesh.removeFromParent();
       this.screen.mesh.geometry.dispose();
@@ -410,43 +414,33 @@ export class BurnView {
   }
 
   private makeSlot(): Slot {
-    const slot: Slot = { group: new THREE.Group(), materials: [], emberDue: 0, smokeDue: 0, root: null, level: 0, stature: 1 };
-    const basic = (colour: string): THREE.MeshBasicMaterial => {
-      const material = new THREE.MeshBasicMaterial({ color: colour, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 0 });
-      slot.materials.push(material);
-      return material;
-    };
-    if (this.glowShape) {
-      const material = new THREE.MeshBasicMaterial({ color: BURN_ORANGE, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
-      slot.materials.push(material);
-      slot.glow = new THREE.Mesh(this.glowShape, material);
-      slot.group.add(slot.glow);
-    }
-    if (this.tongues) {
+    const slot: Slot = { group: new THREE.Group(), materials: [], sheets: [], sheetMaterials: [], emberDue: 0, smokeDue: 0, root: null, level: 0, stature: 1 };
+    const angles = sheetAngles(this.tier.sheets);
+    for (const angle of angles) {
       const material = new THREE.ShaderMaterial({
         uniforms: {
+          uAngle: { value: angle },
+          uWidth: { value: SHEET_WIDTH_UNITS },
+          uHeight: { value: BURN_CHEST_UNITS },
+          uClimb: { value: 0 },
+          uBend: { value: new THREE.Vector2() },
           uTime: { value: 0 },
+          uPhase: { value: 0 },
           uOpacity: { value: 0 },
-          uOuter: { value: new THREE.Color(BURN_DARK_RED) },
-          uMid: { value: new THREE.Color(BURN_ORANGE) },
-          uCore: { value: new THREE.Color(BURN_YELLOW) },
         },
-        vertexShader: TONGUE_VERTEX,
-        fragmentShader: TONGUE_FRAGMENT,
+        vertexShader: SHEET_VERTEX,
+        fragmentShader: SHEET_FRAGMENT,
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
       });
       slot.materials.push(material);
-      slot.tongueMaterial = material;
-      slot.tongue = new THREE.Mesh(this.tongues, material);
-      slot.group.add(slot.tongue);
-    }
-    if (this.heart) {
-      slot.yellow = new THREE.Mesh(this.heart, basic(BURN_YELLOW));
-      slot.yellow.scale.set(HEART_WIDTH_SHARE, 1, HEART_WIDTH_SHARE);
-      slot.group.add(slot.yellow);
+      slot.sheetMaterials.push(material);
+      const mesh = new THREE.Mesh(this.sheetGeometry, material);
+      mesh.frustumCulled = false;
+      slot.sheets.push(mesh);
+      slot.group.add(mesh);
     }
     return slot;
   }
@@ -457,15 +451,16 @@ export class BurnView {
     slot.level = level;
     slot.stature = stature;
     const flicker = burnFlicker(elapsed, phase);
-    const width = Math.max(0.2, level) * (1 + (flicker - 1) * 0.5);
-    slot.group.scale.set(width, burnHeightScale(level, stature) * flicker, width);
-    slot.group.rotation.set(lean.x, 0, lean.z);
-    if (slot.tongueMaterial) {
-      slot.tongueMaterial.uniforms.uTime.value = elapsed + phase * 0.1;
-      slot.tongueMaterial.uniforms.uOpacity.value = Math.min(1, BURN_ORANGE_OPACITY * level * flicker);
+    for (const material of slot.sheetMaterials) {
+      const u = material.uniforms;
+      u.uHeight.value = BURN_CHEST_UNITS * 1.15 * stature;
+      u.uClimb.value = level;
+      u.uTime.value = elapsed + phase * 0.1;
+      u.uPhase.value = phase;
+      u.uOpacity.value = Math.min(1, BURN_ORANGE_OPACITY * level * flicker);
+      // The top leans opposite the motion: the lean's rotation displaces the top by (-z, x) of the lean, in units.
+      u.uBend.value.set(-lean.z * BEND_UNITS, lean.x * BEND_UNITS);
     }
-    if (slot.yellow) (slot.yellow.material as THREE.MeshBasicMaterial).opacity = Math.min(1, BURN_YELLOW_OPACITY * level);
-    if (slot.glow) (slot.glow.material as THREE.MeshBasicMaterial).opacity = Math.min(1, BURN_GLOW_OPACITY * level * flicker);
   }
 
   private emit(slot: Slot, dt: number): void {

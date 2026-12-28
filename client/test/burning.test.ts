@@ -5,8 +5,7 @@ import {
   BURN_BATCH_SECONDS, BURN_CORPSE_SECONDS, BURN_FADE_SECONDS, BURN_GROW_SECONDS, batchPulse, burnsAt, floodAt, stepLevel, type BurnBody,
 } from '../src/game/burning.ts';
 import type { EruptionView } from '../src/game/eruption.ts';
-import { BURN_CHEST_UNITS, BURN_CORPSE_STATURE, BURN_SLIDE_STATURE, TONGUE_ROWS, burnFlicker, burnHeightScale, burnLean, burnStature, tongueStrips } from '../src/game/render/burning-look.ts';
-import { flameMesh, flameTongues, FLAME_TONGUE_HEIGHT_UNITS } from '../src/game/render/flame-look.ts';
+import { BURN_CHEST_UNITS, BURN_CORPSE_STATURE, BURN_SLIDE_STATURE, burnFlicker, burnLean, burnStature, sheetAngles } from '../src/game/render/burning-look.ts';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
 
 const vulcao = getMaps().find((map) => map.id === 'forja-vulcao') as MapDef;
@@ -91,9 +90,14 @@ describe('fire shape', () => {
     assert.ok(burnStature(STANCE.STAND, false) > burnStature(STANCE.CROUCH, false));
     assert.ok(burnStature(STANCE.CROUCH, false) > burnStature(STANCE.PRONE, false));
     assert.equal(burnStature(STANCE.STAND, true), BURN_SLIDE_STATURE);
-    assert.equal(burnHeightScale(1, 1) * FLAME_TONGUE_HEIGHT_UNITS, BURN_CHEST_UNITS);
-    assert.equal(burnHeightScale(0, 1), 0);
     assert.equal(BURN_CORPSE_STATURE, burnStature(STANCE.PRONE, false), 'a corpse lies as low as a prone body');
+    assert.equal(BURN_CHEST_UNITS, 50);
+  });
+
+  it('spreads the crossed sheets over a half turn', () => {
+    assert.deepEqual(sheetAngles(1), [0]);
+    assert.equal(sheetAngles(3).length, 3);
+    assert.ok(Math.abs(sheetAngles(2)[1] - Math.PI / 2) < 1e-9);
   });
 
   it('flickers a few per cent around 1', () => {
@@ -110,19 +114,12 @@ describe('fire shape', () => {
     assert.ok(Math.abs(turned.z - ahead.z) < 1e-9 && Math.abs(turned.x - ahead.x) < 1e-9, 'the lean follows the body, not the world');
   });
 
-  it('has a strip for each tongue, and a core only when asked', () => {
-    assert.equal(tongueStrips(5).positions.length, 5 * TONGUE_ROWS * 6 * 3);
-    const withCore = flameMesh(flameTongues(4), true).positions.length;
-    const withoutCore = flameMesh(flameTongues(4), false).positions.length;
-    assert.ok(withCore > withoutCore);
-    assert.equal(flameMesh([], true).positions.length > 0, true);
-  });
 });
 
 test('the tiers: full on high, fewer tongues and no smoke on low, one cheap mesh on performance', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].burning.smoke > 0), ['high']);
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].burning.embers > 0), ['high', 'low']);
-  assert.ok(QUALITY.low.burning.tongues < QUALITY.high.burning.tongues);
-  assert.deepEqual(QUALITY.performance.burning, { tongues: 4, core: false, glow: false, embers: 0, smoke: 0, screenTongues: 0 });
-  assert.ok(QUALITY.performance.burning.tongues > 0, 'performance still shows who burns');
+  assert.ok(QUALITY.low.burning.sheets < QUALITY.high.burning.sheets);
+  assert.deepEqual(QUALITY.performance.burning, { sheets: 1, embers: 0, smoke: 0, screenTongues: 0 });
+  assert.ok(QUALITY.performance.burning.sheets > 0, 'performance still shows who burns');
 });

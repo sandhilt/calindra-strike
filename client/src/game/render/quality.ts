@@ -17,16 +17,12 @@ export interface ScopeLensProfile {
 export const DEFAULT_QUALITY: Quality = 'high';
 
 /**
- * The fire on a body standing in lava (`burning-view.ts`). Zero or false turns a part off. Performance draws one cheap
- * mesh per burning body and nothing else; its screen edge is the flat glow of the DOM layer, not the 3D flames.
+ * The fire on a body standing in lava (`burning-view.ts`). Zero turns a part off. Performance draws one cheap sheet per burning
+ * body and nothing else; its screen edge is the flat glow of the DOM layer, not the screen's fire.
  */
 export interface BurnProfile {
-  /** Tongues of the orange flame around the body (0 draws no flame). */
-  tongues: number;
-  /** The yellow heart inside the orange flame. */
-  core: boolean;
-  /** The orange glow over the lower body. */
-  glow: boolean;
+  /** Crossed sheets of fire around the body (0 draws no fire). */
+  sheets: number;
   /** Embers thrown off per burning body per second. */
   embers: number;
   /** Dark smoke rising from the shoulders per burning body per second. */
@@ -165,7 +161,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     neonWash: true,
     scopeLens: { pixels: 256, everyFrames: 1 },
     laptopScreenRefreshMs: 100,
-    burning: { tongues: 10, core: true, glow: true, embers: 14, smoke: 3, screenTongues: 14 },
+    burning: { sheets: 3, embers: 14, smoke: 3, screenTongues: 14 },
     fx: { magazines: 8, casings: 32, smokePuffs: 72, tracers: 48, casingChance: 1, beltLinks: 10, sparkle: true, ductLeak: true },
   },
   low: {
@@ -198,7 +194,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     neonWash: true,
     scopeLens: { pixels: 128, everyFrames: 2 },
     laptopScreenRefreshMs: 100,
-    burning: { tongues: 6, core: true, glow: true, embers: 5, smoke: 0, screenTongues: 8 },
+    burning: { sheets: 2, embers: 5, smoke: 0, screenTongues: 8 },
     fx: { magazines: 4, casings: 8, smokePuffs: 24, tracers: 16, casingChance: 0.4, beltLinks: 6, sparkle: false, ductLeak: false },
   },
   performance: {
@@ -231,7 +227,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     neonWash: false,
     scopeLens: { pixels: 0, everyFrames: 1 },
     laptopScreenRefreshMs: 250,
-    burning: { tongues: 4, core: false, glow: false, embers: 0, smoke: 0, screenTongues: 0 },
+    burning: { sheets: 1, embers: 0, smoke: 0, screenTongues: 0 },
     fx: { magazines: 2, casings: 0, smokePuffs: 0, tracers: 12, casingChance: 0, beltLinks: 4, sparkle: false, ductLeak: false },
   },
 };

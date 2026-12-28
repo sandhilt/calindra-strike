@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
 import { ERUPTION_CHOICES, ERUPTION_CYCLE_MS, explorerDrainClock, explorerEruption, parseEruption } from '../src/debug/scenario-eruption.ts';
 import { viewerRequest } from '../src/debug/weapon-debug.ts';
 
@@ -27,7 +28,7 @@ describe('the explorer eruption row', () => {
     assert.equal(explorerEruption('rising', 0)?.at, 10_750);
     assert.equal(explorerEruption('flood', 0)?.view?.phase, 'flood');
     assert.equal(explorerEruption('after', 0)?.view, null);
-    assert.equal(explorerEruption('after', 0)?.at, 27_000);
+    assert.equal(explorerEruption('after', 0)?.at, (ERUPTION_WARNING_SECONDS + ERUPTION_FLOOD_SECONDS) * 1000 + 5000, 'five seconds after the flood ends');
     assert.ok((explorerEruption('after', 0)?.mood.soot ?? 0) > 0, 'the soot is still on the scenery');
   });
 

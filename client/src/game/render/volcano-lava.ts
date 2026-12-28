@@ -167,6 +167,12 @@ export function lavaMaterial(detail: LavaDetail, heat: number, alpha = 1): THREE
 const FLOOD_FRAGMENT = `
 uniform vec2 uCenter;
 uniform float uFront;
+// After the flood the sheet runs off into the grates: uDrain 0..1, each grate as centre and half size.
+uniform float uDrain;
+uniform float uDrainReach;
+#if DRAIN_COUNT > 0
+uniform vec4 uDrains[DRAIN_COUNT];
+#endif
 uniform float uFlowPhase;
 uniform float uAnimated;
 uniform float uHeat;
@@ -186,50 +192,77 @@ void main() {
   float tongue = smoothstep(-0.5, 0.7, lobe);
   float edge = uFront - 60.0 + 60.0 * tongue;
   float depth = edge - r;
+  vec2 pull = vec2(0.0);
+#if DRAIN_COUNT > 0
+  if (uDrain > 0.0) {
+    float near = 1e6;
+    vec2 to = vec2(0.0);
+    for (int i = 0; i < DRAIN_COUNT; i++) {
+      vec2 off = vWorld.xz - uDrains[i].xy;
+      vec2 gap = sign(off) * max(abs(off) - uDrains[i].zw, 0.0);
+      float away = length(gap);
+      if (away < near) { near = away; to = -gap / max(away, 0.001); }
+    }
+    // The grate stays open, so the bars and the streams between them show.
+    if (near <= 0.0) discard;
+    // The edge draws back in fingers, and the lava on it runs toward the grate.
+    float finger = ashNoise(vWorld.xz / 46.0) * 0.6 + ashNoise(vWorld.xz / 17.0 + 5.0) * 0.4;
+    float left = 1.0 - uDrain;
+    depth = min(depth, uDrainReach * left * left + 34.0 * finger * min(1.0, uDrain * 6.0) * left - near);
+    pull = to * uDrain * 150.0;
+  }
+#endif
   float ahead = -depth;
   float px = vDist * uPixelScale;
   // The texture is sampled uFlowPhase units nearer the crater, so its features travel outward.
   vec2 w = uCenter + dir * (r - uFlowPhase * uAnimated);
-  vec3 col = lavaColour(w, 0.0, uHeat, px);
+  vec3 col = lavaColour(w - pull * uAnimated, 0.0, uHeat, px);
   col *= mix(1.12, 1.0, smoothstep(40.0, 260.0, r));
   // A smooth bright rim about 10 units wide, then a dark cooled skin behind it: no noise on the edge itself.
   float rim = 1.0 - smoothstep(4.0, 10.0, depth);
   float skin = smoothstep(8.0, 14.0, depth) * (1.0 - smoothstep(30.0, 60.0, depth));
   col = mix(col, vec3(0.10, 0.035, 0.025), skin * 0.8);
-  col = mix(col, vec3(1.0, 0.7, 0.26), rim * 0.95);
-  col = mix(col, vec3(1.0, 0.94, 0.66), 1.0 - smoothstep(0.0, 2.5, depth));
+  // Running off, the edge cools to a dull red instead of the bright front.
+  float fresh = 1.0 - min(1.0, uDrain * 5.0);
+  col = mix(col, mix(vec3(0.45, 0.07, 0.02), vec3(1.0, 0.7, 0.26), fresh), rim * 0.95);
+  col = mix(col, vec3(1.0, 0.94, 0.66), fresh * (1.0 - smoothstep(0.0, 2.5, depth)));
   // Just ahead of the edge: a soft glow on the floor.
   float halo = exp(-max(ahead, 0.0) / 6.0);
   float outside = smoothstep(-0.6, 0.6, ahead);
   vec3 halo3 = mix(vec3(1.0, 0.42, 0.1), vec3(1.0, 0.85, 0.5), clamp(halo, 0.0, 1.0));
   col = mix(col, halo3, outside);
-  float alpha = mix(uAlpha, clamp(halo * 0.85, 0.0, 1.0), outside);
+  float alpha = mix(uAlpha, clamp(halo * mix(0.35, 0.85, fresh), 0.0, 1.0), outside);
   if (alpha <= 0.01) discard;
   gl_FragColor = vec4(col, alpha);
   #include <fog_fragment>
 }
 `;
 
-/** The flood's material: the lava cut by the front around `center`. `FLOOD_SPLASH` (high only) adds the sparks ahead of the edge. */
+/** The flood's material: the lava cut by the front around `center`. `uDrain` runs it off into the grates. */
 export interface FloodLavaMaterial {
   readonly material: THREE.ShaderMaterial;
   readonly uniforms: {
     readonly uFront: THREE.IUniform<number>;
     readonly uFlowPhase: THREE.IUniform<number>;
+    readonly uDrain: THREE.IUniform<number>;
   };
 }
 
-export function floodLavaMaterial(detail: LavaDetail, center: THREE.Vector2, heat: number, alpha: number): FloodLavaMaterial {
+/** `drains` are the grates the sheet runs off into, as centre and half size; `reach` is the farthest any floor lies from one. */
+export function floodLavaMaterial(detail: LavaDetail, center: THREE.Vector2, heat: number, alpha: number, drains: readonly THREE.Vector4[] = [], reach = 0): FloodLavaMaterial {
   const uFront = { value: 0 };
   const uFlowPhase = { value: 0 };
   const material = new THREE.ShaderMaterial({
-    defines: { LAVA_DETAIL: detail, FLOOD_SPLASH: detail >= 2 ? 1 : 0 },
+    defines: { LAVA_DETAIL: detail, DRAIN_COUNT: drains.length },
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
       {
         uCenter: { value: center },
         uFront,
         uFlowPhase,
+        uDrain: { value: 0 },
+        uDrainReach: { value: reach },
+        ...(drains.length > 0 ? { uDrains: { value: [...drains] } } : {}),
         uPixelScale: VOLCANO_UNIFORMS.uPixelScale,
         uAnimated: { value: detail > 0 ? 1 : 0 },
         uHeat: { value: heat },
@@ -244,7 +277,7 @@ export function floodLavaMaterial(detail: LavaDetail, center: THREE.Vector2, hea
     side: THREE.DoubleSide,
   });
   // UniformsUtils.merge clones the values, so read the uniforms back from the material.
-  return { material, uniforms: { uFront: material.uniforms.uFront, uFlowPhase: material.uniforms.uFlowPhase } };
+  return { material, uniforms: { uFront: material.uniforms.uFront, uFlowPhase: material.uniforms.uFlowPhase, uDrain: material.uniforms.uDrain } };
 }
 
 /** Pixel size per unit of distance, for a camera and the height of the drawing buffer in pixels. */

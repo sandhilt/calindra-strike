@@ -129,6 +129,8 @@ export type MapProp =
   | { kind: 'fryer'; x: number; y: number; z: number }
   /** Ash and smoke rising from a volcano crater centred on (x, y, z), `radius` wide at the vent. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */
   | { kind: 'volcanoSmoke'; x: number; y: number; z: number; radius: number }
+  /** A grate flat in the floor where the volcano's lava runs off and sinks out of sight. Look only: no collision, and the lava itself stays where it is. */
+  | { kind: 'lavaDrain'; x: number; y: number; z: number; width: number; depth: number }
   /** Soot rising from a chimney or smokestack whose mouth is centred on (x, y, z), `radius` wide: the same puffs as a crater, smaller, lower and lighter. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */
   | { kind: 'chimneySmoke'; x: number; y: number; z: number; radius: number }
   /** Where a kitchen cooks: a point the sound of `voice` comes from, heard within a few hundred units. Sound only. */

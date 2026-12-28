@@ -1,3 +1,4 @@
+import type { DrainClock } from '../game/render/lava-drain-look.ts';
 import { ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
 import { LAVA_RISE_MS, SOOT_CLEAR_MS, eruptionMood, type EruptionMood, type EruptionView } from '../game/eruption.ts';
 
@@ -12,6 +13,8 @@ export const ERUPTION_CHOICES = [
   { v: 'rising', label: 'lava subindo' },
   { v: 'flood', label: 'lava cobrindo' },
   { v: 'after', label: 'depois (fuligem)' },
+  { v: 'drain', label: 'lava escorrendo' },
+  { v: 'cool', label: 'grelhas esfriando' },
 ] as const;
 
 export type EruptionChoice = (typeof ERUPTION_CHOICES)[number]['v'];
@@ -24,11 +27,18 @@ export const ERUPTION_CYCLE_MS = FLOOD_END_MS + SOOT_CLEAR_MS + 5000;
 
 /** Where each still sits in the eruption, in ms from its start: mid warning, the lava half risen, its full height, and the soot 5 s after the flood. */
 const STILL_MS: Record<Exclude<EruptionChoice, 'none' | 'cycle'>, number> = {
+  drain: FLOOD_END_MS + 4500,
+  cool: FLOOD_END_MS + 9000,
   warning: WARNING_MS / 2,
   rising: WARNING_MS + LAVA_RISE_MS / 2,
   flood: WARNING_MS + 6000,
   after: FLOOD_END_MS + 5000,
 };
+
+/** The look clock the lava grates read at this eruption moment, as a match's client would give them. */
+export function explorerDrainClock(eruption: ExplorerEruption): DrainClock {
+  return { phase: eruption.view?.phase ?? 'quiet', sinceFloodMs: eruption.at >= FLOOD_END_MS ? eruption.at - FLOOD_END_MS : Infinity, nowMs: eruption.at };
+}
 
 export interface ExplorerEruption {
   readonly view: EruptionView | null;

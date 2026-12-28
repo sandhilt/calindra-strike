@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { floodFrontUnits, type MapDef } from '@calindra-strike/shared';
+import { ERUPTION_FLOOD_SECONDS, floodFrontUnits, lavaDrains, type MapDef } from '@calindra-strike/shared';
 import type { QualityProfile } from './quality.ts';
 import { softSpriteTexture } from './soft-sprite.ts';
 import { floodLavaMaterial } from './volcano-lava.ts';
@@ -10,13 +10,16 @@ import { floodLavaMaterial } from './volcano-lava.ts';
  */
 export interface EruptionLava {
   readonly mesh: THREE.Mesh;
-  /** Shows the flood from its start: `seconds` since the flood began, or null while no flood runs (the plane is hidden). */
-  setFlood(seconds: number | null): void;
+  /**
+   * Shows the flood from its start: `seconds` since the flood began, or null while no flood runs. `drained` (0..1) is how much of
+   * the sheet has run off into the grates after it, or null; with both null the plane is hidden.
+   */
+  setFlood(seconds: number | null, drained?: number | null): void;
   dispose(): void;
 }
 
 /** The sheet's height over the floor in units, low enough to read as lying on the floor (tuning value). */
-const SHEET_UNITS = 0.6;
+export const SHEET_UNITS = 0.6;
 /** The flood's lava is a little see-through, so a player standing in it still reads at range (tuning value, 0..1). */
 const FLOOD_LAVA_ALPHA = 0.9;
 /** Speed of the texture, outward from the volcano, in units a second (tuning value, inside the 1.6..2.4 range). */
@@ -62,23 +65,40 @@ export function createCraterGlow(vent: THREE.Vector3): CraterGlow {
   };
 }
 
-export function createEruptionLava(map: Pick<MapDef, 'bounds'>, quality: Pick<QualityProfile, 'lavaDetail'>): EruptionLava {
+/** The farthest any floor of the map lies from its nearest grate, on a coarse grid: the sheet starts to draw back from there. */
+function drainReach(bounds: MapDef['bounds'], drains: readonly THREE.Vector4[]): number {
+  const STEP_UNITS = 64;
+  let farthest = 0;
+  for (let x = bounds.minX; x <= bounds.maxX; x += STEP_UNITS) {
+    for (let z = bounds.minZ; z <= bounds.maxZ; z += STEP_UNITS) {
+      const near = Math.min(...drains.map((d) => Math.hypot(Math.max(0, Math.abs(x - d.x) - d.z), Math.max(0, Math.abs(z - d.y) - d.w))));
+      farthest = Math.max(farthest, near);
+    }
+  }
+  return farthest;
+}
+
+export function createEruptionLava(map: Pick<MapDef, 'bounds' | 'props'>, quality: Pick<QualityProfile, 'lavaDetail'>): EruptionLava {
   const { minX, maxX, minZ, maxZ } = map.bounds;
   const geometry = new THREE.PlaneGeometry(maxX - minX, maxZ - minZ);
   geometry.rotateX(-Math.PI / 2);
   const center = new THREE.Vector2((minX + maxX) / 2, (minZ + maxZ) / 2);
-  const { material, uniforms } = floodLavaMaterial(quality.lavaDetail, center, 0.5, FLOOD_LAVA_ALPHA);
+  const drains = lavaDrains(map).map((d) => new THREE.Vector4(d.x, d.z, d.width / 2, d.depth / 2));
+  const { material, uniforms } = floodLavaMaterial(quality.lavaDetail, center, 0.5, FLOOD_LAVA_ALPHA, drains, drains.length > 0 ? drainReach(map.bounds, drains) : 0);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(center.x, SHEET_UNITS, center.y);
   mesh.frustumCulled = false;
   mesh.visible = false;
   return {
     mesh,
-    setFlood(seconds) {
-      mesh.visible = seconds !== null;
-      if (seconds === null) return;
-      uniforms.uFront.value = floodFrontUnits(map.bounds, seconds);
-      uniforms.uFlowPhase.value = FLOW_UNITS_PER_SECOND * seconds;
+    setFlood(seconds, drained = null) {
+      const draining = seconds === null && drained !== null && drains.length > 0;
+      mesh.visible = seconds !== null || draining;
+      if (!mesh.visible) return;
+      const at = seconds ?? ERUPTION_FLOOD_SECONDS;
+      uniforms.uFront.value = floodFrontUnits(map.bounds, at);
+      uniforms.uFlowPhase.value = FLOW_UNITS_PER_SECOND * at;
+      uniforms.uDrain.value = draining ? drained : 0;
     },
     dispose() {
       geometry.dispose();

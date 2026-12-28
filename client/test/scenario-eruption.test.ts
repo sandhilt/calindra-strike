@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import { ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
 import assert from 'node:assert/strict';
-import { ERUPTION_CHOICES, ERUPTION_CYCLE_MS, explorerEruption, parseEruption, parseFloodAt } from '../src/debug/scenario-eruption.ts';
+import { ERUPTION_CHOICES, ERUPTION_CYCLE_MS, explorerDrainClock, explorerEruption, parseEruption, parseFloodAt } from '../src/debug/scenario-eruption.ts';
 import { viewerRequest } from '../src/debug/weapon-debug.ts';
 
 describe('the explorer eruption row', () => {
@@ -9,6 +9,13 @@ describe('the explorer eruption row', () => {
     const values = ERUPTION_CHOICES.map((choice) => choice.v);
     assert.equal(values[0], 'none');
     assert.equal(new Set(values).size, values.length);
+  });
+
+  it('shows the draining and cooling grates as stills, with the clock they read', () => {
+    assert.equal(explorerEruption('drain', 0)?.view, null);
+    assert.equal(explorerDrainClock(explorerEruption('drain', 0)!).sinceFloodMs, 4500);
+    assert.equal(explorerDrainClock(explorerEruption('cool', 0)!).sinceFloodMs, 9000);
+    assert.equal(explorerDrainClock(explorerEruption('warning', 0)!).phase, 'warning');
   });
 
   it('shows nothing for none, whatever the clock says', () => {
@@ -21,7 +28,7 @@ describe('the explorer eruption row', () => {
     assert.equal(explorerEruption('rising', 0)?.at, 10_750);
     assert.equal(explorerEruption('flood', 0)?.view?.phase, 'flood');
     assert.equal(explorerEruption('after', 0)?.view, null);
-    assert.equal(explorerEruption('after', 0)?.at, (ERUPTION_WARNING_SECONDS + ERUPTION_FLOOD_SECONDS) * 1000 + 5000);
+    assert.equal(explorerEruption('after', 0)?.at, (ERUPTION_WARNING_SECONDS + ERUPTION_FLOOD_SECONDS) * 1000 + 5000, 'five seconds after the flood ends');
     assert.ok((explorerEruption('after', 0)?.mood.soot ?? 0) > 0, 'the soot is still on the scenery');
   });
 

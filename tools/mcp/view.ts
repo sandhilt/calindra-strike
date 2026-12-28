@@ -16,6 +16,8 @@ import {
   ERUPTION_FLOOD_HEIGHT_UNITS,
   type EruptionState,
   mapErupts,
+  floodReaches,
+
   WEAPON,
   type CarrapetaSnapshot,
   type EliminationSnapshot,
@@ -385,7 +387,7 @@ export function renderView(
       stamina: s ? Math.round((s.stamina / STAMINA_MAX) * 100) / 100 : 0,
       lean: s ? Math.round(s.lean * 100) / 100 : 0,
       onGround: s?.onGround ?? false,
-      inLava: s ? lavaAt(getMap(v.match.map), s.x, s.y, s.z) || (eruptionOf(v).kind === 'flood' && s.y < ERUPTION_FLOOD_HEIGHT_UNITS) : false,
+      inLava: s ? lavaAt(getMap(v.match.map), s.x, s.y, s.z) || floodOn(v, s) : false,
       floor: s ? floorOf(v, s) : null,
       aiming: s?.aiming ?? false,
       zoom: equipped?.ads ? Number(s?.aiming ?? false) : s?.zoom ?? 0,
@@ -442,6 +444,16 @@ export const BUY_AGENT_WEAPONS = new Map(BUY_MENU_WEAPONS.map((id) => [weaponDef
 export function eruptionOf(v: WorldView): { readonly kind: EruptionState['kind'] } {
   if (v.eruption === undefined) return { kind: 'quiet' };
   return { kind: v.eruption[0] === 1 ? 'flood' : 'warning' };
+}
+
+/**
+ * Whether the flood has reached these feet now. The view's times are in ms, and the rule counts ticks, so both are scaled by
+ * the same tick length: the flood's end and the time now as ticks of TICK_MS.
+ */
+function floodOn(v: WorldView, s: { x: number; y: number; z: number }): boolean {
+  const e = v.eruption;
+  if (!e || e[0] !== 1) return false;
+  return floodReaches(getMap(v.match.map), { kind: 'flood', untilTick: e[1] / TICK_MS }, v.time / TICK_MS, s);
 }
 
 /** get_state eruption: the phase, seconds left in it, and whether you stand out of the flood's reach (above its line). */

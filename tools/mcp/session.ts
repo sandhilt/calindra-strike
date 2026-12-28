@@ -447,6 +447,8 @@ export class GameSession {
           v.events.push(e);
         }
         else if (e.k === 'eruption') {
+          // The event is newer than the snapshot field: it sets the state now, so a read after the warning shows it.
+          v.eruption = e.phase === 'quiet' ? undefined : [e.phase === 'flood' ? 1 : 0, e.until];
           v.events.push(e);
           if (e.phase !== 'quiet') for (const wake of [...this.urgentWaiters]) wake();
         }

@@ -11,6 +11,7 @@ import {
   weatherSightUnits,
 } from '../../shared/src/index.ts';
 import { BotBrain, type BotAgent } from '../../server/src/bot.ts';
+import { shelterFieldOf } from '../../server/src/shelter-field.ts';
 import type { NavGrid } from '../../server/src/nav.ts';
 import { bombState, bombPlaces, deliveryOf, eruptionOf, flagStates, carrapetaState, lunchColleagues, type WorldView } from './view.ts';
 
@@ -127,6 +128,7 @@ export class Pilot {
       supplies: map.supplies.map((stand, i) => ({ ...stand, ready: (view.supplies[i] ?? 0) === 0 })),
       ctfBases: backpacks,
       eruption: eruptionOf(view),
+      shelterField: shelterFieldOf(nav),
       shelterClaims: this.shelterClaims,
     });
     if (this.brain.directiveEnded) return idle;

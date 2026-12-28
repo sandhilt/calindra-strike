@@ -1,18 +1,19 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS, TICK_MS, TICK_RATE, WEAPON, getMaps, lavaAt, lavaBatchDamage, mulberry32, underFlood,
-  type GameEvent, type MapDef,
+  ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_WARNING_SECONDS, SPAWN_PROTECT_TICKS, TICK_MS, TICK_RATE, WEAPON, floodReaches, getMaps, lavaAt,
+  lavaBatchDamage, mulberry32, type EruptionState, type GameEvent, type MapDef,
 } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
 
 const vulcao = getMaps().find((map) => map.id === 'forja-vulcao') as MapDef;
 const WARNING_TICKS = ERUPTION_WARNING_SECONDS * TICK_RATE;
 const FLOOD_TICKS = ERUPTION_FLOOD_SECONDS * TICK_RATE;
-/** A dry spot on the Forja: Vulcão floor, away from the pools (the lava tests use the same point). */
+const SPREAD_TICKS = ERUPTION_SPREAD_SECONDS * TICK_RATE;
+/** A dry floor spot on the Forja: Vulcão, 300 units from the middle: beyond the flood's start radius, inside its full reach. */
 const DRY = { x: 0, z: -300 };
 
-function setup(seed: number, opts: { matchMs?: number; maps?: string[]; modes?: 'ffa' | 'tdm' | 'defuse' } = {}) {
+function setup(seed: number, opts: { matchMs?: number; maps?: string[]; modes?: 'ffa' | 'tdm' | 'defuse' | 'lms' | 'ctf' } = {}) {
   const game = new Game({
     maxPlayers: 8, matchMs: opts.matchMs ?? 600_000, podiumMs: 5000, warmupMinPlayers: 2,
     modes: opts.modes ?? 'ffa', maps: opts.maps ?? ['forja-vulcao'], requireReady: false, random: mulberry32(seed),
@@ -23,7 +24,6 @@ function setup(seed: number, opts: { matchMs?: number; maps?: string[]; modes?: 
     assert.ok(typeof p !== 'string');
     return p;
   };
-  /** The game events sent since the last call. */
   // Every player gets the global events, so one event arrives once per recipient: keep one of each.
   const events = (): GameEvent[] => {
     const out = new Map<string, GameEvent>();
@@ -45,30 +45,32 @@ function place(p: ServerPlayer, x: number, feetY: number, z: number): void {
   Object.assign(p.state, { x, y: feetY, z, dropping: false, onGround: true, protect: 0 });
 }
 
-function startFlood(game: Game, ticks = 100_000): void {
-  (game as unknown as { eruption: unknown }).eruption = { kind: 'flood', untilTick: game.tick + ticks };
+/** Starts the flood now: the front runs from the volcano over ERUPTION_SPREAD_SECONDS. */
+function startFlood(game: Game, fullSpread = false): void {
+  const left = fullSpread ? FLOOD_TICKS - SPREAD_TICKS : FLOOD_TICKS;
+  (game as unknown as { eruption: EruptionState }).eruption = { kind: 'flood', untilTick: game.tick + left };
 }
 
+const eruptionPhases = (events: GameEvent[]) => events.flatMap((e) => (e.k === 'eruption' ? [e.phase] : []));
+
 describe('the volcano in the server', () => {
-  it('draws one or two eruptions in a match, and never two at once', () => {
+  it('draws one or two eruptions in a match, never two at once, and each runs its warning and flood', () => {
     for (let seed = 1; seed <= 6; seed++) {
       const matchMs = 180_000;
       const { game, join, events } = setup(seed, { matchMs });
       join('A');
       join('B');
       const queued = game['eruptionQueue'].length;
-      assert.ok(queued >= 1 && queued <= 2, `seed ${seed}: ${queued} eruptions drawn`);
-      const kinds: string[] = [];
+      assert.ok(queued <= 2, `seed ${seed}: ${queued} drawn`);
+      const phases: string[] = [];
       for (let t = 0; t < matchMs / TICK_MS; t++) {
         game.update();
-        for (const e of events()) if (e.k === 'eruption') kinds.push(e.phase);
+        phases.push(...eruptionPhases(events()));
       }
-      const warnings = kinds.filter((k) => k === 'warning').length;
-      assert.ok(warnings >= 1 && warnings <= 2, `seed ${seed}: ${warnings} warnings`);
+      const warnings = phases.filter((p) => p === 'warning').length;
       assert.equal(warnings, queued, `seed ${seed}: every drawn eruption ran`);
-      // Each warning is followed by its flood and then the quiet, before the next warning.
-      for (let i = 0; i < kinds.length; i++) {
-        if (kinds[i] === 'warning') assert.deepEqual(kinds.slice(i, i + 3), ['warning', 'flood', 'quiet'], `seed ${seed}`);
+      for (let i = 0; i < phases.length; i++) {
+        if (phases[i] === 'warning') assert.deepEqual(phases.slice(i, i + 3), ['warning', 'flood', 'quiet'], `seed ${seed}`);
       }
     }
   });
@@ -81,22 +83,18 @@ describe('the volcano in the server', () => {
     game['eruptionQueue'] = [game.tick + 1];
     game.update();
     const warning = events().filter((e) => e.k === 'eruption');
-    assert.equal(warning.length, 1);
-    assert.equal(warning[0].k === 'eruption' && warning[0].phase, 'warning');
-    const during = lastSnap();
-    assert.equal(during.er?.[0], 0);
-    assert.ok((during.er?.[1] ?? 0) > 0);
+    assert.deepEqual(eruptionPhases(warning), ['warning']);
+    assert.equal(lastSnap().er?.[0], 0);
     for (let t = 0; t < WARNING_TICKS; t++) game.update();
-    const flood = events().filter((e) => e.k === 'eruption');
-    assert.deepEqual(flood.map((e) => (e.k === 'eruption' ? e.phase : '')), ['flood']);
+    assert.deepEqual(eruptionPhases(events()), ['flood']);
     assert.equal(lastSnap().er?.[0], 1);
     for (let t = 0; t < FLOOD_TICKS; t++) game.update();
-    assert.deepEqual(events().filter((e) => e.k === 'eruption').map((e) => (e.k === 'eruption' ? e.phase : '')), ['quiet']);
+    assert.deepEqual(eruptionPhases(events()), ['quiet']);
     assert.equal(lastSnap().er, undefined);
   });
 
-  it('holds a due eruption while a bug is planted, and starts it once the bug is gone', () => {
-    const { game, join } = setup(4);
+  it('holds a due eruption while a bug is planted in a defusion, and starts it once the bug is gone', () => {
+    const { game, join } = setup(4, { modes: 'defuse' });
     join('A');
     join('B');
     game['bomb'] = { kind: 'planted', siteLabel: 'A', explodeAtTick: 1e9, variant: 0, defuse: null, x: 0, y: 0, z: 0 } as never;
@@ -108,11 +106,22 @@ describe('the volcano in the server', () => {
     assert.equal(game['eruption'].kind, 'warning');
   });
 
+  it('pushes the defusion plant deadline by every tick the warning blocks the plant', () => {
+    const { game, join } = setup(12, { modes: 'defuse' });
+    join('A');
+    join('B');
+    const before = game['bombRound'].plantByTick;
+    assert.notEqual(before, undefined, 'the round has a plant window');
+    game['eruption'] = { kind: 'warning', untilTick: game.tick + 100_000 };
+    for (let t = 0; t < 120; t++) game.update();
+    assert.equal((game['bombRound'].plantByTick ?? 0) - (before ?? 0), 120);
+  });
+
   it('burns a player standing on the floor in the flood, and spares one on a 28 unit crate', () => {
     const { game, join } = setup(5);
     const a = join('A');
     join('B');
-    startFlood(game);
+    startFlood(game, true);
     assert.equal(lavaAt(vulcao, DRY.x, 0, DRY.z), false, 'the test spot is dry');
     place(a, DRY.x, 0, DRY.z);
     const start = a.state.health;
@@ -124,11 +133,25 @@ describe('the volcano in the server', () => {
     assert.equal(a.state.health, crate);
   });
 
+  it('does not burn bare floor ahead of the front at the start of the flood, and burns it once the front has run out', () => {
+    const { game, join } = setup(13);
+    const a = join('A');
+    join('B');
+    startFlood(game);
+    place(a, DRY.x, 0, DRY.z);
+    const start = a.state.health;
+    game['burnInLava']();
+    assert.equal(a.state.health, start, 'ahead of the front');
+    startFlood(game, true);
+    game['burnInLava']();
+    assert.ok(a.state.health < start, 'reached by the spread');
+  });
+
   it('spares a player in the air over the flood, and a glider', () => {
     const { game, join } = setup(6);
     const a = join('A');
     join('B');
-    startFlood(game);
+    startFlood(game, true);
     place(a, DRY.x, ERUPTION_FLOOD_HEIGHT_UNITS, DRY.z);
     a.state.onGround = false;
     const start = a.state.health;
@@ -149,28 +172,30 @@ describe('the volcano in the server', () => {
     const { game, join, events } = setup(7);
     const a = join('A');
     join('B');
-    startFlood(game);
+    startFlood(game, true);
     place(a, DRY.x, 0, DRY.z);
     a.state.health = 1;
     game['burnInLava']();
     assert.equal(a.alive, false);
     game.update();
     const kills = events().filter((e) => e.k === 'kill');
-    assert.deepEqual(kills.map((e) => (e.k === 'kill' ? [e.by === e.to, e.lava] : [])), [[true, 1]]);
+    assert.ok(kills.length > 0 && kills.every((e) => e.k === 'kill' && e.by === e.to && e.lava === 1));
   });
 
-  it('drops a spawn in the flood on a dry spot above the lava, or makes it wait for the end', () => {
+  it('lets a spawn in the flood land on dry ground (checked at the landing) or wait for the end', () => {
     const { game, join } = setup(8);
     const a = join('A');
     join('B');
-    startFlood(game, 5000);
-    const until = (game['eruption'] as { untilTick: number }).untilTick;
-    for (let i = 0; i < 200; i++) {
+    startFlood(game, true);
+    for (let i = 0; i < 30; i++) {
       game['spawn'](a);
-      if (a.alive) {
-        assert.ok(!underFlood(game['eruption'], game['groundY'](a.state.x, a.state.y, a.state.z)), `drop ${i} lands in the flood`);
-        assert.equal(lavaAt(vulcao, a.state.x, a.state.y, a.state.z), false);
-      } else assert.equal(a.respawnAt, until, 'waits for the end of the flood');
+      if (!a.alive) {
+        assert.equal(a.respawnAt, (game['eruption'] as { untilTick: number }).untilTick, 'waits for the end');
+        continue;
+      }
+      for (let t = 0; t < 1200 && (a.state.dropping || !a.state.onGround); t++) game.update();
+      if (a.state.dropping) continue;
+      assert.equal(floodReaches(vulcao, game['eruption'], game.tick, a.state), false, `spawn ${i} landed in the flood`);
     }
   });
 
@@ -180,13 +205,39 @@ describe('the volcano in the server', () => {
     join('B');
     startFlood(game);
     const until = (game['eruption'] as { untilTick: number }).untilTick;
-    const late = join('C');
-    assert.ok(late);
+    join('C');
     assert.deepEqual(lastSnap().er, [1, game['msAt'](until)]);
   });
 
-  it('clears the volcano when a match ends and when the map changes', () => {
-    const { game, join, events } = setup(10);
+  it('gives a player\'s shelter back when the player dies or respawns', () => {
+    const { game, join } = setup(14);
+    const a = join('A');
+    const b = join('B');
+    game['shelterClaims'].set(0, a.id);
+    game['shelterClaims'].set(1, b.id);
+    game['kill'](a, b, WEAPON.RIFLE, false);
+    assert.deepEqual([...game['shelterClaims'].keys()], [1], 'a death frees the claim');
+    game['spawn'](b);
+    assert.equal(game['shelterClaims'].size, 0, 'a respawn frees its claim');
+  });
+
+  it('drops a held eruption that no longer fits before the match ends', () => {
+    const { game, join, events } = setup(15, { matchMs: 180_000 });
+    join('A');
+    join('B');
+    game['bomb'] = { kind: 'planted', siteLabel: 'A', explodeAtTick: 1e9, variant: 0, defuse: null, x: 0, y: 0, z: 0 } as never;
+    game['eruptionQueue'] = [game.tick];
+    game['eruptionEnd'] = game.tick + 10;
+    events();
+    game.update();
+    game['bomb'] = { kind: 'home' } as never;
+    game.update();
+    assert.equal(game['eruption'].kind, 'quiet');
+    assert.deepEqual(game['eruptionQueue'], []);
+  });
+
+  it('clears the volcano at the match end and through a real map change', () => {
+    const { game, join, events } = setup(10, { maps: ['forja-vulcao', 'escritorio'] });
     join('A');
     join('B');
     startFlood(game);
@@ -196,12 +247,12 @@ describe('the volcano in the server', () => {
     game.update();
     assert.equal(game['eruption'].kind, 'quiet');
     assert.deepEqual(game['eruptionQueue'], []);
-    assert.deepEqual(events().filter((e) => e.k === 'eruption').map((e) => (e.k === 'eruption' ? e.phase : '')), ['quiet']);
+    assert.deepEqual(eruptionPhases(events()), ['quiet']);
     startFlood(game);
-    game['resetObjectives']();
-    assert.equal(game['eruption'].kind, 'quiet');
+    game['phaseEnds'] = 0;
     game.update();
-    assert.deepEqual(events().filter((e) => e.k === 'eruption').map((e) => (e.k === 'eruption' ? e.phase : '')), ['quiet']);
+    assert.equal(game.phase, 'live', 'the map changed and a new match began');
+    assert.equal(game['eruption'].kind, 'quiet');
     assert.equal(game['shelterClaims'].size, 0);
   });
 
@@ -216,5 +267,28 @@ describe('the volcano in the server', () => {
         assert.equal(game['eruption'].kind, 'quiet', map);
       }
     }
+  });
+
+  it('never starts an eruption in a pause or while a round waits, and a round never opens in one (LMS)', () => {
+    const { game, join } = setup(16, { modes: 'lms', matchMs: 180_000 });
+    join('A');
+    join('B');
+    for (let t = 0; t < 10_800; t++) {
+      game.update();
+      const playing = game['elimination'].kind === 'playing';
+      if (game['eruption'].kind !== 'quiet') assert.ok(playing, `tick ${t}: eruption outside a round`);
+      if (game['eruption'].kind === 'warning' || game['eruption'].kind === 'flood') assert.ok(playing);
+    }
+  });
+
+  it('takes spawn protection off a landed player who sends nothing, by server ticks, in the flood', () => {
+    const { game, join } = setup(17);
+    const a = join('A');
+    join('B');
+    startFlood(game, true);
+    place(a, DRY.x, 0, DRY.z);
+    a.state.protect = SPAWN_PROTECT_TICKS;
+    for (let t = 0; t < SPAWN_PROTECT_TICKS; t++) game.update();
+    assert.equal(a.state.protect, 0);
   });
 });

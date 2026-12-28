@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { shelterNodes } from './shelter.ts';
+import { shelterFieldOf } from './shelter-field.ts';
 import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava, overLift,
-  ERUPTIONS_PER_MATCH_MAX, QUIET, eruptionAtTicks, mapErupts, stepEruption, underFlood, type EruptionState,
+  ERUPTIONS_PER_MATCH_MAX, QUIET, eruptionAtTicks, eruptionFits, floodReaches, mapErupts, stepEruption, type EruptionState,
+  ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_SPREAD_SECONDS,
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootExpired, lootRow, lootRule, takeFromBag, type LootBag, type LootRule,
   BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_HEALTH, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, DEATH_BANNER_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY, LOOT_BAG_LIFETIME_SECONDS,
   ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
@@ -397,6 +398,8 @@ export class Game {
   private eruptionQueue: number[] = [];
   /** Shelter node id -> the bot that claimed it for the running eruption (see `pickShelter` in bot.ts). */
   private shelterClaims = new Map<number, number>();
+  /** The tick the match's eruptions must be over by (a drawn one that cannot fit before it is dropped). */
+  private eruptionEnd = 0;
   /** The player whose Carrapeta just ran out of time: left out of the redraw while anyone else is landed. */
   private carrapetaSkip = -1;
   private lunchRound: LunchRound = { attackers: 0, endsAtTick: 0, target: 0, rush: false };
@@ -459,6 +462,7 @@ export class Game {
     this.resetObjectives();
     // build bot navigation up front so the first bot never causes a hitch mid-game, only for the maps this server plays: each grid delays the start
     if ((opts.botFill ?? 0) > 0) for (const map of new Set(this.rotation.map((r) => r.map))) navFor(getMap(map));
+    for (const map of new Set(this.rotation.map((r) => r.map))) if (mapErupts(getMap(map))) shelterFieldOf(navFor(getMap(map)));
   }
 
   get tdmLimit(): number {
@@ -733,6 +737,8 @@ export class Game {
     if (this.mode !== 'defuse' || this.phase === 'podium') return;
     // No bug is planted while the volcano runs: a planter would stand in the lava, so a plant cannot start.
     const erupting = this.eruption.kind !== 'quiet';
+    // The disc's plant window does not run while no bug may be planted: the deadline moves on by each blocked tick.
+    if (erupting && this.bomb.kind !== 'planted' && this.bombRound.plantByTick !== undefined) this.bombRound = { ...this.bombRound, plantByTick: this.bombRound.plantByTick + 1 };
     const actors = [...this.players.values()].map((p) => ({
       id: p.id, team: p.team, alive: p.alive, using: p.using && !erupting,
       x: p.state.x, y: p.state.y, z: p.state.z, dropping: p.state.dropping,
@@ -830,15 +836,33 @@ export class Game {
   /** Steps the warning and the flood of a map that erupts on their ticks, and tells everyone at each change. */
   private updateEruption(): void {
     if (this.phase !== 'live' || !mapErupts(this.map)) return;
+    // Rounds: nothing starts in a pause or while a round waits, and a running eruption ends with its round.
+    if (this.liveElimination() && this.elimination.kind !== 'playing') {
+      this.endEruption();
+      return;
+    }
+    // A drawn eruption that a planted bug has held past the match's last room for it is dropped, not started late.
+    if (this.eruption.kind === 'quiet' && this.eruptionQueue.length > 0 && !eruptionFits(this.tick, this.eruptionEnd)) this.eruptionQueue.length = 0;
     // A planted bug holds a due eruption until it is defused or explodes, so nobody is driven out of a round on the bomb.
     const next = stepEruption(this.eruption, this.tick, this.eruptionQueue[0], this.bomb.kind === 'planted');
     if (next === this.eruption) return;
     if (next.kind === 'warning') this.eruptionQueue.shift();
+    if (next.kind === 'quiet') return this.endEruption();
     this.eruption = next;
-    if (next.kind === 'quiet') {
-      this.shelterClaims.clear();
-      this.emit({ k: 'eruption', phase: 'quiet' });
-    } else this.emit({ k: 'eruption', phase: next.kind, until: this.msAt(next.untilTick) });
+    this.emit({ k: 'eruption', phase: next.kind, until: this.msAt(next.untilTick) });
+  }
+
+  /** Back to quiet: the shelters are free again, and the clients hear it once. */
+  private endEruption(): void {
+    if (this.eruption.kind === 'quiet') return;
+    this.eruption = QUIET;
+    this.shelterClaims.clear();
+    this.emit({ k: 'eruption', phase: 'quiet' });
+  }
+
+  /** A bot that dies or respawns gives its shelter back, so the others may take it. */
+  private releaseShelter(id: number): void {
+    for (const [site, owner] of this.shelterClaims) if (owner === id) this.shelterClaims.delete(site);
   }
 
   /** The snapshot field `er`: [flood, until] while the volcano runs, nothing while it is quiet. */
@@ -847,30 +871,35 @@ export class Game {
     return e.kind === 'quiet' ? '' : ',"er":[' + (e.kind === 'flood' ? 1 : 0) + ',' + this.msAt(e.untilTick) + ']';
   }
 
-  /** Whether a landing at (x, z) would stand on the floor under the flood. */
-  private floodedAt(x: number, z: number): boolean {
-    return underFlood(this.eruption, this.groundY(x, this.map.dropHeight, z));
+  /** Whether the floor is out of reach for a landing now: the flood has it, or the warning's last seconds will. */
+  private floorLost(): boolean {
+    const e = this.eruption;
+    return e.kind === 'flood' || (e.kind === 'warning' && e.untilTick - this.tick <= ERUPTION_SPREAD_SECONDS * TICK_RATE);
+  }
+
+  /** A landing on floor this low (feet, units) is lost to the flood while `floorLost`: only a standing place above the line is dry. */
+  private lowFloorLost(low: number): boolean {
+    return this.floorLost() && low < ERUPTION_FLOOD_HEIGHT_UNITS;
   }
 
   /** A standing place above the flood for a spawn that the draws found no dry spot for, or null when the map has none. */
   private eruptionLanding(): { x: number; z: number } | null {
-    const nav = navFor(this.map);
-    const nodes = shelterNodes(nav.nodes, (x, z) => nav.inShaft(x, z));
-    if (nodes.length === 0) return null;
-    const node = nodes[Math.floor(this.random() * nodes.length)];
-    return { x: node.x, z: node.z };
+    const sites = shelterFieldOf(navFor(this.map)).sites;
+    if (sites.length === 0) return null;
+    const site = sites[Math.floor(this.random() * sites.length)];
+    return { x: site.x, z: site.z };
   }
 
   /** The drop points a drop may land on: in the flood only a point whose landing stands above the lava. */
   private airdropPoints(startY: number) {
     return this.map.airdropPoints.filter((pt) => !overLava(this.map, pt.x, pt.z) && !overLift(this.map.lifts, pt.x, pt.z, 0)
       && !this.airdrops.some((d) => Math.hypot(d.x - pt.x, d.z - pt.z) < 200)
-      && !underFlood(this.eruption, Math.max(0, this.world.groundBelow(pt.x, startY, pt.z, AIRDROP_HALF))));
+      && !this.lowFloorLost(Math.max(0, this.world.groundBelow(pt.x, startY, pt.z, AIRDROP_HALF))));
   }
 
   /** A drop that is due waits for the end of the flood when no dry point is left, rather than being lost. */
   private dropCanLand(): boolean {
-    return this.eruption.kind !== 'flood' || this.airdropPoints(this.map.dropHeight + 250).length > 0;
+    return !this.floorLost() || this.airdropPoints(this.map.dropHeight + 250).length > 0;
   }
 
   private updateFlags(): void {
@@ -1335,6 +1364,7 @@ export class Game {
       sightUnits: weatherSightUnits(this.map, this.now(), this.opts.weatherSeed ?? 0),
       inCab: s => this.inCab(s),
       eruption: this.eruption,
+      shelterField: mapErupts(this.map) ? shelterFieldOf(navFor(this.map)) : undefined,
       shelterClaims: this.shelterClaims,
       mode: this.mode,
       random: this.random,
@@ -1563,7 +1593,8 @@ export class Game {
         for (const p of ready) p.alive = false;
         return;
       }
-      if (!canStartEliminationRound(round, ready.length, now)) return;
+      // A round never opens in a warning or a flood: it waits for the volcano to be quiet.
+      if (!canStartEliminationRound(round, ready.length, now) || this.eruption.kind !== 'quiet') return;
       if (teams && ready.every(p => p.team === ready[0].team)) {
         const player = ready[ready.length - 1];
         player.team = 1 - player.team;
@@ -1656,7 +1687,9 @@ export class Game {
       this.updateCarrapeta();
     }
     if (mapErupts(this.map)) {
-      this.eruptionQueue = eruptionAtTicks(this.tick, Math.floor(this.opts.matchMs / TICK_MS), this.random(), Array.from({ length: ERUPTIONS_PER_MATCH_MAX }, () => this.random()));
+      const duration = Math.floor(this.opts.matchMs / TICK_MS);
+      this.eruptionEnd = this.tick + duration;
+      this.eruptionQueue = eruptionAtTicks(this.tick, duration, this.random(), Array.from({ length: ERUPTIONS_PER_MATCH_MAX }, () => this.random()));
     }
     this.broadcastMatch();
     this.botsGreetRound();
@@ -1747,6 +1780,7 @@ export class Game {
 
   private spawn(p: ServerPlayer): void {
     if (isPending(p)) return;
+    this.releaseShelter(p.id);
     this.dropObjective(p);
     const a = this.map.dropArea;
     const teams = isTeamMode(this.mode);
@@ -1781,7 +1815,7 @@ export class Game {
       // A landing over lava burns, so such a spot is drawn again rather than scored.
       if (overLava(this.map, x, z)) continue;
       // In the flood a landing on the floor burns too, so only a dry spot above the lava is drawn.
-      if (this.floodedAt(x, z)) continue;
+      if (this.lowFloorLost(this.groundY(x, this.map.dropHeight, z))) continue;
       // ...and so does one over a lift shaft: the glass hides its inside from every rival's line, which the score likes
       if (overLift(this.map.lifts, x, z)) continue;
       const score = sites
@@ -1795,10 +1829,11 @@ export class Game {
       if (best === null || score > best.score) best = { x, z, score };
     }
     // In the flood a spawn that the draws found no dry spot for lands on a standing place above the lava, or waits for the end.
-    const shelter = best === null && this.eruption.kind === 'flood' ? this.eruptionLanding() : null;
-    if (best === null && this.eruption.kind === 'flood' && shelter === null) {
+    const shelter = best === null && this.floorLost() ? this.eruptionLanding() : null;
+    if (best === null && this.floorLost() && shelter === null) {
+      // Waits under the flood, and comes back when it is over (a warning waits through its flood too).
       p.alive = false;
-      p.respawnAt = this.eruption.untilTick;
+      p.respawnAt = this.eruption.kind === 'warning' ? this.eruption.untilTick + ERUPTION_FLOOD_SECONDS * TICK_RATE : this.eruption.kind === 'flood' ? this.eruption.untilTick : this.tick;
       return;
     }
     const landing = best ?? shelter ?? { x: a.minX, z: minZ };
@@ -2005,6 +2040,7 @@ export class Game {
   }
 
   private kill(victim: ServerPlayer, killer: ServerPlayer, weapon: WeaponId, head: boolean, cause: LoggedCause = 'shot', dmg = 0): void {
+    this.releaseShelter(victim.id);
     if (this.combat) {
       const by = (ENVIRONMENT_CAUSES as readonly string[]).includes(cause) ? null : this.combatWho(killer);
       this.combat.kill({ ...this.hitFacts(killer, victim, dmg, weapon), by, hp: 0, headshot: head, cause });
@@ -2057,7 +2093,7 @@ export class Game {
       const s = p.state;
       const shielded = s.protect > 0 || this.inCab(s);
       // The flood burns a player on the floor under it, as the rock does: the air above it and a dry standing place are safe.
-      const flooded = underFlood(this.eruption, s.y) && !shielded && !s.dropping;
+      const flooded = floodReaches(this.map, this.eruption, this.tick, s) && !shielded && !s.dropping;
       if (!p.alive || !(burnsInLava(this.map, s, shielded) || flooded)) continue;
       s.health -= lavaBatchDamage();
       if (s.health <= 0) this.kill(p, p, s.weapon, false, 'lava');
@@ -2358,6 +2394,8 @@ export class Game {
           p.state.pitch = cmd.pitch;
         }
       }
+      // In the flood a landed player who sends nothing still loses spawn protection, by server ticks.
+      if (n === 0 && this.eruption.kind === 'flood' && p.state.protect > 0 && !p.state.dropping) p.state.protect--;
     }
 
     // Respawns and supply drops.
@@ -2372,11 +2410,12 @@ export class Game {
     }
 
     this.updateFlags();
-    this.updateEruption();
     this.syncCarriers();
     this.updateBomb();
     this.updateLunch();
     this.updateElimination();
+    // After the round logic, so a round that ends this tick ends the eruption this tick too.
+    this.updateEruption();
     this.updateLead();
     this.syncBombStand();
     this.recordHistory();

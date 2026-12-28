@@ -92,6 +92,10 @@ export const ERUPTION_FLOOD_HEIGHT_UNITS = 20;
 /** Share of the match in which an eruption may start. */
 export const ERUPTION_WINDOW_START = 0.2;
 export const ERUPTION_WINDOW_END = 0.85;
+/** Match time that must remain after an eruption's flood ends, so it never runs into the match end (seconds, tuning value). */
+export const ERUPTION_TAIL_SECONDS = 10;
+/** Quiet between two eruptions of one match (seconds, tuning value). */
+export const ERUPTION_MIN_GAP_SECONDS = 30;
 /** Spawns, airdrops and bot goals keep this far from a lava box's edge, horizontally (units). */
 export const LAVA_MARGIN_UNITS = 24;
 /** Feet this far under a lava box's bottom still count as standing in it, for float slack on the ground (units). */

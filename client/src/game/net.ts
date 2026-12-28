@@ -1,4 +1,4 @@
-import type { ClientMsg, ServerMsg } from '@calindra-strike/shared';
+import { eruptionField, type ClientMsg, type ServerMsg } from '@calindra-strike/shared';
 
 /** Thin WebSocket wrapper with defensive JSON parsing. */
 export class Connection {
@@ -24,6 +24,8 @@ export class Connection {
         return;
       }
       if (!m || typeof m !== 'object' || typeof (m as { t?: unknown }).t !== 'string') return;
+      // The volcano's field is checked here: a malformed one is dropped, so it reads as no eruption rather than a broken one.
+      if (m.t === 'snap' && 'er' in m && eruptionField(m.er) === undefined) delete (m as { er?: unknown }).er;
       for (const h of this.handlers) h(m);
     });
     this.ws.addEventListener('close', (e) => {

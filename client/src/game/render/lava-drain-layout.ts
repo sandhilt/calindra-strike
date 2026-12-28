@@ -8,6 +8,8 @@
 export const DRAIN_TOP_UNITS = 1;
 /** Thickness of the frame's rim (tuning value, units). */
 export const DRAIN_RIM_UNITS = 3;
+/** Depth of the shaft under the opening, in units: the walls the glow lights (tuning value). */
+export const DRAIN_WELL_UNITS = 14;
 /** Width of the concrete collar around the frame, flush with the ground (tuning value, units). */
 export const DRAIN_COLLAR_UNITS = 4;
 /** Thickness of one bar along the grate's long side (tuning value, units). */

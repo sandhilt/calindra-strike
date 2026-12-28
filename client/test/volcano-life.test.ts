@@ -4,7 +4,7 @@ import { QUALITY } from '../src/game/render/quality.ts';
 import {
   EMBER_BASE_PER_S, EMBER_BRASAS_PER_S, LIFE_GRAVITY_UNITS, SMALL_ERUPTION_GAP_MIN_MS, SMALL_ERUPTION_GAP_SPAN_MS, SMALL_ERUPTION_LIFE_MS, SMALL_GLOW_MS,
   BUBBLE_GLOW_PEAK, SmallEruptions, apexSpeedUnits, bubbleGlow, bubbleStretchShare, coneSurfaceUnits, emberRatePerSecond, fountainVelocity, smallGlowShare,
-  swellShare, unitHash, volcanoNear,
+  swellShare, sprayRgb, unitHash, volcanoNear,
 } from '../src/game/render/volcano-life.ts';
 
 /** The first start, found by walking the clock (the gap is seeded). */
@@ -144,5 +144,16 @@ describe('the performance tier', () => {
     assert.equal(tier.weatherParticles, 0);
     assert.equal(tier.ventSmoke, false);
     assert.equal(emberRatePerSecond(1, tier.volcanoLife), 0);
+  });
+});
+
+describe('the fountain drops', () => {
+  it('are white-yellow at the vent and dark red once they have cooled, in range', () => {
+    const hot = sprayRgb(0);
+    const cool = sprayRgb(1);
+    assert.ok(hot[2] > cool[2]);
+    assert.ok(cool[0] < 0.5 && hot[0] === 1);
+    assert.deepEqual(sprayRgb(-1), hot);
+    assert.deepEqual(sprayRgb(2), cool);
   });
 });

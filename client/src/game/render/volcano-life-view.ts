@@ -5,7 +5,7 @@ import type { EruptionView } from '../eruption.ts';
 import type { QualityProfile } from './quality.ts';
 import { softSpriteTexture } from './soft-sprite.ts';
 import {
-  SMALL_ERUPTION_LIFE_MS, TRAIL_LIFE_S, TRAIL_PER_S, type SmallEruption, apexSpeedUnits, bubbleGlow, bubbleStretchShare, coneSurfaceUnits, emberRatePerSecond,
+  SMALL_ERUPTION_LIFE_MS, TRAIL_LIFE_S, TRAIL_PER_S, type SmallEruption, apexSpeedUnits, bubbleGlow, bubbleStretchShare, coneSurfaceUnits, emberRatePerSecond, sprayRgb,
   fountainVelocity, smallGlowShare, swellShare, volcanoNear,
 } from './volcano-life.ts';
 
@@ -38,6 +38,14 @@ const FOUNTAIN_BLOCK_UNITS = [6, 14] as const;
 const FOUNTAIN_APEX_UNITS = [150, 300] as const;
 const FOUNTAIN_REACH_UNITS = [40, 110] as const;
 const FOUNTAIN_LIFE_S = 6;
+/** The fountain's spray: many small drops, stretched along their flight, that fan out and land on the cone (tuning values). */
+const SPRAY_PER_S = 90;
+const SPRAY_APEX_UNITS = [150, 300] as const;
+const SPRAY_REACH_UNITS = [60, 180] as const;
+const SPRAY_SIZE_UNITS = [1.5, 3] as const;
+const SPRAY_LIFE_S = [1.5, 3.5] as const;
+/** The flood's vent glows in proportion to the flood, up to this share. */
+const FLOOD_VENT_GLOW = 0.7;
 const ASH_PER_S = 14;
 const ASH_LIFE_S = 7;
 const ASH_UNITS = 6;
@@ -191,6 +199,8 @@ export class VolcanoLife {
   private readonly share: number;
   private readonly bounds: MapDef['bounds'];
   private readonly blocks: Store;
+  private readonly sprays: Store;
+  private sprayCarry = 0;
   private readonly drops: Store;
   private readonly domes: Store;
   private readonly rings: Store;
@@ -210,6 +220,8 @@ export class VolcanoLife {
   private readonly euler = new THREE.Euler();
   private readonly position = new THREE.Vector3();
   private readonly scale = new THREE.Vector3();
+  private readonly up = new THREE.Vector3(0, 1, 0);
+  private readonly direction = new THREE.Vector3();
   private readonly colour = new THREE.Color();
   private readonly uScale = { value: 1 };
   private readonly floodState: { kind: 'flood'; untilTick: number } = { kind: 'flood', untilTick: 0 };
@@ -236,6 +248,7 @@ export class VolcanoLife {
     this.domes = new Store(scaled(72));
     this.rings = new Store(scaled(64));
     this.air = new Store(scaled(640));
+    this.sprays = new Store(scaled(360));
 
     const box = this.track(new THREE.BoxGeometry(1, 1, 1));
     const hemi = this.track(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2));
@@ -243,7 +256,7 @@ export class VolcanoLife {
     ring.rotateX(-Math.PI / 2);
 
     const blockMat = this.material(new THREE.MeshBasicMaterial({ toneMapped: false }));
-    this.blockMesh = this.instanced(box, blockMat, this.blocks.cap + this.drops.cap);
+    this.blockMesh = this.instanced(box, blockMat, this.blocks.cap + this.drops.cap + this.sprays.cap);
     const domeMat = this.material(new THREE.MeshBasicMaterial({ toneMapped: false }));
     this.domeMesh = this.instanced(hemi, domeMat, this.domes.cap);
     const ringMat = this.material(new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
@@ -314,13 +327,14 @@ export class VolcanoLife {
     this.spawn(dt, frame);
     this.blocks.step(dt, true, coneSurfaceUnits, (i, landed) => this.onBlockEnd(i, landed));
     this.trails(dt, Math.random);
+    this.sprays.step(dt, true, coneSurfaceUnits, () => undefined);
     this.drops.step(dt, false, undefined, () => undefined);
     this.domes.step(dt, false, undefined, (i) => this.onDomeEnd(i));
     this.rings.step(dt, false, undefined, () => undefined);
     this.air.step(dt, false, undefined, () => undefined);
     this.writeMeshes();
     this.writeAir();
-    this.glowMaterial.opacity = 0.55 * smallGlowShare(frame.small?.ageMs ?? -1);
+    this.glowMaterial.opacity = Math.max(0.55 * smallGlowShare(frame.small?.ageMs ?? -1), FLOOD_VENT_GLOW * frame.flood);
     this.uScale.value = frame.viewportHeightPx / (2 * Math.tan(THREE.MathUtils.degToRad(frame.camera.fov) / 2));
   }
 
@@ -346,6 +360,11 @@ export class VolcanoLife {
       }
     }
     if (flooding) {
+      this.sprayCarry += dt * SPRAY_PER_S * this.share;
+      while (this.sprayCarry >= 1) {
+        this.sprayCarry -= 1;
+        this.sprayDrop(random);
+      }
       this.fountainCarry += dt * FOUNTAIN_BLOCKS_PER_S * this.share;
       while (this.fountainCarry >= 1) {
         this.fountainCarry -= 1;
@@ -466,6 +485,7 @@ export class VolcanoLife {
         this.writeBody(store, i, index, store === blocks ? 'block' : 'drop');
       }
     }
+    for (let i = 0; i < this.sprays.cap; i++) this.writeSpray(i);
     this.blockMesh.instanceMatrix.needsUpdate = true;
     if (this.blockMesh.instanceColor) this.blockMesh.instanceColor.needsUpdate = true;
     for (let i = 0; i < this.domes.cap; i++) this.writeDome(i);
@@ -491,6 +511,33 @@ export class VolcanoLife {
     this.blockMesh.setMatrixAt(kind === 'block' ? index : this.blocks.cap + i, this.matrix);
     this.colour.setRGB(d[o + R], d[o + G], d[o + B]);
     this.blockMesh.setColorAt(kind === 'block' ? index : this.blocks.cap + i, this.colour);
+  }
+
+  private sprayDrop(random: () => number): void {
+    const v = fountainVelocity(between(SPRAY_APEX_UNITS, random), between(SPRAY_REACH_UNITS, random), random() * Math.PI * 2, 40);
+    this.sprays.add(this.vent.x, this.vent.y, this.vent.z, v.vx, v.vy, v.vz, between(SPRAY_LIFE_S, random), between(SPRAY_SIZE_UNITS, random), 0.6, 900, 0, ORANGE);
+  }
+
+  /** A spray drop is a box stretched along its velocity, so a fast drop reads as a streak, and it glows hottest at the vent. */
+  private writeSpray(i: number): void {
+    const o = i * STRIDE;
+    const d = this.sprays.data;
+    const live = d[o + LIFE] > 0;
+    const t = live ? d[o + AGE] / d[o + LIFE] : 1;
+    const vx = d[o + VX], vy = d[o + VY], vz = d[o + VZ];
+    const speed = Math.hypot(vx, vy, vz);
+    const thick = d[o + S0] * 0.6;
+    const length = live ? d[o + S0] * (1 + Math.min(4, speed / 60)) : 0;
+    this.position.set(d[o + X], d[o + Y], d[o + Z]);
+    if (speed > 1e-3) this.quaternion.setFromUnitVectors(this.up, this.direction.set(vx / speed, vy / speed, vz / speed));
+    this.scale.set(thick, length, thick);
+    this.matrix.compose(this.position, this.quaternion, this.scale);
+    const index = this.blocks.cap + this.drops.cap + i;
+    this.blockMesh.setMatrixAt(index, this.matrix);
+    const [r, g, b] = sprayRgb(t);
+    const glow = 1 + 0.6 * (1 - Math.min(1, t));
+    this.colour.setRGB(r * glow, g * glow, b * glow);
+    this.blockMesh.setColorAt(index, this.colour);
   }
 
   private writeDome(i: number): void {
@@ -557,6 +604,7 @@ export class VolcanoLife {
   private clearAll(): void {
     this.blocks.clear();
     this.drops.clear();
+    this.sprays.clear();
     this.domes.clear();
     this.rings.clear();
     this.air.clear();

@@ -130,6 +130,15 @@ export function bubbleGlow(life: number): number {
   return 1 + (BUBBLE_GLOW_PEAK - 1) * t * t * t;
 }
 
+/** The colour of a fountain drop at `life` (0 at the vent, 1 when it has cooled and is falling): white-yellow, then dark red. */
+const SPRAY_HOT = [1, 0.95, 0.6] as const;
+const SPRAY_COOL = [0.35, 0.04, 0.02] as const;
+export function sprayRgb(life: number): [number, number, number] {
+  const t = clampUnit(life);
+  const k = (c: number) => SPRAY_HOT[c] + (SPRAY_COOL[c] - SPRAY_HOT[c]) * t;
+  return [k(0), k(1), k(2)];
+}
+
 /** Trail specks a second from each block still in the air (tuning value). */
 export const TRAIL_PER_S = 30;
 /** How long a trail speck glows (seconds). */

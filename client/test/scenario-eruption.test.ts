@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import { ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
 import assert from 'node:assert/strict';
+import { eruptionBanner } from '../src/game/eruption.ts';
 import { ERUPTION_CHOICES, ERUPTION_CYCLE_MS, explorerEruption, parseEruption } from '../src/debug/scenario-eruption.ts';
 import { viewerRequest } from '../src/debug/weapon-debug.ts';
 
@@ -44,5 +45,18 @@ describe('the explorer eruption row', () => {
     const request = viewerRequest('?viewer&eruption=cycle');
     assert.equal(request?.eruption, 'cycle');
     assert.equal(viewerRequest('?viewer')?.eruption, null);
+  });
+});
+
+describe('the explorer eruption banner', () => {
+  it('has words during the warning and the flood, and none in the soot after it', () => {
+    const banner = (choice: 'warning' | 'flood' | 'after') => {
+      const state = explorerEruption(choice, 0);
+      assert.ok(state);
+      return eruptionBanner(state.view, state.at, false);
+    };
+    assert.ok(banner('warning'));
+    assert.ok(banner('flood'));
+    assert.equal(banner('after'), null);
   });
 });

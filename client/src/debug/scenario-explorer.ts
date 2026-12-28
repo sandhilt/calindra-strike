@@ -398,12 +398,17 @@ export function createScenarioExplorer(
         scene.add(eruptionGlow.sprite);
       }
     }
-    eruptionBox.classList.toggle('hidden', !wanted);
+    // No eruption, or the soot after it, has no banner: the box hides and empties, so no old words are left up.
+    const banner = wanted && eruptionState ? eruptionBanner(eruptionState.view, eruptionState.at, false) : null;
+    eruptionBox.classList.toggle('hidden', !banner);
+    if (!banner) {
+      eruptionKey = '';
+      eruptionBox.replaceChildren();
+    }
     if (!wanted || !eruptionLava || !eruptionState) return;
     eruptionLava.setFlood(floodSecondsOf(eruptionState.view, eruptionState.at));
     eruptionGlow?.setShare(eruptionState.mood.glow);
     // The banner's words change once a second, so the box is only rebuilt when they do; the phase plays its sound once.
-    const banner = eruptionBanner(eruptionState.view, eruptionState.at, false);
     const key = banner ? `${banner.title}|${banner.subtitle}|${banner.compact}` : '';
     if (key !== eruptionKey && banner) {
       eruptionKey = key;

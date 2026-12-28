@@ -775,6 +775,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     voice: { noiseFreq: 1700, noiseQ: 0.72, decay: 0.105, thump: 100, thumpDecay: 0.075, tail: 0.36, gain: 0.69, crack: 2650 },
     geometry: {
       receiver: [3.8, 4.9, 16, 1.2, -4.8],
+      leftHandleY: 3.3,
       barrel: [1.35, 1.35, 9, 1.7, -17],
       stock: { finish: 'poly', frame: [[1.45, 0.9, 10.5, 2.5, 8.1], [1.45, 0.85, 10.5, -0.05, 8.1], [1.9, 3.6, 0.95, 1.2, 13.1]] },
       magazine: { kind: 'straight', shape: [2.2, 9, 3.2, -4.35, -6, 0.02] },

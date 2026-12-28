@@ -217,7 +217,7 @@ export const RELOAD_STYLES = {
   /** Valquíria U45: the empty drops free and the handle on the left is drawn its full stroke and released. */
   smgLeftRack: exchange({ moves: SMG_MOVES.smgLeftRack,
     release: 'drops', clearAt: 0.64, approach: 0.48, rockRad: 0.2, spareFrom: [0, 0],
-    seat: [-0.02, 0.18], seatTaps: 1, dip: 0.4, settle: [0.52, 1],
+    seat: [-0.02, 0.18], seatTaps: 1, dip: 0, settle: [0.6, 1],
     action: { pull: 1, lift: false, hand: 'support', work: [0.1, 0.44, 0.46, 0.58] },
   }),
   /** Skadi P90: the magazine lies on top, so the empty is lifted off and a fresh one laid on from the front. */

@@ -2,12 +2,13 @@ import type { GunMove, MoveKey, MovesTrack, PartMove } from '../reload-track.ts'
 
 /**
  * Submachine gun choreography, keyed by reload style. Look only: the reload time, the cues and every rule stay as `reload-style.ts`
- * and `reload-anim.ts` have them. Gun angles are radians, lengths model units (see `reload-track.ts`).
+ * and `reload-anim.ts` have them. Gun angles are radians (pitch +: muzzle up, roll about the barrel), lengths model units (see
+ * `reload-track.ts`).
  *
- * Each track says what makes its gun's reload its own: the Brokkr locks its handle back before the magazine change and slaps it
- * home after, the Loki is rolled onto its side to feed its stick magazine through the grip, the Hel is clamped to the chest and
- * fed in one hand, the Valquíria swings its magazine in from the front and racks it canted right, and the Skadi lays its long
- * magazine on top, muzzle down, and presses the new one flat.
+ * Each gun is first held out in the middle of the view, seen from its side, so every action is plain. What tells them apart: the
+ * Brokkr lets its empty fall, has the fresh magazine knocked home and its handle pulled; the Loki is tipped muzzle up, swaps the
+ * magazine in its grip and is slapped on the bolt release; the Hel has its handle locked back first and slapped down last; the
+ * Valquíria is turned belly up and fed from above; the Skadi lays its long magazine on top, muzzle down, and presses it flat.
  */
 
 const key = (k: MoveKey): MoveKey => k;
@@ -118,16 +119,31 @@ const hel: MovesTrack = {
   ],
 };
 
+const VALQ_BELLY_UP: GunMove = { roll: 2.85, yaw: 1.2, pitch: -0.05, side: 5, up: 4, toward: -8 };
+/** Back over, side on, for the rack of the handle on the left. */
+const VALQ_RACK: GunMove = { roll: 0.3, yaw: 1.25, pitch: 0.1, side: 6, up: 6, toward: -8 };
+
 /**
  * Valquíria U45: the gun is turned belly up so the old magazine comes out upward, the new one is laid in from above, and the gun
  * turns back over while the left hand racks it.
  */
 const valquiria: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.4, gun: { roll: 3.1 } }),
-    key({ phase: 'in', at: 0.6, gun: { roll: 3.1 } }),
-    key({ phase: 'bolt', at: 0.0, gun: { roll: 3.1 } }),
-    key({ phase: 'bolt', at: 0.85, gun: { roll: 0 } }),
+    key({ phase: 'out', at: 0.3, gun: VALQ_BELLY_UP }),
+    key({ phase: 'out', at: 0.35, old: SEATED }),
+    key({ phase: 'out', at: 0.62, old: { y: -3, z: 5, rz: 0.9, rx: -0.4 } }),
+    key({ phase: 'out', at: 0.55, spare: { z: -10, y: -1, rx: 0.9 } }),
+    key({ phase: 'out', at: 0.9, spare: { z: -6, y: -3, rx: 0.6 } }),
+    key({ phase: 'in', at: 0.4, spare: { z: -1, y: -3.5, rx: 0.2 } }),
+    key({ phase: 'in', at: 0.6, spare: { z: 0, y: -2, rx: 0 } }),
+    key({ phase: 'in', at: 0.75, spare: SEATED, gun: VALQ_BELLY_UP }),
+    key({ phase: 'in', at: 0.84, gun: { ...VALQ_BELLY_UP, pitch: -0.25, up: 3 } }),
+    key({ phase: 'in', at: 0.92, gun: VALQ_BELLY_UP, support: AT_GRIP }),
+    key({ phase: 'bolt', at: 0.14, gun: VALQ_RACK, support: OVER_HANDLE }),
+    key({ phase: 'bolt', at: 0.54, support: OVER_HANDLE }),
+    key({ phase: 'bolt', at: 0.66, gun: VALQ_RACK }),
+    key({ phase: 'bolt', at: 0.9, support: AT_GRIP }),
+    key({ phase: 'bolt', at: 0.97, gun: LEVEL }),
   ],
 };
 

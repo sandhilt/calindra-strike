@@ -1111,8 +1111,8 @@ function flatTop(g: THREE.Group, geometry: GeometryByFamily['rifle'], { from, to
 /** A stripper clip: a steel strip with three cartridge tips standing up out of it. Hidden until the reload shows it. */
 function buildClip(g: THREE.Group, rig: ReloadRig, [x, y, z]: [number, number, number]): void {
   const clip = part(g, x, y, z);
-  bx(clip, 1.5, 0.35, 3.4, mats.steel, 0, 0, 0);
-  for (const dz of [-1.1, 0, 1.1]) bx(clip, 0.7, 0.9, 0.7, mats.brass, 0, 0.6, dz);
+  bx(clip, 2.4, 0.6, 5.6, mats.steel, 0, 0, 0);
+  for (const dz of [-2, -1, 0, 1, 2]) bx(clip, 1.6, 2.4, 1, mats.brass, 0, 1.4, dz * 1.05);
   clip.visible = false;
   rig.clip = clip;
   rig.clipRest = new THREE.Vector3(x, y, z);

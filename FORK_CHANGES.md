@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `4931221`
+- Covered through: `50759a5`
 
 ## Log
 
@@ -12,6 +12,8 @@ Changes made after the baseline, newest day first.
 ### 2026-12-28
 
 - The Forja: Vulcão erupts once or twice a match: a ten second warning ("Suba em algo!") with a siren and a countdown in the big banner, then twelve seconds of lava over the floor (a plane that rises and sinks, drawn on every tier and animated on high and low), a roar, lava blocks from the crater, a dark red sky and falling ash, and soot on the yard for about 40 seconds. The client side is `client/src/game/eruption.ts`, `render/eruption-lava.ts`, `render/eruption-look.ts` and the banner skin in `ui/hud.ts`; the extra particles are off on the performance tier (`QualityProfile.eruptionFx`). The explorer's **erupção** row and `eruption=` URL parameter show the phases (`client/src/debug/scenario-eruption.ts`).
+- Rain wets the open ground on the high and low graphics tiers: the floor darkens and shines, and flat hollows gather puddles on high only. Ground under a roof stays dry, a narrow roof counts, and the performance tier builds nothing (`client/src/game/render/wet-ground.ts`, `rain-wet.ts`, `wetGround` and `wetPuddles` in `quality.ts`).
+- Snow gathers on the open flat ground of the same maps on the high and low tiers as a thin, uneven white cover (about 40% white at most), melts slowly after the snow stops and faster in rain or heat (`stepSnowCover` in `client/src/game/render/rain-wet.ts`). Natal keeps its own snow.
 - A pan or a pot on a food court burner heats over one gas flame again, instead of a ring of small loose tongues. The flame is cut flat at the bottom of the cookware (`under` on the `flame` prop), so it still never passes through it, and the brick grills' flames stand close enough to read as one fire. `client/test/kitchen-flame.test.ts` checks that each burner has one flame that stays under its cookware.
 - The toy train's track in Tô de Brinques is drawn by the client along the path the train drives (`trackLoop` and `addTrack` in `client/src/game/render/toy-train.ts`): bed, rails and sleepers form one closed band, so the rails no longer cross or stop short at the corners. The corners have a 14 unit radius instead of 6, and the eight straight bars left the shared map (`toDeBrinques` in `shared/src/maps/shopping-boutiques.ts`). No `PROTOCOL_VERSION` bump, since the removed boxes were look-only.
 - Whoever watches a sniper in first person, as a spectator or after dying in an elimination round, sees the scope: the mask and the first zoom level while the followed player has it up (`watchedFov` in `client/src/game/render/ads-view.ts`). Until now the gun disappeared and nothing took its place. Client only, from the `RF_ZOOM` flag that was already on the wire.

@@ -2533,7 +2533,8 @@ export class ClientGame {
     this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 60);
     this.muzzleLight.position.copy(this.camera.position).add(v3.set(0, 0, -40).applyQuaternion(this.camera.quaternion));
     if (this.world) {
-      this.world.update(dt, this.liftTick(), this.camera.position);
+      const facing = this.camera.getWorldDirection(v3b);
+      this.world.update(dt, this.liftTick(), this.camera.position, { x: facing.x, z: facing.z, seconds: frameSeconds });
       if (this.world.watching()) this.world.watch(this.watchedPeople(), this.sightLine);
       this.updateDayLight(this.world);
       followShadow(this.world.sun, this.camera.position.x, this.camera.position.z, this.world.sunDir);

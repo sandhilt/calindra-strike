@@ -1,7 +1,7 @@
 import type { MapDef, WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { SnowView, WEATHER_FLAKE_SIZE_UNITS } from './snow.ts';
-import { surfaceHeight, type RainReach } from './rain-wet.ts';
+import { clearOfSurface, type RainReach } from './rain-wet.ts';
 import { softSpriteTexture } from './soft-sprite.ts';
 import {
   DUST_MOTE,
@@ -137,9 +137,9 @@ export class WeatherView {
     for (let i = 0; i < count; i++) {
       rainHead(this.rainSpecks[i], this.seconds, this.drift, this.field, this.head);
       rainTail(this.head, wind, this.tail);
-      const top = surfaceHeight(this.surface, this.head.x, this.head.z);
-      this.head.y = Math.max(this.head.y, top);
-      this.tail.y = Math.max(this.tail.y, top);
+      // A streak stops on the roof under its head or under its tail, so the tail cannot poke through one.
+      this.head.y = clearOfSurface(this.surface, this.head.x, this.head.y, this.head.z);
+      this.tail.y = clearOfSurface(this.surface, this.tail.x, this.tail.y, this.tail.z);
       this.rainPositions.setXYZ(2 * i, this.head.x, this.head.y, this.head.z);
       this.rainPositions.setXYZ(2 * i + 1, this.tail.x, this.tail.y, this.tail.z);
     }

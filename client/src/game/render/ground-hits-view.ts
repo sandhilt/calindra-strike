@@ -1,14 +1,15 @@
 import type { WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
-import { isPuddle, BLIZZARD_SNOW, CROWN_SECONDS, HIT_RADIUS_UNITS, HitPool, hitRandom, PUDDLE_HIT_SECONDS, PUFF_SECONDS, RAIN_HIT_SECONDS, RAIN_HITS_PER_SECOND, RAIN_POOL, ringFade, ringOpen, SNOW_POOL, SNOW_REST_SECONDS, SNOW_RESTS_PER_SECOND } from './ground-hits.ts';
+import { BLIZZARD_SNOW, CROWN_SECONDS, HitPool, hitPoolSize, hitRandom, hitSpot, isPuddle, PUDDLE_HIT_SECONDS, PUFF_SECONDS, RAIN_HIT_SECONDS, RAIN_HITS_PER_SECOND, RAIN_POOL, ringFade, ringOpen, SNOW_POOL, SNOW_REST_SECONDS, SNOW_RESTS_PER_SECOND } from './ground-hits.ts';
 import { surfaceHeight, type RainReach } from './rain-wet.ts';
 
 // Tuning values of the look: units across a full ring and a rest, and the peak light of each (kept far below a muzzle flash).
-const RING_UNITS = 2.5;
-const REST_UNITS = 0.5;
+// A ring is drawn at up to 420 units, so it stays wide enough to read at 100 to 250 units.
+const RING_UNITS = 3.2;
+const REST_UNITS = 0.6;
 const CROWN_SCALE = 0.35;
 const PUDDLE_SCALE = 1.5;
-const RAIN_PEAK = 0.16;
+const RAIN_PEAK = 0.2;
 const SNOW_PEAK = 0.35;
 /** How much a ring stretches along the wind at full wind. */
 const LEAN = 0.35;
@@ -54,12 +55,13 @@ function layer(geometry: THREE.BufferGeometry, pool: HitPool, tint: THREE.ColorR
 /**
  * Rain splashes where it lands and snow comes to rest on the surface the sky sees: a thin ring and a crown of drops
  * (a puddle rings wider and longer), and a flake's soft disc with a puff in a nevasca. Each kind is one instanced draw call
- * over a fixed pool near the camera, and nothing allocates per frame. Built on the tiers with `groundHits`.
+ * over a fixed pool in front of the camera, and nothing allocates per frame. A layer with no hit alive and no weather
+ * falling is hidden and costs nothing. Built on the tiers with `groundHits`; low has half the pool.
  */
 export class GroundHitsView {
   readonly root = new THREE.Group();
-  private readonly rainHits = new HitPool(RAIN_POOL);
-  private readonly snowRests = new HitPool(SNOW_POOL);
+  private readonly rainHits: HitPool;
+  private readonly snowRests: HitPool;
   private readonly rain: { mesh: THREE.InstancedMesh; alpha: THREE.InstancedBufferAttribute };
   private readonly snow: { mesh: THREE.InstancedMesh; alpha: THREE.InstancedBufferAttribute };
   private readonly random = hitRandom();
@@ -67,56 +69,62 @@ export class GroundHitsView {
   private readonly position = new THREE.Vector3();
   private readonly scale = new THREE.Vector3();
   private readonly flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
-  private spotX = 0;
-  private spotZ = 0;
+  private readonly spotAt = { x: 0, z: 0 };
   private rainCarry = 0;
   private snowCarry = 0;
+  private rainBusy = false;
+  private snowBusy = false;
 
   constructor(private readonly reach: RainReach, private readonly share: number) {
+    this.rainHits = new HitPool(hitPoolSize(RAIN_POOL, share));
+    this.snowRests = new HitPool(hitPoolSize(SNOW_POOL, share));
     this.rain = layer(new THREE.RingGeometry(0.8, 1, 28), this.rainHits, '#b8c8e0', THREE.AdditiveBlending);
     this.snow = layer(new THREE.CircleGeometry(1, 16), this.snowRests, '#ffffff', THREE.NormalBlending);
     this.root.add(this.rain.mesh, this.snow.mesh);
   }
 
-  /** `soaked` (0..1) is how wet the open ground is: soaked ground holds puddles that hits ring in. */
-  update(dt: number, camera: { x: number; z: number }, weather: Pick<WeatherMix, 'rain' | 'snow'>, wind: number, soaked: number): void {
+  /**
+   * `soaked` (0..1) is how wet the open ground is: soaked ground holds puddles that hits ring in. `forward` is the camera's
+   * horizontal look direction, which the hits fall in front of.
+   */
+  update(dt: number, camera: { x: number; z: number }, weather: Pick<WeatherMix, 'rain' | 'snow'>, wind: number, soaked: number, forward: { x: number; z: number } = { x: 0, z: -1 }): void {
     const step = Math.min(dt, MAX_STEP_SECONDS);
     this.rainCarry += RAIN_HITS_PER_SECOND * this.share * Math.min(1, Math.max(0, weather.rain)) * step;
     while (this.rainCarry >= 1) {
       this.rainCarry -= 1;
-      this.dropRain(camera, soaked);
+      this.dropRain(camera, forward, soaked);
     }
     this.snowCarry += SNOW_RESTS_PER_SECOND * this.share * Math.min(1, Math.max(0, weather.snow)) * step;
     while (this.snowCarry >= 1) {
       this.snowCarry -= 1;
-      this.restSnow(camera, weather.snow >= BLIZZARD_SNOW);
+      this.restSnow(camera, forward, weather.snow >= BLIZZARD_SNOW);
     }
-    this.rainHits.step(step);
-    this.snowRests.step(step);
-    this.write(this.rain, this.rainHits, RAIN_PEAK, wind, true);
-    this.write(this.snow, this.snowRests, SNOW_PEAK, 0, false);
+    const rainBusy = this.rainHits.step(step) > 0 || weather.rain > 0;
+    this.draw(this.rain, this.rainHits, RAIN_PEAK, wind, true, rainBusy, this.rainBusy);
+    this.rainBusy = rainBusy;
+    const snowBusy = this.snowRests.step(step) > 0 || weather.snow > 0;
+    this.draw(this.snow, this.snowRests, SNOW_PEAK, 0, false, snowBusy, this.snowBusy);
+    this.snowBusy = snowBusy;
   }
 
-  /** Picks a spot near the camera into `this.spotX` and `this.spotZ`, without allocating. */
-  private spot(camera: { x: number; z: number }): void {
-    this.spotX = camera.x + (2 * this.random() - 1) * HIT_RADIUS_UNITS;
-    this.spotZ = camera.z + (2 * this.random() - 1) * HIT_RADIUS_UNITS;
+  /** A busy layer writes its hits; one that has just gone quiet writes once more to clear its last hits, then stops drawing. */
+  private draw(layer: { mesh: THREE.InstancedMesh; alpha: THREE.InstancedBufferAttribute }, pool: HitPool, peak: number, wind: number, isRain: boolean, busy: boolean, wasBusy: boolean): void {
+    if (busy || wasBusy) this.write(layer, pool, peak, wind, isRain);
+    layer.mesh.visible = busy;
   }
 
-  private dropRain(camera: { x: number; z: number }, soaked: number): void {
-    this.spot(camera);
-    const x = this.spotX;
-    const z = this.spotZ;
+  private dropRain(camera: { x: number; z: number }, forward: { x: number; z: number }, soaked: number): void {
+    hitSpot(camera, forward, this.random(), this.random(), this.spotAt);
+    const { x, z } = this.spotAt;
     const y = surfaceHeight(this.reach, x, z);
     const puddle = isPuddle(soaked, y);
     this.rainHits.emit(x, y, z, puddle ? PUDDLE_HIT_SECONDS : RAIN_HIT_SECONDS, puddle ? PUDDLE_SCALE : 1);
     this.rainHits.emit(x, y, z, CROWN_SECONDS, CROWN_SCALE);
   }
 
-  private restSnow(camera: { x: number; z: number }, blizzard: boolean): void {
-    this.spot(camera);
-    const x = this.spotX;
-    const z = this.spotZ;
+  private restSnow(camera: { x: number; z: number }, forward: { x: number; z: number }, blizzard: boolean): void {
+    hitSpot(camera, forward, this.random(), this.random(), this.spotAt);
+    const { x, z } = this.spotAt;
     const y = surfaceHeight(this.reach, x, z);
     this.snowRests.emit(x, y, z, SNOW_REST_SECONDS, 1);
     if (blizzard) this.snowRests.emit(x, y, z, PUFF_SECONDS, 2.2);

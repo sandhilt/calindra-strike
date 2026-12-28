@@ -2,8 +2,12 @@
 
 import type { RainReach } from './rain-wet.ts';
 
-// Tuning values: how often hits land within HIT_RADIUS_UNITS of the camera, and how long each lasts (seconds).
-export const HIT_RADIUS_UNITS = 26;
+/** Hits land in front of the camera between these distances (units), denser near: the floor shows from about 85 units up. */
+export const HIT_NEAR_UNITS = 60;
+export const HIT_FAR_UNITS = 420;
+/** Half the view across, in radians (about 53 degrees at 16:9 with a 74 degree vertical field). */
+export const HIT_HALF_ANGLE = 0.95;
+// Tuning values: how often hits land, and how long each lasts (seconds).
 export const RAIN_HITS_PER_SECOND = 120;
 export const SNOW_RESTS_PER_SECOND = 60;
 export const RAIN_HIT_SECONDS = 0.25;
@@ -34,6 +38,27 @@ export function ringFade(age: number, life: number): number {
 /** Whether a hit on this height lands in standing water: soaked ground on the floor, not a crate top or a roof. */
 export function isPuddle(soaked: number, height: number): boolean {
   return soaked >= PUDDLE_SOAK && height < 1;
+}
+
+/** A pool's slots at a share of its budget: half the slots on low, never none. */
+export function hitPoolSize(base: number, share: number): number {
+  return Math.max(1, Math.round(base * share));
+}
+
+/**
+ * Writes a spot in front of the camera into `out`: `unitR` (0..1) picks the distance, denser near, and `unitA` the angle
+ * across the view. `forward` is the horizontal look direction; a camera looking straight down falls back to -z.
+ */
+export function hitSpot(origin: { x: number; z: number }, forward: { x: number; z: number }, unitR: number, unitA: number, out: { x: number; z: number }): void {
+  const length = Math.hypot(forward.x, forward.z);
+  const fx = length > 1e-6 ? forward.x / length : 0;
+  const fz = length > 1e-6 ? forward.z / length : -1;
+  const distance = HIT_NEAR_UNITS + (HIT_FAR_UNITS - HIT_NEAR_UNITS) * unitR * unitR;
+  const turn = (2 * unitA - 1) * HIT_HALF_ANGLE;
+  const c = Math.cos(turn);
+  const s = Math.sin(turn);
+  out.x = origin.x + (fx * c - fz * s) * distance;
+  out.z = origin.z + (fx * s + fz * c) * distance;
 }
 
 /** Seeded random numbers in [0, 1), the same generator as the falling specks, so a view draws the same hits each run. */
@@ -78,12 +103,15 @@ export class HitPool {
     this.scale[i] = scale;
   }
 
-  /** Ages the live hits and empties those that have run their life. */
-  step(dt: number): void {
+  /** Ages the live hits, empties those that have run their life, and returns how many are still alive. */
+  step(dt: number): number {
+    let live = 0;
     for (let i = 0; i < this.size; i++) {
       if (this.life[i] <= 0) continue;
       this.age[i] += dt;
       if (this.age[i] >= this.life[i]) this.life[i] = 0;
+      else live++;
     }
+    return live;
   }
 }

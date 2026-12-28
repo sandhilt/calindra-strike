@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Box } from '@calindra-strike/shared';
 import { getMaps } from '@calindra-strike/shared';
-import { DRY_SECONDS, RAIN_CELL_UNITS, rainReach, SNOW_GATHER_SECONDS, SNOW_MELT_SECONDS, SOAK_SECONDS, stepSnowCover, stepWetness, type RainReach } from '../src/game/render/rain-wet.ts';
+import { clearOfSurface, DRY_SECONDS, needsRainReach, RAIN_CELL_UNITS, rainReach, SNOW_GATHER_SECONDS, SNOW_MELT_SECONDS, SOAK_SECONDS, stepSnowCover, stepWetness, type RainReach } from '../src/game/render/rain-wet.ts';
+import { FRAGMENT_COLOR, FRAGMENT_HEAD } from '../src/game/render/wet-ground.ts';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
 
 const BOUNDS = { minX: -80, maxX: 80, minZ: -80, maxZ: 80 };
@@ -79,4 +80,30 @@ test('only the high and low tiers wet the ground', () => {
 
 test('only the high tier builds puddles', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].wetPuddles), ['high']);
+});
+
+test('a rain streak is lifted onto a roof its tail is under, not only its head', () => {
+  const reach = rainReach([box([-40, 100, -40], [0, 110, 0])], BOUNDS);
+  assert.equal(clearOfSurface(reach, -20, 5, -20), 110, 'a tail under the roof is lifted to it');
+  assert.equal(clearOfSurface(reach, 20, 5, 20), 5, 'a tail in the open keeps its height');
+});
+
+test('the rain surfaces are built only for a tier that shows them: performance builds none', () => {
+  assert.equal(needsRainReach(QUALITY.performance), false);
+  assert.equal(needsRainReach(QUALITY.low), true);
+  assert.equal(needsRainReach(QUALITY.high), true);
+});
+
+test('snow noise is computed only where snow lies, and the hash does not use sin', () => {
+  assert.ok(!FRAGMENT_HEAD.includes('sin('), 'the wet ground hash is sin-free');
+  const gate = FRAGMENT_COLOR.indexOf('snowCover > 0.0');
+  const noise = FRAGMENT_COLOR.indexOf('wetNoise(vWetPosition.xz * 0.05)');
+  assert.ok(gate > 0 && noise > gate, 'the snow patch sits behind the snow test');
+  assert.ok(FRAGMENT_COLOR.slice(gate, noise).includes('open > 0.0') && FRAGMENT_COLOR.slice(gate, noise).includes('flatness > 0.0'));
+});
+
+test('a long pause melts snow and soaks the ground in closed form, as far as the weather says', () => {
+  assert.equal(stepSnowCover(1, 0, 0, 0, SNOW_MELT_SECONDS * 3), 0, 'a three-times melt time clears the cover');
+  assert.ok(Math.abs(stepSnowCover(1, 0, 0, 0, SNOW_MELT_SECONDS * 0.5) - 0.5) < 1e-9, 'half the time is half the melt');
+  assert.equal(stepWetness(0, 1, 1000), 1);
 });

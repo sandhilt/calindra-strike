@@ -30,7 +30,7 @@ const VERTEX_BODY = /* glsl */ `
   vWetPosition = (modelMatrix * wetPosition).xyz;
   vWetNormal = mat3(modelMatrix) * wetNormal;
 `;
-const FRAGMENT_HEAD = /* glsl */ `
+export const FRAGMENT_HEAD = /* glsl */ `
 uniform float wetness;
 uniform float wetPuddles;
 uniform float snowCover;
@@ -38,7 +38,12 @@ uniform sampler2D wetReach;
 uniform vec4 wetGrid;
 varying vec3 vWetPosition;
 varying vec3 vWetNormal;
-float wetHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// A sin-free hash: the sine form is costly on low-end GPUs and gives banding on large coordinates.
+float wetHash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
 float wetNoise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
@@ -50,7 +55,7 @@ float wetOpen(vec2 cell, float y) {
 }
 `;
 /** Sets `wetShare` (how wet this pixel is) and `wetPuddle` (standing water on flat ground), and darkens the colour. */
-const FRAGMENT_COLOR = /* glsl */ `
+export const FRAGMENT_COLOR = /* glsl */ `
   float wetShare = 0.0;
   float wetPuddle = 0.0;
   float snowAmount = 0.0;
@@ -68,8 +73,12 @@ const FRAGMENT_COLOR = /* glsl */ `
     float side = step(-0.5, wetUp.y) * ${WALL_SHARE.toFixed(2)};
     wetShare = wetness * open * mix(side, 1.0, flatness);
     // Snow lies only on flat open ground, unevenly, and never on a puddle.
-    float snowPatch = smoothstep(0.52, 0.86, wetNoise(vWetPosition.xz * 0.05) * 0.7 + wetNoise(vWetPosition.xz * 0.2) * 0.3);
-    float snowShare = snowCover * open * flatness * snowPatch;
+    // Snow noise runs only where snow lies: above zero, on open flat ground.
+    float snowShare = 0.0;
+    if (snowCover > 0.0 && open > 0.0 && flatness > 0.0) {
+      float snowPatch = smoothstep(0.52, 0.86, wetNoise(vWetPosition.xz * 0.05) * 0.7 + wetNoise(vWetPosition.xz * 0.2) * 0.3);
+      snowShare = snowCover * open * flatness * snowPatch;
+    }
     snowAmount = ${SNOW_MAX.toFixed(2)} * snowShare;
     if (wetPuddles > 0.0 && wetShare > 0.0 && flatness > 0.0) {
       vec2 pool = vWetPosition.xz * ${PUDDLE_SCALE_PER_UNIT.toFixed(4)};
@@ -153,9 +162,12 @@ export class WetGround {
     return this.wetness.value;
   }
 
-  /** The first call takes the ground as the weather has left it, so whoever joins in a storm does not watch it soak or pile up. */
-  update(dt: number, weather: Pick<WeatherMix, 'rain' | 'snow' | 'heat'>): void {
-    const step = this.started ? dt : Infinity;
+  /**
+   * `seconds` is the true time since the last frame, however long a pause was: soaking and melting step in closed form, so a
+   * suspended tab melts the snow as far as the weather says. The first call takes the ground as the weather has left it.
+   */
+  update(seconds: number, weather: Pick<WeatherMix, 'rain' | 'snow' | 'heat'>): void {
+    const step = this.started ? seconds : Infinity;
     this.wetness.value = stepWetness(this.wetness.value, weather.rain, step);
     this.snow.value = stepSnowCover(this.snow.value, weather.snow, weather.rain, weather.heat, step);
     this.started = true;

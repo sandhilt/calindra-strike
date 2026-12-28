@@ -1163,7 +1163,8 @@ export function createScenarioExplorer(
       followShadow(world.sun, eye.x, eye.z, sunDir);
       world.sky.position.copy(camera.position);
       applyLight(now);
-      world.update(dt, Math.round(now / TICK_MS), camera.position);
+      const facing = camera.getWorldDirection(new THREE.Vector3());
+      world.update(dt, Math.round(now / TICK_MS), camera.position, { x: facing.x, z: facing.z, seconds: real.dt });
       if (world.watching()) {
         // Walking, the visitor is the walker in their own stance; flying, a standing figure under the camera.
         const feet = mode === 'walk' ? player : { x: eye.x, y: eye.y - STANCES[STANCE.STAND].eye, z: eye.z, stance: STANCE.STAND };

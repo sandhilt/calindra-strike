@@ -45,6 +45,16 @@ export function rainReach(boxes: readonly Box[], bounds: MapDef['bounds']): Rain
   return { minX, minZ, columns, rows, maxX: bounds.maxX, maxZ: bounds.maxZ, heights };
 }
 
+/** A point of a rain streak, lifted onto the highest surface under it, so no streak runs through a roof. */
+export function clearOfSurface(reach: RainReach, x: number, y: number, z: number): number {
+  return Math.max(y, surfaceHeight(reach, x, z));
+}
+
+/** The rain surfaces are needed only by a tier that shows rain or snow on them, so performance builds no grid. */
+export function needsRainReach(tier: { readonly wetGround: boolean; readonly groundHits: number; readonly weatherParticles: number }): boolean {
+  return tier.wetGround || tier.groundHits > 0 || tier.weatherParticles > 0;
+}
+
 /** Seconds of falling snow that build a full cover, and seconds a full cover takes to melt in still, cold air (tuning values). */
 export const SNOW_GATHER_SECONDS = 40;
 export const SNOW_MELT_SECONDS = 240;

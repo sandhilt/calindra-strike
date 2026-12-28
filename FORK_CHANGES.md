@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- Rain and snow on the ground: splashes and rests land 60 to 420 units in front of the camera, a layer with nothing falling or alive is hidden, the snow noise runs only where snow lies, and the reach grid is not built on performance (`ground-hits.ts`, `ground-hits-view.ts`, `wet-ground.ts`, `world.ts`).
 - Rain wets the open ground on the high and low graphics tiers: the floor darkens and shines, and flat hollows gather puddles on high only. Ground under a roof stays dry, a narrow roof counts, and the performance tier builds nothing (`client/src/game/render/wet-ground.ts`, `rain-wet.ts`, `wetGround` and `wetPuddles` in `quality.ts`).
 - Snow gathers on the open flat ground of the same maps on the high and low tiers as a thin, uneven white cover (about 40% white at most), melts slowly after the snow stops and faster in rain or heat (`stepSnowCover` in `client/src/game/render/rain-wet.ts`). Natal keeps its own snow.
 - Rain splashes where it lands (a thin ring and a crown of drops, wider in a puddle) and snow comes to rest on the surface the sky sees, on high and half on low; rain streaks end on a roof and flakes do not fall beneath one (`client/src/game/render/ground-hits-view.ts`, `ground-hits.ts`, `groundHits` in `quality.ts`).

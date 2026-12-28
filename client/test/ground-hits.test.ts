@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Box } from '@calindra-strike/shared';
-import { hitRandom, HitPool, isPuddle, PUDDLE_SOAK, ringFade, ringOpen, RAIN_HIT_SECONDS } from '../src/game/render/ground-hits.ts';
+import { hitPoolSize, hitRandom, HitPool, HIT_FAR_UNITS, HIT_HALF_ANGLE, HIT_NEAR_UNITS, hitSpot, isPuddle, PUDDLE_SOAK, ringFade, ringOpen, RAIN_HIT_SECONDS, RAIN_POOL } from '../src/game/render/ground-hits.ts';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
 import { rainReach, surfaceHeight } from '../src/game/render/rain-wet.ts';
 
@@ -62,4 +62,55 @@ test('only the high tier has full ground hits, the low tier half and the perform
   assert.equal(QUALITY.high.groundHits, 1);
   assert.equal(QUALITY.low.groundHits, 0.5);
   assert.equal(QUALITY.performance.groundHits, 0);
+});
+
+test('a hit lands in front of the camera, between the near and far distances, inside the view', () => {
+  const origin = { x: 10, z: -5 };
+  const forward = { x: 0, z: -1 };
+  const out = { x: 0, z: 0 };
+  for (let i = 0; i <= 10; i++) {
+    for (let j = 0; j <= 10; j++) {
+      hitSpot(origin, forward, i / 10, j / 10, out);
+      const dx = out.x - origin.x;
+      const dz = out.z - origin.z;
+      const distance = Math.hypot(dx, dz);
+      assert.ok(distance >= HIT_NEAR_UNITS - 1e-6 && distance <= HIT_FAR_UNITS + 1e-6, `distance ${distance}`);
+      assert.ok(-dz / distance >= Math.cos(HIT_HALF_ANGLE) - 1e-6, 'within the view across, never behind the camera');
+    }
+  }
+  hitSpot(origin, forward, 0, 0.5, out);
+  assert.ok(Math.abs(out.x - origin.x) < 1e-9 && out.z < origin.z, 'the middle of the view is straight ahead');
+});
+
+test('hits are denser near the camera than far away', () => {
+  const out = { x: 0, z: 0 };
+  let near = 0;
+  const samples = 1000;
+  const middle = (HIT_NEAR_UNITS + HIT_FAR_UNITS) / 2;
+  for (let i = 0; i < samples; i++) {
+    hitSpot({ x: 0, z: 0 }, { x: 0, z: -1 }, (i + 0.5) / samples, 0.5, out);
+    if (-out.z < middle) near++;
+  }
+  assert.ok(near > samples / 2, 'more than half the hits fall in the nearer half of the range');
+});
+
+test('a camera looking straight down still gets hits ahead of it', () => {
+  const out = { x: 0, z: 0 };
+  hitSpot({ x: 0, z: 0 }, { x: 0, z: 0 }, 0.5, 0.5, out);
+  assert.ok(out.z < 0);
+});
+
+test('low keeps half the hit slots, so its budget is half the pool, not half the emission', () => {
+  assert.equal(hitPoolSize(RAIN_POOL, 1), RAIN_POOL);
+  assert.equal(hitPoolSize(RAIN_POOL, 0.5), RAIN_POOL / 2);
+  assert.equal(hitPoolSize(RAIN_POOL, 0.001), 1, 'never an empty pool');
+});
+
+test('the pool reports how many hits are still alive after a step', () => {
+  const pool = new HitPool(3);
+  pool.emit(0, 0, 0, 0.25, 1);
+  pool.emit(0, 0, 0, 0.5, 1);
+  assert.equal(pool.step(0.3), 1);
+  assert.equal(pool.step(0.3), 0, 'nothing live once the pool has run out');
+  assert.equal(pool.step(0.3), 0);
 });

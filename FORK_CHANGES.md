@@ -68,6 +68,10 @@ Changes made after the baseline, newest day first.
 
 - `node --run video` builds release videos from episode data in `tools/video/episodes`. The `exemplo` template covers narration, private match replay, viewer capture, captions, music, assembly and optional speech verification. See `docs/video.md`.
 
+### 2026-12-22
+
+- The laptop preview page (`client/laptop-preview.html`) matches the game again: a live planting frame, the HUD overlay at its real size with a story picker, and a 3D scene with the A and B sites, a player planting and the carried laptop on a real avatar. The subtitle counts the stories from `SCENARIOS` (it said seven, there are eight).
+
 ### 2026-12-21
 
 - `README.md` and `docs/features.md` now count 20 Norse-themed weapons (they said 19), and the README names the three modes with the ZPC buy menu.

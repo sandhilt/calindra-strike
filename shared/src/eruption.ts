@@ -33,6 +33,18 @@ export function eruptionAtTicks(start: number, duration: number, countRoll: numb
   });
 }
 
+/** The tick the flood ends, counted from a warning or a flood; undefined while the volcano is quiet. */
+export function floodEndTick(state: EruptionState): number | undefined {
+  switch (state.kind) {
+    case 'quiet':
+      return undefined;
+    case 'warning':
+      return state.untilTick + FLOOD_TICKS;
+    case 'flood':
+      return state.untilTick;
+  }
+}
+
 /** Whether an eruption starting at `startTick` still ends its flood with TAIL_SECONDS of match left. */
 export function eruptionFits(startTick: number, endTick: number): boolean {
   return startTick + WARNING_TICKS + FLOOD_TICKS + TAIL_TICKS <= endTick;

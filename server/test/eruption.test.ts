@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_WARNING_SECONDS, SPAWN_PROTECT_TICKS, TICK_MS, TICK_RATE, WEAPON, floodReaches, getMaps, lavaAt,
+  ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_WARNING_SECONDS, ERUPTION_FRONT_START_UNITS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_TAIL_SECONDS, LAVA_BATCH_TICKS, MAX_HEALTH, PLANT_TICKS, SPAWN_PROTECT_TICKS, TICK_MS, TICK_RATE, WEAPON, floodReaches, getMaps, lavaAt,
   lavaBatchDamage, mulberry32, type EruptionState, type GameEvent, type MapDef,
 } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
@@ -290,5 +290,110 @@ describe('the volcano in the server', () => {
     a.state.protect = SPAWN_PROTECT_TICKS;
     for (let t = 0; t < SPAWN_PROTECT_TICKS; t++) game.update();
     assert.equal(a.state.protect, 0);
+  });
+  it('burns in the tick the flood starts and not in the tick it ends, so the lava agrees with the phase of that tick', () => {
+    const { game, join } = setup(19);
+    const a = join('A');
+    join('B');
+    const cx = (vulcao.bounds.minX + vulcao.bounds.maxX) / 2;
+    const cz = (vulcao.bounds.minZ + vulcao.bounds.maxZ) / 2;
+    let spot: { x: number; z: number } | undefined;
+    for (let r = 120; r < ERUPTION_FRONT_START_UNITS && !spot; r += 10) {
+      for (let k = 0; k < 16 && !spot; k++) {
+        const x = cx + r * Math.cos((k * Math.PI) / 8);
+        const z = cz + r * Math.sin((k * Math.PI) / 8);
+        if (!lavaAt(vulcao, x, 0, z)) spot = { x, z };
+      }
+    }
+    assert.ok(spot, 'a dry spot inside the flood front');
+    // Batches run on ticks that are multiples of LAVA_BATCH_TICKS: the warning, the flood and the quiet all fall on one.
+    while ((game.tick + 1) % LAVA_BATCH_TICKS !== 0) game.update();
+    game['eruptionQueue'] = [game.tick + 1];
+    let firstFlood = -1;
+    let quietAt = -1;
+    const burnedAt: { tick: number; kind: string }[] = [];
+    for (let t = 0; t < WARNING_TICKS + FLOOD_TICKS + 2 * LAVA_BATCH_TICKS; t++) {
+      place(a, spot.x, 0, spot.z);
+      a.state.health = MAX_HEALTH;
+      game.update();
+      const kind = game['eruption'].kind;
+      if (kind === 'flood' && firstFlood < 0) firstFlood = game.tick;
+      if (kind === 'quiet' && firstFlood >= 0 && quietAt < 0) quietAt = game.tick;
+      if (a.state.health < MAX_HEALTH) burnedAt.push({ tick: game.tick, kind });
+    }
+    assert.ok(firstFlood > 0 && quietAt > firstFlood, 'the flood ran and ended');
+    assert.ok(burnedAt.some((b) => b.tick === firstFlood), 'the tick the flood starts burns');
+    assert.ok(burnedAt.every((b) => b.kind === 'flood'), 'no burn after the flood has ended');
+    assert.ok(!burnedAt.some((b) => b.tick === quietAt), 'the tick the flood ends does not burn');
+  });
+
+  it('keeps 30 s of quiet after an eruption a planted bug held back, so the next one never warns right after it', () => {
+    const { game, join, events } = setup(20, { modes: 'defuse' });
+    join('A');
+    join('B');
+    game['bomb'] = { kind: 'planted', siteLabel: 'A', explodeAtTick: 1e9, variant: 0, defuse: null, x: 0, y: 0, z: 0 } as never;
+    game['eruptionQueue'] = [game.tick, game.tick + 1];
+    for (let t = 0; t < 3; t++) game.update();
+    game['bomb'] = { kind: 'home' } as never;
+    game['bombRound'] = { ...game['bombRound'], plantByTick: undefined } as never;
+    events();
+    const phases: { tick: number; phase: string }[] = [];
+    for (let t = 0; t < 2 * (WARNING_TICKS + FLOOD_TICKS) + ERUPTION_MIN_GAP_SECONDS * TICK_RATE + WARNING_TICKS; t++) {
+      game.update();
+      for (const e of events()) if (e.k === 'eruption') phases.push({ tick: game.tick, phase: e.phase });
+    }
+    const quiet = phases.find((p) => p.phase === 'quiet');
+    const second = phases.filter((p) => p.phase === 'warning')[1];
+    assert.ok(quiet && second, 'two eruptions ran');
+    assert.ok(second.tick - quiet.tick >= ERUPTION_MIN_GAP_SECONDS * TICK_RATE, `${second.tick - quiet.tick} ticks of quiet`);
+  });
+
+  it('drops the next eruption when the 30 s of quiet after a held one leaves it no room before the match ends', () => {
+    const { game, join, events } = setup(21, { modes: 'defuse' });
+    join('A');
+    join('B');
+    game['bomb'] = { kind: 'planted', siteLabel: 'A', explodeAtTick: 1e9, variant: 0, defuse: null, x: 0, y: 0, z: 0 } as never;
+    game['eruptionQueue'] = [game.tick, game.tick + 1];
+    for (let t = 0; t < 3; t++) game.update();
+    game['bomb'] = { kind: 'home' } as never;
+    game['bombRound'] = { ...game['bombRound'], plantByTick: undefined } as never;
+    events();
+    let warnings = 0;
+    let ended = false;
+    for (let t = 0; t < 2 * (WARNING_TICKS + FLOOD_TICKS) + WARNING_TICKS; t++) {
+      game.update();
+      for (const e of events()) {
+        if (e.k !== 'eruption') continue;
+        if (e.phase === 'warning') warnings++;
+        // The second one would start 30 s after this end and then need its warning, flood and the tail: one tick short.
+        if (e.phase === 'quiet' && !ended) {
+          ended = true;
+          game['eruptionEnd'] = game.tick + ERUPTION_MIN_GAP_SECONDS * TICK_RATE + WARNING_TICKS + FLOOD_TICKS + ERUPTION_TAIL_SECONDS * TICK_RATE - 1;
+        }
+      }
+    }
+    assert.ok(ended, 'the first eruption ended');
+    assert.equal(warnings, 1, 'the second eruption does not warn');
+    assert.deepEqual(game['eruptionQueue'], []);
+  });
+
+  it('gives a plant under way at the warning its time back, so the round does not go to the defenders at once', () => {
+    const { game, join, events } = setup(22, { modes: 'defuse' });
+    join('A');
+    join('B');
+    const attackers = game['bombPlaces']().attackers;
+    const carrier = [...game.players.values()].find((p) => p.team === attackers);
+    assert.ok(carrier, 'an attacker is in the round');
+    Object.assign(carrier.state, { dropping: false, onGround: true });
+    // The plant began before its deadline and the deadline has come by the time the warning sounds.
+    game['bombRound'] = { ...game['bombRound'], plantByTick: game.tick } as never;
+    game['bomb'] = { kind: 'planting', carrier: carrier.id, doneAtTick: game.tick + PLANT_TICKS } as never;
+    const warning = { kind: 'warning' as const, untilTick: game.tick + WARNING_TICKS + 1 };
+    game['eruption'] = warning;
+    events();
+    game.update();
+    assert.equal((game as unknown as { bomb: { kind: string } }).bomb.kind, 'carried', 'the plant is cancelled while the lava runs, the bug is not lost');
+    assert.equal(events().filter((e) => e.k === 'bomb' && e.what === 'expired').length, 0, 'the round does not end');
+    assert.ok(game['bombRound'].plantByTick !== undefined && game['bombRound'].plantByTick >= warning.untilTick + FLOOD_TICKS + PLANT_TICKS, 'the window stays open one full plant past the flood');
   });
 });

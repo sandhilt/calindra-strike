@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_FRONT_START_UNITS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_TAIL_SECONDS, ERUPTION_WARNING_SECONDS, ERUPTIONS_PER_MATCH_MAX, TICK_RATE } from '../src/constants.ts';
-import { eruptionAtTicks, eruptionField, eruptionFits, floodFrontUnits, floodReaches, mapErupts, QUIET, stepEruption, type EruptionState } from '../src/eruption.ts';
+import { eruptionAtTicks, eruptionField, eruptionFits, floodEndTick, floodFrontUnits, floodReaches, mapErupts, QUIET, stepEruption, type EruptionState } from '../src/eruption.ts';
 import { getMaps } from '../src/index.ts';
 
 const WARNING_TICKS = ERUPTION_WARNING_SECONDS * TICK_RATE;
@@ -159,5 +159,13 @@ describe('eruptionField', () => {
     for (const bad of [undefined, null, 'x', [], [1], [2, 5], [1, '5'], [1, Number.NaN], [1, Infinity], { 0: 1, 1: 2 }, [1, 2, 3]]) {
       assert.equal(eruptionField(bad), undefined, JSON.stringify(bad));
     }
+  });
+});
+
+describe('floodEndTick', () => {
+  it('counts the flood end from the warning or the flood, and is undefined while quiet', () => {
+    assert.equal(floodEndTick({ kind: 'warning', untilTick: 100 }), 100 + FLOOD_TICKS);
+    assert.equal(floodEndTick({ kind: 'flood', untilTick: 500 }), 500);
+    assert.equal(floodEndTick(QUIET), undefined);
   });
 });

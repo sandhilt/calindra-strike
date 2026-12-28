@@ -3,8 +3,8 @@ import { shelterFieldOf } from './shelter-field.ts';
 import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava, overLift,
-  ERUPTIONS_PER_MATCH_MAX, QUIET, eruptionAtTicks, eruptionFits, floodReaches, mapErupts, stepEruption, type EruptionState,
-  ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_SPREAD_SECONDS,
+  ERUPTIONS_PER_MATCH_MAX, QUIET, eruptionAtTicks, eruptionFits, floodEndTick, floodReaches, mapErupts, stepEruption, type EruptionState,
+  ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, PLANT_TICKS,
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootExpired, lootRow, lootRule, takeFromBag, type LootBag, type LootRule,
   BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_HEALTH, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, DEATH_BANNER_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY, LOOT_BAG_LIFETIME_SECONDS,
   ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
@@ -396,6 +396,8 @@ export class Game {
   /** The volcano of a map that erupts: quiet, the warning, or the flood. The eruptions of the match are drawn at its start. */
   private eruption: EruptionState = QUIET;
   private eruptionQueue: number[] = [];
+  /** The earliest tick the next eruption may warn: 30 s of quiet after the last one ended (see `dueEruptionTick`). */
+  private eruptionQuietUntil = 0;
   /** Shelter node id -> the bot that claimed it for the running eruption (see `pickShelter` in bot.ts). */
   private shelterClaims = new Map<number, number>();
   /** The tick the match's eruptions must be over by (a drawn one that cannot fit before it is dropped). */
@@ -539,6 +541,7 @@ export class Game {
     if (this.eruption.kind !== 'quiet') this.emit({ k: 'eruption', phase: 'quiet' });
     this.eruption = QUIET;
     this.eruptionQueue = [];
+    this.eruptionQuietUntil = 0;
     this.shelterClaims.clear();
   }
 
@@ -737,8 +740,14 @@ export class Game {
     if (this.mode !== 'defuse' || this.phase === 'podium') return;
     // No bug is planted while the volcano runs: a planter would stand in the lava, so a plant cannot start.
     const erupting = this.eruption.kind !== 'quiet';
-    // The disc's plant window does not run while no bug may be planted: the deadline moves on by each blocked tick.
-    if (erupting && this.bomb.kind !== 'planted' && this.bombRound.plantByTick !== undefined) this.bombRound = { ...this.bombRound, plantByTick: this.bombRound.plantByTick + 1 };
+    // The disc's plant window does not run while no bug may be planted: the deadline moves on by each blocked tick. A plant
+    // under way at the warning keeps its window open until one full plant after the flood, so its carrier is not cut off.
+    if (erupting && this.bomb.kind !== 'planted' && this.bombRound.plantByTick !== undefined) {
+      const moved = this.bombRound.plantByTick + 1;
+      const floodEnd = floodEndTick(this.eruption) ?? this.tick;
+      const reserved = this.bomb.kind === 'planting' ? floodEnd + PLANT_TICKS : 0;
+      this.bombRound = { ...this.bombRound, plantByTick: Math.max(moved, reserved) };
+    }
     const actors = [...this.players.values()].map((p) => ({
       id: p.id, team: p.team, alive: p.alive, using: p.using && !erupting,
       x: p.state.x, y: p.state.y, z: p.state.z, dropping: p.state.dropping,
@@ -842,9 +851,10 @@ export class Game {
       return;
     }
     // A drawn eruption that a planted bug has held past the match's last room for it is dropped, not started late.
-    if (this.eruption.kind === 'quiet' && this.eruptionQueue.length > 0 && !eruptionFits(this.tick, this.eruptionEnd)) this.eruptionQueue.length = 0;
+    const due = this.dueEruptionTick();
+    if (this.eruption.kind === 'quiet' && due !== undefined && !eruptionFits(Math.max(this.tick, due), this.eruptionEnd)) this.eruptionQueue.length = 0;
     // A planted bug holds a due eruption until it is defused or explodes, so nobody is driven out of a round on the bomb.
-    const next = stepEruption(this.eruption, this.tick, this.eruptionQueue[0], this.bomb.kind === 'planted');
+    const next = stepEruption(this.eruption, this.tick, this.dueEruptionTick(), this.bomb.kind === 'planted');
     if (next === this.eruption) return;
     if (next.kind === 'warning') this.eruptionQueue.shift();
     if (next.kind === 'quiet') return this.endEruption();
@@ -852,10 +862,17 @@ export class Game {
     this.emit({ k: 'eruption', phase: next.kind, until: this.msAt(next.untilTick) });
   }
 
+  /** The tick the next drawn eruption may warn: its drawn tick, but never before 30 s of quiet after the last one ended. */
+  private dueEruptionTick(): number | undefined {
+    const [drawn] = this.eruptionQueue;
+    return drawn === undefined ? undefined : Math.max(drawn, this.eruptionQuietUntil);
+  }
+
   /** Back to quiet: the shelters are free again, and the clients hear it once. */
   private endEruption(): void {
     if (this.eruption.kind === 'quiet') return;
     this.eruption = QUIET;
+    this.eruptionQuietUntil = this.tick + ERUPTION_MIN_GAP_SECONDS * TICK_RATE;
     this.shelterClaims.clear();
     this.emit({ k: 'eruption', phase: 'quiet' });
   }
@@ -2399,6 +2416,14 @@ export class Game {
     }
 
     // Respawns and supply drops.
+    this.updateFlags();
+    this.syncCarriers();
+    this.updateBomb();
+    this.updateLunch();
+    this.updateElimination();
+    // After the round logic, so a round that ends this tick ends the eruption this tick too. The spawns and the lava below
+    // read the phase this step leaves, so one tick's burns, spawns and snapshot agree.
+    this.updateEruption();
     if (this.phase !== 'podium') {
       for (const p of this.players.values()) {
         if (!this.liveElimination() && !p.alive && this.tick >= p.respawnAt) this.spawn(p);
@@ -2408,14 +2433,6 @@ export class Game {
       this.expireLoot();
       if (this.tick % LAVA_BATCH_TICKS === 0) this.burnInLava();
     }
-
-    this.updateFlags();
-    this.syncCarriers();
-    this.updateBomb();
-    this.updateLunch();
-    this.updateElimination();
-    // After the round logic, so a round that ends this tick ends the eruption this tick too.
-    this.updateEruption();
     this.updateLead();
     this.syncBombStand();
     this.recordHistory();

@@ -2953,3 +2953,14 @@ test('every floor a refusal labels walkable is accepted when move_to is asked fo
   // The thresholds keep about half of what is measured now.
   assert.ok(samples.refused > 1000 && samples.walkable > 50 && samples.namedWalkable > 40, JSON.stringify(samples));
 });
+
+test('wait ends at the volcano warning and reports the warning, not safe, to a player on the floor', async () => {
+  const lava = getMaps().findIndex((m) => m.id === 'forja-vulcao');
+  const { session, socket } = await playOnMap(lava, { x: 0, y: 0, z: -300 });
+  const waiting = createTools(session).find((t) => t.name === 'wait')!.call({ ms: 5000 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  socket.message({ t: 'ev', e: [{ k: 'eruption', phase: 'warning', until: 60_000 }] });
+  const state = JSON.parse((await waiting).content[0].text);
+  assert.equal(state.eruption.phase, 'warning');
+  assert.equal(state.eruption.safe, false);
+});

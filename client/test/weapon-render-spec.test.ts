@@ -26,7 +26,7 @@ const BASELINE: Readonly<Record<string, ReturnType<typeof measurements>[]>> = {
     [[-7,-8,-5],[7,21,5],[0,16,-3.5],null,[0,-1,0],null,[0,0,0],null,null,[0,0,0],null,null,null,null,null],
   ],
   pistol: [
-    [[-0.81,-5.16761,-6.5],[0.81,3.35,2.69358],[0,2,-6.8],[0,-2.4,0.9],[0,-0.96891,0.2474],[0,0,0],[0,0,3.4],null,[-1,2.6,-0.5],[0,-5.6,0.9],null,null,null,null,null],
+    [[-0.85,-5.16761,-6.5],[0.85,3.35,2.69358],[0,2,-6.8],[0,-2.4,0.9],[0,-0.96891,0.2474],[0,0,0],[0,0,3.4],null,[-1,2.6,-0.5],[0,-5.6,0.9],null,null,null,null,null],
   ],
   // The R7's red dot optic tops out at 7.9 (its upper frame bar over the dot, 6.2 up).
   rifle: [

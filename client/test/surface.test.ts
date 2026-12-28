@@ -48,6 +48,10 @@ test('only the high tier sparkles', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].fx.sparkle), ['high']);
 });
 
+test('only the high tier moves the fryers', () => {
+  assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].fryerMotion), ['high']);
+});
+
 test('only the high tier animates the toy train', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].toyTrainMotion), ['high']);
 });

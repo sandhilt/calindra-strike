@@ -117,6 +117,8 @@ export type MapProp =
   /** A flickering flame of `size` units tall standing on its base point: coals, a wood oven mouth, a flame grill. Look only. */
   | { kind: 'flame'; x: number; y: number; z: number; size: number; burner?: true }
   | { kind: 'steam'; x: number; y: number; z: number }
+  /** A deep fryer's vat whose top stands at (x, y, z): the oil lies one unit above it and its basket drops onto the grate over it. Look only; the vat itself is a Box. */
+  | { kind: 'fryer'; x: number; y: number; z: number }
   /** Ash and smoke rising from a volcano crater centred on (x, y, z), `radius` wide at the vent. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */
   | { kind: 'volcanoSmoke'; x: number; y: number; z: number; radius: number }
   /** Soot rising from a chimney or smokestack whose mouth is centred on (x, y, z), `radius` wide: the same puffs as a crater, smaller, lower and lighter. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */

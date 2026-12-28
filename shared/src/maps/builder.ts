@@ -175,6 +175,7 @@ export class MapBuilder {
         return { ...p, x, z, yaw: p.yaw - turn };
       case 'flame':
       case 'steam':
+      case 'fryer':
       case 'volcanoSmoke':
       case 'chimneySmoke':
       case 'cook':

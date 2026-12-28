@@ -49,6 +49,7 @@ import { buildTwinkleLights } from './twinkle-lights.ts';
 import { buildSecurityCameras, type SightLine, type Watched } from './security-cameras.ts';
 import { washMesh } from './neon-wash.ts';
 import { buildToyTrains } from './toy-train.ts';
+import { buildFryers } from './fryer.ts';
 import { canvasTexture } from './textures.ts';
 
 type PropOf<K extends PropKind> = Extract<MapProp, { kind: K }>;
@@ -1101,6 +1102,7 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   lift: buildLifts,
   flame: buildFlames,
   steam: buildSteam,
+  fryer: (items, { profile }) => buildFryers(items, profile, softBlob),
   volcanoSmoke: (items, ctx) => buildSmoke(items, ctx, VOLCANO_SMOKE_SIZE_UNITS, VOLCANO_SMOKE_LOOK),
   chimneySmoke: (items, ctx) => buildSmoke(items, ctx, CHIMNEY_SMOKE_SIZE_UNITS, CHIMNEY_SMOKE_LOOK),
   cook: still,

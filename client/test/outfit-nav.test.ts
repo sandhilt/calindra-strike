@@ -11,7 +11,8 @@ test('arrow keys move one card, a row with Up and Down, and stop at the ends', (
   assert.equal(moveOutfit(1, 'ArrowDown'), 1 + OUTFIT_COLUMNS);
   assert.equal(moveOutfit(4, 'ArrowUp'), 4 - OUTFIT_COLUMNS);
   assert.equal(moveOutfit(1, 'ArrowUp'), 0);
-  assert.equal(moveOutfit(5, 'ArrowDown'), 5);
+  assert.equal(moveOutfit(OUTFITS.length - 2, 'ArrowDown'), OUTFITS.length - 1, 'a short last row stops at the last card');
+  assert.equal(moveOutfit(OUTFITS.length - 1, 'ArrowDown'), OUTFITS.length - 1);
 });
 
 test('only the four arrow keys are recognised', () => {

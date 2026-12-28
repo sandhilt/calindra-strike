@@ -4,10 +4,14 @@ import * as THREE from 'three';
 import { OUTFITS } from '@calindra-strike/shared';
 import { coplanarFaces } from '../src/debug/coplanar-faces.ts';
 import { FESTIVE_KITS } from '../src/game/render/festive-kits.ts';
+import { NORDIC_OUTFIT_KITS } from '../src/game/render/outfit-kits-nordic.ts';
 import { outfitGeometry, outfitKitFor, type OutfitKit } from '../src/game/render/outfit-kits.ts';
 
-/** The visor on the front of the head, in head units. The soldier's trousers and boots, which no outfit may copy. */
-const VISOR = { minX: -6, maxX: 6, minY: 5.5, maxY: 10.5, frontZ: -7.4 };
+/**
+ * The aiming part of the visor on the front of the head, in head units: the middle, which no outfit may cover. A strap or a
+ * patch may sit over the outer sides of the visor (the Odin patch), so only this part is kept clear. The soldier's trousers and boots, which no outfit may copy.
+ */
+const VISOR = { minX: -3, maxX: 3, minY: 5.5, maxY: 10.5, frontZ: -7.4 };
 const SOLDIER_PANTS = '#30302e';
 const SOLDIER_BOOTS = '#151515';
 /** The top of the tallest festive kit above the head origin, and the reach a kit may take past the torso sides (units). */
@@ -73,7 +77,7 @@ test('feet that are drawn on are wider than the boots', () => {
   }
 });
 
-test('the visor stays clear in every outfit', () => {
+test('the visor\'s aiming part stays clear in every outfit', () => {
   for (const kit of kits()) {
     for (const b of kit.head) {
       const covers = b.x - b.w / 2 < VISOR.maxX && b.x + b.w / 2 > VISOR.minX && b.y - b.h / 2 < VISOR.maxY && b.y + b.h / 2 > VISOR.minY
@@ -118,4 +122,20 @@ test('each part builds as one shared, vertex-coloured mesh with no coplanar visi
       assert.deepEqual(coplanarFaces(group), [], `${kit.key} has coplanar faces`);
     }
   }
+});
+
+test('the Christmas outfits wear the festive boxes of their kit, not a copy', () => {
+  for (const id of ['santa', 'elf', 'reindeer'] as const) {
+    const festive = FESTIVE_KITS.find((k) => k.id === id);
+    assert.ok(festive, `${id} has a festive kit`);
+    assert.equal(outfitKitFor(OUTFITS.findIndex((o) => o.key === id))?.head, festive.boxes, `${id} shares the festive boxes`);
+  }
+});
+
+test('the Nordic outfits are in the table and each has its own boxes', () => {
+  const nordic = OUTFITS.filter((o) => o.group === 'nordic' && o.key !== 'viking');
+  assert.equal(nordic.length, Object.keys(NORDIC_OUTFIT_KITS).length, 'six Nordic outfits beside the viking');
+  const shapes = new Set<string>();
+  for (const kit of kits()) shapes.add(JSON.stringify([kit.head, kit.torso, kit.feet]));
+  assert.equal(shapes.size, kits().length, 'no two outfits share the same boxes');
 });

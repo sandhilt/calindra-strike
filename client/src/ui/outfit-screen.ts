@@ -32,7 +32,7 @@ export interface OutfitScreenOptions {
 }
 
 /**
- * The screen between "jogar agora" and the connection: six outfit cards (a radio group) and a turning 3D figure
+ * The screen between "jogar agora" and the connection: one outfit card per entry of the table (a radio group) and a turning 3D figure
  * in the player's colour. Enter goes in with the selected outfit, Escape goes back. Returns the disposer.
  */
 export function renderOutfitScreen(app: HTMLElement, settings: Settings, opts: OutfitScreenOptions): () => void {

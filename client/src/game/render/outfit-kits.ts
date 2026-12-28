@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OUTFITS, type OutfitId, type OutfitKey } from '@calindra-strike/shared';
-import { type KitBox, mergeKit } from './festive-kits.ts';
+import { FESTIVE_KITS, type KitBox, mergeKit } from './festive-kits.ts';
+import { NORDIC_OUTFIT_KITS } from './outfit-kits-nordic.ts';
 
 /**
  * A player's outfit as boxes. The head is the costume: `helmet` colours the head box and the cap, so no body colour shows between
@@ -72,6 +73,13 @@ const GOLD = 0xd9a441;
  * follow the upper body: y 0 at the hips, the chest front at z -7, the pack at z 6.5 to 13.5, the shoulder pads at x ±14.
  * Feet units follow the leg: y 0 at the hip, the boots at y -32 to -27. The keep-clear regions in the test say where the player colour stays.
  */
+/** A Christmas outfit: the festive boxes of the kit that the name picks on the Christmas map, in the outfit's own colours. Same boxes, no copy. */
+function christmasOutfit(id: 'santa' | 'elf' | 'reindeer', beltColor: number, colours: { readonly helmet: string; readonly trim: string; readonly pants: string; readonly boots: string }): OutfitKit {
+  const festive = FESTIVE_KITS.find((k) => k.id === id);
+  if (!festive) throw new Error(`no festive kit ${id}`);
+  return { key: id, ...colours, head: festive.boxes, torso: [box(24.6, 3.2, 14.6, 0, 1.4, 0, beltColor)], feet: [] };
+}
+
 const OUTFIT_KITS: { readonly [K in Exclude<OutfitKey, 'none'>]: OutfitKit } = {
   'honey-bear': {
     key: 'honey-bear',
@@ -219,6 +227,10 @@ const OUTFIT_KITS: { readonly [K in Exclude<OutfitKey, 'none'>]: OutfitKit } = {
     pants: '#4a4238',
     boots: '#2a211b',
   },
+  santa: christmasOutfit('santa', 0xf2f8ff, { helmet: '#c32038', trim: '#f2f8ff', pants: '#5e1b22', boots: '#1a1410' }),
+  elf: christmasOutfit('elf', 0xc32038, { helmet: '#1f8a3f', trim: '#c32038', pants: '#1f6b35', boots: '#5a3b1f' }),
+  reindeer: christmasOutfit('reindeer', 0x1f8a3f, { helmet: '#7a4a26', trim: '#1f8a3f', pants: '#6b4423', boots: '#3b2414' }),
+  ...NORDIC_OUTFIT_KITS,
 };
 
 const built = new Map<OutfitKey, OutfitGeometry>();

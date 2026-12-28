@@ -135,3 +135,14 @@ describe('the bubbles', () => {
     assert.ok(BUBBLE_GLOW_PEAK > 1);
   });
 });
+
+describe('the performance tier', () => {
+  it('builds none of the living volcano: its blocks, bubbles, embers, ash and crater glow are all at zero', () => {
+    const tier = QUALITY.performance;
+    assert.equal(tier.volcanoLife, 0);
+    assert.equal(tier.eruptionFx, 0);
+    assert.equal(tier.weatherParticles, 0);
+    assert.equal(tier.ventSmoke, false);
+    assert.equal(emberRatePerSecond(1, tier.volcanoLife), 0);
+  });
+});

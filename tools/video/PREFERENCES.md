@@ -43,7 +43,7 @@ How the owner of these videos wants them made. Read this before writing a script
 - Show every variation of a set. Show them side by side at the same time, in a grid that loops two or three times so they can be read.
 - Explain a mode step by step with a real match: goal, route, rules, time limits, special events. Keep each step to one or two short sentences. 67 seconds for Eu Entrego felt slow.
 - Keep a topic column on the right with every topic of the current chapter and light the current one. Hide it where a card already uses that side.
-- Every change of subject gets a small banner with the chapter and the topic.
+- Every change of subject gets a small banner with the chapter and the topic. It sits in the top left corner, where no gun or subject is.
 - A finished chapter folds into a green pill at the top of the topic column.
 - No static or empty scene. People move and the camera glides.
 - Closing scenes are staged, near and clear, and bodies fall inside the picture. Show several modes, some in slow motion.

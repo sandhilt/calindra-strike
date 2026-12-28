@@ -345,7 +345,9 @@ export function reloadMechanism(weapon: WeaponId): ReloadMechanism {
 
 /** Adds a style's own track to the pose it already has, for the gun in `lane` (0, or 1 for the Corvos' second gun). */
 function withMoves(pose: ReloadPose, track: MovesTrack | undefined, cursor: ReloadCursor, lane: 0 | 1): ReloadPose {
-  if (track) sampleMoves(compileMoves(track, lane), cursor, pose);
+  if (!track) return pose;
+  sampleMoves(compileMoves(track, lane), cursor, pose);
+  pose.boltPull = Math.min(1, pose.boltPull + pose.boltHold);
   return pose;
 }
 

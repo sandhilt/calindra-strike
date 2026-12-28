@@ -42,6 +42,11 @@ export interface SupportMove {
   readonly z?: number;
 }
 
+/** The handle or slide the track holds back, 0..1 of its stroke. It adds to the action's own draw (a catch that keeps a bolt locked back). */
+export interface BoltMove {
+  readonly pull?: number;
+}
+
 export interface MoveKey {
   readonly phase: MovePhase;
   /** Share of the phase, 0..1. */
@@ -52,6 +57,7 @@ export interface MoveKey {
   readonly spare?: PartMove;
   readonly old?: PartMove;
   readonly support?: SupportMove;
+  readonly bolt?: BoltMove;
 }
 
 export interface MovesTrack {
@@ -81,6 +87,7 @@ export interface MoveOffsets {
   supportX: number;
   supportY: number;
   supportZ: number;
+  boltHold: number;
 }
 
 export const NO_MOVES: Readonly<MoveOffsets> = {
@@ -88,6 +95,7 @@ export const NO_MOVES: Readonly<MoveOffsets> = {
   spareX: 0, spareY: 0, spareZ: 0, spareRx: 0, spareRy: 0, spareRz: 0,
   oldX: 0, oldY: 0, oldZ: 0, oldRx: 0, oldRy: 0, oldRz: 0,
   supportX: 0, supportY: 0, supportZ: 0,
+  boltHold: 0,
 };
 
 /** One channel of the track: the pose field it writes and the key value it reads. */
@@ -118,6 +126,7 @@ export const CHANNELS: readonly Channel[] = [
   { field: 'supportX', read: (k) => k.support?.x },
   { field: 'supportY', read: (k) => k.support?.y },
   { field: 'supportZ', read: (k) => k.support?.z },
+  { field: 'boltHold', read: (k) => k.bolt?.pull },
 ];
 
 /** Where each phase starts on the track's one timeline: out, then in, then bolt, each one unit long. */

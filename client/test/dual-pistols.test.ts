@@ -15,16 +15,16 @@ test('only the off-hand pistol is offset and mirrored', () => {
   assert.deepEqual(pistolPlacement(1, [-16, 2, 3]), { offset: [-16, 2, 3], mirrorX: -1 });
 });
 
-test('the Corvos reload one gun after the other: each exchange takes its half, then both slides close together', () => {
+test('the Corvos reload one gun after the other, the left one first: each takes half of the time for its whole exchange', () => {
   const timing = weaponDef(WEAPON.CORVOS).reloadTiming;
   assert.ok(timing?.kind === 'magazine');
-  const half = (timing.outTicks + timing.inTicks) / 2;
-  assert.equal(pairCursor(timing, 0, 0)?.phase, 'out', 'the first gun starts at once');
-  assert.equal(pairCursor(timing, 0, 1), null, 'the second waits at rest');
-  assert.deepEqual(pairCursor(timing, half + 1, 0), { phase: 'in', t: 1, shell: 0 }, 'the first is done and seated');
-  assert.equal(pairCursor(timing, half + 1, 1)?.phase, 'out', 'the second starts when the first is done');
-  assert.equal(pairCursor(timing, 2 * half, 0)?.phase, 'bolt', 'the slides close together');
-  assert.equal(pairCursor(timing, 2 * half, 1)?.phase, 'bolt');
+  const half = (timing.outTicks + timing.inTicks + timing.boltTicks) / 2;
+  assert.equal(pairCursor(timing, 0, 1)?.phase, 'out', 'the left gun starts at once');
+  assert.equal(pairCursor(timing, 0, 0), null, 'the right one waits at rest');
+  assert.equal(pairCursor(timing, half - 1, 1)?.phase, 'bolt', 'the left gun closes its slide in its own half');
+  assert.deepEqual(pairCursor(timing, half + 1, 1), { phase: 'bolt', t: 1, shell: 0 }, 'the left gun is done and closed');
+  assert.equal(pairCursor(timing, half + 1, 0)?.phase, 'out', 'the right one starts when the left is done');
+  assert.equal(pairCursor(timing, 2 * half - 1, 0)?.phase, 'bolt');
   assert.equal(pairCursor(timing, reloadTotalTicks(timing, 0), 0), null, 'the reload is over');
 });
 

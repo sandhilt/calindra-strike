@@ -7,8 +7,8 @@ import { raisedShieldPose } from './shield-pose.ts';
 import { ADS_BLEND_SECONDS, aimOffset, bobKeep } from './ads-view.ts';
 import { DrumView, type DrumRounds } from './drum-view.ts';
 import { RESTING_RELOAD_POSE, type ReloadPose, boltCyclePose, reloadPose, shellPickupOf } from './reload-anim.ts';
-import { MAG_FALL_UNITS, gunHandOnSpare, poseMagazines, supportHandAt } from './reload-hands.ts';
-import { buildSingleWeapon, buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, showAmmoPips, type WeaponModel, type WeaponPart, type WeaponSkin } from './weapons3d.ts';
+import { MAG_FALL_UNITS, poseMagazines, supportHandAt } from './reload-hands.ts';
+import { buildSingleWeapon, buildWeapon, poseFeed, SHARED_WEAPON_RESOURCES, showAmmoPips, type ReloadRig, type WeaponModel, type WeaponPart, type WeaponSkin } from './weapons3d.ts';
 import { firingPistol, pairCursor, type PistolHand } from './dual-pistols.ts';
 import { disposeMeshes } from './dispose-meshes.ts';
 import { QUALITY, type Quality } from './quality.ts';
@@ -34,10 +34,20 @@ const SEAT_KICK_UNITS = 1.2;
 const CASING_THROW = { rightUnits: 7, riseUnits: 6, fallUnits: 11, backUnits: 3, spinRad: 9 } as const;
 const PISTOL_KICK = { riseUnits: 0.85, backUnits: 3.6, pitchRad: 0.26 };
 const FULL_RELOAD_FRAMING = { roll: 1, dip: 1 } as const;
+/** Where a Corvo's loading hand starts and ends, below and toward the middle of the view, in the gun's own units (tuning values). */
+const LOADER_REST = new THREE.Vector3(-5, -16, 3);
+/** How far the Corvo that waits drops and leans out while the other one is loaded, in model units (tuning values). */
+const YIELD_DOWN_UNITS = 12;
+const YIELD_OUT_UNITS = 4;
+/** How far back from the glove's centre an anchored forearm starts, in model units, so its box does not poke through the glove (tuning value). */
+const WRIST_INSET_UNITS = 2;
+/** Where the hand holds the speedloader, from its knob, in the gun's own units (tuning values). */
+const LOADER_HOLD = new THREE.Vector3(-0.4, 1.6, 2);
+const KNOB = new THREE.Vector3();
 /** Where the shooting hand's glove sits on the grip, in weapon units. */
 const GRIP_HAND = new THREE.Vector3(0.2, -2, 0.6);
 const HAND_OFFSET = new THREE.Vector3();
-const HAND_ON_SPARE = new THREE.Vector3();
+const LOADER_AT = new THREE.Vector3();
 /** How far a bolt-action gun is brought toward the centre while its bolt is worked, so the hand on the handle is in view. */
 const BOLT_PRESENT = { leftUnits: 3.5, upUnits: 3 } as const;
 /** The right shoulder, in hammer units from the fist, out along the forearm: the hammer arm swings about it. */
@@ -53,9 +63,15 @@ function magazineAnimation(part: WeaponPart) {
 }
 
 
-/** A Corvo: its own part, the rest of its group, its magazines and the grip hand that holds its magazine while it reloads. */
-function pistolAnimation(part: WeaponPart, hand: THREE.Group | null) {
-  return { ...part, rest: part.group.position.clone(), magazine: magazineAnimation(part), shotSeconds: Infinity, hand };
+/**
+ * A Corvo: its own part, the rest of its group, its magazines, and the other hand that brings it a magazine while it reloads
+ * (`loader`, drawn only then). `loaderRig` is the gun's rig with that hand's rest as its supporting grip.
+ */
+function pistolAnimation(part: WeaponPart, loader: THREE.Group | null) {
+  return {
+    ...part, rest: part.group.position.clone(), magazine: magazineAnimation(part), shotSeconds: Infinity, loader,
+    loaderRig: { ...part.rig, supportGrip: LOADER_REST },
+  };
 }
 
 export function flashTexture(): THREE.CanvasTexture {
@@ -127,6 +143,8 @@ interface Sleeve {
   readonly into: THREE.Object3D;
   /** Which side of the view the arm comes from, before the handedness setting. */
   readonly side: 1 | -1;
+  /** True for an arm that runs to its view elbow whatever the gun has turned (a Corvo's loading arm). */
+  readonly anchored: boolean;
   /** The Corvo lane whose reload turns this arm, -1 for a gun with one lane. */
   readonly lane: number;
   readonly rest: SleeveRest;
@@ -162,6 +180,8 @@ export class ViewModel {
   /** The hammer's left hand: it hangs in the view on its own, so the swing of the right arm never drags it along. */
   private looseHand: THREE.Group | null = null;
   private rightHand: THREE.Group | null = null;
+  /** The Corvos' loading hands, one per gun, filled by `arms`. */
+  private loaders: THREE.Group[] = [];
   private readonly handRest = new THREE.Vector3();
   private readonly supportTarget = new THREE.Vector3();
   private readonly shellRest = new THREE.Vector3();
@@ -384,7 +404,18 @@ export class ViewModel {
       this.rightHand = shooting;
     }
     into = g;
-    if (oneHanded || model.pistols) return null;
+    if (lane >= 0) {
+      const loader = new THREE.Group();
+      loader.visible = false;
+      g.add(loader);
+      into = loader;
+      const { x, y, z } = LOADER_REST;
+      const hand = add(4, 4, 4, glove, x, y, z);
+      this.trackSleeve(add(4.2, 4.2, 17, this.sleeve, x - 4, y - 6, z + 6), hand, loader, dualSide === 1 ? -1 : 1, lane, true);
+      this.loaders[lane] = loader;
+      return null;
+    }
+    if (oneHanded) return null;
     if (family === 'pistol' || family === 'revolver') {
       const support = new THREE.Group();
       g.add(support);
@@ -458,9 +489,8 @@ export class ViewModel {
     if (m.pistols) {
       const [right, left] = m.pistols;
       this.arms(m, right);
-      const rightHand = this.rightHand;
       this.arms(m, left);
-      this.pistols = [pistolAnimation(right, rightHand), pistolAnimation(left, this.rightHand)];
+      this.pistols = [pistolAnimation(right, this.loaders[0] ?? null), pistolAnimation(left, this.loaders[1] ?? null)];
     } else {
       this.leftHand = this.arms(m, m, handBusy);
       this.magazine = magazineAnimation(m);
@@ -530,6 +560,7 @@ export class ViewModel {
     this.sidearmGroup?.removeFromParent();
     this.handMeshes = [];
     this.sleeves = [];
+    this.loaders = [];
     disposeMeshes([this.model?.group ?? null, this.looseHand, this.sidearmGroup], this.sharedResources);
     this.sidearmGroup = null;
     this.sidearmId = -1;
@@ -693,7 +724,9 @@ export class ViewModel {
     const framing = this.model?.spec.reloadFraming ?? FULL_RELOAD_FRAMING;
     const framingReload = this.pistols ? RESTING_RELOAD_POSE : reload;
     let dip = framingReload.dip * RELOAD_DIP_UNITS * framing.dip;
-    dip -= reload.tilt * (this.model?.spec.reloadRiseUnits ?? 0);
+    const lanePoses = this.pistols ? this.pairPoses(p, reload) : null;
+    const riseTilt = lanePoses ? Math.max(lanePoses[0].tilt, lanePoses[1].tilt) : reload.tilt;
+    dip -= riseTilt * (this.model?.spec.reloadRiseUnits ?? 0);
     if (p.deployFrac >= 0) dip = Math.max(dip, (1 - p.deployFrac) * 14);
     const air = stepJumpPose(this.jump, p.onGround, dt);
 
@@ -746,7 +779,7 @@ export class ViewModel {
         this.sidearmGroup.position.y = placementFor(this.sidearmId).position[1] - SHIELD_SIDEARM_DROP_UNITS * shieldAim;
       }
       if (this.hammerWrist) this.poseHammerSwing(g, this.hammerWrist, dt);
-      if (this.pistols) this.posePistols(p, reload, this.model.spec.magazineDropRoll ?? 0.7);
+      if (lanePoses) this.posePistols(p, lanePoses, this.model.spec.magazineDropRoll ?? 0.7);
       else this.applyReloadPose(reload, pistolShot.slide);
       // Both guns of a pair show their own magazine, so each indicator follows the same rounds.
       if (this.model.pistols) for (const gun of this.model.pistols) this.lightAmmo(gun.rig);
@@ -761,12 +794,12 @@ export class ViewModel {
   }
 
   /** Registers a forearm built as `mesh`, so a reload can swing its elbow to the view. `glove` is the hand it hangs from. */
-  private trackSleeve(mesh: THREE.Mesh, glove: THREE.Object3D, into: THREE.Object3D, side: 1 | -1, lane: number): void {
+  private trackSleeve(mesh: THREE.Mesh, glove: THREE.Object3D, into: THREE.Object3D, side: 1 | -1, lane: number, anchored = false): void {
     mesh.name = 'sleeve';
     mesh.userData.glove = glove;
     this.sleeves.push({
-      mesh, glove, into, side, lane,
-      rest: { position: mesh.position.clone(), quaternion: mesh.quaternion.clone(), depth: mesh.scale.z },
+      mesh, glove, into, side, lane, anchored,
+      rest: { position: mesh.position.clone(), quaternion: mesh.quaternion.clone(), depth: mesh.scale.z, width: mesh.scale.x, height: mesh.scale.y },
     });
   }
 
@@ -778,13 +811,14 @@ export class ViewModel {
     if (this.sleeves.length === 0) return;
     this.camera.updateMatrixWorld(true);
     for (const s of this.sleeves) {
-      const share = this.armShare[Math.max(0, s.lane)];
+      const share = s.anchored ? 1 : this.armShare[Math.max(0, s.lane)];
       if (share > 0) {
         s.glove.getWorldPosition(WRIST_LOCAL);
         s.into.worldToLocal(WRIST_LOCAL);
         elbowInView(s.side === this.side ? 1 : -1, ELBOW_LOCAL);
         ELBOW_LOCAL.applyMatrix4(this.camera.matrixWorld);
         s.into.worldToLocal(ELBOW_LOCAL);
+        WRIST_LOCAL.addScaledVector(KNOB.subVectors(ELBOW_LOCAL, WRIST_LOCAL).normalize(), WRIST_INSET_UNITS * share);
       }
       sleevePose(WRIST_LOCAL, ELBOW_LOCAL, share, s.rest, s.mesh);
     }
@@ -795,46 +829,51 @@ export class ViewModel {
     if (rig.ammo) showAmmoPips(rig.ammo, this.rounds);
   }
 
-  private posePistols(p: ViewPose, reload: ReloadPose, dropRoll: number): void {
-    if (!this.pistols || this.weaponId === -1) return;
-    const timing = weaponDef(this.weaponId).reloadTiming;
-    const reloading = p.reloadElapsed >= 0 && timing?.kind === 'magazine';
+  /** Each Corvo's own moment of the reload (`pairCursor`), or the shared pose outside a reload. */
+  private pairPoses(p: ViewPose, shared: ReloadPose): readonly [ReloadPose, ReloadPose] {
     const weapon = this.weaponId;
-    const poses = timing && reloading
-      ? ([0, 1] as const).map((lane) => reloadPose(pairCursor(timing, p.reloadElapsed, lane), weapon, p.reloadShells, lane))
-      : [reload, reload];
+    const timing = weapon === -1 ? null : weaponDef(weapon).reloadTiming;
+    if (weapon === -1 || !timing || p.reloadElapsed < 0 || timing.kind !== 'magazine') return [shared, shared];
+    const at = (lane: 0 | 1) => reloadPose(pairCursor(timing, p.reloadElapsed, lane), weapon, p.reloadShells, lane);
+    return [at(0), at(1)];
+  }
+
+  private posePistols(p: ViewPose, poses: readonly [ReloadPose, ReloadPose], dropRoll: number): void {
+    if (!this.pistols || this.weaponId === -1) return;
+    const reloading = p.reloadElapsed >= 0 && weaponDef(this.weaponId).reloadTiming?.kind === 'magazine';
 
     for (const [index, pistol] of this.pistols.entries()) {
       const pose = poses[index];
-    this.armShare[index] = armShare(reloadTurn(pose, RELOAD_ROLL));
+      const other = poses[1 - index].tilt;
+      const outward = index === 0 ? 1 : -1;
+      this.armShare[index] = armShare(reloadTurn(pose, RELOAD_ROLL));
       pistol.shotSeconds = reloading ? Infinity : pistol.shotSeconds + p.dt;
       const shot = pistolShotPose(pistol.shotSeconds);
       const seat = pose.seatKick * SEAT_KICK_UNITS;
       pistol.group.position.copy(pistol.rest);
-      pistol.group.position.y += shot.recoil * PISTOL_KICK.riseUnits - seat * 0.5 - pose.dip * RELOAD_DIP_UNITS / this.placementNow.scale;
+      pistol.group.position.x += outward * other * YIELD_OUT_UNITS;
+      pistol.group.position.y += shot.recoil * PISTOL_KICK.riseUnits - seat * 0.5 - pose.dip * RELOAD_DIP_UNITS / this.placementNow.scale - other * YIELD_DOWN_UNITS;
       pistol.group.position.z += shot.recoil * PISTOL_KICK.backUnits + seat;
-      pistol.group.rotation.x = shot.recoil * PISTOL_KICK.pitchRad + pose.tilt * RELOAD_PITCH;
-      pistol.group.rotation.z = (index === 0 ? -1 : 1) * pose.tilt * RELOAD_ROLL;
-      this.moveGun(pistol.group, pose, index === 0 ? -1 : 1);
+      pistol.group.rotation.set(shot.recoil * PISTOL_KICK.pitchRad + pose.tilt * RELOAD_PITCH, 0, -outward * pose.tilt * RELOAD_ROLL);
+      this.moveGun(pistol.group, pose, -outward);
       poseMagazines(pistol.magazine, pose, dropRoll);
-      this.poseGunHand(pistol, pose);
       const locked = !reloading && p.rounds?.mag === 0;
       pistol.rig.bolt?.position.copy(pistol.rig.boltPull).multiplyScalar(locked ? 1 : Math.max(pose.boltPull, shot.slide));
+      this.poseLoader(pistol, pose);
     }
   }
 
   /**
-   * The grip hand of a Corvo moves with its own fresh magazine: from the grip to the magazine as the hand comes up (`hand`), and back
-   * to the grip once it is seated and the slide closes. Its sleeve hangs from the glove, so the forearm follows. The track's
-   * `support` offsets add to it. Look only: the poses of the other guns are not touched.
+   * The other hand of a Corvo's exchange: it comes from below with the fresh magazine held by its base, seats it, goes to the slide
+   * and leaves (`supportHandAt`, with the gun's rig resting that hand out of view). Each gun keeps its own grip hand.
    */
-  private poseGunHand(pistol: ReturnType<typeof pistolAnimation>, pose: ReloadPose): void {
-    const hand = pistol.hand;
-    if (!hand) return;
-    HAND_OFFSET.set(pose.supportX, pose.supportY, pose.supportZ);
-    const onSpare = pistol.magazine && pistol.rig.magazineGrip ? gunHandOnSpare(pistol.rig, pistol.magazine, HAND_ON_SPARE) : null;
-    if (onSpare) HAND_OFFSET.add(HAND_ON_SPARE.sub(GRIP_HAND).multiplyScalar(pose.hand));
-    hand.position.copy(HAND_OFFSET);
+  private poseLoader(pistol: ReturnType<typeof pistolAnimation>, pose: ReloadPose): void {
+    const { loader } = pistol;
+    if (!loader) return;
+    loader.visible = this.handsVisible && pose.hand > 0;
+    if (!loader.visible) return;
+    supportHandAt(pistol.loaderRig, pose, pistol.magazine, this.shellPickup, LOADER_AT);
+    loader.position.copy(LOADER_AT).sub(LOADER_REST);
   }
 
   /**
@@ -916,8 +955,19 @@ export class ViewModel {
     }
     if (this.leftHand) {
       supportHandAt(rig, pose, this.magazine, this.shellPickup, this.supportTarget);
+      this.holdSpeedloader(rig, pose);
       this.leftHand.position.copy(this.supportTarget).sub(this.handRest);
     }
+  }
+
+  /** Takes the supporting hand onto the speedloader's knob while it carries one to the open cylinder. */
+  private holdSpeedloader(rig: ReloadRig, pose: ReloadPose): void {
+    const knob = rig.drum?.loader?.knob;
+    const parent = this.leftHand?.parent;
+    if (!knob || !parent || pose.supportFeed <= 0) return;
+    knob.updateWorldMatrix(true, false);
+    parent.worldToLocal(knob.getWorldPosition(KNOB));
+    this.supportTarget.lerp(KNOB.add(LOADER_HOLD), pose.supportFeed);
   }
 
   render(renderer: THREE.WebGLRenderer): void {

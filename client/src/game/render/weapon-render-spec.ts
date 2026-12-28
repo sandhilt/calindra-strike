@@ -543,7 +543,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
         magazinePlate: { place: 'magazine', finish: 'bronze', box: [1.4, 0.4, 2.1, 0, -3.4, 0] },
       },
     },
-    magazineGrip: [1.25, -6.4, 2.2],
+    magazineGrip: [0, -6, 0],
   },
   [WEAPON.SINDRI]: {
     ammoPips: { x: -0.72, y: 3.7, z: -3.52, length: 4.45 },
@@ -644,7 +644,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
         mannazRight: { engrave: 'mannaz', size: 1, x: 0.825, y: 2.1, z: -3.4, side: 1 },
       },
     },
-    magazineGrip: [1.25, -4.6, 2.2],
+    magazineGrip: [0, -4.8, 0],
   },
   [WEAPON.CORVOS]: {
     ammoPips: { x: -0.7, y: 2.9, z: -0.55, length: 2 },
@@ -679,7 +679,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
         trigger: { place: 'frame', finish: 'gun', box: [0.4, 1.6, 2.4, 0, -0.2, -1.4] },
       },
     },
-    magazineGrip: [1.25, -5.1, 2.2],
+    magazineGrip: [0, -5.7, 0],
   },
   [WEAPON.TEMPESTADE]: {
     runes: [engraveOn(1.7, 1, 'eihwaz', 2.4, 1.2, -2), engraveOn(-1.7, -1, 'eihwaz', 2.4, 1.2, -2)],

@@ -10,11 +10,8 @@ export const ELBOW_DEPTH_UNITS = 30;
 const ELBOW_BELOW_EDGE = 1.25;
 /** How far to the side an elbow sits, as a fraction of its depth (tuning value). */
 const ELBOW_SIDE = 0.5;
-/**
- * Width of a forearm once the reload has anchored it, as a share of its rest width (tuning value). The box cannot taper, so the whole
- * forearm narrows: a long sleeve that crosses the view then covers less of the gun and its magazine.
- */
-export const ANCHORED_SLEEVE_WIDTH = 0.55;
+/** Width of a forearm once the reload has anchored it, as a share of its built width (tuning value): about the glove's own width, so it does not poke out of it. */
+export const ANCHORED_SLEEVE_WIDTH = 0.92;
 /** A reload turn of this much (about 2 degrees, tuning value) anchors the forearm fully, so a rolled gun never drags it into the view. */
 const ANCHOR_TURN_RAD = 0.04;
 
@@ -50,9 +47,12 @@ export interface SleeveRest {
   readonly position: THREE.Vector3;
   readonly quaternion: THREE.Quaternion;
   readonly depth: number;
+  /** The box's built cross-section (its x and y scale). Without it the box is one unit thick. */
+  readonly width?: number;
+  readonly height?: number;
 }
 
-/** The channels of a sleeve box the pose writes: where it sits, which way it points and its scale (length, and the narrowing). */
+/** The channels of a sleeve box the pose writes: where it sits, which way it points and its scale (length and cross-section). */
 export interface SleeveTarget {
   position: THREE.Vector3;
   quaternion: THREE.Quaternion;
@@ -67,14 +67,15 @@ const ANCHORED = new THREE.Quaternion();
 /**
  * Writes a sleeve's pose for a reload that has turned the gun by `share` (0..1). At 0 it is the rest pose, copied exactly. At 1 the box
  * runs from the wrist to the elbow, its centre between them and its length the distance between them. Between, each channel blends.
- * `wrist` and `elbow` are in the sleeve's own parent frame. The rest width is the box as built (scale 1). Pure, and it allocates nothing.
+ * `wrist` and `elbow` are in the sleeve's own parent frame. The box keeps the cross-section it was built with (`rest.width`, `rest.height`). Pure, and it allocates nothing.
  */
 export function sleevePose(wrist: THREE.Vector3, elbow: THREE.Vector3, share: number, rest: SleeveRest, out: SleeveTarget): void {
   const s = THREE.MathUtils.clamp(share, 0, 1);
+  const { width = 1, height = 1 } = rest;
   if (s === 0) {
     out.position.copy(rest.position);
     out.quaternion.copy(rest.quaternion);
-    out.scale.set(1, 1, rest.depth);
+    out.scale.set(width, height, rest.depth);
     return;
   }
   DIRECTION.subVectors(elbow, wrist);
@@ -82,7 +83,7 @@ export function sleevePose(wrist: THREE.Vector3, elbow: THREE.Vector3, share: nu
   if (length === 0) {
     out.position.copy(rest.position);
     out.quaternion.copy(rest.quaternion);
-    out.scale.set(1, 1, rest.depth);
+    out.scale.set(width, height, rest.depth);
     return;
   }
   DIRECTION.divideScalar(length);
@@ -90,6 +91,6 @@ export function sleevePose(wrist: THREE.Vector3, elbow: THREE.Vector3, share: nu
   MIDDLE.addVectors(wrist, elbow).multiplyScalar(0.5);
   out.position.lerpVectors(rest.position, MIDDLE, s);
   out.quaternion.copy(rest.quaternion).slerp(ANCHORED, s);
-  const width = THREE.MathUtils.lerp(1, ANCHORED_SLEEVE_WIDTH, s);
-  out.scale.set(width, width, THREE.MathUtils.lerp(rest.depth, length, s));
+  const thickness = THREE.MathUtils.lerp(1, ANCHORED_SLEEVE_WIDTH, s);
+  out.scale.set(width * thickness, height * thickness, THREE.MathUtils.lerp(rest.depth, length, s));
 }

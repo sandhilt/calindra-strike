@@ -45,7 +45,17 @@ test('a sleeve with no reload turn is put back on its rest pose exactly', () => 
   assert.deepEqual(out.position.toArray(), REST.position.toArray());
   assert.deepEqual(out.quaternion.toArray(), REST.quaternion.toArray());
   assert.equal(out.scale.z, REST.depth);
-  assert.deepEqual(out.scale.toArray(), [1, 1, REST.depth], 'built width');
+  assert.deepEqual(out.scale.toArray(), [1, 1, REST.depth], 'one unit thick when the rest names no width');
+});
+
+test('a sleeve keeps the thickness it was built with, at rest and anchored', () => {
+  const built: SleeveRest = { ...REST, width: 4.4, height: 4.2 };
+  const out = scratch();
+  sleevePose(new THREE.Vector3(0, 0, 0), new THREE.Vector3(-20, -30, -30), 0, built, out);
+  assert.deepEqual(out.scale.toArray(), [4.4, 4.2, REST.depth]);
+  sleevePose(new THREE.Vector3(0, 0, 0), new THREE.Vector3(-20, -30, -30), 1, built, out);
+  assert.equal(out.scale.x, 4.4 * ANCHORED_SLEEVE_WIDTH);
+  assert.equal(out.scale.y, 4.2 * ANCHORED_SLEEVE_WIDTH);
 });
 
 test('a fully anchored sleeve runs from the wrist to the elbow', () => {

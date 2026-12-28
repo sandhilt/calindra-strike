@@ -516,6 +516,8 @@ interface DrumRig {
   chambers: THREE.Vector3[];
   pips: { meshes: THREE.Mesh[]; on: THREE.Material; off: THREE.Material };
   ejectOnFire: boolean;
+  /** The speedloader that brings the revolver's fresh rounds, a part of the cylinder so it follows the crane; null for the others. */
+  loader: { group: THREE.Group; rounds: readonly THREE.Object3D[]; knob: THREE.Object3D } | null;
 }
 
 interface DrumGeometry {
@@ -573,6 +575,7 @@ function buildDrum(
     group: drum, rounds: rounds.map((round) => round.group), loose: loose.map((round) => round.group),
     tips: rounds.map((round) => round.tip), looseTips: loose.map((round) => round.tip), chambers,
     pips: { meshes: presentation.pips, on: mats.lime, off: mats.pipOff }, ejectOnFire: presentation.ejectOnFire,
+    loader: null,
   };
 }
 
@@ -652,6 +655,25 @@ function revolverCartridge(x: number, y: number, z: number, length: number): Dru
   cyl(tip, 0.16, 0.34, mats.steel, 0, 0, -length / 2);
   cyl(tip, 0.08, 0.14, mats.bone, 0, 0, length / 2);
   return { group, tip };
+}
+
+/**
+ * A speedloader: one brass case per chamber held by a disc with a knob. It sits behind the cylinder, on its axis, with the cases
+ * pointing into the chambers, and stays hidden outside a reload. `DrumView` moves it.
+ */
+function speedloader(drum: THREE.Group, chambers: readonly THREE.Vector3[], length: number): NonNullable<DrumRig['loader']> {
+  const group = part(drum, 0, 0, 0);
+  group.visible = false;
+  const rounds = chambers.map(({ x, y }) => {
+    const round = part(group, x, y, 0);
+    cyl(round, 0.3, length * 0.8, mats.brass, 0, 0, length * 0.1);
+    cyl(round, 0.22, 0.55, mats.steel, 0, 0, -length * 0.3 - 0.27);
+    return round;
+  });
+  cyl(group, 1.12, 0.6, mats.gun2, 0, 0, length / 2 + 0.3);
+  const knob = part(group, 0, 0, length / 2 + 1.2);
+  cyl(knob, 0.5, 1.2, mats.lime, 0, 0, 0);
+  return { group, rounds, knob };
 }
 
 /** Turn a side profile drawn in Z and Y into a solid of the given width. */
@@ -778,10 +800,16 @@ function buildRevolver(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamil
     flight: { offset: 0.7, z: 0 },
   }, {
     cartridge: (x, y) => revolverCartridge(x, y, 0, length + 0.06),
-    looseCartridge: () => revolverCartridge(0, 0, 0, length + 0.06),
+    looseCartridge: () => {
+      // The empties are drawn thicker than the seated rounds, so they can be seen falling.
+      const spent = revolverCartridge(0, 0, 0, length + 0.06);
+      spent.group.scale.set(1.8, 1.8, 1);
+      return spent;
+    },
     pips: [],
     ejectOnFire: false,
   });
+  rig.drum.loader = speedloader(drum, rig.drum.chambers, length);
   rig.cover = hinge;
   rig.coverOpenRad = 1.95;
   rig.supportHandReach = new THREE.Vector3(-2.3, -1.25, cylinder.z + 0.5);

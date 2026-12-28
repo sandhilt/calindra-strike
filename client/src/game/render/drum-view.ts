@@ -25,6 +25,10 @@ const STEP_RATE_PER_S = 18;
 const DUMP_FROM = 0;
 const DUMP_SPAN = 0.7;
 const FALL_SHARE = 0.3;
+/** How far a revolver case is thrown beside its straight drop, in model units (tuning values). */
+const CASE_THROW = { sideUnits: 6, backUnits: 6 } as const;
+/** How far behind the cylinder the speedloader starts, in model units (tuning value). */
+const LOADER_REACH_UNITS = 7;
 
 const here = new THREE.Vector3();
 
@@ -91,6 +95,13 @@ export class DrumView {
     }
     drum.group.rotation.z = -this.angle;
     drum.group.updateWorldMatrix(true, false);
+    const { loader } = drum;
+    if (loader) {
+      loader.group.visible = pose.spareVisible;
+      loader.group.position.z = pose.spareLift * LOADER_REACH_UNITS;
+      // Once the rounds are in the chambers the empty loader comes back out without them.
+      for (const round of loader.rounds) round.visible = pose.drumFill < 1;
+    }
 
     if (this.pendingEject) {
       this.pendingEject = false;
@@ -129,7 +140,13 @@ export class DrumView {
         this.flights[slot] = null;
         return;
       }
-      shell.position.set(flight.start.x + flightPose.x, flight.start.y + flightPose.y, flight.start.z + flightPose.z);
+      // The revolver's cases are shaken out to the side and toward the shooter, clear of the gloves under the cylinder.
+      const thrown = drum.loader && flight.fall ? Math.min(1, flight.t) : 0;
+      shell.position.set(
+        flight.start.x + flightPose.x - thrown * CASE_THROW.sideUnits,
+        flight.start.y + flightPose.y,
+        flight.start.z + flightPose.z + thrown * CASE_THROW.backUnits,
+      );
       shell.rotation.set(0, 0, flightPose.spin);
     });
   }

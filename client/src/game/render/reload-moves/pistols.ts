@@ -66,22 +66,15 @@ const huginn: MovesTrack = {
 };
 
 /**
- * Corvos: one gun after the other. Lane 0 (the first gun) is fed in front while the second is tucked under the arm, then it is
- * tucked while the second is turned back to the front and fed; both slides close with the guns crossed. Lane 1 runs
- * `DUAL_RELOAD_LAG_TICKS` behind, so its own cues come after lane 0's.
+ * Corvos: one gun at a time. `pairCursor` gives each gun its own exchange in turn, and the gun in its exchange is turned up
+ * to the eye with the grip toward the player, so its empty falls toward the camera and the fresh magazine goes in there. The
+ * other gun waits at rest, and both slides close together in the bolt phase.
  */
 const corvos: MovesTrack = {
   keys: [
-    // First gun: tucked against the chest once it is seated, before the second gun comes round.
-    key({ phase: 'in', at: 0.8, lane: 0, gun: { up: -5.5, toward: 3, pitch: -0.5, yaw: 0.5 } }),
-    key({ phase: 'bolt', at: 0.4, lane: 0, gun: { up: -1, toward: 1, pitch: -0.2, yaw: 0.35, side: 4 } }),
-    key({ phase: 'bolt', at: 0.95, lane: 0, gun: { up: 0, toward: 0, pitch: 0, yaw: 0, side: 0 } }),
-    // Second gun: tucked while the first is fed, turned back to the front for its own feed.
-    key({ phase: 'in', at: 0.08, lane: 1, gun: { up: -5.5, toward: 3, pitch: -0.5, yaw: -0.5 } }),
-    key({ phase: 'in', at: 0.6, lane: 1, gun: { up: -5.5, toward: 3, pitch: -0.5, yaw: -0.5 } }),
-    key({ phase: 'in', at: 0.7, lane: 1, gun: { up: 0, toward: 0, pitch: 0, yaw: 0 } }),
-    key({ phase: 'bolt', at: 0.4, lane: 1, gun: { up: -1, toward: 1, pitch: -0.2, yaw: -0.35, side: -4 } }),
-    key({ phase: 'bolt', at: 0.95, lane: 1, gun: { up: 0, toward: 0, pitch: 0, yaw: 0, side: 0 } }),
+    key({ phase: 'out', at: 0.2, gun: { pitch: -1.2, side: 7, toward: 4 } }),
+    key({ phase: 'in', at: 0.9, gun: { pitch: -1.2, side: 7, toward: 4 } }),
+    key({ phase: 'in', at: 1, gun: { pitch: 0, side: 0, toward: 0 } }),
   ],
 };
 

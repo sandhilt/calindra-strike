@@ -1,5 +1,8 @@
-/** The second exchange starts 100 ms later at the 60 Hz simulation rate. */
-export const DUAL_RELOAD_LAG_TICKS = 6;
+/**
+ * The second gun's exchange runs this far behind the first, at the 60 Hz simulation rate: 300 ms, so the two magazines seat one
+ * after the other. The largest lag that keeps the second seat before the rack starts is a quarter of the Corvos' in phase (120 ticks).
+ */
+export const DUAL_RELOAD_LAG_TICKS = 18;
 
 export type PistolHand = 0 | 1;
 

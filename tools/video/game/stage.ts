@@ -130,7 +130,8 @@ export function stageRows(scene: Scene, from: number, seconds: number): [number,
   const match: MatchInfo = { ...hello.match, phase: 'live', endsAt: epoch + 600000, weatherSeed: 0, teams: [0, 0], limit: 0 }
   delete match.economy
   const rows: [number, ServerMsg][] = [
-    [0, { ...hello, roster: scene.players.map(p => [p.id, p.name, p.color, p.team ?? -1, 1]), match,
+    // the client does not draw the player with its own id, so the camera takes one no staged player has
+    [0, { ...hello, id: Math.max(...scene.players.map(p => p.id)) + 1, roster: scene.players.map(p => [p.id, p.name, p.color, p.team ?? -1, 1]), match,
       spectator: { kind: 'watching', team: -1 } }],
     [1, spectators],
   ]

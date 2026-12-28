@@ -20,6 +20,8 @@ test('a staged kill reaches a standing victim one frame before the victim stops 
   const rows = stageRows(duel, from, from + 1).map(([ms, data]) => ({ ms, ...JSON.parse(data) }))
   assert.equal(rows[0].t, 'welcome')
   assert.equal(rows[0].match.phase, 'live')
+  // the client hides the player who has its own id
+  assert.ok(!rows[0].roster.some((r: unknown[]) => r[0] === rows[0].id))
   assert.deepEqual(rows[0].roster.map((r: unknown[]) => r[1]), ['a', 'b'])
   assert.ok(rows.every((row, i) => !i || row.ms >= rows[i - 1].ms))
   assert.ok(rows.at(-1).ms >= (from + 1) * 1000)

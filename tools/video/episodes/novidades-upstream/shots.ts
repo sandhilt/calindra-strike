@@ -1,11 +1,12 @@
 import { H, CSS } from '../../engine/actions.ts'
 import type { Shot } from '../../engine/film.ts'
 import type { Layer } from '../../engine/compose.ts'
-import { cover, grids, lens, screens, watchButton } from './layouts.ts'
+import { grids, lens, panel, ring, screens, tap, tick, watchButton } from './layouts.ts'
 import { takes } from './takes.ts'
 import { takes7 } from './takes-v7.ts'
+import { takes8 } from './takes-v8.ts'
 
-function grid(index: number): Shot {
+function reloadGrid(index: number): Shot {
   const large = index >= 2
   const layers = grids[index].map(([shot, seconds, label], i): Layer => ({
     shot, label, seconds, loop: true, from: index === 3 ? 0.5 : 0,
@@ -28,19 +29,14 @@ const keys = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRigh
 const pump = 'window.__pump();__clock.step(1);'
 const nextView = "document.querySelector('.watch-mode').click();" + pump
 const nextPlayer = "document.querySelector('.watch-btn[aria-label=\"próximo jogador\"]').click();" + pump
-const panel = '.dbg-panel{zoom:1.3}.dbg-perf{display:none!important}'
-// rings the control in use, so a viewer can follow the panel
-const ring = (find: string) => "{const e=" + find + ";if(!e)throw new Error('no control');e.scrollIntoView({block:'center'});Object.assign(e.style,{outline:'4px solid #a5fa00',outlineOffset:'3px',borderRadius:'8px'});window.__ringed?.style.removeProperty('outline');window.__ringed=e;}"
 const announcer = "[...document.querySelectorAll('label')].find(l=>l.offsetParent&&l.textContent.includes('headshots'))"
-const tap = (label: string) => ring("[...document.querySelectorAll('.dbg-panel button')].filter(b=>b.offsetParent&&b.textContent.trim()===" + JSON.stringify(label) + ").at(-1)") + H.btn(label)
-const tick = (label: string) => ring("[...document.querySelectorAll('.dbg-panel label')].find(l=>l.offsetParent&&l.textContent.includes(" + JSON.stringify(label) + "))") + H.chk(label, true)
 const holdMouse = "Object.defineProperty(document,'pointerLockElement',{configurable:true,get:()=>document.querySelector('.game canvas')});document.dispatchEvent(new Event('pointerlockchange'));"
 export const SHOTS: Record<string, Shot> = {
   ...takes,
   ...takes7,
+  ...takes8,
   // the spectator take a third faster, so no camera change is cut
   vs2q: { compose: { layers: [{ shot: 'vs2', speed: 18 / 13.8 }] } },
-  e00: { lobby: true, setup: cover },
   blank: { compose: { layers: [] } },
   telas: { lobby: true, setup: screens, each: '__tel(shotTime)' },
   vs1: { lobby: true, setup: watchButton, each: '__watchButton(shotTime)' },
@@ -91,7 +87,7 @@ export const SHOTS: Record<string, Shot> = {
   yp4d: { compose: { layers: [{ shot: 'yp4', speed: 1 / 1.15, crop: [640, 360, 1280, 720] }] } },
   y04s: { compose: { layers: [{ shot: 'y04', speed: 1 / 1.15 }] } },
   y29x: { compose: { layers: [{ shot: 'y29', seconds: 6.9 }] } },
-  y19a: grid(0), y19b: grid(1), y32a: grid(2), y32b: grid(3),
+  y19a: reloadGrid(0), y19b: reloadGrid(1), y32a: reloadGrid(2), y32b: reloadGrid(3),
   y27: split('y27a','y27b','y27c'),
   y18: { compose: { layers: [{ shot: 'y18a', crop: [640,60,1120,630] }],
     overlay: t => [0.6,2,3.4].some(s => t>=s && t<=s+0.9) ? arrow : '' } },

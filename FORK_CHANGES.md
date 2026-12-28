@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-27
 
+- The food court flames no longer pass through the cookware over them: the pan and pot flames of the griddle and the range burners are short tongues in a ring round the footprint (`ring` on the `flame` prop, `client/src/game/render/kitchen-flame.ts`), and the brick grills' flames are 11 units tall, starting beyond the pan's rim so they clear the steak skewers. `client/test/kitchen-flame.test.ts` checks every flame of every map against the cookware over it.
+- The fryer fries leave the basket at the top and a raw portion drops in before it goes down (`fryerFriesScale`), so nothing un-cooks on screen. The fryer's handle moves with the basket on the high tier; the other tiers keep one static handle per fryer, and the static handle leaves the kitchen map. The fryer motion test reads the grate height from the built kitchen.
 - The food court fryers move on the high tier (`QualityProfile.fryerMotion`): the wire basket with golden fries drops onto the grate over the oil and comes back up over a 6 second cycle, with a small shake while it rests there and the fries browning through it; bubbles break on the oil and light steam rises. Each vat is a look-only `fryer` map prop (`Room.fryer` in `shopping-kitchens.ts`); `client/src/game/render/fryer.ts` builds the motion, and the other tiers keep the static vat.
 - `client/shot.html` takes `quality` (`high`, `low` or `performance`), so the one-frame harness can show each tier.
 

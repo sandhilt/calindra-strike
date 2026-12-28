@@ -70,8 +70,6 @@ function fryer(r: Room, x: number): void {
     r.box(x, 17 + side * 8.5, 14.6, 1.4, 4, 35.2, 'white', STEEL);
   }
   for (const dx of [-5, 0, 5]) r.box(x + dx, 17, 1, 14, 1, 35, 'white', STEEL);
-  r.box(x, 30, 2, 11, 2, 38, 'white', STEEL);
-  r.box(x, 38, 4, 7, 3, 37.5, 'charcoal');
 }
 
 

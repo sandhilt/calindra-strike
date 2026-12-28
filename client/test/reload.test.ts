@@ -263,7 +263,8 @@ test('the magazine guns all clear the empty, seat the spare and work the action 
     assert.equal(seated.spareLift, 0, `${def.tag}: the fresh magazine is home at the seating cue`);
     assert.equal(seated.sparePitch, 0, `${def.tag}: and straight`);
     assert.ok(seated.seatKick > 0, `${def.tag}: the gun takes the clack`);
-    assert.equal(seated.boltPull, 0, `${def.tag}: nothing is drawn back before the bolt phase`);
+    // A track may hold the action back (the Loki's and the Hel's locked bolt); the mechanism itself draws nothing yet.
+    assert.equal(seated.boltPull, seated.boltHold, `${def.tag}: nothing is drawn back before the bolt phase`);
     assert.equal(seated.hand, 1, `${def.tag}: the hand is still on the magazine`);
 
     const [drawFrom, drawTo] = mechanism.action.work;

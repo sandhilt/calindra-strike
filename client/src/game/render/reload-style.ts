@@ -202,11 +202,11 @@ export const RELOAD_STYLES = {
     seat: [-0.02, 0.16], seatTaps: 1, dip: 0, settle: [0.6, 1],
     action: { pull: 1, lift: true, hand: 'support', work: [0.18, 0.4, 0.48, 0.58] },
   }),
-  /** Loki M10: the magazine lives in the grip, so the gun is rolled right over to feed it. */
+  /** Loki M10: the magazine lives in the grip and is swapped fast; the bolt, held open, is let go by a slap on its release. */
   smgGripFed: exchange({ moves: SMG_MOVES.smgGripFed,
-    release: 'drops', clearAt: 0.56, approach: 0.32, rockRad: 0, spareFrom: [0, 0],
-    seat: [-0.03, 0.13], seatTaps: 1, dip: 0.6, settle: [0.42, 0.85],
-    action: { pull: 0.55, lift: false, hand: 'support', work: [0.06, 0.26, 0.28, 0.38] },
+    release: 'drops', clearAt: 0.62, approach: 0.45, rockRad: 0, spareFrom: [0, 0],
+    seat: [-0.03, 0.13], seatTaps: 1, dip: 0, settle: [0.6, 1],
+    action: { pull: 0, lift: false, hand: 'support', work: [0.06, 0.26, 0.28, 0.38] },
   }),
   /** Hel TMP: held close to the chest, a short magazine pushed a short way and the catch flicked. */
   smgCloseHold: exchange({ moves: SMG_MOVES.smgCloseHold,

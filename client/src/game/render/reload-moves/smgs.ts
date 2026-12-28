@@ -48,17 +48,34 @@ const brokkr: MovesTrack = {
   ],
 };
 
-/**
- * Loki M10: the gun lies flat on its left side, the stick magazine is pushed in horizontally from the left of the view, and the
- * gun is stood back up once the knob, now facing sideways, has been pulled.
- */
+/** Muzzle up, so the bottom of the grip, where the magazine goes, faces the middle of the view. */
+const LOKI_TILTED: GunMove = { roll: -0.35, yaw: 0.85, pitch: 0.75, side: 6, up: 8, toward: -9 };
+/** Where the hand strikes: the release on the left of the receiver, below and ahead of the held handle. */
+const LOKI_RELEASE = { x: -0.4, y: -1.8, z: -3.8 } as const;
+const LOKI_WINDUP = { x: -6, y: 2.5, z: -6 } as const;
+
+/** Loki M10: tipped muzzle up, the magazine swapped fast through the grip, the held bolt let go by a slap on its release. */
 const loki: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.35, gun: { roll: 1.48 } }),
-    key({ phase: 'out', at: 0.6, spare: { y: 6 } }),
-    key({ phase: 'in', at: 0.75, spare: { y: 0 } }),
-    key({ phase: 'bolt', at: 0.45, gun: { roll: 1.48 } }),
-    key({ phase: 'bolt', at: 0.9, gun: { roll: 0 } }),
+    key({ phase: 'out', at: 0, bolt: { pull: 0 } }),
+    key({ phase: 'out', at: 0.1, bolt: { pull: 1 } }),
+    key({ phase: 'out', at: 0.3, gun: LOKI_TILTED }),
+    key({ phase: 'out', at: 0.35, old: SEATED }),
+    key({ phase: 'out', at: 0.62, old: { y: -3, z: 3, rx: -0.4 } }),
+    key({ phase: 'out', at: 0.4, spare: { z: -7, rx: 0 } }),
+    key({ phase: 'out', at: 0.8, spare: { z: -3 } }),
+    key({ phase: 'in', at: 0.25, spare: { y: 0, z: -2, rx: 0.5 } }),
+    key({ phase: 'in', at: 0.55, spare: { y: -2.5, z: 0, rx: 0 } }),
+    key({ phase: 'in', at: 0.75, spare: { y: 0, z: 0, rx: 0 }, gun: LOKI_TILTED }),
+    key({ phase: 'in', at: 0.92, gun: { ...LOKI_TILTED, pitch: 0.35, roll: 0.15 } }),
+    key({ phase: 'in', at: 0.8, support: AT_GRIP }),
+    key({ phase: 'bolt', at: 0.14, support: LOKI_WINDUP }),
+    key({ phase: 'bolt', at: 0.24, support: LOKI_WINDUP }),
+    key({ phase: 'bolt', at: 0.32, support: LOKI_RELEASE, bolt: { pull: 1 }, gun: { ...LOKI_TILTED, pitch: 0.35, roll: 0.15 } }),
+    key({ phase: 'bolt', at: 0.4, support: { ...LOKI_RELEASE, z: 0 }, bolt: { pull: 0 }, gun: { ...LOKI_TILTED, pitch: 0.2, roll: 0.45, side: 7.5 } }),
+    key({ phase: 'bolt', at: 0.52, support: LOKI_WINDUP, gun: { ...LOKI_TILTED, pitch: 0.4, roll: 0.15 } }),
+    key({ phase: 'bolt', at: 0.93, support: AT_GRIP }),
+    key({ phase: 'bolt', at: 0.97, gun: LEVEL }),
   ],
 };
 

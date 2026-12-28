@@ -8,33 +8,32 @@ import type { MoveKey, MovesTrack } from '../reload-track.ts';
 
 const key = (k: MoveKey): MoveKey => k;
 
-/** Mjölnir AWP: the muzzle dips while the empty leaves. In the bolt phase the handle is raised and the bolt drawn open, held open for a beat, then shoved home hard, the gun kicked into the shoulder. */
+/** Mjölnir AWP: upright and slow. The bolt is drawn back and stays open, clearly on top, while the gun rests level and the big magazine goes in from below. Then the palm shoves the bolt home and the whole gun jolts forward. */
 const mjolnir: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.3, gun: { pitch: 0.14, up: -1.5 } }),
-    key({ phase: 'in', at: 0.5, gun: { pitch: 0.14, up: -1.5 } }),
-    key({ phase: 'in', at: 0.9, gun: { pitch: 0, up: 0 }, bolt: { pull: 0, lift: 0 } }),
-    key({ phase: 'bolt', at: 0.08, bolt: { pull: 0, lift: 1 } }),
-    key({ phase: 'bolt', at: 0.2, bolt: { pull: 1, lift: 1 } }),
-    key({ phase: 'bolt', at: 0.26, bolt: { pull: 1, lift: 1 } }),
-    key({ phase: 'bolt', at: 0.34, bolt: { pull: 1, lift: 0 } }),
-    key({ phase: 'bolt', at: 0.56, gun: { toward: 0 }, bolt: { pull: 1, lift: 0 } }),
-    key({ phase: 'bolt', at: 0.66, gun: { toward: -1.2, pitch: -0.05 }, bolt: { pull: 0, lift: 0 } }),
-    key({ phase: 'bolt', at: 0.8, gun: { toward: 0, pitch: 0 } }),
+    key({ phase: 'out', at: 0.25, bolt: { pull: 0, lift: 1 } }),
+    key({ phase: 'out', at: 0.6, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'in', at: 0.9, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.05, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.22, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.3, bolt: { pull: 0, lift: 0 } }),
+    key({ phase: 'bolt', at: 0.34, gun: { toward: -0.6, pitch: -0.05 } }),
+    key({ phase: 'bolt', at: 0.48, gun: { toward: 0, pitch: 0 } }),
   ],
 };
 
-/** Ullr Scout: the bolt is thrown open and held while two short clips are pressed in from above with the thumb, then it shuts. The hand follows the clip. */
+/** Ullr Scout: the gun tips its open action towards the player, the bolt held back, and the hand presses two short clips of cartridges in from above, one after the other. The bolt shuts once the second clip is down. */
 const ullr: MovesTrack = {
   keys: [
-    key({ phase: 'in', at: 0.9, spare: { y: 0 }, support: { y: 0 }, bolt: { pull: 0, lift: 0 } }),
-    key({ phase: 'bolt', at: 0.1, bolt: { pull: 0, lift: 0 } }),
-    key({ phase: 'bolt', at: 0.2, bolt: { pull: 1, lift: 0 } }),
-    key({ phase: 'bolt', at: 0.22, spare: { y: 2 }, support: { y: 2 } }),
-    key({ phase: 'bolt', at: 0.38, spare: { y: 0 }, support: { y: 0 } }),
+    key({ phase: 'out', at: 0.5, gun: { pitch: -0.9 }, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'in', at: 0.9, gun: { pitch: -0.9 }, spare: { y: 0 }, support: { y: 0 }, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.05, gun: { pitch: -0.9 }, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.2, spare: { y: 2 }, support: { y: 2 } }),
+    key({ phase: 'bolt', at: 0.34, spare: { y: 0 }, support: { y: 0 } }),
     key({ phase: 'bolt', at: 0.42, spare: { y: 2 }, support: { y: 2 } }),
-    key({ phase: 'bolt', at: 0.58, spare: { y: 0 }, support: { y: 0 } }),
+    key({ phase: 'bolt', at: 0.56, spare: { y: 0 }, support: { y: 0 } }),
     key({ phase: 'bolt', at: 0.64, bolt: { pull: 0, lift: 0 } }),
+    key({ phase: 'bolt', at: 0.8, gun: { pitch: 0 } }),
   ],
 };
 

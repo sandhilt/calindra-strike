@@ -4,6 +4,7 @@ import { buildForjaVulcao } from './forja-vulcao.ts';
 import { buildShoppingNatal } from './shopping-natal.ts';
 import { buildShopping } from './shopping.ts';
 import { withSpeakerSpots } from './speaker-spots.ts';
+import { carveCoplanarOverlaps } from './coplanar.ts';
 import type { MapDef } from './types.ts';
 
 export * from './types.ts';
@@ -28,9 +29,12 @@ export function buildMaps(): MapDef[] {
   return [buildForja(), buildEscritorio(), buildShopping(), buildShoppingNatal(), buildForjaVulcao()];
 }
 
-/** Map rotation order. Built lazily and cached (both client and server need identical data). */
+/**
+ * Map rotation order. Built lazily and cached (both client and server need identical data). Flush faces that z-fight are
+ * carved out of the boxes here (`carveCoplanarOverlaps`), so the drawn geometry and the solids agree on every side.
+ */
 export function getMaps(): MapDef[] {
-  if (!cache) cache = buildMaps().map(withSpeakerSpots);
+  if (!cache) cache = buildMaps().map(withSpeakerSpots).map((map) => ({ ...map, boxes: carveCoplanarOverlaps(map.boxes) }));
   return cache;
 }
 

@@ -29,7 +29,8 @@ describe('Ray-Bão glass', () => {
 
   it('never lies level with a surface that writes depth, which flickers as the camera moves', () => {
     const glass = mine.filter((box) => box.mat === 'glass');
-    const surfaces = mine.filter((box) => !SEE_THROUGH.has(box.mat));
+    // Drawn surfaces only: an undrawn copy (`carveCoplanarOverlaps`) writes no depth.
+    const surfaces = mine.filter((box) => box.visible && !SEE_THROUGH.has(box.mat));
     const clashes: string[] = [];
     for (const lens of glass) {
       for (const other of surfaces) {

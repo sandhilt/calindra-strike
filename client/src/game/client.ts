@@ -171,7 +171,7 @@ import { INTEGRATED_GPU_TIP, lightRtSupported } from './render/rt-support.ts';
 import { surfaceOf } from './surface.ts';
 import { Panting } from './panting.ts';
 import { weatherBedLevels } from './weather-bed.ts';
-import { onDuct } from '@calindra-strike/shared';
+import { lavaDrains, onDuct } from '@calindra-strike/shared';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { PodiumScene } from './render/podium.ts';
@@ -1596,6 +1596,7 @@ export class ClientGame {
     if (!this.drainHissed && sinceFloodMs >= DRAIN_HOLD_MS) {
       this.drainHissed = true;
       this.sfx.eruptionHiss();
+      this.sfx.eruptionGurgle(lavaDrains(this.map).map((d) => ({ x: d.x, y: 0, z: d.z })));
     }
     this.lava.setTime(this.elapsed);
     const mood = this.moodAt(now);

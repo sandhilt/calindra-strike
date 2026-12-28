@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- In the release video module the topic banner sits in the top left corner, the Batata Quente lines stay clear of the player and the announcer card leaves the audio menu in view (`agenda.mjs`).
+- A server with bots prepares bot navigation only for the maps in its rotation, not for every map, so one with `GAME_MAPS` set opens its port sooner (`Game` in `server/src/game.ts`). The MCP integration test waits until the server answers or exits instead of a fixed number of tries, so a busy machine no longer fails it.
 - `PROTOCOL_VERSION` is 59: the mall kiosk walls changed size, and the client collides with them from its own copy of the map (`docs/protocol.md`).
 - The studio's **marcar faces que piscam** row marks every pair of faces that share a plane in the scene and says how many it found (`client/src/debug/flicker-marker.ts`). The check used to skip five of the six sides of a box with one material.
 - The release video module follows the v8 cut (`tools/video/episodes/novidades-upstream/`, staged scenes in `tools/video/game/stage.ts`, `--before` for the older game, layer fades and opening themes), and the engine closes its browser after a failure or an interruption as well.

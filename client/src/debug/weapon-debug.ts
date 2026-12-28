@@ -1,5 +1,6 @@
 import { CORPSE_LIFE_SECONDS } from '../game/render/corpse-fall.ts';
 import type { AuraMode } from './scenario-aura.ts';
+import { parseEruption, type EruptionChoice } from './scenario-eruption.ts';
 import { SPRINT_SPEED_MULT, STANCE, WEAPON, WEAPONS, jams, reloadTotalTicks, weaponDef, type WeaponDef, type WeaponId } from '@calindra-strike/shared';
 import { type ScopeOverlay, scopeOverlay } from '../game/render/ads-view.ts';
 import type { WeaponSkin } from '../game/render/weapons3d.ts';
@@ -37,6 +38,8 @@ export interface ViewerRequest {
   restaurant: number | null;
   /** Opens the hora de almoçar walk in (`lunch=arrival`): the colleagues come in from the far side and sit down one by one. Implies the lunch mode. */
   lunch: 'arrival' | null;
+  /** Opens the explorer on the Vulcão's eruption (`eruption=cycle`, `warning`, `rising`, `flood` or `after`); null keeps the scene calm. */
+  eruption: EruptionChoice | null;
   /** With `mode=defuse`, the laptop's stage (`laptop=defusing`), and its story (`story=2`, an index). */
   laptop: LaptopStage | null;
   story: number | null;
@@ -64,7 +67,7 @@ export interface ViewerRequest {
 /** Where the scenario explorer opens for a viewer request: the Forja and its climate, or a game mode's objective, when the URL names one. */
 /** Whether the viewer URL asks for the scenario explorer: a climate, a game mode, a spectator camera or something carried. */
 export function opensScenario(request: ViewerRequest | null | undefined): boolean {
-  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.lunch !== null || request.spectate !== null || request.carry !== null || request.aura !== null || request.fall !== null || request.studio.scene);
+  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.lunch !== null || request.spectate !== null || request.carry !== null || request.aura !== null || request.fall !== null || request.eruption !== null || request.studio.scene);
 }
 
 export function scenarioStartOf(request: ViewerRequest | null | undefined): ExplorerStart {
@@ -94,7 +97,8 @@ export function scenarioStartOf(request: ViewerRequest | null | undefined): Expl
   if (request.aura !== null) standIn.aura = request.aura;
   if (request.fall !== null) standIn.fall = request.fall;
   if (request.aura !== null || request.fall !== null) standIn.map = base.map ?? request.map ?? undefined;
-  return { ...base, ...standIn };
+  const eruption: ExplorerStart = request.eruption ? { map: request.map ?? 'forja-vulcao', eruption: request.eruption } : {};
+  return { ...base, ...standIn, ...eruption };
 }
 
 export function parseGameMode(tag: string | null): GameMode | null {
@@ -162,6 +166,7 @@ export function viewerRequest(search: string): ViewerRequest | null {
     story: parseStory(params.get('story')),
     restaurant: parseIndex(params.get('restaurant')),
     lunch: parseLunch(params.get('lunch')),
+    eruption: parseEruption(params.get('eruption')),
     spectate: parseSpectate(params.get('spectate')),
     carry: parseCarrying(params.get('carry')),
     walk: params.get('walk') === '1',

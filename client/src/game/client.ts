@@ -123,6 +123,11 @@ import { DEATH_BANNER_MS, deathBannerFaded } from './death-banner.ts';
 import { dropPanelAltitude } from './drop-panel.ts';
 import { leadBanner } from './lead-banner.ts';
 import { EXPRESS_BANNER, expressStatus, expressTag } from './express.ts';
+import { ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS } from '@calindra-strike/shared';
+import { LAVA_RISE_MS, eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, lavaLevelUnits, quakeOffset, type EruptionMood, type EruptionView } from './eruption.ts';
+import { createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from './render/eruption-lava.ts';
+import { ashSpot, eruptionBursts } from './eruption-fx.ts';
+import { gradeForEruption } from './render/eruption-look.ts';
 import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
 import { isFallen } from './fallen.ts';
 import { roundClockSeconds } from './round-clock.ts';
@@ -280,6 +285,8 @@ export interface UiHooks {
 
 const v3 = new THREE.Vector3();
 const v3b = new THREE.Vector3();
+/** How long the calm line stays on the banner once the flood is over, in ms (tuning value). */
+const ERUPTION_CALM_MS = 4000;
 const fogDepthV = new THREE.Vector3();
 const fogFwdV = new THREE.Vector3();
 const paneAt = new THREE.Vector3();
@@ -397,6 +404,17 @@ export class ClientGame {
   private readonly aliveRemotes = new Set<number>();
   private flags: FlagView[] = [];
   private expressUntil = 0;
+  /** The volcano now: its phase and the server time it ends, or null while quiet (`er` and the eruption events). */
+  private eruption: EruptionView | null = null;
+  /** The server time the last flood ended, so the soot clears from it. 0 before any flood on this map. */
+  private lastFloodEndMs = 0;
+  private eruptionKey = '';
+  private eruptionSecond = -1;
+  private lava: EruptionLava | undefined;
+  /** The crater's vent, where the lava blocks and the embers come from. */
+  private crater: THREE.Vector3 | undefined;
+  private craterGlow: CraterGlow | undefined;
+  private readonly reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   private flagRenderer?: FlagsView;
   private deliveryIndex?: number;
   private readonly deliveryView = new DeliveryTargetView();
@@ -758,11 +776,13 @@ export class ClientGame {
     const wasEclipsed = eclipse.depth > 0;
     eclipseAt(now, eclipse);
     const moon = moonPhaseAt(now);
-    if (settled && cycle.blend === 0 && cycle.phase === before && !wasEclipsed && eclipse.depth === 0 && moon === this.moonShown && !this.map.weather) return;
+    const mood = eruptionMood(this.eruption, now, this.lastFloodEndMs);
+    if (settled && cycle.blend === 0 && cycle.phase === before && !wasEclipsed && eclipse.depth === 0 && moon === this.moonShown && !this.map.weather && eruptionIdle(mood)) return;
     this.moonShown = moon;
     this.dayLit = true;
     const look = this.dayLook;
     lookAt(look, looks, cycle);
+    gradeForEruption(look, mood);
     const solar = eclipse.kind === 'solar' ? eclipse.depth : 0;
     dimForSolarEclipse(look, solar);
     if (this.map.weather) this.lightWeather(world, look, now, this.map.weather);
@@ -949,6 +969,19 @@ export class ClientGame {
     this.spectatorPose = overviewPose(this.map.bounds);
     this.world?.dispose();
     this.world = buildWorld(this.map, this.scene, QUALITY[this.settings.quality]);
+    if (this.lava) this.scene.remove(this.lava.mesh);
+    this.lava?.dispose();
+    const vent = this.map.props.find((prop) => prop.kind === 'volcanoSmoke');
+    this.crater = vent?.kind === 'volcanoSmoke' ? new THREE.Vector3(vent.x, vent.y, vent.z) : undefined;
+    this.lava = this.map.erupts === true ? createEruptionLava(this.map, QUALITY[this.settings.quality], this.crater) : undefined;
+    if (this.lava) this.scene.add(this.lava.mesh);
+    if (this.craterGlow) this.scene.remove(this.craterGlow.sprite);
+    this.craterGlow?.dispose();
+    this.craterGlow = this.crater && QUALITY[this.settings.quality].eruptionFx > 0 ? createCraterGlow(this.crater) : undefined;
+    if (this.craterGlow) this.scene.add(this.craterGlow.sprite);
+    this.eruption = null;
+    this.lastFloodEndMs = 0;
+    this.eruptionKey = '';
     this.toyTrain = this.map.props.find((prop) => prop.kind === 'toyTrain');
     this.heardTrainHornAt = -Infinity;
     this.resetNearbyLoops();
@@ -1105,6 +1138,7 @@ export class ClientGame {
     this.flags = flagViews(m.fl);
     this.setDelivery(m.dl);
     this.setExpress(this.match.mode === 'ctf' && this.match.phase === 'live' && (m.ex ?? 0) > m.time ? m.ex ?? 0 : 0);
+    this.setEruption(eruptionViewOf(m.er));
     this.carrapeta = this.match.mode === 'carrapeta' && this.match.phase === 'live' ? m.ca ?? null : null;
     const state = this.carrapeta;
     if (state) {
@@ -1273,6 +1307,9 @@ export class ClientGame {
           if (e.what === 'lose') this.clearCarrapetaTake();
           else this.announceCarrapetaTake();
         }
+        break;
+      case 'eruption':
+        this.onEruption(e);
         break;
       case 'express':
         if (this.match.mode === 'ctf' && this.match.phase === 'live') this.setExpress(e.on ? e.until : 0);
@@ -1512,6 +1549,87 @@ export class ClientGame {
     this.hud.announceExpress(EXPRESS_BANNER);
     this.hud.info(`${EXPRESS_BANNER.title} · ${EXPRESS_BANNER.subtitle}`);
     this.sfx.bombTaken();
+  }
+
+  /** The volcano's events: the warning sounds the siren, the flood the roar and then the hiss as the lava sinks, and the calm line ends it. */
+  private onEruption(e: Extract<GameEvent, { k: 'eruption' }>): void {
+    if (this.map.erupts !== true) return;
+    if (e.phase === 'quiet') {
+      this.setEruption(null);
+      this.hud.clearEventBanner('eruption');
+      this.hud.announceEruption(eruptionCalmBanner(), ERUPTION_CALM_MS);
+      return;
+    }
+    this.setEruption({ phase: e.phase, untilMs: e.until });
+    if (e.phase === 'warning') {
+      this.sfx.eruptionSiren();
+      return;
+    }
+    this.sfx.eruptionRoar();
+    setTimeout(() => this.sfx.eruptionHiss(), ERUPTION_FLOOD_SECONDS * 1000 - LAVA_RISE_MS);
+  }
+
+  /** Keeps the volcano's state; the flood's end is remembered so the soot can clear from it. */
+  private setEruption(next: EruptionView | null): void {
+    const current = this.eruption;
+    if (next?.phase === current?.phase && next?.untilMs === current?.untilMs) return;
+    if (current?.phase === 'flood' && next?.phase !== 'flood') this.lastFloodEndMs = current.untilMs;
+    this.eruption = next;
+    if (!next) this.eruptionKey = '';
+  }
+
+  private moodAt(now: number): EruptionMood {
+    return eruptionMood(this.eruption, now, this.lastFloodEndMs);
+  }
+
+  /** The lava's height and crust clock, the banner and the extra particles. A map without a volcano does nothing. */
+  private updateEruption(dt: number): void {
+    if (!this.lava) return;
+    const now = this.serverNow();
+    this.lava.setLevel(lavaLevelUnits(this.eruption, now));
+    this.lava.setTime(this.elapsed);
+    const mood = this.moodAt(now);
+    this.craterGlow?.setShare(mood.glow);
+    this.updateEruptionBanner(now);
+    this.spawnEruptionFx(dt, mood);
+  }
+
+  /** The big banner, offered again only when its words change, so the countdown ticks once a second. */
+  private updateEruptionBanner(now: number): void {
+    const view = this.eruption;
+    if (!view) return;
+    const onFloor = this.alive && !this.spectator && this.me.y < ERUPTION_FLOOD_HEIGHT_UNITS;
+    const banner = eruptionBanner(view, now, onFloor);
+    if (!banner) return;
+    const key = `${banner.title}|${banner.subtitle}|${banner.tone}|${banner.compact}`;
+    if (key === this.eruptionKey) return;
+    // The stronger tone for a player still on the floor: a beep each second, on top of the red banner.
+    if (banner.tone === 'danger' && banner.second !== this.eruptionSecond) this.sfx.rushBeep(null, 1);
+    this.eruptionSecond = banner.second;
+    this.eruptionKey = key;
+    this.hud.announceEruption(banner, eruptionBannerMs(view, now));
+  }
+
+  /** The extra particles of the plan: lava blocks and embers at the crater, ash in the air over the players. */
+  private spawnEruptionFx(dt: number, mood: EruptionMood): void {
+    if (!this.crater) return;
+    for (const burst of eruptionBursts(mood, dt, QUALITY[this.settings.quality].eruptionFx, Math.random)) {
+      if (burst.at === 'crater') {
+        this.effects.burst(this.crater, burst.colour, burst.count);
+      } else {
+        const spot = ashSpot(this.camera.position, Math.random);
+        this.effects.burst(v3.set(spot.x, spot.y, spot.z), burst.colour, burst.count);
+      }
+    }
+  }
+
+  /** The ground shakes softly while the lava comes and covers the floor. It is set from the camera's place each frame, so it never drifts. */
+  private shakeCamera(): void {
+    if (!this.lava) return;
+    const shake = quakeOffset(this.moodAt(this.serverNow()), this.elapsed, this.reducedMotion);
+    this.camera.position.x += shake.x;
+    this.camera.position.y += shake.y;
+    this.camera.position.z += shake.z;
   }
 
   private announceFrenzy(): void {
@@ -2515,6 +2633,7 @@ export class ClientGame {
 
     const [ldx, ldy] = this.input.takeLook();
     this.updateCamera(dt);
+    this.shakeCamera();
     this.updateRemotes(dt);
     this.updateCarrapetaView();
     for (const a of this.airdrops.values()) a.update(dt, this.elapsed, this.camera.position);
@@ -2530,6 +2649,7 @@ export class ClientGame {
     this.beepBomb(this.serverNow());
     this.typeOnBomb();
     this.effects.update(dt, this.debrisGround);
+    this.updateEruption(dt);
     this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 60);
     this.muzzleLight.position.copy(this.camera.position).add(v3.set(0, 0, -40).applyQuaternion(this.camera.quaternion));
     if (this.world) {

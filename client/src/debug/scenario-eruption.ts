@@ -1,0 +1,55 @@
+import { ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
+import { LAVA_RISE_MS, SOOT_CLEAR_MS, eruptionMood, type EruptionMood, type EruptionView } from '../game/eruption.ts';
+
+/**
+ * The **erupção** row of the scenario explorer: a still of each phase of the Vulcão's eruption, or the whole sequence on a
+ * loop with its sound. The explorer's clock is the eruption's clock, so the same look code runs as in a match.
+ */
+export const ERUPTION_CHOICES = [
+  { v: 'none', label: 'nenhuma' },
+  { v: 'cycle', label: 'tocar erupção' },
+  { v: 'warning', label: 'aviso' },
+  { v: 'rising', label: 'lava subindo' },
+  { v: 'flood', label: 'lava cobrindo' },
+  { v: 'after', label: 'depois (fuligem)' },
+] as const;
+
+export type EruptionChoice = (typeof ERUPTION_CHOICES)[number]['v'];
+
+const WARNING_MS = ERUPTION_WARNING_SECONDS * 1000;
+const FLOOD_MS = ERUPTION_FLOOD_SECONDS * 1000;
+const FLOOD_END_MS = WARNING_MS + FLOOD_MS;
+/** One loop of the sequence: the eruption, the soot clearing and a short pause before it starts again (ms). */
+export const ERUPTION_CYCLE_MS = FLOOD_END_MS + SOOT_CLEAR_MS + 5000;
+
+/** Where each still sits in the eruption, in ms from its start: mid warning, the lava half risen, its full height, and the soot 5 s after the flood. */
+const STILL_MS: Record<Exclude<EruptionChoice, 'none' | 'cycle'>, number> = {
+  warning: WARNING_MS / 2,
+  rising: WARNING_MS + LAVA_RISE_MS / 2,
+  flood: WARNING_MS + 6000,
+  after: FLOOD_END_MS + 5000,
+};
+
+export interface ExplorerEruption {
+  readonly view: EruptionView | null;
+  readonly mood: EruptionMood;
+  /** The phase's time in ms from the start of the eruption, the clock the view and the mood are read at. */
+  readonly at: number;
+}
+
+/** The eruption a choice shows at the explorer's clock `sceneMs`, or null for `none`. */
+export function explorerEruption(choice: EruptionChoice, sceneMs: number): ExplorerEruption | null {
+  if (choice === 'none') return null;
+  const at = choice === 'cycle' ? sceneMs % ERUPTION_CYCLE_MS : STILL_MS[choice];
+  const view: EruptionView | null = at < WARNING_MS
+    ? { phase: 'warning', untilMs: WARNING_MS }
+    : at < FLOOD_END_MS
+      ? { phase: 'flood', untilMs: FLOOD_END_MS }
+      : null;
+  return { view, mood: eruptionMood(view, at, FLOOD_END_MS), at };
+}
+
+/** The `?eruption=` URL value, or null when the parameter is missing or unknown. `none` opens the explorer on the Vulcão with no eruption. */
+export function parseEruption(tag: string | null): EruptionChoice | null {
+  return ERUPTION_CHOICES.find((option) => option.v === tag)?.v ?? null;
+}

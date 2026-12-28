@@ -1,4 +1,5 @@
 import type { AuraMode } from './scenario-aura.ts';
+import type { EruptionChoice } from './scenario-eruption.ts';
 import { WEATHER_POOLS, WEATHERS, eclipseAt, moonPhaseAt, scheduledClimateOf, type ClimateAt, type Eclipse, type GameMode, type MoonPhase, type WeaponId, type WeatherId, type WeatherPoolId } from '@calindra-strike/shared';
 import type { LaptopStage } from './scenario-mode.ts';
 import type { Carrying, SpectateChoice } from './scenario-spectate.ts';
@@ -95,6 +96,8 @@ export interface ExplorerStart {
   fall?: number;
   /** The restaurant of the hora de almoçar objective (`restaurant=2`, an index into the map's restaurants). */
   restaurant?: number;
+  /** The Vulcão's eruption held or played (`eruption=`, see `scenario-eruption.ts`). */
+  eruption?: EruptionChoice;
   /** Hora de almoçar's walk in (`lunch=arrival`): the colleagues come from the far side and sit down one by one. */
   lunch?: 'arrival';
 }

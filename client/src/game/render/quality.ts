@@ -90,6 +90,10 @@ export interface QualityProfile {
    * 0 on performance, where the particles are never built. The look and the sound of the weather run on every tier.
    */
   weatherParticles: number;
+  /** The volcano's lava moves: the crust drifts and the glow shimmers. On for high and low; performance draws the same plane still. The lava itself is drawn on every tier, since it kills. */
+  lavaAnimated: boolean;
+  /** Share of the eruption's extra particles (lava blocks thrown from the crater, the warning's embers, the falling ash): 1 on high, half on low, 0 on performance. */
+  eruptionFx: number;
   /** Christmas string lights and their glow (high only). */
   twinkleLights: boolean;
   /** The neon light washing over a lit baseboard's wall and floor (one blended mesh). On for high and low; off for performance, where it is not built. */
@@ -128,6 +132,8 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     fallingSnow: true,
     skyClouds: true,
     weatherParticles: 1,
+    lavaAnimated: true,
+    eruptionFx: 1,
     twinkleLights: true,
     neonWash: true,
     scopeLens: { pixels: 256, everyFrames: 1 },
@@ -156,6 +162,8 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     fallingSnow: true,
     skyClouds: true,
     weatherParticles: 0.5,
+    lavaAnimated: true,
+    eruptionFx: 0.5,
     twinkleLights: false,
     neonWash: true,
     scopeLens: { pixels: 128, everyFrames: 2 },
@@ -184,6 +192,8 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     fallingSnow: false,
     skyClouds: false,
     weatherParticles: 0,
+    lavaAnimated: false,
+    eruptionFx: 0,
     twinkleLights: false,
     neonWash: false,
     scopeLens: { pixels: 0, everyFrames: 1 },

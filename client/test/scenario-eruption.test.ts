@@ -1,0 +1,47 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { ERUPTION_CHOICES, ERUPTION_CYCLE_MS, explorerEruption, parseEruption } from '../src/debug/scenario-eruption.ts';
+import { viewerRequest } from '../src/debug/weapon-debug.ts';
+
+describe('the explorer eruption row', () => {
+  it('lists each choice once, with none first', () => {
+    const values = ERUPTION_CHOICES.map((choice) => choice.v);
+    assert.equal(values[0], 'none');
+    assert.equal(new Set(values).size, values.length);
+  });
+
+  it('shows nothing for none, whatever the clock says', () => {
+    assert.equal(explorerEruption('none', 12_000), null);
+  });
+
+  it('holds each still in its own phase', () => {
+    assert.equal(explorerEruption('warning', 0)?.view?.phase, 'warning');
+    assert.equal(explorerEruption('rising', 0)?.view?.phase, 'flood', 'the still reads its own time, not the clock');
+    assert.equal(explorerEruption('rising', 0)?.at, 10_750);
+    assert.equal(explorerEruption('flood', 0)?.view?.phase, 'flood');
+    assert.equal(explorerEruption('after', 0)?.view, null);
+    assert.equal(explorerEruption('after', 0)?.at, 27_000);
+    assert.ok((explorerEruption('after', 0)?.mood.soot ?? 0) > 0, 'the soot is still on the scenery');
+  });
+
+  it('plays the whole sequence on a loop, with the soot clearing after the flood', () => {
+    assert.equal(explorerEruption('cycle', 0)?.view?.phase, 'warning');
+    assert.equal(explorerEruption('cycle', 11_000)?.view?.phase, 'flood');
+    assert.equal(explorerEruption('cycle', 30_000)?.view, null);
+    assert.equal(explorerEruption('cycle', ERUPTION_CYCLE_MS)?.view?.phase, 'warning', 'the loop starts again');
+    assert.equal(explorerEruption('cycle', ERUPTION_CYCLE_MS - 1)?.mood.soot, 0, 'the soot is clear before the loop ends');
+  });
+
+  it('reads the URL value only when it names a real choice', () => {
+    assert.equal(parseEruption('flood'), 'flood');
+    assert.equal(parseEruption('none'), 'none');
+    assert.equal(parseEruption('lava'), null);
+    assert.equal(parseEruption(null), null);
+  });
+
+  it('opens the explorer on the Vulcão from the URL', () => {
+    const request = viewerRequest('?viewer&eruption=cycle');
+    assert.equal(request?.eruption, 'cycle');
+    assert.equal(viewerRequest('?viewer')?.eruption, null);
+  });
+});

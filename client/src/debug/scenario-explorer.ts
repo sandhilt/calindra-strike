@@ -49,6 +49,11 @@ import { dayCycleAt, type DayCycle } from '@calindra-strike/shared';
 import { DAY_EXPOSURE, buildLooks, createLook, dimForSolarEclipse, mixLooks, type DayLook } from '../game/render/day-look.ts';
 import { advanceCloudDrift, createCloudDrift } from '../game/render/cloud-drift.ts';
 import { gradeForWeather } from '../game/render/weather-look.ts';
+import { gradeForEruption } from '../game/render/eruption-look.ts';
+import { createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from '../game/render/eruption-lava.ts';
+import { ashSpot, eruptionBursts } from '../game/eruption-fx.ts';
+import { lavaLevelUnits, eruptionBanner } from '../game/eruption.ts';
+import { ERUPTION_CHOICES, explorerEruption, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
 
 import type { RealFrame, SceneClock, SceneFrame } from './scene-clock.ts';
@@ -323,6 +328,90 @@ export function createScenarioExplorer(
     carrierFlags?.update(views.flags, now, (id) => (id === STAND_IN_ID && !hidden ? standIn?.backMount : undefined));
     carrierLaptop?.update(views.bomb, now, carrierSeconds, camera.position, () => ({ x: spot.x, y, z: spot.z, yaw: spot.yaw, firstPerson: hidden }));
     return followedStandIn(spot, y);
+  }
+
+  /** The **erupção** row: the Vulcão's lava plane and banner, built on the first eruption and only on the map that erupts. */
+  let eruption: EruptionChoice = start.eruption ?? 'none';
+  let eruptionState: ExplorerEruption | null = null;
+  let eruptionLava: EruptionLava | undefined;
+  let eruptionLavaMap: MapDef | undefined;
+  let eruptionGlow: CraterGlow | undefined;
+  let eruptionPhase = '';
+  let eruptionKey = '';
+  const eruptionBox = h('div', { class: 'event-banner hidden', role: 'status', 'aria-hidden': 'true' });
+
+  function setEruption(next: EruptionChoice) {
+    eruption = next;
+    eruptionKey = '';
+    eruptionPhase = '';
+  }
+
+  /** The Vulcão's vent: the crater the lava heats and the blocks and embers come from. */
+  function ventOf(current: MapDef): { x: number; y: number; z: number } | undefined {
+    const vent = current.props.find((prop) => prop.kind === 'volcanoSmoke');
+    return vent?.kind === 'volcanoSmoke' ? { x: vent.x, y: vent.y, z: vent.z } : undefined;
+  }
+
+  /**
+   * Lava, glow, banner and particles follow the row: the lava and the crater glow only on the map that erupts, dropped again
+   * on any other map or on none. The particles are the match's plan (`eruptionBursts`), spawned on the explorer's effects.
+   */
+  function syncEruption(now: number, dt: number) {
+    const wanted = map.erupts === true && eruption !== 'none';
+    const vent = wanted ? ventOf(map) : undefined;
+    if (!wanted || eruptionLavaMap !== map) {
+      eruptionLava?.mesh.removeFromParent();
+      eruptionLava?.dispose();
+      eruptionLava = undefined;
+      eruptionLavaMap = undefined;
+      eruptionGlow?.sprite.removeFromParent();
+      eruptionGlow?.dispose();
+      eruptionGlow = undefined;
+    }
+    if (wanted && !eruptionLava) {
+      eruptionLava = createEruptionLava(map, QUALITY[quality], vent);
+      eruptionLavaMap = map;
+      scene.add(eruptionLava.mesh);
+      if (vent && QUALITY[quality].eruptionFx > 0) {
+        eruptionGlow = createCraterGlow(new THREE.Vector3(vent.x, vent.y, vent.z));
+        scene.add(eruptionGlow.sprite);
+      }
+    }
+    eruptionBox.classList.toggle('hidden', !wanted);
+    if (!wanted || !eruptionLava || !eruptionState) return;
+    eruptionLava.setLevel(lavaLevelUnits(eruptionState.view, eruptionState.at));
+    eruptionLava.setTime(now / 1000);
+    eruptionGlow?.setShare(eruptionState.mood.glow);
+    // The banner's words change once a second, so the box is only rebuilt when they do; the phase plays its sound once.
+    const banner = eruptionBanner(eruptionState.view, eruptionState.at, false);
+    const key = banner ? `${banner.title}|${banner.subtitle}|${banner.compact}` : '';
+    if (key !== eruptionKey && banner) {
+      eruptionKey = key;
+      eruptionBox.dataset.skin = 'eruption';
+      eruptionBox.dataset.tone = banner.tone;
+      eruptionBox.classList.toggle('compact', banner.compact);
+      eruptionBox.replaceChildren(h('b', { class: 'eruption-big', text: banner.title }), h('span', { class: 'eruption-sub', text: banner.subtitle }));
+    }
+    const phase = eruptionState.view?.phase ?? 'quiet';
+    if (phase !== eruptionPhase) {
+      eruptionPhase = phase;
+      if (eruption === 'cycle' && sfx) {
+        if (phase === 'warning') sfx.eruptionSiren();
+        else if (phase === 'flood') sfx.eruptionRoar();
+      }
+    }
+    const share = QUALITY[quality].eruptionFx;
+    if (vent && share > 0) {
+      const fx = getEffects();
+      for (const burst of eruptionBursts(eruptionState.mood, dt, share, Math.random)) {
+        if (burst.at === 'crater') {
+          fx.burst(new THREE.Vector3(vent.x, vent.y, vent.z), burst.colour, burst.count);
+        } else {
+          const spot = ashSpot(camera.position, Math.random);
+          fx.burst(new THREE.Vector3(spot.x, spot.y, spot.z), burst.colour, burst.count);
+        }
+      }
+    }
   }
 
   /** The aura row. The stand-in is built on first use and kept in the scene only while the aura is on. */
@@ -837,6 +926,8 @@ export function createScenarioExplorer(
         audio().setWeatherBed(weatherBedLevels(true, false, levels));
       }
     }
+    eruptionState = map.erupts === true ? explorerEruption(eruption, now) : null;
+    if (eruptionState) gradeForEruption(graded, eruptionState.mood);
     world.setSky(skyState.moon, skyState.lunar, skyState.solar, skyState.progress);
     world.applyLook(graded);
     renderer.toneMappingExposure = graded.exposure;
@@ -1074,6 +1165,7 @@ export function createScenarioExplorer(
       }), (v) => `${v}°`, nothing),
       buttonRow(h('button', { class: 'btn', type: 'button', text: 'voltar ao início', onclick: taking(resetPose) })),
       gunToggle,
+      choiceRow<EruptionChoice>('erupção', ERUPTION_CHOICES, () => eruption, taking(setEruption), nothing, 'o Vulcão: aviso, lava subindo, lava cobrindo e depois (fuligem); tocar erupção repete a sequência com o som. Só no Vulcão'),
       choiceRow<AuraMode>('aura', AURA_CHOICES, () => aura, setAura, nothing, 'um portador de Carrapeta à frente, com a aura da partida; Batata Quente põe o vermelho'),
       choiceRow<SpectateChoice>('câmera de espectador', SPECTATE_CHOICES, () => spectate, taking(setSpectate), nothing, 'segue o portador como na partida: 1ª pessoa, 3ª pessoa travada, 3ª pessoa livre (o mouse orbita) ou visão geral. Câmera livre é o movimento voar. Minha volta a voar ou andar'),
       choiceRow<boolean>('portador', [{ v: false, label: 'parado' }, { v: true, label: 'andando' }], () => carrierWalking, (v) => {
@@ -1116,7 +1208,7 @@ export function createScenarioExplorer(
     controls,
     /** Draws the time rows again, after a key changed the clock. */
     timeChanged: () => time.redraw(),
-    overlays: [jamLine, auraEdge, laptopOverlay, scopeHost],
+    overlays: [jamLine, auraEdge, laptopOverlay, scopeHost, eruptionBox],
     resize,
     /** `frame` is the scene clock's, `real` the page's: the free camera, the camera path and the sounds keep real time. */
     update(frame: SceneFrame, real: RealFrame) {
@@ -1163,6 +1255,7 @@ export function createScenarioExplorer(
       followShadow(world.sun, eye.x, eye.z, sunDir);
       world.sky.position.copy(camera.position);
       applyLight(now);
+      syncEruption(now, dt);
       world.update(dt, Math.round(now / TICK_MS), camera.position);
       if (world.watching()) {
         // Walking, the visitor is the walker in their own stance; flying, a standing figure under the camera.

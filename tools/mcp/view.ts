@@ -439,7 +439,6 @@ export function renderView(
 /** The buy menu offers, keyed by the stable names accepted by the buy tool. */
 export const BUY_AGENT_WEAPONS = new Map(BUY_MENU_WEAPONS.map((id) => [weaponDef(id).key, id]));
 
-/** The ZupoCoin wallet, the quote now and the prices, or null in a match without the economy. */
 /** The pilot's and the bots' view of the volcano: quiet, warning or flood, and the feet's height in it. */
 export function eruptionOf(v: WorldView): { readonly kind: EruptionState['kind'] } {
   if (v.eruption === undefined) return { kind: 'quiet' };

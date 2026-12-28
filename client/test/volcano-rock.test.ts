@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import type { MapDef } from '@calindra-strike/shared';
 import { basaltMaterial } from '../src/game/render/volcano-rock.ts';
+import { rainReach } from '../src/game/render/rain-wet.ts';
 import { WetGround } from '../src/game/render/wet-ground.ts';
 import type { LavaDetail } from '../src/game/render/volcano-lava.ts';
 
@@ -60,8 +60,8 @@ describe('the basalt rock shader', () => {
 
     it(`composes with the wet and soot hook at detail ${detail}`, () => {
       const material = basaltMaterial(detail);
-      const map = { boxes: [], bounds: { minX: -200, maxX: 200, minZ: -200, maxZ: 200, minY: 0, maxY: 400 } } as unknown as Pick<MapDef, 'boxes' | 'bounds'>;
-      new WetGround(map, [material], false);
+      const reach = rainReach([], { minX: -200, maxX: 200, minZ: -200, maxZ: 200 });
+      new WetGround(reach, [material], false);
       const { fragment } = compose(material);
       assertComposes(fragment, detail === 0 ? WET_USES : [...BASALT_USES, ...WET_USES]);
     });

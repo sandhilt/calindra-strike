@@ -4,14 +4,25 @@ import type { QualityProfile } from './quality.ts';
 import { softSpriteTexture } from './soft-sprite.ts';
 import { drainLayout, type DrainBox } from './lava-drain-layout.ts';
 import { drainLookInto, type DrainClock, type DrainLook } from './lava-drain-look.ts';
+import {
+  DRAIN_OPENING_UNITS,
+  DRAIN_SHEET_REACH_UNITS,
+  DRAIN_SHEET_UNITS,
+  DRAIN_STREAM_TOP_UNITS,
+  drainStreams,
+  sheetReachUnits,
+  streamShape,
+  type DrainStream,
+} from './lava-drain-streams.ts';
 
 /**
  * The lava grates of the Vulcão, flush with the ground: a concrete collar, a worn iron frame and bars a unit high, and
  * the shaft below them. The ground is one solid box, so the shaft cannot be cut into it; its depth is drawn as a black
- * opening that the glow lights from within, a sprite that sinks (shrinks) as the lava runs off, and lava drops that
- * shrink into the gaps and vanish. Every part is instanced, one draw call per material, and nothing is allocated per frame.
- * Falling lava is built on high and low; the soot on the collar is always there; the soot over the grate (smoke) is
- * built on high only. Performance keeps the static grate and changes its colour and glow only.
+ * opening that the glow lights from within, a sprite that sinks (shrinks) as the lava runs off. While the lava drains, a
+ * sheet of it is pulled in over the ground from up to 60 units out, and streams drop through the gaps and end one by one.
+ * Every part is instanced or one mesh per drain, and nothing is allocated per frame. Falling lava (the sheet and the
+ * streams) is built on high and low; the soot over the grate (smoke) is built on high only. Performance keeps the static
+ * grate and changes its colour and glow only.
  */
 export interface LavaDrainsView {
   readonly object: THREE.Group;
@@ -21,30 +32,100 @@ export interface LavaDrainsView {
 }
 
 /** Tuning values, units and cycles per second. */
-const OPENING_UNITS = 0.06;
+const OPENING_UNITS = DRAIN_OPENING_UNITS;
 const GLOW_LAYER_UNITS = 0.1;
 const GLOW_SINK_SHRINK = 0.6;
 const GLOW_OPACITY = 1;
-const DROP_SIZE_UNITS = 2.6;
-const DROP_HEIGHT_UNITS = 0.3;
-const FALL_CYCLES_PER_SECOND = 0.9;
 const IRON_HEAT_EMISSIVE = 1.4;
 const SMOKE_HEIGHT_UNITS = 6;
 const FALLBACK_LAVA = 0xff5a10;
 
-interface Drop {
-  readonly x: number;
-  readonly z: number;
-  /** Offset of this drop's fall in the cycle, 0 to 1, so the drops do not follow in step. */
-  readonly stagger: number;
+const dummy = new THREE.Object3D();
+
+/** The falling lava's uniforms, shared by every sheet so one frame sets them all. */
+interface FlowUniforms {
+  readonly uTime: { value: number };
+  readonly uFront: { value: number };
+  readonly uReach: { value: number };
+  readonly uFalling: { value: number };
 }
 
-const dummy = new THREE.Object3D();
+interface Flow {
+  readonly sheets: THREE.Mesh[];
+  readonly streams: THREE.InstancedMesh;
+  readonly streamList: readonly DrainStream[];
+  readonly uniforms: FlowUniforms;
+  readonly materials: THREE.Material[];
+}
+
+// The sheet is lava on the ground outside the frame: its streaks run in toward the grate, bright at the lip and red further
+// out, and it fades with the fall. Inside the frame it is discarded, so the bars and the streams are not covered.
+const SHEET_VERTEX = `
+varying vec2 vXZ;
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vXZ = world.xz;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`;
+
+const SHEET_FRAGMENT = `
+uniform vec2 uCentre;
+uniform vec2 uHalf;
+uniform float uReach;
+uniform float uFalling;
+uniform float uTime;
+varying vec2 vXZ;
+
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+void main() {
+  vec2 d = abs(vXZ - uCentre) - uHalf;
+  float outside = max(d.x, d.y);
+  if (outside <= 0.0) discard;
+  // Along the rim: the coordinate that runs beside the side the point is out from.
+  float along = d.x > d.y ? vXZ.y - uCentre.y : vXZ.x - uCentre.x;
+  float reach = 1.0 - smoothstep(uReach - 8.0, uReach, outside);
+  float streak = noise(vec2(along * 0.22, outside * 0.05 + uTime * 1.4));
+  float fine = noise(vec2(along * 0.9, outside * 0.16 + uTime * 3.0));
+  float lip = 1.0 - smoothstep(0.0, 4.0, outside);
+  float heat = clamp(lip * 0.9 + streak * 0.5 + fine * 0.25 - outside * 0.008, 0.0, 1.0);
+  vec3 col = mix(vec3(0.55, 0.06, 0.01), vec3(1.0, 0.84, 0.34), heat) * (0.7 + 0.5 * streak);
+  gl_FragColor = vec4(col, reach * uFalling * 0.95);
+}
+`;
+
+// A stream is lit yellow where it folds over the edge and red where it runs down into the shaft.
+const STREAM_VERTEX = `
+varying float vY;
+void main() {
+  vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  vY = world.y;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`;
+
+const STREAM_FRAGMENT = `
+uniform float uTop;
+varying float vY;
+void main() {
+  float t = smoothstep(0.0, uTop, vY);
+  gl_FragColor = vec4(mix(vec3(0.5, 0.05, 0.01), vec3(1.0, 0.86, 0.36), t), 1.0);
+}
+`;
 
 export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityProfile, lava: THREE.Material | undefined): LavaDrainsView | null {
   if (drains.length === 0) return null;
   const layouts = drains.map(drainLayout);
-  const drops: Drop[] = layouts.flatMap((layout) => layout.gaps.map((gap, i) => ({ x: gap.x, z: gap.z, stagger: (i * 0.37) % 1 })));
   const floors: DrainBox[] = layouts.map((layout) => layout.floor);
 
   // Cold iron is grey with lighter edges, so the bars read apart from the black opening; the heat only adds to it.
@@ -53,7 +134,6 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
   const openingMaterial = new THREE.MeshStandardMaterial({ color: 0x040302, roughness: 1 });
   const glowMaterial = new THREE.MeshBasicMaterial({ map: softSpriteTexture(), color: 0xff3300, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const smokeMaterial = new THREE.MeshBasicMaterial({ map: softSpriteTexture(), color: 0x6b6b6b, transparent: true, opacity: 0, depthWrite: false });
-  const dropFallback = new THREE.MeshBasicMaterial({ color: FALLBACK_LAVA });
 
   const object = new THREE.Group();
   const iron = instanced('lavaDrainIron', layouts.reduce((n, l) => n + l.rim.length + l.bars.length, 0), ironMaterial);
@@ -77,19 +157,49 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
     glow.instanceMatrix.needsUpdate = true;
   };
 
-  const look: DrainLook = drainLookInto({ heat: 0, falling: 0, sink: 1, smoke: 0, glow: 0 }, { phase: 'quiet', sinceFloodMs: Infinity, nowMs: 0 });
+  const look: DrainLook = drainLookInto({ heat: 0, falling: 0, sink: 1, smoke: 0, glow: 0, front: 0 }, { phase: 'quiet', sinceFloodMs: Infinity, nowMs: 0 });
   let moves = false;
   let sinkDrawn = -1;
-  let flow: THREE.InstancedMesh | null = null;
+  let flow: Flow | null = null;
   let smoke: THREE.InstancedMesh | null = null;
-  let flowShown = false;
-  let flowClock = 0;
 
-  const makeFlow = (): THREE.InstancedMesh => {
-    const mesh = instanced('lavaDrainFlow', drops.length, lava ?? dropFallback);
-    object.add(mesh);
-    return mesh;
+  const makeFlow = (): Flow => {
+    const uniforms: FlowUniforms = { uTime: { value: 0 }, uFront: { value: 0 }, uReach: { value: sheetReachUnits(0) }, uFalling: { value: 0 } };
+    const sheets = layouts.map((layout, i) => {
+      const drain = drains[i];
+      const material = new THREE.ShaderMaterial({
+        uniforms: {
+          ...uniforms,
+          uCentre: { value: new THREE.Vector2(drain.x, drain.z) },
+          uHalf: { value: new THREE.Vector2(drain.width / 2, drain.depth / 2) },
+        },
+        vertexShader: SHEET_VERTEX,
+        fragmentShader: SHEET_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+      });
+      const geometry = new THREE.PlaneGeometry(drain.width + 2 * DRAIN_SHEET_REACH_UNITS, drain.depth + 2 * DRAIN_SHEET_REACH_UNITS);
+      geometry.rotateX(-Math.PI / 2);
+      geometry.translate(drain.x, DRAIN_SHEET_UNITS, drain.z);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = 'lavaDrainSheet';
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      object.add(mesh);
+      return mesh;
+    });
+    const streamList = layouts.flatMap((layout) => drainStreams(layout));
+    const streamMaterial = new THREE.ShaderMaterial({
+      uniforms: { uTop: { value: DRAIN_STREAM_TOP_UNITS } },
+      vertexShader: STREAM_VERTEX,
+      fragmentShader: STREAM_FRAGMENT,
+    });
+    const streams = instanced('lavaDrainStream', streamList.length, streamMaterial);
+    streams.visible = false;
+    object.add(streams);
+    return { sheets, streams, streamList, uniforms, materials: [...sheets.map((s) => s.material as THREE.Material), streamMaterial] };
   };
+
   const makeSmoke = (): THREE.InstancedMesh => {
     const geometry = new THREE.PlaneGeometry(1, 1);
     geometry.rotateX(-Math.PI / 2);
@@ -104,7 +214,7 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
   const applyQuality = (next: QualityProfile): void => {
     moves = next.lavaDrainFlow;
     if (next.lavaDrainFlow && !flow) flow = makeFlow();
-    if (!next.lavaDrainFlow && flow) flow = dropMesh(object, flow);
+    if (!next.lavaDrainFlow && flow) flow = dropFlow(object, flow);
     if (next.lavaDrainSmoke && !smoke) smoke = makeSmoke();
     if (!next.lavaDrainSmoke && smoke) smoke = dropMesh(object, smoke);
     // Performance keeps the glow at rest, deep down, and only changes its brightness.
@@ -112,21 +222,14 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
     if (!moves) placeGlow(1);
   };
 
-  const hideFlow = (): void => {
-    if (!flow) return;
-    for (let i = 0; i < drops.length; i++) place(flow, i, 0, 0, 0, 0, 0, 0);
-    flow.instanceMatrix.needsUpdate = true;
-  };
-
-  // Each drop lands in its gap and shrinks into it, so the lava vanishes at the opening.
-  const writeFlow = (mesh: THREE.InstancedMesh, falling: number): void => {
-    drops.forEach((drop, i) => {
-      const phase = (flowClock * FALL_CYCLES_PER_SECOND + drop.stagger) % 1;
-      const size = DROP_SIZE_UNITS * falling * (1 - phase);
-      if (size < 0.02) place(mesh, i, 0, 0, 0, 0, 0, 0);
-      else place(mesh, i, drop.x, DROP_HEIGHT_UNITS, drop.z, size, 0.2, size);
+  // Each stream is written from the fall's share, so it breaks and ends at its own moment.
+  const writeStreams = (flowing: Flow, sink: number): void => {
+    flowing.streamList.forEach((stream, i) => {
+      const shape = streamShape(stream, sink);
+      if (!shape) place(flowing.streams, i, 0, 0, 0, 0, 0, 0);
+      else place(flowing.streams, i, stream.x, (shape.bottom + DRAIN_STREAM_TOP_UNITS) / 2, stream.z, stream.sx * shape.scale, DRAIN_STREAM_TOP_UNITS - shape.bottom, stream.sz * shape.scale);
     });
-    mesh.instanceMatrix.needsUpdate = true;
+    flowing.streams.instanceMatrix.needsUpdate = true;
   };
 
   // The grate is quiet until the volcano says otherwise: its glow sits deep down from the start, so the shaft reads as a well.
@@ -145,15 +248,18 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
   return {
     object,
     update(dt) {
+      if (flow) flow.uniforms.uTime.value += dt;
       if (!flow) return;
-      if (look.falling <= 0) {
-        if (flowShown) hideFlow();
-        flowShown = false;
-        return;
-      }
-      flowClock += dt;
-      flowShown = true;
-      writeFlow(flow, look.falling);
+      const falling = look.falling > 0;
+      flow.streams.visible = falling;
+      flow.sheets.forEach((sheet) => {
+        sheet.visible = falling;
+      });
+      if (!falling) return;
+      flow.uniforms.uFront.value = look.front;
+      flow.uniforms.uReach.value = sheetReachUnits(look.front);
+      flow.uniforms.uFalling.value = look.falling;
+      writeStreams(flow, look.sink);
     },
     setQuality(next) {
       applyQuality(next);
@@ -183,5 +289,17 @@ function place(mesh: THREE.InstancedMesh, index: number, x: number, y: number, z
 function dropMesh(object: THREE.Group, mesh: THREE.InstancedMesh): null {
   object.remove(mesh);
   mesh.geometry.dispose();
+  return null;
+}
+
+/** Takes the falling lava off the group and frees its geometry and materials. */
+function dropFlow(object: THREE.Group, flow: Flow): null {
+  for (const sheet of flow.sheets) {
+    object.remove(sheet);
+    sheet.geometry.dispose();
+  }
+  object.remove(flow.streams);
+  flow.streams.geometry.dispose();
+  for (const material of flow.materials) material.dispose();
   return null;
 }

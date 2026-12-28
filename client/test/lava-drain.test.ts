@@ -15,13 +15,15 @@ import {
   type DrainClock,
   type DrainLook,
 } from '../src/game/render/lava-drain-look.ts';
-import { DRAIN_BAR_UNITS, DRAIN_RIM_UNITS, drainLayout } from '../src/game/render/lava-drain-layout.ts';
+import { DRAIN_BAR_UNITS, DRAIN_COLLAR_UNITS, DRAIN_RIM_UNITS, drainLayout } from '../src/game/render/lava-drain-layout.ts';
+import { DRAIN_PULL_SHARE } from '../src/game/render/lava-drain-look.ts';
+import { DRAIN_OPENING_UNITS, DRAIN_SHEET_REACH_UNITS, DRAIN_STREAM_TOP_UNITS, drainStreams, sheetReachUnits, streamShape } from '../src/game/render/lava-drain-streams.ts';
 
-const fresh = (): DrainLook => ({ heat: 0, falling: 0, sink: 0, smoke: 0, glow: 0 });
+const fresh = (): DrainLook => ({ heat: 0, falling: 0, sink: 0, smoke: 0, glow: 0, front: 0 });
 const at = (clock: Partial<DrainClock>): DrainLook => drainLookInto(fresh(), { phase: 'quiet', sinceFloodMs: Infinity, nowMs: 0, ...clock });
 
 test('the flood keeps the bars red hot and the lava off the grate', () => {
-  assert.deepEqual(at({ phase: 'flood', sinceFloodMs: 0 }), { heat: 1, falling: 0, sink: 0, smoke: 0, glow: 1 });
+  assert.deepEqual(at({ phase: 'flood', sinceFloodMs: 0 }), { heat: 1, falling: 0, sink: 0, smoke: 0, glow: 1, front: 0 });
 });
 
 test('the bars stay red hot through the hold, and the lava falls only after it', () => {
@@ -66,10 +68,45 @@ test('the heat only falls while the iron cools', () => {
 
 test('quiet, the shaft keeps a faint glow deep down, and wisps of heat come now and then', () => {
   const rest = at({ sinceFloodMs: Infinity, nowMs: 0 });
-  assert.deepEqual({ ...rest, smoke: 0 }, { heat: 0, falling: 0, sink: 1, smoke: 0, glow: DRAIN_QUIET_GLOW });
+  assert.deepEqual(rest, { heat: 0, falling: 0, sink: 1, smoke: 0, glow: DRAIN_QUIET_GLOW, front: 0 });
   const inWisp = at({ nowMs: DRAIN_WISP_MS / 2 });
   assert.ok(Math.abs(inWisp.smoke - DRAIN_WISP_PEAK) < 1e-9);
   assert.equal(at({ nowMs: DRAIN_WISP_MS + 1 }).smoke, 0);
+});
+
+test('the lava sheet is pulled in from the ground to the frame early in the fall, and the streams fall as it thins', () => {
+  const start = at({ sinceFloodMs: DRAIN_HOLD_MS });
+  assert.equal(start.front, 1);
+  assert.equal(start.falling, 1);
+  assert.ok(at({ sinceFloodMs: DRAIN_HOLD_MS + (DRAIN_FALL_MS * DRAIN_PULL_SHARE) / 2 }).front > 0);
+  assert.equal(at({ sinceFloodMs: DRAIN_HOLD_MS + DRAIN_FALL_MS * DRAIN_PULL_SHARE }).front, 0);
+  assert.ok(Math.abs(at({ sinceFloodMs: DRAIN_HOLD_MS + DRAIN_FALL_MS / 2 }).falling - 0.5) < 1e-9);
+});
+
+test('the streams are placed in the gaps, one row across each, and each breaks at its own share of the fall', () => {
+  const map = getMaps().find((m) => m.id === 'forja-vulcao');
+  assert.ok(map);
+  for (const drain of lavaDrains(map)) {
+    const layout = drainLayout(drain);
+    const streams = drainStreams(layout);
+    assert.equal(streams.length, layout.gaps.length * Math.max(2, Math.round((Math.min(layout.floor.sx, layout.floor.sz)) / 2.6)));
+    for (const s of streams) {
+      assert.ok(Math.abs(s.x - layout.floor.x) <= layout.floor.sx / 2 + 1 && Math.abs(s.z - layout.floor.z) <= layout.floor.sz / 2 + 1, 'a stream falls inside the grate');
+      assert.ok(s.breakAt > 0 && s.breakAt <= 1);
+    }
+    assert.equal(streamShape(streams[0], 0)?.bottom, DRAIN_OPENING_UNITS + 0, 'a fresh stream reaches the opening');
+    const alive = (sink: number) => streams.filter((s) => streamShape(s, sink) !== null).length;
+    assert.equal(alive(0), streams.length);
+    assert.equal(alive(1), 0, 'every stream has ended by the bottom of the fall');
+    assert.ok(alive(0.5) < alive(0.2) && alive(0.5) > 0, 'the streams end one by one, not all at once');
+    const shape = streamShape(streams[0], streams[0].breakAt / 2);
+    assert.ok(shape && shape.bottom > DRAIN_OPENING_UNITS && shape.bottom < DRAIN_STREAM_TOP_UNITS && shape.scale < 1, 'a breaking stream rises and thins');
+  }
+});
+
+test('the lava sheet reaches 60 units out at most, and at least over the collar', () => {
+  assert.equal(sheetReachUnits(1), DRAIN_SHEET_REACH_UNITS);
+  assert.equal(sheetReachUnits(0), DRAIN_COLLAR_UNITS);
 });
 
 test('the warning changes nothing: it reads as quiet', () => {
@@ -115,12 +152,12 @@ test('the built grates draw the falling lava and the soot only on the tiers that
     assert.ok(view);
     const found: string[] = [];
     view.object.traverse((child) => {
-      if (child instanceof THREE.InstancedMesh) found.push(child.name);
+      if (child instanceof THREE.Mesh) found.push(child.name);
     });
     return found.sort();
   };
-  assert.ok(names('high').includes('lavaDrainFlow') && names('high').includes('lavaDrainSmoke'));
-  assert.ok(names('low').includes('lavaDrainFlow') && !names('low').includes('lavaDrainSmoke'));
-  assert.ok(!names('performance').includes('lavaDrainFlow') && !names('performance').includes('lavaDrainSmoke'));
+  assert.ok(names('high').includes('lavaDrainStream') && names('high').includes('lavaDrainSheet') && names('high').includes('lavaDrainSmoke'));
+  assert.ok(names('low').includes('lavaDrainStream') && names('low').includes('lavaDrainSheet') && !names('low').includes('lavaDrainSmoke'));
+  assert.ok(!names('performance').includes('lavaDrainStream') && !names('performance').includes('lavaDrainSheet') && !names('performance').includes('lavaDrainSmoke'));
   assert.equal(buildLavaDrains([], QUALITY.high, undefined), null);
 });

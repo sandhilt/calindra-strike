@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NO_OUTFIT, OUTFITS } from '@calindra-strike/shared';
-import { OUTFIT_COLUMNS, isFestiveMap, isOutfitArrow, moveOutfit, startingOutfit } from '../src/ui/outfit-nav.ts';
+import { OUTFIT_COLUMNS, START_YAW_RAD, TURN_SECONDS, faceAngleToCamera, isFestiveMap, isOutfitArrow, moveOutfit, startingOutfit, turnRadPerSecond } from '../src/ui/outfit-nav.ts';
 
 test('arrow keys move one card, a row with Up and Down, and stop at the ends', () => {
   assert.equal(moveOutfit(0, 'ArrowRight'), 1);
@@ -33,4 +33,16 @@ test('a map is festive only when the server reports that map and it is flagged',
   assert.equal(isFestiveMap('Shopping de Natal', maps), true);
   assert.equal(isFestiveMap('Shopping', maps), false);
   assert.equal(isFestiveMap('Desconhecido', maps), false);
+});
+
+test('the figure turns once every 20 seconds, starting from a three quarter view', () => {
+  assert.equal(TURN_SECONDS, 20);
+  assert.ok(Math.abs(turnRadPerSecond() * TURN_SECONDS - 2 * Math.PI) < 1e-9);
+  assert.ok(START_YAW_RAD > Math.PI && START_YAW_RAD < 2 * Math.PI);
+});
+
+test('the figure starts with its face towards the camera, within 45 degrees', () => {
+  assert.ok(faceAngleToCamera(START_YAW_RAD) < Math.PI / 4);
+  assert.ok(faceAngleToCamera(0) > Math.PI * 0.99, 'yaw 0 shows the back');
+  assert.ok(faceAngleToCamera(Math.PI) < 1e-9, 'half a turn faces the camera');
 });

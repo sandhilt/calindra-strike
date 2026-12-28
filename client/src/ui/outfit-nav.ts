@@ -1,5 +1,23 @@
 import { NO_OUTFIT, OUTFITS, type OutfitId, isOutfitId } from '@calindra-strike/shared';
 
+/** One full turn of the figure takes this long (seconds). */
+export const TURN_SECONDS = 20;
+/**
+ * The figure looks along -z, so the camera (on +z) sees its back at yaw 0. The figure starts turned half a turn plus
+ * 0.6 rad (about 34 degrees), a three quarter view with the face towards the viewer (radians).
+ */
+export const START_YAW_RAD = Math.PI + 0.6;
+
+/** Angle between where the figure looks and the camera, for a yaw (radians, 0 = facing the camera). */
+export function faceAngleToCamera(yawRad: number): number {
+  const lookZ = -Math.cos(yawRad);
+  return Math.acos(Math.min(1, Math.max(-1, lookZ)));
+}
+
+export function turnRadPerSecond(): number {
+  return (2 * Math.PI) / TURN_SECONDS;
+}
+
 /** The outfit cards sit in a grid this many wide; Up and Down move a whole row. */
 export const OUTFIT_COLUMNS = 3;
 

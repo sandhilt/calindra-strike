@@ -41,3 +41,19 @@ test('"jogar agora" opens the outfit screen, while watching connects directly', 
 test('the outfit screen fits without scrolling', () => {
   assert.match(css, /\.outfit-screen\s*\{\s*overflow: hidden;/);
 });
+
+test('each card carries its picture, and the compact layout is used without WebGL', () => {
+  assert.match(screen, /class: 'outfit-thumb'/);
+  assert.match(screen, /pictures \? 'outfit-grid' : 'outfit-grid no-pictures'/);
+  assert.match(preview, /const pictures: string\[\] = \[\]/);
+  assert.match(css, /\.outfit-grid\.no-pictures\s*\{/);
+});
+
+test('the pictures are dropped when the screen closes', () => {
+  assert.match(screen, /thumb\.removeAttribute\('src'\)/);
+});
+
+test('the cover is dimmed and the panels are nearly opaque on this screen', () => {
+  assert.match(css, /\.outfit-screen \.lobby-cover\s*\{\s*opacity: 0\.1;/);
+  assert.match(css, /\.outfit-card\s*\{[^}]*rgba\(19, 19, 18, 0\.96\)/);
+});

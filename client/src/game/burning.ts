@@ -10,8 +10,8 @@ import type { EruptionView } from './eruption.ts';
 /** Seconds for the flames to climb from the feet to the chest, and to die down after leaving the lava (tuning values). */
 export const BURN_GROW_SECONDS = 0.4;
 export const BURN_FADE_SECONDS = 1.5;
-/** How long a player who dies in the lava leaves a burning corpse behind (tuning value, seconds). */
-export const BURN_CORPSE_SECONDS = 3;
+/** How long a player who dies in the lava lies there burning: the fire and the body last this long, then the fire dies down to smoke (tuning value, seconds). */
+export const BURN_CORPSE_SECONDS = 4;
 /** The first-person screen: how fast the fire comes up over the view, and how long it takes to clear (tuning values, seconds). */
 export const BURN_SCREEN_GROW_SECONDS = 0.25;
 export const BURN_SCREEN_FADE_SECONDS = 1;

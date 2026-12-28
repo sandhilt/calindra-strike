@@ -1410,8 +1410,8 @@ export class ClientGame {
               yaw: corpse.yaw, victim, killer: lava ? null : this.bodyFeet(e.by),
               headshot: e.hs === 1, speed: r.speed, rand: Math.random(), rollRand: Math.random(),
             });
+            this.effects.corpse(corpse, clearFallSide(spec, corpse.yaw, victim, (...ray) => this.collision.trace(...ray)), undefined, lava ? BURN_CORPSE_SECONDS : undefined);
             if (lava) this.fire().addCorpse(corpse.obj, BURN_CORPSE_SECONDS);
-            this.effects.corpse(corpse, clearFallSide(spec, corpse.yaw, victim, (...ray) => this.collision.trace(...ray)));
             this.effects.burst(v3.copy(r.avatar.root.position).setY(r.avatar.root.position.y + 40), v.color, 22);
             r.avatar.root.visible = false;
             r.visible = false;

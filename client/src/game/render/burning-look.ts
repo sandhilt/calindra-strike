@@ -13,6 +13,17 @@ export const BURN_SLIDE_STATURE = 0.6;
 /** A burning corpse is a fallen body: the fire covers its whole length, as on a standing one (tuning value). */
 export const BURN_CORPSE_STATURE = 0.45;
 
+/** A lying body's tongues stay low, between these heights (tuning values, model units). */
+export const BURN_LYING_FLAME_MIN_UNITS = 14;
+export const BURN_LYING_FLAME_MAX_UNITS = 20;
+
+/** A tongue's lying height: the standing range of tongues, shortest to tallest, mapped onto the lying band. */
+export function burnLyingFlameUnits(tongueUnits: number, shortest: number, tallest: number): number {
+  if (tallest <= shortest) return BURN_LYING_FLAME_MAX_UNITS;
+  const share = (tongueUnits - shortest) / (tallest - shortest);
+  return BURN_LYING_FLAME_MIN_UNITS + (BURN_LYING_FLAME_MAX_UNITS - BURN_LYING_FLAME_MIN_UNITS) * Math.min(1, Math.max(0, share));
+}
+
 /** The flicker's swing and rate (tuning values): a fraction of the height, and radians per second. */
 export const BURN_FLICKER_SWING = 0.12;
 export const BURN_FLICKER_RATE = 9;

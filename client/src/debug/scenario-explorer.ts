@@ -36,7 +36,7 @@ import { AURA_CHOICES, STAND_IN_DISTANCE_UNITS, auraLook, edgeLook, standInSpot,
 import { BURN_CHOICES, BURN_STAND_IN_DISTANCE_UNITS, burnScene, type BurnMoment } from './scenario-burn.ts';
 import { BurnView } from '../game/render/burning-view.ts';
 import { BurnEdge } from '../game/render/burning-edge.ts';
-import { batchPulse } from '../game/burning.ts';
+import { BURN_CORPSE_SECONDS, batchPulse } from '../game/burning.ts';
 import type { FollowedPlayer } from '../game/spectate/camera.ts';
 import { CARRYING_CHOICES, SPECTATE_CHOICES, STAND_IN_ID, carriedViews, carrierAt, carrierHidden, followedStandIn, spectatorPose, type Carrying, type SpectateChoice } from './scenario-spectate.ts';
 import { LAPTOP_STAGE_CHOICES, MODE_PREVIEW_CHOICES, MODE_SCENE_HINT, bombViewFor, colleaguesAround, homeFlags, overlayFor, viewFacing, type LaptopStage, type ModePreview } from './scenario-mode.ts';
@@ -219,6 +219,9 @@ export function createScenarioExplorer(
   /** The fire row: a stand-in on fire at a moment of a burn, and the first-person edge when the player burns. Built on first use. */
   let burn: BurnMoment = start.burn ?? 'none';
   let burnFire: BurnView | undefined;
+  /** Where the cadáver's fall stops, so the fallen body is still for its fire (tuning value, seconds). */
+  const CORPSE_STILL_SECONDS = 1.5;
+  let corpseLit = false;
   let burnEdge: BurnEdge | undefined;
   /**
    * The spectator rows. The stand-in holder walks (or stands) ahead of the view; `spectate` puts the camera where a match spectator's
@@ -440,6 +443,7 @@ export function createScenarioExplorer(
 
   /** The fire row. The stand-in is kept in the scene while it burns, and its fire is drawn by the match's own view. */
   function setBurn(next: BurnMoment) {
+    const prev = burn;
     burn = next;
     placeStandIn();
     if (next === 'none') {
@@ -449,6 +453,15 @@ export function createScenarioExplorer(
       burnEdge = undefined;
     }
     syncStandIn();
+    // The cadáver is a real fall, as in a match: its fire is registered once, and leaving it drops the body and its fire.
+    if (prev === 'corpse' && next !== 'corpse') {
+      burnFire?.dispose();
+      burnFire = undefined;
+      carrierCorpse?.removeFromParent();
+      carrierCorpse = undefined;
+    }
+    corpseLit = false;
+    if (next === 'corpse') fallCarrier(null, CORPSE_STILL_SECONDS);
   }
 
   function updateBurn(dt: number) {
@@ -457,6 +470,10 @@ export function createScenarioExplorer(
     const gun = getGun();
     burnFire ??= new BurnView(scene, gun.scene, gun.camera, QUALITY[quality].burning);
     burnFire.begin();
+    if (burn === 'corpse' && carrierCorpse?.parent && !corpseLit) {
+      burnFire.addCorpse(carrierCorpse, BURN_CORPSE_SECONDS);
+      corpseLit = true;
+    }
     if (moment.level > 0 && standIn.root.visible) burnFire.claim(standIn.root, moment.level, moment.stature, moment.tilt, 0, auraElapsed);
     burnFire.end(dt, auraElapsed);
     burnFire.setScreen(moment.screen, batchPulse(auraElapsed, moment.screen > 0.5));
@@ -719,7 +736,7 @@ export function createScenarioExplorer(
     return effects;
   }
 
-  function fallCarrier(shooter: { x: number; z: number }, holdAtSeconds?: number) {
+  function fallCarrier(shooter: { x: number; z: number } | null, holdAtSeconds?: number) {
     if (!standIn?.root.parent || carrierCorpse?.parent) return;
     auraView?.update(null, undefined, auraElapsed, QUALITY[quality], false);
     const corpse = standIn.corpse();

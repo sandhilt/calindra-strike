@@ -71,8 +71,8 @@ describe('growth and fade', () => {
     assert.equal(stepLevel(0.2, false, 9, BURN_GROW_SECONDS, BURN_FADE_SECONDS), 0);
   });
 
-  it('keeps a corpse burning for about three seconds', () => {
-    assert.equal(BURN_CORPSE_SECONDS, 3);
+  it('keeps a corpse burning for about four seconds', () => {
+    assert.equal(BURN_CORPSE_SECONDS, 4);
   });
 });
 

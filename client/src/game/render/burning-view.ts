@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BURN_FADE_SECONDS } from '../burning.ts';
 import { AVATAR_HEAD_Y, AVATAR_HIP_Y } from './avatar-proportions.ts';
 import {
-  burnFlicker, type BurnLean, BURN_CORPSE_STATURE, BURN_EMBER, BURN_ORANGE_OPACITY, BURN_SMOKE, BURN_CHEST_UNITS,
+  burnFlicker, type BurnLean, BURN_CORPSE_STATURE, BURN_EMBER, BURN_ORANGE_OPACITY, BURN_SMOKE, BURN_CHEST_UNITS, burnLyingFlameUnits,
 } from './burning-look.ts';
 import { softSpriteTexture } from './soft-sprite.ts';
 import type { BurnProfile } from './quality.ts';
@@ -15,7 +15,6 @@ const KNEE_RADIUS_UNITS = 15;
 const BEND_UNITS = 60; // displacement per radian of lean
 const RISE_UNITS_PER_SECOND = 78;
 const FACE_CLEARANCE_UNITS = 10;
-const FLAT_HEIGHT_UNITS = 28;
 const EMBER_LIFE_SECONDS = 0.76;
 const SMOKE_LIFE_SECONDS = 0.68;
 const EMBERS_PER_BODY = 16;
@@ -49,6 +48,11 @@ const BANDS: readonly (readonly Tongue[])[] = [
     [31, -0.07,  1.0,  7, 23, 46],
   ],
 ];
+
+// The standing range of tongue heights, so a lying body's tongues keep their order within the lying band.
+const TONGUE_HEIGHTS = BANDS.flat().map((tongue) => tongue[4]);
+const SHORTEST_TONGUE = Math.min(...TONGUE_HEIGHTS);
+const TALLEST_TONGUE = Math.max(...TONGUE_HEIGHTS);
 
 const FLAME_VERTEX = `
 #include <fog_pars_vertex>
@@ -277,7 +281,8 @@ class Flames {
         const station = THREE.MathUtils.lerp(row[0] * b.level, row[5], flat);
         b.anchor(this.point, station);
         this.point.y -= 4 * flat;
-        const height = THREE.MathUtils.lerp(row[4] * b.stature, FLAT_HEIGHT_UNITS * (0.6 + row[4] / 105), flat);
+        const lying = burnLyingFlameUnits(row[4], SHORTEST_TONGUE, TALLEST_TONGUE);
+        const height = THREE.MathUtils.lerp(row[4] * b.stature, lying, flat);
         const reach = height * b.level * flicker;
         const bend = reach / BURN_CHEST_UNITS;
         const opacity = Math.min(1, BURN_ORANGE_OPACITY * b.level * flicker);
@@ -537,7 +542,8 @@ export class BurnView {
       const corpse = this.corpses[i];
       if (!corpse.root) continue;
       corpse.left -= dt;
-      if (corpse.left <= 0) {
+      // The body leaving the scene takes its fire with it: a detached root would burn at the world origin.
+      if (corpse.left <= 0 || !corpse.root.parent) {
         corpse.root = null;
         continue;
       }

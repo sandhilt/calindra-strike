@@ -1,5 +1,5 @@
 import { AVATAR_HEAD_WIDTH, AVATAR_HEAD_Y, AVATAR_HIP_Y, AVATAR_LEG_OFFSET, AVATAR_PACK_DEPTH, AVATAR_PACK_Z, AVATAR_TORSO_DEPTH, AVATAR_TORSO_WIDTH } from './avatar-proportions.ts';
-import { STANCE, STANCES, type Stance, WEAPON, type WeaponId } from '@calindra-strike/shared';
+import { NO_OUTFIT, type OutfitId, STANCE, STANCES, type Stance, WEAPON, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { smoothBlend, stepBlend } from './movement-pose.ts';
 import { ADS_BLEND_SECONDS } from './ads-view.ts';
@@ -66,6 +66,8 @@ export interface AvatarLook {
   armed: boolean;
   /** A hat, beard, antlers or scarf picked from the name (`festiveKitFor`), drawn as one mesh. Absent counts as false. */
   festive?: boolean;
+  /** The outfit the player chose, by its index in `OUTFITS`. Absent is the plain soldier. */
+  outfit?: OutfitId;
   trim: string;
   pants: string;
   boots: string;
@@ -79,6 +81,12 @@ export const COLLEAGUE_LOOK: AvatarLook = { armed: false, trim: '#dcdcd6', pants
 export const FESTIVE_SOLDIER_LOOK: AvatarLook = { ...SOLDIER_LOOK, festive: true };
 /** The colleague at Christmas, dressed the same way. */
 export const FESTIVE_COLLEAGUE_LOOK: AvatarLook = { ...COLLEAGUE_LOOK, festive: true };
+
+/** How a player looks: on a `festive` map the Christmas kit picked from the name wins over the chosen outfit. */
+export function playerLook(outfit: OutfitId, festive: boolean): AvatarLook {
+  if (festive) return FESTIVE_SOLDIER_LOOK;
+  return outfit === NO_OUTFIT ? SOLDIER_LOOK : { ...SOLDIER_LOOK, outfit };
+}
 /** Shoulder pivot of each arm, under the shoulder pad (the pad is centred on x = ±14, the torso edge is ±12). Model units, tuning. */
 const SHOULDER_X = 13;
 /** How far each arm turns in so the hand reaches the gun: the right hand is 6 units in from its shoulder over 14 forward, the left fist 13 over 19. */

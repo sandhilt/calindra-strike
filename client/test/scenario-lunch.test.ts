@@ -31,6 +31,18 @@ describe('lunch arrival scene', () => {
     assert.equal(new Set(plan.map((leg) => leg.seat.x + ',' + leg.seat.z)).size, 3);
   });
 
+  it('starts nobody inside a solid, at any restaurant of the malls', () => {
+    for (const map of malls()) {
+      map.restaurants.forEach((_, index) => {
+        for (const { name, start } of planArrival(map, index) ?? []) {
+          const inside = map.boxes.some((b) => b.solid && b.max.y > start.y + 2 && b.min.y < start.y + 72
+            && start.x > b.min.x && start.x < b.max.x && start.z > b.min.z && start.z < b.max.z);
+          assert.equal(inside, false, `${name} at restaurant ${index}`);
+        }
+      });
+    }
+  });
+
   it('seats the colleagues one by one and holds them within the scene length', () => {
     const map = malls()[0];
     const plan = planArrival(map, 0);

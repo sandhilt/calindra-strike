@@ -45,7 +45,8 @@ function freeWalk(counter: Flat & { y: number }, far: Flat, boxes: readonly Box[
     const p = { x: counter.x + (far.x - counter.x) * t, z: counter.z + (far.z - counter.z) * t };
     if (!onFloor(p, counter.y, boxes)) return false;
   }
-  return !walkBlocked(counter, far, counter.y, boxes);
+  // Asked from the far end, so a start inside a table counts as blocked: the walk forgives only the box it ends in.
+  return !walkBlocked(far, counter, counter.y, boxes);
 }
 
 /** Directions from the counter, the one toward the middle of the mall first, so the walk comes in from the mall's side. */
@@ -116,7 +117,7 @@ export function arrivalPoses(plan: ArrivalPlan, seconds: number): ArrivalPose[] 
 }
 
 /** Where the arrival is filmed from: this far behind the counter and this far to the side of the walk in (units), looking along it. */
-export const ARRIVAL_CAMERA_BEHIND_UNITS = 120;
+export const ARRIVAL_CAMERA_BEHIND_UNITS = 130;
 export const ARRIVAL_CAMERA_SIDE_UNITS = 115;
 
 /** The camera for the arrival: beside the walk in and a little behind the counter, turned to the seats, so they are in view. */

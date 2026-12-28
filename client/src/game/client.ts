@@ -146,7 +146,7 @@ import { CARRAPETA_GOLD, CARRAPETA_SYMBOL, carrapetaFeed, carrapetaRole, carrape
 import { CarrapetaView } from './render/carrapeta.ts';
 import { BurnView } from './render/burning-view.ts';
 import { BurnEdge } from './render/burning-edge.ts';
-import { burnLean, burnStature, type BurnLean } from './render/burning-look.ts';
+import { burnEdgeLevel, burnLean, burnStature, type BurnLean } from './render/burning-look.ts';
 import { BURN_CORPSE_SECONDS, BURN_FADE_SECONDS, BURN_GROW_SECONDS, BURN_SCREEN_FADE_SECONDS, BURN_SCREEN_GROW_SECONDS, batchPulse, burnsAt, floodAt, stepLevel } from './burning.ts';
 import type { Stance } from '@calindra-strike/shared';
 import { friendlyFireMarker } from './friendly-fire.ts';
@@ -448,6 +448,9 @@ export class ClientGame {
   /** The fire on burning bodies and the first-person screen's edge (`updateBurn`), built when the first fire is needed. */
   private burnView?: BurnView;
   private burnEdge?: BurnEdge;
+  /** The first-person fire this frame: its level (0 to 1) and the lava pulse, for the edge drawn after the view is known. */
+  private burnScreen = 0;
+  private burnPulse = 0;
   /** The local player's burn level, 0 to 1, and the time until the next crackle. */
   private localBurn = 0;
   private burnCrackleIn = 0;
@@ -1766,6 +1769,9 @@ export class ClientGame {
     const wasBurning = this.localBurn;
     this.localBurn = stepLevel(this.localBurn, localBurning, dt, BURN_SCREEN_GROW_SECONDS, BURN_SCREEN_FADE_SECONDS);
     const screen = followed ? followed.burn : this.localBurn;
+    const pulse = batchPulse(this.elapsed, screen > 0.5);
+    this.burnScreen = screen;
+    this.burnPulse = pulse;
     let burners = 0;
     for (const r of this.remotes.values()) if (r.burn > 0 && r.visible) burners++;
     if (!this.burnView && burners === 0 && screen === 0) return;
@@ -1775,13 +1781,7 @@ export class ClientGame {
       if (r.burn > 0 && r.visible) fire.claim(r.avatar.root, r.burn, r.burnHeight, r.burnTilt, r.id * 0.7, this.elapsed);
     }
     fire.end(dt, this.elapsed);
-    const pulse = batchPulse(this.elapsed, screen > 0.5);
     fire.setScreen(screen, pulse);
-    // A tier without the screen's 3D fire gets the flat DOM glow instead.
-    if (QUALITY[this.settings.quality].burning.screenTongues === 0 && screen > 0) {
-      this.burnEdge ??= new BurnEdge(this.renderer.domElement.parentElement ?? document.body);
-      this.burnEdge.set(screen, pulse);
-    }
     if (localBurning && wasBurning === 0) this.sfx.burnRoar();
     if (this.localBurn > 0.5) {
       this.burnCrackleIn -= dt;
@@ -1790,6 +1790,13 @@ export class ClientGame {
         this.burnCrackleIn = 0.6 + Math.random() * 0.6;
       }
     }
+  }
+
+  /** The DOM edge is built on the first time it is needed and gets every level after that, zero included. */
+  private syncBurnEdge(viewDrawn: boolean): void {
+    const level = burnEdgeLevel(this.burnScreen, QUALITY[this.settings.quality].burning.screenTongues, viewDrawn);
+    if (level > 0) this.burnEdge ??= new BurnEdge(this.renderer.domElement.parentElement ?? document.body);
+    this.burnEdge?.set(level, this.burnPulse);
   }
 
   /** The burning bodies' fire is built with the first one, on the tier's columns. */
@@ -2730,6 +2737,7 @@ export class ClientGame {
 
     this.updateWeatherBed(this.serverNow());
     if (this.podiumActive) {
+      this.burnEdge?.set(0, 0);
       this.podium.update(dt);
       this.podium.render(this.renderer);
       const left = Math.max(0, Math.ceil((this.match.endsAt - this.serverNow()) / 1000));
@@ -2813,6 +2821,7 @@ export class ClientGame {
     if (showView) this.view.renderScopeLens(this.renderer, this.scene, this.camera);
     this.drawScene();
     if (showView) this.view.render(this.renderer);
+    this.syncBurnEdge(showView);
 
     this.updateHud(overlay);
     const f = v3.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
@@ -3435,6 +3444,7 @@ export class ClientGame {
     this.lootView?.dispose();
     this.lootView = null;
     this.suppliesView?.dispose();
+    this.burnEdge?.dispose();
     this.world?.dispose();
     this.nearbyLoops?.dispose();
     this.lightRt?.dispose();

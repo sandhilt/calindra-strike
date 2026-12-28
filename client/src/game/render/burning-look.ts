@@ -84,3 +84,11 @@ export function burnLean(vx: number, vz: number, yaw: number): BurnLean {
 export function sheetAngles(count: number): readonly number[] {
   return Array.from({ length: count }, (_, i) => (i / count) * Math.PI);
 }
+
+/**
+ * The level of the first-person DOM edge (`burning-edge.ts`): it stands in for the screen's 3D fire where the tier has none,
+ * and where the gun's view, which holds that fire, is not drawn (behind a scope, dead). Otherwise it is 0, which clears it.
+ */
+export function burnEdgeLevel(screen: number, screenTongues: number, viewDrawn: boolean): number {
+  return screenTongues === 0 || !viewDrawn ? screen : 0;
+}

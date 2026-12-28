@@ -5,7 +5,7 @@ import {
   BURN_BATCH_SECONDS, BURN_CORPSE_SECONDS, BURN_FADE_SECONDS, BURN_GROW_SECONDS, batchPulse, burnsAt, floodAt, stepLevel, type BurnBody,
 } from '../src/game/burning.ts';
 import type { EruptionView } from '../src/game/eruption.ts';
-import { BURN_CHEST_UNITS, BURN_CORPSE_STATURE, BURN_SLIDE_STATURE, burnFlicker, burnLean, burnStature, sheetAngles } from '../src/game/render/burning-look.ts';
+import { BURN_CHEST_UNITS, BURN_CORPSE_STATURE, BURN_SLIDE_STATURE, burnEdgeLevel, burnFlicker, burnLean, burnStature, sheetAngles } from '../src/game/render/burning-look.ts';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
 
 const vulcao = getMaps().find((map) => map.id === 'forja-vulcao') as MapDef;
@@ -122,4 +122,17 @@ test('the tiers: full on high, fewer tongues and no smoke on low, one cheap mesh
   assert.ok(QUALITY.low.burning.sheets < QUALITY.high.burning.sheets);
   assert.deepEqual(QUALITY.performance.burning, { sheets: 1, embers: 0, smoke: 0, screenTongues: 0 });
   assert.ok(QUALITY.performance.burning.sheets > 0, 'performance still shows who burns');
+});
+
+describe('the first-person DOM edge', () => {
+  it('shows the fire where no 3D screen fire is drawn: the plain tier, and behind a scope', () => {
+    assert.equal(burnEdgeLevel(1, QUALITY.performance.burning.screenTongues, true), 1);
+    assert.equal(burnEdgeLevel(0.6, QUALITY.high.burning.screenTongues, false), 0.6);
+  });
+
+  it('is cleared, zero included, when the 3D fire is drawn or the fire is out', () => {
+    assert.equal(burnEdgeLevel(1, QUALITY.high.burning.screenTongues, true), 0);
+    assert.equal(burnEdgeLevel(0, QUALITY.performance.burning.screenTongues, true), 0);
+    assert.equal(burnEdgeLevel(0, QUALITY.low.burning.screenTongues, false), 0);
+  });
 });

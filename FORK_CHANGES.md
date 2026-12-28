@@ -707,3 +707,9 @@ Changes made after the baseline, newest day first.
 
 - `PROTOCOL_VERSION` went from 7 to 24, so upstream clients and servers do not interoperate with the fork.
 - New settings: `CTF_CAPTURE_LIMIT`, `DEFUSE_SCORE_LIMIT`, `DEFUSE_PLANT_TIMEOUT`, `DEFUSE_PLANT_TIMEOUT_SECONDS`, `CARRAPETA_PICKUP_TIMEOUT_SECONDS`, `RESPAWN_OBJECTIVE_SECONDS`, `FRIENDLY_FIRE`, `READY_KICK`, `READY_KICK_SECONDS`, `IDLE_KICK`, `IDLE_KICK_SECONDS`, `IDLE_KICK_WARMUP_SECONDS`, `RADIO_COOLDOWN_SECONDS`, `RADIO_MAX_PER_WINDOW` and `RADIO_WINDOW_SECONDS`.
+
+### Burning players
+
+- A player standing in lava is seen on fire by everyone: tongues of fire from the feet to the chest, embers and smoke on high, a glow on the lower body, a burning corpse for 3 s. Look only, no damage or protocol change.
+- The first-person screen catches fire at its lower edge and sides, with a pulse per batch of lava damage and a crackle.
+- Tiers in `QualityProfile.burning`; the explorer gets a **fogo** row and `burn=` URL.

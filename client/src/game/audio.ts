@@ -650,6 +650,19 @@ export class Sfx {
   }
 
   /** The flood: a long roar of low noise with a deep body under it. */
+  /** Catching fire: a muffled roar of flame, low and long, with a little hiss on top. */
+  burnRoar(): void {
+    const t = this.ctx.currentTime;
+    this.noiseBurst(this.master, t, 320, 0.5, 0.08, 1.2, 0.4, 'lowpass');
+    this.noiseBurst(this.master, t, 760, 0.6, 0.1, 0.9, 0.16);
+  }
+
+  /** A crackle of burning under the player: a few short bright clicks. */
+  burnCrackle(): void {
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 3; i++) this.noiseBurst(this.master, t + i * 0.04 + Math.random() * 0.05, 2600 + Math.random() * 2200, 2.2, 0.001, 0.03, 0.1);
+  }
+
   eruptionRoar(): void {
     const t = this.ctx.currentTime;
     this.noiseBurst(this.master, t, 260, 0.5, 0.2, 2.8, 0.7, 'lowpass');

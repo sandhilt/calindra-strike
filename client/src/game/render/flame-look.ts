@@ -77,9 +77,9 @@ export interface FlameMesh {
 
 /**
  * The flame's triangles. Each tongue is a three-sided spike: a base on the ring, two front corners and a back corner,
- * all white at the feet, meeting in a black tip. The core is an open cone from the feet, bright at the bottom.
+ * all white at the feet, meeting in a black tip. The core is an open cone from the feet, bright at the bottom; `core` false leaves it out.
  */
-export function flameMesh(tongues: readonly Tongue[] = flameTongues()): FlameMesh {
+export function flameMesh(tongues: readonly Tongue[] = flameTongues(), core = true): FlameMesh {
   const positions: number[] = [];
   const shades: number[] = [];
   const vertex = (x: number, y: number, z: number, shade: number): void => {
@@ -115,6 +115,7 @@ export function flameMesh(tongues: readonly Tongue[] = flameTongues()): FlameMes
     }
   }
 
+  if (!core) return { positions, shades };
   for (let i = 0; i < FLAME_CORE_SEGMENTS; i++) {
     const a0 = (i / FLAME_CORE_SEGMENTS) * Math.PI * 2;
     const a1 = ((i + 1) / FLAME_CORE_SEGMENTS) * Math.PI * 2;

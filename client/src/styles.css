@@ -3790,3 +3790,15 @@ input:focus-visible {
   max-width: calc(100vw - 32px);
 }
 .binding-capture::backdrop { background: rgb(0 0 0 / 65%); }
+
+/* The first-person fire at the screen's edge (`render/burning-edge.ts`): the level and the lava's pulse are CSS variables. */
+.burn-edge {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: var(--burn, 0);
+  background: radial-gradient(ellipse at 50% 58%, transparent 62%, rgba(255, 110, 25, 0.5) 88%, rgba(255, 200, 60, 0.75) 100%);
+  mix-blend-mode: screen;
+  filter: brightness(calc(1 + var(--pulse, 0) * 0.5));
+}

@@ -46,6 +46,7 @@ import { SCENARIOS } from '../game/laptop/scenarios.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { SKY_CHOICES, climateChoicesOf, climateFunction, climateOnMap, eclipseFormed, skyStateOf, skyViewAngles, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
 import { dayCycleAt, type DayCycle } from '@calindra-strike/shared';
+import { ERUPTION_FLOOD_HEIGHT_UNITS } from '@calindra-strike/shared';
 import { DAY_EXPOSURE, buildLooks, createLook, dimForSolarEclipse, mixLooks, type DayLook } from '../game/render/day-look.ts';
 import { advanceCloudDrift, createCloudDrift } from '../game/render/cloud-drift.ts';
 import { gradeForWeather } from '../game/render/weather-look.ts';
@@ -54,7 +55,7 @@ import { createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLav
 import { VolcanoLife } from '../game/render/volcano-life-view.ts';
 import { SmallEruptions } from '../game/render/volcano-life.ts';
 import { ashSpot, eruptionBursts } from '../game/eruption-fx.ts';
-import { floodShare, lavaLevelUnits, eruptionBanner } from '../game/eruption.ts';
+import { floodSecondsOf, floodShare, eruptionBanner } from '../game/eruption.ts';
 import { ERUPTION_CHOICES, explorerEruption, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
 
@@ -381,7 +382,7 @@ export function createScenarioExplorer(
     }
     eruptionBox.classList.toggle('hidden', !wanted);
     if (!wanted || !eruptionLava || !eruptionState) return;
-    eruptionLava.setLevel(lavaLevelUnits(eruptionState.view, eruptionState.at));
+    eruptionLava.setFlood(floodSecondsOf(eruptionState.view, eruptionState.at));
     eruptionGlow?.setShare(eruptionState.mood.glow);
     // The banner's words change once a second, so the box is only rebuilt when they do; the phase plays its sound once.
     const banner = eruptionBanner(eruptionState.view, eruptionState.at, false);
@@ -445,7 +446,7 @@ export function createScenarioExplorer(
       nowMs: eruptionNow,
       eruption: state?.view ?? null,
       flood: state ? floodShare(state.view, state.at) : 0,
-      lavaY: state ? lavaLevelUnits(state.view, state.at) : -3,
+      lavaY: state ? floodShare(state.view, state.at) * ERUPTION_FLOOD_HEIGHT_UNITS : -3,
       embers: levels.embers,
       small: smallEruptions.at(now - lifeStartMs),
       camera,

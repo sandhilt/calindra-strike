@@ -11,7 +11,6 @@ import {
   FRYER_BUBBLE_MAX_ALPHA,
   FRYER_BUBBLE_RISE_UNITS,
   FRYER_CYCLE_SECONDS,
-  FRYER_GRATE_TOP_UNITS,
   FRYER_OIL_HALF_X_UNITS,
   FRYER_OIL_HALF_Z_UNITS,
   FRYER_SHAKE_UNITS,
@@ -22,6 +21,26 @@ import {
   type FryerBubblePose,
 } from '../src/game/render/prop-motion.ts';
 import { QUALITY } from '../src/game/render/quality.ts';
+import { MapBuilder, type Box } from '@calindra-strike/shared';
+import { buildKitchen } from '../../shared/src/maps/shopping-kitchens.ts';
+import { Room } from '../../shared/src/maps/room.ts';
+
+/**
+ * The grate's height above the vat top, read from the built kitchen: the bars are the 1 by 14 boxes over the first vat
+ * (a 24 by 32 box). Nothing here is the motion's own constant, so the lowered basket is checked against the geometry.
+ */
+function grateAboveVat(): number {
+  const b = new MapBuilder();
+  buildKitchen(new Room(b, 0, 0, 0), 'kfg');
+  const size = (box: Box) => [box.max.x - box.min.x, box.max.z - box.min.z] as const;
+  const centreX = (box: Box) => (box.min.x + box.max.x) / 2;
+  const vat = b.boxes.find((box) => { const [w, d] = size(box); return w === 24 && d === 32; });
+  assert.ok(vat, 'the kitchen builds a fryer vat');
+  const bars = b.boxes.filter((box) => { const [w, d] = size(box); return w === 1 && d === 14 && Math.abs(centreX(box) - centreX(vat)) < 12; });
+  assert.equal(bars.length, 3, 'three grate bars over the vat');
+  return Math.max(...bars.map((bar) => bar.max.y)) - vat.max.y;
+}
+const GRATE_ABOVE_VAT_UNITS = grateAboveVat();
 
 /** The fryer's soft bubble texture is drawn on a canvas, which the node test runner does not have. */
 function withCanvasStub<T>(run: () => T): T {
@@ -55,7 +74,7 @@ test('the basket starts raised, drops onto the grate and comes back up within on
   assert.equal(basketAt(0).lift, FRYER_BASKET_RAISED_UNITS);
   assert.equal(basketAt(at(0.4)).lift, FRYER_BASKET_LOWERED_UNITS);
   assert.equal(basketAt(at(0.9)).lift, FRYER_BASKET_RAISED_UNITS);
-  assert.equal(FRYER_BASKET_LOWERED_UNITS, FRYER_GRATE_TOP_UNITS, 'the lowered basket rests on the grate, not through it');
+  assert.equal(FRYER_BASKET_LOWERED_UNITS, GRATE_ABOVE_VAT_UNITS, 'the lowered basket rests on the built grate');
   assert.ok(FRYER_BASKET_RAISED_UNITS > 0, 'the raised basket clears the rim');
 
   let previous = basketAt(0).lift;
@@ -83,7 +102,7 @@ test('the basket moves smoothly: no step between samples jumps, and it covers it
     low = Math.min(low, lift);
     high = Math.max(high, lift);
   }
-  assert.ok(Math.abs(low - FRYER_BASKET_LOWERED_UNITS) < 1e-6);
+  assert.ok(Math.abs(low - GRATE_ABOVE_VAT_UNITS) < 1e-6, 'the lowest basket sits on the grate in the map, not through it');
   assert.ok(Math.abs(high - FRYER_BASKET_RAISED_UNITS) < 1e-6);
 });
 

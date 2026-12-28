@@ -227,9 +227,8 @@ export function flamePose(out: FlamePose, seconds: number, seed: number): void {
 export const FRYER_CYCLE_SECONDS = 6;
 /** Bottom of the basket above the vat top when raised, and when lowered onto the grate (units). */
 export const FRYER_BASKET_RAISED_UNITS = 8;
-/** The grate of three bars over the oil (`fryer()` in shopping-kitchens.ts) tops out this far above the vat top. */
-export const FRYER_GRATE_TOP_UNITS = 2;
-export const FRYER_BASKET_LOWERED_UNITS = FRYER_GRATE_TOP_UNITS;
+/** The grate of three bars over the oil stands this far above the vat top (`fryer()` in shopping-kitchens.ts); the fryer test reads it from the built map. */
+export const FRYER_BASKET_LOWERED_UNITS = 2;
 /** Where the cycle turns: down over the first 30%, resting on the grate to 50%, back up to 80%, then raised until the cycle ends. */
 const FRYER_DIP_END = 0.3;
 const FRYER_DWELL_END = 0.5;

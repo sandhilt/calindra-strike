@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { WEAPONS } from '@calindra-strike/shared';
+import { WEAPON, WEAPONS } from '@calindra-strike/shared';
 import { Box3, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
 import { RETICLE_MATERIAL, buildSingleWeapon, ENGRAVED_RUNE_NAME, type WeaponSkin } from '../src/game/render/weapons3d.ts';
 import { RUNE_DEPTH_UNITS } from '../src/game/render/weapon-render-spec.ts';
+import type { Stroke } from '../src/game/render/runes.ts';
+import { RUNES } from '../src/game/render/runes.ts';
+import { canonicalStrokes, sameShape } from './rune-shapes.ts';
 
 /** A rune's outer face may sit a little off a host face (an older rune stands half its depth proud). */
 const FACE_TOLERANCE_UNITS = RUNE_DEPTH_UNITS / 2 + 0.01;
@@ -35,6 +38,43 @@ function runesOf(skin: WeaponSkin, id: (typeof WEAPONS)[number]['id']) {
   const parts = drawn(buildSingleWeapon(id, 12, skin).group);
   return { parts, runes: parts.filter(p => p.rune), hosts: parts.filter(p => !p.rune) };
 }
+
+/**
+ * The glyph engraved on one side of a built gun, in the glyph's own frame. `engraveRune` puts a stroke at glyph (gx, gy) as world
+ * (z = z0 - side * gx, y = y0 + gy), turned about x; its box is `length + size * share` long and `size * share` tall, so the
+ * length is the depth less the height.
+ */
+function engravedStrokes(runes: readonly Drawn[], side: 1 | -1): Stroke[] {
+  return runes
+    .map(({ mesh }) => mesh)
+    .filter((mesh) => Math.sign(new Vector3().setFromMatrixPosition(mesh.matrixWorld).x) === side)
+    .map((mesh): Stroke => {
+      const centre = new Vector3().setFromMatrixPosition(mesh.matrixWorld);
+      const dir = new Vector3(0, 0, 1).transformDirection(mesh.matrixWorld);
+      const gx = -side * centre.z;
+      const gy = centre.y;
+      const dx = -side * dir.z;
+      const dy = dir.y;
+      const half = (mesh.scale.z - mesh.scale.y) / 2;
+      return [gx - dx * half, gy - dy * half, gx + dx * half, gy + dy * half];
+    });
+}
+
+test('the rune read back from a gun is the glyph its render spec names', () => {
+  const read = canonicalStrokes(engravedStrokes(runesOf('standard', WEAPON.RIFLE).runes, 1));
+  assert.ok(sameShape(read, canonicalStrokes(RUNES.raidho)), 'the R7 engraves its raidho');
+});
+
+test('every gun engraves its own rune: no two guns show the same shape', () => {
+  const shapes = WEAPONS.map((def) => ({ tag: def.tag, strokes: canonicalStrokes(engravedStrokes(runesOf('standard', def.id).runes, 1)) }));
+  const repeats: string[] = [];
+  shapes.forEach((a, i) => {
+    for (const b of shapes.slice(i + 1)) {
+      if (sameShape(a.strokes, b.strokes)) repeats.push(`${a.tag} and ${b.tag}`);
+    }
+  });
+  assert.deepEqual(repeats, []);
+});
 
 /** Which face of a host the rune's outer face sits on: the sign of the side, and the host box that carries it. */
 function flushHost(rune: Box3, side: 1 | -1, hosts: readonly Drawn[]): Drawn | undefined {

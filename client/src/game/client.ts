@@ -124,6 +124,7 @@ import { dropPanelAltitude } from './drop-panel.ts';
 import { leadBanner } from './lead-banner.ts';
 import { EXPRESS_BANNER, expressStatus, expressTag } from './express.ts';
 import { ERUPTION_FLOOD_HEIGHT_UNITS } from '@calindra-strike/shared';
+import { eruptionTension, neonLevel } from './eruption-timeline.ts';
 import { eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, drainShareOf, floodSecondsOf, floodShare, quakeOffset, sootCover, type EruptionMood, type EruptionView } from './eruption.ts';
 import { SHEET_UNITS, createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from './render/eruption-lava.ts';
 import { VolcanoLife } from './render/volcano-life-view.ts';
@@ -976,7 +977,7 @@ export class ClientGame {
       if (at.kind === 'noise') return this.sfx.ambientLoop(at.voice, at);
       if (this.settings.musicVolume === 0) return;
       const track = stationTracks.get(at.station);
-      if (track.kind === 'ready') return this.sfx.trackLoop(track.buffer, at, at.station, this.serverNow());
+      if (track.kind === 'ready') return this.sfx.trackLoop(track.buffer, at, at.station, this.serverNow(), stationTracks.bpmOf(at.station));
       if (track.kind === 'idle') void stationTracks.load(at.station, (data) => this.sfx.ctx.decodeAudioData(data), (station) => stationMusicBuffer(this.sfx.ctx, station));
     }, () => this.serverNow());
   }
@@ -1656,6 +1657,7 @@ export class ClientGame {
       glow: mood.glow,
       soot: sootCover(this.map.erupts === true, mood),
       smoke: eruptionSmoke(this.eruption, now, this.lastFloodEndMs),
+      neon: neonLevel(this.eruption, now, this.reducedMotion),
       viewportHeightPx: this.renderer.domElement.height,
     };
   }
@@ -1668,6 +1670,7 @@ export class ClientGame {
   private updateEruption(dt: number): void {
     const now = this.serverNow();
     this.world?.setVolcano(this.volcanoFrame(now), this.camera);
+    this.sfx.setEruptionTension(eruptionTension(this.eruption, now, this.lastFloodEndMs));
     if (!this.lava) return;
     const sinceFloodMs = this.lastFloodEndMs > 0 ? now - this.lastFloodEndMs : Infinity;
     this.lava.setFlood(floodSecondsOf(this.eruption, now), drainShareOf(sinceFloodMs));

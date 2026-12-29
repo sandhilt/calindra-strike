@@ -1,7 +1,7 @@
 import type { DrainClock } from '../game/render/lava-drain-look.ts';
 import { ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
 import { LAVA_RISE_MS, SOOT_CLEAR_MS, eruptionMood, type EruptionMood, type EruptionView } from '../game/eruption.ts';
-import { eruptionSmoke } from '../game/eruption-timeline.ts';
+import { eruptionSmoke, eruptionTension, neonLevel } from '../game/eruption-timeline.ts';
 
 /**
  * The **erupção** row of the scenario explorer: a still of each phase of the Vulcão's eruption, or the whole sequence on a
@@ -80,4 +80,14 @@ export function parseFloodAt(tag: string | null): number | null {
 /** The `?eruption=` URL value, or null when the parameter is missing or unknown. `none` opens the explorer on the Vulcão with no eruption. */
 export function parseEruption(tag: string | null): EruptionChoice | null {
   return ERUPTION_CHOICES.find((option) => option.v === tag)?.v ?? null;
+}
+
+/** The tension the music follows at the explorer's clock: 0 with no eruption, as in a match's quiet. */
+export function explorerTension(eruption: ExplorerEruption | null): number {
+  return eruption ? eruptionTension(eruption.view, eruption.at, FLOOD_END_MS) : 0;
+}
+
+/** The neon's light (0..1 of usual) at the explorer's clock, as a match's client reads it. */
+export function explorerNeon(eruption: ExplorerEruption | null, reducedMotion: boolean): number {
+  return eruption ? neonLevel(eruption.view, eruption.at, reducedMotion) : 1;
 }

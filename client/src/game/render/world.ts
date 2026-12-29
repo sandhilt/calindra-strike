@@ -69,6 +69,9 @@ function faceUV(n: [number, number, number], p: number[], scale: number, b: Box,
 /** The materials whose texture holds lime paint, so `MapTheme.accent` repaints it. */
 const ACCENT_TEXTURES: ReadonlySet<Mat> = new Set(['container', 'crate', 'charcoal']);
 
+/** The looks the neon is made of: the perimeter baseboards (`glow`) and the lime accent. Their light takes the eruption's blink. */
+const NEON_LOOKS: ReadonlySet<Look> = new Set<Look>(['glow', 'lime']);
+
 /** What a box is drawn as: its map material, or the bright galvanised sheet of an air duct. */
 type Look = Mat | 'duct' | PhoneScreenLook;
 
@@ -189,6 +192,8 @@ export interface VolcanoFrame {
   readonly soot: number;
   /** The eruption's dense soot over the crater and the smokestacks, 0..1 (`eruptionSmoke`). */
   readonly smoke: number;
+  /** The neon's light, 0..1 of its usual level (`neonLevel`): it blinks as the eruption warns and breathes in the flood. */
+  readonly neon: number;
   readonly viewportHeightPx: number;
 }
 
@@ -505,10 +510,15 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   const props = buildProps(map.props, (mat) => materials.get(mat), profile);
   group.add(props.group);
 
-  const emissives: { mat: THREE.MeshStandardMaterial; base: number }[] = [];
-  for (const material of materials.values()) {
-    if (material instanceof THREE.MeshStandardMaterial && material.emissiveIntensity > 0 && material.emissive.getHex() !== 0) emissives.push({ mat: material, base: material.emissiveIntensity });
+  // The night look scales every emissive; the neon ones also take the eruption's blink (`setVolcano`), on top of the night.
+  const emissives: { mat: THREE.MeshStandardMaterial; base: number; neon: boolean }[] = [];
+  for (const [look, material] of materials) {
+    if (material instanceof THREE.MeshStandardMaterial && material.emissiveIntensity > 0 && material.emissive.getHex() !== 0) {
+      emissives.push({ mat: material, base: material.emissiveIntensity, neon: NEON_LOOKS.has(look) });
+    }
   }
+  let glowLook = 1;
+  let neonScale = 1;
 
   // glow at map light points
   const halos: THREE.SpriteMaterial[] = [];
@@ -657,7 +667,8 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       fog.color.copy(look.fog);
       fog.near = look.fogNear;
       fog.far = look.fogFar;
-      for (const e of emissives) e.mat.emissiveIntensity = e.base * look.glow;
+      glowLook = look.glow;
+      for (const e of emissives) e.mat.emissiveIntensity = e.base * look.glow * (e.neon ? neonScale : 1);
       for (const halo of halos) halo.opacity = Math.min(1, GLOW_OPACITY * look.glow * look.halo);
       props.setLight(look.halo);
       for (const s of silhouettes) s.mat.color.copy(s.base).multiplyScalar(look.scenery);
@@ -677,6 +688,9 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     setVolcano(frame, camera) {
       pools?.update(frame.eruption, frame.nowMs, frame.lastFloodEndMs);
       setVolcanoFrame({ time: frame.time, flood: frame.flood, glow: frame.glow, pixelScale: pixelScaleOf(camera, frame.viewportHeightPx) });
+      neonScale = frame.neon;
+      for (const e of emissives) if (e.neon) e.mat.emissiveIntensity = e.base * glowLook * neonScale;
+      props.setNeon(frame.neon);
       const vent = map.props.find((prop) => prop.kind === 'volcanoSmoke');
       wet?.setSoot(frame.soot, vent?.kind === 'volcanoSmoke' ? { x: vent.x, y: vent.y, z: vent.z } : undefined);
       props.setEruptionSmoke(frame.smoke, camera.position);

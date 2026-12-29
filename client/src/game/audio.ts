@@ -14,6 +14,7 @@ import { renderSpec } from './render/weapon-render-spec.ts';
 import type { Surface } from './surface.ts';
 import { IMPACT_SOUND } from './surface-sound.ts';
 import { SPEAKER_AUDIBLE_UNITS, trackOffsetSeconds } from './station-tracks.ts';
+import { BEATLESS_RISER_SECONDS, TEMPO_STATION, advanceWarp, renderRiser, riserGainOf, tempoRateOf } from './music/eruption-music.ts';
 import { AIR_AUDIBLE_UNITS } from './render/prop-motion.ts';
 import { DUCT_LEAK_SECONDS, ductHissCurve } from './render/duct-leak.ts';
 import { GURGLE_SECONDS, gurgleBubbles } from './lava-gurgle.ts';
@@ -139,6 +140,16 @@ export interface AmbientLoop {
   stop(): void;
 }
 
+/** A volcano loop's song, its riser and the riser's level: the nodes `setEruptionTension` drives. */
+interface TempoLoop {
+  readonly song: AudioBufferSourceNode;
+  readonly riser: AudioBufferSourceNode;
+  readonly level: GainNode;
+}
+
+/** The seed of the riser's noise: the same on every client. */
+const RISER_SEED = 1971;
+
 /** Settings volume 0..1 maps to master gain by this factor; the announcer voice reads the same knob back. */
 export const MASTER_GAIN_PER_VOLUME = 0.9;
 
@@ -161,6 +172,12 @@ export class Sfx {
   private weatherBed: { rain: GainNode; wind: GainNode; hush: GainNode } | null = null;
   /** Thunder queued and not yet over, so leaving the weather can drop it before it sounds. */
   private readonly thunders = new Set<StereoPannerNode>();
+  /** The volcano song's tension (0..1) and how far its playhead runs ahead of server time, in seconds (`setEruptionTension`). */
+  private tension = 0;
+  private tempoWarp = 0;
+  private tempoAt = 0;
+  private readonly tempoLoops = new Set<TempoLoop>();
+  private readonly risers = new WeakMap<AudioBuffer, AudioBuffer>();
 
   private readonly kit: SoundKit;
   private readonly packs = new Map<string, Partial<Sounds>>();
@@ -888,7 +905,12 @@ export class Sfx {
     return panner;
   }
 
-  trackLoop(buffer: AudioBuffer, pos: NonNullable<Pos>, station: StationId, serverMs: number): AmbientLoop {
+  /**
+   * Starts a station's track at its place in the station's time, looped, through this speaker. The volcano's station also
+   * takes the eruption's tempo and riser (`setEruptionTension`); `beat` is the song's tempo, or null for a track of unknown
+   * tempo, which then gets the rate and a beatless riser only.
+   */
+  trackLoop(buffer: AudioBuffer, pos: NonNullable<Pos>, station: StationId, serverMs: number, beat: number | null): AmbientLoop {
     const now = this.ctx.currentTime;
     let clock = this.trackClocks.get(station);
     if (!clock || (clock.active === 0 && now >= clock.fadesUntil)) {
@@ -899,6 +921,8 @@ export class Sfx {
     timeline.active += 1;
     // Keep overlaps sample-aligned even when network clock estimates are corrected.
     const trackMs = timeline.serverMs + (now - timeline.audioSeconds) * 1000;
+    const tempo = station === TEMPO_STATION;
+    const playheadMs = tempo ? trackMs + this.tempoWarp * 1000 : trackMs;
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
@@ -907,10 +931,28 @@ export class Sfx {
     source.connect(gain).connect(panner).connect(this.music);
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(1, now + AMBIENT_FADE_SECONDS);
-    source.addEventListener('ended', () => {
-      for (const node of [source, gain, panner]) node.disconnect();
-    }, { once: true });
-    source.start(now, trackOffsetSeconds(trackMs, buffer.duration));
+    source.start(now, trackOffsetSeconds(playheadMs, buffer.duration));
+    const nodes: AudioNode[] = [source, gain, panner];
+    let tempoLoop: TempoLoop | null = null;
+    if (tempo) {
+      // The riser runs from the same playhead and rate as the song, so it stays on the beat with it.
+      const riser = this.ctx.createBufferSource();
+      const riserBuffer = this.riserBuffer(buffer, beat);
+      riser.buffer = riserBuffer;
+      riser.loop = true;
+      const level = this.ctx.createGain();
+      riser.connect(level).connect(gain);
+      riser.start(now, trackOffsetSeconds(playheadMs, riserBuffer.duration));
+      tempoLoop = { song: source, riser, level };
+      this.applyTempo(tempoLoop, this.tension);
+      this.tempoLoops.add(tempoLoop);
+      nodes.push(riser, level);
+    }
+    const release = () => {
+      for (const node of nodes) node.disconnect();
+      if (tempoLoop) this.tempoLoops.delete(tempoLoop);
+    };
+    source.addEventListener('ended', release, { once: true });
     let stopped = false;
     return {
       stop: () => {
@@ -920,11 +962,48 @@ export class Sfx {
         const end = stopAt + AMBIENT_FADE_SECONDS;
         timeline.active -= 1;
         timeline.fadesUntil = end;
+        if (tempoLoop) {
+          this.tempoLoops.delete(tempoLoop);
+          tempoLoop.riser.stop(end);
+        }
         gain.gain.cancelAndHoldAtTime(stopAt);
         gain.gain.linearRampToValueAtTime(0, end);
         source.stop(end);
       },
     };
+  }
+
+  /**
+   * The volcano song's tempo and riser at the eruption's tension (0..1), set once a frame. Every playing volcano loop gets the
+   * same rate and riser gain in the same frame, and `tempoWarp` is summed from that rate, so the speakers stay in step and a
+   * speaker that starts later joins them where they are. It is summed on the audio clock: a slow frame or a hidden tab stops
+   * the game's frames, never the loops.
+   */
+  setEruptionTension(tension: number): void {
+    const now = this.ctx.currentTime;
+    this.tempoWarp = advanceWarp(this.tempoWarp, this.tension, now - this.tempoAt);
+    this.tempoAt = now;
+    this.tension = tension;
+    for (const loop of this.tempoLoops) this.applyTempo(loop, tension);
+  }
+
+  private applyTempo(loop: TempoLoop, tension: number): void {
+    const rate = tempoRateOf(tension);
+    loop.song.playbackRate.value = rate;
+    loop.riser.playbackRate.value = rate;
+    loop.level.gain.value = riserGainOf(tension);
+  }
+
+  /** The riser loop for a track, rendered once per track: one song loop long when the tempo is known. */
+  private riserBuffer(track: AudioBuffer, beat: number | null): AudioBuffer {
+    const known = this.risers.get(track);
+    if (known) return known;
+    const lengthSamples = beat === null ? Math.round(BEATLESS_RISER_SECONDS * track.sampleRate) : track.length;
+    const samples = renderRiser({ sampleRate: track.sampleRate, lengthSamples, bpm: beat, seed: RISER_SEED });
+    const riser = this.ctx.createBuffer(1, lengthSamples, track.sampleRate);
+    riser.copyToChannel(samples, 0);
+    this.risers.set(track, riser);
+    return riser;
   }
 
   toyTrainHorn(pos: NonNullable<Pos>): void {

@@ -71,6 +71,8 @@ export interface PropGroup {
   setQuality(profile: QualityProfile): void;
   /** Dims the group's additive light (0..1). Only groups with additive light have it: a dense fog takes it away, since fog would add its colour. */
   setLight?(level: number): void;
+  /** Dims the group's neon wash by the eruption's blink (0..1 of usual). Only the neon wash has it. */
+  setNeon?(level: number): void;
   /** Tells the groups that watch people (the security cameras) who is where, and whether a wall stands between two points. */
   watch?(people: readonly Watched[], clear: SightLine): void;
   /** Whether `watch` has any use now, so the caller skips building its list when no group needs it. */
@@ -1173,6 +1175,7 @@ function buildNeonWashes(items: readonly PropOf<'neonWash'>[], ctx: PropContext)
   if (items.length === 0) return idle;
   let mesh: THREE.Mesh | null = null;
   let light = 1;
+  let neon = 1;
 
   function setQuality(profile: QualityProfile): void {
     if (profile.neonWash && !mesh) {
@@ -1182,7 +1185,7 @@ function buildNeonWashes(items: readonly PropOf<'neonWash'>[], ctx: PropContext)
       geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
       geometry.setIndex(indices);
       const material = new THREE.MeshBasicMaterial({
-        vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: light,
+        vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: light * neon,
       });
       mesh = new THREE.Mesh(geometry, material);
       mesh.frustumCulled = false;
@@ -1195,13 +1198,22 @@ function buildNeonWashes(items: readonly PropOf<'neonWash'>[], ctx: PropContext)
     }
   }
 
+  function show(): void {
+    if (mesh) (mesh.material as THREE.MeshBasicMaterial).opacity = light * neon;
+  }
+
   function setLight(level: number): void {
     light = level;
-    if (mesh) (mesh.material as THREE.MeshBasicMaterial).opacity = level;
+    show();
+  }
+
+  function setNeon(level: number): void {
+    neon = level;
+    show();
   }
 
   setQuality(ctx.profile);
-  return { object: idle.object, update() {}, setQuality, setLight };
+  return { object: idle.object, update() {}, setQuality, setLight, setNeon };
 }
 
 /** One builder per prop kind: a kind added to `MapProp` without one here fails the typecheck. */
@@ -1262,6 +1274,8 @@ export interface PropsView {
   setQuality(profile: QualityProfile): void;
   /** Dims every prop's additive light (0..1), as the look asks. */
   setLight(level: number): void;
+  /** Blinks the neon washes by the eruption (0..1 of usual). */
+  setNeon(level: number): void;
   /** Hands the volcano's state to the groups that follow it. */
   setDrains(clock: DrainClock): void;
   /** Hands the eruption's soot density (0..1) and the eye to the soot columns. */
@@ -1303,6 +1317,9 @@ export function buildProps(props: readonly MapProp[], materialOf: PropContext['m
     },
     setLight(level) {
       for (const g of groups) g.setLight?.(level);
+    },
+    setNeon(level) {
+      for (const g of groups) g.setNeon?.(level);
     },
     watch(people, clear) {
       for (const g of groups) g.watch?.(people, clear);

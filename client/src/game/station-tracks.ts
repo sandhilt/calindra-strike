@@ -1,4 +1,5 @@
 import type { StationId } from '@calindra-strike/shared';
+import { SONGS } from './music/songs.ts';
 
 export const STATION_TRACKS: Record<StationId, { src: string }> = {
   forja: { src: '/music/forja.ogg' },
@@ -27,6 +28,8 @@ type TrackState<Buffer> =
  */
 export class StationTracks<Buffer> {
   private readonly states = new Map<StationId, TrackState<Buffer>>();
+  /** The stations whose track is their generated song, so their tempo is known (`bpmOf`). */
+  private readonly generated = new Set<StationId>();
   private readonly fetchTrack: (src: string) => Promise<Pick<Response, 'ok' | 'arrayBuffer'>>;
 
   constructor(fetchTrack: StationTracks<Buffer>['fetchTrack']) {
@@ -35,6 +38,11 @@ export class StationTracks<Buffer> {
 
   get(station: StationId): TrackState<Buffer> {
     return this.states.get(station) ?? { kind: 'idle' };
+  }
+
+  /** The tempo of the station's song when it plays its generated song, or null for an operator's track (its tempo is unknown). */
+  bpmOf(station: StationId): number | null {
+    return this.generated.has(station) ? SONGS[station].bpm : null;
   }
 
   async load(station: StationId, decode: (data: ArrayBuffer) => Promise<Buffer>, generate?: (station: StationId) => Promise<Buffer>): Promise<void> {
@@ -53,6 +61,7 @@ export class StationTracks<Buffer> {
     if (generate) {
       try {
         this.states.set(station, { kind: 'ready', buffer: await generate(station) });
+        this.generated.add(station);
         return;
       } catch {
         // No worker or no audio: the station stays silent for this page session.

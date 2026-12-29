@@ -60,7 +60,7 @@ import { VolcanoLife } from '../game/render/volcano-life-view.ts';
 import { SmallEruptions } from '../game/render/volcano-life.ts';
 import { ashSpot, eruptionBursts } from '../game/eruption-fx.ts';
 import { drainShareOf, floodSecondsOf, floodShare, eruptionBanner, sootCover } from '../game/eruption.ts';
-import { FLOOD_END_MS, ERUPTION_CHOICES, explorerDrainClock, explorerEruption, explorerSmokeShare, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
+import { FLOOD_END_MS, ERUPTION_CHOICES, explorerDrainClock, explorerEruption, explorerNeon, explorerSmokeShare, explorerTension, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
 
 import type { RealFrame, SceneClock, SceneFrame } from './scene-clock.ts';
@@ -121,6 +121,7 @@ export type { ClimateChoice, ExplorerStart } from './climate.ts';
 const BED_REFRESH_MS = 250;
 
 const stationTracks = new StationTracks<AudioBuffer>((src) => fetch(src));
+const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
 export function createScenarioExplorer(
   renderer: THREE.WebGLRenderer,
@@ -386,6 +387,7 @@ export function createScenarioExplorer(
    * on any other map or on none. The particles are the match's plan (`eruptionBursts`), spawned on the explorer's effects.
    */
   function syncEruption(now: number, dt: number) {
+    if (sfx) sfx.setEruptionTension(explorerTension(eruptionState));
     const wanted = map.erupts === true && eruption !== 'none';
     const vent = wanted ? ventOf(map) : undefined;
     if (!wanted || eruptionLavaMap !== map) dropEruptionViews();
@@ -995,7 +997,7 @@ export function createScenarioExplorer(
     if (at.kind === 'noise') return audio().ambientLoop(at.voice, at);
     if (settings.musicVolume === 0) return undefined;
     const track = stationTracks.get(at.station);
-    if (track.kind === 'ready') return audio().trackLoop(track.buffer, at, at.station, performance.now());
+    if (track.kind === 'ready') return audio().trackLoop(track.buffer, at, at.station, performance.now(), stationTracks.bpmOf(at.station));
     if (track.kind === 'idle') void stationTracks.load(at.station, decodeTrack, (station) => stationMusicBuffer(audio().ctx, station));
     return undefined;
   }
@@ -1066,7 +1068,7 @@ export function createScenarioExplorer(
       const at = eruptionState?.at ?? 0;
       world.setVolcano({
         eruption: eruptionState?.view ?? null, nowMs: at, lastFloodEndMs: at >= FLOOD_END_MS ? FLOOD_END_MS : 0,
-        time: now / 1000, flood: mood?.flood ?? 0, glow: mood?.glow ?? 0, soot: sootCover(true, mood), smoke: explorerSmokeShare(eruptionState), viewportHeightPx: renderer.domElement.height }, camera);
+        time: now / 1000, flood: mood?.flood ?? 0, glow: mood?.glow ?? 0, soot: sootCover(true, mood), neon: explorerNeon(eruptionState, reducedMotion), smoke: explorerSmokeShare(eruptionState), viewportHeightPx: renderer.domElement.height }, camera);
     }
     world.setSky(skyState.moon, skyState.lunar, skyState.solar, skyState.progress);
     world.applyLook(graded);

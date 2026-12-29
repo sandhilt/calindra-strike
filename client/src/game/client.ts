@@ -189,6 +189,7 @@ import { Panting } from './panting.ts';
 import { weatherBedLevels } from './weather-bed.ts';
 import { NO_OUTFIT, lavaDrains, onDuct, type OutfitId } from '@calindra-strike/shared';
 import { avatarsNeedRebuild, sidesRepainted } from './look-rebuild.ts';
+import { AntidoteView } from './render/antidote.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { pistolLoading, type PistolHand } from './render/dual-pistols.ts';
@@ -491,6 +492,9 @@ export class ClientGame {
   private lootView: LootView | null = null;
   private lootSpots: readonly LootSpot[] = [];
   private suppliesView: SuppliesView | null = null;
+  private antidoteView: AntidoteView | null = null;
+  /** Per antidote cabinet of the map: whether it holds a dose now (processo zumbi). */
+  private antidoteReady: boolean[] = [];
   /** Whether each supply stand of the map is full, from the last snapshot. */
   private supplyFull: boolean[] = [];
 
@@ -1100,6 +1104,7 @@ export class ClientGame {
     }
     this.airdrops.clear();
     this.suppliesView?.dispose();
+    this.antidoteView?.dispose();
     this.lootView?.dispose();
     this.lootView = new LootView();
     this.scene.add(this.lootView.group);
@@ -1107,6 +1112,9 @@ export class ClientGame {
     this.suppliesView = new SuppliesView(this.map.supplies);
     this.scene.add(this.suppliesView.group);
     this.supplyFull = this.map.supplies.map(() => true);
+    this.antidoteView = new AntidoteView(this.map.antidotes ?? []);
+    this.scene.add(this.antidoteView.group);
+    this.antidoteReady = (this.map.antidotes ?? []).map(() => true);
     this.flags = [];
     this.deliveryIndex = undefined;
     this.deliveryView.update(null);
@@ -1346,6 +1354,7 @@ export class ClientGame {
     }
 
     this.supplyFull = m.su.map((readyAt) => readyAt === 0);
+    this.antidoteReady = (this.map.antidotes ?? []).map((_, at) => (m.an?.[at] ?? 0) === 0);
     this.lootSpots = m.lb.flatMap((row) => { const spot = lootFromRow(row); return spot ? [spot] : []; });
     this.lootView?.sync(this.lootSpots);
     const present = new Set<number>();
@@ -2904,6 +2913,7 @@ export class ClientGame {
     this.updateBurn(dt);
     for (const a of this.airdrops.values()) a.update(dt, this.elapsed, this.camera.position);
     this.suppliesView?.update(this.supplyFull, this.serverNow(), this.elapsed);
+    this.antidoteView?.update(this.antidoteReady);
     this.lootView?.update(this.elapsed);
     const flagNow = this.serverNow();
     this.flagRenderer?.update(this.flags, flagNow, this.carrierBack, this.expressUntil > flagNow);
@@ -3585,6 +3595,7 @@ export class ClientGame {
     this.lootView?.dispose();
     this.lootView = null;
     this.suppliesView?.dispose();
+    this.antidoteView?.dispose();
     this.burnEdge?.dispose();
     this.burnView?.dispose();
     this.disposeVolcano();

@@ -221,6 +221,8 @@ export interface MapDef {
   ductMouths?: readonly (Vec3 & { yaw: number })[];
   /** Where survivors board after the reboot in processo zumbi, at floor height. Without one the finished reboot wins the round. */
   escape?: Vec3;
+  /** The antidote cabinets of processo zumbi: the floor point under each, and the way its doors face (player yaw). */
+  antidotes?: readonly (Vec3 & { yaw: number })[];
   deliveries: readonly DeliverySpot[];
   id: string;
   name: string;

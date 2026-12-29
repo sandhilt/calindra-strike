@@ -130,6 +130,7 @@ import {
   ZPC_OBJECTIVE_REWARD,
   ZPC_START_BALANCE,
   realmPairFor, weatherSightUnits,
+  ANTIDOTE_COOLDOWN_TICKS, antidoteAt, takesAntidote, type AntidotePoint,
   assignZombieSides, becomeZombie, clawInfection, HEALTHY, infectionPercent, interruptReboot, startZombieObjective, stepInfection, stepZombieObjective,
   SURVIVOR_TEAM, ZOMBIE_CLAW_DAMAGE, ZOMBIE_FACTIONS, ZOMBIE_RESPAWN_TICKS, ZOMBIE_TEAM, zombieCount, zombieOutcome, zombieRoundEnd, RF_COUGH, RF_FALLEN,
   type Infection, type ZombieObjective, type ZombieSnapshot,
@@ -447,6 +448,8 @@ export class Game {
   private lootSeq = 1;
   /** Per supply stand of the map: the tick it is full again, 0 while it is full. */
   private supplyReadyAt: number[] = [];
+  /** Per antidote cabinet of the map: the tick it holds a dose again, 0 while it holds one. */
+  private antidoteReadyAt: number[] = [];
   private nextAirdropAt = 0;
   private nextExtraAirdropAt = 0;
   private airdropSeq = 1;
@@ -500,6 +503,7 @@ export class Game {
     this.world = this.worlds[r.map];
     this.mode = r.mode;
     this.supplyReadyAt = this.map.supplies.map(() => 0);
+    this.antidoteReadyAt = this.antidotes().map(() => 0);
   }
 
   get ctfLimit(): number { return this.opts.ctfLimit ?? 3; }
@@ -1657,6 +1661,7 @@ export class Game {
       this.elimination = { kind: 'playing', number: round.number + 1, endsAt: this.mode === 'zumbi' ? zombieRoundEnd(now) : eliminationRoundEnd(now, this.phaseEnds) };
       this.zombieObjective = startZombieObjective(this.tick);
       this.infections.clear();
+      this.antidoteReadyAt = this.antidotes().map(() => 0);
       this.roundEntry = { startedAt: now, roster: new Set(ready.map(p => p.token)) };
       this.lootBags = [];
       this.firstBloodOpen = true;
@@ -1802,7 +1807,9 @@ export class Game {
     const operator = objective.phase === 'reboot'
       ? objective.hold?.by ?? pickRebooter(players.filter((p) => p.brain && p.team === SURVIVOR_TEAM && p.alive), terminal)
       : null;
-    return { terminal, operator };
+    const doses = this.antidotes().filter((_, at) => this.antidoteReadyAt[at] <= this.tick);
+    const infected = new Map([...this.infections].map(([id, infection]) => [id, infectionPercent(infection)]));
+    return { terminal, operator, doses, infected };
   }
 
   private zombieSnapshot(): ZombieSnapshot | undefined {
@@ -1814,6 +1821,35 @@ export class Game {
       until: objective.phase === 'survive' ? this.msAt(objective.unlocksAtTick) : this.elimination.endsAt,
       ...(hold ? { reboot: { by: hold.by, doneAt: this.msAt(hold.doneAtTick) } } : {}),
     };
+  }
+
+  /** The map's antidote cabinets, which only processo zumbi serves. */
+  private antidotes(): readonly AntidotePoint[] {
+    return this.mode === 'zumbi' ? this.map.antidotes ?? [] : [];
+  }
+
+  /**
+   * USE held at a cabinet. A survivor whose meter has started and not filled washes it out, and the cabinet mixes the
+   * next dose. A zombie, a fallen player and a full meter get nothing, and a cabinet serves one player a tick.
+   */
+  private updateAntidotes(): void {
+    if (!this.zombieRoundLive()) return;
+    const points = this.antidotes();
+    for (const p of this.players.values()) {
+      if (!p.using) continue;
+      const at = antidoteAt(points, p.state);
+      if (at < 0 || this.antidoteReadyAt[at] > this.tick) continue;
+      const infection = this.infections.get(p.id) ?? HEALTHY;
+      if (!takesAntidote({ ...p.state, alive: p.alive, zombie: this.isZombie(p) }, infection, true)) continue;
+      this.infections.delete(p.id);
+      this.antidoteReadyAt[at] = this.tick + ANTIDOTE_COOLDOWN_TICKS;
+      this.emit({ k: 'antidote', id: p.id, at });
+    }
+  }
+
+  /** Per cabinet: 0 while it holds a dose, otherwise the server ms when it holds the next. */
+  private antidoteSnapshot(): number[] {
+    return this.antidoteReadyAt.map((readyAt) => (readyAt > this.tick ? this.msAt(readyAt) : 0));
   }
 
   /** The snapshot field `inf` of one player: their own meter and the end of the stage they are in. */
@@ -1870,6 +1906,7 @@ export class Game {
     this.airdrops = [];
     this.lootBags = [];
     this.supplyReadyAt = this.map.supplies.map(() => 0);
+    this.antidoteReadyAt = this.antidotes().map(() => 0);
     this.nextAirdropAt = this.now() + (this.opts.airdropFirstMs ?? 25_000);
     this.nextExtraAirdropAt = this.nextAirdropAt + AIRDROP_EXTRA_FIRST_DELAY_MS;
     for (const p of this.players.values()) this.setWallet(p, this.zpc.start);
@@ -2650,6 +2687,7 @@ export class Game {
       }
       this.updateAirdrops();
       this.updateSupplies();
+      this.updateAntidotes();
       this.expireLoot();
       if (this.tick % LAVA_BATCH_TICKS === 0) this.burnInLava();
     }
@@ -2818,8 +2856,9 @@ export class Game {
     const delivery = this.mode === 'ctf' && this.deliveryIndex !== undefined ? `,"dl":${this.deliveryIndex}` : '';
     const eruption = this.eruptionSnapshot();
     const zu = this.zombieSnapshot();
+    const antidotes = this.antidoteReadyAt.length > 0 ? `,"an":${JSON.stringify(this.antidoteSnapshot())}` : '';
     const zombie = zu ? `,"zu":${JSON.stringify(zu)}` : '';
-    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}${zombie}`;
+    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}${zombie}${antidotes}`;
     const time = this.now();
     for (const p of this.recipients()) {
       const me = 'alive' in p && p.alive && this.phase !== 'podium' ? JSON.stringify(packState(p.state)) : 'null';

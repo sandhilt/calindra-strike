@@ -3,6 +3,7 @@ import type { CarrapetaEvent, CarrapetaPosition, FrenzyEvent } from './carrapeta
 import type { ExpressEvent, FlagEvent } from './ctf.ts';
 import type { BombEvent } from './defuse.ts';
 import type { EruptionEvent } from './eruption.ts';
+import type { AntidoteEvent } from './antidote.ts';
 import type { InfectionEvent } from './infection.ts';
 import type { AlarmEvent, ZombieSnapshot } from './zombie.ts';
 import type { LunchEvent } from './lunch.ts';
@@ -248,6 +249,7 @@ export type GameEvent =
   | FrenzyEvent
   | AlarmEvent
   | InfectionEvent
+  | AntidoteEvent
   | { k: 'blast'; by: number; w: WeaponId; at: CarrapetaPosition }
   | { k: 'shot'; id: number; w: number; o: number[]; e: number[]; h: number }
   | { k: 'hit'; by: number; to: number; dmg: number; zone: number; hp: number; from: number[] }
@@ -310,8 +312,9 @@ export type ServerMsg =
   // zu (processo zumbi, only while a round plays): the phase, its deadline and the reboot under way. Additive.
   // inf (processo zumbi, own player only, absent at zero): [percent, untilMs], untilMs being the end of the cough, or the
   // rise once fallen, and 0 while the meter fills. The stage itself is in `me` (coughing, fallen). Additive.
+  // an (processo zumbi): one entry per antidote cabinet of the map, 0 while it holds a dose or the server ms it holds the next. Additive.
   // ex is the Entrega Expressa deadline in server ms, or 0 while off.
-  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot; zu?: ZombieSnapshot; inf?: [percent: number, until: number] }
+  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot; zu?: ZombieSnapshot; inf?: [percent: number, until: number]; an?: number[] }
   | { t: 'ev'; e: GameEvent[] }
   | { t: 'roster'; roster: RosterEntry[] }
   // The spectators the Tab board lists. Sent with the welcome and after every change: a join, a leave, a side picked or moved by the match.

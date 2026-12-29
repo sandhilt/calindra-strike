@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   BTN, ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, INFECTION_COUGH_TICKS, INFECTION_FALLEN_TICKS, RF_COUGH, RF_FALLEN, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON,
   ZOMBIE_CLAW_DAMAGE, ZOMBIE_HEALTH, ZOMBIE_REBOOT_HOLD_TICKS, ZOMBIE_REBOOT_MS, ZOMBIE_RESPAWN_TICKS, ZOMBIE_SURVIVE_MS, type GameEvent, type ServerMsg,
+  ANTIDOTE_COOLDOWN_TICKS,
 } from '@calindra-strike/shared';
 import { Game, type GameOptions, type ServerPlayer } from '../src/game.ts';
 import { seededRandom } from './helpers.ts';
@@ -243,5 +244,52 @@ describe('infection', () => {
     game['kill'](victim, side(1)[0], WEAPON.HAMMER, false);
     run(INFECTION_COUGH_TICKS + INFECTION_FALLEN_TICKS);
     assert.deepEqual([victim.alive, victim.team], [false, 0]);
+  });
+});
+
+describe('antidote', () => {
+  /** Stands the player at the first cabinet of the map and holds USE for `count` ticks. */
+  function dose(game: Game, p: ServerPlayer, count = 2): void {
+    const cabinet = game.map.antidotes![0];
+    Object.assign(p.state, { x: cabinet.x - 40 * Math.sin(cabinet.yaw), y: cabinet.y, z: cabinet.z - 40 * Math.cos(cabinet.yaw), vx: 0, vz: 0, onGround: true });
+    holdTerminal(game, p, count);
+  }
+
+  it('washes a started meter out, empties the cabinet and refills it', () => {
+    const { game, run, side, events, snap } = setup(3);
+    const [survivor] = side(0);
+    claw(game, side(1)[0], survivor);
+    assert.equal(snap(survivor).inf?.[0], 18);
+    dose(game, survivor);
+    assert.equal(snap(survivor).inf, undefined, 'the meter is clean again');
+    assert.partialDeepStrictEqual(events(survivor).findLast((e) => e.k === 'antidote'), { k: 'antidote', id: survivor.id, at: 0 });
+    assert.ok((snap(survivor).an ?? [])[0] > 0, 'the cabinet mixes the next dose');
+    run(ANTIDOTE_COOLDOWN_TICKS);
+    assert.equal((snap(survivor).an ?? [])[0], 0);
+  });
+
+  it('gives nothing to a zombie, to a full meter or to a clean one', () => {
+    const { game, side, snap } = setup(3);
+    const [survivor] = side(0);
+    const [zombie] = side(1);
+    dose(game, survivor);
+    assert.equal((snap(survivor).an ?? [])[0], 0, 'a clean meter wastes no dose');
+    dose(game, zombie);
+    assert.equal((snap(survivor).an ?? [])[0], 0, 'a zombie takes none');
+    for (let i = 0; i < 6; i++) claw(game, zombie, survivor);
+    assert.equal(survivor.state.coughing, true);
+    dose(game, survivor);
+    assert.equal(survivor.state.coughing, true, 'the cough is past curing');
+    assert.equal((snap(survivor).an ?? [])[0], 0);
+  });
+
+  it('serves nobody who walks past without pressing use', () => {
+    const { game, run, side, snap } = setup(3);
+    const [survivor] = side(0);
+    claw(game, side(1)[0], survivor);
+    const cabinet = game.map.antidotes![0];
+    Object.assign(survivor.state, { x: cabinet.x - 40 * Math.sin(cabinet.yaw), y: cabinet.y, z: cabinet.z - 40 * Math.cos(cabinet.yaw), onGround: true });
+    run(4);
+    assert.equal(snap(survivor).inf?.[0], 18);
   });
 });

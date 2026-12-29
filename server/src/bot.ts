@@ -41,7 +41,7 @@ import {
   wrapAngle,
   ERUPTION_FLOOD_HEIGHT_UNITS,
   type EruptionState, distanceFromVolcano, floodStartTick,
-  STEP_SIZE, SURVIVOR_TEAM, ZOMBIE_TEAM, ZOMBIE_TERMINAL_REACH_UNITS, type Vec3,
+  ANTIDOTE_RADIUS_UNITS, STEP_SIZE, SURVIVOR_TEAM, ZOMBIE_TEAM, ZOMBIE_TERMINAL_REACH_UNITS, type Vec3,
 } from '@calindra-strike/shared';
 import { BOT_TEMPER, calmTemper, meleeChoice, stepTemper, type Temper } from './bot-temper.ts';
 import { SHELTER_SPACING_UNITS, siteFacts, walkTo, type ShelterField } from './shelter-field.ts';
@@ -96,8 +96,11 @@ export interface BotEnv {
   supplies?: readonly { x: number; y: number; z: number; ready: boolean }[];
   /** Places in shops and rooms that roaming bots now and then walk to. */
   interiors?: readonly { x: number; y: number; z: number }[];
-  /** Processo zumbi, while a round plays: the terminal, and the survivor who holds it or should go and hold it (null until it unlocks). */
-  process?: { terminal: Vec3; operator: number | null };
+  /**
+   * Processo zumbi, while a round plays: the terminal, the survivor who holds it or should go and hold it (null until it
+   * unlocks), the antidote cabinets that hold a dose now, and the meter of everyone a claw has touched.
+   */
+  process?: { terminal: Vec3; operator: number | null; doses: readonly Vec3[]; infected: ReadonlyMap<number, number> };
   /** An elimination round is being fought now (LMS or Gincana). Bots hunt the nearest rival instead of roaming. */
   roundLive?: boolean;
   airdrops: { x: number; y: number; z: number; landed: boolean }[];
@@ -296,8 +299,26 @@ export function pickProcessGoal(self: BotAgent, env: BotEnv): BombGoal | null {
   }
   const { terminal, operator } = env.process;
   if (operator === self.id) return { ...terminal, holdRadiusUnits: ZOMBIE_TERMINAL_REACH_UNITS - TERMINAL_HOLD_MARGIN_UNITS };
+  const dose = pickAntidoteGoal(self, env);
+  if (dose) return dose;
   return { ...guardPatrolPoint(terminal, self, env.tick, TERMINAL_RING_UNITS), holdRadiusUnits: null };
 }
+
+/** A survivor bot leaves its post for a dose from this much infection on (percent, tuning value): two claws of the three it takes. */
+const BOT_ANTIDOTE_PERCENT = 36;
+
+/**
+ * The cabinet a survivor bot goes to, or null. It leaves its post once the meter is well under way and a dose is in,
+ * never for a full meter (the cough is past curing) and never while it is the one rebooting.
+ */
+export function pickAntidoteGoal(self: BotAgent, env: BotEnv): BombGoal | null {
+  const percent = env.process?.infected.get(self.id) ?? 0;
+  if (self.state.coughing || self.state.fallen || percent < BOT_ANTIDOTE_PERCENT || percent >= 100) return null;
+  const cabinet = nearest(self.state, env.process?.doses ?? []);
+  return cabinet && { ...cabinet, holdRadiusUnits: ANTIDOTE_RADIUS_UNITS - ANTIDOTE_HOLD_MARGIN_UNITS };
+}
+/** A bot stops this far inside the reach that counts on the server, so a step of drift still doses (units). */
+const ANTIDOTE_HOLD_MARGIN_UNITS = 16;
 
 /** A bot worth a trip to a supply stand: hurt, without armour, or low on ammunition. Never when the stand would give nothing. */
 const BOT_RESUPPLY_HEALTH = 0.65 * MAX_HEALTH;

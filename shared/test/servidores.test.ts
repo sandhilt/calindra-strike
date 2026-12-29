@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   BTN, CollisionWorld, NO_JAMS, PLAYER_RADIUS, STANCE, STAND_EYE, STAND_HEIGHT, WEAPON,
-  applyCmd, coplanarOverlaps, createPlayerState, getMaps, spawnState,
+  applyCmd, coplanarOverlaps, createPlayerState, getMaps, inAntidoteReach, spawnState,
 } from '../src/index.ts';
 
 const map = getMaps().find(m => m.id === 'servidores')!;
@@ -105,6 +105,20 @@ test('every spawn, delivery, supply stand, bomb site and airdrop point stands on
   for (const { x, y, z } of spots) {
     assert.equal(world.groundBelow(x, y + STAND_HEIGHT, z, PLAYER_RADIUS), y, `no floor at ${x},${y},${z}`);
     assert.equal(world.hullOverlaps(x, y + 0.1, z, STAND_HEIGHT), false, `a solid at ${x},${y},${z}`);
+  }
+});
+
+test('a mirrored pair of antidote cabinets hangs far from the terminal, each reachable from open floor', () => {
+  const cabinets = map.antidotes!;
+  assert.equal(cabinets.length, 2);
+  for (const { x, y, z, yaw } of cabinets) {
+    assert.ok(cabinets.some(p => p.x === -x && p.z === -z && p.y === y && Math.cos(p.yaw - yaw) < -0.999), 'the pair is not mirrored');
+    assert.ok(Math.hypot(x, z) > 800, `the cabinet at ${x},${z} is too near the terminal`);
+    // The doors face `yaw`, so a survivor stands that way out from the wall and reaches in.
+    const [sx, sz] = [x - 40 * Math.sin(yaw), z - 40 * Math.cos(yaw)];
+    assert.equal(world.groundBelow(sx, y + STAND_HEIGHT, sz, PLAYER_RADIUS), y, `no floor in front of ${x},${z}`);
+    assert.equal(world.hullOverlaps(sx, y + 0.1, sz, STAND_HEIGHT), false, `a solid in front of ${x},${z}`);
+    assert.ok(inAntidoteReach({ x: sx, y, z: sz }, { x, y, z }));
   }
 });
 

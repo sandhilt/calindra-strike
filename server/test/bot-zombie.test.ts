@@ -9,8 +9,9 @@ const map = getMaps().find((m) => m.id === 'servidores')!;
 const world = new CollisionWorld(map);
 const terminal = map.terminal!;
 const agent = (id: number, team: number, state: Partial<PlayerState>): BotAgent => ({ id, team, alive: true, state: { ...createPlayerState(), ...state } });
-const env = (players: BotAgent[], operator: number | null = null): BotEnv => ({
-  world, nav: new NavGrid(world, map), tick: 0, now: 0, mode: 'zumbi', random: () => 0.5, players, airdrops: [], process: { terminal, operator },
+const env = (players: BotAgent[], operator: number | null = null, process: Partial<NonNullable<BotEnv['process']>> = {}): BotEnv => ({
+  world, nav: new NavGrid(world, map), tick: 0, now: 0, mode: 'zumbi', random: () => 0.5, players, airdrops: [],
+  process: { terminal, operator, doses: [], infected: new Map(), ...process },
 });
 
 it('sends a zombie after the nearest survivor who is not coughing yet', () => {
@@ -31,6 +32,21 @@ it('keeps survivors around the terminal and sends one to hold it', () => {
   const ring = Math.hypot(goal.x, goal.z);
   assert.ok(ring > 80 && ring < 170, `guards ${ring} units out`);
   assert.partialDeepStrictEqual(pickProcessGoal(operator, env([guard, operator], 2)), { ...terminal, holdRadiusUnits: 84 });
+});
+
+it('sends a well infected survivor to the nearest cabinet that holds a dose', () => {
+  const cabinet = map.antidotes![0];
+  const clean = agent(1, 0, { x: 100 });
+  const touched = agent(2, 0, { x: 100 });
+  const full = agent(3, 0, { x: 100, coughing: true });
+  const doses = [cabinet];
+  const withMeter = (self: BotAgent, percent: number, operator: number | null = null) =>
+    pickProcessGoal(self, env([self], operator, { doses, infected: new Map([[self.id, percent]]) }));
+  assert.equal(withMeter(clean, 18)?.holdRadiusUnits, null, 'one claw is not worth the walk');
+  assert.partialDeepStrictEqual(withMeter(touched, 54), { x: cabinet.x, z: cabinet.z, holdRadiusUnits: 56 });
+  assert.equal(withMeter(full, 100)?.holdRadiusUnits, null, 'the cough is past curing');
+  assert.partialDeepStrictEqual(withMeter(touched, 54, touched.id), { ...terminal }, 'the reboot comes first');
+  assert.equal(pickProcessGoal(touched, env([touched], null, { infected: new Map([[touched.id, 54]]) }))?.holdRadiusUnits, null, 'no cabinet holds a dose');
 });
 
 it('picks the nearest survivor for the terminal, a healthy one first', () => {

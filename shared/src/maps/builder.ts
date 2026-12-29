@@ -46,6 +46,7 @@ export class MapBuilder {
   readonly seats: LunchSeat[] = [];
   readonly lifts: Lift[] = [];
   readonly supplies: SupplyPoint[] = [];
+  readonly antidotes: (SupplyPoint & { yaw: number })[] = [];
   readonly interiors: SupplyPoint[] = [];
   private rot = 0;
   private readonly authoredFeatures: MapFeature[] = [];
@@ -269,6 +270,12 @@ export class MapBuilder {
   supply(x: number, y: number, z: number): void {
     const [ax, az] = this.rotXZ(x, z);
     this.supplies.push({ x: ax, y, z: az });
+  }
+
+  /** An antidote cabinet of processo zumbi, hanging on a wall with its doors facing `yaw`, its floor at `y`. */
+  antidote(x: number, y: number, z: number, yaw: number): void {
+    const [ax, az] = this.rotXZ(x, z);
+    this.antidotes.push({ x: ax, y, z: az, yaw: yaw - (this.rot * Math.PI) / 2 });
   }
 
   point(x: number, z: number): void {

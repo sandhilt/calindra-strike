@@ -143,6 +143,8 @@ function equipment(b: MapBuilder): void {
 
   b.landmark('Refrigeração', 888, -696);
   b.block(888, -696, 216, 144, 156, 'white', 0, { tint: 0x88b7c6 });
+  // The antidote cabinet hangs on the cold room's inner wall, a long run from the terminal in either direction.
+  b.antidote(779, 0, -700, Math.PI / 2);
   for (const x of [840, 936]) {
     b.prop({ kind: 'vent', x, y: 94, z: -624, yaw: Math.PI, width: 84, height: 84 });
     b.deco(x - 38, 156, -744, x + 38, 170, -648, 'metal');
@@ -198,6 +200,7 @@ export function buildServidores(): MapDef {
     dropHeight: DROP_HEIGHT,
     terminal: { x: 0, y: 0, z: 0 },
     ductMouths: b.props.filter(p => p.kind === 'ductGrille'),
+    antidotes: b.antidotes,
     flagBases: [{ x: -864, z: -672 }, { x: 864, z: 672 }],
     defuseSites: mirroredBombSites([
       { x: 300, y: 0, z: -300, label: 'A', radius: 72 },

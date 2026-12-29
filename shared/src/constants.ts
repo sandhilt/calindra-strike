@@ -383,6 +383,13 @@ export const INFECTION_FALLEN_TICKS = 4 * TICK_RATE; // on the floor, eyes close
 export const INFECTION_COUGH_SPEED_MULT = 0.6; // share of the normal speed while coughing on their feet
 export const INFECTION_COUGH_FIRST_GAP_TICKS = 2.4 * TICK_RATE; // between the first two coughs
 export const INFECTION_COUGH_LAST_GAP_TICKS = 0.5 * TICK_RATE; // between the last two
+/** Horizontal reach of an antidote cabinet, from its floor point: a step closer than the terminal's (units). */
+export const ANTIDOTE_RADIUS_UNITS = 72;
+/** A player this much above or below the cabinet's floor is on another floor and cannot reach it (units). */
+export const ANTIDOTE_FLOOR_TOLERANCE_UNITS = 40;
+/** A cabinet holds one dose, then mixes the next: long enough that nobody waits out a round beside it. */
+export const ANTIDOTE_COOLDOWN_SECONDS = 25;
+export const ANTIDOTE_COOLDOWN_TICKS = ANTIDOTE_COOLDOWN_SECONDS * TICK_RATE;
 
 // Loot bags: a fallen player's gun and rounds in LMS, Gincana and the ZupoCoin modes (shared/src/loot.ts).
 export const LOOT_REACH_UNITS = 72; // tuning value, horizontal distance to a bag's floor point

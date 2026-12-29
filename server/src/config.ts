@@ -1,4 +1,4 @@
-import { LOOT_BAG_LIFETIME_SECONDS, ZPC_BALANCE_STEP_DEFAULT_MS, DEATH_BANNER_SECONDS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, BOMB_PLANT_TIMEOUT_SECONDS, RESPAWN_OBJECTIVE_SECONDS, IDLE_KICK_SECONDS, IDLE_KICK_WARMUP_SECONDS, READY_KICK_SECONDS, RADIO_COOLDOWN_MS, RADIO_MAX_PER_WINDOW, RADIO_WINDOW_MS, ZPC_BALANCE_CAP, ZPC_BUY_WINDOW_SECONDS, ZPC_START_BALANCE, type GameMode, GAME_MODES, getMaps } from '@calindra-strike/shared';
+import { WEATHER_VOLUME_MAX_DEFAULT, LOOT_BAG_LIFETIME_SECONDS, ZPC_BALANCE_STEP_DEFAULT_MS, DEATH_BANNER_SECONDS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, BOMB_PLANT_TIMEOUT_SECONDS, RESPAWN_OBJECTIVE_SECONDS, IDLE_KICK_SECONDS, IDLE_KICK_WARMUP_SECONDS, READY_KICK_SECONDS, RADIO_COOLDOWN_MS, RADIO_MAX_PER_WINDOW, RADIO_WINDOW_MS, ZPC_BALANCE_CAP, ZPC_BUY_WINDOW_SECONDS, ZPC_START_BALANCE, type GameMode, GAME_MODES, getMaps } from '@calindra-strike/shared';
 
 export interface Config {
   port: number;
@@ -28,6 +28,7 @@ export interface Config {
   weaponJam: boolean; // WEAPON_JAM: guns can jam and need raps to clear (on by default)
   shield: boolean; // SHIELD_ENABLED: the tactical shield can be bought and falls in airdrops (on by default)
   lootBagSeconds: number; // LOOT_BAG_SECONDS: how long a dropped gun lies on the floor
+  weatherVolumeMax: number; // WEATHER_VOLUME_MAX: the loudest weather sounds (rain, wind, hush, thunder), percent of the old full level
   readyKickMs: number; // 0 = never kick players who do not confirm "pronto"
   idleKickMs: number; // 0 = never kick idle players
   idleKickWarmupMs: number; // the same during the warmup
@@ -148,6 +149,7 @@ export function loadConfig(): Config {
     weaponJam: flag('WEAPON_JAM', true),
     shield: flag('SHIELD_ENABLED', true),
     lootBagSeconds: int('LOOT_BAG_SECONDS', LOOT_BAG_LIFETIME_SECONDS, 5, 600),
+    weatherVolumeMax: int('WEATHER_VOLUME_MAX', WEATHER_VOLUME_MAX_DEFAULT, 0, 100),
     readyKickMs: flag('READY_KICK', true) ? int('READY_KICK_SECONDS', READY_KICK_SECONDS, 5, 600) * 1000 : 0,
     radio: {
       cooldownMs: Math.round(decimal('RADIO_COOLDOWN_SECONDS', RADIO_COOLDOWN_MS / 1000, 0, 30) * 1000),

@@ -1,5 +1,6 @@
 import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { WEATHER_VOLUME_MAX_DEFAULT } from '@calindra-strike/shared';
 import { loadConfig, mapList, modeList } from '../src/config.ts';
 import { Game } from '../src/game.ts';
 
@@ -288,4 +289,22 @@ it('validates the Carrapeta pickup timeout in seconds', () => {
     stubEnv('CARRAPETA_PICKUP_TIMEOUT_SECONDS', value);
     assert.throws(() => loadConfig(), /CARRAPETA_PICKUP_TIMEOUT_SECONDS/);
   }
+});
+
+describe('weather volume ceiling', () => {
+  it('defaults to the tuned ceiling and accepts the whole 0 to 100 range', () => {
+    stubEnv('WEATHER_VOLUME_MAX', '');
+    assert.equal(loadConfig().weatherVolumeMax, WEATHER_VOLUME_MAX_DEFAULT);
+    for (const v of ['0', '100']) {
+      stubEnv('WEATHER_VOLUME_MAX', v);
+      assert.equal(loadConfig().weatherVolumeMax, Number(v));
+    }
+  });
+
+  it('rejects a value out of range or not a whole percent', () => {
+    for (const v of ['-1', '101', '2.5', 'loud']) {
+      stubEnv('WEATHER_VOLUME_MAX', v);
+      assert.throws(() => loadConfig(), /WEATHER_VOLUME_MAX/, v);
+    }
+  });
 });

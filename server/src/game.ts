@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { shelterFieldOf } from './shelter-field.ts';
+import { WEATHER_VOLUME_MAX_DEFAULT } from '@calindra-strike/shared';
 import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava, overLift,
@@ -345,6 +346,7 @@ export interface GameOptions {
   ctfLimit?: number; // capture points to win CTF early (0 = timer only)
   defuseLimit?: number; // rounds to win debug defusion early (0 = timer only)
   weaponJam?: boolean; // guns can jam (WEAPON_JAM; off unless the operator turns it on)
+  weatherVolumeMax?: number; // WEATHER_VOLUME_MAX: the loudest weather sounds, percent of the old full level, sent in the welcome
   shield?: boolean; // the tactical shield is sold and falls in airdrops (SHIELD_ENABLED; on unless the operator turns it off)
   lootBagSeconds?: number; // how long a dropped gun lies on the floor (LOOT_BAG_SECONDS; default LOOT_BAG_LIFETIME_SECONDS)
   friendlyFire?: boolean; // team modes only: bullets hurt teammates (off unless the operator turns it on)
@@ -1050,7 +1052,7 @@ export class Game {
     const s: Spectator = { id: this.nextId++, name, send, view: !isTeamMode(this.mode)
       ? { kind: 'watching', team: -1 } : { kind: 'choosing', deadline: this.now() + SPECTATOR_PICK_MS } };
     this.spectators.set(s.id, s);
-    send(JSON.stringify({ t: 'welcome', id: s.id, time: this.now(), roster: this.roster(), spectators: this.spectatorRoster(), match: this.matchInfo(), maxPlayers: this.opts.maxPlayers, token: '', spectator: this.spectatorInfo(s), ready: CONFIRMED, idleKickMs: null, idleKickWarmupMs: null }));
+    send(JSON.stringify({ t: 'welcome', id: s.id, time: this.now(), roster: this.roster(), spectators: this.spectatorRoster(), match: this.matchInfo(), maxPlayers: this.opts.maxPlayers, token: '', spectator: this.spectatorInfo(s), ready: CONFIRMED, idleKickMs: null, idleKickWarmupMs: null, weatherVolumeMax: this.opts.weatherVolumeMax ?? WEATHER_VOLUME_MAX_DEFAULT }));
     this.broadcastSpectators();
     return s;
   }
@@ -1180,6 +1182,7 @@ export class Game {
         ready: p.ready,
         idleKickMs: this.opts.idleKickMs || null,
         idleKickWarmupMs: this.idleTimeoutMs('warmup') || null,
+        weatherVolumeMax: this.opts.weatherVolumeMax ?? WEATHER_VOLUME_MAX_DEFAULT,
       }),
     );
     this.broadcastRoster();

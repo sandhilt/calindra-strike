@@ -360,6 +360,7 @@ const F_INFINITE_MGL = 4096;
 const F_CARRYING = 8192;
 const F_COUGHING = 16384;
 const F_FALLEN = 32768;
+const F_ROOTED = 65536;
 
 export function packState(s: PlayerState): number[] {
   const flags =
@@ -378,7 +379,8 @@ export function packState(s: PlayerState): number[] {
     (s.infiniteMgl ? F_INFINITE_MGL : 0) |
     (s.carrying ? F_CARRYING : 0) |
     (s.coughing ? F_COUGHING : 0) |
-    (s.fallen ? F_FALLEN : 0);
+    (s.fallen ? F_FALLEN : 0) |
+    (s.rooted ? F_ROOTED : 0);
   return [
     round(s.x, 1e3),
     round(s.y, 1e3),
@@ -445,6 +447,7 @@ export function unpackState(a: number[], s: PlayerState): void {
   s.infiniteMgl = (f & F_INFINITE_MGL) !== 0;
   s.carrying = (f & F_CARRYING) !== 0;
   s.coughing = (f & F_COUGHING) !== 0;
+  s.rooted = (f & F_ROOTED) !== 0;
   s.fallen = (f & F_FALLEN) !== 0;
   s.health = a[7];
   s.armor = a[8];

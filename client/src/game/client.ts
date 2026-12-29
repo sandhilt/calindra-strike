@@ -82,6 +82,7 @@ import {
   type MoonPhase,
   dayCycleTarget,
   cycleWeaponSlot,
+  ANTIDOTE_COOLDOWN_SECONDS,
   TICK_MS,
   TICK_RATE,
   WEAPON,
@@ -200,7 +201,7 @@ import { avatarsNeedRebuild, sidesRepainted } from './look-rebuild.ts';
 import { AntidoteView } from './render/antidote.ts';
 import { CoughChoir, type Cougher } from './cough-choir.ts';
 import { spawnsOnFoot } from '@calindra-strike/shared';
-import { infectionHud, rebootProgress, zombiePrompt, zombieRole, zombieStatus } from './zombie.ts';
+import { infectionHud, rebootProgress, ZOMBIE_MOON, zombiePrompt, zombieRole, zombieSkyCycle, zombieStatus } from './zombie.ts';
 import { ALARM_CAPTION, ALARM_SECONDS, ALARM_SPEECH, ALARM_WAILS, alarmTitle } from './alarm.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
@@ -379,6 +380,8 @@ export class ClientGame {
   private dayLooks: Record<DayPhase, DayLook> | null = null;
   private readonly dayLook = createLook();
   private readonly dayCycle: DayCycle = { phase: 'day', next: 'afternoon', blend: 0 };
+  /** Processo zumbi: the sky last lit was a round's, so the pause after it holds that look (`updateDayLight`). */
+  private zombieSky = false;
   private dayLit = false;
   private readonly eclipse: Eclipse = { kind: null, depth: 0, progress: 0 };
   private readonly cloudDrift = createCloudDrift();
@@ -856,16 +859,32 @@ export class ClientGame {
       if (!this.dayLit) this.lightIndoors(world, looks.day);
       return;
     }
+    const now = this.serverNow();
+    const round = this.zombieRound;
+    // Between two rounds of processo zumbi the sky keeps the last round's look, so it does not jump back to the clock.
+    if (!round && this.zombieSky && this.match.mode === 'zumbi' && this.match.phase === 'live') return;
     const cycle = this.dayCycle;
     const settled = this.dayLit && cycle.blend === 0;
     const before = cycle.phase;
-    const now = this.serverNow();
-    dayCycleAt(now, cycle);
-    this.announceDayPhase(dayCycleTarget(cycle));
     const eclipse = this.eclipse;
     const wasEclipsed = eclipse.depth > 0;
-    eclipseAt(now, eclipse);
-    const moon = moonPhaseAt(now);
+    let moon: MoonPhase;
+    if (round) {
+      Object.assign(cycle, zombieSkyCycle(round, now));
+      eclipse.kind = null;
+      eclipse.depth = 0;
+      eclipse.progress = 0;
+      moon = ZOMBIE_MOON;
+    } else {
+      dayCycleAt(now, cycle);
+      eclipseAt(now, eclipse);
+      moon = moonPhaseAt(now);
+    }
+    // The round's own alarm tells the dusk, so the clock's phase is not announced over it. Leaving the round resets the
+    // announcer silently, so the clock's current phase is not announced as news either.
+    if (this.zombieSky && !round) this.dayAnnounced = null;
+    this.zombieSky = round !== null;
+    if (!round) this.announceDayPhase(dayCycleTarget(cycle));
     const mood = eruptionMood(this.eruption, now, this.lastFloodEndMs);
     if (settled && cycle.blend === 0 && cycle.phase === before && !wasEclipsed && eclipse.depth === 0 && moon === this.moonShown && !this.map.weather && eruptionIdle(mood)) return;
     this.moonShown = moon;
@@ -1143,6 +1162,7 @@ export class ClientGame {
     this.supplyFull = this.map.supplies.map(() => true);
     this.antidoteView = new AntidoteView(this.map.antidotes ?? []);
     this.scene.add(this.antidoteView.group);
+    this.showAntidotes();
     this.antidoteReady = (this.map.antidotes ?? []).map(() => true);
     this.flags = [];
     this.deliveryIndex = undefined;
@@ -2055,7 +2075,30 @@ export class ClientGame {
   private onAntidote(e: { id: number; at: number }): void {
     this.sfx.antidote(this.playerPosition(e.id));
     this.antidoteReady = this.antidoteReady.map((ready, at) => (at === e.at ? false : ready));
+    // The cooldown starts now, so the prompt counts it down from this frame; the next snapshot replaces the estimate.
+    const again = this.antidoteAgainAt.slice();
+    again[e.at] = this.serverNow() + ANTIDOTE_COOLDOWN_SECONDS * 1000;
+    this.antidoteAgainAt = again;
     if (e.id === this.myId) this.hud.info('Antídoto tomado: infecção zerada', '#2fd16a');
+  }
+
+  /** Cabinets stand only in processo zumbi, the one mode that serves doses; another mode on the same map hides them. */
+  private showAntidotes(): void {
+    if (this.antidoteView) this.antidoteView.group.visible = this.match.mode === 'zumbi';
+  }
+
+  /**
+   * Forgets the processo zumbi round the viewer was in, so nothing of it leaks into the next mode or match: the snapshot,
+   * the infection and cough, the cabinets' cooldowns and the alarm still on screen.
+   */
+  private leaveZombieRound(): void {
+    this.zombieRound = null;
+    this.infection = undefined;
+    this.myCoughAt = 0;
+    this.choir.clear();
+    this.antidoteAgainAt = [];
+    this.antidoteReady = [];
+    this.hud.clearEventBanner('alarm');
   }
 
   /** Where a player is now, as the client last saw them; null for one it does not draw, so the sound plays flat. */
@@ -2074,6 +2117,7 @@ export class ClientGame {
       alive: this.alive && this.spectator === null,
       zombie: this.myTeam === ZOMBIE_TEAM,
       fallen: s.fallen,
+      rooted: s.rooted,
       round: this.zombieRound,
       atTerminal: terminal !== undefined && inTerminalReach(terminal, s),
       antidote: { at, ready: this.antidoteReady[at] ?? false, inMs: next },
@@ -2168,6 +2212,7 @@ export class ClientGame {
     this.briefMode();
     // The rebuy memory is per match: a new match going live forgets the last purchase.
     if (info.phase === 'live' && before.phase !== 'live') this.lastBought = null;
+    if (info.mode !== 'zumbi' || info.phase !== 'live') this.leaveZombieRound();
     this.syncLoadoutLock();
     if (info.phase !== 'live' || info.mode !== before.mode || info.map !== before.map) this.elimination = undefined;
     if (info.phase !== before.phase || info.mode !== before.mode || info.map !== before.map) {
@@ -2209,6 +2254,7 @@ export class ClientGame {
       this.viewColorFor = -1; // a followed player's sleeves are painted again on the next frame
     }
     if (info.map !== this.mapIndex) this.loadMap(info.map);
+    this.showAntidotes();
     this.syncFlagView();
     if (info.phase === 'podium') {
       this.enterPodium(info);
@@ -3361,6 +3407,8 @@ export class ClientGame {
         r.reload.end();
         r.running = false;
         r.burn = 0;
+        // A body out of sight stops coughing, or the choir keeps it going from the snapshot it last drew.
+        r.coughAt = 0;
         continue;
       }
       const pos = r.avatar.root.position;
@@ -3530,9 +3578,9 @@ export class ClientGame {
     hud.setLunchFollowers(following, this.lunch?.colleagues.length ?? 0, followersText(following, this.lunch?.colleagues.length ?? 0));
     this.updateEconomyHud(now);
     hud.setJamNotice(jamNotice(this.settings.bindings, { weaponJam: this.match.weaponJam, alive: this.alive && this.spectator === null, raps: s.jam[s.weapon] }));
-    hud.setLootHint(lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', economy: this.match.economy !== undefined, alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots }));
+    // Processo zumbi owns the hint line: its USE prompt replaces the loot hint, which only one mode can show.
+    hud.setLootHint(this.match.mode === 'zumbi' ? this.zombiePromptLine(s, now) : lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', economy: this.match.economy !== undefined, alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots }));
     hud.setInfection(this.spectator ? null : infectionHud(this.infection, now, s));
-    if (this.match.mode === 'zumbi') hud.setLootHint(this.zombiePromptLine(s, now));
     const showStamina = !this.spectator && this.alive && (s.sprinting || s.winded || s.stamina < STAMINA_MAX);
     hud.setStamina(s.stamina / STAMINA_MAX, showStamina, showStamina && s.winded);
     hud.setStance(s.stance, this.alive, s.lean);
@@ -3560,7 +3608,10 @@ export class ClientGame {
       const left = Math.max(0, (this.deathWaitMs ?? this.match.respawnMs ?? respawnTicksOf(this.match.mode) * TICK_MS) - (performance.now() - this.deathAt));
       if (this.deathAt > 0) {
         const followed = this.followedId >= 0 ? this.nameOf(this.followedId).name : null;
-        hud.setRespawn(left > 0 ? `voltando do céu em ${(left / 1000).toFixed(1)} s` : 'saltando…', followed);
+        // A mode that spawns on foot brings the dead back out of the air ducts, not by parachute.
+        const onFoot = spawnsOnFoot(this.match.mode);
+        const back = onFoot ? 'voltando pelos dutos em' : 'voltando do céu em';
+        hud.setRespawn(left > 0 ? `${back} ${(left / 1000).toFixed(1)} s` : onFoot ? 'voltando…' : 'saltando…', followed);
       }
       hud.setCrosshair(0, 0, '', false);
       hud.setDrop(null);

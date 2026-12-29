@@ -30,6 +30,8 @@ import {
   type Surface,
   AUDIBLE_INTENSITY,
   dayCycleAt,
+  zombieDayCycle,
+  type ZombieSnapshot,
   weatherAt,
   weatherFogRange,
   weatherMix,
@@ -158,6 +160,8 @@ export interface WorldView {
   buyUntil: number | null;
   carrapeta?: CarrapetaSnapshot;
   elimination?: EliminationSnapshot;
+  /** The processo zumbi round the server last sent (`zu`); undefined outside a round. */
+  zombie?: ZombieSnapshot;
   scores: number[][];
   events: ViewEvent[];
   sounds: ViewSound[];
@@ -202,6 +206,7 @@ export function decodeSnapshot(v: WorldView, m: Extract<ServerMsg, { t: 'snap' }
   }
   v.carrapeta = m.ca;
   v.elimination = m.el;
+  v.zombie = m.zu;
   const carrapeta = carrapetaState(v);
   const team = v.roster.find((r) => r[0] === v.id)?.[3];
   const peers = m.ps
@@ -256,9 +261,12 @@ const MEDIUM = 0.2;
 const MAX_HEARD = 12;
 type Relative = (p: { x: number; z: number }) => { distance: number | null; bearingDeg: number | null };
 
-/** The light of the map now: only its look changes with it, what an agent perceives does not. */
-function timeOfDay(serverMs: number): { phase: string; next: string; blend: number } {
-  const { phase, next, blend } = dayCycleAt(serverMs);
+/**
+ * The light of the map now: only its look changes with it, what an agent perceives does not. A processo zumbi round has
+ * its own light (the day wears down from the first rise), so while one plays it is that light, as the client draws it.
+ */
+export function timeOfDay(serverMs: number, zombie?: ZombieSnapshot): { phase: string; next: string; blend: number } {
+  const { phase, next, blend } = zombie ? zombieDayCycle(zombie.dusk ?? null, serverMs) : dayCycleAt(serverMs);
   return { phase, next, blend: Math.round(blend * 100) / 100 };
 }
 
@@ -332,7 +340,7 @@ export function renderView(
     mode: v.match.mode,
     elimination: v.elimination ?? null,
     map: getMap(v.match.map).name,
-    timeOfDay: timeOfDay(v.time),
+    timeOfDay: timeOfDay(v.time, v.zombie),
     weather: weatherState(getMap(v.match.map), v.time, v.match.weatherSeed ?? 0),
     endsInMs: v.match.phase === 'warmup' ? null : Math.max(0, v.match.endsAt - v.time),
     ...(v.match.phase === 'podium'

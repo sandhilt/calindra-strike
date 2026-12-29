@@ -354,6 +354,13 @@ export const ELIMINATION_PAUSE_MS = 4_000;
 export const ELIMINATION_ROUND_MS = 90_000; // tuning value
 
 // --- processo zumbi (every number here is a tuning value) ---
+export const ZOMBIE_CALM_TICKS = 18 * TICK_RATE; // time before the first cough (18 s)
+export const ZOMBIE_HORDE_GAP_TICKS = 2.5 * TICK_RATE; // between arrivals (2.5 s)
+export const ZOMBIE_DUSK_MS = 70_000; // from day at the first rise to full night
+export const ZOMBIE_ESCAPE_ROUND_MS = 8 * 60_000; // from the first rise on maps with an escape point
+export const ZOMBIE_SCATTER_UNITS = 620; // opening distance between survivors
+export const ZOMBIE_SCATTER_RELAX = 0.8; // multiplier when the opening distance does not fit
+export const ZOMBIE_COUGH_AVOID_UNITS = 240; // how close a calm bot gets to the first cougher
 /** The survivors hold out this long before the terminal unlocks (ms). */
 export const ZOMBIE_SURVIVE_MS = 45_000;
 /** Once unlocked, the terminal must be rebooted within this long or the zombies win the round (ms). */
@@ -371,7 +378,7 @@ export const ZOMBIE_SPEED_MULT = 0.7;
 /** Time between two claws, as a multiple of the hammer's (27 ticks): six claws, a full infection, take about 3.4 seconds of contact. */
 export const ZOMBIE_SWING_MULT = 1.5;
 export const ZOMBIE_RESPAWN_TICKS = 5 * TICK_RATE; // 5 s
-/** Share of the match's players who are zombies when a round starts (at least one of them, from two players on). */
+/** Share of the round roster to seed with zombies, including the first ill (at least one from two players on). */
 export const ZOMBIE_SHARE = 0.6;
 /** Health a claw takes from a survivor before armour: low, so the infection (six claws) usually fills before the health runs out. */
 export const ZOMBIE_CLAW_DAMAGE = 12;

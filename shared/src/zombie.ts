@@ -1,5 +1,5 @@
 import {
-  TICK_MS, ZOMBIE_ESCAPE_REACH_UNITS, ZOMBIE_HEALTH, ZOMBIE_REBOOT_HOLD_TICKS, ZOMBIE_REBOOT_MS, ZOMBIE_SHARE, ZOMBIE_SURVIVE_MS, ZOMBIE_SWING_MULT,
+  TICK_MS, ZOMBIE_CALM_TICKS, ZOMBIE_ESCAPE_REACH_UNITS, ZOMBIE_ESCAPE_ROUND_MS, ZOMBIE_HEALTH, ZOMBIE_REBOOT_HOLD_TICKS, ZOMBIE_REBOOT_MS, ZOMBIE_SHARE, ZOMBIE_SURVIVE_MS, ZOMBIE_SWING_MULT,
   ZOMBIE_SPEED_MULT, ZOMBIE_TERMINAL_HEIGHT_UNITS, ZOMBIE_TERMINAL_REACH_UNITS,
 } from './constants.ts';
 import type { Vec3 } from './math.ts';
@@ -18,25 +18,37 @@ export interface AlarmEvent { k: 'alarm'; what: 'round' | 'reboot' }
  * that has one. `hold` is the reboot under way.
  */
 export type ZombieObjective =
+  | { phase: 'calm'; illAtTick: number; ill: number | null }
   | { phase: 'survive'; unlocksAtTick: number }
   | { phase: 'reboot'; hold: RebootHold | null }
   | { phase: 'escape' };
 export interface RebootHold { by: number; doneAtTick: number }
 
-/** `until`: server ms the phase ends (the unlock, then the end of the round). `reboot`: who holds the terminal and when it is done. */
-export interface ZombieSnapshot { phase: ZombieObjective['phase']; until: number; reboot?: { by: number; doneAt: number } }
+/** `until`: the unlock, then the round deadline, in server ms. During calm it is 0. */
+export interface ZombieSnapshot {
+  phase: ZombieObjective['phase'];
+  until: number;
+  coughing?: true;
+  /** Server ms the first zombie rose, when dusk began (`zombieDayCycle`). Absent while the day lasts. */
+  dusk?: number;
+  reboot?: { by: number; doneAt: number };
+}
 
 export interface ZombiePlaces { terminal: Vec3; escape?: Vec3 }
 /** A survivor who can act: alive and not fallen. */
 export interface SurvivorActor extends Vec3 { id: number; using: boolean; onGround: boolean }
 
 export function startZombieObjective(tick: number): ZombieObjective {
+  return { phase: 'calm', illAtTick: tick + ZOMBIE_CALM_TICKS, ill: null };
+}
+
+export function riseZombieObjective(tick: number): ZombieObjective {
   return { phase: 'survive', unlocksAtTick: tick + Math.round(ZOMBIE_SURVIVE_MS / TICK_MS) };
 }
 
-/** Server ms at which a round started at `now` runs out. A match clock that ends first cuts the round, and nobody scores it. */
-export function zombieRoundEnd(now: number): number {
-  return now + ZOMBIE_SURVIVE_MS + ZOMBIE_REBOOT_MS;
+/** Server ms at which the round runs out, measured from the first rise. */
+export function zombieRoundEnd(riseAt: number, escape: Vec3 | undefined): number {
+  return riseAt + (escape ? ZOMBIE_ESCAPE_ROUND_MS : ZOMBIE_SURVIVE_MS + ZOMBIE_REBOOT_MS);
 }
 
 export function inTerminalReach(terminal: Vec3, feet: Vec3): boolean {
@@ -56,6 +68,8 @@ function stepHold(hold: RebootHold | null, terminal: Vec3, survivors: readonly S
 /** One tick of the objective. `won` when the survivors finished their last step. */
 export function stepZombieObjective(objective: ZombieObjective, places: ZombiePlaces, survivors: readonly SurvivorActor[], tick: number): { objective: ZombieObjective; won: boolean } {
   switch (objective.phase) {
+    case 'calm':
+      return { objective, won: false };
     case 'survive':
       return { objective: tick >= objective.unlocksAtTick ? { phase: 'reboot', hold: null } : objective, won: false };
     case 'reboot': {
@@ -79,26 +93,28 @@ export function interruptReboot(objective: ZombieObjective, victim: number): Zom
  * Who wins the round this tick: a team, null when it counts for nobody, undefined while it goes on. A side with nobody
  * connected voids it. Otherwise the last survivor falling comes before the reboot, and the reboot before the clock.
  */
-export function zombieOutcome(round: { survivors: number; zombiesConnected: number; won: boolean; timedOut: boolean }): number | null | undefined {
+export function zombieOutcome(round: { phase: ZombieObjective['phase']; survivors: number; zombiesConnected: number; won: boolean; timedOut: boolean }): number | null | undefined {
+  if (round.phase === 'calm') return undefined;
   if (round.zombiesConnected === 0) return null;
   if (round.survivors === 0) return ZOMBIE_TEAM;
   if (round.won) return SURVIVOR_TEAM;
   return round.timedOut ? ZOMBIE_TEAM : undefined;
 }
 
-/** How many of `players` are zombies when a round starts. One player alone is a survivor. */
+/** The target number of seeded zombies. One player alone is a survivor. */
 export function zombieCount(players: number): number {
   return players < 2 ? 0 : Math.max(1, Math.floor(ZOMBIE_SHARE * players));
 }
 
-/**
- * The sides for a round, by player id. Bots become zombies before people do, so people fill the survivors first, and
- * whoever already is a zombie stays one, so a team only changes when the head count asks for it. The list order breaks ties.
- */
-export function assignZombieSides(players: readonly { id: number; team: number; bot: boolean }[]): Map<number, number> {
-  const rank = (p: { team: number; bot: boolean }): number => (p.bot ? 0 : 2) + (p.team === ZOMBIE_TEAM ? 0 : 1);
-  const zombies = new Set(players.toSorted((a, b) => rank(a) - rank(b)).slice(0, zombieCount(players.length)).map((p) => p.id));
-  return new Map(players.map((p) => [p.id, zombies.has(p.id) ? ZOMBIE_TEAM : SURVIVOR_TEAM]));
+export function drawFirstIll<T>(standing: readonly T[], random: () => number): T | undefined {
+  return standing.length ? standing[Math.floor(random() * standing.length)] : undefined;
+}
+
+/** Leave one place for the first ill. Only bots may fill the rest of the horde. */
+export function drawZombieHorde(players: readonly { id: number; bot: boolean }[], random: () => number): number[] {
+  const bots = players.filter((p) => p.bot);
+  const count = Math.min(bots.length, Math.max(0, zombieCount(players.length) - 1));
+  return Array.from({ length: count }, () => bots.splice(Math.floor(random() * bots.length), 1)[0].id);
 }
 
 /** Whether a round puts this side back on its feet before the round ends: only the zombies of processo zumbi. */
@@ -137,5 +153,6 @@ export function becomeZombie(s: PlayerState): void {
   s.resumeZoom = 0;
   s.aiming = false;
   s.coughing = false;
+  s.rooted = false;
   s.fallen = false;
 }

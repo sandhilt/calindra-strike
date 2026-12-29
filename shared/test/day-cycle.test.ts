@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY_CYCLE_MS, DAY_SLOT_MS, DAY_TRANSITION_MS, MOON_ECLIPSE_CHANCE, SOLAR_ECLIPSE_MS, cycleRoll, dayCycleAt, dayCycleTarget, eclipseAt, eclipseKindAt, moonPhaseAt } from '../src/index.ts';
+import { DAY_CYCLE_MS, DAY_SLOT_MS, DAY_TRANSITION_MS, MOON_ECLIPSE_CHANCE, SOLAR_ECLIPSE_MS, cycleRoll, dayCycleAt, dayCycleTarget, eclipseAt, eclipseKindAt, moonPhaseAt, zombieDayCycle, ZOMBIE_DUSK_MS } from '../src/index.ts';
 
 describe('day cycle', () => {
   it('starts at full day and lasts 15 minutes', () => {
@@ -90,5 +90,28 @@ describe('eclipse rate', () => {
     let eclipses = 0;
     for (let i = 0; i < cycles; i++) if (eclipseKindAt(i * DAY_CYCLE_MS + 1)) eclipses++;
     assert.ok(eclipses >= 12 && eclipses <= 24, `${eclipses} eclipses in 24 hours`);
+  });
+});
+
+describe('zombie outbreak day cycle', () => {
+  const RISE = 1_000;
+  const at = (ms: number) => zombieDayCycle(RISE, RISE + ms);
+
+  it('is day until the first zombie rises, and day again with no outbreak', () => {
+    assert.deepEqual(zombieDayCycle(null, 10 * ZOMBIE_DUSK_MS), { phase: 'day', next: 'afternoon', blend: 0 });
+    assert.deepEqual(zombieDayCycle(RISE, 0), { phase: 'day', next: 'afternoon', blend: 0 }, 'before the rise');
+  });
+
+  it('starts at full day, blends into afternoon by half-time and into night by the end', () => {
+    assert.deepEqual(at(0), { phase: 'day', next: 'afternoon', blend: 0 });
+    assert.deepEqual(at(ZOMBIE_DUSK_MS / 4), { phase: 'day', next: 'afternoon', blend: 0.5 });
+    assert.deepEqual(at(ZOMBIE_DUSK_MS / 2), { phase: 'afternoon', next: 'night', blend: 0 });
+    assert.deepEqual(at((ZOMBIE_DUSK_MS * 3) / 4), { phase: 'afternoon', next: 'night', blend: 0.5 });
+    assert.deepEqual(at(ZOMBIE_DUSK_MS), { phase: 'night', next: 'night', blend: 0 });
+  });
+
+  it('holds night for the rest of the round, and never runs back to day', () => {
+    assert.deepEqual(at(ZOMBIE_DUSK_MS * 10), { phase: 'night', next: 'night', blend: 0 });
+    assert.ok(at(ZOMBIE_DUSK_MS / 2 - 1).blend > 0.99);
   });
 });

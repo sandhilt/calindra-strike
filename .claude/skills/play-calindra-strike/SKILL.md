@@ -196,7 +196,7 @@ This is an office game. Keep `say` short and friendly, and use it rarely. Leave 
 
 ## Scenery in get_state
 
-- `timeOfDay` is the map's light (`phase` `day` | `afternoon` | `night`, `next`, `blend` 0..1 into the next phase). The cycle is a look only: night does not change what you perceive or how far you see, and it does not affect tactics.
+- `timeOfDay` is the map's light (`phase` `day` | `afternoon` | `night`, `next`, `blend` 0..1 into the next phase). The cycle is a look only: night does not change what you perceive or how far you see, and it does not affect tactics. In processo zumbi it is the round's own light: day while it is calm, then dusk to night from the first zombie on.
 - `weather` on the Forja, the Forja: Vulcão and the Escritório gives the climate (`id`, `label`, `next`, `blend`, `visibilityUnits`, how far the fog lets you see). Fog also limits how far bots and `hunt` pick up enemies. On the Forja and the Escritório, release movement early on thicker snow patches in the open, where players and bots coast until they regain grip.
 
 - `scene` (null while dead or dropping): `facing` is the crosshair surface (null for sky), `cover` lists nearby visible walls, boxes, windows and platforms (needs line of sight), `doors` includes openings and stairs, `landmarks` gives named places (map knowledge, no line of sight), `sprays` shows decals and authors. Lists are capped and nearest-first. The `spray` tool places one (`G`, 10 per spawn, 2 s apart, a wall or floor within 128 units ahead of the crosshair; the server drops it silently otherwise, so check `scene.facing.spray`). About one in ten comes out rainbow, marked `rainbow: true` in `scene.sprays` and `scene.facing.spray`.

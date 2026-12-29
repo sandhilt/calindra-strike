@@ -1563,7 +1563,7 @@ export class ClientGame {
       case 'team': {
         const t = this.teams()[e.team];
         if (!t) break;
-        if (e.id === this.myId) this.hud.announce(`agora você é ${t.name.toLowerCase()}`, e.auto ? 'balanceamento automático de times' : 'troca de time', true);
+        if (e.id === this.myId) this.hud.announce(`agora você é ${t.of}`, e.auto ? 'balanceamento automático de times' : 'troca de time', true);
         else this.hud.info(`${this.nameOf(e.id).name} foi para ${t.name}${e.auto ? ' (balanceamento)' : ''}`);
         break;
       }

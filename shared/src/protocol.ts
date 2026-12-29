@@ -213,7 +213,7 @@ export interface MatchInfo {
   weatherSeed?: number;
   /** The `REALMS` id each team plays as in this match, team 0 first. Fixed for the match. Absent on older servers: the legacy names (`LEGACY_TEAMS`). */
   realms?: [number, number];
-  economy?:{ buyWindowMs: number; balanceStepMs: number }; // present when the buy menu runs in this match: buyWindowMs is the time after a spawn to buy, balanceStepMs the window the spendable balance holds one quote factor for
+  economy?: { buyWindowMs: number; balanceStepMs: number }; // present when the buy menu runs in this match: buyWindowMs is the time after a spawn to buy, balanceStepMs the window the spendable balance holds one quote factor for
 }
 
 export interface VoteOption {

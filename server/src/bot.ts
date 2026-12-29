@@ -13,6 +13,7 @@ import {
   type FlagState,
   type FlagBase,
   type PlayerState,
+  STANCE,
   STANCES,
   isUntouchable,
   type Stance,
@@ -40,6 +41,7 @@ import {
   wrapAngle,
   ERUPTION_FLOOD_HEIGHT_UNITS,
   type EruptionState, distanceFromVolcano, floodStartTick,
+  STEP_SIZE, SURVIVOR_TEAM, ZOMBIE_TEAM, ZOMBIE_TERMINAL_REACH_UNITS, type Vec3,
 } from '@calindra-strike/shared';
 import { BOT_TEMPER, calmTemper, meleeChoice, stepTemper, type Temper } from './bot-temper.ts';
 import { SHELTER_SPACING_UNITS, siteFacts, walkTo, type ShelterField } from './shelter-field.ts';
@@ -94,6 +96,8 @@ export interface BotEnv {
   supplies?: readonly { x: number; y: number; z: number; ready: boolean }[];
   /** Places in shops and rooms that roaming bots now and then walk to. */
   interiors?: readonly { x: number; y: number; z: number }[];
+  /** Processo zumbi, while a round plays: the terminal, and the survivor who holds it or should go and hold it (null until it unlocks). */
+  process?: { terminal: Vec3; operator: number | null };
   /** An elimination round is being fought now (LMS or Gincana). Bots hunt the nearest rival instead of roaming. */
   roundLive?: boolean;
   airdrops: { x: number; y: number; z: number; landed: boolean }[];
@@ -243,11 +247,56 @@ function nearestHittable(from: { x: number; z: number }, candidates: readonly Bo
  * is decided by fights, so a bot hunts instead of roaming shops, airdrops or random nodes. Null outside a live round.
  */
 export function pickEliminationGoal(self: BotAgent, env: BotEnv): { x: number; y: number; z: number } | null {
+  if (env.mode === 'zumbi') return pickProcessGoal(self, env);
   if (!env.roundLive || !isEliminationMode(env.mode)) return null;
   const rivals = [...env.players].filter((q) => q !== self && q.alive && !q.state.dropping && !(isTeamMode(env.mode) && q.team === self.team));
   const best = nearestHittable(self.state, rivals, env);
   if (!best) return null;
   return { x: best.state.x, y: best.state.y, z: best.state.z };
+}
+
+/** A guard's ring around the terminal: inside the glass room, clear of the desk and the walls (units, tuning value). */
+const TERMINAL_RING_UNITS = 124;
+/** An operator stops this far inside the reach that counts on the server (units). */
+const TERMINAL_HOLD_MARGIN_UNITS = 12;
+
+/** The survivor bot to send to the unlocked terminal: the nearest one, and one who still has time to finish before the coughing. */
+export function pickRebooter(bots: readonly BotAgent[], terminal: Vec3): number | null {
+  let best: { id: number; cost: number } | null = null;
+  for (const { id, state: s } of bots) {
+    if (s.fallen) continue;
+    const cost = Math.hypot(s.x - terminal.x, s.y - terminal.y, s.z - terminal.z) + (s.coughing ? COUGHER_COST_UNITS : 0);
+    if (!best || cost < best.cost) best = { id, cost };
+  }
+  return best?.id ?? null;
+}
+/** A coughing survivor counts as this much farther from the terminal (units, tuning value). */
+const COUGHER_COST_UNITS = 1200;
+
+/** Every other zombie bot takes this share of the real cost of a walk inside a duct, so it comes out behind the survivors (tuning value). */
+const ZOMBIE_DUCT_COST = 0.4;
+const crawlsDucts = (self: BotAgent, env: BotEnv): boolean => env.mode === 'zumbi' && self.team === ZOMBIE_TEAM && self.id % 2 === 0;
+
+/** Who the zombies are after: the survivors still healthy, and the coughing ones, who fall by themselves, only when nobody else is left. */
+function preyOf(env: BotEnv): BotAgent[] {
+  const standing = [...env.players].filter((q) => q.team === SURVIVOR_TEAM && q.alive && !q.state.fallen);
+  const healthy = standing.filter((q) => !q.state.coughing);
+  return healthy.length > 0 ? healthy : standing;
+}
+
+/**
+ * Processo zumbi. A zombie hunts the nearest of `preyOf`. Survivors stand
+ * guard around the terminal, and once it unlocks the operator goes and holds USE there.
+ */
+export function pickProcessGoal(self: BotAgent, env: BotEnv): BombGoal | null {
+  if (env.mode !== 'zumbi' || !env.process) return null;
+  if (self.team === ZOMBIE_TEAM) {
+    const prey = nearest(self.state, preyOf(env).map((q) => q.state));
+    return prey && { x: prey.x, y: prey.y, z: prey.z, holdRadiusUnits: null };
+  }
+  const { terminal, operator } = env.process;
+  if (operator === self.id) return { ...terminal, holdRadiusUnits: ZOMBIE_TERMINAL_REACH_UNITS - TERMINAL_HOLD_MARGIN_UNITS };
+  return { ...guardPatrolPoint(terminal, self, env.tick, TERMINAL_RING_UNITS), holdRadiusUnits: null };
 }
 
 /** A bot worth a trip to a supply stand: hurt, without armour, or low on ammunition. Never when the stand would give nothing. */
@@ -273,7 +322,7 @@ function lowOnAmmo(s: PlayerState): boolean {
 export function pickSupplyGoal(self: BotAgent, env: BotEnv, onObjective: boolean): { x: number; y: number; z: number } | null {
   const s = self.state;
   if (!env.supplies?.length || !needsSupply(s)) return null;
-  const worth = onObjective ? s.health < BOT_RETREAT_HEALTH : s.health < BOT_RESUPPLY_HEALTH || s.armor < BOT_RESUPPLY_ARMOR || lowOnAmmo(s);
+  const worth = onObjective ? s.health < BOT_RETREAT_HEALTH || (env.mode === 'zumbi' && lowOnAmmo(s)) : s.health < BOT_RESUPPLY_HEALTH || s.armor < BOT_RESUPPLY_ARMOR || lowOnAmmo(s);
   if (!worth) return null;
   let best: { x: number; y: number; z: number } | null = null;
   let bestD = Infinity;
@@ -298,10 +347,10 @@ const GUARD_STEP_RAD = Math.PI / 3; // next patrol point is the neighbour on the
  * A point on a ring around `anchor` that differs per player and moves on every patrol step. Steps walk round the ring:
  * jumping by the golden angle sent guards back and forth across the site every few seconds.
  */
-export function guardPatrolPoint(anchor: { x: number; y: number; z: number }, self: BotAgent, tick: number): FlagBase {
+export function guardPatrolPoint(anchor: { x: number; y: number; z: number }, self: BotAgent, tick: number, ringUnits = GUARD_RING_UNITS): FlagBase {
   const step = Math.floor(tick / GUARD_PATROL_TICKS);
   const angle = self.id * GOLDEN_ANGLE_RAD + step * GUARD_STEP_RAD;
-  return { x: anchor.x + Math.cos(angle) * GUARD_RING_UNITS, y: anchor.y, z: anchor.z + Math.sin(angle) * GUARD_RING_UNITS };
+  return { x: anchor.x + Math.cos(angle) * ringUnits, y: anchor.y, z: anchor.z + Math.sin(angle) * ringUnits };
 }
 
 function bombRole(self: BotAgent, env: BotEnv): CtfRole {
@@ -394,6 +443,53 @@ export function shotBlocked(world: CollisionWorld, ex: number, ey: number, ez: n
   const flat = Math.cos(pitch);
   const hit = world.trace(ex, ey, ez, -Math.sin(yaw) * flat, Math.sin(pitch), -Math.cos(yaw) * flat, distance);
   return !!hit && hit.t < distance - SHOT_BLOCKED_MARGIN_UNITS;
+}
+
+/** Longest straight charge of a zombie at a survivor it sees; past it the nav path is as good (units, tuning value). */
+const CHARGE_UNITS = 360;
+/** Knee height: a crate or a rail this tall stops a charge, a step does not. */
+const CHARGE_CLEAR_HEIGHT_UNITS = STEP_SIZE + 6;
+
+/** Whether a player can run straight from one point to the other on the same floor: both edges of the hull are clear at the knee. */
+export function clearCharge(world: CollisionWorld, from: Vec3, to: Vec3): boolean {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const distance = Math.hypot(dx, dz);
+  if (distance > CHARGE_UNITS || Math.abs(to.y - from.y) > REACH_MAX_HEIGHT_UNITS) return false;
+  if (distance < 1) return true;
+  const [ux, uz] = [dx / distance, dz / distance];
+  return [-PLAYER_RADIUS, PLAYER_RADIUS].every((side) =>
+    !world.trace(from.x - uz * side, from.y + CHARGE_CLEAR_HEIGHT_UNITS, from.z + ux * side, ux, 0, uz, distance));
+}
+
+/** A survivor backs off from a zombie this near, still shooting (units, tuning value). */
+const KITE_UNITS = 420;
+/** How far ahead a retreating bot looks for a way out, and in what steps (units). */
+const KITE_LOOK_UNITS = 240;
+const KITE_STEP_UNITS = 40;
+const KITE_HEADINGS = 8;
+
+/**
+ * The heading (yaw of travel) whose straight run, up to the first wall, ends farthest from the nearest zombie, or null when
+ * the survivor is boxed in. A zombie walks a little slower than a survivor, so this is how a survivor bot stays alive.
+ */
+export function kiteHeading(world: CollisionWorld, s: Vec3, zombies: readonly Vec3[]): number | null {
+  let best: number | null = null;
+  let bestGap = -Infinity;
+  for (let i = 0; i < KITE_HEADINGS; i++) {
+    const heading = (i * 2 * Math.PI) / KITE_HEADINGS;
+    const at = (d: number) => ({ x: s.x - Math.sin(heading) * d, z: s.z - Math.cos(heading) * d });
+    let free = 0;
+    while (free < KITE_LOOK_UNITS && !world.hullOverlaps(at(free + KITE_STEP_UNITS).x, s.y + STEP_SIZE, at(free + KITE_STEP_UNITS).z, STANCES[STANCE.STAND].height - STEP_SIZE)) free += KITE_STEP_UNITS;
+    if (free === 0) continue;
+    const far = at(free);
+    const gap = Math.min(...zombies.map((z) => Math.hypot(z.x - far.x, z.z - far.z)));
+    if (gap > bestGap) {
+      bestGap = gap;
+      best = heading;
+    }
+  }
+  return best;
 }
 
 /** Quantizes a heading, relative to where the player faces, to the eight WASD directions. */
@@ -712,7 +808,8 @@ export class BotBrain {
     const ez = s.z;
     let best: BotAgent | null = null;
     let bestD = Infinity;
-    for (const q of env.players) {
+    const zombie = env.mode === 'zumbi' && self.team === ZOMBIE_TEAM;
+    for (const q of zombie ? preyOf(env) : env.players) {
       if (this.directive?.kind === 'engage' && q.id !== this.directive.targetId) continue;
       if (!this.targetable(self, q, env)) continue;
       const d = Math.hypot(q.state.x - ex, q.state.z - ez);
@@ -766,7 +863,7 @@ export class BotBrain {
     const objective = pickCarrapetaGoal(self, env) ?? pickCtfGoal(self, env) ?? pickBombGoal(self, env) ?? pickLunchGoal(self, env) ?? pickEliminationGoal(self, env);
     const holdsCarrapeta = env.carrapeta?.kind === 'held' && env.carrapeta.holder === self.id;
     const carrying = holdsCarrapeta || (env.mode === 'ctf' ? ctfRole(self, env) === 'carrier' : bombRole(self, env) === 'carrier');
-    const restock = carrying ? null : pickSupplyGoal(self, env, objective !== null);
+    const restock = carrying || (env.mode === 'zumbi' && self.team === ZOMBIE_TEAM) ? null : pickSupplyGoal(self, env, objective !== null);
     if (restock && !this.noRouteTo(restock, env)) {
       this.goal = { x: restock.x, y: restock.y, z: restock.z };
       this.goalUntil = env.tick + RESTOCK_GOAL_TICKS;
@@ -915,7 +1012,7 @@ export class BotBrain {
     // Nothing within reach of a floor the walker stands on (a cab between stops) falls back to the nearest node of any floor.
     const a = (s.onGround && env.nav.nearest(s.x, s.y, s.z, s.y - REACH_MAX_HEIGHT_UNITS)) || env.nav.nearest(s.x, s.y, s.z);
     const b = env.nav.nearest(this.goal.x, this.goal.y + 4, this.goal.z);
-    const p = a && b ? env.nav.findPath(a, b) : null;
+    const p = a && b ? env.nav.findPath(a, b, undefined, crawlsDucts(self, env) ? ZOMBIE_DUCT_COST : 1) : null;
     if (!a || !b || p === null) {
       // No walk leads there (a roof with no stair, a spot off the walkable grid): drop the goal and pick another next tick.
       this.noRoute = b ? { node: b, until: env.tick + NO_ROUTE_TICKS } : null;
@@ -975,6 +1072,7 @@ export class BotBrain {
     }
     let buttons = 0;
     let weapon = 0;
+    if (s.fallen) return this.cmd(s, 0, 0, env);
 
     // out of ammo on the primary: fall back like a player would
     const def = weaponDef(s.weapon);
@@ -1041,7 +1139,7 @@ export class BotBrain {
       this.repathAt = 0;
     }
 
-    const bombGoal = pickBombGoal(self, env) ?? pickLunchGoal(self, env);
+    const bombGoal = pickBombGoal(self, env) ?? pickLunchGoal(self, env) ?? pickProcessGoal(self, env);
     // A bug carrier who must climb does not hold USE in the disc: climbing comes first from the warning on.
     const holding = !erupting && holdsPosition(self, bombGoal, env.bomb?.kind);
 
@@ -1057,7 +1155,7 @@ export class BotBrain {
           const e = this.aim.errorDeg * DEG;
           this.errYaw = gauss(env.random) * e;
           this.errPitch = gauss(env.random) * e * 0.6;
-          this.aimHead = env.random() < this.aim.headChance;
+          this.aimHead = env.random() < this.aim.headChance || (env.mode === 'zumbi' && self.team === SURVIVOR_TEAM); // a zombie takes a magazine in the chest
           this.crouchRoll = env.random();
           this.burstLeft = 0;
         }
@@ -1079,7 +1177,7 @@ export class BotBrain {
     let rushForward = false;
     let returning = false;
     if (holding) weapon = 0;
-    else if (!this.sheltering && !env.manualWeaponControl && (rushing || this.temper.kind === 'angry')) {
+    else if (env.mode !== 'zumbi' && !this.sheltering && !env.manualWeaponControl && (rushing || this.temper.kind === 'angry')) {
       const distanceUnits = target ? distance3(s, target.state) : null;
       if (this.hammerRush && distanceUnits !== null) {
         this.hammerRush.tick = env.tick;
@@ -1121,7 +1219,8 @@ export class BotBrain {
 
     // A hammer in hand that is not rushing has no business walking at a target it cannot reach: the walk stays on the
     // nav path (and the unstick check) unless the target is inside swing reach.
-    const hammerIdle = weaponSlot(def) === 3 && !rushForward && (!target || distance3(s, target.state) >= BOT_TEMPER.swingReachUnits);
+    const charging = env.mode === 'zumbi' && self.team === ZOMBIE_TEAM && target !== null && clearCharge(env.world, s, target.state);
+    const hammerIdle = weaponSlot(def) === 3 && !rushForward && !charging && (!target || distance3(s, target.state) >= BOT_TEMPER.swingReachUnits);
     if (target && !hammerIdle && shelter === null) {
       // --- combat
       const t = target.state;
@@ -1172,6 +1271,15 @@ export class BotBrain {
       if (holding) {
         buttons &= ~(BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT);
         return this.cmd(s, buttons | BTN.USE, weapon, env);
+      }
+      if (env.process?.operator === self.id) return this.cmd(s, (buttons & ~MOVE_KEYS) | this.advanceWhileAiming(self, env), weapon, env);
+      if (env.mode === 'zumbi' && self.team === SURVIVOR_TEAM && dist < KITE_UNITS) {
+        const zombies = [...env.players].filter((q) => this.isEnemy(self, q, env)).map((q) => q.state);
+        const heading = kiteHeading(env.world, s, zombies);
+        if (heading !== null) buttons = (buttons & ~MOVE_KEYS) | moveButtons(wrapAngle(heading - this.yaw));
+        this.path = [];
+        this.repathAt = 0;
+        return this.cmd(s, buttons, weapon, env);
       }
       if (ready && weaponSlot(cur) !== 3 && crouchesToShoot(this.aim, dist, s.weapon, this.crouchRoll)) {
         buttons &= ~(BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT);

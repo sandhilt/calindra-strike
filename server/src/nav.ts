@@ -23,6 +23,7 @@ export const NAV_SNAP_UNITS = 72;
 const MAX_STEP = 18; // walkable without jumping (stairs)
 const MAX_JUMP = 40; // plain jump reaches 45
 const MAX_DROP = 300; // roofs and perches: bots jump off
+const DUCT_ROOF_MAX_UNITS = 132; // a duct roof hangs at most this far over its floor (its stairs included)
 const MAX_SURFACE = 600; // ignore the sky clip
 
 const DIRS = [
@@ -49,6 +50,8 @@ export type StandTarget =
  */
 export class NavGrid {
   readonly nodes: NavNode[] = [];
+  /** Per node: it lies inside a walk-through duct, under its sheet-metal roof. */
+  private readonly inDuct: boolean[];
   private readonly columns: number[][];
   private readonly minX: number;
   private readonly minZ: number;
@@ -76,6 +79,10 @@ export class NavGrid {
     this.columns = Array.from({ length: this.nx * this.nz }, () => []);
     // a lift doorway is shut except while the cab waits, but the grid maps where a rider can walk, so it is built with the doors open
     world.withDoorsOpen(() => this.build(map));
+
+    const roofs = map.boxes.filter((b) => b.duct && b.solid);
+    this.inDuct = this.nodes.map((node) => roofs.some((b) => b.min.y > node.y && b.min.y - node.y < DUCT_ROOF_MAX_UNITS
+      && node.x > b.min.x && node.x < b.max.x && node.z > b.min.z && node.z < b.max.z));
 
     const n = this.nodes.length;
     this.g = new Float64Array(n);
@@ -304,14 +311,16 @@ export class NavGrid {
 
   /**
    * A* over the grid. Returns the node sequence (excluding the start) or null. The search may expand every node once, so
-   * a route across a bigger map (a long climb through a lift) is never cut short by a fixed limit.
+   * a route across a bigger map (a long climb through a lift) is never cut short by a fixed limit. `ductCost` scales the
+   * cost of steps inside a duct: under 1, a walker goes out of its way to come through one.
    */
-  findPath(start: NavNode, goal: NavNode, maxExpand = this.nodes.length): NavNode[] | null {
+  findPath(start: NavNode, goal: NavNode, maxExpand = this.nodes.length, ductCost = 1): NavNode[] | null {
+    const reach = Math.min(1, ductCost); // keeps the estimate under the real cost
     if (start === goal) return [];
     const gen = ++this.gen;
     const open: number[] = [start.id];
     this.g[start.id] = 0;
-    this.f[start.id] = this.h(start, goal);
+    this.f[start.id] = this.h(start, goal) * reach;
     this.from[start.id] = -1;
     this.seen[start.id] = gen;
     let expanded = 0;
@@ -326,12 +335,12 @@ export class NavGrid {
       this.closed[cur] = gen;
       for (const e of this.nodes[cur].edges) {
         if (this.closed[e.to] === gen) continue;
-        const ng = this.g[cur] + e.cost;
+        const ng = this.g[cur] + e.cost * (this.inDuct[cur] && this.inDuct[e.to] ? ductCost : 1);
         if (this.seen[e.to] === gen && ng >= this.g[e.to]) continue;
         if (this.seen[e.to] !== gen) open.push(e.to);
         this.seen[e.to] = gen;
         this.g[e.to] = ng;
-        this.f[e.to] = ng + this.h(this.nodes[e.to], goal);
+        this.f[e.to] = ng + this.h(this.nodes[e.to], goal) * reach;
         this.from[e.to] = cur;
       }
     }

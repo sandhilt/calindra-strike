@@ -4,7 +4,7 @@ Owner's words: "modo zumbi, (processo zumbi) task manager force. objetivo de sob
 ## Teams and roles
 
 - Mode id `zumbi`, label "processo zumbi". Fixed team names in this mode only: team 0 "Task Manager Force" (survivors), team 1 "Tsunami de zumbis". Everywhere names show: HUD, tab, podium, watch controls, spectators, MCP.
-- Teams are fixed at the start of the match. Teams change mid-match only through infection (see Infection, not yet confirmed by the owner). If infection is dropped, teams stay fixed for the whole match, as before: a flip breaks the podium, the score and the balance.
+- Teams are fixed at the start of the match. Teams change mid-match only through infection (see Infection).
 - Survivors: one life per round, the normal kit, 100 health (tuning, unchanged).
 - Zombies: hammer in every slot, 2000 health (tuning, was 180), killable, no armour, respawn after 5 s (tuning), never pick up or buy anything, never lower or raise health at a stand.
 - Zombie count: max(1, floor(0.6 n)) (tuning). Humans fill the survivors first when bots are present; the split is redone between rounds only. Infection can change the counts inside a round.
@@ -105,7 +105,7 @@ Each hazard is a timeline, a trigger and a damage rule. Numbers are tuning value
 - Each side's turrets are switched on or off at a panel of that side. Who a switched-on turret shoots is open (see questions).
 - Turrets are dead during a blackout.
 
-## Infection (proposed by us; the owner has not confirmed it)
+## Infection (confirmed by the owner on 2026-12-29, as in the preview)
 
 - A claw hit adds 18% (tuning) to the victim's infection meter.
 - At 100% the person coughs for 12 s (tuning), faster and faster. On their feet they move slower. They can still shoot. The infirmary antidote cures them while the meter is not full.
@@ -163,7 +163,7 @@ A) Maps: Sala built; Base militar to build. B) Rules, protocol, server. C) Bots.
 
 ## Open questions for the owner
 
-1. Infection: keep it or drop it? If dropped, the Teams section above applies as written.
+1. Infection: settled, kept as in the preview (claws fill the meter to 100%, the antidote cures).
 2. Escape: is the helicopter required to win, how long is the escape window, what is the Sala's escape, and does the round still end on the 45 s + 30 s clock?
 3. Turrets: a switched-on turret shoots whom (zombies only, players too), and is 30 a hit right with 2000 health (about 67 hits)?
 4. Which maps are in the `zumbi` rotation, and does each match use one map?

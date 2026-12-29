@@ -11,6 +11,9 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-29
 
+- Speaker music is about 6 dB louder at every slider setting (`MUSIC_BASE_GAIN` 0.12 to 0.24 in `client/src/game/audio.ts`); the default music slider (0.8) is unchanged, so new players get the same +6 dB.
+- Rain, wind, hush and thunder go through one weather bus and play at 55% of their old full level by default. New setting `WEATHER_VOLUME_MAX` (0 to 100, default 55, `.env.example`, `docs/hosting.md`), sent in the welcome as the additive `weatherVolumeMax`; 100 restores the old level.
+
 - In the 3D inspector, a reloading gun's forearms come from the player's body (behind and below the gun) again, not from the muzzle side (`ArmStance`, `sleeve-anchor.ts`). First person is unchanged.
 - The FAÍSCA, R7, GUNGNIR and BERSERK reloads no longer cross the player's forearms, and the HUGINN is turned less while reloading so the glove stops hiding its slide (`render/reload-moves`). Look only.
 - The Forja: Vulcão erupts two or three times a match (was one or two): `ERUPTIONS_PER_MATCH_MIN` 2 and `_MAX` 3 in `shared/src/constants.ts`, drawn between 10 and 90 percent of the match (was 20 to 85), with 20 s of quiet between eruptions (was 30 s).

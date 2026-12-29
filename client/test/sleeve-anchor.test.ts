@@ -3,7 +3,7 @@ import { test, type TestContext } from 'node:test';
 import * as THREE from 'three';
 import { STANCE, WEAPONS, reloadTotalTicks } from '@calindra-strike/shared';
 import { ViewModel, type ViewPose } from '../src/game/render/viewmodel.ts';
-import { ANCHORED_SLEEVE_WIDTH, armShare, elbowInView, lowerEdgeY, reloadTurn, sleevePose, type SleeveRest } from '../src/game/render/sleeve-anchor.ts';
+import { armShare, elbowInView, lowerEdgeY, reloadTurn, sleevePose, type SleeveRest } from '../src/game/render/sleeve-anchor.ts';
 
 /** Moments of a reload every gun is held to (tuning value, spread evenly over the reload). */
 const MOMENTS = 40;
@@ -48,35 +48,31 @@ test('a sleeve with no reload turn is put back on its rest pose exactly', () => 
   assert.deepEqual(out.scale.toArray(), [1, 1, REST.depth], 'one unit thick when the rest names no width');
 });
 
-test('a sleeve keeps the thickness it was built with, at rest and anchored', () => {
-  const built: SleeveRest = { ...REST, width: 4.4, height: 4.2 };
+test('a sleeve keeps the size it was built with, at rest, turning and anchored', () => {
+  const built: SleeveRest = { ...REST, width: 3.8, height: 3.6 };
   const out = scratch();
-  sleevePose(new THREE.Vector3(0, 0, 0), new THREE.Vector3(-20, -30, -30), 0, built, out);
-  assert.deepEqual(out.scale.toArray(), [4.4, 4.2, REST.depth]);
-  sleevePose(new THREE.Vector3(0, 0, 0), new THREE.Vector3(-20, -30, -30), 1, built, out);
-  assert.equal(out.scale.x, 4.4 * ANCHORED_SLEEVE_WIDTH);
-  assert.equal(out.scale.y, 4.2 * ANCHORED_SLEEVE_WIDTH);
+  for (const share of [0, 0.5, 1]) {
+    sleevePose(new THREE.Vector3(0, 0, 0), new THREE.Vector3(-20, -30, -30), share, built, out);
+    assert.deepEqual(out.scale.toArray(), [3.8, 3.6, REST.depth]);
+  }
 });
 
-test('a fully anchored sleeve runs from the wrist to the elbow', () => {
+test('a fully anchored sleeve starts at the wrist and points at the elbow', () => {
   const wrist = new THREE.Vector3(1, 2, 3);
   const elbow = new THREE.Vector3(-10, -20, -30);
   const out = scratch();
   sleevePose(wrist, elbow, 1, REST, out);
   const direction = new THREE.Vector3(0, 0, 1).applyQuaternion(out.quaternion);
-  const span = elbow.clone().sub(wrist);
-  assert.ok(out.position.distanceTo(wrist.clone().add(elbow).multiplyScalar(0.5)) < 1e-9, 'centred between the ends');
-  assert.ok(direction.distanceTo(span.normalize()) < 1e-9, 'points from the wrist to the elbow');
-  assert.ok(Math.abs(out.scale.z - wrist.distanceTo(elbow)) < 1e-9, 'as long as the arm');
-  assert.equal(out.scale.x, ANCHORED_SLEEVE_WIDTH, 'narrowed to its anchored width');
-  assert.equal(out.scale.y, ANCHORED_SLEEVE_WIDTH);
+  assert.ok(direction.distanceTo(elbow.clone().sub(wrist).normalize()) < 1e-9, 'points from the wrist to the elbow');
+  const near = out.position.clone().addScaledVector(direction, -REST.depth / 2);
+  assert.ok(near.distanceTo(wrist) < 1e-9, 'its near end is on the wrist');
 });
 
 test('the elbow anchors sit below the lower edge of the view, on both sides', () => {
   for (const side of [1, -1] as const) {
     const p = elbowInView(side, new THREE.Vector3());
     assert.ok(p.y < lowerEdgeY(-p.z), `side ${side}: elbow at y ${p.y} is inside the view`);
-    assert.equal(Math.sign(p.x), side);
+    assert.equal(Math.sign(p.x), side, 'out to its own side');
   }
 });
 
@@ -105,6 +101,8 @@ test('every gun of WEAPONS keeps both elbows below the lower edge through its re
         let sleeves = 0;
         view.scene.traverse((object) => {
           if (!(object instanceof THREE.Mesh) || object.name !== 'sleeve') return;
+          // A stowed Corvo and its hand are not drawn.
+          for (let o: THREE.Object3D | null = object; o; o = o.parent) if (!o.visible) return;
           sleeves++;
           const glove = object.userData.glove as THREE.Object3D;
           const hand = view.camera.worldToLocal(glove.getWorldPosition(new THREE.Vector3()));

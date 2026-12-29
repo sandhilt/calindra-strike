@@ -4,14 +4,22 @@ import * as THREE from 'three';
 const VIEW_FOV_DEG = 58;
 /** Half the view's height per unit of depth: the lower edge of the view is at y = -EDGE_PER_DEPTH * depth. */
 const EDGE_PER_DEPTH = Math.tan(THREE.MathUtils.degToRad(VIEW_FOV_DEG / 2));
-/** How far in front of the eye the elbow anchors sit, in view units (tuning value). */
-export const ELBOW_DEPTH_UNITS = 30;
-/** How far below the lower edge an elbow sits, as a multiple of the edge height at its depth (tuning value). */
-const ELBOW_BELOW_EDGE = 1.25;
-/** How far to the side an elbow sits, as a fraction of its depth (tuning value). */
-const ELBOW_SIDE = 0.5;
-/** Width of a forearm once the reload has anchored it, as a share of its built width (tuning value): about the glove's own width, so it does not poke out of it. */
-export const ANCHORED_SLEEVE_WIDTH = 0.92;
+/**
+ * How far in front of the eye an elbow sits, in view units (tuning value): behind the hands, so a forearm never passes in front of the
+ * magazine the other hand is carrying. A wrist farther out than that takes its elbow with it, ELBOW_BEYOND_UNITS past itself.
+ */
+const ELBOW_DEPTH_UNITS = 30;
+const ELBOW_BEYOND_UNITS = 2;
+/** How far below the lower edge of the view an elbow sits, at its own depth, in view units (tuning value). */
+const ELBOW_BELOW_UNITS = 6;
+/** How far to its side an elbow sits, as a fraction of its depth, and how much of the wrist's own sideways place it follows (tuning values). */
+const ELBOW_SIDE = 0.45;
+const ELBOW_FOLLOW = 0.4;
+/**
+ * The length of every forearm, in view units (tuning value). One length for good: a forearm is never stretched or shortened to
+ * reach, it only swings, and it is long enough that its elbow end is always out of the view.
+ */
+export const FOREARM_UNITS = 48;
 /** A reload turn of this much (about 2 degrees, tuning value) anchors the forearm fully, so a rolled gun never drags it into the view. */
 const ANCHOR_TURN_RAD = 0.04;
 
@@ -21,13 +29,20 @@ export function lowerEdgeY(depth: number): number {
 }
 
 /**
- * The view-space elbow of a forearm, in camera units (x right, y up, the eye looks down -z). `side` is +1 for the arm on the right of
- * the view and -1 for the left; the caller passes the handedness with it. The elbow sits below the lower edge, so the forearm always
- * runs out of the frame.
+ * The view-space point a forearm aims at, in camera units (x right, y up, the eye looks down -z). `side` is +1 for the arm on the
+ * right of the view and -1 for the left (in between while two hands trade places); the caller passes the handedness with it. The point is out to that side, part of the way
+ * after the wrist, under it and below the lower edge, and no nearer the eye than the wrist, so the forearm always leaves the frame
+ * and never swells over the gun.
  */
-export function elbowInView(side: 1 | -1, out: THREE.Vector3): THREE.Vector3 {
-  return out.set(side * ELBOW_SIDE * ELBOW_DEPTH_UNITS, lowerEdgeY(ELBOW_DEPTH_UNITS * ELBOW_BELOW_EDGE), -ELBOW_DEPTH_UNITS);
+export function elbowInView(side: number, out: THREE.Vector3, wrist: Readonly<THREE.Vector3> = AHEAD): THREE.Vector3 {
+  const depth = Math.max(ELBOW_DEPTH_UNITS, ELBOW_BEYOND_UNITS - wrist.z);
+  // Also under the wrist itself: a hand that has dropped out of the view must not turn its arm back up into it.
+  const y = Math.min(lowerEdgeY(depth), wrist.y) - ELBOW_BELOW_UNITS;
+  return out.set(wrist.x * ELBOW_FOLLOW + side * ELBOW_SIDE * depth, y, -depth);
 }
+
+/** A wrist straight ahead, for a caller that has none. */
+const AHEAD = new THREE.Vector3(0, 0, -30);
 
 /**
  * How far a reload has turned its gun from rest, in radians: the tilt's roll (`rollPerTilt`, what a full tilt rolls by) plus the
@@ -60,37 +75,27 @@ export interface SleeveTarget {
 }
 
 const UP_Z = new THREE.Vector3(0, 0, 1);
-const MIDDLE = new THREE.Vector3();
+const NEAR = new THREE.Vector3();
 const DIRECTION = new THREE.Vector3();
 const ANCHORED = new THREE.Quaternion();
 
 /**
  * Writes a sleeve's pose for a reload that has turned the gun by `share` (0..1). At 0 it is the rest pose, copied exactly. At 1 the box
- * runs from the wrist to the elbow, its centre between them and its length the distance between them. Between, each channel blends.
- * `wrist` and `elbow` are in the sleeve's own parent frame. The box keeps the cross-section it was built with (`rest.width`, `rest.height`). Pure, and it allocates nothing.
+ * starts at the wrist and points at the elbow. Between, the wrist end and the direction blend. The box's size never changes.
+ * `wrist` and `elbow` are in the sleeve's own parent frame. Pure, and it allocates nothing.
  */
 export function sleevePose(wrist: THREE.Vector3, elbow: THREE.Vector3, share: number, rest: SleeveRest, out: SleeveTarget): void {
   const s = THREE.MathUtils.clamp(share, 0, 1);
-  const { width = 1, height = 1 } = rest;
-  if (s === 0) {
-    out.position.copy(rest.position);
-    out.quaternion.copy(rest.quaternion);
-    out.scale.set(width, height, rest.depth);
-    return;
-  }
+  const { width = 1, height = 1, depth } = rest;
+  out.scale.set(width, height, depth);
   DIRECTION.subVectors(elbow, wrist);
-  const length = DIRECTION.length();
-  if (length === 0) {
+  if (s === 0 || DIRECTION.lengthSq() === 0) {
     out.position.copy(rest.position);
     out.quaternion.copy(rest.quaternion);
-    out.scale.set(width, height, rest.depth);
     return;
   }
-  DIRECTION.divideScalar(length);
-  ANCHORED.setFromUnitVectors(UP_Z, DIRECTION);
-  MIDDLE.addVectors(wrist, elbow).multiplyScalar(0.5);
-  out.position.lerpVectors(rest.position, MIDDLE, s);
+  ANCHORED.setFromUnitVectors(UP_Z, DIRECTION.normalize());
   out.quaternion.copy(rest.quaternion).slerp(ANCHORED, s);
-  const thickness = THREE.MathUtils.lerp(1, ANCHORED_SLEEVE_WIDTH, s);
-  out.scale.set(width * thickness, height * thickness, THREE.MathUtils.lerp(rest.depth, length, s));
+  NEAR.set(0, 0, -depth / 2).applyQuaternion(rest.quaternion).add(rest.position).lerp(wrist, s);
+  out.position.set(0, 0, depth / 2).applyQuaternion(out.quaternion).add(NEAR);
 }

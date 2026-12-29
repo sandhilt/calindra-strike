@@ -17,6 +17,7 @@ import { CAMERA_MODE_LABEL, type CameraMode } from '../game/spectate/camera.ts';
 import type { SpectatorAction } from '../game/spectate/controls.ts';
 import { boardTotals, spectatorStrip, totalsLabel, watchingLabel, watchTint, type SpectatorRow } from '../game/spectate/board.ts';
 import type { ScopeOverlay } from '../game/render/ads-view.ts';
+import { markerLook } from '../game/render/accent.ts';
 import type { WeaponIcon } from '../game/render/weapon-icons.ts';
 import { MODE_BRIEF_MS, type ModeBrief } from '../game/mode-brief.ts';
 import { ICONS, h, svg } from './dom.ts';
@@ -53,6 +54,9 @@ export interface ScoreRow {
   /** Out of the round in LMS or Gincana (`isFallen`); the row fades. */
   fallen?: boolean;
 }
+
+/** The custom properties `setMarkerAccent` sets on the markers container; `styles.css` falls back to the lime without them. */
+const MARKER_LOOK_PROPERTIES = ['--marker-accent', '--marker-ink', '--marker-glow'] as const;
 
 export interface Marker {
   x: number;
@@ -1000,6 +1004,18 @@ export class Hud {
     this.deathWatching.classList.toggle('hidden', followed === null);
     const watching = followed === null ? '' : `assistindo ${followed} · clique para trocar`;
     if (this.deathWatching.textContent !== watching) this.deathWatching.textContent = watching;
+  }
+
+  /** Paints the markers in the map's accent (`MapTheme.accent`); a map without one keeps the lime of `styles.css`. */
+  setMarkerAccent(accent: string | undefined): void {
+    if (accent === undefined) {
+      for (const prop of MARKER_LOOK_PROPERTIES) this.markersEl.style.removeProperty(prop);
+      return;
+    }
+    const { ink, glow } = markerLook(accent);
+    this.markersEl.style.setProperty('--marker-accent', accent);
+    this.markersEl.style.setProperty('--marker-ink', ink);
+    this.markersEl.style.setProperty('--marker-glow', glow);
   }
 
   setMarkers(list: Marker[]): void {

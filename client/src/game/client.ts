@@ -1101,6 +1101,7 @@ export class ClientGame {
     this.heardTrainHornAt = -Infinity;
     this.resetNearbyLoops();
     this.dayLooks = buildLooks(this.map.theme);
+    this.hud.setMarkerAccent(this.map.theme.accent);
     this.dayLit = false;
     this.lightningHeard = -1;
     this.weatherBedAt = 0;
@@ -1112,7 +1113,7 @@ export class ClientGame {
     this.airdrops.clear();
     this.suppliesView?.dispose();
     this.lootView?.dispose();
-    this.lootView = new LootView();
+    this.lootView = new LootView(this.map.theme.accent);
     this.scene.add(this.lootView.group);
     this.lootSpots = [];
     this.suppliesView = new SuppliesView(this.map.supplies);

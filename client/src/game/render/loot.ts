@@ -9,7 +9,7 @@ const POUCH_UNITS = { x: 12, y: 6, z: 26 }; // tuning value, the dark pouch the 
 const STRAP_EXTRA_UNITS = 0.4; // the lime strap wraps the pouch with this much to spare
 const RING_UNITS = { inner: 28, outer: 32 }; // tuning value, the floor ring marking a bag
 const RING_LIFT_UNITS = 0.6; // keeps the ring above the floor so it never flickers
-const LIME = 0xa5fa00;
+const LIME = '#a5fa00';
 
 interface Slot {
   /** At the bag's floor point, turned by its yaw. */
@@ -25,7 +25,7 @@ interface Slot {
 }
 
 /**
- * The loot bags of LMS and Gincana: a dark pouch on the floor with the dropped gun lying on it, and a soft lime ring that
+ * The loot bags of LMS and Gincana: a dark pouch on the floor with the dropped gun lying on it, and a soft lime ring (the map's accent on the Vulcão) that
  * reads in the dark. A pool of slots filled from each snapshot's `lb` rows (at most LOOT_BAG_CAP shown) and hidden when a
  * bag is gone. Shared geometry and materials are built once here; each gun is one cached model, cloned per slot so the
  * clones share its geometry. A few meshes per bag, so every graphics tier draws it: no QualityProfile column.
@@ -36,12 +36,19 @@ export class LootView {
   private readonly strapGeometry = new THREE.BoxGeometry(POUCH_UNITS.x + STRAP_EXTRA_UNITS, 1.2, POUCH_UNITS.z + STRAP_EXTRA_UNITS);
   private readonly ringGeometry = new THREE.RingGeometry(RING_UNITS.inner, RING_UNITS.outer, 32);
   private readonly pouchMaterial = new THREE.MeshStandardMaterial({ color: '#262722', roughness: 0.85, metalness: 0.1 });
-  private readonly strapMaterial = new THREE.MeshStandardMaterial({ color: LIME, emissive: LIME, emissiveIntensity: 0.4, roughness: 0.5 });
-  private readonly ringMaterial = new THREE.MeshBasicMaterial({ color: LIME, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
+  private readonly strapMaterial: THREE.MeshStandardMaterial;
+  private readonly ringMaterial: THREE.MeshBasicMaterial;
   /** One model per weapon, scaled and set on the floor, never in the scene itself. */
   private readonly guns = new Map<WeaponId, THREE.Group>();
   private readonly idle: Slot[] = [];
   private active = new Map<number, Slot>();
+
+  /** `accent` is the map's `MapTheme.accent`: the strap and the ring take it, else the lime of the base maps. */
+  constructor(accent?: string) {
+    const paint = accent ?? LIME;
+    this.strapMaterial = new THREE.MeshStandardMaterial({ color: paint, emissive: paint, emissiveIntensity: 0.4, roughness: 0.5 });
+    this.ringMaterial = new THREE.MeshBasicMaterial({ color: paint, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide });
+  }
 
   /** Shows exactly the bags in `spots`, at most LOOT_BAG_CAP of them; the rest are not drawn. */
   sync(spots: readonly LootSpot[]): void {

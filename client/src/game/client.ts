@@ -180,7 +180,7 @@ import { surfaceOf } from './surface.ts';
 import { Panting } from './panting.ts';
 import { weatherBedLevels } from './weather-bed.ts';
 import { NO_OUTFIT, lavaDrains, onDuct, type OutfitId } from '@calindra-strike/shared';
-import { avatarsNeedRebuild } from './look-rebuild.ts';
+import { avatarsNeedRebuild, sidesRepainted } from './look-rebuild.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { pistolLoading, type PistolHand } from './render/dual-pistols.ts';
@@ -2054,14 +2054,18 @@ export class ClientGame {
       this.hideBuy();
     }
     if (Array.isArray(info.teams)) this.teamScores = info.teams;
-    if (avatarsNeedRebuild({ mode: before.mode, festive: getMap(this.mapIndex).festive === true }, { mode: info.mode, festive: getMap(info.map).festive === true })) this.dropAllAvatars();
-    if (info.mode !== before.mode) this.view.setSleeveColor(this.nameOf(this.myId).color);
+    if (avatarsNeedRebuild({ mode: before.mode, realms: before.realms, festive: getMap(this.mapIndex).festive === true }, { mode: info.mode, realms: info.realms, festive: getMap(info.map).festive === true })) this.dropAllAvatars();
+    if (sidesRepainted(before, info)) {
+      this.view.setSleeveColor(this.nameOf(this.myId).color);
+      this.viewColorFor = -1; // a followed player's sleeves are painted again on the next frame
+    }
     if (info.map !== this.mapIndex) this.loadMap(info.map);
     this.syncFlagView();
     if (info.phase === 'podium') {
       this.enterPodium(info);
     } else {
       if (this.podiumActive) this.exitPodium();
+      if (this.menuOpen) this.ui.showMenu(true, this.teamPanel()); // its team row names the sides
       const min = Math.round((info.endsAt - this.serverNow()) / 60000);
       if (info.phase === 'live' && isTeamMode(info.mode)) {
         const t = this.teams()[this.myTeam];

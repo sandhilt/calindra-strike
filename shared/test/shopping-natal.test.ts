@@ -90,11 +90,12 @@ describe('Shopping Valhalla: Natal', () => {
     assert.ok(decor.length > 0);
   });
 
-  it('adds only decoration: nothing solid, all visible and shot through', () => {
+  it('adds exactly two ice slabs and four rails as solids, with shot-through decoration', () => {
+    const solids = decor.filter((b) => b.solid);
+    assert.deepEqual(solids.map((b) => b.mat), ['ice', 'white', 'white', 'ice', 'white', 'white']);
     for (const box of decor) {
-      assert.equal(box.solid, false);
       assert.equal(box.visible, true);
-      assert.equal(box.shootThrough, true);
+      assert.equal(box.shootThrough, !box.solid || box.mat === 'ice');
     }
   });
 

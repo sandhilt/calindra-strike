@@ -22,7 +22,7 @@ type Fountain = Extract<MapProp, { kind: 'fountain' }>;
 const base = buildShopping();
 const plain = buildShopping({ displayCar: false });
 const natal = buildShoppingNatal();
-const plaques = natal.props.filter((p): p is Plaque => p.kind === 'plaque');
+const plaques = natal.props.filter((p): p is Plaque => p.kind === 'plaque' && p.text === 'frozen-fountain');
 const fountains = (map: MapDef): Fountain[] => map.props.filter((p): p is Fountain => p.kind === 'fountain');
 
 function overlapsBox(box: Box, min: readonly [number, number, number], max: readonly [number, number, number]): boolean {
@@ -69,8 +69,8 @@ describe('the Christmas fountain is frozen, the Shopping one still runs', () => 
     }
   });
 
-  it('freezing adds exactly the two ice floors to the solids and changes no other solid box', () => {
-    const solids = natal.boxes.filter((b) => b.solid);
+  it('before the rink additions, freezing adds exactly the two ice floors to the solids and changes no other solid box', () => {
+    const solids = natal.boxes.slice(0, plain.boxes.length).filter((b) => b.solid);
     assert.equal(solids.filter((b) => b.mat === 'ice').length, 2);
     assert.deepEqual(solids.filter((b) => b.mat !== 'ice'), plain.boxes.filter((b) => b.solid));
   });

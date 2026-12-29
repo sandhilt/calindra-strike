@@ -42,6 +42,11 @@ function phaseAge(view: EruptionView, nowMs: number): number {
   return Math.max(0, nowMs - (view.untilMs - (view.phase === 'warning' ? WARNING_MS : FLOOD_MS)));
 }
 
+/** When a flood that just stopped ended: on time, or now when its round ended first. The smoke, the pour and the music calm down from it. */
+export function floodEndedAt(untilMs: number, nowMs: number): number {
+  return Math.min(untilMs, nowMs);
+}
+
 /** Milliseconds since the last flood ended, or Infinity when none has. */
 function sinceFlood(nowMs: number, lastFloodEndMs: number): number {
   return lastFloodEndMs > 0 ? Math.max(0, nowMs - lastFloodEndMs) : Infinity;

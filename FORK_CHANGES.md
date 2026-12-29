@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-29
 
+- Nobody can hide inside the Shopping's store fittings any more, on both Shopping maps. The bookcases in the Livraria da Travessura and every `wallShelves` unit only had a low solid plinth, so a player stepped onto it and stood inside the goods. The side walls of every ground floor store were look only, with a 32 unit gap behind them where a player was out of sight from the whole shop. Both are solid now (`shell`, `Room.shelfCore`), and the gap is filled (`storefronts`). Protocol 63: an older client would predict its player into them. Test: `shared/test/store-hiding.test.ts`.
 - A fallen player's gun lies on the floor for 10 seconds by default (was 15): `LOOT_BAG_LIFETIME_SECONDS` and the `LOOT_BAG_SECONDS` default in `.env.example` and `compose.yaml`. An operator's value still wins. The release video's narration script and card say 10 as well; the v13 cut still says 15. Server only, no protocol change.
 - In the 3D inspector, a reloading gun's forearms come from the player's body (behind and below the gun) again, not from the muzzle side (`ArmStance`, `sleeve-anchor.ts`). First person is unchanged.
 - The FAÍSCA, R7, GUNGNIR and BERSERK reloads no longer cross the player's forearms, and the HUGINN is turned less while reloading so the glove stops hiding its slide (`render/reload-moves`). Look only.

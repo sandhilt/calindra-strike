@@ -17,7 +17,7 @@ export interface LootBag {
   readonly reserve: number;
   readonly pistolMag: number;
   readonly pistolReserve: number;
-  /** The server tick it hit the floor; a `timed` bag expires from it (see lootExpired). Not on the wire. */
+  /** The server tick it hit the floor; the bag expires from it (see lootExpired). Not on the wire. */
   readonly dropTick: number;
 }
 
@@ -49,7 +49,7 @@ export interface LootTake {
   readonly w: WeaponId;
 }
 
-/** How bags work in a match right now: they lie until the round ends, until their lifetime is up, or not at all. */
+/** How bags work in a match right now: they lie until their lifetime is up or the round ends (`round`), until their lifetime is up (`timed`), or not at all. */
 export type LootRule = 'round' | 'timed' | 'off';
 
 export interface LootContext {
@@ -74,9 +74,9 @@ export function lootRule(ctx: LootContext): LootRule {
   return 'off';
 }
 
-/** A `timed` bag goes after `lifetimeTicks` (LOOT_BAG_SECONDS, LOOT_BAG_LIFETIME_TICKS by default); a `round` bag stays until the server clears the round. */
+/** A bag goes after `lifetimeTicks` (LOOT_BAG_SECONDS, LOOT_BAG_LIFETIME_TICKS by default) in every mode that leaves bags; the server also clears `round` bags when the round ends. */
 export function lootExpired(bag: LootBag, tick: number, rule: LootRule, lifetimeTicks = LOOT_BAG_LIFETIME_TICKS): boolean {
-  return rule === 'timed' && tick - bag.dropTick >= lifetimeTicks;
+  return rule !== 'off' && tick - bag.dropTick >= lifetimeTicks;
 }
 
 /** Only these primaries go on the floor and come off it: the hammer has no rounds, the pistol is never a primary, and the MGL is an airdrop gun. */

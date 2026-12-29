@@ -92,15 +92,16 @@ describe('lootRule', () => {
 describe('lootExpired', () => {
   const dropped = bag(WEAPON.RIFLE, { dropTick: 100 });
 
-  it('a timed bag goes exactly at its lifetime', () => {
-    assert.equal(lootExpired(dropped, 100 + LOOT_BAG_LIFETIME_TICKS - 1, 'timed'), false);
-    assert.equal(lootExpired(dropped, 100 + LOOT_BAG_LIFETIME_TICKS, 'timed'), true);
-    assert.equal(lootExpired(dropped, 100 + 29, 'timed', 30), false);
-    assert.equal(lootExpired(dropped, 100 + 30, 'timed', 30), true);
+  it('a bag goes exactly at its lifetime, in the round modes and the timed ones', () => {
+    for (const rule of ['round', 'timed'] as const) {
+      assert.equal(lootExpired(dropped, 100 + LOOT_BAG_LIFETIME_TICKS - 1, rule), false, rule);
+      assert.equal(lootExpired(dropped, 100 + LOOT_BAG_LIFETIME_TICKS, rule), true, rule);
+      assert.equal(lootExpired(dropped, 100 + 29, rule, 30), false, rule);
+      assert.equal(lootExpired(dropped, 100 + 30, rule, 30), true, rule);
+    }
   });
 
-  it('a round bag never expires by age, and an off rule leaves the bag to whoever clears it', () => {
-    assert.equal(lootExpired(dropped, 100 + LOOT_BAG_LIFETIME_TICKS * 10, 'round'), false);
+  it('an off rule leaves the bag to whoever clears it', () => {
     assert.equal(lootExpired(dropped, 100 + LOOT_BAG_LIFETIME_TICKS * 10, 'off'), false);
   });
 });

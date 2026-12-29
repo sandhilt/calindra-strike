@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- Loot bags in LMS and Gincana go after `LOOT_BAG_SECONDS` (15 by default) like those of the ZupoCoin modes, or when the round ends if that is sooner. They used to stay for the whole round (`lootExpired` in `shared/src/loot.ts`). Server only, no protocol change.
 - The v12 production scripts live in `tools/video/studio/`. Set `VIDEO_STUDIO_MEDIA` to reuse a local media copy. The default is the ignored `tools/video/out/studio/`.
 - The TROVÃO's model bounds sample matches the enlarged loose shell, and a test pins the shell's size (`client/test/weapon-render-spec.test.ts`).
 - The lava grates' shaft glow no longer calls GLSL `pow` on a negative base, which some drivers draw as garbage (`lava-drains-view.ts`).

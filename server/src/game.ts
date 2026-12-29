@@ -343,7 +343,7 @@ export interface GameOptions {
   defuseLimit?: number; // rounds to win debug defusion early (0 = timer only)
   weaponJam?: boolean; // guns can jam (WEAPON_JAM; off unless the operator turns it on)
   shield?: boolean; // the tactical shield is sold and falls in airdrops (SHIELD_ENABLED; on unless the operator turns it off)
-  lootBagSeconds?: number; // how long a dropped gun lies in the ZupoCoin modes (LOOT_BAG_SECONDS; default LOOT_BAG_LIFETIME_SECONDS)
+  lootBagSeconds?: number; // how long a dropped gun lies on the floor (LOOT_BAG_SECONDS; default LOOT_BAG_LIFETIME_SECONDS)
   friendlyFire?: boolean; // team modes only: bullets hurt teammates (off unless the operator turns it on)
   objectiveRespawnMs?: number; // what a death costs in the objective modes (default RESPAWN_OBJECTIVE_SECONDS)
   plantTimeoutMs?: number; // time the attackers have to plant before the laptop goes to the other team (0 = no limit)
@@ -2226,8 +2226,8 @@ export class Game {
   // ------------------------------------------------------------ loot bags
 
   /**
-   * Whether a fallen player's gun lies on the floor (`MODE_RULES.loot`): until the round ends in LMS and Gincana, for
-   * `LOOT_BAG_SECONDS` in the ZupoCoin modes, never elsewhere.
+   * Whether a fallen player's gun lies on the floor (`MODE_RULES.loot`): for `LOOT_BAG_SECONDS` in LMS and
+   * Gincana (or until the round ends, if sooner) and in the ZupoCoin modes, never elsewhere.
    */
   private lootRule(): LootRule {
     return lootRule({
@@ -2238,7 +2238,7 @@ export class Game {
     });
   }
 
-  /** Bags with no round to clear them (the ZupoCoin modes) are picked up by the floor after their lifetime. */
+  /** The floor picks up every bag after its lifetime. */
   private expireLoot(): void {
     if (this.lootBags.length === 0) return;
     const rule = this.lootRule();

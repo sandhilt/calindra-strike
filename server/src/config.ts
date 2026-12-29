@@ -27,7 +27,7 @@ export interface Config {
   combatLog: boolean; // COMBAT_LOG: print one `combat {json}` line per spawn, landing, shot, protection end, hit and kill (off by default)
   weaponJam: boolean; // WEAPON_JAM: guns can jam and need raps to clear (on by default)
   shield: boolean; // SHIELD_ENABLED: the tactical shield can be bought and falls in airdrops (on by default)
-  lootBagSeconds: number; // LOOT_BAG_SECONDS: how long a dropped gun lies on the floor in the ZupoCoin modes
+  lootBagSeconds: number; // LOOT_BAG_SECONDS: how long a dropped gun lies on the floor
   readyKickMs: number; // 0 = never kick players who do not confirm "pronto"
   idleKickMs: number; // 0 = never kick idle players
   idleKickWarmupMs: number; // the same during the warmup

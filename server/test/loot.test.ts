@@ -273,20 +273,13 @@ describe('loot bags: ZupoCoin modes', () => {
     assert.deepEqual(bags(), []);
   });
 
-  it('lasts LOOT_BAG_SECONDS when the operator sets it', () => {
-    const { game, a, b, bags, run } = playingRound('ctf', WEAPON.RIFLE, { lootBagSeconds: 10 });
+  for (const mode of ['ctf', 'lms', 'gincana'] as const) it(`lasts LOOT_BAG_SECONDS in ${mode} when the operator sets it`, () => {
+    const { game, a, b, bags, run } = playingRound(mode, WEAPON.RIFLE, { lootBagSeconds: 10 });
     game['kill'](b, a, WEAPON.RIFLE, false);
     run(10 * TICK_RATE - 2);
     assert.equal(bags().length, 1);
     run(2);
     assert.deepEqual(bags(), []);
-  });
-
-  it('keeps an elimination round bag for the whole round: no lifetime there', () => {
-    const { game, a, b, bags, run } = playingRound('lms');
-    game['kill'](b, a, WEAPON.RIFLE, false);
-    run(LOOT_BAG_LIFETIME_TICKS + 10);
-    assert.equal(bags().length, 1);
   });
 
   it('keeps at most the cap, dropping the oldest', () => {

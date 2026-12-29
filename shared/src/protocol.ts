@@ -154,7 +154,7 @@ export const MODE_LABEL: Record<GameMode, string> = {
 
 /**
  * Whether a fallen player's gun lies on the floor (shared/src/loot.ts `lootRule`): `round` in the elimination modes, while a
- * round plays and until it ends; `timed` in the ZupoCoin modes, while the buy menu runs, each bag going after a lifetime;
+ * round plays; `timed` in the ZupoCoin modes, while the buy menu runs. Each bag goes after a lifetime, or when its round ends;
  * `off` where a death leaves nothing. Every economy mode is `timed` (pinned by a test).
  */
 export const MODE_RULES = {

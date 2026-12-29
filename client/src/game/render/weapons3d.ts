@@ -2,6 +2,7 @@ import { SHIELD_WINDOW_CENTRE } from './shield-pose.ts';
 import { WEAPON, weaponDef, type GameMode, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { defaultMagazineGrip } from './reload-hands.ts';
+import { RIFLE_CASE_LENGTH_RADII, SHELL_LENGTH_RADII, roundRadius } from './calibre.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AMMO_PIP_DEPTH_UNITS, AMMO_PIP_FILL_SHARE, AMMO_PIP_WIDTH_UNITS, ammoPipCount, ammoPipSpan, litAmmoPips } from './ammo-pips.ts';
 import { isTracer, linkPlacement, reachedPath } from './belt-anim.ts';
@@ -821,7 +822,7 @@ function buildRevolver(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamil
     looseCartridge: () => {
       // The empties are drawn thicker than the seated rounds, so they can be seen falling.
       const spent = revolverCartridge(0, 0, 0, length + 0.06);
-      spent.group.scale.set(1.8, 1.8, 1);
+      spent.group.scale.set(1.2, 1.2, 1);
       return spent;
     },
     pips: [],
@@ -914,30 +915,36 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
 /** How far a charging handle rides up into its notch before it is drawn back, in model units (tuning value). */
 const HANDLE_NOTCH_UNITS = 1.2;
 
-/** The loose shotgun shell is drawn this many times its size, so a round reads at the viewer's arm's length (tuning value). */
-const SHOTGUN_SHELL_SCALE = 3.4;
-
 /** Where the front shell of a held pair sits behind the port, in model units (a tuning value). */
 export const PAIR_STAGED_UNITS = 5.5;
 
-/** Two shells held one behind the other: their size, and how far apart their middles are (tuning values). */
-const PAIR_SHELL = { scale: 1.9, spacing: 9.2, staged: PAIR_STAGED_UNITS, below: 4.4 } as const;
+/** Two shells held one behind the other: the gap between them, and how far below the receiver the hand holds them (tuning values). */
+const PAIR_SHELL = { gap: 0.6, staged: PAIR_STAGED_UNITS, below: 2.6 } as const;
+/** How far the brass head of a shell stands out from its hull, and its share of the shell's length (tuning values). */
+const SHELL_HEAD = { flare: 1.1, share: 0.22 } as const;
+
+/** A loose shotgun shell along z, brass head toward +Z, sized to the gun's bore (see `calibre.ts`). */
+function shotgunShell(into: THREE.Group, radius: number): void {
+  const length = radius * SHELL_LENGTH_RADII;
+  const head = length * SHELL_HEAD.share;
+  cyl(into, radius, length - head, mats.hull, 0, 0, -head / 2);
+  cyl(into, radius * SHELL_HEAD.flare, head, mats.brass, 0, 0, (length - head) / 2);
+}
 
 /** A dark loading port under the receiver, and the two shells the hand holds behind it, hidden until the reload shows them. */
-function buildShellPair(g: THREE.Group, rig: ReloadRig, [, height, , y, z]: BoxShape): void {
+function buildShellPair(g: THREE.Group, rig: ReloadRig, [, height, , y, z]: BoxShape, radius: number): void {
   const underside = y - height / 2;
   bx(g, 2.6, 0.3, 8, mats.poly, 0, underside - 0.05, z - 5);
   bx(g, 3.1, 0.2, 8.6, mats.steel, 0, underside, z - 5);
-  const { scale, spacing, staged, below } = PAIR_SHELL;
+  const { gap, staged, below } = PAIR_SHELL;
+  const spacing = radius * SHELL_LENGTH_RADII + gap;
   const pair = part(g, 0, underside - below, z - 7);
   const shells = [0, 1].map((i) => {
     const shell = part(pair, 0, 0, staged + i * spacing);
-    shell.scale.setScalar(scale);
-    cyl(shell, 0.95, 3.4, mats.hull, 0, 0, 0);
-    cyl(shell, 1.15, 1.3, mats.cartridge, 0, 0, 2.3);
+    shotgunShell(shell, radius);
     return shell;
   });
-  rig.shellFingers = bx(pair, 1.4, 1.6, 11, mats.glove, 2.4, -0.4, 0);
+  rig.shellFingers = bx(pair, 1.1, 1.2, spacing * 1.2, mats.glove, radius + 0.7, -0.3, 0);
   pair.visible = false;
   rig.shell = pair;
   rig.shellPair = [shells[0], shells[1]];
@@ -957,15 +964,14 @@ function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily
   if (rig.dot) reflexSight(g, rig.dot);
   bx(g, 2.2, 5, 2.6, mats[geometry.furniture], 0, -2.4, 3.5, -0.4);
   if (geometry.loadingPort) {
-    buildShellPair(g, rig, geometry.receiver);
+    buildShellPair(g, rig, geometry.receiver, roundRadius(geometry.barrel[0]));
   } else {
     const shell = part(g, -0.5, -2.3, -5);
-    shell.scale.setScalar(SHOTGUN_SHELL_SCALE);
-    cyl(shell, 0.95, 3.4, mats.hull, 0, 0, 0);
-    cyl(shell, 1.05, 1, mats.brass, 0, 0, 1.9);
+    shotgunShell(shell, roundRadius(geometry.barrel[0]));
     shell.visible = false;
     rig.shell = shell;
-    rig.handTarget.set(0, -3.4, -7);
+    // The glove sits under and behind the shell, so the round is held at the fingertips and not buried in the hand.
+    rig.handTarget.set(-0.5, -4.6, -3.6);
   }
   rig.bolt = pump;
   rig.boltPull.set(0, 0, 5);
@@ -1054,7 +1060,7 @@ function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily[
   const [, , stockLength, stockY, stockZ] = geometry.stock.shape;
   if (geometry.stock.kind === 'fixed') bx(g, 3.1, 1.2, stockLength - 4, mats.lime, 0, stockY + 1, stockZ);
   bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 2, -0.3);
-  if (geometry.clip) buildClip(g, rig, geometry.clip);
+  if (geometry.clip) buildClip(g, rig, geometry.clip, roundRadius(geometry.barrel[0]));
   const boltHandle = part(g, 0, 0, 0);
   // A clip-fed action is seen open: the bolt's body slides back out of the receiver.
   if (geometry.clip) bx(boltHandle, 1.3, 1.1, 7, mats.steel, -0.3, geometry.clip[1] - 0.45, 0.2);
@@ -1076,9 +1082,11 @@ function buildSniper(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily[
   // A rifle cartridge lies along z like the shotgun's shell: a long brass case with a tapered neck and a bright rim.
   if (rig.ejectionPort && geometry.action !== 'self-loading') {
     const casing = part(g, rig.ejectionPort.x, rig.ejectionPort.y, rig.ejectionPort.z);
-    cyl(casing, 0.85, 4.4, mats.brass, 0, 0, 0);
-    cyl(casing, 0.55, 1.4, mats.brass, 0, 0, -2.7);
-    cyl(casing, 0.95, 0.35, mats.steel, 0, 0, 2.3);
+    const radius = roundRadius(geometry.barrel[0]);
+    const length = radius * RIFLE_CASE_LENGTH_RADII;
+    cyl(casing, radius, length, mats.brass, 0, 0, 0);
+    cyl(casing, radius * 0.65, radius * 1.7, mats.brass, 0, 0, -(length + radius * 1.7) / 2);
+    cyl(casing, radius * 1.1, 0.35, mats.steel, 0, 0, length / 2 + 0.1);
     casing.visible = false;
     rig.casing = casing;
   }
@@ -1188,13 +1196,16 @@ function flatTop(g: THREE.Group, geometry: GeometryByFamily['rifle'], { from, to
   for (const side of [-1, 1]) bx(g, 0.25, 1, 0.7, mats.gun2, side * 0.5, postBase + 0.5, sightZ);
 }
 
-/** The five rounds of a stripper clip: how far apart they stand along the gun, and their size (model units, tuning values). */
-const CLIP_ROUNDS = { count: 5, pitch: 1.6, radius: 0.7, caseLength: 3.6, neckLength: 1.5 } as const;
+/** The five rounds of a stripper clip: how many, and the gap between two of them along the gun (model units, tuning values). */
+const CLIP_ROUNDS = { count: 5, gap: 0.08 } as const;
 
 /** A stripper clip: five cartridges standing side by side on a steel strip, broad side to the gun's flank. Hidden until the reload shows it. */
-function buildClip(g: THREE.Group, rig: ReloadRig, [x, y, z]: [number, number, number]): void {
+function buildClip(g: THREE.Group, rig: ReloadRig, [x, y, z]: [number, number, number], radius: number): void {
   const clip = part(g, x, y, z);
-  const { count, pitch, radius, caseLength, neckLength } = CLIP_ROUNDS;
+  const { count, gap } = CLIP_ROUNDS;
+  const pitch = 2 * radius + gap;
+  const caseLength = radius * RIFLE_CASE_LENGTH_RADII;
+  const neckLength = radius * 2;
   bx(clip, 1.9, 0.9, count * pitch + 0.6, mats.steel, 0, 0, 0);
   const rounds = part(clip, 0, 0.45, 0);
   for (let i = 0; i < count; i++) {
@@ -1277,7 +1288,7 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
     rig.magazine = boxMagazine(g, magazine.shape, 0, mats.gun2);
     rig.magDown = magDownFor(magazine.shape[5]);
   }
-  if (geometry.clip) buildClip(g, rig, geometry.clip);
+  if (geometry.clip) buildClip(g, rig, geometry.clip, roundRadius(geometry.barrel[0]));
   bx(g, 2.2, 5, 2.6, mats.poly, 0, -2.2, 0, -0.3);
   stock(g, geometry.stock);
   const [stockWidth, , stockLength, stockY, stockZ] = geometry.stock.shape;

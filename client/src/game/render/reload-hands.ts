@@ -56,7 +56,7 @@ const TRACK_CLIP = new THREE.Vector3();
 /** How far the glove's thumb travels as it pushes the rounds off a clip (model units, a tuning value). */
 const CLIP_PUSH_UNITS = 4.6;
 /** How far a shell rises into the receiver as it goes home, and where the front one is held behind the port (model units). */
-const PAIR_ENTRY_RISE_UNITS = 5.6;
+const PAIR_ENTRY_RISE_UNITS = 3.8;
 /** Where the emptied clip flies to from its seat, and how far it tumbles (model units and radians, tuning values). */
 const CLIP_FLIGHT = new THREE.Vector3(-2, 9, 6);
 const CLIP_TUMBLE_RAD = 4;

@@ -960,24 +960,27 @@ function foldedShotgun(g: THREE.Group, handguard: GeometryByFamily['shotgun']['h
   const pieces: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 9; i++) {
     pieces.push(new THREE.BoxGeometry(3.76, 2.94, 0.42).translate(0, 0.1, -12.6 - i));
-    pieces.push(new THREE.BoxGeometry(2.6, 0.34, 0.68).translate(0, 3.14, -10.8 - i * 1.55));
+    pieces.push(new THREE.BoxGeometry(2.6, 0.34, 0.68).translate(0, 3.14, -10.8 - i * 1.4));
   }
   for (const side of [-1, 1]) {
-    pieces.push(new THREE.BoxGeometry(0.32, 1.76, 13.7).translate(side * 1.1, 2.37, -16.8));
+    pieces.push(new THREE.BoxGeometry(0.32, 1.76, 12.6).translate(side * 1.1, 2.37, -16.2));
   }
   const shroud = mergeGeometries(pieces);
   for (const piece of pieces) piece.dispose();
   if (shroud) g.add(new THREE.Mesh(shroud, mats.gun2));
 
-  // The folded rails straddle the sights. The arm hook curls under the rear hinge.
+  // The receiver spine stands proud of the folded arms, leaving the rear notch open.
+  bx(g, 2.12, 0.42, 14.35, mats.gun2, 0, 3.71, -3.05);
   for (const side of [-1, 1]) {
-    bx(g, 0.28, 0.65, 15.6, mats.steel, side * 1.89, 3.78, -2.85);
-    bx(g, 0.68, 2.9, 1.22, mats.gun2, side * 1.75, 2.52, 4.1);
+    bx(g, 0.35, 0.31, 15, mats.steel, side * 1.31, 3.67, -3.65);
+    bx(g, 0.5, 0.66, 0.8, mats.gun, side * 1.32, 3.42, 3.92);
+    // The dark butt plate wraps down over the shoulders of the heat shield.
+    bx(g, 0.42, 1.24, 1.18, mats.poly, side * 1.39, 3.05, -11.1, 0, 0, side * 0.32);
   }
-  bx(g, 4.12, 0.88, 1.12, mats.gun, 0, 3.66, -10.4);
-  bx(g, 3.92, 0.82, 1.45, mats.steel, 0, 1.75, 4.95);
-  bx(g, 0.56, 3.9, 0.7, mats.steel, 0, 0.42, 6.25, -0.48);
-  bx(g, 0.58, 0.62, 2.55, mats.gun2, 0, -1.35, 6.1, 0.18);
+  bx(g, 2.94, 0.48, 1.32, mats.poly, 0, 3.52, -11.1);
+  // Short hook folded along the right side of the plate.
+  bx(g, 0.25, 0.28, 1.72, mats.steel, 1.64, 2.67, -11.85);
+  bx(g, 0.26, 0.68, 0.27, mats.steel, 1.64, 2.87, -12.6, 0.32);
 }
 
 function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['shotgun']): void {

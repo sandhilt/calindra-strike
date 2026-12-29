@@ -732,10 +732,10 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     family: 'shotgun',
     muzzle: [0, 2.1, -26],
     sightTop: 4.6,
+    ammoPips: { x: -0.76, y: 3.92, z: -0.5, length: 6 },
     sights: [
-      { finish: 'gun', box: [0.4, 0.74, 0.5, -0.9, 3.925, 3.2], sight: true },
-      { finish: 'gun', box: [0.4, 0.74, 0.5, 0.9, 3.925, 3.2], sight: true },
-      { finish: 'gun', box: [2.2, 0.35, 0.5, 0, 4.425, 3.2], sight: true },
+      { finish: 'gun', box: [0.36, 0.76, 0.5, -0.62, 4.22, 3.2], sight: true },
+      { finish: 'gun', box: [0.36, 0.76, 0.5, 0.62, 4.22, 3.2], sight: true },
       { finish: 'gun', box: [0.35, 1.6, 0.35, 0, 3.5625, -24.5], sight: true },
       { finish: 'lime', box: [0.45, 0.3, 0.45, 0, 4.45, -24.5], sight: true },
     ],

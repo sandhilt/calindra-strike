@@ -50,6 +50,8 @@ export interface ViewerRequest {
   spectate: SpectateChoice | null;
   carry: Carrying | null;
   walk: boolean;
+  /** The stand-in wears the vest (`vest=1`). */
+  vest: boolean;
   aura: AuraMode | null;
   /** A stand-in on fire at one moment of a burn (`burn=prone`, `scenario-burn.ts`). */
   burn: BurnMoment | null;
@@ -78,7 +80,7 @@ export interface ViewerRequest {
 /** Where the scenario explorer opens for a viewer request: the Forja and its climate, or a game mode's objective, when the URL names one. */
 /** Whether the viewer URL asks for the scenario explorer: a climate, a game mode, a spectator camera or something carried. */
 export function opensScenario(request: ViewerRequest | null | undefined): boolean {
-  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.lunch !== null || request.spectate !== null || request.carry !== null || request.aura !== null || request.burn !== null || request.fall !== null || request.eruption !== null || request.studio.scene);
+  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.lunch !== null || request.spectate !== null || request.carry !== null || request.vest || request.aura !== null || request.burn !== null || request.fall !== null || request.eruption !== null || request.studio.scene);
 }
 
 export function scenarioStartOf(request: ViewerRequest | null | undefined): ExplorerStart {
@@ -108,7 +110,8 @@ export function scenarioStartOf(request: ViewerRequest | null | undefined): Expl
   if (request.aura !== null) standIn.aura = request.aura;
   if (request.burn !== null) standIn.burn = request.burn;
   if (request.fall !== null) standIn.fall = request.fall;
-  if (request.aura !== null || request.burn !== null || request.fall !== null) standIn.map = base.map ?? request.map ?? undefined;
+  if (request.vest) standIn.vest = true;
+  if (request.aura !== null || request.burn !== null || request.fall !== null || request.vest) standIn.map = base.map ?? request.map ?? undefined;
   const eruption: ExplorerStart = request.eruption
     ? { map: request.map ?? 'forja-vulcao', eruption: request.eruption, ...(request.floodAt === null ? {} : { floodAt: request.floodAt }) }
     : {};
@@ -186,6 +189,7 @@ export function viewerRequest(search: string): ViewerRequest | null {
     burn: parseBurn(params.get('burn')),
     carry: parseCarrying(params.get('carry')),
     walk: params.get('walk') === '1',
+    vest: params.get('vest') === '1',
     aura: aura === 'gold' || aura === 'frenzy' ? aura : null,
     fall: fall >= 0 && fall < CORPSE_LIFE_SECONDS ? fall : null,
     map: params.get('map'),

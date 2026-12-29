@@ -97,6 +97,8 @@ export interface ExplorerStart {
   walking?: boolean;
   aura?: AuraMode;
   fall?: number;
+  /** The stand-in wears the vest (`vest=1`). */
+  vest?: boolean;
   /** The restaurant of the hora de almoçar objective (`restaurant=2`, an index into the map's restaurants). */
   restaurant?: number;
   /** The Vulcão's eruption held or played (`eruption=`, see `scenario-eruption.ts`). */

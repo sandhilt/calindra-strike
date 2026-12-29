@@ -82,10 +82,10 @@ test('the studio parameters open the explorer, the clock ones alone do not', () 
 });
 
 test('the viewer query of a copied shot sets the same scene up again', () => {
-  const query = viewerQuery({ map: 'shopping', weather: null, eclipse: 'solar', tod: phaseSeconds('night'), gameMode: 'defuse', laptop: 'defusing', story: 2, aura: 'gold', carry: 'laptop', walk: true, gun: 'show', weapon: 'AWP', paused: true, speed: 2, layers: true });
+  const query = viewerQuery({ map: 'shopping', weather: null, eclipse: 'solar', tod: phaseSeconds('night'), gameMode: 'defuse', laptop: 'defusing', story: 2, aura: 'gold', carry: 'laptop', walk: true, vest: true, gun: 'show', weapon: 'AWP', paused: true, speed: 2, layers: true });
   const request = viewerRequest('?viewer&' + query);
   assert.partialDeepStrictEqual(request, { map: 'shopping', eclipse: 'solar', gameMode: 'defuse', laptop: 'defusing', story: 2, aura: 'gold', carry: 'laptop', walk: true, studio: { scene: true, clean: true, layers: true, gun: 'show', tod: phaseSeconds('night') }, clock: { paused: true, speed: 2 } });
-  assert.partialDeepStrictEqual(scenarioStartOf(request), { map: 'shopping', mode: 'defuse', aura: 'gold', carry: 'laptop', walking: true, weapon: WEAPON.SNIPER });
+  assert.partialDeepStrictEqual(scenarioStartOf(request), { map: 'shopping', mode: 'defuse', aura: 'gold', carry: 'laptop', walking: true, vest: true, weapon: WEAPON.SNIPER });
 });
 
 test('a climate and a game mode on one URL both show', () => {

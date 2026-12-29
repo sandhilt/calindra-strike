@@ -150,6 +150,7 @@ export interface SceneState {
   aura: string | null;
   carry: string | null;
   walk: boolean;
+  vest: boolean;
   gun: StudioGun;
   /** The gun's tag while one is on screen. */
   weapon: string | null;
@@ -173,6 +174,7 @@ export function viewerQuery(state: SceneState): string {
     aura: state.aura,
     carry: state.carry,
     walk: state.walk ? '1' : null,
+    vest: state.vest ? '1' : null,
     gun: state.gun === 'show' ? '1' : state.gun === 'hide' ? '0' : null,
     weapon: state.weapon,
     pause: state.paused ? '1' : null,

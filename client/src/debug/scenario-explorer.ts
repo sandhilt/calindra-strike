@@ -232,6 +232,7 @@ export function createScenarioExplorer(
   let spectate: SpectateChoice = start.spectate ?? 'own';
   let carrying: Carrying = start.carry ?? 'none';
   let carrierWalking = start.walking ?? false;
+  let carrierVest = start.vest ?? false;
   let carrierCentre = { x: 0, z: 0, yaw: 0 };
   let carrierSeconds = 0;
   let carrierFlags: FlagsView | undefined;
@@ -279,7 +280,8 @@ export function createScenarioExplorer(
 
   /** The stand-in is in the scene while the aura, the carry or a spectator camera needs it, and only then. */
   function syncStandIn() {
-    const wanted = start.fall !== undefined || aura !== 'none' || burn !== 'none' || carrying !== 'none' || spectate !== 'own';
+    const wanted = start.fall !== undefined || aura !== 'none' || burn !== 'none' || carrying !== 'none' || spectate !== 'own' || carrierVest;
+    standIn?.setVest(carrierVest);
     if (!wanted) {
       standIn?.root.removeFromParent();
       return;
@@ -288,6 +290,7 @@ export function createScenarioExplorer(
     if (!standIn) {
       standIn = new Avatar('portador', PLAYER_COLORS[(settings.color + 1) % PLAYER_COLORS.length]);
       standIn.update(0, STAND_IN_POSE);
+      standIn.setVest(carrierVest);
     }
     scene.add(standIn.root);
     placeStandIn();
@@ -295,6 +298,11 @@ export function createScenarioExplorer(
 
   function setSpectate(next: SpectateChoice) {
     spectate = next;
+    syncStandIn();
+  }
+
+  function setCarrierVest(next: boolean) {
+    carrierVest = next;
     syncStandIn();
   }
 
@@ -1219,6 +1227,7 @@ export function createScenarioExplorer(
       aura: aura === 'none' ? null : aura,
       carry: carrying === 'none' ? null : carrying,
       walk: carrierWalking,
+      vest: carrierVest,
       // The gun as it is on screen: a walker always holds one, and the shot's viewer opens flying.
       gun: gunShown() ? 'show' : studio.gun === 'hide' ? 'hide' : 'auto',
       weapon: gunShown() ? weaponDef(weapon).tag : null,
@@ -1261,6 +1270,7 @@ export function createScenarioExplorer(
     setSpectate('own');
     setAura(request.aura ?? 'none');
     setCarrying(request.carry ?? 'none');
+    setCarrierVest(request.vest);
     resetPose();
     setPreview(request.gameMode ?? 'none');
     rebuildLaptop();
@@ -1307,6 +1317,7 @@ export function createScenarioExplorer(
       choiceRow<EruptionChoice>('erupção', ERUPTION_CHOICES, () => eruption, taking(setEruption), nothing, 'o Vulcão: aviso, lava subindo, lava cobrindo e depois (fuligem); tocar erupção repete a sequência com o som. Só no Vulcão'),
       choiceRow<AuraMode>('aura', AURA_CHOICES, () => aura, setAura, nothing, 'um portador de Carrapeta à frente, com a aura da partida; Batata Quente põe o vermelho'),
       choiceRow<BurnMoment>('fogo', BURN_CHOICES, () => burn, setBurn, nothing, 'um portador em chamas, em um momento do fogo: pegando, correndo, agachado, deitado, cadáver ou saindo da lava; eu põe a borda de fogo na primeira pessoa'),
+      checkRow('colete', 'o portador veste o colete, como quem tem armadura', () => carrierVest, setCarrierVest, nothing),
       choiceRow<SpectateChoice>('câmera de espectador', SPECTATE_CHOICES, () => spectate, taking(setSpectate), nothing, 'segue o portador como na partida: 1ª pessoa, 3ª pessoa travada, 3ª pessoa livre (o mouse orbita) ou visão geral. Câmera livre é o movimento voar. Minha volta a voar ou andar'),
       choiceRow<boolean>('portador', [{ v: false, label: 'parado' }, { v: true, label: 'andando' }], () => carrierWalking, (v) => {
         carrierWalking = v;

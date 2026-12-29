@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
 import type { EruptionView } from '../src/game/eruption.ts';
-import { SMOKE_CLEAR_MS, SMOKE_HOLD_MS, TENSION_RELEASE_MS, eruptionSmoke, eruptionTension, lavaPour, neonLevel } from '../src/game/eruption-timeline.ts';
+import { SMOKE_CLEAR_MS, SMOKE_HOLD_MS, TENSION_RELEASE_MS, eruptionSmoke, eruptionTension, lavaPour, neonLevel, floodEndedAt } from '../src/game/eruption-timeline.ts';
 
 const START = 100_000;
 const FLOOD_AT = START + ERUPTION_WARNING_SECONDS * 1000;
@@ -71,5 +71,16 @@ describe('the eruption timeline', () => {
 
   it('holds the neon steady for a player who asks for less motion', () => {
     for (let now = START; now < END; now += 50) assert.equal(neonLevel(at(now).view, now, true), 1);
+  });
+});
+
+describe('a flood cut short by the end of its round', () => {
+  it('calms the music and the smoke from the moment it stopped, not from its planned end', () => {
+    const now = 100_000;
+    const ended = floodEndedAt(now + 12_000, now);
+    assert.equal(ended, now);
+    assert.ok(eruptionTension(null, now + 11_000, ended) < 0.01);
+    assert.ok(lavaPour(null, now + 11_000, ended) === null);
+    assert.equal(floodEndedAt(now - 40, now), now - 40, 'an end that arrives late keeps its own time');
   });
 });

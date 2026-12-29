@@ -126,7 +126,7 @@ import { dropPanelAltitude } from './drop-panel.ts';
 import { leadBanner } from './lead-banner.ts';
 import { EXPRESS_BANNER, expressStatus, expressTag } from './express.ts';
 import { ERUPTION_FLOOD_HEIGHT_UNITS } from '@calindra-strike/shared';
-import { eruptionTension, neonLevel } from './eruption-timeline.ts';
+import { eruptionTension, floodEndedAt, neonLevel } from './eruption-timeline.ts';
 import { eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, drainShareOf, floodSecondsOf, floodShare, quakeOffset, sootCover, type EruptionMood, type EruptionView } from './eruption.ts';
 import { SHEET_UNITS, createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from './render/eruption-lava.ts';
 import { VolcanoLife } from './render/volcano-life-view.ts';
@@ -1662,8 +1662,8 @@ export class ClientGame {
     const current = this.eruption;
     if (next?.phase === current?.phase && next?.untilMs === current?.untilMs) return;
     if (current?.phase === 'flood' && next?.phase !== 'flood') {
-      this.lastFloodEndMs = current.untilMs;
-      this.drainCue.arm(current.untilMs);
+      this.lastFloodEndMs = floodEndedAt(current.untilMs, this.serverNow());
+      this.drainCue.arm(this.lastFloodEndMs);
     }
     this.eruption = next;
     if (!next) this.eruptionKey = '';
@@ -2120,6 +2120,8 @@ export class ClientGame {
     this.sfx.fanfare();
     this.sfx.setWind(0);
     this.sfx.silenceWeather();
+    // The podium stops the per-frame updates, so a match that ends mid eruption must give the song its usual pace here.
+    this.sfx.setEruptionTension(0);
     const next = info.next ? `${getMap(info.next.map).name} · ${MODE_LABEL[info.next.mode]}` : '';
     this.myVote = -1;
     this.voteCounts = info.vote?.counts ?? [];

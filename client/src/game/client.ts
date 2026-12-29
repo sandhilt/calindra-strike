@@ -133,6 +133,7 @@ import { VolcanoLife } from './render/volcano-life-view.ts';
 import { LavaSplashes } from './render/lava-splash-view.ts';
 import { SPLASHES_PER_ROUND, firstLavaHit, impactInLava, lavaBoxesOf, type Vec3 } from './lava-splash.ts';
 import { floodReaches } from '@calindra-strike/shared';
+import { weatherVolumeFromWelcome } from '@calindra-strike/shared';
 import { SMALL_ERUPTION_HEARD_UNITS, SmallEruptions } from './render/volcano-life.ts';
 import type { VolcanoFrame } from './render/world.ts';
 import { ashSpot, eruptionBursts } from './eruption-fx.ts';
@@ -270,6 +271,8 @@ export interface Welcome {
   ready: Readiness;
   idleKickMs: number | null;
   idleKickWarmupMs: number | null;
+  /** WEATHER_VOLUME_MAX from the server; absent from a server that predates it (the default applies). */
+  weatherVolumeMax?: number;
 }
 
 export interface PodiumData {
@@ -589,6 +592,7 @@ export class ClientGame {
     this.hud = new Hud(container, settings.bindings);
     this.sfx = new Sfx(settings.volume, settings.soundPack);
     this.sfx.setMusicVolume(settings.musicVolume);
+    this.sfx.setWeatherVolume(weatherVolumeFromWelcome(welcome.weatherVolumeMax));
     this.sfx.setAnnouncer(settings.announcer);
     this.effects = new Effects(this.scene);
     this.view = new ViewModel(PLAYER_COLORS[settings.color], settings.quality);

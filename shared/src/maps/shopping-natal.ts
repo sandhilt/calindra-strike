@@ -71,6 +71,24 @@ export function covers(boxes: readonly { min: { x: number }; max: { x: number } 
   return reach >= to;
 }
 
+/** Tuning in units. Both short ends stay open for a straight run across the ice. */
+function skatingRink(b: MapBuilder): void {
+  const x = 512, z = -992;
+  b.block(x, z, 300, 220, 4, 'ice', 0, { shoot: true });
+  const trim = { solid: false, shoot: true };
+  for (const side of [-1, 1]) {
+    const rail = z + side * 104;
+    b.block(x, rail, 296, 10, 28, 'white', 4);
+    b.block(x, rail, 294, 11, 4, 'white', 12, { ...trim, tint: GREEN });
+    b.block(x, rail, 294, 11, 4, 'white', 21, { ...trim, tint: RED });
+    b.block(x, rail, 298, 13, 2, 'white', 32, { ...trim, tint: WHITE });
+    for (const end of [-1, 1]) {
+      b.block(x + end * 140, rail, 7, 7, 6, 'glow', 34, { ...trim, tint: GOLD });
+    }
+  }
+  b.prop({ kind: 'plaque', x, y: 74, z: z + 128, yaw: Math.PI, width: 76, height: 44, text: 'ice-rink' });
+}
+
 /**
  * Every piece is `deco` (non-solid, shot through), so nothing changes for movement, bots or the nav grid.
  * The builder is replayed through `mirrored`, so the authored north half and its 180 degree turn match.
@@ -386,6 +404,7 @@ export function buildShoppingNatal(): MapDef {
   const base = buildShopping({ displayCar: false, frozenFountain: true });
   const b = new MapBuilder();
   b.mirrored(() => decorations(b, base));
+  b.mirrored(() => skatingRink(b));
 
   return {
     ...base,

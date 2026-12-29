@@ -17,7 +17,8 @@ function seeded(seed: number): () => number {
   };
 }
 
-function trip(from: readonly [number, number, number], to: readonly [number, number, number], seconds: number) {
+function trip(from: readonly [number, number, number], to: readonly [number, number, number], seconds: number, arena = { collision, nav }) {
+  const { collision, nav } = arena;
   const state = createPlayerState();
   spawnState(state, from[0], from[1], from[2], 0, WEAPON.RIFLE);
   state.dropping = false;
@@ -60,5 +61,20 @@ describe('bots in the shops and rooms of Shopping Valhalla', () => {
       assert.ok(r.arrived, 'stopped at ' + where(r.state));
       assert.ok(Math.abs(r.state.y - spot.y) <= 20);
     });
+  }
+});
+
+it('routes bots across both Natal rinks through either open end', () => {
+  const natal = getMaps().find((m) => m.id === 'shopping-natal');
+  assert.ok(natal);
+  const collision = new CollisionWorld(natal);
+  const nav = new NavGrid(collision, natal);
+  for (const side of [-1, 1]) {
+    const x = 512 * side, z = -992 * side;
+    assert.equal(nav.nearest(x, 4, z)?.y, 4);
+    for (const dir of [-1, 1]) {
+      const r = trip([x - dir * 200, 0, z], [x + dir * 200, 0, z], 6, { collision, nav });
+      assert.ok(r.arrived, 'stopped at ' + where(r.state));
+    }
   }
 });

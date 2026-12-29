@@ -81,7 +81,7 @@ export type CookVoice = 'fryer' | 'griddle' | 'charcoal' | 'wood' | 'boil';
 export type EscalatorTravel = 'up' | 'down';
 
 /** Which sign a plaque shows. The client keeps each id's text and draws it, so a new id needs a row there. */
-export type PlaqueId = 'frozen-fountain';
+export type PlaqueId = 'frozen-fountain' | 'ice-rink';
 
 /** A floor a lift serves and which side of the shaft its doorway is on: the front faces local -z at yaw 0. */
 export interface LiftStopDoor {

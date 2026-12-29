@@ -29,7 +29,9 @@ test('a frozen fountain is silent: no water loop plays by it, while the running 
 test('each plaque stays off the benchmark walk by a clear margin', () => {
   const tour = TOURS['shopping-natal'];
   const plaques = mapNamed('shopping-natal').props.filter((p) => p.kind === 'plaque');
-  assert.equal(plaques.length, 2);
+  assert.equal(plaques.length, 4);
+  assert.equal(plaques.filter((p) => p.text === 'ice-rink').length, 2);
+  assert.equal(PLAQUE_TEXT['ice-rink'].title, 'PISTA DE GELO');
   for (const p of plaques) {
     tour.forEach((a, i) => {
       const b = tour[(i + 1) % tour.length];

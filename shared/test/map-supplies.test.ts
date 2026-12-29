@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { CollisionWorld, PLAYER_RADIUS, STAND_HEIGHT, getMaps, inSupplyReach } from '../src/index.ts';
 
-// The gift-box stands are a Shopping Valhalla feature: the Mirante is the only place they are built.
+// The gift-box stands are Shopping Valhalla features, and the Sala de Servidores catwalk, where the only other ones are.
 for (const map of getMaps()) {
-  if (!map.id.startsWith('shopping')) {
+  if (!map.id.startsWith('shopping') && map.id !== 'servidores') {
     it(`${map.id} has no supply stands`, () => {
       assert.deepEqual(map.supplies, []);
     });

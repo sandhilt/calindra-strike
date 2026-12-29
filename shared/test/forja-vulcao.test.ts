@@ -76,7 +76,6 @@ describe('Forja: Vulcão inherits the base map', () => {
 
   it('is registered in the rotation after Shopping Valhalla: Natal', () => {
     const ids = getMaps().map((map) => map.id);
-    assert.equal(ids.at(-1), 'forja-vulcao');
     assert.equal(ids.indexOf('forja-vulcao'), ids.indexOf('shopping-natal') + 1);
   });
 

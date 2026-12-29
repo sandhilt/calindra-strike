@@ -1050,12 +1050,35 @@ function buildLifts(items: readonly PropOf<'lift'>[], ctx: PropContext): PropGro
   };
 }
 
+function buildAlarmBeacons(items: readonly PropOf<'alarmBeacon'>[], { statics }: PropContext): PropGroup {
+  for (const { x, y, z } of items) {
+    statics.at(x, y, z)
+      .cylinder(13, 14, 5, 12, 0x29303c, { x: 0, y: 2.5, z: 0 })
+      .cylinder(8, 10, 16, 12, 0xff1826, { x: 0, y: 13, z: 0 })
+      .cylinder(6, 8, 3, 12, 0xff6565, { x: 0, y: 22.5, z: 0 });
+  }
+  return still();
+}
+
+function buildDuctGrilles(items: readonly PropOf<'ductGrille'>[], { statics }: PropContext): PropGroup {
+  for (const { x, y, z, yaw } of items) {
+    // Keep the slats on the jambs so the entire opening reads as walkable.
+    statics.at(x, y, z, yaw).box(112, 8, 5, 0xf2b740, { x: 0, y: 100, z: -2.5 });
+    for (const side of [-52, 52]) {
+      statics.box(8, 96, 5, 0x263646, { x: side, y: 48, z: -2.5 });
+      for (let h = 6; h < 96; h += 12) statics.box(8, 4, 2, 0xa6bdc9, { x: side, y: h, z: -6 });
+    }
+  }
+  return still();
+}
+
 function buildSpeakers(speakers: readonly PropOf<'speaker'>[], { statics }: PropContext): PropGroup {
   const cases: Record<StationId, number> = {
     forja: 0x61503a,
     // near black, since the Vulcão's brown walls and red light swallowed the Forja's brown cabinet
     'forja-vulcao': 0x2a1f22,
     escritorio: 0xddd6c8,
+    servidores: 0x415568,
     shopping: 0xe8e9e5,
     'shopping-natal': 0xe8e9e5,
   };
@@ -1250,6 +1273,8 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   cook: still,
   lavaDrain: (items, { profile, materialOf }) => buildLavaDrains(items, profile, materialOf('lava')),
   speaker: buildSpeakers,
+  alarmBeacon: buildAlarmBeacons,
+  ductGrille: buildDuctGrilles,
   securityCamera: buildSecurityCameras,
   adScreen: buildAdScreens,
   neonWash: buildNeonWashes,

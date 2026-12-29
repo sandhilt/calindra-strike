@@ -19,6 +19,10 @@ const FORJA_TOUR: readonly TourPoint[] = [
 
 export const TOURS: Record<string, readonly TourPoint[]> = {
   forja: FORJA_TOUR,
+  servidores: [
+    { x: 0, z: -288 }, { x: 288, z: -288 }, { x: 288, z: 288 },
+    { x: -288, z: 288 }, { x: -288, z: -288 },
+  ],
   'forja-vulcao': FORJA_TOUR,
   escritorio: [
     { x: 0, z: -125 }, { x: 470, z: -125 },

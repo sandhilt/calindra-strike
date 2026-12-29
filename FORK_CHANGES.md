@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-29
 
+- Sala de Servidores (`servidores`), a sixth map and the last in the rotation: a data centre with a glass-walled reboot room (the solid desk is `MapDef.terminal`), four doors with alarm beacons, rack aisles, a cooling corner and a catwalk. Its air ducts are solid sheet-metal tunnels with ten mouths (`MapDef.ductMouths`, `shared/src/maps/servidores.ts`), and its station is `servidores` (Rádio Ping, a procedural song, no track file). `PROTOCOL_VERSION` is 64 (was 62); 63 is kept for the Fecha Negócio mode on `feat/fecha-negocio`. The map x mode count in `server/test/config.test.ts` is 44 (was 37), and `forja-vulcao`'s rotation test no longer insists it is the last map.
 - A fallen player's gun lies on the floor for 10 seconds by default (was 15): `LOOT_BAG_LIFETIME_SECONDS` and the `LOOT_BAG_SECONDS` default in `.env.example` and `compose.yaml`. An operator's value still wins. The release video's narration script and card say 10 as well; the v13 cut still says 15. Server only, no protocol change.
 - Speaker music is about 6 dB louder at every slider setting (`MUSIC_BASE_GAIN` 0.12 to 0.24 in `client/src/game/audio.ts`); the default music slider (0.8) is unchanged, so new players get the same +6 dB.
 - Rain, wind, hush and thunder go through one weather bus and play at 55% of their old full level by default. New setting `WEATHER_VOLUME_MAX` (0 to 100, default 55, `.env.example`, `docs/hosting.md`), sent in the welcome as the additive `weatherVolumeMax`; 100 restores the old level.

@@ -454,7 +454,7 @@ function nearestSiteUnits(game: Game, p: ServerPlayer): number {
   return Math.min(...allBombSites(game.map, bases).map(site => Math.hypot(p.state.x - site.x, p.state.z - site.z)));
 }
 
-for (const mapId of ['forja', 'forja-vulcao', 'escritorio', 'shopping', 'shopping-natal']) {
+for (const mapId of ['forja', 'forja-vulcao', 'escritorio', 'shopping', 'shopping-natal', 'servidores']) {
   it('the first drop and every respawn of either side stay clear of all four sites on ' + mapId, () => {
     let seed = 12345;
     const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
@@ -512,7 +512,7 @@ for (const mapId of ['shopping', 'shopping-natal']) {
   }
 }
 
-for (const mapId of ['forja', 'escritorio', 'shopping', 'shopping-natal']) {
+for (const mapId of ['forja', 'escritorio', 'shopping', 'shopping-natal', 'servidores']) {
   it('reports site B in the plant event and trailing snapshot index on ' + mapId, () => {
     const { game, attacker, messages } = setup(5, 'defuse', () => 0.5, [mapId]);
     const bases = defuseBases(game.map, (x, z) => game.world.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS));

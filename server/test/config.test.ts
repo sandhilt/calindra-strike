@@ -29,7 +29,7 @@ describe('map and mode selection', () => {
     const cfg = loadConfig();
     assert.deepEqual(cfg.modes, ['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana']);
     const game = new Game({ ...base, modes: cfg.modes, maps: cfg.maps });
-    assert.equal((game.combos).length, 37); // hora de almoçar only on maps with a food court (Shopping x2); 5 maps x 8 modes minus 3
+    assert.equal((game.combos).length, 44); // 6 maps x 7 modes, plus hora de almoçar on the two malls
     assert.deepEqual(new Set(game.combos.map((combo) => combo.mode)), new Set(['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana']));
     assert.deepEqual(cfg.maps, []);
   });

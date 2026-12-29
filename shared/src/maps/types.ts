@@ -81,7 +81,7 @@ export type CookVoice = 'fryer' | 'griddle' | 'charcoal' | 'wood' | 'boil';
 export type EscalatorTravel = 'up' | 'down';
 
 /** Which sign a plaque shows. The client keeps each id's text and draws it, so a new id needs a row there. */
-export type PlaqueId = 'frozen-fountain' | 'ice-rink';
+export type PlaqueId = 'frozen-fountain' | 'ice-rink' | 'backup' | 'uptime';
 
 /** A floor a lift serves and which side of the shaft its doorway is on: the front faces local -z at yaw 0. */
 export interface LiftStopDoor {
@@ -95,6 +95,8 @@ export interface LiftStopDoor {
  * The client keeps one builder per kind (`PROP_BUILDERS`), so a new kind fails the typecheck until it is drawn.
  */
 export type MapProp =
+  | { kind: 'alarmBeacon'; x: number; y: number; z: number }
+  | { kind: 'ductGrille'; x: number; y: number; z: number; yaw: number }
   | { kind: 'saleEasel'; brand: SaleBrand; x: number; y: number; z: number; yaw: number; percent: number }
   | { kind: 'saleRibbon'; x: number; y: number; z: number; yaw: number; width: number; height: number; brand: SaleBrand }
   | { kind: 'recycleBin'; x: number; y: number; z: number; yaw: number }
@@ -205,6 +207,13 @@ export function floorAt(floors: readonly { y: number; name: string }[], y: numbe
 export interface DeliverySpot { x: number; y: number; z: number; name: string }
 
 export interface MapDef {
+  /** Centre of the reboot desk at floor height. Approach from beside the solid desk. */
+  terminal?: Vec3;
+  /**
+   * The grille of each duct opening, at floor height, with the way it faces out (player yaw). A player stands 24 units
+   * back inside the duct from it: that is where a zombie respawns out of the mouth.
+   */
+  ductMouths?: readonly (Vec3 & { yaw: number })[];
   deliveries: readonly DeliverySpot[];
   id: string;
   name: string;

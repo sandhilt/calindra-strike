@@ -14,6 +14,28 @@ const PHRYGIAN = [0, 1, 3, 5, 7, 8, 10] as const;
  * song. Every number is a tuning value.
  */
 export const SONGS: Record<StationId, Song> = {
+  // Rádio Ping: a clipped arpeggio against a steady pulse, with a delayed bell answering it.
+  servidores: {
+    bpm: 112,
+    root: 42,
+    scale: MINOR,
+    progression: [{ degree: 0, seventh: true }, { degree: 3 }, { degree: 5, seventh: true }, { degree: 2 }],
+    bars: 32,
+    drums: bar('x...x...x...x...', '....x.......x..o', '..x...x...x..ox.', 0.4),
+    fill: bar('x...x..ox.....x.', '....x...o.o.xx..', '..x...x...x.....', 0.4),
+    comping: 'arpeggio',
+    bass: 'roots',
+    melodyRhythm: grid('x..o..x...o.x...'),
+    melodyRests: [1, 3, 7],
+    instruments: {
+      lead: { wave: 'bell', attack: 0.006, decay: 0.4, sustain: 0.12, release: 0.3, cutoffHz: 2600, gain: 0.26 },
+      chords: { wave: 'triangle', attack: 0.008, decay: 0.12, sustain: 0.25, release: 0.1, cutoffHz: 1300, gain: 0.24 },
+      bass: { wave: 'saw', attack: 0.02, decay: 0.3, sustain: 0.45, release: 0.1, cutoffHz: 250, gain: 0.32 },
+    },
+    echo: [0.75, 0.28, 0.2],
+    drumGain: 0.55,
+    seed: 7919,
+  },
   // Rock de oficina: E minor power chords in eighths over a straight rock beat.
   forja: {
     bpm: 128,

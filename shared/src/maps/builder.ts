@@ -153,9 +153,11 @@ export class MapBuilder {
         const [x2, z2] = this.rotXZ(p.x2, p.z2);
         return { ...p, x, z, x2, z2 };
       }
+      case 'alarmBeacon':
       case 'ceilingFan':
       case 'fountain':
         return { ...p, x, z };
+      case 'ductGrille':
       case 'speaker':
       case 'securityCamera':
       case 'santa':

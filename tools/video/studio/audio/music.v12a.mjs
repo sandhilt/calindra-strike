@@ -254,7 +254,7 @@ const styles={
   natal:['bgcad','snow'],zpc:['fcbgga','toy'],detail:['xdbga','tick'],
   reload:['xga','heavy'],move:['dbfcga','drive'],fun:['fc','toy'],
   agents:['xbgaxfga','chip'],day:['fbcdg','pad'],sky:['gxbdgba','pad'],
-  sons:['f','keys'],lojas:['fcbadbg','toy'],miudos:['cfgb','toy'],pecas:['dbxa','drive'],poder:['xga','heavy'],chao:['xd','tick'],locutor:['dbx','heavy'],
+  sons:['f','keys'],reinos:['adgxfb','heavy'],grade:['gdfxac','drive'],lojas:['fcbadbg','toy'],miudos:['cfgb','toy'],pecas:['dbxa','drive'],poder:['xga','heavy'],chao:['xd','tick'],locutor:['dbx','heavy'],
   radio:['fcga','tick'],plateia:['fbcd','toy'],graficos:['xbga','chip'],forja:['xgbx','heavy'],konami:['fcga','chip'],mais:['dbfc','drive'],mapas:['dbfcga','drive'],
   vulcao:['xgbga','heavy'],erupcao:['xgxba','heavy'],trajes:['fcbgda','toy'],molhado:['gbdga','pad'],close:['dbfgbaa','build']
 }

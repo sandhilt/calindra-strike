@@ -78,6 +78,9 @@ const GRILLE_THICKNESS_UNITS = 6;
 
 export interface BarrierBox { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number }
 
+export const insideBox = (box: BarrierBox, at: Vec3): boolean =>
+  at.x >= box.minX && at.x <= box.maxX && at.y >= box.minY && at.y <= box.maxY && at.z >= box.minZ && at.z <= box.maxZ;
+
 export function barrierBox(def: BarrierDef): BarrierBox {
   const deep = (def.kind === 'grille' ? GRILLE_THICKNESS_UNITS : DOOR_THICKNESS_UNITS) / 2;
   const [hx, hz] = def.along === 'x' ? [def.width / 2, deep] : [deep, def.width / 2];

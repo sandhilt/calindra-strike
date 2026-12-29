@@ -155,7 +155,7 @@ test('the Christmas outfits wear the festive boxes of their kit, not a copy', ()
 
 test('the Nordic outfits are in the table and each has its own boxes', () => {
   const nordic = OUTFITS.filter((o) => o.group === 'nordic' && o.key !== 'viking');
-  assert.equal(nordic.length, Object.keys(NORDIC_OUTFIT_KITS).length, 'six Nordic outfits beside the viking');
+  assert.equal(nordic.length, Object.keys(NORDIC_OUTFIT_KITS).length, 'nine Nordic outfits beside the viking');
   const shapes = new Set<string>();
   for (const kit of kits()) shapes.add(JSON.stringify([kit.head, kit.torso, kit.feet]));
   assert.equal(shapes.size, kits().length, 'no two outfits share the same boxes');

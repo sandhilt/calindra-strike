@@ -2,8 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, PROTOCOL_VERSION, WEAPON, WEAPON_COUNT, BTN, BTN_MASK, RF_AIM, RF_GOLD, RF_JAM, RF_SHIELD, RF_SHIELD_UP, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, hasEconomy, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags, NO_OUTFIT, OUTFITS } from '../src/index.ts';
 
-it('uses protocol 64, whose Shopping store walls and shelves are solid', () => {
-  assert.equal(PROTOCOL_VERSION, 64);
+it('uses protocol 65 for the four new realm outfit ids', () => {
+  assert.equal(PROTOCOL_VERSION, 65);
 });
 
 describe('buy messages', () => {

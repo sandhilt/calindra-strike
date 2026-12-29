@@ -164,7 +164,7 @@ export function renderOutfitScreen(app: HTMLElement, settings: Settings, opts: O
 
   paintSelection();
   app.replaceChildren(root);
-  cards[selected].focus({ preventScroll: true });
+  cards[selected].focus();
 
   void currentMapName().then((mapName) => {
     if (disposed || mapName === null) return;

@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `ee3a00bf`
+- Covered through: `b78f8ba5`
 
 ## Log
 
@@ -15,6 +15,8 @@ Changes made after the baseline, newest day first.
 - Shift with the jump key during the death replay skips it and keeps replays off until the match changes (in memory only, `ClientGame.replaysMuted`, `armReplay`). The respawn wait is the server's and does not change. Client only.
 - The iPera sign in the Shopping draws a real pear (narrow neck, wide bottom, bent stem and leaf) instead of two stacked circles (`render/store-signs.ts`). Look only.
 - Vulcão bots finish a shelter jump before steering to the next waypoint, so they can land on the crate and stay above the flood (`server/src/bot.ts`).
+- Players and bots can wear Gigante de Fogo, Elfo da Luz, Freya and Níðhöggr, completing the nine realms. The Nordic shelf fits eleven cards and scrolls on smaller screens. Protocol 65 adds outfit ids 15 to 18 in `shared/src/outfit.ts`.
+- The death replay rewinds the lava surface along with the eruption in `client/src/game`.
 - Nobody can hide inside the Shopping's store fittings any more, on both Shopping maps. The bookcases in the Livraria da Travessura and every `wallShelves` unit only had a low solid plinth, so a player stepped onto it and stood inside the goods. The side walls of every ground floor store were look only, with a 32 unit gap behind them where a player was out of sight from the whole shop. Both are solid now (`shell`, `Room.shelfCore`), and the gap is filled (`storefronts`). Protocol 64: an older client would predict its player into them. Test: `shared/test/store-hiding.test.ts`.
 - The death camera gains a vignette and a replay from the killer’s eyes or behind the victim (`spectate/replay.ts`). Jump skips it. **jogo → replay da morte** turns it off and keeps the vignette. Client only.
 - A fallen player's gun lies on the floor for 10 seconds by default (was 15): `LOOT_BAG_LIFETIME_SECONDS` and the `LOOT_BAG_SECONDS` default in `.env.example` and `compose.yaml`. An operator's value still wins. The release video's narration script and card say 10 as well; the v13 cut still says 15. Server only, no protocol change.

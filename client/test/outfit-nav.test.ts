@@ -88,3 +88,14 @@ test('the preview never steps back in time, and a stall is cut short', () => {
   assert.equal(previewStepSeconds(1016, 1000), 0.016);
   assert.equal(previewStepSeconds(9000, 1000), 0.1);
 });
+
+test('arrows reach the last Nordic card and continue onto the Christmas shelf', () => {
+  const ids = SHELVES.map(({ group }) => OUTFITS.flatMap((o, id) => shelfOf(o) === group ? [id] : []));
+  const [house, nordic, christmas] = ids;
+  assert.equal(nordic.length, 11);
+  const cards = grid([house, nordic.slice(0, 6), nordic.slice(6), christmas]);
+  assert.equal(nearestOutfit(cards, nordic[4], 'ArrowDown'), 18);
+  assert.equal(nearestOutfit(cards, 18, 'ArrowLeft'), 17);
+  assert.equal(nearestOutfit(cards, 16, 'ArrowDown'), christmas[2]);
+  assert.equal(startingOutfit(18), 18);
+});

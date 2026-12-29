@@ -55,6 +55,9 @@ describe('player outfits in the roster', () => {
     };
     assert.equal(botOutfitAt(0), 1, 'the first real outfit, not the plain soldier');
     assert.equal(botOutfitAt(0.999), OUTFITS.length - 1, 'the last outfit of the table');
+    for (const id of [15, 16, 17, 18]) {
+      assert.equal(botOutfitAt((id - 0.5) / (OUTFITS.length - 1)), id);
+    }
   });
 
   it('takes the outfit of the new hello when a player reconnects with its token', () => {

@@ -26,6 +26,9 @@ test('the join tool lists every outfit key and defaults to none', () => {
 
 test('the join tool sends an outfit as its index in the table', () => {
   assert.equal(handedTo({ outfit: 'frog' }).outfit, OUTFITS.findIndex(({ key }) => key === 'frog'));
+  for (const [i, outfit] of ['fire-giant', 'light-elf', 'freya', 'nidhogg'].entries()) {
+    assert.equal(handedTo({ outfit }).outfit, 15 + i);
+  }
   assert.equal(handedTo({ outfit: 'none' }).outfit, NO_OUTFIT);
 });
 

@@ -2,7 +2,8 @@
 export type OutfitKey =
   | 'none' | 'honey-bear' | 'frog' | 'capybara' | 'debug-duck' | 'viking'
   | 'santa' | 'elf' | 'reindeer'
-  | 'odin' | 'valkyrie' | 'frost-giant' | 'fenrir-wolf' | 'forge-dwarf' | 'draugr';
+  | 'odin' | 'valkyrie' | 'frost-giant' | 'fenrir-wolf' | 'forge-dwarf' | 'draugr'
+  | 'fire-giant' | 'light-elf' | 'freya' | 'nidhogg';
 
 /** The shelf an outfit stands on in the outfit screen. */
 export type OutfitGroup = 'house' | 'nordic' | 'christmas';
@@ -32,6 +33,10 @@ export const OUTFITS = [
   { key: 'fenrir-wolf', group: 'nordic', name: 'Lobo Fenrir', blurb: 'Com a corrente arrebentada' },
   { key: 'forge-dwarf', group: 'nordic', name: 'Anão da Forja', blurb: 'Barba ruiva e óculos de solda' },
   { key: 'draugr', group: 'nordic', name: 'Draugr', blurb: 'Olhos azuis e elmo enferrujado' },
+  { key: 'fire-giant', group: 'nordic', name: 'Gigante de Fogo', blurb: 'Da linhagem de Surtr, em Muspelheim' },
+  { key: 'light-elf', group: 'nordic', name: 'Elfo da Luz', blurb: 'Diadema de ouro de Alfheim' },
+  { key: 'freya', group: 'nordic', name: 'Freya', blurb: 'Deusa de Vanaheim com manto de falcão' },
+  { key: 'nidhogg', group: 'nordic', name: 'Níðhöggr', blurb: 'Dragão de Niflheim que rói as raízes de Yggdrasil' },
 ] as const satisfies readonly OutfitDef[];
 
 export type OutfitId = number;

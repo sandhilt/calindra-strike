@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { RADIO_LINES, RADIO_MENUS, parseClientMessage, radioLine, radioLineAt, radioMenuById } from '../src/index.ts';
 
 describe('radio table', () => {
-  it('has the five menus on Z, X, V, B and N with the agreed lines', () => {
-    assert.deepEqual(RADIO_MENUS.map((m) => [m.key, m.id, m.lines.length]), [['KeyZ', 'comandos', 6], ['KeyX', 'grupo', 6], ['KeyV', 'respostas', 9], ['KeyB', 'calindra', 9], ['KeyN', 'calindra-2', 2]]);
+  it('has the five menus on Z, X, V, M and N with the agreed lines', () => {
+    assert.deepEqual(RADIO_MENUS.map((m) => [m.key, m.id, m.lines.length]), [['KeyZ', 'comandos', 6], ['KeyX', 'grupo', 6], ['KeyV', 'respostas', 9], ['KeyM', 'calindra', 9], ['KeyN', 'calindra-2', 2]]);
     assert.deepEqual(radioMenuById('calindra')?.lines.map((l) => l.text), ['Borumbaaa!', 'O cachorro comeu minha branch!', 'Aí é cabeçada!', 'Hoje é quarta-feira, meus bacanos!', 'Eiiiitriiiiii!',
       'ninguém é obrigado estar aqui', 'esses cara do back e do front', 'roda nem um yarn test', 'A batata tá azeitada',
     ]);

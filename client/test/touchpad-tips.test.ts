@@ -60,6 +60,6 @@ test('a partial wheel rebind names only the wheel that still switches weapons', 
 });
 
 test('the aim tip lists the radio keys that cannot be bound and the sensitivity tip names its tab', () => {
-  assert.match(tipText({}, 'Mirar'), /Z, X, V, B, N são do rádio/);
+  assert.match(tipText({}, 'Mirar'), /Z, X, V, M, N são do rádio/);
   assert.match(tipText({}, 'Sensibilidade'), /aba jogo/);
 });

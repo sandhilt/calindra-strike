@@ -14,7 +14,7 @@ Choose clássico or sound-new in the in-game sound pack menu. The separate anunc
 
 ## Radio lines (Calindra menu)
 
-Press B for Calindra or N for Calindra 2. The in-game menus, server validation, MCP `radio` tool and bots all read `RADIO_MENUS` in `shared/src/radio.ts`. Calindra fills its nine slots, and Calindra 2 has room for more lines.
+Press M for Calindra or N for Calindra 2. The in-game menus, server validation, MCP `radio` tool and bots all read `RADIO_MENUS` in `shared/src/radio.ts`. Calindra fills its nine slots, and Calindra 2 has room for more lines.
 
 - **Append at the end.** The wire carries an id built from the position (menu number times ten plus the slot, so Calindra uses 41-49 and Calindra 2 uses 51-52). Inserting or reordering changes what the existing ids mean for a client or an MCP agent built before the change.
 - **Nine lines at most.** Players pick a line with the digits 1-9; a test fails past nine.

@@ -72,7 +72,7 @@ The game validates client messages, limits traffic and commands, sanitizes names
 
 ## Controls
 
-`WASD` move · `Space` jump · `Ctrl`/`C` crouch (dive while skydiving) · `Alt` walk silently · `1 2 3` / wheel / `Q` weapons · `R` reload · `Mouse 2` aim or scope · `M` buy menu · `Tab` scoreboard · `Y` chat · `Esc` menu. Gameplay keys can be changed in the lobby. The full list, sprint, slide, lean and prone, graphics tiers and debug mode are in [docs/controls.md](docs/controls.md).
+`WASD` move · `Space` jump · `Ctrl`/`C` crouch (dive while skydiving) · `Alt` walk silently · `1 2 3` / wheel / `Q` weapons · `R` reload · `Mouse 2` aim or scope · `B` buy menu · `Tab` scoreboard · `Y` chat · `Esc` menu. Gameplay keys can be changed in the lobby. The full list, sprint, slide, lean and prone, graphics tiers and debug mode are in [docs/controls.md](docs/controls.md).
 
 ## Play with an AI agent (MCP)
 

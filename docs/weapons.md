@@ -21,6 +21,12 @@ Detail moved out of `AGENTS.md`, which keeps the cross-cutting rules and an inde
 - **Reload framing.** While a reload tilts a gun, `ViewModel.keepInFrame` moves the whole weapon so the hand on the grip stays in the view and no glove or magazine comes nearer the eye than `MIN_EYE_UNITS`. A track that needs a hand above the gun or a magazine out toward the eye should be rewritten instead: `reload-sight.test.ts` also fails a loading forearm that crosses the receiver.
 - **Loose rounds.** A shell, a rifle cartridge or a clip round is as thick as its gun's bore, from one rule (`roundRadius` in `client/src/game/render/calibre.ts`), and `reload-sight.test.ts` holds every gun's loose rounds to 0.6 to 1.3 times the bore.
 
+## Uniforms
+
+- `client/src/game/render/uniforms.ts` dresses a figure in cloth and gear instead of the player colour: `task-force` (woodland camouflage, helmet, plate carrier, pack and holster), `zombie` (torn clothes, open jaw, arms held out) and `scientist` (open lab coat). `uniformLook(id)` in `avatar.ts` gives the `AvatarLook`. A new uniform is a row in `UNIFORMS`.
+- The cloth is a tile drawn once on a canvas from a fixed sequence, so every client sees the same pattern. `clothBox` keeps its scale equal on every part. The gear is one merged geometry per joint, shared by everyone who wears it, so a uniform costs about the same draw calls as an outfit.
+- The Eitri mark on the chest and the back takes the uniform's colour: green on soldiers, red on zombies, white on scientists. No uniform shows the player colour, and `setVest` does nothing on one, because the plates are part of it.
+
 ## Visible vest
 
 - A figure wears the vest while its snapshot row has `RF_VEST` (`armor > 0` on the server). `Avatar.setVest` builds the mesh the first time and hides it afterwards: one geometry for every figure (`vestGeometry` in `client/src/game/render/vest.ts`), one vertex-coloured material per figure so spawn protection fades it, and at most one more draw call. It is gameplay information, so it has no `QualityProfile` column.

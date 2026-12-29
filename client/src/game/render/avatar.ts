@@ -9,10 +9,12 @@ import { firingPistol, type PistolHand } from './dual-pistols.ts';
 import { buildWeapon, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
 import { festiveGeometry, festiveKitFor } from './festive-kits.ts';
 import { outfitKitFor, outfitParts, shirtColorFor } from './outfit-kits.ts';
+import { clothBox, clothMaterialParams, markTexture, UNIFORMS, type Uniform, uniformGear, type UniformId } from './uniforms.ts';
 import { vestGeometry } from './vest.ts';
 import { avatarHand } from '../shield-view.ts';
 
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const markGeo = new THREE.PlaneGeometry(1, 1);
 
 function outfitMesh(geometry: THREE.BufferGeometry, material: THREE.Material): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, material);
@@ -25,6 +27,14 @@ function part(parent: THREE.Object3D, w: number, h: number, d: number, m: THREE.
   mesh.scale.set(w, h, d);
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+/** A part cut from cloth: the box keeps its real size, so the pattern is not stretched. */
+function clothPart(parent: THREE.Object3D, w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
+  const mesh = outfitMesh(clothBox(w, h, d), m);
+  mesh.position.set(x, y, z);
   parent.add(mesh);
   return mesh;
 }
@@ -85,10 +95,19 @@ export interface AvatarLook {
   boots: string;
   /** A figure that sits down (the colleagues): its legs bend at the knee, with a thigh and a shin each. Absent counts as false, so a soldier keeps one-piece legs. */
   sits?: boolean;
+  /** Unarmed arms point forward instead of hanging. Absent counts as false. */
+  reaches?: boolean;
+  /** Cloth and gear worn instead of the player colour (`UNIFORMS`): the zombie mode's teams and the base's staff. */
+  uniform?: UniformId;
 }
 const SOLDIER_LOOK: AvatarLook = { armed: true, trim: '#232322', pants: '#30302e', boots: '#151515' };
 /** Hora de almoçar colleagues: the same figure, white from head to toe and unarmed. */
 export const COLLEAGUE_LOOK: AvatarLook = { armed: false, trim: '#dcdcd6', pants: '#ecece8', boots: '#d2d2cc', sits: true };
+/** A figure in uniform. Zombies carry nothing and reach out with both arms. */
+export function uniformLook(id: UniformId): AvatarLook {
+  const { trim, boots } = UNIFORMS[id];
+  return { armed: id === 'task-force', trim, pants: trim, boots, uniform: id, reaches: id === 'zombie' };
+}
 /** The soldier at Christmas: the same figure with a kit on, for maps flagged `festive`. */
 export const FESTIVE_SOLDIER_LOOK: AvatarLook = { ...SOLDIER_LOOK, festive: true };
 /** The colleague at Christmas, dressed the same way. */
@@ -110,6 +129,9 @@ const LEFT_ARM_TOE_IN_RAD = Math.atan2(13, 19);
 const SHIELD_HOLD_X_UNITS = -5;
 /** Unarmed arms hang by the sides instead of pointing a gun forward (radians around the shoulders). */
 const HANGING_ARMS_RAD = -1.35;
+/** Length of a zombie's outstretched arm, and how much each arm sways up and down as it walks (model units and radians, tuning). */
+const REACH_ARM_UNITS = 20;
+const REACH_SWAY_RAD = 0.14;
 
 export interface AvatarPose {
   speed: number;
@@ -222,12 +244,15 @@ export class Avatar {
     this.look = look;
     const kit = look.outfit === undefined ? null : outfitKitFor(look.outfit);
     const parts = kit ? outfitParts(kit, look.shirt !== undefined) : null;
-    const body = this.mat({ color, roughness: 0.6 });
-    const headBody = look.helmet === undefined ? body : this.mat({ color: look.helmet, roughness: 0.6 });
+    const uniform = look.uniform === undefined ? null : UNIFORMS[look.uniform];
+    const cutPart = uniform ? clothPart : part;
+    const body = this.mat(uniform ? clothMaterialParams(uniform.cloth) : { color, roughness: 0.6 });
+    const headBody = uniform ? this.mat({ color: uniform.skin, roughness: 0.75 }) : look.helmet === undefined ? body : this.mat({ color: look.helmet, roughness: 0.6 });
     const dark = this.mat({ color: look.trim, roughness: 0.8 });
-    const pants = this.mat({ color: look.pants, roughness: 0.9 });
+    const pants = this.mat(uniform ? clothMaterialParams(uniform.trousers) : { color: look.pants, roughness: 0.9 });
+    const hands = uniform ? this.mat({ color: uniform.gloves, roughness: 0.9 }) : dark;
     const lime = this.mat({ color: '#a5fa00', emissive: '#a5fa00', emissiveIntensity: 0.9 });
-    const visor = this.mat({ color: '#0b0c0b', roughness: 0.1, metalness: 0.8, emissive: '#1d2f05', emissiveIntensity: 1 });
+    const visor = this.mat({ color: uniform?.lens ?? '#0b0c0b', roughness: 0.1, metalness: 0.8, emissive: uniform?.glow ?? '#1d2f05', emissiveIntensity: 1 });
     const boots = this.mat({ color: look.boots, roughness: 0.9 });
 
     this.upper.name = CORPSE_RIG_NAMES.upper;
@@ -254,10 +279,10 @@ export class Avatar {
         leg.add(knee);
         this.knees.push(knee);
       } else {
-        part(leg, 9, 28, 10, pants, 0, -14, 0);
+        cutPart(leg, 9, 28, 10, pants, 0, -14, 0);
         if (!parts?.feet) part(leg, 10, 5, 12.8, boots, 0, -29.5, -1.6);
       }
-      part(leg, 9.4, 4, 2, dark, 0, -12, -5.2);
+      if (!uniform) part(leg, 9.4, 4, 2, dark, 0, -12, -5.2);
       this.root.add(leg);
     }
 
@@ -265,12 +290,15 @@ export class Avatar {
     // The belt ends where the torso starts (y 3.5), so their faces do not share a plane over the waist.
     part(this.upper, 24, 6, 14, dark, 0, 0.5, 0);
     if (parts) this.upper.add(outfitMesh(parts.playerTorso, body));
-    else part(this.upper, AVATAR_TORSO_WIDTH, 21, AVATAR_TORSO_DEPTH, body, 0, 14, 0);
-    part(this.upper, 19, 14, 2.4, dark, 0, 14, -8);
-    part(this.upper, 19.2, 1.8, 2.4, lime, 0, 19, -8.2);
-    part(this.upper, 17, 18, AVATAR_PACK_DEPTH, dark, 0, 14, AVATAR_PACK_Z);
-    part(this.upper, 7, 7, 8, body, -14, 22, 0);
-    part(this.upper, 7, 7, 8, body, 14, 22, 0);
+    else cutPart(this.upper, AVATAR_TORSO_WIDTH, 21, AVATAR_TORSO_DEPTH, body, 0, 14, 0);
+    // The uniform's gear takes the place of the plain chest plate and pack.
+    if (!uniform) {
+      part(this.upper, 19, 14, 2.4, dark, 0, 14, -8);
+      part(this.upper, 19.2, 1.8, 2.4, lime, 0, 19, -8.2);
+      part(this.upper, 17, 18, AVATAR_PACK_DEPTH, dark, 0, 14, AVATAR_PACK_Z);
+    }
+    cutPart(this.upper, 7, 7, 8, body, -14, 22, 0);
+    cutPart(this.upper, 7, 7, 8, body, 14, 22, 0);
     this.root.add(this.upper);
 
     this.head.position.set(0, AVATAR_HEAD_Y - AVATAR_HIP_Y, 0);
@@ -279,10 +307,11 @@ export class Avatar {
       this.head.add(outfitMesh(parts.helmet, headBody));
     } else {
       part(this.head, AVATAR_HEAD_WIDTH, 12, AVATAR_HEAD_WIDTH, headBody, 0, 8.5, 0);
-      part(this.head, 15, 3, 15, dark, 0, 13.5, 0);
+      if (!uniform) part(this.head, 15, 3, 15, dark, 0, 13.5, 0);
     }
     part(this.head, 12, 5, 2, visor, 0, 8, -7.4);
-    part(this.head, 12.2, 0.8, 2.0, lime, 0, 5.4, -7.5);
+    if (uniform && look.uniform) this.wear(uniform, look.uniform);
+    else part(this.head, 12.2, 0.8, 2.0, lime, 0, 5.4, -7.5);
     if (look.festive) {
       const kit = new THREE.Mesh(festiveGeometry(festiveKitFor(name)), this.mat({ vertexColors: true, roughness: 0.85 }));
       kit.castShadow = true;
@@ -317,16 +346,16 @@ export class Avatar {
     this.mount.position.set(0, 22, 0);
     // Both arms start under the shoulder pads (x = ±SHOULDER_X) and angle in to the hands on the gun, instead of sprouting from the chest.
     this.rightArm.position.set(SHOULDER_X, 0, 0);
-    const armR = part(this.rightArm, 6, 6, 15, body, -3, -3, -7);
+    const armR = cutPart(this.rightArm, 6, 6, 15, body, -3, -3, -7);
     armR.rotation.y = RIGHT_ARM_TOE_IN_RAD;
     this.wrist.position.set(-6, -5, -14);
-    part(this.wrist, 5, 5, 5, dark, 0, 0, 0);
+    part(this.wrist, 5, 5, 5, hands, 0, 0, 0);
     this.rightArm.add(this.wrist);
     this.mount.add(this.rightArm);
     this.mount.add(this.supportArm);
-    const armL = part(this.supportArm, 6, 6, 23, body, -SHOULDER_X / 2, -3, -9.5);
+    const armL = cutPart(this.supportArm, 6, 6, 23, body, -SHOULDER_X / 2, -3, -9.5);
     armL.rotation.y = -LEFT_ARM_TOE_IN_RAD;
-    this.supportFist = part(this.supportArm, 5, 5, 5, dark, 0, -3, -19);
+    this.supportFist = part(this.supportArm, 5, 5, 5, hands, 0, -3, -19);
     this.upper.add(this.mount);
 
     // skydive canopy
@@ -358,7 +387,42 @@ export class Avatar {
     this.root.add(this.tag);
 
     if (look.armed) this.setWeapon(WEAPON.RIFLE);
-    else this.supportArm.visible = false;
+    else if (!look.reaches) this.supportArm.visible = false;
+    if (look.reaches) this.reachOut(armR, armL);
+  }
+
+  /** Dresses the joints in the uniform's gear and lays the Eitri mark on the chest and the back. */
+  private wear(uniform: Uniform, id: UniformId): void {
+    const parts = uniformGear(id);
+    const material = this.mat({ vertexColors: true, roughness: 0.88 });
+    this.head.add(outfitMesh(parts.head, material));
+    this.upper.add(outfitMesh(parts.torso, material));
+    if (parts.leftLeg) this.legL.add(outfitMesh(parts.leftLeg, material));
+    if (parts.rightLeg) this.legR.add(outfitMesh(parts.rightLeg, material));
+    const paint = new THREE.MeshStandardMaterial({
+      map: markTexture(), color: uniform.mark, emissive: uniform.mark, emissiveIntensity: 0.18, roughness: 0.8,
+      alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    });
+    this.materials.push(paint);
+    for (const spot of uniform.marks) {
+      const mark = new THREE.Mesh(markGeo, paint);
+      mark.name = 'eitri-mark';
+      mark.scale.set(spot.size, spot.size, 1);
+      mark.position.set(spot.x, spot.y, spot.z);
+      if (!spot.back) mark.rotation.y = Math.PI;
+      this.upper.add(mark);
+    }
+  }
+
+  /** Both arms straight ahead of the shoulders, the same length, with the fists at their ends. */
+  private reachOut(armR: THREE.Mesh, armL: THREE.Mesh): void {
+    for (const [arm, side, length] of [[armR, 1, 15], [armL, -1, 23]] as const) {
+      arm.scale.z = REACH_ARM_UNITS / length;
+      arm.rotation.y = 0;
+      arm.position.set(side > 0 ? 0 : -SHOULDER_X, -3, -REACH_ARM_UNITS / 2);
+    }
+    this.wrist.position.set(0, -3, -REACH_ARM_UNITS - 1);
+    this.supportFist.position.set(-SHOULDER_X, -3, -REACH_ARM_UNITS - 1);
   }
 
   private mat(p: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial {
@@ -420,6 +484,8 @@ export class Avatar {
 
   /** Puts the vest on or takes it off: a player wears one while it has armour left. */
   setVest(worn: boolean): void {
+    // A uniform already carries its plates, so the vest would only cut through them.
+    if (this.look.uniform !== undefined) return;
     if (worn === (this.vest?.visible ?? false)) return;
     if (!this.vest) {
       this.vest = outfitMesh(vestGeometry(), this.mat({ vertexColors: true, roughness: 0.85 }));
@@ -497,7 +563,7 @@ export class Avatar {
     for (const knee of this.knees) knee.rotation.x = -SEATED_THIGH_RAD * seat;
 
     this.recoil = Math.max(0, this.recoil - dt * 10);
-    this.mount.rotation.x = this.look.armed ? p.pitch * 0.85 + (this.weapon?.pistols ? 0 : this.recoil * 0.12) + (p.reloading ? -0.5 : 0) : HANGING_ARMS_RAD;
+    this.mount.rotation.x = this.look.armed ? p.pitch * 0.85 + (this.weapon?.pistols ? 0 : this.recoil * 0.12) + (p.reloading ? -0.5 : 0) : this.look.reaches ? p.pitch * 0.5 + REACH_SWAY_RAD * stride : HANGING_ARMS_RAD;
     if (this.look.armed) this.mount.rotation.x += AIM_LIFT_RAD * smoothBlend(this.aimT) * (1 - sprint);
     this.mount.rotation.x += -0.65 * sprint - 0.25 * slide + 1.42 * prone;
     this.head.rotation.x = p.pitch * 0.5 + 1.35 * prone;

@@ -337,14 +337,6 @@ function crossingArms(t: TestContext): string[] {
   return [...found].sort();
 }
 
-/**
- * Magazine reloads whose two forearms still cross on screen today (reported, not yet fixed). A gun leaves this list once its reload
- * passes; the test below fails when a gun is cleared but still listed, so the list cannot go stale.
- */
-const CROSSING_TODAY: readonly string[] = ['BERSERK', 'FAÍSCA', 'GUNGNIR', 'R7'];
-
 test('the two forearms of a magazine reload never cross on screen', (t) => {
-  const crossing = crossingArms(t);
-  assert.deepEqual(crossing.filter((tag) => !CROSSING_TODAY.includes(tag)), []);
-  assert.deepEqual(CROSSING_TODAY.filter((tag) => !crossing.includes(tag)), [], 'cleared now: take it out of CROSSING_TODAY');
+  assert.deepEqual(crossingArms(t), []);
 });

@@ -152,8 +152,8 @@ test('an unregistered weapon cannot build an icon using another weapon model', (
 // the placement are the same.
 const ANIMATION_BASELINE: Readonly<Record<string, string>> = {
   hammer: 'd026c23ff3f25a61001df3b89654709875e356ed9f9fd02238285f333ba1b164',
-  pistol: '61eabe5c37075d563000ae533b16c877c27e9300e7ae67378bd0ea02b6c6e2ff',
-  rifle: '51cd53d0aefe289b900c34a877aff34d026a4ddbff0be620d3a16d7013d03cdd',
+  pistol: '4faddc603f69c6a8d2563f44f4c78b8cce68fa1ab0a36d9dff013352981fe743',
+  rifle: 'f19ae20968b4394e0bfe4d22cd1b8b75e191f8991e3861cd0c83e2ae1ec85d70',
   smg: '3fb045f6f0902141be75d13caf0d268370c566a4c6bf48439b5e27c16fb1a70d',
   shotgun: '522ea7360f4e4c0c3ee8b9466dc6cba0a683cc3f95f187185c527b22c1f21848',
   sniper: '214543588ef87565fe8f39985e61a5eb9b2090c60a943e45521b871cfbbff0c1',

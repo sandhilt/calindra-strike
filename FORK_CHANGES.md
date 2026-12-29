@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-29
 
+- The FAÍSCA, R7, GUNGNIR and BERSERK reloads no longer cross the player's forearms, and the HUGINN is turned less while reloading so the glove stops hiding its slide (`render/reload-moves`). Look only.
 - The Forja: Vulcão erupts two or three times a match (was one or two): `ERUPTIONS_PER_MATCH_MIN` 2 and `_MAX` 3 in `shared/src/constants.ts`, drawn between 10 and 90 percent of the match (was 20 to 85), with 20 s of quiet between eruptions (was 30 s).
 - The flood starts at the foot of the volcano's square platform (was the middle) and gathers speed (`floodFrontUnits`, `ERUPTION_FRONT_EASE`). The server burns by the same rule. `PROTOCOL_VERSION` is 62 (was 61): an older client would draw the lava's front from the old rule and show bare floor where the server already burns.
 - The four corner pools are holes in the warning: their lava rises, brims over, pours down the platform's sides and lands as the flood starts, on every tier (`render/lava-pool-view.ts`, `eruption-timeline.ts`). Look only; the server's lava boxes do not change.

@@ -4,6 +4,7 @@ import type { EruptionChoice } from './scenario-eruption.ts';
 import { WEATHER_POOLS, WEATHERS, eclipseAt, moonPhaseAt, scheduledClimateOf, type ClimateAt, type Eclipse, type GameMode, type MoonPhase, type WeaponId, type WeatherId, type WeatherPoolId } from '@calindra-strike/shared';
 import type { LaptopStage } from './scenario-mode.ts';
 import type { Carrying, SpectateChoice } from './scenario-spectate.ts';
+import type { DoorsChoice } from './scenario-doors.ts';
 import { MAX_PITCH_RADIANS } from './fly-camera.ts';
 
 /** The climate the scenario explorer shows: the schedule on the page clock, or one forced. */
@@ -105,6 +106,8 @@ export interface ExplorerStart {
   eruption?: EruptionChoice;
   /** The flood's second the `flood` still holds at (`floodAt=`), 0 to the flood's length. */
   floodAt?: number;
+  /** The **portas** row (`doors=open`), on a map with doors. */
+  doors?: DoorsChoice;
   /** Hora de almoçar's walk in (`lunch=arrival`): the colleagues come from the far side and sit down one by one. */
   lunch?: 'arrival';
 }

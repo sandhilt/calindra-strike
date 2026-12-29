@@ -2,7 +2,7 @@ import { createLavaPools } from './lava-pool-view.ts';
 import { PLATFORM_TOP } from './lava-pool.ts';
 import type { EruptionView } from '../eruption.ts';
 import type { DrainClock } from './lava-drain-look.ts';
-import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, rainReach, type RainReach, type Box, type MapDef, type Mat, type MoonPhase, type Vec3, type WeatherMix } from '@calindra-strike/shared';
+import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, rainReach, type RainReach, type BarrierState, type Box, type MapDef, type Mat, type MoonPhase, type Vec3, type WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import type { DayLook } from './day-look.ts';
 import type { QualityProfile } from './quality.ts';
@@ -17,6 +17,7 @@ import type { SightLine, Watched } from './security-cameras.ts';
 import { SnowView } from './snow.ts';
 import { WeatherView } from './weather-view.ts';
 import { WetGround } from './wet-ground.ts';
+import { BarrierView } from './barriers.ts';
 import { GroundHitsView } from './ground-hits-view.ts';
 import { needsRainReach } from './rain-wet.ts';
 import { lavaMaterial, pixelScaleOf, setVolcanoFrame } from './volcano-lava.ts';
@@ -170,6 +171,8 @@ export interface WorldView {
   /** Advances the moving scenery (fans, escalator steps, fountain water, vent smoke) by dt seconds. */
   /** `serverTick` is the server clock, which the lift cab runs on; `camera` is where the falling snow gathers. */
   update(dt: number, serverTick: number, camera?: Vec3, look?: { readonly x: number; readonly z: number; readonly seconds: number }): void;
+  /** Poses the doors, shutters and grilles, in the order of `MapDef.barriers`; their lamps go dark without power. */
+  setBarriers(states: readonly BarrierState[], serverTick: number, powered: boolean): void;
   /** Tells the security cameras who stands where (feet) and whether a wall lies between two points; call before `update`. */
   watch(people: readonly Watched[], clear: SightLine): void;
   /** Whether any camera in this world can use `watch` now. */
@@ -512,6 +515,8 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
 
   const props = buildProps(map.props, (mat) => materials.get(mat), profile);
   group.add(props.group);
+  const barriers = map.barriers ? new BarrierView(map.barriers) : undefined;
+  if (barriers) group.add(barriers.group);
 
   // The night look scales every emissive; the neon ones also take the eruption's blink (`setVolcano`), on top of the night.
   const emissives: { mat: THREE.MeshStandardMaterial; base: number }[] = [];
@@ -702,6 +707,9 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       props.setEruptionSmoke(frame.smoke, camera.position);
     },
     setDrains: (clock) => props.setDrains(clock),
+    setBarriers(states, serverTick, powered) {
+      barriers?.update(states, serverTick, powered);
+    },
     watching: () => props.watching(),
     watch(people, clear) {
       props.watch(people, clear);
@@ -727,6 +735,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       wet?.setSnow(snowCover);
     },
     dispose() {
+      barriers?.dispose();
       snow?.dispose();
       snow = undefined;
       weather?.dispose();

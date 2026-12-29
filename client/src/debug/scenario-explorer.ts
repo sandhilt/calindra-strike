@@ -3,6 +3,7 @@ import { stationMusicBuffer } from '../game/music/audio-buffer.ts';
 import * as THREE from 'three';
 import { BTN, CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, STANCES, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
+import { DOORS_CHOICES, explorerDoors, type DoorsChoice } from './scenario-doors.ts';
 import { SILENT_WEATHER, weatherBedLevels } from '../game/weather-bed.ts';
 import { actionBindingLabel, mouseBinding } from '../game/bindings.ts';
 import { NearbyLoops, ambientEmitters, type Emitter } from '../game/nearby-loops.ts';
@@ -160,6 +161,8 @@ export function createScenarioExplorer(
   let world = buildWorld(map, scene, QUALITY[quality]);
   let climate: ClimateChoice = climateOnMap(start.climate ?? 'auto', map.weather);
   let climateAt: ClimateAt = climateFunction(climate, map.weather);
+  let doors: DoorsChoice = start.doors ?? 'rest';
+  let doorStates = explorerDoors(map.barriers ?? [], doors, 0);
   const climateCycle: WeatherCycle = createWeatherCycle();
   const levels: WeatherMix = createWeatherMix();
   let snowCover: number | undefined;
@@ -789,6 +792,7 @@ export function createScenarioExplorer(
     carry = due.carry;
     // The cab clock advances one tick per simulated command and ends on the frame's clock, the one the cab is drawn with.
     collision.liftTick = Math.round(now / TICK_MS) - due.ticks;
+    collision.barriers = doorStates;
     const buttons = walkButtons(pressed, settings.bindings);
     const rules = jamRules(jamMode);
     for (let i = 0; i < due.ticks; i++) {
@@ -1081,6 +1085,11 @@ export function createScenarioExplorer(
     world.dispose();
   }
 
+  function selectDoors(next: DoorsChoice) {
+    doors = next;
+    doorStates = explorerDoors(map.barriers ?? [], doors, Math.round(sceneNow / TICK_MS), doorStates);
+  }
+
   function selectClimate(next: ClimateChoice) {
     audio().resume();
     climate = next;
@@ -1148,6 +1157,7 @@ export function createScenarioExplorer(
     effects?.clear();
     carrierCorpse = undefined;
     collision = new CollisionWorld(map);
+    doorStates = explorerDoors(map.barriers ?? [], doors, 0);
     dropCarryViews();
     world = buildWorld(map, scene, QUALITY[quality]);
     looks = buildLooks(map.theme);
@@ -1259,12 +1269,16 @@ export function createScenarioExplorer(
     for (const button of row.querySelectorAll('button')) button.disabled = !pool;
     return row;
   }
+  /** The **portas** row, hidden on a map without doors. */
+  const doorsRow = choiceRow<DoorsChoice>('portas', DOORS_CHOICES, () => doors, taking(selectDoors), nothing, 'todas as portas, cortinas e grades do mapa; em andar elas também bloqueiam a passagem');
+  doorsRow.hidden = !map.barriers;
   let climateRow: HTMLElement;
   /** Rebuilds the **clima** row for the map now: the climates of its pool only. */
   function syncClimateRow() {
     const next = climateRowOf(map.weather);
     climateRow.replaceWith(next);
     climateRow = next;
+    doorsRow.hidden = !map.barriers;
   }
   const fallButton = h('button', {
     class: 'btn', type: 'button', text: 'derrubar o portador', onclick: () => fallCarrier(camera.position),
@@ -1361,6 +1375,7 @@ export function createScenarioExplorer(
       jamNote,
       choiceRow('gráficos', QUALITY_OPTIONS, () => quality, selectQuality, nothing),
       climateRow,
+      doorsRow,
       choiceRow<SkyChoice>('céu', SKY_CHOICES, () => sky, taking((v) => {
         sky = v;
         skyPickedAt = sceneNow;
@@ -1473,6 +1488,7 @@ export function createScenarioExplorer(
       syncEruption(now, dt);
       syncVolcanoLife(now, dt);
       const facing = camera.getWorldDirection(new THREE.Vector3());
+      world.setBarriers(doorStates, Math.round(now / TICK_MS), doors !== 'dark');
       world.update(dt, Math.round(now / TICK_MS), camera.position, { x: facing.x, z: facing.z, seconds: dt });
       if (world.watching()) {
         // Walking, the visitor is the walker in their own stance; flying, a standing figure under the camera.

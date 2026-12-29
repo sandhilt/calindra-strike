@@ -132,8 +132,8 @@ export type MapProp =
   | { kind: 'volcanoSmoke'; x: number; y: number; z: number; radius: number }
   /** A grate flat in the floor where the volcano's lava runs off and sinks out of sight. Look only: no collision, and the lava itself stays where it is. */
   | { kind: 'lavaDrain'; x: number; y: number; z: number; width: number; depth: number }
-  /** Soot rising from a chimney or smokestack whose mouth is centred on (x, y, z), `radius` wide: the same puffs as a crater, smaller, lower and lighter. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */
-  | { kind: 'chimneySmoke'; x: number; y: number; z: number; radius: number }
+  /** Soot rising from a chimney or smokestack whose mouth is centred on (x, y, z), `radius` wide: the same puffs as a crater, smaller, lower and lighter. `stack` marks a free-standing smokestack (not a furnace's chimney), which also gets the eruption's dense soot. Look only; the client builds it where `QualityProfile.ventSmoke` is on. */
+  | { kind: 'chimneySmoke'; x: number; y: number; z: number; radius: number; stack?: boolean }
   /** Where a kitchen cooks: a point the sound of `voice` comes from, heard within a few hundred units. Sound only. */
   | { kind: 'cook'; x: number; y: number; z: number; voice: CookVoice }
   /** A digital ad screen centred on (x, y, z), `width` by `height` units, facing local -z, that slides through a loop of store ads. Look only: the body behind it is a Box. */

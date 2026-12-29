@@ -130,6 +130,7 @@ import { VolcanoLife } from './render/volcano-life-view.ts';
 import { SMALL_ERUPTION_HEARD_UNITS, SmallEruptions } from './render/volcano-life.ts';
 import type { VolcanoFrame } from './render/world.ts';
 import { ashSpot, eruptionBursts } from './eruption-fx.ts';
+import { eruptionSmoke } from './eruption-timeline.ts';
 import { gradeForEruption } from './render/eruption-look.ts';
 import { DrainCue } from './render/lava-drain-look.ts';
 import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
@@ -1654,6 +1655,7 @@ export class ClientGame {
       flood: mood.flood,
       glow: mood.glow,
       soot: sootCover(this.map.erupts === true, mood),
+      smoke: eruptionSmoke(this.eruption, now, this.lastFloodEndMs),
       viewportHeightPx: this.renderer.domElement.height,
     };
   }

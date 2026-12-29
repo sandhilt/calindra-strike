@@ -82,7 +82,7 @@ function smokestack(b: MapBuilder, x: number, z: number): void {
   b.block(x, z, 40, 40, 144, 'brick', 0, { tint: FURNACE_RED });
   b.deco(x - 22, 112, z - 22, x + 22, 120, z + 22, HOT);
   b.block(x, z, 48, 48, 12, 'charcoal', 144);
-  b.prop({ kind: 'chimneySmoke', x, y: 144 + 12, z, radius: STACK_SMOKE_RADIUS_UNITS });
+  b.prop({ kind: 'chimneySmoke', x, y: 144 + 12, z, radius: STACK_SMOKE_RADIUS_UNITS, stack: true });
 }
 
 /** A workbench with a vice and a bellows, for the inside of a warehouse. */

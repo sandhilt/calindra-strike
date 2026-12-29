@@ -41,6 +41,8 @@ import {
   type VolcanoPuffPose,
   type WispPose,
 } from './prop-motion.ts';
+import type { DenseEye } from './dense-smoke.ts';
+import { DenseSmoke } from './dense-smoke-view.ts';
 import { addClothesRack, addEscalatorBody, addEscalatorGlass, addFanMount, addMannequin, addMannequinBody, addMannequinHand, addMannequinSleeve, addVentFrame, armMatrix } from './prop-models.ts';
 import { newPropMaterial, Parts } from './prop-parts.ts';
 import { addCabDecor, addSnowman } from './christmas.ts';
@@ -75,6 +77,8 @@ export interface PropGroup {
   watching?(): boolean;
   /** The volcano's state for the groups that follow it (the lava grates): their heat, falling lava and soot. */
   setDrains?(clock: DrainClock): void;
+  /** The eruption's dense soot: its density (0..1) and the eye it fades away from. Only the groups with a volcano's soot have it. */
+  setEruptionSmoke?(share: number, eye: DenseEye): void;
 }
 
 export interface PropContext {
@@ -694,11 +698,25 @@ class VolcanoSmoke {
   }
 }
 
-/** A column of puffs over each source, built only where `QualityProfile.ventSmoke` is on (high and low). */
+/**
+ * A column of puffs over each source, built only where `QualityProfile.ventSmoke` is on (high and low). The eruption's dense
+ * soot (`denseSmoke`, high only) joins it over the crater and the smokestacks while the lava runs: built when the density rises
+ * above zero and dropped when it is back at zero, so quiet costs nothing.
+ */
 function buildSmoke(items: readonly (PropOf<'volcanoSmoke'> | PropOf<'chimneySmoke'>)[], ctx: PropContext, size: number, look: SmokeLook): PropGroup {
   const root = still();
   if (items.length === 0) return root;
+  const denseSources = items.filter((item) => item.kind === 'volcanoSmoke' || item.stack === true);
   let smoke: VolcanoSmoke | null = null;
+  let dense: DenseSmoke | null = null;
+  let denseOn = ctx.profile.denseSmoke;
+  let share = 0;
+  const eye = { x: 0, y: 0, z: 0 };
+  function dropDense(): void {
+    if (!dense) return;
+    dense.dispose();
+    dense = null;
+  }
   function setQuality(profile: QualityProfile): void {
     if (profile.ventSmoke && !smoke) {
       smoke = new VolcanoSmoke(items, size, look);
@@ -707,9 +725,33 @@ function buildSmoke(items: readonly (PropOf<'volcanoSmoke'> | PropOf<'chimneySmo
       smoke.dispose();
       smoke = null;
     }
+    denseOn = profile.denseSmoke;
+    if (!denseOn) dropDense();
+  }
+  function setEruptionSmoke(next: number, at: DenseEye): void {
+    share = next;
+    eye.x = at.x;
+    eye.y = at.y;
+    eye.z = at.z;
+    if (!denseOn || denseSources.length === 0 || next <= 0) {
+      dropDense();
+      return;
+    }
+    if (!dense) {
+      dense = new DenseSmoke(denseSources, size, look, volcanoSmokeTexture);
+      root.object.add(dense.points);
+    }
   }
   setQuality(ctx.profile);
-  return { object: root.object, update: (dt) => smoke?.update(dt), setQuality };
+  return {
+    object: root.object,
+    update: (dt) => {
+      smoke?.update(dt);
+      dense?.update(dt, share, eye);
+    },
+    setQuality,
+    setEruptionSmoke,
+  };
 }
 
 const FLAME_RADIAL_SEGMENTS = 5;
@@ -1222,6 +1264,8 @@ export interface PropsView {
   setLight(level: number): void;
   /** Hands the volcano's state to the groups that follow it. */
   setDrains(clock: DrainClock): void;
+  /** Hands the eruption's soot density (0..1) and the eye to the soot columns. */
+  setEruptionSmoke(share: number, eye: DenseEye): void;
   /** Hands the people in the world to the cameras that watch them. */
   watch(people: readonly Watched[], clear: SightLine): void;
   /** True while some group watches people: a map with cameras on a tier that moves them. */
@@ -1246,6 +1290,9 @@ export function buildProps(props: readonly MapProp[], materialOf: PropContext['m
     group,
     setDrains(clock) {
       for (const g of groups) g.setDrains?.(clock);
+    },
+    setEruptionSmoke(share, eye) {
+      for (const g of groups) g.setEruptionSmoke?.(share, eye);
     },
     update(dt, serverTick) {
       sceneClock.seconds += dt;

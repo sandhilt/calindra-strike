@@ -1,6 +1,7 @@
 import type { DrainClock } from '../game/render/lava-drain-look.ts';
 import { ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
 import { LAVA_RISE_MS, SOOT_CLEAR_MS, eruptionMood, type EruptionMood, type EruptionView } from '../game/eruption.ts';
+import { eruptionSmoke } from '../game/eruption-timeline.ts';
 
 /**
  * The **erupção** row of the scenario explorer: a still of each phase of the Vulcão's eruption, or the whole sequence on a
@@ -60,6 +61,13 @@ export function explorerEruption(choice: EruptionChoice, sceneMs: number, floodA
       ? { phase: 'flood', untilMs: FLOOD_END_MS }
       : null;
   return { view, mood: eruptionMood(view, at, FLOOD_END_MS), at };
+}
+
+/** The eruption's dense soot at the explorer's clock, read as the client reads it (`eruptionSmoke`), so the explorer shows the same column. */
+export function explorerSmokeShare(eruption: ExplorerEruption | null): number {
+  if (!eruption) return 0;
+  const sinceFlood = explorerDrainClock(eruption, eruption.at).sinceFloodMs;
+  return eruptionSmoke(eruption.view, eruption.at, Number.isFinite(sinceFlood) ? eruption.at - sinceFlood : 0);
 }
 
 /** The `?floodAt=` URL value: a second of the flood (0 to its length, decimals allowed), or null when missing or out of range. */

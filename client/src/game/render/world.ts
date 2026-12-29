@@ -187,6 +187,8 @@ export interface VolcanoFrame {
   readonly flood: number;
   readonly glow: number;
   readonly soot: number;
+  /** The eruption's dense soot over the crater and the smokestacks, 0..1 (`eruptionSmoke`). */
+  readonly smoke: number;
   readonly viewportHeightPx: number;
 }
 
@@ -677,6 +679,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       setVolcanoFrame({ time: frame.time, flood: frame.flood, glow: frame.glow, pixelScale: pixelScaleOf(camera, frame.viewportHeightPx) });
       const vent = map.props.find((prop) => prop.kind === 'volcanoSmoke');
       wet?.setSoot(frame.soot, vent?.kind === 'volcanoSmoke' ? { x: vent.x, y: vent.y, z: vent.z } : undefined);
+      props.setEruptionSmoke(frame.smoke, camera.position);
     },
     setDrains: (clock) => props.setDrains(clock),
     watching: () => props.watching(),

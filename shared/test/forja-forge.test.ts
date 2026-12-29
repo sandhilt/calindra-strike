@@ -127,6 +127,14 @@ describe('the forge furniture of Forja', () => {
     }
   });
 
+  it('marks the smokestacks, not the furnace chimneys, for the eruption\'s dense soot', () => {
+    const smokes = map.props.filter((prop) => prop.kind === 'chimneySmoke');
+    const stacks = smokes.filter((prop) => prop.kind === 'chimneySmoke' && prop.stack === true);
+    assert.equal(stacks.length, 4, 'one smokestack per quadrant');
+    assert.equal(smokes.length - stacks.length, 4, 'one furnace chimney per quadrant, unmarked');
+    for (const stack of stacks) assert.equal(stack.y, 156, 'the smokestack\'s top is 144 + its 12 unit cap');
+  });
+
   it('is in Forja: Vulcão too, because the variant builds on the base map', () => {
     const variant = buildForjaVulcao();
     const keys = new Set(variant.boxes.map(key));

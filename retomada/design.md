@@ -189,9 +189,34 @@ Asked for by the owner:
 
 Chosen while building it, still open to change:
 
-- **Shock.** A cable falls from the ceiling, warns for 3 s, then charges the puddle in pulses (1.7 s on, 1.1 s off) until 30 s. Jumping avoids it, the breaker post cuts it, a blackout stops it and standing water widens it. It also hurts and stuns zombies. Only people work the breaker.
+- **Shock.** A cable falls from the ceiling, warns for 3 s, then charges the puddle in pulses (1.7 s on, 1.1 s off) until 30 s. Jumping avoids it, the breaker cuts it (moved from a post to the wall fuse box in v19), a blackout stops it and standing water widens it. It also hurts and stuns zombies. Only people work the breaker.
 - **Civilians.** Eight scientists, four at ground level and one on each of S1 to S4. They follow the player's footsteps, ducts and lifts included. A zombie on top of one for 2.5 s kills them. The helicopter only leaves with every living civilian aboard, and they get out if it breaks.
 - **Flooded mine.** Four dives, two long and two short. The long one takes about 6 s of the 10 s of air. A rope with lights marks the way.
 - **Damage icons.** CS 1.6 style column on the left: fire, burn, lava, radiation, shock, lightning, cold, no air, explosion, cave-in, infection. Amber is building up, red takes life.
 - **Duct events.** Fire, steam, shock, nitrogen and radioactive dust, 2.6 s of warning, then 1.5 s on and 1.9 s off for 20 s. The gap is long enough to crawl past.
 - **Vehicles.** Canvas, tanker, cargo and radar trucks, plus an armed jeep. Camouflage, Eitri mark, 15% larger than before.
+
+## Owner decisions, 2026-12-29, how a round opens (built in the preview, v19)
+
+Asked for by the owner. This changes the round rules above, where both teams start at their base:
+
+- **It starts as a lovely day.** Everything is in order.
+- **Players start in random places, apart from each other.**
+- **One of them starts to cough, cannot run away, and becomes the first zombie.**
+- **Then night falls gradually, and it stays night until the round ends.** The owner said this transition is required.
+- **Contamination is a second way to get ill.** A contaminated person falls ill and starts to cough.
+- **Better turret console.**
+- **More camouflage:** desert, forest, white and blue.
+- **The shock breaker is the fuse box the base already had**, not a post standing on the floor.
+
+Chosen while building it, still open to change:
+
+- **Times.** 18 s of calm, 12 s of cough, then 70 s of dusk. No random accident happens before the first zombie stands up. The siren sounds when they do.
+- **First ill.** Drawn at random among everybody, the player included. They are rooted to the spot while they cough. Everybody else can move.
+- **Contamination.** A radiation dose above 35% or a dive in the mine can make a person ill. The infection meter then climbs 1.7% per second, about 50 s to reach the antidote.
+- **Horde.** After the first zombie, the rest arrive a few seconds apart.
+- **Turret console.** A live radar with each turret's field of fire and the zombies in sight, one lamp per turret, kill counts and a lever. Arming takes 1.8 s, switching off is immediate, and a blackout stops it.
+- **Fuse boxes.** Rooms that have one use it. Elsewhere the same model hangs on the nearest wall. Its door swings open while the cable is loose.
+- **Camouflage.** Mixed by default, one pattern per soldier and per vehicle. A button puts the same one on everybody.
+
+For the game, still to do: the server opens a round this way (scattered spawns, no zombie team at first, a drawn first zombie), and the sky follows the round. The bots need to be tuned again after that.

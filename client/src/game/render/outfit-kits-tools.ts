@@ -62,7 +62,7 @@ export const TOOL_OUTFIT_KITS = {
         box(5, 8, 5, s * 6, 17, 0, RUSSET, [0, 0, -s * 0.2]),
         box(3, 5, 4, s * 7, 22, 0, INK),
         box(2.5, 5, 1, s * 6, 17, -2.6, CREAM),
-        box(6, 4, 5, s * 7, 5, -6, CREAM, [0, 0, s * 0.35]),
+        box(6, 4, 5, s * 7, 5, -6.1, CREAM, [0, 0, s * 0.35]),
         box(1.6, 2.8, 1, s * 4, 8, -8.8, BRASS),
       ]),
       box(7, 4, 7, 0, 3, -9, WHITE),
@@ -82,7 +82,7 @@ export const TOOL_OUTFIT_KITS = {
       ...Array.from({ length: 6 }, (_, i) =>
         box(17 - i * 2.8, 2.1, 13 - i, -i * 1.4, 14.8 + i * 2, 0, WHITE)),
       box(4, 8, 3, 5.6, 12, -7, WHITE, [0, 0, 0.5]),
-      box(1, 9, 1, 7, 18, 2, INK),
+      box(1, 9, 1, 7.1, 18, 2, INK),
       ...sides.map(s => box(1, 4, 1.5, 7 + s, 23, 2, SEA, [0, 0, s * 0.6])),
     ],
     torso: [
@@ -102,7 +102,7 @@ export const TOOL_OUTFIT_KITS = {
         box(2, 3, 3, s * 8.8, 8, -9, 0xf39567),
         box(2, 3, 1, s * 4, 8, -8.8, WHITE),
       ]),
-      box(5, 1, 2, 0, 3, -7, INK),
+      box(5, 1, 2, 0, 3.1, -7, INK),
     ],
     torso: [
       box(15, 10, 2, 0, 14, 14, INK),
@@ -116,9 +116,9 @@ export const TOOL_OUTFIT_KITS = {
       ...sides.flatMap(s => [
         box(2, 9.5, 4, s * 8, 18, 0, INK),
         box(5, 2, 3, s * 6, 22, 0, BRASS),
-        box(5, 2, 3, s * 6, 14, 0, BRASS),
+        box(5, 2, 3, s * 6, 14.2, 0, BRASS),
         box(3, 2, 1, s * 4.7, 8, -8.8, SEA),
-        box(3, 5, 4, s * 7, 5, 0, STEEL),
+        box(3, 5, 4, s * 7, 5.1, 0, STEEL),
       ]),
       box(6, 2, 2, 0, 3, -7, STEEL),
     ],
@@ -133,10 +133,10 @@ export const TOOL_OUTFIT_KITS = {
   'open-terminal': {
     ...shell, key: 'open-terminal', helmet: '#cdc9b7',
     head: [
-      box(18, 13, 14, 0, 8.5, 0.4, CREAM),
+      box(18, 13, 14, 0, 8.6, 0.4, CREAM),
       box(16, 9, 2, 0, 8, -7.3, INK),
       box(4, 1, 1, -5, 9, -8.6, MINT),
-      box(2, 1, 1, 6, 3, -7, BRASS),
+      box(2, 1, 1, 5.8, 3.1, -7, BRASS),
       box(14, 1, 11, 0, 15.2, 0, INK),
       box(13, 1.5, 10, 0, 19.5, 3, STEEL, [1, 0, 0]),
     ],
@@ -199,10 +199,10 @@ export const TOOL_OUTFIT_KITS = {
     ...shell, key: 'whale', helmet: '#596d7c',
     head: [
       // Broad forehead, low jaw and pleated throat.
-      box(20, 6.5, 18, 0, 13.8, -2, SLATE),
+      box(20, 6.5, 18, 0, 13.8, -2.1, SLATE),
       box(16, 3, 14, 0, 17, -1, SLATE),
       box(19, 4, 12, 0, 3, -6, WHITE),
-      box(18, 1, 5, 0, 5, -9, INK),
+      box(18, 1, 5, 0, 5, -9.1, INK),
       ...[-6, -3, 0, 3, 6].map(x => box(0.6, 2.6, 1, x, 2.8, -11.7, STEEL)),
       box(4, 1, 4, 0, 18.6, 0, INK),
       box(2, 6, 2, 0, 22, 0, SEA),

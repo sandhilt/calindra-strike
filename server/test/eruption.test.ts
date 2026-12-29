@@ -335,6 +335,25 @@ describe('the volcano in the server', () => {
     }
   });
 
+  it('runs an eruption again when its round ends during the siren, so the match does not lose one', () => {
+    const { game, join, events } = setup(16, { modes: 'lms', matchMs: 180_000 });
+    join('A');
+    join('B');
+    const later = game.tick + 100_000;
+    for (let t = 0; t < 3000 && game['elimination'].kind !== 'playing'; t++) game.update();
+    game['eruptionQueue'] = [game.tick, later];
+    for (let t = 0; t < 60 && game['eruption'].kind !== 'warning'; t++) game.update();
+    assert.equal(game['eruption'].kind, 'warning');
+    events();
+    game['elimination'] = { kind: 'pause', number: 1, nextAt: game.tick * TICK_MS + 1000, winner: null };
+    const phases: string[] = [];
+    for (let t = 0; t < 3000 && !phases.includes('flood'); t++) {
+      game.update();
+      phases.push(...eruptionPhases(events()));
+    }
+    assert.ok(phases.includes('flood'), phases.join());
+  });
+
   it('takes spawn protection off a landed player who sends nothing, by server ticks, in the flood', () => {
     const { game, join } = setup(17);
     const a = join('A');

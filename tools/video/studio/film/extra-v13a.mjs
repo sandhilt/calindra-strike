@@ -11,8 +11,7 @@ const shot = (tag, view, z) => ({ d: +(TICKS[tag] / 60 + 0.1).toFixed(3), skip: 
 const SHORT = ['faisca', 'skuld', 'sindri', 'gungnir', 'huginn', 'brokkr', 'loki', 'hel'];
 const spec = tag => tag === 'draupnir' ? shot(tag, 'perspective', -5) : shot(tag, 'left', SHORT.includes(tag) ? -5 : -2);
 const grid = Object.fromEntries(Object.keys(TICKS).map(tag => ['v13rl-' + tag, spec(tag)]));
-const precision = Object.fromEntries(['awp', 'ullr', 'fenrir', 'surtr'].map(tag => ['v13rlp-' + tag, shot(tag, 'left', 2)]));
-// Zoom 2, the grid's zoom: at zoom 3 the AWP and Surtr run past the crop of the 760x586 precision cell.
+const precision = Object.fromEntries(['awp', 'ullr', 'fenrir', 'surtr'].map(tag => ['v13rlp-' + tag, shot(tag, 'left', -2)]));
 export default {
   v13r1: RL('Forja R7', 1.8, 1), v13r2: RL('Freyr', 1.9, 1.4), v13rc: RL('Corvos', 4.9, 0.95), v13rd: RL('Draupnir', 5.8, 0.4), v13ro: RL('Odin', 5.1, 0.64), v13ru: RL('Ullr', 4.1, 0.55),
   v13rt: { ...RL('Tempestade', 4.2, 0.8), js: H.walk('Tempestade') + H.turn(90, 2) + H.mouse(true) + 'for(let i=0;i<75;i++)__clock.step(33);' + H.mouse(false) + 'for(let i=0;i<20;i++)__clock.step(33);', acts: [[0.1, H.key('KeyR')], [0.25, H.key('KeyR', false)]] },

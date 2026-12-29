@@ -1,7 +1,6 @@
 // v13 all-weapon grid (the reload section's grade): the composites of reload2.sh, rebuilt as one rerunnable script.
-// Geometry and clip order are reload2.sh's: y19a holds 14 guns and y19b 13, five columns of 300x231 cells, each cell cropped
-// 1400x1080 from the 1920x1080 clip (the crop keeps the cell's aspect, so nothing is stretched). The precision cut (y32a, y32b)
-// is two 760x586 cells side by side. Name labels are drawn by the studio Chrome (film/cdp.mjs) in Inter Bold.
+// Geometry and clip order are reload2.sh's: y19a holds 14 guns and y19b 13, five columns. The precision cut (y32a, y32b)
+// is two cells side by side. Every clip is filmed wide and each cell is cropped to what its own reload touches. Name labels are drawn by the studio Chrome (film/cdp.mjs) in Inter Bold.
 // node grid13.mjs            prints which cells are filmed for each composite
 // node grid13.mjs <id>...    composes v13g32a, v13g32b, v13g19a or v13g19b into M/clips
 // A gun whose clip is not filmed yet leaves its cell empty, label included, so a composite can be rerun as clips arrive.
@@ -11,32 +10,39 @@ import { launch } from './cdp.mjs';
 import { media } from '../paths.ts';
 
 const CLIPS = media + '/clips', PROBE = media + '/probe';
-// The default crop is for the precision clips; a grid cell is cropped to its own content (frameOf).
-const CROP = { w: 1400, h: 1080, x: 40 };
-const CROP_X = { 'v13rlp-awp': 130, 'v13rlp-ullr': 440 };
-// The crop of a grid cell: the union, over the whole clip, of the pixels that are neither the backdrop nor the blue sleeves
+// The crop of a cell: the union, over the whole clip, of the pixels that are neither the backdrop nor the blue sleeves
 // (the gun, the gloves, magazines and shells), with a margin, grown to the cell's aspect. null when the gun touches the frame.
-const SCAN = { w: 480, h: 270, margin: 8 };
+const SCAN = { w: 480, h: 270, margin: 3 };
 function frameOf(path, aspect) {
   const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', path, '-vf', 'fps=10,scale=' + SCAN.w + ':' + SCAN.h + ':flags=neighbor', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1 << 28 });
   let x0 = SCAN.w, y0 = SCAN.h, x1 = 0, y1 = 0;
   const bg = raw.subarray(0, 3), size = SCAN.w * SCAN.h * 3;
-  for (let at = 0; at < raw.length; at += 3) {
-    const r = raw[at], g = raw[at + 1], b = raw[at + 2];
-    if (Math.abs(r - bg[0]) + Math.abs(g - bg[1]) + Math.abs(b - bg[2]) < 18 || b > r + 18) continue;
-    const i = (at % size) / 3, x = i % SCAN.w, y = Math.floor(i / SCAN.w);
-    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  const solid = new Uint8Array(SCAN.w * SCAN.h);
+  for (let start = 0; start < raw.length; start += size) {
+    for (let i = 0; i < solid.length; i++) {
+      const at = start + 3 * i, r = raw[at], g = raw[at + 1], b = raw[at + 2];
+      solid[i] = Math.abs(r - bg[0]) + Math.abs(g - bg[1]) + Math.abs(b - bg[2]) >= 18 && b <= r + 18 ? 1 : 0;
+    }
+    // Only pixels with solid neighbours count: the thin compression fringe of a sleeve would otherwise stretch the box.
+    for (let y = 1; y < SCAN.h - 1; y++) {
+      for (let x = 1; x < SCAN.w - 1; x++) {
+        const i = y * SCAN.w + x;
+        if (!(solid[i] && solid[i - 1] && solid[i + 1] && solid[i - SCAN.w] && solid[i + SCAN.w])) continue;
+        x0 = Math.min(x0, x - 1); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y - 1); y1 = Math.max(y1, y + 1);
+      }
+    }
   }
-  const cut = [x0 === 0 && 'left', y0 === 0 && 'top', x1 === SCAN.w - 1 && 'right'].filter(Boolean).join(' ');
+  const cut = [x0 === 0 && 'left', y0 === 0 && 'top', x1 >= SCAN.w - 1 && 'right'].filter(Boolean).join(' ');
   const k = 1920 / SCAN.w;
-  let w = (x1 - x0 + 2 * SCAN.margin) * k, h = (y1 - y0 + 3 * SCAN.margin) * k;
+  let w = (x1 - x0 + 2 * SCAN.margin) * k, h = (y1 - y0 + 2 * SCAN.margin) * k;
   w = Math.max(w, h * aspect); h = w / aspect;
   if (h > 1080) { h = 1080; w = h * aspect; }
   const clamp = (v, max) => Math.round(Math.max(0, Math.min(max, v)));
-  return { cut, w: Math.floor(w / 2) * 2, h: Math.floor(h / 2) * 2, x: clamp((x0 + x1) / 2 * k - w / 2, 1920 - w), y: clamp((y0 + y1) / 2 * k - h / 2 + SCAN.margin * k / 2, 1080 - h) };
+  return { cut, w: Math.floor(w / 2) * 2, h: Math.floor(h / 2) * 2, x: clamp((x0 + x1) / 2 * k - w / 2, 1920 - w), y: clamp((y0 + y1) / 2 * k - h / 2, 1080 - h) };
 }
-const GRID = { w: 300, h: 231, x0: 28, y0: 236, dx: 310, dy: 238, cols: 5, label: { dx: 8, dy: 204, size: 24 } };
-const PREC = { w: 760, h: 586, at: [[40, 250], [820, 250]], label: { dx: 20, dy: 630, size: 40 } };
+// A cell's picture ends above its name (h), so a sleeve can never run under the label.
+const GRID = { w: 300, h: 196, x0: 28, y0: 236, dx: 310, dy: 238, cols: 5, label: { dx: 8, dy: 204, size: 24 } };
+const PREC = { w: 760, h: 540, at: [[40, 220], [820, 220]], label: { dx: 20, dy: 564, size: 40 } };
 const COMPOSITES = {
   v13g19a: { dur: 5.5, layout: GRID, cells: [
     ['v13rl-faisca', 'Faísca P9'], ['v13rl-skuld', 'Skuld G18'], ['v13rl-sindri', 'Sindri P2'], ['v13rl-gungnir', 'Gungnir .50'], ['v13rl-huginn', 'Huginn 5-7'],
@@ -59,7 +65,7 @@ function place(layout, k) {
 
 function cellsOf(id) {
   const c = COMPOSITES[id];
-  return c.cells.map(([clip, name, ss], k) => ({ clip, name, ss, cx: CROP_X[clip] ?? CROP.x, ...place(c.layout, k), filmed: existsSync(CLIPS + '/' + clip + '.mp4') }));
+  return c.cells.map(([clip, name, ss], k) => ({ clip, name, ss, ...place(c.layout, k), filmed: existsSync(CLIPS + '/' + clip + '.mp4') }));
 }
 
 // Name labels as a transparent 1920x1080 PNG, one per filmed cell, in the studio Chrome.
@@ -89,7 +95,7 @@ async function compose(id) {
   await labelsPng(filmed, labels);
   const args = ['-y', '-loglevel', 'error'], chains = ['color=0x17181c:s=1920x1080:r=30:d=' + c.dur + '[b0]'];
   filmed.forEach((cell, j) => {
-    const f = c.layout === GRID ? frameOf(CLIPS + '/' + cell.clip + '.mp4', cell.w / cell.h) : { w: CROP.w, h: CROP.h, x: cell.cx, y: 0 };
+    const f = frameOf(CLIPS + '/' + cell.clip + '.mp4', cell.w / cell.h);
     if (f.cut) console.log('  ' + cell.clip + ': the gun or a hand touches the edge of the clip: ' + f.cut);
     args.push('-stream_loop', '-1', ...(cell.ss ? ['-ss', String(cell.ss)] : []), '-t', String(c.dur), '-i', CLIPS + '/' + cell.clip + '.mp4');
     chains.push('[' + j + ':v]crop=' + f.w + ':' + f.h + ':' + f.x + ':' + f.y + ',scale=' + cell.w + ':' + cell.h + ':flags=lanczos,setpts=PTS-STARTPTS[c' + j + ']');

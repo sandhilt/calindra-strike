@@ -8208,7 +8208,7 @@ const V={geral:['Vista geral'],patio:['Pátio',-100,-500,-1.2],bunker:['Bunker',
 const cover={patio:[228,-640],guarita:[1040,-885]};Object.entries(cover).forEach(([k,[x,z]])=>{V[k][1]=x;V[k][2]=z});V.patio[3]=2.75;
 const go=k=>{cured();if(fly>=0){fly=-1;spin=0;rebooted=false;heli.position.set(0,0,0);heli.rotation.set(0,.62,0)}walk=k!=='geral';if(walk){const[,x,z,y]=V[k];Object.assign(me,{x,z,y:V[k][4]?V[k][4]:k==='guarita'?96:k==='heliporto'?176:0,yaw:y,pitch:-.04,vy:0});H=k==='ventilacao'||k==='descida'?34:70;eye=H===34?27:60;fwdLow=(k==='ventilacao'||k==='descida')&&matchMedia('(pointer:coarse)').matches}else document.exitPointerLock&&document.exitPointerLock();
  $('wet').hidden=true;air2=10;$('dot').hidden=!walk;$('go').hidden=!(walk&&matchMedia('(pointer:coarse)').matches);roofG.visible=walk||opt.teto;names.visible=opt.nomes&&!walk;
- $('help').textContent=walk?'Clique na cena para mirar e atirar, Esc solta o mouse. WASD anda, Shift corre, C agacha, espaço pula ou nada, E usa, no elevador Q sobe, E desce e F chama. Reinicie o sistema no bunker, reúna os civis (há alguns no subsolo) abasteça o helicóptero com dois galões e fuja pelo heliporto. Sem satélite não há resgate: alinhe a antena no pátio.':'Arraste para girar, roda para aproximar, botão direito para mover. Escolha um lugar abaixo para andar por ele.';
+ $('help').textContent=walk?'Clique na cena para mirar e atirar, Esc solta o mouse. WASD anda, Shift corre, C agacha, espaço pula ou nada, E usa, no elevador Q sobe, E desce e F chama. Reinicie o sistema no bunker, reúna os civis (há alguns no subsolo) abasteça o helicóptero com um galão e fuja pelo heliporto. Sem satélite não há resgate: alinhe a antena no pátio.':'Arraste para girar, roda para aproximar, botão direito para mover. Escolha um lugar abaixo para andar por ele.';
  [...$('views').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===k))};
 const SKY={limpo:{nm:'Céu limpo',fog:.00023,col:'#0c141a',say:'O tempo abriu'},chuva:{nm:'Chuva e raios',fog:.0005,col:'#111b24',wind:.35,bolts:true,drop:{c:'#9fb8d0',v:1500,len:26,o:.34},say:'Tempestade! Longe do chão aberto quando ele brilhar.'},neve:{nm:'Neve',fog:.0009,col:'#2a343d',wind:.45,cover:'#e4ecf2',say:'Está nevando no deserto. O chão aberto fica mais lento.'},areia:{nm:'Tempestade de areia',fog:.0021,top:.00034,see:.55,col:'#5a3a1c',wind:1,cover:'#a87c48',say:'Tempestade de areia! Procure abrigo, não dá para ver nada lá fora.'},neblina:{nm:'Neblina',fog:.0036,top:.00026,col:'#38434a',day:'#bcc7ca',wind:.05,see:.5,say:'A neblina desceu. As torretas enxergam só metade da distância.'},granizo:{nm:'Granizo',fog:.0006,col:'#202a33',day:'#8d9aa3',wind:.4,drop:{c:'#eaf4fb',v:1900,len:9,o:.85},say:'Granizo! Entre num prédio ou se abaixe.'},toxica:{nm:'Chuva radioativa',fog:.0011,col:'#1d2a14',day:'#93a06a',wind:.25,rad:.5,drop:{c:'#a8e04a',v:1300,len:26,o:.42},say:'Chuva radioativa! Procure um teto, a dose sobe rápido.'},redemoinho:{nm:'Redemoinhos',fog:.0006,col:'#2c2114',day:'#c9a877',wind:.7,say:'Redemoinhos de poeira no pátio. Eles puxam quem chega perto.'}},skyB={};let sky='limpo';const setSky=c=>{sky=c;wx.on=!!SKY[c].drop;if(wx.on){const d=SKY[c].drop;storm.material.color.set(d.c);storm.material.opacity=d.o}wx.next=1.5;for(const k in skyB)press(skyB[k],k===c);say(SKY[c].say,4)};
 let bb,bf;const opt={teto:true,nomes:true,som:false,musica:true};let alarm=0;
@@ -8603,12 +8603,12 @@ const HELP=[['base','Suporte, o helicóptero explodiu. Mandem outro, câmbio!'],
 ALERT.sat=[['base','Suporte, perdemos o satélite!'],['suporte','Base, abra um chamado pelo portal.'],['base','O portal precisa de internet!']];ALERT.heli=[['base','Suporte, o helicóptero não liga.'],['suporte','Base, alguém precisa ir lá com uma chave inglesa.']];ALERT.boom=[['base','O helicóptero explodiu!'],['suporte','Base, isso não estava coberto pela garantia. Peça outro pelo rádio.']];
 const heliAt=y=>{const p=heli.parent.getWorldPosition(new T.Vector3());p.y+=y;return p};
 const heliTick=(dt,t)=>{if(fly>=0){if(HC.s!=='ok'){const p=heli.position.clone();heliSet('ok');heli.position.copy(p)}return}const b=blaze[3],p=heliAt(0),n=HC.t+=dt,onPad=walk&&Math.abs(me.y-p.y)<120?Math.hypot(me.x-p.x,me.z-p.z):1e9;
- if(HC.s==='ok'){if(walk&&(HC.next-=dt)<=0){HC.next=130+Math.random()*90;Math.random()<.65?heliBreak():heliFail()}}
+ if(HC.s==='ok'){if(walk&&(HC.next-=dt)<=0){HC.next=130+Math.random()*90;Math.random()<.85?heliBreak():heliFail()}}
  else if(HC.s==='broken'){drawFire(b,p.x,p.y+92,p.z,0,.55,.6,.55,dt,t);if(Math.random()<dt*.5)play('spark',.5*far(p.x,p.z,700));if(HC.fix){if(onPad>150){HC.fix=0;say('Conserto interrompido: você se afastou',3)}else if((HC.fix-=dt)<=0){heliSet('ok');HC.next=130+Math.random()*90;delete have[HC.need];partDeal(HC.need);say('Helicóptero consertado',4)}}else if(n>HELI_WAIT)heliFail()}
  else if(HC.s==='critical'){drawFire(b,p.x,p.y+92,p.z,.35*smooth(n/3),0,0,.7,dt,t);b.l.p.set(p.x,p.y+120,p.z);b.l.intensity=.8*Math.abs(Math.sin(t*14));if(n>6){heliSet('burning');const v=far(p.x,p.z,2600);burst(150,.6,1.7*v,1.6);burst(1500,.5,.8*v,.3);shake2=Math.max(shake2,v);const q=boom[bn++%3];q.t=0;q.x=p.x;q.z=p.z;q.y=p.y;q.l.p.set(p.x,p.y+60,p.z);if(onPad<260)hurtMe(130*(1-onPad/300),'O helicóptero explodiu com você perto','bomba');for(const z of zs)if(z.g.visible&&!z.dead&&Math.abs(z.g.position.y-p.y)<90&&Math.hypot(z.g.position.x-p.x,z.g.position.z-p.z)<220)hurt(z,900)}}
  else if(HC.s==='burning'){const h=smooth(n/1)*(1-smooth((n-20)/9)),k=1-smooth((n-28)/7);drawFire(b,p.x,p.y+22,p.z,h,0,1,1.9,dt,t);b.l.p.set(p.x,p.y+80,p.z);b.l.intensity=h*(1.4+Math.sin(t*17)*.25);fireNear=Math.max(fireNear,h*far(p.x,p.z,1000));if(onPad<105)hurtMe(24*h*dt,'Você morreu queimado','fogo');if(n>28){const f=1-smooth((n-28)/7);heli.position.y=-9-60*(1-f);heli.scale.setScalar(Math.max(.01,f))}if(n>35){heli.scale.setScalar(1);heliSet('gone');say('Restou só a fumaça. Peça outro helicóptero pelo rádio.',5)}}
  else if(HC.s==='called'){if(n>12){heliSet('landing');say('O resgate está chegando ao heliporto',4)}}
- else if(HC.s==='landing'){const a=1-smooth(n/8),d=1-smooth((n-6)/(HELI_FLY-6)),s=Math.sin(.62),c=Math.cos(.62);heli.position.set(s*a*2600,60+d*330+a*420,c*a*2600);if(n>HELI_FLY-2.5)heli.position.y=60*(1-smooth((n-HELI_FLY+2.5)/2.5));heli.rotation.set(-.16*Math.min(1,a*3),.62,Math.sin(t*1.7)*.02*Math.min(1,d*3));if(n===dt&&rescueFalls()&&rescueCrash())return;if(n>=HELI_FLY&&onPad>95){heliSet('ok');HC.next=150+Math.random()*90;spin=Math.max(spin,20);say('O helicóptero novo pousou',4)}}
+ else if(HC.s==='landing'){const a=1-smooth(n/8),d=1-smooth((n-6)/(HELI_FLY-6)),s=Math.sin(.62),c=Math.cos(.62);heli.position.set(s*a*2600,60+d*330+a*420,c*a*2600);if(n>HELI_FLY-2.5)heli.position.y=60*(1-smooth((n-HELI_FLY+2.5)/2.5));heli.rotation.set(-.16*Math.min(1,a*3),.62,Math.sin(t*1.7)*.02*Math.min(1,d*3));if(n===dt&&rescueFalls()&&rescueCrash())return;if(n>=HELI_FLY&&onPad>95){heliSet('ok');HC.next=240+Math.random()*120;spin=Math.max(spin,20);say('O helicóptero novo pousou',4)}}
  heliQ.off=HC.s==='gone'||HC.s==='called'||HC.s==='landing'?true:undefined};
 // field radios: one by the terminal and one on the heliport
 const radios=[];{const spot=(y,l)=>l.find(([x,z])=>roomy(x,z,y,24)&&zs.every(o=>o.y0||o.p.every(p=>Math.hypot(p[0]-x,p[1]-z)>50)));for(const[y,l]of[[0,[[190,-60],[-190,60],[150,150],[-150,-150],[230,0],[90,-190],[-90,190]]],[176,[[190,120],[-190,120],[190,-120],[-190,-120],[230,0],[-230,0],[0,230]]]]){const q=spot(y,l);if(!q)continue;const g=at(new T.Group(),q[0],y,q[1],Math.atan2(-q[0],-q[1]));const m=(a,b,c,x,y2,z,col,o)=>add(new T.BoxGeometry(a,b,c),std(col,o),x,y2,z,g);m(48,3,30,0,37,0,'#4a5236');for(const u of[-21,21])for(const w of[-12,12])m(3,37,3,u,18,w,'#2f3527');m(34,20,18,-3,49,-2,'#4d5a34',{metalness:.3});m(30,16,1,-3,49,7.4,'#20251c');for(const u of[-12,-4])cy(g,2.6,2.6,2,u,46,8.6,'#c9cec6',PI/2);m(9,6,.6,6,51,8.2,'#ffb52e',{emissive:'#ff9a1c',emissiveIntensity:.8});m(5,14,5,19,45,5,'#17191a');cy(g,.5,.9,70,-17,93,-6,'#17191a');const led=add(new T.SphereGeometry(1.3,8,6),new T.MeshBasicMaterial({color:'#58ff8a'}),6,45,8.6,g);solids.push({a:q[0]-22,b:y,c:q[1]-22,d:q[0]+22,e:y+58,f:q[1]+22,done:1});radios.push({x:q[0],y,z:q[1],led})}}
@@ -11586,7 +11586,7 @@ const AM=AirModels(T);
 // - On a successful roundStart, call airReset().
 // - Call fuelDrop() before go('bunker') on lethal damage, drowning or a fatal fall.
 
-const SAT = { MIN: 150, MAX: 260, REACH: 120, SCREEN: 500, SWEEP: 2.6 };
+const SAT = { MIN: 240, MAX: 400, REACH: 120, SCREEN: 500, SWEEP: 2.6 };
 const sat = (() => {
   const [startX, startZ] = [-540, 240];
   let x = startX, z = startZ;
@@ -11634,7 +11634,7 @@ const satBlocks = () => {
 const satTick = (dt, t) => {
   if (walk && sat.ok) {
     const storm = SKY[sky].bolts || wx.on;
-    sat.next -= dt * (storm ? 3 : 1);
+    sat.next -= dt * (storm ? 2 : 1);
     if (sat.next <= 0) satDown(storm ? 'mau tempo' : 'falha no sinal');
   }
   if (walk && sat.aligning) {
@@ -11722,7 +11722,7 @@ const satUse = offer => {
   });
 };
 
-const FUEL = { START: 40, FULL: 100, CAN: 30, TIME: 4, REACH: 110, PAD: 150 };
+const FUEL = { START: 70, FULL: 100, CAN: 30, TIME: 4, REACH: 110, PAD: 150 };
 const tankF = (() => {
   const tanks = [[1500, -620], [-1500, 620]].map(([x, z]) => {
     const [px, pz] = spot(x, z, 0);
@@ -11739,7 +11739,7 @@ const tankF = (() => {
   model.position.set(-10 * cam.aspect, -10, -24);
   model.visible = false;
   cam.add(model);
-  return { v: FUEL.START, can: false, job: null, arriving: false, tanks, model };
+  return { v: FUEL.START, can: false, job: null, tanks, model };
 })();
 
 const fuelDrop = () => {
@@ -11787,10 +11787,6 @@ const fuelUse = offer => {
 };
 
 const fuelTick = (dt, t) => {
-  const arriving = HC.s === 'called' || HC.s === 'landing';
-  if (arriving && !tankF.arriving) tankF.v = FUEL.START;
-  tankF.arriving = arriving;
-
   if (me2.ph > 1) fuelDrop();
   if (tankF.job?.pour && HC.s !== 'ok') tankF.job = null;
   const job = tankF.job;
@@ -11832,7 +11828,7 @@ const airReset = () => {
   });
   fuelDrop();
   tankF.v = FUEL.START;
-  tankF.arriving = false;
+  firstRescue = true;
 };
 
 btn('opts', 'Derrubar o satélite', () => satDown());
@@ -12156,7 +12152,11 @@ const crash = (() => {
 
 const crashStart = (kind,inside) => crash.start(kind,inside);
 const crashTick = (dt,t) => crash.tick(dt,t);
-const rescueFalls = () => Math.random()<.12;
+let firstRescue = true;
+const rescueFalls = () => {
+  if (firstRescue) { firstRescue = false; return false; }
+  return Math.random()<.12;
+};
 const rescueCrash = () => {
   if (!crash.start('heli',false,true)) return false;
   heliSet('gone');

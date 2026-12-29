@@ -294,4 +294,21 @@ Chosen while building it, still open to change:
 - **Fuel.** Every helicopter arrives with 40%, a can gives 30%, take-off needs 100%. Two trailers, one on each side.
 - **Falls.** 15% of the jet passes and 12% of the helicopter passes, half inside the walls. The rescue helicopter falls on 12% of its arrivals. The wreck burns 45 s, smokes 12 s and disappears.
 
-Open question: the escape now needs many steps in a row and nobody has played a full round. The owner asked for a list of them to decide what to loosen.
+The escape needed many steps in a row, so the owner asked for a list of them and accepted the changes below as v23. Where the two sections differ, v23 wins.
+
+## Owner decisions, 2026-12-29, v23 of the preview
+
+| Rule | v22 | v23 |
+| --- | --- | --- |
+| Fuel at the start of a round | 40%, two cans | 70%, one can |
+| Fuel in a replacement helicopter | back to 40% | keeps what was poured |
+| First breakdown after a landing | 150 to 240 s | 240 to 360 s |
+| Breakdowns that explode at once | 35% | 15% |
+| Rescue helicopter falling on arrival | 12%, always | never the first of a round, then 12% |
+| Satellite failure | every 150 to 260 s, 3x in bad weather | every 240 to 400 s, 2x in bad weather |
+
+Unchanged: every civilian still alive must board, the breakdown after a repair (130 to 220 s) and the 200 s to repair.
+
+A scripted run did every step once, from Code Red to take-off, teleporting between places and marking the civilians as aboard. Nobody has played a full round, so these are still tuning values.
+
+To rebuild: `v23.mjs` reads the v22 page (`git show 16750335:retomada/preview/base3d.html > base3d-v22.html`). Browser checks: put `test/*.mjs` beside `base3d.html` and run `node c1.mjs <port> <prefix> <steps.mjs>`.

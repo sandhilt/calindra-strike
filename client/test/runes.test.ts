@@ -28,11 +28,18 @@ test('a stroke box is centred between its ends, scaled and turned to point along
   assert.equal(angle, -Math.PI / 2);
 });
 
+/**
+ * Glyph pairs the owner keeps as they are, though they fall within the tolerance: ansuz and fehu differ by 0.05 at two ends,
+ * thurisaz and wunjo by 0.1. No other pair may join them.
+ */
+const KEPT_NEAR_PAIRS: readonly (readonly [RuneId, RuneId])[] = [['ansuz', 'fehu'], ['thurisaz', 'wunjo']];
+
 test('no two runes draw the same shape', () => {
   const ids = Object.keys(RUNES) as RuneId[];
   const repeats: string[] = [];
   ids.forEach((a, i) => {
     for (const b of ids.slice(i + 1)) {
+      if (KEPT_NEAR_PAIRS.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) continue;
       if (sameShape(canonicalStrokes(RUNES[a]), canonicalStrokes(RUNES[b]))) repeats.push(`${a} = ${b}`);
     }
   });

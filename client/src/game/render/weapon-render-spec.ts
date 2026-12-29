@@ -370,7 +370,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     kick: jolt(1.8),
   },
   [WEAPON.SHIELD]: {
-    runes: [engraveOn(9.1, 1, 'algiz', 4.4, 0, -1.1), engraveOn(-9.1, -1, 'algiz', 4.4, 0, -1.1)],
+    runes: [engraveOn(9.1, 1, 'berkanan', 4.4, 0, -1.1), engraveOn(-9.1, -1, 'berkanan', 4.4, 0, -1.1)],
     family: 'special',
     // It never fires, so the muzzle, tracer and kick are placeholders: the front face and a single round.
     muzzle: [0, 0, -3],
@@ -482,7 +482,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     reloadRiseUnits: 7,
   },
   [WEAPON.SNIPER]: {
-    runes: [engraveOn(1.5, 1, 'algiz', 2.2, 1.5, -4), engraveOn(-1.5, -1, 'algiz', 2.2, 1.5, -4)],
+    runes: [engraveOn(1.5, 1, 'hagall', 2.2, 1.5, -4), engraveOn(-1.5, -1, 'hagall', 2.2, 1.5, -4)],
     family: 'sniper',
     muzzle: [0, 1.8, -42],
     sightTop: 5,
@@ -618,8 +618,8 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
         rearSightRight: { place: 'slide', finish: 'gun', box: [0.4, 1.1, 0.9, 0.5, 3.45, 1.2], sight: true },
         frontSight: { place: 'slide', finish: 'gun', box: [0.5, 0.4, 0.8, 0, 3.6, -8], sight: true },
         frontInsert: { place: 'slide', finish: 'lime', box: [0.4, 0.2, 0.8, 0, 3.9, -8], sight: true },
-        ansuzLeft: { engrave: 'ansuz', size: 1.5, x: -1.175, y: 1.8, z: -3.8, side: -1 },
-        ansuzRight: { engrave: 'ansuz', size: 1.5, x: 1.175, y: 1.8, z: -3.8, side: 1 },
+        garLeft: { engrave: 'gar', size: 1.5, x: -1.175, y: 1.8, z: -3.8, side: -1 },
+        garRight: { engrave: 'gar', size: 1.5, x: 1.175, y: 1.8, z: -3.8, side: 1 },
         frame: { place: 'frame', finish: 'poly', box: [1.5, 1.4, 7, 0, 0.7, -2] },
         grip: { place: 'frame', finish: 'poly', box: [1.6, 4.6, 2.4, 0, -1.8, 0.8], rot: [-0.25, 0, 0] },
         bandHigh: { place: 'frame', finish: 'wood', box: [1.7, 0.45, 2.5, 0, -0.7, 0.53], rot: [-0.25, 0, 0] },
@@ -728,7 +728,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     reloadRiseUnits: 7,
   },
   [WEAPON.SLEIPNIR]: {
-    runes: [engraveOn(1.7, 1, 'raidho', 2.4, 1.2, -2), engraveOn(-1.7, -1, 'raidho', 2.4, 1.2, -2)],
+    runes: [engraveOn(1.7, 1, 'ehwaz', 2.4, 1.2, -2), engraveOn(-1.7, -1, 'ehwaz', 2.4, 1.2, -2)],
     family: 'shotgun',
     muzzle: [0, 2.1, -26],
     sightTop: 4.6,
@@ -806,7 +806,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
   },
   [WEAPON.VALQUIRIA]: {
     ammoPips: { x: -1.65, y: 4.1, z: -3, length: 8 },
-    runes: [engraveOn(1.9, 1, 'raidho', 2.4, 1.2, -4.5), engraveOn(-1.9, -1, 'raidho', 2.4, 1.2, -4.5)],
+    runes: [engraveOn(1.9, 1, 'ear', 2.4, 1.2, -4.5), engraveOn(-1.9, -1, 'ear', 2.4, 1.2, -4.5)],
     ...SMG_PRESENTATION,
     reload: 'smgLeftRack',
     sights: smgSights(-6.5),
@@ -935,7 +935,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [-0.6, -2.7, 0],
   },
   [WEAPON.VIDAR]: {
-    runes: [engraveOn(1.8, 1, 'othala', 2.4, 1.3, -2), engraveOn(-1.8, -1, 'othala', 2.4, 1.3, -2)],
+    runes: [engraveOn(1.8, 1, 'wunjo', 2.4, 1.3, -2), engraveOn(-1.8, -1, 'wunjo', 2.4, 1.3, -2)],
     ...RIFLE_PRESENTATION,
     reload: 'bullpupLongPull',
     muzzle: [0, 1.95, -32.9],
@@ -975,7 +975,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [0, 0, -3],
   },
   [WEAPON.ULLR]: {
-    runes: [engraveOn(1.32, 1, 'tiwaz', 2, 1.8, -4), engraveOn(-1.32, -1, 'tiwaz', 2, 1.8, -4)],
+    runes: [engraveOn(1.32, 1, 'yr', 2, 1.8, -4), engraveOn(-1.32, -1, 'yr', 2, 1.8, -4)],
     ...SNIPER_PRESENTATION,
     muzzle: [0, 1.7, -37.4],
     sightTop: 7.3,
@@ -996,7 +996,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [-0.95, -1.8, 0.65],
   },
   [WEAPON.FENRIR]: {
-    runes: [engraveOn(1.75, 1, 'nauthiz', 2.2, 1.5, -4), engraveOn(-1.75, -1, 'nauthiz', 2.2, 1.5, -4)],
+    runes: [engraveOn(1.75, 1, 'gleipnir', 2.2, 1.5, -4), engraveOn(-1.75, -1, 'gleipnir', 2.2, 1.5, -4)],
     ...SNIPER_PRESENTATION,
     reload: 'sniperSlapHandle',
     muzzle: [0, 1.9, -43.4],
@@ -1015,7 +1015,7 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [-1, -3.7, 0.8],
   },
   [WEAPON.SURTR]: {
-    runes: [engraveOn(1.65, 1, 'kaunan', 2.2, 1.45, -4), engraveOn(-1.65, -1, 'kaunan', 2.2, 1.45, -4)],
+    runes: [engraveOn(1.65, 1, 'cweorth', 2.2, 1.2, -4), engraveOn(-1.65, -1, 'cweorth', 2.2, 1.2, -4)],
     ...SNIPER_PRESENTATION,
     reload: 'sniperSideRack',
     muzzle: [0, 1.8, -40.4],

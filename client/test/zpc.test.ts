@@ -32,7 +32,7 @@ test('Digit and Numpad shortcuts pick every variant, including 0 for the gold LM
       assert.deepEqual(buyMenuKey(prefix + ((index + 6) % 10), original), { weapon, gold: true });
     }
   }
-  assert.equal(buyMenuKey('KeyM'), null);
+  assert.equal(buyMenuKey('KeyB'), null);
 });
 
 test('money reads as ZPC and whole numbers', () => {
@@ -120,8 +120,8 @@ test('buy rows use the live spendable balance for the shortfall', () => {
 });
 
 test('the hint uses the current bindings, rounds up until the deadline and names the rebuy key', () => {
-  assert.equal(buyHint(0, null, 'M', 'U'), null);
-  assert.equal(buyHint(1, 12000, 'M', 'U'), 'M · comprar armas e colete (12 s) · U recompra');
+  assert.equal(buyHint(0, null, 'B', 'U'), null);
+  assert.equal(buyHint(1, 12000, 'B', 'U'), 'B · comprar armas e colete (12 s) · U recompra');
   assert.equal(buyHint(11999, 12000, 'K', 'L'), 'K · comprar armas e colete (1 s) · L recompra');
   assert.equal(buyHint(12000, 12000, 'K', 'L'), null);
   assert.equal(buyHint(12001, 12000, 'K', 'L'), null);
@@ -149,8 +149,8 @@ test('Enter buys the offer under the cursor, and falls back to standard where a 
   assert.equal(buyChoiceAt({ row: original.length, gold: false }, original), null);
 });
 
-test('other keys are not the menu, so M, Esc and the digits keep their own jobs', () => {
-  for (const code of ['KeyM', 'Escape', 'Digit1', 'KeyW', 'Space']) assert.equal(buyNavKey(code, { row: 0, gold: false }), null);
+test('other keys are not the menu, so B, Esc and the digits keep their own jobs', () => {
+  for (const code of ['KeyB', 'Escape', 'Digit1', 'KeyW', 'Space']) assert.equal(buyNavKey(code, { row: 0, gold: false }), null);
 });
 
 test('the rebuy checks run in the server order and the first refusal is the reason', () => {

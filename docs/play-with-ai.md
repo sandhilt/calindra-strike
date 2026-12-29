@@ -15,7 +15,7 @@
 | `sprint` / `slide` / `lean` / `prone` | Sprint until changed (`on`; it only runs while the pilot moves forward standing, drains stamina, and walk, crouch, prone or firing end it), slide once (needs a sprint at 240 units/s or more and 20% stamina; the result says `requested` and the reason when it cannot start), lean (`side`: `left`, `right` or `off`) or lie down until changed (`on`). A latched crouch hides the slide press, so release it first |
 | `choose_loadout` / `say` / `vote` / `switch_team` | Loadout (refused in ZPC modes, see `buy`), chat, map vote and team |
 | `buy` | Buy with ZPC by `weapon`: a key from `economy.weapons`, with optional `gold: true` on primary offers, or by `item: "armor"` (the vest, armour to 100; `economy.items` lists its price), in a match where `get_state.economy` is set. Answers `{ weapon, bought: true }` (plus `gold: true` for a golden purchase) or `{ item: "armor", bought: true }`, or `bought: false` with `why` (the refusal reason, see below) |
-| `radio` | A radio line to the team: `{ menu, line }` from the Z, X, V, B and N menus (`comandos`, `grupo`, `respostas`, `calindra`, `calindra-2`) |
+| `radio` | A radio line to the team: `{ menu, line }` from the Z, X, V, M and N menus (`comandos`, `grupo`, `respostas`, `calindra`, `calindra-2`) |
 
 The server stays authoritative. The agent is subject to the same origin check, access code, rate limits and player caps as a browser.
 

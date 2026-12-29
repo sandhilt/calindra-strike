@@ -3,12 +3,12 @@ import { test } from 'node:test';
 import { RADIO_MENUS, radioLineAt } from '@calindra-strike/shared';
 import { radioMenuKey } from '../src/game/radio-menu.ts';
 
-test('Z, X, V, B and N open their menu only while the player can use the radio', () => {
+test('Z, X, V, M and N open their menu only while the player can use the radio', () => {
   for (const menu of RADIO_MENUS) {
     assert.deepEqual(radioMenuKey(null, menu.key, true), { open: menu.id, consumed: true });
     assert.deepEqual(radioMenuKey(null, menu.key, false), { open: null, consumed: false }, `${menu.key} is ignored while chatting or spectating`);
   }
-  assert.deepEqual(RADIO_MENUS.map((m) => m.key), ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN']);
+  assert.deepEqual(RADIO_MENUS.map((m) => m.key), ['KeyZ', 'KeyX', 'KeyV', 'KeyM', 'KeyN']);
 });
 
 test('another menu key switches menus and the same key closes', () => {

@@ -59,8 +59,8 @@ export const RADIO_MENUS = [
   },
   {
     id: 'calindra',
-    key: 'KeyB',
-    keyLabel: 'B',
+    key: 'KeyM',
+    keyLabel: 'M',
     label: 'Calindra',
     lines: [
       { text: 'Borumbaaa!', speech: 'Borumbá!' },
@@ -98,7 +98,7 @@ export type RadioMenuId = RadioMenu['id'];
 export const RADIO_MENU_IDS: readonly RadioMenuId[] = RADIO_MENUS.map((m) => m.id);
 
 export interface RadioLine {
-  /** Wire id: menu number (1-based) times ten plus the slot, so Z is 11-16 and B is 41-49 and N is 51-52. */
+  /** Wire id: menu number (1-based) times ten plus the slot, so Z is 11-16, Calindra is 41-49 and N is 51-52. */
   readonly id: number;
   readonly menu: RadioMenuId;
   readonly slot: number;

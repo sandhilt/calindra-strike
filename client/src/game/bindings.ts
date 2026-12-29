@@ -31,7 +31,7 @@ export const ACTIONS: Readonly<Record<ActionId, Action>> = {
   aim: { label: 'mirar (segurar) / luneta', group: 'combate', defaults: ['Mouse2'], bit: BTN.ATTACK2 },
   reload: { label: 'recarregar', group: 'combate', defaults: ['KeyR'], bit: BTN.RELOAD },
   use: { label: 'interagir / plantar / desarmar', group: 'combate', defaults: ['KeyE'], bit: BTN.USE },
-  buy: { label: 'menu de compra (ZPC)', group: 'combate', defaults: ['KeyM'] },
+  buy: { label: 'menu de compra (ZPC)', group: 'combate', defaults: ['KeyB'] },
   rebuy: { label: 'recomprar a última arma (ZPC)', group: 'combate', defaults: ['KeyU'] },
   primary: { label: 'arma principal', group: 'combate', defaults: ['Digit1'], weapon: 1 },
   secondary: { label: 'arma secundária', group: 'combate', defaults: ['Digit2'], weapon: 2 },

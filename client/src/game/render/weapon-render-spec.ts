@@ -996,7 +996,8 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [-0.95, -1.8, 0.65],
   },
   [WEAPON.FENRIR]: {
-    runes: [engraveOn(1.75, 1, 'gleipnir', 2.2, 1.5, -4), engraveOn(-1.75, -1, 'gleipnir', 2.2, 1.5, -4)],
+    // Behind the charging handle, which covers z -6.5 to -3.5 on the right side.
+    runes: [engraveOn(1.75, 1, 'gleipnir', 2.2, 1.5, -1.6), engraveOn(-1.75, -1, 'gleipnir', 2.2, 1.5, -1.6)],
     ...SNIPER_PRESENTATION,
     reload: 'sniperSlapHandle',
     muzzle: [0, 1.9, -43.4],
@@ -1015,7 +1016,8 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     magazineGrip: [-1, -3.7, 0.8],
   },
   [WEAPON.SURTR]: {
-    runes: [engraveOn(1.65, 1, 'cweorth', 2.2, 1.2, -4), engraveOn(-1.65, -1, 'cweorth', 2.2, 1.2, -4)],
+    // Behind the charging handle, as on the Fenrir.
+    runes: [engraveOn(1.65, 1, 'cweorth', 2.2, 1.2, -1.6), engraveOn(-1.65, -1, 'cweorth', 2.2, 1.2, -1.6)],
     ...SNIPER_PRESENTATION,
     reload: 'sniperSideRack',
     muzzle: [0, 1.8, -40.4],

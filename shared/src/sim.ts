@@ -693,7 +693,7 @@ export function playerMove(w: CollisionWorld, s: PlayerState, buttons: number, d
   const wasOnGround = s.onGround;
   if (s.onGround) {
     if (s.slide > 0) friction(s, dt, SLIDE_FRICTION);
-    else if (w.onIce(s.x, s.y, s.z)) {
+    else if (w.slippery(s.x, s.y, s.z)) {
       // At low wish speeds the full stop-speed floor can cancel each tick's acceleration.
       const stopSpeed = STANCES[s.stance].stopSpeed;
       friction(s, dt, ICE_FRICTION, moving ? Math.min(stopSpeed, wishspeed) : stopSpeed);

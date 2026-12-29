@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { basaltMaterial, remakeVolcanoSurfaces, type VolcanoSurface } from '../src/game/render/volcano-rock.ts';
-import { rainReach } from '../src/game/render/rain-wet.ts';
+import { rainReach } from '@calindra-strike/shared';
 import { WetGround } from '../src/game/render/wet-ground.ts';
 import type { LavaDetail } from '../src/game/render/volcano-lava.ts';
 

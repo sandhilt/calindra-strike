@@ -71,6 +71,7 @@ import {
   type VoteOption,
   TICK_DT,
   TICK_MS,
+  snowCoverAt,
   WEAPON,
   type WeaponId,
   ZONE_HEAD,
@@ -2401,6 +2402,7 @@ export class Game {
         p.using = (cmd.buttons & BTN.USE) !== 0;
         if (p.alive && this.phase !== 'podium') {
           this.world.liftTick = liftClockTick(cmd.interp, INTERP_DELAY_MS, this.tick);
+          this.world.snowCover = snowCoverAt(this.map, this.world.liftTick * TICK_MS, this.opts.weatherSeed ?? 0);
           const jamBefore = p.state.jam.slice();
           const cmdBefore = this.combat ? { dropping: p.state.dropping, protect: p.state.protect } : null;
           const shot = applyCmd(this.world, p.state, cmd, p.id, this.rules);

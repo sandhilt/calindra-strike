@@ -80,6 +80,7 @@ import {
   type WeaponCategory,
   type WeaponId,
   applyCmd,
+  snowCoverAt,
   refillReserve,
   bombStandBox,
   clamp,
@@ -839,7 +840,7 @@ export class ClientGame {
       this.sfx.galeCall();
     }
     weatherMix(this.weatherCycle, this.weatherLevels);
-    world.setWeather(this.weatherLevels);
+    world.setWeather(this.weatherLevels, snowCoverAt(this.map, now, seed));
     world.setClouds(this.weatherLevels.cloud, advanceCloudDrift(this.cloudDrift, this.weatherLevels.wind, now));
     const struck = lightningAt(now, this.lightning, scheduledClimateOf(pool, seed), this.lightningProbe);
     const { lightning } = this.weatherLevels;
@@ -2593,6 +2594,7 @@ export class ClientGame {
   /** One predicted command, with the same warmup ammo rule as the server so the reserve never mispredicts. */
   private predict(s: PlayerState, cmd: Cmd): ShotInfo | null {
     this.collision.liftTick = liftClockTick(cmd.interp, INTERP_DELAY_MS, Math.round(this.serverNow() / TICK_MS));
+    this.collision.snowCover = snowCoverAt(this.map, this.collision.liftTick * TICK_MS, this.match.weatherSeed ?? 0);
     const shot = applyCmd(this.collision, s, cmd, this.myId, { weaponJam: this.match.weaponJam });
     if (this.match.phase === 'warmup') refillReserve(s);
     return shot;

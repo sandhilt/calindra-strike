@@ -292,11 +292,10 @@ export const MOON_ECLIPSE_CHANCE = 0.35;
 /** A solar eclipse darkens this stretch in the middle of the day slot (tuning value: 90 s). */
 export const SOLAR_ECLIPSE_MS = 90_000;
 
-// Weather (tuning values; look and sound only, the server never reads it). One climate per slot, blended into the next,
-// on a seeded schedule that repeats every period. Lightning is cut into windows, each holding at most one strike.
+// Weather tuning. Each slot blends into the next on a seeded schedule. Lightning windows each hold at most one strike.
 export const WEATHER_SLOT_MS = 3 * 60_000;
 export const WEATHER_TRANSITION_MS = 30_000;
-/** Slots in one repeating schedule (32 slots is 1 h 36 min); each period starts on clear, so a fresh server begins calm. */
+/** Slots in a weather period (32 slots is 1 h 36 min). Each table starts on clear and the seed chooses a starting slot. */
 export const WEATHER_PERIOD_SLOTS = 32;
 /** The fog far plane never closes below this, so the thickest fog still shows the near side of the yard. */
 export const WEATHER_FOG_FAR_FLOOR_UNITS = 900;

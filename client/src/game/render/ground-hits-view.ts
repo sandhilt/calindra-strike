@@ -1,7 +1,6 @@
-import type { WeatherMix } from '@calindra-strike/shared';
+import { surfaceHeight, type RainReach, type WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { BLIZZARD_SNOW, CROWN_SECONDS, HitPool, hitPoolSize, hitRandom, hitSpot, isPuddle, PUDDLE_HIT_SECONDS, PUFF_SECONDS, RAIN_HIT_SECONDS, RAIN_HITS_PER_SECOND, RAIN_POOL, ringFade, ringOpen, SNOW_POOL, SNOW_REST_SECONDS, SNOW_RESTS_PER_SECOND } from './ground-hits.ts';
-import { surfaceHeight, type RainReach } from './rain-wet.ts';
 
 // Tuning values of the look: units across a full ring and a rest, and the peak light of each (kept far below a muzzle flash).
 // A ring is drawn at up to 420 units, so it stays wide enough to read at 100 to 250 units.

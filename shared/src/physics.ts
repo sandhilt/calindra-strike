@@ -2,6 +2,7 @@ import { PLAYER_RADIUS } from './constants.ts';
 import { LIFT_DOOR_HEIGHT_UNITS, liftDoorOpen, type Lift, type LiftDoor } from './lift.ts';
 import { rayAabb } from './math.ts';
 import type { Box, Mat, MapDef } from './maps/types.ts';
+import { rainReach, snowLies, type RainReach } from './snow-ground.ts';
 import { isPane, surfaceOf } from './surface.ts';
 
 const EPS = 0.03125;
@@ -52,6 +53,9 @@ export class CollisionWorld {
   readonly map: MapDef;
   private readonly doors: readonly DoorSlot[];
   private tick = 0;
+  /** Snow on the command clock, set alongside liftTick. */
+  snowCover = 0;
+  private snowReach?: RainReach;
   private doorsHeldOpen = false;
 
   constructor(map: MapDef) {
@@ -76,13 +80,15 @@ export class CollisionWorld {
     this.syncDoors();
   }
 
-  /** The foot centre is over a solid ice top, within the ground probe's 0.25-unit reach. */
-  onIce(x: number, y: number, z: number): boolean {
+  /** Slippery ice or visible snow under the foot centre. */
+  slippery(x: number, y: number, z: number): boolean {
     for (let i = 0; i < this.ice.length; i++) {
       const { min, max } = this.ice[i];
       if (y >= max.y && y - max.y <= 0.25 && x >= min.x && x <= max.x && z >= min.z && z <= max.z) return true;
     }
-    return false;
+    if (this.snowCover <= 0 || !this.map.weather) return false;
+    this.snowReach ??= rainReach(this.map.boxes, this.map.bounds);
+    return snowLies(this.snowReach, this.snowCover, x, y, z);
   }
 
   /**

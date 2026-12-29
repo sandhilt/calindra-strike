@@ -2181,8 +2181,9 @@ export class Game {
     }
   }
 
-  /** The cab is a safe room, for whoever rides it on their own commands' clock: nobody in it can be shot, and a shot fired from it hurts nobody, glass or not. */
+  /** The cab is a safe room, for whoever rides it on their own commands' clock: nobody in it can be shot, and a shot fired from it hurts nobody, glass or not. A called cab waits with its doors open for as long as nobody sends it, so it shelters nobody. */
   private inCab(s: { x: number; y: number; z: number; lift: number }): boolean {
+    if (this.map.lifts.some((lift) => lift.called)) return false;
     return s.lift >= 0 || inLiftCab(this.map.lifts, s.x, s.y, s.z, this.tick);
   }
 

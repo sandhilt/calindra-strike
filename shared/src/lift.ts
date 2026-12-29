@@ -26,11 +26,22 @@ export interface Lift {
   /** Floor heights the shaft serves, ascending. The first and last are where the cab holds. */
   stops: readonly number[];
   doors: readonly LiftDoor[];
+  /** The cab goes only where somebody sends it (`LiftTrip`), instead of running on the clock. */
+  called?: true;
+}
+
+/** The last ride of a called lift: it waits at `from`, sets off at tick `departs` and then waits at `to`, doors open. */
+export interface LiftTrip {
+  readonly from: number;
+  readonly to: number;
+  readonly departs: number;
 }
 
 /** Ticks the cab stands still at every stop (1.5 s, a tuning value). */
 export const LIFT_STOP_WAIT_TICKS = 90;
 export const LIFT_SPEED_UNITS = 150;
+/** Ticks from the press to the cab setting off (0.5 s, a tuning value): long enough for every client to hear of it before the doors shut. */
+export const LIFT_CALL_DELAY_TICKS = 30;
 /** A rider is carried while the cab is this far ahead of their feet in its direction of travel: about three ticks of travel. */
 export const LIFT_CARRY_UNITS = 8;
 /** The server accepts a command's own clock only this close to its tick; further off, a command rides on the server's clock. */
@@ -70,6 +81,8 @@ interface Schedule {
   period: number;
 }
 
+const legTicks = (from: number, to: number): number => Math.ceil(Math.abs(to - from) / (LIFT_SPEED_UNITS / TICK_RATE));
+
 const schedules = new WeakMap<Lift, Schedule>();
 
 /** The cab goes up through every stop and back down again, waiting at each one, and never stops anywhere else. */
@@ -80,7 +93,7 @@ function scheduleOf(lift: Lift): Schedule {
   const legs = order.map((index, i): Leg => {
     const from = lift.stops[index];
     const to = lift.stops[order[(i + 1) % order.length]];
-    return { from, to, travelTicks: Math.ceil(Math.abs(to - from) / (LIFT_SPEED_UNITS / TICK_RATE)) };
+    return { from, to, travelTicks: legTicks(from, to) };
   });
   const period = legs.reduce((sum, leg) => sum + LIFT_STOP_WAIT_TICKS + leg.travelTicks, 0);
   const schedule = { legs, period };
@@ -88,8 +101,27 @@ function scheduleOf(lift: Lift): Schedule {
   return schedule;
 }
 
-/** Where the shaft's cab is at server tick `tick`: the same for everybody, from the clock alone. */
-export function liftCab(lift: Lift, tick: number): LiftCab {
+/** Where a called cab waits before anybody has sent it anywhere: at its top stop. */
+export const parkedTrip = (lift: Lift): LiftTrip => ({ from: liftTop(lift), to: liftTop(lift), departs: 0 });
+
+function calledCab({ from, to, departs }: LiftTrip, tick: number): LiftCab {
+  const t = tick - departs;
+  if (t < 0) return { y: from, moving: 0 };
+  const travel = legTicks(from, to);
+  if (t >= travel) return { y: to, moving: 0 };
+  return { y: from + ((to - from) * (t + 1)) / travel, moving: to > from ? 1 : -1 };
+}
+
+/** Sends a called cab to a stop. Null while it is on its way somewhere, or when it is already there. */
+export function sendLift(lift: Lift, trip: LiftTrip, to: number, tick: number): LiftTrip | null {
+  const moving = tick < trip.departs + legTicks(trip.from, trip.to);
+  if (!lift.called || moving || trip.to === to || !lift.stops.includes(to)) return null;
+  return { from: trip.to, to, departs: tick + LIFT_CALL_DELAY_TICKS };
+}
+
+/** Where the shaft's cab is at server tick `tick`: from the clock alone, or from its last trip when it is a called lift. */
+export function liftCab(lift: Lift, tick: number, trip?: LiftTrip): LiftCab {
+  if (lift.called) return calledCab(trip ?? parkedTrip(lift), tick);
   const { legs, period } = scheduleOf(lift);
   let t = ((tick % period) + period) % period;
   for (const leg of legs) {
@@ -147,9 +179,9 @@ export function carriedBy(cab: LiftCab, y: number): boolean {
 export const LIFT_DOOR_CLOSE_TICKS = 12;
 
 /** A doorway is open only while the cab waits at its stop, until just before it leaves; everywhere else it is shut. */
-export function liftDoorOpen(lift: Lift, door: LiftDoor, tick: number): boolean {
+export function liftDoorOpen(lift: Lift, door: LiftDoor, tick: number, trip?: LiftTrip): boolean {
   const waitsAt = (t: number): boolean => {
-    const cab = liftCab(lift, t);
+    const cab = liftCab(lift, t, trip);
     return cab.moving === 0 && Math.abs(cab.y - door.y) < 1;
   };
   return waitsAt(tick) && waitsAt(tick + LIFT_DOOR_CLOSE_TICKS);
@@ -170,6 +202,8 @@ export function liftClockTick(interpMs: number, delayMs: number, serverTick: num
  */
 export function liftRideSeconds(lift: Lift, from: number, to: number): number {
   if (Math.abs(from - to) <= 1) return 0;
+  // Called: the cab comes from half the shaft away on average, then rides.
+  if (lift.called) return (2 * LIFT_CALL_DELAY_TICKS + legTicks(from, to) + legTicks(liftBottom(lift), liftTop(lift)) / 2) / TICK_RATE;
   const { period } = scheduleOf(lift);
   const step = 6;
   let total = 0;

@@ -2,7 +2,7 @@ import { LIFT_DOOR_HEIGHT_UNITS } from '../../lift.ts';
 import { type Vec3 } from '../../math.ts';
 import type { MapDef, MapProp, MapTheme } from '../types.ts';
 import { addBunker } from './bunker.ts';
-import { DOORWAYS } from './doors.ts';
+import { BASE_BARRIERS, DOORWAYS } from './doors.ts';
 import { BaseGeometry, scale, DARK_CONCRETE } from './geometry.ts';
 import { addMine } from './mine.ts';
 import { addRooms } from './rooms.ts';
@@ -40,7 +40,7 @@ function addLifts(geometry: BaseGeometry): void {
     }
     b.lift(scale(west), scale(north), scale(east), scale(south), STOPS, STOPS.map(y => ({
       y, minX: scale(west - wall), maxX: scale(west), minZ: scale(north), maxZ: scale(south),
-    })));
+    })), { called: true });
     b.prop({
       kind: 'lift', x: scale((west + east) / 2), z: scale((north + south) / 2), yaw: Math.PI / 2,
       width: scale(south - north), depth: scale(east - west), height: canopy,
@@ -135,7 +135,7 @@ export function buildBase(): MapDef {
     id: 'base', name: 'Base Militar', subtitle: 'Quarentena no deserto', onFootOnly: true,
     bounds, dropArea: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }, dropHeight: 0, airdropPoints: [],
     terminal: ORIGIN, escape: { ...ORIGIN, y: HELIPAD_Y }, antidotes: b.antidotes,
-    ductMouths: b.props.filter(GRILLE),
+    ductMouths: b.props.filter(GRILLE), barriers: BASE_BARRIERS,
     flagBases: FLAG_BASES, restaurants: b.restaurants, seats: b.seats,
     floors: [...STOPS.map((y, i) => ({ y, name: ['S4', 'S3', 'S2', 'S1', 'Térreo'][i] })), { y: HELIPAD_Y, name: 'Heliporto' }],
     deliveries: b.deliveries, interiors: b.interiors, supplies: b.supplies,

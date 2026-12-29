@@ -25,6 +25,7 @@ export * from './weather.ts';
 export * from './weather-volume.ts';
 export * from './snow-ground.ts';
 export * from './lift.ts';
+export * from './base/barriers.ts';
 export * from './escalator.ts';
 export * from './supply.ts';
 export * from './idle.ts';

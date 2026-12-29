@@ -44,7 +44,7 @@ import {
   TICK_DT,
   WALK_SPEED_MULT,
 } from './constants.ts';
-import { LIFT_DOOR_HEIGHT_UNITS, boards, inFootprint, liftAt, liftCab, liftDoorOpen, type Lift } from './lift.ts';
+import { LIFT_DOOR_HEIGHT_UNITS, boards, inFootprint, liftAt, type Lift } from './lift.ts';
 import { escalatorDrift } from './escalator.ts';
 import { DEG, clamp, dirFromAngles, hashSeed, mulberry32, rayAabb, wrapAngle } from './math.ts';
 import type { CollisionWorld } from './physics.ts';
@@ -496,7 +496,7 @@ function ridden(w: CollisionWorld, s: PlayerState): Lift | undefined {
   if (riding && inFootprint(riding, s.x, s.z)) return riding;
   s.lift = -1;
   const shaft = liftAt(w.map.lifts, s.x, s.y, s.z);
-  if (!shaft || !boards(liftCab(shaft, w.liftTick), s.y)) return undefined;
+  if (!shaft || !boards(w.cab(shaft), s.y)) return undefined;
   s.lift = w.map.lifts.indexOf(shaft);
   return shaft;
 }
@@ -513,7 +513,7 @@ function clearShutDoors(w: CollisionWorld, s: PlayerState): void {
     for (const door of lift.doors) {
       if (s.y >= door.y + LIFT_DOOR_HEIGHT_UNITS || s.y + hullHeight(s) <= door.y) continue;
       if (s.x + r <= door.minX || s.x - r >= door.maxX || s.z + r <= door.minZ || s.z - r >= door.maxZ) continue;
-      if (liftDoorOpen(lift, door, w.liftTick)) continue;
+      if (w.doorOpen(lift, door)) continue;
       const acrossX = door.maxX - door.minX < door.maxZ - door.minZ;
       const [lo, hi] = acrossX ? [door.minX, door.maxX] : [door.minZ, door.maxZ];
       const shaftLow = (acrossX ? lift.minX + lift.maxX : lift.minZ + lift.maxZ) / 2 < (lo + hi) / 2;
@@ -525,13 +525,24 @@ function clearShutDoors(w: CollisionWorld, s: PlayerState): void {
   }
 }
 
+/** A door or grille that shuts on a player pushes them out across its thin side, to the side their centre is on. */
+function clearShutBarriers(w: CollisionWorld, s: PlayerState): void {
+  const r = PLAYER_RADIUS;
+  for (const [minX, minY, minZ, maxX, maxY, maxZ] of w.shutBarriers()) {
+    if (s.y >= maxY || s.y + hullHeight(s) <= minY) continue;
+    if (s.x + r <= minX || s.x - r >= maxX || s.z + r <= minZ || s.z - r >= maxZ) continue;
+    if (maxX - minX < maxZ - minZ) s.x = s.x < (minX + maxX) / 2 ? minX - r - 0.01 : maxX + r + 0.01;
+    else s.z = s.z < (minZ + maxZ) / 2 ? minZ - r - 0.01 : maxZ + r + 0.01;
+  }
+}
+
 /**
  * A rider is set on the cab floor after walking across it, so nothing in the shaft pulls them down. They can walk out of
  * the doorway at a stop, where the cab waits, and then the floor is whatever is under the feet. A floor that would put
  * the hull into a solid, above or below them, ends the ride where they stand.
  */
 function rideLift(w: CollisionWorld, s: PlayerState, lift: Lift): void {
-  const floor = liftCab(lift, w.liftTick).y;
+  const floor = w.cab(lift).y;
   if (!inFootprint(lift, s.x, s.z) || (floor !== s.y && w.hullOverlaps(s.x, floor, s.z, hullHeight(s)))) {
     s.lift = -1;
     s.vy = 0;
@@ -662,6 +673,7 @@ export function playerMove(w: CollisionWorld, s: PlayerState, buttons: number, d
   }
 
   clearShutDoors(w, s);
+  clearShutBarriers(w, s);
   const shaft = liftAt(w.map.lifts, s.x, s.y, s.z);
   const riding = ridden(w, s);
   if (riding) s.onGround = true;

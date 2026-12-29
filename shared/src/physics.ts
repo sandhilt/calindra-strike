@@ -1,5 +1,6 @@
+import { barrierBlocks, barrierBox, restingBarrier, type BarrierDef, type BarrierState } from './base/barriers.ts';
 import { PLAYER_RADIUS } from './constants.ts';
-import { LIFT_DOOR_HEIGHT_UNITS, liftDoorOpen, type Lift, type LiftDoor } from './lift.ts';
+import { LIFT_DOOR_HEIGHT_UNITS, liftCab, liftDoorOpen, parkedTrip, type Lift, type LiftCab, type LiftDoor, type LiftTrip } from './lift.ts';
 import { rayAabb } from './math.ts';
 import type { Box, Mat, MapDef } from './maps/types.ts';
 import { rainReach, snowLies, type RainReach } from './snow-ground.ts';
@@ -30,10 +31,23 @@ const PARKED = [1e9, 1e9, 1e9, 1e9 + 1, 1e9 + 1, 1e9 + 1] as const;
 
 interface DoorSlot {
   lift: Lift;
+  /** Its place in `MapDef.lifts`. */
+  shaft: number;
   door: LiftDoor;
   /** Offset of the slot's six numbers in the solids array. */
   at: number;
 }
+
+interface BarrierSlot {
+  def: BarrierDef;
+  bounds: readonly number[];
+  /** Offsets of its six numbers in the solids and the bullets arrays. */
+  solidAt: number;
+  bulletAt: number;
+}
+
+/** What a shut door or grille is made of, for a bullet. */
+const BARRIER_MAT: Mat = 'metal';
 
 /**
  * Static collision world built from the map's boxes. Solids block movement;
@@ -52,6 +66,9 @@ export class CollisionWorld {
   private readonly paneMats: readonly Mat[];
   readonly map: MapDef;
   private readonly doors: readonly DoorSlot[];
+  private readonly barrierSlots: readonly BarrierSlot[];
+  private barrierStates: readonly BarrierState[];
+  private trips: readonly LiftTrip[];
   private tick = 0;
   /** Snow on the command clock, set alongside liftTick. */
   snowCover = 0;
@@ -63,15 +80,25 @@ export class CollisionWorld {
     const solid = map.boxes.filter((b) => b.solid);
     this.ice = solid.filter((b) => b.mat === 'ice');
     const bullet = map.boxes.filter((b) => !b.shootThrough);
-    const doorways = map.lifts.flatMap((lift) => lift.doors.map((door) => ({ lift, door })));
+    const doorways = map.lifts.flatMap((lift, shaft) => lift.doors.map((door) => ({ lift, shaft, door })));
     this.doors = doorways.map((d, i) => ({ ...d, at: (solid.length + i) * 6 }));
-    this.mapSolids = new Float64Array((solid.length + doorways.length) * 6);
-    this.mapBullets = new Float64Array(bullet.length * 6);
+    this.trips = map.lifts.map(parkedTrip);
+    const barriers = map.barriers ?? [];
+    this.barrierStates = barriers.map(restingBarrier);
+    this.barrierSlots = barriers.map((def, i) => {
+      const { minX, minY, minZ, maxX, maxY, maxZ } = barrierBox(def);
+      return {
+        def, bounds: [minX, minY, minZ, maxX, maxY, maxZ],
+        solidAt: (solid.length + doorways.length + i) * 6, bulletAt: (bullet.length + i) * 6,
+      };
+    });
+    this.mapSolids = new Float64Array((solid.length + doorways.length + barriers.length) * 6);
+    this.mapBullets = new Float64Array((bullet.length + barriers.length) * 6);
     solid.forEach((b, i) => this.mapSolids.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6));
     this.solids = this.mapSolids;
     bullet.forEach((b, i) => this.mapBullets.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6));
     this.bullets = this.mapBullets;
-    this.mapBulletMats = bullet.map((b) => b.mat);
+    this.mapBulletMats = [...bullet.map((b) => b.mat), ...barriers.map(() => BARRIER_MAT)];
     this.bulletMats = this.mapBulletMats;
     const panes = map.boxes.filter((b) => b.visible && b.shootThrough && isPane(surfaceOf(b.mat)));
     this.panes = new Float64Array(panes.length * 6);
@@ -104,6 +131,42 @@ export class CollisionWorld {
     this.syncDoors();
   }
 
+  /** The doors and grilles as the server last had them, in the order of `MapDef.barriers`. */
+  get barriers(): readonly BarrierState[] {
+    return this.barrierStates;
+  }
+
+  set barriers(states: readonly BarrierState[]) {
+    this.barrierStates = states;
+    this.syncDoors();
+  }
+
+  /** The last trip of each lift, in the order of `MapDef.lifts`. Only called lifts read theirs. */
+  get liftTrips(): readonly LiftTrip[] {
+    return this.trips;
+  }
+
+  set liftTrips(trips: readonly LiftTrip[]) {
+    this.trips = trips;
+    this.syncDoors();
+  }
+
+  /** Where a lift's cab is on the command clock. */
+  cab(lift: Lift): LiftCab {
+    return liftCab(lift, this.tick, this.trips[this.map.lifts.indexOf(lift)]);
+  }
+
+  doorOpen(lift: Lift, door: LiftDoor): boolean {
+    return liftDoorOpen(lift, door, this.tick, this.trips[this.map.lifts.indexOf(lift)]);
+  }
+
+  /** The boxes of the barriers that block right now. */
+  *shutBarriers(): Generator<readonly number[]> {
+    for (const [i, { def, bounds }] of this.barrierSlots.entries()) {
+      if (!this.doorsHeldOpen && barrierBlocks(def, this.barrierStates[i], this.tick)) yield bounds;
+    }
+  }
+
   /** Runs `build` with every doorway open, for code that maps the walkable space (the bots' grid) rather than moving in it. */
   withDoorsOpen<T>(build: () => T): T {
     this.doorsHeldOpen = true;
@@ -117,11 +180,18 @@ export class CollisionWorld {
   }
 
   private syncDoors(): void {
-    for (const { lift, door, at } of this.doors) {
-      const open = this.doorsHeldOpen || liftDoorOpen(lift, door, this.tick);
+    for (const { lift, shaft, door, at } of this.doors) {
+      const open = this.doorsHeldOpen || liftDoorOpen(lift, door, this.tick, this.trips[shaft]);
       const bounds = open ? PARKED : [door.minX, door.y, door.minZ, door.maxX, door.y + LIFT_DOOR_HEIGHT_UNITS, door.maxZ];
       this.mapSolids.set(bounds, at);
       if (this.solids !== this.mapSolids) this.solids.set(bounds, at);
+    }
+    for (const [i, { def, bounds, solidAt, bulletAt }] of this.barrierSlots.entries()) {
+      const box = !this.doorsHeldOpen && barrierBlocks(def, this.barrierStates[i], this.tick) ? bounds : PARKED;
+      this.mapSolids.set(box, solidAt);
+      this.mapBullets.set(box, bulletAt);
+      if (this.solids !== this.mapSolids) this.solids.set(box, solidAt);
+      if (this.bullets !== this.mapBullets) this.bullets.set(box, bulletAt);
     }
   }
 

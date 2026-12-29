@@ -1,3 +1,4 @@
+import type { BarrierDef } from '../base/barriers.ts';
 import type { SaleBrand } from './sale.ts';
 import type { BombPoint, BombSite } from '../defuse.ts';
 import type { Lift } from '../lift.ts';
@@ -248,6 +249,8 @@ export interface MapDef {
   floors: readonly { y: number; name: string }[];
   /** Glass lifts of the map; empty where there are none. */
   lifts: readonly Lift[];
+  /** Doors, shutters and grilles that open and shut; unset where there are none. */
+  barriers?: readonly BarrierDef[];
   /** Open to the weather (rain, snow, fog, lightning, embers): the look and sound follow the server clock, drawn from this climate pool (`WEATHER_POOLS`). Unset elsewhere. */
   weather?: WeatherPoolId;
   /** Places inside shops and rooms that roaming bots walk to now and then, so interiors are not left empty; empty where there are none. */

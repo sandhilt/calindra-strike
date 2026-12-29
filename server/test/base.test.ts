@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  BTN, CollisionWorld, CTF_DELIVERY_RADIUS_UNITS, CTF_PICKUP_RADIUS_UNITS, LIFT_CARRY_UNITS, LIFT_STOP_WAIT_TICKS,
+  BTN, CollisionWorld, CTF_DELIVERY_RADIUS_UNITS, CTF_PICKUP_RADIUS_UNITS, LIFT_CALL_DELAY_TICKS,
   NO_JAMS, PLAYER_RADIUS, STAND_HEIGHT, STEP_SIZE, TICK_RATE, WEAPON, ZOMBIE_ESCAPE_REACH_UNITS,
-  applyCmd, createPlayerState, getMaps, inAntidoteReach, inFootprint, inSupplyReach, inTerminalReach, liftCab,
-  liftDoorOpen, spawnState, type Lift, type LiftDoor, type Vec3,
+  applyCmd, createPlayerState, getMaps, inAntidoteReach, inFootprint, inSupplyReach, inTerminalReach,
+  parkedTrip, restingBarrier, sendLift, spawnState, type BarrierState, type Lift, type LiftDoor, type Vec3,
 } from '@calindra-strike/shared';
 import { mouthFooting } from '../src/foot-spawn.ts';
 import { Game } from '../src/game.ts';
@@ -141,42 +141,39 @@ function entry(lift: Lift, door: LiftDoor): { at: Vec3; yaw: number } {
     : { at: { x: midX, y: door.y, z: door.minZ - gap }, yaw: Math.PI };
 }
 
-test('every lift door keeps the shaft shut when the cab is away and opens onto its floor when it arrives', () => {
-  for (const lift of map.lifts) {
+test('every lift door keeps the shaft shut when the cab is away, opens when it is sent there, and the cab carries whoever steps in', () => {
+  for (const [shaft, lift] of map.lifts.entries()) {
     assert.deepEqual(lift.doors.map((door) => door.y).toSorted((a, b) => a - b), stops);
     for (const door of lift.doors) {
       const { at, yaw } = entry(lift, door);
+      const elsewhere = stops.find((y) => y !== door.y)!;
+      const send = (from: number, to: number) => {
+        world.liftTrips = world.liftTrips.with(shaft, { from, to, departs: LIFT_CALL_DELAY_TICKS });
+      };
       assert.equal(world.groundBelow(at.x, at.y + 1, at.z, PLAYER_RADIUS), at.y, `no landing at ${position(at)}`);
       assert.ok(!world.hullOverlaps(at.x, at.y + 0.1, at.z, STAND_HEIGHT), `blocked entry at ${position(at)}`);
-      const ticks = [...Array(TICK_RATE * 30).keys()];
-      const away = ticks.find((tick) => liftCab(lift, tick).y !== door.y && liftCab(lift, tick).moving === 0
-        && (tick === 0 || liftCab(lift, tick - 1).moving !== 0));
-      const arrives = ticks.find((tick) => liftDoorOpen(lift, door, tick));
-      assert.notEqual(away, undefined, `cab never leaves y=${door.y}`);
-      assert.notEqual(arrives, undefined, `cab never opens at y=${door.y}`);
 
+      send(elsewhere, elsewhere);
       const waiting = walker(at, yaw);
-      for (let tick = away!; tick < away! + LIFT_STOP_WAIT_TICKS; tick++) {
-        assert.ok(!liftDoorOpen(lift, door, tick));
-        walk(waiting, yaw, tick, BTN.FWD | (tick === away! + 18 ? BTN.JUMP : 0));
+      for (let tick = 1000; tick < 1000 + TICK_RATE * 2; tick++) {
+        walk(waiting, yaw, tick, BTN.FWD | (tick === 1018 ? BTN.JUMP : 0));
         assert.ok(!inFootprint(lift, waiting.x, waiting.z) && waiting.y >= door.y - 0.1,
           `entered or fell into the empty shaft at ${position(waiting)}`);
       }
       assert.ok(distance(at, waiting) > 8, 'the walker reached the door from the landing');
-      assert.ok(Math.abs(waiting.y - door.y) < 0.1, "stands on the landing");
 
+      send(elsewhere, door.y);
       const entering = walker(at, yaw);
-      let tick = arrives!;
-      for (; tick < arrives! + TICK_RATE && entering.lift < 0; tick++) walk(entering, yaw, tick);
-      assert.ok(inFootprint(lift, entering.x, entering.z), `cannot enter the open door from ${position(at)}`);
-      assert.equal(entering.y, door.y);
-      assert.ok(entering.lift >= 0);
-      for (const end = tick + TICK_RATE * 2; tick < end; tick++) {
-        walk(entering, yaw, tick, 0);
-        assert.ok(entering.onGround && Math.abs(entering.y - liftCab(lift, tick).y) <= LIFT_CARRY_UNITS,
-          `lost the cab after boarding at ${position(at)} on tick ${tick}`);
-      }
+      let tick = 1000;
+      for (; tick < 1000 + TICK_RATE && entering.lift < 0; tick++) walk(entering, yaw, tick);
+      assert.equal(entering.lift, shaft, `cannot board from ${position(at)}`);
+
+      world.liftTrips = world.liftTrips.with(shaft, sendLift(lift, world.liftTrips[shaft], elsewhere, tick)!);
+      for (const end = tick + TICK_RATE * 10; tick < end; tick++) walk(entering, yaw, tick, 0);
+      assert.equal(entering.y, elsewhere, 'the cab carried them there');
+      assert.ok(world.doorOpen(lift, lift.doors.find((d) => d.y === elsewhere)!));
     }
+    world.liftTrips = world.liftTrips.with(shaft, parkedTrip(lift));
   }
 });
 
@@ -245,7 +242,8 @@ function crawl(name: string, from: Vec3, points: readonly (readonly [number, num
   assert.ok(Math.abs(player.y - floor) < 1, `${name}: ended at ${player.y}, not on ${floor}`);
 }
 
-test('a crouched player crawls every duct that joins the levels, and a vent', () => {
+test('a crouched player crawls every duct that joins the levels, and a vent, once their grilles are open', () => {
+  world.barriers = map.barriers!.map((def): BarrierState => ({ ...restingBarrier(def), open: true, from: 1 }));
   for (const side of [1, -1]) {
     const at = (x: number, z: number): readonly [number, number] => [x * side, z * side];
     const start = (x: number, y: number, z: number): Vec3 => ({ x: x * side, y, z: z * side });

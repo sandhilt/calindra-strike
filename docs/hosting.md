@@ -15,7 +15,7 @@ Serve `client/dist` as static files and start the game server with `node --run s
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `GAME_MODES` | `tdm,ffa,ctf,defuse,almoco,carrapeta,lms,gincana,zumbi` | Rotation and vote modes: `tdm`, `ffa`, `ctf`, `defuse`, `almoco`, `carrapeta`, `lms`, `gincana`, `zumbi`, or `all`. The default is every mode (empty means `all` too). `almoco` only pairs with maps that have a food court (`shopping`, `shopping-natal`), and `zumbi` only with a map that has a reboot terminal (`servidores`) |
-| `GAME_MAPS` | all | Map IDs: `forja`, `forja-vulcao`, `escritorio`, `shopping`, `shopping-natal`, `servidores` |
+| `GAME_MAPS` | all | Map IDs: `forja`, `forja-vulcao`, `escritorio`, `shopping`, `shopping-natal`, `servidores`, `base` |
 | `CTF_CAPTURE_LIMIT` | `3` | Capture points to win; `0` uses the timer only |
 | `DEATH_BANNER_SECONDS` | `8` | Seconds the "eliminado" banner stays up after a death when there is no respawn countdown, as in LMS and Gincana (1–120) |
 | `CARRAPETA_PICKUP_TIMEOUT_SECONDS` | `20` | Seconds before reassigning a dropped Carrapeta Dourada (5–300) |

@@ -236,6 +236,8 @@ export interface MapDef {
   /** Plant discs indexed by defending team. */
   defuseSites?: readonly [readonly BombSite[], readonly BombSite[]];
   flagBases: readonly [{ x: number; z: number }, { x: number; z: number }];
+  /** A map with ground spawns and no glider landing area. */
+  onFootOnly?: true;
   dropHeight: number;
   airdropPoints: { x: number; z: number }[];
   /** Food court counters where Hora de almoçar seats colleagues; empty on maps that cannot play it. */

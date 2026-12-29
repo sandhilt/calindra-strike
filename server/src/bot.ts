@@ -1020,7 +1020,7 @@ export class BotBrain {
   private noRouteTo(goal: { x: number; y: number; z: number }, env: BotEnv): boolean {
     if (lavaAt(env.world.map, goal.x, goal.y, goal.z)) return true;
     if (!this.noRoute || env.tick >= this.noRoute.until) return false;
-    return env.nav.nearest(goal.x, goal.y + 4, goal.z) === this.noRoute.node;
+    return env.nav.nearestOnFloor(goal.x, goal.y + 4, goal.z) === this.noRoute.node;
   }
 
   private repath(self: BotAgent, env: BotEnv): void {
@@ -1032,7 +1032,7 @@ export class BotBrain {
     // Mirante) must not stand in for the Mirante node a column away, or the path starts on the wrong level.
     // Nothing within reach of a floor the walker stands on (a cab between stops) falls back to the nearest node of any floor.
     const a = (s.onGround && env.nav.nearest(s.x, s.y, s.z, s.y - REACH_MAX_HEIGHT_UNITS)) || env.nav.nearest(s.x, s.y, s.z);
-    const b = env.nav.nearest(this.goal.x, this.goal.y + 4, this.goal.z);
+    const b = env.nav.nearestOnFloor(this.goal.x, this.goal.y + 4, this.goal.z);
     const p = a && b ? env.nav.findPath(a, b, undefined, crawlsDucts(self, env) ? ZOMBIE_DUCT_COST : 1) : null;
     if (!a || !b || p === null) {
       // No walk leads there (a roof with no stair, a spot off the walkable grid): drop the goal and pick another next tick.

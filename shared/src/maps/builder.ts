@@ -65,6 +65,12 @@ export class MapBuilder {
     this.authoredFeatures.push({ kind: 'landmark', name, x: ax, z: az });
   }
 
+  /** Marks a doorway whose wall was not built with `wallX` or `wallZ`, so agents still read it. */
+  doorway(x: number, z: number, width: number): void {
+    const [ax, az] = this.rotXZ(x, z);
+    this.authoredFeatures.push({ kind: 'door', x: ax, z: az, width });
+  }
+
   private opening(op: Opening, x: number, z: number): void {
     const [ax, az] = this.rotXZ(x, z);
     this.authoredFeatures.push({ kind: op.bottom === 0 ? 'door' : 'window', x: ax, z: az, width: op.to - op.from });

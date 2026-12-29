@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOMB_DESK_SIZE_UNITS, PLAYER_RADIUS, DEFUSE_TICKS, TICK_RATE, BOMB_SITE_RADIUS_UNITS, assignedBombSite, bombPlaces, siteAt, defuseBases, inSiteReach, PLANT_HOLD_MARGIN_UNITS, CollisionWorld, createPlayerState, getMaps, BTN, WEAPON, FUSE_TICKS, type BombPlaces, type BombState, type ServerMsg } from '@calindra-strike/shared';
+import { BOMB_DESK_SIZE_UNITS, PLAYER_RADIUS, DEFUSE_TICKS, TICK_RATE, BOMB_SITE_RADIUS_UNITS, assignedBombSite, bombPlaces, siteAt, defuseBases, inSiteReach, PLANT_HOLD_MARGIN_UNITS, CollisionWorld, createPlayerState, getMaps, modeFitsMap, BTN, WEAPON, FUSE_TICKS, type BombPlaces, type BombState, type ServerMsg } from '@calindra-strike/shared';
 import { BotBrain, guardPatrolPoint, pickBombGoal, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 import { Game } from '../src/game.ts';
@@ -109,7 +109,7 @@ it('a bot approaches an elevated desk when horizontal distance alone would make 
   assert.ok(events.includes('defuse'));
 });
 
-for (const map of getMaps()) {
+for (const map of getMaps().filter((m) => modeFitsMap('defuse', m))) {
   it('a bot attacker takes the bomb and plants it at the site on ' + map.id, (t) => {
     const { game, events, attacker, defender } = botGame(map.id);
     defender.alive = false;

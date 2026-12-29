@@ -58,7 +58,7 @@ The main settings are below. Every setting, with its range and effect, is in [do
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `GAME_MODES` | all | Rotation and vote modes, or `all` |
-| `GAME_MAPS` | all | Map IDs: `forja`, `forja-vulcao`, `escritorio`, `shopping`, `shopping-natal`, `servidores` |
+| `GAME_MAPS` | all | Map IDs: `forja`, `forja-vulcao`, `escritorio`, `shopping`, `shopping-natal`, `servidores`, `base` |
 | `MATCH_SECONDS` / `PODIUM_SECONDS` | `300` / `15` | Match and podium duration |
 | `WARMUP_MIN_PLAYERS` | `2` | Players needed to start a match |
 | `MAX_PLAYERS` | `24` | Human player limit |

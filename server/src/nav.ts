@@ -51,7 +51,7 @@ export type StandTarget =
 export class NavGrid {
   readonly nodes: NavNode[] = [];
   /** Per node: it lies inside a walk-through duct, under its sheet-metal roof. */
-  private readonly inDuct: boolean[];
+  readonly inDuct: readonly boolean[];
   private readonly columns: number[][];
   private readonly minX: number;
   private readonly minZ: number;
@@ -213,6 +213,14 @@ export class NavGrid {
       }
     }
     return best;
+  }
+
+  /**
+   * The node for a point authored on a floor (an objective, a base): one on that floor when there is one near, else
+   * `nearest`. A desk standing on the point would otherwise hand it to the storey below.
+   */
+  nearestOnFloor(x: number, y: number, z: number): NavNode | null {
+    return this.nearest(x, y, z, y - 24) ?? this.nearest(x, y, z);
   }
 
   /** Distinct heights, ascending, of the nodes whose column lies within `radius` horizontal units of the point. */

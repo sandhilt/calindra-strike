@@ -1,4 +1,5 @@
 export const STATIONS = {
+  base: { name: 'Rádio Quarentena', theme: 'Rádio da base' },
   servidores: { name: 'Rádio Ping', theme: 'Eletrônica de plantão' },
   forja: { name: 'Rádio da Forja', theme: 'Rock de oficina' },
   escritorio: { name: 'Rádio da Firma', theme: 'Instrumental de escritório' },

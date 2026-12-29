@@ -22,6 +22,7 @@ function nodesThatReach(nav: NavGrid, target: number): Set<number> {
 }
 
 for (const map of getMaps()) {
+  if (map.onFootOnly) continue;
   describe(`landing on ${map.id}`, () => {
     it('leaves no surface a glider can land on and never get off, so nobody is stuck out of play', () => {
       const world = new CollisionWorld(map);
@@ -45,6 +46,7 @@ for (const map of getMaps()) {
 const NAV_CEILING_UNITS = 600;
 
 for (const map of getMaps()) {
+  if (map.onFootOnly) continue;
   describe(`gliders on the highest solids of ${map.id}`, () => {
     it('can always walk off a solid that stands above the nav grid, instead of being stranded up there', () => {
       const world = new CollisionWorld(map);
@@ -72,6 +74,7 @@ for (const map of getMaps()) {
 }
 
 for (const map of getMaps()) {
+  if (map.onFootOnly) continue;
   describe(`outside the walls of ${map.id}`, () => {
     it('has no floor a player can stand on beyond the outermost wall', () => {
       const world = new CollisionWorld(map);

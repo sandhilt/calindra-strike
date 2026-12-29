@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOMB_SITE_HEIGHT_UNITS, BOMB_SITE_MIN_SEPARATION_UNITS, overLava, LAVA_MARGIN_UNITS, CTF_PICKUP_RADIUS_UNITS, DEFUSE_RADIUS_UNITS, PLAYER_RADIUS, CollisionWorld, STAND_HEIGHT, floorAt, inBombReach, inSiteReach, bombPlaces, defuseBases, getMaps, describeBox, MapBuilder, STORE_BRANDS } from '../src/index.ts';
+import { modeFitsMap, BOMB_SITE_HEIGHT_UNITS, BOMB_SITE_MIN_SEPARATION_UNITS, overLava, LAVA_MARGIN_UNITS, CTF_PICKUP_RADIUS_UNITS, DEFUSE_RADIUS_UNITS, PLAYER_RADIUS, CollisionWorld, STAND_HEIGHT, floorAt, inBombReach, inSiteReach, bombPlaces, defuseBases, getMaps, describeBox, MapBuilder, STORE_BRANDS } from '../src/index.ts';
 
 import { BAY_ESCALATORS, BAY_TOP_Z, DECK, DECK3 } from '../src/maps/shopping-levels.ts';
 
@@ -60,7 +60,7 @@ for (const map of getMaps()) {
       }
     });
 
-    it('provides standable planting ground at the site height', () => {
+    it('provides standable planting ground at the site height', { skip: !modeFitsMap('defuse', map) }, () => {
       const ground = (x: number, z: number) => world.groundBelow(x, map.dropHeight, z, PLAYER_RADIUS);
       const bases = defuseBases(map, ground);
       for (const attackers of [0, 1]) {
@@ -105,7 +105,7 @@ for (const map of getMaps()) {
       }
     });
 
-    it('drops airdrops onto open, reachable floor', () => {
+    it('drops airdrops onto open, reachable floor', { skip: map.onFootOnly }, () => {
       assert.ok(map.airdropPoints.length >= 5, "map.airdropPoints.length >= 5");
       for (const p of map.airdropPoints) {
         const y = world.groundBelow(p.x, map.dropHeight, p.z, 22);
@@ -115,7 +115,7 @@ for (const map of getMaps()) {
       }
     });
 
-    it('keeps the skydive start altitude clear', () => {
+    it('keeps the skydive start altitude clear', { skip: map.onFootOnly }, () => {
       const a = map.dropArea;
       for (let x = a.minX; x <= a.maxX; x += 97) {
         for (let z = a.minZ; z <= a.maxZ; z += 97) {
@@ -124,7 +124,7 @@ for (const map of getMaps()) {
       }
     });
 
-    it('keeps the drop area inside the walls', () => {
+    it('keeps the drop area inside the walls', { skip: map.onFootOnly }, () => {
       const a = map.dropArea;
       const b = map.bounds;
       assert.ok(a.minX > b.minX, "a.minX > b.minX");
@@ -145,7 +145,8 @@ for (const map of getMaps()) {
       assert.ok(f.z >= map.bounds.minZ && f.z <= map.bounds.maxZ);
     }
     for (const kind of ['door', 'stairs']) assert.ok(map.features.some((f) => f.kind === kind));
-    assert.ok(map.features.some((f) => f.kind === 'window') || map.boxes.some((b) => describeBox(b)?.kind === 'window'));
+    // A quarantined base has no windows.
+    if (map.id !== 'base') assert.ok(map.features.some((f) => f.kind === 'window') || map.boxes.some((b) => describeBox(b)?.kind === 'window'));
     assert.ok(map.boxes.some((b) => b.stair));
     for (const b of map.boxes.filter((b) => b.stair)) assert.equal(describeBox(b), null);
   });

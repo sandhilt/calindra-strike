@@ -2622,11 +2622,12 @@ test('every move_to target around and beyond the map is classified by the rules 
     session.close();
   }
   // Measured on the 40-unit sweep: snapped 644, solidRefused 1396, unreachable 6360 on every map but the Escritório (440, 1302,
-  // 9348). Each minimum is about half of that, so a rule that quietly stops snapping or refusing cannot pass on an empty sweep.
+  // 9348) and the Base Militar (325, 1127, 1452), which fills most of the sweep. Each minimum is about half of that, so a rule that quietly stops snapping or refusing cannot pass on an empty sweep.
   const minimum = { snapped: 320, solidRefused: 690, unreachable: 3180 };
   const office = { snapped: 220, solidRefused: 650, unreachable: 4670 };
+  const base = { snapped: 160, solidRefused: 560, unreachable: 720 };
   for (const [id, seen] of Object.entries(counts)) {
-    const floor = id === 'escritorio' ? office : minimum;
+    const floor = id === 'escritorio' ? office : id === 'base' ? base : minimum;
     for (const key of ['snapped', 'solidRefused', 'unreachable'] as const) assert.ok(seen[key] >= floor[key], `${id}: ${key} ${seen[key]} < ${floor[key]}`);
   }
 });

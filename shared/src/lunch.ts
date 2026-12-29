@@ -5,6 +5,7 @@ import {
 
 import type { MapDef } from './maps/types.ts';
 import { round, type GameMode } from './protocol.ts';
+import { spawnsOnFoot } from './zombie.ts';
 
 /**
  * Hora de almoçar: a hostage rescue round. The attackers take their colleagues from the defenders' base to a restaurant
@@ -33,8 +34,9 @@ export interface LunchEvent { k: 'lunch'; what: LunchAction; team: number; by: n
 export type LunchOutcome = 'served' | 'full';
 export interface LunchStep { colleagues: Colleague[]; events: LunchEvent[]; outcome?: LunchOutcome }
 
-/** Lunch needs a food court and processo zumbi a reboot terminal. All other modes, including elimination, fit every map. */
+/** The map must support the mode’s spawn and objective. */
 export function modeFitsMap(mode: GameMode, map: MapDef): boolean {
+  if (map.onFootOnly && !spawnsOnFoot(mode)) return false;
   if (mode === 'zumbi') return map.terminal !== undefined;
   return mode !== 'almoco' || map.restaurants.length > 0;
 }

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_WARNING_SECONDS, ERUPTION_FRONT_START_UNITS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_TAIL_SECONDS, LAVA_BATCH_TICKS, MAX_HEALTH, PLANT_TICKS, SPAWN_PROTECT_TICKS, TICK_MS, TICK_RATE, WEAPON, floodReaches, getMaps, lavaAt,
+  ERUPTION_BASE_HALF_UNITS, ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_WARNING_SECONDS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_TAIL_SECONDS, LAVA_BATCH_TICKS, MAX_HEALTH, PLANT_TICKS, SPAWN_PROTECT_TICKS, TICK_MS, TICK_RATE, WEAPON, floodReaches, getMaps, lavaAt,
   lavaBatchDamage, mulberry32, type EruptionState, type GameEvent, type MapDef,
 } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
@@ -54,14 +54,14 @@ function startFlood(game: Game, fullSpread = false): void {
 const eruptionPhases = (events: GameEvent[]) => events.flatMap((e) => (e.k === 'eruption' ? [e.phase] : []));
 
 describe('the volcano in the server', () => {
-  it('draws one or two eruptions in a match, never two at once, and each runs its warning and flood', () => {
+  it('draws two or three eruptions in a match that has room for them, never two at once, and each runs its warning and flood', () => {
     for (let seed = 1; seed <= 6; seed++) {
       const matchMs = 180_000;
       const { game, join, events } = setup(seed, { matchMs });
       join('A');
       join('B');
       const queued = game['eruptionQueue'].length;
-      assert.ok(queued <= 2, `seed ${seed}: ${queued} drawn`);
+      assert.ok(queued === 2 || queued === 3, `seed ${seed}: ${queued} drawn`);
       const phases: string[] = [];
       for (let t = 0; t < matchMs / TICK_MS; t++) {
         game.update();
@@ -298,7 +298,7 @@ describe('the volcano in the server', () => {
     const cx = (vulcao.bounds.minX + vulcao.bounds.maxX) / 2;
     const cz = (vulcao.bounds.minZ + vulcao.bounds.maxZ) / 2;
     let spot: { x: number; z: number } | undefined;
-    for (let r = 120; r < ERUPTION_FRONT_START_UNITS && !spot; r += 10) {
+    for (let r = 120; r < ERUPTION_BASE_HALF_UNITS && !spot; r += 10) {
       for (let k = 0; k < 16 && !spot; k++) {
         const x = cx + r * Math.cos((k * Math.PI) / 8);
         const z = cz + r * Math.sin((k * Math.PI) / 8);

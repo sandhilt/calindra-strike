@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ERUPTION_BASE_HALF_UNITS } from '@calindra-strike/shared';
 
 /**
  * The volcano's lava, one function and its material. Every lava surface on the Vulcão uses it: the crater lake, the pools,
@@ -207,7 +208,8 @@ void main() {
   // stop behind it, where a thin glowing sheet fills the rest.
   float lobe = ashNoise(vec2(cos(ang), sin(ang)) * 3.2 + vec2(3.1, 7.7));
   float tongue = smoothstep(-0.5, 0.7, lobe);
-  float inside = uFront - r;
+  // The same distance from the volcano's square foot as distanceFromVolcano in shared/src/eruption.ts.
+  float inside = uFront - length(max(abs(c) - ${ERUPTION_BASE_HALF_UNITS.toFixed(1)}, 0.0));
   float depth = inside - ${FLOOD_SHEET.tongueUnits.toFixed(1)} * (1.0 - tongue);
   vec2 pull = vec2(0.0);
 #if DRAIN_COUNT > 0

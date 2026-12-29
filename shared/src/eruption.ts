@@ -1,5 +1,5 @@
 import {
-  ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_FRONT_START_UNITS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_TAIL_SECONDS, ERUPTION_WARNING_SECONDS, ERUPTION_WINDOW_END, ERUPTION_WINDOW_START, ERUPTIONS_PER_MATCH_MAX, TICK_RATE,
+  ERUPTION_BASE_HALF_UNITS, ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_FRONT_EASE, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_TAIL_SECONDS, ERUPTION_WARNING_SECONDS, ERUPTION_WINDOW_END, ERUPTION_WINDOW_START, ERUPTIONS_PER_MATCH_MAX, ERUPTIONS_PER_MATCH_MIN, TICK_RATE,
 } from './constants.ts';
 import { slicedEventTicks } from './event-schedule.ts';
 import type { MapDef } from './maps/types.ts';
@@ -26,7 +26,8 @@ export function eruptionAtTicks(start: number, duration: number, countRoll: numb
   const windowStart = duration * ERUPTION_WINDOW_START;
   const windowEnd = Math.min(duration * ERUPTION_WINDOW_END, duration - TAIL_TICKS);
   const fit = Math.max(0, Math.floor((windowEnd - windowStart) / SLOT_TICKS));
-  const count = Math.min(ERUPTIONS_PER_MATCH_MAX, 1 + Math.floor(countRoll * ERUPTIONS_PER_MATCH_MAX), rolls.length, fit);
+  const drawn = ERUPTIONS_PER_MATCH_MIN + Math.floor(countRoll * (ERUPTIONS_PER_MATCH_MAX - ERUPTIONS_PER_MATCH_MIN + 1));
+  const count = Math.min(ERUPTIONS_PER_MATCH_MAX, drawn, rolls.length, fit);
   if (count === 0) return [];
   return slicedEventTicks(start, duration, rolls.slice(0, count), {
     from: windowStart / duration, to: windowEnd / duration, eventTicks: SLOT_TICKS,
@@ -67,23 +68,29 @@ function underFlood(state: EruptionState, feetY: number): boolean {
   return state.kind === 'flood' && feetY < ERUPTION_FLOOD_HEIGHT_UNITS;
 }
 
+/** How far a spot lies from the foot of the volcano's square platform; 0 on it. The lava's front is measured in this. */
+export function distanceFromVolcano(bounds: MapDef['bounds'], x: number, z: number): number {
+  const outX = Math.abs(x - (bounds.minX + bounds.maxX) / 2) - ERUPTION_BASE_HALF_UNITS;
+  const outZ = Math.abs(z - (bounds.minZ + bounds.maxZ) / 2) - ERUPTION_BASE_HALF_UNITS;
+  return Math.hypot(Math.max(0, outX), Math.max(0, outZ));
+}
+
 /**
- * How far from the middle of the map the lava has run, `seconds` after the flood began: from the volcano's foot to the
- * farthest corner at an even speed. The server burns inside it and the client draws its edge there, so what looks like
- * bare floor never burns.
+ * How far from the volcano's foot the lava has run, `seconds` after the flood began (see `distanceFromVolcano`): from
+ * nothing to the farthest corner, slow at first. The server burns inside it and the client draws its edge there, so what
+ * looks like bare floor never burns.
  */
 export function floodFrontUnits(bounds: MapDef['bounds'], seconds: number): number {
-  const farthest = Math.hypot(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ) / 2;
+  const farthest = distanceFromVolcano(bounds, bounds.maxX, bounds.maxZ);
   const share = Math.min(1, Math.max(0, seconds / ERUPTION_SPREAD_SECONDS));
-  return ERUPTION_FRONT_START_UNITS + (farthest - ERUPTION_FRONT_START_UNITS) * share;
+  return farthest * share ** ERUPTION_FRONT_EASE;
 }
 
 /** Whether feet at this spot stand in the flood at `tick`: low enough, and inside the front. */
 export function floodReaches(map: Pick<MapDef, 'bounds'>, state: EruptionState, tick: number, feet: { x: number; y: number; z: number }): boolean {
   if (!underFlood(state, feet.y) || state.kind !== 'flood') return false;
-  const { minX, maxX, minZ, maxZ } = map.bounds;
   const seconds = (tick - (state.untilTick - FLOOD_TICKS)) / TICK_RATE;
-  return Math.hypot(feet.x - (minX + maxX) / 2, feet.z - (minZ + maxZ) / 2) <= floodFrontUnits(map.bounds, seconds);
+  return distanceFromVolcano(map.bounds, feet.x, feet.z) <= floodFrontUnits(map.bounds, seconds);
 }
 
 /**

@@ -400,7 +400,7 @@ export class Game {
   /** The volcano of a map that erupts: quiet, the warning, or the flood. The eruptions of the match are drawn at its start. */
   private eruption: EruptionState = QUIET;
   private eruptionQueue: number[] = [];
-  /** The earliest tick the next eruption may warn: 30 s of quiet after the last one ended (see `dueEruptionTick`). */
+  /** The earliest tick the next eruption may warn: the quiet gap after the last one ended (see `dueEruptionTick`). */
   private eruptionQuietUntil = 0;
   /** Shelter node id -> the bot that claimed it for the running eruption (see `pickShelter` in bot.ts). */
   private shelterClaims = new Map<number, number>();
@@ -866,7 +866,7 @@ export class Game {
     this.emit({ k: 'eruption', phase: next.kind, until: this.msAt(next.untilTick) });
   }
 
-  /** The tick the next drawn eruption may warn: its drawn tick, but never before 30 s of quiet after the last one ended. */
+  /** The tick the next drawn eruption may warn: its drawn tick, but never before the quiet gap after the last one ended. */
   private dueEruptionTick(): number | undefined {
     const [drawn] = this.eruptionQueue;
     return drawn === undefined ? undefined : Math.max(drawn, this.eruptionQuietUntil);

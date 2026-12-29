@@ -29,6 +29,7 @@ const game = new Game({
   weaponJam: cfg.weaponJam,
   shield: cfg.shield,
   lootBagSeconds: cfg.lootBagSeconds,
+  weatherVolumeMax: cfg.weatherVolumeMax,
   combatLog: cfg.combatLog ? (line) => console.log(line) : undefined,
   airdropFirstMs: cfg.airdropFirstMs,
   botFill: cfg.botFill,

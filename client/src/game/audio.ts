@@ -1,7 +1,7 @@
 import { firstBloodVoice, flagVoice } from './sound-packs/classic.ts';
 import { breathVoice } from './breath-voice.ts';
 import type { Breath } from './panting.ts';
-import { SPRAY_EMPTY_BURSTS, type CookVoice, type ReloadCue, type StationId, type WeaponId } from '@calindra-strike/shared';
+import { SPRAY_EMPTY_BURSTS, WEATHER_VOLUME_MAX_DEFAULT, weatherVolumeGain, type CookVoice, type ReloadCue, type StationId, type WeaponId } from '@calindra-strike/shared';
 
 import { playReloadCue } from './reload-sounds.ts';
 import { announceFirstBlood, announceLine, announceStreak, browserSpeaker } from './sound-packs/announcer.ts';
@@ -42,8 +42,11 @@ const DUCT_HISS_GAIN = 0.16;
 const DUCT_HISS_FULL_LEVEL_UNITS = 140;
 /** Length of the shared noise buffer, in seconds. */
 const NOISE_BUFFER_SEC = 4;
-/** Music gain at full slider: speaker music sits well under the shots but is plainly audible near a speaker (tuning value, was 0.04). */
-const MUSIC_BASE_GAIN = 0.12;
+/**
+ * Music gain at full slider (tuning value): 0.24 is +6 dB over the 0.12 it was, so a station reads clearly at 220 units and
+ * still sits under the shots and footsteps close by. The default slider (0.8) gets the same +6 dB.
+ */
+const MUSIC_BASE_GAIN = 0.24;
 const AMBIENT_FULL_LEVEL_UNITS = 40;
 const AMBIENT_FADE_SECONDS = 0.25;
 const NOISE_OFFSET_MARGIN_SECONDS = 0.5;
@@ -162,6 +165,8 @@ export class Sfx {
   readonly ctx: AudioContext;
   private master: GainNode;
   private readonly music: GainNode;
+  /** The weather bus: the rain, wind, hush and thunder pass through it, so the operator's WEATHER_VOLUME_MAX scales them together. */
+  private readonly weather: GainNode;
   private readonly trackClocks = new Map<StationId, {
     serverMs: number; audioSeconds: number; active: number; fadesUntil: number;
   }>();
@@ -192,6 +197,9 @@ export class Sfx {
     this.master = this.ctx.createGain();
     this.music = this.ctx.createGain();
     this.music.connect(this.master);
+    this.weather = this.ctx.createGain();
+    this.weather.gain.value = weatherVolumeGain(WEATHER_VOLUME_MAX_DEFAULT);
+    this.weather.connect(this.master);
     const comp = this.ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 4;
@@ -238,6 +246,11 @@ export class Sfx {
 
   setVolume(v: number): void {
     this.master.gain.value = v * MASTER_GAIN_PER_VOLUME;
+  }
+
+  /** The operator's ceiling for the weather, in percent of its old full level (WEATHER_VOLUME_MAX), from the welcome message. */
+  setWeatherVolume(percent: number): void {
+    this.weather.gain.value = weatherVolumeGain(percent);
   }
 
   setMusicVolume(volume: number): void {
@@ -812,7 +825,7 @@ export class Sfx {
     rainSrc.loop = true;
     const rain = this.ctx.createGain();
     rain.gain.value = 0;
-    rainSrc.connect(this.ambientFilter({ type: 'highpass', hz: WEATHER_RAIN_HIGHPASS_HZ })).connect(this.ambientFilter({ type: 'lowpass', hz: WEATHER_RAIN_LOWPASS_HZ })).connect(rain).connect(this.master);
+    rainSrc.connect(this.ambientFilter({ type: 'highpass', hz: WEATHER_RAIN_HIGHPASS_HZ })).connect(this.ambientFilter({ type: 'lowpass', hz: WEATHER_RAIN_LOWPASS_HZ })).connect(rain).connect(this.weather);
 
     // The gust is a slow swell on a gain of its own, so the wind level still scales it from zero.
     const windSrc = this.ctx.createBufferSource();
@@ -827,7 +840,7 @@ export class Sfx {
     gust.gain.value = 1;
     const wind = this.ctx.createGain();
     wind.gain.value = 0;
-    windSrc.connect(this.ambientFilter({ type: 'bandpass', hz: WEATHER_WIND_HZ, q: 0.5 })).connect(gust).connect(wind).connect(this.master);
+    windSrc.connect(this.ambientFilter({ type: 'bandpass', hz: WEATHER_WIND_HZ, q: 0.5 })).connect(gust).connect(wind).connect(this.weather);
 
     // The fog's hush: steady white noise with its harsh top and its rumble cut, so it is a soft air tone, not a hiss.
     const hushSrc = this.ctx.createBufferSource();
@@ -835,7 +848,7 @@ export class Sfx {
     hushSrc.loop = true;
     const hush = this.ctx.createGain();
     hush.gain.value = 0;
-    hushSrc.connect(this.ambientFilter({ type: 'highpass', hz: WEATHER_HUSH_HIGHPASS_HZ })).connect(this.ambientFilter({ type: 'lowpass', hz: WEATHER_HUSH_LOWPASS_HZ })).connect(hush).connect(this.master);
+    hushSrc.connect(this.ambientFilter({ type: 'highpass', hz: WEATHER_HUSH_HIGHPASS_HZ })).connect(this.ambientFilter({ type: 'lowpass', hz: WEATHER_HUSH_LOWPASS_HZ })).connect(hush).connect(this.weather);
 
     rainSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
     windSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
@@ -853,7 +866,7 @@ export class Sfx {
     const t = this.ctx.currentTime + delaySeconds;
     const pan = this.ctx.createStereoPanner();
     pan.pan.value = Math.sin(azimuth) * WEATHER_THUNDER_PAN;
-    pan.connect(this.master);
+    pan.connect(this.weather);
     let end = 0;
     for (const l of thunderLayers(distanceUnits, Math.random())) {
       this.noiseBurst(pan, t + l.at, l.hz, l.q, l.attack, l.decay, l.gain * WEATHER_THUNDER_GAIN_SHARE, l.filter);

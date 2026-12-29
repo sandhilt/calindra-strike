@@ -315,6 +315,8 @@ export const WEATHER_STRIKE_CHANCE = 0.6;
 export const WEATHER_STRIKE_LOOKBACK_WINDOWS = 8;
 export const WEATHER_STRIKE_MIN_UNITS = 600;
 export const WEATHER_STRIKE_MAX_UNITS = 2400;
+/** The loudest the weather sounds (rain, wind, hush, thunder) may reach, in percent of their old full level (WEATHER_VOLUME_MAX; tuning value). */
+export const WEATHER_VOLUME_MAX_DEFAULT = 55;
 /** Thunder travels this many world units per second, far slower than sound in air, so a strike is heard well after it is seen. */
 export const WEATHER_SOUND_UNITS_PER_SECOND = 700;
 /** Thunder still rolls this long after its arrival; a strike older than that is not played when a player joins. */

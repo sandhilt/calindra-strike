@@ -191,6 +191,7 @@ test('the spectator and carry tags open the scenario explorer', () => {
   assert.equal(opensScenario(request), true);
   assert.deepEqual(scenarioStartOf(request), { map: 'shopping', spectate: 'chase', carry: 'flag-1', walking: true });
   assert.equal(opensScenario(viewerRequest('?viewer&carry=laptop')), true);
+  assert.partialDeepStrictEqual(scenarioStartOf(viewerRequest('?viewer&vest=1&walk=1')), { vest: true, walking: true });
   assert.equal(opensScenario(viewerRequest('?viewer&spectate=free')), false, 'free is the explorer flight, not a tag');
   assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&weapon=awp&shield=1')), {});
   assert.partialDeepStrictEqual(viewerRequest('?viewer&weapon=faisca&shield=1&aim=1'), { shield: true, aim: true });

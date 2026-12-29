@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { type KitBox, mergeKit } from './festive-kits.ts';
 
 /** Coyote olive: apart from the dark chest plate, the team colours and every outfit. */
-const PLATE = 0x6f6b3f;
-const POUCH = 0x4a4a2a;
-const STRAP = 0x333520;
+const PLATE = 0x948756;
+const POUCH = 0x6a643c;
+const STRAP = 0x4a4a2c;
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: number): KitBox => ({ w, h, d, x, y, z, color });
 
@@ -20,7 +20,7 @@ export const VEST_FRONT_Z = -9.6;
  */
 export const VEST_BOXES: readonly KitBox[] = [
   // Front plate and its three pouches, under the hands.
-  box(19.8, 14, 2.6, 0, 13.2, VEST_FRONT_Z + 1.3, PLATE),
+  box(19.8, 15, 2.6, 0, 13.7, VEST_FRONT_Z + 1.3, PLATE),
   ...[-6, 0, 6].map((x) => box(4.8, 4.6, 2, x, 8.7, VEST_FRONT_Z - 0.9, POUCH)),
   // Rear plate, round the built-in pack, so it reads from behind without reaching past the pack's back face.
   box(22.4, 12, 2.2, 0, 11.5, 8.2, PLATE),

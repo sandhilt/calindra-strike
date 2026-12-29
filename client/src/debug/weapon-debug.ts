@@ -104,7 +104,7 @@ export function scenarioStartOf(request: ViewerRequest | null | undefined): Expl
     : {};
   const scene: ExplorerStart = { ...studio, ...climate, ...objective };
   const base: ExplorerStart = request.eclipse ? { ...scene, eclipse: request.eclipse } : scene;
-  const standIn: ExplorerStart = request.spectate !== null || request.carry !== null
+  const standIn: ExplorerStart = request.spectate !== null || request.carry !== null || request.vest
     ? { map: base.map ?? request.map ?? undefined, spectate: request.spectate ?? undefined, carry: request.carry ?? undefined, walking: request.walk }
     : {};
   if (request.aura !== null) standIn.aura = request.aura;

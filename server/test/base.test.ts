@@ -254,3 +254,19 @@ test('a crouched player crawls every duct that joins the levels, and a vent, onc
     crawl('vent from the bunker to the machine house', start(400, 0, 240.8), [at(1200, 240.8)], 0);
   }
 });
+
+test('nobody underground sees the sky: every line from there ends on something drawn', () => {
+  const drawn = new CollisionWorld({ ...map, barriers: [], boxes: map.boxes.filter((b) => b.visible && b.mat !== 'clip') });
+  const RAYS = 150;
+  const below = nav.reachableFrom(terminalApproach).filter((n) => n.y < -100).filter((_, i) => i % 23 === 0);
+  assert.ok(below.length > 100);
+  for (const { x, y, z } of below) {
+    for (let i = 0; i < RAYS; i++) {
+      const dy = (2 * (i + 0.5)) / RAYS - 1;
+      const turn = i * 2.399963; // the golden angle spreads the rays evenly over the sphere
+      const flat = Math.sqrt(1 - dy * dy);
+      const [dx, dz] = [flat * Math.cos(turn), flat * Math.sin(turn)];
+      assert.ok(drawn.trace(x, y + 60, z, dx, dy, dz, 6000), `open to the sky from ${x}, ${y}, ${z} towards ${dx}, ${dy}, ${dz}`);
+    }
+  }
+});

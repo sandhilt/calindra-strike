@@ -53,7 +53,7 @@ function tunnel(b: BaseGeometry, [x1, z1, x2, z2]: Footprint): void {
   } else {
     b.box(x1, -876, z1, x2, FLOOR_Y, z2, ROCK);
   }
-  b.box(x1, -732, z1, x2, -716, z2, ROCK, { roof: true });
+  b.box(x1, -732, z1, x2, WALL_TOP, z2, ROCK, { roof: true });
 }
 
 export function addMine(b: BaseGeometry): void {

@@ -456,6 +456,8 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   const pools = map.erupts ? createLavaPools(map, profile.lavaDetail) : undefined;
   if (pools) group.add(pools.mesh);
   const lifts = flushLifts(map.boxes);
+  // With a storey below the ground, the ground is also somebody's ceiling.
+  const hasBasement = map.floors.some((floor) => floor.y < 0);
   for (const b of map.boxes) {
     if (pools && b.mat === 'lava' && b.min.y === PLATFORM_TOP) continue;
     if (!b.visible || b.mat === 'clip') continue;
@@ -469,7 +471,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     const tint = b.tint === undefined ? WHITE : TINT.set(b.tint);
     const h = b.max.y - b.min.y;
     for (const f of FACES) {
-      if (f.n[1] === -1 && b.min.y <= 0.01) continue; // never visible
+      if (f.n[1] === -1 && b.min.y <= 0.01 && !hasBasement) continue; // never visible
       const base = bk.pos.length / 3;
       const verts = f.v(b);
       const lift = liftOf(lifts, b, f.n);
@@ -500,7 +502,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     const material = materialFor(mat, map.id === 'shopping-natal', map.theme.accent, profile.lavaDetail);
     materials.set(mat, material);
     const mesh = new THREE.Mesh(geo, material);
-    const caster = !isBrandMat(mat) && !isPhoneScreenLook(mat) && !['glass', 'water', 'ice', 'lava', 'lime', 'lamp', 'glow', 'screen', 'ground', 'carpet', 'eitri', 'logo'].includes(mat);
+    const caster = !isBrandMat(mat) && !isPhoneScreenLook(mat) && !['glass', 'water', 'ice', 'lava', 'lime', 'lamp', 'glow', 'screen', 'carpet', 'eitri', 'logo'].includes(mat) && (mat !== 'ground' || hasBasement);
     mesh.castShadow = caster;
     mesh.receiveShadow = mat !== 'lime' && mat !== 'glass' && mat !== 'water' && mat !== 'ice' && mat !== 'lava';
     if (mat === 'glass' || mat === 'water' || mat === 'ice') mesh.renderOrder = 5;

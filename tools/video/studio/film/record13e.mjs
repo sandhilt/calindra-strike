@@ -92,12 +92,12 @@ const SCENES = {
 };
 const id = process.argv[2], S = SCENES[id];
 if (!S) throw new Error('scene? one of ' + Object.keys(SCENES).join(' '));
-const PORT = String(S.port), URL = 'ws://127.0.0.1:' + PORT + '/ws', OUT = MEDIA + '/probe/match-v13' + id + '.json';
+const PORT = String(S.port), WS_URL = 'ws://127.0.0.1:' + PORT + '/ws', OUT = MEDIA + '/probe/match-v13' + id + '.json';
 const env = { ...process.env, HOST: '127.0.0.1', PORT, ALLOWED_ORIGINS: ORIGIN, GAME_MODES: S.mode, GAME_MAPS: S.map, WARMUP_MIN_PLAYERS: '1', MATCH_SECONDS: '300', PODIUM_SECONDS: '5', BOT_FILL: String(S.bots), IDLE_KICK: '0', READY_KICK: '0', ZPC_ENABLED: '1', ...(S.env ?? {}) };
 const kids = [spawn('node', ['server/src/index.ts'], { cwd: VM, env, stdio: 'ignore' })];
 for (let i = 0; i < 600; i++) { try { if ((await fetch('http://127.0.0.1:' + PORT + '/health')).ok) break; } catch {} await sleep(100); }
 // spectator scenes: one dev bot as a player starts the match (the spectator does not count); player scenes start it themselves
-if (!S.player && S.dev !== false) setTimeout(() => kids.push(spawn('node', ['tools/bots.ts', '2', URL, ORIGIN], { cwd: VM, env, stdio: 'ignore' })), 1500);
+if (!S.player && S.dev !== false) setTimeout(() => kids.push(spawn('node', ['tools/bots.ts', '2', WS_URL, ORIGIN], { cwd: VM, env, stdio: 'ignore' })), 1500);
 
 const rows = []; let t0 = 0;
 const keep = m => { if (m.t === 'pong') return; const now = performance.now(); t0 ||= now; rows.push([Math.round((now - t0) * 10) / 10, m]); };
@@ -109,7 +109,7 @@ const h = {
   still: async a => a.setIntent({ kind: 'idle' }),
   jamRow: () => { const r = rows.findLast(([, m]) => m.t === 'ev' && m.e.some(e => e.k === 'jam' && e.on === 1)); return r ? { t: r[0] } : null; },
   async actor(name, color, primary, record = false) {
-    const s = new GameSession({ url: URL, origin: ORIGIN, skill: 0.7, random: Math.random, clock: { now: () => Date.now(), setInterval, clearInterval },
+    const s = new GameSession({ url: WS_URL, origin: ORIGIN, skill: 0.7, random: Math.random, clock: { now: () => Date.now(), setInterval, clearInterval },
       connect: (u, o) => { const w = new WebSocket(u, { headers: { Origin: o } }); if (record) w.addEventListener('message', e => keep(JSON.parse(e.data))); return w; } });
     await s.join({ name, color, primary, code: '' });
     setInterval(() => { try { s.markPresent(); } catch {} }, 3000);
@@ -118,7 +118,7 @@ const h = {
   async go(a, x, z, near, maxMs = 24000) { await a.setIntentWhenReady({ kind: 'moveTo', x, z }); for (let i = 0; i < maxMs / 20; i++) { const s = h.self(a); if (s && Math.hypot(s.x - x, s.z - z) < near) return; await sleep(20); } console.log('never arrived', x, z); },
 };
 if (!S.player) {
-  const cam = new WebSocket(URL, { headers: { Origin: ORIGIN } });
+  const cam = new WebSocket(WS_URL, { headers: { Origin: ORIGIN } });
   cam.onopen = () => cam.send(JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, name: 'camera', color: 0, primary: 2, code: '', token: '', spectate: true }));
   cam.onmessage = e => { const m = JSON.parse(e.data); keep(m); if (m.t === 'welcome' && m.spectator?.kind === 'choosing') cam.send(JSON.stringify({ t: 'watch', team: 0 })); };
   setInterval(() => cam.readyState === 1 && cam.send(JSON.stringify({ t: 'ping', c: performance.now() })), 2000);

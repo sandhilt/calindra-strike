@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- The two team sides are named after the nine Norse realms (Asgard, Midgard, Jotunheim, Muspelheim, Niflheim, Vanaheim, Alfheim, Svartalfheim and Helheim), each with its own colour, instead of Bulldogs and Martelos. Each match draws a pair whose colours stay apart for red-green colour blindness (`shared/src/realms.ts`, `MatchInfo.realms`, additive). The old names stay as `LEGACY_TEAMS`, shown only when a server sends no realms. MCP `get_state` reports them in `score.realms`.
 - Ice and snow are slippery: the frozen fountain of Shopping Valhalla: Natal and the thicker snow patches a snowfall leaves on the Forja and the Escritório lower friction and acceleration for players and bots (`ICE_FRICTION`, `CollisionWorld.slippery`, `shared/src/snow-ground.ts`). The snow cover comes from the weather seed and the server clock, so it is the same for everyone and late joiners see it. `PROTOCOL_VERSION` is 61 (was 60).
 - The seeded weather schedule no longer leaves a slot without a climate for some seeds (`buildSchedule` in `shared/src/weather.ts`).
 - The buy menu opens with **B** (was M), as in classic Counter-Strike, and the first Calindra radio menu with **M** (was B). The menu order and the wire ids of the lines are unchanged.

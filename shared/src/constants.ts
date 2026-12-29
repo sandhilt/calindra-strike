@@ -133,12 +133,6 @@ export const AIRDROP_HALF = 22;
 
 export const NAME_MAX_LEN = 16;
 
-/** Team Deathmatch sides. Lime vs blue stays distinguishable for red-green colour blindness. */
-export const TEAMS = [
-  { name: 'Bulldogs', color: '#9de82b' },
-  { name: 'Martelos', color: '#4a9dff' },
-] as const;
-
 export const ZOOM_SENSITIVITY_RATIO = 1.2; // CS 1.6 default
 export const CHAT_MAX_LEN = 100;
 /** Minimum gap between two radio lines from one player (CS 1.6 mp_radio_timeout), so the menu cannot be spammed. */

@@ -1,4 +1,4 @@
-import { TEAMS, type SpectatorEntry } from '@calindra-strike/shared';
+import { type SpectatorEntry, type TeamPair } from '@calindra-strike/shared';
 
 /** One spectator as the Tab board draws it. `watching` is the side (0 or 1), -1 while it picks one or watches free-for-all. */
 export interface SpectatorRow {
@@ -61,6 +61,6 @@ export function spectatorStrip(count: number, innerWidthPx: number): SpectatorSt
 }
 
 /** The colour of a spectator's icon: the side it watches, or neutral while it picks one or watches free-for-all. */
-export function watchTint(watching: number): string {
-  return watching === 0 || watching === 1 ? TEAMS[watching].color : 'var(--muted)';
+export function watchTint(watching: number, teams: TeamPair): string {
+  return watching === 0 || watching === 1 ? teams[watching].color : 'var(--muted)';
 }

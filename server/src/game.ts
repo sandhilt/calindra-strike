@@ -127,7 +127,7 @@ import {
   ZPC_BUY_WINDOW_SECONDS,
   ZPC_OBJECTIVE_REWARD,
   ZPC_START_BALANCE,
-  weatherSightUnits,
+  realmPairFor, weatherSightUnits,
 } from '@calindra-strike/shared';
 import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, sightHeights } from './bot.ts';
 import { liftSafeDropSpot, reachableDropSpot } from './drop-spot.ts';
@@ -260,7 +260,7 @@ export interface ServerPlayer {
   color: number;
   /** What the player wears over the soldier (an index in `OUTFITS`). Bots wear a random real outfit (`botOutfit`), never NO_OUTFIT. */
   outfit: OutfitId;
-  team: number; // 0 Bulldogs, 1 Martelos, -1 free-for-all
+  team: number; // 0 and 1 are the two sides (their realms are in MatchInfo.realms), -1 free-for-all
   primaryChoice: WeaponId;
   state: PlayerState;
   alive: boolean;
@@ -419,6 +419,8 @@ export class Game {
   private endPending = false;
   private rotationIndex = 0;
   private matchId = 0;
+  /** The realm of each team (`REALMS` ids, team 0 first), drawn at each match start and held for the match. */
+  private realms: readonly [number, number];
   private readonly ghosts = new Map<string, Ghost>();
   private voteOptions: VoteOption[] = [];
   private readonly votes = new Map<number, number>();
@@ -448,6 +450,7 @@ export class Game {
 
   constructor(opts: GameOptions) {
     this.opts = opts;
+    this.realms = realmPairFor(this.matchId, opts.weatherSeed ?? 0);
     this.rules = { weaponJam: opts.weaponJam ?? false };
     this.combat = opts.combatLog ? new CombatLog(opts.combatLog, () => ({ tick: this.tick, mode: this.mode, map: this.map.id })) : null;
     this.random = opts.random ?? Math.random;
@@ -1562,6 +1565,7 @@ export class Game {
       weaponJam: this.weaponJam,
       shield: this.shieldOn,
       weatherSeed: this.opts.weatherSeed ?? 0,
+      realms: [...this.realms],
       economy: this.economyOn() ? { buyWindowMs: this.zpc.buyWindowMs, balanceStepMs: this.zpc.balanceStepMs } : undefined,
     };
   }
@@ -1680,6 +1684,7 @@ export class Game {
     this.resetObjectives();
     this.syncSpectators();
     this.matchId++;
+    this.realms = realmPairFor(this.matchId, this.opts.weatherSeed ?? 0);
     this.phase = 'live';
     this.firstBloodOpen = true;
     this.phaseEnds = this.now() + this.opts.matchMs;
@@ -1821,7 +1826,7 @@ export class Game {
         }
       }
     }
-    // TDM: each side skydives in over its own half of the map (Bulldogs north, Martelos south)
+    // TDM: each side skydives in over its own half of the map (team 0 north, team 1 south)
     const minZ = teams && p.team === 1 ? 150 : a.minZ;
     const maxZ = teams && p.team === 0 ? -150 : a.maxZ;
     // Both teams' sites, not just the active pair: nobody drops next to a site, whichever side attacks.

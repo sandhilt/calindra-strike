@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { CTF_RETURN_TICKS, TEAMS, TICK_MS } from '@calindra-strike/shared';
-import { FlagsView, STAND_TOP_UNITS } from '../src/game/render/flags.ts';
+import { CTF_RETURN_TICKS, TICK_MS, teamPair } from '@calindra-strike/shared';
+import { FlagsView, STAND_TOP_UNITS, paintsSides } from '../src/game/render/flags.ts';
+
+const SIDES = teamPair([8, 0]);
 
 test('the CTF backpack rests on its stand, follows the torso, and returns to the drop point', () => {
   const base = { x: 10, y: 20, z: 30, team: 0 };
-  const view = new FlagsView([base]);
+  const view = new FlagsView([base], SIDES);
   const [backpack, marker, countdown] = view.group.children;
   assert.ok(backpack instanceof THREE.Group);
   assert.ok(countdown instanceof THREE.Mesh);
   assert.equal(backpack.children.length, 3);
   const [shell] = backpack.children;
   assert.ok(shell instanceof THREE.Mesh && shell.material instanceof THREE.MeshStandardMaterial);
-  assert.equal(shell.material.color.getHexString(), new THREE.Color(TEAMS[0].color).getHexString());
+  assert.equal(shell.material.color.getHexString(), new THREE.Color(SIDES[0].color).getHexString());
 
   const back = new THREE.Group();
   back.position.set(100, 30, -50);
@@ -51,7 +53,7 @@ test('the CTF backpack rests on its stand, follows the torso, and returns to the
 
 test('the chest harness follows the live carrier and detaches on drop', () => {
   const base = { x: 0, y: 0, z: 0, team: 0 };
-  const view = new FlagsView([base]);
+  const view = new FlagsView([base], SIDES);
   const back = new THREE.Group();
   const carrierBack = () => back;
   view.update([{ ...base, state: 'home' }], 0, carrierBack);
@@ -75,4 +77,15 @@ test('the chest harness follows the live carrier and detaches on drop', () => {
   harness.geometry.addEventListener('dispose', () => { disposed = true; });
   view.dispose();
   assert.equal(disposed, true);
+});
+
+test('a new match with other realms repaints the backpacks, and the old view is stale', () => {
+  const base = { x: 10, y: 20, z: 30, team: 0 };
+  const next = teamPair([2, 6]);
+  const view = new FlagsView([base, { ...base, team: 1 }], SIDES);
+  assert.equal(paintsSides(view.colors, SIDES), true);
+  assert.equal(paintsSides(view.colors, next), false);
+  const rebuilt = new FlagsView([base, { ...base, team: 1 }], next);
+  assert.deepEqual([...rebuilt.colors], [next[0].color, next[1].color]);
+  assert.equal(paintsSides(rebuilt.colors, next), true);
 });

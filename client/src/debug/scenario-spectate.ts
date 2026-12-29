@@ -1,4 +1,4 @@
-import { STANCE, TEAMS, type BombPoint } from '@calindra-strike/shared';
+import { STANCE, realmPairFor, teamPair, type BombPoint } from '@calindra-strike/shared';
 import type { BombView } from '../game/bomb.ts';
 import type { FlagView } from '../game/flags.ts';
 import { CAMERA_MODE_LABEL, chasePose, eyePose, overviewPose, type CameraMode, type FollowedPlayer, type Pose, type RayWorld } from '../game/spectate/camera.ts';
@@ -19,13 +19,16 @@ export const SPECTATE_CHOICES: readonly { v: SpectateChoice; label: string }[] =
   { v: 'overview', label: CAMERA_MODE_LABEL.overview },
 ];
 
+/** The two realms the explorer's backpacks and sides use: a fixed pair, so every scenario looks the same. */
+export const SCENARIO_TEAMS = teamPair(realmPairFor(0, 0));
+
 /** What the stand-in carries on its back: nothing, one team's backpack (Eu Entrego) or the laptop (debug defusion). */
 export type Carrying = 'none' | 'flag-0' | 'flag-1' | 'laptop';
 
 export const CARRYING_CHOICES: readonly { v: Carrying; label: string }[] = [
   { v: 'none', label: 'nada' },
-  { v: 'flag-0', label: `mochila dos ${TEAMS[0].name}` },
-  { v: 'flag-1', label: `mochila dos ${TEAMS[1].name}` },
+  { v: 'flag-0', label: `mochila ${SCENARIO_TEAMS[0].of}` },
+  { v: 'flag-1', label: `mochila ${SCENARIO_TEAMS[1].of}` },
   { v: 'laptop', label: 'laptop' },
 ];
 

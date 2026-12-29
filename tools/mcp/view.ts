@@ -54,7 +54,7 @@ import {
   type GameEvent,
   type RosterEntry,
   type FlagState,
-  isTeamMode,
+  isTeamMode, teamIdentity, teamPair,
   TICK_MS,
   PLANT_MS, DEFUSE_MS, PLAYER_RADIUS, bombStandBox, BOMB_STAND_SIZE, fuseMs, type BombState,
   LUNCH_COLLEAGUES, LUNCH_SEAT_RADIUS_UNITS, LUNCH_USE_RADIUS_UNITS, colleagueFromRow, type Colleague, type LunchEvent,
@@ -428,12 +428,18 @@ export function renderView(
     })),
     score: {
       me: { kills: score?.[1] ?? 0, deaths: score?.[2] ?? 0, ...(v.match.mode === 'lms' ? { roundsWon: score?.[6] ?? 0 } : {}) },
-      ...(isTeamMode(v.match.mode) ? { teams: v.match.teams } : {}),
+      ...(isTeamMode(v.match.mode) ? { teams: v.match.teams, realms: realmNames(v.match, me?.[3]) } : {}),
     },
     events: v.events.splice(0),
     sounds: heardSounds(v.sounds.splice(0), describeRelative, !!s && s.health > 0),
     chat: v.chat.splice(0),
   };
+}
+
+/** The realm names of both sides (team 0 first) and of the viewer's own side, which is null while the viewer picks none. */
+export function realmNames(match: MatchInfo, myTeam: number | undefined): { sides: string[]; mine: string | null } {
+  const mine = myTeam === 0 || myTeam === 1 ? teamIdentity(match.realms, myTeam).name : null;
+  return { sides: teamPair(match.realms).map((side) => side.name), mine };
 }
 
 /** The buy menu offers, keyed by the stable names accepted by the buy tool. */

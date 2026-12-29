@@ -1,4 +1,4 @@
-import { LUNCH_COLLEAGUES, LUNCH_KINDS, LUNCH_RUSH_SPEED, TEAMS, type LunchEvent } from '@calindra-strike/shared';
+import { LUNCH_COLLEAGUES, LUNCH_KINDS, LUNCH_RUSH_SPEED, type LunchEvent, type TeamIdentity } from '@calindra-strike/shared';
 import type { BombRole } from './bomb.ts';
 
 export interface ColleagueView {
@@ -66,8 +66,8 @@ export function lunchAnnouncement(view: LunchView, restaurant: string): { destin
 }
 
 /** `scored` is false in the warmup, where rounds end without a point. */
-export function lunchMessage(e: LunchEvent, actor: string, colleague: string, scored: boolean): string {
-  const point = scored ? ` ponto dos ${TEAMS[e.team].name}` : ' (homolog, sem ponto)';
+export function lunchMessage(e: LunchEvent, actor: string, colleague: string, scored: boolean, team: TeamIdentity): string {
+  const point = scored ? ` ponto ${team.of}` : ' (homolog, sem ponto)';
   switch (e.what) {
     case 'follow':
       return `${actor} chamou ${colleague} pro almoço`;

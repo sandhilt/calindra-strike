@@ -196,7 +196,7 @@ export interface MatchInfo {
   mode: GameMode;
   map: number;
   endsAt: number; // server time ms
-  teams: number[]; // team scores [bulldogs, martelos] (TDM kills, CTF captures or debug defusion rounds)
+  teams: number[]; // team scores, team 0 first (TDM kills, CTF captures or debug defusion rounds)
   limit: number; // TDM kill, CTF capture or defusion round limit, 0 = timer only
   results?: ResultRow[];
   winner?: number; // winning team, or winning player ID in an individual points mode; -1 for a draw
@@ -211,6 +211,8 @@ export interface MatchInfo {
   shield?: boolean;
   /** The server's weather seed (`weatherAt`): every client and bot reads the same climate from it. Absent on older servers: 0, the fixed table. */
   weatherSeed?: number;
+  /** The `REALMS` id each team plays as in this match, team 0 first. Fixed for the match. Absent on older servers: the legacy names (`LEGACY_TEAMS`). */
+  realms?: [number, number];
   economy?: { buyWindowMs: number; balanceStepMs: number }; // present when the buy menu runs in this match: buyWindowMs is the time after a spawn to buy, balanceStepMs the window the spendable balance holds one quote factor for
 }
 

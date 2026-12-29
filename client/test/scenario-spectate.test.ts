@@ -5,7 +5,7 @@ import { STANCE } from '@calindra-strike/shared';
 import { eyePose, overviewPose } from '../src/game/spectate/camera.ts';
 import { FlagsView } from '../src/game/render/flags.ts';
 import {
-  CARRIER_WALK_RADIUS_UNITS, CARRIER_WALK_SPEED, CARRYING_CHOICES, SPECTATE_CHOICES, STAND_IN_ID,
+  CARRIER_WALK_RADIUS_UNITS, CARRIER_WALK_SPEED, CARRYING_CHOICES, SCENARIO_TEAMS, SPECTATE_CHOICES, STAND_IN_ID,
   carriedViews, carrierAt, carrierHidden, followedStandIn, parseCarrying, parseSpectate, spectatorPose,
 } from '../src/debug/scenario-spectate.ts';
 
@@ -79,7 +79,7 @@ test('the carry choices map to what the renderers draw', () => {
 
 test('a carried backpack rides the stand-in and the other team backpack stays out of the scene', () => {
   const bases = [{ x: 0, y: 0, z: 0 }, { x: 50, y: 0, z: 0 }];
-  const flags = new FlagsView(bases);
+  const flags = new FlagsView(bases, SCENARIO_TEAMS);
   const back = new THREE.Group();
   flags.update(carriedViews('flag-1', bases, bases[0], 0).flags, 0, (id) => (id === STAND_IN_ID ? back : undefined));
   const [first, second] = flags.group.children[0] instanceof THREE.Group ? [flags.group.children[0], back.children[0]] : [undefined, undefined];

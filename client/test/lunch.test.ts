@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { teamIdentity } from '@calindra-strike/shared';
 import { LUNCH_RUSH_TAG, followersOf, followersText, lunchAnnouncement, lunchMessage, lunchRole, lunchStatus, lunchView } from '../src/game/lunch.ts';
 
 describe('hora de almoçar HUD', () => {
@@ -34,8 +35,10 @@ describe('hora de almoçar HUD', () => {
 
   it('announces the full food court, with a point only in a live match', () => {
     const full = { k: 'lunch', what: 'full', team: 1, by: -1, who: -1 } as const;
-    assert.match(lunchMessage(full, '', '', true), /acabaram os lugares na praça de alimentação! ponto dos/);
-    assert.doesNotMatch(lunchMessage(full, '', '', false), /ponto dos/);
+    const martelos = teamIdentity(undefined, 1);
+    assert.match(lunchMessage(full, '', '', true, martelos), /acabaram os lugares na praça de alimentação! ponto dos Martelos/);
+    assert.doesNotMatch(lunchMessage(full, '', '', false, martelos), /ponto (dos|de) /);
+    assert.match(lunchMessage(full, '', '', true, teamIdentity([5, 7], 1)), /ponto de Svartalfheim$/);
   });
 });
 

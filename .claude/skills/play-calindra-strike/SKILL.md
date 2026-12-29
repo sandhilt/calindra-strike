@@ -65,7 +65,7 @@ You respawn about 5 seconds after dying (12 s in the objective modes, `RESPAWN_O
 ## Modes
 
 - **ffa**: everyone is an enemy.
-- **tdm**: Bulldogs against Martelos. No friendly fire. Do not chase teammates, and read `enemy` on each entry of `others` rather than guessing from names. `switch_team` only helps when the other side is smaller.
+- **tdm**: two realms fight (`score.realms` names them as `sides` and your own as `mine`; the pair changes from match to match, so read it again after a podium). No friendly fire. Do not chase teammates, and read `enemy` on each entry of `others` rather than guessing from names. `switch_team` only helps when the other side is smaller.
 - **ctf**: Eu Entrego (capture the flag), see below.
 - **defuse** (debug defusion): plant or defuse the bug, see below.
 - **almoco**: Hora de almoçar, see below.

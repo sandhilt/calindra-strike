@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-29
 
+- Sleipnir 12 is an eight-shell semi-automatic shotgun sold for 2300 ZPC and found in extra airdrops (`shared/src/weapons.ts`, protocol 63). It has a folded stock, single-shell reload and its own shot sound.
+
 - In the 3D inspector, a reloading gun's forearms come from the player's body (behind and below the gun) again, not from the muzzle side (`ArmStance`, `sleeve-anchor.ts`). First person is unchanged.
 - The FAÍSCA, R7, GUNGNIR and BERSERK reloads no longer cross the player's forearms, and the HUGINN is turned less while reloading so the glove stops hiding its slide (`render/reload-moves`). Look only.
 - The Forja: Vulcão erupts two or three times a match (was one or two): `ERUPTIONS_PER_MATCH_MIN` 2 and `_MAX` 3 in `shared/src/constants.ts`, drawn between 10 and 90 percent of the match (was 20 to 85), with 20 s of quiet between eruptions (was 30 s).

@@ -31,6 +31,7 @@ export const WEAPON = {
   SURTR: 26,
   SHIELD: 27,
   DRAUPNIR: 28,
+  SLEIPNIR: 29,
 } as const;
 export type WeaponId = (typeof WEAPON)[keyof typeof WEAPON];
 
@@ -1025,6 +1026,34 @@ export const WEAPONS: readonly WeaponDef[] = [
     ads: { kind: 'sights', fov: 76, speed: 200, spreadMult: 0.75 },
     spread: { base: 0.004, move: 0.06, air: 0.2, duckMult: 0.8, perShot: 0.03, perShotMax: 0.08 },
     recoil: { climb: 3, maxPitch: 9, sway: 0.7, swayPeriod: 6, swayStart: 2, recovery: 6 },
+  }),
+  W({
+    id: WEAPON.SLEIPNIR,
+    reloadTiming: { kind: 'shells', startTicks: 20, shellTicks: 19, pumpTicks: 18 },
+    name: 'Sleipnir 12',
+    key: 'sleipnir',
+    tag: 'SLEIPNIR',
+    category: 'shotgun',
+    price: 2300,
+    killReward: 900,
+    loadout: false,
+    damage: 19,
+    pellets: 8,
+    headMult: 2,
+    rangeMod: 0.65,
+    range: 3000,
+    armorPen: 0.5,
+    fireTicks: 28,
+    auto: false,
+    mag: 8,
+    reserve: 32,
+    deployTicks: 46,
+    speed: 215,
+    scopedSpeed: 215,
+    zoomFov: [],
+    ads: { kind: 'sights', fov: 78, speed: 160, spreadMult: 0.85 },
+    spread: { base: 0.07, move: 0.025, air: 0.07, duckMult: 0.9, perShot: 0.005, perShotMax: 0.025 },
+    recoil: { climb: 2.8, maxPitch: 8, sway: 0.8, swayPeriod: 8, swayStart: 2, recovery: 5 },
   }),
 ];
 

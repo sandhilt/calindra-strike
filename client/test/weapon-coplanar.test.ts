@@ -56,6 +56,7 @@ const FIXED: readonly [string, WeaponId][] = [
   ['Hel TMP', WEAPON.HEL],
   ['Vidar AUG', WEAPON.VIDAR],
   ['Heimdall M4', WEAPON.HEIMDALL],
+  ['Sleipnir 12', WEAPON.SLEIPNIR],
   ['Draupnir .44', WEAPON.DRAUPNIR],
 ];
 

@@ -1915,6 +1915,7 @@ test('get_state.economy carries the wallet, the quote and the prices of the buy 
     { weapon: 'surtr', price: 4200, goldPrice: 8400, affordable: false, goldAffordable: false },
     { weapon: 'shield', price: 1800, goldPrice: null, affordable: false, goldAffordable: false },
     { weapon: 'draupnir', price: 700, goldPrice: null, affordable: true, goldAffordable: false },
+    { weapon: 'sleipnir', price: 2300, goldPrice: 4600, affordable: false, goldAffordable: false },
   ]);
   assert.deepEqual(economy.items, [{ item: 'armor', price: ZPC_ARMOR_PRICE, needed: true, affordable: true }]);
   const full = createPlayerState();

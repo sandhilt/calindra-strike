@@ -133,6 +133,13 @@ export const LONG_GUN_MOVES: Readonly<Record<string, MovesTrack>> = {
   sniperSlapHandle: fenrir,
   sniperSideRack: surtr,
   shellsPumpUnder: trovao,
+  shellsThumb: {
+    keys: [
+      key({ phase: 'start', at: 1, gun: { pitch: 0.82, yaw: 0.4, side: -0.5, toward: -0.8 } }),
+      key({ phase: 'load', at: 1, gun: { pitch: 0.82, yaw: 0.4, side: -0.5, toward: -0.8 } }),
+      key({ phase: 'pump', at: 0.9, gun: { pitch: 0, yaw: 0, side: 0, toward: 0 } }),
+    ],
+  },
   shellsSideRelease: tempestade,
   beltBox: ragnarok,
   drumSwing: azeitadora,

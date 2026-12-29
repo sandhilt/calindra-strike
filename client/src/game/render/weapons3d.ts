@@ -954,14 +954,50 @@ function buildShellPair(g: THREE.Group, rig: ReloadRig, [, height, , y, z]: BoxS
   rig.handTarget.set(0, underside - below - 0.5, z - 7 + staged + spacing + 6);
 }
 
+/** Two continuous edges and spaced bridges leave open vents above the barrel. Batch the repeated metalwork. */
+function foldedShotgun(g: THREE.Group, handguard: GeometryByFamily['shotgun']['handguard']): void {
+  modelBox(g, handguard, mats.poly);
+  const pieces: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 9; i++) {
+    pieces.push(new THREE.BoxGeometry(3.76, 2.94, 0.42).translate(0, 0.1, -12.6 - i));
+    pieces.push(new THREE.BoxGeometry(2.6, 0.34, 0.68).translate(0, 3.14, -10.8 - i * 1.55));
+  }
+  for (const side of [-1, 1]) {
+    pieces.push(new THREE.BoxGeometry(0.32, 1.76, 13.7).translate(side * 1.1, 2.37, -16.8));
+  }
+  const shroud = mergeGeometries(pieces);
+  for (const piece of pieces) piece.dispose();
+  if (shroud) g.add(new THREE.Mesh(shroud, mats.gun2));
+
+  // The folded rails straddle the sights. The arm hook curls under the rear hinge.
+  for (const side of [-1, 1]) {
+    bx(g, 0.28, 0.65, 15.6, mats.steel, side * 1.89, 3.78, -2.85);
+    bx(g, 0.68, 2.9, 1.22, mats.gun2, side * 1.75, 2.52, 4.1);
+  }
+  bx(g, 4.12, 0.88, 1.12, mats.gun, 0, 3.66, -10.4);
+  bx(g, 3.92, 0.82, 1.45, mats.steel, 0, 1.75, 4.95);
+  bx(g, 0.56, 3.9, 0.7, mats.steel, 0, 0.42, 6.25, -0.48);
+  bx(g, 0.58, 0.62, 2.55, mats.gun2, 0, -1.35, 6.1, 0.18);
+}
+
 function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['shotgun']): void {
   modelBox(g, geometry.receiver, mats.gun);
   modelBox(g, geometry.barrel, mats.steel);
   modelBox(g, geometry.magazine, mats.gun2);
-  const pump = part(g, 0, 0, 0);
-  modelBox(pump, geometry.handguard, mats.limeDim);
-  bx(pump, 2.9, 0.5, 7.2, mats.lime, 0, 1.75, -17);
-  stock(g, geometry.stock);
+  if (geometry.stock.kind === 'folded') {
+    foldedShotgun(g, geometry.handguard);
+    const handle = part(g, 0, 0, 0);
+    bx(handle, 1.35, 0.55, 0.82, mats.steel, 2.22, 1.55, -5.3);
+    rig.bolt = handle;
+    rig.boltPull.set(0, 0, 3);
+  } else {
+    const pump = part(g, 0, 0, 0);
+    rig.bolt = pump;
+    rig.boltPull.set(0, 0, 5);
+    modelBox(pump, geometry.handguard, mats.limeDim);
+    bx(pump, 2.9, 0.5, 7.2, mats.lime, 0, 1.75, -17);
+    stock(g, geometry.stock);
+  }
   if (rig.dot) reflexSight(g, rig.dot);
   bx(g, 2.2, 5, 2.6, mats[geometry.furniture], 0, -2.4, 3.5, -0.4);
   if (geometry.loadingPort) {
@@ -974,8 +1010,6 @@ function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily
     // The glove sits under and behind the shell, so the round is held at the fingertips and not buried in the hand.
     rig.handTarget.set(-0.5, -4.6, -3.6);
   }
-  rig.bolt = pump;
-  rig.boltPull.set(0, 0, 5);
 }
 
 /**

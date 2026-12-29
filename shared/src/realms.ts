@@ -38,9 +38,10 @@ export type TeamPair = readonly [TeamIdentity, TeamIdentity];
 
 /**
  * Smallest OKLab distance two realms of a match may have, in normal vision and under each simulated colour blindness
- * (the worst of the three counts). A tuning value: at 0.12 every realm still keeps at least three partners.
+ * (the worst of the three counts). A tuning value: at 0.18, 20 of the 36 pairs remain and every realm keeps at least one partner
+ * (Vanaheim has only Helheim, Midgard Jotunheim and Helheim).
  */
-export const REALM_MIN_DISTANCE = 0.12;
+export const REALM_MIN_DISTANCE = 0.18;
 
 type Rgb = readonly [number, number, number];
 type Matrix = readonly [Rgb, Rgb, Rgb];

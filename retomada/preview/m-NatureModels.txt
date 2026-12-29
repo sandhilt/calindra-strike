@@ -1,0 +1,411 @@
+```js
+const NatureModels = T => {
+  const mulberry32 = seed => {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  const makeCanvasTex = (size, drawFn, repeatX = 1, repeatY = 1) => {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const ctx = c.getContext('2d');
+    drawFn(ctx, size);
+    const tex = new T.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    tex.needsUpdate = true;
+    return tex;
+  };
+
+  const rockTex = makeCanvasTex(128, (ctx, s) => {
+    const r = mulberry32(101);
+    ctx.fillStyle = '#4c5156';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 160; i++) {
+      const x = r() * s, y = r() * s, w = 6 + r() * 26, h = 2 + r() * 8;
+      const v = Math.floor(48 + r() * 52);
+      ctx.fillStyle = `rgba(${v},${v + 2},${v + 5},0.35)`;
+      ctx.fillRect(x, y, w, h);
+    }
+    for (let i = 0; i < 420; i++) {
+      const v = Math.floor(25 + r() * 90);
+      ctx.fillStyle = `rgba(${v},${v + 1},${v + 3},0.35)`;
+      ctx.fillRect(r() * s, r() * s, 2 + r() * 3, 2 + r() * 3);
+    }
+    ctx.strokeStyle = 'rgba(18,20,24,0.45)';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 14; i++) {
+      ctx.beginPath();
+      let x = r() * s, y = r() * s;
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 4; k++) {
+        x += (r() - 0.5) * 24;
+        y += (r() - 0.5) * 24;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }, 2, 2);
+
+  const mossTex = makeCanvasTex(128, (ctx, s) => {
+    const r = mulberry32(202);
+    ctx.fillStyle = '#294827';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 550; i++) {
+      const g = Math.floor(65 + r() * 75);
+      const red = Math.floor(28 + r() * 36);
+      const b = Math.floor(20 + r() * 26);
+      ctx.fillStyle = `rgba(${red},${g},${b},0.55)`;
+      ctx.beginPath();
+      ctx.arc(r() * s, r() * s, 1.2 + r() * 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }, 2, 2);
+
+  const waterTex = makeCanvasTex(128, (ctx, s) => {
+    const r = mulberry32(303);
+    const grd = ctx.createRadialGradient(s * 0.5, s * 0.35, 6, s * 0.5, s * 0.5, s * 0.6);
+    grd.addColorStop(0, '#9cf4ff');
+    grd.addColorStop(0.55, '#46b8cf');
+    grd.addColorStop(1, '#1d6980');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = 'rgba(210,252,255,0.28)';
+    for (let i = 0; i < 24; i++) {
+      ctx.lineWidth = 1 + r() * 1.5;
+      ctx.beginPath();
+      ctx.arc(s * 0.5 + (r() - 0.5) * 28, s * 0.4 + (r() - 0.5) * 28, 6 + r() * 44, r() * 6, r() * 6 + 2.2);
+      ctx.stroke();
+    }
+  }, 1, 1);
+
+  const crystalTex = makeCanvasTex(128, (ctx, s) => {
+    const r = mulberry32(404);
+    const grd = ctx.createLinearGradient(0, s, 0, 0);
+    grd.addColorStop(0, '#1a4ea8');
+    grd.addColorStop(0.55, '#44b4ff');
+    grd.addColorStop(1, '#c8f6ff');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = 'rgba(220,250,255,0.32)';
+    for (let i = 0; i < 26; i++) {
+      ctx.lineWidth = 0.8 + r() * 1.6;
+      const x = r() * s;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + (r() - 0.5) * 18, s);
+      ctx.stroke();
+    }
+  }, 1, 1);
+
+  const mats = {
+    rockDark: new T.MeshStandardMaterial({
+      color: 0x454a50, map: rockTex, bumpMap: rockTex, bumpScale: 0.9,
+      roughness: 0.88, metalness: 0.06, flatShading: true
+    }),
+    rockWet: new T.MeshStandardMaterial({
+      color: 0x333a40, map: rockTex, bumpMap: rockTex, bumpScale: 0.7,
+      roughness: 0.42, metalness: 0.12, flatShading: true
+    }),
+    rockMid: new T.MeshStandardMaterial({
+      color: 0x5c6166, map: rockTex, bumpMap: rockTex, bumpScale: 0.8,
+      roughness: 0.92, metalness: 0.05, flatShading: true
+    }),
+    crackVoid: new T.MeshStandardMaterial({
+      color: 0x14181c, roughness: 0.95, metalness: 0.05, flatShading: true
+    }),
+    concrete: new T.MeshStandardMaterial({
+      color: 0x656864, map: rockTex, bumpMap: rockTex, bumpScale: 0.5,
+      roughness: 0.94, metalness: 0.04
+    }),
+    concreteTrim: new T.MeshStandardMaterial({
+      color: 0x525653, map: rockTex, roughness: 0.9, metalness: 0.06
+    }),
+    mossLush: new T.MeshStandardMaterial({
+      color: 0x4e8c45, map: mossTex, bumpMap: mossTex, bumpScale: 0.6,
+      roughness: 0.95, metalness: 0.02, flatShading: true
+    }),
+    mossDark: new T.MeshStandardMaterial({
+      color: 0x325e33, map: mossTex, bumpMap: mossTex, bumpScale: 0.5,
+      roughness: 0.96, metalness: 0.02, flatShading: true
+    }),
+    water: new T.MeshStandardMaterial({
+      color: 0x62dff0, map: waterTex,
+      emissive: 0x186e82, emissiveIntensity: 0.35,
+      roughness: 0.08, metalness: 0.1,
+      transparent: true, opacity: 0.76
+    }),
+    foam: new T.MeshStandardMaterial({
+      color: 0xcff8ff, emissive: 0x48b8cc, emissiveIntensity: 0.35,
+      roughness: 0.25, metalness: 0.05,
+      transparent: true, opacity: 0.62
+    }),
+    mushStem: new T.MeshStandardMaterial({
+      color: 0xb8e6dc, emissive: 0x246e66, emissiveIntensity: 0.35,
+      roughness: 0.55, metalness: 0.02
+    }),
+    mushGlow: new T.MeshStandardMaterial({
+      color: 0x72ffe2, emissive: 0x26f5cc, emissiveIntensity: 1.45,
+      roughness: 0.28, metalness: 0.05
+    }),
+    crystalMain: new T.MeshStandardMaterial({
+      color: 0x46b8ff, map: crystalTex,
+      emissive: 0x1a78f0, emissiveIntensity: 0.95,
+      roughness: 0.14, metalness: 0.15, flatShading: true,
+      transparent: true, opacity: 0.92
+    }),
+    crystalBright: new T.MeshStandardMaterial({
+      color: 0x8ef0ff, map: crystalTex,
+      emissive: 0x36c2ff, emissiveIntensity: 1.25,
+      roughness: 0.1, metalness: 0.1, flatShading: true,
+      transparent: true, opacity: 0.88
+    }),
+    crystalDeep: new T.MeshStandardMaterial({
+      color: 0x2362c7, map: crystalTex,
+      emissive: 0x1044a8, emissiveIntensity: 0.65,
+      roughness: 0.2, metalness: 0.2, flatShading: true
+    })
+  };
+
+  const makeRockGeom = (radius, detail, seed, sx = 1, sy = 1, sz = 1, flatBottom = null) => {
+    const r = mulberry32(seed);
+    const p1 = r() * 6.28, p2 = r() * 6.28, p3 = r() * 6.28, p4 = r() * 6.28, p5 = r() * 6.28;
+    const g = new T.IcosahedronGeometry(radius, detail);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const len = Math.hypot(x, y, z) || 1;
+      const nx = x / len, ny = y / len, nz = z / len;
+      const n =
+        Math.sin(nx * 3.1 + p1) * Math.cos(ny * 2.8 + p2) * Math.sin(nz * 3.4 + p3) * 0.22 +
+        Math.sin((nx + ny) * 6.1 + p4) * Math.cos((ny - nz) * 5.7 + p5) * 0.08;
+      x = x * (1 + n) * sx;
+      y = y * (1 + n) * sy;
+      z = z * (1 + n) * sz;
+      if (flatBottom !== null && y < flatBottom) y = flatBottom;
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate = true;
+    g.computeVertexNormals();
+    return g;
+  };
+
+  const makeCrystalGeom = (radius, height, tipRatio, seed) => {
+    const r = mulberry32(seed);
+    const shoulder = height * tipRatio;
+    const pts = [
+      new T.Vector2(0.01, 0),
+      new T.Vector2(radius * 0.84, 0),
+      new T.Vector2(radius, height * 0.1),
+      new T.Vector2(radius * (0.86 + r() * 0.1), shoulder),
+      new T.Vector2(0.01, height)
+    ];
+    const g = new T.LatheGeometry(pts, 6);
+    const pos = g.attributes.position;
+    const tipOx = (r() - 0.5) * radius * 0.35;
+    const tipOz = (r() - 0.5) * radius * 0.35;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      if (y > height * 0.98) {
+        pos.setX(i, pos.getX(i) + tipOx);
+        pos.setZ(i, pos.getZ(i) + tipOz);
+      }
+    }
+    pos.needsUpdate = true;
+    g.computeVertexNormals();
+    return g;
+  };
+
+  const addMesh = (parent, geom, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+    const m = new T.Mesh(geom, mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, rz);
+    m.scale.set(sx, sy, sz);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+
+  const addBevelSlab = (parent, w, h, d, x, y, z, ry) => {
+    addMesh(parent, new T.BoxGeometry(w, h * 0.62, d), mats.concreteTrim, x, y + h * 0.31, z, 0, ry, 0);
+    addMesh(parent, new T.BoxGeometry(w * 0.9, h * 0.38, d * 0.88), mats.concrete, x, y + h * 0.81, z, 0, ry, 0);
+  };
+
+  const addMushroom = (parent, x, y, z, scale, tiltX, tiltZ, glowList) => {
+    const g = new T.Group();
+    g.position.set(x, y, z);
+    g.rotation.set(tiltX, 0, tiltZ);
+
+    const stemPts = [
+      new T.Vector2(0.01, 0),
+      new T.Vector2(1.1 * scale, 0),
+      new T.Vector2(0.75 * scale, 2.2 * scale),
+      new T.Vector2(0.55 * scale, 5.4 * scale),
+      new T.Vector2(0.7 * scale, 7.2 * scale),
+      new T.Vector2(0.01, 7.3 * scale)
+    ];
+    addMesh(g, new T.LatheGeometry(stemPts, 10), mats.mushStem);
+
+    const capPts = [
+      new T.Vector2(0.01, 9.5 * scale),
+      new T.Vector2(1.4 * scale, 9.2 * scale),
+      new T.Vector2(3.1 * scale, 8.1 * scale),
+      new T.Vector2(3.9 * scale, 6.7 * scale),
+      new T.Vector2(3.4 * scale, 6.35 * scale),
+      new T.Vector2(0.75 * scale, 6.8 * scale)
+    ];
+    const cap = addMesh(g, new T.LatheGeometry(capPts, 14), mats.mushGlow);
+    const gills = addMesh(g, new T.TorusGeometry(2.05 * scale, 0.42 * scale, 6, 14), mats.mushGlow, 0, 6.7 * scale, 0, Math.PI / 2, 0, 0);
+    glowList.push(cap, gills);
+
+    parent.add(g);
+  };
+
+  const attachGlowMeta = (list, primaryMat) => {
+    Object.defineProperty(list, 'material', { value: primaryMat, enumerable: false });
+    return list;
+  };
+
+  return {
+    spring() {
+      const group = new T.Group();
+      const glow = [];
+
+      // Pool basin floor (60 wide footprint)
+      addMesh(group, new T.CylinderGeometry(24, 26.5, 2.2, 20), mats.rockWet, 0, 1.1, -2, 0, 0, 0, 1.12, 1, 0.9);
+
+      // Cracked rock cliff at +Z facing -Z
+      addMesh(group, makeRockGeom(15, 2, 11, 1.05, 1.25, 0.9, -11.5), mats.rockDark, -12.5, 11.5, 11.5, 0, 0.25, 0.08);
+      addMesh(group, makeRockGeom(15.5, 2, 12, 1.08, 1.38, 0.92, -13), mats.rockMid, 12.2, 13, 12, 0, -0.3, -0.06);
+      addMesh(group, makeRockGeom(11.5, 2, 13, 1.35, 0.82, 0.85), mats.rockDark, -0.5, 27.5, 14.5, 0.12, 0.1, 0.05);
+      addMesh(group, new T.BoxGeometry(10, 22, 5), mats.crackVoid, 0, 11.5, 15.8, 0, 0, 0);
+      addMesh(group, makeRockGeom(5.2, 1, 14, 1.25, 0.52, 1.1), mats.rockWet, 0, 12.6, 8.2, 0.15, 0.1, 0);
+
+      // Flanking boulders & pool rim (~60 wide from -30 to +30)
+      const rimDefs = [
+        [8.5, 1, 21, 1.0, 0.72, 1.1, -22.5, 5.2, 1.5, 0.3, mats.rockMid],
+        [8.2, 1, 22, 1.02, 0.78, 1.05, 22.8, 5.4, 2.0, -0.4, mats.rockDark],
+        [6.8, 1, 23, 1.25, 0.48, 0.92, -16.5, 2.8, -13.5, 0.65, mats.rockWet],
+        [6.5, 1, 24, 1.22, 0.45, 0.9, 16.2, 2.6, -13.0, -0.55, mats.rockWet],
+        [6.2, 1, 25, 1.5, 0.32, 0.72, 0.5, 1.6, -20.5, 0.05, mats.rockWet],
+        [7.5, 1, 26, 0.95, 0.95, 0.85, 20.5, 9.8, 9.8, -0.25, mats.rockMid]
+      ];
+      for (const [rad, det, sd, sx, sy, sz, x, y, z, ry, mat] of rimDefs) {
+        addMesh(group, makeRockGeom(rad, det, sd, sx, sy, sz, -y), mat, x, y, z, 0, ry, 0);
+      }
+
+      // Weathered bevel-like bunker concrete fragment at front-left edge
+      addBevelSlab(group, 11, 2.6, 6.5, -20, 0, -17.5, 0.42);
+
+      // Submerged river pebbles visible under clear water
+      addMesh(group, makeRockGeom(2.2, 1, 31, 1.3, 0.55, 1.0), mats.rockMid, -6.5, 2.3, -5.5, 0, 0.4, 0);
+      addMesh(group, makeRockGeom(1.9, 1, 32, 1.2, 0.5, 1.1), mats.rockDark, 5.2, 2.2, -8.2, 0, 1.1, 0);
+      addMesh(group, makeRockGeom(2.5, 1, 33, 1.1, 0.48, 0.95), mats.rockMid, 1.5, 2.25, -1.5, 0, 2.2, 0);
+
+      // Clean clear spring pool (userData.water)
+      const pool = addMesh(group, new T.CylinderGeometry(19.5, 19, 1.4, 24), mats.water, 0, 3.25, -4.2, 0, 0, 0, 1.06, 1, 0.84);
+      pool.castShadow = false;
+
+      // Water stream pouring from crack + surface ripples
+      const streamTop = addMesh(group, new T.CylinderGeometry(1.1, 1.65, 5.2, 10), mats.water, 0, 14.5, 10.6, 0.58, 0, 0);
+      streamTop.castShadow = false;
+      const streamFall = addMesh(group, new T.CylinderGeometry(1.5, 2.1, 10.8, 12), mats.water, 0, 8.2, 4.9, 0.46, 0, 0);
+      streamFall.castShadow = false;
+      const ripple1 = addMesh(group, new T.TorusGeometry(2.9, 0.42, 6, 18), mats.foam, 0, 3.98, 2.1, Math.PI / 2, 0, 0, 1.15, 1, 0.35);
+      ripple1.castShadow = false;
+      const ripple2 = addMesh(group, new T.TorusGeometry(6.2, 0.22, 6, 22), mats.foam, 0, 3.96, 1.5, Math.PI / 2, 0, 0, 1.15, 1, 0.3);
+      ripple2.castShadow = false;
+
+      // Moss cushions on damp rocks
+      const mossDefs = [
+        [6.5, 41, 1.25, 0.38, 0.95, -14.5, 16.2, 5.2, 0.2, 0.3, mats.mossLush],
+        [6.2, 42, 1.15, 0.36, 0.9, 13.8, 18.2, 5.8, 0.18, -0.35, mats.mossDark],
+        [4.2, 43, 1.1, 0.42, 0.85, -3.5, 14.5, 9.2, 0.3, 0.1, mats.mossLush],
+        [5.4, 44, 1.2, 0.32, 0.95, -20.5, 7.2, -2.5, 0.15, 0.5, mats.mossLush],
+        [5.0, 45, 1.18, 0.3, 0.9, 19.8, 6.8, -1.8, 0.12, -0.4, mats.mossDark],
+        [5.8, 46, 1.35, 0.34, 0.8, -1.2, 33.8, 12.2, 0.1, 0.05, mats.mossDark]
+      ];
+      for (const [rad, sd, sx, sy, sz, x, y, z, rx, ry, mat] of mossDefs) {
+        addMesh(group, makeRockGeom(rad, 1, sd, sx, sy, sz), mat, x, y, z, rx, ry, 0);
+      }
+
+      // Two glowing mushrooms on the mossy flanking shelves
+      addMushroom(group, -17.8, 7.6, -2.2, 1.15, -0.14, 0.16, glow);
+      addMushroom(group, 17.6, 7.0, -2.5, 0.88, -0.18, -0.2, glow);
+
+      group.userData.water = pool;
+      group.userData.glow = attachGlowMeta(glow, mats.mushGlow);
+      return group;
+    },
+
+    crystal() {
+      const group = new T.Group();
+      const glow = [];
+
+      // Irregular cracked basalt rock base (y = 0..14)
+      addMesh(group, makeRockGeom(15, 2, 51, 1.12, 0.56, 1.05, -7.2), mats.rockDark, 0, 7.2, 0.5, 0, 0.2, 0);
+
+      const baseRocks = [
+        [8.2, 1, 52, 1.05, 0.85, 0.95, -10.5, 5.4, 4.5, 0.4, mats.rockMid],
+        [8.6, 1, 53, 1.0, 0.92, 0.95, 10.8, 5.8, 4.0, -0.5, mats.rockDark],
+        [7.4, 1, 54, 1.15, 0.65, 0.9, -9.2, 3.8, -8.5, 0.8, mats.rockWet],
+        [7.0, 1, 55, 1.12, 0.62, 0.88, 9.6, 3.6, -7.8, -0.7, mats.rockMid],
+        [9.0, 1, 56, 1.18, 0.95, 0.85, 0.5, 7.0, 10.2, 0.1, mats.rockDark],
+        [6.2, 1, 57, 1.2, 0.45, 0.82, -0.8, 2.5, -12.5, 0.2, mats.rockWet]
+      ];
+      for (const [rad, det, sd, sx, sy, sz, x, y, z, ry, mat] of baseRocks) {
+        addMesh(group, makeRockGeom(rad, det, sd, sx, sy, sz, -y), mat, x, y, z, 0, ry, 0);
+      }
+
+      // Weathered bevel-like bunker concrete shard at front-right
+      addBevelSlab(group, 9.5, 2.4, 6.2, 12.5, 0, -11.5, -0.55);
+
+      // Loose rubble around base
+      addMesh(group, makeRockGeom(2.6, 1, 61, 1.2, 0.6, 0.9, -1.3), mats.rockMid, -16.5, 1.3, -6.5, 0, 0.7, 0);
+      addMesh(group, makeRockGeom(2.2, 1, 62, 1.1, 0.65, 1.0, -1.2), mats.rockDark, -5.5, 1.2, -16.2, 0, 1.9, 0);
+      addMesh(group, makeRockGeom(2.4, 1, 63, 1.3, 0.55, 0.85, -1.1), mats.rockMid, 16.8, 1.1, 1.2, 0, 2.6, 0);
+
+      // Cluster of 14 blue crystals (hero tip reaches 50 tall)
+      const crystalDefs = [
+        // [radius, height, tipRatio, seed, x, y, z, rx, ry, rz, mat]
+        [4.5, 44.2, 0.78, 70, 0.0, 6.0, 0.5, -0.07, 0.2, 0.04, mats.crystalMain],
+        [3.6, 34.5, 0.76, 71, -4.8, 6.2, -1.8, -0.22, 0.9, 0.26, mats.crystalBright],
+        [3.5, 31.0, 0.75, 72, 5.2, 6.5, 1.2, 0.14, -0.6, -0.28, mats.crystalMain],
+        [3.2, 27.5, 0.74, 73, 1.2, 6.8, 5.2, 0.32, 0.4, -0.08, mats.crystalDeep],
+        [2.7, 23.0, 0.74, 74, -2.2, 5.6, -5.6, -0.44, 1.3, 0.12, mats.crystalBright],
+        [2.5, 21.5, 0.72, 75, 6.4, 5.4, -4.5, -0.36, -1.1, -0.38, mats.crystalMain],
+        [2.6, 20.0, 0.75, 76, -8.2, 5.8, 2.8, 0.16, 2.1, 0.48, mats.crystalDeep],
+        [2.3, 18.0, 0.73, 77, 8.6, 5.2, 5.0, 0.28, 0.7, -0.52, mats.crystalBright],
+        [2.2, 16.5, 0.72, 78, -5.5, 5.0, 7.2, 0.48, -0.8, 0.3, mats.crystalMain],
+        [1.8, 13.5, 0.70, 79, 2.8, 4.6, -8.2, -0.68, 0.3, -0.18, mats.crystalBright],
+        [1.7, 12.2, 0.70, 80, -10.5, 4.4, -4.2, -0.32, 1.8, 0.68, mats.crystalMain],
+        [1.6, 11.0, 0.68, 81, 10.8, 4.2, -1.5, -0.12, -1.4, -0.72, mats.crystalDeep],
+        [1.5, 9.8, 0.68, 82, -1.4, 4.2, -10.2, -0.82, 2.4, 0.15, mats.crystalBright],
+        [1.4, 9.2, 0.68, 83, 6.2, 4.4, 8.6, 0.68, 0.5, -0.35, mats.crystalDeep]
+      ];
+      for (const [rad, h, tip, sd, x, y, z, rx, ry, rz, mat] of crystalDefs) {
+        const c = addMesh(group, makeCrystalGeom(rad, h, tip, sd), mat, x, y, z, rx, ry, rz);
+        glow.push(c);
+      }
+
+      // Glowing mineral vein shards at crystal-rock junction
+      glow.push(
+        addMesh(group, makeRockGeom(2.4, 0, 91, 1.4, 0.4, 0.7), mats.crystalBright, -4.5, 6.2, -5.2, 0.3, 0.5, 0.2),
+        addMesh(group, makeRockGeom(2.2, 0, 92, 1.3, 0.35, 0.8), mats.crystalBright, 5.2, 5.8, -4.2, 0.2, -0.6, -0.2),
+        addMesh(group, makeRockGeom(2.5, 0, 93, 1.5, 0.4, 0.7), mats.crystalMain, 0.4, 7.6, 5.8, -0.2, 0.2, 0.1)
+      );
+
+      group.userData.glow = attachGlowMeta(glow, mats.crystalMain);
+      return group;
+    }
+  };
+};
+```

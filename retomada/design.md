@@ -239,3 +239,37 @@ The owner asked for better card support, to get into several places. Everything 
 - Leaving a room never needs a card. The lift needs one only to go down.
 - A card door closes 5 s after everybody has left it. It stays open for a civilian who is following.
 - Zombies cannot use cards. They break the door as before.
+
+## Owner decisions, 2026-12-29, v21 of the preview
+
+Asked for by the owner:
+
+- **The dark green army uniform is back**, next to the other camouflage patterns.
+- **More climates**, such as fog.
+- **One key, one job in the lift.** Q always goes up, E always goes down, F calls it.
+- **A good event is hidden in the mines and underground.**
+- **Turrets overheat now and then**, smoke, and must be switched on again.
+- **Every room with a card holds something important.** The warehouse has spare parts for the helicopter, and other parts are elsewhere.
+- **Duct hatches are shut by default.**
+- **A card room asks for the card at every door.** The owner confirmed it for the infirmary, so the antidote needs the card.
+- **Jets and helicopters are heard when they pass.** They are independent and can still come together.
+- **Different guns in the lockers and the armoury.**
+- **The lift must not pass through the pipes** of the lower levels, and the breaker must not sit on a nitrogen tank.
+- **A more realistic nitrogen level**, reviewed by Codex and agy.
+- **The wall slime looks liquid**, like the lava of Forja: Vulcão.
+- **Code Red.** Alarms sound only when somebody triggers them. It shuts every duct, arms the turrets and calls the helicopter. It has a cooldown and is available after the first zombie.
+- **Patients.** A random number of people lie on the beds of the infirmary and the morgue.
+- **Helicopter explosion.** Grey smoke, then thick and dark, then white at the end.
+- **The reactor reacts.** A mini game links it to the being in the laboratory, with items from the laboratory and the warehouse.
+- **Barracks.** More furniture, made with Codex and agy, and something important there. The equipment can be there, so that everybody has to go and get it.
+
+Chosen while building it, still open to change:
+
+- **Climates.** Fog (turrets see half as far), hail, radioactive rain, dust devils. Indoors is safe from hail and rain.
+- **Cards.** This replaces the v20 table. Red opens the infirmary, yellow the morgue and the lift to S3, blue the warehouse and the armoury, command everything and S4. The reactor and the laboratory have no card, because the power and turret panels are there. The barracks have none, because everybody equips there.
+- **Equipment.** A round starts with the pistol only. The barracks give the rifle and a vest (half damage for 240 s). The next person can take a set 4 s later.
+- **Code Red.** Three buttons: bunker, reactor, laboratory. Cooldown 150 s, sirens 24 s. The round starts with an empty helipad and the first Code Red brings the helicopter. Later ones can be asked for by radio.
+- **Turret heat.** 2.2% per shot, cooling 5% per second. About 9 s of sustained fire jams a turret, then 8 s of wait before it can be restarted.
+- **Helicopter repair** needs one specific part.
+- **Reactor.** Heat climbs 0.85% per second, about two minutes. Boron rods come from the warehouse and the blue reagent from the laboratory. Calm the being, take its sample to the reactor, seat the rods. Both steps are the same timing game: stop the needle in the green three times, a miss adds 7% of heat. Winning keeps the turrets cool for 120 s and the player immune for 60 s. Reaching 100% brings a blackout and a radiation leak.
+- **Patients.** 0 to 4 in each room, dealt again every round. They are scenery and do not become zombies.

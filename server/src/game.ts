@@ -899,6 +899,11 @@ export class Game {
   /** Back to quiet: the shelters are free again, and the clients hear it once. */
   private endEruption(): void {
     if (this.eruption.kind === 'quiet') return;
+    // A round that ends during the siren never saw lava: that eruption is still owed to the match.
+    if (this.eruption.kind === 'warning') {
+      this.eruptionsStarted--;
+      this.eruptionQueue.unshift(this.tick);
+    }
     this.eruption = QUIET;
     this.eruptionQuietUntil = this.tick + ERUPTION_MIN_GAP_SECONDS * TICK_RATE;
     this.shelterClaims.clear();

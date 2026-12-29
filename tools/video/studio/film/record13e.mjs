@@ -4,10 +4,12 @@
 // GameSession player instead, so the film shows that player's own view; act-h2 did the same for the jam scene.
 // Ports 7461-7469 (one scene per port at a time). The client origin is the v13 vite on 7503.
 import { spawn } from 'node:child_process'; import { writeFileSync } from 'node:fs';
-import { PROTOCOL_VERSION, WEAPONS } from '/home/sandhilt/workspace/calindra-strike-v13/shared/src/index.ts';
-import { GameSession } from '/home/sandhilt/workspace/calindra-strike-v13/tools/mcp/session.ts';
+import { fileURLToPath } from 'node:url';
+import { PROTOCOL_VERSION, WEAPONS } from '../../../../shared/src/index.ts';
+import { GameSession } from '../../../mcp/session.ts';
+import { media } from '../paths.ts';
 
-const VM = '/home/sandhilt/workspace/calindra-strike-v13', MEDIA = process.env.VIDEO_STUDIO_MEDIA ?? '/home/sandhilt/workspace/calindra-strike-video/daniel/v13';
+const VM = fileURLToPath(new URL('../../../../', import.meta.url)), MEDIA = media;
 const ORIGIN = 'http://127.0.0.1:7503', sleep = ms => new Promise(r => setTimeout(r, ms));
 const ECON = { ZPC_START: '200000', ZPC_CAP: '1000000', ZPC_BUY_WINDOW_SECONDS: '600' };
 const gun = tag => WEAPONS.findIndex(w => w.tag.toLowerCase() === tag);

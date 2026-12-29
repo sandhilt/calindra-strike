@@ -1,6 +1,7 @@
 // v13 composite: the Vulcão burn over the v13 fire clip, 6 s (180 frames). Same effect as vulcao12.mjs.
-const M = '/home/sandhilt/workspace/calindra-strike-video/daniel/v13';
-const REV = '/tmp/claude-1000/s/107355101382/scratchpad/v13b-rev';
+import { join } from 'node:path';
+import { media as M } from '../paths.ts';
+const REV = join(M, 'rev13');
 // Forja erupts into Forja: Vulcão, same camera. node vulcao12.mjs
 import { mkdirSync, writeFileSync } from 'node:fs'; import { execFileSync } from 'node:child_process';
 const W = 480, H = 270, AT = 2.5, LONG = 1.5; let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;

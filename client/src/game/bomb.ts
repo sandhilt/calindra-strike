@@ -1,4 +1,4 @@
-import { BLACK_FRIDAY_DISCOUNT_PERCENT, BLACK_FRIDAY_FUSE_MS, DEFUSE_MS, DEFUSE_RADIUS_UNITS, PLANT_MS, TEAMS, BOMB_SITE_LABELS, fuseMs, inBombReach, siteAt, type BombAction, type BombPlaces, type BombPoint, type BombSiteLabel, type GameMode } from '@calindra-strike/shared';
+import { BLACK_FRIDAY_DISCOUNT_PERCENT, BLACK_FRIDAY_FUSE_MS, DEFUSE_MS, DEFUSE_RADIUS_UNITS, PLANT_MS, BOMB_SITE_LABELS, fuseMs, inBombReach, siteAt, type BombAction, type BombPlaces, type BombPoint, type BombSiteLabel, type GameMode, type TeamIdentity } from '@calindra-strike/shared';
 import { actionBindingLabel } from './bindings.ts';
 
 const DEFAULT_USE_LABEL = actionBindingLabel({}, 'use');
@@ -127,18 +127,17 @@ export function bombRole(bomb: BombView, viewerTeam: number, practice = false): 
   return { side: 'defend', label: 'defesa', goal: planted ? 'desarme o bug' : 'impeça o plantio' };
 }
 
-export function bombMessage(what: BombAction, team: number, name: string, siteLabel?: BombSiteLabel): string {
-  const winner = TEAMS[team]?.name ?? '';
+export function bombMessage(what: BombAction, team: TeamIdentity, name: string, siteLabel?: BombSiteLabel): string {
   switch (what) {
     case 'take': return `${name} pegou o bug`;
     case 'drop': return `${name} derrubou o bug`;
     case 'return': return 'o bug voltou para a base';
     case 'plant': return `bug plantado no site ${siteLabel ?? 'A'}`;
     case 'defuse': return `${name} começou a desarmar o bug`;
-    case 'defused': return `${name} desarmou o bug · ponto dos ${winner}`;
-    case 'exploded': return `o bug explodiu · ponto dos ${winner}`;
-    case 'expired': return `o tempo acabou · o bug agora é dos ${winner}`;
-    case 'abandoned': return `o bug ficou no chão · agora é dos ${winner}`;
+    case 'defused': return `${name} desarmou o bug · ponto ${team.of}`;
+    case 'exploded': return `o bug explodiu · ponto ${team.of}`;
+    case 'expired': return `o tempo acabou · o bug agora é ${team.of}`;
+    case 'abandoned': return `o bug ficou no chão · agora é ${team.of}`;
   }
 }
 

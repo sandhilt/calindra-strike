@@ -1,4 +1,4 @@
-import { CTF_RETURN_TICKS, TICK_MS, TEAMS, type FlagBase } from '@calindra-strike/shared';
+import { CTF_RETURN_TICKS, TICK_MS, type FlagBase, type TeamPair } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import type { FlagView } from '../flags.ts';
 import { AVATAR_TORSO_DEPTH } from './avatar-proportions.ts';
@@ -140,14 +140,23 @@ export function buildStand(color: string): THREE.BufferGeometry | null {
   return geometry;
 }
 
+/** Whether backpacks painted with `colors` still show the match's sides: a new pair of realms repaints them. */
+export function paintsSides(colors: readonly string[], teams: TeamPair): boolean {
+  return teams.every((side, team) => colors[team] === side.color);
+}
+
 export class FlagsView {
   readonly group = new THREE.Group();
   private readonly items;
   private readonly worldPosition = new THREE.Vector3();
 
-  constructor(bases: readonly FlagBase[]) {
+  /** Each side's paint, as the match's realms give it (team 0 first). A new pair of realms needs a new view. */
+  readonly colors: readonly [string, string];
+
+  constructor(bases: readonly FlagBase[], teams: TeamPair) {
+    this.colors = [teams[0].color, teams[1].color];
     this.items = bases.map((base, team) => {
-      const color = TEAMS[team].color;
+      const color = this.colors[team];
       const { backpack, trackerLed } = buildBackpack(color);
       const harness = buildHarness(color);
       const stand = new THREE.Mesh(buildStand(color) ?? new THREE.BufferGeometry(), newPropMaterial());

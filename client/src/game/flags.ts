@@ -1,4 +1,4 @@
-import { TEAMS, type FlagAction } from '@calindra-strike/shared';
+import { type FlagAction, type TeamIdentity } from '@calindra-strike/shared';
 
 export type FlagView = { team: number; x: number; y: number; z: number } & (
   | { state: 'home' }
@@ -56,8 +56,8 @@ export function flagAlerts(flags: readonly FlagView[], viewer: FlagViewer | null
   return alerts;
 }
 
-export function flagMessage(what: FlagAction, team: number, by: number, name: string): string {
-  const target = `mochila dos ${TEAMS[team].name}`;
+export function flagMessage(what: FlagAction, team: TeamIdentity, by: number, name: string): string {
+  const target = `mochila ${team.of}`;
   if (by < 0) return `${target} voltou sozinha`;
   const verbs = { take: 'roubou', drop: 'derrubou', return: 'devolveu', capture: 'capturou' };
   return `${name} ${verbs[what]} a ${target}!`;

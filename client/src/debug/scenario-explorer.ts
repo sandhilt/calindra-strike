@@ -39,7 +39,7 @@ import { BurnEdge } from '../game/render/burning-edge.ts';
 import { burnEdgeLevel } from '../game/render/burning-look.ts';
 import { BURN_CORPSE_SECONDS, batchPulse } from '../game/burning.ts';
 import type { FollowedPlayer } from '../game/spectate/camera.ts';
-import { CARRYING_CHOICES, SPECTATE_CHOICES, STAND_IN_ID, carriedViews, carrierAt, carrierHidden, followedStandIn, spectatorPose, type Carrying, type SpectateChoice } from './scenario-spectate.ts';
+import { CARRYING_CHOICES, SCENARIO_TEAMS, SPECTATE_CHOICES, STAND_IN_ID, carriedViews, carrierAt, carrierHidden, followedStandIn, spectatorPose, type Carrying, type SpectateChoice } from './scenario-spectate.ts';
 import { LAPTOP_STAGE_CHOICES, MODE_PREVIEW_CHOICES, MODE_SCENE_HINT, bombViewFor, colleaguesAround, homeFlags, overlayFor, viewFacing, type LaptopStage, type ModePreview } from './scenario-mode.ts';
 import { BombRenderer, type CarrierPose } from '../game/render/bomb.ts';
 import { FlagsView } from '../game/render/flags.ts';
@@ -330,7 +330,7 @@ export function createScenarioExplorer(
     standIn.root.visible = !hidden;
     const bases = (carrierBases ??= ctfBases(map, floorUnder));
     if (carrying.startsWith('flag') && !carrierFlags) {
-      carrierFlags = new FlagsView(bases);
+      carrierFlags = new FlagsView(bases, SCENARIO_TEAMS);
       scene.add(carrierFlags.group);
     }
     if ((carrying !== 'laptop' || carrierCorpse?.parent) && carrierLaptop) {
@@ -612,7 +612,7 @@ export function createScenarioExplorer(
   /** Eu Entrego: both backpacks on their stands. */
   function buildCtfScene(): ModeScene {
     const bases = ctfBases(map, floorUnder);
-    const flags = new FlagsView(bases);
+    const flags = new FlagsView(bases, SCENARIO_TEAMS);
     scene.add(flags.group);
     const views = homeFlags(bases);
     return {

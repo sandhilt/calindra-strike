@@ -27,7 +27,7 @@ export const MODE_BRIEFS: Record<GameMode, ModeBrief> = {
   tdm: {
     icon: 'users',
     title: 'Team deathmatch',
-    text: 'Bulldogs contra Martelos. Cada abate soma um ponto para o seu time. Vence quem chegar primeiro ao limite de abates, ou quem tiver mais no fim do tempo.',
+    text: 'Dois reinos se enfrentam. Cada abate soma um ponto para o seu time. Vence quem chegar primeiro ao limite de abates, ou quem tiver mais no fim do tempo.',
   },
   ffa: {
     icon: 'crosshair',

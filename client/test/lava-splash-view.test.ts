@@ -9,15 +9,23 @@ function points(view: LavaSplashes): { drops: THREE.Points; glows: THREE.Points 
   return { drops, glows };
 }
 
-/** How many points still glow: a dark point has all three channels at zero. */
-function lit(p: THREE.Points): number {
-  const rgb = (p.geometry.getAttribute('color') as THREE.BufferAttribute).array as Float32Array;
+/** How many glows still shine: a dark one has all three channels at zero. */
+function shining(glows: THREE.Points): number {
+  const rgb = glows.geometry.getAttribute('color').array;
   let n = 0;
   for (let i = 0; i < rgb.length; i += 3) if (rgb[i] + rgb[i + 1] + rgb[i + 2] > 0) n++;
   return n;
 }
 
-test('a full splash throws its drops, which land and go dark after their arcs', () => {
+/** The drops in the air: a landed one is parked far under the map. */
+function lit(drops: THREE.Points): number {
+  const at = drops.geometry.getAttribute('position');
+  let n = 0;
+  for (let i = 0; i < at.count; i++) if (at.getY(i) > -1000) n++;
+  return n;
+}
+
+test('a full splash throws its drops, which land and go out of sight after their arcs', () => {
   const view = new LavaSplashes(1, () => 0.5);
   const { drops } = points(view);
   view.splash({ x: 0, y: 0, z: 0 });
@@ -43,7 +51,7 @@ test('the pools are fixed: many splashes overwrite the oldest slots and never gr
   for (let i = 0; i < 200; i++) view.splash({ x: i, y: 0, z: 0 });
   view.update(0.05);
   assert.deepEqual([drops.geometry.getAttribute('position').count, glows.geometry.getAttribute('position').count], before);
-  assert.ok(lit(glows) <= before[1]);
+  assert.ok(shining(glows) <= before[1]);
   view.dispose();
 });
 
@@ -51,11 +59,11 @@ test('the glow lights where the round went in and is gone after its short life',
   const view = new LavaSplashes(1, () => 0.5);
   const { glows } = points(view);
   view.splash({ x: 0, y: 0, z: 0 });
-  assert.equal(lit(glows), 1);
+  assert.equal(shining(glows), 1);
   view.update(SPLASH_GLOW_SECONDS / 2);
-  assert.equal(lit(glows), 1);
+  assert.equal(shining(glows), 1);
   view.update(SPLASH_GLOW_SECONDS);
-  assert.equal(lit(glows), 0);
+  assert.equal(shining(glows), 0);
   view.dispose();
 });
 

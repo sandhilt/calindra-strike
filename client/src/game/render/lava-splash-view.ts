@@ -6,8 +6,12 @@ import { LIFE_GRAVITY_UNITS } from './volcano-life.ts';
 /** Most drops and glows alive at once (tuning values). A full splash is 14 drops, so this holds about 35 splashes at once. */
 const DROP_CAP = 480;
 const GLOW_CAP = 24;
-const DROP_SIZE_PX = 3;
-const GLOW_SIZE_UNITS = 14;
+const DROP_SIZE_UNITS = 7;
+const GLOW_SIZE_UNITS = 44;
+/** The flood's sheet is transparent too: the splashes draw after it, or it would cover them. */
+const RENDER_ORDER = 8;
+/** Where a drop that has landed waits for its slot to be reused, out of sight (units). */
+const PARKED_Y = -1e5;
 /** The glow is molten orange; it adds its light, so it fades to nothing as it goes out. */
 const GLOW_RGB = [1, 0.6, 0.22] as const;
 
@@ -32,6 +36,7 @@ export class LavaSplashes {
   private readonly glowRgb = new Float32Array(GLOW_CAP * 3);
   private readonly dropGeo = new THREE.BufferGeometry();
   private readonly glowGeo = new THREE.BufferGeometry();
+  private readonly sprite = softSpriteTexture();
   private readonly dropMat: THREE.PointsMaterial;
   private readonly glowMat: THREE.PointsMaterial;
   private dropCursor = 0;
@@ -40,14 +45,17 @@ export class LavaSplashes {
   constructor(share: number, random: () => number = Math.random) {
     this.share = Math.min(1, Math.max(0, share));
     this.random = random;
+    this.dropPos.fill(PARKED_Y);
     this.dropGeo.setAttribute('position', new THREE.BufferAttribute(this.dropPos, 3));
     this.dropGeo.setAttribute('color', new THREE.BufferAttribute(this.dropRgb, 3));
     this.glowGeo.setAttribute('position', new THREE.BufferAttribute(this.glowPos, 3));
     this.glowGeo.setAttribute('color', new THREE.BufferAttribute(this.glowRgb, 3));
-    this.dropMat = new THREE.PointsMaterial({ size: DROP_SIZE_PX, sizeAttenuation: false, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-    this.glowMat = new THREE.PointsMaterial({ size: GLOW_SIZE_UNITS, sizeAttenuation: true, map: softSpriteTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.dropMat = new THREE.PointsMaterial({ size: DROP_SIZE_UNITS, map: this.sprite, alphaTest: 0.35, vertexColors: true, transparent: true, depthWrite: false });
+    this.glowMat = new THREE.PointsMaterial({ size: GLOW_SIZE_UNITS, sizeAttenuation: true, map: this.sprite, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
     const drops = new THREE.Points(this.dropGeo, this.dropMat);
     const glows = new THREE.Points(this.glowGeo, this.glowMat);
+    drops.renderOrder = RENDER_ORDER;
+    glows.renderOrder = RENDER_ORDER;
     drops.frustumCulled = false;
     glows.frustumCulled = false;
     this.root.add(drops, glows);
@@ -80,7 +88,7 @@ export class LavaSplashes {
     this.glowRgb.set(GLOW_RGB, g * 3);
   }
 
-  /** Moves the drops under gravity and lights the glows; a drop that has landed is dark until its slot is reused. */
+  /** Moves the drops under gravity and lights the glows; a drop that has landed is parked until its slot is reused. */
   update(dt: number): void {
     for (let i = 0; i < DROP_CAP; i++) {
       const life = this.dropLife[i];
@@ -89,9 +97,7 @@ export class LavaSplashes {
       const o = i * 3;
       if (age >= life) {
         this.dropLife[i] = 0;
-        this.dropRgb[o] = 0;
-        this.dropRgb[o + 1] = 0;
-        this.dropRgb[o + 2] = 0;
+        this.dropPos[o + 1] = PARKED_Y;
         continue;
       }
       this.dropAge[i] = age;
@@ -130,5 +136,6 @@ export class LavaSplashes {
     this.glowGeo.dispose();
     this.dropMat.dispose();
     this.glowMat.dispose();
+    this.sprite.dispose();
   }
 }

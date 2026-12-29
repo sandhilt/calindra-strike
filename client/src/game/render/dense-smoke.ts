@@ -9,32 +9,36 @@ import { lifeFraction, type SmokeLook } from './prop-motion.ts';
  */
 
 /** Puffs per source (the crater, each smokestack): the cap on the particles, and so on the fill rate (tuning value). */
-export const DENSE_PUFFS = 24;
+export const DENSE_PUFFS = 36;
 /** The column at full density against the wisp: point size and height, as multipliers (tuning values). */
-export const DENSE_SIZE_GROWTH = 1.8;
-export const DENSE_RISE_GROWTH = 1.25;
+export const DENSE_SIZE_GROWTH = 2.4;
+export const DENSE_RISE_GROWTH = 2.6;
 /** The highest opacity of a dense puff, reached at full density (tuning value). */
 export const DENSE_MAX_ALPHA = 0.9;
 /** The largest point the column draws, in units: a bigger point covers the screen when the camera is near (tuning value). */
-export const DENSE_SIZE_CAP_UNITS = 200;
+export const DENSE_SIZE_CAP_UNITS = 260;
 /** The life of one dense puff, in seconds (tuning value). */
-export const DENSE_LIFE_SECONDS = 7;
+export const DENSE_LIFE_SECONDS = 9;
 /** The column bulges at mid life by this share of its radius, widens as it climbs and twists a little (tuning values). */
 const DENSE_BILLOW = 0.3;
 const DENSE_WIDEN_RADII = 2;
 const DENSE_SWIRL_RAD = 0.9;
-const DENSE_FADE_IN_END = 0.15;
-const DENSE_FADE_OUT_START = 0.35;
-/** Soot brightness on the far side (near black) and on the sun-facing side (a dull grey), 0..1 (tuning values). */
-export const DENSE_SHADE_DARK = 0.03;
-export const DENSE_SHADE_LIT = 0.2;
+const DENSE_FADE_IN_END = 0.06;
+const DENSE_FADE_OUT_START = 0.6;
+/** Soot brightness on the far side and on the sun-facing side, 0..1. Charcoal, not black: the flood's sky is nearly black, and black smoke would vanish on it (tuning values). */
+export const DENSE_SHADE_DARK = 0.045;
+export const DENSE_SHADE_LIT = 0.17;
 /** The side the sun is on, in radians around the crater: one fixed direction, so the column reads as lit from one side. */
 const DENSE_LIGHT_RAD = 0.6;
 /** Within this many units of the eye a puff fades out, so the column never blinds someone under it (units, tuning value). */
 export const DENSE_NEAR_FADE_UNITS = 90;
-/** The soot's tint and the crater's light on its base: the same colours as the wisp (`VolcanoSmoke` in `props.ts`). */
-export const DENSE_SOOT_TINT = [1.35, 1, 0.8] as const;
-export const DENSE_CRATER_LIT = [1, 0.42, 0.1] as const;
+/** The soot's tint, and the crater's light on the base of its column. */
+export const DENSE_SOOT_TINT = [1.15, 1, 0.92] as const;
+export const DENSE_CRATER_LIT = [0.75, 0.24, 0.05] as const;
+/** The crater's light reaches this share of the column's height; above it the smoke is plain soot (tuning value). */
+const DENSE_LIT_HEIGHT = 0.14;
+/** A puff leaves the mouth at this share of its full size and swells as it climbs (tuning value). */
+const DENSE_MOUTH_SIZE = 0.4;
 
 const GOLDEN_ANGLE_RAD = Math.PI * (3 - Math.sqrt(5));
 const GOLDEN_RATIO_CONJUGATE = 0.6180339887498949;
@@ -61,6 +65,10 @@ export interface DensePuffPose {
   alpha: number;
   /** Soot brightness (DENSE_SHADE_DARK..DENSE_SHADE_LIT) before the crater's light. */
   shade: number;
+  /** Share of the column's point size, DENSE_MOUTH_SIZE..1. */
+  size: number;
+  /** The crater's light on it, 0..1. */
+  lit: number;
 }
 
 function smoothRamp(share: number): number {
@@ -94,6 +102,8 @@ export function densePuffPose(out: DensePuffPose, index: number, seconds: number
   const fadeOut = life > DENSE_FADE_OUT_START ? 1 - smoothRamp((life - DENSE_FADE_OUT_START) / (1 - DENSE_FADE_OUT_START)) : 1;
   out.alpha = DENSE_MAX_ALPHA * density * fadeIn * fadeOut;
   const facing = 0.5 + 0.5 * Math.cos(angle - DENSE_LIGHT_RAD);
+  out.size = DENSE_MOUTH_SIZE + (1 - DENSE_MOUTH_SIZE) * Math.sqrt(life);
+  out.lit = 1 - smoothRamp(life / DENSE_LIT_HEIGHT);
   out.shade = DENSE_SHADE_DARK + (DENSE_SHADE_LIT - DENSE_SHADE_DARK) * facing;
 }
 

@@ -4,7 +4,7 @@ import {
   SPLASH_DROPS, SPLASH_GLOW_SECONDS, SPLASH_APEX_UNITS, SPLASH_REACH_UNITS, firstLavaHit, impactInLava, lavaBoxesOf, lavaEntry,
   moltenRgb, splashDrop, splashDropCount, splashDrops, splashGlowShare, type LavaBox,
 } from '../src/game/lava-splash.ts';
-import { LIFE_GRAVITY_UNITS, sprayRgb } from '../src/game/render/volcano-life.ts';
+import { LIFE_GRAVITY_UNITS } from '../src/game/render/volcano-life.ts';
 
 /** A pool 10 units square, 4 units thick, its top at y 4. */
 const POOL: LavaBox = { minX: 0, maxX: 10, minY: 0, maxY: 4, minZ: 0, maxZ: 10 };
@@ -87,15 +87,10 @@ test('a splash throws the tier\'s share of the drops, each inside its apex and r
   assert.deepEqual(splashDrops(0, Math.random), []);
 });
 
-test('a drop cools from the fountain\'s yellow to dark red as it falls, without allocating', () => {
-  const out = new Float32Array(6);
-  for (const t of [0, 0.3, 0.7, 1]) {
-    moltenRgb(t, out, 3);
-    const want = sprayRgb(t);
-    for (let c = 0; c < 3; c++) assert.ok(Math.abs(out[3 + c] - want[c]) < 1e-6, `channel ${c} at ${t}`);
-  }
+test('a drop cools from bright orange to dark red as it falls', () => {
+  const out = new Float32Array(3);
   moltenRgb(0, out, 0);
-  assert.ok(out[0] === 1 && out[1] > 0.9, 'bright yellow at the lava');
+  assert.ok(out[0] === 1 && out[1] > 0.5, 'bright orange at the lava');
   moltenRgb(1, out, 0);
   assert.ok(out[0] < 0.4 && out[1] < 0.05, 'dark red as it lands');
 });

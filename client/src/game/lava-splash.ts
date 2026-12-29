@@ -161,8 +161,8 @@ export function splashGlowShare(ageSeconds: number): number {
   return ageSeconds < 0 || ageSeconds >= SPLASH_GLOW_SECONDS ? 0 : 1 - ageSeconds / SPLASH_GLOW_SECONDS;
 }
 
-/** The drop's colour at `life` 0..1 (0 as it leaves the lava, 1 as it lands): white-yellow, cooling to dark red. The fountain's ramp, `sprayRgb`. */
-const HOT = [1, 0.95, 0.6] as const;
+/** The drop's colour at `life` 0..1 (0 as it leaves the lava, 1 as it lands): bright orange, cooling to dark red. */
+const HOT = [1, 0.62, 0.12] as const;
 const COOL = [0.35, 0.04, 0.02] as const;
 export function moltenRgb(life: number, out: Float32Array, at: number): void {
   const t = Math.min(1, Math.max(0, life));

@@ -700,6 +700,9 @@ class VolcanoSmoke {
   }
 }
 
+/** A smokestack's dense puffs against its wisp's: its mouth is narrow, and the black column must read across the yard (tuning value). */
+const STACK_DENSE_SIZE = 1.5;
+
 /**
  * A column of puffs over each source, built only where `QualityProfile.ventSmoke` is on (high and low). The eruption's dense
  * soot (`denseSmoke`, high only) joins it over the crater and the smokestacks while the lava runs: built when the density rises
@@ -740,7 +743,9 @@ function buildSmoke(items: readonly (PropOf<'volcanoSmoke'> | PropOf<'chimneySmo
       return;
     }
     if (!dense) {
-      dense = new DenseSmoke(denseSources, size, look, volcanoSmokeTexture);
+      dense = denseSources[0].kind === 'volcanoSmoke'
+        ? new DenseSmoke(denseSources, size, look, 1)
+        : new DenseSmoke(denseSources, size * STACK_DENSE_SIZE, look, 0);
       root.object.add(dense.points);
     }
   }

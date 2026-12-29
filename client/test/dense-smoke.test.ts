@@ -24,7 +24,7 @@ const FAR_EYE = { x: 1e6, y: 1e6, z: 1e6 };
 const CRATER_RADIUS = 24;
 
 function pose(index: number, seconds: number, share: number, radius = CRATER_RADIUS, look = VOLCANO_SMOKE_LOOK): DensePuffPose {
-  const out: DensePuffPose = { x: 0, y: 0, z: 0, alpha: 0, shade: 0 };
+  const out: DensePuffPose = { x: 0, y: 0, z: 0, alpha: 0, shade: 0, size: 0, lit: 0 };
   densePuffPose(out, index, seconds, radius, look, share);
   return out;
 }
@@ -51,7 +51,7 @@ test('the column grows with the share without a jump', () => {
     }
   }
   assert.ok(worstAlpha < 0.02, `opacity jumps ${worstAlpha} in 0.01 of share`);
-  assert.ok(worstRise < 2, `height jumps ${worstRise} units in 0.01 of share`);
+  assert.ok(worstRise < 5, `height jumps ${worstRise} units in 0.01 of share`);
 });
 
 test('at full density the column is thicker, taller and bigger than the wisp', () => {
@@ -73,7 +73,7 @@ test('at full density the column is thicker, taller and bigger than the wisp', (
 test('point size and height are capped, so a close camera does not cover the screen', () => {
   assert.equal(denseSizeUnits(10_000, 1), DENSE_SIZE_CAP_UNITS);
   assert.equal(denseSizeUnits(128, 7), denseSizeUnits(128, 1), 'share is clamped');
-  assert.ok(denseRiseUnits(VOLCANO_SMOKE_LOOK, 1) < VOLCANO_SMOKE_LOOK.rise * 1.5);
+  assert.ok(denseRiseUnits(VOLCANO_SMOKE_LOOK, 1) < VOLCANO_SMOKE_LOOK.rise * 3);
   assert.ok(denseRiseUnits(CHIMNEY_SMOKE_LOOK, 1) > CHIMNEY_SMOKE_LOOK.rise);
 });
 

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { teamIdentity } from '@calindra-strike/shared';
 import { flagViews, flagStatus, flagMessage } from '../src/game/flags.ts';
 
 test('maps all wire states and clears flags outside CTF', () => {
@@ -20,9 +21,12 @@ test('status uses carrier names and server deadline with nonnegative rounded sec
 });
 
 test('feed distinguishes all actions and automatic return', () => {
-  assert.equal(flagMessage('take', 0, 7, 'Ana'), 'Ana roubou a mochila dos Bulldogs!');
-  assert.equal(flagMessage('drop', 1, 7, 'Ana'), 'Ana derrubou a mochila dos Martelos!');
-  assert.equal(flagMessage('capture', 1, 7, 'Ana'), 'Ana capturou a mochila dos Martelos!');
-  assert.equal(flagMessage('return', 0, 7, 'Ana'), 'Ana devolveu a mochila dos Bulldogs!');
-  assert.equal(flagMessage('return', 0, -1, ''), 'mochila dos Bulldogs voltou sozinha');
+  const legacy = [0, 1].map(team => teamIdentity(undefined, team));
+  assert.equal(flagMessage('take', legacy[0], 7, 'Ana'), 'Ana roubou a mochila dos Bulldogs!');
+  assert.equal(flagMessage('drop', legacy[1], 7, 'Ana'), 'Ana derrubou a mochila dos Martelos!');
+  assert.equal(flagMessage('capture', legacy[1], 7, 'Ana'), 'Ana capturou a mochila dos Martelos!');
+  assert.equal(flagMessage('return', legacy[0], 7, 'Ana'), 'Ana devolveu a mochila dos Bulldogs!');
+  assert.equal(flagMessage('return', legacy[0], -1, ''), 'mochila dos Bulldogs voltou sozinha');
+  assert.equal(flagMessage('take', teamIdentity([8, 0], 0), 7, 'Ana'), 'Ana roubou a mochila de Helheim!');
+  assert.equal(flagMessage('return', teamIdentity([8, 0], 1), -1, ''), 'mochila de Asgard voltou sozinha');
 });

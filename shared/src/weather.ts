@@ -21,8 +21,7 @@ import type { MapDef } from './maps/types.ts';
 
 /**
  * The weather of a map that has it (`MapDef.weather` names its pool, `WEATHER_POOLS`). It is a pure function of the
- * server clock, like the day cycle: every player sees the same climate with no message. It changes how the yard looks
- * and sounds and nothing else.
+ * server clock, like the day cycle. The same climate drives the yard’s look and sound, bot sight and ground snow.
  */
 export const WEATHER_IDS = [
   'clear', 'overcast', 'rain', 'storm', 'snow', 'gale', 'squall', 'sleet', 'fog', 'embers',
@@ -234,8 +233,18 @@ function buildSchedule(pool: readonly WeatherId[], weights: Partial<Record<Weath
       ? flow[Math.floor(roll(slot + FLOW_PICK_SEED) * flow.length)]
       : undefined;
     const id = crowded ?? followed ?? open[Math.floor(roll(slot + ORDER_SEED) * open.length)];
-    ids.push(id);
-    left.set(id, (left.get(id) ?? 0) - 1);
+    if (id === undefined) {
+      // The final draw can leave clear at the end, beside the next period's clear.
+      // Put the remaining climate into an earlier gap between two different neighbours.
+      const unused = pool.find((candidate) => (left.get(candidate) ?? 0) > 0);
+      const gap = ids.findLastIndex((next, index) => index > 0 && next !== unused && ids[index - 1] !== unused);
+      if (unused === undefined || gap < 0) throw new Error('Weather schedule has no gap for its remaining climate');
+      ids.splice(gap, 0, unused);
+      left.set(unused, (left.get(unused) ?? 0) - 1);
+    } else {
+      ids.push(id);
+      left.set(id, (left.get(id) ?? 0) - 1);
+    }
   }
   return ids;
 }

@@ -2,7 +2,7 @@ import { createLavaPools } from './lava-pool-view.ts';
 import { PLATFORM_TOP } from './lava-pool.ts';
 import type { EruptionView } from '../eruption.ts';
 import type { DrainClock } from './lava-drain-look.ts';
-import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, type Box, type MapDef, type Mat, type MoonPhase, type Vec3, type WeatherMix } from '@calindra-strike/shared';
+import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, rainReach, type RainReach, type Box, type MapDef, type Mat, type MoonPhase, type Vec3, type WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import type { DayLook } from './day-look.ts';
 import type { QualityProfile } from './quality.ts';
@@ -17,7 +17,7 @@ import { SnowView } from './snow.ts';
 import { WeatherView } from './weather-view.ts';
 import { WetGround } from './wet-ground.ts';
 import { GroundHitsView } from './ground-hits-view.ts';
-import { needsRainReach, rainReach, type RainReach } from './rain-wet.ts';
+import { needsRainReach } from './rain-wet.ts';
 import { lavaMaterial, pixelScaleOf, setVolcanoFrame } from './volcano-lava.ts';
 import { basaltMaterial, remakeVolcanoSurfaces, type VolcanoSurface } from './volcano-rock.ts';
 import type { LavaDetail } from './volcano-lava.ts';
@@ -175,8 +175,8 @@ export interface WorldView {
   watching(): boolean;
   /** Takes a graphics tier chosen mid-match: starts or stops the ambient motion and builds or drops the vent smoke. */
   setQuality(profile: QualityProfile): void;
-  /** The weather of the map now (null where it has none). The view reads the levels each frame; nothing is copied. */
-  setWeather(mix: WeatherMix | null): void;
+  /** The current weather levels and the cover on the ground. The levels are read each frame. */
+  setWeather(mix: WeatherMix, snowCover: number): void;
   /** The volcano's frame: its clock, the flood and glow levels, the soot (the cover on the scenery), and the viewport's height. Writes uniforms only. */
   setVolcano(frame: VolcanoFrame, camera: THREE.PerspectiveCamera): void;
   dispose(): void;
@@ -548,7 +548,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   let weather: WeatherView | undefined;
   let weatherShare = 0;
   let weatherLevels: WeatherMix | null = null;
-  // The surfaces rain and snow stop on: built once for a map with weather, on every tier (one pass over the boxes).
+  // Reuse the reach grid across the graphics tiers that draw rain or snow.
   let reachGrid: RainReach | undefined;
   /** The grid is built the first time a tier that shows rain or snow on surfaces asks, so performance never builds it. */
   function reachFor(quality: QualityProfile): RainReach | undefined {
@@ -704,7 +704,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       props.update(dt, serverTick);
       if (camera) snow?.update(dt, camera);
       if (camera && weatherLevels) weather?.update(dt, camera, weatherLevels);
-      if (weatherLevels) wet?.update(look?.seconds ?? dt, weatherLevels);
+      if (weatherLevels) wet?.update(look?.seconds ?? dt, weatherLevels.rain);
       if (camera && weatherLevels) groundHits?.update(dt, camera, weatherLevels, weatherLevels.wind, wet?.soaked ?? 0, look);
     },
     setQuality(next) {
@@ -716,8 +716,9 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       setHitsQuality(next);
       setSkyQuality(next);
     },
-    setWeather(mix) {
+    setWeather(mix, snowCover) {
       weatherLevels = mix;
+      wet?.setSnow(snowCover);
     },
     dispose() {
       snow?.dispose();

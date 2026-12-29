@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import { WEATHER_PERIOD_SLOTS, WEATHER_POOLS, WEATHER_SLOT_MS, weatherAt, weatherSchedule, type WeatherPoolId } from '../src/index.ts';
 
 const POOLS = Object.keys(WEATHER_POOLS) as WeatherPoolId[];
-const SEEDS = [1, 7, 12_345, 987_654_321, 0x7ffffffe];
+const SEEDS = [1, 7, 12_345, 424_242, 987_654_321, 0x7ffffffe];
 
 /** The climates the clock shows slot by slot from server time 0. */
-function readClock(pool: WeatherPoolId, seed: number, slots: number): { id: string; next: string }[] {
+function readClock(pool: WeatherPoolId, seed: number, slots: number) {
   return Array.from({ length: slots }, (_, slot) => {
     const { id, next } = weatherAt(slot * WEATHER_SLOT_MS, pool, undefined, seed);
     return { id, next };
@@ -28,7 +28,9 @@ test('a seeded clock shows every climate of the pool in any run of two periods, 
         const seen = new Set(clock.slice(start, start + WEATHER_PERIOD_SLOTS * 2).map((s) => s.id));
         for (const id of WEATHER_POOLS[pool]) assert.ok(seen.has(id), `${pool} seed ${seed} misses ${id}`);
       }
-      for (let i = 1; i < clock.length; i++) {
+      for (let i = 0; i < clock.length; i++) {
+        assert.ok(WEATHER_POOLS[pool].includes(clock[i].id), `${pool} seed ${seed} has no climate at slot ${i}`);
+        if (i === 0) continue;
         assert.notEqual(clock[i].id, clock[i - 1].id, `${pool} seed ${seed} repeats at slot ${i}`);
         assert.equal(clock[i - 1].next, clock[i].id, `${pool} seed ${seed} blends into the wrong climate at slot ${i}`);
       }

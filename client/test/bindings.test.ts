@@ -43,7 +43,7 @@ test('saved data drops unknown actions, reserved codes, duplicates and malformed
     fire: ['KeyU'],
     aim: 'Mouse3',
     prone: ['Escape'],
-    spray: ['KeyB'],
+    spray: ['KeyM'],
     jump: ['WheelUp'],
     use: ['bogus'],
     walk: ['KeyU', 'KeyU'],
@@ -54,6 +54,19 @@ test('saved data drops unknown actions, reserved codes, duplicates and malformed
     leanLeft: ['KeyH'],
     leanRight: ['Mouse5'],
   }), { fire: ['KeyU'] });
+});
+
+test('the buy menu is on B now, so saved settings on M fall back and B stays free for other actions', () => {
+  assert.deepEqual(effectiveBindings({}, 'buy'), ['KeyB']);
+  assert.equal(canBind('buy', 'KeyM'), false, 'M is the Calindra radio menu');
+  assert.equal(canBind('spray', 'KeyB'), true);
+  assert.deepEqual(parseBindings({ buy: ['KeyB'] }), {}, 'a saved default is not an override');
+  assert.deepEqual(parseBindings({ buy: ['KeyM'] }), {}, 'a buy key saved on the old M default falls back to B');
+  assert.deepEqual(effectiveBindings(parseBindings({ buy: ['KeyM'] }), 'buy'), ['KeyB']);
+  assert.deepEqual(effectiveBindings(parseBindings({ spray: ['KeyM'] }), 'spray'), ['KeyG'], 'spray keeps its default when its saved key is now radio');
+  assert.deepEqual(parseBindings({ buy: ['KeyP'] }), { buy: ['KeyP'] }, 'a buy key moved to another key is kept');
+  assert.deepEqual(setBinding({}, 'spray', 'KeyB'), { spray: ['KeyB'] });
+  assert.deepEqual(bindingConflicts({}, 'spray', ['KeyB']), ['buy']);
 });
 
 test('conflicts use effective bindings and preserve other actions when sharing is accepted', () => {

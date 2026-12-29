@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_SPECTATORS, TEAMS } from '@calindra-strike/shared';
+import { MAX_SPECTATORS, teamPair } from '@calindra-strike/shared';
 import { boardTotals, spectatorRows, spectatorStrip, totalsLabel, watchingLabel, watchTint } from '../src/game/spectate/board.ts';
 
 // The Tab board is min(760px, 92vw) wide with 22px padding on each side (styles.css .scoreboard).
+// Helheim (purple) against Asgard (gold): the pair a match might draw.
+const SIDES = teamPair([8, 0]);
+
 const DESKTOP_INNER_PX = 760 - 44;
 const PHONE_INNER_PX = 390 * 0.92 - 44;
 
@@ -31,10 +34,10 @@ test('totalsLabel names the bots and uses singular and plural forms', () => {
 });
 
 test('watchingLabel names the side in a team match, asks for a side before one is picked, and says watching in free-for-all', () => {
-  assert.equal(watchingLabel(1, true, t => TEAMS[t].name), `assistindo ${TEAMS[1].name}`);
-  assert.equal(watchingLabel(0, true, t => TEAMS[t].name), `assistindo ${TEAMS[0].name}`);
-  assert.equal(watchingLabel(-1, true, t => TEAMS[t].name), 'escolhendo lado');
-  assert.equal(watchingLabel(-1, false, t => TEAMS[t].name), 'assistindo');
+  assert.equal(watchingLabel(1, true, t => SIDES[t].name), `assistindo ${SIDES[1].name}`);
+  assert.equal(watchingLabel(0, true, t => SIDES[t].name), `assistindo ${SIDES[0].name}`);
+  assert.equal(watchingLabel(-1, true, t => SIDES[t].name), 'escolhendo lado');
+  assert.equal(watchingLabel(-1, false, t => SIDES[t].name), 'assistindo');
 });
 
 test('spectatorStrip shows nothing with no spectators', () => {
@@ -53,7 +56,8 @@ test('spectatorStrip drops the names on a phone when they would take more than t
 });
 
 test('watchTint colours an icon by the side it watches and stays neutral while it picks or watches free-for-all', () => {
-  assert.equal(watchTint(0), TEAMS[0].color);
-  assert.equal(watchTint(1), TEAMS[1].color);
-  assert.equal(watchTint(-1), 'var(--muted)');
+  assert.equal(watchTint(0, SIDES), SIDES[0].color);
+  assert.equal(watchTint(1, SIDES), SIDES[1].color);
+  assert.equal(watchTint(1, teamPair([0, 2])), '#7fd8ff');
+  assert.equal(watchTint(-1, SIDES), 'var(--muted)');
 });

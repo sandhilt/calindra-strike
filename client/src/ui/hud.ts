@@ -1,4 +1,4 @@
-import { BLACK_FRIDAY_DISCOUNT_PERCENT, TEAMS, type RadioMenu } from '@calindra-strike/shared';
+import { BLACK_FRIDAY_DISCOUNT_PERCENT, type RadioMenu, type TeamPair } from '@calindra-strike/shared';
 import { type ActionId, type Bindings, actionBindingLabel } from '../game/bindings.ts';
 import { BLACK_FRIDAY_PITCH, type BombRole, type CarryNotice } from '../game/bomb.ts';
 import { CARRAPETA_BANNERS, CARRAPETA_SYMBOL, type CarrapetaBanner } from '../game/carrapeta.ts';
@@ -78,6 +78,8 @@ export interface SpectatorBar {
   mode: CameraMode;
   /** Team choice in team modes: the watched team (-1 until picked) and the pick countdown while the server waits. */
   teams: { active: number; pickSecondsLeft: number | null } | null;
+  /** The realms of the two sides, which the watch buttons and the spectator icons name and colour. */
+  sides: TeamPair;
   pointerLocked: boolean;
   canJoin: boolean;
 }
@@ -228,10 +230,12 @@ export class Hud {
   onSpectate: (action: SpectatorAction) => void = () => {};
   private readonly watchName = h('b', { class: 'watch-name' });
   private readonly watchModeLabel = h('span');
+  /** The watch buttons take the match's realms in `setSpectatorBar`, since a new match can bring new ones. */
+  private readonly watchTeamNames = [h('span'), h('span')];
   private readonly watchTeamButtons = ([0, 1] as const).map(team =>
-    h('button', { class: 'watch-btn watch-team', type: 'button', style: `--team:${TEAMS[team].color}`, title: `Assistir os ${TEAMS[team].name} (${team + 1})`, onclick: () => this.onSpectate({ kind: 'team', team }) }, [
+    h('button', { class: 'watch-btn watch-team', type: 'button', onclick: () => this.onSpectate({ kind: 'team', team }) }, [
       h('span', { class: 'kbd', text: String(team + 1) }),
-      TEAMS[team].name,
+      this.watchTeamNames[team],
     ]),
   );
   private readonly watchCountdown = h('span', { class: 'watch-countdown' });
@@ -395,11 +399,11 @@ export class Hud {
   }
 
   /** Team scores share the same cards across team modes. */
-  setTeams(scores: number[], limit: number, myTeam: number, unit = 'kills'): void {
-    this.set('leaders', JSON.stringify(['teams', scores, limit, myTeam, unit]), () => {
+  setTeams(scores: number[], limit: number, myTeam: number, sides: TeamPair, unit = 'kills'): void {
+    this.set('leaders', JSON.stringify(['teams', scores, limit, myTeam, sides, unit]), () => {
       const card = (t: number) =>
-        h('div', { class: `team-card glass${t === myTeam ? ' mine' : ''}`, style: `--team:${TEAMS[t].color}` }, [
-          h('div', { class: 'team-meta' }, [h('div', { class: 'team-name', text: TEAMS[t].name }), h('div', { class: 'k', text: limit ? `meta ${limit} ${unit}` : t === myTeam ? 'seu time' : '' })]),
+        h('div', { class: `team-card glass${t === myTeam ? ' mine' : ''}`, style: `--team:${sides[t].color}` }, [
+          h('div', { class: 'team-meta' }, [h('div', { class: 'team-name', text: sides[t].name }), h('div', { class: 'k', text: limit ? `meta ${limit} ${unit}` : t === myTeam ? 'seu time' : '' })]),
           h('div', { class: 'team-score', text: String(scores[t] ?? 0) }),
         ]);
       this.leadersLeft.replaceChildren(card(0));
@@ -408,8 +412,8 @@ export class Hud {
   }
 
   /** Per-team status rows, plus the viewer's own backpack warnings (carrying, stolen, dropped), which the state decision in flags.ts builds. */
-  setFlags(flags: (LunchRow | { team: number; text: string })[], alerts: readonly FlagAlert[]): void {
-    this.set('flags', JSON.stringify([flags, alerts]), () => {
+  setFlags(flags: (LunchRow | { team: number; text: string })[], alerts: readonly FlagAlert[], sides: TeamPair): void {
+    this.set('flags', JSON.stringify([flags, alerts, sides]), () => {
       this.flagStatus.classList.toggle('hidden', !flags.length);
       this.flagAlertBox.classList.toggle('hidden', !alerts.length);
       this.flagAlertBox.replaceChildren(...alerts.map(alert => h('div', { class: 'flag-alert', 'data-kind': alert.kind }, [
@@ -418,14 +422,14 @@ export class Hud {
       ])));
       this.flagStatus.replaceChildren(...flags.map(flag => {
         if (!('big' in flag)) {
-          return h('span', { class: 'flag-chip', style: '--team:' + TEAMS[flag.team].color }, [
+          return h('span', { class: 'flag-chip', style: '--team:' + sides[flag.team].color }, [
             svg(ICONS.backpack),
-            h('b', { text: TEAMS[flag.team].name }),
+            h('b', { text: sides[flag.team].name }),
             h('span', { text: flag.text }),
           ]);
         }
-        const label = h('span', { text: TEAMS[flag.team].name + ': ' + flag.text });
-        return h('span', { class: 'lunch-row', style: 'color:' + TEAMS[flag.team].color }, [
+        const label = h('span', { text: sides[flag.team].name + ': ' + flag.text });
+        return h('span', { class: 'lunch-row', style: 'color:' + sides[flag.team].color }, [
           ...(flag.tag ? [h('strong', { class: 'lunch-row-tag', text: flag.tag })] : []),
           label,
           h('b', { class: 'lunch-row-big', text: flag.big }),
@@ -475,12 +479,12 @@ export class Hud {
     if (scene) paintLaptopOverlay(this.defuseCanvas, scene);
   }
 
-  setTeamBadge(team: number): void {
-    this.set('badge', String(team), () => {
+  setTeamBadge(team: number, sides: TeamPair): void {
+    this.set('badge', JSON.stringify([team, sides]), () => {
       this.teamBadge.classList.toggle('hidden', team < 0);
       if (team < 0) return;
-      this.teamBadge.textContent = TEAMS[team].name;
-      this.teamBadge.style.setProperty('--team', TEAMS[team].color);
+      this.teamBadge.textContent = sides[team].name;
+      this.teamBadge.style.setProperty('--team', sides[team].color);
     });
   }
 
@@ -495,6 +499,11 @@ export class Hud {
     this.set('watch', JSON.stringify(bar ?? false), () => {
       this.watchBadge.classList.toggle('hidden', !bar);
       if (!bar) return;
+      bar.sides.forEach((side, team) => {
+        this.watchTeamButtons[team].style.setProperty('--team', side.color);
+        this.watchTeamButtons[team].title = `Assistir ${side.name} (${team + 1})`;
+        this.watchTeamNames[team].textContent = side.name;
+      });
       this.watchJoin.classList.toggle('hidden', !bar.canJoin);
       this.watchRoundWait.classList.toggle('hidden', bar.canJoin);
       const choosing = bar.teams?.pickSecondsLeft != null;
@@ -1037,12 +1046,12 @@ export class Hud {
     } else this.chatInput.blur();
   }
 
-  showScoreboard(show: boolean, rows: ScoreRow[], title: string, teams: number[] | null, unit = 'kills', spectators: readonly SpectatorRow[] = []): void {
+  showScoreboard(show: boolean, rows: ScoreRow[], title: string, teams: number[] | null, sides: TeamPair, unit = 'kills', spectators: readonly SpectatorRow[] = []): void {
     this.scoreboard.classList.toggle('hidden', !show);
     if (!show) return;
     // The board's inner width decides whether the strip carries the names; it is in the key, so a resize redraws.
     const strip = spectatorStrip(spectators.length, spectators.length > 0 ? this.sbFoot.clientWidth : 0);
-    this.set('sb', JSON.stringify([rows, title, teams, unit, spectators, strip]), () => {
+    this.set('sb', JSON.stringify([rows, title, teams, sides, unit, spectators, strip]), () => {
       this.sbTitle.textContent = title;
       this.sbScore.textContent = teams ? 'kills' : unit;
       const line = (r: ScoreRow, i: number) =>
@@ -1059,18 +1068,18 @@ export class Hud {
         for (const t of [0, 1]) {
           const mine = rows.filter((r) => r.team === t);
           out.push(
-            h('tr', { class: 'team-row', style: `--team:${TEAMS[t].color}` }, [
-              h('td', { colspan: 6 }, [h('span', { class: 'team-name', text: TEAMS[t].name }), h('span', { class: 'team-total', text: `${teams[t] ?? 0} ${unit} · ${mine.length} jogador${mine.length === 1 ? '' : 'es'}` })]),
+            h('tr', { class: 'team-row', style: `--team:${sides[t].color}` }, [
+              h('td', { colspan: 6 }, [h('span', { class: 'team-name', text: sides[t].name }), h('span', { class: 'team-total', text: `${teams[t] ?? 0} ${unit} · ${mine.length} jogador${mine.length === 1 ? '' : 'es'}` })]),
             ]),
             ...mine.map(line),
           );
         }
       } else out.push(...rows.map(line));
-      if (strip.show && !strip.names) out.push(...spectatorLines(spectators, teams !== null));
+      if (strip.show && !strip.names) out.push(...spectatorLines(spectators, teams !== null, sides));
       this.sbBody.replaceChildren(...out);
       this.sbStrip.classList.toggle('hidden', !strip.show);
       this.sbStrip.classList.toggle('names', strip.names);
-      this.sbStrip.replaceChildren(...spectatorChips(spectators, strip.show, strip.names, teams !== null));
+      this.sbStrip.replaceChildren(...spectatorChips(spectators, strip.show, strip.names, teams !== null, sides));
       this.sbTotals.textContent = totalsLabel(boardTotals(rows, spectators.length));
     });
   }
@@ -1086,25 +1095,25 @@ export class Hud {
 }
 
 /** The Tab board's spectator section: a heading with the count, then one row per spectator with the side it watches. */
-const spectatorLines = (spectators: readonly SpectatorRow[], teamMode: boolean): HTMLElement[] => [
+const spectatorLines = (spectators: readonly SpectatorRow[], teamMode: boolean, sides: TeamPair): HTMLElement[] => [
   h('tr', { class: 'team-row', style: '--team:var(--muted)' }, [
     h('td', { colspan: 6 }, [h('span', { class: 'team-name', text: 'espectadores' }), h('span', { class: 'team-total', text: String(spectators.length) })]),
   ]),
   ...spectators.map((s) => h('tr', { class: s.me ? 'me spectator' : 'spectator' }, [
     h('td', { text: '' }),
     h('td', {}, [h('span', { class: 'spectator-name', text: s.name })]),
-    h('td', { class: 'spectator-watch', colspan: 4, text: watchingLabel(s.watching, teamMode, (t) => TEAMS[t].name) }),
+    h('td', { class: 'spectator-watch', colspan: 4, text: watchingLabel(s.watching, teamMode, (t) => sides[t].name) }),
   ])),
 ];
 
 /** The Tab board's spectator strip: the count, then one icon per spectator tinted by the side it watches, with its name when the strip carries names. */
-const spectatorChips = (spectators: readonly SpectatorRow[], show: boolean, names: boolean, teamMode: boolean): HTMLElement[] => {
+const spectatorChips = (spectators: readonly SpectatorRow[], show: boolean, names: boolean, teamMode: boolean, sides: TeamPair): HTMLElement[] => {
   if (!show) return [];
   return [
     h('b', { class: 'sb-strip-count', text: String(spectators.length) }),
     ...spectators.map((s) => {
-      const title = `${s.me ? 'você · ' : ''}${s.name} · ${watchingLabel(s.watching, teamMode, (t) => TEAMS[t].name)}`;
-      return h('span', { class: s.me ? 'spectator-chip me' : 'spectator-chip', style: `--team:${watchTint(s.watching)}`, title }, [
+      const title = `${s.me ? 'você · ' : ''}${s.name} · ${watchingLabel(s.watching, teamMode, (t) => sides[t].name)}`;
+      return h('span', { class: s.me ? 'spectator-chip me' : 'spectator-chip', style: `--team:${watchTint(s.watching, sides)}`, title }, [
         svg(ICONS.spectator),
         names ? h('span', { class: 'spectator-chip-name', text: s.name }) : null,
       ]);

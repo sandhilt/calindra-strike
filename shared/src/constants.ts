@@ -2,7 +2,7 @@
  * World units follow the GoldSrc convention (1 unit ~ 1 inch) so movement
  * numbers read like a CS 1.6 server config.
  */
-export const PROTOCOL_VERSION = 61;
+export const PROTOCOL_VERSION = 62;
 
 export const TICK_RATE = 60;
 export const TICK_DT = 1 / TICK_RATE;
@@ -17,6 +17,9 @@ export const ACCELERATE = 5.5;
 export const AIR_ACCELERATE = 12;
 export const AIR_WISHSPEED_CAP = 30;
 export const FRICTION = 4;
+// Ground movement tuning on ice (per second).
+export const ICE_FRICTION = 1.6;
+export const ICE_ACCELERATE = 2.5;
 export const STOP_SPEED = 100;
 export const JUMP_SPEED = 268.3; // sqrt(2 * 800 * 45) -> 45 unit jump
 export const BUNNYJUMP_MAX_FACTOR = 1.2;
@@ -132,12 +135,6 @@ export const AIRDROP_PICKUP_RADIUS = 44;
 export const AIRDROP_HALF = 22;
 
 export const NAME_MAX_LEN = 16;
-
-/** Team Deathmatch sides. Lime vs blue stays distinguishable for red-green colour blindness. */
-export const TEAMS = [
-  { name: 'Bulldogs', color: '#9de82b' },
-  { name: 'Martelos', color: '#4a9dff' },
-] as const;
 
 export const ZOOM_SENSITIVITY_RATIO = 1.2; // CS 1.6 default
 export const CHAT_MAX_LEN = 100;
@@ -292,11 +289,10 @@ export const MOON_ECLIPSE_CHANCE = 0.35;
 /** A solar eclipse darkens this stretch in the middle of the day slot (tuning value: 90 s). */
 export const SOLAR_ECLIPSE_MS = 90_000;
 
-// Weather (tuning values; look and sound only, the server never reads it). One climate per slot, blended into the next,
-// on a seeded schedule that repeats every period. Lightning is cut into windows, each holding at most one strike.
+// Weather tuning. Each slot blends into the next on a seeded schedule. Lightning windows each hold at most one strike.
 export const WEATHER_SLOT_MS = 3 * 60_000;
 export const WEATHER_TRANSITION_MS = 30_000;
-/** Slots in one repeating schedule (32 slots is 1 h 36 min); each period starts on clear, so a fresh server begins calm. */
+/** Slots in a weather period (32 slots is 1 h 36 min). Each table starts on clear and the seed chooses a starting slot. */
 export const WEATHER_PERIOD_SLOTS = 32;
 /** The fog far plane never closes below this, so the thickest fog still shows the near side of the yard. */
 export const WEATHER_FOG_FAR_FLOOR_UNITS = 900;

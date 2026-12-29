@@ -60,6 +60,7 @@ import {
   type ResultRow,
   type RosterEntry,
   NO_OUTFIT,
+  botOutfit,
   type OutfitId,
   type SimRules,
   SNAPSHOT_EVERY_TICKS,
@@ -72,6 +73,7 @@ import {
   type VoteOption,
   TICK_DT,
   TICK_MS,
+  snowCoverAt,
   WEAPON,
   type WeaponId,
   ZONE_HEAD,
@@ -126,7 +128,7 @@ import {
   ZPC_BUY_WINDOW_SECONDS,
   ZPC_OBJECTIVE_REWARD,
   ZPC_START_BALANCE,
-  weatherSightUnits,
+  realmPairFor, weatherSightUnits,
 } from '@calindra-strike/shared';
 import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, sightHeights } from './bot.ts';
 import { liftSafeDropSpot, reachableDropSpot } from './drop-spot.ts';
@@ -257,9 +259,9 @@ export interface ServerPlayer {
   id: number;
   name: string;
   color: number;
-  /** What the player wears over the soldier (an index in `OUTFITS`). Bots wear NO_OUTFIT. */
+  /** What the player wears over the soldier (an index in `OUTFITS`). Bots wear a random real outfit (`botOutfit`), never NO_OUTFIT. */
   outfit: OutfitId;
-  team: number; // 0 Bulldogs, 1 Martelos, -1 free-for-all
+  team: number; // 0 and 1 are the two sides (their realms are in MatchInfo.realms), -1 free-for-all
   primaryChoice: WeaponId;
   state: PlayerState;
   alive: boolean;
@@ -418,6 +420,8 @@ export class Game {
   private endPending = false;
   private rotationIndex = 0;
   private matchId = 0;
+  /** The realm of each team (`REALMS` ids, team 0 first), drawn at each match start and held for the match. */
+  private realms: readonly [number, number];
   private readonly ghosts = new Map<string, Ghost>();
   private voteOptions: VoteOption[] = [];
   private readonly votes = new Map<number, number>();
@@ -447,6 +451,7 @@ export class Game {
 
   constructor(opts: GameOptions) {
     this.opts = opts;
+    this.realms = realmPairFor(this.matchId, opts.weatherSeed ?? 0);
     this.rules = { weaponJam: opts.weaponJam ?? false };
     this.combat = opts.combatLog ? new CombatLog(opts.combatLog, () => ({ tick: this.tick, mode: this.mode, map: this.map.id })) : null;
     this.random = opts.random ?? Math.random;
@@ -1332,9 +1337,9 @@ export class Game {
       id,
       name,
       color: Math.floor(this.random() * PLAYER_COLORS.length),
-      outfit: NO_OUTFIT,
       team: isTeamMode(this.mode) ? this.pickTeam() : -1,
       primaryChoice: PRIMARY_CHOICES[Math.floor(this.random() * PRIMARY_CHOICES.length)],
+      outfit: botOutfit(this.random()),
       state: createPlayerState(),
       alive: false,
       sprayCharges: SPRAYS_PER_SPAWN,
@@ -1561,6 +1566,7 @@ export class Game {
       weaponJam: this.weaponJam,
       shield: this.shieldOn,
       weatherSeed: this.opts.weatherSeed ?? 0,
+      realms: [...this.realms],
       economy: this.economyOn() ? { buyWindowMs: this.zpc.buyWindowMs, balanceStepMs: this.zpc.balanceStepMs } : undefined,
     };
   }
@@ -1679,6 +1685,7 @@ export class Game {
     this.resetObjectives();
     this.syncSpectators();
     this.matchId++;
+    this.realms = realmPairFor(this.matchId, this.opts.weatherSeed ?? 0);
     this.phase = 'live';
     this.firstBloodOpen = true;
     this.phaseEnds = this.now() + this.opts.matchMs;
@@ -1820,7 +1827,7 @@ export class Game {
         }
       }
     }
-    // TDM: each side skydives in over its own half of the map (Bulldogs north, Martelos south)
+    // TDM: each side skydives in over its own half of the map (team 0 north, team 1 south)
     const minZ = teams && p.team === 1 ? 150 : a.minZ;
     const maxZ = teams && p.team === 0 ? -150 : a.maxZ;
     // Both teams' sites, not just the active pair: nobody drops next to a site, whichever side attacks.
@@ -2402,6 +2409,7 @@ export class Game {
         p.using = (cmd.buttons & BTN.USE) !== 0;
         if (p.alive && this.phase !== 'podium') {
           this.world.liftTick = liftClockTick(cmd.interp, INTERP_DELAY_MS, this.tick);
+          this.world.snowCover = snowCoverAt(this.map, this.world.liftTick * TICK_MS, this.opts.weatherSeed ?? 0);
           const jamBefore = p.state.jam.slice();
           const cmdBefore = this.combat ? { dropping: p.state.dropping, protect: p.state.protect } : null;
           const shot = applyCmd(this.world, p.state, cmd, p.id, this.rules);

@@ -1,7 +1,6 @@
-import type { SnowTheme, Vec3 } from '@calindra-strike/shared';
+import { surfaceHeight, type RainReach, type SnowTheme, type Vec3 } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { snowPosition, wrapSnow, type Snowflake } from './snow-motion.ts';
-import { surfaceHeight, type RainReach } from './rain-wet.ts';
 import { softSpriteTexture } from './soft-sprite.ts';
 
 const FIELD_UNITS = 1120;

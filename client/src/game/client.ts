@@ -30,7 +30,7 @@ import {
   PLAYER_COLORS,
   radioLine,
   radioMenuById,
-  TEAMS,
+  teamPair, type TeamPair,
   zpcQuoteAt,
   zpcSeries,
   ZPC_BALANCE_STEP_DEFAULT_MS,
@@ -81,6 +81,7 @@ import {
   type WeaponCategory,
   type WeaponId,
   applyCmd,
+  snowCoverAt,
   refillReserve,
   bombStandBox,
   clamp,
@@ -143,7 +144,7 @@ import { isFallen } from './fallen.ts';
 import { roundClockSeconds } from './round-clock.ts';
 import { BombRenderer, type CarrierPose } from './render/bomb.ts';
 import { DeliveryTargetView } from './render/delivery-target.ts';
-import { FlagsView } from './render/flags.ts';
+import { FlagsView, paintsSides } from './render/flags.ts';
 import { ColleaguesView } from './render/colleagues.ts';
 import { signCanvas } from './render/store-signs.ts';
 import { followersOf, followersText, lunchAnnouncement, LUNCH_RUSH_PITCH, LUNCH_RUSH_TAG, lunchMessage, lunchRole, lunchStatus, lunchView, type LunchView } from './lunch.ts';
@@ -186,7 +187,7 @@ import { surfaceOf } from './surface.ts';
 import { Panting } from './panting.ts';
 import { weatherBedLevels } from './weather-bed.ts';
 import { NO_OUTFIT, lavaDrains, onDuct, type OutfitId } from '@calindra-strike/shared';
-import { avatarsNeedRebuild } from './look-rebuild.ts';
+import { avatarsNeedRebuild, sidesRepainted } from './look-rebuild.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { pistolLoading, type PistolHand } from './render/dual-pistols.ts';
@@ -279,12 +280,14 @@ export interface PodiumData {
   winner: number; // TDM winning team, -1 draw / FFA
   teams: number[];
   myTeam: number;
+  /** The realms the two sides played as in this match, team 0 first. */
+  sides: TeamPair;
   colorFor: (r: ResultRow) => string;
   vote: VoteInfo | null;
 }
 
 export type TeamPanel =
-  | { kind: 'player'; team: number; canSwitch: boolean }
+  | { kind: 'player'; team: number; canSwitch: boolean; sides: TeamPair }
   | { kind: 'spectator' };
 
 export interface UiHooks {
@@ -848,7 +851,7 @@ export class ClientGame {
       this.sfx.galeCall();
     }
     weatherMix(this.weatherCycle, this.weatherLevels);
-    world.setWeather(this.weatherLevels);
+    world.setWeather(this.weatherLevels, snowCoverAt(this.map, now, seed));
     world.setClouds(this.weatherLevels.cloud, advanceCloudDrift(this.cloudDrift, this.weatherLevels.wind, now));
     const struck = lightningAt(now, this.lightning, scheduledClimateOf(pool, seed), this.lightningProbe);
     const { lightning } = this.weatherLevels;
@@ -927,7 +930,7 @@ export class ClientGame {
   private nameOf(id: number): { name: string; color: string; team: number } {
     const n = this.names.get(id);
     if (!n) return { name: `#${id}`, color: '#9b9b94', team: -1 };
-    const color = isTeamMode(this.match.mode) && n.team >= 0 ? TEAMS[n.team].color : n.personal;
+    const color = isTeamMode(this.match.mode) && n.team >= 0 ? this.teams()[n.team].color : n.personal;
     return { name: n.name, color, team: n.team };
   }
 
@@ -950,7 +953,7 @@ export class ClientGame {
       if (t === this.myTeam) mine++;
       else if (t === 1 - this.myTeam) other++;
     }
-    return { kind: 'player', team: this.myTeam, canSwitch: this.match.phase !== 'podium' && !(this.match.phase === 'live' && this.match.mode === 'gincana') && other < mine };
+    return { kind: 'player', team: this.myTeam, canSwitch: this.match.phase !== 'podium' && !(this.match.phase === 'live' && this.match.mode === 'gincana') && other < mine, sides: this.teams() };
   }
 
   switchTeam(): void {
@@ -962,8 +965,14 @@ export class ClientGame {
   /** The CTF backpacks and their stands exist only in CTF matches; every other mode builds no flag view. */
   private syncFlagView(): void {
     const wanted = this.match.mode === 'ctf';
+    // The backpacks are painted once, so a match with other realms rebuilds them.
+    if (this.flagRenderer && !paintsSides(this.flagRenderer.colors, this.teams())) {
+      this.deliveryView.group.removeFromParent();
+      this.flagRenderer.dispose();
+      this.flagRenderer = undefined;
+    }
     if (wanted && !this.flagRenderer) {
-      this.flagRenderer = new FlagsView(this.flagBaseSpots);
+      this.flagRenderer = new FlagsView(this.flagBaseSpots, this.teams());
       this.scene.add(this.flagRenderer.group, this.deliveryView.group);
     } else if (!wanted && this.flagRenderer) {
       this.deliveryView.group.removeFromParent();
@@ -1194,7 +1203,7 @@ export class ClientGame {
     const wins = winner === null ? 0 : (this.roundWins.get(winner) ?? 0) + 1;
     if (winner !== null) this.roundWins.set(winner, wins);
     const team = isTeamMode(this.match.mode);
-    const named = winner === null ? null : team ? TEAMS[winner] : this.nameOf(winner);
+    const named = winner === null ? null : team ? this.teams()[winner] : this.nameOf(winner);
     const banner = roundBanner({
       mode: this.match.mode, number, winner,
       viewer: this.spectator ? -1 : team ? this.myTeam : this.myId,
@@ -1356,7 +1365,7 @@ export class ClientGame {
         break;
       case 'flag': {
         const actor = this.nameOf(e.by);
-        this.hud.info(flagMessage(e.what, e.team, e.by, actor.name), e.by < 0 ? TEAMS[e.team].color : actor.color);
+        this.hud.info(flagMessage(e.what, this.teams()[e.team], e.by, actor.name), e.by < 0 ? this.teams()[e.team].color : actor.color);
         if (e.what !== 'drop') this.sfx.flag(e.what, (e.by < 0 ? e.team : actor.team) === this.myTeam);
         break;
       }
@@ -1367,7 +1376,7 @@ export class ClientGame {
         this.onLunchEvent(e);
         break;
       case 'lead': {
-        const leader = isTeamMode(this.match.mode) ? TEAMS[e.leader] : this.nameOf(e.leader);
+        const leader = isTeamMode(this.match.mode) ? this.teams()[e.leader] : this.nameOf(e.leader);
         const text = `${leader.name} ${e.what === 'takes' ? 'assumiu' : 'segue'} na liderança`;
         this.hud.info(text, leader.color);
         const banner = leadBanner({
@@ -1568,10 +1577,10 @@ export class ClientGame {
         this.hud.info(`${this.nameOf(e.id).name} saiu`);
         break;
       case 'team': {
-        const t = TEAMS[e.team];
+        const t = this.teams()[e.team];
         if (!t) break;
-        if (e.id === this.myId) this.hud.announce(`agora você é ${t.name.toLowerCase()}`, e.auto ? 'balanceamento automático de times' : 'troca de time', true);
-        else this.hud.info(`${this.nameOf(e.id).name} foi para os ${t.name}${e.auto ? ' (balanceamento)' : ''}`);
+        if (e.id === this.myId) this.hud.announce(`agora você é ${t.of}`, e.auto ? 'balanceamento automático de times' : 'troca de time', true);
+        else this.hud.info(`${this.nameOf(e.id).name} foi para ${t.name}${e.auto ? ' (balanceamento)' : ''}`);
         break;
       }
     }
@@ -1593,7 +1602,7 @@ export class ClientGame {
 
   private onBombEvent(e: Extract<GameEvent, { k: 'bomb' }>): void {
     const actor = this.nameOf(e.by);
-    this.hud.info(bombMessage(e.what, e.team, actor.name, e.siteLabel), e.by < 0 ? TEAMS[e.team].color : actor.color);
+    this.hud.info(bombMessage(e.what, this.teams()[e.team], actor.name, e.siteLabel), e.by < 0 ? this.teams()[e.team].color : actor.color);
     if (e.what === 'plant' || e.what === 'defused') this.sfx.beep(true);
     if (e.what === 'take' && e.by === this.myId) this.sfx.bombTaken();
     if (e.what === 'defused' && e.by === this.laptopViewerId()) {
@@ -2011,12 +2020,17 @@ export class ClientGame {
 
   private onLunchEvent(e: Extract<GameEvent, { k: 'lunch' }>): void {
     const actor = this.nameOf(e.by);
-    const text = lunchMessage(e, actor.name, LUNCH_COLLEAGUES[e.who] ?? 'colega', this.match.phase === 'live');
+    const text = lunchMessage(e, actor.name, LUNCH_COLLEAGUES[e.who] ?? 'colega', this.match.phase === 'live', this.teams()[e.team]);
     if (e.what === 'served' || e.what === 'full') {
       this.hud.announce(e.what === 'full' ? 'acabaram os lugares' : 'todo mundo almoçou', text, e.team !== this.myTeam);
       return;
     }
-    this.hud.info(text, e.by >= 0 ? actor.color : TEAMS[e.team].color);
+    this.hud.info(text, e.by >= 0 ? actor.color : this.teams()[e.team].color);
+  }
+
+  /** The two sides of the current match: their realms, or the legacy names from an older server. */
+  private teams(): TeamPair {
+    return teamPair(this.match.realms);
   }
 
   private onMatch(info: MatchInfo): void {
@@ -2060,18 +2074,22 @@ export class ClientGame {
       this.hideBuy();
     }
     if (Array.isArray(info.teams)) this.teamScores = info.teams;
-    if (avatarsNeedRebuild({ mode: before.mode, festive: getMap(this.mapIndex).festive === true }, { mode: info.mode, festive: getMap(info.map).festive === true })) this.dropAllAvatars();
-    if (info.mode !== before.mode) this.view.setSleeveColor(this.nameOf(this.myId).color);
+    if (avatarsNeedRebuild({ mode: before.mode, realms: before.realms, festive: getMap(this.mapIndex).festive === true }, { mode: info.mode, realms: info.realms, festive: getMap(info.map).festive === true })) this.dropAllAvatars();
+    if (sidesRepainted(before, info)) {
+      this.view.setSleeveColor(this.nameOf(this.myId).color);
+      this.viewColorFor = -1; // a followed player's sleeves are painted again on the next frame
+    }
     if (info.map !== this.mapIndex) this.loadMap(info.map);
     this.syncFlagView();
     if (info.phase === 'podium') {
       this.enterPodium(info);
     } else {
       if (this.podiumActive) this.exitPodium();
+      if (this.menuOpen) this.ui.showMenu(true, this.teamPanel()); // its team row names the sides
       const min = Math.round((info.endsAt - this.serverNow()) / 60000);
       if (info.phase === 'live' && isTeamMode(info.mode)) {
-        const t = TEAMS[this.myTeam];
-        this.hud.announce(MODE_LABEL[info.mode], `${t ? `você é dos ${t.name}` : this.map.name} · ${info.limit ? `${info.limit} ${scoreUnit(info.mode)} ou ` : ''}${min} min`);
+        const t = this.teams()[this.myTeam];
+        this.hud.announce(MODE_LABEL[info.mode], `${t ? `você é ${t.of}` : this.map.name} · ${info.limit ? `${info.limit} ${scoreUnit(info.mode)} ou ` : ''}${min} min`);
       } else if (info.mode === 'lms' && info.phase === 'live') {
         this.hud.announce(MODE_LABEL.lms, `seja o último a sobreviver · meta de ${info.limit} rodadas`);
       } else if (info.mode === 'carrapeta' && info.phase === 'live') {
@@ -2090,7 +2108,8 @@ export class ClientGame {
     const tdm = isTeamMode(info.mode);
     const winner = tdm || hasPlayerPoints(info.mode) ? (info.winner ?? -1) : -1;
     const featured = tdm && winner >= 0 ? results.filter((r) => r.team === winner) : results;
-    const colorFor = (r: ResultRow) => (tdm && r.team >= 0 ? TEAMS[r.team].color : (PLAYER_COLORS[r.color] ?? '#f0f0f0'));
+    const sides = teamPair(info.realms);
+    const colorFor = (r: ResultRow) => (tdm && r.team >= 0 ? sides[r.team].color : (PLAYER_COLORS[r.color] ?? '#f0f0f0'));
     this.podiumActive = true;
     // The vest as last seen: a result row says nothing about armour.
     const wearsVest = (r: ResultRow) => r.id === this.myId
@@ -2110,7 +2129,7 @@ export class ClientGame {
     this.setRadioMenu(null);
     this.ui.showMenu(false);
     this.hideBuy();
-    this.ui.showPodium({ mode: info.mode, featured, results, myId: this.myId, winner, teams: info.teams ?? [0, 0], myTeam: this.myTeam, colorFor, vote: this.spectator ? null : info.vote ?? null }, next);
+    this.ui.showPodium({ mode: info.mode, featured, results, myId: this.myId, winner, teams: info.teams ?? [0, 0], sides, myTeam: this.myTeam, colorFor, vote: this.spectator ? null : info.vote ?? null }, next);
   }
 
   // ------------------------------------------------------------------ buy menu (ZupoCoin)
@@ -2616,6 +2635,7 @@ export class ClientGame {
   /** One predicted command, with the same warmup ammo rule as the server so the reserve never mispredicts. */
   private predict(s: PlayerState, cmd: Cmd): ShotInfo | null {
     this.collision.liftTick = liftClockTick(cmd.interp, INTERP_DELAY_MS, Math.round(this.serverNow() / TICK_MS));
+    this.collision.snowCover = snowCoverAt(this.map, this.collision.liftTick * TICK_MS, this.match.weatherSeed ?? 0);
     const shot = applyCmd(this.collision, s, cmd, this.myId, { weaponJam: this.match.weaponJam });
     if (this.match.phase === 'warmup') refillReserve(s);
     return shot;
@@ -3336,14 +3356,14 @@ export class ClientGame {
     const meRow = myIdx >= 0 ? leader(rows[myIdx], myIdx) : null;
     const tdm = isTeamMode(this.match.mode);
     const unit = scoreUnit(this.match.mode);
-    if (tdm) hud.setTeams(this.teamScores, this.match.limit, this.myTeam, unit);
+    if (tdm) hud.setTeams(this.teamScores, this.match.limit, this.myTeam, this.teams(), unit);
     else hud.setLeaders(leaders, meRow, unit);
-    hud.setTeamBadge(tdm ? this.myTeam : -1);
+    hud.setTeamBadge(tdm ? this.myTeam : -1, this.teams());
     hud.setFriendlyFire(friendlyFireMarker(this.match, this.spectator !== null));
     hud.setSpectatorBar(this.spectatorBar());
     const title = `${this.map.name} · ${MODE_LABEL[this.match.mode]}`;
-    hud.showScoreboard(this.watching() ? this.scoreboardOpen : this.input.down('scoreboard'), rows, title, tdm ? this.teamScores : null, scoreUnit(this.match.mode), spectatorRows(this.spectators, this.myId));
-    hud.setFlags(this.lunch ? lunchStatus(this.lunch, now, this.map.restaurants[this.lunch.target]?.name ?? 'almoço') : this.flags.map(flag => ({ team: flag.team, text: flagStatus(flag, now, id => this.nameOf(id).name) })), flagAlerts(this.flags, this.flagViewer(), now, id => this.names.get(id)?.name, this.deliveryTarget()?.name));
+    hud.showScoreboard(this.watching() ? this.scoreboardOpen : this.input.down('scoreboard'), rows, title, tdm ? this.teamScores : null, this.teams(), scoreUnit(this.match.mode), spectatorRows(this.spectators, this.myId));
+    hud.setFlags(this.lunch ? lunchStatus(this.lunch, now, this.map.restaurants[this.lunch.target]?.name ?? 'almoço') : this.flags.map(flag => ({ team: flag.team, text: flagStatus(flag, now, id => this.nameOf(id).name) })), flagAlerts(this.flags, this.flagViewer(), now, id => this.names.get(id)?.name, this.deliveryTarget()?.name), this.teams());
     this.updateBombHud(hud, now);
     hud.setExpressTag(expressTag(this.expressUntil, now));
     hud.setCarrapetaStatus(this.carrapeta ? carrapetaStatus(this.carrapeta, now, id => id === this.myId ? 'você está com ela' : this.nameOf(id).name) : null);
@@ -3439,7 +3459,7 @@ export class ClientGame {
           pickSecondsLeft: state?.kind === 'choosing' ? Math.max(0, Math.ceil((state.pickEndsAt - this.serverNow()) / 1000)) : null,
         }
       : null;
-    return { target: followed && { name: followed.name, color: followed.color }, mode: this.cameraMode, teams, pointerLocked: this.input.locked, canJoin: state !== null };
+    return { target: followed && { name: followed.name, color: followed.color }, mode: this.cameraMode, teams, sides: this.teams(), pointerLocked: this.input.locked, canJoin: state !== null };
   }
 
   private markers(): Marker[] {
@@ -3453,7 +3473,7 @@ export class ClientGame {
       if (flag.team !== this.myTeam || flag.state === 'dropped') {
         if (flag.state === 'carried' && flag.carrier === this.myId) continue;
         const at = this.flagRenderer?.position(flag.team) ?? flag;
-        targets.push({ x: at.x, y: at.y + 100, z: at.z, label: 'mochila dos ' + TEAMS[flag.team].name, fogged: true });
+        targets.push({ x: at.x, y: at.y + 100, z: at.z, label: 'mochila ' + this.teams()[flag.team].of, fogged: true });
       }
     }
     this.bombMarkers(targets);

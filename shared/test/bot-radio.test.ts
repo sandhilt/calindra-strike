@@ -45,7 +45,7 @@ describe('bot radio table', () => {
   });
 
   it('draws rarely from both Calindra menus', () => {
-    assert.deepEqual(BOT_RADIO_LINES.calindra, [41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 52]);
+    assert.deepEqual(BOT_RADIO_LINES.calindra, [41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 52, 53, 54, 55, 56, 57, 58, 59]);
     assert.ok(BOT_RADIO_CHANCE.calindra < BOT_RADIO_CHANCE.roundStart);
   });
 

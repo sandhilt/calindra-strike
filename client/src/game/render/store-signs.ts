@@ -65,6 +65,146 @@ function santaHat(g: G): void {
   g.fill();
 }
 
+interface Point2D {
+  readonly x: number;
+  readonly y: number;
+}
+
+interface FryVariation {
+  readonly lengthScale: number;
+  readonly tiltRad: number;
+  readonly tone: 0 | 1 | 2;
+}
+
+// Tuned so the 14-fry heart stays well inside x 20..260 and y 16..240 with balanced padding.
+const FRY_HEART_CX = 140;
+const FRY_HEART_CY = 112;
+const FRY_HEART_SCALE_X = 6.1;
+const FRY_HEART_SCALE_Y = 6.3;
+// Exponent 2.2 keeps the top lobes plump while avoiding the pinched bottom cusp of sin^3(t).
+const FRY_HEART_X_POWER = 2.2;
+const FRY_HEART_STEPS = 360;
+const FRY_SEGMENTS_PER_HALF = 7;
+const FRY_THICKNESS_PX = 19;
+const FRY_OVERLAP_PX = 8.5;
+const FRY_APEX_OVERLAP_SHARE = 0.75;
+const FRY_APEX_TILT_SHARE = 0.35;
+const FRY_CORNER_RADIUS_PX = 3.5;
+const FRY_EDGE_WIDTH_PX = 2;
+const FRY_LEFT_VARIATION_OFFSET = 4;
+
+// Three golden shades per fry so adjacent overlapping fries read individually up close.
+const FRY_BODY_TONES = ['#ffc72c', '#f4b315', '#ffd147'] as const;
+const FRY_FACE_TONES = ['#ffe785', '#ffda66', '#ffed9c'] as const;
+const FRY_EDGE_TONE = '#a35800';
+
+// Fixed per-segment variation so fries look hand-laid without non-determinism.
+const FRY_VARIATIONS: readonly FryVariation[] = [
+  { lengthScale: 1.03, tiltRad: -0.05, tone: 0 },
+  { lengthScale: 1.12, tiltRad: 0.06, tone: 1 },
+  { lengthScale: 0.96, tiltRad: -0.04, tone: 2 },
+  { lengthScale: 1.10, tiltRad: 0.055, tone: 0 },
+  { lengthScale: 1.01, tiltRad: -0.055, tone: 1 },
+  { lengthScale: 1.13, tiltRad: 0.045, tone: 0 },
+  { lengthScale: 0.97, tiltRad: -0.05, tone: 2 },
+  { lengthScale: 1.08, tiltRad: 0.05, tone: 1 },
+  { lengthScale: 1.02, tiltRad: -0.04, tone: 0 },
+  { lengthScale: 1.06, tiltRad: 0.04, tone: 2 },
+];
+
+function heartPoint(t: number): Point2D {
+  const s = Math.sin(t);
+  return {
+    x: FRY_HEART_CX + 16 * Math.pow(s, FRY_HEART_X_POWER) * FRY_HEART_SCALE_X,
+    y: FRY_HEART_CY - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * FRY_HEART_SCALE_Y,
+  };
+}
+
+/** Equal arc-length samples along the right half of the heart (t = 0 cleft to t = pi tip). */
+function sampleHalfHeart(segments: number): Point2D[] {
+  const curve: Point2D[] = [];
+  const cumulative: number[] = [0];
+  for (let i = 0; i <= FRY_HEART_STEPS; i++) {
+    const p = heartPoint((Math.PI * i) / FRY_HEART_STEPS);
+    curve.push(p);
+    if (i > 0) {
+      const prev = curve[i - 1];
+      cumulative.push(cumulative[i - 1] + Math.hypot(p.x - prev.x, p.y - prev.y));
+    }
+  }
+  const totalLength = cumulative[FRY_HEART_STEPS];
+  const samples: Point2D[] = [];
+  let cursor = 0;
+  for (let k = 0; k <= segments; k++) {
+    const target = (totalLength * k) / segments;
+    while (cursor < FRY_HEART_STEPS - 1 && cumulative[cursor + 1] < target) cursor++;
+    const stepLength = cumulative[cursor + 1] - cumulative[cursor];
+    const u = stepLength > 0 ? (target - cumulative[cursor]) / stepLength : 0;
+    const start = curve[cursor];
+    const end = curve[cursor + 1];
+    samples.push({
+      x: start.x + (end.x - start.x) * u,
+      y: start.y + (end.y - start.y) * u,
+    });
+  }
+  return samples;
+}
+
+function drawFry(g: G, x: number, y: number, rawAngle: number, length: number, tone: 0 | 1 | 2): void {
+  // Keep local -y pointing generally upward so the lit face matches overhead light on both halves.
+  let angle = rawAngle;
+  if (angle > Math.PI / 2) angle -= Math.PI;
+  else if (angle <= -Math.PI / 2) angle += Math.PI;
+
+  const halfL = length / 2;
+  const halfT = FRY_THICKNESS_PX / 2;
+
+  g.save();
+  g.translate(x, y);
+  g.rotate(angle);
+
+  g.fillStyle = FRY_BODY_TONES[tone];
+  g.beginPath();
+  g.roundRect(-halfL, -halfT, length, FRY_THICKNESS_PX, FRY_CORNER_RADIUS_PX);
+  g.fill();
+
+  // Lighter bevel along the upper face gives each fry its cut-potato prism look.
+  g.fillStyle = FRY_FACE_TONES[tone];
+  g.beginPath();
+  g.roundRect(-halfL + 2, -halfT + 1.5, length - 4, FRY_THICKNESS_PX * 0.38, FRY_CORNER_RADIUS_PX - 1);
+  g.fill();
+
+  // Darker crispy edge separates overlapping fries at each joint.
+  g.strokeStyle = FRY_EDGE_TONE;
+  g.lineWidth = FRY_EDGE_WIDTH_PX;
+  g.beginPath();
+  g.roundRect(-halfL, -halfT, length, FRY_THICKNESS_PX, FRY_CORNER_RADIUS_PX);
+  g.stroke();
+
+  g.restore();
+}
+
+function fryHeart(g: G): void {
+  const rightHalf = sampleHalfHeart(FRY_SEGMENTS_PER_HALF);
+  for (let i = 0; i < FRY_SEGMENTS_PER_HALF; i++) {
+    const ra = rightHalf[i];
+    const rb = rightHalf[i + 1];
+    const isApex = i === 0 || i === FRY_SEGMENTS_PER_HALF - 1;
+    for (const side of [1, -1] as const) {
+      const a = side === 1 ? ra : { x: 2 * FRY_HEART_CX - ra.x, y: ra.y };
+      const b = side === 1 ? rb : { x: 2 * FRY_HEART_CX - rb.x, y: rb.y };
+      const variation = FRY_VARIATIONS[(i + (side < 0 ? FRY_LEFT_VARIATION_OFFSET : 0)) % FRY_VARIATIONS.length];
+      const chord = Math.hypot(b.x - a.x, b.y - a.y);
+      // Keep cleft and tip joints tighter so the heart points stay crisp.
+      const tilt = (isApex ? variation.tiltRad * FRY_APEX_TILT_SHARE : variation.tiltRad) * side;
+      const overlap = isApex ? FRY_OVERLAP_PX * FRY_APEX_OVERLAP_SHARE : FRY_OVERLAP_PX;
+      const length = (chord + overlap) * (isApex ? 1 : variation.lengthScale);
+      const angle = Math.atan2(b.y - a.y, b.x - a.x) + tilt;
+      drawFry(g, (a.x + b.x) / 2, (a.y + b.y) / 2, angle, length, variation.tone);
+    }
+  }
+}
+
 const SIGNS: Record<StoreBrand, (g: G, christmas?: boolean) => void> = {
   kfg(g, christmas) {
     panel(g, '#ffffff');
@@ -142,16 +282,8 @@ const SIGNS: Record<StoreBrand, (g: G, christmas?: boolean) => void> = {
   },
   mequi(g) {
     panel(g, '#da291c');
-    g.strokeStyle = '#ffc72c';
-    g.lineWidth = 26;
-    g.lineCap = 'butt';
-    g.beginPath();
-    g.moveTo(50, 210);
-    g.bezierCurveTo(50, 30, 140, 30, 140, 210);
-    g.moveTo(140, 210);
-    g.bezierCurveTo(140, 30, 230, 30, 230, 210);
-    g.stroke();
-    // The arches end at x 243, so the words start about 40 px to their right.
+    fryHeart(g);
+    // The fries heart ends near x 247, leaving a clear gap before the words.
     label(g, 'Batatas', 380, 92, 62, '#ffffff', 'Arial Black, Arial, sans-serif', 190);
     label(g, 'Douradas', 380, 168, 62, '#ffc72c', 'Arial Black, Arial, sans-serif', 190);
   },

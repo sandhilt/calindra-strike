@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CARRY_BACK_OFFSET_UNITS, siteRingGeometry } from '../src/game/render/bomb.ts';
 import { Avatar } from '../src/game/render/avatar.ts';
 import { AVATAR_BACK_FACE_UNITS } from '../src/game/render/avatar-proportions.ts';
-import { BLACK_FRIDAY_FUSE_MS, DEFUSE_MS, FUSE_MS, PLANT_MS, TEAMS } from '@calindra-strike/shared';
+import { BLACK_FRIDAY_FUSE_MS, DEFUSE_MS, FUSE_MS, PLANT_MS, REALMS, teamIdentity } from '@calindra-strike/shared';
 import { DEFUSE_BANNER_MS, beepIntervalMs, bombView, bombRole, bombStatus, bombMessage, carryNotice, defuseBannerScene, defuseProgress, useRefusal, fuseUrgency, plantProgress, plantSecondsLeft, scoreUnit } from '../src/game/bomb.ts';
 
 test('maps every wire state and clears outside the mode', () => {
@@ -104,7 +104,8 @@ test('the plant window counts down for the attackers and is absent once planted 
   const planted = bombView([4, -1, 0, 0, 0, 90000, 0, 0, 0, 0, 0, 0]);
   assert.ok(planted);
   assert.equal(plantSecondsLeft(planted, 1000), null);
-  assert.equal(bombMessage('expired', 1, 'ninguém'), 'o tempo acabou · o bug agora é dos ' + TEAMS[1].name);
+  assert.equal(bombMessage('expired', teamIdentity(undefined, 1), 'ninguém'), 'o tempo acabou · o bug agora é dos Martelos');
+  assert.equal(bombMessage('expired', teamIdentity([8, 0], 1), 'ninguém'), 'o tempo acabou · o bug agora é de Asgard');
 });
 
 test('Black Friday is 50% OFF the fuse', () => {
@@ -136,10 +137,11 @@ test('Black Friday uses the short fuse and labels the round in every state', () 
 });
 
 test('feed names the team that scored the round', () => {
-  assert.equal(bombMessage('plant', 0, 'Ana', 'B'), 'bug plantado no site B');
-  assert.equal(bombMessage('defused', 1, 'Ana'), 'Ana desarmou o bug · ponto dos Martelos');
-  assert.equal(bombMessage('exploded', 0, ''), 'o bug explodiu · ponto dos Bulldogs');
-  assert.equal(bombMessage('return', 0, ''), 'o bug voltou para a base');
+  assert.equal(bombMessage('plant', teamIdentity(undefined, 0), 'Ana', 'B'), 'bug plantado no site B');
+  assert.equal(bombMessage('defused', teamIdentity(undefined, 1), 'Ana'), 'Ana desarmou o bug · ponto dos Martelos');
+  assert.equal(bombMessage('exploded', teamIdentity(undefined, 0), ''), 'o bug explodiu · ponto dos Bulldogs');
+  assert.equal(bombMessage('exploded', teamIdentity([1, 8], 0), ''), 'o bug explodiu · ponto de ' + REALMS[1].name);
+  assert.equal(bombMessage('return', teamIdentity(undefined, 0), ''), 'o bug voltou para a base');
 });
 
 test('score unit per mode', () => {

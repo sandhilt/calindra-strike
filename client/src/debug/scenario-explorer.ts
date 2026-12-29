@@ -39,7 +39,7 @@ import { BurnEdge } from '../game/render/burning-edge.ts';
 import { burnEdgeLevel } from '../game/render/burning-look.ts';
 import { BURN_CORPSE_SECONDS, batchPulse } from '../game/burning.ts';
 import type { FollowedPlayer } from '../game/spectate/camera.ts';
-import { CARRYING_CHOICES, SPECTATE_CHOICES, STAND_IN_ID, carriedViews, carrierAt, carrierHidden, followedStandIn, spectatorPose, type Carrying, type SpectateChoice } from './scenario-spectate.ts';
+import { CARRYING_CHOICES, SCENARIO_TEAMS, SPECTATE_CHOICES, STAND_IN_ID, carriedViews, carrierAt, carrierHidden, followedStandIn, spectatorPose, type Carrying, type SpectateChoice } from './scenario-spectate.ts';
 import { LAPTOP_STAGE_CHOICES, MODE_PREVIEW_CHOICES, MODE_SCENE_HINT, bombViewFor, colleaguesAround, homeFlags, overlayFor, viewFacing, type LaptopStage, type ModePreview } from './scenario-mode.ts';
 import { BombRenderer, type CarrierPose } from '../game/render/bomb.ts';
 import { FlagsView } from '../game/render/flags.ts';
@@ -48,7 +48,7 @@ import { LunchTargetView } from '../game/render/lunch-target.ts';
 import { arrivalPoses, arrivalView, planArrival } from './scenario-lunch.ts';
 import { paintLaptopOverlay } from '../game/laptop/overlay.ts';
 import { SCENARIOS } from '../game/laptop/scenarios.ts';
-import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
+import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, snowCoverAt, stepSnowCover, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { SKY_CHOICES, climateChoicesOf, climateFunction, climateOnMap, eclipseFormed, skyStateOf, skyViewAngles, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
 import { dayCycleAt, distanceFromVolcano, floodFrontUnits, type DayCycle } from '@calindra-strike/shared';
 import { DAY_EXPOSURE, buildLooks, createLook, dimForSolarEclipse, mixLooks, type DayLook } from '../game/render/day-look.ts';
@@ -162,6 +162,7 @@ export function createScenarioExplorer(
   let climateAt: ClimateAt = climateFunction(climate, map.weather);
   const climateCycle: WeatherCycle = createWeatherCycle();
   const levels: WeatherMix = createWeatherMix();
+  let snowCover: number | undefined;
   const strike: Lightning = createLightning();
   const strikeProbe: WeatherCycle = createWeatherCycle();
   const graded = createLook();
@@ -341,7 +342,7 @@ export function createScenarioExplorer(
     standIn.root.visible = !hidden;
     const bases = (carrierBases ??= ctfBases(map, floorUnder));
     if (carrying.startsWith('flag') && !carrierFlags) {
-      carrierFlags = new FlagsView(bases);
+      carrierFlags = new FlagsView(bases, SCENARIO_TEAMS);
       scene.add(carrierFlags.group);
     }
     if ((carrying !== 'laptop' || carrierCorpse?.parent) && carrierLaptop) {
@@ -674,7 +675,7 @@ export function createScenarioExplorer(
   /** Eu Entrego: both backpacks on their stands. */
   function buildCtfScene(): ModeScene {
     const bases = ctfBases(map, floorUnder);
-    const flags = new FlagsView(bases);
+    const flags = new FlagsView(bases, SCENARIO_TEAMS);
     scene.add(flags.group);
     const views = homeFlags(bases);
     return {
@@ -792,6 +793,7 @@ export function createScenarioExplorer(
     const rules = jamRules(jamMode);
     for (let i = 0; i < due.ticks; i++) {
       collision.liftTick += 1;
+      collision.snowCover = snowCover ?? 0;
       const cmd: Cmd = { seq: player.tick, buttons, yaw: pose.yaw, pitch: pose.pitch, weapon: pendingWeapon, interp: 0 };
       pendingWeapon = 0;
       // Read before the forced jam of sempre, so the jam shows up as a change of this command.
@@ -1103,8 +1105,6 @@ export function createScenarioExplorer(
     sunDir.copy(graded.sunDir);
     dimForSolarEclipse(graded, skyState.solar);
     if (map.weather) {
-      climateAt(now, climateCycle);
-      weatherMix(climateCycle, levels);
       const struck = lightningAt(now, strike, climateAt, strikeProbe);
       const flash = holdFlash ? levels.lightning : struck ? flashLevel(strike.sinceMs) * levels.lightning : 0;
       // A strike counts as heard only once the audio runs, so the first click's frame does not swallow it.
@@ -1114,7 +1114,7 @@ export function createScenarioExplorer(
         if (delay !== null) sfx.thunder(strike.distanceUnits, strike.azimuth, delay);
       }
       gradeForWeather(graded, levels, flash);
-      world.setWeather(levels);
+      world.setWeather(levels, snowCover ?? 0);
       world.setClouds(levels.cloud, advanceCloudDrift(cloudDrift, levels.wind, now));
       if (soundsOn && realNow >= bedAt) {
         bedAt = realNow + BED_REFRESH_MS;
@@ -1144,6 +1144,7 @@ export function createScenarioExplorer(
     sfx?.silenceWeather();
     disposeWorld();
     map = next;
+    snowCover = undefined;
     effects?.clear();
     carrierCorpse = undefined;
     collision = new CollisionWorld(map);
@@ -1424,6 +1425,11 @@ export function createScenarioExplorer(
       const { now, dt } = frame;
       sceneNow = now;
       realNow = real.now;
+      if (map.weather) {
+        weatherMix(climateAt(now, climateCycle), levels);
+        snowCover = climate === 'auto' ? snowCoverAt(map, now, 0)
+          : stepSnowCover(snowCover ?? 0, levels.snow, levels.rain, levels.heat, snowCover === undefined ? Infinity : dt);
+      }
       shotFx.update(now);
       auraElapsed += dt;
       if (!carrierCorpse?.parent) carrierCorpse = undefined;

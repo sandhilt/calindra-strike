@@ -3,12 +3,12 @@ import { test } from 'node:test';
 import { RADIO_MENUS, radioLineAt } from '@calindra-strike/shared';
 import { radioMenuKey } from '../src/game/radio-menu.ts';
 
-test('Z, X, V, B and N open their menu only while the player can use the radio', () => {
+test('Z, X, V, M and N open their menu only while the player can use the radio', () => {
   for (const menu of RADIO_MENUS) {
     assert.deepEqual(radioMenuKey(null, menu.key, true), { open: menu.id, consumed: true });
     assert.deepEqual(radioMenuKey(null, menu.key, false), { open: null, consumed: false }, `${menu.key} is ignored while chatting or spectating`);
   }
-  assert.deepEqual(RADIO_MENUS.map((m) => m.key), ['KeyZ', 'KeyX', 'KeyV', 'KeyB', 'KeyN']);
+  assert.deepEqual(RADIO_MENUS.map((m) => m.key), ['KeyZ', 'KeyX', 'KeyV', 'KeyM', 'KeyN']);
 });
 
 test('another menu key switches menus and the same key closes', () => {
@@ -27,10 +27,11 @@ test('digits pick a line, close the menu and are consumed so they do not switch 
   assert.equal(radioMenuKey('respostas', 'Digit9', true).pick, radioLineAt('respostas', 9)?.id);
   assert.equal(radioMenuKey('calindra', 'Digit9', true).pick, 49);
   assert.equal(radioMenuKey('calindra-2', 'Digit2', true).pick, 52);
+  assert.equal(radioMenuKey('calindra-2', 'Digit9', true).pick, 59);
 });
 
 test('a digit past the end of the menu is swallowed and leaves the menu open', () => {
-  assert.deepEqual(radioMenuKey('calindra-2', 'Digit3', true), { open: 'calindra-2', consumed: true });
+  assert.deepEqual(radioMenuKey('comandos', 'Digit7', true), { open: 'comandos', consumed: true });
   assert.deepEqual(radioMenuKey('comandos', 'Digit9', true), { open: 'comandos', consumed: true });
 });
 

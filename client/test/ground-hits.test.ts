@@ -1,9 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Box } from '@calindra-strike/shared';
+import { rainReach, surfaceHeight, type Box } from '@calindra-strike/shared';
 import { hitPoolSize, hitRandom, HitPool, HIT_FAR_UNITS, HIT_HALF_ANGLE, HIT_NEAR_UNITS, hitSpot, isPuddle, PUDDLE_SOAK, ringFade, ringOpen, RAIN_HIT_SECONDS, RAIN_POOL } from '../src/game/render/ground-hits.ts';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
-import { rainReach, surfaceHeight } from '../src/game/render/rain-wet.ts';
 
 const BOUNDS = { minX: -80, maxX: 80, minZ: -80, maxZ: 80 };
 const box = (min: [number, number, number], max: [number, number, number]): Box => ({

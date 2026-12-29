@@ -356,12 +356,15 @@ export const NORDIC_OUTFIT_KITS: { readonly [K in NordicOutfitKey]: OutfitKit } 
     head: [
       box(16, 5, 16, 0, 16, 0, AUBURN),
       box(15.4, 12.6, 3, 0, 9, 7.6, AUBURN),
+      // A gold crown, so the head reads as Freya's and the braids do not pass for a beard.
+      box(13, 1.6, 4, 0, 19.2, -6.6, GOLD),
+      ...[-4.5, 0, 4.5].map((x) => box(1.8, x === 0 ? 4 : 2.6, 1.8, x, x === 0 ? 21.8 : 21, -6.6, GOLD_LIGHT)),
       ...[-1, 1].flatMap((s) => [
         box(8, 3, 4, s * 4.5, 15, -7.3, 0xb76b40, [0, 0, -s * 0.38]),
         ...[0, 1, 2, 3, 4, 5].map((i) =>
-          box(4, 4.6, 4, s * (8 + i % 2), 12 - i * 3.5, -6.2 - i, i % 2 ? AUBURN : 0xb76b40, [0, 0, s * (i % 2 ? 0.45 : -0.45)])),
-        box(4.2, 1.6, 4.2, s * 9, -7.6, -11, GOLD),
-        box(3, 4, 3, s * 9, -10, -11.3, AUBURN),
+          box(4, 4.6, 4, s * (8.4 + i * 0.9), 12 - i * 3.5, -6.2 - i, i % 2 ? AUBURN : 0xb76b40, [0, 0, s * (i % 2 ? 0.45 : -0.45)])),
+        box(4.2, 1.6, 4.2, s * 12.9, -7.6, -11, GOLD),
+        box(3, 4, 3, s * 12.9, -10, -11.3, AUBURN),
       ]),
     ],
     torso: [
@@ -382,8 +385,9 @@ export const NORDIC_OUTFIT_KITS: { readonly [K in NordicOutfitKey]: OutfitKit } 
     key: 'nidhogg',
     helmet: '#393747',
     head: [
-      box(11, 5, 12, 0, 2.6, -12, SCALE),
-      box(9, 2, 10, 0, -2.6, -12, 0x595669),
+      // Lighter than the scales, so the snout stands out against the gun.
+      box(11, 5, 12, 0, 2.6, -12, 0x7d6da6),
+      box(9, 2, 10, 0, -2.6, -12, 0x9a8fc0),
       ...[-1, 1].flatMap((s) => [
         box(4, 12, 4, s * 6, 16, 5, BONE, [0.85, 0, -s * 0.3]),
         box(2.4, 6, 2.4, s * 8.3, 21, 12, BONE_DARK, [1, 0, -s * 0.2]),

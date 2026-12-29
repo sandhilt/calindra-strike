@@ -108,7 +108,7 @@ bar with who is doing it.
 
 Shown after **jogar agora**, before the connection (`client/src/ui/outfit-screen.ts`).
 
-- **Arrow keys** move the selection to the card the eye sees next, across the three shelves. The selected card is the one Enter confirms.
+- **Arrow keys** move the selection to the card the eye sees next, across the four shelves. The selected card is the one Enter confirms.
 - **Enter** saves the outfit and joins; the cards lock while the connection is made. **Escape** or **voltar** returns to the lobby without connecting.
 - **Mouse:** click a card to select it. Drag the figure to turn it; it also turns on its own, one turn every 20 s, starting from a three quarter view.
 - The cards are a radio group, so screen readers announce the selection.

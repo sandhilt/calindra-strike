@@ -38,17 +38,18 @@ export function isOutfitArrow(key: string): key is OutfitArrow {
 }
 
 /** The shelves of the outfit screen, top to bottom. */
-export type ShelfGroup = 'house' | 'nordic' | 'christmas';
+export type ShelfGroup = 'house' | 'nordic' | 'christmas' | 'tools';
 export const SHELVES: readonly { readonly group: ShelfGroup; readonly title: string }[] = [
   { group: 'house', title: 'Da casa' },
   { group: 'nordic', title: 'Nórdicos' },
   { group: 'christmas', title: 'Natal' },
+  { group: 'tools', title: 'Ferramentas' },
 ];
 
 /** The shelf an outfit stands on. An outfit without a group stands on the house shelf. */
 export function shelfOf(outfit: object): ShelfGroup {
   const group = 'group' in outfit ? outfit.group : undefined;
-  return group === 'nordic' || group === 'christmas' ? group : 'house';
+  return group === 'nordic' || group === 'christmas' || group === 'tools' ? group : 'house';
 }
 
 /** A card's centre on screen. */

@@ -1,7 +1,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { OUTFITS } from '@calindra-strike/shared';
+import { OUTFITS, STANCE } from '@calindra-strike/shared';
 import { Avatar, playerLook } from '../src/game/render/avatar.ts';
 import { outfitGeometry, outfitKitFor, outfitParts } from '../src/game/render/outfit-kits.ts';
 
@@ -104,4 +104,19 @@ test('in free-for-all an outfit keeps its own helmet and shirt colours', (t) => 
   const [helmet] = meshesWith(avatar.root, outfitParts(frog, false).helmet);
   assert.ok((helmet.material as THREE.MeshStandardMaterial).color.equals(new THREE.Color(frog.helmet)));
   assert.equal(playerLook(HONEY_BEAR, false, false).shirt, outfitKitFor(HONEY_BEAR)?.shirt?.color);
+});
+
+test('the terminal cursor blinks in team colours and free-for-all', (t) => {
+  stubCanvas(t);
+  const id = OUTFITS.findIndex(o => o.key === 'open-terminal');
+  const rest = { speed: 0, stance: STANCE.STAND, sprinting: false, sliding: false, lean: 0, dropping: false, onGround: true, pitch: 0, protect: false, reloading: false } as const;
+  for (const team of [true, false]) {
+    const avatar = new Avatar('Ana', '#ff0000', playerLook(id, false, team));
+    const cursor = avatar.root.getObjectByName('terminal-cursor');
+    assert.ok(cursor?.visible);
+    avatar.update(0.5, rest);
+    assert.equal(cursor.visible, false);
+    avatar.update(0.5, rest);
+    assert.equal(cursor.visible, true);
+  }
 });

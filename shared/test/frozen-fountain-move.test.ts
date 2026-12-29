@@ -46,6 +46,7 @@ describe('the frozen fountain is a hard floor', () => {
   it('a player dropped onto the lower basin stands on the ice and never sinks into it', () => {
     const s = fall(-100, 200, -100);
     assert.ok(onFloor(s.y, LOWER_ICE), `feet at y=${s.y}`);
+    assert.equal(world.onIce(s.x, s.y, s.z), true);
     assert.equal(s.onGround, true);
     run(s, 120);
     assert.ok(onFloor(s.y, LOWER_ICE), `feet at y=${s.y}`);
@@ -56,6 +57,9 @@ describe('the frozen fountain is a hard floor', () => {
     const s = fall(0, 300, 0);
     assert.ok(onFloor(s.y, UPPER_ICE), `feet at y=${s.y}`);
     assert.equal(s.onGround, true);
+    assert.equal(world.onIce(s.x, s.y, s.z), true);
+    assert.equal(world.onIce(s.x, s.y + 1, s.z), false);
+    assert.equal(world.onIce(80, s.y, s.z), false);
   });
 
   it('a player walking across the lower basin keeps their feet on the ice until the rim', () => {
@@ -108,8 +112,9 @@ describe('the frozen fountain is a hard floor', () => {
 
   it('walking off the upper ice onto the platform drops two units, not into the pool', () => {
     const s = standing(0, UPPER_ICE, -40);
-    for (let i = 0; i < 300 && s.x < 90; i++) tick(s, BTN.FWD, EAST);
-    assert.ok(s.x >= 80, `reached the platform edge at x=${s.x}`);
+    // The hull keeps its footing until its trailing edge clears the ice at x=76.
+    for (let i = 0; i < 300 && s.x < 96; i++) tick(s, BTN.FWD, EAST);
+    assert.ok(s.x >= 96, `reached the platform edge at x=${s.x}`);
     assert.ok(onFloor(s.y, PLATFORM), `feet at y=${s.y}`);
     assert.equal(s.onGround, true);
   });

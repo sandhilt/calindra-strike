@@ -2,7 +2,7 @@
  * World units follow the GoldSrc convention (1 unit ~ 1 inch) so movement
  * numbers read like a CS 1.6 server config.
  */
-export const PROTOCOL_VERSION = 60;
+export const PROTOCOL_VERSION = 61;
 
 export const TICK_RATE = 60;
 export const TICK_DT = 1 / TICK_RATE;
@@ -17,6 +17,9 @@ export const ACCELERATE = 5.5;
 export const AIR_ACCELERATE = 12;
 export const AIR_WISHSPEED_CAP = 30;
 export const FRICTION = 4;
+// Ground movement tuning on ice (per second).
+export const ICE_FRICTION = 1.6;
+export const ICE_ACCELERATE = 2.5;
 export const STOP_SPEED = 100;
 export const JUMP_SPEED = 268.3; // sqrt(2 * 800 * 45) -> 45 unit jump
 export const BUNNYJUMP_MAX_FACTOR = 1.2;

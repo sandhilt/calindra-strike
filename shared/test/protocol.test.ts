@@ -2,8 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { MODE_RULES, respawnTicksOf, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS, GAME_MODES, PROTOCOL_VERSION, WEAPON, WEAPON_COUNT, BTN, BTN_MASK, RF_AIM, RF_GOLD, RF_JAM, RF_SHIELD, RF_SHIELD_UP, RF_ALIVE, RF_DUCK, RF_GROUND, RF_PRONE, RF_SLIDE, RF_SPRINT, RF_ZOOM, STANCE, hasEconomy, leanOfRow, parseClientMessage, sanitizeChat, sanitizeName, stanceFromFlags, NO_OUTFIT, OUTFITS } from '../src/index.ts';
 
-it('uses protocol 58, which stands the Travessura bookcases on their wall faces', () => {
-  assert.equal(PROTOCOL_VERSION, 60);
+it('uses protocol 61, which predicts sliding on ice', () => {
+  assert.equal(PROTOCOL_VERSION, 61);
 });
 
 describe('buy messages', () => {
@@ -178,7 +178,7 @@ it('accepts only boolean gold values on buy requests', () => {
 });
 
 describe('hello outfit', () => {
-  const hello = { t: 'hello', v: 60, name: 'Ana', color: 1, primary: WEAPON.RIFLE };
+  const hello = { t: 'hello', v: PROTOCOL_VERSION, name: 'Ana', color: 1, primary: WEAPON.RIFLE };
   it('defaults to no outfit when the field is absent', () => {
     assert.partialDeepStrictEqual(parseClientMessage(JSON.stringify(hello)), { outfit: NO_OUTFIT });
   });

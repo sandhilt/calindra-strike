@@ -4,13 +4,20 @@ import type { MapDef } from './types.ts';
 
 const X = 1152;
 const Z = 960;
-const WALL = 240;
+/** Height of the closed ceiling: the walls reach it, and players come in under it (units). */
+const CEILING = 320;
+/** Gliders open under the ceiling, a standing player's height and a little air below it (units). */
+const DROP_HEIGHT = 236;
 const DECK = 96;
 const BORE = 96;
 const SHEET = 8;
 const STEEL = { tint: DUCT_TINT, duct: true };
 const CYAN = 0x49e4ff;
 const AMBER = 0xffac38;
+const LED_WASH = 0x083242;
+/** Dark tiles, so the light of the racks reads on them. */
+const FLOOR_TINT = 0x76808e;
+const BEACON_RED = '#ff2a24';
 
 function roof(b: MapBuilder, x1: number, z1: number, x2: number, z2: number, y: number): void {
   b.add(x1, y, z1, x2, y + SHEET, z2, 'metal', STEEL);
@@ -80,6 +87,9 @@ function core(b: MapBuilder): void {
     b.add(-72, 112, -264, 72, 128, -198, 'charcoal');
     b.deco(-60, 118, -266, 60, 124, -264, 'glow', CYAN);
     b.prop({ kind: 'alarmBeacon', x: 0, y: 160, z: -192 });
+    // The lit lens stands round the prop's own, which would be black in the dark.
+    b.deco(-10.5, 165, -202.5, 10.5, 181, -181.5, 'glow', 0xff1826);
+    b.light(0, 173, -204, BEACON_RED);
   });
 }
 
@@ -100,6 +110,22 @@ function rack(b: MapBuilder, x: number, z: number, count: number): void {
   for (const dz of [-16, 12]) b.deco(left, 180, z + dz, right, 190, z + dz + 4, 'metal');
   b.deco(left, 180, z - 10, right, 186, z - 2, 'white', CYAN);
   b.deco(left, 180, z + 2, right, 186, z + 10, 'white', AMBER);
+  // The LEDs light the floor in front of the row.
+  b.prop({ kind: 'neonWash', x, y: 0, z: z + 36, yaw: Math.PI, width: count * 72, color: LED_WASH });
+}
+
+/**
+ * The closed ceiling. The invisible solid fills everything over it, so nothing stands or lands up there, and it is
+ * metal, so a shot at the ceiling hits and sounds like one. The drawn panels hang just under it.
+ */
+function ceiling(b: MapBuilder): void {
+  b.add(-X, CEILING, -Z, X, 3200, Z, 'metal', { visible: false });
+  b.deco(-X, CEILING - 6, -Z, X, CEILING, Z, 'charcoal', 0x39434f);
+  for (const x of [-768, -384, 0, 384, 768]) b.deco(x - 10, CEILING - 26, -Z, x + 10, CEILING - 6, Z, 'metal', 0x4b5764);
+  // Emergency strips: short and far apart, so the aisles between them stay dark.
+  b.mirrored(() => {
+    for (const [x, z] of [[-576, -240], [192, -672], [960, -240]] as const) b.deco(x - 40, CEILING - 10, z - 3, x + 40, CEILING - 6, z + 3, 'glow', 0x9fd8ff);
+  });
 }
 
 /** Cable trays on the inner faces of the perimeter walls, above the duct roofs, so they hang on solid wall. */
@@ -134,14 +160,15 @@ function equipment(b: MapBuilder): void {
 
 export function buildServidores(): MapDef {
   const b = new MapBuilder();
-  b.add(-X - 32, -32, -Z - 32, X + 32, 0, Z + 32, 'tile');
+  b.add(-X - 32, -32, -Z - 32, X + 32, 0, Z + 32, 'tile', { tint: FLOOR_TINT });
   b.mirrored(() => {
-    b.add(-X - 32, 0, -Z - 32, X + 32, WALL, -Z, 'metal');
-    b.add(X, 0, -Z, X + 32, WALL, Z, 'metal');
-    b.add(-X - 32, WALL, -Z - 32, X + 32, 3200, -Z, 'clip', { visible: false, shoot: true });
-    b.add(X, WALL, -Z, X + 32, 3200, Z, 'clip', { visible: false, shoot: true });
+    b.add(-X - 32, 0, -Z - 32, X + 32, CEILING, -Z, 'metal');
+    b.add(X, 0, -Z, X + 32, CEILING, Z, 'metal');
+    b.add(-X - 32, CEILING, -Z - 32, X + 32, 3200, -Z, 'clip', { visible: false, shoot: true });
+    b.add(X, CEILING, -Z, X + 32, 3200, Z, 'clip', { visible: false, shoot: true });
   });
   b.sealOutside(X, Z);
+  ceiling(b);
   trays(b);
   core(b);
   b.rotated(() => {
@@ -168,7 +195,7 @@ export function buildServidores(): MapDef {
     subtitle: 'já tentou desligar e ligar de novo?',
     bounds: { minX: -X, maxX: X, minZ: -Z, maxZ: Z },
     dropArea: { minX: -744, maxX: 744, minZ: -648, maxZ: 648 },
-    dropHeight: 960,
+    dropHeight: DROP_HEIGHT,
     terminal: { x: 0, y: 0, z: 0 },
     ductMouths: b.props.filter(p => p.kind === 'ductGrille'),
     flagBases: [{ x: -864, z: -672 }, { x: 864, z: 672 }],
@@ -183,10 +210,11 @@ export function buildServidores(): MapDef {
     supplies: b.supplies,
     boxes: b.boxes, features: b.features, props: b.props, lights: b.lights,
     theme: {
-      skyTop: '#3270a4', skyHorizon: '#c4e6f8', skyBottom: '#edf7ff',
-      fog: '#c5dbea', fogNear: 1800, fogFar: 5600,
-      sun: '#fff3e4', sunIntensity: 2.8, sunDir: { x: 0.45, y: 0.8, z: 0.3 },
-      hemiSky: '#eaf3ff', hemiGround: '#758399', hemiIntensity: 1.6,
+      skyTop: '#04070d', skyHorizon: '#070c15', skyBottom: '#04070d',
+      fog: '#070d17', fogNear: 420, fogFar: 2300,
+      sun: '#9fc4e6', sunIntensity: 0.25, sunDir: { x: 0.2, y: 1, z: 0.1 },
+      hemiSky: '#8fb0d2', hemiGround: '#4a5d78', hemiIntensity: 1.25,
+      indoors: { exposure: 1.25, glow: 1.4 },
     },
   };
 }

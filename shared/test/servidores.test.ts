@@ -107,3 +107,22 @@ test('every spawn, delivery, supply stand, bomb site and airdrop point stands on
     assert.equal(world.hullOverlaps(x, y + 0.1, z, STAND_HEIGHT), false, `a solid at ${x},${y},${z}`);
   }
 });
+
+test('the ceiling is closed: a shot up from any aisle hits it and nobody stands on top', () => {
+  for (const [x, z] of [[0, -720], [300, -300], [-864, -672], [696, 120]]) {
+    const hit = world.trace(x, 200, z, 0, 1, 0, 1000);
+    assert.ok(hit && hit.mat === 'metal' && hit.t <= 120, `open sky over ${x},${z}`);
+    assert.ok(world.groundBelow(x, 1500, z, PLAYER_RADIUS) < 200);
+  }
+});
+
+test('a player who comes in anywhere in the drop area starts under the ceiling and lands inside', () => {
+  const { minX, maxX, minZ, maxZ } = map.dropArea;
+  for (let x = minX; x <= maxX; x += 124) for (let z = minZ; z <= maxZ; z += 108) {
+    assert.ok(!world.hullOverlaps(x, map.dropHeight, z, STAND_HEIGHT), `spawns inside a solid at ${x},${z}`);
+    const s = createPlayerState();
+    spawnState(s, x, map.dropHeight, z, 0, WEAPON.RIFLE);
+    for (let i = 0; i < 1200 && s.dropping; i++) applyCmd(world, s, { seq: i, buttons: 0, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1, NO_JAMS);
+    assert.ok(!s.dropping && s.y >= 0 && s.y < 200, `did not land from ${x},${z}`);
+  }
+});

@@ -51,7 +51,7 @@ import { SCENARIOS } from '../game/laptop/scenarios.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, snowCoverAt, stepSnowCover, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { SKY_CHOICES, climateChoicesOf, climateFunction, climateOnMap, eclipseFormed, skyStateOf, skyViewAngles, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
 import { dayCycleAt, distanceFromVolcano, floodFrontUnits, type DayCycle } from '@calindra-strike/shared';
-import { DAY_EXPOSURE, buildLooks, createLook, dimForSolarEclipse, mixLooks, type DayLook } from '../game/render/day-look.ts';
+import { DAY_EXPOSURE, buildLooks, createLook, dimForSolarEclipse, mixLooks, viewHemiScale, type DayLook } from '../game/render/day-look.ts';
 import { advanceCloudDrift, createCloudDrift } from '../game/render/cloud-drift.ts';
 import { gradeForWeather } from '../game/render/weather-look.ts';
 import { gradeForEruption } from '../game/render/eruption-look.ts';
@@ -1134,7 +1134,7 @@ export function createScenarioExplorer(
     world.applyLook(graded);
     renderer.toneMappingExposure = graded.exposure;
     // The first-person gun is lit by the same grade, so it greys under the cloud like the yard does.
-    getGun().setLighting(graded.hemiSky, graded.hemiGround, graded.sun, graded.sunIntensity, graded.hemiIntensity / dayLook.hemiIntensity);
+    getGun().setLighting(graded.hemiSky, graded.hemiGround, graded.sun, graded.sunIntensity, viewHemiScale(map.theme, graded, dayLook));
   }
 
   function selectMap(next: MapDef) {

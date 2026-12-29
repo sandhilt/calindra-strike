@@ -176,7 +176,7 @@ import { SUPPRESSED_FLASH_SCALE } from './render/fx-tuning.ts';
 import { FPS_HINT_TEXT, FpsHintWatch } from './fps-hint.ts';
 import { LightRt, readGpuFacts } from './render/light-rt.ts';
 import { QUALITY, renderPixelRatio, type Quality } from './render/quality.ts';
-import { DAY_EXPOSURE, type DayLook, buildLooks, createLook, dimForSolarEclipse, lookAt } from './render/day-look.ts';
+import { DAY_EXPOSURE, type DayLook, buildLooks, createLook, dimForSolarEclipse, lookAt, viewHemiScale } from './render/day-look.ts';
 import { gradeForWeather } from './render/weather-look.ts';
 import { advanceCloudDrift, createCloudDrift } from './render/cloud-drift.ts';
 import { fogVisibility } from './render/fog-visibility.ts';
@@ -813,10 +813,22 @@ export class ClientGame {
     }
   }
 
+  /** A closed map is lit once: the hour, the moon and the eclipses never reach it. */
+  private lightIndoors(world: WorldView, look: DayLook): void {
+    this.dayLit = true;
+    world.applyLook(look);
+    this.renderer.toneMappingExposure = look.exposure;
+    this.view.setLighting(look.hemiSky, look.hemiGround, look.sun, look.sunIntensity, viewHemiScale(this.map.theme, look, look));
+  }
+
   /** Lights the world for the shared clock's phase. Settled phases cost nothing, a transition only rewrites values. */
   private updateDayLight(world: WorldView): void {
     const looks = this.dayLooks;
     if (!looks) return;
+    if (this.map.theme.indoors) {
+      if (!this.dayLit) this.lightIndoors(world, looks.day);
+      return;
+    }
     const cycle = this.dayCycle;
     const settled = this.dayLit && cycle.blend === 0;
     const before = cycle.phase;
@@ -840,7 +852,7 @@ export class ClientGame {
     world.setSky(moon, eclipse.kind === 'lunar' ? eclipse.depth : 0, solar, eclipse.progress);
     world.applyLook(look);
     this.renderer.toneMappingExposure = look.exposure;
-    this.view.setLighting(look.hemiSky, look.hemiGround, look.sun, look.sunIntensity, look.hemiIntensity / looks.day.hemiIntensity);
+    this.view.setLighting(look.hemiSky, look.hemiGround, look.sun, look.sunIntensity, viewHemiScale(this.map.theme, look, looks.day));
   }
 
   /**

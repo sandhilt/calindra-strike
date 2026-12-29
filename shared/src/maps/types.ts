@@ -187,6 +187,11 @@ export interface MapTheme {
    */
   accent?: string;
   snow?: SnowTheme;
+  /**
+   * A closed map with no sky: the theme is its look at every hour, with this exposure and this strength of the LEDs and
+   * lamps (1 is a map by day), and no dusk, moon or eclipse reaches it.
+   */
+  indoors?: { readonly exposure: number; readonly glow: number };
   /** Replaces what the day cycle would derive from this day theme for the afternoon or the night. */
   phases?: Partial<Record<'afternoon' | 'night', Partial<Omit<MapTheme, 'phases' | 'snow'>>>>;
 }

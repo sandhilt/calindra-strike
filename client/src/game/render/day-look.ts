@@ -169,9 +169,22 @@ function applyOverride(look: DayLook, over: Partial<Omit<MapTheme, 'phases'>>): 
   }
 }
 
+/** The hemisphere light of a bright day (tuning value), the full light a closed map's own light is compared with. */
+const OPEN_DAY_HEMI = 1.6;
+
+/** The sky light on the first-person gun, 1 at full day. A closed map has no day of its own to compare with. */
+export function viewHemiScale(theme: MapTheme, look: DayLook, day: DayLook): number {
+  return look.hemiIntensity / (theme.indoors ? OPEN_DAY_HEMI : day.hemiIntensity);
+}
+
 /** The look of every phase for one map: the day is its theme, the rest is derived from it unless the theme overrides. */
 export function buildLooks(theme: MapTheme): Record<DayPhase, DayLook> {
   const day = dayLook(theme);
+  if (theme.indoors) {
+    day.exposure = theme.indoors.exposure;
+    day.glow = theme.indoors.glow;
+    return { day, afternoon: day, night: day };
+  }
   const afternoon = gradedLook(day, PHASE_GRADES.afternoon);
   const night = gradedLook(day, PHASE_GRADES.night);
   if (theme.phases?.afternoon) applyOverride(afternoon, theme.phases.afternoon);

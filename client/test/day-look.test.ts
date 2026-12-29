@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WEATHER_FOG_DENSE_FAR_UNITS, WEATHER_FOG_FAR_FLOOR_UNITS, WEATHER_POOLS, WEATHERS, denseFogShare, getMaps, weatherCycleOf, weatherMix, type DayPhase, type MapTheme } from '@calindra-strike/shared';
 import { gradeForWeather } from '../src/game/render/weather-look.ts';
-import { DAY_EXPOSURE, buildLooks, copyLook, createLook, dimForSolarEclipse, lookAt } from '../src/game/render/day-look.ts';
+import { DAY_EXPOSURE, buildLooks, copyLook, createLook, dimForSolarEclipse, lookAt, viewHemiScale } from '../src/game/render/day-look.ts';
 
 const phases: DayPhase[] = ['day', 'afternoon', 'night'];
 const elevation = (look: { sunDir: { y: number } }) => Math.asin(look.sunDir.y);
@@ -14,7 +14,7 @@ test('the day look is the map theme exactly, at the renderer exposure', () => {
     assert.equal(day.fogFar, map.theme.fogFar);
     assert.equal(day.sunIntensity, map.theme.sunIntensity);
     assert.equal(day.hemiIntensity, map.theme.hemiIntensity);
-    assert.equal(day.exposure, DAY_EXPOSURE);
+    assert.equal(day.exposure, map.theme.indoors?.exposure ?? DAY_EXPOSURE);
     assert.equal(day.stars, 0);
     const { x, y, z } = map.theme.sunDir;
     const len = Math.hypot(x, y, z);
@@ -23,7 +23,7 @@ test('the day look is the map theme exactly, at the renderer exposure', () => {
 });
 
 test('the afternoon sun is low and the night has stars and a moon from another side', () => {
-  for (const map of getMaps()) {
+  for (const map of getMaps().filter((m) => !m.theme.indoors)) {
     const { day, afternoon, night } = buildLooks(map.theme);
     assert.ok(elevation(afternoon) < elevation(day), map.id);
     assert.ok(elevation(afternoon) < 0.35, map.id);
@@ -107,4 +107,21 @@ test('night stays readable under the darkest weather too', () => {
     gradeForWeather(worst, weatherMix(weatherCycleOf('storm')), 0);
     assert.ok(reach(worst.hemiIntensity, worst.exposure) >= 0.6 * reach(day.hemiIntensity, day.exposure), 'a storm at night');
   }
+});
+
+test('a closed map looks the same at every hour and lights the gun by its own dark', () => {
+  const closed = getMaps().filter((map) => map.theme.indoors);
+  assert.deepEqual(closed.map((map) => map.id), ['servidores']);
+  for (const { theme } of closed) {
+    const looks = buildLooks(theme);
+    assert.deepEqual(looks.afternoon, looks.day);
+    assert.deepEqual(looks.night, looks.day);
+    assert.equal(looks.day.exposure, theme.indoors?.exposure);
+    assert.equal(looks.day.glow, theme.indoors?.glow);
+    assert.ok(viewHemiScale(theme, looks.day, looks.day) < 1);
+  }
+  const open = getMaps().find((map) => !map.theme.indoors);
+  assert.ok(open);
+  const { day } = buildLooks(open.theme);
+  assert.equal(viewHemiScale(open.theme, day, day), 1);
 });

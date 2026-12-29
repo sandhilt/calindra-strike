@@ -17,7 +17,7 @@ Changes made after the baseline, newest day first.
 - The flood starts at the foot of the volcano's square platform (was the middle) and gathers speed (`floodFrontUnits`, `ERUPTION_FRONT_EASE`). The server burns by the same rule. `PROTOCOL_VERSION` is 62 (was 61): an older client would draw the lava's front from the old rule and show bare floor where the server already burns.
 - The four corner pools are holes in the warning: their lava rises, brims over, pours down the platform's sides and lands as the flood starts, on every tier (`render/lava-pool-view.ts`, `eruption-timeline.ts`). Look only; the server's lava boxes do not change.
 - The flood and the pools share a liquid lava shader (`render/volcano-lava.ts`).
-- The Vulcão's neon blinks faster through the warning (under 3 flashes a second, steady for reduced motion) and breathes in the flood (`neonLevel`).
+- The Vulcão's neon blinks faster through the warning (under 3 flashes a second, steady for reduced motion) and breathes in the flood (`neonLevel`). The strips' paint dims with their glow, so the blink shows in daylight too (`render/neon-light.ts`).
 - The station's song rises to 1.12x at full tension, with a riser that comes in on its beat. Both are set in one frame on the audio clock (`setEruptionTension`, `music/eruption-music.ts`).
 - Dense black soot rises over the crater and the smokestacks while the lava runs. High graphics only; the furnaces' chimneys never get it (`render/dense-smoke.ts`, `QualityProfile.denseSmoke`).
 - A round that goes into lava throws molten splashes where it went in, on high and low graphics; performance keeps the cheap sparks (`lava-splash.ts`, `render/lava-splash-view.ts`, `QualityProfile.lavaSplash`).

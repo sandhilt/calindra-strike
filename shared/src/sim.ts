@@ -10,6 +10,8 @@ import {
   DROP_FALL_SPEED,
   FRICTION,
   GRAVITY,
+  ICE_ACCELERATE,
+  ICE_FRICTION,
   JAM_CHANCE_PER_SHOT,
   JAM_RAPS_TO_CLEAR,
   JAM_RAP_MIN_TICKS,
@@ -336,14 +338,13 @@ function airAccelerate(s: PlayerState, wx: number, wz: number, wishspeed: number
   s.vz += accelSpeed * wz;
 }
 
-function friction(s: PlayerState, dt: number, coefficient = FRICTION): void {
+function friction(s: PlayerState, dt: number, coefficient = FRICTION, stopSpeed = STANCES[s.stance].stopSpeed): void {
   const speed = Math.hypot(s.vx, s.vz);
   if (speed < 0.1) {
     s.vx = 0;
     s.vz = 0;
     return;
   }
-  const { stopSpeed } = STANCES[s.stance];
   const control = speed < stopSpeed ? stopSpeed : speed;
   const drop = control * coefficient * dt;
   const ns = Math.max(speed - drop, 0) / speed;
@@ -692,7 +693,12 @@ export function playerMove(w: CollisionWorld, s: PlayerState, buttons: number, d
   const wasOnGround = s.onGround;
   if (s.onGround) {
     if (s.slide > 0) friction(s, dt, SLIDE_FRICTION);
-    else {
+    else if (w.slippery(s.x, s.y, s.z)) {
+      // At low wish speeds the full stop-speed floor can cancel each tick's acceleration.
+      const stopSpeed = STANCES[s.stance].stopSpeed;
+      friction(s, dt, ICE_FRICTION, moving ? Math.min(stopSpeed, wishspeed) : stopSpeed);
+      if (moving) accelerate(s, wx, wz, wishspeed, ICE_ACCELERATE, dt);
+    } else {
       friction(s, dt);
       if (moving) accelerate(s, wx, wz, wishspeed, ACCELERATE, dt);
     }

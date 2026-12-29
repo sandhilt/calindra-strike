@@ -1,7 +1,8 @@
 import { PLAYER_RADIUS } from './constants.ts';
 import { LIFT_DOOR_HEIGHT_UNITS, liftDoorOpen, type Lift, type LiftDoor } from './lift.ts';
 import { rayAabb } from './math.ts';
-import type { Mat, MapDef } from './maps/types.ts';
+import type { Box, Mat, MapDef } from './maps/types.ts';
+import { rainReach, snowLies, type RainReach } from './snow-ground.ts';
 import { isPane, surfaceOf } from './surface.ts';
 
 const EPS = 0.03125;
@@ -40,6 +41,7 @@ interface DoorSlot {
  */
 export class CollisionWorld {
   private readonly mapSolids: Float64Array;
+  private readonly ice: readonly Box[];
   private solids: Float64Array;
   private propKey = '';
   private readonly mapBullets: Float64Array;
@@ -51,11 +53,15 @@ export class CollisionWorld {
   readonly map: MapDef;
   private readonly doors: readonly DoorSlot[];
   private tick = 0;
+  /** Snow on the command clock, set alongside liftTick. */
+  snowCover = 0;
+  private snowReach?: RainReach;
   private doorsHeldOpen = false;
 
   constructor(map: MapDef) {
     this.map = map;
     const solid = map.boxes.filter((b) => b.solid);
+    this.ice = solid.filter((b) => b.mat === 'ice');
     const bullet = map.boxes.filter((b) => !b.shootThrough);
     const doorways = map.lifts.flatMap((lift) => lift.doors.map((door) => ({ lift, door })));
     this.doors = doorways.map((d, i) => ({ ...d, at: (solid.length + i) * 6 }));
@@ -72,6 +78,17 @@ export class CollisionWorld {
     panes.forEach((b, i) => this.panes.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6));
     this.paneMats = panes.map((b) => b.mat);
     this.syncDoors();
+  }
+
+  /** Slippery ice or visible snow under the foot centre. */
+  slippery(x: number, y: number, z: number): boolean {
+    for (let i = 0; i < this.ice.length; i++) {
+      const { min, max } = this.ice[i];
+      if (y >= max.y && y - max.y <= 0.25 && x >= min.x && x <= max.x && z >= min.z && z <= max.z) return true;
+    }
+    if (this.snowCover <= 0 || !this.map.weather) return false;
+    this.snowReach ??= rainReach(this.map.boxes, this.map.bounds);
+    return snowLies(this.snowReach, this.snowCover, x, y, z);
   }
 
   /**

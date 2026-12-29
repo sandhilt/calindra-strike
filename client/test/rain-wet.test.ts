@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Box } from '@calindra-strike/shared';
-import { getMaps } from '@calindra-strike/shared';
-import { clearOfSurface, DRY_SECONDS, needsRainReach, RAIN_CELL_UNITS, rainReach, SNOW_GATHER_SECONDS, SNOW_MELT_SECONDS, SOAK_SECONDS, stepSnowCover, stepWetness, type RainReach } from '../src/game/render/rain-wet.ts';
+import { clearOfSurface, DRY_SECONDS, needsRainReach, SOAK_SECONDS, stepWetness } from '../src/game/render/rain-wet.ts';
+import { getMaps, RAIN_CELL_UNITS, rainReach, SNOW_EDGE, SNOW_GATHER_SECONDS, SNOW_LINE_FULL, SNOW_LINE_THIN, SNOW_MELT_SECONDS, stepSnowCover, type Box, type RainReach } from '@calindra-strike/shared';
 import { FRAGMENT_COLOR, FRAGMENT_HEAD } from '../src/game/render/wet-ground.ts';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
 
@@ -106,4 +105,9 @@ test('a long pause melts snow and soaks the ground in closed form, as far as the
   assert.equal(stepSnowCover(1, 0, 0, 0, SNOW_MELT_SECONDS * 3), 0, 'a three-times melt time clears the cover');
   assert.ok(Math.abs(stepSnowCover(1, 0, 0, 0, SNOW_MELT_SECONDS * 0.5) - 0.5) < 1e-9, 'half the time is half the melt');
   assert.equal(stepWetness(0, 1, 1000), 1);
+});
+
+test('draws the drift threshold and soft edge with the shared snow constants', () => {
+  assert.ok(FRAGMENT_COLOR.includes(`mix(${SNOW_LINE_THIN.toFixed(2)}, ${SNOW_LINE_FULL.toFixed(2)}, snowCover)`));
+  assert.ok(FRAGMENT_COLOR.includes(`smoothstep(line, line + ${SNOW_EDGE.toFixed(2)}, drift)`));
 });

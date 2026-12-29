@@ -11,6 +11,12 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-28
 
+- Ice and snow are slippery: the frozen fountain of Shopping Valhalla: Natal and the thicker snow patches a snowfall leaves on the Forja and the Escritório lower friction and acceleration for players and bots (`ICE_FRICTION`, `CollisionWorld.slippery`, `shared/src/snow-ground.ts`). The snow cover comes from the weather seed and the server clock, so it is the same for everyone and late joiners see it. `PROTOCOL_VERSION` is 61 (was 60).
+- The seeded weather schedule no longer leaves a slot without a climate for some seeds (`buildSchedule` in `shared/src/weather.ts`).
+- The buy menu opens with **B** (was M), as in classic Counter-Strike, and the first Calindra radio menu with **M** (was B). The menu order and the wire ids of the lines are unchanged.
+- The second Calindra radio menu (**N**) has seven more lines (ids 53 to 59 in `shared/src/radio.ts`). Both Calindra menus are now full.
+- Server bots wear a random outfit, kept for as long as they stay, and the dev bots of `tools/bots.ts` send one too (`botOutfit` in `shared/src/outfit.ts`).
+- The Batatas Douradas sign shows a heart of french fries instead of arches that read as an M (`fryHeart` in `client/src/game/render/store-signs.ts`).
 - Loot bags in LMS and Gincana go after `LOOT_BAG_SECONDS` (15 by default) like those of the ZupoCoin modes, or when the round ends if that is sooner. They used to stay for the whole round (`lootExpired` in `shared/src/loot.ts`). Server only, no protocol change.
 - The v12 production scripts live in `tools/video/studio/`. Set `VIDEO_STUDIO_MEDIA` to reuse a local media copy. The default is the ignored `tools/video/out/studio/`.
 - The TROVÃO's model bounds sample matches the enlarged loose shell, and a test pins the shell's size (`client/test/weapon-render-spec.test.ts`).

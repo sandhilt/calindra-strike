@@ -1,6 +1,6 @@
 // Ground hits: where rain splashes and snow comes to rest, as pure rules and a fixed pool. The view draws them.
 
-import type { RainReach } from './rain-wet.ts';
+import type { RainReach } from '@calindra-strike/shared';
 
 /** Hits land in front of the camera between these distances (units), denser near: the floor shows from about 85 units up. */
 export const HIT_NEAR_UNITS = 60;

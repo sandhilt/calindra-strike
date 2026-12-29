@@ -1,5 +1,5 @@
 import {
-  BTN, CollisionWorld, DEG, TICK_MS, applyCmd, clamp, wrapAngle, PLAYER_RADIUS, RF_ALIVE, RF_DROP, RF_PROTECT, isUntouchable, WEAPON, stanceFromFlags, type Stance,
+  BTN, CollisionWorld, DEG, INTERP_DELAY_MS, TICK_MS, liftClockTick, snowCoverAt, applyCmd, clamp, wrapAngle, PLAYER_RADIUS, RF_ALIVE, RF_DROP, RF_PROTECT, isUntouchable, WEAPON, stanceFromFlags, type Stance,
   createPlayerState, ctfBases, defuseBases, eyeHeight, getMap, unpackState,
   carrapetaEnemies, isTeamMode, type BombPoint, type Cmd, type GameMode, type ServerMsg, NO_JAMS, type SimRules,
 } from '../shared/src/index.ts';
@@ -111,6 +111,7 @@ export class BotDriver {
   private lastTime = -1;
   /** The match's rules, set from its MatchInfo, so the replay rolls the same jams as the server. */
   rules: SimRules = NO_JAMS;
+  weatherSeed = 0;
 
   /** `skill` 0..1, the same scale as the server bots' BOT_SKILL. */
   constructor(brain: Brain, skill = 0.5, random: () => number = Math.random) {
@@ -131,9 +132,14 @@ export class BotDriver {
     }));
     unpackState(snap.me, this.state);
     this.pending = this.pending.filter((cmd) => cmd.seq > snap.ack);
-    // the cab and the lift doors follow the server clock, so the replay runs the commands at the snapshot's tick
-    world.liftTick = Math.round(snap.time / TICK_MS);
-    for (const cmd of this.pending) applyCmd(world, this.state, cmd, 1, this.rules);
+    const snapshotTick = Math.round(snap.time / TICK_MS);
+    for (const cmd of this.pending) {
+      world.liftTick = liftClockTick(cmd.interp, INTERP_DELAY_MS, snapshotTick);
+      world.snowCover = snowCoverAt(world.map, world.liftTick * TICK_MS, this.weatherSeed);
+      applyCmd(world, this.state, cmd, 1, this.rules);
+    }
+    world.liftTick = snapshotTick;
+    world.snowCover = snowCoverAt(world.map, snapshotTick * TICK_MS, this.weatherSeed);
     const { x, y, z, dropping } = this.state;
     const self = { x, y, z, team, id, dropping, alive: true };
     const eyeY = y + eyeHeight(this.state);

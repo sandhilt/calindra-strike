@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import type { WeatherMix } from '@calindra-strike/shared';
-import { RAIN_CELL_UNITS, stepSnowCover, stepWetness, type RainReach } from './rain-wet.ts';
+import { RAIN_CELL_UNITS, SNOW_EDGE, SNOW_LINE_FULL, SNOW_LINE_THIN, type RainReach } from '@calindra-strike/shared';
+import { stepWetness } from './rain-wet.ts';
 
 // Tuning values of the wet look.
 const WET_DARKEN = 0.5;
@@ -16,10 +16,6 @@ const SNOW_MAX = 0.88;
 const SNOW_ROUGHNESS = 0.95;
 /** Warm of white, since the overcast sky light that falls on it is blue. */
 const SNOW_COLOR = '1.3, 1.16, 0.96';
-/** The noise height snow starts to lie at, thin and at a full cover: the patches shrink from their edges as it melts. */
-const SNOW_LINE_THIN = 0.8;
-const SNOW_LINE_FULL = 0.4;
-const SNOW_EDGE = 0.26;
 /** Soot is a dark grey dust on the scenery; it is one more share of this hook, not a second system. */
 const SOOT_COLOR = '0.045, 0.04, 0.038';
 
@@ -195,14 +191,13 @@ export class WetGround {
     return this.wetness.value;
   }
 
-  /**
-   * `seconds` is the true time since the last frame, however long a pause was: soaking and melting step in closed form, so a
-   * suspended tab melts the snow as far as the weather says. The first call takes the ground as the weather has left it.
-   */
-  update(seconds: number, weather: Pick<WeatherMix, 'rain' | 'snow' | 'heat'>): void {
-    const step = this.started ? seconds : Infinity;
-    this.wetness.value = stepWetness(this.wetness.value, weather.rain, step);
-    this.snow.value = stepSnowCover(this.snow.value, weather.snow, weather.rain, weather.heat, step);
+  setSnow(cover: number): void {
+    this.snow.value = cover;
+  }
+
+  /** The first frame takes the ground as the rain has left it. */
+  update(seconds: number, rain: number): void {
+    this.wetness.value = stepWetness(this.wetness.value, rain, this.started ? seconds : Infinity);
     this.started = true;
   }
 

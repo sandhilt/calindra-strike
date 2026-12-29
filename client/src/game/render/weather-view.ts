@@ -1,7 +1,7 @@
-import type { MapDef, WeatherMix } from '@calindra-strike/shared';
+import type { MapDef, RainReach, WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { SnowView, WEATHER_FLAKE_SIZE_UNITS } from './snow.ts';
-import { clearOfSurface, type RainReach } from './rain-wet.ts';
+import { clearOfSurface } from './rain-wet.ts';
 import { softSpriteTexture } from './soft-sprite.ts';
 import {
   DUST_MOTE,

@@ -1,6 +1,6 @@
 import { STANCE, type Stance, TICK_MS, WEAPON, type WeaponId, reloadCursor, weaponDef } from '@calindra-strike/shared';
 import * as THREE from 'three';
-import { armShare, elbowInView, reloadTurn, sleevePose, type SleeveRest } from './sleeve-anchor.ts';
+import { FOREARM_UNITS, armShare, elbowInView, lowerEdgeY, reloadTurn, sleevePose, type SleeveRest } from './sleeve-anchor.ts';
 import { LONG_GUN } from './weapon-render-spec.ts';
 import { runPoseHeld, smoothBlend, stepBlend } from './movement-pose.ts';
 import { raisedShieldPose } from './shield-pose.ts';
@@ -36,11 +36,28 @@ const PISTOL_KICK = { riseUnits: 0.85, backUnits: 3.6, pitchRad: 0.26 };
 const FULL_RELOAD_FRAMING = { roll: 1, dip: 1 } as const;
 /** Where a Corvo's loading hand starts and ends, below and toward the middle of the view, in the gun's own units (tuning values). */
 const LOADER_REST = new THREE.Vector3(-5, -16, 3);
-/** How far the Corvo that waits drops and leans out while the other one is loaded, in model units (tuning values). */
-const YIELD_DOWN_UNITS = 12;
-const YIELD_OUT_UNITS = 4;
+/**
+ * The Corvos have two hands between them. While one is loaded the other pistol is stowed: it drops by STOW_DOWN_UNITS (model units),
+ * out of the view, over the first STOW_TILT of the loaded gun's tilt, and only then does its hand come back up with the magazine
+ * (tuning values).
+ */
+const STOW_DOWN_UNITS = 40;
+const STOW_OUT_UNITS = 4;
+const STOW_TILT = 0.5;
+const LOADER_IN_TILT = 0.4;
+/** A forearm box's width and height, a little inside its glove's so it does not poke out of it (model units, tuning values). */
+const SLEEVE_UNITS = 3.4;
+const LOADER_SLEEVE_UNITS = 3.2;
 /** How far back from the glove's centre an anchored forearm starts, in model units, so its box does not poke through the glove (tuning value). */
 const WRIST_INSET_UNITS = 2;
+/**
+ * No glove or magazine comes nearer the eye than this during a reload: the gun and everything on it move away instead (view units).
+ */
+export const MIN_EYE_UNITS = 11.5;
+/** The hand on the gun stays this far inside the lower edge of the view during a reload, as a share of the half height. */
+const GRIP_HAND_IN_VIEW = 0.85;
+/** Share of a reload's tilt by which the two rules above stand in full, so they come in without a jump. */
+const FRAMING_TILT = 0.08;
 /** Where the hand holds the speedloader, from its knob, in the gun's own units (tuning values). */
 const LOADER_HOLD = new THREE.Vector3(-0.4, 1.6, 2);
 const KNOB = new THREE.Vector3();
@@ -56,6 +73,7 @@ const HAMMER_SHOULDER = new THREE.Vector3(2.2, -4.3, 5).setLength(36);
 function magazineAnimation(part: WeaponPart) {
   const magazine = part.rig.magazine;
   if (!magazine) return null;
+  magazine.userData.magazine = true;
   const spare = magazine.clone();
   spare.visible = false;
   // A clamped pair comes back flipped: the rounds move from the hanging magazine to the one going into the well.
@@ -154,11 +172,19 @@ interface Sleeve {
   readonly anchored: boolean;
   /** The Corvo lane whose reload turns this arm, -1 for a gun with one lane. */
   readonly lane: number;
+  /** True for the hand that holds the gun: the first one built for it. */
+  readonly gunHand: boolean;
   readonly rest: SleeveRest;
 }
 
 const WRIST_LOCAL = new THREE.Vector3();
 const ELBOW_LOCAL = new THREE.Vector3();
+const FRAMED = new THREE.Vector3();
+const FRAMED_SCALE = new THREE.Vector3();
+const FRAMED_BOX = new THREE.Box3();
+
+const isDrawn = (object: THREE.Object3D): boolean => object.visible && (object.parent === null || isDrawn(object.parent));
+const CAMERA_WRIST = new THREE.Vector3();
 
 export class ViewModel {
   readonly scene = new THREE.Scene();
@@ -180,6 +206,11 @@ export class ViewModel {
   private sleeves: Sleeve[] = [];
   /** How far each gun's reload has turned it from rest, 0..1, per lane (lane 1 is the second Corvo). */
   private readonly armShare = [0, 0];
+  /**
+   * How far the two forearms have traded sides, 0..1. A revolver's speedloader comes to the cylinder from the far side of the gun, so
+   * the gun passes to the other hand, as it is loaded in life; without the trade the forearms cross in front of it.
+   */
+  private armSwap = 0;
   private handsVisible = true;
   private pistolShots = 0;
   private lastPistol: PistolHand = 0;
@@ -396,7 +427,7 @@ export class ViewModel {
       into = wrist;
       const hand = add(4.1, 4.6, 4.2, glove, 0, 0, 0);
       into = g;
-      this.trackSleeve(add(4, 4, 14, this.sleeve, 2.2, -4.3, 5, 0.3, 0.62), hand, g, 1, -1);
+      this.trackSleeve(add(4, 4, 14, this.sleeve, 2.2, -4.3, 5, 0.3, 0.62), hand, g, 1, -1, model.id);
       this.hammerWrist = wrist;
       this.looseHand = oneHanded ? null : this.freeHand(glove);
       return null;
@@ -407,7 +438,7 @@ export class ViewModel {
       g.add(shooting);
       into = shooting;
       const hand = add(4.2, 4.2, 4.2, glove, GRIP_HAND.x, GRIP_HAND.y, GRIP_HAND.z);
-      this.trackSleeve(add(4.4, 4.4, 17, this.sleeve, 2.6, -7, 7.5, 0.3, 0.62), hand, shooting, dualSide, lane);
+      this.trackSleeve(add(SLEEVE_UNITS, SLEEVE_UNITS, 17, this.sleeve, 2.6, -7, 7.5, 0.3, 0.62), hand, shooting, dualSide, lane, model.id);
       this.rightHand = shooting;
     }
     into = g;
@@ -418,7 +449,7 @@ export class ViewModel {
       into = loader;
       const { x, y, z } = LOADER_REST;
       const hand = add(4, 4, 4, glove, x, y, z);
-      this.trackSleeve(add(4.2, 4.2, 17, this.sleeve, x - 4, y - 6, z + 6), hand, loader, dualSide === 1 ? -1 : 1, lane, true);
+      this.trackSleeve(add(LOADER_SLEEVE_UNITS, LOADER_SLEEVE_UNITS, 17, this.sleeve, x - 4, y - 6, z + 6), hand, loader, dualSide === 1 ? -1 : 1, lane, model.id, true);
       this.loaders[lane] = loader;
       return null;
     }
@@ -429,7 +460,7 @@ export class ViewModel {
       into = support;
       this.handRest.copy(rig.supportGrip);
       const hand = add(4, 4, 4, glove, this.handRest.x, this.handRest.y, this.handRest.z);
-      this.trackSleeve(add(4.2, 4.2, 17, this.sleeve, -4.8, -7.4, 7.2, -0.32, 0.6), hand, support, -1, -1);
+      this.trackSleeve(add(SLEEVE_UNITS, SLEEVE_UNITS, 17, this.sleeve, -4.8, -7.4, 7.2, -0.32, 0.6), hand, support, -1, -1, model.id);
       return support;
     }
     // left hand under the handguard; forearm goes down-left and back toward the camera
@@ -438,7 +469,7 @@ export class ViewModel {
     g.add(support);
     into = support;
     const hand = add(4, 3.6, 4.6, glove, x, y, z);
-    this.trackSleeve(add(4.2, 4.2, 19, this.sleeve, -3.6, -8.2, z + 6.4, -0.3, 0.84), hand, support, -1, -1);
+    this.trackSleeve(add(SLEEVE_UNITS, SLEEVE_UNITS, 19, this.sleeve, -3.6, -8.2, z + 6.4, -0.3, 0.84), hand, support, -1, -1, model.id);
     this.handRest.copy(rig.supportGrip);
     return support;
   }
@@ -567,6 +598,7 @@ export class ViewModel {
     this.sidearmGroup?.removeFromParent();
     this.handMeshes = [];
     this.sleeves = [];
+    this.armSwap = 0;
     this.loaders = [];
     disposeMeshes([this.model?.group ?? null, this.looseHand, this.sidearmGroup], this.sharedResources);
     this.sidearmGroup = null;
@@ -791,6 +823,7 @@ export class ViewModel {
       // Both guns of a pair show their own magazine, so each indicator follows the same rounds.
       if (this.model.pistols) for (const gun of this.model.pistols) this.lightAmmo(gun.rig);
       else this.lightAmmo(this.model.rig);
+      if (p.reloadElapsed >= 0) this.keepInFrame(Math.max(reload.tilt, riseTilt));
       this.poseSleeves();
     }
 
@@ -800,12 +833,54 @@ export class ViewModel {
     }
   }
 
+  /**
+   * Keeps a hand on the gun inside the view and every glove and magazine at least `MIN_EYE_UNITS` from the eye, by moving the
+   * whole weapon: up for the first, away along its line of sight for the second. Both grow from nothing with the reload's tilt.
+   */
+  private keepInFrame(tilt: number): void {
+    const weight = THREE.MathUtils.clamp(tilt / FRAMING_TILT, 0, 1);
+    if (weight === 0 || !this.model || this.model.family === 'melee') return;
+    this.camera.updateMatrixWorld(true);
+    let lift = Infinity;
+    let nearest = Infinity;
+    for (const s of this.sleeves) {
+      s.glove.updateWorldMatrix(true, false);
+      FRAMED.setFromMatrixPosition(s.glove.matrixWorld).applyMatrix4(this.camera.matrixWorldInverse);
+      // Half the glove box's diagonal, so a turned glove's near corner counts too.
+      const half = s.glove.getWorldScale(FRAMED_SCALE).length() / 2;
+      if (isDrawn(s.glove)) nearest = Math.min(nearest, -FRAMED.z - half);
+      // The gun hand is the first of each gun; the loading hand may leave the view to fetch.
+      if (s.gunHand && isDrawn(s.glove)) lift = Math.min(lift, lowerEdgeY(-FRAMED.z) * GRIP_HAND_IN_VIEW - FRAMED.y);
+    }
+    for (const magazine of this.magazines()) {
+      if (!isDrawn(magazine)) continue;
+      FRAMED_BOX.setFromObject(magazine).applyMatrix4(this.camera.matrixWorldInverse);
+      // Only what is in the view: a magazine far out to the side or below is not seen, however near.
+      if (FRAMED_BOX.max.y > lowerEdgeY(-FRAMED_BOX.min.z)) nearest = Math.min(nearest, -FRAMED_BOX.max.z);
+    }
+    if (Number.isFinite(lift) && lift > 0) this.holder.position.y += lift * weight;
+    if (nearest < MIN_EYE_UNITS) this.holder.position.z -= (MIN_EYE_UNITS - nearest) * weight;
+  }
+
+  private magazines(): THREE.Object3D[] {
+    const pairs = this.pistols ? this.pistols.map((pistol) => pistol.magazine) : [this.magazine];
+    return pairs.flatMap((pair) => (pair ? [pair.magazine, pair.spare] : []));
+  }
+
   /** Registers a forearm built as `mesh`, so a reload can swing its elbow to the view. `glove` is the hand it hangs from. */
-  private trackSleeve(mesh: THREE.Mesh, glove: THREE.Object3D, into: THREE.Object3D, side: 1 | -1, lane: number, anchored = false): void {
+  private trackSleeve(mesh: THREE.Mesh, glove: THREE.Object3D, into: THREE.Object3D, side: 1 | -1, lane: number, gun: WeaponId, anchored = false): void {
     mesh.name = 'sleeve';
+    // The hammer's arm is swung whole about a shoulder and never reloads, so it keeps the length it was built with.
+    if (gun !== WEAPON.HAMMER) {
+      // Longer toward the elbow only: the wrist end stays where it was built.
+      const length = FOREARM_UNITS / placementFor(gun).scale;
+      mesh.translateZ((length - mesh.scale.z) / 2);
+      mesh.scale.z = length;
+    }
     mesh.userData.glove = glove;
     this.sleeves.push({
       mesh, glove, into, side, lane, anchored,
+      gunHand: !this.sleeves.some((s) => s.lane === lane),
       rest: { position: mesh.position.clone(), quaternion: mesh.quaternion.clone(), depth: mesh.scale.z, width: mesh.scale.x, height: mesh.scale.y },
     });
   }
@@ -822,7 +897,8 @@ export class ViewModel {
       if (share > 0) {
         s.glove.getWorldPosition(WRIST_LOCAL);
         s.into.worldToLocal(WRIST_LOCAL);
-        elbowInView(s.side === this.side ? 1 : -1, ELBOW_LOCAL);
+        CAMERA_WRIST.copy(WRIST_LOCAL).applyMatrix4(s.into.matrixWorld).applyMatrix4(this.camera.matrixWorldInverse);
+        elbowInView((s.side === this.side ? 1 : -1) * (1 - 2 * this.armSwap), ELBOW_LOCAL, CAMERA_WRIST);
         ELBOW_LOCAL.applyMatrix4(this.camera.matrixWorld);
         s.into.worldToLocal(ELBOW_LOCAL);
         WRIST_LOCAL.addScaledVector(KNOB.subVectors(ELBOW_LOCAL, WRIST_LOCAL).normalize(), WRIST_INSET_UNITS * share);
@@ -858,8 +934,10 @@ export class ViewModel {
       const shot = pistolShotPose(pistol.shotSeconds);
       const seat = pose.seatKick * SEAT_KICK_UNITS;
       pistol.group.position.copy(pistol.rest);
-      pistol.group.position.x += outward * other * YIELD_OUT_UNITS;
-      pistol.group.position.y += shot.recoil * PISTOL_KICK.riseUnits - seat * 0.5 - pose.dip * RELOAD_DIP_UNITS / this.placementNow.scale - other * YIELD_DOWN_UNITS;
+      const stow = smoothBlend(Math.min(1, other / STOW_TILT));
+      pistol.group.visible = stow < 1;
+      pistol.group.position.x += outward * stow * STOW_OUT_UNITS;
+      pistol.group.position.y += shot.recoil * PISTOL_KICK.riseUnits - seat * 0.5 - pose.dip * RELOAD_DIP_UNITS / this.placementNow.scale - stow * STOW_DOWN_UNITS;
       pistol.group.position.z += shot.recoil * PISTOL_KICK.backUnits + seat;
       pistol.group.rotation.set(shot.recoil * PISTOL_KICK.pitchRad + pose.tilt * RELOAD_PITCH, 0, -outward * pose.tilt * RELOAD_ROLL);
       this.moveGun(pistol.group, pose, -outward);
@@ -877,9 +955,11 @@ export class ViewModel {
   private poseLoader(pistol: ReturnType<typeof pistolAnimation>, pose: ReloadPose): void {
     const { loader } = pistol;
     if (!loader) return;
-    loader.visible = this.handsVisible && pose.hand > 0;
+    // This hand is the one that was holding the other pistol, so it waits until that one is out of the view.
+    const hand = pose.hand * THREE.MathUtils.clamp((pose.tilt - STOW_TILT) / LOADER_IN_TILT, 0, 1);
+    loader.visible = this.handsVisible && hand > 0;
     if (!loader.visible) return;
-    supportHandAt(pistol.loaderRig, pose, pistol.magazine, this.shellPickup, LOADER_AT);
+    supportHandAt(pistol.loaderRig, { ...pose, hand }, pistol.magazine, this.shellPickup, LOADER_AT);
     loader.position.copy(LOADER_AT).sub(LOADER_REST);
   }
 
@@ -944,6 +1024,7 @@ export class ViewModel {
     const rig = this.model?.rig;
     if (!rig || !this.model) return;
     this.armShare[0] = armShare(reloadTurn(pose, RELOAD_ROLL));
+    this.armSwap = rig.drum?.loader ? pose.supportFeed : 0;
     this.moveGun(this.model.group, pose);
     poseMagazines(this.magazine, pose, this.model?.spec.magazineDropRoll ?? 0.7);
     poseClip(rig, pose);

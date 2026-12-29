@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RF_ALIVE, RF_DROP, type EliminationSnapshot } from '@calindra-strike/shared';
+import { RF_ALIVE, RF_DROP, SURVIVOR_TEAM, ZOMBIE_TEAM, type EliminationSnapshot, waitsOutRound } from '@calindra-strike/shared';
 import { canRunSpectatorAction, canWatchEliminationRound, deathLookTarget, deathSpectateTargets, defaultWatchTeam } from '../src/game/spectate/death.ts';
 
 test('Debug Defusion death spectate lists only living teammates in cycling order, including skydivers', () => {
@@ -72,4 +72,12 @@ test('the death camera turns to the killer, then to who it already watches, then
   assert.equal(deathLookTarget(9, 5, [far, near], body)?.id, 5, 'keeps who it watches while they stay in view');
   assert.equal(deathLookTarget(-1, 5, [near], body)?.id, 4, 'the watched player left view: nearest again');
   assert.equal(deathLookTarget(-1, -1, [], body), null, 'nobody in view: the caller looks down at the body');
+});
+
+test('a dead zombie keeps its own view, because it respawns inside the round', () => {
+  const round: EliminationSnapshot = { kind: 'playing', number: 1, endsAt: 90_000, alive: 2, teamsAlive: [1, 1] };
+  assert.equal(canWatchEliminationRound({ mode: 'zumbi', phase: 'live' }, round, false, ZOMBIE_TEAM), false, 'it is back on its feet in 5 s');
+  assert.equal(canWatchEliminationRound({ mode: 'zumbi', phase: 'live' }, round, false, SURVIVOR_TEAM), true, 'a survivor is out until the next round');
+  assert.equal(waitsOutRound('zumbi', 'live', false, ZOMBIE_TEAM), false, 'and its idle clock keeps running');
+  assert.equal(waitsOutRound('zumbi', 'live', false, SURVIVOR_TEAM), true);
 });

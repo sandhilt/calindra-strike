@@ -34,6 +34,14 @@ const GURGLE_BED_HZ = 420;
 const GURGLE_BED_GAIN = 0.12;
 const GURGLE_POP_GAIN = 0.05;
 /** A shotgun's pellets can open several holes in one duct together; the hiss of one leak stands for them. */
+/** The alarm siren, synthesized: the two tones it wails between, the hum under them and its level (tuning values). */
+const SIREN_LOW_HZ = 440;
+const SIREN_HIGH_HZ = 880;
+const SIREN_HUM_HZ = 110;
+const SIREN_GAIN = 0.12;
+/** A cough is at full level this close and falls off beyond it (units). */
+const COUGH_FULL_LEVEL_UNITS = 160;
+
 const DUCT_HISS_GAP_SECONDS = 0.25;
 /** Tuning values of the hiss of air out of a shot duct: its filter (Hz), peak gain and the distance it holds full level. */
 const DUCT_HISS_HIGHPASS_HZ = 2400;
@@ -472,6 +480,57 @@ export class Sfx {
     const out = this.out(pos, 160);
     this.tone(out, t, 'sine', heavy ? 120 : 90, 45, heavy ? 0.18 : 0.1, heavy ? 0.35 : 0.18);
     this.noiseBurst(out, t, 500, 0.8, 0.004, heavy ? 0.15 : 0.08, heavy ? 0.25 : 0.14);
+  }
+
+  /**
+   * The server room alarm: a two-tone wail that rises and falls `wails` times over `seconds`, with a low hum under it.
+   * Everything is synthesized here, so no file is shipped. Heard everywhere, like the gale call, so it has no position.
+   */
+  siren(seconds: number, wails: number): void {
+    const t = this.ctx.currentTime;
+    const step = seconds / wails;
+    for (let i = 0; i < wails; i++) {
+      const at = t + i * step;
+      this.tone(this.master, at, 'sawtooth', SIREN_LOW_HZ, SIREN_HIGH_HZ, step * 0.5, SIREN_GAIN, 0.04);
+      this.tone(this.master, at + step * 0.5, 'sawtooth', SIREN_HIGH_HZ, SIREN_LOW_HZ, step * 0.5, SIREN_GAIN, 0.04);
+    }
+    this.tone(this.master, t, 'sine', SIREN_HUM_HZ, SIREN_HUM_HZ, seconds, SIREN_GAIN * 0.5, 0.2);
+  }
+
+  /** One cough of an infected player: a throat rasp with a chesty thump under it. Jittered, so a run of them is not a loop. */
+  cough(pos: Pos): void {
+    const t = this.ctx.currentTime;
+    const out = this.out(pos, COUGH_FULL_LEVEL_UNITS);
+    const jitter = 0.85 + Math.random() * 0.3;
+    this.noiseBurst(out, t, 900 * jitter, 1.1, 0.004, 0.09, 0.3);
+    this.noiseBurst(out, t + 0.05, 2600 * jitter, 2.2, 0.002, 0.13, 0.12, 'highpass');
+    this.tone(out, t, 'sine', 170 * jitter, 90 * jitter, 0.14, 0.18, 0.004);
+  }
+
+  /** An infected player hitting the floor: a dull body thud with a groan over it. */
+  infectedFall(pos: Pos): void {
+    const t = this.ctx.currentTime;
+    const out = this.out(pos, 220);
+    this.tone(out, t, 'sine', 110, 40, 0.26, 0.34, 0.006);
+    this.noiseBurst(out, t, 320, 0.7, 0.006, 0.2, 0.2, 'lowpass');
+    this.tone(out, t + 0.04, 'sawtooth', 150, 70, 0.5, 0.1, 0.05);
+  }
+
+  /** A survivor rising on the zombie side: a rising growl out of the groan. */
+  infectedRise(pos: Pos): void {
+    const t = this.ctx.currentTime;
+    const out = this.out(pos, 260);
+    this.tone(out, t, 'sawtooth', 70, 190, 0.7, 0.16, 0.08);
+    this.noiseBurst(out, t + 0.1, 500, 0.9, 0.05, 0.5, 0.14, 'lowpass');
+  }
+
+  /** A dose taken from an antidote cabinet: the latch, the hiss of the injector and a clean confirmation beep. */
+  antidote(pos: Pos): void {
+    const t = this.ctx.currentTime;
+    const out = this.out(pos, 180);
+    this.noiseBurst(out, t, 2400, 2.4, 0.002, 0.04, 0.16);
+    this.noiseBurst(out, t + 0.08, 5200, 0.8, 0.01, 0.22, 0.12, 'highpass');
+    this.tone(out, t + 0.3, 'triangle', 880, 1320, 0.14, 0.18, 0.004);
   }
 
   hitmarker(): void {

@@ -101,6 +101,12 @@ export function assignZombieSides(players: readonly { id: number; team: number; 
   return new Map(players.map((p) => [p.id, zombies.has(p.id) ? ZOMBIE_TEAM : SURVIVOR_TEAM]));
 }
 
+/** Whether a round puts this side back on its feet before the round ends: only the zombies of processo zumbi. */
+export const respawnsInRound = (mode: string, team: number): boolean => mode === 'zumbi' && team === ZOMBIE_TEAM;
+
+/** Whether a mode starts its players on the ground instead of in a glider over the map. */
+export const spawnsOnFoot = (mode: string): boolean => mode === 'zumbi';
+
 /** Only `becomeZombie` puts the hammer in the pistol's slot, so the packed state already tells both sides of the wire who is one. */
 export const isZombieState = (s: { secondary: WeaponId }): boolean => s.secondary === WEAPON.HAMMER;
 

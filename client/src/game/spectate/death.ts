@@ -49,8 +49,9 @@ export function deathLookTarget(
   return nearest;
 }
 
-export function canWatchEliminationRound(match: Pick<MatchInfo, 'mode' | 'phase'>, round: EliminationSnapshot | undefined, alive: boolean): boolean {
-  return round !== undefined && waitsOutRound(match.mode, match.phase, alive);
+/** `team` is the viewer's side: a zombie of processo zumbi respawns inside the round, so it never watches one out. */
+export function canWatchEliminationRound(match: Pick<MatchInfo, 'mode' | 'phase'>, round: EliminationSnapshot | undefined, alive: boolean, team = -1): boolean {
+  return round !== undefined && waitsOutRound(match.mode, match.phase, alive, team);
 }
 
 export function canRunSpectatorAction(action: SpectatorAction, audience: 'spectator' | 'eliminated'): boolean {

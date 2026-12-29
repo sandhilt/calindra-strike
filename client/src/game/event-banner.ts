@@ -1,9 +1,9 @@
 /**
  * Event skins for the one big centred banner. The eruption (3) outranks Black Friday (2), which outranks the others (1 each).
  */
-export type EventSkin = 'eruption' | 'black-friday' | 'lead' | 'round' | 'express';
+export type EventSkin = 'eruption' | 'alarm' | 'black-friday' | 'lead' | 'round' | 'express';
 
-const PRIORITY: Record<EventSkin, number> = { eruption: 3, 'black-friday': 2, lead: 1, round: 1, express: 1 };
+const PRIORITY: Record<EventSkin, number> = { eruption: 3, alarm: 2, 'black-friday': 2, lead: 1, round: 1, express: 1 };
 
 export interface EventBannerSlot<T extends { skin: EventSkin }> {
   shown: T | null;

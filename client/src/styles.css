@@ -951,6 +951,59 @@ input:focus-visible {
 
 .stamina.level-winded .stamina-track { animation: stamina-pulse 0.55s ease-in-out infinite alternate; }
 
+/* The viewer's own infection in processo zumbi: over the stamina bar, hidden until a claw lands. */
+.infection {
+  --level: #ffb020;
+  position: absolute;
+  bottom: 140px;
+  left: 0;
+  right: 0;
+  width: 280px;
+  margin: 0 auto;
+  color: var(--level);
+  font: 700 13px var(--mono);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.infection.active { opacity: 1; }
+.infection.stage-cough, .infection.stage-fallen { --level: var(--danger); }
+
+.infection-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.infection-head svg { width: 17px; height: 17px; flex: none; }
+.infection-label { flex: 1; }
+
+.infection-track {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--level) 40%, transparent);
+}
+
+.infection-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: currentColor;
+  transform-origin: left;
+  transition: transform 0.15s linear;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .infection.stage-cough .infection-track, .infection.stage-fallen .infection-track { animation: stamina-pulse 0.55s ease-in-out infinite alternate; }
+}
+
 /* Static red edge glow while winded: one box-shadow, no animation, no extra layer until it shows. */
 .stamina.level-winded::after {
   content: '';
@@ -3307,6 +3360,20 @@ input:focus-visible {
 }
 @keyframes eruption-pulse { from { opacity: 1; } to { opacity: 0.45; } }
 .event-banner[data-skin="round"][data-tone="draw"] { --tone: var(--muted, #9b9b94); }
+/* The alarm of processo zumbi: the siren's caption, red on black, while the siren runs. */
+.event-banner[data-skin="alarm"] {
+  --tone: #ff2a24;
+  color: #fff;
+  background: rgba(14, 4, 4, 0.92);
+  border: 3px solid var(--tone);
+  box-shadow: 0 0 0 4px #150303, 0 0 52px color-mix(in srgb, var(--tone) 60%, transparent);
+  animation: lead-in 4.5s ease-out both;
+}
+.event-banner[data-skin="alarm"] .alarm-big { color: var(--tone); font-size: clamp(26px, 5.4vw, 48px); font-weight: 900; line-height: 1; letter-spacing: 0.06em; text-transform: uppercase; text-shadow: 0 0 22px currentColor, 0 4px 0 #000; }
+.event-banner[data-skin="alarm"] .alarm-caption { font-size: clamp(14px, 2.6vw, 22px); font-weight: 700; color: #fff; text-shadow: 0 2px 0 #000; }
+@media (prefers-reduced-motion: no-preference) {
+  .event-banner[data-skin="alarm"] .alarm-big { animation: eruption-pulse 0.5s ease-in-out infinite alternate; }
+}
 .event-banner[data-skin="round"] .event-kicker { font-size: clamp(11px, 2vw, 14px); font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); }
 .event-banner[data-skin="round"] .round-big, .event-banner[data-skin="express"] .round-big { color: var(--tone); font-size: clamp(30px, 6.5vw, 60px); font-weight: 900; line-height: 1; letter-spacing: 0.04em; text-transform: uppercase; text-shadow: 0 0 22px currentColor, 0 4px 0 #000; }
 .event-banner[data-skin="round"] .round-verb, .event-banner[data-skin="express"] .round-verb { font-size: clamp(13px, 2.4vw, 20px); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; }

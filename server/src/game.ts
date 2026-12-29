@@ -130,7 +130,7 @@ import {
   ZPC_OBJECTIVE_REWARD,
   ZPC_START_BALANCE,
   realmPairFor, weatherSightUnits,
-  ANTIDOTE_COOLDOWN_TICKS, antidoteAt, takesAntidote, type AntidotePoint,
+  ANTIDOTE_COOLDOWN_TICKS, antidoteAt, spawnsOnFoot, takesAntidote, type AntidotePoint,
   assignZombieSides, becomeZombie, clawInfection, HEALTHY, infectionPercent, interruptReboot, startZombieObjective, stepInfection, stepZombieObjective,
   SURVIVOR_TEAM, ZOMBIE_CLAW_DAMAGE, ZOMBIE_FACTIONS, ZOMBIE_RESPAWN_TICKS, ZOMBIE_TEAM, zombieCount, zombieOutcome, zombieRoundEnd, RF_COUGH, RF_FALLEN,
   type Infection, type ZombieObjective, type ZombieSnapshot,
@@ -1265,7 +1265,7 @@ export class Game {
     if (!timeout) return;
     for (const p of [...this.players.values()]) {
       if (p.brain || isPending(p)) continue;
-      if (this.phase === 'podium' || waitsOutRound(this.mode, this.phase, p.alive)) p.lastActiveAt = now;
+      if (this.phase === 'podium' || waitsOutRound(this.mode, this.phase, p.alive, p.team)) p.lastActiveAt = now;
       else if (now - p.lastActiveAt >= timeout) this.kick(p, 'idle');
     }
   }
@@ -2033,7 +2033,7 @@ export class Game {
     if (isPending(p)) return;
     this.releaseShelter(p.id);
     this.dropObjective(p);
-    const footing = this.mode === 'zumbi' ? this.zombieFooting(p) : null;
+    const footing = spawnsOnFoot(this.mode) ? this.zombieFooting(p) : null;
     if (footing) {
       spawnState(p.state, footing.x, footing.y, footing.z, footing.yaw, this.spawnPrimary(p));
       p.state.dropping = false;

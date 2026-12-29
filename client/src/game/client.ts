@@ -2,6 +2,14 @@ import { clearFallSide, fallSpec } from './render/corpse-fall.ts';
 import { stationMusicBuffer } from './music/audio-buffer.ts';
 import {
   BTN,
+  ZOMBIE_TEAM,
+  antidoteAt,
+  inTerminalReach,
+  RF_COUGH,
+  RF_FALLEN,
+  type AlarmEvent,
+  type InfectionEvent,
+  type ZombieSnapshot,
   IDLE_WARNING_LEAD_MS,
   isActiveCommand, waitsOutRound,
   type Readiness,
@@ -167,7 +175,7 @@ import { SHIELD_SPARK_HEIGHT_UNITS, blockCue, shieldSpark } from './shield-view.
 import { sinceRap } from './render/jam-anim.ts';
 import { SuppliesView } from './render/supply.ts';
 import { SUPPLY_LOOKS, supplyKindOfEvent } from './render/supply-look.ts';
-import { Avatar, playerLook } from './render/avatar.ts';
+import { Avatar, playerLook, uniformLook, type AvatarLook } from './render/avatar.ts';
 import type { GroundAt } from './render/debris-sim.ts';
 import { Wader } from './wading.ts';
 import { Effects } from './render/effects.ts';
@@ -190,6 +198,10 @@ import { weatherBedLevels } from './weather-bed.ts';
 import { NO_OUTFIT, lavaDrains, onDuct, type OutfitId } from '@calindra-strike/shared';
 import { avatarsNeedRebuild, sidesRepainted } from './look-rebuild.ts';
 import { AntidoteView } from './render/antidote.ts';
+import { CoughChoir, type Cougher } from './cough-choir.ts';
+import { spawnsOnFoot } from '@calindra-strike/shared';
+import { infectionHud, rebootProgress, zombiePrompt, zombieRole, zombieStatus } from './zombie.ts';
+import { ALARM_CAPTION, ALARM_SECONDS, ALARM_SPEECH, ALARM_WAILS, alarmTitle } from './alarm.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { pistolLoading, type PistolHand } from './render/dual-pistols.ts';
@@ -254,6 +266,8 @@ interface Remote {
   firedAt: number;
   reload: ReloadPlayback;
   wader: Wader;
+  /** Processo zumbi: the server ms this player was first seen coughing, 0 while it is not. */
+  coughAt: number;
   /** Burn level 0 to 1 and the fire's tilt and stature (`stepRemoteBurn`). */
   burn: number;
   burnTilt: BurnLean;
@@ -495,6 +509,15 @@ export class ClientGame {
   private antidoteView: AntidoteView | null = null;
   /** Per antidote cabinet of the map: whether it holds a dose now (processo zumbi). */
   private antidoteReady: boolean[] = [];
+  /** Per antidote cabinet: the server ms it holds its next dose, 0 while it holds one. */
+  private antidoteAgainAt: readonly number[] = [];
+  /** Processo zumbi: the round the server last sent (`zu`), null while none plays. */
+  private zombieRound: ZombieSnapshot | null = null;
+  /** Processo zumbi: the viewer's own meter (`inf`), absent until a claw lands. */
+  private infection: [percent: number, until: number] | undefined;
+  /** Processo zumbi: the server ms the viewer's own cough began, 0 while they are not coughing. */
+  private myCoughAt = 0;
+  private readonly choir = new CoughChoir();
   /** Whether each supply stand of the map is full, from the last snapshot. */
   private supplyFull: boolean[] = [];
 
@@ -933,6 +956,12 @@ export class ClientGame {
     this.view.setSleeveColor(this.nameOf(this.myId).color);
   }
 
+  /** How a player is drawn: the uniform of their side in processo zumbi, their outfit everywhere else. */
+  private lookFor(id: number, team = this.names.get(id)?.team ?? -1): AvatarLook {
+    if (this.match.mode === 'zumbi') return uniformLook(team === ZOMBIE_TEAM ? 'zombie' : 'task-force');
+    return playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode));
+  }
+
   private dropAvatar(id: number): void {
     const r = this.remotes.get(id);
     if (!r) return;
@@ -1297,9 +1326,9 @@ export class ClientGame {
         this.prev.set(this.me.x, this.me.y, this.me.z);
         this.eye = STANCES[this.me.stance].eye;
         this.correction.set(0, 0, 0);
-        // Skydivers face the centre of the arena below.
-        this.input.yaw = Math.atan2(this.me.x, this.me.z);
-        this.input.pitch = -0.55;
+        // Skydivers face the centre of the arena below; a player stood on their feet keeps the server's own facing.
+        this.input.yaw = this.me.dropping ? Math.atan2(this.me.x, this.me.z) : this.me.yaw;
+        this.input.pitch = this.me.dropping ? -0.55 : 0;
         this.hud.setDeath(null);
         this.setViewWeapon(this.me.weapon);
       } else {
@@ -1339,7 +1368,7 @@ export class ClientGame {
       let r = this.remotes.get(id);
       if (!r) {
         const n = this.nameOf(id);
-        r = { id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode))), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader(), burn: 0, burnTilt: { x: 0, z: 0 }, burnHeight: 1 };
+        r = { id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, this.lookFor(id)), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader(), coughAt: 0, burn: 0, burnTilt: { x: 0, z: 0 }, burnHeight: 1 };
         this.scene.add(r.avatar.root);
         this.remotes.set(id, r);
       }
@@ -1354,7 +1383,10 @@ export class ClientGame {
     }
 
     this.supplyFull = m.su.map((readyAt) => readyAt === 0);
+    this.antidoteAgainAt = m.an ?? [];
     this.antidoteReady = (this.map.antidotes ?? []).map((_, at) => (m.an?.[at] ?? 0) === 0);
+    this.zombieRound = this.match.mode === 'zumbi' && this.match.phase === 'live' ? m.zu ?? null : null;
+    this.infection = this.zombieRound ? m.inf : undefined;
     this.lootSpots = m.lb.flatMap((row) => { const spot = lootFromRow(row); return spot ? [spot] : []; });
     this.lootView?.sync(this.lootSpots);
     const present = new Set<number>();
@@ -1396,6 +1428,15 @@ export class ClientGame {
       }
       case 'bomb':
         this.onBombEvent(e);
+        break;
+      case 'alarm':
+        this.onAlarm(e);
+        break;
+      case 'infection':
+        this.onInfection(e);
+        break;
+      case 'antidote':
+        this.onAntidote(e);
         break;
       case 'lunch':
         this.onLunchEvent(e);
@@ -1956,6 +1997,16 @@ export class ClientGame {
 
   private updateBombHud(hud: Hud, now: number): void {
     const bomb = this.bomb;
+    if (this.match.mode === 'zumbi') {
+      hud.setBomb({
+        text: zombieStatus(this.zombieRound, now, this.myId, (id) => this.nameOf(id).name, this.controlLabels.use),
+        plant: rebootProgress(this.zombieRound, now),
+        role: this.spectator ? null : zombieRole(this.zombieRound, this.myTeam),
+        blackFriday: false, carry: null, activity: null,
+      });
+      hud.setDefuse(null);
+      return;
+    }
     if (!bomb) {
       const lunch = this.lunch;
       const role = this.spectator ? null
@@ -1978,6 +2029,59 @@ export class ClientGame {
     hud.setDefuse(defusing ? { variant: bomb.variant, progress: defuseProgress(bomb, now), timeMs: now } : defuseBannerScene(this.defuseBanner, now));
   }
 
+  /** The siren, the spoken warning and the caption. The speech rides the radio channel, so it never cuts the announcer. */
+  private onAlarm(e: AlarmEvent): void {
+    this.sfx.siren(ALARM_SECONDS, ALARM_WAILS);
+    if (this.settings.radioVoice) this.speakRadio(ALARM_SPEECH, this.settings.volume);
+    this.hud.announceAlarm(alarmTitle(e.what), ALARM_CAPTION, ALARM_SECONDS * 1000);
+    this.hud.info(ALARM_CAPTION, '#ff5b4d');
+  }
+
+  /** The stages of somebody's infection: the cough is left to the choir, the fall and the rise have one sound each. */
+  private onInfection(e: InfectionEvent): void {
+    const who = this.nameOf(e.id);
+    const at = this.playerPosition(e.id);
+    if (e.what === 'fall') {
+      this.sfx.infectedFall(at);
+      this.hud.info(`${who.name} caiu infectado`, who.color);
+    }
+    if (e.what === 'rise') {
+      this.sfx.infectedRise(at);
+      this.hud.info(`${who.name} virou zumbi`, this.teams()[ZOMBIE_TEAM].color);
+    }
+  }
+
+  /** A dose taken: the cabinet goes dull at once, without waiting for the next snapshot. */
+  private onAntidote(e: { id: number; at: number }): void {
+    this.sfx.antidote(this.playerPosition(e.id));
+    this.antidoteReady = this.antidoteReady.map((ready, at) => (at === e.at ? false : ready));
+    if (e.id === this.myId) this.hud.info('Antídoto tomado: infecção zerada', '#2fd16a');
+  }
+
+  /** Where a player is now, as the client last saw them; null for one it does not draw, so the sound plays flat. */
+  private playerPosition(id: number): { x: number; y: number; z: number } | null {
+    if (id === this.myId) return null;
+    const last = this.remotes.get(id)?.buf.at(-1);
+    return last ? { x: last.x, y: last.y + 40, z: last.z } : null;
+  }
+
+  /** The line over the ammo in processo zumbi: what USE does at the terminal or at the cabinet the player stands at. */
+  private zombiePromptLine(s: PlayerState, now: number): string | null {
+    const terminal = this.map.terminal;
+    const at = antidoteAt(this.map.antidotes ?? [], s);
+    const next = at < 0 ? 0 : (this.antidoteAgainAt[at] ?? 0) - now;
+    return zombiePrompt({
+      alive: this.alive && this.spectator === null,
+      zombie: this.myTeam === ZOMBIE_TEAM,
+      fallen: s.fallen,
+      round: this.zombieRound,
+      atTerminal: terminal !== undefined && inTerminalReach(terminal, s),
+      antidote: { at, ready: this.antidoteReady[at] ?? false, inMs: next },
+      percent: this.infection?.[0] ?? 0,
+      useKey: this.controlLabels.use,
+    });
+  }
+
   /** Whose hands the full-size laptop shows: yours, or the followed player's in first person; -1 for the other spectator cameras. */
   private laptopViewerId(): number {
     if (!this.spectator) return this.myId;
@@ -1994,8 +2098,8 @@ export class ClientGame {
     else this.hud.clearModeBrief();
   }
 
-  private briefViewer(): { spectator: boolean; dropping: boolean } {
-    return { spectator: this.spectator !== null, dropping: this.alive && this.serverState.dropping };
+  private briefViewer(): { spectator: boolean; dropping: boolean; onFoot: boolean } {
+    return { spectator: this.spectator !== null, dropping: this.alive && this.serverState.dropping, onFoot: spawnsOnFoot(this.match.mode) };
   }
 
   /**
@@ -2140,7 +2244,7 @@ export class ClientGame {
     const wearsVest = (r: ResultRow) => r.id === this.myId
       ? this.alive && this.me.armor > 0
       : ((this.remotes.get(r.id)?.buf.at(-1)?.flags ?? 0) & RF_VEST) !== 0;
-    this.podium.setResults(featured.slice(0, 3), colorFor, (r) => playerLook(r.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(info.mode)), wearsVest);
+    this.podium.setResults(featured.slice(0, 3), colorFor, (r) => (info.mode === 'zumbi' ? uniformLook(r.team === ZOMBIE_TEAM ? 'zombie' : 'task-force') : playerLook(r.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(info.mode))), wearsVest);
     this.hud.setVisible(false);
     this.sfx.fanfare();
     this.sfx.setWind(0);
@@ -2909,6 +3013,7 @@ export class ClientGame {
     this.updateCamera(dt);
     this.shakeCamera();
     this.updateRemotes(dt);
+    this.updateCoughs();
     this.updateCarrapetaView();
     this.updateBurn(dt);
     for (const a of this.airdrops.values()) a.update(dt, this.elapsed, this.camera.position);
@@ -3015,7 +3120,7 @@ export class ClientGame {
   }
 
   private deadWatchingRound(): boolean {
-    return !this.spectator && canWatchEliminationRound(this.match, this.elimination, this.alive);
+    return !this.spectator && canWatchEliminationRound(this.match, this.elimination, this.alive, this.myTeam);
   }
 
   private watching(): boolean {
@@ -3296,6 +3401,8 @@ export class ClientGame {
       } else if (wasVisible && wade === 'thud') this.sfx.land(r.dropping, pos);
       r.ground = ground;
       r.dropping = dropping;
+      const coughing = (s.flags & RF_COUGH) !== 0;
+      r.coughAt = coughing ? r.coughAt || this.serverNow() : 0;
       r.avatar.setWeapon(s.w as WeaponId, this.skinOf(r.id, s.flags), (s.flags & RF_SHIELD) !== 0);
       r.avatar.setVest((s.flags & RF_VEST) !== 0);
       this.remoteReloadSounds(r, s);
@@ -3324,6 +3431,8 @@ export class ClientGame {
         reloading: (s.flags & RF_RELOAD) !== 0,
         aiming: (s.flags & RF_AIM) !== 0,
         shieldUp: (s.flags & RF_SHIELD_UP) !== 0,
+        coughFor: r.coughAt > 0 ? (this.serverNow() - r.coughAt) / 1000 : undefined,
+        fallen: (s.flags & RF_FALLEN) !== 0,
       });
       this.stepRemoteBurn(r, s, dt, fromX, fromZ, dropping, stance, sliding);
       // name tags only up close or when aimed at (no wallhack-style radar)
@@ -3333,6 +3442,28 @@ export class ClientGame {
       r.avatar.showTag(this.isTeammate(r.id) || dist < 380 || aim > 0.9985 || dropping);
       r.avatar.setTagFade(this.fogVisibilityAt(fogDepthV.set(s.x, s.y, s.z)));
     }
+  }
+
+  /**
+   * The coughing bodies sound off. The viewer's own cough always plays; of the others only the two nearest within
+   * `COUGH_AUDIBLE_UNITS`, and never two inside `COUGH_GAP_MS`, so a crowd of infected is not a choir (`CoughChoir`).
+   */
+  private updateCoughs(): void {
+    const now = this.serverNow();
+    const mine = this.alive && this.spectator === null && this.me.coughing;
+    this.myCoughAt = mine ? this.myCoughAt || now : 0;
+    const coughers: Cougher[] = mine ? [{ id: this.myId, own: true, distanceUnits: 0 }] : [];
+    for (const r of this.remotes.values()) {
+      if (r.coughAt === 0) continue;
+      const last = r.buf.at(-1);
+      if (!last) continue;
+      coughers.push({ id: r.id, own: false, distanceUnits: this.camera.position.distanceTo(v3.set(last.x, last.y, last.z)) });
+    }
+    if (coughers.length === 0) {
+      this.choir.clear();
+      return;
+    }
+    for (const id of this.choir.step(now, coughers)) this.sfx.cough(this.playerPosition(id));
   }
 
   /** Snapshots only carry the reload flag, so another player's reload is timed locally from the moment it turns on. */
@@ -3400,6 +3531,8 @@ export class ClientGame {
     this.updateEconomyHud(now);
     hud.setJamNotice(jamNotice(this.settings.bindings, { weaponJam: this.match.weaponJam, alive: this.alive && this.spectator === null, raps: s.jam[s.weapon] }));
     hud.setLootHint(lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', economy: this.match.economy !== undefined, alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots }));
+    hud.setInfection(this.spectator ? null : infectionHud(this.infection, now, s));
+    if (this.match.mode === 'zumbi') hud.setLootHint(this.zombiePromptLine(s, now));
     const showStamina = !this.spectator && this.alive && (s.sprinting || s.winded || s.stamina < STAMINA_MAX);
     hud.setStamina(s.stamina / STAMINA_MAX, showStamina, showStamina && s.winded);
     hud.setStance(s.stance, this.alive, s.lean);

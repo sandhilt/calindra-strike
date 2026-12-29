@@ -10,6 +10,7 @@ import { dropEventBanner, emptyEventSlot, finishEventBanner, offerEventBanner, t
 import type { LeadBanner } from '../game/lead-banner.ts';
 import type { EruptionBanner } from '../game/eruption.ts';
 import type { RoundBanner } from '../game/round-banner.ts';
+import type { InfectionHud } from '../game/zombie.ts';
 import type { LunchRow } from '../game/lunch.ts';
 import { paintLaptopOverlay, type LaptopOverlayScene } from '../game/laptop/overlay.ts';
 import type { BombActivity } from '../game/spectate/activity.ts';
@@ -198,6 +199,12 @@ export class Hud {
     h('div', { class: 'stamina-head' }, [svg(ICONS.stamina), h('span', { class: 'stamina-name', text: 'fôlego' }), h('span', { class: 'stamina-winded', text: 'sem fôlego' }), this.staminaPct]),
     h('div', { class: 'stamina-track' }, [this.staminaFill, h('u', { class: 'stamina-tick', style: `left:${STAMINA_RESUME_FRACTION * 100}%` })]),
   ]);
+  private readonly infectionFill = h('i', { style: 'transform:scaleX(0)' });
+  private readonly infectionLabel = h('span', { class: 'infection-label' });
+  private readonly infectionBar = h('div', { class: 'infection stage-meter', role: 'meter', 'aria-label': 'infecção', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0', 'aria-hidden': 'true' }, [
+    h('div', { class: 'infection-head' }, [svg(ICONS.bug), this.infectionLabel]),
+    h('div', { class: 'infection-track' }, [this.infectionFill]),
+  ]);
   private staminaPercent = 100;
   private staminaVisible = false;
   private staminaLevel: StaminaLevel = 'ok';
@@ -339,6 +346,7 @@ export class Hud {
       this.bombActivity,
       this.defuseCanvas,
       this.staminaBar,
+      this.infectionBar,
       h('div', { class: 'vitals' }, [this.teamBadge, this.friendlyFireBadge, this.hp, this.armor, this.stanceChip]),
       h('div', { class: 'ammo' }, [this.reloadBar, h('div', { class: 'main glass' }, [this.wBox, this.ammoCount]), this.slotsEl]),
       this.ch,
@@ -867,6 +875,30 @@ export class Hud {
       this.staminaBar.classList.replace(`level-${this.staminaLevel}`, `level-${level}`);
       this.staminaLevel = level;
     }
+  }
+
+  /**
+   * The viewer's own infection under the crosshair: hidden while clean, filling with each claw, then red through the
+   * cough and the fall. Text and CSS only, so it costs nothing on the performance tier.
+   */
+  setInfection(view: InfectionHud | null): void {
+    this.set('infection', JSON.stringify(view), () => {
+      this.infectionBar.classList.toggle('active', view !== null);
+      this.infectionBar.setAttribute('aria-hidden', String(view === null));
+      if (!view) return;
+      this.infectionBar.className = `infection active stage-${view.stage}`;
+      this.infectionBar.setAttribute('aria-valuenow', String(Math.round(view.percent)));
+      this.infectionFill.style.transform = `scaleX(${view.percent / 100})`;
+      this.infectionLabel.textContent = view.label;
+    });
+  }
+
+  /** The siren's caption: the one big banner in its alarm skin, red and loud, for as long as the siren runs. */
+  announceAlarm(title: string, caption: string, durationMs: number): void {
+    this.offerEvent({ skin: 'alarm', durationMs, nodes: [
+      h('b', { class: 'alarm-big', text: title }),
+      h('span', { class: 'alarm-caption', text: caption }),
+    ] });
   }
 
   setVitals(hp: number, armor: number): void {

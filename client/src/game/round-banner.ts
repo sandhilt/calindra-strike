@@ -49,7 +49,8 @@ export interface RoundBanner {
 export function roundBanner(moment: RoundMoment): RoundBanner | null {
   if (!isEliminationMode(moment.mode) || moment.matchEnds) return null;
   const title = `Rodada ${moment.number}`;
-  if (moment.winner === null) return { title, subtitle: 'Rodada empatada', tone: 'draw', color: '' };
+  // Nobody won: the sides were tied in LMS and Gincana, and in processo zumbi the round had no zombie, so it counted for nobody.
+  if (moment.winner === null) return { title, subtitle: moment.mode === 'zumbi' ? 'Rodada anulada' : 'Rodada empatada', tone: 'draw', color: '' };
   // A spectator (viewer -1) holds no side, so they only ever see the winner's name.
   const seated = moment.viewer >= 0;
   if (seated && moment.winner === moment.viewer) {

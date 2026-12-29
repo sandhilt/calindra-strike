@@ -1,5 +1,5 @@
 import { AVATAR_HEAD_WIDTH, AVATAR_HEAD_Y, AVATAR_HIP_Y, AVATAR_LEG_OFFSET, AVATAR_PACK_DEPTH, AVATAR_PACK_Z, AVATAR_TORSO_DEPTH, AVATAR_TORSO_WIDTH } from './avatar-proportions.ts';
-import { NO_OUTFIT, type OutfitId, STANCE, STANCES, type Stance, WEAPON, type WeaponId } from '@calindra-strike/shared';
+import { coughOffsetsTicks, NO_OUTFIT, type OutfitId, STANCE, STANCES, type Stance, TICK_MS, WEAPON, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { smoothBlend, stepBlend } from './movement-pose.ts';
 import { ADS_BLEND_SECONDS } from './ads-view.ts';
@@ -149,7 +149,33 @@ export interface AvatarPose {
   shieldUp?: boolean;
   /** Sitting on a seat (a food court chair or bench): hips on the seat, thighs forward, shins down, over `SEAT_BLEND_SECONDS`. Absent counts as false. */
   seated?: boolean;
+  /** Processo zumbi: seconds since this player's cough began. The body hunches and jerks on the server's own cough timeline. Absent: not coughing. */
+  coughFor?: number;
+  /** Processo zumbi: down with the infection, limp on the floor until it rises as a zombie. Absent counts as false. */
+  fallen?: boolean;
 }
+
+/** The cough: how far the torso stays hunched, how far each cough throws it and how long that jerk lasts (radians, seconds, tuning). */
+const COUGH_HUNCH_RAD = 0.4;
+const COUGH_JOLT_RAD = 0.5;
+const COUGH_JOLT_SECONDS = 0.35;
+/** The same timeline the server and the cough sounds run on, in seconds from the start of the cough. */
+const COUGH_TIMES_SECONDS: readonly number[] = coughOffsetsTicks().map((ticks) => (ticks * TICK_MS) / 1000);
+
+/** How hard the body is jerking, 1 at a cough and 0 once it has settled. */
+export function coughJolt(seconds: number): number {
+  let last = -Infinity;
+  for (const at of COUGH_TIMES_SECONDS) if (at <= seconds) last = at;
+  const since = seconds - last;
+  return since >= COUGH_JOLT_SECONDS ? 0 : 1 - since / COUGH_JOLT_SECONDS;
+}
+
+/** The fall: how long the body takes to go limp, and how it lies once it has (seconds, radians, tuning). */
+const FALL_BLEND_SECONDS = 0.45;
+const FALLEN_ARMS_RAD = -1.1;
+const FALLEN_ROLL_RAD = 0.3;
+const FALLEN_SPLAY_RAD = 0.22;
+const FALLEN_HEAD_RAD = -0.45;
 
 /** Hip height of a figure sitting on a food court seat: the chair is 18 units high and the pelvis sits on it (model units, tuning). */
 const SEAT_HIP_UNITS = 19;
@@ -222,6 +248,8 @@ export class Avatar {
   private weaponSkin: WeaponSkin = 'standard';
   private phase = 0;
   private recoil = 0;
+  private coughT = 0;
+  private fallT = 0;
   private pistolShots = 0;
   private lastPistol: PistolHand = 0;
   private readonly materials: THREE.MeshStandardMaterial[] = [];
@@ -533,6 +561,8 @@ export class Avatar {
   }
 
   update(dt: number, p: AvatarPose): void {
+    this.coughT = stepBlend(this.coughT, p.coughFor !== undefined, dt);
+    this.fallT = stepBlend(this.fallT, p.fallen === true, dt, FALL_BLEND_SECONDS);
     this.crouchT = stepBlend(this.crouchT, p.stance === STANCE.CROUCH, dt);
     this.sprintT = stepBlend(this.sprintT, p.sprinting, dt);
     this.slideT = stepBlend(this.slideT, p.sliding, dt);
@@ -585,6 +615,24 @@ export class Avatar {
       this.legL.rotation.x = 0.25;
       this.legR.rotation.x = 0.1;
       this.canopy.rotation.z = Math.sin(performance.now() / 400) * 0.06;
+    }
+
+    // The infection last: it bends a body the stances have already posed.
+    const hunch = smoothBlend(this.coughT) * (COUGH_HUNCH_RAD + COUGH_JOLT_RAD * coughJolt(p.coughFor ?? 0));
+    if (hunch > 0) {
+      this.upper.rotation.x += hunch;
+      this.head.rotation.x += hunch * 0.6;
+      this.mount.rotation.x += hunch * 0.5;
+    }
+    const limp = smoothBlend(this.fallT);
+    if (limp > 0) {
+      this.mount.rotation.x = THREE.MathUtils.lerp(this.mount.rotation.x, FALLEN_ARMS_RAD, limp);
+      this.upper.rotation.z += FALLEN_ROLL_RAD * limp;
+      this.head.rotation.x += FALLEN_HEAD_RAD * limp;
+      this.legL.rotation.z = FALLEN_SPLAY_RAD * limp;
+      this.legR.rotation.z = -FALLEN_SPLAY_RAD * limp;
+    } else if (this.legL.rotation.z !== 0) {
+      this.legL.rotation.z = this.legR.rotation.z = 0;
     }
 
     const ghost = p.protect && Math.floor(performance.now() / 120) % 2 === 0;

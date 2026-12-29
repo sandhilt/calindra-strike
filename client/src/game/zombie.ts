@@ -1,0 +1,93 @@
+import {
+  SURVIVOR_TEAM, ZOMBIE_REBOOT_HOLD_TICKS, TICK_MS, ZOMBIE_TEAM, type ZombieSnapshot,
+} from '@calindra-strike/shared';
+import type { BombRole } from './bomb.ts';
+
+/** How long one uninterrupted hold at the terminal takes (ms), the length the progress bar fills over. */
+export const REBOOT_HOLD_MS = ZOMBIE_REBOOT_HOLD_TICKS * TICK_MS;
+
+const seconds = (ms: number): number => Math.max(0, Math.ceil(ms / 1000));
+
+/** What the viewer is doing in processo zumbi, as the badge over the HUD: null outside the mode or while no round plays. */
+export function zombieRole(round: ZombieSnapshot | null, team: number): BombRole | null {
+  if (!round) return null;
+  if (team === ZOMBIE_TEAM) {
+    return { side: 'attack', label: 'Tsunami de zumbis', goal: 'Infecte todos antes do reinício' };
+  }
+  if (team !== SURVIVOR_TEAM) return null;
+  const goal = round.phase === 'survive' ? 'Sobreviva até o terminal abrir'
+    : round.phase === 'reboot' ? 'Reinicie o sistema no terminal'
+      : 'Vá até o ponto de saída';
+  return { side: 'defend', label: 'Task Manager Force', goal };
+}
+
+/** The status line over the HUD: the phase, its clock and who is at the terminal. Null while no round plays. */
+export function zombieStatus(round: ZombieSnapshot | null, now: number, viewerId: number, nameOf: (id: number) => string, useKey: string): string | null {
+  if (!round) return null;
+  if (round.phase === 'survive') return `Terminal trancado · abre em ${seconds(round.until - now)} s`;
+  if (round.phase === 'escape') return 'Sistema reiniciado · corra para a saída';
+  const left = `${seconds(round.until - now)} s`;
+  if (!round.reboot) return `Terminal aberto · segure ${useKey} nele para reiniciar · ${left}`;
+  const who = round.reboot.by === viewerId ? 'Você reinicia' : `${nameOf(round.reboot.by)} reinicia`;
+  return `${who} o sistema · ${left}`;
+}
+
+/** How far the hold at the terminal has come, 0 to 1, or -1 when nobody holds it. */
+export function rebootProgress(round: ZombieSnapshot | null, now: number): number {
+  if (!round?.reboot) return -1;
+  const left = Math.min(REBOOT_HOLD_MS, Math.max(0, round.reboot.doneAt - now));
+  return 1 - left / REBOOT_HOLD_MS;
+}
+
+/** The viewer's own infection, as the meter under the crosshair shows it. */
+export interface InfectionHud {
+  /** 0 to 100. */
+  readonly percent: number;
+  readonly stage: 'meter' | 'cough' | 'fallen';
+  readonly label: string;
+}
+
+/**
+ * The viewer's own meter: null for a clean one, so the bar only appears once a claw has landed. `inf` is the snapshot
+ * field ([percent, until]); the stage comes from the player's own state, which the server packs with it.
+ */
+export function infectionHud(inf: readonly [number, number] | undefined, now: number, me: { readonly coughing: boolean; readonly fallen: boolean }): InfectionHud | null {
+  if (!inf) return null;
+  const [percent, until] = inf;
+  if (me.fallen) return { percent: 100, stage: 'fallen', label: `caído · vira zumbi em ${seconds(until - now)} s` };
+  if (me.coughing) return { percent: 100, stage: 'cough', label: `tossindo · você cai em ${seconds(until - now)} s` };
+  if (percent <= 0) return null;
+  return { percent, stage: 'meter', label: `${Math.round(percent)}% infectado` };
+}
+
+/** What the player is standing at in processo zumbi, as the client reads it from its own copy of the map. */
+export interface ZombieReach {
+  readonly alive: boolean;
+  readonly zombie: boolean;
+  readonly fallen: boolean;
+  readonly round: ZombieSnapshot | null;
+  /** The viewer stands within reach of the reboot terminal. */
+  readonly atTerminal: boolean;
+  /** The antidote cabinet in reach and whether it holds a dose; `at` is -1 when none is in reach. */
+  readonly antidote: { readonly at: number; readonly ready: boolean; readonly inMs: number };
+  /** The viewer's own meter, 0 to 100. */
+  readonly percent: number;
+  readonly useKey: string;
+}
+
+/**
+ * The line over the ammo telling the player what USE does where they stand: the terminal first, then the cabinet. Null
+ * when USE does nothing there. A zombie is told nothing: it works neither.
+ */
+export function zombiePrompt(reach: ZombieReach): string | null {
+  if (!reach.round || !reach.alive || reach.zombie || reach.fallen) return null;
+  if (reach.atTerminal) {
+    if (reach.round.phase === 'survive') return 'Terminal trancado · aguarde o alarme';
+    if (reach.round.phase === 'reboot') return `${reach.useKey} · reiniciar o sistema`;
+  }
+  if (reach.antidote.at < 0) return null;
+  if (!reach.antidote.ready) return `Antídoto em preparo · ${seconds(reach.antidote.inMs)} s`;
+  if (reach.percent >= 100) return 'Antídoto não cura mais: a infecção fechou';
+  if (reach.percent <= 0) return 'Antídoto pronto · nada a curar';
+  return `${reach.useKey} · tomar o antídoto`;
+}

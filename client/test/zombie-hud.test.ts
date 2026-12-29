@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { ZombieSnapshot } from '@calindra-strike/shared';
+import { REBOOT_HOLD_MS, infectionHud, rebootProgress, zombiePrompt, zombieRole, zombieStatus } from '../src/game/zombie.ts';
+
+const NOW = 100_000;
+const nameOf = (id: number) => `P${id}`;
+const round = (over: Partial<ZombieSnapshot> = {}): ZombieSnapshot => ({ phase: 'survive', until: NOW + 12_000, ...over });
+
+describe('processo zumbi HUD', () => {
+  it('names each side and what it must do now', () => {
+    assert.partialDeepStrictEqual(zombieRole(round(), 0), { side: 'defend', label: 'Task Manager Force' });
+    assert.match(zombieRole(round(), 0)!.goal, /terminal/);
+    assert.match(zombieRole(round({ phase: 'reboot' }), 0)!.goal, /Reinicie/);
+    assert.match(zombieRole(round({ phase: 'escape' }), 0)!.goal, /saída/);
+    assert.partialDeepStrictEqual(zombieRole(round(), 1), { side: 'attack', label: 'Tsunami de zumbis' });
+    assert.equal(zombieRole(null, 0), null, 'no round, no badge');
+    assert.equal(zombieRole(round(), -1), null, 'a spectator holds no side');
+  });
+
+  it('counts the phase down and says who is at the terminal', () => {
+    assert.equal(zombieStatus(round(), NOW, 1, nameOf, 'E'), 'Terminal trancado · abre em 12 s');
+    assert.equal(zombieStatus(round({ phase: 'reboot', until: NOW + 30_000 }), NOW, 1, nameOf, 'E'), 'Terminal aberto · segure E nele para reiniciar · 30 s');
+    const held = round({ phase: 'reboot', until: NOW + 9000, reboot: { by: 2, doneAt: NOW + 1000 } });
+    assert.equal(zombieStatus(held, NOW, 1, nameOf, 'E'), 'P2 reinicia o sistema · 9 s');
+    assert.equal(zombieStatus(held, NOW, 2, nameOf, 'E'), 'Você reinicia o sistema · 9 s');
+    assert.match(zombieStatus(round({ phase: 'escape' }), NOW, 1, nameOf, 'E')!, /saída/);
+    assert.equal(zombieStatus(null, NOW, 1, nameOf, 'E'), null);
+  });
+
+  it('fills the bar over one uninterrupted hold', () => {
+    assert.equal(rebootProgress(round({ phase: 'reboot' }), NOW), -1, 'nobody holds it');
+    assert.equal(rebootProgress(round({ phase: 'reboot', reboot: { by: 1, doneAt: NOW + REBOOT_HOLD_MS } }), NOW), 0);
+    assert.equal(rebootProgress(round({ phase: 'reboot', reboot: { by: 1, doneAt: NOW } }), NOW), 1);
+    assert.equal(rebootProgress(round({ phase: 'reboot', reboot: { by: 1, doneAt: NOW + REBOOT_HOLD_MS / 2 } }), NOW), 0.5);
+  });
+
+  it('shows the own meter only once a claw has landed, then the cough and the fall', () => {
+    const clean = { coughing: false, fallen: false };
+    assert.equal(infectionHud(undefined, NOW, clean), null);
+    assert.equal(infectionHud([0, 0], NOW, clean), null);
+    assert.partialDeepStrictEqual(infectionHud([36, 0], NOW, clean), { percent: 36, stage: 'meter', label: '36% infectado' });
+    assert.partialDeepStrictEqual(infectionHud([100, NOW + 7000], NOW, { coughing: true, fallen: false }), { stage: 'cough', label: 'tossindo · você cai em 7 s' });
+    assert.partialDeepStrictEqual(infectionHud([100, NOW + 3000], NOW, { coughing: false, fallen: true }), { stage: 'fallen', label: 'caído · vira zumbi em 3 s' });
+  });
+});
+
+describe('the use prompt of processo zumbi', () => {
+  const reach = (over: Partial<Parameters<typeof zombiePrompt>[0]> = {}) => zombiePrompt({
+    alive: true, zombie: false, fallen: false, round: round({ phase: 'reboot' }), atTerminal: false,
+    antidote: { at: -1, ready: true, inMs: 0 }, percent: 0, useKey: 'E', ...over,
+  });
+
+  it('offers the terminal once it is open, and tells the survivor to wait before that', () => {
+    assert.equal(reach({ atTerminal: true }), 'E · reiniciar o sistema');
+    assert.equal(reach({ atTerminal: true, round: round() }), 'Terminal trancado · aguarde o alarme');
+    assert.equal(reach({ atTerminal: true, round: round({ phase: 'escape' }) }), null);
+  });
+
+  it('offers the cabinet by what it and the meter hold', () => {
+    const at = { at: 0, ready: true, inMs: 0 };
+    assert.equal(reach({ antidote: at, percent: 36 }), 'E · tomar o antídoto');
+    assert.equal(reach({ antidote: at }), 'Antídoto pronto · nada a curar');
+    assert.equal(reach({ antidote: at, percent: 100 }), 'Antídoto não cura mais: a infecção fechou');
+    assert.equal(reach({ antidote: { at: 0, ready: false, inMs: 8200 }, percent: 36 }), 'Antídoto em preparo · 9 s');
+  });
+
+  it('tells a zombie, a fallen player, the dead and anyone outside a round nothing', () => {
+    assert.equal(reach({ atTerminal: true, zombie: true }), null);
+    assert.equal(reach({ atTerminal: true, fallen: true }), null);
+    assert.equal(reach({ atTerminal: true, alive: false }), null);
+    assert.equal(reach({ atTerminal: true, round: null }), null);
+  });
+
+  it('puts the terminal before the cabinet when both are in reach', () => {
+    assert.equal(reach({ atTerminal: true, antidote: { at: 0, ready: true, inMs: 0 }, percent: 36 }), 'E · reiniciar o sistema');
+  });
+});

@@ -13,10 +13,11 @@ export const MODE_BRIEF_MS = 5000;
 
 /**
  * Whether the brief may stay on screen: a spectator keeps it for its whole time, a player only while still in the drop,
- * so it is gone the moment they land and the fight can start.
+ * so it is gone the moment they land and the fight can start. A mode that spawns on foot (`spawnsOnFoot`) has no drop
+ * and no landing, so its brief stays for its whole time too.
  */
-export function keepsModeBrief(viewer: { readonly spectator: boolean; readonly dropping: boolean }): boolean {
-  return viewer.spectator || viewer.dropping;
+export function keepsModeBrief(viewer: { readonly spectator: boolean; readonly dropping: boolean; readonly onFoot: boolean }): boolean {
+  return viewer.spectator || viewer.dropping || viewer.onFoot;
 }
 
 /**

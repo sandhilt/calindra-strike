@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-29
 
+- Solid sound posts (`shared/src/maps/sound-post.ts`, protocol 63) carry paired speakers into the yards. With the regenerated table, four posts per Forja raise coverage from 95.2% to 99.5% (71 to 83 speakers each). Two posts in Escritório raise it from 95.6% to 99.6% with the same 47 speakers.
+
 - More radios on every map: the speaker table (`shared/src/maps/speaker-spots-table.ts`) grows the Forja and the Vulcão from 48 to 71 speakers, the Escritório from 24 to 47, the Shopping from 82 to 113 and the Natal mall from 80 to 106. `tools/speaker-spots.ts` picks in two passes, audible first (about 99% of the malls, 95% of the yards, whose open ground no wall or solid reaches), then well covered (57% to 62% within 220 units), with 160 units between cabinets; a wall with authored cabinets keeps their height, and a low solid's top can carry one. `tools/speaker-coverage.ts` prints the audible and well-covered shares per map and level. Look only, no protocol bump. Tests: `shared/test/speakers.test.ts` (counts, the 160 unit gap), `tools/test/speaker-coverage.test.ts` (per-map minimums).
 - In the 3D inspector, a reloading gun's forearms come from the player's body (behind and below the gun) again, not from the muzzle side (`ArmStance`, `sleeve-anchor.ts`). First person is unchanged.
 - The FAÍSCA, R7, GUNGNIR and BERSERK reloads no longer cross the player's forearms, and the HUGINN is turned less while reloading so the glove stops hiding its slide (`render/reload-moves`). Look only.

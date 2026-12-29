@@ -1,3 +1,4 @@
+import { soundPost } from '../src/maps/sound-post.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
@@ -44,9 +45,10 @@ test('Forja has one inward-facing neon wash per baseboard and no lime halos', ()
   }
 });
 
-test('Forja solid boxes, the forge furniture aside, match the layout before the neon change', () => {
+test('Forja solid boxes, the forge furniture and sound posts aside, match the layout before the neon change', () => {
   const furniture = new MapBuilder();
   furniture.rotated(() => forgeYard(furniture));
+  furniture.rotated(() => soundPost(furniture, -96, -816, 'forja', 8));
   const furnished = new Set(furniture.boxes.map((box) => JSON.stringify(box)));
   const solids = map.boxes.filter((box) => box.solid && !furnished.has(JSON.stringify(box)));
   // SHA-256 of the ordered solid boxes from 67f5632, including material and collision flags.

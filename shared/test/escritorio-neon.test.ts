@@ -1,3 +1,5 @@
+import { MapBuilder } from '../src/maps/builder.ts';
+import { soundPost } from '../src/maps/sound-post.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
@@ -45,8 +47,11 @@ test('Escritório has no round halos, and one neon wash per baseboard facing int
   ].sort((p, q) => p[0] - q[0] || p[1] - q[1]));
 });
 
-test('Escritório solid boxes match the layout before the neon change', () => {
-  const solids = map.boxes.filter((box) => box.solid);
+test('Escritório solid boxes, sound posts aside, match the layout before the neon change', () => {
+  const posts = new MapBuilder();
+  posts.mirrored(() => soundPost(posts, -672, 224, 'escritorio', 6));
+  const added = new Set(posts.boxes.map((box) => JSON.stringify(box)));
+  const solids = map.boxes.filter((box) => box.solid && !added.has(JSON.stringify(box)));
   // SHA-256 of the ordered solid boxes from ffad08d, including material and collision flags.
   assert.equal(
     createHash('sha256').update(JSON.stringify(solids)).digest('hex'),

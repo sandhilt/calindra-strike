@@ -6,6 +6,7 @@ import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, rainReach, type Ra
 import * as THREE from 'three';
 import type { DayLook } from './day-look.ts';
 import type { QualityProfile } from './quality.ts';
+import { type NeonStrip, lightNeon, neonStrip } from './neon-light.ts';
 import { withAccent } from './accent.ts';
 import { glowMaterial } from './glow.ts';
 import { isWalkIn } from './mat-sides.ts';
@@ -511,10 +512,12 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   group.add(props.group);
 
   // The night look scales every emissive; the neon ones also take the eruption's blink (`setVolcano`), on top of the night.
-  const emissives: { mat: THREE.MeshStandardMaterial; base: number; neon: boolean }[] = [];
+  const emissives: { mat: THREE.MeshStandardMaterial; base: number }[] = [];
+  const neonStrips: NeonStrip[] = [];
   for (const [look, material] of materials) {
     if (material instanceof THREE.MeshStandardMaterial && material.emissiveIntensity > 0 && material.emissive.getHex() !== 0) {
-      emissives.push({ mat: material, base: material.emissiveIntensity, neon: NEON_LOOKS.has(look) });
+      if (NEON_LOOKS.has(look)) neonStrips.push(neonStrip(material));
+      else emissives.push({ mat: material, base: material.emissiveIntensity });
     }
   }
   let glowLook = 1;
@@ -668,7 +671,8 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       fog.near = look.fogNear;
       fog.far = look.fogFar;
       glowLook = look.glow;
-      for (const e of emissives) e.mat.emissiveIntensity = e.base * look.glow * (e.neon ? neonScale : 1);
+      for (const e of emissives) e.mat.emissiveIntensity = e.base * look.glow;
+      for (const strip of neonStrips) lightNeon(strip, look.glow, neonScale);
       for (const halo of halos) halo.opacity = Math.min(1, GLOW_OPACITY * look.glow * look.halo);
       props.setLight(look.halo);
       for (const s of silhouettes) s.mat.color.copy(s.base).multiplyScalar(look.scenery);
@@ -689,7 +693,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       pools?.update(frame.eruption, frame.nowMs, frame.lastFloodEndMs);
       setVolcanoFrame({ time: frame.time, flood: frame.flood, glow: frame.glow, pixelScale: pixelScaleOf(camera, frame.viewportHeightPx) });
       neonScale = frame.neon;
-      for (const e of emissives) if (e.neon) e.mat.emissiveIntensity = e.base * glowLook * neonScale;
+      for (const strip of neonStrips) lightNeon(strip, glowLook, neonScale);
       props.setNeon(frame.neon);
       const vent = map.props.find((prop) => prop.kind === 'volcanoSmoke');
       wet?.setSoot(frame.soot, vent?.kind === 'volcanoSmoke' ? { x: vent.x, y: vent.y, z: vent.z } : undefined);

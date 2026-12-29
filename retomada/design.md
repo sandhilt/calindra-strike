@@ -174,3 +174,24 @@ A) Maps: Sala built; Base militar to build. B) Rules, protocol, server. C) Bots.
 9. Short circuit: does the seal hurt zombies outside the room, and do sprinklers count as water for the lava?
 10. Earthquake: does rubble ever hit the zombie team's own tunnel, and is the lava timer the same on the base?
 11. Zombie count: keep max(1, floor(0.6 n)) when infection changes the counts mid-round?
+
+## Owner decisions, 2026-12-29, afternoon (built in the preview, v18)
+
+Asked for by the owner:
+
+- **Vehicles.** Better jeep and trucks, placed in the base.
+- **Shock event.** An event with a risk of electric shock.
+- **Civilians must be evacuated.** They board the helicopter, and some of them are underground.
+- **Flooded mine.** Some stretches of the mine are under water.
+- **Damage icons.** Symbols show which kind of damage the player is taking.
+- **Mine lights** can fail or keep blinking.
+- **Duct events** with several kinds of damage.
+
+Chosen while building it, still open to change:
+
+- **Shock.** A cable falls from the ceiling, warns for 3 s, then charges the puddle in pulses (1.7 s on, 1.1 s off) until 30 s. Jumping avoids it, the breaker post cuts it, a blackout stops it and standing water widens it. It also hurts and stuns zombies. Only people work the breaker.
+- **Civilians.** Eight scientists, four at ground level and one on each of S1 to S4. They follow the player's footsteps, ducts and lifts included. A zombie on top of one for 2.5 s kills them. The helicopter only leaves with every living civilian aboard, and they get out if it breaks.
+- **Flooded mine.** Four dives, two long and two short. The long one takes about 6 s of the 10 s of air. A rope with lights marks the way.
+- **Damage icons.** CS 1.6 style column on the left: fire, burn, lava, radiation, shock, lightning, cold, no air, explosion, cave-in, infection. Amber is building up, red takes life.
+- **Duct events.** Fire, steam, shock, nitrogen and radioactive dust, 2.6 s of warning, then 1.5 s on and 1.9 s off for 20 s. The gap is long enough to crawl past.
+- **Vehicles.** Canvas, tanker, cargo and radar trucks, plus an armed jeep. Camouflage, Eitri mark, 15% larger than before.

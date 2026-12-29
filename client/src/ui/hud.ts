@@ -306,7 +306,8 @@ export class Hud {
   private last = new Map<string, string>();
 
   setBindings(bindings: Bindings): void {
-    this.skipHint.textContent = `${actionBindingLabel(bindings, 'jump')} pula`;
+    const jump = actionBindingLabel(bindings, 'jump');
+    this.skipHint.textContent = `${jump} pula · Shift+${jump} desliga nesta partida`;
     const movement = (['forward', 'left', 'back', 'right'] satisfies ActionId[])
       .map((id) => actionBindingLabel(bindings, id)).join(' · ');
     this.dropHint.replaceChildren(hintKey(movement), 'planar · ', hintKey(actionBindingLabel(bindings, 'crouch')), 'mergulhar');

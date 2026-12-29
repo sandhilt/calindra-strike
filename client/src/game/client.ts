@@ -503,6 +503,8 @@ export class ClientGame {
   private history?: ReplayHistory;
   private replay: Replay = { kind: 'off' };
   private deathAt = 0;
+  /** Replays turned off for the rest of this match with Shift and the skip key. Never saved. */
+  private replaysMuted = false;
   /** The respawn delay the server announced with the kill, when it is longer than the mode's usual one. */
   private deathWaitMs: number | undefined;
   private deathPos = new THREE.Vector3();
@@ -614,9 +616,9 @@ export class ClientGame {
       this.ui.disconnected(why, code);
     });
 
-    this.renderer.domElement.addEventListener('click', () => {
+    this.renderer.domElement.addEventListener('click', (ev) => {
       if (this.replay.kind !== 'off') {
-        this.skipReplay('Mouse1');
+        this.skipReplay('Mouse1', ev.shiftKey);
         return;
       }
       if (this.watching()) { this.onSpectatorClick(); return; }
@@ -631,7 +633,7 @@ export class ClientGame {
         if (this.input.matches('jump', code)) {
           e.stopPropagation();
           e.preventDefault();
-          if (e.button !== 0) this.skipReplay(code); // the primary button is consumed by click
+          if (e.button !== 0) this.skipReplay(code, e.shiftKey); // the primary button is consumed by click
         }
         return;
       }
@@ -1508,7 +1510,7 @@ export class ClientGame {
           this.input.clearProne();
           this.deathAt = performance.now();
           if (this.history && !this.spectator && !this.podiumActive) {
-            this.replay = armReplay(this.history.cut(time, e), this.deathAt);
+            this.replay = armReplay(this.history.cut(time, e), this.deathAt, this.replaysMuted);
             this.history = undefined;
           }
           this.followedId = -1;
@@ -2098,6 +2100,7 @@ export class ClientGame {
     if (info.phase !== 'live' || info.mode !== before.mode || info.map !== before.map) this.elimination = undefined;
     if (info.phase !== before.phase || info.mode !== before.mode || info.map !== before.map) {
       this.clearReplay();
+      this.replaysMuted = false;
       this.shotFx.clear();
       this.leadHolder = null;
       this.hud.clearEventBanner('lead');
@@ -2384,7 +2387,7 @@ export class ClientGame {
 
   private onKey(code: string, down: boolean, e: KeyboardEvent): boolean {
     if (this.chatOpen) return true;
-    if (down && !e.repeat && this.skipReplay(code)) {
+    if (down && !e.repeat && this.skipReplay(code, e.shiftKey)) {
       e.preventDefault();
       return true;
     }
@@ -2461,9 +2464,14 @@ export class ClientGame {
     return true;
   }
 
-  private skipReplay(code: string): boolean {
+  /** The jump key skips this replay; with Shift it also keeps replays off until the match changes. The respawn timer is the server's. */
+  private skipReplay(code: string, shift: boolean): boolean {
     if (this.replay.kind === 'off' || this.chatOpen || this.menuOpen || this.buyOpen || !this.input.matches('jump', code)) return false;
     this.clearReplay();
+    if (shift) {
+      this.replaysMuted = true;
+      this.hud.info('sem replay até o fim desta partida', '#f0f0f0');
+    }
     return true;
   }
 

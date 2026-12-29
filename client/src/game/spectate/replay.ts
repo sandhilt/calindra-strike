@@ -131,8 +131,9 @@ export type Replay =
   | { kind: 'armed'; clip: Clip; startsAt: number }
   | { kind: 'playing'; clip: Clip; startedAt: number; since: number; time: number };
 
-export function armReplay(clip: Clip | null, now: number): Replay {
-  return clip ? { kind: 'armed', clip, startsAt: now + REPLAY_BEAT_MS } : { kind: 'off' };
+/** `muted` is the player's "no more replays this match" choice: the death camera stays, no clip plays. */
+export function armReplay(clip: Clip | null, now: number, muted = false): Replay {
+  return clip && !muted ? { kind: 'armed', clip, startsAt: now + REPLAY_BEAT_MS } : { kind: 'off' };
 }
 
 /** Wall time advances the clip independently of clock corrections and render rate. */

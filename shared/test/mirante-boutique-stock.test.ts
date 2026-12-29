@@ -26,7 +26,8 @@ const SLACK_UNITS = 0.5;
 
 /**
  * Every solid box inside each stocked shop's footprint on the built map, as HEAD builds it, in map order. The stock is
- * look only: a solid added to a boutique would be something a player can stand on and jump onto a till from.
+ * look only: a solid added to a boutique would be something a player can stand on and jump onto a till from. The wall
+ * shelves' core (y 384..488) is no such thing: it fills the goods to the top of their back panel, out of a jump's reach.
  */
 const HEAD_SOLIDS: Readonly<Record<string, readonly string[]>> = {
   pandorgas: [
@@ -37,6 +38,7 @@ const HEAD_SOLIDS: Readonly<Record<string, readonly string[]>> = {
   ],
   lucciano: [
     'desk x 1097..1229 z 1519..1533 y 384..392',
+    'desk x 1097..1229 z 1519..1533 y 384..488',
     'white x 1128..1198 z 1467..1501 y 384..434',
     'white x 1197..1199 z 1501..1532 y 384..434',
     'white x 1127..1129 z 1501..1532 y 384..434',
@@ -50,6 +52,7 @@ const HEAD_SOLIDS: Readonly<Record<string, readonly string[]>> = {
   ],
   'linha-fina': [
     'desk x -76..76 z -1533..-1519 y 384..392',
+    'desk x -76..76 z -1533..-1519 y 384..488',
     'white x -35..35 z -1501..-1467 y 384..434',
     'white x -36..-34 z -1532..-1501 y 384..434',
     'white x 34..36 z -1532..-1501 y 384..434',
@@ -57,6 +60,7 @@ const HEAD_SOLIDS: Readonly<Record<string, readonly string[]>> = {
   ],
   'papel-e-cor': [
     'desk x -76..76 z 1519..1533 y 384..392',
+    'desk x -76..76 z 1519..1533 y 384..488',
     'white x -35..35 z 1467..1501 y 384..434',
     'white x 34..36 z 1501..1532 y 384..434',
     'white x -36..-34 z 1501..1532 y 384..434',
@@ -64,6 +68,7 @@ const HEAD_SOLIDS: Readonly<Record<string, readonly string[]>> = {
   ],
   multishop: [
     'desk x 900..1172 z -1533..-1519 y 384..392',
+    'desk x 900..1172 z -1533..-1519 y 384..488',
     'white x 1001..1071 z -1501..-1467 y 384..434',
     'white x 1000..1002 z -1532..-1501 y 384..434',
     'white x 1070..1072 z -1532..-1501 y 384..434',
@@ -72,6 +77,7 @@ const HEAD_SOLIDS: Readonly<Record<string, readonly string[]>> = {
   ],
   ipera: [
     'desk x -1172..-900 z 1519..1533 y 384..392',
+    'desk x -1172..-900 z 1519..1533 y 384..488',
     'white x -1071..-1001 z 1467..1501 y 384..434',
     'white x -1002..-1000 z 1501..1532 y 384..434',
     'white x -1072..-1070 z 1501..1532 y 384..434',

@@ -14,6 +14,8 @@ const CEILING = 176;
 const WALL_THICKNESS = 2;
 const BACK_WALL_FACE_Z = WALL_THICKNESS;
 const SIDE_WALL_FACE_X = STORE_HALF_WIDTH - 2.5;
+/** The back of a side wall, from the store's centre (units). */
+export const SIDE_WALL_BACK_X = SIDE_WALL_FACE_X + WALL_THICKNESS;
 /** A grille on the 30 unit shell duct, short enough to leave a strip of duct above and below it (units). */
 const DUCT_VENT_HEIGHT = 22;
 type Hex = number;
@@ -35,7 +37,8 @@ const LAMP_BAR_Z = 150;
 function shell(r: Room, d: Dress): void {
   r.box(0, STORE_DEPTH / 2 - 1, 2 * STORE_HALF_WIDTH - 4, STORE_DEPTH - 6, 0.5, 0, d.floor, d.floorTint);
   r.box(0, WALL_THICKNESS / 2, 2 * STORE_HALF_WIDTH - 4, WALL_THICKNESS, CEILING - 6, 0, 'white', d.wall);
-  for (const side of [-1, 1]) r.box(side * (SIDE_WALL_FACE_X + WALL_THICKNESS / 2), STORE_DEPTH / 2, WALL_THICKNESS, STORE_DEPTH - 6, CEILING - 6, 0, 'white', d.wall);
+  // Solid, or a player walks through the drawn wall and is hidden from the whole shop.
+  for (const side of [-1, 1]) r.solid(side * (SIDE_WALL_FACE_X + WALL_THICKNESS / 2), STORE_DEPTH / 2, WALL_THICKNESS, STORE_DEPTH - 6, CEILING - 6, 0, 'white', d.wall);
   r.box(0, 1.4, 2 * STORE_HALF_WIDTH - 4, 2.4, 6, 0, 'white', d.trim);
   r.box(0, 1.4, 2 * STORE_HALF_WIDTH - 4, 2.4, 3, 112, 'white', d.trim);
   r.duct(0, 15, 2 * STORE_HALF_WIDTH - 8, 30, 30, CEILING - 36);
@@ -58,11 +61,15 @@ function foldedTable(r: Room, x: number, z: number, w: number, d: number, palett
   }
 }
 
+/** Top of the back panel of a `wallShelves` unit (units). */
+const WALL_SHELVES_TOP = 104;
+
 /** Shelves along a wall with rows of boxes of goods in the given colours. */
 export function wallShelves(r: Room, x: number, z: number, width: number, depth: number, levels: number, palette: readonly Hex[], seed: number, shelfTint = 0xe6dccb): void {
   const rnd = seeded(seed);
   const gap = 88 / levels;
   r.solid(x, z, width, depth, 8, 0, 'desk', shelfTint);
+  r.shelfCore(x, z, width, depth, WALL_SHELVES_TOP);
   for (let l = 0; l < levels; l++) {
     const y = 14 + l * gap;
     r.box(x, z, width, depth, 1.6, y, 'desk', shelfTint);
@@ -71,7 +78,7 @@ export function wallShelves(r: Room, x: number, z: number, width: number, depth:
       r.box(x - width / 2 + 5 + i * 9, z, 7.6, depth - 4, Math.min(h, gap - 4), y + 1.6, 'white', palette[Math.floor(rnd() * palette.length)]);
     }
   }
-  r.box(x, z - depth / 2 + 0.75, width, 1, 96, 8, 'desk', shelfTint);
+  r.box(x, z - depth / 2 + 0.75, width, 1, WALL_SHELVES_TOP - 8, 8, 'desk', shelfTint);
 }
 
 function plinth(r: Room, x: number, z: number, tint: Hex): number {
@@ -564,6 +571,8 @@ const SIDE_BOOKCASE_X = SIDE_WALL_FACE_X - SIDE_BOOKCASE_DEPTH / 2;
 /** A side bookcase runs from z 40 to 260 along its wall, in three sections of books with a gap between them (units). */
 const SIDE_BOOKCASE_Z = 150;
 const SIDE_BOOKCASE_LENGTH = 220;
+/** Top of the tallest book on the highest shelf (units). */
+const BOOKCASE_TOP = 146;
 const SIDE_BOOK_RUN_LENGTH = 68;
 const SIDE_BOOK_RUN_OFFSETS = [-74, 0, 74] as const;
 
@@ -573,12 +582,14 @@ function travessura(r: Room): void {
   const rnd = seeded(61);
   const levels = [14, 36, 58, 80, 102, 124];
   r.solid(0, BACK_BOOKCASE_Z, 310, BACK_BOOKCASE_DEPTH, 6, 0, 'desk', 0x4a2d18);
+  r.shelfCore(0, BACK_BOOKCASE_Z, 310, BACK_BOOKCASE_DEPTH, BOOKCASE_TOP);
   for (const y of levels) {
     r.box(0, BACK_BOOKCASE_Z, 310, BACK_BOOKCASE_DEPTH, 1.6, y, 'desk', 0x4a2d18);
     bookRun(r, 0, BACK_BOOKCASE_Z, y + 1.6, 306, BACK_BOOKCASE_DEPTH, rnd);
   }
   for (const side of [-1, 1]) {
     r.solid(side * SIDE_BOOKCASE_X, SIDE_BOOKCASE_Z, SIDE_BOOKCASE_DEPTH, SIDE_BOOKCASE_LENGTH, 6, 0, 'desk', 0x4a2d18);
+    r.shelfCore(side * SIDE_BOOKCASE_X, SIDE_BOOKCASE_Z, SIDE_BOOKCASE_DEPTH, SIDE_BOOKCASE_LENGTH, BOOKCASE_TOP);
     for (const y of levels) {
       r.box(side * SIDE_BOOKCASE_X, SIDE_BOOKCASE_Z, SIDE_BOOKCASE_DEPTH, SIDE_BOOKCASE_LENGTH, 1.6, y, 'desk', 0x4a2d18);
       for (const d of SIDE_BOOK_RUN_OFFSETS) {

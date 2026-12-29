@@ -59,6 +59,11 @@ export class Room {
     this.b.add(this.ox + x - w / 2, this.oy + y, this.oz + z - d / 2, this.ox + x + w / 2, this.oy + y + h, this.oz + z + d / 2, mat, { tint });
   }
 
+  /** What fills a shelf unit drawn as thin boards and goods: undrawn, but it stops players and bullets, so nobody stands inside the goods. */
+  shelfCore(x: number, z: number, w: number, d: number, top: number): void {
+    this.b.add(this.ox + x - w / 2, this.oy, this.oz + z - d / 2, this.ox + x + w / 2, this.oy + top, this.oz + z + d / 2, 'desk', { visible: false });
+  }
+
   /** The halo of a ceiling lamp bar, in the shops' warm light: `y` is the bottom of the bar, where the glow starts. */
   lamp(x: number, z: number, y: number): void {
     this.b.light(this.ox + x, this.oy + y, this.oz + z, SHOP_LAMP_COLOR);

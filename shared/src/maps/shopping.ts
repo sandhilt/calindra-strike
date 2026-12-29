@@ -8,7 +8,7 @@ import { buildKitchen, counterTint, KITCHEN_DEPTH, KITCHEN_FLOOR, KITCHEN_HEIGHT
 import { CAMERA_ARM_UNITS } from './security-camera.ts';
 import { CAMERA_HEIGHT_UNITS, CAMERA_PILLARS, CAMERA_SWEEP_RADIANS, CANOPY_BOTTOM, DECK, DECK3, DROP_HEIGHT, FACADE_Z, FOOD_CEILING, GALLERY_Z, RAIL, ROOF, ROOF_CLIP_MARGIN, SLAB, WALL, X, Z } from './shopping-levels.ts';
 import { BASEBOARD_DEPTH_UNITS, dressDeckWalls } from './shopping-deck-walls.ts';
-import { dressStore, storeAccent, TILL_HEIGHT } from './shopping-stores.ts';
+import { dressStore, SIDE_WALL_BACK_X, storeAccent, TILL_HEIGHT } from './shopping-stores.ts';
 import { LIFT_GAP_HALF, topFloor, type MiranteShops } from './shopping-top.ts';
 import type { EscalatorTravel, MapDef } from './types.ts';
 import { mirroredBombSites, type BombPoint, type BombSite } from '../defuse.ts';
@@ -130,6 +130,11 @@ function storefronts(b: MapBuilder, brands: readonly ShopBrand[]): void {
   ]);
   b.wallX(-X, X, FACADE_Z, 16, DECK - SLAB, 'white', openings);
   for (const x of STORE_PARTITIONS) b.wallZ(-Z, FACADE_Z, x, 16, DECK - SLAB, 'white');
+  // A player fits between two stores' side walls: fill the gap, so it is not a closed pocket with nav nodes in it.
+  const gap = X / STORE_XS.length - SIDE_WALL_BACK_X;
+  for (const x of [-X, ...STORE_PARTITIONS, X]) {
+    b.add(Math.max(-X, x - gap), 0, -Z, Math.min(X, x + gap), DECK - SLAB, FACADE_Z - 8, 'white', { visible: false });
+  }
   STORE_XS.forEach((cx, i) => {
     const brand = brands[i];
     for (const side of [-1, 1]) {

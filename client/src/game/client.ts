@@ -128,6 +128,9 @@ import { eruptionTension, neonLevel } from './eruption-timeline.ts';
 import { eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, drainShareOf, floodSecondsOf, floodShare, quakeOffset, sootCover, type EruptionMood, type EruptionView } from './eruption.ts';
 import { SHEET_UNITS, createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from './render/eruption-lava.ts';
 import { VolcanoLife } from './render/volcano-life-view.ts';
+import { LavaSplashes } from './render/lava-splash-view.ts';
+import { SPLASHES_PER_ROUND, firstLavaHit, impactInLava, lavaBoxesOf, type Vec3 } from './lava-splash.ts';
+import { floodReaches } from '@calindra-strike/shared';
 import { SMALL_ERUPTION_HEARD_UNITS, SmallEruptions } from './render/volcano-life.ts';
 import type { VolcanoFrame } from './render/world.ts';
 import { ashSpot, eruptionBursts } from './eruption-fx.ts';
@@ -309,6 +312,8 @@ const fogFwdV = new THREE.Vector3();
 const paneAt = new THREE.Vector3();
 const fxPoint = new THREE.Vector3();
 const shotOrigin = new THREE.Vector3();
+/** A face this upright is a floor: a round that ends on one may end in the flood's sheet. */
+const FLOOR_NORMAL_Y = 0.5;
 const shotMuzzle = new THREE.Vector3();
 const shotEnd = new THREE.Vector3();
 const fxDir = new THREE.Vector3();
@@ -435,6 +440,7 @@ export class ClientGame {
   private craterGlow: CraterGlow | undefined;
   /** The living volcano's particles (not built on performance) and the small eruptions, read from the match seed. */
   private volcanoLife: VolcanoLife | undefined;
+  private lavaSplashes: LavaSplashes | undefined;
   private smallEruptions: SmallEruptions | undefined;
   private smallHeard = -1;
   private readonly reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -1013,6 +1019,10 @@ export class ClientGame {
       this.volcanoLife = new VolcanoLife(this.map, this.crater, tier);
       this.scene.add(this.volcanoLife.root);
     }
+    if (tier.lavaSplash > 0 && lavaBoxesOf(this.map).length > 0) {
+      this.lavaSplashes = new LavaSplashes(tier.lavaSplash);
+      this.scene.add(this.lavaSplashes.root);
+    }
   }
 
   private disposeVolcano(): void {
@@ -1024,6 +1034,8 @@ export class ClientGame {
     this.craterGlow = undefined;
     this.volcanoLife?.dispose();
     this.volcanoLife = undefined;
+    this.lavaSplashes?.dispose();
+    this.lavaSplashes = undefined;
   }
 
   private loadMap(index: number): void {
@@ -2631,6 +2643,7 @@ export class ClientGame {
     shotOrigin.set(shot.ox, shot.oy, shot.oz);
     const projectile = this.effects.gun.projectile(LOCAL_SHOOTER, shot.weapon);
     if (!melee && inHand) this.localGunFx(shot.weapon);
+    const lavaBudget = { left: SPLASHES_PER_ROUND };
     for (let i = start; i < endIndex; i += 3) {
       const dx = shot.dirs[i];
       const dy = shot.dirs[i + 1];
@@ -2654,7 +2667,9 @@ export class ClientGame {
         this.effects.projectile(origin, end, shotOrigin, projectile);
       }
       if (!melee) this.ringPane(shot.ox, shot.oy, shot.oz, dx, dy, dz, dist);
-      if (!hitPlayer && wall && wall.t <= dist + 0.01 && (!melee || wall.t < def.range)) {
+      const floorHit = !hitPlayer && !!wall && wall.ny > FLOOR_NORMAL_Y;
+      const lavaAtEnd = !melee && this.lavaOfRound(shot.ox, shot.oy, shot.oz, dx, dy, dz, dist, floorHit, lavaBudget);
+      if (!hitPlayer && wall && wall.t <= dist + 0.01 && (!melee || wall.t < def.range) && !lavaAtEnd) {
         const surface = surfaceOf(wall.mat);
         this.effects.impact(end, new THREE.Vector3(wall.nx, wall.ny, wall.nz), surface);
         this.sfx.impact(surface, end);
@@ -2692,6 +2707,7 @@ export class ClientGame {
       this.effects.gun.fire(e.id, def.id, origin, fxDir, 0, 0, pistol === 1 ? -1 : 1, pistol === 1);
     }
     const shotFade = this.fogVisibilityAt(origin);
+    const lavaBudget = { left: SPLASHES_PER_ROUND };
     for (let i = start; i < endIndex; i += 3) {
       const end = shotEnd.set(e.e[i], e.e[i + 1], e.e[i + 2]);
       if ((i - start) / 3 < projectile.pelletsPerShot) {
@@ -2702,13 +2718,41 @@ export class ClientGame {
       dir.divideScalar(len || 1);
       this.ringPane(ox, oy, oz, dir.x, dir.y, dir.z, len);
       const hit = this.collision.trace(ox, oy, oz, dir.x, dir.y, dir.z, len + 2);
-      if (hit && Math.abs(hit.t - len) < 3) {
+      const onFloor = !!hit && Math.abs(hit.t - len) < 3 && hit.ny > FLOOR_NORMAL_Y;
+      const lavaAtEnd = this.lavaOfRound(ox, oy, oz, dir.x, dir.y, dir.z, len, onFloor, lavaBudget);
+      if (hit && Math.abs(hit.t - len) < 3 && !lavaAtEnd) {
         const surface = surfaceOf(hit.mat);
         this.effects.impact(end, new THREE.Vector3(hit.nx, hit.ny, hit.nz), surface);
         this.sfx.impact(surface, end);
         this.leakDuct(end, hit);
       }
     }
+  }
+
+  /**
+   * Splashes where a round first enters lava (a pool, or the flood on the floor), and says whether the round ends in lava, so
+   * the impact at its end is left out: no bullet hole and no dust. The pools and the sheet are not solid, so the trace never
+   * stops at them. `budget` caps the splashes of one round, so a shotgun's pellets make a few, not one each.
+   */
+  private lavaOfRound(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, dist: number, onFloor: boolean, budget: { left: number }): boolean {
+    const boxes = lavaBoxesOf(this.map);
+    if (boxes.length === 0) return false;
+    const end = { x: ox + dx * dist, y: oy + dy * dist, z: oz + dz * dist };
+    const flood = floodAt(this.eruption, this.serverNow());
+    const floodEnd = onFloor && floodReaches(this.map, flood.state, flood.tick, end);
+    const hit = firstLavaHit(boxes, { x: ox, y: oy, z: oz }, { x: dx, y: dy, z: dz }, dist, floodEnd);
+    if (hit && budget.left > 0) {
+      budget.left -= 1;
+      this.splashLava(hit.at);
+    }
+    return impactInLava(boxes, end, floodEnd);
+  }
+
+  /** A round went into lava at `at`: the splash, or on the performance tier the cheap sparks, and the plop. */
+  private splashLava(at: Vec3): void {
+    if (this.lavaSplashes) this.lavaSplashes.splash(at);
+    else this.effects.moltenSparks(new THREE.Vector3(at.x, at.y, at.z));
+    this.sfx.lavaPlop(at);
   }
 
   private leakDuct(at: THREE.Vector3, face: { nx: number; ny: number; nz: number }): void {
@@ -2828,6 +2872,7 @@ export class ClientGame {
     this.beepBomb(this.serverNow());
     this.typeOnBomb();
     this.effects.update(dt, this.debrisGround);
+    this.lavaSplashes?.update(dt);
     this.updateEruption(dt);
     this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 60);
     this.muzzleLight.position.copy(this.camera.position).add(v3.set(0, 0, -40).applyQuaternion(this.camera.quaternion));

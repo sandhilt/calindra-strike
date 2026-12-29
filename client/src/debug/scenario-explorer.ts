@@ -50,7 +50,7 @@ import { paintLaptopOverlay } from '../game/laptop/overlay.ts';
 import { SCENARIOS } from '../game/laptop/scenarios.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { SKY_CHOICES, climateChoicesOf, climateFunction, climateOnMap, eclipseFormed, skyStateOf, skyViewAngles, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
-import { dayCycleAt, type DayCycle } from '@calindra-strike/shared';
+import { dayCycleAt, distanceFromVolcano, floodFrontUnits, type DayCycle } from '@calindra-strike/shared';
 import { DAY_EXPOSURE, buildLooks, createLook, dimForSolarEclipse, mixLooks, type DayLook } from '../game/render/day-look.ts';
 import { advanceCloudDrift, createCloudDrift } from '../game/render/cloud-drift.ts';
 import { gradeForWeather } from '../game/render/weather-look.ts';
@@ -59,6 +59,8 @@ import { SHEET_UNITS, createCraterGlow, createEruptionLava, type CraterGlow, typ
 import { VolcanoLife } from '../game/render/volcano-life-view.ts';
 import { SmallEruptions } from '../game/render/volcano-life.ts';
 import { ashSpot, eruptionBursts } from '../game/eruption-fx.ts';
+import { LavaSplashes } from '../game/render/lava-splash-view.ts';
+import { lavaBoxesOf, type LavaBox } from '../game/lava-splash.ts';
 import { drainShareOf, floodSecondsOf, floodShare, eruptionBanner, sootCover } from '../game/eruption.ts';
 import { FLOOD_END_MS, ERUPTION_CHOICES, explorerDrainClock, explorerEruption, explorerNeon, explorerSmokeShare, explorerTension, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
@@ -372,7 +374,56 @@ export function createScenarioExplorer(
     return vent?.kind === 'volcanoSmoke' ? { x: vent.x, y: vent.y, z: vent.z } : undefined;
   }
 
+  /**
+   * The lava splashes of the **erupção** row: shots into a pool, or onto the floor inside the flood's front. The floor ones land
+   * ahead of the camera, so a few show on screen, and the rate is a tuning value of the explorer.
+   */
+  let lavaSplashes: LavaSplashes | undefined;
+  const EXPLORER_SPLASHES_PER_S = 1.5;
+  /** Where the floor spots land: this far ahead of the camera, spread this far either side (units, tuning values). */
+  const LOOK_SPOT_REACH_UNITS = 260;
+  const LOOK_SPOT_SPREAD_UNITS = 160;
+  let splashCarry = 0;
+  function floorSpotNearLook(seconds: number): { x: number; y: number; z: number } | null {
+    const dir = camera.getWorldDirection(new THREE.Vector3());
+    const flat = Math.hypot(dir.x, dir.z);
+    if (flat < 1e-6) return null;
+    const b = map.bounds;
+    const front = floodFrontUnits(b, seconds);
+    for (let tries = 0; tries < 8; tries++) {
+      const x = camera.position.x + (dir.x / flat) * LOOK_SPOT_REACH_UNITS + (Math.random() - 0.5) * 2 * LOOK_SPOT_SPREAD_UNITS;
+      const z = camera.position.z + (dir.z / flat) * LOOK_SPOT_REACH_UNITS + (Math.random() - 0.5) * 2 * LOOK_SPOT_SPREAD_UNITS;
+      if (distanceFromVolcano(b, x, z) <= front) return { x, y: SHEET_UNITS, z };
+    }
+    return null;
+  }
+  function poolSpot(boxes: readonly LavaBox[]): { x: number; y: number; z: number } {
+    const box = boxes[Math.floor(Math.random() * boxes.length)];
+    return { x: box.minX + Math.random() * (box.maxX - box.minX), y: box.maxY, z: box.minZ + Math.random() * (box.maxZ - box.minZ) };
+  }
+  function spawnExplorerSplashes(dt: number) {
+    lavaSplashes?.update(dt);
+    const boxes = lavaBoxesOf(map);
+    if (boxes.length === 0 || !eruptionState?.view) return;
+    splashCarry = Math.min(splashCarry + dt * EXPLORER_SPLASHES_PER_S, 4);
+    const share = QUALITY[quality].lavaSplash;
+    if (!lavaSplashes && share > 0) {
+      lavaSplashes = new LavaSplashes(share);
+      scene.add(lavaSplashes.root);
+    }
+    const seconds = floodSecondsOf(eruptionState.view, eruptionState.at);
+    while (splashCarry >= 1) {
+      splashCarry -= 1;
+      const floor = seconds !== null && Math.random() < 0.5 ? floorSpotNearLook(seconds) : null;
+      const at = floor ?? poolSpot(boxes);
+      if (lavaSplashes) lavaSplashes.splash(at);
+      else getEffects().moltenSparks(new THREE.Vector3(at.x, at.y, at.z));
+    }
+  }
+
   function dropEruptionViews() {
+    lavaSplashes?.dispose();
+    lavaSplashes = undefined;
     eruptionLava?.mesh.removeFromParent();
     eruptionLava?.dispose();
     eruptionLava = undefined;
@@ -430,6 +481,7 @@ export function createScenarioExplorer(
         else if (phase === 'flood') sfx.eruptionRoar();
       }
     }
+    spawnExplorerSplashes(dt);
     const share = QUALITY[quality].eruptionFx;
     if (vent && share > 0) {
       const fx = getEffects();

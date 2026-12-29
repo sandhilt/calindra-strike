@@ -13,6 +13,7 @@ import type { Pos, SoundKit, Sounds, StreakSound } from './sound-packs/types.ts'
 import { renderSpec } from './render/weapon-render-spec.ts';
 import type { Surface } from './surface.ts';
 import { IMPACT_SOUND } from './surface-sound.ts';
+import { LAVA_PLOP_GAP_SECONDS } from './lava-splash.ts';
 import { SPEAKER_AUDIBLE_UNITS, trackOffsetSeconds } from './station-tracks.ts';
 import { BEATLESS_RISER_SECONDS, TEMPO_STATION, advanceWarp, renderRiser, riserGainOf, tempoRateOf } from './music/eruption-music.ts';
 import { AIR_AUDIBLE_UNITS } from './render/prop-motion.ts';
@@ -169,6 +170,7 @@ export class Sfx {
   private listenerPos = { x: 0, y: 0, z: 0 };
   private lastImpactAt = -1;
   private lastHissAt = -1;
+  private lastPlopAt = -1;
   private weatherBed: { rain: GainNode; wind: GainNode; hush: GainNode } | null = null;
   /** Thunder queued and not yet over, so leaving the weather can drop it before it sounds. */
   private readonly thunders = new Set<StereoPannerNode>();
@@ -378,6 +380,17 @@ export class Sfx {
       if (layer.kind === 'noise') this.noiseBurst(out, now, layer.hz * jitter, layer.q, layer.attack ?? 0.001, layer.decay, layer.gain, layer.filter);
       else this.tone(out, now, layer.wave, layer.from * jitter, layer.to * jitter, layer.seconds, layer.gain);
     }
+  }
+
+  /** A round going into lava: a wet, low plop, its pitch falling under a soft bubble. Throttled, so one blast plops once. */
+  lavaPlop(pos: Pos): void {
+    const now = this.ctx.currentTime;
+    if (now - this.lastPlopAt < LAVA_PLOP_GAP_SECONDS) return;
+    this.lastPlopAt = now;
+    const out = this.out(pos, 200);
+    const jitter = 0.9 + Math.random() * 0.2;
+    this.tone(out, now, 'sine', 240 * jitter, 70 * jitter, 0.2, 0.32, 0.004);
+    this.noiseBurst(out, now, 420 * jitter, 0.7, 0.002, 0.14, 0.2, 'lowpass');
   }
 
   /** Air hissing out of a shot duct for as long as the leak lasts: bright noise that swells and fades with the puffs. */

@@ -101,6 +101,10 @@ const GLINT_LIFE_SECONDS = 0.45;
 
 const MAX_SPARKS = 500;
 const MAX_CUBES = 240;
+/** Sparks of a lava splash on the performance tier, and their colours: hot yellow to orange and red. */
+const MOLTEN_SPARKS = 6;
+const MOLTEN_COLOURS = ['#fff3b0', '#ffc233', '#ff6a1a', '#c2290f'] as const;
+const MOLTEN_UP = new THREE.Vector3(0, 1, 0);
 
 function holeTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -291,6 +295,13 @@ export class Effects {
     const n = normal ?? new THREE.Vector3(0, 1, 0);
     this.gun.dust(pos, n);
     this.sparkOff(pos, n, surface);
+  }
+
+  /** The performance tier's lava splash: a few sparks off the lava in molten colours, rising, with no decal or dust. */
+  moltenSparks(pos: THREE.Vector3): void {
+    for (let i = 0; i < MOLTEN_SPARKS; i++) {
+      this.addSpark(pos, MOLTEN_UP, MOLTEN_COLOURS[i % MOLTEN_COLOURS.length], 120 + Math.random() * 220, 0.18 + Math.random() * 0.2, true);
+    }
   }
 
   /** Sparks off a hard surface, with no decal or dust: what a round stopped by a shield leaves. */

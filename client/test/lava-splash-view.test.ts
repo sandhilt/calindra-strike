@@ -1,0 +1,68 @@
+import * as THREE from 'three';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { LavaSplashes } from '../src/game/render/lava-splash-view.ts';
+import { SPLASH_GLOW_SECONDS } from '../src/game/lava-splash.ts';
+
+function points(view: LavaSplashes): { drops: THREE.Points; glows: THREE.Points } {
+  const [drops, glows] = view.root.children as THREE.Points[];
+  return { drops, glows };
+}
+
+/** How many points still glow: a dark point has all three channels at zero. */
+function lit(p: THREE.Points): number {
+  const rgb = (p.geometry.getAttribute('color') as THREE.BufferAttribute).array as Float32Array;
+  let n = 0;
+  for (let i = 0; i < rgb.length; i += 3) if (rgb[i] + rgb[i + 1] + rgb[i + 2] > 0) n++;
+  return n;
+}
+
+test('a full splash throws its drops, which land and go dark after their arcs', () => {
+  const view = new LavaSplashes(1, () => 0.5);
+  const { drops } = points(view);
+  view.splash({ x: 0, y: 0, z: 0 });
+  assert.equal(lit(drops), 14);
+  view.update(0.1);
+  assert.equal(lit(drops), 14, 'still in the air');
+  view.update(1);
+  assert.equal(lit(drops), 0, 'all landed');
+  view.dispose();
+});
+
+test('the low tier throws half the drops', () => {
+  const view = new LavaSplashes(0.5, () => 0.5);
+  view.splash({ x: 0, y: 0, z: 0 });
+  assert.equal(lit(points(view).drops), 7);
+  view.dispose();
+});
+
+test('the pools are fixed: many splashes overwrite the oldest slots and never grow the buffers', () => {
+  const view = new LavaSplashes(1, Math.random);
+  const { drops, glows } = points(view);
+  const before = [drops.geometry.getAttribute('position').count, glows.geometry.getAttribute('position').count];
+  for (let i = 0; i < 200; i++) view.splash({ x: i, y: 0, z: 0 });
+  view.update(0.05);
+  assert.deepEqual([drops.geometry.getAttribute('position').count, glows.geometry.getAttribute('position').count], before);
+  assert.ok(lit(glows) <= before[1]);
+  view.dispose();
+});
+
+test('the glow lights where the round went in and is gone after its short life', () => {
+  const view = new LavaSplashes(1, () => 0.5);
+  const { glows } = points(view);
+  view.splash({ x: 0, y: 0, z: 0 });
+  assert.equal(lit(glows), 1);
+  view.update(SPLASH_GLOW_SECONDS / 2);
+  assert.equal(lit(glows), 1);
+  view.update(SPLASH_GLOW_SECONDS);
+  assert.equal(lit(glows), 0);
+  view.dispose();
+});
+
+test('dispose takes the splash out of its scene', () => {
+  const scene = new THREE.Scene();
+  const view = new LavaSplashes(1);
+  scene.add(view.root);
+  view.dispose();
+  assert.equal(scene.children.length, 0);
+});

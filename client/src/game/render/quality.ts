@@ -118,6 +118,8 @@ export interface QualityProfile {
   eruptionFx: number;
   /** The living volcano: bubbles in the lava, the small eruptions, the fountain's blocks and the crater's embers. 1 on high, half on low, 0 on performance, where it is never built. */
   volcanoLife: number;
+  /** Lava splashes: the molten drops a round throws off a pool or the flood, and the glow where it went in. 1 on high, half on low, 0 on performance, where `Effects.moltenSparks` draws the cheap sparks instead. */
+  lavaSplash: number;
   /** Rain wets the scenery it reaches: darker, shinier surfaces and puddles (high and low; performance keeps the plain shader). */
   wetGround: boolean;
   /** Standing water in the flat hollows of wet ground (high only: the noise costs a few texture reads a pixel). */
@@ -175,6 +177,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     lavaDetail: 2,
     eruptionFx: 1,
     volcanoLife: 1,
+    lavaSplash: 1,
     wetGround: true,
     wetPuddles: true,
     twinkleLights: true,
@@ -214,6 +217,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     lavaDetail: 1,
     eruptionFx: 0.5,
     volcanoLife: 0.5,
+    lavaSplash: 0.5,
     wetGround: true,
     wetPuddles: false,
     twinkleLights: false,
@@ -253,6 +257,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     lavaDetail: 0,
     eruptionFx: 0,
     volcanoLife: 0,
+    lavaSplash: 0,
     wetGround: false,
     wetPuddles: false,
     twinkleLights: false,

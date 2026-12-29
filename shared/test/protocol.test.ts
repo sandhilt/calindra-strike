@@ -193,3 +193,14 @@ describe('hello outfit', () => {
     }
   });
 });
+
+describe('the base lift order from a client', () => {
+  it('accepts the three orders and nothing else', () => {
+    for (const order of ['up', 'down', 'call']) {
+      assert.deepEqual(parseClientMessage(`{"t":"lift","order":"${order}"}`), { t: 'lift', order });
+    }
+    for (const bad of ['{"t":"lift","order":"sideways"}', '{"t":"lift"}', '{"t":"lift","order":"up","floor":3}', '{"t":"lift","order":2}']) {
+      assert.equal(parseClientMessage(bad), null, bad);
+    }
+  });
+});

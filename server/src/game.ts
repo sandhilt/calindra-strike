@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { shelterFieldOf } from './shelter-field.ts';
-import { WEATHER_VOLUME_MAX_DEFAULT } from '@calindra-strike/shared';
+import { WEATHER_VOLUME_MAX_DEFAULT, inTerminalReach, STAND_HEIGHT, type BaseEvent, type LiftOrder } from '@calindra-strike/shared';
 import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava, overLift,
@@ -137,6 +137,7 @@ import {
 } from '@calindra-strike/shared';
 import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, pickRebooter, sightHeights } from './bot.ts';
 import { liftSafeDropSpot, reachableDropSpot } from './drop-spot.ts';
+import { BaseDirector, type BasePlayer } from './base-director.ts';
 import { baseFooting, mouthFooting, scatterFootings, type Footing } from './foot-spawn.ts';
 import { NavGrid } from './nav.ts';
 
@@ -462,6 +463,10 @@ export class Game {
   private results: ResultRow[] = [];
   private readonly random: () => number;
   private readonly worlds: CollisionWorld[];
+  /** Per map, parallel to `worlds`: the base systems of a map with barriers, null on the rest. */
+  private readonly bases: (BaseDirector | null)[];
+  /** The zombies holding FIRE this tick, by id: they claw the doors and grilles in reach. Read and cleared by the next tick's systems step. */
+  private baseClaws = new Map<number, Vec3>();
 
   private readonly opts: GameOptions;
   private readonly rules: SimRules;
@@ -482,6 +487,8 @@ export class Game {
           return i;
         })
       : all.map((_, i) => i);
+    this.bases = all.map((m, i) => (m.barriers ? new BaseDirector({ map: m, free: (x, y, z, clearance) => !this.worlds[i].overlaps(x - clearance, y, z - clearance, x + clearance, y + STAND_HEIGHT, z + clearance) }) : null));
+    for (const base of this.bases) base?.reset(this.random);
     const modes = resolveModes(opts.modes);
     this.rotation = rotationFor([...new Set(mapIdx)], modes);
     this.combos = this.rotation;
@@ -1295,6 +1302,7 @@ export class Game {
   /** The one way a player leaves the table (a human leaving or a bot culled): objective dropped, per-player state cleared, everyone told. */
   private removePlayer(p: ServerPlayer): void {
     this.dropObjective(p);
+    this.dropBaseCards(p);
     this.players.delete(p.id);
     this.infections.delete(p.id);
     this.zombieHorde = this.zombieHorde.filter((id) => id !== p.id);
@@ -1744,6 +1752,7 @@ export class Game {
     this.cureRisen();
     this.zombieHorde = drawZombieHorde(ready.map((p) => ({ id: p.id, bot: p.brain !== null })), this.random);
     this.antidoteReadyAt = this.antidotes().map(() => 0);
+    this.base?.reset(this.random);
     this.roundEntry = { startedAt: now, roster: new Set(ready.map((p) => p.token)) };
     this.lootBags = [];
     this.firstBloodOpen = true;
@@ -1872,6 +1881,7 @@ export class Game {
     this.risen.add(p.id);
     p.team = ZOMBIE_TEAM;
     becomeZombie(p.state);
+    this.dropBaseCards(p);
     p.brain?.reset();
     this.broadcastRoster();
     this.emit({ k: 'infection', what: 'rise', id: p.id, by });
@@ -1998,6 +2008,7 @@ export class Game {
     this.lootBags = [];
     this.supplyReadyAt = this.map.supplies.map(() => 0);
     this.antidoteReadyAt = this.antidotes().map(() => 0);
+    this.base?.reset(this.random);
     this.nextAirdropAt = this.now() + (this.opts.airdropFirstMs ?? 25_000);
     this.nextExtraAirdropAt = this.nextAirdropAt + AIRDROP_EXTRA_FIRST_DELAY_MS;
     for (const p of this.players.values()) this.setWallet(p, this.zpc.start);
@@ -2414,6 +2425,7 @@ export class Game {
     const respawnTicks = this.respawnTicks() + (looseDeath ? CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS : 0);
     this.dropObjective(victim);
     this.dropLootBag(victim);
+    this.dropBaseCards(victim);
     this.infections.delete(victim.id);
     victim.alive = false;
     victim.deaths++;
@@ -2618,6 +2630,79 @@ export class Game {
     }
   }
 
+  // ------------------------------------------------------------ base
+
+  /** The base systems of the map being played: null on a map without barriers. */
+  private get base(): BaseDirector | null {
+    return this.bases[this.worlds.indexOf(this.world)] ?? null;
+  }
+
+  private basePlayer(p: ServerPlayer): BasePlayer {
+    return { id: p.id, x: p.state.x, y: p.state.y, z: p.state.z, zombie: this.isZombie(p) };
+  }
+
+  /** First in a tick: the systems see where everybody stood, and the world gets its doors before any command runs. */
+  private stepBase(): void {
+    const base = this.base;
+    if (!base) return;
+    const bodies = [...this.players.values()].filter((p) => p.alive).map((p) => ({ x: p.state.x, y: p.state.y, z: p.state.z }));
+    const events = base.step({ tick: this.tick, bodies, clawing: [...this.baseClaws.values()] });
+    this.baseClaws.clear();
+    this.routeBase(events);
+    this.syncBase();
+  }
+
+  /** Hands the world the doors and the cab trips the systems hold, so collision and riding agree with them. */
+  private syncBase(): void {
+    const base = this.base;
+    if (!base) return;
+    this.world.barriers = base.barrierStates;
+    this.world.liftTrips = base.liftTrips;
+  }
+
+  /** A fresh USE press: the nearest place that applies, unless the reboot terminal is nearer and being worked. */
+  private useBase(p: ServerPlayer): void {
+    const base = this.base;
+    if (!base || !p.alive || p.state.dropping) return;
+    this.routeBase(base.use(this.basePlayer(p), this.terminalRival(p)));
+    this.syncBase();
+  }
+
+  /** The distance to the reboot terminal while a survivor stands at it in the reboot phase, else Infinity. */
+  private terminalRival(p: ServerPlayer): number {
+    const { terminal } = this.map;
+    if (!terminal || this.isZombie(p) || this.zombieObjective.phase !== 'reboot' || !inTerminalReach(terminal, p.state)) return Infinity;
+    return Math.hypot(p.state.x - terminal.x, p.state.z - terminal.z);
+  }
+
+  /** A cab order from a player. Its refusals and denied cards go back to that player only. */
+  lift(p: ServerPlayer, order: LiftOrder): void {
+    const base = this.base;
+    if (!base || !p.alive) return;
+    this.routeBase(base.order(this.basePlayer(p), order));
+  }
+
+  /** Doors and power go to everybody; refusals and denied cards go to the player they name. */
+  private routeBase(events: readonly BaseEvent[]): void {
+    for (const ev of events) {
+      if (ev.k === 'door' || ev.k === 'power') this.emit(ev);
+      else this.players.get(ev.id)?.events.push(ev);
+    }
+  }
+
+  /** A player's cards fall where they stood, so a round can always be finished. A lift shaft's cab would carry them off, so they lie outside it. */
+  private dropBaseCards(p: ServerPlayer): void {
+    const base = this.base;
+    if (!base) return;
+    base.dropCards(p.id, liftSafeDropSpot(navFor(this.map), this.map, p.state) ?? p.state);
+  }
+
+  /** The cards a player holds, in their own part of the snapshot only. */
+  private baseOwnSnapshot(p: ServerPlayer | Spectator): string {
+    const held = this.base && 'alive' in p ? this.base.heldIndices(p.id) : [];
+    return held.length > 0 ? `,"bc":${JSON.stringify(held)}` : '';
+  }
+
   // ------------------------------------------------------------ airdrops
 
   private spawnAirdrop(extra = false): void {
@@ -2729,6 +2814,8 @@ export class Game {
     this.runBots();
     if (this.tick % 600 === 0) for (const [k, g] of this.ghosts) if (g.expires < this.tick) this.ghosts.delete(k);
 
+    this.stepBase();
+
     // commands
     for (const p of this.players.values()) {
       p.tokens = Math.min(CMD_BURST, p.tokens + 1);
@@ -2755,8 +2842,10 @@ export class Game {
             this.combat.command(this.combatWho(p), cmdBefore, p.state, [p.state.x, p.state.y, p.state.z], shot ? weaponDef(shot.weapon).tag : null, shot ? this.combatTarget(p) : null);
           }
           if (shot) this.handleShot(p, shot, cmd.interp);
+          if ((cmd.buttons & BTN.ATTACK) !== 0 && this.isZombie(p)) this.baseClaws.set(p.id, { x: p.state.x, y: p.state.y, z: p.state.z });
           this.keepInBounds(p);
           if (freshUse) this.takeLoot(p);
+          if (freshUse) this.useBase(p);
         } else {
           p.state.yaw = cmd.yaw;
           p.state.pitch = cmd.pitch;
@@ -2954,11 +3043,12 @@ export class Game {
     const zu = this.zombieSnapshot();
     const antidotes = this.antidoteReadyAt.length > 0 ? `,"an":${JSON.stringify(this.antidoteSnapshot())}` : '';
     const zombie = zu ? `,"zu":${JSON.stringify(zu)}` : '';
-    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}${zombie}${antidotes}`;
+    const base = this.base ? `,"ba":${JSON.stringify(this.base.snapshot((tick) => this.msAt(tick)))}` : '';
+    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}${zombie}${antidotes}${base}`;
     const time = this.now();
     for (const p of this.recipients()) {
       const me = 'alive' in p && p.alive && this.phase !== 'podium' ? JSON.stringify(packState(p.state)) : 'null';
-      p.send(`{"t":"snap","time":${time},"ack":${'lastSeq' in p ? p.lastSeq : -1},"me":${me}${shared}${this.infectionSnapshot(p.id)}}`);
+      p.send(`{"t":"snap","time":${time},"ack":${'lastSeq' in p ? p.lastSeq : -1},"me":${me}${shared}${this.infectionSnapshot(p.id)}${this.baseOwnSnapshot(p)}}`);
     }
   }
 

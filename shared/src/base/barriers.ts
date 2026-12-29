@@ -205,3 +205,17 @@ export function barriersFromRows(defs: readonly BarrierDef[], rows: readonly Bar
   }
   return states;
 }
+
+/**
+ * A zombie prying a duct grille with a press of USE: `units` of its health go, and it gives way at zero. Nothing else
+ * touches a grille's health, so the press alone decides whether it opens.
+ */
+export function pryBarrier(def: BarrierDef, state: BarrierState, units: number, tick: number): BarrierStep {
+  if (state.sealed || state.open || !BARRIER_RULES[def.kind].breakable) return { state, broken: false };
+  const health = state.health - units;
+  if (health > 0) return { state: { ...state, health }, broken: false };
+  return { state: { ...headed(def, state, true, tick), health: 0 }, broken: true };
+}
+
+/** Health a zombie player takes from a grille with each press of USE (preview's value): thirteen presses open one. */
+export const GRILLE_PRY_HEALTH = 2;

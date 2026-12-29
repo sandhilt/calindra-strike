@@ -2,6 +2,7 @@ import { LIFT_DOOR_HEIGHT_UNITS } from '../../lift.ts';
 import { type Vec3 } from '../../math.ts';
 import type { MapDef, MapProp, MapTheme } from '../types.ts';
 import { addBunker } from './bunker.ts';
+import { BASE_ACCESS } from './access.ts';
 import { BASE_BARRIERS, DOORWAYS } from './doors.ts';
 import { BaseGeometry, scale, DARK_CONCRETE } from './geometry.ts';
 import { addMine } from './mine.ts';
@@ -135,7 +136,7 @@ export function buildBase(): MapDef {
     id: 'base', name: 'Base Militar', subtitle: 'Quarentena no deserto', onFootOnly: true,
     bounds, dropArea: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }, dropHeight: 0, airdropPoints: [],
     terminal: ORIGIN, escape: { ...ORIGIN, y: HELIPAD_Y }, antidotes: b.antidotes,
-    ductMouths: b.props.filter(GRILLE), barriers: BASE_BARRIERS,
+    ductMouths: b.props.filter(GRILLE), barriers: BASE_BARRIERS, access: BASE_ACCESS,
     flagBases: FLAG_BASES, restaurants: b.restaurants, seats: b.seats,
     floors: [...STOPS.map((y, i) => ({ y, name: ['S4', 'S3', 'S2', 'S1', 'Térreo'][i] })), { y: HELIPAD_Y, name: 'Heliporto' }],
     deliveries: b.deliveries, interiors: b.interiors, supplies: b.supplies,

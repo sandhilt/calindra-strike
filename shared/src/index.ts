@@ -44,3 +44,7 @@ export * from './realms.ts';
 export * from './infection.ts';
 export * from './zombie.ts';
 export * from './antidote.ts';
+export * from './base/access.ts';
+export * from './base/power.ts';
+export * from './base/interactions.ts';
+export * from './base/events.ts';

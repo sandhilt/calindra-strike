@@ -288,6 +288,9 @@ function onConnection(ws: WebSocket, ip: string): void {
         case 'radio':
           game.radio(player, msg.line);
           break;
+        case 'lift':
+          game.lift(player, msg.order);
+          break;
         case 'watch':
           strike(5, 'player watch');
           break;

@@ -274,9 +274,9 @@ describe('loot bags: ZupoCoin modes', () => {
   });
 
   for (const mode of ['ctf', 'lms', 'gincana'] as const) it(`lasts LOOT_BAG_SECONDS in ${mode} when the operator sets it`, () => {
-    const { game, a, b, bags, run } = playingRound(mode, WEAPON.RIFLE, { lootBagSeconds: 10 });
+    const { game, a, b, bags, run } = playingRound(mode, WEAPON.RIFLE, { lootBagSeconds: 20 });
     game['kill'](b, a, WEAPON.RIFLE, false);
-    run(10 * TICK_RATE - 2);
+    run(20 * TICK_RATE - 2);
     assert.equal(bags().length, 1);
     run(2);
     assert.deepEqual(bags(), []);

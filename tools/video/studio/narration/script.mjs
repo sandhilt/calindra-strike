@@ -68,7 +68,7 @@ export const LINES = [
   ['e1', 'carrapeta', 50.9, 'Por trinta segundos, o ponto dobra a cada cinco, até oito por segundo. Mas o portador perde metade da vida, do colete e do pente. Derrubou ele? Cinco pontos.', 'D'],
   ['i5', 'lms', .3, 'Último homem a sair do escritório: sem volta, vence quem sobrar.'],
   ['x07', 'lms', 5.9, 'Quem cai larga a arma, e quem sobrou pega.'],
-  ['x07b', 'lms', 10.6, 'E a mochila que fica no chão some em quinze segundos.'],
+  ['x07b', 'lms', 10.6, 'E a mochila que fica no chão some em dez segundos.'],
   ['i6', 'gincana', .3, 'Gincana da Calindra é isso em time: vence quem tem mais gente de pé.'],
   ['x08', 'gincana', 5.3, 'Quem caiu assiste e torce.'],
   ['x09', 'zpc', .3, 'No Eu Entrego, no almoço e no debug, abate e objetivo dão ZupoCoin. A cotação varia, e você gasta em arma e colete.'],

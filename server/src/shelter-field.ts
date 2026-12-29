@@ -1,4 +1,4 @@
-import { ERUPTION_FLOOD_HEIGHT_UNITS } from '@calindra-strike/shared';
+import { distanceFromVolcano, ERUPTION_FLOOD_HEIGHT_UNITS, floodArrivalSeconds, type MapDef } from '@calindra-strike/shared';
 import type { NavGrid, NavNode } from './nav.ts';
 
 /** Bots keep this far apart on their shelters, horizontally, so they do not crowd one crate (units, tuning value). */
@@ -11,8 +11,22 @@ const SAME_LEVEL_UNITS = 20;
  * (Infinity when none), and `next[k][id]` is the node the walk takes first (-1 at the shelter or when there is none).
  * A bot finds its way by reading these, so no search runs during a match.
  */
+/** What a shelter stands on and when the lava's front reaches it, read once per field so no lookup runs during a match. */
+export interface SiteFacts {
+  /** How far the spot lies from the volcano's foot, in units (see `distanceFromVolcano`). */
+  readonly distance: number;
+  /** On the volcano's own rock (the platform, its stairs, the cone): bots take it last when an object is in reach. */
+  readonly volcanoRock: boolean;
+  /** Seconds after the flood began until the front reaches the spot (see `floodArrivalSeconds`). */
+  readonly arrivalSeconds: number;
+}
+
+/** Facts of a spot nothing threatens: not volcano rock, and the front never reaches it. */
+const NO_FACTS: SiteFacts = { distance: Infinity, volcanoRock: false, arrivalSeconds: Infinity };
+
 export interface ShelterField {
   readonly sites: readonly NavNode[];
+  readonly facts: readonly SiteFacts[];
   readonly dist: readonly Float64Array[];
   readonly next: readonly Int32Array[];
 }
@@ -24,12 +38,16 @@ export function shelterSearchCount(): number {
 }
 
 /** The shelters: nav nodes standing above the flood line and outside every lift shaft, one per SHELTER_SPACING_UNITS. */
-export function chooseShelters(nav: Pick<NavGrid, 'nodes' | 'inShaft'>): NavNode[] {
+export function chooseShelters(nav: Pick<NavGrid, 'nodes' | 'inShaft'> & Partial<Pick<NavGrid, 'map'>>): NavNode[] {
   const sites: NavNode[] = [];
   for (const n of nav.nodes) {
     if (n.y < ERUPTION_FLOOD_HEIGHT_UNITS || nav.inShaft(n.x, n.z)) continue;
-    // An edge of a platform has a way down beside it: a bot standing there can step off, so only the inside counts.
-    if (n.edges.some((e) => nav.nodes[e.to].y < ERUPTION_FLOOD_HEIGHT_UNITS)) continue;
+    // A small crate can have a drop beside every node. Keep a landing with room for the hull.
+    if (n.edges.some((e) => nav.nodes[e.to].y < ERUPTION_FLOOD_HEIGHT_UNITS)) {
+      const box = nav.map && standingBox(nav.map, n);
+      if (!box || n.x - STANDING_HULL_UNITS < box.min.x || n.x + STANDING_HULL_UNITS > box.max.x
+        || n.z - STANDING_HULL_UNITS < box.min.z || n.z + STANDING_HULL_UNITS > box.max.z) continue;
+    }
     const taken = sites.some((s) => Math.abs(s.y - n.y) < SAME_LEVEL_UNITS && Math.hypot(s.x - n.x, s.z - n.z) < SHELTER_SPACING_UNITS);
     if (!taken) sites.push(n);
   }
@@ -42,13 +60,47 @@ const fields = new WeakMap<NavGrid, ShelterField>();
 export function shelterFieldOf(nav: NavGrid): ShelterField {
   let field = fields.get(nav);
   if (!field) {
-    field = buildShelterField(nav.nodes, chooseShelters(nav));
+    const sites = chooseShelters(nav);
+    field = buildShelterField(nav.nodes, sites, sites.map((site) => siteFacts(nav.map, site)));
     fields.set(nav, field);
   }
   return field;
 }
 
-export function buildShelterField(nodes: readonly NavNode[], sites: readonly NavNode[]): ShelterField {
+/** The solid box a standing node rests on: the top nearest its feet among those its 16-unit hull touches. */
+function standingBox(map: MapDef, site: Pick<NavNode, 'x' | 'y' | 'z'>): MapDef['boxes'][number] | undefined {
+  let best: MapDef['boxes'][number] | undefined;
+  let bestGap = Infinity;
+  for (const box of map.boxes) {
+    if (!box.solid) continue;
+    const gap = Math.abs(box.max.y - site.y);
+    if (gap > STANDING_TOP_TOLERANCE_UNITS || gap >= bestGap) continue;
+    if (site.x + STANDING_HULL_UNITS < box.min.x || site.x - STANDING_HULL_UNITS > box.max.x) continue;
+    if (site.z + STANDING_HULL_UNITS < box.min.z || site.z - STANDING_HULL_UNITS > box.max.z) continue;
+    best = box;
+    bestGap = gap;
+  }
+  return best;
+}
+
+/** Stone the volcano is built of: the anvil, its stairs and the cone. Concrete counts only this near the foot (tuning value, units). */
+const VOLCANO_ROCK_MATS: ReadonlySet<string> = new Set(['charcoal', 'basalt', 'concrete']);
+const VOLCANO_ROCK_REACH_UNITS = 200;
+const STANDING_HULL_UNITS = 16;
+const STANDING_TOP_TOLERANCE_UNITS = 4;
+
+/** Where a shelter stands and how soon the flood reaches it. Pure in the map and the node. */
+export function siteFacts(map: MapDef, site: Pick<NavNode, 'x' | 'y' | 'z'>): SiteFacts {
+  const distance = distanceFromVolcano(map.bounds, site.x, site.z);
+  const under = standingBox(map, site);
+  return {
+    distance,
+    volcanoRock: under !== undefined && VOLCANO_ROCK_MATS.has(under.mat) && distance <= VOLCANO_ROCK_REACH_UNITS,
+    arrivalSeconds: floodArrivalSeconds(map.bounds, distance),
+  };
+}
+
+export function buildShelterField(nodes: readonly NavNode[], sites: readonly NavNode[], facts: readonly SiteFacts[] = sites.map(() => NO_FACTS)): ShelterField {
   // Edges are walked from the shelter outward on the reversed graph, so each node learns its first step towards it.
   const reverse: { to: number; cost: number }[][] = nodes.map(() => []);
   for (const n of nodes) for (const e of n.edges) reverse[e.to].push({ to: n.id, cost: e.cost });
@@ -76,7 +128,7 @@ export function buildShelterField(nodes: readonly NavNode[], sites: readonly Nav
     dist.push(d);
     next.push(nx);
   }
-  return { sites, dist, next };
+  return { sites, facts, dist, next };
 }
 
 /** A binary min-heap of (cost, node id), the only data structure the field search needs. */

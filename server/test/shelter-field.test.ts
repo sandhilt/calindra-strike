@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { ERUPTION_FLOOD_HEIGHT_UNITS, getMaps, type MapDef } from '@calindra-strike/shared';
+import { distanceFromVolcano, ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_SPREAD_SECONDS, getMaps, type MapDef } from '@calindra-strike/shared';
 import { CollisionWorld } from '@calindra-strike/shared';
 import { NavGrid, type NavNode } from '../src/nav.ts';
 import { buildShelterField, chooseShelters, shelterFieldOf, shelterSearchCount, walkTo } from '../src/shelter-field.ts';
@@ -62,5 +62,28 @@ describe('the shelter field', () => {
     assert.ok(first.sites.length > 1, 'the Forja has several shelters');
     for (let i = 0; i < 1000; i++) assert.equal(shelterFieldOf(nav), first);
     assert.equal(shelterSearchCount() - before, built, 'no search after the first build');
+  });
+});
+
+describe('site facts on the Vulcao', () => {
+  const forja = getMaps().find((map) => map.id === 'forja-vulcao') as MapDef;
+  const nav = new NavGrid(new CollisionWorld(forja), forja);
+  const field = shelterFieldOf(nav);
+  const distance = (site: NavNode) => distanceFromVolcano(forja.bounds, site.x, site.z);
+
+  it('marks the platform and the stairs as volcano rock, and the crates and roofs as objects', () => {
+    const rock = field.sites.filter((_, k) => field.facts[k].volcanoRock);
+    assert.ok(rock.length > 0 && rock.length < field.sites.length, `${rock.length} of ${field.sites.length} shelters are rock`);
+    for (const site of rock) assert.ok(distance(site) <= 200, 'rock stands at the foot');
+    assert.ok(field.sites.some((site, k) => !field.facts[k].volcanoRock && site.y < ERUPTION_FLOOD_HEIGHT_UNITS + 200 && distance(site) === 0), 'a crate on the anvil corner is an object');
+    assert.ok(field.sites.every((site, k) => !field.facts[k].volcanoRock || site.y >= ERUPTION_FLOOD_HEIGHT_UNITS), 'rock stands above the flood line');
+  });
+
+  it('times the lava at each shelter from the foot out, and the platform is reached first', () => {
+    for (const [k, site] of field.sites.entries()) {
+      const arrival = field.facts[k].arrivalSeconds;
+      assert.ok(arrival >= 0 && arrival <= ERUPTION_SPREAD_SECONDS, `shelter ${k} arrives at ${arrival}`);
+      if (distance(site) === 0) assert.equal(arrival, 0);
+    }
   });
 });

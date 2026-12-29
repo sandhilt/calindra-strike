@@ -19,6 +19,8 @@ Changes made after the baseline, newest day first.
 - The station's song rises to 1.12x at full tension, with a riser that comes in on its beat. Both are set in one frame on the audio clock (`setEruptionTension`, `music/eruption-music.ts`).
 - Dense black soot rises over the crater and the smokestacks while the lava runs. High graphics only; the furnaces' chimneys never get it (`render/dense-smoke.ts`, `QualityProfile.denseSmoke`).
 - A round that goes into lava throws molten splashes where it went in, on high and low graphics; performance keeps the cheap sparks (`lava-splash.ts`, `render/lava-splash-view.ts`, `QualityProfile.lavaSplash`).
+- Bots climb onto objects (crates, containers) for the eruption instead of the volcano's stairs, brake when they land there and stay up until the lava is gone (`server/src/shelter-cost.ts`, `shelter-field.ts`, `bot.ts`). Over 120 simulated matches, bot deaths in the lava went from 30 to 2.
+- The client drops a malformed `MatchInfo.realms` at the socket, so the teams keep their legacy names instead of breaking the HUD (`realmsField`).
 - The explorer's **erupção** row shows the crater glow, particles, neon, soot, splashes and music of a match, and two new stills: **lava escorrendo** and **grelhas esfriando** (`client/src/debug/scenario-eruption.ts`).
 
 ### 2026-12-28

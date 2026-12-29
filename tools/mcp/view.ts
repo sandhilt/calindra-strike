@@ -15,6 +15,7 @@ import {
   magCapacity,
   ERUPTION_FLOOD_HEIGHT_UNITS,
   type EruptionState,
+  QUIET,
   mapErupts,
   floodReaches,
 
@@ -445,10 +446,11 @@ export function realmNames(match: MatchInfo, myTeam: number | undefined): { side
 /** The buy menu offers, keyed by the stable names accepted by the buy tool. */
 export const BUY_AGENT_WEAPONS = new Map(BUY_MENU_WEAPONS.map((id) => [weaponDef(id).key, id]));
 
-/** The pilot's and the bots' view of the volcano: quiet, warning or flood, and the feet's height in it. */
-export function eruptionOf(v: WorldView): { readonly kind: EruptionState['kind'] } {
-  if (v.eruption === undefined) return { kind: 'quiet' };
-  return { kind: v.eruption[0] === 1 ? 'flood' : 'warning' };
+/** The volcano now, in the bot's ticks: `now` is the bot's tick at the view's time, so a phase end in ms lies that many ticks ahead. */
+export function eruptionOf(v: WorldView, now: number): EruptionState {
+  if (v.eruption === undefined) return QUIET;
+  const untilTick = now + (v.eruption[1] - v.time) / TICK_MS;
+  return v.eruption[0] === 1 ? { kind: 'flood', untilTick } : { kind: 'warning', untilTick };
 }
 
 /**
@@ -463,7 +465,7 @@ function floodOn(v: WorldView, s: { x: number; y: number; z: number }): boolean 
 
 /** get_state eruption: the phase, seconds left in it, and whether you stand out of the flood's reach (above its line). */
 function describeEruption(v: WorldView) {
-  const phase = eruptionOf(v).kind;
+  const phase = eruptionOf(v, 0).kind;
   const secondsLeft = v.eruption === undefined ? 0 : Math.max(0, ((v.eruption[1] ?? 0) - v.time) / 1000);
   const s = v.self;
   return { phase, secondsLeft, safe: s ? phase === 'quiet' || s.y >= ERUPTION_FLOOD_HEIGHT_UNITS : null };

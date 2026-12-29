@@ -127,7 +127,7 @@ export class Pilot {
       interiors: map.interiors,
       supplies: map.supplies.map((stand, i) => ({ ...stand, ready: (view.supplies[i] ?? 0) === 0 })),
       ctfBases: backpacks,
-      eruption: eruptionOf(view),
+      eruption: eruptionOf(view, this.tick),
       shelterField: shelterFieldOf(nav),
       shelterClaims: this.shelterClaims,
     });

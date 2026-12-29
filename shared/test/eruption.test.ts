@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERUPTION_BASE_HALF_UNITS, ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_TAIL_SECONDS, ERUPTION_WARNING_SECONDS, ERUPTIONS_PER_MATCH_MAX, ERUPTIONS_PER_MATCH_MIN, TICK_RATE } from '../src/constants.ts';
-import { distanceFromVolcano, eruptionAtTicks, eruptionField, eruptionFits, floodEndTick, floodFrontUnits, floodReaches, mapErupts, QUIET, stepEruption, type EruptionState } from '../src/eruption.ts';
-import { getMaps } from '../src/index.ts';
+import { distanceFromVolcano, eruptionAtTicks, eruptionField, eruptionFits, floodArrivalSeconds, floodEndTick, floodFrontUnits, floodReaches, floodStartTick, mapErupts, QUIET, stepEruption, type EruptionState } from '../src/eruption.ts';
+import { getMaps, type MapDef } from '../src/index.ts';
 
 const WARNING_TICKS = ERUPTION_WARNING_SECONDS * TICK_RATE;
 const FLOOD_TICKS = ERUPTION_FLOOD_SECONDS * TICK_RATE;
@@ -179,5 +179,33 @@ describe('floodEndTick', () => {
     assert.equal(floodEndTick({ kind: 'warning', untilTick: 100 }), 100 + FLOOD_TICKS);
     assert.equal(floodEndTick({ kind: 'flood', untilTick: 500 }), 500);
     assert.equal(floodEndTick(QUIET), undefined);
+  });
+});
+
+describe('floodArrivalSeconds', () => {
+  const bounds = (getMaps().find((map) => map.id === 'forja-vulcao') as MapDef).bounds;
+  const farthest = distanceFromVolcano(bounds, bounds.maxX, bounds.maxZ);
+
+  it('is the inverse of floodFrontUnits: the front stands on the spot at the arrival time', () => {
+    for (const share of [0.1, 0.4, 0.75, 0.95]) {
+      const distance = farthest * share;
+      assert.ok(Math.abs(floodFrontUnits(bounds, floodArrivalSeconds(bounds, distance)) - distance) < 1e-6, `share ${share}`);
+    }
+  });
+
+  it('is 0 on the foot of the volcano and the spread time at the farthest corner', () => {
+    assert.equal(floodArrivalSeconds(bounds, 0), 0);
+    assert.equal(floodArrivalSeconds(bounds, farthest), ERUPTION_SPREAD_SECONDS);
+  });
+});
+
+describe('floodStartTick', () => {
+  it('is the end of the warning in a warning and the start of the flood in a flood', () => {
+    assert.equal(floodStartTick({ kind: 'warning', untilTick: 900 }), 900);
+    assert.equal(floodStartTick({ kind: 'flood', untilTick: 900 + FLOOD_TICKS }), 900);
+  });
+
+  it('is undefined while the volcano is quiet', () => {
+    assert.equal(floodStartTick(QUIET), undefined);
   });
 });

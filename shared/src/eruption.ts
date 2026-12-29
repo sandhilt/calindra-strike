@@ -46,6 +46,18 @@ export function floodEndTick(state: EruptionState): number | undefined {
   }
 }
 
+/** The tick the flood begins, from a warning (when it is due) or a flood (when it began); undefined while the volcano is quiet. */
+export function floodStartTick(state: EruptionState): number | undefined {
+  switch (state.kind) {
+    case 'quiet':
+      return undefined;
+    case 'warning':
+      return state.untilTick;
+    case 'flood':
+      return state.untilTick - FLOOD_TICKS;
+  }
+}
+
 /** Whether an eruption starting at `startTick` still ends its flood with TAIL_SECONDS of match left. */
 export function eruptionFits(startTick: number, endTick: number): boolean {
   return startTick + WARNING_TICKS + FLOOD_TICKS + TAIL_TICKS <= endTick;
@@ -84,6 +96,14 @@ export function floodFrontUnits(bounds: MapDef['bounds'], seconds: number): numb
   const farthest = distanceFromVolcano(bounds, bounds.maxX, bounds.maxZ);
   const share = Math.min(1, Math.max(0, seconds / ERUPTION_SPREAD_SECONDS));
   return farthest * share ** ERUPTION_FRONT_EASE;
+}
+
+/** Seconds after the flood began until the front reaches a spot `distance` units from the volcano's foot: the inverse of `floodFrontUnits`. */
+export function floodArrivalSeconds(bounds: MapDef['bounds'], distance: number): number {
+  const farthest = distanceFromVolcano(bounds, bounds.maxX, bounds.maxZ);
+  if (distance <= 0) return 0;
+  if (distance >= farthest) return ERUPTION_SPREAD_SECONDS;
+  return ERUPTION_SPREAD_SECONDS * (distance / farthest) ** (1 / ERUPTION_FRONT_EASE);
 }
 
 /** Whether feet at this spot stand in the flood at `tick`: low enough, and inside the front. */

@@ -63,7 +63,7 @@ export class NavGrid {
   private gen = 1;
 
   private readonly world: CollisionWorld;
-  private readonly map: MapDef;
+  readonly map: MapDef;
 
   constructor(world: CollisionWorld, map: MapDef) {
     this.world = world;

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEGACY_TEAMS, REALMS, REALM_MIN_DISTANCE, REALM_PAIRS, realmPairFor, realmSeparation, teamIdentity, teamPair, winVerb } from '../src/index.ts';
+import { LEGACY_TEAMS, REALMS, REALM_MIN_DISTANCE, REALM_PAIRS, realmPairFor, realmSeparation, realmsField, teamIdentity, teamPair, winVerb } from '../src/index.ts';
 
 const HEX = /^#[0-9a-f]{6}$/;
 
@@ -95,6 +95,15 @@ describe('realmPairFor', () => {
     const seeds = new Set<string>();
     for (let seed = 1; seed <= 20; seed++) seeds.add(realmPairFor(1, seed).join());
     assert.ok(seeds.size > 1);
+  });
+});
+
+describe('realmsField', () => {
+  it('keeps two different known ids and drops anything a server should not send', () => {
+    assert.deepEqual(realmsField([8, 0]), [8, 0]);
+    for (const bad of [undefined, null, 'map', {}, [], [1], [1, 2, 3], [3, 3], [-1, 0], [0, REALMS.length], [0.5, 1], ['map', 1], [{ toString: null }, 0], [NaN, 1]]) {
+      assert.equal(realmsField(bad), undefined, JSON.stringify(bad));
+    }
   });
 });
 

@@ -125,6 +125,17 @@ export function realmPairFor(matchId: number, seed: number): readonly [number, n
   return cycleRoll(key ^ REALM_SIDE_SALT) < 0.5 ? [a, b] : [b, a];
 }
 
+/**
+ * The match's `realms` as a client reads it: two different ids of `REALMS`. Anything else is undefined, so a malformed
+ * field counts as an older server and both sides keep their legacy names.
+ */
+export function realmsField(raw: unknown): [number, number] | undefined {
+  if (!Array.isArray(raw) || raw.length !== 2) return undefined;
+  const [a, b] = raw as unknown[];
+  const known = (id: unknown): id is number => typeof id === 'number' && Number.isInteger(id) && id >= 0 && id < REALMS.length;
+  return known(a) && known(b) && a !== b ? [a, b] : undefined;
+}
+
 /** The identity of a team in this match: its realm when the server sent realms, else the legacy name. */
 export function teamIdentity(realms: readonly number[] | undefined, team: number): TeamIdentity {
   const realm = realms?.[team];

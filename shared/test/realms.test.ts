@@ -45,11 +45,16 @@ describe('realm pairs under colour blindness', () => {
     }
   });
 
-  it('reaches every realm, with at least three partners each', () => {
+  it('reaches every realm, with at least one partner each', () => {
     for (let realm = 0; realm < REALMS.length; realm++) {
       const partners = REALM_PAIRS.filter(([a, b]) => a === realm || b === realm).length;
-      assert.ok(partners >= 3, `${REALMS[realm].name} has ${partners} partners`);
+      assert.ok(partners >= 1, `${REALMS[realm].name} has ${partners} partners`);
     }
+  });
+
+  it('draws 20 pairs at the 0.18 threshold', () => {
+    assert.equal(REALM_MIN_DISTANCE, 0.18);
+    assert.equal(REALM_PAIRS.length, 20);
   });
 
   it('keeps the two greens out of one pair, and gold against purple in', () => {

@@ -3,13 +3,16 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `b78f8ba5`
+- Covered through: `04e60d99`
 
 ## Log
 
 Changes made after the baseline, newest day first.
 
 ### 2026-12-29
+
+- Ferramentas adds ten developer tool costumes for players and bots, including a whale with cargo on its back (`shared/src/outfit.ts`, ids 19–28 in protocol 65).
+- A Vulcão warning interrupted by a round ending runs again so the match keeps its eruption (`server/src/game.ts`).
 
 - Every gun engraves its own rune. Thirteen pairs of guns shared a rune shape (the R7, Valquíria and Sleipnir on raidho, the AWP, Heimdall and Escudo on algiz, and so on), and the Skuld's naudiz and the Fenrir's nauthiz were one shape. The Sleipnir, Escudo, AWP, Gungnir, Valquíria, Vidar, Ullr, Surtr and Fenrir get new glyphs (ehwaz, berkanan, hagall, gar, ear, wunjo, yr, cweorth, gleipnir), the Gungnir's gar replaces its ansuz, and nauthiz is gone (`render/runes.ts`, `weapon-render-spec.ts`). The Surtr's cweorth sits 0.25 units lower on the side than kaunan did, so its top arms are not buried in the receiver's top part. The Draupnir keeps othala. Client only, no protocol change. Tests: `client/test/runes.test.ts`, `client/test/weapon-runes.test.ts`.
 - Shift with the jump key during the death replay skips it and keeps replays off until the match changes (in memory only, `ClientGame.replaysMuted`, `armReplay`). The respawn wait is the server's and does not change. Client only.

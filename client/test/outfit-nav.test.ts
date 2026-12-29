@@ -65,9 +65,9 @@ test('the figure starts with its face towards the camera, within 45 degrees', ()
   assert.ok(faceAngleToCamera(Math.PI) < 1e-9, 'half a turn faces the camera');
 });
 
-test('the shelves are the house, nordic and Christmas outfits, in that order', () => {
-  assert.deepEqual(SHELVES.map((s) => s.title), ['Da casa', 'Nórdicos', 'Natal']);
-  for (const outfit of OUTFITS) assert.ok(['house', 'nordic', 'christmas'].includes(shelfOf(outfit)));
+test('the shelves are the house, Nordic, Christmas and tool outfits, in that order', () => {
+  assert.deepEqual(SHELVES.map((s) => s.title), ['Da casa', 'Nórdicos', 'Natal', 'Ferramentas']);
+  for (const outfit of OUTFITS) assert.ok(['house', 'nordic', 'christmas', 'tools'].includes(shelfOf(outfit)));
   assert.equal(shelfOf({}), 'house', 'an outfit without a group stands on the house shelf');
   assert.equal(shelfOf({ group: 'nordic' }), 'nordic');
 });
@@ -91,9 +91,14 @@ test('the preview never steps back in time, and a stall is cut short', () => {
 
 test('arrows reach the last Nordic card and continue onto the Christmas shelf', () => {
   const ids = SHELVES.map(({ group }) => OUTFITS.flatMap((o, id) => shelfOf(o) === group ? [id] : []));
-  const [house, nordic, christmas] = ids;
+  const [house, nordic, christmas, tools] = ids;
   assert.equal(nordic.length, 11);
-  const cards = grid([house, nordic.slice(0, 6), nordic.slice(6), christmas]);
+  const cards = grid([house, nordic.slice(0, 6), nordic.slice(6), christmas, tools.slice(0, 6), tools.slice(6)]);
+  assert.equal(tools.length, 10);
+  assert.equal(nearestOutfit(cards, christmas[0], 'ArrowDown'), 19);
+  assert.equal(nearestOutfit(cards, 22, 'ArrowDown'), 28);
+  assert.equal(nearestOutfit(cards, 28, 'ArrowUp'), 22);
+  assert.equal(startingOutfit(28), 28);
   assert.equal(nearestOutfit(cards, nordic[4], 'ArrowDown'), 18);
   assert.equal(nearestOutfit(cards, 18, 'ArrowLeft'), 17);
   assert.equal(nearestOutfit(cards, 16, 'ArrowDown'), christmas[2]);

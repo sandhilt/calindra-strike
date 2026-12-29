@@ -3,10 +3,12 @@ export type OutfitKey =
   | 'none' | 'honey-bear' | 'frog' | 'capybara' | 'debug-duck' | 'viking'
   | 'santa' | 'elf' | 'reindeer'
   | 'odin' | 'valkyrie' | 'frost-giant' | 'fenrir-wolf' | 'forge-dwarf' | 'draugr'
-  | 'fire-giant' | 'light-elf' | 'freya' | 'nidhogg';
+  | 'fire-giant' | 'light-elf' | 'freya' | 'nidhogg'
+  | 'browser-orb' | 'fire-fox' | 'pointer' | 'code-critter' | 'codex-scribe'
+  | 'open-terminal' | 'llama' | 'channels' | 'meetings' | 'whale';
 
 /** The shelf an outfit stands on in the outfit screen. */
-export type OutfitGroup = 'house' | 'nordic' | 'christmas';
+export type OutfitGroup = 'house' | 'nordic' | 'christmas' | 'tools';
 
 export interface OutfitDef {
   readonly key: OutfitKey;
@@ -37,6 +39,16 @@ export const OUTFITS = [
   { key: 'light-elf', group: 'nordic', name: 'Elfo da Luz', blurb: 'Diadema de ouro de Alfheim' },
   { key: 'freya', group: 'nordic', name: 'Freya', blurb: 'Deusa de Vanaheim com manto de falcão' },
   { key: 'nidhogg', group: 'nordic', name: 'Níðhöggr', blurb: 'Dragão de Niflheim que rói as raízes de Yggdrasil' },
+  { key: 'browser-orb', group: 'tools', name: 'Cromado', blurb: 'Uma lente de aro polido' },
+  { key: 'fire-fox', group: 'tools', name: 'Raposa de Fogo', blurb: 'A cauda acende o caminho' },
+  { key: 'pointer', group: 'tools', name: 'Ponteiro', blurb: 'Uma seta em busca de um clique' },
+  { key: 'code-critter', group: 'tools', name: 'Cláudio', blurb: 'Duas pinças para caçar bugs' },
+  { key: 'codex-scribe', group: 'tools', name: 'Escriba', blurb: 'Pena e pergaminho para escrever código' },
+  { key: 'open-terminal', group: 'tools', name: 'Terminal Aberto', blurb: 'O cursor pisca à espera de um comando' },
+  { key: 'llama', group: 'tools', name: 'Lhama Local', blurb: 'Servidor de bolso nas costas' },
+  { key: 'channels', group: 'tools', name: 'Canaleta', blurb: 'Um sino para cada canal' },
+  { key: 'meetings', group: 'tools', name: 'Reunião', blurb: 'Seu microfone está desligado' },
+  { key: 'whale', group: 'tools', name: 'Baleia de Contêiner', blurb: 'Um jato de água e uma pilha de carga' },
 ] as const satisfies readonly OutfitDef[];
 
 export type OutfitId = number;

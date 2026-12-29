@@ -216,6 +216,8 @@ export class Avatar {
   private vest: THREE.Mesh | null = null;
   /** Gives the outfit's torso meshes the shape they take over or without a vest. */
   private dressTorso: (vested: boolean) => void = () => {};
+  private terminalCursor?: THREE.Mesh;
+  private cursorSeconds = 0;
   private shieldT = 0;
   /** The shield on the left arm while another gun is in hand (a carrier whose weapon in hand is not the shield). */
   private shieldProp: WeaponModel | null = null;
@@ -319,6 +321,10 @@ export class Avatar {
     if (parts) {
       const kitMaterial = this.mat({ vertexColors: true, roughness: 0.85 });
       this.head.add(outfitMesh(parts.head, kitMaterial));
+      if (kit?.key === 'open-terminal') {
+        this.terminalCursor = part(this.head, 2, 3, 0.5, this.mat({ color: 0x88ffac }), 4.5, 8, -8.7);
+        this.terminalCursor.name = 'terminal-cursor';
+      }
       const torso = parts.torso && outfitMesh(parts.torso, kitMaterial);
       const shirt = parts.shirt && outfitMesh(parts.shirt, this.mat({ color: look.shirt ?? color, roughness: 0.85 }));
       for (const mesh of [torso, shirt]) if (mesh) this.upper.add(mesh);
@@ -505,6 +511,10 @@ export class Avatar {
   }
 
   update(dt: number, p: AvatarPose): void {
+    if (this.terminalCursor) {
+      this.cursorSeconds = (this.cursorSeconds + dt) % 1;
+      this.terminalCursor.visible = this.cursorSeconds < 0.5;
+    }
     this.crouchT = stepBlend(this.crouchT, p.stance === STANCE.CROUCH, dt);
     this.sprintT = stepBlend(this.sprintT, p.sprinting, dt);
     this.slideT = stepBlend(this.slideT, p.sliding, dt);

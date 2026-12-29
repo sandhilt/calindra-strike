@@ -25,7 +25,7 @@ export const RUNES = {
   /** Ingwaz, a closed diamond for Skadi: aim at its centre. */
   ingwaz: [[0, 0.4, 0.3, 0], [0.3, 0, 0, -0.4], [0, -0.4, -0.3, 0], [-0.3, 0, 0, 0.4]],
   /** Thurisaz, the thorn of Thor's hammer: the Martelo. */
-  thurisaz: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.5, 0.25, 0.15], [0.25, 0.15, -0.2, -0.1]],
+  thurisaz: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.25, 0.25, 0], [0.25, 0, -0.2, -0.25]],
   /** Sowilo, the sun and the lightning bolt: the Faísca's spark. */
   sowilo: [[-0.25, -0.5, 0.25, -0.1], [0.25, -0.1, -0.25, 0.1], [-0.25, 0.1, 0.25, 0.5]],
   /** Raidho, the ride: the R7's rune. */
@@ -47,7 +47,7 @@ export const RUNES = {
   /** Uruz, the aurochs: the wild strength of the berserkers. */
   uruz: [[-0.2, -0.5, -0.2, 0.5], [-0.2, -0.5, 0.25, -0.25], [0.25, -0.25, 0.25, 0.5]],
   /** Fehu, the cattle and wealth: Freyr's rune. */
-  fehu: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.5, 0.25, 0.25], [-0.2, 0.1, 0.25, -0.15]],
+  fehu: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.1, 0.25, 0.5], [-0.2, -0.25, 0.25, 0.15]],
   /** Ehwaz, the horse: Sleipnir, Odin's eight-legged steed. */
   ehwaz: [[-0.3, -0.5, -0.3, 0.5], [0.3, -0.5, 0.3, 0.5], [-0.3, 0.5, 0, 0.2], [0, 0.2, 0.3, 0.5]],
   /** Berkanan, the birch and shelter: the Escudo's rune. */

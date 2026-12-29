@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { WEAPON, WEAPONS, type WeaponId } from '@calindra-strike/shared';
+import { WEAPON, WEAPONS } from '@calindra-strike/shared';
 import { Box3, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
 import { RETICLE_MATERIAL, buildSingleWeapon, ENGRAVED_RUNE_NAME, type WeaponSkin } from '../src/game/render/weapons3d.ts';
 import { RUNE_DEPTH_UNITS } from '../src/game/render/weapon-render-spec.ts';
@@ -64,18 +64,11 @@ test('the rune read back from a gun is the glyph its render spec names', () => {
   assert.ok(sameShape(read, canonicalStrokes(RUNES.raidho)), 'the R7 engraves its raidho');
 });
 
-/**
- * Guns the owner keeps with their runes, though the runes fall within the tolerance: Odin's ansuz and Freyr's fehu, the Martelo's
- * thurisaz and Vidar's wunjo. No other pair of guns may share a shape.
- */
-const KEPT_NEAR_GUNS: readonly (readonly [WeaponId, WeaponId])[] = [[WEAPON.ODIN, WEAPON.FREYR], [WEAPON.HAMMER, WEAPON.VIDAR]];
-
 test('every gun engraves its own rune: no two guns show the same shape', () => {
   const shapes = WEAPONS.map((def) => ({ id: def.id, tag: def.tag, strokes: canonicalStrokes(engravedStrokes(runesOf('standard', def.id).runes, 1)) }));
   const repeats: string[] = [];
   shapes.forEach((a, i) => {
     for (const b of shapes.slice(i + 1)) {
-      if (KEPT_NEAR_GUNS.some(([x, y]) => (x === a.id && y === b.id) || (x === b.id && y === a.id))) continue;
       if (sameShape(a.strokes, b.strokes)) repeats.push(`${a.tag} and ${b.tag}`);
     }
   });

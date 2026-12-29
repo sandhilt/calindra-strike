@@ -9,6 +9,7 @@ import { firingPistol, type PistolHand } from './dual-pistols.ts';
 import { buildWeapon, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
 import { festiveGeometry, festiveKitFor } from './festive-kits.ts';
 import { outfitKitFor, outfitParts, shirtColorFor } from './outfit-kits.ts';
+import { vestGeometry } from './vest.ts';
 import { avatarHand } from '../shield-view.ts';
 
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -187,6 +188,10 @@ export class Avatar {
   private readonly canopy = new THREE.Group();
   private readonly tag: THREE.Sprite;
   private weapon: WeaponModel | null = null;
+  /** Built the first time this figure wears armour; hidden when it runs out. */
+  private vest: THREE.Mesh | null = null;
+  /** Gives the outfit's torso meshes the shape they take over or without a vest. */
+  private dressTorso: (vested: boolean) => void = () => {};
   private shieldT = 0;
   /** The shield on the left arm while another gun is in hand (a carrier whose weapon in hand is not the shield). */
   private shieldProp: WeaponModel | null = null;
@@ -287,8 +292,21 @@ export class Avatar {
     if (parts) {
       const kitMaterial = this.mat({ vertexColors: true, roughness: 0.85 });
       this.head.add(outfitMesh(parts.head, kitMaterial));
-      if (parts.torso) this.upper.add(outfitMesh(parts.torso, kitMaterial));
-      if (parts.shirt) this.upper.add(outfitMesh(parts.shirt, this.mat({ color: look.shirt ?? color, roughness: 0.85 })));
+      const torso = parts.torso && outfitMesh(parts.torso, kitMaterial);
+      const shirt = parts.shirt && outfitMesh(parts.shirt, this.mat({ color: look.shirt ?? color, roughness: 0.85 }));
+      for (const mesh of [torso, shirt]) if (mesh) this.upper.add(mesh);
+      if (kit) {
+        const playerTorso = this.upper.children.find((child): child is THREE.Mesh => child instanceof THREE.Mesh && child.geometry === parts.playerTorso);
+        this.dressTorso = (vested) => {
+          const next = outfitParts(kit, look.shirt !== undefined, vested);
+          if (playerTorso) playerTorso.geometry = next.playerTorso;
+          for (const [mesh, geometry] of [[torso, next.torso], [shirt, next.shirt]] as const) {
+            if (!mesh) continue;
+            mesh.visible = geometry !== null;
+            if (geometry) mesh.geometry = geometry;
+          }
+        };
+      }
       if (parts.feet) {
         const feetMaterial = this.mat({ vertexColors: true, roughness: 0.85 });
         for (const leg of [this.legL, this.legR]) leg.add(outfitMesh(parts.feet, feetMaterial));
@@ -398,6 +416,18 @@ export class Avatar {
     g.position.copy(this.supportFist.position);
     g.position.x = SHIELD_HOLD_X_UNITS;
     this.supportArm.add(g);
+  }
+
+  /** Puts the vest on or takes it off: a player wears one while it has armour left. */
+  setVest(worn: boolean): void {
+    if (worn === (this.vest?.visible ?? false)) return;
+    if (!this.vest) {
+      this.vest = outfitMesh(vestGeometry(), this.mat({ vertexColors: true, roughness: 0.85 }));
+      this.vest.name = 'vest';
+      this.upper.add(this.vest);
+    }
+    this.vest.visible = worn;
+    this.dressTorso(worn);
   }
 
   get equippedWeapon(): WeaponId | -1 {

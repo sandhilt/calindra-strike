@@ -155,7 +155,7 @@ export class PodiumScene {
     this.scene.add(this.confettiMesh);
   }
 
-  setResults(results: ResultRow[], colorFor: (r: ResultRow) => string, lookFor: (r: ResultRow) => AvatarLook): void {
+  setResults(results: ResultRow[], colorFor: (r: ResultRow) => string, lookFor: (r: ResultRow) => AvatarLook, wearsVest: (r: ResultRow) => boolean): void {
     for (const a of this.avatars) {
       this.stand.remove(a.root);
       a.dispose();
@@ -165,6 +165,7 @@ export class PodiumScene {
       const pl = PLACES[i];
       const a = new Avatar(r.name, colorFor(r), lookFor(r));
       a.setWeapon(i === 0 ? WEAPON.SNIPER : WEAPON.RIFLE);
+      a.setVest(wearsVest(r));
       a.root.position.set(pl.x, pl.h, 0);
       a.root.rotation.y = Math.PI;
       a.root.scale.setScalar(1.15);

@@ -51,7 +51,7 @@ const UNTOUCHED = { clock: parseClock(new URLSearchParams()), studio: parseStudi
 
 test('the viewer URL requires its own key and defaults unknown choices', () => {
   assert.equal(viewerRequest('?weapon=awp&aim=1'), null);
-  const defaults = { weapon: WEAPON.MGL, skin: 'standard', ammo: 1, aim: false, run: false, reload: null, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, restaurant: null, lunch: null, eruption: null, floodAt: null, burn: null, map: null, panel: true, fps: null, color: null, spectate: null, carry: null, walk: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, ...UNTOUCHED };
+  const defaults = { weapon: WEAPON.MGL, skin: 'standard', ammo: 1, aim: false, run: false, reload: null, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, restaurant: null, lunch: null, eruption: null, floodAt: null, burn: null, map: null, panel: true, fps: null, color: null, spectate: null, carry: null, walk: false, vest: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, ...UNTOUCHED };
   assert.deepEqual(viewerRequest('?viewer&weapon=unknown&skin=unknown&aim=true&reload=bad'), { ...defaults, studio: { ...defaults.studio, weapon: 'unknown' } });
   assert.deepEqual(viewerRequest('?viewer&skin=standard&reload='), defaults);
 });
@@ -113,7 +113,7 @@ test('the viewer URL start opens the Forja in the climate and holds the flash on
 
 test('the viewer URL selects the skin and aim pose and clamps reload progress', () => {
   assert.deepEqual(viewerRequest('?viewer&skin=carrapeta&aim=1&reload=0.35'), {
-    weapon: WEAPON.MGL, skin: 'carrapeta', ammo: 1, aim: true, run: false, reload: 0.35, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, restaurant: null, lunch: null, eruption: null, floodAt: null, burn: null, map: null, panel: true, fps: null, color: null, spectate: null, carry: null, walk: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, ...UNTOUCHED,
+    weapon: WEAPON.MGL, skin: 'carrapeta', ammo: 1, aim: true, run: false, reload: 0.35, jam: false, weather: null, eclipse: null, flash: false, gameMode: null, laptop: null, story: null, restaurant: null, lunch: null, eruption: null, floodAt: null, burn: null, map: null, panel: true, fps: null, color: null, spectate: null, carry: null, walk: false, vest: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, ...UNTOUCHED,
   });
   assert.equal(viewerRequest('?viewer&reload=-1')?.reload, 0);
   assert.equal(viewerRequest('?viewer&reload=2')?.reload, 1);
@@ -191,6 +191,7 @@ test('the spectator and carry tags open the scenario explorer', () => {
   assert.equal(opensScenario(request), true);
   assert.deepEqual(scenarioStartOf(request), { map: 'shopping', spectate: 'chase', carry: 'flag-1', walking: true });
   assert.equal(opensScenario(viewerRequest('?viewer&carry=laptop')), true);
+  assert.partialDeepStrictEqual(scenarioStartOf(viewerRequest('?viewer&vest=1&walk=1')), { vest: true, walking: true });
   assert.equal(opensScenario(viewerRequest('?viewer&spectate=free')), false, 'free is the explorer flight, not a tag');
   assert.deepEqual(scenarioStartOf(viewerRequest('?viewer&weapon=awp&shield=1')), {});
   assert.partialDeepStrictEqual(viewerRequest('?viewer&weapon=faisca&shield=1&aim=1'), { shield: true, aim: true });

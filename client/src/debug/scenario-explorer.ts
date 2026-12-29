@@ -731,7 +731,7 @@ export function createScenarioExplorer(
     const rules = jamRules(jamMode);
     for (let i = 0; i < due.ticks; i++) {
       collision.liftTick += 1;
-      collision.snowCover = climate === 'auto' ? snowCoverAt(map, collision.liftTick * TICK_MS, 0) : snowCover ?? 0;
+      collision.snowCover = snowCover ?? 0;
       const cmd: Cmd = { seq: player.tick, buttons, yaw: pose.yaw, pitch: pose.pitch, weapon: pendingWeapon, interp: 0 };
       pendingWeapon = 0;
       // Read before the forced jam of sempre, so the jam shows up as a change of this command.

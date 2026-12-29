@@ -25,6 +25,7 @@ export const MODE_SCENE_HINT: Record<GameMode, string> = {
   carrapeta: 'a Carrapeta Dourada caída à frente; a aura do portador fica na linha aura',
   lms: 'sem objetos de cena: só o placar e o HUD da partida',
   gincana: 'sem objetos de cena: só o placar e o HUD da partida',
+  zumbi: 'sem objetos de cena: o terminal e os alarmes já são do mapa',
 };
 
 /** The laptop of the defusion mode, stage by stage: at home, being planted, ticking, being defused, and fixed. */

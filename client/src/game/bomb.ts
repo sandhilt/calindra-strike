@@ -144,7 +144,7 @@ export function bombMessage(what: BombAction, team: TeamIdentity, name: string, 
 export function scoreUnit(mode: GameMode): string {
   if (mode === 'ctf') return 'pontos';
   if (mode === 'defuse' || mode === 'carrapeta') return 'pontos';
-  if (mode === 'almoco' || mode === 'lms' || mode === 'gincana') return 'rodadas';
+  if (mode === 'almoco' || mode === 'lms' || mode === 'gincana' || mode === 'zumbi') return 'rodadas';
   return 'kills';
 }
 

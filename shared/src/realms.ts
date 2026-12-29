@@ -25,6 +25,23 @@ export const REALMS = [
 ] as const;
 
 /**
+ * Sides with a fixed name instead of a drawn realm. Their wire ids start at `FACTION_ID_BASE`, clear of any realm
+ * appended later, so everything that names a team from `MatchInfo.realms` names these too.
+ */
+export const FACTIONS = [
+  { name: 'Task Manager Force', of: 'da Task Manager Force', color: '#8fe39a' },
+  { name: 'Tsunami de zumbis', of: 'do Tsunami de zumbis', color: '#c93a2e' },
+] as const;
+export const FACTION_ID_BASE = 100;
+/** Both sides of every processo zumbi match, survivors first. */
+export const ZOMBIE_FACTIONS: readonly [number, number] = [FACTION_ID_BASE, FACTION_ID_BASE + 1];
+
+/** The side behind a wire id, or undefined for an id this build does not know. */
+function sideOf(id: number): TeamIdentity | undefined {
+  return id >= FACTION_ID_BASE ? FACTIONS[id - FACTION_ID_BASE] : REALMS[id];
+}
+
+/**
  * The names the sides had before the realms. Used only when the server sends no realms (an older server):
  * `teamIdentity` falls back to them, so the wording of an old server stays as it was.
  */
@@ -126,20 +143,20 @@ export function realmPairFor(matchId: number, seed: number): readonly [number, n
 }
 
 /**
- * The match's `realms` as a client reads it: two different ids of `REALMS`. Anything else is undefined, so a malformed
+ * The match's `realms` as a client reads it: two different ids of `REALMS` or `FACTIONS`. Anything else is undefined, so a malformed
  * field counts as an older server and both sides keep their legacy names.
  */
 export function realmsField(raw: unknown): [number, number] | undefined {
   if (!Array.isArray(raw) || raw.length !== 2) return undefined;
   const [a, b] = raw as unknown[];
-  const known = (id: unknown): id is number => typeof id === 'number' && Number.isInteger(id) && id >= 0 && id < REALMS.length;
+  const known = (id: unknown): id is number => typeof id === 'number' && sideOf(id) !== undefined;
   return known(a) && known(b) && a !== b ? [a, b] : undefined;
 }
 
 /** The identity of a team in this match: its realm when the server sent realms, else the legacy name. */
 export function teamIdentity(realms: readonly number[] | undefined, team: number): TeamIdentity {
   const realm = realms?.[team];
-  return (realm === undefined ? undefined : REALMS[realm]) ?? LEGACY_TEAMS[team];
+  return (realm === undefined ? undefined : sideOf(realm)) ?? LEGACY_TEAMS[team];
 }
 
 /** Both sides' identities, team 0 first: what a match's pair of realms reads as on the HUD and the podium. */

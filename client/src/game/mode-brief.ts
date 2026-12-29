@@ -64,6 +64,11 @@ export const MODE_BRIEFS: Record<GameMode, ModeBrief> = {
     title: 'Gincana da Calindra',
     text: 'Times, uma vida por rodada. Vence a rodada o time que eliminar o outro, ou que tiver mais vivos quando o tempo acabar. Quem cai assiste até a próxima.',
   },
+  zumbi: {
+    icon: 'bug',
+    title: 'Processo zumbi',
+    text: 'Task Manager Force: sobreviva até o terminal abrir e segure a tecla de usar nele para reiniciar o sistema. Tsunami de zumbis: ataque com o martelo e infecte todos antes disso.',
+  },
 };
 
 /** The match a brief belongs to: null outside a live match, so the next live match, even of the same mode, is explained again. */

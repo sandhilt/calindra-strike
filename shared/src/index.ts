@@ -40,3 +40,5 @@ export * from './lava.ts';
 export * from './outfit.ts';
 export * from './eruption.ts';
 export * from './realms.ts';
+export * from './infection.ts';
+export * from './zombie.ts';

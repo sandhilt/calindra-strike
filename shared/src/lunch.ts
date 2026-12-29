@@ -33,8 +33,9 @@ export interface LunchEvent { k: 'lunch'; what: LunchAction; team: number; by: n
 export type LunchOutcome = 'served' | 'full';
 export interface LunchStep { colleagues: Colleague[]; events: LunchEvent[]; outcome?: LunchOutcome }
 
-/** Lunch needs a food court. All other modes, including elimination, fit every map. */
+/** Lunch needs a food court and processo zumbi a reboot terminal. All other modes, including elimination, fit every map. */
 export function modeFitsMap(mode: GameMode, map: MapDef): boolean {
+  if (mode === 'zumbi') return map.terminal !== undefined;
   return mode !== 'almoco' || map.restaurants.length > 0;
 }
 

@@ -51,6 +51,8 @@ import type { CollisionWorld } from './physics.ts';
 import { STANCE, STANCES, isLowered, type BodyBox, type Stance } from './stance.ts';
 import { canRaiseShieldWith, holdsShield, shieldRaised, shieldSpeedMult } from './shield.ts';
 import { carrySpeedMult } from './ctf.ts';
+import { infectionSpeedMult } from './infection.ts';
+import { zombieSpeedMult, zombieSwingMult } from './zombie.ts';
 import {
   WEAPON,
   WEAPON_COUNT,
@@ -103,6 +105,10 @@ export interface PlayerState {
   gold: boolean;
   /** Carries an Eu Entrego backpack, which slows them (`carrySpeedMult`). Set by the server from the flag state. */
   carrying: boolean;
+  /** Processo zumbi: the infection meter is full, so this player coughs and walks slower (`infectionSpeedMult`). Set by the server. */
+  coughing: boolean;
+  /** Processo zumbi: down on the floor with the infection. Every command lies still (`applyCmd`). Set by the server. */
+  fallen: boolean;
   mag: number[];
   reserve: number[];
   tick: number;
@@ -180,6 +186,8 @@ export function createPlayerState(): PlayerState {
     secondary: WEAPON.PISTOL,
     gold: false,
     carrying: false,
+    coughing: false,
+    fallen: false,
     halvedAmmo: false,
     infiniteMgl: false,
     mag: new Array(WEAPON_COUNT).fill(0),
@@ -267,6 +275,8 @@ export function spawnState(s: PlayerState, x: number, y: number, z: number, yaw:
   s.secondary = WEAPON.PISTOL;
   s.gold = false;
   s.carrying = false;
+  s.coughing = false;
+  s.fallen = false;
   fillAmmo(s, primary);
   fillAmmo(s, s.secondary);
   s.weapon = primary;
@@ -444,7 +454,7 @@ function wishDir(s: PlayerState, buttons: number): [number, number, boolean] {
 export function maxSpeedFor(s: PlayerState): number {
   const d = weaponDef(s.weapon);
   const speed = s.zoom > 0 ? d.scopedSpeed : s.aiming && d.ads ? d.ads.speed : d.speed;
-  return speed * shieldSpeedMult(s) * carrySpeedMult(s);
+  return speed * shieldSpeedMult(s) * carrySpeedMult(s) * infectionSpeedMult(s) * zombieSpeedMult(s);
 }
 
 function skydive(w: CollisionWorld, s: PlayerState, buttons: number, dt: number): void {
@@ -969,7 +979,7 @@ function weaponTick(s: PlayerState, buttons: number, seedBase: number, rules: Si
   if (weaponSlot(def) === 3) {
     if (ready && (attack || attack2)) {
       const heavy = attack2 && !attack && !!def.heavy;
-      s.nextFire = s.tick + (heavy && def.heavy ? def.heavy.ticks : def.fireTicks);
+      s.nextFire = s.tick + Math.round((heavy && def.heavy ? def.heavy.ticks : def.fireTicks) * zombieSwingMult(s));
       shot = fire(s, def, seedBase, heavy);
     }
   } else if (attack && ready && !def.shield && (def.auto || !s.attackHeld)) {
@@ -1000,7 +1010,8 @@ function weaponTick(s: PlayerState, buttons: number, seedBase: number, rules: Si
  * single source of truth: the server runs it authoritatively and the client
  * runs it for prediction and replays it after every snapshot.
  */
-export function applyCmd(w: CollisionWorld, s: PlayerState, cmd: Cmd, seedBase: number, rules: SimRules): ShotInfo | null {
+export function applyCmd(w: CollisionWorld, s: PlayerState, input: Cmd, seedBase: number, rules: SimRules): ShotInfo | null {
+  const cmd = s.fallen ? { ...input, buttons: BTN.PRONE, yaw: s.yaw, pitch: s.pitch, weapon: 0 } : input;
   s.tick++;
   s.yaw = wrapAngle(cmd.yaw);
   s.pitch = clamp(cmd.pitch, -MAX_PITCH, MAX_PITCH);

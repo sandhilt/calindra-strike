@@ -957,7 +957,7 @@ export class ClientGame {
       if (t === this.myTeam) mine++;
       else if (t === 1 - this.myTeam) other++;
     }
-    return { kind: 'player', team: this.myTeam, canSwitch: this.match.phase !== 'podium' && !(this.match.phase === 'live' && this.match.mode === 'gincana') && other < mine, sides: this.teams() };
+    return { kind: 'player', team: this.myTeam, canSwitch: this.match.phase !== 'podium' && !(this.match.phase === 'live' && this.match.mode === 'gincana') && this.match.mode !== 'zumbi' && other < mine, sides: this.teams() };
   }
 
   switchTeam(): void {

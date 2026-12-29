@@ -3,6 +3,8 @@ import type { CarrapetaEvent, CarrapetaPosition, FrenzyEvent } from './carrapeta
 import type { ExpressEvent, FlagEvent } from './ctf.ts';
 import type { BombEvent } from './defuse.ts';
 import type { EruptionEvent } from './eruption.ts';
+import type { InfectionEvent } from './infection.ts';
+import type { AlarmEvent, ZombieSnapshot } from './zombie.ts';
 import type { LunchEvent } from './lunch.ts';
 import { isBuyableWeapon, isBuyItem, type BuyItem, type BuyRefusal } from './economy.ts';
 import { BTN_MASK, CHAT_MAX_LEN, CMDS_PER_PACKET_MAX, NAME_MAX_LEN, PLAYER_COLORS, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS } from './constants.ts';
@@ -138,8 +140,8 @@ export function encodeCmd(c: Cmd): number[] {
 // ------------------------------------------------------------ server -> client
 
 export type MatchPhase = 'warmup' | 'live' | 'podium';
-export type GameMode = 'ffa' | 'tdm' | 'ctf' | 'defuse' | 'almoco' | 'carrapeta' | 'lms' | 'gincana';
-export const GAME_MODES: readonly GameMode[] = ['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana'];
+export type GameMode = 'ffa' | 'tdm' | 'ctf' | 'defuse' | 'almoco' | 'carrapeta' | 'lms' | 'gincana' | 'zumbi';
+export const GAME_MODES: readonly GameMode[] = ['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana', 'zumbi'];
 
 export const MODE_LABEL: Record<GameMode, string> = {
   ffa: 'todos contra todos',
@@ -150,24 +152,31 @@ export const MODE_LABEL: Record<GameMode, string> = {
   carrapeta: 'Carrapeta Dourada',
   lms: 'Último homem a sair do escritório',
   gincana: 'Gincana da Calindra',
+  zumbi: 'processo zumbi',
 };
 
 /**
  * Whether a fallen player's gun lies on the floor (shared/src/loot.ts `lootRule`): `round` in the elimination modes, while a
  * round plays; `timed` in the ZupoCoin modes, while the buy menu runs. Each bag goes after a lifetime, or when its round ends;
  * `off` where a death leaves nothing. Every economy mode is `timed` (pinned by a test).
+ * `airdrops`: supply crates fall in this mode (an economy mode has them only while its buy menu is switched off).
  */
 export const MODE_RULES = {
-  lms: { label: MODE_LABEL.lms, teams: false, killScore: false, objective: false, economy: false, loot: 'round' },
-  gincana: { label: MODE_LABEL.gincana, teams: true, killScore: false, objective: false, economy: false, loot: 'round' },
-  ffa: { label: MODE_LABEL.ffa, teams: false, killScore: false, objective: false, economy: false, loot: 'off' },
-  tdm: { label: MODE_LABEL.tdm, teams: true, killScore: true, objective: false, economy: false, loot: 'off' },
-  ctf: { label: MODE_LABEL.ctf, teams: true, killScore: false, objective: true, economy: true, loot: 'timed' },
-  defuse: { label: MODE_LABEL.defuse, teams: true, killScore: false, objective: true, economy: true, loot: 'timed' },
-  carrapeta: { label: MODE_LABEL.carrapeta, teams: false, killScore: false, objective: true, economy: false, loot: 'off' },
-  almoco: { label: MODE_LABEL.almoco, teams: true, killScore: false, objective: true, economy: true, loot: 'timed' },
+  lms: { label: MODE_LABEL.lms, teams: false, killScore: false, objective: false, economy: false, airdrops: true, loot: 'round' },
+  gincana: { label: MODE_LABEL.gincana, teams: true, killScore: false, objective: false, economy: false, airdrops: true, loot: 'round' },
+  zumbi: { label: MODE_LABEL.zumbi, teams: true, killScore: false, objective: false, economy: false, airdrops: false, loot: 'off' },
+  ffa: { label: MODE_LABEL.ffa, teams: false, killScore: false, objective: false, economy: false, airdrops: true, loot: 'off' },
+  tdm: { label: MODE_LABEL.tdm, teams: true, killScore: true, objective: false, economy: false, airdrops: true, loot: 'off' },
+  ctf: { label: MODE_LABEL.ctf, teams: true, killScore: false, objective: true, economy: true, airdrops: true, loot: 'timed' },
+  defuse: { label: MODE_LABEL.defuse, teams: true, killScore: false, objective: true, economy: true, airdrops: true, loot: 'timed' },
+  carrapeta: { label: MODE_LABEL.carrapeta, teams: false, killScore: false, objective: true, economy: false, airdrops: true, loot: 'off' },
+  almoco: { label: MODE_LABEL.almoco, teams: true, killScore: false, objective: true, economy: true, airdrops: true, loot: 'timed' },
 } as const;
-export function isEliminationMode(mode: GameMode): boolean { return mode === 'lms' || mode === 'gincana'; }
+/**
+ * The modes played in rounds where a death is for good: LMS, Gincana and processo zumbi, whose zombies are the exception
+ * and come back inside the round. They share the round state (`el`), the pause, the entry window and the round limit.
+ */
+export function isEliminationMode(mode: GameMode): boolean { return mode === 'lms' || mode === 'gincana' || mode === 'zumbi'; }
 export function hasPlayerPoints(mode: GameMode): boolean { return mode === 'carrapeta' || mode === 'lms'; }
 export function isTeamMode(mode: GameMode): boolean { return MODE_RULES[mode].teams; }
 /** The ZupoCoin buy menu runs in the modes flagged here. The server can still switch it off (ZPC_ENABLED). */
@@ -211,7 +220,7 @@ export interface MatchInfo {
   shield?: boolean;
   /** The server's weather seed (`weatherAt`): every client and bot reads the same climate from it. Absent on older servers: 0, the fixed table. */
   weatherSeed?: number;
-  /** The `REALMS` id each team plays as in this match, team 0 first. Fixed for the match. Absent on older servers: the legacy names (`LEGACY_TEAMS`). */
+  /** The id (`REALMS`, or `FACTIONS` in processo zumbi) each team plays as in this match, team 0 first. Fixed for the match. Absent on older servers: the legacy names (`LEGACY_TEAMS`). */
   realms?: [number, number];
   economy?: { buyWindowMs: number; balanceStepMs: number }; // present when the buy menu runs in this match: buyWindowMs is the time after a spawn to buy, balanceStepMs the window the spendable balance holds one quote factor for
 }
@@ -237,6 +246,8 @@ export type GameEvent =
   | LunchEvent
   | CarrapetaEvent
   | FrenzyEvent
+  | AlarmEvent
+  | InfectionEvent
   | { k: 'blast'; by: number; w: WeaponId; at: CarrapetaPosition }
   | { k: 'shot'; id: number; w: number; o: number[]; e: number[]; h: number }
   | { k: 'hit'; by: number; to: number; dmg: number; zone: number; hp: number; from: number[] }
@@ -296,8 +307,11 @@ export type ServerMsg =
   // The stance is in the flags: RF_PRONE, else RF_DUCK (crouch), else standing; read it with stanceFromFlags. RF_SPRINT and RF_SLIDE mark the run and the slide, RF_AIM the held aim (RF_ZOOM is the AWP scope).
   // su: one entry per supply stand of the map, 0 while it is full or the server ms when it fills again.
   // lb: the loot bags on the floor (LMS and Gincana, [] otherwise), one lootRow per bag: [id, x, y, z, w]; decode with lootFromRow. Additive: older clients ignore it.
+  // zu (processo zumbi, only while a round plays): the phase, its deadline and the reboot under way. Additive.
+  // inf (processo zumbi, own player only, absent at zero): [percent, untilMs], untilMs being the end of the cough, or the
+  // rise once fallen, and 0 while the meter fills. The stage itself is in `me` (coughing, fallen). Additive.
   // ex is the Entrega Expressa deadline in server ms, or 0 while off.
-  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot }
+  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot; zu?: ZombieSnapshot; inf?: [percent: number, until: number] }
   | { t: 'ev'; e: GameEvent[] }
   | { t: 'roster'; roster: RosterEntry[] }
   // The spectators the Tab board lists. Sent with the welcome and after every change: a join, a leave, a side picked or moved by the match.
@@ -341,6 +355,8 @@ const F_AIM = 1024;
 const F_HALVED_AMMO = 2048;
 const F_INFINITE_MGL = 4096;
 const F_CARRYING = 8192;
+const F_COUGHING = 16384;
+const F_FALLEN = 32768;
 
 export function packState(s: PlayerState): number[] {
   const flags =
@@ -357,7 +373,9 @@ export function packState(s: PlayerState): number[] {
     (s.aiming ? F_AIM : 0) |
     (s.halvedAmmo ? F_HALVED_AMMO : 0) |
     (s.infiniteMgl ? F_INFINITE_MGL : 0) |
-    (s.carrying ? F_CARRYING : 0);
+    (s.carrying ? F_CARRYING : 0) |
+    (s.coughing ? F_COUGHING : 0) |
+    (s.fallen ? F_FALLEN : 0);
   return [
     round(s.x, 1e3),
     round(s.y, 1e3),
@@ -423,6 +441,8 @@ export function unpackState(a: number[], s: PlayerState): void {
   s.halvedAmmo = (f & F_HALVED_AMMO) !== 0;
   s.infiniteMgl = (f & F_INFINITE_MGL) !== 0;
   s.carrying = (f & F_CARRYING) !== 0;
+  s.coughing = (f & F_COUGHING) !== 0;
+  s.fallen = (f & F_FALLEN) !== 0;
   s.health = a[7];
   s.armor = a[8];
   s.weapon = a[9] as WeaponId;
@@ -480,6 +500,10 @@ export const RF_SHIELD = 8192;
 export const RF_SHIELD_UP = 16384;
 /** The player has armour left, so it wears the vest. Only this bit goes out: how much armour is left stays private. */
 export const RF_VEST = 32768;
+/** Processo zumbi: the infection is full and the player coughs, about to fall. */
+export const RF_COUGH = 65536;
+/** Processo zumbi: the player lies on the floor, eyes closed, about to rise as a zombie. Nobody can hurt them. */
+export const RF_FALLEN = 131072;
 
 export function stanceFromFlags(flags: number): Stance {
   if (flags & RF_PRONE) return STANCE.PRONE;

@@ -27,10 +27,10 @@ describe('map and mode selection', () => {
     stubEnv('GAME_MODE', '');
     stubEnv('GAME_MAPS', '');
     const cfg = loadConfig();
-    assert.deepEqual(cfg.modes, ['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana']);
+    assert.deepEqual(cfg.modes, ['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana', 'zumbi']);
     const game = new Game({ ...base, modes: cfg.modes, maps: cfg.maps });
-    assert.equal((game.combos).length, 44); // 6 maps x 7 modes, plus hora de almoçar on the two malls
-    assert.deepEqual(new Set(game.combos.map((combo) => combo.mode)), new Set(['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana']));
+    assert.equal((game.combos).length, 45); // 6 maps x 7 modes, plus hora de almoçar on the two malls and processo zumbi on the Sala
+    assert.deepEqual(new Set(game.combos.map((combo) => combo.mode)), new Set(['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana', 'zumbi']));
     assert.deepEqual(cfg.maps, []);
   });
 
@@ -38,7 +38,7 @@ describe('map and mode selection', () => {
     assert.deepEqual(modeList('ffa, tdm', undefined), ['ffa', 'tdm']);
     assert.deepEqual(modeList(undefined, 'mixed'), ['tdm', 'ffa']); // older single setting still works
     assert.deepEqual(modeList(undefined, 'ffa'), ['ffa']);
-    assert.deepEqual(modeList('all', undefined), ['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana']);
+    assert.deepEqual(modeList('all', undefined), ['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana', 'zumbi']);
     assert.deepEqual(mapList('escritorio'), ['escritorio']);
     assert.deepEqual(mapList('forja,escritorio,forja'), ['forja', 'escritorio']);
     assert.throws(() => modeList('tdm,zombies', undefined), /Invalid game mode: zombies/);

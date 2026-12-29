@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEGACY_TEAMS, REALMS, REALM_MIN_DISTANCE, REALM_PAIRS, realmPairFor, realmSeparation, realmsField, teamIdentity, teamPair, winVerb } from '../src/index.ts';
+import { FACTIONS, ZOMBIE_FACTIONS, LEGACY_TEAMS, REALMS, REALM_MIN_DISTANCE, REALM_PAIRS, realmPairFor, realmSeparation, realmsField, teamIdentity, teamPair, winVerb } from '../src/index.ts';
 
 const HEX = /^#[0-9a-f]{6}$/;
 
@@ -128,5 +128,18 @@ describe('team identity', () => {
   it('uses the singular verb for a realm and the plural for a legacy name', () => {
     assert.equal(winVerb(REALMS[0]), 'venceu');
     assert.equal(winVerb(LEGACY_TEAMS[1]), 'venceram');
+  });
+});
+
+describe('factions', () => {
+  it('names the two sides of processo zumbi through the same wire field as the realms', () => {
+    assert.deepEqual(realmsField([...ZOMBIE_FACTIONS]), [100, 101]);
+    assert.deepEqual(teamPair(ZOMBIE_FACTIONS).map((side) => side.name), ['Task Manager Force', 'Tsunami de zumbis']);
+    assert.equal(realmsField([100, 102]), undefined);
+    assert.equal(winVerb(teamIdentity(ZOMBIE_FACTIONS, 1)), 'venceu');
+  });
+
+  it('keeps their colours apart, for the colour blind too', () => {
+    assert.ok(realmSeparation(FACTIONS[0].color, FACTIONS[1].color) >= REALM_MIN_DISTANCE);
   });
 });

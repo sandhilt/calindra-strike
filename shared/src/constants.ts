@@ -352,6 +352,38 @@ export const ELIMINATION_WIN_ROUNDS = 5;
 export const ELIMINATION_ENTRY_MS = 30_000; // tuning value: how long a round stays open to players who arrive after it began
 export const ELIMINATION_PAUSE_MS = 4_000;
 export const ELIMINATION_ROUND_MS = 90_000; // tuning value
+
+// --- processo zumbi (every number here is a tuning value) ---
+/** The survivors hold out this long before the terminal unlocks (ms). */
+export const ZOMBIE_SURVIVE_MS = 45_000;
+/** Once unlocked, the terminal must be rebooted within this long or the zombies win the round (ms). */
+export const ZOMBIE_REBOOT_MS = 30_000;
+/** A survivor holds USE at the terminal for this long without a break to reboot it (ticks, 3 s). */
+export const ZOMBIE_REBOOT_HOLD_TICKS = 3 * TICK_RATE;
+/** How far from the centre of the reboot desk a survivor may stand, horizontally and in height (units). The desk half is 40 by 24. */
+export const ZOMBIE_TERMINAL_REACH_UNITS = 96;
+export const ZOMBIE_TERMINAL_HEIGHT_UNITS = 24;
+/** How close to the escape point a survivor boards, on a map that has one (units). */
+export const ZOMBIE_ESCAPE_REACH_UNITS = 96;
+export const ZOMBIE_HEALTH = 2000; // health of a zombie, which has no armour
+/** Share of the hammer's speed (280 units/s) a zombie walks at, a little slower than a rifle (221): it catches people by numbers and by sprinting. */
+export const ZOMBIE_SPEED_MULT = 0.7;
+/** Time between two claws, as a multiple of the hammer's (27 ticks): six claws, a full infection, take about 3.4 seconds of contact. */
+export const ZOMBIE_SWING_MULT = 1.5;
+export const ZOMBIE_RESPAWN_TICKS = 5 * TICK_RATE; // 5 s
+/** Share of the match's players who are zombies when a round starts (at least one of them, from two players on). */
+export const ZOMBIE_SHARE = 0.6;
+/** Health a claw takes from a survivor before armour: low, so the infection (six claws) usually fills before the health runs out. */
+export const ZOMBIE_CLAW_DAMAGE = 12;
+/** The bite of the mode: false turns the infection off, and a claw then only hurts. */
+export const INFECTION_ENABLED: boolean = true;
+export const INFECTION_CLAW_PERCENT = 18; // what one claw adds to the victim's meter
+export const INFECTION_COUGH_TICKS = 12 * TICK_RATE; // from the full meter to the fall
+export const INFECTION_FALLEN_TICKS = 4 * TICK_RATE; // on the floor, eyes closed, before rising as a zombie
+export const INFECTION_COUGH_SPEED_MULT = 0.6; // share of the normal speed while coughing on their feet
+export const INFECTION_COUGH_FIRST_GAP_TICKS = 2.4 * TICK_RATE; // between the first two coughs
+export const INFECTION_COUGH_LAST_GAP_TICKS = 0.5 * TICK_RATE; // between the last two
+
 // Loot bags: a fallen player's gun and rounds in LMS, Gincana and the ZupoCoin modes (shared/src/loot.ts).
 export const LOOT_REACH_UNITS = 72; // tuning value, horizontal distance to a bag's floor point
 export const LOOT_REACH_VERTICAL_UNITS = 60; // tuning value, how far above or below the bag a player may stand

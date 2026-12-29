@@ -312,3 +312,7 @@ Unchanged: every civilian still alive must board, the breakdown after a repair (
 A scripted run did every step once, from Code Red to take-off, teleporting between places and marking the civilians as aboard. Nobody has played a full round, so these are still tuning values.
 
 To rebuild: `v23.mjs` reads the v22 page (`git show 16750335:retomada/preview/base3d.html > base3d-v22.html`). Browser checks: put `test/*.mjs` beside `base3d.html` and run `node c1.mjs <port> <prefix> <steps.mjs>`.
+
+## The horde in a match of people only (owner, 2026-12-29)
+
+Only bots join the horde (`drawZombieHorde`), so a full room of people opens with a single zombie, and the zombies grow only by infection. The owner knows and chose to leave it as it is and judge it by playing. Not tested yet with people only. If one zombie proves too weak, the options are: keep places for bots, draw more than one ill player as the room grows, or let people join the horde.

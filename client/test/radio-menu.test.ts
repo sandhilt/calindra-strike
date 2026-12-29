@@ -27,10 +27,11 @@ test('digits pick a line, close the menu and are consumed so they do not switch 
   assert.equal(radioMenuKey('respostas', 'Digit9', true).pick, radioLineAt('respostas', 9)?.id);
   assert.equal(radioMenuKey('calindra', 'Digit9', true).pick, 49);
   assert.equal(radioMenuKey('calindra-2', 'Digit2', true).pick, 52);
+  assert.equal(radioMenuKey('calindra-2', 'Digit9', true).pick, 59);
 });
 
 test('a digit past the end of the menu is swallowed and leaves the menu open', () => {
-  assert.deepEqual(radioMenuKey('calindra-2', 'Digit3', true), { open: 'calindra-2', consumed: true });
+  assert.deepEqual(radioMenuKey('comandos', 'Digit7', true), { open: 'comandos', consumed: true });
   assert.deepEqual(radioMenuKey('comandos', 'Digit9', true), { open: 'comandos', consumed: true });
 });
 

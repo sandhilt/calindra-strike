@@ -4,11 +4,14 @@ import { RADIO_LINES, RADIO_MENUS, parseClientMessage, radioLine, radioLineAt, r
 
 describe('radio table', () => {
   it('has the five menus on Z, X, V, M and N with the agreed lines', () => {
-    assert.deepEqual(RADIO_MENUS.map((m) => [m.key, m.id, m.lines.length]), [['KeyZ', 'comandos', 6], ['KeyX', 'grupo', 6], ['KeyV', 'respostas', 9], ['KeyM', 'calindra', 9], ['KeyN', 'calindra-2', 2]]);
+    assert.deepEqual(RADIO_MENUS.map((m) => [m.key, m.id, m.lines.length]), [['KeyZ', 'comandos', 6], ['KeyX', 'grupo', 6], ['KeyV', 'respostas', 9], ['KeyM', 'calindra', 9], ['KeyN', 'calindra-2', 9]]);
     assert.deepEqual(radioMenuById('calindra')?.lines.map((l) => l.text), ['Borumbaaa!', 'O cachorro comeu minha branch!', 'Aí é cabeçada!', 'Hoje é quarta-feira, meus bacanos!', 'Eiiiitriiiiii!',
       'ninguém é obrigado estar aqui', 'esses cara do back e do front', 'roda nem um yarn test', 'A batata tá azeitada',
     ]);
-    assert.deepEqual(radioMenuById('calindra-2')?.lines.map((l) => l.text), ['Avinagrou', 'Vou dar um soco na sua cara']);
+    assert.deepEqual(radioMenuById('calindra-2')?.lines.map((l) => l.text), ['Avinagrou', 'Vou dar um soco na sua cara',
+      'Tá com bicheira isso aí!', 'Pau na máquina!', 'Bora, bonde!', 'Tá redondo, tá bonito!', 'Cai dentro!',
+      'Teu código tá uma macarronada!', 'Pelo menos não tá funcionando!',
+    ]);
     assert.equal(radioLineAt('comandos', 1)?.text, 'Me cobre!');
     assert.equal(radioLineAt('respostas', 9)?.text, 'Inimigo abatido!');
   });
@@ -57,7 +60,7 @@ describe('radio message parsing', () => {
     '{"t":"radio","line":10}',
     '{"t":"radio","line":17}',
     '{"t":"radio","line":50}',
-    '{"t":"radio","line":53}',
+    '{"t":"radio","line":60}',
     '{"t":"radio","line":-11}',
     '{"t":"radio","line":11.5}',
     '{"t":"radio","line":"11"}',

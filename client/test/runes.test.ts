@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RUNES, strokeBox, type RuneId, type Stroke } from '../src/game/render/runes.ts';
+import { canonicalStrokes, sameShape } from './rune-shapes.ts';
 
 test('every rune stroke stays inside its glyph and has a length', () => {
   for (const [id, strokes] of Object.entries(RUNES)) {
@@ -25,4 +26,15 @@ test('a stroke box is centred between its ends, scaled and turned to point along
   assert.equal(y, -0.5);
   assert.equal(length, 1);
   assert.equal(angle, -Math.PI / 2);
+});
+
+test('no two runes draw the same shape', () => {
+  const ids = Object.keys(RUNES) as RuneId[];
+  const repeats: string[] = [];
+  ids.forEach((a, i) => {
+    for (const b of ids.slice(i + 1)) {
+      if (sameShape(canonicalStrokes(RUNES[a]), canonicalStrokes(RUNES[b]))) repeats.push(`${a} = ${b}`);
+    }
+  });
+  assert.deepEqual(repeats, []);
 });

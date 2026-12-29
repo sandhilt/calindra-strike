@@ -25,10 +25,10 @@ export const RUNES = {
   /** Ingwaz, a closed diamond for Skadi: aim at its centre. */
   ingwaz: [[0, 0.4, 0.3, 0], [0.3, 0, 0, -0.4], [0, -0.4, -0.3, 0], [-0.3, 0, 0, 0.4]],
   /** Thurisaz, the thorn of Thor's hammer: the Martelo. */
-  thurisaz: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.5, 0.25, 0.15], [0.25, 0.15, -0.2, -0.1]],
+  thurisaz: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.25, 0.25, 0], [0.25, 0, -0.2, -0.25]],
   /** Sowilo, the sun and the lightning bolt: the Faísca's spark. */
   sowilo: [[-0.25, -0.5, 0.25, -0.1], [0.25, -0.1, -0.25, 0.1], [-0.25, 0.1, 0.25, 0.5]],
-  /** Raidho, the ride: the R7, and the valkyries who ride the field. */
+  /** Raidho, the ride: the R7's rune. */
   raidho: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.5, 0.25, 0.2], [0.25, 0.2, -0.2, 0], [0, 0, 0.25, -0.5]],
   /** Hagalaz, the hail: the rapid fire of Brokkr. */
   hagalaz: [[-0.3, -0.5, -0.3, 0.5], [0.3, -0.5, 0.3, 0.5], [-0.3, 0.5, 0.3, -0.5]],
@@ -46,10 +46,26 @@ export const RUNES = {
   isa: [[0, -0.5, 0, 0.5]],
   /** Uruz, the aurochs: the wild strength of the berserkers. */
   uruz: [[-0.2, -0.5, -0.2, 0.5], [-0.2, -0.5, 0.25, -0.25], [0.25, -0.25, 0.25, 0.5]],
-  /** Nauthiz, need: the fetter that bound Fenrir. */
-  nauthiz: [[0, -0.5, 0, 0.5], [-0.3, 0.3, 0.3, -0.2]],
   /** Fehu, the cattle and wealth: Freyr's rune. */
-  fehu: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.5, 0.25, 0.25], [-0.2, 0.1, 0.25, -0.15]],
+  fehu: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.1, 0.25, 0.5], [-0.2, -0.25, 0.25, 0.15]],
+  /** Ehwaz, the horse: Sleipnir, Odin's eight-legged steed. */
+  ehwaz: [[-0.3, -0.5, -0.3, 0.5], [0.3, -0.5, 0.3, 0.5], [-0.3, 0.5, 0, 0.2], [0, 0.2, 0.3, 0.5]],
+  /** Berkanan, the birch and shelter: the Escudo's rune. */
+  berkanan: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.5, 0.25, 0.25], [0.25, 0.25, -0.2, 0], [-0.2, 0, 0.25, -0.25], [0.25, -0.25, -0.2, -0.5]],
+  /** Wunjo, joy: Vidar's rune. */
+  wunjo: [[-0.2, -0.5, -0.2, 0.5], [-0.2, 0.5, 0.25, 0.25], [0.25, 0.25, -0.2, 0]],
+  /** Yr, the yew bow (Younger Futhark): Ullr's rune. */
+  yr: [[0, -0.5, 0, 0.5], [0, 0, -0.3, -0.35], [0, 0, 0.3, -0.35]],
+  /** Hagall, hail (Younger Futhark): the Mjölnir's rune. */
+  hagall: [[0, -0.5, 0, 0.5], [-0.3, -0.3, 0.3, 0.3], [-0.3, 0.3, 0.3, -0.3]],
+  /** Gar, the spear: Gungnir, Odin's spear. */
+  gar: [[-0.35, -0.5, 0.35, 0.5], [-0.35, 0.5, 0.35, -0.5], [0, 0.25, 0.2, 0], [0.2, 0, 0, -0.25], [0, -0.25, -0.2, 0], [-0.2, 0, 0, 0.25]],
+  /** Ear, the grave: the Valquíria's rune. */
+  ear: [[0, -0.5, 0, 0.5], [0, 0.5, -0.3, 0.25], [0, 0.5, 0.3, 0.25], [0, 0.15, -0.3, -0.1], [0, 0.15, 0.3, -0.1]],
+  /** Cweorth, fire: Surtr's rune. */
+  cweorth: [[0, -0.5, 0, 0.5], [0, 0, -0.3, 0.25], [0, 0, 0.3, 0.25], [-0.3, 0.25, -0.3, 0.5], [0.3, 0.25, 0.3, 0.5]],
+  /** Gleipnir, the bind rune: the double fetter that bound Fenrir. */
+  gleipnir: [[0, -0.5, 0, 0.5], [-0.3, 0.35, 0.3, 0.05], [-0.3, -0.05, 0.3, -0.35]],
 } as const satisfies Record<string, readonly Stroke[]>;
 
 export type RuneId = keyof typeof RUNES;

@@ -6,7 +6,7 @@ import { QUALITY } from '../src/game/render/quality.ts';
 import { drainShareOf } from '../src/game/eruption.ts';
 import { DRAIN_SHEET_MS } from '../src/game/render/lava-drain-look.ts';
 import { createEruptionLava } from '../src/game/render/eruption-lava.ts';
-import { FLOOD_SHEET, floodSheetAlpha } from '../src/game/render/volcano-lava.ts';
+import { FLOOD_SHEET, floodSheetAlpha, lavaMaterial } from '../src/game/render/volcano-lava.ts';
 
 const map = { bounds: { minX: -200, maxX: 200, minZ: -100, maxZ: 100, minY: 0, maxY: 400 }, props: [{ kind: 'lavaDrain', x: 0, y: 0, z: -50, width: 40, depth: 20 }] } as unknown as Pick<MapDef, 'bounds' | 'props'>;
 
@@ -97,5 +97,31 @@ describe('the flood plane', () => {
     };
     assert.equal(animated('high'), 1);
     assert.equal(animated('performance'), 0);
+  });
+});
+
+describe('the liquid lava shader', () => {
+  it('guards every pow, exp and view normalization against NaN across all materials', () => {
+    const flood = createEruptionLava(map, QUALITY.high);
+    const surfaces = [lavaMaterial(2, 0.5), lavaMaterial(1, 0.5), lavaMaterial(0, 0.5)];
+    for (const material of [...surfaces, flood.mesh.material as THREE.ShaderMaterial]) {
+      const frag = material.fragmentShader;
+      assert.doesNotMatch(frag, /\bexp2?\(\s*depth\b/, 'no unclamped exp(depth)');
+      assert.doesNotMatch(frag, /\bnormalize\(\s*cameraPosition\s*-\s*vWorld\s*\)/, 'safe view vector normalization');
+      for (const match of frag.matchAll(/\bpow\s*\(([^,]+),/g)) {
+        assert.match(match[1], /\bmax\s*\(/, `pow base must be guarded against <= 0: ${match[0]}`);
+      }
+    }
+    for (const material of surfaces) material.dispose();
+    flood.dispose();
+  });
+
+  it('builds lavaMaterial for every detail tier and stills only performance', () => {
+    for (const detail of [0, 1, 2] as const) {
+      const material = lavaMaterial(detail, 0.5);
+      assert.equal(material.defines.LAVA_DETAIL, detail);
+      assert.equal(material.uniforms.uAnimated.value, detail > 0 ? 1 : 0);
+      material.dispose();
+    }
   });
 });

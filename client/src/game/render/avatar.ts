@@ -85,6 +85,8 @@ export interface AvatarLook {
   boots: string;
   /** A figure that sits down (the colleagues): its legs bend at the knee, with a thigh and a shin each. Absent counts as false, so a soldier keeps one-piece legs. */
   sits?: boolean;
+  /** A figure in a team mode: its trousers are a darker shade of the team colour, its lime strips take the team colour, and it draws no kit feet (the plain boots stay). Absent in free-for-all and for colleagues. */
+  team?: boolean;
 }
 const SOLDIER_LOOK: AvatarLook = { armed: true, trim: '#232322', pants: '#30302e', boots: '#151515' };
 /** Hora de almoçar colleagues: the same figure, white from head to toe and unarmed. */
@@ -94,12 +96,16 @@ export const FESTIVE_SOLDIER_LOOK: AvatarLook = { ...SOLDIER_LOOK, festive: true
 /** The colleague at Christmas, dressed the same way. */
 export const FESTIVE_COLLEAGUE_LOOK: AvatarLook = { ...COLLEAGUE_LOOK, festive: true };
 
+/** The trousers of a team-mode figure, as a share of the team colour (a tuning value). */
+export const TEAM_TROUSER_SHADE = 0.45;
+
 /** How a player looks: on a `festive` map the Christmas kit picked from the name wins over the chosen outfit. In a team mode the outfit keeps only its ornaments: the body and the team colour stay the soldier's. */
 export function playerLook(outfit: OutfitId, festive: boolean, teams = false): AvatarLook {
-  if (festive) return FESTIVE_SOLDIER_LOOK;
+  const team: Pick<AvatarLook, 'team'> = teams ? { team: true } : {};
+  if (festive) return { ...FESTIVE_SOLDIER_LOOK, ...team };
   const kit = outfitKitFor(outfit);
-  if (!kit) return SOLDIER_LOOK;
-  if (teams) return { ...SOLDIER_LOOK, outfit };
+  if (!kit) return teams ? { ...SOLDIER_LOOK, ...team } : SOLDIER_LOOK;
+  if (teams) return { ...SOLDIER_LOOK, outfit, ...team };
   return { ...SOLDIER_LOOK, outfit, helmet: kit.helmet, shirt: kit.shirt?.color, trim: kit.trim, pants: kit.pants, boots: kit.boots };
 }
 /** Shoulder pivot of each arm, under the shoulder pad (the pad is centred on x = ±14, the torso edge is ±12). Model units, tuning. */
@@ -223,11 +229,12 @@ export class Avatar {
     this.look = look;
     const kit = look.outfit === undefined ? null : outfitKitFor(look.outfit);
     const parts = kit ? outfitParts(kit, look.shirt !== undefined) : null;
+    const feet = look.team ? null : parts?.feet ?? null;
     const body = this.mat({ color, roughness: 0.6 });
     const headBody = look.helmet === undefined ? body : this.mat({ color: look.helmet, roughness: 0.6 });
     const dark = this.mat({ color: look.trim, roughness: 0.8 });
-    const pants = this.mat({ color: look.pants, roughness: 0.9 });
-    const lime = this.mat({ color: '#a5fa00', emissive: '#a5fa00', emissiveIntensity: 0.9 });
+    const pants = this.mat({ color: look.team ? new THREE.Color(color).multiplyScalar(TEAM_TROUSER_SHADE) : look.pants, roughness: 0.9 });
+    const lime = look.team ? this.mat({ color, emissive: color, emissiveIntensity: 0.9 }) : this.mat({ color: '#a5fa00', emissive: '#a5fa00', emissiveIntensity: 0.9 });
     const visor = this.mat({ color: '#0b0c0b', roughness: 0.1, metalness: 0.8, emissive: '#1d2f05', emissiveIntensity: 1 });
     const boots = this.mat({ color: look.boots, roughness: 0.9 });
 
@@ -256,7 +263,7 @@ export class Avatar {
         this.knees.push(knee);
       } else {
         part(leg, 9, 28, 10, pants, 0, -14, 0);
-        if (!parts?.feet) part(leg, 10, 5, 12.8, boots, 0, -29.5, -1.6);
+        if (!feet) part(leg, 10, 5, 12.8, boots, 0, -29.5, -1.6);
       }
       part(leg, 9.4, 4, 2, dark, 0, -12, -5.2);
       this.root.add(leg);
@@ -308,9 +315,9 @@ export class Avatar {
           }
         };
       }
-      if (parts.feet) {
+      if (feet) {
         const feetMaterial = this.mat({ vertexColors: true, roughness: 0.85 });
-        for (const leg of [this.legL, this.legR]) leg.add(outfitMesh(parts.feet, feetMaterial));
+        for (const leg of [this.legL, this.legR]) leg.add(outfitMesh(feet, feetMaterial));
       }
     }
 

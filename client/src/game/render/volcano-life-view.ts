@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PLATFORM_TOP, poolDepth } from './lava-pool.ts';
 import { TICK_RATE, floodReaches, type EruptionState, type MapDef } from '@calindra-strike/shared';
 import { ASH_COLOUR, LAVA_BLOCK_COLOURS, EMBER_COLOUR } from '../eruption-fx.ts';
 import type { EruptionView } from '../eruption.ts';
@@ -124,6 +125,8 @@ interface Pool {
   readonly minZ: number;
   readonly maxZ: number;
   readonly top: number;
+  /** One of the platform's holes, whose lava lies deep until the warning fills it (`poolDepth`). */
+  readonly sunken: boolean;
 }
 
 /** What the view needs from the game each frame. */
@@ -263,7 +266,7 @@ export class VolcanoLife {
     this.vent = vent.clone();
     this.bounds = map.bounds;
     this.pools = map.boxes.filter((box) => box.mat === 'lava').map((box) => ({
-      minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z, top: box.max.y,
+      minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z, top: box.min.y === PLATFORM_TOP ? box.min.y : box.max.y, sunken: box.min.y === PLATFORM_TOP,
     }));
     const scaled = (n: number) => Math.round(n * this.share);
     this.blocks = new Store(scaled(160));
@@ -369,10 +372,12 @@ export class VolcanoLife {
     }
     const flooding = frame.eruption?.phase === 'flood';
 
+    const holesFull = poolDepth(frame.eruption, frame.nowMs, 0) < 1;
     this.bubbleCarry += dt * BUBBLE_RATE_PER_POOL_PER_S * this.pools.length * this.share;
     while (this.bubbleCarry >= 1) {
       this.bubbleCarry -= 1;
       const pool = this.pools[Math.floor(random() * this.pools.length)];
+      if (pool.sunken && !holesFull) continue;
       this.dome(pool, between(BUBBLE_RADIUS_UNITS, random), pool.top + 0.2, random);
     }
     if (frame.flood >= FLOOD_BUBBLE_MIN_SHARE) {

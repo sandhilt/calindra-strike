@@ -60,7 +60,7 @@ import { VolcanoLife } from '../game/render/volcano-life-view.ts';
 import { SmallEruptions } from '../game/render/volcano-life.ts';
 import { ashSpot, eruptionBursts } from '../game/eruption-fx.ts';
 import { drainShareOf, floodSecondsOf, floodShare, eruptionBanner, sootCover } from '../game/eruption.ts';
-import { ERUPTION_CHOICES, explorerDrainClock, explorerEruption, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
+import { FLOOD_END_MS, ERUPTION_CHOICES, explorerDrainClock, explorerEruption, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
 
 import type { RealFrame, SceneClock, SceneFrame } from './scene-clock.ts';
@@ -1063,7 +1063,10 @@ export function createScenarioExplorer(
     if (eruptionState) gradeForEruption(graded, eruptionState.mood);
     if (map.erupts === true) {
       const mood = eruptionState?.mood ?? null;
-      world.setVolcano({ time: now / 1000, flood: mood?.flood ?? 0, glow: mood?.glow ?? 0, soot: sootCover(true, mood), viewportHeightPx: renderer.domElement.height }, camera);
+      const at = eruptionState?.at ?? 0;
+      world.setVolcano({
+        eruption: eruptionState?.view ?? null, nowMs: at, lastFloodEndMs: at >= FLOOD_END_MS ? FLOOD_END_MS : 0,
+        time: now / 1000, flood: mood?.flood ?? 0, glow: mood?.glow ?? 0, soot: sootCover(true, mood), viewportHeightPx: renderer.domElement.height }, camera);
     }
     world.setSky(skyState.moon, skyState.lunar, skyState.solar, skyState.progress);
     world.applyLook(graded);

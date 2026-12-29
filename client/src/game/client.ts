@@ -1649,6 +1649,7 @@ export class ClientGame {
   private volcanoFrame(now: number): VolcanoFrame {
     const mood = this.moodAt(now);
     return {
+      eruption: this.eruption, nowMs: now, lastFloodEndMs: this.lastFloodEndMs,
       time: this.elapsed,
       flood: mood.flood,
       glow: mood.glow,

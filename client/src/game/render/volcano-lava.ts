@@ -328,15 +328,16 @@ varying float vDist;
 ${LAVA_GLSL}
 void main() {
   vec2 c = vWorld.xz - uCenter;
-  float r = length(c);
-  vec2 dir = c / max(r, 0.001);
+  vec2 gapFromBase = sign(c) * max(abs(c) - ${ERUPTION_BASE_HALF_UNITS.toFixed(1)}, 0.0);
+  float r = length(gapFromBase);
+  vec2 dir = gapFromBase / max(r, 0.001);
   float ang = atan(c.y, c.x);
   // The server burns everything inside uFront, so lava is drawn all the way there. The body's tongues reach it and its bays
   // stop behind it, where a thin glowing sheet fills the rest.
   float lobe = ashNoise(vec2(cos(ang), sin(ang)) * 3.2 + vec2(3.1, 7.7));
   float tongue = smoothstep(-0.5, 0.7, lobe);
   // The same distance from the volcano's square foot as distanceFromVolcano in shared/src/eruption.ts.
-  float inside = uFront - length(max(abs(c) - ${ERUPTION_BASE_HALF_UNITS.toFixed(1)}, 0.0));
+  float inside = uFront - r;
   float depth = inside - ${FLOOD_SHEET.tongueUnits.toFixed(1)} * (1.0 - tongue);
   vec2 pull = vec2(0.0);
 #if DRAIN_COUNT > 0
@@ -364,8 +365,8 @@ void main() {
   float px = vDist * uPixelScale;
   vec3 toCam = cameraPosition - vWorld;
   vec3 viewDir = toCam / max(length(toCam), 0.001);
-  // The texture is sampled uFlowPhase units nearer the crater, so its features travel outward.
-  vec2 w = uCenter + dir * (r - uFlowPhase * uAnimated);
+  // The texture is sampled uFlowPhase units nearer the volcano, so its features travel outward.
+  vec2 w = vWorld.xz - dir * uFlowPhase * uAnimated;
   float flowT = (uFlowPhase * 0.5 + uDrain * 3.5) * uAnimated;
   vec3 lavaBase = lavaLit(w - pull * uAnimated, flowT, uHeat, px, viewDir);
   lavaBase *= mix(1.12, 1.0, smoothstep(40.0, 260.0, r));
@@ -407,7 +408,7 @@ void main() {
 #endif
   col = mix(mix(col, thin, fresh), col, body);
   // Just ahead of the rule's edge: a soft glow on the floor.
-  float halo = exp(-max(ahead, 0.0) / 6.0);
+  float halo = exp(-max(ahead, 0.0) / 6.0) * smoothstep(0.0, 6.0, uFront);
   float outside = smoothstep(-0.6, 0.6, ahead);
   vec3 halo3 = mix(vec3(1.0, 0.42, 0.1), vec3(1.0, 0.85, 0.5), clamp(halo, 0.0, 1.0));
   col = mix(col, halo3, outside);

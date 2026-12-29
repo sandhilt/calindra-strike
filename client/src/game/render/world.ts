@@ -1,3 +1,6 @@
+import { createLavaPools } from './lava-pool-view.ts';
+import { PLATFORM_TOP } from './lava-pool.ts';
+import type { EruptionView } from '../eruption.ts';
 import type { DrainClock } from './lava-drain-look.ts';
 import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, type Box, type MapDef, type Mat, type MoonPhase, type Vec3, type WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
@@ -177,6 +180,9 @@ export interface WorldView {
 }
 
 export interface VolcanoFrame {
+  readonly eruption: EruptionView | null;
+  readonly nowMs: number;
+  readonly lastFloodEndMs: number;
   readonly time: number;
   readonly flood: number;
   readonly glow: number;
@@ -439,8 +445,11 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   const buckets = new Map<Look, Bucket>();
   const materials = new Map<Look, THREE.Material>();
 
+  const pools = map.erupts ? createLavaPools(map, profile.lavaDetail) : undefined;
+  if (pools) group.add(pools.mesh);
   const lifts = flushLifts(map.boxes);
   for (const b of map.boxes) {
+    if (pools && b.mat === 'lava' && b.min.y === PLATFORM_TOP) continue;
     if (!b.visible || b.mat === 'clip') continue;
     const look: Look = b.duct ? 'duct' : b.mat === 'phoneScreen' ? PHONE_LOOKS[pictureOf(b.min)] : b.mat;
     let bk = buckets.get(look);
@@ -560,6 +569,10 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   function setLavaQuality(quality: QualityProfile): void {
     if (quality.lavaDetail === lavaDetail) return;
     lavaDetail = quality.lavaDetail;
+    if (pools) {
+      pools.mesh.material.defines.LAVA_DETAIL = lavaDetail;
+      pools.mesh.material.needsUpdate = true;
+    }
     // The wet ground hooks the materials it was built with: it lets go here and `setWetQuality` hooks the new ones.
     wet?.dispose();
     wet = undefined;
@@ -660,6 +673,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       u.solarProgress.value = solarProgress;
     },
     setVolcano(frame, camera) {
+      pools?.update(frame.eruption, frame.nowMs, frame.lastFloodEndMs);
       setVolcanoFrame({ time: frame.time, flood: frame.flood, glow: frame.glow, pixelScale: pixelScaleOf(camera, frame.viewportHeightPx) });
       const vent = map.props.find((prop) => prop.kind === 'volcanoSmoke');
       wet?.setSoot(frame.soot, vent?.kind === 'volcanoSmoke' ? { x: vent.x, y: vent.y, z: vent.z } : undefined);

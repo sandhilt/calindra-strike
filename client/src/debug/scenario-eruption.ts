@@ -21,7 +21,7 @@ export type EruptionChoice = (typeof ERUPTION_CHOICES)[number]['v'];
 
 const WARNING_MS = ERUPTION_WARNING_SECONDS * 1000;
 const FLOOD_MS = ERUPTION_FLOOD_SECONDS * 1000;
-const FLOOD_END_MS = WARNING_MS + FLOOD_MS;
+export const FLOOD_END_MS = WARNING_MS + FLOOD_MS;
 /** One loop of the sequence: the eruption, the soot clearing and a short pause before it starts again (ms). */
 export const ERUPTION_CYCLE_MS = FLOOD_END_MS + SOOT_CLEAR_MS + 5000;
 

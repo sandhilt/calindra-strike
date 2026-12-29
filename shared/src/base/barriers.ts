@@ -1,0 +1,207 @@
+import { TICK_RATE } from '../constants.ts';
+import type { Vec3 } from '../math.ts';
+
+/**
+ * Barriers: the doors, fire shutters and duct grilles a map can open and shut. Each one is a fixed box. Whether it
+ * blocks depends only on its state and the tick, so the server and every client's prediction agree on it, as they do on
+ * a lift's doorways.
+ */
+export type BarrierKind = 'panel' | 'auto' | 'card' | 'fire' | 'grille';
+export type CardId = 'blue' | 'red' | 'yellow' | 'master';
+
+export interface BarrierDef extends Vec3 {
+  readonly kind: BarrierKind;
+  /** Portuguese, with its preposition: "do bunker". */
+  readonly name: string;
+  /** Its opening runs along this axis. `x`, `y`, `z` is the middle of the threshold. */
+  readonly along: 'x' | 'z';
+  readonly width: number;
+  readonly height: number;
+  /** The card that opens it from outside; only on `card` barriers. */
+  readonly card?: CardId;
+}
+
+export interface BarrierState {
+  /** Where it is heading: open or shut. */
+  readonly open: boolean;
+  /** Tick it last changed heading, and how far open it was then (0 to 1). */
+  readonly since: number;
+  readonly from: number;
+  /** Seconds of clawing left before zombies force it. */
+  readonly health: number;
+  /** A contained room holds it shut: nobody opens it and nobody breaks it. */
+  readonly sealed: boolean;
+  /** Last tick somebody stood near enough to keep it open. */
+  readonly sensed: number;
+}
+
+interface BarrierRule {
+  /** Shares of its full travel per second. */
+  readonly speed: number;
+  /** It blocks while it is open this much or less. */
+  readonly blocksUpTo: number;
+  readonly startsOpen: boolean;
+  /** How far away a person works it, in units; 0 when nobody does. */
+  readonly reach: number;
+  /** Whether it needs power to be worked. */
+  readonly powered: boolean;
+  /** Whether zombies can claw it open. */
+  readonly breakable: boolean;
+  /** Nobody shuts it standing this near, in units. */
+  readonly clearance: number;
+}
+
+/** Tuning values, from the approved preview. */
+export const BARRIER_RULES: Readonly<Record<BarrierKind, BarrierRule>> = {
+  panel: { speed: 1.6, blocksUpTo: 0.7, startsOpen: false, reach: 112, powered: true, breakable: true, clearance: 24 },
+  card: { speed: 1.6, blocksUpTo: 0.7, startsOpen: false, reach: 112, powered: true, breakable: true, clearance: 24 },
+  auto: { speed: 2.6, blocksUpTo: 0.7, startsOpen: false, reach: 0, powered: false, breakable: false, clearance: 0 },
+  fire: { speed: 1.6, blocksUpTo: 0.7, startsOpen: true, reach: 0, powered: false, breakable: false, clearance: 0 },
+  grille: { speed: 3, blocksUpTo: 0.4, startsOpen: false, reach: 78, powered: false, breakable: true, clearance: 22 },
+};
+
+/** Seconds one zombie claws at a door or grille before it gives way (tuning). Two zombies take half of it. */
+export const BARRIER_HEALTH_SECONDS = 25;
+/** How near its box a clawing zombie must be, in units (tuning). */
+export const BARRIER_CLAW_REACH_UNITS = 40;
+/** The sensor of an `auto` door, and how long it stays open after the last body leaves (tuning). */
+export const AUTO_SENSE_UNITS = 115;
+export const AUTO_HOLD_TICKS = Math.round(1.4 * TICK_RATE);
+/** A card door shuts by itself this long after the last body leaves its reach (tuning). */
+export const CARD_SENSE_UNITS = 130;
+export const CARD_HOLD_TICKS = 5 * TICK_RATE;
+/** Bodies further than this from the threshold, in height, are on another floor. */
+const SAME_FLOOR_UNITS = 40;
+/** Thickness of the box that blocks (units). */
+const DOOR_THICKNESS_UNITS = 8;
+const GRILLE_THICKNESS_UNITS = 6;
+
+export interface BarrierBox { minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number }
+
+export function barrierBox(def: BarrierDef): BarrierBox {
+  const deep = (def.kind === 'grille' ? GRILLE_THICKNESS_UNITS : DOOR_THICKNESS_UNITS) / 2;
+  const [hx, hz] = def.along === 'x' ? [def.width / 2, deep] : [deep, def.width / 2];
+  return { minX: def.x - hx, minY: def.y, minZ: def.z - hz, maxX: def.x + hx, maxY: def.y + def.height, maxZ: def.z + hz };
+}
+
+export function restingBarrier(def: BarrierDef): BarrierState {
+  const open = BARRIER_RULES[def.kind].startsOpen;
+  return { open, since: 0, from: open ? 1 : 0, health: BARRIER_HEALTH_SECONDS, sealed: false, sensed: 0 };
+}
+
+/** How far open it is at a tick, 0 to 1: what the client draws. */
+export function barrierOpening(def: BarrierDef, state: BarrierState, tick: number): number {
+  const travelled = (Math.max(0, tick - state.since) / TICK_RATE) * BARRIER_RULES[def.kind].speed;
+  return state.open ? Math.min(1, state.from + travelled) : Math.max(0, state.from - travelled);
+}
+
+export const barrierBlocks = (def: BarrierDef, state: BarrierState, tick: number): boolean =>
+  barrierOpening(def, state, tick) <= BARRIER_RULES[def.kind].blocksUpTo;
+
+/** Turns it towards open or shut from wherever it is now. */
+function headed(def: BarrierDef, state: BarrierState, open: boolean, tick: number): BarrierState {
+  if (state.open === open) return state;
+  return { ...state, open, since: tick, from: barrierOpening(def, state, tick) };
+}
+
+const distance = (def: BarrierDef, at: Vec3): number => Math.hypot(at.x - def.x, at.z - def.z);
+const onItsFloor = (def: BarrierDef, at: Vec3): boolean => Math.abs(at.y - def.y) < SAME_FLOOR_UNITS;
+const near = (def: BarrierDef, at: Vec3, units: number): boolean => onItsFloor(def, at) && distance(def, at) < units;
+
+export interface BarrierUser extends Vec3 {
+  readonly cards: ReadonlySet<CardId>;
+  /** Inside the room the door closes: leaving a room never needs a card. */
+  readonly inside: boolean;
+}
+
+export type BarrierUse =
+  | { readonly kind: 'moved'; readonly state: BarrierState; readonly paid?: CardId }
+  | { readonly kind: 'refused'; readonly why: 'sealed' | 'power' | 'card' | 'doorway' };
+
+/** Whether a person at `at` is near enough to work it. */
+export const inBarrierReach = (def: BarrierDef, at: Vec3): boolean => near(def, at, BARRIER_RULES[def.kind].reach);
+
+/** A person in reach presses USE on it. */
+export function useBarrier(def: BarrierDef, state: BarrierState, user: BarrierUser, powered: boolean, tick: number): BarrierUse {
+  const rule = BARRIER_RULES[def.kind];
+  if (state.sealed) return { kind: 'refused', why: 'sealed' };
+  if (rule.powered && !powered) return { kind: 'refused', why: 'power' };
+  if (state.open) {
+    if (distance(def, user) < rule.clearance) return { kind: 'refused', why: 'doorway' };
+    return { kind: 'moved', state: { ...headed(def, state, false, tick), health: BARRIER_HEALTH_SECONDS } };
+  }
+  const opened = { ...headed(def, state, true, tick), sensed: tick };
+  if (!def.card || user.inside) return { kind: 'moved', state: opened };
+  const paid = user.cards.has(def.card) ? def.card : user.cards.has('master') ? 'master' : null;
+  return paid ? { kind: 'moved', state: opened, paid } : { kind: 'refused', why: 'card' };
+}
+
+/** Holds it shut or lets go. A fire shutter goes back up; a door stays shut until somebody opens it. */
+export function sealBarrier(def: BarrierDef, state: BarrierState, sealed: boolean, tick: number): BarrierState {
+  if (state.sealed === sealed) return state;
+  const open = sealed ? false : BARRIER_RULES[def.kind].startsOpen;
+  return { ...headed(def, state, open, tick), sealed };
+}
+
+export interface BarrierInput {
+  /** Everybody standing, people and zombies. */
+  readonly bodies: readonly Vec3[];
+  /** Zombies clawing this tick. */
+  readonly clawing: readonly Vec3[];
+  readonly powered: boolean;
+  readonly tick: number;
+}
+
+export interface BarrierStep { readonly state: BarrierState; readonly broken: boolean }
+
+const claws = (box: BarrierBox, def: BarrierDef, at: Vec3): boolean => onItsFloor(def, at)
+  && Math.hypot(at.x - Math.max(box.minX, Math.min(at.x, box.maxX)), at.z - Math.max(box.minZ, Math.min(at.z, box.maxZ))) <= BARRIER_CLAW_REACH_UNITS;
+
+/** One tick of a barrier nobody pressed. Answers the same object while nothing changes. */
+export function stepBarrier(def: BarrierDef, state: BarrierState, input: BarrierInput): BarrierStep {
+  if (state.sealed) return { state, broken: false };
+  const { tick, powered } = input;
+  if (def.kind === 'auto') {
+    // Without power it fails open, so a blackout never locks anybody in.
+    const wanted = !powered || input.bodies.some((at) => near(def, at, AUTO_SENSE_UNITS));
+    if (wanted) return { state: { ...headed(def, state, true, tick), sensed: tick }, broken: false };
+    return { state: state.open && tick - state.sensed > AUTO_HOLD_TICKS ? headed(def, state, false, tick) : state, broken: false };
+  }
+  if (!state.open) {
+    if (!BARRIER_RULES[def.kind].breakable) return { state, broken: false };
+    const box = barrierBox(def);
+    const hands = input.clawing.filter((at) => claws(box, def, at)).length;
+    if (hands === 0) return { state, broken: false };
+    const health = state.health - hands / TICK_RATE;
+    if (health > 0) return { state: { ...state, health }, broken: false };
+    return { state: { ...headed(def, state, true, tick), health: 0 }, broken: true };
+  }
+  // One that zombies forced stays open until a person shuts it.
+  if (def.kind !== 'card' || !powered || state.health <= 0) return { state, broken: false };
+  if (input.bodies.some((at) => near(def, at, CARD_SENSE_UNITS))) return { state: { ...state, sensed: tick }, broken: false };
+  if (tick - state.sensed <= CARD_HOLD_TICKS) return { state, broken: false };
+  return { state: { ...headed(def, state, false, tick), health: BARRIER_HEALTH_SECONDS }, broken: false };
+}
+
+/** What a client needs to block and draw one: `[index, flags, since, from]`, sent only when it is not at rest. */
+export type BarrierRow = readonly [index: number, flags: number, since: number, from: number];
+const ROW_OPEN = 1;
+const ROW_SEALED = 2;
+
+export function barrierRows(defs: readonly BarrierDef[], states: readonly BarrierState[], tick: number): BarrierRow[] {
+  return defs.flatMap((def, i): BarrierRow[] => {
+    const state = states[i];
+    const settled = barrierOpening(def, state, tick) === (BARRIER_RULES[def.kind].startsOpen ? 1 : 0);
+    if (settled && state.open === BARRIER_RULES[def.kind].startsOpen && !state.sealed) return [];
+    return [[i, (state.open ? ROW_OPEN : 0) | (state.sealed ? ROW_SEALED : 0), state.since, Math.round(state.from * 100) / 100]];
+  });
+}
+
+/** The states a client holds from the rows of a snapshot. */
+export function barriersFromRows(defs: readonly BarrierDef[], rows: readonly BarrierRow[]): BarrierState[] {
+  const states = defs.map(restingBarrier);
+  for (const [i, flags, since, from] of rows) {
+    if (i in states) states[i] = { ...states[i], open: (flags & ROW_OPEN) !== 0, sealed: (flags & ROW_SEALED) !== 0, since, from };
+  }
+  return states;
+}

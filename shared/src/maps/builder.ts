@@ -253,10 +253,11 @@ export class MapBuilder {
   }
 
   /** A lift shaft's inner footprint, the floors it serves and the wall slab of each doorway, turned with the half being replayed. */
-  lift(minX: number, minZ: number, maxX: number, maxZ: number, stops: readonly number[], doors: readonly LiftDoor[]): void {
+  lift(minX: number, minZ: number, maxX: number, maxZ: number, stops: readonly number[], doors: readonly LiftDoor[], options: Pick<Lift, 'called'> = {}): void {
     const [ax1, az1] = this.rotXZ(minX, minZ);
     const [ax2, az2] = this.rotXZ(maxX, maxZ);
     this.lifts.push({
+      ...options,
       minX: Math.min(ax1, ax2), maxX: Math.max(ax1, ax2), minZ: Math.min(az1, az2), maxZ: Math.max(az1, az2), stops,
       doors: doors.map((d) => {
         const [dx1, dz1] = this.rotXZ(d.minX, d.minZ);

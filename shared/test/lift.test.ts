@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BTN, CollisionWorld, PLAYER_RADIUS, LIFT_CARRY_UNITS, LIFT_CLOCK_SLACK_TICKS, LIFT_SPEED_UNITS, LIFT_STOP_WAIT_TICKS, MapBuilder, TICK_MS, WEAPON,
-  applyCmd, carriedBy, createPlayerState, getMaps, inLiftCab, liftAt, liftCab, liftClockTick, liftDoorOpen, LIFT_DOOR_CLOSE_TICKS, liftRideSeconds, LIFT_DROP_MARGIN_UNITS, overLift, spawnState, type Cmd, type Lift, type MapDef, NO_JAMS,
+  BTN, CollisionWorld, PLAYER_RADIUS, LIFT_CARRY_UNITS, LIFT_CALL_DELAY_TICKS, LIFT_CLOCK_SLACK_TICKS, LIFT_SPEED_UNITS, LIFT_STOP_WAIT_TICKS, MapBuilder, TICK_MS, WEAPON,
+  applyCmd, carriedBy, createPlayerState, getMaps, inLiftCab, liftAt, liftCab, liftClockTick, parkedTrip, sendLift, liftDoorOpen, LIFT_DOOR_CLOSE_TICKS, liftRideSeconds, LIFT_DROP_MARGIN_UNITS, overLift, spawnState, type Cmd, type Lift, type MapDef, NO_JAMS,
 } from '../src/index.ts';
 
 const LIFT: Lift = { minX: -56, maxX: 56, minZ: 100, maxZ: 212, stops: [0, 192, 384], doors: [] };
@@ -409,5 +409,26 @@ describe('overLift', () => {
   it('checks every shaft of a map', () => {
     const second: Lift = { ...LIFT, minZ: -212, maxZ: -100 };
     assert.equal(overLift([LIFT, second], 0, -150), true);
+  });
+});
+
+describe('a called lift', () => {
+  const lift: Lift = { minX: 0, maxX: 90, minZ: 0, maxZ: 90, stops: [-200, 0], doors: [], called: true };
+  const parked = parkedTrip(lift);
+
+  it('waits at its top stop until somebody sends it, and stays where it was sent', () => {
+    assert.deepEqual(liftCab(lift, 99_999), { y: 0, moving: 0 });
+    const trip = sendLift(lift, parked, -200, 100)!;
+    assert.deepEqual(liftCab(lift, 100 + LIFT_CALL_DELAY_TICKS - 1, trip), { y: 0, moving: 0 });
+    assert.equal(liftCab(lift, 100 + LIFT_CALL_DELAY_TICKS, trip).moving, -1);
+    assert.deepEqual(liftCab(lift, 99_999, trip), { y: -200, moving: 0 });
+  });
+
+  it('takes no order on its way, for where it is, or for a floor it does not serve', () => {
+    const trip = sendLift(lift, parked, -200, 100)!;
+    assert.equal(sendLift(lift, trip, 0, 110), null);
+    assert.equal(sendLift(lift, parked, 0, 100), null);
+    assert.equal(sendLift(lift, parked, -420, 100), null);
+    assert.equal(sendLift({ ...lift, called: undefined }, parked, -200, 100), null, 'a lift on the clock takes no orders');
   });
 });

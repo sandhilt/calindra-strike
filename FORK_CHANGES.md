@@ -33,6 +33,7 @@ Changes made after the baseline, newest day first.
 - Bots climb onto objects (crates, containers) for the eruption instead of the volcano's stairs, brake when they land there and stay up until the lava is gone (`server/src/shelter-cost.ts`, `shelter-field.ts`, `bot.ts`). Over 120 simulated matches, bot deaths in the lava went from 30 to 2.
 - The client drops a malformed `MatchInfo.realms` at the socket, so the teams keep their legacy names instead of breaking the HUD (`realmsField`).
 - The explorer's **erupção** row shows the crater glow, particles, neon, soot, splashes and music of a match, and two new stills: **lava escorrendo** and **grelhas esfriando** (`client/src/debug/scenario-eruption.ts`).
+- In team modes an outfit no longer repaints the body: the head box and torso take the team colour and the trousers, belt and boots the soldier's, while the outfit's ornaments still show. Free-for-all keeps the outfit colours. `playerLook` in `client/src/game/render/avatar.ts`; `shirtColorFor` is gone. Client only.
 
 ### 2026-12-28
 - The weapon viewer URL accepts `panel`, `fps` and `color` to set the control panel, frame timing box and player colour (`weapon-debug.ts`).

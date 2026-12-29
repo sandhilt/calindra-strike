@@ -8,7 +8,7 @@ import { disposeMeshes } from './dispose-meshes.ts';
 import { firingPistol, type PistolHand } from './dual-pistols.ts';
 import { buildWeapon, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
 import { festiveGeometry, festiveKitFor } from './festive-kits.ts';
-import { outfitKitFor, outfitParts, shirtColorFor } from './outfit-kits.ts';
+import { outfitKitFor, outfitParts } from './outfit-kits.ts';
 import { vestGeometry } from './vest.ts';
 import { avatarHand } from '../shield-view.ts';
 
@@ -76,7 +76,7 @@ export interface AvatarLook {
   festive?: boolean;
   /** The outfit the player chose, by its index in `OUTFITS`. Absent is the plain soldier. */
   outfit?: OutfitId;
-  /** The colour of the head box and the cap when an outfit is worn (the costume is the head). Absent keeps the body colour and the dark cap. */
+  /** The colour of the head box and the cap when an outfit is worn (the costume is the head). Absent paints the head box in the player colour, as in a team mode. */
   helmet?: string;
   /** The colour of the outfit's shirt. Absent paints it the player colour (team modes, or no shirt). */
   shirt?: string;
@@ -94,12 +94,13 @@ export const FESTIVE_SOLDIER_LOOK: AvatarLook = { ...SOLDIER_LOOK, festive: true
 /** The colleague at Christmas, dressed the same way. */
 export const FESTIVE_COLLEAGUE_LOOK: AvatarLook = { ...COLLEAGUE_LOOK, festive: true };
 
-/** How a player looks: on a `festive` map the Christmas kit picked from the name wins over the chosen outfit. */
+/** How a player looks: on a `festive` map the Christmas kit picked from the name wins over the chosen outfit. In a team mode the outfit keeps only its ornaments: the body and the team colour stay the soldier's. */
 export function playerLook(outfit: OutfitId, festive: boolean, teams = false): AvatarLook {
   if (festive) return FESTIVE_SOLDIER_LOOK;
   const kit = outfitKitFor(outfit);
   if (!kit) return SOLDIER_LOOK;
-  return { ...SOLDIER_LOOK, outfit, helmet: kit.helmet, shirt: shirtColorFor(kit, teams) ?? undefined, trim: kit.trim, pants: kit.pants, boots: kit.boots };
+  if (teams) return { ...SOLDIER_LOOK, outfit };
+  return { ...SOLDIER_LOOK, outfit, helmet: kit.helmet, shirt: kit.shirt?.color, trim: kit.trim, pants: kit.pants, boots: kit.boots };
 }
 /** Shoulder pivot of each arm, under the shoulder pad (the pad is centred on x = ±14, the torso edge is ±12). Model units, tuning. */
 const SHOULDER_X = 13;

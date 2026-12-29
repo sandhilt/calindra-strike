@@ -32,7 +32,7 @@ export interface OutfitKit {
 
 /** The meshes an outfit draws. Each one replaces the soldier parts it covers (see `outfitParts`). */
 export interface OutfitParts {
-  /** Replaces the soldier's head box and cap: the helmet colour, one mesh. */
+  /** Replaces the soldier's head box and cap: the helmet colour in free-for-all, the player colour in a team mode (see `playerLook`), one mesh. */
   readonly helmet: THREE.BufferGeometry;
   /** The kit's head boxes, in their own colours. */
   readonly head: THREE.BufferGeometry;
@@ -44,12 +44,6 @@ export interface OutfitParts {
   readonly shirt: THREE.BufferGeometry | null;
   /** Replaces the soldier's boots on each leg, with the kit's feet. Null when the kit has no feet. */
   readonly feet: THREE.BufferGeometry | null;
-}
-
-/** The shirt's colour for a match: its own colour in free-for-all, the player colour (null) in a team mode. */
-export function shirtColorFor(kit: OutfitKit, teams: boolean): string | null {
-  if (!kit.shirt || teams) return null;
-  return kit.shirt.color;
 }
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: number, rot?: readonly [number, number, number]): KitBox =>

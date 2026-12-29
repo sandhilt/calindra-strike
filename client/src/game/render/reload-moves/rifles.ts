@@ -24,6 +24,11 @@ const r7: MovesTrack = {
     key({ phase: 'out', at: 0.6, gun: { roll: 0.35, side: 2 } }),
     key({ phase: 'in', at: 0.2, gun: { roll: 0.35, side: 2 } }),
     key({ phase: 'in', at: 0.5, gun: { roll: 0, side: 0 } }),
+    // The handle side turns to the eye for the strike, which also keeps the striking forearm clear of the other one.
+    key({ phase: 'in', at: 0.9, gun: { yaw: 0 } }),
+    key({ phase: 'bolt', at: 0.3, gun: { yaw: 0.9 } }),
+    key({ phase: 'bolt', at: 0.7, gun: { yaw: 0.9 } }),
+    key({ phase: 'bolt', at: 0.95, gun: { yaw: 0 } }),
     key({ phase: 'bolt', at: 0.42, support: { x: 0, y: 0, z: 0 } }),
     key({ phase: 'bolt', at: 0.6, support: { x: 4.5, y: -1, z: 11 } }),
     key({ phase: 'bolt', at: 0.68, support: { x: 4.5, y: -1, z: 11 } }),
@@ -41,6 +46,11 @@ const berserker: MovesTrack = {
     key({ phase: 'out', at: 1, old: { z: -6, y: -2, rx: -0.5 } }),
     // The hand stays on its own target until the magazine is home, then starts for the handle.
     key({ phase: 'in', at: RELOAD_CUE_AT.in, support: { x: 0, y: 0, z: 0 } }),
+    // The muzzle lifts to open the way under the gun, so the racking forearm does not cross the other one.
+    key({ phase: 'in', at: 0.9, gun: { pitch: 0, yaw: 0 } }),
+    key({ phase: 'bolt', at: 0.3, gun: { pitch: 0.3, yaw: -0.3 } }),
+    key({ phase: 'bolt', at: 0.7, gun: { pitch: 0.3, yaw: -0.3 } }),
+    key({ phase: 'bolt', at: 0.95, gun: { pitch: 0, yaw: 0 } }),
     key({ phase: 'bolt', at: 0.1, support: { y: -2.5, z: 2 } }),
     key({ phase: 'bolt', at: 0.4, support: { x: -4.5, y: -2.5, z: 6 } }),
     key({ phase: 'bolt', at: 0.6, support: { x: -4.5, y: -2.5, z: 6 } }),

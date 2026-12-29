@@ -5,6 +5,7 @@ import { STANCE, WEAPONS, reloadTotalTicks, type WeaponDef } from '@calindra-str
 import { ViewModel, type ViewPose } from '../src/game/render/viewmodel.ts';
 import { buildSingleWeapon } from '../src/game/render/weapons3d.ts';
 import { renderSpec } from '../src/game/render/weapon-render-spec.ts';
+import { reloadStyle } from '../src/game/render/reload-style.ts';
 
 /** What the player sees through a reload: the hands, the forearms and the loose rounds. */
 
@@ -55,7 +56,7 @@ function forearms(view: ViewModel): THREE.Mesh[] {
   return found;
 }
 
-function everyReload(t: TestContext, check: (def: WeaponDef, moment: number, view: ViewModel) => void): void {
+function everyReload(t: TestContext, check: (def: WeaponDef, moment: number, view: ViewModel) => void, samplesOf: (total: number) => number = () => MOMENTS): void {
   stubCanvas(t);
   for (const def of WEAPONS) {
     if (!def.reloadTiming) continue;
@@ -64,8 +65,9 @@ function everyReload(t: TestContext, check: (def: WeaponDef, moment: number, vie
     view.camera.updateProjectionMatrix();
     view.setWeapon(def.id);
     const total = reloadTotalTicks(def.reloadTiming, 3);
-    for (let moment = 0; moment < MOMENTS; moment++) {
-      view.update(poseAt(Math.floor(((moment + 0.5) * total) / MOMENTS)));
+    const samples = samplesOf(total);
+    for (let moment = 0; moment < samples; moment++) {
+      view.update(poseAt(Math.floor(((moment + 0.5) * total) / samples)));
       view.scene.updateMatrixWorld(true);
       view.camera.updateMatrixWorld(true);
       check(def, moment, view);
@@ -256,4 +258,85 @@ test('a forearm never crosses the receiver of its gun', (t) => {
       }
     }
   });
+});
+
+type Point = { x: number; y: number };
+
+/**
+ * A forearm's two ends on the screen (normalised, -1 to 1 across the view). An end behind the eye is not drawn, so the forearm is
+ * cut where it passes the eye's plane; a projection of a point behind the eye would land in the wrong place.
+ */
+function screenEnds(arm: THREE.Mesh, camera: THREE.PerspectiveCamera): [Point, Point] | null {
+  arm.geometry.computeBoundingBox();
+  const box = arm.geometry.boundingBox;
+  if (!box) return null;
+  const eyePlane = -camera.near;
+  const cam = [box.min.z, box.max.z].map((z) =>
+    new THREE.Vector3(0, 0, z).applyMatrix4(arm.matrixWorld).applyMatrix4(camera.matrixWorldInverse));
+  const [a, b] = cam;
+  if (a.z > eyePlane && b.z > eyePlane) return null;
+  for (const [near, far] of [[a, b], [b, a]] as const) {
+    if (near.z > eyePlane) near.lerp(far, (near.z - eyePlane) / (near.z - far.z));
+  }
+  return [a, b].map((p) => {
+    const ndc = p.clone().applyMatrix4(camera.projectionMatrix);
+    return { x: ndc.x, y: ndc.y };
+  }) as [Point, Point];
+}
+
+/** The part of segment `a`-`b` inside the view square (Liang-Barsky), or null when none of it is. */
+function clipToView(a: Point, b: Point): [Point, Point] | null {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const edges: [number, number][] = [[-dx, a.x + 1], [dx, 1 - a.x], [-dy, a.y + 1], [dy, 1 - a.y]];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return null;
+      continue;
+    }
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return null;
+      t0 = Math.max(t0, r);
+    } else {
+      if (r < t0) return null;
+      t1 = Math.min(t1, r);
+    }
+  }
+  return [
+    { x: a.x + t0 * dx, y: a.y + t0 * dy },
+    { x: a.x + t1 * dx, y: a.y + t1 * dy },
+  ];
+}
+
+const turnSign = (p: Point, q: Point, r: Point): number =>
+  Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+
+/** True when the two segments cross each other on the screen (a touch at an end does not count). */
+function crosses(a: [Point, Point], b: [Point, Point]): boolean {
+  return turnSign(a[0], a[1], b[0]) * turnSign(a[0], a[1], b[1]) < 0
+    && turnSign(b[0], b[1], a[0]) * turnSign(b[0], b[1], a[1]) < 0;
+}
+
+/** The two forearms of a reload that cross where they are drawn, at each moment (`tag moment`). */
+function crossingArms(t: TestContext): string[] {
+  const found = new Set<string>();
+  // Every tick of the reload, not a sample of it: a crossing for one tick is still a crossing.
+  everyReload(t, (def, moment, view) => {
+    if (reloadStyle(renderSpec(def.id).reload).kind !== 'magazine') return;
+    const arms = forearms(view);
+    if (arms.length !== 2) return;
+    const [first, second] = arms.map((arm) => screenEnds(arm, view.camera));
+    if (!first || !second) return;
+    const a = clipToView(first[0], first[1]);
+    const b = clipToView(second[0], second[1]);
+    if (a && b && crosses(a, b)) found.add(def.tag);
+  }, (total) => total);
+  return [...found].sort();
+}
+
+test('the two forearms of a magazine reload never cross on screen', (t) => {
+  assert.deepEqual(crossingArms(t), []);
 });

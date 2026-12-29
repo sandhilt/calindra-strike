@@ -16,12 +16,16 @@ const RELOAD_CUE_AT_OUT = 0.35;
 /** Faísca P9: a sharp wrist flick to the outside throws the empty magazine clear sideways, the thumb drops the slide. */
 const faisca: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.3, gun: { roll: 0.36 } }),
+    // Turned a little to the middle, so the well faces the hand that brings the magazine and the forearms stay apart.
+    key({ phase: 'out', at: 0.3, gun: { roll: 0.36, yaw: -0.7, pitch: 0.4, side: 8 } }),
     key({ phase: 'out', at: 0.35, old: { x: 0, y: 0, z: 0, rz: 0 } }),
     key({ phase: 'out', at: 0.5, gun: { roll: 0.16 }, old: { x: -4.5, rz: 0.9 } }),
     key({ phase: 'out', at: 0.59, gun: { roll: 0.02 }, old: { x: -9, y: -1.5, rz: 1.7 } }),
-    key({ phase: 'in', at: 0.12, gun: { roll: 0 } }),
+    key({ phase: 'out', at: 0.75, gun: { roll: -0.6, yaw: -0.7, pitch: 0.4, side: 8 } }),
+    key({ phase: 'in', at: 0.85, gun: { roll: -0.6 } }),
     key({ phase: 'bolt', at: 0.3, gun: { pitch: 0.05 } }),
+    key({ phase: 'bolt', at: 0.4, gun: { roll: -0.36, yaw: -0.7, side: 8 } }),
+    key({ phase: 'bolt', at: 0.9, gun: { roll: 0, yaw: 0, side: 0 } }),
   ],
 };
 
@@ -60,6 +64,10 @@ const sindri: MovesTrack = {
 const gungnir: MovesTrack = {
   keys: [
     key({ phase: 'out', at: 0.1, gun: { pitch: -0.1, up: -2.5 } }),
+    // Carried toward the middle, so the magazine hand reaches it without its forearm crossing the other.
+    key({ phase: 'out', at: 0.3, gun: { roll: -0.3, yaw: -0.5, side: 6 } }),
+    key({ phase: 'bolt', at: 0.4, gun: { roll: -0.3, yaw: -0.5, side: 6 } }),
+    key({ phase: 'bolt', at: 0.9, gun: { roll: 0, yaw: 0, side: 0 } }),
     key({ phase: 'in', at: 0.7, gun: { pitch: -0.1, up: -2.5 } }),
     key({ phase: 'in', at: 0.74, gun: { pitch: 0.09, up: -2.5 } }),
     key({ phase: 'in', at: 0.8, gun: { pitch: 0.02, up: -2.5 } }),
@@ -72,8 +80,8 @@ const gungnir: MovesTrack = {
 /** Huginn 5-7: the gun is turned over to the middle, the empty is pulled out sideways, the fresh one goes in from there, it turns back on the slide. */
 const huginn: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.4, gun: { roll: -0.9, yaw: 1.1, side: 4, up: 2 } }),
-    key({ phase: 'bolt', at: 0.4, gun: { roll: -0.9, yaw: 1.1, side: 4, up: 2 } }),
+    key({ phase: 'out', at: 0.4, gun: { roll: -0.6, yaw: -0.2, side: 6, up: 2 } }),
+    key({ phase: 'bolt', at: 0.4, gun: { roll: -0.6, yaw: -0.2, side: 6, up: 2 } }),
     key({ phase: 'bolt', at: 0.9, gun: { roll: 0, yaw: 0, side: 0, up: 0 } }),
   ],
 };

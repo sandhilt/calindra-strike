@@ -269,3 +269,9 @@ full run.
   rendered sheets, on the sheet's own colour.
 - The delivered mix rides the level of each scene by hand and writes numbers in
   captions as digits. Neither step is in the engine.
+
+## Original v12 production
+
+The [studio](studio/README.md) keeps the production scripts and edit for v12.
+It runs separately from the episode CLI. Its media defaults to `out/studio/`.
+Omit `studio/` and `game/studio/` when copying the engine to another project.

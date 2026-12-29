@@ -153,3 +153,11 @@ Symptom, cause, fix for each.
 - No personal data (names, e-mail addresses, user names in paths, tokens) in requests to outside services.
 - Stop only the processes you started, by PID. Film runs its own loopback server; never point it at someone else's.
 - As soon as you are done filming or testing, check that none of your browsers is left: `pgrep -af chrom` in Linux, `engine/win-list.ps1` for Windows Chrome. The engine closes its own; after a `SIGKILL` close yours by tag or PID, never somebody else's.
+
+## 8. Maintaining the v12 studio
+
+Follow [studio/README.md](studio/README.md) for the original production.
+Keep the episode CLI independent. Put game imports and browser hooks that load
+game modules in `game/studio/`. Use `studio/paths.ts` for the media root and a
+writable copy for rebuilds. Keep the archive read-only. Never commit media,
+generated timelines, profiles or fonts.

@@ -82,7 +82,7 @@ For the game: the accidents, the spill, the helicopter state and the grilles are
 
 - Doors are one of four kinds:
   - **Panel**: opened from a panel on either side.
-  - **Key card**: blue card for the warehouse and armoury, red card for the infirmary and morgue.
+  - **Key card**: see "Access cards" below.
   - **Sensor**: opens by itself when someone walks up. It opens for zombies too, and fails open in a blackout.
   - **Fire shutter**: normally open, closes when a room seals or a fire starts.
 - Zombies break a closed panel or card door in about 25 s (tuning).
@@ -220,3 +220,22 @@ Chosen while building it, still open to change:
 - **Camouflage.** Mixed by default, one pattern per soldier and per vehicle. A button puts the same one on everybody.
 
 For the game, still to do: the server opens a round this way (scattered spawns, no zombie team at first, a drawn first zombie), and the sky follows the round. The bots need to be tuned again after that.
+
+## Access cards (built in the preview, v20)
+
+The owner asked for better card support, to get into several places. Everything below was chosen while building it and is open to change.
+
+| Card | Symbol | Opens | Dealt to one of |
+| --- | --- | --- | --- |
+| Blue | square | warehouse and armoury, both doors | reactor, laboratory, east or west barracks |
+| Red | cross | infirmary side door, both morgue doors | east or west barracks, S1 east or west |
+| Yellow | triangle | north door of the reactor and of the laboratory, lift down to S3 | warehouse, armoury, S2 east or west |
+| Command | star | every card door, lift down to S4 | morgue, S3 east or west |
+
+- One card of each kind exists, dealt to a new place every round. Every card can be reached: blue and red need no card, and the ducts lead past the lift.
+- The infirmary keeps one automatic door, so the antidote never needs a card.
+- The bunker has no card, so the reboot is never blocked by one.
+- A refused reader beeps, blinks red and says where the card was seen.
+- Leaving a room never needs a card. The lift needs one only to go down.
+- A card door closes 5 s after everybody has left it. It stays open for a civilian who is following.
+- Zombies cannot use cards. They break the door as before.

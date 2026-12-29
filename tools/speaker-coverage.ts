@@ -1,11 +1,11 @@
 /**
- * Dev-only: where can a player not hear a speaker?
+ * Dev-only: where can a player not hear a speaker, and where is a speaker close by?
  *   node tools/speaker-coverage.ts [mapId...] [--map] [--audible 420] [--near 220]
  *
  * Walks the same reachable nav nodes the bots use and finds the nearest speaker on the same level, with the
- * rule `nearestEmitters` plays by (`SPEAKER_AUDIBLE_UNITS`, `SAME_FLOOR_UNITS`). `silent` is the share of
- * nodes with no speaker in earshot, `faint` the share whose nearest one is farther than `--near`. `--map` draws
- * each level as a grid of 128-unit cells: `#` has a speaker within `--near`, `+` one in earshot, `.` none, a space is not walkable.
+ * rule `nearestEmitters` plays by (`SPEAKER_AUDIBLE_UNITS`, `SAME_FLOOR_UNITS`). `audible` is the share of nodes with a
+ * speaker in earshot, `well` the share with one within `--near` (well covered), both per map and per level. `--map`
+ * draws each level as a grid of 128-unit cells: `#` has a speaker within `--near`, `+` one in earshot, `.` none, a space is not walkable.
  */
 import { parseArgs } from 'node:util';
 import { CollisionWorld, STAND_EYE, getMaps, floorAt, type MapDef } from '../shared/src/index.ts';
@@ -15,16 +15,21 @@ import { walkableNodes } from './sightlines.ts';
 /** Mirrors `SPEAKER_AUDIBLE_UNITS` (`client/src/game/station-tracks.ts`) and `SAME_FLOOR_UNITS` (`nearby-loops.ts`). */
 export const AUDIBLE_UNITS = 420;
 export const SAME_FLOOR_UNITS = 120;
+/** A speaker this close is well covered (units, tuning value). */
+export const NEAR_UNITS = 220;
 /** A node's eye is a standing player's eye over its feet, the height speakers are compared at. */
 const EYE_UNITS = STAND_EYE;
 const CELL_UNITS = 128;
 
 export interface Coverage {
   nodes: number;
-  silent: number;
-  faint: number;
-  /** Per level name, the share of nodes with no speaker in earshot. */
-  silentByFloor: Record<string, number>;
+  /** Share of the nodes with a speaker in earshot. */
+  audible: number;
+  /** Share of the nodes with a speaker within the near range. */
+  wellCovered: number;
+  /** Per level name, the two shares above. */
+  audibleByFloor: Record<string, number>;
+  wellCoveredByFloor: Record<string, number>;
 }
 
 export interface Reach {
@@ -49,18 +54,22 @@ export function reaches(map: MapDef, nav: NavGrid): Reach[] {
   });
 }
 
-export function coverage(points: readonly Reach[], audible = AUDIBLE_UNITS, near = 220): Coverage {
-  const silentByFloor: Record<string, number> = {};
+export function coverage(points: readonly Reach[], audible = AUDIBLE_UNITS, near = NEAR_UNITS): Coverage {
+  const audibleByFloor: Record<string, number> = {};
+  const wellCoveredByFloor: Record<string, number> = {};
   const totals: Record<string, number> = {};
-  let silent = 0;
-  let faint = 0;
+  let inEarshot = 0;
+  let well = 0;
   for (const p of points) {
     totals[p.floor] = (totals[p.floor] ?? 0) + 1;
-    if (p.nearest > audible) { silent += 1; silentByFloor[p.floor] = (silentByFloor[p.floor] ?? 0) + 1; }
-    if (p.nearest > near) faint += 1;
+    if (p.nearest <= audible) { inEarshot += 1; audibleByFloor[p.floor] = (audibleByFloor[p.floor] ?? 0) + 1; }
+    if (p.nearest <= near) { well += 1; wellCoveredByFloor[p.floor] = (wellCoveredByFloor[p.floor] ?? 0) + 1; }
   }
-  for (const floor of Object.keys(totals)) silentByFloor[floor] = (silentByFloor[floor] ?? 0) / totals[floor];
-  return { nodes: points.length, silent: silent / points.length, faint: faint / points.length, silentByFloor };
+  for (const floor of Object.keys(totals)) {
+    audibleByFloor[floor] = (audibleByFloor[floor] ?? 0) / totals[floor];
+    wellCoveredByFloor[floor] = (wellCoveredByFloor[floor] ?? 0) / totals[floor];
+  }
+  return { nodes: points.length, audible: inEarshot / points.length, wellCovered: well / points.length, audibleByFloor, wellCoveredByFloor };
 }
 
 function draw(map: MapDef, points: readonly Reach[], audible: number, near: number): string {
@@ -89,13 +98,14 @@ if (import.meta.main) {
     options: { map: { type: 'boolean' }, audible: { type: 'string' }, near: { type: 'string' } },
   });
   const audible = Number(values.audible ?? AUDIBLE_UNITS);
-  const near = Number(values.near ?? 220);
+  const near = Number(values.near ?? NEAR_UNITS);
+  const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
   for (const map of getMaps().filter((m) => !positionals.length || positionals.includes(m.id))) {
     const nav = new NavGrid(new CollisionWorld(map), map);
     const points = reaches(map, nav);
     const c = coverage(points, audible, near);
-    const floors = Object.entries(c.silentByFloor).map(([f, v]) => `${f} ${(v * 100).toFixed(0)}%`).join(', ');
-    console.log(`${map.id.padEnd(15)} speakers=${map.props.filter((p) => p.kind === 'speaker').length} nodes=${c.nodes} silent=${(c.silent * 100).toFixed(1)}% faint=${(c.faint * 100).toFixed(1)}% (${floors})`);
+    const floors = Object.keys(c.audibleByFloor).map((f) => `${f} audible ${pct(c.audibleByFloor[f])} well ${pct(c.wellCoveredByFloor[f])}`).join(', ');
+    console.log(`${map.id.padEnd(15)} speakers=${map.props.filter((p) => p.kind === 'speaker').length} nodes=${c.nodes} audible=${pct(c.audible)} well covered=${pct(c.wellCovered)} (${floors})`);
     if (values.map) console.log(draw(map, points, audible, near));
   }
 }

@@ -64,3 +64,12 @@ test('the outfit is the plain soldier by default and keeps a saved id of the tab
     assert.equal(loadSettings().outfit, NO_OUTFIT, String(bad));
   }
 });
+
+test('death replay defaults on for new and old saves and respects an explicit opt-out', () => {
+  for (const value of [null, { name: 'old save' }, { deathReplay: 'false' }, { deathReplay: true }]) {
+    saved(value);
+    assert.equal(loadSettings().deathReplay, true);
+  }
+  saved({ deathReplay: false });
+  assert.equal(loadSettings().deathReplay, false);
+});

@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `50759a5`
+- Covered through: `ee3a00bf`
 
 ## Log
 
@@ -12,6 +12,7 @@ Changes made after the baseline, newest day first.
 ### 2026-12-29
 
 - Nobody can hide inside the Shopping's store fittings any more, on both Shopping maps. The bookcases in the Livraria da Travessura and every `wallShelves` unit only had a low solid plinth, so a player stepped onto it and stood inside the goods. The side walls of every ground floor store were look only, with a 32 unit gap behind them where a player was out of sight from the whole shop. Both are solid now (`shell`, `Room.shelfCore`), and the gap is filled (`storefronts`). Protocol 64: an older client would predict its player into them. Test: `shared/test/store-hiding.test.ts`.
+- The death camera gains a vignette and a replay from the killer’s eyes or behind the victim (`spectate/replay.ts`). Jump skips it. **jogo → replay da morte** turns it off and keeps the vignette. Client only.
 - A fallen player's gun lies on the floor for 10 seconds by default (was 15): `LOOT_BAG_LIFETIME_SECONDS` and the `LOOT_BAG_SECONDS` default in `.env.example` and `compose.yaml`. An operator's value still wins. The release video's narration script and card say 10 as well; the v13 cut still says 15. Server only, no protocol change.
 - Speaker music is about 6 dB louder at every slider setting (`MUSIC_BASE_GAIN` 0.12 to 0.24 in `client/src/game/audio.ts`); the default music slider (0.8) is unchanged, so new players get the same +6 dB.
 - Rain, wind, hush and thunder go through one weather bus and play at 55% of their old full level by default. New setting `WEATHER_VOLUME_MAX` (0 to 100, default 55, `.env.example`, `docs/hosting.md`), sent in the welcome as the additive `weatherVolumeMax`; 100 restores the old level.
@@ -34,6 +35,7 @@ Changes made after the baseline, newest day first.
 - The explorer's **erupção** row shows the crater glow, particles, neon, soot, splashes and music of a match, and two new stills: **lava escorrendo** and **grelhas esfriando** (`client/src/debug/scenario-eruption.ts`).
 
 ### 2026-12-28
+- The weapon viewer URL accepts `panel`, `fps` and `color` to set the control panel, frame timing box and player colour (`weapon-debug.ts`).
 - First-person reloads: loose shells, rifle cartridges and clip rounds are the size of their gun's bore (`client/src/game/render/calibre.ts`), which undoes the enlarged TROVÃO shell; a forearm keeps one length and width; the Corvos never show a third hand (the pistol that waits is stowed out of view); and the Draupnir's forearms no longer cross over the cylinder (`sleeve-anchor.ts`, `viewmodel.ts`).
 - First-person reloads keep a hand on the gun and keep gloves and magazines off the eye (`ViewModel.keepInFrame`), and no loading arm crosses its gun: the Skadi's magazine comes off to the side, and the Huginn, Valquíria and Hel are held so the hand stays low (`reload-moves/`).
 

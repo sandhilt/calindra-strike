@@ -91,7 +91,6 @@ import {
   encodeCmd,
   getMap,
   waterSurfaceAt,
-  lerpAngle,
   liftAt,
   rayHitbox,
   recoilOffset,
@@ -115,7 +114,7 @@ import { buttonKeepsKey, isBackKey, numberedMenuItem } from './weapon-menu.ts';
 import { ARMOR_BOUGHT_NOTICE, BUY_ARMOR_CODE, ZPC_CHART_POINTS, ZPC_CHART_STEP_MS, ZPC_HUD_REFRESH_MS, armorOffer, armorRefusal, buyHint, spendableZpc, offeredWeapons, buyCursorRow, buyMenuKey, buyMenuPage, buyNavKey, buyRows, groupedBuyKey, rebuyRefusal, refusalText, type BuyChoice, type BuyCursor, type BuyMenuView } from './zpc.ts';
 import { RADIO_VOICE, createSpeaker } from './speech.ts';
 import { streakCallOf } from './streak-tier.ts';
-import { type Bindings, actionBindingLabel } from './bindings.ts';
+import { type Bindings, actionBindingLabel, mouseBinding } from './bindings.ts';
 import { Input } from './input.ts';
 import { ReloadPlayback } from './reload-playback.ts';
 import type { Connection } from './net.ts';
@@ -196,6 +195,7 @@ import { PodiumScene } from './render/podium.ts';
 import { GALE_CALL, GaleCall } from './weather-call.ts';
 import { FollowedViewTracker } from './render/follow-view.ts';
 import { BOT_FIRING_HOLD_SECONDS, visualSprint } from './render/run-pose.ts';
+import { armReplay, interpolate, playerSnap, replayAt, ReplayHistory, sampleReplay, showDeathVignette, type Replay, type Snap } from './spectate/replay.ts';
 import { bombActivity } from './spectate/activity.ts';
 import { spectatorRows } from './spectate/board.ts';
 import { type CameraMode, type FollowedPlayer, type Pose, NO_FREE_KEYS, chasePose, eyePose, freeKeysFrom, mouseLooks, nextCameraMode, overviewPose, stepFreeCam } from './spectate/camera.ts';
@@ -221,18 +221,6 @@ const KEYSTROKE_JITTER_MS = 90;
 
 /** One per page, so the performance suggestion shows at most once however many matches are joined. */
 const performanceHint = new FpsHintWatch();
-
-interface Snap {
-  t: number;
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  pitch: number;
-  flags: number;
-  w: number;
-  lean: number;
-}
 
 interface Remote {
   id: number;
@@ -512,6 +500,8 @@ export class ClientGame {
   private elimination?: EliminationSnapshot;
   /** Round wins per winner (player id or team index) this match, counted from the pauses seen; a late joiner misses earlier ones. */
   private readonly roundWins = new Map<number, number>();
+  private history?: ReplayHistory;
+  private replay: Replay = { kind: 'off' };
   private deathAt = 0;
   /** The respawn delay the server announced with the kill, when it is longer than the mode's usual one. */
   private deathWaitMs: number | undefined;
@@ -615,6 +605,8 @@ export class ClientGame {
     net.onClose((code, reason) => {
       if (!this.running) return;
       this.running = false;
+      this.clearReplay();
+      this.hud.setDeathCamera(false, false);
       this.hideBuy();
       if (document.pointerLockElement) document.exitPointerLock();
       const why =
@@ -623,12 +615,26 @@ export class ClientGame {
     });
 
     this.renderer.domElement.addEventListener('click', () => {
+      if (this.replay.kind !== 'off') {
+        this.skipReplay('Mouse1');
+        return;
+      }
       if (this.watching()) { this.onSpectatorClick(); return; }
       if (this.menuOpen || this.chatOpen) return;
       if (!this.input.locked) { void this.requestPlay(); return; }
       if (this.canDeathSpectate()) this.stepTarget(1);
     });
     this.renderer.domElement.addEventListener('mousedown', (e) => {
+      if (this.replay.kind !== 'off' && !this.menuOpen && !this.chatOpen) {
+        // Input listens on document. Consume a bound mouse button before it becomes a held jump.
+        const code = mouseBinding(e.button);
+        if (this.input.matches('jump', code)) {
+          e.stopPropagation();
+          e.preventDefault();
+          if (e.button !== 0) this.skipReplay(code); // the primary button is consumed by click
+        }
+        return;
+      }
       if (e.button !== 2 || this.menuOpen || this.chatOpen) return;
       if (this.deadWatchingRound() ? this.cameraMode === 'free' : !this.canDeathSpectate()) return;
       this.stepTarget(-1);
@@ -729,6 +735,7 @@ export class ClientGame {
 
   applySettings(s: Settings): void {
     this.settings = s;
+    if (!s.deathReplay) this.clearReplay();
     if (s.quality !== this.appliedQuality) {
       this.applyQuality();
       this.onResize();
@@ -911,10 +918,25 @@ export class ClientGame {
       const prev = this.names.get(id);
       this.names.set(id, { name, personal: PLAYER_COLORS[color] ?? '#f0f0f0', team, bot: bot === 1, outfit });
       this.online.add(id);
-      if (prev && (prev.team !== team || prev.outfit !== outfit)) this.dropAvatar(id); // rebuilt next snapshot in the new team colour and outfit
+      if (id !== this.myId && prev && (prev.team !== team || prev.outfit !== outfit)) this.dropAvatar(id); // rebuilt next snapshot in the new team colour and outfit
     }
     for (const id of [...this.remotes.keys()]) if (!this.online.has(id)) this.dropAvatar(id);
     this.view.setSleeveColor(this.nameOf(this.myId).color);
+    this.viewColorFor = -1;
+  }
+
+  private createRemote(id: number): Remote {
+    const n = this.nameOf(id);
+    const look = playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode));
+    const r: Remote = {
+      id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, look),
+      buf: [], visible: false, last: new THREE.Vector3(), speed: 0, step: 0,
+      ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity,
+      reload: new ReloadPlayback(), wader: new Wader(), burn: 0, burnTilt: { x: 0, z: 0 }, burnHeight: 1,
+    };
+    this.scene.add(r.avatar.root);
+    this.remotes.set(id, r);
+    return r;
   }
 
   private dropAvatar(id: number): void {
@@ -1054,6 +1076,7 @@ export class ClientGame {
 
   private loadMap(index: number): void {
     if (index === this.mapIndex) return;
+    this.clearReplay();
     this.shotFx.clear();
     this.mapIndex = index;
     this.map = getMap(index);
@@ -1135,15 +1158,22 @@ export class ClientGame {
   private onMessage(m: ServerMsg): void {
     switch (m.t) {
       case 'spectate':
+        this.clearReplay();
         this.spectator = m.state;
         this.followedId = -1;
         break;
       case 'snap':
         this.onSnap(m);
         break;
-      case 'ev':
-        for (const e of m.e) this.onEvent(e);
+      case 'ev': {
+        // Events have no timestamp. A lethal shot can follow its kill in the same server tick.
+        const time = this.eventTime();
+        if (this.history) {
+          for (const e of m.e) if (e.k === 'shot') this.history.shot(time, e);
+        }
+        for (const e of m.e) this.onEvent(e, time);
         break;
+      }
       case 'roster':
         this.setRoster(m.roster);
         break;
@@ -1220,6 +1250,7 @@ export class ClientGame {
   private onSnap(m: Extract<ServerMsg, { t: 'snap' }>): void {
     this.briefMode();
     const wasWatchingRound = this.deadWatchingRound();
+    if (m.el?.number !== this.elimination?.number || (m.el?.kind === 'waiting' && this.elimination?.kind !== 'waiting')) this.clearReplay();
     if (m.el?.kind === 'playing' && m.el.number !== this.elimination?.number) {
       this.alive = false;
       this.dropAllAvatars();
@@ -1238,9 +1269,13 @@ export class ClientGame {
       else this.clearCarrapetaTake();
       if (state.frenzyUntilMs > m.time) this.announceFrenzy();
     }
-    this.lunch = this.match.mode === 'almoco' ? lunchView(m.lu, m.lc) : null;
+    const lunch = this.match.mode === 'almoco' ? lunchView(m.lu, m.lc) : null;
+    // The living keep their life through a side swap, so they keep their history too.
+    if (lunch?.attackers !== this.lunch?.attackers) this.advanceReplay('skip');
+    this.lunch = lunch;
     this.announceLunchRound();
     const bomb = this.match.mode === 'defuse' ? bombView(m.bm) : null;
+    if (bomb?.attackers !== this.bomb?.attackers) this.advanceReplay('skip');
     this.bomb = bomb;
     this.collision.setProp(bomb ? bombStandBox(bomb.state, bomb) : null);
     if (bomb && this.match.phase !== 'podium') {
@@ -1267,6 +1302,7 @@ export class ClientGame {
       unpackState(m.me, this.serverState);
       this.pending = this.pending.filter((c) => c.seq > m.ack);
       if (!this.alive) {
+        this.clearReplay();
         this.alive = true;
         this.deathAt = 0;
         this.resetRoundWatch();
@@ -1302,6 +1338,7 @@ export class ClientGame {
       }
     } else if (this.alive) {
       this.alive = false;
+      this.history = undefined;
       this.buyUntil = null;
       this.input.clearProne();
     }
@@ -1310,20 +1347,18 @@ export class ClientGame {
     if (this.alive !== wasAlive || this.serverState.primary !== previousPrimary || this.serverState.gold !== previousGold) this.refreshBuy();
     if (!wasWatchingRound && this.deadWatchingRound()) this.enterRoundWatch();
 
+    if (this.settings.deathReplay && this.alive && !this.spectator) {
+      this.history ??= new ReplayHistory();
+      this.history.snapshot(m.time, m.ps);
+    }
     const seen = this.aliveRemotes;
     seen.clear();
     for (const p of m.ps) {
-      const [id, x, y, z, yaw, pitch, flags, w, lean = 0] = p;
+      const id = p[0];
       if (id === this.myId) continue;
       seen.add(id);
-      let r = this.remotes.get(id);
-      if (!r) {
-        const n = this.nameOf(id);
-        r = { id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode))), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader(), burn: 0, burnTilt: { x: 0, z: 0 }, burnHeight: 1 };
-        this.scene.add(r.avatar.root);
-        this.remotes.set(id, r);
-      }
-      r.buf.push({ t: m.time, x, y, z, yaw, pitch, flags, w, lean });
+      const r = this.remotes.get(id) ?? this.createRemote(id);
+      r.buf.push(playerSnap(m.time, p));
       if (r.buf.length > 40) r.buf.shift();
     }
     for (const r of this.remotes.values()) {
@@ -1357,12 +1392,18 @@ export class ClientGame {
     }
   }
 
-  private onEvent(e: GameEvent): void {
+  private eventTime(): number {
+    return this.serverNow() - this.rtt / 2;
+  }
+
+  private onEvent(e: GameEvent, time: number): void {
+    const playing = this.replay.kind === 'playing';
+    if (playing && (e.k === 'shot' || e.k === 'hit' || e.k === 'block' || e.k === 'blast' || e.k === 'jam')) return;
     switch (e.k) {
       case 'spray':
         this.effects.spray(new THREE.Vector3(...e.p), new THREE.Vector3(...e.n), e.r,
           e.rb ? RAINBOW_PAINT : this.names.get(e.id)?.personal ?? '#9b9b94');
-        this.sfx.spray({ x: e.p[0], y: e.p[1], z: e.p[2] }, e.left === 0);
+        if (!playing) this.sfx.spray({ x: e.p[0], y: e.p[1], z: e.p[2] }, e.left === 0);
         break;
       case 'delivery':
         this.setDelivery(e.index);
@@ -1465,6 +1506,10 @@ export class ClientGame {
           this.buyUntil = null;
           this.input.clearProne();
           this.deathAt = performance.now();
+          if (this.history && !this.spectator && !this.podiumActive) {
+            this.replay = armReplay(this.history.cut(time, e), this.deathAt);
+            this.history = undefined;
+          }
           this.followedId = -1;
           this.deathWaitMs = e.wait;
           this.deathPos.set(this.me.x, this.me.y, this.me.z);
@@ -1475,19 +1520,9 @@ export class ClientGame {
           this.sfx.setWind(0);
         } else {
           const r = this.remotes.get(e.to);
-          if (r?.visible) {
-            const corpse = r.avatar.corpse();
-            const victim = corpse.obj.position;
-            const spec = fallSpec({
-              yaw: corpse.yaw, victim, killer: lava ? null : this.bodyFeet(e.by),
-              headshot: e.hs === 1, speed: r.speed, rand: Math.random(), rollRand: Math.random(),
-            });
-            this.effects.corpse(corpse, clearFallSide(spec, corpse.yaw, victim, (...ray) => this.collision.trace(...ray)), undefined, lava ? BURN_CORPSE_SECONDS : undefined);
-            if (lava) this.fire().addCorpse(corpse.obj, BURN_CORPSE_SECONDS);
-            this.effects.burst(v3.copy(r.avatar.root.position).setY(r.avatar.root.position.y + 40), v.color, 22);
-            r.avatar.root.visible = false;
-            r.visible = false;
-          }
+          // A kill can arrive before the next snapshot. Retire the live track even if playback ends in that gap.
+          if (playing && r) r.buf.length = 0;
+          else if (r?.visible) this.fall(r, e);
         }
         break;
       }
@@ -1590,6 +1625,21 @@ export class ClientGame {
     }
   }
 
+  private fall(r: Remote, kill: Extract<GameEvent, { k: 'kill' }>): void {
+    const lava = isLavaKill(kill);
+    const corpse = r.avatar.corpse();
+    const victim = corpse.obj.position;
+    const spec = fallSpec({
+      yaw: corpse.yaw, victim, killer: lava || kill.by === kill.to ? null : this.bodyFeet(kill.by),
+      headshot: kill.hs === 1, speed: r.speed, rand: Math.random(), rollRand: Math.random(),
+    });
+    this.effects.corpse(corpse, clearFallSide(spec, corpse.yaw, victim, (...ray) => this.collision.trace(...ray)), undefined, lava ? BURN_CORPSE_SECONDS : undefined);
+    if (lava) this.fire().addCorpse(corpse.obj, BURN_CORPSE_SECONDS);
+    this.effects.burst(v3.copy(r.avatar.root.position).setY(r.avatar.root.position.y + 40), this.nameOf(r.id).color, 22);
+    r.avatar.root.visible = false;
+    r.visible = false;
+  }
+
   private readonly carrierBack = (id: number): THREE.Object3D | undefined => {
     const remote = this.remotes.get(id);
     if (remote?.avatar.root.visible) return remote.avatar.backMount;
@@ -1601,7 +1651,7 @@ export class ClientGame {
     const remote = this.remotes.get(id);
     if (!remote?.visible) return undefined;
     const p = remote.avatar.root.position;
-    return { x: p.x, y: p.y, z: p.z, yaw: remote.avatar.root.rotation.y, firstPerson: this.spectator !== null && this.cameraMode === 'first' && id === this.followedId };
+    return { x: p.x, y: p.y, z: p.z, yaw: remote.avatar.root.rotation.y, firstPerson: this.usingWatchCamera() && this.cameraMode === 'first' && id === this.followedId };
   };
 
   private onBombEvent(e: Extract<GameEvent, { k: 'bomb' }>): void {
@@ -1612,7 +1662,7 @@ export class ClientGame {
     if (e.what === 'defused' && e.by === this.laptopViewerId()) {
       this.defuseBanner = { variant: this.defuseVariant, until: this.serverNow() + DEFUSE_BANNER_MS };
     }
-    if (e.what !== 'exploded') return;
+    if (e.what !== 'exploded' || this.replay.kind === 'playing') return;
     const at = this.bomb?.state === 'planted' ? this.bomb : this.bombRenderer?.position();
     if (!at) return;
     this.sfx.boom(at);
@@ -1722,7 +1772,7 @@ export class ClientGame {
     const small = this.smallEruptions.at(now);
     if (small && small.index !== this.smallHeard) {
       this.smallHeard = small.index;
-      if (this.crater && this.camera.position.distanceTo(this.crater) <= SMALL_ERUPTION_HEARD_UNITS) this.sfx.volcanoThump();
+      if (this.replay.kind !== 'playing' && this.crater && this.camera.position.distanceTo(this.crater) <= SMALL_ERUPTION_HEARD_UNITS) this.sfx.volcanoThump();
     }
     this.volcanoLife?.update(dt, {
       nowMs: now,
@@ -1754,7 +1804,7 @@ export class ClientGame {
 
   /** The extra particles of the plan: lava blocks and embers at the crater, ash in the air over the players. */
   private spawnEruptionFx(dt: number, mood: EruptionMood): void {
-    if (!this.crater) return;
+    if (!this.crater || this.replay.kind === 'playing') return;
     for (const burst of eruptionBursts(mood, dt, QUALITY[this.settings.quality].eruptionFx, Math.random)) {
       if (burst.at === 'crater') {
         this.effects.burst(this.crater, burst.colour, burst.count);
@@ -1767,7 +1817,7 @@ export class ClientGame {
 
   /** The ground shakes softly while the lava comes and covers the floor. It is set from the camera's place each frame, so it never drifts. */
   private shakeCamera(): void {
-    if (!this.lava) return;
+    if (!this.lava || this.replay.kind === 'playing') return;
     const shake = quakeOffset(this.moodAt(this.serverNow()), this.elapsed, this.reducedMotion);
     this.camera.position.x += shake.x;
     this.camera.position.y += shake.y;
@@ -1814,7 +1864,7 @@ export class ClientGame {
 
   private skinOf(id: number, flags = 0): WeaponSkin {
     const state = this.carrapeta;
-    const gold = id === this.myId
+    const gold = id === this.myId && this.replay.kind !== 'playing'
       ? this.me.gold && this.me.weapon === this.me.primary
       : (flags & RF_GOLD) !== 0;
     return weaponSkin(this.match.mode, state?.kind === 'held' && state.holder === id, gold);
@@ -1822,7 +1872,7 @@ export class ClientGame {
 
   /** The burn of a remote body this frame: whether lava burns it now, how far its fire has climbed, and how it leans. */
   private stepRemoteBurn(r: Remote, s: Snap, dt: number, fromX: number, fromZ: number, dropping: boolean, stance: Stance, sliding: boolean): void {
-    const burning = burnsAt(this.map, floodAt(this.eruption, this.serverNow()), { x: s.x, y: s.y, z: s.z, alive: true, dropping, protect: (s.flags & RF_PROTECT) !== 0 });
+    const burning = burnsAt(this.map, floodAt(this.eruption, this.sceneTime()), { x: s.x, y: s.y, z: s.z, alive: true, dropping, protect: (s.flags & RF_PROTECT) !== 0 });
     r.burn = stepLevel(r.burn, burning, dt, BURN_GROW_SECONDS, BURN_FADE_SECONDS);
     r.burnHeight = burnStature(stance, sliding);
     r.burnTilt = dt > 0 ? burnLean((s.x - fromX) / dt, (s.z - fromZ) / dt, s.yaw) : { x: 0, z: 0 };
@@ -1834,7 +1884,7 @@ export class ClientGame {
     const flood = floodAt(this.eruption, now);
     const me = this.me;
     const localBurning = this.alive && burnsAt(this.map, flood, { x: me.x, y: me.y, z: me.z, alive: true, dropping: me.dropping, protect: me.protect > 0 });
-    const followed = this.watching() && this.cameraMode === 'first' ? this.remotes.get(this.followedId) : undefined;
+    const followed = this.usingWatchCamera() && this.cameraMode === 'first' ? this.remotes.get(this.followedId) : undefined;
     const wasBurning = this.localBurn;
     this.localBurn = stepLevel(this.localBurn, localBurning, dt, BURN_SCREEN_GROW_SECONDS, BURN_SCREEN_FADE_SECONDS);
     const screen = followed ? followed.burn : this.localBurn;
@@ -2046,6 +2096,7 @@ export class ClientGame {
     this.syncLoadoutLock();
     if (info.phase !== 'live' || info.mode !== before.mode || info.map !== before.map) this.elimination = undefined;
     if (info.phase !== before.phase || info.mode !== before.mode || info.map !== before.map) {
+      this.clearReplay();
       this.shotFx.clear();
       this.leadHolder = null;
       this.hud.clearEventBanner('lead');
@@ -2120,6 +2171,7 @@ export class ClientGame {
       ? this.alive && this.me.armor > 0
       : ((this.remotes.get(r.id)?.buf.at(-1)?.flags ?? 0) & RF_VEST) !== 0;
     this.podium.setResults(featured.slice(0, 3), colorFor, (r) => playerLook(r.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(info.mode)), wearsVest);
+    this.hud.setDeathCamera(false, false);
     this.hud.setVisible(false);
     this.sfx.fanfare();
     this.sfx.setWind(0);
@@ -2331,6 +2383,10 @@ export class ClientGame {
 
   private onKey(code: string, down: boolean, e: KeyboardEvent): boolean {
     if (this.chatOpen) return true;
+    if (down && !e.repeat && this.skipReplay(code)) {
+      e.preventDefault();
+      return true;
+    }
     if (this.watching()) return this.onSpectatorKey(code, down, e);
     if (this.buyOpen) {
       // A button reached with Tab keeps Enter and Space for its own click, or "Voltar às categorias" would buy.
@@ -2404,6 +2460,12 @@ export class ClientGame {
     return true;
   }
 
+  private skipReplay(code: string): boolean {
+    if (this.replay.kind === 'off' || this.chatOpen || this.menuOpen || this.buyOpen || !this.input.matches('jump', code)) return false;
+    this.clearReplay();
+    return true;
+  }
+
   private onSpectatorClick(): void {
     if (this.menuOpen || this.chatOpen || this.podiumActive) return;
     this.sfx.resume();
@@ -2430,7 +2492,7 @@ export class ClientGame {
         this.ui.showMenu(this.menuOpen, this.teamPanel());
         return;
     }
-    if (this.menuOpen) return;
+    if (this.menuOpen || this.replay.kind !== 'off') return;
     switch (action.kind) {
       case 'mode':
         this.setCameraMode(nextCameraMode(this.cameraMode));
@@ -2613,8 +2675,8 @@ export class ClientGame {
 
   /** Eases the aim blend toward what the player on screen is doing and mirrors it, with the scope level, into `aimView`. */
   private stepAim(dt: number): void {
-    const followed = this.watching() && this.cameraMode === 'first' ? this.followedSample() : null;
-    const aiming = this.watching() ? !!followed && (followed.flags & RF_AIM) !== 0 : this.alive && this.me.aiming;
+    const followed = this.usingWatchCamera() && this.cameraMode === 'first' ? this.followedSample() : null;
+    const aiming = this.usingWatchCamera() ? !!followed && (followed.flags & RF_AIM) !== 0 : this.alive && this.me.aiming;
     this.aimT = stepBlend(this.aimT, aiming, dt, ADS_BLEND_SECONDS);
     this.aimView.zoom = this.alive && !this.spectator ? this.me.zoom : 0;
     this.aimView.aiming = aiming;
@@ -2662,6 +2724,8 @@ export class ClientGame {
 
   private playLocalRound(shot: ShotInfo, start: number, endIndex: number, renderT: number): void {
     const def = weaponDef(shot.weapon);
+    // The server omits the shooter from its broadcast. Keep the endpoints prediction already traces.
+    const ends: number[] | undefined = this.history ? [] : undefined;
     const inHand = start === 0 || (this.alive && this.me.weapon === shot.weapon);
     if (inHand) this.view.fire(shot.heavy);
     this.sfx.shot(shot.weapon, null, shot.heavy);
@@ -2694,6 +2758,7 @@ export class ClientGame {
         }
       }
       const end = shotEnd.set(shot.ox + dx * dist, shot.oy + dy * dist, shot.oz + dz * dist);
+      ends?.push(end.x, end.y, end.z);
       if ((i - start) / 3 < projectile.pelletsPerShot) {
         this.effects.projectile(origin, end, shotOrigin, projectile);
       }
@@ -2707,6 +2772,10 @@ export class ClientGame {
         this.leakDuct(end, wall);
       }
     }
+    // The server runs this command half a round trip from now, and the snapshots show the shooter's aim at that time.
+    if (ends) this.history?.shot(this.serverNow() + this.rtt / 2, {
+      k: 'shot', id: this.myId, w: shot.weapon, o: [shot.ox, shot.oy, shot.oz], e: ends, h: shot.heavy ? 1 : 0,
+    });
   }
 
   private onRemoteShot(e: Extract<GameEvent, { k: 'shot' }>): void {
@@ -2722,7 +2791,7 @@ export class ClientGame {
     if (r) r.firedAt = this.elapsed;
     const melee = weaponSlot(def) === 3;
     const pistol = !melee && r?.visible ? r.avatar.kick(def.id) : undefined;
-    if (this.watching() && this.cameraMode === 'first' && e.id === this.followedId) {
+    if (this.usingWatchCamera() && this.cameraMode === 'first' && e.id === this.followedId) {
       this.view.fire(e.h === 1, start > 0 ? def.id : undefined, pistol);
     }
     if (melee) {
@@ -2769,7 +2838,7 @@ export class ClientGame {
     const boxes = lavaBoxesOf(this.map);
     if (boxes.length === 0) return false;
     const end = { x: ox + dx * dist, y: oy + dy * dist, z: oz + dz * dist };
-    const flood = floodAt(this.eruption, this.serverNow());
+    const flood = floodAt(this.eruption, this.sceneTime());
     const floodEnd = onFloor && floodReaches(this.map, flood.state, flood.tick, end);
     const hit = firstLavaHit(boxes, { x: ox, y: oy, z: oz }, { x: dx, y: dy, z: dz }, dist, floodEnd);
     if (hit && budget.left > 0) {
@@ -2803,26 +2872,73 @@ export class ClientGame {
   }
 
   private sample(r: Remote, t: number): Snap | null {
+    if (this.replay.kind === 'playing') return sampleReplay(this.replay.clip, r.id, t);
     const b = r.buf;
     while (b.length >= 2 && b[1].t <= t) b.shift();
-    if (b.length === 0) return null;
-    const a = b[0];
-    const c = b[1];
-    if (!c || t <= a.t) return a;
-    const k = (t - a.t) / Math.max(1, c.t - a.t);
-    if (!(a.flags & RF_ALIVE) || !(c.flags & RF_ALIVE)) return k < 0.5 ? a : c;
-    if (Math.hypot(c.x - a.x, c.z - a.z) > 400) return k < 0.5 ? a : c; // respawn teleport
-    return {
-      t,
-      x: a.x + (c.x - a.x) * k,
-      y: a.y + (c.y - a.y) * k,
-      z: a.z + (c.z - a.z) * k,
-      yaw: lerpAngle(a.yaw, c.yaw, k),
-      pitch: a.pitch + (c.pitch - a.pitch) * k,
-      flags: k < 0.5 ? a.flags : c.flags,
-      w: k < 0.5 ? a.w : c.w,
-      lean: a.lean + (c.lean - a.lean) * k,
-    };
+    return b.length ? interpolate(b[0], b[1], t) : null;
+  }
+
+  private drawTime(): number {
+    return this.replay.kind === 'playing' ? this.replay.time : this.serverNow() - INTERP_DELAY_MS;
+  }
+
+  /** The server time of the map itself (lift, flood): live, unless a replay is on screen. */
+  private sceneTime(): number {
+    return this.replay.kind === 'playing' ? this.replay.time : this.serverNow();
+  }
+
+  private clearReplay(): void {
+    this.history = undefined;
+    this.advanceReplay('skip');
+  }
+
+  private advanceReplay(now: number | 'skip'): void {
+    const before = this.replay;
+    const next = replayAt(before, now);
+    this.replay = next;
+    if (before.kind === next.kind) return;
+    if (next.kind === 'playing') {
+      this.resetSceneMotion();
+      this.createRemote(this.myId);
+    } else if (before.kind === 'playing') {
+      this.resetSceneMotion();
+      this.dropAvatar(this.myId);
+      this.resetFollowCamera();
+      // The death camera looks for the killer's body before the frame's own update draws it again.
+      this.updateRemotes(0);
+    }
+  }
+
+  /** Neither pending bursts nor movement measured across a time jump belong in the new view. */
+  private resetSceneMotion(): void {
+    this.shotFx.clear();
+    this.effects.clearCombat();
+    this.lavaSplashes?.clear();
+    this.muzzleLight.intensity = 0;
+    this.view.forgetWeapon();
+    this.localBurn = 0;
+    this.aimT = 0;
+    for (const r of this.remotes.values()) {
+      r.avatar.root.visible = r.visible = false;
+      r.speed = r.step = r.burn = 0;
+      r.firedAt = -Infinity;
+      r.running = false;
+      r.wader.reset();
+      r.reload.end();
+    }
+  }
+
+  private playReplayEvents(): void {
+    if (this.replay.kind !== 'playing') return;
+    const { clip, since, time } = this.replay;
+    for (const shot of clip.shots) {
+      if (shot.t > time) break;
+      if (shot.t > since) this.onRemoteShot(shot.event);
+    }
+    if (since < clip.death && time >= clip.death) {
+      const victim = this.remotes.get(clip.kill.to);
+      if (victim?.visible) this.fall(victim, clip.kill);
+    }
   }
 
   // ------------------------------------------------------------------ frame
@@ -2835,6 +2951,7 @@ export class ClientGame {
     this.lastFrame = now;
     if (dt > 0.25) dt = 0.25;
     this.elapsed += dt;
+    this.advanceReplay(now);
     this.shotFx.update(now);
     const breath = this.panting.step(dt, this.me.winded, this.alive && !this.spectator);
     if (breath) this.sfx.breath(breath.breath, breath.loud, breath.seconds);
@@ -2888,6 +3005,7 @@ export class ClientGame {
     this.updateCamera(dt);
     this.shakeCamera();
     this.updateRemotes(dt);
+    this.playReplayEvents();
     this.updateCarrapetaView();
     this.updateBurn(dt);
     for (const a of this.airdrops.values()) a.update(dt, this.elapsed, this.camera.position);
@@ -2900,8 +3018,10 @@ export class ClientGame {
     const places = this.bomb ? bombPlaces(this.map, this.bombBases, this.bomb.attackers) : undefined;
     this.bombRenderer?.update(this.bomb, this.serverNow(), this.elapsed, this.camera.position, this.carrierPose,
       places);
-    this.beepBomb(this.serverNow());
-    this.typeOnBomb();
+    if (this.replay.kind !== 'playing') {
+      this.beepBomb(this.serverNow());
+      this.typeOnBomb();
+    }
     this.effects.update(dt, this.debrisGround);
     this.lavaSplashes?.update(dt);
     this.updateEruption(dt);
@@ -2919,8 +3039,8 @@ export class ClientGame {
     const def = weaponDef(this.me.weapon);
     this.stepAim(dt);
     const overlay = this.localOverlay(def);
-    const showView = this.watching() ? this.cameraMode === 'first' && this.updateFollowedView(dt) : this.alive && !gunHidden(def, this.aimView, this.me.dropping);
-    if (!this.watching()) {
+    const showView = this.usingWatchCamera() ? this.cameraMode === 'first' && this.updateFollowedView(dt) : this.alive && !gunHidden(def, this.aimView, this.me.dropping);
+    if (!this.usingWatchCamera()) {
       // The server also hands out weapons outside the player's own commands (the Azeitadora on a Carrapeta pickup, and taking it away), which prediction never sees.
       this.setViewWeapon(this.me.weapon);
       this.view.update({
@@ -2989,7 +3109,7 @@ export class ClientGame {
 
   private followedSample(): Snap | null {
     const remote = this.remotes.get(this.followedId);
-    return (remote && this.sample(remote, this.serverNow() - INTERP_DELAY_MS)) || null;
+    return (remote && this.sample(remote, this.drawTime())) || null;
   }
 
   private deadWatchingRound(): boolean {
@@ -3000,6 +3120,10 @@ export class ClientGame {
     return this.spectator !== null || this.deadWatchingRound();
   }
 
+  private usingWatchCamera(): boolean {
+    return this.replay.kind === 'playing' || (this.replay.kind === 'off' && this.watching());
+  }
+
   private enterRoundWatch(): void {
     this.input.releaseAll();
     this.setRadioMenu(null);
@@ -3008,13 +3132,17 @@ export class ClientGame {
   }
 
   private resetRoundWatch(): void {
-    this.followedId = -1;
-    this.cameraMode = 'first';
+    this.resetFollowCamera();
     this.roundWatchTeam = null;
     this.activeWatchTeam = -1;
-    this.eyeTargetId = -1;
     this.scoreboardOpen = false;
     this.heldKeys.clear();
+  }
+
+  private resetFollowCamera(): void {
+    this.followedId = -1;
+    this.cameraMode = 'first';
+    this.eyeTargetId = -1;
     this.spectatorPose = overviewPose(this.map.bounds);
     if (this.viewColorFor !== -1) {
       this.viewColorFor = -1;
@@ -3026,7 +3154,7 @@ export class ClientGame {
   private watchTargets(): Remote[] {
     const state = this.spectator;
     if (state?.kind === 'choosing') return [];
-    const renderT = this.serverNow() - INTERP_DELAY_MS;
+    const renderT = this.drawTime();
     const living = [...this.remotes.values()].filter(r => {
       const flags = this.sample(r, renderT)?.flags ?? 0;
       const latest = state ? flags : r.buf.at(-1)?.flags ?? 0;
@@ -3040,12 +3168,12 @@ export class ClientGame {
   }
 
   private canDeathSpectate(): boolean {
-    if (this.spectator || this.alive || this.match.phase === 'podium') return false;
+    if (this.replay.kind !== 'off' || this.spectator || this.alive || this.match.phase === 'podium') return false;
     return this.match.mode === 'defuse' && this.deathAt > 0 && performance.now() - this.deathAt >= DEFUSE_DEATH_CAM_MS;
   }
 
   private deathTargets(): number[] {
-    const renderT = this.serverNow() - INTERP_DELAY_MS;
+    const renderT = this.drawTime();
     return deathSpectateTargets([...this.remotes.values()].map(r => ({
       id: r.id,
       team: this.names.get(r.id)?.team,
@@ -3089,8 +3217,20 @@ export class ClientGame {
 
   /** Places the spectator camera for the current mode and remembers where it stands. */
   private updateSpectatorCamera(dt: number): boolean {
-    const targets = this.watchTargets();
-    if (!targets.some(r => r.id === this.followedId)) this.followedId = targets[0]?.id ?? -1;
+    if (this.replay.kind === 'playing') {
+      const { clip, time } = this.replay;
+      const killer = clip.killer;
+      if (killer !== null && this.remotes.has(killer) && sampleReplay(clip, killer, time)) {
+        this.followedId = killer;
+        this.cameraMode = 'first';
+      } else {
+        this.followedId = clip.kill.to;
+        this.cameraMode = 'chase';
+      }
+    } else {
+      const targets = this.watchTargets();
+      if (!targets.some(r => r.id === this.followedId)) this.followedId = targets[0]?.id ?? -1;
+    }
     let roll = 0;
     let sprinting = false;
     if (this.cameraMode === 'free') {
@@ -3140,7 +3280,7 @@ export class ClientGame {
     else if (aimFov > 0) vfov = csToVertical(aimFov);
     if (this.alive && s.dropping) vfov = baseV + 8;
     if (!zoomed && aimFov === 0 && this.alive && s.sprinting) vfov += SPRINT_FOV_KICK_DEG;
-    if (this.watching()) {
+    if (this.usingWatchCamera()) {
       const sprinting = this.updateSpectatorCamera(dt);
       const watched = this.cameraMode === 'first' ? this.followedSample() : null;
       const watchedBase = watched ? csToVertical(watchedFov(weaponDef(watched.w as WeaponId), (watched.flags & RF_ZOOM) !== 0, this.settings.fov)) : baseV;
@@ -3153,7 +3293,7 @@ export class ClientGame {
     if (zoomed) this.input.zoomSensScale = (def.zoomFov[s.zoom - 1] / this.settings.fov) * ZOOM_SENSITIVITY_RATIO;
     else this.input.zoomSensScale = aimFov > 0 ? aimSensitivityScale(aimFov, this.settings.fov, ZOOM_SENSITIVITY_RATIO) : 1;
 
-    if (this.watching()) return;
+    if (this.usingWatchCamera()) return;
     if (this.alive) {
       const alpha = clamp(this.accum / TICK_MS, 0, 1);
       const x = this.prev.x + (s.x - this.prev.x) * alpha + this.correction.x;
@@ -3186,7 +3326,8 @@ export class ClientGame {
 
   /** The server tick the lift cab is drawn at. */
   private liftTick(): number {
-    return Math.round(this.serverNow() / TICK_MS);
+    // Prediction stands the local player on the live cab, so only a replay moves the cab to its own time.
+    return Math.round(this.sceneTime() / TICK_MS);
   }
 
   /** Reused every frame: the feet of everyone a security camera could see. */
@@ -3222,11 +3363,13 @@ export class ClientGame {
   };
 
   private updateRemotes(dt: number): void {
-    const renderT = this.serverNow() - INTERP_DELAY_MS;
+    const renderT = this.drawTime();
     const camFwd = v3b.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
     for (const r of this.remotes.values()) {
       const s = this.sample(r, renderT);
-      const visible = !!s && (s.flags & RF_ALIVE) !== 0;
+      // At the death instant the last pose still belongs to the fall. Only the corpse stays afterwards.
+      const fallen = r.id === this.myId && this.replay.kind === 'playing' && this.replay.since >= this.replay.clip.death;
+      const visible = !fallen && !!s && (s.flags & RF_ALIVE) !== 0;
       if (!visible || !s) {
         r.avatar.root.visible = false;
         r.visible = false;
@@ -3240,13 +3383,13 @@ export class ClientGame {
       const wasVisible = r.visible;
       pos.set(s.x, s.y, s.z);
       r.avatar.root.rotation.y = s.yaw;
-      r.avatar.root.visible = !(this.watching() && this.cameraMode === 'first' && r.id === this.followedId);
+      r.avatar.root.visible = !(this.usingWatchCamera() && this.cameraMode === 'first' && r.id === this.followedId);
       r.visible = true;
       const moved = wasVisible ? Math.hypot(s.x - r.last.x, s.z - r.last.z) : 0;
       const inst = dt > 0 ? moved / dt : 0;
       r.speed += (Math.min(inst, 600) - r.speed) * Math.min(1, dt * 10);
-      const fromX = r.last.x;
-      const fromZ = r.last.z;
+      const fromX = wasVisible ? r.last.x : s.x;
+      const fromZ = wasVisible ? r.last.z : s.z;
       r.last.set(s.x, s.y, s.z);
       const ground = (s.flags & RF_GROUND) !== 0;
       const dropping = (s.flags & RF_DROP) !== 0;
@@ -3326,7 +3469,7 @@ export class ClientGame {
 
   private updateHud(overlay: ScopeOverlay): void {
     const hud = this.hud;
-    hud.root.classList.toggle('spectating', this.watching());
+    hud.root.classList.toggle('spectating', this.usingWatchCamera());
     // The buy menu docks on the left and the free-fall panel sits at the centre: they overlap on a narrow window, so the panel moves right.
     hud.root.classList.toggle('buying', this.buyOpen);
     const s = this.me;
@@ -3383,9 +3526,21 @@ export class ClientGame {
     hud.setStance(s.stance, this.alive, s.lean);
     this.hintLift(hud, !this.spectator && this.alive && liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined);
 
-    hud.setDeathFaded(deathBannerFaded(this.deathAt, performance.now(), this.match.deathBannerMs ?? DEATH_BANNER_MS, !this.deadWatchingRound()));
-    if (this.watching()) {
-      if (this.deadWatchingRound()) hud.setRespawn('', null);
+    const playing = this.replay.kind === 'playing';
+    const roundWatch = this.deadWatchingRound();
+    hud.setDeathCamera(showDeathVignette({
+      alive: this.alive, diedAt: this.deathAt, spectator: !!this.spectator, podium: this.podiumActive,
+      watchingRound: roundWatch && this.replay.kind === 'off',
+      chasingTeammate: this.canDeathSpectate() && this.followedId >= 0,
+    }), playing);
+    hud.setDeathFaded(deathBannerFaded(this.deathAt, performance.now(), this.match.deathBannerMs ?? DEATH_BANNER_MS, !roundWatch || playing));
+    if (roundWatch) hud.setRespawn('', null);
+    else if (!this.alive && !this.spectator && this.deathAt > 0) {
+      const left = Math.max(0, (this.deathWaitMs ?? this.match.respawnMs ?? respawnTicksOf(this.match.mode) * TICK_MS) - (performance.now() - this.deathAt));
+      const followed = !playing && this.followedId >= 0 ? this.nameOf(this.followedId).name : null;
+      hud.setRespawn(left > 0 ? `voltando do céu em ${(left / 1000).toFixed(1)} s` : 'saltando…', followed);
+    }
+    if (this.usingWatchCamera()) {
       // other players' crosshair settings are not on the wire, so the viewer's own style is drawn
       const target = this.followedSample();
       const watched = this.cameraMode === 'first' && target
@@ -3397,16 +3552,11 @@ export class ClientGame {
       hud.setScope(watched ? scopeOverlay(watched.def, watched.aim) : 'none');
       hud.setProtect(false);
       this.sfx.setWind(0);
-      hud.setMarkers(this.markers());
+      hud.setMarkers(playing ? [] : this.markers());
       return;
     }
 
     if (!this.alive) {
-      const left = Math.max(0, (this.deathWaitMs ?? this.match.respawnMs ?? respawnTicksOf(this.match.mode) * TICK_MS) - (performance.now() - this.deathAt));
-      if (this.deathAt > 0) {
-        const followed = this.followedId >= 0 ? this.nameOf(this.followedId).name : null;
-        hud.setRespawn(left > 0 ? `voltando do céu em ${(left / 1000).toFixed(1)} s` : 'saltando…', followed);
-      }
       hud.setCrosshair(0, 0, '', false);
       hud.setDrop(null);
       hud.setScope('none');
@@ -3457,7 +3607,7 @@ export class ClientGame {
 
   private spectatorBar(): SpectatorBar | undefined {
     const state = this.spectator;
-    if (!this.watching()) return undefined;
+    if (!this.watching() || this.replay.kind !== 'off') return undefined;
     const followed = this.remotes.has(this.followedId) ? this.nameOf(this.followedId) : null;
     const teams = isTeamMode(this.match.mode)
       ? {
@@ -3554,6 +3704,7 @@ export class ClientGame {
 
   dispose(): void {
     this.running = false;
+    this.clearReplay();
     this.shotFx.clear();
     this.hideBuy();
     cancelAnimationFrame(this.raf);

@@ -1394,6 +1394,39 @@ input:focus-visible {
   align-items: center;
 }
 
+.deadcam-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 40%, rgba(15, 3, 5, 0.42) 76%, rgba(48, 5, 9, 0.8));
+  opacity: 0;
+}
+
+.deadcam-vignette.on {
+  opacity: 1;
+  transition: opacity 0.35s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deadcam-vignette.on { transition: none; }
+}
+
+.death-heading, .replay-tag {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.death-heading { flex-wrap: wrap; }
+.replay-tag { font: 12px var(--mono); white-space: nowrap; }
+.replay-tag strong {
+  background: #992832;
+  color: white;
+  padding: 2px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.08em;
+}
+
 .death {
   position: absolute;
   left: 50%;
@@ -1407,6 +1440,12 @@ input:focus-visible {
   text-align: center;
   border-color: rgba(255, 90, 78, 0.35);
   transition: opacity 0.5s ease;
+}
+
+/* The replayed action happens at the centre, so the panel waits at the bottom. */
+.death.replaying {
+  top: auto;
+  bottom: 24px;
 }
 
 /* leaves the view a few seconds after the death so it never covers the spectator camera (death-banner.ts) */

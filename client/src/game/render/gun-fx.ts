@@ -200,6 +200,7 @@ export class GunFx {
   }
 
   clear(): void {
+    this.leaks.clear();
     this.magazines.clear();
     this.casings.clear();
     this.smoke.clear();

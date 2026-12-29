@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { getMaps } from '../src/index.ts';
 import type { MapProp } from '../src/maps/types.ts';
 import { flatWallPropBoxes } from '../src/maps/speaker-spots.ts';
+import { SPEAKER_SPOTS } from '../src/maps/speaker-spots-table.ts';
 
 type Speaker = Extract<MapProp, { kind: 'speaker' }>;
 
@@ -19,6 +20,8 @@ const BARE_BACK_REACH_UNITS = DEPTH_UNITS / 2;
 const MOUNT_PROBE_UNITS = 0.5;
 /** Two speakers closer than this are one placed twice (units, tuning value). */
 const MIN_SPACING_UNITS = 24;
+/** The least gap between two tabled cabinets, and between a tabled one and any other (units, tuning value, `tools/speaker-spots.ts`'s `MIN_GAP_UNITS`). */
+const MIN_GAP_UNITS = 160;
 /** Materials of pieces laid flat on a wall besides the brand signs: a cabinet over one hides it. */
 const FLUSH_MATS: ReadonlySet<string> = new Set(['mirror', 'screen', 'logo', 'eitri']);
 /** A speaker that rests on a surface may float this far over it (units, tuning value). */
@@ -27,7 +30,7 @@ const REST_SLACK_UNITS = 2;
  * The least speakers each map must have (tuning value, one per map family): the authored ones plus the table of
  * `speaker-spots-table.ts`. How well they cover the floor is `tools/test/speaker-coverage.test.ts`.
  */
-const MIN_SPEAKERS: Readonly<Record<string, number>> = { forja: 48, 'forja-vulcao': 48, escritorio: 24, shopping: 76, 'shopping-natal': 76 };
+const MIN_SPEAKERS: Readonly<Record<string, number>> = { forja: 82, 'forja-vulcao': 82, escritorio: 46, shopping: 108, 'shopping-natal': 102 };
 
 /** Which way the cabinet faces: three's rotation about y turns +z to (sin yaw, cos yaw). */
 const facing = (yaw: number) => ({ x: Math.round(Math.sin(yaw)), z: Math.round(Math.cos(yaw)) });
@@ -45,6 +48,19 @@ for (const map of getMaps()) {
 
     it('faces along an axis, so the cabinet stays square to its wall', () => {
       for (const s of speakers) assert.ok(Math.abs(Math.sin(2 * s.yaw)) < 1e-6, `(${s.x}, ${s.z}) yaw ${s.yaw}`);
+    });
+
+    it('keeps every tabled cabinet a gap from all the others', () => {
+      // getMaps appends the table after the authored speakers, so the tabled ones are the last rows
+      const firstTabled = speakers.length - (SPEAKER_SPOTS[map.id]?.length ?? 0);
+      speakers.forEach((t, i) => {
+        if (i < firstTabled) return;
+        speakers.forEach((s, j) => {
+          if (j === i) return;
+          const apart = Math.hypot(s.x - t.x, s.y - t.y, s.z - t.z);
+          assert.ok(apart >= MIN_GAP_UNITS, `(${t.x}, ${t.y}, ${t.z}) is ${apart.toFixed(1)} from (${s.x}, ${s.y}, ${s.z})`);
+        });
+      });
     });
 
     it('never places one twice', () => {
@@ -109,3 +125,20 @@ describe('shopping pillar speakers', () => {
     });
   }
 });
+
+for (const map of getMaps().filter((m) => ['forja', 'forja-vulcao', 'escritorio'].includes(m.id))) {
+  it(`${map.id} mounts two opposing cabinets on every solid yard post`, () => {
+    const posts = map.boxes.filter((b) => b.solid && b.min.y === 0 && b.max.y === 130
+      && b.max.x - b.min.x === 20 && b.max.z - b.min.z === 20);
+    assert.equal(posts.length, map.id === 'escritorio' ? 2 : 4);
+    for (const post of posts) {
+      const x = post.min.x + 10;
+      const z = post.min.z + 10;
+      const pair = map.props.filter((p): p is Speaker => p.kind === 'speaker' && Math.hypot(p.x - x, p.z - z) <= 20);
+      assert.equal(pair.length, 2);
+      assert.ok(Math.cos(pair[0].yaw - pair[1].yaw) < -0.999);
+      assert.equal(pair[0].x + pair[1].x, 2 * x);
+      assert.equal(pair[0].z + pair[1].z, 2 * z);
+    }
+  });
+}

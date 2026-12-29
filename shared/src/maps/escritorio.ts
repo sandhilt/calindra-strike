@@ -1,3 +1,4 @@
+import { soundPost } from './sound-post.ts';
 import { mirroredBombSites } from '../defuse.ts';
 import { MapBuilder } from './builder.ts';
 import type { MapDef } from './types.ts';
@@ -55,6 +56,7 @@ export function buildEscritorio(): MapDef {
   b.landmark('Copa', 0, 0);
   // speakers on the perimeter walls of every side, between the desks' screens and doors
   b.mirrored(() => {
+    soundPost(b, -672, 224, 'escritorio', SPEAKER_STANDOFF_UNITS);
     for (const x of NORTH_WALL_SPEAKER_XS) b.prop({ kind: 'speaker', x, y: WALL_SPEAKER_Y_UNITS, z: -Z + SPEAKER_STANDOFF_UNITS, yaw: 0, station: 'escritorio' });
     for (const z of WEST_WALL_SPEAKER_ZS) b.prop({ kind: 'speaker', x: -X + SPEAKER_STANDOFF_UNITS, y: WALL_SPEAKER_Y_UNITS, z, yaw: Math.PI / 2, station: 'escritorio' });
   });

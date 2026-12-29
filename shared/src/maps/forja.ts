@@ -1,3 +1,4 @@
+import { soundPost } from './sound-post.ts';
 import { mirroredBombSites } from '../defuse.ts';
 import { BOMB_SITE_RADIUS_UNITS } from '../constants.ts';
 import { MapBuilder } from './builder.ts';
@@ -93,6 +94,7 @@ export function buildForja({ volcano: withVolcano = false, neon: neonTint = FORJ
     b.deco(-90, 60, -H, 90, 240, -H + 2, 'eitri');
     b.deco(-620, 70, -H, -460, 230, -H + 2, 'logo');
     b.deco(460, 70, -H, 620, 230, -H + 2, 'logo');
+    soundPost(b, -96, -816, 'forja', SPEAKER_STANDOFF_UNITS);
     // speakers on every perimeter wall, between the banners
     for (const x of PERIMETER_SPEAKER_XS) b.prop({ kind: 'speaker', x, y: PERIMETER_SPEAKER_Y_UNITS, z: -H + SPEAKER_STANDOFF_UNITS, yaw: 0, station: 'forja' });
   });

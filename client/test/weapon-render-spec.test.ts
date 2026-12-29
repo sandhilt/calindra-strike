@@ -236,7 +236,7 @@ test('the M4 has a flat-top rail of ribs and a front sight post, and the sight s
 
 /** Guns that lost the red dot and carry iron sights instead. */
 const IRON_SIGHT_IDS = [
-  WEAPON.SKULD, WEAPON.SINDRI, WEAPON.GUNGNIR, WEAPON.HUGINN, WEAPON.CORVOS, WEAPON.TEMPESTADE,
+  WEAPON.SKULD, WEAPON.SINDRI, WEAPON.GUNGNIR, WEAPON.HUGINN, WEAPON.CORVOS, WEAPON.TEMPESTADE, WEAPON.SLEIPNIR,
   WEAPON.LOKI, WEAPON.HEL, WEAPON.VALQUIRIA, WEAPON.BERSERKER, WEAPON.FREYR,
 ];
 
@@ -279,3 +279,30 @@ test('every burst weapon uses a rolling KickFeel so its staggered rounds smooth 
     assert.ok(spec.kick.thumpPerShot < DEFAULT_KICK.thumpPerShot, `${def.tag} uses a smaller per-round thump`);
   }
 });
+
+for (const skin of ['standard', 'carrapeta'] as const) {
+  test(`Sleipnir (${skin}) has a raised spine and an open notch framing the front bead`, () => {
+    const { group, rig } = buildSingleWeapon(WEAPON.SLEIPNIR, 0, skin);
+    const boxes: Box3[] = [];
+    group.traverseVisible(node => {
+      if (node instanceof Mesh) boxes.push(new Box3().setFromObject(node, true));
+    });
+    const topAt = (x: number) => Math.max(...boxes
+      .filter(b => b.min.x <= x && x <= b.max.x && b.min.z < 0 && b.max.z > 0)
+      .map(b => b.max.y));
+    for (const side of [-1, 1]) {
+      assert.ok(topAt(0) > topAt(side * 1.3), 'spine above arm');
+      assert.ok(topAt(side * 1.3) > topAt(side * 1.65), 'arm inset from receiver edge');
+    }
+    const sights = boxes.filter(b => b.max.y >= rig.sightTop - 0.01);
+    const rear = sights.filter(b => b.min.z > 0);
+    assert.ok(rear.some(b => b.max.x < 0) && rear.some(b => b.min.x > 0));
+    const bead = sights.find(b => b.max.z < 0 && b.min.x < 0 && b.max.x > 0);
+    assert.ok(bead);
+    const sightLine = new Box3(
+      new Vector3(bead.min.x, bead.min.y, bead.max.z + 0.01),
+      new Vector3(bead.max.x, rig.sightTop, Infinity),
+    );
+    assert.ok(boxes.every(b => !b.intersectsBox(sightLine)), 'full bead visible through the notch');
+  });
+}

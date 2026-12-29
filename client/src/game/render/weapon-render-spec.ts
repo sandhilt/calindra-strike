@@ -91,7 +91,7 @@ export interface GeometryByFamily {
     /** A T-shaped charging handle on top of the receiver at this z, instead of the side handle (the Freyr's). */
     topHandle?: number;
   };
-  shotgun: { receiver: Box; barrel: Box; stock: Stock; handguard: Box; furniture: Furniture; magazine: Box; /** A side-loading port under the receiver, fed two shells at a time. */ loadingPort?: boolean };
+  shotgun: { receiver: Box; barrel: Box; stock: Stock | { kind: 'folded' }; handguard: Box; furniture: Furniture; magazine: Box; /** A side-loading port under the receiver, fed two shells at a time. */ loadingPort?: boolean };
   sniper: {
     receiver: Box; barrel: Box; stock: Stock; optic: Cylinder; magazine: Magazine;
     /** How the scope's glass is drawn: `ScopeGlass`. */
@@ -724,6 +724,36 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
     },
     placement: LONG_GUN,
     kick: jolt(1.15),
+    supportGrip: [-0.4, -1.4, -17],
+    reloadRiseUnits: 7,
+  },
+  [WEAPON.SLEIPNIR]: {
+    runes: [engraveOn(1.7, 1, 'raidho', 2.4, 1.2, -2), engraveOn(-1.7, -1, 'raidho', 2.4, 1.2, -2)],
+    family: 'shotgun',
+    muzzle: [0, 2.1, -26],
+    sightTop: 4.6,
+    ammoPips: { x: -0.76, y: 3.92, z: -0.5, length: 6 },
+    sights: [
+      { finish: 'gun', box: [0.36, 0.76, 0.5, -0.62, 4.22, 3.2], sight: true },
+      { finish: 'gun', box: [0.36, 0.76, 0.5, 0.62, 4.22, 3.2], sight: true },
+      { finish: 'gun', box: [0.35, 1.6, 0.35, 0, 3.5625, -24.5], sight: true },
+      { finish: 'lime', box: [0.45, 0.3, 0.45, 0, 4.45, -24.5], sight: true },
+    ],
+    casing: casing(CASING_SHELL.variant, 1.6, [1.7, 1.5, -4]),
+    smoke: { heatPerShot: 0.36, sizeScale: 1.3 },
+    voice: { noiseFreq: 1360, noiseQ: 0.72, decay: 0.19, thump: 61, thumpDecay: 0.12, tail: 0.5, gain: 0.88, crack: 3100 },
+    tracer: TRACER.shotgun(weaponDef(WEAPON.SLEIPNIR).pellets),
+    reload: 'shellsThumb',
+    geometry: {
+      receiver: [3.4, 4.8, 15, 1.2, -3],
+      barrel: [1.45, 1.45, 18, 2.1, -16.5],
+      stock: { kind: 'folded' },
+      furniture: 'poly',
+      handguard: [3.5, 2.65, 9, 0.1, -16.5],
+      magazine: [1.55, 1.55, 18, 0.3, -15.5],
+    },
+    placement: LONG_GUN,
+    kick: jolt(1.32),
     supportGrip: [-0.4, -1.4, -17],
     reloadRiseUnits: 7,
   },

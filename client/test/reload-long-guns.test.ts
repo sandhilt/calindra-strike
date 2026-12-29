@@ -7,13 +7,14 @@ import { RELOAD_STYLES } from '../src/game/render/reload-style.ts';
 import { LONG_GUN_MOVES } from '../src/game/render/reload-moves/long-guns.ts';
 import { buildSingleWeapon } from '../src/game/render/weapons3d.ts';
 
-/** The eight guns of the long-gun group, by their reload style. */
+/** The nine guns of the long-gun group, by their reload style. */
 const GROUP: readonly [WeaponId, string][] = [
   [WEAPON.SNIPER, 'boltTurnDown'],
   [WEAPON.ULLR, 'boltShortThrow'],
   [WEAPON.FENRIR, 'sniperSlapHandle'],
   [WEAPON.SURTR, 'sniperSideRack'],
   [WEAPON.SHOTGUN, 'shellsPumpUnder'],
+  [WEAPON.SLEIPNIR, 'shellsThumb'],
   [WEAPON.TEMPESTADE, 'shellsSideRelease'],
   [WEAPON.LMG, 'beltBox'],
   [WEAPON.MGL, 'drumSwing'],
@@ -77,7 +78,7 @@ test('the rounds do not show before the in cue: the clip and the shells come onl
     if (k.spare || k.support) assert.ok(k.phase === 'bolt' || (k.phase === 'in' && k.at >= RELOAD_CUE_AT.in), 'clip presses after the in cue');
   }
   // Shotguns: no round is shown in the start phase, and each one only in its own shell step.
-  for (const id of [WEAPON.SHOTGUN, WEAPON.TEMPESTADE]) {
+  for (const id of [WEAPON.SHOTGUN, WEAPON.TEMPESTADE, WEAPON.SLEIPNIR]) {
     const timing = weaponDef(id).reloadTiming;
     assert.ok(timing?.kind === 'shells');
     const pose = reloadPose({ phase: 'start', t: 0.99, shell: 0 }, id, weaponDef(id).mag);
@@ -95,4 +96,18 @@ test('the ullr clip comes up as the bolt opens, rides through the push and is go
   assert.deepEqual([seated.clipShow, seated.clipX, seated.clipY, seated.clipZ, seated.clipPush, seated.boltPull], [1, 0, 0, 0, 0, 1]);
   assert.equal(movesAt(ullr, 0, { phase: 'bolt', t: 0.4, shell: 0 }).clipShow, 0, 'the empty clip is gone');
   assert.equal(movesAt(ullr, 0, { phase: 'bolt', t: 0.4, shell: 0 }).boltPull, 0, 'the bolt is shut');
+});
+
+test('Sleipnir feeds a single shell on every step without pumping the fore-end', () => {
+  const id = WEAPON.SLEIPNIR;
+  const { rig } = buildSingleWeapon(id);
+  assert.ok(rig.shell);
+  assert.ok(!rig.shellPair);
+  assert.equal(reloadPose({ phase: 'pump', t: 0.5, shell: 0 }, id, 1).boltPull, 0);
+  const { mag } = weaponDef(id);
+  for (let shell = 0; shell < mag; shell++) {
+    const at = (t: number) => reloadPose({ phase: 'shell', t, shell }, id, mag);
+    assert.ok(at(0.25).shellVisible);
+    assert.equal(at(RELOAD_CUE_AT.shell).shellVisible, false);
+  }
 });

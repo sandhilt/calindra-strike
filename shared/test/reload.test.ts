@@ -300,3 +300,25 @@ it('depletes the Azeitadora reserve when it comes from an airdrop', () => {
   assert.equal(s.mag[WEAPON.MGL], 6);
   assert.equal(s.reserve[WEAPON.MGL], 0);
 });
+
+it('Sleipnir needs a fresh click and loads one shell per step', () => {
+  const s = ready(WEAPON.SHOTGUN);
+  const id = WEAPON.SLEIPNIR;
+  assert.equal(id, 29);
+  giveWeapon(s, id);
+  const def = weaponDef(id);
+  idle(s, def.deployTicks);
+  assert.equal(s.mag[id], 8);
+  assert.equal(step(s, BTN.ATTACK)?.weapon, id);
+  for (let tick = 0; tick <= def.fireTicks; tick++) assert.equal(step(s, BTN.ATTACK), null);
+  idle(s, 1);
+  assert.equal(step(s, BTN.ATTACK)?.weapon, id);
+  idle(s, def.fireTicks);
+  const timing = def.reloadTiming;
+  assert.ok(timing?.kind === 'shells');
+  step(s, BTN.RELOAD);
+  idle(s, timing.startTicks + timing.shellTicks);
+  assert.equal(s.mag[id], 7);
+  idle(s, timing.shellTicks);
+  assert.equal(s.mag[id], 8);
+});

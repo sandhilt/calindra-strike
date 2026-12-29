@@ -272,6 +272,12 @@ export const RELOAD_STYLES = {
     handLeaves: 0.45,
     close: { pull: 1, lift: false, hand: 'support', work: [0.45, 0.72, 0.72, 0.96] },
   },
+  /** Sleipnir: thumb in single rounds, then return directly to the fixed fore-end. */
+  shellsThumb: {
+    kind: 'shells', moves: LONG_GUN_MOVES.shellsThumb, tilt: 0.5, feedFrom: [-2, -16, -6],
+    handLeaves: 0.85,
+    close: { pull: 0, lift: false, hand: 'support', work: [0, 0.2, 0.3, 0.5] },
+  },
   /** Tempestade X14: laid on its side, rounds are pushed in two at a time and the bolt release shuts it. */
   shellsSideRelease: {
     kind: 'shells', moves: LONG_GUN_MOVES.shellsSideRelease, pairs: true, tilt: 0.1, feedFrom: [13, -3, 3],

@@ -80,9 +80,11 @@ export const SPAWN_EXPOSURE_PENALTY_UNITS = 1600;
 export const LAVA_DAMAGE_PER_SECOND = 40;
 /** The server applies lava damage once every this many ticks, as one batch of health. */
 export const LAVA_BATCH_TICKS = 10;
-/** A volcano map draws this many eruptions a match, fewer when the match is too short for them (tuning values). */
-export const ERUPTIONS_PER_MATCH_MIN = 2;
-export const ERUPTIONS_PER_MATCH_MAX = 3;
+/**
+ * A volcano map draws one eruption per entry, fewer when the match is too short for them. Entry i is the share of the score
+ * limit at which eruption i is due even if its drawn time has not come (tuning values, ascending).
+ */
+export const ERUPTION_SCORE_SHARES = [0.25, 0.6] as const;
 /** From the siren to the lava, time to climb onto something (tuning value, seconds). */
 export const ERUPTION_WARNING_SECONDS = 10;
 /** How long the lava is on the floor, the spread included (tuning value, seconds). */

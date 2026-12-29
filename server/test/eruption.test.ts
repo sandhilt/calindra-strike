@@ -96,7 +96,7 @@ describe('the volcano in the server', () => {
     join('B');
     events();
     const limit = game.tdmLimit;
-    game['eruptionQueue'] = [game.tick + 4 * 60 * TICK_RATE];
+    game['eruptionQueue'] = [game.tick + 4 * 60 * TICK_RATE, game.tick + 5 * 60 * TICK_RATE];
     game.teamScores[0] = Math.ceil(limit / 4);
     game.update();
     assert.deepEqual(eruptionPhases(events()), ['warning']);

@@ -241,6 +241,6 @@ export interface MapDef {
   theme: MapTheme;
   /** A Christmas map: the hora de almoçar colleagues wear a hat, beard, antlers or scarf. Players never do. Look only. */
   festive?: true;
-  /** The volcano floods the floor with lava two or three times a match (`eruption.ts`). */
+  /** The volcano floods the floor with lava twice a match, sooner when the score reaches a share of its limit (`eruption.ts`). */
   erupts?: true;
 }

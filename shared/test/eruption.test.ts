@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { ERUPTION_BASE_HALF_UNITS, ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_TAIL_SECONDS, ERUPTION_WARNING_SECONDS, ERUPTIONS_PER_MATCH_MAX, ERUPTIONS_PER_MATCH_MIN, TICK_RATE } from '../src/constants.ts';
-import { distanceFromVolcano, eruptionAtTicks, eruptionField, eruptionFits, floodArrivalSeconds, floodEndTick, floodFrontUnits, floodReaches, floodStartTick, mapErupts, QUIET, stepEruption, type EruptionState } from '../src/eruption.ts';
+import { ERUPTION_BASE_HALF_UNITS, ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_TAIL_SECONDS, ERUPTION_WARNING_SECONDS, ERUPTION_SCORE_SHARES, TICK_RATE } from '../src/constants.ts';
+import { distanceFromVolcano, eruptionAtTicks, eruptionField, eruptionFits, eruptionsOwed, floodArrivalSeconds, floodEndTick, floodFrontUnits, floodReaches, floodStartTick, mapErupts, QUIET, stepEruption, type EruptionState } from '../src/eruption.ts';
 import { getMaps, type MapDef } from '../src/index.ts';
 
 const WARNING_TICKS = ERUPTION_WARNING_SECONDS * TICK_RATE;
@@ -9,32 +9,40 @@ const FLOOD_TICKS = ERUPTION_FLOOD_SECONDS * TICK_RATE;
 const DURATION_TICKS = 60 * 60 * TICK_RATE; // a one-hour match, so the eruptions fit with room to spare
 
 describe('eruptionAtTicks', () => {
-  it('draws two eruptions or three, as the count roll says', () => {
-    assert.equal(ERUPTIONS_PER_MATCH_MIN, 2);
-    assert.equal(ERUPTIONS_PER_MATCH_MAX, 3);
-    assert.equal(eruptionAtTicks(0, DURATION_TICKS, 0, [0.5, 0.5, 0.5]).length, 2);
-    assert.equal(eruptionAtTicks(0, DURATION_TICKS, 0.99, [0.5, 0.5, 0.5]).length, 3);
+  it('draws two eruptions for a five-minute match', () => {
+    assert.equal(eruptionAtTicks(0, DURATION_TICKS, [0.5, 0.5]).length, 2);
+    assert.equal(eruptionAtTicks(0, 300 * TICK_RATE, [0.5, 0.5]).length, 2);
   });
 
-  it('leaves the moment open by half a minute or more in a five-minute match, even with three', () => {
+  it('leaves the moment open by half a minute or more in a five-minute match', () => {
     const FIVE_MINUTES = 300 * TICK_RATE;
-    const earliest = eruptionAtTicks(0, FIVE_MINUTES, 0.99, [0, 0, 0]);
-    const latest = eruptionAtTicks(0, FIVE_MINUTES, 0.99, [0.999, 0.999, 0.999]);
-    assert.equal(earliest.length, 3);
+    const earliest = eruptionAtTicks(0, FIVE_MINUTES, [0, 0]);
+    const latest = eruptionAtTicks(0, FIVE_MINUTES, [0.999, 0.999]);
+    assert.equal(earliest.length, 2);
     earliest.forEach((at, k) => assert.ok(latest[k] - at >= 30 * TICK_RATE, `eruption ${k} moves ${(latest[k] - at) / TICK_RATE} s`));
   });
 
   it('starts every eruption inside the match window, in order, and never two that overlap', () => {
     const start = 1000;
     for (let i = 0; i < 200; i++) {
-      const rolls = [i / 200, (i * 7 % 200) / 200, (i * 11 % 200) / 200];
-      const ticks = eruptionAtTicks(start, DURATION_TICKS, rolls[0], rolls);
+      const rolls = [i / 200, (i * 7 % 200) / 200];
+      const ticks = eruptionAtTicks(start, DURATION_TICKS, rolls);
       for (const [k, at] of ticks.entries()) {
         assert.ok(at >= start + DURATION_TICKS * 0.1, `eruption ${k} starts too early at ${at}`);
         assert.ok(at + WARNING_TICKS + FLOOD_TICKS <= start + DURATION_TICKS * 0.9, `eruption ${k} runs past the window`);
         if (k > 0) assert.ok(at >= ticks[k - 1] + WARNING_TICKS + FLOOD_TICKS, `eruptions ${k - 1} and ${k} overlap`);
       }
     }
+  });
+});
+
+describe('eruptionsOwed', () => {
+  it('owes one eruption from a quarter of the score limit and both from 60 percent', () => {
+    assert.equal(eruptionsOwed(0), 0);
+    assert.equal(eruptionsOwed(0.24), 0);
+    assert.equal(eruptionsOwed(0.25), 1);
+    assert.equal(eruptionsOwed(0.6), 2);
+    assert.equal(eruptionsOwed(1), 2);
   });
 });
 
@@ -133,9 +141,9 @@ describe('eruptionAtTicks schedule', () => {
     for (const minutes of [5, 8, 12]) {
       const duration = MATCH(minutes * 60);
       for (let i = 0; i < 300; i++) {
-        const rolls = [(i * 13 % 300) / 300, (i * 29 % 300) / 300, (i * 17 % 300) / 300];
-        const ticks = eruptionAtTicks(0, duration, i / 300, rolls);
-        assert.ok(ticks.length >= ERUPTIONS_PER_MATCH_MIN && ticks.length <= ERUPTIONS_PER_MATCH_MAX);
+        const rolls = [(i * 13 % 300) / 300, (i * 29 % 300) / 300];
+        const ticks = eruptionAtTicks(0, duration, rolls);
+        assert.equal(ticks.length, ERUPTION_SCORE_SHARES.length);
         ticks.forEach((at, k) => {
           assert.ok(at + E + ERUPTION_TAIL_SECONDS * TICK_RATE <= duration, `eruption ${k} runs into the match end`);
           if (k > 0) assert.ok(at - (ticks[k - 1] + E) >= ERUPTION_MIN_GAP_SECONDS * TICK_RATE, `less than the quiet gap between ${k - 1} and ${k}`);
@@ -146,13 +154,13 @@ describe('eruptionAtTicks schedule', () => {
 
   it('gives at least one eruption from 90 s up, and none in a match too short for one', () => {
     for (let s = 90; s <= 600; s += 15) {
-      assert.ok(eruptionAtTicks(0, MATCH(s), 0, [0.5, 0.5]).length >= 1, `${s} s`);
+      assert.ok(eruptionAtTicks(0, MATCH(s), [0.5, 0.5]).length >= 1, `${s} s`);
     }
-    assert.deepEqual(eruptionAtTicks(0, MATCH(30), 0.9, [0.5, 0.5]), []);
+    assert.deepEqual(eruptionAtTicks(0, MATCH(30), [0.5, 0.5]), []);
   });
 
   it('gives fewer when the match is too short for two', () => {
-    assert.equal(eruptionAtTicks(0, MATCH(110), 0.99, [0.5, 0.5]).length, 1);
+    assert.equal(eruptionAtTicks(0, MATCH(110), [0.5, 0.5]).length, 1);
   });
 });
 

@@ -3451,6 +3451,7 @@ export class ClientGame {
       const to = v3.set(s.x - this.camera.position.x, s.y + STANCES[stance].aimHead - this.camera.position.y, s.z - this.camera.position.z);
       const dist = to.length();
       const aim = to.divideScalar(dist || 1).dot(camFwd);
+      r.avatar.setAlly(!this.spectator && this.isTeammate(r.id));
       r.avatar.showTag(this.isTeammate(r.id) || dist < 380 || aim > 0.9985 || dropping);
       r.avatar.setTagFade(this.fogVisibilityAt(fogDepthV.set(s.x, s.y, s.z)));
     }

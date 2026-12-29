@@ -29,7 +29,8 @@ function part(parent: THREE.Object3D, w: number, h: number, d: number, m: THREE.
   return mesh;
 }
 
-function nameTexture(name: string, color: string): THREE.CanvasTexture {
+/** A name tag. A teammate's is a team-coloured pill with dark text and a chevron under it; an enemy's a dark box with a colour dot. */
+function nameTexture(name: string, color: string, ally: boolean): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 112;
@@ -37,17 +38,33 @@ function nameTexture(name: string, color: string): THREE.CanvasTexture {
   g.font = '700 46px "Inter Variable", Inter, sans-serif';
   const w = Math.min(500, g.measureText(name).width + 70);
   const x0 = (512 - w) / 2;
-  g.fillStyle = 'rgba(19,19,18,0.78)';
-  g.beginPath();
-  g.roundRect(x0, 18, w, 76, 24);
-  g.fill();
-  g.fillStyle = color;
-  g.beginPath();
-  g.roundRect(x0 + 18, 46, 20, 20, 6);
-  g.fill();
-  g.fillStyle = '#f0f0f0';
-  g.textBaseline = 'middle';
-  g.fillText(name, x0 + 50, 58, w - 64);
+  if (ally) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.roundRect(x0, 18, w, 76, 38);
+    g.fill();
+    g.beginPath();
+    g.moveTo(256 - 14, 96);
+    g.lineTo(256 + 14, 96);
+    g.lineTo(256, 110);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#131312';
+    g.textBaseline = 'middle';
+    g.fillText(name, x0 + 36, 58, w - 72);
+  } else {
+    g.fillStyle = 'rgba(19,19,18,0.78)';
+    g.beginPath();
+    g.roundRect(x0, 18, w, 76, 24);
+    g.fill();
+    g.fillStyle = color;
+    g.beginPath();
+    g.roundRect(x0 + 18, 46, 20, 20, 6);
+    g.fill();
+    g.fillStyle = '#f0f0f0';
+    g.textBaseline = 'middle';
+    g.fillText(name, x0 + 50, 58, w - 64);
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -218,6 +235,8 @@ export class Avatar {
   private seatT = 0;
   /** The knee of each leg of a sitting figure, left then right; none on a figure that cannot sit. */
   private readonly knees: THREE.Group[] = [];
+  /** Whether this figure is on the viewer's team, which decides the shape of its tag (see `setAlly`). */
+  private ally = false;
 
   readonly name: string;
   readonly color: string;
@@ -358,7 +377,7 @@ export class Avatar {
     this.canopy.visible = false;
     this.root.add(this.canopy);
 
-    const tm = new THREE.SpriteMaterial({ map: nameTexture(name, color), depthWrite: false, sizeAttenuation: false, transparent: true });
+    const tm = new THREE.SpriteMaterial({ map: nameTexture(name, color, false), depthWrite: false, sizeAttenuation: false, transparent: true });
     this.tag = new THREE.Sprite(tm);
     this.tag.scale.set(0.16, 0.035, 1);
     this.tag.position.y = 90;
@@ -472,6 +491,17 @@ export class Avatar {
 
   showTag(v: boolean): void {
     this.tag.visible = v;
+  }
+
+  /** Draws the tag as a teammate's (a pill in the team colour with a chevron) or an enemy's. Redraws only when the relation changes, and releases the texture it replaces. */
+  setAlly(ally: boolean): void {
+    if (ally === this.ally) return;
+    this.ally = ally;
+    const material = this.tag.material as THREE.SpriteMaterial;
+    const replaced = material.map;
+    material.map = nameTexture(this.name, this.color, ally);
+    material.needsUpdate = true;
+    replaced?.dispose();
   }
 
   update(dt: number, p: AvatarPose): void {

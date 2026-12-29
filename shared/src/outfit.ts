@@ -40,3 +40,9 @@ export const NO_OUTFIT: OutfitId = 0;
 export function isOutfitId(value: unknown): value is OutfitId {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < OUTFITS.length;
 }
+
+/** The outfit a server bot wears, drawn from a roll in [0, 1). Uniform over the real outfits: the plain soldier is never picked. */
+export function botOutfit(roll: number): OutfitId {
+  const realOutfits = OUTFITS.length - 1;
+  return 1 + Math.floor(roll * realOutfits);
+}

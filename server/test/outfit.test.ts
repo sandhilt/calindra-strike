@@ -1,12 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { NO_OUTFIT, WEAPON, type RosterEntry, type ServerMsg } from '@calindra-strike/shared';
+import { NO_OUTFIT, OUTFITS, WEAPON, isOutfitId, type RosterEntry, type ServerMsg } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
 
 type Welcome = Extract<ServerMsg, { t: 'welcome' }>;
 
-function setup(botFill = 0) {
-  const game = new Game({ maxPlayers: 16, warmupMinPlayers: 2, matchMs: 120_000, podiumMs: 5_000, modes: 'ffa', botFill, random: () => 0.2 });
+function setup(botFill = 0, random: () => number = () => 0.2) {
+  const game = new Game({ maxPlayers: 16, warmupMinPlayers: 2, matchMs: 120_000, podiumMs: 5_000, modes: 'ffa', botFill, random });
   const inbox = new Map<number, ServerMsg[]>();
   const join = (name: string, outfit?: number, token = '') => {
     const box: ServerMsg[] = [];
@@ -34,12 +34,27 @@ describe('player outfits in the roster', () => {
     assert.deepEqual(roster.find(([id]) => id === bia.id), [bia.id, 'Bia', 0, -1, 0, NO_OUTFIT]);
   });
 
-  it('gives bots the plain soldier', () => {
-    const { join, inbox } = setup(2);
+  it('gives bots a real outfit, never the plain soldier', () => {
+    let seed = 7;
+    const { join, inbox } = setup(8, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
     const ana = join('Ana', 4);
     const bots = rosterOf(inbox.get(ana.id)!).filter(([, , , , bot]) => bot === 1);
     assert.ok(bots.length > 0, 'the server filled the game with bots');
-    for (const entry of bots) assert.equal(entry[5], NO_OUTFIT);
+    for (const entry of bots) {
+      assert.ok(isOutfitId(entry[5]), `a valid outfit id, got ${entry[5]}`);
+      assert.notEqual(entry[5], NO_OUTFIT);
+    }
+    assert.ok(new Set(bots.map((entry) => entry[5])).size > 1, 'the bots do not all wear one outfit');
+  });
+
+  it('draws the bot outfit from its random roll', () => {
+    const botOutfitAt = (roll: number) => {
+      const { join, inbox } = setup(2, () => roll);
+      const ana = join('Ana', 4);
+      return rosterOf(inbox.get(ana.id)!).find(([, , , , bot]) => bot === 1)?.[5];
+    };
+    assert.equal(botOutfitAt(0), 1, 'the first real outfit, not the plain soldier');
+    assert.equal(botOutfitAt(0.999), OUTFITS.length - 1, 'the last outfit of the table');
   });
 
   it('takes the outfit of the new hello when a player reconnects with its token', () => {

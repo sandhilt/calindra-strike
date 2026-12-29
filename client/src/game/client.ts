@@ -1749,7 +1749,7 @@ export class ClientGame {
     this.sfx.setEruptionTension(eruptionTension(this.eruption, now, this.lastFloodEndMs));
     if (!this.lava) return;
     const sinceFloodMs = this.lastFloodEndMs > 0 ? now - this.lastFloodEndMs : Infinity;
-    this.lava.setFlood(floodSecondsOf(this.eruption, now), drainShareOf(sinceFloodMs));
+    this.lava.setFlood(floodSecondsOf(this.eruption, this.sceneTime()), drainShareOf(sinceFloodMs));
     this.world?.setDrains({ phase: this.eruption?.phase ?? 'quiet', sinceFloodMs, nowMs: now });
     if (this.drainCue.take(now)) {
       this.sfx.eruptionHiss();

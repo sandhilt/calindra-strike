@@ -109,8 +109,8 @@ const hel: MovesTrack = {
     key({ phase: 'in', at: 0.75, spare: SEATED }),
     key({ phase: 'in', at: 0.75, gun: HEL_WELL_UP }),
     key({ phase: 'in', at: 0.8, support: AT_GRIP }),
-    key({ phase: 'bolt', at: 0.12, gun: HEL_HANDLE_UP, support: { x: -2, y: 7, z: -5 } }),
-    key({ phase: 'bolt', at: 0.22, support: { x: -2, y: 7, z: -5 }, bolt: { pull: 1, lift: 1 } }),
+    key({ phase: 'bolt', at: 0.12, gun: HEL_HANDLE_UP, support: { x: -2, y: 2.5, z: -5 } }),
+    key({ phase: 'bolt', at: 0.22, support: { x: -2, y: 2.5, z: -5 }, bolt: { pull: 1, lift: 1 } }),
     key({ phase: 'bolt', at: 0.3, support: { x: -1, y: 1.4, z: 0 }, bolt: { lift: 0 }, gun: HEL_HANDLE_UP }),
     key({ phase: 'bolt', at: 0.36, support: { x: -1, y: -2, z: -4.5 }, bolt: { pull: 0 }, gun: { ...HEL_HANDLE_UP, pitch: -0.05, up: 6 } }),
     key({ phase: 'bolt', at: 0.55, support: { x: -5, y: 4, z: 0 }, gun: HEL_HANDLE_UP }),
@@ -119,13 +119,13 @@ const hel: MovesTrack = {
   ],
 };
 
-const VALQ_BELLY_UP: GunMove = { roll: 2.85, yaw: 1.2, pitch: -0.05, side: 5, up: 4, toward: -8 };
+const VALQ_BELLY_UP: GunMove = { roll: -1.4, yaw: 1.2, pitch: -0.05, side: 5, up: 4, toward: -8 };
 /** Back over, side on, for the rack of the handle on the left. */
 const VALQ_RACK: GunMove = { roll: 0.3, yaw: 1.25, pitch: 0.1, side: 6, up: 6, toward: -8 };
 
 /**
- * Valquíria U45: the gun is turned belly up so the old magazine comes out upward, the new one is laid in from above, and the gun
- * turns back over while the left hand racks it.
+ * Valquíria U45: the gun is laid on its side, well toward the middle, so the old magazine comes out sideways and the new one is laid
+ * in from there, and the gun turns back while the left hand racks it.
  */
 const valquiria: MovesTrack = {
   keys: [
@@ -147,13 +147,13 @@ const valquiria: MovesTrack = {
   ],
 };
 
-/** Skadi P90: the muzzle goes down, the long magazine on top is lifted clear, and the new one is pressed flat on the receiver. */
+/** Skadi P90: the muzzle goes down, the long magazine on top is drawn off to the side, and the new one is slid in and pressed flat. */
 const skadi: MovesTrack = {
   keys: [
     key({ phase: 'out', at: 0.35, gun: { pitch: -0.3 }, old: { y: 0 } }),
-    key({ phase: 'out', at: 0.6, old: { y: 3 } }),
-    key({ phase: 'out', at: 0.8, old: { y: 3 } }),
-    key({ phase: 'in', at: 0.5, gun: { pitch: -0.3, up: -0.4 }, spare: { y: 1.5 } }),
+    key({ phase: 'out', at: 0.6, old: { y: 0.6 } }),
+    key({ phase: 'out', at: 0.8, old: { y: 0.6 } }),
+    key({ phase: 'in', at: 0.5, gun: { pitch: -0.3, up: -0.4 }, spare: { y: 0.6 } }),
     key({ phase: 'in', at: 0.75, gun: { pitch: -0.3, up: -0.6 }, spare: { y: 0 } }),
     key({ phase: 'bolt', at: 0.3, gun: { pitch: 0, up: 0 } }),
   ],

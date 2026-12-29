@@ -892,7 +892,8 @@ function buildSmg(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['sm
     bx(smgMag, width, 0.3, length * 0.65, mats.lime, 0, height / 2 + 0.15, 0);
     modelBox(g, magazine.sight, mats.gun);
     if (rig.dot) reflexSight(g, rig.dot);
-    rig.magDown.set(0, 1, 0);
+    // The magazine lies along the top and is drawn off to the side: lifted upward it would come up past the eye.
+    rig.magDown.set(-1, 0, 0);
   } else {
     // Ends 0.05 inside the receiver's ends: flush, the rail's end faces shared the receiver's planes (Hel).
     bx(g, 3.1, 0.5, 9.9, mats.lime, 0, 3.85, -3);

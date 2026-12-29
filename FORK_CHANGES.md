@@ -12,6 +12,7 @@ Changes made after the baseline, newest day first.
 ### 2026-12-29
 
 - First-person reloads: loose shells, rifle cartridges and clip rounds are the size of their gun's bore (`client/src/game/render/calibre.ts`), which undoes the enlarged TROVÃO shell; a forearm keeps one length and width; the Corvos never show a third hand (the pistol that waits is stowed out of view); and the Draupnir's forearms no longer cross over the cylinder (`sleeve-anchor.ts`, `viewmodel.ts`).
+- First-person reloads keep a hand on the gun and keep gloves and magazines off the eye (`ViewModel.keepInFrame`), and no loading arm crosses its gun: the Skadi's magazine comes off to the side, and the Huginn, Valquíria and Hel are held so the hand stays low (`reload-moves/`).
 
 - Loot bags in LMS and Gincana go after `LOOT_BAG_SECONDS` (15 by default) like those of the ZupoCoin modes, or when the round ends if that is sooner. They used to stay for the whole round (`lootExpired` in `shared/src/loot.ts`). Server only, no protocol change.
 - The v12 production scripts live in `tools/video/studio/`. Set `VIDEO_STUDIO_MEDIA` to reuse a local media copy. The default is the ignored `tools/video/out/studio/`.

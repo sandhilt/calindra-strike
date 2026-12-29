@@ -111,14 +111,14 @@ test('every weapon supplies render tuning and the parts required by its family',
   }
 });
 
-test('Skadi seats its magazine lengthwise on the receiver and lifts it clear on reload', () => {
+test('Skadi seats its magazine lengthwise on the receiver and draws it off to the side on reload', () => {
   const { rig, muzzle } = buildWeapon(WEAPON.SKADI);
   assert.ok(rig.magazine && rig.magazineGrip && rig.supportBoltGrip);
   const bounds = new Box3().setFromObject(rig.magazine, true);
   assert.ok(bounds.max.z - bounds.min.z > bounds.max.y - bounds.min.y);
   assert.ok(bounds.min.y > muzzle.position.y);
   assert.ok(rig.sightTop > bounds.max.y);
-  assert.deepEqual(rig.magDown.toArray(), [0, 1, 0]);
+  assert.deepEqual(rig.magDown.toArray(), [-1, 0, 0]);
 });
 
 test('the bullpup rifles seat their magazines behind the firing grip', () => {

@@ -69,12 +69,12 @@ const gungnir: MovesTrack = {
   ],
 };
 
-/** Huginn 5-7: the gun turns upside down, the empty is pulled out upwards, the fresh one drops in from above, it turns over on the slide. */
+/** Huginn 5-7: the gun is turned over to the middle, the empty is pulled out sideways, the fresh one goes in from there, it turns back on the slide. */
 const huginn: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.4, gun: { roll: 2.3, up: -2 } }),
-    key({ phase: 'bolt', at: 0.4, gun: { roll: 2.3, up: -2 } }),
-    key({ phase: 'bolt', at: 0.9, gun: { roll: 0, up: 0 } }),
+    key({ phase: 'out', at: 0.4, gun: { roll: -0.9, yaw: 1.1, side: 4, up: 2 } }),
+    key({ phase: 'bolt', at: 0.4, gun: { roll: -0.9, yaw: 1.1, side: 4, up: 2 } }),
+    key({ phase: 'bolt', at: 0.9, gun: { roll: 0, yaw: 0, side: 0, up: 0 } }),
   ],
 };
 

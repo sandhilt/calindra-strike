@@ -233,7 +233,7 @@ export const RELOAD_STYLES = {
   }),
   /** Skadi P90: the magazine lies on top, so the empty is lifted off and a fresh one laid on from the front. */
   smgTopPlate: exchange({ moves: SMG_MOVES.smgTopPlate,
-    release: 'stripped', clearAt: 0.7, approach: 0.5, rockRad: 0, spareFrom: [0, 8],
+    release: 'stripped', clearAt: 0.7, approach: 0.5, rockRad: 0, spareFrom: [0, 0],
     seat: [0, 0.2], seatTaps: 1, dip: 0.3, settle: [0.5, 1],
     action: { pull: 0.7, lift: false, hand: 'support', work: [0.1, 0.4, 0.42, 0.54] },
   }),

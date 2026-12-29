@@ -1,6 +1,6 @@
 import { STANCE, type Stance, TICK_MS, WEAPON, type WeaponId, reloadCursor, weaponDef } from '@calindra-strike/shared';
 import * as THREE from 'three';
-import { FOREARM_UNITS, armShare, elbowInView, reloadTurn, sleevePose, type SleeveRest } from './sleeve-anchor.ts';
+import { FOREARM_UNITS, armShare, elbowInView, lowerEdgeY, reloadTurn, sleevePose, type SleeveRest } from './sleeve-anchor.ts';
 import { LONG_GUN } from './weapon-render-spec.ts';
 import { runPoseHeld, smoothBlend, stepBlend } from './movement-pose.ts';
 import { raisedShieldPose } from './shield-pose.ts';
@@ -50,6 +50,14 @@ const SLEEVE_UNITS = 3.4;
 const LOADER_SLEEVE_UNITS = 3.2;
 /** How far back from the glove's centre an anchored forearm starts, in model units, so its box does not poke through the glove (tuning value). */
 const WRIST_INSET_UNITS = 2;
+/**
+ * No glove or magazine comes nearer the eye than this during a reload: the gun and everything on it move away instead (view units).
+ */
+export const MIN_EYE_UNITS = 11.5;
+/** The hand on the gun stays this far inside the lower edge of the view during a reload, as a share of the half height. */
+const GRIP_HAND_IN_VIEW = 0.85;
+/** Share of a reload's tilt by which the two rules above stand in full, so they come in without a jump. */
+const FRAMING_TILT = 0.08;
 /** Where the hand holds the speedloader, from its knob, in the gun's own units (tuning values). */
 const LOADER_HOLD = new THREE.Vector3(-0.4, 1.6, 2);
 const KNOB = new THREE.Vector3();
@@ -65,6 +73,7 @@ const HAMMER_SHOULDER = new THREE.Vector3(2.2, -4.3, 5).setLength(36);
 function magazineAnimation(part: WeaponPart) {
   const magazine = part.rig.magazine;
   if (!magazine) return null;
+  magazine.userData.magazine = true;
   const spare = magazine.clone();
   spare.visible = false;
   // A clamped pair comes back flipped: the rounds move from the hanging magazine to the one going into the well.
@@ -163,11 +172,18 @@ interface Sleeve {
   readonly anchored: boolean;
   /** The Corvo lane whose reload turns this arm, -1 for a gun with one lane. */
   readonly lane: number;
+  /** True for the hand that holds the gun: the first one built for it. */
+  readonly gunHand: boolean;
   readonly rest: SleeveRest;
 }
 
 const WRIST_LOCAL = new THREE.Vector3();
 const ELBOW_LOCAL = new THREE.Vector3();
+const FRAMED = new THREE.Vector3();
+const FRAMED_SCALE = new THREE.Vector3();
+const FRAMED_BOX = new THREE.Box3();
+
+const isDrawn = (object: THREE.Object3D): boolean => object.visible && (object.parent === null || isDrawn(object.parent));
 const CAMERA_WRIST = new THREE.Vector3();
 
 export class ViewModel {
@@ -807,6 +823,7 @@ export class ViewModel {
       // Both guns of a pair show their own magazine, so each indicator follows the same rounds.
       if (this.model.pistols) for (const gun of this.model.pistols) this.lightAmmo(gun.rig);
       else this.lightAmmo(this.model.rig);
+      if (p.reloadElapsed >= 0) this.keepInFrame(Math.max(reload.tilt, riseTilt));
       this.poseSleeves();
     }
 
@@ -814,6 +831,40 @@ export class ViewModel {
       this.flashT -= dt;
       if (this.flashT <= 0) this.flash.visible = false;
     }
+  }
+
+  /**
+   * Keeps a hand on the gun inside the view and every glove and magazine at least `MIN_EYE_UNITS` from the eye, by moving the
+   * whole weapon: up for the first, away along its line of sight for the second. Both grow from nothing with the reload's tilt.
+   */
+  private keepInFrame(tilt: number): void {
+    const weight = THREE.MathUtils.clamp(tilt / FRAMING_TILT, 0, 1);
+    if (weight === 0 || !this.model || this.model.family === 'melee') return;
+    this.camera.updateMatrixWorld(true);
+    let lift = Infinity;
+    let nearest = Infinity;
+    for (const s of this.sleeves) {
+      s.glove.updateWorldMatrix(true, false);
+      FRAMED.setFromMatrixPosition(s.glove.matrixWorld).applyMatrix4(this.camera.matrixWorldInverse);
+      // Half the glove box's diagonal, so a turned glove's near corner counts too.
+      const half = s.glove.getWorldScale(FRAMED_SCALE).length() / 2;
+      if (isDrawn(s.glove)) nearest = Math.min(nearest, -FRAMED.z - half);
+      // The gun hand is the first of each gun; the loading hand may leave the view to fetch.
+      if (s.gunHand && isDrawn(s.glove)) lift = Math.min(lift, lowerEdgeY(-FRAMED.z) * GRIP_HAND_IN_VIEW - FRAMED.y);
+    }
+    for (const magazine of this.magazines()) {
+      if (!isDrawn(magazine)) continue;
+      FRAMED_BOX.setFromObject(magazine).applyMatrix4(this.camera.matrixWorldInverse);
+      // Only what is in the view: a magazine far out to the side or below is not seen, however near.
+      if (FRAMED_BOX.max.y > lowerEdgeY(-FRAMED_BOX.min.z)) nearest = Math.min(nearest, -FRAMED_BOX.max.z);
+    }
+    if (Number.isFinite(lift) && lift > 0) this.holder.position.y += lift * weight;
+    if (nearest < MIN_EYE_UNITS) this.holder.position.z -= (MIN_EYE_UNITS - nearest) * weight;
+  }
+
+  private magazines(): THREE.Object3D[] {
+    const pairs = this.pistols ? this.pistols.map((pistol) => pistol.magazine) : [this.magazine];
+    return pairs.flatMap((pair) => (pair ? [pair.magazine, pair.spare] : []));
   }
 
   /** Registers a forearm built as `mesh`, so a reload can swing its elbow to the view. `glove` is the hand it hangs from. */
@@ -829,6 +880,7 @@ export class ViewModel {
     mesh.userData.glove = glove;
     this.sleeves.push({
       mesh, glove, into, side, lane, anchored,
+      gunHand: !this.sleeves.some((s) => s.lane === lane),
       rest: { position: mesh.position.clone(), quaternion: mesh.quaternion.clone(), depth: mesh.scale.z, width: mesh.scale.x, height: mesh.scale.y },
     });
   }

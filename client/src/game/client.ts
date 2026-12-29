@@ -51,6 +51,7 @@ import {
   RF_GOLD,
   RF_SHIELD,
   RF_SHIELD_UP,
+  RF_VEST,
   shieldRaised,
   priceOf,
   type BuyRefusal,
@@ -2073,7 +2074,11 @@ export class ClientGame {
     const featured = tdm && winner >= 0 ? results.filter((r) => r.team === winner) : results;
     const colorFor = (r: ResultRow) => (tdm && r.team >= 0 ? TEAMS[r.team].color : (PLAYER_COLORS[r.color] ?? '#f0f0f0'));
     this.podiumActive = true;
-    this.podium.setResults(featured.slice(0, 3), colorFor, (r) => playerLook(r.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(info.mode)));
+    // The vest as last seen: a result row says nothing about armour.
+    const wearsVest = (r: ResultRow) => r.id === this.myId
+      ? this.alive && this.me.armor > 0
+      : ((this.remotes.get(r.id)?.buf.at(-1)?.flags ?? 0) & RF_VEST) !== 0;
+    this.podium.setResults(featured.slice(0, 3), colorFor, (r) => playerLook(r.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(info.mode)), wearsVest);
     this.hud.setVisible(false);
     this.sfx.fanfare();
     this.sfx.setWind(0);
@@ -3193,6 +3198,7 @@ export class ClientGame {
       r.ground = ground;
       r.dropping = dropping;
       r.avatar.setWeapon(s.w as WeaponId, this.skinOf(r.id, s.flags), (s.flags & RF_SHIELD) !== 0);
+      r.avatar.setVest((s.flags & RF_VEST) !== 0);
       this.remoteReloadSounds(r, s);
       const stance = stanceFromFlags(s.flags);
       r.watchAim = STANCES[stance].aimBody;

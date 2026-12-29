@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OUTFITS, type OutfitId, type OutfitKey } from '@calindra-strike/shared';
 import { FESTIVE_KITS, type KitBox, mergeKit } from './festive-kits.ts';
 import { NORDIC_OUTFIT_KITS } from './outfit-kits-nordic.ts';
+import { underVest } from './vest.ts';
 
 /** A part painted in one colour of its own, or in the player colour when the avatar says so. */
 export interface PaintedPart {
@@ -290,17 +291,19 @@ export function outfitGeometry(kit: OutfitKit): { head: THREE.BufferGeometry; to
  * The meshes an outfit draws, built once per kit and shirt rule. Each one replaces the soldier parts it covers, so an outfit adds
  * at most two draw calls: the helmet replaces the head box and cap, the player torso replaces the torso box, and the feet replace the boots.
  */
-export function outfitParts(kit: OutfitKit, shirtOwnColour: boolean): OutfitParts {
-  const id = `${kit.key}:${shirtOwnColour}`;
+export function outfitParts(kit: OutfitKit, shirtOwnColour: boolean, vested = false): OutfitParts {
+  const id = `${kit.key}:${shirtOwnColour}:${vested}`;
   const cached = partsCache.get(id);
   if (cached) return cached;
-  const shirtInBody = kit.shirt !== null && !shirtOwnColour ? kit.shirt.boxes : [];
+  const shown = (boxes: readonly KitBox[]): readonly KitBox[] => (vested ? boxes.filter((b) => !underVest(b)) : boxes);
+  const shirtBoxes = shown(kit.shirt?.boxes ?? []);
+  const shirtInBody = shirtOwnColour ? [] : shirtBoxes;
   const built: OutfitParts = {
     helmet: mergeKit(`outfit ${kit.key} helmet`, [box(14, 12, 14, 0, 8.5, 0, 0), box(15, 3, 15, 0, 13.5, 0, 0)]),
     head: mergeKit(`outfit ${kit.key} head`, kit.head),
-    torso: optional(`outfit ${kit.key} torso`, kit.torso),
-    playerTorso: mergeKit(`outfit ${kit.key} player torso`, [box(24, 21, 14, 0, 14, 0, 0), ...kit.body, ...shirtInBody]),
-    shirt: kit.shirt !== null && shirtOwnColour ? mergeKit(`outfit ${kit.key} shirt`, kit.shirt.boxes) : null,
+    torso: optional(`outfit ${kit.key} torso`, shown(kit.torso)),
+    playerTorso: mergeKit(`outfit ${kit.key} player torso`, [box(24, 21, 14, 0, 14, 0, 0), ...shown(kit.body), ...shirtInBody]),
+    shirt: shirtOwnColour ? optional(`outfit ${kit.key} shirt`, shirtBoxes) : null,
     feet: kit.feet.length > 0 ? mergeKit(`outfit ${kit.key} feet`, [box(10, 5, 12.8, 0, -29.5, -1.6, colorNumber(kit.boots)), ...kit.feet]) : null,
   };
   partsCache.set(id, built);

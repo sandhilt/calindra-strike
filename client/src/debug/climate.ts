@@ -5,6 +5,7 @@ import { WEATHER_POOLS, WEATHERS, eclipseAt, moonPhaseAt, scheduledClimateOf, ty
 import type { LaptopStage } from './scenario-mode.ts';
 import type { Carrying, SpectateChoice } from './scenario-spectate.ts';
 import type { DoorsChoice } from './scenario-doors.ts';
+import type { EscapeChoice } from './scenario-escape.ts';
 import { MAX_PITCH_RADIANS } from './fly-camera.ts';
 
 /** The climate the scenario explorer shows: the schedule on the page clock, or one forced. */
@@ -108,6 +109,8 @@ export interface ExplorerStart {
   floodAt?: number;
   /** The **portas** row (`doors=open`), on a map with doors. */
   doors?: DoorsChoice;
+  /** The **fuga** row (`escape=red`), on a map with an escape by air. */
+  escape?: EscapeChoice;
   /** Hora de almoçar's walk in (`lunch=arrival`): the colleagues come from the far side and sit down one by one. */
   lunch?: 'arrival';
 }

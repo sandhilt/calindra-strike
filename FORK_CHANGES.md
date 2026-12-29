@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-29
 
+- Vulcão bots finish a shelter jump before steering to the next waypoint, so they can land on the crate and stay above the flood (`server/src/bot.ts`).
 - Nobody can hide inside the Shopping's store fittings any more, on both Shopping maps. The bookcases in the Livraria da Travessura and every `wallShelves` unit only had a low solid plinth, so a player stepped onto it and stood inside the goods. The side walls of every ground floor store were look only, with a 32 unit gap behind them where a player was out of sight from the whole shop. Both are solid now (`shell`, `Room.shelfCore`), and the gap is filled (`storefronts`). Protocol 64: an older client would predict its player into them. Test: `shared/test/store-hiding.test.ts`.
 - The death camera gains a vignette and a replay from the killer’s eyes or behind the victim (`spectate/replay.ts`). Jump skips it. **jogo → replay da morte** turns it off and keeps the vignette. Client only.
 - A fallen player's gun lies on the floor for 10 seconds by default (was 15): `LOOT_BAG_LIFETIME_SECONDS` and the `LOOT_BAG_SECONDS` default in `.env.example` and `compose.yaml`. An operator's value still wins. The release video's narration script and card say 10 as well; the v13 cut still says 15. Server only, no protocol change.

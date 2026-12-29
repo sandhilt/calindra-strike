@@ -39,7 +39,20 @@ interface PreviewBox {
   duct?: boolean;
 }
 
-const rgb = (color: string): number => Number.parseInt(color.slice(1), 16);
+/** The colour each material's texture is painted on (`client/src/game/render/textures.ts`). A box's tint multiplies it. */
+const TEXTURE_COLOR: Partial<Readonly<Record<Mat, string>>> = {
+  ground: '#b8a283', concrete: '#c4beb3', metal: '#949ca1', container: '#7dbd14', white: '#e8e7e2', crate: '#a3713d', desk: '#d6b892',
+};
+
+const channels = (color: string): number[] => [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16) / 255);
+const toLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const toSrgb = (c: number): number => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
+
+/** The tint that makes a material read as `color`, instead of `color` darkened by the texture under it. */
+export function tintFor(mat: Mat, color: string): number {
+  const under = channels(TEXTURE_COLOR[mat] ?? '#ffffff');
+  return channels(color).reduce((tint, c, i) => tint * 256 + Math.round(toSrgb(Math.min(1, toLinear(c) / toLinear(under[i]))) * 255), 0);
+}
 
 /** Geometry is authored in preview coordinates. Actor-sized proxies move with their centres and keep their size. */
 export class BaseGeometry {
@@ -54,16 +67,16 @@ export class BaseGeometry {
     const f = options.ghost ? z2 + dz : scale(z2);
     const mat = options.mat ?? MATERIAL[color] ?? 'white';
     if (options.look) {
-      this.builder.deco(a, y1, c, d, y2, f, mat, rgb(color));
+      this.builder.deco(a, y1, c, d, y2, f, mat, tintFor(mat, color));
       return;
     }
-    this.builder.add(a, y1, c, d, y2, f, mat, { tint: rgb(color), duct: options.duct });
+    this.builder.add(a, y1, c, d, y2, f, mat, { tint: tintFor(mat, color), duct: options.duct });
   }
 
   stairs(x1: number, x2: number, z1: number, z2: number, dir: '+x' | '-x' | '+z' | '-z', height: number, mat: Mat, y0: number, tint: string): void {
     const first = this.builder.boxes.length;
     this.builder.stairs(scale(x1), scale(x2), scale(z1), scale(z2), dir, height, mat, y0);
-    for (const step of this.builder.boxes.slice(first)) step.tint = rgb(tint);
+    for (const step of this.builder.boxes.slice(first)) step.tint = tintFor(mat, tint);
   }
 
   mirrored(build: (side: 1 | -1) => void): void {

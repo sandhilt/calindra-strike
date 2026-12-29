@@ -4,7 +4,7 @@ import type { MapDef, MapProp, MapTheme } from '../types.ts';
 import { addBunker } from './bunker.ts';
 import { BASE_ACCESS } from './access.ts';
 import { BASE_BARRIERS, DOORWAYS } from './doors.ts';
-import { BaseGeometry, scale, DARK_CONCRETE } from './geometry.ts';
+import { BaseGeometry, scale, tintFor, DARK_CONCRETE } from './geometry.ts';
 import { addMine } from './mine.ts';
 import { addRooms } from './rooms.ts';
 import { addShell, BASE_HALF_X, BASE_HALF_Z } from './shell.ts';
@@ -17,12 +17,12 @@ const FLAG_BASES = [{ x: -1550, z: -700 }, { x: 1550, z: 700 }] as const;
 const THEME: MapTheme = {
   skyTop: '#819eb9', skyHorizon: '#d8c5a5', skyBottom: '#a3997f',
   fog: '#cab89c', fogNear: 720, fogFar: 4850,
-  sun: '#ffe3b6', sunIntensity: 1.6, sunDir: { x: -0.65, y: 1, z: 0.38 },
-  hemiSky: '#d3dbe0', hemiGround: '#b29164', hemiIntensity: 0.9,
+  sun: '#ffe3b6', sunIntensity: 3, sunDir: { x: -0.65, y: 1, z: 0.38 },
+  hemiSky: '#d3dbe0', hemiGround: '#b29164', hemiIntensity: 1.5,
   phases: {
     night: {
       skyTop: '#060912', skyHorizon: '#1b202a', skyBottom: '#12131a', fog: '#171922',
-      sun: '#8d9bc1', sunIntensity: 0.08, hemiSky: '#6a789a', hemiGround: '#655b57', hemiIntensity: 0.20,
+      sun: '#8d9bc1', sunIntensity: 0.35, hemiSky: '#7f8fb5', hemiGround: '#6f6663', hemiIntensity: 1.7,
     },
   },
 };
@@ -106,7 +106,7 @@ function addRadios(b: BaseGeometry['builder']): void {
     b.prop({ kind: 'speaker', station: 'base', x: scale(350), y: 104, z: -BASE_HALF_Z + 8, yaw: 0 });
     // A mast in each corner of the roof, clear of the rotor.
     for (const x of [-400, 400]) {
-      b.block(x, -330, 16, 16, 120, 'metal', HELIPAD_Y, { tint: 0x59614f });
+      b.block(x, -330, 16, 16, 120, 'metal', HELIPAD_Y, { tint: tintFor('metal', DARK_CONCRETE) });
       b.prop({ kind: 'speaker', station: 'base', x, y: HELIPAD_Y + 96, z: -314, yaw: 0 });
     }
     b.prop({ kind: 'speaker', station: 'base', x: scale(600), y: -96, z: scale(346) - 8, yaw: Math.PI });

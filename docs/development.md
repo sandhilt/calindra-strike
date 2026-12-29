@@ -14,12 +14,12 @@ Choose clássico or sound-new in the in-game sound pack menu. The separate anunc
 
 ## Radio lines (Calindra menu)
 
-Press B for Calindra or N for Calindra 2. The in-game menus, server validation, MCP `radio` tool and bots all read `RADIO_MENUS` in `shared/src/radio.ts`. Calindra fills its nine slots, and Calindra 2 has room for more lines.
+Press B for Calindra or N for Calindra 2. The in-game menus, server validation, MCP `radio` tool and bots all read `RADIO_MENUS` in `shared/src/radio.ts`. Both Calindra menus are full at nine slots. A new line needs a new menu appended at the end of the table, with its own key.
 
-- **Append at the end.** The wire carries an id built from the position (menu number times ten plus the slot, so Calindra uses 41-49 and Calindra 2 uses 51-52). Inserting or reordering changes what the existing ids mean for a client or an MCP agent built before the change.
+- **Append at the end.** The wire carries an id built from the position (menu number times ten plus the slot, so Calindra uses 41-49 and Calindra 2 uses 51-59). Inserting or reordering changes what the existing ids mean for a client or an MCP agent built before the change.
 - **Nine lines at most.** Players pick a line with the digits 1-9; a test fails past nine.
 - **`speech` is optional.** `text` is what the feed and the menu show. Add `speech` when the text reads badly aloud (stretched letters, English words, acronyms), with the spelling the browser's speech synthesis should say.
 - **Bots use it on their own.** Server bots and dev bots draw from both Calindra menus now and then (`BOT_RADIO_LINES.calindra` in `shared/src/bot-radio.ts`). To have bots say it on a specific moment instead (round start, enemy down, a plant), add its exact `text` to that trigger's list in the same file.
-- **Update the agreed lines.** The first test in `shared/test/radio.test.ts` lists each menu's size and the Calindra texts on purpose, so a changed line shows up in review. Add the new one there, then run `node --run test` and `node --run typecheck`.
+- **Update the agreed lines.** The first test in `shared/test/radio.test.ts` lists each menu's size and the texts of both Calindra menus on purpose, so a changed line shows up in review. Add the new one there, then run `node --run test` and `node --run typecheck`.
 - **Ship server and client together.** A server without the line drops it as an unknown id, silently. Old clients still work, they just do not offer it. No `PROTOCOL_VERSION` bump is needed.
 - **MCP agents.** The `radio` tool lists the lines in its description, so agents see the new one once their MCP runs the new code. The MCP runs from this working tree (`.mcp.json`), so reconnect it (`/mcp` in Claude Code) to load the new code; see the `update-calindra-strike-mcp` skill.

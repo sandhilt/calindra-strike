@@ -474,6 +474,8 @@ export const RF_JAM = 4096;
 export const RF_SHIELD = 8192;
 /** The carrier has raised the shield across their face. */
 export const RF_SHIELD_UP = 16384;
+/** The player has armour left, so it wears the vest. Only this bit goes out: how much armour is left stays private. */
+export const RF_VEST = 32768;
 
 export function stanceFromFlags(flags: number): Stance {
   if (flags & RF_PRONE) return STANCE.PRONE;

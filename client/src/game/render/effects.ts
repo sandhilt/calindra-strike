@@ -445,8 +445,18 @@ export class Effects {
   }
 
   clear(): void {
+    this.clearCombat();
+    this.clearSprays();
+  }
+
+  /** A replay changes the combat timeline but leaves the map's painted sprays in place. */
+  clearCombat(): void {
     this.gun.clear();
     this.water.clear();
+    for (const f of this.flashes) {
+      f.t = 0;
+      f.s.visible = false;
+    }
     for (const tr of this.tracers) {
       tr.active = false;
       tr.mesh.visible = false;
@@ -456,7 +466,6 @@ export class Effects {
       c.releaseWeapon();
     }
     this.corpses.length = 0;
-    this.clearSprays();
     for (const d of this.decals) d.mesh.visible = false;
     this.sparks.length = 0;
     this.cubes.length = 0;

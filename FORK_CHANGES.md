@@ -3,13 +3,15 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `50759a5`
+- Covered through: `ee3a00bf`
 
 ## Log
 
 Changes made after the baseline, newest day first.
 
 ### 2026-12-29
+
+- The death camera gains a vignette and a replay from the killer’s eyes or behind the victim (`spectate/replay.ts`). Jump skips it. **jogo → replay da morte** turns it off and keeps the vignette. Client only.
 
 - A fallen player's gun lies on the floor for 10 seconds by default (was 15): `LOOT_BAG_LIFETIME_SECONDS` and the `LOOT_BAG_SECONDS` default in `.env.example` and `compose.yaml`. An operator's value still wins. The release video's narration script and card say 10 as well; the v13 cut still says 15. Server only, no protocol change.
 - In the 3D inspector, a reloading gun's forearms come from the player's body (behind and below the gun) again, not from the muzzle side (`ArmStance`, `sleeve-anchor.ts`). First person is unchanged.
@@ -27,6 +29,7 @@ Changes made after the baseline, newest day first.
 - The explorer's **erupção** row shows the crater glow, particles, neon, soot, splashes and music of a match, and two new stills: **lava escorrendo** and **grelhas esfriando** (`client/src/debug/scenario-eruption.ts`).
 
 ### 2026-12-28
+- The weapon viewer URL accepts `panel`, `fps` and `color` to set the control panel, frame timing box and player colour (`weapon-debug.ts`).
 - First-person reloads: loose shells, rifle cartridges and clip rounds are the size of their gun's bore (`client/src/game/render/calibre.ts`), which undoes the enlarged TROVÃO shell; a forearm keeps one length and width; the Corvos never show a third hand (the pistol that waits is stowed out of view); and the Draupnir's forearms no longer cross over the cylinder (`sleeve-anchor.ts`, `viewmodel.ts`).
 - First-person reloads keep a hand on the gun and keep gloves and magazines off the eye (`ViewModel.keepInFrame`), and no loading arm crosses its gun: the Skadi's magazine comes off to the side, and the Huginn, Valquíria and Hel are held so the hand stays low (`reload-moves/`).
 

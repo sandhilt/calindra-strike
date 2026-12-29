@@ -268,7 +268,13 @@ export class Hud {
   private readonly deathMeta = h('div', { class: 'meta' });
   private readonly deathWatching = h('div', { class: 'meta hidden' });
   private readonly deathRespawn = h('div', { class: 'respawn' });
-  private readonly death = h('div', { class: 'death glass hidden' }, [h('div', { class: 'label', text: 'eliminado' }), this.deathBy, this.deathMeta, this.deathWatching, this.deathRespawn]);
+  private readonly deadcam = h('div', { class: 'deadcam-vignette' });
+  private readonly skipHint = h('span');
+  private readonly replay = h('span', { class: 'replay-tag hidden' }, [h('strong', { text: 'REPLAY' }), this.skipHint]);
+  private readonly death = h('div', { class: 'death glass hidden' }, [
+    h('div', { class: 'death-heading' }, [h('div', { class: 'label', text: 'eliminado' }), this.replay]),
+    this.deathBy, this.deathMeta, this.deathWatching, this.deathRespawn,
+  ]);
   private readonly markersEl = h('div', { class: 'markers' });
   private readonly markerPool: HTMLElement[] = [];
   readonly chat = h('div', { class: 'chat' });
@@ -296,6 +302,7 @@ export class Hud {
   private last = new Map<string, string>();
 
   setBindings(bindings: Bindings): void {
+    this.skipHint.textContent = `${actionBindingLabel(bindings, 'jump')} pula`;
     const movement = (['forward', 'left', 'back', 'right'] satisfies ActionId[])
       .map((id) => actionBindingLabel(bindings, id)).join(' · ');
     this.dropHint.replaceChildren(hintKey(movement), 'planar · ', hintKey(actionBindingLabel(bindings, 'crouch')), 'mergulhar');
@@ -318,6 +325,7 @@ export class Hud {
       this.vignette,
       this.protect,
       this.scope,
+      this.deadcam,
       this.markersEl,
       h('div', { class: 'topbar' }, [this.leadersLeft, this.timer, this.leadersRight]),
       this.feed,
@@ -959,6 +967,12 @@ export class Hud {
   setDrop(alt: number | null): void {
     this.drop.classList.toggle('hidden', alt === null);
     if (alt !== null) this.dropAlt.textContent = `${Math.max(0, Math.round(alt * 0.0254))} m`;
+  }
+
+  setDeathCamera(vignette: boolean, playing: boolean): void {
+    this.deadcam.classList.toggle('on', vignette);
+    this.replay.classList.toggle('hidden', !playing);
+    this.death.classList.toggle('replaying', playing);
   }
 
   /** Fades the "eliminado" banner out (the box stays in the tree, so the next death shows it again). */

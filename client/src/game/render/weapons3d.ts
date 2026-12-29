@@ -977,10 +977,14 @@ function foldedShotgun(g: THREE.Group, handguard: GeometryByFamily['shotgun']['h
     // The dark butt plate wraps down over the shoulders of the heat shield.
     bx(g, 0.42, 1.24, 1.18, mats.poly, side * 1.39, 3.05, -11.1, 0, 0, side * 0.32);
   }
-  bx(g, 2.94, 0.48, 1.32, mats.poly, 0, 3.52, -11.1);
-  // Short hook folded along the right side of the plate.
-  bx(g, 0.25, 0.28, 1.72, mats.steel, 1.64, 2.67, -11.85);
-  bx(g, 0.26, 0.68, 0.27, mats.steel, 1.64, 2.87, -12.6, 0.32);
+  // The folded stock: a slim strut from the rear hinge forward to the butt plate, which closes the front ends of both arms.
+  bx(g, 0.9, 0.24, 15.3, mats.gun2, 0, 4.14, -3.25);
+  for (const side of [-1, 1]) bx(g, 0.36, 0.85, 1.1, mats.gun, side * 0.62, 3.825, 3.75);
+  // The plate stays under the front bead, and the SPAS hook curls up from its right end, clear of the sight line.
+  bx(g, 3.1, 0.5, 1.3, mats.poly, 0, 4.02, -10.6);
+  bx(g, 0.34, 1.2, 0.6, mats.poly, 0.8, 4.7, -10.9);
+  bx(g, 0.36, 0.34, 1.9, mats.poly, 0.8, 5.2, -9.95);
+  bx(g, 0.32, 0.55, 0.4, mats.poly, 0.8, 4.85, -9.3);
 }
 
 function buildShotgun(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['shotgun']): void {

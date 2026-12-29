@@ -59,6 +59,7 @@ import {
   type ResultRow,
   type RosterEntry,
   NO_OUTFIT,
+  botOutfit,
   type OutfitId,
   type SimRules,
   SNAPSHOT_EVERY_TICKS,
@@ -256,7 +257,7 @@ export interface ServerPlayer {
   id: number;
   name: string;
   color: number;
-  /** What the player wears over the soldier (an index in `OUTFITS`). Bots wear NO_OUTFIT. */
+  /** What the player wears over the soldier (an index in `OUTFITS`). Bots wear a random real outfit (`botOutfit`), never NO_OUTFIT. */
   outfit: OutfitId;
   team: number; // 0 Bulldogs, 1 Martelos, -1 free-for-all
   primaryChoice: WeaponId;
@@ -1331,9 +1332,9 @@ export class Game {
       id,
       name,
       color: Math.floor(this.random() * PLAYER_COLORS.length),
-      outfit: NO_OUTFIT,
       team: isTeamMode(this.mode) ? this.pickTeam() : -1,
       primaryChoice: PRIMARY_CHOICES[Math.floor(this.random() * PRIMARY_CHOICES.length)],
+      outfit: botOutfit(this.random()),
       state: createPlayerState(),
       alive: false,
       sprayCharges: SPRAYS_PER_SPAWN,

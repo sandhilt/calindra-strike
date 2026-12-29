@@ -1,6 +1,6 @@
 import { STANCE, type Stance, TICK_MS, WEAPON, type WeaponId, reloadCursor, weaponDef } from '@calindra-strike/shared';
 import * as THREE from 'three';
-import { FOREARM_UNITS, armShare, elbowInView, lowerEdgeY, reloadTurn, sleevePose, type SleeveRest } from './sleeve-anchor.ts';
+import { FIRST_PERSON_ARMS, FOREARM_UNITS, OUTSIDE_ARMS, armShare, lowerEdgeY, reloadTurn, sleevePose, type SleeveRest } from './sleeve-anchor.ts';
 import { LONG_GUN } from './weapon-render-spec.ts';
 import { runPoseHeld, smoothBlend, stepBlend } from './movement-pose.ts';
 import { raisedShieldPose } from './shield-pose.ts';
@@ -184,7 +184,8 @@ const FRAMED_SCALE = new THREE.Vector3();
 const FRAMED_BOX = new THREE.Box3();
 
 const isDrawn = (object: THREE.Object3D): boolean => object.visible && (object.parent === null || isDrawn(object.parent));
-const CAMERA_WRIST = new THREE.Vector3();
+const PLAYER_WRIST = new THREE.Vector3();
+const TO_PLAYER = new THREE.Matrix4();
 
 export class ViewModel {
   readonly scene = new THREE.Scene();
@@ -211,6 +212,8 @@ export class ViewModel {
    * the gun passes to the other hand, as it is loaded in life; without the trade the forearms cross in front of it.
    */
   private armSwap = 0;
+  /** First person in the view, from outside while mounted under another camera. */
+  private stance = FIRST_PERSON_ARMS;
   private handsVisible = true;
   private pistolShots = 0;
   private lastPistol: PistolHand = 0;
@@ -564,13 +567,18 @@ export class ViewModel {
     for (const mesh of this.handMeshes) mesh.visible = on;
   }
 
-  /** Moves the gun's whole rig (holder, kick, hands) under `parent`, so a scene with its own camera can draw it; `unmount` gives it back. */
+  /**
+   * Moves the gun's whole rig (holder, kick, hands) under `parent`, so a scene with its own camera can draw it, seen from outside:
+   * `parent`'s frame stands for the player's (+z toward the player). `unmount` gives it back to first person.
+   */
   mount(parent: THREE.Object3D): void {
     parent.add(this.holder);
+    this.stance = OUTSIDE_ARMS;
   }
 
   unmount(): void {
     this.camera.add(this.holder);
+    this.stance = FIRST_PERSON_ARMS;
   }
 
   /**
@@ -823,7 +831,7 @@ export class ViewModel {
       // Both guns of a pair show their own magazine, so each indicator follows the same rounds.
       if (this.model.pistols) for (const gun of this.model.pistols) this.lightAmmo(gun.rig);
       else this.lightAmmo(this.model.rig);
-      if (p.reloadElapsed >= 0) this.keepInFrame(Math.max(reload.tilt, riseTilt));
+      if (p.reloadElapsed >= 0 && this.stance.framesView) this.keepInFrame(Math.max(reload.tilt, riseTilt));
       this.poseSleeves();
     }
 
@@ -886,20 +894,23 @@ export class ViewModel {
   }
 
   /**
-   * Swings each forearm's elbow to its view anchor as the reload turns the gun (`sleevePose`). The wrist is the glove's own centre,
+   * Swings each forearm's elbow to its stance's anchor (`ArmStance`) as the reload turns the gun (`sleevePose`). The wrist is the glove's own centre,
    * so the glove stays on the grip. With no reload turn every sleeve is back on its rest pose exactly, so nothing moves outside a reload.
    */
   private poseSleeves(): void {
     if (this.sleeves.length === 0) return;
-    this.camera.updateMatrixWorld(true);
+    // The holder's parent is the player's frame: the camera in first person, the mount otherwise.
+    const player = this.holder.parent ?? this.camera;
+    player.updateWorldMatrix(true, true);
+    TO_PLAYER.copy(player.matrixWorld).invert();
     for (const s of this.sleeves) {
       const share = s.anchored ? 1 : this.armShare[Math.max(0, s.lane)];
       if (share > 0) {
         s.glove.getWorldPosition(WRIST_LOCAL);
         s.into.worldToLocal(WRIST_LOCAL);
-        CAMERA_WRIST.copy(WRIST_LOCAL).applyMatrix4(s.into.matrixWorld).applyMatrix4(this.camera.matrixWorldInverse);
-        elbowInView((s.side === this.side ? 1 : -1) * (1 - 2 * this.armSwap), ELBOW_LOCAL, CAMERA_WRIST);
-        ELBOW_LOCAL.applyMatrix4(this.camera.matrixWorld);
+        PLAYER_WRIST.copy(WRIST_LOCAL).applyMatrix4(s.into.matrixWorld).applyMatrix4(TO_PLAYER);
+        this.stance.elbow((s.side === this.side ? 1 : -1) * (1 - 2 * this.armSwap), ELBOW_LOCAL, PLAYER_WRIST);
+        ELBOW_LOCAL.applyMatrix4(player.matrixWorld);
         s.into.worldToLocal(ELBOW_LOCAL);
         WRIST_LOCAL.addScaledVector(KNOB.subVectors(ELBOW_LOCAL, WRIST_LOCAL).normalize(), WRIST_INSET_UNITS * share);
       }

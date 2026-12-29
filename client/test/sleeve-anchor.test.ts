@@ -116,3 +116,27 @@ test('every gun of WEAPONS keeps both elbows below the lower edge through its re
     }
   }
 });
+
+test('seen from outside, every gun of WEAPONS keeps both elbows on the player\'s side of their wrists through its reload', (t) => {
+  stubCanvas(t);
+  for (const def of WEAPONS) {
+    if (!def.reloadTiming) continue;
+    const view = new ViewModel('#ffffff', 'high');
+    // The inspector's mount: its +z is toward the player, the muzzle points down -z.
+    const rig = new THREE.Group();
+    view.mount(rig);
+    view.setWeapon(def.id);
+    const total = reloadTotalTicks(def.reloadTiming, 3);
+    for (let tick = 0; tick < total; tick++) {
+      view.update(poseAt(tick));
+      rig.updateMatrixWorld(true);
+      rig.traverseVisible((object) => {
+        if (!(object instanceof THREE.Mesh) || object.name !== 'sleeve') return;
+        const hand = (object.userData.glove as THREE.Object3D).getWorldPosition(new THREE.Vector3());
+        const ends = [-0.5, 0.5].map((z) => object.localToWorld(new THREE.Vector3(0, 0, z)));
+        const [wrist, elbow] = ends.toSorted((a, b) => a.distanceTo(hand) - b.distanceTo(hand));
+        assert.ok(elbow.z > wrist.z, `${def.tag} tick ${tick}: elbow at z ${elbow.z.toFixed(1)} is toward the muzzle from its wrist at ${wrist.z.toFixed(1)}`);
+      });
+    }
+  }
+});

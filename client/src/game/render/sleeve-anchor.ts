@@ -41,6 +41,28 @@ export function elbowInView(side: number, out: THREE.Vector3, wrist: Readonly<TH
   return out.set(wrist.x * ELBOW_FOLLOW + side * ELBOW_SIDE * depth, y, -depth);
 }
 
+/** Which way a forearm leaves its wrist seen from outside: out to its own side, down and back to the player, per unit (tuning values). */
+const BODY_SIDE = 0.25;
+const BODY_BELOW = 0.8;
+const BODY_BACK = 1;
+
+/**
+ * The elbow of a forearm seen from outside the player: on the body side of its wrist (+z is toward the player), below it and out to
+ * its own side. Both arms leave their wrists the same way, so from the side they run alongside each other. Same frame as `elbowInView`.
+ */
+export function elbowAtBody(side: number, out: THREE.Vector3, wrist: Readonly<THREE.Vector3>): THREE.Vector3 {
+  return out.set(side * BODY_SIDE, -BODY_BELOW, BODY_BACK).multiplyScalar(FOREARM_UNITS).add(wrist);
+}
+
+/** Who is looking at the arms: where each elbow goes, and whether the gun is moved to stay in that view (`keepInFrame`). */
+export interface ArmStance {
+  readonly elbow: (side: number, out: THREE.Vector3, wrist: Readonly<THREE.Vector3>) => THREE.Vector3;
+  readonly framesView: boolean;
+}
+
+export const FIRST_PERSON_ARMS: ArmStance = { elbow: elbowInView, framesView: true };
+export const OUTSIDE_ARMS: ArmStance = { elbow: elbowAtBody, framesView: false };
+
 /** A wrist straight ahead, for a caller that has none. */
 const AHEAD = new THREE.Vector3(0, 0, -30);
 

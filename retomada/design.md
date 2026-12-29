@@ -273,3 +273,25 @@ Chosen while building it, still open to change:
 - **Helicopter repair** needs one specific part.
 - **Reactor.** Heat climbs 0.85% per second, about two minutes. Boron rods come from the warehouse and the blue reagent from the laboratory. Calm the being, take its sample to the reactor, seat the rods. Both steps are the same timing game: stop the needle in the green three times, a miss adds 7% of heat. Winning keeps the turrets cool for 120 s and the player immune for 60 s. Reaching 100% brings a blackout and a radiation leak.
 - **Patients.** 0 to 4 in each room, dealt again every round. They are scenery and do not become zombies.
+
+## Owner decisions, 2026-12-29, v22 of the preview
+
+Asked for by the owner, built with Codex and agy:
+
+- **Zombies talk to each other.**
+- **The radio suffers interference.**
+- **The satellite internet can fail** and must be repaired before the helicopter can be called.
+- **Helicopters and jets can fall**, inside or outside the base.
+- **Fuel for the helicopter** has to be fetched.
+
+Chosen while building it, still open to change:
+
+- **Barracks.** Map table, notice board, washstand, card table, footlockers, a kit pile and two more bunks in each. The brown block table is gone.
+- **Nitrogen level.** Plinth and hazard kerb under each tank, elbows where the headers stopped in the air (agy review).
+- **Zombie talk.** 26 dialogues. One conversation at a time in the whole map, 9 to 20 s apart, silent beyond 900 units, so many players never hear a choir.
+- **Interference** rises with storms, depth, radiation, blackout, falling aircraft and a lost satellite. It breaks up the words on screen, at least 60% stays readable.
+- **Satellite.** One dish in the yard. It fails every 150 to 260 s, three times sooner in bad weather. Repair: stop the signal above 80% twice. A request made meanwhile is sent when the link is back.
+- **Fuel.** Every helicopter arrives with 40%, a can gives 30%, take-off needs 100%. Two trailers, one on each side.
+- **Falls.** 15% of the jet passes and 12% of the helicopter passes, half inside the walls. The rescue helicopter falls on 12% of its arrivals. The wreck burns 45 s, smokes 12 s and disappears.
+
+Open question: the escape now needs many steps in a row and nobody has played a full round. The owner asked for a list of them to decide what to loosen.

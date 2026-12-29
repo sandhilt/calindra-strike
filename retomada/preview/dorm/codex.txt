@@ -1,0 +1,470 @@
+```javascript
+const DormModels = T => {
+  const materials = new Map();
+  const geometries = new Map();
+  const art = new Map();
+  const PI = Math.PI;
+
+  function seeded(seed) {
+    return () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  }
+
+  function material(color, metalness = 0, roughness = 0.85) {
+    const key = `${color}/${metalness}/${roughness}`;
+    if (!materials.has(key)) {
+      materials.set(key, new T.MeshStandardMaterial({ color, metalness, roughness }));
+    }
+    return materials.get(key);
+  }
+
+  function geometry(key, build) {
+    if (!geometries.has(key)) geometries.set(key, build());
+    return geometries.get(key);
+  }
+
+  function group(parent, x = 0, y = 0, z = 0) {
+    const g = new T.Group();
+    g.position.set(x, y, z);
+    if (parent) parent.add(g);
+    return g;
+  }
+
+  function mesh(parent, geo, mat, x, y, z, w = 1, h = 1, d = 1) {
+    const m = new T.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.scale.set(w, h, d);
+    parent.add(m);
+    return m;
+  }
+
+  const cube = geometry("box", () => new T.BoxGeometry(1, 1, 1));
+  const sphere = geometry("sphere", () => new T.SphereGeometry(0.5, 18, 12));
+  const sheet = geometry("sheet", () => new T.PlaneGeometry(1, 1));
+  const box = (p, m, x, y, z, w, h, d) => mesh(p, cube, m, x, y, z, w, h, d);
+  const oval = (p, m, x, y, z, w, h, d) => mesh(p, sphere, m, x, y, z, w, h, d);
+
+  function cylinder(p, m, x, y, z, radius, height, topRatio = 1) {
+    const geo = geometry(`tube/${topRatio}`, () =>
+      new T.CylinderGeometry(topRatio, 1, 1, 20)
+    );
+    return mesh(p, geo, m, x, y, z, radius, height, radius);
+  }
+
+  function rod(p, mat, a, b, radius) {
+    const axis = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const m = cylinder(p, mat, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2,
+      (a[2] + b[2]) / 2, radius, axis.length());
+    m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize());
+    return m;
+  }
+
+  function painted(id, w, h, draw) {
+    if (art.has(id)) return art.get(id);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    draw(ctx, seeded(417 + id.length * 617));
+    const texture = new T.CanvasTexture(canvas);
+    texture.encoding = T.sRGBEncoding;
+    texture.anisotropy = 4;
+    const mat = new T.MeshStandardMaterial({ map: texture, roughness: 0.94 });
+    art.set(id, mat);
+    return mat;
+  }
+
+  function print(p, mat, x, y, z, w, h, flat = false, angle = 0) {
+    const m = mesh(p, sheet, mat, x, y, z, w, h, 1);
+    m.rotation.set(flat ? -PI / 2 : 0, 0, angle);
+    return m;
+  }
+
+  function rect(c, color, x, y, w, h) {
+    c.fillStyle = color;
+    c.fillRect(x, y, w, h);
+  }
+
+  function line(c, color, width, points, close = false) {
+    c.beginPath();
+    c.moveTo(...points[0]);
+    for (const point of points.slice(1)) c.lineTo(...point);
+    if (close) c.closePath();
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.stroke();
+  }
+
+  function label(c, value, x, y, size, color, font = "bold monospace") {
+    c.fillStyle = color;
+    c.font = `${font.replace("monospace", "").trim()} ${size}px ${font.includes("monospace") ? "monospace" : "serif"}`.trim();
+    c.fillText(value, x, y);
+  }
+
+  function grain(c, random, w, h, count) {
+    c.fillStyle = "rgba(56,38,22,.12)";
+    for (let i = 0; i < count; i++) c.fillRect(random() * w, random() * h, 2, 2);
+  }
+
+  const wood = material(0x674931);
+  const edge = material(0x382e26);
+  const iron = material(0x414849, 0.52, 0.64);
+  const steel = material(0x99a7a5, 0.62, 0.43);
+  const black = material(0x212527);
+  const olive = material(0x535d40);
+  const webbing = material(0x868064);
+  const cloth = material(0x596974);
+  const brass = material(0xb29a58, 0.55);
+  const cream = material(0xddd4ad);
+  const rust = material(0x933a30);
+  const green = material(0x28583e, 0.3, 0.37);
+  const glow = new T.MeshStandardMaterial({
+    color: 0xffe5ae, emissive: 0xffc875, emissiveIntensity: 0.95, roughness: 0.5
+  });
+
+  function cup(p, x, y, z, radius, mat, handle = false) {
+    cylinder(p, mat, x, y + radius, z, radius, radius * 2);
+    cylinder(p, edge, x, y + radius * 2 + 0.035, z, radius * 0.79, 0.07);
+    if (handle) {
+      const ring = geometry("handle", () => new T.TorusGeometry(1, 0.22, 7, 16));
+      mesh(p, ring, mat, x + radius, y + radius, z, radius * 0.67, radius * 0.73, radius * 0.67);
+    }
+  }
+
+  function mapPrint() {
+    return painted("base-plan", 1024, 512, (c, r) => {
+      rect(c, "#e4d7ac", 0, 0, 1024, 512);
+      grain(c, r, 1024, 512, 7200);
+      for (let x = 24; x < 1010; x += 32) rect(c, "#c9c4a2", x, 16, 1, 477);
+      for (let y = 16; y < 495; y += 32) rect(c, "#c9c4a2", 18, y, 988, 1);
+      label(c, "BASE 04 / PLANTA GERAL", 30, 51, 34, "#313f39");
+      label(c, "ENGENHARIA  •  VIA 02", 694, 45, 20, "#525e51");
+      const fence = [[115,138],[331,86],[714,96],[904,176],[856,383],[620,444],[192,405]];
+      line(c, "#506051", 7, fence, true);
+      c.setLineDash([7, 6]);
+      line(c, "#78816b", 15, fence, true);
+      c.setLineDash([]);
+      line(c, "#a99775", 32, [[30,340],[245,296],[505,270],[758,207],[985,231]]);
+      line(c, "#eee3c4", 21, [[30,340],[245,296],[505,270],[758,207],[985,231]]);
+      const blocks = [
+        [189,169,117,61,"ALOJ."],[355,137,86,82,"CMD"],[520,141,127,62,"RADIO"],
+        [683,131,75,47,"P-2"],[223,329,111,46,"DEP."],[409,319,94,59,"S1"],
+        [571,293,151,74,"HANGAR"],[767,264,62,67,"SILO"]
+      ];
+      for (const [x,y,w,h,name] of blocks) {
+        rect(c, "#55665c", x, y, w, h);
+        rect(c, "#c1c5a6", x+4, y+4, w-8, h-8);
+        rect(c, "#85917c", x+8, y+8, w-16, 6);
+        label(c, name, x+9, y+h*0.72, 18, "#293d38");
+      }
+      c.strokeStyle = "#a23831";
+      c.lineWidth = 5;
+      c.beginPath();
+      c.ellipse(645, 330, 100, 52, -0.12, 0, 2*PI);
+      c.stroke();
+      c.save();
+      c.translate(604, 414);
+      c.rotate(-0.09);
+      label(c, "última chamada!", 0, 0, 32, "#962e29", "italic");
+      c.restore();
+      label(c, "sair por aqui", 43, 460, 30, "#923b32", "italic");
+      line(c, "#923b32", 4, [[135,428],[88,374],[80,349],[75,369]]);
+      for (const x of [341, 682]) {
+        rect(c, "rgba(88,75,52,.15)", x, 0, 4, 512);
+        rect(c, "rgba(255,255,239,.49)", x+4, 0, 3, 512);
+      }
+      rect(c, "rgba(94,78,50,.13)", 0, 255, 1024, 3);
+    });
+  }
+
+  function mapTable() {
+    const g = group();
+    box(g, wood, 0, 30.7, 0, 80, 2.6, 40);
+    box(g, edge, 0, 27.8, -14, 74, 4, 5);
+    for (const x of [-36,36]) for (const z of [-16,16])
+      box(g, iron, x, 15, z, 2.5, 30, 2.5);
+    box(g, wood, 25, 26, 2, 22, 7, 28);
+    box(g, brass, 25, 26, 16.4, 7, 0.85, 0.9);
+
+    const plan = group(g, -6, 32.12, 2);
+    plan.rotation.y = -0.055;
+    print(plan, mapPrint(), 0, 0, 0, 55, 29, true);
+    const route = [[-14,0.54,-3],[-6,0.54,-5.3],[7,0.54,4.1],[15.2,0.54,0.9]];
+    const thread = material(0xc33128);
+    for (let i = 1; i < route.length; i++) rod(plan, thread, route[i-1], route[i], 0.16);
+    for (const [x,y,z] of route) oval(plan, rust, x,y,z, 1.05,1.05,1.05);
+
+    oval(g, green, -32, 32.85, -12, 9,1.65,7);
+    rod(g, brass, [-32,33,-12],[-32,44,-12],0.65);
+    rod(g, brass, [-32,44,-12],[-25,46,-10],0.58);
+    oval(g, green, -25,45.4,-10, 14,5.4,7);
+    g.userData.lamp = oval(g, glow, -25,44.1,-9.35, 12,2,6.4);
+
+    const phone = group(g, 28,32,-9);
+    phone.rotation.y = -0.16;
+    box(phone, black, 0,1.25,0, 13,2.5,9);
+    print(phone, painted("dial",128,128,c => {
+      rect(c,"#26292a",0,0,128,128);
+      c.fillStyle="#aaa58e";
+      c.beginPath(); c.arc(64,64,52,0,2*PI); c.fill();
+      for(let i=0;i<10;i++){
+        const a=i*0.53+0.3;
+        c.fillStyle="#393c39";
+        c.beginPath(); c.arc(64+39*Math.cos(a),64+39*Math.sin(a),8,0,2*PI); c.fill();
+      }
+    }), 1,2.53,0.8, 6.4,6.4,true);
+    box(phone, black, 0,3.9,-3, 11,1.4,2);
+    for (const x of [-5,5]) oval(phone, black, x,3.3,-2.8, 3.4,3,3.8);
+    cup(g, 29,32,9,2.45,cream,true);
+    return g;
+  }
+
+  function photoPrint() {
+    return painted("snapshot",128,96,c => {
+      rect(c,"#e3ddc6",0,0,128,96);
+      rect(c,"#99a6a2",6,6,116,78);
+      rect(c,"#65705b",6,49,116,35);
+      rect(c,"#b7aa89",14,38,41,29);
+      line(c,"#675e52",7,[[9,41],[34,22],[59,41]]);
+      for (const [x,y,h] of [[69,33,36],[89,44,25]]) {
+        rect(c,"#454a47",x-6,y+8,13,h);
+        c.fillStyle="#ccae89";
+        c.beginPath(); c.arc(x,y+4,7,0,2*PI); c.fill();
+      }
+    });
+  }
+
+  function footlocker() {
+    const g = group();
+    box(g, olive, 0,0.8,0, 34,1.6,18);
+    for (const x of [-16.35,16.35]) box(g,olive,x,7,0,1.3,14,18);
+    for (const z of [-8.35,8.35]) box(g,olive,0,7,z,32,14,1.3);
+    for (const x of [-12,12]) {
+      box(g,iron,x,7,9.06,1.6,14,0.3);
+      box(g,brass,x,12,9.45,2.1,3.2,0.6);
+    }
+    const lid = group(g,0,14,-9);
+    lid.rotation.x = -0.76;
+    box(lid,olive,0,1,9,34,2,18);
+    box(lid,edge,0,-0.12,9,30,0.25,14);
+    for (const x of [-12,12]) box(lid,iron,x,2.1,9,1.6,0.3,18);
+    box(g,cloth,-5,8.3,0,17,4.7,12);
+    box(g,webbing,-4,11.7,0.8,16,2.4,11);
+    box(g,cloth,-5,13.7,1.4,14.5,1.7,10);
+    box(g,webbing,9,8.3,0,9,6,12);
+    print(g,photoPrint(),6,14.64,3,7.7,5.8,true,-0.22);
+    print(g,painted("stencil",192,64,c=>{
+      rect(c,"#535d40",0,0,192,64);
+      label(c,"047",32,52,59,"#ded9b5");
+      for(const x of [53,92,125]) rect(c,"#535d40",x,5,3,54);
+    }),0,7.8,9.04,14,4.7);
+    return g;
+  }
+
+  function cardFace(rank, suit, red) {
+    return painted(rank+suit,128,180,c=>{
+      rect(c,"#e7dfc8",0,0,128,180);
+      const ink = red ? "#a43832" : "#273338";
+      label(c,rank,9,36,30,ink);
+      label(c,suit,37,118,67,ink);
+      c.save(); c.translate(128,180); c.rotate(PI);
+      label(c,rank,9,36,30,ink); c.restore();
+    });
+  }
+
+  function chair(parent, fallen) {
+    const p = group(parent,fallen ? 34 : -1,fallen ? 6.95 : 0,fallen ? -2 : 31);
+    if (fallen) p.rotation.z = -PI/2;
+    else p.rotation.y = PI-0.13;
+    box(p,olive,0,12,0,13,1.3,12);
+    box(p,olive,0,21,-5.5,13,5,1);
+    for(const x of [-5.8,5.8]){
+      rod(p,iron,[x,0.55,6],[x,23,-5.8],0.55);
+      rod(p,iron,[x,0.55,-6],[x,12,5.5],0.55);
+    }
+  }
+
+  function cardTable() {
+    const g = group();
+    box(g,iron,0,26.9,0,40,1.8,40);
+    box(g,olive,0,27.89,0,39,0.25,39);
+    for(const x of [-15,15]){
+      rod(g,iron,[x,0.7,-15],[x,26.2,13],0.7);
+      rod(g,iron,[x,0.7,15],[x,26.2,-13],0.7);
+    }
+    chair(g,false);
+    chair(g,true);
+    const cards = [
+      ["A","♠",false,-5,2,-0.25],["8","♥",true,0,1,0.15],
+      ["3","♣",false,3,-5,-0.5],["K","♦",true,-8,12,-0.18],
+      ["7","♠",false,-5,12.5,0.14],["4","♥",true,8,-12,2.85]
+    ];
+    cards.forEach(([rank,suit,red,x,z,a],i)=>
+      print(g,cardFace(rank,suit,red),x,28.06+i*0.025,z,3.4,5,true,a));
+    box(g,cream,-13,28.65,-9,3.5,1.25,5);
+    print(g,painted("card-back",64,96,c=>{
+      rect(c,"#dbd3ba",0,0,64,96); rect(c,"#804643",4,4,56,88);
+      for(let i=-96;i<100;i+=9) line(c,"#b77e70",2,[[5,i],[59,i+54]]);
+    }),-13,29.3,-9,3.5,5,true);
+    cup(g,13,28.02,10,1.85,steel);
+    cup(g,-14,28.02,-1,1.7,steel);
+    cylinder(g,steel,11,28.55,-5,3,1);
+    cylinder(g,black,11,29.07,-5,2.35,0.08);
+    rod(g,cream,[10,29.2,-4],[13.8,29.25,-6],0.23);
+    return g;
+  }
+
+  function washstand() {
+    const g = group();
+    for(const x of [-25,25]) for(const z of [-7,8])
+      box(g,iron,x,17,z,1.8,34,1.8);
+    box(g,steel,0,34.6,-7,60,2.8,8);
+    for(const x of [-27,27]) box(g,steel,x,34.6,4,6,2.8,15);
+    box(g,steel,0,34.6,11,50,2.8,2);
+    box(g,steel,0,29.1,3.5,47,1.2,13);
+    for(const x of [-23.6,23.6]) box(g,steel,x,31.7,3.5,1.3,5.8,14);
+    for(const z of [-3.4,10]) box(g,steel,0,31.7,z,48,5.8,1.2);
+    cylinder(g,iron,0,29.76,3,1.55,0.12);
+    rod(g,iron,[0,29,3],[0,18,3],1.4);
+    rod(g,iron,[0,18,3],[0,18,-12],1.4);
+    for(const x of [-9,9]){
+      cylinder(g,steel,x,38,-7,1,4);
+      box(g,cream,x,40,-7,4.5,0.85,1.1);
+    }
+    rod(g,steel,[0,36,-7],[0,42,-7],0.8);
+    rod(g,steel,[0,42,-7],[0,41,-1],0.8);
+    rod(g,steel,[0,41,-1],[0,39.6,-1],0.8);
+    box(g,iron,0,60,-11,48,36,1.6);
+    print(g,painted("cracked-glass",512,384,(c,r)=>{
+      const grad=c.createLinearGradient(70,0,430,384);
+      grad.addColorStop(0,"#64757a"); grad.addColorStop(.47,"#acb9b7");
+      grad.addColorStop(.53,"#96a6a5"); grad.addColorStop(1,"#62777b");
+      c.fillStyle=grad; c.fillRect(0,0,512,384);
+      const cracks=[[[382,99],[353,121],[316,132],[296,172],[244,205]],
+        [[382,99],[399,66],[390,37],[411,0]],[[382,99],[433,113],[472,96],[512,104]],
+        [[382,99],[373,152],[397,194],[386,235],[416,278]],
+        [[353,121],[350,92],[326,70]],[[397,194],[424,201],[441,228]]];
+      for(const path of cracks){
+        line(c,"#cbd3cb",3,path.map(([x,y])=>[x+2,y+1]));
+        line(c,"#475755",1.7,path);
+      }
+      grain(c,r,512,384,1600);
+    }),0,60,-10.15,46,34);
+    rod(g,steel,[13,33,13],[27,33,13],0.65);
+    box(g,cloth,20,26.8,13.4,10.5,12.8,1);
+    box(g,webbing,20,21.8,14,10.5,0.65,0.2);
+    return g;
+  }
+
+  function noticeBoard() {
+    const g = group();
+    box(g,wood,0,78,0,70,44,1.8);
+    print(g,painted("notice-board",1024,640,(c,r)=>{
+      rect(c,"#ae8056",0,0,1024,640);
+      grain(c,r,1024,640,52000);
+      function paper(x,y,w,h,angle,color,draw,torn=false){
+        c.save(); c.translate(x,y); c.rotate(angle);
+        c.shadowColor="rgba(44,27,18,.38)"; c.shadowBlur=4; c.shadowOffsetY=5;
+        c.fillStyle=color; c.beginPath(); c.moveTo(0,0); c.lineTo(w,0); c.lineTo(w,h);
+        if(torn) for(let i=w-7;i>0;i-=7)c.lineTo(i,h-r()*10);
+        c.lineTo(0,h); c.closePath(); c.fill(); c.shadowColor="transparent";
+        draw();
+        c.fillStyle="#763b2d"; c.beginPath(); c.arc(w*.5,9,5,0,2*PI); c.fill();
+        c.restore();
+      }
+      paper(41,45,410,351,-0.035,"#e0ddc9",()=>{
+        label(c,"ESCALA DE SERVIÇO",20,54,32,"#354445");
+        const names=["M. COSTA","R. LIMA","A. REIS","F. ALVES","J. DIAS","L. ROSA"];
+        names.forEach((n,i)=>{
+          const y=100+i*38;
+          line(c,"#959d92",2,[[19,y+9],[390,y+9]]);
+          label(c,n,23,y,21,"#445050");
+          label(c,["06–10","10–14","14–18","18–22","22–02","02–06"][i],192,y,20,"#445050");
+        });
+        line(c,"#91483a",3,[[18,246],[304,238]]);
+      });
+      paper(487,41,488,199,0.025,"#e9d9ae",()=>{
+        rect(c,"#844339",14,21,460,8);
+        label(c,"SILENCIO",48,100,67,"#743b32");
+        label(c,"APOS AS 22H",45,164,54,"#743b32");
+      });
+      paper(625,285,322,289,0.057,"#eee5c9",()=>{
+        const crayon=(color,pts)=>line(c,color,5,pts);
+        crayon("#789359",[[18,216],[81,209],[161,219],[237,209],[297,212]]);
+        crayon("#66839c",[[51,204],[48,133],[96,94],[146,134],[145,208],[51,204]]);
+        crayon("#af6451",[[38,136],[95,87],[155,139]]);
+        c.strokeStyle="#c59843"; c.lineWidth=6; c.beginPath(); c.arc(245,58,25,0,2*PI); c.stroke();
+        for(let i=0;i<10;i++){
+          const a=i*PI/5;
+          crayon("#c59843",[[245+32*Math.cos(a),58+32*Math.sin(a)],[245+42*Math.cos(a),58+42*Math.sin(a)]]);
+        }
+        for(const [x,y,s] of [[210,133,1],[250,159,.66]]){
+          c.save(); c.translate(x,y); c.scale(s,s);
+          c.strokeStyle="#81654b"; c.beginPath(); c.arc(0,0,12,0,2*PI); c.stroke();
+          crayon("#81654b",[[0,13],[0,49],[-13,74]]);
+          crayon("#81654b",[[0,49],[14,72]]);
+          crayon("#81654b",[[-20,23],[0,31],[21,20]]); c.restore();
+        }
+        label(c,"VOLTA LOGO, PAI",34,267,27,"#647296");
+      });
+      paper(66,427,258,154,0.055,"#dacc91",()=>{
+        label(c,"Chave reserva",16,57,29,"#514b42","italic");
+        label(c,"com o cabo.",19,99,29,"#514b42","italic");
+      },true);
+      paper(363,384,222,178,-0.08,"#d5dacc",()=>{
+        label(c,"RÁDIO / 03",17,50,27,"#434d4c");
+        label(c,"sem resposta",16,101,27,"#82443b","italic");
+        line(c,"#82443b",3,[[17,113],[181,104]]);
+      },true);
+    }),0,78,0.94,67.6,41.6);
+    return g;
+  }
+
+  function kitPile() {
+    const g = group();
+    oval(g,olive,-5,6.3,-1,36,12.6,15);
+    for(const x of [-14,3]) oval(g,webbing,x,6.4,-1,3.1,12.8,14.4);
+    rod(g,webbing,[-10,12,-1],[-8,14,-1],0.65);
+    rod(g,webbing,[-8,14,-1],[-3,14,-1],0.65);
+    rod(g,webbing,[-3,14,-1],[-1,12,-1],0.65);
+    for(const x of [-20,-13]){
+      const b=group(g,x,0,10);
+      b.rotation.y=x===-20 ? -0.12 : 0.18;
+      oval(b,black,0,1.2,1,5.8,2.4,10);
+      oval(b,edge,0,2.7,1,5.6,4,9.8);
+      cylinder(b,edge,0,5.7,-1.3,2.6,7,0.94);
+      cylinder(b,black,0,9.23,-1.3,2,0.12);
+      for(const y of [4.7,6.3]) box(b,webbing,0,y,1.13,2.8,0.38,0.45);
+    }
+    const dome=geometry("helmet",()=>new T.SphereGeometry(1,24,12,0,2*PI,0,PI/2));
+    mesh(g,dome,olive,8,2,8,7.2,6.1,6.6);
+    oval(g,olive,8,2,8,15.5,1.2,14.8);
+    const guitar=group(g,17,0.85,7);
+    guitar.rotation.order="ZXY";
+    guitar.rotation.z=0.28;
+    guitar.rotation.x=-0.32;
+    const body=geometry("guitar-body",()=>{
+      const s=new T.Shape();
+      s.moveTo(0,0);
+      s.bezierCurveTo(-6,0,-8,4,-6,8);
+      s.bezierCurveTo(-3.5,11,-3.7,11.5,-4.8,14);
+      s.bezierCurveTo(-6.1,19,6.1,19,4.8,14);
+      s.bezierCurveTo(3.7,11.5,3.5,11,6,8);
+      s.bezierCurveTo(8,4,6,0,0,0);
+      return new T.ExtrudeGeometry(s,{depth:2.7,bevelEnabled:true,bevelSize:0.28,bevelThickness:0.25,bevelSegments:2,curveSegments:12});
+    });
+    mesh(guitar,body,material(0xb97e43),0,0,0);
+    oval(guitar,edge,0,12,2.98,4.3,4.3,0.22);
+    box(guitar,edge,0,23.5,1.75,2.1,16,2.3);
+    box(guitar,wood,0,33,1.7,3.2,5,2);
+    box(guitar,edge,0,5.5,3.02,4.8,1.1,0.7);
+    for(const x of [-0.65,-0.22,0.22,0.65])
+      rod(guitar,cream,[x,5.6,3.4],[x,33.6,2.82],0.055);
+    return g;
+  }
+
+  return { mapTable, footlocker, cardTable, washstand, noticeBoard, kitPile };
+};
+```

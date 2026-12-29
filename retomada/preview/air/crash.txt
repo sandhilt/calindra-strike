@@ -1,0 +1,332 @@
+```javascript
+// In frame, add crashTick(dt,t) immediately after extras(dt,t).
+// In heliTick's landing branch, after setting the approach pose and before
+// checking for touchdown, add: if (n === dt && rescueFalls() && rescueCrash()) return;
+
+const CRASH = {x:1728*K, z:1344*K, desert:900, fire:45, smoke:12, sink:2};
+
+const crash = (() => {
+  const dark = new T.Color('#151419'), grey = new T.Color('#777b7e');
+  const white = new T.Color('#e4e9ed');
+  const chipGeo = new T.BoxGeometry(1,1,1);
+  const chipMat = std('#262323',{roughness:.9,metalness:.45});
+
+  const sprites = (count, smoky) => Array.from({length:count}, (_,i) => {
+    const m = new T.Sprite(new T.SpriteMaterial({
+      map:smoky ? puffT : fireT, color:smoky ? 0xffffff : 0xffbc68,
+      transparent:true, depthWrite:false, rotation:i*2.4,
+      blending:smoky ? T.NormalBlending : T.AdditiveBlending
+    }));
+    m.visible = false;
+    S.add(m);
+    return m;
+  });
+
+  const make = (isJet, source, wreck) => {
+    const falling = source.clone(true);
+    if (!isJet) falling.children[falling.children.length-1].visible = false;
+    falling.visible = wreck.visible = false;
+    S.add(falling,wreck);
+    const solid = {a:0,b:-10000,c:0,d:0,e:-10000,f:0,done:1,off:true};
+    solids.push(solid);
+    const chips = Array.from({length:12}, (_,i) => {
+      const m = add(chipGeo,chipMat,0,0,0);
+      m.scale.set(i%4 === 0 ? 22 : 6+i%5,3+i%4,5+i%6);
+      m.visible = false;
+      return {m,vx:0,vy:0,vz:0};
+    });
+    return {
+      isJet,source,falling,wreck,solid,chips,
+      rotor:falling.getObjectByName('rotor'), tail:falling.getObjectByName('tail'),
+      smoke:sprites(24,true).map(m => ({m,age:0,life:0,x:0,y:0,z:0,air:false})),
+      flames:sprites(8,false), ball:sprites(8,false),
+      light:lamp('#ff953d',0,1250,0,0,0),
+      start:new T.Vector3(), pose:new T.Euler(0,0,0,'YXZ'),
+      phase:0, passT:-1, checked:false, hide:false, tone:null, gain:null,
+      radio:[
+        ['base',isJet ? 'Suporte, caiu um caça.' : 'Suporte, caiu um helicóptero.'],
+        ['suporte','Registrado. O chamado também pode ser encerrado por queda.']
+      ]
+    };
+  };
+  const jetCrash = make(true,jets[0],AM.jetWreck());
+  const heliCrash = make(false,chop,AM.heliWreck());
+
+  const validSite = (x,z,within,other) => {
+    const ox = Math.abs(x)-CRASH.x, oz = Math.abs(z)-CRASH.z;
+    if (within ? ox >= 0 || oz >= 0
+      : (ox <= 0 && oz <= 0) || Math.hypot(Math.max(0,ox),Math.max(0,oz)) > CRASH.desert) return false;
+    return Math.hypot(x-me.x,z-me.z) >= 420 && Math.hypot(x,z) >= 350 &&
+      (!other.phase || Math.hypot(x-other.x,z-other.z) >= 300) &&
+      under(x,z) === 0 && roomy(x,z,0,150);
+  };
+
+  const choose = (q,within,other) => {
+    const pad = within ? 0 : CRASH.desert;
+    const xMax = CRASH.x+pad, zMax = CRASH.z+pad;
+    for (let i=0;i<256;i++) {
+      const x = (Math.random()*2-1)*xMax, z = (Math.random()*2-1)*zMax;
+      if (validSite(x,z,within,other)) { q.x=x; q.z=z; return true; }
+    }
+    for (let x=-xMax+60;x<xMax;x+=120) for (let z=-zMax+60;z<zMax;z+=120) {
+      if (validSite(x,z,within,other)) { q.x=x; q.z=z; return true; }
+    }
+    return false;
+  };
+
+  const start = (kind,within,rescue=false) => {
+    const q = kind === 'jet' ? jetCrash : kind === 'heli' ? heliCrash : null;
+    if (!q || q.phase) return false;
+    q.within = within ?? (Math.random()<.5);
+    if (!choose(q,q.within,q.isJet ? heliCrash : jetCrash)) return false;
+
+    const clone = q.falling, pass = air1[kind];
+    const source = rescue ? heli : pass.t > 0 && q.source.visible ? q.source : null;
+    clone.scale.copy(q.source.scale);
+    if (source) {
+      source.getWorldPosition(q.start);
+      source.getWorldQuaternion(clone.quaternion);
+      q.pose.setFromQuaternion(clone.quaternion,'YXZ');
+      if (rescue) source.getWorldScale(clone.scale);
+      if (q.rotor) q.rotor.rotation.copy(source.getObjectByName('rotor').rotation);
+      if (q.tail) q.tail.rotation.copy(source.getObjectByName('tail').rotation);
+    } else {
+      const angle = Math.random()*2*PI, distance = q.isJet ? 1350 : 950;
+      q.start.set(q.x+Math.sin(angle)*distance,q.isJet ? 960 : 660,q.z+Math.cos(angle)*distance);
+      q.pose.set(0,angle,0);
+    }
+    const dx = q.x-q.start.x, dz = q.z-q.start.z;
+    const lead = Math.min(q.isJet ? 1000 : 600,Math.hypot(dx,dz)*.85);
+    q.leadX = -Math.sin(q.pose.y)*lead;
+    q.leadZ = -Math.cos(q.pose.y)*lead;
+    q.heading = Math.atan2(-dx,-dz);
+    q.roll = Math.random()<.5 ? -1 : 1;
+    q.duration = 4+Math.random()*2;
+    q.phase=1; q.age=0; q.warned=false; q.cursor=0; q.emit=1;
+    clone.position.copy(q.start);
+    clone.rotation.copy(q.pose);
+    clone.visible = true;
+    if (!rescue && source) {
+      q.hide = q.checked = true;
+      source.visible = false;
+    }
+    return true;
+  };
+
+  const whine = (q,u) => {
+    if (!A) return;
+    if (!q.tone) {
+      q.tone = A.createOscillator();
+      q.gain = A.createGain();
+      q.gain.gain.value = 0;
+      q.tone.type = 'triangle';
+      q.tone.connect(q.gain);
+      q.gain.connect(master);
+      q.tone.start();
+    }
+    const p = q.falling.position;
+    q.tone.frequency.setTargetAtTime(155+(q.isJet ? 980 : 720)*(1-u)**1.3,A.currentTime,.06);
+    q.gain.gain.setTargetAtTime(opt.som ? .16*far(p.x,p.z,4600) : 0,A.currentTime,.08);
+  };
+
+  const mute = q => {
+    if (q.gain) q.gain.gain.setTargetAtTime(0,A.currentTime,.05);
+  };
+
+  const impact = q => {
+    q.phase=2; q.age=0; q.emit=1;
+    q.falling.visible = false;
+    mute(q);
+    q.wreck.position.set(q.x,0,q.z);
+    q.wreck.rotation.y = q.heading+PI;
+    q.wreck.visible = true;
+    const s = q.solid, c = Math.abs(Math.cos(q.heading)), a = Math.abs(Math.sin(q.heading));
+    const rx = 42*c+76*a, rz = 76*c+42*a;
+    s.a=q.x-rx; s.d=q.x+rx; s.c=q.z-rz; s.f=q.z+rz; s.b=0; s.e=48; s.off=false;
+    q.light.p.set(q.x,75,q.z);
+    q.light.intensity = 8;
+    for (let i=0;i<q.chips.length;i++) {
+      const bit = q.chips[i], angle = i*2.4+Math.random()*.6;
+      const speed = 90+Math.random()*265;
+      bit.vx=Math.cos(angle)*speed;
+      bit.vz=Math.sin(angle)*speed;
+      bit.vy=200+Math.random()*280;
+      bit.m.visible = true;
+    }
+    const loud = far(q.x,q.z,3000);
+    burst(125,.7,1.8*loud,1.45);
+    burst(1550,.6,.85*loud,.32,'highpass');
+    shake2 = Math.max(shake2,1.4*far(q.x,q.z,1400));
+    const distance = Math.hypot(me.x-q.x,me.y,me.z-q.z);
+    if (distance<330) hurtMe(140*(1-distance/330),'Você morreu na queda da aeronave','bomba');
+    for (const z of zs) {
+      const p = z.g.position;
+      if (!z.dead && z.wait<=0 && z.g.visible && Math.abs(p.y)<35 &&
+        Math.hypot(p.x-q.x,p.z-q.z)<300) hurt(z,2000);
+    }
+    if (!talk) call(q.radio);
+    if (q.within && typeof satDown === 'function' && Math.random()<.35) satDown('queda');
+  };
+
+  const smokeTick = (q,dt,t) => {
+    const airborne = q.phase===1, n = q.age, end = CRASH.fire+CRASH.smoke;
+    const origin = airborne ? q.falling.position : q.wreck.position;
+    const plume = airborne ? 1 : 1-smooth((n-end+3)/3);
+    if (plume>0) q.emit += dt*(airborne ? 10 : n<CRASH.fire ? 7 : 4);
+    while (plume>0 && q.emit>=1) {
+      q.emit--;
+      const p = q.smoke[q.cursor++%q.smoke.length], spread = airborne ? 34 : 82;
+      p.age=0; p.life=airborne ? 2.25 : n<CRASH.fire ? 3.3 : 4;
+      p.x=origin.x+(Math.random()-.5)*spread;
+      p.y=origin.y+(airborne ? 8 : 34);
+      p.z=origin.z+(Math.random()-.5)*spread;
+      p.air=airborne;
+    }
+    const wind = 38+(SKY[sky].wind||0)*150;
+    for (const p of q.smoke) {
+      p.age += dt;
+      const m = p.m, u = p.age/p.life;
+      m.visible = u<1 && (p.air || plume>0);
+      if (!m.visible) continue;
+      m.position.set(p.x+wind*u*u,p.y+u*(p.air ? 125 : 390),p.z+Math.sin(t+p.z)*u*18);
+      m.scale.setScalar(p.air ? 57+u*142 : 82+u*225);
+      m.material.color.copy(dark);
+      if (!p.air) {
+        m.material.color.lerp(grey,smooth((n-19)/14));
+        m.material.color.lerp(white,smooth((n-34)/(CRASH.fire-34)));
+      }
+      m.material.opacity = Math.min(1,u*12)*(1-smooth((u-.4)/.6))*
+        (p.air ? .92 : plume*(n<CRASH.fire ? .94 : .7));
+    }
+  };
+
+  const flamesTick = (q,t) => {
+    const airborne = q.phase===1, p = airborne ? q.falling.position : q.wreck.position;
+    const heat = airborne ? .68 : 1-smooth((q.age-40)/5);
+    for (let i=0;i<q.flames.length;i++) {
+      const m = q.flames[i], u = (t*(1.35+(i%3)*.14)+i*.618)%1;
+      m.visible = heat>0;
+      if (!m.visible) continue;
+      const size = (49+i%3*12)*(1-u*.56)*heat, spread = airborne ? 15 : 47;
+      const trail = airborne ? 45+u*145 : 0;
+      m.position.set(p.x+Math.sin(i*2.4)*spread+Math.sin(q.falling.rotation.y)*trail,
+        p.y+(airborne ? (u-.5)*35 : 25+u*155*heat),
+        p.z+Math.cos(i*2.4)*spread+Math.cos(q.falling.rotation.y)*trail);
+      m.scale.set(size,size*(airborne ? 1.25 : 2.65),1);
+      m.material.opacity = .96*(1-u)*heat;
+    }
+  };
+
+  const ground = (q,dt) => {
+    const n = q.age, end = CRASH.fire+CRASH.smoke;
+    q.light.intensity = 8*Math.max(0,1-n/.65)+
+      Math.max(0,1-smooth((n-40)/5))*(1.15+.22*Math.sin(n*19));
+    for (let i=0;i<q.ball.length;i++) {
+      const m = q.ball[i], u = n/(.65+i%4*.13);
+      m.visible = u<1;
+      if (!m.visible) continue;
+      const r = (24+i*11)*Math.sqrt(u), a = i*2.4;
+      m.position.set(q.x+Math.cos(a)*r,35+u*(82+i*8),q.z+Math.sin(a)*r);
+      m.scale.setScalar(100+240*Math.sqrt(u));
+      m.material.opacity = .98*(1-u)**1.6;
+    }
+    for (const bit of q.chips) {
+      bit.m.visible = n<5;
+      if (!bit.m.visible) continue;
+      const flight = Math.min(n,(bit.vy+Math.sqrt(bit.vy**2+2*620*26))/620);
+      bit.m.position.set(q.x+bit.vx*flight,Math.max(2,28+bit.vy*flight-310*flight**2),q.z+bit.vz*flight);
+      bit.m.rotation.set(flight*7,flight*5,flight*9);
+    }
+    const hotDt = Math.max(0,Math.min(dt,CRASH.fire-(n-dt)));
+    if (hotDt>0 && Math.hypot(me.x-q.x,me.y,me.z-q.z)<110)
+      hurtMe(24*hotDt,'Você morreu queimado nos destroços','fogo');
+
+    if (n>=end) {
+      const y = -130*smooth((n-end)/CRASH.sink);
+      q.wreck.position.y = y;
+      q.solid.b=y; q.solid.e=y+48;
+    }
+    if (n>=end+CRASH.sink) {
+      q.wreck.visible=false;
+      q.solid.off=true;
+      q.solid.b=q.solid.e=-10000;
+      q.phase=0;
+    }
+  };
+
+  const tickOne = (q,kind,dt,t) => {
+    const pass = air1[kind];
+    if (pass.t<0 || pass.t<q.passT) q.checked=q.hide=false;
+    q.passT = pass.t;
+    if (q.hide) q.source.visible = false;
+    if (!walk) {
+      if (q.phase===1) mute(q);
+      return;
+    }
+    if (pass.t>=0 && !q.checked) {
+      const u = pass.t*(q.isJet ? 2300 : 430)-(q.isJet ? 6500 : 4300);
+      if (u>=-1400) {
+        q.checked = true;
+        if (u<=1400 && !q.phase && Math.random()<(q.isJet ? .15 : .12)) start(kind);
+      }
+    }
+    if (!q.phase) return;
+
+    q.age += dt;
+    if (q.phase===1) {
+      const u = Math.min(1,q.age/q.duration), rem = 1-u;
+      const path = u*u*(2-u), bend = u*rem*rem;
+      const p = q.falling.position;
+      p.set(q.start.x+(q.x-q.start.x)*path+q.leadX*bend,
+        q.start.y*(1-u**2.35),q.start.z+(q.z-q.start.z)*path+q.leadZ*bend);
+      const turn = q.heading-q.pose.y;
+      q.falling.rotation.set(q.pose.x-.83*smooth(u),q.pose.y+
+        Math.atan2(Math.sin(turn),Math.cos(turn))*smooth(u/.65),
+        q.pose.z+q.roll*2*PI*u,'YXZ');
+      if (q.rotor) q.rotor.rotation.y+=dt*(24-18*u);
+      if (q.tail) q.tail.rotation.x+=dt*(29-21*u);
+      if (!q.warned && q.duration-q.age<=3) {
+        q.warned = true;
+        say((q.isJet ? 'Caça' : 'Helicóptero')+' atingido. Vai cair '+
+          (q.within ? 'dentro da base' : 'no deserto')+'!',3);
+      }
+      if (u<1) whine(q,u);
+      smokeTick(q,dt,t);
+      flamesTick(q,t);
+      if (u>=1) {
+        for (const m of q.flames) m.visible=false;
+        impact(q);
+        ground(q,0);
+      }
+      return;
+    }
+    smokeTick(q,dt,t);
+    flamesTick(q,t);
+    ground(q,dt);
+  };
+
+  return {start,tick(dt,t) {
+    tickOne(jetCrash,'jet',dt,t);
+    tickOne(heliCrash,'heli',dt,t);
+  }};
+})();
+
+const crashStart = (kind,inside) => crash.start(kind,inside);
+const crashTick = (dt,t) => crash.tick(dt,t);
+const rescueFalls = () => Math.random()<.12;
+const rescueCrash = () => {
+  if (!crash.start('heli',false,true)) return false;
+  heliSet('gone');
+  heliQ.off = true;
+  return true;
+};
+
+btn('opts','Derrubar caça',() => {
+  if (!walk) go('bunker');
+  crashStart('jet');
+});
+btn('opts','Derrubar helicóptero',() => {
+  if (!walk) go('bunker');
+  crashStart('heli');
+});
+```

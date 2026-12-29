@@ -1,4 +1,4 @@
-import { CollisionWorld, PLAYER_RADIUS, PLANT_HOLD_MARGIN_UNITS, bombPlaces, defuseBases, getMaps, inSiteReach } from '@calindra-strike/shared';
+import { CollisionWorld, PLAYER_RADIUS, PLANT_HOLD_MARGIN_UNITS, bombPlaces, defuseBases, getMaps, inSiteReach, modeFitsMap } from '@calindra-strike/shared';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { NavGrid } from '../src/nav.ts';
@@ -220,7 +220,7 @@ describe('NavGrid', () => {
   });
 });
 
-for (const map of getMaps().filter(map => !map.id.startsWith('shopping'))) {
+for (const map of getMaps().filter(map => !map.id.startsWith('shopping') && modeFitsMap('defuse', map))) {
   it('routes from each laptop home to both defending sites on ' + map.id, () => {
     const world = new CollisionWorld(map);
     const nav = map === forja ? navF : map === escritorio ? navE : new NavGrid(world, map);

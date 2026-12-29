@@ -9,7 +9,7 @@ const map = getMaps().find(m => m.id === 'servidores')!;
 const world = new CollisionWorld(map);
 
 test('the server room has a solid central console, four doors with beacons and mirrored thresholds', () => {
-  assert.deepEqual(getMaps().filter(m => m.terminal || m.ductMouths), [map]);
+  assert.deepEqual(getMaps().filter(m => m.terminal || m.ductMouths).map(m => m.id), ['servidores', 'base']);
   assert.deepEqual(map.terminal, { x: 0, y: 0, z: 0 });
   assert.ok(world.hullOverlaps(0, 0, 0, STAND_HEIGHT));
   const doors = map.features.filter(f => f.kind === 'door');

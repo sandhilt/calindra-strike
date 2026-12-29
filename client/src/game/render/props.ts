@@ -1079,6 +1079,7 @@ function buildSpeakers(speakers: readonly PropOf<'speaker'>[], { statics }: Prop
     'forja-vulcao': 0x2a1f22,
     escritorio: 0xddd6c8,
     servidores: 0x415568,
+    base: 0x545b49,
     shopping: 0xe8e9e5,
     'shopping-natal': 0xe8e9e5,
   };

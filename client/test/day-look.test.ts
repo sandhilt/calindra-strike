@@ -36,7 +36,8 @@ test('the afternoon sun is low and the night has stars and a moon from another s
 
 test('night stays readable: the light that reaches a player is never far below day', () => {
   const reach = (hemi: number, exposure: number) => hemi * exposure;
-  for (const map of getMaps()) {
+  // The Base Militar is dark on purpose: its lamps are what players see by.
+  for (const map of getMaps().filter((m) => m.id !== 'base')) {
     const { day, night } = buildLooks(map.theme);
     assert.ok(reach(night.hemiIntensity, night.exposure) >= 0.6 * reach(day.hemiIntensity, day.exposure), map.id);
     assert.ok(night.fogFar === day.fogFar && night.fogNear === day.fogNear, 'night sight is not shortened');

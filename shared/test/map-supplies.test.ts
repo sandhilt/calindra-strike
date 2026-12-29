@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { CollisionWorld, PLAYER_RADIUS, STAND_HEIGHT, getMaps, inSupplyReach } from '../src/index.ts';
 
-// The gift-box stands are Shopping Valhalla features, and the Sala de Servidores catwalk, where the only other ones are.
+// The gift-box stands are Shopping Valhalla features. The two maps of processo zumbi have a pair each.
 for (const map of getMaps()) {
-  if (!map.id.startsWith('shopping') && map.id !== 'servidores') {
+  if (!map.id.startsWith('shopping') && map.id !== 'servidores' && map.id !== 'base') {
     it(`${map.id} has no supply stands`, () => {
       assert.deepEqual(map.supplies, []);
     });

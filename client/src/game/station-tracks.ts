@@ -2,6 +2,7 @@ import type { StationId } from '@calindra-strike/shared';
 import { SONGS } from './music/songs.ts';
 
 export const STATION_TRACKS: Record<StationId, { src: string }> = {
+  base: { src: '/music/base.ogg' },
   servidores: { src: '/music/servidores.ogg' },
   forja: { src: '/music/forja.ogg' },
   escritorio: { src: '/music/escritorio.ogg' },

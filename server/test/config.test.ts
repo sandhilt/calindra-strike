@@ -22,14 +22,15 @@ afterEach(() => {
 const base = { maxPlayers: 24, matchMs: 300_000, podiumMs: 5000, warmupMinPlayers: 2 };
 
 describe('map and mode selection', () => {
-  it('plays every mode on every map by default, with lunch limited to food courts', () => {
+  it('plays every compatible map and mode by default', () => {
     stubEnv('GAME_MODES', '');
     stubEnv('GAME_MODE', '');
     stubEnv('GAME_MAPS', '');
     const cfg = loadConfig();
     assert.deepEqual(cfg.modes, ['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana', 'zumbi']);
     const game = new Game({ ...base, modes: cfg.modes, maps: cfg.maps });
-    assert.equal((game.combos).length, 45); // 6 maps x 7 modes, plus hora de almoçar on the two malls and processo zumbi on the Sala
+    assert.equal(game.combos.length, 46); // 6 maps x 7 modes, plus lunch and zombies on two maps each
+    assert.deepEqual(game.combos.filter((combo) => combo.map === 6), [{ map: 6, mode: 'zumbi' }]);
     assert.deepEqual(new Set(game.combos.map((combo) => combo.mode)), new Set(['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana', 'zumbi']));
     assert.deepEqual(cfg.maps, []);
   });

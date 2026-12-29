@@ -7,7 +7,8 @@ const SHOT_HEIGHT_UNITS = 30;
 /** How far outside the shaft the shot starts, in units. */
 const OUTSIDE_UNITS = 200;
 
-for (const map of getMaps().filter((m) => m.lifts.length > 0)) {
+// The Base Militar's shafts are concrete.
+for (const map of getMaps().filter((m) => m.lifts.length > 0 && m.id !== 'base')) {
   describe(`${map.id} lift shaft`, () => {
     const world = new CollisionWorld(map);
     for (const lift of map.lifts) {

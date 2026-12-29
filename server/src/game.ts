@@ -2793,7 +2793,7 @@ export class Game {
     if (this.scoreDirty ? now - this.lastScoreSent > 250 : now - this.lastScoreSent > 2000) this.sendScores();
   }
 
-  /** Safety net: anyone who escapes the playable volume is put back in the sky. */
+  /** Safety net for players who escape the playable volume. */
   private keepInBounds(p: ServerPlayer): void {
     if (!this.outOfPlayableVolume(p.state)) return;
     if (!this.liveElimination()) this.spawn(p);
@@ -2802,7 +2802,8 @@ export class Game {
 
   private outOfPlayableVolume(s: { x: number; y: number; z: number }): boolean {
     const b = this.map.bounds;
-    return s.y < -200 || s.x < b.minX - 64 || s.x > b.maxX + 64 || s.z < b.minZ - 64 || s.z > b.maxZ + 64;
+    const lowestFloor = Math.min(0, this.map.floors[0]?.y ?? 0);
+    return s.y < lowestFloor - 200 || s.x < b.minX - 64 || s.x > b.maxX + 64 || s.z < b.minZ - 64 || s.z > b.maxZ + 64;
   }
 
   // ------------------------------------------------------------ networking

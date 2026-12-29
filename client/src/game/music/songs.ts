@@ -14,6 +14,21 @@ const PHRYGIAN = [0, 1, 3, 5, 7, 8, 10] as const;
  * song. Every number is a tuning value.
  */
 export const SONGS: Record<StationId, Song> = {
+  // Rádio Quarentena: slow phrygian pads, a heartbeat kick and a far bell that rests more than it plays.
+  base: {
+    bpm: 63, root: 38, scale: PHRYGIAN,
+    progression: [{ degree: 0 }, { degree: 0, seventh: true }, { degree: 1 }, { degree: 0 }, { degree: 5 }, { degree: 3 }, { degree: 1, seventh: true }, { degree: 0 }],
+    bars: 16,
+    drums: { kick: [1, 0, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], hat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0, 0, 0] },
+    comping: 'pad', bass: 'roots',
+    melodyRhythm: [0.7, 0, 0, 0, 0, 0, 0.35, 0, 0, 0, 0.7, 0, 0, 0, 0, 0], melodyRests: [0, 2, 5, 7],
+    instruments: {
+      lead: { wave: 'bell', attack: 0.01, decay: 1.1, sustain: 0.1, release: 1.2, cutoffHz: 2100, gain: 0.24 },
+      chords: { wave: 'saw', attack: 1.2, decay: 1.5, sustain: 0.8, release: 1.4, cutoffHz: 620, envCutoffHz: 260, gain: 0.2, detuneCents: 16, tremolo: [0.23, 0.3] },
+      bass: { wave: 'triangle', attack: 0.05, decay: 0.8, sustain: 0.6, release: 0.4, cutoffHz: 420, gain: 0.42 },
+    },
+    echo: [1.5, 0.45, 0.35], drumGain: 0.5, seed: 1313,
+  },
   // Rádio Ping: a clipped arpeggio against a steady pulse, with a delayed bell answering it.
   servidores: {
     bpm: 112,

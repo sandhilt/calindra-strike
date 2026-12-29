@@ -1,6 +1,6 @@
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, CTF_DELIVERY_RADIUS_UNITS, PLAYER_RADIUS, createPlayerState, ctfBases, getMaps, BTN, WEAPON, type FlagState, type ServerMsg } from '@calindra-strike/shared';
+import { CollisionWorld, CTF_DELIVERY_RADIUS_UNITS, PLAYER_RADIUS, createPlayerState, ctfBases, getMaps, modeFitsMap, BTN, WEAPON, type FlagState, type ServerMsg } from '@calindra-strike/shared';
 import { BotBrain, pickCtfGoal, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { NavGrid } from '../src/nav.ts';
 import { Game } from '../src/game.ts';
@@ -60,7 +60,7 @@ it('visible enemy engagement still wins over CTF navigation', () => {
 });
 
 const CAPTURE_BUDGET_TICKS = 60 * 180;
-for (const map of getMaps()) {
+for (const map of getMaps().filter((m) => modeFitsMap('ctf', m))) {
   it('nav reaches each CTF base from the opposite spawn half on ' + map.id, () => {
     const world = new CollisionWorld(map);
     const nav = new NavGrid(world, map);

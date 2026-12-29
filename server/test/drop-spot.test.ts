@@ -67,7 +67,7 @@ describe('reachableDropSpot', () => {
     });
   }
 
-  for (const map of getMaps()) {
+  for (const map of getMaps().filter((m) => !m.onFootOnly)) {
     it(`never moves a drop that already lies on ground a walker can reach on ${map.id}`, () => {
       const { world, nav } = navOf(map.id);
       const base = map.flagBases[0];

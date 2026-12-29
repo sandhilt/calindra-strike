@@ -6,9 +6,9 @@ Each stage leaves the mode playable, with tests, docs, `FORK_CHANGES.md` and its
 
 | Stage | What | State |
 | --- | --- | --- |
-| 1 | The base as a real map (`base`): surface, bunker, ducts, S1 to S4, mine. Lifts on the server clock. Leaving = reaching the helipad after the reboot | in progress |
-| 2 | How a round opens: scattered on foot on a lovely day, one player falls ill and turns, the horde follows, night falls and stays | in progress |
-| 3 | Barriers and power: doors, hatches, fire shutters, panels, blackout, called lift, zombies cannot ride it | |
+| 1 | The base as a real map (`base`): surface, bunker, ducts, S1 to S4, mine. Lifts on the server clock. Leaving = reaching the helipad after the reboot | done, not yet seen in a browser |
+| 2 | How a round opens: scattered on foot on a lovely day, one player falls ill and turns, the horde follows, night falls and stays | done, not yet seen in a browser |
+| 3 | Barriers and power: doors, hatches, fire shutters, panels, blackout, called lift, zombies cannot ride it. Cards come here too, since the doors need them | core done (`barriers.ts`, `lift.ts`), server and client in progress |
 | 4 | The escape: turrets, Code Red, helicopter, parts, fuel, satellite, civilians | |
 | 5 | Hazards: short circuit, radiation spill, flood and diving, quake, lava, shock, duct events, mines, lightning, nitrogen, falling aircraft, contamination, damage icons | |
 | 6 | Cards, equipment, guns and rewards, hidden finds, patients, the reactor game | |
@@ -28,3 +28,17 @@ Each stage leaves the mode playable, with tests, docs, `FORK_CHANGES.md` and its
 `oracle/solids.json` and `oracle/layout.json` are exported from the approved preview (v23). `node retomada/oracle/compare.mjs base` compares the built map with it on a voxel grid.
 
 `regras/` holds the exact numbers and behaviour of each system, read from the preview code.
+
+## Decisions where the preview and the design differ
+
+- The reboot is held for 3 s and starts again when released or hurt, as the mode already does. The preview's single press is dropped.
+- One life a round, as the mode already does. The preview's respawn in the bunker is dropped.
+- The base ends by its 8 minute clock. The escape needs the reboot first.
+- Everything that breaks starts whole again each round: doors, lifts, fires, leaks and floods. The preview carried them over.
+- Nothing breaks during the calm.
+
+## Found on the way
+
+- `move_to` at the terminal's own point answers the storey below (`NavGrid.standTarget` uses plain `nearest`). Fix it with the MCP work of stage 8.
+- Survivor bots reboot the base but do not leave by the helipad within a minute. Check it in stage 4.
+- The vehicle gates are fixed and shut. They open when the desert around the base becomes playable, with the mines of stage 5.

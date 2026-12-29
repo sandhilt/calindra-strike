@@ -18,7 +18,7 @@ function setup(mapId: string) {
 }
 
 describe('drop points keep out of the lift shafts', () => {
-  for (const map of getMaps().filter((m) => m.lifts.length > 0)) {
+  for (const map of getMaps().filter((m) => m.lifts.length > 0 && !m.onFootOnly)) {
     it(`${map.id} never drops a player over a shaft, with rivals on foot to score against`, () => {
       const { game, join } = setup(map.id);
       const a = join('A');

@@ -1,4 +1,7 @@
-import { type CollisionWorld, eyeHeight, PLAYER_RADIUS, type PlayerState, spawnScore, STANCE, STEP_SIZE, type Vec3, ZOMBIE_SCATTER_RELAX, ZOMBIE_SCATTER_UNITS } from '@calindra-strike/shared';
+import {
+  type CollisionWorld, eyeHeight, PLAYER_RADIUS, type PlayerState, spawnScore, STANCE, STAND_HEIGHT, STEP_SIZE, type Vec3,
+  ZOMBIE_SCATTER_RELAX, ZOMBIE_SCATTER_UNITS,
+} from '@calindra-strike/shared';
 import { hasLineOfSight, sightHeights } from './bot.ts';
 import type { NavGrid } from './nav.ts';
 
@@ -61,7 +64,9 @@ export function mouthFooting(world: CollisionWorld, mouths: readonly (Vec3 & { y
   for (const mouth of mouths) {
     const x = mouth.x + MOUTH_DEPTH_UNITS * Math.sin(mouth.yaw);
     const z = mouth.z + MOUTH_DEPTH_UNITS * Math.cos(mouth.yaw);
-    const spot = { x, y: Math.max(0, world.groundBelow(x, mouth.y + STEP_SIZE, z, PLAYER_RADIUS)), z, yaw: mouth.yaw };
+    const y = world.groundBelow(x, mouth.y + STEP_SIZE, z, PLAYER_RADIUS);
+    if (y < mouth.y - STEP_SIZE || world.hullOverlaps(x, y, z, STAND_HEIGHT)) continue;
+    const spot = { x, y, z, yaw: mouth.yaw };
     const free = !taken(spot, others);
     // A survivor sees whoever steps out, so the line is tried from the grille, not from inside the duct.
     const score = spawnScore({ x: mouth.x, y: mouth.y + eye, z: mouth.z }, survivors, sees);

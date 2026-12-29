@@ -20,6 +20,12 @@ test('the full beat, replay and fall fit inside a deathmatch respawn', () => {
   assert.ok(REPLAY_BEAT_MS + REPLAY_BEFORE_MS + REPLAY_AFTER_MS < RESPAWN_TICKS * TICK_MS);
 });
 
+test('a match with replays turned off arms none, however good the clip', () => {
+  const clip = historyUntil(1500).cut(1500, kill);
+  assert.equal(armReplay(clip, 0).kind, 'armed');
+  assert.equal(armReplay(clip, 0, true).kind, 'off');
+});
+
 test('history expires by server time even with sparse snapshots', () => {
   const history = historyUntil(1000);
   history.shot(1000, shot(2));

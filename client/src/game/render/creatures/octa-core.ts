@@ -2,10 +2,10 @@ import { THREE, taper, osc, mix, bump, LOOP, type Builder, type Pose, type Point
 
 export const name = 'Octa-core';
 
-const skin = 0x1d2650, ridge = 0x34497f, ink = 0x0d1024, gold = 0xffdc69, pearl = 0xfff4ca;
-const copper = 0xe08a4a, steel = 0x8795a8, frame = 0x1b2036, pad = 0xffc65a;
+const skin = 0x12161f, ridge = 0x252e38, ink = 0x05070a, gold = 0xbfb47c, pearl = 0xc4c0a0;
+const copper = 0x5a3a28, steel = 0x3a434b, frame = 0x0d1114, pad = 0x4f4026;
 /** One colour per core. The same colour rings the arm that core drives. */
-const CORES = [0x5ff0d0, 0x4fb8ff, 0x5ff0d0, 0x4fb8ff, 0x8f7dff, 0x5ff0d0, 0x4fb8ff, 0x8f7dff];
+const CORES = [0x5f8f96, 0x35566a, 0x5f8f96, 0x35566a, 0x2a4252, 0x5f8f96, 0x35566a, 0x2a4252];
 const ARMS = 8, JOINTS = 5, FAN = [0, 21.6, 7.4];
 const armAngle = (i: number): number => ((i + 0.5) * Math.PI) / 4;
 
@@ -31,7 +31,7 @@ export function build(b: Builder): void {
     b.box(21, 1.6, 17, steel, { y: 13.6 });
     for (let i = 0; i < 7; i++) b.box(1.5, 1.3, 0.5, pad, { x: (i - 3) * 2.7, y: 13.6, z: 8.6 });
     // Tower cooler: stacked fins with copper heat pipes through them
-    for (let i = 0; i < 8; i++) b.box(20, 0.6, 9, i % 3 === 1 ? 0xaab6c6 : steel, { y: 15.8 + i * 1.62, z: 0 });
+    for (let i = 0; i < 8; i++) b.box(20, 0.6, 9, i % 3 === 1 ? 0x4a545c : steel, { y: 15.8 + i * 1.62, z: 0 });
     for (const x of [-8.4, 8.4]) for (const z of [-2.4, 2.4]) {
       b.add(taper([[x * 0.8, 12, z], [x, 16, z], [x, 22, z], [x, 28.6, z]], 0.95, 0.95, 8, 6), copper);
       oval(copper, x, 28.6, z, 1, 0.9, 1);
@@ -44,7 +44,7 @@ export function build(b: Builder): void {
   b.on('fan', () => {
     for (let i = 0; i < 7; i++) {
       const blade = new THREE.BoxGeometry(2.2, 4, 0.3).rotateY(0.55).translate(0, 3.5, 0).rotateZ((i * 2 * Math.PI) / 7);
-      b.add(blade, 0x4d5f96, { x: FAN[0], y: FAN[1], z: FAN[2] });
+      b.add(blade, 0x1f2833, { x: FAN[0], y: FAN[1], z: FAN[2] });
     }
     b.cylinder(1.6, 1.6, 1.2, 12, ink, { x: FAN[0], y: FAN[1], z: FAN[2] + 0.2, rx: Math.PI / 2 });
     b.cylinder(1, 1, 0.5, 8, gold, { x: FAN[0], y: FAN[1], z: FAN[2] + 1, rx: Math.PI / 2 });
@@ -62,8 +62,8 @@ export function build(b: Builder): void {
     const yaw = s * 0.5, eye = s < 0 ? 'eyeL' : 'eyeR', pupil = s < 0 ? 'pupilL' : 'pupilR';
     b.bone(eye, [s * 9.6, -1.4, 10], 'mantle'); b.bone(pupil, [s * 10.8, -1.4, 13], eye);
     b.on('mantle', () => oval(ridge, s * 9.2, -1.8, 8.4, 5.4, 5.2, 4.4, yaw));
-    b.on(eye, () => { oval(ink, s * 9.6, -1.4, 10.4, 4.3, 3.9, 3, yaw); oval(gold, s * 10.1, -1.4, 11.5, 3.6, 2.9, 2.5, yaw); });
-    b.on(pupil, () => { oval(ink, s * 10.9, -1.4, 13.5, 2.9, 0.8, 0.75, yaw); oval(pearl, s * 10.9 - 0.9, -0.3, 13.6, 0.55, 0.5, 0.45); });
+    b.on(eye, () => { oval(ink, s * 9.6, -1.4, 10.4, 4.3, 3.9, 3, yaw); oval(gold, s * 10.1, -1.4, 11.9, 2.3, 1.9, 2.1, yaw); });
+    b.on(pupil, () => { oval(ink, s * 10.9, -1.4, 13.5, 1.6, 0.55, 0.75, yaw); oval(pearl, s * 10.9 - 0.9, -0.3, 13.6, 0.25, 0.25, 0.25); });
   }
 
   // Eight arms at even angles, open like the legs of a chip, each ringed in its core's colour.

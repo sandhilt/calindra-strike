@@ -2,12 +2,12 @@ import { THREE, taper, vec, osc, mix, bump, type Builder, type Pose, type Point 
 
 export const name = 'Deadlock';
 
-const EEL_A = 0x1b1730;
-const EEL_B = 0x331628;
-const STEEL = 0x4b5668;
-const BRASS = 0xd49b35;
-const EYE = 0xffe44d;
-const ALERT = 0xff4638;
+const EEL_A = 0x151624;
+const EEL_B = 0x260f18;
+const STEEL = 0x2b3138;
+const BRASS = 0x463620;
+const EYE = 0xbfb468;
+const ALERT = 0x9c241c;
 
 const CHAIN_JOINTS = 16;
 // Joint indices along each 16-bone chain matching the arc-length position of each padlock collar.

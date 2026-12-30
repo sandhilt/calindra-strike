@@ -2,12 +2,12 @@ import { THREE, taper, vec, osc, mix, bump, type Builder, type Pose, type Point 
 
 export const name = 'Heisenbug';
 
-const SOLID = 0x1a142b;
-const SOLID2 = 0x352754;
-const METAL = 0x4b566d;
-const WIRE = 0x6cecff;
-const LENS = 0xfff39e;
-const GLOW2 = 0xc56eff;
+const SOLID = 0x120d1c;
+const SOLID2 = 0x1d1729;
+const METAL = 0x2c3139;
+const WIRE = 0x567a80;
+const LENS = 0xb8b080;
+const GLOW2 = 0x5d3a70;
 
 function orientY(geo: THREE.BufferGeometry, dir: THREE.Vector3) {
   const n = dir.clone().normalize();
@@ -398,13 +398,13 @@ export function build(b: Builder): void {
 
     // Hypnotic glowing moth eye-spot on solid left forewing
     const spotL = wingPt(-20.4, 13.8, 0.85);
-    const spotOuter = new THREE.CylinderGeometry(3.5, 3.5, 0.45, 14);
+    const spotOuter = new THREE.CylinderGeometry(2.6, 2.6, 0.45, 14);
     spotOuter.rotateX(Math.PI / 2);
     b.add(spotOuter, GLOW2, { x: spotL[0], y: spotL[1], z: spotL[2], ry: -wingTilt });
-    const spotMid = new THREE.CylinderGeometry(2.3, 2.3, 0.58, 12);
+    const spotMid = new THREE.CylinderGeometry(1.3, 1.3, 0.58, 12);
     spotMid.rotateX(Math.PI / 2);
     b.add(spotMid, LENS, { x: spotL[0], y: spotL[1], z: spotL[2] + 0.1, ry: -wingTilt });
-    const spotCore = new THREE.CylinderGeometry(1.05, 1.05, 0.7, 10);
+    const spotCore = new THREE.CylinderGeometry(0.55, 0.55, 0.7, 10);
     spotCore.rotateX(Math.PI / 2);
     b.add(spotCore, SOLID, { x: spotL[0], y: spotL[1], z: spotL[2] + 0.18, ry: -wingTilt });
   });

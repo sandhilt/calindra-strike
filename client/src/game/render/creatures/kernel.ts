@@ -2,8 +2,8 @@ import { THREE, taper, osc, mix, bump, type Builder, type Pose, type Point } fro
 
 export const name = 'Kernel';
 
-const husk=0x201c35, plate=0x493956, bevel=0xb17754, seed=0xa13959;
-const pupil=0x100d22, fire=0xffcd55, spark=0xfff7c2;
+const husk=0x0f0d15, plate=0x251d29, bevel=0x3c2c22, seed=0x3c1218;
+const pupil=0x060509, fire=0xa8401c, spark=0xaaa684;
 
 // The front ring has eight petals, the back ring seven, each at its own angle round the core.
 const frontAngle=(i: number)=>(i+0.5)*Math.PI/4;
@@ -39,7 +39,7 @@ function petal(b: Builder, angle: number, stations: readonly Station[], color: T
   b.add(geo,color);
   b.add(taper(ridge,0.85,0.24,14,5),bevel);
   const [x,y,z]=ridge[3];
-  b.add(new THREE.OctahedronGeometry(1.6,1),fire,{x,y,z,sy:1.55});
+  b.add(new THREE.OctahedronGeometry(1.05,1),fire,{x,y,z,sy:1.55});
 }
 
 // Tilts a petal about its own tangent by theta radians; positive opens it outward.
@@ -88,11 +88,11 @@ export function build(b: Builder): void {
   b.bone('pupil',[0,5,18],'eye');
   b.on('eye',()=>{
     oval(husk,0,5,12,10,9,5);
-    oval(fire,0,5,14,8.6,7.7,5);
+    oval(pupil,0,5,14,8.6,7.7,5);
   });
   b.on('pupil',()=>{
-    oval(pupil,0,5,18,2.7,6.4,2.3);
-    oval(spark,-1.3,7.5,20,1.3,1.3,0.75);
+    oval(fire,0,5,18,2.4,2.2,1.9);
+    oval(pupil,0,5,19.7,0.7,2.3,0.6);
   });
 }
 

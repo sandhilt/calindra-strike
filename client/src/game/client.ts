@@ -2635,8 +2635,8 @@ export class ClientGame {
   private updateDogBarks(state: RewardState, dt: number): void {
     const dog = state.dogs.find((d) => d.owner === this.myId && d.left > 0);
     const hunting = dog !== undefined && this.alive && !this.spectator && dogHunts(this.me, this.visibleZombies());
-    if (dog && this.dogBarks.update(dt, hunting)) this.sfx.dogBark(dog.at);
-    else this.dogBarks.update(dt, false);
+    const due = this.dogBarks.update(dt, hunting);
+    if (dog && due) this.sfx.dogBark(dog.at);
   }
 
   /** Where the zombies the viewer can see stand, in zombie process. */

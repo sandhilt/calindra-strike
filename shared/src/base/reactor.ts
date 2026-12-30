@@ -1,5 +1,5 @@
 import { TICK_RATE } from '../constants.ts';
-import type { Vec3 } from '../math.ts';
+import { clamp, lerp, type Vec3 } from '../math.ts';
 import type { BaseRewards } from '../maps/base/rewards.ts';
 import { USE_HEIGHT_UNITS } from './interactions.ts';
 
@@ -149,4 +149,15 @@ export function stepReactor(
   const elapsed = game.elapsed + 1;
   const phase = elapsed / TICK_RATE * angularRate(heat, game.hits);
   return { state: { ...state, heat, game: { ...game, elapsed, phase, pressed: false } }, event: null };
+}
+
+/* Tuning: the disasters' countdowns run this many times faster while the being is hot, from the heat it wakes at to the limit. */
+export const DISASTER_PACE_AT_WAKE = 1.5;
+export const DISASTER_PACE_AT_LIMIT = 3;
+
+/** How much faster the base's disaster countdowns run now. 1 while the being sleeps, also while its heat falls after a loss. */
+export function disasterPace(view: ReactorView): number {
+  if (view.kind !== 'hot') return 1;
+  const share = clamp((view.heat - HEAT_START) / (HEAT_MAX - HEAT_START), 0, 1);
+  return lerp(DISASTER_PACE_AT_WAKE, DISASTER_PACE_AT_LIMIT, share);
 }

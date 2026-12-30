@@ -1,7 +1,7 @@
 import {
   CACHE_RESTOCK_TICKS, LOCKER_RESTOCK_TICKS, NO_BUFFS, RESTING_BOONS, RESTING_REACTOR, WEAPON,
   REACTOR_BLACKOUT_TICKS, REACTOR_IMMUNE_TICKS, REACTOR_LEAVE_UNITS, REACTOR_REACH_UNITS,
-  atReactorPlace, callDog, canUseRewards, dealPatients, dropReactorItems, grantBuff, hasBuffs, pressReactor, rewardChoice,
+  atReactorPlace, callDog, canUseRewards, dealPatients, disasterPace, dropReactorItems, grantBuff, hasBuffs, pressReactor, rewardChoice,
   rewardDamageShare, rewardPaceShare, rewardRows, rewardTakenShare, startReactorGame, stepBoons, stepBuffs, stepDog,
   stepGear, stepReactor, takeBoon, takeGear, takeReactorItem,
   type BaseRewards, type BoonKind, type Boons, type BuffKind, type Buffs, type CacheKind, type Dog, type DogBite,
@@ -183,6 +183,8 @@ export class RewardsDirector {
   immune(id: number): boolean { return (this.buffs.get(id)?.immune ?? 0) > 0; }
   paceShare(id: number): number { return rewardPaceShare(this.buffs.get(id) ?? NO_BUFFS); }
   turretsCool(): boolean { return this.active && this.reactor.kind === 'calm' && this.reactor.cool > 0; }
+  /** How much faster the base's disasters run now: the being's heat, 1 while it sleeps. */
+  reactorPace(): number { return this.active ? disasterPace(this.reactor) : 1; }
 
   private world(user?: RewardUser): RewardWorld {
     return {

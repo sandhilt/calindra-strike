@@ -15,10 +15,11 @@ test('reward notices use the rule text and target private messages at their owne
 });
 
 test('reactor outcomes distinguish heat, miss, sample, and stable notices', () => {
-  assert.equal(rewardNotice({ kind: 'reactor', phase: 'hot' }, 1)?.text, 'O reator está esquentando e o ser acordou! Pegue boro e reagente.');
+  assert.equal(rewardNotice({ kind: 'reactor', phase: 'hot' }, 1)?.text,
+    'O reator está esquentando e o ser acordou! Pegue boro e reagente. Agitado, ele traz desastres mais rápidos.');
   assert.equal(rewardNotice({ kind: 'reactor', phase: 'overheated' }, 1)?.text, 'O reator passou do limite! Blackout e vazamento radioativo.');
   assert.equal(rewardNotice({ kind: 'reactor-game', target: 1, station: 'core', phase: 'stable' }, 1)?.text,
-    'Reator estável! OOM Killer sem superaquecer por 120 s e você imune por 60 s.');
+    'Reator estável! OOM Killer sem superaquecer por 120 s e você imune por 60 s. Os desastres voltam ao ritmo normal.');
   assert.equal(rewardNotice({ kind: 'reactor-game', target: 2, station: 'core', phase: 'miss' }, 1), null);
 });
 

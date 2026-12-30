@@ -48,6 +48,8 @@ export interface HazardInput {
   /** Hail level on open ground, already faded by weather blending. */
   readonly weatherHail?: number;
   readonly bodies: readonly HazardBody[];
+  /** How much faster the disasters' countdowns run this tick: 1 when calm, see `disasterPace`. */
+  readonly pace?: number;
   /** Whether a roof covers a point: roofed bodies and spots are safe from lightning. */
   readonly roofed: (at: Vec3) => boolean;
   /** Whether a solid stands within `units` above a point: a drip spot under one is refused. */
@@ -144,6 +146,9 @@ interface Zap {
   readonly pulsing: boolean;
 }
 
+/** The countdown after `extra` faster ticks: never below 1, so the event comes on this tick rather than never. */
+const hastenNext = (next: number, extra: number): number => Math.max(1, next - extra);
+
 const unseeded = (): number => {
   throw new Error('HazardDirector: call reset(random) before the first step');
 };
@@ -197,6 +202,10 @@ export class HazardDirector {
   private activeTicks = 0;
   private lastBigTick = Number.NEGATIVE_INFINITY;
   private powered = true;
+  /** Extra countdown ticks this tick, from the pace; set by `step`. */
+  private extra = 0;
+  /** The part of a tick the pace has not yet turned into a whole extra tick. */
+  private paceCarry = 0;
 
   constructor({ places }: HazardDirectorOptions) {
     this.places = places;
@@ -229,12 +238,15 @@ export class HazardDirector {
     this.activeTicks = 0;
     this.lastBigTick = Number.NEGATIVE_INFINITY;
     this.powered = true;
+    this.extra = 0;
+    this.paceCarry = 0;
   }
 
   /** One tick of every rule. Nothing happens, and nothing hurts, before the round is active. */
   step(input: HazardInput): HazardStep {
     this.tick++;
     this.powered = input.powered;
+    this.extra = input.active ? this.extraTicks(input.pace ?? 1) : 0;
     if (input.active) this.activeTicks++;
     const out: Out = { events: [], harm: [], orders: [] };
     const { bodies, active } = input;
@@ -417,8 +429,21 @@ export class HazardDirector {
   /* Timers and their starts. Each one counts only while `onFoot`, as the preview does, and a start it fires while one of
      its own events runs is refused by the rule module itself. */
 
+  /** The countdown to the next event, hastened on a tick its rule counts. A running event keeps its own length. */
+  private hasten<S extends { readonly next: number }>(timer: S, counting: boolean): S {
+    return counting && this.extra > 0 ? { ...timer, next: hastenNext(timer.next, this.extra) } : timer;
+  }
+
+  /** Whole extra countdown ticks for this tick. The fraction carries on, so a pace of 1.5 adds one every other tick. */
+  private extraTicks(pace: number): number {
+    this.paceCarry += Math.max(0, pace - 1);
+    const whole = Math.floor(this.paceCarry);
+    this.paceCarry -= whole;
+    return whole;
+  }
+
   private stepAccidents(bodies: readonly HazardBody[], onFoot: boolean, sources: readonly RadSource[], out: Out): void {
-    const step = stepAccidents(this.accidents, {
+    const step = stepAccidents(this.hasten(this.accidents, onFoot), {
       active: onFoot,
       bodies,
       wrecks: this.places.wrecks,
@@ -434,8 +459,9 @@ export class HazardDirector {
 
   private stepQuake(bodies: readonly HazardBody[], onFoot: boolean, out: Out): void {
     const running = this.quake.shake !== null;
-    const step = stepQuake(this.quake, {
-      active: onFoot && (running || this.bigOpen()),
+    const active = onFoot && (running || this.bigOpen());
+    const step = stepQuake(this.hasten(this.quake, active), {
+      active,
       sites: this.places.rubble,
       bodies,
       random: this.random,
@@ -459,7 +485,8 @@ export class HazardDirector {
 
   private stepLava(onFoot: boolean, out: Out): void {
     const running = this.lava.clock !== null;
-    const step = stepLava(this.lava, { active: onFoot && (running || this.bigOpen()), flood: this.flood.level, random: this.random });
+    const active = onFoot && (running || this.bigOpen());
+    const step = stepLava(this.hasten(this.lava, active), { active, flood: this.flood.level, random: this.random });
     this.lava = step.state;
     for (const e of step.events) {
       if (e.kind === 'erupted') this.startBig();
@@ -469,8 +496,9 @@ export class HazardDirector {
 
   private stepShortCircuit(onFoot: boolean, out: Out): void {
     const running = this.short.phase !== 'idle';
-    const step = stepShort(this.short, {
-      active: onFoot && (running || this.bigOpen()),
+    const active = onFoot && (running || this.bigOpen());
+    const step = stepShort(this.hasten(this.short, active), {
+      active,
       powered: this.powered,
       blocked: this.spill.phase !== 'idle',
       flooding: this.flood.filling,
@@ -483,7 +511,7 @@ export class HazardDirector {
   }
 
   private stepSpill(onFoot: boolean, out: Out): void {
-    const step = stepSpill(this.spill, {
+    const step = stepSpill(this.hasten(this.spill, onFoot), {
       active: onFoot,
       powered: this.powered,
       blocked: this.short.phase !== 'idle',
@@ -509,7 +537,7 @@ export class HazardDirector {
   private stepShock(bodies: readonly HazardBody[], onFoot: boolean, out: Out): void {
     const before = this.shock;
     const spot = before.phase === 'idle' ? this.nearestCable(bodies) : 0;
-    const step = stepShock(before, { active: onFoot, powered: this.powered, spot, random: this.random });
+    const step = stepShock(this.hasten(before, onFoot), { active: onFoot, powered: this.powered, spot, random: this.random });
     this.shock = step.state;
     for (const e of step.events) {
       if (e.kind === 'loosed') out.events.push({ kind: 'shock', phase: 'loose', spot: e.spot });
@@ -536,7 +564,7 @@ export class HazardDirector {
   private stepNitrogen(bodies: readonly HazardBody[], active: boolean, out: Out): void {
     const before = this.nitrogen;
     const people = bodies.filter((b) => !b.zombie);
-    const step = stepNitrogen(before, { active, rooms: this.places.nitrogenRooms, bodies: people, random: this.random });
+    const step = stepNitrogen(this.hasten(before, active), { active, rooms: this.places.nitrogenRooms, bodies: people, random: this.random });
     this.nitrogen = step.state;
     for (const e of step.events) {
       if (e.kind === 'leaked') out.events.push({ kind: 'nitrogen', phase: 'leaked', room: e.room });
@@ -579,6 +607,7 @@ export class HazardDirector {
       return;
     }
     if (!onFoot) return;
+    if (this.extra > 0) this.blackoutNext = hastenNext(this.blackoutNext, this.extra);
     if (this.blackoutNext > 1) {
       this.blackoutNext--;
       return;

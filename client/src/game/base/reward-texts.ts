@@ -37,7 +37,7 @@ export function rewardNotice(event: RewardEvent, viewer: number): RewardNotice |
       return event.target === viewer ? notice('O cachorro farejou outra branch e foi embora', 'warn') : null;
     case 'reactor':
       return event.phase === 'hot'
-        ? notice('O reator está esquentando e o ser acordou! Pegue boro e reagente.', 'warn')
+        ? notice('O reator está esquentando e o ser acordou! Pegue boro e reagente. Agitado, ele traz desastres mais rápidos.', 'warn')
         : notice('O reator passou do limite! Blackout e vazamento radioativo.', 'bad');
     case 'reactor-item':
       return event.target === viewer ? notice(`Você pegou: ${itemName(event.item)}`, 'good') : null;
@@ -48,7 +48,7 @@ export function rewardNotice(event: RewardEvent, viewer: number): RewardNotice |
         case 'hit': return notice('Acertou o ritmo do reator.', 'good');
         case 'miss': return notice('O ponteiro passou do verde. O reator esquentou.', 'warn');
         case 'sample': return notice('O ser se acalmou. Leve a amostra e o boro ao reator.', 'good');
-        case 'stable': return notice('Reator estável! OOM Killer sem superaquecer por 120 s e você imune por 60 s.', 'good');
+        case 'stable': return notice('Reator estável! OOM Killer sem superaquecer por 120 s e você imune por 60 s. Os desastres voltam ao ritmo normal.', 'good');
       }
     default:
       return assertNever(event);

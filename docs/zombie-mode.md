@@ -114,8 +114,11 @@ Decided:
 - **Earthquake** and **lava** are two events. They can come together or alone. Rubble blocks passages, and lava comes up through the floor drains.
 - **Electric shock:** the breaker is the fuse box the base already had, on a wall.
 - **Ducts** have events of their own, with several kinds of damage.
+- **More disasters while the being is agitated** (2026-12-30). From the moment the reactor turns hot until the players calm it, the countdowns to the next disaster run faster, more so as the heat climbs. A running event keeps its length.
 
 Chosen: fire and spill never run together. Rubble blocks one tunnel and never both. The infirmary, morgue, warehouse, armoury, reactor and laboratory are the rooms that can seal, and their ducts are the way out.
+
+Chosen (2026-12-30): while the reactor is hot the countdowns run 1.5 times as fast at its wake heat and 3 times at the limit, in a straight line between (`disasterPace`, `DISASTER_PACE_AT_WAKE` and `DISASTER_PACE_AT_LIMIT` in `shared/src/base/reactor.ts`). Calm, and the heat falling after a loss, run at 1. Only the countdowns to the next accident, quake, lava, short circuit, spill, loose cable, nitrogen leak and blackout speed up. Ducts, mines, drips, lightning, hail and the mine lamps keep their timers. The extra ticks are whole and carry their fraction, so 1.5 adds one tick every other tick, and they count only on ticks whose timer is counting (someone on foot). In a 20-minute simulation of one person standing in the open, seeds 1 to 3, the disasters started 27 to 31 times at pace 1 and 75 to 78 times at pace 3 (`server/test/hazard-pace.test.ts`).
 
 ## Turrets and Code Red
 

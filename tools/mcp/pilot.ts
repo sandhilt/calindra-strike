@@ -2,6 +2,7 @@ import {
   createPlayerState,
   ctfBases,
   getMap,
+  mapErupts,
   PLAYER_RADIUS,
   RF_DROP,
   RF_PROTECT,
@@ -128,7 +129,7 @@ export class Pilot {
       supplies: map.supplies.map((stand, i) => ({ ...stand, ready: (view.supplies[i] ?? 0) === 0 })),
       ctfBases: backpacks,
       eruption: eruptionOf(view, this.tick),
-      shelterField: shelterFieldOf(nav),
+      shelterField: mapErupts(map) ? shelterFieldOf(nav) : undefined,
       shelterClaims: this.shelterClaims,
     });
     if (this.brain.directiveEnded) return idle;

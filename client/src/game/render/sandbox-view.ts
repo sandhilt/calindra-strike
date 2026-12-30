@@ -30,6 +30,8 @@ const EYE_SHUT_Y = 0.08;
 const BOB_UNITS = 1.5;
 /** Mean radius of the puddle round a broken tube. */
 const PUDDLE_UNITS = 56;
+const LAMP_POOL = 'sandbox-lamp-glow';
+const MIST_SPOTS = [{ x: -1560, z: -120 }, { x: -1420, z: 150 }, { x: -1640, z: 20 }, { x: -1500, z: 60 }] as const;
 
 const COLOUR = {
   asleep: 0x1f6b3a,
@@ -37,6 +39,17 @@ const COLOUR = {
   soothed: 0x39ff8a,
   lamp: 0xf2eaff,
 } as const;
+
+/** Meshes a tier may have or not, with what they own. */
+interface Layers {
+  readonly meshes: readonly THREE.Mesh[];
+  readonly owned: readonly { dispose(): void }[];
+}
+
+function dropLayers(layers: Layers): void {
+  for (const mesh of layers.meshes) mesh.removeFromParent();
+  for (const resource of layers.owned) resource.dispose();
+}
 
 /** One creature, built and kept for its tube while the round lasts. */
 interface Sleeper {
@@ -80,12 +93,13 @@ export class SandboxView {
   private readonly drips: THREE.InstancedMesh;
   private readonly plateUv: THREE.BufferAttribute;
   private readonly plateTubes: readonly number[];
-  private readonly lampGlow: THREE.Mesh;
   private readonly screen: THREE.Mesh;
   private screenTexture: THREE.CanvasTexture | null = null;
   private screenKey = '';
   private readonly pendulum: THREE.Group;
-  private mist: THREE.Mesh[] = [];
+  /** The transparent layers (glass, jars, the lamp's pool), only on the tiers with the neon wash. */
+  private layers: Layers | null = null;
+  private mist: Layers | null = null;
   private occupants: readonly number[] = [];
   private specimen = -1;
   private statusKey = '';
@@ -108,10 +122,10 @@ export class SandboxView {
     this.plateUv = this.buildPlates();
     this.lamps = this.buildStatusLamps();
     this.drips = this.buildDrips();
-    this.lampGlow = this.buildLampGlow();
     this.screen = this.buildScreen();
     this.pendulum = this.buildPendulum();
-    this.buildMist();
+    this.setLayers(profile.neonWash);
+    this.setMist(profile.sandboxMist);
     this.group.visible = false;
   }
 
@@ -120,7 +134,8 @@ export class SandboxView {
     if (this.disposed) return;
     this.profile = profile;
     for (const sleeper of this.sleepers) if (sleeper) setSpecimenSkin(sleeper.paint, profile.neonWash);
-    if (profile.sandboxMist !== this.mist.length > 0) this.buildMist();
+    if (profile.neonWash !== (this.layers !== null)) this.setLayers(profile.neonWash);
+    if (profile.sandboxMist !== (this.mist !== null)) this.setMist(profile.sandboxMist);
   }
 
   /** Draws the room for the eye. Far away or on another floor, it skips all the work and releases its creatures after a while. */
@@ -148,6 +163,7 @@ export class SandboxView {
   dispose(): void {
     if (this.disposed) return;
     this.releaseAll();
+    for (const layers of [this.layers, this.mist]) if (layers) dropLayers(layers);
     for (const resource of this.owned) resource.dispose();
     this.screenTexture?.dispose();
     this.disposed = true;
@@ -166,7 +182,7 @@ export class SandboxView {
       paper: make(new THREE.MeshStandardMaterial({ color: 0xd9d3bd, roughness: 0.9 })),
       jar: make(new THREE.MeshStandardMaterial({ color: 0x9fe8c0, roughness: 0.1, transparent: true, opacity: 0.28, depthWrite: false })),
       liquid: make(new THREE.MeshStandardMaterial({ color: 0x2a6a24, emissive: 0x2c5a10, emissiveIntensity: 0.4, roughness: 0.15 })),
-      slime: make(new THREE.MeshStandardMaterial({ color: 0x1d4a1c, emissive: 0x2c5a10, emissiveIntensity: 0.28, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })),
+      slime: make(new THREE.MeshStandardMaterial({ color: 0x1d4a1c, emissive: 0x2c5a10, emissiveIntensity: 0.28, roughness: 0.12, metalness: 0.15, side: THREE.DoubleSide })),
       cable: make(new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.7 })),
       strap: make(new THREE.MeshStandardMaterial({ color: 0x4a2a1c, roughness: 0.8 })),
       grille: make(new THREE.MeshStandardMaterial({ color: 0x5a6269, metalness: 0.6, roughness: 0.5 })),
@@ -187,7 +203,6 @@ export class SandboxView {
     tubes.forEach((tube) => add(models.tubeMetal(tube, floorY, false)));
     broken.forEach((tube, index) => {
       add(models.tubeMetal(tube, floorY, true));
-      add(models.shardParts(tube, floorY, index));
       add([models.tornCable(tube, floorY)]);
       add(models.slimeRuns(tube, floorY, index));
       const frame = models.tubeFrame(tube, floorY);
@@ -198,33 +213,23 @@ export class SandboxView {
     add(models.propParts(floorY));
     add(models.ductGrille(trailEnd, floorY));
     for (const [key, parts] of byKey) {
-      if (key === 'tubeGlass' || parts.length === 0) continue;
+      if (key === 'tubeGlass' || key === 'jar') continue;
       const mesh = new THREE.Mesh(this.own(models.union(parts)), this.materials[key]);
       mesh.name = `sandbox-${key}`;
       this.group.add(mesh);
     }
-    const shards = byKey.get('tubeGlass') ?? [];
-    if (shards.length > 0) {
-      const mesh = new THREE.Mesh(this.own(models.union(shards)), this.materials.tubeGlass);
-      mesh.name = 'sandbox-broken-glass';
-      this.group.add(mesh);
-    }
-    this.buildGlass();
+    this.buildAnchors();
   }
 
-  /** The glass of the whole tubes, as one instanced mesh with each tube's frame. */
-  private buildGlass(): void {
-    const glass = new THREE.InstancedMesh(this.own(models.glassGeometry()), this.materials.tubeGlass, this.places.tubes.length);
-    glass.name = 'sandbox-glass';
-    this.places.tubes.forEach((tube, i) => glass.setMatrixAt(i, models.tubeFrame(tube, this.places.room.y)));
-    this.group.add(glass);
+  /** A frame per tube, where its creature and the ring of the game's lamp stand. */
+  private buildAnchors(): void {
     this.places.tubes.forEach((tube, i) => {
       const anchor = new THREE.Group();
       anchor.matrixAutoUpdate = false;
       anchor.matrix.copy(models.tubeFrame(tube, this.places.room.y));
       anchor.name = `sandbox-tube-${i}`;
       this.anchors.push(anchor);
-      const ring = new THREE.Mesh(this.own(new THREE.CylinderGeometry(27.5, 27.5, 3, 24, 1, true)), this.own(new THREE.MeshBasicMaterial({ color: COLOUR.lamp, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide })));
+      const ring = new THREE.Mesh(this.own(new THREE.CylinderGeometry(27.5, 27.5, 3, 24, 1, true)), this.own(new THREE.MeshBasicMaterial({ color: COLOUR.lamp, toneMapped: false, side: THREE.DoubleSide })));
       ring.visible = false;
       ring.name = 'sandbox-lamp-ring';
       anchor.add(ring);
@@ -249,7 +254,7 @@ export class SandboxView {
   private buildStatusLamps(): THREE.InstancedMesh {
     const material = new THREE.MeshBasicMaterial({ toneMapped: false });
     this.owned.push(material);
-    const lamps = new THREE.InstancedMesh(this.own(new THREE.SphereGeometry(2.6, 8, 6)), material, this.places.tubes.length);
+    const lamps = this.own(new THREE.InstancedMesh(this.own(new THREE.SphereGeometry(2.6, 8, 6)), material, this.places.tubes.length));
     lamps.name = 'sandbox-status-lamps';
     const lift = new THREE.Matrix4().makeTranslation(0, models.STATUS_LAMP_Y, 0);
     this.places.tubes.forEach((tube, i) => lamps.setMatrixAt(i, models.tubeFrame(tube, this.places.room.y).multiply(lift)));
@@ -259,7 +264,7 @@ export class SandboxView {
 
   private buildDrips(): THREE.InstancedMesh {
     const material = this.materials.liquid;
-    const drips = new THREE.InstancedMesh(this.own(new THREE.SphereGeometry(1.6, 6, 4)), material, this.dripOrigins.length);
+    const drips = this.own(new THREE.InstancedMesh(this.own(new THREE.SphereGeometry(1.6, 6, 4)), material, this.dripOrigins.length));
     drips.name = 'sandbox-drips';
     this.group.add(drips);
     return drips;
@@ -279,13 +284,25 @@ export class SandboxView {
     this.group.add(trail);
   }
 
-  private buildLampGlow(): THREE.Mesh {
-    const glow = new THREE.Mesh(this.own(new THREE.CircleGeometry(60, 28)), this.own(new THREE.MeshBasicMaterial({ color: COLOUR.lamp, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })));
-    glow.rotation.x = -Math.PI / 2;
-    glow.visible = false;
-    glow.name = 'sandbox-lamp-glow';
-    this.group.add(glow);
-    return glow;
+  /** Builds or drops the transparent layers: the glass of the tubes, whole and broken, the jars and the pool of the lamp. */
+  private setLayers(on: boolean): void {
+    if (this.layers) dropLayers(this.layers);
+    this.layers = null;
+    if (!on) return;
+    const { tubes, broken, room } = this.places;
+    const glass = new THREE.InstancedMesh(models.glassGeometry(), this.materials.tubeGlass, tubes.length);
+    glass.name = 'sandbox-glass';
+    tubes.forEach((tube, i) => glass.setMatrixAt(i, models.tubeFrame(tube, room.y)));
+    const shards = new THREE.Mesh(models.union(broken.flatMap((tube, index) => models.shardParts(tube, room.y, index))), this.materials.tubeGlass);
+    shards.name = 'sandbox-broken-glass';
+    const jars = new THREE.Mesh(models.union(models.propParts(room.y).filter(({ key }) => key === 'jar')), this.materials.jar);
+    jars.name = 'sandbox-jar';
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(60, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: COLOUR.lamp, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    pool.visible = false;
+    pool.name = LAMP_POOL;
+    const meshes = [glass, shards, jars, pool];
+    this.layers = { meshes, owned: [glass, pool.material, ...meshes.map(({ geometry }) => geometry)] };
+    this.group.add(...meshes);
   }
 
   private buildScreen(): THREE.Mesh {
@@ -318,24 +335,21 @@ export class SandboxView {
     return pivot;
   }
 
-  private buildMist(): void {
-    for (const mesh of this.mist) {
-      mesh.removeFromParent();
-      mesh.geometry.dispose();
-    }
-    this.mist = [];
-    if (!this.profile.sandboxMist) return;
-    const texture = this.own(models.mistTexture());
-    const material = this.own(new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-    const spots = [[-1560, -120], [-1420, 150], [-1640, 20], [-1500, 60]];
-    this.mist = spots.map(([x, z]) => {
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(260, 120), material);
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(x, this.places.room.y + 6, z);
+  private setMist(on: boolean): void {
+    if (this.mist) dropLayers(this.mist);
+    this.mist = null;
+    if (!on) return;
+    const texture = models.mistTexture();
+    const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const geometry = new THREE.PlaneGeometry(260, 120).rotateX(-Math.PI / 2);
+    const meshes = MIST_SPOTS.map(({ x, z }, k) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, this.places.room.y + 6 + k * 0.5, z);
       mesh.name = 'sandbox-mist';
-      this.group.add(mesh);
       return mesh;
     });
+    this.mist = { meshes, owned: [texture, material, geometry] };
+    this.group.add(...meshes);
   }
 
   private own<T extends { dispose(): void }>(resource: T): T {
@@ -473,8 +487,10 @@ export class SandboxView {
       ring.visible = tube === lamp;
     });
     const at = this.places.tubes[lamp];
-    this.lampGlow.visible = at !== undefined;
-    if (at) this.lampGlow.position.set(at.x, this.places.room.y + 1.4, at.z);
+    const pool = this.layers?.meshes.find(({ name }) => name === LAMP_POOL);
+    if (!pool) return;
+    pool.visible = at !== undefined;
+    if (at) pool.position.set(at.x, this.places.room.y + 1.6, at.z);
   }
 
   private updateScreen(state: SandboxState): void {
@@ -507,8 +523,8 @@ export class SandboxView {
       puddle.scale.set(breath, 1, breath);
     });
     this.pendulum.rotation.z = 0.05 * Math.sin(seconds * 0.9);
-    this.mist.forEach((mesh, k) => {
-      mesh.position.x = (k % 2 === 0 ? -1560 : -1420) + Math.sin(seconds * 0.07 + k) * 14;
+    this.mist?.meshes.forEach((mesh, k) => {
+      mesh.position.x = MIST_SPOTS[k].x + Math.sin(seconds * 0.07 + k) * 14;
     });
   }
 }

@@ -271,8 +271,8 @@ export function propParts(floorY: number): Part[] {
     { key: 'metal', geometry: new THREE.BoxGeometry(3, 30, 3), matrix: at(-1148, f + 15, -85) },
     { key: 'metal', geometry: new THREE.BoxGeometry(3, 30, 3), matrix: at(-1148, f + 15, -117) },
     { key: 'metal', geometry: new THREE.BoxGeometry(60, 3, 70), matrix: at(-1140, f + 36, -175) },
-    { key: 'strap', geometry: new THREE.BoxGeometry(60, 1.4, 2), matrix: at(-1140, f + 37.7, -190) },
-    { key: 'strap', geometry: new THREE.BoxGeometry(60, 1.4, 2), matrix: at(-1140, f + 37.7, -160) },
+    { key: 'strap', geometry: new THREE.BoxGeometry(61, 1.4, 2), matrix: at(-1140, f + 37.7, -190) },
+    { key: 'strap', geometry: new THREE.BoxGeometry(61, 1.4, 2), matrix: at(-1140, f + 37.7, -160) },
   );
   for (const x of [-1165, -1115]) for (const z of [-200, -150]) parts.push({ key: 'metal', geometry: new THREE.BoxGeometry(4, 34, 4), matrix: at(x, f + 17, z) });
   // The cable bundles run overhead, above the tubes' glass and under the ceiling, so they never stand in front of a tube.

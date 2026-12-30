@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BARRACKS_OPEN_FURNITURE } from '../../../../shared/src/maps/base/rooms.ts';
 
 const PI = Math.PI;
 const TAU = PI * 2;
@@ -65,35 +66,19 @@ function makeFurnitureFootprints(): readonly DormFurnitureFootprint[] {
   const list: DormFurnitureFootprint[] = [];
   for (const k of [1, -1] as const) {
     const side = k > 0 ? 'west' : 'east';
-    const push = (
-      kind: DormFurnitureFootprint['kind'],
-      cx: number,
-      cz: number,
-      hx: number,
-      hz: number,
-      minY: number,
-      maxY: number,
-    ): void => {
-      const x = cx * k;
-      const z = cz * k;
+    for (const item of BARRACKS_OPEN_FURNITURE) {
+      const x = item.x * k;
+      const z = item.z * k;
       list.push({
-        kind,
+        kind: item.kind,
         side,
-        minX: x - hx,
-        minY,
-        minZ: z - hz,
-        maxX: x + hx,
-        maxY,
-        maxZ: z + hz,
+        minX: x - item.halfX,
+        minY: item.minY,
+        minZ: z - item.halfZ,
+        maxX: x + item.halfX,
+        maxY: item.maxY,
+        maxZ: z + item.halfZ,
       });
-    };
-    push('cardTable', -1335, -965, 22, 22, 0, 28);
-    push('footlocker', -1691, -1240, 18, 10, 0, 15);
-    push('footlocker', -1565, -1240, 18, 11, 0, 15);
-    push('footlocker', -1752, -1012, 18, 10, 0, 15);
-    for (const bx of [-1752, -1652]) {
-      push('bunkSouth', bx, -944, 32, 45, 22, 30);
-      push('bunkSouth', bx, -944, 32, 45, 68, 76);
     }
   }
   return list;
@@ -362,6 +347,52 @@ function addCup(
   }
 }
 
+/** Detailed preview card table, built from separated pieces so its thin tabletop layers do not overlap. */
+function addCardTable(col: DormCollectors, root: THREE.Matrix4): void {
+  addBox(col, 'metal', COLOR_IRON, root, 0, 26.9, 0, 40, 1.8, 40);
+  addBox(col, 'matte', COLOR_OLIVE, root, 0, 27.9, 0, 39, 0.25, 39);
+  for (const x of [-15, 15]) {
+    addRod(col, 'metal', COLOR_IRON, root, [x, 1.2, -15], [x, 26.2, 13], 0.7);
+    addRod(col, 'metal', COLOR_IRON, root, [x, 1.2, 15], [x, 26.2, -13], 0.7);
+  }
+  addCup(col, 'metal', COLOR_STEEL, root, -14, 28.02, -1, 1.7, false);
+  addCup(col, 'metal', COLOR_STEEL, root, 13, 28.02, 10, 1.85, false);
+  addCyl(col, 'metal', COLOR_STEEL, root, 11, 28.55, -5, 3, 1);
+  addCyl(col, 'matte', COLOR_BLACK, root, 11, 29.07, -5, 2.35, 0.08);
+  addCardChair(col, composeLocal(root, -1, 0, 31, 1, 1, 1, 0, PI - 0.13, 0));
+  addCardChair(col, composeLocal(root, 34, 6.95, -2, 1, 1, 1, 0, 0, -PI / 2));
+  for (const [index, [x, z, angle, color]] of ([
+    [-5, 2, -0.25, 0xa43832], [0, 1, 0.15, 0x273338], [3, -5, -0.5, 0xa43832],
+    [-8, 12, -0.18, 0x273338], [-5, 12.5, 0.14, 0xa43832], [8, -12, 2.85, 0x273338],
+  ] as const).entries()) {
+    addBox(col, 'matte', color, composeLocal(root, x, 28.25 + index * 0.025, z, 1, 1, 1, -PI / 2, 0, angle), 0, 0, 0, 3.4, 5, 0.16);
+  }
+}
+
+/** A standing or toppled olive card chair, with the same joint layout as the preview. */
+function addCardChair(col: DormCollectors, root: THREE.Matrix4): void {
+  addBox(col, 'matte', COLOR_OLIVE, root, 0, 12, 0, 13, 1.3, 12);
+  addBox(col, 'matte', COLOR_OLIVE, root, 0, 21, -5.5, 13, 5, 1);
+  for (const x of [-5.8, 5.8]) {
+    addRod(col, 'metal', COLOR_IRON, root, [x, 0.7, 6], [x, 23, -5.8], 0.55);
+    addRod(col, 'metal', COLOR_IRON, root, [x, 0.7, -6], [x, 12, 5.5], 0.55);
+  }
+}
+
+/** Open military footlocker with a raised lid and canvas gear, matching the preview model's silhouette. */
+function addFootlocker(col: DormCollectors, root: THREE.Matrix4): void {
+  addBox(col, 'matte', COLOR_OLIVE, root, 0, 0.8, 0, 34, 1.6, 18);
+  for (const x of [-16.35, 16.35]) addBox(col, 'matte', COLOR_OLIVE, root, x, 7, 0, 1.3, 14, 18);
+  for (const z of [-8.35, 8.35]) addBox(col, 'matte', COLOR_OLIVE, root, 0, 7, z, 32, 14, 1.3);
+  for (const x of [-12, 12]) addBox(col, 'metal', COLOR_BRASS, root, x, 11.5, 9.45, 2.1, 3.2, 0.6);
+  const lid = composeLocal(root, 0, 14, -9, 1, 1, 1, -0.76);
+  addBox(col, 'matte', COLOR_OLIVE, lid, 0, 1, 9, 34, 2, 18);
+  addBox(col, 'matte', COLOR_EDGE, lid, 0, -0.12, 9, 30, 0.25, 14);
+  addBox(col, 'matte', COLOR_CLOTH, root, -5, 8.3, 0, 17, 4.7, 12);
+  addBox(col, 'matte', COLOR_WEBBING, root, -4, 11.7, 0.8, 16, 2.4, 11);
+  addBox(col, 'matte', COLOR_CLOTH, root, -5, 13.7, 1.4, 14.5, 1.7, 10);
+}
+
 /** Notice board mounted flush on the west/east outer barracks wall (`preview/dorm/codex.txt`). */
 function addNoticeBoard(col: DormCollectors, root: THREE.Matrix4): void {
   addBox(col, 'matte', COLOR_WOOD, root, 0, 78, 0, 70, 44, 1.8);
@@ -523,12 +554,12 @@ function addExistingBunkFrame(col: DormCollectors, root: THREE.Matrix4): void {
   addBox(col, 'metal', COLOR_BUNK_STEEL, root, -16.45, 79.1, -45.9, 31.0, 5.6, 1.0);
   addBox(col, 'metal', COLOR_BUNK_STEEL, root, 16.45, 79.1, -45.9, 31.0, 5.6, 1.0);
 
-  // Foot-end ladder (`z = +47.6`, clear of posts at `+45.9`).
+  // Foot-end ladder stays clear of posts and inside the barracks end wall.
   for (const lx of [12, 20]) {
-    addBox(col, 'metal', COLOR_BUNK_STEEL, root, lx, 36.1, 47.6, 0.9, 72, 0.9);
+    addBox(col, 'metal', COLOR_BUNK_STEEL, root, lx, 36.1, 47.2, 0.9, 72, 0.9);
   }
   for (let i = 0; i < 16; i++) {
-    addBox(col, 'metal', COLOR_BUNK_STEEL, root, 16, 4.5 + i * 4.2, 47.6, 6.9, 0.8, 0.8);
+    addBox(col, 'metal', COLOR_BUNK_STEEL, root, 16, 4.5 + i * 4.2, 47.2, 6.9, 0.8, 0.8);
   }
 
   // Four beveled pillows resting 0.1 u cleanly on top of the lower (`y = 30`) and upper (`y = 76`) slabs.
@@ -537,6 +568,11 @@ function addExistingBunkFrame(col: DormCollectors, root: THREE.Matrix4): void {
       col.matte.addMatrix(beveledBox(24, 3.2, 10, 1.0), COLOR_PILLOW, composeLocal(root, px, py, -34));
     }
   }
+}
+
+/** South bunks need visible mattresses because their collision slabs are intentionally map-only. */
+function addSouthBunkMattresses(col: DormCollectors, root: THREE.Matrix4): void {
+  for (const y of [26, 72]) addBox(col, 'matte', COLOR_CLOTH, root, 0, y, 0, 63.8, 7.6, 89.8);
 }
 
 // --- Procedural canvas artwork for the packed barracks atlas (`preview/dorm/codex.txt`, verbatim Portuguese) ---
@@ -834,8 +870,19 @@ export class BaseDormView {
       addMapTable(col, place(-1769, -1130, PI / 2, k));
       addWashstand(col, place(-1178, -985, -PI / 2, k));
       addKitPile(col, place(-1326, -1366, 0, k));
+      addCardTable(col, place(-1335, -965, PI + 0.2, k));
+      for (const [x, z, yaw] of [[-1691, -1240, 0], [-1565, -1240, 0.16], [-1752, -1012, PI - 0.1]] as const) {
+        const locker = place(x, z, yaw, k);
+        locker.premultiply(new THREE.Matrix4().makeTranslation(0, 0.1, 0));
+        addFootlocker(col, locker);
+      }
       for (const [bx, bz] of EXISTING_BUNK_CENTRES) {
         addExistingBunkFrame(col, place(bx, bz, 0, k));
+      }
+      for (const bx of [-1752, -1652]) {
+        const bunk = place(bx, -944, 0, k);
+        addSouthBunkMattresses(col, bunk);
+        addExistingBunkFrame(col, bunk);
       }
     }
 

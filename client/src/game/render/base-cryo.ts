@@ -629,14 +629,16 @@ function buildFloorFrostGeometry(hazards: BaseHazards): THREE.BufferGeometry | n
 }
 
 /** Builds merged overhead header pipes, ceiling elbows/risers, wall cooling units, floor drain & safety strips. */
-function buildStaticCryoGeometry(rooms: readonly HazardRoom[]): {
+function buildStaticCryoGeometry(rooms: readonly HazardRoom[], detailedCoolers: boolean): {
   readonly metal: THREE.BufferGeometry | null;
   readonly frost: THREE.BufferGeometry | null;
   readonly icicles: THREE.BufferGeometry | null;
+  readonly simpleCoolers: THREE.BufferGeometry | null;
 } {
   const metal = new ColoredBuilder();
   const frost = new ColoredBuilder();
   const icicles = new ColoredBuilder();
+  const simpleCoolers = new ColoredBuilder();
   const rn = makeRng(2107);
 
   for (const room of rooms) {
@@ -721,7 +723,14 @@ function buildStaticCryoGeometry(rooms: readonly HazardRoom[]): {
     const outerWallZ = k > 0 ? room.minZ : room.maxZ;
     const inwardDir: 1 | -1 = k > 0 ? 1 : -1;
     for (const ux of WALL_COOLER_XS) {
-      addWallCoolingUnit(metal, frost, ux * k, outerWallZ, inwardDir, rn);
+      const cx = ux * k;
+      if (detailedCoolers) {
+        addWallCoolingUnit(metal, frost, cx, outerWallZ, inwardDir, rn);
+      } else {
+        // Performance keeps a cheap readable silhouette at every cooler footprint while skipping fins and frost shells.
+        simpleCoolers.box(56, 108, 12, COLOR_DARK, { x: cx, y: S2_FLOOR_Y + 55, z: outerWallZ + inwardDir * 7 });
+        simpleCoolers.box(48, 94, 12.4, COLOR_ICE, { x: cx, y: S2_FLOOR_Y + 55, z: outerWallZ + inwardDir * 7 });
+      }
     }
 
     // 4. Yellow safety strip along the tank aisle + center floor drain trench with 40 grate bars (`v21-cryo.js`).
@@ -744,6 +753,7 @@ function buildStaticCryoGeometry(rooms: readonly HazardRoom[]): {
     metal: metal.merge(),
     frost: frost.merge(),
     icicles: icicles.merge(),
+    simpleCoolers: simpleCoolers.merge(),
   };
 }
 
@@ -909,7 +919,7 @@ export class BaseCryoView {
     }
 
     // 2. Merged static overhead header pipes, ceiling elbows/risers, wall cooling units, floor drains & safety strips.
-    const staticBuilt = buildStaticCryoGeometry(this.rooms);
+    const staticBuilt = buildStaticCryoGeometry(this.rooms, profile.cryoDetail);
     if (staticBuilt.metal) {
       const m = new THREE.Mesh(this.trackGeo(staticBuilt.metal), metalMat);
       m.name = 'cryo-pipes-and-coolers';
@@ -923,6 +933,11 @@ export class BaseCryoView {
     if (staticBuilt.icicles) {
       const m = new THREE.Mesh(this.trackGeo(staticBuilt.icicles), icicleMat);
       m.name = 'cryo-pipes-icicles';
+      this.group.add(m);
+    }
+    if (staticBuilt.simpleCoolers) {
+      const m = new THREE.Mesh(this.trackGeo(staticBuilt.simpleCoolers), metalMat);
+      m.name = 'cryo-simple-coolers';
       this.group.add(m);
     }
 

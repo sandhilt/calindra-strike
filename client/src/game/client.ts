@@ -148,6 +148,7 @@ import { escapeAnswerLine, missingLine, pickUseLine, type UseLine } from './base
 import { fieldRadioLine } from './base/radio-desk.ts';
 import { RadioDeskSync } from './base/radio-desk-sync.ts';
 import { EscapeSync } from './base/escape-sync.ts';
+import { escapeRideCameraPose } from './base/escape-camera.ts';
 import { CrowdGate, crowdShare, escapeNotice, HARM_CAUSE, HARM_SHOW_MS, NOTICE_COLOUR, type EscapeNotice } from './base/escape-texts.ts';
 import { viewerUnderwater } from './base/underwater.ts';
 import { EscapeScene } from './render/base-escape-scene.ts';
@@ -2284,8 +2285,10 @@ export class ClientGame {
   private onEscape(rows: EscapeRows | undefined): void {
     const table = this.map.rescue;
     if (!rows || !table) {
-      this.escape.clear();
-      if (this.escapeScene) this.escapeScene.group.visible = false;
+      // The round ends on the take-off tick: the helicopter keeps climbing in view through the pause.
+      const climbing = this.escape.flying && this.elimination?.kind === 'pause';
+      if (!climbing) this.escape.clear();
+      if (this.escapeScene) this.escapeScene.group.visible = climbing;
       this.syncHulks();
       return;
     }
@@ -2564,6 +2567,7 @@ export class ClientGame {
   /** The escape's events: a notice for the viewer, and its sound through the crowd rule. Shots are sounds only. */
   private onEscapeEvent(e: EscapeEvent): void {
     const now = this.serverNow();
+    if (e.k === 'escape') this.escape.takeOff(now, e.ids.includes(this.myId));
     if (e.k === 'turret-fired') {
       this.playTurretShot(e.index, now);
       return;
@@ -3884,7 +3888,7 @@ export class ClientGame {
     const def = weaponDef(this.me.weapon);
     this.stepAim(dt);
     const overlay = this.localOverlay(def);
-    const showView = this.watching() ? this.cameraMode === 'first' && this.updateFollowedView(dt) : this.alive && !gunHidden(def, this.aimView, this.me.dropping);
+    const showView = this.watching() ? this.cameraMode === 'first' && this.updateFollowedView(dt) : this.alive && !this.escape.riding && !gunHidden(def, this.aimView, this.me.dropping);
     if (!this.watching()) {
       // The server also hands out weapons outside the player's own commands (the Azeitadora on a Carrapeta pickup, and taking it away), which prediction never sees.
       this.setViewWeapon(this.me.weapon);
@@ -4130,6 +4134,12 @@ export class ClientGame {
       this.camera.position.set(x + Math.cos(s.yaw) * lean, y + this.eye, z - Math.sin(s.yaw) * lean);
       const [rp, ry] = recoilOffset(def, s.recoil);
       this.camera.rotation.set(this.input.pitch + rp + this.punch * 0.012, this.input.yaw + ry, -s.lean * LEAN_ROLL_RAD, 'YXZ');
+      const flight = this.escape.riding ? this.escape.sample(this.serverNow()) : null;
+      const ride = flight && this.map.rescue ? escapeRideCameraPose(flight, this.map.rescue.helicopterPad) : null;
+      if (ride) {
+        this.camera.position.set(ride.x, ride.y, ride.z);
+        this.camera.rotation.set(ride.pitch, ride.yaw, 0, 'YXZ');
+      }
     } else {
       const deathSpectate = this.canDeathSpectate();
       if (deathSpectate && this.updateDeathSpectateCamera()) return;

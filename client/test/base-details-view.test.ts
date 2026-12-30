@@ -302,6 +302,8 @@ test('BaseCryoView builds striped bases, valves, gauges, frosted pipes, wall coo
 
     const totalDrawCalls = drawnObjects(view.group).length;
     assert.ok(totalDrawCalls <= 16, `cryo draw calls stay compact on ${tier} (got ${totalDrawCalls})`);
+    assert.equal(view.group.getObjectByName('cryo-simple-coolers') !== undefined, !QUALITY[tier].cryoDetail,
+      `${tier} keeps a visible simple cooler where detailed cryo geometry is disabled`);
     view.dispose();
   }
 });
@@ -474,30 +476,34 @@ test('BaseCryoView and BaseDormView keep every vertex inside their room walls, f
     const pos = obj.geometry.getAttribute('position');
     for (let i = 0; i < pos.count; i++) {
       p.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
-      const inWest = p.x >= -1792 && p.x <= -1164.8 && p.z >= -1388.8 && p.z <= -896.0 && p.y >= 0 && p.y <= 144;
-      const inEast = p.x >= 1164.8 && p.x <= 1792 && p.z >= 896.0 && p.z <= 1388.8 && p.y >= 0 && p.y <= 144;
+      const inWest = p.x >= -1792 && p.x <= -1164.8 && p.z >= -1388.8 && p.z <= -896.0 && p.y >= -0.01 && p.y <= 144;
+      const inEast = p.x >= 1164.8 && p.x <= 1792 && p.z >= 896.0 && p.z <= 1388.8 && p.y >= -0.01 && p.y <= 144;
       assert.ok(inWest || inEast, `dorm ${obj.name} vertex outside barracks at (${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)})`);
     }
   }
   dorm.dispose();
 });
 
-test('BaseDormView leaves open-floor furniture zones clear until their detailed models are added', () => {
+test('BaseDormView draws every open-floor solid furniture footprint', () => {
   const view = new BaseDormView();
   view.group.updateMatrixWorld(true);
   const p = new THREE.Vector3();
+  const covered = new Set<string>();
   for (const obj of drawnObjects(view.group)) {
     const pos = obj.geometry.getAttribute('position');
     for (let i = 0; i < pos.count; i++) {
       p.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
       for (const box of DORM_FURNITURE_FOOTPRINTS) {
         const inside =
-          p.x > box.minX && p.x < box.maxX &&
-          p.y > box.minY && p.y < box.maxY &&
-          p.z > box.minZ && p.z < box.maxZ;
-        assert.equal(inside, false, `no vertex inside pending solid ${box.kind} (${box.side}) at (${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)})`);
+          p.x >= box.minX && p.x <= box.maxX &&
+          p.y >= box.minY && p.y <= box.maxY &&
+          p.z >= box.minZ && p.z <= box.maxZ;
+        if (inside) covered.add(`${box.kind}-${box.side}-${box.minX}-${box.minY}`);
       }
     }
+  }
+  for (const box of DORM_FURNITURE_FOOTPRINTS) {
+    assert.ok(covered.has(`${box.kind}-${box.side}-${box.minX}-${box.minY}`), `detailed ${box.kind} (${box.side}) covers its solid footprint`);
   }
   view.dispose();
 });

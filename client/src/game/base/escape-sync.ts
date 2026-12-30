@@ -1,4 +1,4 @@
-import { type EscapeView } from '@calindra-strike/shared';
+import { TICK_MS, type EscapeView } from '@calindra-strike/shared';
 
 /**
  * The escape as the client holds it from the snapshots: the blend between the last two, so turret angles and walking
@@ -36,9 +36,12 @@ export class EscapeSync {
   private to: EscapeView | null = null;
   private fromAt = 0;
   private toAt = 0;
+  /** The last view before a take-off. The server ends the round on that tick and sends no more of the escape, so the climb runs from here. */
+  private flight: { readonly view: EscapeView; readonly at: number; readonly riding: boolean } | null = null;
 
   /** A new snapshot at `now` (ms). */
   push(view: EscapeView, now: number): void {
+    this.flight = null;
     this.from = this.to ?? view;
     this.fromAt = this.to ? this.toAt : now;
     this.to = view;
@@ -47,17 +50,37 @@ export class EscapeSync {
 
   /** The escape is off (no round, or a map without one): forget the snapshots. */
   clear(): void {
+    this.flight = null;
     this.from = null;
     this.to = null;
   }
 
-  /** The newest snapshot as it is, or null when none is held. */
-  get latest(): EscapeView | null {
-    return this.to;
+  /** The helicopter took off at `now` (ms). `riding` is true for a viewer who was aboard. */
+  takeOff(now: number, riding: boolean): void {
+    if (this.to) this.flight = { view: this.to, at: now, riding };
   }
 
-  /** The view to draw at `now` (ms): between the last two snapshots, or the newest one. */
+  /** The helicopter is climbing away while the round's end shows. */
+  get flying(): boolean {
+    return this.flight !== null;
+  }
+
+  /** The viewer is on the helicopter that climbs away. */
+  get riding(): boolean {
+    return this.flight?.riding ?? false;
+  }
+
+  /** The newest snapshot as it is, or null when none is held or the helicopter has gone: nothing answers a press then. */
+  get latest(): EscapeView | null {
+    return this.flight ? null : this.to;
+  }
+
+  /** The view to draw at `now` (ms): between the last two snapshots, or the newest one; after a take-off, the climb. */
   sample(now: number): EscapeView | null {
+    if (this.flight) {
+      const { view, at } = this.flight;
+      return { ...view, helicopter: { ...view.helicopter, phase: 'departed', sinceTick: Math.max(0, (now - at) / TICK_MS), untilTick: 0 } };
+    }
     if (!this.to) return null;
     if (!this.from || this.toAt <= this.fromAt) return this.to;
     const t = Math.min(1, Math.max(0, (now - this.fromAt) / (this.toAt - this.fromAt)));

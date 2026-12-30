@@ -3,6 +3,28 @@ import { BLACK, CONCRETE, DARK_CONCRETE, WHITE, YELLOW, type BaseGeometry } from
 
 const WARD_WALL = '#c3ccc6';
 
+/** Open-floor barracks furniture footprints, shared by collision and its detailed client models. */
+export interface BarracksOpenFurniture {
+  readonly kind: 'cardTable' | 'footlocker' | 'bunkSouth';
+  readonly x: number;
+  readonly z: number;
+  readonly halfX: number;
+  readonly halfZ: number;
+  readonly minY: number;
+  readonly maxY: number;
+}
+
+export const BARRACKS_OPEN_FURNITURE: readonly BarracksOpenFurniture[] = [
+  { kind: 'cardTable', x: -1335, z: -965, halfX: 22, halfZ: 22, minY: 0, maxY: 28 },
+  { kind: 'footlocker', x: -1691, z: -1240, halfX: 18, halfZ: 10, minY: 0, maxY: 15 },
+  { kind: 'footlocker', x: -1565, z: -1240, halfX: 18, halfZ: 11, minY: 0, maxY: 15 },
+  { kind: 'footlocker', x: -1752, z: -1012, halfX: 18, halfZ: 10, minY: 0, maxY: 15 },
+  ...([-1752, -1652] as const).flatMap((x): BarracksOpenFurniture[] => [
+    { kind: 'bunkSouth', x, z: -944, halfX: 32, halfZ: 45, minY: 22, maxY: 30 },
+    { kind: 'bunkSouth', x, z: -944, halfX: 32, halfZ: 45, minY: 68, maxY: 76 },
+  ]),
+];
+
 function machineHouse(b: BaseGeometry, side: 1 | -1): void {
   for (const [z1, z2] of [[-336, -320], [320, 336]]) {
     b.box(816, 0, z1, 960, 176, z2, CONCRETE);
@@ -54,19 +76,9 @@ function barracks(b: BaseGeometry): void {
     b.box(x, 0, -990, x + 30, 84, -962, '#4c5a58', { ghost: true, mat: 'metal' });
   }
 
-  // These world-space footprints match the furniture drawn in BaseDormView; keeping them solid stops players walking through it.
-  const furniture = [
-    [-1335, -965, 22, 22, 0, 28],
-    [-1691, -1240, 18, 10, 0, 15],
-    [-1565, -1240, 18, 11, 0, 15],
-    [-1752, -1012, 18, 10, 0, 15],
-  ] as const;
-  for (const [x, z, hx, hz, minY, maxY] of furniture) {
-    b.builder.add(x - hx, minY, z - hz, x + hx, maxY, z + hz, 'metal');
-  }
-  for (const x of [-1752, -1652]) {
-    b.builder.add(x - 32, 22, -944 - 45, x + 32, 30, -944 + 45, 'metal');
-    b.builder.add(x - 32, 68, -944 - 45, x + 32, 76, -944 + 45, 'metal');
+  // Keep these collision-only: BaseDormView draws the detailed furniture at the same shared footprints.
+  for (const item of BARRACKS_OPEN_FURNITURE) {
+    b.builder.add(item.x - item.halfX, item.minY, item.z - item.halfZ, item.x + item.halfX, item.maxY, item.z + item.halfZ, 'metal');
   }
 }
 

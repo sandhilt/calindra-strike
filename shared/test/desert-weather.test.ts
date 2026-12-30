@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CollisionWorld, NO_JAMS, STAND_HEIGHT, WEATHERS, WEATHER_PERIOD_SLOTS, WEATHER_POOLS, WEATHER_SLOT_MS, applyCmd, createPlayerState, createWeatherCycle,
+  BTN, CollisionWorld, NO_JAMS, STAND_HEIGHT, TICK_RATE, WEATHERS, WEATHER_PERIOD_SLOTS, WEATHER_POOLS, WEATHER_SLOT_MS, applyCmd, createPlayerState, createWeatherCycle,
   dustDevilCentres, dustDevilPull, getMaps, hailDamagePerHit, rainReach, roundClimateAt, scheduledClimateOf, snowCoverAt, spawnState, surfaceHeight, weatherAt, weatherMix, weatherSchedule, WEAPON, type MapDef,
 } from '../src/index.ts';
 
@@ -17,10 +17,25 @@ describe('the desert weather of the Base Militar', () => {
     assert.equal(base().weather, 'desert');
   });
 
-  it('keeps the preview hail damage and dust-devil pull as shared pure rules', () => {
-    assert.equal(hailDamagePerHit(false), 5);
-    assert.equal(hailDamagePerHit(true), 3);
-    assert.equal(hailDamagePerHit(false, 0.5), 2.5);
+  it('halves a 2 HP hail hit while crouching and scales it with the weather blend', () => {
+    assert.equal(hailDamagePerHit(false), 2);
+    assert.equal(hailDamagePerHit(true), 1);
+    assert.equal(hailDamagePerHit(false, 0.5), 1);
+  });
+
+  it('allows a sidearm runner to cross 2900 open yard units within the 12-second exposure budget', () => {
+    const world = new CollisionWorld(base());
+    const runner = createPlayerState();
+    spawnState(runner, -900, 0, -700, 0, WEAPON.PISTOL);
+    runner.dropping = false;
+    for (let seq = 0; seq < 12 * TICK_RATE && runner.x < 2000; seq++) {
+      applyCmd(world, runner, { seq, buttons: BTN.RIGHT, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1, NO_JAMS);
+      assert.equal(world.trace(runner.x, runner.y + STAND_HEIGHT + 1, runner.z, 0, 1, 0, 1200), null);
+    }
+    assert.ok(runner.x >= 2000, `the runner reached x=${runner.x}`);
+  });
+
+  it('keeps the dust-devil pull as a shared pure rule', () => {
     assert.deepEqual(dustDevilPull({ x: 0, z: 0 }, { x: 60, z: 0 }, false), { x: 47.25, z: 105 });
     assert.deepEqual(dustDevilPull({ x: 0, z: 0 }, { x: 120, z: 0 }, false), { x: 0, z: 0 });
   });

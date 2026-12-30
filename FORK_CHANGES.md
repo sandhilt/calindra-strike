@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- Base Militar warns players to take cover as hail and radioactive rain build. Hail hits less often and takes less health, including on zombies. Radioactive rain builds dose more slowly so a healthy survivor can cross the yard and recover under a roof (`weather.ts`, `hazard-director.ts`, `weather-call.ts`).
+
 - Base Militar replaces the bunker, lab, ward, morgue and store boxes with the preview furniture, adds S2 pumps and waste drums, and mounts the fuse cabinets on their preview walls (`base-furniture.ts`). Barracks furniture keeps its collision with the proxy boxes hidden. The reactor and specimen tank now block entry. The 16 underground fuse cabinets can be used and shot on their own floor; their spots all sat on the ground floor before (`maps/base/hazards.ts`).
 - Processo zumbi lets people in during its calm. Before, whoever arrived then stayed out of the whole round, up to eight minutes (`Game.mayEnterRound`). Server only. This is also why a third player could not get in: two people start a round.
 - The lift of the Base Militar answers to Q (up), E (down) and F (call), as the preview did, in place of I, comma and L. Inside the cab they come before the weapon swap and the use key, and `bindingConflicts` lets the lift share a key with other actions (`atLift`).

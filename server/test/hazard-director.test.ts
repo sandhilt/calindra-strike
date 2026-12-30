@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { TICK_RATE, type HazardEvent } from '@calindra-strike/shared';
+import { TICK_RATE, WEATHERS, type HazardEvent } from '@calindra-strike/shared';
 import { BASE_HAZARDS } from '../../shared/src/maps/base/hazards.ts';
 import { HazardDirector, type HazardBody, type HazardHarm, type HazardInput, type HazardOrder } from '../src/hazard-director.ts';
 
@@ -35,6 +35,75 @@ function run(director: HazardDirector, bodies: readonly HazardBody[], ticks: num
 const RESTING_ROOM = 0;
 const reator = BASE_HAZARDS.rooms[RESTING_ROOM];
 const reatorCentre = { x: (reator.minX + reator.maxX) / 2, z: (reator.minZ + reator.maxZ) / 2 };
+
+test('a 12-second crossing in full hail costs at most 16 HP, and crouching halves each hit', () => {
+  const director = new HazardDirector({ places: BASE_HAZARDS });
+  director.reset(constant(0));
+  const stand = person(1, -900, 0, -700);
+  const crouch = { ...stand, id: 2, crouched: true };
+  const undead = zombie(3, stand.x, stand.y, stand.z);
+  const covered = person(4, -905, 0, -700);
+  const weather: HazardInput = {
+    ...input([stand, crouch, undead, covered]),
+    weatherHail: WEATHERS.hail.hail ?? 0,
+    roofed: (at) => at.x === covered.x,
+  };
+  const lost = new Map<number, number>();
+  for (let tick = 0; tick < 12 * TICK_RATE; tick++) {
+    for (const hit of director.step(weather).harm) {
+      if (hit.cause === 'hail') lost.set(hit.target, (lost.get(hit.target) ?? 0) + hit.damage);
+    }
+  }
+  assert.equal(lost.get(stand.id), 16);
+  assert.equal(lost.get(crouch.id), 8);
+  assert.equal(lost.get(undead.id), 180);
+  assert.equal(lost.has(covered.id), false);
+});
+
+test('a quick step under the roof does not trigger an extra hail hit on the way back out', () => {
+  const director = new HazardDirector({ places: BASE_HAZARDS });
+  director.reset(constant(0));
+  const weather = { ...input([person(1, -900, 0, -700)]), weatherHail: WEATHERS.hail.hail ?? 0 };
+  assert.equal(director.step(weather).harm[0]?.damage, 2);
+  for (let tick = 1; tick < 1.5 * TICK_RATE - 1; tick++) {
+    assert.deepEqual(director.step({ ...weather, roofed: () => true }).harm, []);
+  }
+  assert.deepEqual(director.step(weather).harm, []);
+  assert.equal(director.step(weather).harm[0]?.damage, 2);
+});
+
+test('12 seconds of radioactive rain leaves a visible dose and 0 HP lost, with recovery under a roof', () => {
+  const director = new HazardDirector({ places: BASE_HAZARDS });
+  director.reset(constant(0));
+  const runner = person(1, -900, 0, -700);
+  const weather = { ...input([runner]), weatherRadiation: WEATHERS.radioactiveRain.radiation ?? 0 };
+  for (let tick = 0; tick < 12 * TICK_RATE; tick++) {
+    const { harm, orders } = director.step(weather);
+    assert.deepEqual(harm, []);
+    assert.ok(orders.every((order) => order.kind !== 'contaminate'));
+  }
+  const readDose = () => director.snapshot().b?.find(([id]) => id === runner.id)?.[1] ?? 0;
+  assert.ok(Math.abs(readDose() - 21.6) < 0.01);
+  const covered = { ...weather, roofed: () => true };
+  for (let tick = 0; tick < 8 * TICK_RATE; tick++) assert.deepEqual(director.step(covered).harm, []);
+  assert.equal(readDose(), 0);
+});
+
+test('staying under full radioactive rain can cause illness and costs about 100 HP by 62 seconds', () => {
+  const director = new HazardDirector({ places: BASE_HAZARDS });
+  director.reset(constant(0));
+  const weather = { ...input([person(1, -900, 0, -700)]), weatherRadiation: WEATHERS.radioactiveRain.radiation ?? 0 };
+  let becameIll = false;
+  let lost = 0;
+  for (let tick = 0; tick < 62 * TICK_RATE; tick++) {
+    const { harm, orders } = director.step(weather);
+    becameIll ||= orders.some((order) => order.kind === 'contaminate');
+    for (const hit of harm) if (hit.cause === 'radiation') lost += hit.damage;
+    if (tick < 55 * TICK_RATE) assert.equal(lost, 0);
+  }
+  assert.ok(becameIll);
+  assert.ok(lost >= 100 && lost <= 105, `62 seconds cost ${lost} HP`);
+});
 
 test('before the first zombie rises nothing happens and nothing hurts', () => {
   const director = new HazardDirector({ places: BASE_HAZARDS });

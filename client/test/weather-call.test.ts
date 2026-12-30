@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GaleCall, GALE_CALL } from '../src/game/weather-call.ts';
+import { DesertWeatherCall, GaleCall, GALE_CALL } from '../src/game/weather-call.ts';
 
 test('a gale is called once, when the blend into it begins', () => {
   const call = new GaleCall();
@@ -35,4 +35,17 @@ test('a gale that turns into the other gale is not called twice, and joining mid
   assert.equal(call.step({ id: 'gale', next: 'squall', blend: 0.4 }), false);
   assert.equal(call.step({ id: 'squall', next: 'rain', blend: 0.4 }), false);
   assert.match(GALE_CALL, /vendaval/);
+});
+
+test('desert warnings call for cover as the weather builds and do not repeat in the same climate', () => {
+  const call = new DesertWeatherCall();
+  assert.equal(call.step({ id: 'clear', next: 'hail', blend: 0 }), null);
+  assert.equal(call.step({ id: 'clear', next: 'hail', blend: 0.01 }), 'Granizo! Procure cobertura.');
+  assert.equal(call.step({ id: 'hail', next: 'radioactiveRain', blend: 0 }), null);
+  assert.equal(call.step({ id: 'hail', next: 'radioactiveRain', blend: 0.01 }), 'Chuva radioativa! Procure cobertura.');
+  assert.equal(call.step({ id: 'radioactiveRain', next: 'snow', blend: 0.7 }), null);
+  assert.equal(call.step({ id: 'snow', next: 'clear', blend: 0 }), null);
+  assert.equal(call.step({ id: 'hail', next: 'clear', blend: 0 }), 'Granizo! Procure cobertura.');
+  assert.equal(call.step(null), null);
+  assert.equal(call.step({ id: 'hail', next: 'clear', blend: 0 }), 'Granizo! Procure cobertura.');
 });

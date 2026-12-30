@@ -26,3 +26,22 @@ export class GaleCall {
     return false;
   }
 }
+
+function desertWeatherWarning(id: WeatherId): string | null {
+  if (id === 'hail') return 'Granizo! Procure cobertura.';
+  if (id === 'radioactiveRain') return 'Chuva radioativa! Procure cobertura.';
+  return null;
+}
+
+/** Warn on the incoming blend, or immediately if the round opens in hazardous weather. */
+export class DesertWeatherCall {
+  private current: string | null = null;
+
+  step(cycle: WeatherCycle | null): string | null {
+    const upcoming = cycle && cycle.blend > 0 ? desertWeatherWarning(cycle.next) : null;
+    const warning = upcoming ?? (cycle && desertWeatherWarning(cycle.id));
+    if (warning === this.current) return null;
+    this.current = warning;
+    return warning;
+  }
+}

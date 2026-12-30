@@ -107,11 +107,12 @@ const DUCT_AHEAD_MAX_UNITS = 560;
 const DUCT_AHEAD_HEIGHT_UNITS = 240;
 /** A person's dose and cold top out at this percent. */
 const FULL_PERCENT = 100;
-/** Preview hail intervals and zombie hit strength (tuning values). */
-const HAIL_SURVIVOR_FIRST_SECONDS = 0.55;
-const HAIL_SURVIVOR_SPREAD_SECONDS = 0.7;
+/** Survivor hit spacing keeps a dash between roofs survivable at full strength. */
+const HAIL_SURVIVOR_MIN_INTERVAL_SECONDS = 1.5;
+const HAIL_SURVIVOR_INTERVAL_SPREAD_SECONDS = 0.5;
 const HAIL_ZOMBIE_INTERVAL_SECONDS = 0.8;
-const HAIL_ZOMBIE_DAMAGE_HP = 25;
+/** Hail wears down exposed zombies over a sustained exposure. */
+const HAIL_ZOMBIE_DAMAGE_HP = 12;
 /** Drowning takes the whole life: no hazard gives a number for it, so the game just sees a lethal blow. */
 const DROWN_DAMAGE = Number.POSITIVE_INFINITY;
 /** A blackout starts by itself: there is no preview value, so these are tuning values. */
@@ -330,6 +331,7 @@ export class HazardDirector {
     this.bodies.delete(id);
     this.shockReady.delete(id);
     this.dripTimers.delete(id);
+    this.hailReady.delete(id);
   }
 
   /** How far a person's walking is slowed by cold and by a shock: 1 when not slowed. */
@@ -694,23 +696,16 @@ export class HazardDirector {
     if (contaminated(t.dose, b.healthy && b.onFoot, this.random)) out.orders.push({ kind: 'contaminate', target: b.id });
   }
 
-  /** Hail hits survivors and zombies on their separate preview intervals (tuning values). */
+  /** The next hit has a deadline so stepping in and out of cover cannot bunch up hits. */
   private hail(b: HazardBody, level: number, out: Out): void {
-    if (level <= 0 || !b.onFoot || (b.zombie && !b.awake)) {
-      this.hailReady.delete(b.id);
-      return;
-    }
-    const ready = (this.hailReady.get(b.id) ?? 0) - 1;
-    if (ready > 0) {
-      this.hailReady.set(b.id, ready);
-      return;
-    }
+    if (level <= 0 || !b.onFoot || (b.zombie && !b.awake) || this.tick < (this.hailReady.get(b.id) ?? 0)) return;
     if (b.zombie) {
-      this.hailReady.set(b.id, Math.round(HAIL_ZOMBIE_INTERVAL_SECONDS * TICK_RATE));
+      this.hailReady.set(b.id, this.tick + Math.round(HAIL_ZOMBIE_INTERVAL_SECONDS * TICK_RATE));
       out.harm.push({ target: b.id, damage: HAIL_ZOMBIE_DAMAGE_HP * level, cause: 'hail' });
       return;
     }
-    this.hailReady.set(b.id, Math.round((HAIL_SURVIVOR_FIRST_SECONDS + this.random() * HAIL_SURVIVOR_SPREAD_SECONDS) * TICK_RATE));
+    const interval = HAIL_SURVIVOR_MIN_INTERVAL_SECONDS + this.random() * HAIL_SURVIVOR_INTERVAL_SPREAD_SECONDS;
+    this.hailReady.set(b.id, this.tick + Math.round(interval * TICK_RATE));
     out.harm.push({ target: b.id, damage: hailDamagePerHit(b.crouched, level), cause: 'hail' });
   }
 

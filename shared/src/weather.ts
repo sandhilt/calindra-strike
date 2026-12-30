@@ -44,7 +44,7 @@ const FORGE_CLIMATES: readonly WeatherId[] = WEATHER_IDS.filter((id) => !DESERT_
 const OFFICE_POOL: readonly WeatherId[] = OFFICE_CLIMATES.filter((id) => !DESERT_ONLY.has(id));
 const VOLCANO_CLIMATES: readonly WeatherId[] = FORGE_CLIMATES.filter((id) => !SNOWY.has(id));
 /**
- * The Base Militar's desert (`retomada/design.md`): clear, rain, a storm with lightning, snow that lies on the sand, a
+ * The Base Militar's desert: clear, rain, a storm with lightning, snow that lies on the sand, a
  * sandstorm that cuts sight, and fog.
  */
 const DESERT_CLIMATES: readonly WeatherId[] = ['clear', 'rain', 'storm', 'snow', 'sandstorm', 'fog', 'hail', 'radioactiveRain', 'dustDevil'];
@@ -65,6 +65,8 @@ const VOLCANO_EMBERS_WEIGHT = 20;
 const DESERT_CLEAR_WEIGHT = 2;
 /** Extra desert climates have lower draw weight than the everyday rain and fog (tuning value). */
 const DESERT_RARE_WEIGHT = 0.7;
+/** Radiation level at peak rain. A yard crossing builds dose without reaching the illness threshold from zero. */
+const RADIOACTIVE_RAIN_LEVEL = 0.2;
 const POOL_WEIGHTS: Readonly<Record<WeatherPoolId, Partial<Record<WeatherId, number>>>> = {
   forge: {},
   office: {},
@@ -139,7 +141,7 @@ export const WEATHERS: Readonly<Record<WeatherId, WeatherDef>> = {
   // once like the rest; its weight 0.5 only makes it half as likely as a weight-1 climate to be drawn again in the extra slots.
   hurricane: { label: 'furacão', rain: 1, snow: 0, wind: 1, fog: 0.4, gloom: 0.92, cloud: 1, embers: 0, dust: 1, heat: 0, smog: 0, lightning: true, weight: 0.5 },
   hail: { label: 'granizo', rain: 0, snow: 0, wind: 0.4, fog: 0.18, gloom: 0.38, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, hail: 1, radiation: 0, dustDevil: 0, lightning: false, weight: DESERT_RARE_WEIGHT },
-  radioactiveRain: { label: 'chuva radioativa', rain: 1, snow: 0, wind: 0.25, fog: 0.2, gloom: 0.5, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, hail: 0, radiation: 0.5, dustDevil: 0, lightning: false, weight: DESERT_RARE_WEIGHT },
+  radioactiveRain: { label: 'chuva radioativa', rain: 1, snow: 0, wind: 0.25, fog: 0.2, gloom: 0.5, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, hail: 0, radiation: RADIOACTIVE_RAIN_LEVEL, dustDevil: 0, lightning: false, weight: DESERT_RARE_WEIGHT },
   dustDevil: { label: 'redemoinhos', rain: 0, snow: 0, wind: 0.7, fog: 0.12, gloom: 0.18, cloud: 0.35, embers: 0, dust: 1, heat: 0, smog: 0, hail: 0, radiation: 0, dustDevil: 1, lightning: false, weight: DESERT_RARE_WEIGHT },
   embers: { label: 'brasas', rain: 0, snow: 0, wind: 0.3, fog: 0, gloom: 0.25, cloud: 0.3, embers: 1, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
 };
@@ -418,10 +420,10 @@ export function dustDevilPull(at: { x: number; z: number }, centre: { x: number;
   return { x: (dx / distance * 0.45 - dz / distance) * speed, z: (dz / distance * 0.45 + dx / distance) * speed };
 }
 
-/** Hail damage while standing (preview tuning value). */
-export const HAIL_STAND_DAMAGE_HP = 5;
-/** Hail damage while crouching (preview tuning value). */
-export const HAIL_CROUCH_DAMAGE_HP = 3;
+/** A standing survivor can cross the yard at peak hail, even at the shortest hit interval. */
+export const HAIL_STAND_DAMAGE_HP = 2;
+/** Crouching halves the damage of each hit while a survivor waits for cover. */
+export const HAIL_CROUCH_DAMAGE_HP = 1;
 /** Hail damage per hit: crouching reduces the hit. */
 export function hailDamagePerHit(crouched: boolean, level = 1): number {
   return (crouched ? HAIL_CROUCH_DAMAGE_HP : HAIL_STAND_DAMAGE_HP) * Math.min(1, Math.max(0, level));

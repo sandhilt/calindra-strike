@@ -1293,10 +1293,10 @@ export class BotBrain {
 
   private navigationNode(self: BotAgent, env: BotEnv): NavNode | undefined {
     const s = self.state;
-    // A browse window that ran out re-picks the goal: `browsing` otherwise stays set and blocks the re-pick below.
-    if (this.browseUntil > 0 && env.tick >= this.browseUntil) this.pickGoal(self, env);
     // A shelter walk follows the path the field gave it: no goal is picked and no search runs.
     if (!this.sheltering) {
+      // A browse window that ran out re-picks the goal: `browsing` otherwise stays set and blocks the re-pick below.
+      if (this.browseUntil > 0 && env.tick >= this.browseUntil) this.pickGoal(self, env);
       if (!this.goal || (env.tick >= this.goalUntil && !this.browsing)) this.pickGoal(self, env);
       if (env.tick >= this.repathAt) this.repath(self, env);
     }

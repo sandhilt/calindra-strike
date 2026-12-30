@@ -131,7 +131,9 @@ import {
   type UseChoice,
 } from '@calindra-strike/shared';
 import { baseTableOf, baseViewOf, lowestFloorOf, type BaseView } from './base/sync.ts';
-import { escapeAnswerLine, missingLine, pickUseLine, type UseLine } from './base/escape-prompts.ts';
+import { escapeAnswerLine, missingLine, type UseLine } from './base/escape-prompts.ts';
+import { fieldRadioLine, nearestUseLine } from './base/radio-desk.ts';
+import { RadioDeskSync } from './base/radio-desk-sync.ts';
 import { EscapeSync } from './base/escape-sync.ts';
 import { CrowdGate, crowdShare, escapeNotice, HARM_CAUSE, HARM_SHOW_MS, NOTICE_COLOUR, type EscapeNotice } from './base/escape-texts.ts';
 import { EscapeScene } from './render/base-escape-scene.ts';
@@ -169,6 +171,7 @@ import { VolcanoLife } from './render/volcano-life-view.ts';
 import { LavaSplashes } from './render/lava-splash-view.ts';
 import { SPLASHES_PER_ROUND, firstLavaHit, impactInLava, lavaBoxesOf, type Vec3 } from './lava-splash.ts';
 import { floodReaches } from '@calindra-strike/shared';
+import { nearestFieldRadio, radioWantsHelicopter } from '@calindra-strike/shared';
 import { weatherVolumeFromWelcome } from '@calindra-strike/shared';
 import { SMALL_ERUPTION_HEARD_UNITS, SmallEruptions } from './render/volcano-life.ts';
 import type { VolcanoFrame } from './render/world.ts';
@@ -560,6 +563,8 @@ export class ClientGame {
   private blackoutEndsAt = 0;
   /** The escape by helicopter on the base: its snapshots, its scene, the crowd rule of its sounds, and the harm shown last. */
   private readonly escape = new EscapeSync();
+  /** The base's two-way radio: the desk's lines, the caption, the static and the station's duck. Made with the sound. */
+  private desk: RadioDeskSync | null = null;
   private escapeScene?: EscapeScene;
   private readonly escapeCrowd = new CrowdGate();
   private harmShown: { readonly icon: string; readonly word: string; readonly until: number } | null = null;
@@ -666,6 +671,7 @@ export class ClientGame {
     this.input.onKey = (code, down, e) => this.onKey(code, down, e);
     this.hud = new Hud(container, settings.bindings);
     this.sfx = new Sfx(settings.volume, settings.soundPack);
+    this.desk = new RadioDeskSync(this.sfx);
     this.sfx.setMusicVolume(settings.musicVolume);
     this.sfx.setWeatherVolume(weatherVolumeFromWelcome(welcome.weatherVolumeMax));
     this.sfx.setAnnouncer(settings.announcer);
@@ -1465,6 +1471,7 @@ export class ClientGame {
     this.antidoteReady = (this.map.antidotes ?? []).map((_, at) => (m.an?.[at] ?? 0) === 0);
     this.onBase(m.ba, m.bc);
     this.onEscape(m.es);
+    this.desk?.onSnapshot(m.dk, m.rf);
     this.zombieRound = this.match.mode === 'zumbi' && this.match.phase === 'live' ? m.zu ?? null : null;
     this.infection = this.zombieRound ? m.inf : undefined;
     this.lootSpots = m.lb.flatMap((row) => { const spot = lootFromRow(row); return spot ? [spot] : []; });
@@ -2257,6 +2264,25 @@ export class ClientGame {
     return { distance: choice.distance, line: escapeAnswerLine(choice, table, state, { key: this.controlLabels.use, viewer: user.id }) };
   }
 
+  /** The field radio's line for the viewer: a press at the nearest radio in reach, asking for the helicopter when it is the one to ask. */
+  private fieldRadioUseLine(s: PlayerState): UseLine | null {
+    const table = this.map.rescue;
+    if (!table || !this.alive || this.spectator || this.myTeam === ZOMBIE_TEAM) return null;
+    const view = this.escape.latest;
+    const state = view ? escapeStateOf(view, table, { powered: (this.base?.blackoutMs ?? 0) === 0, tick: this.liftTick() }) : null;
+    return fieldRadioLine({
+      key: this.controlLabels.use,
+      distance: nearestFieldRadio(table.radios, s),
+      talking: this.desk?.isTalking ?? false,
+      asksHelicopter: state !== null && radioWantsHelicopter(state),
+    });
+  }
+
+  /** Each frame: the radio's static, the station's duck and the set's dip. Only the base has a radio. */
+  private updateDesk(dt: number): void {
+    this.desk?.update(dt, this.camera.position, this.map.rescue?.radios ?? [], { active: this.base !== null, powered: (this.base?.blackoutMs ?? 0) === 0 });
+  }
+
   /** The one line a survivor reads in the reboot and the escape: what is still missing. Null for zombies and the rest. */
   private survivorLine(): string | null {
     const view = this.escape.latest;
@@ -2420,7 +2446,7 @@ export class ClientGame {
     const baseLine: UseLine | null = choice
       ? { distance: choice.distance, line: usePrompt(choice, this.baseTable, { key: this.controlLabels.use, spot: (card) => this.spotOf(card) }) }
       : null;
-    const line = pickUseLine(baseLine, this.escapeUseLine(s));
+    const line = nearestUseLine([baseLine, this.escapeUseLine(s), this.fieldRadioUseLine(s)]);
     if (line) return line;
     if (user.zombie) return zombiePanelLine(this.baseTable, this.baseWorld(view), user);
     return this.callLineAt(s, view, keys);
@@ -3449,6 +3475,7 @@ export class ClientGame {
     this.colleaguesView?.update(this.lunch?.colleagues ?? [], dt);
     this.lunchTargetView?.update(this.lunchTarget(), this.elapsed);
     this.updateEscape(dt);
+    this.updateDesk(dt);
     const places = this.bomb ? bombPlaces(this.map, this.bombBases, this.bomb.attackers) : undefined;
     this.bombRenderer?.update(this.bomb, this.serverNow(), this.elapsed, this.camera.position, this.carrierPose,
       places);

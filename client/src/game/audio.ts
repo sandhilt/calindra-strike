@@ -173,6 +173,10 @@ export class Sfx {
   readonly ctx: AudioContext;
   private master: GainNode;
   private readonly music: GainNode;
+  /** The station music's duck: silent in a blackout, lower while the base's radio talks (`setStationDuck`). */
+  private readonly stationDuck: GainNode;
+  /** The two-way radio's bus: its voice and static go through it (`radioBus`). */
+  private readonly radio: GainNode;
   /** The weather bus: the rain, wind, hush and thunder pass through it, so the operator's WEATHER_VOLUME_MAX scales them together. */
   private readonly weather: GainNode;
   private readonly trackClocks = new Map<StationId, {
@@ -204,7 +208,10 @@ export class Sfx {
     this.ctx = new AudioContext({ latencyHint: 'interactive' });
     this.master = this.ctx.createGain();
     this.music = this.ctx.createGain();
-    this.music.connect(this.master);
+    this.stationDuck = this.ctx.createGain();
+    this.music.connect(this.stationDuck).connect(this.master);
+    this.radio = this.ctx.createGain();
+    this.radio.connect(this.master);
     this.weather = this.ctx.createGain();
     this.weather.gain.value = weatherVolumeGain(WEATHER_VOLUME_MAX_DEFAULT);
     this.weather.connect(this.master);
@@ -263,6 +270,21 @@ export class Sfx {
 
   setMusicVolume(volume: number): void {
     this.music.gain.value = volume * MUSIC_BASE_GAIN;
+  }
+
+  /** The two-way radio's bus, where its voice and static are played. */
+  radioBus(): AudioNode {
+    return this.radio;
+  }
+
+  /** The station music's duck, smoothly: 0 silences it (a blackout), 0.3 lowers it while the radio talks. */
+  setStationDuck(gain: number): void {
+    this.stationDuck.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.12);
+  }
+
+  /** The two-way radio's own gain, dipped by interference. */
+  setRadioGain(gain: number): void {
+    this.radio.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.06);
   }
 
   setListener(x: number, y: number, z: number, fx: number, fy: number, fz: number): void {

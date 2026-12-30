@@ -18,6 +18,8 @@ export interface BaseEscape {
   readonly helicopterPad: Vec3;
   readonly partSpots: PartSpots;
   readonly civilians: readonly Vec3[];
+  /** The two field radios, by the terminal and on the heliport: a press at one talks to the support desk. */
+  readonly radios: readonly Vec3[];
   /** Where a falling aircraft may crash inside the base: the walled footprint. */
   readonly crashBounds: CrashBounds;
 }
@@ -80,6 +82,11 @@ export const BASE_ESCAPE: BaseEscape = {
     { x: -116.17, y: 0, z: 1742.66 },
     { x: 882.28, y: -640, z: 260.29 },
     { x: 715.23, y: -860, z: 341.22 },
+  ],
+  // Layout `radios`: by the terminal and on the heliport, already in world units (the satellite's layout matches too).
+  radios: [
+    { x: 190, y: 0, z: -60 },
+    { x: 190, y: 176, z: 120 },
   ],
   // Preview: CRASH.x = 1728 x K and CRASH.z = 1344 x K, the same half sizes as the walls.
   crashBounds: { minX: -2419.2, maxX: 2419.2, minZ: -1881.6, maxZ: 1881.6 },

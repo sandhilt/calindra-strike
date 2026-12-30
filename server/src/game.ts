@@ -3,6 +3,8 @@ import { shelterFieldOf } from './shelter-field.ts';
 import { WEATHER_VOLUME_MAX_DEFAULT, inTerminalReach, STAND_HEIGHT, type BaseEvent, type LiftOrder } from '@calindra-strike/shared';
 import { EscapeDirector, type EscapePlayer } from './escape-director.ts';
 import { HazardDirector, type HazardOrder } from './hazard-director.ts';
+import { RadioDeskDirector, type DeskPerson } from './radio-desk-director.ts';
+import { DESK_CODE_RED, DESK_HELP, DESK_START, interferencePercent, type DeskAlert, type EscapeState, type HazardRows } from '@calindra-strike/shared';
 import { RewardsDirector, type RewardBody, type RewardOrder, type RewardPlayer, type RewardStep } from './rewards-director.ts';
 import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
@@ -480,6 +482,8 @@ export class Game {
   private readonly bases: (BaseDirector | null)[];
   private readonly escapes: (EscapeDirector | null)[];
   private readonly hazards: (HazardDirector | null)[];
+  /** Per map, parallel to `worlds`: the two-way radio and the interference, on the maps with a field radio. */
+  private readonly desks: (RadioDeskDirector | null)[];
   private readonly rewardTables: (RewardsDirector | null)[];
   /** The escape's jobs for the survivor bots, dealt each tick and carried to the next (`dealEscapeJobs`). */
   private escapeDeal: EscapeDeal = NO_ESCAPE_DEAL;
@@ -513,6 +517,7 @@ export class Game {
     for (const base of this.bases) base?.reset(this.random);
     this.escapes = all.map((m) => (m.rescue ? new EscapeDirector(m.rescue) : null));
     this.hazards = all.map((m) => (m.hazards ? new HazardDirector({ places: m.hazards }) : null));
+    this.desks = all.map((m) => (m.rescue ? new RadioDeskDirector(m.rescue.radios) : null));
     this.rewardTables = all.map((m) => (m.rewards ? new RewardsDirector({ places: m.rewards }) : null));
     for (const escape of this.escapes) escape?.reset(this.random);
     const modes = resolveModes(opts.modes);
@@ -1795,6 +1800,7 @@ export class Game {
     this.zombieHorde = drawZombieHorde(ready.map((p) => ({ id: p.id, bot: p.brain !== null })), this.random);
     this.antidoteReadyAt = this.antidotes().map(() => 0);
     this.resetBase();
+    this.desk?.interrupt(DESK_START);
     this.roundEntry = { startedAt: now, roster: new Set(ready.map((p) => p.token)) };
     this.lootBags = [];
     this.firstBloodOpen = true;
@@ -2707,6 +2713,7 @@ export class Game {
     this.stepEscape();
     this.stepRewards();
     this.stepHazards();
+    this.stepDesk();
   }
 
   private get rewards(): RewardsDirector | null {
@@ -2715,6 +2722,10 @@ export class Game {
 
   private get hazard(): HazardDirector | null {
     return this.hazards[this.worlds.indexOf(this.world)] ?? null;
+  }
+
+  private get desk(): RadioDeskDirector | null {
+    return this.desks[this.worlds.indexOf(this.world)] ?? null;
   }
 
   private get escape(): EscapeDirector | null {
@@ -2731,6 +2742,7 @@ export class Game {
     this.base?.reset(this.random);
     this.escape?.reset(this.random);
     this.hazard?.reset(this.random);
+    this.desk?.reset(this.random);
     this.rewards?.reset(this.random);
     this.escapeDeal = NO_ESCAPE_DEAL;
     this.flownOut = false;
@@ -2899,6 +2911,77 @@ export class Game {
     }
   }
 
+  /**
+   * The support desk and the radio's interference, while the round plays past its calm. Everybody hears one conversation;
+   * each survivor has their own interference. The alerts are the hazards', the base's power and the escape's state.
+   */
+  private stepDesk(): void {
+    const { desk, escape, hazard } = this;
+    if (!desk) return;
+    if (!this.zombieRoundLive() || this.elimination.kind !== 'playing') {
+      desk.stop();
+      return;
+    }
+    const rows = hazard?.snapshot();
+    const state = escape?.state;
+    const doses = new Map((rows?.b ?? []).map((row) => [row[0], row[1]]));
+    const people: DeskPerson[] = [...this.players.values()].filter((p) => p.alive && !this.isZombie(p)).map((p) => ({
+      id: p.id,
+      onFoot: !p.state.dropping && !p.state.fallen,
+      canHear: !p.state.coughing,
+      depthUnits: Math.max(0, -p.state.y),
+      dose: (doses.get(p.id) ?? 0) / 100,
+    }));
+    const air = this.baseAir();
+    desk.step({
+      seconds: 1 / TICK_RATE,
+      alerts: this.deskAlerts(rows, state),
+      storm: (air?.lightning ?? 0) > 0,
+      blackout: !(this.base?.powered ?? true),
+      satelliteDown: state?.satellite.status === 'down',
+      airEvent: this.deskAirEvent(state),
+      people,
+    });
+  }
+
+  /** The alert conditions the desk calls about, read from the hazards, the power and the escape. */
+  private deskAlerts(rows: HazardRows | undefined, state: EscapeState | undefined): Record<DeskAlert, boolean> {
+    return {
+      black: !(this.base?.powered ?? true),
+      flood: rows?.f?.[1] === 1,
+      quake: (rows?.q?.[0] ?? -1) >= 0,
+      lava: rows?.v !== undefined,
+      gas: rows?.n !== undefined,
+      fire: rows?.s !== undefined,
+      spill: rows?.p !== undefined,
+      sat: state?.satellite.status === 'down',
+      heli: state?.helicopter.phase === 'broken',
+      boom: state?.helicopter.phase === 'burning',
+      shock: rows?.h !== undefined && rows.h[2] === 0,
+    };
+  }
+
+  /** A plane or helicopter passes, burns or crashes: the desk's air event. */
+  private deskAirEvent(state: EscapeState | undefined): boolean {
+    if (!state) return false;
+    const passing = Object.values(state.aircraft.flyovers).some((flyover) => flyover.active);
+    const crashing = Object.values(state.aircraft.crashes).some((crash) => crash !== null);
+    const burning = state.helicopter.phase === 'burning' || state.helicopter.phase === 'critical';
+    return passing || crashing || burning;
+  }
+
+  /**
+   * A press on a field radio that does not ask for the helicopter: a call to the desk when its line is free. A helicopter
+   * request goes to the escape instead, through the satellite rule, and is refused in silence while the dish is down.
+   */
+  private pressFieldRadio(): void {
+    if (this.escape?.radioAsks()) {
+      this.escape.radioCall();
+      return;
+    }
+    this.desk?.press();
+  }
+
   /** Too much radiation starts the cough, with nobody to thank for it. The antidote still cures. */
   private contaminate(id: number): void {
     const p = this.players.get(id);
@@ -2921,6 +3004,8 @@ export class Game {
     for (const ev of events) {
       this.emit(ev);
       if (ev.k === 'escape') this.flownOut = true;
+      // A helicopter called on the radio or by Code Red cuts into the support desk's line, as the preview's heliCall did.
+      if (ev.k === 'heli-called') this.desk?.interrupt(ev.firstCall ? DESK_CODE_RED : DESK_HELP);
     }
     for (const order of orders) {
       const bodies = [...this.players.values()].filter((p) => p.alive).map((p) => p.state);
@@ -2973,8 +3058,13 @@ export class Game {
     const byBase = Math.min(rival, base.interactionFor(user, rival)?.distance ?? Infinity);
     const byEscape = Math.min(byBase, escape?.interactionFor(this.escapePlayer(p), byBase)?.distance ?? Infinity);
     const byHazard = Math.min(byEscape, hazard?.interactionFor(user, byEscape)?.distance ?? Infinity);
-    if (rewards?.interactionFor(body, byHazard)) {
-      this.routeRewards(rewards.use(body, byHazard));
+    const byDesk = this.isZombie(p) ? byHazard : Math.min(byHazard, this.desk?.radioDistance(user, byHazard) ?? Infinity);
+    if (rewards?.interactionFor(body, byDesk)) {
+      this.routeRewards(rewards.use(body, byDesk));
+      return;
+    }
+    if (byDesk < byHazard) {
+      this.pressFieldRadio();
       return;
     }
     if (hazard && byHazard < byEscape) {
@@ -3033,8 +3123,11 @@ export class Game {
 
   /** The cards a player holds, in their own part of the snapshot only. */
   private baseOwnSnapshot(p: ServerPlayer | Spectator): string {
-    const held = this.base && 'alive' in p ? this.base.heldIndices(p.id) : [];
-    return held.length > 0 ? `,"bc":${JSON.stringify(held)}` : '';
+    if (!('alive' in p)) return '';
+    const held = this.base ? this.base.heldIndices(p.id) : [];
+    const cards = held.length > 0 ? `,"bc":${JSON.stringify(held)}` : '';
+    const interference = interferencePercent(this.desk?.levelOf(p.id) ?? 0);
+    return interference > 0 ? `${cards},"rf":${interference}` : cards;
   }
 
   // ------------------------------------------------------------ airdrops
@@ -3381,7 +3474,9 @@ export class Game {
     const escape = this.escape && this.zombieRoundLive() ? `,"es":${JSON.stringify(this.escape.snapshot())}` : '';
     const hazards = this.hazard && this.zombieRoundLive() ? `,"hz":${JSON.stringify(this.hazard.snapshot())}` : '';
     const rewards = this.rewards && this.zombieRoundLive() ? `,"rw":${JSON.stringify(this.rewards.snapshot())}` : '';
-    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}${zombie}${antidotes}${base}${escape}${hazards}${rewards}`;
+    const talk = this.desk?.talk();
+    const desk = talk ? `,"dk":[${talk.seq},${talk.script},${talk.line},${this.now() + Math.round(talk.leftSeconds * 1000)}]` : '';
+    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}${zombie}${antidotes}${base}${escape}${hazards}${rewards}${desk}`;
     const time = this.now();
     for (const p of this.recipients()) {
       const me = 'alive' in p && p.alive && this.phase !== 'podium' ? JSON.stringify(packState(p.state)) : 'null';

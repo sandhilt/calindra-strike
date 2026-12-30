@@ -1,17 +1,21 @@
 import type { BaseGeometry } from './geometry.ts';
 import { footprint, horizontalRuns, inside, SUMP_PIT, type Footprint } from './underground.ts';
 
-const FLOOR_Y = -860;
+export const FLOOR_Y = -860;
 const ROCK = '#4a3c33';
 const PIT = '#3d4a47';
 const WALL_THICKNESS = 20;
-const WALL_TOP = -700;
-const TUNNELS: readonly Footprint[] = [
+export const WALL_TOP = -700;
+/** The tunnels' roof, under the hall's ceiling (preview units). */
+export const TUNNEL_ROOF = -732;
+/** The big hall of the bottom level (preview units). */
+export const HALL: Footprint = [-772, -346, 772, 346];
+export const TUNNELS: readonly Footprint[] = [
   [772, -230, 1200, -130], [1100, -230, 1200, 560],
   [0, 460, 1200, 560], [-50, 346, 50, 560],
   [1200, 150, 1520, 250], [772, 20, 1100, 110],
 ];
-const SUMPS: readonly Footprint[] = [[220, 460, 760, 560], [1220, 150, 1430, 250]];
+export const SUMPS: readonly Footprint[] = [[220, 460, 760, 560], [1220, 150, 1430, 250]];
 
 function recess(b: BaseGeometry): void {
   const [x1, z1, x2, z2] = SUMP_PIT;
@@ -53,12 +57,12 @@ function tunnel(b: BaseGeometry, [x1, z1, x2, z2]: Footprint): void {
   } else {
     b.box(x1, -876, z1, x2, FLOOR_Y, z2, ROCK);
   }
-  b.box(x1, -732, z1, x2, WALL_TOP, z2, ROCK, { roof: true });
+  b.box(x1, TUNNEL_ROOF, z1, x2, WALL_TOP, z2, ROCK, { roof: true });
 }
 
 export function addMine(b: BaseGeometry): void {
   const walkable: Footprint[] = [
-    [-772, -346, 772, 346],
+    HALL,
     ...TUNNELS,
     ...TUNNELS.map(([x1, z1, x2, z2]) => footprint(-x1, -z1, -x2, -z2)),
   ];

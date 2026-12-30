@@ -11,6 +11,7 @@ import { glowMaterial } from './glow.ts';
 import { DEFAULT_QUALITY, QUALITY, type QualityProfile } from './quality.ts';
 import { SandboxView } from './sandbox-view.ts';
 import { SpecimenView, agitation } from './creatures/specimen-view.ts';
+import { TankBubbles } from './tank-bubbles.ts';
 
 /** A decoded snapshot. An optional scene age in seconds also permits a paused first frame. */
 export interface RewardPicture extends RewardState {
@@ -97,11 +98,13 @@ export class RewardsView {
   private readonly sandbox: SandboxView;
   private readonly pose = new THREE.Object3D();
   private glass?: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>;
+  private bubbles?: TankBubbles;
   private coreGlass?: ReturnType<typeof reactorGlass>;
   private coolant?: ReturnType<typeof reactorGlass>;
   private corePhase = 0;
   private halo?: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private seconds = 0;
+  private animateAmbient = true;
   private disposed = false;
 
   constructor(places: BaseRewards, profile: QualityProfile = QUALITY[DEFAULT_QUALITY]) {
@@ -173,6 +176,7 @@ export class RewardsView {
 
   /** Share the scenery's neon wash budget. Performance uses the opaque inner walls and luminous fuel. */
   setQuality(profile: QualityProfile): void {
+    this.animateAmbient = profile.ambientMotion;
     this.specimen.setSkin(profile.neonWash);
     this.specimen.setHalo(profile.tankHaloShells);
     this.sandbox.setQuality(profile);
@@ -191,6 +195,8 @@ export class RewardsView {
       new THREE.MeshStandardMaterial({ color: 0x64cbae, roughness: 0.18, transparent: true, opacity: TANK_GLASS_OPACITY, depthWrite: false }));
     this.glass.position.copy(this.places.tank);
     this.glass.position.y += models.GLASS_MIDDLE;
+    this.bubbles = new TankBubbles(this.places.tank);
+    this.bubbles.update(this.seconds);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
     this.halo = new THREE.Points(geo, new THREE.PointsMaterial({
@@ -199,7 +205,7 @@ export class RewardsView {
     }));
     this.halo.name = 'reward-find-glow';
     this.halo.visible = false;
-    this.group.add(this.glass, this.halo);
+    this.group.add(this.bubbles.mesh, this.glass, this.halo);
   }
 
   update(picture: RewardPicture, dt: number, eye: Vec3): void {
@@ -309,6 +315,10 @@ export class RewardsView {
     }
     this.tank.visible = distance(this.places.tank, eye) <= RANGE_UNITS;
     if (this.glass) this.glass.visible = this.tank.visible;
+    if (this.bubbles) {
+      this.bubbles.setVisible(this.tank.visible);
+      if (this.tank.visible && this.animateAmbient) this.bubbles.update(this.seconds);
+    }
     for (let i = 0; i < REACTOR_ITEMS.length; i++) {
       const model = this.supplies[i];
       const item = hot ? reactor.items[REACTOR_ITEMS[i]] : null;
@@ -341,6 +351,8 @@ export class RewardsView {
       layer?.material.dispose();
     }
     this.glass = this.coreGlass = this.coolant = undefined;
+    this.bubbles?.dispose();
+    this.bubbles = undefined;
     this.halo?.removeFromParent();
     this.halo?.geometry.dispose();
     this.halo?.material.map?.dispose();

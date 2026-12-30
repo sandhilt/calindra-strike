@@ -94,6 +94,39 @@ test('reactor items follow the floor rows, including a dropped sample, and disap
   assert.deepEqual(drawn(view), []);
 });
 
+test('both vessels fit their plinths and the core has a hot centre and six alternating rods', (t) => {
+  const view = new RewardsView(places, QUALITY.performance);
+  t.after(() => view.dispose());
+  view.update(decode({}), 0, places.core);
+  for (const station of ['core', 'tank'] as const) {
+    const vessel = view.group.getObjectByName('reward-' + station);
+    assert.ok(vessel instanceof THREE.Mesh);
+    assert.deepEqual({ ...vessel.position }, places[station]);
+    vessel.geometry.computeBoundingBox();
+    assert.deepEqual(vessel.geometry.boundingBox.min.toArray(), [-72, 0, -84]);
+    assert.deepEqual(vessel.geometry.boundingBox.max.toArray(), [72, 150, 84]);
+  }
+  const fuel = view.group.getObjectByName('reward-core-glow');
+  assert.ok(fuel instanceof THREE.Mesh && fuel.material.vertexColors);
+  const { position, color, normal } = fuel.geometry.attributes;
+  const centres = new Map<string, number>();
+  for (let i = 0; i < position.count; i++) {
+    if (normal.getY(i) !== 1) continue;
+    const x = position.getX(i);
+    const z = position.getZ(i);
+    const radius = Math.hypot(x, z);
+    if (radius > 0.001 && Math.abs(radius - 26) > 0.001) continue;
+    centres.set([Math.round(x), position.getY(i), Math.round(z)].join(), new THREE.Color().fromBufferAttribute(color, i).getHex());
+  }
+  assert.equal(centres.size, 7);
+  assert.equal(centres.get('0,121,0'), 0xd8f8ff);
+  for (let i = 0; i < 6; i++) {
+    const angle = i * Math.PI / 3;
+    const point = [Math.round(26 * Math.cos(angle)), 120, Math.round(26 * Math.sin(angle))];
+    assert.equal(centres.get(point.join()), i % 2 ? 0xd8f8ff : 0x6ae0ff);
+  }
+});
+
 test('the calm core stays blue even with residual heat, rods withdraw and the specimen wakes when hot', (t) => {
   const view = new RewardsView(places);
   t.after(() => view.dispose());
@@ -110,6 +143,11 @@ test('the calm core stays blue even with residual heat, rods withdraw and the sp
   assert.ok(blue.equals(light.material.color));
   view.update(hot, 0.3, places.core);
   assert.ok(rods.position.y > low && light.material.color.r > light.material.color.b);
+  const raised = rods.position.y;
+  view.update(hot, 0.2, places.core);
+  assert.notEqual(rods.position.y, raised);
+  assert.ok(rods.position.y >= low + 0.9 * 11 && rods.position.y <= low + 0.9 * 21);
+  assert.equal(light.parent, rods);
   for (const heat of [22, 53, 75, 78, 99]) {
     view.update(decode({ h: [heat, 0] }), 0, places.core);
     assert.equal(coplanarFaces(view.group).length, 0, 'rod clearance at ' + heat);
@@ -190,6 +228,19 @@ test('whole rooms stay within 25 visible draws, with no distant draws or lights 
   for (const tier of QUALITY_TIERS) {
     const view = new RewardsView(places, QUALITY[tier]);
     t.after(() => view.dispose());
+    for (const [name, radius, height, parent] of [
+      ['reward-core-glass', 54, 98, 'reward-core'], ['reward-coolant', 39, 86, 'reward-rods'],
+    ] as const) {
+      const layer = view.group.getObjectByName(name);
+      if (tier === 'performance') assert.equal(layer, undefined);
+      else {
+        assert.ok(layer instanceof THREE.Mesh && layer.material.transparent && !layer.material.depthWrite);
+        assert.equal(layer.geometry.parameters.radiusTop, radius);
+        assert.equal(layer.geometry.parameters.height, height);
+        assert.equal(layer.position.y, 78);
+        assert.equal(layer.parent?.name, parent);
+      }
+    }
     view.group.traverse((node) => {
       assert.ok(!(node instanceof THREE.Light));
       if (!(node instanceof THREE.Mesh || node instanceof THREE.Points)) return;
@@ -208,7 +259,7 @@ test('whole rooms stay within 25 visible draws, with no distant draws or lights 
   }
 });
 
-test('quality changes drop both transparent layers, disposal frees owned resources once and preserves shared guns', () => {
+test('quality changes drop all transparent layers, disposal frees owned resources once and preserves shared guns', () => {
   const scene = new THREE.Scene();
   const view = new RewardsView(places);
   scene.add(view.group);
@@ -235,6 +286,8 @@ test('quality changes drop both transparent layers, disposal frees owned resourc
   const halo = view.group.getObjectByName('reward-find-glow');
   assert.ok(glass instanceof THREE.Mesh && halo instanceof THREE.Points);
   view.setQuality(QUALITY.performance);
+  assert.equal(view.group.getObjectByName('reward-core-glass'), undefined);
+  assert.equal(view.group.getObjectByName('reward-coolant'), undefined);
   assert.equal(calls.get(glass.geometry), 1);
   assert.equal(calls.get(halo.material.map), 1);
   assert.equal(view.group.getObjectByName('reward-find-glow'), undefined);

@@ -1,6 +1,6 @@
 import { addFurniture } from './furniture.ts';
 import { hazardStripes } from './bunker.ts';
-import { BLACK, CONCRETE, DARK_CONCRETE, YELLOW, type BaseGeometry } from './geometry.ts';
+import { CONCRETE, DARK_CONCRETE, type BaseGeometry } from './geometry.ts';
 
 const WARD_WALL = '#c3ccc6';
 
@@ -43,9 +43,6 @@ function machineHouse(b: BaseGeometry): void {
     b.box(x, lintel, -48, x + 16, 176, 48, CONCRETE);
   }
   b.box(816, 176, -336, 1200, 192, 336, DARK_CONCRETE, { roof: true });
-  b.box(936, 0, -84, 1080, 150, 84, CONCRETE, { hidden: true, ghost: true, mat: 'metal' });
-  b.box(924, 0, -96, 1092, 14, 96, YELLOW, { look: true });
-  b.box(932, 14, -88, 1084, 20, 88, BLACK, { look: true });
   b.box(1146.3, 0, 201.4, 1177.7, 50, 258.6, '#39443f', { mat: 'metal' });
 
   b.box(860, 192, -280, 950, 226, -200, '#7b8580', { roof: true, mat: 'metal' });

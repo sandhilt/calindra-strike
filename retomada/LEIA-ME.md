@@ -2,6 +2,8 @@
 
 Pasta temporária. Apague antes do merge.
 
+**O estado atual está em `ESTADO.md`. O que segue é o registro do primeiro dia e já ficou para trás.**
+
 **Pedido (palavras do dono):** "modo zumbi, (processo zumbi) task manager force. objetivo de sobreviver e reiniciar o sistema, mapa com sistema de dutos e alarmes falando que o cachorro que come branch está solto. Tsunami de zumbis é o nome do outro time." Companions: Codex Astra e agy Neon. Trabalhar nesta worktree.
 
 ## Onde parou (2026-12-29)

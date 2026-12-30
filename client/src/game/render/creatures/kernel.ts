@@ -2,8 +2,8 @@ import { THREE, taper, osc, mix, bump, type Builder, type Pose, type Point } fro
 
 export const name = 'Kernel';
 
-const husk=0x0f0d15, plate=0x251d29, bevel=0x3c2c22, seed=0x3c1218;
-const pupil=0x060509, fire=0xa8401c, spark=0xaaa684;
+const husk=0x1b182a, plate=0x3c3146, bevel=0x8f664d, seed=0x7f344b;
+const pupil=0x100d22, fire=0x837146, spark=0x8a8774;
 
 // The front ring has eight petals, the back ring seven, each at its own angle round the core.
 const frontAngle=(i: number)=>(i+0.5)*Math.PI/4;
@@ -91,8 +91,8 @@ export function build(b: Builder): void {
     oval(pupil,0,5,14,8.6,7.7,5);
   });
   b.on('pupil',()=>{
-    oval(fire,0,5,18,2.4,2.2,1.9);
-    oval(pupil,0,5,19.7,0.7,2.3,0.6);
+    oval(fire,0,5,16.6,5.2,4.6,3.2);
+    oval(pupil,0,5,19.3,1,3.7,0.9);
   });
 }
 

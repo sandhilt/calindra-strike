@@ -3,8 +3,8 @@ import { THREE, taper, osc, mix, bump, type Builder, type Pose } from './rig.ts'
 export const name = 'Trojan';
 
 export function build(b: Builder): void {
-  const hide = 0x1c0e19, fin = 0x3c161b, iron = 0x14111c, brass = 0x33261c;
-  const ink = 0x060509, light = 0xb8a860, pearl = 0xe0dcc4;
+  const hide = 0x361d2e, fin = 0x8d3d47, iron = 0x221c2d, brass = 0x926440;
+  const ink = 0x100d1c, light = 0x867d55, pearl = 0xd6d3c1;
   const oval = (color: THREE.ColorRepresentation, x: number, y: number, z: number, sx: number, sy: number, sz: number, rz: number = 0): void =>
     b.add(new THREE.SphereGeometry(1,12,7),color,{x,y,z,sx,sy,sz,rz});
 
@@ -73,7 +73,7 @@ export function build(b: Builder): void {
     oval(brass,-7,20,8,5.6,5.6,3);
     b.on('eye', () => oval(ink,-7,20,9.5,4.6,4.6,3));
     b.on('gaze', () => {
-      oval(light,-7.4,20,11.8,1.6,1.6,1.4);
+      oval(light,-7.4,20,11.4,2.7,2.7,1.8);
       oval(ink,-7.6,20,12.9,0.5,1.5,0.5);
     });
     for (let i=0;i<3;i++) oval(light,-1+i*1.7,18-i,9-i*0.8,0.55,0.55,0.55);

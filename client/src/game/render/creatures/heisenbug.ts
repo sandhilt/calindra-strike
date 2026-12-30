@@ -2,12 +2,12 @@ import { THREE, taper, vec, osc, mix, bump, type Builder, type Pose, type Point 
 
 export const name = 'Heisenbug';
 
-const SOLID = 0x120d1c;
-const SOLID2 = 0x1d1729;
-const METAL = 0x2c3139;
-const WIRE = 0x567a80;
-const LENS = 0xb8b080;
-const GLOW2 = 0x5d3a70;
+const SOLID = 0x1a142b;
+const SOLID2 = 0x2c2242;
+const METAL = 0x404859;
+const WIRE = 0x4d7b82;
+const LENS = 0x898566;
+const GLOW2 = 0x644578;
 
 function orientY(geo: THREE.BufferGeometry, dir: THREE.Vector3) {
   const n = dir.clone().normalize();

@@ -2,14 +2,14 @@ import { THREE, taper, osc, mix, bump, type Builder, type Pose, type Point } fro
 
 export const name = 'Rogue Process';
 
-const FLESH = 0x232c2b;   // slate skin
-const SPINE = 0x141a19;
-const SOCKET = 0x060909;  // shallow dark sockets
-const EYE = 0xd08a3c;     // small lit eyes: small ones scare more than big ones (owner's choice)
-const METAL = 0x343c3f;   // steel of the mechanical arm and the chest port
-const JOINT = 0x171c1f;   // dark joints and pads
-const CIRCUIT = 0x5c7d77; // glowing lines
-const CABLE = 0x4a2a1a;   // copper cable that came loose from the port
+const FLESH = 0x7c928d;   // pale teal skin
+const SPINE = 0x4c6562;
+const SOCKET = 0x16282a;  // shallow dark sockets
+const EYE = 0x826b4d;     // small lit eyes: small ones scare more than big ones (owner's choice)
+const METAL = 0x7f8386;   // steel of the mechanical arm and the chest port
+const JOINT = 0x2c3135;   // dark joints and pads
+const CIRCUIT = 0x56847f; // glowing lines
+const CABLE = 0x826048;   // copper cable that came loose from the port
 const SIDES = [-1, 1];
 
 /** The whole figure fits between y -36 and y 34 of the tank. */

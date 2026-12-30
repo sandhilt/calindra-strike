@@ -2,12 +2,12 @@ import { THREE, taper, vec, osc, mix, bump, type Builder, type Pose, type Point,
 
 export const name = 'Null Pointer';
 
-const BODY = 0x10151f;
-const PLATE = 0x1a2130;
-const RING = 0x2e353f;
-const CYAN = 0x5c868c;
-const AMBER = 0x8a7440;
-const CRIMSON = 0x8c2032;
+const BODY = 0x121829;
+const PLATE = 0x222c41;
+const RING = 0x4a5569;
+const CYAN = 0x3a7a7f;
+const AMBER = 0x837242;
+const CRIMSON = 0x74323f;
 
 /** Joints of each wing chain. */
 const WING_JOINTS = 4;

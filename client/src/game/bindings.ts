@@ -14,6 +14,8 @@ interface Action {
   defaults: readonly [string, ...string[]];
   bit?: number;
   weapon?: number;
+  /** Works only at a called lift, where it comes before whatever else the key does: it may share a key with any other action. */
+  atLift?: true;
 }
 
 export const ACTIONS: Readonly<Record<ActionId, Action>> = {
@@ -33,10 +35,9 @@ export const ACTIONS: Readonly<Record<ActionId, Action>> = {
   use: { label: 'interagir / plantar / desarmar', group: 'combate', defaults: ['KeyE'], bit: BTN.USE },
   buy: { label: 'menu de compra (ZPC)', group: 'combate', defaults: ['KeyB'] },
   rebuy: { label: 'recomprar a última arma (ZPC)', group: 'combate', defaults: ['KeyU'] },
-  // Every letter is taken by the game, the radio or the debug studio (K), so down is the comma, under I on the keyboard.
-  liftUp: { label: 'elevador: subir um andar', group: 'combate', defaults: ['KeyI'] },
-  liftDown: { label: 'elevador: descer um andar', group: 'combate', defaults: ['Comma'] },
-  liftCall: { label: 'elevador: chamar para o andar', group: 'combate', defaults: ['KeyL'] },
+  liftUp: { label: 'elevador: subir um andar', group: 'combate', defaults: ['KeyQ'], atLift: true },
+  liftDown: { label: 'elevador: descer um andar', group: 'combate', defaults: ['KeyE'], atLift: true },
+  liftCall: { label: 'elevador: chamar para o andar', group: 'combate', defaults: ['KeyF'], atLift: true },
   primary: { label: 'arma principal', group: 'combate', defaults: ['Digit1'], weapon: 1 },
   secondary: { label: 'arma secundária', group: 'combate', defaults: ['Digit2'], weapon: 2 },
   melee: { label: 'martelo', group: 'combate', defaults: ['Digit3'], weapon: 3 },
@@ -106,7 +107,7 @@ export function parseBindings(value: unknown): Bindings {
 }
 
 export function bindingConflicts(bindings: Bindings, id: ActionId, codes: readonly string[]): ActionId[] {
-  return ACTION_IDS.filter((other) => other !== id && effectiveBindings(bindings, other).some((code) => codes.includes(code)));
+  return ACTION_IDS.filter((other) => other !== id && ACTIONS[other].atLift === ACTIONS[id].atLift && effectiveBindings(bindings, other).some((code) => codes.includes(code)));
 }
 
 const KEY_LABELS: Readonly<Record<string, string>> = {

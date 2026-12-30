@@ -50,7 +50,7 @@ describe('bots during the volcano', () => {
   it('lands on a shelter before the flood and stays dry when approaching crates in CTF', () => {
     const game = new Game({
       maxPlayers: 24, matchMs: 150_000, podiumMs: 15_000, warmupMinPlayers: 2, maps: [forja.id], modes: 'ctf',
-      botFill: 10, botSkill: 0.5, random: mulberry32(4),
+      botFill: 10, botSkill: 0.5, random: mulberry32(16), // a seed where a bot misses the crate without the finished jump
     });
     const observer = game.join('Observer', 0, WEAPON.RIFLE, () => {});
     assert.ok(typeof observer === 'object' && 'state' in observer);

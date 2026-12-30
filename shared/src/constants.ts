@@ -407,7 +407,7 @@ export const INFECTION_CLAW_PERCENT = 18; // what one claw adds to the victim's 
 export const INFECTION_COUGH_TICKS = 12 * TICK_RATE; // from the full meter to the fall
 export const INFECTION_FALLEN_TICKS = 4 * TICK_RATE; // on the floor, eyes closed, before rising as a zombie
 export const INFECTION_COUGH_SPEED_MULT = 0.6; // share of the normal speed while coughing on their feet
-export const INFECTION_COUGH_FIRST_GAP_TICKS = 2.4 * TICK_RATE; // between the first two coughs
+export const INFECTION_COUGH_FIRST_GAP_TICKS = 3.2 * TICK_RATE; // between the first two coughs
 export const INFECTION_COUGH_LAST_GAP_TICKS = 0.5 * TICK_RATE; // between the last two
 /** Horizontal reach of an antidote cabinet, from its floor point: a step closer than the terminal's (units). */
 export const ANTIDOTE_RADIUS_UNITS = 72;

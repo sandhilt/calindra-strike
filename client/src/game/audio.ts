@@ -1,7 +1,7 @@
 import { firstBloodVoice, flagVoice } from './sound-packs/classic.ts';
 import { breathVoice } from './breath-voice.ts';
 import type { Breath } from './panting.ts';
-import { SPRAY_EMPTY_BURSTS, WEATHER_VOLUME_MAX_DEFAULT, talkLineMs, weatherVolumeGain, type AircraftKind, type CookVoice, type ReloadCue, type BarrierKind, type StationId, type Vec3, type WeaponId } from '@calindra-strike/shared';
+import { mulberry32, SPRAY_EMPTY_BURSTS, WEATHER_VOLUME_MAX_DEFAULT, talkLineMs, weatherVolumeGain, type AircraftKind, type CookVoice, type ReloadCue, type BarrierKind, type StationId, type Vec3, type WeaponId } from '@calindra-strike/shared';
 
 import { playReloadCue } from './reload-sounds.ts';
 import { announceFirstBlood, announceLine, announceStreak, browserSpeaker } from './sound-packs/announcer.ts';
@@ -564,14 +564,29 @@ export class Sfx {
     this.tone(this.master, t, 'sine', SIREN_HUM_HZ, SIREN_HUM_HZ, seconds, SIREN_GAIN * 0.5, 0.2);
   }
 
-  /** One cough of an infected player: a throat rasp with a chesty thump under it. Jittered, so a run of them is not a loop. */
-  cough(pos: Pos): void {
+  /** One human cough: two bursts, the second weaker. `speaker` sets the voice's pitch and formants, so people differ. */
+  cough(pos: Pos, speaker: number): void {
+    const voice = mulberry32(speaker + 1);
+    const pitch = 115 + voice() * 120;
+    const throat = 650 + voice() * 450;
+    const mouth = throat * (1.9 + voice() * 0.9);
     const t = this.ctx.currentTime;
     const out = this.out(pos, COUGH_FULL_LEVEL_UNITS);
-    const jitter = 0.85 + Math.random() * 0.3;
-    this.noiseBurst(out, t, 900 * jitter, 1.1, 0.004, 0.09, 0.3);
-    this.noiseBurst(out, t + 0.05, 2600 * jitter, 2.2, 0.002, 0.13, 0.12, 'highpass');
-    this.tone(out, t, 'sine', 170 * jitter, 90 * jitter, 0.14, 0.18, 0.004);
+    this.coughBurst(out, t, 0.9, pitch, throat, mouth, 0.11);
+    this.coughBurst(out, t + 0.36 + voice() * 0.1, 0.68, pitch * 0.93, throat * 1.06, mouth, 0.1);
+  }
+
+  /** One burst of a cough: breath through three formant bands, a short buzzing voice and the plosive that opens it. */
+  private coughBurst(out: AudioNode, t: number, level: number, pitch: number, throat: number, mouth: number, seconds: number): void {
+    for (const [hz, q] of [[throat, 6], [mouth, 9], [mouth * 1.7, 12]] as const) this.noiseBurst(out, t, hz, q, 0.012, seconds, 0.5 * level);
+    const buzz = this.ctx.createBiquadFilter();
+    buzz.type = 'bandpass';
+    buzz.frequency.value = throat;
+    buzz.Q.value = 4;
+    buzz.connect(out);
+    this.release(buzz);
+    this.tone(buzz, t, 'sawtooth', pitch * 1.1, pitch * 0.85, seconds * 1.1, 0.35 * level, 0.008);
+    this.noiseBurst(out, t, 1100, 0.7, 0.002, 0.04, 0.45 * level, 'lowpass');
   }
 
   /**

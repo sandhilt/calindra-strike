@@ -12,6 +12,10 @@ Changes made after the baseline, newest day first.
 ### 2026-12-30
 
 - Base Militar replaces the bunker, lab, ward, morgue and store boxes with the preview furniture, adds S2 pumps and waste drums, and mounts the fuse cabinets on their preview walls (`base-furniture.ts`). Barracks furniture keeps its collision with the proxy boxes hidden. The reactor and specimen tank now block entry.
+- Processo zumbi lets people in during its calm. Before, whoever arrived then stayed out of the whole round, up to eight minutes (`Game.mayEnterRound`). Server only. This is also why a third player could not get in: two people start a round.
+- The lift of the Base Militar answers to Q (up), E (down) and F (call), as the preview did, in place of I, comma and L. Inside the cab they come before the weapon swap and the use key, and `bindingConflicts` lets the lift share a key with other actions (`atLift`).
+- The cough, the fall and the rise of processo zumbi follow the approved 3D preview. First person: heavy eyelids that blink at each cough, a nod of the head, a sick green veil, then the view rolls down to the floor, the eyes close, and they open again on a red veil (`client/src/game/sick-view.ts`). Bodies: a stiff lean at each cough, a slow fall onto the back and a rise as a zombie (`tippedOver` in `render/avatar.ts`). The cough is a two-burst human voice, different per player. The first coughs come 3.2 s apart, not 2.4 s (`INFECTION_COUGH_FIRST_GAP_TICKS`).
+- A player who turns into a zombie sees where every healthy survivor is, through walls (`isHealthyPrey` in `shared/src/zombie.ts`, `ClientGame.sensedSurvivors`), and zombie agents get them as `via: sense`. The horde bots already hunted this way. No protocol change.
 
 ### 2026-12-29
 - Base Militar client models the solid open-floor barracks furniture from the shared footprint table; detailed S2 wall coolers stay on high and low graphics tiers with a simple visible silhouette on performance, and survivors aboard the rescue helicopter ride a take-off chase camera through the pause after the round (`EscapeSync.takeOff`).

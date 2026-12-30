@@ -122,8 +122,14 @@ export function inCabOf(lift: Lift, trip: LiftTrip, tick: number, x: number, y: 
   return inFootprint(lift, x, z) && carriedBy(liftCab(lift, tick, trip), y);
 }
 
+/** A called cab as somebody at its shaft finds it. */
+export interface CallState { readonly powered: boolean; readonly cabBusy: boolean; readonly atFloor: boolean }
+
+/** Whether the call key does anything here now. */
+export const canCallCab = (s: CallState): boolean => s.powered && !s.atFloor && !s.cabBusy;
+
 /** A cab in reach from outside: what the call button says, or why it would not come now. */
-export function callLine(input: { readonly powered: boolean; readonly cabBusy: boolean; readonly atFloor: boolean; readonly keys: CabKeys }): string {
+export function callLine(input: CallState & { readonly keys: CabKeys }): string {
   if (!input.powered) return 'Elevador sem energia';
   if (input.atFloor) return 'Entre no elevador';
   if (input.cabBusy) return 'O elevador está vindo';

@@ -44,6 +44,15 @@ export function rebootProgress(round: ZombieSnapshot | null, now: number): numbe
   return 1 - left / REBOOT_HOLD_MS;
 }
 
+/** The sign of a sensed survivor weakens over this distance and stops there, never going out (units and opacity, tuning). */
+export const SENSE_FADE_UNITS = 1400;
+const SENSE_FADE_FAR = 0.45;
+
+/** How strong the sign of a sensed survivor shows: full up close, down to `SENSE_FADE_FAR` from `SENSE_FADE_UNITS` on. */
+export function senseFade(distanceUnits: number): number {
+  return 1 - (1 - SENSE_FADE_FAR) * Math.min(1, distanceUnits / SENSE_FADE_UNITS);
+}
+
 /** The viewer's own infection, as the meter under the crosshair shows it. */
 export interface InfectionHud {
   /** 0 to 100. */

@@ -1710,10 +1710,11 @@ export class Game {
     return this.phase === 'live' && isEliminationMode(this.mode);
   }
 
+  /** The calm of processo zumbi takes arrivals from start to end: nothing has begun, and the round after it can last eight minutes. */
   private mayEnterRound(p: ServerPlayer): boolean {
-    return this.liveElimination() && this.elimination.kind === 'playing'
-      && !(this.mode === 'zumbi' && this.zombieObjective.phase === 'calm')
-      && lateJoinOpen(this.roundEntry.startedAt, this.now()) && !this.roundEntry.roster.has(p.token);
+    if (!this.liveElimination() || this.elimination.kind !== 'playing' || this.roundEntry.roster.has(p.token)) return false;
+    const calm = this.mode === 'zumbi' && this.zombieObjective.phase === 'calm';
+    return calm || lateJoinOpen(this.roundEntry.startedAt, this.now());
   }
 
   private spawnOnEntry(p: ServerPlayer): void {

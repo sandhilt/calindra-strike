@@ -10,7 +10,7 @@ const other = (id: number, distanceUnits: number) => ({ id, own: false, distance
 /** Runs the whole cough through in 50 ms frames and notes who was heard when. */
 function play(choir: CoughChoir, coughing: Parameters<CoughChoir['step']>[1]): { id: number; at: number }[] {
   const heard: { id: number; at: number }[] = [];
-  for (let at = 0; at <= LAST; at += 50) for (const id of choir.step(at, coughing)) heard.push({ id, at });
+  for (let at = 0; at < LAST + 50; at += 50) for (const id of choir.step(at, coughing)) heard.push({ id, at });
   return heard;
 }
 

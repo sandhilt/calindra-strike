@@ -131,11 +131,10 @@ export class RewardsView {
       return;
     }
     const radius = models.GLASS_RADIUS;
-    this.glass = mesh('reward-glass', new THREE.CylinderGeometry(radius, radius, 100, 32, 1, true),
+    this.glass = mesh('reward-glass', new THREE.CylinderGeometry(radius, radius, models.GLASS_HEIGHT, 32, 1, true),
       new THREE.MeshStandardMaterial({ color: 0x64cbae, roughness: 0.18, transparent: true, opacity: 0.29, depthWrite: false }));
     this.glass.position.copy(this.places.tank);
-    this.glass.position.y += 86;
-    this.glass.position.z += models.TANK_FRONT;
+    this.glass.position.y += models.GLASS_MIDDLE;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
     this.halo = new THREE.Points(geo, new THREE.PointsMaterial({
@@ -248,7 +247,7 @@ export class RewardsView {
     if (this.tank.visible) {
       const t = this.seconds * (hot ? 4.6 : 0.74);
       this.being.position.set(tank.x + Math.sin(t * 0.7) * (hot ? 9 : 3),
-        tank.y + 87 + Math.sin(t) * (hot ? 10 : 4), tank.z + models.TANK_FRONT);
+        tank.y + models.GLASS_MIDDLE + Math.sin(t) * (hot ? 8 : 4), tank.z);
       this.being.rotation.set(0.12 * Math.cos(t), 0.4 * Math.sin(t * 0.6), Math.sin(t * 1.4) * (hot ? 0.32 : 0.08));
       this.being.scale.y = 1 + Math.cos(t * 2) * (hot ? 0.09 : 0.035);
     }

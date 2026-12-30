@@ -56,7 +56,7 @@ test('furniture, both barracks, the reactor and specimen tank have collision-onl
     proxy(x * k, minY, z * k, halfX, maxY - minY, halfZ);
   }
   proxy(1411.2, 0, 0, 100, 150, 100);
-  proxy(-1411.2, 0, 120, 36, 150, 36);
+  proxy(-1411.2, 0, 0, 68, 150, 84);
 });
 
 test('escape equipment blocks a standing hull with a collision-only footprint', () => {

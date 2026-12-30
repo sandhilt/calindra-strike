@@ -218,47 +218,73 @@ export function patient(): THREE.BufferGeometry {
   return finish(b);
 }
 
-// The map already draws the machine housing (144 x 168, 150 high). Bolt the cylinder to its
-// front, above the 20-unit plinth, so the opaque collision block cannot hide the specimen.
-export const TANK_FRONT = 120;
-export const GLASS_RADIUS = 35;
+export const GLASS_RADIUS = 54;
+/** The glass runs between the two flanges: its middle and its height, over the floor. */
+export const GLASS_MIDDLE = 78;
+export const GLASS_HEIGHT = 98;
+const VALVE_RED = 0xb8392e;
+const WATER = 0x135351;
+
+/** The far inside wall of the water, whichever side it is seen from, so the tube reads as full without a translucent pass. */
+function waterWall(): THREE.BufferGeometry {
+  const wall = new THREE.CylinderGeometry(GLASS_RADIUS - 0.6, GLASS_RADIUS - 0.6, GLASS_HEIGHT, 28, 1, true);
+  const index = wall.getIndex();
+  if (index) for (let i = 0; i < index.count; i += 3) {
+    const first = index.getX(i);
+    index.setX(i, index.getX(i + 2));
+    index.setX(i + 2, first);
+  }
+  const normal = wall.getAttribute('normal');
+  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, -normal.getX(i), -normal.getY(i), -normal.getZ(i));
+  return wall;
+}
+
+/** The preview's containment vessel: one glass tube in the middle of the striped plinth, held by columns, pipes and valves. */
 export function tank(): THREE.BufferGeometry {
   const b = new ColoredBuilder();
-  const z = TANK_FRONT;
-  // The specimen chamber sits in front of the filtration plant on the striped plinth.
-  b.box(136, 122, 155, DARK, { x: 0, y: 81, z: 0 });
-  for (const side of SIDES) {
-    for (const end of SIDES) {
-      b.cylinder(6, 6, 123, 10, STEEL, { x: side * 65, y: 82.5, z: end * 76 });
-    }
-    for (let i = 0; i < 8; i++) {
-      b.box(2, 4, 96, STEEL, { x: side * 68, y: 54 + i * 9, z: 0 });
-    }
-    b.box(8, 100, 4, 0x2c9590, { x: side * 52, y: 84, z: 79 });
+  b.cylinder(64, 67, 10, 28, DARK, { x: 0, y: 22, z: 0 });
+  b.cylinder(66, 66, 4, 28, STEEL, { x: 0, y: 27.5, z: 0 });
+  b.cylinder(66, 64, 10, 28, DARK, { x: 0, y: 134, z: 0 });
+  b.cylinder(67, 67, 4, 28, STEEL, { x: 0, y: 129, z: 0 });
+  b.cylinder(48, 60, 8, 24, DARK, { x: 0, y: 143, z: 0 });
+  b.cylinder(36, 44, 3.5, 20, STEEL, { x: 0, y: 148.25, z: 0 });
+  b.add(waterWall(), WATER, { x: 0, y: GLASS_MIDDLE, z: 0 });
+  for (let i = 0; i < 20; i++) {
+    const a = i / 20 * TAU;
+    b.cylinder(1.6, 1.6, 2.6, 6, STEEL, { x: Math.cos(a) * 61.5, y: 30.4, z: Math.sin(a) * 61.5 });
   }
-  b.box(142, 7, 166, STEEL, { x: 0, y: 145.5, z: 0 });
-  for (const y of [29, 144]) {
-    b.cylinder(40, 40, 17, 24, DARK, { x: 0, y, z });
-    b.cylinder(41, 41, 6, 24, STEEL, { x: 0, y, z });
-    b.cylinder(40.5, 40.5, 2.2, 24, 0x58ffd6, { x: 0, y: y + 5, z });
+  for (let i = 0; i < 6; i++) {
+    const a = (i + 0.5) / 6 * TAU;
+    b.cylinder(1.1, 1.1, 102, 6, STEEL, { x: Math.cos(a) * 58.5, y: GLASS_MIDDLE, z: Math.sin(a) * 58.5 });
   }
-  // Deep teal backing and narrow reflections keep the water readable without a translucent pass.
-  b.add(new THREE.CylinderGeometry(34.7, 34.7, 100, 24, 1, true, -Math.PI / 2, -Math.PI),
-    0x135351, { x: 0, y: 86, z });
-  for (const side of SIDES) {
-    b.cylinder(3.5, 3.5, 104, 10, STEEL, { x: side * 36, y: 86, z });
-    for (const y of [48, 60, 72, 84, 96, 108, 120]) {
-      b.box(4, 1, 1.2, ICE, { x: side * 31, y, z: z + 16, ry: side * 1.1 });
+  for (let i = 0; i < 14; i++) {
+    const a = i * 2.4;
+    const reach = 20 + i % 4 * 7;
+    b.add(new THREE.SphereGeometry(0.8 + i % 3 * 0.5, 6, 5), 0x70bab0,
+      { x: Math.cos(a) * reach, y: 36 + i * 6.2, z: Math.sin(a) * reach });
+  }
+  for (const end of SIDES) {
+    for (const side of SIDES) {
+      b.cylinder(4.2, 5.2, 118, 10, DARK, { x: side * 56, y: GLASS_MIDDLE, z: end * 58 });
+      for (const y of [22, 136]) b.cylinder(6.2, 6.8, 4, 10, STEEL, { x: side * 56, y, z: end * 58 });
+      const x = side * 24;
+      const bend = [[x, 16, 74], [x, 34, 74], [x, 126, 74], [x, 140, 66], [x * 0.7, 144, 44]]
+        .map(([px, y, z]) => new THREE.Vector3(px, y, end * z));
+      b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bend), 16, 4.2, 8), STEEL);
+      for (const y of [42, 110]) b.cylinder(6, 6, 2.4, 10, DARK, { x, y, z: end * 74 });
+      b.cylinder(1.4, 1.4, 8, 6, DARK, { x, y: 56, z: end * 79, rx: Math.PI / 2 });
+      b.add(new THREE.TorusGeometry(6.8, 1.1, 6, 16), VALVE_RED, { x, y: 56, z: end * 82 });
+      for (const rz of [0, Math.PI / 2]) b.box(13, 1.4, 1.4, VALVE_RED, { x, y: 56, z: end * 82, rz });
     }
-    b.add(new THREE.CylinderGeometry(35.4, 35.4, 80, 1, 1, true, side * 0.83, 0.032),
-      0x96ddd4, { x: 0, y: 89, z });
-    for (let i = 0; i < 7; i++) {
-      b.add(new THREE.SphereGeometry(0.6 + i % 3 * 0.38, 6, 5), 0x70bab0,
-        { x: side * (19 + Math.sin(i * 7) * 4), y: 46 + i * 13 + side * 4, z: z + Math.cos(i) * 9 });
-    }
+    b.cylinder(3.6, 3.6, 56, 8, STEEL, { x: 0, y: 30, z: end * 74, rz: Math.PI / 2 });
+    b.cylinder(4.4, 4.4, 2.6, 14, DARK, { x: 0, y: 38, z: end * 74, rx: Math.PI / 2 });
+    b.cylinder(3.7, 3.7, 0.6, 14, ICE, { x: 0, y: 38, z: end * 75.6, rx: Math.PI / 2 });
   }
   return finish(b);
 }
+
+/** The creature was sculpted for a narrower tube. */
+const BEING_SCALE = 1.25;
 
 /** A translucent-looking deep-water creature with a hood, luminous sensory spots and curling feelers. */
 export function being(): THREE.BufferGeometry {
@@ -278,7 +304,7 @@ export function being(): THREE.BufferGeometry {
       Math.cos(a + j * 0.37) * (10 + 4 * Math.cos(j + a)))));
     b.add(new THREE.TubeGeometry(path, 14, 1.4, 6), i % 2 ? 0x163038 : 0x327d77);
   }
-  return finish(b);
+  return finish(b).scale(BEING_SCALE, BEING_SCALE, BEING_SCALE);
 }
 
 // Keep the rods clear of the 118-unit casing. Hollow guides let the moving end caps

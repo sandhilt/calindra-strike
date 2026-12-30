@@ -60,7 +60,7 @@ function cover(b: BaseGeometry): void {
   ]) b.box(x1, 0, z1, x2, height, z2, OLIVE, { mat: 'container' });
 
   for (const [x1, z1, x2, z2] of [[-216, -416, 24, -392], [672, -470, 860, -446]]) {
-    b.box(x1, 0, z1, x2, 44, z2, '#a8976a');
+    b.box(x1, 0, z1, x2, 44, z2, '#a8976a', { mat: 'sandbag' });
   }
   for (const [x1, z1, x2, z2, height] of [
     [-565, -458, -295, -322, 74], [-1247, -616, -1133, -344, 132],

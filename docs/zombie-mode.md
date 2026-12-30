@@ -150,7 +150,7 @@ Decided:
 
 - The infirmary and the morgue have a random number of patients in the beds.
 - The reactor reacts, and a mini game links it to the being in the laboratory, with items from the laboratory and the warehouse.
-- The barracks have more furniture and something important inside.
+- The barracks have more furniture and something important inside. The specimen tank and the reactor are drawn by `RewardsView` (`base-rewards.ts`) only while a round runs; in the explorer use `&reward=tank` or `&reward=core`. The fuse cabinets' spots in `hazards.ts` must keep the floor of their models (`base-solids.test.ts`). The low field walls use the `sandbag` material.
 
 Chosen: the mini game stops a needle in the green three times. Winning keeps the turrets cool for 120 s and the player immune for 60 s. Losing brings a blackout and a spill. Patients are scenery, 0 to 4 in each room.
 

@@ -226,6 +226,39 @@ export const TEX: Record<string, () => THREE.CanvasTexture> = {
       1024,
       384,
     ),
+  sandbag: () =>
+    canvasTexture(256, (g, s) => {
+      const across = 4;
+      const courses = 10;
+      const w = s / across;
+      const h = s / courses;
+      const r = rand(83);
+      g.fillStyle = '#4a4028';
+      g.fillRect(0, 0, s, s);
+      for (let row = 0; row < courses; row++) {
+        const shift = row % 2 ? w / 2 : 0;
+        for (let i = 0; i < across; i++) {
+          const tone = r() * 22 - 11;
+          const y = row * h;
+          const round = g.createLinearGradient(0, y, 0, y + h);
+          const shade = (level: number): string => `rgb(${168 * level + tone},${151 * level + tone},${106 * level + tone})`;
+          round.addColorStop(0, shade(0.95));
+          round.addColorStop(0.35, shade(1.18));
+          round.addColorStop(1, shade(0.62));
+          // The bag cut by the right edge is drawn again on the left, so the wall repeats without a seam.
+          for (const x of [i * w + shift, i * w + shift - s]) {
+            g.fillStyle = round;
+            g.beginPath();
+            g.roundRect(x + 1, y + 1, w - 2, h - 2, 8);
+            g.fill();
+            g.fillStyle = 'rgba(60,48,22,0.45)';
+            g.fillRect(x + 6, y + 4, 1.5, h - 8);
+            g.fillRect(x + w - 8, y + 4, 1.5, h - 8);
+          }
+        }
+      }
+      speckle(g, s, 2600, 0.16, 84);
+    }),
   crate: () =>
     canvasTexture(
       256,
@@ -408,6 +441,7 @@ export const TEX_SCALE: Record<string, number> = {
   metal: 128,
   container: 0,
   crate: 0,
+  sandbag: 64,
   wood: 96,
   carpet: 384,
   desk: 128,

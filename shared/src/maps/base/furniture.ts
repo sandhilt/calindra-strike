@@ -60,7 +60,7 @@ export function addFurniture(b: BaseGeometry): void {
     b.builder.add(x - w, y, z - d, x + w, y + h, z + d, desk ? 'desk' : 'metal', { visible: false });
   }
   b.builder.add(1311.2, 0, -100, 1511.2, 150, 100, 'metal', { visible: false });
-  b.builder.add(-1447.2, 0, 84, -1375.2, 150, 156, 'metal', { visible: false });
+  b.builder.add(-1479.2, 0, -84, -1343.2, 150, 84, 'metal', { visible: false });
 }
 
 // Wall origins in breaker index order. Preview mounts face +Z before rotation.

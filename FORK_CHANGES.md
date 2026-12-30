@@ -12,6 +12,7 @@ Changes made after the baseline, newest day first.
 ### 2026-12-30
 
 - Map landmarks carry their authored floor `y` into MCP `get_state.scene.landmarks`, so agents can pass it to `move_to` and reach the right floor; map authoring, the MCP descriptions and navigation guidance document the field. This is additive MCP scene data, not a wire protocol change.
+- Players and bots can jump up mirrored wrapped present steps to the upper ice of the Shopping Valhalla: Natal fountain (`fountainSteps` in `shared/src/maps/shopping-natal.ts`, protocol 67).
 
 - A bot whose shop or room browse window ends while it stands just outside the arrival radius picks a new goal (`navigationNode`, `server/src/bot.ts`). Before, `browsing` stayed set, no path was left, and the bot stood still for minutes in a Shopping Natal interior.
 - The MCP pilot builds its volcano shelter field only on maps that erupt, as `Game` does (`mapErupts` in `tools/mcp/pilot.ts`). The first pilot steps on Shopping and Natal used to search the shelters for 15 to 23 s and block the server's heartbeat. `tools/test/pilot.test.ts` pins the gate.

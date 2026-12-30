@@ -35,7 +35,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, pow(diffuseColor.rgb, vec3(1.9)) * 0.62
 const GLOW_GLSL = `
 float wave = 0.5 + 0.5 * sin(uBeat - vRest.y * 0.11);
 // A lamp keeps to its hue (a deeper colour, a low gain): any brighter and the tone mapping turns it white.
-vec3 light = mix(vNeon * 2.4, pow(vNeon, vec3(2.6)) * 2.1, lamp);
+vec3 light = mix(vNeon * 2.4, pow(vNeon, vec3(2.6)) * 0.7, lamp);
 totalEmissiveRadiance += diffuseColor.rgb * 0.34 + light * uNeon * (0.7 + 0.9 * wave * wave) * (1.0 + 2.5 * vein);`;
 
 /** Fresh uniforms for one creature's paint: each creature has its own neon strength and wave. */

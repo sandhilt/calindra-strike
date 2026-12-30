@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SPECIMEN_NAMES, sandboxOccupants, wakefulness, type BaseSandbox, type SandboxState, type Vec3 } from '@calindra-strike/shared';
 import { disposeMeshes } from './dispose-meshes.ts';
-import { NEON, neonLevel, scare } from './creatures/neon.ts';
+import { NEON, NEON_SPILL, neonLevel, scare } from './creatures/neon.ts';
 import { SPECIMENS, type Specimen } from './creatures/index.ts';
 import { Builder, LOOP, mix, type Built } from './creatures/rig.ts';
 import { newNeonUniforms, setSpecimenSkin, specimenPaint, type NeonUniforms } from './creatures/specimen-paint.ts';
@@ -392,7 +392,7 @@ export class SandboxView {
     const neon = newNeonUniforms();
     const paint = specimenPaint(neon);
     setSpecimenSkin(paint, this.profile.neonWash);
-    const built = builder.finish(paint, NEON[specimen.name]);
+    const built = builder.finish(paint, NEON[specimen.name], NEON_SPILL[specimen.name]);
     built.mesh.name = 'sandbox-creature';
     const position = built.mesh.geometry.getAttribute('position');
     const box = new THREE.Box3();

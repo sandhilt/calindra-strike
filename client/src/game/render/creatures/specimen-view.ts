@@ -4,7 +4,7 @@ import { canvasTexture } from '../textures.ts';
 import { disposeMeshes } from '../dispose-meshes.ts';
 import { GLASS_MIDDLE } from '../base-reward-models.ts';
 import { SPECIMENS, type Specimen } from './index.ts';
-import { NEON, neonLevel, scare } from './neon.ts';
+import { NEON, NEON_SPILL, neonLevel, scare } from './neon.ts';
 import { newNeonUniforms, specimenPaint, setSpecimenSkin, type NeonUniforms } from './specimen-paint.ts';
 import { Builder, LOOP, type Built, type Pose } from './rig.ts';
 
@@ -106,7 +106,7 @@ export class SpecimenView {
     const builder = new Builder();
     const specimen = SPECIMENS[next];
     specimen.build(builder);
-    const built = builder.finish(this.paint, NEON[specimen.name]);
+    const built = builder.finish(this.paint, NEON[specimen.name], NEON_SPILL[specimen.name]);
     built.mesh.name = 'reward-creature';
     this.body.add(built.mesh);
     this.built = built;

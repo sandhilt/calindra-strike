@@ -68,6 +68,9 @@ export const DUCK_EYE = 30;
 export const PRONE_HEIGHT = 20;
 export const PRONE_EYE = 14;
 
+/** Team kills that end a TDM match early unless TDM_SCORE_LIMIT overrides it (kills, tuning value; 0 = timer only). */
+export const TDM_SCORE_LIMIT_DEFAULT = 120;
+
 // --- skydive spawn ---
 export const DROP_FALL_SPEED = 560;
 export const DROP_DIVE_SPEED = 980;
@@ -76,6 +79,13 @@ export const DROP_ACCEL = 4;
 export const SPAWN_PROTECT_TICKS = 90; // 1.5s after landing
 export const SPAWN_EXPOSURE_RANGE_UNITS = 1600;
 export const SPAWN_EXPOSURE_PENALTY_UNITS = 1600;
+/** A landing spot with a living enemy nearer than this (units) loses to any spot that is not (tuning value, units). */
+export const SPAWN_MIN_ENEMY_DISTANCE_UNITS = 600;
+/**
+ * Larger than any spread of spawn scores, so a spot under the floor always loses to one that is not (units). A full room
+ * exposes a spot to 63 enemies, which costs 100,800 at SPAWN_EXPOSURE_PENALTY_UNITS.
+ */
+export const SPAWN_TOO_CLOSE_PENALTY_UNITS = 1_000_000;
 /** Lava burns a landed player who stands in it: health lost per second (tuning value, units of health/s). */
 export const LAVA_DAMAGE_PER_SECOND = 40;
 /** The server applies lava damage once every this many ticks, as one batch of health. */

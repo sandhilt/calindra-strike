@@ -20,6 +20,8 @@ export interface NavNode {
 export const CELL = 48;
 /** How far (horizontally, in units) the node a request resolves to may be from the requested point. */
 export const NAV_SNAP_UNITS = 72;
+/** A floor asked for by height counts as the same floor within this many units above or below it. */
+const FLOOR_BAND_UNITS = 24;
 const MAX_STEP = 18; // walkable without jumping (stairs)
 const MAX_JUMP = 40; // plain jump reaches 45
 const MAX_DROP = 300; // roofs and perches: bots jump off
@@ -277,7 +279,7 @@ export class NavGrid {
   }
 
   /**
-   * The node a walker can stand on for a request at (x, y, z): `nearest` within `NAV_SNAP_UNITS`, and when the request or the
+   * The node a walker can stand on for a request at (x, y, z): `goalNode` within `NAV_SNAP_UNITS`, and when the request or the
    * node it resolves to is inside a lift shaft, the floor's doorway (`liftExit`), because the cab carries anyone in the shaft
    * away. `moved` says the shaft rule replaced the node and `requestedInShaft` whether the point asked for (not just the node
    * found) is in the footprint, so a caller can word its note exactly. Null when nothing is near enough; `trappedAtY` when the
@@ -290,12 +292,54 @@ export class NavGrid {
    * the target went (the session's `note`).
    */
   standTarget(x: number, y: number, z: number): StandTarget | null {
-    const node = this.nearest(x, y, z);
+    const node = this.goalNode(x, y, z);
     if (!node || Math.hypot(node.x - x, node.z - z) > NAV_SNAP_UNITS) return null;
     const requestedInShaft = this.inShaft(x, z);
     if (!requestedInShaft && !this.inShaft(node.x, node.z)) return { node, moved: false, requestedInShaft };
     const exit = this.liftExit(node, x, z);
     return exit ? { node: exit, moved: true, requestedInShaft } : { node: null, trappedAtY: node.y };
+  }
+
+  /**
+   * The node a goal resolves to: the nearest node of the floor asked for (within FLOOR_BAND_UNITS of `y`), else the nearest
+   * node of any floor. Callers that name a floor (`standTarget`, a bot's repath goal) use this rule; `nearest` keeps
+   * answering a walker's own floor. `nearest` stops at the first ring holding any node, so a floor below can win it.
+   */
+  goalNode(x: number, y: number, z: number): NavNode | null {
+    return this.onFloor(x, y, z) ?? this.nearest(x, y, z);
+  }
+
+  /**
+   * The nearest node on the floor asked for, within NAV_SNAP_UNITS. The radius and the band filter the candidates before one
+   * is picked, and the search keeps going past a ring that holds only candidates it cannot use: a ring can hold a node just
+   * outside the radius while a node inside it sits in a later ring, and picking first and cutting off after answers nothing.
+   */
+  private onFloor(x: number, y: number, z: number): NavNode | null {
+    const ci = Math.round((x - this.minX) / CELL);
+    const cj = Math.round((z - this.minZ) / CELL);
+    let best: NavNode | null = null;
+    let bestD = Infinity;
+    for (let r = 0; r <= 3; r++) {
+      // a node outside the square of radius r-1 cells is at least (r-1) cells away, so it cannot beat a best within that
+      if (best && bestD <= (r - 1) * CELL) break;
+      for (let i = ci - r; i <= ci + r; i++) {
+        for (let j = cj - r; j <= cj + r; j++) {
+          if (i < 0 || j < 0 || i >= this.nx || j >= this.nz) continue;
+          for (const id of this.columns[i * this.nz + j]) {
+            const n = this.nodes[id];
+            if (Math.abs(n.y - y) > FLOOR_BAND_UNITS) continue;
+            const h = Math.hypot(n.x - x, n.z - z);
+            if (h > NAV_SNAP_UNITS) continue;
+            const d = h + Math.abs(y - n.y) * 2;
+            if (d < bestD) {
+              bestD = d;
+              best = n;
+            }
+          }
+        }
+      }
+    }
+    return best;
   }
 
   randomNode(random: () => number): NavNode {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GameSession, snapToStandable, floorsNear, judgeMoveTo, MOVE_TO_SNAP_RADIUS_UNITS, MOVE_TO_FLOOR_SLACK_UNITS, type SocketLike, type Clock } from '../mcp/session.ts';
+import { GameSession, snapToStandable, floorsNear, judgeMoveTo, judgeOtherFloors, MOVE_TO_SNAP_RADIUS_UNITS, MOVE_TO_FLOOR_SLACK_UNITS, type SocketLike, type Clock } from '../mcp/session.ts';
 import { NavGrid, type NavNode } from '../../server/src/nav.ts';
 import { createTools } from '../mcp/tools.ts';
 import type { Log } from '../mcp/log.ts';
@@ -2448,7 +2448,7 @@ test('move_to still refuses, with the floors it can be asked for, where no stand
   // Poleiro: a perch only a glider lands on; asked at its own floor the grid has no route
   assert.equal(
     refusal(forja.session, { x: 288, z: -1312, y: 232 }),
-    'Target unreachable on navigation grid. Floors with ground near that x,z: [y=232 not reachable on foot from here]',
+    'Target unreachable on navigation grid. Floors with ground near that x,z: [y=232 not reachable on foot from here; y=256 not reachable on foot from here]',
   );
   // a Contêiner roof is a floor of its own
   const accepted104 = forja.session.setIntent({ kind: 'moveTo', x: 1040, z: -512, y: 104 }) as { intent: { y: number } };
@@ -2456,6 +2456,33 @@ test('move_to still refuses, with the floors it can be asked for, where no stand
   // out of the map there is no ground at all, so the grid really is the reason
   assert.equal(refusal(forja.session, { x: 1900, z: 0, y: 0 }), 'Target unreachable on navigation grid (outside the map or in lava)');
   forja.session.close();
+});
+
+test('judgeOtherFloors takes the reachable floor nearest the agent height first, ties to the lower, and none when no floor is ok', () => {
+  const roof = node(0, 0, 216, 0);
+  const ground = node(1, 0, 0, 0);
+  const platform = node(2, 0, 96, 0);
+  const far = judgeOtherFloors(stubGrid([roof, ground, platform], [ground, platform]), stubWorld(), roof, 0, 0, 216);
+  assert.equal(far?.end.y, 96, 'the platform is nearer the roof than the ground');
+  const low = node(3, 0, 80, 0);
+  const high = node(4, 0, 120, 0);
+  const tie = judgeOtherFloors(stubGrid([roof, low, high], [low, high]), stubWorld(), roof, 0, 0, 100);
+  assert.equal(tie?.end.y, 80, 'equal distance from the agent: the lower floor');
+  assert.equal(judgeOtherFloors(stubGrid([roof, ground], []), stubWorld(), roof, 0, 0, 216), undefined);
+});
+
+test('a roof start whose other floors the walk does not reach is still refused, with those floors listed', async () => {
+  // the Bigorna roof (y 216): the core top at 208 is the only floor with ground near (0,0), and it is not on foot from the roof
+  const { session } = await playOnMap(0, { x: 0, y: 216, z: -160 });
+  assert.equal(refusal(session, { x: 0, z: 0 }), 'Target unreachable on navigation grid. Floors with ground near that x,z: [y=208 not reachable on foot from here]');
+  assert.equal(refusal(session, { x: 1900, z: 0 }), 'Target unreachable on navigation grid (outside the map or in lava)');
+  session.close();
+});
+
+test('with y given, a roof start gets the refusal of the floor asked, as the ground does', async () => {
+  const roof = await playOnMap(0, { x: 0, y: 216, z: -160 });
+  assert.match(refusal(roof.session, { x: 0, z: 0, y: 0 }), /^Target intersects solid map geometry at y=0 \(/);
+  roof.session.close();
 });
 
 type MoveReply = { intent: { x: number; z: number; y?: number; note?: string }; distance: number; note?: string; snapped?: { from: { x: number; z: number; y?: number }; to: { x: number; z: number; y: number }; offsetUnits: number } };
@@ -2833,14 +2860,14 @@ test('the move_to snap agrees with an independent oracle on every map, many star
               samples.refusedSolid++;
               assert.equal(near.length, 0, `${map.id} ${x},${z},${y}: refused as solid but ${near.length} spot(s) qualify`);
             } else {
-              // the only note an unsnapped accept may carry is the lift shaft rule's, and then the intent is outside every shaft
+              // the only notes an unsnapped accept may carry are the lift shaft rule's and the other-floor rule's (no y asked)
               if (reply?.note !== undefined) {
-                assert.match(reply.note, /the lift shaft, where the cab carries you away: moved to the exit of floor/, `${map.id} ${x},${z},${y}: ${reply.note}`);
+                assert.match(reply.note, /the lift shaft, where the cab carries you away: moved to the exit of floor|is not reachable from your height y=\d+: using floor y=\d+, the nearest other floor the walk reaches/, `${map.id} ${x},${z},${y}: ${reply.note}`);
                 assert.ok(!map.lifts.some((l) => inFootprint(l, reply.intent.x, reply.intent.z)), `${map.id} ${x},${z},${y}: left in the shaft`);
               }
               if (reply) {
                 // accepted as it is: its spot really has room
-                const standY = reply.intent.y ?? nav.nearest(x, y ?? start.y, z)!.y;
+                const standY = reply.intent.y ?? nav.standTarget(x, y ?? start.y, z)!.node!.y;
                 assert.ok(!world.withDoorsOpen(() => world.hullOverlaps(reply.intent.x, standY + 0.1, reply.intent.z, STAND_HEIGHT)), `${map.id} ${x},${z},${y}: accepted inside a solid at y=${standY}`);
               } else if (!/No floor near/.test(message)) {
                 // a refusal that is not the solid one must not hide a snappable solid target behind "unreachable"
@@ -2928,7 +2955,7 @@ test('a planted bug moves move_to off its desk and says why', async () => {
 });
 
 test('every floor a refusal labels walkable is accepted when move_to is asked for it, on every map and from every start', async () => {
-  const samples = { refused: 0, listed: 0, walkable: 0, namedWalkable: 0 };
+  const samples = { refused: 0, listed: 0, walkableWithY: 0 };
   for (const [index, map] of getMaps().entries()) {
     const flag = map.flagBases[0];
     // the ground, the opposite corner of it, and where the map authors an upper walking surface (the Mirante), so the walkable labels are checked from more than one place
@@ -2938,20 +2965,23 @@ test('every floor a refusal labels walkable is accepted when move_to is asked fo
       const { session } = await playOnMap(index, start);
       for (let x = -1500 + (index % 3) * 17; x <= 1500; x += 56) {
         for (let z = -1500 + (index % 2) * 29; z <= 1500; z += 56) {
+          // with y, a floor the refusal lists walkable is accepted as it is
+          for (const y of named) {
+            for (const floor of listedFloors(refusal(session, { x, z, y })).filter((f) => f.walkable)) {
+              samples.walkableWithY++;
+              const retry = refusal(session, { x, z, y: floor.y });
+              assert.equal(retry, '', `${map.id} from ${start.x},${start.y},${start.z} to ${x},${z}: listed y=${floor.y} walkable with y=${y} but the retry says: ${retry}`);
+            }
+          }
           const message = refusal(session, { x, z });
           if (!message) continue;
           samples.refused++;
           const floors = listedFloors(message);
           samples.listed += floors.length;
-          for (const floor of floors.filter((f) => f.walkable)) {
-            samples.walkable++;
-            const retry = refusal(session, { x, z, y: floor.y });
-            assert.equal(move(session, { x, z, y: floor.y }).snapped, undefined, 'a floor listed walkable is accepted as it is');
-            assert.equal(retry, '', `${map.id} from ${start.x},${start.y},${start.z} to ${x},${z}: listed y=${floor.y} walkable but the retry says: ${retry}`);
-          }
-          // a named floor that move_to accepts here is never the one the cap dropped
+          // without y a walkable floor is never left as a label: the other floors are tried before the refusal
+          assert.equal(floors.filter((f) => f.walkable).length, 0, `${map.id} ${x},${z}: refused with a walkable floor listed (${message})`);
+          // a named floor move_to accepts here is never the one the cap dropped
           for (const y of named) {
-            if (floors.some((f) => f.walkable && Math.abs(f.y - y) <= MOVE_TO_FLOOR_SLACK_UNITS)) { samples.namedWalkable++; continue; }
             if (moved(session, { x, z, y })) continue;
             assert.notEqual(refusal(session, { x, z, y }), '', `${map.id} ${x},${z}: move_to accepts named floor y=${y} but the refusal does not list it (${message})`);
           }
@@ -2960,11 +2990,20 @@ test('every floor a refusal labels walkable is accepted when move_to is asked fo
       session.close();
     }
   }
-  // Measured with the 56-unit grid: refused 2096, listed 479, walkable 101, namedWalkable 85 (the 112-unit grid of c56b60a
-  // measured 2192, 1686, 1043, 660). The walkable counts fell by structure, not by chance: a target inside a solid used to
-  // be refused with a floor list and is now moved, so only the refusals that are not solid still list floors.
-  // The thresholds keep about half of what is measured now.
-  assert.ok(samples.refused > 1000 && samples.walkable > 50 && samples.namedWalkable > 40, JSON.stringify(samples));
+  // Measured with the 56-unit grid: refused 2009, listed 310, walkableWithY 1200. The minimums keep about half, so a sweep that stops reaching a case fails.
+  assert.ok(samples.refused > 1000, JSON.stringify(samples));
+  assert.ok(samples.listed >= 150, JSON.stringify(samples));
+  assert.ok(samples.walkableWithY >= 600, JSON.stringify(samples));
+});
+
+test('an accepted move_to without y on another floor says which floor it took, on a real map', async () => {
+  // the ground start cannot walk to this point on its own floor, so the walk takes the floor it reaches (judgeOtherFloors)
+  const shopping = getMaps().findIndex((m) => m.id === 'shopping');
+  const { session } = await playOnMap(shopping, { x: -984, y: 0, z: -456 });
+  const reply = move(session, { x: 572, z: 1356 });
+  assert.equal(reply.intent.y, 56);
+  assert.match(reply.note ?? '', /is not reachable from your height y=0: using floor y=56, the nearest other floor the walk reaches/);
+  session.close();
 });
 
 test('wait ends at the volcano warning and reports the warning, not safe, to a player on the floor', async () => {

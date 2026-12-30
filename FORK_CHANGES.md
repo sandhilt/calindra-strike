@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- Base Militar survivor bots clear the landing zone, operate doors and lifts while fighting, share escape work, seek cover and treat radiation sickness, then stay aboard at last call (`server/src/bot.ts`, `bot-escape.ts`).
 - Processo zumbi's balance scripts (bot rounds, bot trace, tune, sweep) live in `tools/zombie/` with their headers updated, and `docs/bots-and-mcp.md` describes them under Bots in processo zumbi. Comments that pointed at working notes now name the rule or the approved preview instead. No game behaviour changes.
 - Base Militar warns players to take cover as hail and radioactive rain build. Hail hits less often and takes less health, including on zombies. Radioactive rain builds dose more slowly so a healthy survivor can cross the yard and recover under a roof (`weather.ts`, `hazard-director.ts`, `weather-call.ts`).
 

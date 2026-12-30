@@ -142,7 +142,7 @@ import {
   SURVIVOR_TEAM, ZOMBIE_CLAW_DAMAGE, ZOMBIE_FACTIONS, ZOMBIE_HORDE_GAP_TICKS, ZOMBIE_TEAM, zombieCount, zombieOutcome, zombieRoundEnd, RF_COUGH, RF_FALLEN,
   type BarrierBox, type Infection, type ZombieObjective, type ZombieSnapshot,
 } from '@calindra-strike/shared';
-import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, pickRebooter, sightHeights } from './bot.ts';
+import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, pickRebooter, preyOf, sightHeights } from './bot.ts';
 import { type CardAccess, readOpeners } from './bot-access.ts';
 import { dealEscapeJobs, NO_ESCAPE_DEAL, type EscapeDeal } from './bot-escape.ts';
 import { liftSafeDropSpot, reachableDropSpot } from './drop-spot.ts';
@@ -1525,6 +1525,7 @@ export class Game {
       interiors: this.map.interiors,
       process,
       escape: escape ?? undefined,
+      hazards: escape ? this.hazard?.botHazards : undefined,
       escapeJobs: this.escapeDeal.jobs,
       solids: this.hulks,
       base: this.base ?? undefined,
@@ -1533,6 +1534,7 @@ export class Game {
       roundLive: this.liveElimination() && this.elimination.kind === 'playing',
       supplies: this.map.supplies.map((stand, at) => ({ ...stand, ready: this.supplyReadyAt[at] <= this.tick })),
     };
+    if (escape) env.prey = preyOf(env);
     // Survivors stand still through the pause: the round is over, and a roaming goal would walk them off into a shop.
     const pause = this.liveElimination() && this.elimination.kind === 'pause';
     for (const p of list) {
@@ -2017,7 +2019,11 @@ export class Game {
     const doses = this.antidotes().filter((_, at) => this.antidoteReadyAt[at] <= this.tick);
     const infected = new Map([...this.infections].map(([id, infection]) => [id, infectionPercent(infection)]));
     const escape = objective.phase === 'escape' ? this.map.escape : undefined;
-    return { terminal, operator, doses, infected, escape };
+    const radiationCough = (id: number) => {
+      const illness = this.infections.get(id);
+      return illness?.kind === 'cough' && illness.radiation === true;
+    };
+    return { terminal, operator, doses, infected, escape, radiationCough };
   }
 
   private zombieSnapshot(): ZombieSnapshot | undefined {
@@ -2793,13 +2799,13 @@ export class Game {
     return this.escapes[this.worlds.indexOf(this.world)] ?? null;
   }
 
-  /** The escape the survivor bots read: only while a processo zumbi round plays past its calm, with the first zombie up. */
   /** What the bots know of the cards: which one each place asks for, who holds one, and where the others lie. */
   private botCardAccess(): CardAccess {
     const base = this.base;
     return { openers: openersFor(this.map), held: (id) => base?.held(id) ?? [], lying: base?.cardsOnFloor() ?? [] };
   }
 
+  /** The escape the survivor bots read: only while a processo zumbi round plays past its calm, with the first zombie up. */
   private botEscape(): EscapeDirector | null {
     if (!this.zombieRoundLive() || this.elimination.kind !== 'playing' || this.zombieObjective.phase === 'calm') return null;
     return this.escape;

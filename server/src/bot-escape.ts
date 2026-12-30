@@ -42,6 +42,8 @@ export const ESCORT_FLOOR_UNITS = 60;
 export const GATHER_UNITS = 1100;
 /** Nobody walks farther than this to a power panel: from the deepest floor the cab they need is the one that stopped (units, tuning value). */
 export const POWER_WALK_UNITS = 3500;
+/** Leave another runner time to reach a panel before power returns by itself (tuning). */
+export const POWER_GIVE_UP_TICKS = 15 * TICK_RATE;
 /** Satellite presses land this far below the signal's peak, at most (fraction of the peak, tuning value). */
 export const SATELLITE_AIM_ERROR = 0.12;
 
@@ -120,6 +122,7 @@ export function jobKeyOf(job: EscapeJob): string {
     case 'use':
       return `${job.answer}|${refKey(job.place.ref)}${job.fetch ? `|${job.fetch.card}` : ''}`;
     case 'power':
+      return `power|${job.panel.x},${job.panel.y},${job.panel.z}`;
     case 'escort':
     case 'stand':
     case 'guard':
@@ -198,7 +201,6 @@ export function escapeDemands(state: EscapeState, places: readonly EscapePlace[]
 const sortDemands = (demands: Demand[]): Demand[] => demands.toSorted((a, b) => a.priority - b.priority);
 
 interface DealContext {
-  readonly places: readonly EscapePlace[];
   readonly free: Map<number, EscapeBot>;
   readonly jobs: Map<number, EscapeJob>;
   readonly since: Map<number, number>;
@@ -210,11 +212,34 @@ interface DealContext {
   readonly tick: number;
 }
 
+/** Site access and hands stay fixed for one deal. Fetch claims change after each assignment. */
+function accessForDeal(access: CardAccess): CardAccess {
+  const sites = new Map<Vec3, readonly CardId[]>();
+  const hands = new Map<number, readonly CardId[]>();
+  return {
+    lying: access.lying,
+    openers(at) {
+      const cached = sites.get(at);
+      if (cached) return cached;
+      const cards = access.openers(at);
+      sites.set(at, cards);
+      return cards;
+    },
+    held(id) {
+      const cached = hands.get(id);
+      if (cached) return cached;
+      const cards = access.held(id);
+      hands.set(id, cards);
+      return cards;
+    },
+  };
+}
+
 /**
  * Deals the escape's jobs for one tick. Holders keep the job they hold. Guides keep their followers. Then each open unit
  * goes to the nearest free bot, a bot keeps the place it was walking to while the place is still needed, and a free bot
  * left over guards the pad (after the reboot), stands on it (once the last call is pressed) or restarts a turret nearby.
- * A bot the operator or the dead or fallen cannot use is never dealt anything.
+ * The operator and dead or fallen bots never get a job. Last call sends every eligible survivor to the pad.
  */
 export function dealEscapeJobs(
   input: { readonly state: EscapeState; readonly places: readonly EscapePlace[]; readonly bots: readonly EscapeBot[]; readonly tick: number; readonly operator: number | null; readonly access: CardAccess; readonly panels: readonly Vec3[] },
@@ -229,33 +254,27 @@ export function dealEscapeJobs(
     if (bot.team === SURVIVOR_TEAM && bot.alive && !bot.state.fallen && !bot.state.dropping && bot.id !== input.operator) free.set(bot.id, bot);
   }
   const ctx: DealContext = {
-    places, free, jobs: new Map(), since: new Map(),
+    free, jobs: new Map(), since: new Map(),
     bans: new Map([...previous.bans].filter(([, until]) => until > tick)),
-    claimed: new Set(), access: input.access, fetching: new Set(), tick,
+    claimed: new Set(), access: accessForDeal(input.access), fetching: new Set(), tick,
   };
   const sinceFor = (id: number, job: EscapeJob): number => {
     const before = previous.jobs.get(id);
     return before !== undefined && jobKeyOf(before) === jobKeyOf(job) ? (previous.since.get(id) ?? tick) : tick;
   };
-  const assign = (id: number, job: EscapeJob, since: number, claim: EscapeAnswer | null): void => {
+  const assign = (id: number, job: EscapeJob, since: number): void => {
     ctx.jobs.set(id, job);
     ctx.since.set(id, since);
     ctx.free.delete(id);
     if (job.kind !== 'use') return;
-    if (claim !== null && !shareable(claim)) ctx.claimed.add(refKey(job.place.ref));
+    if (!shareable(job.answer)) ctx.claimed.add(refKey(job.place.ref));
     if (job.fetch) ctx.fetching.add(job.fetch.card);
   };
 
-  // A cab with no power holds its riders at the bottom, so the panel comes before everything but the call.
-  if (!state.powered) {
-    const keeper = [...previous.jobs].find(([id, job]) => job.kind === 'power' && free.has(id))?.[0];
-    const near = input.panels.flatMap((panel) => [...free.values()].map((bot) => ({ bot, panel, cost: planDistance(bot.state, panel) })))
-      .filter(({ bot }) => (keeper === undefined ? !guides.includes(bot.id) : bot.id === keeper))
-      .toSorted((a, b) => a.cost - b.cost)[0];
-    if (near && near.cost < POWER_WALK_UNITS) {
-      const job: EscapeJob = { kind: 'power', panel: near.panel };
-      assign(near.bot.id, job, sinceFor(near.bot.id, job), null);
-    }
+  if (lastCallStarted) {
+    const stand: EscapeJob = { kind: 'stand', pad: pad.at };
+    for (const id of free.keys()) assign(id, stand, sinceFor(id, stand));
+    return { jobs: ctx.jobs, since: ctx.since, bans: ctx.bans };
   }
 
   // Holders keep what they hold: the carrier of a part or a can, the aligner, the filler, the guide of a civilian.
@@ -265,43 +284,75 @@ export function dealEscapeJobs(
       const site = bot && nearestSite(bot.state, demand.sites);
       if (!bot || !site) continue;
       const job: EscapeJob = { kind: 'use', answer: demand.answer, place: site, fetch: null };
-      assign(holder, job, sinceFor(holder, job), demand.answer);
+      assign(holder, job, sinceFor(holder, job));
     }
   }
-  for (const guide of guides) {
-    const bot = ctx.free.get(guide);
-    if (!bot) continue;
-    const next = nextOnTheWay(ctx, bot, demands);
-    if (next) {
-      assign(guide, next, sinceFor(guide, next), next.answer);
-      continue;
+  // Restore the cabs before dealing open work. A stuck runner sits out the rest of this blackout.
+  if (!state.powered) {
+    let best: { id: number; panel: Vec3; cost: number } | undefined;
+    for (const bot of free.values()) {
+      const id = bot.id;
+      if (guides.includes(id) || ctx.bans.has(`power|${id}`)) continue;
+      const keeping = previous.jobs.get(id)?.kind === 'power';
+      if (keeping && tick - (previous.since.get(id) ?? tick) > POWER_GIVE_UP_TICKS) {
+        ctx.bans.set(`power|${id}`, tick + JOB_BAN_TICKS);
+        continue;
+      }
+      for (const panel of input.panels) {
+        const distance = planDistance(bot.state, panel);
+        const cost = keeping ? distance - POWER_WALK_UNITS : distance;
+        if (distance < POWER_WALK_UNITS && (!best || cost < best.cost)) best = { id, panel, cost };
+      }
     }
-    assign(guide, { kind: 'escort', pad: pad.at }, sinceFor(guide, { kind: 'escort', pad: pad.at }), null);
+    if (best) {
+      const job: EscapeJob = { kind: 'power', panel: best.panel };
+      assign(best.id, job, sinceFor(best.id, job));
+    }
   }
 
-  // Open units: a bot that already walks to a place keeps it, then the nearest free bot takes the rest.
-  for (const demand of demands) {
+  const keep = (demand: Demand): number => {
     let open = demand.open;
     for (const [id, before] of previous.jobs) {
       if (open <= 0) break;
-      if (before.kind !== 'use' || before.answer !== demand.answer || !ctx.free.has(id)) continue;
+      const bot = free.get(id);
+      if (!bot || before.kind !== 'use' || before.answer !== demand.answer) continue;
+      const guide = guides.includes(id);
+      if (guide && demand.answer !== 'call-civilian') continue;
       const site = demand.sites.find((s) => refKey(s.ref) === refKey(before.place.ref));
       if (!site || (ctx.claimed.has(refKey(site.ref)) && !shareable(demand.answer))) continue;
-      const trip = tripTo(ctx.free.get(id) as EscapeBot, site.at, ctx.access, ctx.fetching);
-      if (!trip) continue;
+      const trip = tripTo(bot, site.at, ctx.access, ctx.fetching);
+      if (!trip || (guide && (trip.fetch || trip.cost >= GATHER_UNITS))) continue;
       const job: EscapeJob = { kind: 'use', answer: demand.answer, place: site, fetch: trip.fetch };
       const since = sinceFor(id, job);
       if (tick - since > giveUpTicks(demand.answer)) {
         ctx.bans.set(banKey(demand.answer, site.ref), tick + JOB_BAN_TICKS);
         continue;
       }
-      assign(id, job, since, demand.answer);
+      assign(id, job, since);
       open--;
     }
+    return open;
+  };
+
+  // Reserve existing calls before a passing guide looks for another follower.
+  for (const demand of demands) if (demand.answer === 'call-civilian') keep(demand);
+  for (const guide of guides) {
+    const bot = ctx.free.get(guide);
+    if (!bot) continue;
+    const next = nextOnTheWay(ctx, bot, demands);
+    if (next) {
+      assign(guide, next, sinceFor(guide, next));
+      continue;
+    }
+    assign(guide, { kind: 'escort', pad: pad.at }, sinceFor(guide, { kind: 'escort', pad: pad.at }));
+  }
+
+  for (const demand of demands) {
+    let open = demand.answer === 'call-civilian' ? demand.open : keep(demand);
     while (open > 0) {
       const pick = nearestPair(ctx, demand);
       if (!pick) break;
-      assign(pick.bot.id, { kind: 'use', answer: demand.answer, place: pick.site, fetch: pick.fetch }, tick, demand.answer);
+      assign(pick.bot.id, { kind: 'use', answer: demand.answer, place: pick.site, fetch: pick.fetch }, tick);
       open--;
     }
   }
@@ -313,11 +364,12 @@ export function dealEscapeJobs(
       const turret = nearestSite(bot.state, turrets);
       if (turret && planDistance(bot.state, turret.at) < TURRET_DETOUR_UNITS) {
         const job: EscapeJob = { kind: 'use', answer: 'restart-turret', place: turret, fetch: null };
-        assign(bot.id, job, sinceFor(bot.id, job), null);
+        turrets.splice(turrets.indexOf(turret), 1);
+        assign(bot.id, job, sinceFor(bot.id, job));
         continue;
       }
-      const job: EscapeJob = lastCallStarted ? { kind: 'stand', pad: pad.at } : { kind: 'guard', pad: pad.at };
-      assign(bot.id, job, sinceFor(bot.id, job), null);
+      const job: EscapeJob = { kind: 'guard', pad: pad.at };
+      assign(bot.id, job, sinceFor(bot.id, job));
     }
   }
 

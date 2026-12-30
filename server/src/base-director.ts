@@ -27,7 +27,7 @@ export interface BaseInput {
 }
 
 /** A called lift waits this far horizontally from the shaft's centre for a call (the preview's prompt radius, units). */
-const LIFT_CALL_REACH_UNITS = 175;
+export const LIFT_CALL_REACH_UNITS = 175;
 
 export interface BaseDirectorOptions {
   readonly map: MapDef;
@@ -61,6 +61,11 @@ export class BaseDirector {
     return this.table.access;
   }
 
+  /** The stops a cab asks a card for when it goes down into them: the walker needs it in hand to be carried there. */
+  get liftCards(): readonly { readonly floor: number; readonly card: CardId }[] {
+    return this.table.access.liftCards;
+  }
+
   /** States of the barriers, in the order of `MapDef.barriers`. */
   get barrierStates(): readonly BarrierState[] {
     return this.barriers;
@@ -69,6 +74,20 @@ export class BaseDirector {
   /** The last trip of each lift, in the order of `MapDef.lifts`. */
   get liftTrips(): readonly LiftTrip[] {
     return this.trips;
+  }
+
+  get powered(): boolean {
+    return isPowered(this.power);
+  }
+
+  /** The cards lying on the floor now, and where: what a bot may walk to. */
+  cardsOnFloor(): { readonly card: CardId; readonly at: Vec3 }[] {
+    return this.cards.flatMap((item) => (item.at ? [{ card: item.card, at: item.at }] : []));
+  }
+
+  /** The cards a player holds now. */
+  held(id: number): readonly CardId[] {
+    return heldBy(this.cards, id);
   }
 
   /** A new round: everything that breaks starts whole, the power is on, the cards are dealt again and the cabs wait at the top. */

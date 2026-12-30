@@ -1,4 +1,6 @@
-import { type CollisionWorld, LAVA_MARGIN_UNITS, type Lift, type MapDef, MAX_SPEED, STAND_HEIGHT, inFootprint, lavaWithin, liftRideSeconds } from '@calindra-strike/shared';
+import {
+  type BarrierBox, type BarrierDef, barrierBox, type CollisionWorld, LAVA_MARGIN_UNITS, type Lift, type MapDef, MAX_SPEED, STAND_HEIGHT, inFootprint, lavaWithin, liftRideSeconds,
+} from '@calindra-strike/shared';
 
 export interface NavEdge {
   to: number;
@@ -6,6 +8,19 @@ export interface NavEdge {
   jump: boolean;
   /** Ride a lift to the node: stand still in the cab (crouch to go down) until the floor is level with it. */
   lift?: true;
+  /** Index of the barrier (door, shutter or grille) whose threshold this walk crosses, on a map that has barriers. */
+  barrier?: number;
+}
+
+/**
+ * What one walk may pass: the extra cost of crossing each barrier by its index (`Infinity` for one it may not pass), and
+ * whether it may ride the lifts. `lockedFloors` are floors a walker may not be carried down into (a stop that asks for a
+ * card the walker does not hold). Absent means the walk takes everything at its plain cost, as on every other map.
+ */
+export interface Route {
+  readonly doors?: readonly number[];
+  readonly lifts?: boolean;
+  readonly lockedFloors?: readonly number[];
 }
 
 export interface NavNode {
@@ -36,6 +51,41 @@ const DIRS = [
   [-1, 1],
   [-1, -1],
 ] as const;
+
+/** Extra cost of an edge on a route, or null when the route may not take it. */
+function tollOf(e: NavEdge, route: Route, from: NavNode, to: NavNode): number | null {
+  if (e.lift && route.lifts === false) return null;
+  if (e.lift && to.y < from.y && route.lockedFloors?.includes(to.y)) return null;
+  if (e.barrier === undefined || route.doors === undefined) return 0;
+  const toll = route.doors[e.barrier] ?? 0;
+  return Number.isFinite(toll) ? toll : null;
+}
+
+/** Both ends on the barrier's floor band: a stair that passes a door is not a walk through it. */
+function onBarrierFloor(box: BarrierBox, ya: number, yb: number): boolean {
+  return Math.min(ya, yb) >= box.minY - 1 && Math.max(ya, yb) <= box.maxY;
+}
+
+/** Liang-Barsky: whether the plan-view segment from (ax, az) to (bx, bz) meets the box. */
+function segmentCrosses(box: BarrierBox, ax: number, az: number, bx: number, bz: number): boolean {
+  let enter = 0;
+  let leave = 1;
+  const clip = (p: number, q: number): boolean => {
+    if (p === 0) return q >= 0;
+    const t = q / p;
+    if (p < 0) {
+      if (t > leave) return false;
+      enter = Math.max(enter, t);
+    } else {
+      if (t < enter) return false;
+      leave = Math.min(leave, t);
+    }
+    return true;
+  };
+  const dx = bx - ax;
+  const dz = bz - az;
+  return clip(-dx, ax - box.minX) && clip(dx, box.maxX - ax) && clip(-dz, az - box.minZ) && clip(dz, box.maxZ - az);
+}
 
 /** What `NavGrid.standTarget` answers: the node to walk to, or the floor whose shaft has no way out. */
 export type StandTarget =
@@ -79,6 +129,7 @@ export class NavGrid {
     this.columns = Array.from({ length: this.nx * this.nz }, () => []);
     // a lift doorway is shut except while the cab waits, but the grid maps where a rider can walk, so it is built with the doors open
     world.withDoorsOpen(() => this.build(map));
+    this.tagBarriers(map.barriers ?? []);
 
     const roofs = map.boxes.filter((b) => b.duct && b.solid);
     this.inDuct = this.nodes.map((node) => roofs.some((b) => b.min.y > node.y && b.min.y - node.y < DUCT_ROOF_MAX_UNITS
@@ -185,6 +236,23 @@ export class NavGrid {
       if (this.world.hullOverlaps(low.x, y, low.z, STAND_HEIGHT)) return false;
     }
     return true;
+  }
+
+  /**
+   * Marks each flat walk that crosses a barrier's threshold, so a route can price the door without a search per door
+   * state. Built once with the grid.
+   */
+  private tagBarriers(defs: readonly BarrierDef[]): void {
+    if (defs.length === 0) return;
+    const boxes = defs.map(barrierBox);
+    for (const n of this.nodes) {
+      for (const e of n.edges) {
+        if (e.lift) continue;
+        const m = this.nodes[e.to];
+        const i = boxes.findIndex((box) => onBarrierFloor(box, n.y, m.y) && segmentCrosses(box, n.x, n.z, m.x, m.z));
+        if (i >= 0) e.barrier = i;
+      }
+    }
   }
 
   /**
@@ -322,7 +390,7 @@ export class NavGrid {
    * a route across a bigger map (a long climb through a lift) is never cut short by a fixed limit. `ductCost` scales the
    * cost of steps inside a duct: under 1, a walker goes out of its way to come through one.
    */
-  findPath(start: NavNode, goal: NavNode, maxExpand = this.nodes.length, ductCost = 1): NavNode[] | null {
+  findPath(start: NavNode, goal: NavNode, maxExpand = this.nodes.length, ductCost = 1, route: Route = {}): NavNode[] | null {
     const reach = Math.min(1, ductCost); // keeps the estimate under the real cost
     if (start === goal) return [];
     const gen = ++this.gen;
@@ -343,7 +411,9 @@ export class NavGrid {
       this.closed[cur] = gen;
       for (const e of this.nodes[cur].edges) {
         if (this.closed[e.to] === gen) continue;
-        const ng = this.g[cur] + e.cost * (this.inDuct[cur] && this.inDuct[e.to] ? ductCost : 1);
+        const toll = tollOf(e, route, this.nodes[cur], this.nodes[e.to]);
+        if (toll === null) continue;
+        const ng = this.g[cur] + e.cost * (this.inDuct[cur] && this.inDuct[e.to] ? ductCost : 1) + toll;
         if (this.seen[e.to] === gen && ng >= this.g[e.to]) continue;
         if (this.seen[e.to] !== gen) open.push(e.to);
         this.seen[e.to] = gen;

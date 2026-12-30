@@ -40,6 +40,7 @@ const MAX_JUMP = 40; // plain jump reaches 45
 const MAX_DROP = 300; // roofs and perches: bots jump off
 const DUCT_ROOF_MAX_UNITS = 132; // a duct roof hangs at most this far over its floor (its stairs included)
 const MAX_SURFACE = 600; // ignore the sky clip
+const FLOOR_MATCH_TOLERANCE_UNITS = 48;
 
 const DIRS = [
   [1, 0],
@@ -372,8 +373,13 @@ export class NavGrid {
    * floor that has one, and falling back to the shaft node would bring back the cab-carries-you-off loop. Callers say where
    * the target went (the session's `note`).
    */
-  standTarget(x: number, y: number, z: number): StandTarget | null {
-    const node = this.nearest(x, y, z);
+  standTarget(x: number, y: number, z: number, preferFloor = true): StandTarget | null {
+    const nearest = this.nearest(x, y, z);
+    // Prefer the requested storey only when the global search found another floor; a scoped search can stop at an earlier ring under a solid.
+    const onFloor = !preferFloor || (nearest && Math.abs(nearest.y - y) <= FLOOR_MATCH_TOLERANCE_UNITS)
+      ? nearest
+      : this.nearest(x, y, z, y - 24);
+    const node = onFloor && Math.hypot(onFloor.x - x, onFloor.z - z) <= NAV_SNAP_UNITS ? onFloor : nearest;
     if (!node || Math.hypot(node.x - x, node.z - z) > NAV_SNAP_UNITS) return null;
     const requestedInShaft = this.inShaft(x, z);
     if (!requestedInShaft && !this.inShaft(node.x, node.z)) return { node, moved: false, requestedInShaft };

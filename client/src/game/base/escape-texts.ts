@@ -35,6 +35,7 @@ export const HARM_CAUSE: Readonly<Record<BaseHarmCause, { readonly word: string;
   shock: { word: 'choque', icon: 'shock' },
   lightning: { word: 'raio', icon: 'shock' },
   cold: { word: 'frio', icon: 'cold' },
+  hail: { word: 'granizo', icon: 'cold' },
   air: { word: 'afogamento', icon: 'air' },
   'cave-in': { word: 'desabamento', icon: 'crash' },
   dog: { word: 'cachorro', icon: 'blast' },

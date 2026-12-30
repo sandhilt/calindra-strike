@@ -453,6 +453,8 @@ export class ClientGame {
   private moonShown: MoonPhase | null = null;
   /** The weather of the map now: graded into the look every frame, handed to the world and the sound. */
   private readonly weatherCycle: WeatherCycle = createWeatherCycle();
+  private readonly predictionWeatherCycle: WeatherCycle = createWeatherCycle();
+  private readonly predictionWeatherLevels: WeatherMix = createWeatherMix();
   private readonly galeCall = new GaleCall();
   private readonly weatherLevels: WeatherMix = createWeatherMix();
   /** On the base, how far the viewer is under a roof (`easeShelter`), and when it was last eased. */
@@ -1030,7 +1032,7 @@ export class ClientGame {
     }
     weatherMix(this.weatherCycle, this.weatherLevels);
     if (this.map.rescue) this.shelterViewer(now);
-    world.setWeather(this.weatherLevels, snowCoverAt(this.map, now, seed));
+    world.setWeather(this.weatherLevels, snowCoverAt(this.map, now, seed), now);
     world.setClouds(this.weatherLevels.cloud, advanceCloudDrift(this.cloudDrift, this.weatherLevels.wind, now));
     const struck = lightningAt(now, this.lightning, climateAt, this.lightningProbe);
     const { lightning } = this.weatherLevels;
@@ -3598,7 +3600,12 @@ export class ClientGame {
   private predict(s: PlayerState, cmd: Cmd): ShotInfo | null {
     this.collision.liftTick = liftClockTick(cmd.interp, INTERP_DELAY_MS, Math.round(this.serverNow() / TICK_MS));
     this.collision.snowCover = snowCoverAt(this.map, this.collision.liftTick * TICK_MS, this.match.weatherSeed ?? 0);
-    const shot = applyCmd(this.collision, s, cmd, this.myId, { weaponJam: this.match.weaponJam });
+    let dustDevilLevel = 0;
+    if (this.map.weather === 'desert') {
+      roundClimateAt(scheduledClimateOf(this.map.weather, this.match.weatherSeed ?? 0), this.zombieRound?.phase === 'calm')(cmd.interp, this.predictionWeatherCycle);
+      dustDevilLevel = weatherMix(this.predictionWeatherCycle, this.predictionWeatherLevels).dustDevil;
+    }
+    const shot = applyCmd(this.collision, s, cmd, this.myId, { weaponJam: this.match.weaponJam, dustDevil: { level: dustDevilLevel, clockMs: cmd.interp } });
     if (this.match.phase === 'warmup') refillReserve(s);
     return shot;
   }

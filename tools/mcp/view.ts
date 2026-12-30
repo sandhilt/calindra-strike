@@ -64,8 +64,15 @@ import {
   floorAt, inSupplyReach, liftAt, liftRideSeconds, needsSupply, supplyKindAt, SUPPLY_COOLDOWN_SECONDS, SUPPLY_KINDS,
   effectiveBalance, priceOf, quoteFactor, zpcQuoteAt,
   LOOT_LIST_RANGE_UNITS, inLootReach, lootDistance, lootFromRow, type LootSpot, type HazardRows,
+  ZOMBIE_TEAM,
+  eyeHeight,
+  DESK_SCRIPTS,
+  garbleLine,
+  talkHeard,
+  talkTextOf,
+  type ZombieTalkRow,
 } from '../../shared/src/index.ts';
-import type { BaseSnapshot, EscapeRows } from '../../shared/src/index.ts';
+import type { BaseSnapshot, EscapeRows, RewardRows } from '../../shared/src/index.ts';
 import { describeBaseState } from './base.ts';
 import type { Intent } from './pilot.ts';
 const STANCE_NAMES: Readonly<Record<Stance, 'stand' | 'crouch' | 'prone'>> = {
@@ -169,8 +176,15 @@ export interface WorldView {
   base?: BaseSnapshot;
   /** The escape's snapshot field `es`, while a zombie round is live on a map with an escape. */
   escape?: EscapeRows;
+  /** The base rewards snapshot field `rw`, while a zombie round is live on a map with rewards. */
+  rewards?: RewardRows;
   /** The base's hazards, snapshot field `hz`, while a zombie round is live on the base. */
   hazards?: HazardRows;
+  /** The support desk line (`dk`) and this player's radio interference (`rf`), as sent to the client. */
+  desk?: readonly [seq: number, script: number, line: number, untilMs: number];
+  radioInterference?: number;
+  /** Last zombie line, shown only when this player's listener point meets the client's hearing rule. */
+  zombieTalk?: ZombieTalkRow;
   held: number[];
   scores: number[][];
   events: ViewEvent[];
@@ -220,7 +234,11 @@ export function decodeSnapshot(v: WorldView, m: Extract<ServerMsg, { t: 'snap' }
   v.zombie = m.zu;
   v.base = m.ba;
   v.escape = m.es;
+  v.rewards = m.rw;
   v.hazards = m.hz;
+  v.desk = m.dk;
+  v.radioInterference = m.rf;
+  v.zombieTalk = m.zt;
   v.held = m.bc ?? [];
   const carrapeta = carrapetaState(v);
   const team = v.roster.find((r) => r[0] === v.id)?.[3];
@@ -321,6 +339,29 @@ function heardSounds(sounds: readonly ViewSound[], relative: Relative, listening
     })
     .sort((a, b) => b.intensity - a.intensity)
     .slice(0, MAX_HEARD);
+}
+
+/** The support desk as the viewer reads it: the words break up with their own interference, as in the client caption. */
+function describeRadio(v: WorldView) {
+  if (!v.desk && !v.radioInterference) return null;
+  let supportDesk: { speaker: string; text: string; secondsLeft: number } | null = null;
+  if (v.desk) {
+    const [, script, line, untilMs] = v.desk;
+    const spoken = DESK_SCRIPTS[script]?.[line];
+    if (spoken) supportDesk = { speaker: spoken[0], text: garbleLine(spoken[1], (v.radioInterference ?? 0) / 100), secondsLeft: Math.max(0, Math.round((untilMs - v.time) / 100) / 10) };
+  }
+  return { supportDesk, interferencePercent: v.radioInterference ?? 0 };
+}
+
+function describeZombieTalk(v: WorldView) {
+  const row = v.zombieTalk;
+  const listener = v.self;
+  if (!row || !listener || !(v.match.mode === 'zumbi' && v.match.phase === 'live')) return null;
+  const [speakerId, line] = row;
+  const peer = v.peers.find((candidate) => candidate.id === speakerId);
+  const speaker = speakerId === v.id ? { id: v.id, x: listener.x, y: listener.y, z: listener.z } : peer;
+  if (!speaker || !talkHeard(speaker, { id: v.id, x: listener.x, y: listener.y + eyeHeight(listener), z: listener.z })) return null;
+  return { speaker: v.roster.find((entry) => entry[0] === speakerId)?.[1] ?? String(speakerId), text: talkTextOf(line) };
 }
 
 export function renderView(
@@ -434,7 +475,9 @@ export function renderView(
     airdrops: v.airdrops.map((p) => ({ x: p.x, z: p.z, weapon: weaponDef(p.weapon).name, landed: p.landed, ...describeRelative(p) })),
     loot: describeLoot(v, describeRelative),
     lifts: describeLifts(v, describeRelative),
-    base: describeBaseState(getMap(v.match.map), v.base, v.held, s, v.time, describeRelative, v.escape, v.hazards, v.id),
+    base: describeBaseState(getMap(v.match.map), v.base, v.held, s, v.time, describeRelative, v.escape, v.hazards, v.id, v.rewards, v.match.mode === 'zumbi' && me?.[3] === ZOMBIE_TEAM, v.zombie?.phase === 'reboot'),
+    radio: describeRadio(v),
+    zombieTalk: describeZombieTalk(v),
     supplies: describeSupplies(v, describeRelative),
     bomb: describeBomb(v, world),
     lunch: describeLunch(v, describeRelative),

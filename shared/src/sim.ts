@@ -51,8 +51,9 @@ import type { CollisionWorld } from './physics.ts';
 import { STANCE, STANCES, isLowered, type BodyBox, type Stance } from './stance.ts';
 import { canRaiseShieldWith, holdsShield, shieldRaised, shieldSpeedMult } from './shield.ts';
 import { carrySpeedMult } from './ctf.ts';
+import { dustDevilCentres, dustDevilPull } from './weather.ts';
 import { infectionSpeedMult } from './infection.ts';
-import { zombieSpeedMult, zombieSwingMult } from './zombie.ts';
+import { isZombieState, zombieSpeedMult, zombieSwingMult } from './zombie.ts';
 import {
   WEAPON,
   WEAPON_COUNT,
@@ -131,6 +132,8 @@ export interface PlayerState {
 /** Per-match rules the sim reads on every command. The server and client prediction get the same value, so both roll the same jams. */
 export interface SimRules {
   readonly weaponJam: boolean; // WEAPON_JAM: guns that can jam do so when off never
+  /** The dust devils this command moves through: their strength, and the weather clock (ms) that places them. */
+  readonly dustDevil?: { readonly level: number; readonly clockMs: number };
 }
 
 export const NO_JAMS: SimRules = { weaponJam: false };
@@ -1047,7 +1050,28 @@ export function applyCmd(w: CollisionWorld, s: PlayerState, input: Cmd, seedBase
   if (!holdsShield(s) || !canRaiseShieldWith(s.weapon) || s.dropping) s.shieldUp = false;
   else if ((cmd.buttons & BTN.ATTACK2) && !s.attack2Held && s.reload === 0) s.shieldUp = !s.shieldUp;
   playerMove(w, s, cmd.buttons, TICK_DT);
+  if (rules.dustDevil) applyDustDevilPull(w, s, rules.dustDevil.clockMs, rules.dustDevil.level);
   return weaponTick(s, cmd.buttons, seedBase, rules);
+}
+
+/** Shared outdoor pull runs after ordinary movement so both prediction and authority resolve the same hull collisions. */
+function applyDustDevilPull(w: CollisionWorld, s: PlayerState, clockMs: number, level: number): void {
+  if (level <= 0 || s.dropping || s.fallen || s.lift >= 0 || isZombieState(s)) return;
+  const height = hullHeight(s);
+  if (w.trace(s.x, s.y + height, s.z, 0, 1, 0, 10000)) return;
+  const centres = dustDevilCentres(clockMs / 1000, w.map.bounds);
+  let dx = 0;
+  let dz = 0;
+  for (const centre of centres) {
+    if (w.trace(centre.x, s.y + height, centre.z, 0, 1, 0, 10000)) continue;
+    const force = dustDevilPull(s, centre, s.stance !== STANCE.STAND, level);
+    dx += force.x * TICK_DT;
+    dz += force.z * TICK_DT;
+  }
+  const moveX = w.clipAxis(s.x, s.y, s.z, height, 0, dx);
+  s.x += moveX;
+  const moveZ = w.clipAxis(s.x, s.y, s.z, height, 2, dz);
+  s.z += moveZ;
 }
 
 // ---------------------------------------------------------------- hitboxes

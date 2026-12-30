@@ -5,7 +5,7 @@ import {
   AIR_MAX_TICKS, blockedSite, CASK_PEAK, RESTING_ACCIDENTS, RESTING_DUCT, RESTING_FLOOD, RESTING_LAVA, RESTING_LIGHTNING, RESTING_MINE,
   RESTING_NITROGEN, RESTING_QUAKE, RESTING_SHOCK, SEEP_PEAK, SHOCK_SLOW_SPEED, SHOCK_HIT_HP, SHOCK_ZOMBIE_STUN_TICKS, SHORT_TIMING,
   SPILL_TIMING, TICK_RATE, blazeDamage, caskLevel, cutShock, coldSpeed, contaminated, digRubble, ductEffect, fireDamage, inCloud,
-  insideBox, isSubmerged, lavaDamage, radiationAt, reachesPerson, reachesZombie, restingSeal, seepLevel, shockPerson, shockPulsing,
+  hailDamagePerHit, insideBox, isSubmerged, lavaDamage, radiationAt, reachesPerson, reachesZombie, restingSeal, seepLevel, shockPerson, shockPulsing,
   shockRadius, shockZombie, spillLevel, stepAccidents, stepAir, stepCold, stepDose, stepDuct, stepFlood, stepFreeze, stepLava,
   stepLightning, stepMinefield, stepNitrogen, stepQuake, stepShock, stepShort, stepSpill, startLeak, startSpill, startShort, shootMine as shootMineFuse,
   surfaceAt, toggleValve, ventIn, wadeSpeed, hazardChoice, hazardRows, type AccidentState, type BarrierBox, type BaseHazards, type HazardTarget, type BodyHazard, type DuctKind,
@@ -43,6 +43,10 @@ export interface HazardInput {
   readonly powered: boolean;
   /** The weather is a storm this tick. */
   readonly storm: boolean;
+  /** Radiation carried by open-air rain, already faded by weather blending. */
+  readonly weatherRadiation?: number;
+  /** Hail level on open ground, already faded by weather blending. */
+  readonly weatherHail?: number;
   readonly bodies: readonly HazardBody[];
   /** Whether a roof covers a point: roofed bodies and spots are safe from lightning. */
   readonly roofed: (at: Vec3) => boolean;
@@ -103,6 +107,11 @@ const DUCT_AHEAD_MAX_UNITS = 560;
 const DUCT_AHEAD_HEIGHT_UNITS = 240;
 /** A person's dose and cold top out at this percent. */
 const FULL_PERCENT = 100;
+/** Preview hail intervals and zombie hit strength (tuning values). */
+const HAIL_SURVIVOR_FIRST_SECONDS = 0.55;
+const HAIL_SURVIVOR_SPREAD_SECONDS = 0.7;
+const HAIL_ZOMBIE_INTERVAL_SECONDS = 0.8;
+const HAIL_ZOMBIE_DAMAGE_HP = 25;
 /** Drowning takes the whole life: no hazard gives a number for it, so the game just sees a lethal blow. */
 const DROWN_DAMAGE = Number.POSITIVE_INFINITY;
 /** A blackout starts by itself: there is no preview value, so these are tuning values. */
@@ -172,6 +181,7 @@ export class HazardDirector {
   private blackoutNext = BLACKOUT_FIRST_TICKS;
   private readonly bodies = new Map<number, BodyHazard>();
   private readonly shockReady = new Map<number, number>();
+  private readonly hailReady = new Map<number, number>();
   private tick = 0;
   /** Ticks the round has been running: the seeps' clock. */
   private activeTicks = 0;
@@ -203,6 +213,7 @@ export class HazardDirector {
     this.blackoutNext = BLACKOUT_FIRST_TICKS;
     this.bodies.clear();
     this.shockReady.clear();
+    this.hailReady.clear();
     this.tick = 0;
     this.activeTicks = 0;
     this.lastBigTick = Number.NEGATIVE_INFINITY;
@@ -235,7 +246,7 @@ export class HazardDirector {
     this.stepMines(bodies, active, out);
     this.stepLightning(input, out);
     this.stepBlackout(onFoot, out);
-    if (active) for (const b of bodies) this.affect(b, sources, zap, out);
+    if (active) for (const b of bodies) this.affect(b, sources, zap, out, input);
     return { events: out.events, harm: out.harm, orders: out.orders };
   }
 
@@ -596,7 +607,7 @@ export class HazardDirector {
 
   /* The bodies: what each does to one person or zombie this tick. */
 
-  private affect(b: HazardBody, sources: readonly RadSource[], zap: Zap | null, out: Out): void {
+  private affect(b: HazardBody, sources: readonly RadSource[], zap: Zap | null, out: Out, input: HazardInput): void {
     const t = this.tally(b.id);
     if (!b.zombie || b.awake) {
       this.burn(b, out);
@@ -606,9 +617,12 @@ export class HazardDirector {
     this.ductBody(b, t, out);
     this.nitrogenBody(b, t, out);
     if (!b.zombie) {
-      this.dose(b, t, sources, out);
+      const weatherRadiation = input.weatherRadiation ?? 0;
+      this.dose(b, t, sources, out, weatherRadiation > 0 && !input.roofed(b) ? weatherRadiation : 0);
       this.drown(b, t, out);
     }
+    const weatherHail = input.weatherHail ?? 0;
+    this.hail(b, weatherHail > 0 && !input.roofed(b) ? weatherHail : 0, out);
     t.stun = Math.max(0, t.stun - 1);
     t.slow = Math.max(0, t.slow - 1);
     this.store(b.id, t);
@@ -671,13 +685,33 @@ export class HazardDirector {
     this.perTick(out, b.id, cold.hps, 'cold');
   }
 
-  private dose(b: HazardBody, t: BodyTally, sources: readonly RadSource[], out: Out): void {
-    const rad = Math.max(radiationAt(sources, b), spillLevel(this.spill, this.places.rooms, b));
+  private dose(b: HazardBody, t: BodyTally, sources: readonly RadSource[], out: Out, weatherRadiation: number): void {
+    const rad = Math.max(weatherRadiation, radiationAt(sources, b), spillLevel(this.spill, this.places.rooms, b));
     for (let hit = this.dripHits.get(b.id) ?? 0; hit > 0; hit--) t.dose = Math.min(DRIP_DOSE_CAP, t.dose + DRIP_DOSE);
     const step = stepDose({ dose: t.dose }, rad, b.onFoot);
     t.dose = step.state.dose;
     if (step.harm) this.perTick(out, b.id, step.harm.hps, 'radiation');
     if (contaminated(t.dose, b.healthy && b.onFoot, this.random)) out.orders.push({ kind: 'contaminate', target: b.id });
+  }
+
+  /** Hail hits survivors and zombies on their separate preview intervals (tuning values). */
+  private hail(b: HazardBody, level: number, out: Out): void {
+    if (level <= 0 || !b.onFoot || (b.zombie && !b.awake)) {
+      this.hailReady.delete(b.id);
+      return;
+    }
+    const ready = (this.hailReady.get(b.id) ?? 0) - 1;
+    if (ready > 0) {
+      this.hailReady.set(b.id, ready);
+      return;
+    }
+    if (b.zombie) {
+      this.hailReady.set(b.id, Math.round(HAIL_ZOMBIE_INTERVAL_SECONDS * TICK_RATE));
+      out.harm.push({ target: b.id, damage: HAIL_ZOMBIE_DAMAGE_HP * level, cause: 'hail' });
+      return;
+    }
+    this.hailReady.set(b.id, Math.round((HAIL_SURVIVOR_FIRST_SECONDS + this.random() * HAIL_SURVIVOR_SPREAD_SECONDS) * TICK_RATE));
+    out.harm.push({ target: b.id, damage: hailDamagePerHit(b.crouched, level), cause: 'hail' });
   }
 
   private drown(b: HazardBody, t: BodyTally, out: Out): void {

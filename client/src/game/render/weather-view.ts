@@ -1,4 +1,4 @@
-import type { MapDef, RainReach, WeatherMix } from '@calindra-strike/shared';
+import { dustDevilCentres, type MapDef, type RainReach, type WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { SnowView, WEATHER_FLAKE_SIZE_UNITS } from './snow.ts';
 import { clearOfSurface } from './rain-wet.ts';
@@ -37,6 +37,8 @@ const DUST_MOTE_OPACITY = 0.6;
 const DUST_WISP_OPACITY = 0.22;
 const DUST_MOTE_SEED = 9001;
 const DUST_WISP_SEED = 9002;
+/** Hailstones at full quality (preview count; tuning value). */
+const HAIL_STONES = 150;
 
 /** One layer of blown dust: its seeded specks, the point cloud that draws them and the peak opacity. */
 interface DustCloud {
@@ -62,6 +64,9 @@ export class WeatherView {
   private readonly embers: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private readonly emberPositions: THREE.BufferAttribute;
   private readonly snow: SnowView;
+  private readonly hailSpecks: Snowflake[];
+  private readonly hail: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
+  private readonly hailPositions: THREE.BufferAttribute;
   private readonly field: Field = { left: 0, front: 0 };
   private readonly head: Point3 = { x: 0, y: 0, z: 0 };
   private readonly tail: Point3 = { x: 0, y: 0, z: 0 };
@@ -70,7 +75,7 @@ export class WeatherView {
   private drift = 0;
 
   /** `surface` is where rain and snow stop: the streaks end on a roof and the flakes do not fall beneath one. */
-  constructor(readonly share: number, bounds: MapDef['bounds'], private readonly surface: RainReach) {
+  constructor(readonly share: number, bounds: MapDef['bounds'], private readonly surface: RainReach, hailShare = share) {
     const streaks = Math.round(RAIN_STREAKS * share);
     this.rainSpecks = seedSpecks(streaks, RAIN_SEED);
     this.rainPositions = new THREE.BufferAttribute(new Float32Array(streaks * 6), 3).setUsage(THREE.DynamicDrawUsage);
@@ -92,7 +97,11 @@ export class WeatherView {
       max: { x: bounds.maxX, y: RAIN_BAND_UNITS, z: bounds.maxZ },
       flakes: Math.round(SNOW_FLAKES * share),
     }, WEATHER_FLAKE_SIZE_UNITS, surface);
-    this.root.add(this.rain, ...this.dust.map(({ points }) => points), this.embers, this.snow.mesh);
+    const hailCount = Math.round(HAIL_STONES * hailShare);
+    this.hailSpecks = seedSpecks(hailCount, RAIN_SEED + 91);
+    this.hailPositions = new THREE.BufferAttribute(new Float32Array(hailCount * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.hail = this.softPoints(this.hailPositions, '#eaf4fb', 3.4, 0.85);
+    this.root.add(this.rain, ...this.dust.map(({ points }) => points), this.embers, this.snow.mesh, this.hail);
   }
 
   /** Two-point segments, one per streak, in a buffer built once; the draw range is the streaks in view. */
@@ -126,13 +135,15 @@ export class WeatherView {
     this.seconds += dt;
     this.drift = windDrift(this.drift, mix.wind, dt);
     fieldAround(camera, this.field);
-    this.updateRain(mix.rain, mix.wind);
+    this.updateRain(mix.rain, mix.wind, mix.radiation);
     this.updateDust(mix.dust);
     this.updateEmbers(mix.embers);
     this.snow.update(dt, camera, mix.snow, mix.wind);
+    this.updateHail(mix.hail, mix.wind);
   }
 
-  private updateRain(level: number, wind: number): void {
+  private updateRain(level: number, wind: number, radiation: number): void {
+    this.rain.material.color.set(radiation > 0.01 ? '#a8e04a' : '#c9d6e8');
     const count = Math.round(this.rainSpecks.length * level);
     for (let i = 0; i < count; i++) {
       rainHead(this.rainSpecks[i], this.seconds, this.drift, this.field, this.head);
@@ -145,6 +156,20 @@ export class WeatherView {
     }
     this.rain.geometry.setDrawRange(0, 2 * count);
     if (count > 0) this.rainPositions.needsUpdate = true;
+  }
+
+  private updateHail(level: number, wind: number): void {
+    const count = Math.round(this.hailSpecks.length * level);
+    this.hail.visible = count > 0;
+    for (let i = 0; i < count; i++) {
+      rainHead(this.hailSpecks[i], this.seconds, this.drift, this.field, this.head);
+      this.head.x += Math.sin(this.seconds * 5 + i) * 3;
+      this.head.y = clearOfSurface(this.surface, this.head.x, this.head.y, this.head.z);
+      this.hailPositions.setXYZ(i, this.head.x, this.head.y, this.head.z);
+    }
+    this.hail.geometry.setDrawRange(0, count);
+    this.hail.material.size = 3.4 + Math.min(0.25, wind * 0.25);
+    if (count > 0) this.hailPositions.needsUpdate = true;
   }
 
   /** Dust fades in with the level (so a gale that is rising or dying thickens and thins, never pops) and swells with each gust. */
@@ -176,10 +201,55 @@ export class WeatherView {
     this.root.removeFromParent();
     this.rain.geometry.dispose();
     this.rain.material.dispose();
-    for (const points of [this.embers, ...this.dust.map((cloud) => cloud.points)]) {
+    for (const points of [this.embers, this.hail, ...this.dust.map((cloud) => cloud.points)]) {
       points.geometry.dispose();
       points.material.dispose();
     }
     this.snow.dispose();
+  }
+}
+
+/** Three visible outdoor vortices. The 12-point core runs on every tier; detail adds dust on high and low. */
+export class DustDevilsView {
+  readonly root = new THREE.Group();
+  private readonly points: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
+  private readonly positions: THREE.BufferAttribute;
+  private readonly count: number;
+
+  constructor(private readonly map: MapDef, readonly detail: number) {
+    this.count = 12 + Math.round(24 * detail);
+    this.positions = new THREE.BufferAttribute(new Float32Array(3 * this.count * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', this.positions);
+    geometry.setDrawRange(0, 0);
+    this.points = new THREE.Points(geometry, new THREE.PointsMaterial({ color: '#a7804d', size: 35, map: softSpriteTexture(), transparent: true, opacity: 0.72, depthWrite: false, toneMapped: false }));
+    this.points.frustumCulled = false;
+    this.root.add(this.points);
+  }
+
+  update(clockMs: number, level: number): void {
+    const centres = dustDevilCentres(clockMs / 1000, this.map.bounds);
+    let used = 0;
+    for (let devil = 0; devil < centres.length; devil++) {
+      const centre = centres[devil];
+      const roofed = this.map.boxes.some((box) => box.solid && box.min.y > 0 && box.min.x <= centre.x && box.max.x >= centre.x && box.min.z <= centre.z && box.max.z >= centre.z);
+      if (roofed || level <= 0.01) continue;
+      for (let i = 0; i < this.count; i++) {
+        const u = i / Math.max(1, this.count - 1);
+        const angle = clockMs / 1000 * (7 - u * 3) + i * 2.4 + devil * 1.7;
+        const radius = 8 + u * u * 62;
+        const at = used++;
+        this.positions.setXYZ(at, centre.x + Math.cos(angle) * radius, 6 + u * 300, centre.z + Math.sin(angle) * radius);
+      }
+    }
+    this.points.geometry.setDrawRange(0, used);
+    this.points.visible = used > 0;
+    if (used) this.positions.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.root.removeFromParent();
+    this.points.geometry.dispose();
+    this.points.material.dispose();
   }
 }

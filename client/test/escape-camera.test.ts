@@ -30,7 +30,8 @@ test('after the last snapshot of the round the helicopter still climbs, and the 
   const [start, later] = [2000, 6000].map((now) => sync.sample(now)!);
   const [low, high] = [start, later].map((view) => escapeRideCameraPose(view, pad)!);
   assert.ok(high.y > low.y + 20);
-  assert.equal(high.y - low.y, helicopterPoseOf(later, pad).position!.y - helicopterPoseOf(start, pad).position!.y, 'as much as the helicopter drawn');
+  const climbed = helicopterPoseOf(later, pad).position!.y - helicopterPoseOf(start, pad).position!.y;
+  assert.ok(Math.abs(high.y - low.y - climbed) < 1e-6, 'as much as the helicopter drawn');
 });
 
 test('the helicopter sits in the middle of the view', () => {

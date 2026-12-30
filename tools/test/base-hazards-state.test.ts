@@ -5,7 +5,7 @@ import { describeBaseState } from '../mcp/base.ts';
 
 /**
  * What an agent reads about the base's hazards (get_state base.hazards and base.use): what runs, the room the viewer is sealed
- * in, and the USE order of the three systems (the base's place is the bar, the escape's must be nearer, a hazard's nearer still).
+ * in, and the hazard place USE answers (the order among the systems is in base-use.test.ts).
  */
 
 function baseMap(): MapDef & { hazards: BaseHazards } {
@@ -23,7 +23,7 @@ function baseSeenFrom(map: MapDef, hazardRows: HazardRows, at: Vec3) {
   const base = describeBaseState(map, BASE_AT_REST, [], self, 0, describeRelative, undefined, hazardRows, 1);
   assert.ok(base && typeof base === 'object', 'the base map describes itself');
   return base as {
-    hazards: { running: { hazard: string; where: string | null; secondsLeft: number | null }[]; sealedRoom: unknown; meters: { dose: number | null; airSeconds: number | null } | null; use: { system: string } | null };
+    hazards: { running: { hazard: string; where: string | null; secondsLeft: number | null }[]; sealedRoom: unknown; meters: { dose: number | null; airSeconds: number | null } | null };
     use: { system: string } | null;
   };
 }

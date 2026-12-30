@@ -7,6 +7,7 @@ import {
   carries, REACTOR_ITEMS, REACTOR_ITEM_REACH_UNITS, REACTOR_REACH_UNITS,
   type ReactorItem, type ReactorStation, type ReactorView,
 } from './reactor.ts';
+import type { SandboxState } from './sandbox.ts';
 import type { WeaponId } from '../weapons.ts';
 
 export interface RewardUser extends Vec3 {
@@ -24,6 +25,7 @@ export interface RewardWorld {
   readonly caches: readonly number[];
   readonly boon: BoonFind | null;
   readonly reactor: ReactorView;
+  readonly sandbox: SandboxState;
   /** The sample and boron carriers are both beside the core. */
   readonly coreReady: boolean;
 }

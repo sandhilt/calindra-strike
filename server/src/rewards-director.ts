@@ -1,5 +1,5 @@
 import {
-  CACHE_RESTOCK_TICKS, LOCKER_RESTOCK_TICKS, NO_BUFFS, drawSpecimen, specimenIndex, RESTING_BOONS, RESTING_REACTOR, WEAPON,
+  CACHE_RESTOCK_TICKS, LOCKER_RESTOCK_TICKS, NO_BUFFS, RESTING_SANDBOX, drawSpecimen, specimenIndex, RESTING_BOONS, RESTING_REACTOR, WEAPON,
   REACTOR_BLACKOUT_TICKS, REACTOR_IMMUNE_TICKS, REACTOR_LEAVE_UNITS, REACTOR_REACH_UNITS,
   atReactorPlace, callDog, canUseRewards, dealPatients, disasterPace, dropReactorItems, grantBuff, hasBuffs, pressReactor, rewardChoice,
   rewardDamageShare, rewardPaceShare, rewardRows, rewardTakenShare, startReactorGame, stepBoons, stepBuffs, stepDog,
@@ -195,6 +195,7 @@ export class RewardsDirector {
       active: this.active, lockers: this.lockers, caches: this.caches,
       boon: this.active ? this.boons.find : null,
       reactor: this.active ? this.reactor : RESTING_REACTOR,
+      sandbox: RESTING_SANDBOX,
       coreReady: this.active && this.coreSupplied(REACTOR_REACH_UNITS, user),
     };
   }

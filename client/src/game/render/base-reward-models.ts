@@ -240,33 +240,43 @@ function waterWall(): THREE.BufferGeometry {
 }
 
 /** The preview's containment vessel: one glass tube in the middle of the striped plinth, held by columns, pipes and valves. */
-export function tank(): THREE.BufferGeometry {
+function vessel(water: number): ColoredBuilder {
   const b = new ColoredBuilder();
+  b.box(144, 10, 168, 0x777e80, { x: 0, y: 5, z: 0 });
+  b.box(138, 4.5, 162, 0xe2b220, { x: 0, y: 12, z: 0 });
+  b.box(132, 4.5, 154, DARK, { x: 0, y: 16, z: 0 });
+  for (const end of SIDES) {
+    for (let x = -60; x <= 60; x += 12) {
+      b.box(5, 4.2, 0.4, RUBBER, { x, y: 12, z: end * 81, rz: -0.55 });
+    }
+    for (let z = -72; z <= 72; z += 12) {
+      b.box(0.4, 4.2, 5, RUBBER, { x: end * 69, y: 12, z, rx: 0.55 });
+    }
+  }
   b.cylinder(64, 67, 10, 28, DARK, { x: 0, y: 22, z: 0 });
   b.cylinder(66, 66, 4, 28, STEEL, { x: 0, y: 27.5, z: 0 });
   b.cylinder(66, 64, 10, 28, DARK, { x: 0, y: 134, z: 0 });
   b.cylinder(67, 67, 4, 28, STEEL, { x: 0, y: 129, z: 0 });
   b.cylinder(48, 60, 8, 24, DARK, { x: 0, y: 143, z: 0 });
   b.cylinder(36, 44, 3.5, 20, STEEL, { x: 0, y: 148.25, z: 0 });
-  b.add(waterWall(), WATER, { x: 0, y: GLASS_MIDDLE, z: 0 });
-  for (let i = 0; i < 20; i++) {
-    const a = i / 20 * TAU;
-    b.cylinder(1.6, 1.6, 2.6, 6, STEEL, { x: Math.cos(a) * 61.5, y: 30.4, z: Math.sin(a) * 61.5 });
+  b.add(waterWall(), water, { x: 0, y: GLASS_MIDDLE, z: 0 });
+  for (const [y, radius, count, width, height] of [
+    [30.2, 61.5, 20, 1.6, 2.6], [126.4, 61.5, 20, 1.6, 2.6], [140.2, 52, 12, 1.3, 2.2],
+  ]) {
+    for (let i = 0; i < count; i++) {
+      const a = i / count * TAU;
+      b.cylinder(width, width, height, 6, STEEL, { x: Math.cos(a) * radius, y, z: Math.sin(a) * radius });
+    }
   }
   for (let i = 0; i < 6; i++) {
     const a = (i + 0.5) / 6 * TAU;
     b.cylinder(1.1, 1.1, 102, 6, STEEL, { x: Math.cos(a) * 58.5, y: GLASS_MIDDLE, z: Math.sin(a) * 58.5 });
   }
-  for (let i = 0; i < 14; i++) {
-    const a = i * 2.4;
-    const reach = 20 + i % 4 * 7;
-    b.add(new THREE.SphereGeometry(0.8 + i % 3 * 0.5, 6, 5), 0x70bab0,
-      { x: Math.cos(a) * reach, y: 36 + i * 6.2, z: Math.sin(a) * reach });
-  }
   for (const end of SIDES) {
     for (const side of SIDES) {
       b.cylinder(4.2, 5.2, 118, 10, DARK, { x: side * 56, y: GLASS_MIDDLE, z: end * 58 });
-      for (const y of [22, 136]) b.cylinder(6.2, 6.8, 4, 10, STEEL, { x: side * 56, y, z: end * 58 });
+      for (const y of [20, 136]) b.cylinder(6.2, y === 20 ? 6.8 : 6.2, 4, 10, STEEL, { x: side * 56, y, z: end * 58 });
+      for (const y of [22, 135]) b.box(14, 5, 5, STEEL, { x: side * 50, y, z: end * 52, ry: -side * end * 0.78 });
       const x = side * 24;
       const bend = [[x, 16, 74], [x, 34, 74], [x, 126, 74], [x, 140, 66], [x * 0.7, 144, 44]]
         .map(([px, y, z]) => new THREE.Vector3(px, y, end * z));
@@ -278,7 +288,20 @@ export function tank(): THREE.BufferGeometry {
     }
     b.cylinder(3.6, 3.6, 56, 8, STEEL, { x: 0, y: 30, z: end * 74, rz: Math.PI / 2 });
     b.cylinder(4.4, 4.4, 2.6, 14, DARK, { x: 0, y: 38, z: end * 74, rx: Math.PI / 2 });
-    b.cylinder(3.7, 3.7, 0.6, 14, ICE, { x: 0, y: 38, z: end * 75.6, rx: Math.PI / 2 });
+    b.cylinder(0.9, 0.9, 6, 6, STEEL, { x: 0, y: 33, z: end * 74 });
+    b.add(new THREE.CircleGeometry(3.8, 14), 0xe6e8df, { x: 0, y: 38, z: end * 75.4, ry: end < 0 ? Math.PI : 0 });
+    b.box(0.45, 3, 0.2, VALVE_RED, { x: end * 0.7, y: 39, z: end * 75.6, rz: -end * 0.6 });
+  }
+  return b;
+}
+
+export function tank(): THREE.BufferGeometry {
+  const b = vessel(WATER);
+  for (let i = 0; i < 14; i++) {
+    const a = i * 2.4;
+    const reach = 20 + i % 4 * 7;
+    b.add(new THREE.SphereGeometry(0.8 + i % 3 * 0.5, 6, 5), 0x70bab0,
+      { x: Math.cos(a) * reach, y: 36 + i * 6.2, z: Math.sin(a) * reach });
   }
   return finish(b);
 }
@@ -307,47 +330,34 @@ export function being(): THREE.BufferGeometry {
   return finish(b).scale(BEING_SCALE, BEING_SCALE, BEING_SCALE);
 }
 
-// Keep the rods clear of the 118-unit casing. Hollow guides let the moving end caps
-// pass through them without sharing a plane with a fixed cap at any heat.
-const ROD_RADIUS_UNITS = 126;
-const ROD_COUNT = 12;
-
 export function coreFrame(): THREE.BufferGeometry {
-  const b = new ColoredBuilder();
-  for (const y of [30, 140]) {
-    b.cylinder(116, 116, 18, 32, DARK, { x: 0, y, z: 0 });
-    b.cylinder(118, 118, 6, 32, STEEL, { x: 0, y, z: 0 });
-  }
-  b.cylinder(112, 112, 95, 32, RUBBER, { x: 0, y: 85, z: 0 });
-  b.cylinder(104, 113, 9, 32, DARK, { x: 0, y: 152, z: 0 });
-  for (let i = 0; i < ROD_COUNT; i++) {
-    const a = i * TAU / ROD_COUNT;
-    const x = Math.sin(a) * ROD_RADIUS_UNITS;
-    const z = Math.cos(a) * ROD_RADIUS_UNITS;
-    const sleeve = [[7, 125], [12, 125], [12, 147], [7, 147], [7, 125]];
-    b.add(new THREE.LatheGeometry(sleeve.map(([r, y]) => new THREE.Vector2(r, y)), 12), STEEL, { x, y: 0, z });
-    b.add(new THREE.CylinderGeometry(12.4, 12.4, 3, 12, 1, true), AMBER, { x, y: 132, z });
-  }
-  return finish(b);
+  return finish(vessel(0x145878));
 }
 
-export function coreRods(): THREE.BufferGeometry {
-  const b = new ColoredBuilder();
+const ROD_COUNT = 6;
+const ROD_ORBIT_UNITS = 26;
+export const COOLANT_RADIUS = 39;
+export const COOLANT_HEIGHT = 86;
+
+/** The spacers, drives and fuel move together. Vertex colours keep both fuel grades in one draw. */
+export function coreRods() {
+  const steel = new ColoredBuilder();
+  const fuel = new ColoredBuilder();
+  const primary = 0x6ae0ff;
+  const hot = 0xd8f8ff;
+  for (const y of [34, 122]) steel.cylinder(44, 44, 3.5, 22, STEEL, { x: 0, y, z: 0 });
+  steel.cylinder(41, 41, 2, 22, STEEL, { x: 0, y: GLASS_MIDDLE, z: 0 });
+  fuel.cylinder(5.5, 5.5, 86, 12, hot, { x: 0, y: GLASS_MIDDLE, z: 0 });
+  for (const y of [38, 118]) steel.cylinder(7.2, 7.2, 4.5, 12, STEEL, { x: 0, y, z: 0 });
+  steel.cylinder(3.4, 3.4, 14, 10, STEEL, { x: 0, y: 142, z: 0 });
   for (let i = 0; i < ROD_COUNT; i++) {
     const a = i * TAU / ROD_COUNT;
-    const x = Math.sin(a) * ROD_RADIUS_UNITS;
-    const z = Math.cos(a) * ROD_RADIUS_UNITS;
-    b.cylinder(5, 5, 86, 12, EDGE, { x, y: 88, z });
-    b.cylinder(6, 6, 12, 12, DARK, { x, y: 49, z });
-    for (const y of [49, 62, 75, 88, 101]) b.cylinder(6.3, 6.3, 3, 12, AMBER, { x, y, z });
+    const x = Math.cos(a) * ROD_ORBIT_UNITS;
+    const z = Math.sin(a) * ROD_ORBIT_UNITS;
+    fuel.cylinder(4.4, 4.4, 84, 10, i % 2 ? hot : primary, { x, y: GLASS_MIDDLE, z });
+    for (const y of [52, 104]) steel.cylinder(5.6, 5.6, 3.2, 10, STEEL, { x, y, z });
+    steel.cylinder(5.4, 5.4, 5, 10, STEEL, { x, y: 124, z });
+    steel.cylinder(2.6, 2.6, 10, 8, STEEL, { x, y: 145, z });
   }
-  return finish(b);
-}
-
-export function coreGlow(): THREE.BufferGeometry {
-  const b = new ColoredBuilder();
-  for (const y of [42, 54, 65, 75, 85, 95, 105, 116, 128]) {
-    b.cylinder(112.7, 112.7, y === 85 ? 8 : 4, 32, 0xffffff, { x: 0, y, z: 0 });
-  }
-  return finish(b);
+  return { steel: finish(steel), fuel: finish(fuel) };
 }

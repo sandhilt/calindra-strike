@@ -1,3 +1,4 @@
+import { BASE_REWARDS } from './rewards.ts';
 import { scale, type BaseGeometry } from './geometry.ts';
 
 type Kind = 'consoleDesk' | 'serverRack' | 'labBench' | 'hospitalBed' | 'curtain' | 'medicineCabinet'
@@ -59,8 +60,10 @@ export function addFurniture(b: BaseGeometry): void {
     const desk = kind === 'labBench' || kind === 'hospitalBed' || kind === 'morgueTable';
     b.builder.add(x - w, y, z - d, x + w, y + h, z + d, desk ? 'desk' : 'metal', { visible: false });
   }
-  b.builder.add(1311.2, 0, -100, 1511.2, 150, 100, 'metal', { visible: false });
-  b.builder.add(-1479.2, 0, -84, -1343.2, 150, 84, 'metal', { visible: false });
+  // Only the USE points scale with the room. The plinths keep their original dimensions.
+  for (const { x, y, z } of [BASE_REWARDS.core, BASE_REWARDS.tank]) {
+    b.builder.add(x - 72, y, z - 84, x + 72, y + 150, z + 84, 'metal', { visible: false });
+  }
 }
 
 // Wall origins in breaker index order. Preview mounts face +Z before rotation.

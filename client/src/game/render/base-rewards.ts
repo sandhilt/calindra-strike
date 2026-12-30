@@ -21,8 +21,24 @@ const COLORS: Record<BoonKind, number> = {
   ammo: 0xffba44, serum: 0x52ffb5, spring: 0x62ffee, crystal: 0x449aff, dog: 0xffca72,
 };
 const distance = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-const BLUE = new THREE.Color(0x269fff);
-const HOT = new THREE.Color(0xff4219);
+const BLUE = new THREE.Color(0x88ecff);
+const WARM = new THREE.Color(0xff8a1e);
+const HOT = new THREE.Color(0xff2a12);
+const CORE_IDLE_RAD_PER_SECOND = 1.6;
+const CORE_HEAT_RAD_PER_SECOND = 9;
+const ROD_LIFT_UNITS = 16;
+const ROD_SWING_UNITS = 5;
+
+function reactorGlass(name: string, radius: number, height: number, segments: number) {
+  const glass = mesh(name, new THREE.CylinderGeometry(radius, radius, height, segments, 1, true),
+    new THREE.MeshStandardMaterial({
+      color: 0x78dbff, emissive: 0x145878, emissiveIntensity: 0.42, roughness: 0.16, metalness: 0.14,
+      transparent: true, opacity: 0.34, depthWrite: false,
+    }));
+  glass.position.y = models.GLASS_MIDDLE;
+  glass.visible = true;
+  return glass;
+}
 
 function mesh<G extends THREE.BufferGeometry, M extends THREE.Material>(name: string, geo: G, mat: M) {
   const model = new THREE.Mesh(geo, mat);
@@ -62,11 +78,15 @@ export class RewardsView {
   private readonly tank = mesh('reward-tank', models.tank(), this.paint);
   private readonly being = mesh('reward-being', models.being(), this.paint);
   private readonly core = mesh('reward-core', models.coreFrame(), this.paint);
-  private readonly rods = mesh('reward-rods', models.coreRods(), this.paint);
-  private readonly glow = mesh('reward-core-glow', models.coreGlow(), new THREE.MeshBasicMaterial({ toneMapped: false }));
+  private readonly assembly = models.coreRods();
+  private readonly rods = mesh('reward-rods', this.assembly.steel, this.paint);
+  private readonly glow = mesh('reward-core-glow', this.assembly.fuel, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
   private readonly dogs: RewardDogs;
   private readonly pose = new THREE.Object3D();
   private glass?: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>;
+  private coreGlass?: ReturnType<typeof reactorGlass>;
+  private coolant?: ReturnType<typeof reactorGlass>;
+  private corePhase = 0;
   private halo?: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private seconds = 0;
   private disposed = false;
@@ -116,20 +136,26 @@ export class RewardsView {
     this.ring.rotation.x = Math.PI / 2;
     this.tank.position.copy(places.tank);
     this.core.position.copy(places.core);
-    this.glow.position.copy(places.core);
+    this.glow.visible = true;
+    this.rods.add(this.glow);
     this.group.add(this.lockers, this.patients, ...Object.values(this.finds), this.ring, ...this.supplies,
-      this.tank, this.being, this.core, this.glow, this.rods);
+      this.tank, this.being, this.core, this.rods);
     this.dogs = new RewardDogs(this.group, this.paint);
     this.setQuality(profile);
   }
 
-  /** Share the scenery's neon wash budget. Performance keeps the lit ring and tank reflections only. */
+  /** Share the scenery's neon wash budget. Performance uses the opaque inner walls and luminous fuel. */
   setQuality(profile: QualityProfile): void {
     if (this.disposed || profile.neonWash === !!this.glass) return;
     if (!profile.neonWash) {
       this.dropLayers();
       return;
     }
+    this.coolant = reactorGlass('reward-coolant', models.COOLANT_RADIUS, models.COOLANT_HEIGHT, 22);
+    this.coreGlass = reactorGlass('reward-core-glass', models.GLASS_RADIUS, models.GLASS_HEIGHT, 28);
+    this.coreGlass.renderOrder = 1;
+    this.rods.add(this.coolant);
+    this.core.add(this.coreGlass);
     const radius = models.GLASS_RADIUS;
     this.glass = mesh('reward-glass', new THREE.CylinderGeometry(radius, radius, models.GLASS_HEIGHT, 32, 1, true),
       new THREE.MeshStandardMaterial({ color: 0x64cbae, roughness: 0.18, transparent: true, opacity: 0.29, depthWrite: false }));
@@ -149,10 +175,13 @@ export class RewardsView {
   update(picture: RewardPicture, dt: number, eye: Vec3): void {
     if (this.disposed) return;
     const step = Math.max(0, dt);
-    this.seconds = picture.seconds ?? this.seconds + step;
+    const seconds = picture.seconds ?? this.seconds + step;
+    const heat = picture.reactor.kind === 'hot' ? picture.reactor.heat / 100 : 0;
+    this.corePhase += (seconds - this.seconds) * (CORE_IDLE_RAD_PER_SECOND + CORE_HEAT_RAD_PER_SECOND * heat);
+    this.seconds = seconds;
     this.gear(picture, eye);
     this.wards(picture.patients, eye);
-    this.machines(picture.reactor, eye);
+    this.machines(picture.reactor, heat, eye);
     const waiting = this.find(picture.boon, eye);
     this.dogs.update(picture.dogs, waiting, step, this.seconds, eye, RANGE_UNITS);
   }
@@ -231,16 +260,19 @@ export class RewardsView {
     return boon.kind === 'dog' ? at : undefined;
   }
 
-  private machines(reactor: RewardState['reactor'], eye: Vec3): void {
+  private machines(reactor: RewardState['reactor'], heat: number, eye: Vec3): void {
     const { core, tank } = this.places;
     const hot = reactor.kind === 'hot';
-    const heat = hot ? reactor.heat / 100 : 0;
-    this.core.visible = this.glow.visible = this.rods.visible = distance(core, eye) <= RANGE_UNITS;
+    this.core.visible = this.rods.visible = distance(core, eye) <= RANGE_UNITS;
     if (this.core.visible) {
       this.rods.position.copy(core);
-      this.rods.position.y += heat * 34;
-      this.glow.material.color.copy(BLUE).lerp(HOT, heat);
-      if (hot) this.glow.material.color.multiplyScalar(1 + 0.2 * Math.sin(this.seconds * (3 + 8 * heat)));
+      const wave = Math.sin(this.corePhase);
+      this.rods.position.y += heat * (ROD_LIFT_UNITS + ROD_SWING_UNITS * wave);
+      const color = this.glow.material.color;
+      if (heat < 0.5) color.copy(BLUE).lerp(WARM, heat * 2);
+      else color.copy(WARM).lerp(HOT, heat * 2 - 1);
+      if (hot) color.multiplyScalar(1 + heat * (1 + wave));
+      if (this.coolant) this.coolant.material.emissive.copy(color);
     }
     this.tank.visible = this.being.visible = distance(tank, eye) <= RANGE_UNITS;
     if (this.glass) this.glass.visible = this.tank.visible;
@@ -267,10 +299,12 @@ export class RewardsView {
   }
 
   private dropLayers(): void {
-    this.glass?.removeFromParent();
-    this.glass?.geometry.dispose();
-    this.glass?.material.dispose();
-    this.glass = undefined;
+    for (const layer of [this.glass, this.coreGlass, this.coolant]) {
+      layer?.removeFromParent();
+      layer?.geometry.dispose();
+      layer?.material.dispose();
+    }
+    this.glass = this.coreGlass = this.coolant = undefined;
     this.halo?.removeFromParent();
     this.halo?.geometry.dispose();
     this.halo?.material.map?.dispose();

@@ -4,7 +4,7 @@ import { canvasTexture } from '../textures.ts';
 import { disposeMeshes } from '../dispose-meshes.ts';
 import { GLASS_MIDDLE } from '../base-reward-models.ts';
 import { SPECIMENS, type Specimen } from './index.ts';
-import { NEON, neonLevel, scare } from './neon.ts';
+import { NEON, NEON_SPILL, neonLevel, scare } from './neon.ts';
 import { Builder, LOOP, type Built, type Pose } from './rig.ts';
 
 /** Agitation of a calm specimen. Hot starts at 0.55 and rises with the reactor heat to 1. */
@@ -73,7 +73,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, pow(diffuseColor.rgb, vec3(1.9)) * 0.62
 const GLOW_GLSL = `
 float wave = 0.5 + 0.5 * sin(uBeat - vRest.y * 0.11);
 // A lamp keeps to its hue (a deeper colour, a low gain): any brighter and the tone mapping turns it white.
-vec3 light = mix(vNeon * 2.4, pow(vNeon, vec3(2.6)) * 2.1, lamp);
+vec3 light = mix(vNeon * 2.4, pow(vNeon, vec3(2.6)) * 1.25, lamp);
 totalEmissiveRadiance += diffuseColor.rgb * 0.34 + light * uNeon * (0.7 + 0.9 * wave * wave) * (1.0 + 2.5 * vein);`;
 
 function specimenPaint(uniforms: NeonUniforms): THREE.MeshStandardMaterial {
@@ -157,7 +157,7 @@ export class SpecimenView {
     const builder = new Builder();
     const specimen = SPECIMENS[next];
     specimen.build(builder);
-    const built = builder.finish(this.paint, NEON[specimen.name]);
+    const built = builder.finish(this.paint, NEON[specimen.name], NEON_SPILL[specimen.name]);
     built.mesh.name = 'reward-creature';
     this.body.add(built.mesh);
     this.built = built;

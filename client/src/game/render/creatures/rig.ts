@@ -148,8 +148,8 @@ export class Builder {
     this.add(new THREE.CylinderGeometry(top, bottom, h, segments), color, at);
   }
 
-  /** Merges every piece into one SkinnedMesh with the given material and returns it with its Pose. `neon` pairs a light's rest colour with the colour it glows in, baked into the `neon` attribute. */
-  finish(material: THREE.Material, neon: readonly (readonly [number, number])[] = []): Built {
+  /** Merges every piece into one SkinnedMesh with the given material and returns it with its Pose. `neon` pairs a light's rest colour with the colour it glows in, baked into the `neon` attribute; `spill` is the share of it that lands on the shell nearby. */
+  finish(material: THREE.Material, neon: readonly (readonly [number, number])[] = [], spill = SPILL_SHARE): Built {
     const lit = new Map(neon.map(([rest, on]) => [rest, new THREE.Color(on)]));
     const pos: number[] = [], nor: number[] = [], col: number[] = [], si: number[] = [], sw: number[] = [], idx: number[] = [];
     this.group.updateMatrix();
@@ -174,7 +174,7 @@ export class Builder {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.setAttribute('neon', new THREE.Float32BufferAttribute(bakeNeon(this.parts, lit), 3));
+    geo.setAttribute('neon', new THREE.Float32BufferAttribute(bakeNeon(this.parts, lit, spill), 3));
     geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
     geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
     geo.setIndex(idx);
@@ -207,7 +207,7 @@ const SPILL_SHARE = 0.24;
 const SPILL_SAMPLES = 4;
 
 /** Neon colour of every vertex: its own when the piece is a light, else what the lights nearby throw on it. Baked in the rest pose, so it costs nothing per frame. */
-function bakeNeon(parts: readonly Part[], lit: ReadonlyMap<number, THREE.Color>): number[] {
+function bakeNeon(parts: readonly Part[], lit: ReadonlyMap<number, THREE.Color>, spill: number): number[] {
   const lamps: { x: number; y: number; z: number; on: THREE.Color }[] = [];
   for (const { g, color } of parts) {
     const on = lit.get(color.getHex());
@@ -233,7 +233,7 @@ function bakeNeon(parts: readonly Part[], lit: ReadonlyMap<number, THREE.Color>)
       for (const lamp of lamps) {
         const d2 = (p.getX(i) - lamp.x) ** 2 + (p.getY(i) - lamp.y) ** 2 + (p.getZ(i) - lamp.z) ** 2;
         if (d2 >= SPILL_UNITS ** 2) continue;
-        const share = paint * SPILL_SHARE * (1 - Math.sqrt(d2) / SPILL_UNITS) ** 2;
+        const share = paint * spill * (1 - Math.sqrt(d2) / SPILL_UNITS) ** 2;
         r = Math.max(r, lamp.on.r * share);
         green = Math.max(green, lamp.on.g * share);
         b = Math.max(b, lamp.on.b * share);

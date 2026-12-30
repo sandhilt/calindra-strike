@@ -72,6 +72,7 @@ Decided:
 - The base stands in a desert, with gates to the outside, land mines round it, army trucks, jeeps, a tank and a heliport.
 - It has rain, snow that builds up on the ground, sandstorms, fog and other climates.
 - The land mines are a real danger: the gates open and people can walk out to the mines (the owner, 2026-12-30).
+- Beyond the desert fence lie low dunes, rocks, cacti and scrub bushes; outside each vehicle gate stand a painted road strip, guard post, raised boom barrier, two floodlights on poles and two wall warning signs; a patrol jeep loops slowly outside the east fence; and four watchtowers with ladders stand on the perimeter wall corners, sweeping searchlights that show only as it gets dark and stay clear of closed rooms (`QualityProfile.searchlightBeams`, high and low only). All look-only (`client/src/game/render/base-desert.ts`, `base-desert-layout.ts`).
 - Lightning hits the lightning rods. Now and then it hits the ground and hurts whoever is near.
 - Jets and helicopters pass now and then, and are heard. They are independent and can come together. They can also fall, inside or outside the base.
 

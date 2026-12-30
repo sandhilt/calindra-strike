@@ -153,6 +153,11 @@ export interface QualityProfile {
    */
   aircraftFlyovers: boolean;
   /**
+   * Sweeping watchtower searchlight beams (additive cones and clamped ground discs) and patrol jeep headlight cones on
+   * Base Militar. On for high and low; off on performance, where they are not built.
+   */
+  searchlightBeams: boolean;
+  /**
    * The sniper scope's rear lens shows what the gun sees: the world drawn again from the eye along the aim, at the scope's zoom,
    * into a square target of `pixels` per side every `everyFrames` frames. High 256 each frame, low 128 every other frame,
    * performance 0 (no target, no second draw, the lens stays a tinted glass).
@@ -206,6 +211,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     lavaDrainFlow: true,
     lavaDrainSmoke: true,
     aircraftFlyovers: true,
+    searchlightBeams: true,
     scopeLens: { pixels: 256, everyFrames: 1 },
     laptopScreenRefreshMs: 100,
     burning: { sheets: 3, embers: 14, smoke: 3, screenTongues: 14 },
@@ -251,6 +257,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     lavaDrainFlow: true,
     lavaDrainSmoke: false,
     aircraftFlyovers: true,
+    searchlightBeams: true,
     scopeLens: { pixels: 128, everyFrames: 2 },
     laptopScreenRefreshMs: 100,
     burning: { sheets: 2, embers: 5, smoke: 0, screenTongues: 8 },
@@ -296,6 +303,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     lavaDrainFlow: false,
     lavaDrainSmoke: false,
     aircraftFlyovers: false,
+    searchlightBeams: false,
     scopeLens: { pixels: 0, everyFrames: 1 },
     laptopScreenRefreshMs: 250,
     burning: { sheets: 1, embers: 0, smoke: 0, screenTongues: 0 },

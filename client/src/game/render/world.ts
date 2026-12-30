@@ -3,6 +3,7 @@ import { DoorPanelLamps } from './base-door-lamps.ts';
 import { DoorSignsView } from './base-door-signs.ts';
 import { BaseFurnitureView } from './base-furniture.ts';
 import { BaseDormView } from './base-dorm.ts';
+import { BaseDesertView } from './base-desert.ts';
 import { BaseDressingView } from './base-dressing.ts';
 import { PowerStutter } from './base-power-stutter.ts';
 import { TICK_RATE, type NitrogenState } from '@calindra-strike/shared';
@@ -561,6 +562,9 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   if (furniture) group.add(furniture.group);
   const dressing = map.id === 'base' ? new BaseDressingView() : undefined;
   if (dressing) group.add(dressing.group);
+  const desert = map.id === 'base' ? new BaseDesertView(profile) : undefined;
+  if (desert) group.add(desert.group);
+  let desertPowered = true;
   const doorSigns = map.barriers?.some((door) => door.card) ? new DoorSignsView(map.barriers) : undefined;
   if (doorSigns) group.add(doorSigns.mesh);
   let cryo: BaseCryoView | undefined;
@@ -760,6 +764,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       lastLook = look;
       writeGlows(look);
       props.setLight(look.halo);
+      desert?.setDarkness(Math.min(1, look.stars));
       for (const s of silhouettes) s.mat.color.copy(s.base).multiplyScalar(look.scenery);
     },
     setClouds(cover, drift) {
@@ -800,7 +805,10 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       const frame = stutter?.update(ms, dt, seconds);
       stutterPowered = frame?.stuttering ? frame.powered : null;
       const share = frame?.lightShare ?? lightShare(ms);
-      furniture?.update(stutterPowered ?? ms <= 0, share);
+      const lit = stutterPowered ?? ms <= 0;
+      furniture?.update(lit, share);
+      desertPowered = lit;
+      desert?.setPowered(lit);
       if (share === blackoutShare) return;
       blackoutShare = share;
       ambientShare = frame?.ambientShare ?? ambientLightShare(ms);
@@ -814,6 +822,8 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       doorLamps?.update(states, doorSeconds, lit);
       vehicles?.update(serverTick, lit);
       signsAndLamps?.update(serverTick, lit, mineFailure);
+      desertPowered = lit;
+      desert?.update(serverTick, lit);
     },
     refuseBarrier(index) {
       doorLamps?.refuse(index, doorSeconds);
@@ -830,6 +840,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     },
     update(dt, serverTick, camera, look) {
       props.update(dt, serverTick);
+      desert?.update(serverTick, desertPowered);
       if (camera) snow?.update(dt, camera);
       if (camera && weatherLevels) {
         weather?.update(dt, camera, weatherLevels);
@@ -842,6 +853,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       props.setQuality(next);
       vehicles?.setQuality(next);
       signsAndLamps?.setQuality(next);
+      desert?.setQuality(next);
       setCryoQuality(next);
       furniture?.setQuality(next.furnitureDetail);
       setSnowQuality(next);
@@ -868,6 +880,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       dorm?.dispose();
       furniture?.dispose();
       dressing?.dispose();
+      desert?.dispose();
       doorSigns?.dispose();
       cryo?.dispose();
       signsAndLamps?.dispose();

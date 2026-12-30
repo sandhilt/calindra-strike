@@ -69,6 +69,17 @@ export interface BaseHazards {
   readonly ducts: readonly DuctSpot[];
   readonly mines: readonly Vec3[];
   readonly rods: readonly Vec3[];
+  /** Where drips can land, per floor (`drips.ts`). */
+  readonly drips: readonly DripArea[];
+  /** The mine's tunnels at -860, as boxes: its lamps fail when a person in them is on foot (`mine-lights.ts`). */
+  readonly mineTunnels: readonly BarrierBox[];
+}
+
+/** A floor a drip can land on: the boxes that are level on it, less the holes (the lake pits of the S4 cave). */
+export interface DripArea {
+  readonly floor: number;
+  readonly boxes: readonly BarrierBox[];
+  readonly holes: readonly BarrierBox[];
 }
 
 // Six surface rooms (the fire seal and the breakers).
@@ -513,13 +524,55 @@ const RODS: readonly Vec3[] = [
   { x: -1414, y: 544, z: 336 },
 ];
 
+// Preview units times K (1.4). The mine tunnels are the preview's MINE rectangles, mirrored; the level box is its `inLevel`
+// test; the two lake pits (`SUMP_PIT` times K, with the preview's 6 units of margin) are holes in the level box.
+const K = 1.4;
+type PreviewRect = readonly [x1: number, z1: number, x2: number, z2: number];
+const MINE_TUNNELS_PREVIEW: readonly PreviewRect[] = [
+  [772, -230, 1200, -130], [1100, -230, 1200, 560], [0, 460, 1200, 560], [-50, 346, 50, 560], [1200, 150, 1520, 250], [772, 20, 1100, 110],
+];
+/** Each preview rectangle with its mirror image, as boxes from `minY` to `maxY`, shrunk by `margin` on every side. */
+function previewBoxes(rects: readonly PreviewRect[], minY: number, maxY: number, margin = 0): BarrierBox[] {
+  return rects.flatMap(([x1, z1, x2, z2]): BarrierBox[] => [1, -1].map((k): BarrierBox => ({
+    minX: Math.min(x1 * k, x2 * k) * K + margin,
+    minY,
+    minZ: Math.min(z1 * k, z2 * k) * K + margin,
+    maxX: Math.max(x1 * k, x2 * k) * K - margin,
+    maxY,
+    maxZ: Math.max(z1 * k, z2 * k) * K - margin,
+  })));
+}
+const LEVEL_BOX: BarrierBox = { minX: -764 * K, minY: -1000, minZ: -338 * K, maxX: 764 * K, maxY: 1000, maxZ: 338 * K };
+const MINE_TUNNELS: readonly BarrierBox[] = previewBoxes(MINE_TUNNELS_PREVIEW, -1000, -700);
+const LAKE_PITS: readonly BarrierBox[] = [
+  { minX: 70 * K - 6, minY: -1000, minZ: 170 * K - 6, maxX: 235 * K + 6, maxY: 1000, maxZ: 285 * K + 6 },
+  { minX: -235 * K - 6, minY: -1000, minZ: -285 * K - 6, maxX: -70 * K + 6, maxY: 1000, maxZ: -170 * K + 6 },
+];
+const DRIPS: readonly DripArea[] = [
+  { floor: -200, boxes: [LEVEL_BOX], holes: [] },
+  { floor: -420, boxes: [LEVEL_BOX], holes: [] },
+  { floor: -640, boxes: [LEVEL_BOX], holes: [] },
+  { floor: -860, boxes: [LEVEL_BOX, ...previewBoxes(MINE_TUNNELS_PREVIEW, -1000, -700, 12)], holes: LAKE_PITS },
+];
+
+// The mine's flooded parts (preview `SUMP`, `v18-sump.js`, and `SHEET2`): four dives, two long and two short, down in
+// their pits, and the shallow sheet of the outer tunnels that rises with a floodout. A dive is under the hanging rock.
+const SUMP_LONG_PREVIEW: readonly PreviewRect[] = [[220, 460, 760, 560]];
+const SUMP_SHORT_PREVIEW: readonly PreviewRect[] = [[1220, 150, 1430, 250]];
+const SHEET_PREVIEW: readonly PreviewRect[] = [[0, 460, 1200, 560]];
+const MINE_WATER: readonly WaterZone[] = [
+  ...previewBoxes(SUMP_LONG_PREVIEW, -972, -838).map((box): WaterZone => ({ box, floor: -850, rise: 0, speed: 0.55 })),
+  ...previewBoxes(SUMP_SHORT_PREVIEW, -972, -851).map((box): WaterZone => ({ box, floor: -863, rise: 0, speed: 0.55 })),
+  ...previewBoxes(SHEET_PREVIEW, -900, -820).map((box): WaterZone => ({ box, floor: -849, rise: 24, speed: 0.72 })),
+];
+
 export const BASE_HAZARDS: BaseHazards = {
   rooms: ROOMS,
   breakers: BREAKERS,
   cables: CABLES,
   nitrogenRooms: NITROGEN_ROOMS,
   nitrogenTanks: NITROGEN_TANKS,
-  water: WATER,
+  water: [...WATER, ...MINE_WATER],
   valve: VALVE,
   rubble: RUBBLE,
   lava: { floorY: -200, drains: LAVA_DRAINS, platforms: LIFT_SHELTERS },
@@ -530,4 +583,6 @@ export const BASE_HAZARDS: BaseHazards = {
   ducts: DUCTS,
   mines: MINES,
   rods: RODS,
+  drips: DRIPS,
+  mineTunnels: MINE_TUNNELS,
 };

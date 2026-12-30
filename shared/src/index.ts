@@ -46,6 +46,8 @@ export * from './base/hazards/radiation.ts';
 export * from './base/hazards/shock.ts';
 export * from './base/hazards/duct-events.ts';
 export * from './base/hazards/minefield.ts';
+export * from './base/hazards/drips.ts';
+export * from './base/hazards/mine-lights.ts';
 export * from './base/hazards/lightning.ts';
 export * from './base/hazards/nitrogen.ts';
 export * from './base/hazard-wire.ts';

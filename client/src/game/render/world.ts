@@ -18,7 +18,7 @@ import { SnowView } from './snow.ts';
 import { WeatherView } from './weather-view.ts';
 import { WetGround } from './wet-ground.ts';
 import { BarrierView } from './barriers.ts';
-import { SceneryView } from './base-scenery.ts';
+import { SceneryView, type MineFailureView } from './base-scenery.ts';
 import { VehiclesView } from './base-vehicles.ts';
 import { BaseCardsView } from './base-cards.ts';
 import { ambientLightShare, isEmergencyLight, lightShare } from '../base/blackout.ts';
@@ -183,6 +183,8 @@ export interface WorldView {
   setLyingCards(items: readonly CardItem[]): void;
   /** Milliseconds of blackout left (0 with the power): ordinary lights and glows drop to a twentieth, emergency red stays. */
   setBlackout(ms: number): void;
+  /** The failure of the mine's lamps, or null while none runs. */
+  setMineFailure(failure: MineFailureView | null): void;
   /** Tells the security cameras who stands where (feet) and whether a wall lies between two points; call before `update`. */
   watch(people: readonly Watched[], clear: SightLine): void;
   /** Whether any camera in this world can use `watch` now. */
@@ -530,6 +532,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   if (baseCards) group.add(baseCards.group);
   if (barriers) group.add(barriers.group);
   const vehicles = map.scenery ? new VehiclesView(map.scenery.vehicles, profile) : undefined;
+  let mineFailure: MineFailureView | null = null;
   const signsAndLamps = map.scenery ? new SceneryView(map.scenery, profile) : undefined;
   if (vehicles) group.add(vehicles.group);
   if (signsAndLamps) group.add(signsAndLamps.group);
@@ -743,6 +746,9 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     setLyingCards(items) {
       baseCards?.sync(items);
     },
+    setMineFailure(failure) {
+      mineFailure = failure;
+    },
     setBlackout(ms) {
       const share = lightShare(ms);
       if (share === blackoutShare) return;
@@ -753,7 +759,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     setBarriers(states, serverTick, powered) {
       barriers?.update(states, serverTick, powered);
       vehicles?.update(serverTick, powered);
-      signsAndLamps?.update(serverTick, powered);
+      signsAndLamps?.update(serverTick, powered, mineFailure);
     },
     watching: () => props.watching(),
     watch(people, clear) {

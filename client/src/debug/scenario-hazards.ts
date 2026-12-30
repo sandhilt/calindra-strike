@@ -1,16 +1,18 @@
 import {
-  LAVA_HOLD_TICKS, LAVA_RISE_TICKS, LIGHTNING_GLOW_TICKS, MINE_REARM_TICKS, RESTING_MINE, SHOCK_WARN_TICKS, TICK_RATE,
-  type BaseHazards, type DuctKind, type Vec3,
+  DRIP_PUDDLE_SECONDS, LAVA_HOLD_TICKS, LAVA_RISE_TICKS, LIGHTNING_GLOW_TICKS, MINE_REARM_TICKS, RESTING_MINE, SHOCK_WARN_TICKS, TICK_RATE,
+  dripCeiling, landingAge, nearestFloor, type BaseHazards, type Drip, type DuctKind, type Vec3,
 } from '@calindra-strike/shared';
 import type * as THREE from 'three';
 import { HazardsView, type HazardPictures } from '../game/render/base-hazards.ts';
+import { dripPictures } from '../game/render/base-hazard-radiation.ts';
 import type { QualityProfile } from '../game/render/quality.ts';
 
 /** The **perigos** row: one hazard of the base held at its height, at the place nearest to the camera. */
-export type HazardPick = 'none' | 'fire' | 'spill' | 'flood' | 'lava' | 'quake' | 'shock' | 'duct' | 'nitrogen' | 'accidents' | 'mines' | 'lightning';
+export type HazardPick = 'none' | 'fire' | 'spill' | 'flood' | 'lava' | 'quake' | 'shock' | 'duct' | 'nitrogen' | 'accidents' | 'mines' | 'lightning' | 'drips';
 
 export const HAZARD_CHOICES: readonly { readonly v: HazardPick; readonly label: string }[] = [
   { v: 'none', label: 'nenhum' },
+  { v: 'drips', label: 'gotas' },
   { v: 'fire', label: 'incêndio' },
   { v: 'spill', label: 'vazamento' },
   { v: 'flood', label: 'enchente' },
@@ -43,6 +45,26 @@ const middleOf = (box: { minX: number; maxX: number; minY: number; minZ: number;
 export function nearestPlace(places: readonly Vec3[], eye: Vec3): number {
   const reach = places.map((p) => Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z));
   return reach.indexOf(Math.min(...reach));
+}
+
+/** Drops in the explorer: three, a third of a life apart, falling around the eye on the nearest floor (the same life as a puddle). */
+const DRIP_LOOK_RADIUS_UNITS = 120;
+const DRIP_LOOK_COUNT = 3;
+
+function explorerDrips(places: BaseHazards, eye: Vec3, tick: number): Drip[] {
+  const floor = nearestFloor(places.drips, eye.y) ?? eye.y;
+  const fromY = floor + dripCeiling(floor, eye.x, eye.z);
+  const life = landingAge(fromY, floor) + DRIP_PUDDLE_SECONDS * TICK_RATE;
+  return Array.from({ length: DRIP_LOOK_COUNT }, (_, k) => {
+    const bearing = (k * 2 * Math.PI) / DRIP_LOOK_COUNT;
+    return {
+      x: eye.x + Math.cos(bearing) * DRIP_LOOK_RADIUS_UNITS,
+      z: eye.z + Math.sin(bearing) * DRIP_LOOK_RADIUS_UNITS,
+      floor,
+      fromY,
+      age: (tick + Math.round((k * life) / DRIP_LOOK_COUNT)) % life,
+    };
+  });
 }
 
 /** What the view draws for a choice, `seconds` after it was picked. */
@@ -85,6 +107,8 @@ export function hazardPictures(pick: HazardPick, places: BaseHazards, eye: Vec3,
       const state = cycle < TICK_RATE ? { phase: 'fuse' as const, left: TICK_RATE - cycle } : { phase: 'hidden' as const, left: MINE_REARM_TICKS - (cycle - TICK_RATE) };
       return { mines: places.mines.map((_, i) => (i === spot ? state : RESTING_MINE)) };
     }
+    case 'drips':
+      return { drips: dripPictures(explorerDrips(places, eye, tick)) };
     case 'lightning': {
       const cycle = 2 * TICK_RATE;
       const strikes = Math.floor(tick / cycle);

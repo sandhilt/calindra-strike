@@ -114,8 +114,17 @@ import {
   liftCab,
   type BaseEvent,
   type BaseHarmEvent,
+  type AircraftKind,
+  AIRCRAFT_KINDS,
+  AIRCRAFT_SPECS,
+  type BarrierBox,
+  type BaseHazards,
   type EscapeEvent,
   type EscapeRows,
+  type EscapeView,
+  type HazardEvent,
+  type HazardRows,
+  type HazardState,
   escapeChoice,
   escapeStateOf,
   readEscape,
@@ -136,7 +145,16 @@ import { fieldRadioLine, nearestUseLine } from './base/radio-desk.ts';
 import { RadioDeskSync } from './base/radio-desk-sync.ts';
 import { EscapeSync } from './base/escape-sync.ts';
 import { CrowdGate, crowdShare, escapeNotice, HARM_CAUSE, HARM_SHOW_MS, NOTICE_COLOUR, type EscapeNotice } from './base/escape-texts.ts';
+import { viewerUnderwater } from './base/underwater.ts';
 import { EscapeScene } from './render/base-escape-scene.ts';
+import { HazardsView } from './render/base-hazards.ts';
+import {
+  HazardSync, hazardMetersOf, hazardPicturesOf, hazardQuakeOffset, hazardSolidsOf, hazardStateOf, hulksOf, tickAt,
+} from './base/hazard-sync.ts';
+import {
+  FIRE_CRACKLE_SECONDS, FLOOD_RUSH_SECONDS, geigerRate, HAZARD_METER_COLOUR, hazardCountdownLine, hazardMeterLabel, hazardNotice,
+  hazardSound, hazardSpot, hazardUseLine, roomSpot, type HazardSound,
+} from './base/hazard-texts.ts';
 import { CAB_NOTICE_MS, cabLine, callLine, inCabOf, LIFT_ANSWER_WINDOW_MS, LIFT_CALL_REACH_UNITS, usePrompt, zombiePanelLine, type CabKeys } from './base/prompts.ts';
 import { accessGranted, askingName, BLACKOUT_CAPTION, blackoutCountdown, CARD_META, cardPicked, deniedText, liftRefusalText, POWER_BACK_CAPTION, spotName, stopName } from './base/texts.ts';
 import * as THREE from 'three';
@@ -144,7 +162,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Settings } from '../settings.ts';
 import { Hud, type BaseHud, type FeedInvolvement, type LeaderRow, type Marker, type ScoreRow, type SpectatorBar } from '../ui/hud.ts';
 import { formatCountdown } from '../ui/countdown.ts';
-import { AMBIENT_VOICES, Sfx } from './audio.ts';
+import { AMBIENT_VOICES, Sfx, type RotorLoop } from './audio.ts';
 import { trainHornAt, trainPose, TRAIN_ENGINE_OFFSET_UNITS, type ToyTrain, type TrainPose } from './render/toy-train.ts';
 import { NearbyLoops, ambientEmitters, SAME_FLOOR_UNITS } from './nearby-loops.ts';
 import { StationTracks } from './station-tracks.ts';
@@ -568,6 +586,19 @@ export class ClientGame {
   private escapeScene?: EscapeScene;
   private readonly escapeCrowd = new CrowdGate();
   private harmShown: { readonly icon: string; readonly word: string; readonly until: number } | null = null;
+  /** The base's hazards: the snapshots' rows aged to the clock, their view, the rule state read from them, and the rubble that blocks. */
+  private readonly hazards = new HazardSync();
+  private hazardsView?: HazardsView;
+  private hazardState: HazardState | null = null;
+  private hazardSolids: readonly BarrierBox[] = [];
+  private hazardsShown = false;
+  /** The crowd rule of the hazards' sounds, the timers of the ones that repeat, and the Geiger counter's next click. */
+  private readonly hazardCrowd = new CrowdGate();
+  private readonly hazardTimers = new Map<string, number>();
+  private geigerDue = 0;
+  private rotorLoop?: RotorLoop;
+  /** Whether each passing aircraft was in the air at the last frame, so its sound starts once per pass. */
+  private flying: Record<AircraftKind, boolean> = { jet: false, heli: false };
   /** Processo zumbi: the server ms the viewer's own cough began, 0 while they are not coughing. */
   private myCoughAt = 0;
   private readonly choir = new CoughChoir();
@@ -848,6 +879,7 @@ export class ClientGame {
     this.effects.setQuality(quality);
     this.view.setQuality(quality);
     this.escapeScene?.setQuality(profile);
+    this.hazardsView?.setQuality(profile);
     if (this.world) {
       applyShadowQuality(this.world.sun, profile);
       this.world.setQuality(profile);
@@ -1189,6 +1221,18 @@ export class ClientGame {
       this.escapeScene.group.visible = false;
       this.scene.add(this.escapeScene.group);
     }
+    this.hazardsView?.dispose();
+    this.hazardsView = this.map.hazards ? new HazardsView(this.map.hazards, QUALITY[this.settings.quality]) : undefined;
+    if (this.hazardsView) this.scene.add(this.hazardsView.group);
+    this.hazards.clear();
+    this.hazardState = null;
+    this.hazardSolids = [];
+    this.hazardsShown = false;
+    this.hazardTimers.clear();
+    this.geigerDue = 0;
+    this.flying = { jet: false, heli: false };
+    this.rotorLoop?.stop();
+    this.rotorLoop = this.map.rescue ? this.sfx.rotorLoop(this.map.rescue.helicopterPad) : undefined;
     this.burnView?.dispose();
     this.burnView = undefined;
     this.burnEdge?.dispose();
@@ -1472,6 +1516,7 @@ export class ClientGame {
     this.onBase(m.ba, m.bc);
     this.onEscape(m.es);
     this.desk?.onSnapshot(m.dk, m.rf);
+    this.onHazards(m.hz);
     this.zombieRound = this.match.mode === 'zumbi' && this.match.phase === 'live' ? m.zu ?? null : null;
     this.infection = this.zombieRound ? m.inf : undefined;
     this.lootSpots = m.lb.flatMap((row) => { const spot = lootFromRow(row); return spot ? [spot] : []; });
@@ -1746,6 +1791,9 @@ export class ClientGame {
       case 'harm':
         this.onHarm(e);
         break;
+      case 'hazard':
+        this.onHazardEvent(e.ev);
+        break;
       case 'turret-fired': case 'turret-overheated': case 'turret-jam-ready': case 'turret-restarted': case 'console':
       case 'side-armed': case 'turrets-armed': case 'code-red': case 'code-red-ended': case 'satellite-down': case 'call-queued':
       case 'call-released': case 'satellite-align': case 'satellite-cancel': case 'satellite-axis': case 'satellite-restored':
@@ -1936,13 +1984,18 @@ export class ClientGame {
     }
   }
 
-  /** The ground shakes softly while the lava comes and covers the floor. It is set from the camera's place each frame, so it never drifts. */
+  /**
+   * The ground shakes softly while the lava comes and covers the floor, and sways while the base's quake runs. It is set
+   * from the camera's place each frame, so it never drifts.
+   */
   private shakeCamera(): void {
-    if (!this.lava) return;
-    const shake = quakeOffset(this.moodAt(this.serverNow()), this.elapsed, this.reducedMotion);
-    this.camera.position.x += shake.x;
-    this.camera.position.y += shake.y;
-    this.camera.position.z += shake.z;
+    const eruption = this.lava ? quakeOffset(this.moodAt(this.serverNow()), this.elapsed, this.reducedMotion) : null;
+    // The base's quake sways the view while the ground shakes (`hazardQuakeOffset`, off under reduced motion).
+    const quake = hazardQuakeOffset(this.hazardState?.quake.shake ?? null, this.elapsed, this.reducedMotion);
+    const shake = eruption ?? { x: 0, y: 0, z: 0 };
+    this.camera.position.x += shake.x + quake.x;
+    this.camera.position.y += shake.y + quake.y;
+    this.camera.position.z += shake.z + quake.z;
   }
 
   private announceFrenzy(): void {
@@ -2177,24 +2230,189 @@ export class ClientGame {
   private onEscape(rows: EscapeRows | undefined): void {
     const table = this.map.rescue;
     if (!rows || !table) {
-      if (this.escape.latest) this.collision.setHulks([]);
       this.escape.clear();
       if (this.escapeScene) this.escapeScene.group.visible = false;
+      this.syncHulks();
       return;
     }
     const view = readEscape(rows, table);
     this.escape.push(view, this.serverNow());
-    this.collision.setHulks(view.solids);
     if (this.escapeScene) this.escapeScene.group.visible = true;
+    this.syncHulks();
+  }
+
+  /** The collision hulks, in the order the server sets them (`Game.syncEscape`): the escape's solids, then the rubble. */
+  private syncHulks(): void {
+    this.collision.setHulks(hulksOf(this.escape.latest?.solids ?? [], this.hazardSolids));
+  }
+
+  /** The base's hazards from the snapshot: their rows, and the rubble that is solid now, which collision holds. */
+  private onHazards(rows: HazardRows | undefined): void {
+    const places = this.map.hazards;
+    this.hazards.push(rows, this.serverNow());
+    this.hazardSolids = rows && places ? hazardSolidsOf(hazardStateOf(rows, places), places) : [];
+    this.syncHulks();
   }
 
   /** Each frame: the escape as the snapshots blend to, with the rule state beside it for the parts and the satellite. */
   private updateEscape(dt: number): void {
     const table = this.map.rescue;
     const view = this.escape.sample(this.serverNow());
-    if (!table || !view || !this.escapeScene) return;
+    if (!table || !view || !this.escapeScene) {
+      this.rotorLoop?.speed(0);
+      this.flying = { jet: false, heli: false };
+      return;
+    }
     const powered = (this.base?.blackoutMs ?? 0) === 0;
     this.escapeScene.update(view, escapeStateOf(view, table, { powered, tick: this.liftTick() }), dt, this.camera.position);
+    const rotor = this.escapeScene.rotorSound;
+    this.rotorLoop?.speed(rotor.share);
+    this.rotorLoop?.move(rotor.at);
+    this.startFlybys(view);
+  }
+
+  /** A passing aircraft's sound starts once, where it is on its path when the viewer first sees it. */
+  private startFlybys(view: EscapeView): void {
+    const now = this.serverNow();
+    for (const kind of AIRCRAFT_KINDS) {
+      const row = view.flyovers[kind];
+      if (row && !this.flying[kind] && this.escapeCrowd.allow(`flyby-${kind}`, now)) {
+        const { halfPathUnits, speedUnitsPerSec } = AIRCRAFT_SPECS[kind];
+        const at = (u: number): Vec3 => ({ x: Math.cos(row.yaw) * u, y: row.height, z: Math.sin(row.yaw) * u });
+        this.sfx.flyby(kind, at(row.u), at(halfPathUnits), (halfPathUnits - row.u) / speedUnitsPerSec);
+      }
+      this.flying[kind] = row !== null;
+    }
+  }
+
+  /** Each frame: the hazards as the snapshots age to, their view, the countdown and the viewer's meters, and their sounds. */
+  private updateHazards(dt: number): void {
+    const places = this.map.hazards;
+    const rows = places ? this.hazards.sample(this.serverNow()) : null;
+    if (!places || !rows) {
+      this.hazardState = null;
+      if (this.hazardsShown) {
+        this.hazardsView?.update({}, dt, this.camera.position);
+        this.hazardsShown = false;
+      }
+      this.world?.setMineFailure(null);
+      this.hud.setUnderwater(false);
+      this.hud.setHazardLine(null);
+      this.hud.setHazardMeters([]);
+      return;
+    }
+    const now = this.serverNow();
+    const state = hazardStateOf(rows, places);
+    this.hazardState = state;
+    this.hazardsShown = true;
+    this.hazardsView?.update(hazardPicturesOf(state, { tick: tickAt(now), powered: (this.base?.blackoutMs ?? 0) === 0 }), dt, this.camera.position);
+    const { failure } = state.lamps;
+    this.world?.setMineFailure(failure && { startTick: this.liftTick() - failure.age, x: failure.x, z: failure.z, seed: failure.seed });
+    this.hud.setHazardLine(hazardCountdownLine(state, places));
+    this.hud.setUnderwater(this.alive && !this.spectator && viewerUnderwater(places, state.flood, this.me, this.me.stance !== STANCE.STAND));
+    const body = this.alive && !this.spectator ? state.bodies.find((b) => b.id === this.myId) : undefined;
+    if (body) {
+      this.hud.setHazardMeters(hazardMetersOf(body).map((m) => ({ label: hazardMeterLabel(m.key, body), share: m.share, colour: HAZARD_METER_COLOUR[m.key] })));
+    } else {
+      this.hud.setHazardMeters([]);
+    }
+    this.updateGeiger(dt, body?.dose ?? 0);
+    this.hazardRepeats(state, places, dt, now);
+  }
+
+  /** The Geiger counter: clicks at a rate that grows with the viewer's dose. The crowd rule keeps them to a few a second. */
+  private updateGeiger(dt: number, dose: number): void {
+    const rate = geigerRate(dose);
+    if (rate <= 0) {
+      this.geigerDue = 0;
+      return;
+    }
+    this.geigerDue -= dt;
+    if (this.geigerDue > 0) return;
+    this.geigerDue = (1 / rate) * (0.5 + Math.random());
+    this.playHazardSound('click', null, this.serverNow());
+  }
+
+  /** The sounds a hazard repeats while it runs: a fire crackles in its room, the flood rushes at the valve. */
+  private hazardRepeats(state: HazardState, places: BaseHazards, dt: number, now: number): void {
+    if (state.short.phase === 'sealed' && this.every('crackle', FIRE_CRACKLE_SECONDS, dt)) {
+      this.playHazardSound('crackle', roomSpot(places, state.short.room), now);
+    }
+    if (state.flood.filling && state.flood.level > 0 && this.every('rush', FLOOD_RUSH_SECONDS, dt)) {
+      this.playHazardSound('splash', places.valve.at, now);
+    }
+  }
+
+  /** True once every `seconds` (a random share of it, so repeats do not beat): the timer counts down while the hazard runs. */
+  private every(name: string, seconds: number, dt: number): boolean {
+    const left = (this.hazardTimers.get(name) ?? 0) - dt;
+    if (left > 0) {
+      this.hazardTimers.set(name, left);
+      return false;
+    }
+    this.hazardTimers.set(name, seconds * (0.5 + Math.random()));
+    return true;
+  }
+
+  /** A hazard's event: its notice in the HUD, and its sound where it happened, through the crowd rule. */
+  private onHazardEvent(ev: HazardEvent): void {
+    const places = this.map.hazards;
+    if (!places) return;
+    const notice = hazardNotice(ev, places, this.myId);
+    if (notice) this.hud.info(notice.text, NOTICE_COLOUR[notice.tone]);
+    const sound = hazardSound(ev, this.myId);
+    if (sound) this.playHazardSound(sound, hazardSpot(ev, places) ?? this.escapeSpot(), this.serverNow());
+  }
+
+  /** One hazard sound, quieter the farther it is; `at` null plays it at the viewer. Thunder pans by where the strike is. */
+  private playHazardSound(kind: HazardSound, at: Vec3 | null, now: number): void {
+    if (!this.hazardCrowd.allow(kind, now)) return;
+    const pos = at ? { x: at.x, y: at.y, z: at.z } : null;
+    switch (kind) {
+      case 'beep':
+        this.sfx.beep(true);
+        break;
+      case 'denied':
+        this.sfx.denied();
+        break;
+      case 'click':
+        this.sfx.click();
+        break;
+      case 'boom':
+        this.sfx.boom(pos);
+        break;
+      case 'arc':
+        this.sfx.arc(pos);
+        break;
+      case 'rumble':
+        this.sfx.rumble(pos);
+        break;
+      case 'hiss':
+        this.sfx.ductHiss(pos);
+        break;
+      case 'splash':
+        this.sfx.splash(true, pos);
+        break;
+      case 'drop':
+        this.sfx.splash(false, pos);
+        break;
+      case 'power-down':
+        this.sfx.powerDown();
+        break;
+      case 'crackle':
+        this.sfx.burnCrackle(pos);
+        break;
+      case 'mine-beep':
+        this.sfx.bombBeep(pos, 1);
+        break;
+      case 'thunder': {
+        if (!at) break;
+        const dx = at.x - this.me.x;
+        const dz = at.z - this.me.z;
+        this.sfx.thunder(Math.hypot(dx, dz), Math.atan2(dx, dz) - this.me.yaw, 0);
+        break;
+      }
+    }
   }
 
   /** The escape's events: a notice for the viewer, and its sound through the crowd rule. Shots are sounds only. */
@@ -2281,6 +2499,15 @@ export class ClientGame {
   /** Each frame: the radio's static, the station's duck and the set's dip. Only the base has a radio. */
   private updateDesk(dt: number): void {
     this.desk?.update(dt, this.camera.position, this.map.rescue?.radios ?? [], { active: this.base !== null, powered: (this.base?.blackoutMs ?? 0) === 0 });
+  }
+
+  /** The hazard place USE would act on for the viewer, with its distance: the same `hazardChoice` the server runs. Null for zombies and the fallen. */
+  private hazardPressLine(s: PlayerState): UseLine | null {
+    const places = this.map.hazards;
+    const state = this.hazardState;
+    if (!places || !state || !this.alive || this.spectator || s.fallen || s.dropping) return null;
+    const user = { x: s.x, y: s.y, z: s.z, zombie: this.myTeam === ZOMBIE_TEAM };
+    return hazardUseLine(places, state, user, this.controlLabels.use, this.rivalDistance(s));
   }
 
   /** The one line a survivor reads in the reboot and the escape: what is still missing. Null for zombies and the rest. */
@@ -2446,7 +2673,7 @@ export class ClientGame {
     const baseLine: UseLine | null = choice
       ? { distance: choice.distance, line: usePrompt(choice, this.baseTable, { key: this.controlLabels.use, spot: (card) => this.spotOf(card) }) }
       : null;
-    const line = nearestUseLine([baseLine, this.escapeUseLine(s), this.fieldRadioUseLine(s)]);
+    const line = nearestUseLine([baseLine, this.escapeUseLine(s), this.hazardPressLine(s), this.fieldRadioUseLine(s)]);
     if (line) return line;
     if (user.zombie) return zombiePanelLine(this.baseTable, this.baseWorld(view), user);
     return this.callLineAt(s, view, keys);
@@ -3476,6 +3703,7 @@ export class ClientGame {
     this.lunchTargetView?.update(this.lunchTarget(), this.elapsed);
     this.updateEscape(dt);
     this.updateDesk(dt);
+    this.updateHazards(dt);
     const places = this.bomb ? bombPlaces(this.map, this.bombBases, this.bomb.attackers) : undefined;
     this.bombRenderer?.update(this.bomb, this.serverNow(), this.elapsed, this.camera.position, this.carrierPose,
       places);

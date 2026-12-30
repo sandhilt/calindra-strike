@@ -33,7 +33,10 @@ export function escapeAnswerLine(choice: EscapeChoice, table: BaseEscape, state:
         ? `${key} trava o eixo ${state.satellite.axis}/2`
         : `${key} inicia o alinhamento da antena`;
     case 'take-part':
-      return ref.kind === 'part' ? `${key} pega: ${PART_NAME[ref.part]} do helicóptero` : `${key} pega a peça`;
+      if (ref.kind !== 'part') return `${key} pega a peça`;
+      return choice.swap
+        ? `${key} troca: ${PART_NAME[choice.swap]} por ${PART_NAME[ref.part]}`
+        : `${key} pega: ${PART_NAME[ref.part]} do helicóptero`;
     case 'fill-can':
       return `${key} enche um galão`;
     case 'take-can':
@@ -56,11 +59,15 @@ export interface UseLine {
 }
 
 /**
- * The line of the press that wins: the escape's place when it is nearer than the base's, the base's otherwise. This is the
- * order `Game.useBase` applies on the server, so the hint matches what the press does.
+ * The line of the press that wins, in the order `Game.useBase` applies on the server: the base's place is the bar, the
+ * escape's place wins only when it is nearer than that, and a hazard's place only when it is nearer than both. Each
+ * source's distance is its nearest place, so a tie goes to the one applied first.
  */
-export function pickUseLine(base: UseLine | null, escape: UseLine | null): string | null {
-  if (escape && (!base || escape.distance < base.distance)) return escape.line;
+export function pickUseLine(base: UseLine | null, escape: UseLine | null, hazard: UseLine | null = null): string | null {
+  const byBase = base?.distance ?? Infinity;
+  const byEscape = escape && escape.distance < byBase ? escape.distance : byBase;
+  if (hazard && hazard.distance < byEscape) return hazard.line;
+  if (escape && escape.distance < byBase) return escape.line;
   return base?.line ?? null;
 }
 

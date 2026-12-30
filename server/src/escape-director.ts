@@ -1,8 +1,8 @@
 import {
-  SATELLITE_CRASH_DOWN_CHANCE, activateCodeRed, armAllTurrets, beginFill, beginPour, callCivilian, civiliansOutside,
+  SATELLITE_CRASH_DOWN_CHANCE, activateCodeRed, armAllTurrets, beginFill, beginPour, callCivilian, carriedPart, civiliansOutside,
   codeRedActorOf, codeRedContext, dropSatellite, escapeChoice, escapePlaces, escapeRows, fuelReady, gameId,
   initialAircraftState, initialCodeRedState, initialHelicopterState, initialSatelliteState, initialTurretsState,
-  presentPerson, queueSatelliteCall, readEscape, restartTurret, rollRescueCrash, ruleId, spendPart, startCivilians,
+  presentPerson, queueSatelliteCall, readEscape, releaseSupplies, restartTurret, rollRescueCrash, ruleId, spendPart, startCivilians,
   startSupplies, stepAircraft, stepCivilians, stepCodeRed, stepHelicopter, stepSatellite, stepSupplies, stepTurrets,
   radioCallAllowed, radioWantsHelicopter, takeCan, takePart, toggleTurretConsole, turretSideCode, useSatellite,
   type AircraftActor, type AircraftEvent, type BarrierBox, type BaseEscape, type CivilianEvent, type EscapeChoice, type EscapeEvent,
@@ -410,11 +410,18 @@ export class EscapeDirector {
     return true;
   }
 
-  /** A player dies or quits: their part and can drop where they stood, and their followers wait. Applied on the next step. */
-  leave(id: number, at: Vec3): void {
+  /** A player dies or quits: their part and can drop where they stood, and their followers wait. In the calm their supplies fall immediately. */
+  leave(id: number, { x, y, z }: Vec3): EscapeStep {
     const who = ruleId(id);
-    this.departures.push({ id: who, at: { x: at.x, y: at.y, z: at.z } });
+    const departed = { id: who, at: { x, y, z } };
     this.padPresses = this.padPresses.filter((pressed) => pressed !== who);
+    if (this.st.active) {
+      this.departures.push(departed);
+      return NOTHING;
+    }
+    const released = releaseSupplies(this.st.supplies, departed);
+    this.st = { ...this.st, supplies: released.state };
+    return stepOf(released.events.map(supplyEvent));
   }
 
   /** The escape's rows for the wire: only what is not at rest. */
@@ -511,10 +518,15 @@ export class EscapeDirector {
   }
 
   private takeOnePart(player: EscapePlayer, part: PartKind): EscapeStep {
-    const result = takePart(this.st.supplies, part, presentPerson(userOf(player)));
+    const user = userOf(player);
+    const previous = carriedPart(this.st.supplies, user.id);
+    const result = takePart(this.st.supplies, part, presentPerson(user));
     if (result.kind !== 'done') return NOTHING;
     this.st = { ...this.st, supplies: result.state };
-    return stepOf([{ k: 'part-taken', part, by: player.id }]);
+    const events: EscapeEvent[] = [];
+    if (previous) events.push({ k: 'part-dropped', part: previous, by: player.id });
+    events.push({ k: 'part-taken', part, by: player.id });
+    return stepOf(events);
   }
 
   private fillOneCan(player: EscapePlayer, index: number): EscapeStep {

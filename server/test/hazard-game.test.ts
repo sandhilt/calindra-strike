@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   BTN, SHORT_TIMING, SNAPSHOT_EVERY_TICKS, TICK_RATE, WEAPON, ZOMBIE_TEAM, barrierBlocks, becomeZombie, getMaps, packState, PACKED_STATE_LEN,
-  readHazards, type BaseHazards, type GameEvent, type MapDef, type ServerMsg, type Vec3,
+  clawInfection, HEALTHY, hazardChoice, readHazards, type BaseHazards, type GameEvent, type MapDef, type ServerMsg, type Vec3,
 } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
 import { seededRandom } from './helpers.ts';
@@ -13,7 +13,7 @@ const places = baseMap.hazards as BaseHazards;
 const REACTOR = 0;
 
 /** A round on the base with one survivor and one zombie, past its calm. */
-function outbreak() {
+function outbreak(awake = true) {
   const game = new Game({ maxPlayers: 12, matchMs: 900_000, podiumMs: 5000, warmupMinPlayers: 2, modes: 'zumbi', maps: ['base'], random: seededRandom(4) });
   const inbox: ServerMsg[] = [];
   const join = (name: string, send: (data: string) => void): ServerPlayer => {
@@ -25,9 +25,11 @@ function outbreak() {
   const zombie = join('Z', () => {});
   const run = (n: number): void => { for (let i = 0; i < n; i++) game.update(); };
   run(1);
-  zombie.team = ZOMBIE_TEAM;
-  becomeZombie(zombie.state);
-  game['startOutbreak']();
+  if (awake) {
+    zombie.team = ZOMBIE_TEAM;
+    becomeZombie(zombie.state);
+    game['startOutbreak']();
+  }
   const hazard = game['hazard'];
   assert.ok(hazard);
   const hold = (p: ServerPlayer, at: Vec3, ticks: number): void => {
@@ -137,6 +139,91 @@ describe('the hazards of the base in a match', () => {
       press(survivor, BTN.USE);
     }
     assert.equal(blocked(), false, 'digging opens it');
+  });
+
+  it('base harm cannot kill a fallen survivor or cancel their rise', () => {
+    const { game, survivor, zombie, run, events } = outbreak();
+    const other = game.join('O', 0, WEAPON.RIFLE, () => {});
+    assert.ok(typeof other !== 'string');
+    other.team = survivor.team;
+    game['spawn'](other); // a second survivor keeps the round open until the rise
+    const risesAtTick = game['tick'] + 10;
+    game['infections'].set(survivor.id, { kind: 'fallen', by: zombie.id, risesAtTick });
+    survivor.state.fallen = true;
+    survivor.state.protect = 0;
+    const hp = survivor.state.health;
+    for (const cause of ['explosion', 'air', 'turret', 'cave-in'] as const) {
+      game['hurtByBase'](survivor.id, Infinity, cause);
+      assert.equal(survivor.alive, true, cause);
+      assert.equal(survivor.state.health, hp, cause);
+    }
+    run(10);
+    assert.equal(survivor.team, ZOMBIE_TEAM);
+    assert.ok(events().some((e) => e.k === 'infection' && e.what === 'rise' && e.id === survivor.id));
+  });
+
+  it('a frozen zombie cannot claw or pry a grille, bite a civilian, or attack a survivor', () => {
+    const { game, zombie, survivor, hazard, press, run } = outbreak();
+    const base = game['base']!;
+    const rescue = baseMap.rescue!;
+    const grille = baseMap.barriers!.findIndex((door) => door.kind === 'grille');
+    const door = baseMap.barriers![grille];
+    hazard['bodies'].set(zombie.id, { id: zombie.id, dose: 0, cold: 0, air: 720, ice: 300, stun: 0, slow: 0 });
+    stand(zombie, door);
+    run(1);
+    assert.equal(zombie.state.pace, 0);
+    const hp = base.barrierStates[grille].health;
+    press(zombie, BTN.ATTACK | BTN.USE);
+    assert.equal(base.barrierStates[grille].health, hp);
+
+    stand(zombie, rescue.civilians[0]);
+    stand(survivor, { ...rescue.civilians[0], z: rescue.civilians[0].z - 35 });
+    const survivorHP = survivor.state.health;
+    press(zombie, BTN.ATTACK);
+    assert.equal(survivor.state.health, survivorHP);
+    run(150);
+    const civilian = game['escape']!.state.civilians.civilians[0];
+    assert.equal(civilian.status, 'wait');
+    assert.equal(civilian.bite, 0);
+  });
+
+  it('the cabinet cures radiation cough immediately but refuses a bite cough', () => {
+    const { game, survivor, zombie, run } = outbreak();
+    stand(survivor, baseMap.antidotes![0]);
+    survivor.state.onGround = true;
+    survivor.using = true;
+    let infection = HEALTHY;
+    for (let i = 0; i < 6; i++) infection = clawInfection(infection, zombie.id, game['tick']);
+    game['infections'].set(survivor.id, infection);
+    survivor.state.coughing = true;
+    run(1);
+    assert.equal(game['infections'].get(survivor.id)?.kind, 'cough');
+    assert.equal(game['antidoteReadyAt'][0], 0);
+    game['infections'].delete(survivor.id);
+    game['obeyHazard']({ kind: 'contaminate', target: survivor.id });
+    run(1);
+    assert.equal(game['infections'].has(survivor.id), false);
+    assert.equal(survivor.state.coughing, false);
+    assert.ok(game['antidoteReadyAt'][0] > game['tick']);
+  });
+
+  it('the valve rejects USE and gives no shared choice before the outbreak', () => {
+    const { game, survivor, zombie, press, view, events } = outbreak(false);
+    const at = places.valve.at;
+    const user = { ...at, zombie: false };
+    stand(survivor, at);
+    press(survivor, BTN.USE);
+    const calm = view();
+    assert.equal(calm.flood.filling, false);
+    assert.equal(hazardChoice(places, calm, user), null);
+    assert.ok(!events().some((e) => e.k === 'hazard' && e.ev.kind === 'flood'));
+    zombie.team = ZOMBIE_TEAM;
+    becomeZombie(zombie.state);
+    game['startOutbreak']();
+    assert.deepEqual(hazardChoice(places, view(), user)?.answer, { kind: 'valve' });
+    stand(survivor, at);
+    press(survivor, BTN.USE);
+    assert.equal(view().flood.filling, true);
   });
 
   it('drowning kills, and the kill names the water', () => {

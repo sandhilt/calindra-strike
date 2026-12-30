@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  applyCmd, WEATHERS, CONTAMINATION_DOSE, insideBox, BARRIER_HEALTH_SECONDS, BTN, becomeZombie, CollisionWorld, createPlayerState, getMaps, liftCab, mulberry32, NO_JAMS, roomsOf, spawnState, SURVIVOR_TEAM, TICK_MS, TICK_RATE, WEAPON,
+  applyCmd, takeCard, WEATHERS, CONTAMINATION_DOSE, insideBox, BARRIER_HEALTH_SECONDS, BTN, becomeZombie, CollisionWorld, createPlayerState, getMaps, liftCab, mulberry32, NO_JAMS, roomsOf, spawnState, SURVIVOR_TEAM, TICK_MS, TICK_RATE, WEAPON,
   ZOMBIE_ESCAPE_REACH_UNITS, ZOMBIE_TEAM,
   type BarrierDef, type BaseEvent, type CardId, type Cmd, type MapDef, type PlayerState, type Vec3,
 } from '@calindra-strike/shared';
@@ -161,6 +161,28 @@ describe('a survivor at a shut panel door', () => {
     assert.ok(rig.state.z < def.z, 'it is on the far side');
     assert.equal(rig.director.barrierStates[door].open, true, 'the door stays open behind the bot');
     assert.ok(rig.events.every((e) => e.k !== 'refused' && e.k !== 'denied'), 'no refusal on the way');
+  });
+});
+
+describe('the Sandbox door', () => {
+  const door = barriers.findIndex((def) => def.card === 'sandbox');
+  const def = barriers[door];
+  const hall = { x: def.x + 90, y: def.y, z: 0 };
+  const inRoom = { x: def.x - 200, y: def.y, z: 0 };
+
+  it('stays shut to a survivor bot holding the card: bots leave the room alone', () => {
+    const rig = new Rig(SURVIVOR_TEAM, hall);
+    rig.director['cards'] = takeCard(rig.director['cards'], 'sandbox', rig.bot.id);
+    rig.brain.setDirective({ kind: 'goto', ...inRoom });
+    for (let i = 0; i < seconds(3); i++) rig.step();
+    assert.equal(rig.presses, 0);
+    assert.ok(rig.state.x > def.x, 'it is still in the hall');
+  });
+
+  it('lets a survivor bot out of the room, as leaving never asks for a card', () => {
+    const rig = new Rig(SURVIVOR_TEAM, inRoom);
+    rig.brain.setDirective({ kind: 'goto', x: hall.x + 100, y: hall.y, z: hall.z });
+    assert.ok(rig.until(() => rig.state.x > def.x + 40, seconds(20)), `it is at ${rig.state.x}`);
   });
 });
 

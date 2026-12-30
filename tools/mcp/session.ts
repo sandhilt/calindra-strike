@@ -44,7 +44,7 @@ import { NavGrid, type NavNode } from '../../server/src/nav.ts';
 import { ActionOverlay, scopeRequestOn, weaponSlots, WEAPON_SLOT_REQUEST, type ActionEcho, type LeanSide, type WeaponSlot } from './actions.ts';
 import { Pilot, type Intent } from './pilot.ts';
 import { silent, type Log } from './log.ts';
-import { needleInGreen, reactorNeedleFor } from './rewards.ts';
+import { timedPressFor } from './rewards.ts';
 import { nearestBaseUse, type BaseUse } from './base.ts';
 import { welcome, decodeSnapshot, renderView, bombProp, lunchColleagues, type ViewSound, type WorldView } from './view.ts';
 /** Heard sounds waiting for the next read; older ones are dropped, as events are. */
@@ -815,8 +815,8 @@ export class GameSession {
     if (self.dropping) throw new Error('Player is dropping');
     if (!Number.isFinite(ms) || ms <= 0 || ms > 10000) throw new Error('Invalid ms');
     if (this.using) throw new Error('Already using');
-    const needle = green ? reactorNeedleFor(getMap(view.match.map), view.rewards, view.id) : null;
-    if (green && !needle) throw new Error('No active reactor needle for you; start one at the tank or core first');
+    const timed = green ? timedPressFor(getMap(view.match.map), view.rewards, view.id) : null;
+    if (green && !timed) throw new Error('No game of yours to time; start the reactor needle at the tank or core, or the Escalonador at its console, first');
     const objective = green ? 'reward' : this.useObjective(view, self);
     const target = objective === 'base' || objective === 'reboot' ? this.baseUseOf(view) : null;
     // A loot take or a base press is one press: the hold waits only for its answer, and gives up after a short window.
@@ -824,13 +824,13 @@ export class GameSession {
     const limitReason = objective === 'loot' ? 'No loot taken from the bag in reach'
       : objective === 'base' ? 'The base gave no answer to the press'
       : 'Duration elapsed';
-    const pressNow = !needle || needleInGreen(needle);
+    const pressNow = !timed || timed.due;
     this.actions.use = pressNow;
     return new Promise(resolve => {
       const startedAt = this.options.clock.now();
       const timer = this.options.clock.setInterval(() => {
         if (this.options.clock.now() - startedAt < limit) return;
-        const reason = this.using?.green && !this.using.started ? 'Needle did not reach the green zone in time' : limitReason;
+        const reason = this.using?.green && !this.using.started ? 'The moment to press did not come in time' : limitReason;
         this.using?.finish('interrupted', reason);
       }, 25);
       this.using = { objective, initial: view.bomb[0] ?? -1, started: green && pressNow, ...(green ? { green: true } : {}), target, heldBefore: view.held.length, finish: (outcome, reason) => {
@@ -899,7 +899,10 @@ export class GameSession {
     if (!colleagues.some((c) => c.kind === 'waiting' && inUseReach(c, self))) throw new Error(`No waiting colleague within ${LUNCH_USE_RADIUS_UNITS} units; move_to one first`);
     return 'lunch';
   }
-  /** The server answers a reward press with a reward event for this player; `green` waits for the needle to enter the green band before pressing. */
+  /**
+   * The server answers a reward press with a reward event for this player. `green` waits to press until the needle is in
+   * the green band, or the Escalonador's lamp is on the stirring tube.
+   */
   private watchRewardUse(m: ServerMsg, v: WorldView): void {
     if (m.t === 'match') {
       this.using?.finish('interrupted', 'Match changed');
@@ -915,6 +918,11 @@ export class GameSession {
           } else this.using?.finish(ev.phase, `Reactor needle ${ev.phase} at ${ev.station}`);
           return;
         }
+        if (ev.kind === 'sandbox' && ev.target === v.id) {
+          if (ev.phase !== 'started') this.using?.finish(ev.phase, `Escalonador ${ev.phase}`);
+          else if (!this.using?.green) this.using?.finish('started', 'Started the Escalonador');
+          return;
+        }
         if (this.using?.green) continue;
         if (ev.kind === 'armed' && ev.target === v.id) { this.using?.finish('armed', `Equipped ${weaponDef(ev.weapon).name}`); return; }
         if (ev.kind === 'cache' && ev.target === v.id) { this.using?.finish('cache', `Took ${ev.reward} cache`); return; }
@@ -924,12 +932,12 @@ export class GameSession {
       return;
     }
     if (m.t !== 'snap' || !this.using?.green) return;
-    const needle = reactorNeedleFor(getMap(v.match.map), v.rewards, v.id);
-    if (!needle) {
-      this.using.finish('interrupted', 'Reactor game ended');
+    const timed = timedPressFor(getMap(v.match.map), v.rewards, v.id);
+    if (!timed) {
+      this.using.finish('interrupted', 'The game ended');
       return;
     }
-    if (!this.using.started && needleInGreen(needle)) {
+    if (!this.using.started && timed.due) {
       this.using.started = true;
       this.actions.use = true;
     }

@@ -1,6 +1,6 @@
 import {
   AIR_MAX_TICKS, CARD_IDS, CARD_REACH_UNITS, PART_KINDS, SHORT_TIMING, SPILL_TIMING, TICK_MS, USE_HEIGHT_UNITS, barriersFromRows, carriedBy,
-  civiliansLeft, escapeChoice, escapeNeed, escapeStateOf, hazardChoice, inFootprint, inTerminalReach, insideBox, liftCab, nearestFieldRadio, parkedTrip, readEscape,
+  civiliansLeft, escapeChoice, escapeNeed, escapeStateOf, hazardChoice, inFootprint, inTerminalReach, insideBox, isGamePress, liftCab, nearestFieldRadio, parkedTrip, readEscape,
   readHazards, roomsOf, ruleId, ticksToSeconds, useChoice,
   type BaseEscape, type BaseHazards, type BaseSnapshot, type BaseTable, type CardId, type CardItem, type EscapeRef, type EscapeRows,
   type HazardChoice, type HazardRows, type HazardState, type LiftTrip, type MapDef, type PartKind, type PlayerState, type RewardRows,
@@ -251,8 +251,8 @@ export function nearestBaseUse(input: BaseUseInput): BaseUse | null {
   const powered = base !== undefined && base.p === 0;
   // The snapshot sends the rule rows only in a live zombie round; the server answers at rest too, and at rest they read empty.
   const reward = rewardChoiceFor(map, input.rewards ?? {}, self, input.selfId, zombie);
-  // The reactor's needle a player is working takes the press over anything nearer.
-  if (reward?.answer.kind === 'press') return rewardCandidate(rewardUseOf(reward));
+  // A game the player is in, the reactor's needle or the Escalonador, takes the press over anything nearer.
+  if (reward && isGamePress(reward.answer)) return rewardCandidate(rewardUseOf(reward));
   const candidates: BaseUse[] = [];
   if (base && map.barriers && map.access) {
     const door = doorUse(map, base, map.barriers, map.access, input, self, tick);

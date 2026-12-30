@@ -79,7 +79,7 @@ export class EscapeSync {
   sample(now: number): EscapeView | null {
     if (this.flight) {
       const { view, at } = this.flight;
-      return { ...view, helicopter: { ...view.helicopter, phase: 'departed', sinceTick: Math.max(0, (now - at) / TICK_MS), untilTick: 0 } };
+      return { ...view, helicopter: { ...view.helicopter, phase: 'departed', sinceTick: at / TICK_MS, untilTick: 0 } };
     }
     if (!this.to) return null;
     if (!this.from || this.toAt <= this.fromAt) return this.to;

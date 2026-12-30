@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- The rescue helicopter of the Base Militar flies in, burns and sinks at its own pace in a match: the client read the tick its phase began as an age, so past the first seconds of a round a landing was drawn parked and a burning helicopter was already gone (`helicopterPoseOf` takes the server tick). Client only.
 - Base Militar's mine cave has shallow faceted rock walls and roof, uneven mineral clusters, damp patches, ore veins, faint crystals, warm miner lanterns, spare timber and picks (`base-mine-rock.ts`, `mineRockPatches` in `maps/base/mine-dressing.ts`). Three added static batches, without scene lights or collision changes.
 - The Base Militar pieces a player can reach are solid: the guard post and boom pedestal of each gate, the floodlight, yard, pipe and canopy posts, the ore carts of the mine and the boulders of the cave (`shared/src/maps/base/pieces.ts`, invisible boxes under the drawn models). The cooling towers stand north and south of the desert, clear of the patrol jeep, and their steam is `QualityProfile.coolingSteam` (high and low).
 - The Geiger counter of the Base Militar clicks with a tick of its own (band noise near 4 kHz and a faint square click), not the common click (`Sfx.geiger`, the `geiger` hazard sound). Client only.

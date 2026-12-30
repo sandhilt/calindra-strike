@@ -9,9 +9,9 @@ const HEIGHT_UNITS = 185;
 const LOOK_AT_UNITS = 60;
 
 /** The chase camera of a survivor aboard: behind the departing helicopter, looking at it, at the climb the scene draws. */
-export function escapeRideCameraPose(view: EscapeView, pad: Vec3): Pose | null {
+export function escapeRideCameraPose(view: EscapeView, pad: Vec3, nowTicks: number): Pose | null {
   if (view.helicopter.phase !== 'departed') return null;
-  const at = helicopterPoseOf(view, pad).position ?? pad;
+  const at = helicopterPoseOf(view, pad, nowTicks).position ?? pad;
   return {
     x: at.x + Math.sin(HELI_PARKED_YAW_RAD) * BACK_UNITS,
     y: at.y + HEIGHT_UNITS,

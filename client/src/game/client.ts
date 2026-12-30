@@ -2432,7 +2432,7 @@ export class ClientGame {
       return;
     }
     const powered = (this.base?.blackoutMs ?? 0) === 0;
-    this.escapeScene.update(view, escapeStateOf(view, table, { powered, tick: this.liftTick() }), dt, this.camera.position, this.radarBlips);
+    this.escapeScene.update(view, escapeStateOf(view, table, { powered, tick: this.liftTick() }), this.serverNow() / TICK_MS, dt, this.camera.position, this.radarBlips);
     const rotor = this.escapeScene.rotorSound;
     this.rotorLoop?.speed(rotor.share);
     this.rotorLoop?.move(rotor.at);
@@ -4479,7 +4479,7 @@ export class ClientGame {
       const roll = this.reducedMotion ? 0 : down * DOWN_ROLL_RAD;
       this.camera.rotation.set(this.input.pitch + rp + this.punch * 0.012 - nod, this.input.yaw + ry, roll - s.lean * LEAN_ROLL_RAD, 'YXZ');
       const flight = this.escape.riding ? this.escape.sample(this.serverNow()) : null;
-      const ride = flight && this.map.rescue ? escapeRideCameraPose(flight, this.map.rescue.helicopterPad) : null;
+      const ride = flight && this.map.rescue ? escapeRideCameraPose(flight, this.map.rescue.helicopterPad, this.serverNow() / TICK_MS) : null;
       if (ride) {
         this.camera.position.set(ride.x, ride.y, ride.z);
         this.camera.rotation.set(ride.pitch, ride.yaw, 0, 'YXZ');

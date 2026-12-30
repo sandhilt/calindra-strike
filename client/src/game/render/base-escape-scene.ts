@@ -49,11 +49,11 @@ const HELICOPTER_STATUS: Readonly<Record<EscapeView['helicopter']['phase'], Heli
   gone: 'gone', called: 'called', landing: 'landing', ok: 'ok', broken: 'broken', critical: 'critical', burning: 'burning', departed: 'takeoff',
 };
 
-/** The helicopter's pose from its phase and the ticks it has been in it, beside the pad. */
-export function helicopterPoseOf(view: EscapeView, pad: Vec3): HelicopterPose {
+/** The helicopter's pose at a server tick, which may fall between two: `sinceTick` is the tick its phase began, not an age. */
+export function helicopterPoseOf(view: EscapeView, pad: Vec3, nowTicks: number): HelicopterPose {
   const { helicopter } = view;
   const status = HELICOPTER_STATUS[helicopter.phase];
-  const seconds = helicopter.sinceTick / TICK_RATE;
+  const seconds = Math.max(0, nowTicks - helicopter.sinceTick) / TICK_RATE;
   switch (helicopter.phase) {
     case 'landing':
       return { status, ...landingFlightPose(seconds, pad) };
@@ -153,10 +153,10 @@ export class EscapeScene {
   }
 
   /** One frame of the escape as the snapshots show it, with the rule state beside it for the parts and the satellite. */
-  update(view: EscapeView, state: EscapeState, dt: number, eye: Vec3, radar: RadarBlips | null = null): void {
+  update(view: EscapeView, state: EscapeState, nowTicks: number, dt: number, eye: Vec3, radar: RadarBlips | null = null): void {
     if (this.disposed) return;
     this.turrets.update(state.turrets, state.powered, dt, eye, radar);
-    const pose = helicopterPoseOf(view, this.places.helicopterPad);
+    const pose = helicopterPoseOf(view, this.places.helicopterPad, nowTicks);
     this.helicopter.update(pose, dt, eye);
     this.rotorAt = pose.position ?? this.places.helicopterPad;
     this.flyovers?.update(view.flyovers, dt);

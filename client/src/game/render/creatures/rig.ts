@@ -290,6 +290,11 @@ export class Pose {
     this.bone(name).scale.set(Math.max(0.001, x), Math.max(0.001, y), Math.max(0.001, z));
   }
 
+  /** Every bone's name: the Sandbox closes the eyes of a creature by name (`eye`, `iris`, `pupil`). */
+  names(): string[] {
+    return [...this.index.keys()];
+  }
+
   /** fn(i, k) returns [rx, ry, rz] of joint i, with k = 0 at the base and 1 at the tip. Rotations add up along the chain, so keep each small. */
   wave(chain: string, fn: (i: number, k: number) => readonly [number, number, number]): void {
     const c = this.chains.get(chain);

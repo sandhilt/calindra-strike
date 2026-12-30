@@ -5,6 +5,7 @@ import { disposeMeshes } from '../dispose-meshes.ts';
 import { GLASS_MIDDLE } from '../base-reward-models.ts';
 import { SPECIMENS, type Specimen } from './index.ts';
 import { NEON, neonLevel, scare } from './neon.ts';
+import { newNeonUniforms, specimenPaint, setSpecimenSkin, type NeonUniforms } from './specimen-paint.ts';
 import { Builder, LOOP, type Built, type Pose } from './rig.ts';
 
 /** Agitation of a calm specimen. Hot starts at 0.55 and rises with the reactor heat to 1. */
@@ -38,56 +39,6 @@ export function easeAgitation(current: number, target: number, dt: number): numb
   return current + (target - current) * (1 - Math.exp(-Math.max(0, dt) * EASE_PER_SECOND));
 }
 
-/** What the paint reads every frame: how strong the neon is (0..1) and the phase of the wave that runs down the lights. */
-interface NeonUniforms {
-  readonly uNeon: { value: number };
-  readonly uBeat: { value: number };
-}
-
-const NOISE_GLSL = `
-#ifdef SPECIMEN_SKIN
-float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-float rot(vec3 p) {
-  vec3 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), f.x), mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), f.x), f.y),
-    mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), f.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
-#endif`;
-
-/** Rot in blotches and veins under the skin, from noise on the rest position. The lit pieces (neon over 0.5) stay clean. */
-const SKIN_GLSL = `
-float vein = 0.0;
-#ifdef SPECIMEN_SKIN
-  float skin = 1.0 - step(0.5, max(vNeon.r, max(vNeon.g, vNeon.b)));
-  float blotch = 0.6 * rot(vRest * 0.24) + 0.4 * rot(vRest * 0.8);
-  vein = skin * (1.0 - smoothstep(0.0, 0.045, abs(rot(vRest * 0.3 + 7.0) - 0.5)));
-  diffuseColor.rgb *= mix(1.0, mix(0.35, 1.2, smoothstep(0.32, 0.62, blotch)), skin);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.006, 0.008), 0.65 * vein);
-#endif`;
-
-/** The paint glows a little by itself (0.24 of its colour); the neon adds the light of the pieces and of the veins near them. Its gain makes up for the tinted glass in front (tuning). */
-const GLOW_GLSL = `
-float wave = 0.5 + 0.5 * sin(uBeat - vRest.y * 0.11);
-float lamp = step(0.5, max(vNeon.r, max(vNeon.g, vNeon.b)));
-// A lamp keeps to its hue (a deeper colour, a low gain): any brighter and the tone mapping turns it white.
-vec3 light = mix(vNeon * 2.4, pow(vNeon, vec3(1.7)) * 1.15, lamp);
-totalEmissiveRadiance += diffuseColor.rgb * 0.24 + light * uNeon * (0.7 + 0.9 * wave * wave) * (1.0 + 2.5 * vein);`;
-
-function specimenPaint(uniforms: NeonUniforms): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1, side: THREE.DoubleSide });
-  const after = (source: string, chunk: string, code: string) => source.replace(`#include <${chunk}>`, () => `#include <${chunk}>\n${code}`);
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = after(shader.vertexShader, 'common', 'attribute vec3 neon;\nvarying vec3 vNeon;\nvarying vec3 vRest;');
-    shader.vertexShader = after(shader.vertexShader, 'begin_vertex', 'vNeon = neon;\nvRest = position;');
-    shader.fragmentShader = after(shader.fragmentShader, 'common', `uniform float uNeon;\nuniform float uBeat;\nvarying vec3 vNeon;\nvarying vec3 vRest;\n${NOISE_GLSL}`);
-    shader.fragmentShader = after(shader.fragmentShader, 'color_fragment', SKIN_GLSL);
-    shader.fragmentShader = after(shader.fragmentShader, 'emissivemap_fragment', GLOW_GLSL);
-  };
-  return material;
-}
-
 /** The name on a dark plate with mint letters, the showcase label; a long name shrinks to fit. */
 function plateTexture(name: string): THREE.CanvasTexture {
   const { w, h } = PLATE_PX;
@@ -119,7 +70,7 @@ function plateTexture(name: string): THREE.CanvasTexture {
 export class SpecimenView {
   readonly group = new THREE.Group();
   private readonly body = new THREE.Group();
-  private readonly neon: NeonUniforms = { uNeon: { value: 0 }, uBeat: { value: 0 } };
+  private readonly neon: NeonUniforms = newNeonUniforms();
   private readonly paint = specimenPaint(this.neon);
   private readonly plateGeometry = new THREE.PlaneGeometry(PLATE_UNITS.w, PLATE_UNITS.h);
   private readonly plates: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[];
@@ -170,10 +121,7 @@ export class SpecimenView {
 
   /** The rot and veins of the skin cost three noise reads per pixel, so the tier decides (`neonWash`: high and low). */
   setSkin(on: boolean): void {
-    if (this.disposed || on === ('SPECIMEN_SKIN' in (this.paint.defines ?? {}))) return;
-    const { SPECIMEN_SKIN: _, ...rest } = this.paint.defines ?? {};
-    this.paint.defines = on ? { ...rest, SPECIMEN_SKIN: '' } : rest;
-    this.paint.needsUpdate = true;
+    if (!this.disposed) setSpecimenSkin(this.paint, on);
   }
 
   /** Strength of the neon drawn now, 0 calm to 1 lit. */

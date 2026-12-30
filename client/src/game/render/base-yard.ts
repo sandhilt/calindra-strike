@@ -41,6 +41,10 @@ const STRUT_COLOR = 0x4f544f;
 const BASIN_COLOR = 0x5a605b;
 const MAST_COLOR = 0x8b9490;
 const BEACON_COLOR = 0xc3221a;
+const STEEL_COLOR = 0x3f4541;
+const CANOPY_COLOR = 0x5b6b3b;
+const DISH_COLOR = 0xaeb6b0;
+const LAMP_COLOR = 0xdfeaff;
 
 const STEAM_COLOR = '#a9b8c2';
 const STEAM_PUFFS = 5;
@@ -148,6 +152,76 @@ function addCoolingTower(body: ColoredBuilder, lit: ColoredBuilder, cx: number, 
   }
 }
 
+/** The preview's spots are in its own units: x and z go to game units by the map's factor, y stays. */
+const TO_GAME = new THREE.Matrix4().makeScale(scale(1), 1, scale(1));
+const DISH_SPIN_RAD_PER_S = 0.7;
+
+/** Each yard piece is authored once, for the half at `side` = 1, and drawn again turned half a circle for `side` = -1. */
+const SIDES = [1, -1] as const;
+type Side = (typeof SIDES)[number];
+
+/** Where a piece stands in the preview's units, and the yaw of the half it belongs to (the preview's `at(..., h)`). */
+interface Placement {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+}
+
+function placeOn(side: Side, x: number, y: number, z: number): Placement {
+  return { x: x * side, y, z: z * side, yaw: side > 0 ? 0 : Math.PI };
+}
+
+/** The transform from a piece's own preview units to the game, for a piece standing at `place`. */
+function toWorld(place: Placement, piece: THREE.Matrix4 = new THREE.Matrix4()): THREE.Matrix4 {
+  return TO_GAME.clone()
+    .multiply(new THREE.Matrix4().makeTranslation(place.x, place.y, place.z))
+    .multiply(new THREE.Matrix4().makeRotationY(place.yaw))
+    .multiply(piece);
+}
+
+const at = (x: number, y: number, z: number): THREE.Matrix4 => new THREE.Matrix4().makeTranslation(x, y, z);
+
+/** A yard light pole with its arm and a lit head, on each half of the yard. */
+function addLightPoles(body: ColoredBuilder, lit: ColoredBuilder): void {
+  for (const side of SIDES) {
+    const place = placeOn(side, -30, 0, -660);
+    body.addMatrix(new THREE.CylinderGeometry(4, 6, 210, 8), STEEL_COLOR, toWorld(place, at(0, 105, 0)));
+    body.addMatrix(new THREE.BoxGeometry(70, 5, 5), STEEL_COLOR, toWorld(place, at(-28, 208, 0)));
+    lit.addMatrix(new THREE.BoxGeometry(34, 5, 14), LAMP_COLOR, toWorld(place, at(-52, 203, 0)));
+  }
+}
+
+/** The canopy on four posts, standing on the stair block's roof: the posts are thin and the roof sits above head height. */
+function addCanopy(body: ColoredBuilder): void {
+  for (const side of SIDES) {
+    const place = placeOn(side, 1104, 96, -816);
+    for (const dx of [-88, 88]) {
+      for (const dz of [-88, 88]) {
+        body.addMatrix(new THREE.BoxGeometry(7, 110, 7), STEEL_COLOR, toWorld(place, at(dx, 55, dz)));
+      }
+    }
+    body.addMatrix(new THREE.BoxGeometry(176, 5, 5), CANOPY_COLOR, toWorld(place, at(0, 40, -88)));
+    body.addMatrix(new THREE.BoxGeometry(5, 5, 176), CANOPY_COLOR, toWorld(place, at(88, 40, 0)));
+    const pyramid = at(0, 130, 0).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 4));
+    body.addMatrix(new THREE.ConeGeometry(150, 40, 4), CANOPY_COLOR, toWorld(place, pyramid));
+  }
+}
+
+/** A satellite dish on its mast, in game units around its own foot: it turns on the mast, so it is drawn as its own mesh. */
+function dishGeometry(): THREE.BufferGeometry {
+  const bowl: THREE.Vector2[] = [];
+  for (let i = 0; i <= 8; i++) bowl.push(new THREE.Vector2(i * 7, i * i * 0.42));
+  const tilt = new THREE.Matrix4().makeRotationX(-0.9);
+  const dish = new ColoredBuilder();
+  dish.addMatrix(new THREE.LatheGeometry(bowl, 28), DISH_COLOR, TO_GAME.clone().multiply(at(0, 52, 0)).multiply(tilt));
+  dish.addMatrix(new THREE.CylinderGeometry(4, 7, 50, 8), STEEL_COLOR, TO_GAME.clone().multiply(at(0, 25, 0)));
+  dish.addMatrix(new THREE.CylinderGeometry(1, 1, 40, 6), STEEL_COLOR, TO_GAME.clone().multiply(at(0, 66, -18)).multiply(tilt));
+  const merged = dish.merge();
+  if (!merged) throw new Error('Empty satellite dish');
+  return merged;
+}
+
 interface SteamPuff {
   readonly sprite: THREE.Sprite;
   readonly x: number;
@@ -163,15 +237,23 @@ export class BaseYardView {
   readonly group = new THREE.Group();
   private readonly puffs: SteamPuff[] = [];
   private readonly materials: THREE.Material[] = [];
+  private readonly dishes: THREE.Mesh[] = [];
   private readonly puffTexture = createPuffTexture();
+  private readonly geometries: THREE.BufferGeometry[] = [];
 
   constructor() {
     this.group.name = 'base-yard';
-    const body = new ColoredBuilder();
+    const towers = new ColoredBuilder();
+    const fixtures = new ColoredBuilder();
     const lit = new ColoredBuilder();
-    for (const [cx, cz] of TOWER_CENTRES) addCoolingTower(body, lit, cx, cz);
-    this.addMesh('yard-towers', body.merge(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
-    this.addMesh('yard-beacons', lit.merge(), new THREE.MeshBasicMaterial({ vertexColors: true }));
+    for (const [cx, cz] of TOWER_CENTRES) addCoolingTower(towers, lit, cx, cz);
+    addLightPoles(fixtures, lit);
+    addCanopy(fixtures);
+    const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    this.addMesh('yard-towers', towers.merge(), painted);
+    this.addMesh('yard-fixtures', fixtures.merge(), painted);
+    this.addMesh('yard-lit', lit.merge(), new THREE.MeshBasicMaterial({ vertexColors: true }));
+    this.addDishes();
 
     for (const [cx, cz] of TOWER_CENTRES) {
       for (let i = 0; i < STEAM_PUFFS; i++) {
@@ -184,8 +266,9 @@ export class BaseYardView {
     }
   }
 
-  /** Moves the vapour up and out, from the lintel to the rim, and fades it in and out. */
+  /** Turns the dishes on their masts and moves the vapour up and out, from the lintel to the rim, fading it in and out. */
   update(dt: number): void {
+    for (const dish of this.dishes) dish.rotation.y += dt * DISH_SPIN_RAD_PER_S;
     for (const puff of this.puffs) {
       puff.t = (puff.t + dt * STEAM_RATE_PER_S) % 1;
       puff.sprite.position.set(puff.x + puff.t * STEAM_DRIFT_UNITS, STEAM_TOP_Y + puff.t * STEAM_RISE_UNITS, puff.z);
@@ -195,17 +278,33 @@ export class BaseYardView {
   }
 
   dispose(): void {
-    for (const mesh of this.group.children) {
-      if (mesh instanceof THREE.Mesh) mesh.geometry.dispose();
-    }
+    for (const geometry of this.geometries) geometry.dispose();
     for (const material of this.materials) material.dispose();
     this.puffTexture.dispose();
     this.group.clear();
     this.group.removeFromParent();
   }
 
+  /** The dishes stand on the concrete walls at the roof's edge, where a player cannot walk under their bowls. */
+  private addDishes(): void {
+    const geometry = dishGeometry();
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide });
+    this.materials.push(material);
+    for (const side of SIDES) {
+      const place = placeOn(side, 1000, 330, -240);
+      const dish = new THREE.Mesh(geometry, material);
+      dish.name = 'yard-dish';
+      dish.position.set(place.x * scale(1), place.y, place.z * scale(1));
+      dish.rotation.y = place.yaw;
+      this.dishes.push(dish);
+      this.group.add(dish);
+    }
+    this.geometries.push(geometry);
+  }
+
   private addMesh(name: string, geometry: THREE.BufferGeometry | null, material: THREE.Material): void {
     if (!geometry) return;
+    this.geometries.push(geometry);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
     this.materials.push(material);

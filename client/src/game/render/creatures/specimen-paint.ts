@@ -4,8 +4,6 @@ import * as THREE from 'three';
 export interface NeonUniforms {
   readonly uNeon: { value: number };
   readonly uBeat: { value: number };
-  /** The paint's own glow, as a share of its colour: a room that is dark gets a brighter rest. */
-  readonly uRest: { value: number };
 }
 
 const NOISE_GLSL = `
@@ -22,25 +20,27 @@ float rot(vec3 p) {
 /** Rot in blotches and veins under the skin, from noise on the rest position. The lit pieces (neon over 0.5) stay clean. */
 const SKIN_GLSL = `
 float vein = 0.0;
+float lamp = step(0.5, max(vNeon.r, max(vNeon.g, vNeon.b)));
+// The room's light and the tone mapping wash a bright lamp out to white, so its paint is deeper than its colour (tuning).
+diffuseColor.rgb = mix(diffuseColor.rgb, pow(diffuseColor.rgb, vec3(1.9)) * 0.62, lamp);
 #ifdef SPECIMEN_SKIN
-  float skin = 1.0 - step(0.5, max(vNeon.r, max(vNeon.g, vNeon.b)));
+  float skin = 1.0 - lamp;
   float blotch = 0.6 * rot(vRest * 0.24) + 0.4 * rot(vRest * 0.8);
   vein = skin * (1.0 - smoothstep(0.0, 0.045, abs(rot(vRest * 0.3 + 7.0) - 0.5)));
-  diffuseColor.rgb *= mix(1.0, mix(0.55, 1.25, smoothstep(0.32, 0.62, blotch)), skin);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.006, 0.008), 0.65 * vein);
+  diffuseColor.rgb *= mix(1.0, mix(0.86, 1.12, smoothstep(0.32, 0.62, blotch)), skin);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.006, 0.008), 0.65 * vein * uNeon);
 #endif`;
 
 /** The paint glows a little by itself (0.34 of its colour); the neon adds the light of the pieces and of the veins near them. Its gain makes up for the tinted glass in front (tuning). */
 const GLOW_GLSL = `
 float wave = 0.5 + 0.5 * sin(uBeat - vRest.y * 0.11);
-float lamp = step(0.5, max(vNeon.r, max(vNeon.g, vNeon.b)));
 // A lamp keeps to its hue (a deeper colour, a low gain): any brighter and the tone mapping turns it white.
-vec3 light = mix(vNeon * 2.4, pow(vNeon, vec3(1.7)) * 1.15, lamp);
-totalEmissiveRadiance += diffuseColor.rgb * uRest + light * uNeon * (0.7 + 0.9 * wave * wave) * (1.0 + 2.5 * vein);`;
+vec3 light = mix(vNeon * 2.4, pow(vNeon, vec3(2.6)) * 2.1, lamp);
+totalEmissiveRadiance += diffuseColor.rgb * 0.34 + light * uNeon * (0.7 + 0.9 * wave * wave) * (1.0 + 2.5 * vein);`;
 
 /** Fresh uniforms for one creature's paint: each creature has its own neon strength and wave. */
-export function newNeonUniforms(rest = 0.34): NeonUniforms {
-  return { uNeon: { value: 0 }, uBeat: { value: 0 }, uRest: { value: rest } };
+export function newNeonUniforms(): NeonUniforms {
+  return { uNeon: { value: 0 }, uBeat: { value: 0 } };
 }
 
 /** A creature's paint: its neon reads `uniforms`, so each creature keeps its own strength. The rot and veins are on or off (`setSpecimenSkin`). */
@@ -51,7 +51,7 @@ export function specimenPaint(uniforms: NeonUniforms): THREE.MeshStandardMateria
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = after(shader.vertexShader, 'common', 'attribute vec3 neon;\nvarying vec3 vNeon;\nvarying vec3 vRest;');
     shader.vertexShader = after(shader.vertexShader, 'begin_vertex', 'vNeon = neon;\nvRest = position;');
-    shader.fragmentShader = after(shader.fragmentShader, 'common', `uniform float uNeon;\nuniform float uBeat;\nuniform float uRest;\nvarying vec3 vNeon;\nvarying vec3 vRest;\n${NOISE_GLSL}`);
+    shader.fragmentShader = after(shader.fragmentShader, 'common', `uniform float uNeon;\nuniform float uBeat;\nvarying vec3 vNeon;\nvarying vec3 vRest;\n${NOISE_GLSL}`);
     shader.fragmentShader = after(shader.fragmentShader, 'color_fragment', SKIN_GLSL);
     shader.fragmentShader = after(shader.fragmentShader, 'emissivemap_fragment', GLOW_GLSL);
   };

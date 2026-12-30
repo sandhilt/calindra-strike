@@ -7,7 +7,9 @@ export const DOG_FLOOR_UNITS = 60;
 /** Tuning: return beside the owner beyond this distance. */
 export const DOG_RETURN_UNITS = 500;
 const DOG_SIDE_UNITS = 40;
-const DOG_BITE_UNITS = 34;
+const DOG_STOP_UNITS = 34;
+/** Past the stopping distance, so rounding in the last step never leaves the dog a hair out of reach (tuning value). */
+const DOG_BITE_UNITS = 38;
 const DOG_FOLLOW_GAP_UNITS = 62;
 const DOG_HUNT_UNITS_PER_SECOND = 430;
 const DOG_FOLLOW_UNITS_PER_SECOND = 330;
@@ -72,9 +74,9 @@ export function stepDog(
   const visible = target !== undefined || clear(dog.at, owner);
   const trail = visible ? { x: destination.x, y: destination.y, z: destination.z } : dog.trail;
   const distance = Math.hypot(trail.x - dog.at.x, trail.y - dog.at.y, trail.z - dog.at.z);
-  const gap = target ? DOG_BITE_UNITS : visible ? DOG_FOLLOW_GAP_UNITS : 0;
+  const gap = target ? DOG_STOP_UNITS : visible ? DOG_FOLLOW_GAP_UNITS : 0;
   const speed = target ? DOG_HUNT_UNITS_PER_SECOND : DOG_FOLLOW_UNITS_PER_SECOND;
-  const bite = target && distance <= gap ? { target: target.id, damage: DOG_BITE_HP_PER_TICK, cause: 'dog' as const } : null;
+  const bite = target && distance <= DOG_BITE_UNITS ? { target: target.id, damage: DOG_BITE_HP_PER_TICK, cause: 'dog' as const } : null;
   if (distance <= gap) return { dog: { ...dog, trail, left }, bite };
 
   const share = Math.min(distance - gap, speed / TICK_RATE) / distance;

@@ -11,7 +11,7 @@ Each stage leaves the mode playable, with tests, docs, `FORK_CHANGES.md` and its
 | 3 | Barriers and power: doors, hatches, fire shutters, panels, blackout, called lift, zombies cannot ride it. Cards come here too, since the doors need them | done: server (`base-director.ts`), client and bots. Bots alone win rounds on both sides |
 | 4 | The escape: turrets, Code Red, helicopter, parts, fuel, satellite, civilians | server done (`escape-director.ts`). Client (`tarefas/4-cliente.md`) and bots (`tarefas/4-bots.md`) in progress |
 | 5 | Hazards: short circuit, radiation spill, flood and diving, quake, lava, shock, duct events, mines, lightning, nitrogen, falling aircraft, contamination, damage icons | rules, places, views and the server done. Client in a match, bots and sounds missing |
-| 6 | Cards, equipment, guns and rewards, hidden finds, patients, the reactor game | |
+| 6 | Cards, equipment, guns and rewards, hidden finds, patients, the reactor game | rules and server done. Client (`tarefas/6-cliente.md`) and bots (`tarefas/6-bots.md`) missing |
 | 7 | Looks and sound: models, vehicles, signs, weather pool, station, two-way radio and interference, zombie talk, fly-overs | |
 | 8 | Bots for all of it, MCP tools and `get_state`, play skill and its mirror, player docs | |
 

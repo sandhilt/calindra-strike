@@ -50,6 +50,8 @@ export interface EscapeInput {
   /** The system has been rebooted for the round (the caller's power panel state). Boarding needs it. */
   readonly rebooted: boolean;
   readonly storm: boolean;
+  /** The reactor was just calmed: turrets fire without heating. */
+  readonly turretsCool?: boolean;
   /** Visibility multiplier for open-air turrets (weather). */
   readonly rangeMult?: number;
   /** Everybody alive: survivors and zombies, bots and players alike. */
@@ -332,7 +334,7 @@ export class EscapeDirector {
       frozen: input.people[i].frozen ?? false,
     }));
     const turretStep = stepTurrets(escape.turrets, this.st.turrets, {
-      tick, powered: input.powered, rangeMult: input.rangeMult, targets, hasLineOfSight: input.hasLineOfSight,
+      tick, powered: input.powered, rangeMult: input.rangeMult, noOverheat: input.turretsCool, targets, hasLineOfSight: input.hasLineOfSight,
     });
     turretStep.events.forEach((e) => {
       const m = turretEvent(e);

@@ -160,10 +160,10 @@ export class RewardsDirector {
     return out;
   }
 
-  /** Release anything the departing player carried at their latest known location. */
-  forget(id: number): void {
+  /** Lay down what the departing player carried: at `at` when given, else where they were last seen. */
+  forget(id: number, at?: Vec3): void {
     const body = this.bodies.get(id);
-    if (body) this.reactor = dropReactorItems(this.reactor, id, body);
+    if (body) this.reactor = dropReactorItems(this.reactor, id, at ?? body);
     this.bodies.delete(id);
     this.buffs.delete(id);
     this.dogs.delete(id);

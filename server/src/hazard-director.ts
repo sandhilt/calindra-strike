@@ -4,7 +4,7 @@ import {
   SPILL_TIMING, TICK_RATE, blazeDamage, caskLevel, cutShock, coldSpeed, contaminated, digRubble, ductEffect, fireDamage, inCloud,
   insideBox, isSubmerged, lavaDamage, radiationAt, reachesPerson, reachesZombie, restingSeal, seepLevel, shockPerson, shockPulsing,
   shockRadius, shockZombie, spillLevel, stepAccidents, stepAir, stepCold, stepDose, stepDuct, stepFlood, stepFreeze, stepLava,
-  stepLightning, stepMinefield, stepNitrogen, stepQuake, stepShock, stepShort, stepSpill, startLeak, startShort, shootMine as shootMineFuse,
+  stepLightning, stepMinefield, stepNitrogen, stepQuake, stepShock, stepShort, stepSpill, startLeak, startSpill, startShort, shootMine as shootMineFuse,
   surfaceAt, toggleValve, ventIn, wadeSpeed, hazardChoice, hazardRows, type AccidentState, type BarrierBox, type BaseHazards, type HazardTarget, type BodyHazard, type DuctKind,
   type DuctState, type FloodState, type HazardCause, type HazardChoice, type HazardEvent, type HazardRows, type HazardState, type HazardWorld, type LavaState,
   type LightningState, type MineState, type NitrogenState, type QuakeState, type RadSource, type RoomSeal, type RoomSealStep,
@@ -275,6 +275,19 @@ export class HazardDirector {
     return step.events.map((e): HazardEvent => (e.kind === 'warned'
       ? { kind: 'seal', by: 'short', room, phase: 'warned' }
       : { kind: 'refused', why: 'busy' }));
+  }
+
+  /** The reactor went past its limit: radiation leaks into its room, unless another room is already shut. */
+  leakRoom(room: number): HazardEvent[] {
+    const step = startSpill(this.spill, room, { powered: true, blocked: this.short.phase !== 'idle' });
+    this.spill = step.state;
+    return step.events.flatMap((e): HazardEvent[] => (e.kind === 'warned' ? [{ kind: 'seal', by: 'spill', room, phase: 'warned' }] : []));
+  }
+
+  /** Clean water washes radiation and cold off a person. */
+  cleanse(id: number): void {
+    const t = this.bodies.get(id);
+    if (t) this.bodies.set(id, { ...t, dose: 0, cold: 0 });
   }
 
   /** A person's forgotten state, when they die or leave: their dose, cold and shock go with them. */

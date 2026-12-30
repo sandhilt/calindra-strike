@@ -94,7 +94,7 @@ test('reactor items follow the floor rows, including a dropped sample, and disap
   assert.deepEqual(drawn(view), []);
 });
 
-test('both vessels fit their plinths and the core has a hot centre and six alternating rods', (t) => {
+test('both vessels stand on the preview kerb and the core has a hot centre and six alternating rods', (t) => {
   const view = new RewardsView(places, QUALITY.performance);
   t.after(() => view.dispose());
   view.update(decode({}), 0, places.core);
@@ -103,8 +103,8 @@ test('both vessels fit their plinths and the core has a hot centre and six alter
     assert.ok(vessel instanceof THREE.Mesh);
     assert.deepEqual({ ...vessel.position }, places[station]);
     vessel.geometry.computeBoundingBox();
-    assert.deepEqual(vessel.geometry.boundingBox.min.toArray(), [-72, 0, -84]);
-    assert.deepEqual(vessel.geometry.boundingBox.max.toArray(), [72, 150, 84]);
+    assert.deepEqual(vessel.geometry.boundingBox.min.toArray(), [-84, 0, -96]);
+    assert.deepEqual(vessel.geometry.boundingBox.max.toArray(), [84, 150, 96]);
   }
   const fuel = view.group.getObjectByName('reward-core-glow');
   assert.ok(fuel instanceof THREE.Mesh && fuel.material.vertexColors);

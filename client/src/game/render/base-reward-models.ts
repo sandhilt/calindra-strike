@@ -223,6 +223,7 @@ export const GLASS_RADIUS = 54;
 export const GLASS_MIDDLE = 78;
 export const GLASS_HEIGHT = 98;
 const VALVE_RED = 0xb8392e;
+const KERB_YELLOW = 0xe2b220;
 const WATER = 0x135351;
 
 /** The far inside wall of the water, whichever side it is seen from, so the tube reads as full without a translucent pass. */
@@ -239,20 +240,12 @@ function waterWall(): THREE.BufferGeometry {
   return wall;
 }
 
-/** The preview's containment vessel: one glass tube in the middle of the striped plinth, held by columns, pipes and valves. */
+/** The preview's containment vessel: one glass tube in the middle of the yellow kerb, held by columns, pipes and valves. */
 function vessel(water: number): ColoredBuilder {
   const b = new ColoredBuilder();
-  b.box(144, 10, 168, 0x777e80, { x: 0, y: 5, z: 0 });
-  b.box(138, 4.5, 162, 0xe2b220, { x: 0, y: 12, z: 0 });
-  b.box(132, 4.5, 154, DARK, { x: 0, y: 16, z: 0 });
-  for (const end of SIDES) {
-    for (let x = -60; x <= 60; x += 12) {
-      b.box(5, 4.2, 0.4, RUBBER, { x, y: 12, z: end * 81, rz: -0.55 });
-    }
-    for (let z = -72; z <= 72; z += 12) {
-      b.box(0.4, 4.2, 5, RUBBER, { x: end * 69, y: 12, z, rx: 0.55 });
-    }
-  }
+  // The preview's yellow kerb and black top hide the concrete foot of the vessel, so only they are built.
+  b.box(168, 14, 192, KERB_YELLOW, { x: 0, y: 7, z: 0 });
+  b.box(152, 6, 176, 0x0b0d0e, { x: 0, y: 17, z: 0 });
   b.cylinder(64, 67, 10, 28, DARK, { x: 0, y: 22, z: 0 });
   b.cylinder(66, 66, 4, 28, STEEL, { x: 0, y: 27.5, z: 0 });
   b.cylinder(66, 64, 10, 28, DARK, { x: 0, y: 134, z: 0 });

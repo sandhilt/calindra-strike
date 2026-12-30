@@ -82,7 +82,7 @@ describe('the volcano in the server', () => {
     events();
     const quarter = game.tdmLimit / 4;
     game['eruptionQueue'] = [game.tick + 4 * 60 * TICK_RATE];
-    game.teamScores[0] = Math.floor(quarter);
+    game.teamScores[0] = Math.ceil(quarter) - 1; // the highest score still below a quarter, whole kills
     for (let t = 0; t < 10 * TICK_RATE; t++) game.update();
     assert.deepEqual(eruptionPhases(events()), [], 'below a quarter nothing warns');
     game.teamScores[0] = Math.ceil(quarter);

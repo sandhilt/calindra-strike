@@ -68,6 +68,9 @@ export const DUCK_EYE = 30;
 export const PRONE_HEIGHT = 20;
 export const PRONE_EYE = 14;
 
+/** Team kills that end a TDM match early unless TDM_SCORE_LIMIT overrides it (kills, tuning value; 0 = timer only). */
+export const TDM_SCORE_LIMIT_DEFAULT = 120;
+
 // --- skydive spawn ---
 export const DROP_FALL_SPEED = 560;
 export const DROP_DIVE_SPEED = 980;

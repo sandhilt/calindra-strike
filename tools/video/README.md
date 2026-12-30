@@ -184,9 +184,9 @@ A shot with `before: true` is filmed from another checkout of the game, the one
 to compare with. Pass it to `film` (and `all`) as `--before <path>`:
 
 ```sh
-git worktree add --detach ../game-before upstream/main
-npm ci --prefix ../game-before
-node --run video -- film <episode> --before ../game-before
+git worktree add --detach .worktrees/game-before upstream/main
+npm ci --prefix .worktrees/game-before
+node --run video -- film <episode> --before .worktrees/game-before
 ```
 
 Only shots that the older client can run work there: `lobby` and page scripts

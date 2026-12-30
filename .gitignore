@@ -11,3 +11,4 @@ coverage/
 .direnv/
 tools/video/out/
 .handoff/
+/.worktrees/

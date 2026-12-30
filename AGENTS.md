@@ -146,5 +146,6 @@ A session can stop at any moment: out of tokens, a reboot, the harness closed or
 ## Git
 
 - `origin` is the `sandhilt` fork, `upstream` is `gabriel-accetta/calindra-strike`.
+- **Worktrees go in `.worktrees/`** of the main checkout (git-ignored), never in a sibling folder: from the main checkout, `git worktree add .worktrees/<name> -b <branch>`. Run `npm install` inside the new worktree before any test: without its own `node_modules`, Node walks up and loads the packages of the main checkout. Remove it with `git worktree remove` once the branch is merged.
 - Default branch is `main`. Commit messages are short, imperative, in English.
 - Record every change in `FORK_CHANGES.md`, the history of this fork against `upstream`, in the same change. Read and follow `.claude/skills/record-fork-changes/SKILL.md`.

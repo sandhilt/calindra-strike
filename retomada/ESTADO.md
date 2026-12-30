@@ -19,9 +19,10 @@ Do not touch `calindra-strike-integracao`: another harness works there. Nothing 
 
 ## In progress
 
-- Helicopter rules and the eight fixes of `tarefas/4-correcoes.md` are committed on the map branch, not yet merged here.
+- The escape runs on the server and is on both branches (the eight fixes only on the map branch).
+- Haiku: client of the escape, `tarefas/4-cliente.md`, in the map worktree.
+- Haiku: bots of the escape, `tarefas/4-bots.md`, in the map worktree.
 
-- Haiku: escape director, `tarefas/4-servidor.md`, in this worktree.
 - Haiku: hazard director, `tarefas/5-servidor.md`, in this worktree.
 - agy: hazard views, `tarefas/5-visual.md`, in the map worktree.
 

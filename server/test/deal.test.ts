@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  BTN, DEAL_WIN_ROUNDS, ELIMINATION_PAUSE_MS, ELIMINATION_ROUND_MS, SNAPSHOT_EVERY_TICKS,
+  BTN, DEAL_ROUND_MS, DEAL_SIGN_MS, DEAL_WIN_ROUNDS, ELIMINATION_PAUSE_MS, SNAPSHOT_EVERY_TICKS,
   SPAWN_PROTECT_TICKS, TICK_MS, WEAPON, ZPC_OBJECTIVE_REWARD, getMaps, inNoLanding, mulberry32, roundReward,
   type DealEvent, type ServerMsg,
 } from '@calindra-strike/shared';
@@ -40,6 +40,15 @@ function setup(options: Partial<GameOptions> = {}) {
 
 const pause = Math.ceil(ELIMINATION_PAUSE_MS / TICK_MS);
 
+/** The VIP stands on the exit's floor until the signing hold has run out and the round has ended. */
+function holdInRoom(game: Game, vip: ServerPlayer, room: { x: number; y: number; z: number }) {
+  const limit = Math.ceil(DEAL_SIGN_MS / TICK_MS) + SNAPSHOT_EVERY_TICKS;
+  for (let t = 0; t < limit && game['elimination'].kind === 'playing'; t++) {
+    Object.assign(vip.state, room, { onGround: true, dropping: false });
+    game.update();
+  }
+}
+
 for (const ending of ['signed', 'lost', 'secured', 'late', 'void'] as const) {
   test(ending + ' through the podium, one event per player and the correct side each round', () => {
     const { game, events, join, round, run, snapshot } = setup();
@@ -55,14 +64,14 @@ for (const ending of ['signed', 'lost', 'secured', 'late', 'void'] as const) {
       const before = r.vip.wallet;
       const count = game.players.size;
       events.length = 0;
-      if (what === 'signed') Object.assign(r.vip.state, r.room);
+      if (what === 'signed') holdInRoom(game, r.vip, r.room);
       if (what === 'lost') game['kill'](r.vip, r.vip, WEAPON.PISTOL, false, 'bounds');
       if (what === 'secured') for (const p of game.players.values()) {
         if (p.team !== escort) game['kill'](p, p, WEAPON.RIFLE, false, 'bounds');
       }
       if (what === 'void') game.leave(r.vip.id);
-      if (what === 'late') game.tick += Math.floor(ELIMINATION_ROUND_MS / TICK_MS) - SNAPSHOT_EVERY_TICKS;
-      game.update();
+      if (what === 'late') game.tick += Math.floor(DEAL_ROUND_MS / TICK_MS) - SNAPSHOT_EVERY_TICKS;
+      if (what !== 'signed') game.update();
       const winner = what === 'lost' || what === 'late' ? 1 - escort : escort;
       assert.equal(events.length, game.players.size);
       assert.deepEqual(events[0], { k: 'deal', what, team: winner, by: r.vip.id });
@@ -170,7 +179,7 @@ test('ready sides rebalance before drawing the client, never during a round', ()
   assert.equal(vip.team, 0);
   for (const name of ['E', 'F']) join(name);
   for (const p of game.players.values()) p.team = p.id === 6 ? 1 : 0;
-  Object.assign(vip.state, room);
+  holdInRoom(game, vip, room);
   run(pause + 1);
   assert.equal(round().vip.team, 1);
   assert.equal([...game.players.values()].filter(p => p.team === 0).length, 3);
@@ -190,4 +199,24 @@ for (const map of getMaps()) test(map.id + ' puts only the protected VIP on foot
     assert.equal(inNoLanding(room, p.state.x, p.state.z), false);
   }
   assert.deepEqual(game['eruptionQueue'], []);
+});
+
+test('fillBots never removes the live VIP, even when the VIP is the only bot left to remove', () => {
+  const { game, round, join } = setup({ botFill: 5 });
+  round();
+  const bot = [...game.players.values()].find(p => p.brain)!;
+  game['deal']!.vip = bot.id;
+  join('Late');
+  assert.ok(game.players.has(bot.id));
+  assert.equal(game['deal']?.vip, bot.id);
+});
+
+test('a server that empties and refills in the same match keeps the VIP turn count with the token', () => {
+  const { game, round } = setup();
+  const { vip } = round();
+  for (const p of [...game.players.values()]) game.leave(p.id);
+  assert.equal(game.players.size, 0);
+  const back = game.join('Back', 0, WEAPON.RIFLE, () => {}, vip.token);
+  assert.notEqual(typeof back, 'string');
+  assert.equal(game['vipTurns'].get((back as ServerPlayer).token), 1);
 });

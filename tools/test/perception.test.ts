@@ -49,3 +49,11 @@ test('memory records perceived positions, expires, prunes missing/dead peers and
   const many = Array.from({ length: 80 }, (_, id) => ({ ...enemy, id }));
   assert.equal(perceive(many, self, world, new Map(), 0, true).lastSeen.size, 64);
 });
+
+test('an omniscient agent sees the VIP through walls, as it sees every other enemy; line of sight still hides it', () => {
+  const { self, enemy } = fixture();
+  self.x = -150;
+  enemy.x = 150;
+  assert.equal(perceive([enemy], self, world, new Map(), 0, false, true, enemy.id).peers.length, 0);
+  assert.equal(perceive([enemy], self, world, new Map(), 0, true, true, enemy.id).peers.length, 1);
+});

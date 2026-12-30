@@ -1,5 +1,5 @@
 import {
-  carrapetaEnemies, lastStandingWins, type DealRound, isTeamMode, type CarrapetaState,
+  carrapetaEnemies, lastStandingWins, type DealRound, isTeamMode, type CarrapetaState, DEAL_ESCORT_NEAR_UNITS, DEAL_RIVAL_BASE_RADIUS_UNITS, DEAL_VIP_WAIT_MS, TICK_MS,
   PLANT_HOLD_MARGIN_UNITS, assignedBombSite, inSiteReach,
   BTN, PLAYER_RADIUS,
   DEFUSE_RADIUS_UNITS,
@@ -85,6 +85,10 @@ export interface BotEnv {
   flags?: readonly FlagState[];
   delivery?: FlagBase;
   deal?: DealRound;
+  /** The tick the current deal round began, for the VIP's wait at the base. */
+  dealStartTick?: number;
+  /** The escort's base in a deal round: rivals do not dive toward it. */
+  dealBase?: { x: number; z: number };
   ctfBases?: readonly FlagBase[];
   bomb?: BombState;
   bombPlaces?: BombPlaces;
@@ -110,11 +114,23 @@ export interface BotEnv {
   shelterClaims?: Map<number, number>;
 }
 
+/** A rival does not glide toward the escort's base: the VIP starts there on foot, and every rival dropping in would land on it. */
+function divesNearDealBase(self: BotAgent, target: { x: number; z: number }, env: BotEnv): boolean {
+  if (!env.deal || !env.dealBase || self.team === env.deal.escort) return false;
+  return Math.hypot(target.x - env.dealBase.x, target.z - env.dealBase.z) < DEAL_RIVAL_BASE_RADIUS_UNITS;
+}
+
+/** The VIP starts on foot at the base and holds there for a few seconds, until an escort is close, before it walks out alone. */
+function vipWaits(self: BotAgent, env: BotEnv): boolean {
+  if (env.tick - (env.dealStartTick ?? 0) >= DEAL_VIP_WAIT_MS / TICK_MS) return false;
+  return ![...env.players].some(p => p.id !== self.id && p.team === self.team && p.alive
+    && Math.hypot(p.state.x - self.state.x, p.state.z - self.state.z) < DEAL_ESCORT_NEAR_UNITS);
+}
+
 export function pickDealGoal(self: BotAgent, env: BotEnv): FlagBase | null {
   const deal = env.deal;
   if (!deal) return null;
   const exit = env.world.map.deliveries[deal.exit];
-  if (deal.vip === self.id) return exit;
   // Alternate within each side, even when the team assignment itself alternates by id.
   let rank = 0;
   let vip: BotAgent | undefined;
@@ -122,6 +138,9 @@ export function pickDealGoal(self: BotAgent, env: BotEnv): FlagBase | null {
     if (p.id === deal.vip && p.alive) vip = p;
     else if (p.team === self.team && p.id < self.id) rank++;
   }
+  // Half of the rivals guard the room. The others find the client by sight and sound, like any enemy, so they get no goal here.
+  if (self.team !== deal.escort) return rank % 2 === 0 ? exit : null;
+  if (deal.vip === self.id) return vipWaits(self, env) ? { x: self.state.x, y: self.state.y, z: self.state.z } : exit;
   if (!vip || rank % 2 === 1) return exit;
   const { x, y, z } = vip.state;
   return { x, y, z };
@@ -361,6 +380,7 @@ const BROWSE_MIN_TICKS = 3 * TICK_RATE;
 const BROWSE_EXTRA_TICKS = 4 * TICK_RATE;
 const BROWSE_TURN_RAD_PER_S = 0.7;
 const RESTOCK_GOAL_TICKS = 20 * TICK_RATE; // a walk to a supply stand is allowed this long before the bot replans
+const REPATH_POCKET_TICKS = TICK_RATE; // a bot in a pocket re-plans once a second while it walks out (tuning value)
 const NO_ROUTE_TICKS = 3 * TICK_RATE; // a goal with no walk to it from the bot is not picked again for this long (tuning value)
 const CAB_CENTRE_UNITS = 12; // a rider this close to the cell the path rides from stands still
 const WAYPOINT_RADIUS_UNITS = 26; // arrived at a nav node
@@ -935,6 +955,16 @@ export class BotBrain {
     const b = env.nav.nearest(this.goal.x, this.goal.y + 4, this.goal.z);
     const p = a && b ? env.nav.findPath(a, b) : null;
     if (!a || !b || p === null) {
+      // A pocket walled in by props has no route out: walk straight to the main area and plan from there.
+      const exit = a && !env.nav.inMainArea(a) ? env.nav.nearestMain(s.x, s.y, s.z) : null;
+      if (exit) {
+        this.path = [exit];
+        this.jumps = [false];
+        this.lifts = [false];
+        this.pathIdx = 0;
+        this.repathAt = env.tick + REPATH_POCKET_TICKS;
+        return;
+      }
       // No walk leads there (a roof with no stair, a spot off the walkable grid): drop the goal and pick another next tick.
       this.noRoute = b ? { node: b, until: env.tick + NO_ROUTE_TICKS } : null;
       this.goal = null;
@@ -1005,7 +1035,8 @@ export class BotBrain {
       if (erupting && env.world.groundBelow(s.x, s.y, s.z, PLAYER_RADIUS) >= ERUPTION_FLOOD_HEIGHT_UNITS
         && !overLava(env.world.map, s.x, s.z)) return this.cmd(s, BTN.DUCK, weapon, env);
       // glide toward the action and dive once roughly above it
-      const enemy = this.nearestEnemy(self, env);
+      const seen = this.nearestEnemy(self, env);
+      const enemy = seen && !divesNearDealBase(self, seen.state, env) ? seen : null;
       const objective = pickDealGoal(self, env) ?? pickCarrapetaGoal(self, env) ?? pickCtfGoal(self, env) ?? pickBombGoal(self, env) ?? pickLunchGoal(self, env) ?? pickEliminationGoal(self, env);
       let tx = objective?.x ?? (enemy ? enemy.state.x : 0);
       let tz = objective?.z ?? (enemy ? enemy.state.z : 0);
@@ -1019,8 +1050,12 @@ export class BotBrain {
           tz = shelter.z;
         }
       }
-      if (overLava(env.world.map, tx, tz) || overLava(env.world.map, s.x, s.z)) {
-        const spot = this.glideSpot ?? env.nav.randomNode(env.random);
+      // A dive into a pocket walled in by props (a Mirante corner on the Shopping) leaves the bot with no walk out, so it
+      // glides to the main walkable area instead, the same way it avoids lava.
+      const target = env.nav.nearest(tx, s.y, tz);
+      const stranded = !target || !env.nav.inMainArea(target);
+      if (overLava(env.world.map, tx, tz) || overLava(env.world.map, s.x, s.z) || stranded) {
+        const spot = this.glideSpot ?? env.nav.randomMainNode(env.random);
         this.glideSpot = spot;
         tx = spot.x;
         tz = spot.z;

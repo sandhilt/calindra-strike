@@ -49,6 +49,8 @@ export type StandTarget =
  */
 export class NavGrid {
   readonly nodes: NavNode[] = [];
+  private main: NavNode[] | null = null;
+  private mainIds: ReadonlySet<number> | null = null;
   private readonly columns: number[][];
   private readonly minX: number;
   private readonly minZ: number;
@@ -223,6 +225,46 @@ export class NavGrid {
       }
     }
     return [...floors].toSorted((a, b) => a - b);
+  }
+
+  /** Nodes of the largest walkable area. A pocket walled in by props has nodes but no walk out, so it is not a place to dive into. */
+  private mainNodes(): NavNode[] {
+    if (this.main) return this.main;
+    const seen = new Set<number>();
+    let largest: NavNode[] = [];
+    for (const node of this.nodes) {
+      if (seen.has(node.id)) continue;
+      const area = this.reachableFrom(node);
+      for (const n of area) seen.add(n.id);
+      if (area.length > largest.length) largest = area;
+    }
+    this.main = largest;
+    this.mainIds = new Set(largest.map((n) => n.id));
+    return largest;
+  }
+
+  inMainArea(node: NavNode): boolean {
+    this.mainNodes();
+    return this.mainIds?.has(node.id) === true;
+  }
+
+  /** The main-area node nearest a point: the straight walk out of a pocket. */
+  nearestMain(x: number, y: number, z: number): NavNode | null {
+    let best: NavNode | null = null;
+    let bestDistance = Infinity;
+    for (const node of this.mainNodes()) {
+      const distance = Math.hypot(node.x - x, node.y - y, node.z - z);
+      if (distance < bestDistance) {
+        best = node;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
+  randomMainNode(random: () => number): NavNode {
+    const nodes = this.mainNodes();
+    return nodes[Math.floor(random() * nodes.length)];
   }
 
   /** Every node a player can reach on foot from `start`, walking, stepping, jumping up and dropping down. */

@@ -350,8 +350,13 @@ export const BATATA_BOUNTY_POINTS = 5;
 export const DEAL_WIN_ROUNDS = 4;
 export const DEAL_VIP_ARMOR = 200;
 export const DEAL_EXIT_RADIUS_UNITS = 96;
-export const DEAL_EXIT_MIN_SHARE = 0.6;
-export const DEAL_NO_LANDING_RADIUS_UNITS = 400;
+export const DEAL_EXIT_MIN_SHARE = 0.75; // tuning value
+export const DEAL_NO_LANDING_RADIUS_UNITS = 400; // tuning value
+export const DEAL_SIGN_MS = 3_000; // the VIP stands in the signing room this long before the contract is signed (tuning value)
+export const DEAL_ROUND_MS = 60_000; // the round clock: the client is late for a meeting nobody is free for (tuning value)
+export const DEAL_VIP_WAIT_MS = 3_000; // the VIP waits at the base this long for an escort before it walks out (tuning value)
+export const DEAL_ESCORT_NEAR_UNITS = 300; // an escort this close releases the waiting VIP at once (tuning value)
+export const DEAL_RIVAL_BASE_RADIUS_UNITS = 400; // rivals do not land within this of the escort's base (tuning value)
 
 export const ELIMINATION_WIN_ROUNDS = 5;
 export const ELIMINATION_ENTRY_MS = 30_000; // tuning value: how long a round stays open to players who arrive after it began

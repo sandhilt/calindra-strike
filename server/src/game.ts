@@ -2,13 +2,13 @@ import { randomBytes } from 'node:crypto';
 import { shelterFieldOf } from './shelter-field.ts';
 import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
-  DEAL_VIP_ARMOR, DEAL_WIN_ROUNDS, lastStandingWins, SPAWN_PROTECT_TICKS, dealOutcome, inNoLanding, pickExit, pickVip, type DealRound,
+  DEAL_VIP_ARMOR, DEAL_WIN_ROUNDS, DEAL_ROUND_MS, DEAL_RIVAL_BASE_RADIUS_UNITS, lastStandingWins, SPAWN_PROTECT_TICKS, dealOutcome, inNoLanding, inSigningRoom, pickExit, pickVip, type DealRound,
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava, overLift,
   ERUPTIONS_PER_MATCH_MAX, QUIET, eruptionAtTicks, eruptionFits, floodEndTick, floodReaches, mapErupts, stepEruption, type EruptionState,
   ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, PLANT_TICKS,
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootExpired, lootRow, lootRule, takeFromBag, type LootBag, type LootRule,
   BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_HEALTH, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, DEATH_BANNER_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY, LOOT_BAG_LIFETIME_SECONDS,
-  ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
+  ELIMINATION_PAUSE_MS, ELIMINATION_ROUND_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
   type EliminationRound, type EliminationSnapshot, type LeadState,
   eyeHeight, blastDamage, carrapetaEnemies, carrapetaKillPoints, carrapetaPointsPerSecond,
   dropCarrapeta, frenzyAtTicks, halveVitals, holdExpired, setHalvedAmmo, stepCarrapeta, stepFrenzy,
@@ -386,6 +386,9 @@ export class Game {
   private lead: LeadState = { announced: null, at: -Infinity };
   readonly teamScores = [0, 0];
   private deal?: DealRound;
+  /** When the VIP's current stand in the signing room began, null while it is out of the room. */
+  private signingSince: number | null = null;
+  private dealStartTick = 0;
   private previousExit?: number;
   private readonly vipTurns = new Map<string | number, number>();
   private deliveryIndex?: number;
@@ -541,7 +544,6 @@ export class Game {
     this.deal = undefined;
     this.world.noLanding = undefined;
     this.previousExit = undefined;
-    this.vipTurns.clear();
     this.deliveryIndex = undefined;
     this.flags = [{ kind: 'home' }, { kind: 'home' }];
     this.express = { kind: 'off' };
@@ -1322,7 +1324,9 @@ export class Game {
       const others = bots.filter(b => b.id !== this.deal?.vip);
       const pick =
         others.find(b => !b.alive && (!teams || b.team === bigger))
-        ?? others.find(b => !teams || b.team === bigger) ?? others[0] ?? bots[0];
+        ?? others.find(b => !teams || b.team === bigger) ?? others[0];
+      // The live VIP is never removed: a surplus bot stays until the round ends.
+      if (!pick) break;
       this.removePlayer(pick);
       bots = this.botList();
       changed = true;
@@ -1426,6 +1430,8 @@ export class Game {
       restaurants: this.mode === 'almoco' ? this.map.restaurants.slice(this.lunchRound.target, this.lunchRound.target + 1) : this.map.restaurants,
       interiors: this.map.interiors,
       deal: this.deal,
+      dealStartTick: this.dealStartTick,
+      dealBase: this.deal ? this.ctfBases()[this.deal.escort] : undefined,
       roundLive: this.liveElimination() && this.elimination.kind === 'playing',
       supplies: this.map.supplies.map((stand, at) => ({ ...stand, ready: this.supplyReadyAt[at] <= this.tick })),
     };
@@ -1650,6 +1656,8 @@ export class Game {
     const exit = pickExit(this.map, this.ctfBases()[escort], this.random(), this.previousExit);
     this.previousExit = exit;
     this.deal = { escort, vip: vip.id, exit };
+    this.signingSince = null;
+    this.dealStartTick = this.tick;
     this.world.noLanding = this.map.deliveries[exit];
     this.emit({ k: 'deal', what: 'start', team: escort, by: vip.id });
   }
@@ -1657,7 +1665,12 @@ export class Game {
   private finishDeal(deal: DealRound, timedOut: boolean): void {
     const { escort, vip, exit } = deal;
     const rivalsAlive = [...this.players.values()].some(p => p.alive && p.team !== escort);
-    const result = dealOutcome(escort, this.players.get(vip), this.map.deliveries[exit], rivalsAlive, timedOut);
+    const room = this.map.deliveries[exit];
+    const client = this.players.get(vip);
+    const now = this.now();
+    this.signingSince = client?.alive && inSigningRoom(client.state, room) ? this.signingSince ?? now : null;
+    const heldMs = this.signingSince === null ? 0 : now - this.signingSince;
+    const result = dealOutcome(escort, client, room, rivalsAlive, timedOut, heldMs);
     if (!result) return;
     this.emit({ k: 'deal', what: result.what, team: result.winner ?? escort, by: vip });
     if (result.what === 'signed') this.rewardObjective(vip);
@@ -1687,7 +1700,7 @@ export class Game {
       if (!canStartEliminationRound(round, ready.length, now) || this.eruption.kind !== 'quiet') return;
       if (teams) this.balanceRound(ready);
       if (this.mode === 'negocio') this.startDeal(ready);
-      this.elimination = { kind: 'playing', number: round.number + 1, endsAt: eliminationRoundEnd(now, this.phaseEnds) };
+      this.elimination = { kind: 'playing', number: round.number + 1, endsAt: eliminationRoundEnd(now, this.phaseEnds, this.mode === 'negocio' ? DEAL_ROUND_MS : ELIMINATION_ROUND_MS) };
       this.roundEntry = { startedAt: now, roster: new Set(ready.map(p => p.token)) };
       this.lootBags = [];
       this.firstBloodOpen = true;
@@ -1744,6 +1757,8 @@ export class Game {
 
   startMatch(): void {
     this.resetObjectives();
+    // Turns count per match. A server that empties mid-match keeps them for the token of a returning player.
+    this.vipTurns.clear();
     this.syncSpectators();
     this.matchId++;
     this.realms = realmPairFor(this.matchId, this.opts.weatherSeed ?? 0);
@@ -1871,6 +1886,13 @@ export class Game {
 
   // ------------------------------------------------------------ spawning
 
+  /** True where a player who lands can walk to the rest of the map (a walled pocket has nodes but no walk out). */
+  private onMainWalk(x: number, y: number, z: number): boolean {
+    const nav = navFor(this.map);
+    const node = nav.nearest(x, y, z);
+    return node !== null && nav.inMainArea(node);
+  }
+
   private spawn(p: ServerPlayer): void {
     if (isPending(p)) return;
     this.releaseShelter(p.id);
@@ -1899,6 +1921,8 @@ export class Game {
     const maxZ = teams && p.team === 0 ? -150 : a.maxZ;
     // Both teams' sites, not just the active pair: nobody drops next to a site, whichever side attacks.
     const sites = this.mode === 'defuse' ? allBombSites(this.map, this.bombBases()) : null;
+    // A rival does not drop next to the escort's base, where the VIP starts on foot.
+    const escortBase = this.deal && p.team !== this.deal.escort ? this.ctfBases()[this.deal.escort] : undefined;
     const enemies = [...this.players.values()]
       .filter((q) => q !== p && q.alive && (!teams || q.team !== p.team))
       .map((q) => q.state);
@@ -1912,12 +1936,15 @@ export class Game {
       const x = a.minX + this.random() * (a.maxX - a.minX);
       const z = minZ + this.random() * (maxZ - minZ);
       if (inNoLanding(this.world.noLanding, x, z)) continue;
+      if (escortBase && Math.hypot(x - escortBase.x, z - escortBase.z) < DEAL_RIVAL_BASE_RADIUS_UNITS) continue;
       // A landing over lava burns, so such a spot is drawn again rather than scored.
       if (overLava(this.map, x, z)) continue;
       // In the flood a landing on the floor burns too, so only a dry spot above the lava is drawn.
       if (this.lowFloorLost(this.groundY(x, this.map.dropHeight, z))) continue;
       // ...and so does one over a lift shaft: the glass hides its inside from every rival's line, which the score likes
       if (overLift(this.map.lifts, x, z)) continue;
+      // ...and a pocket walled in by props: nobody can walk out of it, and the glass-free corners score well for a hidden drop
+      if (!this.onMainWalk(x, this.groundY(x, this.map.dropHeight, z), z)) continue;
       const score = sites
         ? bombSpawnScore(
           enemies.reduce((nearest, enemy) => Math.min(nearest, Math.hypot(enemy.x - x, enemy.z - z)), 1e9),

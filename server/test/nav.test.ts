@@ -239,3 +239,12 @@ for (const map of getMaps().filter(map => !map.id.startsWith('shopping'))) {
     }
   });
 }
+
+describe('NavGrid main area', () => {
+  it('leaves out the walled pockets of the Shopping Mirante, and a bot never dives into one', () => {
+    const pocket = navS.nearest(-903, 384, 696)!;
+    assert.equal(navS.inMainArea(pocket), false);
+    assert.equal(navS.inMainArea(navS.nearest(-730, 384, -1394)!), true);
+    for (let i = 0; i < 200; i++) assert.equal(navS.inMainArea(navS.randomMainNode(() => (i + 0.5) / 200)), true);
+  });
+});

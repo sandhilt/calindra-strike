@@ -133,7 +133,7 @@ const yawTo = (from: BotAgent, to: BotAgent): number => anglesToward(from.state,
 
 test('the glide goal prefers an enemy a bullet can hurt over a nearer one in a lift cab', () => {
   const f = fixture(); // f.enemy: 200 units north, in a cab
-  const far = addRival(f, 3, 1200, 0);
+  const far = addRival(f, 3, 600, 0);
   f.env.inCab = (s) => s === f.enemy.state;
   assert.ok(Math.abs(wrapAngle(glideYaw(f) - yawTo(f.self, far))) < 0.1, 'glides to the far enemy');
 });

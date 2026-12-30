@@ -1,4 +1,4 @@
-import { DEAL_EXIT_MIN_SHARE, DEAL_EXIT_RADIUS_UNITS, DEAL_NO_LANDING_RADIUS_UNITS, STEP_SIZE } from './constants.ts';
+import { DEAL_EXIT_MIN_SHARE, DEAL_EXIT_RADIUS_UNITS, DEAL_NO_LANDING_RADIUS_UNITS, DEAL_SIGN_MS, STEP_SIZE } from './constants.ts';
 import type { MapDef } from './maps/types.ts';
 import type { PlayerState } from './sim.ts';
 
@@ -45,14 +45,19 @@ export function pickExit(map: Pick<MapDef, 'deliveries'>, base: Point, roll: num
 
 type Client = { alive: boolean; state: Pick<PlayerState, 'x' | 'y' | 'z' | 'dropping' | 'onGround'> };
 
+/** The VIP stands on the ground in the signing room, on the exit's floor. */
+export function inSigningRoom(state: Client['state'], exit: Point & { y: number }): boolean {
+  return state.onGround && !state.dropping && Math.abs(state.y - exit.y) <= STEP_SIZE &&
+    Math.hypot(state.x - exit.x, state.z - exit.z) <= DEAL_EXIT_RADIUS_UNITS;
+}
+
+/** `heldMs` is how long the VIP has stood in the room without a break (0 when it is not there). */
 export function dealOutcome(escort: Side, vip: Client | undefined, exit: Point & { y: number },
-  rivalsAlive: boolean, timedOut: boolean): DealOutcome | undefined {
+  rivalsAlive: boolean, timedOut: boolean, heldMs: number): DealOutcome | undefined {
   const rivals = escort === 0 ? 1 : 0;
   if (!vip) return { what: 'void', winner: null };
   if (!vip.alive) return { what: 'lost', winner: rivals };
-  const s = vip.state;
-  if (s.onGround && !s.dropping && Math.abs(s.y - exit.y) <= STEP_SIZE &&
-      Math.hypot(s.x - exit.x, s.z - exit.z) <= DEAL_EXIT_RADIUS_UNITS) return { what: 'signed', winner: escort };
+  if (heldMs >= DEAL_SIGN_MS) return { what: 'signed', winner: escort };
   if (!rivalsAlive) return { what: 'secured', winner: escort };
   if (timedOut) return { what: 'late', winner: rivals };
 }

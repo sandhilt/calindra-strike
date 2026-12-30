@@ -32,7 +32,7 @@ describe('bots in an elimination round', () => {
     const state = env(players, 'negocio', true, { deal: { escort: 0, vip: 1, exit: 0 } });
     const room = state.world.map.deliveries[0];
     const vip = { x: 40, y: 0, z: 0 };
-    assert.deepEqual(players.map(p => pickDealGoal(p, state)), [room, vip, vip, room, room]);
+    assert.deepEqual(players.map(p => pickDealGoal(p, state)), [room, room, vip, null, room]);
     assert.equal(pickEliminationGoal(client, state), null);
   });
 

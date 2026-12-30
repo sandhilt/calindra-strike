@@ -14,6 +14,11 @@ export function dealLine(deal: DealRound, viewer: number, team: number): BombRol
   return ROLES[dealRole(deal, viewer, team)];
 }
 
+/** Only the VIP wears the dark suit, over the outfit it hides. */
+export function wearsSuit(deal: DealRound | undefined, id: number): boolean {
+  return deal?.vip === id;
+}
+
 export function seesVipMarker(deal: DealRound, viewer: number, team: number, spectator: boolean): boolean {
   return spectator || dealRole(deal, viewer, team) === 'escort';
 }
@@ -26,8 +31,15 @@ const TITLES = {
   void: 'REUNIÃO REMARCADA',
 };
 
+/** The round-end cue from the viewer's side: a spectator and a reschedule (nobody scores) hear the neutral one. */
+export function dealCue(event: DealEvent, team: number): 'win' | 'lose' | 'neutral' {
+  if (event.what === 'void' || team < 0) return 'neutral';
+  return team === event.team ? 'win' : 'lose';
+}
+
 export function dealBanner(event: DealEvent, team: number, winner: string, color: string): RoundBanner | null {
-  if (event.what === 'start') return null;
+  // A what this client does not know gets no banner rather than one with no title.
+  if (event.what === 'start' || !Object.hasOwn(TITLES, event.what)) return null;
   const title = TITLES[event.what];
   if (event.what === 'void') return { title, subtitle: 'O cliente saiu. Mesmos lados, sem ponto.', tone: 'draw', color: '' };
   const won = team === event.team;

@@ -24,8 +24,8 @@ export function lateJoinOpen(startedAt: number, now: number): boolean {
 }
 
 // A round cannot outlast the match, so the final round ends with the total clock.
-export function eliminationRoundEnd(now: number, matchEndsAt: number): number {
-  return Math.min(now + ELIMINATION_ROUND_MS, matchEndsAt);
+export function eliminationRoundEnd(now: number, matchEndsAt: number, roundMs = ELIMINATION_ROUND_MS): number {
+  return Math.min(now + roundMs, matchEndsAt);
 }
 
 /** Group by player in LMS and by team in Gincana. */

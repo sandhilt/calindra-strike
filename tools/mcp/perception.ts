@@ -38,7 +38,8 @@ export function perceive(
     const sight = self && distance <= VIEW_RANGE
       && hasLineOfSight(world, self.x, self.y + eyeHeight(self), self.z, peer, sightHeights(stanceFromFlags(peer.flags)));
     // The signing client is marked through cover only for teammates. Sound must not refresh lastSeen either.
-    if (peer.id === sightOnlyId && (!sight || !self || self.health <= 0 || self.dropping || !peer.alive)) continue;
+    // An omniscient agent sees every peer, the client included, and it is labelled as omniscient.
+    if (!omniscient && peer.id === sightOnlyId && (!sight || !self || self.health <= 0 || self.dropping || !peer.alive)) continue;
     if (!omniscient && !sight && distance > HEAR_RANGE) continue;
     peers.push({ ...peer, via: omniscient || sight ? 'sight' : 'sound' });
     if (peer.alive) {

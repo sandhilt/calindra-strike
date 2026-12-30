@@ -143,7 +143,7 @@ import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
 import { isFallen } from './fallen.ts';
 import { roundClockSeconds } from './round-clock.ts';
 import { BombRenderer, type CarrierPose } from './render/bomb.ts';
-import { dealBanner, dealLine, seesVipMarker, VIP_BUY_NOTICE } from './deal.ts';
+import { dealBanner, dealCue, dealLine, seesVipMarker, VIP_BUY_NOTICE, wearsSuit } from './deal.ts';
 import { DeliveryTargetView } from './render/delivery-target.ts';
 import { FlagsView, paintsSides } from './render/flags.ts';
 import { ColleaguesView } from './render/colleagues.ts';
@@ -239,6 +239,8 @@ interface Remote {
   /** Height of the body the security cameras aim at, from the stance last seen (units above the feet). */
   watchAim: number;
   avatar: Avatar;
+  /** The look the avatar was built with: the suit while the player is the VIP. A change rebuilds it. */
+  suit: boolean;
   buf: Snap[];
   visible: boolean;
   last: THREE.Vector3;
@@ -1319,9 +1321,14 @@ export class ClientGame {
       if (id === this.myId) continue;
       seen.add(id);
       let r = this.remotes.get(id);
+      const suit = wearsSuit(this.deal, id);
+      if (r && r.suit !== suit) {
+        this.dropAvatar(id);
+        r = undefined;
+      }
       if (!r) {
         const n = this.nameOf(id);
-        r = { id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, this.deal?.vip === id ? VIP_LOOK : playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode))), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader(), burn: 0, burnTilt: { x: 0, z: 0 }, burnHeight: 1 };
+        r = { id, suit, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, suit ? VIP_LOOK : playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode))), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader(), burn: 0, burnTilt: { x: 0, z: 0 }, burnHeight: 1 };
         this.scene.add(r.avatar.root);
         this.remotes.set(id, r);
       }
@@ -1372,7 +1379,10 @@ export class ClientGame {
         const banner = dealBanner(e, this.spectator ? -1 : this.myTeam, side.name, side.color);
         if (banner) {
           this.hud.announceRound(banner);
-          this.sfx.flag('capture', e.what !== 'void' && e.team === this.myTeam);
+          const cue = dealCue(e, this.spectator ? -1 : this.myTeam);
+          if (cue === 'win') this.sfx.fanfare();
+          else if (cue === 'lose') this.sfx.denied();
+          else this.sfx.beep();
         }
         break;
       }

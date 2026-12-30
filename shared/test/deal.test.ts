@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BTN, CollisionWorld, DEAL_EXIT_RADIUS_UNITS, DEAL_NO_LANDING_RADIUS_UNITS, DROP_AIR_SPEED, DROP_DIVE_SPEED,
+  BTN, CollisionWorld, DEAL_EXIT_RADIUS_UNITS, DEAL_NO_LANDING_RADIUS_UNITS, DEAL_SIGN_MS, DROP_AIR_SPEED, DROP_DIVE_SPEED,
   DROP_FALL_SPEED, PLAYER_RADIUS, STEP_SIZE, TICK_DT, WEAPON, createPlayerState, ctfBases, cycleWeaponSlot, dealField,
-  dealOutcome, exitCandidates, getMaps, inNoLanding, pickExit, pickVip, playerMove, spawnState,
+  dealOutcome, exitCandidates, getMaps, inNoLanding, inSigningRoom, pickExit, pickVip, playerMove, spawnState,
 } from '../src/index.ts';
 
 test('human escorts rotate before bots by fewest turns then lowest current id, even after reconnect', () => {
@@ -17,27 +17,35 @@ test('human escorts rotate before bots by fewest turns then lowest current id, e
   assert.equal(pickVip(list.slice(0, 1), new Map()).id, 1);
 });
 
-test('the exit draw includes the 60% boundary, skips the last pick and covers equal intervals', () => {
-  const map = { deliveries: [59, 60, 70, 100].map(x => ({ x, y: 384, z: 0, name: 'room' })) };
+test('the exit draw includes the 75% boundary, skips the last pick and covers equal intervals', () => {
+  const map = { deliveries: [74, 75, 80, 100].map(x => ({ x, y: 384, z: 0, name: 'room' })) };
   const base = { x: 0, z: 0 };
   assert.deepEqual(exitCandidates(map, base), [1, 2, 3]);
   assert.deepEqual([0, 0.49, 0.5, 0.999].map(r => pickExit(map, base, r, 2)), [1, 1, 3, 3]);
   assert.equal(pickExit({ deliveries: map.deliveries.slice(-1) }, base, 0, 0), 0);
 });
 
-test('one outcome per tick in priority order, and only landed feet on the signing floor count', () => {
+test('one outcome per tick in priority order, and the signing hold counts from the room only', () => {
   const exit = { x: 0, y: 192, z: 0 };
   const state = { x: DEAL_EXIT_RADIUS_UNITS, y: exit.y + STEP_SIZE, z: 0, dropping: false, onGround: true };
   const vip = { alive: true, state };
-  assert.deepEqual(dealOutcome(0, undefined, exit, false, true), { what: 'void', winner: null });
-  assert.deepEqual(dealOutcome(0, { alive: false, state }, exit, false, true), { what: 'lost', winner: 1 });
-  assert.deepEqual(dealOutcome(0, vip, exit, false, true), { what: 'signed', winner: 0 });
+  const held = DEAL_SIGN_MS;
+  assert.deepEqual(dealOutcome(0, undefined, exit, false, true, held), { what: 'void', winner: null });
+  assert.deepEqual(dealOutcome(0, { alive: false, state }, exit, false, true, held), { what: 'lost', winner: 1 });
+  assert.deepEqual(dealOutcome(0, vip, exit, false, true, held), { what: 'signed', winner: 0 });
+  assert.equal(dealOutcome(0, vip, exit, true, false, held - 1), undefined);
+  assert.deepEqual(dealOutcome(1, vip, exit, false, true, 0), { what: 'secured', winner: 1 });
+  assert.deepEqual(dealOutcome(1, vip, exit, true, true, 0), { what: 'late', winner: 0 });
+  assert.deepEqual(dealOutcome(1, vip, exit, true, true, held), { what: 'signed', winner: 1 });
+});
+
+test('only landed feet on the signing floor, inside the radius, count as in the room', () => {
+  const exit = { x: 0, y: 192, z: 0 };
+  const state = { x: DEAL_EXIT_RADIUS_UNITS, y: exit.y + STEP_SIZE, z: 0, dropping: false, onGround: true };
+  assert.equal(inSigningRoom(state, exit), true);
   for (const outside of [{ x: state.x + 1 }, { y: 0 }, { y: 384 }, { y: exit.y - STEP_SIZE - 1 }, { dropping: true }, { onGround: false }]) {
-    assert.equal(dealOutcome(0, { alive: true, state: { ...state, ...outside } }, exit, true, false), undefined);
+    assert.equal(inSigningRoom({ ...state, ...outside }, exit), false);
   }
-  state.x++;
-  assert.deepEqual(dealOutcome(1, vip, exit, false, true), { what: 'secured', winner: 1 });
-  assert.deepEqual(dealOutcome(1, vip, exit, true, true), { what: 'late', winner: 0 });
 });
 
 test('deal snapshots require a side, positive player id and an existing delivery', () => {

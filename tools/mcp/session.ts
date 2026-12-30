@@ -37,12 +37,14 @@ import {
   inLootReach,
   isEliminationMode,
   inFootprint,
+  ZOMBIE_TEAM,
 } from '../../shared/src/index.ts';
 import type { OutfitId } from '../../shared/src/index.ts';
 import { NavGrid, type NavNode } from '../../server/src/nav.ts';
 import { ActionOverlay, scopeRequestOn, weaponSlots, WEAPON_SLOT_REQUEST, type ActionEcho, type LeanSide, type WeaponSlot } from './actions.ts';
 import { Pilot, type Intent } from './pilot.ts';
 import { silent, type Log } from './log.ts';
+import { needleInGreen, reactorNeedleFor, rewardChoiceFor } from './rewards.ts';
 import { welcome, decodeSnapshot, renderView, bombProp, lunchColleagues, type ViewSound, type WorldView } from './view.ts';
 /** Heard sounds waiting for the next read; older ones are dropped, as events are. */
 /** A move_to height may be this far from the floor the grid has at that spot before it counts as a wrong floor (units). */
@@ -160,8 +162,8 @@ const AIM_PITCH_LIMIT_DEG = 89;
 const AIM_PROBE_UNITS = 3000;
 const inUseReach = (c: { x: number; y: number; z: number }, self: PlayerState) =>
   Math.hypot(c.x - self.x, c.y - self.y, c.z - self.z) <= LUNCH_USE_RADIUS_UNITS;
-/** What a held USE works on: the debug defusion laptop, a colleague of hora de almoçar, or a loot bag in any mode that leaves them. */
-type UseObjective = 'bomb' | 'lunch' | 'loot';
+/** What a held USE works on: the debug defusion laptop, a colleague of hora de almoçar, a loot bag, or a base reward. */
+type UseObjective = 'bomb' | 'lunch' | 'loot' | 'reward';
 /** How long a buy waits for the server's `buy` event (ms, tuning value; the server answers within a tick or two). */
 const BUY_ANSWER_MS = 1000;
 /**
@@ -222,7 +224,7 @@ export class GameSession {
   state: State = { phase: 'idle' };
   intent: Intent = { kind: 'idle' };
   private seq = 0;
-  private using: { objective: UseObjective; finish: (outcome: string, reason: string) => void; initial: number; started: boolean } | undefined;
+  private using: { objective: UseObjective; finish: (outcome: string, reason: string) => void; initial: number; started: boolean; green?: boolean } | undefined;
   private moveWaiters = new Set<MoveWaiter>();
   /** True once a snapshot arrived since joining or the last map change; tells "no snapshot yet" from "dead". */
   private snapSeen = false;
@@ -472,6 +474,7 @@ export class GameSession {
       else if (self.dropping) this.using.finish('interrupted', 'Player respawned or dropping');
       else if (this.using.objective === 'lunch') this.watchLunchUse(m, v, self);
       else if (this.using.objective === 'loot') this.watchLootUse(m, v);
+      else if (this.using.objective === 'reward') this.watchRewardUse(m, v);
       else if (m.t === 'match' || !bomb.length) this.using.finish('interrupted', 'Match changed');
       else if (m.t === 'ev') {
         for (const event of m.e) {
@@ -790,23 +793,28 @@ export class GameSession {
     if (!s || s.health <= 0) throw new Error('No living player snapshot yet');
     return s;
   }
-  use(ms = 10000): Promise<object> {
+  use(ms = 10000, green = false): Promise<object> {
     const self = this.livingSelf();
     const { view } = this.requirePlaying();
     if (self.dropping) throw new Error('Player is dropping');
-    const objective = this.useObjective(view, self);
     if (!Number.isFinite(ms) || ms <= 0 || ms > 10000) throw new Error('Invalid ms');
     if (this.using) throw new Error('Already using');
+    const needle = green ? reactorNeedleFor(getMap(view.match.map), view.rewards, view.id) : null;
+    if (green && !needle) throw new Error('No active reactor needle for you; start one at the tank or core first');
+    const objective = green ? 'reward' : this.useObjective(view, self);
     // A loot take is one press: the hold waits only for the take, and gives up after a short window.
     const limit = objective === 'loot' ? Math.min(ms, LOOT_USE_WINDOW_MS) : ms;
     const limitReason = objective === 'loot' ? 'No loot taken from the bag in reach' : 'Duration elapsed';
-    this.actions.use = true;
+    const pressNow = !needle || needleInGreen(needle);
+    this.actions.use = pressNow;
     return new Promise(resolve => {
       const startedAt = this.options.clock.now();
       const timer = this.options.clock.setInterval(() => {
-        if (this.options.clock.now() - startedAt >= limit) this.using?.finish('interrupted', limitReason);
+        if (this.options.clock.now() - startedAt < limit) return;
+        const reason = this.using?.green && !this.using.started ? 'Needle did not reach the green zone in time' : limitReason;
+        this.using?.finish('interrupted', reason);
       }, 25);
-      this.using = { objective, initial: view.bomb[0] ?? -1, started: false, finish: (outcome, reason) => {
+      this.using = { objective, initial: view.bomb[0] ?? -1, started: green && pressNow, ...(green ? { green: true } : {}), finish: (outcome, reason) => {
         this.options.clock.clearInterval(timer);
         this.actions.use = false;
         this.using = undefined;
@@ -851,10 +859,14 @@ export class GameSession {
     if (e.ok !== 1) this.buying.finish({ bought: false, why: e.why ?? 'unknown' });
     else this.buying.finish({ bought: true, ...('g' in e && e.g === 1 ? { gold: true } : {}) });
   }
+  private isZombie(view: WorldView): boolean {
+    return view.match.mode === 'zumbi' && view.roster.find((r) => r[0] === view.id)?.[3] === ZOMBIE_TEAM;
+  }
   private useObjective(view: WorldView, self: PlayerState): UseObjective {
     // A bag in reach is one cheap press, so it comes before the bomb and the colleagues: step away from it to plant or call.
     const bagInReach = view.loot.some(bag => inLootReach(self, bag));
     if (bagInReach) return 'loot';
+    if (rewardChoiceFor(getMap(view.match.map), view.rewards, self, view.id, this.isZombie(view))) return 'reward';
     if (isEliminationMode(view.match.mode)) throw new Error('No loot bag within reach; move_to one first');
     if (view.match.mode === 'defuse' && view.match.phase === 'live' && view.bomb.length) return 'bomb';
     const colleagues = lunchColleagues(view);
@@ -862,6 +874,41 @@ export class GameSession {
     if (view.roster.find((r) => r[0] === view.id)?.[3] !== view.lunch[0]) throw new Error('Only the attacking team takes colleagues to lunch');
     if (!colleagues.some((c) => c.kind === 'waiting' && inUseReach(c, self))) throw new Error(`No waiting colleague within ${LUNCH_USE_RADIUS_UNITS} units; move_to one first`);
     return 'lunch';
+  }
+  /** The server answers a reward press with a reward event for this player; `green` waits for the needle to enter the green band before pressing. */
+  private watchRewardUse(m: ServerMsg, v: WorldView): void {
+    if (m.t === 'match') {
+      this.using?.finish('interrupted', 'Match changed');
+      return;
+    }
+    if (m.t === 'ev') {
+      for (const event of m.e) {
+        if (event.k !== 'reward') continue;
+        const ev = event.ev;
+        if (ev.kind === 'reactor-game' && ev.target === v.id) {
+          if (ev.phase === 'started') {
+            if (!this.using?.green) this.using?.finish('started', `Started reactor needle at ${ev.station}`);
+          } else this.using?.finish(ev.phase, `Reactor needle ${ev.phase} at ${ev.station}`);
+          return;
+        }
+        if (this.using?.green) continue;
+        if (ev.kind === 'armed' && ev.target === v.id) { this.using?.finish('armed', `Equipped ${weaponDef(ev.weapon).name}`); return; }
+        if (ev.kind === 'cache' && ev.target === v.id) { this.using?.finish('cache', `Took ${ev.reward} cache`); return; }
+        if (ev.kind === 'boon' && ev.phase === 'found' && ev.target === v.id) { this.using?.finish('boon', `Found ${ev.reward}`); return; }
+        if (ev.kind === 'reactor-item' && ev.target === v.id) { this.using?.finish('taken', `Took ${ev.item}`); return; }
+      }
+      return;
+    }
+    if (m.t !== 'snap' || !this.using?.green) return;
+    const needle = reactorNeedleFor(getMap(v.match.map), v.rewards, v.id);
+    if (!needle) {
+      this.using.finish('interrupted', 'Reactor game ended');
+      return;
+    }
+    if (!this.using.started && needleInGreen(needle)) {
+      this.using.started = true;
+      this.actions.use = true;
+    }
   }
   /** The server answers a loot press with a take for this player, or with nothing (cooldown, nothing useful in the bag). */
   private watchLootUse(m: ServerMsg, v: WorldView): void {

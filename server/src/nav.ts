@@ -373,7 +373,10 @@ export class NavGrid {
    * the target went (the session's `note`).
    */
   standTarget(x: number, y: number, z: number): StandTarget | null {
-    const node = this.nearest(x, y, z);
+    const onFloor = this.nearest(x, y, z, y - 24);
+    const node = onFloor && Math.hypot(onFloor.x - x, onFloor.z - z) <= NAV_SNAP_UNITS
+      ? onFloor
+      : this.nearest(x, y, z);
     if (!node || Math.hypot(node.x - x, node.z - z) > NAV_SNAP_UNITS) return null;
     const requestedInShaft = this.inShaft(x, z);
     if (!requestedInShaft && !this.inShaft(node.x, node.z)) return { node, moved: false, requestedInShaft };

@@ -2,8 +2,9 @@ import {
   CARD_IDS, CARD_REACH_UNITS, PART_KINDS, TICK_MS, USE_HEIGHT_UNITS, barriersFromRows, carriedBy, civiliansLeft, escapeChoice, escapeNeed,
   escapeStateOf, inFootprint, liftCab, parkedTrip, readEscape, roomsOf, ruleId, ticksToSeconds, useChoice,
   type BaseEscape, type BaseSnapshot, type BaseTable, type CardId, type CardItem, type EscapeChoice, type EscapeRef, type EscapeRows,
-  type LiftTrip, type MapDef, type PartKind, type PlayerState, type UseChoice,
+  type LiftTrip, type MapDef, type PartKind, type PlayerState, type RewardRows, type UseChoice,
 } from '../../shared/src/index.ts';
+import { describeRewards } from './rewards.ts';
 
 /**
  * What an agent reads about the base (get_state `base`): the blackout, the cards in hand and on the floor, what USE would
@@ -83,6 +84,8 @@ export function describeBaseState(
   describeRelative: Relative,
   escapeRows: EscapeRows | undefined,
   selfId: number,
+  rewardRows?: RewardRows,
+  zombie = false,
 ): object | null {
   if (!base || !map.barriers || !map.access) return null;
   const tick = Math.round(time / TICK_MS);
@@ -91,9 +94,10 @@ export function describeBaseState(
   const powered = base.p === 0;
   const table: BaseTable = { barriers: map.barriers, access: map.access, rooms: roomsOf(map.barriers, map.interiors) };
   const heldCards = held.map((index) => CARD_IDS[index]);
-  const user = self ? { x: self.x, y: self.y, z: self.z, zombie: false, held: new Set<CardId>(heldCards) } : null;
+  const user = self ? { x: self.x, y: self.y, z: self.z, zombie, held: new Set<CardId>(heldCards) } : null;
   const choice = user ? useChoice(table, { barriers, cards: lying, powered, tick }, user) : null;
   const escape = map.rescue && escapeRows ? describeEscape(map.rescue, escapeRows, selfId, self, tick, powered) : null;
+  const rewards = describeRewards(map, rewardRows, self, selfId, zombie);
   // USE answers with the nearest place of either system; the base's place wins a tie, as the server reads it.
   const baseUse = choice
     ? { system: 'base', place: placeOf(map, choice), answer: choice.answer.kind, distance: Math.round(choice.distance), refused: choice.answer.kind === 'latch' && choice.answer.use.kind === 'refused' ? choice.answer.use.why : null }
@@ -114,6 +118,7 @@ export function describeBaseState(
     })),
     use: nearest,
     escape: escape?.escape ?? null,
+    ...(rewards ? { rewards } : {}),
     lift: map.lifts.flatMap((lift, index) => lift.called ? [{
       index,
       floors: lift.stops.map((y) => ({ y, name: map.floors.find((floor) => floor.y === y)?.name ?? null })),

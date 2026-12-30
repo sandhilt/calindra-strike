@@ -64,8 +64,9 @@ import {
   floorAt, inSupplyReach, liftAt, liftRideSeconds, needsSupply, supplyKindAt, SUPPLY_COOLDOWN_SECONDS, SUPPLY_KINDS,
   effectiveBalance, priceOf, quoteFactor, zpcQuoteAt,
   LOOT_LIST_RANGE_UNITS, inLootReach, lootDistance, lootFromRow, type LootSpot,
+  ZOMBIE_TEAM,
 } from '../../shared/src/index.ts';
-import type { BaseSnapshot, EscapeRows } from '../../shared/src/index.ts';
+import type { BaseSnapshot, EscapeRows, RewardRows } from '../../shared/src/index.ts';
 import { describeBaseState } from './base.ts';
 import type { Intent } from './pilot.ts';
 const STANCE_NAMES: Readonly<Record<Stance, 'stand' | 'crouch' | 'prone'>> = {
@@ -169,6 +170,8 @@ export interface WorldView {
   base?: BaseSnapshot;
   /** The escape's snapshot field `es`, while a zombie round is live on a map with an escape. */
   escape?: EscapeRows;
+  /** The base rewards snapshot field `rw`, while a zombie round is live on a map with rewards. */
+  rewards?: RewardRows;
   held: number[];
   scores: number[][];
   events: ViewEvent[];
@@ -218,6 +221,7 @@ export function decodeSnapshot(v: WorldView, m: Extract<ServerMsg, { t: 'snap' }
   v.zombie = m.zu;
   v.base = m.ba;
   v.escape = m.es;
+  v.rewards = m.rw;
   v.held = m.bc ?? [];
   const carrapeta = carrapetaState(v);
   const team = v.roster.find((r) => r[0] === v.id)?.[3];
@@ -431,7 +435,7 @@ export function renderView(
     airdrops: v.airdrops.map((p) => ({ x: p.x, z: p.z, weapon: weaponDef(p.weapon).name, landed: p.landed, ...describeRelative(p) })),
     loot: describeLoot(v, describeRelative),
     lifts: describeLifts(v, describeRelative),
-    base: describeBaseState(getMap(v.match.map), v.base, v.held, s, v.time, describeRelative, v.escape, v.id),
+    base: describeBaseState(getMap(v.match.map), v.base, v.held, s, v.time, describeRelative, v.escape, v.id, v.rewards, v.match.mode === 'zumbi' && me?.[3] === ZOMBIE_TEAM),
     supplies: describeSupplies(v, describeRelative),
     bomb: describeBomb(v, world),
     lunch: describeLunch(v, describeRelative),

@@ -286,12 +286,13 @@ const WRECKS: readonly Vec3[] = [
   { x: 116.2, y: 0, z: -1372 },
 ];
 
+// The spots at x = ±891.8 sit on their drums: furniture.ts moves those drums 4.2 units inwards from the container face.
 const CASKS: readonly Vec3[] = [
-  { x: -896, y: 0, z: -658 },
+  { x: -891.8, y: 0, z: -658 },
   { x: 1806, y: 0, z: -784 },
   { x: 756, y: -200, z: 406 },
   { x: -588, y: 0, z: -1652 },
-  { x: 896, y: 0, z: 658 },
+  { x: 891.8, y: 0, z: 658 },
   { x: -1806, y: 0, z: 784 },
   { x: -756, y: -200, z: -406 },
   { x: 588, y: 0, z: 1652 },

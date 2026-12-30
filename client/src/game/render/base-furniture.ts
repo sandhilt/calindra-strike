@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BASE_FURNITURE, type FurniturePlace } from '../../../../shared/src/maps/base/furniture.ts';
+import { BASE_FURNITURE, isCaskDrum, type FurniturePlace } from '../../../../shared/src/maps/base/furniture.ts';
 import { ColoredBuilder } from './base-hazard-shared.ts';
 
 const DARK = 0x222e36;
@@ -281,6 +281,9 @@ export function furnitureModel(place: FurniturePlace, detail: boolean): THREE.Bu
   return parts;
 }
 
+/** Every place but the cask drums, which the hazard view draws so they can tip. */
+export const STANDING_FURNITURE: readonly FurniturePlace[] = BASE_FURNITURE.filter((place) => !isCaskDrum(place));
+
 export class BaseFurnitureView {
   readonly group = new THREE.Group();
   private readonly body = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.67 });
@@ -297,7 +300,7 @@ export class BaseFurnitureView {
     if (detail === this.detail) return;
     this.clear();
     this.detail = detail;
-    const parts = BASE_FURNITURE.map((place) => furnitureModel(place, detail));
+    const parts = STANDING_FURNITURE.map((place) => furnitureModel(place, detail));
     for (const [i, material] of [this.body, this.screens].entries()) {
       const pieces = parts.map((pair) => pair[i]).filter(Boolean);
       const merged = mergeGeometries(pieces, false);

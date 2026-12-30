@@ -113,6 +113,7 @@ const MENU_TABS: Record<MenuTabId, MenuTab> = {
         ]),
         r.slider('eye', 'campo de visão', 75, 110, 1, () => s.fov, (v) => (s.fov = v), (v) => `${v}°`),
         r.slider('mouse', 'sensibilidade', 0.3, 8, 0.05, () => s.sensitivity, (v) => (s.sensitivity = v), (v) => v.toFixed(2)),
+        r.toggle('video', 'replay da morte', 'mostra os últimos segundos antes de você morrer', () => s.deathReplay, (v) => (s.deathReplay = v)),
       ]),
   },
   audio: {

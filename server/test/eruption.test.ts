@@ -54,14 +54,14 @@ function startFlood(game: Game, fullSpread = false): void {
 const eruptionPhases = (events: GameEvent[]) => events.flatMap((e) => (e.k === 'eruption' ? [e.phase] : []));
 
 describe('the volcano in the server', () => {
-  it('draws two or three eruptions in a match that has room for them, never two at once, and each runs its warning and flood', () => {
+  it('draws two eruptions in a match that has room for them, never two at once, and each runs its warning and flood', () => {
     for (let seed = 1; seed <= 6; seed++) {
       const matchMs = 180_000;
       const { game, join, events } = setup(seed, { matchMs });
       join('A');
       join('B');
       const queued = game['eruptionQueue'].length;
-      assert.ok(queued === 2 || queued === 3, `seed ${seed}: ${queued} drawn`);
+      assert.equal(queued, 2, `seed ${seed}: ${queued} drawn`);
       const phases: string[] = [];
       for (let t = 0; t < matchMs / TICK_MS; t++) {
         game.update();
@@ -73,6 +73,60 @@ describe('the volcano in the server', () => {
         if (phases[i] === 'warning') assert.deepEqual(phases.slice(i, i + 3), ['warning', 'flood', 'quiet'], `seed ${seed}`);
       }
     }
+  });
+
+  it('warns as soon as the leading team passes a quarter of the score limit, long before the drawn tick', () => {
+    const { game, join, events } = setup(21, { modes: 'tdm' });
+    join('A');
+    join('B');
+    events();
+    const quarter = game.tdmLimit / 4;
+    game['eruptionQueue'] = [game.tick + 4 * 60 * TICK_RATE];
+    game.teamScores[0] = Math.floor(quarter);
+    for (let t = 0; t < 10 * TICK_RATE; t++) game.update();
+    assert.deepEqual(eruptionPhases(events()), [], 'below a quarter nothing warns');
+    game.teamScores[0] = Math.ceil(quarter);
+    game.update();
+    assert.deepEqual(eruptionPhases(events()), ['warning']);
+  });
+
+  it('warns again at 60 percent of the score limit, once the quiet gap after the first eruption has passed', () => {
+    const { game, join, events } = setup(22, { modes: 'tdm' });
+    join('A');
+    join('B');
+    events();
+    const limit = game.tdmLimit;
+    game['eruptionQueue'] = [game.tick + 4 * 60 * TICK_RATE, game.tick + 5 * 60 * TICK_RATE];
+    game.teamScores[0] = Math.ceil(limit / 4);
+    game.update();
+    assert.deepEqual(eruptionPhases(events()), ['warning']);
+    for (let t = 0; t < WARNING_TICKS; t++) game.update();
+    assert.deepEqual(eruptionPhases(events()), ['flood']);
+    for (let t = 0; t < FLOOD_TICKS; t++) game.update();
+    assert.deepEqual(eruptionPhases(events()), ['quiet']);
+    const quietAt = game.tick;
+    game.teamScores[0] = Math.ceil(limit * 0.6);
+    let warnedAt = -1;
+    for (let t = 0; t < 2 * 60 * TICK_RATE && warnedAt < 0; t++) {
+      game.update();
+      if (eruptionPhases(events()).includes('warning')) warnedAt = game.tick;
+    }
+    assert.ok(warnedAt >= 0, 'the second eruption warned');
+    assert.ok(warnedAt - quietAt >= ERUPTION_MIN_GAP_SECONDS * TICK_RATE - 1, `${warnedAt - quietAt} ticks after the quiet`);
+  });
+
+  it('still draws two eruptions over the clock of a match with no kills', () => {
+    const matchMs = 300_000;
+    const { game, join, events } = setup(23, { modes: 'tdm', matchMs });
+    join('A');
+    join('B');
+    events();
+    const phases: string[] = [];
+    for (let t = 0; t < matchMs / TICK_MS; t++) {
+      game.update();
+      phases.push(...eruptionPhases(events()));
+    }
+    assert.equal(phases.filter((p) => p === 'warning').length, 2);
   });
 
   it('sends the warning, the flood and the quiet once each, with the snapshot field er while it runs', () => {
@@ -281,6 +335,25 @@ describe('the volcano in the server', () => {
       if (game['eruption'].kind !== 'quiet') assert.ok(playing, `tick ${t}: eruption outside a round`);
       if (game['eruption'].kind === 'warning' || game['eruption'].kind === 'flood') assert.ok(playing);
     }
+  });
+
+  it('runs an eruption again when its round ends during the siren, so the match does not lose one', () => {
+    const { game, join, events } = setup(16, { modes: 'lms', matchMs: 180_000 });
+    join('A');
+    join('B');
+    const later = game.tick + 100_000;
+    for (let t = 0; t < 3000 && game['elimination'].kind !== 'playing'; t++) game.update();
+    game['eruptionQueue'] = [game.tick, later];
+    for (let t = 0; t < 60 && game['eruption'].kind !== 'warning'; t++) game.update();
+    assert.equal(game['eruption'].kind, 'warning');
+    events();
+    game['elimination'] = { kind: 'pause', number: 1, nextAt: game.tick * TICK_MS + 1000, winner: null };
+    const phases: string[] = [];
+    for (let t = 0; t < 3000 && !phases.includes('flood'); t++) {
+      game.update();
+      phases.push(...eruptionPhases(events()));
+    }
+    assert.ok(phases.includes('flood'), phases.join());
   });
 
   it('takes spawn protection off a landed player who sends nothing, by server ticks, in the flood', () => {

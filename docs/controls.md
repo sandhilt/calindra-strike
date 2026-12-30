@@ -38,8 +38,9 @@ These moves are still being tested. Use the GitHub **issues?** link in the lobby
 - **Slide**: press `Shift` then `Ctrl` while moving fast.
 - **Lean**: Hold `F` or the mouse back button and press the bound left or right movement key (`A`/`D` by default) to lean to that side. While held, pressing both or neither leaves you upright. Releasing the modifier restores strafing. The eye and the gun move the most (18 units), the head hitbox less (9) and the body hardly at all (3), so a lean behind cover shows the weapon first. In the first-person view the gun also slides out a little further, and other players' avatars reach out with the arms while the torso barely tilts. A wall stops it.
 - **Prone**: tap `Ctrl` (or `C`) twice within 0.3 s to lie down, like in war games; one more tap gets up. `↓` still toggles directly. A `Ctrl` press while `Shift` is held is the slide, never prone. Slow, small target, 0.3 s lock between changes, no jump.
-- **Death camera**. After you die the camera rises above your body and turns to your killer, or to the nearest living player when the killer is out of view. It only looks down at the body when nobody is in view. The "eliminado" banner stays while the respawn countdown runs and leaves the screen after `DEATH_BANNER_SECONDS` (8 by default) when you are out for the round (LMS and Gincana), so it does not cover the view while you watch.
-- **Death spectate (debug defusion)**. After the killer camera, **left click / →** follows the next living teammate and **right click / ←** follows the previous one. The HUD names the teammate you are watching.
+- **Death camera**. After you die the camera rises above your body and turns to your killer, or to the nearest living player when the killer is out of view. It only looks down at the body when nobody is in view. A dark red vignette frames your death camera and replay. It clears when you start watching another player or respawn. The "eliminado" banner stays while the respawn countdown runs and leaves the screen after `DEATH_BANNER_SECONDS` (8 by default) when you are out for the round (LMS and Gincana), so it does not cover the view while you watch.
+- **Death replay**. Press **jump** (`Space` by default) during the initial camera view or replay to skip. **Shift** with the jump key skips it and keeps replays off until the match ends (not saved; the next match replays again). Neither changes the respawn wait. Turn off **jogo → replay da morte** in the pause menu to stop recording and playing clips. The vignette stays on.
+- **Death spectate (debug defusion)**. After the death camera and any replay, **left click / →** follows the next living teammate and **right click / ←** follows the previous one. The HUD names the teammate you are watching.
 - **Mira (botão direito)**: hold the right button to aim down the sights on guns with iron sights or a reflex sight. The gun slides to the centre of the view and the field of view narrows, the mouse turns slower and the weapon is steadier (tighter spread) but you walk slower. The R7, Skadi, Heimdall and Tyr carry a reflex sight (an open dark frame with tinted glass and a lit Nordic rune as its reticle): the gun stays in view, raised so the rune's centre sits on the centre of the screen, and the crosshair gives way to it. The other recent pistols, SMGs, shotguns and fuzis aim over iron sights (the AUG, SG and snipers keep their scopes), and the crosshair stays in view. Aiming ends a sprint, drops while you reload or swap weapons and comes back by itself if you are still holding the button, and crouching, lying down, sliding, leaning and jumping all keep it. The hammer keeps its heavy swing on the right button, and scoped weapons cycle their scope levels with each press. Other players, and spectators following one, see the gun raised toward the eye. The aim and the sights work on every graphics tier. In the debug weapon viewer, **mirando** previews the pose, ring sight included.
 - **Silent walk** moved to `Alt`.
 - Bots do not use these moves. MCP agents press them with the `sprint`, `slide`, `lean` and `prone` tools and read the result in `get_state.you`.
@@ -105,7 +106,7 @@ and key hints. Spectator controls, as in CS 1.6:
 - `J`, the **entrar no jogo** button on the bar or the one in the Esc menu joins
   the match as a player. If the server is full you keep watching.
 
-In LMS and Gincana, eliminated players can use the same camera controls while
+In LMS and Gincana, these camera controls take over after the replay while
 waiting for the next round. LMS follows any survivor. Gincana starts with living
 teammates, falls back to the other team if needed, and lets you switch teams with
 `1` / `2`. `Esc` opens the menu, and your own view returns when you respawn. `J` is reserved for players who joined as spectators.
@@ -117,7 +118,7 @@ bar with who is doing it.
 
 Shown after **jogar agora**, before the connection (`client/src/ui/outfit-screen.ts`).
 
-- **Arrow keys** move the selection to the card the eye sees next, across the three shelves. The selected card is the one Enter confirms.
+- **Arrow keys** move the selection to the card the eye sees next, across the four shelves. The selected card is the one Enter confirms.
 - **Enter** saves the outfit and joins; the cards lock while the connection is made. **Escape** or **voltar** returns to the lobby without connecting.
 - **Mouse:** click a card to select it. Drag the figure to turn it; it also turns on its own, one turn every 20 s, starting from a three quarter view.
 - The cards are a radio group, so screen readers announce the selection.

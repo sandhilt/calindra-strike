@@ -29,6 +29,7 @@ export interface Settings {
   dynamicCrosshair: boolean;
   quality: Quality;
   showNet: boolean;
+  deathReplay: boolean;
   /** The gun and its hands sit on the left of the view instead of the right. Only the first-person view changes. */
   leftHanded: boolean;
   /** Level of the screen-space light-ray pass; it only ever runs on tiers whose profile has `lightRt` (alta). Old saves held a boolean. */
@@ -60,6 +61,7 @@ export const defaults = (): Settings => ({
   dynamicCrosshair: true,
   quality: 'high',
   showNet: false,
+  deathReplay: true,
   leftHanded: false,
   lightRt: DEFAULT_RT_CHOICE,
   bindings: {},
@@ -101,6 +103,7 @@ export function loadSettings(): Settings {
     dynamicCrosshair: typeof o.dynamicCrosshair === 'boolean' ? o.dynamicCrosshair : d.dynamicCrosshair,
     quality: parseQuality(o.quality),
     showNet: o.showNet === true,
+    deathReplay: o.deathReplay !== false,
     leftHanded: o.leftHanded === true,
     lightRt: parseRtChoice(o.lightRt),
     bindings: parseBindings(o.bindings),

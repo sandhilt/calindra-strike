@@ -2,8 +2,7 @@ import type { KitBox } from './festive-kits.ts';
 import type { OutfitKit } from './outfit-kits.ts';
 
 /*
- * The six Nordic outfits, drawn from the myths (Odin, the valkyries, the frost giants, the wolf Fenrir, the dwarf smiths and
- * the draugr). Each one has its own flat silhouette: a brim, wings, spikes, a muzzle, a beard and a hood. Head units follow
+ * Nordic ornaments carry the silhouette even when the team colours the helmet and trousers. Head units follow
  * avatar-proportions.ts (y up from the neck, the visor at z -7.4); torso units have y 0 at the hips.
  */
 
@@ -64,6 +63,11 @@ const WRAP_DARK = 0xb3ac98;
 const EYE_GLOW = 0x9ee8ff;
 const HOOD = 0x6b717a;
 const HOOD_DARK = 0x4d535b;
+const BASALT = 0x302b32;
+const EMBER = 0xff8134;
+const PEARL = 0xfff5da;
+const AUBURN = 0x80402c;
+const SCALE = 0x393747;
 
 /** Spike of the frost giant's crown: x, height and tilt. Uneven heights, so the crown is not a comb. */
 const ICE_SPIKES: readonly (readonly [number, number, number])[] = [
@@ -83,7 +87,8 @@ const ICICLES: readonly (readonly [number, number])[] = [
   [3.6, 6],
 ];
 
-export type NordicOutfitKey = 'odin' | 'valkyrie' | 'frost-giant' | 'fenrir-wolf' | 'forge-dwarf' | 'draugr';
+export type NordicOutfitKey = 'odin' | 'valkyrie' | 'frost-giant' | 'fenrir-wolf' | 'forge-dwarf' | 'draugr'
+  | 'fire-giant' | 'light-elf' | 'freya' | 'nidhogg';
 
 /** One side of a valkyrie's wing: four feathers, each a little higher and further back than the last. */
 function wing(side: 1 | -1): KitBox[] {
@@ -295,5 +300,115 @@ export const NORDIC_OUTFIT_KITS: { readonly [K in NordicOutfitKey]: OutfitKit } 
     trim: '#2a2e2c',
     pants: '#3d4541',
     boots: '#1f2422',
+  },
+  'fire-giant': {
+    key: 'fire-giant',
+    helmet: '#302b32',
+    head: [
+      // Wide hooked horns with a molten seam between the rock and the tip.
+      ...[-1, 1].flatMap((s) => [
+        box(9, 5, 6, s * 9, 14, 0, BASALT, [0, 0, s * 0.32]),
+        box(4.6, 2, 5, s * 12, 18, 0, EMBER),
+        box(3.6, 6, 4, s * 11.6, 21, 0, BASALT, [0, 0, s * 0.22]),
+        box(1.3, 5, 1, s * 5.6, 12.8, -7.7, EMBER, [0, 0, s * 0.4]),
+        box(1.2, 6, 1, s * 4, 11, 7.6, EMBER, [0, 0, s * 0.5]),
+        box(1, 5, 1, s * 3.8, 6.6, 7.3, GOLD_LIGHT, [0, 0, -s * 0.55]),
+      ]),
+      box(13, 4, 3, 0, 3, -7, BASALT),
+      box(9, 1, 1, 0, 3, -8.6, EMBER),
+    ],
+    torso: [
+      ...[-1, 1].flatMap((s) => [
+        box(8, 4, 9.6, s * 11, 28, 1, BASALT, [0, 0, -s * 0.24]),
+        box(1.4, 4, 10.4, s * 11, 28.2, 1, EMBER, [0, 0, -s * 0.24]),
+      ]),
+      box(1.6, 9, 1, 1, 16, -10, EMBER, [0, 0, -0.5]),
+      box(1.3, 7, 1, 0, 10, -10.2, GOLD_LIGHT, [0, 0, 0.45]),
+    ],
+    body: [], shirt: null, feet: [],
+    trim: '#342d30', pants: '#423b41', boots: '#221e22',
+  },
+  'light-elf': {
+    key: 'light-elf',
+    helmet: '#eccdb4',
+    head: [
+      box(16, 4, 16, 0, 16, 0, PEARL),
+      box(14.4, 15, 3, 0, 9, 8, PEARL),
+      box(16.6, 1.8, 17, 0, 13, 0, GOLD),
+      box(3, 3, 1, 0, 13.4, -8.7, GOLD_LIGHT, [0, 0, 0.78]),
+      ...[-1, 1].flatMap((s) => [
+        box(3, 13.4, 3, s * 7, 8, -5, PEARL),
+        box(8, 3.6, 2.6, s * 10.4, 10, 0, 0xf4ccb1, [0, 0, s * 0.55]),
+        box(4, 2.2, 2, s * 14, 13.8, 0, 0xf4ccb1, [0, 0, s * 0.85]),
+        box(1.2, 3, 1.2, s * 10, 7, -1, GOLD),
+      ]),
+    ],
+    torso: [
+      box(3, 3, 1, 0, 21.5, -9.8, GOLD_LIGHT, [0, 0, 0.78]),
+      box(2, 16, 1, 0, 15, 14.7, GOLD),
+    ],
+    body: [], shirt: null, feet: [],
+    trim: '#766957', pants: '#827f76', boots: '#514a44',
+  },
+  freya: {
+    key: 'freya',
+    helmet: '#e6b99c',
+    head: [
+      box(16, 5, 16, 0, 16, 0, AUBURN),
+      box(15.4, 12.6, 3, 0, 9, 7.6, AUBURN),
+      // A gold crown, so the head reads as Freya's and the braids do not pass for a beard.
+      box(13, 1.6, 4, 0, 19.2, -6.6, GOLD),
+      ...[-4.5, 0, 4.5].map((x) => box(1.8, x === 0 ? 4 : 2.6, 1.8, x, x === 0 ? 21.8 : 21, -6.6, GOLD_LIGHT)),
+      ...[-1, 1].flatMap((s) => [
+        box(8, 3, 4, s * 4.5, 15, -7.3, 0xb76b40, [0, 0, -s * 0.38]),
+        ...[0, 1, 2, 3, 4, 5].map((i) =>
+          box(4, 4.6, 4, s * (8.4 + i * 0.9), 12 - i * 3.5, -6.2 - i, i % 2 ? AUBURN : 0xb76b40, [0, 0, s * (i % 2 ? 0.45 : -0.45)])),
+        box(4.2, 1.6, 4.2, s * 12.9, -7.6, -11, GOLD),
+        box(3, 4, 3, s * 12.9, -10, -11.3, AUBURN),
+      ]),
+    ],
+    torso: [
+      // Brisingamen hangs between the braids. The pendant sits above the vest.
+      box(16, 2, 2, 0, 25, -10, GOLD),
+      box(5, 5, 2, 0, 23.2, -11, GOLD_LIGHT, [0, 0, 0.78]),
+      box(3, 3, 1, 0, 23.2, -12.2, 0xb64c24, [0, 0, 0.78]),
+      box(24, 5, 6, 0, 25, 11.4, 0x584539),
+      ...[-1, 1].flatMap((s) => [0, 1, 2, 3].flatMap((i) => [
+        box(4.5, 26 - i * 3, 2, s * (4.2 + i * 2.9), 13 + i * 1.5, 15 - i * 0.6, i % 2 ? 0x705747 : 0x947a62, [0, 0, s * 0.14]),
+        box(4, 4, 2.2, s * (5.4 + i * 2.8), 2 + i * 3, 15.35 - i * 0.6, BONE, [0.12, 0, s * 0.17]),
+      ])),
+    ],
+    body: [], shirt: null, feet: [],
+    trim: '#523831', pants: '#514048', boots: '#382523',
+  },
+  nidhogg: {
+    key: 'nidhogg',
+    helmet: '#393747',
+    head: [
+      // Lighter than the scales, so the snout stands out against the gun.
+      box(11, 5, 12, 0, 2.6, -12, 0x7d6da6),
+      box(9, 2, 10, 0, -2.6, -12, 0x9a8fc0),
+      ...[-1, 1].flatMap((s) => [
+        box(4, 12, 4, s * 6, 16, 5, BONE, [0.85, 0, -s * 0.3]),
+        box(2.4, 6, 2.4, s * 8.3, 21, 12, BONE_DARK, [1, 0, -s * 0.2]),
+        box(7.5, 2.5, 4, s * 4, 12.7, -7, SCALE, [0, 0, s * 0.25]),
+        box(2, 1.6, 2, s * 3, 4, -17.6, NOSE_BLACK),
+        box(1.6, 3, 1.6, s * 4, -0.8, -17, TEETH),
+        box(1, 2, 1, s * 1.6, -0.5, -17.4, TEETH),
+      ]),
+    ],
+    torso: [
+      ...[-1, 1].flatMap((s) => [
+        box(3, 20, 4, s * 8, 23, 16, SCALE, [0, 0, -s * 0.47]),
+        box(2.6, 25, 3, s * 13, 20, 17, BONE_DARK, [0, 0, s * 0.08]),
+        box(7, 17, 2, s * 9.5, 18, 16, 0x625b71, [0, 0, -s * 0.22]),
+        box(2, 13, 2, s * 9, 13, 17.8, SCALE, [0, 0, -s * 0.36]),
+      ]),
+      box(5, 5, 13, 0, 3, 18, SCALE, [0.34, 0, 0]),
+      box(4, 4, 14, 4, 0, 28, SCALE, [0, 0.65, 0]),
+      box(3, 3, 9, 11, 2, 34, BONE_DARK, [-0.55, 1, 0]),
+    ],
+    body: [], shirt: null, feet: [],
+    trim: '#272532', pants: '#464251', boots: '#24212b',
   },
 };

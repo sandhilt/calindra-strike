@@ -11,7 +11,7 @@ import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type Shot
 import {
   turretSightShare, createWeatherCycle, roundClimateAt, scheduledClimateOf, weatherMix, type BaseHarmCause, type EscapeStep, type TalkBody,
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava, overLift,
-  ERUPTIONS_PER_MATCH_MAX, QUIET, eruptionAtTicks, eruptionFits, floodEndTick, floodReaches, mapErupts, stepEruption, type EruptionState,
+  ERUPTION_SCORE_SHARES, QUIET, eruptionAtTicks, eruptionFits, eruptionsOwed, floodEndTick, floodReaches, mapErupts, stepEruption, type EruptionState,
   ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, PLANT_TICKS,
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootExpired, lootRow, lootRule, takeFromBag, type LootBag, type LootRule,
   BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_HEALTH, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, DEATH_BANNER_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY, LOOT_BAG_LIFETIME_SECONDS,
@@ -436,6 +436,8 @@ export class Game {
   /** The volcano of a map that erupts: quiet, the warning, or the flood. The eruptions of the match are drawn at its start. */
   private eruption: EruptionState = QUIET;
   private eruptionQueue: number[] = [];
+  /** Eruptions whose warning has begun this match: a score that owes more than this makes the next one due now (see `dueEruptionTick`). */
+  private eruptionsStarted = 0;
   /** The earliest tick the next eruption may warn: the quiet gap after the last one ended (see `dueEruptionTick`). */
   private eruptionQuietUntil = 0;
   /** Shelter node id -> the bot that claimed it for the running eruption (see `pickShelter` in bot.ts). */
@@ -611,6 +613,7 @@ export class Game {
     if (this.eruption.kind !== 'quiet') this.emit({ k: 'eruption', phase: 'quiet' });
     this.eruption = QUIET;
     this.eruptionQueue = [];
+    this.eruptionsStarted = 0;
     this.eruptionQuietUntil = 0;
     this.shelterClaims.clear();
     this.infections.clear();
@@ -929,21 +932,39 @@ export class Game {
     // A planted bug holds a due eruption until it is defused or explodes, so nobody is driven out of a round on the bomb.
     const next = stepEruption(this.eruption, this.tick, this.dueEruptionTick(), this.bomb.kind === 'planted');
     if (next === this.eruption) return;
-    if (next.kind === 'warning') this.eruptionQueue.shift();
+    if (next.kind === 'warning') {
+      this.eruptionQueue.shift();
+      this.eruptionsStarted++;
+    }
     if (next.kind === 'quiet') return this.endEruption();
     this.eruption = next;
     this.emit({ k: 'eruption', phase: next.kind, until: this.msAt(next.untilTick) });
   }
 
-  /** The tick the next drawn eruption may warn: its drawn tick, but never before the quiet gap after the last one ended. */
+  /** The tick the next drawn eruption may warn: its drawn tick, or now while the score owes more than have started; never before the quiet gap after the last one ended. */
   private dueEruptionTick(): number | undefined {
     const [drawn] = this.eruptionQueue;
-    return drawn === undefined ? undefined : Math.max(drawn, this.eruptionQuietUntil);
+    if (drawn === undefined) return undefined;
+    const owedNow = eruptionsOwed(this.scoreShare()) > this.eruptionsStarted;
+    return Math.max(owedNow ? this.tick : drawn, this.eruptionQuietUntil);
+  }
+
+  /** The leading score as a share of the score limit, 0 to 1; 0 in a mode without a limit. Modes without teams count the leading player's points. */
+  private scoreShare(): number {
+    const limit = this.scoreLimit();
+    if (limit <= 0) return 0;
+    const leader = isTeamMode(this.mode) ? Math.max(...this.teamScores) : Math.max(0, ...[...this.players.values()].map((p) => p.points));
+    return Math.min(1, leader / limit);
   }
 
   /** Back to quiet: the shelters are free again, and the clients hear it once. */
   private endEruption(): void {
     if (this.eruption.kind === 'quiet') return;
+    // A round that ends during the siren never saw lava: that eruption is still owed to the match.
+    if (this.eruption.kind === 'warning') {
+      this.eruptionsStarted--;
+      this.eruptionQueue.unshift(this.tick);
+    }
     this.eruption = QUIET;
     this.eruptionQuietUntil = this.tick + ERUPTION_MIN_GAP_SECONDS * TICK_RATE;
     this.shelterClaims.clear();
@@ -2091,7 +2112,7 @@ export class Game {
     if (mapErupts(this.map)) {
       const duration = Math.floor(this.opts.matchMs / TICK_MS);
       this.eruptionEnd = this.tick + duration;
-      this.eruptionQueue = eruptionAtTicks(this.tick, duration, this.random(), Array.from({ length: ERUPTIONS_PER_MATCH_MAX }, () => this.random()));
+      this.eruptionQueue = eruptionAtTicks(this.tick, duration, ERUPTION_SCORE_SHARES.map(() => this.random()));
     }
     this.broadcastMatch();
     this.botsGreetRound();

@@ -37,7 +37,7 @@ function dressing(brand: ShopBrand): Box[] {
 }
 
 function shellOf(boxes: readonly Box[]): Shell {
-  const tall = boxes.filter((b) => b.max.y - b.min.y > WALL_HEIGHT_UNITS);
+  const tall = boxes.filter((b) => b.visible && b.max.y - b.min.y > WALL_HEIGHT_UNITS);
   const back = tall.find((b) => b.max.x - b.min.x > BACK_WALL_SPAN_UNITS);
   const sides = tall.filter((b) => b.max.z - b.min.z > SIDE_WALL_SPAN_UNITS).toSorted((p, q) => p.min.x - q.min.x);
   assert.ok(back, 'the shell draws a back wall');

@@ -74,3 +74,17 @@ test('dispose takes the splash out of its scene', () => {
   view.dispose();
   assert.equal(scene.children.length, 0);
 });
+
+test('switching timelines clears drops and glows without disabling the next splash', () => {
+  const view = new LavaSplashes(1, () => 0.5);
+  const { drops, glows } = points(view);
+  view.splash({ x: 0, y: 0, z: 0 });
+  view.clear();
+  view.update(0.01);
+  assert.equal(lit(drops), 0);
+  assert.equal(shining(glows), 0);
+  view.splash({ x: 1, y: 2, z: 3 });
+  assert.equal(lit(drops), 14);
+  assert.equal(shining(glows), 1);
+  view.dispose();
+});

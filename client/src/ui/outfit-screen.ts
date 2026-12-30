@@ -33,7 +33,7 @@ export interface OutfitScreenOptions {
 
 /**
  * The screen between "jogar agora" and the connection. On the left, a turning 3D figure in the player's colour with
- * its name and blurb, and the buttons. On the right, the outfits on three shelves (Da casa, Nórdicos, Natal), each a
+ * its name and blurb, and the buttons. On the right, the outfits on four shelves (Da casa, Nórdicos, Natal, Ferramentas), each a
  * small card with a picture where WebGL works. The arrow keys follow the cards as they sit on screen, and the
  * selection saves the outfit's index. Enter goes in, Escape goes back. Returns the disposer.
  */
@@ -164,7 +164,7 @@ export function renderOutfitScreen(app: HTMLElement, settings: Settings, opts: O
 
   paintSelection();
   app.replaceChildren(root);
-  cards[selected].focus({ preventScroll: true });
+  cards[selected].focus();
 
   void currentMapName().then((mapName) => {
     if (disposed || mapName === null) return;

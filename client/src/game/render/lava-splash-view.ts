@@ -130,6 +130,15 @@ export class LavaSplashes {
     this.glowGeo.attributes.color.needsUpdate = true;
   }
 
+  clear(): void {
+    this.dropLife.fill(0);
+    this.dropPos.fill(PARKED_Y);
+    this.glowLive.fill(0);
+    this.glowRgb.fill(0);
+    this.dropGeo.attributes.position.needsUpdate = true;
+    this.glowGeo.attributes.color.needsUpdate = true;
+  }
+
   dispose(): void {
     this.root.removeFromParent();
     this.dropGeo.dispose();

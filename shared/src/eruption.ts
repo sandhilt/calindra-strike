@@ -1,5 +1,5 @@
 import {
-  ERUPTION_BASE_HALF_UNITS, ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_FRONT_EASE, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_TAIL_SECONDS, ERUPTION_WARNING_SECONDS, ERUPTION_WINDOW_END, ERUPTION_WINDOW_START, ERUPTIONS_PER_MATCH_MAX, ERUPTIONS_PER_MATCH_MIN, TICK_RATE,
+  ERUPTION_BASE_HALF_UNITS, ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_FRONT_EASE, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_TAIL_SECONDS, ERUPTION_WARNING_SECONDS, ERUPTION_WINDOW_END, ERUPTION_WINDOW_START, ERUPTION_SCORE_SHARES, TICK_RATE,
 } from './constants.ts';
 import { slicedEventTicks } from './event-schedule.ts';
 import type { MapDef } from './maps/types.ts';
@@ -18,20 +18,24 @@ const TAIL_TICKS = ERUPTION_TAIL_SECONDS * TICK_RATE;
 const SLOT_TICKS = WARNING_TICKS + FLOOD_TICKS + ERUPTION_MIN_GAP_SECONDS * TICK_RATE;
 
 /**
- * Start ticks of the match's eruptions. Each is drawn in its own slice of the window, with ERUPTION_MIN_GAP_SECONDS of quiet
+ * Start ticks of the match's eruptions, one per ERUPTION_SCORE_SHARES entry. Each is drawn in its own slice of the window, with ERUPTION_MIN_GAP_SECONDS of quiet
  * after it, and the window ends TAIL_SECONDS before the match does. A match too short for an eruption gets fewer of them,
- * so a very short one may get none. `countRoll` and `rolls` are uniform in 0..1.
+ * so a very short one may get none. `rolls` are uniform in 0..1, one for each eruption the table allows.
  */
-export function eruptionAtTicks(start: number, duration: number, countRoll: number, rolls: readonly number[]): number[] {
+export function eruptionAtTicks(start: number, duration: number, rolls: readonly number[]): number[] {
   const windowStart = duration * ERUPTION_WINDOW_START;
   const windowEnd = Math.min(duration * ERUPTION_WINDOW_END, duration - TAIL_TICKS);
   const fit = Math.max(0, Math.floor((windowEnd - windowStart) / SLOT_TICKS));
-  const drawn = ERUPTIONS_PER_MATCH_MIN + Math.floor(countRoll * (ERUPTIONS_PER_MATCH_MAX - ERUPTIONS_PER_MATCH_MIN + 1));
-  const count = Math.min(ERUPTIONS_PER_MATCH_MAX, drawn, rolls.length, fit);
+  const count = Math.min(ERUPTION_SCORE_SHARES.length, rolls.length, fit);
   if (count === 0) return [];
   return slicedEventTicks(start, duration, rolls.slice(0, count), {
     from: windowStart / duration, to: windowEnd / duration, eventTicks: SLOT_TICKS,
   });
+}
+
+/** How many of the match's eruptions the score owes at `share` (0 to 1) of its limit: one for each entry of ERUPTION_SCORE_SHARES it has reached. */
+export function eruptionsOwed(share: number): number {
+  return ERUPTION_SCORE_SHARES.filter((at) => share >= at).length;
 }
 
 /** The tick the flood ends, counted from a warning or a flood; undefined while the volcano is quiet. */

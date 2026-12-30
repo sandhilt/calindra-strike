@@ -1928,6 +1928,8 @@ export class BotBrain {
     }
     let node = this.path[this.pathIdx];
     while (node && Math.abs(node.y - s.y) <= REACH_MAX_HEIGHT_UNITS) {
+      // Finish the shelter jump before steering toward the next ledge.
+      if (this.sheltering && this.jumps[this.pathIdx] && !s.onGround) break;
       const distance = Math.hypot(node.x - s.x, node.z - s.z);
       if (!waypointReached(distance, this.waypointClosest)) {
         this.waypointClosest = Math.min(this.waypointClosest, distance);

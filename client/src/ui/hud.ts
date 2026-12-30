@@ -19,6 +19,7 @@ import { CAMERA_MODE_LABEL, type CameraMode } from '../game/spectate/camera.ts';
 import type { SpectatorAction } from '../game/spectate/controls.ts';
 import { boardTotals, spectatorStrip, totalsLabel, watchingLabel, watchTint, type SpectatorRow } from '../game/spectate/board.ts';
 import type { ScopeOverlay } from '../game/render/ads-view.ts';
+import { markerLook } from '../game/render/accent.ts';
 import type { WeaponIcon } from '../game/render/weapon-icons.ts';
 import { MODE_BRIEF_MS, type ModeBrief } from '../game/mode-brief.ts';
 import { ICONS, h, svg } from './dom.ts';
@@ -55,6 +56,9 @@ export interface ScoreRow {
   /** Out of the round in LMS or Gincana (`isFallen`); the row fades. */
   fallen?: boolean;
 }
+
+/** The custom properties `setMarkerAccent` sets on the markers container; `styles.css` falls back to the lime without them. */
+const MARKER_LOOK_PROPERTIES = ['--marker-accent', '--marker-ink', '--marker-glow'] as const;
 
 export interface Marker {
   x: number;
@@ -303,7 +307,13 @@ export class Hud {
   private readonly deathMeta = h('div', { class: 'meta' });
   private readonly deathWatching = h('div', { class: 'meta hidden' });
   private readonly deathRespawn = h('div', { class: 'respawn' });
-  private readonly death = h('div', { class: 'death glass hidden' }, [h('div', { class: 'label', text: 'eliminado' }), this.deathBy, this.deathMeta, this.deathWatching, this.deathRespawn]);
+  private readonly deadcam = h('div', { class: 'deadcam-vignette' });
+  private readonly skipHint = h('span');
+  private readonly replay = h('span', { class: 'replay-tag hidden' }, [h('strong', { text: 'REPLAY' }), this.skipHint]);
+  private readonly death = h('div', { class: 'death glass hidden' }, [
+    h('div', { class: 'death-heading' }, [h('div', { class: 'label', text: 'eliminado' }), this.replay]),
+    this.deathBy, this.deathMeta, this.deathWatching, this.deathRespawn,
+  ]);
   private readonly markersEl = h('div', { class: 'markers' });
   private readonly markerPool: HTMLElement[] = [];
   readonly chat = h('div', { class: 'chat' });
@@ -331,6 +341,8 @@ export class Hud {
   private last = new Map<string, string>();
 
   setBindings(bindings: Bindings): void {
+    const jump = actionBindingLabel(bindings, 'jump');
+    this.skipHint.textContent = `${jump} pula · Shift+${jump} desliga nesta partida`;
     const movement = (['forward', 'left', 'back', 'right'] satisfies ActionId[])
       .map((id) => actionBindingLabel(bindings, id)).join(' · ');
     this.dropHint.replaceChildren(hintKey(movement), 'planar · ', hintKey(actionBindingLabel(bindings, 'crouch')), 'mergulhar');
@@ -354,6 +366,7 @@ export class Hud {
       this.vignette,
       this.protect,
       this.scope,
+      this.deadcam,
       this.markersEl,
       h('div', { class: 'topbar' }, [this.leadersLeft, this.timer, this.leadersRight]),
       this.feed,
@@ -1116,6 +1129,12 @@ export class Hud {
     if (alt !== null) this.dropAlt.textContent = `${Math.max(0, Math.round(alt * 0.0254))} m`;
   }
 
+  setDeathCamera(vignette: boolean, playing: boolean): void {
+    this.deadcam.classList.toggle('on', vignette);
+    this.replay.classList.toggle('hidden', !playing);
+    this.death.classList.toggle('replaying', playing);
+  }
+
   /** Fades the "eliminado" banner out (the box stays in the tree, so the next death shows it again). */
   setDeathFaded(faded: boolean): void {
     this.death.classList.toggle('faded', faded);
@@ -1141,6 +1160,18 @@ export class Hud {
     this.deathWatching.classList.toggle('hidden', followed === null);
     const watching = followed === null ? '' : `assistindo ${followed} · clique para trocar`;
     if (this.deathWatching.textContent !== watching) this.deathWatching.textContent = watching;
+  }
+
+  /** Paints the markers in the map's accent (`MapTheme.accent`); a map without one keeps the lime of `styles.css`. */
+  setMarkerAccent(accent: string | undefined): void {
+    if (accent === undefined) {
+      for (const prop of MARKER_LOOK_PROPERTIES) this.markersEl.style.removeProperty(prop);
+      return;
+    }
+    const { ink, glow } = markerLook(accent);
+    this.markersEl.style.setProperty('--marker-accent', accent);
+    this.markersEl.style.setProperty('--marker-ink', ink);
+    this.markersEl.style.setProperty('--marker-glow', glow);
   }
 
   setMarkers(list: Marker[]): void {

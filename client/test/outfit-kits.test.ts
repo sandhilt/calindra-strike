@@ -5,7 +5,7 @@ import { OUTFITS } from '@calindra-strike/shared';
 import { coplanarFaces } from '../src/debug/coplanar-faces.ts';
 import { type KitBox, FESTIVE_KITS } from '../src/game/render/festive-kits.ts';
 import { NORDIC_OUTFIT_KITS } from '../src/game/render/outfit-kits-nordic.ts';
-import { outfitKitFor, outfitParts, type OutfitKit, shirtColorFor } from '../src/game/render/outfit-kits.ts';
+import { outfitKitFor, outfitParts, type OutfitKit } from '../src/game/render/outfit-kits.ts';
 
 /** The visor on the front of the head, in head units. The soldier's trousers and boots, which no outfit may copy. */
 /** The aiming middle of the visor. A strap or a patch may sit over its outer sides (the Odin patch), so only this part stays clear. */
@@ -78,12 +78,10 @@ test('feet that are drawn on are wider than the boots', () => {
   }
 });
 
-test('the shirt is red in free-for-all and the player colour in a team mode', () => {
-  const bear = kitNamed('honey-bear');
-  assert.equal(shirtColorFor(bear, false), bear.shirt?.color);
-  assert.equal(shirtColorFor(bear, true), null, 'team modes paint the shirt the team colour');
+test('only the honey bear has a shirt of its own colour', () => {
+  assert.equal(kitNamed('honey-bear').shirt?.color, '#d3202c');
   for (const key of ['frog', 'capybara', 'debug-duck', 'viking']) {
-    assert.equal(shirtColorFor(kitNamed(key), false), null, `${key} has no shirt`);
+    assert.equal(kitNamed(key).shirt, null, `${key} has no shirt`);
   }
 });
 
@@ -155,7 +153,7 @@ test('the Christmas outfits wear the festive boxes of their kit, not a copy', ()
 
 test('the Nordic outfits are in the table and each has its own boxes', () => {
   const nordic = OUTFITS.filter((o) => o.group === 'nordic' && o.key !== 'viking');
-  assert.equal(nordic.length, Object.keys(NORDIC_OUTFIT_KITS).length, 'six Nordic outfits beside the viking');
+  assert.equal(nordic.length, Object.keys(NORDIC_OUTFIT_KITS).length, 'nine Nordic outfits beside the viking');
   const shapes = new Set<string>();
   for (const kit of kits()) shapes.add(JSON.stringify([kit.head, kit.torso, kit.feet]));
   assert.equal(shapes.size, kits().length, 'no two outfits share the same boxes');

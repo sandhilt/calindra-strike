@@ -47,6 +47,32 @@ export function botMatch(seed: number, mode: (typeof MODES)[number], damage: boo
 }
 
 describe('bots during the volcano', () => {
+  it('lands on a shelter before the flood and stays dry when approaching crates in CTF', () => {
+    const game = new Game({
+      maxPlayers: 24, matchMs: 150_000, podiumMs: 15_000, warmupMinPlayers: 2, maps: [forja.id], modes: 'ctf',
+      botFill: 10, botSkill: 0.5, random: mulberry32(4),
+    });
+    const observer = game.join('Observer', 0, WEAPON.RIFLE, () => {});
+    assert.ok(typeof observer === 'object' && 'state' in observer);
+    // Isolate shelter movement from kills and respawns while keeping CTF objectives active.
+    game['handleShot'] = () => {};
+    while (game.tick < 480) game.update();
+    observer.state.protect = 100_000;
+    game['eruptionQueue'] = [game.tick + 1];
+    let floodTicks = 0;
+    let exposedBotTicks = 0;
+    for (let i = 0; i < (ERUPTION_WARNING_SECONDS + ERUPTION_FLOOD_SECONDS) * TICK_RATE; i++) {
+      game.update();
+      if (game['eruption'].kind !== 'flood') continue;
+      floodTicks++;
+      for (const bot of game.players.values()) {
+        if (bot.brain && (!bot.alive || bot.state.dropping || bot.state.y < ERUPTION_FLOOD_HEIGHT_UNITS)) exposedBotTicks++;
+      }
+    }
+    assert.equal(floodTicks, ERUPTION_FLOOD_SECONDS * TICK_RATE);
+    assert.equal(exposedBotTicks, 0, 'every bot stays above the flood line from the first tick');
+  });
+
   it('leave the floor for a standing place above the flood, so few die in the lava (damage on, five modes, four seeds)', (t) => {
     let deaths = 0;
     let floods = 0;

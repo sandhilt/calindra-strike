@@ -497,6 +497,11 @@ export class ViewModel {
     return free;
   }
 
+  /** The next `setWeapon` builds the gun again, even the same one, so no flash, kick or bolt cycle crosses to another player's hands. */
+  forgetWeapon(): void {
+    this.weaponId = -1;
+  }
+
   /**
    * `sidearm` is the pistol a shield holder carries in the other hand, drawn while the shield is the gun in hand. `shield` says the player
    * carries the shield in the primary slot: with any other one-handed gun in hand it stays up in the left hand, as in CS 1.6.

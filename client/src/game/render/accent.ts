@@ -8,10 +8,35 @@ const SHIFT_TO_DEGREES = 175;
 /** Pixels paler or greyer than this keep their colour: only paint that is really lime is turned. */
 const MIN_SATURATION = 0.2;
 
+/** The dark ink of the lime markers' glyph (`--lime-ink` in `styles.css`). */
+const LIME_INK = '#112000';
+const WHITE = '#ffffff';
+
 /** The hue (0 to 360 degrees) of a `#rrggbb` colour. */
 export function hueOf(hex: string): number {
   const n = Number.parseInt(hex.replace('#', ''), 16);
   return rgbToHsl((n >> 16) & 255, (n >> 8) & 255, n & 255)[0];
+}
+
+/** The look of a HUD marker on a map's accent: the glyph's ink (the dark lime ink, or white where it reads better) and the glow round its icon. */
+export function markerLook(accent: string): { ink: string; glow: string } {
+  const n = Number.parseInt(accent.replace('#', ''), 16);
+  const background = relativeLuminance(n);
+  const ink = contrastRatio(background, relativeLuminance(Number.parseInt(LIME_INK.slice(1), 16))) >= contrastRatio(background, relativeLuminance(0xffffff)) ? LIME_INK : WHITE;
+  return { ink, glow: `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, 0.8)` };
+}
+
+/** WCAG relative luminance of a packed `0xrrggbb` colour. */
+function relativeLuminance(packed: number): number {
+  const [r, g, b] = [(packed >> 16) & 255, (packed >> 8) & 255, packed & 255].map((channel) => {
+    const s = channel / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(a: number, b: number): number {
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
 /** How far lime's hue must turn to reach the accent (degrees, -180 to 180). */

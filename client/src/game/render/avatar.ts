@@ -8,7 +8,7 @@ import { disposeMeshes } from './dispose-meshes.ts';
 import { firingPistol, type PistolHand } from './dual-pistols.ts';
 import { buildWeapon, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
 import { festiveGeometry, festiveKitFor } from './festive-kits.ts';
-import { outfitKitFor, outfitParts, shirtColorFor } from './outfit-kits.ts';
+import { outfitKitFor, outfitParts } from './outfit-kits.ts';
 import { clothBox, clothMaterialParams, markTexture, UNIFORMS, type Uniform, uniformGear, type UniformId } from './uniforms.ts';
 import { vestGeometry } from './vest.ts';
 import { avatarHand } from '../shield-view.ts';
@@ -39,7 +39,8 @@ function clothPart(parent: THREE.Object3D, w: number, h: number, d: number, m: T
   return mesh;
 }
 
-function nameTexture(name: string, color: string): THREE.CanvasTexture {
+/** A name tag. A teammate's is a team-coloured pill with dark text and a chevron under it; an enemy's a dark box with a colour dot. */
+function nameTexture(name: string, color: string, ally: boolean): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 112;
@@ -47,17 +48,33 @@ function nameTexture(name: string, color: string): THREE.CanvasTexture {
   g.font = '700 46px "Inter Variable", Inter, sans-serif';
   const w = Math.min(500, g.measureText(name).width + 70);
   const x0 = (512 - w) / 2;
-  g.fillStyle = 'rgba(19,19,18,0.78)';
-  g.beginPath();
-  g.roundRect(x0, 18, w, 76, 24);
-  g.fill();
-  g.fillStyle = color;
-  g.beginPath();
-  g.roundRect(x0 + 18, 46, 20, 20, 6);
-  g.fill();
-  g.fillStyle = '#f0f0f0';
-  g.textBaseline = 'middle';
-  g.fillText(name, x0 + 50, 58, w - 64);
+  if (ally) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.roundRect(x0, 18, w, 76, 38);
+    g.fill();
+    g.beginPath();
+    g.moveTo(256 - 14, 96);
+    g.lineTo(256 + 14, 96);
+    g.lineTo(256, 110);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#131312';
+    g.textBaseline = 'middle';
+    g.fillText(name, x0 + 36, 58, w - 72);
+  } else {
+    g.fillStyle = 'rgba(19,19,18,0.78)';
+    g.beginPath();
+    g.roundRect(x0, 18, w, 76, 24);
+    g.fill();
+    g.fillStyle = color;
+    g.beginPath();
+    g.roundRect(x0 + 18, 46, 20, 20, 6);
+    g.fill();
+    g.fillStyle = '#f0f0f0';
+    g.textBaseline = 'middle';
+    g.fillText(name, x0 + 50, 58, w - 64);
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -86,7 +103,7 @@ export interface AvatarLook {
   festive?: boolean;
   /** The outfit the player chose, by its index in `OUTFITS`. Absent is the plain soldier. */
   outfit?: OutfitId;
-  /** The colour of the head box and the cap when an outfit is worn (the costume is the head). Absent keeps the body colour and the dark cap. */
+  /** The colour of the head box and the cap when an outfit is worn (the costume is the head). Absent paints the head box in the player colour, as in a team mode. */
   helmet?: string;
   /** The colour of the outfit's shirt. Absent paints it the player colour (team modes, or no shirt). */
   shirt?: string;
@@ -99,6 +116,8 @@ export interface AvatarLook {
   reaches?: boolean;
   /** Cloth and gear worn instead of the player colour (`UNIFORMS`): the zombie mode's teams and the base's staff. */
   uniform?: UniformId;
+  /** A figure in a team mode: its trousers are a darker shade of the team colour, its lime strips take the team colour, and it draws no kit feet (the plain boots stay). Absent in free-for-all and for colleagues. */
+  team?: boolean;
 }
 const SOLDIER_LOOK: AvatarLook = { armed: true, trim: '#232322', pants: '#30302e', boots: '#151515' };
 /** Hora de almoçar colleagues: the same figure, white from head to toe and unarmed. */
@@ -113,12 +132,17 @@ export const FESTIVE_SOLDIER_LOOK: AvatarLook = { ...SOLDIER_LOOK, festive: true
 /** The colleague at Christmas, dressed the same way. */
 export const FESTIVE_COLLEAGUE_LOOK: AvatarLook = { ...COLLEAGUE_LOOK, festive: true };
 
-/** How a player looks: on a `festive` map the Christmas kit picked from the name wins over the chosen outfit. */
+/** The trousers of a team-mode figure, as a share of the team colour (a tuning value). */
+export const TEAM_TROUSER_SHADE = 0.45;
+
+/** How a player looks: on a `festive` map the Christmas kit picked from the name wins over the chosen outfit. In a team mode the outfit keeps only its ornaments: the body and the team colour stay the soldier's. */
 export function playerLook(outfit: OutfitId, festive: boolean, teams = false): AvatarLook {
-  if (festive) return FESTIVE_SOLDIER_LOOK;
+  const team: Pick<AvatarLook, 'team'> = teams ? { team: true } : {};
+  if (festive) return { ...FESTIVE_SOLDIER_LOOK, ...team };
   const kit = outfitKitFor(outfit);
-  if (!kit) return SOLDIER_LOOK;
-  return { ...SOLDIER_LOOK, outfit, helmet: kit.helmet, shirt: shirtColorFor(kit, teams) ?? undefined, trim: kit.trim, pants: kit.pants, boots: kit.boots };
+  if (!kit) return teams ? { ...SOLDIER_LOOK, ...team } : SOLDIER_LOOK;
+  if (teams) return { ...SOLDIER_LOOK, outfit, ...team };
+  return { ...SOLDIER_LOOK, outfit, helmet: kit.helmet, shirt: kit.shirt?.color, trim: kit.trim, pants: kit.pants, boots: kit.boots };
 }
 /** Shoulder pivot of each arm, under the shoulder pad (the pad is centred on x = ±14, the torso edge is ±12). Model units, tuning. */
 const SHOULDER_X = 13;
@@ -248,6 +272,8 @@ export class Avatar {
   private vest: THREE.Mesh | null = null;
   /** Gives the outfit's torso meshes the shape they take over or without a vest. */
   private dressTorso: (vested: boolean) => void = () => {};
+  private terminalCursor?: THREE.Mesh;
+  private cursorSeconds = 0;
   private shieldT = 0;
   /** The shield on the left arm while another gun is in hand (a carrier whose weapon in hand is not the shield). */
   private shieldProp: WeaponModel | null = null;
@@ -269,6 +295,8 @@ export class Avatar {
   private seatT = 0;
   /** The knee of each leg of a sitting figure, left then right; none on a figure that cannot sit. */
   private readonly knees: THREE.Group[] = [];
+  /** Whether this figure is on the viewer's team, which decides the shape of its tag (see `setAlly`). */
+  private ally = false;
 
   readonly name: string;
   readonly color: string;
@@ -280,14 +308,16 @@ export class Avatar {
     this.look = look;
     const kit = look.outfit === undefined ? null : outfitKitFor(look.outfit);
     const parts = kit ? outfitParts(kit, look.shirt !== undefined) : null;
+    const feet = look.team ? null : parts?.feet ?? null;
     const uniform = look.uniform === undefined ? null : UNIFORMS[look.uniform];
     const cutPart = uniform ? clothPart : part;
     const body = this.mat(uniform ? clothMaterialParams(uniform.cloth) : { color, roughness: 0.6 });
     const headBody = uniform ? this.mat({ color: uniform.skin, roughness: 0.75 }) : look.helmet === undefined ? body : this.mat({ color: look.helmet, roughness: 0.6 });
     const dark = this.mat({ color: look.trim, roughness: 0.8 });
-    const pants = this.mat(uniform ? clothMaterialParams(uniform.trousers) : { color: look.pants, roughness: 0.9 });
+    const pants = this.mat(uniform ? clothMaterialParams(uniform.trousers) : { color: look.team ? new THREE.Color(color).multiplyScalar(TEAM_TROUSER_SHADE) : look.pants, roughness: 0.9 });
     const hands = uniform ? this.mat({ color: uniform.gloves, roughness: 0.9 }) : dark;
-    const lime = this.mat({ color: '#a5fa00', emissive: '#a5fa00', emissiveIntensity: 0.9 });
+    const strip = look.team ? color : '#a5fa00';
+    const lime = this.mat({ color: strip, emissive: strip, emissiveIntensity: 0.9 });
     const visor = this.mat({ color: uniform?.lens ?? '#0b0c0b', roughness: 0.1, metalness: 0.8, emissive: uniform?.glow ?? '#1d2f05', emissiveIntensity: 1 });
     const boots = this.mat({ color: look.boots, roughness: 0.9 });
 
@@ -316,7 +346,7 @@ export class Avatar {
         this.knees.push(knee);
       } else {
         cutPart(leg, 9, 28, 10, pants, 0, -14, 0);
-        if (!parts?.feet) part(leg, 10, 5, 12.8, boots, 0, -29.5, -1.6);
+        if (!feet) part(leg, 10, 5, 12.8, boots, 0, -29.5, -1.6);
       }
       if (!uniform) part(leg, 9.4, 4, 2, dark, 0, -12, -5.2);
       this.root.add(leg);
@@ -363,6 +393,10 @@ export class Avatar {
     if (parts) {
       const kitMaterial = this.mat({ vertexColors: true, roughness: 0.85 });
       this.head.add(outfitMesh(parts.head, kitMaterial));
+      if (kit?.key === 'open-terminal') {
+        this.terminalCursor = part(this.head, 2, 3, 0.5, this.mat({ color: 0x88ffac }), 4.5, 8, -8.7);
+        this.terminalCursor.name = 'terminal-cursor';
+      }
       const torso = parts.torso && outfitMesh(parts.torso, kitMaterial);
       const shirt = parts.shirt && outfitMesh(parts.shirt, this.mat({ color: look.shirt ?? color, roughness: 0.85 }));
       for (const mesh of [torso, shirt]) if (mesh) this.upper.add(mesh);
@@ -378,9 +412,9 @@ export class Avatar {
           }
         };
       }
-      if (parts.feet) {
+      if (feet) {
         const feetMaterial = this.mat({ vertexColors: true, roughness: 0.85 });
-        for (const leg of [this.legL, this.legR]) leg.add(outfitMesh(parts.feet, feetMaterial));
+        for (const leg of [this.legL, this.legR]) leg.add(outfitMesh(feet, feetMaterial));
       }
     }
 
@@ -421,7 +455,7 @@ export class Avatar {
     this.canopy.visible = false;
     this.root.add(this.canopy);
 
-    const tm = new THREE.SpriteMaterial({ map: nameTexture(name, color), depthWrite: false, sizeAttenuation: false, transparent: true });
+    const tm = new THREE.SpriteMaterial({ map: nameTexture(name, color, false), depthWrite: false, sizeAttenuation: false, transparent: true });
     this.tag = new THREE.Sprite(tm);
     this.tag.scale.set(0.16, 0.035, 1);
     this.tag.position.y = 90;
@@ -574,9 +608,24 @@ export class Avatar {
     this.tag.visible = v;
   }
 
+  /** Draws the tag as a teammate's (a pill in the team colour with a chevron) or an enemy's. Redraws only when the relation changes, and releases the texture it replaces. */
+  setAlly(ally: boolean): void {
+    if (ally === this.ally) return;
+    this.ally = ally;
+    const material = this.tag.material as THREE.SpriteMaterial;
+    const replaced = material.map;
+    material.map = nameTexture(this.name, this.color, ally);
+    material.needsUpdate = true;
+    replaced?.dispose();
+  }
+
   update(dt: number, p: AvatarPose): void {
     this.coughT = stepBlend(this.coughT, p.coughFor !== undefined, dt);
     this.fallT = stepBlend(this.fallT, p.fallen === true, dt, FALL_BLEND_SECONDS);
+    if (this.terminalCursor) {
+      this.cursorSeconds = (this.cursorSeconds + dt) % 1;
+      this.terminalCursor.visible = this.cursorSeconds < 0.5;
+    }
     this.crouchT = stepBlend(this.crouchT, p.stance === STANCE.CROUCH, dt);
     this.sprintT = stepBlend(this.sprintT, p.sprinting, dt);
     this.slideT = stepBlend(this.slideT, p.sliding, dt);

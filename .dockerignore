@@ -4,6 +4,7 @@ client
 !client/package.json
 .git
 .vercel
+.worktrees
 .playwright-mcp
 tools
 *.md

@@ -14,7 +14,7 @@ test('the screen is titled and labelled in Portuguese with a radio group of card
   assert.match(screen, /text: 'voltar'/);
 });
 
-test('the outfits stand on three shelves with their headings', () => {
+test('the outfits stand on four shelves with their headings', () => {
   assert.match(screen, /SHELVES\.map/);
   assert.match(screen, /role: 'radiogroup'/);
   assert.match(screen, /role: 'group'/);

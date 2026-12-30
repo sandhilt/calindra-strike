@@ -484,13 +484,31 @@ const SIGNS: Record<StoreBrand, (g: G, christmas?: boolean) => void> = {
   },
   ipera(g) {
     panel(g, '#f5f6f8');
-    // A pear drawn in code, in graphite: a bigger round base, a smaller top and a stem.
+    // A pear drawn in code, in graphite: a narrow neck flaring into a wide, dimpled bottom, with a bent stem and a leaf.
     g.fillStyle = '#2b2f36';
     g.beginPath();
-    g.arc(96, 150, 46, 0, Math.PI * 2);
-    g.arc(96, 92, 30, 0, Math.PI * 2);
+    g.moveTo(96, 70);
+    g.bezierCurveTo(120, 68, 123, 90, 125, 108);
+    g.bezierCurveTo(128, 128, 148, 136, 147, 163);
+    g.bezierCurveTo(146, 190, 126, 202, 110, 199);
+    g.quadraticCurveTo(102, 199, 96, 197);
+    g.quadraticCurveTo(90, 199, 82, 199);
+    g.bezierCurveTo(66, 202, 46, 190, 45, 163);
+    g.bezierCurveTo(44, 136, 64, 128, 67, 108);
+    g.bezierCurveTo(69, 90, 72, 68, 96, 70);
     g.fill();
-    g.fillRect(93, 46, 6, 18);
+    g.strokeStyle = '#2b2f36';
+    g.lineWidth = 7;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(95, 72);
+    g.quadraticCurveTo(93, 52, 104, 40);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(102, 55);
+    g.quadraticCurveTo(116, 31, 145, 40);
+    g.quadraticCurveTo(131, 66, 102, 55);
+    g.fill();
     label(g, 'iPera', W / 2 + 56, 104, 96, '#2b2f36', 'Arial, Helvetica, sans-serif', 300, 'bold');
     label(g, 'CELULARES · NOTEBOOKS · ACESSÓRIOS', W / 2 + 56, 196, 22, '#6b7280', 'Arial, sans-serif', 300, 'bold');
   },

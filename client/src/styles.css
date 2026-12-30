@@ -1309,6 +1309,12 @@ input:focus-visible {
 .eyelid.top { top: 0; border-radius: 0 0 50% 50% / 0 0 60px 60px; }
 .eyelid.bottom { bottom: 0; border-radius: 50% 50% 0 0 / 60px 60px 0 0; }
 
+/* The base's hazards at the edge of the screen (`hazard-edges.ts`): frost, a shock's blue and a fire's heat. */
+.hazard-edge { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.hazard-edge.frost { box-shadow: inset 0 0 140px 50px #dff4ff; }
+.hazard-edge.shock { background: #bfe6ff18; box-shadow: inset 0 0 160px 50px #58b6ff; }
+.hazard-edge.heat { background: radial-gradient(#ff6a0022, #ff3a0077); }
+
 .protect-vignette {
   position: absolute;
   inset: 0;

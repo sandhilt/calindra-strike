@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- In the Base Militar the edge of the viewer’s screen frosts over with the cold, turns orange when a fire burns them and blue when a shock hits (`client/src/game/hazard-edges.ts`, `.hazard-edge` in `styles.css`). The shock trembles less with reduced motion. The green veil and the eyelids of the infection were already there. Client only.
 - Base Militar turrets draw what they do: a yellow tracer from the barrels to the zombie hit (`turretRound`, `TURRET_ROUND` in the shared tracer pool), and a faint red fan on the ground over the arc and range of each live turret (`QualityProfile.fx.turretFan`, high and low only). Client only.
 - The four guns of the Base Militar armoury lie on one lit wall board in place of four lockers (`gunBoard` in `client/src/game/render/base-reward-models.ts`). The places to take them are the same. Client only.
 - The yard of the Base Militar has a fuel cistern marked INFLAMÁVEL on each half in place of a plain olive block (`base-dressing.ts`). The solid box is the same, now hidden.

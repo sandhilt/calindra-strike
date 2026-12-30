@@ -258,6 +258,7 @@ import { weatherBedLevels } from './weather-bed.ts';
 import { NO_OUTFIT, lavaDrains, onDuct, type OutfitId } from '@calindra-strike/shared';
 import { avatarsNeedRebuild, sidesRepainted } from './look-rebuild.ts';
 import { AntidoteView } from './render/antidote.ts';
+import { hazardEdges, HazardEdgeOverlay, NO_EDGES } from './hazard-edges.ts';
 import { SickOverlay, sickView, DOWN_EYE_SHARE, DOWN_ROLL_RAD, type Sickness, type SickView } from './sick-view.ts';
 import { CoughChoir, type Cougher } from './cough-choir.ts';
 import { ZombieTalkCues } from './zombie-talk.ts';
@@ -627,6 +628,7 @@ export class ClientGame {
   /** Who got up as a zombie, and the server ms they did. */
   private readonly risenAt = new Map<number, number>();
   private sickOverlay?: SickOverlay;
+  private hazardEdgeOverlay?: HazardEdgeOverlay;
   private readonly choir = new CoughChoir();
   /** Zombie process: the line on the air (`zt`), its cues, and the caption that shows it over the speaker. */
   private talkRow: ZombieTalkRow | null = null;
@@ -2430,6 +2432,7 @@ export class ClientGame {
       this.hud.setUnderwater(false);
       this.hud.setHazardLine(null);
       this.hud.setHazardMeters([]);
+      this.hazardEdgeOverlay?.set(NO_EDGES);
       return;
     }
     const now = this.serverNow();
@@ -2449,7 +2452,18 @@ export class ClientGame {
       this.hud.setHazardMeters([]);
     }
     this.updateGeiger(dt, body?.dose ?? 0);
+    this.updateHazardEdges(body?.cold ?? 0, now);
     this.hazardRepeats(state, places, dt, now);
+  }
+
+  /** Frost, shock and heat at the edge of the viewer's own screen. The layers are built with the first hazard round. */
+  private updateHazardEdges(cold: number, now: number): void {
+    this.hazardEdgeOverlay ??= new HazardEdgeOverlay(this.renderer.domElement);
+    const harm = this.alive && !this.spectator && this.harmShown;
+    this.hazardEdgeOverlay.set(hazardEdges({
+      cold, seconds: this.elapsed, reducedMotion: this.reducedMotion,
+      harm: harm ? { icon: harm.icon, ageMs: HARM_SHOW_MS - (harm.until - now) } : null,
+    }));
   }
 
   /** The Geiger counter: clicks at a rate that grows with the viewer's dose. The crowd rule keeps them to a few a second. */
@@ -4891,6 +4905,7 @@ export class ClientGame {
     this.antidoteView?.dispose();
     this.burnEdge?.dispose();
     this.sickOverlay?.dispose();
+    this.hazardEdgeOverlay?.dispose();
     this.burnView?.dispose();
     this.disposeVolcano();
     this.world?.dispose();

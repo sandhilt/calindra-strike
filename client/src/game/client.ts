@@ -166,7 +166,7 @@ import {
 import { RewardSync, rewardHud } from './base/reward-sync.ts';
 import { rewardPrompt } from './base/reward-prompts.ts';
 import {
-  armingLine, findChime, rewardChips, rewardNotice, rewardSound, rewardSpot, type RewardSound,
+  armingLine, findChime, FIND_CHIME_REPEAT_SECONDS, rewardChips, rewardNotice, rewardSound, rewardSpot, type RewardSound,
 } from './base/reward-texts.ts';
 import { CAB_NOTICE_MS, cabLine, callLine, canCallCab, inCabOf, LIFT_ANSWER_WINDOW_MS, LIFT_CALL_REACH_UNITS, usePrompt, zombiePanelLine, type CallState } from './base/prompts.ts';
 import { accessGranted, askingName, BLACKOUT_CAPTION, blackoutCountdown, brokenText, CARD_META, cardPicked, deniedText, liftRefusalText, POWER_BACK_CAPTION, spotName, stopName } from './base/texts.ts';
@@ -620,7 +620,8 @@ export class ClientGame {
   /** The base's rewards: their snapshot aged to the clock, their view, the find that chimed last, and the crowd rule of their sounds. */
   private readonly rewards = new RewardSync();
   private rewardsView?: RewardsView;
-  private rewardsChimed: string | null = null;
+  /** Seconds until the hidden find's chime may sound again (`chimeFind`). */
+  private findChimeIn = 0;
   /** The viewer's dog barks while a zombie is in its reach (`dog-barks.ts`). */
   private readonly dogBarks = new DogBarks(Math.random);
   /** The continuous sounds of the hazards that run: sprinklers in a sealed room, a leak, a loose cable (`hazard-loops.ts`). */
@@ -1337,7 +1338,7 @@ export class ClientGame {
       this.scene.add(this.rewardsView.group);
     }
     this.rewards.reset();
-    this.rewardsChimed = null;
+    this.findChimeIn = 0;
     this.geigerDue = 0;
     this.flying = { jet: false, heli: false };
     this.rotorLoop?.stop();
@@ -2595,7 +2596,7 @@ export class ClientGame {
     const places = this.map.rewards;
     if (!rows || !places) {
       this.rewards.reset();
-      this.rewardsChimed = null;
+      this.findChimeIn = 0;
       return;
     }
     this.rewards.push(rows, places, this.serverNow());
@@ -2623,7 +2624,7 @@ export class ClientGame {
     this.hud.setObjective(armingLine({
       survivor: this.survivorOnBase(), pistolOnly: this.me.primary === WEAPON.HAMMER, active: state.active,
     }));
-    this.chimeFind(state, places, now);
+    this.chimeFind(state, places, now, dt);
     this.updateDogBarks(state, dt);
   }
 
@@ -2643,15 +2644,14 @@ export class ClientGame {
       .map((r) => ({ x: r.last.x, y: r.last.y, z: r.last.z }));
   }
 
-  /** The hidden find's soft chime, once per find, placed at its nook, when the viewer comes near it. */
-  private chimeFind(state: RewardState, places: BaseRewards, now: number): void {
-    if (!state.boon) this.rewardsChimed = null;
+  /** The hidden find's soft chime, placed at its nook: it repeats while the viewer is near it on its floor, as the preview's ping does. */
+  private chimeFind(state: RewardState, places: BaseRewards, now: number, dt: number): void {
+    this.findChimeIn -= dt;
+    if (this.findChimeIn > 0) return;
+    this.findChimeIn = FIND_CHIME_REPEAT_SECONDS;
     if (!this.alive || this.spectator) return;
-    const due = findChime(state, places, this.me, this.rewardsChimed);
-    if (due && this.rewardCrowd.allow('chime', now)) {
-      this.rewardsChimed = due.key;
-      this.sfx.loot(due.spot);
-    }
+    const due = findChime(state, places, this.me);
+    if (due && this.rewardCrowd.allow('chime', now)) this.sfx.loot(due.spot);
   }
 
   /** A reward's event: its notice for the viewer, and its sound where it happened, through the crowd rule. */
@@ -3033,7 +3033,7 @@ export class ClientGame {
     this.zombieRound = null;
     this.desertWeatherCall.step(null);
     this.rewards.reset();
-    this.rewardsChimed = null;
+    this.findChimeIn = 0;
     this.infection = undefined;
     this.myCoughAt = 0;
     this.myFallAt = 0;

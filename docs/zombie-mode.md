@@ -146,6 +146,8 @@ Chosen (sound): hail taps on the ground and roofs in the weather bed, heard only
 
 Chosen (sound): under the flood water the viewer hears a drowning gurgle, repeated while submerged. Client only.
 
+Chosen (sound): the hidden find chimes every 2.6 s within 900 units of its nook, on the same floor, and gets softer with distance. Client only.
+
 ## Turrets and Code Red
 
 Decided:

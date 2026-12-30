@@ -38,18 +38,17 @@ test('reward sounds are placed at the cache, the locker, the core and the statio
   assert.equal(rewardSpot({ kind: 'reactor-item', target: 2, item: 'boron' }, places), null);
 });
 
-test('the find chimes once when the viewer comes near its nook, and a find that is gone chimes nothing', () => {
+test('the find chimes near its nook on its floor, and a find that is gone or out of reach chimes nothing', () => {
   const places = getMaps().find((map) => map.id === 'base')?.rewards;
   if (!places) throw new Error('Base Militar has reward places');
   const near = { ...places.nooks[2], x: places.nooks[2].x + 10 };
   const state = readRewards({ a: 1, f: [0, 2, 0] }, places);
-  const far = { x: places.nooks[2].x + FIND_CHIME_UNITS + 50, y: 0, z: places.nooks[2].z };
-  assert.equal(findChime(state, places, far, null), null);
-  const due = findChime(state, places, near, null);
-  assert.equal(due?.key, `2:${state.boon?.kind}`);
-  assert.deepEqual(due?.spot, places.nooks[2]);
-  assert.equal(findChime(state, places, near, due?.key ?? null), null, 'the same find does not chime twice');
-  assert.equal(findChime(readRewards({ a: 1 }, places), places, near, null), null, 'a find that is gone chimes nothing');
+  assert.deepEqual(findChime(state, places, near)?.spot, places.nooks[2]);
+  const far = { ...places.nooks[2], x: places.nooks[2].x + FIND_CHIME_UNITS + 50 };
+  assert.equal(findChime(state, places, far), null);
+  const upstairs = { ...near, y: near.y + 200 };
+  assert.equal(findChime(state, places, upstairs), null, 'another floor does not hear it');
+  assert.equal(findChime(readRewards({ a: 1 }, places), places, near), null, 'a find that is gone chimes nothing');
 });
 
 test('the HUD chips are the buffs with seconds left, the heat while hot and the items carried, and the arming line only for a survivor with the hammer', () => {

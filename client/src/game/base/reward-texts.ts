@@ -63,8 +63,12 @@ function assertNever(value: never): never {
   throw new Error(`Unhandled reward event: ${JSON.stringify(value)}`);
 }
 
-/** How near the hidden find must be, horizontally, before its soft chime plays once (a tuning value, in units). */
-export const FIND_CHIME_UNITS = 220;
+/** How near the hidden find must be, horizontally, before its soft chime sounds (units), the preview's ear range. */
+export const FIND_CHIME_UNITS = 900;
+/** The chime repeats this often while the viewer is near (seconds), the preview's ping (tuning value). */
+export const FIND_CHIME_REPEAT_SECONDS = 2.6;
+/** A find on another floor does not chime: the floors of the base are farther apart than this (units, the preview's rule). */
+const FIND_CHIME_FLOOR_UNITS = 110;
 
 /** Sounds the rewards make, as the client's `Sfx` plays them. */
 export type RewardSound = 'deploy' | 'loot' | 'pickup' | 'rumble' | 'boom' | 'beep' | 'denied' | 'click' | 'fanfare';
@@ -101,18 +105,15 @@ export function rewardSpot(event: RewardEvent, places: BaseRewards): Vec3 | null
 }
 
 /**
- * The hidden find's chime, once per find: the key of the find when the viewer is near its nook and it has not chimed yet.
- * `chimed` is the key that already chimed. A find that is gone gives null.
+ * Where the hidden find's chime sounds: its nook, when the viewer is near it on the same floor. A find that is gone, or
+ * one out of reach, gives null. The client repeats the chime on its timer, so this only decides whether it may sound.
  */
-export function findChime(
-  state: RewardState, places: BaseRewards, at: Vec3, chimed: string | null,
-): { readonly key: string; readonly spot: Vec3 } | null {
+export function findChime(state: RewardState, places: BaseRewards, at: Vec3): { readonly spot: Vec3 } | null {
   const boon = state.boon;
   if (!boon) return null;
-  const key = `${boon.nook}:${boon.kind}`;
   const spot = places.nooks[boon.nook];
-  if (key === chimed || Math.hypot(at.x - spot.x, at.z - spot.z) >= FIND_CHIME_UNITS) return null;
-  return { key, spot };
+  if (Math.abs(at.y - spot.y) >= FIND_CHIME_FLOOR_UNITS || Math.hypot(at.x - spot.x, at.z - spot.z) >= FIND_CHIME_UNITS) return null;
+  return { spot };
 }
 
 const BUFF_NAME: Record<RewardHudData['buffs'][number]['kind'], string> = {

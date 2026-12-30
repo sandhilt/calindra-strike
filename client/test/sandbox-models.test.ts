@@ -83,6 +83,23 @@ test('a standing tube faces the aisle through its yaw: its plate is on the front
   assert.ok(Math.abs(plate.x - tube.x) < 1e-6 && plate.z > tube.z, 'the first row faces +z, into the aisle');
 });
 
+test('the plate of a dead one leans on the floor before its tube, with its name up and toward the aisle', () => {
+  const lying = BASE_SANDBOX.tubes.filter((tube) => tube.lying);
+  assert.ok(lying.length > 0);
+  for (const tube of lying) {
+    const matrix = models.plateMatrix(tube, BASE_SANDBOX.room.y);
+    const at = new THREE.Vector3().setFromMatrixPosition(matrix);
+    const normal = new THREE.Vector3(0, 0, 1).transformDirection(matrix);
+    const up = new THREE.Vector3(0, 1, 0).transformDirection(matrix);
+    assert.ok(normal.z * tube.z < 0 && normal.y > 0.5, `faces up and to the aisle at ${tube.x}`);
+    assert.ok(up.y > 0.3, 'the letters stand upright');
+    assert.ok(Math.hypot(at.x - tube.x, at.z - tube.z) > models.TUBE.baseBottom, 'outside the glass');
+    const plate = models.plateGeometry().applyMatrix4(matrix);
+    plate.computeBoundingBox();
+    assert.ok(plate.boundingBox && plate.boundingBox.min.y > BASE_SANDBOX.room.y, 'above the floor');
+  }
+});
+
 test('the name atlas holds one cell per creature and the plate maps into its cell', () => {
   const cells = Array.from({ length: 18 }, (_, wire) => models.atlasCell(wire));
   assert.equal(new Set(cells.map((cell) => `${cell.ox},${cell.oy}`)).size, 18, 'no two creatures share a cell');

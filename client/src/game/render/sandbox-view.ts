@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SPECIMEN_NAMES, sandboxOccupants, wakefulness, type BaseSandbox, type SandboxState, type SandboxTube, type Vec3 } from '@calindra-strike/shared';
+import { SPECIMEN_NAMES, everyoneAlive, sandboxOccupants, sandboxThisRound, type BaseSandbox, type SandboxState, type SandboxTube, type Vec3 } from '@calindra-strike/shared';
 import { disposeMeshes } from './dispose-meshes.ts';
 import { NEON, neonLevel, scare } from './creatures/neon.ts';
 import { CreatureHalo } from './creatures/neon-halo.ts';
@@ -10,7 +10,7 @@ import { type QualityProfile } from './quality.ts';
 import * as models from './sandbox-models.ts';
 import type { Part, PartKey } from './sandbox-models.ts';
 import {
-  agitationOf, easeWake, eyesOpen, fitScale, inRange, lampOf, lungeRoom, motionSpeed, neonHot, pickToBuild, processLines, sleepersThisFrame,
+  agitationOf, easeWake, eyesOpen, fitScale, inRange, lampOf, lungeRoom, motionSpeed, neonHot, pickToBuild, processLines, sleepersThisFrame, wakeOf,
 } from './sandbox-motion.ts';
 
 /** What the view draws each frame: the creature in the reactor (this room holds the others), the room's state and the scene time. */
@@ -103,11 +103,58 @@ interface Sleeper {
 }
 
 /**
- * The Sandbox room: the tubes with their glass, bases and name plates, the broken ones with their glass and slime, the
+ * The Sandbox, wrecked or clean as the round finds it. The two rooms share few pieces, so the one on show is built anew when
+ * a round changes it, and only once somebody is near.
+ */
+export class SandboxView {
+  readonly group = new THREE.Group();
+  private readonly places: BaseSandbox;
+  private profile: QualityProfile;
+  private room: SandboxRoom;
+  private clean = false;
+
+  constructor(places: BaseSandbox, profile: QualityProfile) {
+    this.places = places;
+    this.profile = profile;
+    this.group.name = 'sandbox';
+    this.room = this.open(places);
+  }
+
+  setQuality(profile: QualityProfile): void {
+    this.profile = profile;
+    this.room.setQuality(profile);
+  }
+
+  update(picture: SandboxPicture, dt: number, eye: Vec3): void {
+    const clean = everyoneAlive(picture.specimen);
+    if (clean !== this.clean && this.room.near(eye)) {
+      this.room.dispose();
+      this.clean = clean;
+      this.room = this.open(sandboxThisRound(this.places, picture.specimen));
+    }
+    this.room.update(picture, dt, eye);
+    this.group.visible = this.room.group.visible;
+  }
+
+  dispose(): void {
+    this.room.dispose();
+    this.group.removeFromParent();
+  }
+
+  private open(places: BaseSandbox): SandboxRoom {
+    const room = new SandboxRoom(places, this.profile);
+    this.group.add(room.group);
+    this.group.visible = room.group.visible;
+    return room;
+  }
+}
+
+/**
+ * The room of one kind of round: the tubes with their glass, bases and name plates, the broken ones with their glass and slime, the
  * props and the console, and the creatures that sleep in the tubes. Creatures are built one per frame, nearest first, and
  * only while the eye is near the room on its floor. Nothing is built or animated while the eye is far.
  */
-export class SandboxView {
+class SandboxRoom {
   readonly group = new THREE.Group();
   private readonly places: BaseSandbox;
   private profile: QualityProfile;
@@ -123,7 +170,6 @@ export class SandboxView {
   private readonly lamps: THREE.InstancedMesh;
   private readonly drips: THREE.InstancedMesh;
   private readonly plateUv: THREE.BufferAttribute;
-  private readonly plateTubes: readonly number[];
   private readonly screen: THREE.Mesh;
   private screenTexture: THREE.CanvasTexture | null = null;
   private screenKey = '';
@@ -146,9 +192,8 @@ export class SandboxView {
     this.anchor = { x: (room.minX + room.maxX) / 2, y: room.y, z: (room.minZ + room.maxZ) / 2 };
     this.sleepers = places.tubes.map(() => null);
     this.wake = places.tubes.map(() => 0);
-    this.group.name = 'sandbox';
+    this.group.name = 'sandbox-room';
     this.materials = this.createMaterials();
-    this.plateTubes = places.tubes.flatMap((tube, index) => (tube.lying ? [] : [index]));
     this.buildStatic();
     this.plateUv = this.buildPlates();
     this.lamps = this.buildStatusLamps();
@@ -173,10 +218,14 @@ export class SandboxView {
     if (profile.sandboxMist !== (this.mist !== null)) this.setMist(profile.sandboxMist);
   }
 
+  near(eye: Vec3): boolean {
+    return inRange(eye, this.anchor, this.places.room.height);
+  }
+
   /** Draws the room for the eye. Far away or on another floor, it skips all the work and releases its creatures after a while. */
   update(picture: SandboxPicture, dt: number, eye: Vec3): void {
     if (this.disposed) return;
-    const near = inRange(eye, this.anchor, this.places.room.height);
+    const near = this.near(eye);
     this.group.visible = near;
     if (!near) {
       this.away += dt;
@@ -229,13 +278,13 @@ export class SandboxView {
 
   /** Static pieces, merged into one mesh per material: the bases and caps, the props, the glass, the grille. */
   private buildStatic(): void {
-    const { room, tubes, broken, trailEnd } = this.places;
+    const { room, tubes, broken, spare, trailEnd } = this.places;
     const floorY = room.y;
     const byKey = new Map<PartKey, Part[]>();
     const add = (parts: readonly Part[]) => {
       for (const part of parts) byKey.set(part.key, [...(byKey.get(part.key) ?? []), part]);
     };
-    tubes.forEach((tube) => add(models.tubeMetal(tube, floorY, false)));
+    for (const tube of [...tubes, ...spare]) add([...models.tubeMetal(tube, floorY, false), ...models.crateParts(tube, floorY)]);
     broken.forEach((tube, index) => {
       add(models.tubeMetal(tube, floorY, true));
       add([models.tornCable(tube, floorY)]);
@@ -245,8 +294,9 @@ export class SandboxView {
       this.buildPuddle(tube, floorY, index);
       this.buildTrail(tube, trailEnd, floorY, index);
     });
-    add(tubes.filter(({ lying }) => lying).map((tube, index) => models.spilled(tube, floorY, index)));
+    add(tubes.filter(({ lying }) => lying).flatMap((tube, index) => [models.spilled(tube, floorY, index), models.floorPlateBack(tube, floorY)]));
     add(models.propParts(floorY));
+    add(broken.length > 0 ? models.wreckedParts(floorY) : models.tidyParts(floorY));
     add(models.ductGrille(trailEnd, floorY));
     for (const [key, parts] of byKey) {
       if (key === 'tubeGlass' || key === 'jar') continue;
@@ -276,14 +326,14 @@ export class SandboxView {
 
   private buildPlates(): THREE.BufferAttribute {
     const floorY = this.places.room.y;
-    const parts = this.plateTubes.map((index) => ({ key: 'plate' as const, geometry: models.plateGeometry(), matrix: models.plateMatrix(this.places.tubes[index], floorY) }));
+    const parts = this.places.tubes.map((tube) => ({ key: 'plate' as const, geometry: models.plateGeometry(), matrix: models.plateMatrix(tube, floorY) }));
     const geometry = this.own(models.union(parts));
     const uv = geometry.getAttribute('uv');
     if (!(uv instanceof THREE.BufferAttribute)) throw new Error('plates need a plain uv attribute');
     const plates = new THREE.Mesh(geometry, this.materials.plate);
     plates.name = 'sandbox-plates';
     this.group.add(plates);
-    this.plateTubes.forEach((_, slot) => models.setPlateName(uv, slot, 0));
+    this.places.tubes.forEach((_, slot) => models.setPlateName(uv, slot, 0));
     return uv;
   }
 
@@ -325,10 +375,11 @@ export class SandboxView {
     if (this.layers) dropLayers(this.layers);
     this.layers = null;
     if (!on) return;
-    const { tubes, broken, room } = this.places;
-    const glass = new THREE.InstancedMesh(models.glassGeometry(), this.materials.tubeGlass, tubes.length);
+    const { tubes, broken, spare, room } = this.places;
+    const whole = [...tubes, ...spare];
+    const glass = new THREE.InstancedMesh(models.glassGeometry(), this.materials.tubeGlass, whole.length);
     glass.name = 'sandbox-glass';
-    tubes.forEach((tube, i) => glass.setMatrixAt(i, models.tubeFrame(tube, room.y)));
+    whole.forEach((tube, i) => glass.setMatrixAt(i, models.tubeFrame(tube, room.y)));
     const standing = tubes.filter(({ lying }) => !lying);
     const liquid = new THREE.InstancedMesh(models.liquidGeometry(), new THREE.MeshStandardMaterial({ color: 0x1fa88a, emissive: 0x0d5a48, emissiveIntensity: 0.4, roughness: 0.2, transparent: true, opacity: 0.17, depthWrite: false }), standing.length);
     liquid.name = 'sandbox-tank-liquid';
@@ -337,14 +388,14 @@ export class SandboxView {
     bubbles.name = BUBBLES;
     bubbles.frustumCulled = false;
     placeBubbles(bubbles, standing, room.y, 0);
-    const shards = new THREE.Mesh(models.union(broken.flatMap((tube, index) => models.shardParts(tube, room.y, index))), this.materials.tubeGlass);
-    shards.name = 'sandbox-broken-glass';
+    const shards = broken.length > 0 ? [new THREE.Mesh(models.union(broken.flatMap((tube, index) => models.shardParts(tube, room.y, index))), this.materials.tubeGlass)] : [];
+    for (const mesh of shards) mesh.name = 'sandbox-broken-glass';
     const jars = new THREE.Mesh(models.union(models.propParts(room.y).filter(({ key }) => key === 'jar')), this.materials.jar);
     jars.name = 'sandbox-jar';
     const pool = new THREE.Mesh(new THREE.CircleGeometry(46, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: COLOUR.lamp, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     pool.visible = false;
     pool.name = LAMP_POOL;
-    const meshes = [liquid, bubbles, glass, shards, jars, pool];
+    const meshes = [liquid, bubbles, glass, ...shards, jars, pool];
     this.layers = { meshes, owned: [glass, liquid, bubbles, liquid.material, bubbles.material, pool.material, ...meshes.map(({ geometry }) => geometry)] };
     this.group.add(...meshes);
   }
@@ -409,12 +460,12 @@ export class SandboxView {
     this.sleepers.forEach((sleeper, tube) => {
       if (sleeper && sleeper.wire !== this.occupants[tube]) this.release(tube);
     });
-    this.plateTubes.forEach((tube, slot) => models.setPlateName(this.plateUv, slot, this.occupants[tube] ?? 0));
+    this.occupants.forEach((wire, tube) => models.setPlateName(this.plateUv, tube, wire));
   }
 
   private easeWakes(dt: number, state: SandboxState): void {
     this.wake.forEach((wake, tube) => {
-      this.wake[tube] = easeWake(wake, wakefulness(state, tube), dt);
+      this.wake[tube] = easeWake(wake, wakeOf(state, this.places.tubes[tube], tube), dt);
     });
   }
 
@@ -557,7 +608,7 @@ export class SandboxView {
   }
 
   private updateScreen(state: SandboxState): void {
-    const rows = processLines(state, this.places.tubes.length).map(({ tube, status }) => ({ name: SPECIMEN_NAMES[this.occupants[tube] ?? 0] ?? '', status }));
+    const rows = processLines(state, this.places.tubes).map(({ tube, status }) => ({ name: SPECIMEN_NAMES[this.occupants[tube] ?? 0] ?? '', status }));
     const key = rows.map((row) => `${row.name} ${row.status}`).join('|');
     if (key === this.screenKey) return;
     this.screenKey = key;

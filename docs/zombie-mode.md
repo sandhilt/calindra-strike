@@ -199,12 +199,15 @@ Decided (2026-12-30, the owner):
 - The creatures that are not in the reactor's tank are in an underground room, locked by a special card, with a mini game.
 - They are in small containers. The room has several props, some containers lie on the floor and some broken ones ooze a viscous liquid.
 - The creatures of the room start asleep. The theme is a horror film.
-- The living ones float in the liquid of a standing tube. Whatever lies on the floor is dead.
+- The living ones float in the liquid of a standing tube. What lies on the floor is dead, except in a clean round.
 - Horror film theme. The creatures keep their own colours: the room does not dim, tint or repaint them.
+- The dead have a name plate too. It leans on the floor before its tube (2026-12-30).
+- Some rounds are clean (2026-12-30). One round in three all seventeen are alive and nothing is spilled. The four lying tubes stand in steel crates as big as their solids (the map's solids never change), full of liquid. The three broken tubes are whole and empty. No puddle, trail, scratch or tipped chair. The reactor's creature decides it (`everyoneAlive`), so the wire does not change.
+- In a clean round the Escalonador still visits only the thirteen standing tubes. The four in crates sleep, and wake with the others on a loss.
 
 Chosen (free to change after play):
 
-- The room is the **Sandbox**, dug out behind the west wall of Ring 1 (one side only), and the game is the **Escalonador**. The seventeen creatures of the room are the specimen list without the one of the tank (`sandboxOccupants`): thirteen alive in the standing tubes, and four dead (`SANDBOX_DEAD`) in the tubes on the floor, dry, with their liquid spilled. The list turns with the creature of the tank, so other ones are dead each round. The dead never wake or move, their lights are out (`uLife`) and the console lists them as `<defunct>`.
+- The room is the **Sandbox**, dug out behind the west wall of Ring 1 (one side only), and the game is the **Escalonador**. The seventeen creatures of the room are the specimen list without the one of the tank (`sandboxOccupants`): thirteen alive in the standing tubes, and in most rounds four dead (`SANDBOX_DEAD`) in the tubes on the floor, dry, with their liquid spilled. The list turns with the creature of the tank, so other ones are dead each round. The dead never wake or move, their lights are out (`uLife`) and the console lists them as `<defunct>`.
 - Its door asks for the **cartão Sandbox** (violet), dealt each round to one of four spots behind no card door: the two barracks, the bunker and Ring 2 west. The root card opens it too. Leaving never asks, not even in a blackout: from the inside a card door opens by hand (`useBarrier`). The ride down to Ring 1 still asks for the yellow card (or the ducts).
 - Survivor bots leave the room alone: its shut door is a wall to them. Zombies claw the door as any other.
 - The Escalonador: after the first zombie rises, one survivor on foot and not ill presses USE at the console. A lamp visits the thirteen standing tubes in order while one creature stirs. USE with the lamp on it is a hit: it sleeps, another stirs ahead of the lamp and the lamp speeds up (0.45, 0.38, 0.32 and 0.25 s a tube). The press also counts on the tube right after, because at 0.25 s a 250 ms reaction lands there (`shared/test/sandbox.test.ts`).
@@ -221,9 +224,9 @@ Chosen (free to change after play):
 - The containers are small (the owner, after a first pass with big glass): the creature fills its glass (`fitScale`, `TUBE` in `sandbox-models.ts`). The solids in `sandbox-room.ts` follow the drawn size.
 - The cold mist on the floor is high and low only (`sandboxMist`). So are the glass, the liquid and its bubbles.
 - Props stand flush to the walls, never in the aisle (`|z| < 60`, `x > -1360`) and never in front of a standing tube. The cable bundles run overhead, above the glass, because the rows' fronts cover the floor between the tubes. `client/test/sandbox-models.test.ts` checks all of it.
-- Lying tubes have no name plate; the plates are on the front of the standing tubes.
+- The plates are on the front of the standing tubes. A dead one's plate leans on the floor before its tube.
 - Files: `client/src/game/render/sandbox-view.ts` (the view), `sandbox-models.ts` (the geometry and the props layout), `sandbox-motion.ts` (the rules, pure), `creatures/specimen-paint.ts` (the paint shared with the reactor's tank). Tests are `client/test/sandbox-*.test.ts`.
-- The explorer shows the room at `?viewer&map=base&sandbox=<state>`, with `state` one of `asleep`, `game`, `awake`, `soothed`, and the close-ups `lamp`, `broken` and `lying`.
+- The explorer shows the room at `?viewer&map=base&sandbox=<state>`, with `state` one of `asleep`, `game`, `awake`, `soothed`, and the close-ups `lamp`, `broken` and `lying`. `sandbox=clean` shows a clean round (all seventeen alive).
 
 For developers: the places are `BASE_SANDBOX` (`shared/src/maps/base/sandbox.ts`), the shell and solids `sandbox-room.ts`, the rules `shared/src/base/sandbox.ts` (pure, the random source injected), run by `RewardsDirector` and sent as `q` in the reward rows.
 

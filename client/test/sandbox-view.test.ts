@@ -92,6 +92,40 @@ test('a stirring creature keeps its tube lamp lit: only the lamp tube shows its 
   view.dispose();
 });
 
+/** Names of the meshes the room shows. */
+function drawn(view: SandboxView): Set<string> {
+  const names = new Set<string>();
+  view.group.traverse((object) => names.add(object.name));
+  return names;
+}
+
+test('a round with nobody dead shows a clean room: no puddle, no trail, no broken glass and no scratch', () => {
+  const view = new SandboxView(BASE_SANDBOX, QUALITY.high);
+  const mess = ['sandbox-puddle', 'sandbox-slime', 'sandbox-slime-trail', 'sandbox-broken-glass', 'sandbox-scratch'];
+  view.update(picture(3, ASLEEP, 0), 1 / 60, NEAR);
+  for (const name of mess) assert.ok(drawn(view).has(name), name);
+  view.update(picture(2, ASLEEP, 0), 1 / 60, FAR);
+  assert.ok(drawn(view).has('sandbox-puddle'), 'nothing is built while nobody is near');
+  view.update(picture(2, ASLEEP, 0), 1 / 60, NEAR);
+  for (const name of mess) assert.ok(!drawn(view).has(name), name);
+  view.update(picture(3, ASLEEP, 0), 1 / 60, NEAR);
+  for (const name of mess) assert.ok(drawn(view).has(name), `${name} is back`);
+  view.dispose();
+});
+
+test('in a clean round every creature floats and wakes', () => {
+  const view = new SandboxView(BASE_SANDBOX, QUALITY.high);
+  for (let frame = 0; frame < 20; frame++) view.update(picture(2, ASLEEP, frame / 60), 1 / 60, NEAR);
+  const rest = BASE_SANDBOX.tubes.map((_, tube) => bodyBox(view, tube));
+  for (let frame = 0; frame < 90; frame++) view.update(picture(2, { kind: 'awake', left: 100 }, frame / 30), 1 / 30, NEAR);
+  BASE_SANDBOX.tubes.forEach((_, tube) => {
+    const box = bodyBox(view, tube);
+    assert.ok(box.min.y > BASE_SANDBOX.room.y + 6, `tube ${tube} touches the bottom`);
+    assert.notDeepEqual(box, rest[tube], `tube ${tube} moves`);
+  });
+  view.dispose();
+});
+
 /** The box a creature fills in the room as it is posed now. */
 function bodyBox(view: SandboxView, tube: number): THREE.Box3 {
   view.group.updateMatrixWorld(true);

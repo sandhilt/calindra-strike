@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { agitateReactor, calmReactor, REACTOR_COOL_TICKS, RESTING_REACTOR } from '../src/base/reactor.ts';
 import {
-  pressSandbox, RESTING_SANDBOX, sandboxOccupants, SANDBOX_IDLE, sandboxView, startSandbox, stepSandbox, wakefulness,
+  everyoneAlive, pressSandbox, RESTING_SANDBOX, sandboxThisRound, tubeSolid, sandboxOccupants, SANDBOX_IDLE, sandboxView, startSandbox, stepSandbox, wakefulness,
   SANDBOX_AWAKE_TICKS, SANDBOX_DEAD, SANDBOX_HITS, SANDBOX_LAMP_TICKS, SANDBOX_MISSES, SANDBOX_SOOTHED_TICKS, SANDBOX_TUBES,
   type SandboxClock, type SandboxResult,
 } from '../src/base/sandbox.ts';
 import { SPECIMEN_NAMES } from '../src/base/specimens.ts';
+import { BASE_SANDBOX } from '../src/maps/base/sandbox.ts';
 import { TICK_RATE } from '../src/constants.ts';
 import { BASE_REWARDS } from '../src/maps/base/rewards.ts';
 
@@ -163,8 +164,31 @@ test('they start asleep, one stirs in the game, and a lost game wakes them all',
   assert.equal(wakefulness({ kind: 'soothed', left: 10 }, 4), 0);
 });
 
-test('the dead on the floor never wake, and each round leaves other ones dead', () => {
-  for (let tube = SANDBOX_TUBES; tube < SANDBOX_TUBES + SANDBOX_DEAD; tube++) assert.equal(wakefulness({ kind: 'awake', left: 10 }, tube), 0);
+test('some rounds find everybody alive: the room is whole, with nothing on the floor and nothing broken', () => {
+  const clean = SPECIMEN_NAMES.map((_, drawn) => drawn).filter(everyoneAlive);
+  assert.equal(clean.length, SPECIMEN_NAMES.length / 3);
+  for (let drawn = 0; drawn < SPECIMEN_NAMES.length; drawn++) {
+    const { tubes, broken, spare } = sandboxThisRound(BASE_SANDBOX, drawn);
+    assert.equal(tubes.length, BASE_SANDBOX.tubes.length);
+    assert.equal(broken.length + spare.length, BASE_SANDBOX.broken.length);
+    const lying = tubes.filter((tube) => tube.lying).length;
+    if (clean.includes(drawn)) {
+      assert.deepEqual([lying, broken.length], [0, 0]);
+      assert.ok(spare.every((tube) => !tube.lying));
+    } else assert.deepEqual([lying, spare.length], [SANDBOX_DEAD, 0]);
+  }
+});
+
+test('a tube stood up again fills the solid of the spot, which is the same in every round', () => {
+  const before = [...BASE_SANDBOX.tubes, ...BASE_SANDBOX.broken];
+  const { tubes, spare } = sandboxThisRound(BASE_SANDBOX, 2);
+  [...tubes, ...spare].forEach((tube, i) => {
+    assert.deepEqual([tube.x, tube.z], [before[i].x, before[i].z]);
+    assert.deepEqual(tube.crate ?? tubeSolid(tube), tubeSolid(before[i]));
+  });
+});
+
+test('each round leaves other ones dead', () => {
   assert.equal(SANDBOX_TUBES + SANDBOX_DEAD, SPECIMEN_NAMES.length - 1);
   const dead = (drawn: number) => sandboxOccupants(drawn).slice(SANDBOX_TUBES);
   assert.notDeepEqual(dead(0), dead(5));

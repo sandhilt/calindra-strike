@@ -1,27 +1,27 @@
 import {
-  BOON_REACH_UNITS, BUFF_KINDS, CACHE_REACH_UNITS, LOCKER_REACH_UNITS, REACTOR_HITS, REACTOR_ITEMS,
-  REACTOR_ITEM_REACH_UNITS, REACTOR_REACH_UNITS, REACTOR_ZONE, USE_HEIGHT_UNITS,
-  canUseRewards, carries, needlePosition, readRewards, rewardChoice, ticksToSeconds, weaponDef,
-  type BaseRewards, type BuffKind, type MapDef, type PlayerState, type ReactorItem, type ReactorNeedle,
-  type ReactorStation, type RewardChoice, type RewardRows, type RewardState, type RewardUser,
+  BUFF_KINDS, REACTOR_HITS, REACTOR_ITEMS, REACTOR_ZONE,
+  carries, needlePosition, readRewards, rewardChoice, ticksToSeconds, weaponDef,
+  type BuffKind, type MapDef, type PlayerState, type ReactorItem, type ReactorNeedle,
+  type ReactorStation, type RewardChoice, type RewardRows, type RewardUser,
 } from '../../shared/src/index.ts';
 
 /**
  * What an agent reads about the base's rewards (get_state `base.rewards`), built from the snapshot's `rw` rows with the
- * same shared rules the server and client use. Only what a person in the same place could see or hear: USE places within
- * reach, the agent's own active buffs and carried reactor items, the reactor heat and (only for the operator) the needle.
- * Empty parts are omitted; null when nothing is present.
+ * same shared rules the server and client use. Only what a person in the same place could see or hear: the one place USE
+ * would answer (`use`), the agent's own active buffs and carried reactor items, the reactor heat and (only for the
+ * operator) the needle. Empty parts are omitted; null when nothing is present.
  */
 
-export type RewardPlace =
-  | { readonly kind: 'locker'; readonly distance: number; readonly weapon: string }
-  | { readonly kind: 'cache'; readonly distance: number; readonly reward: string }
-  | { readonly kind: 'boon'; readonly distance: number; readonly reward: string }
-  | { readonly kind: 'item'; readonly distance: number; readonly item: ReactorItem }
-  | { readonly kind: 'station'; readonly distance: number; readonly station: ReactorStation; readonly action: 'start' | 'press' };
+/** The reward place a USE press would answer, in the words an agent reads: where it is and what the press does there. */
+export interface RewardUse {
+  readonly place: string;
+  readonly answer: string;
+  /** Horizontal distance from the player to the place. */
+  readonly distance: number;
+}
 
 export interface RewardsView {
-  readonly places?: readonly RewardPlace[];
+  readonly use?: { readonly place: string; readonly answer: string; readonly distance: number };
   readonly buffs?: Partial<Readonly<Record<BuffKind, number>>>;
   readonly carried?: readonly ReactorItem[];
   readonly reactor?: {
@@ -37,6 +37,21 @@ export interface RewardsView {
   };
 }
 
+const STATION_NAME: Readonly<Record<ReactorStation, string>> = { tank: 'tanque do reator', core: 'núcleo do reator' };
+
+/** The words for what a reward USE press does: the place, named as the game names it. */
+export function rewardUseOf(choice: RewardChoice): RewardUse {
+  const { answer, distance } = choice;
+  switch (answer.kind) {
+    case 'arm': return { place: `armário de ${weaponDef(answer.weapon).name}`, answer: 'arm', distance };
+    case 'cache': return { place: `cache de ${answer.reward}`, answer: 'cache', distance };
+    case 'boon': return { place: `achado (${answer.reward})`, answer: 'boon', distance };
+    case 'take': return { place: `peça do reator (${answer.item})`, answer: 'take', distance };
+    case 'start':
+    case 'press': return { place: STATION_NAME[answer.station], answer: answer.kind, distance };
+  }
+}
+
 const roundTenth = (v: number): number => Math.round(v * 10) / 10;
 const roundThousandth = (v: number): number => Math.round(v * 1000) / 1000;
 
@@ -50,49 +65,6 @@ function rewardUser(self: PlayerState, selfId: number, zombie: boolean): RewardU
     zombie,
     onFoot: !self.dropping && !self.fallen,
   };
-}
-
-/** Places USE would answer for this player right now, sorted nearest first with `rewardChoice`'s tie-break order. */
-function placesInReach(places: BaseRewards, state: RewardState, user: RewardUser): RewardPlace[] {
-  if (!canUseRewards(user)) return [];
-  const found: { place: RewardPlace; exact: number }[] = [];
-  const add = (at: { x: number; y: number; z: number }, reach: number, build: (distance: number) => RewardPlace): void => {
-    if (Math.abs(user.y - at.y) >= USE_HEIGHT_UNITS) return;
-    const exact = Math.hypot(user.x - at.x, user.z - at.z);
-    if (exact >= reach) return;
-    found.push({ place: build(Math.round(exact)), exact });
-  };
-  for (const [index, locker] of places.lockers.entries()) {
-    if (state.lockers[index] !== 0 || (!state.active && !locker.barracks)) continue;
-    add(locker.at, LOCKER_REACH_UNITS, (distance) => ({ kind: 'locker', distance, weapon: weaponDef(locker.weapon).name }));
-  }
-  for (const [index, cache] of places.caches.entries()) {
-    if (state.caches[index] !== 0 || (!state.active && cache.kind !== 'kit')) continue;
-    add(cache.at, CACHE_REACH_UNITS, (distance) => ({ kind: 'cache', distance, reward: cache.kind }));
-  }
-  if (!state.active) return found.sort((a, b) => a.exact - b.exact).map((entry) => entry.place);
-  if (state.boon) {
-    const { kind, nook } = state.boon;
-    add(places.nooks[nook], BOON_REACH_UNITS, (distance) => ({ kind: 'boon', distance, reward: kind }));
-  }
-  const { reactor } = state;
-  if (reactor.kind !== 'hot') return found.sort((a, b) => a.exact - b.exact).map((entry) => entry.place);
-  for (const item of REACTOR_ITEMS) {
-    const holding = reactor.items[item];
-    if (holding?.kind === 'floor') add(holding.at, REACTOR_ITEM_REACH_UNITS, (distance) => ({ kind: 'item', distance, item }));
-  }
-  const { game, items } = reactor;
-  if (game) {
-    if (game.player === user.id) {
-      const { station } = game;
-      add(places[station], REACTOR_REACH_UNITS, (distance) => ({ kind: 'station', distance, station, action: 'press' }));
-    }
-  } else if (!items.sample && carries(items.reagent, user.id)) {
-    add(places.tank, REACTOR_REACH_UNITS, (distance) => ({ kind: 'station', distance, station: 'tank', action: 'start' }));
-  } else if (state.coreReady) {
-    add(places.core, REACTOR_REACH_UNITS, (distance) => ({ kind: 'station', distance, station: 'core', action: 'start' }));
-  }
-  return found.sort((a, b) => a.exact - b.exact).map((entry) => entry.place);
 }
 
 /** The active reactor needle this player is operating, or null. */
@@ -129,9 +101,12 @@ export function describeRewards(
 ): RewardsView | null {
   if (!rows || !map.rewards) return null;
   const state = readRewards(rows, map.rewards);
-  const places = self ? placesInReach(map.rewards, state, rewardUser(self, selfId, zombie)) : [];
+  const choice = self ? rewardChoiceFor(map, rows, self, selfId, zombie) : null;
+  const use = choice ? rewardUseOf(choice) : null;
+  // Only a living survivor carries buffs, reactor items or works the needle; a zombie reads the heat and the reactor state only.
+  const person = self && !zombie ? self : null;
   const buffs: Partial<Record<BuffKind, number>> = {};
-  if (self) {
+  if (person) {
     const own = state.buffs.find((entry) => entry.id === selfId);
     if (own) {
       for (const kind of BUFF_KINDS) {
@@ -139,17 +114,18 @@ export function describeRewards(
       }
     }
   }
-  const carried = self && state.reactor.kind === 'hot'
-    ? REACTOR_ITEMS.filter((item) => carries(state.reactor.items[item], selfId))
+  const hot = state.reactor.kind === 'hot' ? state.reactor : null;
+  const carried = person && hot
+    ? REACTOR_ITEMS.filter((item) => carries(hot.items[item], selfId))
     : [];
-  const game = self && state.reactor.kind === 'hot' && state.reactor.game?.player === selfId
+  const game = person && state.reactor.kind === 'hot' && state.reactor.game?.player === selfId
     ? state.reactor.game
     : null;
   const hasReactor = state.reactor.kind === 'hot' || state.reactor.heat > 0;
   const hasBuffs = Object.keys(buffs).length > 0;
-  if (!places.length && !hasBuffs && !carried.length && !hasReactor) return null;
+  if (!use && !hasBuffs && !carried.length && !hasReactor) return null;
   return {
-    ...(places.length ? { places } : {}),
+    ...(use ? { use: { ...use, distance: Math.round(use.distance) } } : {}),
     ...(hasBuffs ? { buffs } : {}),
     ...(carried.length ? { carried } : {}),
     ...(hasReactor

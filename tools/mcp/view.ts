@@ -63,7 +63,7 @@ import {
   LUNCH_COLLEAGUES, LUNCH_SEAT_RADIUS_UNITS, LUNCH_USE_RADIUS_UNITS, colleagueFromRow, type Colleague, type LunchEvent,
   floorAt, inSupplyReach, liftAt, liftRideSeconds, needsSupply, supplyKindAt, SUPPLY_COOLDOWN_SECONDS, SUPPLY_KINDS,
   effectiveBalance, priceOf, quoteFactor, zpcQuoteAt,
-  LOOT_LIST_RANGE_UNITS, inLootReach, lootDistance, lootFromRow, type LootSpot,
+  LOOT_LIST_RANGE_UNITS, inLootReach, lootDistance, lootFromRow, type LootSpot, type HazardRows,
   ZOMBIE_TEAM,
 } from '../../shared/src/index.ts';
 import type { BaseSnapshot, EscapeRows, RewardRows } from '../../shared/src/index.ts';
@@ -172,6 +172,8 @@ export interface WorldView {
   escape?: EscapeRows;
   /** The base rewards snapshot field `rw`, while a zombie round is live on a map with rewards. */
   rewards?: RewardRows;
+  /** The base's hazards, snapshot field `hz`, while a zombie round is live on the base. */
+  hazards?: HazardRows;
   held: number[];
   scores: number[][];
   events: ViewEvent[];
@@ -222,6 +224,7 @@ export function decodeSnapshot(v: WorldView, m: Extract<ServerMsg, { t: 'snap' }
   v.base = m.ba;
   v.escape = m.es;
   v.rewards = m.rw;
+  v.hazards = m.hz;
   v.held = m.bc ?? [];
   const carrapeta = carrapetaState(v);
   const team = v.roster.find((r) => r[0] === v.id)?.[3];
@@ -435,7 +438,7 @@ export function renderView(
     airdrops: v.airdrops.map((p) => ({ x: p.x, z: p.z, weapon: weaponDef(p.weapon).name, landed: p.landed, ...describeRelative(p) })),
     loot: describeLoot(v, describeRelative),
     lifts: describeLifts(v, describeRelative),
-    base: describeBaseState(getMap(v.match.map), v.base, v.held, s, v.time, describeRelative, v.escape, v.id, v.rewards, v.match.mode === 'zumbi' && me?.[3] === ZOMBIE_TEAM),
+    base: describeBaseState(getMap(v.match.map), v.base, v.held, s, v.time, describeRelative, v.escape, v.hazards, v.id, v.rewards, v.match.mode === 'zumbi' && me?.[3] === ZOMBIE_TEAM, v.zombie?.phase === 'reboot'),
     supplies: describeSupplies(v, describeRelative),
     bomb: describeBomb(v, world),
     lunch: describeLunch(v, describeRelative),

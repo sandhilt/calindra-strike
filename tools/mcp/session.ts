@@ -20,7 +20,7 @@ import {
   TICK_MS,
   encodeCmd,
   type ServerMsg,
-  type GameEvent,
+  type GameEvent, type HazardEvent,
   type ClientMsg,
   weaponDef,
   canRaiseShieldWith,
@@ -44,7 +44,8 @@ import { NavGrid, type NavNode } from '../../server/src/nav.ts';
 import { ActionOverlay, scopeRequestOn, weaponSlots, WEAPON_SLOT_REQUEST, type ActionEcho, type LeanSide, type WeaponSlot } from './actions.ts';
 import { Pilot, type Intent } from './pilot.ts';
 import { silent, type Log } from './log.ts';
-import { needleInGreen, reactorNeedleFor, rewardChoiceFor } from './rewards.ts';
+import { needleInGreen, reactorNeedleFor } from './rewards.ts';
+import { nearestBaseUse, type BaseUse } from './base.ts';
 import { welcome, decodeSnapshot, renderView, bombProp, lunchColleagues, type ViewSound, type WorldView } from './view.ts';
 /** Heard sounds waiting for the next read; older ones are dropped, as events are. */
 /** A move_to height may be this far from the floor the grid has at that spot before it counts as a wrong floor (units). */
@@ -162,8 +163,10 @@ const AIM_PITCH_LIMIT_DEG = 89;
 const AIM_PROBE_UNITS = 3000;
 const inUseReach = (c: { x: number; y: number; z: number }, self: PlayerState) =>
   Math.hypot(c.x - self.x, c.y - self.y, c.z - self.z) <= LUNCH_USE_RADIUS_UNITS;
-/** What a held USE works on: the debug defusion laptop, a colleague of hora de almoçar, a loot bag, or a base reward. */
-type UseObjective = 'bomb' | 'lunch' | 'loot' | 'reward';
+/** What a held USE works on: the debug defusion laptop, a colleague of hora de almoçar, a loot bag, a base reward, a base place (one press) or the reboot terminal (a hold). */
+type UseObjective = 'bomb' | 'lunch' | 'loot' | 'reward' | 'base' | 'reboot';
+/** The hazard event that answers a press at each hazard place (the breaker cuts, the valve turns, the rubble is dug). */
+const HAZARD_ANSWER_EVENT: Readonly<Partial<Record<string, HazardEvent['kind']>>> = { cut: 'shock', valve: 'flood', dig: 'rubble' };
 /** How long a buy waits for the server's `buy` event (ms, tuning value; the server answers within a tick or two). */
 const BUY_ANSWER_MS = 1000;
 /**
@@ -224,7 +227,17 @@ export class GameSession {
   state: State = { phase: 'idle' };
   intent: Intent = { kind: 'idle' };
   private seq = 0;
-  private using: { objective: UseObjective; finish: (outcome: string, reason: string) => void; initial: number; started: boolean; green?: boolean } | undefined;
+  private using: {
+    objective: UseObjective;
+    finish: (outcome: string, reason: string) => void;
+    initial: number;
+    started: boolean;
+    green?: boolean;
+    /** The base place a press works on; set for the base and reboot objectives. */
+    target: BaseUse | null;
+    /** The cards held when the press began, so a card taken from the floor answers it. */
+    heldBefore: number;
+  } | undefined;
   private moveWaiters = new Set<MoveWaiter>();
   /** True once a snapshot arrived since joining or the last map change; tells "no snapshot yet" from "dead". */
   private snapSeen = false;
@@ -475,6 +488,8 @@ export class GameSession {
       else if (this.using.objective === 'lunch') this.watchLunchUse(m, v, self);
       else if (this.using.objective === 'loot') this.watchLootUse(m, v);
       else if (this.using.objective === 'reward') this.watchRewardUse(m, v);
+      else if (this.using.objective === 'base') this.watchBaseUse(m, v);
+      else if (this.using.objective === 'reboot') this.watchRebootUse(m, v);
       else if (m.t === 'match' || !bomb.length) this.using.finish('interrupted', 'Match changed');
       else if (m.t === 'ev') {
         for (const event of m.e) {
@@ -802,9 +817,12 @@ export class GameSession {
     const needle = green ? reactorNeedleFor(getMap(view.match.map), view.rewards, view.id) : null;
     if (green && !needle) throw new Error('No active reactor needle for you; start one at the tank or core first');
     const objective = green ? 'reward' : this.useObjective(view, self);
-    // A loot take is one press: the hold waits only for the take, and gives up after a short window.
-    const limit = objective === 'loot' ? Math.min(ms, LOOT_USE_WINDOW_MS) : ms;
-    const limitReason = objective === 'loot' ? 'No loot taken from the bag in reach' : 'Duration elapsed';
+    const target = objective === 'base' || objective === 'reboot' ? this.baseUseOf(view) : null;
+    // A loot take or a base press is one press: the hold waits only for its answer, and gives up after a short window.
+    const limit = objective === 'loot' || objective === 'base' ? Math.min(ms, LOOT_USE_WINDOW_MS) : ms;
+    const limitReason = objective === 'loot' ? 'No loot taken from the bag in reach'
+      : objective === 'base' ? 'The base gave no answer to the press'
+      : 'Duration elapsed';
     const pressNow = !needle || needleInGreen(needle);
     this.actions.use = pressNow;
     return new Promise(resolve => {
@@ -814,7 +832,7 @@ export class GameSession {
         const reason = this.using?.green && !this.using.started ? 'Needle did not reach the green zone in time' : limitReason;
         this.using?.finish('interrupted', reason);
       }, 25);
-      this.using = { objective, initial: view.bomb[0] ?? -1, started: green && pressNow, ...(green ? { green: true } : {}), finish: (outcome, reason) => {
+      this.using = { objective, initial: view.bomb[0] ?? -1, started: green && pressNow, ...(green ? { green: true } : {}), target, heldBefore: view.held.length, finish: (outcome, reason) => {
         this.options.clock.clearInterval(timer);
         this.actions.use = false;
         this.using = undefined;
@@ -866,7 +884,12 @@ export class GameSession {
     // A bag in reach is one cheap press, so it comes before the bomb and the colleagues: step away from it to plant or call.
     const bagInReach = view.loot.some(bag => inLootReach(self, bag));
     if (bagInReach) return 'loot';
-    if (rewardChoiceFor(getMap(view.match.map), view.rewards, self, view.id, this.isZombie(view))) return 'reward';
+    // The base answers the press nearest first (the reactor needle, the doors, the escape, the hazards, the rewards), so its
+    // place comes before the bomb and the colleagues.
+    const nearest = this.baseUseOf(view);
+    if (nearest?.system === 'reward') return 'reward';
+    if (nearest?.hold) return 'reboot';
+    if (nearest) return 'base';
     if (isEliminationMode(view.match.mode)) throw new Error('No loot bag within reach; move_to one first');
     if (view.match.mode === 'defuse' && view.match.phase === 'live' && view.bomb.length) return 'bomb';
     const colleagues = lunchColleagues(view);
@@ -909,6 +932,55 @@ export class GameSession {
       this.using.started = true;
       this.actions.use = true;
     }
+  }
+  /** The base place a USE press would answer for this viewer now (the escape, hazards and rewards included), or null. */
+  private baseUseOf(view: WorldView): BaseUse | null {
+    return nearestBaseUse({
+      map: getMap(view.match.map), base: view.base, held: view.held, self: view.self, selfId: view.id, time: view.time,
+      escape: view.escape, hazards: view.hazards, rewards: view.rewards, zombie: this.isZombie(view), rebooting: view.zombie?.phase === 'reboot',
+    });
+  }
+  /** The server answers a base press with an event that names this player or the place the press worked on. */
+  private watchBaseUse(m: ServerMsg, v: WorldView): void {
+    const target = this.using?.target;
+    if (m.t === 'match' || !target) {
+      this.using?.finish('interrupted', 'Match changed');
+      return;
+    }
+    if (m.t === 'snap' && target.answer === 'take' && v.held.length > (this.using?.heldBefore ?? 0)) {
+      this.using?.finish('took', 'Took the card from the floor');
+      return;
+    }
+    if (m.t !== 'ev') return;
+    for (const event of m.e) {
+      const answer = baseAnswer(event, v.id, target);
+      if (answer) {
+        this.using?.finish(answer.outcome, answer.reason);
+        return;
+      }
+    }
+  }
+  /** The reboot terminal is held: the hold lasts while this survivor keeps USE down, and the round leaves the reboot phase when it is done. */
+  private watchRebootUse(m: ServerMsg, v: WorldView): void {
+    if (m.t === 'match') {
+      this.using?.finish('interrupted', 'Match changed');
+      return;
+    }
+    if (m.t !== 'snap' || !this.using) return;
+    const zombie = v.zombie;
+    if (!zombie) {
+      this.using.finish('interrupted', 'Round ended');
+      return;
+    }
+    if (zombie.phase !== 'reboot') {
+      this.using.finish('rebooted', 'The system is rebooted');
+      return;
+    }
+    if (zombie.reboot?.by === v.id) {
+      this.using.started = true;
+      return;
+    }
+    if (this.using.started) this.using.finish('interrupted', zombie.reboot ? 'Another survivor took the reboot' : 'Reboot hold ended');
   }
   /** The server answers a loot press with a take for this player, or with nothing (cooldown, nothing useful in the bag). */
   private watchLootUse(m: ServerMsg, v: WorldView): void {
@@ -1052,4 +1124,19 @@ export class GameSession {
     this.cleanup = undefined;
     if (previous.phase === 'playing' || previous.phase === 'connecting') previous.socket.close();
   }
+}
+
+/**
+ * The event that answers a base press of this player, or null. A refusal or denial names the player; a door or a panel is the
+ * one the press worked on; an escape step by the player answers it; a hazard answers with its own kind, or refuses the player.
+ */
+function baseAnswer(event: GameEvent, selfId: number, target: BaseUse): { outcome: string; reason: string } | null {
+  if (event.k === 'refused' && event.id === selfId) return { outcome: 'refused', reason: `Refused: ${event.why}` };
+  if (event.k === 'denied' && event.id === selfId) return { outcome: 'denied', reason: `The card was denied at ${target.place}` };
+  if (event.k === 'door' && event.index === target.door) return { outcome: 'door', reason: `${target.place} moved` };
+  if (event.k === 'power' && target.answer === 'restore') return { outcome: 'power', reason: event.on === 1 ? 'Power is on' : 'Power is out' };
+  if (event.k === 'hazard' && event.ev.kind === 'refused') return { outcome: 'refused', reason: `Refused: ${event.ev.why}` };
+  if (event.k === 'hazard' && target.system === 'hazard' && event.ev.kind === HAZARD_ANSWER_EVENT[target.answer]) return { outcome: 'hazard', reason: `${target.place} answered` };
+  if (target.system === 'escape' && 'by' in event && event.by === selfId) return { outcome: event.k, reason: `${target.place}: ${event.k}` };
+  return null;
 }

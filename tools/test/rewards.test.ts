@@ -130,9 +130,9 @@ describe('base.rewards perception', () => {
 
   it('omits base.rewards when absent or completely empty', () => {
     const self = survivorAt(0, 0, 0);
-    const absent = describeBaseState(map, emptyBase, [], self, 1000, noRelative, undefined, 1, undefined, false);
+    const absent = describeBaseState(map, emptyBase, [], self, 1000, noRelative, undefined, undefined, 1, undefined, false);
     assert.ok(absent && !Object.hasOwn(absent, 'rewards'));
-    const empty = describeBaseState(map, emptyBase, [], self, 1000, noRelative, undefined, 1, {}, false);
+    const empty = describeBaseState(map, emptyBase, [], self, 1000, noRelative, undefined, undefined, 1, {}, false);
     assert.ok(empty && !Object.hasOwn(empty, 'rewards'));
   });
 
@@ -148,9 +148,7 @@ describe('base.rewards perception', () => {
     });
     const rows = rewardRows(state);
     const view = describeRewards(map, rows, self, 1, false);
-    assert.ok(view?.places);
-    assert.equal(view.places.length, 1);
-    assert.deepEqual(view.places[0], { kind: 'locker', distance: 10, weapon: weaponDef(locker.weapon).name });
+    assert.deepEqual(view?.use, { place: `armário de ${weaponDef(locker.weapon).name}`, answer: 'arm', distance: 10 });
     assert.equal(view.buffs, undefined, 'does not leak another player buffs');
     assert.equal(view.carried, undefined);
     assert.equal(view.reactor, undefined);
@@ -158,9 +156,11 @@ describe('base.rewards perception', () => {
     const expected = rewardChoice(places, state, { id: 1, x: self.x, y: self.y, z: self.z, alive: true, zombie: false, onFoot: true });
     assert.equal(expected?.answer.kind, 'arm');
 
-    // A locker on cooldown is no longer answered by USE, so it disappears.
+    // A locker on cooldown is no longer the answer: the next locker in reach (50 units away here) takes its place.
     const usedLockers = places.lockers.map((_, i) => (i === 4 ? 100 : 0));
-    assert.equal(describeRewards(map, rewardRows({ ...state, lockers: usedLockers }), self, 1, false), null);
+    const cooled = describeRewards(map, rewardRows({ ...state, lockers: usedLockers }), self, 1, false);
+    assert.notEqual(cooled?.use?.place, `armário de ${weaponDef(locker.weapon).name}`);
+    assert.equal(cooled?.use?.distance, 50);
   });
 
   it('reports own buffs, carried reactor items, reactor heat, and needle only for the operator', () => {
@@ -175,7 +175,7 @@ describe('base.rewards perception', () => {
     };
     const asOperator = describeRewards(map, hotRows, self, 1, false);
     assert.deepEqual(asOperator, {
-      places: [{ kind: 'station', distance: 20, station: 'tank', action: 'press' }],
+      use: { place: 'tanque do reator', answer: 'press', distance: 20 },
       buffs: { ammo: 30, vest: 15 },
       carried: ['sample'],
       reactor: {
@@ -199,7 +199,7 @@ describe('base.rewards perception', () => {
     const zombie = describeRewards(map, hotRows, self, 1, true);
     assert.deepEqual(zombie, { reactor: { state: 'hot', heat: 42.6 } });
 
-    const packed = describeBaseState(map, emptyBase, [], self, 1000, noRelative, undefined, 1, hotRows, false);
+    const packed = describeBaseState(map, emptyBase, [], self, 1000, noRelative, undefined, undefined, 1, hotRows, false);
     assert.ok(packed && Object.hasOwn(packed, 'rewards'));
   });
 });

@@ -136,6 +136,11 @@ export interface QualityProfile {
   /** Soot over the lava grates while they cool. High only. */
   lavaDrainSmoke: boolean;
   /**
+   * The base's flyovers: the fighter jet and the transport helicopter passing over the base, drawn with their own models.
+   * On for high and low; performance does not build them. The passing sounds (`Sfx.flyby`) play on every tier.
+   */
+  aircraftFlyovers: boolean;
+  /**
    * The sniper scope's rear lens shows what the gun sees: the world drawn again from the eye along the aim, at the scope's zoom,
    * into a square target of `pixels` per side every `everyFrames` frames. High 256 each frame, low 128 every other frame,
    * performance 0 (no target, no second draw, the lens stays a tinted glass).
@@ -184,6 +189,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     neonWash: true,
     lavaDrainFlow: true,
     lavaDrainSmoke: true,
+    aircraftFlyovers: true,
     scopeLens: { pixels: 256, everyFrames: 1 },
     laptopScreenRefreshMs: 100,
     burning: { sheets: 3, embers: 14, smoke: 3, screenTongues: 14 },
@@ -224,6 +230,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     neonWash: true,
     lavaDrainFlow: true,
     lavaDrainSmoke: false,
+    aircraftFlyovers: true,
     scopeLens: { pixels: 128, everyFrames: 2 },
     laptopScreenRefreshMs: 100,
     burning: { sheets: 2, embers: 5, smoke: 0, screenTongues: 8 },
@@ -264,6 +271,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     neonWash: false,
     lavaDrainFlow: false,
     lavaDrainSmoke: false,
+    aircraftFlyovers: false,
     scopeLens: { pixels: 0, everyFrames: 1 },
     laptopScreenRefreshMs: 250,
     burning: { sheets: 1, embers: 0, smoke: 0, screenTongues: 0 },

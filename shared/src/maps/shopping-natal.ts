@@ -93,6 +93,20 @@ function skatingRink(b: MapBuilder): void {
  * Every piece is `deco` (non-solid, shot through), so nothing changes for movement, bots or the nav grid.
  * The builder is replayed through `mirrored`, so the authored north half and its 180 degree turn match.
  */
+/** Two staggered presents fit between the basin wall and the platform. Their tops line up with adjacent nav cells. */
+function fountainSteps(b: MapBuilder): void {
+  const bottom = FOUNTAIN.poolTop;
+  // Rises from the lower ice to the upper ice are 30, 24 and 26 units. Each tread fits a 32-unit standing hull.
+  for (const [x, z, depth, top, tint] of [[116, -24, 42, 58, RED], [117, 24, 44, 82, GREEN]] as const) {
+    const halfWidth = 18;
+    const halfDepth = depth / 2;
+    b.add(x - halfWidth, bottom, z - halfDepth, x + halfWidth, top, z + halfDepth, 'white', { tint });
+    // Gold gift ribbons stand slightly proud at distinct offsets so their crossing does not flicker.
+    b.deco(x - 2, bottom + 0.25, z - halfDepth - 0.5, x + 2, top + 0.5, z + halfDepth + 0.5, 'white', GOLD);
+    b.deco(x - halfWidth - 0.5, bottom + 0.5, z - 2, x + halfWidth + 0.5, top + 0.75, z + 2, 'white', GOLD);
+  }
+}
+
 function decorations(b: MapBuilder, base: MapDef): void {
   const box = (x: number, y: number, z: number, w: number, h: number, d: number, tint: number, mat: Mat = 'white') =>
     b.deco(x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, mat, tint);
@@ -405,6 +419,7 @@ export function buildShoppingNatal(): MapDef {
   const b = new MapBuilder();
   b.mirrored(() => decorations(b, base));
   b.mirrored(() => skatingRink(b));
+  b.mirrored(() => fountainSteps(b));
 
   return {
     ...base,

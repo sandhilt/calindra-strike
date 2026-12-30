@@ -118,4 +118,30 @@ describe('the frozen fountain is a hard floor', () => {
     assert.ok(onFloor(s.y, PLATFORM), `feet at y=${s.y}`);
     assert.equal(s.onGround, true);
   });
+
+  for (const side of [-1, 1]) {
+    it(`jumps from the lower ice to the upper ice via both presents on side ${side}`, () => {
+      const s = standing(side * 117, LOWER_ICE, side * -80);
+      const alongSteps = side === 1 ? Math.PI : 0;
+      const towardTop = side === 1 ? WEST : EAST;
+      for (const [floor, yaw, approachTicks, brakeTicks] of [
+        [58, alongSteps, 12, 3],
+        [82, alongSteps, 9, 4],
+        [UPPER_ICE, towardTop, 9, 0],
+      ]) {
+        run(s, approachTicks, BTN.FWD, yaw);
+        tick(s, BTN.JUMP | BTN.FWD, yaw);
+        assert.equal(s.onGround, false, 'left the surface with a jump');
+        for (let i = 0; i < 60 && !s.onGround; i++) tick(s, BTN.FWD, yaw);
+        assert.equal(s.onGround, true, `landed at y=${s.y}`);
+        assert.equal(s.stance, STANCE.STAND);
+        assert.ok(onFloor(s.y, floor), `expected to land at y=${floor}, got y=${s.y}`);
+        // Brake on each present to leave room for the next takeoff.
+        run(s, brakeTicks, BTN.BACK, yaw);
+        run(s, 15);
+      }
+      run(s, 12, BTN.FWD, towardTop);
+      assert.ok(Math.abs(s.x) < 76 && onFloor(s.y, UPPER_ICE), 'walked in from the edge of the upper ice');
+    });
+  }
 });

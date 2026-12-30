@@ -79,6 +79,8 @@ Chosen: the two vehicle gates slide open and shut at their keypads, without a ca
 
 Chosen: hail and radioactive rain push a survivor toward a roof. Budget up to 16 HP for a 12 s run in full hail. Crouching halves each hit and zombies feel the hail too. Starting at zero, 12 s in full radioactive rain adds about 22 percentage points of dose. It clears in under 8 s under a roof away from other sources. Prolonged exposure can cause illness and, at full dose, costs health.
 
+Chosen (sound): the viewer's dog barks twice, a short yap pair, each time its hunt of a zombie starts and then about once a second while a zombie stays in its reach (300 units, the same floor). Its chip shows the seconds it stays. Client only (`client/src/game/dog-barks.ts`).
+
 ## Underground
 
 Decided:

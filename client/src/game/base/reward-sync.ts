@@ -64,11 +64,13 @@ export class RewardSync {
  * zero), the reactor's heat while hot, the items they carry, and the needle only while they play it. Empty at rest.
  */
 export function rewardHud(state: RewardState | null, viewer: number): RewardHudData {
-  if (!state?.active) return { buffs: [], heat: null, carrying: [], needle: null };
+  if (!state?.active) return { buffs: [], dog: null, heat: null, carrying: [], needle: null };
   const buffs = state.buffs.find((entry) => entry.id === viewer)?.time;
   const activeBuffs = buffs ? (Object.entries(buffs) as [keyof typeof buffs, number][])
     .filter(([, ticks]) => ticks > 0)
     .map(([kind, ticks]) => ({ kind, seconds: Math.ceil(ticks / TICK_RATE) })) : [];
+  const ownDog = state.dogs.find((dog) => dog.owner === viewer && dog.left > 0);
+  const dog = ownDog ? Math.ceil(ownDog.left / TICK_RATE) : null;
   const carrying = state.reactor.kind === 'hot'
     ? (Object.entries(state.reactor.items) as [keyof typeof state.reactor.items, (typeof state.reactor.items)[keyof typeof state.reactor.items]][])
       .filter(([, holding]) => holding?.kind === 'carried' && holding.by === viewer)
@@ -78,7 +80,7 @@ export function rewardHud(state: RewardState | null, viewer: number): RewardHudD
   const needle = game?.player === viewer
     ? { at: needlePosition(game.phase), green: game.green, zone: REACTOR_ZONE, hits: game.hits, needed: REACTOR_HITS }
     : null;
-  return { buffs: activeBuffs, heat: state.reactor.kind === 'hot' ? state.reactor.heat : null, carrying, needle };
+  return { buffs: activeBuffs, dog, heat: state.reactor.kind === 'hot' ? state.reactor.heat : null, carrying, needle };
 }
 
 export interface RewardNeedleHud {
@@ -93,6 +95,8 @@ export interface RewardNeedleHud {
 
 export interface RewardHudData {
   readonly buffs: readonly { readonly kind: 'ammo' | 'immune' | 'vest' | 'pace'; readonly seconds: number }[];
+  /** Seconds the viewer's own dog stays with them, or null without one. */
+  readonly dog: number | null;
   readonly heat: number | null;
   readonly carrying: readonly ('boron' | 'reagent' | 'sample')[];
   readonly needle: RewardNeedleHud | null;

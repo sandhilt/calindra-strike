@@ -119,10 +119,11 @@ const BUFF_NAME: Record<RewardHudData['buffs'][number]['kind'], string> = {
   ammo: 'Munição perfurante', immune: 'Imune à infecção', vest: 'Colete', pace: 'Passo rápido',
 };
 
-/** The HUD chips of the viewer's rewards: each buff with its seconds left, the heat while hot, and the items carried. */
+/** The HUD chips of the viewer's rewards: each buff with its seconds left, the dog while it follows, the heat while hot, and the items carried. */
 export function rewardChips(hud: RewardHudData): readonly string[] {
   return [
     ...hud.buffs.map(({ kind, seconds }) => `${BUFF_NAME[kind]} ${seconds} s`),
+    ...(hud.dog === null ? [] : [`Cachorro com você: ${hud.dog} s`]),
     ...(hud.heat === null ? [] : [`Calor do reator ${Math.round(hud.heat)}%`]),
     ...hud.carrying.map((item) => `Carregando: ${itemName(item)}`),
   ];

@@ -178,6 +178,7 @@ import { formatCountdown } from '../ui/countdown.ts';
 import { AMBIENT_VOICES, Sfx, type RotorLoop } from './audio.ts';
 import { trainHornAt, trainPose, TRAIN_ENGINE_OFFSET_UNITS, type ToyTrain, type TrainPose } from './render/toy-train.ts';
 import { NearbyLoops, ambientEmitters, SAME_FLOOR_UNITS } from './nearby-loops.ts';
+import { DogBarks, dogHunts } from './dog-barks.ts';
 import { StationTracks } from './station-tracks.ts';
 import { radioMenuKey, type OpenRadioMenu, type RadioKeyResult } from './radio-menu.ts';
 import { buttonKeepsKey, isBackKey, numberedMenuItem } from './weapon-menu.ts';
@@ -618,6 +619,8 @@ export class ClientGame {
   private readonly rewards = new RewardSync();
   private rewardsView?: RewardsView;
   private rewardsChimed: string | null = null;
+  /** The viewer's dog barks while a zombie is in its reach (`dog-barks.ts`). */
+  private readonly dogBarks = new DogBarks(Math.random);
   private readonly rewardCrowd = new CrowdGate();
   private geigerDue = 0;
   private rotorLoop?: RotorLoop;
@@ -2593,6 +2596,7 @@ export class ClientGame {
     const places = this.map.rewards;
     const state = places ? this.rewards.sample(now) : null;
     if (!places || !state || !this.rewardsView) {
+      this.dogBarks.update(dt, false);
       if (this.rewardsView) this.rewardsView.group.visible = false;
       this.hud.setRewardNeedle(null);
       this.hud.setRewardChips([]);
@@ -2608,6 +2612,23 @@ export class ClientGame {
       survivor: this.survivorOnBase(), pistolOnly: this.me.primary === WEAPON.HAMMER, active: state.active,
     }));
     this.chimeFind(state, places, now);
+    this.updateDogBarks(state, dt);
+  }
+
+  /** The viewer's dog barks at the zombies it hunts: a zombie in its reach of the viewer, on the viewer's floor. */
+  private updateDogBarks(state: RewardState, dt: number): void {
+    const dog = state.dogs.find((d) => d.owner === this.myId && d.left > 0);
+    const hunting = dog !== undefined && this.alive && !this.spectator && dogHunts(this.me, this.visibleZombies());
+    if (dog && this.dogBarks.update(dt, hunting)) this.sfx.dogBark(dog.at);
+    else this.dogBarks.update(dt, false);
+  }
+
+  /** Where the zombies the viewer can see stand, in zombie process. */
+  private visibleZombies(): Vec3[] {
+    if (this.match.mode !== 'zumbi') return [];
+    return [...this.remotes.values()]
+      .filter((r) => r.visible && this.nameOf(r.id).team === ZOMBIE_TEAM)
+      .map((r) => ({ x: r.last.x, y: r.last.y, z: r.last.z }));
   }
 
   /** The hidden find's soft chime, once per find, placed at its nook, when the viewer comes near it. */

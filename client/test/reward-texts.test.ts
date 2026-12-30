@@ -54,9 +54,9 @@ test('the find chimes once when the viewer comes near its nook, and a find that 
 
 test('the HUD chips are the buffs with seconds left, the heat while hot and the items carried, and the arming line only for a survivor with the hammer', () => {
   assert.deepEqual(rewardChips({
-    buffs: [{ kind: 'ammo', seconds: 42 }, { kind: 'pace', seconds: 7 }], heat: 41.6, carrying: ['reagent'], needle: null,
-  }), ['Munição perfurante 42 s', 'Passo rápido 7 s', 'Calor do reator 42%', 'Carregando: reagente azul']);
-  assert.deepEqual(rewardChips({ buffs: [], heat: null, carrying: [], needle: null }), []);
+    buffs: [{ kind: 'ammo', seconds: 42 }, { kind: 'pace', seconds: 7 }], dog: 12, heat: 41.6, carrying: ['reagent'], needle: null,
+  }), ['Munição perfurante 42 s', 'Passo rápido 7 s', 'Cachorro com você: 12 s', 'Calor do reator 42%', 'Carregando: reagente azul']);
+  assert.deepEqual(rewardChips({ buffs: [], dog: null, heat: null, carrying: [], needle: null }), []);
   assert.equal(armingLine({ survivor: true, pistolOnly: true, active: false }), 'Equipe-se no alojamento');
   assert.equal(armingLine({ survivor: true, pistolOnly: true, active: true }), null, 'the first zombie ends the objective');
   assert.equal(armingLine({ survivor: true, pistolOnly: false, active: false }), null, 'a gun in hand ends it');

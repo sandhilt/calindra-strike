@@ -29,11 +29,18 @@ test('reward HUD contains only viewer buffs, hot heat, and items carried by the 
   const sync = new RewardSync();
   sync.push({ a: 1, b: [[3, 1, 61, 0, 0], [8, 40, 0, 90, 1]], h: [41, 1], i: [[0, 8], [1, 3], [2, 0, 0, 0]] }, places, 0);
   assert.deepEqual(rewardHud(sync.latest, 3), {
-    buffs: [{ kind: 'ammo', seconds: 1 }, { kind: 'immune', seconds: 2 }], heat: 41, carrying: ['reagent'], needle: null,
+    buffs: [{ kind: 'ammo', seconds: 1 }, { kind: 'immune', seconds: 2 }], dog: null, heat: 41, carrying: ['reagent'], needle: null,
   });
-  assert.deepEqual(rewardHud(null, 3), { buffs: [], heat: null, carrying: [], needle: null });
+  assert.deepEqual(rewardHud(null, 3), { buffs: [], dog: null, heat: null, carrying: [], needle: null });
   sync.push({}, places, 10);
-  assert.deepEqual(rewardHud(sync.latest, 3), { buffs: [], heat: null, carrying: [], needle: null });
+  assert.deepEqual(rewardHud(sync.latest, 3), { buffs: [], dog: null, heat: null, carrying: [], needle: null });
+});
+
+test('the HUD counts down only the own dog of the viewer, in whole seconds', () => {
+  const sync = new RewardSync();
+  sync.push({ a: 1, d: [[3, 1, 0, 2, 450]] }, places, 0);
+  assert.equal(rewardHud(sync.latest, 3).dog, 8);
+  assert.equal(rewardHud(sync.latest, 7).dog, null);
 });
 
 test('the needle is in the HUD only for the one who plays it', () => {

@@ -46,6 +46,8 @@ const TSUNAMI_SWELLS = 5;
 const TSUNAMI_ROAR_GAIN = 0.55;
 /** A cough is at full level this close and falls off beyond it (units). */
 const COUGH_FULL_LEVEL_UNITS = 160;
+/** Seconds from the first yap of a dog's bark to the second (tuning value). */
+const DOG_BARK_GAP_SECONDS = 0.13;
 /** A zombie's babble is at full level this close and falls off with distance, the preview's reference distance (units). */
 const TALK_FULL_LEVEL_UNITS = 70;
 
@@ -1019,6 +1021,17 @@ export class Sfx {
 
   click(): void {
     this.tone(this.master, this.ctx.currentTime, 'sine', 1200, 900, 0.04, 0.06);
+  }
+
+  /** The branch-eating dog's bark: two short yaps, the pitch falling, a little noise on each. Placed at the dog. */
+  dogBark(pos: Pos): void {
+    const now = this.ctx.currentTime;
+    const out = this.out(pos);
+    const jitter = 0.95 + Math.random() * 0.1;
+    for (const [at, level] of [[0, 1], [DOG_BARK_GAP_SECONDS, 0.8]] as const) {
+      this.tone(out, now + at, 'sawtooth', 330 * jitter, 190 * jitter, 0.08, 0.1 * level, 0.003);
+      this.noiseBurst(out, now + at, 1400 * jitter, 1.2, 0.002, 0.05, 0.08 * level);
+    }
   }
 
   /** Continuous wind while skydiving; level 0..1. */

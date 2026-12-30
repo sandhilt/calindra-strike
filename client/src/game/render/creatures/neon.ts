@@ -22,9 +22,6 @@ export const NEON: Readonly<Record<string, readonly (readonly [number, number])[
   'Fiber': [[0x4a120f, 0xa01408], [0x9c2018, 0xff2a14], [0xa9d8b4, 0x6dff9e], [0xe2e8a0, 0xf0ff7a]],
 };
 
-/** Share of a light's neon that lands on the shell around it, for the creatures that differ from the usual: the System Bug stays dark, only the circuits on its back and its eyes shine (the owner's call). */
-export const NEON_SPILL: Readonly<Record<string, number | undefined>> = { 'System Bug': 0 };
-
 /** Agitation at which the lights start to catch, and at which they are full on: a hot reactor starts at 0.55. */
 const CATCH_AT = 0.08;
 const FULL_AT = 0.5;

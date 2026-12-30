@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { SPECIMEN_NAMES, sandboxOccupants, wakefulness, type BaseSandbox, type SandboxState, type Vec3 } from '@calindra-strike/shared';
 import { disposeMeshes } from './dispose-meshes.ts';
-import { NEON, NEON_SPILL, neonLevel, scare } from './creatures/neon.ts';
+import { NEON, neonLevel, scare } from './creatures/neon.ts';
+import { CreatureHalo } from './creatures/neon-halo.ts';
 import { SPECIMENS, type Specimen } from './creatures/index.ts';
 import { Builder, LOOP, mix, type Built } from './creatures/rig.ts';
 import { newNeonUniforms, setSpecimenSkin, specimenPaint, type NeonUniforms } from './creatures/specimen-paint.ts';
@@ -59,6 +60,7 @@ interface Sleeper {
   readonly body: THREE.Group;
   readonly paint: THREE.MeshStandardMaterial;
   readonly neon: NeonUniforms;
+  readonly halo: CreatureHalo;
   readonly fit: number;
   readonly radius: number;
   readonly minY: number;
@@ -133,7 +135,11 @@ export class SandboxView {
   setQuality(profile: QualityProfile): void {
     if (this.disposed) return;
     this.profile = profile;
-    for (const sleeper of this.sleepers) if (sleeper) setSpecimenSkin(sleeper.paint, profile.neonWash);
+    for (const sleeper of this.sleepers) {
+      if (!sleeper) continue;
+      setSpecimenSkin(sleeper.paint, profile.neonWash);
+      sleeper.halo.setShells(profile.sandboxHaloShells);
+    }
     if (profile.neonWash !== (this.layers !== null)) this.setLayers(profile.neonWash);
     if (profile.sandboxMist !== (this.mist !== null)) this.setMist(profile.sandboxMist);
   }
@@ -392,7 +398,7 @@ export class SandboxView {
     const neon = newNeonUniforms();
     const paint = specimenPaint(neon);
     setSpecimenSkin(paint, this.profile.neonWash);
-    const built = builder.finish(paint, NEON[specimen.name], NEON_SPILL[specimen.name]);
+    const built = builder.finish(paint, NEON[specimen.name]);
     built.mesh.name = 'sandbox-creature';
     const position = built.mesh.geometry.getAttribute('position');
     const box = new THREE.Box3();
@@ -406,8 +412,10 @@ export class SandboxView {
     body.scale.setScalar(fit);
     body.add(built.mesh);
     this.anchors[tube]?.add(body);
+    const halo = new CreatureHalo(built.mesh);
+    halo.setShells(this.profile.sandboxHaloShells);
     this.sleepers[tube] = {
-      wire, specimen, built, body, paint, neon, fit, radius,
+      wire, specimen, built, body, paint, neon, halo, fit, radius,
       minY: box.min.y,
       midY: (box.min.y + box.max.y) / 2,
       lying: this.places.tubes[tube]?.lying ?? false,
@@ -450,11 +458,13 @@ export class SandboxView {
     for (const name of sleeper.eyes) pose.size(name, 1, mix(EYE_SHUT_Y, 1, open), 1);
     sleeper.neon.uNeon.value = neonLevel(neonHot(wake), this.seconds);
     sleeper.neon.uBeat.value = 2 * Math.PI * (this.seconds % LOOP);
+    sleeper.halo.update(sleeper.neon.uNeon.value, sleeper.neon.uBeat.value);
   }
 
   private release(tube: number): void {
     const sleeper = this.sleepers[tube];
     if (!sleeper) return;
+    sleeper.halo.setShells(0);
     sleeper.body.removeFromParent();
     disposeMeshes([sleeper.body], new Set());
     this.sleepers[tube] = null;

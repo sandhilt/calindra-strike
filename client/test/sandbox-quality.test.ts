@@ -4,6 +4,8 @@ import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
 
 test('the Sandbox mist is on the high and low tiers only', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].sandboxMist), ['high', 'low']);
+  assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].tankHaloShells > 0), ['high', 'low']);
+  assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].sandboxHaloShells > 0), ['high', 'low']);
 });
 
 test('the Sandbox sleepers animate a few per frame, fewest on performance', () => {

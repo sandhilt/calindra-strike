@@ -4,8 +4,9 @@ import { canvasTexture } from '../textures.ts';
 import { disposeMeshes } from '../dispose-meshes.ts';
 import { GLASS_MIDDLE } from '../base-reward-models.ts';
 import { SPECIMENS, type Specimen } from './index.ts';
-import { NEON, NEON_SPILL, neonLevel, scare } from './neon.ts';
+import { NEON, neonLevel, scare } from './neon.ts';
 import { newNeonUniforms, specimenPaint, setSpecimenSkin, type NeonUniforms } from './specimen-paint.ts';
+import { CreatureHalo } from './neon-halo.ts';
 import { Builder, LOOP, type Built, type Pose } from './rig.ts';
 
 /** Agitation of a calm specimen. Hot starts at 0.55 and rises with the reactor heat to 1. */
@@ -76,6 +77,8 @@ export class SpecimenView {
   private readonly plates: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[];
   private index = -1;
   private built: Built | null = null;
+  private halo: CreatureHalo | null = null;
+  private haloShells = 0;
   private specimen: Specimen | null = null;
   private texture: THREE.CanvasTexture | null = null;
   private hot = 0;
@@ -106,9 +109,11 @@ export class SpecimenView {
     const builder = new Builder();
     const specimen = SPECIMENS[next];
     specimen.build(builder);
-    const built = builder.finish(this.paint, NEON[specimen.name], NEON_SPILL[specimen.name]);
+    const built = builder.finish(this.paint, NEON[specimen.name]);
     built.mesh.name = 'reward-creature';
     this.body.add(built.mesh);
+    this.halo = new CreatureHalo(built.mesh);
+    this.halo.setShells(this.haloShells);
     this.built = built;
     this.specimen = specimen;
     this.index = next;
@@ -122,6 +127,13 @@ export class SpecimenView {
   /** The rot and veins of the skin cost three noise reads per pixel, so the tier decides (`neonWash`: high and low). */
   setSkin(on: boolean): void {
     if (!this.disposed) setSpecimenSkin(this.paint, on);
+  }
+
+  /** Shells of the glow round the lights of an agitated creature (`tankHaloShells`), 0 for none. */
+  setHalo(shells: number): void {
+    if (this.disposed) return;
+    this.haloShells = shells;
+    this.halo?.setShells(shells);
   }
 
   /** Strength of the neon drawn now, 0 calm to 1 lit. */
@@ -146,6 +158,7 @@ export class SpecimenView {
     this.neon.uNeon.value = neonLevel(this.hot, seconds);
     // One wave per second, so the light closes its loop with the motion.
     this.neon.uBeat.value = 2 * Math.PI * (seconds % LOOP);
+    this.halo?.update(this.neon.uNeon.value, this.neon.uBeat.value);
     const pose: Pose = built.pose;
     pose.reset();
     specimen.animate(pose, seconds, this.hot);
@@ -154,6 +167,8 @@ export class SpecimenView {
   /** Removes the current creature and its GPU buffers; the paint and the plate geometry stay for the next one. */
   private release(): void {
     if (!this.built) return;
+    this.halo?.setShells(0);
+    this.halo = null;
     this.body.remove(this.built.mesh);
     disposeMeshes([this.built.mesh], new Set([this.paint]));
     this.built = null;

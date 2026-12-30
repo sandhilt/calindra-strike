@@ -4,7 +4,7 @@ import { LOOP } from './rig.ts';
 export const NEON: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
   'Octa-core': [[0x4fb8ff, 0x4fb8ff], [0x5ff0d0, 0x5ff0d0], [0x8f7dff, 0x8f7dff], [0xffdc69, 0xffdc69]],
   'Multithread': [[0x5ff0d0, 0x5ff0d0], [0xff9276, 0xff5a3c], [0xffdc69, 0xffdc69]],
-  'System Bug': [[0x4dff9e, 0x4dff9e], [0xffb833, 0xffd21f]],
+  'System Bug': [[0x4dff9e, 0x4dff9e], [0xffb833, 0xfff01f]],
   'Daemon': [[0x2ef2ff, 0x2ef2ff], [0xb8300c, 0xb8300c], [0xff5a1c, 0xff5a1c], [0xff8a38, 0xff8a38]],
   'Rogue Process': [[0x7cfff0, 0x7cfff0], [0xffc06a, 0xffc06a]],
   'Trojan': [[0xffe475, 0xffe475]],
@@ -21,6 +21,9 @@ export const NEON: Readonly<Record<string, readonly (readonly [number, number])[
   'Heisenbug': [[0x6cecff, 0x6cecff], [0xc56eff, 0xc56eff], [0xfff39e, 0xfff39e]],
   'Fiber': [[0x4a120f, 0xa01408], [0x9c2018, 0xff2a14], [0xa9d8b4, 0x6dff9e], [0xe2e8a0, 0xf0ff7a]],
 };
+
+/** Share of a light's neon that lands on the shell around it, for the creatures that differ from the usual: the System Bug stays dark, only the circuits on its back and its eyes shine (the owner's call). */
+export const NEON_SPILL: Readonly<Record<string, number | undefined>> = { 'System Bug': 0 };
 
 /** Agitation at which the lights start to catch, and at which they are full on: a hot reactor starts at 0.55. */
 const CATCH_AT = 0.08;

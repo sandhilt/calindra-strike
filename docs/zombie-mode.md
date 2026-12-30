@@ -142,6 +142,8 @@ Chosen (sound): the loose cable hums at its spot while it is loose, and stops wh
 
 Chosen (sound): lava that stands on the base floor bubbles at the nearest drain, while it stands and until the water hardens it. Client only.
 
+Chosen (sound): hail taps on the ground and roofs in the weather bed, heard only in the hail. Roofs and ground are not told apart by sound. Client only.
+
 ## Turrets and Code Red
 
 Decided:

@@ -183,6 +183,12 @@ const WEATHER_WIND_GAIN = 0.05;
 const WEATHER_HUSH_HIGHPASS_HZ = 250;
 const WEATHER_HUSH_LOWPASS_HZ = 3200;
 const WEATHER_HUSH_GAIN = 0.014;
+/** The hail: hard grains on the ground and roofs, a bright band that taps as the stones land (tuning values). */
+const WEATHER_HAIL_HIGHPASS_HZ = 3000;
+const WEATHER_HAIL_LOWPASS_HZ = 9000;
+const WEATHER_HAIL_GAIN = 0.06;
+const WEATHER_HAIL_TAP_HZ = 9;
+const WEATHER_HAIL_TAP_DEPTH = 0.5;
 /** The thunder's share of its authored level: a strike should be noticed, not startle. */
 const WEATHER_THUNDER_GAIN_SHARE = 0.6;
 const WEATHER_GUST_HZ = 0.13;
@@ -258,7 +264,7 @@ export class Sfx {
   private lastImpactAt = -1;
   private lastHissAt = -1;
   private lastPlopAt = -1;
-  private weatherBed: { rain: GainNode; wind: GainNode; hush: GainNode } | null = null;
+  private weatherBed: { rain: GainNode; wind: GainNode; hush: GainNode; hail: GainNode } | null = null;
   /** Thunder queued and not yet over, so leaving the weather can drop it before it sounds. */
   private readonly thunders = new Set<StereoPannerNode>();
   /** The zombie line being voiced, if any: a new line stops it (`zombieTalk`). */
@@ -1095,18 +1101,19 @@ export class Sfx {
    * each 0..1. Its gains ease toward the new levels, so a climate change is a slow fade. Called at the HUD rate, never
    * per frame.
    */
-  setWeatherBed({ rain, wind, hush }: WeatherBedLevels): void {
+  setWeatherBed({ rain, wind, hush, hail }: WeatherBedLevels): void {
     if (!this.weatherBed) {
-      if (rain <= 0.001 && wind <= 0.001 && hush <= 0.001) return;
+      if (rain <= 0.001 && wind <= 0.001 && hush <= 0.001 && hail <= 0.001) return;
       this.weatherBed = this.startWeatherBed();
     }
     const t = this.ctx.currentTime;
     this.weatherBed.rain.gain.setTargetAtTime(rain * WEATHER_RAIN_GAIN, t, WEATHER_BED_SMOOTH_SECONDS);
     this.weatherBed.wind.gain.setTargetAtTime(wind * WEATHER_WIND_GAIN, t, WEATHER_BED_SMOOTH_SECONDS);
     this.weatherBed.hush.gain.setTargetAtTime(hush * WEATHER_HUSH_GAIN, t, WEATHER_BED_SMOOTH_SECONDS);
+    this.weatherBed.hail.gain.setTargetAtTime(hail * WEATHER_HAIL_GAIN, t, WEATHER_BED_SMOOTH_SECONDS);
   }
 
-  private startWeatherBed(): { rain: GainNode; wind: GainNode; hush: GainNode } {
+  private startWeatherBed(): { rain: GainNode; wind: GainNode; hush: GainNode; hail: GainNode } {
     const rainSrc = this.ctx.createBufferSource();
     rainSrc.buffer = this.noise;
     rainSrc.loop = true;
@@ -1139,9 +1146,26 @@ export class Sfx {
 
     rainSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
     windSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
+    // The hail taps: its band swells and fades on a tap of its own, so the stones land in bursts, not a steady hiss.
+    const hailSrc = this.ctx.createBufferSource();
+    hailSrc.buffer = this.noise;
+    hailSrc.loop = true;
+    const tapped = this.ctx.createGain();
+    tapped.gain.value = 1;
+    const tap = this.ctx.createOscillator();
+    tap.frequency.value = WEATHER_HAIL_TAP_HZ;
+    const tapDepth = this.ctx.createGain();
+    tapDepth.gain.value = WEATHER_HAIL_TAP_DEPTH;
+    tap.connect(tapDepth).connect(tapped.gain);
+    const hail = this.ctx.createGain();
+    hail.gain.value = 0;
+    hailSrc.connect(this.ambientFilter({ type: 'highpass', hz: WEATHER_HAIL_HIGHPASS_HZ })).connect(this.ambientFilter({ type: 'lowpass', hz: WEATHER_HAIL_LOWPASS_HZ })).connect(tapped).connect(hail).connect(this.weather);
+
+    hailSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
     hushSrc.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
     swell.start();
-    return { rain, wind, hush };
+    tap.start();
+    return { rain, wind, hush, hail };
   }
 
   /**

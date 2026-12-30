@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getMaps, readHazards, type BaseHazards } from '@calindra-strike/shared';
+import { DUCT_KINDS, getMaps, readHazards, type BaseHazards } from '@calindra-strike/shared';
 import { HazardLoops, hazardSourcesOf, nearestHazardSources, type HazardSource } from '../src/game/hazard-loops.ts';
 
 function basePlaces(): BaseHazards {
@@ -17,6 +17,14 @@ test('a sealed fire room sprinkles, a warning does not yet', () => {
   const sealed = hazardSourcesOf(readHazards({ s: [room('reator'), 2, 0] }, places), places);
   assert.deepEqual(sealed.map((s) => [s.id, s.voice]), [[`fire:${room('reator')}`, 'sprinkler']]);
   assert.deepEqual(hazardSourcesOf(readHazards({ s: [room('reator'), 1, 0] }, places), places), []);
+});
+
+test('a leak hisses at its source: a radioactive room, a nitrogen room, a steam duct, but not a fire duct', () => {
+  const state = readHazards({ p: [room('reator'), 2, 0], n: [0, 0], d: [1, DUCT_KINDS.indexOf('steam'), 0] }, places);
+  const leaks = hazardSourcesOf(state, places).filter((s) => s.voice === 'leak').map((s) => s.id);
+  assert.deepEqual(leaks, [`spill:${room('reator')}`, 'nitrogen:0', 'duct:1']);
+  const fire = hazardSourcesOf(readHazards({ d: [1, DUCT_KINDS.indexOf('fire'), 0] }, places), places);
+  assert.deepEqual(fire, [], 'a fire duct burns and does not vent a hiss');
 });
 
 test('only the nearest few audible sources play, and a sprinkler above or below the floor stays silent', () => {

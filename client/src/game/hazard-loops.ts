@@ -4,7 +4,7 @@ import { SAME_FLOOR_UNITS } from './nearby-loops.ts';
 import { boxFloorCentre } from './base/hazard-texts.ts';
 
 /** A hazard's continuous voice: the sprinklers of a fire, the hiss of a leak, the buzz of a loose cable. */
-export type HazardVoice = Extract<AmbientVoice, 'sprinkler'>;
+export type HazardVoice = Extract<AmbientVoice, 'sprinkler' | 'leak'>;
 
 export interface HazardSource {
   /** Stable while the hazard runs, so its loop keeps playing and stops only when the hazard ends. */
@@ -17,6 +17,8 @@ export interface HazardSource {
 
 /** At most this many hazard loops play at once, the nearest ones (a tuning value, so a busy base stays clear). */
 export const MAX_HAZARD_LOOPS = 2;
+/** The duct kinds that leak something a person hears (fire and shock ducts burn or spark instead). */
+const LEAKING_DUCT_KINDS: ReadonlySet<string> = new Set(['steam', 'cold', 'rad']);
 /** The sources are read this often, in seconds: a hazard starts or stops within a quarter of a second. */
 const REFRESH_SECONDS = 0.25;
 
@@ -35,7 +37,8 @@ export function nearestHazardSources(sources: readonly HazardSource[], listener:
 }
 
 /**
- * The continuous hazard sources of one hazard round: a sealed room's sprinklers.
+ * The continuous hazard sources of one hazard round: a sealed room's sprinklers, and whatever leaks (a radioactive spill, a
+ * nitrogen room, a steam or cold or radiation duct).
  * Each source has a stable id, so a loop keeps running while its hazard does.
  */
 export function hazardSourcesOf(state: HazardState, places: BaseHazards): HazardSource[] {
@@ -45,6 +48,12 @@ export function hazardSourcesOf(state: HazardState, places: BaseHazards): Hazard
     sources.push({ id, voice, ...boxFloorCentre(box) });
   };
   if (state.short.phase === 'sealed') at(`fire:${state.short.room}`, 'sprinkler', places.rooms[state.short.room]);
+  if (state.spill.phase === 'sealed') at(`spill:${state.spill.room}`, 'leak', places.rooms[state.spill.room]);
+  if (state.nitrogen.leak) at(`nitrogen:${state.nitrogen.leak.room}`, 'leak', places.nitrogenRooms[state.nitrogen.leak.room]);
+  if (state.duct.phase === 'running' && LEAKING_DUCT_KINDS.has(state.duct.kind)) {
+    const spot = places.ducts[state.duct.spot];
+    if (spot) sources.push({ id: `duct:${state.duct.spot}`, voice: 'leak', x: spot.x, y: spot.y, z: spot.z });
+  }
   return sources;
 }
 

@@ -136,6 +136,8 @@ Chosen (2026-12-30): while the reactor is hot the countdowns run 1.5 times as fa
 
 Chosen (sound): the sprinklers of a sealed fire room spray while the seal holds, heard only on that floor and only the nearest one or two hazard loops at once (`client/src/game/hazard-loops.ts`). Client only.
 
+Chosen (sound): a leak hisses at its source while it runs: a radioactive spill, the nitrogen room, a steam, cold or radiation duct. Fire and shock ducts stay silent here. Client only.
+
 ## Turrets and Code Red
 
 Decided:

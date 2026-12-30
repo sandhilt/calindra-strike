@@ -175,7 +175,7 @@ export function hazardSound(event: HazardEvent, viewer: number): HazardSound | n
 }
 
 /** The middle of a box's floor: where a sound of the place comes from. */
-const boxFloorCentre = (box: BarrierBox): Vec3 => ({ x: (box.minX + box.maxX) / 2, y: box.minY, z: (box.minZ + box.maxZ) / 2 });
+export const boxFloorCentre = (box: BarrierBox): Vec3 => ({ x: (box.minX + box.maxX) / 2, y: box.minY, z: (box.minZ + box.maxZ) / 2 });
 
 /** The middle of a room's floor, or null for a room the map does not have. */
 export const roomSpot = (places: BaseHazards, room: number): Vec3 | null =>

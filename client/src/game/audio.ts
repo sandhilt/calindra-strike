@@ -68,6 +68,8 @@ const AMBIENT_FULL_LEVEL_UNITS = 40;
 const AMBIENT_FADE_SECONDS = 0.25;
 const NOISE_OFFSET_MARGIN_SECONDS = 0.5;
 const COOK_AUDIBLE_UNITS = 380;
+/** How far a hazard's continuous sound (sprinklers, a leak, a cable) carries (units, tuning value). */
+const HAZARD_LOOP_AUDIBLE_UNITS = 300;
 
 /* The rescue helicopter's rotor (tuning values): a blade bed that grows with the rotor's speed, and fades with distance. */
 const ROTOR_GAIN = 0.09;
@@ -83,7 +85,7 @@ const ROTOR_STOP_SECONDS = 1.5;
 /** A fly-over passing the base: its level at the closest point and how far it carries (tuning values). */
 const FLYBY_FULL_LEVEL_UNITS = 300;
 
-export type AmbientVoice = 'air' | 'water' | 'fan' | 'toyTrain' | CookVoice;
+export type AmbientVoice = 'air' | 'water' | 'fan' | 'toyTrain' | 'sprinkler' | CookVoice;
 
 type AmbientFilter =
   | { type: 'bandpass'; hz: number; q: number }
@@ -148,6 +150,12 @@ export const AMBIENT_VOICES: Record<AmbientVoice, VoiceSpec> = {
     filters: [{ type: 'lowpass', hz: 1200 }, { type: 'bandpass', hz: 500, q: 0.5 }],
     gain: 0.065, fadeSeconds: AMBIENT_FADE_SECONDS, audibleUnits: COOK_AUDIBLE_UNITS, sameFloor: true,
     lfo: { hz: 4.5, depth: 0.5 },
+  },
+  // The sprinklers of a sealed room: the spray band of the preview, fluttering as the heads turn.
+  sprinkler: {
+    filters: [{ type: 'bandpass', hz: 2800, q: 0.8 }, { type: 'lowpass', hz: 7000 }],
+    gain: 0.05, fadeSeconds: AMBIENT_FADE_SECONDS, audibleUnits: HAZARD_LOOP_AUDIBLE_UNITS, sameFloor: true,
+    lfo: { hz: 6, depth: 0.25 },
   },
 };
 

@@ -134,6 +134,8 @@ Chosen: fire and spill never run together. Rubble blocks one tunnel and never bo
 
 Chosen (2026-12-30): while the reactor is hot the countdowns run 1.5 times as fast at its wake heat and 3 times at the limit, in a straight line between (`disasterPace`, `DISASTER_PACE_AT_WAKE` and `DISASTER_PACE_AT_LIMIT` in `shared/src/base/reactor.ts`). Calm, and the heat falling after a loss, run at 1. Only the countdowns to the next accident, quake, lava, short circuit, spill, loose cable, nitrogen leak and blackout speed up. Ducts, mines, drips, lightning, hail and the mine lamps keep their timers. The extra ticks are whole and carry their fraction, so 1.5 adds one tick every other tick, and they count only on ticks whose timer is counting (someone on foot). In a 20-minute simulation of one person standing in the open, seeds 1 to 3, the disasters started 27 to 31 times at pace 1 and 75 to 78 times at pace 3 (`server/test/hazard-pace.test.ts`).
 
+Chosen (sound): the sprinklers of a sealed fire room spray while the seal holds, heard only on that floor and only the nearest one or two hazard loops at once (`client/src/game/hazard-loops.ts`). Client only.
+
 ## Turrets and Code Red
 
 Decided:

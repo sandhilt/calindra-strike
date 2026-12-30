@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- A sealed fire room in the Base Militar hisses with its sprinklers, and the sound stops when the seal opens. The nearest one or two hazard loops play (`client/src/game/hazard-loops.ts`, `AMBIENT_VOICES.sprinkler`). Client only.
 - The dog that eats branches barks while a zombie is in its reach of the viewer, and the viewer sees its seconds left as the chip "Cachorro com você: N s" (`client/src/game/dog-barks.ts`, `DogBarks`, `Sfx.dogBark`, `rewardChips`). Client only.
 - The land mines of the Base Militar are a real danger: the two vehicle gates open at their keypads (barrier kind `gate`, slow, powered, clawed down by zombies), people can walk the desert around the walls up to a barbed wire fence, and the HUD warns `Mina por perto. Olhe para o chão.` and `MINA NO SEU PÉ!`. Rounds still open inside the walls and survivor bots stay there (`MapDef.yard`). Agents read `base.hazards.minesNear`. The map and its nav grid grow, protocol 66 as before.
 - A survivor who carries fuel to the helicopter sees the jerry can in the hand away from the gun, on the other side for left-handed players (`BaseHandProps.holdCan`). Client only.

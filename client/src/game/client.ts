@@ -179,6 +179,7 @@ import { AMBIENT_VOICES, Sfx, type RotorLoop } from './audio.ts';
 import { trainHornAt, trainPose, TRAIN_ENGINE_OFFSET_UNITS, type ToyTrain, type TrainPose } from './render/toy-train.ts';
 import { NearbyLoops, ambientEmitters, SAME_FLOOR_UNITS } from './nearby-loops.ts';
 import { DogBarks, dogHunts } from './dog-barks.ts';
+import { HazardLoops, hazardSourcesOf } from './hazard-loops.ts';
 import { StationTracks } from './station-tracks.ts';
 import { radioMenuKey, type OpenRadioMenu, type RadioKeyResult } from './radio-menu.ts';
 import { buttonKeepsKey, isBackKey, numberedMenuItem } from './weapon-menu.ts';
@@ -621,6 +622,8 @@ export class ClientGame {
   private rewardsChimed: string | null = null;
   /** The viewer's dog barks while a zombie is in its reach (`dog-barks.ts`). */
   private readonly dogBarks = new DogBarks(Math.random);
+  /** The continuous sounds of the hazards that run: sprinklers in a sealed room, a leak, a loose cable (`hazard-loops.ts`). */
+  private readonly hazardLoops = new HazardLoops((source) => this.sfx.ambientLoop(source.voice, source));
   private readonly rewardCrowd = new CrowdGate();
   private geigerDue = 0;
   private rotorLoop?: RotorLoop;
@@ -2439,6 +2442,7 @@ export class ClientGame {
     const rows = places ? this.hazards.sample(this.serverNow()) : null;
     if (!places || !rows) {
       this.hazardState = null;
+      this.hazardLoops.update(dt, this.camera.position, []);
       if (this.hazardsShown) {
         this.hazardsView?.update({}, dt, this.camera.position);
         this.hazardsShown = false;
@@ -2471,6 +2475,7 @@ export class ClientGame {
     this.updateGeiger(dt, body?.dose ?? 0);
     this.updateHazardEdges(body?.cold ?? 0, now);
     this.hazardRepeats(state, places, dt, now);
+    this.hazardLoops.update(dt, this.camera.position, hazardSourcesOf(state, places));
   }
 
   /** Frost, shock and heat at the edge of the viewer's own screen. The layers are built with the first hazard round. */
@@ -4964,6 +4969,7 @@ export class ClientGame {
     this.disposeVolcano();
     this.world?.dispose();
     this.nearbyLoops?.dispose();
+    this.hazardLoops.dispose();
     this.lightRt?.dispose();
     this.effects.water.setEnabled(false);
     this.view.dispose();

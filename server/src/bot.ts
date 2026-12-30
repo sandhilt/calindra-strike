@@ -44,8 +44,13 @@ import {
   ANTIDOTE_RADIUS_UNITS, STEP_SIZE, SURVIVOR_TEAM, ZOMBIE_COUGH_AVOID_UNITS, ZOMBIE_ESCAPE_REACH_UNITS, ZOMBIE_TEAM, ZOMBIE_TERMINAL_REACH_UNITS, type Vec3,
   BARRIER_CLAW_REACH_UNITS, BARRIER_HEALTH_SECONDS, BARRIER_RULES, barrierBox, type BarrierBox, type BarrierDef, type BarrierState,
   type CardId, carriedBy, inFootprint, type LiftOrder, type LiftTrip, liftCab, MAX_SPEED, type UseChoice,
+  type EscapeChoice, type EscapeState, satelliteSignal,
 } from '@calindra-strike/shared';
+import type { EscapePlayer } from './escape-director.ts';
 import { BOT_TEMPER, calmTemper, meleeChoice, stepTemper, type Temper } from './bot-temper.ts';
+import {
+  type EscapeJob, ESCORT_FLOOR_UNITS, ESCORT_WAIT_UNITS, jobKeyOf, PAD_GUARD_RING_UNITS, PAD_STAND_RING_UNITS, refKey, SATELLITE_AIM_ERROR,
+} from './bot-escape.ts';
 import { type BasePlayer, LIFT_CALL_REACH_UNITS } from './base-director.ts';
 import { SHELTER_SPACING_UNITS, siteFacts, walkTo, type ShelterField } from './shelter-field.ts';
 import { FRONT_MARGIN_TICKS, shelterCost } from './shelter-cost.ts';
@@ -151,6 +156,15 @@ export interface BaseSystems {
   interactionFor(player: BasePlayer): UseChoice | null;
 }
 
+/**
+ * The escape of the Base Militar as a bot reads it: the rule state, and what a press of USE would do for a person now (the
+ * same table the server resolves a press with). The bots never change it. `EscapeDirector` fits this.
+ */
+export interface EscapeView {
+  readonly state: EscapeState;
+  interactionFor(player: EscapePlayer, rival?: number): EscapeChoice | null;
+}
+
 export interface BotEnv {
   world: CollisionWorld;
   nav: NavGrid;
@@ -205,6 +219,10 @@ export interface BotEnv {
   shelterField?: ShelterField;
   /** Shelter index -> the bot that claimed it for this eruption; the game clears it when the eruption ends. */
   shelterClaims?: Map<number, number>;
+  /** The escape of the Base Militar, while a processo zumbi round has its first zombie up. */
+  escape?: EscapeView;
+  /** Each survivor bot's job in the escape this tick (`dealEscapeJobs`). */
+  escapeJobs?: ReadonlyMap<number, EscapeJob>;
 }
 
 function pickCarrapetaGoal(self: BotAgent, env: BotEnv): FlagBase | null {
@@ -385,11 +403,20 @@ function preyOf(env: BotEnv): BotAgent[] {
 export function pickProcessGoal(self: BotAgent, env: BotEnv): BombGoal | null {
   if (env.mode !== 'zumbi' || !env.process) return null;
   if (self.team === ZOMBIE_TEAM) {
-    const prey = nearest(self.state, preyOf(env).map((q) => q.state));
+    // A civilian nearer than any survivor is clawed first: the escape loses them as well as the survivors.
+    const civilians = (env.escape?.state.civilians.civilians ?? []).flatMap((c) => (c.status === 'wait' || c.status === 'follow' ? [c.at] : []));
+    const prey = nearest(self.state, [...preyOf(env).map((q) => q.state), ...civilians]);
     return prey && { x: prey.x, y: prey.y, z: prey.z, holdRadiusUnits: null };
   }
-  // Once the terminal is rebooted the survivors board at the escape point, and nothing else is worth their time.
-  if (env.process.escape) return { ...env.process.escape, holdRadiusUnits: null };
+  // Once the terminal is rebooted the escape's jobs take the survivors; an infected one still goes for a dose first.
+  const job = env.escapeJobs?.get(self.id);
+  if (job) return pickAntidoteGoal(self, env) ?? escapeGoal(self, env, job);
+  // Before the reboot a survivor without a job stands on the pad; after it, a free one guards the ring around the pad.
+  if (env.process.escape) {
+    return env.escape?.state.rebooted
+      ? escapeGoal(self, env, { kind: 'guard', pad: env.process.escape })
+      : { ...env.process.escape, holdRadiusUnits: null };
+  }
   const { terminal, operator } = env.process;
   if (operator === self.id) return { ...terminal, holdRadiusUnits: ZOMBIE_TERMINAL_REACH_UNITS - TERMINAL_HOLD_MARGIN_UNITS };
   const dose = pickAntidoteGoal(self, env);
@@ -412,6 +439,54 @@ export function pickAntidoteGoal(self: BotAgent, env: BotEnv): BombGoal | null {
 }
 /** A bot stops this far inside the reach that counts on the server, so a step of drift still doses (units). */
 const ANTIDOTE_HOLD_MARGIN_UNITS = 16;
+
+/** A bot's own spot on the ring round the pad: each id has a different angle, so the bots do not stack on one point. */
+function padStandPoint(pad: Vec3, id: number, ringUnits: number): Vec3 {
+  const angle = id * GOLDEN_ANGLE_RAD;
+  return { x: pad.x + Math.cos(angle) * ringUnits, y: pad.y, z: pad.z + Math.sin(angle) * ringUnits };
+}
+
+/** The follower of this guide that is farthest behind, or null when all of them keep up (or none is left). */
+function laggingFollower(self: BotAgent, env: BotEnv): Vec3 | null {
+  const s = self.state;
+  let worst: Vec3 | null = null;
+  let worstD = ESCORT_WAIT_UNITS;
+  for (const c of env.escape?.state.civilians.civilians ?? []) {
+    if (c.status !== 'follow' || c.guide !== String(self.id)) continue;
+    // Another floor is no distance at all: the follower waits at a shaft for a cab, and the guide must go back for it.
+    const d = Math.abs(c.at.y - s.y) > ESCORT_FLOOR_UNITS ? Infinity : Math.hypot(c.at.x - s.x, c.at.z - s.z);
+    if (d > worstD) {
+      worst = c.at;
+      worstD = d;
+    }
+  }
+  return worst;
+}
+
+/** Where a survivor bot walks for its escape job. A guide walks back to a lagging civilian before it goes on to the pad. */
+function escapePoint(self: BotAgent, env: BotEnv, job: EscapeJob): Vec3 {
+  switch (job.kind) {
+    case 'use':
+      return job.place.ref.kind === 'pad' ? padStandPoint(job.place.at, self.id, PAD_STAND_RING_UNITS) : job.place.at;
+    case 'escort':
+      return laggingFollower(self, env) ?? padStandPoint(job.pad, self.id, PAD_STAND_RING_UNITS);
+    case 'stand':
+      return padStandPoint(job.pad, self.id, PAD_STAND_RING_UNITS);
+    case 'guard':
+      return guardPatrolPoint(job.pad, self, env.tick, PAD_GUARD_RING_UNITS);
+  }
+}
+
+function escapeGoal(self: BotAgent, env: BotEnv, job: EscapeJob): BombGoal {
+  const at = escapePoint(self, env, job);
+  return { x: at.x, y: at.y, z: at.z, holdRadiusUnits: null };
+}
+
+/** What a press of USE would do for this bot now, as the escape's table reads it (a person, not a bot, in the rules). */
+function escapePersonOf(self: BotAgent): EscapePlayer {
+  const s = self.state;
+  return { id: self.id, x: s.x, y: s.y, z: s.z, zombie: false, alive: self.alive, able: !s.fallen && !s.dropping, falling: s.fallen };
+}
 
 /** A bot worth a trip to a supply stand: hurt, without armour, or low on ammunition. Never when the stand would give nothing. */
 const BOT_RESUPPLY_HEALTH = 0.65 * MAX_HEALTH;
@@ -866,6 +941,10 @@ export class BotBrain {
   private sheltering = false;
   /** Set by `think` for the tick: a bot standing on its shelter holds still, and `cmd` drops its movement keys. */
   private holdingShelter = false;
+  /** The fraction of the satellite's peak this bot presses at, rolled after each press (see `escapeHold`). */
+  private dishAim = 1;
+  /** The escape job this bot followed last tick, by its key (`jobKeyOf`), or null. */
+  private escapeKey: string | null = null;
   /** Per path node: the barrier the walk into it crosses, or undefined. */
   private doors: (number | undefined)[] = [];
   /** Where the current path starts: the node the bot stood on when it planned it. */
@@ -875,7 +954,7 @@ export class BotBrain {
   private pressedAt = -Infinity;
   private doorWait: { index: number; since: number } | null = null;
   /** A card errand: the card the bot walks to, the door it is needed at, and when it began. */
-  private errand: { card: CardId; at: Vec3; door: number; since: number } | null = null;
+  private errand: { card: CardId; at: Vec3; door: number | null; since: number } | null = null;
   /** Tick until which the bot takes the stairs rather than a called cab. */
   private stairsOnlyUntil = -Infinity;
   /** A cab order this bot gives this tick, taken by the game after `think`. */
@@ -926,6 +1005,34 @@ export class BotBrain {
     this.cabWait = null;
     this.cabOrder = null;
     this.stairsOnlyUntil = -Infinity;
+    this.dishAim = 1;
+    this.escapeKey = null;
+  }
+
+  /** A new escape job takes over the walk at once, rather than when the goal of the old one times out. */
+  private followJob(job: EscapeJob | null): void {
+    const key = job === null ? null : jobKeyOf(job);
+    if (key === this.escapeKey) return;
+    this.escapeKey = key;
+    this.goal = null;
+    this.path = [];
+    this.repathAt = 0;
+  }
+
+  /**
+   * A survivor on an escape job presses USE once the table answers that job at the place it stands at, then waits for the
+   * next press (`press`). The satellite is pressed near its peaks, a little short of them. Returns the buttons for this
+   * tick, or null when the bot is not yet at the place and walks on.
+   */
+  private escapeHold(self: BotAgent, env: BotEnv, job: EscapeJob): number | null {
+    if (job.kind !== 'use' || !env.escape) return null;
+    const choice = env.escape.interactionFor(escapePersonOf(self));
+    if (choice?.answer !== job.answer || refKey(choice.ref) !== refKey(job.place.ref)) return null;
+    const satellite = env.escape.state.satellite;
+    if (job.answer === 'align-satellite' && satellite.aligningBy === String(self.id) && satelliteSignal(satellite) < this.dishAim) return 0;
+    const buttons = this.press(env);
+    if (job.answer === 'align-satellite' && buttons !== 0) this.dishAim = 1 - SATELLITE_AIM_ERROR * env.random();
+    return buttons;
   }
 
   private turnTo(yaw: number, pitch: number, dt: number, rateDeg: number): void {
@@ -1017,6 +1124,8 @@ export class BotBrain {
       this.repathAt = 0;
       return;
     }
+    // An escape place below a lift stop that the walker holds no card for has no walk: the card comes first.
+    if (objective && this.noRouteTo(objective, env) && env.escapeJobs?.has(self.id) && this.startCardErrand(self, env, objective)) return;
     if (objective && !this.noRouteTo(objective, env)) {
       this.goal = { x: objective.x, y: objective.y, z: objective.z };
       // An escort's goal is the carrier, which moves every tick: replanning each time restarted the path from the nearest
@@ -1179,7 +1288,7 @@ export class BotBrain {
       // No walk leads there (a roof with no stair, a spot off the walkable grid): drop the goal and pick another next tick.
       if (this.errand) {
         // A card no walk reaches is not worth the errand: its door is avoided instead.
-        this.banDoor(this.errand.door, env);
+        if (this.errand.door !== null) this.banDoor(this.errand.door, env);
         this.endErrand(env);
       }
       this.noRoute = b ? { node: b, until: env.tick + NO_ROUTE_TICKS } : null;
@@ -1530,6 +1639,10 @@ export class BotBrain {
     // --- navigation
     if (holding) return this.cmd(s, BTN.USE, weapon, env);
     if (returning && weapon) return this.cmd(s, 0, weapon, env);
+    const job = env.escapeJobs?.get(self.id) ?? null;
+    this.followJob(job);
+    const jobHold = job ? this.escapeHold(self, env, job) : null;
+    if (jobHold !== null) return this.cmd(s, jobHold, weapon, env);
     // A survivor at the escape point stays there: walking on would leave the round's reach.
     const escapeAt = env.process?.escape;
     const atEscape = escapeAt !== undefined && self.team === SURVIVOR_TEAM && atEscapePoint(s, escapeAt);
@@ -1702,6 +1815,27 @@ export class BotBrain {
     return null;
   }
 
+  /**
+   * An escape place below a lift stop this walker holds no card for has no walk (`cardLockedFloors`): the errand fetches
+   * the first such card lying on the floor. Returns false when there is nothing to fetch.
+   */
+  private startCardErrand(self: BotAgent, env: BotEnv, at: Vec3): boolean {
+    const base = env.base;
+    if (!base) return false;
+    const held = base.held(self.id);
+    if (held.includes('master')) return false;
+    const rule = base.liftCards.find((r) => !held.includes(r.card) && at.y <= r.floor);
+    const item = rule && base.cardsOnFloor().find((c) => c.card === rule.card);
+    if (!item) return false;
+    this.errand = { card: item.card, at: item.at, door: null, since: env.tick };
+    this.goal = { x: item.at.x, y: item.at.y, z: item.at.z };
+    this.goalUntil = Infinity;
+    this.doorWait = null;
+    this.repathAt = 0;
+    this.path = [];
+    return true;
+  }
+
   /** On an errand: walks to the card and takes it, then goes back to choosing goals. A card that is gone ends it, and so does a long walk. */
   private errandStep(me: BasePlayer, base: BaseSystems, env: BotEnv): number | null {
     const errand = this.errand;
@@ -1709,7 +1843,7 @@ export class BotBrain {
     if (base.held(me.id).includes(errand.card)) return this.endErrand(env);
     const lying = base.cardsOnFloor().some((c) => c.card === errand.card);
     if (!lying || env.tick - errand.since > ERRAND_GIVE_UP_TICKS) {
-      this.banDoor(errand.door, env);
+      if (errand.door !== null) this.banDoor(errand.door, env);
       this.endErrand(env);
       return 0;
     }

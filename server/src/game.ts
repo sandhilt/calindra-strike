@@ -138,6 +138,7 @@ import {
   type Infection, type ZombieObjective, type ZombieSnapshot,
 } from '@calindra-strike/shared';
 import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, pickRebooter, sightHeights } from './bot.ts';
+import { dealEscapeJobs, NO_ESCAPE_DEAL, type EscapeDeal } from './bot-escape.ts';
 import { liftSafeDropSpot, reachableDropSpot } from './drop-spot.ts';
 import { BaseDirector, type BasePlayer } from './base-director.ts';
 import { baseFooting, mouthFooting, scatterFootings, type Footing } from './foot-spawn.ts';
@@ -472,6 +473,8 @@ export class Game {
   /** Per map, parallel to `worlds`: the base systems of a map with barriers, null on the rest. */
   private readonly bases: (BaseDirector | null)[];
   private readonly escapes: (EscapeDirector | null)[];
+  /** The escape's jobs for the survivor bots, dealt each tick and carried to the next (`dealEscapeJobs`). */
+  private escapeDeal: EscapeDeal = NO_ESCAPE_DEAL;
   /** The helicopter left with somebody aboard in this round. */
   private flownOut = false;
   /** Per player, harm of the base under one health point, and what is still to be told to them. */
@@ -1438,6 +1441,11 @@ export class Game {
   private runBots(): void {
     if (this.phase === 'podium') return;
     const list = [...this.players.values()];
+    const process = this.zombieBotEnv(list);
+    const escape = this.botEscape();
+    this.escapeDeal = escape
+      ? dealEscapeJobs({ state: escape.state, places: escape.places(), bots: list.filter(p => p.brain), tick: this.tick, operator: process?.operator ?? null }, this.escapeDeal)
+      : NO_ESCAPE_DEAL;
     const env: BotEnv = {
       world: this.world,
       nav: navFor(this.map),
@@ -1462,7 +1470,9 @@ export class Game {
       colleagues: this.colleagues,
       restaurants: this.mode === 'almoco' ? this.map.restaurants.slice(this.lunchRound.target, this.lunchRound.target + 1) : this.map.restaurants,
       interiors: this.map.interiors,
-      process: this.zombieBotEnv(list),
+      process,
+      escape: escape ?? undefined,
+      escapeJobs: this.escapeDeal.jobs,
       base: this.base ?? undefined,
       calm: this.zombieRoundLive() && this.zombieObjective.phase === 'calm'
         ? { cougher: this.firstCougher()?.state } : undefined,
@@ -2675,9 +2685,16 @@ export class Game {
     return this.escapes[this.worlds.indexOf(this.world)] ?? null;
   }
 
+  /** The escape the survivor bots read: only while a processo zumbi round plays past its calm, with the first zombie up. */
+  private botEscape(): EscapeDirector | null {
+    if (!this.zombieRoundLive() || this.elimination.kind !== 'playing' || this.zombieObjective.phase === 'calm') return null;
+    return this.escape;
+  }
+
   private resetBase(): void {
     this.base?.reset(this.random);
     this.escape?.reset(this.random);
+    this.escapeDeal = NO_ESCAPE_DEAL;
     this.flownOut = false;
     this.baseHarm.clear();
     this.syncEscape();

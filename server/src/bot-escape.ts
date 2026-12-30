@@ -1,0 +1,314 @@
+import {
+  boardingReady, CAN_FUEL, FUEL_FULL, gameId, SURVIVOR_TEAM, TICK_RATE,
+  type EscapeAnswer, type EscapePlace, type EscapeRef, type EscapeState, type Vec3,
+} from '@calindra-strike/shared';
+
+/**
+ * The escape of the Base Militar, dealt to the survivor bots. `escapeDemands` reads what is missing now from the rule state
+ * and its places; `dealEscapeJobs` gives one bot to each unit of it, nearest first, and keeps a bot on its job from tick to
+ * tick until the job is done or it stops being needed. Both are pure: the game passes the state in and keeps the result.
+ */
+
+/** Priority of each demand, lowest first: the helicopter's call comes before anything it waits for. */
+const PRIORITY = {
+  codeRed: 0,
+  satellite: 1,
+  repair: 2,
+  part: 4,
+  pour: 5,
+  can: 6,
+  fill: 7,
+  civilian: 8,
+  lastCall: 9,
+} as const;
+
+/** A civilian a bot cannot reach within a minute is tried elsewhere, and comes back later (ticks, from the brief). */
+export const CIVILIAN_GIVE_UP_TICKS = 60 * TICK_RATE;
+/** Any other place a bot walks to for longer than this is given up (ticks, tuning value). */
+export const JOB_GIVE_UP_TICKS = 120 * TICK_RATE;
+/** A given-up place is not dealt again for this long (ticks, tuning value). */
+export const JOB_BAN_TICKS = 60 * TICK_RATE;
+/** A free bot restarts an overheated turret this close to it (units, tuning value). */
+export const TURRET_DETOUR_UNITS = 700;
+/** Where a bot stands to use the pad: a ring round its centre, inside the reach and outside the helicopter's box (units). */
+export const PAD_STAND_RING_UNITS = 100;
+/** Where a free bot patrols round the pad until the last call (units, tuning value). */
+export const PAD_GUARD_RING_UNITS = 200;
+/** A follower farther than this from its guide, or on another floor, is waited for (units, tuning value). */
+export const ESCORT_WAIT_UNITS = 260;
+export const ESCORT_FLOOR_UNITS = 60;
+/** Satellite presses land this far below the signal's peak, at most (fraction of the peak, tuning value). */
+export const SATELLITE_AIM_ERROR = 0.12;
+
+/** A survivor bot as the deal reads it: where it stands and whether it is able to act. */
+export interface EscapeBot {
+  readonly id: number;
+  readonly team: number;
+  readonly alive: boolean;
+  readonly state: Vec3 & { readonly fallen: boolean; readonly dropping: boolean };
+}
+
+/**
+ * What a bot does for the escape. A `use` job walks to the place and presses USE there when the table answers it. An
+ * `escort` walks its civilians back to the pad. A `stand` and a `guard` keep a free bot at the pad, after the last call and
+ * before it.
+ */
+export type EscapeJob =
+  | { readonly kind: 'use'; readonly answer: EscapeAnswer; readonly place: EscapePlace }
+  | { readonly kind: 'escort'; readonly pad: Vec3 }
+  | { readonly kind: 'stand'; readonly pad: Vec3 }
+  | { readonly kind: 'guard'; readonly pad: Vec3 };
+
+/** One answer the escape needs: `open` units for free bots, and `holders` who already do it (a carrier, a filler, the aligner). */
+export interface Demand {
+  readonly answer: EscapeAnswer;
+  readonly sites: readonly EscapePlace[];
+  readonly holders: readonly number[];
+  readonly open: number;
+  readonly priority: number;
+}
+
+export interface EscapeDemands {
+  readonly demands: readonly Demand[];
+  /** Survivors who guide a civilian now: they stay with their followers. */
+  readonly guides: readonly number[];
+  /** The last call has been pressed and the helicopter is waiting for the survivors on the pad. */
+  readonly lastCallStarted: boolean;
+}
+
+/** The deal of one tick, and what carries over to the next: each bot's job, since when, and the places given up for a while. */
+export interface EscapeDeal {
+  readonly jobs: ReadonlyMap<number, EscapeJob>;
+  readonly since: ReadonlyMap<number, number>;
+  /** Place key -> tick until which the place is not dealt. */
+  readonly bans: ReadonlyMap<string, number>;
+}
+
+export const NO_ESCAPE_DEAL: EscapeDeal = { jobs: new Map(), since: new Map(), bans: new Map() };
+
+/** Stable name of a place, for the bans and for the keep-or-drop check. */
+export function refKey(ref: EscapeRef): string {
+  switch (ref.kind) {
+    case 'console':
+    case 'turret':
+    case 'code-red':
+    case 'tank':
+      return `${ref.kind}:${ref.index}`;
+    case 'part':
+      return `part:${ref.part}`;
+    case 'can':
+    case 'civilian':
+      return `${ref.kind}:${ref.id}`;
+    case 'satellite':
+    case 'pad':
+      return ref.kind;
+  }
+}
+
+/** A place a bot may share with another bot: the pad and the tanks take any number, every other place takes one. */
+const shareable = (answer: EscapeAnswer): boolean => answer === 'repair' || answer === 'pour' || answer === 'last-call' || answer === 'fill-can';
+
+export function jobKeyOf(job: EscapeJob): string {
+  switch (job.kind) {
+    case 'use':
+      return `${job.answer}|${refKey(job.place.ref)}`;
+    case 'escort':
+    case 'stand':
+    case 'guard':
+      return job.kind;
+  }
+}
+
+const distance = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.z - b.z) + Math.abs(a.y - b.y);
+
+function nearestSite(from: Vec3, sites: readonly EscapePlace[]): EscapePlace | null {
+  let best: EscapePlace | null = null;
+  let bestD = Infinity;
+  for (const site of sites) {
+    const d = distance(from, site.at);
+    if (d < bestD) {
+      best = site;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/** What the escape needs now. Before the reboot only the Code Red call and a satellite that blocks it are needed. */
+export function escapeDemands(state: EscapeState, places: readonly EscapePlace[]): EscapeDemands {
+  const demands: Demand[] = [];
+  const guides: number[] = [];
+  if (!state.active) return { demands, guides, lastCallStarted: false };
+  const sitesOf = (match: (ref: EscapeRef) => boolean): EscapePlace[] => places.filter((p) => match(p.ref));
+  const pad = sitesOf((r) => r.kind === 'pad');
+  const push = (answer: EscapeAnswer, sites: readonly EscapePlace[], holders: readonly number[], open: number, priority: number): void => {
+    if (sites.length === 0 || (open === 0 && holders.length === 0)) return;
+    demands.push({ answer, sites, holders, open, priority });
+  };
+  const { helicopter: heli, satellite: sat, supplies } = state;
+
+  const helicopterAway = heli.phase === 'gone' && !sat.pendingCall;
+  push('activate-code-red', sitesOf((r) => r.kind === 'code-red'), [], state.codeRed.cooldownTicks === 0 && helicopterAway ? 1 : 0, PRIORITY.codeRed);
+  const dish = sitesOf((r) => r.kind === 'satellite');
+  if (sat.status === 'down' && (state.rebooted || sat.pendingCall)) {
+    const aligner = sat.aligningBy === null ? [] : [gameId(sat.aligningBy)];
+    push('align-satellite', dish, aligner, aligner.length === 0 ? 1 : 0, PRIORITY.satellite);
+  }
+  if (!state.rebooted) return { demands: sortDemands(demands), guides, lastCallStarted: false };
+
+  if (heli.phase === 'broken') {
+    const holder = supplies.parts[heli.part];
+    push('take-part', sitesOf((r) => r.kind === 'part' && r.part === heli.part), [], holder.kind === 'floor' ? 1 : 0, PRIORITY.part);
+    push('repair', pad, holder.kind === 'carried' ? [gameId(holder.by)] : [], 0, PRIORITY.repair);
+  }
+
+  if (supplies.percent < FUEL_FULL) {
+    const carried = supplies.cans.flatMap((can) => (can.holder.kind === 'carried' ? [gameId(can.holder.by)] : []));
+    const fillers = supplies.jobs.filter((job) => job.kind === 'fill').map((job) => gameId(job.by));
+    push('pour', pad, carried, 0, PRIORITY.pour);
+    let short = Math.ceil((FUEL_FULL - supplies.percent) / CAN_FUEL) - carried.length - fillers.length;
+    for (const can of supplies.cans) {
+      if (short <= 0) break;
+      if (can.holder.kind !== 'floor') continue;
+      push('take-can', sitesOf((r) => r.kind === 'can' && r.id === can.id), [], 1, PRIORITY.can);
+      short--;
+    }
+    push('fill-can', sitesOf((r) => r.kind === 'tank'), fillers, Math.max(0, short), PRIORITY.fill);
+  }
+
+  for (const civilian of state.civilians.civilians) {
+    if (civilian.status === 'wait') {
+      push('call-civilian', sitesOf((r) => r.kind === 'civilian' && r.id === civilian.id), [], 1, PRIORITY.civilian);
+    } else if (civilian.status === 'follow' && civilian.guide !== null && !guides.includes(gameId(civilian.guide))) {
+      guides.push(gameId(civilian.guide));
+    }
+  }
+
+  const lastCallOpen = heli.phase === 'ok' && heli.takeOffAtTick === null && boardingReady(state) ? 1 : 0;
+  push('last-call', pad, [], lastCallOpen, PRIORITY.lastCall);
+  return { demands: sortDemands(demands), guides, lastCallStarted: heli.phase === 'ok' && heli.takeOffAtTick !== null };
+}
+
+const sortDemands = (demands: Demand[]): Demand[] => demands.toSorted((a, b) => a.priority - b.priority);
+
+interface DealContext {
+  readonly places: readonly EscapePlace[];
+  readonly free: Map<number, EscapeBot>;
+  readonly jobs: Map<number, EscapeJob>;
+  readonly since: Map<number, number>;
+  readonly bans: Map<string, number>;
+  readonly claimed: Set<string>;
+  readonly tick: number;
+}
+
+/**
+ * Deals the escape's jobs for one tick. Holders keep the job they hold. Guides keep their followers. Then each open unit
+ * goes to the nearest free bot, a bot keeps the place it was walking to while the place is still needed, and a free bot
+ * left over guards the pad (after the reboot), stands on it (once the last call is pressed) or restarts a turret nearby.
+ * A bot the operator or the dead or fallen cannot use is never dealt anything.
+ */
+export function dealEscapeJobs(
+  input: { readonly state: EscapeState; readonly places: readonly EscapePlace[]; readonly bots: readonly EscapeBot[]; readonly tick: number; readonly operator: number | null },
+  previous: EscapeDeal,
+): EscapeDeal {
+  const { state, places, tick } = input;
+  const pad = places.find((p) => p.ref.kind === 'pad');
+  if (!state.active || !pad) return NO_ESCAPE_DEAL;
+  const { demands, guides, lastCallStarted } = escapeDemands(state, places);
+  const free = new Map<number, EscapeBot>();
+  for (const bot of input.bots) {
+    if (bot.team === SURVIVOR_TEAM && bot.alive && !bot.state.fallen && !bot.state.dropping && bot.id !== input.operator) free.set(bot.id, bot);
+  }
+  const ctx: DealContext = {
+    places, free, jobs: new Map(), since: new Map(),
+    bans: new Map([...previous.bans].filter(([, until]) => until > tick)),
+    claimed: new Set(), tick,
+  };
+  const sinceFor = (id: number, job: EscapeJob): number => {
+    const before = previous.jobs.get(id);
+    return before !== undefined && jobKeyOf(before) === jobKeyOf(job) ? (previous.since.get(id) ?? tick) : tick;
+  };
+  const assign = (id: number, job: EscapeJob, since: number, claim: EscapeAnswer | null): void => {
+    ctx.jobs.set(id, job);
+    ctx.since.set(id, since);
+    ctx.free.delete(id);
+    if (job.kind === 'use' && claim !== null && !shareable(claim)) ctx.claimed.add(refKey(job.place.ref));
+  };
+
+  // Holders keep what they hold: the carrier of a part or a can, the aligner, the filler, the guide of a civilian.
+  for (const demand of demands) {
+    for (const holder of demand.holders) {
+      const bot = ctx.free.get(holder);
+      const site = bot && nearestSite(bot.state, demand.sites);
+      if (!bot || !site) continue;
+      const job: EscapeJob = { kind: 'use', answer: demand.answer, place: site };
+      assign(holder, job, sinceFor(holder, job), demand.answer);
+    }
+  }
+  for (const guide of guides) {
+    const bot = ctx.free.get(guide);
+    if (!bot) continue;
+    assign(guide, { kind: 'escort', pad: pad.at }, sinceFor(guide, { kind: 'escort', pad: pad.at }), null);
+  }
+
+  // Open units: a bot that already walks to a place keeps it, then the nearest free bot takes the rest.
+  for (const demand of demands) {
+    let open = demand.open;
+    for (const [id, before] of previous.jobs) {
+      if (open <= 0) break;
+      if (before.kind !== 'use' || before.answer !== demand.answer || !ctx.free.has(id)) continue;
+      const site = demand.sites.find((s) => refKey(s.ref) === refKey(before.place.ref));
+      if (!site || (ctx.claimed.has(refKey(site.ref)) && !shareable(demand.answer))) continue;
+      const since = previous.since.get(id) ?? tick;
+      if (tick - since > giveUpTicks(demand.answer)) {
+        ctx.bans.set(banKey(demand.answer, site.ref), tick + JOB_BAN_TICKS);
+        continue;
+      }
+      assign(id, { kind: 'use', answer: demand.answer, place: site }, since, demand.answer);
+      open--;
+    }
+    while (open > 0) {
+      const pick = nearestPair(ctx, demand);
+      if (!pick) break;
+      assign(pick.bot.id, { kind: 'use', answer: demand.answer, place: pick.site }, tick, demand.answer);
+      open--;
+    }
+  }
+
+  // Free bots: a turret in the way is restarted, and then the pad is held.
+  if (state.rebooted) {
+    const turrets = places.filter((p) => p.ref.kind === 'turret');
+    for (const bot of [...ctx.free.values()]) {
+      const turret = nearestSite(bot.state, turrets);
+      if (turret && distance(bot.state, turret.at) < TURRET_DETOUR_UNITS) {
+        const job: EscapeJob = { kind: 'use', answer: 'restart-turret', place: turret };
+        assign(bot.id, job, sinceFor(bot.id, job), null);
+        continue;
+      }
+      const job: EscapeJob = lastCallStarted ? { kind: 'stand', pad: pad.at } : { kind: 'guard', pad: pad.at };
+      assign(bot.id, job, sinceFor(bot.id, job), null);
+    }
+  }
+
+  return { jobs: ctx.jobs, since: ctx.since, bans: ctx.bans };
+}
+
+function giveUpTicks(answer: EscapeAnswer): number {
+  return answer === 'call-civilian' ? CIVILIAN_GIVE_UP_TICKS : JOB_GIVE_UP_TICKS;
+}
+
+const banKey = (answer: EscapeAnswer, ref: EscapeRef): string => `${answer}|${refKey(ref)}`;
+
+/** The free bot and the place of a demand that are nearest to each other, skipping banned and claimed places. */
+function nearestPair(ctx: DealContext, demand: Demand): { bot: EscapeBot; site: EscapePlace } | null {
+  let best: { bot: EscapeBot; site: EscapePlace; cost: number } | null = null;
+  for (const bot of ctx.free.values()) {
+    for (const site of demand.sites) {
+      if ((ctx.bans.get(banKey(demand.answer, site.ref)) ?? 0) > ctx.tick) continue;
+      if (!shareable(demand.answer) && ctx.claimed.has(refKey(site.ref))) continue;
+      const cost = distance(bot.state, site.at);
+      if (!best || cost < best.cost) best = { bot, site, cost };
+    }
+  }
+  return best && { bot: best.bot, site: best.site };
+}

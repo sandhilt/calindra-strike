@@ -74,6 +74,7 @@ Decided:
 - The land mines are a real danger: the gates open and people can walk out to the mines (the owner, 2026-12-30).
 - Lightning hits the lightning rods. Now and then it hits the ground and hurts whoever is near.
 - Light poles stand in the yard, a canopy on posts shades the stair block, and a satellite dish turns on the wall at the roof edge (`base-yard.ts`, look only; the dish is not solid, and nobody can walk under it).
+- Pipe bridges run over the yard, above head height: three from the west side to the east, and two long ones on posts along the east side (`base-yard.ts`, look only).
 - The Base Militar lift cabs have a diamond plate floor and bars on their two open sides, and ride with the shaft (`lift-cage.ts`, the `cage` flag of the lift prop).
 - The infirmary and the morgue have red crosses on the walls, IV stands between the beds, monitors and blood on the floor (`base-yard.ts`, look only).
 - The yard crates carry goods on wooden pallets, cartons in stacks (`base-yard.ts`; the crates stay solid and are hidden in `shell.ts`).

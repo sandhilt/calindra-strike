@@ -310,6 +310,44 @@ function addInfirmary(body: ColoredBuilder, lit: ColoredBuilder, decal: ColoredB
   }
 }
 
+/**
+ * Pipe bridges over the yard, authored in game units from the preview's overhead runs: three pipes from the west wall
+ * towards the east, two long ones along the yard's east side on posts. They hang above head height and touch no wall face.
+ */
+const PIPE_STEEL_COLOR = 0x7f98a3;
+const PIPE_RED_COLOR = 0xc8472f;
+const PIPE_POST_COLOR = 0x3d4a47;
+const PIPE_RUN_X_UNITS = { from: 450, to: 1130 } as const;
+const PIPE_RUN_Y_UNITS = { bottom: 128, top: 140 } as const;
+/** The three runs, by their centre z and their diameter (preview units scaled to game units). */
+const PIPE_RUNS_Z_UNITS = [-210, -246, -283] as const;
+const PIPE_RUN_WIDTH_UNITS = 16.8;
+const LONG_PIPE_X_UNITS = [1750, 1783.6] as const;
+const LONG_PIPE_Y_UNITS = { bottom: 140, top: 154 } as const;
+const LONG_PIPE_WIDTH_UNITS = 19.6;
+const LONG_PIPE_Z_UNITS = { from: -896, to: 868 } as const;
+const PIPE_POST_X_UNITS = 1767;
+const PIPE_POST_WIDTH_UNITS = 8.4;
+const PIPE_POST_TOP_UNITS = 160;
+const PIPE_POST_Z_UNITS = [-840, -420, 0, 420, 840] as const;
+
+function addPipeBridges(b: ColoredBuilder): void {
+  PIPE_RUNS_Z_UNITS.forEach((z, i) => {
+    const colour = i === 1 ? PIPE_RED_COLOR : PIPE_STEEL_COLOR;
+    const { from, to } = PIPE_RUN_X_UNITS;
+    const { bottom, top } = PIPE_RUN_Y_UNITS;
+    b.box(to - from, top - bottom, PIPE_RUN_WIDTH_UNITS, colour, { x: (from + to) / 2, y: (bottom + top) / 2, z });
+  });
+  const { bottom, top } = LONG_PIPE_Y_UNITS;
+  const { from, to } = LONG_PIPE_Z_UNITS;
+  for (const x of LONG_PIPE_X_UNITS) {
+    b.box(LONG_PIPE_WIDTH_UNITS, top - bottom, to - from, PIPE_STEEL_COLOR, { x, y: (bottom + top) / 2, z: (from + to) / 2 });
+  }
+  for (const z of PIPE_POST_Z_UNITS) {
+    b.box(PIPE_POST_WIDTH_UNITS, PIPE_POST_TOP_UNITS, PIPE_POST_WIDTH_UNITS, PIPE_POST_COLOR, { x: PIPE_POST_X_UNITS, y: PIPE_POST_TOP_UNITS / 2, z });
+  }
+}
+
 interface SteamPuff {
   readonly sprite: THREE.Sprite;
   readonly x: number;
@@ -337,6 +375,7 @@ export class BaseYardView {
     for (const [cx, cz] of TOWER_CENTRES) addCoolingTower(towers, lit, cx, cz);
     addLightPoles(fixtures, lit);
     addCanopy(fixtures);
+    addPipeBridges(fixtures);
     const blood = new ColoredBuilder();
     addInfirmary(fixtures, lit, blood);
     for (const crate of crates) if (crate.mat === 'crate' && !crate.visible) addPalletCargo(fixtures, crate);

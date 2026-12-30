@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- The Base Militar yard has pipe bridges over it, above head height (`base-yard.ts`). Look only.
 - The Base Militar lift cabs have a diamond plate floor and barred open sides (`lift-cage.ts`, the `cage` lift prop flag). Look only.
 - The infirmary and the morgue of the Base Militar have red crosses, IV stands, monitors and blood on the floor (`base-yard.ts`). Look only.
 - The Base Militar yard crates carry pallets with cartons instead of plain wooden boxes (`base-yard.ts`; the crate boxes are solid and hidden, the collision is the same). Look only.

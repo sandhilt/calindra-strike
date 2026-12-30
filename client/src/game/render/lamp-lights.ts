@@ -9,8 +9,11 @@ const SELECT_UNITS = 900;
 const SAME_LEVEL_UNITS = 150;
 const SELECT_SECONDS = 0.3;
 const FADE_PER_SECOND = 5;
-/** Set against the base's flat ambient light (1.5 to 1.7), which drowns a weaker lamp. */
-const LIGHT_INTENSITY = 16;
+/**
+ * Only the high tier has these lights, so they must not show players better than the other tiers do: at night 4 raises a
+ * figure's contrast by 12% at most, 8 by up to 30% and 16 by up to 55%.
+ */
+const LIGHT_INTENSITY = 4;
 /** A soft falloff: a steeper one burns a white spot into corridor walls 50 units away before it lights the floor. */
 const LIGHT_DECAY = 0.5;
 

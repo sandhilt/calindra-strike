@@ -64,7 +64,8 @@ const middle = (box: { minX: number; maxX: number; minY: number; minZ: number; m
 describe('the hazards of the base in a match', () => {
   it('open radioactive rain raises survivor dose and exposed hail hits, while a roof stops both', () => {
     const { hazard, survivor } = outbreak();
-    const body = { id: survivor.id, x: survivor.state.x, y: survivor.state.y, z: survivor.state.z, zombie: false, awake: true, onFoot: true, crouched: false, sheltered: false, healthy: true };
+    // Far from every leak of the base: only the rain feeds the dose here.
+    const body = { id: survivor.id, x: 0, y: 0, z: 1600, zombie: false, awake: true, onFoot: true, crouched: false, sheltered: false, healthy: true };
     const step = (roofed: boolean) => hazard.step({
       active: true, powered: true, storm: false, weatherRadiation: WEATHERS.radioactiveRain.radiation ?? 0, weatherHail: 1, bodies: [body],
       roofed: () => roofed, solidAbove: () => false,

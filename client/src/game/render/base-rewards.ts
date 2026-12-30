@@ -149,6 +149,7 @@ export class RewardsView {
 
   /** Share the scenery's neon wash budget. Performance uses the opaque inner walls and luminous fuel. */
   setQuality(profile: QualityProfile): void {
+    this.specimen.setSkin(profile.neonWash);
     if (this.disposed || profile.neonWash === !!this.glass) return;
     if (!profile.neonWash) {
       this.dropLayers();

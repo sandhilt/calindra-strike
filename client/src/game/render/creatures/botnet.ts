@@ -11,8 +11,8 @@ const THRUST = NODES.map(([x, y]) => {
 const SAT_BLINK = [0.65, 1.85, 4.65, 1.25, 5.25];
 
 export function build(b: Builder): void {
-  const skin=0x1e1120, casing=0x100f19, rim=0x3a2e43, ink=0x050408;
-  const signal=0x64857a, iris=0x9c2a20, glint=0xdcd6b0;
+  const skin=0x3b2140, casing=0x1f1d31, rim=0x6d5880, ink=0x0e0c1c;
+  const signal=0x468270, iris=0x7b4e49, glint=0xd5d1ae;
   const oval=(color: THREE.ColorRepresentation,x: number,y: number,z: number,sx: number,sy: number,sz: number) =>
     b.add(new THREE.SphereGeometry(1,9,6),color,{x,y,z,sx,sy,sz});
 
@@ -75,8 +75,8 @@ export function build(b: Builder): void {
     oval(ink,0,0,15,7.7,7.7,5);
   });
   b.on('mPupil',() => {
-    oval(iris,0,0,19,2.4,2.6,2);
-    oval(ink,0,0,20.7,0.8,2.4,0.6);
+    oval(iris,0,0,17.8,4.3,4.3,3);
+    oval(ink,0,0,20.4,1.2,3.3,0.8);
   });
 }
 

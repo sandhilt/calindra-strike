@@ -3,8 +3,8 @@ import { THREE, taper, osc, mix, bump, type Builder, type Pose, type Point } fro
 export const name = 'Watchdog';
 
 export function build(b: Builder): void {
-  const fur=0x170f1a, pad=0x2a1c22, black=0x060509, alloy=0x333a43;
-  const amber=0xa8321c, lens=0x6f9fa3, white=0x9c9684;
+  const fur=0x2d1f34, pad=0x784661, black=0x100f22, alloy=0x5a6579;
+  const amber=0x7f6238, lens=0x4b8283, white=0xd5cdba;
   const oval=(color: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, rz = 0) =>
     b.add(new THREE.SphereGeometry(1,10,7),color,{x,y,z,sx,sy,sz,rz});
 
@@ -64,7 +64,7 @@ export function build(b: Builder): void {
       oval(amber,x,4,15.3,0.9,0.9,0.6);
     }
 
-    // A single big dark camera with a focus ring and a small lit iris.
+    // A single big camera with a focus ring: a dark lens, a lit iris and a small catchlight.
     for (const [r,z,h,c] of [[8.8,17,4,black],[8.1,19,2.5,alloy],[7.4,20.6,1.2,black]]) {
       b.cylinder(r,r,h,20,c,{x:-7,y:10,z,rx:Math.PI/2});
     }
@@ -75,9 +75,9 @@ export function build(b: Builder): void {
     b.on(b.bone('lens',[-7,10,21],'head'),() => {
       oval(black,-7,10,21,6.3,6.3,3);
       b.on(b.bone('gaze',[-7,10,21],'lens'),() => {
-        oval(amber,-7,10,23.3,2.3,2.3,1.6);
-        oval(black,-7,10,24.6,0.8,0.8,0.6);
-        oval(lens,-8.1,11.1,24.4,0.35,0.35,0.3);
+        oval(lens,-7,10,22.6,3.9,3.9,2.4);
+        oval(black,-7,10,24.5,1.3,1.3,0.9);
+        oval(white,-8.7,11.8,24.3,0.5,0.5,0.35);
       });
     });
 

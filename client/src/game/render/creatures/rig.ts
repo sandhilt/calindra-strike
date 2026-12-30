@@ -148,8 +148,9 @@ export class Builder {
     this.add(new THREE.CylinderGeometry(top, bottom, h, segments), color, at);
   }
 
-  /** Merges every piece into one SkinnedMesh with the given material and returns it with its Pose. */
-  finish(material: THREE.Material): Built {
+  /** Merges every piece into one SkinnedMesh with the given material and returns it with its Pose. `neon` pairs a light's rest colour with the colour it glows in, baked into the `neon` attribute. */
+  finish(material: THREE.Material, neon: readonly (readonly [number, number])[] = []): Built {
+    const lit = new Map(neon.map(([rest, on]) => [rest, new THREE.Color(on)]));
     const pos: number[] = [], nor: number[] = [], col: number[] = [], si: number[] = [], sw: number[] = [], idx: number[] = [];
     this.group.updateMatrix();
     const bonesAt = this.bones.map((spec) => spec.at.clone().applyMatrix4(this.group.matrix));
@@ -173,6 +174,7 @@ export class Builder {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setAttribute('neon', new THREE.Float32BufferAttribute(bakeNeon(this.parts, lit), 3));
     geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
     geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
     geo.setIndex(idx);
@@ -196,6 +198,50 @@ export class Builder {
     mesh.frustumCulled = false;
     return { mesh, pose: new Pose(bones, this.index, this.chains), tris: idx.length / 3 };
   }
+}
+
+/** How far a light reaches the shell around it (units), and the most of its colour that lands there (tuning). */
+const SPILL_UNITS = 9;
+const SPILL_SHARE = 0.24;
+/** Points taken on each light to stand for its shape. */
+const SPILL_SAMPLES = 4;
+
+/** Neon colour of every vertex: its own when the piece is a light, else what the lights nearby throw on it. Baked in the rest pose, so it costs nothing per frame. */
+function bakeNeon(parts: readonly Part[], lit: ReadonlyMap<number, THREE.Color>): number[] {
+  const lamps: { x: number; y: number; z: number; on: THREE.Color }[] = [];
+  for (const { g, color } of parts) {
+    const on = lit.get(color.getHex());
+    if (!on) continue;
+    const p = g.getAttribute('position');
+    for (let k = 0; k < SPILL_SAMPLES; k++) {
+      const i = Math.floor((k + 0.5) * p.count / SPILL_SAMPLES);
+      lamps.push({ x: p.getX(i), y: p.getY(i), z: p.getZ(i), on });
+    }
+  }
+  const out: number[] = [];
+  for (const { g, color } of parts) {
+    const on = lit.get(color.getHex());
+    const p = g.getAttribute('position');
+    // Dark paint returns little light, so a black eye socket stays black around its lit iris.
+    const paint = Math.min(1, 0.12 + 5 * (0.3 * color.r + 0.6 * color.g + 0.1 * color.b));
+    for (let i = 0; i < p.count; i++) {
+      if (on) {
+        out.push(on.r, on.g, on.b);
+        continue;
+      }
+      let r = 0, green = 0, b = 0;
+      for (const lamp of lamps) {
+        const d2 = (p.getX(i) - lamp.x) ** 2 + (p.getY(i) - lamp.y) ** 2 + (p.getZ(i) - lamp.z) ** 2;
+        if (d2 >= SPILL_UNITS ** 2) continue;
+        const share = paint * SPILL_SHARE * (1 - Math.sqrt(d2) / SPILL_UNITS) ** 2;
+        r = Math.max(r, lamp.on.r * share);
+        green = Math.max(green, lamp.on.g * share);
+        b = Math.max(b, lamp.on.b * share);
+      }
+      out.push(r, green, b);
+    }
+  }
+  return out;
 }
 
 /** What animate(pose, t, hot) moves. All bones are back at rest before each call; axes are the creature's own (x right, y up, z to the viewer). */

@@ -2,12 +2,12 @@ import { THREE, taper, vec, osc, mix, bump, type Builder, type Pose, type Point 
 
 export const name = 'Rootkit';
 
-const BULB = 0x131b16;
-const FLESH = 0x1a2118;
-const METAL = 0x2a3036;
-const CABLE = 0x0a0c10;
-const EYE = 0x9ab85a;
-const COPPER = 0x402c1c;
+const BULB = 0x1a261e;
+const FLESH = 0x293325;
+const METAL = 0x3b434d;
+const CABLE = 0x141821;
+const EYE = 0x60823c;
+const COPPER = 0xae763e;
 
 const HINGE_Y = 13.3;
 const HINGE_Z = -9.8;

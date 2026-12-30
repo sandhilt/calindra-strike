@@ -3,8 +3,8 @@ import { THREE, taper, osc, mix, bump, type Builder, type Pose } from './rig.ts'
 export const name = 'Worm';
 
 export function build(b: Builder): void {
-  const skin=0x260f20, band=0x140f1a, steel=0x352e3b, dark=0x060509;
-  const pulse=0x54706a, gold=0x9a7a3a, ivory=0x9c9784;
+  const skin=0x472241, band=0x271d32, steel=0x625472, dark=0x100e20;
+  const pulse=0x4d837d, gold=0x81693f, ivory=0xd5cfb9;
   const points=[[11,17,10],[5,22,2],[-9,23,-3],[-19,16,-3],[-17,7,0],
     [-4,1,3],[13,-3,5],[20,-11,3],[16,-21,0],[5,-25,0],[-12,-25,2]];
   b.chain('spine',points,20);
@@ -47,7 +47,7 @@ export function build(b: Builder): void {
     const x=12+s*5.3;
     b.on(b.bone('eye'+s,[12+s*4,20,12],'head'),() => {
       b.add(taper([[12+s*4,20,12],[x,24,15],[x,26,18]],2.8,2,6,7),skin);
-      for (const [r,z,c] of [[3.4,18,band],[2.7,19.4,dark],[1.4,21,gold],[0.6,22,dark]]) {
+      for (const [r,z,c] of [[3.4,18,band],[2.7,19.4,dark],[1.9,20.7,gold],[0.8,22.2,dark]]) {
         b.add(new THREE.SphereGeometry(r,10,6),c,{x,y:26,z});
       }
     });

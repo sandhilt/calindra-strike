@@ -51,7 +51,7 @@ const UNTOUCHED = { clock: parseClock(new URLSearchParams()), studio: parseStudi
 
 test('the viewer URL requires its own key and defaults unknown choices', () => {
   assert.equal(viewerRequest('?weapon=awp&aim=1'), null);
-  const defaults = { weapon: WEAPON.MGL, skin: 'standard', ammo: 1, aim: false, run: false, reload: null, jam: false, weather: null, eclipse: null, flash: false, doors: null, escape: null, hazard: null, reward: null, gameMode: null, laptop: null, story: null, restaurant: null, lunch: null, eruption: null, floodAt: null, burn: null, map: null, panel: true, fps: null, color: null, spectate: null, carry: null, walk: false, vest: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, outfits: null, ...UNTOUCHED };
+  const defaults = { weapon: WEAPON.MGL, skin: 'standard', ammo: 1, aim: false, run: false, reload: null, jam: false, weather: null, eclipse: null, flash: false, doors: null, escape: null, hazard: null, reward: null, specimen: 0, gameMode: null, laptop: null, story: null, restaurant: null, lunch: null, eruption: null, floodAt: null, burn: null, map: null, panel: true, fps: null, color: null, spectate: null, carry: null, walk: false, vest: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, outfits: null, ...UNTOUCHED };
   assert.deepEqual(viewerRequest('?viewer&weapon=unknown&skin=unknown&aim=true&reload=bad'), { ...defaults, studio: { ...defaults.studio, weapon: 'unknown' } });
   assert.deepEqual(viewerRequest('?viewer&skin=standard&reload='), defaults);
 });
@@ -113,7 +113,7 @@ test('the viewer URL start opens the Forja in the climate and holds the flash on
 
 test('the viewer URL selects the skin and aim pose and clamps reload progress', () => {
   assert.deepEqual(viewerRequest('?viewer&skin=carrapeta&aim=1&reload=0.35'), {
-    weapon: WEAPON.MGL, skin: 'carrapeta', ammo: 1, aim: true, run: false, reload: 0.35, jam: false, weather: null, eclipse: null, flash: false, doors: null, escape: null, hazard: null, reward: null, gameMode: null, laptop: null, story: null, restaurant: null, lunch: null, eruption: null, floodAt: null, burn: null, map: null, panel: true, fps: null, color: null, spectate: null, carry: null, walk: false, vest: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, outfits: null, ...UNTOUCHED,
+    weapon: WEAPON.MGL, skin: 'carrapeta', ammo: 1, aim: true, run: false, reload: 0.35, jam: false, weather: null, eclipse: null, flash: false, doors: null, escape: null, hazard: null, reward: null, specimen: 0, gameMode: null, laptop: null, story: null, restaurant: null, lunch: null, eruption: null, floodAt: null, burn: null, map: null, panel: true, fps: null, color: null, spectate: null, carry: null, walk: false, vest: false, aura: null, fall: null, shield: false, inspect: false, animate: false, hands: false, view: null, outfits: null, ...UNTOUCHED,
   });
   assert.equal(viewerRequest('?viewer&reload=-1')?.reload, 0);
   assert.equal(viewerRequest('?viewer&reload=2')?.reload, 1);

@@ -2,8 +2,8 @@ import { THREE, taper, vec, osc, mix, bump, type Builder, type Pose, type Point 
 
 export const name = 'Crawler';
 
-const shell=0x0b0a11, metal=0x2c2c35, rubber=0x050408, sac=0x26182c;
-const silk=0x6c8c80, optic=0xb02c20, shine=0xa8a284;
+const shell=0x17152a, metal=0x454559, rubber=0x0b0917, sac=0x452e56;
+const silk=0x548372, optic=0x773e39, shine=0x89836e;
 
 const LEGS=[
   [[8,5,-5],[21,24,-11],[29,14,-15],[28,-2,-16]],
@@ -44,7 +44,7 @@ export function build(b: Builder): void {
   // A translucent-looking brood sac framed by dark longitudinal ribs.
   b.on('abdomen',() => {
     oval(sac,0,12,-7,15,17,13);
-    oval(0x26362f,0,15,-5,13.6,14.6,12.4);
+    oval(0x2d6452,0,15,-5,13.6,14.6,12.4);
     for (const s of [-1,1]) {
       for (const x of [4,10]) {
         b.add(taper([[s*3,28,-10],[s*x,25,-1],[s*x*1.25,17,x===4 ? 6.6 : 0],

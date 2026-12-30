@@ -1,7 +1,7 @@
 import { CollisionWorld, PLAYER_RADIUS, PLANT_HOLD_MARGIN_UNITS, bombPlaces, defuseBases, getMaps, inSiteReach } from '@calindra-strike/shared';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { NavGrid } from '../src/nav.ts';
+import { NAV_SNAP_UNITS, NavGrid } from '../src/nav.ts';
 
 const [forja, escritorio, shopping] = getMaps();
 const navF = new NavGrid(new CollisionWorld(forja), forja);
@@ -260,5 +260,33 @@ describe('NavGrid.standTarget on the floor it is asked for', () => {
   it('answers the floor below when no node of the asked floor is within reach', () => {
     // 1518,-1504 is outside the shopping walls; the nearest ground is the ground floor and no deck is within 72 units
     assert.equal(navS.standTarget(1518, 192, -1504)?.node?.y, 0);
+  });
+});
+
+describe('NavGrid.goalNode and the cutoff of the asked floor', () => {
+  const shoppingMap = getMaps().find((m) => m.id === 'shopping')!;
+  const shoppingNav = new NavGrid(new CollisionWorld(shoppingMap), shoppingMap);
+  const vulcaoMap = getMaps().find((m) => m.id === 'forja-vulcao')!;
+  const vulcaoNav = new NavGrid(new CollisionWorld(vulcaoMap), vulcaoMap);
+
+  it('a Forja Vulcão stand at y=96 answers the reachable y=72 node 69.9 units away, not the ground under it', () => {
+    // the y=104 node 75.2 units away is picked first by the grid search and then cut off, so the search fell back to y=0
+    const node = vulcaoNav.standTarget(-856, 96, 620)?.node;
+    assert.equal(node?.y, 72);
+    assert.ok(Math.hypot(node.x + 856, node.z - 620) <= NAV_SNAP_UNITS);
+  });
+
+  it('a bot goal (+4 on y) on a Mirante landmark of Shopping resolves to the deck at y=384', () => {
+    const landmarks = shoppingMap.features.flatMap((f) => (f.kind === 'landmark' && f.name.endsWith('(Mirante)') ? [f] : []));
+    assert.ok(landmarks.length > 0);
+    for (const f of landmarks) assert.equal(shoppingNav.goalNode(f.x, 388, f.z)?.y, 384, f.name);
+  });
+
+  it('a goal at y=196 on Shopping resolves to the deck at y=192, not the ground 68 units nearer in the grid', () => {
+    assert.equal(shoppingNav.goalNode(-600, 196, -600)?.y, 192);
+  });
+
+  it('a goal with no node of its floor in reach resolves to the nearest node of any floor', () => {
+    assert.equal(shoppingNav.goalNode(1518, 196, -1504)?.y, 0);
   });
 });

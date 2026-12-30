@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { getMaps, type MapDef } from '@calindra-strike/shared';
 import { Game, hasNavGrid } from '../src/game.ts';
+import { shelterSearchCount } from '../src/shelter-field.ts';
 
 const mapNamed = (id: string): MapDef => getMaps().find((m) => m.id === id) as MapDef;
 
@@ -19,5 +20,12 @@ describe('nav grids on a server with no bots', () => {
     assert.equal(hasNavGrid(mapNamed('shopping')), false);
     game.warmNavGrids();
     assert.equal(hasNavGrid(mapNamed('shopping')), true);
+  });
+
+  it('warmNavGrids also builds the volcano shelter field of forja-vulcao at boot', () => {
+    const game = new Game({ ...HUMANS_ONLY, modes: 'tdm', maps: ['forja-vulcao'] });
+    const before = shelterSearchCount();
+    game.warmNavGrids();
+    assert.ok(shelterSearchCount() > before, 'the shelter field searches ran at boot');
   });
 });

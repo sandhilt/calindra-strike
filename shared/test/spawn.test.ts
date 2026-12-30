@@ -49,3 +49,13 @@ it('keeps the nearer spot when every candidate is closer than the floor', () => 
   const closest = spawnScore(landingEye, [{ x: floor / 4, y: 0, z: 0 }], hasClearLine);
   assert.ok(nearer > closest);
 });
+
+it('never prefers a spot next to an enemy over one with 63 exposed enemies, the most a 64-player room can put on a landing', () => {
+  const close = { x: 0, y: 64, z: 0 };
+  const exposed = { x: 0, y: 64, z: 0 };
+  const nearEnemy = { x: SPAWN_MIN_ENEMY_DISTANCE_UNITS - 1, y: 0, z: 0 };
+  const sixtyThree = Array.from({ length: 63 }, () => ({ x: SPAWN_MIN_ENEMY_DISTANCE_UNITS + 100, y: 0, z: 0 }));
+  const closeScore = spawnScore(close, [nearEnemy], () => false);
+  const exposedScore = spawnScore(exposed, sixtyThree, (eye) => eye === exposed);
+  assert.ok(exposedScore > closeScore, `exposed ${exposedScore} loses to the spot next to an enemy ${closeScore}`);
+});

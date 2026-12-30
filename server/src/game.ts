@@ -2297,7 +2297,7 @@ export class Game {
   private dropLootBag(victim: ServerPlayer): void {
     if (this.lootRule() === 'off' || this.outOfPlayableVolume(victim.state)) return;
     // A bag in a lift shaft rides the shared cab away, so it lies outside the shaft on the floor the victim fell on.
-    // `runBots` builds the map's nav grid on the first tick of every match, so this never pays for one.
+    // `warmNavGrids` builds the rotation's nav grids at boot, so a bag drop never pays for one.
     const at = liftSafeDropSpot(navFor(this.map), this.map, victim.state) ?? victim.state;
     const bag = bagFromPlayer(this.lootSeq, victim.state, at, this.tick);
     if (!bag) return;

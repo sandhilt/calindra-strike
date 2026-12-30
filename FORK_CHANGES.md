@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `8e543e9d`
+- Covered through: `3174de59`
 
 ## Log
 
@@ -13,11 +13,11 @@ Changes made after the baseline, newest day first.
 
 - A bot whose shop or room browse window ends while it stands just outside the arrival radius picks a new goal (`navigationNode`, `server/src/bot.ts`). Before, `browsing` stayed set, no path was left, and the bot stood still for minutes in a Shopping Natal interior.
 - The MCP pilot builds its volcano shelter field only on maps that erupt, as `Game` does (`mapErupts` in `tools/mcp/pilot.ts`). The first pilot steps on Shopping and Natal used to search the shelters for 15 to 23 s and block the server's heartbeat. `tools/test/pilot.test.ts` pins the gate.
-- `NavGrid.standTarget` takes the node on the asked floor (within 24 units of `y`) before the nearest node of any floor, so the Mirante landmarks of Shopping and Natal resolve to y=384 (`server/src/nav.ts`). Bots never call it, so they are unchanged.
+- `NavGrid.goalNode` is the one rule for the node a goal resolves to: the asked floor (within 24 units of `y` and 72 units of x,z) before the nearest node of any floor. `standTarget` (`move_to`) and the bots' repath goal and no-route check use it (`server/src/nav.ts`, `server/src/bot.ts`), so the Mirante landmarks of Shopping and Natal resolve to y=384 and a `move_to` to a named floor ends on that floor, pinned by `tools/test/move-to-floor.test.ts`. Bot goals change too, where the asked floor is not the nearest node's.
 - Without `y`, `move_to` tries the other floors of the target's x,z that the walk reaches, nearest height first, before it refuses; the reply's `note` names the floor taken (`judgeOtherFloors` in `tools/mcp/session.ts`). A roof the walk cannot reach stays refused.
 - The server warms the nav grids of its rotation, and their volcano shelter fields, at boot (`Game.warmNavGrids`, called from `server/src/index.ts`) whatever `BOT_FILL` is. The grids are no longer built in the constructor. A tick with no bot skips the bot env, so a room with only humans builds no grid on its first tick (`runBots`, `server/src/game.ts`).
 - TDM ends at 120 kills by default (was 50): `TDM_SCORE_LIMIT_DEFAULT` in `shared/src/constants.ts`, read by `server/src/config.ts`. `.env.example`, `compose.yaml` and `docs/hosting.md` carry the same default. An operator's `TDM_SCORE_LIMIT` still wins.
-- A landing whose nearest living enemy is under 600 units (`SPAWN_MIN_ENEMY_DISTANCE_UNITS`) loses to any landing that is not, so hidden landings next to an enemy no longer beat far exposed ones. When every landing is that close the nearest still wins (`shared/src/spawn.ts`).
+- A landing whose nearest living enemy is under 600 units (`SPAWN_MIN_ENEMY_DISTANCE_UNITS`) loses to any landing that is not, so hidden landings next to an enemy no longer beat far exposed ones. The penalty (`SPAWN_TOO_CLOSE_PENALTY_UNITS`) is 1,000,000, above 63 exposed enemies at 1600 each (100,800), which the old 100,000 did not cover. When every landing is that close the nearest still wins (`shared/src/spawn.ts`).
 - The round-end banner of Gincana and LMS always names who won, also when it is the viewer's own team (`roundBanner`). The first blood, streak and lead lines no longer cover it, and it shows at once during an eruption (`client/src/game/event-banner.ts`, `Hud.playEvent`). Client only.
 - An enemy killed with a sniper rifle and no scope gets its own banner, **no scope**, and announcer line, "Sem mira, na raça!", ahead of the streak and headshot lines (`NO_SCOPE_LINE` in `client/src/game/streak-tier.ts`). The `kill` event carries the additive `ns: 1`, and MCP kill entries `noScope: true`.
 

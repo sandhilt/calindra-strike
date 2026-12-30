@@ -103,7 +103,7 @@ Decided:
 
 Chosen: the lift keys are `Q` up, `E` down and `F` call, as in the preview (the owner found `I`, `,` and `L` bad to reach), all remappable. They work only at a lift (`atLift` in `client/src/game/bindings.ts`). The two side rooms of Ring 3 open to the hall. The preview had left them shut, with the red card inside. The spent-fuel pool of Ring 1 is back from the preview, a blue glow inside a low yellow kerb, over the radiation spot that was already there.
 
-Chosen: the mine tunnels have timber frames, rails, sleepers and ore carts against the walls, with rubble at the dead ends, and a guide rope with lamps over each trench. The bottom hall is a cave: boulders in its corners, stalagmites on the walls, stalactites over head height, and thin lava cracks on the floor. The cracks hurt nobody. They are look only, so nobody walks into them (`shared/src/maps/base/mine-dressing.ts`).
+Chosen: the mine tunnels have timber frames, rails, sleepers and ore carts against the walls, with rubble at the dead ends, and a guide rope with lamps over each trench. The bottom hall is a cave: boulders in its corners, uneven clusters of stalagmites and stalactites over head height, and thin lava cracks on the floor. Faceted grey-brown rock covers the walls and roof, with damp patches, ore veins, faint teal crystals, warm miner lanterns, spare timber and picks. The new shallow dressing is look only, and the cracks hurt nobody; the existing cart and boulder solids stay unchanged (`shared/src/maps/base/mine-dressing.ts`, `client/src/game/render/base-mine-rock.ts`). Lanterns and crystals are luminous surfaces, without scene lights. Colours and density are tuning values.
 
 ## Doors and cards
 

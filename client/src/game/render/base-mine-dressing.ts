@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { mulberry32 } from '../../../../shared/src/math.ts';
+import type { MapDef } from '../../../../shared/src/maps/types.ts';
 import { FLOOR_Y } from '../../../../shared/src/maps/base/mine.ts';
-import { MINE_DRESSING, type MineDressing } from '../../../../shared/src/maps/base/mine-dressing.ts';
+import { MINE_DRESSING, mineRockPatches, type MineDressing } from '../../../../shared/src/maps/base/mine-dressing.ts';
 import { ColoredBuilder } from './base-hazard-shared.ts';
+import { mineralSpike, mineRockGeometry } from './base-mine-rock.ts';
 
 const HALF_PI = Math.PI / 2;
 
@@ -38,7 +41,7 @@ const ORE_COLUMNS = 3;
 const ORE_SPACING_X = 13;
 const ORE_SPACING_Z = 21;
 const ORE_LIFT = 49;
-const ROCK_COLOR = 0x54443a;
+const ROCK_COLOR = 0x5c4a3a;
 const CRACK_COLOR = 0xff7a1a;
 const CRACK_LIFT_UNITS = 1;
 const ROPE_COLOR = 0xc9762b;
@@ -48,7 +51,6 @@ const ROPE_RADIAL_SEGMENTS = 5;
 const LAMP_COLOR = 0x7dffe0;
 const LAMP_RADIUS_UNITS = 2.4;
 const LAMP_SEGMENTS = { width: 10, height: 8 } as const;
-const SPIKE_SEGMENTS = 7;
 const CRACK_STAGGER_UNITS = 0.5;
 
 /**
@@ -58,7 +60,7 @@ const CRACK_STAGGER_UNITS = 0.5;
 export class MineDressingView {
   readonly group = new THREE.Group();
 
-  constructor(dressing: MineDressing = MINE_DRESSING) {
+  constructor(map: MapDef, dressing: MineDressing = MINE_DRESSING) {
     this.group.name = 'mine-dressing';
     this.add('mine-timber', this.timber(dressing), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
     this.add('mine-rails', this.rails(dressing), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.45 }));
@@ -66,6 +68,10 @@ export class MineDressingView {
     this.add('mine-rock', this.rock(dressing), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
     this.add('mine-ropes', this.ropes(dressing), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
     this.add('mine-glow', this.glow(dressing), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    const cave = mineRockGeometry(mineRockPatches(map));
+    this.add('mine-rock-skin', cave.rock, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
+    this.add('mine-tools', cave.tools, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: 0x171510 }));
+    this.add('mine-mineral-glow', cave.glow, new THREE.MeshBasicMaterial({ vertexColors: true }));
   }
 
   dispose(): void {
@@ -128,9 +134,20 @@ export class MineDressingView {
     for (const rock of dressing.rocks) {
       rocks.add(new THREE.DodecahedronGeometry(rock.radius, 0), ROCK_COLOR, { x: rock.x, y: rock.y, z: rock.z });
     }
-    // A stalactite is a cone turned over, its base up at the ceiling; a stalagmite stands on its base.
+    const rng = mulberry32(0x5350494b);
     for (const spike of dressing.spikes) {
-      rocks.cone(spike.radius, spike.height, SPIKE_SEGMENTS, ROCK_COLOR, { x: spike.x, y: spike.y, z: spike.z, rx: spike.hangs ? Math.PI : 0 });
+      rocks.add(mineralSpike(spike.radius, spike.height, rng), ROCK_COLOR, { x: spike.x, y: spike.y, z: spike.z, rx: spike.hangs ? Math.PI : 0 });
+      // Smaller companions stay within the original footprint, anchored to the same floor or ceiling.
+      for (const side of [-1, 1]) {
+        const height = spike.height * (0.25 + rng() * 0.2);
+        const base = spike.y + (spike.hangs ? 1 : -1) * spike.height / 2;
+        rocks.add(mineralSpike(spike.radius * 0.24, height, rng), ROCK_COLOR, {
+          x: spike.x + side * spike.radius * 0.62,
+          y: base + (spike.hangs ? -1 : 1) * height / 2,
+          z: spike.z + spike.radius * 0.32,
+          rx: spike.hangs ? Math.PI : 0,
+        });
+      }
     }
     return rocks;
   }
@@ -168,7 +185,10 @@ export class MineDressingView {
 
   private add(name: string, builder: ColoredBuilder, material: THREE.Material): void {
     const geometry = builder.merge();
-    if (!geometry) return;
+    if (!geometry) {
+      material.dispose();
+      return;
+    }
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
     this.group.add(mesh);

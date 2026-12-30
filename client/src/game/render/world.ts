@@ -511,7 +511,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   if (dressing) group.add(dressing.group);
   const yard = map.id === 'base' ? new BaseYardView(map.boxes, profile) : undefined;
   if (yard) group.add(yard.group);
-  const mineDressing = map.id === 'base' ? new MineDressingView() : undefined;
+  const mineDressing = map.id === 'base' ? new MineDressingView(map) : undefined;
   if (mineDressing) group.add(mineDressing.group);
   const desert = map.id === 'base' ? new BaseDesertView(profile) : undefined;
   if (desert) group.add(desert.group);

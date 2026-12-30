@@ -1,9 +1,10 @@
 import { mulberry32, type Vec3 } from '../../math.ts';
+import type { Box, MapDef } from '../types.ts';
 import { DOORWAYS } from './doors.ts';
-import { scale } from './geometry.ts';
+import { scale, tintFor } from './geometry.ts';
 import { BASE_HAZARDS } from './hazards.ts';
 import { FLOOR_Y, HALL, SUMPS, TUNNEL_ROOF, TUNNELS, WALL_TOP } from './mine.ts';
-import { footprint, inside, SHAFT, type Footprint } from './underground.ts';
+import { footprint, inside, SHAFT, SUMP_PIT, type Footprint } from './underground.ts';
 
 /*
  * Look-only dressing of the mine tunnels and of the bottom hall (the cave), in game units. Nothing here is solid, so no
@@ -509,3 +510,94 @@ function build(): MineDressing {
 }
 
 export const MINE_DRESSING: MineDressing = build();
+
+/** A shallow rock skin on an existing solid face; u × v points into the room. World units. */
+export interface MineRockPatch {
+  readonly at: Vec3;
+  readonly u: Vec3;
+  readonly v: Vec3;
+  readonly normal: Vec3;
+  readonly width: number;
+  readonly height: number;
+  readonly ceiling: boolean;
+  /** False beside signs, lamps, props and corners: the skin lies flat there, so the rock goes on with no hole in it. */
+  readonly relief: boolean;
+}
+
+/** Tuning limits: even the tallest wall detail stays inside this shallow shell. */
+export const MINE_ROCK_DEPTH = 10;
+export const MINE_ROCK_SKIN = 1;
+/** Where two roof slabs overlap, the later skin hangs this much lower, so the two never share a plane. */
+const ROOF_OVERLAP_STEP = 0.3;
+const ROCK_CELL_WIDTH = 96;
+const ROCK_CELL_HEIGHT = 48;
+const ROCK_TINT = tintFor('concrete', '#4a3c33');
+
+const intersects = (a: Pick<Box, 'min' | 'max'>, b: Pick<Box, 'min' | 'max'>): boolean =>
+  a.min.x < b.max.x && a.max.x > b.min.x && a.min.y < b.max.y && a.max.y > b.min.y && a.min.z < b.max.z && a.max.z > b.min.z;
+
+/** Full footprint of a patch, including its maximum relief, for clearance checks and tests. */
+export function mineRockBounds(p: MineRockPatch): Pick<Box, 'min' | 'max'> {
+  const extent = (axis: 'x' | 'y' | 'z'): number => Math.abs(p.u[axis]) * p.width / 2 + Math.abs(p.v[axis]) * p.height / 2;
+  const depth = !p.relief ? MINE_ROCK_SKIN : p.ceiling ? 40 : MINE_ROCK_DEPTH;
+  const lo = (axis: 'x' | 'y' | 'z'): number => p.at[axis] - extent(axis) + Math.min(p.normal[axis], p.normal[axis] * depth);
+  const hi = (axis: 'x' | 'y' | 'z'): number => p.at[axis] + extent(axis) + Math.max(p.normal[axis], p.normal[axis] * depth);
+  return { min: { x: lo('x'), y: lo('y'), z: lo('z') }, max: { x: hi('x'), y: hi('y'), z: hi('z') } };
+}
+
+/** Read the finished map so internal partitions, slab holes and tunnel mouths cannot drift from their solid backing. */
+export function mineRockPatches(map: MapDef): MineRockPatch[] {
+  const patches: MineRockPatch[] = [];
+  // The bottom crawl stair and permanent groundwater recess stay completely undressed, including above them.
+  const clearRects = [SUMP_PIT, footprint(86, -200, 464, -144)].flatMap(rect => [game(rect), game(mirror(rect))]);
+  const solids = map.boxes.filter(b => b.solid && b.min.y < WALL_TOP + 1 && b.max.y > FLOOR_Y);
+  const obstacles: Pick<Box, 'min' | 'max'>[] = [...solids];
+  const reserve = (at: Vec3, x: number, y: number, z: number): void => {
+    obstacles.push({ min: { x: at.x - x, y: at.y - y, z: at.z - z }, max: { x: at.x + x, y: at.y + y, z: at.z + z } });
+  };
+  for (const sign of map.scenery?.signs ?? []) reserve(sign, sign.width / 2 + 12, sign.width * 0.375 + 12, sign.width / 2 + 12);
+  for (const lamp of map.scenery?.lamps ?? []) reserve(lamp, lamp.width / 2 + 12, 20, lamp.depth / 2 + 12);
+  for (const prop of map.props) reserve({ x: prop.x, y: 'y' in prop ? prop.y ?? 0 : 0, z: prop.z }, 50, 180, 50);
+  for (const b of MINE_DRESSING.timber) reserve(b, b.sx / 2 + 3, b.sy / 2 + 24, b.sz / 2 + 24);
+  // Existing freestanding spikes are retained; the new ceiling must not cut through their roots.
+  for (const s of MINE_DRESSING.spikes) reserve(s, s.radius + 8, s.height / 2 + 10, s.radius + 8);
+
+  const face = (at: Vec3, u: Vec3, v: Vec3, normal: Vec3, width: number, height: number, ceiling: boolean): void => {
+    const columns = Math.ceil(width / ROCK_CELL_WIDTH);
+    const rows = Math.ceil(height / (ceiling ? ROCK_CELL_WIDTH : ROCK_CELL_HEIGHT));
+    for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
+      const w = width / columns;
+      const h = height / rows;
+      const a = -width / 2 + (col + 0.5) * w;
+      const b = -height / 2 + (row + 0.5) * h;
+      const center = { x: at.x + u.x * a + v.x * b, y: at.y + u.y * a + v.y * b, z: at.z + u.z * a + v.z * b };
+      if (!WALKABLE.some(rect => inside(center.x + normal.x * 2, center.z + normal.z * 2, rect))) continue;
+      const patch = { at: center, u, v, normal, width: w, height: h, ceiling, relief: true };
+      const bounds = mineRockBounds(patch);
+      const reach = Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) / 2;
+      const relief = free(center.x, center.z, reach)
+        && !clearRects.some(rect => inside(center.x, center.z, rect, reach + 12))
+        && !obstacles.some(obstacle => intersects(bounds, obstacle));
+      patches.push({ ...patch, relief });
+    }
+  };
+  const roofs: { readonly box: Box; readonly step: number }[] = [];
+  for (const box of map.boxes) {
+    if (box.visible === false || !box.solid) continue;
+    const { min, max } = box;
+    const x = (min.x + max.x) / 2, z = (min.z + max.z) / 2;
+    if ((min.y === WALL_TOP || min.y === TUNNEL_ROOF) && max.y > min.y) {
+      const crossed = roofs.filter(({ box: r }) => r.min.y === min.y && r.min.x < max.x && r.max.x > min.x && r.min.z < max.z && r.max.z > min.z);
+      const step = Math.max(-1, ...crossed.map(r => r.step)) + 1;
+      roofs.push({ box, step });
+      face({ x, y: min.y - step * ROOF_OVERLAP_STEP, z }, { x: 1, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, { x: 0, y: -1, z: 0 }, max.x - min.x, max.z - min.z, true);
+    }
+    if (min.y !== FLOOR_Y || max.y !== WALL_TOP || box.tint !== ROCK_TINT) continue;
+    const y = (min.y + max.y) / 2;
+    for (const side of [-1, 1]) {
+      face({ x: side < 0 ? min.x : max.x, y, z }, { x: 0, y: 0, z: -side }, { x: 0, y: 1, z: 0 }, { x: side, y: 0, z: 0 }, max.z - min.z, max.y - min.y, false);
+      face({ x, y, z: side < 0 ? min.z : max.z }, { x: side, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: side }, max.x - min.x, max.y - min.y, false);
+    }
+  }
+  return patches;
+}

@@ -62,3 +62,17 @@ test('each guide rope in a trench sags from its two ends to one lowest point', (
     assert.ok(lowest > FLOOR_Y - 112, 'the rope reaches the bottom of the trench');
   }
 });
+
+test('the stalactites hang over head height, the spikes stand in the hall, and the cracks stay thin', () => {
+  const hall = game(HALL);
+  for (const spike of MINE_DRESSING.spikes.filter((s) => s.hangs)) {
+    assert.ok(spike.y - spike.height / 2 >= FLOOR_Y + 90, 'a stalactite hangs too low');
+  }
+  for (const { x, z } of MINE_DRESSING.spikes) {
+    assert.ok(inside(x, z, hall), `cave prop at ${Math.round(x)}, ${Math.round(z)} is outside the hall`);
+  }
+  for (const crack of MINE_DRESSING.cracks) {
+    assert.ok(crack.width <= 4, 'a crack is a line, not a pool');
+    for (const [x, z] of crack.points) assert.ok(inside(x, z, hall, -30), 'a crack runs to the hall wall');
+  }
+});

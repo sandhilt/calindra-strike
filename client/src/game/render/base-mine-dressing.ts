@@ -48,6 +48,8 @@ const ROPE_RADIAL_SEGMENTS = 5;
 const LAMP_COLOR = 0x7dffe0;
 const LAMP_RADIUS_UNITS = 2.4;
 const LAMP_SEGMENTS = { width: 10, height: 8 } as const;
+const SPIKE_SEGMENTS = 7;
+const CRACK_STAGGER_UNITS = 0.5;
 
 /**
  * The look of the mine's tunnels and of the cave in the bottom hall, built from `MINE_DRESSING` (shared, look-only). Each
@@ -63,7 +65,7 @@ export class MineDressingView {
     this.add('mine-carts', this.carts(dressing), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.5, roughness: 0.6 }));
     this.add('mine-rock', this.rock(dressing), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
     this.add('mine-ropes', this.ropes(dressing), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
-    this.add('mine-lamps', this.lamps(dressing), new THREE.MeshBasicMaterial({ vertexColors: true }));
+    this.add('mine-glow', this.glow(dressing), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   }
 
   dispose(): void {
@@ -126,6 +128,10 @@ export class MineDressingView {
     for (const rock of dressing.rocks) {
       rocks.add(new THREE.DodecahedronGeometry(rock.radius, 0), ROCK_COLOR, { x: rock.x, y: rock.y, z: rock.z });
     }
+    // A stalactite is a cone turned over, its base up at the ceiling; a stalagmite stands on its base.
+    for (const spike of dressing.spikes) {
+      rocks.cone(spike.radius, spike.height, SPIKE_SEGMENTS, ROCK_COLOR, { x: spike.x, y: spike.y, z: spike.z, rx: spike.hangs ? Math.PI : 0 });
+    }
     return rocks;
   }
 
@@ -139,15 +145,25 @@ export class MineDressingView {
     return rope;
   }
 
-  /** A small light on every node of every rope, drawn without a light of its own. */
-  private lamps(dressing: MineDressing): ColoredBuilder {
-    const lamps = new ColoredBuilder();
+  /** The lamps on the ropes and the lava cracks: glowing surfaces, drawn without a light of their own. */
+  private glow(dressing: MineDressing): ColoredBuilder {
+    const glow = new ColoredBuilder();
+    dressing.cracks.forEach((crack) => {
+      crack.points.slice(1).forEach(([x2, z2], i) => {
+        const [x1, z1] = crack.points[i];
+        // Neighbouring pieces lift by a different amount, so their overlapping ends never share a plane.
+        const lift = CRACK_LIFT_UNITS + (i % 2) * CRACK_STAGGER_UNITS;
+        glow.add(new THREE.PlaneGeometry(Math.hypot(x2 - x1, z2 - z1), crack.width), CRACK_COLOR, {
+          x: (x1 + x2) / 2, y: FLOOR_Y + lift, z: (z1 + z2) / 2, rx: -HALF_PI, ry: -Math.atan2(z2 - z1, x2 - x1),
+        });
+      });
+    });
     for (const nodes of dressing.ropes) {
       for (const node of nodes) {
-        lamps.add(new THREE.SphereGeometry(LAMP_RADIUS_UNITS, LAMP_SEGMENTS.width, LAMP_SEGMENTS.height), LAMP_COLOR, node);
+        glow.add(new THREE.SphereGeometry(LAMP_RADIUS_UNITS, LAMP_SEGMENTS.width, LAMP_SEGMENTS.height), LAMP_COLOR, node);
       }
     }
-    return lamps;
+    return glow;
   }
 
   private add(name: string, builder: ColoredBuilder, material: THREE.Material): void {

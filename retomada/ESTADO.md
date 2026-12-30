@@ -21,9 +21,13 @@ Do not touch `calindra-strike-integracao`: another harness works there. Nothing 
 
 - Codex writes `shared/src/base/helicopter.ts` and its test in the map worktree and reviews the other escape modules. Brief: `tarefas/4-helicoptero-codex.md`. If the file is missing and no Codex runs, a Haiku subagent redoes it.
 
+- Haiku: escape director, `tarefas/4-servidor.md`, in this worktree.
+- Haiku: hazard director, `tarefas/5-servidor.md`, in this worktree.
+- agy: hazard views, `tarefas/5-visual.md`, in the map worktree.
+
 ## Next
 
-1. Merge `feat/zombie-mode` and `feat/zombie-base-map` into each other, run the tests.
+1. Review what is in progress, commit it, bring both branches together.
 2. Stage 4 (`tarefas/4-fuga.md`): director, snapshot, client, bots, MCP, docs.
 3. Stages 5 to 8 (`migracao.md`). Then fix Fecha Negócio, delete `retomada/`, give each branch its protocol number, merge into `main`.
 

@@ -23,6 +23,7 @@ import { GURGLE_SECONDS, gurgleBubbles } from './lava-gurgle.ts';
 import { thunderLayers } from './thunder.ts';
 import { startBabble, type BabbleVoice } from './babble-voice.ts';
 import { SILENT_WEATHER, type WeatherBedLevels } from './weather-bed.ts';
+import { crashWhineOf } from './crash-whine.ts';
 
 /** Longest sound (sniper tail) ends about 1.2 s after it starts; the margin covers timer jitter. */
 const VOICE_LIFETIME_MS = 2000;
@@ -1041,6 +1042,15 @@ export class Sfx {
 
   click(): void {
     this.tone(this.master, this.ctx.currentTime, 'sine', 1200, 900, 0.04, 0.06);
+  }
+
+  /** A jet or helicopter going down: a whine that falls in pitch as it comes in, placed at the crash. */
+  crashWhine(kind: AircraftKind, pos: Pos): void {
+    const now = this.ctx.currentTime;
+    const out = this.out(pos);
+    const { hz, endHz, seconds } = crashWhineOf(kind);
+    this.tone(out, now, 'sawtooth', hz, endHz, seconds, 0.06, 0.05);
+    this.tone(out, now, 'sine', hz / 2, endHz / 2, seconds, 0.04, 0.05);
   }
 
   /** The branch-eating dog's bark: two short yaps, the pitch falling, a little noise on each. Placed at the dog. */

@@ -171,6 +171,8 @@ Decided:
 
 Chosen: every civilian still alive must be aboard. A repair needs one specific part.
 
+Chosen (sound): a jet or helicopter that goes down whines as it falls, placed at the crash. Client only.
+
 ## Rooms
 
 Decided:

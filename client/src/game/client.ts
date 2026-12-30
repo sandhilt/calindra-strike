@@ -2695,6 +2695,7 @@ export class ClientGame {
   private onEscapeEvent(e: EscapeEvent): void {
     const now = this.serverNow();
     if (e.k === 'escape') this.escape.takeOff(now, e.ids.includes(this.myId));
+    if (e.k === 'crash-started' && this.escapeCrowd.allow(`crash-${e.kind}`, now)) this.sfx.crashWhine(e.kind, { x: e.x, y: 0, z: e.z });
     if (e.k === 'turret-fired') {
       this.playTurretShot(e.index, e.target, now);
       return;

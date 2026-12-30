@@ -11,8 +11,8 @@ const THRUST = NODES.map(([x, y]) => {
 const SAT_BLINK = [0.65, 1.85, 4.65, 1.25, 5.25];
 
 export function build(b: Builder): void {
-  const skin=0x5e2d68, casing=0x3b3666, rim=0x8565a1, ink=0x0e0c1c;
-  const signal=0x50b094, iris=0xab635b, glint=0xfff9c4;
+  const skin=0x492550, casing=0x25223e, rim=0x84669e, ink=0x0e0c1c;
+  const signal=0x59ffcf, iris=0xff8274, glint=0xfff9c8;
   const oval=(color: THREE.ColorRepresentation,x: number,y: number,z: number,sx: number,sy: number,sz: number) =>
     b.add(new THREE.SphereGeometry(1,9,6),color,{x,y,z,sx,sy,sz});
 
@@ -45,9 +45,9 @@ export function build(b: Builder): void {
       }
     });
     b.on('eye'+k,() => {
-      oval(ink,x,y,z+5,3.9,3.9,2.3);
-      oval(signal,x-x/24,y-y/24,z+7,1.5,1.5,1);
-      oval(ink,x-x/24,y-y/24,z+7.8,0.45,1,0.4);
+      oval(signal,x,y,z+5,3.9,3.9,2.3);
+      oval(ink,x-x/24,y-y/24,z+7,1.8,2.2,1);
+      oval(glint,x-x/24-0.5,y-y/24+0.8,z+7.9,0.6,0.6,0.4);
     });
   }
 
@@ -72,11 +72,11 @@ export function build(b: Builder): void {
   });
   b.on('mEye',() => {
     b.add(new THREE.TorusGeometry(8.2,1.2,6,20),rim,{z:15});
-    oval(ink,0,0,15,7.7,7.7,5);
+    oval(iris,0,0,15,7.7,7.7,5);
   });
   b.on('mPupil',() => {
-    oval(iris,0,0,17.8,4.3,4.3,3);
-    oval(ink,0,0,20.4,1.2,3.3,0.8);
+    oval(ink,0,0,19,3.5,6,2);
+    oval(glint,-1.4,2.4,20.7,1.4,1.4,0.7);
   });
 }
 

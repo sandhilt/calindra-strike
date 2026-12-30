@@ -2,12 +2,12 @@ import { THREE, taper, vec, LOOP, osc, mix, bump, type Builder, type Pose, type 
 
 export const name = 'Segfault';
 
-const BODY = 0x262d47;
-const ARMOR = 0x445273;
-const INNER = 0x451f5d;
-const LIGHT = 0x49a9af;
-const GLITCH = 0xa53662;
-const EYE = 0xb4ac66;
+const BODY = 0x181c2b;
+const ARMOR = 0x374159;
+const INNER = 0x2a1438;
+const LIGHT = 0x4df5ff;
+const GLITCH = 0xff3d8b;
+const EYE = 0xfff078;
 
 const SLICE_REST_X = [4.2, -4.6, 4.8, -3.4, 3.8, -2.6];
 const SLICE_PHASE = [0.0, 0.19, 0.37, 0.56, 0.74, 0.89];
@@ -120,23 +120,23 @@ function addLensEye(b: Builder, x: number, y: number, z: number, radius: number,
     ry,
   });
   b.on(eyeBone, () => {
-    // Dark eyeball
-    b.add(new THREE.SphereGeometry(radius, 12, 8), BODY, {
+    // Glowing golden iris dome
+    b.add(new THREE.SphereGeometry(radius, 12, 8), EYE, {
       x,
       y,
       z: z + 0.25,
       ry,
       sz: 0.72,
     });
-    // Small lit iris
-    b.add(new THREE.SphereGeometry(radius * 0.42, 8, 6), EYE, {
+    // Dark camera pupil
+    b.add(new THREE.SphereGeometry(radius * 0.42, 8, 6), BODY, {
       x,
       y,
       z: z + radius * 0.65,
       sz: 0.45,
     });
     // Tiny cyan lens glint
-    b.add(new THREE.OctahedronGeometry(radius * 0.1, 0), LIGHT, {
+    b.add(new THREE.OctahedronGeometry(radius * 0.22, 0), LIGHT, {
       x: x - radius * 0.32,
       y: y + radius * 0.32,
       z: z + radius * 0.85,

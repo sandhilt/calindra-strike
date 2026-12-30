@@ -2,12 +2,12 @@ import { THREE, taper, osc, mix, bump, vec, type Builder, type Pose, type Point 
 
 export const name = 'System Bug';
 
-const SHELL = 0x212839;
-const SHELL2 = 0x2f3a52;
-const JOINT = 0x495a79;
-const CIRCUIT = 0x48ae77;
-const EYE = 0xae8539;
-const EYE_DARK = 0x783908;
+const SHELL = 0x151923;
+const SHELL2 = 0x262e40;
+const JOINT = 0x3b475e;
+const CIRCUIT = 0x4dff9e;
+const EYE = 0xffb833;
+const EYE_DARK = 0x5c2e0a;
 
 function addSegmentBeam(b: Builder, p0: Point, p1: Point, w: number, h: number, color: THREE.ColorRepresentation) {
   const a = vec(p0);
@@ -256,7 +256,7 @@ export function build(b: Builder): void {
       const rotY = new THREE.Euler(0, ry, 0);
       for (const [fx, fy, fz] of facets) {
         const p = new THREE.Vector3(fx * 3.1, fy * 3.4, fz * 2.55).applyEuler(rotY);
-        b.add(new THREE.OctahedronGeometry(0.6, 1), EYE, {
+        b.add(new THREE.OctahedronGeometry(0.82, 1), EYE, {
           x: ex + p.x,
           y: ey + p.y,
           z: ez + p.z,

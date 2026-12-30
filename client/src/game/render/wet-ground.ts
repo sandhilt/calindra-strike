@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RAIN_CELL_UNITS, SNOW_EDGE, SNOW_LINE_FULL, SNOW_LINE_THIN, type RainReach } from '@calindra-strike/shared';
+import { denseFogShare, RAIN_CELL_UNITS, SNOW_EDGE, SNOW_LINE_FULL, SNOW_LINE_THIN, stepSnowCover, type RainReach } from '@calindra-strike/shared';
 import { stepWetness } from './rain-wet.ts';
 
 // Tuning values of the wet look.
@@ -16,6 +16,10 @@ const SNOW_MAX = 0.88;
 const SNOW_ROUGHNESS = 0.95;
 /** Warm of white, since the overcast sky light that falls on it is blue. */
 const SNOW_COLOR = '1.3, 1.16, 0.96';
+/** Desert sand left by a sandstorm: matches the preview's 0.72 cover opacity on dry matte ground and roofs. */
+const SAND_MAX = 0.72;
+const SAND_ROUGHNESS = 1.0;
+const SAND_COLOR = '0.78, 0.56, 0.32';
 /** Soot is a dark grey dust on the scenery; it is one more share of this hook, not a second system. */
 const SOOT_COLOR = '0.045, 0.04, 0.038';
 
@@ -37,6 +41,7 @@ export const FRAGMENT_HEAD = /* glsl */ `
 uniform float wetness;
 uniform float wetPuddles;
 uniform float snowCover;
+uniform float sandCover;
 uniform float wetSoot;
 uniform vec3 wetVent;
 uniform sampler2D wetReach;
@@ -64,8 +69,9 @@ export const FRAGMENT_COLOR = /* glsl */ `
   float wetShare = 0.0;
   float wetPuddle = 0.0;
   float snowAmount = 0.0;
+  float sandAmount = 0.0;
   float sootAmount = 0.0;
-  if (wetness > 0.0 || snowCover > 0.0 || wetSoot > 0.0) {
+  if (wetness > 0.0 || snowCover > 0.0 || sandCover > 0.0 || wetSoot > 0.0) {
     vec3 wetUp = normalize(vWetNormal);
     // A wall asks about the open cell in front of it, not about the one it stands in.
     vec2 cell = (vWetPosition.xz + wetUp.xz * ${RAIN_CELL_UNITS.toFixed(1)} - wetGrid.xy) / ${RAIN_CELL_UNITS.toFixed(1)} - 0.5;
@@ -78,17 +84,24 @@ export const FRAGMENT_COLOR = /* glsl */ `
     float flatness = smoothstep(0.6, 0.95, wetUp.y);
     float side = step(-0.5, wetUp.y) * ${WALL_SHARE.toFixed(2)};
     wetShare = wetness * open * mix(side, 1.0, flatness);
-    // Snow lies only on flat open ground, unevenly, and never on a puddle.
-    // Snow noise runs only where snow lies: above zero, on open flat ground.
+    // Snow and sand lie only on flat open surfaces, unevenly, sharing one drift sample, and never on a puddle.
     float snowShare = 0.0;
-    if (snowCover > 0.0 && open > 0.0 && flatness > 0.0) {
+    float sandShare = 0.0;
+    if ((snowCover > 0.0 || sandCover > 0.0) && open > 0.0 && flatness > 0.0) {
       vec2 spot = vWetPosition.xz;
       float drift = wetNoise(spot * 0.013) * 0.4 + wetNoise(spot * 0.047 + 3.1) * 0.35 + wetNoise(spot * 0.21 + 9.7) * 0.25;
-      float line = mix(${SNOW_LINE_THIN.toFixed(2)}, ${SNOW_LINE_FULL.toFixed(2)}, snowCover);
       float grain = 0.82 + 0.18 * wetNoise(spot * 0.9);
-      snowShare = min(1.0, snowCover * 5.0) * open * flatness * grain * smoothstep(line, line + ${SNOW_EDGE.toFixed(2)}, drift);
+      if (snowCover > 0.0) {
+        float line = mix(${SNOW_LINE_THIN.toFixed(2)}, ${SNOW_LINE_FULL.toFixed(2)}, snowCover);
+        snowShare = min(1.0, snowCover * 5.0) * open * flatness * grain * smoothstep(line, line + ${SNOW_EDGE.toFixed(2)}, drift);
+      }
+      if (sandCover > 0.0) {
+        float sandLine = mix(${SNOW_LINE_THIN.toFixed(2)}, ${SNOW_LINE_FULL.toFixed(2)}, sandCover);
+        sandShare = min(1.0, sandCover * 5.0) * open * flatness * grain * smoothstep(sandLine, sandLine + ${SNOW_EDGE.toFixed(2)}, drift);
+      }
     }
     snowAmount = ${SNOW_MAX.toFixed(2)} * snowShare;
+    sandAmount = ${SAND_MAX.toFixed(2)} * sandShare;
     // Soot lies thin and uneven on flat open ground, streaks down walls, and thins with distance from the volcano's vent.
     if (wetSoot > 0.0 && open > 0.0) {
       float sootPatch = wetNoise(vWetPosition.xz * 0.04) * 0.6 + wetNoise(vWetPosition.xz * 0.18) * 0.4;
@@ -100,9 +113,10 @@ export const FRAGMENT_COLOR = /* glsl */ `
     if (wetPuddles > 0.0 && wetShare > 0.0 && flatness > 0.0) {
       vec2 pool = vWetPosition.xz * ${PUDDLE_SCALE_PER_UNIT.toFixed(4)};
       float depth = wetNoise(pool) * 0.7 + wetNoise(pool * 3.1 + 7.3) * 0.3;
-      wetPuddle = flatness * wetShare * smoothstep(0.92 - 0.2 * wetness, 1.0 - 0.2 * wetness, depth) * (1.0 - smoothstep(0.0, 0.2, snowShare));
+      wetPuddle = flatness * wetShare * smoothstep(0.92 - 0.2 * wetness, 1.0 - 0.2 * wetness, depth) * (1.0 - smoothstep(0.0, 0.2, max(snowShare, sandShare)));
     }
     diffuseColor.rgb *= (1.0 - ${WET_DARKEN.toFixed(2)} * wetShare) * (1.0 - ${PUDDLE_DARKEN.toFixed(2)} * wetPuddle);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${SAND_COLOR}), sandAmount);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${SNOW_COLOR}), snowAmount);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${SOOT_COLOR}), sootAmount);
   }
@@ -110,6 +124,7 @@ export const FRAGMENT_COLOR = /* glsl */ `
 const FRAGMENT_ROUGHNESS = /* glsl */ `
   roughnessFactor = mix(roughnessFactor, min(roughnessFactor, ${WET_ROUGHNESS.toFixed(2)}), wetShare);
   roughnessFactor = mix(roughnessFactor, ${PUDDLE_ROUGHNESS.toFixed(2)}, wetPuddle);
+  roughnessFactor = mix(roughnessFactor, ${SAND_ROUGHNESS.toFixed(2)}, sandAmount);
   roughnessFactor = mix(roughnessFactor, ${SNOW_ROUGHNESS.toFixed(2)}, snowAmount);
   roughnessFactor = mix(roughnessFactor, 0.95, sootAmount);
 `;
@@ -123,6 +138,30 @@ function after(shader: string, chunk: string, code: string): string {
 /** Plain matte or metal scenery gets wet; lit signs, screens, glass and water keep their own look. */
 function soaks(material: THREE.Material): material is THREE.MeshStandardMaterial {
   return material instanceof THREE.MeshStandardMaterial && !material.transparent && material.emissive.getHex() === 0;
+}
+
+/** Sand cover target (0..1): only dust carried by a dense fog (sandstorm), never plain gales or dust devils. */
+export function sandCoverTarget(dust: number, fog: number): number {
+  return Math.min(1, Math.max(0, dust * denseFogShare(fog)));
+}
+
+/** Collects unique materials from `THREE.Mesh` descendants of `roots`, skipping any subtree named in `skipNames`. */
+export function collectWetMaterials(
+  roots: readonly (THREE.Object3D | undefined)[],
+  skipNames: ReadonlySet<string> = new Set(),
+): THREE.Material[] {
+  const found = new Set<THREE.Material>();
+  const visit = (object: THREE.Object3D): void => {
+    if (skipNames.has(object.name)) return;
+    if (object instanceof THREE.Mesh) {
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+        if (material) found.add(material);
+      }
+    }
+    for (const child of object.children) visit(child);
+  };
+  for (const root of roots) if (root) visit(root);
+  return [...found];
 }
 
 /** Each instance gets its own program key, so a new instance never reuses a shader that holds an old one's uniforms. */
@@ -144,10 +183,12 @@ export class WetGround {
   private readonly reach: THREE.DataTexture;
   private readonly wetness = { value: 0 };
   private readonly snow = { value: 0 };
+  private readonly sand = { value: 0 };
   private readonly soot = { value: 0 };
   private readonly sootVent = { value: new THREE.Vector3() };
   private readonly puddles: { value: number };
   private started = false;
+  private sandStarted = false;
 
   constructor(reach: RainReach, materials: Iterable<THREE.Material>, puddles: boolean) {
     const { minX, minZ, columns, rows, heights } = reach;
@@ -158,13 +199,14 @@ export class WetGround {
       wetness: this.wetness,
       wetPuddles: this.puddles,
       snowCover: this.snow,
+      sandCover: this.sand,
       wetSoot: this.soot,
       wetVent: this.sootVent,
       wetReach: { value: this.reach },
       wetGrid: { value: new THREE.Vector4(minX, minZ, columns, rows) },
     };
     const key = ++instances;
-    this.materials = [...materials].filter(soaks);
+    this.materials = [...new Set(materials)].filter(soaks);
     for (const material of this.materials) {
       const before: Hooks = { onBeforeCompile: material.onBeforeCompile, customProgramCacheKey: material.customProgramCacheKey };
       this.saved.set(material, before);
@@ -193,6 +235,21 @@ export class WetGround {
 
   setSnow(cover: number): void {
     this.snow.value = cover;
+  }
+
+  /** How thick the client-side sand cover is now (0 bare, 1 full). */
+  get sandCovered(): number {
+    return this.sand.value;
+  }
+
+  /**
+   * Client-side sand cover fade driven by sandstorm weather (no protocol field, since snow stays server-owned).
+   * Reuses `stepSnowCover` for the same gather/clear pacing; settles on the first frame so late joins and paused stills show it.
+   */
+  setSand(dust: number, fog: number, rain: number, snow: number, dt: number): void {
+    const target = snow > 0.05 || this.snow.value > 0.05 ? 0 : sandCoverTarget(dust, fog);
+    this.sand.value = stepSnowCover(this.sand.value, target, rain, 0, this.sandStarted ? Math.max(0, dt) : Infinity);
+    this.sandStarted = true;
   }
 
   /** The first frame takes the ground as the rain has left it. */

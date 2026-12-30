@@ -120,6 +120,8 @@ export interface QualityProfile {
   groundHits: number;
   /** Hailstones: full on high, half on low, zero on performance, where no particle buffers are built. */
   hailParticles: number;
+  /** Share of the Base Militar fog banks (34 large drifting sprites on high, half on low, 0 on performance where nothing is built). */
+  fogBanks: number;
   /** Additional dust in the three desert vortices: detail on high and low, zero on performance. */
   dustDevilDust: number;
   /** The volcano's lava moves: the crust drifts and the glow shimmers. On for high and low; performance draws the same plane still. The lava itself is drawn on every tier, since it kills. */
@@ -210,6 +212,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     weatherParticles: 1,
     groundHits: 1,
     hailParticles: 1,
+    fogBanks: 1,
     dustDevilDust: 1,
     lavaAnimated: true,
     lavaDetail: 2,
@@ -262,6 +265,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     weatherParticles: 0.5,
     groundHits: 0.5,
     hailParticles: 0.5,
+    fogBanks: 0.5,
     dustDevilDust: 0.5,
     lavaAnimated: true,
     lavaDetail: 1,
@@ -314,6 +318,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     weatherParticles: 0,
     groundHits: 0,
     hailParticles: 0,
+    fogBanks: 0,
     dustDevilDust: 0,
     lavaAnimated: false,
     lavaDetail: 0,

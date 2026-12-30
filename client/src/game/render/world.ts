@@ -28,7 +28,8 @@ import { buildProps } from './props.ts';
 import type { SightLine, Watched } from './security-cameras.ts';
 import { SnowView } from './snow.ts';
 import { DustDevilsView, WeatherView } from './weather-view.ts';
-import { WetGround } from './wet-ground.ts';
+import { FogBanksView } from './fog-banks.ts';
+import { collectWetMaterials, WetGround } from './wet-ground.ts';
 import { BarrierView } from './barriers.ts';
 import { SceneryView, type MineFailureView } from './base-scenery.ts';
 import { VehiclesView } from './base-vehicles.ts';
@@ -611,6 +612,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     weatherShare = share;
   }
   setWeatherQuality(profile);
+  const SKIP_WET_SUBTREES: ReadonlySet<string> = new Set(['desert-patrol-jeep']);
   let wet: WetGround | undefined;
   let wetPuddles = false;
   function setWetQuality(quality: QualityProfile): void {
@@ -618,10 +620,26 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     const wanted = reach !== undefined && quality.wetGround;
     if (wanted && wet && wetPuddles === quality.wetPuddles) return;
     wet?.dispose();
-    wet = reach && wanted ? new WetGround(reach, materials.values(), quality.wetPuddles) : undefined;
+    const extra = wanted ? collectWetMaterials([yard?.group, dressing?.group, desert?.group], SKIP_WET_SUBTREES) : [];
+    wet = reach && wanted ? new WetGround(reach, [...materials.values(), ...extra], quality.wetPuddles) : undefined;
     wetPuddles = quality.wetPuddles;
   }
   setWetQuality(profile);
+  let fogBanks: FogBanksView | undefined;
+  let fogBanksShare = 0;
+  function setFogBanksQuality(quality: QualityProfile): void {
+    const reach = map.id === 'base' ? reachFor(quality) : undefined;
+    const share = reach ? quality.fogBanks : 0;
+    if (share === fogBanksShare) return;
+    fogBanks?.dispose();
+    fogBanks = share > 0 && reach ? new FogBanksView(reach, share) : undefined;
+    if (fogBanks) {
+      if (lastLook) fogBanks.setFogColor(lastLook.fog);
+      group.add(fogBanks.group);
+    }
+    fogBanksShare = share;
+  }
+  setFogBanksQuality(profile);
   let lavaDetail = profile.lavaDetail;
   function setLavaQuality(quality: QualityProfile): void {
     if (quality.lavaDetail === lavaDetail) return;
@@ -715,6 +733,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       lastLook = look;
       writeGlows(look);
       props.setLight(look.halo);
+      fogBanks?.setFogColor(look.fog);
       desert?.setDarkness(Math.min(1, look.stars));
       for (const s of silhouettes) dimHorizon(s.mat, s.base, look.scenery);
     },
@@ -797,8 +816,12 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       if (camera && weatherLevels) {
         weather?.update(dt, camera, weatherLevels);
         dustDevils?.update(weatherClockMs, weatherLevels.dustDevil);
+        fogBanks?.update(dt, camera, weatherLevels);
       }
-      if (weatherLevels) wet?.update(look?.seconds ?? dt, weatherLevels.rain);
+      if (weatherLevels) {
+        wet?.update(look?.seconds ?? dt, weatherLevels.rain);
+        if (map.id === 'base') wet?.setSand(weatherLevels.dust, weatherLevels.fog, weatherLevels.rain, weatherLevels.snow, look?.seconds ?? dt);
+      }
       if (camera && weatherLevels) groundHits?.update(dt, camera, weatherLevels, weatherLevels.wind, wet?.soaked ?? 0, look);
     },
     setQuality(next) {
@@ -818,6 +841,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       }
       setLavaQuality(next);
       setWetQuality(next);
+      setFogBanksQuality(next);
       setHitsQuality(next);
       setSkyQuality(next);
     },
@@ -827,6 +851,10 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       wet?.setSnow(snowCover);
     },
     dispose() {
+      wet?.dispose();
+      wet = undefined;
+      fogBanks?.dispose();
+      fogBanks = undefined;
       barriers?.dispose();
       vehicles?.dispose();
       doorLamps?.dispose();
@@ -846,8 +874,6 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       weather = undefined;
       dustDevils?.dispose();
       dustDevils = undefined;
-      wet?.dispose();
-      wet = undefined;
       groundHits?.dispose();
       groundHits = undefined;
       scene.remove(group);

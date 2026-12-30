@@ -116,3 +116,9 @@ test('only the high and low tiers draw watchtower searchlight beams', () => {
 test('the performance tier does not draw the vapour of the cooling towers', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].coolingSteam), ['high', 'low']);
 });
+
+test('fog banks draw on high and low, never on performance', () => {
+  assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].fogBanks > 0), ['high', 'low']);
+  assert.equal(QUALITY.performance.fogBanks, 0);
+  assert.ok(QUALITY.low.fogBanks < QUALITY.high.fogBanks);
+});

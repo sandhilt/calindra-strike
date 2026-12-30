@@ -73,7 +73,7 @@ Decided:
 Decided:
 
 - The base stands in a desert, with gates to the outside, land mines round it, army trucks, jeeps, a tank and a heliport.
-- It has rain, snow that builds up on the ground, sandstorms, fog and other climates.
+- It has rain, snow that builds up on the ground, roofs, wall tops and outdoor crates, sandstorms that leave drifting sand cover (a client-side fade with no protocol change), fog with slow outdoor fog banks (hidden inside buildings and underground; high and low graphics only), and other climates.
 - The land mines are a real danger: the gates open and people can walk out to the mines (the owner, 2026-12-30).
 - Beyond the desert fence lie low dunes, rocks, cacti and scrub bushes; outside each vehicle gate stand a painted road strip, guard post, raised boom barrier, two floodlights on poles and two wall warning signs; a patrol jeep loops slowly outside the east fence; and four watchtowers with ladders stand on the perimeter wall corners, sweeping searchlights that show only as it gets dark and stay clear of closed rooms (`QualityProfile.searchlightBeams`, high and low only). All look-only (`client/src/game/render/base-desert.ts`, `base-desert-layout.ts`).
 - Past the dunes, a three-layer desert horizon of broken canyon walls, lone buttes, stepped mesas and a pale distant range with sandstone strata and open sky gaps surrounds the base outside radius 4300, joined by an under-sand skirt so no gap opens beyond the sand floor (`client/src/game/render/base-horizon.ts`, `horizon.ts`, three draw calls on every tier, look-only).
@@ -220,6 +220,7 @@ Chosen: the voice is synthetic babble with a caption, one at a time. The station
 
 Decided (2026-12-30, the owner):
 
+- Bubbles rise through the liquid of the tank (`TankBubbles`, high and low; the Sandbox tubes have their own).
 - The glass tank of the Base Militar reactor room holds one creature of the round, drawn at random at each round start. It is never the creature of the round before. A player who arrives later sees the same one: the index travels in the rewards snapshot as `s` (additive, protocol 66).
 - The eighteen names, in wire order (`SPECIMEN_NAMES` in `shared/src/base/specimens.ts`): Octa-core, Multithread, System Bug, Daemon, Rogue Process, Trojan, Worm, Watchdog, Botnet, Kernel, Crawler, Rootkit, Deadlock, Segfault, Null Pointer, Garbage Collector, Heisenbug, Fiber. The names are English, as the owner asked.
 - The name shows on a plate on the tank's base, facing front and back: `SPECIMEN` small above, the name large, mint letters on a dark plate.

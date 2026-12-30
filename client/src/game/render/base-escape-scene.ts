@@ -1,5 +1,5 @@
 import {
-  AIRCRAFT_FALL_MIN_TICKS, HELICOPTER_LANDING_TICKS, TICK_RATE,
+  AIRCRAFT_FALL_MIN_TICKS, TICK_RATE,
   type AircraftKind, type BaseEscape, type CrashState, type EscapeState, type EscapeView, type Vec3,
 } from '@calindra-strike/shared';
 import * as THREE from 'three';
@@ -8,12 +8,10 @@ import { Avatar, uniformLook } from './avatar.ts';
 import { EscapePropsView } from './base-escape-props.ts';
 import { CrashWrecksView, FlyoverView, HelicopterView, type HelicopterPose, type HelicopterStatus } from './base-helicopter.ts';
 import { TurretsView } from './base-turrets.ts';
+import { takeOffFlightPose, landingFlightPose } from './helicopter-flight.ts';
 import { walkYaw } from './walk-facing.ts';
 import type { QualityProfile } from './quality.ts';
 
-/** The rescue helicopter's climb or descent beside the pad, in units, and the seconds a take-off climbs (tuning values). */
-const FLIGHT_HEIGHT_UNITS = 420;
-const TAKE_OFF_SECONDS = 12;
 /** A civilian's walk shows past this many units per second; below it they stand (tuning value). */
 const WALK_MIN_UNITS_PER_SECOND = 4;
 
@@ -21,22 +19,16 @@ const HELICOPTER_STATUS: Readonly<Record<EscapeView['helicopter']['phase'], Heli
   gone: 'gone', called: 'called', landing: 'landing', ok: 'ok', broken: 'broken', critical: 'critical', burning: 'burning', departed: 'takeoff',
 };
 
-const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
-
 /** The helicopter's pose from its phase and the ticks it has been in it, beside the pad. */
 export function helicopterPoseOf(view: EscapeView, pad: Vec3): HelicopterPose {
   const { helicopter } = view;
   const status = HELICOPTER_STATUS[helicopter.phase];
   const seconds = helicopter.sinceTick / TICK_RATE;
   switch (helicopter.phase) {
-    case 'landing': {
-      const f = clamp01(helicopter.sinceTick / HELICOPTER_LANDING_TICKS);
-      return { status, position: { ...pad, y: pad.y + FLIGHT_HEIGHT_UNITS * (1 - f) ** 2 } };
-    }
-    case 'departed': {
-      const f = clamp01(seconds / TAKE_OFF_SECONDS);
-      return { status, position: { ...pad, y: pad.y + FLIGHT_HEIGHT_UNITS * f ** 2 } };
-    }
+    case 'landing':
+      return { status, ...landingFlightPose(seconds, pad) };
+    case 'departed':
+      return { status, ...takeOffFlightPose(seconds, pad) };
     case 'critical':
     case 'burning':
       return { status, stateSeconds: seconds };

@@ -147,6 +147,7 @@ Chosen: three posts (bunker, reactor, laboratory) and a cooldown of 150 s. Each 
 Decided:
 
 - The parked helicopter stands still. Its blades wind up gradually when it is started.
+- The rescue helicopter flies in from far out in an arc, descends and settles on the pad, and takes off the same way: it climbs off the pad, then flies away on the far side. The flight is `client/src/game/render/helicopter-flight.ts` (tuning values in units and seconds, pure and tested). Boarding still opens only once it is on the pad.
 - It can break and need repair, or blow up. The smoke goes from grey to thick and dark, then to white. Later the wreck is gone, and another one comes after a call for help on the radio.
 - It needs fuel, which has to be fetched.
 - The satellite link can fail and must be repaired before the helicopter can be called.

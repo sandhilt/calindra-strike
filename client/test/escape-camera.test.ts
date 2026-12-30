@@ -27,7 +27,7 @@ test('after the last snapshot of the round the helicopter still climbs, and the 
   sync.takeOff(2000, true);
   assert.equal(sync.riding, true);
   assert.equal(sync.latest, null, 'nothing answers a press in the climb');
-  const [start, later] = [2000, 6000].map((now) => sync.sample(now)!);
+  const [start, later] = [2000, 9000].map((now) => sync.sample(now)!);
   const [low, high] = [start, later].map((view) => escapeRideCameraPose(view, pad)!);
   assert.ok(high.y > low.y + 20);
   const climbed = helicopterPoseOf(later, pad).position!.y - helicopterPoseOf(start, pad).position!.y;

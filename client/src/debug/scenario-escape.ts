@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { EscapePropsView, type EscapePropsState } from '../game/render/base-escape-props.ts';
 import { CrashWrecksView, HelicopterView, type HelicopterPose } from '../game/render/base-helicopter.ts';
 import { TurretsView } from '../game/render/base-turrets.ts';
+import { HELI_LANDING_SECONDS, landingFlightPose, takeOffFlightPose } from '../game/render/helicopter-flight.ts';
 import { DogView } from '../game/render/base-dog.ts';
 import type { QualityProfile } from '../game/render/quality.ts';
 
@@ -25,9 +26,8 @@ export const parseEscape = (tag: string | null): EscapeChoice | null => ESCAPE_C
 
 /** A still needs no chance: every draw takes the middle of its range. */
 const MIDDLE = (): number => 0.5;
-/** The looks of a landing and a take-off, replayed in a loop: how long one lasts and how high it starts or ends (tuning values). */
-const FLIGHT_SECONDS = 12;
-const FLIGHT_HEIGHT_UNITS = 420;
+/** The explorer replays the take-off in a loop on this period, in seconds (a tuning value). */
+const TAKE_OFF_LOOP_SECONDS = 20;
 /** Where the two aircraft of **explosão e quedas** lie: in the open yard, in view of the pad (tuning values). */
 const WRECKS: Readonly<Record<AircraftKind, { readonly x: number; readonly z: number }>> = { jet: { x: -700, z: -1150 }, heli: { x: 700, z: 1150 } };
 
@@ -50,18 +50,17 @@ function turretsOf(places: BaseEscape, choice: EscapeChoice): TurretsState {
 
 /** The helicopter of a choice, `seconds` after it was picked. */
 export function explorerHelicopter(choice: EscapeChoice, pad: Vec3, seconds: number): HelicopterPose {
-  const flight = Math.min(1, (seconds % (FLIGHT_SECONDS + 3)) / FLIGHT_SECONDS);
   switch (choice) {
     case 'calm':
       return { status: 'ok', rotorTarget: 0 };
     case 'red':
-      return { status: 'landing', position: { ...pad, y: pad.y + FLIGHT_HEIGHT_UNITS * (1 - flight) ** 2 } };
+      return { status: 'landing', ...landingFlightPose(seconds % (HELI_LANDING_SECONDS + 3), pad) };
     case 'broken':
       return { status: 'broken', rotorTarget: 0 };
     case 'fire':
       return { status: 'burning', stateSeconds: seconds % 35 };
     case 'takeoff':
-      return { status: 'takeoff', position: { ...pad, y: pad.y + FLIGHT_HEIGHT_UNITS * flight ** 2 } };
+      return { status: 'takeoff', ...takeOffFlightPose(seconds % TAKE_OFF_LOOP_SECONDS, pad) };
   }
 }
 

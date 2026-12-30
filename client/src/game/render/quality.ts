@@ -112,6 +112,10 @@ export interface QualityProfile {
   weatherParticles: number;
   /** Rain splashes and snow rests on the surfaces the sky sees (a share of the draw budget): full on high, half on low, 0 on performance, where nothing is built. */
   groundHits: number;
+  /** Hailstones: full on high, half on low, zero on performance, where no particle buffers are built. */
+  hailParticles: number;
+  /** Additional dust in the three desert vortices: detail on high and low, zero on performance. */
+  dustDevilDust: number;
   /** The volcano's lava moves: the crust drifts and the glow shimmers. On for high and low; performance draws the same plane still. The lava itself is drawn on every tier, since it kills. */
   lavaAnimated: boolean;
   /** The volcano's lava and rock detail: 2 the full look (high), 1 fewer octaves (low), 0 one still octave, with the plain rock (performance). */
@@ -181,6 +185,8 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     skyClouds: true,
     weatherParticles: 1,
     groundHits: 1,
+    hailParticles: 1,
+    dustDevilDust: 1,
     lavaAnimated: true,
     lavaDetail: 2,
     eruptionFx: 1,
@@ -223,6 +229,8 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     skyClouds: true,
     weatherParticles: 0.5,
     groundHits: 0.5,
+    hailParticles: 0.5,
+    dustDevilDust: 0.5,
     lavaAnimated: true,
     lavaDetail: 1,
     eruptionFx: 0.5,
@@ -265,6 +273,8 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     skyClouds: false,
     weatherParticles: 0,
     groundHits: 0,
+    hailParticles: 0,
+    dustDevilDust: 0,
     lavaAnimated: false,
     lavaDetail: 0,
     eruptionFx: 0,

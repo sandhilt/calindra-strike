@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  STAND_HEIGHT, WEATHERS, WEATHER_PERIOD_SLOTS, WEATHER_POOLS, WEATHER_SLOT_MS, createWeatherCycle, getMaps, rainReach, roundClimateAt,
-  scheduledClimateOf, snowCoverAt, surfaceHeight, weatherAt, weatherMix, weatherSchedule, type MapDef,
+  CollisionWorld, NO_JAMS, STAND_HEIGHT, WEATHERS, WEATHER_PERIOD_SLOTS, WEATHER_POOLS, WEATHER_SLOT_MS, applyCmd, createPlayerState, createWeatherCycle,
+  dustDevilCentres, dustDevilPull, getMaps, hailDamagePerHit, rainReach, roundClimateAt, scheduledClimateOf, snowCoverAt, spawnState, surfaceHeight, weatherAt, weatherMix, weatherSchedule, WEAPON, type MapDef,
 } from '../src/index.ts';
 
 const base = (): MapDef => {
@@ -12,9 +12,71 @@ const base = (): MapDef => {
 };
 
 describe('the desert weather of the Base Militar', () => {
-  it('draws from clear, rain, storm, snow, sandstorm and fog', () => {
-    assert.deepEqual([...WEATHER_POOLS.desert], ['clear', 'rain', 'storm', 'snow', 'sandstorm', 'fog']);
+  it('draws from the six existing climates and the three preview climates', () => {
+    assert.deepEqual([...WEATHER_POOLS.desert], ['clear', 'rain', 'storm', 'snow', 'sandstorm', 'fog', 'hail', 'radioactiveRain', 'dustDevil']);
     assert.equal(base().weather, 'desert');
+  });
+
+  it('keeps the preview hail damage and dust-devil pull as shared pure rules', () => {
+    assert.equal(hailDamagePerHit(false), 5);
+    assert.equal(hailDamagePerHit(true), 3);
+    assert.equal(hailDamagePerHit(false, 0.5), 2.5);
+    assert.deepEqual(dustDevilPull({ x: 0, z: 0 }, { x: 60, z: 0 }, false), { x: 47.25, z: 105 });
+    assert.deepEqual(dustDevilPull({ x: 0, z: 0 }, { x: 120, z: 0 }, false), { x: 0, z: 0 });
+  });
+
+  it('keeps the three dust devils on bounded deterministic paths', () => {
+    const bounds = base().bounds;
+    const first = dustDevilCentres(12, bounds);
+    assert.deepEqual(first, dustDevilCentres(12, bounds));
+    assert.equal(first.length, 3);
+    for (const centre of first) {
+      assert.ok(centre.x >= bounds.minX && centre.x <= bounds.maxX);
+      assert.ok(centre.z >= bounds.minZ && centre.z <= bounds.maxZ);
+    }
+    assert.notDeepEqual(first, dustDevilCentres(13, bounds));
+  });
+
+  it('predicts the same dust-devil drift on both sides and clips it at a wall', () => {
+    const map = base();
+    const bounds = { minX: -100, maxX: 100, minZ: -100, maxZ: 100 };
+    const wallMap = {
+      ...map,
+      bounds,
+      boxes: [
+        { min: { x: -4, y: 0, z: -40 }, max: { x: 4, y: 100, z: 40 }, mat: 'concrete' as const, solid: true, shootThrough: false, visible: true },
+      ],
+      lifts: [],
+    };
+    const serverWorld = new CollisionWorld(wallMap);
+    const clientWorld = new CollisionWorld(wallMap);
+    const server = createPlayerState();
+    spawnState(server, 20, 0, 0, 0, WEAPON.RIFLE);
+    const client = structuredClone(server);
+    const commands = Array.from({ length: 40 }, (_, seq) => ({ seq, buttons: 0, yaw: 0, pitch: 0, weapon: 0, interp: 10_000 + seq * 1000 / 60 }));
+    for (const cmd of commands) {
+      applyCmd(serverWorld, server, cmd, 1, { ...NO_JAMS, dustDevil: { level: 1, clockMs: cmd.interp } });
+      applyCmd(clientWorld, client, cmd, 1, { ...NO_JAMS, dustDevil: { level: 1, clockMs: cmd.interp } });
+    }
+    assert.deepEqual([client.x, client.y, client.z], [server.x, server.y, server.z]);
+    assert.ok(server.x >= 20, `the wall blocks the pull through its west face (x=${server.x})`);
+  });
+
+  it('drags a standing survivor caught in a dust devil, and leaves one under no wind where they stand', () => {
+    const map = base();
+    const open = new CollisionWorld({ ...map, boxes: [], lifts: [] });
+    const [centre] = dustDevilCentres(10, map.bounds);
+    const drift = (level: number): number => {
+      const s = createPlayerState();
+      spawnState(s, centre.x + 50, 0, centre.z, 0, WEAPON.RIFLE);
+      s.dropping = false;
+      for (let seq = 0; seq < 30; seq++) {
+        applyCmd(open, s, { seq, buttons: 0, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1, { ...NO_JAMS, dustDevil: { level, clockMs: 10_000 } });
+      }
+      return Math.hypot(s.x - centre.x - 50, s.z - centre.z);
+    };
+    assert.ok(drift(1) > 20, `half a second drags ${drift(1)} units`);
+    assert.equal(drift(0), 0);
   });
 
   it('builds a period for every server seed, so a seeded round never fails to start', () => {

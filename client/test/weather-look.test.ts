@@ -197,3 +197,11 @@ test('a roof keeps the sand, the fog and the wind out, and a doorway eases them'
   assert.ok(step > 0 && step < 1);
   assert.equal(easeShelter(step, false, 10), 0);
 });
+
+test('a roof also removes hail, radioactive rain and dust-devil force', () => {
+  const inside = mixOf('radioactiveRain');
+  inside.hail = 1;
+  inside.dustDevil = 1;
+  shelterWeather(inside, 1);
+  assert.deepEqual([inside.hail, inside.radiation, inside.dustDevil], [0, 0, 0]);
+});

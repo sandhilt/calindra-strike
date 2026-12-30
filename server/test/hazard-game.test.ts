@@ -62,6 +62,28 @@ const middle = (box: { minX: number; maxX: number; minY: number; minZ: number; m
   ({ x: (box.minX + box.maxX) / 2, y: box.minY, z: (box.minZ + box.maxZ) / 2 });
 
 describe('the hazards of the base in a match', () => {
+  it('open radioactive rain raises survivor dose and exposed hail hits, while a roof stops both', () => {
+    const { hazard, survivor } = outbreak();
+    const body = { id: survivor.id, x: survivor.state.x, y: survivor.state.y, z: survivor.state.z, zombie: false, awake: true, onFoot: true, crouched: false, sheltered: false, healthy: true };
+    const step = (roofed: boolean) => hazard.step({
+      active: true, powered: true, storm: false, weatherRadiation: 0.5, weatherHail: 1, bodies: [body],
+      roofed: () => roofed, solidAbove: () => false,
+    });
+    const exposed = step(false);
+    assert.ok(exposed.harm.some((harm) => harm.target === survivor.id && harm.cause === 'hail' && harm.damage === 5));
+    let hits = exposed.harm.filter((harm) => harm.target === survivor.id && harm.cause === 'hail').length;
+    for (let tick = 1; tick < 4 * TICK_RATE; tick++) {
+      const result = hazard.step({ active: true, powered: true, storm: false, weatherRadiation: 0.5, weatherHail: 1, bodies: [body], roofed: () => false, solidAbove: () => false });
+      hits += result.harm.filter((harm) => harm.target === survivor.id && harm.cause === 'hail').length;
+    }
+    assert.ok(hits >= 4 && hits <= 8, `four seconds of hail produce hits at the preview's 0.55–1.25 second pace (${hits})`);
+    const exposedDose = hazard['bodies'].get(survivor.id)?.dose ?? 0;
+    assert.ok(exposedDose > 0, 'radioactive rain feeds the existing dose meter');
+    const sheltered = step(true);
+    assert.ok(!sheltered.harm.some((harm) => harm.target === survivor.id && harm.cause === 'hail'));
+    assert.ok((hazard['bodies'].get(survivor.id)?.dose ?? 0) < exposedDose, 'the dose falls under the roof');
+  });
+
   it('a shot at a fuse box seals its room, the fire hurts whoever stayed, and the room opens again', () => {
     const { game, survivor, run, events, view, hazard, hold } = outbreak();
     const box = places.breakers.findIndex((b) => b.room === REACTOR);

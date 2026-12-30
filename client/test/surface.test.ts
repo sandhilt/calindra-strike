@@ -48,6 +48,14 @@ test('only the high tier sparkles', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].fx.sparkle), ['high']);
 });
 
+test('hail particles are halved on low and absent on performance', () => {
+  assert.deepEqual(QUALITY_TIERS.map((tier) => QUALITY[tier].hailParticles), [1, 0.5, 0]);
+});
+
+test('dust-devil columns are visible on every tier and add dust only on high and low', () => {
+  assert.deepEqual(QUALITY_TIERS.map((tier) => QUALITY[tier].dustDevilDust > 0), [true, true, false]);
+});
+
 test('the base flyovers run on high and low, never on performance', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].aircraftFlyovers), ['high', 'low']);
 });

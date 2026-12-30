@@ -26,7 +26,7 @@ import type { MapDef } from './maps/types.ts';
 export const WEATHER_IDS = [
   'clear', 'overcast', 'rain', 'storm', 'snow', 'gale', 'squall', 'sleet', 'fog', 'embers',
   'extraSunny', 'clouds', 'clearing', 'drizzle', 'dryStorm', 'lightSnow', 'blizzard', 'smog', 'sandstorm', 'thundersnow',
-  'downpour', 'tropical', 'mist', 'hurricane',
+  'downpour', 'tropical', 'mist', 'hurricane', 'hail', 'radioactiveRain', 'dustDevil',
 ] as const;
 export type WeatherId = (typeof WEATHER_IDS)[number];
 
@@ -38,15 +38,19 @@ export type WeatherId = (typeof WEATHER_IDS)[number];
 const OFFICE_CLIMATES: readonly WeatherId[] = WEATHER_IDS.filter((id) => id !== 'embers' && id !== 'sandstorm');
 /** Snow does not fall on a volcano: the Forja: Vulcão drops the snowy climates and keeps the rest of the forge's. */
 const SNOWY: ReadonlySet<WeatherId> = new Set(['snow', 'sleet', 'lightSnow', 'blizzard', 'thundersnow']);
-const VOLCANO_CLIMATES: readonly WeatherId[] = WEATHER_IDS.filter((id) => !SNOWY.has(id));
+/** These three climates belong to the Base Militar's desert, not the office or the forge. */
+const DESERT_ONLY: ReadonlySet<WeatherId> = new Set(['hail', 'radioactiveRain', 'dustDevil']);
+const FORGE_CLIMATES: readonly WeatherId[] = WEATHER_IDS.filter((id) => !DESERT_ONLY.has(id));
+const OFFICE_POOL: readonly WeatherId[] = OFFICE_CLIMATES.filter((id) => !DESERT_ONLY.has(id));
+const VOLCANO_CLIMATES: readonly WeatherId[] = FORGE_CLIMATES.filter((id) => !SNOWY.has(id));
 /**
  * The Base Militar's desert (`retomada/design.md`): clear, rain, a storm with lightning, snow that lies on the sand, a
  * sandstorm that cuts sight, and fog.
  */
-const DESERT_CLIMATES: readonly WeatherId[] = ['clear', 'rain', 'storm', 'snow', 'sandstorm', 'fog'];
+const DESERT_CLIMATES: readonly WeatherId[] = ['clear', 'rain', 'storm', 'snow', 'sandstorm', 'fog', 'hail', 'radioactiveRain', 'dustDevil'];
 export const WEATHER_POOLS = {
-  forge: WEATHER_IDS,
-  office: OFFICE_CLIMATES,
+  forge: FORGE_CLIMATES,
+  office: OFFICE_POOL,
   volcano: VOLCANO_CLIMATES,
   desert: DESERT_CLIMATES,
 } as const satisfies Record<string, readonly WeatherId[]>;
@@ -59,6 +63,8 @@ export type WeatherPoolId = keyof typeof WEATHER_POOLS;
 const VOLCANO_EMBERS_WEIGHT = 20;
 /** The desert's clear weighs less than its global 4 (tuning value), so the rain, snow and sand turn up in the period. */
 const DESERT_CLEAR_WEIGHT = 2;
+/** Extra desert climates have lower draw weight than the everyday rain and fog (tuning value). */
+const DESERT_RARE_WEIGHT = 0.7;
 const POOL_WEIGHTS: Readonly<Record<WeatherPoolId, Partial<Record<WeatherId, number>>>> = {
   forge: {},
   office: {},
@@ -88,6 +94,12 @@ export interface WeatherDef {
   heat: number;
   /** City smog, 0..1: a yellow-brown haze in the low air and a sun that shines through it orange. */
   smog: number;
+  /** Hailstones falling in the open. */
+  hail?: number;
+  /** Radiation carried by rain, 0..1. */
+  radiation?: number;
+  /** Dust devil strength, 0..1. */
+  dustDevil?: number;
   lightning: boolean;
   /** Relative chance that a slot draws this climate. */
   weight: number;
@@ -126,6 +138,9 @@ export const WEATHERS: Readonly<Record<WeatherId, WeatherDef>> = {
   // 0.45), the darkest overcast sky and spray in the air. Every climate of a pool gets one slot a period, so the hurricane appears
   // once like the rest; its weight 0.5 only makes it half as likely as a weight-1 climate to be drawn again in the extra slots.
   hurricane: { label: 'furacão', rain: 1, snow: 0, wind: 1, fog: 0.4, gloom: 0.92, cloud: 1, embers: 0, dust: 1, heat: 0, smog: 0, lightning: true, weight: 0.5 },
+  hail: { label: 'granizo', rain: 0, snow: 0, wind: 0.4, fog: 0.18, gloom: 0.38, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, hail: 1, radiation: 0, dustDevil: 0, lightning: false, weight: DESERT_RARE_WEIGHT },
+  radioactiveRain: { label: 'chuva radioativa', rain: 1, snow: 0, wind: 0.25, fog: 0.2, gloom: 0.5, cloud: 1, embers: 0, dust: 0, heat: 0, smog: 0, hail: 0, radiation: 0.5, dustDevil: 0, lightning: false, weight: DESERT_RARE_WEIGHT },
+  dustDevil: { label: 'redemoinhos', rain: 0, snow: 0, wind: 0.7, fog: 0.12, gloom: 0.18, cloud: 0.35, embers: 0, dust: 1, heat: 0, smog: 0, hail: 0, radiation: 0, dustDevil: 1, lightning: false, weight: DESERT_RARE_WEIGHT },
   embers: { label: 'brasas', rain: 0, snow: 0, wind: 0.3, fog: 0, gloom: 0.25, cloud: 0.3, embers: 1, dust: 0, heat: 0, smog: 0, lightning: false, weight: 1 },
 };
 
@@ -148,6 +163,12 @@ export interface WeatherMix {
   dust: number;
   heat: number;
   smog: number;
+  /** Hailstones falling in the open. */
+  hail: number;
+  /** Radiation carried by rain, 0..1. */
+  radiation: number;
+  /** Dust devil strength, 0..1. */
+  dustDevil: number;
   /** 1 while a storm's lightning can strike, 0 otherwise. */
   lightning: number;
 }
@@ -157,7 +178,7 @@ export function createWeatherCycle(): WeatherCycle {
 }
 
 export function createWeatherMix(): WeatherMix {
-  return { rain: 0, snow: 0, wind: 0, fog: 0, gloom: 0, cloud: 0, embers: 0, dust: 0, heat: 0, smog: 0, lightning: 0 };
+  return { rain: 0, snow: 0, wind: 0, fog: 0, gloom: 0, cloud: 0, embers: 0, dust: 0, heat: 0, smog: 0, hail: 0, radiation: 0, dustDevil: 0, lightning: 0 };
 }
 
 /** The climate picked for one slot: a seeded roll weighted by `weight`, over the climates of a pool. */
@@ -351,6 +372,9 @@ export function weatherMix(cycle: WeatherCycle, into: WeatherMix = createWeather
   into.dust = from.dust + (to.dust - from.dust) * t;
   into.heat = from.heat + (to.heat - from.heat) * t;
   into.smog = from.smog + (to.smog - from.smog) * t;
+  into.hail = (from.hail ?? 0) + ((to.hail ?? 0) - (from.hail ?? 0)) * t;
+  into.radiation = (from.radiation ?? 0) + ((to.radiation ?? 0) - (from.radiation ?? 0)) * t;
+  into.dustDevil = (from.dustDevil ?? 0) + ((to.dustDevil ?? 0) - (from.dustDevil ?? 0)) * t;
   into.lightning = (from.lightning ? 1 - t : 0) + (to.lightning ? t : 0);
   return into;
 }
@@ -359,6 +383,48 @@ export function weatherMix(cycle: WeatherCycle, into: WeatherMix = createWeather
 export interface FogRange {
   near: number;
   far: number;
+}
+
+/** Chosen dust-devil radius in units (preview tuning value). */
+export const DUST_DEVIL_RADIUS_UNITS = 120;
+/** Chosen dust-devil peak pull in units/s (preview tuning value). */
+export const DUST_DEVIL_SPEED_UNITS_PER_SECOND = 150;
+export const DUST_DEVIL_COUNT = 3;
+const DEVIL_PATH_SHARE = 0.38;
+const DEVIL_PATH_SPEED = 0.035;
+const DEVIL_STARTS = [
+  [-0.72, -0.55], [0.7, 0.6], [0.18, -0.72],
+] as const;
+/** Bounded outdoor paths shared by prediction, the server and the weather renderer. */
+export function dustDevilCentres(seconds: number, bounds: { minX: number; maxX: number; minZ: number; maxZ: number }): { x: number; z: number }[] {
+  const halfX = (bounds.maxX - bounds.minX) / 2;
+  const halfZ = (bounds.maxZ - bounds.minZ) / 2;
+  const midX = (bounds.maxX + bounds.minX) / 2;
+  const midZ = (bounds.maxZ + bounds.minZ) / 2;
+  return DEVIL_STARTS.map(([sx, sz], index) => {
+    const angle = seconds * DEVIL_PATH_SPEED + index * Math.PI * 2 / DUST_DEVIL_COUNT;
+    const x = midX + sx * halfX * DEVIL_PATH_SHARE + Math.cos(angle) * halfX * DEVIL_PATH_SHARE * 0.3;
+    const z = midZ + sz * halfZ * DEVIL_PATH_SHARE + Math.sin(angle * 0.83) * halfZ * DEVIL_PATH_SHARE * 0.3;
+    return { x: Math.max(bounds.minX, Math.min(bounds.maxX, x)), z: Math.max(bounds.minZ, Math.min(bounds.maxZ, z)) };
+  });
+}
+/** Pull from one dust devil, with a tangential swirl. */
+export function dustDevilPull(at: { x: number; z: number }, centre: { x: number; z: number }, crouched: boolean, level = 1): { x: number; z: number } {
+  const dx = centre.x - at.x;
+  const dz = centre.z - at.z;
+  const distance = Math.hypot(dx, dz);
+  if (distance <= 0 || distance >= DUST_DEVIL_RADIUS_UNITS || level <= 0) return { x: 0, z: 0 };
+  const speed = DUST_DEVIL_SPEED_UNITS_PER_SECOND * Math.min(1, level) * (crouched ? 0.35 : 1) * (1 - distance / DUST_DEVIL_RADIUS_UNITS * 0.6);
+  return { x: (dx / distance * 0.45 - dz / distance) * speed, z: (dz / distance * 0.45 + dx / distance) * speed };
+}
+
+/** Hail damage while standing (preview tuning value). */
+export const HAIL_STAND_DAMAGE_HP = 5;
+/** Hail damage while crouching (preview tuning value). */
+export const HAIL_CROUCH_DAMAGE_HP = 3;
+/** Hail damage per hit: crouching reduces the hit. */
+export function hailDamagePerHit(crouched: boolean, level = 1): number {
+  return (crouched ? HAIL_CROUCH_DAMAGE_HP : HAIL_STAND_DAMAGE_HP) * Math.min(1, Math.max(0, level));
 }
 
 /**

@@ -20,7 +20,7 @@ import { flushLifts, liftOf } from './flush-faces.ts';
 import { buildProps } from './props.ts';
 import type { SightLine, Watched } from './security-cameras.ts';
 import { SnowView } from './snow.ts';
-import { WeatherView } from './weather-view.ts';
+import { DustDevilsView, WeatherView } from './weather-view.ts';
 import { WetGround } from './wet-ground.ts';
 import { BarrierView } from './barriers.ts';
 import { SceneryView, type MineFailureView } from './base-scenery.ts';
@@ -203,7 +203,7 @@ export interface WorldView {
   /** Takes a graphics tier chosen mid-match: starts or stops the ambient motion and builds or drops the vent smoke. */
   setQuality(profile: QualityProfile): void;
   /** The current weather levels and the cover on the ground. The levels are read each frame. */
-  setWeather(mix: WeatherMix, snowCover: number): void;
+  setWeather(mix: WeatherMix, snowCover: number, clockMs?: number): void;
   /** The volcano's frame: its clock, the flood and glow levels, the soot (the cover on the scenery), and the viewport's height. Writes uniforms only. */
   setVolcano(frame: VolcanoFrame, camera: THREE.PerspectiveCamera): void;
   dispose(): void;
@@ -621,6 +621,9 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   }
   setSnowQuality(profile);
   let weather: WeatherView | undefined;
+  let dustDevils = map.weather === 'desert' ? new DustDevilsView(map, profile.dustDevilDust) : undefined;
+  if (dustDevils) group.add(dustDevils.root);
+  let weatherClockMs = 0;
   let weatherShare = 0;
   let weatherLevels: WeatherMix | null = null;
   // Reuse the reach grid across the graphics tiers that draw rain or snow.
@@ -636,7 +639,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     const share = reach ? quality.weatherParticles : 0;
     if (share === weatherShare) return;
     weather?.dispose();
-    weather = share > 0 && reach ? new WeatherView(share, map.bounds, reach) : undefined;
+    weather = (share > 0 || quality.hailParticles > 0) && reach ? new WeatherView(share, map.bounds, reach, quality.hailParticles) : undefined;
     if (weather) group.add(weather.root);
     weatherShare = share;
   }
@@ -813,7 +816,10 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     update(dt, serverTick, camera, look) {
       props.update(dt, serverTick);
       if (camera) snow?.update(dt, camera);
-      if (camera && weatherLevels) weather?.update(dt, camera, weatherLevels);
+      if (camera && weatherLevels) {
+        weather?.update(dt, camera, weatherLevels);
+        dustDevils?.update(weatherClockMs, weatherLevels.dustDevil);
+      }
       if (weatherLevels) wet?.update(look?.seconds ?? dt, weatherLevels.rain);
       if (camera && weatherLevels) groundHits?.update(dt, camera, weatherLevels, weatherLevels.wind, wet?.soaked ?? 0, look);
     },
@@ -824,12 +830,18 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       setCryoQuality(next);
       setSnowQuality(next);
       setWeatherQuality(next);
+      if (map.weather === 'desert' && dustDevils?.detail !== next.dustDevilDust) {
+        dustDevils?.dispose();
+        dustDevils = new DustDevilsView(map, next.dustDevilDust);
+        group.add(dustDevils.root);
+      }
       setLavaQuality(next);
       setWetQuality(next);
       setHitsQuality(next);
       setSkyQuality(next);
     },
-    setWeather(mix, snowCover) {
+    setWeather(mix, snowCover, clockMs = weatherClockMs) {
+      weatherClockMs = clockMs;
       weatherLevels = mix;
       wet?.setSnow(snowCover);
     },
@@ -845,6 +857,8 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       snow = undefined;
       weather?.dispose();
       weather = undefined;
+      dustDevils?.dispose();
+      dustDevils = undefined;
       wet?.dispose();
       wet = undefined;
       groundHits?.dispose();

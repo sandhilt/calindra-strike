@@ -2765,12 +2765,18 @@ export class Game {
     return { id: p.id, x, y, z, zombie: this.isZombie(p), alive: p.alive, able: !fallen && !dropping && pace !== 0, falling: fallen, frozen: pace === 0 };
   }
 
+  /** The dust devils at a command's clock. The clock comes from the client, so it is held to the same window as a shot's. */
+  private dustDevilAt(interp: number, now: number): { level: number; clockMs: number } {
+    const clockMs = clamp(interp, now - LAGCOMP_MAX_MS, now);
+    return { level: this.baseAir(clockMs)?.dustDevil ?? 0, clockMs };
+  }
+
   /** The climate of the base now: a clear day while a processo zumbi round is still calm (`roundClimateAt`). */
-  private baseAir() {
+  private baseAir(at = this.now()) {
     const { weather } = this.map;
     if (!weather) return null;
     const climate = roundClimateAt(scheduledClimateOf(weather, this.opts.weatherSeed ?? 0), this.zombieCalm());
-    return weatherMix(climate(this.now(), createWeatherCycle()));
+    return weatherMix(climate(at, createWeatherCycle()));
   }
 
   private zombieCalm(): boolean {
@@ -2901,10 +2907,13 @@ export class Game {
     const { hazard, world } = this;
     if (!hazard || !this.zombieRoundLive() || this.elimination.kind !== 'playing') return;
     const people = [...this.players.values()].filter((p) => p.alive && !p.state.dropping && !p.state.fallen);
+    const air = this.baseAir();
     const { events, harm, orders } = hazard.step({
       active: this.zombieObjective.phase !== 'calm',
       powered: this.base?.powered ?? true,
-      storm: (this.baseAir()?.lightning ?? 0) > 0,
+      storm: (air?.lightning ?? 0) > 0,
+      weatherRadiation: air?.radiation ?? 0,
+      weatherHail: air?.hail ?? 0,
       bodies: people.map((p) => {
         const zombie = this.isZombie(p);
         return {
@@ -3307,7 +3316,7 @@ export class Game {
           this.world.snowCover = snowCoverAt(this.map, this.world.liftTick * TICK_MS, this.opts.weatherSeed ?? 0);
           const jamBefore = p.state.jam.slice();
           const cmdBefore = this.combat ? { dropping: p.state.dropping, protect: p.state.protect } : null;
-          const shot = applyCmd(this.world, p.state, cmd, p.id, this.rules);
+          const shot = applyCmd(this.world, p.state, cmd, p.id, this.map.weather === 'desert' ? { ...this.rules, dustDevil: this.dustDevilAt(cmd.interp, now) } : this.rules);
           const jam = jamChange(jamBefore, p.state.jam);
           if (jam !== null) this.emit({ k: 'jam', id: p.id, on: jam });
           if (this.phase === 'warmup') refillReserve(p.state);

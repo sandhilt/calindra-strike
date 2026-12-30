@@ -54,6 +54,7 @@ const FOG_TINT = new THREE.Color('#d5dbe2');
 const SNOW_TINT = new THREE.Color('#f2f7fc');
 const EMBER_TINT = new THREE.Color('#ff8a3c');
 const DUST_TINT = new THREE.Color('#c9a77a');
+const RADIOACTIVE_TINT = new THREE.Color('#93a06a');
 const FLASH_TINT = new THREE.Color('#dfe8ff');
 const HEAT_SKY = new THREE.Color('#b7d3ea');
 const HEAT_HAZE = new THREE.Color('#f1e0bf');
@@ -126,6 +127,8 @@ export function gradeForWeather(look: DayLook, mix: WeatherMix, flash: number): 
   // Dust hangs in the low air, so it hazes the horizon and the fog tan rather than the whole sky.
   look.fog.lerp(DUST_TINT, DUST_FOG_SHARE * mix.dust);
   look.skyHorizon.lerp(DUST_TINT, DUST_SKY_SHARE * mix.dust);
+  look.fog.lerp(RADIOACTIVE_TINT, 0.32 * mix.radiation);
+  look.skyHorizon.lerp(RADIOACTIVE_TINT, 0.2 * mix.radiation);
   gradeHeat(look, mix.heat);
   gradeSmog(look, mix.smog);
   const dense = denseFogShare(mix.fog);
@@ -187,4 +190,7 @@ export function shelterWeather(mix: WeatherMix, shelter: number): void {
   mix.dust *= open;
   mix.fog *= open;
   mix.wind *= open;
+  mix.hail *= open;
+  mix.radiation *= open;
+  mix.dustDevil *= open;
 }

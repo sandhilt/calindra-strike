@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- A survivor who carries fuel to the helicopter sees the jerry can in the hand away from the gun, on the other side for left-handed players (`BaseHandProps.holdCan`). Client only.
 - Access cards of the Base Militar have a printed face (colour, name, photo, symbol), on the floor and in the hand: the card that opens a door is swiped across the view for 0.6 s (`cardFaceTexture`, `BaseHandProps`). Client only.
 - In the Base Militar the edge of the viewer’s screen frosts over with the cold, turns orange when a fire burns them and blue when a shock hits (`client/src/game/hazard-edges.ts`, `.hazard-edge` in `styles.css`). The shock trembles less with reduced motion. The green veil and the eyelids of the infection were already there. Client only.
 - Base Militar turrets draw what they do: a yellow tracer from the barrels to the zombie hit (`turretRound`, `TURRET_ROUND` in the shared tracer pool), and a faint red fan on the ground over the arc and range of each live turret (`QualityProfile.fx.turretFan`, high and low only). Client only.

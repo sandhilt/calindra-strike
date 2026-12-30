@@ -541,7 +541,7 @@ function buildFuelTankLabelsGeometry(): THREE.BufferGeometry {
 // 4. Fuel jerry can (`air/models.txt` `jerryCan`)
 // =========================================================================
 
-function buildJerryCanBodyGeometry(): THREE.BufferGeometry {
+export function buildJerryCanBodyGeometry(): THREE.BufferGeometry {
   const b = new ColoredBuilder();
   const outline = new THREE.Shape();
   outline.moveTo(-5.6, 0.55);

@@ -4140,8 +4140,14 @@ export class ClientGame {
 
   /** The free hand is the viewer's own: it is empty while they are dead or watch somebody else. */
   private updateHandProps(dt: number): void {
-    if (this.alive && !this.usingWatchCamera()) this.handProps?.update(dt);
-    else this.handProps?.clear();
+    if (!this.handProps) return;
+    if (!this.alive || this.usingWatchCamera()) {
+      this.handProps.clear();
+      return;
+    }
+    this.handProps.update(dt);
+    const carriesCan = this.escape.latest?.cans.some((can) => can.by === this.myId) ?? false;
+    this.handProps.holdCan(carriesCan, this.view.camera.aspect, this.settings.leftHanded ? -1 : 1);
   }
 
   /** Holds the followed player's weapon in the viewmodel; false when there is nothing to draw. */

@@ -11,7 +11,6 @@ import {
 import * as THREE from 'three';
 import { BASE_BARRIERS } from '../../shared/src/maps/base/doors.ts';
 import { BASE_HAZARDS } from '../../shared/src/maps/base/hazards.ts';
-import { BASE_SCENERY } from '../../shared/src/maps/base/scenery.ts';
 import { coplanarFaces } from '../src/debug/coplanar-faces.ts';
 import { BarrierView } from '../src/game/render/barriers.ts';
 import { BaseCryoView } from '../src/game/render/base-cryo.ts';
@@ -27,11 +26,9 @@ import {
   POWER_DOWN_STUTTER_SECONDS,
   POWER_UP_STUTTER_SECONDS,
   PowerStutter,
-  applyPowerStutterToScenery,
   powerAmbientShare,
   powerLightShare,
 } from '../src/game/render/base-power-stutter.ts';
-import { SceneryView } from '../src/game/render/base-scenery.ts';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
 
 function stubCanvas(t: TestContext): void {
@@ -284,41 +281,6 @@ test('PowerStutter runs 1.3 s stutter on blackout start and 0.8 s stutter on pow
   assert.equal(settledOn.power, 1);
   assert.equal(settledOn.powered, true);
   assert.equal(settledOn.lightShare, 1);
-});
-
-test('applyPowerStutterToScenery dims non-emergency ceiling lamps to 14.5% during stutter dips and keeps emergency red', (t) => {
-  stubCanvas(t);
-  const scenery = new SceneryView(BASE_SCENERY, QUALITY.performance);
-  t.after(() => scenery.dispose());
-
-  const stutter = new PowerStutter();
-  stutter.update(0, 1 / 60, 0);
-  stutter.trigger(false);
-
-  // Advance until we land on a 0.1 dip frame inside the 1.3 s stutter.
-  let dipFrame = stutter.update(45_000, 1 / 60, 0);
-  for (let s = 0; s < 0.5 && dipFrame.power !== 0.1; s += 0.01) {
-    dipFrame = stutter.update(45_000, 0.01, s);
-  }
-  assert.equal(dipFrame.power, 0.1);
-  assert.equal(dipFrame.powered, false);
-
-  scenery.update(TICK_RATE, dipFrame.powered);
-  applyPowerStutterToScenery(scenery.group, BASE_SCENERY.lamps, dipFrame);
-
-  const glowMesh = scenery.group.getObjectByName('scenery-lamp-glows');
-  assert.ok(glowMesh instanceof THREE.InstancedMesh);
-  const offIdx = BASE_SCENERY.lamps.findIndex((l) => l.emergency === 'off');
-  const redIdx = BASE_SCENERY.lamps.findIndex((l) => l.emergency === 'red');
-  const cOff = new THREE.Color();
-  const cRed = new THREE.Color();
-  glowMesh.getColorAt(offIdx, cOff);
-  glowMesh.getColorAt(redIdx, cRed);
-
-  const lamp = BASE_SCENERY.lamps[offIdx];
-  const expectedR = (((lamp.color >> 16) & 0xff) / 255) * dipFrame.lightShare;
-  assert.ok(Math.abs(cOff.r - expectedR) < 0.01, `non-emergency lamp dips to 14.5% (got ${cOff.r}, expected ${expectedR})`);
-  assert.ok(cRed.r > 0.35 && cRed.r > cRed.g * 4, 'emergency red lamp stays red during stutter dip');
 });
 
 // --- 3. S2 cryogenic plant details ---

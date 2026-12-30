@@ -2350,6 +2350,7 @@ export class ClientGame {
         this.hazardsShown = false;
       }
       this.world?.setMineFailure(null);
+      this.world?.setNitrogen(undefined, dt, this.elapsed);
       this.hud.setUnderwater(false);
       this.hud.setHazardLine(null);
       this.hud.setHazardMeters([]);
@@ -2359,6 +2360,7 @@ export class ClientGame {
     const state = hazardStateOf(rows, places);
     this.hazardState = state;
     this.hazardsShown = true;
+    this.world?.setNitrogen(state.nitrogen, dt, this.elapsed);
     this.hazardsView?.update(hazardPicturesOf(state, { tick: tickAt(now), powered: (this.base?.blackoutMs ?? 0) === 0 }), dt, this.camera.position);
     const { failure } = state.lamps;
     this.world?.setMineFailure(failure && { startTick: this.liftTick() - failure.age, x: failure.x, z: failure.z, seed: failure.seed });
@@ -2724,9 +2726,11 @@ export class ClientGame {
         const text = def.kind === 'grille' ? `Os zumbis arrombaram a grade ${def.name}` : `Os zumbis arrombaram a porta ${def.name}`;
         this.hud.info(text, '#ff5b4d');
         this.sfx.barrierBroken(def);
+        this.world?.breakBarrier(e.index);
         return;
       }
       case 'denied':
+        if (e.door !== undefined) this.world?.refuseBarrier(e.door);
         if (e.id !== this.myId) return;
         this.onDenied(e);
         return;
@@ -3866,9 +3870,9 @@ export class ClientGame {
       const facing = this.camera.getWorldDirection(v3b);
       if (this.base) {
         // The doors and the called cabs are drawn where the prediction has them, so what a player sees is what they walk into.
+        this.world.setBlackout(this.base.blackoutMs, dt, frameSeconds);
         this.world.setBarriers(this.collision.barriers, this.liftTick(), this.base.blackoutMs === 0);
         this.world.setLiftTrips(this.collision.liftTrips);
-        this.world.setBlackout(this.base.blackoutMs);
       }
       this.world.update(dt, this.liftTick(), this.camera.position, { x: facing.x, z: facing.z, seconds: frameSeconds });
       if (this.world.watching()) this.world.watch(this.watchedPeople(), this.sightLine);

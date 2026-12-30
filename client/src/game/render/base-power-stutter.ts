@@ -1,5 +1,3 @@
-import type { BaseLampDef } from '@calindra-strike/shared';
-import * as THREE from 'three';
 import { BLACKOUT_AMBIENT_SHARE, BLACKOUT_LIGHT_SHARE } from '../base/blackout.ts';
 
 /** Stutter duration when a blackout starts (`stut = 1.3`, preview `base3d.html` line 8179; regras 4.1). */
@@ -14,8 +12,6 @@ export const POWER_ON_THRESHOLD = 0.5;
 export const STUTTER_WAVE_A_RAD_PER_SEC = 41;
 export const STUTTER_WAVE_B_RAD_PER_SEC = 17;
 
-const SIGN_EMISSIVE_POWERED = 0.32;
-const SIGN_EMISSIVE_BLACKOUT = 0.06;
 
 /** Per-frame power & lighting state returned by `PowerStutter.update` (reused in place to avoid allocations). */
 export interface PowerStutterFrame {
@@ -95,15 +91,6 @@ export class PowerStutter {
     remaining: 0,
   };
 
-  /** Explicitly triggers a power-down (`powered = false`, 1.3 s) or power-up (`powered = true`, 0.8 s) stutter. */
-  trigger(powered: boolean): void {
-    const nextBlackout = !powered;
-    if (this.initialized && this.blackout === nextBlackout && this.remaining > 0) return;
-    this.initialized = true;
-    this.blackout = nextBlackout;
-    this.remaining = nextBlackout ? POWER_DOWN_STUTTER_SECONDS : POWER_UP_STUTTER_SECONDS;
-  }
-
   /**
    * Advances the stutter timer by `dt` seconds from the snapshot's `blackoutMs` and returns the current frame.
    * Detects blackout transitions even if no `BaseEvent { k: 'power' }` preceded the snapshot.
@@ -150,43 +137,4 @@ export class PowerStutter {
     this.frame.stuttering = false;
     this.frame.remaining = 0;
   }
-}
-
-const SCRATCH_COLOR = new THREE.Color();
-
-/**
- * Refines `SceneryView`'s instanced ceiling lamps and sign emissive intensity during a `0.1` stutter dip so
- * ordinary non-emergency lamps dip to `14.5%` (`0.05 + 0.95 * 0.1`) instead of hard-dropping to `5%`, matching
- * preview line 8180 without editing `base-scenery.ts`. Call right after `signsAndLamps.update(tick, frame.powered)`.
- */
-export function applyPowerStutterToScenery(
-  sceneryGroup: THREE.Object3D,
-  lamps: readonly BaseLampDef[],
-  frame: PowerStutterFrame,
-): void {
-  if (!frame.stuttering || frame.powered) return;
-
-  const signs = sceneryGroup.getObjectByName('scenery-signs');
-  if (signs instanceof THREE.Mesh && signs.material instanceof THREE.MeshStandardMaterial) {
-    signs.material.emissiveIntensity =
-      SIGN_EMISSIVE_BLACKOUT + (SIGN_EMISSIVE_POWERED - SIGN_EMISSIVE_BLACKOUT) * frame.power;
-  }
-
-  const glowMesh = sceneryGroup.getObjectByName('scenery-lamp-glows');
-  if (!(glowMesh instanceof THREE.InstancedMesh)) return;
-
-  const share = frame.lightShare;
-  let touched = false;
-  const count = Math.min(lamps.length, glowMesh.count);
-  for (let i = 0; i < count; i++) {
-    const lamp = lamps[i];
-    if (lamp.emergency !== 'off') continue;
-    const r = ((lamp.color >> 16) & 0xff) / 255;
-    const g = ((lamp.color >> 8) & 0xff) / 255;
-    const b = (lamp.color & 0xff) / 255;
-    SCRATCH_COLOR.setRGB(r * share, g * share, b * share);
-    glowMesh.setColorAt(i, SCRATCH_COLOR);
-    touched = true;
-  }
-  if (touched && glowMesh.instanceColor) glowMesh.instanceColor.needsUpdate = true;
 }

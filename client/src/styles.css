@@ -3761,7 +3761,7 @@ input:focus-visible {
 .reward-chips {
   position: absolute;
   left: 16px;
-  top: 40%;
+  top: 52%;
   display: flex;
   flex-direction: column;
   align-items: flex-start;

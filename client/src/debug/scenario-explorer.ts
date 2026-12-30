@@ -1558,8 +1558,9 @@ export function createScenarioExplorer(
       escapeScene?.update(dt, camera.position);
       hazardScene?.update(dt, camera.position);
       rewardScene?.update(reward, dt, camera.position, followed ?? undefined);
+      world.setBlackout(doors === 'dark' ? 1 : 0, dt, now / 1000);
       world.setBarriers(doorStates, Math.round(now / TICK_MS), doors !== 'dark');
-      world.setBlackout(doors === 'dark' ? 1 : 0);
+      world.setNitrogen(undefined, dt, now / 1000);
       world.update(dt, Math.round(now / TICK_MS), camera.position, { x: facing.x, z: facing.z, seconds: dt });
       if (world.watching()) {
         // Walking, the visitor is the walker in their own stance; flying, a standing figure under the camera.

@@ -90,6 +90,8 @@ export interface QualityProfile {
   waterRipples: boolean;
   /** Faint vapour from vents, pot steam and volcano crater smoke. On for high and low; off for performance, where they are not even built. */
   ventSmoke: boolean;
+  /** The fittings, frost and pipes of the base's nitrogen rooms, about 16 draw calls: high and low, never performance. */
+  cryoDetail: boolean;
   /** The eruption's dense soot: a thick dark column over the crater and the smokestacks while the lava runs (`dense-smoke.ts`). High only; built only while an eruption raises it. */
   denseSmoke: boolean;
   toyTrainMotion: boolean;
@@ -169,6 +171,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     ambientMotion: true,
     waterRipples: true,
     ventSmoke: true,
+    cryoDetail: true,
     denseSmoke: true,
     toyTrainMotion: true,
     kitchenFire: true,
@@ -210,6 +213,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     ambientMotion: true,
     waterRipples: true,
     ventSmoke: true,
+    cryoDetail: true,
     denseSmoke: false,
     toyTrainMotion: false,
     kitchenFire: true,
@@ -251,6 +255,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     ambientMotion: false,
     waterRipples: false,
     ventSmoke: false,
+    cryoDetail: false,
     denseSmoke: false,
     toyTrainMotion: false,
     kitchenFire: false,

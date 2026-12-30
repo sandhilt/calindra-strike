@@ -165,8 +165,8 @@ Chosen: the voice is synthetic babble with a caption, one at a time. The station
 
 On the branch `feat/zombie-mode`, 2026-12-29. Update this list as the parts land, and delete it when it is empty.
 
-- In the game: Sala de Servidores, the round, the infection, doors, cards, the lift, turrets, Code Red, the escape by helicopter, the hazards with the ceiling drips, the mine's lamps and water, and the radio with its interference and music.
+- In the game: Sala de Servidores, the round, the infection, doors, cards, the lift, turrets, Code Red, the escape by helicopter, the hazards with the ceiling drips, the mine's lamps and water, the radio with its interference and music, zombies that talk to each other, and the desert weather, which stays out of closed rooms.
 - On the server, being added to the screen: the guns, finds, patients and reactor game.
-- Being moved from the preview: zombie talk, the desert weather, the furniture of the barracks, the detail of the nitrogen rooms.
+- Being moved from the preview: the furniture of the barracks, the detail of the nitrogen rooms, and three rarer climates (hail, radioactive rain, dust devils).
 - Last, by the owner's choice: bots that finish the escape. They still lose almost every round on the Base Militar.
 - The mode goes into `main` only when all of it has moved.

@@ -171,3 +171,20 @@ function gradeSmog(look: DayLook, smog: number): void {
   desaturate(look.skyTop, SMOG_SKY_GREY * smog);
   look.sun.lerp(SMOG_SUN, SMOG_SUN_SHARE * smog);
 }
+
+/** How fast the weather leaves or takes the viewer who steps under a roof or out of it, per second (tuning value). */
+const SHELTER_PER_SECOND = 3;
+
+/** The viewer's shelter, 0 in the open to 1 under a roof, eased so a doorway does not switch the air in one frame. */
+export function easeShelter(shelter: number, roofed: boolean, seconds: number): number {
+  const step = SHELTER_PER_SECOND * Math.max(0, seconds);
+  return roofed ? Math.min(1, shelter + step) : Math.max(0, shelter - step);
+}
+
+/** Keeps the sand, the fog and the wind out of closed rooms: they fade with the viewer's shelter. Rain and snow already stop at the roof. */
+export function shelterWeather(mix: WeatherMix, shelter: number): void {
+  const open = 1 - shelter;
+  mix.dust *= open;
+  mix.fog *= open;
+  mix.wind *= open;
+}

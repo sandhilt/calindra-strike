@@ -234,7 +234,7 @@ import { FPS_HINT_TEXT, FpsHintWatch } from './fps-hint.ts';
 import { LightRt, readGpuFacts } from './render/light-rt.ts';
 import { QUALITY, renderPixelRatio, type Quality } from './render/quality.ts';
 import { DAY_EXPOSURE, type DayLook, buildLooks, createLook, dimForSolarEclipse, lookAt, viewHemiScale } from './render/day-look.ts';
-import { gradeForWeather } from './render/weather-look.ts';
+import { easeShelter, gradeForWeather, shelterWeather } from './render/weather-look.ts';
 import { advanceCloudDrift, createCloudDrift } from './render/cloud-drift.ts';
 import { fogVisibility } from './render/fog-visibility.ts';
 import { flashLevel } from './render/weather-motion.ts';
@@ -404,6 +404,8 @@ const DAY_PHASE_NOTICE: Readonly<Record<DayPhase, string>> = { day: 'amanheceu',
 const stationTracks = new StationTracks<AudioBuffer>((src) => fetch(src));
 
 /** How often the weather bed (rain hiss, wind) is updated, in ms: the HUD rate, not per frame. */
+/** A roof this far above the viewer still shelters them (units, tuning value). */
+const ROOF_REACH_UNITS = 600;
 const WEATHER_BED_REFRESH_MS = 250;
 
 export class ClientGame {
@@ -440,6 +442,9 @@ export class ClientGame {
   private readonly weatherCycle: WeatherCycle = createWeatherCycle();
   private readonly galeCall = new GaleCall();
   private readonly weatherLevels: WeatherMix = createWeatherMix();
+  /** On the base, how far the viewer is under a roof (`easeShelter`), and when it was last eased. */
+  private shelter = 0;
+  private shelterAt = 0;
   private readonly lightning: Lightning = createLightning();
   private readonly lightningProbe: WeatherCycle = createWeatherCycle();
   private lightningHeard = -1;
@@ -1005,6 +1010,7 @@ export class ClientGame {
       this.sfx.galeCall();
     }
     weatherMix(this.weatherCycle, this.weatherLevels);
+    if (this.map.rescue) this.shelterViewer(now);
     world.setWeather(this.weatherLevels, snowCoverAt(this.map, now, seed));
     world.setClouds(this.weatherLevels.cloud, advanceCloudDrift(this.cloudDrift, this.weatherLevels.wind, now));
     const struck = lightningAt(now, this.lightning, climateAt, this.lightningProbe);
@@ -1016,6 +1022,15 @@ export class ClientGame {
     }
     const flash = struck ? flashLevel(this.lightning.sinceMs) * lightning : 0;
     gradeForWeather(look, this.weatherLevels, flash);
+  }
+
+  /** The base's closed rooms and storeys keep the sandstorm and the fog outside. */
+  private shelterViewer(now: number): void {
+    const eye = this.camera.position;
+    const roofed = this.collision.trace(eye.x, eye.y, eye.z, 0, 1, 0, ROOF_REACH_UNITS) !== null;
+    this.shelter = easeShelter(this.shelter, roofed, (now - this.shelterAt) / 1000);
+    this.shelterAt = now;
+    shelterWeather(this.weatherLevels, this.shelter);
   }
 
   /**

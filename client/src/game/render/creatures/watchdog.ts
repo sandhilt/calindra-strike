@@ -3,8 +3,8 @@ import { THREE, taper, osc, mix, bump, type Builder, type Pose, type Point } fro
 export const name = 'Watchdog';
 
 export function build(b: Builder): void {
-  const fur=0x2d1f34, pad=0x784661, black=0x100f22, alloy=0x5a6579;
-  const amber=0x7f6238, lens=0x4b8283, white=0xd5cdba;
+  const fur=0x59386b, pad=0x9a4e76, black=0x100f22, alloy=0x687896;
+  const amber=0xae7f3c, lens=0x57afb1, white=0xfff4d7;
   const oval=(color: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, rz = 0) =>
     b.add(new THREE.SphereGeometry(1,10,7),color,{x,y,z,sx,sy,sz,rz});
 

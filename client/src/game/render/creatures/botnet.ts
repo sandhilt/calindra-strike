@@ -11,8 +11,8 @@ const THRUST = NODES.map(([x, y]) => {
 const SAT_BLINK = [0.65, 1.85, 4.65, 1.25, 5.25];
 
 export function build(b: Builder): void {
-  const skin=0x3b2140, casing=0x1f1d31, rim=0x6d5880, ink=0x0e0c1c;
-  const signal=0x468270, iris=0x7b4e49, glint=0xd5d1ae;
+  const skin=0x5e2d68, casing=0x3b3666, rim=0x8565a1, ink=0x0e0c1c;
+  const signal=0x50b094, iris=0xab635b, glint=0xfff9c4;
   const oval=(color: THREE.ColorRepresentation,x: number,y: number,z: number,sx: number,sy: number,sz: number) =>
     b.add(new THREE.SphereGeometry(1,9,6),color,{x,y,z,sx,sy,sz});
 

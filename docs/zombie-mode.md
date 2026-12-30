@@ -60,7 +60,7 @@ Decided:
 - The Eitri mark is on uniforms and vehicles, and its colour follows the role: red on zombies, green on soldiers, white on scientists.
 - Tower searchlights never reach a closed place.
 - Sala de Servidores is closed and dark.
-- Six upright sirens sit on the Base Militar roofs. Their reflectors turn during the round alarm at the first zombie’s rise and again when the reboot terminal unlocks. High and low graphics also show two sweeping red beams per siren. Eight bracket-mounted beacons mark Ring 3–Ring 0.
+- Six upright sirens sit on the Base Militar roofs. Their reflectors turn during the round alarm at the first zombie’s rise and again when the reboot terminal unlocks. High and low graphics also show two sweeping red beams per siren. Eight bracket-mounted beacons mark Ring 3–Ring 0. Their lights turn like the roof sirens' (the owner, 2026-12-30), for as long as the round is in danger, as do the door beacons of the Sala de Servidores.
 - Assets stand well apart, crates are pallets, and signs mark restricted areas.
 - Wall slime looks liquid, like the lava of Forja: Vulcão.
 - Each kind of damage has its own symbol.
@@ -186,7 +186,7 @@ Decided (2026-12-30, the owner):
 - The eighteen names, in wire order (`SPECIMEN_NAMES` in `shared/src/base/specimens.ts`): Octa-core, Multithread, System Bug, Daemon, Rogue Process, Trojan, Worm, Watchdog, Botnet, Kernel, Crawler, Rootkit, Deadlock, Segfault, Null Pointer, Garbage Collector, Heisenbug, Fiber. The names are English, as the owner asked.
 - The name shows on a plate on the tank's base, facing front and back: `SPECIMEN` small above, the name large, mint letters on a dark plate.
 - Each creature keeps the looks and movements of the approved showcase (`.handoff/criaturas/anim`). It drifts and turns slowly inside the glass, and it agitates with the reactor's heat: calm at 0, about 0.55 when the reactor turns hot, up to 1 with the heat, easing over about one second.
-- The owner's later decisions: "Alien Process" became **Rogue Process** (`rogue-process.ts`), and **Fiber** is the eighteenth. The theme is a horror film, not plain darkness (the owner, after a near-black version lost their identity): each keeps its own colours, a little lower, with rot and veins under the skin and small sunken eyes. Their lights rest dim and turn **neon** when the creature is agitated, each in its own colours (the System Bug: green circuits and yellow eyes).
+- The owner's later decisions: "Alien Process" became **Rogue Process** (`rogue-process.ts`), and **Fiber** is the eighteenth. The theme is a horror film, not plain darkness (the owner, after a near-black version lost their identity): each keeps its own lively colours (the owner asked for more colour twice), with rot and veins under the skin and small sunken eyes. Their lights rest dim and turn **neon** when the creature is agitated, each in its own colours (the System Bug: green circuits and yellow eyes).
 
 Chosen (tuning, free to change after play): the creature is built the first time the tank is in range, once per round, and disposed when the round draws another. Measured in node: 7 to 41 ms to build, and 7 to 30 µs per frame for `animate` and the skeleton update, so the performance tier keeps the full motion.
 

@@ -1,4 +1,4 @@
-import { mulberry32 } from '../../math.ts';
+import { mulberry32, type Vec3 } from '../../math.ts';
 import { DOORWAYS } from './doors.ts';
 import { scale } from './geometry.ts';
 import { BASE_HAZARDS } from './hazards.ts';
@@ -6,9 +6,10 @@ import { FLOOR_Y, HALL, SUMPS, TUNNEL_ROOF, TUNNELS } from './mine.ts';
 import { footprint, inside, SHAFT, type Footprint } from './underground.ts';
 
 /*
- * Look-only dressing of the mine tunnels, in game units. Nothing here is solid, so no collision, nav or bounds change; the
- * layout stays in mine.ts and underground.ts. Positions follow the preview (`base3d.html` 8406-8415), with the changes the
- * game needs: the timber never reaches the roof, and the carts stand against the walls, between the frames.
+ * Look-only dressing of the mine tunnels and of the dry trenches of their sumps, in game units. Nothing here is solid, so
+ * no collision, nav or bounds change; the layout stays in mine.ts and underground.ts. Positions follow the preview
+ * (`base3d.html` 8406-8415 and 8683-8690), with the changes the game needs: the timber never reaches the roof, the carts
+ * stand against the walls, and the guide rope starts past the stairs and sags over the dry trench.
  */
 
 /** A box centred at (x, y, z). `rx` or `rz` tilts it, about the tunnel's cross axis. */
@@ -37,12 +38,13 @@ export interface Cart {
   readonly alongX: boolean;
   readonly loaded: boolean;
 }
-
 export interface MineDressing {
   readonly timber: readonly Brick[];
   readonly rails: readonly Brick[];
   readonly carts: readonly Cart[];
   readonly rocks: readonly Rock[];
+  /** Each guide rope, its nodes in order; a lamp sits on every node. */
+  readonly ropes: readonly (readonly Vec3[])[];
 }
 
 type Rect = Footprint;
@@ -174,6 +176,19 @@ const DEAD_END_PROBE = 8;
 const RUBBLE_INSET = 14;
 const RUBBLE_RADIUS = { min: 10, span: 10 } as const;
 
+// The dry trenches: a guide rope from the top of the stairs, sagging to a lowest point, and rocks on the floor.
+const TRENCH_STEPS = 7;
+const TRENCH_FLOOR = FLOOR_Y - 16 * TRENCH_STEPS;
+const ROPE_TOP = FLOOR_Y + 6;
+const ROPE_BOTTOM = -938;
+const ROPE_WALL_GAP = 13;
+const TRENCH_ROCK_WALL_GAP = 9;
+const TRENCH_ROCK_RADIUS = { min: 6, step: 4, steps: 4 } as const;
+const LONG_TRENCH_PREVIEW = 300;
+const LONG_ROPE_NODES = 9;
+const SHORT_ROPE_NODES = 4;
+const LONG_TRENCH_ROCKS = 14;
+const SHORT_TRENCH_ROCKS = 5;
 
 const SEED = { rubble: 0x52554242 } as const;
 
@@ -317,14 +332,45 @@ function cartSlot(run: Run, wanted: number, placed: readonly number[], across: n
   return null;
 }
 
+/** One dry trench: its guide rope and its rocks. The stairs take a run at each end, so both stay clear of them. */
+function trenchOf(sump: Rect): { rope: Vec3[]; rocks: Rock[] } {
+  const [px1, , px2] = sump;
+  const width = Math.min(15, (px2 - px1) / 21);
+  const run = scale(width * (TRENCH_STEPS - 1));
+  const [gx1, gz1, gx2, gz2] = game(sump);
+  const long = px2 - px1 > LONG_TRENCH_PREVIEW;
+  const from = gx1 + run + 6;
+  const to = gx2 - run - 6;
+  const nodes = long ? LONG_ROPE_NODES : SHORT_ROPE_NODES;
+  const rope: Vec3[] = [];
+  for (let j = 0; j <= nodes; j++) {
+    const t = j / nodes;
+    rope.push({ x: from + (to - from) * t, y: ROPE_TOP - (ROPE_TOP - ROPE_BOTTOM) * 4 * t * (1 - t), z: gz1 + ROPE_WALL_GAP });
+  }
+  const rocks: Rock[] = [];
+  const count = long ? LONG_TRENCH_ROCKS : SHORT_TRENCH_ROCKS;
+  for (let j = 0; j < count; j++) {
+    const radius = TRENCH_ROCK_RADIUS.min + (j % TRENCH_ROCK_RADIUS.steps) * TRENCH_ROCK_RADIUS.step;
+    rocks.push({
+      x: from + (to - from) * ((j * 0.618) % 1),
+      y: TRENCH_FLOOR + 0.35 * radius,
+      z: j % 2 ? gz1 + TRENCH_ROCK_WALL_GAP : gz2 - TRENCH_ROCK_WALL_GAP,
+      radius,
+    });
+  }
+  return { rope, rocks };
+}
+
 function build(): MineDressing {
   const runs = TUNNEL_RECTS.map(runOf);
   const rubbleRng = mulberry32(SEED.rubble);
+  const trenches = [...SUMPS, ...SUMPS.map(mirror)].map(trenchOf);
   return {
     timber: runs.flatMap((run) => [...timberOf(run), ...sleepersOf(run)]),
     rails: runs.flatMap(railsOf),
     carts: cartsOf(runs),
-    rocks: runs.flatMap((run) => rubbleOf(run, rubbleRng)),
+    rocks: [...runs.flatMap((run) => rubbleOf(run, rubbleRng)), ...trenches.flatMap((trench) => trench.rocks)],
+    ropes: trenches.map((trench) => trench.rope),
   };
 }
 

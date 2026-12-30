@@ -47,7 +47,7 @@ const ROPE_SEGMENTS = 40;
 const ROPE_RADIAL_SEGMENTS = 5;
 const LAMP_COLOR = 0x7dffe0;
 const LAMP_RADIUS_UNITS = 2.4;
-const SPIKE_SEGMENTS = 7;
+const LAMP_SEGMENTS = { width: 10, height: 8 } as const;
 
 /**
  * The look of the mine's tunnels and of the cave in the bottom hall, built from `MINE_DRESSING` (shared, look-only). Each
@@ -62,6 +62,8 @@ export class MineDressingView {
     this.add('mine-rails', this.rails(dressing), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.45 }));
     this.add('mine-carts', this.carts(dressing), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.5, roughness: 0.6 }));
     this.add('mine-rock', this.rock(dressing), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
+    this.add('mine-ropes', this.ropes(dressing), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+    this.add('mine-lamps', this.lamps(dressing), new THREE.MeshBasicMaterial({ vertexColors: true }));
   }
 
   dispose(): void {
@@ -125,6 +127,27 @@ export class MineDressingView {
       rocks.add(new THREE.DodecahedronGeometry(rock.radius, 0), ROCK_COLOR, { x: rock.x, y: rock.y, z: rock.z });
     }
     return rocks;
+  }
+
+  /** The guide rope of each trench, a thin tube through its nodes. */
+  private ropes(dressing: MineDressing): ColoredBuilder {
+    const rope = new ColoredBuilder();
+    for (const nodes of dressing.ropes) {
+      const curve = new THREE.CatmullRomCurve3(nodes.map((node) => new THREE.Vector3(node.x, node.y, node.z)));
+      rope.add(new THREE.TubeGeometry(curve, ROPE_SEGMENTS, ROPE_RADIUS_UNITS, ROPE_RADIAL_SEGMENTS), ROPE_COLOR, { x: 0, y: 0, z: 0 });
+    }
+    return rope;
+  }
+
+  /** A small light on every node of every rope, drawn without a light of its own. */
+  private lamps(dressing: MineDressing): ColoredBuilder {
+    const lamps = new ColoredBuilder();
+    for (const nodes of dressing.ropes) {
+      for (const node of nodes) {
+        lamps.add(new THREE.SphereGeometry(LAMP_RADIUS_UNITS, LAMP_SEGMENTS.width, LAMP_SEGMENTS.height), LAMP_COLOR, node);
+      }
+    }
+    return lamps;
   }
 
   private add(name: string, builder: ColoredBuilder, material: THREE.Material): void {

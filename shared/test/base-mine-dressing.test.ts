@@ -53,3 +53,12 @@ test('the mine has eight ore carts, four of them loaded', () => {
   assert.equal(MINE_DRESSING.carts.length, 8);
   assert.equal(MINE_DRESSING.carts.filter((cart) => cart.loaded).length, 4);
 });
+
+test('each guide rope in a trench sags from its two ends to one lowest point', () => {
+  assert.equal(MINE_DRESSING.ropes.length, 4);
+  for (const rope of MINE_DRESSING.ropes) {
+    const lowest = Math.min(...rope.map((node) => node.y));
+    assert.ok(lowest < rope[0].y && lowest < rope[rope.length - 1].y, 'the rope does not sag');
+    assert.ok(lowest > FLOOR_Y - 112, 'the rope reaches the bottom of the trench');
+  }
+});

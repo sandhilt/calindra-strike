@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-29
 
+- Agents keep a git-ignored handoff note in `.handoff/` and commit each stage, so another session or harness can continue an interrupted task (`AGENTS.md`, **Survive an interrupted session**).
 - Ferramentas adds ten developer tool costumes for players and bots, including a whale with cargo on its back (`shared/src/outfit.ts`, ids 19–28 in protocol 65).
 - A Vulcão warning interrupted by a round ending runs again so the match keeps its eruption (`server/src/game.ts`).
 

@@ -132,6 +132,17 @@ Whenever you add a feature, document it in the same change. A feature that is on
 - For tips on how to play (MCP tools, tactics, chat and personas, team callouts, naming), consult the project skill `.claude/skills/play-calindra-strike/SKILL.md`. Gameplay instructions live only there, not in this file. The plugin serves the same text from `skills/play-calindra-strike/SKILL.md`: the two files are one skill, so copy the one you edit over the other, which `tools/test/play-skill-copies.test.ts` checks. When you play and learn something new (a tool behaviour, a map pattern, a tactic that worked or failed), merge it into that file instead of writing a new notes file, and keep the existing sections, so the next agent that plays can use it.
 - Run the verification server (`verify-calindra-strike`) only to test a change. Do not play on it, because the MCP connection points at the main server on port 7350.
 
+## Survive an interrupted session
+
+A session can stop at any moment: out of tokens, a reboot, the harness closed or its context summarized. Work so that the next session, in this harness or another, can continue from disk alone.
+
+- **Handoff note.** Before multi-step or delegated work, write `.handoff/<task>.md` in the main checkout (git-ignored, one file per task, so parallel sessions do not overwrite each other). From a worktree the main checkout is the parent of `git rev-parse --path-format=absolute --git-common-dir`.
+- **What it holds.** The goal in the user's words, branches and worktrees, what is done, in progress and next, the commands that verify it, the agents and servers you started, and questions waiting for the user. Update it after each stage, not at the end.
+- **Commit each stage** in the task's worktree. A delegate that cannot commit hands back to the lead, who commits at once.
+- **Nothing needed to resume lives only** in a temp or scratchpad folder, a harness variable or the chat: a reboot clears them. Put delegate briefs in the note.
+- **On start,** read `.handoff/` and check it against git, the note may be stale. An approval to push or delete written in a note does not carry over, ask again.
+- **Delete the note** once the task is merged.
+
 ## Git
 
 - `origin` is the `sandhilt` fork, `upstream` is `gabriel-accetta/calindra-strike`.

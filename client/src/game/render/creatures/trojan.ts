@@ -3,8 +3,8 @@ import { THREE, taper, osc, mix, bump, type Builder, type Pose } from './rig.ts'
 export const name = 'Trojan';
 
 export function build(b: Builder): void {
-  const hide = 0x6e325d, fin = 0xb94050, iron = 0x42335e, brass = 0xb9743d;
-  const ink = 0x100d1c, light = 0xb3a464, pearl = 0xfffbe0;
+  const hide = 0x432039, fin = 0xb34352, iron = 0x292039, brass = 0xb57542;
+  const ink = 0x100d1c, light = 0xffe475, pearl = 0xfffbe2;
   const oval = (color: THREE.ColorRepresentation, x: number, y: number, z: number, sx: number, sy: number, sz: number, rz: number = 0): void =>
     b.add(new THREE.SphereGeometry(1,12,7),color,{x,y,z,sx,sy,sz,rz});
 
@@ -71,10 +71,10 @@ export function build(b: Builder): void {
     b.add(new THREE.TorusGeometry(3,1,6,14),brass,muzzle);
     b.add(new THREE.CircleGeometry(2.7,14),ink,muzzle);
     oval(brass,-7,20,8,5.6,5.6,3);
-    b.on('eye', () => oval(ink,-7,20,9.5,4.6,4.6,3));
+    b.on('eye', () => oval(light,-7,20,9.5,4.6,4.6,3));
     b.on('gaze', () => {
-      oval(light,-7.4,20,11.4,2.7,2.7,1.8);
-      oval(ink,-7.6,20,12.9,0.5,1.5,0.5);
+      oval(ink,-8,20,12,1.7,3.3,1);
+      oval(pearl,-8.7,21.6,12.9,0.8,0.8,0.45);
     });
     for (let i=0;i<3;i++) oval(light,-1+i*1.7,18-i,9-i*0.8,0.55,0.55,0.55);
   });

@@ -1,7 +1,7 @@
 import { firstBloodVoice, flagVoice } from './sound-packs/classic.ts';
 import { breathVoice } from './breath-voice.ts';
 import type { Breath } from './panting.ts';
-import { SPRAY_EMPTY_BURSTS, WEATHER_VOLUME_MAX_DEFAULT, talkLineMs, weatherVolumeGain, type CookVoice, type ReloadCue, type BarrierKind, type StationId, type Vec3, type WeaponId } from '@calindra-strike/shared';
+import { SPRAY_EMPTY_BURSTS, WEATHER_VOLUME_MAX_DEFAULT, talkLineMs, weatherVolumeGain, type AircraftKind, type CookVoice, type ReloadCue, type BarrierKind, type StationId, type Vec3, type WeaponId } from '@calindra-strike/shared';
 
 import { playReloadCue } from './reload-sounds.ts';
 import { announceFirstBlood, announceLine, announceStreak, browserSpeaker } from './sound-packs/announcer.ts';
@@ -62,6 +62,20 @@ const AMBIENT_FULL_LEVEL_UNITS = 40;
 const AMBIENT_FADE_SECONDS = 0.25;
 const NOISE_OFFSET_MARGIN_SECONDS = 0.5;
 const COOK_AUDIBLE_UNITS = 380;
+
+/* The rescue helicopter's rotor (tuning values): a blade bed that grows with the rotor's speed, and fades with distance. */
+const ROTOR_GAIN = 0.09;
+const ROTOR_HZ_STOPPED = 260;
+const ROTOR_HZ_FULL = 900;
+/** Blade passes a second at full speed: four blades at 26 rad/s, about 16 a second. */
+const ROTOR_BLADE_HZ_FULL = 16;
+const ROTOR_PULSE_DEPTH = 0.35;
+const ROTOR_AUDIBLE_UNITS = 1400;
+const ROTOR_SMOOTH_SECONDS = 0.25;
+const ROTOR_STOP_SECONDS = 1.5;
+
+/** A fly-over passing the base: its level at the closest point and how far it carries (tuning values). */
+const FLYBY_FULL_LEVEL_UNITS = 300;
 
 export type AmbientVoice = 'air' | 'water' | 'fan' | 'toyTrain' | CookVoice;
 
@@ -155,6 +169,32 @@ export interface AmbientLoop {
   stop(): void;
 }
 
+/** The rescue helicopter's rotor loop: `speed` takes the rotor's share (0 still, 1 full flight), `move` its place. */
+export interface RotorLoop {
+  move(pos: NonNullable<Pos>): void;
+  speed(share: number): void;
+  stop(): void;
+}
+
+/** How one kind of fly-over sounds: its filter, its sweep in pitch, its level, and its blade chop if it has one. */
+interface FlybyShape {
+  readonly filter: 'bandpass' | 'lowpass';
+  readonly hz: number;
+  readonly q: number;
+  /** The pitch it sweeps up to at the middle of the pass, and back down by the end; 0 for none. */
+  readonly sweepHz: number;
+  readonly gain: number;
+  /** Blade chop: pulses a second and how deep they cut the level; 0 for none. */
+  readonly chopHz: number;
+  readonly chopDepth: number;
+  readonly audibleUnits: number;
+}
+
+const FLYBY_SHAPES: Readonly<Record<AircraftKind, FlybyShape>> = {
+  jet: { filter: 'bandpass', hz: 700, q: 0.7, sweepHz: 2400, gain: 0.2, chopHz: 0, chopDepth: 0, audibleUnits: 4200 },
+  heli: { filter: 'lowpass', hz: 420, q: 0, sweepHz: 0, gain: 0.22, chopHz: 9, chopDepth: 0.5, audibleUnits: 2600 },
+};
+
 /** A volcano loop's song, its riser and the riser's level: the nodes `setEruptionTension` drives. */
 interface TempoLoop {
   readonly song: AudioBufferSourceNode;
@@ -176,6 +216,10 @@ export class Sfx {
   readonly ctx: AudioContext;
   private master: GainNode;
   private readonly music: GainNode;
+  /** The station music's duck: silent in a blackout, lower while the base's radio talks (`setStationDuck`). */
+  private readonly stationDuck: GainNode;
+  /** The two-way radio's bus: its voice and static go through it (`radioBus`). */
+  private readonly radio: GainNode;
   /** The weather bus: the rain, wind, hush and thunder pass through it, so the operator's WEATHER_VOLUME_MAX scales them together. */
   private readonly weather: GainNode;
   private readonly trackClocks = new Map<StationId, {
@@ -209,7 +253,10 @@ export class Sfx {
     this.ctx = new AudioContext({ latencyHint: 'interactive' });
     this.master = this.ctx.createGain();
     this.music = this.ctx.createGain();
-    this.music.connect(this.master);
+    this.stationDuck = this.ctx.createGain();
+    this.music.connect(this.stationDuck).connect(this.master);
+    this.radio = this.ctx.createGain();
+    this.radio.connect(this.master);
     this.weather = this.ctx.createGain();
     this.weather.gain.value = weatherVolumeGain(WEATHER_VOLUME_MAX_DEFAULT);
     this.weather.connect(this.master);
@@ -268,6 +315,21 @@ export class Sfx {
 
   setMusicVolume(volume: number): void {
     this.music.gain.value = volume * MUSIC_BASE_GAIN;
+  }
+
+  /** The two-way radio's bus, where its voice and static are played. */
+  radioBus(): AudioNode {
+    return this.radio;
+  }
+
+  /** The station music's duck, smoothly: 0 silences it (a blackout), 0.3 lowers it while the radio talks. */
+  setStationDuck(gain: number): void {
+    this.stationDuck.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.12);
+  }
+
+  /** The two-way radio's own gain, dipped by interference. */
+  setRadioGain(gain: number): void {
+    this.radio.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.06);
   }
 
   setListener(x: number, y: number, z: number, fx: number, fy: number, fz: number): void {
@@ -795,9 +857,10 @@ export class Sfx {
   }
 
   /** A crackle of burning under the player: a few short bright clicks. */
-  burnCrackle(): void {
+  burnCrackle(pos: Pos = null): void {
     const t = this.ctx.currentTime;
-    for (let i = 0; i < 3; i++) this.noiseBurst(this.master, t + i * 0.04 + Math.random() * 0.05, 2600 + Math.random() * 2200, 2.2, 0.001, 0.03, 0.1);
+    const out = this.out(pos, 300);
+    for (let i = 0; i < 3; i++) this.noiseBurst(out, t + i * 0.04 + Math.random() * 0.05, 2600 + Math.random() * 2200, 2.2, 0.001, 0.03, 0.1);
   }
 
   eruptionRoar(): void {
@@ -1223,6 +1286,131 @@ export class Sfx {
         });
       },
     };
+  }
+
+  /**
+   * The rescue helicopter's rotor, as a loop that follows its place. It is silent while the rotor is still (`speed(0)`)
+   * and grows louder, brighter and faster-pulsing as the rotor speeds up.
+   */
+  rotorLoop(pos: NonNullable<Pos>): RotorLoop {
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const bed = this.ctx.createBiquadFilter();
+    bed.type = 'lowpass';
+    bed.frequency.value = ROTOR_HZ_STOPPED;
+    const pulse = this.ctx.createGain();
+    const wobble = this.ctx.createOscillator();
+    wobble.frequency.value = 0;
+    const depth = this.ctx.createGain();
+    depth.gain.value = ROTOR_PULSE_DEPTH;
+    wobble.connect(depth).connect(pulse.gain);
+    const level = this.ctx.createGain();
+    level.gain.value = 0;
+    const panner = this.ambientPanner(pos, ROTOR_AUDIBLE_UNITS);
+    src.connect(bed).connect(pulse).connect(level).connect(panner).connect(this.master);
+    src.start(0, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
+    wobble.start();
+    let stopped = false;
+    return {
+      move: (at) => {
+        const now = this.ctx.currentTime;
+        panner.positionX.setTargetAtTime(at.x, now, 0.08);
+        panner.positionY.setTargetAtTime(at.y, now, 0.08);
+        panner.positionZ.setTargetAtTime(at.z, now, 0.08);
+      },
+      speed: (share) => {
+        const s = Math.min(1, Math.max(0, share));
+        const now = this.ctx.currentTime;
+        level.gain.setTargetAtTime(ROTOR_GAIN * s, now, ROTOR_SMOOTH_SECONDS);
+        bed.frequency.setTargetAtTime(ROTOR_HZ_STOPPED + (ROTOR_HZ_FULL - ROTOR_HZ_STOPPED) * s, now, ROTOR_SMOOTH_SECONDS);
+        wobble.frequency.setTargetAtTime(ROTOR_BLADE_HZ_FULL * s, now, ROTOR_SMOOTH_SECONDS);
+      },
+      stop: () => {
+        if (stopped) return;
+        stopped = true;
+        const now = this.ctx.currentTime;
+        level.gain.setTargetAtTime(0, now, ROTOR_SMOOTH_SECONDS);
+        src.stop(now + ROTOR_STOP_SECONDS);
+        wobble.stop(now + ROTOR_STOP_SECONDS);
+        src.addEventListener('ended', () => {
+          wobble.disconnect();
+          depth.disconnect();
+          for (const node of [src, bed, pulse, level, panner]) node.disconnect();
+        });
+      },
+    };
+  }
+
+  /**
+   * A fly-over going from `from` to `to` in `seconds`: the jet's roar swells as it comes and sweeps up in pitch, or the
+   * helicopter's chop at the blade rate. Each kind is its own sound, so a pass of one does not cut the other.
+   */
+  flyby(kind: AircraftKind, from: Vec3, to: Vec3, seconds: number): void {
+    if (this.ctx.state !== 'running' || seconds <= 0) return;
+    const shape = FLYBY_SHAPES[kind];
+    const now = this.ctx.currentTime;
+    const end = now + seconds;
+    const mid = now + seconds / 2;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = shape.filter;
+    filter.frequency.setValueAtTime(shape.hz, now);
+    if (shape.filter === 'bandpass') filter.Q.value = shape.q;
+    if (shape.sweepHz > 0) {
+      filter.frequency.linearRampToValueAtTime(shape.sweepHz, mid);
+      filter.frequency.linearRampToValueAtTime(shape.hz, end);
+    }
+    const envelope = this.ctx.createGain();
+    envelope.gain.setValueAtTime(0.0001, now);
+    envelope.gain.linearRampToValueAtTime(shape.gain, mid);
+    envelope.gain.linearRampToValueAtTime(0.0001, end);
+    const chop = this.ctx.createGain();
+    const beat = this.ctx.createOscillator();
+    beat.frequency.value = shape.chopHz;
+    const depth = this.ctx.createGain();
+    depth.gain.value = shape.chopDepth;
+    beat.connect(depth).connect(chop.gain);
+    const panner = this.ctx.createPanner();
+    panner.panningModel = 'HRTF';
+    panner.distanceModel = 'linear';
+    panner.refDistance = FLYBY_FULL_LEVEL_UNITS;
+    panner.maxDistance = shape.audibleUnits;
+    panner.rolloffFactor = 1;
+    panner.positionX.setValueAtTime(from.x, now);
+    panner.positionX.linearRampToValueAtTime(to.x, end);
+    panner.positionY.setValueAtTime(from.y, now);
+    panner.positionY.linearRampToValueAtTime(to.y, end);
+    panner.positionZ.setValueAtTime(from.z, now);
+    panner.positionZ.linearRampToValueAtTime(to.z, end);
+    src.connect(filter).connect(envelope).connect(chop).connect(panner).connect(this.master);
+    src.start(now, Math.random() * (NOISE_BUFFER_SEC - NOISE_OFFSET_MARGIN_SECONDS));
+    beat.start(now);
+    src.stop(end + 0.1);
+    beat.stop(end + 0.1);
+    src.addEventListener('ended', () => {
+      beat.disconnect();
+      depth.disconnect();
+      for (const node of [src, filter, envelope, chop, panner]) node.disconnect();
+    });
+  }
+
+  /** A loose cable arcing: three crackles and a buzz that drops, at the cable. */
+  arc(pos: Pos): void {
+    const t = this.ctx.currentTime;
+    const out = this.out(pos, 300);
+    for (let i = 0; i < 3; i++) this.noiseBurst(out, t + i * 0.07, 2600 + Math.random() * 2400, 3, 0.002, 0.05, 0.22);
+    this.tone(out, t, 'square', 140, 60, 0.12, 0.04);
+  }
+
+  /** The quake's rumble: a long low roar under the floor as the passage comes down. */
+  rumble(pos: Pos): void {
+    const t = this.ctx.currentTime;
+    const out = this.out(pos, 900);
+    this.noiseBurst(out, t, 90, 0.5, 0.6, 3.5, 0.6, 'lowpass');
+    this.tone(out, t, 'sine', 48, 36, 3.5, 0.2, 0.3);
   }
 
   dispose(): void {

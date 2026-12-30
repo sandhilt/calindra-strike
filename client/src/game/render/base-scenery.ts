@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TICK_RATE } from '@calindra-strike/shared';
+import { TICK_RATE, mineLampCycle, mineLampFailureLevel } from '@calindra-strike/shared';
 import type {
   BaseCageDef,
   BaseLampDef,
@@ -14,6 +14,14 @@ export interface SceneryPlaces {
   readonly signs?: readonly BaseSignDef[];
   readonly lamps?: readonly BaseLampDef[];
   readonly cage?: BaseCageDef | null;
+}
+
+/** A failure of the mine's lamps on the server clock: when it started (a server tick), where, and the seed of its lamps. */
+export interface MineFailureView {
+  readonly startTick: number;
+  readonly x: number;
+  readonly z: number;
+  readonly seed: number;
 }
 
 /** Mutable RGB output written in place by `computeLampColor` to avoid per-frame allocations. */
@@ -126,12 +134,25 @@ class ColoredBuilder {
   }
 }
 
-/** Deterministic lamp colour and halo intensity at `seconds` for powered and blackout states. */
+/** A mine lamp's level at a server tick: the failure that reaches it while one runs, else its own cycle (`mine-lights.ts`). */
+function mineLampLevel(index: number, lamp: BaseLampDef, tick: number, mine: MineFailureView | null): number {
+  if (mine) {
+    const failed = mineLampFailureLevel(mine, tick - mine.startTick, lamp, index);
+    if (failed !== null) return failed;
+  }
+  return mineLampCycle(index, tick / TICK_RATE);
+}
+
+/**
+ * Deterministic lamp colour and halo intensity at `seconds` for powered and blackout states. A mine lamp (`failing`) takes
+ * its level from `level`: its own cycle, or the failure that reaches it (`mine-lights.ts`).
+ */
 export function computeLampColor(
   lamp: Pick<BaseLampDef, 'color' | 'flicker' | 'emergency' | 'phase'>,
   seconds: number,
   powered: boolean,
   out: LampRgb,
+  level = 1,
 ): LampRgb {
   const baseR = ((lamp.color >> 16) & 0xff) / 255;
   const baseG = ((lamp.color >> 8) & 0xff) / 255;
@@ -172,20 +193,7 @@ export function computeLampColor(
     const cycle = (((seconds + ph) % 5.5) + 5.5) % 5.5;
     v = cycle < 0.9 ? (Math.sin(seconds * 46 + ph) > 0 ? 1 : 0.05) : 1;
   } else {
-    // Old mine wiring (`v18-lights.js` pattern): holds steady, stutters, dies briefly, and sparks back on.
-    const period = 11 + (Math.abs(ph) % 7);
-    const u = (((seconds + ph * 2.1) % period) + period) % period;
-    if (u < 1.1) {
-      const s = Math.sin(seconds * (31 + (ph % 5)) + ph) + Math.sin(seconds * 53 + ph * 1.7);
-      v = s > 0.1 ? 0.95 : 0.08;
-    } else if (u < 4.3) {
-      v = 0.02;
-    } else if (u < 5.1) {
-      const s = Math.sin(seconds * 47 + ph * 3);
-      v = s > -0.2 ? 0.9 : 0.1;
-    } else {
-      v = 0.93 + 0.07 * Math.sin(seconds * 2.3 + ph);
-    }
+    v = level;
   }
 
   const lit = 0.12 + 0.88 * v;
@@ -780,8 +788,11 @@ export class SceneryView {
     }
   }
 
-  /** Updates lamp flicker, mine wiring dropouts, blackout dimming and red/amber emergency glow in place. */
-  update(tick: number, powered = true): void {
+  /**
+   * Updates lamp flicker, mine wiring dropouts, blackout dimming and red/amber emergency glow in place. `mine` is the
+   * failure of the mine's lamps on the server clock, or null while none runs.
+   */
+  update(tick: number, powered = true, mine: MineFailureView | null = null): void {
     if (this.disposed) return;
     this.lastTick = tick;
     this.lastPowered = powered;
@@ -796,7 +807,9 @@ export class SceneryView {
     const haloArr = this.haloColorAttr ? (this.haloColorAttr.array as Float32Array) : null;
 
     for (let i = 0; i < this.lamps.length; i++) {
-      const rgb = computeLampColor(this.lamps[i], seconds, powered, this.scratchRgb);
+      const lamp = this.lamps[i];
+      const level = lamp.flicker === 'failing' ? mineLampLevel(i, lamp, tick, mine) : 1;
+      const rgb = computeLampColor(lamp, seconds, powered, this.scratchRgb, level);
       this.scratchColor.setRGB(rgb.r, rgb.g, rgb.b);
       this.lampGlowMesh.setColorAt(i, this.scratchColor);
       if (haloArr) {

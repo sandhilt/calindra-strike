@@ -22,8 +22,9 @@ export interface AntidoteTaker extends Vec3 {
   readonly onGround: boolean;
 }
 
-/** The one stage a dose still helps: the meter has started and has not filled. A cough or a fall is past curing. */
-export const curableInfection = (infection: Infection): boolean => infection.kind === 'meter' && infection.percent > 0;
+/** A dose washes out a partial meter or a cough caused by radiation. */
+export const curableInfection = (infection: Infection): boolean =>
+  (infection.kind === 'meter' && infection.percent > 0) || (infection.kind === 'cough' && infection.radiation === true);
 
 export function inAntidoteReach(at: Vec3, point: AntidotePoint): boolean {
   return Math.hypot(at.x - point.x, at.z - point.z) < ANTIDOTE_RADIUS_UNITS && Math.abs(at.y - point.y) <= ANTIDOTE_FLOOR_TOLERANCE_UNITS;

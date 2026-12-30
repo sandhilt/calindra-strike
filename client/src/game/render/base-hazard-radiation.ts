@@ -8,6 +8,7 @@ import {
   seepLevel,
   type AccidentState,
   type BaseHazards,
+  type Drip,
   type HazardRoom,
   type RoomSeal,
   type Vec3,
@@ -33,6 +34,11 @@ export interface RadiationDrip {
   readonly fromY?: number;
   /** Ticks since release: falls under gravity, then spreads as a 24 s floor puddle. */
   readonly age: number;
+}
+
+/** The drips the server sends (`drips.ts`) as the pictures this view draws: the same spot, release height and age. */
+export function dripPictures(drips: readonly Drip[]): RadiationDrip[] {
+  return drips.map((d): RadiationDrip => ({ at: { x: d.x, y: d.floor, z: d.z }, fromY: d.fromY, age: d.age }));
 }
 
 const RAD_MIST_BASE = 28;

@@ -1370,3 +1370,90 @@ export class CrashWrecksView {
     };
   }
 }
+
+/** One aircraft of the flyovers as the escape view holds it: its progress along the path, its height and heading. */
+export interface FlyoverRow {
+  readonly u: number;
+  readonly height: number;
+  readonly yaw: number;
+}
+
+/** The rotor's turn while an aircraft flies past: full flight speed, as the transport helicopter flies. */
+const FLYOVER_ROTOR_RAD_PER_S = HELI_ROTOR_MAX_RAD_PER_S;
+
+/**
+ * The flyovers: the fighter jet and the transport helicopter on their path over the base, drawn with the models of their
+ * falls (`buildFallingJetGeometry`, the helicopter's body and rotors). Between passes an aircraft is hidden. The nose
+ * points along the path, the same heading the falls use.
+ */
+export class FlyoverView {
+  readonly group = new THREE.Group();
+  private readonly jet: THREE.Group;
+  private readonly heli: THREE.Group;
+  private readonly heliRotor: THREE.Group;
+  private readonly heliTail: THREE.Group;
+  private readonly mat: THREE.MeshStandardMaterial;
+  private readonly geos: THREE.BufferGeometry[] = [];
+  private spin = 0;
+  private disposed = false;
+
+  constructor() {
+    this.group.name = 'base-flyovers';
+    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 });
+
+    this.jet = this.part('flyover-jet', buildFallingJetGeometry());
+    this.heli = new THREE.Group();
+    this.heli.name = 'flyover-heli';
+    this.heli.visible = false;
+    this.heli.add(this.mesh(buildHelicopterBodyGeometry()));
+    this.heliRotor = new THREE.Group();
+    this.heliRotor.position.set(0, 124, 0);
+    this.heliRotor.add(this.mesh(buildHelicopterMainRotorGeometry()));
+    this.heli.add(this.heliRotor);
+    this.heliTail = new THREE.Group();
+    this.heliTail.position.set(6, 100, 238);
+    this.heliTail.add(this.mesh(buildHelicopterTailRotorGeometry()));
+    this.heli.add(this.heliTail);
+    this.group.add(this.heli);
+  }
+
+  /** Places each aircraft that is flying (a row) and hides the others; the rotor turns while the helicopter is up. */
+  update(rows: Readonly<Record<AircraftKind, FlyoverRow | null>>, dt: number): void {
+    if (this.disposed) return;
+    this.spin += Math.max(0, dt) * FLYOVER_ROTOR_RAD_PER_S;
+    this.place(this.jet, rows.jet, 1.3);
+    this.place(this.heli, rows.heli, 1);
+    this.heliRotor.rotation.y = this.spin;
+    this.heliTail.rotation.x = this.spin * HELI_TAIL_ROTOR_RATIO;
+  }
+
+  private place(craft: THREE.Object3D, row: FlyoverRow | null, scale: number): void {
+    craft.visible = row !== null;
+    if (!row) return;
+    craft.position.set(Math.cos(row.yaw) * row.u, row.height, Math.sin(row.yaw) * row.u);
+    craft.rotation.set(0, Math.atan2(-Math.cos(row.yaw), -Math.sin(row.yaw)), 0, 'YXZ');
+    craft.scale.setScalar(scale);
+  }
+
+  private part(name: string, geo: THREE.BufferGeometry): THREE.Group {
+    const group = new THREE.Group();
+    group.name = name;
+    group.visible = false;
+    group.add(this.mesh(geo));
+    this.group.add(group);
+    return group;
+  }
+
+  private mesh(geo: THREE.BufferGeometry): THREE.Mesh {
+    this.geos.push(geo);
+    return new THREE.Mesh(geo, this.mat);
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.group.removeFromParent();
+    for (const geo of this.geos) geo.dispose();
+    this.mat.dispose();
+  }
+}

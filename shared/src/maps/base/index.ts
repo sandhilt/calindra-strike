@@ -120,6 +120,14 @@ function addRadios(b: BaseGeometry['builder']): void {
   });
 }
 
+/** The field radios: a solid metal case and a thin antenna on top, as in the preview (44 × 58 × 44 units). */
+function addFieldRadios(b: BaseGeometry['builder'], radios: readonly Vec3[]): void {
+  for (const { x, y, z } of radios) {
+    b.block(x, z, 44, 44, 58, 'metal', y);
+    b.block(x + 12, z + 12, 3, 3, 70, 'metal', y + 58, { solid: false });
+  }
+}
+
 const GRILLE = (p: MapProp): p is Extract<MapProp, { kind: 'ductGrille' }> => p.kind === 'ductGrille';
 const ORIGIN: Vec3 = { x: 0, y: 0, z: 0 };
 
@@ -134,6 +142,7 @@ export function buildBase(): MapDef {
   addObjectives(geometry);
   const b = geometry.builder;
   addRadios(b);
+  addFieldRadios(b, BASE_ESCAPE.radios);
 
   const bounds = { minX: -BASE_HALF_X, maxX: BASE_HALF_X, minZ: -BASE_HALF_Z, maxZ: BASE_HALF_Z };
   return {

@@ -1,4 +1,7 @@
 import {
+  DRIP_DEPTH_UNITS, DRIP_DOSE, DRIP_DOSE_CAP, DRIP_FALLING_MAX, DRIP_FIRST_TICKS, DRIP_GAP_MIN_TICKS, DRIP_GAP_SPREAD_TICKS,
+  dripCeiling, dripSources, fallingCount, inBox, pickDripSpot, stepDrips, type Drip,
+  RESTING_MINE_LIGHTS, stepMineLights, type MineLightsState,
   AIR_MAX_TICKS, blockedSite, CASK_PEAK, RESTING_ACCIDENTS, RESTING_DUCT, RESTING_FLOOD, RESTING_LAVA, RESTING_LIGHTNING, RESTING_MINE,
   RESTING_NITROGEN, RESTING_QUAKE, RESTING_SHOCK, SEEP_PEAK, SHOCK_SLOW_SPEED, SHOCK_HIT_HP, SHOCK_ZOMBIE_STUN_TICKS, SHORT_TIMING,
   SPILL_TIMING, TICK_RATE, blazeDamage, caskLevel, cutShock, coldSpeed, contaminated, digRubble, ductEffect, fireDamage, inCloud,
@@ -43,6 +46,8 @@ export interface HazardInput {
   readonly bodies: readonly HazardBody[];
   /** Whether a roof covers a point: roofed bodies and spots are safe from lightning. */
   readonly roofed: (at: Vec3) => boolean;
+  /** Whether a solid stands within `units` above a point: a drip spot under one is refused. */
+  readonly solidAbove: (at: Vec3, units: number) => boolean;
 }
 
 export interface HazardPlayer extends Vec3 {
@@ -86,6 +91,8 @@ const CRUSH_HP = 45;
 const MINE_WALLS = { halfX: 2459, halfZ: 1922 };
 /** A cask's puddle reaches this far (regras section 3.2). */
 const CASK_RADIUS_UNITS = 150;
+/** The mine's lamps check only for a person on foot below this height (regras section 13, preview `me.y < -800`). */
+const MINE_DEPTH_UNITS = -800;
 /** An accident is not picked within this of a hot source, and a source counts when stronger than this (regras section 12). */
 const HOT_MARGIN_UNITS = 80;
 const HOT_LEVEL = 0.05;
@@ -156,6 +163,12 @@ export class HazardDirector {
   private accidents: AccidentState = RESTING_ACCIDENTS;
   private mines: readonly MineState[];
   private lightning: LightningState = RESTING_LIGHTNING;
+  private drips: readonly Drip[] = [];
+  /** Ticks to the next drip of each person underground. */
+  private readonly dripTimers = new Map<number, number>();
+  /** Drips that hit each person this tick: the dose takes them. */
+  private readonly dripHits = new Map<number, number>();
+  private lamps: MineLightsState = RESTING_MINE_LIGHTS;
   private blackoutNext = BLACKOUT_FIRST_TICKS;
   private readonly bodies = new Map<number, BodyHazard>();
   private readonly shockReady = new Map<number, number>();
@@ -184,6 +197,9 @@ export class HazardDirector {
     this.accidents = RESTING_ACCIDENTS;
     this.mines = this.places.mines.map(() => RESTING_MINE);
     this.lightning = RESTING_LIGHTNING;
+    this.drips = [];
+    this.dripTimers.clear();
+    this.lamps = RESTING_MINE_LIGHTS;
     this.blackoutNext = BLACKOUT_FIRST_TICKS;
     this.bodies.clear();
     this.shockReady.clear();
@@ -204,7 +220,10 @@ export class HazardDirector {
     const sources = this.radiationSources();
     const zap = this.zap();
 
+    this.dripHits.clear();
     this.flood = stepFlood(this.flood);
+    this.stepDrips(input, out);
+    this.stepLamps(bodies, active, out);
     this.stepAccidents(bodies, onFoot, sources, out);
     this.stepQuake(bodies, onFoot, out);
     this.stepLava(onFoot, out);
@@ -290,10 +309,16 @@ export class HazardDirector {
     if (t) this.bodies.set(id, { ...t, dose: 0, cold: 0 });
   }
 
+  clearDose(id: number): void {
+    const t = this.bodies.get(id);
+    if (t) this.bodies.set(id, { ...t, dose: 0 });
+  }
+
   /** A person's forgotten state, when they die or leave: their dose, cold and shock go with them. */
   forget(id: number): void {
     this.bodies.delete(id);
     this.shockReady.delete(id);
+    this.dripTimers.delete(id);
   }
 
   /** How far a person's walking is slowed by cold and by a shock: 1 when not slowed. */
@@ -327,23 +352,24 @@ export class HazardDirector {
 
   private state(): HazardState {
     return {
+      ...this.world(),
       flood: this.flood,
       short: this.short,
       spill: this.spill,
-      shock: this.shock,
-      quake: this.quake,
       lava: this.lava,
       duct: this.duct,
       nitrogen: this.nitrogen,
       accidents: this.accidents,
       mines: this.mines,
       lightning: this.lightning,
+      drips: this.drips,
+      lamps: this.lamps,
       bodies: [...this.bodies.values()],
     };
   }
 
   private world(): HazardWorld {
-    return { shock: this.shock, quake: this.quake };
+    return { active: this.activeTicks > 0, shock: this.shock, quake: this.quake };
   }
 
   /* The big events: quake, lava, the fire seal and the valve never start within a second of one another. */
@@ -529,6 +555,45 @@ export class HazardDirector {
     this.blackoutNext = BLACKOUT_GAP_MIN_TICKS + Math.round(this.random() * BLACKOUT_GAP_SPREAD_TICKS);
   }
 
+  /* Drips and the mine's lamps. Both are owned here for everybody; a person only sets them off by being underground. */
+
+  /** Each person underground on foot has a timer; when it runs out a drop lands near them, if a spot and a slot are free. */
+  private stepDrips(input: HazardInput, out: Out): void {
+    const { bodies, active } = input;
+    const falling = fallingCount(this.drips);
+    const spawned: Drip[] = [];
+    for (const b of bodies) {
+      if (!active || b.zombie || !b.onFoot || b.y >= DRIP_DEPTH_UNITS) continue;
+      const timer = this.dripTimers.get(b.id) ?? DRIP_FIRST_TICKS;
+      if (timer > 1) {
+        this.dripTimers.set(b.id, timer - 1);
+        continue;
+      }
+      this.dripTimers.set(b.id, DRIP_GAP_MIN_TICKS + Math.round(this.random() * DRIP_GAP_SPREAD_TICKS));
+      if (falling + spawned.length >= DRIP_FALLING_MAX) continue;
+      const spot = pickDripSpot(this.random, b, this.places.drips, input.solidAbove);
+      if (spot) spawned.push({ x: spot.x, z: spot.z, floor: spot.floor, fromY: spot.floor + dripCeiling(spot.floor, spot.x, spot.z), age: 0 });
+    }
+    const people = bodies.filter((b) => !b.zombie && b.onFoot);
+    const step = stepDrips([...this.drips, ...spawned], people);
+    this.drips = step.drips;
+    for (const target of step.hits) {
+      out.events.push({ kind: 'drip', phase: 'hit', target });
+      this.dripHits.set(target, (this.dripHits.get(target) ?? 0) + 1);
+    }
+    for (const drop of step.landed) out.events.push({ kind: 'drip', phase: 'landed', x: drop.x, y: drop.floor, z: drop.z });
+  }
+
+  /** The mine's lamps: a person on foot in a tunnel below -800 can set off a failure, as the preview does. */
+  private stepLamps(bodies: readonly HazardBody[], active: boolean, out: Out): void {
+    const inMine = active
+      ? bodies.find((b) => !b.zombie && b.onFoot && b.y < MINE_DEPTH_UNITS && this.places.mineTunnels.some((box) => inBox(box, b.x, b.z)))
+      : undefined;
+    const step = stepMineLights(this.lamps, { inMine: inMine ?? null, random: this.random });
+    this.lamps = step.state;
+    if (step.failed && this.lamps.failure) out.events.push({ kind: 'lamps', phase: 'failed', x: this.lamps.failure.x, z: this.lamps.failure.z });
+  }
+
   /* The bodies: what each does to one person or zombie this tick. */
 
   private affect(b: HazardBody, sources: readonly RadSource[], zap: Zap | null, out: Out): void {
@@ -608,6 +673,7 @@ export class HazardDirector {
 
   private dose(b: HazardBody, t: BodyTally, sources: readonly RadSource[], out: Out): void {
     const rad = Math.max(radiationAt(sources, b), spillLevel(this.spill, this.places.rooms, b));
+    for (let hit = this.dripHits.get(b.id) ?? 0; hit > 0; hit--) t.dose = Math.min(DRIP_DOSE_CAP, t.dose + DRIP_DOSE);
     const step = stepDose({ dose: t.dose }, rad, b.onFoot);
     t.dose = step.state.dose;
     if (step.harm) this.perTick(out, b.id, step.harm.hps, 'radiation');
@@ -666,6 +732,7 @@ export class HazardDirector {
         if (level > 0) out.push({ x: seep.at.x, y: seep.at.y, z: seep.at.z, radius: seep.radius, level });
       });
     }
+    out.push(...dripSources(this.drips));
     for (const a of this.accidents.running) {
       if (a.kind !== 'tip') continue;
       const at = this.places.casks[a.spot];

@@ -5,7 +5,7 @@ import { CALL_UNITS, callCivilian, countCivilians, type CiviliansState } from '.
 import { CODE_RED_REACH_UNITS, activateCodeRed, type CodeRedActor, type CodeRedContext, type CodeRedState } from './code-red.ts';
 import { inHelicopterReach, type HelicopterState } from './helicopter.ts';
 import {
-  PART_KINDS, PAD_REACH_UNITS, PICKUP_UNITS, TANK_REACH_UNITS, beginFill, beginPour, fuelReady, takeCan, takePart, type PresentPerson,
+  PART_KINDS, PAD_REACH_UNITS, PICKUP_UNITS, TANK_REACH_UNITS, beginFill, carriedPart, beginPour, fuelReady, takeCan, takePart, type PresentPerson,
   type Holder, type PartKind, type SupplyState,
 } from './helicopter-supplies.ts';
 import { SATELLITE_REACH_UNITS, useSatellite, type SatelliteActor, type SatelliteState } from './satellite.ts';
@@ -78,6 +78,8 @@ export type EscapeAnswer =
 export interface EscapeChoice {
   readonly ref: EscapeRef;
   readonly answer: EscapeAnswer;
+  /** The part they carry, which this press leaves at their feet. */
+  readonly swap?: PartKind;
   /** Horizontal distance from the player to the place. */
   readonly distance: number;
 }
@@ -92,7 +94,6 @@ export interface EscapePlace {
 const NO_DRAW = (): number => 0.5;
 
 const holds = (holder: Holder, id: string): boolean => holder.kind === 'carried' && holder.by === id;
-const carriesPart = (supplies: SupplyState, id: string): boolean => PART_KINDS.some((kind) => holds(supplies.parts[kind], id));
 
 export const presentPerson = (user: EscapeUser): PresentPerson => ({ id: user.id, at: user, survivor: user.alive && !user.zombie, able: user.able });
 
@@ -183,7 +184,7 @@ export function escapeAnswer(ref: EscapeRef, table: BaseEscape, state: EscapeSta
       return result.kind === 'ok' ? 'align-satellite' : null;
     }
     case 'part':
-      return takePart(state.supplies, ref.part, presentPerson(user)).kind === 'done' && !carriesPart(state.supplies, user.id) ? 'take-part' : null;
+      return takePart(state.supplies, ref.part, presentPerson(user)).kind === 'done' ? 'take-part' : null;
     case 'tank':
       return beginFill(state.supplies, table.fuelTanks[ref.index], presentPerson(user)).kind === 'done' ? 'fill-can' : null;
     case 'can':
@@ -210,7 +211,10 @@ export function escapeChoice(table: BaseEscape, state: EscapeState, user: Escape
   for (const { place, distance } of reachable) {
     if (distance >= rival) return null;
     const answer = escapeAnswer(place.ref, table, state, user);
-    if (answer) return { ref: place.ref, answer, distance };
+    if (!answer) continue;
+    const part = answer === 'take-part' ? carriedPart(state.supplies, user.id) : undefined;
+    const choice = { ref: place.ref, answer, distance };
+    return part ? { ...choice, swap: part } : choice;
   }
   return null;
 }

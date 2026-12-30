@@ -10,7 +10,7 @@ import { STANCE, type Stance } from './stance.ts';
  */
 export type Infection =
   | { kind: 'meter'; percent: number }
-  | { kind: 'cough'; by: number | null; endsAtTick: number }
+  | { kind: 'cough'; by: number | null; endsAtTick: number; radiation?: true }
   | { kind: 'fallen'; by: number | null; risesAtTick: number };
 
 /** `cough` when the meter fills, `fall` when the cough ends, `rise` when `id` stands up on the zombie team. */
@@ -25,7 +25,9 @@ export function firstIllness(tick: number): Infection {
 
 /** Radiation makes a healthy survivor ill, with no biter. An illness under way is not changed. */
 export function contaminate(infection: Infection, tick: number): Infection {
-  return infection.kind === 'meter' ? firstIllness(tick) : infection;
+  return infection.kind === 'meter'
+    ? { kind: 'cough', by: null, endsAtTick: tick + INFECTION_COUGH_TICKS, radiation: true }
+    : infection;
 }
 
 /** One claw of zombie `by`. A cough or a fall under way is not changed by more claws. */

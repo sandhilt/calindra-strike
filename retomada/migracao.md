@@ -8,7 +8,7 @@ Each stage leaves the mode playable, with tests, docs, `FORK_CHANGES.md` and its
 | --- | --- | --- |
 | 1 | The base as a real map (`base`): surface, bunker, ducts, S1 to S4, mine. Lifts on the server clock. Leaving = reaching the helipad after the reboot | done, seen in the explorer by day and night |
 | 2 | How a round opens: scattered on foot on a lovely day, one player falls ill and turns, the horde follows, night falls and stays | done, not yet seen in a browser |
-| 3 | Barriers and power: doors, hatches, fire shutters, panels, blackout, called lift, zombies cannot ride it. Cards come here too, since the doors need them | server done (`base-director.ts`) and doors drawn. In progress: client (`tarefas/3-cliente.md`) and bots |
+| 3 | Barriers and power: doors, hatches, fire shutters, panels, blackout, called lift, zombies cannot ride it. Cards come here too, since the doors need them | done: server (`base-director.ts`), client and bots. Bots alone win rounds on both sides |
 | 4 | The escape: turrets, Code Red, helicopter, parts, fuel, satellite, civilians | brief in `tarefas/4-fuga.md`. Rules of all but the helicopter done in `shared/src/base/`. In progress: places on the map, models, helicopter rules. Then the director, snapshot, client and bots |
 | 5 | Hazards: short circuit, radiation spill, flood and diving, quake, lava, shock, duct events, mines, lightning, nitrogen, falling aircraft, contamination, damage icons | rules of flood, fire seal, quake, lava, radiation and shock in progress |
 | 6 | Cards, equipment, guns and rewards, hidden finds, patients, the reactor game | |
@@ -40,5 +40,4 @@ Each stage leaves the mode playable, with tests, docs, `FORK_CHANGES.md` and its
 ## Found on the way
 
 - `move_to` at the terminal's own point answers the storey below (`NavGrid.standTarget` uses plain `nearest`). Fix it with the MCP work of stage 8.
-- Survivor bots reboot the base but do not leave by the helipad within a minute. Check it in stage 4.
 - The vehicle gates are fixed and shut. They open when the desert around the base becomes playable, with the mines of stage 5.

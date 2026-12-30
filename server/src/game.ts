@@ -1450,6 +1450,7 @@ export class Game {
       restaurants: this.mode === 'almoco' ? this.map.restaurants.slice(this.lunchRound.target, this.lunchRound.target + 1) : this.map.restaurants,
       interiors: this.map.interiors,
       process: this.zombieBotEnv(list),
+      base: this.base ?? undefined,
       calm: this.zombieRoundLive() && this.zombieObjective.phase === 'calm'
         ? { cougher: this.firstCougher()?.state } : undefined,
       roundLive: this.liveElimination() && this.elimination.kind === 'playing',
@@ -1461,6 +1462,8 @@ export class Game {
       this.botShop(p);
       if (!p.brain || !p.alive || pause || p.queue.length >= 2) continue;
       p.queue.push(p.brain.think(p, env));
+      const cabOrder = p.brain.takeLiftOrder();
+      if (cabOrder) this.lift(p, cabOrder);
       if (p.brain.takeSpotted()) this.botRadioSay(p, 'enemySpotted');
     }
   }
@@ -1909,7 +1912,8 @@ export class Game {
       : null;
     const doses = this.antidotes().filter((_, at) => this.antidoteReadyAt[at] <= this.tick);
     const infected = new Map([...this.infections].map(([id, infection]) => [id, infectionPercent(infection)]));
-    return { terminal, operator, doses, infected };
+    const escape = objective.phase === 'escape' ? this.map.escape : undefined;
+    return { terminal, operator, doses, infected, escape };
   }
 
   private zombieSnapshot(): ZombieSnapshot | undefined {

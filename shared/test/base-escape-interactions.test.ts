@@ -95,9 +95,7 @@ test('a part on the floor offers a swap when the survivor carries one', () => {
   const carrying = stateOf({
     supplies: { ...stateOf().supplies, parts: { ...floorParts, bateria: { kind: 'carried', by: '1' } } },
   });
-  assert.deepEqual(escapeChoice(escape, carrying, person(at))?.swap, {
-    part: 'bateria', prompt: 'troca a peça que está carregando',
-  });
+  assert.equal(escapeChoice(escape, carrying, person(at))?.swap, 'bateria');
 });
 
 test('a can on the floor is taken, and nobody takes a second', () => {

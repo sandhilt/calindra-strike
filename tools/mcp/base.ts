@@ -158,7 +158,7 @@ function describeHazards(places: BaseHazards, rows: HazardRows | undefined, self
     .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
   const sealedRoom = self ? sealedRoomOf(places, state, self, describeRelative) : null;
   const body = self ? state.bodies.find((b) => b.id === selfId) : undefined;
-  const press = self ? hazardChoice(places, { shock: state.shock, quake: state.quake }, { x: self.x, y: self.y, z: self.z, zombie: false }) : null;
+  const press = self ? hazardChoice(places, state, { x: self.x, y: self.y, z: self.z, zombie: false }) : null;
   return {
     running,
     sealedRoom,

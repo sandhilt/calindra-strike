@@ -33,7 +33,10 @@ export function escapeAnswerLine(choice: EscapeChoice, table: BaseEscape, state:
         ? `${key} trava o eixo ${state.satellite.axis}/2`
         : `${key} inicia o alinhamento da antena`;
     case 'take-part':
-      return ref.kind === 'part' ? `${key} pega: ${PART_NAME[ref.part]} do helicóptero` : `${key} pega a peça`;
+      if (ref.kind !== 'part') return `${key} pega a peça`;
+      return choice.swap
+        ? `${key} troca: ${PART_NAME[choice.swap]} por ${PART_NAME[ref.part]}`
+        : `${key} pega: ${PART_NAME[ref.part]} do helicóptero`;
     case 'fill-can':
       return `${key} enche um galão`;
     case 'take-can':

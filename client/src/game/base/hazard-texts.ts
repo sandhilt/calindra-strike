@@ -235,7 +235,7 @@ export function hazardAnswerLine(choice: HazardChoice, state: HazardState, key: 
 export function hazardUseLine(
   places: BaseHazards, state: HazardState, user: HazardUser, key: string, rival = Infinity,
 ): { readonly distance: number; readonly line: string } | null {
-  const choice = hazardChoice(places, { shock: state.shock, quake: state.quake }, user, rival);
+  const choice = hazardChoice(places, state, user, rival);
   if (!choice) return null;
   return { distance: choice.distance, line: hazardAnswerLine(choice, state, key) };
 }

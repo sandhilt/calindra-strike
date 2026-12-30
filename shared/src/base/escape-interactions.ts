@@ -78,8 +78,8 @@ export type EscapeAnswer =
 export interface EscapeChoice {
   readonly ref: EscapeRef;
   readonly answer: EscapeAnswer;
-  /** The part left at the player's feet and the USE label for the swap. */
-  readonly swap?: { readonly part: PartKind; readonly prompt: string };
+  /** The part they carry, which this press leaves at their feet. */
+  readonly swap?: PartKind;
   /** Horizontal distance from the player to the place. */
   readonly distance: number;
 }
@@ -214,7 +214,7 @@ export function escapeChoice(table: BaseEscape, state: EscapeState, user: Escape
     if (!answer) continue;
     const part = answer === 'take-part' ? carriedPart(state.supplies, user.id) : undefined;
     const choice = { ref: place.ref, answer, distance };
-    return part ? { ...choice, swap: { part, prompt: 'troca a peça que está carregando' } } : choice;
+    return part ? { ...choice, swap: part } : choice;
   }
   return null;
 }

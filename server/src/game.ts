@@ -2985,6 +2985,7 @@ export class Game {
       storm: (air?.lightning ?? 0) > 0,
       weatherRadiation: air?.radiation ?? 0,
       weatherHail: air?.hail ?? 0,
+      pace: this.rewards?.reactorPace() ?? 1,
       bodies: people.map((p) => {
         const zombie = this.isZombie(p);
         return {

@@ -12,6 +12,7 @@ Changes made after the baseline, newest day first.
 ### 2026-12-30
 
 - The round-end banner of Gincana and LMS always names who won, also when it is the viewer's own team (`roundBanner`). The first blood, streak and lead lines no longer cover it, and it shows at once during an eruption (`client/src/game/event-banner.ts`, `Hud.playEvent`). Client only.
+- An enemy killed with a sniper rifle and no scope gets its own banner, **no scope**, and announcer line, "Sem mira, na raça!", ahead of the streak and headshot lines (`NO_SCOPE_LINE` in `client/src/game/streak-tier.ts`). The `kill` event carries the additive `ns: 1`, and MCP kill entries `noScope: true`.
 
 ### 2026-12-29
 

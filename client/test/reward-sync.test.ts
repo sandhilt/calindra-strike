@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getMaps, type RewardEvent } from '@calindra-strike/shared';
+import { getMaps, REACTOR_HITS, REACTOR_ZONE, type RewardEvent } from '@calindra-strike/shared';
 import { RewardSync, rewardHud } from '../src/game/base/reward-sync.ts';
 
 const places = getMaps().find((map) => map.id === 'base')?.rewards;
@@ -29,9 +29,16 @@ test('reward HUD contains only viewer buffs, hot heat, and items carried by the 
   const sync = new RewardSync();
   sync.push({ a: 1, b: [[3, 1, 61, 0, 0], [8, 40, 0, 90, 1]], h: [41, 1], i: [[0, 8], [1, 3], [2, 0, 0, 0]] }, places, 0);
   assert.deepEqual(rewardHud(sync.latest, 3), {
-    buffs: [{ kind: 'ammo', seconds: 1 }, { kind: 'immune', seconds: 2 }], heat: 41, carrying: ['reagent'],
+    buffs: [{ kind: 'ammo', seconds: 1 }, { kind: 'immune', seconds: 2 }], heat: 41, carrying: ['reagent'], needle: null,
   });
-  assert.deepEqual(rewardHud(null, 3), { buffs: [], heat: null, carrying: [] });
+  assert.deepEqual(rewardHud(null, 3), { buffs: [], heat: null, carrying: [], needle: null });
   sync.push({}, places, 10);
-  assert.deepEqual(rewardHud(sync.latest, 3), { buffs: [], heat: null, carrying: [] });
+  assert.deepEqual(rewardHud(sync.latest, 3), { buffs: [], heat: null, carrying: [], needle: null });
+});
+
+test('the needle is in the HUD only for the one who plays it', () => {
+  const sync = new RewardSync();
+  sync.push({ a: 1, h: [30, 1], i: [[0, 7], [1, 0, 0, 0]], g: [0, 7, 1, 0.2, 0] }, places, 0);
+  assert.deepEqual(rewardHud(sync.latest, 7).needle, { at: 0.5, green: 0.2, zone: REACTOR_ZONE, hits: 1, needed: REACTOR_HITS });
+  assert.equal(rewardHud(sync.latest, 3).needle, null);
 });

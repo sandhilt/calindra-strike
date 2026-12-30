@@ -701,9 +701,11 @@ export class Sfx {
     }
   }
 
-  loot(): void {
+  /** A soft chime, at the viewer or placed where it sounds (a base find or cache). */
+  loot(pos: Pos = null): void {
     const t = this.ctx.currentTime;
-    [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(this.master, t + i * 0.06, 'triangle', f, f, 0.25, 0.14));
+    const out = this.out(pos, 260);
+    [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(out, t + i * 0.06, 'triangle', f, f, 0.25, 0.14));
   }
 
   /** A bag taken off the floor in LMS or Gincana: a magazine clack, and a bolt rack too when the taker swapped guns. */

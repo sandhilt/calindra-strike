@@ -1,19 +1,19 @@
 import { WEAPONS, rewardChoice, type BaseRewards, type RewardChoice, type RewardState, type RewardUser } from '@calindra-strike/shared';
+import type { UseLine } from './escape-prompts.ts';
 
-export interface RewardUseLine {
-  readonly distance: number;
+export interface RewardUseLine extends UseLine {
   readonly line: string;
   readonly choice: RewardChoice;
 }
 
-/** The reward prompt that wins USE. An active needle game takes priority as it does in Game.useBase. */
+/** The reward prompt for the viewer's press, with the choice behind it. A needle press is marked `first`, as Game.useBase applies it first. */
 export function rewardPrompt(
   places: BaseRewards, state: RewardState, user: RewardUser, key: string,
 ): RewardUseLine | null {
   const choice = rewardChoice(places, state, user);
   if (!choice) return null;
   const { answer } = choice;
-  if (answer.kind === 'press') return { distance: choice.distance, line: `${key} para o ponteiro no verde`, choice };
+  if (answer.kind === 'press') return { distance: choice.distance, line: `${key} para o ponteiro no verde`, choice, first: true };
   let line: string;
   switch (answer.kind) {
     case 'arm': line = `${key} pega: ${WEAPONS[answer.weapon].name}`; break;
@@ -22,13 +22,7 @@ export function rewardPrompt(
     case 'take': line = `${key} pega: ${itemName(answer.item)}`; break;
     case 'start': line = answer.station === 'tank' ? `${key} injeta o reagente no tanque` : `${key} encaixa as barras no reator`;
   }
-  return { distance: choice.distance, line, choice };
-}
-
-/** Resolves the special needle priority before comparing ordinary reward prompts. */
-export function pickRewardPrompt(base: RewardUseLine | null, reward: RewardUseLine | null): string | null {
-  if (reward?.choice.answer.kind === 'press') return reward.line;
-  return reward && (!base || reward.distance < base.distance) ? reward.line : base?.line ?? null;
+  return { distance: choice.distance, line, choice, first: false };
 }
 
 export function itemName(item: 'boron' | 'reagent' | 'sample'): string {

@@ -1,4 +1,7 @@
-import { readRewards, TICK_RATE, type BaseRewards, type RewardEvent, type RewardRows, type RewardState } from '@calindra-strike/shared';
+import {
+  needlePosition, readRewards, REACTOR_HITS, REACTOR_ZONE, TICK_RATE,
+  type BaseRewards, type RewardEvent, type RewardRows, type RewardState,
+} from '@calindra-strike/shared';
 
 /** Client-side rewards snapshot with a server-phase needle sample. */
 export class RewardSync {
@@ -56,9 +59,12 @@ export class RewardSync {
   }
 }
 
-/** Buffs are displayed as whole remaining seconds, rounded up to avoid showing zero while active. */
+/**
+ * What the viewer sees of the rewards: their buffs in whole remaining seconds (rounded up, so an active buff never shows
+ * zero), the reactor's heat while hot, the items they carry, and the needle only while they play it. Empty at rest.
+ */
 export function rewardHud(state: RewardState | null, viewer: number): RewardHudData {
-  if (!state?.active) return { buffs: [], heat: null, carrying: [] };
+  if (!state?.active) return { buffs: [], heat: null, carrying: [], needle: null };
   const buffs = state.buffs.find((entry) => entry.id === viewer)?.time;
   const activeBuffs = buffs ? (Object.entries(buffs) as [keyof typeof buffs, number][])
     .filter(([, ticks]) => ticks > 0)
@@ -68,11 +74,26 @@ export function rewardHud(state: RewardState | null, viewer: number): RewardHudD
       .filter(([, holding]) => holding?.kind === 'carried' && holding.by === viewer)
       .map(([item]) => item)
     : [];
-  return { buffs: activeBuffs, heat: state.reactor.kind === 'hot' ? state.reactor.heat : null, carrying };
+  const game = state.reactor.kind === 'hot' ? state.reactor.game : null;
+  const needle = game?.player === viewer
+    ? { at: needlePosition(game.phase), green: game.green, zone: REACTOR_ZONE, hits: game.hits, needed: REACTOR_HITS }
+    : null;
+  return { buffs: activeBuffs, heat: state.reactor.kind === 'hot' ? state.reactor.heat : null, carrying, needle };
+}
+
+export interface RewardNeedleHud {
+  /** Where the needle points, 0 to 1 along the bar. */
+  readonly at: number;
+  /** Where the green zone starts, 0 to 1 along the bar, and how wide it is. */
+  readonly green: number;
+  readonly zone: number;
+  readonly hits: number;
+  readonly needed: number;
 }
 
 export interface RewardHudData {
   readonly buffs: readonly { readonly kind: 'ammo' | 'immune' | 'vest' | 'pace'; readonly seconds: number }[];
   readonly heat: number | null;
   readonly carrying: readonly ('boron' | 'reagent' | 'sample')[];
+  readonly needle: RewardNeedleHud | null;
 }

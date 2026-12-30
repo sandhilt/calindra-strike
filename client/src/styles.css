@@ -1183,6 +1183,7 @@ input:focus-visible {
   border-radius: 10px;
 }
 
+.slot.empty { opacity: 0.4; }
 .slot.active {
   color: var(--lime-ink);
   background: var(--lime);
@@ -3712,6 +3713,63 @@ input:focus-visible {
 .hz-meter { display: flex; flex-direction: column; gap: 2px; font: 600 11px var(--mono); color: #e8ead8; }
 .hz-bar { height: 5px; background: rgba(255, 255, 255, 0.15); border-radius: 3px; overflow: hidden; }
 .hz-bar i { display: block; height: 100%; }
+/* The survivor's objective on the base: one line above the crosshair, out of the way of the USE hint. */
+.objective-line {
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  font: 600 13px var(--mono);
+  color: #e8ead8;
+  background: rgba(10, 12, 18, 0.6);
+  border-radius: 4px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.objective-line[hidden] { display: none; }
+/* The reactor's needle game, for the one who plays it: a bar with the green zone, the hits so far and the needle. */
+.reward-needle {
+  position: absolute;
+  left: 50%;
+  bottom: 52%;
+  transform: translateX(-50%);
+  width: 240px;
+  padding: 6px 10px;
+  font: 600 12px var(--mono);
+  color: #e8ead8;
+  pointer-events: none;
+}
+.reward-needle[hidden] { display: none; }
+.reward-needle-track {
+  position: relative;
+  height: 10px;
+  margin-top: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+.reward-needle-zone { position: absolute; top: 0; bottom: 0; background: #2fd16a; border-radius: 3px; }
+.reward-needle-pointer { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1px; background: #ffffff; }
+/* The viewer's buffs, heat and items in hand: small chips on the left, under the meters, out of the way of the crosshair. */
+.reward-chips {
+  position: absolute;
+  left: 16px;
+  top: 40%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  pointer-events: none;
+}
+.reward-chips[hidden] { display: none; }
+.reward-chip {
+  padding: 3px 8px;
+  font: 600 11px var(--mono);
+  color: #e8ead8;
+  background: rgba(10, 12, 18, 0.72);
+  border-left: 3px solid #2fd16a;
+  white-space: nowrap;
+}
 .base-card, .base-blackout {
   padding: 4px 10px;
   font: 600 13px var(--mono);

@@ -17,7 +17,7 @@ export function isActiveCommand(cmd: Input & Pick<Cmd, 'weapon'>, last: Input): 
 
 /**
  * Whether a dead player sits out the rest of the round: they have no body until the next one, so they watch and their
- * idle clock stops. A zombie of processo zumbi comes back inside the round, so `team` keeps it out of this.
+ * idle clock stops. A zombie of zombie process comes back inside the round, so `team` keeps it out of this.
  */
 export function waitsOutRound(mode: GameMode, phase: MatchPhase, alive: boolean, team = -1): boolean {
   return phase === 'live' && !alive && isEliminationMode(mode) && !respawnsInRound(mode, team);

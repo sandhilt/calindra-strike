@@ -320,7 +320,7 @@ interface Remote {
   firedAt: number;
   reload: ReloadPlayback;
   wader: Wader;
-  /** Processo zumbi: the server ms this player was first seen coughing, 0 while it is not. */
+  /** Zombie process: the server ms this player was first seen coughing, 0 while it is not. */
   coughAt: number;
   /** Burn level 0 to 1 and the fire's tilt and stature (`stepRemoteBurn`). */
   burn: number;
@@ -437,7 +437,7 @@ export class ClientGame {
   private dayLooks: Record<DayPhase, DayLook> | null = null;
   private readonly dayLook = createLook();
   private readonly dayCycle: DayCycle = { phase: 'day', next: 'afternoon', blend: 0 };
-  /** Processo zumbi: the sky last lit was a round's, so the pause after it holds that look (`updateDayLight`). */
+  /** Zombie process: the sky last lit was a round's, so the pause after it holds that look (`updateDayLight`). */
   private zombieSky = false;
   private dayLit = false;
   private readonly eclipse: Eclipse = { kind: null, depth: 0, progress: 0 };
@@ -573,13 +573,13 @@ export class ClientGame {
   private lootSpots: readonly LootSpot[] = [];
   private suppliesView: SuppliesView | null = null;
   private antidoteView: AntidoteView | null = null;
-  /** Per antidote cabinet of the map: whether it holds a dose now (processo zumbi). */
+  /** Per antidote cabinet of the map: whether it holds a dose now (zombie process). */
   private antidoteReady: boolean[] = [];
   /** Per antidote cabinet: the server ms it holds its next dose, 0 while it holds one. */
   private antidoteAgainAt: readonly number[] = [];
-  /** Processo zumbi: the round the server last sent (`zu`), null while none plays. */
+  /** Zombie process: the round the server last sent (`zu`), null while none plays. */
   private zombieRound: ZombieSnapshot | null = null;
-  /** Processo zumbi: the viewer's own meter (`inf`), absent until a claw lands. */
+  /** Zombie process: the viewer's own meter (`inf`), absent until a claw lands. */
   private infection: [percent: number, until: number] | undefined;
   /** The base's places and state, from each snapshot; null on a map without base systems (see `base/sync.ts`). */
   private baseTable: BaseTable | null = null;
@@ -619,7 +619,7 @@ export class ClientGame {
   private rotorLoop?: RotorLoop;
   /** Whether each passing aircraft was in the air at the last frame, so its sound starts once per pass. */
   private flying: Record<AircraftKind, boolean> = { jet: false, heli: false };
-  /** Processo zumbi: the server ms the viewer's own cough began, 0 while they are not coughing. */
+  /** Zombie process: the server ms the viewer's own cough began, 0 while they are not coughing. */
   private myCoughAt = 0;
   /** The server ms the viewer fell infected, 0 while they are not on the floor. */
   private myFallAt = 0;
@@ -627,7 +627,7 @@ export class ClientGame {
   private readonly risenAt = new Map<number, number>();
   private sickOverlay?: SickOverlay;
   private readonly choir = new CoughChoir();
-  /** Processo zumbi: the line on the air (`zt`), its cues, and the caption that shows it over the speaker. */
+  /** Zombie process: the line on the air (`zt`), its cues, and the caption that shows it over the speaker. */
   private talkRow: ZombieTalkRow | null = null;
   private readonly talkCues = new ZombieTalkCues();
   private readonly talkBubble = new ZombieTalkBubble();
@@ -996,7 +996,7 @@ export class ClientGame {
     }
     const now = this.serverNow();
     const round = this.zombieRound;
-    // Between two rounds of processo zumbi the sky keeps the last round's look, so it does not jump back to the clock.
+    // Between two rounds of zombie process the sky keeps the last round's look, so it does not jump back to the clock.
     if (!round && this.zombieSky && this.match.mode === 'zumbi' && this.match.phase === 'live') return;
     const cycle = this.dayCycle;
     const settled = this.dayLit && cycle.blend === 0;
@@ -1042,7 +1042,7 @@ export class ClientGame {
    */
   private lightWeather(world: WorldView, look: DayLook, now: number, pool: WeatherPoolId): void {
     const seed = this.match.weatherSeed ?? 0;
-    // A processo zumbi round is a clear day until its first zombie rises (`roundClimateAt`).
+    // A zombie process round is a clear day until its first zombie rises (`roundClimateAt`).
     const climateAt = roundClimateAt(scheduledClimateOf(pool, seed), this.zombieRound?.phase === 'calm');
     climateAt(now, this.weatherCycle);
     if (this.galeCall.step(this.weatherCycle) && !this.podiumActive) {
@@ -1142,7 +1142,7 @@ export class ClientGame {
     return r;
   }
 
-  /** How a player is drawn: the uniform of their side in processo zumbi, their outfit everywhere else. */
+  /** How a player is drawn: the uniform of their side in zombie process, their outfit everywhere else. */
   private lookFor(id: number, team = this.names.get(id)?.team ?? -1): AvatarLook {
     if (this.match.mode === 'zumbi') return uniformLook(team === ZOMBIE_TEAM ? 'zombie' : 'task-force');
     return playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode));
@@ -2631,7 +2631,7 @@ export class ClientGame {
     return rewardPrompt(places, state, user, this.controlLabels.use);
   }
 
-  /** The viewer is alive, not a spectator and a survivor on a map with rewards in processo zumbi: the one who starts unarmed (`Game.startsUnarmed`). */
+  /** The viewer is alive, not a spectator and a survivor on a map with rewards in zombie process: the one who starts unarmed (`Game.startsUnarmed`). */
   private survivorOnBase(): boolean {
     return this.map.rewards !== undefined && this.match.mode === 'zumbi' && this.alive && this.spectator === null && this.myTeam !== ZOMBIE_TEAM;
   }
@@ -2950,13 +2950,13 @@ export class ClientGame {
     };
   }
 
-  /** Cabinets stand only in processo zumbi, the one mode that serves doses; another mode on the same map hides them. */
+  /** Cabinets stand only in zombie process, the one mode that serves doses; another mode on the same map hides them. */
   private showAntidotes(): void {
     if (this.antidoteView) this.antidoteView.group.visible = this.match.mode === 'zumbi';
   }
 
   /**
-   * Forgets the processo zumbi round the viewer was in, so nothing of it leaks into the next mode or match: the snapshot,
+   * Forgets the zombie process round the viewer was in, so nothing of it leaks into the next mode or match: the snapshot,
    * the infection and cough, the cabinets' cooldowns and the alarm still on screen.
    */
   private leaveZombieRound(): void {
@@ -2982,7 +2982,7 @@ export class ClientGame {
     return last ? { x: last.x, y: last.y + 40, z: last.z } : null;
   }
 
-  /** The line over the ammo in processo zumbi: what USE does at the terminal or at the cabinet the player stands at. */
+  /** The line over the ammo in zombie process: what USE does at the terminal or at the cabinet the player stands at. */
   private zombiePromptLine(s: PlayerState, now: number): string | null {
     const terminal = this.map.terminal;
     const at = antidoteAt(this.map.antidotes ?? [], s);
@@ -4651,7 +4651,7 @@ export class ClientGame {
     hud.setLunchFollowers(following, this.lunch?.colleagues.length ?? 0, followersText(following, this.lunch?.colleagues.length ?? 0));
     this.updateEconomyHud(now);
     hud.setJamNotice(jamNotice(this.settings.bindings, { weaponJam: this.match.weaponJam, alive: this.alive && this.spectator === null, raps: s.jam[s.weapon] }));
-    // The base's line comes first (a called cab, the nearest door or card); processo zumbi owns the rest of the hint line:
+    // The base's line comes first (a called cab, the nearest door or card); zombie process owns the rest of the hint line:
     // its USE prompt replaces the loot hint, which only one mode can show.
     hud.setLootHint(this.baseHintLine(s) ?? (this.match.mode === 'zumbi' ? this.zombiePromptLine(s, now) : lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', economy: this.match.economy !== undefined, alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots })));
     hud.setBaseStatus(this.baseStatus(now));

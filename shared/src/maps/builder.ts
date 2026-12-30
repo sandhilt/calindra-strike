@@ -281,7 +281,7 @@ export class MapBuilder {
     this.supplies.push({ x: ax, y, z: az });
   }
 
-  /** An antidote cabinet of processo zumbi, hanging on a wall with its doors facing `yaw`, its floor at `y`. */
+  /** An antidote cabinet of zombie process, hanging on a wall with its doors facing `yaw`, its floor at `y`. */
   antidote(x: number, y: number, z: number, yaw: number): void {
     const [ax, az] = this.rotXZ(x, z);
     this.antidotes.push({ x: ax, y, z: az, yaw: yaw - (this.rot * Math.PI) / 2 });

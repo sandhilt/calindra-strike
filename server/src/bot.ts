@@ -203,7 +203,7 @@ export interface BotEnv {
   /** Places in shops and rooms that roaming bots now and then walk to. */
   interiors?: readonly { x: number; y: number; z: number }[];
   /**
-   * Processo zumbi, while a round plays: the terminal, the survivor who holds it or should go and hold it (null until it
+   * Zombie process, while a round plays: the terminal, the survivor who holds it or should go and hold it (null until it
    * unlocks), the antidote cabinets that hold a dose now, and the meter of everyone a claw has touched.
    */
   process?: {
@@ -215,7 +215,7 @@ export interface BotEnv {
     escape?: Vec3;
   };
   /**
-   * Processo zumbi, before the first zombie rises: nobody is shot at or hunted, and a bot steps away from `cougher`, the
+   * Zombie process, before the first zombie rises: nobody is shot at or hunted, and a bot steps away from `cougher`, the
    * first ill, who is rooted. Unset once the outbreak has begun.
    */
   calm?: { cougher?: PlayerState };
@@ -232,7 +232,7 @@ export interface BotEnv {
   shelterField?: ShelterField;
   /** Shelter index -> the bot that claimed it for this eruption; the game clears it when the eruption ends. */
   shelterClaims?: Map<number, number>;
-  /** The escape of the Base Militar, while a processo zumbi round has its first zombie up. */
+  /** The escape of the Base Militar, while a zombie process round has its first zombie up. */
   escape?: EscapeView;
   /** Boxes the grid does not know: the parked helicopter and the wrecks. */
   solids?: readonly BarrierBox[];
@@ -412,7 +412,7 @@ function preyOf(env: BotEnv): BotAgent[] {
 }
 
 /**
- * Processo zumbi. A zombie hunts the nearest of `preyOf`. Survivors stand
+ * Zombie process. A zombie hunts the nearest of `preyOf`. Survivors stand
  * guard around the terminal, and once it unlocks the operator goes and holds USE there.
  */
 export function pickProcessGoal(self: BotAgent, env: BotEnv): BombGoal | null {

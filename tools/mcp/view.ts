@@ -170,7 +170,7 @@ export interface WorldView {
   buyUntil: number | null;
   carrapeta?: CarrapetaSnapshot;
   elimination?: EliminationSnapshot;
-  /** The processo zumbi round the server last sent (`zu`); undefined outside a round. */
+  /** The zombie process round the server last sent (`zu`); undefined outside a round. */
   zombie?: ZombieSnapshot;
   /** The base's snapshot field `ba` and the cards the viewer holds (`bc`); absent on the maps without base systems. */
   base?: BaseSnapshot;
@@ -295,7 +295,7 @@ const MAX_HEARD = 12;
 type Relative = (p: { x: number; z: number }) => { distance: number | null; bearingDeg: number | null };
 
 /**
- * The light of the map now: only its look changes with it, what an agent perceives does not. A processo zumbi round has
+ * The light of the map now: only its look changes with it, what an agent perceives does not. A zombie process round has
  * its own light (the day wears down from the first rise), so while one plays it is that light, as the client draws it.
  */
 export function timeOfDay(serverMs: number, zombie?: ZombieSnapshot): { phase: string; next: string; blend: number } {

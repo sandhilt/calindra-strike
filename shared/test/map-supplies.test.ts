@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { CollisionWorld, PLAYER_RADIUS, STAND_HEIGHT, getMaps, inSupplyReach } from '../src/index.ts';
 
-// The gift-box stands are Shopping Valhalla features. The two maps of processo zumbi have a pair each.
+// The gift-box stands are Shopping Valhalla features. The two maps of zombie process have a pair each.
 for (const map of getMaps()) {
   if (!map.id.startsWith('shopping') && map.id !== 'servidores' && map.id !== 'base') {
     it(`${map.id} has no supply stands`, () => {

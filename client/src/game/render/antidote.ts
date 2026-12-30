@@ -27,7 +27,7 @@ function box(w: number, h: number, d: number, material: THREE.Material, x: numbe
 }
 
 /**
- * The antidote cabinets of processo zumbi: a wall box with a green cross whose lamp burns while it holds a dose and
+ * The antidote cabinets of zombie process: a wall box with a green cross whose lamp burns while it holds a dose and
  * goes dull while it mixes the next. A handful of boxes per cabinet, so every graphics tier draws them.
  */
 export class AntidoteView {

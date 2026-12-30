@@ -7,7 +7,7 @@ const NOW = 100_000;
 const nameOf = (id: number) => `P${id}`;
 const round = (over: Partial<ZombieSnapshot> = {}): ZombieSnapshot => ({ phase: 'survive', until: NOW + 12_000, ...over });
 
-describe('processo zumbi calm', () => {
+describe('zombie process calm', () => {
   const calm = round({ phase: 'calm', until: 0 });
 
   it('tells the survivors to stay alert, with no clock', () => {
@@ -34,7 +34,7 @@ describe('processo zumbi calm', () => {
   });
 });
 
-describe('processo zumbi HUD', () => {
+describe('zombie process HUD', () => {
   it('names each side and what it must do now', () => {
     assert.partialDeepStrictEqual(zombieRole(round(), 0), { side: 'defend', label: 'Task Manager Force' });
     assert.match(zombieRole(round(), 0)!.goal, /terminal/);
@@ -72,7 +72,7 @@ describe('processo zumbi HUD', () => {
   });
 });
 
-describe('the use prompt of processo zumbi', () => {
+describe('the use prompt of zombie process', () => {
   const reach = (over: Partial<Parameters<typeof zombiePrompt>[0]> = {}) => zombiePrompt({
     alive: true, zombie: false, fallen: false, rooted: false, round: round({ phase: 'reboot' }), atTerminal: false,
     antidote: { at: -1, ready: true, inMs: 0 }, percent: 0, useKey: 'E', ...over,

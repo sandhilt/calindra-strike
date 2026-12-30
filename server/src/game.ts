@@ -417,14 +417,14 @@ export class Game {
   mode: GameMode = 'ffa';
   private elimination: EliminationRound = { kind: 'waiting', number: 0 };
   private roundEntry: { startedAt: number; roster: ReadonlySet<string> } = { startedAt: 0, roster: new Set() };
-  /** Processo zumbi: what the survivors must do now, stepped only while a round plays. */
+  /** Zombie process: what the survivors must do now, stepped only while a round plays. */
   private zombieObjective: ZombieObjective = startZombieObjective(0);
   private zombieHorde: number[] = [];
   private nextHordeTick = 0;
   private duskAt: number | null = null;
-  /** Processo zumbi: the first illness and infections passed by claws this round. */
+  /** Zombie process: the first illness and infections passed by claws this round. */
   private readonly infections = new Map<number, Infection>();
-  /** Processo zumbi: survivors who rose as zombies this round. They go back to their side when the round or the match ends. */
+  /** Zombie process: survivors who rose as zombies this round. They go back to their side when the round or the match ends. */
   private readonly risen = new Set<number>();
   private lead: LeadState = { announced: null, at: -Infinity };
   readonly teamScores = [0, 0];
@@ -1086,7 +1086,7 @@ export class Game {
     return n;
   }
 
-  /** Smaller team, ties go to the team that is behind on score. In processo zumbi a person fills the survivors (see `addBot`). */
+  /** Smaller team, ties go to the team that is behind on score. In zombie process a person fills the survivors (see `addBot`). */
   private pickTeam(except?: ServerPlayer): number {
     if (this.mode === 'zumbi') return this.zombieSideFor(this.botList().length > 0);
     const a = this.teamSize(0, except);
@@ -1104,7 +1104,7 @@ export class Game {
       const j = Math.floor(this.random() * (i + 1));
       [list[i], list[j]] = [list[j], list[i]];
     }
-    // A processo zumbi round sets its own sides when it opens (`openZombieRound`), so everybody starts on the survivors' side.
+    // A zombie process round sets its own sides when it opens (`openZombieRound`), so everybody starts on the survivors' side.
     if (this.mode === 'zumbi') {
       for (const p of list) p.team = SURVIVOR_TEAM;
       return;
@@ -1116,7 +1116,7 @@ export class Game {
 
   switchTeam(p: ServerPlayer, team: number): void {
     if (!isTeamMode(this.mode) || this.phase === 'podium' || p.team === team || (team !== 0 && team !== 1)) return;
-    if (this.liveElimination() || this.mode === 'zumbi') return; // the sides of processo zumbi follow its head count
+    if (this.liveElimination() || this.mode === 'zumbi') return; // the sides of zombie process follow its head count
     // only toward the smaller side, like CS's team balance
     if (this.teamSize(team) >= this.teamSize(p.team)) return;
     this.dropObjective(p);
@@ -1725,7 +1725,7 @@ export class Game {
   }
 
   /**
-   * Who may take a place in the round now. In processo zumbi the calm takes arrivals from start to end, as survivors, and
+   * Who may take a place in the round now. In zombie process the calm takes arrivals from start to end, as survivors, and
    * once the first zombie rose anyone new joins the horde (see `spawnOnEntry`) at any moment, since the round can last eight minutes.
    */
   private mayEnterRound(p: ServerPlayer): boolean {
@@ -1828,7 +1828,7 @@ export class Game {
     if (score >= ELIMINATION_WIN_ROUNDS) this.endPending = true;
   }
 
-  // ------------------------------------------------------------ processo zumbi
+  // ------------------------------------------------------------ zombie process
 
   private isZombie(p: ServerPlayer): boolean {
     return this.mode === 'zumbi' && p.team === ZOMBIE_TEAM;
@@ -2033,7 +2033,7 @@ export class Game {
     };
   }
 
-  /** The map's antidote cabinets, which only processo zumbi serves. */
+  /** The map's antidote cabinets, which only zombie process serves. */
   private antidotes(): readonly AntidotePoint[] {
     return this.mode === 'zumbi' ? this.map.antidotes ?? [] : [];
   }
@@ -2793,7 +2793,7 @@ export class Game {
     return this.escapes[this.worlds.indexOf(this.world)] ?? null;
   }
 
-  /** The escape the survivor bots read: only while a processo zumbi round plays past its calm, with the first zombie up. */
+  /** The escape the survivor bots read: only while a zombie process round plays past its calm, with the first zombie up. */
   /** What the bots know of the cards: which one each place asks for, who holds one, and where the others lie. */
   private botCardAccess(): CardAccess {
     const base = this.base;
@@ -2834,7 +2834,7 @@ export class Game {
     return { level: this.baseAir(clockMs)?.dustDevil ?? 0, clockMs };
   }
 
-  /** The climate of the base now: a clear day while a processo zumbi round is still calm (`roundClimateAt`). */
+  /** The climate of the base now: a clear day while a zombie process round is still calm (`roundClimateAt`). */
   private baseAir(at = this.now()) {
     const { weather } = this.map;
     if (!weather) return null;
@@ -2847,7 +2847,7 @@ export class Game {
   }
 
   /**
-   * The conversation of processo zumbi: the living zombies talk where a person can hear them, one pair and one line at a
+   * The conversation of zombie process: the living zombies talk where a person can hear them, one pair and one line at a
    * time for the whole map (`ZombieTalkDirector`). It is reset when a round ends, so the next one starts its own cooldown.
    */
   private stepZombieTalk(): void {

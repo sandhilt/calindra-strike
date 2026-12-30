@@ -49,7 +49,7 @@ export function deathLookTarget(
   return nearest;
 }
 
-/** `team` is the viewer's side: a zombie of processo zumbi respawns inside the round, so it never watches one out. */
+/** `team` is the viewer's side: a zombie of zombie process respawns inside the round, so it never watches one out. */
 export function canWatchEliminationRound(match: Pick<MatchInfo, 'mode' | 'phase'>, round: EliminationSnapshot | undefined, alive: boolean, team = -1): boolean {
   return round !== undefined && waitsOutRound(match.mode, match.phase, alive, team);
 }

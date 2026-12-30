@@ -590,7 +590,7 @@ export class Sfx {
   }
 
   /**
-   * A zombie's line of processo zumbi, voiced where it stands (`babble-voice.ts`). One line is voiced at a time: the next
+   * A zombie's line of zombie process, voiced where it stands (`babble-voice.ts`). One line is voiced at a time: the next
    * one cuts the last short. It is quieter with distance, like the other sounds of the yard.
    */
   zombieTalk(pos: Pos, text: string, speaker: number): void {

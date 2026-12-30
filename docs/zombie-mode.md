@@ -1,4 +1,4 @@
-# Processo zumbi: decisions
+# Zombie process: decisions
 
 What the owner asked for and decided about the zombie mode and its two maps, so a later change does not undo it by accident. How the code works is in [game-modes.md](game-modes.md), the maps in [maps.md](maps.md), the bots in [bots-and-mcp.md](bots-and-mcp.md).
 
@@ -8,7 +8,7 @@ Each section separates two kinds of rule. **Decided** came from the owner: ask b
 
 Decided:
 
-- The mode is **processo zumbi**. The survivors are the **Task Manager Force** and the zombies are the **Tsunami de zumbis**.
+- The mode is **zombie process** (the owner asked for an English name on 2026-12-30; it was "processo zumbi"). The id stays `zumbi`, as in `GAME_MODES`. The survivors are the **Task Manager Force** and the zombies are the **Tsunami de zumbis**.
 - The goal is to survive and reboot the system.
 - The alarm says that the dog that eats branches is loose.
 - There are two maps: **Sala de Servidores** (a data centre with ducts) and **Base Militar** (a very dark military base).

@@ -8,7 +8,7 @@ export const REBOOT_HOLD_MS = ZOMBIE_REBOOT_HOLD_TICKS * TICK_MS;
 
 const seconds = (ms: number): number => Math.max(0, Math.ceil(ms / 1000));
 
-/** What the viewer is doing in processo zumbi, as the badge over the HUD: null outside the mode or while no round plays. */
+/** What the viewer is doing in zombie process, as the badge over the HUD: null outside the mode or while no round plays. */
 export function zombieRole(round: ZombieSnapshot | null, team: number): BombRole | null {
   if (!round) return null;
   if (team === ZOMBIE_TEAM) {
@@ -75,7 +75,7 @@ export function infectionHud(inf: readonly [number, number] | undefined, now: nu
 }
 
 /**
- * The sky of a processo zumbi round: the day wears down to night from the first rise (`zombieDayCycle`), with no
+ * The sky of a zombie process round: the day wears down to night from the first rise (`zombieDayCycle`), with no
  * eclipse and this full moon, since the server draws no eclipse in this mode.
  */
 export const ZOMBIE_MOON: MoonPhase = 'full';
@@ -84,7 +84,7 @@ export function zombieSkyCycle(round: ZombieSnapshot, now: number): DayCycle {
   return zombieDayCycle(round.dusk ?? null, now);
 }
 
-/** What the player is standing at in processo zumbi, as the client reads it from its own copy of the map. */
+/** What the player is standing at in zombie process, as the client reads it from its own copy of the map. */
 export interface ZombieReach {
   readonly alive: boolean;
   readonly zombie: boolean;

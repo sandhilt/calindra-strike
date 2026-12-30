@@ -5,7 +5,7 @@ import {
 import { STANCE, type Stance } from './stance.ts';
 
 /**
- * A survivor's infection in processo zumbi: claws fill the meter, the full meter starts a cough, the cough ends in a fall
+ * A survivor's infection in zombie process: claws fill the meter, the full meter starts a cough, the cough ends in a fall
  * and the fallen rises on the zombie team. `by` is the zombie whose claw filled the meter, null for the first ill of the round.
  */
 export type Infection =

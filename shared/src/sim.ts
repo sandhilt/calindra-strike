@@ -106,11 +106,11 @@ export interface PlayerState {
   gold: boolean;
   /** Carries an Eu Entrego backpack, which slows them (`carrySpeedMult`). Set by the server from the flag state. */
   carrying: boolean;
-  /** Processo zumbi: the infection meter is full, so this player coughs and walks slower (`infectionSpeedMult`). Set by the server. */
+  /** Zombie process: the infection meter is full, so this player coughs and walks slower (`infectionSpeedMult`). Set by the server. */
   coughing: boolean;
   /** The first illness roots the player while leaving view and weapons under their control. */
   rooted: boolean;
-  /** Processo zumbi: down on the floor with the infection. Every command lies still (`applyCmd`). Set by the server. */
+  /** Zombie process: down on the floor with the infection. Every command lies still (`applyCmd`). Set by the server. */
   fallen: boolean;
   /** Share of the walking speed the ground leaves this player: less in deep water, cold or a shock, and 0 for one frozen stiff, who does nothing. Set by the server. */
   pace: number;

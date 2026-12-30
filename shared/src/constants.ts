@@ -355,7 +355,7 @@ export const ELIMINATION_ENTRY_MS = 30_000; // tuning value: how long a round st
 export const ELIMINATION_PAUSE_MS = 4_000;
 export const ELIMINATION_ROUND_MS = 90_000; // tuning value
 
-// --- processo zumbi (every number here is a tuning value) ---
+// --- zombie process (every number here is a tuning value) ---
 export const ZOMBIE_CALM_TICKS = 18 * TICK_RATE; // time before the first cough (18 s)
 export const ZOMBIE_HORDE_GAP_TICKS = 2.5 * TICK_RATE; // between arrivals (2.5 s)
 export const ZOMBIE_DUSK_MS = 70_000; // from day at the first rise to full night

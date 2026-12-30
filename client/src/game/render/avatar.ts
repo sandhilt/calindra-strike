@@ -173,11 +173,11 @@ export interface AvatarPose {
   shieldUp?: boolean;
   /** Sitting on a seat (a food court chair or bench): hips on the seat, thighs forward, shins down, over `SEAT_BLEND_SECONDS`. Absent counts as false. */
   seated?: boolean;
-  /** Processo zumbi: seconds since this player's cough began. The body hunches and jerks on the server's own cough timeline. Absent: not coughing. */
+  /** Zombie process: seconds since this player's cough began. The body hunches and jerks on the server's own cough timeline. Absent: not coughing. */
   coughFor?: number;
-  /** Processo zumbi: down with the infection, limp on the floor until it rises as a zombie. Absent counts as false. */
+  /** Zombie process: down with the infection, limp on the floor until it rises as a zombie. Absent counts as false. */
   fallen?: boolean;
-  /** Processo zumbi: seconds since this player got up as a zombie. Absent: they did not. */
+  /** Zombie process: seconds since this player got up as a zombie. Absent: they did not. */
   risingFor?: number;
 }
 

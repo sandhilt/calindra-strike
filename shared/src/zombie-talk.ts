@@ -10,7 +10,7 @@ import {
 } from './constants.ts';
 
 /**
- * Zombie talk of processo zumbi: two undead trade lines in a dry IT-support chat, one conversation for the whole map. The
+ * Zombie talk of zombie process: two undead trade lines in a dry IT-support chat, one conversation for the whole map. The
  * server picks the pair and the line and sends a short row for it (`zt` in the snapshot); each client draws the speaker's
  * bubble and plays its babble voice, and a line is heard and read only on the same storey and within
  * `ZOMBIE_TALK_AUDIBLE_UNITS`, never through a floor. The texts are verbatim from the approved preview.

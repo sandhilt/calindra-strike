@@ -494,7 +494,7 @@ const CLEAR_CLIMATE: ClimateAt = (_serverMs, into) => {
 };
 
 /**
- * The climate of a map while a processo zumbi round is still calm, before the first zombie rises: the calm start is a
+ * The climate of a map while a zombie process round is still calm, before the first zombie rises: the calm start is a
  * clear day (docs/zombie-mode.md), whatever the pool says. Server and client read the same function.
  */
 export function roundClimateAt(climateAt: ClimateAt, calm: boolean): ClimateAt {

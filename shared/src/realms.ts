@@ -33,7 +33,7 @@ export const FACTIONS = [
   { name: 'Tsunami de zumbis', of: 'do Tsunami de zumbis', color: '#c93a2e' },
 ] as const;
 export const FACTION_ID_BASE = 100;
-/** Both sides of every processo zumbi match, survivors first. */
+/** Both sides of every zombie process match, survivors first. */
 export const ZOMBIE_FACTIONS: readonly [number, number] = [FACTION_ID_BASE, FACTION_ID_BASE + 1];
 
 /** The side behind a wire id, or undefined for an id this build does not know. */

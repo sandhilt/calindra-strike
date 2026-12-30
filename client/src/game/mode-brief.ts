@@ -67,7 +67,7 @@ export const MODE_BRIEFS: Record<GameMode, ModeBrief> = {
   },
   zumbi: {
     icon: 'bug',
-    title: 'Processo zumbi',
+    title: 'Zombie process',
     text: 'Task Manager Force: sobreviva até o terminal abrir e segure a tecla de usar nele para reiniciar o sistema. Tsunami de zumbis: ataque com o martelo e infecte todos antes disso.',
   },
 };

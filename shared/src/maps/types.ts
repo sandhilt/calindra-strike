@@ -227,9 +227,9 @@ export interface MapDef {
    * back inside the duct from it: that is where a zombie respawns out of the mouth.
    */
   ductMouths?: readonly (Vec3 & { yaw: number })[];
-  /** Where survivors board after the reboot in processo zumbi, at floor height. Without one the finished reboot wins the round. */
+  /** Where survivors board after the reboot in zombie process, at floor height. Without one the finished reboot wins the round. */
   escape?: Vec3;
-  /** The antidote cabinets of processo zumbi: the floor point under each, and the way its doors face (player yaw). */
+  /** The antidote cabinets of zombie process: the floor point under each, and the way its doors face (player yaw). */
   antidotes?: readonly (Vec3 & { yaw: number })[];
   deliveries: readonly DeliverySpot[];
   id: string;

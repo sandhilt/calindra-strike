@@ -3,7 +3,7 @@ import type { Infection } from './infection.ts';
 import type { Vec3 } from './math.ts';
 
 /**
- * The antidote cabinets of a map in processo zumbi: a fixed floor point a survivor holds USE at to wash the infection
+ * The antidote cabinets of a map in zombie process: a fixed floor point a survivor holds USE at to wash the infection
  * out before it fills. Each cabinet holds one dose and mixes the next over `ANTIDOTE_COOLDOWN_TICKS`.
  */
 export type AntidotePoint = Vec3;

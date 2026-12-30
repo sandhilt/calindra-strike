@@ -91,7 +91,7 @@ function holdTerminal(game: Game, p: ServerPlayer, count: number, buttons: numbe
 
 const atTerminal = (p: ServerPlayer) => Object.assign(p.state, { x: 0, y: 0, z: 60, vx: 0, vz: 0, onGround: true });
 
-describe('processo zumbi calm', () => {
+describe('zombie process calm', () => {
   it('opens calm: everyone on foot as a survivor, scattered over the floor, with no alarm and no zombie', () => {
     const { game, side, events, everyone, snap } = setup(5);
     assert.equal(game['zombieObjective'].phase, 'calm');
@@ -247,7 +247,7 @@ describe('processo zumbi calm', () => {
   });
 });
 
-describe('processo zumbi round', () => {
+describe('zombie process round', () => {
   it('brings a dead zombie back out of a duct mouth after 5 seconds, and never a dead survivor', () => {
     const { game, run, side } = setup(5);
     untilRise(game, run);

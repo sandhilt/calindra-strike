@@ -5,7 +5,7 @@ import { timeOfDay } from '../mcp/view.ts';
 
 const NOW = 3 * DAY_CYCLE_MS + 1234;
 
-test('the light an agent reads is the shared clock outside a processo zumbi round', () => {
+test('the light an agent reads is the shared clock outside a zombie process round', () => {
   const { phase, next, blend } = dayCycleAt(NOW);
   assert.deepEqual(timeOfDay(NOW), { phase, next, blend: Math.round(blend * 100) / 100 });
 });

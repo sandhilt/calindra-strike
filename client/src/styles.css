@@ -951,7 +951,7 @@ input:focus-visible {
 
 .stamina.level-winded .stamina-track { animation: stamina-pulse 0.55s ease-in-out infinite alternate; }
 
-/* The viewer's own infection in processo zumbi: over the stamina bar and the line of the use key, hidden until a claw lands. */
+/* The viewer's own infection in zombie process: over the stamina bar and the line of the use key, hidden until a claw lands. */
 .infection {
   --level: #ffb020;
   position: absolute;
@@ -3425,7 +3425,7 @@ input:focus-visible {
 /* Wide enough for "Svartalfheim venceu" on one line; a narrow window still wraps it. */
 .event-banner[data-skin="round"] { width: max-content; text-align: center; }
 .event-banner[data-skin="round"][data-tone="draw"] { --tone: var(--muted, #9b9b94); }
-/* The alarm of processo zumbi: the siren's caption, red on black, while the siren runs. */
+/* The alarm of zombie process: the siren's caption, red on black, while the siren runs. */
 .event-banner[data-skin="alarm"] {
   --tone: #ff2a24;
   color: #fff;

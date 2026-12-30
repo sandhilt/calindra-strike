@@ -5,7 +5,7 @@ import { ZOMBIE_MOON, zombieSkyCycle } from '../src/game/zombie.ts';
 
 const round = (over: Partial<ZombieSnapshot> = {}): ZombieSnapshot => ({ phase: 'calm', until: 0, ...over });
 
-describe('the sky of a processo zumbi round', () => {
+describe('the sky of a zombie process round', () => {
   it('is the calm day while nobody has risen, whatever the shared clock says', () => {
     for (const now of [0, DAY_CYCLE_MS / 3, DAY_CYCLE_MS / 2, DAY_CYCLE_MS * 0.9]) {
       assert.deepEqual(zombieSkyCycle(round(), now), { phase: 'day', next: 'afternoon', blend: 0 }, `at ${now} ms`);

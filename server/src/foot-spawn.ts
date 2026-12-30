@@ -17,7 +17,7 @@ const taken = (at: Vec3, others: readonly Vec3[]): boolean =>
   others.some((o) => Math.hypot(o.x - at.x, o.z - at.z) < FOOTING_CLEARANCE_UNITS && Math.abs(o.y - at.y) < FOOTING_CLEARANCE_UNITS);
 
 /**
- * Opening places for the survivors of a processo zumbi round: spread over the floor the terminal stands on, outside the
+ * Opening places for the survivors of a zombie process round: spread over the floor the terminal stands on, outside the
  * ducts and lift shafts. Each place is a random draw among the spots at least `gap` from every place taken, so people
  * land in different parts of the floor; the gap relaxes (ZOMBIE_SCATTER_RELAX) only when none is left, on a crowded map.
  */

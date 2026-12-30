@@ -11,7 +11,7 @@ const terminal = { x: 0, y: 0, z: 0 };
 const operator: SurvivorActor = { id: 1, using: true, onGround: true, x: 60, y: 0, z: 0 };
 const open: ZombieObjective = { phase: 'reboot', hold: null };
 
-test('only a map with a terminal plays processo zumbi', () => {
+test('only a map with a terminal plays zombie process', () => {
   assert.deepEqual(getMaps().filter((m) => modeFitsMap('zumbi', m)).map((m) => m.id), ['servidores', 'base']);
 });
 

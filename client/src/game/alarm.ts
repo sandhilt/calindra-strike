@@ -1,7 +1,7 @@
 import type { AlarmEvent } from '@calindra-strike/shared';
 
 /**
- * The server room alarm of processo zumbi: a siren synthesized at runtime (`Sfx.siren`), a spoken warning and the
+ * The server room alarm of zombie process: a siren synthesized at runtime (`Sfx.siren`), a spoken warning and the
  * caption on the big banner. The same words every time, so a player learns what the siren means.
  */
 export const ALARM_CAPTION = 'Atenção! O cachorro que come branch está solto!';

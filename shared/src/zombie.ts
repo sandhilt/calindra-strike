@@ -7,7 +7,7 @@ import type { Vec3 } from './math.ts';
 import type { PlayerState } from './sim.ts';
 import { WEAPON, type WeaponId } from './weapons.ts';
 
-/** The two sides of processo zumbi: Task Manager Force and Tsunami de zumbis. */
+/** The two sides of zombie process: Task Manager Force and Tsunami de zumbis. */
 export const SURVIVOR_TEAM = 0;
 export const ZOMBIE_TEAM = 1;
 
@@ -140,7 +140,7 @@ export function drawZombieHorde(players: readonly { id: number; bot: boolean }[]
   return Array.from({ length: count }, () => bots.splice(Math.floor(random() * bots.length), 1)[0].id);
 }
 
-/** Whether a round puts this side back on its feet before the round ends: only the zombies of processo zumbi. */
+/** Whether a round puts this side back on its feet before the round ends: only the zombies of zombie process. */
 export const respawnsInRound = (mode: string, team: number): boolean => mode === 'zumbi' && team === ZOMBIE_TEAM;
 
 /** Whether a mode starts its players on the ground instead of in a glider over the map. */

@@ -10,7 +10,7 @@ type Snap = Extract<ServerMsg, { t: 'snap' }>;
 const baseMap = getMaps().find((m) => m.id === 'base') as MapDef;
 const barriers = baseMap.barriers ?? [];
 
-/** A processo zumbi round on the base with `people` players in it, each one's messages kept. */
+/** A zombie process round on the base with `people` players in it, each one's messages kept. */
 function setup(people: number) {
   const game = new Game({ maxPlayers: 12, matchMs: 600_000, podiumMs: 5000, warmupMinPlayers: people, modes: 'zumbi', maps: ['base'], random: seededRandom(4) });
   const inbox = new Map<ServerPlayer, ServerMsg[]>();

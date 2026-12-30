@@ -103,7 +103,7 @@ it('plays whole matches with bots on both sides: rounds end, zombies leave the d
 /** The yaw that looks from `from` at `to`, in the game's convention (see `anglesTo`). */
 const facing = (from: { x: number; z: number }, to: { x: number; z: number }) => Math.atan2(from.x - to.x, from.z - to.z);
 
-/** Processo zumbi with the first ill rising or not: `calm` is the bots' view of the round before the rise. */
+/** Zombie process with the first ill rising or not: `calm` is the bots' view of the round before the rise. */
 const navGrid = new NavGrid(world, map);
 const roundEnv = (players: BotAgent[], tick: number, calm: BotEnv['calm']): BotEnv => ({
   world, nav: navGrid, tick, now: Math.round(tick * TICK_MS), mode: 'zumbi', random: () => 0.5, players, airdrops: [],

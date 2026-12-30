@@ -42,7 +42,7 @@ export type ClientMsg =
   | { t: 'radio'; line: number }
   | { t: 'team'; team: number }
   | { t: 'vote'; option: number }
-  /** A cab order in processo zumbi's base: up or down one stop from inside the cab, or a call to the caller's stop. */
+  /** A cab order in zombie process's base: up or down one stop from inside the cab, or a call to the caller's stop. */
   | { t: 'lift'; order: LiftOrder };
 
 const isInt = (v: unknown, lo: number, hi: number): v is number =>
@@ -162,7 +162,7 @@ export const MODE_LABEL: Record<GameMode, string> = {
   carrapeta: 'Carrapeta Dourada',
   lms: 'Último homem a sair do escritório',
   gincana: 'Gincana da Calindra',
-  zumbi: 'processo zumbi',
+  zumbi: 'zombie process',
 };
 
 /**
@@ -183,7 +183,7 @@ export const MODE_RULES = {
   almoco: { label: MODE_LABEL.almoco, teams: true, killScore: false, objective: true, economy: true, airdrops: true, loot: 'timed' },
 } as const;
 /**
- * The modes played in rounds where a death is for good: LMS, Gincana and processo zumbi, whose zombies are the exception
+ * The modes played in rounds where a death is for good: LMS, Gincana and zombie process, whose zombies are the exception
  * and come back inside the round. They share the round state (`el`), the pause, the entry window and the round limit.
  */
 export function isEliminationMode(mode: GameMode): boolean { return mode === 'lms' || mode === 'gincana' || mode === 'zumbi'; }
@@ -230,7 +230,7 @@ export interface MatchInfo {
   shield?: boolean;
   /** The server's weather seed (`weatherAt`): every client and bot reads the same climate from it. Absent on older servers: 0, the fixed table. */
   weatherSeed?: number;
-  /** The id (`REALMS`, or `FACTIONS` in processo zumbi) each team plays as in this match, team 0 first. Fixed for the match. Absent on older servers: the legacy names (`LEGACY_TEAMS`). */
+  /** The id (`REALMS`, or `FACTIONS` in zombie process) each team plays as in this match, team 0 first. Fixed for the match. Absent on older servers: the legacy names (`LEGACY_TEAMS`). */
   realms?: [number, number];
   economy?: { buyWindowMs: number; balanceStepMs: number }; // present when the buy menu runs in this match: buyWindowMs is the time after a spawn to buy, balanceStepMs the window the spendable balance holds one quote factor for
 }
@@ -323,10 +323,10 @@ export type ServerMsg =
   // The stance is in the flags: RF_PRONE, else RF_DUCK (crouch), else standing; read it with stanceFromFlags. RF_SPRINT and RF_SLIDE mark the run and the slide, RF_AIM the held aim (RF_ZOOM is the AWP scope).
   // su: one entry per supply stand of the map, 0 while it is full or the server ms when it fills again.
   // lb: the loot bags on the floor (LMS and Gincana, [] otherwise), one lootRow per bag: [id, x, y, z, w]; decode with lootFromRow. Additive: older clients ignore it.
-  // zu (processo zumbi, only while a round plays): the phase, its deadline and the reboot under way. Additive.
-  // inf (processo zumbi, own player only, absent at zero): [percent, untilMs], untilMs being the end of the cough, or the
+  // zu (zombie process, only while a round plays): the phase, its deadline and the reboot under way. Additive.
+  // inf (zombie process, own player only, absent at zero): [percent, untilMs], untilMs being the end of the cough, or the
   // rise once fallen, and 0 while the meter fills. The stage itself is in `me` (coughing, fallen). Additive.
-  // an (processo zumbi): one entry per antidote cabinet of the map, 0 while it holds a dose or the server ms it holds the next. Additive.
+  // an (zombie process): one entry per antidote cabinet of the map, 0 while it holds a dose or the server ms it holds the next. Additive.
   // ex is the Entrega Expressa deadline in server ms, or 0 while off.
   // dk (base, the support desk on the two-way radio, absent while the line is free): [seq, script, line, untilMs]. The script is
   // an index in `DESK_SCRIPTS`, the line the one on the air, untilMs its server end. The same for everybody. Additive.
@@ -525,9 +525,9 @@ export const RF_SHIELD = 8192;
 export const RF_SHIELD_UP = 16384;
 /** The player has armour left, so it wears the vest. Only this bit goes out: how much armour is left stays private. */
 export const RF_VEST = 32768;
-/** Processo zumbi: the infection is full and the player coughs, about to fall. */
+/** Zombie process: the infection is full and the player coughs, about to fall. */
 export const RF_COUGH = 65536;
-/** Processo zumbi: the player lies on the floor, eyes closed, about to rise as a zombie. Nobody can hurt them. */
+/** Zombie process: the player lies on the floor, eyes closed, about to rise as a zombie. Nobody can hurt them. */
 export const RF_FALLEN = 131072;
 
 export function stanceFromFlags(flags: number): Stance {

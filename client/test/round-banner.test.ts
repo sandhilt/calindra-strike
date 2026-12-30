@@ -81,7 +81,7 @@ test('the round-end banner waits behind Black Friday and shares the lead\'s rank
   assert.deepEqual(dropEventBanner({ shown: lead(1), queued: round(2) }, 'round'), { shown: lead(1), queued: null });
 });
 
-test('a processo zumbi round nobody won was void, not a draw', () => {
+test('a zombie process round nobody won was void, not a draw', () => {
   const moment = (mode: GameMode): RoundMoment => ({ mode, number: 2, winner: null, viewer: 0, winnerName: '', winnerColor: '', matchEnds: false });
   assert.equal(roundBanner(moment('zumbi'))?.title, 'Rodada anulada', 'no zombie was connected, so the round counted for nobody');
   assert.equal(roundBanner(moment('lms'))?.title, 'Empate');

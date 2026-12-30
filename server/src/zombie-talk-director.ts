@@ -20,7 +20,7 @@ export interface ZombieTalkOptions {
 }
 
 /**
- * One conversation of processo zumbi at a time for the whole map. Idle, it waits out a cooldown and then looks for a
+ * One conversation of zombie process at a time for the whole map. Idle, it waits out a cooldown and then looks for a
  * pair of zombies that a person can hear (`talkPairs`); speaking, it gives each line its time and a pause, and gives the
  * next line to the other zombie. A speaker who is cut down ends it, and the partner says one reaction, once. The server
  * only tells which line is on the air (`snapshot`); each client draws and voices it.

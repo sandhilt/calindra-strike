@@ -25,7 +25,7 @@ test('the yard is a few draw calls with no coplanar face and no light', (t) => {
     assert.ok(!(o instanceof THREE.Light));
     if (o instanceof THREE.Mesh) draws++;
   });
-  assert.ok(draws <= 5, `${draws} draw calls`);
+  assert.ok(draws <= 6, `${draws} draw calls`);
   assert.deepEqual(coplanarFaces(view.group).map(({ a, b, at }) => [a.name, b.name, at]), []);
 });
 

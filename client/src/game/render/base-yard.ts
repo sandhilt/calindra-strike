@@ -254,6 +254,62 @@ function dishGeometry(): THREE.BufferGeometry {
   return merged;
 }
 
+/**
+ * The infirmary, authored in game units for the half with z < 0 and turned half a circle for the morgue: a red cross on each
+ * side wall and one on the back wall, IV stands between the beds, a monitor on the back wall and blood on the floor.
+ */
+const CROSS_COLOR = 0xc3221a;
+const CROSS_WHITE = 0xdfe6e0;
+const SCREEN_COLOR = 0x0c2a22;
+const IV_BAG_COLOR = 0xb9e6ff;
+const BLOOD_COLOR = 0x3d0d0a;
+const CROSS_WIDTH_UNITS = 42;
+const CROSS_LIFT_UNITS = 1.2;
+const INFIRMARY_WEST_X = -397.5;
+const INFIRMARY_BACK_Z = -1825;
+const IV_STAND_X_UNITS = [-196, -56, 84, 224] as const;
+const IV_Z_UNITS = -1806;
+const BLOOD_STAINS: readonly { x: number; z: number; radius: number }[] = [
+  { x: -42, z: -1666, radius: 36 }, { x: 84, z: -1624, radius: 25 }, { x: -322, z: -1652, radius: 28 },
+];
+
+/** The transform of a piece authored on the half at `side`: the mirror half is the same piece turned half a circle. */
+function halfAt(side: Side, x: number, y: number, z: number, yaw = 0): THREE.Matrix4 {
+  return new THREE.Matrix4().makeTranslation(x * side, y, z * side)
+    .multiply(new THREE.Matrix4().makeRotationY(yaw + (side > 0 ? 0 : Math.PI)));
+}
+
+/** A red cross on a white plate; the cross stands a little in front of the plate so the two never z-fight. */
+function addCross(lit: ColoredBuilder, side: Side, x: number, y: number, z: number, yaw: number): void {
+  const plate = halfAt(side, x, y, z, yaw);
+  const size = CROSS_WIDTH_UNITS;
+  lit.addMatrix(new THREE.PlaneGeometry(size, size), CROSS_WHITE, plate);
+  const front = new THREE.Matrix4().makeTranslation(0, 0, CROSS_LIFT_UNITS);
+  lit.addMatrix(new THREE.PlaneGeometry(size * 0.7, size * 0.24), CROSS_COLOR, plate.clone().multiply(front));
+  lit.addMatrix(new THREE.PlaneGeometry(size * 0.24, size * 0.7), CROSS_COLOR, plate.clone().multiply(front));
+}
+
+function addInfirmary(body: ColoredBuilder, lit: ColoredBuilder, decal: ColoredBuilder): void {
+  for (const side of SIDES) {
+    addCross(lit, side, INFIRMARY_WEST_X, 126, -1753, Math.PI / 2);
+    addCross(lit, side, -INFIRMARY_WEST_X, 126, -1753, -Math.PI / 2);
+    addCross(lit, side, -130, 112, INFIRMARY_BACK_Z, 0);
+    for (const x of IV_STAND_X_UNITS) {
+      const stand = halfAt(side, x, 0, IV_Z_UNITS);
+      body.addMatrix(new THREE.CylinderGeometry(1.7, 1.7, 78, 6), STEEL_COLOR, stand.clone().multiply(at(0, 39, 0)));
+      lit.addMatrix(new THREE.BoxGeometry(12.6, 14, 5.6), IV_BAG_COLOR, stand.clone().multiply(at(0, 72, 0)));
+      lit.addMatrix(new THREE.BoxGeometry(31, 22, 5.6), SCREEN_COLOR, halfAt(side, x - 11, 60, INFIRMARY_BACK_Z + 2.8));
+    }
+    for (const stain of BLOOD_STAINS) {
+      const flat = new THREE.Matrix4().makeTranslation(stain.x * side, 1, stain.z * side)
+        .multiply(new THREE.Matrix4().makeRotationY(side > 0 ? 0 : Math.PI))
+        .multiply(new THREE.Matrix4().makeScale(1, 1, 0.6))
+        .multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2));
+      decal.addMatrix(new THREE.CircleGeometry(stain.radius, 18), BLOOD_COLOR, flat);
+    }
+  }
+}
+
 interface SteamPuff {
   readonly sprite: THREE.Sprite;
   readonly x: number;
@@ -281,11 +337,14 @@ export class BaseYardView {
     for (const [cx, cz] of TOWER_CENTRES) addCoolingTower(towers, lit, cx, cz);
     addLightPoles(fixtures, lit);
     addCanopy(fixtures);
+    const blood = new ColoredBuilder();
+    addInfirmary(fixtures, lit, blood);
     for (const crate of crates) if (crate.mat === 'crate' && !crate.visible) addPalletCargo(fixtures, crate);
     const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
     this.addMesh('yard-towers', towers.merge(), painted);
     this.addMesh('yard-fixtures', fixtures.merge(), painted);
     this.addMesh('yard-lit', lit.merge(), new THREE.MeshBasicMaterial({ vertexColors: true }));
+    this.addMesh('yard-blood', blood.merge(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
     this.addDishes();
 
     for (const [cx, cz] of TOWER_CENTRES) {

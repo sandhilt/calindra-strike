@@ -18,6 +18,7 @@ test('the base map has crawl vents, and a civilian on their floor crawls under t
   const middle = { x: (roof.minX + roof.maxX) / 2, z: (roof.minZ + roof.maxZ) / 2 };
   assert.equal(isCrawling(roofs, { ...middle, y: 0 }), true);
   assert.equal(isCrawling(roofs, { ...middle, y: roof.y + 10 }), false, 'a civilian above the roof stands');
+  assert.equal(isCrawling(roofs, { ...middle, y: roof.y - 240 }), false, 'a civilian on the level below stands');
 });
 
 test('a civilian in the open room beside the vents stands', () => {

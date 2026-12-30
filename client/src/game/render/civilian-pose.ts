@@ -37,9 +37,9 @@ export function crawlRoofsOf(boxes: readonly Box[]): readonly CrawlRoof[] {
     .map((b) => ({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, y: b.min.y }));
 }
 
-/** True when the civilian stands on the floor of a crawl vent, under its roof. */
+/** True when the civilian stands on the floor of a crawl vent, right under its roof and not on a level below it. */
 export function isCrawling(roofs: readonly CrawlRoof[], at: Vec3): boolean {
-  return roofs.some((r) => at.y < r.y && at.x >= r.minX && at.x <= r.maxX && at.z >= r.minZ && at.z <= r.maxZ);
+  return roofs.some((r) => at.y < r.y && at.y > r.y - CRAWL_ROOF_MAX_Y - 1 && at.x >= r.minX && at.x <= r.maxX && at.z >= r.minZ && at.z <= r.maxZ);
 }
 
 /** The yaw that faces the player from the civilian's place. */

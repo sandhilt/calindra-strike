@@ -73,6 +73,8 @@ export interface QualityProfile {
   envMapPx: number;
   /** Light ray-marched lighting, on only where the graphics card supports it. */
   lightRt: boolean;
+  /** Base Militar's nearby real ceiling lights. High has six; low and performance build none. */
+  lampLights: number;
   /**
    * Carrapeta holder's floor ring and the dropped beam of light, on for high and low. The dropped spinning top and the
    * holder's flame aura are not gated here: every tier draws them (`CarrapetaView`), the flame as one shared mesh.
@@ -194,6 +196,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     shadowMapPx: 2048,
     envMapPx: 256,
     lightRt: true,
+    lampLights: 6,
     carrapetaAura: true,
     carrapetaGlowPulse: true,
     carrapetaBlastParticles: true,
@@ -247,6 +250,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     shadowMapPx: 1024,
     envMapPx: 256,
     lightRt: false,
+    lampLights: 0,
     carrapetaAura: true,
     carrapetaGlowPulse: true,
     carrapetaBlastParticles: false,
@@ -300,6 +304,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     shadowMapPx: 1024,
     envMapPx: 64,
     lightRt: false,
+    lampLights: 0,
     carrapetaAura: false,
     carrapetaGlowPulse: false,
     carrapetaBlastParticles: false,

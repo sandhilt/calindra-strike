@@ -4,10 +4,13 @@ import { TICK_RATE, mineLampCycle, mineLampFailureLevel } from '@calindra-strike
 import type {
   BaseCageDef,
   BaseLampDef,
+  Box,
+  Vec3,
   BaseSignDef,
   BaseSignKind,
 } from '@calindra-strike/shared';
 import { DEFAULT_QUALITY, QUALITY, type QualityProfile } from './quality.ts';
+import { LampLights } from './lamp-lights.ts';
 
 /** Placements consumed by `SceneryView`; every field is optional so subsets can be rendered or tested in isolation. */
 export interface SceneryPlaces {
@@ -587,7 +590,7 @@ function buildCageGeometries(cage: BaseCageDef): { steel: THREE.BufferGeometry; 
 
 /**
  * Base Militar static scenery: Portuguese warning signs (single packed atlas), ceiling lamps across corridors, vents,
- * rooms, underground levels and mine (instanced glow meshes + quality-gated additive halo points, zero real lights),
+ * rooms, underground levels and mine (instanced glow meshes, halos and high-tier nearby lights),
  * and the broken dog containment cage on S4.
  */
 export class SceneryView {
@@ -605,17 +608,24 @@ export class SceneryView {
   private haloMaterial: THREE.PointsMaterial | null = null;
   private haloTexture: THREE.DataTexture | null = null;
   private haloColorAttr: THREE.BufferAttribute | null = null;
+  private lampLights: LampLights | null = null;
+  private readonly boxes: readonly Box[];
+  private readonly floors: readonly { y: number }[];
 
   private readonly scratchRgb: LampRgb = { r: 1, g: 1, b: 1, halo: 1 };
   private readonly scratchColor = new THREE.Color();
   private lastTick = 0;
   private lastPowered = true;
+  private lastMine: MineFailureView | null = null;
   private disposed = false;
 
-  constructor(places: SceneryPlaces, profile: QualityProfile = QUALITY[DEFAULT_QUALITY]) {
+  constructor(places: SceneryPlaces, profile: QualityProfile = QUALITY[DEFAULT_QUALITY], boxes: readonly Box[] = [], floors: readonly { y: number }[] = []) {
     this.group.name = 'base-scenery';
     this.halosEnabled = profile.neonWash;
     this.lamps = places.lamps ?? [];
+    this.boxes = boxes;
+    this.floors = floors;
+    if (this.lamps.length > 0 && profile.lampLights > 0) this.buildLights(profile.lampLights);
 
     const allSigns: BaseSignDef[] = [...(places.signs ?? [])];
     if (places.cage) allSigns.push(...cagePlaques(places.cage));
@@ -776,15 +786,32 @@ export class SceneryView {
     this.haloColorAttr = null;
   }
 
+  private buildLights(count: number): void {
+    this.lampLights = new LampLights(this.lamps, this.boxes, count, this.floors);
+    this.group.add(this.lampLights.group);
+  }
+
+  /** The camera is sampled a few times per second; the six physical lights ease between selected lamps each frame. */
+  updateLights(dt: number, eye: Vec3): void {
+    this.lampLights?.update(dt, eye);
+  }
+
   /** Gates lamp halo points at the source on `profile.neonWash` (high & low only, never built on performance). */
   setQuality(profile: QualityProfile): void {
     if (this.disposed) return;
     this.halosEnabled = profile.neonWash;
+    if (profile.lampLights === 0) {
+      this.lampLights?.dispose();
+      this.lampLights = null;
+    } else if (!this.lampLights && this.lamps.length > 0) {
+      this.buildLights(profile.lampLights);
+      this.update(this.lastTick, this.lastPowered, this.lastMine);
+    }
     if (!this.halosEnabled) {
       this.dropHalos();
     } else if (this.lamps.length > 0 && !this.haloPoints) {
       this.buildHalos();
-      this.update(this.lastTick, this.lastPowered);
+      this.update(this.lastTick, this.lastPowered, this.lastMine);
     }
   }
 
@@ -796,6 +823,7 @@ export class SceneryView {
     if (this.disposed) return;
     this.lastTick = tick;
     this.lastPowered = powered;
+    this.lastMine = mine;
 
     if (this.signMaterial) {
       const target = powered ? SIGN_EMISSIVE_POWERED : SIGN_EMISSIVE_BLACKOUT;
@@ -810,6 +838,7 @@ export class SceneryView {
       const lamp = this.lamps[i];
       const level = lamp.flicker === 'failing' ? mineLampLevel(i, lamp, tick, mine) : 1;
       const rgb = computeLampColor(lamp, seconds, powered, this.scratchRgb, level);
+      this.lampLights?.setState(i, rgb);
       this.scratchColor.setRGB(rgb.r, rgb.g, rgb.b);
       this.lampGlowMesh.setColorAt(i, this.scratchColor);
       if (haloArr) {
@@ -828,6 +857,8 @@ export class SceneryView {
     if (this.disposed) return;
     this.disposed = true;
     this.dropHalos();
+    this.lampLights?.dispose();
+    this.lampLights = null;
     this.group.removeFromParent();
     this.group.clear();
     for (const geo of this.ownedGeometries) geo.dispose();

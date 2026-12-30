@@ -531,7 +531,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     if (cryo) group.add(cryo.group);
   }
   setCryoQuality(profile);
-  const signsAndLamps = map.scenery ? new SceneryView(map.scenery, profile) : undefined;
+  const signsAndLamps = map.scenery ? new SceneryView(map.scenery, profile, map.boxes, map.floors) : undefined;
   if (vehicles) group.add(vehicles.group);
   if (signsAndLamps) group.add(signsAndLamps.group);
 
@@ -809,6 +809,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       props.watch(people, clear);
     },
     update(dt, serverTick, camera, look) {
+      if (camera) signsAndLamps?.updateLights(dt, camera);
       props.update(dt, serverTick);
       desert?.update(serverTick, desertPowered);
       if (camera) snow?.update(dt, camera);

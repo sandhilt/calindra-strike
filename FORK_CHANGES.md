@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- Base Militar ceiling lamps cast nearby light on walls and floors on high graphics (`render/lamp-lights.ts`, `QualityProfile.lampLights`), following their flicker and emergency state without lighting through closed-room walls. Low and performance build no point lights.
 - The Base Militar speaks when a player sets off KERNEL PANIC (Code Red): a slow, low public address voice, once per alarm, on the radio speech channel and under the radio voice setting (`client/src/game/base/code-red-voice.ts`). Client only.
 - Bubbles rise in the Base Militar specimen tank in place of fourteen still spheres (`TankBubbles`, `client/src/game/render/tank-bubbles.ts`; high and low, one draw call). Client only.
 - Base Militar weather extras (client look only, protocol stays 66): slow soft fog banks drift outdoors in dense fog without dust or snow, hidden inside buildings and underground (`render/fog-banks.ts`, `QualityProfile.fogBanks`, 34 sprites on high, half on low, none on performance); sandstorms lay a sand cover through `WetGround`'s shared drift shader (`render/wet-ground.ts`, `sandCoverTarget`, `setSand`) as a client-side fade because snow cover stays server-owned; and `world.ts` passes `BaseYardView`, `BaseDressingView` and `BaseDesertView` mesh materials (`collectWetMaterials`, skipping wire and the patrol jeep) to `WetGround` so outdoor crates, guard post roofs, watchtower decks, dunes, roads, cisterns and outer sand gather snow and sand alongside the roofs and wall tops.

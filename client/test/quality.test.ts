@@ -109,6 +109,10 @@ test('only the high tier twinkles', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].twinkleLights), ['high']);
 });
 
+test('only the high tier builds six Base Militar point lights', () => {
+  assert.deepEqual(QUALITY_TIERS.map((tier) => QUALITY[tier].lampLights), [6, 0, 0]);
+});
+
 test('only the high and low tiers draw watchtower searchlight beams', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].searchlightBeams), ['high', 'low']);
 });

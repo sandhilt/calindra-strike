@@ -30,6 +30,7 @@ const CARD_COLORS: Readonly<Record<CardId, number>> = {
   red: 0xe8352a,
   yellow: 0xe0a800,
   master: 0xa35bff,
+  sandbox: 0xe05cf0,
 };
 
 type LampState = 'ready' | 'locked' | 'off';

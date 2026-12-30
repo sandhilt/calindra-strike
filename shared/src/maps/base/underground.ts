@@ -1,6 +1,7 @@
 import { BASE_SCENERY } from './scenery.ts';
 import { type BaseGeometry, scale } from './geometry.ts';
 import { BASE_HAZARDS } from './hazards.ts';
+import { BASE_SANDBOX } from './sandbox.ts';
 
 export const UNDERGROUND_FLOORS = [-200, -420, -640, -860] as const;
 export const SHAFT = [654, 244, 746, 336] as const;
@@ -144,14 +145,15 @@ function firstFloor(b: BaseGeometry): void {
 export function addUnderground(b: BaseGeometry): void {
   slabs(b);
   b.box(-24, -200, -24, 24, -150, 24, '#59614f');
-  b.mirrored(() => {
+  b.mirrored((side) => {
     firstFloor(b);
     for (const [index, y] of UNDERGROUND_FLOORS.slice(1).entries()) {
       const tint = index === 0 ? '#c3ccc6' : index === 1 ? CONCRETE : ROCK;
       const top = y + WALL_HEIGHT;
       if (y !== -860) {
         b.box(-788, y, -362, 788, top, -346, tint);
-        b.box(772, y, -346, 788, top, 346, tint);
+        // The west wall of Ring 1 holds the Sandbox door: `addSandbox` builds that one.
+        if (y !== BASE_SANDBOX.room.y || side === 1) b.box(772, y, -346, 788, top, 346, tint);
       }
       for (const [z1, z2] of [[-346, -215], [-130, 130], [215, 346]]) b.box(250, y, z1, 266, top, z2, tint);
       b.box(640, y, 234, 772, top, 240, tint);

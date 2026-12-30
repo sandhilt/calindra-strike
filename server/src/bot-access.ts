@@ -46,7 +46,7 @@ export function tripTo(bot: { readonly id: number; readonly state: Vec3 }, at: V
   return best;
 }
 
-const SINGLE_CARDS: readonly CardId[] = ['blue', 'red', 'yellow', 'master'];
+const SINGLE_CARDS: readonly CardId[] = ['blue', 'red', 'yellow', 'master', 'sandbox'];
 
 /** The openers of any place of the map, from a flood of the grid for each card, starting at the escape's pad. */
 export function readOpeners(map: MapDef, nav: NavGrid): (at: Vec3) => readonly CardId[] {

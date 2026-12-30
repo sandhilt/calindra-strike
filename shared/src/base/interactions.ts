@@ -55,10 +55,11 @@ export interface BaseTable {
   readonly rooms: readonly (Vec3 | null)[];
 }
 
-/** The nearest interior point (on the ground) to each card door: the room the door shuts in. */
+/** A point in the room each card door shuts in: the door's own, else the nearest interior point on the ground. */
 export function roomsOf(barriers: readonly BarrierDef[], interiors: readonly Vec3[]): (Vec3 | null)[] {
   return barriers.map((def) => {
     if (def.kind !== 'card') return null;
+    if (def.room) return def.room;
     const ground = interiors.filter((at) => at.y === 0);
     let best: Vec3 | null = null;
     for (const at of ground) {

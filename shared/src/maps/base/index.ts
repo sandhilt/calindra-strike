@@ -7,6 +7,7 @@ import { BASE_BARRIERS, DOORWAYS } from './doors.ts';
 import { BASE_ESCAPE } from './escape.ts';
 import { BASE_HAZARDS } from './hazards.ts';
 import { BASE_REWARDS } from './rewards.ts';
+import { addSandbox } from './sandbox-room.ts';
 import { BASE_SCENERY } from './scenery.ts';
 import { BaseGeometry, scale, tintFor, DARK_CONCRETE } from './geometry.ts';
 import { addMine } from './mine.ts';
@@ -151,6 +152,7 @@ export function buildBase(): MapDef {
   addBunker(geometry);
   addRooms(geometry);
   addUnderground(geometry);
+  addSandbox(geometry);
   addMine(geometry);
   addLifts(geometry);
   addObjectives(geometry);

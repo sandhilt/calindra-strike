@@ -7,7 +7,7 @@ import type { Vec3 } from '../math.ts';
  * a lift's doorways.
  */
 export type BarrierKind = 'panel' | 'auto' | 'card' | 'fire' | 'grille';
-export type CardId = 'blue' | 'red' | 'yellow' | 'master';
+export type CardId = 'blue' | 'red' | 'yellow' | 'master' | 'sandbox';
 
 export interface BarrierDef extends Vec3 {
   readonly kind: BarrierKind;
@@ -21,6 +21,8 @@ export interface BarrierDef extends Vec3 {
   readonly height: number;
   /** The card that opens it from outside; only on `card` barriers. */
   readonly card?: CardId;
+  /** A point inside the room it closes, for a card door whose room no ground floor interior of the map marks. */
+  readonly room?: Vec3;
 }
 
 export interface BarrierState {

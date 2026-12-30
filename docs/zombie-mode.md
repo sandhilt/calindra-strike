@@ -106,7 +106,7 @@ Chosen:
 | Blue | warehouse and armoury |
 | Root | everything, lift down to Ring 0 |
 
-One card of each kind is dealt to a new place every round, and each can always be reached. Leaving a room never asks for a card. The reactor, laboratory, barracks and bunker have none. A beam of light marks a card on the floor, because the owner could not find one.
+One card of each kind is dealt to a new place every round, and each can always be reached. Leaving a room never asks for a card. The reactor, laboratory, barracks and bunker have none. A beam of light marks a card on the floor, because the owner could not find one. The fifth card, the Sandbox one, is under [Sandbox](#sandbox).
 
 ## Hazards
 
@@ -196,24 +196,35 @@ For developers: `rig.ts` is the typed kit of the showcase (`Builder`, `Pose`, `t
 
 Decided (2026-12-30, the owner):
 
-- The creatures the reactor did not draw sleep in small glass tubes in the Sandbox, a room of the Base Militar behind a door that a special card opens, with a mini game at the console. The room is the Sandbox and the game is the Escalonador.
+- The creatures that are not in the reactor's tank are in an underground room, locked by a special card, with a mini game.
+- They are in small containers. The room has several props, some containers lie on the floor and some broken ones ooze a viscous liquid.
+- The creatures of the room start asleep. The theme is a horror film.
+- Horror film theme. The creatures keep their own colours: the room does not dim, tint or repaint them.
+
+Chosen (free to change after play):
+
+- The room is the **Sandbox**, dug out behind the west wall of Ring 1 (one side only), and the game is the **Escalonador**. The seventeen creatures of the room are the specimen list without the one of the tank (`sandboxOccupants`).
+- Its door asks for the **cartão Sandbox** (violet), dealt each round to one of four spots behind no card door: the two barracks, the bunker and Ring 2 west. The root card opens it too. Leaving never asks. The ride down to Ring 1 still asks for the yellow card (or the ducts).
+- Survivor bots leave the room alone: its shut door is a wall to them. Zombies claw the door as any other.
+- The Escalonador: after the first zombie rises, one survivor on foot and not ill presses USE at the console. A lamp visits the seventeen tubes in order while one creature stirs. USE with the lamp on it is a hit: it sleeps, another stirs ahead of the lamp and the lamp speeds up (0.45, 0.38, 0.32 and 0.25 s a tube). The press also counts on the tube right after, because at 0.25 s a 250 ms reaction lands there (`shared/test/sandbox.test.ts`).
+- A press anywhere else, or a whole lap without one, is a miss. 4 hits win, 3 misses lose. Walking more than 150 units away, dying, falling ill or turning ends it with no penalty.
+- Win: deep sleep for 120 s, the player immune for 60 s with the ammo buff, and the reactor's creature calms as if its own game were won.
+- Lose: all awake for 45 s, everybody is told, and the reactor's creature turns hot, or gains 20 heat if it was hot. Nobody takes direct damage.
+- The panel shows the creature under the lamp and the counts. Which tube stirs is seen only in the room.
 - Each tube has a metal base and cap and a name plate with the creature's name. A lamp on the cap shows its state: dim green asleep, red awake, bright green soothed. The game's lamp is a white-violet ring on its tube.
 - The room has props (a console with the process list, a shelf of jars, a tipped chair, a gurney, an autopsy lamp, a warning sign, scratches on the door wall) and broken tubes: jagged glass, empty, a torn cable and a thick green liquid that drips and oozes, with a slime trail to a duct grille on the west wall.
 - The creatures start asleep: eyes shut, slumped, breathing slowly. They wake in stages, eyes first, then the neon, then the agitation.
-- Horror film theme. The creatures keep their own colours: the room does not dim, tint or repaint them.
-
-Chosen (tuning, free to change after play):
-
 - Wake stages in `client/src/game/render/sandbox-motion.ts`: eyes open from wake 0 to 0.35, the neon catches from 0.35, the body is agitated from 0.7. A stirring creature (wake 0.6) has its eyes open and its neon lit, and its body calm.
 - Asleep creatures move at a quarter speed. They animate round-robin: `sandboxSleepersPerFrame` is 6 on high, 4 on low and 2 on performance.
 - One creature is built per frame, nearest first, only within 900 units horizontally and on the room's floor. The built ones are released after 30 s away, or when the reactor's creature changes the tube they sit in.
-- A creature is at most half scale, and smaller when it is taller than 64 or wider than 16 units (`fitScale`).
+- The containers are small (the owner, after a first pass with big glass): the creature fills its glass (`fitScale`, `TUBE` in `sandbox-models.ts`). The solids in `sandbox-room.ts` follow the drawn size.
 - The cold mist on the floor is high and low only (`sandboxMist`).
 - Props stand flush to the walls, never in the aisle (`|z| < 60`, `x > -1360`) and never in front of a standing tube. The cable bundles run overhead, above the glass, because the rows' fronts cover the floor between the tubes. `client/test/sandbox-models.test.ts` checks all of it.
 - Lying tubes have no name plate; the plates are on the front of the standing tubes.
-- The explorer shows the room at `?viewer&map=base&sandbox=<state>`, with `state` one of `asleep`, `game`, `awake`, `soothed`, and the close-ups `lamp`, `broken` and `lying`. It reads `BASE_SANDBOX` from the shared source until the map carries the room.
 - Files: `client/src/game/render/sandbox-view.ts` (the view), `sandbox-models.ts` (the geometry and the props layout), `sandbox-motion.ts` (the rules, pure), `creatures/specimen-paint.ts` (the paint shared with the reactor's tank). Tests are `client/test/sandbox-*.test.ts`.
-- The room's walls, the card and the mini game are not in this branch: they live in `wip/zombie-sandbox`.
+- The explorer shows the room at `?viewer&map=base&sandbox=<state>`, with `state` one of `asleep`, `game`, `awake`, `soothed`, and the close-ups `lamp`, `broken` and `lying`.
+
+For developers: the places are `BASE_SANDBOX` (`shared/src/maps/base/sandbox.ts`), the shell and solids `sandbox-room.ts`, the rules `shared/src/base/sandbox.ts` (pure, the random source injected), run by `RewardsDirector` and sent as `q` in the reward rows.
 
 ## Status
 

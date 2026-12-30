@@ -684,6 +684,14 @@ export class Sfx {
     this.tone(out, t, 'square', 1800, 900, 0.035, 0.05);
   }
 
+  /** One shot of a base turret: a sharp crack over a low thump. `share` is the crowd's quieter share with distance. */
+  turretFire(pos: Pos, share = 1): void {
+    const t = this.ctx.currentTime;
+    const out = this.out(pos, 500);
+    this.noiseBurst(out, t, 2600, 2.5, 0.001, 0.05, 0.7 * share, 'bandpass');
+    this.tone(out, t, 'sine', 140, 60, 0.12, 0.5 * share);
+  }
+
   /** A round stopped by a shield: a short metal clang with a ring after it. */
   block(pos: Pos = null): void {
     const t = this.ctx.currentTime;

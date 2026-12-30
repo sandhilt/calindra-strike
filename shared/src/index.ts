@@ -34,6 +34,7 @@ export * from './base/helicopter-supplies.ts';
 export * from './base/helicopter.ts';
 export * from './base/escape-interactions.ts';
 export * from './base/escape-wire.ts';
+export * from './base/escape-view.ts';
 export * from './base/civilians.ts';
 export * from './base/hazards/fire-seal.ts';
 export * from './base/hazards/flood.ts';

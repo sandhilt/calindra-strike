@@ -41,8 +41,9 @@ export type EscapeRow =
   | readonly ['j', number, number, number]
   | readonly ['v', number, number, number, number, number, number]
   | readonly ['h', number, number, number, number, number, number]
-  | readonly ['a', number, number, number, number, number, number, number, number, number]
-  | readonly ['y', number, number, number, number];
+  | readonly ['a', number, number, number, number, number, number, number, number, number, number, number, number, number]
+  | readonly ['y', number, number, number, number]
+  | readonly ['g', number, number];
 
 export type EscapeRows = readonly EscapeRow[];
 
@@ -68,9 +69,16 @@ export interface CrashView {
   readonly site: { readonly x: number; readonly z: number };
   readonly at: Vec3;
   readonly elapsedTicks: number;
+  /** Where the fall began and how many ticks it lasts: the falling wreck is drawn along that line. */
+  readonly start: Vec3;
+  readonly fallTicks: number;
 }
 
 export interface EscapeView {
+  /** The system has been rebooted this round: boarding needs it. */
+  readonly rebooted: boolean;
+  /** The first zombie has risen: Code Red and the satellite's outage run from here. */
+  readonly active: boolean;
   readonly turrets: readonly TurretView[];
   readonly consoles: Readonly<Record<TurretSide, { readonly wanted: boolean; readonly armed: boolean }>>;
   readonly codeRed: { readonly cooldownTicks: number; readonly alarmTicks: number };
@@ -197,7 +205,8 @@ function heliRow(state: HelicopterState): EscapeRow | null {
 function crashRow(kind: AircraftKind, crash: CrashState): EscapeRow {
   const at = crashPosition(crash);
   return ['a', AIRCRAFT_KINDS.indexOf(kind), ZONES.indexOf(crash.zone), CRASH_PHASES.indexOf(crash.phase),
-    round(crash.x), round(crash.z), round(at.x), round(at.y), round(at.z), crash.elapsedTicks];
+    round(crash.x), round(crash.z), round(at.x), round(at.y), round(at.z), crash.elapsedTicks,
+    round(crash.startX), round(crash.startY), round(crash.startZ), crash.fallDurationTicks];
 }
 
 /** Whether a turret sits at rest, so its row can be left out: home yaw, idle pitch, cold and not live. */
@@ -209,6 +218,7 @@ const turretAtRest = (state: EscapeState['turrets']['turrets'][number], homeYaw:
 export function escapeRows(state: EscapeState, table: BaseEscape): EscapeRows {
   const rows: EscapeRow[] = [];
 
+  if (state.rebooted || state.active) rows.push(['g', bit(state.rebooted), bit(state.active)]);
   table.turrets.forEach((def, index) => {
     const turret = state.turrets.turrets[index];
     if (!turretAtRest(turret, def.homeYaw)) {
@@ -280,9 +290,13 @@ export function readEscape(rows: EscapeRows, table: BaseEscape): EscapeView {
   let helicopter: EscapeView['helicopter'] = { phase: 'gone', sinceTick: 0, untilTick: 0, part: null, actor: null, firstCall: true };
   const crashes: Record<AircraftKind, CrashView | null> = { jet: null, heli: null };
   const flyovers: Record<AircraftKind, { u: number; height: number; yaw: number } | null> = { jet: null, heli: null };
+  let flags = { rebooted: false, active: false };
 
   for (const row of rows) {
     switch (row[0]) {
+      case 'g':
+        flags = { rebooted: row[1] === 1, active: row[2] === 1 };
+        break;
       case 't': {
         const [, index, yaw, pitch, heat, jam, live] = row;
         turrets[index] = { yaw, pitch, heat, jam: JAMS[jam], live: live === 1 };
@@ -344,10 +358,11 @@ export function readEscape(rows: EscapeRows, table: BaseEscape): EscapeView {
         break;
       }
       case 'a': {
-        const [, kind, zone, phase, siteX, siteZ, x, y, z, elapsed] = row;
+        const [, kind, zone, phase, siteX, siteZ, x, y, z, elapsed, startX, startY, startZ, fallTicks] = row;
         crashes[AIRCRAFT_KINDS[kind]] = {
           kind: AIRCRAFT_KINDS[kind], zone: ZONES[zone], phase: CRASH_PHASES[phase],
           site: { x: siteX, z: siteZ }, at: { x, y, z }, elapsedTicks: elapsed,
+          start: { x: startX, y: startY, z: startZ }, fallTicks,
         };
         break;
       }
@@ -359,7 +374,7 @@ export function readEscape(rows: EscapeRows, table: BaseEscape): EscapeView {
     }
   }
 
-  const view = { turrets, consoles, codeRed, satellite, parts, cans, fuel, jobs, civilians, helicopter, crashes, flyovers };
+  const view = { ...flags, turrets, consoles, codeRed, satellite, parts, cans, fuel, jobs, civilians, helicopter, crashes, flyovers };
   return { ...view, solids: solidsOf(view, table) };
 }
 
@@ -383,8 +398,8 @@ function solidsOf(view: Omit<EscapeView, 'solids'>, table: BaseEscape): BarrierB
     if (!crash) continue;
     const box = wreckBox({
       kind, zone: crash.zone, phase: crash.phase, x: crash.site.x, z: crash.site.z, yaw: 0,
-      startX: crash.at.x, startY: crash.at.y, startZ: crash.at.z, elapsedTicks: crash.elapsedTicks,
-      fallDurationTicks: 0, warned: true, solid: crash.phase !== 'falling',
+      startX: crash.start.x, startY: crash.start.y, startZ: crash.start.z, elapsedTicks: crash.elapsedTicks,
+      fallDurationTicks: crash.fallTicks, warned: true, solid: crash.phase !== 'falling',
     });
     if (box) boxes.push({ ...box });
   }

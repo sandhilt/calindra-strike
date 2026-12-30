@@ -24,6 +24,8 @@ Esc stays fixed for the pause menu and capture cancellation. Radio menu keys and
 
 **USE** (`E` by default) works the base's panel doors, card doors, duct grilles, cards on the floor, the power panels and the reboot terminal. The line over the ammo says what a press would do from where you stand, and when two things are in reach the nearest one wins. Walking into a card door without its card says which card it needs, its colour and where it was last seen.
 
+The escape (processo zumbi, Base Militar) uses the same USE key: at the reboot terminal, the turret consoles and their restart points, a Code Red post, the satellite dish (hold to align one axis at a time, when the signal passes 80%), a spare part or a fuel can on the floor, a fuel tank, the helicopter pad (repair with the part in hand, pour a can, last call) and a civilian (call). The nearest place wins, as for the doors.
+
 The lift has three remappable actions in **controles** (under *combate*): `I` sends the cab one floor up and `K` one floor down, from inside the cab; `L` calls it to the nearest stop from within 175 units of its shaft. They are free by default: no other game action uses `I`, `K` or `L` (the debug studio reads `K` only while it is open). The cab line names the floor you are at, both buttons with the floor each one goes to, and any refusal. Nothing starts a blackout yet. When one runs it lasts 45 s unless a power panel ends it sooner: the lamps go down, the red emergency lights stay on, and a notice says when the power goes and when it comes back. The cards you hold show as small chips in the lower middle of the screen, each with its colour, symbol and name.
 
 ## Movimento experimental

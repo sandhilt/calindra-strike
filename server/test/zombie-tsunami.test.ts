@@ -111,7 +111,8 @@ describe('tsunami wave', () => {
     flood(1);
     const [mouth] = game['tsunamiSide'];
     assert.ok(getMap(game.mapIndex).ductMouths?.includes(mouth));
-    for (const s of survivors) assert.ok(Math.hypot(s.x - mouth.x, 2 * (s.y - mouth.y), s.z - mouth.z) >= 400);
+    for (const s of survivors) assert.ok(Math.hypot(s.x - mouth.x, s.y - mouth.y, s.z - mouth.z) >= 400);
+    for (const m of game['tsunamiSide']) assert.ok(survivors.some((s) => Math.abs(s.y - m.y) <= 110), 'on a floor a survivor stands on, not underground');
   });
 
   it('counts for nothing in the roster: bots, the room counts and joins stay as they were', () => {

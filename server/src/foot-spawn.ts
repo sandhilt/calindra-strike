@@ -16,8 +16,8 @@ const FOOTING_CLEARANCE_UNITS = 2 * PLAYER_RADIUS;
 /** How far behind its grille a player stands inside a duct (units, see `MapDef.ductMouths`). */
 const MOUTH_DEPTH_UNITS = 24;
 
-/** A storey between a mouth and a survivor keeps them further apart than the same length of floor does (tuning). */
-const MOUTH_HEIGHT_WEIGHT = 2;
+/** A mouth this close to a survivor's floor, up or down, is on their storey (units, tuning). */
+const MOUTH_STOREY_UNITS = 110;
 
 const taken = (at: Vec3, others: readonly Vec3[]): boolean =>
   others.some((o) => Math.hypot(o.x - at.x, o.z - at.z) < FOOTING_CLEARANCE_UNITS && Math.abs(o.y - at.y) < FOOTING_CLEARANCE_UNITS);
@@ -87,18 +87,22 @@ export function mouthFooting(world: CollisionWorld, mouths: readonly Mouth[], su
 }
 
 /**
- * The side a wave of zombies comes from: one mouth and its nearest neighbours. The mouth is the closest to the survivors
- * of those out of their sight and ZOMBIE_TSUNAMI_CLEAR_UNITS away, so the wave arrives soon without appearing beside
- * anybody. With no such mouth it is the farthest one. Empty on a map without mouths.
+ * The side a wave of zombies comes from: one mouth and its nearest neighbours. Only the mouths on a survivor's storey
+ * count while there are any, or a wave of the Base Militar would pour into a level underground and never arrive. The
+ * first mouth is the closest to the survivors of those out of their sight and ZOMBIE_TSUNAMI_CLEAR_UNITS away, so the
+ * wave arrives soon without appearing beside anybody; with no such mouth it is the farthest one. Empty without mouths.
  */
 export function waveMouths(world: CollisionWorld, mouths: readonly Mouth[], survivors: readonly PlayerState[]): Mouth[] {
   const eye = eyeHeight({ stance: STANCE.STAND });
-  const nearest = (m: Mouth): number => Math.min(...survivors.map((s) => Math.hypot(s.x - m.x, (s.y - m.y) * MOUTH_HEIGHT_WEIGHT, s.z - m.z)));
+  const nearest = (m: Mouth): number => Math.min(...survivors.map((s) => Math.hypot(s.x - m.x, s.y - m.y, s.z - m.z)));
   const seen = (m: Mouth): boolean => survivors.some((s) => hasLineOfSight(world, m.x, m.y + eye, m.z, s, sightHeights(s.stance)));
   const open = mouths.filter((m) => mouthSpot(world, m));
-  const clear = open.filter((m) => nearest(m) >= ZOMBIE_TSUNAMI_CLEAR_UNITS && !seen(m));
-  const first = clear.length > 0 ? clear.toSorted((a, b) => nearest(a) - nearest(b))[0] : open.toSorted((a, b) => nearest(b) - nearest(a))[0];
+  const level = open.filter((m) => survivors.some((s) => Math.abs(s.y - m.y) <= MOUTH_STOREY_UNITS));
+  const near = level.length > 0 ? level : open;
+  const clear = near.filter((m) => nearest(m) >= ZOMBIE_TSUNAMI_CLEAR_UNITS && !seen(m));
+  const pool = clear.length > 0 ? clear : near;
+  const first = pool.toSorted((a, b) => (clear.length > 0 ? nearest(a) - nearest(b) : nearest(b) - nearest(a)))[0];
   if (!first) return [];
   const apart = (m: Mouth): number => Math.hypot(m.x - first.x, m.y - first.y, m.z - first.z);
-  return (clear.length > 0 ? clear : open).toSorted((a, b) => apart(a) - apart(b)).slice(0, ZOMBIE_TSUNAMI_MOUTHS);
+  return pool.toSorted((a, b) => apart(a) - apart(b)).slice(0, ZOMBIE_TSUNAMI_MOUTHS);
 }

@@ -3,10 +3,11 @@ import { shelterFieldOf } from './shelter-field.ts';
 import { WEATHER_VOLUME_MAX_DEFAULT, inTerminalReach, STAND_HEIGHT, type BaseEvent, type LiftOrder } from '@calindra-strike/shared';
 import { EscapeDirector, type EscapePlayer } from './escape-director.ts';
 import { HazardDirector, type HazardOrder } from './hazard-director.ts';
+import { ZombieTalkDirector } from './zombie-talk-director.ts';
 import { RewardsDirector, type RewardBody, type RewardOrder, type RewardPlayer, type RewardStep } from './rewards-director.ts';
 import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
-  turretSightShare, weatherAt, weatherMix, type BaseHarmCause, type EscapeStep,
+  turretSightShare, createWeatherCycle, roundClimateAt, scheduledClimateOf, weatherMix, type BaseHarmCause, type EscapeStep, type TalkBody,
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava, overLift,
   ERUPTIONS_PER_MATCH_MAX, QUIET, eruptionAtTicks, eruptionFits, floodEndTick, floodReaches, mapErupts, stepEruption, type EruptionState,
   ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, PLANT_TICKS,
@@ -481,6 +482,9 @@ export class Game {
   private readonly escapes: (EscapeDirector | null)[];
   private readonly hazards: (HazardDirector | null)[];
   private readonly rewardTables: (RewardsDirector | null)[];
+  /** The zombie talk of the round (`stepZombieTalk`), and whether a round was live when it last ran. */
+  private readonly talk: ZombieTalkDirector;
+  private zombieTalkOn = false;
   /** The escape's jobs for the survivor bots, dealt each tick and carried to the next (`dealEscapeJobs`). */
   private escapeDeal: EscapeDeal = NO_ESCAPE_DEAL;
   /** The helicopter left with somebody aboard in this round. */
@@ -500,6 +504,7 @@ export class Game {
     this.rules = { weaponJam: opts.weaponJam ?? false };
     this.combat = opts.combatLog ? new CombatLog(opts.combatLog, () => ({ tick: this.tick, mode: this.mode, map: this.map.id })) : null;
     this.random = opts.random ?? Math.random;
+    this.talk = new ZombieTalkDirector({ random: this.random });
     this.worlds = getMaps().map((m) => new CollisionWorld(m));
     const all = getMaps();
     const mapIdx = (opts.maps ?? []).length
@@ -2743,8 +2748,38 @@ export class Game {
     return { id: p.id, x, y, z, zombie: this.isZombie(p), alive: p.alive, able: !fallen && !dropping, falling: fallen };
   }
 
+  /** The climate of the base now: a clear day while a processo zumbi round is still calm (`roundClimateAt`). */
   private baseAir() {
-    return this.map.weather ? weatherMix(weatherAt(this.now(), this.map.weather, undefined, this.opts.weatherSeed ?? 0)) : null;
+    const { weather } = this.map;
+    if (!weather) return null;
+    const climate = roundClimateAt(scheduledClimateOf(weather, this.opts.weatherSeed ?? 0), this.zombieCalm());
+    return weatherMix(climate(this.now(), createWeatherCycle()));
+  }
+
+  private zombieCalm(): boolean {
+    return this.zombieRoundLive() && this.zombieObjective.phase === 'calm';
+  }
+
+  /**
+   * The conversation of processo zumbi: the living zombies talk where a person can hear them, one pair and one line at a
+   * time for the whole map (`ZombieTalkDirector`). It is reset when a round ends, so the next one starts its own cooldown.
+   */
+  private stepZombieTalk(): void {
+    if (!this.zombieRoundLive()) {
+      if (this.zombieTalkOn) this.talk.reset();
+      this.zombieTalkOn = false;
+      return;
+    }
+    this.zombieTalkOn = true;
+    const zombies: TalkBody[] = [];
+    const listeners: TalkBody[] = [];
+    for (const p of this.players.values()) {
+      if (!p.alive) continue;
+      const body = { id: p.id, x: p.state.x, y: p.state.y, z: p.state.z };
+      if (this.isZombie(p)) zombies.push(body);
+      if (!p.brain) listeners.push(body);
+    }
+    this.talk.step(TICK_MS, zombies, listeners);
   }
 
   /** The turrets, the helicopter and all that comes with it run only while a round plays, and wait for the first zombie to fail. */
@@ -3149,6 +3184,7 @@ export class Game {
     if (this.tick % 600 === 0) for (const [k, g] of this.ghosts) if (g.expires < this.tick) this.ghosts.delete(k);
 
     this.stepBase();
+    this.stepZombieTalk();
 
     // commands
     for (const p of this.players.values()) {
@@ -3377,11 +3413,13 @@ export class Game {
     const zu = this.zombieSnapshot();
     const antidotes = this.antidoteReadyAt.length > 0 ? `,"an":${JSON.stringify(this.antidoteSnapshot())}` : '';
     const zombie = zu ? `,"zu":${JSON.stringify(zu)}` : '';
+    const talk = this.zombieTalkOn ? this.talk.snapshot() : null;
+    const zombieTalk = talk ? `,"zt":${JSON.stringify(talk)}` : '';
     const base = this.base ? `,"ba":${JSON.stringify(this.base.snapshot((tick) => this.msAt(tick)))}` : '';
     const escape = this.escape && this.zombieRoundLive() ? `,"es":${JSON.stringify(this.escape.snapshot())}` : '';
     const hazards = this.hazard && this.zombieRoundLive() ? `,"hz":${JSON.stringify(this.hazard.snapshot())}` : '';
     const rewards = this.rewards && this.zombieRoundLive() ? `,"rw":${JSON.stringify(this.rewards.snapshot())}` : '';
-    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}${zombie}${antidotes}${base}${escape}${hazards}${rewards}`;
+    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}${zombie}${zombieTalk}${antidotes}${base}${escape}${hazards}${rewards}`;
     const time = this.now();
     for (const p of this.recipients()) {
       const me = 'alive' in p && p.alive && this.phase !== 'podium' ? JSON.stringify(packState(p.state)) : 'null';

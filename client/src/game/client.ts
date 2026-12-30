@@ -227,10 +227,12 @@ import { NO_OUTFIT, lavaDrains, onDuct, type OutfitId } from '@calindra-strike/s
 import { avatarsNeedRebuild, sidesRepainted } from './look-rebuild.ts';
 import { AntidoteView } from './render/antidote.ts';
 import { CoughChoir, type Cougher } from './cough-choir.ts';
-import { spawnsOnFoot } from '@calindra-strike/shared';
+import { ZombieTalkCues } from './zombie-talk.ts';
+import { ZombieTalkBubble } from './render/zombie-talk-bubble.ts';
+import { spawnsOnFoot, talkHeard, type ZombieTalkRow } from '@calindra-strike/shared';
 import { infectionHud, rebootProgress, ZOMBIE_MOON, zombiePrompt, zombieRole, zombieSkyCycle, zombieStatus } from './zombie.ts';
 import { ALARM_CAPTION, ALARM_SECONDS, ALARM_SPEECH, ALARM_WAILS, alarmTitle } from './alarm.ts';
-import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
+import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, roundClimateAt, scheduledClimateOf, thunderDelaySeconds, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { pistolLoading, type PistolHand } from './render/dual-pistols.ts';
 import { PodiumScene } from './render/podium.ts';
@@ -566,6 +568,10 @@ export class ClientGame {
   /** Processo zumbi: the server ms the viewer's own cough began, 0 while they are not coughing. */
   private myCoughAt = 0;
   private readonly choir = new CoughChoir();
+  /** Processo zumbi: the line on the air (`zt`), its cues, and the caption that shows it over the speaker. */
+  private talkRow: ZombieTalkRow | null = null;
+  private readonly talkCues = new ZombieTalkCues();
+  private readonly talkBubble = new ZombieTalkBubble();
   /** Whether each supply stand of the map is full, from the last snapshot. */
   private supplyFull: boolean[] = [];
 
@@ -673,7 +679,7 @@ export class ClientGame {
     this.view = new ViewModel(PLAYER_COLORS[settings.color], settings.quality);
     this.view.setLeftHanded(settings.leftHanded);
     this.applyQuality();
-    this.scene.add(this.camera, this.muzzleLight);
+    this.scene.add(this.camera, this.muzzleLight, this.talkBubble.sprite);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04, 0.1, 100, { size: QUALITY[settings.quality].envMapPx }).texture;
     this.view.setEnvironment(env);
@@ -953,7 +959,9 @@ export class ClientGame {
    */
   private lightWeather(world: WorldView, look: DayLook, now: number, pool: WeatherPoolId): void {
     const seed = this.match.weatherSeed ?? 0;
-    weatherAt(now, pool, this.weatherCycle, seed);
+    // A processo zumbi round is a clear day until its first zombie rises (`roundClimateAt`).
+    const climateAt = roundClimateAt(scheduledClimateOf(pool, seed), this.zombieRound?.phase === 'calm');
+    climateAt(now, this.weatherCycle);
     if (this.galeCall.step(this.weatherCycle) && !this.podiumActive) {
       this.hud.announce(GALE_CALL);
       this.sfx.galeCall();
@@ -961,7 +969,7 @@ export class ClientGame {
     weatherMix(this.weatherCycle, this.weatherLevels);
     world.setWeather(this.weatherLevels, snowCoverAt(this.map, now, seed));
     world.setClouds(this.weatherLevels.cloud, advanceCloudDrift(this.cloudDrift, this.weatherLevels.wind, now));
-    const struck = lightningAt(now, this.lightning, scheduledClimateOf(pool, seed), this.lightningProbe);
+    const struck = lightningAt(now, this.lightning, climateAt, this.lightningProbe);
     const { lightning } = this.weatherLevels;
     if (struck && lightning > 0 && this.lightning.strike !== this.lightningHeard) {
       this.lightningHeard = this.lightning.strike;
@@ -1466,6 +1474,7 @@ export class ClientGame {
     this.onBase(m.ba, m.bc);
     this.onEscape(m.es);
     this.zombieRound = this.match.mode === 'zumbi' && this.match.phase === 'live' ? m.zu ?? null : null;
+    this.onZombieTalk(this.zombieRound ? m.zt ?? null : null);
     this.infection = this.zombieRound ? m.inf : undefined;
     this.lootSpots = m.lb.flatMap((row) => { const spot = lootFromRow(row); return spot ? [spot] : []; });
     this.lootView?.sync(this.lootSpots);
@@ -3438,6 +3447,7 @@ export class ClientGame {
     this.shakeCamera();
     this.updateRemotes(dt);
     this.updateCoughs();
+    this.updateZombieTalk();
     this.updateCarrapetaView();
     this.updateBurn(dt);
     for (const a of this.airdrops.values()) a.update(dt, this.elapsed, this.camera.position);
@@ -3897,6 +3907,38 @@ export class ClientGame {
       return;
     }
     for (const id of this.choir.step(now, coughers)) this.sfx.cough(this.playerPosition(id));
+  }
+
+  /**
+   * Zombie talk (`zombie-talk.ts`): a line that comes on the air is captioned, and voiced where its speaker is heard. A
+   * round that ends silences the voice. The caption itself follows the line in `updateZombieTalk`.
+   */
+  private onZombieTalk(row: ZombieTalkRow | null): void {
+    this.talkRow = row;
+    const cue = this.talkCues.next(row);
+    if (cue) {
+      this.talkBubble.say(cue.text);
+      const at = this.playerPosition(cue.speaker);
+      if (at && this.heardHere(at)) this.sfx.zombieTalk(at, cue.text, cue.speaker);
+    }
+    if (!this.zombieRound) this.sfx.silenceTalk();
+  }
+
+  /** The caption sits over its speaker while the speaker is heard here, and is hidden otherwise or between lines. */
+  private updateZombieTalk(): void {
+    const row = this.talkRow;
+    const at = row ? this.playerPosition(row[0]) : null;
+    if (!at || !this.heardHere(at)) {
+      this.talkBubble.hide();
+      return;
+    }
+    this.talkBubble.place(at);
+  }
+
+  /** Whether a body standing at `at` is heard from the camera: the same storey and close enough (`talkHeard`). */
+  private heardHere(at: { readonly x: number; readonly y: number; readonly z: number }): boolean {
+    const eye = this.camera.position;
+    return talkHeard({ id: -1, x: at.x, y: at.y, z: at.z }, { id: this.myId, x: eye.x, y: eye.y, z: eye.z });
   }
 
   /** Snapshots only carry the reload flag, so another player's reload is timed locally from the moment it turns on. */

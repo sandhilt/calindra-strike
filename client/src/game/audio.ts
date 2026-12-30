@@ -1,7 +1,7 @@
 import { firstBloodVoice, flagVoice } from './sound-packs/classic.ts';
 import { breathVoice } from './breath-voice.ts';
 import type { Breath } from './panting.ts';
-import { SPRAY_EMPTY_BURSTS, WEATHER_VOLUME_MAX_DEFAULT, weatherVolumeGain, type CookVoice, type ReloadCue, type BarrierKind, type StationId, type Vec3, type WeaponId } from '@calindra-strike/shared';
+import { SPRAY_EMPTY_BURSTS, WEATHER_VOLUME_MAX_DEFAULT, talkLineMs, weatherVolumeGain, type CookVoice, type ReloadCue, type BarrierKind, type StationId, type Vec3, type WeaponId } from '@calindra-strike/shared';
 
 import { playReloadCue } from './reload-sounds.ts';
 import { announceFirstBlood, announceLine, announceStreak, browserSpeaker } from './sound-packs/announcer.ts';
@@ -20,6 +20,7 @@ import { AIR_AUDIBLE_UNITS } from './render/prop-motion.ts';
 import { DUCT_LEAK_SECONDS, ductHissCurve } from './render/duct-leak.ts';
 import { GURGLE_SECONDS, gurgleBubbles } from './lava-gurgle.ts';
 import { thunderLayers } from './thunder.ts';
+import { startBabble, type BabbleVoice } from './babble-voice.ts';
 import { SILENT_WEATHER, type WeatherBedLevels } from './weather-bed.ts';
 
 /** Longest sound (sniper tail) ends about 1.2 s after it starts; the margin covers timer jitter. */
@@ -41,6 +42,8 @@ const SIREN_HUM_HZ = 110;
 const SIREN_GAIN = 0.12;
 /** A cough is at full level this close and falls off beyond it (units). */
 const COUGH_FULL_LEVEL_UNITS = 160;
+/** A zombie's babble is at full level this close and falls off with distance, the preview's reference distance (units). */
+const TALK_FULL_LEVEL_UNITS = 70;
 
 const DUCT_HISS_GAP_SECONDS = 0.25;
 /** Tuning values of the hiss of air out of a shot duct: its filter (Hz), peak gain and the distance it holds full level. */
@@ -187,6 +190,8 @@ export class Sfx {
   private weatherBed: { rain: GainNode; wind: GainNode; hush: GainNode } | null = null;
   /** Thunder queued and not yet over, so leaving the weather can drop it before it sounds. */
   private readonly thunders = new Set<StereoPannerNode>();
+  /** The zombie line being voiced, if any: a new line stops it (`zombieTalk`). */
+  private talk: BabbleVoice | null = null;
   /** The volcano song's tension (0..1) and how far its playhead runs ahead of server time, in seconds (`setEruptionTension`). */
   private tension = 0;
   private tempoWarp = 0;
@@ -505,6 +510,21 @@ export class Sfx {
     this.noiseBurst(out, t, 900 * jitter, 1.1, 0.004, 0.09, 0.3);
     this.noiseBurst(out, t + 0.05, 2600 * jitter, 2.2, 0.002, 0.13, 0.12, 'highpass');
     this.tone(out, t, 'sine', 170 * jitter, 90 * jitter, 0.14, 0.18, 0.004);
+  }
+
+  /**
+   * A zombie's line of processo zumbi, voiced where it stands (`babble-voice.ts`). One line is voiced at a time: the next
+   * one cuts the last short. It is quieter with distance, like the other sounds of the yard.
+   */
+  zombieTalk(pos: Pos, text: string, speaker: number): void {
+    this.talk?.stop();
+    this.talk = startBabble(this.ctx, this.out(pos, TALK_FULL_LEVEL_UNITS), this.noise, text, speaker, talkLineMs(text) / 1000);
+  }
+
+  /** Cuts the line being voiced, when the round ends. */
+  silenceTalk(): void {
+    this.talk?.stop();
+    this.talk = null;
   }
 
   /** An infected player hitting the floor: a dull body thud with a groan over it. */

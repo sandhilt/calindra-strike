@@ -39,10 +39,16 @@ const OFFICE_CLIMATES: readonly WeatherId[] = WEATHER_IDS.filter((id) => id !== 
 /** Snow does not fall on a volcano: the Forja: Vulcão drops the snowy climates and keeps the rest of the forge's. */
 const SNOWY: ReadonlySet<WeatherId> = new Set(['snow', 'sleet', 'lightSnow', 'blizzard', 'thundersnow']);
 const VOLCANO_CLIMATES: readonly WeatherId[] = WEATHER_IDS.filter((id) => !SNOWY.has(id));
+/**
+ * The Base Militar's desert (`retomada/design.md`): clear, rain, a storm with lightning, snow that lies on the sand, a
+ * sandstorm that cuts sight, and fog.
+ */
+const DESERT_CLIMATES: readonly WeatherId[] = ['clear', 'rain', 'storm', 'snow', 'sandstorm', 'fog'];
 export const WEATHER_POOLS = {
   forge: WEATHER_IDS,
   office: OFFICE_CLIMATES,
   volcano: VOLCANO_CLIMATES,
+  desert: DESERT_CLIMATES,
 } as const satisfies Record<string, readonly WeatherId[]>;
 export type WeatherPoolId = keyof typeof WEATHER_POOLS;
 
@@ -51,10 +57,13 @@ export type WeatherPoolId = keyof typeof WEATHER_POOLS;
  * `VOLCANO_EMBERS_WEIGHT` (tuning value), so brasas is its most frequent climate by far.
  */
 const VOLCANO_EMBERS_WEIGHT = 20;
+/** The desert's clear weighs less than its global 4 (tuning value), so the rain, snow and sand turn up in the period. */
+const DESERT_CLEAR_WEIGHT = 2;
 const POOL_WEIGHTS: Readonly<Record<WeatherPoolId, Partial<Record<WeatherId, number>>>> = {
   forge: {},
   office: {},
   volcano: { embers: VOLCANO_EMBERS_WEIGHT },
+  desert: { clear: DESERT_CLEAR_WEIGHT },
 };
 
 export interface WeatherDef {
@@ -216,6 +225,20 @@ export function followsWeatherFlow(before: WeatherId, next: WeatherId): boolean 
  * slot is clear. Built once per pool: it is a pure table, so every client holds the same one.
  */
 function buildSchedule(pool: readonly WeatherId[], weights: Partial<Record<WeatherId, number>> = {}, roll: (n: number) => number = cycleRoll): readonly WeatherId[] {
+  for (let attempt = 0; attempt < SCHEDULE_RETRIES; attempt++) {
+    const salted = attempt === 0 ? roll : (n: number) => roll(n ^ Math.imul(attempt, SCHEDULE_RETRY_SALT));
+    const ids = tryBuildSchedule(pool, weights, salted);
+    if (ids) return ids;
+  }
+  throw new Error('Weather schedule found no order for its climates');
+}
+
+/** Salt of a redraw. A draw that leaves a climate with no gap is redrawn with the next salt, the same on every client. */
+const SCHEDULE_RETRY_SALT = 0x85ebca6b;
+const SCHEDULE_RETRIES = 64;
+
+/** One greedy draw of `buildSchedule`, or `undefined` when a climate is left with no gap to take it. */
+function tryBuildSchedule(pool: readonly WeatherId[], weights: Partial<Record<WeatherId, number>>, roll: (n: number) => number): readonly WeatherId[] | undefined {
   const left = new Map<WeatherId, number>(pool.map((id) => [id, 1]));
   for (let slot = pool.length; slot < WEATHER_PERIOD_SLOTS; slot++) {
     const id = pickWeather(roll(slot), pool, weights);
@@ -238,7 +261,7 @@ function buildSchedule(pool: readonly WeatherId[], weights: Partial<Record<Weath
       // Put the remaining climate into an earlier gap between two different neighbours.
       const unused = pool.find((candidate) => (left.get(candidate) ?? 0) > 0);
       const gap = ids.findLastIndex((next, index) => index > 0 && next !== unused && ids[index - 1] !== unused);
-      if (unused === undefined || gap < 0) throw new Error('Weather schedule has no gap for its remaining climate');
+      if (unused === undefined || gap < 0) return undefined;
       ids.splice(gap, 0, unused);
       left.set(unused, (left.get(unused) ?? 0) - 1);
     } else {
@@ -254,6 +277,7 @@ const SCHEDULES: Readonly<Record<WeatherPoolId, readonly WeatherId[]>> = {
   forge: buildSchedule(WEATHER_POOLS.forge),
   office: buildSchedule(WEATHER_POOLS.office),
   volcano: buildSchedule(WEATHER_POOLS.volcano, POOL_WEIGHTS.volcano),
+  desert: buildSchedule(WEATHER_POOLS.desert, POOL_WEIGHTS.desert),
 };
 
 /*
@@ -391,7 +415,23 @@ const SCHEDULED_CLIMATES: Readonly<Record<WeatherPoolId, ClimateAt>> = {
   forge: (serverMs, into) => weatherAt(serverMs, 'forge', into),
   office: (serverMs, into) => weatherAt(serverMs, 'office', into),
   volcano: (serverMs, into) => weatherAt(serverMs, 'volcano', into),
+  desert: (serverMs, into) => weatherAt(serverMs, 'desert', into),
 };
+
+const CLEAR_CLIMATE: ClimateAt = (_serverMs, into) => {
+  into.id = 'clear';
+  into.next = 'clear';
+  into.blend = 0;
+  return into;
+};
+
+/**
+ * The climate of a map while a processo zumbi round is still calm, before the first zombie rises: the calm start is a
+ * clear day (`retomada/design.md`), whatever the pool says. Server and client read the same function.
+ */
+export function roundClimateAt(climateAt: ClimateAt, calm: boolean): ClimateAt {
+  return calm ? CLEAR_CLIMATE : climateAt;
+}
 
 const seededClimates = new Map<string, ClimateAt>();
 

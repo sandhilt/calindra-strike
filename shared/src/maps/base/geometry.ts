@@ -43,7 +43,7 @@ interface PreviewBox {
 
 /** The colour each material's texture is painted on (`client/src/game/render/textures.ts`). A box's tint multiplies it. */
 const TEXTURE_COLOR: Partial<Readonly<Record<Mat, string>>> = {
-  ground: '#b8a283', concrete: '#c4beb3', metal: '#949ca1', container: '#7dbd14', white: '#e8e7e2', crate: '#a3713d', desk: '#d6b892',
+  ground: '#b8a283', concrete: '#c4beb3', metal: '#949ca1', container: '#7dbd14', white: '#e8e7e2', crate: '#a3713d', desk: '#d6b892', sandbag: '#a8976a',
 };
 
 const channels = (color: string): number[] => [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16) / 255);

@@ -20,6 +20,8 @@ export type BaseMat =
   | 'charcoal'
   | 'metal'
   | 'crate'
+  /** Stacked burlap bags, for low field walls. */
+  | 'sandbag'
   | 'container'
   | 'lime'
   | 'lamp'

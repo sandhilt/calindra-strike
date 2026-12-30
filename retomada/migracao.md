@@ -9,10 +9,10 @@ Each stage leaves the mode playable, with tests, docs, `FORK_CHANGES.md` and its
 | 1 | The base as a real map (`base`): surface, bunker, ducts, S1 to S4, mine. Lifts on the server clock. Leaving = reaching the helipad after the reboot | done, seen in the explorer by day and night |
 | 2 | How a round opens: scattered on foot on a lovely day, one player falls ill and turns, the horde follows, night falls and stays | done, not yet seen in a browser |
 | 3 | Barriers and power: doors, hatches, fire shutters, panels, blackout, called lift, zombies cannot ride it. Cards come here too, since the doors need them | done: server (`base-director.ts`), client and bots. Bots alone win rounds on both sides |
-| 4 | The escape: turrets, Code Red, helicopter, parts, fuel, satellite, civilians | server done (`escape-director.ts`). Client (`tarefas/4-cliente.md`) and bots (`tarefas/4-bots.md`) in progress |
+| 4 | The escape: turrets, Code Red, helicopter, parts, fuel, satellite, civilians | server and client done. Bots cannot finish it yet (`tarefas/4-bots-parte-2.md`), left for the end at the owner's request |
 | 5 | Hazards: short circuit, radiation spill, flood and diving, quake, lava, shock, duct events, mines, lightning, nitrogen, falling aircraft, contamination, damage icons | rules, places, views and the server done. Client in a match, bots and sounds missing |
-| 6 | Cards, equipment, guns and rewards, hidden finds, patients, the reactor game | |
-| 7 | Looks and sound: models, vehicles, signs, weather pool, station, two-way radio and interference, zombie talk, fly-overs | |
+| 6 | Cards, equipment, guns and rewards, hidden finds, patients, the reactor game | rules and server done. Client (`tarefas/6-cliente.md`) and bots (`tarefas/6-bots.md`) missing |
+| 7 | Looks and sound: models, vehicles, signs, weather pool, station, two-way radio and interference, zombie talk, fly-overs | in progress: `tarefas/7-radio.md`, `7-zumbis-clima.md`, `7-radiacao-mina.md` |
 | 8 | Bots for all of it, MCP tools and `get_state`, play skill and its mirror, player docs | |
 
 ## Shape

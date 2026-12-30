@@ -6,9 +6,10 @@ import type { EruptionEvent } from './eruption.ts';
 import type { AntidoteEvent } from './antidote.ts';
 import type { InfectionEvent } from './infection.ts';
 import type { AlarmEvent, ZombieSnapshot } from './zombie.ts';
-import type { BaseEvent, BaseHarmEvent, BaseHarmCause, BaseHazardEvent, BaseSnapshot, LiftOrder } from './base/events.ts';
+import type { BaseEvent, BaseHarmEvent, BaseHarmCause, BaseHazardEvent, BaseRewardEvent, BaseSnapshot, LiftOrder } from './base/events.ts';
 import type { EscapeEvent, EscapeRows } from './base/escape-wire.ts';
 import type { HazardRows } from './base/hazard-wire.ts';
+import type { RewardRows } from './base/rewards-wire.ts';
 import type { LunchEvent } from './lunch.ts';
 import { isBuyableWeapon, isBuyItem, type BuyItem, type BuyRefusal } from './economy.ts';
 import { BTN_MASK, CHAT_MAX_LEN, CMDS_PER_PACKET_MAX, NAME_MAX_LEN, PLAYER_COLORS, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS } from './constants.ts';
@@ -287,7 +288,8 @@ export type GameEvent =
   | BaseEvent
   | EscapeEvent
   | BaseHarmEvent
-  | BaseHazardEvent;
+  | BaseHazardEvent
+  | BaseRewardEvent;
 
 export type SpectatorInfo =
   | { kind: 'choosing'; pickEndsAt: number }
@@ -325,7 +327,7 @@ export type ServerMsg =
   // rise once fallen, and 0 while the meter fills. The stage itself is in `me` (coughing, fallen). Additive.
   // an (processo zumbi): one entry per antidote cabinet of the map, 0 while it holds a dose or the server ms it holds the next. Additive.
   // ex is the Entrega Expressa deadline in server ms, or 0 while off.
-  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot; zu?: ZombieSnapshot; inf?: [percent: number, until: number]; an?: number[]; ba?: BaseSnapshot; bc?: number[]; es?: EscapeRows; hz?: HazardRows }
+  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot; zu?: ZombieSnapshot; inf?: [percent: number, until: number]; an?: number[]; ba?: BaseSnapshot; bc?: number[]; es?: EscapeRows; hz?: HazardRows; rw?: RewardRows }
   | { t: 'ev'; e: GameEvent[] }
   | { t: 'roster'; roster: RosterEntry[] }
   // The spectators the Tab board lists. Sent with the welcome and after every change: a join, a leave, a side picked or moved by the match.

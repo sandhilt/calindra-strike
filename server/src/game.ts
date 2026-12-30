@@ -3,6 +3,7 @@ import { shelterFieldOf } from './shelter-field.ts';
 import { WEATHER_VOLUME_MAX_DEFAULT, inTerminalReach, STAND_HEIGHT, type BaseEvent, type LiftOrder } from '@calindra-strike/shared';
 import { EscapeDirector, type EscapePlayer } from './escape-director.ts';
 import { HazardDirector, type HazardOrder } from './hazard-director.ts';
+import { RewardsDirector, type RewardBody, type RewardOrder, type RewardPlayer, type RewardStep } from './rewards-director.ts';
 import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
   turretSightShare, weatherAt, weatherMix, type BaseHarmCause, type EscapeStep,
@@ -139,6 +140,7 @@ import {
   type Infection, type ZombieObjective, type ZombieSnapshot,
 } from '@calindra-strike/shared';
 import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, pickRebooter, sightHeights } from './bot.ts';
+import { dealEscapeJobs, NO_ESCAPE_DEAL, type EscapeDeal } from './bot-escape.ts';
 import { liftSafeDropSpot, reachableDropSpot } from './drop-spot.ts';
 import { BaseDirector, type BasePlayer } from './base-director.ts';
 import { baseFooting, mouthFooting, scatterFootings, type Footing } from './foot-spawn.ts';
@@ -166,6 +168,8 @@ const TEAM_SWITCH_RESPAWN_TICKS = 90;
 const SPAWN_DRAW_LIMIT = 200;
 /** Any roof of the base is lower than this over a head: how far up the look for one goes, in units. */
 const SKY_REACH_UNITS = 1200;
+/** The dog looks from this far above the floor (tuning value). */
+const DOG_SIGHT_UNITS = 20;
 /** A falling aircraft needs this much clear floor round its site, to each side (units, tuning value). */
 const CRASH_CLEARANCE_UNITS = 70;
 /** Harm that comes every tick is told to the hurt player this often (tuning value). */
@@ -476,6 +480,9 @@ export class Game {
   private readonly bases: (BaseDirector | null)[];
   private readonly escapes: (EscapeDirector | null)[];
   private readonly hazards: (HazardDirector | null)[];
+  private readonly rewardTables: (RewardsDirector | null)[];
+  /** The escape's jobs for the survivor bots, dealt each tick and carried to the next (`dealEscapeJobs`). */
+  private escapeDeal: EscapeDeal = NO_ESCAPE_DEAL;
   /** The helicopter left with somebody aboard in this round. */
   private flownOut = false;
   /** Per player, harm of the base under one health point, and what is still to be told to them. */
@@ -506,6 +513,7 @@ export class Game {
     for (const base of this.bases) base?.reset(this.random);
     this.escapes = all.map((m) => (m.rescue ? new EscapeDirector(m.rescue) : null));
     this.hazards = all.map((m) => (m.hazards ? new HazardDirector({ places: m.hazards }) : null));
+    this.rewardTables = all.map((m) => (m.rewards ? new RewardsDirector({ places: m.rewards }) : null));
     for (const escape of this.escapes) escape?.reset(this.random);
     const modes = resolveModes(opts.modes);
     this.rotation = rotationFor([...new Set(mapIdx)], modes);
@@ -1443,6 +1451,11 @@ export class Game {
   private runBots(): void {
     if (this.phase === 'podium') return;
     const list = [...this.players.values()];
+    const process = this.zombieBotEnv(list);
+    const escape = this.botEscape();
+    this.escapeDeal = escape
+      ? dealEscapeJobs({ state: escape.state, places: escape.places(), bots: list.filter(p => p.brain), tick: this.tick, operator: process?.operator ?? null }, this.escapeDeal)
+      : NO_ESCAPE_DEAL;
     const env: BotEnv = {
       world: this.world,
       nav: navFor(this.map),
@@ -1467,7 +1480,9 @@ export class Game {
       colleagues: this.colleagues,
       restaurants: this.mode === 'almoco' ? this.map.restaurants.slice(this.lunchRound.target, this.lunchRound.target + 1) : this.map.restaurants,
       interiors: this.map.interiors,
-      process: this.zombieBotEnv(list),
+      process,
+      escape: escape ?? undefined,
+      escapeJobs: this.escapeDeal.jobs,
       base: this.base ?? undefined,
       calm: this.zombieRoundLive() && this.zombieObjective.phase === 'calm'
         ? { cougher: this.firstCougher()?.state } : undefined,
@@ -1561,8 +1576,14 @@ export class Game {
     if (p.alive && p.state.dropping && p.state.primary !== primary) giveWeapon(p.state, primary);
   }
 
+  /** On the base people start with the sidearm alone and get equipped in the barracks. Bots do not know the lockers yet, so they come armed. */
+  private startsUnarmed(p: ServerPlayer): boolean {
+    return this.mode === 'zumbi' && this.map.rewards !== undefined && !p.brain && p.team === SURVIVOR_TEAM;
+  }
+
   /** In an economy match everyone, bots included, spawns with the fixed economy primary; elsewhere the roll they were given. */
   private spawnPrimary(p: ServerPlayer): WeaponId {
+    if (this.startsUnarmed(p)) return WEAPON.HAMMER;
     return this.economyOn() ? ECONOMY_SPAWN_PRIMARY : p.primaryChoice;
   }
 
@@ -1911,7 +1932,7 @@ export class Game {
 
   /** A claw that left its victim standing passes the infection on. */
   private infect(victim: ServerPlayer, by: ServerPlayer): void {
-    if (!this.zombieRoundLive() || !victim.alive || victim.team !== SURVIVOR_TEAM) return;
+    if (!this.zombieRoundLive() || !victim.alive || victim.team !== SURVIVOR_TEAM || this.rewards?.immune(victim.id)) return;
     const before = this.infections.get(victim.id) ?? HEALTHY;
     const after = clawInfection(before, by.id, this.tick);
     this.infections.set(victim.id, after);
@@ -2164,6 +2185,10 @@ export class Game {
       p.state.onGround = true;
       p.state.pitch = 0;
       if (this.isZombie(p)) becomeZombie(p.state);
+      else if (this.startsUnarmed(p)) {
+        p.state.weapon = p.state.secondary;
+        p.state.lastWeapon = WEAPON.HAMMER;
+      }
       this.enterWorld(p);
       return;
     }
@@ -2337,6 +2362,7 @@ export class Game {
     const damageBy = new Map<ServerPlayer, { dmg: number; head: boolean; zone: number; armorLoss?: number }>();
     const shieldedBy = new Set<ServerPlayer>();
     const ends: number[] = [];
+    const piercing = this.rewards?.damageShare(p.id) ?? 1;
     const setOff = new Map<string, HazardTarget>();
     const places = this.isZombie(p) || !this.zombieRoundLive() ? undefined : this.map.hazards;
     const { ox, oy, oz } = shot;
@@ -2377,7 +2403,7 @@ export class Game {
       } else if (best) {
         const zoneMult = best.zone === ZONE_HEAD ? def.headMult : best.zone === ZONE_LEGS ? 0.75 : 1;
         const base = weaponDamage(def, shot.weapon === p.state.primary && p.state.gold, shot.heavy);
-        const dmg = base * zoneMult * def.rangeMod ** (dist / 500);
+        const dmg = base * zoneMult * def.rangeMod ** (dist / 500) * piercing;
         const acc = damageBy.get(best.q) ?? { dmg: 0, head: false, zone: best.zone };
         if (def.burst) {
           // Spend armor in ray order, then report one hit and at most one kill per victim.
@@ -2398,7 +2424,7 @@ export class Game {
     for (const holder of shieldedBy) this.emit({ k: 'block', id: holder.id, by: p.id, w: shot.weapon });
     const claw = this.isZombie(p);
     for (const [victim, acc] of damageBy) {
-      if (claw) acc.dmg = ZOMBIE_CLAW_DAMAGE;
+      if (claw) acc.dmg = ZOMBIE_CLAW_DAMAGE * (this.rewards?.takenShare(victim.id) ?? 1);
       const damage = acc.armorLoss === undefined
         ? absorbArmor(acc.dmg, victim.state.armor, def.armorPen)
         : { hp: acc.dmg, armorLoss: acc.armorLoss };
@@ -2679,7 +2705,12 @@ export class Game {
     this.routeBase(events);
     this.syncBase();
     this.stepEscape();
+    this.stepRewards();
     this.stepHazards();
+  }
+
+  private get rewards(): RewardsDirector | null {
+    return this.rewardTables[this.worlds.indexOf(this.world)] ?? null;
   }
 
   private get hazard(): HazardDirector | null {
@@ -2690,10 +2721,18 @@ export class Game {
     return this.escapes[this.worlds.indexOf(this.world)] ?? null;
   }
 
+  /** The escape the survivor bots read: only while a processo zumbi round plays past its calm, with the first zombie up. */
+  private botEscape(): EscapeDirector | null {
+    if (!this.zombieRoundLive() || this.elimination.kind !== 'playing' || this.zombieObjective.phase === 'calm') return null;
+    return this.escape;
+  }
+
   private resetBase(): void {
     this.base?.reset(this.random);
     this.escape?.reset(this.random);
     this.hazard?.reset(this.random);
+    this.rewards?.reset(this.random);
+    this.escapeDeal = NO_ESCAPE_DEAL;
     this.flownOut = false;
     this.baseHarm.clear();
     this.syncEscape();
@@ -2720,13 +2759,10 @@ export class Game {
       powered: this.base?.powered ?? true,
       rebooted: phase === 'escape',
       storm: (air?.lightning ?? 0) > 0,
+      turretsCool: this.rewards?.turretsCool(),
       rangeMult: air ? turretSightShare(air) : 1,
       people: [...this.players.values()].filter((p) => p.alive).map((p) => this.escapePlayer(p)),
-      hasLineOfSight: (from, to) => {
-        const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z];
-        const distance = Math.hypot(dx, dy, dz);
-        return distance < 1 || world.trace(from.x, from.y, from.z, dx / distance, dy / distance, dz / distance, distance) === null;
-      },
+      hasLineOfSight: (from, to) => this.clearBetween(from, to),
       isSpotClear: (x, z) => !world.overlaps(x - CRASH_CLEARANCE_UNITS, 1, z - CRASH_CLEARANCE_UNITS, x + CRASH_CLEARANCE_UNITS, STAND_HEIGHT, z + CRASH_CLEARANCE_UNITS),
       cabs: this.map.lifts.map((lift) => {
         const { y, moving } = world.cab(lift);
@@ -2736,8 +2772,76 @@ export class Game {
     this.syncEscape();
   }
 
+  private clearBetween(from: Vec3, to: Vec3): boolean {
+    const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z];
+    const distance = Math.hypot(dx, dy, dz);
+    return distance < 1 || this.world.trace(from.x, from.y, from.z, dx / distance, dy / distance, dz / distance, distance) === null;
+  }
+
   private syncEscape(): void {
     if (this.escape) this.world.setHulks([...this.escape.solids(), ...(this.hazard?.solids() ?? [])]);
+  }
+
+  private rewardBody(p: ServerPlayer): RewardBody {
+    const zombie = this.isZombie(p);
+    const { x, y, z, dropping, fallen } = p.state;
+    return {
+      id: p.id, x, y, z, zombie, alive: p.alive, onFoot: !dropping && !fallen, awake: true,
+      ill: !zombie && (this.infections.get(p.id) ?? HEALTHY).kind !== 'meter',
+    };
+  }
+
+  private rewardPlayer(p: ServerPlayer): RewardPlayer {
+    return { ...this.rewardBody(p), pistolOnly: p.state.primary === WEAPON.HAMMER };
+  }
+
+  /** Lockers and kits serve the calm too. The finds, the dog and the reactor wait for the first zombie. */
+  private stepRewards(): void {
+    const { rewards } = this;
+    if (!rewards || !this.zombieRoundLive() || this.elimination.kind !== 'playing') return;
+    this.routeRewards(rewards.step({
+      active: this.zombieObjective.phase !== 'calm',
+      bodies: [...this.players.values()].filter((p) => p.alive).map((p) => this.rewardBody(p)),
+      clear: (from, to) => this.clearBetween({ ...from, y: from.y + DOG_SIGHT_UNITS }, { ...to, y: to.y + DOG_SIGHT_UNITS }),
+    }));
+  }
+
+  private routeRewards({ events, harm, orders }: RewardStep): void {
+    for (const ev of events) {
+      if (ev.kind === 'armed' || ev.kind === 'cache') this.players.get(ev.target)?.events.push({ k: 'reward', ev });
+      else this.emit({ k: 'reward', ev });
+    }
+    for (const order of orders) this.obeyReward(order);
+    for (const { target, damage, cause } of harm) this.hurtByBase(target, damage, cause);
+  }
+
+  private obeyReward(order: RewardOrder): void {
+    if (order.kind === 'blackout') {
+      if (this.base) this.routeBase(this.base.startBlackout());
+      return;
+    }
+    if (order.kind === 'leak-room') {
+      for (const ev of this.hazard?.leakRoom(order.room) ?? []) this.emit({ k: 'hazard', ev });
+      return;
+    }
+    const p = this.players.get(order.target);
+    if (!p?.alive) return;
+    switch (order.kind) {
+      case 'arm':
+        giveWeapon(p.state, order.weapon);
+        return;
+      case 'cure':
+        this.infections.delete(p.id);
+        p.state.coughing = false;
+        return;
+      case 'heal':
+        p.state.health = MAX_HEALTH;
+        this.hazard?.cleanse(p.id);
+        return;
+      // The vest is a share of the damage taken, read from the director at each hit.
+      case 'vest':
+        return;
+    }
   }
 
   /** Fire, water, lava and the rest wait for the first zombie, and stop when the round is decided. */
@@ -2762,7 +2866,7 @@ export class Game {
     for (const ev of events) this.emit({ k: 'hazard', ev });
     for (const order of orders) this.obeyHazard(order);
     for (const { target, damage, cause } of harm) this.hurtByBase(target, damage, cause);
-    for (const p of people) p.state.pace = hazard.paceOf(p.id, p.state);
+    for (const p of people) p.state.pace = hazard.paceOf(p.id, p.state) * (this.rewards?.paceShare(p.id) ?? 1);
     this.syncBase();
     this.syncEscape();
   }
@@ -2799,7 +2903,7 @@ export class Game {
   private contaminate(id: number): void {
     const p = this.players.get(id);
     const before = this.infections.get(id) ?? HEALTHY;
-    if (!p?.alive || this.isZombie(p) || before.kind !== 'meter') return;
+    if (!p?.alive || this.isZombie(p) || before.kind !== 'meter' || this.rewards?.immune(id)) return;
     this.infections.set(id, contaminate(before, this.tick));
     p.state.coughing = true;
     this.emit({ k: 'infection', what: 'cough', id, by: null });
@@ -2831,7 +2935,8 @@ export class Game {
     const p = this.players.get(id);
     if (!p?.alive || p.state.protect > 0) return;
     const before = this.baseHarm.get(id) ?? { debt: 0, told: 0, cause, since: -Infinity };
-    const owed = before.debt + Math.min(damage, Math.ceil(p.state.health));
+    const taken = damage * (this.rewards?.takenShare(id) ?? 1);
+    const owed = before.debt + Math.min(taken, Math.ceil(p.state.health));
     const hp = Math.floor(owed);
     const told = before.told + hp;
     const tell = told > 0 && (cause !== before.cause || this.tick - before.since >= BASE_HARM_NOTICE_TICKS);
@@ -2857,11 +2962,22 @@ export class Game {
     if (!base || !p.alive || p.state.dropping || p.state.fallen) return;
     const user = this.basePlayer(p);
     const rival = this.terminalRival(p);
-    const { escape, hazard } = this;
-    // The nearest place wins across the three tables: a door or a card, a console, a part or the helicopter, a fuse box, the valve or rubble.
+    const { escape, hazard, rewards } = this;
+    const body = this.rewardPlayer(p);
+    // Whoever plays the reactor's needle plays it: nothing nearer takes the press.
+    if (rewards?.interactionFor(body)?.answer.kind === 'press') {
+      this.routeRewards(rewards.use(body));
+      return;
+    }
+    // The nearest place wins across the four tables: a door or a card, a console, a part or the helicopter, a fuse box, the valve or rubble, a locker or a find.
     const byBase = Math.min(rival, base.interactionFor(user, rival)?.distance ?? Infinity);
     const byEscape = Math.min(byBase, escape?.interactionFor(this.escapePlayer(p), byBase)?.distance ?? Infinity);
-    if (hazard?.interactionFor(user, byEscape)) {
+    const byHazard = Math.min(byEscape, hazard?.interactionFor(user, byEscape)?.distance ?? Infinity);
+    if (rewards?.interactionFor(body, byHazard)) {
+      this.routeRewards(rewards.use(body, byHazard));
+      return;
+    }
+    if (hazard && byHazard < byEscape) {
       for (const ev of hazard.use(user, byEscape)) this.tellHazard(p, ev);
       this.syncEscape();
       return;
@@ -2910,6 +3026,7 @@ export class Game {
     base.dropCards(p.id, at);
     this.escape?.leave(p.id, at);
     this.hazard?.forget(p.id);
+    this.rewards?.forget(p.id, at);
     p.state.pace = 1;
     this.baseHarm.delete(p.id);
   }
@@ -3263,7 +3380,8 @@ export class Game {
     const base = this.base ? `,"ba":${JSON.stringify(this.base.snapshot((tick) => this.msAt(tick)))}` : '';
     const escape = this.escape && this.zombieRoundLive() ? `,"es":${JSON.stringify(this.escape.snapshot())}` : '';
     const hazards = this.hazard && this.zombieRoundLive() ? `,"hz":${JSON.stringify(this.hazard.snapshot())}` : '';
-    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}${zombie}${antidotes}${base}${escape}${hazards}`;
+    const rewards = this.rewards && this.zombieRoundLive() ? `,"rw":${JSON.stringify(this.rewards.snapshot())}` : '';
+    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}${zombie}${antidotes}${base}${escape}${hazards}${rewards}`;
     const time = this.now();
     for (const p of this.recipients()) {
       const me = 'alive' in p && p.alive && this.phase !== 'podium' ? JSON.stringify(packState(p.state)) : 'null';

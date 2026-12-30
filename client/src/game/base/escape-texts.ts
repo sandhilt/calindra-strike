@@ -37,6 +37,7 @@ export const HARM_CAUSE: Readonly<Record<BaseHarmCause, { readonly word: string;
   cold: { word: 'frio', icon: 'cold' },
   air: { word: 'afogamento', icon: 'air' },
   'cave-in': { word: 'desabamento', icon: 'crash' },
+  dog: { word: 'cachorro', icon: 'blast' },
 };
 
 /** How long the cause of the last harm stays beside the health bar, in ms (tuning value). */

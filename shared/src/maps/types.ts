@@ -261,6 +261,7 @@ export interface MapDef {
   scenery?: BaseScenery;
   /** Where the base's hazards (fire, flood, lava, mines and the rest) can happen. */
   hazards?: BaseHazards;
+  rewards?: import('./base/rewards.ts').BaseRewards;
   /** The card spots, lift card stops and power panels of a base with barriers. */
   access?: BaseAccess;
   /** Open to the weather (rain, snow, fog, lightning, embers): the look and sound follow the server clock, drawn from this climate pool (`WEATHER_POOLS`). Unset elsewhere. */

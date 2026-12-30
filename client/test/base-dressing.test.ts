@@ -80,3 +80,15 @@ test('a sign writes the room without its article', () => {
   assert.equal(signTitle('da enfermaria'), 'ENFERMARIA');
   assert.equal(signTitle('do armazém'), 'ARMAZÉM');
 });
+
+test('razor wire coils along the outer walls, above them, and leaves the gates open', (t) => {
+  const view = new BaseDressingView();
+  t.after(() => view.dispose());
+  const wire = vertices(view.group.getObjectByName('dressing-wire')!);
+  const { maxX, maxZ } = map.bounds;
+  assert.ok(wire.every((p) => p.y > 240 && (Math.abs(p.x) > maxX - 3 || Math.abs(p.z) > maxZ - 3)));
+  assert.ok(!wire.some((p) => Math.abs(p.x) > maxX && Math.sign(p.x) * p.z > 910 && Math.sign(p.x) * p.z < 1300));
+  for (const [x, z] of [[0, -maxZ], [0, maxZ], [maxX, 0], [-maxX, 0]]) {
+    assert.ok(wire.some((p) => Math.hypot(p.x - x, p.z - z) < 40), `wire near ${x}, ${z}`);
+  }
+});

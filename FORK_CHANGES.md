@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- Razor wire coils along the top of the outer walls of the Base Militar, open over the gates (`base-dressing.ts`, one draw call). Client only.
 - Every door of the Base Militar that asks for a card has a sign on both sides, over the doorway: the colour and symbol of the card, the room and the name of the card (`DoorSignsView`, `client/src/game/render/base-door-signs.ts`). Client only.
 - Base Militar shows the spent-fuel pool of Ring 1 on both halves: a low solid kerb (`shared/src/maps/base/fuel-pool.ts`), blue water and fifteen glowing rods (`client/src/game/render/base-dressing.ts`). The strong radiation spot there had nothing to see. The kerb changes the collision, protocol stays 66.
 - While the Base Militar reactor is hot, the disasters' countdowns run 1.5 times as fast at its wake heat and 3 times at the limit (`disasterPace` in `shared/src/base/reactor.ts`, `HazardInput.pace` in `server/src/hazard-director.ts`, passed by `Game.stepHazards`). Calm rounds are unchanged. The reactor's hot and stable notices say so (`client/src/game/base/reward-texts.ts`).

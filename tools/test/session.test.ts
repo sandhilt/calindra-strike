@@ -2840,7 +2840,7 @@ test('the move_to snap agrees with an independent oracle on every map, many star
               }
               if (reply) {
                 // accepted as it is: its spot really has room
-                const standY = reply.intent.y ?? nav.nearest(x, y ?? start.y, z)!.y;
+                const standY = reply.intent.y ?? nav.standTarget(x, y ?? start.y, z)!.node!.y;
                 assert.ok(!world.withDoorsOpen(() => world.hullOverlaps(reply.intent.x, standY + 0.1, reply.intent.z, STAND_HEIGHT)), `${map.id} ${x},${z},${y}: accepted inside a solid at y=${standY}`);
               } else if (!/No floor near/.test(message)) {
                 // a refusal that is not the solid one must not hide a snappable solid target behind "unreachable"

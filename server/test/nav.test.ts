@@ -239,3 +239,26 @@ for (const map of getMaps().filter(map => !map.id.startsWith('shopping'))) {
     }
   });
 }
+
+describe('NavGrid.standTarget on the floor it is asked for', () => {
+  // A Mirante boutique can stand over the food court: its ground is the 192 node under it, the 384 deck is 20-30 units off.
+  for (const id of ['shopping', 'shopping-natal']) {
+    const map = getMaps().find((m) => m.id === id)!;
+    const nav = new NavGrid(new CollisionWorld(map), map);
+    const landmarks = map.features.flatMap((f) => (f.kind === 'landmark' && f.name.endsWith('(Mirante)') ? [f] : []));
+
+    it(`resolves every Mirante landmark of ${id} to the deck at y=384`, () => {
+      assert.ok(landmarks.length > 0);
+      for (const f of landmarks) assert.equal(nav.standTarget(f.x, 384, f.z)?.node?.y, 384, f.name);
+    });
+
+    it(`still answers the lower floor when that floor is asked for, on ${id}`, () => {
+      for (const f of landmarks) assert.equal(nav.standTarget(f.x, 192, f.z)?.node?.y, 192, f.name);
+    });
+  }
+
+  it('answers the floor below when no node of the asked floor is within reach', () => {
+    // 1518,-1504 is outside the shopping walls; the nearest ground is the ground floor and no deck is within 72 units
+    assert.equal(navS.standTarget(1518, 192, -1504)?.node?.y, 0);
+  });
+});

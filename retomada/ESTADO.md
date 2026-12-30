@@ -19,7 +19,7 @@ Do not touch `calindra-strike-integracao`: another harness works there. Nothing 
 
 ## In progress
 
-- Codex writes `shared/src/base/helicopter.ts` and its test in the map worktree and reviews the other escape modules. Brief: `tarefas/4-helicoptero-codex.md`. If the file is missing and no Codex runs, a Haiku subagent redoes it.
+- Helicopter rules done. Codex fixes the eight defects of `tarefas/4-correcoes.md` in the map worktree.
 
 - Haiku: escape director, `tarefas/4-servidor.md`, in this worktree.
 - Haiku: hazard director, `tarefas/5-servidor.md`, in this worktree.

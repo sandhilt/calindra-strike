@@ -230,7 +230,7 @@ test('every reward URL opens its preview on the base, including a paused first f
   for (const { v } of REWARD_CHOICES) {
     const request = viewerRequest('?viewer&reward=' + v);
     assert.ok(opensScenario(request));
-    assert.deepEqual(scenarioStartOf(request), { map: 'base', reward: v });
+    assert.deepEqual(scenarioStartOf(request), { map: 'base', reward: v, specimen: 0 });
     if (v === 'none') continue;
     const eye = rewardCamera(v, places);
     assert.ok(eye);

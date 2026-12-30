@@ -1,6 +1,6 @@
 import { THREE, taper, osc, mix, bump, type Builder, type Pose, type Point } from './rig.ts';
 
-export const name = 'Alien Process';
+export const name = 'Rogue Process';
 
 const FLESH = 0xa8ddd2;   // pale teal skin
 const SPINE = 0x5f9c94;

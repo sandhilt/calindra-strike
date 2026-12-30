@@ -13,11 +13,11 @@ function seeded(seed: number): () => number {
   };
 }
 
-test('the tank has the 17 specimens, each named once, and the first one is the default', () => {
-  assert.equal(SPECIMEN_NAMES.length, 17);
-  assert.equal(new Set(SPECIMEN_NAMES).size, 17);
+test('the tank has the 18 specimens, each named once, and the first one is the default', () => {
+  assert.equal(SPECIMEN_NAMES.length, 18);
+  assert.equal(new Set(SPECIMEN_NAMES).size, 18);
   assert.equal(SPECIMEN_NAMES[0], 'Octa-core');
-  assert.equal(SPECIMEN_NAMES.at(-1), 'Heisenbug');
+  assert.equal(SPECIMEN_NAMES.at(-1), 'Fiber');
   assert.ok(SPECIMEN_NAMES.includes('Garbage Collector'));
 });
 
@@ -48,7 +48,7 @@ test('a round never draws the creature of the round before, and every creature c
 
 test('the draw reaches both ends of the range with the extreme random values', () => {
   assert.equal(drawSpecimen(() => 0, -1), 0);
-  assert.equal(drawSpecimen(() => 0.999999, -1), 16);
+  assert.equal(drawSpecimen(() => 0.999999, -1), 17);
   assert.equal(drawSpecimen(() => 0, 0), 1);
-  assert.equal(drawSpecimen(() => 0.999999, 16), 15);
+  assert.equal(drawSpecimen(() => 0.999999, 17), 16);
 });

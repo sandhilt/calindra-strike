@@ -172,7 +172,7 @@ export function createScenarioExplorer(
   let reward: RewardPick = start.reward ?? 'none';
   let rewardScene: ScenarioRewards | undefined;
   /** The creature drawn in the tank (index in SPECIMEN_NAMES); the recompensas row's tank picks set calm or agitated. */
-  let specimen = 0;
+  let specimen = start.specimen ?? 0;
   let doors: DoorsChoice = start.doors ?? 'rest';
   let doorStates = explorerDoors(map.barriers ?? [], doors, 0);
   const climateCycle: WeatherCycle = createWeatherCycle();

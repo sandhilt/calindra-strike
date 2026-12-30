@@ -3,8 +3,8 @@
  * Names are the English labels shown on the tank's plate.
  */
 export const SPECIMEN_NAMES = [
-  'Octa-core', 'Multithread', 'System Bug', 'Daemon', 'Alien Process', 'Trojan', 'Worm', 'Watchdog', 'Botnet',
-  'Kernel', 'Crawler', 'Rootkit', 'Deadlock', 'Segfault', 'Null Pointer', 'Garbage Collector', 'Heisenbug',
+  'Octa-core', 'Multithread', 'System Bug', 'Daemon', 'Rogue Process', 'Trojan', 'Worm', 'Watchdog', 'Botnet',
+  'Kernel', 'Crawler', 'Rootkit', 'Deadlock', 'Segfault', 'Null Pointer', 'Garbage Collector', 'Heisenbug', 'Fiber',
 ] as const;
 
 /** A wire index that is missing or unknown shows the first specimen, so old snapshots still draw one. */

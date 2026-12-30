@@ -3,7 +3,7 @@ import * as octaCore from './octa-core.ts';
 import * as multithread from './multithread.ts';
 import * as bug from './bug.ts';
 import * as daemon from './daemon.ts';
-import * as alienProcess from './alien-process.ts';
+import * as rogueProcess from './rogue-process.ts';
 import * as trojan from './trojan.ts';
 import * as worm from './worm.ts';
 import * as watchdog from './watchdog.ts';
@@ -16,6 +16,7 @@ import * as segfault from './segfault.ts';
 import * as nullPointer from './null-pointer.ts';
 import * as garbageCollector from './garbage-collector.ts';
 import * as heisenbug from './heisenbug.ts';
+import * as fiber from './fiber.ts';
 
 /** One creature of the specimen tank: its English name, how it is built and how it moves. */
 export interface Specimen {
@@ -25,4 +26,4 @@ export interface Specimen {
 }
 
 /** In wire order: a round's specimen index picks one (`SPECIMEN_NAMES` in shared has the same names). */
-export const SPECIMENS: readonly Specimen[] = [octaCore, multithread, bug, daemon, alienProcess, trojan, worm, watchdog, botnet, kernel, crawler, rootkit, deadlock, segfault, nullPointer, garbageCollector, heisenbug];
+export const SPECIMENS: readonly Specimen[] = [octaCore, multithread, bug, daemon, rogueProcess, trojan, worm, watchdog, botnet, kernel, crawler, rootkit, deadlock, segfault, nullPointer, garbageCollector, heisenbug, fiber];

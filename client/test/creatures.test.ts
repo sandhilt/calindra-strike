@@ -40,7 +40,7 @@ function frameAt(built: Built, specimen: Specimen, t: number, hot: number): Floa
   return out;
 }
 
-test('the table has the 17 specimens in the wire order of the shared names', () => {
+test('the table has the 18 specimens in the wire order of the shared names', () => {
   assert.equal(SPECIMENS.length, SPECIMEN_NAMES.length);
   assert.deepEqual(SPECIMENS.map((specimen) => specimen.name), [...SPECIMEN_NAMES]);
 });

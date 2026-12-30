@@ -25,6 +25,7 @@ Detail moved out of `AGENTS.md`, which keeps the cross-cutting rules and an inde
 
 - `client/src/game/render/uniforms.ts` dresses a figure in cloth and gear instead of the player colour: `task-force` (woodland camouflage, helmet, plate carrier, pack and holster), `zombie` (torn clothes, open jaw, arms held out) and `scientist` (open lab coat). `uniformLook(id)` in `avatar.ts` gives the `AvatarLook`. A new uniform is a row in `UNIFORMS`.
 - The cloth is a tile drawn once on a canvas from a fixed sequence, so every client sees the same pattern. `clothBox` keeps its scale equal on every part. The gear is one merged geometry per joint, shared by everyone who wears it, so a uniform costs about the same draw calls as an outfit.
+- A soldier in zombie process wears one of five camouflages, chosen by `camoFor(id)` from the player id (`CAMOS`). Only the task force repaints; the cloth and the olive gear change together.
 - The Eitri mark on the chest and the back takes the uniform's colour: green on soldiers, red on zombies, white on scientists. No uniform shows the player colour, and `setVest` does nothing on one, because the plates are part of it.
 
 ## Visible vest

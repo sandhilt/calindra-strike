@@ -239,6 +239,7 @@ import { sinceRap } from './render/jam-anim.ts';
 import { SuppliesView } from './render/supply.ts';
 import { SUPPLY_LOOKS, supplyKindOfEvent } from './render/supply-look.ts';
 import { Avatar, playerLook, uniformLook, type AvatarLook } from './render/avatar.ts';
+import { camoFor } from './render/uniforms.ts';
 import type { GroundAt } from './render/debris-sim.ts';
 import { Wader } from './wading.ts';
 import { Effects } from './render/effects.ts';
@@ -1152,7 +1153,7 @@ export class ClientGame {
 
   /** How a player is drawn: the uniform of their side in zombie process, their outfit everywhere else. */
   private lookFor(id: number, team = this.names.get(id)?.team ?? -1): AvatarLook {
-    if (this.match.mode === 'zumbi') return uniformLook(team === ZOMBIE_TEAM ? 'zombie' : 'task-force');
+    if (this.match.mode === 'zumbi') return team === ZOMBIE_TEAM ? uniformLook('zombie') : uniformLook('task-force', camoFor(id));
     return playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode));
   }
 
@@ -3203,7 +3204,7 @@ export class ClientGame {
     const wearsVest = (r: ResultRow) => r.id === this.myId
       ? this.alive && this.me.armor > 0
       : ((this.remotes.get(r.id)?.buf.at(-1)?.flags ?? 0) & RF_VEST) !== 0;
-    this.podium.setResults(featured.slice(0, 3), colorFor, (r) => (info.mode === 'zumbi' ? uniformLook(r.team === ZOMBIE_TEAM ? 'zombie' : 'task-force') : playerLook(r.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(info.mode))), wearsVest);
+    this.podium.setResults(featured.slice(0, 3), colorFor, (r) => (info.mode === 'zumbi' ? uniformLook(r.team === ZOMBIE_TEAM ? 'zombie' : 'task-force', camoFor(r.id)) : playerLook(r.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(info.mode))), wearsVest);
     this.hud.setDeathCamera(false, false);
     this.hud.setVisible(false);
     this.sfx.fanfare();

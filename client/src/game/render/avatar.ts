@@ -9,7 +9,7 @@ import { firingPistol, type PistolHand } from './dual-pistols.ts';
 import { buildWeapon, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
 import { festiveGeometry, festiveKitFor } from './festive-kits.ts';
 import { outfitKitFor, outfitParts } from './outfit-kits.ts';
-import { clothBox, clothMaterialParams, markTexture, UNIFORMS, type Uniform, uniformGear, type UniformId } from './uniforms.ts';
+import { type CamoId, clothBox, clothMaterialParams, markTexture, UNIFORMS, uniformFor, uniformGear, type UniformId } from './uniforms.ts';
 import { vestGeometry } from './vest.ts';
 import { zombieName } from '../zombie.ts';
 import { avatarHand } from '../shield-view.ts';
@@ -117,6 +117,8 @@ export interface AvatarLook {
   reaches?: boolean;
   /** Cloth and gear worn instead of the player colour (`UNIFORMS`): the zombie mode's teams and the base's staff. */
   uniform?: UniformId;
+  /** The camouflage of a task-force soldier (`CAMOS`). Absent is the woodland of the base; other uniforms ignore it. */
+  camo?: CamoId;
   /** A figure in a team mode: its trousers are a darker shade of the team colour, its lime strips take the team colour, and it draws no kit feet (the plain boots stay). Absent in free-for-all and for colleagues. */
   team?: boolean;
 }
@@ -124,9 +126,9 @@ const SOLDIER_LOOK: AvatarLook = { armed: true, trim: '#232322', pants: '#30302e
 /** Hora de almoçar colleagues: the same figure, white from head to toe and unarmed. */
 export const COLLEAGUE_LOOK: AvatarLook = { armed: false, trim: '#dcdcd6', pants: '#ecece8', boots: '#d2d2cc', sits: true };
 /** A figure in uniform. Zombies carry nothing and reach out with both arms. */
-export function uniformLook(id: UniformId): AvatarLook {
+export function uniformLook(id: UniformId, camo?: CamoId): AvatarLook {
   const { trim, boots } = UNIFORMS[id];
-  return { armed: id === 'task-force', trim, pants: trim, boots, uniform: id, reaches: id === 'zombie' };
+  return { armed: id === 'task-force', trim, pants: trim, boots, uniform: id, camo, reaches: id === 'zombie' };
 }
 /** The soldier at Christmas: the same figure with a kit on, for maps flagged `festive`. */
 export const FESTIVE_SOLDIER_LOOK: AvatarLook = { ...SOLDIER_LOOK, festive: true };
@@ -320,7 +322,7 @@ export class Avatar {
     const kit = look.outfit === undefined ? null : outfitKitFor(look.outfit);
     const parts = kit ? outfitParts(kit, look.shirt !== undefined) : null;
     const feet = look.team ? null : parts?.feet ?? null;
-    const uniform = look.uniform === undefined ? null : UNIFORMS[look.uniform];
+    const uniform = look.uniform === undefined ? null : uniformFor(look.uniform, look.camo);
     const cutPart = uniform ? clothPart : part;
     const body = this.mat(uniform ? clothMaterialParams(uniform.cloth) : { color, roughness: 0.6 });
     const headBody = uniform ? this.mat({ color: uniform.skin, roughness: 0.75 }) : look.helmet === undefined ? body : this.mat({ color: look.helmet, roughness: 0.6 });
@@ -395,7 +397,7 @@ export class Avatar {
     part(this.closedEyes, 3.6, 0.9, 0.8, lid, -3, 8, -8.6);
     part(this.closedEyes, 3.6, 0.9, 0.8, lid, 3, 8, -8.6);
     this.head.add(this.closedEyes);
-    if (uniform && look.uniform) this.wear(uniform, look.uniform);
+    if (uniform && look.uniform) this.wear(look.uniform, look.camo);
     else part(this.head, 12.2, 0.8, 2.0, lime, 0, 5.4, -7.5);
     if (look.festive) {
       const kit = new THREE.Mesh(festiveGeometry(festiveKitFor(name)), this.mat({ vertexColors: true, roughness: 0.85 }));
@@ -481,8 +483,9 @@ export class Avatar {
   }
 
   /** Dresses the joints in the uniform's gear and lays the Eitri mark on the chest and the back. */
-  private wear(uniform: Uniform, id: UniformId): void {
-    const parts = uniformGear(id);
+  private wear(id: UniformId, camo: CamoId | undefined): void {
+    const uniform = uniformFor(id, camo);
+    const parts = uniformGear(id, camo);
     const material = this.mat({ vertexColors: true, roughness: 0.88 });
     this.head.add(outfitMesh(parts.head, material));
     this.upper.add(outfitMesh(parts.torso, material));

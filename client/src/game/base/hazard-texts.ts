@@ -212,7 +212,7 @@ export function hazardSpot(event: HazardEvent, places: BaseHazards): Vec3 | null
     case 'duct':
       return places.ducts[event.spot] ?? null;
     case 'accident':
-      return event.accident === 'wreck' ? places.wrecks[event.spot] ?? null : places.casks[event.spot] ?? null;
+      return event.accident === 'wreck' ? places.wrecks[event.spot]?.at ?? null : places.casks[event.spot] ?? null;
     case 'mine':
       return places.mines[event.mine] ?? null;
     case 'lightning':

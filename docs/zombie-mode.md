@@ -104,6 +104,7 @@ One card of each kind is dealt to a new place every round, and each can always b
 
 Decided:
 
+- **Cooling units fall too.** The wall units of the Base Militar hang from outside walls at the height of the preview's. They fall, burn and go back up with the same timing and damage as the transformers, and land away from the wall, not onto it (`maps.md`, Falling cooling units).
 - **Nothing burns or leaks for good.** Something breaks, falls, burns or spills at random, and is later back in its place. There are no bonfires. A drum leaks only when it tips over.
 - Nothing burns inside a compartment except in the fire event, because compartments have sprinklers. Nothing burns on radiation.
 - A fire's smoke goes from black to white.

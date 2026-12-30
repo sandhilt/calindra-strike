@@ -9,6 +9,7 @@ import * as models from './base-reward-models.ts';
 import { disposeMeshes } from './dispose-meshes.ts';
 import { glowMaterial } from './glow.ts';
 import { DEFAULT_QUALITY, QUALITY, type QualityProfile } from './quality.ts';
+import { SpecimenView, agitation } from './creatures/specimen-view.ts';
 
 /** A decoded snapshot. An optional scene age in seconds also permits a paused first frame. */
 export interface RewardPicture extends RewardState {
@@ -81,12 +82,12 @@ export class RewardsView {
   private readonly ring = mesh('reward-find-ring', new THREE.TorusGeometry(24, 0.85, 6, 32), this.marker);
   private readonly supplies = REACTOR_ITEMS.map((item) => mesh('reward-' + item, models.supply(item), this.paint));
   private readonly tank = mesh('reward-tank', models.tank(), this.paint);
-  private readonly being = mesh('reward-being', models.being(), this.paint);
   private readonly core = mesh('reward-core', models.coreFrame(), this.paint);
   private readonly assembly = models.coreRods();
   private readonly rods = mesh('reward-rods', this.assembly.steel, this.paint);
   private readonly glow = mesh('reward-core-glow', this.assembly.fuel, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
   private readonly dogs: RewardDogs;
+  private readonly specimen: SpecimenView;
   private readonly pose = new THREE.Object3D();
   private glass?: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>;
   private coreGlass?: ReturnType<typeof reactorGlass>;
@@ -159,8 +160,10 @@ export class RewardsView {
     this.glow.visible = true;
     this.rods.add(this.glow);
     this.group.add(this.lockers, this.patients, ...Object.values(this.finds), this.ring, ...this.supplies,
-      this.tank, this.being, this.core, this.rods);
+      this.tank, this.core, this.rods);
     this.dogs = new RewardDogs(this.group, this.paint);
+    this.specimen = new SpecimenView(places.tank);
+    this.group.add(this.specimen.group);
     this.setQuality(profile);
   }
 
@@ -202,6 +205,7 @@ export class RewardsView {
     this.gear(picture, eye);
     this.wards(picture.patients, eye);
     this.machines(picture.reactor, heat, eye);
+    this.creature(picture, step, heat, eye);
     const waiting = this.find(picture.boon, eye);
     this.dogs.update(picture.dogs, waiting, step, this.seconds, eye, RANGE_UNITS);
   }
@@ -282,7 +286,7 @@ export class RewardsView {
   }
 
   private machines(reactor: RewardState['reactor'], heat: number, eye: Vec3): void {
-    const { core, tank } = this.places;
+    const { core } = this.places;
     const hot = reactor.kind === 'hot';
     this.core.visible = this.rods.visible = distance(core, eye) <= RANGE_UNITS;
     if (this.core.visible) {
@@ -295,15 +299,8 @@ export class RewardsView {
       if (hot) color.multiplyScalar(1 + heat * (1 + wave));
       if (this.coolant) this.coolant.material.emissive.copy(color);
     }
-    this.tank.visible = this.being.visible = distance(tank, eye) <= RANGE_UNITS;
+    this.tank.visible = distance(this.places.tank, eye) <= RANGE_UNITS;
     if (this.glass) this.glass.visible = this.tank.visible;
-    if (this.tank.visible) {
-      const t = this.seconds * (hot ? 4.6 : 0.74);
-      this.being.position.set(tank.x + Math.sin(t * 0.7) * (hot ? 9 : 3),
-        tank.y + models.GLASS_MIDDLE + Math.sin(t) * (hot ? 8 : 4), tank.z);
-      this.being.rotation.set(0.12 * Math.cos(t), 0.4 * Math.sin(t * 0.6), Math.sin(t * 1.4) * (hot ? 0.32 : 0.08));
-      this.being.scale.y = 1 + Math.cos(t * 2) * (hot ? 0.09 : 0.035);
-    }
     for (let i = 0; i < REACTOR_ITEMS.length; i++) {
       const model = this.supplies[i];
       const item = hot ? reactor.items[REACTOR_ITEMS[i]] : null;
@@ -317,6 +314,15 @@ export class RewardsView {
         if (other.visible && distance(other.position, model.position) < 20) model.position.z = other.position.z + 21;
       }
     }
+  }
+
+  /** The creature of the round lives in the tank, so it is built and animated only while the tank is in range. */
+  private creature(picture: RewardPicture, dt: number, heat: number, eye: Vec3): void {
+    const near = distance(this.places.tank, eye) <= RANGE_UNITS;
+    this.specimen.group.visible = near;
+    if (!near) return;
+    this.specimen.show(picture.specimen);
+    this.specimen.update(this.seconds, dt, agitation(picture.reactor.kind === 'hot', heat));
   }
 
   private dropLayers(): void {
@@ -336,6 +342,7 @@ export class RewardsView {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.specimen.dispose();
     this.group.removeFromParent();
     this.dropLayers();
     this.group.traverse((obj) => {

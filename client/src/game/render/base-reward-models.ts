@@ -324,30 +324,6 @@ export function tank(): THREE.BufferGeometry {
   return finish(b);
 }
 
-/** The creature was sculpted for a narrower tube. */
-const BEING_SCALE = 1.25;
-
-/** A translucent-looking deep-water creature with a hood, luminous sensory spots and curling feelers. */
-export function being(): THREE.BufferGeometry {
-  const b = new ColoredBuilder();
-  b.add(new THREE.SphereGeometry(17, 16, 12), 0x102932, { x: 0, y: 10, z: 0, sy: 1.1, sz: 0.8 });
-  b.add(new THREE.SphereGeometry(14, 14, 8), 0x296e66, { x: 0, y: 17, z: 0, sy: 0.91, sz: 0.84 });
-  for (const side of SIDES) {
-    b.add(new THREE.SphereGeometry(2.7, 10, 8), 0xbaffae, { x: side * 6, y: 10, z: 12, sy: 0.5, rz: side * 0.25 });
-    for (let i = 0; i < 3; i++) {
-      b.add(new THREE.SphereGeometry(1.2, 6, 4), 0x5ce0c4, { x: side * (9 + 2 * i), y: 17 - i, z: 9 - i });
-    }
-  }
-  for (let i = 0; i < 7; i++) {
-    const a = i * TAU / 7;
-    const path = new THREE.CatmullRomCurve3(Array.from({ length: 6 }, (_, j) => new THREE.Vector3(
-      Math.sin(a + j * 0.37) * (10 + 4 * Math.sin(j * 2 + a)), 3 - j * (6 + Math.sin(a)),
-      Math.cos(a + j * 0.37) * (10 + 4 * Math.cos(j + a)))));
-    b.add(new THREE.TubeGeometry(path, 14, 1.4, 6), i % 2 ? 0x163038 : 0x327d77);
-  }
-  return finish(b).scale(BEING_SCALE, BEING_SCALE, BEING_SCALE);
-}
-
 export function coreFrame(): THREE.BufferGeometry {
   return finish(vessel(0x145878));
 }

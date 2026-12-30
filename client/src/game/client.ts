@@ -3,6 +3,7 @@ import { stationMusicBuffer } from './music/audio-buffer.ts';
 import {
   BTN,
   ZOMBIE_TEAM,
+  ZOMBIE_TSUNAMI_WARNING_MS,
   antidoteAt,
   inTerminalReach,
   RF_COUGH,
@@ -265,8 +266,8 @@ import { CoughChoir, type Cougher } from './cough-choir.ts';
 import { ZombieTalkCues } from './zombie-talk.ts';
 import { ZombieTalkBubble } from './render/zombie-talk-bubble.ts';
 import { isHealthyPrey, spawnsOnFoot, talkHeard, type ZombieTalkRow } from '@calindra-strike/shared';
-import { infectionHud, rebootProgress, senseFade, ZOMBIE_MOON, zombiePrompt, zombieRole, zombieSkyCycle, zombieStatus } from './zombie.ts';
-import { ALARM_CAPTION, ALARM_SECONDS, ALARM_SPEECH, ALARM_WAILS, alarmTitle } from './alarm.ts';
+import { infectionHud, rebootProgress, senseFade, ZOMBIE_MOON, zombiePrompt, zombieRespawnLeft, zombieRole, zombieSkyCycle, zombieStatus, tsunamiStatus } from './zombie.ts';
+import { ALARM_SECONDS, ALARM_SPEECH, ALARM_WAILS, alarmCaption, alarmTitle } from './alarm.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, roundClimateAt, scheduledClimateOf, thunderDelaySeconds, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { pistolLoading, type PistolHand } from './render/dual-pistols.ts';
@@ -464,7 +465,7 @@ export class ClientGame {
   private dayAnnounced: DayPhase | null = null;
 
   readonly myId: number;
-  private readonly names = new Map<number, { name: string; personal: string; team: number; bot: boolean; outfit: OutfitId }>();
+  private readonly names = new Map<number, { name: string; personal: string; team: number; bot: boolean; outfit: OutfitId; wave: boolean }>();
   private myVote = -1;
   private voteCounts: number[] = [];
   private teamScores = [0, 0];
@@ -1124,9 +1125,9 @@ export class ClientGame {
 
   private setRoster(roster: RosterEntry[]): void {
     this.online.clear();
-    for (const [id, name, color, team, bot, outfit = NO_OUTFIT] of roster) {
+    for (const [id, name, color, team, bot, outfit = NO_OUTFIT, wave] of roster) {
       const prev = this.names.get(id);
-      this.names.set(id, { name, personal: PLAYER_COLORS[color] ?? '#f0f0f0', team, bot: bot === 1, outfit });
+      this.names.set(id, { name, personal: PLAYER_COLORS[color] ?? '#f0f0f0', team, bot: bot === 1, outfit, wave: wave === 1 });
       this.online.add(id);
       if (id !== this.myId && prev && (prev.team !== team || prev.outfit !== outfit)) this.dropAvatar(id); // rebuilt next snapshot in the new team colour and outfit
     }
@@ -2295,7 +2296,7 @@ export class ClientGame {
     const bomb = this.bomb;
     if (this.match.mode === 'zumbi') {
       hud.setBomb({
-        text: this.survivorLine() ?? zombieStatus(this.zombieRound, now, this.myId, (id) => this.nameOf(id).name, this.controlLabels.use),
+        text: tsunamiStatus(this.zombieRound, now) ?? this.survivorLine() ?? zombieStatus(this.zombieRound, now, this.myId, (id) => this.nameOf(id).name, this.controlLabels.use),
         plant: rebootProgress(this.zombieRound, now),
         role: this.spectator ? null : zombieRole(this.zombieRound, this.myTeam),
         blackFriday: false, carry: null, activity: null,
@@ -2325,13 +2326,19 @@ export class ClientGame {
     hud.setDefuse(defusing ? { variant: bomb.variant, progress: defuseProgress(bomb, now), timeMs: now } : defuseBannerScene(this.defuseBanner, now));
   }
 
-  /** The siren, the spoken warning and the caption. The speech rides the radio channel, so it never cuts the announcer. */
+  /**
+   * The siren, the voice and the caption. The round's speech rides the radio channel, so it never cuts the announcer; a
+   * Tsunami de Zumbis is the announcer's own call, over a roar that grows until it hits.
+   */
   private onAlarm(e: AlarmEvent): void {
     this.world?.startAlarm(ALARM_SECONDS);
     this.sfx.siren(ALARM_SECONDS, ALARM_WAILS);
-    if (this.settings.radioVoice) this.speakRadio(ALARM_SPEECH, this.settings.volume);
-    this.hud.announceAlarm(alarmTitle(e.what), ALARM_CAPTION, ALARM_SECONDS * 1000);
-    this.hud.info(ALARM_CAPTION, '#ff5b4d');
+    if (e.what === 'tsunami') this.sfx.tsunami(ZOMBIE_TSUNAMI_WARNING_MS / 1000);
+    else if (this.settings.radioVoice) this.speakRadio(ALARM_SPEECH, this.settings.volume);
+    const title = alarmTitle(e.what);
+    const caption = alarmCaption(e.what, !this.spectator && this.myTeam === ZOMBIE_TEAM);
+    this.hud.announceAlarm(title, caption, ALARM_SECONDS * 1000);
+    this.hud.info(e.what === 'tsunami' ? `${title} · ${caption}` : caption, '#ff5b4d');
   }
 
   /** The stages of somebody's infection: the cough is left to the choir, the fall and the rise have one sound each. */
@@ -4715,7 +4722,9 @@ export class ClientGame {
     hud.setDeathFaded(deathBannerFaded(this.deathAt, performance.now(), this.match.deathBannerMs ?? DEATH_BANNER_MS, !roundWatch || playing));
     if (roundWatch) hud.setRespawn('', null);
     else if (!this.alive && !this.spectator && this.deathAt > 0) {
-      const left = Math.max(0, (this.deathWaitMs ?? this.match.respawnMs ?? respawnTicksOf(this.match.mode) * TICK_MS) - (performance.now() - this.deathAt));
+      const sinceDeath = performance.now() - this.deathAt;
+      const wait = Math.max(0, (this.deathWaitMs ?? this.match.respawnMs ?? respawnTicksOf(this.match.mode) * TICK_MS) - sinceDeath);
+      const left = this.myTeam === ZOMBIE_TEAM ? zombieRespawnLeft(wait, this.zombieRound, sinceDeath, now) : wait;
       const followed = !playing && this.followedId >= 0 ? this.nameOf(this.followedId).name : null;
       // A mode that spawns on foot brings the dead back out of the air ducts, not by parachute.
       const onFoot = spawnsOnFoot(this.match.mode);
@@ -4889,6 +4898,8 @@ export class ClientGame {
   ranked(): ScoreRow[] {
     const rows: ScoreRow[] = [];
     for (const id of this.online) {
+      // A wave zombie has its tag and its kill-feed lines, and no line on the board.
+      if (this.names.get(id)?.wave) continue;
       const n = this.nameOf(id);
       const sc = this.scores.get(id) ?? { kills: 0, deaths: 0, ping: 0, streak: 0, hs: 0, points: 0 };
       const points = hasPlayerPoints(this.match.mode) ? sc.points : undefined;

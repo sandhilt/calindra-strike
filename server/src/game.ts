@@ -141,13 +141,15 @@ import {
   becomeZombie, clawInfection, contaminate, hazardShot, type HazardEvent, type HazardTarget, drawFirstIll, drawZombieHorde, firstIllness, HEALTHY, hordeRules, infectionPercent, interruptReboot, riseZombieObjective, startZombieObjective, stepInfection, stepZombieObjective,
   SURVIVOR_TEAM, ZOMBIE_CLAW_DAMAGE, ZOMBIE_FACTIONS, ZOMBIE_HORDE_GAP_TICKS, ZOMBIE_TEAM, zombieCount, zombieOutcome, zombieRoundEnd, RF_COUGH, RF_FALLEN,
   type BarrierBox, type Infection, type ZombieObjective, type ZombieSnapshot,
+  armTsunami, NO_TSUNAMI, stepTsunami, tsunamiRules, tsunamiSpan, type Tsunami,
+  ZOMBIE_TSUNAMI_CORPSE_MS, ZOMBIE_TSUNAMI_HEALTH, ZOMBIE_TSUNAMI_RETURN_MS, ZOMBIE_TSUNAMI_ROOM_CAP,
 } from '@calindra-strike/shared';
 import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, pickRebooter, preyOf, sightHeights } from './bot.ts';
 import { type CardAccess, readOpeners } from './bot-access.ts';
 import { dealEscapeJobs, NO_ESCAPE_DEAL, type EscapeDeal } from './bot-escape.ts';
 import { liftSafeDropSpot, reachableDropSpot } from './drop-spot.ts';
 import { BaseDirector, type BasePlayer } from './base-director.ts';
-import { baseFooting, mouthFooting, scatterFootings, type Footing } from './foot-spawn.ts';
+import { baseFooting, mouthFooting, scatterFootings, waveMouths, type Footing, type Mouth } from './foot-spawn.ts';
 import { NavGrid } from './nav.ts';
 
 const CONFIRMED: Readiness = { kind: 'confirmed' };
@@ -334,6 +336,8 @@ export interface ServerPlayer {
   wallet: number; // ZupoCoin balance, kept between 0 and ZPC_CAP; server bots hold one too
   spawnTick: number; // tick of the last spawn, which starts the buy window
   shopped: boolean; // a server bot has bought its gun this life (botShop)
+  /** A temporary zombie of a Tsunami de Zumbis: one life, and outside the roster (`members`). */
+  wave?: true;
 }
 
 export interface ZpcOptions {
@@ -421,6 +425,10 @@ export class Game {
   private zombieObjective: ZombieObjective = startZombieObjective(0);
   private zombieHorde: number[] = [];
   private nextHordeTick = 0;
+  /** Zombie process: the Tsunami de Zumbis of the round (`stepTsunami`), the mouths its wave comes out of and how many have. */
+  private tsunami: Tsunami = NO_TSUNAMI;
+  private tsunamiSide: readonly Mouth[] = [];
+  private tsunamiReleased = 0;
   private duskAt: number | null = null;
   /** Zombie process: the first illness and infections passed by claws this round. */
   private readonly infections = new Map<number, Infection>();
@@ -631,6 +639,7 @@ export class Game {
     this.shelterClaims.clear();
     this.infections.clear();
     this.zombieHorde = [];
+    this.clearTsunami();
     this.resetBase();
   }
 
@@ -1082,8 +1091,13 @@ export class Game {
 
   private teamSize(team: number, except?: ServerPlayer): number {
     let n = 0;
-    for (const p of this.players.values()) if (p !== except && p.team === team) n++;
+    for (const p of this.members()) if (p !== except && p.team === team) n++;
     return n;
+  }
+
+  /** The roster: everybody but the zombies of a Tsunami de Zumbis, which no count, side, board or result takes in. */
+  private members(): ServerPlayer[] {
+    return [...this.players.values()].filter((p) => !p.wave);
   }
 
   /** Smaller team, ties go to the team that is behind on score. In zombie process a person fills the survivors (see `addBot`). */
@@ -1292,6 +1306,7 @@ export class Game {
     this.scoreDirty = true;
     this.spawnOnEntry(p);
     this.fillBots();
+    this.removeWave(this.waveZombies().slice(0, Math.max(0, this.players.size - ZOMBIE_TSUNAMI_ROOM_CAP)));
     if (this.phase === 'warmup' && this.readyToStart()) this.startMatch();
     return p;
   }
@@ -1363,6 +1378,7 @@ export class Game {
     this.removePlayer(p);
     if (!p.brain && this.phase !== 'warmup') this.keepGhost(p);
     this.scoreDirty = true;
+    if (this.humanCount() === 0) this.clearTsunami();
     this.fillBots();
     this.broadcastRoster();
     if (this.players.size === 0) this.resetToWarmup();
@@ -1378,7 +1394,7 @@ export class Game {
     this.risen.delete(p.id);
     this.combat?.forget(p.id);
     this.votes.delete(p.id);
-    this.emit({ k: 'leave', id: p.id });
+    if (!p.wave) this.emit({ k: 'leave', id: p.id });
   }
 
   /** A human who leaves mid-match can come back with their score through the token. */
@@ -1401,7 +1417,7 @@ export class Game {
   // ------------------------------------------------------------ bots
 
   private botList(): ServerPlayer[] {
-    return [...this.players.values()].filter((p) => p.brain);
+    return this.members().filter((p) => p.brain);
   }
 
   /** Bots top the server up to `botFill` players, but only while at least one human is online. */
@@ -1441,12 +1457,20 @@ export class Game {
     }
     this.botName++;
     if (!name) name = `BOT ${id}`;
+    const team = this.mode === 'zumbi' ? this.zombieSideFor(false) : isTeamMode(this.mode) ? this.pickTeam() : -1;
+    const p = this.newBot(id, name, team);
+    this.players.set(id, p);
+    this.emit({ k: 'join', id });
+    if (this.phase !== 'podium' && !this.liveElimination()) this.spawn(p);
+  }
+
+  private newBot(id: number, name: string, team: number): ServerPlayer {
     const skill = botSkill(this.opts.botSkill ?? 0.5, this.random);
-    const p: ServerPlayer = {
+    return {
       id,
       name,
       color: Math.floor(this.random() * PLAYER_COLORS.length),
-      team: this.mode === 'zumbi' ? this.zombieSideFor(false) : isTeamMode(this.mode) ? this.pickTeam() : -1,
+      team,
       primaryChoice: PRIMARY_CHOICES[Math.floor(this.random() * PRIMARY_CHOICES.length)],
       outfit: botOutfit(this.random()),
       state: createPlayerState(),
@@ -1486,9 +1510,6 @@ export class Game {
       spawnTick: 0,
       shopped: false,
     };
-    this.players.set(id, p);
-    this.emit({ k: 'join', id });
-    if (this.phase !== 'podium' && !this.liveElimination()) this.spawn(p);
   }
 
   private runBots(): void {
@@ -1753,7 +1774,7 @@ export class Game {
   /** Someone who was in this round and comes back is not spawned by the entry. A zombie respawn is the only way back, so they wait it out. */
   private waitOutRespawn(p: ServerPlayer): void {
     if (this.elimination.kind !== 'playing' || !this.roundEntry.roster.has(p.token)) return;
-    p.respawnAt = this.tick + this.respawnTicks();
+    p.respawnAt = this.tick + this.deathTicks(p);
   }
 
   /** A newcomer after the first rise joins the horde at once: the same side and spawn as a zombie released from it. */
@@ -1819,6 +1840,7 @@ export class Game {
     this.lootBags = [];
     this.infections.clear();
     this.zombieHorde = [];
+    this.clearTsunami();
     for (const p of this.players.values()) {
       p.state.coughing = false;
       p.state.rooted = false;
@@ -1844,12 +1866,12 @@ export class Game {
   private zombieSideFor(survivorFirst: boolean): number {
     if (this.zombieRoundLive() && this.zombieObjective.phase === 'calm') return SURVIVOR_TEAM;
     const zombies = this.teamSize(ZOMBIE_TEAM) + this.zombieHorde.length;
-    return !survivorFirst && zombies < zombieCount(this.players.size + 1, hordeRules(this.map)) ? ZOMBIE_TEAM : SURVIVOR_TEAM;
+    return !survivorFirst && zombies < zombieCount(this.members().length + 1, hordeRules(this.map)) ? ZOMBIE_TEAM : SURVIVOR_TEAM;
   }
 
   /** The side a leaving bot is taken from, so the head count still holds without it. */
   private crowdedZombieSide(): number {
-    return this.teamSize(ZOMBIE_TEAM) > zombieCount(this.players.size - 1, hordeRules(this.map)) ? ZOMBIE_TEAM : SURVIVOR_TEAM;
+    return this.teamSize(ZOMBIE_TEAM) > zombieCount(this.members().length - 1, hordeRules(this.map)) ? ZOMBIE_TEAM : SURVIVOR_TEAM;
   }
 
   private openZombieRound(number: number, ready: readonly ServerPlayer[]): void {
@@ -1913,6 +1935,7 @@ export class Game {
     this.roundEntry.startedAt = now;
     this.duskAt = now;
     this.nextHordeTick = this.tick + ZOMBIE_HORDE_GAP_TICKS;
+    this.tsunami = armTsunami(this.tick, tsunamiRules(this.map), this.random);
     for (const p of this.players.values()) p.brain?.reset();
     this.emit({ k: 'alarm', what: 'round' });
   }
@@ -1941,6 +1964,7 @@ export class Game {
     if (this.zombieObjective.phase === 'calm' || this.elimination.kind !== 'playing') return undefined;
     this.releaseHorde();
     const survivors = [...this.players.values()].filter((p) => p.team === SURVIVOR_TEAM && p.alive && !p.state.fallen);
+    this.stepZombieTsunami(survivors, this.elimination.endsAt);
     const { terminal, escape } = this.map;
     if (!terminal) return null;
     const before = this.zombieObjective.phase;
@@ -1954,6 +1978,82 @@ export class Game {
       zombiesConnected: this.teamSize(ZOMBIE_TEAM) + this.zombieHorde.length, won: step.won || this.flownOut,
       timedOut: this.now() >= this.elimination.endsAt,
     });
+  }
+
+  /** The Tsunami de Zumbis of the round: the alarm, the wave stepping out of one side, the bodies it leaves and its end. */
+  private stepZombieTsunami(survivors: readonly ServerPlayer[], roundEndsAtMs: number): void {
+    this.removeWave(this.waveZombies().filter((p) => !p.alive && this.tick >= p.respawnAt));
+    const roundEndsAt = this.tick + Math.round((roundEndsAtMs - this.now()) / TICK_MS);
+    const { tsunami, event } = stepTsunami(this.tsunami, { tick: this.tick, roundEndsAt, survivors: survivors.length }, tsunamiRules(this.map), this.random);
+    this.tsunami = tsunami;
+    switch (event) {
+      case 'warn':
+        this.emit({ k: 'alarm', what: 'tsunami' });
+        return;
+      case 'hit':
+        this.tsunamiSide = waveMouths(this.world, this.map.ductMouths ?? [], survivors.map((p) => p.state));
+        this.tsunamiReleased = 0;
+        this.hurryHorde();
+        return;
+      case 'release':
+        this.releaseWaveZombie(survivors);
+        return;
+      case 'end':
+        this.removeWave(this.waveZombies());
+        return;
+      case null:
+        return;
+    }
+  }
+
+  /** The wave is on: the fallen of the round's own horde are back soon, to ride it. */
+  private hurryHorde(): void {
+    for (const p of this.members()) {
+      if (this.isZombie(p) && !p.alive) p.respawnAt = Math.min(p.respawnAt, this.tick + this.deathTicks(p));
+    }
+  }
+
+  private releaseWaveZombie(survivors: readonly ServerPlayer[]): void {
+    if (this.players.size >= ZOMBIE_TSUNAMI_ROOM_CAP) return;
+    const id = this.nextId++;
+    const turn = this.tsunamiReleased++;
+    const p: ServerPlayer = { ...this.newBot(id, `fork() #${turn + 1}`, ZOMBIE_TEAM), wave: true, botChat: null, botRadio: null };
+    this.players.set(id, p);
+    this.broadcastRoster();
+    this.spawn(p, this.waveFooting(survivors, turn));
+  }
+
+  /** The mouths of the wave's side take turns, so it pours out of one place without stacking up in one grille. */
+  private waveFooting(survivors: readonly ServerPlayer[], turn: number): Footing | undefined {
+    const side = this.tsunamiSide;
+    if (side.length === 0) return undefined;
+    const watchers = survivors.map((p) => p.state);
+    const others = [...this.players.values()].filter((p) => p.alive).map((p) => p.state);
+    const next = mouthFooting(this.world, [side[turn % side.length]], watchers, others);
+    return next ?? mouthFooting(this.world, side, watchers, others) ?? undefined;
+  }
+
+  private waveZombies(): ServerPlayer[] {
+    return [...this.players.values()].filter((p) => p.wave);
+  }
+
+  private removeWave(zombies: readonly ServerPlayer[]): void {
+    if (zombies.length === 0) return;
+    for (const p of zombies) this.removePlayer(p);
+    this.broadcastRoster();
+    this.scoreDirty = true;
+  }
+
+  private clearTsunami(): void {
+    this.tsunami = NO_TSUNAMI;
+    this.removeWave(this.waveZombies());
+  }
+
+  /** How long a death keeps a player out: a wave zombie only lies there a moment, and the horde rides a wave back sooner. */
+  private deathTicks(p: ServerPlayer): number {
+    if (p.wave) return Math.round(ZOMBIE_TSUNAMI_CORPSE_MS / TICK_MS);
+    const usual = this.respawnTicks();
+    return this.isZombie(p) && this.tsunami.phase === 'wave' ? Math.min(usual, Math.round(ZOMBIE_TSUNAMI_RETURN_MS / TICK_MS)) : usual;
   }
 
   private stepInfections(): void {
@@ -2030,12 +2130,14 @@ export class Game {
     if (!this.zombieRoundLive() || this.elimination.kind !== 'playing') return undefined;
     const objective = this.zombieObjective;
     const hold = objective.phase === 'reboot' ? objective.hold : null;
+    const wave = tsunamiSpan(this.tsunami);
     return {
       phase: objective.phase,
       until: objective.phase === 'survive' ? this.msAt(objective.unlocksAtTick) : this.elimination.endsAt,
       ...(this.duskAt === null ? {} : { dusk: this.duskAt }),
       ...(this.firstCougher() ? { coughing: true } : {}),
       ...(hold ? { reboot: { by: hold.by, doneAt: this.msAt(hold.doneAtTick) } } : {}),
+      ...(wave ? { tsunami: { hitsAt: this.msAt(wave.hitsAt), until: this.msAt(wave.endsAt) } } : {}),
     };
   }
 
@@ -2090,7 +2192,7 @@ export class Game {
 
   private eliminationSnapshot(): EliminationSnapshot | undefined {
     if (!this.liveElimination()) return;
-    const alive = [...this.players.values()].filter(p => p.alive && !p.state.fallen);
+    const alive = this.members().filter(p => p.alive && !p.state.fallen);
     return {
       ...this.elimination,
       alive: alive.length,
@@ -2256,7 +2358,7 @@ export class Game {
       p.state.dropping = false;
       p.state.onGround = true;
       p.state.pitch = 0;
-      if (this.isZombie(p)) becomeZombie(p.state, hordeRules(this.map));
+      if (this.isZombie(p)) becomeZombie(p.state, p.wave ? { ...hordeRules(this.map), health: ZOMBIE_TSUNAMI_HEALTH } : hordeRules(this.map));
       else if (this.startsUnarmed(p)) {
         p.state.weapon = p.state.secondary;
         p.state.lastWeapon = WEAPON.HAMMER;
@@ -2547,7 +2649,7 @@ export class Game {
       this.addCarrapetaPoints(killer, carrapetaKillPoints(this.frenzy, this.carrapeta.holder, killer.id, victim.id));
     }
     const looseDeath = this.mode === 'carrapeta' && this.phase === 'live' && this.carrapeta.kind !== 'held';
-    const respawnTicks = this.respawnTicks() + (looseDeath ? CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS : 0);
+    const respawnTicks = this.deathTicks(victim) + (looseDeath ? CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS : 0);
     this.dropObjective(victim);
     this.dropLootBag(victim);
     this.dropBaseCards(victim);
@@ -2576,7 +2678,8 @@ export class Game {
     if (firstBlood) this.firstBloodOpen = false;
     this.emit({
       k: 'kill', by: killer.id, to: victim.id, w: weapon, hs: head ? 1 : 0, streak: killer.streak,
-      ...(looseDeath ? { wait: respawnTicks * TICK_MS } : {}),
+      // The victim's countdown reads the match's respawn time unless this death's differs.
+      ...(respawnTicks !== this.respawnTicks() ? { wait: respawnTicks * TICK_MS } : {}),
       ...(firstBlood ? { fb: 1 as const } : {}),
       ...(noScope && killer !== victim && !teamkill ? { ns: 1 as const } : {}),
       ...(cause === 'lava' ? { lava: 1 as const } : {}),
@@ -3420,7 +3523,7 @@ export class Game {
     this.updateEruption();
     if (this.phase !== 'podium') {
       for (const p of this.players.values()) {
-        const mayRespawn = !this.liveElimination() || (this.zombieRoundLive() && this.isZombie(p));
+        const mayRespawn = !this.liveElimination() || (this.zombieRoundLive() && this.isZombie(p) && !p.wave);
         if (mayRespawn && !p.alive && this.tick >= p.respawnAt) this.spawn(p);
       }
       this.updateAirdrops();
@@ -3622,7 +3725,9 @@ export class Game {
   }
 
   private roster(): RosterEntry[] {
-    return [...this.players.values()].map((p) => [p.id, p.name, p.color, p.team, p.brain ? 1 : 0, p.outfit]);
+    return [...this.players.values()].map((p): RosterEntry => (p.wave
+      ? [p.id, p.name, p.color, p.team, 1, p.outfit, 1]
+      : [p.id, p.name, p.color, p.team, p.brain ? 1 : 0, p.outfit]));
   }
 
   private broadcastRoster(): void {
@@ -3631,13 +3736,13 @@ export class Game {
   }
 
   publicStatus(): Record<string, unknown> {
-    const leaders = [...this.players.values()]
+    const leaders = this.members()
       .sort((a, b) => b.kills - a.kills)
       .slice(0, 3)
       .map((p) => ({ name: p.name, kills: p.kills }));
     return {
       players: this.humanCount(),
-      bots: this.players.size - this.humanCount(),
+      bots: this.members().length - this.humanCount(),
       maxPlayers: this.opts.maxPlayers,
       map: this.map.name,
       mode: this.mode,

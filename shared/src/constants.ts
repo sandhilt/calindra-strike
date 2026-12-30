@@ -405,6 +405,37 @@ export const ZOMBIE_TALK_PAIR_HEIGHT_UNITS = 80;
 /** A line is heard and read only by a person this close on the same storey, never through a floor (units, tuning). */
 export const ZOMBIE_TALK_AUDIBLE_UNITS = 900;
 export const ZOMBIE_TALK_STOREY_UNITS = 110;
+/** Tsunami de Zumbis (`zombie-tsunami.ts`): the warning before the wave hits, and how long its extra zombies stay after that (ms). */
+export const ZOMBIE_TSUNAMI_WARNING_MS = 8_000;
+export const ZOMBIE_TSUNAMI_WAVE_MS = 40_000;
+/** Between two zombies of a wave stepping out of the ducts (ms). */
+export const ZOMBIE_TSUNAMI_RELEASE_MS = 350;
+/** On a map with an escape, the first wave after the first rise, then the time from one warning to the next (ms, each drawn between the two). */
+export const ZOMBIE_TSUNAMI_FIRST_MS = [120_000, 180_000] as const;
+export const ZOMBIE_TSUNAMI_AGAIN_MS = [150_000, 210_000] as const;
+/** Wave zombies per standing survivor, and the smallest and largest wave. */
+export const ZOMBIE_TSUNAMI_PER_SURVIVOR = 2.5;
+export const ZOMBIE_TSUNAMI_MIN = 6;
+export const ZOMBIE_TSUNAMI_MAX = 14;
+/** A map without an escape has short rounds: at most one wave, in this share of them, half the size, this long after the first rise (ms). */
+export const ZOMBIE_TSUNAMI_SHORT_CHANCE = 0.5;
+export const ZOMBIE_TSUNAMI_SHORT_FIRST_MS = [25_000, 40_000] as const;
+export const ZOMBIE_TSUNAMI_SHORT_PER_SURVIVOR = 1.25;
+export const ZOMBIE_TSUNAMI_SHORT_MIN = 4;
+export const ZOMBIE_TSUNAMI_SHORT_MAX = 7;
+/** No wave hits within this long of the round's end (ms). */
+export const ZOMBIE_TSUNAMI_QUIET_END_MS = 15_000;
+export const ZOMBIE_TSUNAMI_HEALTH = 200; // health of a wave zombie, which has one life
+/** How long the body of a wave zombie lies before it is removed (ms). */
+export const ZOMBIE_TSUNAMI_CORPSE_MS = 2_000;
+/** While a wave is on, a zombie of the round's own horde is back this soon, unless its map is quicker still (ms). */
+export const ZOMBIE_TSUNAMI_RETURN_MS = 3_000;
+/** A wave never takes the room beyond this many bodies. */
+export const ZOMBIE_TSUNAMI_ROOM_CAP = 64;
+/** A wave comes out of one duct mouth and its nearest neighbours, this many in all. */
+export const ZOMBIE_TSUNAMI_MOUTHS = 3;
+/** The wave's mouth is at least this far from every survivor, and out of their sight, when the map has such a mouth (units). */
+export const ZOMBIE_TSUNAMI_CLEAR_UNITS = 500;
 /** The bite of the mode: false turns the infection off, and a claw then only hurts. */
 export const INFECTION_ENABLED: boolean = true;
 export const INFECTION_CLAW_PERCENT = 18; // what one claw adds to the victim's meter

@@ -8,6 +8,7 @@ import {
   REACTOR_ITEMS, type ItemHolding, type ReactorItem, type ReactorPress, type ReactorStation,
 } from './reactor.ts';
 import type { RewardWorld } from './rewards-interactions.ts';
+import { specimenIndex } from './specimens.ts';
 
 export type RewardEvent =
   | { readonly kind: 'armed'; readonly target: number; readonly locker: number; readonly weapon: WeaponId }
@@ -20,6 +21,8 @@ export type RewardEvent =
   | { readonly kind: 'reactor-game'; readonly target: number; readonly station: ReactorStation; readonly phase: 'started' | ReactorPress };
 
 export interface RewardState extends RewardWorld {
+  /** Index of the creature in the specimen tank (`SPECIMEN_NAMES`). */
+  readonly specimen: number;
   readonly patients: number;
   readonly buffs: readonly { readonly id: number; readonly time: Buffs }[];
   readonly dogs: readonly DogView[];
@@ -43,6 +46,8 @@ export interface RewardRows {
   h?: readonly [heat: number, supplied: 0 | 1];
   i?: readonly ItemRow[];
   g?: readonly [station: 0 | 1, player: number, hits: number, green: number, phase: number];
+  /** Specimen index; omitted means the first one. */
+  s?: number;
 }
 
 function gearRows(clocks: readonly number[]): GearRow[] {
@@ -66,6 +71,7 @@ export function rewardRows(state: RewardState): RewardRows {
   if (caches.length) rows.c = caches;
   if (state.boon) rows.f = [BOON_KINDS.indexOf(state.boon.kind), state.boon.nook, state.boon.age];
   if (state.patients) rows.p = state.patients;
+  if (state.specimen) rows.s = state.specimen;
   if (state.buffs.length) rows.b = state.buffs.map(({ id, time }) => [id, time.ammo, time.immune, time.vest, time.pace]);
   if (state.dogs.length) rows.d = state.dogs.map(({ owner, at, left }) => [owner, at.x, at.y, at.z, left]);
 
@@ -105,6 +111,7 @@ export function readRewards(rows: RewardRows, places: BaseRewards): RewardState 
     lockers: readGear(places.lockers.length, rows.l),
     caches: readGear(places.caches.length, rows.c),
     boon: kind && places.nooks[nook] ? { kind, nook, age } : null,
+    specimen: specimenIndex(rows.s),
     patients: rows.p ?? 0,
     buffs: (rows.b ?? []).map(([id, ammo, immune, vest, pace]) => ({ id, time: { ammo, immune, vest, pace } })),
     dogs: (rows.d ?? []).map(([owner, x, y, z, left]) => ({ owner, at: { x, y, z }, left })),

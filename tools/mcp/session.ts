@@ -318,7 +318,7 @@ export class GameSession {
               pilot: new Pilot(this.options.skill ?? 0.7, this.options.random),
             };
             this.state.view.perception = this.options.omniscient ? 'omniscient' : 'line-of-sight';
-            this.log('join', JSON.stringify(args.name), `players=${m.roster.length}`, `mode=${m.match.mode}`, `map=${m.match.map}`);
+            this.log('join', JSON.stringify(args.name), `players=${m.roster.filter((r) => r[6] !== 1).length}`, `mode=${m.match.mode}`, `map=${m.match.map}`);
             this.names.clear();
             for (const r of m.roster) this.names.set(r[0], r[1]);
             this.seq = 0;

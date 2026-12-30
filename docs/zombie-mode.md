@@ -27,6 +27,14 @@ Decided:
 
 Chosen: 18 s of calm, 12 s of cough, 70 s of dusk. No random accident happens before the first zombie rises. A base round lasts 8 minutes from that rise. A round there starts with the pistol only.
 
+## Tsunami de Zumbis
+
+Decided, 2026-12-30:
+
+- An event with many zombies at once, a sudden wave in the middle of a round, called **Tsunami de Zumbis** on screen. It was once the name of the zombie side; the side keeps Fork Bomb and the event takes the old name.
+
+Chosen: the wave is made of extra bots, `fork() #1` and on, since the horde is only 40 to 60 percent of the roster. 2.5 per standing survivor, 6 to 14, never past 64 bodies in the room. An 8 s warning, one zombie every 0.35 s, all out of one duct mouth and its two nearest neighbours, and the wave ends 40 s after it hits. A wave zombie has 200 health and one life. While it lasts, a dead zombie of the horde is back in 3 s. Base Militar: the first 120 to 180 s after the first rise, then every 150 to 210 s. Sala de Servidores (75 s rounds): half of the rounds get one, 25 to 40 s after the rise, at half the size (4 to 7). None hits in the last 15 s of a round. It ignores the hazards, and the survivor bots do nothing special about it.
+
 ## Zombies and infection
 
 Decided:
@@ -157,7 +165,7 @@ Chosen: every civilian still alive must be aboard. A repair needs one specific p
 Decided:
 
 - The infirmary and the morgue have a random number of patients in the beds.
-- The reactor reacts, and a mini game links it to the being in the laboratory, with items from the laboratory and the warehouse.
+- The reactor reacts, and a mini game links it to the specimen tank in the laboratory, with items from the laboratory and the warehouse.
 - The barracks have more furniture and something important inside.
 Chosen: the mini game stops a needle in the green three times. Winning keeps the turrets cool for 120 s and the player immune for 60 s. Losing brings a blackout and a spill. Patients are scenery, 0 to 4 in each room. The armoury's four guns lie on a lit board on its back wall, as in the preview; the barracks keep their lockers.
 
@@ -169,6 +177,20 @@ Decided:
 - The same speakers of the other maps play the ambient music.
 
 Chosen: the voice is synthetic babble with a caption, one at a time. The station is "Rádio Quarentena". It goes quiet in a blackout and lower while the radio talks.
+
+## Specimen tank
+
+Decided (2026-12-30, the owner):
+
+- The glass tank of the Base Militar reactor room holds one creature of the round, drawn at random at each round start. It is never the creature of the round before. A player who arrives later sees the same one: the index travels in the rewards snapshot as `s` (additive, protocol 66).
+- The eighteen names, in wire order (`SPECIMEN_NAMES` in `shared/src/base/specimens.ts`): Octa-core, Multithread, System Bug, Daemon, Rogue Process, Trojan, Worm, Watchdog, Botnet, Kernel, Crawler, Rootkit, Deadlock, Segfault, Null Pointer, Garbage Collector, Heisenbug, Fiber. The names are English, as the owner asked.
+- The name shows on a plate on the tank's base, facing front and back: `SPECIMEN` small above, the name large, mint letters on a dark plate.
+- Each creature keeps the looks and movements of the approved showcase (`.handoff/criaturas/anim`). It drifts and turns slowly inside the glass, and it agitates with the reactor's heat: calm at 0, about 0.55 when the reactor turns hot, up to 1 with the heat, easing over about one second.
+- The owner's later decisions: "Alien Process" became **Rogue Process** (`rogue-process.ts`), and **Fiber** is the eighteenth. The owner then asked for all of them to be as dark as Fiber: a near-black body, muted accents, faint lights and small sunken eyes. Each keeps its own accent colour, so they do not look alike. The colour constants are at the top of each module in `client/src/game/render/creatures/`.
+
+Chosen (tuning, free to change after play): the creature is built the first time the tank is in range, once per round, and disposed when the round draws another. Measured in node: 7 to 41 ms to build, and 7 to 30 µs per frame for `animate` and the skeleton update, so the performance tier keeps the full motion.
+
+For developers: `rig.ts` is the typed kit of the showcase (`Builder`, `Pose`, `taper`, `osc`, `mix`, `bump`, `LOOP`). One module per creature exports `name`, `build` and `animate`; `index.ts` is the table in wire order and must match `SPECIMEN_NAMES`. `specimen-view.ts` owns the mesh, the plate and the agitation. `client/test/creatures.test.ts` checks every creature against the budget (9100 triangles, 60 bones, one mesh), the tank bounds and the loop.
 
 ## Status
 

@@ -11,7 +11,19 @@ export const ALARM_SPEECH = ALARM_CAPTION;
 export const ALARM_SECONDS = 4.5;
 export const ALARM_WAILS = 5;
 
-/** The banner's headline: the round's alarm opens the hunt, the reboot one says the terminal has unlocked. */
+/** The name of the wave of extra zombies, on the banner and the status line. */
+export const TSUNAMI_NAME = 'Tsunami de Zumbis';
+/** What the announcer voice shouts when one is on its way. */
+export const TSUNAMI_CALL = 'Tsunami de zumbis!';
+
+/** The banner's headline: the round's alarm opens the hunt, the reboot one says the terminal has unlocked, or a wave is coming. */
 export function alarmTitle(what: AlarmEvent['what']): string {
+  if (what === 'tsunami') return TSUNAMI_NAME.toUpperCase();
   return what === 'round' ? 'Alarme: contenção falhou' : 'Alarme: terminal liberado';
+}
+
+/** The banner's second line: the siren's warning, or what each side does about a wave. */
+export function alarmCaption(what: AlarmEvent['what'], zombie: boolean): string {
+  if (what !== 'tsunami') return ALARM_CAPTION;
+  return zombie ? 'Junte-se à onda' : 'Uma onda vem aí · corram para um lugar fechado';
 }

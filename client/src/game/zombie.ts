@@ -1,6 +1,7 @@
 import {
-  SURVIVOR_TEAM, ZOMBIE_REBOOT_HOLD_TICKS, TICK_MS, ZOMBIE_TEAM, zombieDayCycle, type DayCycle, type MoonPhase, type ZombieSnapshot,
+  SURVIVOR_TEAM, ZOMBIE_REBOOT_HOLD_TICKS, TICK_MS, ZOMBIE_TEAM, ZOMBIE_TSUNAMI_RETURN_MS, zombieDayCycle, type DayCycle, type MoonPhase, type ZombieSnapshot,
 } from '@calindra-strike/shared';
+import { TSUNAMI_NAME } from './alarm.ts';
 import type { BombRole } from './bomb.ts';
 
 /** How long one uninterrupted hold at the terminal takes (ms), the length the progress bar fills over. */
@@ -43,6 +44,23 @@ export function zombieStatus(round: ZombieSnapshot | null, now: number, viewerId
   if (!round.reboot) return `Terminal aberto · segure ${useKey} nele para sudo reboot · ${left}`;
   const who = round.reboot.by === viewerId ? 'Você reinicia' : `${nameOf(round.reboot.by)} reinicia`;
   return `${who} o sistema · ${left}`;
+}
+
+/** The status line while a Tsunami de Zumbis is on its way or running, which stands over the round's own; null with none. */
+export function tsunamiStatus(round: ZombieSnapshot | null, now: number): string | null {
+  const wave = round?.tsunami;
+  if (!wave || now >= wave.until) return null;
+  return now < wave.hitsAt ? `${TSUNAMI_NAME} · chega em ${seconds(wave.hitsAt - now)} s` : `${TSUNAMI_NAME} · acaba em ${seconds(wave.until - now)} s`;
+}
+
+/**
+ * A dead zombie's countdown once a wave hits: the server brings the ones already down back early, so the time they were
+ * told at their death is too long. `sinceDeathMs` tells them from those who died during the wave, whose time is right.
+ */
+export function zombieRespawnLeft(leftMs: number, round: ZombieSnapshot | null, sinceDeathMs: number, now: number): number {
+  const wave = round?.tsunami;
+  if (!wave || now < wave.hitsAt || now - sinceDeathMs >= wave.hitsAt) return leftMs;
+  return Math.min(leftMs, Math.max(0, wave.hitsAt + ZOMBIE_TSUNAMI_RETURN_MS - now));
 }
 
 /** How far the hold at the terminal has come, 0 to 1, or -1 when nobody holds it. */

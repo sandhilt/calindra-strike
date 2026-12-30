@@ -1,5 +1,5 @@
 import {
-  CACHE_RESTOCK_TICKS, LOCKER_RESTOCK_TICKS, NO_BUFFS, RESTING_BOONS, RESTING_REACTOR, WEAPON,
+  CACHE_RESTOCK_TICKS, LOCKER_RESTOCK_TICKS, NO_BUFFS, drawSpecimen, specimenIndex, RESTING_BOONS, RESTING_REACTOR, WEAPON,
   REACTOR_BLACKOUT_TICKS, REACTOR_IMMUNE_TICKS, REACTOR_LEAVE_UNITS, REACTOR_REACH_UNITS,
   atReactorPlace, callDog, canUseRewards, dealPatients, disasterPace, dropReactorItems, grantBuff, hasBuffs, pressReactor, rewardChoice,
   rewardDamageShare, rewardPaceShare, rewardRows, rewardTakenShare, startReactorGame, stepBoons, stepBuffs, stepDog,
@@ -70,6 +70,8 @@ export class RewardsDirector {
   private boons: Boons = RESTING_BOONS;
   private reactor: ReactorState = RESTING_REACTOR;
   private patients = 0;
+  /** The creature of this round; -1 before the first round. */
+  private specimen = -1;
   private readonly buffs = new Map<number, Buffs>();
   private readonly dogs = new Map<number, Dog>();
   private bodies = new Map<number, RewardBody>();
@@ -89,6 +91,7 @@ export class RewardsDirector {
     this.boons = RESTING_BOONS;
     this.reactor = RESTING_REACTOR;
     this.patients = dealPatients(this.places.beds, random);
+    this.specimen = drawSpecimen(random, this.specimen);
     this.buffs.clear();
     this.dogs.clear();
     this.bodies.clear();
@@ -172,6 +175,7 @@ export class RewardsDirector {
   snapshot(): RewardRows {
     return rewardRows({
       ...this.world(),
+      specimen: specimenIndex(this.specimen),
       patients: this.active ? this.patients : 0,
       buffs: [...this.buffs].map(([id, time]) => ({ id, time })),
       dogs: this.active ? [...this.dogs.values()] : [],

@@ -268,7 +268,7 @@ import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, rou
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { pistolLoading, type PistolHand } from './render/dual-pistols.ts';
 import { PodiumScene } from './render/podium.ts';
-import { GALE_CALL, GaleCall } from './weather-call.ts';
+import { DesertWeatherCall, GALE_CALL, GaleCall } from './weather-call.ts';
 import { FollowedViewTracker } from './render/follow-view.ts';
 import { BOT_FIRING_HOLD_SECONDS, visualSprint } from './render/run-pose.ts';
 import { armReplay, interpolate, playerSnap, replayAt, ReplayHistory, sampleReplay, showDeathVignette, type Replay, type Snap } from './spectate/replay.ts';
@@ -448,6 +448,7 @@ export class ClientGame {
   private readonly predictionWeatherCycle: WeatherCycle = createWeatherCycle();
   private readonly predictionWeatherLevels: WeatherMix = createWeatherMix();
   private readonly galeCall = new GaleCall();
+  private readonly desertWeatherCall = new DesertWeatherCall();
   private readonly weatherLevels: WeatherMix = createWeatherMix();
   /** On the base, how far the viewer is under a roof (`easeShelter`), and when it was last eased. */
   private shelter = 0;
@@ -1048,6 +1049,12 @@ export class ClientGame {
       this.hud.announce(GALE_CALL);
       this.sfx.galeCall();
     }
+    const desertWarning = this.desertWeatherCall.step(
+      pool === 'desert' && this.zombieRound && this.zombieRound.phase !== 'calm' && !this.podiumActive
+        ? this.weatherCycle
+        : null,
+    );
+    if (desertWarning) this.hud.announce(desertWarning);
     weatherMix(this.weatherCycle, this.weatherLevels);
     if (this.map.rescue) this.shelterViewer(now);
     world.setWeather(this.weatherLevels, snowCoverAt(this.map, now, seed), now);
@@ -2954,6 +2961,7 @@ export class ClientGame {
    */
   private leaveZombieRound(): void {
     this.zombieRound = null;
+    this.desertWeatherCall.step(null);
     this.rewards.reset();
     this.rewardsChimed = null;
     this.infection = undefined;

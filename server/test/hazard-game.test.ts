@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  BTN, SHORT_TIMING, SNAPSHOT_EVERY_TICKS, TICK_RATE, WEAPON, ZOMBIE_TEAM, barrierBlocks, becomeZombie, getMaps, packState, PACKED_STATE_LEN,
+  BTN, SHORT_TIMING, SNAPSHOT_EVERY_TICKS, TICK_RATE, WEAPON, WEATHERS, ZOMBIE_TEAM, barrierBlocks, becomeZombie, getMaps, packState, PACKED_STATE_LEN,
   clawInfection, HEALTHY, hazardChoice, readHazards, type BaseHazards, type GameEvent, type MapDef, type ServerMsg, type Vec3,
 } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
@@ -66,17 +66,17 @@ describe('the hazards of the base in a match', () => {
     const { hazard, survivor } = outbreak();
     const body = { id: survivor.id, x: survivor.state.x, y: survivor.state.y, z: survivor.state.z, zombie: false, awake: true, onFoot: true, crouched: false, sheltered: false, healthy: true };
     const step = (roofed: boolean) => hazard.step({
-      active: true, powered: true, storm: false, weatherRadiation: 0.5, weatherHail: 1, bodies: [body],
+      active: true, powered: true, storm: false, weatherRadiation: WEATHERS.radioactiveRain.radiation ?? 0, weatherHail: 1, bodies: [body],
       roofed: () => roofed, solidAbove: () => false,
     });
     const exposed = step(false);
-    assert.ok(exposed.harm.some((harm) => harm.target === survivor.id && harm.cause === 'hail' && harm.damage === 5));
+    assert.ok(exposed.harm.some((harm) => harm.target === survivor.id && harm.cause === 'hail' && harm.damage === 2));
     let hits = exposed.harm.filter((harm) => harm.target === survivor.id && harm.cause === 'hail').length;
     for (let tick = 1; tick < 4 * TICK_RATE; tick++) {
-      const result = hazard.step({ active: true, powered: true, storm: false, weatherRadiation: 0.5, weatherHail: 1, bodies: [body], roofed: () => false, solidAbove: () => false });
+      const result = step(false);
       hits += result.harm.filter((harm) => harm.target === survivor.id && harm.cause === 'hail').length;
     }
-    assert.ok(hits >= 4 && hits <= 8, `four seconds of hail produce hits at the preview's 0.55–1.25 second pace (${hits})`);
+    assert.ok(hits >= 2 && hits <= 3, `four seconds of hail produce hits at the 1.5–2 second pace (${hits})`);
     const exposedDose = hazard['bodies'].get(survivor.id)?.dose ?? 0;
     assert.ok(exposedDose > 0, 'radioactive rain feeds the existing dose meter');
     const sheltered = step(true);

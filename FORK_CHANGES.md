@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- Base Militar warns players to take cover as hail and radioactive rain build. Hail hits less often and takes less health, including on zombies. Radioactive rain builds dose more slowly so a healthy survivor can cross the yard and recover under a roof (`weather.ts`, `hazard-director.ts`, `weather-call.ts`).
+
 - The Base Militar reactor shares the specimen tank’s containment vessel and plinth. Its seven fuel rods rise and pulse with heat (`base-reward-models.ts`). Both machines have a single 144 × 168 × 150 collision box at their USE point (`maps/base/furniture.ts`).
 - Processo zumbi: whoever arrives after the first zombie rose joins the horde at once, as a zombie, with zombie health (`Game.joinHorde`, `mayEnterRound`). A player who was in the round and comes back waits out a zombie respawn (`Game.waitOutRespawn`), so no return is faster than a zombie's. The calm still admits survivors. Server only, tests in `server/test/zombie.test.ts`.
 - Base Militar replaces the bunker, lab, ward, morgue and store boxes with the preview furniture, adds S2 pumps and waste drums, and mounts the fuse cabinets on their preview walls (`base-furniture.ts`). Barracks furniture keeps its collision with the proxy boxes hidden. The reactor and specimen tank now block entry. The 16 underground fuse cabinets can be used and shot on their own floor; their spots all sat on the ground floor before (`maps/base/hazards.ts`).

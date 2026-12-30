@@ -65,6 +65,8 @@ Decided:
 - Lightning hits the lightning rods. Now and then it hits the ground and hurts whoever is near.
 - Jets and helicopters pass now and then, and are heard. They are independent and can come together. They can also fall, inside or outside the base.
 
+Chosen: hail and radioactive rain push a survivor toward a roof. Budget up to 16 HP for a 12 s run in full hail. Crouching halves each hit and zombies feel the hail too. Starting at zero, 12 s in full radioactive rain adds about 22 percentage points of dose. It clears in under 8 s under a roof away from other sources. Prolonged exposure can cause illness and, at full dose, costs health.
+
 ## Underground
 
 Decided:

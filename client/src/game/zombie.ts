@@ -8,11 +8,19 @@ export const REBOOT_HOLD_MS = ZOMBIE_REBOOT_HOLD_TICKS * TICK_MS;
 
 const seconds = (ms: number): number => Math.max(0, Math.ceil(ms / 1000));
 
+/**
+ * A zombie's name on the tag over its head and on the Tab board, as the process table shows a dead process still listed.
+ * Text only: the wire name, the chat and the kill feed keep the plain name.
+ */
+export function zombieName(name: string, zombie: boolean): string {
+  return zombie ? `${name} <defunct>` : name;
+}
+
 /** What the viewer is doing in zombie process, as the badge over the HUD: null outside the mode or while no round plays. */
 export function zombieRole(round: ZombieSnapshot | null, team: number): BombRole | null {
   if (!round) return null;
   if (team === ZOMBIE_TEAM) {
-    return { side: 'attack', label: 'Tsunami de zumbis', goal: 'Infecte todos antes do reinício' };
+    return { side: 'attack', label: 'Fork Bomb', goal: 'Infecte todos antes do reinício' };
   }
   if (team !== SURVIVOR_TEAM) return null;
   const goal = round.phase === 'calm' ? 'Fique atento'
@@ -32,7 +40,7 @@ export function zombieStatus(round: ZombieSnapshot | null, now: number, viewerId
   if (round.phase === 'survive') return `Terminal trancado · abre em ${seconds(round.until - now)} s`;
   if (round.phase === 'escape') return 'Sistema reiniciado · corra para a saída';
   const left = `${seconds(round.until - now)} s`;
-  if (!round.reboot) return `Terminal aberto · segure ${useKey} nele para reiniciar · ${left}`;
+  if (!round.reboot) return `Terminal aberto · segure ${useKey} nele para sudo reboot · ${left}`;
   const who = round.reboot.by === viewerId ? 'Você reinicia' : `${nameOf(round.reboot.by)} reinicia`;
   return `${who} o sistema · ${left}`;
 }
@@ -71,7 +79,7 @@ export function infectionHud(inf: readonly [number, number] | undefined, now: nu
   if (me.fallen) return { percent: 100, stage: 'fallen', label: `caído · vira zumbi em ${seconds(until - now)} s` };
   if (me.coughing) return { percent: 100, stage: 'cough', label: `tossindo · você cai em ${seconds(until - now)} s` };
   if (percent <= 0) return null;
-  return { percent, stage: 'meter', label: `${Math.round(percent)}% infectado` };
+  return { percent, stage: 'meter', label: `fork() em ${Math.round(percent)}% (infecção)` };
 }
 
 /**
@@ -110,11 +118,11 @@ export function zombiePrompt(reach: ZombieReach): string | null {
   if (reach.rooted) return 'Você está tossindo e não consegue sair do lugar';
   if (reach.atTerminal) {
     if (reach.round.phase === 'survive') return 'Terminal trancado · aguarde o alarme';
-    if (reach.round.phase === 'reboot') return `${reach.useKey} · reiniciar o sistema`;
+    if (reach.round.phase === 'reboot') return `segura ${reach.useKey} · sudo reboot`;
   }
   if (reach.antidote.at < 0) return null;
-  if (!reach.antidote.ready) return `Antídoto em preparo · ${seconds(reach.antidote.inMs)} s`;
-  if (reach.percent >= 100) return 'Antídoto não cura mais: a infecção fechou';
-  if (reach.percent <= 0) return 'Antídoto pronto · nada a curar';
-  return `${reach.useKey} · tomar o antídoto`;
+  if (!reach.antidote.ready) return `wait() (antídoto) em preparo · ${seconds(reach.antidote.inMs)} s`;
+  if (reach.percent >= 100) return 'wait() (antídoto) não cura mais: a infecção fechou';
+  if (reach.percent <= 0) return 'wait() pronto · nada a curar';
+  return `${reach.useKey} · chama o wait() (antídoto)`;
 }

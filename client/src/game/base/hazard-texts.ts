@@ -70,7 +70,7 @@ export function hazardNotice(event: HazardEvent, places: BaseHazards, viewer: nu
     case 'duct':
       return event.phase === 'started' ? note(`${DUCT_LABEL[event.ductKind]} no duto! Espere o intervalo para passar`, 'warn') : null;
     case 'nitrogen':
-      return event.phase === 'leaked' ? note('VAZAMENTO DE NITROGÊNIO no S2! Saia da sala de resfriamento.', 'bad') : null;
+      return event.phase === 'leaked' ? note('VAZAMENTO DE NITROGÊNIO no Ring 2! Saia da sala de resfriamento.', 'bad') : null;
     case 'drown':
       return event.target === viewer ? note('Você se afogou', 'bad') : null;
     case 'refused':

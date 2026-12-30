@@ -34,8 +34,8 @@ test('the card lines name the card and where it was last seen', () => {
   assert.equal(missingCardText('armazém', 'blue', 'no reator'), 'Porta armazém: precisa do cartão azul (visto no reator)');
   assert.equal(missingCardText('armazém', 'blue', null), 'Porta armazém: precisa do cartão azul');
   assert.equal(deniedText('a porta armazém', 'red', 'no reator'), 'Acesso negado: a porta armazém pede o cartão vermelho. Ele foi visto no reator.');
-  assert.equal(accessGranted('master'), 'Acesso liberado: cartão de comando');
-  assert.equal(cardPicked('master'), 'Cartão de comando. Abre: todas as portas e o elevador até o S4');
+  assert.equal(accessGranted('master'), 'Acesso liberado: cartão root');
+  assert.equal(cardPicked('master'), 'Cartão root. Abre: todas as portas e o elevador até o Ring 0');
 });
 
 test('the lift refusals name the reason in the words of the rules', () => {

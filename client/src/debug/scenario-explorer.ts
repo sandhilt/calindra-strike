@@ -1325,7 +1325,7 @@ export function createScenarioExplorer(
   const doorsRow = choiceRow<DoorsChoice>('portas', DOORS_CHOICES, () => doors, taking(selectDoors), nothing, 'todas as portas, cortinas e grades do mapa; em andar elas também bloqueiam a passagem');
   doorsRow.hidden = !map.barriers;
   /** The **fuga** row, hidden on a map without an escape by air. */
-  const escapeRow = choiceRow<EscapeChoice>('fuga', ESCAPE_CHOICES, () => escape, taking(selectEscape), nothing, 'torretas, helicóptero, antena, tanques, peças e aeronaves caídas em um momento da fuga');
+  const escapeRow = choiceRow<EscapeChoice>('fuga', ESCAPE_CHOICES, () => escape, taking(selectEscape), nothing, 'OOM Killer, helicóptero, antena, tanques, peças e aeronaves caídas em um momento da fuga');
   escapeRow.hidden = !map.rescue;
   /** The **perigos** row, hidden on a map without hazards. */
   const hazardRow = choiceRow<HazardPick>('perigos', HAZARD_CHOICES, () => hazard, taking(selectHazard), nothing, 'um perigo da base no auge, no lugar mais perto da câmera; aqui nada machuca');

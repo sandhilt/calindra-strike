@@ -9,8 +9,8 @@ import type { BaseEvent, BaseRefusal, CardId, LiftOrder, MapDef } from '@calindr
 export const CARD_META: Readonly<Record<CardId, { readonly name: string; readonly colour: string; readonly symbol: string; readonly opens: string }>> = {
   blue: { name: 'azul', colour: '#2f8bff', symbol: '■', opens: 'armazém e arsenal' },
   red: { name: 'vermelho', colour: '#e8352a', symbol: '✚', opens: 'enfermaria' },
-  yellow: { name: 'amarelo', colour: '#e0a800', symbol: '▲', opens: 'necrotério e elevador até o S3' },
-  master: { name: 'de comando', colour: '#a35bff', symbol: '★', opens: 'todas as portas e o elevador até o S4' },
+  yellow: { name: 'amarelo', colour: '#e0a800', symbol: '▲', opens: 'necrotério e elevador até o Ring 1' },
+  master: { name: 'root', colour: '#a35bff', symbol: '★', opens: 'todas as portas e o elevador até o Ring 0' },
 };
 
 /** The place a card was last seen, from the map's card spots; null while the spot is not known. */

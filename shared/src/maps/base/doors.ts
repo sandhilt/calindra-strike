@@ -36,9 +36,9 @@ export const DOORWAYS: readonly Doorway[] = [
 
 const GRILLES: readonly Grille[] = [
   { name: 'do subsolo', x: 730.8, y: 0, z: 987, along: 'x', swingYaw: 0, height: DUCT_GRILLE_HEIGHT },
-  { name: 'do S2', x: 121, y: -200, z: -240.8, along: 'z', swingYaw: -Math.PI / 2, height: DUCT_GRILLE_HEIGHT },
-  { name: 'do S3', x: -121, y: -420, z: -240.8, along: 'z', swingYaw: Math.PI / 2, height: DUCT_GRILLE_HEIGHT },
-  { name: 'do S4', x: 121, y: -640, z: -240.8, along: 'z', swingYaw: -Math.PI / 2, height: DUCT_GRILLE_HEIGHT },
+  { name: 'do Ring 2', x: 121, y: -200, z: -240.8, along: 'z', swingYaw: -Math.PI / 2, height: DUCT_GRILLE_HEIGHT },
+  { name: 'do Ring 1', x: -121, y: -420, z: -240.8, along: 'z', swingYaw: Math.PI / 2, height: DUCT_GRILLE_HEIGHT },
+  { name: 'do Ring 0', x: 121, y: -640, z: -240.8, along: 'z', swingYaw: -Math.PI / 2, height: DUCT_GRILLE_HEIGHT },
   { name: 'de ventilação', x: 446.6, y: 0, z: 240.8, along: 'z', swingYaw: -Math.PI / 2, height: VENT_GRILLE_HEIGHT },
   { name: 'de ventilação', x: 1689.8, y: 0, z: 184.8, along: 'z', swingYaw: -Math.PI / 2, height: VENT_GRILLE_HEIGHT },
   { name: 'de ventilação', x: -1229.2, y: 0, z: -1401.4, along: 'x', swingYaw: 0, height: VENT_GRILLE_HEIGHT },

@@ -139,7 +139,7 @@ describe('team identity', () => {
 describe('factions', () => {
   it('names the two sides of zombie process through the same wire field as the realms', () => {
     assert.deepEqual(realmsField([...ZOMBIE_FACTIONS]), [100, 101]);
-    assert.deepEqual(teamPair(ZOMBIE_FACTIONS).map((side) => side.name), ['Task Manager Force', 'Tsunami de zumbis']);
+    assert.deepEqual(teamPair(ZOMBIE_FACTIONS).map((side) => side.name), ['Task Manager Force', 'Fork Bomb']);
     assert.equal(realmsField([100, 102]), undefined);
     assert.equal(winVerb(teamIdentity(ZOMBIE_FACTIONS, 1)), 'venceu');
   });

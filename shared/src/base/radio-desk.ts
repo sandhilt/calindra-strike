@@ -24,7 +24,7 @@ export const DESK_CALLS: readonly DeskScript[] = [
   [['suporte', 'Base, o helicóptero só sai depois que o sistema reiniciar.'], ['base', 'Copiado. Indo para o bunker, câmbio.']],
   [['base', 'Suporte, tem alguém tossindo aqui do meu lado.'], ['suporte', 'Base, afaste-se dessa pessoa. Devagar.']],
   [['base', 'Suporte, na minha máquina os zumbis não aparecem.'], ['suporte', 'Então vamos evacuar a sua máquina.']],
-  [['base', 'Suporte, ainda tem civis no subsolo, câmbio.'], ['suporte', 'Traga todos, base. O helicóptero só decola com a lista completa.']],
+  [['base', 'Suporte, ainda tem processos órfãos no subsolo, câmbio.'], ['suporte', 'Traga todos, base. O helicóptero só decola com a lista completa.']],
 ];
 
 /** Idle calls while the radio is hit by interference (the preview's `RFI_CALLS`): the words break up on the way. */
@@ -33,8 +33,8 @@ export const DESK_RFI_CALLS: readonly DeskScript[] = [
   [['base', 'Suporte, o reator tá vazando no setor leste!'], ['suporte', 'Entendido, o roteador tá falhando no oeste.'], ['base', 'Não é o Wi-Fi, é radiação!'], ['suporte', 'Já tentou trocar o canal do Wi-Fi, base?']],
   [['suporte', 'Base, cortou tudo. Vocês estão em quarentena?'], ['base', 'Não, estamos cercados de zumbis!'], ['suporte', 'Cercados de zumba? Que bom que o clima melhorou aí.']],
   [['base', 'Suporte, fecha o portão principal, câmbio!'], ['suporte', 'Chiado forte… ouvi "deixa o botão normal".'], ['base', 'FECHA O PORTÃO! Tem vinte processos entrando!'], ['suporte', 'Abri mais vinte chamados, base. De nada.']],
-  [['base', 'Suporte, o cachorro que come branch mordeu o cabo!'], ['suporte', 'Base, você disse que o almoço acabou?'], ['base', 'O CACHORRO! Ele tá no S4!'], ['suporte', 'A gente não entrega marmita no S4, base.']],
-  [['suporte', 'Base, confirme: quantos civis faltam?'], ['base', 'Três! Um no S2 e dois na mina!'], ['suporte', 'Copiado: dezesseis na fila. Boa sorte.'], ['base', 'TRÊS! Não dezesseis! Esse rádio não presta!']],
+  [['base', 'Suporte, o cachorro que come branch mordeu o cabo!'], ['suporte', 'Base, você disse que o almoço acabou?'], ['base', 'O CACHORRO! Ele tá no Ring 0!'], ['suporte', 'A gente não entrega marmita no Ring 0, base.']],
+  [['suporte', 'Base, confirme: quantos processos órfãos faltam?'], ['base', 'Três! Um no Ring 2 e dois na mina!'], ['suporte', 'Copiado: dezesseis na fila. Boa sorte.'], ['base', 'TRÊS! Não dezesseis! Esse rádio não presta!']],
   [['base', 'Suporte, manda munição perfurante, tá acabando!'], ['suporte', 'Interferência total… ouvi "manda música relaxante".'], ['suporte', 'Coloquei lo-fi nos alto-falantes do pátio.'], ['base', 'Eu vou jogar esse rádio na lava!']],
   [['base', 'Suporte, o terminal pediu senha de administrador!'], ['suporte', 'A senha é "calindra"… kzzzt… tudo minúsculo… kzzzt…'], ['base', 'Cortou bem na senha! Repete!'], ['suporte', 'Por segurança só posso falar uma vez, base.']],
 ];
@@ -45,7 +45,7 @@ export const DESK_ALERTS: Readonly<Record<DeskAlert, DeskScript>> = {
   flood: [['base', 'Tem água subindo no subsolo, câmbio!'], ['suporte', 'Feche a válvula, base. A válvula!']],
   quake: [['base', 'O teto do subsolo está caindo!'], ['suporte', 'Aqui não caiu nada, base. Pode mandar um print?']],
   lava: [['base', 'Suporte, tem lava saindo do ralo.'], ['suporte', 'Base, isso não está na documentação.']],
-  gas: [['base', 'Vazamento de nitrogênio no S2!'], ['suporte', 'Saia daí agora, base. Deixe os zumbis congelarem.']],
+  gas: [['base', 'Vazamento de nitrogênio no Ring 2!'], ['suporte', 'Saia daí agora, base. Deixe os zumbis congelarem.']],
   fire: [['base', 'Curto-circuito, as portas vão lacrar!'], ['suporte', 'Quem está dentro, corre. Quem está fora, não abre.']],
   spill: [['base', 'Suporte, tem uma coisa verde escorrendo da parede!'], ['suporte', 'Base, não encoste. E, por favor, não prove.']],
   sat: [['base', 'Suporte, perdemos o satélite!'], ['suporte', 'Base, abra um chamado pelo portal.'], ['base', 'O portal precisa de internet!']],
@@ -57,7 +57,7 @@ export const DESK_ALERTS: Readonly<Record<DeskAlert, DeskScript>> = {
 /** A field radio asked for a helicopter again after one blew up. */
 export const DESK_HELP: DeskScript = [['base', 'Suporte, o helicóptero explodiu. Mandem outro, câmbio!'], ['suporte', 'De novo, base? Vou abrir um chamado de reposição. Esse já está a caminho.']];
 /** The first helicopter of a round, called by Code Red. */
-export const DESK_CODE_RED: DeskScript = [['base', 'Código vermelho! Precisamos de resgate!'], ['suporte', 'Helicóptero a caminho, base. Aguentem firme.']];
+export const DESK_CODE_RED: DeskScript = [['base', 'KERNEL PANIC! Precisamos de resgate!'], ['suporte', 'Helicóptero a caminho, base. Aguentem firme.']];
 /** The round opens: a lovely day, before the first zombie. */
 export const DESK_START: DeskScript = [['suporte', 'Base, tudo tranquilo por aqui. Que dia lindo!'], ['base', 'Suporte, nunca diga isso.']];
 

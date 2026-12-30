@@ -2331,7 +2331,7 @@ export class ClientGame {
     const at = this.playerPosition(e.id);
     if (e.what === 'fall') {
       this.sfx.infectedFall(at);
-      this.hud.info(`${who.name} caiu infectado`, who.color);
+      this.hud.info(`${who.name} caiu com fork()`, who.color);
     }
     if (e.what === 'rise') {
       this.risenAt.set(e.id, this.serverNow());
@@ -2348,7 +2348,7 @@ export class ClientGame {
     const again = this.antidoteAgainAt.slice();
     again[e.at] = this.serverNow() + ANTIDOTE_COOLDOWN_SECONDS * 1000;
     this.antidoteAgainAt = again;
-    if (e.id === this.myId) this.hud.info('Antídoto tomado: infecção zerada', '#2fd16a');
+    if (e.id === this.myId) this.hud.info('wait() (antídoto) tomado: infecção zerada', '#2fd16a');
   }
 
   // ------------------------------------------------------------ escape: the helicopter, turrets, civilians
@@ -4528,6 +4528,7 @@ export class ClientGame {
       const dist = to.length();
       const aim = to.divideScalar(dist || 1).dot(camFwd);
       r.avatar.setAlly(!this.spectator && this.isTeammate(r.id));
+      r.avatar.setZombie(this.match.mode === 'zumbi' && this.nameOf(r.id).team === ZOMBIE_TEAM);
       r.avatar.showTag(this.isTeammate(r.id) || dist < 380 || aim > 0.9985 || dropping);
       r.avatar.setTagFade(this.fogVisibilityAt(fogDepthV.set(s.x, s.y, s.z)));
     }
@@ -4851,7 +4852,7 @@ export class ClientGame {
       const points = hasPlayerPoints(this.match.mode) ? sc.points : undefined;
       const alive = id === this.myId ? this.alive : this.aliveRemotes.has(id);
       const fallen = isFallen(this.match.mode, this.match.phase, this.elimination, alive);
-      rows.push({ id, name: n.name, color: n.color, team: n.team, bot: this.names.get(id)?.bot ?? false, kills: sc.kills, points, deaths: sc.deaths, hs: sc.hs, ping: sc.ping, me: id === this.myId, fallen });
+      rows.push({ id, name: n.name, color: n.color, team: n.team, bot: this.names.get(id)?.bot ?? false, kills: sc.kills, points, deaths: sc.deaths, hs: sc.hs, ping: sc.ping, me: id === this.myId, fallen, zombie: this.match.mode === 'zumbi' && n.team === ZOMBIE_TEAM });
     }
     rows.sort(compareScoreRows);
     return rows;

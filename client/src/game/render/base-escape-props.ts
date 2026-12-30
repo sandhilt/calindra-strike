@@ -369,7 +369,7 @@ function createCodeRedSignTexture(): THREE.CanvasTexture | null {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.font = '700 72px "Saira Condensed", Arial Narrow, Arial, sans-serif';
-    g.fillText('CÓDIGO VERMELHO', 256, 51, 496);
+    g.fillText('KERNEL PANIC', 256, 51, 496);
   });
 }
 

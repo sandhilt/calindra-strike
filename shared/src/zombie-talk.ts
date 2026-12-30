@@ -42,7 +42,7 @@ export const ZOMBIE_TALK_DIALOGUES: readonly (readonly string[])[] = [
   ['Vão fazer rollback do deploy de sexta?', 'Não tem backup. O banco foi junto.', 'Então o expediente hoje vai render.'],
   ['A gente tá vivo ou tá morto?', 'Tecnicamente só esperando um wait() que nunca vem.'],
   ['Você lembra o que a gente fazia antes?', 'Acho que eu abria planilhas. Hoje só ando.', 'O corredor nunca acaba, já percebeu?'],
-  ['Escutou o ventilador do bunker parar?', 'Quando tudo silencia, o último log começa.', 'Não olha pro teto do S4.'],
+  ['Escutou o ventilador do bunker parar?', 'Quando tudo silencia, o último log começa.', 'Não olha pro teto do Ring 0.'],
   ['Na minha máquina eu nem tava morto.', 'Mas aqui é produção, irmão.', 'Pior que subiram sem limite de memória.'],
   ['Você tá no mudo faz vinte minutos.', 'Eu não tenho mais mandíbula, parceiro.', 'Mesmo assim, tá dando eco na chamada.'],
   ['Corre que o Garbage Collector passou ali.', 'Tranquilo, alguém ainda guarda ponteiro pra mim.', 'Segura firme nessa referência então.'],

@@ -15,7 +15,7 @@ export type EscapeChoice = 'calm' | 'red' | 'broken' | 'fire' | 'takeoff';
 
 export const ESCAPE_CHOICES: readonly { readonly v: EscapeChoice; readonly label: string }[] = [
   { v: 'calm', label: 'calmaria' },
-  { v: 'red', label: 'código vermelho' },
+  { v: 'red', label: 'KERNEL PANIC' },
   { v: 'broken', label: 'tudo quebrado' },
   { v: 'fire', label: 'explosão e quedas' },
   { v: 'takeoff', label: 'decolagem' },

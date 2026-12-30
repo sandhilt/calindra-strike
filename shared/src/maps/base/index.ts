@@ -166,7 +166,7 @@ export function buildBase(): MapDef {
     terminal: ORIGIN, escape: { ...ORIGIN, y: HELIPAD_Y }, antidotes: b.antidotes,
     ductMouths: b.props.filter(GRILLE), barriers: BASE_BARRIERS, access: BASE_ACCESS, rescue: BASE_ESCAPE, scenery: BASE_SCENERY, hazards: BASE_HAZARDS, rewards: BASE_REWARDS,
     flagBases: FLAG_BASES, restaurants: b.restaurants, seats: b.seats,
-    floors: [...STOPS.map((y, i) => ({ y, name: ['S4', 'S3', 'S2', 'S1', 'Térreo'][i] })), { y: HELIPAD_Y, name: 'Heliporto' }],
+    floors: [...STOPS.map((y, i) => ({ y, name: ['Ring 0', 'Ring 1', 'Ring 2', 'Ring 3', 'Térreo'][i] })), { y: HELIPAD_Y, name: 'Heliporto' }],
     deliveries: b.deliveries, interiors: b.interiors, supplies: b.supplies,
     lifts: b.lifts, boxes: b.boxes, features: b.features, lights: b.lights, props: b.props, theme: THEME,
   };

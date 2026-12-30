@@ -638,7 +638,7 @@ function drawBasePlan(c: CanvasRenderingContext2D, r: () => number): void {
   line(c, '#eee3c4', 21, road);
   const blocks: readonly (readonly [number, number, number, number, string])[] = [
     [189, 169, 117, 61, 'ALOJ.'], [355, 137, 86, 82, 'CMD'], [520, 141, 127, 62, 'RADIO'],
-    [683, 131, 75, 47, 'P-2'], [223, 329, 111, 46, 'DEP.'], [409, 319, 94, 59, 'S1'],
+    [683, 131, 75, 47, 'P-2'], [223, 329, 111, 46, 'DEP.'], [409, 319, 94, 59, 'RING 3'],
     [571, 293, 151, 74, 'HANGAR'], [767, 264, 62, 67, 'SILO'],
   ];
   for (const [bx, by, bw, bh, name] of blocks) {

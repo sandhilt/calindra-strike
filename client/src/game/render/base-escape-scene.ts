@@ -84,7 +84,7 @@ export class EscapeScene {
     this.props = new EscapePropsView(places);
     this.rotorAt = places.helicopterPad;
     this.setFlyovers(profile.aircraftFlyovers);
-    this.civilians = places.civilians.map((_, i) => new Avatar(`Civil ${i + 1}`, '#e2e5e0', uniformLook('scientist')));
+    this.civilians = places.civilians.map((_, i) => new Avatar(`Processo órfão ${i + 1}`, '#e2e5e0', uniformLook('scientist')));
     this.civilianAt = places.civilians.map((spot) => new THREE.Vector3(spot.x, spot.y, spot.z));
     this.group.add(this.turrets.group, this.helicopter.group, this.wrecks.group, this.props.group);
     for (const avatar of this.civilians) this.group.add(avatar.root);

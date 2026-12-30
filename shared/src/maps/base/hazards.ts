@@ -157,8 +157,8 @@ const CABLES: readonly CableSpot[] = [
 
 // The two S2 nitrogen rooms (preview: x 266..772 both sides, z +-346, y -420; height assumed 144).
 const NITROGEN_ROOMS: readonly HazardRoom[] = [
-  { name: 'S2 leste', minX: 372.4, minY: -420, minZ: -484.4, maxX: 1080.8, maxY: -276, maxZ: 484.4 },
-  { name: 'S2 oeste', minX: -1080.8, minY: -420, minZ: -484.4, maxX: -372.4, maxY: -276, maxZ: 484.4 },
+  { name: 'Ring 2 leste', minX: 372.4, minY: -420, minZ: -484.4, maxX: 1080.8, maxY: -276, maxZ: 484.4 },
+  { name: 'Ring 2 oeste', minX: -1080.8, minY: -420, minZ: -484.4, maxX: -372.4, maxY: -276, maxZ: 484.4 },
 ];
 
 const NITROGEN_TANKS: readonly NitrogenTank[] = [

@@ -33,7 +33,7 @@ test('the desk scripts are the preview lines: eight calls, eight interference ca
   for (const script of [...DESK_CALLS, ...DESK_RFI_CALLS, ...DESK_ALERT_KEYS.map((key) => DESK_ALERTS[key]), DESK_HELP, DESK_CODE_RED, DESK_START]) {
     assert.equal(DESK_SCRIPTS[deskScriptIndex(script)], script);
   }
-  assert.equal(DESK_CALLS[7][0][1], 'Suporte, ainda tem civis no subsolo, câmbio.');
+  assert.equal(DESK_CALLS[7][0][1], 'Suporte, ainda tem processos órfãos no subsolo, câmbio.');
 });
 
 test('the first idle call comes 14 s into the desk, and its lines follow each other with their gaps', () => {

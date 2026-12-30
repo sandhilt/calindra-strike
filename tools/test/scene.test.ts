@@ -91,11 +91,14 @@ test('get_state exposes the support desk and only zombie talk the viewer can hea
   v.self = createPlayerState();
   v.self.dropping = false;
   v.desk = [4, 0, 0, 2500];
-  v.radioInterference = 35;
   v.zombieTalk = [2, 0, 7];
   v.peers = [{ id: 2, name: 'Zombie', team: 1, enemy: true, alive: true, x: 20, y: 0, z: 0, yaw: 0, pitch: 0, flags: 0, weapon: 0, lean: 0 }];
   const state = renderView(v, { kind: 'idle' });
-  assert.deepEqual(state.radio, { supportDesk: { speaker: 'base', text: 'Suporte, aqui é a base. Os zumbis tomaram o pátio, câmbio.', secondsLeft: 0.5 }, interferencePercent: 35 });
+  assert.deepEqual(state.radio, { supportDesk: { speaker: 'base', text: 'Suporte, aqui é a base. Os zumbis tomaram o pátio, câmbio.', secondsLeft: 0.5 }, interferencePercent: 0 });
+  v.radioInterference = 80;
+  const broken = renderView(v, { kind: 'idle' }).radio as { supportDesk: { text: string }; interferencePercent: number };
+  assert.equal(broken.interferencePercent, 80);
+  assert.notEqual(broken.supportDesk.text, 'Suporte, aqui é a base. Os zumbis tomaram o pátio, câmbio.');
   assert.equal((state.zombieTalk as { text: string } | null)?.text, 'Você ainda tá respondendo?');
   v.peers[0].x = 2000;
   assert.equal(renderView(v, { kind: 'idle' }).zombieTalk, null);

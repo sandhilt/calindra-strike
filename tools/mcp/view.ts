@@ -67,6 +67,7 @@ import {
   ZOMBIE_TEAM,
   eyeHeight,
   DESK_SCRIPTS,
+  garbleLine,
   talkHeard,
   talkTextOf,
   type ZombieTalkRow,
@@ -340,13 +341,14 @@ function heardSounds(sounds: readonly ViewSound[], relative: Relative, listening
     .slice(0, MAX_HEARD);
 }
 
+/** The support desk as the viewer reads it: the words break up with their own interference, as in the client caption. */
 function describeRadio(v: WorldView) {
   if (!v.desk && !v.radioInterference) return null;
   let supportDesk: { speaker: string; text: string; secondsLeft: number } | null = null;
   if (v.desk) {
     const [, script, line, untilMs] = v.desk;
     const spoken = DESK_SCRIPTS[script]?.[line];
-    if (spoken) supportDesk = { speaker: spoken[0], text: spoken[1], secondsLeft: Math.max(0, Math.round((untilMs - v.time) / 100) / 10) };
+    if (spoken) supportDesk = { speaker: spoken[0], text: garbleLine(spoken[1], (v.radioInterference ?? 0) / 100), secondsLeft: Math.max(0, Math.round((untilMs - v.time) / 100) / 10) };
   }
   return { supportDesk, interferencePercent: v.radioInterference ?? 0 };
 }

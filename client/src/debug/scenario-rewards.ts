@@ -1,5 +1,5 @@
 import {
-  BOON_KINDS, DOG_TICKS, readRewards, TICK_RATE, type BaseRewards, type BoonKind, type RewardRows, type Vec3,
+  BOON_KINDS, DOG_TICKS, readRewards, SPECIMEN_NAMES, TICK_RATE, type BaseRewards, type BoonKind, type RewardRows, type Vec3,
 } from '@calindra-strike/shared';
 import { RewardsView, type RewardPicture } from '../game/render/base-rewards.ts';
 import type { QualityProfile } from '../game/render/quality.ts';
@@ -71,8 +71,9 @@ export function rewardCamera(pick: RewardPick, places: BaseRewards): FlyPose | u
 }
 
 /** Hold cooldowns and sample the companion at snapshot cadence even when the explorer draws faster. */
-export function rewardPicture(pick: RewardPick, places: BaseRewards, seconds: number, friend: Vec3 = YARD): RewardPicture {
+export function rewardPicture(pick: RewardPick, places: BaseRewards, seconds: number, friend: Vec3 = YARD, specimen = 0): RewardPicture {
   const rows: RewardRows = { a: 1, p: 0b00110011 };
+  if (specimen) rows.s = specimen;
   if (pick === 'empty') rows.l = [[2, 1]];
   if (pick === 'closed') rows.c = places.caches.map((_, i) => [i, 1]);
   const kind = FINDS[pick];
@@ -103,9 +104,9 @@ export class ScenarioRewards {
 
   get group() { return this.view.group; }
 
-  update(pick: RewardPick, dt: number, eye: Vec3, friend?: Vec3): void {
+  update(pick: RewardPick, dt: number, eye: Vec3, friend?: Vec3, specimen = 0): void {
     this.seconds += dt;
-    this.view.update(rewardPicture(pick, this.places, this.seconds, friend), dt, eye);
+    this.view.update(rewardPicture(pick, this.places, this.seconds, friend, specimen), dt, eye);
   }
 
   setQuality(profile: QualityProfile): void { this.view.setQuality(profile); }

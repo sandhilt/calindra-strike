@@ -87,5 +87,6 @@ export * from './base/companion.ts';
 export * from './base/patients.ts';
 export * from './base/reactor.ts';
 export * from './base/rewards-wire.ts';
+export * from './base/specimens.ts';
 export * from './base/rewards-interactions.ts';
 export type { BaseRewards } from './maps/base/rewards.ts';

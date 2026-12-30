@@ -68,6 +68,7 @@ function restingRewards(map: MapDef, over: Partial<RewardState> = {}): RewardRow
   if (!rewards) throw new Error('map has no rewards');
   return rewardRows({
     active: false,
+    specimen: 0,
     lockers: rewards.lockers.map(() => 0),
     caches: rewards.caches.map(() => 0),
     boon: null,

@@ -5,6 +5,7 @@ import { BTN, CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode,
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
 import { HAZARD_CHOICES, ScenarioHazards, type HazardPick } from './scenario-hazards.ts';
 import { REWARD_CHOICES, ScenarioRewards, rewardCamera, type RewardPick } from './scenario-rewards.ts';
+import { SPECIMEN_NAMES } from '@calindra-strike/shared';
 import { ESCAPE_CHOICES, ScenarioEscape, showCardSpots, type EscapeChoice } from './scenario-escape.ts';
 import { DOORS_CHOICES, explorerDoors, type DoorsChoice } from './scenario-doors.ts';
 import { SILENT_WEATHER, weatherBedLevels } from '../game/weather-bed.ts';
@@ -170,6 +171,8 @@ export function createScenarioExplorer(
   let hazardScene: ScenarioHazards | undefined;
   let reward: RewardPick = start.reward ?? 'none';
   let rewardScene: ScenarioRewards | undefined;
+  /** The creature drawn in the tank (index in SPECIMEN_NAMES); the recompensas row's tank picks set calm or agitated. */
+  let specimen = start.specimen ?? 0;
   let doors: DoorsChoice = start.doors ?? 'rest';
   let doorStates = explorerDoors(map.barriers ?? [], doors, 0);
   const climateCycle: WeatherCycle = createWeatherCycle();
@@ -1332,6 +1335,8 @@ export function createScenarioExplorer(
   hazardRow.hidden = !map.hazards;
   const rewardRow = choiceRow<RewardPick>('recompensas', REWARD_CHOICES, () => reward, taking(selectReward), nothing, 'vá até a recompensa para ver como ela aparece na base');
   rewardRow.hidden = !map.rewards;
+  const specimenRow = choiceRow<number>('criatura', SPECIMEN_NAMES.map((label, v) => ({ v, label })), () => specimen, taking((v) => { specimen = v; }), nothing, 'a criatura do tanque nesta rodada, com o nome na plaqueta; a recompensa "ser em repouso" ou "ser agitado" a deixa calma ou agitada');
+  specimenRow.hidden = !map.rewards;
   let climateRow: HTMLElement;
   /** Rebuilds the **clima** row for the map now: the climates of its pool only. */
   function syncClimateRow() {
@@ -1342,6 +1347,7 @@ export function createScenarioExplorer(
     escapeRow.hidden = !map.rescue;
     hazardRow.hidden = !map.hazards;
     rewardRow.hidden = !map.rewards;
+    specimenRow.hidden = !map.rewards;
   }
   const fallButton = h('button', {
     class: 'btn', type: 'button', text: 'derrubar o portador', onclick: () => fallCarrier(camera.position),
@@ -1442,6 +1448,7 @@ export function createScenarioExplorer(
       escapeRow,
       hazardRow,
       rewardRow,
+      specimenRow,
       choiceRow<SkyChoice>('céu', SKY_CHOICES, () => sky, taking((v) => {
         sky = v;
         skyPickedAt = sceneNow;
@@ -1557,7 +1564,7 @@ export function createScenarioExplorer(
       const facing = camera.getWorldDirection(new THREE.Vector3());
       escapeScene?.update(dt, camera.position);
       hazardScene?.update(dt, camera.position);
-      rewardScene?.update(reward, dt, camera.position, followed ?? undefined);
+      rewardScene?.update(reward, dt, camera.position, followed ?? undefined, specimen);
       world.setBlackout(doors === 'dark' ? 1 : 0, dt, now / 1000);
       world.setBarriers(doorStates, Math.round(now / TICK_MS), doors !== 'dark');
       world.setNitrogen(undefined, dt, now / 1000);

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   BOON_FIRST_TICKS, BUFF_TICKS, CACHE_RESTOCK_TICKS, LOCKER_RESTOCK_TICKS, REACTOR_BLACKOUT_TICKS,
   REACTOR_COOL_TICKS, REACTOR_FIRST_TICKS, REACTOR_IMMUNE_TICKS, REACTOR_REST_SECONDS, TICK_RATE,
-  WEAPON, readRewards, type Vec3,
+  SPECIMEN_NAMES, WEAPON, readRewards, type Vec3,
 } from '@calindra-strike/shared';
 import { BASE_REWARDS as places } from '../../shared/src/maps/base/rewards.ts';
 import { RewardsDirector, type RewardBody, type RewardPlayer } from '../src/rewards-director.ts';
@@ -215,4 +215,24 @@ test('patients are dealt once for each round and never offer USE', () => {
   director.reset(() => random);
   director.step(input([bedside]));
   assert.equal(director.snapshot().p, undefined);
+});
+
+test('each round draws a creature other than the round before, and the snapshot carries it to late arrivals', () => {
+  const director = new RewardsDirector({ places });
+  let seed = 7;
+  const random = () => {
+    seed = seed * 16807 % 2147483647;
+    return seed / 2147483647;
+  };
+  let previous = -1;
+  const seen = new Set<number>();
+  for (let round = 0; round < 300; round++) {
+    director.reset(random);
+    const specimen = readRewards(director.snapshot(), places).specimen;
+    if (previous >= 0) assert.notEqual(specimen, previous);
+    assert.equal(readRewards(director.snapshot(), places).specimen, specimen);
+    seen.add(specimen);
+    previous = specimen;
+  }
+  assert.equal(seen.size, SPECIMEN_NAMES.length);
 });

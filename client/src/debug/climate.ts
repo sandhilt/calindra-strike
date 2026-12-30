@@ -116,6 +116,8 @@ export interface ExplorerStart {
   /** The **perigos** row (`hazard=lava`), on a map with hazards. */
   hazard?: HazardPick;
   reward?: RewardPick;
+  /** The tank's creature for `reward=` (`creature=<index>`). */
+  specimen?: number;
   /** Hora de almoçar's walk in (`lunch=arrival`): the colleagues come from the far side and sit down one by one. */
   lunch?: 'arrival';
 }

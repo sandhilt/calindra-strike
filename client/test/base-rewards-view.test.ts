@@ -9,6 +9,9 @@ import { opensScenario, scenarioStartOf, viewerRequest } from '../src/debug/weap
 import { RewardsView } from '../src/game/render/base-rewards.ts';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
 import { SHARED_WEAPON_RESOURCES } from '../src/game/render/weapons3d.ts';
+import { installFakeDocument } from './fake-document.ts';
+
+installFakeDocument();
 
 const frame = 1 / 60;
 const decode = (rows: RewardRows) => readRewards(rows, places);
@@ -152,16 +155,34 @@ test('the calm core stays blue even with residual heat, rods withdraw and the sp
     view.update(decode({ h: [heat, 0] }), 0, places.core);
     assert.equal(coplanarFaces(view.group).length, 0, 'rod clearance at ' + heat);
   }
-  const movement = (state: typeof calm) => {
+  // The specimen drifts in the tank whether calm or hot: its body moves with the scene clock.
+  const drift = (state: typeof calm) => {
     view.update({ ...state, seconds: 0 }, 0, places.tank);
-    const being = view.group.getObjectByName('reward-being');
-    assert.ok(being?.visible && drawn(view).includes('reward-tank'));
-    const start = being.position.clone();
+    const specimen = view.group.getObjectByName('reward-specimen');
+    const body = specimen?.getObjectByName('reward-specimen-body');
+    assert.ok(specimen?.visible && body && drawn(view).includes('reward-tank'));
+    const start = body.position.clone();
     view.update(state, 0.2, places.tank);
-    return start.distanceTo(being.position);
+    return start.distanceTo(body.position);
   };
-  const drift = movement(calm);
-  assert.ok(drift > 0 && movement(hot) > drift);
+  assert.ok(drift(calm) > 0 && drift(hot) > 0);
+});
+
+test('the creature of the round is built only while the tank is in range, and a new round swaps it', (t) => {
+  const view = new RewardsView(places);
+  t.after(() => view.dispose());
+  const far = { ...places.tank, y: 1800 };
+  assert.equal(decode({ s: 4 }).specimen, 4);
+  view.update(decode({ s: 4 }), frame, far);
+  assert.equal(view.group.getObjectByName('reward-creature'), undefined);
+  view.update(decode({ s: 4 }), frame, places.tank);
+  const first = view.group.getObjectByName('reward-creature');
+  assert.ok(first instanceof THREE.SkinnedMesh);
+  view.update(decode({ s: 4 }), frame, places.tank);
+  assert.equal(view.group.getObjectByName('reward-creature'), first);
+  view.update(decode({ s: 9 }), frame, places.tank);
+  assert.notEqual(view.group.getObjectByName('reward-creature'), first);
+  assert.equal(view.group.getObjectByName('reward-creature')?.parent?.name, 'reward-specimen-body');
 });
 
 test('the patient mask chooses exact beds on each side, only the infirmary sheet rises', (t) => {
@@ -209,7 +230,7 @@ test('every reward URL opens its preview on the base, including a paused first f
   for (const { v } of REWARD_CHOICES) {
     const request = viewerRequest('?viewer&reward=' + v);
     assert.ok(opensScenario(request));
-    assert.deepEqual(scenarioStartOf(request), { map: 'base', reward: v });
+    assert.deepEqual(scenarioStartOf(request), { map: 'base', reward: v, specimen: 0 });
     if (v === 'none') continue;
     const eye = rewardCamera(v, places);
     assert.ok(eye);

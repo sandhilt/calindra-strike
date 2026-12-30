@@ -1,7 +1,7 @@
 import {
-  AIRCRAFT_FALL_MIN_TICKS, CODE_RED_ALARM_TICKS, initialCodeRedState, initialSatelliteState, initialTurretsState, startSupplies,
+  AIRCRAFT_FALL_MIN_TICKS, CARD_IDS, CODE_RED_ALARM_TICKS, initialCodeRedState, initialSatelliteState, initialTurretsState, startSupplies,
   TICK_RATE, TURRET_HEAT_MAX, TURRET_JAM_TICKS,
-  type AircraftKind, type BaseEscape, type CrashPhase, type CrashState, type TurretsState, type Vec3,
+  type AircraftKind, type BaseEscape, type CrashPhase, type CardItem, type CrashState, type MapDef, type TurretsState, type Vec3,
 } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { EscapePropsView, type EscapePropsState } from '../game/render/base-escape-props.ts';
@@ -69,6 +69,15 @@ export function explorerHelicopter(choice: EscapeChoice, pad: Vec3, seconds: num
 const DOG_AT: Vec3 = { x: 0, y: -860, z: 110 };
 const DOG_YAW_RAD = Math.PI + 0.7;
 const DOG_POSE = { calm: 'idle', red: 'run', broken: 'bite', fire: 'run', takeoff: 'idle' } as const satisfies Record<EscapeChoice, string>;
+
+/** Lays one card of each colour on the first of its spots, or on the second under `side` 1. */
+export function showCardSpots(world: { setLyingCards(items: readonly CardItem[]): void }, map: MapDef, side = 0): void {
+  const spots = map.access?.cardSpots ?? [];
+  world.setLyingCards(CARD_IDS.flatMap((card) => {
+    const seen = spots.map((spot, i) => ({ spot, i })).filter(({ spot }) => spot.card === card).at(side);
+    return seen ? [{ card, seen: seen.i, at: seen.spot, holder: null }] : [];
+  }));
+}
 
 export class ScenarioEscape {
   readonly group = new THREE.Group();

@@ -3,7 +3,7 @@ import { stationMusicBuffer } from '../game/music/audio-buffer.ts';
 import * as THREE from 'three';
 import { BTN, CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, STANCES, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
-import { ESCAPE_CHOICES, ScenarioEscape, type EscapeChoice } from './scenario-escape.ts';
+import { ESCAPE_CHOICES, ScenarioEscape, showCardSpots, type EscapeChoice } from './scenario-escape.ts';
 import { DOORS_CHOICES, explorerDoors, type DoorsChoice } from './scenario-doors.ts';
 import { SILENT_WEATHER, weatherBedLevels } from '../game/weather-bed.ts';
 import { actionBindingLabel, mouseBinding } from '../game/bindings.ts';
@@ -1093,6 +1093,7 @@ export function createScenarioExplorer(
     escapeScene?.dispose();
     escapeScene = map.rescue ? new ScenarioEscape(map.rescue, escape, QUALITY[quality]) : undefined;
     if (escapeScene) scene.add(escapeScene.group);
+    showCardSpots(world, map);
   }
   selectEscape(escape);
 

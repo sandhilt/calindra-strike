@@ -12,6 +12,10 @@ const CARD_LIFT_UNITS = 1;
 /** The glow is a second, larger flat card under the first, faintly lit: a plane, not a light. */
 const GLOW_SCALE = 1.6;
 const GLOW_OPACITY = 0.25;
+/** A beam of the card's colour stands over it, so a card is seen from across a dark room (units, tuning values). */
+const BEAM_HEIGHT_UNITS = 96;
+const BEAM_WIDTH_UNITS = 9;
+const BEAM_OPACITY = 0.3;
 
 type Plane = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 
@@ -22,7 +26,7 @@ interface CardMesh {
 
 /**
  * The cards lying on the base's floor. A few flat planes per card kind, built the first time that kind lies on the
- * floor and then only moved or hidden. No light and no shadow, so it costs the same on every tier.
+ * floor and then only moved or hidden. The beam is two crossed planes. No light and no shadow, so it costs the same on every tier.
  */
 export class BaseCardsView {
   readonly group = new THREE.Group();
@@ -69,14 +73,24 @@ export class BaseCardsView {
       new THREE.PlaneGeometry(CARD_WIDTH_UNITS, STRIPE_DEPTH_UNITS),
       new THREE.MeshBasicMaterial({ color: STRIPE_COLOUR, side: THREE.DoubleSide }),
     );
+    const beams = [0, Math.PI / 2].map((turn): Plane => {
+      const beam: Plane = new THREE.Mesh(
+        new THREE.PlaneGeometry(BEAM_WIDTH_UNITS, BEAM_HEIGHT_UNITS),
+        new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: BEAM_OPACITY, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+      );
+      // The card's group lies on its back, so its z is the world's up.
+      beam.rotation.set(Math.PI / 2, turn, 0);
+      beam.position.z = BEAM_HEIGHT_UNITS / 2;
+      return beam;
+    });
     // Lying flat: the planes face up, the glow just below the card's face and the stripe just above it.
     const root = new THREE.Group();
     root.rotation.x = -Math.PI / 2;
-    root.add(face, glow, stripe);
+    root.add(face, glow, stripe, ...beams);
     glow.position.z = -0.3;
     stripe.position.set(0, CARD_DEPTH_UNITS / 4, 0.3);
     this.group.add(root);
-    const mesh: CardMesh = { root, planes: [face, glow, stripe] };
+    const mesh: CardMesh = { root, planes: [face, glow, stripe, ...beams] };
     this.cards.set(card, mesh);
     return mesh;
   }

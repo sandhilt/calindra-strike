@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getMaps } from '@calindra-strike/shared';
-import { ESCAPE_CHOICES, ScenarioEscape, explorerHelicopter, parseEscape } from '../src/debug/scenario-escape.ts';
+import { getMaps, type CardItem } from '@calindra-strike/shared';
+import { ESCAPE_CHOICES, ScenarioEscape, explorerHelicopter, parseEscape, showCardSpots } from '../src/debug/scenario-escape.ts';
 import { QUALITY } from '../src/game/render/quality.ts';
 
 const places = getMaps().find((map) => map.id === 'base')?.rescue;
@@ -28,4 +28,12 @@ test('the helicopter comes down to the pad on código vermelho and climbs away o
 test('only the listed escape choices are read from the URL', () => {
   assert.equal(parseEscape('fire'), 'fire');
   assert.equal(parseEscape('boat'), null);
+});
+
+test('the explorer lays one card of each colour on one of its spots', () => {
+  const map = getMaps().find((m) => m.id === 'base');
+  assert.ok(map);
+  const laid: CardItem[] = [];
+  showCardSpots({ setLyingCards: (items) => laid.push(...items) }, map);
+  assert.deepEqual(laid.map(({ card }) => card).sort(), ['blue', 'master', 'red', 'yellow']);
 });

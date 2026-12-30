@@ -82,7 +82,9 @@ export const SPAWN_EXPOSURE_PENALTY_UNITS = 1600;
 /** A landing spot with a living enemy nearer than this (units) loses to any spot that is not (tuning value, units). */
 export const SPAWN_MIN_ENEMY_DISTANCE_UNITS = 600;
 /** Larger than any spread of spawn scores, so a spot under the floor always loses to one that is not (units). */
-export const SPAWN_TOO_CLOSE_PENALTY_UNITS = 100_000;
+// Must exceed every score gap a spot next to an enemy could hide: 63 exposed enemies (a 64-player room) at
+// SPAWN_EXPOSURE_PENALTY_UNITS cost 100,800, so the old 100,000 let such a spot beat a far one.
+export const SPAWN_TOO_CLOSE_PENALTY_UNITS = 1_000_000;
 /** Lava burns a landed player who stands in it: health lost per second (tuning value, units of health/s). */
 export const LAVA_DAMAGE_PER_SECOND = 40;
 /** The server applies lava damage once every this many ticks, as one batch of health. */

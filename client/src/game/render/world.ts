@@ -2,6 +2,7 @@ import { BaseCryoView } from './base-cryo.ts';
 import { DoorPanelLamps } from './base-door-lamps.ts';
 import { BaseFurnitureView } from './base-furniture.ts';
 import { BaseDormView } from './base-dorm.ts';
+import { BaseDressingView } from './base-dressing.ts';
 import { PowerStutter } from './base-power-stutter.ts';
 import { TICK_RATE, type NitrogenState } from '@calindra-strike/shared';
 import { createLavaPools } from './lava-pool-view.ts';
@@ -555,6 +556,8 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   if (dorm) group.add(dorm.group);
   const furniture = map.id === 'base' ? new BaseFurnitureView(profile.furnitureDetail) : undefined;
   if (furniture) group.add(furniture.group);
+  const dressing = map.id === 'base' ? new BaseDressingView() : undefined;
+  if (dressing) group.add(dressing.group);
   let cryo: BaseCryoView | undefined;
   function setCryoQuality(quality: QualityProfile): void {
     if (!map.hazards || quality.cryoDetail === (cryo !== undefined)) {
@@ -858,6 +861,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       doorLamps?.dispose();
       dorm?.dispose();
       furniture?.dispose();
+      dressing?.dispose();
       cryo?.dispose();
       signsAndLamps?.dispose();
       baseCards?.dispose();

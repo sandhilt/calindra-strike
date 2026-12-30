@@ -1,6 +1,7 @@
 import { BASE_SCENERY } from './scenery.ts';
 import { type BaseGeometry, scale } from './geometry.ts';
 import { BASE_HAZARDS } from './hazards.ts';
+import { addFuelPool } from './fuel-pool.ts';
 
 export const UNDERGROUND_FLOORS = [-200, -420, -640, -860] as const;
 export const SHAFT = [654, 244, 746, 336] as const;
@@ -146,6 +147,7 @@ export function addUnderground(b: BaseGeometry): void {
   b.box(-24, -200, -24, 24, -150, 24, '#59614f');
   b.mirrored(() => {
     firstFloor(b);
+    addFuelPool(b);
     for (const [index, y] of UNDERGROUND_FLOORS.slice(1).entries()) {
       const tint = index === 0 ? '#c3ccc6' : index === 1 ? CONCRETE : ROCK;
       const top = y + WALL_HEIGHT;

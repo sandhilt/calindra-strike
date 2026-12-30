@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- Base Militar shows the spent-fuel pool of Ring 1 on both halves: a low solid kerb (`shared/src/maps/base/fuel-pool.ts`), blue water and fifteen glowing rods (`client/src/game/render/base-dressing.ts`). The strong radiation spot there had nothing to see. The kerb changes the collision, protocol stays 66.
 - While the Base Militar reactor is hot, the disasters' countdowns run 1.5 times as fast at its wake heat and 3 times at the limit (`disasterPace` in `shared/src/base/reactor.ts`, `HazardInput.pace` in `server/src/hazard-director.ts`, passed by `Game.stepHazards`). Calm rounds are unchanged. The reactor's hot and stable notices say so (`client/src/game/base/reward-texts.ts`).
 - Base Militar cooling units on outside walls fall, burn and go back up like the transformers: eleven spots after the sixteen poles in `WRECKS` (`WreckSpot`, a pole or a wall unit), landing from the wall on free floor, drawn by `base-hazard-nitrogen-accidents.ts`, checked by `server/test/base-wall-units.test.ts`. The wire index and the rule are unchanged; no protocol bump, no collision change.
 - The Base Militar horde is lighter than the one of the Sala de Servidores: 1000 health, back after 30 s and four in ten of the round (`hordeRules` in `shared/src/zombie.ts`, `ZOMBIE_ESCAPE_HEALTH`, `ZOMBIE_ESCAPE_RESPAWN_TICKS`, `ZOMBIE_ESCAPE_SHARE`). Bot survivors escape in 40% of the rounds instead of 1%.

@@ -30,6 +30,8 @@ export const FUEL_FULL = 100;
 export const CAN_FUEL = 30;
 /** Filling a can and pouring one each take this long (tuning, from the rules). */
 export const FUEL_JOB_TICKS = 4 * TICK_RATE;
+/** Maximum cans on the floor, carried or being filled in one round (tuning). */
+export const FUEL_CAN_LIMIT = 16;
 
 export type Holder =
   | { readonly kind: 'floor'; readonly at: Vec3 }
@@ -131,13 +133,21 @@ export function drawNeededPart(random: () => number): PartKind {
 
 export type TakeWhy = 'not-survivor' | 'held' | 'far';
 
-/** A survivor in reach picks a part up from the floor. A part someone carries is not theirs to take. */
+export const carriedPart = (state: SupplyState, id: string): PartKind | undefined =>
+  PART_KINDS.find((kind) => heldBy(state.parts[kind], id));
+
+/** A survivor in reach picks a part up from the floor and drops any part they already carry at their feet. */
 export function takePart(state: SupplyState, kind: PartKind, by: PresentPerson): Attempt<TakeWhy> {
   if (!by.survivor || !by.able) return { kind: 'refused', why: 'not-survivor' };
   const holder = state.parts[kind];
   if (holder.kind !== 'floor') return { kind: 'refused', why: 'held' };
   if (!withinReach(holder.at, by.at, PICKUP_UNITS)) return { kind: 'refused', why: 'far' };
-  return { kind: 'done', state: { ...state, parts: { ...state.parts, [kind]: { kind: 'carried', by: by.id } } } };
+  const { x, y, z } = by.at;
+  const previous = carriedPart(state, by.id);
+  const parts = { ...state.parts };
+  if (previous) parts[previous] = { kind: 'floor', at: { x, y, z } };
+  parts[kind] = { kind: 'carried', by: by.id };
+  return { kind: 'done', state: { ...state, parts } };
 }
 
 /** A survivor in reach picks up a can that was dropped on the floor. Each survivor carries at most one. */
@@ -168,13 +178,16 @@ export function spendPart(
 const carriesCan = (state: SupplyState, id: string): boolean => state.cans.some((can) => heldBy(can.holder, id));
 const hasJob = (state: SupplyState, id: string): boolean => state.jobs.some((job) => job.by === id);
 
-export type FuelWhy = 'not-survivor' | 'busy' | 'carrying' | 'far' | 'no-can' | 'not-ready';
+export type FuelWhy = 'not-survivor' | 'busy' | 'carrying' | 'far' | 'no-can' | 'not-ready' | 'stock-full';
 
 /** A survivor at a tank starts filling a can. Each survivor carries at most one. */
 export function beginFill(state: SupplyState, tank: Vec3, by: PresentPerson): Attempt<FuelWhy> {
   if (!by.survivor || !by.able) return { kind: 'refused', why: 'not-survivor' };
   if (hasJob(state, by.id)) return { kind: 'refused', why: 'busy' };
   if (carriesCan(state, by.id)) return { kind: 'refused', why: 'carrying' };
+  if (state.cans.length + state.jobs.filter((job) => job.kind === 'fill').length >= FUEL_CAN_LIMIT) {
+    return { kind: 'refused', why: 'stock-full' };
+  }
   if (!withinReach(tank, by.at, TANK_REACH_UNITS)) return { kind: 'refused', why: 'far' };
   return { kind: 'done', state: addJob(state, { by: by.id, kind: 'fill', site: tank, ticksLeft: FUEL_JOB_TICKS }) };
 }
@@ -195,7 +208,8 @@ const addJob = (state: SupplyState, job: FuelJob): SupplyState => ({ ...state, j
 export const fuelReady = (state: SupplyState): boolean => state.percent >= FUEL_FULL;
 
 /** Drops everything a departed player carried on the floor where they were, and ends their job. */
-function release(state: SupplyState, gone: Departure, events: SupplyEvent[]): SupplyState {
+export function releaseSupplies(state: SupplyState, gone: Departure): SupplyStep {
+  const events: SupplyEvent[] = [];
   let next = state;
   for (const kind of PART_KINDS) {
     if (!heldBy(next.parts[kind], gone.id)) continue;
@@ -210,7 +224,7 @@ function release(state: SupplyState, gone: Departure, events: SupplyEvent[]): Su
   };
   const job = next.jobs.find((j) => j.by === gone.id);
   if (job) events.push({ kind: 'cancelled', by: gone.id, job: job.kind, why: 'stopped' });
-  return { ...next, jobs: next.jobs.filter((j) => j.by !== gone.id) };
+  return { state: { ...next, jobs: next.jobs.filter((j) => j.by !== gone.id) }, events };
 }
 
 /** Why a running job stops this tick, or null when it carries on. */
@@ -230,7 +244,11 @@ function stopReason(state: SupplyState, job: FuelJob, input: SupplyInput): 'move
 export function stepSupplies(state: SupplyState, input: SupplyInput): SupplyStep {
   const events: SupplyEvent[] = [];
   let next = state;
-  for (const gone of input.departed) next = release(next, gone, events);
+  for (const gone of input.departed) {
+    const released = releaseSupplies(next, gone);
+    next = released.state;
+    events.push(...released.events);
+  }
 
   const jobs: FuelJob[] = [];
   for (const job of next.jobs) {

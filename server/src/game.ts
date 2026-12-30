@@ -510,11 +510,9 @@ export class Game {
         })
       : all.map((_, i) => i);
     this.bases = all.map((m, i) => (m.barriers ? new BaseDirector({ map: m, free: (x, y, z, clearance) => !this.worlds[i].overlaps(x - clearance, y, z - clearance, x + clearance, y + STAND_HEIGHT, z + clearance) }) : null));
-    for (const base of this.bases) base?.reset(this.random);
     this.escapes = all.map((m) => (m.rescue ? new EscapeDirector(m.rescue) : null));
     this.hazards = all.map((m) => (m.hazards ? new HazardDirector({ places: m.hazards }) : null));
     this.rewardTables = all.map((m) => (m.rewards ? new RewardsDirector({ places: m.rewards }) : null));
-    for (const escape of this.escapes) escape?.reset(this.random);
     const modes = resolveModes(opts.modes);
     this.rotation = rotationFor([...new Set(mapIdx)], modes);
     this.combos = this.rotation;
@@ -607,6 +605,7 @@ export class Game {
     this.shelterClaims.clear();
     this.infections.clear();
     this.zombieHorde = [];
+    this.resetBase();
   }
 
   private updateCarrapeta(): void {
@@ -1749,6 +1748,7 @@ export class Game {
   /** The pause after a round, and the point of its winner: a team, a player in LMS, or nobody. */
   private closeRound(number: number, winner: number | null): void {
     this.elimination = { kind: 'pause', number, winner, nextAt: this.now() + ELIMINATION_PAUSE_MS };
+    if (this.base) this.resetBase();
     this.lootBags = [];
     this.infections.clear();
     this.zombieHorde = [];
@@ -1793,7 +1793,6 @@ export class Game {
     this.infections.clear();
     this.cureRisen();
     this.zombieHorde = drawZombieHorde(ready.map((p) => ({ id: p.id, bot: p.brain !== null })), this.random);
-    this.antidoteReadyAt = this.antidotes().map(() => 0);
     this.resetBase();
     this.roundEntry = { startedAt: now, roster: new Set(ready.map((p) => p.token)) };
     this.lootBags = [];
@@ -1975,18 +1974,20 @@ export class Game {
 
   /**
    * USE held at a cabinet. A survivor whose meter has started and not filled washes it out, and the cabinet mixes the
-   * next dose. A zombie, a fallen player and a full meter get nothing, and a cabinet serves one player a tick.
+   * next dose. A cabinet serves one standing survivor with a partial meter or a radiation cough per tick.
    */
   private updateAntidotes(): void {
     if (!this.zombieRoundLive()) return;
     const points = this.antidotes();
     for (const p of this.players.values()) {
-      if (!p.using) continue;
+      if (!p.using || p.state.pace === 0) continue;
       const at = antidoteAt(points, p.state);
       if (at < 0 || this.antidoteReadyAt[at] > this.tick) continue;
       const infection = this.infections.get(p.id) ?? HEALTHY;
       if (!takesAntidote({ ...p.state, alive: p.alive, zombie: this.isZombie(p) }, infection, true)) continue;
       this.infections.delete(p.id);
+      p.state.coughing = false;
+      if (infection.kind === 'cough') this.hazard?.clearDose(p.id);
       this.antidoteReadyAt[at] = this.tick + ANTIDOTE_COOLDOWN_TICKS;
       this.emit({ k: 'antidote', id: p.id, at });
     }
@@ -2050,7 +2051,6 @@ export class Game {
     this.airdrops = [];
     this.lootBags = [];
     this.supplyReadyAt = this.map.supplies.map(() => 0);
-    this.antidoteReadyAt = this.antidotes().map(() => 0);
     this.resetBase();
     this.nextAirdropAt = this.now() + (this.opts.airdropFirstMs ?? 25_000);
     this.nextExtraAirdropAt = this.nextAirdropAt + AIRDROP_EXTRA_FIRST_DELAY_MS;
@@ -2728,6 +2728,7 @@ export class Game {
   }
 
   private resetBase(): void {
+    if (this.escape || this.hazard) this.world.setHulks([]);
     this.base?.reset(this.random);
     this.escape?.reset(this.random);
     this.hazard?.reset(this.random);
@@ -2735,12 +2736,16 @@ export class Game {
     this.escapeDeal = NO_ESCAPE_DEAL;
     this.flownOut = false;
     this.baseHarm.clear();
+    this.baseClaws.clear();
+    this.antidoteReadyAt = this.antidotes().map(() => 0);
+    for (const p of this.players.values()) p.state.pace = 1;
+    this.syncBase();
     this.syncEscape();
   }
 
   private escapePlayer(p: ServerPlayer): EscapePlayer {
-    const { x, y, z, fallen, dropping } = p.state;
-    return { id: p.id, x, y, z, zombie: this.isZombie(p), alive: p.alive, able: !fallen && !dropping, falling: fallen };
+    const { x, y, z, fallen, dropping, pace } = p.state;
+    return { id: p.id, x, y, z, zombie: this.isZombie(p), alive: p.alive, able: !fallen && !dropping && pace !== 0, falling: fallen, frozen: pace === 0 };
   }
 
   private baseAir() {
@@ -2933,7 +2938,7 @@ export class Game {
   /** The base hurts without a killer or a kill credit. Harm comes in fractions of a point each tick, so it is saved up into whole ones. */
   private hurtByBase(id: number, damage: number, cause: BaseHarmCause): void {
     const p = this.players.get(id);
-    if (!p?.alive || p.state.protect > 0) return;
+    if (!p?.alive || p.state.fallen || p.state.protect > 0) return;
     const before = this.baseHarm.get(id) ?? { debt: 0, told: 0, cause, since: -Infinity };
     const taken = damage * (this.rewards?.takenShare(id) ?? 1);
     const owed = before.debt + Math.min(taken, Math.ceil(p.state.health));
@@ -2959,10 +2964,12 @@ export class Game {
   /** A fresh USE press: the nearest place that applies, unless the reboot terminal is nearer and being worked. */
   private useBase(p: ServerPlayer): void {
     const base = this.base;
-    if (!base || !p.alive || p.state.dropping || p.state.fallen) return;
+    if (!base || !p.alive || p.state.dropping || p.state.fallen || p.state.pace === 0) return;
     const user = this.basePlayer(p);
     const rival = this.terminalRival(p);
-    const { escape, hazard, rewards } = this;
+    const escape = this.zombieRoundLive() ? this.escape : null;
+    const hazard = this.zombieRoundLive() ? this.hazard : null;
+    const { rewards } = this;
     const body = this.rewardPlayer(p);
     // Whoever plays the reactor's needle plays it: nothing nearer takes the press.
     if (rewards?.interactionFor(body)?.answer.kind === 'press') {
@@ -3006,7 +3013,7 @@ export class Game {
   /** A cab order from a player. Its refusals and denied cards go back to that player only. */
   lift(p: ServerPlayer, order: LiftOrder): void {
     const base = this.base;
-    if (!base || !p.alive) return;
+    if (!base || !p.alive || p.state.pace === 0) return;
     this.routeBase(base.order(this.basePlayer(p), order));
   }
 
@@ -3024,7 +3031,9 @@ export class Game {
     if (!base) return;
     const at = liftSafeDropSpot(navFor(this.map), this.map, p.state) ?? p.state;
     base.dropCards(p.id, at);
-    this.escape?.leave(p.id, at);
+    const departure = this.zombieRoundLive() ? this.escape?.leave(p.id, at) : undefined;
+    if (departure) this.routeEscape(departure);
+    this.baseClaws.delete(p.id);
     this.hazard?.forget(p.id);
     this.rewards?.forget(p.id, at);
     p.state.pace = 1;
@@ -3176,7 +3185,7 @@ export class Game {
             this.combat.command(this.combatWho(p), cmdBefore, p.state, [p.state.x, p.state.y, p.state.z], shot ? weaponDef(shot.weapon).tag : null, shot ? this.combatTarget(p) : null);
           }
           if (shot) this.handleShot(p, shot, cmd.interp);
-          if ((cmd.buttons & BTN.ATTACK) !== 0 && this.isZombie(p)) this.baseClaws.set(p.id, { x: p.state.x, y: p.state.y, z: p.state.z });
+          if ((cmd.buttons & BTN.ATTACK) !== 0 && p.state.pace !== 0 && this.isZombie(p)) this.baseClaws.set(p.id, { x: p.state.x, y: p.state.y, z: p.state.z });
           this.keepInBounds(p);
           if (freshUse) this.takeLoot(p);
           if (freshUse) this.useBase(p);

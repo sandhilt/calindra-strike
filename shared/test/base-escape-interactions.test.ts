@@ -89,13 +89,15 @@ test('a jammed turret answers its restart once the lockout is over, not while it
   assert.equal(escapeChoice(escape, stateOf({ turrets: turretsOf('cooling') }), person(at)), null);
 });
 
-test('a part on the floor is taken once, one per person', () => {
+test('a part on the floor offers a swap when the survivor carries one', () => {
   const at = escape.partSpots.pa[0];
   assert.equal(escapeChoice(escape, stateOf(), person(at))?.answer, 'take-part');
   const carrying = stateOf({
     supplies: { ...stateOf().supplies, parts: { ...floorParts, bateria: { kind: 'carried', by: '1' } } },
   });
-  assert.equal(escapeChoice(escape, carrying, person(at)), null);
+  assert.deepEqual(escapeChoice(escape, carrying, person(at))?.swap, {
+    part: 'bateria', prompt: 'troca a peça que está carregando',
+  });
 });
 
 test('a can on the floor is taken, and nobody takes a second', () => {

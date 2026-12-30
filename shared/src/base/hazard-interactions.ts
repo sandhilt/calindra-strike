@@ -34,6 +34,7 @@ export interface HazardUser extends Vec3 {
 
 /** The state a press reads. */
 export interface HazardWorld {
+  readonly active: boolean;
   readonly shock: ShockState;
   readonly quake: QuakeState;
 }
@@ -103,7 +104,7 @@ function places(map: BaseHazards, world: HazardWorld, user: HazardUser): Place[]
  * its distance, or Infinity when there is none.
  */
 export function hazardChoice(map: BaseHazards, world: HazardWorld, user: HazardUser, rival = Infinity): HazardChoice | null {
-  if (user.zombie) return null;
+  if (!world.active || user.zombie) return null;
   const nearest = places(map, world, user)
     .filter((p) => p.inHeight && p.distance < p.reach)
     .sort((a, b) => a.distance - b.distance)[0];

@@ -13,7 +13,7 @@ const rescue = baseMap.rescue as BaseEscape;
 
 /** A round on the base with one survivor and one zombie, past its calm. */
 function outbreak() {
-  const game = new Game({ maxPlayers: 12, matchMs: 900_000, podiumMs: 5000, warmupMinPlayers: 2, modes: 'zumbi', maps: ['base'], random: seededRandom(4) });
+  const game = new Game({ maxPlayers: 12, matchMs: 900_000, podiumMs: 5000, warmupMinPlayers: 2, modes: 'zumbi', maps: ['base', 'servidores'], random: seededRandom(4) });
   const inbox: ServerMsg[] = [];
   const join = (name: string, send: (data: string) => void): ServerPlayer => {
     const p = game.join(name, 0, WEAPON.RIFLE, send);
@@ -68,6 +68,46 @@ describe('the escape by helicopter in a match', () => {
     assert.ok(view.consoles.east.armed && view.consoles.west.armed);
     assert.equal(round.game['world'].hullOverlaps(x, y + 2, z, 72), true, 'the helicopter is solid');
   });
+
+  for (const exit of ['last player leaves', 'match ends', 'map changes'] as const) {
+    it('resets the Base directors and collision when the ' + exit, () => {
+      const round = outbreak();
+      landHelicopter(round);
+      const { game, survivor, zombie } = round;
+      const { x, y, z } = rescue.helicopterPad;
+      const world = game['world'];
+      const [base, escape, hazard, rewards] = [game['base'], game['escape'], game['hazard'], game['rewards']];
+      assert.ok(base && escape && hazard && rewards);
+      assert.ok(world.hullOverlaps(x, y + 2, z, 72));
+      base.startBlackout();
+      hazard.use({ ...baseMap.hazards!.valve.at, id: survivor.id, zombie: false });
+      assert.ok(hazard.snapshot().f);
+      const locker = baseMap.rewards!.lockers.find((candidate) => candidate.barracks)!;
+      rewards.use({ ...locker.at, id: survivor.id, zombie: false, alive: true, onFoot: true, awake: true, ill: false, pistolOnly: true });
+      assert.ok(rewards.snapshot().l);
+      if (exit === 'last player leaves') {
+        game.leave(survivor.id);
+        game.leave(zombie.id);
+        assert.equal(game.phase, 'warmup');
+      } else if (exit === 'match ends') {
+        game['endMatch']();
+        assert.equal(game.phase, 'podium');
+      } else {
+        game['endMatch']();
+        const servers = getMaps().findIndex((map) => map.id === 'servidores');
+        game['voteWinner'] = () => ({ map: servers, mode: 'zumbi' });
+        game['nextMap']();
+        assert.equal(game['map'].id, 'servidores');
+      }
+      assert.equal(world.hullOverlaps(x, y + 2, z, 72), false);
+      assert.equal(world.barriers, base.barrierStates);
+      assert.equal(world.liftTrips, base.liftTrips);
+      assert.equal(base.powered, true);
+      assert.equal(escape.state.helicopter.phase, 'gone');
+      assert.deepEqual(hazard.snapshot(), {});
+      assert.equal(rewards.snapshot().l, undefined);
+    });
+  }
 
   it('a turret kills a zombie in the open, and nobody gets the kill', () => {
     const round = outbreak();

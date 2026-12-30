@@ -4150,3 +4150,11 @@ input:focus-visible {
 .harm-fire::before { content: '♨'; }
 .harm-blast { color: #ff3b8a; }
 .harm-blast::before { content: '✸'; }
+.harm-radiation { color: #ffe14d; }
+.harm-radiation::before { content: '☢'; }
+.harm-shock { color: #8fd8ff; }
+.harm-shock::before { content: '⚡'; }
+.harm-cold { color: #bfe9ff; }
+.harm-cold::before { content: '❄'; }
+.harm-air { color: #6fb7ff; }
+.harm-air::before { content: '≈'; }

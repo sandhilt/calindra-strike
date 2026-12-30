@@ -33,9 +33,9 @@ export const ACTIONS: Readonly<Record<ActionId, Action>> = {
   use: { label: 'interagir / plantar / desarmar', group: 'combate', defaults: ['KeyE'], bit: BTN.USE },
   buy: { label: 'menu de compra (ZPC)', group: 'combate', defaults: ['KeyB'] },
   rebuy: { label: 'recomprar a última arma (ZPC)', group: 'combate', defaults: ['KeyU'] },
-  // I, K and L: no other default uses them (the debug studio reads K only while it is open).
+  // Every letter is taken by the game, the radio or the debug studio (K), so down is the comma, under I on the keyboard.
   liftUp: { label: 'elevador: subir um andar', group: 'combate', defaults: ['KeyI'] },
-  liftDown: { label: 'elevador: descer um andar', group: 'combate', defaults: ['KeyK'] },
+  liftDown: { label: 'elevador: descer um andar', group: 'combate', defaults: ['Comma'] },
   liftCall: { label: 'elevador: chamar para o andar', group: 'combate', defaults: ['KeyL'] },
   primary: { label: 'arma principal', group: 'combate', defaults: ['Digit1'], weapon: 1 },
   secondary: { label: 'arma secundária', group: 'combate', defaults: ['Digit2'], weapon: 2 },

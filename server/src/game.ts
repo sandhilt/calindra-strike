@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { shelterFieldOf } from './shelter-field.ts';
 import { WEATHER_VOLUME_MAX_DEFAULT, inTerminalReach, STAND_HEIGHT, type BaseEvent, type LiftOrder } from '@calindra-strike/shared';
 import { EscapeDirector, type EscapePlayer } from './escape-director.ts';
+import { HazardDirector, type HazardOrder } from './hazard-director.ts';
 import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
   turretSightShare, weatherAt, weatherMix, type BaseHarmCause, type EscapeStep,
@@ -133,7 +134,7 @@ import {
   ZPC_START_BALANCE,
   realmPairFor, weatherSightUnits,
   ANTIDOTE_COOLDOWN_TICKS, antidoteAt, spawnsOnFoot, takesAntidote, type AntidotePoint,
-  becomeZombie, clawInfection, drawFirstIll, drawZombieHorde, firstIllness, HEALTHY, infectionPercent, interruptReboot, riseZombieObjective, startZombieObjective, stepInfection, stepZombieObjective,
+  becomeZombie, clawInfection, contaminate, hazardShot, type HazardEvent, type HazardTarget, drawFirstIll, drawZombieHorde, firstIllness, HEALTHY, infectionPercent, interruptReboot, riseZombieObjective, startZombieObjective, stepInfection, stepZombieObjective,
   SURVIVOR_TEAM, ZOMBIE_CLAW_DAMAGE, ZOMBIE_FACTIONS, ZOMBIE_HORDE_GAP_TICKS, ZOMBIE_RESPAWN_TICKS, ZOMBIE_TEAM, zombieCount, zombieOutcome, zombieRoundEnd, RF_COUGH, RF_FALLEN,
   type Infection, type ZombieObjective, type ZombieSnapshot,
 } from '@calindra-strike/shared';
@@ -163,6 +164,8 @@ const AIRDROP_EXTRA_FIRST_DELAY_MS = 20_000;
 const TEAM_SWITCH_RESPAWN_TICKS = 90;
 /** Drop points drawn for a spawn when some are over lava; a map where no draw is dry falls back to a corner of the drop area. */
 const SPAWN_DRAW_LIMIT = 200;
+/** Any roof of the base is lower than this over a head: how far up the look for one goes, in units. */
+const SKY_REACH_UNITS = 1200;
 /** A falling aircraft needs this much clear floor round its site, to each side (units, tuning value). */
 const CRASH_CLEARANCE_UNITS = 70;
 /** Harm that comes every tick is told to the hurt player this often (tuning value). */
@@ -472,6 +475,7 @@ export class Game {
   /** Per map, parallel to `worlds`: the base systems of a map with barriers, null on the rest. */
   private readonly bases: (BaseDirector | null)[];
   private readonly escapes: (EscapeDirector | null)[];
+  private readonly hazards: (HazardDirector | null)[];
   /** The helicopter left with somebody aboard in this round. */
   private flownOut = false;
   /** Per player, harm of the base under one health point, and what is still to be told to them. */
@@ -501,6 +505,7 @@ export class Game {
     this.bases = all.map((m, i) => (m.barriers ? new BaseDirector({ map: m, free: (x, y, z, clearance) => !this.worlds[i].overlaps(x - clearance, y, z - clearance, x + clearance, y + STAND_HEIGHT, z + clearance) }) : null));
     for (const base of this.bases) base?.reset(this.random);
     this.escapes = all.map((m) => (m.rescue ? new EscapeDirector(m.rescue) : null));
+    this.hazards = all.map((m) => (m.hazards ? new HazardDirector({ places: m.hazards }) : null));
     for (const escape of this.escapes) escape?.reset(this.random);
     const modes = resolveModes(opts.modes);
     this.rotation = rotationFor([...new Set(mapIdx)], modes);
@@ -2332,6 +2337,8 @@ export class Game {
     const damageBy = new Map<ServerPlayer, { dmg: number; head: boolean; zone: number; armorLoss?: number }>();
     const shieldedBy = new Set<ServerPlayer>();
     const ends: number[] = [];
+    const setOff = new Map<string, HazardTarget>();
+    const places = this.isZombie(p) || !this.zombieRoundLive() ? undefined : this.map.hazards;
     const { ox, oy, oz } = shot;
     for (let i = 0; i < shot.dirs.length; i += 3) {
       const dx = shot.dirs[i];
@@ -2345,6 +2352,8 @@ export class Game {
         if (hit && (!best || hit.t < best.t)) best = { ...hit, ...tg };
       }
       const dist = best ? best.t : limit;
+      const target = places && hazardShot(places, { x: ox, y: oy, z: oz }, { x: dx, y: dy, z: dz }, dist);
+      if (target) setOff.set(`${target.kind}${target.index}`, target);
       ends.push(round(ox + dx * dist, 10), round(oy + dy * dist, 10), round(oz + dz * dist, 10));
       if (def.special && (best || wall)) {
         const at = { x: ox + dx * dist, y: oy + dy * dist, z: oz + dz * dist };
@@ -2385,6 +2394,7 @@ export class Game {
       }
     }
     this.emit({ k: 'shot', id: p.id, w: shot.weapon, o: [round(ox, 10), round(oy, 10), round(oz, 10)], e: ends, h: shot.heavy ? 1 : 0 }, p.id);
+    for (const target of setOff.values()) for (const ev of this.hazard?.shoot(target) ?? []) this.tellHazard(p, ev);
     for (const holder of shieldedBy) this.emit({ k: 'block', id: holder.id, by: p.id, w: shot.weapon });
     const claw = this.isZombie(p);
     for (const [victim, acc] of damageBy) {
@@ -2669,6 +2679,11 @@ export class Game {
     this.routeBase(events);
     this.syncBase();
     this.stepEscape();
+    this.stepHazards();
+  }
+
+  private get hazard(): HazardDirector | null {
+    return this.hazards[this.worlds.indexOf(this.world)] ?? null;
   }
 
   private get escape(): EscapeDirector | null {
@@ -2678,6 +2693,7 @@ export class Game {
   private resetBase(): void {
     this.base?.reset(this.random);
     this.escape?.reset(this.random);
+    this.hazard?.reset(this.random);
     this.flownOut = false;
     this.baseHarm.clear();
     this.syncEscape();
@@ -2688,11 +2704,15 @@ export class Game {
     return { id: p.id, x, y, z, zombie: this.isZombie(p), alive: p.alive, able: !fallen && !dropping, falling: fallen };
   }
 
+  private baseAir() {
+    return this.map.weather ? weatherMix(weatherAt(this.now(), this.map.weather, undefined, this.opts.weatherSeed ?? 0)) : null;
+  }
+
   /** The turrets, the helicopter and all that comes with it run only while a round plays, and wait for the first zombie to fail. */
   private stepEscape(): void {
     const { escape, world } = this;
     if (!escape || !this.zombieRoundLive() || this.elimination.kind !== 'playing') return;
-    const air = this.map.weather ? weatherMix(weatherAt(this.now(), this.map.weather, undefined, this.opts.weatherSeed ?? 0)) : null;
+    const air = this.baseAir();
     const { phase } = this.zombieObjective;
     this.routeEscape(escape.step({
       tick: this.tick,
@@ -2717,7 +2737,80 @@ export class Game {
   }
 
   private syncEscape(): void {
-    if (this.escape) this.world.setHulks(this.escape.solids());
+    if (this.escape) this.world.setHulks([...this.escape.solids(), ...(this.hazard?.solids() ?? [])]);
+  }
+
+  /** Fire, water, lava and the rest wait for the first zombie, and stop when the round is decided. */
+  private stepHazards(): void {
+    const { hazard, world } = this;
+    if (!hazard || !this.zombieRoundLive() || this.elimination.kind !== 'playing') return;
+    const people = [...this.players.values()].filter((p) => p.alive && !p.state.dropping && !p.state.fallen);
+    const { events, harm, orders } = hazard.step({
+      active: this.zombieObjective.phase !== 'calm',
+      powered: this.base?.powered ?? true,
+      storm: (this.baseAir()?.lightning ?? 0) > 0,
+      bodies: people.map((p) => {
+        const zombie = this.isZombie(p);
+        return {
+          id: p.id, x: p.state.x, y: p.state.y, z: p.state.z, zombie, awake: true, onFoot: true,
+          crouched: p.state.stance !== STANCE.STAND, sheltered: this.inCalledCab(p.state),
+          healthy: !zombie && (this.infections.get(p.id) ?? HEALTHY).kind === 'meter',
+        };
+      }),
+      roofed: (at) => world.trace(at.x, at.y + STAND_HEIGHT + 1, at.z, 0, 1, 0, SKY_REACH_UNITS) !== null,
+    });
+    for (const ev of events) this.emit({ k: 'hazard', ev });
+    for (const order of orders) this.obeyHazard(order);
+    for (const { target, damage, cause } of harm) this.hurtByBase(target, damage, cause);
+    for (const p of people) p.state.pace = hazard.paceOf(p.id, p.state);
+    this.syncBase();
+    this.syncEscape();
+  }
+
+  private obeyHazard(order: HazardOrder): void {
+    switch (order.kind) {
+      case 'blackout':
+        if (this.base) this.routeBase(this.base.startBlackout());
+        return;
+      case 'seal-room': {
+        const room = this.map.hazards?.rooms[order.room];
+        if (room) this.base?.containRoom(room);
+        return;
+      }
+      case 'open-room':
+        this.base?.releaseRoom();
+        return;
+      case 'contaminate':
+        this.contaminate(order.target);
+        return;
+      case 'throw': {
+        const p = this.players.get(order.target);
+        if (p) p.state.x = order.x;
+        return;
+      }
+      // The hold on a frozen or stunned zombie is their pace, read from the director each tick.
+      case 'freeze':
+      case 'stun':
+        return;
+    }
+  }
+
+  /** Too much radiation starts the cough, with nobody to thank for it. The antidote still cures. */
+  private contaminate(id: number): void {
+    const p = this.players.get(id);
+    const before = this.infections.get(id) ?? HEALTHY;
+    if (!p?.alive || this.isZombie(p) || before.kind !== 'meter') return;
+    this.infections.set(id, contaminate(before, this.tick));
+    p.state.coughing = true;
+    this.emit({ k: 'infection', what: 'cough', id, by: null });
+  }
+
+  /** A called cab hides nobody from bullets, but its steel floor keeps lava and water off whoever stands in it. */
+  private inCalledCab(s: { x: number; y: number; z: number }): boolean {
+    return this.map.lifts.some((lift) => {
+      const { y } = this.world.cab(lift);
+      return s.x >= lift.minX && s.x <= lift.maxX && s.z >= lift.minZ && s.z <= lift.maxZ && Math.abs(s.y - y) < STAND_HEIGHT;
+    });
   }
 
   private routeEscape({ events, harm, orders }: EscapeStep): void {
@@ -2738,7 +2831,7 @@ export class Game {
     const p = this.players.get(id);
     if (!p?.alive || p.state.protect > 0) return;
     const before = this.baseHarm.get(id) ?? { debt: 0, told: 0, cause, since: -Infinity };
-    const owed = before.debt + damage;
+    const owed = before.debt + Math.min(damage, Math.ceil(p.state.health));
     const hp = Math.floor(owed);
     const told = before.told + hp;
     const tell = told > 0 && (cause !== before.cause || this.tick - before.since >= BASE_HARM_NOTICE_TICKS);
@@ -2764,15 +2857,27 @@ export class Game {
     if (!base || !p.alive || p.state.dropping || p.state.fallen) return;
     const user = this.basePlayer(p);
     const rival = this.terminalRival(p);
-    const { escape } = this;
-    // The nearest place wins across both tables: a door, a card, or a console, a part or the helicopter.
-    const nearest = Math.min(rival, base.interactionFor(user, rival)?.distance ?? Infinity);
-    if (escape?.interactionFor(this.escapePlayer(p), nearest)) {
-      this.routeEscape(escape.use(this.escapePlayer(p), nearest));
+    const { escape, hazard } = this;
+    // The nearest place wins across the three tables: a door or a card, a console, a part or the helicopter, a fuse box, the valve or rubble.
+    const byBase = Math.min(rival, base.interactionFor(user, rival)?.distance ?? Infinity);
+    const byEscape = Math.min(byBase, escape?.interactionFor(this.escapePlayer(p), byBase)?.distance ?? Infinity);
+    if (hazard?.interactionFor(user, byEscape)) {
+      for (const ev of hazard.use(user, byEscape)) this.tellHazard(p, ev);
+      this.syncEscape();
+      return;
+    }
+    if (escape && byEscape < byBase) {
+      this.routeEscape(escape.use(this.escapePlayer(p), byBase));
       return;
     }
     this.routeBase(base.use(user, rival));
     this.syncBase();
+  }
+
+  /** Everybody hears what a hazard did, but only the one who asked hears a refusal. */
+  private tellHazard(p: ServerPlayer, ev: HazardEvent): void {
+    if (ev.kind === 'refused') p.events.push({ k: 'hazard', ev });
+    else this.emit({ k: 'hazard', ev });
   }
 
   /** The distance to the reboot terminal while a survivor stands at it in the reboot phase, else Infinity. */
@@ -2804,6 +2909,8 @@ export class Game {
     const at = liftSafeDropSpot(navFor(this.map), this.map, p.state) ?? p.state;
     base.dropCards(p.id, at);
     this.escape?.leave(p.id, at);
+    this.hazard?.forget(p.id);
+    p.state.pace = 1;
     this.baseHarm.delete(p.id);
   }
 
@@ -3155,7 +3262,8 @@ export class Game {
     const zombie = zu ? `,"zu":${JSON.stringify(zu)}` : '';
     const base = this.base ? `,"ba":${JSON.stringify(this.base.snapshot((tick) => this.msAt(tick)))}` : '';
     const escape = this.escape && this.zombieRoundLive() ? `,"es":${JSON.stringify(this.escape.snapshot())}` : '';
-    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}${zombie}${antidotes}${base}${escape}`;
+    const hazards = this.hazard && this.zombieRoundLive() ? `,"hz":${JSON.stringify(this.hazard.snapshot())}` : '';
+    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}${zombie}${antidotes}${base}${escape}${hazards}`;
     const time = this.now();
     for (const p of this.recipients()) {
       const me = 'alive' in p && p.alive && this.phase !== 'podium' ? JSON.stringify(packState(p.state)) : 'null';

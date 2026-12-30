@@ -87,6 +87,19 @@ export function barrierBox(def: BarrierDef): BarrierBox {
   return { minX: def.x - hx, minY: def.y, minZ: def.z - hz, maxX: def.x + hx, maxY: def.y + def.height, maxZ: def.z + hz };
 }
 
+/** How near its box a body still stands in a doorway, and how far a room's wall may lie from its door, in units (tuning values). */
+const DOORWAY_MARGIN_UNITS = 20;
+const WALL_MARGIN_UNITS = 30;
+
+const grown = (box: BarrierBox, by: number): BarrierBox =>
+  ({ minX: box.minX - by, minY: box.minY - by, minZ: box.minZ - by, maxX: box.maxX + by, maxY: box.maxY + by, maxZ: box.maxZ + by });
+
+/** Whether somebody stands in the opening, so that shutting it now would catch them. */
+export const inDoorway = (def: BarrierDef, at: Vec3): boolean => insideBox(grown(barrierBox(def), DOORWAY_MARGIN_UNITS), at);
+
+/** Whether it is one of the ways into a room, whose walls stand between the two boxes. */
+export const opensInto = (def: BarrierDef, room: BarrierBox): boolean => insideBox(grown(room, WALL_MARGIN_UNITS), def);
+
 export function restingBarrier(def: BarrierDef): BarrierState {
   const open = BARRIER_RULES[def.kind].startsOpen;
   return { open, since: 0, from: open ? 1 : 0, health: BARRIER_HEALTH_SECONDS, sealed: false, sensed: 0 };

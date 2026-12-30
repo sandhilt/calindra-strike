@@ -1,12 +1,12 @@
 import {
-  AIR_MAX_TICKS, CASK_PEAK, RESTING_ACCIDENTS, RESTING_DUCT, RESTING_FLOOD, RESTING_LAVA, RESTING_LIGHTNING, RESTING_MINE,
+  AIR_MAX_TICKS, blockedSite, CASK_PEAK, RESTING_ACCIDENTS, RESTING_DUCT, RESTING_FLOOD, RESTING_LAVA, RESTING_LIGHTNING, RESTING_MINE,
   RESTING_NITROGEN, RESTING_QUAKE, RESTING_SHOCK, SEEP_PEAK, SHOCK_SLOW_SPEED, SHOCK_HIT_HP, SHOCK_ZOMBIE_STUN_TICKS, SHORT_TIMING,
   SPILL_TIMING, TICK_RATE, blazeDamage, caskLevel, cutShock, coldSpeed, contaminated, digRubble, ductEffect, fireDamage, inCloud,
   insideBox, isSubmerged, lavaDamage, radiationAt, reachesPerson, reachesZombie, restingSeal, seepLevel, shockPerson, shockPulsing,
   shockRadius, shockZombie, spillLevel, stepAccidents, stepAir, stepCold, stepDose, stepDuct, stepFlood, stepFreeze, stepLava,
   stepLightning, stepMinefield, stepNitrogen, stepQuake, stepShock, stepShort, stepSpill, startLeak, startShort, shootMine as shootMineFuse,
-  surfaceAt, toggleValve, ventIn, hazardChoice, hazardRows, type AccidentState, type BaseHazards, type BodyHazard, type DuctKind,
-  type DuctState, type FloodState, type HazardChoice, type HazardRows, type HazardState, type HazardWorld, type LavaState,
+  surfaceAt, toggleValve, ventIn, wadeSpeed, hazardChoice, hazardRows, type AccidentState, type BarrierBox, type BaseHazards, type HazardTarget, type BodyHazard, type DuctKind,
+  type DuctState, type FloodState, type HazardCause, type HazardChoice, type HazardEvent, type HazardRows, type HazardState, type HazardWorld, type LavaState,
   type LightningState, type MineState, type NitrogenState, type QuakeState, type RadSource, type RoomSeal, type RoomSealStep,
   type ShockSpot, type ShockState, type Vec3,
 } from '@calindra-strike/shared';
@@ -51,7 +51,6 @@ export interface HazardPlayer extends Vec3 {
 }
 
 /** What a hazard does to a body this tick. Instant damage is already whole; the rest is per tick. */
-export type HazardCause = 'fire' | 'burn' | 'lava' | 'radiation' | 'shock' | 'lightning' | 'cold' | 'air' | 'explosion' | 'cave-in';
 
 export interface HazardHarm {
   readonly target: number;
@@ -68,22 +67,6 @@ export type HazardOrder =
   | { readonly kind: 'freeze'; readonly target: number; readonly ticks: number }
   | { readonly kind: 'stun'; readonly target: number; readonly ticks: number }
   | { readonly kind: 'throw'; readonly target: number; readonly x: number };
-
-/** Typed events for the wire: codes and numbers only. The client writes the words. */
-export type HazardEvent =
-  | { readonly kind: 'seal'; readonly by: 'short' | 'spill'; readonly room: number; readonly phase: 'warned' | 'sealed' | 'opened' }
-  | { readonly kind: 'shock'; readonly phase: 'loose' | 'cut' | 'ended'; readonly spot: number }
-  | { readonly kind: 'flood'; readonly filling: boolean }
-  | { readonly kind: 'quake'; readonly phase: 'started' | 'ended' }
-  | { readonly kind: 'rubble'; readonly phase: 'fell' | 'dug' | 'cleared'; readonly site: number; readonly left: number }
-  | { readonly kind: 'lava'; readonly phase: 'erupted' | 'cooled' | 'ended' }
-  | { readonly kind: 'duct'; readonly phase: 'started' | 'ended'; readonly spot: number; readonly ductKind: DuctKind }
-  | { readonly kind: 'accident'; readonly phase: 'started' | 'ended'; readonly accident: 'wreck' | 'tip'; readonly spot: number }
-  | { readonly kind: 'nitrogen'; readonly phase: 'leaked' | 'ended'; readonly room: number }
-  | { readonly kind: 'mine'; readonly phase: 'fused' | 'blast' | 'rearmed'; readonly mine: number }
-  | { readonly kind: 'lightning'; readonly phase: 'glow' | 'struck'; readonly x: number; readonly y: number; readonly z: number }
-  | { readonly kind: 'drown'; readonly target: number }
-  | { readonly kind: 'refused'; readonly why: 'busy' | 'idle' };
 
 export interface HazardStep {
   readonly events: readonly HazardEvent[];
@@ -257,6 +240,14 @@ export class HazardDirector {
     }
   }
 
+  /** A bullet hit something of the base. */
+  shoot({ kind, index }: HazardTarget): HazardEvent[] {
+    if (kind === 'tank') return this.shootTank(index);
+    if (kind === 'breaker') return this.shootBreaker(index);
+    this.shootMine(index);
+    return [];
+  }
+
   /** A shot at a mine sets its fuse off. Nothing happens before the round. */
   shootMine(index: number): void {
     if (this.activeTicks === 0) return;
@@ -297,6 +288,23 @@ export class HazardDirector {
     const t = this.bodies.get(id);
     if (!t) return 1;
     return coldSpeed(t.cold) * (t.slow > 0 ? SHOCK_SLOW_SPEED : 1);
+  }
+
+  /** What the hazards put in the way now: the rubble that has landed. */
+  solids(): BarrierBox[] {
+    const site = blockedSite(this.quake);
+    return site === null ? [] : [this.places.rubble[site]];
+  }
+
+  /** A frozen or stunned zombie does nothing at all. */
+  helpless(id: number): boolean {
+    const t = this.bodies.get(id);
+    return t !== undefined && (t.ice > 0 || t.stun > 0);
+  }
+
+  /** Walking speed at a player's place, 0 to 1: water, cold and a shock slow a person down. */
+  paceOf(id: number, at: Vec3): number {
+    return this.helpless(id) ? 0 : this.speedShare(id) * wadeSpeed(this.places.water, this.flood, at);
   }
 
   /** The rows a client needs: only what is not at rest. */

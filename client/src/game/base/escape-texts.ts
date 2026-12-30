@@ -20,14 +20,23 @@ const SATELLITE_REASON: Readonly<Record<SatelliteDownReason, string>> = {
   storm: 'mau tempo', signal: 'falha no sinal', crash: 'queda', manual: 'desligada',
 };
 
-/** The short word and the icon of what hurt a player near the health bar (`harm`). Stage 5 adds causes to this table. */
-export type HarmIcon = 'turret' | 'crash' | 'fire' | 'blast';
+/** The short word and the icon of what hurt a player near the health bar (`harm`). The hazards of the base share the table. */
+export type HarmIcon = 'turret' | 'crash' | 'fire' | 'blast' | 'radiation' | 'shock' | 'cold' | 'air';
 
 export const HARM_CAUSE: Readonly<Record<BaseHarmCause, { readonly word: string; readonly icon: HarmIcon }>> = {
   turret: { word: 'torreta', icon: 'turret' },
   crash: { word: 'queda', icon: 'crash' },
   fire: { word: 'fogo', icon: 'fire' },
   blast: { word: 'explosão', icon: 'blast' },
+  explosion: { word: 'explosão', icon: 'blast' },
+  burn: { word: 'queimadura', icon: 'fire' },
+  lava: { word: 'lava', icon: 'fire' },
+  radiation: { word: 'radiação', icon: 'radiation' },
+  shock: { word: 'choque', icon: 'shock' },
+  lightning: { word: 'raio', icon: 'shock' },
+  cold: { word: 'frio', icon: 'cold' },
+  air: { word: 'afogamento', icon: 'air' },
+  'cave-in': { word: 'desabamento', icon: 'crash' },
 };
 
 /** How long the cause of the last harm stays beside the health bar, in ms (tuning value). */

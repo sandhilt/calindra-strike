@@ -6,13 +6,14 @@ import { parseEclipse } from '../src/debug/weapon-debug.ts';
 
 test('the explorer clima row offers the clock and the climates of the map pool, in table order', () => {
   const forge = climateChoicesOf('forge');
-  assert.deepEqual(forge.map((c) => c.v), ['auto', ...WEATHER_IDS]);
+  assert.deepEqual(forge.map((c) => c.v), ['auto', ...WEATHER_POOLS.forge]);
   assert.equal(forge[0].label, 'segue o relógio');
   for (const choice of forge.slice(1)) assert.ok(choice.label.length > 0);
   const office = climateChoicesOf('office').map((c) => c.v);
   const officeIds: readonly WeatherId[] = WEATHER_POOLS.office;
   assert.deepEqual(office, ['auto', ...officeIds]);
   assert.ok(!office.includes('embers') && !office.includes('sandstorm'));
+  assert.ok(!office.includes('hail') && !office.includes('radioactiveRain') && !office.includes('dustDevil'));
   assert.deepEqual(climateChoicesOf(undefined).map((c) => c.v), ['auto'], 'a map without weather lists the clock only');
 });
 

@@ -53,6 +53,21 @@ function barracks(b: BaseGeometry): void {
   for (const x of [-1072, -1037, -1002]) {
     b.box(x, 0, -990, x + 30, 84, -962, '#4c5a58', { ghost: true, mat: 'metal' });
   }
+
+  // These world-space footprints match the furniture drawn in BaseDormView; keeping them solid stops players walking through it.
+  const furniture = [
+    [-1335, -965, 22, 22, 0, 28],
+    [-1691, -1240, 18, 10, 0, 15],
+    [-1565, -1240, 18, 11, 0, 15],
+    [-1752, -1012, 18, 10, 0, 15],
+  ] as const;
+  for (const [x, z, hx, hz, minY, maxY] of furniture) {
+    b.builder.add(x - hx, minY, z - hz, x + hx, maxY, z + hz, 'metal');
+  }
+  for (const x of [-1752, -1652]) {
+    b.builder.add(x - 32, 22, -944 - 45, x + 32, 30, -944 + 45, 'metal');
+    b.builder.add(x - 32, 68, -944 - 45, x + 32, 76, -944 + 45, 'metal');
+  }
 }
 
 function ward(b: BaseGeometry, side: 1 | -1): void {

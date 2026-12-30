@@ -53,9 +53,11 @@ test('every climate has a label, levels between 0 and 1 and a positive weight', 
   assert.equal(new Set(WEATHER_IDS.map((id) => WEATHERS[id].label)).size, WEATHER_IDS.length);
 });
 
-test('the Forja pool holds every climate, the office pool keeps the open-sky office climates', () => {
-  assert.deepEqual(POOL_IDS.forge, WEATHER_IDS);
-  assert.deepEqual(POOL_IDS.office, WEATHER_IDS.filter((id) => id !== 'embers' && id !== 'sandstorm'));
+test('the desert-only climates stay out of the forge and office pools', () => {
+  const desertOnly = ['hail', 'radioactiveRain', 'dustDevil'];
+  assert.deepEqual(POOL_IDS.forge, WEATHER_IDS.filter((id) => !desertOnly.includes(id)));
+  assert.deepEqual(POOL_IDS.office, WEATHER_IDS.filter((id) => id !== 'embers' && id !== 'sandstorm' && !desertOnly.includes(id)));
+  assert.ok(desertOnly.every((id) => POOL_IDS.desert.includes(id as WeatherId)), 'the Base Militar pool has the preview climates');
   const office: readonly string[] = POOL_IDS.office;
   assert.ok(!office.includes('embers'), 'an office has no forge embers');
   assert.ok(!office.includes('sandstorm'), 'an office has no sandstorm');

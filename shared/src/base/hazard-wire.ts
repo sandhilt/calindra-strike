@@ -35,7 +35,7 @@ export interface BodyHazard {
 }
 
 /** Why a hazard hurt somebody, for the damage icon and the kill feed. */
-export type HazardCause = 'fire' | 'burn' | 'lava' | 'radiation' | 'shock' | 'lightning' | 'cold' | 'air' | 'explosion' | 'cave-in';
+export type HazardCause = 'fire' | 'burn' | 'lava' | 'radiation' | 'shock' | 'lightning' | 'cold' | 'air' | 'explosion' | 'cave-in' | 'hail';
 
 /** Typed events for the wire: codes and numbers only. The client writes the words. */
 export type HazardEvent =

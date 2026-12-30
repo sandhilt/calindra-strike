@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- The loose electric cable of the Base Militar hums at its spot while it sparks, a low buzz at mains rate. Client only (`hazard-loops.ts`, `AMBIENT_VOICES.hum`).
 - A leak in the Base Militar hisses while it runs: a radioactive spill sealing a room, a nitrogen room, and a steam, cold or radiation duct. The hiss sits at its source and only the nearest one or two hazard loops play (`hazard-loops.ts`, `AMBIENT_VOICES.leak`). Client only.
 - A sealed fire room in the Base Militar hisses with its sprinklers, and the sound stops when the seal opens. The nearest one or two hazard loops play (`client/src/game/hazard-loops.ts`, `AMBIENT_VOICES.sprinkler`). Client only.
 - The dog that eats branches barks while a zombie is in its reach of the viewer, and the viewer sees its seconds left as the chip "Cachorro com você: N s" (`client/src/game/dog-barks.ts`, `DogBarks`, `Sfx.dogBark`, `rewardChips`). Client only.

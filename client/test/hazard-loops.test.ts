@@ -27,6 +27,14 @@ test('a leak hisses at its source: a radioactive room, a nitrogen room, a steam 
   assert.deepEqual(fire, [], 'a fire duct burns and does not vent a hiss');
 });
 
+test('a loose cable hums where it sparks', () => {
+  const sources = hazardSourcesOf(readHazards({ h: [2, 0, 0] }, places), places);
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].voice, 'hum');
+  assert.deepEqual({ x: sources[0].x, y: sources[0].y, z: sources[0].z }, places.cables[2].at);
+  assert.deepEqual(hazardSourcesOf(readHazards({ h: [2, 0, 1] }, places), places), [], 'a cable the breaker cut is quiet');
+});
+
 test('only the nearest few audible sources play, and a sprinkler above or below the floor stays silent', () => {
   const listener = { x: 0, y: 0, z: 0 };
   const sources = [source('far', 200), source('near', 10), source('mid', 40), source('out', 900)];

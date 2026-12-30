@@ -85,7 +85,7 @@ const ROTOR_STOP_SECONDS = 1.5;
 /** A fly-over passing the base: its level at the closest point and how far it carries (tuning values). */
 const FLYBY_FULL_LEVEL_UNITS = 300;
 
-export type AmbientVoice = 'air' | 'water' | 'fan' | 'toyTrain' | 'sprinkler' | 'leak' | CookVoice;
+export type AmbientVoice = 'air' | 'water' | 'fan' | 'toyTrain' | 'sprinkler' | 'leak' | 'hum' | CookVoice;
 
 type AmbientFilter =
   | { type: 'bandpass'; hz: number; q: number }
@@ -162,6 +162,12 @@ export const AMBIENT_VOICES: Record<AmbientVoice, VoiceSpec> = {
     filters: [{ type: 'highpass', hz: 2400 }, { type: 'bandpass', hz: 5200, q: 0.7 }],
     gain: 0.04, fadeSeconds: AMBIENT_FADE_SECONDS, audibleUnits: HAZARD_LOOP_AUDIBLE_UNITS, sameFloor: true,
     lfo: { hz: 0.6, depth: 0.35 },
+  },
+  // A loose cable: a low buzz at mains rate, so it sounds electric rather than like wind.
+  hum: {
+    filters: [{ type: 'lowpass', hz: 320 }, { type: 'bandpass', hz: 150, q: 2 }],
+    gain: 0.05, fadeSeconds: AMBIENT_FADE_SECONDS, audibleUnits: HAZARD_LOOP_AUDIBLE_UNITS, sameFloor: true,
+    lfo: { hz: 100, depth: 0.3 },
   },
 };
 

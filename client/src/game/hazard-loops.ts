@@ -4,7 +4,7 @@ import { SAME_FLOOR_UNITS } from './nearby-loops.ts';
 import { boxFloorCentre } from './base/hazard-texts.ts';
 
 /** A hazard's continuous voice: the sprinklers of a fire, the hiss of a leak, the buzz of a loose cable. */
-export type HazardVoice = Extract<AmbientVoice, 'sprinkler' | 'leak'>;
+export type HazardVoice = Extract<AmbientVoice, 'sprinkler' | 'leak' | 'hum'>;
 
 export interface HazardSource {
   /** Stable while the hazard runs, so its loop keeps playing and stops only when the hazard ends. */
@@ -37,8 +37,8 @@ export function nearestHazardSources(sources: readonly HazardSource[], listener:
 }
 
 /**
- * The continuous hazard sources of one hazard round: a sealed room's sprinklers, and whatever leaks (a radioactive spill, a
- * nitrogen room, a steam or cold or radiation duct).
+ * The continuous hazard sources of one hazard round: a sealed room's sprinklers, whatever leaks (a radioactive spill, a
+ * nitrogen room, a steam or cold or radiation duct) and a loose cable.
  * Each source has a stable id, so a loop keeps running while its hazard does.
  */
 export function hazardSourcesOf(state: HazardState, places: BaseHazards): HazardSource[] {
@@ -53,6 +53,11 @@ export function hazardSourcesOf(state: HazardState, places: BaseHazards): Hazard
   if (state.duct.phase === 'running' && LEAKING_DUCT_KINDS.has(state.duct.kind)) {
     const spot = places.ducts[state.duct.spot];
     if (spot) sources.push({ id: `duct:${state.duct.spot}`, voice: 'leak', x: spot.x, y: spot.y, z: spot.z });
+  }
+  // A cable the breaker has cut stays loose but no longer sparks, so it goes quiet.
+  if (state.shock.phase === 'loose' && !state.shock.cut) {
+    const cable = places.cables[state.shock.spot];
+    if (cable) sources.push({ id: `cable:${state.shock.spot}`, voice: 'hum', x: cable.at.x, y: cable.at.y, z: cable.at.z });
   }
   return sources;
 }

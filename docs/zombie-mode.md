@@ -138,6 +138,8 @@ Chosen (sound): the sprinklers of a sealed fire room spray while the seal holds,
 
 Chosen (sound): a leak hisses at its source while it runs: a radioactive spill, the nitrogen room, a steam, cold or radiation duct. Fire and shock ducts stay silent here. Client only.
 
+Chosen (sound): the loose cable hums at its spot while it is loose, and stops when the breaker cuts it. Client only.
+
 ## Turrets and Code Red
 
 Decided:

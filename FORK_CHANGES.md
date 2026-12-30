@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `04e60d99`
+- Covered through: `1065d410`
 
 ## Log
 
@@ -11,6 +11,12 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- The MCP pilot builds its volcano shelter field only on maps that erupt, as `Game` does (`mapErupts` in `tools/mcp/pilot.ts`). The first pilot steps on Shopping and Natal used to search the shelters for 15 to 23 s and block the server's heartbeat. `tools/test/pilot.test.ts` pins the gate.
+- `NavGrid.standTarget` takes the node on the asked floor (within 24 units of `y`) before the nearest node of any floor, so the Mirante landmarks of Shopping and Natal resolve to y=384 (`server/src/nav.ts`). Bots never call it, so they are unchanged.
+- Without `y`, `move_to` tries the other floors of the target's x,z that the walk reaches, nearest height first, before it refuses; the reply's `note` names the floor taken (`judgeOtherFloors` in `tools/mcp/session.ts`). A roof the walk cannot reach stays refused.
+- The server warms the nav grids of its rotation, and their volcano shelter fields, at boot (`Game.warmNavGrids`, called from `server/src/index.ts`) whatever `BOT_FILL` is. The grids are no longer built in the constructor. A tick with no bot skips the bot env, so a room with only humans builds no grid on its first tick (`runBots`, `server/src/game.ts`).
+- TDM ends at 120 kills by default (was 50): `TDM_SCORE_LIMIT_DEFAULT` in `shared/src/constants.ts`, read by `server/src/config.ts`. `.env.example`, `compose.yaml` and `docs/hosting.md` carry the same default. An operator's `TDM_SCORE_LIMIT` still wins.
+- A landing whose nearest living enemy is under 600 units (`SPAWN_MIN_ENEMY_DISTANCE_UNITS`) loses to any landing that is not, so hidden landings next to an enemy no longer beat far exposed ones. When every landing is that close the nearest still wins (`shared/src/spawn.ts`).
 - The round-end banner of Gincana and LMS always names who won, also when it is the viewer's own team (`roundBanner`). The first blood, streak and lead lines no longer cover it, and it shows at once during an eruption (`client/src/game/event-banner.ts`, `Hud.playEvent`). Client only.
 - An enemy killed with a sniper rifle and no scope gets its own banner, **no scope**, and announcer line, "Sem mira, na raça!", ahead of the streak and headshot lines (`NO_SCOPE_LINE` in `client/src/game/streak-tier.ts`). The `kill` event carries the additive `ns: 1`, and MCP kill entries `noScope: true`.
 
@@ -56,6 +62,7 @@ Changes made after the baseline, newest day first.
 - In team modes the figure's trousers are a darker shade of the team colour (`TEAM_TROUSER_SHADE` 0.45, tuning), its lime strips take the team colour, and no outfit draws its kit feet, so the plain boots show. This replaces the trousers and boots part of the team-colour bullet above. `playerLook` marks the look with `team`; `client/src/game/render/avatar.ts`. Client only.
 - A teammate's name tag is a pill in the team colour with dark text and a chevron under it; enemies keep the dark box. `Avatar.setAlly` redraws only when the relation changes and is called from `ClientGame` (`client/src/game/client.ts`); spectators have no allies. Client only.
 - The realm colour distance is 0.18 (was 0.12): `REALM_MIN_DISTANCE` in `shared/src/realms.ts` leaves 20 of the 36 pairs. Asgard and Vanaheim, Muspelheim and Vanaheim, Midgard and Alfheim, and Midgard and Niflheim are no longer drawn, and Vanaheim keeps only Helheim as a partner. No protocol change: the server still picks the pair and sends the ids in `MatchInfo.realms`.
+- Look only: Freya's braids no longer read as a beard and Nidhogg's snout is lighter, so it does not merge into the gun (`client/src/game/render/outfit-kits-nordic.ts`). Six tool costumes move off the planes of the helmet and visor, where their faces flickered (`client/src/game/render/outfit-kits-tools.ts`).
 
 ### 2026-12-28
 - The weapon viewer URL accepts `panel`, `fps` and `color` to set the control panel, frame timing box and player colour (`weapon-debug.ts`).

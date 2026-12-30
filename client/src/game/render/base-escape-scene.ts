@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { STANCE } from '@calindra-strike/shared';
 import { Avatar, uniformLook } from './avatar.ts';
 import { EscapePropsView } from './base-escape-props.ts';
-import { CrashWrecksView, HelicopterView, type HelicopterPose, type HelicopterStatus } from './base-helicopter.ts';
+import { CrashWrecksView, FlyoverView, HelicopterView, type HelicopterPose, type HelicopterStatus } from './base-helicopter.ts';
 import { TurretsView } from './base-turrets.ts';
 import type { QualityProfile } from './quality.ts';
 
@@ -67,6 +67,10 @@ export class EscapeScene {
   private readonly helicopter: HelicopterView;
   private readonly wrecks: CrashWrecksView;
   private readonly props: EscapePropsView;
+  /** The passing aircraft; built only on the tiers with `aircraftFlyovers`. */
+  private flyovers: FlyoverView | null = null;
+  /** Where the helicopter is now, for its rotor's sound. */
+  private rotorAt: Vec3;
   private readonly civilians: Avatar[];
   private readonly civilianAt: THREE.Vector3[];
   private disposed = false;
@@ -77,6 +81,8 @@ export class EscapeScene {
     this.helicopter = new HelicopterView(places.helicopterPad, profile);
     this.wrecks = new CrashWrecksView(profile);
     this.props = new EscapePropsView(places);
+    this.rotorAt = places.helicopterPad;
+    this.setFlyovers(profile.aircraftFlyovers);
     this.civilians = places.civilians.map((_, i) => new Avatar(`Civil ${i + 1}`, '#e2e5e0', uniformLook('scientist')));
     this.civilianAt = places.civilians.map((spot) => new THREE.Vector3(spot.x, spot.y, spot.z));
     this.group.add(this.turrets.group, this.helicopter.group, this.wrecks.group, this.props.group);
@@ -88,13 +94,33 @@ export class EscapeScene {
     this.turrets.setQuality(profile);
     this.helicopter.setQuality(profile);
     this.wrecks.setQuality(profile);
+    this.setFlyovers(profile.aircraftFlyovers);
+  }
+
+  /** Builds the flyovers when the tier has them, and takes them away when it does not. */
+  private setFlyovers(on: boolean): void {
+    if (on && !this.flyovers) {
+      this.flyovers = new FlyoverView();
+      this.group.add(this.flyovers.group);
+    } else if (!on && this.flyovers) {
+      this.flyovers.dispose();
+      this.flyovers = null;
+    }
+  }
+
+  /** The rotor's speed share (0 still, 1 full flight) and the place it turns at, for the rotor's sound. */
+  get rotorSound(): { readonly share: number; readonly at: Vec3 } {
+    return { share: this.helicopter.rotorSpeedShare, at: this.rotorAt };
   }
 
   /** One frame of the escape as the snapshots show it, with the rule state beside it for the parts and the satellite. */
   update(view: EscapeView, state: EscapeState, dt: number, eye: Vec3): void {
     if (this.disposed) return;
     this.turrets.update(state.turrets, state.powered, dt, eye);
-    this.helicopter.update(helicopterPoseOf(view, this.places.helicopterPad), dt, eye);
+    const pose = helicopterPoseOf(view, this.places.helicopterPad);
+    this.helicopter.update(pose, dt, eye);
+    this.rotorAt = pose.position ?? this.places.helicopterPad;
+    this.flyovers?.update(view.flyovers, dt);
     this.wrecks.update({ jet: crashStateOf('jet', view), heli: crashStateOf('heli', view) }, dt, eye);
     this.props.update({ satellite: state.satellite, codeRed: state.codeRed, firstZombieRisen: view.active, supplies: state.supplies, eye }, dt);
     this.updateCivilians(view, dt);
@@ -130,6 +156,7 @@ export class EscapeScene {
     this.turrets.dispose();
     this.helicopter.dispose();
     this.wrecks.dispose();
+    this.flyovers?.dispose();
     this.props.dispose();
     for (const avatar of this.civilians) avatar.dispose();
   }

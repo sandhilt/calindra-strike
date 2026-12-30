@@ -336,3 +336,58 @@ test('BarrierView works without a DOM document and still frees every geometry an
   view.dispose();
   assert.equal(disposed, geos.size + mats.size);
 });
+
+test('all Base Militar grille leaves clear the visible boxes throughout their swing', (t) => {
+  stubCanvas(t);
+  const base = getMaps().find((map) => map.id === 'base')!;
+  const grilles = base.barriers!.filter((def) => def.kind === 'grille');
+  assert.equal(grilles.length, 18);
+  const view = new BarrierView(grilles);
+  t.after(() => view.dispose());
+  const hingeAt = new THREE.Vector3();
+  const sweep = new THREE.Box3();
+  const rigs = view.group.children.map((root, index) => {
+    const def = grilles[index];
+    const hinge = root.getObjectByName('grille-hinge');
+    assert.ok(hinge);
+    const boxes = base.boxes.filter(({ visible, min, max }) => visible
+      && min.y < def.y + def.height && max.y > def.y
+      && min.x < def.x + 100 && max.x > def.x - 100
+      && min.z < def.z + 100 && max.z > def.z - 100);
+    return {
+      hinge, boxes, angle: 0,
+      pieces: meshesOf(root).map((mesh) => ({ mesh, previous: new THREE.Box3(), current: new THREE.Box3() })),
+    };
+  });
+
+  for (let step = 0; step <= 153; step++) {
+    view.update(grilles.map((def) => ({ ...restingBarrier(def), open: true, from: step / 153 })), 0, true);
+    view.group.updateMatrixWorld(true);
+    for (const [index, rig] of rigs.entries()) {
+      const rotation = rig.hinge.rotation.y;
+      rig.hinge.getWorldPosition(hingeAt);
+      for (const { mesh, previous, current } of rig.pieces) {
+        current.setFromObject(mesh, true);
+        const radius = Math.hypot(
+          Math.max(Math.abs(current.min.x - hingeAt.x), Math.abs(current.max.x - hingeAt.x)),
+          Math.max(Math.abs(current.min.z - hingeAt.z), Math.abs(current.max.z - hingeAt.z)),
+        );
+        // Each vertex arc stays within a sagitta of its chord. Pad the endpoint bounds by that distance.
+        const sagitta = radius * (1 - Math.cos((rotation - rig.angle) / 2));
+        sweep.copy(previous).union(current).expandByVector(new THREE.Vector3(sagitta, 0, sagitta));
+        const hit = rig.boxes.find(({ min, max }) => sweep.max.x > min.x + 0.001 && sweep.min.x < max.x - 0.001
+          && sweep.max.y > min.y + 0.001 && sweep.min.y < max.y - 0.001
+          && sweep.max.z > min.z + 0.001 && sweep.min.z < max.z - 0.001);
+        assert.ok(!hit, `grille ${index} ${mesh.name} at opening ${step}/153 meets ${JSON.stringify(hit)}`);
+        previous.copy(current);
+      }
+      rig.angle = rotation;
+    }
+  }
+  assert.ok(rigs.every(({ angle }) => Math.abs(angle + 1.53) < 1e-9), 'all leaves reach full opening');
+  for (let i = 0; i < grilles.length / 2; i++) {
+    const a = view.group.children[i].rotation.y;
+    const b = view.group.children[i + grilles.length / 2].rotation.y;
+    assert.ok(Math.abs(b - a - Math.PI) < 1e-9, 'the hinge and swing mirror together');
+  }
+});

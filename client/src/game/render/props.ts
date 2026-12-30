@@ -58,6 +58,7 @@ import { washMesh } from './neon-wash.ts';
 import { buildToyTrains } from './toy-train.ts';
 import { buildFryers, type FryerClock } from './fryer.ts';
 import { FLAME_CUT_RATIO, FLAME_FOOT_RATIO } from './kitchen-flame.ts';
+import { buildRoofSirens } from './base-sirens.ts';
 import { canvasTexture } from './textures.ts';
 
 type PropOf<K extends PropKind> = Extract<MapProp, { kind: K }>;
@@ -69,6 +70,7 @@ export interface PropGroup {
   update(dt: number, serverTick: number): void;
   /** Takes a graphics tier mid-match: starts or stops motion and builds or drops the optional parts. */
   setQuality(profile: QualityProfile): void;
+  startAlarm?(seconds: number): void;
   /** Dims the group's additive light (0..1). Only groups with additive light have it: a dense fog takes it away, since fog would add its colour. */
   setLight?(level: number): void;
   /** Dims the group's neon wash by the eruption's blink (0..1 of usual). Only the neon wash has it. */
@@ -1077,22 +1079,31 @@ function buildLifts(items: readonly PropOf<'lift'>[], ctx: PropContext): PropGro
 }
 
 function buildAlarmBeacons(items: readonly PropOf<'alarmBeacon'>[], { statics }: PropContext): PropGroup {
-  for (const { x, y, z } of items) {
-    statics.at(x, y, z)
-      .cylinder(13, 14, 5, 12, 0x29303c, { x: 0, y: 2.5, z: 0 })
-      .cylinder(8, 10, 16, 12, 0xff1826, { x: 0, y: 13, z: 0 })
-      .cylinder(6, 8, 3, 12, 0xff6565, { x: 0, y: 22.5, z: 0 });
+  for (const { x, y, z, yaw } of items) {
+    statics.at(x, y, z, yaw);
+    const lensZ = yaw === undefined ? 0 : 18;
+    if (yaw !== undefined) {
+      statics.box(24, 20, 2, 0x47535c, { x: 0, y: 5, z: 1 })
+        .box(32, 3, 34, 0x47535c, { x: 0, y: -1.5, z: 17 });
+      for (const side of [-1, 1]) {
+        statics.box(3, 4, 16, 0x47535c, { x: side * 10, y: -3, z: 9 });
+      }
+    }
+    statics.cylinder(13, 14, 5, 12, 0x29303c, { x: 0, y: 2.5, z: lensZ })
+      .cylinder(8, 10, 16, 12, 0xff1826, { x: 0, y: 13, z: lensZ })
+      .cylinder(6, 8, 3, 12, 0xff6565, { x: 0, y: 22.5, z: lensZ });
   }
   return still();
 }
 
 function buildDuctGrilles(items: readonly PropOf<'ductGrille'>[], { statics }: PropContext): PropGroup {
-  for (const { x, y, z, yaw } of items) {
+  for (const { x, y, z, yaw, height = 104 } of items) {
     // Keep the slats on the jambs so the entire opening reads as walkable.
-    statics.at(x, y, z, yaw).box(112, 8, 5, 0xf2b740, { x: 0, y: 100, z: -2.5 });
+    const upright = height - 8;
+    statics.at(x, y, z, yaw).box(112, 8, 5, 0xf2b740, { x: 0, y: upright + 4, z: -2.5 });
     for (const side of [-52, 52]) {
-      statics.box(8, 96, 5, 0x263646, { x: side, y: 48, z: -2.5 });
-      for (let h = 6; h < 96; h += 12) statics.box(8, 4, 2, 0xa6bdc9, { x: side, y: h, z: -6 });
+      statics.box(8, upright, 5, 0x263646, { x: side, y: upright / 2, z: -2.5 });
+      for (let h = 6; h < upright; h += 12) statics.box(8, 4, 2, 0xa6bdc9, { x: side, y: h, z: -6 });
     }
   }
   return still();
@@ -1301,6 +1312,7 @@ const PROP_BUILDERS: { [K in PropKind]: Builder<K> } = {
   lavaDrain: (items, { profile, materialOf }) => buildLavaDrains(items, profile, materialOf('lava')),
   speaker: buildSpeakers,
   alarmBeacon: buildAlarmBeacons,
+  alarmSiren: (items, { profile }) => buildRoofSirens(items, profile),
   ductGrille: buildDuctGrilles,
   securityCamera: buildSecurityCameras,
   adScreen: buildAdScreens,
@@ -1328,6 +1340,7 @@ function buildKind<K extends PropKind>(kind: K, props: readonly MapProp[], ctx: 
 export interface PropsView {
   readonly group: THREE.Group;
   update(dt: number, serverTick: number): void;
+  startAlarm(seconds: number): void;
   /** The trips of the called lifts, in the order of `MapDef.lifts`: a called lift's cab is drawn on its trip. */
   setLiftTrips(trips: readonly LiftTrip[]): void;
   setQuality(profile: QualityProfile): void;
@@ -1362,6 +1375,9 @@ export function buildProps(props: readonly MapProp[], materialOf: PropContext['m
   for (const g of groups) group.add(g.object);
   return {
     group,
+    startAlarm(seconds) {
+      for (const g of groups) g.startAlarm?.(seconds);
+    },
     setLiftTrips(next) {
       trips.current = next;
     },

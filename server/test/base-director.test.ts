@@ -134,7 +134,7 @@ test('zombies claw a shut door for 25 seconds, then it gives way and reports it 
 
 test('a zombie prying a grille with USE takes two units of health each press, so thirteen presses open it', () => {
   const { director } = harness();
-  const grille = indexOf('grille', 'do S2', 131.6);
+  const grille = indexOf('grille', 'do S2', 121);
   const def = barriers[grille];
   const zombie = person(9, { x: def.x + 5, y: def.y, z: def.z }, true);
   for (let i = 0; i < 12; i++) assert.deepEqual(director.use(zombie), []);

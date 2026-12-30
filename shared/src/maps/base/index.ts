@@ -76,8 +76,8 @@ function addObjectives(g: BaseGeometry): void {
   b.landmark('Galeria sul', 0, scale(1006));
 
   // Opposite infirmary doors give both sides a short route to a dose.
-  b.antidote(-244, 0, scale(-1304) + 16, 0);
-  b.antidote(10, 0, scale(-1120) - 16, Math.PI);
+  b.antidote(-308, 0, scale(-1304) + 7, Math.PI);
+  b.antidote(10, 0, scale(-1120) - 7, 0);
 
   g.mirrored(() => {
     for (const door of DOORWAYS) b.doorway(door.x, door.z, door.width);
@@ -86,18 +86,22 @@ function addObjectives(g: BaseGeometry): void {
     b.interior(scale(1150), -860, scale(340));
 
     // Spawn mouths stand in full-height passages, independently of the crouch tunnels.
-    b.prop({ kind: 'ductGrille', x: scale(672), y: 0, z: scale(-1006), yaw: -Math.PI / 2 });
-    b.prop({ kind: 'ductGrille', x: scale(-672), y: 0, z: scale(-1006), yaw: Math.PI / 2 });
-    b.prop({ kind: 'ductGrille', x: scale(552), y: 0, z: scale(-432), yaw: 0 });
+    b.prop({ kind: 'ductGrille', height: 96, x: scale(672), y: 0, z: scale(-1006), yaw: -Math.PI / 2 });
+    b.prop({ kind: 'ductGrille', height: 96, x: scale(-672), y: 0, z: scale(-1006), yaw: Math.PI / 2 });
+    b.prop({ kind: 'ductGrille', height: 96, x: scale(552), y: 0, z: scale(-432), yaw: 0 });
     // S1 has no rooms behind the pump room's side walls, so its mouth stands in the lift corridor.
     b.prop({ kind: 'ductGrille', x: scale(420), y: -200, z: scale(290), yaw: Math.PI / 2 });
-    for (const y of [-860, -640, -420]) {
-      b.prop({ kind: 'ductGrille', x: scale(266), y, z: scale(-172.5), yaw: Math.PI / 2 });
+    for (const [y, height] of [[-860, 90], [-640, 104], [-420, 90]]) {
+      b.prop({ kind: 'ductGrille', x: scale(266), y, z: scale(-172.5), yaw: Math.PI / 2, height });
     }
 
-    for (const [x, y, z] of [[-168, 134, -378], [1411, 137, -477], [0, 140, -350], [975, -86, 327], [990, -306, 323], [990, -526, 323], [990, -746, 323]]) {
-      b.prop({ kind: 'alarmBeacon', x, y, z });
-      b.light(x, y + 11, z, '#ed252b');
+    for (const [x, y, z] of [[-386.4, 176, -352.8], [1142.4, 192, -470.4], [-1142.4, 160, -873.6]]) {
+      b.prop({ kind: 'alarmSiren', x, y, z });
+    }
+
+    for (const [x, y, z] of [[975, -86, 305.2], [990, -306, 327.6], [990, -526, 327.6], [990, -746, 327.6]]) {
+      b.prop({ kind: 'alarmBeacon', x, y, z, yaw: Math.PI });
+      b.light(x, y + 13, z - 18, '#ed252b');
     }
   });
 }
@@ -128,6 +132,16 @@ function addFieldRadios(b: BaseGeometry['builder'], radios: readonly Vec3[]): vo
   }
 }
 
+function addEquipmentSolids(b: BaseGeometry['builder']): void {
+  for (const [items, width, depth, height] of [
+    [BASE_ESCAPE.codeRedPosts, 28, 28, 53],
+    [[BASE_ESCAPE.satellite], 64, 56, 73],
+    [BASE_ESCAPE.fuelTanks, 52, 88, 58],
+  ] as const) {
+    for (const { x, y, z } of items) b.block(x, z, width, depth, height, 'metal', y, { visible: false });
+  }
+}
+
 const GRILLE = (p: MapProp): p is Extract<MapProp, { kind: 'ductGrille' }> => p.kind === 'ductGrille';
 const ORIGIN: Vec3 = { x: 0, y: 0, z: 0 };
 
@@ -143,6 +157,7 @@ export function buildBase(): MapDef {
   const b = geometry.builder;
   addRadios(b);
   addFieldRadios(b, BASE_ESCAPE.radios);
+  addEquipmentSolids(b);
 
   const bounds = { minX: -BASE_HALF_X, maxX: BASE_HALF_X, minZ: -BASE_HALF_Z, maxZ: BASE_HALF_Z };
   return {

@@ -49,6 +49,7 @@ Decided:
 - The Eitri mark is on uniforms and vehicles, and its colour follows the role: red on zombies, green on soldiers, white on scientists.
 - Tower searchlights never reach a closed place.
 - Sala de Servidores is closed and dark.
+- Six upright sirens sit on the Base Militar roofs. Their reflectors turn during the round alarm at the first zombie’s rise and again when the reboot terminal unlocks. High and low graphics also show two sweeping red beams per siren. Eight bracket-mounted beacons mark S1–S4.
 - Assets stand well apart, crates are pallets, and signs mark restricted areas.
 - Wall slime looks liquid, like the lava of Forja: Vulcão.
 - Each kind of damage has its own symbol.
@@ -117,7 +118,7 @@ Decided:
 
 - Turrets really shoot, from a proper console.
 - They overheat now and then, smoke, and must be switched on again.
-- The alarm sounds only when somebody triggers it. This **Code Red** shuts every duct, arms the turrets and calls the helicopter. It has a cooldown and is available after the first zombie.
+- A player triggers **Code Red** at a post. It shuts every duct, arms the turrets and calls the helicopter. It has a cooldown and is available after the first zombie.
 
 Chosen: three posts (bunker, reactor, laboratory) and a cooldown of 150 s.
 

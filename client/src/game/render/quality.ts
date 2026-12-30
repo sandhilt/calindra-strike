@@ -48,6 +48,8 @@ export interface FxProfile {
   beltLinks: number;
   /** Impact sparks take the colour of the surface and add long yellow glints. Off draws the plain sparks. */
   sparkle: boolean;
+  /** Sweeping rooftop alarm beams. High and low only. */
+  sirenBeams: boolean;
   /** Air hissing out of a shot air conditioning duct for two seconds. High only. */
   ductLeak: boolean;
 }
@@ -202,7 +204,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     scopeLens: { pixels: 256, everyFrames: 1 },
     laptopScreenRefreshMs: 100,
     burning: { sheets: 3, embers: 14, smoke: 3, screenTongues: 14 },
-    fx: { magazines: 8, casings: 32, smokePuffs: 72, tracers: 48, casingChance: 1, beltLinks: 10, sparkle: true, ductLeak: true },
+    fx: { magazines: 8, casings: 32, smokePuffs: 72, tracers: 48, casingChance: 1, beltLinks: 10, sparkle: true, sirenBeams: true, ductLeak: true },
   },
   low: {
     label: 'leve',
@@ -246,7 +248,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     scopeLens: { pixels: 128, everyFrames: 2 },
     laptopScreenRefreshMs: 100,
     burning: { sheets: 2, embers: 5, smoke: 0, screenTongues: 8 },
-    fx: { magazines: 4, casings: 8, smokePuffs: 24, tracers: 16, casingChance: 0.4, beltLinks: 6, sparkle: false, ductLeak: false },
+    fx: { magazines: 4, casings: 8, smokePuffs: 24, tracers: 16, casingChance: 0.4, beltLinks: 6, sparkle: false, sirenBeams: true, ductLeak: false },
   },
   performance: {
     label: 'desempenho',
@@ -290,7 +292,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     scopeLens: { pixels: 0, everyFrames: 1 },
     laptopScreenRefreshMs: 250,
     burning: { sheets: 1, embers: 0, smoke: 0, screenTongues: 0 },
-    fx: { magazines: 2, casings: 0, smokePuffs: 0, tracers: 12, casingChance: 0, beltLinks: 4, sparkle: false, ductLeak: false },
+    fx: { magazines: 2, casings: 0, smokePuffs: 0, tracers: 12, casingChance: 0, beltLinks: 4, sparkle: false, sirenBeams: false, ductLeak: false },
   },
 };
 

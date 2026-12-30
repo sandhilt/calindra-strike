@@ -184,6 +184,7 @@ export interface WorldView {
   setBarriers(states: readonly BarrierState[], serverTick: number, powered: boolean): void;
   /** The trips of the called lifts, in the order of `MapDef.lifts`: their cabs are drawn where those trips put them. */
   setLiftTrips(trips: readonly LiftTrip[]): void;
+  startAlarm(seconds: number): void;
   /** The cards lying on the floor, drawn where they lie; a kind that is not on the floor is hidden. */
   setLyingCards(items: readonly CardItem[]): void;
   /** Milliseconds of blackout left (0 with the power): ordinary lights and glows drop to a twentieth, emergency red stays. */
@@ -773,6 +774,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       props.setEruptionSmoke(frame.smoke, camera.position);
     },
     setDrains: (clock) => props.setDrains(clock),
+    startAlarm: (seconds) => props.startAlarm(seconds),
     setLiftTrips(trips) {
       props.setLiftTrips(trips);
     },

@@ -14,7 +14,7 @@ export interface BaseEscape {
   readonly consoles: readonly TurretConsoleDef[];
   readonly codeRedPosts: readonly CodeRedPostDef[];
   readonly satellite: Vec3;
-  readonly fuelTanks: readonly Vec3[];
+  readonly fuelTanks: readonly (Vec3 & { yaw?: number })[];
   readonly helicopterPad: Vec3;
   readonly partSpots: PartSpots;
   readonly civilians: readonly Vec3[];
@@ -48,7 +48,7 @@ export const BASE_ESCAPE: BaseEscape = {
   satellite: { x: -540, y: 0, z: 240 },
   fuelTanks: [
     { x: 1500, y: 0, z: -620 },
-    { x: -1500, y: 0, z: 620 },
+    { x: -1500, y: 0, z: 620, yaw: Math.PI },
   ],
   helicopterPad: { x: 0, y: 176, z: 0 },
   // The layout lists parts as [x, z, y]; the preview's partDeal reads them that way.
@@ -62,13 +62,13 @@ export const BASE_ESCAPE: BaseEscape = {
     mangueira: [
       { x: -442, y: -200, z: -458 },
       // Layout spot (98, 442) is inside a solid; nearest free standing spot on S1.
-      { x: 100.8, y: -200, z: 446.4 },
+      { x: 112, y: -200, z: 446.4 },
       { x: -2200, y: 0, z: -30 },
     ],
     vela: [
       // Layout spot (1066, 769) is inside a solid; nearest free standing spot in the mine.
-      { x: 1060.8, y: -860, z: 734.4 },
-      { x: -1072, y: -860, z: -740 },
+      { x: 1088, y: -860, z: 734.4 },
+      { x: -1088, y: -860, z: -740 },
       { x: -740, y: -640, z: 456 },
     ],
   },

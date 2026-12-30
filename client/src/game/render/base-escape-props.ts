@@ -404,7 +404,7 @@ function buildSatelliteBaseGeometry(): THREE.BufferGeometry {
   for (let j = 0; j < 5; j++) {
     b.box(0.4, 0.55, 8, AIR_BLACK, { x: 37.1, y: 5 + j * 1.3, z: 17 });
   }
-  b.pipe([[0, 69, -3], [-5, 54, -5], [-5, 22, -6], [-11, 1, -1], [-5, 0.9, 10], [9, 0.9, 16], [14.8, 5, 17]], 0.8, AIR_RUBBER);
+  b.pipe([[0, 69, -3], [-5, 54, -5], [-5, 22, -6], [-11, 1.8, -1], [-5, 1.8, 10], [9, 1.8, 16], [14.8, 5, 17]], 0.8, AIR_RUBBER);
   return b.merge();
 }
 

@@ -9,6 +9,11 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-30
+
+- Base Militar has six rooftop sirens with spinning reflectors and optional red beams during the round alarm, plus wall brackets for all eight underground beacons (`base-sirens.ts`, `base/index.ts`).
+- Base Militar adds collision for escape equipment and the intact S4 cage walls and refits the duct grilles, spawn frames, signs, cabinets, lamps and escape props (`shared/src/maps/base/`, protocol 66).
+
 ### 2026-12-29
 - Base Militar client models the solid open-floor barracks furniture from the shared footprint table; detailed S2 wall coolers stay on high and low graphics tiers with a simple visible silhouette on performance, and survivors aboard the rescue helicopter ride a take-off chase camera through the pause after the round (`EscapeSync.takeOff`).
 - Processo zumbi zombie talk and the desert weather of the Base Militar. The zombies of a round talk in pairs, one line at a time for the whole map, with a caption and a babble voice (`shared/src/zombie-talk.ts` rules, `server/src/zombie-talk-director.ts`, the additive snapshot field `zt`, `client/src/game/zombie-talk.ts`, `babble.ts`, `babble-voice.ts`, `render/zombie-talk-bubble.ts`). The Base Militar desert pool includes the preview's hail, radioactive rain and dust devils: hail hits exposed survivors for 5 HP (or 3 while crouched) every 0.55–1.25 s, toxic rain feeds the existing dose meter, and three bounded dust devils are visible on every tier and pull through the shared collision-aware movement step. The calm round remains a clear day until the first zombie rises (`roundClimateAt`).

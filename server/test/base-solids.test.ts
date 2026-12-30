@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getMaps } from '@calindra-strike/shared';
+import { CollisionWorld, getMaps, STAND_HEIGHT } from '@calindra-strike/shared';
 
 const map = getMaps().find((candidate) => candidate.id === 'base');
 if (!map) throw new Error('the Base Militar map is registered');
@@ -41,4 +41,32 @@ test('Base Militar furniture and S2 equipment have matching collision solids', (
   const tanks = baseMap.boxes.filter((box) => box.solid && box.min.y === -420 && box.max.y === -300
     && box.max.x - box.min.x <= 68 && box.max.x - box.min.x >= 52 && box.max.z - box.min.z === 68);
   assert.equal(tanks.length, 22, 'all nitrogen tanks are solid');
+});
+
+test('escape equipment blocks a standing hull with a collision-only footprint', () => {
+  const escape = baseMap.rescue!;
+  const world = new CollisionWorld(baseMap);
+  for (const [items, hx, hz, height] of [
+    [escape.codeRedPosts, 14, 14, 53],
+    [[escape.satellite], 32, 28, 73],
+    [escape.fuelTanks, 26, 44, 58],
+  ] as const) {
+    for (const { x, y, z } of items) {
+      assert.ok(baseMap.boxes.some((box) => box.solid && !box.visible
+        && box.min.x === x - hx && box.max.x === x + hx
+        && box.min.z === z - hz && box.max.z === z + hz
+        && box.min.y === y && box.max.y === y + height), `collision footprint at ${x}, ${y}, ${z}`);
+      assert.ok(world.hullOverlaps(x, y + 0.1, z, STAND_HEIGHT));
+    }
+  }
+});
+
+test('S4 containment cage blocks the intact sides and rear and allows entry through the broken front', () => {
+  const world = new CollisionWorld(baseMap);
+  for (const [x, z] of [[-11, -92], [-92, 11], [92, -11]]) {
+    assert.ok(world.hullOverlaps(x, -859.9, z, STAND_HEIGHT), `intact cage wall at ${x}, ${z}`);
+  }
+  for (let z = 120; z >= 0; z -= 4) {
+    assert.ok(!world.hullOverlaps(Math.tan(0.12) * z, -859.9, z, STAND_HEIGHT), `front approach at z=${z}`);
+  }
 });

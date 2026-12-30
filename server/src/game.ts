@@ -2862,6 +2862,7 @@ export class Game {
         };
       }),
       roofed: (at) => world.trace(at.x, at.y + STAND_HEIGHT + 1, at.z, 0, 1, 0, SKY_REACH_UNITS) !== null,
+      solidAbove: (at, units) => world.trace(at.x, at.y, at.z, 0, 1, 0, units) !== null,
     });
     for (const ev of events) this.emit({ k: 'hazard', ev });
     for (const order of orders) this.obeyHazard(order);

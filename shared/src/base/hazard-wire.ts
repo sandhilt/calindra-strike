@@ -10,6 +10,8 @@ import { QUAKE_FIRST_TICKS, RESTING_QUAKE, type QuakeState, type Rubble } from '
 import { RESTING_SHOCK, SHOCK_FIRST_TICKS, type ShockState } from './hazards/shock.ts';
 import { SHORT_TIMING, restingSeal, type RoomSeal } from './hazards/fire-seal.ts';
 import { SPILL_TIMING } from './hazards/radiation.ts';
+import { dripFromRow, dripRow, type Drip, type DripRow } from './hazards/drips.ts';
+import { RESTING_MINE_LIGHTS, type MineLightsFailure, type MineLightsState } from './hazards/mine-lights.ts';
 
 /**
  * Everything the base's hazards hold at one moment, as the server keeps it and the client reads it. The timers (`next`,
@@ -49,6 +51,12 @@ export type HazardEvent =
   | { readonly kind: 'mine'; readonly phase: 'fused' | 'blast' | 'rearmed'; readonly mine: number }
   | { readonly kind: 'lightning'; readonly phase: 'glow' | 'struck'; readonly x: number; readonly y: number; readonly z: number }
   | { readonly kind: 'drown'; readonly target: number }
+  /** A drip hit this person (the others hear nothing of it but the event). */
+  | { readonly kind: 'drip'; readonly phase: 'hit'; readonly target: number }
+  /** A drip landed on the floor at this spot, for its splash. */
+  | { readonly kind: 'drip'; readonly phase: 'landed'; readonly x: number; readonly y: number; readonly z: number }
+  /** The mine's lamps failed near this spot. */
+  | { readonly kind: 'lamps'; readonly phase: 'failed'; readonly x: number; readonly z: number }
   | { readonly kind: 'refused'; readonly why: 'busy' | 'idle' };
 
 export interface HazardState {
@@ -63,6 +71,9 @@ export interface HazardState {
   readonly accidents: AccidentState;
   readonly mines: readonly MineState[];
   readonly lightning: LightningState;
+  /** Drips falling or on the floor (`drips.ts`). */
+  readonly drips: readonly Drip[];
+  readonly lamps: MineLightsState;
   readonly bodies: readonly BodyHazard[];
 }
 
@@ -94,6 +105,10 @@ export interface HazardRows {
   l?: readonly [phase: 0 | 1, age: number, x: number, y: number, z: number, rod: number, strikes: number];
   /** Per body not at rest. */
   b?: readonly BodyRow[];
+  /** Drips falling or on the floor: spot, floor, release height, age in ticks (`dripRow`). */
+  r?: readonly DripRow[];
+  /** The mine's lamps failing: age in ticks, where it started, its seed. */
+  k?: readonly [age: number, x: number, z: number, seed: number];
 }
 
 const KIND_INDEX: Readonly<Record<Accident['kind'], 0 | 1>> = { wreck: 0, tip: 1 };
@@ -111,6 +126,8 @@ const restingState = (places: BaseHazards): HazardState => ({
   accidents: { next: ACCIDENT_FIRST_TICKS, running: [] },
   mines: places.mines.map(() => RESTING_MINE),
   lightning: RESTING_LIGHTNING,
+  drips: [],
+  lamps: RESTING_MINE_LIGHTS,
   bodies: [],
 });
 
@@ -160,6 +177,9 @@ export function hazardRows(state: HazardState): HazardRows {
   const bodies = state.bodies.filter((b) => !isRestBody(b)).map((b): BodyRow =>
     [b.id, round2(b.dose), round2(b.cold), b.air, b.ice, b.stun, b.slow]);
   if (bodies.length > 0) rows.b = bodies;
+  if (state.drips.length > 0) rows.r = state.drips.map(dripRow);
+  const { failure } = state.lamps;
+  if (failure) rows.k = [failure.age, failure.x, failure.z, failure.seed];
   return rows;
 }
 
@@ -192,9 +212,13 @@ export function readHazards(rows: HazardRows, places: BaseHazards): HazardState 
       return row[1] === 1 ? { phase: 'fuse', left: row[2] } : { phase: 'hidden', left: row[2] };
     }),
     lightning,
+    drips: (rows.r ?? []).map(dripFromRow),
+    lamps: rows.k ? { next: base.lamps.next, failure: lampsFailure(rows.k) } : base.lamps,
     bodies: (rows.b ?? []).map(([id, dose, cold, air, ice, stun, slow]): BodyHazard => ({ id, dose, cold, air, ice, stun, slow })),
   };
 }
+
+const lampsFailure = ([age, x, z, seed]: NonNullable<HazardRows['k']>): MineLightsFailure => ({ age, x, z, seed });
 
 function readQuake(row: readonly [number, number, number, number, 0 | 1, number]): QuakeState {
   const [shake, side, site, fallAge, solid, digs] = row;

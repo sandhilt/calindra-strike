@@ -113,6 +113,12 @@ const RANK_COLORS = ['#ffd23f', '#dfe4ea', '#e8a066'];
 /** What the ZPC chip shows: the wallet, the quote now and the recent quotes, oldest first. */
 export interface EconomyHud { balance: number; quote: number; series: readonly number[]; hint: string | null }
 
+/** The base's row: each card the viewer holds, with its name and symbol (the colour is a border, never the only mark), and the blackout countdown. */
+export interface BaseHud {
+  readonly cards: readonly { readonly name: string; readonly symbol: string; readonly colour: string }[];
+  readonly blackout: string | null;
+}
+
 const ZPC_CHART_WIDTH = 120;
 const ZPC_CHART_HEIGHT = 34;
 const ZPC_TREND_COLOR: Readonly<Record<Trend, string>> = { up: '#a5fa00', down: '#ff6b5b', flat: '#9b9b94' };
@@ -180,6 +186,8 @@ export class Hud {
   private readonly lootHint = h('div', { class: 'loot-hint glass', role: 'status', hidden: true });
   /** The jammed gun in hand, with the raps left to clear it: hidden with null (see `jamNotice`). */
   private readonly jamNotice = h('div', { class: 'jam-notice glass', role: 'status', hidden: true });
+  /** The base's cards in hand and the blackout countdown: hidden with null (see `setBaseStatus`). */
+  private readonly baseStatus = h('div', { class: 'base-status', role: 'status', hidden: true });
   private readonly plantFill = h('i', { style: 'width:0%' });
   private readonly plantBar = h('div', { class: 'bomb-bar glass hidden' }, [this.plantFill]);
   private readonly activityLabel = h('span', { class: 'activity-label' });
@@ -334,6 +342,7 @@ export class Hud {
       this.bombStatus,
       this.bombCarry,
       this.lootHint,
+      this.baseStatus,
       this.jamNotice,
       this.eventBanner,
       this.lunchBanner,
@@ -757,6 +766,20 @@ export class Hud {
     this.set('jam-notice', text ?? '', () => {
       this.jamNotice.hidden = text === null;
       this.jamNotice.textContent = text ?? '';
+    });
+  }
+
+  /** The base's row: the cards in hand, each with its name and symbol, and the blackout countdown. Hidden with null. */
+  setBaseStatus(view: BaseHud | null): void {
+    this.set('base-status', JSON.stringify(view), () => {
+      if (!view || (view.cards.length === 0 && view.blackout === null)) {
+        this.baseStatus.hidden = true;
+        return;
+      }
+      this.baseStatus.hidden = false;
+      const blackout = view.blackout === null ? [] : [h('span', { class: 'base-blackout', text: view.blackout })];
+      const cards = view.cards.map((card) => h('span', { class: 'base-card', style: `border-color: ${card.colour}`, text: `${card.symbol} ${card.name}` }));
+      this.baseStatus.replaceChildren(...blackout, ...cards);
     });
   }
 

@@ -2,7 +2,7 @@ import { createLavaPools } from './lava-pool-view.ts';
 import { PLATFORM_TOP } from './lava-pool.ts';
 import type { EruptionView } from '../eruption.ts';
 import type { DrainClock } from './lava-drain-look.ts';
-import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, rainReach, type RainReach, type BarrierState, type Box, type MapDef, type Mat, type MoonPhase, type Vec3, type WeatherMix } from '@calindra-strike/shared';
+import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, rainReach, type RainReach, type BarrierState, type Box, type CardItem, type LiftTrip, type MapDef, type Mat, type MoonPhase, type Vec3, type WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import type { DayLook } from './day-look.ts';
 import type { QualityProfile } from './quality.ts';
@@ -18,6 +18,8 @@ import { SnowView } from './snow.ts';
 import { WeatherView } from './weather-view.ts';
 import { WetGround } from './wet-ground.ts';
 import { BarrierView } from './barriers.ts';
+import { BaseCardsView } from './base-cards.ts';
+import { ambientLightShare, isEmergencyLight, lightShare } from '../base/blackout.ts';
 import { GroundHitsView } from './ground-hits-view.ts';
 import { needsRainReach } from './rain-wet.ts';
 import { lavaMaterial, pixelScaleOf, setVolcanoFrame } from './volcano-lava.ts';
@@ -173,6 +175,12 @@ export interface WorldView {
   update(dt: number, serverTick: number, camera?: Vec3, look?: { readonly x: number; readonly z: number; readonly seconds: number }): void;
   /** Poses the doors, shutters and grilles, in the order of `MapDef.barriers`; their lamps go dark without power. */
   setBarriers(states: readonly BarrierState[], serverTick: number, powered: boolean): void;
+  /** The trips of the called lifts, in the order of `MapDef.lifts`: their cabs are drawn where those trips put them. */
+  setLiftTrips(trips: readonly LiftTrip[]): void;
+  /** The cards lying on the floor, drawn where they lie; a kind that is not on the floor is hidden. */
+  setLyingCards(items: readonly CardItem[]): void;
+  /** Milliseconds of blackout left (0 with the power): ordinary lights and glows drop to a twentieth, emergency red stays. */
+  setBlackout(ms: number): void;
   /** Tells the security cameras who stands where (feet) and whether a wall lies between two points; call before `update`. */
   watch(people: readonly Watched[], clear: SightLine): void;
   /** Whether any camera in this world can use `watch` now. */
@@ -513,9 +521,11 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     group.add(mesh);
   }
 
-  const props = buildProps(map.props, (mat) => materials.get(mat), profile);
+  const props = buildProps(map.props, (mat) => materials.get(mat), profile, map.lifts);
   group.add(props.group);
   const barriers = map.barriers ? new BarrierView(map.barriers) : undefined;
+  const baseCards = map.access ? new BaseCardsView() : undefined;
+  if (baseCards) group.add(baseCards.group);
   if (barriers) group.add(barriers.group);
 
   // The night look scales every emissive; the neon ones also take the eruption's blink (`setVolcano`), on top of the night.
@@ -528,6 +538,11 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     }
   }
   let glowLook = 1;
+  /** The share of the ordinary glows that is on: 1 with the power, a twentieth in a blackout (`lightShare`). */
+  let blackoutShare = 1;
+  /** The share of the ambient light that is on, lower in a blackout so that closed rooms go dark (`ambientLightShare`). */
+  let ambientShare = 1;
+  let lastLook: DayLook | undefined;
   let neonScale = 1;
 
   // glow at map light points
@@ -540,6 +555,17 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     s.position.set(l.x, l.y, l.z);
     s.scale.set(HALO_REACH_UNITS * 2, HALO_REACH_UNITS * 2, 1);
     group.add(s);
+  }
+
+  const haloIsEmergency = map.lights.map((light) => isEmergencyLight(light.color));
+  /** Writes the glows of a look, dimmed by the blackout: the emergency lamps keep their level. */
+  function writeGlows(look: DayLook): void {
+    hemi.intensity = look.hemiIntensity * ambientShare;
+    for (const e of emissives) e.mat.emissiveIntensity = e.base * look.glow * blackoutShare;
+    for (const strip of neonStrips) lightNeon(strip, look.glow * blackoutShare, neonScale);
+    halos.forEach((halo, i) => {
+      halo.opacity = Math.min(1, GLOW_OPACITY * look.glow * look.halo * (haloIsEmergency[i] ? 1 : blackoutShare));
+    });
   }
 
   const t = map.theme;
@@ -670,7 +696,6 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       u.stars.value = look.stars;
       hemi.color.copy(look.hemiSky);
       hemi.groundColor.copy(look.hemiGround);
-      hemi.intensity = look.hemiIntensity;
       sun.color.copy(look.sun);
       sun.intensity = look.sunIntensity;
       sd.copy(look.sunDir);
@@ -678,9 +703,8 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       fog.near = look.fogNear;
       fog.far = look.fogFar;
       glowLook = look.glow;
-      for (const e of emissives) e.mat.emissiveIntensity = e.base * look.glow;
-      for (const strip of neonStrips) lightNeon(strip, look.glow, neonScale);
-      for (const halo of halos) halo.opacity = Math.min(1, GLOW_OPACITY * look.glow * look.halo);
+      lastLook = look;
+      writeGlows(look);
       props.setLight(look.halo);
       for (const s of silhouettes) s.mat.color.copy(s.base).multiplyScalar(look.scenery);
     },
@@ -707,6 +731,19 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       props.setEruptionSmoke(frame.smoke, camera.position);
     },
     setDrains: (clock) => props.setDrains(clock),
+    setLiftTrips(trips) {
+      props.setLiftTrips(trips);
+    },
+    setLyingCards(items) {
+      baseCards?.sync(items);
+    },
+    setBlackout(ms) {
+      const share = lightShare(ms);
+      if (share === blackoutShare) return;
+      blackoutShare = share;
+      ambientShare = ambientLightShare(ms);
+      if (lastLook) writeGlows(lastLook);
+    },
     setBarriers(states, serverTick, powered) {
       barriers?.update(states, serverTick, powered);
     },
@@ -736,6 +773,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     },
     dispose() {
       barriers?.dispose();
+      baseCards?.dispose();
       snow?.dispose();
       snow = undefined;
       weather?.dispose();

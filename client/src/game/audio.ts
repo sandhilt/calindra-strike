@@ -1,7 +1,7 @@
 import { firstBloodVoice, flagVoice } from './sound-packs/classic.ts';
 import { breathVoice } from './breath-voice.ts';
 import type { Breath } from './panting.ts';
-import { SPRAY_EMPTY_BURSTS, WEATHER_VOLUME_MAX_DEFAULT, weatherVolumeGain, type CookVoice, type ReloadCue, type StationId, type WeaponId } from '@calindra-strike/shared';
+import { SPRAY_EMPTY_BURSTS, WEATHER_VOLUME_MAX_DEFAULT, weatherVolumeGain, type CookVoice, type ReloadCue, type BarrierKind, type StationId, type Vec3, type WeaponId } from '@calindra-strike/shared';
 
 import { playReloadCue } from './reload-sounds.ts';
 import { announceFirstBlood, announceLine, announceStreak, browserSpeaker } from './sound-packs/announcer.ts';
@@ -818,6 +818,65 @@ export class Sfx {
     const t = this.ctx.currentTime;
     this.tone(this.master, t, 'square', 220, 160, 0.12, 0.08);
     this.tone(this.master, t + 0.13, 'square', 180, 130, 0.14, 0.08);
+  }
+
+  /** A card the door or the lift refused: the low buzz of a reader (190 to 150 Hz, the preview's). */
+  cardDenied(): void {
+    this.tone(this.master, this.ctx.currentTime, 'square', 190, 150, 0.14, 0.07);
+  }
+
+  /** A card accepted at a reader: the two-note chirp (1240 to 1660 Hz, the preview's). */
+  cardAccepted(): void {
+    this.tone(this.master, this.ctx.currentTime, 'triangle', 1240, 1660, 0.14, 0.12);
+  }
+
+  /** A card picked up from the floor: the short beep (880 to 1320 Hz, the preview's). */
+  cardPicked(): void {
+    this.tone(this.master, this.ctx.currentTime, 'sine', 880, 1320, 0.12, 0.12);
+  }
+
+  /** The power going out: a falling tone, quiet and not positional, since the whole base hears it. */
+  powerDown(): void {
+    this.tone(this.master, this.ctx.currentTime, 'sine', 220, 60, 1.2, 0.12, 0.02);
+  }
+
+  /** The power coming back: a rising tone and a click. */
+  powerUp(): void {
+    const t = this.ctx.currentTime;
+    this.tone(this.master, t, 'sine', 60, 220, 0.8, 0.1, 0.02);
+    this.tone(this.master, t + 0.8, 'triangle', 660, 660, 0.08, 0.08);
+  }
+
+  /** A door, shutter or grille starting to move, where it is: a slide, a rattle of guides or a wire-grille clang. */
+  barrierMoved(kind: BarrierKind, at: Vec3): void {
+    const t = this.ctx.currentTime;
+    const out = this.out(at, 160);
+    if (kind === 'fire') {
+      this.noiseBurst(out, t, 900, 1.2, 0.01, 0.9, 0.12);
+      for (let i = 0; i < 4; i++) this.tone(out, t + i * 0.12, 'square', 320, 260, 0.05, 0.04);
+    } else if (kind === 'grille') {
+      this.tone(out, t, 'square', 1400, 900, 0.08, 0.05);
+      this.noiseBurst(out, t, 2600, 1.5, 0.004, 0.1, 0.05);
+    } else {
+      this.tone(out, t, 'sine', 90, 60, 0.45, 0.12, 0.03);
+      this.noiseBurst(out, t, 700, 0.8, 0.03, 0.4, 0.06, 'lowpass');
+    }
+  }
+
+  /** A door or grille clawed open by zombies: a crash and a low sawtooth fall. */
+  barrierBroken(at: Vec3): void {
+    const t = this.ctx.currentTime;
+    const out = this.out(at, 200);
+    this.noiseBurst(out, t, 300, 0.7, 0.005, 0.8, 0.3, 'lowpass');
+    this.tone(out, t, 'sawtooth', 80, 40, 0.5, 0.12, 0.004);
+  }
+
+  /** A called cab setting off: a quiet motor hum, positional, under the doors. */
+  liftMotor(at: Vec3): void {
+    const t = this.ctx.currentTime;
+    const out = this.out(at, 220);
+    this.tone(out, t, 'sawtooth', 62, 58, 1.4, 0.03, 0.2);
+    this.noiseBurst(out, t, 180, 0.6, 0.1, 1.2, 0.03, 'lowpass');
   }
 
   beep(high = false): void {

@@ -65,6 +65,8 @@ import {
   effectiveBalance, priceOf, quoteFactor, zpcQuoteAt,
   LOOT_LIST_RANGE_UNITS, inLootReach, lootDistance, lootFromRow, type LootSpot,
 } from '../../shared/src/index.ts';
+import type { BaseSnapshot } from '../../shared/src/index.ts';
+import { describeBaseState } from './base.ts';
 import type { Intent } from './pilot.ts';
 const STANCE_NAMES: Readonly<Record<Stance, 'stand' | 'crouch' | 'prone'>> = {
   [STANCE.STAND]: 'stand',
@@ -106,6 +108,7 @@ export type ViewEvent =
   | (LunchEvent & { byName?: string; colleague?: string })
   | (Extract<GameEvent, { k: 'supply' }> & { name?: string })
   | Extract<GameEvent, { k: 'take' }>
+  | Extract<GameEvent, { k: 'door' | 'power' | 'denied' | 'refused' }>
   | { k: 'intent'; reason: string; id: number };
 export interface ChatLine {
   t: 'chat';
@@ -162,6 +165,9 @@ export interface WorldView {
   elimination?: EliminationSnapshot;
   /** The processo zumbi round the server last sent (`zu`); undefined outside a round. */
   zombie?: ZombieSnapshot;
+  /** The base's snapshot field `ba` and the cards the viewer holds (`bc`); absent on the maps without base systems. */
+  base?: BaseSnapshot;
+  held: number[];
   scores: number[][];
   events: ViewEvent[];
   sounds: ViewSound[];
@@ -174,6 +180,7 @@ export function welcome(m: Extract<ServerMsg, { t: 'welcome' }>): WorldView {
     match: m.match,
     roster: m.roster,
     self: null,
+    held: [],
     peers: [],
     lastSeen: new Map(),
     perception: 'line-of-sight',
@@ -207,6 +214,8 @@ export function decodeSnapshot(v: WorldView, m: Extract<ServerMsg, { t: 'snap' }
   v.carrapeta = m.ca;
   v.elimination = m.el;
   v.zombie = m.zu;
+  v.base = m.ba;
+  v.held = m.bc ?? [];
   const carrapeta = carrapetaState(v);
   const team = v.roster.find((r) => r[0] === v.id)?.[3];
   const peers = m.ps
@@ -419,6 +428,7 @@ export function renderView(
     airdrops: v.airdrops.map((p) => ({ x: p.x, z: p.z, weapon: weaponDef(p.weapon).name, landed: p.landed, ...describeRelative(p) })),
     loot: describeLoot(v, describeRelative),
     lifts: describeLifts(v, describeRelative),
+    base: describeBaseState(getMap(v.match.map), v.base, v.held, s, v.time, describeRelative),
     supplies: describeSupplies(v, describeRelative),
     bomb: describeBomb(v, world),
     lunch: describeLunch(v, describeRelative),

@@ -20,6 +20,12 @@ Open **controles** from the Esc menu. Select an action's current shortcut and pr
 
 Esc stays fixed for the pause menu and capture cancellation. Radio menu keys and choices, chat submit and cancel, ready screen, votes, menu navigation, and spectator shortcuts are fixed in their own contexts. Browsers and operating systems may intercept some shortcuts.
 
+## Base Militar
+
+**USE** (`E` by default) works the base's panel doors, card doors, duct grilles, cards on the floor, the power panels and the reboot terminal. The line over the ammo says what a press would do from where you stand, and when two things are in reach the nearest one wins. Walking into a card door without its card says which card it needs, its colour and where it was last seen.
+
+The lift has three remappable actions in **controles** (under *combate*): `I` sends the cab one floor up and `K` one floor down, from inside the cab; `L` calls it to the nearest stop from within 175 units of its shaft. They are free by default: no other game action uses `I`, `K` or `L` (the debug studio reads `K` only while it is open). The cab line names the floor you are at, both buttons with the floor each one goes to, and any refusal. Nothing starts a blackout yet. When one runs it lasts 45 s unless a power panel ends it sooner: the lamps go down, the red emergency lights stay on, and a notice says when the power goes and when it comes back. The cards you hold show as small chips in the lower middle of the screen, each with its colour, symbol and name.
+
 ## Movimento experimental
 
 These moves are still being tested. Use the GitHub **issues?** link in the lobby or the Esc menu to open a new [issue](https://github.com/sandhilt/calindra-strike/issues) in a new tab and share feedback. The issue body comes prefilled with the build commit, protocol version, browser, window size and language. Protocol 37 adds the carried secondary and packs ammo and jam counts for the two carried guns. Reload older tabs and reconnect older MCP sessions.

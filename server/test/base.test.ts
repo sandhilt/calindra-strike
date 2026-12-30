@@ -6,6 +6,7 @@ import {
   applyCmd, createPlayerState, getMaps, inAntidoteReach, inFootprint, inSupplyReach, inTerminalReach,
   parkedTrip, restingBarrier, sendLift, spawnState, type BarrierState, type Lift, type LiftDoor, type Vec3,
 } from '@calindra-strike/shared';
+import { MINE_DRESSING } from '../../shared/src/maps/base/mine-dressing.ts';
 import { mouthFooting } from '../src/foot-spawn.ts';
 import { Game } from '../src/game.ts';
 import { NavGrid, type NavNode } from '../src/nav.ts';
@@ -274,6 +275,30 @@ test('nobody underground sees the sky: every line from there ends on something d
       const flat = Math.sqrt(1 - dy * dy);
       const [dx, dz] = [flat * Math.cos(turn), flat * Math.sin(turn)];
       assert.ok(drawn.trace(x, y + 60, z, dx, dy, dz, 6000), `open to the sky from ${x}, ${y}, ${z} towards ${dx}, ${dy}, ${dz}`);
+    }
+  }
+});
+
+/** How far from a cart's middle a walk past it starts and ends, along its tunnel (units), and the time a bot gets for it (ticks). */
+const PAST_CART_UNITS = 150;
+const PAST_CART_TICKS = 6 * TICK_RATE;
+
+test('the route bots take past every ore cart of the mine can be walked without getting stuck on it', () => {
+  for (const { x, z, alongX } of MINE_DRESSING.carts) {
+    const end = (side: number): NavNode => nav.nearestOnFloor(
+      x + (alongX ? side * PAST_CART_UNITS : 0), map.floors![0].y, z + (alongX ? 0 : side * PAST_CART_UNITS))!;
+    for (const side of [-1, 1]) {
+      const [from, to] = [end(side), end(-side)];
+      const path = nav.findPath(from, to);
+      assert.ok(path, `a route past the cart at ${x}, ${z}`);
+      const player = walker(from, 0);
+      let next = 0;
+      for (let tick = 0; tick < PAST_CART_TICKS && next < path.length; tick++) {
+        const aim = path[next];
+        if (Math.hypot(aim.x - player.x, aim.z - player.z) < 16) next++;
+        else walk(player, Math.atan2(player.x - aim.x, player.z - aim.z), tick);
+      }
+      assert.equal(next, path.length, `stuck by the cart at ${x}, ${z} at ${position(player)}`);
     }
   }
 });

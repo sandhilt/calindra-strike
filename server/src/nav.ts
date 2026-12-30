@@ -61,7 +61,7 @@ const DIRS = [
 ] as const;
 
 /** Extra cost of an edge on a route, or null when the route may not take it. */
-function tollOf(e: NavEdge, route: Route, from: NavNode, to: NavNode): number | null {
+export function tollOf(e: NavEdge, route: Route, from: NavNode, to: NavNode): number | null {
   if (route.solids?.some((box) => standsIn(box, to))) return null;
   if (e.lift && route.lifts === false) return null;
   if (e.lift && to.y < from.y && route.lockedFloors?.includes(to.y)) return null;

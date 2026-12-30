@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  applyCmd, BARRIER_HEALTH_SECONDS, BTN, becomeZombie, CollisionWorld, createPlayerState, getMaps, liftCab, mulberry32, NO_JAMS, roomsOf, spawnState, SURVIVOR_TEAM, TICK_MS, TICK_RATE, WEAPON,
+  applyCmd, WEATHERS, CONTAMINATION_DOSE, insideBox, BARRIER_HEALTH_SECONDS, BTN, becomeZombie, CollisionWorld, createPlayerState, getMaps, liftCab, mulberry32, NO_JAMS, roomsOf, spawnState, SURVIVOR_TEAM, TICK_MS, TICK_RATE, WEAPON,
   ZOMBIE_ESCAPE_REACH_UNITS, ZOMBIE_TEAM,
   type BarrierDef, type BaseEvent, type CardId, type Cmd, type MapDef, type PlayerState, type Vec3,
 } from '@calindra-strike/shared';
 import { BotBrain, type BotAgent, type BotEnv, doorToll, pickProcessGoal } from '../src/bot.ts';
 import { BaseDirector, type BasePlayer } from '../src/base-director.ts';
+import { EscapeDirector } from '../src/escape-director.ts';
+import { HazardDirector } from '../src/hazard-director.ts';
 import { NavGrid, type NavNode } from '../src/nav.ts';
 
 const map = getMaps().find((m) => m.id === 'base') as MapDef;
@@ -34,6 +36,7 @@ class Rig {
   tick = 0;
   presses = 0;
   escape: Vec3 | undefined;
+  overrides: Partial<BotEnv> = {};
   private held = false;
   private claws: Vec3[] = [];
 
@@ -67,6 +70,7 @@ class Rig {
     const env: BotEnv = {
       world, nav, tick: this.tick, now: this.tick * TICK_MS, mode: 'zumbi', random: mulberry32(this.tick), players: [this.bot], airdrops: [], base: this.director,
       process: { terminal: map.terminal ?? { x: 0, y: 0, z: 0 }, operator: null, doses: [], infected: new Map(), escape: this.escape },
+      ...this.overrides,
     };
     const cmd = this.brain.think(this.bot, env);
     this.cmds.push(cmd);
@@ -338,3 +342,183 @@ describe('a survivor that finds a door it cannot pass', () => {
   });
 });
 
+
+describe('survivors on helicopter jobs', () => {
+  const pad = map.escape!;
+  const escape = new EscapeDirector(map.rescue!);
+  const guard = { kind: 'guard' as const, pad };
+  const jobs = (panel: Vec3): BotEnv['escapeJobs'] => new Map([[1, { kind: 'power', panel }]]);
+  const enemy = (at: Vec3): BotAgent => ({
+    id: 2, team: ZOMBIE_TEAM, alive: true, state: { ...createPlayerState(), ...at, dropping: false, protect: 0 },
+  });
+
+  it('clears the landing zone and waits outside it even as the patrol target changes', () => {
+    const rig = new Rig(SURVIVOR_TEAM, pad);
+    rig.escape = pad;
+    rig.overrides = { escape: { state: { ...escape.state, rebooted: true, helicopter: { phase: 'landing', sinceTick: 0 } },
+      interactionFor: () => null }, escapeJobs: new Map([[1, guard]]) };
+    assert.ok(rig.until(() => !near(rig.state, pad, 110), seconds(3)));
+    for (let i = 0; i < seconds(12); i++) {
+      rig.step();
+      assert.ok(Math.hypot(rig.state.x, rig.state.z) > 95);
+    }
+  });
+
+  it('stays aboard during last call even with a nearby zombie and a curable cough', () => {
+    const rig = new Rig(SURVIVOR_TEAM, { ...pad, x: 120 });
+    rig.state.coughing = true;
+    rig.overrides = { escape, escapeJobs: new Map([[1, { kind: 'stand', pad }]]),
+      process: { terminal: pad, operator: null, escape: pad, infected: new Map([[1, 100]]), doses: [map.terminal!], radiationCough: () => true },
+      players: [rig.bot, enemy({ ...pad, x: 220 })] };
+    for (let i = 0; i < seconds(2); i++) rig.step();
+    assert.ok(rig.brain.takeSpotted());
+    assert.ok(near(rig.state, pad, 150));
+  });
+
+  it('works the bunker door while aiming at a zombie', () => {
+    const def = barriers[indexOf('panel', 'do bunker', -168)];
+    const rig = new Rig(SURVIVOR_TEAM, { ...def, z: def.z + 90 });
+    rig.overrides = { escape, escapeJobs: jobs({ ...def, z: def.z - 120 }), players: [rig.bot, enemy({ ...def, z: def.z + 310 })] };
+    assert.ok(rig.until(() => rig.presses > 0, seconds(2)));
+    assert.ok(rig.brain.takeSpotted());
+    assert.ok(rig.until(() => rig.state.z < def.z - 40, seconds(4)));
+  });
+
+  it('orders the cab while aiming out of the shaft', () => {
+    const rig = new Rig(SURVIVOR_TEAM, { x: 980, y: 0, z: 406 });
+    rig.overrides = { escape, escapeJobs: jobs({ x: 800, y: -200, z: 406 }), players: [rig.bot, enemy({ x: 760, y: 0, z: 406 })] };
+    assert.ok(rig.until(() => rig.director.liftTrips[0].to === -200, seconds(2)));
+    assert.ok(rig.brain.takeSpotted());
+  });
+
+  it('drops a card errand when a new job sends it away from the door', () => {
+    const def = barriers[indexOf('card', 'do arsenal', -2004.8)];
+    const rig = new Rig(SURVIVOR_TEAM, { ...def, x: def.x + 70 });
+    rig.overrides = { escape, escapeJobs: jobs({ ...def, x: def.x - 150 }) };
+    assert.ok(rig.until(() => rig.brain['errand'] !== null, seconds(2)));
+    rig.overrides.escapeJobs = jobs({ ...def, x: def.x + 350 });
+    rig.step();
+    assert.equal(rig.brain['errand'], null);
+    assert.ok(rig.until(() => rig.state.x > def.x + 160, seconds(3)));
+  });
+
+  it('opens the armoury from inside without fetching a card', () => {
+    const def = barriers[indexOf('card', 'do arsenal', -2004.8)];
+    const rig = new Rig(SURVIVOR_TEAM, { ...def, x: def.x - 130 });
+    // A nearer interaction masks the latch until the bot walks closer to the exit.
+    const choice = rig.director.interactionFor.bind(rig.director);
+    rig.director.interactionFor = player => player.x < def.x - 45 ? null : choice(player);
+    rig.overrides = { escape, escapeJobs: jobs({ ...def, x: def.x + 150 }) };
+    assert.ok(rig.until(() => rig.state.x > def.x + 40, seconds(5)));
+    assert.deepEqual(rig.director.held(1), []);
+    assert.equal(rig.brain['errand'], null);
+  });
+
+  it('calls a cab down to its floor with a zombie in sight', () => {
+    const rig = new Rig(SURVIVOR_TEAM, { x: 860, y: -200, z: 406 });
+    rig.overrides = { escape, escapeJobs: jobs({ x: 800, y: 0, z: 406 }), players: [rig.bot, enemy({ x: 660, y: -200, z: 406 })] };
+    assert.ok(rig.until(() => rig.director.liftTrips[0].to === -200, seconds(3)));
+    assert.ok(rig.brain.takeSpotted());
+  });
+
+  it('seeks and uses a cabinet for a radiation cough only', () => {
+    const rig = new Rig(SURVIVOR_TEAM, pad);
+    rig.state.coughing = true;
+    const cabinet = { ...pad, x: 160 };
+    const process = { terminal: pad, operator: null, infected: new Map([[1, 100]]), doses: [cabinet], escape: pad };
+    rig.overrides = { escape, escapeJobs: new Map([[1, guard]]), process };
+    rig.step();
+    assert.notEqual(rig.brain['goal']?.x, cabinet.x);
+    rig.overrides.process = { ...process, radiationCough: () => true };
+    assert.ok(rig.until(() => rig.presses > 0, seconds(3)));
+    assert.ok(near(rig.state, cabinet, 100));
+  });
+
+  it('clears the last path and landing height at respawn', () => {
+    const brain = new BotBrain(0.5);
+    brain['ducks'] = [true];
+    brain['pathIdx'] = 1;
+    brain['landedY'] = -860;
+    brain.reset();
+    assert.deepEqual(brain['ducks'], []);
+    assert.equal(brain['pathIdx'], 0);
+    assert.equal(brain['landedY'], Infinity);
+  });
+
+  const air = { active: true, powered: true, storm: false, bodies: [], solidAbove: () => false, roofed: (at: Vec3) => at.x < -100 };
+  for (const weather of [{ weatherRadiation: WEATHERS.radioactiveRain.radiation }, { weatherHail: WEATHERS.hail.hail }]) {
+    it(`shelters a free guard from ${Object.keys(weather)[0]} and keeps it there`, () => {
+      const hazards = new HazardDirector({ places: map.hazards! });
+      hazards.reset(() => 0.5);
+      hazards.step({ ...air, ...weather });
+      const rig = new Rig(SURVIVOR_TEAM, pad);
+      rig.overrides = { escape, escapeJobs: new Map([[1, guard]]), hazards: hazards.botHazards };
+      assert.ok(rig.until(() => air.roofed(rig.state), seconds(3)));
+      for (let i = 0; i < seconds(3); i++) rig.step();
+      assert.ok(air.roofed(rig.state));
+    });
+  }
+
+  it('steps out of a hotspot at once when free', () => {
+    const rig = new Rig(SURVIVOR_TEAM, pad);
+    const unsafe = (at: Vec3) => near(at, pad, 100);
+    rig.overrides = { escape, hazards: { unsafe, dose: () => 0 }, escapeJobs: new Map([[1, guard]]) };
+    assert.ok(rig.until(() => !unsafe(rig.state), seconds(2)));
+    assert.ok(rig.brain['refuge']);
+  });
+
+  it('interrupts work before contamination and resumes only after cooling off', () => {
+    const rig = new Rig(SURVIVOR_TEAM, pad);
+    const panel = { ...pad, x: 180 };
+    let dose = 1;
+    const unsafe = (at: Vec3) => at.x > -100;
+    rig.overrides = { escape, escapeJobs: jobs(panel), hazards: { unsafe, dose: () => dose } };
+    rig.step();
+    assert.equal(rig.brain['goal']?.x, panel.x);
+    dose = CONTAMINATION_DOSE - 10;
+    assert.ok(rig.until(() => !unsafe(rig.state), seconds(3)));
+    dose = 15;
+    for (let i = 0; i < seconds(1); i++) rig.step();
+    assert.ok(!unsafe(rig.state));
+    dose = 0;
+    assert.ok(rig.until(() => rig.state.x > 80, seconds(4)));
+  });
+
+  it('evacuates a room during its warning even at low dose', () => {
+    const hazards = new HazardDirector({ places: map.hazards! });
+    hazards.reset(() => 0.5);
+    hazards.leakRoom(1);
+    hazards.step(air);
+    const room = hazards.botHazards?.warning;
+    assert.ok(room);
+    const door = barriers[indexOf('card', 'da enfermaria', 408.8)];
+    const rig = new Rig(SURVIVOR_TEAM, { ...door, x: door.x - 90 });
+    assert.ok(insideBox(room, rig.state));
+    rig.overrides = { escape, escapeJobs: jobs({ ...door, x: 0 }), hazards: hazards.botHazards };
+    assert.ok(rig.until(() => !insideBox(room, rig.state), seconds(5)));
+  });
+});
+
+it('keeps the Sala de Servidores operator at the terminal under attack', () => {
+  const room = getMaps().find(m => m.id === 'servidores')!;
+  const terminal = room.terminal!;
+  const world = new CollisionWorld(room);
+  const nav = new NavGrid(world, room);
+  const brain = new BotBrain(0.5);
+  const player = (id: number, team: number, z: number): BotAgent => ({
+    id, team, alive: true, state: { ...createPlayerState(), ...terminal, z, onGround: true, dropping: false, protect: 0 },
+  });
+  const operator = player(1, SURVIVOR_TEAM, 64);
+  const zombie = player(2, ZOMBIE_TEAM, 144);
+  const env: BotEnv = {
+    world, nav, tick: 1, now: 0, mode: 'zumbi', random: mulberry32(1), players: [operator, zombie], airdrops: [],
+    process: { terminal, operator: operator.id, doses: [], infected: new Map() },
+  };
+  for (; env.tick <= TICK_RATE; env.tick++) {
+    const cmd = brain.think(operator, env);
+    assert.ok(cmd.buttons & BTN.USE);
+    assert.equal(cmd.buttons & (BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT), 0);
+    applyCmd(world, operator.state, cmd, operator.id, NO_JAMS);
+  }
+  assert.ok(brain.takeSpotted());
+});

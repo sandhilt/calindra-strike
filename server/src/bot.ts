@@ -44,7 +44,7 @@ import {
   ANTIDOTE_RADIUS_UNITS, isHealthyPrey, STEP_SIZE, SURVIVOR_TEAM, ZOMBIE_COUGH_AVOID_UNITS, ZOMBIE_ESCAPE_REACH_UNITS, ZOMBIE_TEAM, ZOMBIE_TERMINAL_REACH_UNITS, type Vec3,
   BARRIER_CLAW_REACH_UNITS, BARRIER_HEALTH_SECONDS, BARRIER_RULES, barrierBox, type BarrierBox, type BarrierDef, type BarrierState,
   type CardId, carriedBy, inFootprint, type Lift, type LiftOrder, type LiftTrip, liftCab, MAX_SPEED, type UseChoice,
-  type EscapeChoice, type EscapeState, satelliteSignal,
+  type EscapeChoice, type EscapeState, satelliteSignal, inHelicopterReach, CONTAMINATION_DOSE, insideBox, insideRoom, roomsOf, inBarrierReach,
 } from '@calindra-strike/shared';
 import type { EscapePlayer } from './escape-director.ts';
 import { BOT_TEMPER, calmTemper, meleeChoice, stepTemper, type Temper } from './bot-temper.ts';
@@ -54,7 +54,8 @@ import {
 import { type BasePlayer, LIFT_CALL_REACH_UNITS } from './base-director.ts';
 import { SHELTER_SPACING_UNITS, siteFacts, walkTo, type ShelterField } from './shelter-field.ts';
 import { FRONT_MARGIN_TICKS, shelterCost } from './shelter-cost.ts';
-import { CELL, type NavGrid, type NavNode, type Route } from './nav.ts';
+import type { BotHazards } from './hazard-director.ts';
+import { tollOf, CELL, type NavGrid, type NavNode, type Route } from './nav.ts';
 
 /** A bot this close to lava (horizontally, on its level) holds its ground in a fight: a strafe covers this much. */
 const LAVA_COMBAT_CLEARANCE_UNITS = 160;
@@ -183,6 +184,7 @@ export interface BotEnv {
   nav: NavGrid;
   /** Set on a map with barriers (the base); the doors, cards and called cabs are read from it. */
   base?: BaseSystems;
+  hazards?: BotHazards;
   tick: number;
   manualWeaponControl?: boolean;
   now: number;
@@ -211,6 +213,7 @@ export interface BotEnv {
     operator: number | null;
     doses: readonly Vec3[];
     infected: ReadonlyMap<number, number>;
+    radiationCough?: (id: number) => boolean;
     /** Set in the escape phase: the survivors board here, so they go to it and stay. */
     escape?: Vec3;
   };
@@ -232,6 +235,7 @@ export interface BotEnv {
   shelterField?: ShelterField;
   /** Shelter index -> the bot that claimed it for this eruption; the game clears it when the eruption ends. */
   shelterClaims?: Map<number, number>;
+  prey?: readonly BotAgent[];
   /** The escape of the Base Militar, while a zombie process round has its first zombie up. */
   escape?: EscapeView;
   /** Boxes the grid does not know: the parked helicopter and the wrecks. */
@@ -405,7 +409,8 @@ const ZOMBIE_DUCT_COST = 0.4;
 const crawlsDucts = (self: BotAgent, env: BotEnv): boolean => env.mode === 'zumbi' && self.team === ZOMBIE_TEAM && self.id % 2 === 0;
 
 /** Who the zombies are after: the survivors still healthy, and the coughing ones, who fall by themselves, only when nobody else is left. */
-function preyOf(env: BotEnv): BotAgent[] {
+export function preyOf(env: BotEnv): readonly BotAgent[] {
+  if (env.prey) return env.prey;
   const standing = [...env.players].filter((q) => q.team === SURVIVOR_TEAM && q.alive && !q.state.fallen);
   const healthy = standing.filter((q) => isHealthyPrey({ team: q.team, alive: q.alive, coughing: q.state.coughing, fallen: q.state.fallen }));
   return healthy.length > 0 ? healthy : standing;
@@ -425,8 +430,9 @@ export function pickProcessGoal(self: BotAgent, env: BotEnv): BombGoal | null {
   }
   // Once the terminal is rebooted the escape's jobs take the survivors; an infected one still goes for a dose first.
   const job = env.escapeJobs?.get(self.id);
+  if (job?.kind === 'stand') return escapeGoal(self, env, job);
   if (job) return pickAntidoteGoal(self, env) ?? escapeGoal(self, env, job);
-  // Before the reboot a survivor without a job stands on the pad; after it, a free one guards the ring around the pad.
+  // Only a simple escape without a helicopter uses the centre as its destination.
   if (env.process.escape) {
     return env.escape?.state.rebooted
       ? escapeGoal(self, env, { kind: 'guard', pad: env.process.escape })
@@ -441,14 +447,20 @@ export function pickProcessGoal(self: BotAgent, env: BotEnv): BombGoal | null {
 
 /** A survivor bot leaves its post for a dose from this much infection on (percent, tuning value): two claws of the three it takes. */
 const BOT_ANTIDOTE_PERCENT = 36;
+// Leave room for the dose taken on the way out. Separate thresholds prevent shuttling across the edge (tuning).
+const RETREAT_DOSE = CONTAMINATION_DOSE * 0.6;
+const RESUME_DOSE = CONTAMINATION_DOSE * 0.2;
+const REFUGE_SEARCH_NODES = 600;
+const REFUGE_RETRY_TICKS = TICK_RATE;
 
 /**
  * The cabinet a survivor bot goes to, or null. It leaves its post once the meter is well under way and a dose is in,
- * never for a full meter (the cough is past curing) and never while it is the one rebooting.
+ * even for a radiation cough (the only curable cough) and never while it is the one rebooting.
  */
 export function pickAntidoteGoal(self: BotAgent, env: BotEnv): BombGoal | null {
   const percent = env.process?.infected.get(self.id) ?? 0;
-  if (self.state.coughing || self.state.fallen || percent < BOT_ANTIDOTE_PERCENT || percent >= 100) return null;
+  if (self.state.fallen) return null;
+  if (!env.process?.radiationCough?.(self.id) && (self.state.coughing || percent < BOT_ANTIDOTE_PERCENT || percent >= 100)) return null;
   const cabinet = nearest(self.state, env.process?.doses ?? []);
   return cabinet && { ...cabinet, holdRadiusUnits: ANTIDOTE_RADIUS_UNITS - ANTIDOTE_HOLD_MARGIN_UNITS };
 }
@@ -471,7 +483,7 @@ function strandedAtShaft(at: Vec3, env: BotEnv): Lift | undefined {
   });
 }
 
-/** A survivor on an escape job runs: the round is a race against the horde. A guide keeps to the pace of its civilians. */
+/** A survivor on an escape job runs: the round is a race against the horde. Escorting is slower than gathering another civilian. */
 function hurries(self: BotAgent, env: BotEnv): boolean {
   const job = env.escapeJobs?.get(self.id);
   return job !== undefined && job.kind !== 'guard' && job.kind !== 'stand' && job.kind !== 'escort';
@@ -993,6 +1005,8 @@ export class BotBrain {
   private holdingShelter = false;
   /** The fraction of the satellite's peak this bot presses at, rolled after each press (see `escapeHold`). */
   private dishAim = 1;
+  private refuge: { at: NavNode; from: Vec3 } | null = null;
+  private refugeRetry = 0;
   /** The escape job this bot followed last tick, by its key (`jobKeyOf`), or null. */
   private escapeKey: string | null = null;
   /** Per path node: the barrier the walk into it crosses, or undefined. */
@@ -1050,6 +1064,9 @@ export class BotBrain {
     this.targetId = -1;
     this.path = [];
     this.doors = [];
+    this.ducks = [];
+    this.pathIdx = 0;
+    this.landedY = Infinity;
     this.origin = null;
     this.goal = null;
     this.stuck = 0;
@@ -1060,7 +1077,63 @@ export class BotBrain {
     this.cabOrder = null;
     this.stairsOnlyUntil = -Infinity;
     this.dishAim = 1;
+    this.refuge = null;
+    this.refugeRetry = 0;
     this.escapeKey = null;
+  }
+
+  /** Keep the job while cooling off. A seal warning takes priority even over a cure. */
+  private avoidHazards(self: BotAgent, env: BotEnv, hazards: BotHazards, job: EscapeJob | null): void {
+    const s = self.state;
+    const warning = hazards.warning;
+    const evacuate = warning && (insideBox(warning, s) || (this.refuge && insideBox(warning, this.refuge.from)));
+    const dose = hazards.dose(self.id);
+    const waiting = (!job && env.process?.operator !== self.id) || job?.kind === 'guard'
+      || (job?.kind === 'escort' && inHelicopterReach(job.pad, s))
+      || (job?.kind === 'use' && job.answer === 'pour' && env.escape?.state.helicopter.phase !== 'ok');
+    const cure = env.process?.operator !== self.id && pickAntidoteGoal(self, env);
+    const danger = dose >= (this.refuge ? RESUME_DOSE : RETREAT_DOSE);
+    const retreat = job?.kind !== 'stand' && (evacuate || (!cure && (waiting || danger)));
+    if (retreat && this.refuge && !hazards.unsafe(this.refuge.at)
+      && (evacuate || danger || hazards.unsafe(this.refuge.from))) return;
+    const exposed = retreat && hazards.unsafe(s);
+    if (!this.refuge && (!exposed || env.tick < this.refugeRetry)) return;
+    const at = exposed ? this.findRefuge(self, env, hazards) : null;
+    this.refuge = at ? { at, from: { x: s.x, y: s.y, z: s.z } } : null;
+    this.refugeRetry = exposed && !at ? env.tick + REFUGE_RETRY_TICKS : 0;
+    this.errand = null;
+    this.goal = null;
+    this.path = [];
+    this.repathAt = 0;
+  }
+
+  /** A bounded flood only when escaping danger. Do not wait for a cab or fetch a card for cover. */
+  private findRefuge(self: BotAgent, env: BotEnv, hazards: BotHazards): NavNode | null {
+    const s = self.state;
+    const start = env.nav.nearestInReach(s.x, s.y, s.z, s.y - REACH_MAX_HEIGHT_UNITS);
+    if (!start) return null;
+    const route = this.routeFor(self, env);
+    const barriers = env.world.map.barriers ?? [];
+    const rooms = roomsOf(barriers, env.world.map.interiors);
+    const queue = [start];
+    const seen = new Set([start.id]);
+    for (let i = 0; i < queue.length && i < REFUGE_SEARCH_NODES; i++) {
+      const node = queue[i];
+      if (!env.nav.inShaft(node.x, node.z) && !hazards.unsafe(node) && !this.noRouteTo(node, env)) return node;
+      for (const edge of node.edges) {
+        if (edge.lift || seen.has(edge.to)) continue;
+        const next = env.nav.nodes[edge.to];
+        const toll = tollOf(edge, route, node, next);
+        if (toll === null) continue;
+        if (toll === DOOR_FETCH_TOLL_UNITS && edge.barrier !== undefined) {
+          const room = rooms[edge.barrier];
+          if (!room || !insideRoom(barriers[edge.barrier], room, node)) continue;
+        }
+        seen.add(edge.to);
+        queue.push(next);
+      }
+    }
+    return null;
   }
 
   /** A new escape job takes over the walk at once, rather than when the goal of the old one times out. */
@@ -1068,6 +1141,8 @@ export class BotBrain {
     const key = job === null ? null : jobKeyOf(job);
     if (key === this.escapeKey) return;
     this.escapeKey = key;
+    this.errand = null;
+    this.doorWait = null;
     this.goal = null;
     this.path = [];
     this.repathAt = 0;
@@ -1152,6 +1227,11 @@ export class BotBrain {
   private pickGoal(self: BotAgent, env: BotEnv): void {
     const s = self.state;
     if (this.sheltering || this.errand) return; // an errand keeps its card as the goal until it is done
+    if (this.refuge) {
+      this.goal = this.refuge.at;
+      this.goalUntil = Infinity;
+      return;
+    }
     this.goalIsInterior = false;
     this.browseUntil = 0;
     if (this.directive?.kind === 'goto' && !lavaAt(env.world.map, this.directive.x, this.directive.y, this.directive.z)) {
@@ -1176,7 +1256,8 @@ export class BotBrain {
     const holdsCarrapeta = env.carrapeta?.kind === 'held' && env.carrapeta.holder === self.id;
     const carrying = holdsCarrapeta || (env.mode === 'ctf' ? ctfRole(self, env) === 'carrier' : bombRole(self, env) === 'carrier');
     const escaping = env.process?.escape !== undefined;
-    const restock = carrying || escaping || (env.mode === 'zumbi' && self.team === ZOMBIE_TEAM) ? null : pickSupplyGoal(self, env, objective !== null);
+    const treating = env.escape && env.process?.radiationCough?.(self.id);
+    const restock = carrying || escaping || treating || (env.mode === 'zumbi' && self.team === ZOMBIE_TEAM) ? null : pickSupplyGoal(self, env, objective !== null);
     if (restock && !this.noRouteTo(restock, env)) {
       this.goal = { x: restock.x, y: restock.y, z: restock.z };
       this.goalUntil = env.tick + RESTOCK_GOAL_TICKS;
@@ -1271,6 +1352,7 @@ export class BotBrain {
     this.shelter = field.sites[best];
     this.path = ids.map((id) => env.nav.nodes[id]);
     this.jumps = this.path.map((n, i) => env.nav.edgeBetween(i === 0 ? from : this.path[i - 1], n)?.jump ?? false);
+    this.ducks = this.path.map((n, i) => env.nav.edgeBetween(i === 0 ? from : this.path[i - 1], n)?.duck ?? false);
     this.lifts = this.path.map((n, i) => env.nav.edgeBetween(i === 0 ? from : this.path[i - 1], n)?.lift ?? false);
     this.pathIdx = 0;
     this.waypointClosest = Infinity;
@@ -1527,8 +1609,13 @@ export class BotBrain {
       this.repathAt = 0;
     }
 
-    const bombGoal = pickBombGoal(self, env) ?? pickLunchGoal(self, env) ?? pickProcessGoal(self, env);
-    // A bug carrier who must climb does not hold USE in the disc: climbing comes first from the warning on.
+    const job = env.escapeJobs?.get(self.id) ?? null;
+    this.followJob(job);
+    if (env.hazards && self.team === SURVIVOR_TEAM) this.avoidHazards(self, env, env.hazards, job);
+    const bombGoal = this.refuge ? null : pickBombGoal(self, env) ?? pickLunchGoal(self, env) ?? pickProcessGoal(self, env);
+    const phase = env.escape?.state.helicopter.phase;
+    const waitingForLanding = job?.kind === 'guard' && (phase === 'gone' || phase === 'called' || phase === 'landing');
+    // A bug carrier who must climb does not hold USE in the disc.
     const holding = !erupting && holdsPosition(self, bombGoal, env.bomb?.kind);
 
     // --- perception
@@ -1609,7 +1696,8 @@ export class BotBrain {
     // nav path (and the unstick check) unless the target is inside swing reach.
     const charging = env.mode === 'zumbi' && self.team === ZOMBIE_TEAM && target !== null && clearCharge(env.world, s, target.state);
     const hammerIdle = weaponSlot(def) === 3 && !rushForward && !charging && (!target || distance3(s, target.state) >= BOT_TEMPER.swingReachUnits);
-    if (target && !hammerIdle && shelter === null) {
+    const aiming = target !== null && !hammerIdle && shelter === null;
+    combat: if (target && aiming) {
       // --- combat
       const t = target.state;
       const ex = s.x;
@@ -1660,13 +1748,14 @@ export class BotBrain {
         buttons &= ~(BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT);
         return this.cmd(s, buttons | BTN.USE, weapon, env);
       }
-      if (env.process?.operator === self.id) return this.cmd(s, (buttons & ~MOVE_KEYS) | this.advanceWhileAiming(self, env), weapon, env);
-      // The escape does not wait for a won fight: a bot on a job shoots as it walks, and backs off only from a zombie in reach.
-      const errand = env.escapeJobs?.get(self.id);
-      if (errand && errand.kind !== 'guard' && dist > JOB_FIGHT_UNITS) {
-        const hold = this.escapeHold(self, env, errand);
-        return this.cmd(s, (buttons & ~MOVE_KEYS) | (hold ?? this.advanceWhileAiming(self, env)), weapon, env);
+      // Keep combat aim, but use the full walk below for doors, cab orders and stuck recovery.
+      if (this.refuge || job?.kind === 'stand' || waitingForLanding
+        || (dist > JOB_FIGHT_UNITS && ((job && job.kind !== 'guard') || (env.escape && bombGoal?.holdRadiusUnits != null)))
+        || (env.escape && env.process?.operator === self.id)) {
+        buttons &= ~MOVE_KEYS;
+        break combat;
       }
+      if (env.process?.operator === self.id) return this.cmd(s, (buttons & ~MOVE_KEYS) | this.advanceWhileAiming(self, env), weapon, env);
       if (env.mode === 'zumbi' && self.team === SURVIVOR_TEAM && dist < KITE_UNITS) {
         const zombies = [...env.players].filter((q) => this.isEnemy(self, q, env)).map((q) => q.state);
         const heading = kiteHeading(env.world, s, zombies);
@@ -1714,25 +1803,28 @@ export class BotBrain {
     // --- navigation
     if (holding) return this.cmd(s, BTN.USE, weapon, env);
     if (returning && weapon) return this.cmd(s, 0, weapon, env);
-    const job = env.escapeJobs?.get(self.id) ?? null;
-    this.followJob(job);
-    const jobHold = job ? this.escapeHold(self, env, job) : null;
-    if (jobHold !== null) return this.cmd(s, jobHold, weapon, env);
-    // A survivor at the escape point stays there: walking on would leave the round's reach.
+    if (this.refuge && env.hazards && !env.hazards.unsafe(s)) return this.cmd(s, buttons, weapon, env);
+    const jobHold = job && !this.refuge && bombGoal?.holdRadiusUnits === null ? this.escapeHold(self, env, job) : null;
+    if (jobHold !== null) return this.cmd(s, buttons | jobHold, weapon, env);
+    // Wait on the near side of the guard ring instead of patrolling across the landing zone.
     const escapeAt = env.process?.escape;
-    const atEscape = escapeAt !== undefined && self.team === SURVIVOR_TEAM && atEscapePoint(s, escapeAt);
-    if (!this.sheltering && (this.reached || settledNear(s, bombGoal) || atEscape)) {
-      if (this.wantsReload(s, def)) buttons |= BTN.RELOAD;
+    const atEscape = !env.escape && escapeAt !== undefined && self.team === SURVIVOR_TEAM && atEscapePoint(s, escapeAt);
+    const aboard = job?.kind === 'stand' && inHelicopterReach(job.pad, s);
+    const radius = waitingForLanding ? Math.hypot(s.x - job.pad.x, s.z - job.pad.z) : 0;
+    const clear = waitingForLanding && Math.abs(s.y - job.pad.y) < DOOR_FLOOR_UNITS
+      && radius >= PAD_STAND_RING_UNITS && radius <= PAD_GUARD_RING_UNITS + ARRIVE_RADIUS_UNITS && bombGoal?.holdRadiusUnits === null;
+    if (!this.sheltering && (this.reached || settledNear(s, bombGoal) || atEscape || aboard || clear)) {
+      if (!aiming && this.wantsReload(s, def)) buttons |= BTN.RELOAD;
       return this.cmd(s, buttons, weapon, env);
     }
     const node = this.navigationNode(self, env);
     const baseHold = this.atBase(self, env);
     if (baseHold !== null) {
       this.lastCheck = { x: s.x, y: s.y, z: s.z, tick: env.tick };
-      return this.cmd(s, baseHold, weapon, env);
+      return this.cmd(s, buttons | baseHold, weapon, env);
     }
     if (!node) {
-      if (this.goal && atPoint(s, this.goal)) {
+      if (!this.refuge && this.goal && atPoint(s, this.goal)) {
         if (this.goalIsInterior && this.browse(env, dt)) return this.cmd(s, 0, weapon, env);
         this.pickGoal(self, env);
       }
@@ -1740,14 +1832,15 @@ export class BotBrain {
       const drop = env.carrapeta?.kind === 'dropped' ? env.carrapeta : null;
       const dropGoal = drop && this.goal && distance3(this.goal, drop) === 0
         && Math.abs(drop.y - s.y) <= REACH_MAX_HEIGHT_UNITS ? drop : null;
-      const approach = bombGoal?.holdRadiusUnits != null ? bombGoal : dropGoal;
+      const approach = this.refuge?.at ?? (bombGoal?.holdRadiusUnits != null ? bombGoal : dropGoal);
       if (approach && Math.hypot(approach.x - s.x, approach.z - s.z) < APPROACH_RADIUS_UNITS) {
         const [yaw] = anglesTo(s.x, 0, s.z, approach.x, 0, approach.z);
-        this.turnTo(yaw, 0, dt, this.aim.walkTurnDegPerSecond);
-        if (Math.abs(wrapAngle(yaw - this.yaw)) < 70 * DEG) buttons |= BTN.FWD;
+        if (aiming) buttons |= moveButtons(wrapAngle(yaw - this.yaw));
+        else this.turnTo(yaw, 0, dt, this.aim.walkTurnDegPerSecond);
+        if (!aiming && Math.abs(wrapAngle(yaw - this.yaw)) < 70 * DEG) buttons |= BTN.FWD;
       }
     } else {
-      const ride = this.cabControls(s, env);
+      const ride = this.cabControls(s, env, aiming);
       if (ride !== null) buttons |= ride;
       else {
         // riding may have just advanced the path: steer to the node it now points at
@@ -1755,7 +1848,7 @@ export class BotBrain {
         // Aim the last jump from the projected landing so sideways momentum cannot carry us past a small crate.
         const lead = next === shelter && !s.onGround && s.y >= next.y ? SHELTER_LOOKAHEAD_SECONDS : 0;
         const [yaw] = anglesTo(s.x + lead * s.vx, 0, s.z + lead * s.vz, next.x, 0, next.z);
-        this.turnTo(yaw, 0, dt, this.aim.walkTurnDegPerSecond);
+        if (!aiming) this.turnTo(yaw, 0, dt, this.aim.walkTurnDegPerSecond);
         // Steer with the keys, not just the view: a bot that only walks forward carries its momentum past a sharp turn
         // (a ramp foot, a doorway) while it is still turning, and slides off the side.
         buttons |= moveButtons(wrapAngle(yaw - this.yaw));
@@ -1782,7 +1875,7 @@ export class BotBrain {
     }
     if (this.stuck > 0 && s.onGround && !s.jumpHeld) buttons |= BTN.JUMP;
     if (!s.onGround && this.ducks[this.pathIdx]) buttons |= BTN.DUCK;
-    if (this.wantsReload(s, def)) buttons |= BTN.RELOAD;
+    if (!aiming && this.wantsReload(s, def)) buttons |= BTN.RELOAD;
 
     return this.cmd(s, buttons, weapon, env);
   }
@@ -1840,14 +1933,13 @@ export class BotBrain {
         && distanceToBox(barrierBox(def), me) <= BARRIER_CLAW_REACH_UNITS;
       return clawing ? BTN.ATTACK : null;
     }
-    const held = base.held(me.id);
-    const lacks = def.card !== undefined && !held.includes(def.card) && !held.includes('master');
-    const near = Math.hypot(me.x - def.x, me.z - def.z) < BARRIER_RULES[def.kind].reach && Math.abs(me.y - def.y) < DOOR_FLOOR_UNITS;
+    // Only the door itself can tell us we need a card. From inside it always opens without one.
+    if (!inBarrierReach(def, me)) return null;
     const choice = base.interactionFor(me);
-    const answer = choice?.ref.kind === 'barrier' && choice.ref.index === index ? choice.answer : null;
-    if (answer?.kind === 'latch' && answer.use.kind === 'moved') return this.press(env);
-    if (lacks) return this.startErrand(index, base, env);
-    if (!near) return null;
+    if (choice?.ref.kind !== 'barrier' || choice.ref.index !== index || choice.answer.kind !== 'latch') return null;
+    const use = choice.answer.use;
+    if (use.kind === 'moved') return this.press(env);
+    if (use.why === 'card') return this.startErrand(index, base, env);
     return this.waitAtDoor(index, env);
   }
 
@@ -2036,7 +2128,7 @@ export class BotBrain {
     return true;
   }
 
-  private cabControls(s: PlayerState, env: BotEnv): number | null {
+  private cabControls(s: PlayerState, env: BotEnv, aiming: boolean): number | null {
     const shaft = liftAt(env.world.map.lifts, s.x, s.y, s.z);
     if (!shaft) return null;
     // only a ride that leaves from this shaft counts: a later ride in another one is not ours yet
@@ -2056,7 +2148,7 @@ export class BotBrain {
     let buttons = 0;
     if (Math.hypot(target.x - s.x, target.z - s.z) > CAB_CENTRE_UNITS) {
       const [yaw] = anglesTo(s.x, 0, s.z, target.x, 0, target.z);
-      this.turnTo(yaw, 0, 1 / 60, this.aim.walkTurnDegPerSecond);
+      if (!aiming) this.turnTo(yaw, 0, 1 / 60, this.aim.walkTurnDegPerSecond);
       buttons |= moveButtons(wrapAngle(yaw - this.yaw));
     }
     return buttons;

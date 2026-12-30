@@ -4,7 +4,7 @@ import {
   initialAircraftState, initialCodeRedState, initialSatelliteState, initialTurretsState, SURVIVOR_TEAM,
   type EscapePlace, type EscapeState, type Vec3,
 } from '@calindra-strike/shared';
-import { dealEscapeJobs, escapeDemands, JOB_BAN_TICKS, JOB_GIVE_UP_TICKS, jobKeyOf, type EscapeBot, type EscapeDeal } from '../src/bot-escape.ts';
+import { dealEscapeJobs, escapeDemands, CIVILIAN_GIVE_UP_TICKS, POWER_GIVE_UP_TICKS, JOB_BAN_TICKS, JOB_GIVE_UP_TICKS, jobKeyOf, type EscapeBot, type EscapeDeal } from '../src/bot-escape.ts';
 import type { CardAccess } from '../src/bot-access.ts';
 
 const point = (x: number, y = 0, z = 0): Vec3 => ({ x, y, z });
@@ -98,5 +98,64 @@ describe('escape job dealing', () => {
     const expired = deal({ state: current, places: [pad, codeRed], bots: [bot(1, 0)], tick: 10 + JOB_GIVE_UP_TICKS + 1 }, previous);
     assert.notEqual(expired.jobs.get(1)?.kind, 'use');
     assert.equal(expired.bans.get('activate-code-red|code-red:0'), 11 + JOB_GIVE_UP_TICKS + JOB_BAN_TICKS);
+  });
+});
+
+describe('escape job priorities', () => {
+  const bots = [bot(1, 20), bot(2, 40)];
+  const turret: EscapePlace = { ref: { kind: 'turret', index: 0 }, at: point(150), reach: 100 };
+  const waiting = { id: 1, at: point(500), status: 'wait' as const, guide: null, next: 0, bite: 0, since: 0 };
+  const following = { ...waiting, id: 2, status: 'follow' as const, guide: '2' };
+  const places = [pad, civilian(1, 500)];
+
+  it('sends just one nearby bot to a ready turret', () => {
+    const jobs = deal({ state: state(), places: [pad, turret], bots }).jobs;
+    assert.deepEqual([...jobs.values()].map(jobKeyOf), ['restart-turret|turret:0', 'guard']);
+  });
+
+  it('keeps everyone on the pad during last call even in a blackout with a ready turret', () => {
+    const current = state({ powered: false, helicopter: { phase: 'ok', sinceTick: 1, breakAtTick: 5000, takeOffAtTick: 500 } });
+    const jobs = deal({ state: current, places: [pad, turret], bots, panels: [point(20)] }).jobs;
+    assert.deepEqual([...jobs.values()].map(jobKeyOf), ['stand', 'stand']);
+  });
+
+  it('keeps the filler at the tank and replaces a stuck power runner', () => {
+    const tank: EscapePlace = { ref: { kind: 'tank', index: 0 }, at: point(20), reach: 100 };
+    const current = state({ powered: false, supplies: { ...state().supplies, percent: 70,
+      jobs: [{ kind: 'fill', site: tank.at, by: '1', ticksLeft: 20 }] } });
+    const input = { state: current, places: [pad, tank], bots: [...bots, bot(3, 100)], panels: [point(20)] };
+    const first = deal(input);
+    assert.partialDeepStrictEqual(first.jobs.get(1), { answer: 'fill-can' });
+    assert.equal(first.jobs.get(2)?.kind, 'power');
+    const next = deal({ ...input, tick: POWER_GIVE_UP_TICKS + 2 }, first);
+    assert.equal(next.jobs.get(3)?.kind, 'power');
+    assert.notEqual(next.jobs.get(2)?.kind, 'power');
+  });
+
+  it('does not let a passing guide steal a call already under way', () => {
+    const first = deal({ state: state({ civilians: { civilians: [waiting], trails: {} } }), bots: [bots[0]], places });
+    const next = deal({ state: state({ civilians: { civilians: [waiting, following], trails: {} } }), bots, places, tick: 2 }, first);
+    assert.equal(next.jobs.get(1)?.kind, 'use');
+    assert.equal(next.jobs.get(2)?.kind, 'escort');
+  });
+
+  it('gives up an unreachable second civilian and resumes escorting', () => {
+    const input = { state: state({ civilians: { civilians: [waiting, following], trails: {} } }), bots: [bots[1]], places };
+    const first = deal(input);
+    assert.equal(first.jobs.get(2)?.kind, 'use');
+    const next = deal({ ...input, tick: CIVILIAN_GIVE_UP_TICKS + 2 }, first);
+    assert.equal(next.jobs.get(2)?.kind, 'escort');
+    assert.ok(next.bans.has('call-civilian|civilian:1'));
+  });
+
+  it('reads each site once per deal, including a card reached recursively', () => {
+    let reads = 0;
+    const cards: CardAccess = { lying: [{ card: 'blue', at: point(200) }], held: () => [],
+      openers(at) { reads++; return at.x === 500 ? ['blue'] : ['yellow']; } };
+    const input = { state: state({ civilians: { civilians: [waiting], trails: {} } }), bots, places, access: cards };
+    deal(input);
+    assert.equal(reads, 2);
+    deal(input);
+    assert.equal(reads, 4);
   });
 });

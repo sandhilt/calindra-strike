@@ -158,8 +158,17 @@ const distance3 = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.y - b.y,
 
 const DUCT_CAUSE: Readonly<Record<DuctKind, HazardCause>> = { fire: 'fire', steam: 'burn', shock: 'shock', cold: 'cold', rad: 'radiation' };
 
+export interface BotHazards {
+  dose(id: number): number;
+  unsafe(at: Vec3): boolean;
+  readonly warning?: BarrierBox;
+}
+
 /** The rules for one round, joined: `reset` at the round start, then `step` every tick. */
 export class HazardDirector {
+  /** One view per tick, sharing the sources and roof test used to apply damage. */
+  botHazards?: BotHazards;
+
   private readonly places: BaseHazards;
   private random: () => number = unseeded;
   private flood: FloodState = RESTING_FLOOD;
@@ -212,6 +221,7 @@ export class HazardDirector {
     this.dripTimers.clear();
     this.lamps = RESTING_MINE_LIGHTS;
     this.blackoutNext = BLACKOUT_FIRST_TICKS;
+    this.botHazards = undefined;
     this.bodies.clear();
     this.shockReady.clear();
     this.hailReady.clear();
@@ -247,6 +257,15 @@ export class HazardDirector {
     this.stepMines(bodies, active, out);
     this.stepLightning(input, out);
     this.stepBlackout(onFoot, out);
+    const seal = this.short.phase === 'warning' ? this.short : this.spill;
+    const warning = seal.phase === 'warning' ? this.places.rooms[seal.room] : undefined;
+    const weather = (input.weatherRadiation ?? 0) > 0 || (input.weatherHail ?? 0) > 0;
+    this.botHazards = active ? {
+      warning,
+      dose: id => this.bodies.get(id)?.dose ?? 0,
+      unsafe: at => (warning !== undefined && insideBox(warning, at)) || radiationAt(sources, at) > 0
+        || spillLevel(this.spill, this.places.rooms, at) > 0 || (weather && !input.roofed(at)),
+    } : undefined;
     if (active) for (const b of bodies) this.affect(b, sources, zap, out, input);
     return { events: out.events, harm: out.harm, orders: out.orders };
   }

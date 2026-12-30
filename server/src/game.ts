@@ -173,6 +173,11 @@ function navFor(map: MapDef): NavGrid {
   return n;
 }
 
+/** Whether the map's nav grid is already built, so a test can tell a tick that builds one from one that does not. */
+export function hasNavGrid(map: MapDef): boolean {
+  return navCache.has(map.id);
+}
+
 /** Why a player died: a shot from another player, or lava (no killer). */
 type DeathCause = 'shot' | 'lava';
 /** What the combat log calls a death: a map-limit kill is no shot, but the game events treat it as one. */
@@ -476,9 +481,15 @@ export class Game {
     this.world = this.worlds[0];
     this.applyRotation();
     this.resetObjectives();
-    // build bot navigation up front so the first bot never causes a hitch mid-game, only for the maps this server plays: each grid delays the start
-    if ((opts.botFill ?? 0) > 0) for (const map of new Set(this.rotation.map((r) => r.map))) navFor(getMap(map));
-    for (const map of new Set(this.rotation.map((r) => r.map))) if (mapErupts(getMap(map))) shelterFieldOf(navFor(getMap(map)));
+  }
+
+  /** Builds the nav grids of this server's maps, and their volcano shelter fields, before the first tick. The composition root calls it at boot: a grid takes up to ~2.5 s, which would otherwise land on the first tick of a match. */
+  warmNavGrids(): void {
+    for (const map of new Set(this.rotation.map((r) => r.map))) {
+      const m = getMap(map);
+      const nav = navFor(m);
+      if (mapErupts(m)) shelterFieldOf(nav);
+    }
   }
 
   get tdmLimit(): number {
@@ -1409,6 +1420,8 @@ export class Game {
   private runBots(): void {
     if (this.phase === 'podium') return;
     const list = [...this.players.values()];
+    // Building the env asks for the nav grid, which a room with no bot must not pay for on its first tick.
+    if (!list.some((p) => p.brain)) return;
     const env: BotEnv = {
       world: this.world,
       nav: navFor(this.map),

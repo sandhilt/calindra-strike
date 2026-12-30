@@ -123,6 +123,17 @@ test('a whole lap of the lamp with no press is a miss', () => {
   assert.equal(state.kind, 'awake');
 });
 
+test('a wrong press restarts the lap without a second no-press miss', () => {
+  const initial = game(startSandbox(SANDBOX_IDLE, PLAYER, seeded(9)));
+  const nearLap: SandboxClock = { ...initial, lamp: SANDBOX_TUBES - 1, ticks: SANDBOX_LAMP_TICKS[0] - 1, lap: SANDBOX_TUBES - 1 };
+  const wrong = pressSandbox(nearLap, PLAYER, seeded(10));
+  assert.equal(wrong.result, 'miss');
+  assert.equal(game(wrong.state).lap, 0);
+  const atLapBoundary = stepSandbox(wrong.state, true);
+  assert.equal(atLapBoundary.result, null);
+  assert.equal(game(atLapBoundary.state).misses, 1);
+});
+
 test('only the player at the console presses, and walking away ends the game with no penalty', () => {
   const state = startSandbox(SANDBOX_IDLE, PLAYER, seeded(2));
   assert.equal(pressSandbox(state, PLAYER + 1, seeded(1)).state, state);

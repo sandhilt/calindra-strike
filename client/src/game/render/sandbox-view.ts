@@ -235,7 +235,7 @@ class SandboxRoom {
     this.away = 0;
     this.frame++;
     this.seconds = picture.seconds;
-    this.syncOccupants(picture.specimen);
+    this.syncOccupants(picture.specimen, picture.sandbox);
     this.easeWakes(dt, picture.sandbox);
     this.buildNearest(eye);
     this.animate(dt);
@@ -453,10 +453,11 @@ class SandboxRoom {
   }
 
   /** Re-reads which creature lies in each tube: a new reactor specimen moves the others along, so the plates and the screen follow. */
-  private syncOccupants(specimen: number): void {
+  private syncOccupants(specimen: number, state: SandboxState): void {
     if (specimen === this.specimen) return;
     this.specimen = specimen;
     this.occupants = sandboxOccupants(specimen);
+    this.wake.forEach((_, tube) => { this.wake[tube] = wakeOf(state, this.places.tubes[tube], tube); });
     this.sleepers.forEach((sleeper, tube) => {
       if (sleeper && sleeper.wire !== this.occupants[tube]) this.release(tube);
     });
@@ -522,6 +523,7 @@ class SandboxRoom {
     const asleep: number[] = [];
     this.sleepers.forEach((sleeper, tube) => {
       if (!sleeper || sleeper.dead) return;
+      sleeper.idle += dt;
       if (this.wake[tube] > ASLEEP_BELOW) this.pose(tube, dt);
       else asleep.push(tube);
     });
@@ -533,7 +535,6 @@ class SandboxRoom {
     const sleeper = this.sleepers[tube];
     if (!sleeper) return;
     const wake = this.wake[tube] ?? 0;
-    sleeper.idle += dt;
     sleeper.phase += sleeper.idle * motionSpeed(wake);
     sleeper.idle = 0;
     const hot = agitationOf(wake);
@@ -570,6 +571,7 @@ class SandboxRoom {
     sleeper.halo.setShells(0);
     sleeper.body.removeFromParent();
     disposeMeshes([sleeper.body], new Set());
+    sleeper.built.mesh.skeleton.dispose();
     this.sleepers[tube] = null;
   }
 

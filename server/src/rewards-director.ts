@@ -178,13 +178,19 @@ export class RewardsDirector {
   }
 
   /** Lay down what the departing player carried: at `at` when given, else where they were last seen. */
-  forget(id: number, at?: Vec3): void {
+  forget(id: number, at?: Vec3): RewardStep {
+    const out = output();
     const body = this.bodies.get(id);
     if (body) this.reactor = dropReactorItems(this.reactor, id, at ?? body);
-    if (this.sandbox.kind === 'game' && this.sandbox.player === id) this.sandbox = SANDBOX_IDLE;
+    if (this.sandbox.kind === 'game' && this.sandbox.player === id) {
+      const step = stepSandbox(this.sandbox, false);
+      this.sandbox = step.state;
+      if (step.result) this.settleScheduler(id, step.result, out);
+    }
     this.bodies.delete(id);
     this.buffs.delete(id);
     this.dogs.delete(id);
+    return out;
   }
 
   snapshot(): RewardRows {

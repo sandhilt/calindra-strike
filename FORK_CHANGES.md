@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- Sandbox Escalonador departures after a miss now settle a loss, wrong presses restart the lap timer, and new rounds reset creature wake while skipped sleepers catch up; creature teardown also disposes each shared skeleton once (`shared/src/base/sandbox.ts`, `server/src/rewards-director.ts`, `client/src/game/render/`).
 - Sandbox clean rounds: one round in three (`everyoneAlive`, `sandboxThisRound` in `shared/src/base/sandbox.ts`) all seventeen are alive, the four lying tubes stand in steel crates full of liquid, and the room has no spills. The dead now have a name plate leaning on the floor. The explorer's `sandbox=clean` shows it.
 - In the Sandbox the living creatures float in liquid, and the four on the floor are dead: dry, dark, still and `<defunct>` on the console (`SANDBOX_DEAD`). Leaving the Escalonador after a miss is a loss, a card door opens by hand from the inside in a blackout, and all eyes shut in sleep.
 - Agitated specimens glow round their lights and eyes, and their bodies stay dark (`creatures/neon-halo.ts`, `tankHaloShells` and `sandboxHaloShells` in `quality.ts`, high and low only). The light baked on the shell nearby is gone.

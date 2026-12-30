@@ -93,6 +93,28 @@ test('walking away, dying, falling ill or leaving ends the game with no penalty'
   assert.deepEqual(run.view().sandbox, { kind: 'asleep' });
 });
 
+test('death or disconnect after a miss settles the loss once; departure before a miss stays free', () => {
+  const clean = round();
+  clean.press();
+  const noPenalty = clean.director.forget(PLAYER);
+  assert.deepEqual(noPenalty.events, []);
+  assert.equal(clean.view().reactor.kind, 'calm');
+
+  const missed = round();
+  missed.press();
+  missed.press();
+  const afterMiss = missed.view().sandbox;
+  assert.equal(afterMiss.kind, 'game');
+  assert.equal(afterMiss.misses, 1);
+  const departure = missed.director.forget(PLAYER);
+  assert.deepEqual(departure.events, [
+    { kind: 'sandbox', target: PLAYER, phase: 'lost' },
+    { kind: 'reactor', phase: 'hot' },
+  ]);
+  assert.deepEqual(missed.view().sandbox, { kind: 'awake', left: SANDBOX_AWAKE_TICKS });
+  assert.equal(missed.director.forget(PLAYER).events.length, 0);
+});
+
 test('one player at a time, and neither a zombie nor somebody ill starts a game', () => {
   const run = round();
   assert.equal(run.director.interactionFor(player({ zombie: true })), null);

@@ -121,7 +121,7 @@ const LOST: SandboxStep = { state: { kind: 'awake', left: SANDBOX_AWAKE_TICKS },
 function missed(state: Extract<SandboxClock, SandboxGame>): SandboxStep {
   const misses = state.misses + 1;
   if (misses >= SANDBOX_MISSES) return LOST;
-  return { state: { ...state, misses }, result: 'miss' };
+  return { state: { ...state, misses, lap: 0 }, result: 'miss' };
 }
 
 /** A fresh USE press of the player at the console. */

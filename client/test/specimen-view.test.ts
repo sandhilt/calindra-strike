@@ -38,6 +38,10 @@ test('a creature is built once, replaced by the next round and disposed with its
   assert.equal(view.group.getObjectByName('reward-creature'), first);
   let disposed = 0;
   const geometry = first.geometry;
+  const skeleton = first.skeleton;
+  let skeletonDisposals = 0;
+  const disposeSkeleton = skeleton.dispose.bind(skeleton);
+  skeleton.dispose = () => { skeletonDisposals++; disposeSkeleton(); };
   const dispose = geometry.dispose.bind(geometry);
   geometry.dispose = () => {
     disposed++;
@@ -45,11 +49,27 @@ test('a creature is built once, replaced by the next round and disposed with its
   };
   view.show(9);
   assert.equal(disposed, 1);
+  assert.equal(skeletonDisposals, 1);
   assert.equal(view.shown, 9);
   assert.notEqual(view.group.getObjectByName('reward-creature'), first);
   view.dispose();
   assert.equal(view.group.getObjectByName('reward-creature'), undefined);
   assert.equal(view.group.parent, null);
+});
+
+test('changing halo shells keeps its shared skeleton alive until the creature is released', () => {
+  const view = new SpecimenView(places.tank);
+  view.show(0);
+  const creature = view.group.getObjectByName('reward-creature');
+  assert.ok(creature instanceof THREE.SkinnedMesh);
+  let disposals = 0;
+  const disposeSkeleton = creature.skeleton.dispose.bind(creature.skeleton);
+  creature.skeleton.dispose = () => { disposals++; disposeSkeleton(); };
+  view.setHalo(3);
+  view.setHalo(0);
+  assert.equal(disposals, 0);
+  view.dispose();
+  assert.equal(disposals, 1);
 });
 
 test('an unknown index shows the first creature, and the plates name it on both faces', () => {

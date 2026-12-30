@@ -21,13 +21,15 @@ import { hasAmmoPips } from '../game/render/weapon-render-spec.ts';
 import { createPerfHud } from './perf-hud.ts';
 import { createScenarioExplorer } from './scenario-explorer.ts';
 import { createModelInspector, type InspectorAnimation } from './model-inspector.ts';
+import { createOutfitGallery } from './outfit-gallery.ts';
+import { DEFAULT_SHEET_REALMS } from './outfit-sheet.ts';
 import { lensBackdrop } from './lens-backdrop.ts';
 import { scopeElement } from '../ui/scope.ts';
 import { SceneClock, type SceneFrame } from './scene-clock.ts';
 import { boundToGame, parseClock, parseStudio, studioPress, timeKey, typingIn } from './studio.ts';
 import { createTimeControls } from './time-controls.ts';
 
-type DebugView = 'weapon' | 'scenario' | 'model';
+type DebugView = 'weapon' | 'scenario' | 'model' | 'outfits';
 
 const DEFAULT_FOV = 58;
 const BACKGROUND = 0x8a7a5e;
@@ -69,7 +71,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   renderer.toneMappingExposure = 1.05;
 
   let quality: Quality = settings.quality;
-  /** The one clock of everything that animates, in all three views. */
+  /** The one clock of everything that animates, in every view. */
   const clock = new SceneClock();
   const clockStart = request?.clock ?? parseClock(new URLSearchParams());
   clock.speed = clockStart.speed;
@@ -347,9 +349,10 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   }, { signal: listeners.signal });
   window.addEventListener('blur', () => holdAim(false), { signal: listeners.signal });
 
-  let mode: DebugView = opensScenario(request) ? 'scenario' : request?.inspect ? 'model' : 'weapon';
+  let mode: DebugView = opensScenario(request) ? 'scenario' : request?.outfits ? 'outfits' : request?.inspect ? 'model' : 'weapon';
   let scenario: ReturnType<typeof createScenarioExplorer> | undefined;
   let inspector: ReturnType<typeof createModelInspector> | undefined;
+  let gallery: ReturnType<typeof createOutfitGallery> | undefined;
   // `weather=` on the URL opens the explorer on the Forja in that climate, and `mode=` on a game mode's objective, so a harness can look at them.
   const scenarioStart = scenarioStartOf(request);
   /** Poses, trigger, reload, draw, jam and magazine rows: the whole animation panel, moved into the model inspector while it animates. */
@@ -359,12 +362,13 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
   ]);
   const scenarioHost = h('div', { hidden: true });
   const modelHost = h('div', { hidden: true });
+  const outfitHost = h('div', { hidden: true });
   const fullscreen = h('button', { class: 'btn', type: 'button', onclick: () => void toggleFullscreen(stage) });
   const panel = h('aside', { class: 'menu glass dbg-panel' }, [
     h('header', { class: 'menu-head' }, [h('h2', { text: 'debug' }), exit]),
     h('div', { class: 'menu-body' }, [h('div', { class: 'menu-col' }, [
-      choiceRow<DebugView>('modo', [{ v: 'weapon', label: 'arma' }, { v: 'model', label: 'modelo 3D' }, { v: 'scenario', label: 'cenário' }], () => mode, setMode, nothing),
-      fullscreen, fpsRow, weaponControls, modelHost, scenarioHost,
+      choiceRow<DebugView>('modo', [{ v: 'weapon', label: 'arma' }, { v: 'model', label: 'modelo 3D' }, { v: 'outfits', label: 'trajes' }, { v: 'scenario', label: 'cenário' }], () => mode, setMode, nothing),
+      fullscreen, fpsRow, weaponControls, modelHost, outfitHost, scenarioHost,
     ])]),
   ]);
   const scopeHost = scopeElement();
@@ -415,6 +419,14 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     modelHost.replaceChildren(inspector.controls);
   }
 
+  function enterOutfits() {
+    shotFx.clear();
+    scopeHost.classList.remove('on');
+    const start = request?.outfits ?? { outfit: null, sides: { kind: 'teams', realms: DEFAULT_SHEET_REALMS } as const, vest: false };
+    gallery = createOutfitGallery(renderer, environment.texture, { ...start, view: request?.view ?? null }, () => (panel.hidden ? 0 : panel.getBoundingClientRect().right));
+    outfitHost.replaceChildren(gallery.controls);
+  }
+
   function setMode(next: DebugView) {
     if (next === mode) return;
     mode = next;
@@ -422,6 +434,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     weaponControls.hidden = mode !== 'weapon';
     scenarioHost.hidden = mode !== 'scenario';
     modelHost.hidden = mode !== 'model';
+    outfitHost.hidden = mode !== 'outfits';
     time.redraw();
     perf.reset();
     scenario?.dispose();
@@ -430,12 +443,19 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     inspector?.dispose();
     inspector = undefined;
     modelHost.replaceChildren();
+    gallery?.dispose();
+    gallery = undefined;
+    outfitHost.replaceChildren();
     if (mode === 'scenario') {
       enterScenario();
       return;
     }
     if (mode === 'model') {
       enterModel();
+      return;
+    }
+    if (mode === 'outfits') {
+      enterOutfits();
       return;
     }
     renderer.setClearColor(BACKGROUND);
@@ -449,6 +469,10 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     }
     if (inspector) {
       inspector.resize();
+      return;
+    }
+    if (gallery) {
+      gallery.resize();
       return;
     }
     renderer.setPixelRatio(renderPixelRatio(QUALITY[quality], window.devicePixelRatio));
@@ -532,6 +556,10 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     weaponControls.hidden = true;
     modelHost.hidden = false;
     enterModel();
+  } else if (mode === 'outfits') {
+    weaponControls.hidden = true;
+    outfitHost.hidden = false;
+    enterOutfits();
   }
   const tick = (now: number) => {
     const frameMs = last === undefined ? 0 : now - last;
@@ -545,10 +573,11 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
       time.redraw();
       scenario?.timeChanged();
     }
-    const other = scenario ?? inspector;
+    const other = scenario ?? inspector ?? gallery;
     if (other) {
       if (scenario) scenario.update(frameNow, { now, dt, elapsed: frameMs / 1000 });
-      else inspector?.update(frameNow, dt);
+      else if (inspector) inspector.update(frameNow, dt);
+      else gallery?.update(frameNow.dt, dt);
       perf.render(other.draw, now, frameMs);
       if (reportReady) {
         document.title = 'viewer:ready';
@@ -577,6 +606,7 @@ export function openWeaponViewer(root: HTMLElement, settings: Settings, onExit: 
     listeners.abort();
     scenario?.dispose();
     inspector?.dispose();
+    gallery?.dispose();
     perf.dispose();
     window.removeEventListener('resize', resize);
     view.dispose();

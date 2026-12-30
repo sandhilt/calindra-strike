@@ -7,7 +7,8 @@ import type { ViewModel } from '../game/render/viewmodel.ts';
 import { weaponPicker } from '../ui/weapon-picker.ts';
 import { buttonRow, checkRow, choiceRow, group } from '../ui/controls.ts';
 import { h } from '../ui/dom.ts';
-import { INSPECT_VIEWS, dragOrbit, fitDistance, orbitPosition, panOrbit, zoomOrbit, type InspectView, type Orbit } from './model-inspect.ts';
+import { INSPECT_VIEWS, fitDistance, orbitPosition, type InspectView, type Orbit } from './model-inspect.ts';
+import { orbitMouse } from './orbit-mouse.ts';
 
 const FOV_DEGREES = 35;
 
@@ -192,34 +193,7 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
     ].join('\n');
   }
 
-  // Mouse: left drag turns, right drag or Shift drag pans, wheel zooms, double click frames the model again.
-  const canvas = renderer.domElement;
-  const listeners = new AbortController();
-  let dragging: 'turn' | 'pan' | null = null;
-  let lastX = 0;
-  let lastY = 0;
-  canvas.addEventListener('pointerdown', (event) => {
-    dragging = event.button === 2 || event.shiftKey ? 'pan' : 'turn';
-    lastX = event.clientX;
-    lastY = event.clientY;
-    canvas.setPointerCapture(event.pointerId);
-  }, { signal: listeners.signal });
-  canvas.addEventListener('pointermove', (event) => {
-    if (!dragging) return;
-    const dx = event.clientX - lastX;
-    const dy = event.clientY - lastY;
-    lastX = event.clientX;
-    lastY = event.clientY;
-    const pixelsPerUnit = canvas.clientHeight / (2 * Math.tan((FOV_DEGREES * Math.PI) / 360));
-    orbit = dragging === 'turn' ? dragOrbit(orbit, dx, dy) : panOrbit(orbit, dx, dy, pixelsPerUnit);
-  }, { signal: listeners.signal });
-  canvas.addEventListener('pointerup', () => { dragging = null; }, { signal: listeners.signal });
-  canvas.addEventListener('contextmenu', (event) => event.preventDefault(), { signal: listeners.signal });
-  canvas.addEventListener('wheel', (event) => {
-    event.preventDefault();
-    orbit = zoomOrbit(orbit, event.deltaY, fit);
-  }, { signal: listeners.signal, passive: false });
-  canvas.addEventListener('dblclick', () => setView(view), { signal: listeners.signal });
+  const mouse = orbitMouse(renderer.domElement, { fovDegrees: FOV_DEGREES, orbit: () => orbit, move: (next) => { orbit = next; }, fit: () => fit, frame: () => setView(view) });
 
   function setView(next: InspectView) {
     view = next;
@@ -323,7 +297,7 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
     update(frame: { now: number; dt: number }, dt: number) {
       sceneNow = frame.now;
       if (animate) animation?.step(frame.now, frame.dt);
-      if (turntable && !dragging) orbit = { ...orbit, yaw: orbit.yaw + TURNTABLE_RADIANS_PER_SECOND * dt };
+      if (turntable && !mouse.dragging) orbit = { ...orbit, yaw: orbit.yaw + TURNTABLE_RADIANS_PER_SECOND * dt };
       camera.position.set(...orbitPosition(orbit));
       camera.lookAt(...orbit.target);
     },
@@ -334,7 +308,7 @@ export function createModelInspector(renderer: THREE.WebGLRenderer, environment:
       renderer.render(scene, camera);
     },
     dispose() {
-      listeners.abort();
+      mouse.dispose();
       if (animate) {
         dropEdges();
         animation?.release();

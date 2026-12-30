@@ -11,6 +11,7 @@ import { GAME_MODES, type GameMode } from '@calindra-strike/shared';
 import { type EclipseChoice, type ExplorerStart } from './climate.ts';
 import { parseClock, parseStudio, type ClockStart, type StudioStart } from './studio.ts';
 import type { InspectView } from './model-inspect.ts';
+import { parseOutfitSheet, type OutfitSheetStart } from './outfit-sheet.ts';
 import { LAPTOP_STAGE_CHOICES, type LaptopStage } from './scenario-mode.ts';
 import { parseCarrying, parseSpectate, type Carrying, type SpectateChoice } from './scenario-spectate.ts';
 
@@ -71,6 +72,8 @@ export interface ViewerRequest {
   /** With the animated inspector, starts with the gloves and sleeves on (`hands=1`, its **mãos** row), to look at what the hands do. */
   hands: boolean;
   view: InspectView | null;
+  /** Opens the **trajes** view (`outfits=1`, `parseOutfitSheet`); null keeps the others. */
+  outfits: OutfitSheetStart | null;
   /** The scene clock (`speed=0.25`, `pause=1`, `at=2`), in all three views. */
   clock: ClockStart;
   /** The explorer's studio (`scene=1`, `cam=`, `camt=`, `play=1`, `tod=night`, `hud=0`, `shake=1`, `gun=0`, `record=5`). */
@@ -80,7 +83,8 @@ export interface ViewerRequest {
 /** Where the scenario explorer opens for a viewer request: the Forja and its climate, or a game mode's objective, when the URL names one. */
 /** Whether the viewer URL asks for the scenario explorer: a climate, a game mode, a spectator camera or something carried. */
 export function opensScenario(request: ViewerRequest | null | undefined): boolean {
-  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.lunch !== null || request.spectate !== null || request.carry !== null || request.vest || request.aura !== null || request.burn !== null || request.fall !== null || request.eruption !== null || request.studio.scene);
+  // The **trajes** view has its own `vest=1`, which alone would open the explorer.
+  return !!request && request.outfits === null && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.lunch !== null || request.spectate !== null || request.carry !== null || request.vest || request.aura !== null || request.burn !== null || request.fall !== null || request.eruption !== null || request.studio.scene);
 }
 
 export function scenarioStartOf(request: ViewerRequest | null | undefined): ExplorerStart {
@@ -200,6 +204,7 @@ export function viewerRequest(search: string): ViewerRequest | null {
     animate: params.get('animate') === '1',
     hands: params.get('hands') === '1',
     view: parseInspectView(params.get('view')),
+    outfits: parseOutfitSheet(params),
     clock: parseClock(params),
     studio: parseStudio(params),
   };

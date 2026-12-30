@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-29
 
+- Debug mode has a fourth view, **trajes**, with every outfit side by side in the colours of two teams or of free-for-all (`client/src/debug/outfit-gallery.ts`, `?viewer&outfits=1`).
 - Agents create git worktrees in the git-ignored `.worktrees/` folder of the main checkout instead of sibling folders (`AGENTS.md`, **Git**).
 - Agents keep a git-ignored handoff note in `.handoff/` and commit each stage, so another session or harness can continue an interrupted task (`AGENTS.md`, **Survive an interrupted session**).
 - Ferramentas adds ten developer tool costumes for players and bots, including a whale with cargo on its back (`shared/src/outfit.ts`, ids 19–28 in protocol 65).

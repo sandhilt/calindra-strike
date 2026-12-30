@@ -35,28 +35,28 @@ test('only the elimination modes get the round-end banner', () => {
 });
 
 test('an LMS round names the winning player, in their colour', () => {
-  assert.deepEqual(roundBanner(base), { title: 'Rodada 3', subtitle: 'Fulano venceu a rodada', tone: 'other', color: '#ffd23f' });
+  assert.deepEqual(roundBanner(base), { title: 'Fulano venceu', subtitle: 'Rodada 3', tone: 'other', color: '#ffd23f' });
 });
 
 test('the viewer winning their round is their own tone, with no colour override', () => {
   const won = roundBanner({ ...base, winner: 2, viewer: 2 });
-  assert.deepEqual(won, { title: 'Rodada 3', subtitle: 'Você venceu a rodada', tone: 'gain', color: '' });
+  assert.deepEqual(won, { title: 'Você venceu', subtitle: 'Rodada 3', tone: 'gain', color: '' });
 });
 
-test('a Gincana round names the winning team, and the viewer\'s own team as theirs', () => {
+test('a Gincana round names the winning team, the viewer\'s own team too', () => {
   const team = { ...base, mode: 'gincana' as const, winnerName: 'Martelos', winnerColor: '#4a9dff' };
-  assert.deepEqual(roundBanner({ ...team, winner: 1, viewer: 0 }), { title: 'Rodada 3', subtitle: 'Martelos venceu a rodada', tone: 'other', color: '#4a9dff' });
-  assert.deepEqual(roundBanner({ ...team, winner: 1, viewer: 1 }), { title: 'Rodada 3', subtitle: 'Sua equipe venceu a rodada', tone: 'gain', color: '' });
+  assert.deepEqual(roundBanner({ ...team, winner: 1, viewer: 0 }), { title: 'Martelos venceu', subtitle: 'Rodada 3', tone: 'other', color: '#4a9dff' });
+  assert.deepEqual(roundBanner({ ...team, winner: 1, viewer: 1 }), { title: 'Martelos venceu', subtitle: 'Rodada 3 · sua equipe', tone: 'gain', color: '#4a9dff' });
 });
 
 test('a draw is neutral in both modes, whoever the viewer is', () => {
   for (const mode of ['lms', 'gincana'] as const) {
-    assert.deepEqual(roundBanner({ ...base, mode, winner: null, viewer: 2 }), { title: 'Rodada 3', subtitle: 'Rodada empatada', tone: 'draw', color: '' });
+    assert.deepEqual(roundBanner({ ...base, mode, winner: null, viewer: 2 }), { title: 'Empate', subtitle: 'Rodada 3', tone: 'draw', color: '' });
   }
 });
 
 test('a spectator sees the winner\'s name, never a "you" line', () => {
-  assert.equal(roundBanner({ ...base, viewer: -1, winner: 2 })?.subtitle, 'Fulano venceu a rodada');
+  assert.equal(roundBanner({ ...base, viewer: -1, winner: 2 })?.title, 'Fulano venceu');
   assert.equal(roundBanner({ ...base, mode: 'gincana', viewer: -1, winner: 0, winnerName: 'Bulldogs' })?.tone, 'other');
 });
 
@@ -79,4 +79,13 @@ test('the round-end banner waits behind Black Friday and shares the lead\'s rank
   // The next round starting takes the round banner down, shown or waiting, and leaves a lead alone.
   assert.deepEqual(dropEventBanner({ shown: round(1), queued: lead(2) }, 'round'), { shown: lead(2), queued: null });
   assert.deepEqual(dropEventBanner({ shown: lead(1), queued: round(2) }, 'round'), { shown: lead(1), queued: null });
+});
+
+test('the round-end banner takes the screen from the eruption, which comes back after it', () => {
+  type Banner = { skin: EventSkin; id: number };
+  const eruption: Banner = { skin: 'eruption', id: 1 };
+  const round: Banner = { skin: 'round', id: 2 };
+  const slot = offerEventBanner({ shown: eruption, queued: null }, round);
+  assert.deepEqual(slot, { shown: round, queued: eruption });
+  assert.deepEqual(dropEventBanner(slot, 'round'), { shown: eruption, queued: null });
 });

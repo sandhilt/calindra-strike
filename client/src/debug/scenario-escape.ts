@@ -94,7 +94,7 @@ export class ScenarioEscape {
   constructor(places: BaseEscape, choice: EscapeChoice, profile: QualityProfile) {
     this.places = places;
     this.choice = choice;
-    this.turrets = new TurretsView(places.turrets, places.consoles, profile);
+    this.turrets = new TurretsView(places.turrets, places.consoles, profile, places.crashBounds);
     this.helicopter = new HelicopterView(places.helicopterPad, profile);
     this.wrecks = new CrashWrecksView(profile);
     this.props = new EscapePropsView(places);

@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- The Base Militar's turret console screen has a radar (the walled footprint, the turrets, a sweep and red blips with their count). The blips are the zombies the turrets could engage now, sent as the additive snapshot field `tr` only to living humans at a console while a turret is live (protocol 66 as before, `radarZombies` in `shared/src/base/turrets.ts`).
 - The Base Militar's rescue helicopter throws a blast ring and dark debris over the pad when it blows up (`helicopter-blast.ts`; the debris is `QualityProfile.helicopterDebris`, high and low only). Client only.
 - The Base Militar's rescue helicopter flies in from far out in an arc, banks onto the pad, and takes off by climbing and flying away on the far side, as the approved preview does (`client/src/game/render/helicopter-flight.ts`). Client only, protocol 66 as before.
 - The land mines of the Base Militar are a real danger: the two vehicle gates open at their keypads (barrier kind `gate`, slow, powered, clawed down by zombies), people can walk the desert around the walls up to a barbed wire fence, and the HUD warns `Mina por perto. Olhe para o chão.` and `MINA NO SEU PÉ!`. Rounds still open inside the walls and survivor bots stay there (`MapDef.yard`). Agents read `base.hazards.minesNear`. The map and its nav grid grow, protocol 66 as before.

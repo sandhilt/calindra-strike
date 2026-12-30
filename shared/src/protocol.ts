@@ -331,7 +331,8 @@ export type ServerMsg =
   // dk (base, the support desk on the two-way radio, absent while the line is free): [seq, script, line, untilMs]. The script is
   // an index in `DESK_SCRIPTS`, the line the one on the air, untilMs its server end. The same for everybody. Additive.
   // rf (base, own player only, absent at zero): the radio interference, a whole percent. Additive.
-  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot; zu?: ZombieSnapshot; zt?: ZombieTalkRow; inf?: [percent: number, until: number]; an?: number[]; ba?: BaseSnapshot; bc?: number[]; es?: EscapeRows; hz?: HazardRows; rw?: RewardRows; dk?: [seq: number, script: number, line: number, untilMs: number]; rf?: number }
+  // tr (living humans within reach of a console, while a turret is on): the zombies the console radar may show, [x, z] each. Absent otherwise. Additive.
+  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot; zu?: ZombieSnapshot; zt?: ZombieTalkRow; inf?: [percent: number, until: number]; an?: number[]; ba?: BaseSnapshot; bc?: number[]; es?: EscapeRows; hz?: HazardRows; rw?: RewardRows; dk?: [seq: number, script: number, line: number, untilMs: number]; rf?: number; tr?: [x: number, z: number][] }
   | { t: 'ev'; e: GameEvent[] }
   | { t: 'roster'; roster: RosterEntry[] }
   // The spectators the Tab board lists. Sent with the welcome and after every change: a join, a leave, a side picked or moved by the match.

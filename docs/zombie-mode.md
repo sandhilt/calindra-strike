@@ -140,7 +140,7 @@ Decided:
 - They overheat now and then, smoke, and must be switched on again.
 - A player triggers **Code Red** at a post. It shuts every duct, arms the turrets and calls the helicopter. It has a cooldown and is available after the first zombie.
 
-Chosen: three posts (bunker, reactor, laboratory) and a cooldown of 150 s. Each turret round draws a yellow tracer to the zombie it hit. While a turret is live, a faint red fan on the ground shows its arc and range (`QualityProfile.fx.turretFan`, high and low graphics).
+Chosen: three posts (bunker, reactor, laboratory) and a cooldown of 150 s. Each turret round draws a yellow tracer to the zombie it hit. While a turret is live, a faint red fan on the ground shows its arc and range (`QualityProfile.fx.turretFan`, high and low graphics). The console screen has a radar: the walled footprint, the turrets, the red blips of the zombies the turrets could engage now (on, in reach and arc, on the surface, in sight), and a sweep line. Only living humans at a console get the blips (`tr`, see docs/protocol.md), and the screen repaints at most five times a second while someone stands near.
 
 ## Helicopter
 

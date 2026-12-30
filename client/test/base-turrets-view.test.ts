@@ -14,10 +14,10 @@ import { coplanarFaces } from '../src/debug/coplanar-faces.ts';
 import { TURRET_HEAD_HEIGHT_UNITS, TurretsView, turretRound } from '../src/game/render/base-turrets.ts';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
 
-function stubCanvas(t: TestContext): void {
+function stubCanvas(t: TestContext, texts: string[] = []): void {
   const noop = () => {};
   const context = new Proxy({}, {
-    get: (_, key) => (key === 'measureText' ? () => ({ width: 20 }) : noop),
+    get: (_, key) => (key === 'measureText' ? () => ({ width: 20 }) : key === 'fillText' ? (text: unknown) => texts.push(String(text)) : noop),
     set: () => true,
   });
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
@@ -47,6 +47,8 @@ function pointsOf(root: THREE.Object3D): THREE.Points[] {
   return found;
 }
 
+const BOUNDS = { minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1000 };
+
 const BASE_TURRETS: readonly TurretDef[] = [
   { id: 'A', side: 'east', x: 1545.6, y: 138, z: -1142.4, homeYaw: Math.PI / 2 + 0.26, range: 896, halfArc: 0.56 },
   { id: 'B', side: 'east', x: 350, y: 218, z: -330.4, homeYaw: 0, range: 700, halfArc: 0.72 },
@@ -61,7 +63,7 @@ const BASE_CONSOLES: readonly TurretConsoleDef[] = [
 
 test('turret heads track yaw and pitch around the head pivot height and toggle muzzle flash on shots', (t) => {
   stubCanvas(t);
-  const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.high);
+  const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.high, BOUNDS);
   t.after(() => view.dispose());
 
   const turretA = view.group.getObjectByName('turret-A');
@@ -109,7 +111,7 @@ test('turret heads track yaw and pitch around the head pivot height and toggle m
 
 test('console lamps, beacon and knife switch follow off, arming, armed, firing, overheated and blackout states', (t) => {
   stubCanvas(t);
-  const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.high);
+  const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.high, BOUNDS);
   t.after(() => view.dispose());
 
   const eastConsole = view.group.getObjectByName('turret-console-east-0');
@@ -175,13 +177,13 @@ test('overheat smoke reuses DenseSmoke lazily only on ventSmoke tiers and never 
   };
 
   // Performance tier builds zero Points even when overheated.
-  const perf = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.performance);
+  const perf = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.performance, BOUNDS);
   t.after(() => perf.dispose());
   perf.update(hotState, true, 0.1);
   assert.equal(pointsOf(perf.group).length, 0, 'performance tier builds no overheat smoke');
 
   // High tier builds no smoke while cool, builds one Points when turret A overheats, updates in place, and disposes on cool.
-  const high = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.high);
+  const high = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.high, BOUNDS);
   t.after(() => high.dispose());
   high.update(initial, true, 0.1);
   assert.equal(pointsOf(high.group).length, 0, 'no smoke built while all turrets are cool');
@@ -216,7 +218,7 @@ test('overheat smoke reuses DenseSmoke lazily only on ventSmoke tiers and never 
 test('TurretsView respects mesh, sharing, light, coplanar and disposal budgets', (t) => {
   stubCanvas(t);
   const parent = new THREE.Group();
-  const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.high);
+  const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.high, BOUNDS);
   parent.add(view.group);
   t.after(() => view.dispose());
 
@@ -275,7 +277,7 @@ test('TurretsView respects mesh, sharing, light, coplanar and disposal budgets',
 
 test('TurretsView works without a DOM document and disposes cleanly', () => {
   assert.equal(typeof document, 'undefined');
-  const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.performance);
+  const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.performance, BOUNDS);
   const state = initialTurretsState(BASE_TURRETS);
   view.update(state, true, 0.05);
   const meshes = meshesOf(view.group);
@@ -305,7 +307,7 @@ test('the red fan shows what a live turret covers, on high and low only', (t) =>
   const initial = initialTurretsState(BASE_TURRETS);
   const live = { ...initial, turrets: initial.turrets.map((state) => ({ ...state, live: true })) };
   for (const tier of QUALITY_TIERS) {
-    const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY[tier]);
+    const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY[tier], BOUNDS);
     t.after(() => view.dispose());
     const fans = view.group.children.filter((o) => o.name === 'turret-fan') as THREE.Mesh[];
     assert.equal(fans.length, tier === 'performance' ? 0 : BASE_TURRETS.length);
@@ -322,8 +324,29 @@ test('the red fan shows what a live turret covers, on high and low only', (t) =>
       for (let k = 1; k < at.count; k++) assert.ok(Math.abs(Math.hypot(at.getX(k), at.getZ(k)) - range) < 0.01);
     });
   }
-  const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.high);
+  const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.high, BOUNDS);
   t.after(() => view.dispose());
   view.setQuality(QUALITY.performance);
   assert.ok(!view.group.getObjectByName('turret-fan'));
+});
+
+test('the console radar shows the zombies the turrets could engage, only with a viewer near, at most five times a second', (t) => {
+  const texts: string[] = [];
+  stubCanvas(t, texts);
+  const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.high, BOUNDS);
+  const armed: TurretsState = {
+    consoles: { east: { wanted: true, armed: true, armTicks: 0 }, west: { wanted: false, armed: false, armTicks: 0 } },
+    turrets: initialTurretsState(BASE_TURRETS).turrets.map((turret) => ({ ...turret, live: true })),
+  };
+  const near = { x: BASE_CONSOLES[0].x, y: 0, z: BASE_CONSOLES[0].z };
+  const far = { x: 1e6, y: 0, z: 1e6 };
+  const blips: [number, number][] = [[0, 0]];
+  view.update(armed, true, 0.05, far, blips);
+  assert.equal(texts.some((s) => s.includes('à vista')), false, 'nothing is painted with no viewer near');
+  view.update(armed, true, 0.05, near, blips);
+  assert.ok(texts.includes('1 zumbi à vista'), 'the count of the zombies on the radar');
+  texts.length = 0;
+  for (let i = 0; i < 60; i++) view.update(armed, true, 1 / 60, near, blips);
+  const repaints = texts.filter((s) => s.startsWith('TORRETAS')).length;
+  assert.ok(repaints >= 4 && repaints <= 6, `repainted ${repaints} times in one second`);
 });

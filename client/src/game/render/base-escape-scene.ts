@@ -7,7 +7,7 @@ import { STANCE } from '@calindra-strike/shared';
 import { Avatar, uniformLook } from './avatar.ts';
 import { EscapePropsView } from './base-escape-props.ts';
 import { CrashWrecksView, FlyoverView, HelicopterView, type HelicopterPose, type HelicopterStatus } from './base-helicopter.ts';
-import { TurretsView } from './base-turrets.ts';
+import { TurretsView, type RadarBlips } from './base-turrets.ts';
 import { takeOffFlightPose, landingFlightPose } from './helicopter-flight.ts';
 import { walkYaw } from './walk-facing.ts';
 import type { QualityProfile } from './quality.ts';
@@ -70,7 +70,7 @@ export class EscapeScene {
 
   constructor(places: BaseEscape, profile: QualityProfile) {
     this.places = places;
-    this.turrets = new TurretsView(places.turrets, places.consoles, profile);
+    this.turrets = new TurretsView(places.turrets, places.consoles, profile, places.crashBounds);
     this.helicopter = new HelicopterView(places.helicopterPad, profile);
     this.wrecks = new CrashWrecksView(profile);
     this.props = new EscapePropsView(places);
@@ -107,9 +107,9 @@ export class EscapeScene {
   }
 
   /** One frame of the escape as the snapshots show it, with the rule state beside it for the parts and the satellite. */
-  update(view: EscapeView, state: EscapeState, dt: number, eye: Vec3): void {
+  update(view: EscapeView, state: EscapeState, dt: number, eye: Vec3, radar: RadarBlips | null = null): void {
     if (this.disposed) return;
-    this.turrets.update(state.turrets, state.powered, dt, eye);
+    this.turrets.update(state.turrets, state.powered, dt, eye, radar);
     const pose = helicopterPoseOf(view, this.places.helicopterPad);
     this.helicopter.update(pose, dt, eye);
     this.rotorAt = pose.position ?? this.places.helicopterPad;

@@ -13,6 +13,7 @@ import {
   TURRET_SAND_RANGE_MULT,
   armAllTurrets,
   initialTurretsState,
+  radarZombies,
   recordTurretKill,
   restartTurret,
   stepTurrets,
@@ -230,4 +231,25 @@ test('idle live turrets sweep smoothly within 80 percent of their half-arc', () 
   const res = runTurrets([EAST_TURRET], armed, TURRET_ARM_TICKS, 120);
   assert.ok(Math.abs(res.state.turrets[0].yaw) <= EAST_TURRET.halfArc * 0.8 + 0.01);
   closeTo(res.state.turrets[0].pitch, 0, 1);
+});
+
+test('the radar shows only the zombies a live turret could engage', () => {
+  const defs = [EAST_TURRET];
+  const off = initialTurretsState(defs);
+  const armed: TurretsState = { ...off, consoles: { east: { wanted: true, armed: true, armTicks: 0 }, west: off.consoles.west } };
+  const on = stepTurrets(defs, armed, { tick: 0, powered: true, targets: [], hasLineOfSight: () => true }).state;
+  const zombie = (id: string, x: number, y: number, z: number, alive = true): TurretTarget => (
+    { id, isZombie: true, alive, active: true, x, y, z }
+  );
+  const targets: TurretTarget[] = [
+    zombie('near', 0, 0, -300),
+    { ...zombie('human', 0, 0, -300), isZombie: false },
+    zombie('underground', 0, -200, -300),
+    zombie('far', 0, 0, -1200),
+    zombie('behind-wall', 0, 0, -400),
+    zombie('dead', 0, 0, -320, false),
+  ];
+  const hasLineOfSight = (_from: { x: number; y: number; z: number }, to: { z: number }) => to.z !== -400;
+  assert.deepEqual(radarZombies(defs, off, { targets, hasLineOfSight }), []);
+  assert.deepEqual(radarZombies(defs, on, { targets, hasLineOfSight }), [{ x: 0, y: 0, z: -300 }]);
 });

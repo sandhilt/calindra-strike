@@ -1,5 +1,5 @@
 import { type BarrierDef } from '../../base/barriers.ts';
-import type { SandboxTube } from '../../base/sandbox.ts';
+import { tubeSolid, turnedSize, type TubeSize } from '../../base/sandbox.ts';
 import { CONCRETE, DARK_CONCRETE, FLOOR, scale, tintFor, type BaseGeometry } from './geometry.ts';
 import { BASE_SANDBOX } from './sandbox.ts';
 
@@ -28,11 +28,8 @@ export const SANDBOX_DOOR: BarrierDef = {
   room: { x: desk.x, y: room.y, z: desk.z },
 };
 
-/** Footprints of the solids, in units: a standing container, one lying on its side (long across its yaw), the console. */
-// The containers are the client's glass tubes (base radius 21.5, top of the cap at 59, or 43 lying on its side).
-const STANDING = { width: 44, depth: 44, height: 59 } as const;
-const LYING = { width: 60, depth: 44, height: 43 } as const;
-const CONSOLE = { width: 72, depth: 36, height: 52 } as const;
+/** The solid of the console, in units, before its yaw. */
+const CONSOLE: TubeSize = { width: 72, depth: 36, height: 52 };
 
 /** Dim lamps, look only: violet over the console, a sick green over the broken containers. */
 const LAMP_DROP_UNITS = 20;
@@ -41,19 +38,10 @@ const LAMPS = [
   { x: broken[0].x + 60, z: broken[0].z, color: '#4f9a5a' },
 ] as const;
 
-/** An undrawn solid under a model: the axis-aligned box round a `width` by `depth` footprint turned by `yaw`. */
-function solid(
-  g: BaseGeometry, at: { readonly x: number; readonly z: number; readonly yaw: number },
-  size: { readonly width: number; readonly depth: number; readonly height: number },
-): void {
-  const cos = Math.abs(Math.cos(at.yaw));
-  const sin = Math.abs(Math.sin(at.yaw));
-  const width = Math.round(size.width * cos + size.depth * sin);
-  const depth = Math.round(size.width * sin + size.depth * cos);
-  g.builder.block(at.x, at.z, width, depth, size.height, 'metal', room.y, { visible: false });
+/** An undrawn solid under a model. */
+function solid(g: BaseGeometry, at: { readonly x: number; readonly z: number }, { width, depth, height }: TubeSize): void {
+  g.builder.block(at.x, at.z, width, depth, height, 'metal', room.y, { visible: false });
 }
-
-const container = (g: BaseGeometry, tube: SandboxTube): void => solid(g, tube, tube.lying ? LYING : STANDING);
 
 function shell(g: BaseGeometry): void {
   const slab = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, color: string): void => {
@@ -77,8 +65,8 @@ function shell(g: BaseGeometry): void {
 
 export function addSandbox(g: BaseGeometry): void {
   shell(g);
-  for (const tube of [...tubes, ...broken]) container(g, tube);
-  solid(g, desk, CONSOLE);
+  for (const tube of [...tubes, ...broken]) solid(g, tube, tubeSolid(tube));
+  solid(g, desk, turnedSize(CONSOLE, desk.yaw));
   g.builder.landmark('Sandbox', desk.x, desk.z);
   for (const { x, z, color } of LAMPS) g.builder.light(x, CEILING_Y - LAMP_DROP_UNITS, z, color);
 }

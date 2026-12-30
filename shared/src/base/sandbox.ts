@@ -9,7 +9,31 @@ export interface SandboxTube extends Vec3 {
   readonly yaw: number;
   /** It lies on its side on the floor, still closed. */
   readonly lying: boolean;
+  /** The steel frame it is held in, in units: a tube that lies on the floor in other rounds stands in one, as big as the solid of that spot. */
+  readonly crate?: TubeSize;
 }
+
+/** An upright box, in units, along the room's axes. */
+export interface TubeSize {
+  readonly width: number;
+  readonly depth: number;
+  readonly height: number;
+}
+
+// The containers are the client's glass tubes (base radius 21.5, top of the cap at 59, or 43 lying on its side).
+const STANDING_SIZE: TubeSize = { width: 44, depth: 44, height: 59 };
+/** Long across its yaw. */
+const LYING_SIZE: TubeSize = { width: 60, depth: 44, height: 43 };
+
+/** The axis-aligned box round a footprint turned by `yaw`. */
+export function turnedSize(size: TubeSize, yaw: number): TubeSize {
+  const cos = Math.abs(Math.cos(yaw));
+  const sin = Math.abs(Math.sin(yaw));
+  return { width: Math.round(size.width * cos + size.depth * sin), depth: Math.round(size.width * sin + size.depth * cos), height: size.height };
+}
+
+/** The solid of a container. */
+export const tubeSolid = (tube: SandboxTube): TubeSize => turnedSize(tube.lying ? LYING_SIZE : STANDING_SIZE, tube.yaw);
 
 /** The places of the room, in world units. */
 export interface BaseSandbox {
@@ -18,6 +42,8 @@ export interface BaseSandbox {
   readonly tubes: readonly SandboxTube[];
   /** Broken and empty: a viscous liquid runs out of them. */
   readonly broken: readonly SandboxTube[];
+  /** Whole and empty: what the broken ones are in a round where nothing here broke. */
+  readonly spare: readonly SandboxTube[];
   /** Where the slime trail of the broken ones ends: a duct grille of the room. */
   readonly trailEnd: Vec3;
   /** The console the mini game is played at. */
@@ -43,9 +69,9 @@ export const RESTING_SANDBOX: SandboxState = { kind: 'asleep' };
  */
 export const SANDBOX_HITS = 4;
 export const SANDBOX_MISSES = 3;
-/** The last tubes of the room lie on the floor, dry, and what is in them is dead: it never wakes and is not in the game. */
+/** The last tubes of the room are not in the game. They lie on the floor, dry, and what is in them is dead, but in a round where `everyoneAlive`. */
 export const SANDBOX_DEAD = 4;
-/** The living, one tube each, standing and full of liquid: what the lamp visits. */
+/** The tubes of the rows, standing and full of liquid: what the lamp visits. What is in them is always alive. */
 export const SANDBOX_TUBES = SPECIMEN_NAMES.length - 1 - SANDBOX_DEAD;
 /** Ticks the lamp stays on a tube, by the hits so far: 0.45 s down to 0.25 s. */
 export const SANDBOX_LAMP_TICKS = [27, 23, 19, 15] as const;
@@ -95,7 +121,7 @@ const LOST: SandboxStep = { state: { kind: 'awake', left: SANDBOX_AWAKE_TICKS },
 function missed(state: Extract<SandboxClock, SandboxGame>): SandboxStep {
   const misses = state.misses + 1;
   if (misses >= SANDBOX_MISSES) return LOST;
-  return { state: { ...state, misses }, result: 'miss' };
+  return { state: { ...state, misses, lap: 0 }, result: 'miss' };
 }
 
 /** A fresh USE press of the player at the console. */
@@ -135,9 +161,26 @@ export function sandboxOccupants(inReactor: number): readonly number[] {
   return Array.from({ length: SPECIMEN_NAMES.length - 1 }, (_, step) => (drawn + 1 + step) % SPECIMEN_NAMES.length);
 }
 
-/** Share a creature is awake, 0 to 1, for its tube: what the view eases toward. */
+/** One round in this many finds the whole room alive (tuning value). */
+const ALIVE_ROUND_EVERY = 3;
+
+/** Whether nothing died in the room this round. The reactor's creature decides it, drawn anew each round, so both sides know it with nothing more on the wire. */
+export const everyoneAlive = (inReactor: number): boolean => specimenIndex(inReactor) % ALIVE_ROUND_EVERY === ALIVE_ROUND_EVERY - 1;
+
+/** A tube set upright where it stood or lay: one that lay gets a crate the size of its solid, which is the same in every round. */
+function upright(tube: SandboxTube): SandboxTube {
+  if (!tube.lying) return tube;
+  return { ...tube, yaw: tube.z < 0 ? 0 : Math.PI, lying: false, crate: tubeSolid(tube) };
+}
+
+/** The room as this round finds it: with its dead on the floor and its broken tubes, or whole and clean when everybody is alive. */
+export function sandboxThisRound(places: BaseSandbox, inReactor: number): BaseSandbox {
+  if (!everyoneAlive(inReactor)) return places;
+  return { ...places, tubes: places.tubes.map(upright), broken: [], spare: places.broken.map(upright) };
+}
+
+/** Share a living creature is awake, 0 to 1, for its tube: what the view eases toward. The dead have none. */
 export function wakefulness(state: SandboxState, tube: number): number {
-  if (tube >= SANDBOX_TUBES) return 0;
   switch (state.kind) {
     case 'awake': return 1;
     case 'game': return state.stirring === tube ? 0.6 : 0;

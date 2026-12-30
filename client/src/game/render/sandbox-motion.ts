@@ -1,4 +1,4 @@
-import { SANDBOX_TUBES, wakefulness, type SandboxState, type Vec3 } from '@calindra-strike/shared';
+import { wakefulness, type SandboxState, type SandboxTube, type Vec3 } from '@calindra-strike/shared';
 
 /**
  * The rules of the Sandbox view, without THREE: how a creature wakes, which ones animate this frame, which one is built,
@@ -111,7 +111,10 @@ export interface ProcessLine {
   readonly status: 'zzz' | 'RUNNING' | typeof DEFUNCT;
 }
 
+/** How awake the creature of a tube is to be: what lies on the floor is dead and never wakes. */
+export const wakeOf = (state: SandboxState, tube: SandboxTube, index: number): number => (tube.lying ? 0 : wakefulness(state, index));
+
 /** The lines the console lists, one per tube: a process runs once its creature is awake enough to be stirring or more, and the dead are defunct. */
-export function processLines(state: SandboxState, tubes: number): readonly ProcessLine[] {
-  return Array.from({ length: tubes }, (_, tube) => ({ tube, status: tube >= SANDBOX_TUBES ? DEFUNCT : wakefulness(state, tube) > 0.5 ? 'RUNNING' : 'zzz' }));
+export function processLines(state: SandboxState, tubes: readonly SandboxTube[]): readonly ProcessLine[] {
+  return tubes.map((tube, index) => ({ tube: index, status: tube.lying ? DEFUNCT : wakeOf(state, tube, index) > 0.5 ? 'RUNNING' : 'zzz' }));
 }

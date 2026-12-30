@@ -74,9 +74,15 @@ test('the mist is built on the high and low tiers only, and removed when the tie
 test('dispose takes the room off the scene and drops its creatures', () => {
   const view = new SandboxView(BASE_SANDBOX, QUALITY.high);
   view.update(picture(3, ASLEEP, 0), 1 / 60, NEAR);
+  const creature = view.group.getObjectByName('sandbox-creature');
+  assert.ok(creature instanceof THREE.SkinnedMesh);
+  let skeletonDisposals = 0;
+  const disposeSkeleton = creature.skeleton.dispose.bind(creature.skeleton);
+  creature.skeleton.dispose = () => { skeletonDisposals++; disposeSkeleton(); };
   view.dispose();
   assert.equal(view.group.parent, null);
   assert.equal(count(view.group, 'sandbox-creature-body'), 0);
+  assert.equal(skeletonDisposals, 1);
 });
 
 test('a stirring creature keeps its tube lamp lit: only the lamp tube shows its ring', () => {
@@ -89,6 +95,71 @@ test('a stirring creature keeps its tube lamp lit: only the lamp tube shows its 
   });
   assert.equal(rings.filter(Boolean).length, 1);
   assert.equal(rings[4], true);
+  view.dispose();
+});
+
+/** Names of the meshes the room shows. */
+function drawn(view: SandboxView): Set<string> {
+  const names = new Set<string>();
+  view.group.traverse((object) => names.add(object.name));
+  return names;
+}
+
+test('a round with nobody dead shows a clean room: no puddle, no trail, no broken glass and no scratch', () => {
+  const view = new SandboxView(BASE_SANDBOX, QUALITY.high);
+  const mess = ['sandbox-puddle', 'sandbox-slime', 'sandbox-slime-trail', 'sandbox-broken-glass', 'sandbox-scratch'];
+  view.update(picture(3, ASLEEP, 0), 1 / 60, NEAR);
+  for (const name of mess) assert.ok(drawn(view).has(name), name);
+  view.update(picture(2, ASLEEP, 0), 1 / 60, FAR);
+  assert.ok(drawn(view).has('sandbox-puddle'), 'nothing is built while nobody is near');
+  view.update(picture(2, ASLEEP, 0), 1 / 60, NEAR);
+  for (const name of mess) assert.ok(!drawn(view).has(name), name);
+  view.update(picture(3, ASLEEP, 0), 1 / 60, NEAR);
+  for (const name of mess) assert.ok(drawn(view).has(name), `${name} is back`);
+  view.dispose();
+});
+
+test('in a clean round every creature floats and wakes', () => {
+  const view = new SandboxView(BASE_SANDBOX, QUALITY.high);
+  for (let frame = 0; frame < 20; frame++) view.update(picture(2, ASLEEP, frame / 60), 1 / 60, NEAR);
+  const rest = BASE_SANDBOX.tubes.map((_, tube) => bodyBox(view, tube));
+  for (let frame = 0; frame < 90; frame++) view.update(picture(2, { kind: 'awake', left: 100 }, frame / 30), 1 / 30, NEAR);
+  BASE_SANDBOX.tubes.forEach((_, tube) => {
+    const box = bodyBox(view, tube);
+    assert.ok(box.min.y > BASE_SANDBOX.room.y + 6, `tube ${tube} touches the bottom`);
+    assert.notDeepEqual(box, rest[tube], `tube ${tube} moves`);
+  });
+  view.dispose();
+});
+
+test('sleeping creatures advance at the same quarter speed when a tier skips their pose', () => {
+  const high = new SandboxView(BASE_SANDBOX, QUALITY.high);
+  const performance = new SandboxView(BASE_SANDBOX, QUALITY.performance);
+  for (let frame = 0; frame < 90; frame++) {
+    const seconds = frame / 30;
+    high.update(picture(3, ASLEEP, seconds), 1 / 30, NEAR);
+    performance.update(picture(3, ASLEEP, seconds), 1 / 30, NEAR);
+  }
+  for (let tube = 0; tube < 13; tube++) {
+    const readPhase = (view: SandboxView) => {
+      const room = (view as unknown as { room: { sleepers: ({ phase: number; idle: number } | null)[] } }).room;
+      const sleeper = room.sleepers[tube];
+      assert.ok(sleeper);
+      return sleeper.phase + sleeper.idle * 0.25;
+    };
+    assert.ok(Math.abs(readPhase(high) - readPhase(performance)) < 1e-8, `tube ${tube}`);
+  }
+  high.dispose();
+  performance.dispose();
+});
+
+test('a new reactor specimen resets the room wake to the new round state', () => {
+  const view = new SandboxView(BASE_SANDBOX, QUALITY.high);
+  for (let frame = 0; frame < 30; frame++) view.update(picture(3, { kind: 'awake', left: 100 }, frame / 60), 1 / 60, NEAR);
+  const room = (view as unknown as { room: { wake: number[] } }).room;
+  assert.ok(room.wake.some((wake) => wake > 0.9));
+  view.update(picture(4, ASLEEP, 0.5), 1 / 60, NEAR);
+  assert.ok(room.wake.every((wake) => wake === 0));
   view.dispose();
 });
 

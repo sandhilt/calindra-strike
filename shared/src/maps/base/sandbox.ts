@@ -21,6 +21,7 @@ export const BASE_SANDBOX: BaseSandbox = {
     lying(-1545, -85, 0.5), lying(-1270, 95, -0.35), lying(-1560, 100, 2.4), lying(-1255, -100, 1.2),
   ],
   broken: [standing(-1668, 70, Math.PI / 2), lying(-1440, 100, -0.8), standing(-1145, 190, Math.PI)],
+  spare: [],
   trailEnd: { x: -1698, y: FLOOR_Y, z: 0 },
   console: { x: -1400, y: FLOOR_Y, z: 0, yaw: Math.PI / 2 },
 };

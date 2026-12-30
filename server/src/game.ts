@@ -3346,7 +3346,8 @@ export class Game {
     if (departure) this.routeEscape(departure);
     this.baseClaws.delete(p.id);
     this.hazard?.forget(p.id);
-    this.rewards?.forget(p.id, at);
+    const rewardDeparture = this.rewards?.forget(p.id, at);
+    if (rewardDeparture) this.routeRewards(rewardDeparture);
     p.state.pace = 1;
     this.baseHarm.delete(p.id);
   }

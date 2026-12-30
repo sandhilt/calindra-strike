@@ -171,6 +171,7 @@ export class SpecimenView {
     this.halo = null;
     this.body.remove(this.built.mesh);
     disposeMeshes([this.built.mesh], new Set([this.paint]));
+    this.built.mesh.skeleton.dispose();
     this.built = null;
     this.specimen = null;
     this.index = -1;

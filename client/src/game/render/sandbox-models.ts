@@ -72,12 +72,42 @@ export function tubeMetal(tube: SandboxTube, floorY: number, broken: boolean): P
   return parts;
 }
 
-/** The plate on the base of a standing tube: it faces the aisle through the tube's yaw. */
+/** How far a dead one's plate leans back from upright, and how far from its tube's axis it stands, on the floor. */
+const FLOOR_PLATE = { lean: 0.95, away: TUBE.baseBottom + 6.5, lift: 3.4 } as const;
+
+/** The name plate of a tube: on the base of a standing one, through its yaw, and leaning on the floor before one that lies, on the side of the aisle. */
 export function plateGeometry(): THREE.PlaneGeometry {
   return new THREE.PlaneGeometry(PLATE.width, PLATE.height);
 }
 export function plateMatrix(tube: SandboxTube, floorY: number): THREE.Matrix4 {
-  return tubeFrame(tube, floorY).multiply(at(0, PLATE.y, PLATE.z));
+  if (!tube.lying) return tubeFrame(tube, floorY).multiply(at(0, PLATE.y, PLATE.z));
+  const yaw = Math.cos(tube.yaw) * tube.z > 0 ? tube.yaw + Math.PI : tube.yaw;
+  return at(tube.x + Math.sin(yaw) * FLOOR_PLATE.away, floorY + FLOOR_PLATE.lift, tube.z + Math.cos(yaw) * FLOOR_PLATE.away, 0, yaw, 0)
+    .multiply(at(0, 0, 0, -FLOOR_PLATE.lean, 0, 0));
+}
+
+/** The steel back of a plate that leans on the floor. */
+export function floorPlateBack(tube: SandboxTube, floorY: number): Part {
+  return { key: 'metal', geometry: new THREE.BoxGeometry(PLATE.width + 2, PLATE.height + 1.5, 1), matrix: plateMatrix(tube, floorY).multiply(at(0, 0, -0.8)) };
+}
+
+const CRATE_BAR = 3;
+/** The steel frame round a tube held upright: four posts, and rails at the floor and at the top. */
+export function crateParts(tube: SandboxTube, floorY: number): Part[] {
+  const { crate } = tube;
+  if (!crate) return [];
+  const x = (crate.width - CRATE_BAR) / 2;
+  const z = (crate.depth - CRATE_BAR) / 2;
+  const bar = (w: number, h: number, d: number, dx: number, y: number, dz: number): Part =>
+    ({ key: 'dark', geometry: new THREE.BoxGeometry(w, h, d), matrix: at(tube.x + dx, floorY + y, tube.z + dz) });
+  const rails = [CRATE_BAR / 2, crate.height - CRATE_BAR / 2];
+  return [-1, 1].flatMap((side) => [
+    ...[-1, 1].map((end) => bar(CRATE_BAR, crate.height, CRATE_BAR, side * x, crate.height / 2, end * z)),
+    ...rails.flatMap((y) => [
+      bar(crate.width - 2 * CRATE_BAR, CRATE_BAR, CRATE_BAR, 0, y, side * z),
+      bar(CRATE_BAR, CRATE_BAR, crate.depth - 2 * CRATE_BAR, side * x, y, 0),
+    ]),
+  ]);
 }
 
 /** The uv of one plate's six triangle corners (non-indexed), before they are moved into a cell of the atlas. */
@@ -259,7 +289,32 @@ export const LAMP_PIVOT = { x: -1140, z: -175, y: 126 };
 export const SIGN_Y = 100;
 export const SCREEN = { width: 60, height: 30, y: 78 };
 
-/** The static props: desk and monitor, the shelf of jars, the tipped chair, the gurney, the cables and the scratches. */
+/** The chair by the door, knocked over. */
+const tippedChair = (f: number): Part[] => [
+  { key: 'dark', geometry: new THREE.BoxGeometry(38, 6, 38), matrix: at(-1127, f + 6, -101) },
+  { key: 'dark', geometry: new THREE.BoxGeometry(6, 36, 38), matrix: at(-1108, f + 18, -101) },
+  { key: 'metal', geometry: new THREE.BoxGeometry(3, 30, 3), matrix: at(-1148, f + 15, -85) },
+  { key: 'metal', geometry: new THREE.BoxGeometry(3, 30, 3), matrix: at(-1148, f + 15, -117) },
+];
+
+/** The same chair on its feet. */
+const uprightChair = (f: number): Part[] => [
+  { key: 'dark', geometry: new THREE.BoxGeometry(34, 4, 34), matrix: at(-1127, f + 24, -101) },
+  { key: 'dark', geometry: new THREE.BoxGeometry(4, 30, 34), matrix: at(-1112, f + 41, -101) },
+  ...[-1142, -1112].flatMap((x) => [-116, -86].map((z): Part => ({ key: 'metal', geometry: new THREE.BoxGeometry(3, 22, 3), matrix: at(x, f + 11, z) }))),
+];
+
+/** Scratches on the wall of the door, from the inside. */
+const scratches = (f: number): Part[] => Array.from({ length: 10 }, (_, k) => {
+  const length = 12 + 8 * hash01(k + 7);
+  return { key: 'scratch', geometry: new THREE.BoxGeometry(0.4, length, 0.5), matrix: at(-1104.8, f + 14 + ((k * 11) % 55), -190 + k * 38 + (k % 3) * 4, 0, 0, 0.4 + 0.1 * (k % 3)) };
+});
+
+/** The marks something left on the furniture, or the same furniture in order. */
+export const wreckedParts = (floorY: number): Part[] => [...tippedChair(floorY), ...scratches(floorY)];
+export const tidyParts = (floorY: number): Part[] => uprightChair(floorY);
+
+/** The static props of every round: desk and monitor, the shelf of jars, the gurney and the cables. */
 export function propParts(floorY: number): Part[] {
   const f = floorY;
   const parts: Part[] = [
@@ -279,10 +334,6 @@ export function propParts(floorY: number): Part[] {
     }
   }
   parts.push(
-    { key: 'dark', geometry: new THREE.BoxGeometry(38, 6, 38), matrix: at(-1127, f + 6, -101) },
-    { key: 'dark', geometry: new THREE.BoxGeometry(6, 36, 38), matrix: at(-1108, f + 18, -101) },
-    { key: 'metal', geometry: new THREE.BoxGeometry(3, 30, 3), matrix: at(-1148, f + 15, -85) },
-    { key: 'metal', geometry: new THREE.BoxGeometry(3, 30, 3), matrix: at(-1148, f + 15, -117) },
     { key: 'metal', geometry: new THREE.BoxGeometry(60, 3, 70), matrix: at(-1140, f + 36, -175) },
     { key: 'strap', geometry: new THREE.BoxGeometry(61, 1.4, 2), matrix: at(-1140, f + 37.7, -190) },
     { key: 'strap', geometry: new THREE.BoxGeometry(61, 1.4, 2), matrix: at(-1140, f + 37.7, -160) },
@@ -295,11 +346,6 @@ export function propParts(floorY: number): Part[] {
       new THREE.Vector3(-1640, f + OVERHEAD_Y, z), new THREE.Vector3(-1372, f + OVERHEAD_Y, z), new THREE.Vector3(-1408, f + OVERHEAD_Y, side * 90), new THREE.Vector3(-1408, f + 92, side * 28),
     ]);
     parts.push({ key: 'cable', geometry: new THREE.TubeGeometry(path, 80, 2.2, 6), matrix: at(0, 0, 0) });
-  }
-  for (let k = 0; k < 10; k++) {
-    const z = -190 + k * 38 + (k % 3) * 4;
-    const length = 12 + 8 * hash01(k + 7);
-    parts.push({ key: 'scratch', geometry: new THREE.BoxGeometry(0.4, length, 0.5), matrix: at(-1104.8, f + 14 + ((k * 11) % 55), z, 0, 0, 0.4 + 0.1 * (k % 3)) });
   }
   return parts;
 }

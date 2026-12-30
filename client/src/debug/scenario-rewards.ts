@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  BOON_KINDS, DOG_TICKS, readRewards, SPECIMEN_NAMES, TICK_RATE, type BaseRewards, type BoonKind, type RewardRows, type SandboxState, type Vec3,
+  BOON_KINDS, DOG_TICKS, everyoneAlive, readRewards, SPECIMEN_NAMES, TICK_RATE, type BaseRewards, type BoonKind, type RewardRows, type SandboxState, type Vec3,
 } from '@calindra-strike/shared';
 import { BASE_SANDBOX } from '../../../shared/src/maps/base/sandbox.ts';
 import { RewardsView, type RewardPicture } from '../game/render/base-rewards.ts';
@@ -40,6 +40,7 @@ export const REWARD_CHOICES = [
   { v: 'sandbox-lamp', label: 'sala: perto da lâmpada' },
   { v: 'sandbox-broken', label: 'sala: tubo quebrado' },
   { v: 'sandbox-lying', label: 'sala: tubo deitado' },
+  { v: 'sandbox-clean', label: 'sala: todos vivos, limpa' },
 ] as const;
 export type RewardPick = typeof REWARD_CHOICES[number]['v'];
 export const parseReward = (tag: string | null): RewardPick | null => REWARD_CHOICES.find(({ v }) => v === tag)?.v ?? null;
@@ -54,7 +55,10 @@ const SANDBOX_STATES: Partial<Record<RewardPick, SandboxState>> = {
   'sandbox-lamp': { kind: 'game', player: 1, lamp: 5, stirring: 5, hits: 2, misses: 1 },
   'sandbox-broken': { kind: 'asleep' },
   'sandbox-lying': { kind: 'asleep' },
+  'sandbox-clean': { kind: 'asleep' },
 };
+/** A creature in the reactor that leaves everybody in the room alive. */
+const CLEAN_ROUND_SPECIMEN = SPECIMEN_NAMES.findIndex((_, wire) => everyoneAlive(wire));
 /** The room is seen from just inside its door, over the aisle, looking west past the console. */
 const SANDBOX_TARGET: Vec3 = { x: -1540, y: BASE_SANDBOX.room.y, z: -10 };
 /** Close-ups: the tube of the game's lamp, the broken tube by the west wall, and a lying tube. */
@@ -96,6 +100,7 @@ export function rewardCamera(pick: RewardPick, places: BaseRewards): FlyPose | u
     case 'morgue': return face(places.beds[4].at, 98, 55, 3, Math.PI);
     case 'companion': return face(YARD, STAND_IN_DISTANCE_UNITS, 62, 34);
     case 'sandbox-asleep':
+    case 'sandbox-clean':
     case 'sandbox-game':
     case 'sandbox-awake':
     case 'sandbox-soothed': return face(SANDBOX_TARGET, 418, 104, 24, 1.45);
@@ -109,7 +114,8 @@ export function rewardCamera(pick: RewardPick, places: BaseRewards): FlyPose | u
 /** Hold cooldowns and sample the companion at snapshot cadence even when the explorer draws faster. */
 export function rewardPicture(pick: RewardPick, places: BaseRewards, seconds: number, friend: Vec3 = YARD, specimen = 0): RewardPicture {
   const rows: RewardRows = { a: 1, p: 0b00110011 };
-  if (specimen) rows.s = specimen;
+  const drawn = pick === 'sandbox-clean' ? CLEAN_ROUND_SPECIMEN : specimen;
+  if (drawn) rows.s = drawn;
   if (pick === 'empty') rows.l = [[2, 1]];
   if (pick === 'closed') rows.c = places.caches.map((_, i) => [i, 1]);
   const kind = FINDS[pick];

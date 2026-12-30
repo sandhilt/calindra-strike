@@ -12,8 +12,10 @@ const person = (id: number, x: number, y: number, z: number): HazardBody => ({
 });
 const zombie = (id: number, x: number, y: number, z: number): HazardBody => ({ ...person(id, x, y, z), zombie: true, healthy: false });
 
+const NO_SOLID = (): boolean => false;
+
 const input = (bodies: readonly HazardBody[], active = true): HazardInput => ({
-  active, powered: true, storm: false, bodies, roofed: NO_ROOF,
+  active, powered: true, storm: false, bodies, roofed: NO_ROOF, solidAbove: NO_SOLID,
 });
 
 /** Steps the director `ticks` times with the same bodies, and gathers what came out. */
@@ -89,6 +91,7 @@ test('a person who stays under the rising flood drowns, and the drowning is a le
   director.reset(constant(0.5));
   const valve = BASE_HAZARDS.valve.at;
   const bodies = [person(1, valve.x, valve.y, valve.z)];
+  run(director, bodies, 1);
   director.use({ id: 1, ...valve, zombie: false });
   const out = run(director, bodies, 3000);
   assert.ok(out.events.some((e) => e.kind === 'drown' && e.target === 1));

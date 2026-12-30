@@ -49,7 +49,7 @@ const describeRelative = () => ({ distance: null, bearingDeg: null });
 /** A powered base at rest: no blackout, so card doors and panels answer. */
 const POWERED: BaseSnapshot = { b: [], l: [], c: [], p: 0 };
 /** The hazard rows of a map at rest: no fire, no flood, no cable loose, nothing fallen. */
-const RESTING_HAZARDS: HazardRows = {};
+const RESTING_HAZARDS: HazardRows = { u: 1 };
 
 function survivorAt(at: Vec3) {
   return Object.assign(createPlayerState(), { x: at.x, y: at.y, z: at.z, health: 100, onGround: true, dropping: false });
@@ -134,7 +134,7 @@ describe('base.use names the place a USE press answers', () => {
   });
 });
 
-describe('nearestBaseUse follows the server order: the needle, then base, escape, hazard, reward', () => {
+describe('nearestBaseUse follows the server order: the needle, then base, escape, hazard, radio, reward', () => {
   const map = baseMap();
   const locker = map.rewards!.lockers[4];
   const lockerRow = { x: locker.at.x, y: locker.at.y, z: locker.at.z + 10 };
@@ -155,6 +155,20 @@ describe('nearestBaseUse follows the server order: the needle, then base, escape
     const use = nearestBaseUse({ ...input(valveFar, lockerRow, restingRewards(map)), hazards: RESTING_HAZARDS });
     assert.equal(use?.system, 'reward');
     assert.equal(use?.distance, 10);
+  });
+
+  it('names a reachable field radio for a survivor', () => {
+    const radio = map.rescue!.radios[0];
+    const use = nearestBaseUse({ ...input(map, radio), hazards: RESTING_HAZARDS });
+    assert.deepEqual(use && { system: use.system, place: use.place, answer: use.answer, distance: use.distance }, {
+      system: 'radio', place: 'rádio de campo', answer: 'call', distance: 0,
+    });
+  });
+
+  it('does not offer a field radio to zombies', () => {
+    const radio = map.rescue!.radios[0];
+    const use = nearestBaseUse({ ...input(map, radio), hazards: RESTING_HAZARDS, zombie: true });
+    assert.notEqual(use?.system, 'radio');
   });
 
   it('the reboot terminal wins a tie with a hazard, since it is part of the base', () => {
@@ -237,7 +251,7 @@ describe('a held USE on the base, as the session answers it', () => {
     const s = survivorAt(at);
     return {
       t: 'snap', time: 1000, ack: 0, me: packState(s),
-      ps: [[1, s.x, s.y, s.z, 0, 0, RF_ALIVE, WEAPON.RIFLE]], ad: [], rw: {}, ba: POWERED, ...extra,
+      ps: [[1, s.x, s.y, s.z, 0, 0, RF_ALIVE, WEAPON.RIFLE]], ad: [], rw: {}, ba: POWERED, hz: RESTING_HAZARDS, ...extra,
     };
   }
 

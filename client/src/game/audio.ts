@@ -1,7 +1,7 @@
 import { firstBloodVoice, flagVoice } from './sound-packs/classic.ts';
 import { breathVoice } from './breath-voice.ts';
 import type { Breath } from './panting.ts';
-import { SPRAY_EMPTY_BURSTS, WEATHER_VOLUME_MAX_DEFAULT, weatherVolumeGain, type AircraftKind, type CookVoice, type ReloadCue, type BarrierKind, type StationId, type Vec3, type WeaponId } from '@calindra-strike/shared';
+import { SPRAY_EMPTY_BURSTS, WEATHER_VOLUME_MAX_DEFAULT, talkLineMs, weatherVolumeGain, type AircraftKind, type CookVoice, type ReloadCue, type BarrierKind, type StationId, type Vec3, type WeaponId } from '@calindra-strike/shared';
 
 import { playReloadCue } from './reload-sounds.ts';
 import { announceFirstBlood, announceLine, announceStreak, browserSpeaker } from './sound-packs/announcer.ts';
@@ -20,6 +20,7 @@ import { AIR_AUDIBLE_UNITS } from './render/prop-motion.ts';
 import { DUCT_LEAK_SECONDS, ductHissCurve } from './render/duct-leak.ts';
 import { GURGLE_SECONDS, gurgleBubbles } from './lava-gurgle.ts';
 import { thunderLayers } from './thunder.ts';
+import { startBabble, type BabbleVoice } from './babble-voice.ts';
 import { SILENT_WEATHER, type WeatherBedLevels } from './weather-bed.ts';
 
 /** Longest sound (sniper tail) ends about 1.2 s after it starts; the margin covers timer jitter. */
@@ -41,6 +42,8 @@ const SIREN_HUM_HZ = 110;
 const SIREN_GAIN = 0.12;
 /** A cough is at full level this close and falls off beyond it (units). */
 const COUGH_FULL_LEVEL_UNITS = 160;
+/** A zombie's babble is at full level this close and falls off with distance, the preview's reference distance (units). */
+const TALK_FULL_LEVEL_UNITS = 70;
 
 const DUCT_HISS_GAP_SECONDS = 0.25;
 /** Tuning values of the hiss of air out of a shot duct: its filter (Hz), peak gain and the distance it holds full level. */
@@ -213,6 +216,10 @@ export class Sfx {
   readonly ctx: AudioContext;
   private master: GainNode;
   private readonly music: GainNode;
+  /** The station music's duck: silent in a blackout, lower while the base's radio talks (`setStationDuck`). */
+  private readonly stationDuck: GainNode;
+  /** The two-way radio's bus: its voice and static go through it (`radioBus`). */
+  private readonly radio: GainNode;
   /** The weather bus: the rain, wind, hush and thunder pass through it, so the operator's WEATHER_VOLUME_MAX scales them together. */
   private readonly weather: GainNode;
   private readonly trackClocks = new Map<StationId, {
@@ -227,6 +234,8 @@ export class Sfx {
   private weatherBed: { rain: GainNode; wind: GainNode; hush: GainNode } | null = null;
   /** Thunder queued and not yet over, so leaving the weather can drop it before it sounds. */
   private readonly thunders = new Set<StereoPannerNode>();
+  /** The zombie line being voiced, if any: a new line stops it (`zombieTalk`). */
+  private talk: BabbleVoice | null = null;
   /** The volcano song's tension (0..1) and how far its playhead runs ahead of server time, in seconds (`setEruptionTension`). */
   private tension = 0;
   private tempoWarp = 0;
@@ -244,7 +253,10 @@ export class Sfx {
     this.ctx = new AudioContext({ latencyHint: 'interactive' });
     this.master = this.ctx.createGain();
     this.music = this.ctx.createGain();
-    this.music.connect(this.master);
+    this.stationDuck = this.ctx.createGain();
+    this.music.connect(this.stationDuck).connect(this.master);
+    this.radio = this.ctx.createGain();
+    this.radio.connect(this.master);
     this.weather = this.ctx.createGain();
     this.weather.gain.value = weatherVolumeGain(WEATHER_VOLUME_MAX_DEFAULT);
     this.weather.connect(this.master);
@@ -303,6 +315,21 @@ export class Sfx {
 
   setMusicVolume(volume: number): void {
     this.music.gain.value = volume * MUSIC_BASE_GAIN;
+  }
+
+  /** The two-way radio's bus, where its voice and static are played. */
+  radioBus(): AudioNode {
+    return this.radio;
+  }
+
+  /** The station music's duck, smoothly: 0 silences it (a blackout), 0.3 lowers it while the radio talks. */
+  setStationDuck(gain: number): void {
+    this.stationDuck.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.12);
+  }
+
+  /** The two-way radio's own gain, dipped by interference. */
+  setRadioGain(gain: number): void {
+    this.radio.gain.setTargetAtTime(gain, this.ctx.currentTime, 0.06);
   }
 
   setListener(x: number, y: number, z: number, fx: number, fy: number, fz: number): void {
@@ -547,6 +574,21 @@ export class Sfx {
     this.tone(out, t, 'sine', 170 * jitter, 90 * jitter, 0.14, 0.18, 0.004);
   }
 
+  /**
+   * A zombie's line of processo zumbi, voiced where it stands (`babble-voice.ts`). One line is voiced at a time: the next
+   * one cuts the last short. It is quieter with distance, like the other sounds of the yard.
+   */
+  zombieTalk(pos: Pos, text: string, speaker: number): void {
+    this.talk?.stop();
+    this.talk = startBabble(this.ctx, this.out(pos, TALK_FULL_LEVEL_UNITS), this.noise, text, speaker, talkLineMs(text) / 1000);
+  }
+
+  /** Cuts the line being voiced, when the round ends. */
+  silenceTalk(): void {
+    this.talk?.stop();
+    this.talk = null;
+  }
+
   /** An infected player hitting the floor: a dull body thud with a groan over it. */
   infectedFall(pos: Pos): void {
     const t = this.ctx.currentTime;
@@ -701,9 +743,11 @@ export class Sfx {
     }
   }
 
-  loot(): void {
+  /** A soft chime, at the viewer or placed where it sounds (a base find or cache). */
+  loot(pos: Pos = null): void {
     const t = this.ctx.currentTime;
-    [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(this.master, t + i * 0.06, 'triangle', f, f, 0.25, 0.14));
+    const out = this.out(pos, 260);
+    [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(out, t + i * 0.06, 'triangle', f, f, 0.25, 0.14));
   }
 
   /** A bag taken off the floor in LMS or Gincana: a magazine clack, and a bolt rack too when the taker swapped guns. */

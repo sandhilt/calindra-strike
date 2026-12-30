@@ -151,3 +151,38 @@ test('a filled can is carried by the one who filled it', () => {
   assert.ok(events.some((e) => e.k === 'fuel-filled' && e.by === 1));
   assert.deepEqual(director.state.supplies.cans.map((c) => c.holder), [{ kind: 'carried', by: '1' }]);
 });
+
+test('a part swap drops the old part at the survivor’s feet', () => {
+  const { director, frame } = harness();
+  const old = director.state.supplies.parts.pa;
+  const next = director.state.supplies.parts.vela;
+  assert.ok(old.kind === 'floor' && next.kind === 'floor');
+  const survivor = person(1, old.at);
+  frame([survivor]);
+  director.use(survivor);
+  const at = { ...next.at, x: next.at.x + 2 };
+  assert.deepEqual(director.use(person(1, at)).events, [
+    { k: 'part-dropped', part: 'pa', by: 1 },
+    { k: 'part-taken', part: 'vela', by: 1 },
+  ]);
+  assert.deepEqual(director.state.supplies.parts.pa, { kind: 'floor', at });
+  assert.deepEqual(director.state.supplies.parts.vela, { kind: 'carried', by: '1' });
+});
+
+test('departures queue only once the escape is running', () => {
+  const { director, frame } = harness();
+  const spot = director.state.supplies.parts.pa;
+  assert.equal(spot.kind, 'floor');
+  const survivor = person(1, spot.at);
+  frame([survivor], { active: false });
+  director.use(survivor);
+  const at = { x: 2000, y: 0, z: -40 };
+  director.leave(1, at);
+  assert.deepEqual(director['departures'], []);
+  assert.deepEqual(director.state.supplies.parts.pa, { kind: 'floor', at });
+  frame([], { active: true });
+  director.leave(2, at);
+  assert.equal(director['departures'].length, 1);
+  frame([]);
+  assert.deepEqual(director['departures'], []);
+});

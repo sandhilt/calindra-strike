@@ -2,6 +2,7 @@ import {
   AIR_MAX_TICKS, QUAKE_SHAKE_TICKS, SPILL_TIMING, SHORT_TIMING, TICK_MS, TICK_RATE, blockedSite, readHazards,
   type BarrierBox, type BaseHazards, type BodyHazard, type HazardRows, type HazardState, type SealTiming, type Vec3,
 } from '@calindra-strike/shared';
+import { dripPictures } from '../render/base-hazard-radiation.ts';
 import type { HazardPictures } from '../render/base-hazards.ts';
 
 /**
@@ -37,6 +38,8 @@ export function ageHazardRows(rows: HazardRows, ticks: number): HazardRows {
   if (rows.a) aged.a = rows.a.map(([kind, spot, age]) => [kind, spot, age + ticks]);
   if (rows.m) aged.m = rows.m.map(([mine, phase, left]) => [mine, phase, down(left, ticks)]);
   if (rows.l && rows.l[0] === 1) aged.l = [1, rows.l[1] + ticks, rows.l[2], rows.l[3], rows.l[4], rows.l[5], rows.l[6]];
+  if (rows.r) aged.r = rows.r.map(([x, z, floor, fromY, age]) => [x, z, floor, fromY, age + ticks]);
+  if (rows.k) aged.k = [rows.k[0] + ticks, rows.k[1], rows.k[2], rows.k[3]];
   if (rows.b) aged.b = rows.b.map(([id, dose, cold, air, ice, stun, slow]) => [id, dose, cold, air, down(ice, ticks), down(stun, ticks), down(slow, ticks)]);
   return aged;
 }
@@ -53,7 +56,7 @@ export function hazardSolidsOf(state: HazardState, places: BaseHazards): Barrier
 /** The collision hulks in the order the server sets them (`Game.syncEscape`): the escape's solids, then the hazards'. */
 export const hulksOf = (escapeSolids: readonly BarrierBox[], hazardSolids: readonly BarrierBox[]): BarrierBox[] => [...escapeSolids, ...hazardSolids];
 
-/** What the hazard views draw from the rule state. The drips are not on the wire, so they stay at rest. */
+/** What the hazard views draw from the rule state. */
 export function hazardPicturesOf(state: HazardState, options: { readonly tick: number; readonly powered: boolean }): HazardPictures {
   return {
     fire: state.short,
@@ -69,6 +72,7 @@ export function hazardPicturesOf(state: HazardState, options: { readonly tick: n
     lightning: state.lightning,
     nitrogen: state.nitrogen,
     accidents: state.accidents,
+    drips: dripPictures(state.drips),
   };
 }
 

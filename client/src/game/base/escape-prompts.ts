@@ -33,7 +33,10 @@ export function escapeAnswerLine(choice: EscapeChoice, table: BaseEscape, state:
         ? `${key} trava o eixo ${state.satellite.axis}/2`
         : `${key} inicia o alinhamento da antena`;
     case 'take-part':
-      return ref.kind === 'part' ? `${key} pega: ${PART_NAME[ref.part]} do helicóptero` : `${key} pega a peça`;
+      if (ref.kind !== 'part') return `${key} pega a peça`;
+      return choice.swap
+        ? `${key} troca: ${PART_NAME[choice.swap]} por ${PART_NAME[ref.part]}`
+        : `${key} pega: ${PART_NAME[ref.part]} do helicóptero`;
     case 'fill-can':
       return `${key} enche um galão`;
     case 'take-can':
@@ -49,23 +52,26 @@ export function escapeAnswerLine(choice: EscapeChoice, table: BaseEscape, state:
   }
 }
 
-/** One place's line with the distance the choice was made at. */
+/** One place's line with the distance the choice was made at. `first` marks a press that beats every nearer place. */
 export interface UseLine {
   readonly distance: number;
   readonly line: string | null;
+  readonly first?: boolean;
 }
 
 /**
- * The line of the press that wins, in the order `Game.useBase` applies on the server: the base's place is the bar, the
- * escape's place wins only when it is nearer than that, and a hazard's place only when it is nearer than both. Each
- * source's distance is its nearest place, so a tie goes to the one applied first.
+ * The line of the press that wins, in the order `Game.useBase` applies on the server: a needle game's press first, then
+ * the nearest of the base, the escape, a hazard, a field radio and the rewards. Each source's distance is its nearest place, and a
+ * place only wins when strictly nearer than the ones before it, so a tie goes to the one applied first.
  */
-export function pickUseLine(base: UseLine | null, escape: UseLine | null, hazard: UseLine | null = null): string | null {
-  const byBase = base?.distance ?? Infinity;
-  const byEscape = escape && escape.distance < byBase ? escape.distance : byBase;
-  if (hazard && hazard.distance < byEscape) return hazard.line;
-  if (escape && escape.distance < byBase) return escape.line;
-  return base?.line ?? null;
+export function pickUseLine(...places: readonly (UseLine | null)[]): string | null {
+  const first = places.find((place) => place?.first);
+  if (first) return first.line;
+  let nearest: UseLine | null = null;
+  for (const line of places) {
+    if (line && (!nearest || line.distance < nearest.distance)) nearest = line;
+  }
+  return nearest?.line ?? null;
 }
 
 /** The words of what is missing, for the survivor's line. */

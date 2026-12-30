@@ -1,6 +1,6 @@
 import {
   AIR_MAX_TICKS, CARD_IDS, CARD_REACH_UNITS, PART_KINDS, SHORT_TIMING, SPILL_TIMING, TICK_MS, USE_HEIGHT_UNITS, barriersFromRows, carriedBy,
-  civiliansLeft, escapeChoice, escapeNeed, escapeStateOf, hazardChoice, inFootprint, inTerminalReach, insideBox, liftCab, parkedTrip, readEscape,
+  civiliansLeft, escapeChoice, escapeNeed, escapeStateOf, hazardChoice, inFootprint, inTerminalReach, insideBox, liftCab, nearestFieldRadio, parkedTrip, readEscape,
   readHazards, roomsOf, ruleId, ticksToSeconds, useChoice,
   type BaseEscape, type BaseHazards, type BaseSnapshot, type BaseTable, type CardId, type CardItem, type EscapeRef, type EscapeRows,
   type HazardChoice, type HazardRows, type HazardState, type LiftTrip, type MapDef, type PartKind, type PlayerState, type RewardRows,
@@ -180,11 +180,11 @@ function describeHazards(places: BaseHazards, rows: HazardRows | undefined, self
 
 /**
  * The place a USE press would answer for this viewer now, across the systems of the base. A tie keeps the system read
- * first, as the server does (`Game.useBase`): base, escape, hazard, reward. The reactor needle a player is working is
+ * first, as the server does (`Game.useBase`): base, escape, hazard, radio, reward. The reactor needle a player is working is
  * answered before anything else.
  */
 export interface BaseUse {
-  readonly system: 'base' | 'escape' | 'hazard' | 'reward';
+  readonly system: 'base' | 'escape' | 'hazard' | 'radio' | 'reward';
   readonly place: string;
   readonly answer: string;
   /** Horizontal distance from the viewer to the place; rounded when an agent reads it. */
@@ -265,8 +265,12 @@ export function nearestBaseUse(input: BaseUseInput): BaseUse | null {
   }
   if (map.hazards) {
     const state = readHazards(input.hazards ?? {}, map.hazards);
-    const hazard = hazardChoice(map.hazards, { shock: state.shock, quake: state.quake }, { x: self.x, y: self.y, z: self.z, zombie });
+    const hazard = hazardChoice(map.hazards, { active: state.active, shock: state.shock, quake: state.quake }, { x: self.x, y: self.y, z: self.z, zombie });
     if (hazard) candidates.push({ system: 'hazard', place: HAZARD_PLACE[hazard.answer.kind], answer: hazard.answer.kind, distance: hazard.distance, ...NO_REFUSAL });
+  }
+  if (!zombie && map.rescue) {
+    const distance = nearestFieldRadio(map.rescue.radios, self);
+    if (distance < Infinity) candidates.push({ system: 'radio', place: 'rádio de campo', answer: 'call', distance, ...NO_REFUSAL });
   }
   if (reward) candidates.push(rewardCandidate(rewardUseOf(reward)));
   return candidates.reduce<BaseUse | null>((best, c) => (!best || c.distance < best.distance ? c : best), null);

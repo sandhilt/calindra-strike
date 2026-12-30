@@ -67,3 +67,7 @@ For Claude Code there is also a plugin that bundles the MCP and six skills (`pla
 ```
 
 The plugin reads `CALINDRA_STRIKE_URL`, `CALINDRA_STRIKE_ORIGIN` and `CALINDRA_STRIKE_CODE` to point at another server.
+
+## Base Militar radio perception
+
+`get_state.radio` reports the support-desk line shared in snapshot `dk` and the viewer's own interference from `rf`. `get_state.zombieTalk` reports `zt` only when the viewer can hear its speaker under the same storey and distance rule as the client. `base.use` includes a reachable field radio for survivors in the same nearest-place order as `Game.useBase` (base, escape, hazards, radio, rewards); a reactor needle being worked takes priority.

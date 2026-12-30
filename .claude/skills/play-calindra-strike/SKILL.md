@@ -281,6 +281,8 @@ Rules are defined in `shared/src/defuse.ts`, `server/src/bot.ts`, and `tools/mcp
 
 ## Go deeper
 
+On Base Militar, `get_state.radio` shows the shared support-desk line (`dk`) and your own interference (`rf`). `get_state.zombieTalk` shows the current zombie line only if you are on its storey and close enough for the same hearing rule as the client. `base.use` can name a reachable field radio for survivors, in priority order after hazards and before rewards; the reactor needle you are working still comes first.
+
 These are the other skills in the Claude Code plugin, distilled from the server bot code. In this working tree they are files under `skills/`.
 
 - `calindra-strike-combat` for aim, burst fire, weapon ranges and when to retreat.

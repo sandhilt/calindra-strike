@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { BTN, CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, STANCES, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
 import { HAZARD_CHOICES, ScenarioHazards, type HazardPick } from './scenario-hazards.ts';
+import { REWARD_CHOICES, ScenarioRewards, rewardCamera, type RewardPick } from './scenario-rewards.ts';
 import { ESCAPE_CHOICES, ScenarioEscape, showCardSpots, type EscapeChoice } from './scenario-escape.ts';
 import { DOORS_CHOICES, explorerDoors, type DoorsChoice } from './scenario-doors.ts';
 import { SILENT_WEATHER, weatherBedLevels } from '../game/weather-bed.ts';
@@ -167,6 +168,8 @@ export function createScenarioExplorer(
   let escapeScene: ScenarioEscape | undefined;
   let hazard: HazardPick = start.hazard ?? 'none';
   let hazardScene: ScenarioHazards | undefined;
+  let reward: RewardPick = start.reward ?? 'none';
+  let rewardScene: ScenarioRewards | undefined;
   let doors: DoorsChoice = start.doors ?? 'rest';
   let doorStates = explorerDoors(map.barriers ?? [], doors, 0);
   const climateCycle: WeatherCycle = createWeatherCycle();
@@ -293,7 +296,7 @@ export function createScenarioExplorer(
 
   /** The stand-in is in the scene while the aura, the carry or a spectator camera needs it, and only then. */
   function syncStandIn() {
-    const wanted = start.fall !== undefined || aura !== 'none' || burn !== 'none' || carrying !== 'none' || spectate !== 'own' || carrierVest;
+    const wanted = (map.rewards && reward === 'companion') || start.fall !== undefined || aura !== 'none' || burn !== 'none' || carrying !== 'none' || spectate !== 'own' || carrierVest;
     standIn?.setVest(carrierVest);
     if (!wanted) {
       standIn?.root.removeFromParent();
@@ -1108,6 +1111,24 @@ export function createScenarioExplorer(
   }
   selectHazard(hazard);
 
+  function selectReward(next: RewardPick) {
+    reward = next;
+    if (map.rewards && next !== 'none') {
+      if (!rewardScene) {
+        rewardScene = new ScenarioRewards(map.rewards, QUALITY[quality]);
+        scene.add(rewardScene.group);
+      }
+      const frame = rewardCamera(next, map.rewards);
+      if (frame) pose = frame;
+      if (mode === 'walk') spawnPlayer();
+      if (reward === 'companion') placeStandIn();
+    } else {
+      rewardScene?.dispose();
+      rewardScene = undefined;
+    }
+    syncStandIn();
+  }
+
   function selectDoors(next: DoorsChoice) {
     doors = next;
     doorStates = explorerDoors(map.barriers ?? [], doors, Math.round(sceneNow / TICK_MS), doorStates);
@@ -1175,6 +1196,8 @@ export function createScenarioExplorer(
     // Thunder queued by the old map's storm must not rumble over the next map's sky.
     sfx?.silenceWeather();
     disposeWorld();
+    rewardScene?.dispose();
+    rewardScene = undefined;
     map = next;
     snowCover = undefined;
     effects?.clear();
@@ -1193,6 +1216,7 @@ export function createScenarioExplorer(
     resetPose();
     fallBurningCorpse();
     setPreview(preview);
+    selectReward(reward);
     studio.mapChanged();
     restartLoops();
     resetStats();
@@ -1217,6 +1241,7 @@ export function createScenarioExplorer(
     world.setQuality(QUALITY[quality]);
     escapeScene?.setQuality(QUALITY[quality]);
     hazardScene?.setQuality(QUALITY[quality]);
+    rewardScene?.setQuality(QUALITY[quality]);
     effects?.setQuality(quality);
     rebuildTierViews();
     activeScene?.setQuality?.();
@@ -1305,6 +1330,8 @@ export function createScenarioExplorer(
   /** The **perigos** row, hidden on a map without hazards. */
   const hazardRow = choiceRow<HazardPick>('perigos', HAZARD_CHOICES, () => hazard, taking(selectHazard), nothing, 'um perigo da base no auge, no lugar mais perto da câmera; aqui nada machuca');
   hazardRow.hidden = !map.hazards;
+  const rewardRow = choiceRow<RewardPick>('recompensas', REWARD_CHOICES, () => reward, taking(selectReward), nothing, 'vá até a recompensa para ver como ela aparece na base');
+  rewardRow.hidden = !map.rewards;
   let climateRow: HTMLElement;
   /** Rebuilds the **clima** row for the map now: the climates of its pool only. */
   function syncClimateRow() {
@@ -1314,6 +1341,7 @@ export function createScenarioExplorer(
     doorsRow.hidden = !map.barriers;
     escapeRow.hidden = !map.rescue;
     hazardRow.hidden = !map.hazards;
+    rewardRow.hidden = !map.rewards;
   }
   const fallButton = h('button', {
     class: 'btn', type: 'button', text: 'derrubar o portador', onclick: () => fallCarrier(camera.position),
@@ -1413,6 +1441,7 @@ export function createScenarioExplorer(
       doorsRow,
       escapeRow,
       hazardRow,
+      rewardRow,
       choiceRow<SkyChoice>('céu', SKY_CHOICES, () => sky, taking((v) => {
         sky = v;
         skyPickedAt = sceneNow;
@@ -1463,6 +1492,7 @@ export function createScenarioExplorer(
   holdCarrierFall();
   fallBurningCorpse();
   if (start.mode) setPreview(start.mode);
+  if (reward !== 'none') selectReward(reward);
   drawScenarioRows();
   resize();
   studio.start();
@@ -1527,8 +1557,10 @@ export function createScenarioExplorer(
       const facing = camera.getWorldDirection(new THREE.Vector3());
       escapeScene?.update(dt, camera.position);
       hazardScene?.update(dt, camera.position);
+      rewardScene?.update(reward, dt, camera.position, followed ?? undefined);
+      world.setBlackout(doors === 'dark' ? 1 : 0, dt, now / 1000);
       world.setBarriers(doorStates, Math.round(now / TICK_MS), doors !== 'dark');
-      world.setBlackout(doors === 'dark' ? 1 : 0);
+      world.setNitrogen(undefined, dt, now / 1000);
       world.update(dt, Math.round(now / TICK_MS), camera.position, { x: facing.x, z: facing.z, seconds: dt });
       if (world.watching()) {
         // Walking, the visitor is the walker in their own stance; flying, a standing figure under the camera.
@@ -1607,6 +1639,7 @@ export function createScenarioExplorer(
       sfx = undefined;
       escapeScene?.dispose();
       hazardScene?.dispose();
+      rewardScene?.dispose();
       disposeWorld();
     },
   };

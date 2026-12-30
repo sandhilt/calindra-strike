@@ -206,3 +206,21 @@ test('an unable survivor cannot pick up parts or cans, fill a can, or start pour
   ];
   assert.deepEqual(attempts.map((attempt) => attempt.kind), ['refused', 'refused', 'refused', 'refused']);
 });
+
+test('fuel jobs reserve space so a round cannot accumulate more than 16 cans', () => {
+  let state = startSupplies(spots, FIRST);
+  const fillers = Array.from({ length: 16 }, (_, i) => person(String(i), TANK));
+  for (const filler of fillers) state = done(beginFill(state, TANK, filler));
+  const extra = person('extra', TANK);
+  assert.deepEqual(beginFill(state, TANK, extra), { kind: 'refused', why: 'stock-full' });
+  state = run(state, FUEL_JOB_TICKS, fillers).state;
+  const departed = fillers.map(({ id, at }) => ({ id, at }));
+  state = run(state, 1, [], { departed }).state;
+  assert.equal(state.cans.length, 16);
+  assert.deepEqual(beginFill(state, TANK, extra), { kind: 'refused', why: 'stock-full' });
+  state = done(takeCan(state, extra));
+  const atPad = person(extra.id, PAD);
+  state = done(beginPour(state, PAD, atPad, true));
+  state = run(state, FUEL_JOB_TICKS, [atPad]).state;
+  assert.equal(beginFill(state, TANK, extra).kind, 'done');
+});

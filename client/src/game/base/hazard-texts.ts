@@ -76,7 +76,9 @@ export function hazardNotice(event: HazardEvent, places: BaseHazards, viewer: nu
     case 'refused':
       // The wire does not say which hazard refused; these say what the press did not do, in general words.
       return note(event.why === 'busy' ? 'Já há um perigo em andamento' : 'Nada a fazer aqui agora', 'warn');
-    case 'rubble': case 'lightning': case 'mine': case 'accident':
+    case 'drip':
+      return event.phase === 'hit' && event.target === viewer ? note('Pingou radiação em você', 'warn') : null;
+    case 'rubble': case 'lightning': case 'mine': case 'accident': case 'lamps':
       return null;
   }
 }
@@ -125,7 +127,7 @@ function sealCountdown(
 
 /** The sound a hazard event plays for `viewer`; `null` for the silent ones. The client maps each name to an `Sfx` call. */
 export type HazardSound =
-  | 'beep' | 'denied' | 'click' | 'boom' | 'arc' | 'rumble' | 'hiss' | 'splash' | 'crackle' | 'thunder' | 'mine-beep';
+  | 'beep' | 'denied' | 'click' | 'boom' | 'arc' | 'rumble' | 'hiss' | 'splash' | 'crackle' | 'thunder' | 'mine-beep' | 'drop' | 'power-down';
 
 export function hazardSound(event: HazardEvent, viewer: number): HazardSound | null {
   switch (event.kind) {
@@ -158,6 +160,10 @@ export function hazardSound(event: HazardEvent, viewer: number): HazardSound | n
       return event.target === viewer ? 'denied' : null;
     case 'refused':
       return 'denied';
+    case 'drip':
+      return event.phase === 'landed' ? 'drop' : null;
+    case 'lamps':
+      return 'power-down';
   }
 }
 
@@ -211,6 +217,8 @@ export function hazardSpot(event: HazardEvent, places: BaseHazards): Vec3 | null
       return places.mines[event.mine] ?? null;
     case 'lightning':
       return { x: event.x, y: event.y, z: event.z };
+    case 'drip':
+      return event.phase === 'landed' ? { x: event.x, y: event.y, z: event.z } : null;
     default:
       return null;
   }
@@ -235,7 +243,7 @@ export function hazardAnswerLine(choice: HazardChoice, state: HazardState, key: 
 export function hazardUseLine(
   places: BaseHazards, state: HazardState, user: HazardUser, key: string, rival = Infinity,
 ): { readonly distance: number; readonly line: string } | null {
-  const choice = hazardChoice(places, { shock: state.shock, quake: state.quake }, user, rival);
+  const choice = hazardChoice(places, state, user, rival);
   if (!choice) return null;
   return { distance: choice.distance, line: hazardAnswerLine(choice, state, key) };
 }

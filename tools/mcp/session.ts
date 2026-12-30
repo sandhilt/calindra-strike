@@ -87,7 +87,8 @@ function reachableIds(nav: NavGrid, start: NavNode): ReadonlySet<number> {
  */
 export function judgeMoveTo(nav: NavGrid, world: CollisionWorld, start: NavNode | null, x: number, z: number, floorY: number, askedY: number | undefined): MoveToVerdict {
   if (!start) return { kind: 'no-start' };
-  const stand = nav.standTarget(x, floorY, z);
+  // With no explicit floor, use the global nearest surface; the player's current floor must not hide a solid on another level.
+  const stand = nav.standTarget(x, floorY, z, askedY !== undefined);
   if (!stand) return { kind: 'no-ground' };
   if (!stand.node) return { kind: 'trapped', trappedAtY: stand.trappedAtY };
   const end = stand.node;

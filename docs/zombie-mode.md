@@ -1,0 +1,171 @@
+# Processo zumbi: decisions
+
+What the owner asked for and decided about the zombie mode and its two maps, so a later change does not undo it by accident. How the code works is in [game-modes.md](game-modes.md), the maps in [maps.md](maps.md), the bots in [bots-and-mcp.md](bots-and-mcp.md).
+
+Each section separates two kinds of rule. **Decided** came from the owner: ask before changing it. **Chosen** was picked while building it: it is a tuning value, free to change after play. When a later decision replaced an earlier one, only the later one is written here. All of them date from 2026-12-29. The mode is still being moved from a 3D preview into the game, so a rule here can be ahead of the code: [Status](#status) says what is missing.
+
+## Idea
+
+Decided:
+
+- The mode is **processo zumbi**. The survivors are the **Task Manager Force** and the zombies are the **Tsunami de zumbis**.
+- The goal is to survive and reboot the system.
+- The alarm says that the dog that eats branches is loose.
+- There are two maps: **Sala de Servidores** (a data centre with ducts) and **Base Militar** (a very dark military base).
+
+## Round
+
+Decided:
+
+- It opens as a lovely day with everything in order, and the players start in random places, apart from each other.
+- Somebody starts to cough, cannot run away, and becomes the first zombie. Then night falls gradually and stays until the round ends. This transition is required.
+- On the Base Militar, the survivors finish the mission and leave by helicopter.
+- Civilians must be evacuated too, and some of them are underground.
+- Everybody goes to the barracks to equip.
+
+Chosen: 18 s of calm, 12 s of cough, 70 s of dusk. No random accident happens before the first zombie rises. A base round lasts 8 minutes from that rise. A round there starts with the pistol only.
+
+## Zombies and infection
+
+Decided:
+
+- A zombie has an absurd amount of health but can be killed.
+- An ill person coughs more and more, falls, closes their eyes, and gets up infected. Contamination is a second way to fall ill. The infection stays as it was in the preview.
+- Many players must never sound like a choir: coughs, zombie talk and every other repeated sound are limited per listener.
+- Players and zombies use the game's own player model.
+- Zombies cannot use lifts. They change level through the ducts and pipes.
+- Only people close duct grilles.
+- Zombies talk to each other.
+- Only bots join the horde. A room full of people opens with one zombie, and the owner chose to judge that by playing.
+
+Chosen: 2000 health. A claw adds 18% to the meter. The antidote cures while the meter is not full. A zombie forces a shut door or grille in 25 s, so a group cannot lock itself in for good. One zombie conversation at a time in the whole map, silent beyond 900 units.
+
+## Looks
+
+Decided:
+
+- The base is dark, with emergency lights, blinking corridor lights and music from speakers. It also looks like a nuclear plant, with laboratories and danger signs.
+- Soldiers wear real camouflage: desert, forest, white, blue, and the dark green army uniform.
+- The Eitri mark is on uniforms and vehicles, and its colour follows the role: red on zombies, green on soldiers, white on scientists.
+- Tower searchlights never reach a closed place.
+- Sala de Servidores is closed and dark.
+- Assets stand well apart, crates are pallets, and signs mark restricted areas.
+- Wall slime looks liquid, like the lava of Forja: Vulcão.
+- Each kind of damage has its own symbol.
+
+## Around the base
+
+Decided:
+
+- The base stands in a desert, with gates to the outside, land mines round it, army trucks, jeeps, a tank and a heliport.
+- It has rain, snow that builds up on the ground, sandstorms, fog and other climates.
+- Lightning hits the lightning rods. Now and then it hits the ground and hurts whoever is near.
+- Jets and helicopters pass now and then, and are heard. They are independent and can come together. They can also fall, inside or outside the base.
+
+## Underground
+
+Decided:
+
+- A lift and straight ducts lead down to four levels. The lift never passes through the pipes.
+- The levels hold liquid nitrogen rooms, radiation, mine tunnels and groundwater. Parts of the mine are under water, and its lights fail or blink.
+- Each lift key has one job: the key that goes down always goes down.
+- A good event is hidden in the mines and underground.
+
+Chosen: the lift keys are `I` up, `,` down and `L` call, all remappable. The two side rooms of S1 open to the hall. The preview had left them shut, with the red card inside.
+
+## Doors and cards
+
+Decided:
+
+- There are panel doors, automatic doors and card doors.
+- A card room asks for its card at every door, the infirmary included.
+- Every room with a card holds something important. The warehouse has spare parts for the helicopter, and other parts are elsewhere.
+- Duct hatches are shut by default, and people can close them.
+- Lockers and the armoury hold different guns.
+
+Chosen:
+
+| Card | Opens |
+| --- | --- |
+| Red | infirmary |
+| Yellow | morgue, lift down to S3 |
+| Blue | warehouse and armoury |
+| Command | everything, lift down to S4 |
+
+One card of each kind is dealt to a new place every round, and each can always be reached. Leaving a room never asks for a card. The reactor, laboratory, barracks and bunker have none. A beam of light marks a card on the floor, because the owner could not find one.
+
+## Hazards
+
+Decided:
+
+- **Nothing burns or leaks for good.** Something breaks, falls, burns or spills at random, and is later back in its place. There are no bonfires. A drum leaks only when it tips over.
+- Nothing burns inside a compartment except in the fire event, because compartments have sprinklers. Nothing burns on radiation.
+- A fire's smoke goes from black to white.
+- **Short circuit:** the doors close to contain the fire, sprinklers run, and whoever is inside may die. The doors open later.
+- **Radiation spill:** the same pattern as the fire. Radiation also drips from the ceiling and seeps from the walls, with a Geiger counter.
+- **Blackout:** the whole base loses power and only emergency lights stay on, some of them red.
+- **Floodout:** water fills ducts, lifts and underground rooms.
+- **Earthquake** and **lava** are two events. They can come together or alone. Rubble blocks passages, and lava comes up through the floor drains.
+- **Electric shock:** the breaker is the fuse box the base already had, on a wall.
+- **Ducts** have events of their own, with several kinds of damage.
+
+Chosen: fire and spill never run together. Rubble blocks one tunnel and never both. The infirmary, morgue, warehouse, armoury, reactor and laboratory are the rooms that can seal, and their ducts are the way out.
+
+## Turrets and Code Red
+
+Decided:
+
+- Turrets really shoot, from a proper console.
+- They overheat now and then, smoke, and must be switched on again.
+- The alarm sounds only when somebody triggers it. This **Code Red** shuts every duct, arms the turrets and calls the helicopter. It has a cooldown and is available after the first zombie.
+
+Chosen: three posts (bunker, reactor, laboratory) and a cooldown of 150 s.
+
+## Helicopter
+
+Decided:
+
+- The parked helicopter stands still. Its blades wind up gradually when it is started.
+- It can break and need repair, or blow up. The smoke goes from grey to thick and dark, then to white. Later the wreck is gone, and another one comes after a call for help on the radio.
+- It needs fuel, which has to be fetched.
+- The satellite link can fail and must be repaired before the helicopter can be called.
+- The first plan asked for too many steps in a row, so the owner accepted looser numbers:
+
+| Rule | First plan | Now |
+| --- | --- | --- |
+| Fuel at the start of a round | 40%, two cans | 70%, one can |
+| Fuel in a replacement | back to 40% | keeps what was poured |
+| First breakdown after a landing | 150 to 240 s | 240 to 360 s |
+| Breakdowns that explode at once | 35% | 15% |
+| Falling on arrival | 12%, always | never the first of a round, then 12% |
+| Satellite failure | every 150 to 260 s, 3 times sooner in bad weather | every 240 to 400 s, 2 times sooner |
+
+Chosen: every civilian still alive must be aboard. A repair needs one specific part.
+
+## Rooms
+
+Decided:
+
+- The infirmary and the morgue have a random number of patients in the beds.
+- The reactor reacts, and a mini game links it to the being in the laboratory, with items from the laboratory and the warehouse.
+- The barracks have more furniture and something important inside.
+
+Chosen: the mini game stops a needle in the green three times. Winning keeps the turrets cool for 120 s and the player immune for 60 s. Losing brings a blackout and a spill. Patients are scenery, 0 to 4 in each room.
+
+## Radio
+
+Decided:
+
+- A radio talks now and then, as if to a support desk, and suffers interference.
+- The same speakers of the other maps play the ambient music.
+
+Chosen: the voice is synthetic babble with a caption, one at a time. The station is "Rádio Quarentena". It goes quiet in a blackout and lower while the radio talks.
+
+## Status
+
+On the branch `feat/zombie-mode`, 2026-12-29. Update this list as the parts land, and delete it when it is empty.
+
+- In the game: Sala de Servidores, the round, the infection, doors, cards, the lift, turrets, Code Red, the escape by helicopter, the hazards with the ceiling drips, the mine's lamps and water, the radio with its interference and music, zombies that talk to each other, and the desert weather, which stays out of closed rooms, and the rewards: guns, caches, finds, patients and the reactor's needle game, the detail of the nitrogen rooms, the wall furniture of the barracks, the door lamps and the lamps that stutter in a blackout.
+- Being moved from the preview: the barracks furniture that needs solids (card table, footlockers, south bunks), solids for the nitrogen tanks, and three rarer climates (hail, radioactive rain, dust devils).
+- Last, by the owner's choice: bots that finish the escape. They still lose almost every round on the Base Militar.
+- The mode goes into `main` only when all of it has moved.

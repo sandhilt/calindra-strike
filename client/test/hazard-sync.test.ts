@@ -90,7 +90,7 @@ test('the view draws the rule state: the fire is the short circuit, the flood it
   assert.deepEqual(pictures.flood, state.flood);
   assert.equal(pictures.tick, 99);
   assert.equal(pictures.powered, false);
-  assert.equal(pictures.drips, undefined, 'drips are not on the wire, so they stay at rest');
+  assert.deepEqual(pictures.drips, []);
 });
 
 test('a countdown reads whole seconds, never below zero', () => {

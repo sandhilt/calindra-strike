@@ -382,6 +382,23 @@ export const ZOMBIE_RESPAWN_TICKS = 5 * TICK_RATE; // 5 s
 export const ZOMBIE_SHARE = 0.6;
 /** Health a claw takes from a survivor before armour: low, so the infection (six claws) usually fills before the health runs out. */
 export const ZOMBIE_CLAW_DAMAGE = 12;
+/** Zombie talk (`zombie-talk.ts`): a line speaks for its length, between the min and max, then a pause before the next. Tuning values from the preview. */
+export const ZOMBIE_TALK_LINE_BASE_MS = 1150;
+export const ZOMBIE_TALK_LINE_PER_CHAR_MS = 36;
+export const ZOMBIE_TALK_LINE_MIN_MS = 1600;
+export const ZOMBIE_TALK_LINE_MAX_MS = 3000;
+export const ZOMBIE_TALK_GAP_MS = 350;
+/** Between two conversations of the whole map: a random wait from the min, up to the min plus the spread (tuning). */
+export const ZOMBIE_TALK_COOLDOWN_MIN_MS = 9_000;
+export const ZOMBIE_TALK_COOLDOWN_SPREAD_MS = 11_000;
+/** When no pair is free to talk, the map looks again after this long (tuning). */
+export const ZOMBIE_TALK_RETRY_MS = 2_500;
+/** A pair stands this close: at most this far apart, and within this height of each other (units, tuning). */
+export const ZOMBIE_TALK_PAIR_UNITS = 520;
+export const ZOMBIE_TALK_PAIR_HEIGHT_UNITS = 80;
+/** A line is heard and read only by a person this close on the same storey, never through a floor (units, tuning). */
+export const ZOMBIE_TALK_AUDIBLE_UNITS = 900;
+export const ZOMBIE_TALK_STOREY_UNITS = 110;
 /** The bite of the mode: false turns the infection off, and a claw then only hurts. */
 export const INFECTION_ENABLED: boolean = true;
 export const INFECTION_CLAW_PERCENT = 18; // what one claw adds to the victim's meter

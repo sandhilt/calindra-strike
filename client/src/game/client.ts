@@ -125,6 +125,10 @@ import {
   type HazardEvent,
   type HazardRows,
   type HazardState,
+  type BaseRewards,
+  type RewardEvent,
+  type RewardRows,
+  type RewardState,
   escapeChoice,
   escapeStateOf,
   readEscape,
@@ -141,10 +145,14 @@ import {
 } from '@calindra-strike/shared';
 import { baseTableOf, baseViewOf, lowestFloorOf, type BaseView } from './base/sync.ts';
 import { escapeAnswerLine, missingLine, pickUseLine, type UseLine } from './base/escape-prompts.ts';
+import { fieldRadioLine } from './base/radio-desk.ts';
+import { RadioDeskSync } from './base/radio-desk-sync.ts';
 import { EscapeSync } from './base/escape-sync.ts';
 import { CrowdGate, crowdShare, escapeNotice, HARM_CAUSE, HARM_SHOW_MS, NOTICE_COLOUR, type EscapeNotice } from './base/escape-texts.ts';
+import { viewerUnderwater } from './base/underwater.ts';
 import { EscapeScene } from './render/base-escape-scene.ts';
 import { HazardsView } from './render/base-hazards.ts';
+import { RewardsView } from './render/base-rewards.ts';
 import {
   HazardSync, hazardMetersOf, hazardPicturesOf, hazardQuakeOffset, hazardSolidsOf, hazardStateOf, hulksOf, tickAt,
 } from './base/hazard-sync.ts';
@@ -152,6 +160,11 @@ import {
   FIRE_CRACKLE_SECONDS, FLOOD_RUSH_SECONDS, geigerRate, HAZARD_METER_COLOUR, hazardCountdownLine, hazardMeterLabel, hazardNotice,
   hazardSound, hazardSpot, hazardUseLine, roomSpot, type HazardSound,
 } from './base/hazard-texts.ts';
+import { RewardSync, rewardHud } from './base/reward-sync.ts';
+import { rewardPrompt } from './base/reward-prompts.ts';
+import {
+  armingLine, findChime, rewardChips, rewardNotice, rewardSound, rewardSpot, type RewardSound,
+} from './base/reward-texts.ts';
 import { CAB_NOTICE_MS, cabLine, callLine, inCabOf, LIFT_ANSWER_WINDOW_MS, LIFT_CALL_REACH_UNITS, usePrompt, zombiePanelLine, type CabKeys } from './base/prompts.ts';
 import { accessGranted, askingName, BLACKOUT_CAPTION, blackoutCountdown, CARD_META, cardPicked, deniedText, liftRefusalText, POWER_BACK_CAPTION, spotName, stopName } from './base/texts.ts';
 import * as THREE from 'three';
@@ -186,6 +199,7 @@ import { VolcanoLife } from './render/volcano-life-view.ts';
 import { LavaSplashes } from './render/lava-splash-view.ts';
 import { SPLASHES_PER_ROUND, firstLavaHit, impactInLava, lavaBoxesOf, type Vec3 } from './lava-splash.ts';
 import { floodReaches } from '@calindra-strike/shared';
+import { nearestFieldRadio, radioWantsHelicopter } from '@calindra-strike/shared';
 import { weatherVolumeFromWelcome } from '@calindra-strike/shared';
 import { SMALL_ERUPTION_HEARD_UNITS, SmallEruptions } from './render/volcano-life.ts';
 import type { VolcanoFrame } from './render/world.ts';
@@ -230,7 +244,7 @@ import { FPS_HINT_TEXT, FpsHintWatch } from './fps-hint.ts';
 import { LightRt, readGpuFacts } from './render/light-rt.ts';
 import { QUALITY, renderPixelRatio, type Quality } from './render/quality.ts';
 import { DAY_EXPOSURE, type DayLook, buildLooks, createLook, dimForSolarEclipse, lookAt, viewHemiScale } from './render/day-look.ts';
-import { gradeForWeather } from './render/weather-look.ts';
+import { easeShelter, gradeForWeather, shelterWeather } from './render/weather-look.ts';
 import { advanceCloudDrift, createCloudDrift } from './render/cloud-drift.ts';
 import { fogVisibility } from './render/fog-visibility.ts';
 import { flashLevel } from './render/weather-motion.ts';
@@ -244,10 +258,12 @@ import { NO_OUTFIT, lavaDrains, onDuct, type OutfitId } from '@calindra-strike/s
 import { avatarsNeedRebuild, sidesRepainted } from './look-rebuild.ts';
 import { AntidoteView } from './render/antidote.ts';
 import { CoughChoir, type Cougher } from './cough-choir.ts';
-import { spawnsOnFoot } from '@calindra-strike/shared';
+import { ZombieTalkCues } from './zombie-talk.ts';
+import { ZombieTalkBubble } from './render/zombie-talk-bubble.ts';
+import { spawnsOnFoot, talkHeard, type ZombieTalkRow } from '@calindra-strike/shared';
 import { infectionHud, rebootProgress, ZOMBIE_MOON, zombiePrompt, zombieRole, zombieSkyCycle, zombieStatus } from './zombie.ts';
 import { ALARM_CAPTION, ALARM_SECONDS, ALARM_SPEECH, ALARM_WAILS, alarmTitle } from './alarm.ts';
-import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
+import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, roundClimateAt, scheduledClimateOf, thunderDelaySeconds, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
 import { pistolLoading, type PistolHand } from './render/dual-pistols.ts';
 import { PodiumScene } from './render/podium.ts';
@@ -398,6 +414,10 @@ const DAY_PHASE_NOTICE: Readonly<Record<DayPhase, string>> = { day: 'amanheceu',
 const stationTracks = new StationTracks<AudioBuffer>((src) => fetch(src));
 
 /** How often the weather bed (rain hiss, wind) is updated, in ms: the HUD rate, not per frame. */
+/** A roof this far above the viewer still shelters them (units, tuning value). */
+const ROOF_REACH_UNITS = 600;
+/** Reward sounds with no place in the world: only the player who made them hears them. */
+const OWN_REWARD_SOUNDS: ReadonlySet<RewardSound> = new Set(['deploy', 'pickup', 'beep', 'denied', 'click']);
 const WEATHER_BED_REFRESH_MS = 250;
 
 export class ClientGame {
@@ -434,6 +454,9 @@ export class ClientGame {
   private readonly weatherCycle: WeatherCycle = createWeatherCycle();
   private readonly galeCall = new GaleCall();
   private readonly weatherLevels: WeatherMix = createWeatherMix();
+  /** On the base, how far the viewer is under a roof (`easeShelter`), and when it was last eased. */
+  private shelter = 0;
+  private shelterAt = 0;
   private readonly lightning: Lightning = createLightning();
   private readonly lightningProbe: WeatherCycle = createWeatherCycle();
   private lightningHeard = -1;
@@ -577,6 +600,8 @@ export class ClientGame {
   private blackoutEndsAt = 0;
   /** The escape by helicopter on the base: its snapshots, its scene, the crowd rule of its sounds, and the harm shown last. */
   private readonly escape = new EscapeSync();
+  /** The base's two-way radio: the desk's lines, the caption, the static and the station's duck. Made with the sound. */
+  private desk: RadioDeskSync | null = null;
   private escapeScene?: EscapeScene;
   private readonly escapeCrowd = new CrowdGate();
   private harmShown: { readonly icon: string; readonly word: string; readonly until: number } | null = null;
@@ -589,6 +614,11 @@ export class ClientGame {
   /** The crowd rule of the hazards' sounds, the timers of the ones that repeat, and the Geiger counter's next click. */
   private readonly hazardCrowd = new CrowdGate();
   private readonly hazardTimers = new Map<string, number>();
+  /** The base's rewards: their snapshot aged to the clock, their view, the find that chimed last, and the crowd rule of their sounds. */
+  private readonly rewards = new RewardSync();
+  private rewardsView?: RewardsView;
+  private rewardsChimed: string | null = null;
+  private readonly rewardCrowd = new CrowdGate();
   private geigerDue = 0;
   private rotorLoop?: RotorLoop;
   /** Whether each passing aircraft was in the air at the last frame, so its sound starts once per pass. */
@@ -596,6 +626,10 @@ export class ClientGame {
   /** Processo zumbi: the server ms the viewer's own cough began, 0 while they are not coughing. */
   private myCoughAt = 0;
   private readonly choir = new CoughChoir();
+  /** Processo zumbi: the line on the air (`zt`), its cues, and the caption that shows it over the speaker. */
+  private talkRow: ZombieTalkRow | null = null;
+  private readonly talkCues = new ZombieTalkCues();
+  private readonly talkBubble = new ZombieTalkBubble();
   /** Whether each supply stand of the map is full, from the last snapshot. */
   private supplyFull: boolean[] = [];
 
@@ -696,6 +730,7 @@ export class ClientGame {
     this.input.onKey = (code, down, e) => this.onKey(code, down, e);
     this.hud = new Hud(container, settings.bindings);
     this.sfx = new Sfx(settings.volume, settings.soundPack);
+    this.desk = new RadioDeskSync(this.sfx);
     this.sfx.setMusicVolume(settings.musicVolume);
     this.sfx.setWeatherVolume(weatherVolumeFromWelcome(welcome.weatherVolumeMax));
     this.sfx.setAnnouncer(settings.announcer);
@@ -703,7 +738,7 @@ export class ClientGame {
     this.view = new ViewModel(PLAYER_COLORS[settings.color], settings.quality);
     this.view.setLeftHanded(settings.leftHanded);
     this.applyQuality();
-    this.scene.add(this.camera, this.muzzleLight);
+    this.scene.add(this.camera, this.muzzleLight, this.talkBubble.sprite);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04, 0.1, 100, { size: QUALITY[settings.quality].envMapPx }).texture;
     this.view.setEnvironment(env);
@@ -873,6 +908,7 @@ export class ClientGame {
     this.view.setQuality(quality);
     this.escapeScene?.setQuality(profile);
     this.hazardsView?.setQuality(profile);
+    this.rewardsView?.setQuality(profile);
     if (this.world) {
       applyShadowQuality(this.world.sun, profile);
       this.world.setQuality(profile);
@@ -984,15 +1020,18 @@ export class ClientGame {
    */
   private lightWeather(world: WorldView, look: DayLook, now: number, pool: WeatherPoolId): void {
     const seed = this.match.weatherSeed ?? 0;
-    weatherAt(now, pool, this.weatherCycle, seed);
+    // A processo zumbi round is a clear day until its first zombie rises (`roundClimateAt`).
+    const climateAt = roundClimateAt(scheduledClimateOf(pool, seed), this.zombieRound?.phase === 'calm');
+    climateAt(now, this.weatherCycle);
     if (this.galeCall.step(this.weatherCycle) && !this.podiumActive) {
       this.hud.announce(GALE_CALL);
       this.sfx.galeCall();
     }
     weatherMix(this.weatherCycle, this.weatherLevels);
+    if (this.map.rescue) this.shelterViewer(now);
     world.setWeather(this.weatherLevels, snowCoverAt(this.map, now, seed));
     world.setClouds(this.weatherLevels.cloud, advanceCloudDrift(this.cloudDrift, this.weatherLevels.wind, now));
-    const struck = lightningAt(now, this.lightning, scheduledClimateOf(pool, seed), this.lightningProbe);
+    const struck = lightningAt(now, this.lightning, climateAt, this.lightningProbe);
     const { lightning } = this.weatherLevels;
     if (struck && lightning > 0 && this.lightning.strike !== this.lightningHeard) {
       this.lightningHeard = this.lightning.strike;
@@ -1001,6 +1040,15 @@ export class ClientGame {
     }
     const flash = struck ? flashLevel(this.lightning.sinceMs) * lightning : 0;
     gradeForWeather(look, this.weatherLevels, flash);
+  }
+
+  /** The base's closed rooms and storeys keep the sandstorm and the fog outside. */
+  private shelterViewer(now: number): void {
+    const eye = this.camera.position;
+    const roofed = this.collision.trace(eye.x, eye.y, eye.z, 0, 1, 0, ROOF_REACH_UNITS) !== null;
+    this.shelter = easeShelter(this.shelter, roofed, (now - this.shelterAt) / 1000);
+    this.shelterAt = now;
+    shelterWeather(this.weatherLevels, this.shelter);
   }
 
   /**
@@ -1222,6 +1270,14 @@ export class ClientGame {
     this.hazardSolids = [];
     this.hazardsShown = false;
     this.hazardTimers.clear();
+    this.rewardsView?.dispose();
+    this.rewardsView = this.map.rewards ? new RewardsView(this.map.rewards, QUALITY[this.settings.quality]) : undefined;
+    if (this.rewardsView) {
+      this.rewardsView.group.visible = false;
+      this.scene.add(this.rewardsView.group);
+    }
+    this.rewards.reset();
+    this.rewardsChimed = null;
     this.geigerDue = 0;
     this.flying = { jet: false, heli: false };
     this.rotorLoop?.stop();
@@ -1508,8 +1564,11 @@ export class ClientGame {
     this.antidoteReady = (this.map.antidotes ?? []).map((_, at) => (m.an?.[at] ?? 0) === 0);
     this.onBase(m.ba, m.bc);
     this.onEscape(m.es);
+    this.desk?.onSnapshot(m.dk, m.rf);
     this.onHazards(m.hz);
+    this.onRewards(m.rw);
     this.zombieRound = this.match.mode === 'zumbi' && this.match.phase === 'live' ? m.zu ?? null : null;
+    this.onZombieTalk(this.zombieRound ? m.zt ?? null : null);
     this.infection = this.zombieRound ? m.inf : undefined;
     this.lootSpots = m.lb.flatMap((row) => { const spot = lootFromRow(row); return spot ? [spot] : []; });
     this.lootView?.sync(this.lootSpots);
@@ -1785,6 +1844,9 @@ export class ClientGame {
         break;
       case 'hazard':
         this.onHazardEvent(e.ev);
+        break;
+      case 'reward':
+        this.rewards.event(e.ev);
         break;
       case 'turret-fired': case 'turret-overheated': case 'turret-jam-ready': case 'turret-restarted': case 'console':
       case 'side-armed': case 'turrets-armed': case 'code-red': case 'code-red-ended': case 'satellite-down': case 'call-queued':
@@ -2287,6 +2349,9 @@ export class ClientGame {
         this.hazardsView?.update({}, dt, this.camera.position);
         this.hazardsShown = false;
       }
+      this.world?.setMineFailure(null);
+      this.world?.setNitrogen(undefined, dt, this.elapsed);
+      this.hud.setUnderwater(false);
       this.hud.setHazardLine(null);
       this.hud.setHazardMeters([]);
       return;
@@ -2295,8 +2360,12 @@ export class ClientGame {
     const state = hazardStateOf(rows, places);
     this.hazardState = state;
     this.hazardsShown = true;
+    this.world?.setNitrogen(state.nitrogen, dt, this.elapsed);
     this.hazardsView?.update(hazardPicturesOf(state, { tick: tickAt(now), powered: (this.base?.blackoutMs ?? 0) === 0 }), dt, this.camera.position);
+    const { failure } = state.lamps;
+    this.world?.setMineFailure(failure && { startTick: this.liftTick() - failure.age, x: failure.x, z: failure.z, seed: failure.seed });
     this.hud.setHazardLine(hazardCountdownLine(state, places));
+    this.hud.setUnderwater(this.alive && !this.spectator && viewerUnderwater(places, state.flood, this.me, this.me.stance !== STANCE.STAND));
     const body = this.alive && !this.spectator ? state.bodies.find((b) => b.id === this.myId) : undefined;
     if (body) {
       this.hud.setHazardMeters(hazardMetersOf(body).map((m) => ({ label: hazardMeterLabel(m.key, body), share: m.share, colour: HAZARD_METER_COLOUR[m.key] })));
@@ -2380,6 +2449,12 @@ export class ClientGame {
       case 'splash':
         this.sfx.splash(true, pos);
         break;
+      case 'drop':
+        this.sfx.splash(false, pos);
+        break;
+      case 'power-down':
+        this.sfx.powerDown();
+        break;
       case 'crackle':
         this.sfx.burnCrackle(pos);
         break;
@@ -2394,6 +2469,96 @@ export class ClientGame {
         break;
       }
     }
+  }
+
+  /** The base's rewards from the snapshot: the rows of the round, or nothing once the round is over. */
+  private onRewards(rows: RewardRows | undefined): void {
+    const places = this.map.rewards;
+    if (!rows || !places) {
+      this.rewards.reset();
+      this.rewardsChimed = null;
+      return;
+    }
+    this.rewards.push(rows, places, this.serverNow());
+  }
+
+  /** Each frame: the rewards as the snapshots age to, their view, the HUD's needle, chips and objective, and the find's chime. */
+  private updateRewards(dt: number): void {
+    const now = this.serverNow();
+    for (const ev of this.rewards.takeEvents()) this.onRewardEvent(ev);
+    const places = this.map.rewards;
+    const state = places ? this.rewards.sample(now) : null;
+    if (!places || !state || !this.rewardsView) {
+      if (this.rewardsView) this.rewardsView.group.visible = false;
+      this.hud.setRewardNeedle(null);
+      this.hud.setRewardChips([]);
+      this.hud.setObjective(null);
+      return;
+    }
+    this.rewardsView.group.visible = true;
+    this.rewardsView.update(state, dt, this.camera.position);
+    const hud = rewardHud(state, this.alive && !this.spectator ? this.myId : -1);
+    this.hud.setRewardNeedle(hud.needle);
+    this.hud.setRewardChips(rewardChips(hud));
+    this.hud.setObjective(armingLine({
+      survivor: this.survivorOnBase(), pistolOnly: this.me.primary === WEAPON.HAMMER, active: state.active,
+    }));
+    this.chimeFind(state, places, now);
+  }
+
+  /** The hidden find's soft chime, once per find, placed at its nook, when the viewer comes near it. */
+  private chimeFind(state: RewardState, places: BaseRewards, now: number): void {
+    if (!state.boon) this.rewardsChimed = null;
+    if (!this.alive || this.spectator) return;
+    const due = findChime(state, places, this.me, this.rewardsChimed);
+    if (due && this.rewardCrowd.allow('chime', now)) {
+      this.rewardsChimed = due.key;
+      this.sfx.loot(due.spot);
+    }
+  }
+
+  /** A reward's event: its notice for the viewer, and its sound where it happened, through the crowd rule. */
+  private onRewardEvent(ev: RewardEvent): void {
+    const places = this.map.rewards;
+    if (!places) return;
+    const notice = rewardNotice(ev, this.myId);
+    if (notice) this.hud.info(notice.text, NOTICE_COLOUR[notice.tone]);
+    const sound = rewardSound(ev);
+    const own = 'target' in ev && ev.target === this.myId;
+    if (sound && (own || !OWN_REWARD_SOUNDS.has(sound))) this.playRewardSound(sound, rewardSpot(ev, places), this.serverNow());
+  }
+
+  /** One reward sound, placed where it happened; `at` null plays it at the viewer. */
+  private playRewardSound(kind: RewardSound, at: Vec3 | null, now: number): void {
+    if (!this.rewardCrowd.allow(kind, now)) return;
+    const pos = at ? { x: at.x, y: at.y, z: at.z } : null;
+    switch (kind) {
+      case 'deploy': this.sfx.deploy(); break;
+      case 'loot': this.sfx.loot(pos); break;
+      case 'pickup': this.sfx.bagTake(false); break;
+      case 'rumble': this.sfx.rumble(pos); break;
+      case 'boom': this.sfx.boom(pos); break;
+      case 'beep': this.sfx.beep(true); break;
+      case 'denied': this.sfx.denied(); break;
+      case 'click': this.sfx.click(); break;
+      case 'fanfare': this.sfx.fanfare(); break;
+    }
+  }
+
+  /** The reward place USE would act on for the viewer, with its distance: the same `rewardChoice` the server runs. */
+  private rewardPressLine(s: PlayerState): UseLine | null {
+    const places = this.map.rewards;
+    const state = this.rewards.latest;
+    if (!places || !state || !this.alive || this.spectator) return null;
+    const user = {
+      id: this.myId, x: s.x, y: s.y, z: s.z, alive: true, zombie: this.myTeam === ZOMBIE_TEAM, onFoot: !s.fallen && !s.dropping,
+    };
+    return rewardPrompt(places, state, user, this.controlLabels.use);
+  }
+
+  /** The viewer is alive, not a spectator and a survivor on a map with rewards in processo zumbi: the one who starts unarmed (`Game.startsUnarmed`). */
+  private survivorOnBase(): boolean {
+    return this.map.rewards !== undefined && this.match.mode === 'zumbi' && this.alive && this.spectator === null && this.myTeam !== ZOMBIE_TEAM;
   }
 
   /** The escape's events: a notice for the viewer, and its sound through the crowd rule. Shots are sounds only. */
@@ -2461,6 +2626,25 @@ export class ClientGame {
     const choice = escapeChoice(table, state, user, this.rivalDistance(s));
     if (!choice) return null;
     return { distance: choice.distance, line: escapeAnswerLine(choice, table, state, { key: this.controlLabels.use, viewer: user.id }) };
+  }
+
+  /** The field radio's line for the viewer: a press at the nearest radio in reach, asking for the helicopter when it is the one to ask. */
+  private fieldRadioUseLine(s: PlayerState): UseLine | null {
+    const table = this.map.rescue;
+    if (!table || !this.alive || this.spectator || this.myTeam === ZOMBIE_TEAM) return null;
+    const view = this.escape.latest;
+    const state = view ? escapeStateOf(view, table, { powered: (this.base?.blackoutMs ?? 0) === 0, tick: this.liftTick() }) : null;
+    return fieldRadioLine({
+      key: this.controlLabels.use,
+      distance: nearestFieldRadio(table.radios, s),
+      talking: this.desk?.isTalking ?? false,
+      asksHelicopter: state !== null && radioWantsHelicopter(state),
+    });
+  }
+
+  /** Each frame: the radio's static, the station's duck and the set's dip. Only the base has a radio. */
+  private updateDesk(dt: number): void {
+    this.desk?.update(dt, this.camera.position, this.map.rescue?.radios ?? [], { active: this.base !== null, powered: (this.base?.blackoutMs ?? 0) === 0 });
   }
 
   /** The hazard place USE would act on for the viewer, with its distance: the same `hazardChoice` the server runs. Null for zombies and the fallen. */
@@ -2542,9 +2726,11 @@ export class ClientGame {
         const text = def.kind === 'grille' ? `Os zumbis arrombaram a grade ${def.name}` : `Os zumbis arrombaram a porta ${def.name}`;
         this.hud.info(text, '#ff5b4d');
         this.sfx.barrierBroken(def);
+        this.world?.breakBarrier(e.index);
         return;
       }
       case 'denied':
+        if (e.door !== undefined) this.world?.refuseBarrier(e.door);
         if (e.id !== this.myId) return;
         this.onDenied(e);
         return;
@@ -2635,7 +2821,7 @@ export class ClientGame {
     const baseLine: UseLine | null = choice
       ? { distance: choice.distance, line: usePrompt(choice, this.baseTable, { key: this.controlLabels.use, spot: (card) => this.spotOf(card) }) }
       : null;
-    const line = pickUseLine(baseLine, this.escapeUseLine(s), this.hazardPressLine(s));
+    const line = pickUseLine(baseLine, this.escapeUseLine(s), this.hazardPressLine(s), this.fieldRadioUseLine(s), this.rewardPressLine(s));
     if (line) return line;
     if (user.zombie) return zombiePanelLine(this.baseTable, this.baseWorld(view), user);
     return this.callLineAt(s, view, keys);
@@ -2682,6 +2868,8 @@ export class ClientGame {
    */
   private leaveZombieRound(): void {
     this.zombieRound = null;
+    this.rewards.reset();
+    this.rewardsChimed = null;
     this.infection = undefined;
     this.myCoughAt = 0;
     this.choir.clear();
@@ -3653,6 +3841,7 @@ export class ClientGame {
     this.shakeCamera();
     this.updateRemotes(dt);
     this.updateCoughs();
+    this.updateZombieTalk();
     this.updateCarrapetaView();
     this.updateBurn(dt);
     for (const a of this.airdrops.values()) a.update(dt, this.elapsed, this.camera.position);
@@ -3664,7 +3853,9 @@ export class ClientGame {
     this.colleaguesView?.update(this.lunch?.colleagues ?? [], dt);
     this.lunchTargetView?.update(this.lunchTarget(), this.elapsed);
     this.updateEscape(dt);
+    this.updateDesk(dt);
     this.updateHazards(dt);
+    this.updateRewards(dt);
     const places = this.bomb ? bombPlaces(this.map, this.bombBases, this.bomb.attackers) : undefined;
     this.bombRenderer?.update(this.bomb, this.serverNow(), this.elapsed, this.camera.position, this.carrierPose,
       places);
@@ -3679,9 +3870,9 @@ export class ClientGame {
       const facing = this.camera.getWorldDirection(v3b);
       if (this.base) {
         // The doors and the called cabs are drawn where the prediction has them, so what a player sees is what they walk into.
+        this.world.setBlackout(this.base.blackoutMs, dt, frameSeconds);
         this.world.setBarriers(this.collision.barriers, this.liftTick(), this.base.blackoutMs === 0);
         this.world.setLiftTrips(this.collision.liftTrips);
-        this.world.setBlackout(this.base.blackoutMs);
       }
       this.world.update(dt, this.liftTick(), this.camera.position, { x: facing.x, z: facing.z, seconds: frameSeconds });
       if (this.world.watching()) this.world.watch(this.watchedPeople(), this.sightLine);
@@ -4115,6 +4306,38 @@ export class ClientGame {
     for (const id of this.choir.step(now, coughers)) this.sfx.cough(this.playerPosition(id));
   }
 
+  /**
+   * Zombie talk (`zombie-talk.ts`): a line that comes on the air is captioned, and voiced where its speaker is heard. A
+   * round that ends silences the voice. The caption itself follows the line in `updateZombieTalk`.
+   */
+  private onZombieTalk(row: ZombieTalkRow | null): void {
+    this.talkRow = row;
+    const cue = this.talkCues.next(row);
+    if (cue) {
+      this.talkBubble.say(cue.text);
+      const at = this.playerPosition(cue.speaker);
+      if (at && this.heardHere(at)) this.sfx.zombieTalk(at, cue.text, cue.speaker);
+    }
+    if (!this.zombieRound) this.sfx.silenceTalk();
+  }
+
+  /** The caption sits over its speaker while the speaker is heard here, and is hidden otherwise or between lines. */
+  private updateZombieTalk(): void {
+    const row = this.talkRow;
+    const at = row ? this.playerPosition(row[0]) : null;
+    if (!at || !this.heardHere(at)) {
+      this.talkBubble.hide();
+      return;
+    }
+    this.talkBubble.place(at);
+  }
+
+  /** Whether a body standing at `at` is heard from the camera: the same storey and close enough (`talkHeard`). */
+  private heardHere(at: { readonly x: number; readonly y: number; readonly z: number }): boolean {
+    const eye = this.camera.position;
+    return talkHeard({ id: -1, x: at.x, y: at.y, z: at.z }, { id: this.myId, x: eye.x, y: eye.y, z: eye.z });
+  }
+
   /** Snapshots only carry the reload flag, so another player's reload is timed locally from the moment it turns on. */
   private remoteReloadSounds(r: Remote, s: Snap): void {
     const nowTicks = performance.now() / TICK_MS;
@@ -4227,8 +4450,10 @@ export class ClientGame {
     }
 
     hud.setVitals(Math.max(0, Math.ceil(s.health)), Math.ceil(s.armor));
+    // A survivor on the base starts with the hammer as primary and the sidearm alone: slot 1 reads empty until a gun is armed.
+    const primaryEmpty = this.survivorOnBase() && s.primary === WEAPON.HAMMER;
     const slots = [
-      { key: this.controlLabels.primary, label: weaponDef(s.primary).tag, active: s.weapon === s.primary },
+      { key: this.controlLabels.primary, label: primaryEmpty ? '' : weaponDef(s.primary).tag, active: s.weapon === s.primary },
       { key: this.controlLabels.secondary, label: weaponDef(s.secondary).tag, active: s.weapon === s.secondary },
       { key: this.controlLabels.melee, label: weaponDef(WEAPON.HAMMER).tag, active: s.weapon === WEAPON.HAMMER },
     ];

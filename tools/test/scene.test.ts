@@ -86,6 +86,21 @@ test('get_state reports a jammed gun in hand and the raps it still needs', () =>
   assert.equal(renderView(v, { kind: 'idle' }).you.jammed, false, 'the hammer in hand is not jammed');
 });
 
+test('get_state exposes the support desk and only zombie talk the viewer can hear', () => {
+  const v = welcome({ t: 'welcome', spectators: [], id: 1, time: 2000, match: { phase: 'live', mode: 'zumbi', map: 0, endsAt: 100, teams: [], limit: 0, weaponJam: false }, roster: [[1, 'Survivor', 1, 0, 0], [2, 'Zombie', 2, 1, 0]], token: '', maxPlayers: 10, spectator: null, ready: { kind: 'confirmed' }, idleKickMs: null, idleKickWarmupMs: null });
+  v.self = createPlayerState();
+  v.self.dropping = false;
+  v.desk = [4, 0, 0, 2500];
+  v.radioInterference = 35;
+  v.zombieTalk = [2, 0, 7];
+  v.peers = [{ id: 2, name: 'Zombie', team: 1, enemy: true, alive: true, x: 20, y: 0, z: 0, yaw: 0, pitch: 0, flags: 0, weapon: 0, lean: 0 }];
+  const state = renderView(v, { kind: 'idle' });
+  assert.deepEqual(state.radio, { supportDesk: { speaker: 'base', text: 'Suporte, aqui é a base. Os zumbis tomaram o pátio, câmbio.', secondsLeft: 0.5 }, interferencePercent: 35 });
+  assert.equal((state.zombieTalk as { text: string } | null)?.text, 'Você ainda tá respondendo?');
+  v.peers[0].x = 2000;
+  assert.equal(renderView(v, { kind: 'idle' }).zombieTalk, null);
+});
+
 test('get_state reports whether the feet stand in lava on the volcano map', () => {
   const volcano = getMaps().findIndex((map) => map.id === 'forja-vulcao');
   const v = welcome({ t: 'welcome', spectators: [], id: 1, time: 0, match: { phase: 'live', mode: 'ffa', map: volcano, endsAt: 100, teams: [], limit: 0, weaponJam: false }, roster: [], token: '', maxPlayers: 10, spectator: null, ready: { kind: 'confirmed' }, idleKickMs: null, idleKickWarmupMs: null });

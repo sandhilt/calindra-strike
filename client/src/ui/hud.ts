@@ -4,6 +4,7 @@ import { BLACK_FRIDAY_PITCH, type BombRole, type CarryNotice } from '../game/bom
 import { CARRAPETA_BANNERS, CARRAPETA_SYMBOL, type CarrapetaBanner } from '../game/carrapeta.ts';
 import type { FlagAlert } from '../game/flags.ts';
 import type { ExpressTag } from '../game/express.ts';
+import type { RewardNeedleHud } from '../game/base/reward-sync.ts';
 import { FRIENDLY_FIRE_HINT, FRIENDLY_FIRE_LABEL } from '../game/friendly-fire.ts';
 import { LAVA_DEATH_BY, LAVA_FEED_VERB } from '../game/lava-kill.ts';
 import { dropEventBanner, emptyEventSlot, finishEventBanner, offerEventBanner, type EventBannerSlot, type EventSkin } from '../game/event-banner.ts';
@@ -189,9 +190,22 @@ export class Hud {
   /** The base's cards in hand and the blackout countdown: hidden with null (see `setBaseStatus`). */
   private readonly baseStatus = h('div', { class: 'base-status', role: 'status', hidden: true });
   /** The countdown of a sealed room, in one line (`setHazardLine`). */
+  /** The teal veil over the view while the viewer's head is under water (`setUnderwater`). */
+  private readonly underwater = h('div', { class: 'underwater-veil', hidden: true });
   private readonly hazardLine = h('div', { class: 'hazard-line', role: 'status', hidden: true });
   /** The viewer's own air, dose and cold (`setHazardMeters`). */
   private readonly hazardMeters = h('div', { class: 'hazard-meters', hidden: true });
+  /** The survivor's one objective on the base (`setObjective`). */
+  private readonly objectiveLine = h('div', { class: 'objective-line', role: 'status', hidden: true });
+  /** The reactor's needle game, for the one who plays it (`setRewardNeedle`): the green zone, the needle, the hits so far. */
+  private readonly needleZone = h('i', { class: 'reward-needle-zone' });
+  private readonly needlePointer = h('i', { class: 'reward-needle-pointer' });
+  private readonly needleLabel = h('span', { class: 'reward-needle-label' });
+  private readonly rewardNeedle = h('div', { class: 'reward-needle glass', role: 'status', hidden: true }, [
+    this.needleLabel, h('div', { class: 'reward-needle-track' }, [this.needleZone, this.needlePointer]),
+  ]);
+  /** The viewer's active buffs, heat and items in hand (`setRewardChips`). */
+  private readonly rewardChips = h('div', { class: 'reward-chips', role: 'status', hidden: true });
   private readonly plantFill = h('i', { style: 'width:0%' });
   private readonly plantBar = h('div', { class: 'bomb-bar glass hidden' }, [this.plantFill]);
   private readonly activityLabel = h('span', { class: 'activity-label' });
@@ -336,6 +350,7 @@ export class Hud {
       this.hitm.append(l);
     }
     this.root.append(
+      this.underwater,
       this.vignette,
       this.protect,
       this.scope,
@@ -351,6 +366,9 @@ export class Hud {
       this.baseStatus,
       this.hazardLine,
       this.hazardMeters,
+      this.objectiveLine,
+      this.rewardNeedle,
+      this.rewardChips,
       this.jamNotice,
       this.eventBanner,
       this.lunchBanner,
@@ -805,6 +823,10 @@ export class Hud {
     });
   }
 
+  setUnderwater(under: boolean): void {
+    this.underwater.hidden = !under;
+  }
+
   /** The viewer's own meters, each a label and a bar filled to its share; an empty list hides the row. */
   setHazardMeters(meters: readonly { readonly label: string; readonly share: number; readonly colour: string }[]): void {
     this.set('hazard-meters', JSON.stringify(meters), () => {
@@ -813,6 +835,34 @@ export class Hud {
         h('span', { text: m.label }),
         h('div', { class: 'hz-bar' }, [h('i', { style: `width:${Math.round(m.share * 100)}%;background:${m.colour}` })]),
       ])));
+    });
+  }
+
+  /** The survivor's objective line on the base. Null hides it. */
+  setObjective(text: string | null): void {
+    this.set('objective', text ?? '', () => {
+      this.objectiveLine.hidden = text === null;
+      this.objectiveLine.textContent = text ?? '';
+    });
+  }
+
+  /** The needle bar for the one who plays the reactor's game; null hides it. The needle moves each frame as the phase blends. */
+  setRewardNeedle(needle: RewardNeedleHud | null): void {
+    this.set('reward-needle', JSON.stringify(needle), () => {
+      this.rewardNeedle.hidden = needle === null;
+      if (!needle) return;
+      this.needleLabel.textContent = `Reator: acertos ${needle.hits}/${needle.needed}`;
+      this.needleZone.style.left = `${Math.round(needle.green * 100)}%`;
+      this.needleZone.style.width = `${Math.round(needle.zone * 100)}%`;
+      this.needlePointer.style.left = `${Math.round(needle.at * 100)}%`;
+    });
+  }
+
+  /** The viewer's reward chips, one text each; an empty list hides the row. */
+  setRewardChips(chips: readonly string[]): void {
+    this.set('reward-chips', JSON.stringify(chips), () => {
+      this.rewardChips.hidden = chips.length === 0;
+      this.rewardChips.replaceChildren(...chips.map((text) => h('span', { class: 'reward-chip', text })));
     });
   }
 
@@ -991,7 +1041,11 @@ export class Hud {
       else this.ammoCount.replaceChildren(String(mag), h('small', { text: ` / ${reserve}` }));
       if (capacity !== null) this.ammoCount.append(h('small', { class: 'ammo-capacity', text: `pente máx. ${capacity}` }));
       this.ammoCount.classList.toggle('empty', !noAmmo && mag === 0);
-      this.slotsEl.replaceChildren(...slots.map((s) => h('div', { class: `slot glass${s.active ? ' active' : ''}`, text: `${s.key} ${s.label}` })));
+      // A slot with no label reads empty: the survivor's primary slot while the hammer is the only weapon.
+      this.slotsEl.replaceChildren(...slots.map((s) => h('div', {
+        class: `slot glass${s.active ? ' active' : ''}${s.label ? '' : ' empty'}`,
+        text: s.label ? `${s.key} ${s.label}` : s.key,
+      })));
     });
   }
 

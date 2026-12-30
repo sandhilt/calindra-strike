@@ -80,8 +80,8 @@ test('a hazard event is heard from its room, its cable or its valve', () => {
 });
 
 test('the press line names the valve\'s action from the flood state, with the viewer\'s key', () => {
-  const filling = readHazards({ f: [0.2, 1] }, places);
-  const drained = readHazards({}, places);
+  const filling = readHazards({ u: 1, f: [0.2, 1] }, places);
+  const drained = readHazards({ u: 1 }, places);
   const valve = { x: places.valve.at.x, y: places.valve.at.y, z: places.valve.at.z, zombie: false };
   assert.equal(hazardUseLine(places, filling, valve, 'F')?.line, 'F fecha a válvula');
   assert.equal(hazardUseLine(places, drained, valve, 'F')?.line, 'F abre a válvula e inunda tudo');

@@ -1,3 +1,8 @@
+import { BaseCryoView } from './base-cryo.ts';
+import { DoorPanelLamps } from './base-door-lamps.ts';
+import { BaseDormView } from './base-dorm.ts';
+import { PowerStutter } from './base-power-stutter.ts';
+import { TICK_RATE, type NitrogenState } from '@calindra-strike/shared';
 import { createLavaPools } from './lava-pool-view.ts';
 import { PLATFORM_TOP } from './lava-pool.ts';
 import type { EruptionView } from '../eruption.ts';
@@ -18,7 +23,7 @@ import { SnowView } from './snow.ts';
 import { WeatherView } from './weather-view.ts';
 import { WetGround } from './wet-ground.ts';
 import { BarrierView } from './barriers.ts';
-import { SceneryView } from './base-scenery.ts';
+import { SceneryView, type MineFailureView } from './base-scenery.ts';
 import { VehiclesView } from './base-vehicles.ts';
 import { BaseCardsView } from './base-cards.ts';
 import { ambientLightShare, isEmergencyLight, lightShare } from '../base/blackout.ts';
@@ -182,7 +187,15 @@ export interface WorldView {
   /** The cards lying on the floor, drawn where they lie; a kind that is not on the floor is hidden. */
   setLyingCards(items: readonly CardItem[]): void;
   /** Milliseconds of blackout left (0 with the power): ordinary lights and glows drop to a twentieth, emergency red stays. */
-  setBlackout(ms: number): void;
+  setBlackout(ms: number, dt: number, seconds: number): void;
+  /** A door refused somebody: its lamp blinks red. */
+  refuseBarrier(index: number): void;
+  /** The zombies forced a door open: its lamp stays amber until it shuts. */
+  breakBarrier(index: number): void;
+  /** The nitrogen leak the wall monitors of S2 read, or undefined at rest. */
+  setNitrogen(nitrogen: NitrogenState | undefined, dt: number, seconds: number): void;
+  /** The failure of the mine's lamps, or null while none runs. */
+  setMineFailure(failure: MineFailureView | null): void;
   /** Tells the security cameras who stands where (feet) and whether a wall lies between two points; call before `update`. */
   watch(people: readonly Watched[], clear: SightLine): void;
   /** Whether any camera in this world can use `watch` now. */
@@ -530,6 +543,26 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   if (baseCards) group.add(baseCards.group);
   if (barriers) group.add(barriers.group);
   const vehicles = map.scenery ? new VehiclesView(map.scenery.vehicles, profile) : undefined;
+  let mineFailure: MineFailureView | null = null;
+  const doorLamps = map.barriers && barriers ? new DoorPanelLamps(map.barriers, barriers.group) : undefined;
+  const stutter = map.access ? new PowerStutter() : undefined;
+  /** While the lamps stutter, whether the power reads as on; null leaves it to the snapshot. */
+  let stutterPowered: boolean | null = null;
+  let doorSeconds = 0;
+  const dorm = map.id === 'base' ? new BaseDormView() : undefined;
+  if (dorm) group.add(dorm.group);
+  let cryo: BaseCryoView | undefined;
+  function setCryoQuality(quality: QualityProfile): void {
+    if (!map.hazards || quality.cryoDetail === (cryo !== undefined)) {
+      cryo?.setQuality(quality);
+      return;
+    }
+    if (cryo) group.remove(cryo.group);
+    cryo?.dispose();
+    cryo = quality.cryoDetail ? new BaseCryoView(map.hazards, quality) : undefined;
+    if (cryo) group.add(cryo.group);
+  }
+  setCryoQuality(profile);
   const signsAndLamps = map.scenery ? new SceneryView(map.scenery, profile) : undefined;
   if (vehicles) group.add(vehicles.group);
   if (signsAndLamps) group.add(signsAndLamps.group);
@@ -743,17 +776,35 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     setLyingCards(items) {
       baseCards?.sync(items);
     },
-    setBlackout(ms) {
-      const share = lightShare(ms);
+    setMineFailure(failure) {
+      mineFailure = failure;
+    },
+    setBlackout(ms, dt, seconds) {
+      const frame = stutter?.update(ms, dt, seconds);
+      stutterPowered = frame?.stuttering ? frame.powered : null;
+      const share = frame?.lightShare ?? lightShare(ms);
       if (share === blackoutShare) return;
       blackoutShare = share;
-      ambientShare = ambientLightShare(ms);
+      ambientShare = frame?.ambientShare ?? ambientLightShare(ms);
+      dorm?.update(ms <= 0, share);
       if (lastLook) writeGlows(lastLook);
     },
     setBarriers(states, serverTick, powered) {
-      barriers?.update(states, serverTick, powered);
-      vehicles?.update(serverTick, powered);
-      signsAndLamps?.update(serverTick, powered);
+      const lit = stutterPowered ?? powered;
+      doorSeconds = serverTick / TICK_RATE;
+      barriers?.update(states, serverTick, lit);
+      doorLamps?.update(states, doorSeconds, lit);
+      vehicles?.update(serverTick, lit);
+      signsAndLamps?.update(serverTick, lit, mineFailure);
+    },
+    refuseBarrier(index) {
+      doorLamps?.refuse(index, doorSeconds);
+    },
+    breakBarrier(index) {
+      doorLamps?.markBroken(index);
+    },
+    setNitrogen(nitrogen, dt, seconds) {
+      cryo?.update(nitrogen, dt, seconds);
     },
     watching: () => props.watching(),
     watch(people, clear) {
@@ -770,6 +821,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       props.setQuality(next);
       vehicles?.setQuality(next);
       signsAndLamps?.setQuality(next);
+      setCryoQuality(next);
       setSnowQuality(next);
       setWeatherQuality(next);
       setLavaQuality(next);
@@ -784,6 +836,9 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     dispose() {
       barriers?.dispose();
       vehicles?.dispose();
+      doorLamps?.dispose();
+      dorm?.dispose();
+      cryo?.dispose();
       signsAndLamps?.dispose();
       baseCards?.dispose();
       snow?.dispose();

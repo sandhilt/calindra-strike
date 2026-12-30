@@ -832,7 +832,7 @@ export class BarrierView {
 
   private buildGrille(def: BarrierDef, root: THREE.Group): BarrierRig {
     // Preview grilles run along local +x from the hinge and swing into +z; turning by -PI/2 aligns `along: 'z'` with the duct mouth.
-    if (def.along === 'z') root.rotation.y = -Math.PI / 2;
+    root.rotation.y = def.swingYaw ?? (def.along === 'z' ? -Math.PI / 2 : 0);
     const grilleH = Math.max(8, def.height - GRILLE_CLEARANCE_UNITS * 2);
     const sizeKey = `${def.width}x${grilleH}`;
     const frameMat = this.material('grille-frame', () => new THREE.MeshStandardMaterial({

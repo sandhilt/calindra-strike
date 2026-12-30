@@ -26,7 +26,8 @@ const SHOCK_SPARKS_BASE = 28;
 
 const REST_ANGLE = -0.7; // The preview leaves each door ajar by about 40 degrees.
 const BREAKER_DOOR_COLOR = 0x4b5551;
-const BREAKER_OK_COLOR = 0x58ff8a;
+/** Multiplies the door's own paint, so white leaves the steel and its yellow plate as they are. */
+const BREAKER_OK_COLOR = 0xffffff;
 const BREAKER_ALERT_COLOR = 0xff3b24;
 const BREAKER_CUT_COLOR = 0x495250;
 const CABLE_RUBBER_COLOR = 0x1b1e20;

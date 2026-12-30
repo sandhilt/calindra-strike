@@ -161,6 +161,8 @@ export class MapBuilder {
         return { ...p, x, z, x2, z2 };
       }
       case 'alarmBeacon':
+        return p.yaw === undefined ? { ...p, x, z } : { ...p, x, z, yaw: p.yaw - turn };
+      case 'alarmSiren':
       case 'ceilingFan':
       case 'fountain':
         return { ...p, x, z };

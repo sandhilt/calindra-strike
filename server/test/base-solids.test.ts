@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getMaps } from '@calindra-strike/shared';
+import { CollisionWorld, getMaps, STAND_HEIGHT } from '@calindra-strike/shared';
 import { BASE_FURNITURE } from '../../shared/src/maps/base/furniture.ts';
 import { BARRACKS_OPEN_FURNITURE } from '../../shared/src/maps/base/rooms.ts';
 
@@ -57,4 +57,32 @@ test('furniture, both barracks, the reactor and specimen tank have collision-onl
   }
   proxy(1411.2, 0, 0, 100, 150, 100);
   proxy(-1411.2, 0, 120, 36, 150, 36);
+});
+
+test('escape equipment blocks a standing hull with a collision-only footprint', () => {
+  const escape = baseMap.rescue!;
+  const world = new CollisionWorld(baseMap);
+  for (const [items, hx, hz, height] of [
+    [escape.codeRedPosts, 14, 14, 53],
+    [[escape.satellite], 32, 28, 73],
+    [escape.fuelTanks, 26, 44, 58],
+  ] as const) {
+    for (const { x, y, z } of items) {
+      assert.ok(baseMap.boxes.some((box) => box.solid && !box.visible
+        && box.min.x === x - hx && box.max.x === x + hx
+        && box.min.z === z - hz && box.max.z === z + hz
+        && box.min.y === y && box.max.y === y + height), `collision footprint at ${x}, ${y}, ${z}`);
+      assert.ok(world.hullOverlaps(x, y + 0.1, z, STAND_HEIGHT));
+    }
+  }
+});
+
+test('S4 containment cage blocks the intact sides and rear and allows entry through the broken front', () => {
+  const world = new CollisionWorld(baseMap);
+  for (const [x, z] of [[-11, -92], [-92, 11], [92, -11]]) {
+    assert.ok(world.hullOverlaps(x, -859.9, z, STAND_HEIGHT), `intact cage wall at ${x}, ${z}`);
+  }
+  for (let z = 120; z >= 0; z -= 4) {
+    assert.ok(!world.hullOverlaps(Math.tan(0.12) * z, -859.9, z, STAND_HEIGHT), `front approach at z=${z}`);
+  }
 });

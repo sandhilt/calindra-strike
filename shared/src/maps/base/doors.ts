@@ -6,10 +6,10 @@ type Doorway = Omit<BarrierDef, 'y' | 'height' | 'name'> & {
   readonly names: readonly [authored: string, mirrored: string];
   readonly mirroredCard?: CardId;
 };
-type Grille = Pick<BarrierDef, 'name' | 'x' | 'y' | 'z' | 'along'> & { readonly height: number };
+type Grille = Pick<BarrierDef, 'name' | 'x' | 'y' | 'z' | 'along' | 'height'> & { readonly swingYaw: number };
 
 const DOOR_HEIGHT = 112;
-const GRILLE_WIDTH = 60.2;
+const GRILLE_WIDTH = 54;
 /** Mouths of the ducts between levels are taller than the vents. */
 const DUCT_GRILLE_HEIGHT = 58;
 const VENT_GRILLE_HEIGHT = 39;
@@ -35,15 +35,15 @@ export const DOORWAYS: readonly Doorway[] = [
 ];
 
 const GRILLES: readonly Grille[] = [
-  { name: 'do subsolo', x: 730.8, y: 0, z: 975.8, along: 'x', height: DUCT_GRILLE_HEIGHT },
-  { name: 'do S2', x: 131.6, y: -200, z: -240.8, along: 'z', height: DUCT_GRILLE_HEIGHT },
-  { name: 'do S3', x: -131.6, y: -420, z: -240.8, along: 'z', height: DUCT_GRILLE_HEIGHT },
-  { name: 'do S4', x: 131.6, y: -640, z: -240.8, along: 'z', height: DUCT_GRILLE_HEIGHT },
-  { name: 'de ventilação', x: 446.6, y: 0, z: 240.8, along: 'z', height: VENT_GRILLE_HEIGHT },
-  { name: 'de ventilação', x: 1689.8, y: 0, z: 184.8, along: 'z', height: VENT_GRILLE_HEIGHT },
-  { name: 'de ventilação', x: -1229.2, y: 0, z: -1401.4, along: 'x', height: VENT_GRILLE_HEIGHT },
-  { name: 'de ventilação', x: -410.2, y: 0, z: -1775.2, along: 'z', height: VENT_GRILLE_HEIGHT },
-  { name: 'da galeria', x: 240.8, y: 0, z: -1509.2, along: 'x', height: VENT_GRILLE_HEIGHT },
+  { name: 'do subsolo', x: 730.8, y: 0, z: 987, along: 'x', swingYaw: 0, height: DUCT_GRILLE_HEIGHT },
+  { name: 'do S2', x: 121, y: -200, z: -240.8, along: 'z', swingYaw: -Math.PI / 2, height: DUCT_GRILLE_HEIGHT },
+  { name: 'do S3', x: -121, y: -420, z: -240.8, along: 'z', swingYaw: Math.PI / 2, height: DUCT_GRILLE_HEIGHT },
+  { name: 'do S4', x: 121, y: -640, z: -240.8, along: 'z', swingYaw: -Math.PI / 2, height: DUCT_GRILLE_HEIGHT },
+  { name: 'de ventilação', x: 446.6, y: 0, z: 240.8, along: 'z', swingYaw: -Math.PI / 2, height: VENT_GRILLE_HEIGHT },
+  { name: 'de ventilação', x: 1689.8, y: 0, z: 184.8, along: 'z', swingYaw: -Math.PI / 2, height: VENT_GRILLE_HEIGHT },
+  { name: 'de ventilação', x: -1229.2, y: 0, z: -1401.4, along: 'x', swingYaw: 0, height: VENT_GRILLE_HEIGHT },
+  { name: 'de ventilação', x: -410.2, y: 0, z: -1775.2, along: 'z', swingYaw: -Math.PI / 2, height: VENT_GRILLE_HEIGHT },
+  { name: 'da galeria', x: 240.8, y: 0, z: -1509.2, along: 'x', swingYaw: 0, height: VENT_GRILLE_HEIGHT },
 ];
 
 /** Every barrier of the base: the authored half, then its mirror in the same order. */
@@ -54,6 +54,9 @@ export const BASE_BARRIERS: readonly BarrierDef[] = [0, 1].flatMap((half) => {
       ...door, name: names[half], y: 0, height, x: door.x * side, z: door.z * side,
       card: half === 1 ? mirroredCard ?? card : card,
     })),
-    ...GRILLES.map((grille): BarrierDef => ({ ...grille, kind: 'grille', width: GRILLE_WIDTH, x: grille.x * side, z: grille.z * side })),
+    ...GRILLES.map((grille): BarrierDef => ({
+      ...grille, kind: 'grille', width: GRILLE_WIDTH, x: grille.x * side, z: grille.z * side,
+      swingYaw: grille.swingYaw + half * Math.PI,
+    })),
   ];
 });

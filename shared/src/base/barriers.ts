@@ -15,6 +15,8 @@ export interface BarrierDef extends Vec3 {
   readonly name: string;
   /** Its opening runs along this axis. `x`, `y`, `z` is the middle of the threshold. */
   readonly along: 'x' | 'z';
+  /** Grille root yaw, with local +z pointing into the swing. */
+  readonly swingYaw?: number;
   readonly width: number;
   readonly height: number;
   /** The card that opens it from outside; only on `card` barriers. */

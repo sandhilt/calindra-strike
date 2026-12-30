@@ -1,3 +1,4 @@
+import { BASE_SCENERY } from './scenery.ts';
 import { type BaseGeometry, scale } from './geometry.ts';
 import { BASE_HAZARDS } from './hazards.ts';
 
@@ -129,7 +130,7 @@ function firstFloor(b: BaseGeometry): void {
   ]) b.box(x1, y, z1, x2, top, z2, CONCRETE);
   b.box(500, y + DUCT_HEIGHT, 346, 544, top, 362, CONCRETE);
   b.box(110, y, 70, 150, top, 110, '#59614f');
-  b.box(-210, y, 190, -70, y + 4, 300, WARNING, { look: true, mat: 'concrete' });
+  b.box(-210, y, 196, -70, y + 4, 300, WARNING, { look: true, mat: 'concrete' });
   b.box(-200, y, 200, -80, y + 80, 290, '#5b6b3b', { ghost: true, mat: 'container' });
   b.box(250, -66, 250, 756, -54, 262, '#7f98a3', { look: true, mat: 'metal' });
   b.box(250, -66, 268, 756, -54, 280, '#c8472f', { look: true, mat: 'metal' });
@@ -158,6 +159,12 @@ export function addUnderground(b: BaseGeometry): void {
     }
     for (const [index, y] of UNDERGROUND_FLOORS.slice(0, -1).entries()) levelDuct(b, y, index === 1 ? -1 : 1);
   });
+
+  const { x: cageX, y: cageY, z: cageZ, height: cageHeight } = BASE_SCENERY.cage;
+  // The strips approximate the three intact walls at the cage's authored yaw and leave the broken front open.
+  for (const [x, z, width, depth] of [[-11, -92, 200, 28], [-92, 11, 28, 200], [92, -11, 28, 200]]) {
+    b.builder.block(cageX + x, cageZ + z, width, depth, cageHeight, 'metal', cageY, { visible: false });
+  }
 
   // Freestanding equipment uses world coordinates shared with the hazard layout and leaves the surrounding routes open.
   for (const at of BASE_HAZARDS.nitrogenTanks) {

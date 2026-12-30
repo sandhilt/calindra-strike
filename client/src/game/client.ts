@@ -2311,6 +2311,7 @@ export class ClientGame {
 
   /** The siren, the spoken warning and the caption. The speech rides the radio channel, so it never cuts the announcer. */
   private onAlarm(e: AlarmEvent): void {
+    this.world?.startAlarm(ALARM_SECONDS);
     this.sfx.siren(ALARM_SECONDS, ALARM_WAILS);
     if (this.settings.radioVoice) this.speakRadio(ALARM_SPEECH, this.settings.volume);
     this.hud.announceAlarm(alarmTitle(e.what), ALARM_CAPTION, ALARM_SECONDS * 1000);

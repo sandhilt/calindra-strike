@@ -156,7 +156,7 @@ test('every ceiling lamp hangs under a solid ceiling, clear of all solids, acros
   }
 });
 
-test('the dog broken cage stands on S4 floor, under S4 ceiling, and clear of all solids', () => {
+test('the dog broken cage stands on S4 floor, under S4 ceiling, and clear of other visible geometry', () => {
   const { cage } = BASE_SCENERY;
   assert.equal(cage.y, -860, 'cage stands on S4 floor');
 
@@ -171,7 +171,7 @@ test('the dog broken cage stands on S4 floor, under S4 ceiling, and clear of all
   );
   assert.ok(ceiling, 'solid S4 ceiling sits above the cage');
 
-  const footprintClear = allSolids.every(
+  const footprintClear = visibleSolids.filter((box) => box.visible).every(
     (b) =>
       b.max.x <= cage.x - cage.halfExtent
       || b.min.x >= cage.x + cage.halfExtent
@@ -180,5 +180,5 @@ test('the dog broken cage stands on S4 floor, under S4 ceiling, and clear of all
       || b.max.y <= cage.y + 0.1
       || b.min.y >= cage.y + cage.height - 0.1,
   );
-  assert.equal(footprintClear, true, 'cage volume intersects no map solid');
+  assert.equal(footprintClear, true, 'cage volume intersects no visible map solid');
 });

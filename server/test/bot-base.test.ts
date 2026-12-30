@@ -106,7 +106,7 @@ const seconds = (s: number): number => Math.round(s * TICK_RATE);
 describe('the door toll a route pays', () => {
   const panel = barriers[indexOf('panel', 'do bunker', -168)];
   const card = barriers[indexOf('card', 'da enfermaria', 408.8)];
-  const grille = barriers[indexOf('grille', 'do S2', 131.6)];
+  const grille = barriers[indexOf('grille', 'do S2', 121)];
   const auto = barriers[indexOf('auto', 'do alojamento', -1153.6)];
   const closed = { open: false, since: 0, from: 0, health: BARRIER_HEALTH_SECONDS, sealed: false, sensed: 0 };
   const person = { zombie: false, held: [] as readonly CardId[], powered: true };

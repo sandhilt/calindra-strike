@@ -100,8 +100,9 @@ export interface LiftStopDoor {
  * The client keeps one builder per kind (`PROP_BUILDERS`), so a new kind fails the typecheck until it is drawn.
  */
 export type MapProp =
-  | { kind: 'alarmBeacon'; x: number; y: number; z: number }
-  | { kind: 'ductGrille'; x: number; y: number; z: number; yaw: number }
+  | { kind: 'alarmBeacon'; x: number; y: number; z: number; yaw?: number }
+  | { kind: 'alarmSiren'; x: number; y: number; z: number }
+  | { kind: 'ductGrille'; x: number; y: number; z: number; yaw: number; height?: number }
   | { kind: 'saleEasel'; brand: SaleBrand; x: number; y: number; z: number; yaw: number; percent: number }
   | { kind: 'saleRibbon'; x: number; y: number; z: number; yaw: number; width: number; height: number; brand: SaleBrand }
   | { kind: 'recycleBin'; x: number; y: number; z: number; yaw: number }

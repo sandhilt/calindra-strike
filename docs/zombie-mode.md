@@ -73,6 +73,7 @@ Decided:
 - It has rain, snow that builds up on the ground, sandstorms, fog and other climates.
 - The land mines are a real danger: the gates open and people can walk out to the mines (the owner, 2026-12-30).
 - Lightning hits the lightning rods. Now and then it hits the ground and hurts whoever is near.
+- Four cooling towers, as tall as the base is wide, stand in the desert beyond the walkable edge, with vapour going up from their tops (`base-yard.ts`, look only). Nobody can walk to them.
 - Jets and helicopters pass now and then, and are heard. They are independent and can come together. They can also fall, inside or outside the base.
 
 Chosen: the two vehicle gates slide open and shut at their keypads, without a card, as in the preview. They need power, take about 1.6 s to let somebody through, and zombies claw a shut one down in 25 s like a door. Outside, people can walk a strip of 736 units up to a barbed wire fence. The HUD warns at 170 units from an armed mine (`Mina por perto. Olhe para o chão.`) and at 75 (`MINA NO SEU PÉ!`). A mine does up to 130 to a person and 1500 to a zombie, so a chase across the field can pay off. The road straight out of each gate has no mines. Rounds open inside the walls, and survivor bots never go out.

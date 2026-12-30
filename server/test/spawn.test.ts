@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { CollisionWorld, MapBuilder, WEAPON, type GameMode } from '@calindra-strike/shared';
+import { CollisionWorld, MapBuilder, SPAWN_MIN_ENEMY_DISTANCE_UNITS, WEAPON, type GameMode } from '@calindra-strike/shared';
 import { Game } from '../src/game.ts';
 
 function setup(modes: GameMode) {
@@ -23,7 +23,7 @@ function join(game: Game, name: string) {
   return player;
 }
 
-it('respawns behind a wall even when an exposed landing is farther from the enemy', () => {
+it('does not respawn next to an enemy behind a wall when an exposed landing is farther away', () => {
   const { game, rolls } = setup('ffa');
   const enemy = join(game, 'Enemy');
   const player = join(game, 'Player');
@@ -41,7 +41,10 @@ it('respawns behind a wall even when an exposed landing is farther from the enem
   game.update();
 
   assert.ok(player.alive);
-  assert.deepEqual([player.state.x, player.state.y, player.state.z], [300, game.map.dropHeight, 0]);
+  assert.notEqual(player.state.x, 300, 'the hidden spot 300 units out, behind the wall, is closer than the floor');
+  const landedFromEnemy = Math.hypot(player.state.x - enemy.state.x, player.state.z - enemy.state.z);
+  assert.ok(landedFromEnemy >= SPAWN_MIN_ENEMY_DISTANCE_UNITS, `landed ${landedFromEnemy} units from the enemy`);
+  assert.equal(player.state.y, game.map.dropHeight);
 });
 
 it('keeps TDM spawns in each team’s half', () => {

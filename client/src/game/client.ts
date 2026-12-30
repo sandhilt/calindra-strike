@@ -203,6 +203,7 @@ import { SHEET_UNITS, createCraterGlow, createEruptionLava, type CraterGlow, typ
 import { VolcanoLife } from './render/volcano-life-view.ts';
 import { LavaSplashes } from './render/lava-splash-view.ts';
 import { SPLASHES_PER_ROUND, firstLavaHit, impactInLava, lavaBoxesOf, type Vec3 } from './lava-splash.ts';
+import { GURGLE_SECONDS, lavaBubbling, nearestLavaDrain } from './lava-gurgle.ts';
 import { floodReaches } from '@calindra-strike/shared';
 import { nearestFieldRadio, radioWantsHelicopter } from '@calindra-strike/shared';
 import { weatherVolumeFromWelcome } from '@calindra-strike/shared';
@@ -2503,6 +2504,10 @@ export class ClientGame {
 
   /** The sounds a hazard repeats while it runs: a fire crackles in its room, the flood rushes at the valve. */
   private hazardRepeats(state: HazardState, places: BaseHazards, dt: number, now: number): void {
+    if (lavaBubbling(state.lava) && this.every('lavaBubbling', GURGLE_SECONDS, dt)) {
+      const drain = nearestLavaDrain(places.lava.drains, places.lava.floorY, this.camera.position);
+      if (drain) this.sfx.eruptionGurgle([drain]);
+    }
     if (state.short.phase === 'sealed' && this.every('crackle', FIRE_CRACKLE_SECONDS, dt)) {
       this.playHazardSound('crackle', roomSpot(places, state.short.room), now);
     }

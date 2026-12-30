@@ -2,6 +2,7 @@
  * The bubbles of the gurgle under a draining grate, with no WebAudio import: a pop every so often, dense while the lava first
  * pours and thinning out as the fall ends. `random` is injected so the schedule is testable.
  */
+import { lavaReach, type LavaState } from '@calindra-strike/shared';
 import { DRAIN_FALL_MS } from './render/lava-drain-look.ts';
 
 /** How long the gurgle lasts: the lava's fall through the grate (seconds). */
@@ -32,4 +33,22 @@ export function gurgleBubbles(random: () => number, seconds = GURGLE_SECONDS): B
     gap *= GAP_GROWTH;
   }
   return bubbles;
+}
+
+/** Lava stands on the base's floor while an eruption lifts it and until the water hardens it: only then does it bubble. */
+export function lavaBubbling(state: LavaState): boolean {
+  return !state.cooled && lavaReach(state.clock) > 0;
+}
+
+/** The floor drain the lava bubbles up through that is nearest the listener, at the floor's height; null without drains. */
+export function nearestLavaDrain(drains: readonly { readonly x: number; readonly z: number }[], floorY: number, at: { readonly x: number; readonly z: number }): { x: number; y: number; z: number } | null {
+  let best: { x: number; z: number } | null = null;
+  let bestDistance = Infinity;
+  for (const drain of drains) {
+    const distance = Math.hypot(drain.x - at.x, drain.z - at.z);
+    if (distance >= bestDistance) continue;
+    best = drain;
+    bestDistance = distance;
+  }
+  return best ? { x: best.x, y: floorY, z: best.z } : null;
 }

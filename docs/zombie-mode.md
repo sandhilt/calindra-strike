@@ -140,6 +140,8 @@ Chosen (sound): a leak hisses at its source while it runs: a radioactive spill, 
 
 Chosen (sound): the loose cable hums at its spot while it is loose, and stops when the breaker cuts it. Client only.
 
+Chosen (sound): lava that stands on the base floor bubbles at the nearest drain, while it stands and until the water hardens it. Client only.
+
 ## Turrets and Code Red
 
 Decided:

@@ -4,7 +4,7 @@ import {
   getMaps, restingBarrier, TICK_MS, type BaseAccess, type BaseSnapshot, type BaseTable, type BaseUser, type BaseWorld,
   type LiftTrip, type MapDef, type UseChoice,
 } from '@calindra-strike/shared';
-import { cabLine, callLine, inCabOf, usePrompt, zombiePanelLine, type CabKeys } from '../src/game/base/prompts.ts';
+import { cabLine, callLine, canCallCab, inCabOf, usePrompt, zombiePanelLine, type CabKeys } from '../src/game/base/prompts.ts';
 import { baseViewOf, liftTripsOf, lowestFloorOf } from '../src/game/base/sync.ts';
 import { accessGranted, blackoutCountdown, CARD_META, cardPicked, deniedText, liftRefusalText, missingCardText, stopName } from '../src/game/base/texts.ts';
 import { ambientLightShare, BLACKOUT_LIGHT_SHARE, isEmergencyLight, lightShare } from '../src/game/base/blackout.ts';
@@ -27,7 +27,7 @@ function worldOf(map: MapDef, powered = true): BaseWorld {
   return { barriers: (map.barriers ?? []).map(restingBarrier), cards: [], powered, tick: 0 };
 }
 
-const KEYS: CabKeys = { up: 'I', down: 'K', call: 'L' };
+const KEYS: CabKeys = { up: 'Q', down: 'E', call: 'F' };
 const SPOT = (): string => 'no reator';
 
 test('the card lines name the card and where it was last seen', () => {
@@ -110,7 +110,11 @@ test('the call line says what the button does, or why the cab will not come now'
   assert.equal(callLine({ powered: false, cabBusy: false, atFloor: false, keys: KEYS }), 'Elevador sem energia');
   assert.equal(callLine({ powered: true, cabBusy: false, atFloor: true, keys: KEYS }), 'Entre no elevador');
   assert.equal(callLine({ powered: true, cabBusy: true, atFloor: false, keys: KEYS }), 'O elevador está vindo');
-  assert.equal(callLine({ powered: true, cabBusy: false, atFloor: false, keys: KEYS }), 'L chama o elevador');
+  assert.equal(callLine({ powered: true, cabBusy: false, atFloor: false, keys: KEYS }), 'F chama o elevador');
+  assert.equal(canCallCab({ powered: true, cabBusy: false, atFloor: false }), true);
+  for (const idle of [{ powered: false, cabBusy: false, atFloor: false }, { powered: true, cabBusy: true, atFloor: false }, { powered: true, cabBusy: false, atFloor: true }]) {
+    assert.equal(canCallCab(idle), false, 'the key keeps its other job when a call would do nothing');
+  }
 });
 
 test('the cab line names the floor, both buttons and the card a lower stop still needs', () => {
@@ -126,12 +130,12 @@ test('the cab line names the floor, both buttons and the card a lower stop still
     cardRules: map.access?.liftCards ?? [], keys: KEYS, powered: true, refusal: null,
   };
   const topLine = cabLine(input);
-  assert.ok(topLine.startsWith(`${floors(top)} · K desce ao `), topLine);
+  assert.ok(topLine.startsWith(`${floors(top)} · E desce ao `), topLine);
 
   const bottom = lift.stops[0];
   const belowMaster = cabLine({ ...input, trip: { from: bottom, to: bottom, departs: 0 }, y: bottom });
-  assert.ok(belowMaster.includes('I sobe ao '), belowMaster);
-  assert.ok(!belowMaster.includes('K '), belowMaster);
+  assert.ok(belowMaster.includes('Q sobe ao '), belowMaster);
+  assert.ok(!belowMaster.includes('E desce'), belowMaster);
 
   const refused = cabLine({ ...input, refusal: 'Elevador sem energia' });
   assert.ok(refused.endsWith(' · Elevador sem energia'), refused);

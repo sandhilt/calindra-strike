@@ -1301,6 +1301,14 @@ input:focus-visible {
   transition: opacity 0.4s;
 }
 
+/* The infection in first person (`sick-view.ts`): a sick green veil, red for a zombie, and the eyelids over it. */
+.sick-veil, .eyelid { position: absolute; left: 0; right: 0; pointer-events: none; }
+.sick-veil { inset: 0; opacity: 0; background: radial-gradient(transparent 35%, #4c7a1099); }
+.sick-veil.zombie { background: radial-gradient(#ff20101c, #7a0000aa); }
+.eyelid { height: 0; background: #050302; }
+.eyelid.top { top: 0; border-radius: 0 0 50% 50% / 0 0 60px 60px; }
+.eyelid.bottom { bottom: 0; border-radius: 50% 50% 0 0 / 60px 60px 0 0; }
+
 .protect-vignette {
   position: absolute;
   inset: 0;
@@ -1562,6 +1570,18 @@ input:focus-visible {
   box-shadow: 0 0 18px var(--marker-glow, rgba(165, 250, 0, 0.8));
   font-weight: 900;
   font-family: var(--font);
+}
+
+/* A healthy survivor a zombie senses through the walls: small, so a crowd of them never hides the aim. */
+.marker.sensed { color: #ff8a7a; }
+.marker.sensed .icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 12px;
+  background: #d3261c;
+  color: #fff;
+  box-shadow: 0 0 14px rgba(255, 60, 40, 0.8);
 }
 
 .marker.offscreen .icon {

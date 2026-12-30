@@ -13,6 +13,7 @@ test('all actions have valid, distinct default bindings', () => {
     assert.deepEqual(effectiveBindings({}, id), ACTIONS[id].defaults);
     for (const code of ACTIONS[id].defaults) {
       assert.ok(canBind(id, code), code);
+      if (ACTIONS[id].atLift) continue; // these share their keys, see the lift's own test
       assert.ok(!seen.has(code), code);
       seen.add(code);
     }
@@ -77,6 +78,12 @@ test('conflicts use effective bindings and preserve other actions when sharing i
   assert.deepEqual(bindingConflicts(shared, 'fire', ['Mouse3']), ['lean']);
   assert.deepEqual(effectiveBindings(shared, 'lean'), ['Mouse3']);
   assert.deepEqual(bindingConflicts(resetBinding(setBinding(moved, 'fire', 'KeyF'), 'lean'), 'lean', ACTIONS.lean.defaults), ['fire']);
+});
+
+test('the lift shares Q, E and F with other actions without a conflict, but its own keys clash', () => {
+  assert.deepEqual([ACTIONS.liftUp, ACTIONS.liftDown, ACTIONS.liftCall].map((a) => a.defaults[0]), ['KeyQ', 'KeyE', 'KeyF']);
+  for (const id of ACTION_IDS) assert.deepEqual(bindingConflicts({}, id, ACTIONS[id].defaults), [], id);
+  assert.deepEqual(bindingConflicts({}, 'liftUp', ['KeyE']), ['liftDown']);
 });
 
 test('settings round-trip overrides and tolerate old or broken JSON', (t) => {

@@ -1,4 +1,6 @@
-import { eyeHeight, stanceFromFlags, type CollisionWorld, type PlayerState } from '../../shared/src/index.ts';
+import {
+  eyeHeight, isHealthyPrey, isZombieState, RF_COUGH, RF_FALLEN, stanceFromFlags, type CollisionWorld, type PlayerState,
+} from '../../shared/src/index.ts';
 import { hasLineOfSight, sightHeights, VIEW_RANGE, HEAR_RANGE } from '../../server/src/bot.ts';
 import type { Peer } from './view.ts';
 
@@ -10,7 +12,7 @@ export interface LastSeen {
   z: number;
   time: number;
 }
-export type PerceivedPeer = Peer & { via: 'sight' | 'sound' | 'team' };
+export type PerceivedPeer = Peer & { via: 'sight' | 'sound' | 'sense' | 'team' };
 
 export function perceive(
   raw: readonly Peer[],
@@ -26,6 +28,7 @@ export function perceive(
   for (const [id, seen] of lastSeen) {
     if (!enemies.has(id) || time - seen.time >= MEMORY_MS) lastSeen.delete(id);
   }
+  const zombie = self !== null && isZombieState(self);
   const peers: PerceivedPeer[] = [];
   for (const peer of raw) {
     if (teamMode && !peer.enemy) {
@@ -36,8 +39,10 @@ export function perceive(
     const distance = self ? Math.hypot(peer.x - self.x, peer.z - self.z) : Infinity;
     const sight = self && distance <= VIEW_RANGE
       && hasLineOfSight(world, self.x, self.y + eyeHeight(self), self.z, peer, sightHeights(stanceFromFlags(peer.flags)));
-    if (!omniscient && !sight && distance > HEAR_RANGE) continue;
-    peers.push({ ...peer, via: omniscient || sight ? 'sight' : 'sound' });
+    const heard = distance <= HEAR_RANGE;
+    const sensed = zombie && isHealthyPrey({ team: peer.team, alive: peer.alive, coughing: (peer.flags & RF_COUGH) !== 0, fallen: (peer.flags & RF_FALLEN) !== 0 });
+    if (!omniscient && !sight && !heard && !sensed) continue;
+    peers.push({ ...peer, via: omniscient || sight ? 'sight' : heard ? 'sound' : 'sense' });
     if (peer.alive) {
       lastSeen.delete(peer.id);
       lastSeen.set(peer.id, { x: peer.x, y: peer.y, z: peer.z, time });

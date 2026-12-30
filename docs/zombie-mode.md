@@ -36,6 +36,7 @@ Decided:
 - Zombies cannot use lifts. They change level through the ducts and pipes.
 - Only people close duct grilles.
 - Zombies talk to each other.
+- A player who turns into a zombie knows where the other players are, as the bots of the horde do: every healthy survivor, through walls.
 - Only bots join the horde. A room full of people opens with one zombie, and the owner chose to judge that by playing.
 
 Chosen: 2000 health. A claw adds 18% to the meter. The antidote cures while the meter is not full. A zombie forces a shut door or grille in 25 s, so a group cannot lock itself in for good. One zombie conversation at a time in the whole map, silent beyond 900 units.
@@ -71,7 +72,7 @@ Decided:
 - Each lift key has one job: the key that goes down always goes down.
 - A good event is hidden in the mines and underground.
 
-Chosen: the lift keys are `I` up, `,` down and `L` call, all remappable. The two side rooms of S1 open to the hall. The preview had left them shut, with the red card inside.
+Chosen: the lift keys are `Q` up, `E` down and `F` call, as in the preview (the owner found `I`, `,` and `L` bad to reach), all remappable. They work only at a lift (`atLift` in `client/src/game/bindings.ts`). The two side rooms of S1 open to the hall. The preview had left them shut, with the red card inside.
 
 ## Doors and cards
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  BTN, ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, INFECTION_COUGH_TICKS, INFECTION_FALLEN_TICKS, RF_COUGH, RF_FALLEN, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON,
+  BTN, ELIMINATION_ENTRY_MS, ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, INFECTION_COUGH_TICKS, INFECTION_FALLEN_TICKS, RF_COUGH, RF_FALLEN, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON,
   ZOMBIE_CALM_TICKS, ZOMBIE_CLAW_DAMAGE, ZOMBIE_ESCAPE_ROUND_MS, ZOMBIE_HEALTH, ZOMBIE_HORDE_GAP_TICKS, ZOMBIE_REBOOT_HOLD_TICKS, ZOMBIE_REBOOT_MS, ZOMBIE_RESPAWN_TICKS,
   ZOMBIE_SCATTER_UNITS, ZOMBIE_SURVIVE_MS, zombieCount, type GameEvent, type ServerMsg,
   ANTIDOTE_COOLDOWN_TICKS,
@@ -318,11 +318,33 @@ describe('processo zumbi round', () => {
     assert.equal(roundEnd(escape.game), escape.game.now() + ZOMBIE_ESCAPE_ROUND_MS);
   });
 
-  it('lets a late player wait out the calm, and a late zombie in after the rise, with nobody changing side', () => {
+  it('lets a late player into the calm at any moment as a survivor, once', () => {
+    const { game, join, run } = setup(4);
+    untilIll(game, run);
+    run(ticks(ELIMINATION_ENTRY_MS) - ticks(ZOMBIE_CALM_TICKS * TICK_MS) + 1);
+    assert.equal(game['zombieObjective'].phase, 'calm', 'past the usual entry window, still calm');
+    const late = join('Late');
+    assert.deepEqual([late.team, late.alive, late.state.dropping], [0, true, false]);
+    game['kill'](late, late, WEAPON.RIFLE, false);
+    game.leave(late.id);
+    const back = game.join('Late', 0, WEAPON.RIFLE, () => {}, late.token);
+    assert.ok(typeof back === 'string' || !back.alive, 'a reconnect does not revive them');
+  });
+
+  it('takes a third player and more once two have started the round', () => {
+    const { game, join, run } = setup(2);
+    assert.equal(game['zombieObjective'].phase, 'calm', 'two players are enough to start');
+    run(ticks(5000));
+    const late = ['C', 'D', 'E'].map((name) => {
+      const p = join(name);
+      run(ticks(5000));
+      return p;
+    });
+    assert.deepEqual(late.map((p) => p.alive), [true, true, true]);
+  });
+
+  it('lets a late zombie in after the rise, with nobody changing side', () => {
     const { game, join, run, side } = setup(4);
-    const waiting = join('Waiting');
-    run(1);
-    assert.equal(waiting.alive, false, 'a late player waits out the calm');
     untilRise(game, run);
     const late = join('Late');
     run(1);

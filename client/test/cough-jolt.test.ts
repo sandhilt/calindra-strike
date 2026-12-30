@@ -4,7 +4,7 @@ import { TICK_MS, coughOffsetsTicks } from '@calindra-strike/shared';
 import { coughJolt } from '../src/game/render/avatar.ts';
 
 /** How long one jolt lasts after its cough (seconds): the jolt window in `render/avatar.ts`. */
-const JOLT_SECONDS = 0.35;
+const JOLT_SECONDS = 0.25;
 
 describe('the body jolt of a cough', () => {
   const firstCough = (coughOffsetsTicks()[0] * TICK_MS) / 1000;

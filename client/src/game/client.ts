@@ -165,7 +165,7 @@ import { rewardPrompt } from './base/reward-prompts.ts';
 import {
   armingLine, findChime, rewardChips, rewardNotice, rewardSound, rewardSpot, type RewardSound,
 } from './base/reward-texts.ts';
-import { CAB_NOTICE_MS, cabLine, callLine, inCabOf, LIFT_ANSWER_WINDOW_MS, LIFT_CALL_REACH_UNITS, usePrompt, zombiePanelLine, type CabKeys } from './base/prompts.ts';
+import { CAB_NOTICE_MS, cabLine, callLine, canCallCab, inCabOf, LIFT_ANSWER_WINDOW_MS, LIFT_CALL_REACH_UNITS, usePrompt, zombiePanelLine, type CallState } from './base/prompts.ts';
 import { accessGranted, askingName, BLACKOUT_CAPTION, blackoutCountdown, CARD_META, cardPicked, deniedText, liftRefusalText, POWER_BACK_CAPTION, spotName, stopName } from './base/texts.ts';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -257,11 +257,12 @@ import { weatherBedLevels } from './weather-bed.ts';
 import { NO_OUTFIT, lavaDrains, onDuct, type OutfitId } from '@calindra-strike/shared';
 import { avatarsNeedRebuild, sidesRepainted } from './look-rebuild.ts';
 import { AntidoteView } from './render/antidote.ts';
+import { SickOverlay, sickView, DOWN_EYE_SHARE, DOWN_ROLL_RAD, type Sickness, type SickView } from './sick-view.ts';
 import { CoughChoir, type Cougher } from './cough-choir.ts';
 import { ZombieTalkCues } from './zombie-talk.ts';
 import { ZombieTalkBubble } from './render/zombie-talk-bubble.ts';
-import { spawnsOnFoot, talkHeard, type ZombieTalkRow } from '@calindra-strike/shared';
-import { infectionHud, rebootProgress, ZOMBIE_MOON, zombiePrompt, zombieRole, zombieSkyCycle, zombieStatus } from './zombie.ts';
+import { isHealthyPrey, spawnsOnFoot, talkHeard, type ZombieTalkRow } from '@calindra-strike/shared';
+import { infectionHud, rebootProgress, senseFade, ZOMBIE_MOON, zombiePrompt, zombieRole, zombieSkyCycle, zombieStatus } from './zombie.ts';
 import { ALARM_CAPTION, ALARM_SECONDS, ALARM_SPEECH, ALARM_WAILS, alarmTitle } from './alarm.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, roundClimateAt, scheduledClimateOf, thunderDelaySeconds, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
@@ -296,6 +297,9 @@ const KEYSTROKE_JITTER_MS = 90;
 
 /** One per page, so the performance suggestion shows at most once however many matches are joined. */
 const performanceHint = new FpsHintWatch();
+
+/** The sense mark floats over the head of whoever it is on (units above the feet). */
+const SENSE_MARK_UNITS = 84;
 
 interface Remote {
   id: number;
@@ -616,6 +620,11 @@ export class ClientGame {
   private flying: Record<AircraftKind, boolean> = { jet: false, heli: false };
   /** Processo zumbi: the server ms the viewer's own cough began, 0 while they are not coughing. */
   private myCoughAt = 0;
+  /** The server ms the viewer fell infected, 0 while they are not on the floor. */
+  private myFallAt = 0;
+  /** Who got up as a zombie, and the server ms they did. */
+  private readonly risenAt = new Map<number, number>();
+  private sickOverlay?: SickOverlay;
   private readonly choir = new CoughChoir();
   /** Processo zumbi: the line on the air (`zt`), its cues, and the caption that shows it over the speaker. */
   private talkRow: ZombieTalkRow | null = null;
@@ -2317,6 +2326,7 @@ export class ClientGame {
       this.hud.info(`${who.name} caiu infectado`, who.color);
     }
     if (e.what === 'rise') {
+      this.risenAt.set(e.id, this.serverNow());
       this.sfx.infectedRise(at);
       this.hud.info(`${who.name} virou zumbi`, this.teams()[ZOMBIE_TEAM].color);
     }
@@ -2816,6 +2826,23 @@ export class ClientGame {
     this.hud.info(text);
   }
 
+  /** What a key orders of the lift where the viewer stands: up or down inside a cab, a call at a shaft whose cab is away, else nothing. */
+  private liftOrderOf(code: string): LiftOrder | null {
+    const view = this.base;
+    if (!view || !this.alive || this.spectator) return null;
+    if (this.cabOf(this.me, view) >= 0) return this.input.matches('liftUp', code) ? 'up' : this.input.matches('liftDown', code) ? 'down' : null;
+    if (!this.input.matches('liftCall', code) || this.baseUser(view, this.me).zombie) return null;
+    const call = this.callStateAt(this.me, view);
+    return call && canCallCab(call) ? 'call' : null;
+  }
+
+  /** The called cab a survivor stands in, -1 for none. */
+  private cabOf(s: PlayerState, view: BaseView): number {
+    if (this.baseUser(view, s).zombie) return -1;
+    const tick = this.liftTick();
+    return this.map.lifts.findIndex((lift, i) => lift.called && inCabOf(lift, view.trips[i], tick, s.x, s.y, s.z));
+  }
+
   /** A cab order from a key: one stop up or down from inside, or a call. The server answers, and refuses with a reason. */
   private pressLift(order: LiftOrder): void {
     if (!this.base || !this.alive || this.spectator || !this.map.lifts.some((lift) => lift.called)) return;
@@ -2866,7 +2893,7 @@ export class ClientGame {
     const tick = this.liftTick();
     const keys = { up: this.controlLabels.liftUp, down: this.controlLabels.liftDown, call: this.controlLabels.liftCall };
     const user = this.baseUser(view, s);
-    const inside = user.zombie ? -1 : this.map.lifts.findIndex((lift, i) => lift.called && inCabOf(lift, view.trips[i], tick, s.x, s.y, s.z));
+    const inside = this.cabOf(s, view);
     if (inside >= 0) {
       const refusal = this.cabRefusal && this.cabRefusal.until > this.serverNow() ? this.cabRefusal.text : null;
       return cabLine({
@@ -2882,21 +2909,21 @@ export class ClientGame {
     const line = pickUseLine(baseLine, this.escapeUseLine(s), this.hazardPressLine(s), this.fieldRadioUseLine(s), this.rewardPressLine(s));
     if (line) return line;
     if (user.zombie) return zombiePanelLine(this.baseTable, this.baseWorld(view), user);
-    return this.callLineAt(s, view, keys);
+    const call = this.callStateAt(s, view);
+    return call && callLine({ ...call, keys });
   }
 
-  /** The call button's line for the nearest shaft in reach, or null when no shaft is near. */
-  private callLineAt(s: PlayerState, view: BaseView, keys: CabKeys): string | null {
+  /** The cab of the shaft in reach, as its call button sees it, or null when no shaft is near. */
+  private callStateAt(s: PlayerState, view: BaseView): CallState | null {
     const tick = this.liftTick();
     const near = this.map.lifts.findIndex((lift, i) => lift.called && Math.hypot(s.x - (lift.minX + lift.maxX) / 2, s.z - (lift.minZ + lift.maxZ) / 2) < LIFT_CALL_REACH_UNITS);
     if (near < 0) return null;
     const cab = liftCab(this.map.lifts[near], tick, view.trips[near]);
-    return callLine({
+    return {
       powered: view.blackoutMs === 0,
       cabBusy: cab.moving !== 0 || tick < view.trips[near].departs,
       atFloor: cab.moving === 0 && Math.abs(cab.y - s.y) < USE_HEIGHT_UNITS,
-      keys,
-    });
+    };
   }
 
   /** Where the card kind was last seen, for a missing card's line. */
@@ -2930,6 +2957,9 @@ export class ClientGame {
     this.rewardsChimed = null;
     this.infection = undefined;
     this.myCoughAt = 0;
+    this.myFallAt = 0;
+    this.risenAt.clear();
+    this.sickOverlay?.set(null);
     this.choir.clear();
     this.antidoteAgainAt = [];
     this.antidoteReady = [];
@@ -3351,6 +3381,13 @@ export class ClientGame {
       if (down && !e.repeat && !buttonKeepsKey(onMenuButton, code) && this.onBuyKey(code)) e.preventDefault();
       return true;
     }
+    // Inside a cab its two buttons come first: the key neither swaps the weapon nor uses anything.
+    const order = down && this.input.locked && !this.menuOpen && !this.podiumActive ? this.liftOrderOf(code) : null;
+    if (order === 'up' || order === 'down') {
+      e.preventDefault();
+      if (!e.repeat) this.pressLift(order);
+      return true;
+    }
     const digit = Number(/^(?:Digit|Numpad)([1-9])$/.exec(code)?.[1] ?? 0);
     if (this.podiumActive && down && digit >= 1 && digit <= VOTE_OPTION_COUNT) {
       this.vote(digit - 1);
@@ -3382,9 +3419,8 @@ export class ClientGame {
     if (this.input.matches('screenshot', code)) this.screenshotPending = true;
     if (this.input.matches('chat', code)) this.openChat();
     if (this.input.matches('use', code)) this.pressBaseUse();
-    if (this.input.matches('liftUp', code)) this.pressLift('up');
-    if (this.input.matches('liftDown', code)) this.pressLift('down');
-    if (this.input.matches('liftCall', code)) this.pressLift('call');
+    const order = this.liftOrderOf(code);
+    if (order) this.pressLift(order);
   }
 
   private canUseRadio(): boolean {
@@ -3953,6 +3989,7 @@ export class ClientGame {
     this.updateWeatherBed(this.serverNow());
     if (this.podiumActive) {
       this.burnEdge?.set(0, 0);
+      this.sickOverlay?.set(null);
       this.podium.update(dt);
       this.podium.render(this.renderer);
       const left = Math.max(0, Math.ceil((this.match.endsAt - this.serverNow()) / 1000));
@@ -4249,7 +4286,36 @@ export class ClientGame {
     return sprinting;
   }
 
+  /** Seconds since a player got up as a zombie, undefined for one who did not in this round. */
+  private risingFor(id: number): number | undefined {
+    const at = this.risenAt.get(id);
+    return at === undefined ? undefined : (this.serverNow() - at) / 1000;
+  }
+
+  /** The viewer's own stage of the infection, null when they are healthy, dead, watching or outside a round. */
+  private mySickness(): Sickness | null {
+    const s = this.me;
+    if (!this.zombieRound || this.spectator || !this.alive) return null;
+    if (this.myTeam === ZOMBIE_TEAM) return { kind: 'zombie', seconds: this.risingFor(this.myId) ?? Infinity };
+    const now = this.serverNow();
+    if (s.fallen) return { kind: 'fallen', seconds: (now - this.myFallAt) / 1000 };
+    if (s.coughing) return { kind: 'cough', seconds: this.myCoughAt > 0 ? (now - this.myCoughAt) / 1000 : 0 };
+    const percent = this.infection?.[0] ?? 0;
+    return percent > 0 ? { kind: 'meter', percent } : null;
+  }
+
+  /** Draws the eyelids and the veil, and answers what the camera does. The layers are built with the first infection. */
+  private updateSickView(): SickView | null {
+    this.myFallAt = this.me.fallen ? this.myFallAt || this.serverNow() : 0;
+    const sickness = this.mySickness();
+    const view = sickness && sickView(sickness);
+    if (view) this.sickOverlay ??= new SickOverlay(this.renderer.domElement.parentElement ?? document.body);
+    this.sickOverlay?.set(view);
+    return view;
+  }
+
   private updateCamera(dt: number): void {
+    const sick = this.updateSickView();
     const s = this.me;
     const def = weaponDef(s.weapon);
     this.correction.multiplyScalar(Math.exp(-dt * 14));
@@ -4283,12 +4349,16 @@ export class ClientGame {
       const x = this.prev.x + (s.x - this.prev.x) * alpha + this.correction.x;
       const y = this.prev.y + (s.y - this.prev.y) * alpha + this.correction.y;
       const z = this.prev.z + (s.z - this.prev.z) * alpha + this.correction.z;
-      const eyeTarget = movementEye(s.stance, s.onGround, Number(s.slide > 0));
+      // The server holds a fallen player prone: their eye goes down with the fall instead.
+      const eyeTarget = movementEye(s.fallen ? STANCE.STAND : s.stance, s.onGround, Number(s.slide > 0));
+      const down = sick?.down ?? 0;
       this.eye += (eyeTarget - this.eye) * Math.min(1, dt * 18);
       const lean = s.lean * LEAN_OFFSET_UNITS;
-      this.camera.position.set(x + Math.cos(s.yaw) * lean, y + this.eye, z - Math.sin(s.yaw) * lean);
+      this.camera.position.set(x + Math.cos(s.yaw) * lean, y + this.eye * (1 - down * DOWN_EYE_SHARE), z - Math.sin(s.yaw) * lean);
       const [rp, ry] = recoilOffset(def, s.recoil);
-      this.camera.rotation.set(this.input.pitch + rp + this.punch * 0.012, this.input.yaw + ry, -s.lean * LEAN_ROLL_RAD, 'YXZ');
+      const nod = this.reducedMotion ? 0 : sick?.nod ?? 0;
+      const roll = this.reducedMotion ? 0 : down * DOWN_ROLL_RAD;
+      this.camera.rotation.set(this.input.pitch + rp + this.punch * 0.012 - nod, this.input.yaw + ry, roll - s.lean * LEAN_ROLL_RAD, 'YXZ');
       const flight = this.escape.riding ? this.escape.sample(this.serverNow()) : null;
       const ride = flight && this.map.rescue ? escapeRideCameraPose(flight, this.map.rescue.helicopterPad) : null;
       if (ride) {
@@ -4441,6 +4511,7 @@ export class ClientGame {
         shieldUp: (s.flags & RF_SHIELD_UP) !== 0,
         coughFor: r.coughAt > 0 ? (this.serverNow() - r.coughAt) / 1000 : undefined,
         fallen: (s.flags & RF_FALLEN) !== 0,
+        risingFor: this.risingFor(r.id),
       });
       this.stepRemoteBurn(r, s, dt, fromX, fromZ, dropping, stance, sliding);
       // name tags only up close or when aimed at (no wallhack-style radar)
@@ -4472,7 +4543,7 @@ export class ClientGame {
       this.choir.clear();
       return;
     }
-    for (const id of this.choir.step(now, coughers)) this.sfx.cough(this.playerPosition(id));
+    for (const id of this.choir.step(now, coughers)) this.sfx.cough(this.playerPosition(id), id);
   }
 
   /**
@@ -4683,7 +4754,7 @@ export class ClientGame {
     const out: Marker[] = [];
     const w = this.renderer.domElement.clientWidth;
     const h = this.renderer.domElement.clientHeight;
-    const targets: { x: number; y: number; z: number; label: string; fogged?: boolean }[] = [];
+    const targets: { x: number; y: number; z: number; label: string; fogged?: boolean; sensed?: boolean }[] = this.sensedSurvivors();
     for (const a of this.airdrops.values()) targets.push({ x: a.x, y: a.group.position.y + 70, z: a.z, label: a.label });
     const carrying = !this.spectator && this.flags.some(f => f.state === 'carried' && f.carrier === this.myId);
     for (const flag of this.flags) {
@@ -4720,9 +4791,23 @@ export class ClientGame {
       const off = behind || x < 30 || x > w - 30 || y < 70 || y > h - 30;
       x = clamp(x, 30, w - 30);
       y = clamp(y, 70, h - 30);
-      out.push({ x, y, label: a.label, dist, offscreen: off, fade: a.fogged ? this.fogVisibilityAt(fogDepthV.set(a.x, a.y, a.z)) : 1 });
+      out.push({ x, y, label: a.label, dist, offscreen: off, sensed: a.sensed, fade: a.sensed ? senseFade(dist) : a.fogged ? this.fogVisibilityAt(fogDepthV.set(a.x, a.y, a.z)) : 1 });
     }
     return out;
+  }
+
+  /** Every healthy survivor, for a living zombie player: they know where all of them are, by the same rule the horde's bots hunt with. */
+  private sensedSurvivors(): { x: number; y: number; z: number; label: string; sensed: true }[] {
+    if (!this.zombieRound || this.spectator || !this.alive || this.myTeam !== ZOMBIE_TEAM || this.me.fallen) return [];
+    const sensed: { x: number; y: number; z: number; label: string; sensed: true }[] = [];
+    for (const r of this.remotes.values()) {
+      const flags = r.buf.at(-1)?.flags ?? 0;
+      const signs = { team: this.nameOf(r.id).team, alive: r.visible, coughing: (flags & RF_COUGH) !== 0, fallen: (flags & RF_FALLEN) !== 0 };
+      if (!isHealthyPrey(signs)) continue;
+      const { x, y, z } = r.avatar.root.position;
+      sensed.push({ x, y: y + SENSE_MARK_UNITS, z, label: '', sensed: true });
+    }
+    return sensed;
   }
 
   /** How much of a point the fog lets through from the camera (1 clear, 0 lost in the air), by its depth in view. Tags and markers use it, as the bodies do. */
@@ -4787,6 +4872,7 @@ export class ClientGame {
     this.suppliesView?.dispose();
     this.antidoteView?.dispose();
     this.burnEdge?.dispose();
+    this.sickOverlay?.dispose();
     this.burnView?.dispose();
     this.disposeVolcano();
     this.world?.dispose();

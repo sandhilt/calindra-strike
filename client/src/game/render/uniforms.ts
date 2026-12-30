@@ -37,7 +37,11 @@ export interface Uniform {
   readonly marks: readonly MarkSpot[];
 }
 
-export type ClothId = 'woodland' | 'rags' | 'lab';
+/** The camouflage a soldier wears: the woodland of the base, and four repaints of its pattern (preview's desert, white, blue, forest green). */
+export type CamoId = 'woodland' | 'forest' | 'desert' | 'white' | 'blue';
+export const CAMOS: readonly CamoId[] = ['woodland', 'forest', 'desert', 'white', 'blue'];
+
+export type ClothId = CamoId | 'rags' | 'lab';
 
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, color: number, rot?: readonly [number, number, number]): KitBox =>
   ({ w, h, d, x, y, z, color, rot });
@@ -239,9 +243,29 @@ export const UNIFORMS: Readonly<Record<UniformId, Uniform>> = { 'task-force': TA
 const CLOTH_TILE_UNITS = 40;
 const CLOTH_PIXELS = 256;
 
+interface ClothSpec {
+  readonly ground: string;
+  readonly blots: readonly (readonly [string, number, number])[];
+  readonly weave: number;
+}
+
+/** The woodland's patches from the largest to the smallest: how many, and the radius in units of each size. */
+const WOODLAND_PATCHES: readonly (readonly [number, number])[] = [[13, 6.4], [11, 5], [9, 3.4], [9, 2.4]];
+
+/** A repaint of the woodland: the same patches and the same pattern, in new colours, one per woodland patch. */
+const repaint = (ground: string, patches: readonly string[]): ClothSpec => ({
+  ground,
+  blots: WOODLAND_PATCHES.map(([count, units], i) => [patches[i], count, units] as const),
+  weave: 0.1,
+});
+
 /** The cloth's ground colour, then its patches from the largest to the smallest: colour, how many, radius in units. */
-const CLOTH: Readonly<Record<ClothId, { readonly ground: string; readonly blots: readonly (readonly [string, number, number])[]; readonly weave: number }>> = {
+const CLOTH: Readonly<Record<ClothId, ClothSpec>> = {
   woodland: { ground: '#6d7349', blots: [['#3f4d2c', 13, 6.4], ['#5b4a30', 11, 5], ['#23271c', 9, 3.4], ['#8c8a5e', 9, 2.4]], weave: 0.1 },
+  forest: repaint('#424d39', ['#2c3426', '#333b2f', '#1f221b', '#4c5842']),
+  desert: repaint('#c8a878', ['#a27c4e', '#86663f', '#57422c', '#dcc79c']),
+  white: repaint('#dfe5e8', ['#aab5ba', '#c4ccd0', '#566066', '#f4f7f8']),
+  blue: repaint('#5f7f9e', ['#33516f', '#22374f', '#111c2b', '#8fabc4']),
   rags: { ground: '#7d8584', blots: [['#5f6664', 9, 6], ['#4a3a30', 8, 4.6], ['#6d1712', 7, 3.6], ['#2c2624', 8, 2.4]], weave: 0.16 },
   lab: { ground: '#e2e5e0', blots: [['#d2d7d3', 8, 6]], weave: 0.05 },
 };
@@ -336,21 +360,79 @@ export interface UniformGear {
   readonly rightLeg: THREE.BufferGeometry | null;
 }
 
-const gear = new Map<UniformId, UniformGear>();
+/** The soldier's camouflage, from the player's id: the same for every client, and spread over the five patterns. */
+export function camoFor(id: number): CamoId {
+  let h = Math.imul(id ^ 0x9e3779b9, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return CAMOS[(h >>> 0) % CAMOS.length];
+}
 
-/** The gear of a uniform, one merged geometry per joint, shared by everyone who wears it. */
-export function uniformGear(id: UniformId): UniformGear {
-  const cached = gear.get(id);
+/** The olive and tan of the gear, in the colours of one camouflage, so a helmet and a vest match the cloth they sit on. */
+interface GearTints {
+  readonly cover: number;
+  readonly coverDark: number;
+  readonly web: number;
+  readonly pouch: number;
+}
+
+const shade = (hex: string, factor: number): number => {
+  const [r, g, b] = [1, 3, 5].map((at) => Math.min(255, Math.round(parseInt(hex.slice(at, at + 2), 16) * factor)));
+  return (r << 16) | (g << 8) | b;
+};
+const gearOn = (ground: string): GearTints => ({
+  cover: shade(ground, 1), coverDark: shade(ground, 0.65), web: shade(ground, 1.15), pouch: shade(ground, 0.7),
+});
+const GEAR_TINTS: Readonly<Record<CamoId, GearTints>> = {
+  woodland: { cover: COVER, coverDark: COVER_DARK, web: WEB, pouch: POUCH },
+  forest: gearOn(CLOTH.forest.ground),
+  desert: gearOn(CLOTH.desert.ground),
+  white: gearOn(CLOTH.white.ground),
+  blue: gearOn(CLOTH.blue.ground),
+};
+
+const retint = (color: number, tints: GearTints): number => {
+  if (color === COVER) return tints.cover;
+  if (color === COVER_DARK) return tints.coverDark;
+  if (color === WEB) return tints.web;
+  return color === POUCH ? tints.pouch : color;
+};
+
+const wearing = new Map<string, Uniform>();
+
+/** A uniform in one camouflage: the task force's cloth and gear repainted. The woodland is the uniform's own, and so is any other uniform. */
+export function uniformFor(id: UniformId, camo?: CamoId): Uniform {
+  const base = UNIFORMS[id];
+  if (!camo || id !== 'task-force' || camo === 'woodland') return base;
+  const key = `${id}:${camo}`;
+  const cached = wearing.get(key);
   if (cached) return cached;
-  const u = UNIFORMS[id];
+  const tints = GEAR_TINTS[camo];
+  const recolor = (boxes: readonly KitBox[]): KitBox[] => boxes.map((b) => ({ ...b, color: retint(b.color, tints) }));
+  const made: Uniform = {
+    ...base, cloth: camo, trousers: camo, head: recolor(base.head), torso: recolor(base.torso), leg: recolor(base.leg), rightLeg: recolor(base.rightLeg),
+  };
+  wearing.set(key, made);
+  return made;
+}
+
+const gear = new Map<string, UniformGear>();
+
+/** The gear of a uniform in one camouflage, one merged geometry per joint, shared by everyone who wears it. */
+export function uniformGear(id: UniformId, camo?: CamoId): UniformGear {
+  const u = uniformFor(id, camo);
+  const key = `${id}:${u.cloth}`;
+  const cached = gear.get(key);
+  if (cached) return cached;
   const right = [...u.leg, ...u.rightLeg];
   const made: UniformGear = {
-    head: mergeKit(`${id} head`, u.head),
-    torso: mergeKit(`${id} torso`, u.torso),
-    leftLeg: u.leg.length > 0 ? mergeKit(`${id} left leg`, u.leg) : null,
-    rightLeg: right.length > 0 ? mergeKit(`${id} right leg`, right) : null,
+    head: mergeKit(`${key} head`, u.head),
+    torso: mergeKit(`${key} torso`, u.torso),
+    leftLeg: u.leg.length > 0 ? mergeKit(`${key} left leg`, u.leg) : null,
+    rightLeg: right.length > 0 ? mergeKit(`${key} right leg`, right) : null,
   };
-  gear.set(id, made);
+  gear.set(key, made);
   return made;
 }
 

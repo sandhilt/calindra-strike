@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { WEAPON } from '@calindra-strike/shared';
 import { Avatar, uniformLook } from '../src/game/render/avatar.ts';
-import { UNIFORMS, uniformGear, type UniformId } from '../src/game/render/uniforms.ts';
+import { CAMOS, camoFor, UNIFORMS, uniformFor, uniformGear, type UniformId } from '../src/game/render/uniforms.ts';
 
 const IDS = Object.keys(UNIFORMS) as UniformId[];
 
@@ -63,3 +63,30 @@ test('a soldier holds a gun, and a uniform never draws the loose vest over its o
   assert.equal(soldier.equippedWeapon, WEAPON.RIFLE);
   assert.ok(!meshes(soldier).some((m) => m.name === 'vest'));
 });
+
+/** The woodland olive of the gear, before a camouflage repaints it. */
+const WOODLAND_OLIVE = 0x55603a;
+
+test('the soldiers of a match spread over the five camouflages, and a player keeps the same one', () => {
+  const worn = new Set(Array.from({ length: 200 }, (_, i) => camoFor(i + 1)));
+  assert.equal(worn.size, CAMOS.length);
+  assert.equal(camoFor(42), camoFor(42));
+});
+
+test('a uniform other than the task force ignores the camouflage', () => {
+  assert.equal(uniformFor('zombie', 'blue'), UNIFORMS.zombie);
+  assert.equal(uniformFor('task-force'), UNIFORMS['task-force']);
+});
+
+for (const camo of CAMOS.filter((c) => c !== 'woodland')) {
+  test(`a soldier in the ${camo} camouflage wears it on cloth and trousers, its gear loses the woodland olive, and the mark stays`, (t) => {
+    stubCanvas(t);
+    const worn = uniformFor('task-force', camo);
+    assert.equal(worn.cloth, camo);
+    assert.equal(worn.trousers, camo);
+    assert.ok(!worn.torso.some((b) => b.color === WOODLAND_OLIVE));
+    const marks = meshes(new Avatar('Ana', '#ff0000', uniformLook('task-force', camo))).filter((m) => m.name === 'eitri-mark');
+    assert.ok(marks.length > 0);
+    for (const m of marks) assert.equal((m.material as THREE.MeshStandardMaterial).color.getHexString(), new THREE.Color(UNIFORMS['task-force'].mark).getHexString());
+  });
+}

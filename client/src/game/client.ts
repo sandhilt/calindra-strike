@@ -149,16 +149,19 @@ import { fieldRadioLine } from './base/radio-desk.ts';
 import { RadioDeskSync } from './base/radio-desk-sync.ts';
 import { EscapeSync } from './base/escape-sync.ts';
 import { escapeRideCameraPose } from './base/escape-camera.ts';
-import { CrowdGate, crowdShare, escapeNotice, HARM_CAUSE, HARM_SHOW_MS, NOTICE_COLOUR, type EscapeNotice } from './base/escape-texts.ts';
+import { activeHarms, CrowdGate, crowdShare, escapeNotice, HARM_CAUSE, HARM_SHOW_MS, type HarmIcon, type HarmShown, NOTICE_COLOUR, type EscapeNotice } from './base/escape-texts.ts';
 import { viewerUnderwater } from './base/underwater.ts';
 import { BaseHandProps } from './render/base-hand-props.ts';
 import { EscapeScene } from './render/base-escape-scene.ts';
+import { crawlRoofsOf } from './render/civilian-pose.ts';
 import { turretRound } from './render/base-turrets.ts';
 import { HazardsView } from './render/base-hazards.ts';
 import { RewardsView } from './render/base-rewards.ts';
+import { HazardBodyLook } from './render/hazard-body.ts';
 import {
   HazardSync, hazardMetersOf, hazardPicturesOf, hazardQuakeOffset, hazardSolidsOf, hazardStateOf, hulksOf, tickAt,
 } from './base/hazard-sync.ts';
+import type { BodyHazard } from '@calindra-strike/shared';
 import {
   FIRE_CRACKLE_SECONDS, FLOOD_RUSH_SECONDS, geigerRate, HAZARD_METER_COLOUR, hazardCountdownLine, hazardMeterLabel, hazardNotice,
   hazardSound, hazardSpot, hazardUseLine, mineWarning, roomSpot, type HazardSound,
@@ -241,6 +244,7 @@ import { sinceRap } from './render/jam-anim.ts';
 import { SuppliesView } from './render/supply.ts';
 import { SUPPLY_LOOKS, supplyKindOfEvent } from './render/supply-look.ts';
 import { Avatar, playerLook, uniformLook, type AvatarLook } from './render/avatar.ts';
+import { camoFor } from './render/uniforms.ts';
 import type { GroundAt } from './render/debris-sim.ts';
 import { Wader } from './wading.ts';
 import { Effects } from './render/effects.ts';
@@ -333,6 +337,8 @@ interface Remote {
   burn: number;
   burnTilt: BurnLean;
   burnHeight: number;
+  /** The ice block and the tremble a hazard leaves on the figure (`HazardBodyLook`). */
+  hazardLook: HazardBodyLook;
 }
 
 export interface Welcome {
@@ -608,6 +614,8 @@ export class ClientGame {
   private escapeScene?: EscapeScene;
   private readonly escapeCrowd = new CrowdGate();
   private harmShown: { readonly icon: string; readonly word: string; readonly until: number } | null = null;
+  /** Every harm on show, one per icon, so two kinds of harm read together beside the health bar. */
+  private readonly harmsShown = new Map<HarmIcon, HarmShown>();
   /** The base's hazards: the snapshots' rows aged to the clock, their view, the rule state read from them, and the rubble that blocks. */
   private readonly hazards = new HazardSync();
   private hazardsView?: HazardsView;
@@ -1146,11 +1154,13 @@ export class ClientGame {
 
   private createRemote(id: number): Remote {
     const n = this.nameOf(id);
+    const avatar = new Avatar(n.name, n.color, this.lookFor(id));
     const r: Remote = {
-      id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, this.lookFor(id)),
+      id, watchAim: STANCES[STANCE.STAND].aimBody, avatar,
       buf: [], visible: false, last: new THREE.Vector3(), speed: 0, step: 0,
       ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity,
       reload: new ReloadPlayback(), wader: new Wader(), coughAt: 0, burn: 0, burnTilt: { x: 0, z: 0 }, burnHeight: 1,
+      hazardLook: new HazardBodyLook(avatar.root),
     };
     this.scene.add(r.avatar.root);
     this.remotes.set(id, r);
@@ -1159,7 +1169,7 @@ export class ClientGame {
 
   /** How a player is drawn: the uniform of their side in zombie process, their outfit everywhere else. */
   private lookFor(id: number, team = this.names.get(id)?.team ?? -1): AvatarLook {
-    if (this.match.mode === 'zumbi') return uniformLook(team === ZOMBIE_TEAM ? 'zombie' : 'task-force');
+    if (this.match.mode === 'zumbi') return team === ZOMBIE_TEAM ? uniformLook('zombie') : uniformLook('task-force', camoFor(id));
     return playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode));
   }
 
@@ -1168,6 +1178,7 @@ export class ClientGame {
     if (!r) return;
     this.scene.remove(r.avatar.root);
     r.avatar.dispose();
+    r.hazardLook.dispose();
     this.remotes.delete(id);
   }
 
@@ -1318,7 +1329,7 @@ export class ClientGame {
     if (this.handProps) this.view.camera.add(this.handProps.group);
     this.escapeScene?.dispose();
     this.escape.clear();
-    this.escapeScene = this.map.rescue ? new EscapeScene(this.map.rescue, QUALITY[this.settings.quality]) : undefined;
+    this.escapeScene = this.map.rescue ? new EscapeScene(this.map.rescue, QUALITY[this.settings.quality], crawlRoofsOf(this.map.boxes)) : undefined;
     if (this.escapeScene) {
       this.escapeScene.group.visible = false;
       this.scene.add(this.escapeScene.group);
@@ -2762,7 +2773,9 @@ export class ClientGame {
   /** The base hurt the viewer: its cause shows beside the health bar for a moment. */
   private onHarm(e: BaseHarmEvent): void {
     const { icon, word } = HARM_CAUSE[e.cause];
-    this.harmShown = { icon, word, until: this.serverNow() + HARM_SHOW_MS };
+    const until = this.serverNow() + HARM_SHOW_MS;
+    this.harmShown = { icon, word, until };
+    this.harmsShown.set(icon, { icon, word, until });
   }
 
   /** The escape's press for the viewer, with its distance: the same `escapeChoice` the server runs on the same rule state. */
@@ -3239,7 +3252,7 @@ export class ClientGame {
     const wearsVest = (r: ResultRow) => r.id === this.myId
       ? this.alive && this.me.armor > 0
       : ((this.remotes.get(r.id)?.buf.at(-1)?.flags ?? 0) & RF_VEST) !== 0;
-    this.podium.setResults(featured.slice(0, 3), colorFor, (r) => (info.mode === 'zumbi' ? uniformLook(r.team === ZOMBIE_TEAM ? 'zombie' : 'task-force') : playerLook(r.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(info.mode))), wearsVest);
+    this.podium.setResults(featured.slice(0, 3), colorFor, (r) => (info.mode === 'zumbi' ? uniformLook(r.team === ZOMBIE_TEAM ? 'zombie' : 'task-force', camoFor(r.id)) : playerLook(r.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(info.mode))), wearsVest);
     this.hud.setDeathCamera(false, false);
     this.hud.setVisible(false);
     this.sfx.fanfare();
@@ -4518,6 +4531,11 @@ export class ClientGame {
     return distance < 1 || !this.collision.trace(fromX, fromY, fromZ, dx / distance, dy / distance, dz / distance, distance);
   };
 
+  /** The hazard row that holds a player now: frozen, stunned or slowed. */
+  private hazardBodyOf(id: number): BodyHazard | undefined {
+    return this.hazardState?.bodies.find((b) => b.id === id);
+  }
+
   private updateRemotes(dt: number): void {
     const renderT = this.drawTime();
     const camFwd = v3b.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
@@ -4529,6 +4547,7 @@ export class ClientGame {
       if (!visible || !s) {
         r.avatar.root.visible = false;
         r.visible = false;
+        r.hazardLook.update(undefined, 0, 0);
         r.wader.reset();
         r.reload.end();
         r.running = false;
@@ -4609,6 +4628,7 @@ export class ClientGame {
         fallen: (s.flags & RF_FALLEN) !== 0,
         risingFor: this.risingFor(r.id),
       });
+      r.hazardLook.update(this.hazardBodyOf(r.id), this.elapsed, r.id);
       this.stepRemoteBurn(r, s, dt, fromX, fromZ, dropping, stance, sliding);
       // name tags only up close or when aimed at (no wallhack-style radar)
       const to = v3.set(s.x - this.camera.position.x, s.y + STANCES[stance].aimHead - this.camera.position.y, s.z - this.camera.position.z);
@@ -4743,7 +4763,7 @@ export class ClientGame {
     // its USE prompt replaces the loot hint, which only one mode can show.
     hud.setLootHint(this.baseHintLine(s) ?? (this.match.mode === 'zumbi' ? this.zombiePromptLine(s, now) : lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', economy: this.match.economy !== undefined, alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots })));
     hud.setBaseStatus(this.baseStatus(now));
-    hud.setHarm(this.harmShown && now < this.harmShown.until ? this.harmShown : null);
+    hud.setHarms(activeHarms(this.harmsShown, now));
     hud.setInfection(this.spectator ? null : infectionHud(this.infection, now, s));
     const showStamina = !this.spectator && this.alive && (s.sprinting || s.winded || s.stamina < STAMINA_MAX);
     hud.setStamina(s.stamina / STAMINA_MAX, showStamina, showStamina && s.winded);

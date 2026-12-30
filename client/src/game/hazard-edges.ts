@@ -1,5 +1,3 @@
-import type { HarmIcon } from './base/escape-texts.ts';
-
 /** How strongly each edge of the screen shows, 0 to 1: frost by the viewer's cold, blue by a shock, orange by fire. */
 export interface HazardEdgeLevels {
   readonly frost: number;
@@ -29,9 +27,9 @@ const SHOCK_TREMBLE_RAD_PER_SECOND = 40;
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
 export function hazardEdges({ cold, harm, seconds, reducedMotion }: HazardEdgeInput): HazardEdgeLevels {
-  const recent = (icon: HarmIcon): number => (harm?.icon === icon ? clamp01(1 - (harm.ageMs - HOLD_MS) / FADE_MS) : 0);
+  const recent = (icons: readonly string[]): number => (harm && icons.includes(harm.icon) ? clamp01(1 - (harm.ageMs - HOLD_MS) / FADE_MS) : 0);
   const tremble = reducedMotion ? 1 : 1 - SHOCK_TREMBLE * (0.5 + 0.5 * Math.sin(seconds * SHOCK_TREMBLE_RAD_PER_SECOND));
-  return { frost: clamp01(cold / 100), shock: recent('shock') * SHOCK_LEVEL * tremble, heat: recent('fire') };
+  return { frost: clamp01(cold / 100), shock: recent(['shock', 'lightning']) * SHOCK_LEVEL * tremble, heat: recent(['fire', 'burn', 'lava']) };
 }
 
 const EDGES = ['frost', 'shock', 'heat'] as const;

@@ -49,7 +49,7 @@ function addLifts(geometry: BaseGeometry): void {
     b.prop({
       kind: 'lift', x: scale((west + east) / 2), z: scale((north + south) / 2), yaw: Math.PI / 2,
       width: scale(south - north), depth: scale(east - west), height: canopy,
-      stops: STOPS.map(y => ({ y, side: 'front' })),
+      stops: STOPS.map(y => ({ y, side: 'front' })), cage: true,
     });
     b.landmark('Elevador', scale((west + east) / 2), scale((north + south) / 2));
   });

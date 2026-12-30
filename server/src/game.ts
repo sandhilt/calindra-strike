@@ -138,8 +138,8 @@ import {
   ZPC_START_BALANCE,
   realmPairFor, weatherSightUnits,
   ANTIDOTE_COOLDOWN_TICKS, antidoteAt, spawnsOnFoot, takesAntidote, type AntidotePoint,
-  becomeZombie, clawInfection, contaminate, hazardShot, type HazardEvent, type HazardTarget, drawFirstIll, drawZombieHorde, firstIllness, HEALTHY, infectionPercent, interruptReboot, riseZombieObjective, startZombieObjective, stepInfection, stepZombieObjective,
-  SURVIVOR_TEAM, ZOMBIE_CLAW_DAMAGE, ZOMBIE_FACTIONS, ZOMBIE_HORDE_GAP_TICKS, ZOMBIE_RESPAWN_TICKS, ZOMBIE_TEAM, zombieCount, zombieOutcome, zombieRoundEnd, RF_COUGH, RF_FALLEN,
+  becomeZombie, clawInfection, contaminate, hazardShot, type HazardEvent, type HazardTarget, drawFirstIll, drawZombieHorde, firstIllness, HEALTHY, hordeRules, infectionPercent, interruptReboot, riseZombieObjective, startZombieObjective, stepInfection, stepZombieObjective,
+  SURVIVOR_TEAM, ZOMBIE_CLAW_DAMAGE, ZOMBIE_FACTIONS, ZOMBIE_HORDE_GAP_TICKS, ZOMBIE_TEAM, zombieCount, zombieOutcome, zombieRoundEnd, RF_COUGH, RF_FALLEN,
   type BarrierBox, type Infection, type ZombieObjective, type ZombieSnapshot,
 } from '@calindra-strike/shared';
 import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, pickRebooter, sightHeights } from './bot.ts';
@@ -572,7 +572,7 @@ export class Game {
   get weaponJam(): boolean { return this.rules.weaponJam; }
   get shieldOn(): boolean { return this.opts.shield ?? true; }
   private get lootBagTicks(): number { return (this.opts.lootBagSeconds ?? LOOT_BAG_LIFETIME_SECONDS) * TICK_RATE; }
-  private respawnTicks(): number { return this.mode === 'zumbi' ? ZOMBIE_RESPAWN_TICKS : respawnTicksOf(this.mode, this.opts.objectiveRespawnMs === undefined ? undefined : Math.round(this.opts.objectiveRespawnMs / TICK_MS)); }
+  private respawnTicks(): number { return this.mode === 'zumbi' ? hordeRules(this.map).respawnTicks : respawnTicksOf(this.mode, this.opts.objectiveRespawnMs === undefined ? undefined : Math.round(this.opts.objectiveRespawnMs / TICK_MS)); }
   get plantTimeoutMs(): number { return this.opts.plantTimeoutMs ?? BOMB_PLANT_TIMEOUT_SECONDS * 1000; }
 
   private scoreLimit(): number {
@@ -1823,12 +1823,12 @@ export class Game {
   private zombieSideFor(survivorFirst: boolean): number {
     if (this.zombieRoundLive() && this.zombieObjective.phase === 'calm') return SURVIVOR_TEAM;
     const zombies = this.teamSize(ZOMBIE_TEAM) + this.zombieHorde.length;
-    return !survivorFirst && zombies < zombieCount(this.players.size + 1) ? ZOMBIE_TEAM : SURVIVOR_TEAM;
+    return !survivorFirst && zombies < zombieCount(this.players.size + 1, hordeRules(this.map)) ? ZOMBIE_TEAM : SURVIVOR_TEAM;
   }
 
   /** The side a leaving bot is taken from, so the head count still holds without it. */
   private crowdedZombieSide(): number {
-    return this.teamSize(ZOMBIE_TEAM) > zombieCount(this.players.size - 1) ? ZOMBIE_TEAM : SURVIVOR_TEAM;
+    return this.teamSize(ZOMBIE_TEAM) > zombieCount(this.players.size - 1, hordeRules(this.map)) ? ZOMBIE_TEAM : SURVIVOR_TEAM;
   }
 
   private openZombieRound(number: number, ready: readonly ServerPlayer[]): void {
@@ -1838,7 +1838,7 @@ export class Game {
     this.duskAt = null;
     this.infections.clear();
     this.cureRisen();
-    this.zombieHorde = drawZombieHorde(ready.map((p) => ({ id: p.id, bot: p.brain !== null })), this.random);
+    this.zombieHorde = drawZombieHorde(ready.map((p) => ({ id: p.id, bot: p.brain !== null })), hordeRules(this.map), this.random);
     this.resetBase();
     this.desk?.interrupt(DESK_START);
     this.roundEntry = { startedAt: now, roster: new Set(ready.map((p) => p.token)) };
@@ -1968,7 +1968,7 @@ export class Game {
     this.infections.delete(p.id);
     this.risen.add(p.id);
     p.team = ZOMBIE_TEAM;
-    becomeZombie(p.state);
+    becomeZombie(p.state, hordeRules(this.map));
     this.dropBaseCards(p);
     p.brain?.reset();
     this.broadcastRoster();
@@ -2231,7 +2231,7 @@ export class Game {
       p.state.dropping = false;
       p.state.onGround = true;
       p.state.pitch = 0;
-      if (this.isZombie(p)) becomeZombie(p.state);
+      if (this.isZombie(p)) becomeZombie(p.state, hordeRules(this.map));
       else if (this.startsUnarmed(p)) {
         p.state.weapon = p.state.secondary;
         p.state.lastWeapon = WEAPON.HAMMER;

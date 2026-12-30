@@ -225,6 +225,18 @@ export const GLASS_RADIUS = 35;
 export function tank(): THREE.BufferGeometry {
   const b = new ColoredBuilder();
   const z = TANK_FRONT;
+  // The specimen chamber sits in front of the filtration plant on the striped plinth.
+  b.box(136, 122, 155, DARK, { x: 0, y: 81, z: 0 });
+  for (const side of SIDES) {
+    for (const end of SIDES) {
+      b.cylinder(6, 6, 123, 10, STEEL, { x: side * 65, y: 82.5, z: end * 76 });
+    }
+    for (let i = 0; i < 8; i++) {
+      b.box(2, 4, 96, STEEL, { x: side * 68, y: 54 + i * 9, z: 0 });
+    }
+    b.box(8, 100, 4, 0x2c9590, { x: side * 52, y: 84, z: 79 });
+  }
+  b.box(142, 7, 166, STEEL, { x: 0, y: 145.5, z: 0 });
   for (const y of [29, 144]) {
     b.cylinder(40, 40, 17, 24, DARK, { x: 0, y, z });
     b.cylinder(41, 41, 6, 24, STEEL, { x: 0, y, z });

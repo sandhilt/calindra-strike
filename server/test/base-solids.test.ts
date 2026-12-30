@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getMaps } from '@calindra-strike/shared';
+import { BASE_FURNITURE } from '../../shared/src/maps/base/furniture.ts';
+import { BARRACKS_OPEN_FURNITURE } from '../../shared/src/maps/base/rooms.ts';
 
 const map = getMaps().find((candidate) => candidate.id === 'base');
 if (!map) throw new Error('the Base Militar map is registered');
@@ -41,4 +43,18 @@ test('Base Militar furniture and S2 equipment have matching collision solids', (
   const tanks = baseMap.boxes.filter((box) => box.solid && box.min.y === -420 && box.max.y === -300
     && box.max.x - box.min.x <= 68 && box.max.x - box.min.x >= 52 && box.max.z - box.min.z === 68);
   assert.equal(tanks.length, 22, 'all nitrogen tanks are solid');
+});
+
+test('furniture, both barracks, the reactor and specimen tank have collision-only proxies', () => {
+  function proxy(x: number, y: number, z: number, w: number, h: number, d: number): void {
+    const matches = baseMap.boxes.filter((b) => b.solid && b.min.x === x - w && b.max.x === x + w
+      && b.min.z === z - d && b.max.z === z + d && b.min.y === y && b.max.y === y + h);
+    assert.deepEqual(matches.map((b) => b.visible), [false], JSON.stringify({ x, y, z }));
+  }
+  for (const { x, y, z, solid } of BASE_FURNITURE) if (solid) proxy(x, y, z, ...solid);
+  for (const k of [-1, 1]) for (const { x, z, minY, maxY, halfX, halfZ } of BARRACKS_OPEN_FURNITURE) {
+    proxy(x * k, minY, z * k, halfX, maxY - minY, halfZ);
+  }
+  proxy(1411.2, 0, 0, 100, 150, 100);
+  proxy(-1411.2, 0, 120, 36, 150, 36);
 });

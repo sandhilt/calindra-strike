@@ -29,7 +29,7 @@ import {
   hazardQualityOf,
   type HazardQuality,
 } from './base-hazard-shared.ts';
-import { addShockFixtures, ShockHazards } from './base-hazard-shock.ts';
+import { ShockHazards } from './base-hazard-shock.ts';
 import { DEFAULT_QUALITY, QUALITY, type QualityProfile } from './quality.ts';
 
 export type { RadiationDrip };
@@ -106,7 +106,6 @@ export class HazardsView {
     addSprinklerFixtures(staticBuilder, places.rooms);
     addFloodFixtures(staticBuilder, places);
     addLavaFixtures(staticBuilder, places);
-    addShockFixtures(staticBuilder, places);
     addLightningFixtures(staticBuilder, places);
     addAccidentFixtures(staticBuilder, places);
     const mergedStatic = staticBuilder.merge();

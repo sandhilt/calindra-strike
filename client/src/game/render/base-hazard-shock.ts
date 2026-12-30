@@ -1,3 +1,4 @@
+import { FUSE_MOUNTS } from '../../../../shared/src/maps/base/furniture.ts';
 import * as THREE from 'three';
 import {
   SHOCK_END_TICKS,
@@ -23,8 +24,7 @@ const SHOCK_BOLTS_BASE = 12;
 const SHOCK_SEGS = 6;
 const SHOCK_SPARKS_BASE = 28;
 
-const BREAKER_BOX_COLOR = 0x38403d;
-const BREAKER_PIPE_COLOR = 0x565e5b;
+const REST_ANGLE = -0.7; // The preview leaves each door ajar by about 40 degrees.
 const BREAKER_DOOR_COLOR = 0x4b5551;
 const BREAKER_OK_COLOR = 0x58ff8a;
 const BREAKER_ALERT_COLOR = 0xff3b24;
@@ -32,22 +32,11 @@ const BREAKER_CUT_COLOR = 0x495250;
 const CABLE_RUBBER_COLOR = 0x1b1e20;
 const CABLE_COPPER_COLOR = 0xd48a42;
 
-/** Adds static breaker cabinets and vertical conduits into the shared static fixtures builder. */
-export function addShockFixtures(b: ColoredBuilder, places: BaseHazards): void {
-  for (const br of places.breakers) {
-    const x = br.at.x;
-    const y = br.at.y;
-    const z = br.at.z;
-    b.box(22, 32, 7.6, BREAKER_BOX_COLOR, { x, y: y + 44, z });
-    b.cylinder(1.8, 1.8, 28, 6, BREAKER_PIPE_COLOR, { x, y: y + 14, z: z - 2.2 });
-    b.cylinder(1.8, 1.8, 76, 6, BREAKER_PIPE_COLOR, { x, y: y + 98, z: z - 2.2 });
-  }
-}
-
 function buildBreakerDoorGeometry(): THREE.BufferGeometry {
   const b = new ColoredBuilder();
-  b.box(20.6, 30.2, 1.2, BREAKER_DOOR_COLOR, { x: 10.3, y: 0, z: 0.6 });
-  b.box(1.8, 7.5, 1.0, 0x222625, { x: 18.2, y: 0, z: 1.8 });
+  b.box(38, 57, 1.2, BREAKER_DOOR_COLOR, { x: 19, y: 0, z: 0.6 });
+  b.box(1.8, 7.5, 1.0, 0x222625, { x: 34, y: 0, z: 1.8 });
+  b.box(24, 10, 0.5, 0xffce40, { x: 19, y: 12, z: 1.5 });
   const merged = b.merge();
   if (!merged) throw new Error('Failed to build breaker door geometry');
   return merged;
@@ -121,7 +110,7 @@ export class ShockHazards {
       doors.name = 'hazards-breaker-doors';
       doors.frustumCulled = false;
       for (let i = 0; i < places.breakers.length; i++) {
-        this.placeBreakerDoor(doors, i, 0, BREAKER_OK_COLOR);
+        this.placeBreakerDoor(doors, i, REST_ANGLE, BREAKER_OK_COLOR);
       }
       doors.instanceMatrix.needsUpdate = true;
       if (doors.instanceColor) doors.instanceColor.needsUpdate = true;
@@ -337,9 +326,12 @@ export class ShockHazards {
   }
 
   private placeBreakerDoor(mesh: THREE.InstancedMesh, index: number, openAngle: number, colorHex: number): void {
-    const br = this.places.breakers[index].at;
-    this.dummy.position.set(br.x - 10.3, br.y + 44, br.z + 3.9);
-    this.dummy.rotation.set(0, openAngle, 0);
+    const { x, y, z, yaw } = FUSE_MOUNTS[index];
+    this.dummy.position.set(-19, 0, 12.5).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
+    this.dummy.position.x += x;
+    this.dummy.position.y += y;
+    this.dummy.position.z += z;
+    this.dummy.rotation.set(0, yaw + openAngle, 0);
     this.dummy.scale.set(1, 1, 1);
     this.dummy.updateMatrix();
     mesh.setMatrixAt(index, this.dummy.matrix);
@@ -349,7 +341,7 @@ export class ShockHazards {
 
   private closeActiveBreaker(): void {
     if (!this.breakerDoors || this.openBreakerIndex < 0) return;
-    this.placeBreakerDoor(this.breakerDoors, this.openBreakerIndex, 0, BREAKER_OK_COLOR);
+    this.placeBreakerDoor(this.breakerDoors, this.openBreakerIndex, REST_ANGLE, BREAKER_OK_COLOR);
     this.breakerDoors.instanceMatrix.needsUpdate = true;
     if (this.breakerDoors.instanceColor) this.breakerDoors.instanceColor.needsUpdate = true;
     this.openBreakerIndex = -1;

@@ -33,10 +33,6 @@ function bunker(b: BaseGeometry): void {
   b.box(-312, 160, -264, 0, 176, 264, DARK_CONCRETE, { roof: true });
   b.stairs(24, 288, -330, -264, '+x', 176, 'concrete', 0, DARK_CONCRETE);
 
-  b.box(4, 0, -218, 92, 62, -162, '#33414a', { ghost: true, mat: 'metal' });
-  for (const x of [-280, -236, -192]) {
-    b.box(x, 0, 196, x + 38, 92, 236, '#1d2529', { ghost: true, mat: 'metal' });
-  }
   b.box(-286, 118, -236, -278, 126, 236, PIPE_BLUE, { look: true });
   b.box(-286, 132, -236, -278, 138, 236, PIPE_RED, { look: true });
 }
@@ -117,9 +113,6 @@ function pipes(b: BaseGeometry): void {
 }
 
 export function addBunker(b: BaseGeometry): void {
-  b.box(-44, 0, -28, 44, 42, 28, '#2a3338', { ghost: true, mat: 'metal' });
-  b.box(-31, 42, -2, 31, 63, 3, '#33414a', { look: true, mat: 'metal' });
-  b.box(-27, 47, -2.2, 27, 60, -2, '#46ffd0', { look: true, mat: 'glow' });
   b.builder.light(scale(0), 110, scale(0), '#46ffd0');
   b.mirrored(() => {
     bunker(b);

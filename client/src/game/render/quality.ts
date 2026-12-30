@@ -92,6 +92,8 @@ export interface QualityProfile {
   ventSmoke: boolean;
   /** The fittings, frost and pipes of the base's nitrogen rooms, about 16 draw calls: high and low, never performance. */
   cryoDetail: boolean;
+  /** Base furniture vents, instruments and hardware on high and low only. */
+  furnitureDetail: boolean;
   /** The eruption's dense soot: a thick dark column over the crater and the smokestacks while the lava runs (`dense-smoke.ts`). High only; built only while an eruption raises it. */
   denseSmoke: boolean;
   toyTrainMotion: boolean;
@@ -175,6 +177,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     ambientMotion: true,
     waterRipples: true,
     ventSmoke: true,
+    furnitureDetail: true,
     cryoDetail: true,
     denseSmoke: true,
     toyTrainMotion: true,
@@ -219,6 +222,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     ambientMotion: true,
     waterRipples: true,
     ventSmoke: true,
+    furnitureDetail: true,
     cryoDetail: true,
     denseSmoke: false,
     toyTrainMotion: false,
@@ -263,6 +267,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     ambientMotion: false,
     waterRipples: false,
     ventSmoke: false,
+    furnitureDetail: false,
     cryoDetail: false,
     denseSmoke: false,
     toyTrainMotion: false,

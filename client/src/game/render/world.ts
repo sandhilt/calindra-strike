@@ -1,5 +1,6 @@
 import { BaseCryoView } from './base-cryo.ts';
 import { DoorPanelLamps } from './base-door-lamps.ts';
+import { BaseFurnitureView } from './base-furniture.ts';
 import { BaseDormView } from './base-dorm.ts';
 import { PowerStutter } from './base-power-stutter.ts';
 import { TICK_RATE, type NitrogenState } from '@calindra-strike/shared';
@@ -551,6 +552,8 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   let doorSeconds = 0;
   const dorm = map.id === 'base' ? new BaseDormView() : undefined;
   if (dorm) group.add(dorm.group);
+  const furniture = map.id === 'base' ? new BaseFurnitureView(profile.furnitureDetail) : undefined;
+  if (furniture) group.add(furniture.group);
   let cryo: BaseCryoView | undefined;
   function setCryoQuality(quality: QualityProfile): void {
     if (!map.hazards || quality.cryoDetail === (cryo !== undefined)) {
@@ -786,6 +789,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       const frame = stutter?.update(ms, dt, seconds);
       stutterPowered = frame?.stuttering ? frame.powered : null;
       const share = frame?.lightShare ?? lightShare(ms);
+      furniture?.update(stutterPowered ?? ms <= 0, share);
       if (share === blackoutShare) return;
       blackoutShare = share;
       ambientShare = frame?.ambientShare ?? ambientLightShare(ms);
@@ -828,6 +832,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       vehicles?.setQuality(next);
       signsAndLamps?.setQuality(next);
       setCryoQuality(next);
+      furniture?.setQuality(next.furnitureDetail);
       setSnowQuality(next);
       setWeatherQuality(next);
       if (map.weather === 'desert' && dustDevils?.detail !== next.dustDevilDust) {
@@ -850,6 +855,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       vehicles?.dispose();
       doorLamps?.dispose();
       dorm?.dispose();
+      furniture?.dispose();
       cryo?.dispose();
       signsAndLamps?.dispose();
       baseCards?.dispose();

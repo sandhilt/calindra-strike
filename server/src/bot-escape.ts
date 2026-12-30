@@ -1,6 +1,7 @@
+import { type CardAccess, type LyingCard, planDistance, tripTo } from './bot-access.ts';
 import {
   boardingReady, CAN_FUEL, FUEL_FULL, gameId, SURVIVOR_TEAM, TICK_RATE,
-  type EscapeAnswer, type EscapePlace, type EscapeRef, type EscapeState, type Vec3,
+  type CardId, type EscapeAnswer, type EscapePlace, type EscapeRef, type EscapeState, type Vec3,
 } from '@calindra-strike/shared';
 
 /**
@@ -31,12 +32,16 @@ export const JOB_BAN_TICKS = 60 * TICK_RATE;
 /** A free bot restarts an overheated turret this close to it (units, tuning value). */
 export const TURRET_DETOUR_UNITS = 700;
 /** Where a bot stands to use the pad: a ring round its centre, inside the reach and outside the helicopter's box (units). */
-export const PAD_STAND_RING_UNITS = 100;
+export const PAD_STAND_RING_UNITS = 128;
 /** Where a free bot patrols round the pad until the last call (units, tuning value). */
 export const PAD_GUARD_RING_UNITS = 200;
 /** A follower farther than this from its guide, or on another floor, is waited for (units, tuning value). */
 export const ESCORT_WAIT_UNITS = 260;
 export const ESCORT_FLOOR_UNITS = 60;
+/** A guide calls another civilian on its way back when they wait this near (units, tuning value). */
+export const GATHER_UNITS = 1100;
+/** Nobody walks farther than this to a power panel: from the deepest floor the cab they need is the one that stopped (units, tuning value). */
+export const POWER_WALK_UNITS = 3500;
 /** Satellite presses land this far below the signal's peak, at most (fraction of the peak, tuning value). */
 export const SATELLITE_AIM_ERROR = 0.12;
 
@@ -49,12 +54,14 @@ export interface EscapeBot {
 }
 
 /**
- * What a bot does for the escape. A `use` job walks to the place and presses USE there when the table answers it. An
+ * What a bot does for the escape. A `use` job walks to the place and presses USE there when the table answers it. With
+ * `fetch` set, a card that opens the way lies on the floor and comes first. An
  * `escort` walks its civilians back to the pad. A `stand` and a `guard` keep a free bot at the pad, after the last call and
- * before it.
+ * before it. A `power` goes to a panel in a blackout, because the cabs stop with somebody in them.
  */
 export type EscapeJob =
-  | { readonly kind: 'use'; readonly answer: EscapeAnswer; readonly place: EscapePlace }
+  | { readonly kind: 'power'; readonly panel: Vec3 }
+  | { readonly kind: 'use'; readonly answer: EscapeAnswer; readonly place: EscapePlace; readonly fetch: LyingCard | null }
   | { readonly kind: 'escort'; readonly pad: Vec3 }
   | { readonly kind: 'stand'; readonly pad: Vec3 }
   | { readonly kind: 'guard'; readonly pad: Vec3 };
@@ -111,7 +118,8 @@ const shareable = (answer: EscapeAnswer): boolean => answer === 'repair' || answ
 export function jobKeyOf(job: EscapeJob): string {
   switch (job.kind) {
     case 'use':
-      return `${job.answer}|${refKey(job.place.ref)}`;
+      return `${job.answer}|${refKey(job.place.ref)}${job.fetch ? `|${job.fetch.card}` : ''}`;
+    case 'power':
     case 'escort':
     case 'stand':
     case 'guard':
@@ -119,13 +127,11 @@ export function jobKeyOf(job: EscapeJob): string {
   }
 }
 
-const distance = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.z - b.z) + Math.abs(a.y - b.y);
-
 function nearestSite(from: Vec3, sites: readonly EscapePlace[]): EscapePlace | null {
   let best: EscapePlace | null = null;
   let bestD = Infinity;
   for (const site of sites) {
-    const d = distance(from, site.at);
+    const d = planDistance(from, site.at);
     if (d < bestD) {
       best = site;
       bestD = d;
@@ -198,6 +204,9 @@ interface DealContext {
   readonly since: Map<number, number>;
   readonly bans: Map<string, number>;
   readonly claimed: Set<string>;
+  readonly access: CardAccess;
+  /** Cards on the floor that a bot already goes to fetch. */
+  readonly fetching: Set<CardId>;
   readonly tick: number;
 }
 
@@ -208,7 +217,7 @@ interface DealContext {
  * A bot the operator or the dead or fallen cannot use is never dealt anything.
  */
 export function dealEscapeJobs(
-  input: { readonly state: EscapeState; readonly places: readonly EscapePlace[]; readonly bots: readonly EscapeBot[]; readonly tick: number; readonly operator: number | null },
+  input: { readonly state: EscapeState; readonly places: readonly EscapePlace[]; readonly bots: readonly EscapeBot[]; readonly tick: number; readonly operator: number | null; readonly access: CardAccess; readonly panels: readonly Vec3[] },
   previous: EscapeDeal,
 ): EscapeDeal {
   const { state, places, tick } = input;
@@ -222,7 +231,7 @@ export function dealEscapeJobs(
   const ctx: DealContext = {
     places, free, jobs: new Map(), since: new Map(),
     bans: new Map([...previous.bans].filter(([, until]) => until > tick)),
-    claimed: new Set(), tick,
+    claimed: new Set(), access: input.access, fetching: new Set(), tick,
   };
   const sinceFor = (id: number, job: EscapeJob): number => {
     const before = previous.jobs.get(id);
@@ -232,8 +241,22 @@ export function dealEscapeJobs(
     ctx.jobs.set(id, job);
     ctx.since.set(id, since);
     ctx.free.delete(id);
-    if (job.kind === 'use' && claim !== null && !shareable(claim)) ctx.claimed.add(refKey(job.place.ref));
+    if (job.kind !== 'use') return;
+    if (claim !== null && !shareable(claim)) ctx.claimed.add(refKey(job.place.ref));
+    if (job.fetch) ctx.fetching.add(job.fetch.card);
   };
+
+  // A cab with no power holds its riders at the bottom, so the panel comes before everything but the call.
+  if (!state.powered) {
+    const keeper = [...previous.jobs].find(([id, job]) => job.kind === 'power' && free.has(id))?.[0];
+    const near = input.panels.flatMap((panel) => [...free.values()].map((bot) => ({ bot, panel, cost: planDistance(bot.state, panel) })))
+      .filter(({ bot }) => (keeper === undefined ? !guides.includes(bot.id) : bot.id === keeper))
+      .toSorted((a, b) => a.cost - b.cost)[0];
+    if (near && near.cost < POWER_WALK_UNITS) {
+      const job: EscapeJob = { kind: 'power', panel: near.panel };
+      assign(near.bot.id, job, sinceFor(near.bot.id, job), null);
+    }
+  }
 
   // Holders keep what they hold: the carrier of a part or a can, the aligner, the filler, the guide of a civilian.
   for (const demand of demands) {
@@ -241,13 +264,18 @@ export function dealEscapeJobs(
       const bot = ctx.free.get(holder);
       const site = bot && nearestSite(bot.state, demand.sites);
       if (!bot || !site) continue;
-      const job: EscapeJob = { kind: 'use', answer: demand.answer, place: site };
+      const job: EscapeJob = { kind: 'use', answer: demand.answer, place: site, fetch: null };
       assign(holder, job, sinceFor(holder, job), demand.answer);
     }
   }
   for (const guide of guides) {
     const bot = ctx.free.get(guide);
     if (!bot) continue;
+    const next = nextOnTheWay(ctx, bot, demands);
+    if (next) {
+      assign(guide, next, sinceFor(guide, next), next.answer);
+      continue;
+    }
     assign(guide, { kind: 'escort', pad: pad.at }, sinceFor(guide, { kind: 'escort', pad: pad.at }), null);
   }
 
@@ -259,18 +287,21 @@ export function dealEscapeJobs(
       if (before.kind !== 'use' || before.answer !== demand.answer || !ctx.free.has(id)) continue;
       const site = demand.sites.find((s) => refKey(s.ref) === refKey(before.place.ref));
       if (!site || (ctx.claimed.has(refKey(site.ref)) && !shareable(demand.answer))) continue;
-      const since = previous.since.get(id) ?? tick;
+      const trip = tripTo(ctx.free.get(id) as EscapeBot, site.at, ctx.access, ctx.fetching);
+      if (!trip) continue;
+      const job: EscapeJob = { kind: 'use', answer: demand.answer, place: site, fetch: trip.fetch };
+      const since = sinceFor(id, job);
       if (tick - since > giveUpTicks(demand.answer)) {
         ctx.bans.set(banKey(demand.answer, site.ref), tick + JOB_BAN_TICKS);
         continue;
       }
-      assign(id, { kind: 'use', answer: demand.answer, place: site }, since, demand.answer);
+      assign(id, job, since, demand.answer);
       open--;
     }
     while (open > 0) {
       const pick = nearestPair(ctx, demand);
       if (!pick) break;
-      assign(pick.bot.id, { kind: 'use', answer: demand.answer, place: pick.site }, tick, demand.answer);
+      assign(pick.bot.id, { kind: 'use', answer: demand.answer, place: pick.site, fetch: pick.fetch }, tick, demand.answer);
       open--;
     }
   }
@@ -280,8 +311,8 @@ export function dealEscapeJobs(
     const turrets = places.filter((p) => p.ref.kind === 'turret');
     for (const bot of [...ctx.free.values()]) {
       const turret = nearestSite(bot.state, turrets);
-      if (turret && distance(bot.state, turret.at) < TURRET_DETOUR_UNITS) {
-        const job: EscapeJob = { kind: 'use', answer: 'restart-turret', place: turret };
+      if (turret && planDistance(bot.state, turret.at) < TURRET_DETOUR_UNITS) {
+        const job: EscapeJob = { kind: 'use', answer: 'restart-turret', place: turret, fetch: null };
         assign(bot.id, job, sinceFor(bot.id, job), null);
         continue;
       }
@@ -299,16 +330,36 @@ function giveUpTicks(answer: EscapeAnswer): number {
 
 const banKey = (answer: EscapeAnswer, ref: EscapeRef): string => `${answer}|${refKey(ref)}`;
 
-/** The free bot and the place of a demand that are nearest to each other, skipping banned and claimed places. */
-function nearestPair(ctx: DealContext, demand: Demand): { bot: EscapeBot; site: EscapePlace } | null {
-  let best: { bot: EscapeBot; site: EscapePlace; cost: number } | null = null;
+/** Another waiting civilian the guide can call before it turns back: near it, and behind no card it lacks. */
+function nextOnTheWay(ctx: DealContext, guide: EscapeBot, demands: readonly Demand[]): Extract<EscapeJob, { kind: 'use' }> | null {
+  let best: EscapePlace | null = null;
+  let bestCost = GATHER_UNITS;
+  for (const { answer, sites } of demands) {
+    if (answer !== 'call-civilian') continue;
+    for (const site of sites) {
+      if (ctx.claimed.has(refKey(site.ref)) || (ctx.bans.get(banKey(answer, site.ref)) ?? 0) > ctx.tick) continue;
+      const trip = tripTo(guide, site.at, ctx.access, ctx.fetching);
+      if (!trip || trip.fetch || trip.cost >= bestCost) continue;
+      best = site;
+      bestCost = trip.cost;
+    }
+  }
+  return best && { kind: 'use', answer: 'call-civilian', place: best, fetch: null };
+}
+
+/**
+ * The free bot and the place of a demand that are nearest to each other, skipping banned and claimed places, and places
+ * behind a card the bot neither holds nor can pick up.
+ */
+function nearestPair(ctx: DealContext, demand: Demand): { bot: EscapeBot; site: EscapePlace; fetch: LyingCard | null } | null {
+  let best: { bot: EscapeBot; site: EscapePlace; fetch: LyingCard | null; cost: number } | null = null;
   for (const bot of ctx.free.values()) {
     for (const site of demand.sites) {
       if ((ctx.bans.get(banKey(demand.answer, site.ref)) ?? 0) > ctx.tick) continue;
       if (!shareable(demand.answer) && ctx.claimed.has(refKey(site.ref))) continue;
-      const cost = distance(bot.state, site.at);
-      if (!best || cost < best.cost) best = { bot, site, cost };
+      const trip = tripTo(bot, site.at, ctx.access, ctx.fetching);
+      if (trip && (!best || trip.cost < best.cost)) best = { bot, site, fetch: trip.fetch, cost: trip.cost };
     }
   }
-  return best && { bot: best.bot, site: best.site };
+  return best;
 }

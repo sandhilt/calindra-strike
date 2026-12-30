@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WEATHER_FOG_DENSE_FAR_UNITS, WEATHER_FOG_FAR_FLOOR_UNITS, WEATHER_IDS, getMaps, weatherCycleOf, weatherMix, type WeatherId, type WeatherMix } from '@calindra-strike/shared';
 import { buildLooks, createLook, copyLook, type DayLook } from '../src/game/render/day-look.ts';
-import { gradeForWeather, overcastLiftShare } from '../src/game/render/weather-look.ts';
+import { easeShelter, gradeForWeather, overcastLiftShare, shelterWeather } from '../src/game/render/weather-look.ts';
 
 const mixOf = (id: WeatherId): WeatherMix => weatherMix(weatherCycleOf(id));
 const graded = (look: DayLook, id: WeatherId, flash = 0): DayLook => {
@@ -184,4 +184,16 @@ test('a sandstorm takes the whole sky to the colour of sand, a gale only the hor
   const sand = graded(day, 'sandstorm').skyTop;
   const gale = graded(day, 'gale').skyTop;
   assert.ok(sand.r > sand.b && gale.b > gale.r, 'sand-coloured top under the sandstorm, blue under the gale');
+});
+
+test('a roof keeps the sand, the fog and the wind out, and a doorway eases them', () => {
+  const inside = mixOf('sandstorm');
+  shelterWeather(inside, 1);
+  assert.deepEqual([inside.dust, inside.fog, inside.wind], [0, 0, 0]);
+  const open = mixOf('sandstorm');
+  shelterWeather(open, 0);
+  assert.deepEqual(open, mixOf('sandstorm'));
+  const step = easeShelter(0, true, 0.1);
+  assert.ok(step > 0 && step < 1);
+  assert.equal(easeShelter(step, false, 10), 0);
 });

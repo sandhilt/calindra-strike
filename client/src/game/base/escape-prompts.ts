@@ -61,15 +61,14 @@ export interface UseLine {
 
 /**
  * The line of the press that wins, in the order `Game.useBase` applies on the server: a needle game's press first, then
- * the nearest of the base, the escape, a hazard and the rewards. Each source's distance is its nearest place, and a
+ * the nearest of the base, the escape, a hazard, a field radio and the rewards. Each source's distance is its nearest place, and a
  * place only wins when strictly nearer than the ones before it, so a tie goes to the one applied first.
  */
-export function pickUseLine(
-  base: UseLine | null, escape: UseLine | null, hazard: UseLine | null = null, reward: UseLine | null = null,
-): string | null {
-  if (reward?.first) return reward.line;
+export function pickUseLine(...places: readonly (UseLine | null)[]): string | null {
+  const first = places.find((place) => place?.first);
+  if (first) return first.line;
   let nearest: UseLine | null = null;
-  for (const line of [base, escape, hazard, reward]) {
+  for (const line of places) {
     if (line && (!nearest || line.distance < nearest.distance)) nearest = line;
   }
   return nearest?.line ?? null;

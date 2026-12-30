@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import * as THREE from 'three';
-import { TICK_RATE } from '@calindra-strike/shared';
+import { TICK_RATE, mineLampCycle } from '@calindra-strike/shared';
 import { BASE_SCENERY } from '../../shared/src/maps/base/scenery.ts';
 import { coplanarFaces } from '../src/debug/coplanar-faces.ts';
 import { computeLampColor, SceneryView, type LampRgb } from '../src/game/render/base-scenery.ts';
@@ -79,17 +79,20 @@ test('lamps dim in a blackout, switch designated lamps to red emergency glow, an
   let corridorMax = 0;
   let mineMin = 1;
   let mineMax = 0;
+  const mineFailing = BASE_SCENERY.lamps.flatMap((l, i) => (l.area === 'mine' && l.flicker === 'failing' ? [i] : []));
   for (let tick = 0; tick < TICK_RATE * 16; tick += 3) {
     const sec = tick / TICK_RATE;
     computeLampColor(BASE_SCENERY.lamps[corridorFlickerIdx], sec, true, out);
     corridorMin = Math.min(corridorMin, out.halo);
     corridorMax = Math.max(corridorMax, out.halo);
-    computeLampColor(BASE_SCENERY.lamps[mineFailIdx], sec, true, out);
-    mineMin = Math.min(mineMin, out.halo);
-    mineMax = Math.max(mineMax, out.halo);
+    for (const i of mineFailing) {
+      computeLampColor(BASE_SCENERY.lamps[i], sec, true, out, mineLampCycle(i, sec));
+      mineMin = Math.min(mineMin, out.halo);
+      mineMax = Math.max(mineMax, out.halo);
+    }
   }
   assert.ok(corridorMax > 0.9 && corridorMin < 0.4, `corridor lamp flickers (min=${corridorMin}, max=${corridorMax})`);
-  assert.ok(mineMax > 0.85 && mineMin < 0.05, `mine lantern drops out and recovers (min=${mineMin}, max=${mineMax})`);
+  assert.ok(mineMax > 0.85 && mineMin < 0.05, `a mine lantern drops out and recovers (min=${mineMin}, max=${mineMax})`);
 
   // Halo colour buffer updates in place without reallocating its Float32Array.
   const halo = pointsOf(view.group)[0];

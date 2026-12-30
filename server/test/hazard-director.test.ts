@@ -12,8 +12,10 @@ const person = (id: number, x: number, y: number, z: number): HazardBody => ({
 });
 const zombie = (id: number, x: number, y: number, z: number): HazardBody => ({ ...person(id, x, y, z), zombie: true, healthy: false });
 
+const NO_SOLID = (): boolean => false;
+
 const input = (bodies: readonly HazardBody[], active = true): HazardInput => ({
-  active, powered: true, storm: false, bodies, roofed: NO_ROOF,
+  active, powered: true, storm: false, bodies, roofed: NO_ROOF, solidAbove: NO_SOLID,
 });
 
 /** Steps the director `ticks` times with the same bodies, and gathers what came out. */

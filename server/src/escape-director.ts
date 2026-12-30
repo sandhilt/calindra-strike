@@ -4,7 +4,7 @@ import {
   initialAircraftState, initialCodeRedState, initialHelicopterState, initialSatelliteState, initialTurretsState,
   presentPerson, queueSatelliteCall, readEscape, releaseSupplies, restartTurret, rollRescueCrash, ruleId, spendPart, startCivilians,
   startSupplies, stepAircraft, stepCivilians, stepCodeRed, stepHelicopter, stepSatellite, stepSupplies, stepTurrets,
-  takeCan, takePart, toggleTurretConsole, turretSideCode, useSatellite,
+  radioCallAllowed, radioWantsHelicopter, takeCan, takePart, toggleTurretConsole, turretSideCode, useSatellite,
   type AircraftActor, type AircraftEvent, type BarrierBox, type BaseEscape, type CivilianEvent, type EscapeChoice, type EscapeEvent,
   type EscapeHarm, type EscapeOrder, type EscapePlace, type EscapeRows, type EscapeState, type EscapeStep, type EscapeUser,
   type HelicopterActor, type HelicopterEvent, type Holder, type PartKind, type SatelliteActor, type SatelliteEvent,
@@ -396,6 +396,18 @@ export class EscapeDirector {
       case 'civilian':
         return this.callOneCivilian(player, ref.id);
     }
+  }
+
+  /** Whether a press on a field radio asks for the helicopter now: the pad is empty and it is not the round's first. */
+  radioAsks(): boolean {
+    return radioWantsHelicopter(this.st);
+  }
+
+  /** A field radio's helicopter request, through the satellite rule. Refused while the dish is down; true when queued. */
+  radioCall(): boolean {
+    if (!radioCallAllowed(this.st)) return false;
+    this.callPending = true;
+    return true;
   }
 
   /** A player dies or quits: their part and can drop where they stood, and their followers wait. In the calm their supplies fall immediately. */

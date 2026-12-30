@@ -82,7 +82,7 @@ export function caskLevel(sinceTipTicks: number): number {
 
 /** A drip's puddle: 24 s long, flat for 12 s, then fading out. */
 export const DRIP_PEAK = 0.5;
-const DRIP_PUDDLE_SECONDS = 24;
+export const DRIP_PUDDLE_SECONDS = 24;
 export function dripLevel(sinceLandTicks: number): number {
   const seconds = sinceLandTicks / TICK_RATE;
   if (seconds < 0 || seconds >= DRIP_PUDDLE_SECONDS) return 0;

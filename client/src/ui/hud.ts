@@ -190,6 +190,8 @@ export class Hud {
   /** The base's cards in hand and the blackout countdown: hidden with null (see `setBaseStatus`). */
   private readonly baseStatus = h('div', { class: 'base-status', role: 'status', hidden: true });
   /** The countdown of a sealed room, in one line (`setHazardLine`). */
+  /** The teal veil over the view while the viewer's head is under water (`setUnderwater`). */
+  private readonly underwater = h('div', { class: 'underwater-veil', hidden: true });
   private readonly hazardLine = h('div', { class: 'hazard-line', role: 'status', hidden: true });
   /** The viewer's own air, dose and cold (`setHazardMeters`). */
   private readonly hazardMeters = h('div', { class: 'hazard-meters', hidden: true });
@@ -348,6 +350,7 @@ export class Hud {
       this.hitm.append(l);
     }
     this.root.append(
+      this.underwater,
       this.vignette,
       this.protect,
       this.scope,
@@ -818,6 +821,10 @@ export class Hud {
       this.hazardLine.hidden = text === null;
       this.hazardLine.textContent = text ?? '';
     });
+  }
+
+  setUnderwater(under: boolean): void {
+    this.underwater.hidden = !under;
   }
 
   /** The viewer's own meters, each a label and a bar filled to its share; an empty list hides the row. */

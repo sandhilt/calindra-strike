@@ -3699,6 +3699,13 @@ input:focus-visible {
   white-space: nowrap;
 }
 .hazard-line[hidden] { display: none; }
+.underwater-veil {
+  position: absolute;
+  inset: 0;
+  background: #0b4a5a99;
+  pointer-events: none;
+}
+.underwater-veil[hidden] { display: none; }
 .hazard-meters {
   position: absolute;
   left: 16px;

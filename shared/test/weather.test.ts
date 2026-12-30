@@ -99,7 +99,9 @@ test('embers is the volcano\'s most frequent climate by far, and no snow falls o
 });
 
 test('the weather builds up in runs that follow its flow, and the rest stays a free draw', () => {
-  for (const pool of POOLS) {
+  // The desert's climates have one flow between them (rain into storm), so its period is a free draw and is checked
+  // by the period tests below (one period is varied, no climate dominates), which cover every pool.
+  for (const pool of POOLS.filter((p) => p !== 'desert')) {
     const schedule = weatherSchedule(pool);
     let followed = 0;
     let run = 0;
@@ -266,7 +268,7 @@ test('the hurricane is the fiercest wet climate: full wind and debris, the darke
 });
 
 test('the new climates turn up in both pools', () => {
-  for (const pool of POOLS) {
+  for (const pool of ['forge', 'office'] as const) {
     for (const id of ['downpour', 'tropical', 'mist', 'hurricane'] as const) assert.ok(weatherSchedule(pool).includes(id), `${pool} holds ${id}`);
   }
 });

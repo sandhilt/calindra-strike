@@ -20,6 +20,8 @@ export interface NavNode {
 export const CELL = 48;
 /** How far (horizontally, in units) the node a request resolves to may be from the requested point. */
 export const NAV_SNAP_UNITS = 72;
+/** A floor asked for by height counts as the same floor within this many units above or below it. */
+const FLOOR_BAND_UNITS = 24;
 const MAX_STEP = 18; // walkable without jumping (stairs)
 const MAX_JUMP = 40; // plain jump reaches 45
 const MAX_DROP = 300; // roofs and perches: bots jump off
@@ -290,12 +292,22 @@ export class NavGrid {
    * the target went (the session's `note`).
    */
   standTarget(x: number, y: number, z: number): StandTarget | null {
-    const node = this.nearest(x, y, z);
+    const node = this.onFloor(x, y, z) ?? this.nearest(x, y, z);
     if (!node || Math.hypot(node.x - x, node.z - z) > NAV_SNAP_UNITS) return null;
     const requestedInShaft = this.inShaft(x, z);
     if (!requestedInShaft && !this.inShaft(node.x, node.z)) return { node, moved: false, requestedInShaft };
     const exit = this.liftExit(node, x, z);
     return exit ? { node: exit, moved: true, requestedInShaft } : { node: null, trappedAtY: node.y };
+  }
+
+  /**
+   * The nearest node within NAV_SNAP_UNITS on the floor asked for. `nearest` stops at the first ring that holds any node,
+   * so a floor below can win the search while the asked floor is one step further out; a walker who names the deck
+   * wants that deck. Only callers that name a floor use this: `nearest` keeps answering the walker's own floor.
+   */
+  private onFloor(x: number, y: number, z: number): NavNode | null {
+    const node = this.nearest(x, y, z, y - FLOOR_BAND_UNITS);
+    return node && Math.hypot(node.x - x, node.z - z) <= NAV_SNAP_UNITS ? node : null;
   }
 
   randomNode(random: () => number): NavNode {

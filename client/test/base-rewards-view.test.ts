@@ -41,7 +41,7 @@ test('each locker displays its own gun when available and keeps its open doors d
     assert.ok(drawn(view).includes(gun));
     view.update(decode({ a: 1, l: [[i, 1]] }), frame, locker.at);
     assert.ok(!drawn(view).includes(gun));
-    assert.ok(drawn(view).includes('reward-lockers'));
+    assert.ok(drawn(view).includes(locker.barracks ? 'reward-lockers' : 'reward-board'));
   }
 });
 

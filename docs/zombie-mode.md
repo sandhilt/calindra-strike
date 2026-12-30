@@ -159,7 +159,7 @@ Decided:
 - The infirmary and the morgue have a random number of patients in the beds.
 - The reactor reacts, and a mini game links it to the being in the laboratory, with items from the laboratory and the warehouse.
 - The barracks have more furniture and something important inside.
-Chosen: the mini game stops a needle in the green three times. Winning keeps the turrets cool for 120 s and the player immune for 60 s. Losing brings a blackout and a spill. Patients are scenery, 0 to 4 in each room.
+Chosen: the mini game stops a needle in the green three times. Winning keeps the turrets cool for 120 s and the player immune for 60 s. Losing brings a blackout and a spill. Patients are scenery, 0 to 4 in each room. The armoury's four guns lie on a lit board on its back wall, as in the preview; the barracks keep their lockers.
 
 ## Radio
 

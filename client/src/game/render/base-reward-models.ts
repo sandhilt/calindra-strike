@@ -42,6 +42,29 @@ export function rackGun(weapon: WeaponId): THREE.BufferGeometry {
   return gun.scale(scale, scale, scale);
 }
 
+/** Heights of the board's two rows of guns (units), and which row each of its four guns lies on. */
+const BOARD_ROWS = [60, 100] as const;
+export const boardRow = (gun: number): number => BOARD_ROWS[gun < 2 ? 1 : 0];
+
+/**
+ * The armoury's gun board against a wall, its front along +X and its guns `along` its length (local z). Two rails, a
+ * lamp under the upper one, and two hooks for each gun.
+ */
+export function gunBoard(guns: readonly number[]): { body: THREE.BufferGeometry; lamp: THREE.BufferGeometry } {
+  const body = new ColoredBuilder();
+  const lamp = new ColoredBuilder();
+  const [first, last] = [Math.min(...guns), Math.max(...guns)];
+  const middle = (first + last) / 2;
+  const length = last - first + 100;
+  body.box(4, 92, length, 0x4a554b, { x: 0, y: 78, z: middle });
+  for (const y of [30, 126]) body.box(10, 4, length + 4, STEEL, { x: 3, y, z: middle });
+  lamp.box(3, 1.6, length - 8, 0xffe2b0, { x: 5, y: 123.1, z: middle });
+  guns.forEach((z, gun) => {
+    for (const side of SIDES) body.box(9, 3, 3, EDGE, { x: 5, y: boardRow(gun) - 5, z: z + side * 16 });
+  });
+  return { body: finish(body), lamp: finish(lamp) };
+}
+
 /** The local front is +Z. A pair of folded-out leaves stays inside the 49-unit barracks spacing. */
 export function locker(): THREE.BufferGeometry {
   const b = new ColoredBuilder();

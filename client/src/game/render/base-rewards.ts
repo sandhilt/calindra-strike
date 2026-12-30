@@ -26,6 +26,10 @@ const WARM = new THREE.Color(0xff8a1e);
 const HOT = new THREE.Color(0xff2a12);
 const CORE_IDLE_RAD_PER_SECOND = 1.6;
 const CORE_HEAT_RAD_PER_SECOND = 9;
+/** The board touches the armoury's wall, 10 units behind the guns' own places; the guns lie just before its face (units). */
+const BOARD_BACK_UNITS = 7.6;
+const BOARD_GUN_OUT_UNITS = 3;
+const BOARD_GUN_SCALE = 1.3;
 const ROD_LIFT_UNITS = 16;
 const ROD_SWING_UNITS = 5;
 
@@ -69,6 +73,7 @@ export class RewardsView {
   private readonly paint = glowMaterial();
   private readonly marker = new THREE.MeshBasicMaterial({ toneMapped: false });
   private readonly lockers: THREE.InstancedMesh;
+  private readonly board: THREE.Mesh;
   private readonly guns: THREE.Mesh[];
   private readonly caches: { open: THREE.Mesh; closed: THREE.Mesh }[];
   private readonly patients: THREE.InstancedMesh;
@@ -95,15 +100,30 @@ export class RewardsView {
     this.places = places;
     this.group.name = 'base-rewards';
     this.paint.emissiveIntensity = 0.48;
-    this.lockers = batch('reward-lockers', models.locker(), this.paint, places.lockers.length);
+    this.lockers = batch('reward-lockers', models.locker(), this.paint, places.lockers.filter((locker) => locker.barracks).length);
+    const armoury = places.lockers.filter((locker) => !locker.barracks);
+    const board = models.gunBoard(armoury.map(({ at }) => at.z));
+    this.board = mesh('reward-board', board.body, this.paint);
+    this.board.position.set(armoury[0].at.x - BOARD_BACK_UNITS, armoury[0].at.y, 0);
+    const lamp = mesh('reward-board-lamp', board.lamp, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    lamp.visible = true;
+    this.board.add(lamp);
+    this.group.add(this.board);
     this.patients = batch('reward-patients', models.patient(), this.paint, places.beds.length);
     this.guns = places.lockers.map(({ at, barracks, weapon }, i) => {
       const gun = mesh(`reward-gun-${i}-${weapon}`, models.rackGun(weapon), this.paint);
       // The existing barracks cupboard is 28 deep. Mount its open front just outside it.
-      gun.rotation.y = barracks ? (at.z < 0 ? 0 : Math.PI) : Math.PI / 2;
       gun.position.copy(at);
-      gun.translateZ(barracks ? 26 : 10.5);
-      gun.position.y += 42.5;
+      if (barracks) {
+        gun.rotation.y = at.z < 0 ? 0 : Math.PI;
+        gun.translateZ(26);
+        gun.position.y += 42.5;
+      } else {
+        gun.rotation.set(0, Math.PI / 2, Math.PI / 2);
+        gun.scale.setScalar(BOARD_GUN_SCALE);
+        gun.position.x += BOARD_GUN_OUT_UNITS;
+        gun.position.y += models.boardRow(armoury.indexOf(places.lockers[i]));
+      }
       this.group.add(gun);
       return gun;
     });
@@ -195,10 +215,11 @@ export class RewardsView {
       const gun = this.guns[i];
       const near = distance(at, eye) <= RANGE_UNITS;
       gun.visible = near && (picture.active || !!barracks) && picture.lockers[i] === 0;
-      if (!near) continue;
+      if (!barracks) this.board.visible = near;
+      if (!near || !barracks) continue;
       pose.rotation.y = gun.rotation.y;
       pose.position.copy(at);
-      if (barracks) pose.translateZ(15.5);
+      pose.translateZ(15.5);
       pose.updateMatrix();
       this.lockers.setMatrixAt(count++, pose.matrix);
     }

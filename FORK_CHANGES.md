@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- The four guns of the Base Militar armoury lie on one lit wall board in place of four lockers (`gunBoard` in `client/src/game/render/base-reward-models.ts`). The places to take them are the same. Client only.
 - The yard of the Base Militar has a fuel cistern marked INFLAMÁVEL on each half in place of a plain olive block (`base-dressing.ts`). The solid box is the same, now hidden.
 - The desert outside the Base Militar has a floor and the minefield a visible edge: sand up to the mountains, eight warning boards on stakes per half, wire and red flags beside each road (`base-dressing.ts`, `onStakes` signs in `maps/base/scenery.ts`). Before, a view from the helicopter showed the mine tunnels through the sky. Client look only.
 - Razor wire coils along the top of the outer walls of the Base Militar, open over the gates (`base-dressing.ts`, one draw call). Client only.

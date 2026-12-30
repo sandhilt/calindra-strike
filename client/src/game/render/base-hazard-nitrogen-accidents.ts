@@ -42,7 +42,9 @@ const POLE_WOOD_COLOR = 0x5d4a33;
 const POLE_INSULATOR_COLOR = 0x8b948f;
 const WRECK_STEEL_COLOR = 0x4c544e;
 const WRECK_FIN_COLOR = 0x343a36;
-const WALL_LOUVRE_COLOR = 0x8b948f;
+/** Painted steel, lighter than the transformers: a dark box is lost on a dark wall. */
+const WALL_CASE_COLOR = 0xaab3ae;
+const WALL_LOUVRE_COLOR = 0xc6cdc9;
 const WALL_BRACKET_COLOR = 0x3b454a;
 const TANK_STEEL_COLOR = 0xdbe3e6;
 const TANK_BAND_COLOR = 0x1f6fb8;
@@ -115,7 +117,7 @@ function buildNitrogenFrostGeometry(): THREE.BufferGeometry {
 /** A cooling unit: a steel box with a round fan grille and louvres on its front, which faces +z. */
 function buildWallUnitGeometry(): THREE.BufferGeometry {
   const b = new ColoredBuilder();
-  b.box(44, 32, 20, WRECK_STEEL_COLOR, { x: 0, y: 0, z: 0 });
+  b.box(44, 32, 20, WALL_CASE_COLOR, { x: 0, y: 0, z: 0 });
   b.cylinder(12, 12, 1.5, 20, WRECK_FIN_COLOR, { x: -6, y: 0, z: 10.4, rx: Math.PI / 2 });
   for (const y of [-5, 5]) b.box(23, 1.4, 1, WALL_LOUVRE_COLOR, { x: -6, y, z: 11.9 });
   for (let i = 0; i < 5; i++) b.box(10, 1.4, 1, WRECK_FIN_COLOR, { x: 14, y: -8 + i * 4, z: 10.6 });

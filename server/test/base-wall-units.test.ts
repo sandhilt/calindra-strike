@@ -19,6 +19,10 @@ const WRECK_SPACING_UNITS = 420;
 /** The wall behind a unit is a solid this far down and up the unit's band. Units. */
 const WALL_LOW_Y = 90;
 const WALL_HIGH_Y = 125;
+/** A sign or a door this near the plane of a unit's wall is on that wall. Units. */
+const WALL_FITTING_DEPTH_UNITS = 24;
+/** Air between a unit and the sign beside it, so neither hides the other from the side. Units. */
+const SIGN_GAP_UNITS = 6;
 /** How far inside the wall the wall test reads. Units. */
 const WALL_INSIDE_UNITS = 8;
 /** A radiation source is hot this far above and below it, and this far past its radius (the preview's hot spots). Units. */
@@ -110,6 +114,23 @@ test('nothing stands in the way of the unit or hangs over it', () => {
     }
     for (const cask of hazards.casks) {
       assert.ok(Math.abs(cask.y) >= 50 || Math.hypot(landing.x - cask.x, landing.z - cask.z) >= 200, `${label(wreck)} is away from the drums`);
+    }
+  }
+});
+
+test('no cooling unit covers a sign or a door', () => {
+  const half = UNIT_WIDTH_UNITS / 2;
+  for (const { out, wall, ...wreck } of walls()) {
+    const facesZ = out.x === 0;
+    const flush = (p: { readonly x: number; readonly z: number }): boolean => Math.abs(facesZ ? p.z - wall.z : p.x - wall.x) <= WALL_FITTING_DEPTH_UNITS;
+    const apart = (p: { readonly x: number; readonly z: number }): number => Math.abs(facesZ ? p.x - wall.x : p.z - wall.z);
+    for (const sign of map.scenery?.signs ?? []) {
+      if (Math.abs(sign.y - wall.y) > UNIT_HEIGHT_UNITS / 2 + sign.width / 2 || !flush(sign)) continue;
+      assert.ok(apart(sign) >= half + sign.width / 2 + SIGN_GAP_UNITS, `the unit at ${wreck.at.x}, ${wreck.at.z} covers the sign ${sign.id}`);
+    }
+    for (const door of map.barriers ?? []) {
+      if (Math.abs(door.y) > 1 || !flush(door)) continue;
+      assert.ok(apart(door) >= half + door.width / 2, `the unit at ${wreck.at.x}, ${wreck.at.z} covers the door ${door.name}`);
     }
   }
 });

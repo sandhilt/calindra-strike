@@ -312,13 +312,13 @@ const WRECKS: readonly WreckSpot[] = [
   { kind: 'pole', at: { x: 116.2, y: 0, z: -1372 } },
   // Cooling units on outside walls: the preview's rule (a solid wall behind, free floor at the landing, no roof
   // over it, 420 units from another wreck) run on this layout's solids. server/test/base-wall-units.test.ts checks them.
-  { kind: 'wall', at: { x: -96.1, y: 0, z: -415.6 }, wall: { x: -96.1, y: WALL_HANG_Y, z: -369.6 }, out: { x: 0, z: -1 } },
-  { kind: 'wall', at: { x: 96.1, y: 0, z: 415.6 }, wall: { x: 96.1, y: WALL_HANG_Y, z: 369.6 }, out: { x: 0, z: 1 } },
+  { kind: 'wall', at: { x: -396.1, y: 0, z: -415.6 }, wall: { x: -396.1, y: WALL_HANG_Y, z: -369.6 }, out: { x: 0, z: -1 } },
+  { kind: 'wall', at: { x: 396.1, y: 0, z: 415.6 }, wall: { x: 396.1, y: WALL_HANG_Y, z: 369.6 }, out: { x: 0, z: 1 } },
   { kind: 'wall', at: { x: 482.8, y: 0, z: -207 }, wall: { x: 436.8, y: WALL_HANG_Y, z: -207 }, out: { x: 1, z: 0 } },
   { kind: 'wall', at: { x: -1096.4, y: 0, z: 263.4 }, wall: { x: -1142.4, y: WALL_HANG_Y, z: 263.4 }, out: { x: 1, z: 0 } },
-  { kind: 'wall', at: { x: -1096.4, y: 0, z: -991.9 }, wall: { x: -1142.4, y: WALL_HANG_Y, z: -991.9 }, out: { x: 1, z: 0 } },
-  { kind: 'wall', at: { x: 1096.4, y: 0, z: 991.9 }, wall: { x: 1142.4, y: WALL_HANG_Y, z: 991.9 }, out: { x: -1, z: 0 } },
-  { kind: 'wall', at: { x: -1561.7, y: 0, z: 516.4 }, wall: { x: -1561.7, y: WALL_HANG_Y, z: 470.4 }, out: { x: 0, z: 1 } },
+  { kind: 'wall', at: { x: -1096.4, y: 0, z: -907.9 }, wall: { x: -1142.4, y: WALL_HANG_Y, z: -907.9 }, out: { x: 1, z: 0 } },
+  { kind: 'wall', at: { x: 1096.4, y: 0, z: 907.9 }, wall: { x: 1142.4, y: WALL_HANG_Y, z: 907.9 }, out: { x: -1, z: 0 } },
+  { kind: 'wall', at: { x: -1637.7, y: 0, z: 516.4 }, wall: { x: -1637.7, y: WALL_HANG_Y, z: 470.4 }, out: { x: 0, z: 1 } },
   { kind: 'wall', at: { x: 1947.6, y: 0, z: 282.2 }, wall: { x: 1993.6, y: WALL_HANG_Y, z: 282.2 }, out: { x: -1, z: 0 } },
   { kind: 'wall', at: { x: -1947.6, y: 0, z: -282.2 }, wall: { x: -1993.6, y: WALL_HANG_Y, z: -282.2 }, out: { x: 1, z: 0 } },
   { kind: 'wall', at: { x: 2290.6, y: 0, z: 550 }, wall: { x: 2290.6, y: WALL_HANG_Y, z: 504 }, out: { x: 0, z: 1 } },

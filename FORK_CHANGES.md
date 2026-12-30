@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- Under the flood water of the Base Militar the viewer hears a drowning gurgle, repeated while the viewer is submerged (`Sfx.drownGurgle`, `DROWN_GURGLE_SECONDS`, `updateHazards`). Client only.
 - Hail sounds in the weather bed: hard grains tapping on the ground and roofs, a bed of its own that plays only in the hail climate (`hail` in `WeatherBedLevels`, `weatherBedLevels`, `Sfx.setWeatherBed`). Client only.
 - Lava that stands on the Base Militar floor bubbles at the drain nearest the viewer, the lava gurgle of the Forja repeated for as long as the lava stands (`lavaBubbling`, `nearestLavaDrain` in `client/src/game/lava-gurgle.ts`). Client only.
 - A jet or helicopter that goes down in the Base Militar whines as it falls, a jet higher than a helicopter, placed at the crash (`client/src/game/crash-whine.ts`, `Sfx.crashWhine`). Client only.

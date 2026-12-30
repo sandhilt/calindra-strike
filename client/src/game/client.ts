@@ -175,7 +175,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Settings } from '../settings.ts';
 import { Hud, type BaseHud, type FeedInvolvement, type LeaderRow, type Marker, type ScoreRow, type SpectatorBar } from '../ui/hud.ts';
 import { formatCountdown } from '../ui/countdown.ts';
-import { AMBIENT_VOICES, Sfx, type RotorLoop } from './audio.ts';
+import { AMBIENT_VOICES, DROWN_GURGLE_SECONDS, Sfx, type RotorLoop } from './audio.ts';
 import { trainHornAt, trainPose, TRAIN_ENGINE_OFFSET_UNITS, type ToyTrain, type TrainPose } from './render/toy-train.ts';
 import { NearbyLoops, ambientEmitters, SAME_FLOOR_UNITS } from './nearby-loops.ts';
 import { DogBarks, dogHunts } from './dog-barks.ts';
@@ -2466,7 +2466,9 @@ export class ClientGame {
     this.world?.setMineFailure(failure && { startTick: this.liftTick() - failure.age, x: failure.x, z: failure.z, seed: failure.seed });
     const mine = this.alive && !this.spectator ? mineWarning(state, places, this.me) : null;
     this.hud.setHazardLine(mine ?? hazardCountdownLine(state, places));
-    this.hud.setUnderwater(this.alive && !this.spectator && viewerUnderwater(places, state.flood, this.me, this.me.stance !== STANCE.STAND));
+    const underwater = this.alive && !this.spectator && viewerUnderwater(places, state.flood, this.me, this.me.stance !== STANCE.STAND);
+    this.hud.setUnderwater(underwater);
+    if (underwater && this.every('drown', DROWN_GURGLE_SECONDS, dt)) this.sfx.drownGurgle();
     const body = this.alive && !this.spectator ? state.bodies.find((b) => b.id === this.myId) : undefined;
     if (body) {
       this.hud.setHazardMeters(hazardMetersOf(body).map((m) => ({ label: hazardMeterLabel(m.key, body), share: m.share, colour: HAZARD_METER_COLOUR[m.key] })));

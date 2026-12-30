@@ -144,6 +144,8 @@ Chosen (sound): lava that stands on the base floor bubbles at the nearest drain,
 
 Chosen (sound): hail taps on the ground and roofs in the weather bed, heard only in the hail. Roofs and ground are not told apart by sound. Client only.
 
+Chosen (sound): under the flood water the viewer hears a drowning gurgle, repeated while submerged. Client only.
+
 ## Turrets and Code Red
 
 Decided:

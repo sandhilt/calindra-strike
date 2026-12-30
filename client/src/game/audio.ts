@@ -36,6 +36,11 @@ const GURGLE_FULL_LEVEL_UNITS = 140;
 const GURGLE_BED_HZ = 420;
 const GURGLE_BED_GAIN = 0.12;
 const GURGLE_POP_GAIN = 0.05;
+/** The drowning gurgle under the flood water: one gurgle's length (s) and its level (tuning values, the preview's). */
+export const DROWN_GURGLE_SECONDS = 2.2;
+const DROWN_BED_HZ = 380;
+const DROWN_BED_GAIN = 0.1;
+const DROWN_POP_GAIN = 0.1;
 /** A shotgun's pellets can open several holes in one duct together; the hiss of one leak stands for them. */
 /** The alarm siren, synthesized: the two tones it wails between, the hum under them and its level (tuning values). */
 const SIREN_LOW_HZ = 440;
@@ -1048,6 +1053,13 @@ export class Sfx {
 
   click(): void {
     this.tone(this.master, this.ctx.currentTime, 'sine', 1200, 900, 0.04, 0.06);
+  }
+
+  /** Under the flood water: a muffled wash with bubbles rising through it, thinning out. Not placed: it is in the viewer's ears. */
+  drownGurgle(): void {
+    const t = this.ctx.currentTime;
+    this.noiseBurst(this.master, t, DROWN_BED_HZ, 0.7, 0.3, DROWN_GURGLE_SECONDS, DROWN_BED_GAIN, 'lowpass');
+    for (const b of gurgleBubbles(Math.random, DROWN_GURGLE_SECONDS)) this.tone(this.master, t + b.at, 'sine', b.hz, b.hz * 1.9, b.seconds, DROWN_POP_GAIN, 0.003);
   }
 
   /** A jet or helicopter going down: a whine that falls in pitch as it comes in, placed at the crash. */

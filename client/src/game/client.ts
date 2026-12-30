@@ -612,6 +612,8 @@ export class ClientGame {
   /** The base's two-way radio: the desk's lines, the caption, the static and the station's duck. Made with the sound. */
   private desk: RadioDeskSync | null = null;
   private escapeScene?: EscapeScene;
+  /** The console radar's blips from the last snapshot: the zombies a living human near a console may see on it, absent otherwise. */
+  private radarBlips: readonly (readonly [number, number])[] | null = null;
   private readonly escapeCrowd = new CrowdGate();
   private harmShown: { readonly icon: string; readonly word: string; readonly until: number } | null = null;
   /** Every harm on show, one per icon, so two kinds of harm read together beside the health bar. */
@@ -1648,6 +1650,7 @@ export class ClientGame {
     this.antidoteAgainAt = m.an ?? [];
     this.antidoteReady = (this.map.antidotes ?? []).map((_, at) => (m.an?.[at] ?? 0) === 0);
     this.onBase(m.ba, m.bc);
+    this.radarBlips = m.tr ?? null;
     this.onEscape(m.es);
     this.desk?.onSnapshot(m.dk, m.rf);
     this.onHazards(m.hz);
@@ -2428,7 +2431,7 @@ export class ClientGame {
       return;
     }
     const powered = (this.base?.blackoutMs ?? 0) === 0;
-    this.escapeScene.update(view, escapeStateOf(view, table, { powered, tick: this.liftTick() }), dt, this.camera.position);
+    this.escapeScene.update(view, escapeStateOf(view, table, { powered, tick: this.liftTick() }), dt, this.camera.position, this.radarBlips);
     const rotor = this.escapeScene.rotorSound;
     this.rotorLoop?.speed(rotor.share);
     this.rotorLoop?.move(rotor.at);

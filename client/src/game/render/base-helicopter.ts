@@ -11,6 +11,7 @@ import {
   type CrashState,
 } from '@calindra-strike/shared';
 import { FireSheets } from './base-flames.ts';
+import { HelicopterBlast } from './helicopter-blast.ts';
 import { DENSE_CRATER_LIT, DENSE_SHADE_DARK, DENSE_SHADE_LIT, type DenseEye } from './dense-smoke.ts';
 import { DenseSmoke } from './dense-smoke-view.ts';
 import type { SmokeLook } from './prop-motion.ts';
@@ -816,6 +817,8 @@ export class HelicopterView {
   private readonly smokeMix: MutableSmokeStageMix = { black: 0, white: 0, fireLight: 0 };
   private smoke: DenseSmoke | null = null;
   private denseSmokeEnabled: boolean;
+  private readonly blast: HelicopterBlast;
+  private lastStatus: HelicopterStatus | null = null;
   private spin = 0;
   private seconds = 0;
   private burnt = false;
@@ -832,6 +835,8 @@ export class HelicopterView {
     this.craft.position.set(pad.x, pad.y, pad.z);
     this.craft.rotation.set(0, this.baseYaw, 0, 'YXZ');
     this.group.add(this.craft);
+    this.blast = new HelicopterBlast(profile.helicopterDebris);
+    this.group.add(this.blast.group);
 
     this.bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.55 });
     this.glassMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.08 });
@@ -923,6 +928,7 @@ export class HelicopterView {
   /** Updates fire and dense smoke budgets when the graphics tier changes. */
   setQuality(profile: QualityProfile): void {
     this.denseSmokeEnabled = profile.denseSmoke;
+    this.blast.setDebrisCount(profile.helicopterDebris);
     this.flames.setSheets(profile.burning.sheets);
     if (!this.denseSmokeEnabled) this.dropSmoke();
   }
@@ -932,6 +938,9 @@ export class HelicopterView {
     if (this.disposed) return;
     const step = Math.max(0, dt);
     this.seconds += step;
+    const blasted = pose.status === 'burning' && this.lastStatus === 'critical';
+    this.lastStatus = pose.status;
+    this.blast.update(step);
 
     const visible = pose.status !== 'gone' && pose.status !== 'called';
     this.craft.visible = visible;
@@ -966,6 +975,7 @@ export class HelicopterView {
     this.tailRotor.rotation.x += step * this.spin * HELI_TAIL_ROTOR_RATIO;
 
     const pos = pose.position ?? this.pad;
+    if (blasted) this.blast.trigger(pos);
     let y = pos.y;
     let craftScale = 1;
     if (burning) {
@@ -1023,6 +1033,7 @@ export class HelicopterView {
     this.group.removeFromParent();
     this.dropSmoke();
     this.flames.dispose();
+    this.blast.dispose();
     this.bodyMesh.geometry.dispose();
     this.glassMesh.geometry.dispose();
     this.navMesh.geometry.dispose();

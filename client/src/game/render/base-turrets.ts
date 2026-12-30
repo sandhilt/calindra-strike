@@ -7,6 +7,7 @@ import {
   TURRET_HEAT_MAX,
   TURRET_IDLE_PITCH_RAD,
   TURRET_SMOKE_HEAT,
+  type CrashBounds,
   type TurretConsoleDef,
   type TurretConsoleState,
   type TurretDef,
@@ -146,6 +147,28 @@ function buildFan({ homeYaw, halfArc, range }: TurretDef): THREE.BufferGeometry 
   return fan;
 }
 
+/** The zombies the console radar may show, as [x, z] each: the `tr` rows of a snapshot. */
+export type RadarBlips = readonly (readonly [x: number, z: number])[];
+
+const NO_BLIPS: RadarBlips = [];
+
+/** A viewer stands near enough to read the screen. */
+function viewerNear(def: TurretConsolePlacement, eye: DenseEye): boolean {
+  return Math.hypot(eye.x - def.x, eye.z - def.z) <= VIEW_NEAR_UNITS;
+}
+
+/** The radar repaints at most this often, and only while a viewer stands at the console (tuning values, seconds and units). */
+const RADAR_REPAINT_SECONDS = 0.2;
+const VIEW_NEAR_UNITS = 260;
+
+/** What the radar draws: the zombies the turrets could engage (null while off), the turrets and the walled footprint. */
+interface RadarFrame {
+  blips: readonly (readonly [x: number, z: number])[] | null;
+  seconds: number;
+  bounds: CrashBounds;
+  turrets: readonly TurretDef[];
+}
+
 interface ConsoleRig {
   readonly def: TurretConsolePlacement;
   readonly root: THREE.Group;
@@ -160,6 +183,8 @@ interface ConsoleRig {
   readonly screenTexture: THREE.CanvasTexture | null;
   leverAngle: number;
   lastBeaconHex: number;
+  /** Seconds since the screen was last painted, which paces the radar sweep. */
+  paintClock: number;
   readonly lastScreenSig: number[];
 }
 
@@ -593,12 +618,56 @@ function writeSigSlot(sig: number[], slot: number, value: number): boolean {
   return true;
 }
 
+/**
+ * The radar's contents inside its frame: the walled footprint, the turrets of this side, the zombies they could engage
+ * (blinking red) and the sweep line. Returns how many blips show, for the count under the radar.
+ */
+function paintRadarContents(g: CanvasRenderingContext2D, radar: RadarFrame, side: TurretSide): number {
+  const { bounds } = radar;
+  const px = (x: number): number => 12 + ((x - bounds.minX) / (bounds.maxX - bounds.minX)) * 330;
+  const pz = (z: number): number => 66 + ((z - bounds.minZ) / (bounds.maxZ - bounds.minZ)) * 270;
+  g.save();
+  g.beginPath();
+  g.rect(12, 66, 330, 270);
+  g.clip();
+  g.strokeStyle = '#2f7d63';
+  g.lineWidth = 2;
+  g.strokeRect(px(bounds.minX), pz(bounds.minZ), px(bounds.maxX) - px(bounds.minX), pz(bounds.maxZ) - pz(bounds.minZ));
+  g.fillStyle = '#88e0b8';
+  for (const turret of radar.turrets) {
+    if (turret.side === side) g.fillRect(px(turret.x) - 4, pz(turret.z) - 4, 8, 8);
+  }
+  let shown = 0;
+  for (const [x, z] of radar.blips ?? []) {
+    const bx = px(x);
+    const bz = pz(z);
+    if (bx < 12 || bx > 342 || bz < 66 || bz > 336) continue;
+    shown += 1;
+    g.fillStyle = radar.seconds % 0.5 < 0.32 ? '#ff3426' : '#8a1a12';
+    g.beginPath();
+    g.arc(bx, bz, 6, 0, Math.PI * 2);
+    g.fill();
+  }
+  const sweepY = 66 + ((radar.seconds * 70) % 270);
+  g.strokeStyle = '#4dffa633';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(12, sweepY);
+  g.lineTo(342, sweepY);
+  g.stroke();
+  g.restore();
+  return shown;
+}
+
+/** Paints a console screen when its state changed, or when the radar is due; each paint restarts the radar pace clock. */
 function paintConsoleScreen(
   rig: ConsoleRig,
   consoleState: TurretConsoleState,
   turrets: readonly TurretState[],
   hotByTurret: readonly TurretRig[],
   powered: boolean,
+  radar: RadarFrame,
+  radarDue: boolean,
 ): void {
   const armPct = consoleState.wanted && !consoleState.armed
     ? Math.round((1 - consoleState.armTicks / TURRET_ARM_TICKS) * 100)
@@ -620,7 +689,8 @@ function paintConsoleScreen(
     if (writeSigSlot(sig, base + 2, hot)) dirty = true;
     if (writeSigSlot(sig, base + 3, t?.kills ?? -1)) dirty = true;
   }
-  if (!dirty) return;
+  if (!dirty && !radarDue) return;
+  rig.paintClock = 0;
 
   if (!rig.screenContext || !rig.screenTexture) {
     const hex = !powered
@@ -682,6 +752,7 @@ function paintConsoleScreen(
   g.strokeStyle = '#2f7d63';
   g.lineWidth = 2;
   g.strokeRect(12, 66, 330, 270);
+  const shown = radar.blips ? paintRadarContents(g, radar, rig.def.side) : 0;
 
   // Right status cards for each turret on this console's side.
   for (let i = 0; i < rig.turretIndices.length; i++) {
@@ -717,7 +788,7 @@ function paintConsoleScreen(
   g.textAlign = 'left';
   g.font = '700 30px "Saira Condensed", Barlow, Arial, sans-serif';
   g.fillStyle = accent;
-  g.fillText(live ? 'Área vigiada' : 'Radar desligado', 358, 286);
+  g.fillText(live ? (shown ? `${shown} ${shown === 1 ? 'zumbi à vista' : 'zumbis à vista'}` : 'Área livre') : 'Radar desligado', 358, 286);
   g.font = '500 25px "Saira Condensed", Barlow, Arial, sans-serif';
   g.fillStyle = '#dff5ea';
   g.fillText(arming ? 'Aguarde...' : live ? 'A alavanca desliga' : 'A alavanca arma', 358, 324);
@@ -741,17 +812,22 @@ export class TurretsView {
   /** One fan per turret, empty on a tier without them. */
   private readonly fans: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   private seconds = 0;
+  /** Reused every frame, so the radar's inputs cost no allocation. */
+  private readonly radarFrame: RadarFrame;
   private disposed = false;
 
+  /** `bounds` is the walled footprint the radar maps onto its frame. */
   constructor(
     turrets: readonly TurretDef[],
     consoles: readonly TurretConsolePlacement[],
     profile: QualityProfile = QUALITY[DEFAULT_QUALITY],
+    bounds: CrashBounds,
   ) {
     this.group.name = 'base-turrets';
     this.smokeEnabled = profile.ventSmoke;
     this.turretRigs = turrets.map((def, index) => this.buildTurret(def, index));
     this.consoleRigs = consoles.map((def, index) => this.buildConsole(def, index, turrets));
+    this.radarFrame = { blips: null, seconds: 0, bounds, turrets };
     this.setFans(profile.fx.turretFan);
   }
 
@@ -792,7 +868,13 @@ export class TurretsView {
   }
 
   /** Syncs turret heads, muzzle flashes, overheat smoke, console levers, status lamps and monitor screens. */
-  update(state: TurretsState, powered: boolean, dt: number, eye: DenseEye = FAR_EYE): void {
+  update(
+    state: TurretsState,
+    powered: boolean,
+    dt: number,
+    eye: DenseEye = FAR_EYE,
+    radar: RadarBlips | null = null,
+  ): void {
     if (this.disposed) return;
     const step = Math.max(0, dt);
     this.seconds += step;
@@ -875,7 +957,11 @@ export class TurretsView {
         rig.beacon.color.setHex(nextBeacon);
       }
 
-      paintConsoleScreen(rig, cs, state.turrets, this.turretRigs, powered);
+      rig.paintClock += step;
+      const radarOn = powered && cs.armed;
+      this.radarFrame.blips = radarOn ? radar ?? NO_BLIPS : null;
+      this.radarFrame.seconds = this.seconds;
+      paintConsoleScreen(rig, cs, state.turrets, this.turretRigs, powered, this.radarFrame, radarOn && viewerNear(rig.def, eye) && rig.paintClock >= RADAR_REPAINT_SECONDS);
     }
   }
 
@@ -1160,6 +1246,7 @@ export class TurretsView {
       screenTexture,
       leverAngle: LEVER_OFF_RAD,
       lastBeaconHex: BEACON_OFF_COLOR,
+      paintClock: 0,
       lastScreenSig: new Array<number>(4 + turretIndices.length * 4).fill(-2),
     };
   }

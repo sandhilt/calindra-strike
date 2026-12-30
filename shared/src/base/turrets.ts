@@ -275,26 +275,32 @@ interface ChosenTarget {
   readonly aimPitch: number;
 }
 
+/** Whether a turret's reach and arc cover a target, before any line of sight: awake zombies only. */
+function inEngageReach(def: TurretDef, rangeMult: number, target: TurretTarget): boolean {
+  if (!target.isZombie || !target.alive || !target.active) return false;
+  const maxRange = def.underRoof ? def.range : def.range * rangeMult;
+  const dx = target.x - def.x;
+  const dz = target.z - def.z;
+  if (dx * dx + dz * dz > maxRange * maxRange) return false;
+  const aimYaw = Math.atan2(-dx, -dz);
+  return Math.abs(wrapAngle(aimYaw - def.homeYaw)) <= def.halfArc;
+}
+
 function chooseTarget(
   def: TurretDef,
   rangeMult: number,
   targets: readonly TurretTarget[],
   hasLineOfSight: (from: Vec3, to: Vec3) => boolean,
 ): ChosenTarget | null {
-  const maxRange = def.underRoof ? def.range : def.range * rangeMult;
-  const maxRangeSq = maxRange * maxRange;
   const candidates: Array<{ target: TurretTarget; distSq: number; dx: number; dy: number; dz: number; aim: Vec3 }> = [];
 
   for (const target of targets) {
-    if (!target.isZombie || !target.alive || !target.active) continue;
+    if (!inEngageReach(def, rangeMult, target)) continue;
     const aim = { x: target.x, y: target.y + TURRET_AIM_HEIGHT_UNITS, z: target.z };
     const dx = aim.x - def.x;
     const dy = aim.y - def.y;
     const dz = aim.z - def.z;
     const distSq = dx * dx + dz * dz;
-    if (distSq > maxRangeSq) continue;
-    const aimYaw = Math.atan2(-dx, -dz);
-    if (Math.abs(wrapAngle(aimYaw - def.homeYaw)) > def.halfArc) continue;
     candidates.push({ target, distSq, dx, dy, dz, aim });
   }
 
@@ -393,4 +399,34 @@ export function stepTurrets(defs: readonly TurretDef[], state: TurretsState, inp
 
   if (!consolesChanged && !turretsChanged && events.length === 0) return { state, events };
   return { state: { consoles, turrets: turretsChanged ? turrets : state.turrets }, events };
+}
+
+/** A zombie below this height is underground, out of the radar's sight (units, the surface is 0). */
+export const TURRET_RADAR_SURFACE_MIN_Y_UNITS = -20;
+
+/**
+ * The zombies a live turret could engage now, as the console radar may show them: a turret that is on (powered, armed,
+ * not jammed) can reach them, on the surface, in its range and arc, with a clear line to the aim point. Humans never
+ * appear, and nothing shows while every turret is off.
+ */
+export function radarZombies(
+  defs: readonly TurretDef[],
+  state: TurretsState,
+  input: { readonly targets: readonly TurretTarget[]; readonly rangeMult?: number; readonly hasLineOfSight: (from: Vec3, to: Vec3) => boolean },
+): Vec3[] {
+  const rangeMult = input.rangeMult ?? 1;
+  const seen = new Set<string>();
+  const points: Vec3[] = [];
+  defs.forEach((def, index) => {
+    if (!state.turrets[index]?.live) return;
+    for (const target of input.targets) {
+      if (seen.has(target.id) || target.y < TURRET_RADAR_SURFACE_MIN_Y_UNITS) continue;
+      if (!inEngageReach(def, rangeMult, target)) continue;
+      const head = { x: def.x, y: def.y, z: def.z };
+      if (!input.hasLineOfSight(head, { x: target.x, y: target.y + TURRET_AIM_HEIGHT_UNITS, z: target.z })) continue;
+      seen.add(target.id);
+      points.push({ x: target.x, y: target.y, z: target.z });
+    }
+  });
+  return points;
 }

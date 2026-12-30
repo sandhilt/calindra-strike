@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   BTN, HELICOPTER_CALL_TICKS, HELICOPTER_LANDING_TICKS, HELICOPTER_LAST_CALL_TICKS, SNAPSHOT_EVERY_TICKS, SURVIVOR_TEAM, WEAPON, ZOMBIE_TEAM,
-  becomeZombie, getMaps, readEscape, type BaseEscape, type GameEvent, type MapDef, type ServerMsg, type Vec3,
+  TURRET_ARM_TICKS, armAllTurrets, becomeZombie, getMaps, initialTurretsState, readEscape, type BaseEscape, type GameEvent, type MapDef, type ServerMsg, type Vec3,
 } from '@calindra-strike/shared';
 import { Game, type ServerPlayer } from '../src/game.ts';
 import { seededRandom } from './helpers.ts';
@@ -21,7 +21,8 @@ function outbreak() {
     return p;
   };
   const survivor = join('S', (data) => inbox.push(JSON.parse(data)));
-  const zombie = join('Z', () => {});
+  const zombieInbox: ServerMsg[] = [];
+  const zombie = join('Z', (data) => zombieInbox.push(JSON.parse(data)));
   const run = (n: number): void => { for (let i = 0; i < n; i++) game.update(); };
   run(1);
   zombie.team = ZOMBIE_TEAM;
@@ -40,7 +41,7 @@ function outbreak() {
     game.input(p, [{ seq: p.lastSeq + 1, buttons: 0, yaw: 0, pitch: 0, weapon: 0, interp: game.now() }]);
     run(1);
   };
-  return { game, survivor, zombie, run, events, view, press };
+  return { game, survivor, zombie, inbox, zombieInbox, run, events, view, press };
 }
 
 function stand(p: ServerPlayer, at: Vec3): void {
@@ -149,5 +150,28 @@ describe('the escape by helicopter in a match', () => {
     const escaped = round.events().find((e) => e.k === 'escape');
     assert.deepEqual(escaped, { k: 'escape', ids: [survivor.id] });
     assert.deepEqual([game['elimination'].kind, 'winner' in game['elimination'] && game['elimination'].winner], ['pause', SURVIVOR_TEAM]);
+  });
+});
+
+describe('the console radar', () => {
+  it('reaches a living human at a console only while a turret is on, and never a zombie', () => {
+    const round = outbreak();
+    const latest = (inbox: ServerMsg[]): Snap => inbox.findLast((m): m is Snap => m.t === 'snap')!;
+    stand(round.survivor, rescue.consoles[0]!);
+    round.run(SNAPSHOT_EVERY_TICKS);
+    assert.equal(latest(round.inbox).tr, undefined, 'absent while the turrets are off');
+
+    // A zombie on open ground in the reach and arc of the east-1 turret, which the turrets then arm.
+    stand(round.zombie, { x: 1159, y: 0, z: -1039 });
+    const escape = round.game['escape']!;
+    escape['st'] = { ...escape['st'], turrets: armAllTurrets(escape['st'].turrets).state };
+    round.run(TURRET_ARM_TICKS + SNAPSHOT_EVERY_TICKS);
+    round.run(SNAPSHOT_EVERY_TICKS);
+    assert.deepEqual(latest(round.inbox).tr, [[1159, -1039]]);
+    assert.equal(latest(round.zombieInbox).tr, undefined, 'a zombie never gets the radar');
+
+    escape['st'] = { ...escape['st'], turrets: initialTurretsState(rescue.turrets) };
+    round.run(SNAPSHOT_EVERY_TICKS);
+    assert.equal(latest(round.inbox).tr, undefined, 'absent again once the turrets are off');
   });
 });

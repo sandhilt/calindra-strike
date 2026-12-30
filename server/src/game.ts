@@ -3350,6 +3350,16 @@ export class Game {
     this.baseHarm.delete(p.id);
   }
 
+  /**
+   * The console radar's blips, for living humans only: the zombies the turrets could engage, while a turret is on and
+   * the human is at a console. Zombies and spectators never get it, and it is absent while the turrets are off.
+   */
+  private radarSnapshot(p: ServerPlayer | Spectator): string {
+    if (!this.escape || !this.zombieRoundLive() || !('alive' in p) || !p.alive || this.isZombie(p)) return '';
+    const rows = this.escape.radarFor(p.state);
+    return rows ? `,"tr":${JSON.stringify(rows)}` : '';
+  }
+
   /** The cards a player holds, in their own part of the snapshot only. */
   private baseOwnSnapshot(p: ServerPlayer | Spectator): string {
     if (!('alive' in p)) return '';
@@ -3712,7 +3722,7 @@ export class Game {
     const time = this.now();
     for (const p of this.recipients()) {
       const me = 'alive' in p && p.alive && this.phase !== 'podium' ? JSON.stringify(packState(p.state)) : 'null';
-      p.send(`{"t":"snap","time":${time},"ack":${'lastSeq' in p ? p.lastSeq : -1},"me":${me}${shared}${this.infectionSnapshot(p.id)}${this.baseOwnSnapshot(p)}}`);
+      p.send(`{"t":"snap","time":${time},"ack":${'lastSeq' in p ? p.lastSeq : -1},"me":${me}${shared}${this.infectionSnapshot(p.id)}${this.baseOwnSnapshot(p)}${this.radarSnapshot(p)}}`);
     }
   }
 

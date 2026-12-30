@@ -161,13 +161,15 @@ Decided:
 - They overheat now and then, smoke, and must be switched on again.
 - A player triggers **Code Red** at a post. It shuts every duct, arms the turrets and calls the helicopter. It has a cooldown and is available after the first zombie.
 
-Chosen: three posts (bunker, reactor, laboratory) and a cooldown of 150 s. Each turret round draws a yellow tracer to the zombie it hit. While a turret is live, a faint red fan on the ground shows its arc and range (`QualityProfile.fx.turretFan`, high and low graphics).
+Chosen: three posts (bunker, reactor, laboratory) and a cooldown of 150 s. Each turret round draws a yellow tracer to the zombie it hit. While a turret is live, a faint red fan on the ground shows its arc and range (`QualityProfile.fx.turretFan`, high and low graphics). The console screen has a radar: the walled footprint, the turrets, the red blips of the zombies the turrets could engage now (on, in reach and arc, on the surface, in sight), and a sweep line. Only living humans at a console get the blips (`tr`, see docs/protocol.md), and the screen repaints at most five times a second while someone stands near.
 
 ## Helicopter
 
 Decided:
 
 - The parked helicopter stands still. Its blades wind up gradually when it is started.
+- The rescue helicopter flies in from far out in an arc, descends and settles on the pad, and takes off the same way: it climbs off the pad, then flies away on the far side. The flight is `client/src/game/render/helicopter-flight.ts` (tuning values in units and seconds, pure and tested). Boarding still opens only once it is on the pad.
+- When it blows up, a blast ring and debris go off over the pad (`client/src/game/render/helicopter-blast.ts`). The debris count is `QualityProfile.helicopterDebris`: high and low only.
 - It can break and need repair, or blow up. The smoke goes from grey to thick and dark, then to white. Later the wreck is gone, and another one comes after a call for help on the radio.
 - It needs fuel, which has to be fetched.
 - The satellite link can fail and must be repaired before the helicopter can be called.

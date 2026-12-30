@@ -48,6 +48,10 @@ test('only the high tier sparkles', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].fx.sparkle), ['high']);
 });
 
+test('the helicopter blast throws debris on high and low only', () => {
+  assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].helicopterDebris > 0), ['high', 'low']);
+});
+
 test('roof siren beams are available on high and low only', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].fx.sirenBeams), ['high', 'low']);
 });

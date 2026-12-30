@@ -21,7 +21,7 @@ test('every moment of the fuga row builds, runs and cleans up on the performance
 test('the helicopter comes down to the pad on KERNEL PANIC and climbs away on decolagem', () => {
   const pad = { x: 0, y: 176, z: 0 };
   const height = (choice: 'red' | 'takeoff', seconds: number): number => explorerHelicopter(choice, pad, seconds).position?.y ?? NaN;
-  assert.ok(height('red', 0) > height('red', 6) && height('red', 12) === pad.y);
+  assert.ok(height('red', 0) > height('red', 6) && height('red', 14) === pad.y);
   assert.ok(height('takeoff', 0) === pad.y && height('takeoff', 12) > height('takeoff', 6));
 });
 

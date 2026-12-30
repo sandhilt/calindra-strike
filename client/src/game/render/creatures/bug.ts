@@ -2,12 +2,12 @@ import { THREE, taper, osc, mix, bump, vec, type Builder, type Pose, type Point 
 
 export const name = 'System Bug';
 
-const SHELL = 0x151923;
-const SHELL2 = 0x212733;
-const JOINT = 0x333c4c;
-const CIRCUIT = 0x40805d;
-const EYE = 0x806637;
-const EYE_DARK = 0x49280e;
+const SHELL = 0x212839;
+const SHELL2 = 0x2f3a52;
+const JOINT = 0x495a79;
+const CIRCUIT = 0x48ae77;
+const EYE = 0xae8539;
+const EYE_DARK = 0x783908;
 
 function addSegmentBeam(b: Builder, p0: Point, p1: Point, w: number, h: number, color: THREE.ColorRepresentation) {
   const a = vec(p0);

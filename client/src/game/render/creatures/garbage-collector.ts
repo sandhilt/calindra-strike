@@ -2,12 +2,12 @@ import { THREE, taper, vec, osc, mix, bump, LOOP, type Builder, type Pose, type 
 
 export const name = 'Garbage Collector';
 
-const SHELL = 0x261d19;
-const RUST = 0x462c21;
-const STEEL = 0x444b56;
-const HAZARD = 0x7a6532;
-const EYE = 0x764028;
-const SCRAP = 0x3b7454;
+const SHELL = 0x3e2e27;
+const RUST = 0x703f2b;
+const STEEL = 0x4e5a6a;
+const HAZARD = 0xa68432;
+const EYE = 0xa74f29;
+const SCRAP = 0x429f6a;
 
 const TAU = Math.PI * 2;
 const GEAR_TILT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.18, 0.38, 0.25));

@@ -2,10 +2,10 @@ import { THREE, taper, osc, mix, bump, LOOP, type Builder, type Pose, type Point
 
 export const name = 'Octa-core';
 
-const skin = 0x1a203e, ridge = 0x2e3d64, ink = 0x0d1024, gold = 0x85794f, pearl = 0xd5cdaf;
-const copper = 0xb47649, steel = 0x737d8a, frame = 0x171b2b, pad = 0xd0a75a;
+const skin = 0x233069, ridge = 0x324983, ink = 0x0d1024, gold = 0xb29e5c, pearl = 0xfff4c7;
+const copper = 0xe58843, steel = 0x8695aa, frame = 0x2a3359, pad = 0xffc651;
 /** One colour per core. The same colour rings the arm that core drives. */
-const CORES = [0x477b70, 0x3b617a, 0x477b70, 0x3b617a, 0x4f4977, 0x477b70, 0x3b617a, 0x4f4977];
+const CORES = [0x53a694, 0x4581aa, 0x53a694, 0x4581aa, 0x675da8, 0x53a694, 0x4581aa, 0x675da8];
 const ARMS = 8, JOINTS = 5, FAN = [0, 21.6, 7.4];
 const armAngle = (i: number): number => ((i + 0.5) * Math.PI) / 4;
 
@@ -31,7 +31,7 @@ export function build(b: Builder): void {
     b.box(21, 1.6, 17, steel, { y: 13.6 });
     for (let i = 0; i < 7; i++) b.box(1.5, 1.3, 0.5, pad, { x: (i - 3) * 2.7, y: 13.6, z: 8.6 });
     // Tower cooler: stacked fins with copper heat pipes through them
-    for (let i = 0; i < 8; i++) b.box(20, 0.6, 9, i % 3 === 1 ? 0x9099a4 : steel, { y: 15.8 + i * 1.62, z: 0 });
+    for (let i = 0; i < 8; i++) b.box(20, 0.6, 9, i % 3 === 1 ? 0xacbacd : steel, { y: 15.8 + i * 1.62, z: 0 });
     for (const x of [-8.4, 8.4]) for (const z of [-2.4, 2.4]) {
       b.add(taper([[x * 0.8, 12, z], [x, 16, z], [x, 22, z], [x, 28.6, z]], 0.95, 0.95, 8, 6), copper);
       oval(copper, x, 28.6, z, 1, 0.9, 1);
@@ -44,7 +44,7 @@ export function build(b: Builder): void {
   b.on('fan', () => {
     for (let i = 0; i < 7; i++) {
       const blade = new THREE.BoxGeometry(2.2, 4, 0.3).rotateY(0.55).translate(0, 3.5, 0).rotateZ((i * 2 * Math.PI) / 7);
-      b.add(blade, 0x435077, { x: FAN[0], y: FAN[1], z: FAN[2] });
+      b.add(blade, 0x4c61a1, { x: FAN[0], y: FAN[1], z: FAN[2] });
     }
     b.cylinder(1.6, 1.6, 1.2, 12, ink, { x: FAN[0], y: FAN[1], z: FAN[2] + 0.2, rx: Math.PI / 2 });
     b.cylinder(1, 1, 0.5, 8, gold, { x: FAN[0], y: FAN[1], z: FAN[2] + 1, rx: Math.PI / 2 });

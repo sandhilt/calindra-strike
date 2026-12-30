@@ -61,12 +61,25 @@ function sirenRotor(): THREE.BufferGeometry | null {
   return rotor.merge();
 }
 
-function beamPair(): THREE.BufferGeometry | null {
-  const cones = [-1, 1].map((side) => new THREE.CylinderGeometry(3, 34, BEAM_LENGTH, 14, 1, true)
-    .rotateZ(side * Math.PI / 2).translate(side * BEAM_LENGTH / 2, BEAM_HEIGHT, 0));
+/** Two opposite cones of light along x, the sweep of a turning reflector. */
+export function beamPair(length = BEAM_LENGTH, spread = 34, height = BEAM_HEIGHT): THREE.BufferGeometry | null {
+  const cones = [-1, 1].map((side) => new THREE.CylinderGeometry(3, spread, length, 20, 6, true)
+    .rotateZ(side * Math.PI / 2).translate(side * length / 2, height, 0));
   const geometry = mergeGeometries(cones);
   for (const cone of cones) cone.dispose();
+  if (!geometry) return null;
+  // Additive light: a black end fades out in the air instead of stopping in a hard disc.
+  const at = geometry.getAttribute('position');
+  const glow = Array.from({ length: at.count }, (_, i) => Math.max(0, 1 - Math.abs(at.getX(i)) / length) ** 1.5).flatMap((k) => [k, k, k]);
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(glow, 3));
   return geometry;
+}
+
+export function beamMaterial(): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({
+    color: 0xff2a1c, vertexColors: true, opacity: 0.26, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
 }
 
 export function buildRoofSirens(
@@ -115,10 +128,7 @@ export function buildRoofSirens(
 
     const geometry = beamPair();
     if (!geometry) return;
-    const material = new THREE.MeshBasicMaterial({
-      color: 0xff2a1c, opacity: 0.09, transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    });
+    const material = beamMaterial();
     beams = rotors.map((rotor) => {
       const beam = new THREE.Mesh(geometry, material);
       beam.name = 'siren-beams';

@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BTN, CollisionWorld, DEAL_EXIT_RADIUS_UNITS, DEAL_NO_LANDING_RADIUS_UNITS, DEAL_SIGN_MS, DROP_AIR_SPEED, DROP_DIVE_SPEED,
+  BTN, CollisionWorld, DEAL_EXIT_RADIUS_UNITS, DEAL_NO_LANDING_RADIUS_UNITS, DEAL_SIGN_MS, DEAL_VIP_VEST_PEN, DROP_AIR_SPEED, DROP_DIVE_SPEED,
   DROP_FALL_SPEED, PLAYER_RADIUS, STEP_SIZE, TICK_DT, WEAPON, createPlayerState, ctfBases, cycleWeaponSlot, dealField,
-  dealOutcome, exitCandidates, getMaps, inNoLanding, inSigningRoom, pickExit, pickVip, playerMove, spawnState,
+  dealArmorPen, dealOutcome, exitCandidates, getMaps, inNoLanding, inSigningRoom, pickExit, pickVip, playerMove, spawnState,
+  absorbArmor, weaponDamage, weaponDef,
 } from '../src/index.ts';
 
 test('human escorts rotate before bots by fewest turns then lowest current id, even after reconnect', () => {
@@ -15,6 +16,37 @@ test('human escorts rotate before bots by fewest turns then lowest current id, e
   assert.equal(pickVip(list, new Map()).id, 5);
   assert.equal(pickVip(list, new Map([['other', 2], ['returning', 1]])).id, 9);
   assert.equal(pickVip(list.slice(0, 1), new Map()).id, 1);
+});
+
+test('only the VIP gets the reduced armor penetration, including head-hit weapon penetration', () => {
+  assert.equal(dealArmorPen(0.8, true), 0.8 * DEAL_VIP_VEST_PEN);
+  assert.equal(dealArmorPen(0.8, false), 0.8);
+  assert.equal(dealArmorPen(0.8, true, 0.25), 0.2);
+});
+
+test('the VIP vest drains across repeated body hits and the chosen tuning stays inside the kill guard', () => {
+  const pen = 0.6;
+  const rifle = weaponDef(WEAPON.RIFLE);
+  let armor = 200;
+  for (let hit = 0; hit < 21; hit++) armor = Math.max(0, armor - absorbArmor(rifle.damage, armor, dealArmorPen(rifle.armorPen, true, pen)).armorLoss);
+  assert.equal(armor, 0);
+  assert.equal(absorbArmor(rifle.damage, armor, dealArmorPen(rifle.armorPen, true, pen)).hp, rifle.damage);
+
+  const shotsToKill = (weapon: number) => {
+    const def = weaponDef(weapon);
+    let health = 100;
+    let vest = 200;
+    let shots = 0;
+    while (health > 0 && shots < 20) {
+      const hit = absorbArmor(weaponDamage(def, false, false), vest, dealArmorPen(def.armorPen, true, pen));
+      health -= hit.hp;
+      vest = Math.max(0, vest - hit.armorLoss);
+      shots++;
+    }
+    return shots;
+  };
+  assert.ok(shotsToKill(WEAPON.RIFLE) <= 8);
+  assert.ok(shotsToKill(WEAPON.SNIPER) <= 3);
 });
 
 test('the exit draw includes the 75% boundary, skips the last pick and covers equal intervals', () => {

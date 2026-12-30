@@ -349,6 +349,7 @@ export const BATATA_BOUNTY_POINTS = 5;
 // Fecha Negócio tuning values. Distances are horizontal, even on multi-floor maps.
 export const DEAL_WIN_ROUNDS = 4;
 export const DEAL_VIP_ARMOR = 200;
+export const DEAL_VIP_VEST_PEN = 0.6; // tuning value: lower penetration makes the VIP's vest absorb more damage
 export const DEAL_EXIT_RADIUS_UNITS = 96;
 export const DEAL_EXIT_MIN_SHARE = 0.75; // tuning value
 export const DEAL_NO_LANDING_RADIUS_UNITS = 400; // tuning value

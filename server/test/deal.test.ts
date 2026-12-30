@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  BTN, DEAL_ROUND_MS, DEAL_SIGN_MS, DEAL_WIN_ROUNDS, ELIMINATION_PAUSE_MS, SNAPSHOT_EVERY_TICKS,
+  BTN, DEAL_ROUND_MS, DEAL_SIGN_MS, DEAL_VIP_ARMOR, DEAL_WIN_ROUNDS, ELIMINATION_PAUSE_MS, SNAPSHOT_EVERY_TICKS,
   SPAWN_PROTECT_TICKS, TICK_MS, WEAPON, ZPC_OBJECTIVE_REWARD, getMaps, inNoLanding, mulberry32, roundReward,
   type DealEvent, type ServerMsg,
 } from '@calindra-strike/shared';
@@ -139,6 +139,7 @@ test('a match timeout preempts even a signing tick', () => {
 test('a lone VIP continues, cannot shop or take loot, and a stand heals without removing armour', () => {
   const { game, round } = setup({ maps: ['shopping'] });
   const { vip, escort } = round();
+  assert.equal(vip.state.armor, DEAL_VIP_ARMOR);
   const guard = [...game.players.values()].find(p => p.team === escort && p !== vip)!;
   Object.assign(guard.state, { x: vip.state.x, y: vip.state.y, z: vip.state.z, dropping: false });
   game['kill'](guard, guard, WEAPON.RIFLE, false);
@@ -156,10 +157,33 @@ test('a lone VIP continues, cannot shop or take loot, and a stand heals without 
   assert.equal(vip.state.primary, WEAPON.PISTOL);
   assert.equal(game['lootBags'].length, 1);
   const stand = game.map.supplies[0];
-  Object.assign(vip.state, { ...stand, health: 25, armor: 200 });
+  Object.assign(vip.state, { ...stand, health: 25, armor: DEAL_VIP_ARMOR });
   game.update();
   assert.equal(vip.state.health, 100);
-  assert.equal(vip.state.armor, 200);
+  assert.equal(vip.state.armor, DEAL_VIP_ARMOR);
+});
+
+test('a server shot spends the VIP vest faster than the same hit on an escort', () => {
+  const { game, round } = setup();
+  const { vip, escort } = round();
+  const attacker = [...game.players.values()].find(p => p.team !== escort)!;
+  const guard = [...game.players.values()].find(p => p.team === escort && p !== vip)!;
+  const { x, y, z } = vip.state;
+  Object.assign(vip.state, { protect: 0, health: 100, armor: 200 });
+  Object.assign(guard.state, { x, y, z, onGround: true, dropping: false, protect: 0, health: 100, armor: 200 });
+  Object.assign(attacker.state, { x: x + 80, y, z, protect: 0 });
+  vip.history.length = 0;
+  guard.history.length = 0;
+  const shot = { weapon: WEAPON.RIFLE, heavy: false, ox: x + 80, oy: y + 30, oz: z, dirs: [-1, 0, 0], tick: game.tick };
+  game['handleShot'](attacker, shot, 0);
+  const vipLoss = 200 - vip.state.armor;
+  const vipHp = 100 - vip.state.health;
+  Object.assign(vip.state, { x: x + 1000, z });
+  game['handleShot'](attacker, shot, 0);
+  assert.ok(vipLoss > 0);
+  assert.ok(vipHp < 36 * 0.775);
+  assert.ok(guard.state.health < vip.state.health);
+  assert.ok(200 - guard.state.armor < vipLoss);
 });
 
 test('an economy-off airdrop cannot replace the client kit', () => {
@@ -190,7 +214,7 @@ for (const map of getMaps()) test(map.id + ' puts only the protected VIP on foot
   const { vip, escort, room } = round();
   const base = game['ctfBases']()[escort];
   assert.partialDeepStrictEqual(vip.state, {
-    ...base, onGround: true, dropping: false, health: 100, armor: 200, protect: SPAWN_PROTECT_TICKS,
+    ...base, onGround: true, dropping: false, health: 100, armor: DEAL_VIP_ARMOR, protect: SPAWN_PROTECT_TICKS,
     primary: WEAPON.PISTOL, secondary: WEAPON.PISTOL, weapon: WEAPON.PISTOL, yaw: Math.atan2(base.x, base.z),
   });
   assert.equal(game.world.noLanding, room);

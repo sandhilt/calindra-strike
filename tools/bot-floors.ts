@@ -1,6 +1,6 @@
 /**
  * Dev-only: where do server bots spend their time, and do they get stuck?
- *   node tools/bot-floors.ts [--map shopping] [--bots 8] [--seconds 300] [--seeds 3] [--modes tdm,ffa,ctf,defuse,almoco,lms,gincana,negocio] [--stuck 5]
+ *   node tools/bot-floors.ts [--map shopping] [--bots 8] [--seconds 300] [--seeds 3] [--modes tdm,ffa,ctf,defuse,almoco,lms,gincana,negocio] [--stuck 5] [--deal-vip-vest-pen 0.5]
  *
  * Fecha Negócio reserves an extra observer slot and reports all five outcomes from the round events.
  * LMS and Gincana also print one line of round stats: rounds, how many ended by elimination, round length, first contact,
@@ -140,13 +140,13 @@ interface Trail {
   stuckAt: { x: number; y: number; z: number } | null;
 }
 
-function run(map: string, mode: GameMode, bots: number, seconds: number, seed: number, stuckSeconds: number): Tally {
+function run(map: string, mode: GameMode, bots: number, seconds: number, seed: number, stuckSeconds: number, dealVipVestPen?: number): Tally {
   const random = mulberry32(seed);
   // An elimination round needs every living player to be a fighter: the bench observer waits on "pronto" instead of joining.
   const elimination = isEliminationMode(mode);
   const game = new Game({
     maxPlayers: 24, matchMs: seconds * 1000 + 60_000, podiumMs: 15_000, warmupMinPlayers: 2, maps: [map], requireReady: elimination,
-    modes: [mode], botFill: mode === 'negocio' ? bots + 1 : bots, botSkill: 0.5, random, airdropFirstMs: 25_000,
+    modes: [mode], botFill: mode === 'negocio' ? bots + 1 : bots, botSkill: 0.5, random, airdropFirstMs: 25_000, dealVipVestPen,
   });
   const tally = newTally();
   game.join('Observer', 0, WEAPON.RIFLE, data => {
@@ -250,6 +250,7 @@ const { values } = parseArgs({
     episodes: { type: 'boolean', default: false },
     modes: { type: 'string', default: 'tdm,ffa,ctf,defuse,almoco' },
     stuck: { type: 'string', default: '5' },
+    'deal-vip-vest-pen': { type: 'string' },
   },
 });
 
@@ -294,13 +295,17 @@ if (firstSeed + seeds - 1 > MAX_SEED) {
   process.exit(1);
 }
 const mapDef = getMap(Math.max(0, getMaps().findIndex((m) => m.id === values.map)));
+const dealVipVestPen = values['deal-vip-vest-pen'] === undefined ? undefined : Number(values['deal-vip-vest-pen']);
+if (dealVipVestPen !== undefined && (!Number.isFinite(dealVipVestPen) || dealVipVestPen < 0 || dealVipVestPen > 1)) {
+  throw new Error('--deal-vip-vest-pen must be between 0 and 1');
+}
 for (const name of values.modes.split(',')) {
   const mode = GAME_MODES.find(m => m === name);
   if (!mode) throw new Error('Unknown mode: ' + name);
   if (!modeFitsMap(mode, mapDef)) continue;
   const modeTally = newTally();
   for (let seed = firstSeed; seed < firstSeed + seeds; seed++) {
-    add(modeTally, run(values.map, mode, Number(values.bots), Number(values.seconds), seed, Number(values.stuck)));
+    add(modeTally, run(values.map, mode, Number(values.bots), Number(values.seconds), seed, Number(values.stuck), dealVipVestPen));
   }
   add(total, modeTally);
   console.log(report(mode, modeTally));

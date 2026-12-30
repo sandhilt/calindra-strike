@@ -1,4 +1,4 @@
-import { DEAL_EXIT_MIN_SHARE, DEAL_EXIT_RADIUS_UNITS, DEAL_NO_LANDING_RADIUS_UNITS, DEAL_SIGN_MS, STEP_SIZE } from './constants.ts';
+import { DEAL_EXIT_MIN_SHARE, DEAL_EXIT_RADIUS_UNITS, DEAL_NO_LANDING_RADIUS_UNITS, DEAL_SIGN_MS, DEAL_VIP_VEST_PEN, STEP_SIZE } from './constants.ts';
 import type { MapDef } from './maps/types.ts';
 import type { PlayerState } from './sim.ts';
 
@@ -64,4 +64,9 @@ export function dealOutcome(escort: Side, vip: Client | undefined, exit: Point &
 
 export function inNoLanding(area: Point | undefined, x: number, z: number): boolean {
   return !!area && Math.hypot(x - area.x, z - area.z) < DEAL_NO_LANDING_RADIUS_UNITS;
+}
+
+/** The VIP's vest absorbs more damage; keep every other player's weapon penetration unchanged. */
+export function dealArmorPen(armorPen: number, isVip: boolean, vestPen = DEAL_VIP_VEST_PEN): number {
+  return isVip ? armorPen * vestPen : armorPen;
 }

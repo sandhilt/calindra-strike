@@ -3,6 +3,7 @@ import { shelterFieldOf } from './shelter-field.ts';
 import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
   DEAL_VIP_ARMOR, DEAL_WIN_ROUNDS, DEAL_ROUND_MS, DEAL_RIVAL_BASE_RADIUS_UNITS, lastStandingWins, SPAWN_PROTECT_TICKS, dealOutcome, inNoLanding, inSigningRoom, pickExit, pickVip, type DealRound,
+  dealArmorPen,
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava, overLift,
   ERUPTIONS_PER_MATCH_MAX, QUIET, eruptionAtTicks, eruptionFits, floodEndTick, floodReaches, mapErupts, stepEruption, type EruptionState,
   ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, PLANT_TICKS,
@@ -346,6 +347,7 @@ export interface GameOptions {
   ctfLimit?: number; // capture points to win CTF early (0 = timer only)
   defuseLimit?: number; // rounds to win debug defusion early (0 = timer only)
   weaponJam?: boolean; // guns can jam (WEAPON_JAM; off unless the operator turns it on)
+  dealVipVestPen?: number; // deal-balance sweep override; the live rule defaults to DEAL_VIP_VEST_PEN
   shield?: boolean; // the tactical shield is sold and falls in airdrops (SHIELD_ENABLED; on unless the operator turns it off)
   lootBagSeconds?: number; // how long a dropped gun lies on the floor (LOOT_BAG_SECONDS; default LOOT_BAG_LIFETIME_SECONDS)
   friendlyFire?: boolean; // team modes only: bullets hurt teammates (off unless the operator turns it on)
@@ -2120,7 +2122,8 @@ export class Game {
         if (def.burst) {
           // Spend armor in ray order, then report one hit and at most one kill per victim.
           const spent = acc.armorLoss ?? 0;
-          const absorbed = absorbArmor(dmg, best.q.state.armor - spent, def.armorPen);
+          const pen = dealArmorPen(def.armorPen, best.q.id === this.deal?.vip, this.opts.dealVipVestPen);
+          const absorbed = absorbArmor(dmg, best.q.state.armor - spent, pen);
           acc.dmg += absorbed.hp;
           acc.armorLoss = spent + absorbed.armorLoss;
         } else {
@@ -2134,8 +2137,9 @@ export class Game {
     this.emit({ k: 'shot', id: p.id, w: shot.weapon, o: [round(ox, 10), round(oy, 10), round(oz, 10)], e: ends, h: shot.heavy ? 1 : 0 }, p.id);
     for (const holder of shieldedBy) this.emit({ k: 'block', id: holder.id, by: p.id, w: shot.weapon });
     for (const [victim, acc] of damageBy) {
+      const pen = dealArmorPen(def.armorPen, victim.id === this.deal?.vip, this.opts.dealVipVestPen);
       const damage = acc.armorLoss === undefined
-        ? absorbArmor(acc.dmg, victim.state.armor, def.armorPen)
+        ? absorbArmor(acc.dmg, victim.state.armor, pen)
         : { hp: acc.dmg, armorLoss: acc.armorLoss };
       this.damage(victim, p, damage, acc.head, acc.zone, shot.weapon);
     }

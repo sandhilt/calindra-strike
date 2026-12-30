@@ -19,6 +19,8 @@ export interface SandboxPicture {
   readonly seconds: number;
 }
 
+/** The paint's own glow in the Sandbox (tuning): the room has no light of its own, so the colour of the creatures carries it. */
+const SANDBOX_REST_GLOW = 0.6;
 /** A creature's wake below this share is asleep: it is animated round-robin, not every frame. */
 const ASLEEP_BELOW = 0.02;
 /** Seconds away before the built creatures are released; they are built again on the way back. */
@@ -160,7 +162,7 @@ export class SandboxView {
     return {
       desk: make(new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 0.75 })),
       dark: make(new THREE.MeshStandardMaterial({ color: 0x22272b, roughness: 0.6, metalness: 0.3 })),
-      metal: make(new THREE.MeshStandardMaterial({ color: 0x6a747c, roughness: 0.4, metalness: 0.7 })),
+      metal: make(new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.5, metalness: 0.45 })),
       paper: make(new THREE.MeshStandardMaterial({ color: 0xd9d3bd, roughness: 0.9 })),
       jar: make(new THREE.MeshStandardMaterial({ color: 0x9fe8c0, roughness: 0.1, transparent: true, opacity: 0.28, depthWrite: false })),
       liquid: make(new THREE.MeshStandardMaterial({ color: 0x2c8a3c, emissive: 0x0c3a16, emissiveIntensity: 0.6, roughness: 0.15 })),
@@ -168,7 +170,7 @@ export class SandboxView {
       strap: make(new THREE.MeshStandardMaterial({ color: 0x4a2a1c, roughness: 0.8 })),
       grille: make(new THREE.MeshStandardMaterial({ color: 0x5a6269, metalness: 0.6, roughness: 0.5 })),
       scratch: make(new THREE.MeshStandardMaterial({ color: 0x0b0909 })),
-      tubeGlass: make(new THREE.MeshStandardMaterial({ color: 0xa8ecff, roughness: 0.08, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide })),
+      tubeGlass: make(new THREE.MeshStandardMaterial({ color: 0xc4f4ff, roughness: 0.08, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide })),
       plate: make(new THREE.MeshBasicMaterial({ map: this.own(models.nameAtlas(SPECIMEN_NAMES)), toneMapped: false })),
     };
   }
@@ -372,7 +374,7 @@ export class SandboxView {
     if (!specimen) return;
     const builder = new Builder();
     specimen.build(builder);
-    const neon = newNeonUniforms();
+    const neon = newNeonUniforms(SANDBOX_REST_GLOW);
     const paint = specimenPaint(neon);
     setSpecimenSkin(paint, this.profile.neonWash);
     const built = builder.finish(paint, NEON[specimen.name]);

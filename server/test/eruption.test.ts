@@ -97,6 +97,8 @@ describe('the volcano in the server', () => {
     const { game, join } = setup(4, { modes: 'defuse' });
     join('A');
     join('B');
+    // An ordinary round: a Black Friday one would cut the fuse to 15 s and free the eruption inside this wait.
+    game['bombRound'] = { variant: 0, blackFriday: false };
     game['bomb'] = { kind: 'planted', siteLabel: 'A', explodeAtTick: 1e9, variant: 0, defuse: null, x: 0, y: 0, z: 0 } as never;
     game['eruptionQueue'] = [game.tick + 1];
     for (let t = 0; t < 3 * WARNING_TICKS; t++) game.update();

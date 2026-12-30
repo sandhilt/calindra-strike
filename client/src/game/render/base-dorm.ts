@@ -50,7 +50,7 @@ const ATLAS_REGIONS: Readonly<Record<PrintId, AtlasRegion>> = {
  * Preview barracks furniture (`v22-dorm.js`) that stands in walkable open floor with no solid in
  * `shared/src/maps/base/rooms.ts`. Omitted from `BaseDormView` until solids are added to the map.
  */
-export interface PendingFurnitureSolid {
+export interface DormFurnitureFootprint {
   readonly kind: 'cardTable' | 'footlocker' | 'bunkSouth';
   readonly side: 'west' | 'east';
   readonly minX: number;
@@ -61,12 +61,12 @@ export interface PendingFurnitureSolid {
   readonly maxZ: number;
 }
 
-function makePendingSolids(): readonly PendingFurnitureSolid[] {
-  const list: PendingFurnitureSolid[] = [];
+function makeFurnitureFootprints(): readonly DormFurnitureFootprint[] {
+  const list: DormFurnitureFootprint[] = [];
   for (const k of [1, -1] as const) {
     const side = k > 0 ? 'west' : 'east';
     const push = (
-      kind: PendingFurnitureSolid['kind'],
+      kind: DormFurnitureFootprint['kind'],
       cx: number,
       cz: number,
       hx: number,
@@ -99,8 +99,8 @@ function makePendingSolids(): readonly PendingFurnitureSolid[] {
   return list;
 }
 
-/** Exact solid boxes (world units) required in `shared/src/maps/base/rooms.ts` for omitted open-floor dorm furniture. */
-export const DORM_PENDING_SOLIDS: readonly PendingFurnitureSolid[] = makePendingSolids();
+/** World-space footprints of open-floor furniture that has map collision but no detailed dorm-view model yet. */
+export const DORM_FURNITURE_FOOTPRINTS: readonly DormFurnitureFootprint[] = makeFurnitureFootprints();
 
 /** Existing north bunk bed centres from `shared/src/maps/base/rooms.ts` (`x = (-1240 + 32) * 1.4`, `(-1150 + 32) * 1.4`). */
 const EXISTING_BUNK_CENTRES: readonly (readonly [number, number])[] = [
@@ -801,9 +801,8 @@ function createDormPrintAtlas(): THREE.CanvasTexture | null {
 
 /**
  * Barracks furniture for both Base Militar dormitories (`preview/dorm/codex.txt`, `v22-dorm.js`, `RM.bunkBed`).
- * Draws only furniture standing against a wall (notice board, map table, washstand, kit pile) or mounted on
- * existing solids (frames, guard rails, ladders & pillows on the 4 existing north bunk beds). Open-floor items
- * needing new map solids (`cardTable`, `footlockers`, extra south bunks) are listed in `DORM_PENDING_SOLIDS`.
+ * Draws wall-mounted furniture and frames, guard rails, ladders & pillows on the 4 existing north bunk beds.
+ * Open-floor furniture footprints are solid in the shared map but still need their detailed procedural models.
  * Packs everything across both barracks into 4 merged draw calls, with zero real lights and zero coplanar faces.
  */
 export class BaseDormView {

@@ -41,7 +41,8 @@ export const BASE_REWARDS: BaseRewards = {
   ],
   nooks: [
     at(-874, -458, -200), at(-334, 442, -200), at(314, -458, -200),
-    at(-1056, 440, -420), at(-768, -460, -420), at(1032, -352, -420),
+    // The first S2 nook sits in the open corner between two solid nitrogen tanks, not behind one.
+    at(-1056, 340, -420), at(-768, -460, -420), at(1032, -352, -420),
     at(-1064, 456, -640), at(-1064, -300, -640), at(1060, -444, -640),
     // The first mine nook is nudged off the solid at (1390, 769).
     at(1388.3, 767.9, -860), at(-1396, -740, -860), at(1642, -275, -860),

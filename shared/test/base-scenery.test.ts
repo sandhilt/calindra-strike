@@ -62,7 +62,12 @@ test('every sign hangs on a solid wall face, none sits inside a solid, and all s
     assert.ok(Math.abs(a.x + b.x) < 1e-6 && Math.abs(a.z + b.z) < 1e-6 && a.y === b.y, `sign ${a.id} mirrors ${b.id}`);
   }
 
+  const { maxX, maxZ } = map.bounds;
   for (const s of BASE_SCENERY.signs) {
+    if (s.onStakes) {
+      assert.ok(Math.abs(s.x) > maxX || Math.abs(s.z) > maxZ, `sign ${s.id} stands outside the walls`);
+      continue;
+    }
     const nx = Math.round(Math.sin(s.yaw));
     const nz = Math.round(Math.cos(s.yaw));
     assert.equal(Math.abs(nx) + Math.abs(nz), 1, `sign ${s.id} aligns with an orthogonal wall face`);

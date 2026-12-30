@@ -92,3 +92,23 @@ test('razor wire coils along the outer walls, above them, and leaves the gates o
     assert.ok(wire.some((p) => Math.hypot(p.x - x, p.z - z) < 40), `wire near ${x}, ${z}`);
   }
 });
+
+test('the minefield edge stands outside the walls, clear of every mine', (t) => {
+  const view = new BaseDressingView();
+  t.after(() => view.dispose());
+  const outside = vertices(view.group.getObjectByName('dressing-body')!).filter((p) => p.y < 10 && (Math.abs(p.x) > map.bounds.maxX || Math.abs(p.z) > map.bounds.maxZ));
+  assert.ok(outside.length > 0);
+  for (const mine of map.hazards!.mines) {
+    assert.ok(!outside.some((p) => Math.hypot(p.x - mine.x, p.z - mine.z) < 10), `a stake on the mine at ${mine.x}, ${mine.z}`);
+  }
+});
+
+test('the desert floor covers the outside and leaves the yard to the map', (t) => {
+  const view = new BaseDressingView();
+  t.after(() => view.dispose());
+  const sand = view.group.getObjectByName('dressing-sand')!;
+  const down = new THREE.Vector3(0, -1, 0);
+  const covered = (x: number, z: number) => new THREE.Raycaster(new THREE.Vector3(x, 500, z), down).intersectObject(sand).length > 0;
+  for (const mine of map.hazards!.mines) assert.ok(covered(mine.x, mine.z));
+  for (const [x, z] of [[0, 0], [700, 290], [-2300, 1800]]) assert.ok(!covered(x, z));
+});

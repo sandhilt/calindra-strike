@@ -31,7 +31,7 @@ export interface BaseVehicleDef {
 /** Warning sign emblem categories across the base. */
 export type BaseSignKind = 'radiation' | 'biohazard' | 'shock' | 'restricted' | 'minefield' | 'dog';
 
-/** Wall-mounted warning sign in world units (`PlaneGeometry` facing +z before `yaw`). */
+/** Warning sign in world units, on a wall unless `onStakes` (`PlaneGeometry` facing +z before `yaw`). */
 export interface BaseSignDef {
   readonly id: string;
   readonly kind: BaseSignKind;
@@ -44,6 +44,8 @@ export interface BaseSignDef {
   readonly yaw: number;
   /** Sign width in world units; height is `width * 0.75` (4:3). */
   readonly width: number;
+  /** Stands outside the walls on two stakes, which the client's base dressing draws. */
+  readonly onStakes?: true;
 }
 
 /** Structural zone where a ceiling lamp hangs. */
@@ -210,6 +212,7 @@ interface AuthoredSign {
   readonly z: number;
   readonly yaw: number;
   readonly width: number;
+  readonly onStakes?: true;
 }
 
 /**
@@ -305,6 +308,12 @@ const AUTHORED_SIGNS: readonly AuthoredSign[] = [
   { id: 'wall-east-mines-1', kind: 'minefield', title: 'CAMPO MINADO', subtitle: 'Um passo e reinicia você', x: scale(1728) - WALL_OFFSET, y: 132, z: scale(460), yaw: -PI / 2, width: 110 },
   { id: 'wall-east-dog', kind: 'dog', title: 'CUIDADO', subtitle: 'Cão que come branch solto', x: scale(1728) - WALL_OFFSET, y: 140, z: scale(580), yaw: -PI / 2, width: 120 },
   { id: 'wall-east-mines-2', kind: 'minefield', title: 'CAMPO MINADO', subtitle: 'Um passo e reinicia você', x: scale(1728) - WALL_OFFSET, y: 132, z: scale(1140), yaw: -PI / 2, width: 110 },
+
+  // Outside the walls, facing whoever comes from the desert: beside each road and along the open sides.
+  ...[-400, -1000, 200, 430, 1170].map((z, i): AuthoredSign => (
+    { id: `outer-mines-east-${i + 1}`, kind: 'minefield', title: 'CAMPO MINADO', subtitle: 'Um passo e reinicia você', x: scale(1824) + 4, y: 60, z: scale(z), yaw: PI / 2, width: 92, onStakes: true })),
+  ...[-1300, 0, 1300].map((x, i): AuthoredSign => (
+    { id: `outer-mines-south-${i + 1}`, kind: 'minefield', title: 'CAMPO MINADO', subtitle: 'Um passo e reinicia você', x: scale(x), y: 60, z: scale(1376) + 68, yaw: 0, width: 92, onStakes: true })),
 
   // S1 underground (y = -200..-40)
   { id: 's1-pumps', kind: 'restricted', title: 'ÁREA RESTRITA', subtitle: 'Casa de bombas', x: scale(60), y: -112, z: scale(-346) + WALL_OFFSET, yaw: 0, width: 96 },
@@ -439,6 +448,7 @@ const SIGNS: readonly BaseSignDef[] = [0, 1].flatMap((half) => {
     z: s.z * side,
     yaw: normalizeYaw(s.yaw + (half === 1 ? PI : 0)),
     width: s.width,
+    ...(s.onStakes && { onStakes: s.onStakes }),
   }));
 });
 

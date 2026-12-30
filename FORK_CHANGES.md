@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- The desert outside the Base Militar has a floor and the minefield a visible edge: sand up to the mountains, eight warning boards on stakes per half, wire and red flags beside each road (`base-dressing.ts`, `onStakes` signs in `maps/base/scenery.ts`). Before, a view from the helicopter showed the mine tunnels through the sky. Client look only.
 - Razor wire coils along the top of the outer walls of the Base Militar, open over the gates (`base-dressing.ts`, one draw call). Client only.
 - Every door of the Base Militar that asks for a card has a sign on both sides, over the doorway: the colour and symbol of the card, the room and the name of the card (`DoorSignsView`, `client/src/game/render/base-door-signs.ts`). Client only.
 - Base Militar shows the spent-fuel pool of Ring 1 on both halves: a low solid kerb (`shared/src/maps/base/fuel-pool.ts`), blue water and fifteen glowing rods (`client/src/game/render/base-dressing.ts`). The strong radiation spot there had nothing to see. The kerb changes the collision, protocol stays 66.

@@ -1,6 +1,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import { FUEL_POOL } from '../../../../shared/src/maps/base/fuel-pool.ts';
+import { BASE_SCENERY } from '../../../../shared/src/maps/base/scenery.ts';
 import { BASE_HALF_X, BASE_HALF_Z } from '../../../../shared/src/maps/base/shell.ts';
 import { ColoredBuilder } from './base-hazard-shared.ts';
 
@@ -45,6 +46,47 @@ const COIL_STEP_RAD = 0.55;
 const GATE_START_Z = 896;
 const GATE_END_Z = 1344;
 
+const STAKE_COLOR = 0x6d5638;
+const FENCE_WIRE_COLOR = 0x8a8f8c;
+const FLAG_COLOR = 0xd3261b;
+const STAKE_WIDTH_UNITS = 5;
+const SIGN_STAKE_HEIGHT_UNITS = 64;
+/** The two stakes of a sign stand this far to each side of its middle, and this far behind its face (units). */
+const SIGN_STAKE_SIDE_UNITS = 40;
+const SIGN_STAKE_BACK_UNITS = 5;
+const FENCE_STAKE_HEIGHT_UNITS = 38;
+const FENCE_STAKE_SPACING_UNITS = 110;
+const FENCE_WIRE_HEIGHTS = [18, 33] as const;
+/** The fences run out from the wall on both sides of the road, whose middle is the gate's (units). */
+const FENCE_LENGTH_UNITS = 896;
+const FENCE_START_X = BASE_HALF_X + 105;
+const FENCE_ROAD_HALF_UNITS = 420;
+const GATE_MIDDLE_Z = 1120;
+
+const stake = (b: ColoredBuilder, x: number, z: number, height: number): ColoredBuilder =>
+  b.box(STAKE_WIDTH_UNITS, height, STAKE_WIDTH_UNITS, STAKE_COLOR, { x, y: height / 2, z });
+
+/** The scenery table lists the authored half first, then its mirror in the same order. */
+const AUTHORED_HALF = BASE_SCENERY.signs.slice(0, BASE_SCENERY.signs.length / 2);
+
+/** The stakes under the outer warning signs, and wire with red flags along both sides of each road: where the mines begin. */
+function minefieldEdge(b: ColoredBuilder): void {
+  for (const sign of AUTHORED_HALF) {
+    if (!sign.onStakes) continue;
+    const [sin, cos] = [Math.sin(sign.yaw), Math.cos(sign.yaw)];
+    for (const side of [-SIGN_STAKE_SIDE_UNITS, SIGN_STAKE_SIDE_UNITS]) {
+      stake(b, sign.x - sin * SIGN_STAKE_BACK_UNITS + cos * side, sign.z - cos * SIGN_STAKE_BACK_UNITS - sin * side, SIGN_STAKE_HEIGHT_UNITS);
+    }
+  }
+  const spans = Math.round(FENCE_LENGTH_UNITS / FENCE_STAKE_SPACING_UNITS);
+  const span = FENCE_LENGTH_UNITS / spans;
+  for (const z of [GATE_MIDDLE_Z - FENCE_ROAD_HALF_UNITS, GATE_MIDDLE_Z + FENCE_ROAD_HALF_UNITS]) {
+    for (let i = 0; i <= spans; i++) stake(b, FENCE_START_X + i * span, z, FENCE_STAKE_HEIGHT_UNITS);
+    for (const y of FENCE_WIRE_HEIGHTS) b.box(FENCE_LENGTH_UNITS, 1, 1, FENCE_WIRE_COLOR, { x: FENCE_START_X + FENCE_LENGTH_UNITS / 2, y, z });
+    for (let i = 0; i < spans; i++) b.box(15, 11, 0.4, FLAG_COLOR, { x: FENCE_START_X + (i + 0.5) * span, y: 27, z });
+  }
+}
+
 type Run = readonly [x1: number, z1: number, x2: number, z2: number];
 const WIRE_RUNS: readonly Run[] = [
   [-BASE_HALF_X, -BASE_HALF_Z - WIRE_OUT_UNITS, BASE_HALF_X, -BASE_HALF_Z - WIRE_OUT_UNITS],
@@ -76,6 +118,20 @@ function razorWire(): THREE.BufferGeometry {
   return wire;
 }
 
+const SAND_COLOR = 0x9c8b6c;
+/** The sand runs under the feet of the nearest mountains, which stand on a circle of 4300 units. */
+const SAND_HALF_UNITS = 4400;
+const SAND_DROP_UNITS = 0.5;
+
+/** The desert floor outside the walls. Without it a view from the helicopter saw the tunnels through the sky. */
+function desertFloor(): THREE.BufferGeometry {
+  const square = (halfX: number, halfZ: number) => [[-halfX, -halfZ], [halfX, -halfZ], [halfX, halfZ], [-halfX, halfZ]]
+    .map(([x, z]) => new THREE.Vector2(x, z));
+  const sand = new THREE.Shape(square(SAND_HALF_UNITS, SAND_HALF_UNITS));
+  sand.holes.push(new THREE.Path(square(BASE_HALF_X, BASE_HALF_Z)));
+  return new THREE.ShapeGeometry(sand).rotateX(-HALF_PI).translate(0, -SAND_DROP_UNITS, 0);
+}
+
 /** What stands on the authored half, and the same turned half a circle about the centre for the other half. */
 function onBothHalves(half: THREE.BufferGeometry): THREE.BufferGeometry {
   const other = half.clone().rotateY(Math.PI);
@@ -103,6 +159,8 @@ export class BaseDressingView {
 
   constructor() {
     this.group.name = 'base-dressing';
+    this.add('dressing-sand', desertFloor(), new THREE.MeshStandardMaterial({ color: SAND_COLOR, roughness: 1 }));
+    this.add('dressing-body', built(minefieldEdge), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
     this.add('dressing-lit', built(fuelRods), new THREE.MeshBasicMaterial({ vertexColors: true }));
     this.add('dressing-water', built(waterSheet),
       new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: WATER_OPACITY, depthWrite: false }));

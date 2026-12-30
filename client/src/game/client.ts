@@ -169,7 +169,7 @@ import {
   armingLine, findChime, rewardChips, rewardNotice, rewardSound, rewardSpot, type RewardSound,
 } from './base/reward-texts.ts';
 import { CAB_NOTICE_MS, cabLine, callLine, canCallCab, inCabOf, LIFT_ANSWER_WINDOW_MS, LIFT_CALL_REACH_UNITS, usePrompt, zombiePanelLine, type CallState } from './base/prompts.ts';
-import { accessGranted, askingName, BLACKOUT_CAPTION, blackoutCountdown, CARD_META, cardPicked, deniedText, liftRefusalText, POWER_BACK_CAPTION, spotName, stopName } from './base/texts.ts';
+import { accessGranted, askingName, BLACKOUT_CAPTION, blackoutCountdown, brokenText, CARD_META, cardPicked, deniedText, liftRefusalText, POWER_BACK_CAPTION, spotName, stopName } from './base/texts.ts';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Settings } from '../settings.ts';
@@ -2835,8 +2835,7 @@ export class ClientGame {
       case 'door': {
         const def = this.map.barriers?.[e.index];
         if (!def) return;
-        const text = def.kind === 'grille' ? `Os zumbis arrombaram a grade ${def.name}` : `Os zumbis arrombaram a porta ${def.name}`;
-        this.hud.info(text, '#ff5b4d');
+        this.hud.info(brokenText(def), '#ff5b4d');
         this.sfx.barrierBroken(def);
         this.world?.breakBarrier(e.index);
         return;

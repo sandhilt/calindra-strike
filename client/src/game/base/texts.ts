@@ -1,4 +1,4 @@
-import type { BaseEvent, BaseRefusal, CardId, LiftOrder, MapDef } from '@calindra-strike/shared';
+import type { BarrierDef, BaseEvent, BaseRefusal, CardId, LiftOrder, MapDef } from '@calindra-strike/shared';
 
 /**
  * The base's Portuguese, verbatim from the owner's access, power and defence rules (section 15). Placeholders are filled by
@@ -74,6 +74,12 @@ export function askingName(map: MapDef, event: Extract<BaseEvent, { k: 'denied' 
   const def = event.door === undefined ? undefined : map.barriers?.[event.door];
   if (def?.kind === 'gate') return `o portão ${def.name}`;
   return def ? `a porta ${def.name}` : 'a porta';
+}
+
+/** What the zombies did to the barrier they clawed down. */
+export function brokenText(def: BarrierDef): string {
+  if (def.kind === 'gate') return `Os zumbis derrubaram o portão ${def.name}`;
+  return `Os zumbis arrombaram a ${def.kind === 'grille' ? 'grade' : 'porta'} ${def.name}`;
 }
 
 /** A floor's name as the HUD writes it: "térreo" in lower case, the others as the map names them. */

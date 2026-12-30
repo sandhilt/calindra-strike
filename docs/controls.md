@@ -22,7 +22,7 @@ Esc stays fixed for the pause menu and capture cancellation. Radio menu keys and
 
 ## Base Militar
 
-**USE** (`E` by default) works the base's panel doors, card doors, duct grilles, cards on the floor, the power panels and the reboot terminal. The line over the ammo says what a press would do from where you stand, and when two things are in reach the nearest one wins. Walking into a card door without its card says which card it needs, its colour and where it was last seen.
+**USE** (`E` by default) works the base's panel doors, card doors, vehicle gates, duct grilles, cards on the floor, the power panels and the reboot terminal. The line over the ammo says what a press would do from where you stand, and when two things are in reach the nearest one wins. Walking into a card door without its card says which card it needs, its colour and where it was last seen.
 
 The escape (zombie process, Base Militar) uses the same USE key: at the reboot terminal, the turret consoles and their restart points, a Code Red post, the satellite dish (hold to align one axis at a time, when the signal passes 80%), a spare part or a fuel can on the floor, a fuel tank, the helicopter pad (repair with the part in hand, pour a can, last call) and a civilian (call). The nearest place wins, as for the doors.
 

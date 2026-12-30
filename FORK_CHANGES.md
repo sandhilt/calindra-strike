@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- Civilians of the Base Militar escape turn to face their walk. The avatar faces (-sin yaw, -cos yaw), so the yaw is `atan2(-dx, -dz)` (`walkYaw` in `render/walk-facing.ts`, tests in `client/test/walk-facing.test.ts`). Client only.
 - Base Militar pumps and drums are solid: the six pumps and the drums that are not casks get invisible boxes sized from their models (`furniture.ts`, `bodySolid`). Casks tip over in an accident, so they stay walk-through, since a static box would stay behind as a wall. `base-solids.test.ts` walks into each body from four sides and checks that spawns, duct mouths, antidote cabinets and the CTF bases stay on one route from the terminal.
 - The Base Militar reactor shares the specimen tank’s containment vessel and plinth. Its seven fuel rods rise and pulse with heat (`base-reward-models.ts`). Both machines have a single 144 × 168 × 150 collision box at their USE point (`maps/base/furniture.ts`).
 - Processo zumbi: whoever arrives after the first zombie rose joins the horde at once, as a zombie, with zombie health (`Game.joinHorde`, `mayEnterRound`). A player who was in the round and comes back waits out a zombie respawn (`Game.waitOutRespawn`), so no return is faster than a zombie's. The calm still admits survivors. Server only, tests in `server/test/zombie.test.ts`.

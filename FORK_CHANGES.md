@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `04e60d99`
+- Covered through: `2863e70d`
 
 ## Log
 
@@ -11,10 +11,14 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- The v14 studio records six matches for the death replay, no-scope, Gincana winner, dropped gun, team colours and volcano shelters. `tools/video/studio/film/record14.mjs --check` verifies the cues offline for `extra-v14b.mjs`.
+
 - The round-end banner of Gincana and LMS always names who won, also when it is the viewer's own team (`roundBanner`). The first blood, streak and lead lines no longer cover it, and it shows at once during an eruption (`client/src/game/event-banner.ts`, `Hud.playEvent`). Client only.
 - An enemy killed with a sniper rifle and no scope gets its own banner, **no scope**, and announcer line, "Sem mira, na raça!", ahead of the streak and headshot lines (`NO_SCOPE_LINE` in `client/src/game/streak-tier.ts`). The `kill` event carries the additive `ns: 1`, and MCP kill entries `noScope: true`.
 
 ### 2026-12-29
+
+- Freya wears a gold crown and wider braids, Níðhöggr has a lighter snout and the tool outfits clear the helmet and visor planes (`outfit-kits-nordic.ts`, `outfit-kits-tools.ts`).
 
 - Debug mode has a fourth view, **trajes**, with every outfit side by side in the colours of two teams or of free-for-all (`client/src/debug/outfit-gallery.ts`, `?viewer&outfits=1`).
 - Agents create git worktrees in the git-ignored `.worktrees/` folder of the main checkout instead of sibling folders (`AGENTS.md`, **Git**).

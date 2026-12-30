@@ -47,7 +47,7 @@ export type BaseMat =
 export type Mat = BaseMat | BrandMat;
 
 export type MapFeature =
-  | { kind: 'landmark'; name: string; x: number; z: number }
+  | { kind: 'landmark'; name: string; x: number; y: number; z: number }
   | { kind: 'door' | 'window'; x: number; z: number; width: number }
   | { kind: 'stairs'; x: number; z: number; width: number; height: number };
 

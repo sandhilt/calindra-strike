@@ -1151,5 +1151,5 @@ export function boutiqueShop(b: MapBuilder, brand: BoutiqueBrand, x1: number, x2
   saleRibbon(b, brand, cx, DECK3 + DOORWAY_HEIGHT + 5, FACADE_Z + 12, 72);
   b.interior(cx + spec.browseX, DECK3, -Z + 142);
   b.delivery(cx + spec.browseX, DECK3, -Z + 142, STORE_BRANDS[brand].name);
-  b.landmark(`${STORE_BRANDS[brand].name} (Mirante)`, cx, -Z + 152);
+  b.landmark(`${STORE_BRANDS[brand].name} (Mirante)`, cx, -Z + 152, DECK3);
 }

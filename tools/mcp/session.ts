@@ -139,7 +139,7 @@ export function snapToStandable(nav: NavGrid, world: Pick<CollisionWorld, 'map' 
   return best && { node: best.node, offsetUnits: Math.round(best.horizontal) };
 }
 /** Whether a refused target is refused because its spot is inside solid geometry: the same test for the snap and the "solid" refusal. */
-function targetIsSolid(world: CollisionWorld, verdict: MoveToVerdict, x: number, z: number, floorY: number): boolean {
+export function targetIsSolid(world: CollisionWorld, verdict: MoveToVerdict, x: number, z: number, floorY: number): boolean {
   if (verdict.kind === 'solid') return true;
   return (verdict.kind === 'no-ground' || verdict.kind === 'no-path') && world.withDoorsOpen(() => world.hullOverlaps(x, floorY + 0.1, z, STAND_HEIGHT));
 }

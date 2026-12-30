@@ -61,7 +61,7 @@ export function buildEscritorio(): MapDef {
     for (const z of WEST_WALL_SPEAKER_ZS) b.prop({ kind: 'speaker', x: -X + SPEAKER_STANDOFF_UNITS, y: WALL_SPEAKER_Y_UNITS, z, yaw: Math.PI / 2, station: 'escritorio' });
   });
   b.mirrored(() => {
-    b.landmark('Mezanino', -900, -940);
+    b.landmark('Mezanino', -900, -940, 128);
     b.landmark('Sala Mjölnir', 480, -860);
     b.landmark('Sala de servidores', 1090, -850);
     b.landmark('Lounge', 720, -420);

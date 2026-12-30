@@ -153,6 +153,7 @@ import { CrowdGate, crowdShare, escapeNotice, HARM_CAUSE, HARM_SHOW_MS, NOTICE_C
 import { viewerUnderwater } from './base/underwater.ts';
 import { BaseHandProps } from './render/base-hand-props.ts';
 import { EscapeScene } from './render/base-escape-scene.ts';
+import { crawlRoofsOf } from './render/civilian-pose.ts';
 import { turretRound } from './render/base-turrets.ts';
 import { HazardsView } from './render/base-hazards.ts';
 import { RewardsView } from './render/base-rewards.ts';
@@ -1310,7 +1311,7 @@ export class ClientGame {
     if (this.handProps) this.view.camera.add(this.handProps.group);
     this.escapeScene?.dispose();
     this.escape.clear();
-    this.escapeScene = this.map.rescue ? new EscapeScene(this.map.rescue, QUALITY[this.settings.quality]) : undefined;
+    this.escapeScene = this.map.rescue ? new EscapeScene(this.map.rescue, QUALITY[this.settings.quality], crawlRoofsOf(this.map.boxes)) : undefined;
     if (this.escapeScene) {
       this.escapeScene.group.visible = false;
       this.scene.add(this.escapeScene.group);

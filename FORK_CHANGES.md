@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- Civilians of the Base Militar follow the approved preview: a green "!" over each one waiting for the helicopter, they turn to a player who comes near, crawl under the crawl vents' roofs (derived from the map, no protocol change), and tip over and vanish when lost (`render/civilian-pose.ts`, `render/base-escape-scene.ts`).
 - The land mines of the Base Militar are a real danger: the two vehicle gates open at their keypads (barrier kind `gate`, slow, powered, clawed down by zombies), people can walk the desert around the walls up to a barbed wire fence, and the HUD warns `Mina por perto. Olhe para o chão.` and `MINA NO SEU PÉ!`. Rounds still open inside the walls and survivor bots stay there (`MapDef.yard`). Agents read `base.hazards.minesNear`. The map and its nav grid grow, protocol 66 as before.
 - A survivor who carries fuel to the helicopter sees the jerry can in the hand away from the gun, on the other side for left-handed players (`BaseHandProps.holdCan`). Client only.
 - Access cards of the Base Militar have a printed face (colour, name, photo, symbol), on the floor and in the hand: the card that opens a door is swiped across the view for 0.6 s (`cardFaceTexture`, `BaseHandProps`). Client only.

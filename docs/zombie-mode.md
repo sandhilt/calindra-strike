@@ -22,6 +22,7 @@ Decided:
 - Somebody starts to cough, cannot run away, and becomes the first zombie. Then night falls gradually and stays until the round ends. This transition is required.
 - On the Base Militar, the survivors finish the mission and leave by helicopter.
 - Civilians must be evacuated too, and some of them are underground.
+- A civilian waiting for the helicopter shows a green "!" above its name tag. It turns to a player who comes near, crawls where the crawl vents are low, and tips over and vanishes when a zombie takes it.
 - Everybody goes to the barracks to equip.
 - Who arrives after the first zombie rises enters as a zombie. (2026-12-30)
 

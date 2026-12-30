@@ -9,6 +9,10 @@ import { EscapePropsView } from './base-escape-props.ts';
 import { CrashWrecksView, FlyoverView, HelicopterView, type HelicopterPose, type HelicopterStatus } from './base-helicopter.ts';
 import { TurretsView } from './base-turrets.ts';
 import { walkYaw } from './walk-facing.ts';
+import { yawBetween } from '../base/escape-sync.ts';
+import {
+  ALERT_HEIGHT_UNITS, TURN_RATE_PER_SECOND, alertShown, isCrawling, lostPose, turnsToPlayer, yawTowards, type CrawlRoof,
+} from './civilian-pose.ts';
 import type { QualityProfile } from './quality.ts';
 
 /** The rescue helicopter's climb or descent beside the pad, in units, and the seconds a take-off climbs (tuning values). */
@@ -16,6 +20,32 @@ const FLIGHT_HEIGHT_UNITS = 420;
 const TAKE_OFF_SECONDS = 12;
 /** A civilian's walk shows past this many units per second; below it they stand (tuning value). */
 const WALK_MIN_UNITS_PER_SECOND = 4;
+/** The alert's size and how fast it bobs, in units and radians per second (tuning values). */
+const ALERT_SIZE_UNITS = 15;
+const ALERT_BOB_UNITS = 3;
+const ALERT_BOB_RATE = 3;
+const ALERT_PHASE_STEP = 1.7;
+const ALERT_GREEN = '#93d500';
+
+/** The green disc with a dark "!" that marks a civilian waiting for a rescue. Built once and shared by every civilian. */
+function alertMaterial(): THREE.SpriteMaterial {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const g = canvas.getContext('2d');
+  if (g) {
+    g.fillStyle = ALERT_GREEN;
+    g.beginPath();
+    g.arc(32, 32, 28, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#10140a';
+    g.font = '700 46px Arial';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('!', 32, 35);
+  }
+  return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthWrite: false });
+}
 
 const HELICOPTER_STATUS: Readonly<Record<EscapeView['helicopter']['phase'], HelicopterStatus>> = {
   gone: 'gone', called: 'called', landing: 'landing', ok: 'ok', broken: 'broken', critical: 'critical', burning: 'burning', departed: 'takeoff',
@@ -74,9 +104,15 @@ export class EscapeScene {
   private rotorAt: Vec3;
   private readonly civilians: Avatar[];
   private readonly civilianAt: THREE.Vector3[];
+  private readonly alerts: THREE.Sprite[];
+  private readonly alertShared: THREE.SpriteMaterial;
+  /** Seconds each lost civilian has been down, for its fall; cleared when it is no longer lost. */
+  private readonly lostFor = new Map<number, number>();
+  private readonly crawlRoofs: readonly CrawlRoof[];
+  private elapsed = 0;
   private disposed = false;
 
-  constructor(places: BaseEscape, profile: QualityProfile) {
+  constructor(places: BaseEscape, profile: QualityProfile, crawlRoofs: readonly CrawlRoof[]) {
     this.places = places;
     this.turrets = new TurretsView(places.turrets, places.consoles, profile);
     this.helicopter = new HelicopterView(places.helicopterPad, profile);
@@ -86,6 +122,16 @@ export class EscapeScene {
     this.setFlyovers(profile.aircraftFlyovers);
     this.civilians = places.civilians.map((_, i) => new Avatar(`Processo órfão ${i + 1}`, '#e2e5e0', uniformLook('scientist')));
     this.civilianAt = places.civilians.map((spot) => new THREE.Vector3(spot.x, spot.y, spot.z));
+    this.crawlRoofs = crawlRoofs;
+    this.alertShared = alertMaterial();
+    this.alerts = this.civilians.map((avatar) => {
+      const alert = new THREE.Sprite(this.alertShared);
+      alert.scale.set(ALERT_SIZE_UNITS, ALERT_SIZE_UNITS, 1);
+      alert.position.set(0, ALERT_HEIGHT_UNITS, 0);
+      alert.visible = false;
+      avatar.root.add(alert);
+      return alert;
+    });
     this.group.add(this.turrets.group, this.helicopter.group, this.wrecks.group, this.props.group);
     for (const avatar of this.civilians) this.group.add(avatar.root);
     this.group.name = 'base-escape';
@@ -124,16 +170,25 @@ export class EscapeScene {
     this.flyovers?.update(view.flyovers, dt);
     this.wrecks.update({ jet: crashStateOf('jet', view), heli: crashStateOf('heli', view) }, dt, eye);
     this.props.update({ satellite: state.satellite, codeRed: state.codeRed, firstZombieRisen: view.active, supplies: state.supplies, eye }, dt);
-    this.updateCivilians(view, dt);
+    this.updateCivilians(view, dt, eye);
   }
 
-  private updateCivilians(view: EscapeView, dt: number): void {
+  private updateCivilians(view: EscapeView, dt: number, eye: Vec3): void {
     const step = Math.max(dt, 1e-3);
+    this.elapsed += dt;
     for (const civilian of view.civilians) {
       const avatar = this.civilians[civilian.id];
-      if (!avatar) continue;
+      const alert = this.alerts[civilian.id];
+      if (!avatar || !alert) continue;
+      if (civilian.status === 'lost') {
+        this.fall(civilian.id, civilian.at, avatar, alert, dt);
+        continue;
+      }
+      this.lostFor.delete(civilian.id);
+      avatar.root.rotation.x = 0;
       const shown = civilian.status === 'wait' || civilian.status === 'follow';
       avatar.root.visible = shown;
+      alert.visible = shown && civilian.status === 'wait' && alertShown(civilian.at, eye);
       if (!shown) continue;
       const previous = this.civilianAt[civilian.id];
       const dx = civilian.at.x - previous.x;
@@ -141,13 +196,29 @@ export class EscapeScene {
       const speed = Math.hypot(dx, dz) / step;
       const walking = speed > WALK_MIN_UNITS_PER_SECOND;
       if (walking) avatar.root.rotation.y = walkYaw(dx, dz);
+      else if (civilian.status === 'wait' && turnsToPlayer(civilian.at, eye)) {
+        avatar.root.rotation.y = yawBetween(avatar.root.rotation.y, yawTowards(civilian.at, eye), Math.min(1, dt * TURN_RATE_PER_SECOND));
+      }
       avatar.root.position.set(civilian.at.x, civilian.at.y, civilian.at.z);
       previous.set(civilian.at.x, civilian.at.y, civilian.at.z);
+      if (alert.visible) alert.position.y = ALERT_HEIGHT_UNITS + Math.sin(this.elapsed * ALERT_BOB_RATE + civilian.id * ALERT_PHASE_STEP) * ALERT_BOB_UNITS;
       avatar.update(dt, {
-        speed: walking ? speed : 0, stance: STANCE.STAND, sprinting: false, sliding: false, lean: 0, dropping: false,
+        speed: walking ? speed : 0, stance: isCrawling(this.crawlRoofs, civilian.at) ? STANCE.PRONE : STANCE.STAND,
+        sprinting: false, sliding: false, lean: 0, dropping: false,
         onGround: true, pitch: 0, protect: false, reloading: false,
       });
     }
+  }
+
+  /** A lost civilian tips over where it stands, sinks a little, and is hidden after a while. */
+  private fall(id: number, at: Vec3, avatar: Avatar, alert: THREE.Sprite, dt: number): void {
+    const seconds = (this.lostFor.get(id) ?? 0) + dt;
+    this.lostFor.set(id, seconds);
+    const pose = lostPose(seconds);
+    alert.visible = false;
+    avatar.root.visible = pose.visible;
+    avatar.root.rotation.x = pose.tilt;
+    avatar.root.position.set(at.x, at.y + pose.lift, at.z);
   }
 
   dispose(): void {
@@ -160,5 +231,7 @@ export class EscapeScene {
     this.flyovers?.dispose();
     this.props.dispose();
     for (const avatar of this.civilians) avatar.dispose();
+    this.alertShared.map?.dispose();
+    this.alertShared.dispose();
   }
 }

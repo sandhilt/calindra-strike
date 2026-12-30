@@ -19,7 +19,7 @@ Do not touch `calindra-strike-integracao`: another harness works there. Nothing 
 
 ## In progress
 
-- Helicopter rules done. Codex fixes the eight defects of `tarefas/4-correcoes.md` in the map worktree.
+- Helicopter rules and the eight fixes of `tarefas/4-correcoes.md` are committed on the map branch, not yet merged here.
 
 - Haiku: escape director, `tarefas/4-servidor.md`, in this worktree.
 - Haiku: hazard director, `tarefas/5-servidor.md`, in this worktree.

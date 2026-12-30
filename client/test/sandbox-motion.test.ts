@@ -66,7 +66,7 @@ test('the room is drawn within 900 units on its floor and not on another', () =>
 });
 
 test('a creature is at most half scale and fits its tube by height and by width', () => {
-  assert.equal(fitScale(40, 10), 0.5);
+  assert.equal(fitScale(40, 10), 0.72);
   assert.ok(fitScale(200, 10) < 0.5);
   assert.ok(fitScale(40, 60) < 0.5);
   assert.ok(lungeRoom(16, 0.5) >= 0);

@@ -8,7 +8,7 @@ import { canvasTexture } from './textures.ts';
  */
 
 /** A tube, standing on the floor: the glass is centred on the tube's frame, the base sits below it. */
-export const TUBE = { glassRadius: 21.5, glassHeight: 74, baseTop: 27, baseBottom: 29, baseHeight: 8, capRadius: 23, capHeight: 6 } as const;
+export const TUBE = { glassRadius: 25, glassHeight: 74, baseTop: 27, baseBottom: 29, baseHeight: 8, capRadius: 26.5, capHeight: 6 } as const;
 /** The frame's height above the floor: the glass centre of a standing tube, and of a lying one (its base disc clears the floor). */
 const STANDING_CENTRE = 45;
 const LYING_CENTRE = TUBE.baseTop;
@@ -16,11 +16,11 @@ const BASE_Y = -41;
 const CAP_Y = 41;
 /** The status lamp sits on top of the cap. */
 export const STATUS_LAMP_Y = 47;
-const PLATE = { width: 44, height: 11, z: 29.6 } as const;
+const PLATE = { width: 44, height: 11, y: -38.5, z: 29.6 } as const;
 /** The name atlas: one canvas with a cell per creature name, four across. */
 export const ATLAS = { cols: 4, rows: 5, width: 1024, height: 320 } as const;
 
-export type PartKey = 'desk' | 'dark' | 'metal' | 'paper' | 'jar' | 'liquid' | 'cable' | 'strap' | 'grille' | 'scratch' | 'tubeGlass' | 'plate';
+export type PartKey = 'desk' | 'dark' | 'metal' | 'paper' | 'jar' | 'liquid' | 'slime' | 'cable' | 'strap' | 'grille' | 'scratch' | 'tubeGlass' | 'plate';
 
 /** One static piece: its geometry, where it stands in the room, and which material paints it. */
 export interface Part {
@@ -70,7 +70,7 @@ export function plateGeometry(): THREE.PlaneGeometry {
   return new THREE.PlaneGeometry(PLATE.width, PLATE.height);
 }
 export function plateMatrix(tube: SandboxTube, floorY: number): THREE.Matrix4 {
-  return tubeFrame(tube, floorY).multiply(at(0, BASE_Y, PLATE.z));
+  return tubeFrame(tube, floorY).multiply(at(0, PLATE.y, PLATE.z));
 }
 
 /** The uv of one plate's six triangle corners (non-indexed), before they are moved into a cell of the atlas. */
@@ -152,37 +152,60 @@ export function shardParts(tube: SandboxTube, floorY: number, index: number): Pa
 export function tornCable(tube: SandboxTube, floorY: number): Part {
   const frame = tubeFrame(tube, floorY);
   const path = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 28, 21.5), new THREE.Vector3(3, 10, 24), new THREE.Vector3(6, -30, 26), new THREE.Vector3(8, -44, 30),
+    new THREE.Vector3(0, 28, 25), new THREE.Vector3(3, 10, 27), new THREE.Vector3(6, -30, 29), new THREE.Vector3(8, -44, 33),
   ]);
   return { key: 'cable', geometry: new THREE.TubeGeometry(path, 16, 0.9, 5), matrix: frame };
 }
 
-/** The slime trail on the floor: a ribbon of striped segments, the drag marks of the tubes that dripped. */
+/** Radius of a puddle at `angle`: an uneven edge, the same in every round. */
+const puddleEdge = (angle: number, index: number): number =>
+  1 + 0.16 * Math.sin(angle * 3 + index * 2.1) + 0.1 * Math.sin(angle * 5 + index) + 0.06 * Math.sin(angle * 9 + index * 4);
+
+/** A flat puddle of slime with an uneven edge, lying on the floor round its own origin. */
+export function puddleGeometry(radius: number, index: number): THREE.BufferGeometry {
+  const corners = 40;
+  const shape = new THREE.Shape(Array.from({ length: corners }, (_, k) => {
+    const angle = (k / corners) * Math.PI * 2;
+    const reach = radius * puddleEdge(angle, index);
+    return new THREE.Vector2(Math.cos(angle) * reach, Math.sin(angle) * reach);
+  }));
+  return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
+}
+
+/** Slime of a broken tube that stands: what is left inside, and the runs down its base. */
+export function slimeRuns(tube: SandboxTube, floorY: number, index: number): Part[] {
+  if (tube.lying) return [];
+  const frame = tubeFrame(tube, floorY);
+  const runs: Part[] = [{ key: 'liquid', geometry: cylinder(TUBE.glassRadius - 1, TUBE.glassRadius - 1, 3, 20), matrix: frame.clone().multiply(at(0, BASE_Y + 5, 0)) }];
+  for (let k = 0; k < 9; k++) {
+    const angle = (k / 9) * Math.PI * 2 + hash01(index * 10 + k);
+    const length = 5 + 4 * hash01(index * 20 + k);
+    const geometry = new THREE.CapsuleGeometry(1.8 + 1.4 * hash01(index * 30 + k), length, 3, 6);
+    runs.push({ key: 'liquid', geometry, matrix: frame.clone().multiply(at(Math.sin(angle) * TUBE.baseTop, BASE_Y + 4 - length / 2, Math.cos(angle) * TUBE.baseTop)) });
+  }
+  return runs;
+}
+
+/** The slime trail on the floor, from a broken tube to the grille: something wet was dragged out, wide at the tube and thinner on the way. */
 export function slimeTrail(from: Vec3, to: Vec3, floorY: number, index: number): THREE.BufferGeometry {
-  const segments = 14;
-  const half = 4.5;
-  const dark = [0.08, 0.26, 0.13];
-  const light = [0.16, 0.44, 0.22];
+  const segments = 36;
+  const halfWidth = 13;
+  const y = floorY + 0.9;
+  const length = Math.hypot(to.x - from.x, to.z - from.z);
+  const along = { x: (to.x - from.x) / length, z: (to.z - from.z) / length };
   const positions: number[] = [];
-  const colours: number[] = [];
   const indices: number[] = [];
-  const y = floorY + 1.6;
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;
-    const x = from.x + (to.x - from.x) * t;
-    const z = from.z + (to.z - from.z) * t + Math.sin(t * 7 + index) * 3;
-    const side = half * (1 - 0.4 * t);
-    positions.push(x, y, z - side, x, y, z + side);
-    const c = i % 2 === 0 ? light : dark;
-    colours.push(...c, ...c);
-    if (i < segments) {
-      const a = i * 2;
-      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
+    const sway = Math.sin(t * 9 + index * 2) * 10 * Math.sin(t * Math.PI);
+    const half = halfWidth * (1 - 0.55 * t) * (1 + 0.28 * Math.sin(i * 1.7 + index));
+    const x = from.x + along.x * length * t - along.z * sway;
+    const z = from.z + along.z * length * t + along.x * sway;
+    positions.push(x + along.z * half, y, z - along.x * half, x - along.z * half, y, z + along.x * half);
+    if (i < segments) indices.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(positions.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   geometry.setIndex(indices);
   return geometry;
@@ -208,7 +231,7 @@ export function ductGrille(end: Vec3, floorY: number): Part[] {
 /** The room's props, flush to the walls and clear of the aisle and of the tubes' fronts. The footprints below are the contract the test checks. */
 export interface Footprint { readonly name: string; readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number }
 export const PROP_FOOTPRINTS: readonly Footprint[] = [
-  { name: 'console', minX: -1425, maxX: -1375, minZ: -55, maxZ: 55 },
+  { name: 'console', minX: -1418, maxX: -1382, minZ: -36, maxZ: 36 },
   { name: 'shelf', minX: -1700, maxX: -1676, minZ: -225, maxZ: -130 },
   { name: 'chair', minX: -1150, maxX: -1104, minZ: -120, maxZ: -82 },
   { name: 'gurney', minX: -1170, maxX: -1110, minZ: -210, maxZ: -140 },
@@ -217,21 +240,21 @@ export const PROP_FOOTPRINTS: readonly Footprint[] = [
 /** Where the things the view animates or lights stand: the monitor's screen, the warning sign, the autopsy lamp. */
 /** Height of the overhead cable bundles above the floor: above the glass tops, under the ceiling. */
 const OVERHEAD_Y = 118;
-export const SCREEN_X = -1395.6;
+export const SCREEN_X = -1401.6;
 export const SIGN_X = -1104.6;
 export const LAMP_PIVOT = { x: -1140, z: -175, y: 126 };
 export const SIGN_Y = 100;
-export const SCREEN = { width: 76, height: 28, y: 114 };
+export const SCREEN = { width: 60, height: 30, y: 78 };
 
 /** The static props: desk and monitor, the shelf of jars, the tipped chair, the gurney, the cables and the scratches. */
 export function propParts(floorY: number): Part[] {
   const f = floorY;
   const parts: Part[] = [
-    { key: 'desk', geometry: new THREE.BoxGeometry(50, 90, 110), matrix: at(-1400, f + 45, 0) },
-    { key: 'dark', geometry: new THREE.BoxGeometry(16, 36, 84), matrix: at(-1404, f + 114, 0) },
-    { key: 'dark', geometry: new THREE.BoxGeometry(20, 6, 30), matrix: at(-1404, f + 93, 0) },
-    { key: 'paper', geometry: new THREE.PlaneGeometry(18, 24), matrix: at(-1410, f + 90.5, 30, -Math.PI / 2, 0, 0) },
-    { key: 'dark', geometry: new THREE.BoxGeometry(14, 1.5, 20), matrix: at(-1410, f + 91, -30) },
+    { key: 'desk', geometry: new THREE.BoxGeometry(36, 52, 72), matrix: at(-1400, f + 26, 0) },
+    { key: 'dark', geometry: new THREE.BoxGeometry(12, 36, 66), matrix: at(-1408, f + 78, 0) },
+    { key: 'dark', geometry: new THREE.BoxGeometry(14, 8, 24), matrix: at(-1408, f + 56, 0) },
+    { key: 'paper', geometry: new THREE.PlaneGeometry(18, 24), matrix: at(-1391, f + 52.4, 24, -Math.PI / 2, 0, 0) },
+    { key: 'dark', geometry: new THREE.BoxGeometry(12, 1.5, 30), matrix: at(-1391, f + 52.8, -8) },
     { key: 'metal', geometry: new THREE.BoxGeometry(3, 96, 3), matrix: at(-1698.5, f + 48, -223.5) },
     { key: 'metal', geometry: new THREE.BoxGeometry(3, 96, 3), matrix: at(-1698.5, f + 48, -131.5) },
   ];
@@ -256,7 +279,7 @@ export function propParts(floorY: number): Part[] {
   for (const side of [-1, 1]) {
     const z = side * 224;
     const path = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-1640, f + OVERHEAD_Y, z), new THREE.Vector3(-1372, f + OVERHEAD_Y, z), new THREE.Vector3(-1382, f + OVERHEAD_Y, side * 120), new THREE.Vector3(-1382, f + 96, side * 58),
+      new THREE.Vector3(-1640, f + OVERHEAD_Y, z), new THREE.Vector3(-1372, f + OVERHEAD_Y, z), new THREE.Vector3(-1408, f + OVERHEAD_Y, side * 90), new THREE.Vector3(-1408, f + 92, side * 28),
     ]);
     parts.push({ key: 'cable', geometry: new THREE.TubeGeometry(path, 80, 2.2, 6), matrix: at(0, 0, 0) });
   }

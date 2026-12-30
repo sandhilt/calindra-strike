@@ -55,8 +55,8 @@ const SANDBOX_STATES: Partial<Record<RewardPick, SandboxState>> = {
   'sandbox-broken': { kind: 'asleep' },
   'sandbox-lying': { kind: 'asleep' },
 };
-/** The room is seen from the aisle, a little above the floor, looking west at the tubes. */
-const SANDBOX_TARGET: Vec3 = { x: -1540, y: BASE_SANDBOX.room.y, z: -40 };
+/** The room is seen from just inside its door, over the aisle, looking west past the console. */
+const SANDBOX_TARGET: Vec3 = { x: -1540, y: BASE_SANDBOX.room.y, z: -10 };
 /** Close-ups: the tube of the game's lamp, the broken tube by the west wall, and a lying tube. */
 const SANDBOX_CLOSE = {
   lamp: { x: -1630, y: BASE_SANDBOX.room.y, z: -190 },
@@ -98,7 +98,7 @@ export function rewardCamera(pick: RewardPick, places: BaseRewards): FlyPose | u
     case 'sandbox-asleep':
     case 'sandbox-game':
     case 'sandbox-awake':
-    case 'sandbox-soothed': return face(SANDBOX_TARGET, 372, 80, 30, 0.936);
+    case 'sandbox-soothed': return face(SANDBOX_TARGET, 418, 104, 24, 1.45);
     case 'sandbox-lamp': return face(SANDBOX_CLOSE.lamp, 130, 60, 44, 0);
     case 'sandbox-broken': return face(SANDBOX_CLOSE.broken, 98, 60, 10, 2.37);
     case 'sandbox-lying': return face(SANDBOX_CLOSE.lying, 150, 70, 20, Math.PI);

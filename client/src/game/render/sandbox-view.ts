@@ -28,6 +28,8 @@ const SLEEP_Y = -34;
 const AWAKE_Y = -27;
 const EYE_SHUT_Y = 0.08;
 const BOB_UNITS = 1.5;
+/** Mean radius of the puddle round a broken tube. */
+const PUDDLE_UNITS = 56;
 
 const COLOUR = {
   asleep: 0x1f6b3a,
@@ -163,7 +165,8 @@ export class SandboxView {
       metal: make(new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.5, metalness: 0.45 })),
       paper: make(new THREE.MeshStandardMaterial({ color: 0xd9d3bd, roughness: 0.9 })),
       jar: make(new THREE.MeshStandardMaterial({ color: 0x9fe8c0, roughness: 0.1, transparent: true, opacity: 0.28, depthWrite: false })),
-      liquid: make(new THREE.MeshStandardMaterial({ color: 0x2c8a3c, emissive: 0x0c3a16, emissiveIntensity: 0.6, roughness: 0.15 })),
+      liquid: make(new THREE.MeshStandardMaterial({ color: 0x2a6a24, emissive: 0x2c5a10, emissiveIntensity: 0.4, roughness: 0.15 })),
+      slime: make(new THREE.MeshStandardMaterial({ color: 0x1d4a1c, emissive: 0x2c5a10, emissiveIntensity: 0.28, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })),
       cable: make(new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.7 })),
       strap: make(new THREE.MeshStandardMaterial({ color: 0x4a2a1c, roughness: 0.8 })),
       grille: make(new THREE.MeshStandardMaterial({ color: 0x5a6269, metalness: 0.6, roughness: 0.5 })),
@@ -186,9 +189,10 @@ export class SandboxView {
       add(models.tubeMetal(tube, floorY, true));
       add(models.shardParts(tube, floorY, index));
       add([models.tornCable(tube, floorY)]);
+      add(models.slimeRuns(tube, floorY, index));
       const frame = models.tubeFrame(tube, floorY);
-      this.dripOrigins.push(new THREE.Vector3(0, 20, 23).applyMatrix4(frame), new THREE.Vector3(0, 20, 23).applyMatrix4(frame));
-      this.buildPuddle(tube, floorY);
+      this.dripOrigins.push(new THREE.Vector3(0, 20, 26).applyMatrix4(frame), new THREE.Vector3(0, 20, 26).applyMatrix4(frame));
+      this.buildPuddle(tube, floorY, index);
       this.buildTrail(tube, trailEnd, floorY, index);
     });
     add(models.propParts(floorY));
@@ -220,7 +224,7 @@ export class SandboxView {
       anchor.matrix.copy(models.tubeFrame(tube, this.places.room.y));
       anchor.name = `sandbox-tube-${i}`;
       this.anchors.push(anchor);
-      const ring = new THREE.Mesh(this.own(new THREE.CylinderGeometry(23.5, 23.5, 3, 24, 1, true)), this.own(new THREE.MeshBasicMaterial({ color: COLOUR.lamp, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide })));
+      const ring = new THREE.Mesh(this.own(new THREE.CylinderGeometry(27.5, 27.5, 3, 24, 1, true)), this.own(new THREE.MeshBasicMaterial({ color: COLOUR.lamp, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide })));
       ring.visible = false;
       ring.name = 'sandbox-lamp-ring';
       anchor.add(ring);
@@ -261,9 +265,8 @@ export class SandboxView {
     return drips;
   }
 
-  private buildPuddle(tube: Vec3, floorY: number): void {
-    const puddle = new THREE.Mesh(this.own(new THREE.CircleGeometry(34, 24)), this.own(new THREE.MeshStandardMaterial({ color: 0x2c8a3c, emissive: 0x0c3a16, emissiveIntensity: 0.5, roughness: 0.12, transparent: true, opacity: 0.92 })));
-    puddle.rotation.x = -Math.PI / 2;
+  private buildPuddle(tube: Vec3, floorY: number, index: number): void {
+    const puddle = new THREE.Mesh(this.own(models.puddleGeometry(PUDDLE_UNITS, index)), this.materials.slime);
     puddle.position.set(tube.x, floorY + 1.2, tube.z);
     puddle.name = 'sandbox-puddle';
     this.puddles.push(puddle);
@@ -271,7 +274,7 @@ export class SandboxView {
   }
 
   private buildTrail(from: Vec3, to: Vec3, floorY: number, index: number): void {
-    const trail = new THREE.Mesh(this.own(models.slimeTrail(from, to, floorY, index)), this.own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18 })));
+    const trail = new THREE.Mesh(this.own(models.slimeTrail(from, to, floorY, index)), this.materials.slime);
     trail.name = 'sandbox-slime-trail';
     this.group.add(trail);
   }
@@ -501,7 +504,7 @@ export class SandboxView {
     this.drips.instanceMatrix.needsUpdate = true;
     this.puddles.forEach((puddle, k) => {
       const breath = 1 + 0.035 * Math.sin(seconds * 1.1 + k);
-      puddle.scale.set(breath, breath, 1);
+      puddle.scale.set(breath, 1, breath);
     });
     this.pendulum.rotation.z = 0.05 * Math.sin(seconds * 0.9);
     this.mist.forEach((mesh, k) => {

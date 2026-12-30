@@ -14,11 +14,11 @@ const NEON_FROM = 0.35;
 const AGITATED_FROM = 0.7;
 /** Asleep creatures breathe at this share of the speed (tuning). */
 const SLEEP_SPEED = 0.25;
-/** Creature size limits in its tube: the fit is the largest scale under the half-scale of the tank and both limits (units). */
-const TUBE_INNER_RADIUS = 21;
-const FIT_SCALE = 0.5;
-const FIT_HEIGHT = 64;
-const FIT_RADIUS = 16;
+/** Creature size limits in its tube: the largest scale under FIT_SCALE and both limits (units). */
+const TUBE_INNER_RADIUS = 24.5;
+const FIT_SCALE = 0.72;
+const FIT_HEIGHT = 60;
+const FIT_RADIUS = 21;
 /** A room within this distance of the eye, horizontally, on the same floor, is worth drawing (units). */
 export const RANGE_UNITS = 900;
 
@@ -87,7 +87,7 @@ export function inRange(eye: Vec3, room: Vec3, height: number): boolean {
   return dx * dx + dz * dz <= RANGE_UNITS * RANGE_UNITS;
 }
 
-/** The scale of a creature in its tube: the tank's half scale, or smaller when it is too tall or too wide for the glass. */
+/** The scale of a creature in its tube: FIT_SCALE, or smaller when it is too tall or too wide for the glass. */
 export function fitScale(height: number, radius: number): number {
   return Math.min(FIT_SCALE, FIT_HEIGHT / Math.max(height, 1), FIT_RADIUS / Math.max(radius, 1));
 }

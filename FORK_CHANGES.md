@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- The Geiger counter of the Base Militar clicks with a tick of its own (band noise near 4 kHz and a faint square click), not the common click (`Sfx.geiger`, the `geiger` hazard sound). Client only.
 - The hidden find of the Base Militar chimes every 2.6 s while the viewer is within 900 units of its nook on the same floor, instead of once within 220 units (`FIND_CHIME_UNITS`, `FIND_CHIME_REPEAT_SECONDS`, `findChime`). The chime is placed, so it is softer with distance. Client only.
 - Under the flood water of the Base Militar the viewer hears a drowning gurgle, repeated while the viewer is submerged (`Sfx.drownGurgle`, `DROWN_GURGLE_SECONDS`, `updateHazards`). Client only.
 - Hail sounds in the weather bed: hard grains tapping on the ground and roofs, a bed of its own that plays only in the hail climate (`hail` in `WeatherBedLevels`, `weatherBedLevels`, `Sfx.setWeatherBed`). Client only.

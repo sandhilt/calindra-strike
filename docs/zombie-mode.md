@@ -148,6 +148,8 @@ Chosen (sound): under the flood water the viewer hears a drowning gurgle, repeat
 
 Chosen (sound): the hidden find chimes every 2.6 s within 900 units of its nook, on the same floor, and gets softer with distance. Client only.
 
+Chosen (sound): the Geiger counter ticks with a sound of its own, not the common click. Client only.
+
 ## Turrets and Code Red
 
 Decided:

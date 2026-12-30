@@ -62,6 +62,10 @@ const DUCT_HISS_GAP_SECONDS = 0.25;
 const DUCT_HISS_HIGHPASS_HZ = 2400;
 const DUCT_HISS_BAND_HZ = 5200;
 const DUCT_HISS_GAIN = 0.16;
+/** One Geiger tick: a dry crack of band noise near 4 kHz with a faint square click on top (tuning values). */
+const GEIGER_TICK_HZ = 4400;
+const GEIGER_TICK_GAIN = 0.25;
+const GEIGER_CLICK_GAIN = 0.05;
 const DUCT_HISS_FULL_LEVEL_UNITS = 140;
 /** Length of the shared noise buffer, in seconds. */
 const NOISE_BUFFER_SEC = 4;
@@ -1060,6 +1064,13 @@ export class Sfx {
     const t = this.ctx.currentTime;
     this.noiseBurst(this.master, t, DROWN_BED_HZ, 0.7, 0.3, DROWN_GURGLE_SECONDS, DROWN_BED_GAIN, 'lowpass');
     for (const b of gurgleBubbles(Math.random, DROWN_GURGLE_SECONDS)) this.tone(this.master, t + b.at, 'sine', b.hz, b.hz * 1.9, b.seconds, DROWN_POP_GAIN, 0.003);
+  }
+
+  /** One tick of the Geiger counter, its own sound, not the common click. Not placed: it is on the viewer. */
+  geiger(): void {
+    const t = this.ctx.currentTime;
+    this.noiseBurst(this.master, t, GEIGER_TICK_HZ * (0.85 + 0.3 * Math.random()), 1.1, 0.0003, 0.0026, GEIGER_TICK_GAIN);
+    this.tone(this.master, t, 'square', 2200, 1600, 0.003, GEIGER_CLICK_GAIN, 0.0002);
   }
 
   /** A jet or helicopter going down: a whine that falls in pitch as it comes in, placed at the crash. */

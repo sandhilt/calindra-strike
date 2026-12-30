@@ -134,7 +134,7 @@ function sealCountdown(
 
 /** The sound a hazard event plays for `viewer`; `null` for the silent ones. The client maps each name to an `Sfx` call. */
 export type HazardSound =
-  | 'beep' | 'denied' | 'click' | 'boom' | 'arc' | 'rumble' | 'hiss' | 'splash' | 'crackle' | 'thunder' | 'mine-beep' | 'drop' | 'power-down';
+  | 'beep' | 'denied' | 'click' | 'geiger' | 'boom' | 'arc' | 'rumble' | 'hiss' | 'splash' | 'crackle' | 'thunder' | 'mine-beep' | 'drop' | 'power-down';
 
 export function hazardSound(event: HazardEvent, viewer: number): HazardSound | null {
   switch (event.kind) {

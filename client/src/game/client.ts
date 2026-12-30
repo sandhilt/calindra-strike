@@ -2502,7 +2502,7 @@ export class ClientGame {
     this.geigerDue -= dt;
     if (this.geigerDue > 0) return;
     this.geigerDue = (1 / rate) * (0.5 + Math.random());
-    this.playHazardSound('click', null, this.serverNow());
+    this.playHazardSound('geiger', null, this.serverNow());
   }
 
   /** The sounds a hazard repeats while it runs: a fire crackles in its room, the flood rushes at the valve. */
@@ -2553,6 +2553,9 @@ export class ClientGame {
         break;
       case 'click':
         this.sfx.click();
+        break;
+      case 'geiger':
+        this.sfx.geiger();
         break;
       case 'boom':
         this.sfx.boom(pos);

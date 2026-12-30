@@ -5,9 +5,9 @@ export const name = 'Segfault';
 const BODY = 0x181c2b;
 const ARMOR = 0x374159;
 const INNER = 0x2a1438;
-const LIGHT = 0x4df5ff;
-const GLITCH = 0xff3d8b;
-const EYE = 0xfff078;
+const LIGHT = 0x47aab0;
+const GLITCH = 0xa73563;
+const EYE = 0xb5ac65;
 
 const SLICE_REST_X = [4.2, -4.6, 4.8, -3.4, 3.8, -2.6];
 const SLICE_PHASE = [0.0, 0.19, 0.37, 0.56, 0.74, 0.89];

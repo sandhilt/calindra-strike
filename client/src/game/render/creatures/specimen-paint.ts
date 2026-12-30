@@ -27,8 +27,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, pow(diffuseColor.rgb, vec3(1.9)) * 0.62
   float skin = 1.0 - lamp;
   float blotch = 0.6 * rot(vRest * 0.24) + 0.4 * rot(vRest * 0.8);
   vein = skin * (1.0 - smoothstep(0.0, 0.045, abs(rot(vRest * 0.3 + 7.0) - 0.5)));
-  diffuseColor.rgb *= mix(1.0, mix(0.86, 1.12, smoothstep(0.32, 0.62, blotch)), skin);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.006, 0.008), 0.65 * vein * uNeon);
+  diffuseColor.rgb *= mix(1.0, mix(0.5, 1.2, smoothstep(0.32, 0.62, blotch)), skin);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.006, 0.008), 0.65 * vein);
 #endif`;
 
 /** The paint glows a little by itself (0.34 of its colour); the neon adds the light of the pieces and of the veins near them. Its gain makes up for the tinted glass in front (tuning). */

@@ -106,7 +106,7 @@ export interface Airdrop {
   landed: boolean;
 }
 export type ViewEvent =
-  | (Extract<GameEvent, { k: 'kill' }> & { byName?: string; toName?: string; firstBlood?: true })
+  | (Extract<GameEvent, { k: 'kill' }> & { byName?: string; toName?: string; firstBlood?: true; noScope?: true })
   | (Extract<GameEvent, { k: 'join' | 'leave' }> & { name?: string })
   | (Extract<GameEvent, { k: 'flag' | 'bomb' }> & { byName?: string })
   | Extract<GameEvent, { k: 'lead' }>

@@ -1374,6 +1374,9 @@ input:focus-visible {
   text-align: center;
 }
 
+/* The last kill's lines (streak, first blood, lead) share the spot of the banner that says who won the round, so they give way to it. */
+.round-over .center { visibility: hidden; }
+
 .announce {
   font-weight: 900;
   font-size: clamp(30px, 4.4vw, 58px);
@@ -3394,7 +3397,7 @@ input:focus-visible {
 .event-banner[data-skin="lead"] .lead-verb { font-size: clamp(13px, 2.4vw, 20px); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--tone); }
 .event-banner[data-skin="lead"] .lead-detail { font-size: 13px; color: var(--muted); }
 .event-banner[data-skin="lead"] .lead-score { font-family: var(--mono); font-size: clamp(22px, 4.5vw, 36px); line-height: 1.1; color: #fff; }
-/* The round skin (an elimination round's end): the round number in the viewer's tone (lime for their win, grey for a draw), the winner's name in its own colour. */
+/* The round skin (an elimination round's end): the winner's name in its own colour, the frame in the viewer's tone (lime for their win, grey for a draw). */
 .event-banner[data-skin="round"], .event-banner[data-skin="express"] {
   --tone: #e8edf3;
   color: #fff;
@@ -3419,6 +3422,8 @@ input:focus-visible {
   .event-banner[data-skin="eruption"][data-tone="danger"] .eruption-big { animation: eruption-pulse 0.5s ease-in-out infinite alternate; }
 }
 @keyframes eruption-pulse { from { opacity: 1; } to { opacity: 0.45; } }
+/* Wide enough for "Svartalfheim venceu" on one line; a narrow window still wraps it. */
+.event-banner[data-skin="round"] { width: max-content; text-align: center; }
 .event-banner[data-skin="round"][data-tone="draw"] { --tone: var(--muted, #9b9b94); }
 /* The alarm of processo zumbi: the siren's caption, red on black, while the siren runs. */
 .event-banner[data-skin="alarm"] {
@@ -3436,6 +3441,7 @@ input:focus-visible {
 }
 .event-banner[data-skin="round"] .event-kicker { font-size: clamp(11px, 2vw, 14px); font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); }
 .event-banner[data-skin="round"] .round-big, .event-banner[data-skin="express"] .round-big { color: var(--tone); font-size: clamp(30px, 6.5vw, 60px); font-weight: 900; line-height: 1; letter-spacing: 0.04em; text-transform: uppercase; text-shadow: 0 0 22px currentColor, 0 4px 0 #000; }
+.event-banner[data-skin="round"] .round-big { font-size: clamp(26px, 5vw, 52px); }
 .event-banner[data-skin="round"] .round-verb, .event-banner[data-skin="express"] .round-verb { font-size: clamp(13px, 2.4vw, 20px); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; }
 @media (max-width: 600px) {
   /* Below the backpack warnings in the left column, which stay on screen while the banner shows. */

@@ -155,6 +155,7 @@ export interface ShotInfo {
   oz: number;
   dirs: number[]; // flattened xyz per pellet
   tick: number;
+  noScope?: true; // a sniper rifle fired without its scope up; `fire` drops the AWP scope, so the state no longer tells
 }
 
 export const MAX_PITCH = 89 * DEG;
@@ -929,12 +930,13 @@ function fire(s: PlayerState, def: WeaponDef, seedBase: number, heavy: boolean, 
   s.recoil += rounds;
   s.lastFire = s.tick;
   s.protect = 0;
+  const noScope = def.category === 'sniper' && s.zoom === 0;
   if (def.csSniper && s.zoom > 0) {
     // CS: the scope drops while you work the bolt, then comes back on its own
     s.resumeZoom = s.zoom;
     s.zoom = 0;
   }
-  return { weapon: def.id, heavy, ox: eye.x, oy: eye.y, oz: eye.z, dirs, tick: s.tick };
+  return { weapon: def.id, heavy, ox: eye.x, oy: eye.y, oz: eye.z, dirs, tick: s.tick, ...(noScope ? { noScope } : {}) };
 }
 
 /** Revolvers and the Azeitadora never jam. The hammer and shield have no gun to jam. */

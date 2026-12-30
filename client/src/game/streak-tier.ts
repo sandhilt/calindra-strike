@@ -82,6 +82,9 @@ export const STREAKS: Readonly<Record<number, StreakTier>> = {
   },
 };
 
+/** The call for a kill with a sniper rifle and no scope. It is rarer than a streak, so it takes the streak's words. */
+export const NO_SCOPE_LINE: StreakLine = line('no scope', 'Sem mira, na raça!');
+
 const TIER_STARTS = Object.keys(STREAKS).map(Number).toSorted((a, b) => b - a);
 
 /**
@@ -93,4 +96,10 @@ export function streakCallOf(streak: number): StreakCall | undefined {
   if (start === undefined) return undefined;
   const tier = STREAKS[start];
   return { sound: tier.sound, ...tier.lines[(streak - start) % tier.lines.length] };
+}
+
+/** What a kill by the local player plays: the streak's stinger, and the no-scope line or else the streak's own. */
+export function killCallOf(streak: number, noScope: boolean): { readonly sound: StreakSound; readonly line: StreakLine | undefined } {
+  const call = streakCallOf(streak);
+  return { sound: call?.sound ?? 'kill', line: noScope ? NO_SCOPE_LINE : call };
 }

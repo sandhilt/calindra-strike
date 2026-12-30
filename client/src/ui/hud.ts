@@ -653,8 +653,8 @@ export class Hud {
   announceRound(banner: RoundBanner, durationMs = ROUND_BANNER_MS): void {
     this.offerEvent({ skin: 'round', durationMs, tone: banner.tone, nodes: [
       h('small', { class: 'event-kicker', text: 'fim de rodada' }),
-      h('b', { class: 'round-big', text: banner.title }),
-      h('span', { class: 'round-verb', text: banner.subtitle, style: banner.color ? `color:${banner.color}` : '' }),
+      h('b', { class: 'round-big', text: banner.title, style: banner.color ? `color:${banner.color}` : '' }),
+      h('span', { class: 'round-verb', text: banner.subtitle }),
     ] });
   }
 
@@ -676,6 +676,7 @@ export class Hud {
     clearTimeout(this.eventTimer);
     const shown = this.eventSlot.shown;
     this.eventBanner.classList.toggle('hidden', shown === null);
+    this.root.classList.toggle('round-over', shown?.skin === 'round');
     if (!shown) return;
     this.eventBanner.dataset.skin = shown.skin;
     this.eventBanner.dataset.tone = shown.tone ?? '';

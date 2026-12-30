@@ -2091,6 +2091,18 @@ test('use takes a bag in reach in the ZupoCoin modes, before the bomb', async ()
   }
 });
 
+test('MCP kill events report a no-scope kill as noScope', async () => {
+  const { session, socket } = setup();
+  const joining = session.join(args);
+  socket.emit('open', {});
+  socket.message(welcome);
+  await joining;
+  socket.message({ t: 'ev', e: [{ k: 'kill', by: 2, to: 1, w: WEAPON.SNIPER, hs: 0, streak: 1, ns: 1 }, { k: 'kill', by: 1, to: 2, w: WEAPON.SNIPER, hs: 0, streak: 1 }] });
+  const view = session.getState() as { events: { noScope?: true }[] };
+  assert.deepEqual(view.events.map((e) => e.noScope), [true, undefined]);
+  session.close();
+});
+
 test('MCP kill events report the round first blood as firstBlood', async () => {
   const { session, socket } = setup();
   const joining = session.join(args);

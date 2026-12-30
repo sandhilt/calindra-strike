@@ -262,7 +262,7 @@ export type GameEvent =
   | { k: 'blast'; by: number; w: WeaponId; at: CarrapetaPosition }
   | { k: 'shot'; id: number; w: number; o: number[]; e: number[]; h: number }
   | { k: 'hit'; by: number; to: number; dmg: number; zone: number; hp: number; from: number[] }
-  | { k: 'kill'; by: number; to: number; w: number; hs: number; streak: number; wait?: number; fb?: 1; lava?: 1; env?: BaseHarmCause } // wait: the victim's respawn delay in ms, only when it is longer than the mode's usual one. fb: 1 on the round's first blood (first-blood.ts). lava: 1 when lava burned the victim (no killer; by is the victim). env: what else of the map killed the victim, in the same way
+  | { k: 'kill'; by: number; to: number; w: number; hs: number; streak: number; wait?: number; fb?: 1; ns?: 1; lava?: 1; env?: BaseHarmCause } // wait: the victim's respawn delay in ms, only when it is longer than the mode's usual one. fb: 1 on the round's first blood (first-blood.ts). ns: 1 when a sniper rifle killed an enemy without its scope up. lava: 1 when lava burned the victim (no killer; by is the victim). env: what else of the map killed the victim, in the same way
   | { k: 'drop'; id: number; x: number; z: number; w: number }
   | { k: 'loot'; id: number; drop: number; w: number }
   /** A player restocked at the supply stand with this index in `MapDef.supplies`. bf: 1 when it was the Black Friday box (black and gold, 200 health and 200 armour). */

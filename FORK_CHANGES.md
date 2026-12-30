@@ -19,6 +19,8 @@ Changes made after the baseline, newest day first.
 - The specimen tank of Base Militar is the preview's glass tube in the middle of its plinth, with columns, pipes and valves, in place of a box with a tube on its front (`tank` in `base-reward-models.ts`). Its low field walls are sandbags (`sandbag` material).
 - Base Militar has six rooftop sirens with spinning reflectors and optional red beams during the round alarm, plus wall brackets for all eight underground beacons (`base-sirens.ts`, `base/index.ts`).
 - Base Militar adds collision for escape equipment and the intact S4 cage walls and refits the duct grilles, spawn frames, signs, cabinets, lamps and escape props (`shared/src/maps/base/`, protocol 66).
+- The round-end banner of Gincana and LMS always names who won, also when it is the viewer's own team (`roundBanner`). The first blood, streak and lead lines no longer cover it, and it shows at once during an eruption (`client/src/game/event-banner.ts`, `Hud.playEvent`). Client only.
+- An enemy killed with a sniper rifle and no scope gets its own banner, **no scope**, and announcer line, "Sem mira, na raça!", ahead of the streak and headshot lines (`NO_SCOPE_LINE` in `client/src/game/streak-tier.ts`). The `kill` event carries the additive `ns: 1`, and MCP kill entries `noScope: true`.
 
 ### 2026-12-29
 - Base Militar client models the solid open-floor barracks furniture from the shared footprint table; detailed S2 wall coolers stay on high and low graphics tiers with a simple visible silhouette on performance, and survivors aboard the rescue helicopter ride a take-off chase camera through the pause after the round (`EscapeSync.takeOff`).

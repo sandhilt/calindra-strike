@@ -2461,7 +2461,7 @@ export class Game {
       const damage = acc.armorLoss === undefined
         ? absorbArmor(acc.dmg, victim.state.armor, def.armorPen)
         : { hp: acc.dmg, armorLoss: acc.armorLoss };
-      this.damage(victim, p, damage, acc.head, acc.zone, shot.weapon);
+      this.damage(victim, p, damage, acc.head, acc.zone, shot.weapon, shot.noScope);
       if (claw) this.infect(victim, p);
     }
   }
@@ -2475,7 +2475,7 @@ export class Game {
     return isTeamMode(this.mode) && a.team === b.team;
   }
 
-  private damage(victim: ServerPlayer, attacker: ServerPlayer, { hp, armorLoss }: ReturnType<typeof absorbArmor>, head: boolean, zone: number, weapon: WeaponId): void {
+  private damage(victim: ServerPlayer, attacker: ServerPlayer, { hp, armorLoss }: ReturnType<typeof absorbArmor>, head: boolean, zone: number, weapon: WeaponId, noScope = false): void {
     if (!victim.alive || (this.liveElimination() && this.elimination.kind !== 'playing')) return;
     const s = victim.state;
     s.armor = Math.max(0, s.armor - armorLoss);
@@ -2490,7 +2490,7 @@ export class Game {
     if (victim !== attacker) victim.events.push(ev);
     if (this.combat) this.combat.hit(this.hitFacts(attacker, victim, hp, weapon));
     if (s.health > 0 && s.health <= BOT_RADIO_LOW_HEALTH) this.botRadioSay(victim, 'hurt');
-    if (s.health <= 0) this.kill(victim, attacker, weapon, head, 'shot', Math.round(hp));
+    if (s.health <= 0) this.kill(victim, attacker, weapon, head, 'shot', Math.round(hp), undefined, noScope);
   }
 
   private hitFacts(attacker: ServerPlayer, victim: ServerPlayer, hp: number, weapon: WeaponId): HitFacts {
@@ -2498,7 +2498,7 @@ export class Game {
     return { by: this.combatWho(attacker), to: this.combatWho(victim), dmg: Math.round(hp), hp: Math.max(0, Math.ceil(s.health)), weapon: weaponDef(weapon).tag, victim: { protect: s.protect, inCab: this.inCab(s) } };
   }
 
-  private kill(victim: ServerPlayer, killer: ServerPlayer, weapon: WeaponId, head: boolean, cause: LoggedCause = 'shot', dmg = 0, env?: BaseHarmCause): void {
+  private kill(victim: ServerPlayer, killer: ServerPlayer, weapon: WeaponId, head: boolean, cause: LoggedCause = 'shot', dmg = 0, env?: BaseHarmCause, noScope = false): void {
     this.releaseShelter(victim.id);
     if (this.combat) {
       const by = (ENVIRONMENT_CAUSES as readonly string[]).includes(cause) ? null : this.combatWho(killer);
@@ -2539,6 +2539,7 @@ export class Game {
       k: 'kill', by: killer.id, to: victim.id, w: weapon, hs: head ? 1 : 0, streak: killer.streak,
       ...(looseDeath ? { wait: respawnTicks * TICK_MS } : {}),
       ...(firstBlood ? { fb: 1 as const } : {}),
+      ...(noScope && killer !== victim && !teamkill ? { ns: 1 as const } : {}),
       ...(cause === 'lava' ? { lava: 1 as const } : {}),
       ...(cause === 'base' && env ? { env } : {}),
     });

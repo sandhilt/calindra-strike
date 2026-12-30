@@ -1,7 +1,7 @@
 import {
   CARD_IDS, TICK_MS, barrierRows, blackoutTicksLeft, cardShownFor, carriedBy, dealCards,
   dropCards, GRILLE_PRY_HEALTH, heldBy, inFootprint, isPowered, liftCardFor, liftCab, parkedTrip, POWER_ON, pryBarrier, restingBarrier,
-  restorePower, roomsOf, sendLift, startBlackout, stepBarrier, stepPower, takeCard, useChoice,
+  restorePower, roomsOf, sendLift, shutBarrier, startBlackout, stepBarrier, stepPower, takeCard, useChoice,
   type BarrierUse, type BaseAccess, type BaseEvent, type BaseRefusal, type BaseSnapshot, type LiftOrder, type BaseTable, type BaseUser, type BaseWorld, type BarrierDef,
   type BarrierState, type CardId, type CardItem, type FreeFloor, type Lift, type LiftTrip, type MapDef, type PowerState, type UseChoice, type Vec3,
 } from '@calindra-strike/shared';
@@ -112,6 +112,16 @@ export class BaseDirector {
     this.power = timer.state;
     if (timer.restored) events.push({ k: 'power', on: 1 });
     return events;
+  }
+
+  /** Code Red: every open grille shuts, but for one with somebody in its mouth. */
+  shutGrilles(bodies: readonly Vec3[], clearanceUnits: number, heightUnits: number): void {
+    this.barriers = this.barriers.map((state, index) => {
+      const def = this.defs[index];
+      if (def.kind !== 'grille') return state;
+      const blocked = bodies.some((at) => Math.abs(at.y - def.y) < heightUnits && Math.hypot(at.x - def.x, at.z - def.z) < clearanceUnits);
+      return blocked ? state : shutBarrier(def, state, this.tick);
+    });
   }
 
   /** Cuts the power for a blackout from the current tick. Nothing calls it yet. */

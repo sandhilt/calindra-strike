@@ -139,6 +139,11 @@ export function useBarrier(def: BarrierDef, state: BarrierState, user: BarrierUs
   return paid ? { kind: 'moved', state: opened, paid } : { kind: 'refused', why: 'card' };
 }
 
+/** Shuts it from afar, whole again. A sealed one stays as it is. */
+export function shutBarrier(def: BarrierDef, state: BarrierState, tick: number): BarrierState {
+  return state.sealed || !state.open ? state : { ...headed(def, state, false, tick), health: BARRIER_HEALTH_SECONDS };
+}
+
 /** Holds it shut or lets go. A fire shutter goes back up; a door stays shut until somebody opens it. */
 export function sealBarrier(def: BarrierDef, state: BarrierState, sealed: boolean, tick: number): BarrierState {
   if (state.sealed === sealed) return state;

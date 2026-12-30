@@ -342,7 +342,10 @@ test('the console radar shows the zombies the turrets could engage, only with a 
   const far = { x: 1e6, y: 0, z: 1e6 };
   const blips: [number, number][] = [[0, 0]];
   view.update(armed, true, 0.05, far, blips);
-  assert.equal(texts.some((s) => s.includes('à vista')), false, 'nothing is painted with no viewer near');
+  const paints = texts.length;
+  assert.ok(paints > 0, 'a change of state shows from any distance');
+  for (let i = 0; i < 60; i++) view.update(armed, true, 1 / 60, far, blips);
+  assert.equal(texts.length, paints, 'the radar does not repaint with no viewer near');
   view.update(armed, true, 0.05, near, blips);
   assert.ok(texts.includes('1 zumbi à vista'), 'the count of the zombies on the radar');
   texts.length = 0;

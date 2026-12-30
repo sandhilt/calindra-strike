@@ -190,8 +190,8 @@ export class EscapeDirector {
   private padPresses: string[] = [];
   /** Players who died or quit since the last step. */
   private departures: { readonly id: string; readonly at: Vec3 }[] = [];
-  /** The zombies the console radar may show this tick: null while every turret is off, so the field is absent. */
-  private radar: readonly Vec3[] | null = null;
+  /** Reads the zombies the console radar may show this tick: null while every turret is off, so the field is absent. */
+  private readRadar: (() => readonly Vec3[]) | null = null;
   /** The landing's rescue crash answer, given to the helicopter on the tick after the landing starts. */
   private rescueCrashed = false;
 
@@ -219,7 +219,7 @@ export class EscapeDirector {
   step(input: EscapeInput): EscapeStep {
     const { escape, random } = this;
     const { tick } = input;
-    this.radar = null;
+    this.readRadar = null;
     const events: EscapeEvent[] = [];
     const harm: EscapeHarm[] = [];
     const orders: EscapeOrder[] = [];
@@ -339,9 +339,11 @@ export class EscapeDirector {
     const turretStep = stepTurrets(escape.turrets, this.st.turrets, {
       tick, powered: input.powered, rangeMult: input.rangeMult, noOverheat: input.turretsCool, targets, hasLineOfSight: input.hasLineOfSight,
     });
-    this.radar = turretStep.state.turrets.some((t) => t.live)
-      ? radarZombies(escape.turrets, turretStep.state, { targets, rangeMult: input.rangeMult, hasLineOfSight: input.hasLineOfSight })
-      : null;
+    if (turretStep.state.turrets.some((t) => t.live)) {
+      // Only read when somebody stands at a console, and once a tick: it traces a line from every live turret to every zombie.
+      let seen: readonly Vec3[] | undefined;
+      this.readRadar = () => (seen ??= radarZombies(escape.turrets, turretStep.state, { targets, rangeMult: input.rangeMult, hasLineOfSight: input.hasLineOfSight }));
+    }
     turretStep.events.forEach((e) => {
       const m = turretEvent(e);
       if (m) events.push(m);
@@ -432,8 +434,8 @@ export class EscapeDirector {
 
   /** The radar blips for a living human at `at`: the zombies the turrets could engage, when one is on and a console is in reach. */
   radarFor(at: Vec3): readonly (readonly [x: number, z: number])[] | null {
-    if (!this.radar || !this.escape.consoles.some((console) => inTurretConsoleReach(console, at))) return null;
-    return this.radar.map((zombie): [number, number] => [Math.round(zombie.x), Math.round(zombie.z)]);
+    if (!this.readRadar || !this.escape.consoles.some((console) => inTurretConsoleReach(console, at))) return null;
+    return this.readRadar().map((zombie): [number, number] => [Math.round(zombie.x), Math.round(zombie.z)]);
   }
 
   /** The escape's rows for the wire: only what is not at rest. */

@@ -958,11 +958,10 @@ export class TurretsView {
       }
 
       rig.paintClock += step;
-      if (!viewerNear(rig.def, eye)) continue;
       const radarOn = powered && cs.armed;
       this.radarFrame.blips = radarOn ? radar ?? NO_BLIPS : null;
       this.radarFrame.seconds = this.seconds;
-      paintConsoleScreen(rig, cs, state.turrets, this.turretRigs, powered, this.radarFrame, radarOn && rig.paintClock >= RADAR_REPAINT_SECONDS);
+      paintConsoleScreen(rig, cs, state.turrets, this.turretRigs, powered, this.radarFrame, radarOn && viewerNear(rig.def, eye) && rig.paintClock >= RADAR_REPAINT_SECONDS);
     }
   }
 

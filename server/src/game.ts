@@ -3350,7 +3350,6 @@ export class Game {
     this.baseHarm.delete(p.id);
   }
 
-  /** The cards a player holds, in their own part of the snapshot only. */
   /**
    * The console radar's blips, for living humans only: the zombies the turrets could engage, while a turret is on and
    * the human is at a console. Zombies and spectators never get it, and it is absent while the turrets are off.
@@ -3361,6 +3360,7 @@ export class Game {
     return rows ? `,"tr":${JSON.stringify(rows)}` : '';
   }
 
+  /** The cards a player holds, in their own part of the snapshot only. */
   private baseOwnSnapshot(p: ServerPlayer | Spectator): string {
     if (!('alive' in p)) return '';
     const held = this.base ? this.base.heldIndices(p.id) : [];

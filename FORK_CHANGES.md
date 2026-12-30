@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-29
 
+- Base Militar, stage 6 rules in `shared/src/base/` and `server/src/rewards-director.ts`. The map locates gun lockers, room caches, underground finds, patient beds and the reactor supplies. A round director owns their restocks and benefits, plus the two-station reactor game. Match integration is a later stage.
 - Base Militar, stage 5 in progress: every hazard is drawn (`client/src/game/render/base-hazards.ts`, `base-hazard-*.ts`) and shown by the **perigos** row of the explorer. The server runs the eleven rules in a match (`HazardDirector`, `server/src/hazard-director.ts`): fire and radiation seal rooms, water, cold and shocks slow people down (`PlayerState.pace`), and bullets set off mines, nitrogen tanks and fuse boxes. The client does not draw them in a match yet. The fires of the base and of the helicopter share the flame of a burning player (`base-flames.ts`).
 - Base Militar scenery (`MapDef.scenery`, `shared/src/maps/base/scenery.ts`): tanks, jeeps and army trucks in five camouflages over undrawn solid boxes, warning signs, ceiling lamps that flicker and turn red in a blackout, and the broken cage of the dog that eats branches (`base-vehicles.ts`, `base-scenery.ts`). About 27 draw calls and no light. The dog's model (`base-dog.ts`) is only in the scenario explorer for now.
 - Base Militar: the two side rooms of S1 open to the hall. They were walled in, and both places of the red card are inside them. The places of every hazard are in `shared/src/maps/base/hazards.ts`.

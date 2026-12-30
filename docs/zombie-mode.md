@@ -60,7 +60,7 @@ Decided:
 - The Eitri mark is on uniforms and vehicles, and its colour follows the role: red on zombies, green on soldiers, white on scientists.
 - Tower searchlights never reach a closed place.
 - Sala de Servidores is closed and dark.
-- Six upright sirens sit on the Base Militar roofs. Their reflectors turn during the round alarm at the first zombie’s rise and again when the reboot terminal unlocks. High and low graphics also show two sweeping red beams per siren. Eight bracket-mounted beacons mark Ring 3–Ring 0.
+- Six upright sirens sit on the Base Militar roofs. Their reflectors turn during the round alarm at the first zombie’s rise and again when the reboot terminal unlocks. High and low graphics also show two sweeping red beams per siren. Eight bracket-mounted beacons mark Ring 3–Ring 0. Their lights turn like the roof sirens' (the owner, 2026-12-30), for as long as the round is in danger, as do the door beacons of the Sala de Servidores.
 - Assets stand well apart, crates are pallets, and signs mark restricted areas.
 - Wall slime looks liquid, like the lava of Forja: Vulcão.
 - Each kind of damage has its own symbol.

@@ -106,7 +106,7 @@ Chosen:
 | Blue | warehouse and armoury |
 | Root | everything, lift down to Ring 0 |
 
-One card of each kind is dealt to a new place every round, and each can always be reached. Leaving a room never asks for a card. The reactor, laboratory, barracks and bunker have none. A beam of light marks a card on the floor, because the owner could not find one.
+One card of each kind is dealt to a new place every round, and each can always be reached. Leaving a room never asks for a card. The reactor, laboratory, barracks and bunker have none. A beam of light marks a card on the floor, because the owner could not find one. The fifth card, the Sandbox one, is under [Sandbox](#sandbox).
 
 ## Hazards
 
@@ -191,6 +191,27 @@ Decided (2026-12-30, the owner):
 Chosen (tuning, free to change after play): the creature is built the first time the tank is in range, once per round, and disposed when the round draws another. Measured in node: 7 to 41 ms to build, and 7 to 30 µs per frame for `animate` and the skeleton update, so the performance tier keeps the full motion.
 
 For developers: `rig.ts` is the typed kit of the showcase (`Builder`, `Pose`, `taper`, `osc`, `mix`, `bump`, `LOOP`). One module per creature exports `name`, `build` and `animate`; `index.ts` is the table in wire order and must match `SPECIMEN_NAMES`. `specimen-view.ts` owns the mesh, the plate and the agitation. `neon.ts` pairs the rest colour of each light with its neon, so a light whose constant changes in a module must change there too; `finish()` bakes the neon and the light it throws on the shell nearby into a vertex attribute, `neonLevel` stutters it on, and `scare` adds the jerks and the lunges at the glass. The shader paints a lamp deeper than its colour, since the room's light would wash it out to white. The neon runs on every tier; the blotches and the veins need `neonWash` (high and low). `client/test/creature-neon.test.ts` checks all of it, the glass included. `client/test/creatures.test.ts` checks every creature against the budget (9100 triangles, 60 bones, one mesh), the tank bounds and the loop.
+
+## Sandbox
+
+Decided (2026-12-30, the owner):
+
+- The creatures that are not in the reactor's tank are in an underground room, locked by a special card, with a mini game.
+- They are in small containers. The room has several props, some containers lie on the floor and some broken ones ooze a viscous liquid.
+- The creatures of the room start asleep. The theme is a horror film.
+
+Chosen (free to change after play):
+
+- The room is the **Sandbox**, dug out behind the west wall of Ring 1 (one side only), and the game is the **Escalonador**. The seventeen creatures of the room are the specimen list without the one of the tank (`sandboxOccupants`).
+- Its door asks for the **cartão Sandbox** (violet), dealt each round to one of four spots behind no card door: the two barracks, the bunker and Ring 2 west. The root card opens it too. Leaving never asks. The ride down to Ring 1 still asks for the yellow card (or the ducts).
+- Survivor bots leave the room alone: its shut door is a wall to them. Zombies claw the door as any other.
+- The Escalonador: after the first zombie rises, one survivor on foot and not ill presses USE at the console. A lamp visits the seventeen tubes in order while one creature stirs. USE with the lamp on it is a hit: it sleeps, another stirs ahead of the lamp and the lamp speeds up (0.45, 0.38, 0.32 and 0.25 s a tube). The press also counts on the tube right after, because at 0.25 s a 250 ms reaction lands there (`shared/test/sandbox.test.ts`).
+- A press anywhere else, or a whole lap without one, is a miss. 4 hits win, 3 misses lose. Walking more than 150 units away, dying, falling ill or turning ends it with no penalty.
+- Win: deep sleep for 120 s, the player immune for 60 s with the ammo buff, and the reactor's creature calms as if its own game were won.
+- Lose: all awake for 45 s, everybody is told, and the reactor's creature turns hot, or gains 20 heat if it was hot. Nobody takes direct damage.
+- The panel shows the creature under the lamp and the counts. Which tube stirs is seen only in the room.
+
+For developers: the places are `BASE_SANDBOX` (`shared/src/maps/base/sandbox.ts`), the shell and solids `sandbox-room.ts`, the rules `shared/src/base/sandbox.ts` (pure, the random source injected), run by `RewardsDirector` and sent as `q` in the reward rows.
 
 ## Status
 

@@ -1,4 +1,5 @@
-import { BASE_HALF_X, BASE_HALF_Z, DESERT_HALF_X, DESERT_HALF_Z, GATE } from '../../../../shared/src/maps/base/geometry.ts';
+import { BASE_HALF_X, BASE_HALF_Z, DESERT_HALF_X, DESERT_HALF_Z, GATE, scale } from '../../../../shared/src/maps/base/geometry.ts';
+import { BOOM_PEDESTAL, FLOODLIGHT_POLES, GUARD_POST } from '../../../../shared/src/maps/base/pieces.ts';
 
 /** Outer face of the perimeter concrete walls (world units; walls are 32 * 1.4 = 44.8 thick). */
 export const OUTER_WALL_X = BASE_HALF_X + 44.8;
@@ -33,6 +34,17 @@ export const PATROL_TRACK = {
   /** Start approaching the east gate road at t = 0 so still frames looking out the gate show the jeep. */
   startS: 2960,
 } as const;
+
+/** A cooling tower's whole foot, and where the four stand: north and south of the desert, clear of the patrol and the gate roads. */
+export const COOLING_TOWER_RADIUS = scale(306);
+const TOWER_OUTSIDE_Z = DESERT_HALF_Z + COOLING_TOWER_RADIUS + 40;
+export const COOLING_TOWERS: readonly (readonly [x: number, z: number])[] = [
+  [1400, -TOWER_OUTSIDE_Z], [-420, -TOWER_OUTSIDE_Z], [-1400, TOWER_OUTSIDE_Z], [420, TOWER_OUTSIDE_Z],
+];
+/** Distance from `(x, z)` to the edge of the nearest cooling tower's foot (`<= 0` inside). */
+export function distanceToCoolingTower(x: number, z: number): number {
+  return Math.min(...COOLING_TOWERS.map(([cx, cz]) => Math.hypot(x - cx, z - cz) - COOLING_TOWER_RADIUS));
+}
 
 /** Watchtower dimensions and searchlight sweep parameters (world units). */
 export const WATCHTOWER_WALL_CAP_TOP_Y = 260;
@@ -196,9 +208,10 @@ export function duneHeight(x: number, z: number): number {
   const roadDist = distanceToGateRoad(x, z);
   const roadMask = smoothstep((roadDist - (ROAD_HALF_WIDTH + 60)) / 180);
   const trackMask = smoothstep((distanceToPatrolTrack(x, z) - 95) / 135);
+  const towerMask = smoothstep((distanceToCoolingTower(x, z) - 30) / 160);
   const ramp = smoothstep(d / 480);
   const wave = 18 + 56 * valueNoise(x / 520 + 7, z / 420 + 3) + 22 * valueNoise(x / 190, z / 170);
-  return DUNE_BASE_Y + ramp * wave * roadMask * trackMask;
+  return DUNE_BASE_Y + ramp * wave * roadMask * trackMask * towerMask;
 }
 
 /** Deterministic rocks, saguaro cacti and scrub bushes placed beyond the desert fence and inside the mountains. */
@@ -217,6 +230,7 @@ export function buildDesertScatter(): DesertScatter {
     if (Math.hypot(x, z) > maxScatterRadius) continue;
     if (distanceToGateRoad(x, z) < ROAD_HALF_WIDTH + 120) continue;
     if (distanceToPatrolTrack(x, z) < 115) continue;
+    if (distanceToCoolingTower(x, z) < 60) continue;
 
     placed++;
     const y = duneHeight(x, z);
@@ -267,8 +281,8 @@ function makeGateCheckpoint(side: 1 | -1): GateCheckpointSpec {
     : { minX: -roadMaxX, minZ: -GATE.z - ROAD_HALF_WIDTH, maxX: -roadMinX, maxZ: -GATE.z + ROAD_HALF_WIDTH };
 
   // Flush against the outer wall face (2 units clear) and south of the gate pillar (`z = 1335.6`).
-  const guardPost = mirrorBox({ minX: 2466, minY: 0, minZ: 1340, maxX: 2586, maxY: 130, maxZ: 1460 }, s);
-  const guardRoof = mirrorBox({ minX: 2465, minY: 130, minZ: 1337, maxX: 2593, maxY: 140, maxZ: 1466 }, s);
+  const guardPost = mirrorBox({ ...GUARD_POST, minY: 0, maxY: GUARD_POST.wallHeight }, s);
+  const guardRoof = mirrorBox({ minX: 2465, minY: GUARD_POST.wallHeight, minZ: 1337, maxX: 2593, maxY: GUARD_POST.height, maxZ: 1466 }, s);
 
   const guardWindows = [
     { x: s * 2526, y: 88, z: s * 1339, w: 88, h: 44, d: 0.8 },
@@ -276,12 +290,12 @@ function makeGateCheckpoint(side: 1 | -1): GateCheckpointSpec {
   ];
 
   // Clear of the gate pillar (`maxX = 2483.6`), guard post (`minZ = 1340`), and road edge (`maxZ = 1290`).
-  const barrierPedestal = mirrorBox({ minX: 2504, minY: 0, minZ: 1308, maxX: 2528, maxY: 50, maxZ: 1330 }, s);
+  const barrierPedestal = mirrorBox({ ...BOOM_PEDESTAL, minY: 0, maxY: BOOM_PEDESTAL.height }, s);
   const barrierPivot = { x: s * 2516, y: 46, z: s * 1316, yaw: s === 1 ? 0 : PI, liftRad: 1.05 };
 
   // Poles stand 3.5 units proud of the outer wall, clear of the gate pillars (`904..938`, `1302..1336`) and guard post.
-  const floodlights = ([870, 1495] as const).map((lz) => ({
-    x: s * 2472,
+  const floodlights = FLOODLIGHT_POLES.zs.map((lz) => ({
+    x: s * FLOODLIGHT_POLES.x,
     z: s * lz,
     poleMinX: s === 1 ? 2467.5 : -2476.5,
     poleMaxX: s === 1 ? 2476.5 : -2467.5,

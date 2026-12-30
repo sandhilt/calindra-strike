@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- The Base Militar pieces a player can reach are solid: the guard post and boom pedestal of each gate, the floodlight, yard, pipe and canopy posts, the ore carts of the mine and the boulders of the cave (`shared/src/maps/base/pieces.ts`, invisible boxes under the drawn models). The cooling towers stand north and south of the desert, clear of the patrol jeep, and their steam is `QualityProfile.coolingSteam` (high and low).
 - The Geiger counter of the Base Militar clicks with a tick of its own (band noise near 4 kHz and a faint square click), not the common click (`Sfx.geiger`, the `geiger` hazard sound). Client only.
 - The hidden find of the Base Militar chimes every 2.6 s while the viewer is within 900 units of its nook on the same floor, instead of once within 220 units (`FIND_CHIME_UNITS`, `FIND_CHIME_REPEAT_SECONDS`, `findChime`). The chime is placed, so it is softer with distance. Client only.
 - Under the flood water of the Base Militar the viewer hears a drowning gurgle, repeated while the viewer is submerged (`Sfx.drownGurgle`, `DROWN_GURGLE_SECONDS`, `updateHazards`). Client only.

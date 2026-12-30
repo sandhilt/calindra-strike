@@ -564,7 +564,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   if (furniture) group.add(furniture.group);
   const dressing = map.id === 'base' ? new BaseDressingView() : undefined;
   if (dressing) group.add(dressing.group);
-  const yard = map.id === 'base' ? new BaseYardView(map.boxes) : undefined;
+  const yard = map.id === 'base' ? new BaseYardView(map.boxes, profile) : undefined;
   if (yard) group.add(yard.group);
   const mineDressing = map.id === 'base' ? new MineDressingView() : undefined;
   if (mineDressing) group.add(mineDressing.group);
@@ -861,6 +861,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       vehicles?.setQuality(next);
       signsAndLamps?.setQuality(next);
       desert?.setQuality(next);
+      yard?.setQuality(next);
       setCryoQuality(next);
       furniture?.setQuality(next.furnitureDetail);
       setSnowQuality(next);

@@ -22,6 +22,7 @@ import {
   duneHeight,
   patrolJeepPose,
   searchlightPoseAt,
+  distanceToCoolingTower,
 } from '../src/game/render/base-desert-layout.ts';
 import { BaseDesertView } from '../src/game/render/base-desert.ts';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
@@ -238,4 +239,16 @@ test('BaseDesertView adds zero lights, moves deterministically, avoids coplanar 
   view.dispose();
   for (const g of geos) assert.equal(counts.get(g), 1);
   t.diagnostic('verified without DOM');
+});
+
+test('the patrol, the scatter and the gate roads keep clear of the cooling towers', () => {
+  for (let seconds = 0; seconds < 90; seconds += 0.5) {
+    const jeep = patrolJeepPose(seconds);
+    assert.ok(distanceToCoolingTower(jeep.x, jeep.z) > 80, `the jeep at ${seconds} s`);
+  }
+  const { rocks, cactusTrunks, bushes } = buildDesertScatter();
+  assert.ok([...rocks, ...cactusTrunks, ...bushes].every(({ x, z }) => distanceToCoolingTower(x, z) > 0));
+  for (const { road } of GATE_CHECKPOINTS) for (const x of [road.minX, road.maxX]) for (const z of [road.minZ, road.maxZ]) {
+    assert.ok(distanceToCoolingTower(x, z) > 0);
+  }
 });

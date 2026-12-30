@@ -1,7 +1,10 @@
 import * as THREE from 'three';
-import { DESERT_HALF_X, scale } from '../../../../shared/src/maps/base/geometry.ts';
+import { scale } from '../../../../shared/src/maps/base/geometry.ts';
+import { PIPE_POSTS } from '../../../../shared/src/maps/base/pieces.ts';
 import type { Box } from '@calindra-strike/shared';
+import { COOLING_TOWERS } from './base-desert-layout.ts';
 import { ColoredBuilder, createPuffTexture } from './base-hazard-shared.ts';
+import { DEFAULT_QUALITY, QUALITY, type QualityProfile } from './quality.ts';
 
 /**
  * The yard pieces of the Base Militar that the preview has and the map does not carry: four hyperboloid cooling towers
@@ -27,14 +30,6 @@ const STRUT_TOP_Y = 70;
 const STRUT_RADIUS_UNITS = 5;
 const BEACON_RADIUS_UNITS = 4.5;
 
-/** The outer clearance keeps a tower's whole footprint beyond the desert's walkable edge. */
-const TOWER_FOOTPRINT_UNITS = scale(306);
-const TOWER_OUTSIDE_X = DESERT_HALF_X + TOWER_FOOTPRINT_UNITS + 40;
-/** The preview's four tower spots, mirrored in pairs; x is pushed out past the desert, z kept. */
-const TOWER_CENTRES: readonly (readonly [number, number])[] = [
-  [TOWER_OUTSIDE_X, -1400], [-TOWER_OUTSIDE_X, 1400],
-  [TOWER_OUTSIDE_X, 420], [-TOWER_OUTSIDE_X, -420],
-];
 
 const SHELL_COLOR = 0x6f746d;
 const RIB_COLOR = 0x7b8079;
@@ -326,10 +321,6 @@ const LONG_PIPE_X_UNITS = [1750, 1783.6] as const;
 const LONG_PIPE_Y_UNITS = { bottom: 140, top: 154 } as const;
 const LONG_PIPE_WIDTH_UNITS = 19.6;
 const LONG_PIPE_Z_UNITS = { from: -896, to: 868 } as const;
-const PIPE_POST_X_UNITS = 1767;
-const PIPE_POST_WIDTH_UNITS = 8.4;
-const PIPE_POST_TOP_UNITS = 160;
-const PIPE_POST_Z_UNITS = [-840, -420, 0, 420, 840] as const;
 
 function addPipeBridges(b: ColoredBuilder): void {
   PIPE_RUNS_Z_UNITS.forEach((z, i) => {
@@ -343,8 +334,8 @@ function addPipeBridges(b: ColoredBuilder): void {
   for (const x of LONG_PIPE_X_UNITS) {
     b.box(LONG_PIPE_WIDTH_UNITS, top - bottom, to - from, PIPE_STEEL_COLOR, { x, y: (bottom + top) / 2, z: (from + to) / 2 });
   }
-  for (const z of PIPE_POST_Z_UNITS) {
-    b.box(PIPE_POST_WIDTH_UNITS, PIPE_POST_TOP_UNITS, PIPE_POST_WIDTH_UNITS, PIPE_POST_COLOR, { x: PIPE_POST_X_UNITS, y: PIPE_POST_TOP_UNITS / 2, z });
+  for (const z of PIPE_POSTS.zs) {
+    b.box(PIPE_POSTS.width, PIPE_POSTS.height, PIPE_POSTS.width, PIPE_POST_COLOR, { x: PIPE_POSTS.x, y: PIPE_POSTS.height / 2, z });
   }
 }
 
@@ -367,12 +358,12 @@ export class BaseYardView {
   private readonly puffTexture = createPuffTexture();
   private readonly geometries: THREE.BufferGeometry[] = [];
 
-  constructor(crates: readonly Box[]) {
+  constructor(crates: readonly Box[], profile: QualityProfile = QUALITY[DEFAULT_QUALITY]) {
     this.group.name = 'base-yard';
     const towers = new ColoredBuilder();
     const fixtures = new ColoredBuilder();
     const lit = new ColoredBuilder();
-    for (const [cx, cz] of TOWER_CENTRES) addCoolingTower(towers, lit, cx, cz);
+    for (const [cx, cz] of COOLING_TOWERS) addCoolingTower(towers, lit, cx, cz);
     addLightPoles(fixtures, lit);
     addCanopy(fixtures);
     addPipeBridges(fixtures);
@@ -386,15 +377,32 @@ export class BaseYardView {
     this.addMesh('yard-blood', blood.merge(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
     this.addDishes();
 
-    for (const [cx, cz] of TOWER_CENTRES) {
+    this.setQuality(profile);
+  }
+
+  /** The vapour of the towers is big see-through sprites, so a tier without `coolingSteam` does not build them. */
+  setQuality(profile: QualityProfile): void {
+    if (profile.coolingSteam === this.puffs.length > 0) return;
+    if (!profile.coolingSteam) {
+      this.dropSteam();
+      return;
+    }
+    for (const [cx, cz] of COOLING_TOWERS) {
       for (let i = 0; i < STEAM_PUFFS; i++) {
         const material = new THREE.SpriteMaterial({ map: this.puffTexture, color: STEAM_COLOR, transparent: true, opacity: 0, depthWrite: false });
-        this.materials.push(material);
         const sprite = new THREE.Sprite(material);
         this.group.add(sprite);
         this.puffs.push({ sprite, x: cx, z: cz, t: i / STEAM_PUFFS });
       }
     }
+  }
+
+  private dropSteam(): void {
+    for (const { sprite } of this.puffs) {
+      sprite.removeFromParent();
+      sprite.material.dispose();
+    }
+    this.puffs.length = 0;
   }
 
   /** Turns the dishes on their masts and moves the vapour up and out, from the lintel to the rim, fading it in and out. */
@@ -409,6 +417,7 @@ export class BaseYardView {
   }
 
   dispose(): void {
+    this.dropSteam();
     for (const geometry of this.geometries) geometry.dispose();
     for (const material of this.materials) material.dispose();
     this.puffTexture.dispose();

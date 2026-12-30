@@ -112,3 +112,7 @@ test('only the high tier twinkles', () => {
 test('only the high and low tiers draw watchtower searchlight beams', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].searchlightBeams), ['high', 'low']);
 });
+
+test('the performance tier does not draw the vapour of the cooling towers', () => {
+  assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].coolingSteam), ['high', 'low']);
+});

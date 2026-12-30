@@ -10,6 +10,7 @@ import { BASE_REWARDS } from './rewards.ts';
 import { BASE_SCENERY } from './scenery.ts';
 import { BASE_HALF_X, BASE_HALF_Z, BaseGeometry, DARK_CONCRETE, DESERT_HALF_X, DESERT_HALF_Z, scale, tintFor } from './geometry.ts';
 import { addMine } from './mine.ts';
+import { addPieceSolids } from './pieces.ts';
 import { addRooms } from './rooms.ts';
 import { addShell } from './shell.ts';
 import { addUnderground } from './underground.ts';
@@ -158,6 +159,7 @@ export function buildBase(): MapDef {
   addRadios(b);
   addFieldRadios(b, BASE_ESCAPE.radios);
   addEquipmentSolids(b);
+  addPieceSolids(b);
 
   const around = (x: number, z: number) => ({ minX: -x, maxX: x, minZ: -z, maxZ: z });
   return {

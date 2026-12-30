@@ -152,6 +152,8 @@ export interface QualityProfile {
    * On for high and low; performance does not build them. The passing sounds (`Sfx.flyby`) play on every tier.
    */
   aircraftFlyovers: boolean;
+  /** The vapour over the cooling towers of the Base Militar: 20 big see-through sprites. High and low; performance does not build them. */
+  coolingSteam: boolean;
   /** Pieces thrown off when the rescue helicopter blows up (`HelicopterBlast`). Half on low, none on performance, where they are not built. Tuning values. */
   helicopterDebris: number;
   /**
@@ -213,6 +215,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     lavaDrainFlow: true,
     lavaDrainSmoke: true,
     aircraftFlyovers: true,
+    coolingSteam: true,
     helicopterDebris: 36,
     searchlightBeams: true,
     scopeLens: { pixels: 256, everyFrames: 1 },
@@ -260,6 +263,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     lavaDrainFlow: true,
     lavaDrainSmoke: false,
     aircraftFlyovers: true,
+    coolingSteam: true,
     helicopterDebris: 14,
     searchlightBeams: true,
     scopeLens: { pixels: 128, everyFrames: 2 },
@@ -307,6 +311,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     lavaDrainFlow: false,
     lavaDrainSmoke: false,
     aircraftFlyovers: false,
+    coolingSteam: false,
     helicopterDebris: 0,
     searchlightBeams: false,
     scopeLens: { pixels: 0, everyFrames: 1 },

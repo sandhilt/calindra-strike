@@ -60,7 +60,7 @@ test('the repair names the part, the fuel, the civilians, then the boarding and 
   assert.equal(missingLine(repairing, { survivor: true, tick: 0 }), 'Consertando o helicóptero: 7 s');
 
   const fuel = viewOf({ ...base, rebooted: true, helicopter: { phase: 'ok', sinceTick: 0, breakAtTick: 9000, takeOffAtTick: null } });
-  assert.equal(missingLine(fuel, noTick), 'Falta: combustível 70%');
+  assert.equal(missingLine(fuel, noTick), 'Falta abastecer: tanque em 70%');
 
   const full = { ...base, rebooted: true, supplies: { ...base.supplies, percent: 100 }, helicopter: { phase: 'ok' as const, sinceTick: 0, breakAtTick: 9000, takeOffAtTick: null } };
   assert.equal(missingLine(viewOf(full), noTick), 'Faltam 8 civis');
@@ -68,7 +68,7 @@ test('the repair names the part, the fuel, the civilians, then the boarding and 
   assert.equal(missingLine(viewOf(oneLeft), noTick), 'Falta 1 civil');
 
   const boarding = { ...full, civilians: { ...full.civilians, civilians: full.civilians.civilians.map((c) => ({ ...c, status: 'aboard' as const })) } };
-  assert.equal(missingLine(viewOf(boarding), noTick), 'Tudo pronto: USE no heliporto para decolar');
+  assert.equal(missingLine(viewOf(boarding), noTick), 'Tudo pronto: embarque no heliporto para decolar');
 
   const lastCall = { ...boarding, helicopter: { phase: 'ok' as const, sinceTick: 0, breakAtTick: 9000, takeOffAtTick: 10 * TICK_RATE } };
   assert.equal(missingLine(viewOf(lastCall), { survivor: true, tick: 4 * TICK_RATE }), 'Decolagem em 6 s: fiquem no heliporto');

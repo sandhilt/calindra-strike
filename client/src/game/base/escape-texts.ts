@@ -72,8 +72,6 @@ export function escapeNotice(event: EscapeEvent, viewer: number): EscapeNotice |
     }
     case 'side-armed':
       return quiet(`Torretas ${SIDE_NAME[SIDES_ON_WIRE[event.side]]} armadas`, 'info');
-    case 'turrets-armed':
-      return quiet('Todas as torretas armadas', 'info');
     case 'console':
       return quiet(`Console ${SIDE_NAME[SIDES_ON_WIRE[event.side]]}: torretas ${event.wanted ? 'ligadas' : 'desligadas'}`, 'info');
     case 'turret-overheated':

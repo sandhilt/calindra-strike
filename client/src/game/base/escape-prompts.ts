@@ -87,13 +87,13 @@ export function missingWords(need: EscapeNeed, survivor: boolean): string | null
     case 'burning':
       return 'Helicóptero em chamas: chame outro com o código vermelho';
     case 'fuel':
-      return `Falta: combustível ${need.percent}%`;
+      return `Falta abastecer: tanque em ${need.percent}%`;
     case 'civilians':
       return need.left === 1 ? 'Falta 1 civil' : `Faltam ${need.left} civis`;
     case 'last-call':
       return `Decolagem em ${need.secondsLeft} s: fiquem no heliporto`;
     case 'board':
-      return 'Tudo pronto: USE no heliporto para decolar';
+      return 'Tudo pronto: embarque no heliporto para decolar';
   }
 }
 

@@ -81,6 +81,21 @@ function assertNever(value: never): never {
 /** How near the hidden find must be, horizontally, before its soft chime plays once (a tuning value, in units). */
 export const FIND_CHIME_UNITS = 220;
 
+export interface SandboxBanner {
+  readonly title: string;
+  readonly subtitle: string;
+  /** A win, or the loss that everybody pays. */
+  readonly tone: 'gain' | 'other';
+}
+
+/** The big banner for how the Escalonador ended, or null for every other reward event. */
+export function sandboxBanner(event: RewardEvent, specimen: string): SandboxBanner | null {
+  if (event.kind !== 'sandbox') return null;
+  if (event.phase === 'won') return { title: 'Processos em suspensão', subtitle: `Sandbox em sono profundo, ${specimen} se acalmou`, tone: 'gain' };
+  if (event.phase === 'lost') return { title: 'A Sandbox acordou', subtitle: `${specimen} se agitou no reator`, tone: 'other' };
+  return null;
+}
+
 /** Sounds the rewards make, as the client's `Sfx` plays them. */
 export type RewardSound = 'deploy' | 'loot' | 'pickup' | 'rumble' | 'boom' | 'beep' | 'denied' | 'click' | 'fanfare';
 

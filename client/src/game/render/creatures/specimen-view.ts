@@ -62,17 +62,17 @@ float vein = 0.0;
   float skin = 1.0 - step(0.5, max(vNeon.r, max(vNeon.g, vNeon.b)));
   float blotch = 0.6 * rot(vRest * 0.24) + 0.4 * rot(vRest * 0.8);
   vein = skin * (1.0 - smoothstep(0.0, 0.045, abs(rot(vRest * 0.3 + 7.0) - 0.5)));
-  diffuseColor.rgb *= mix(1.0, mix(0.35, 1.2, smoothstep(0.32, 0.62, blotch)), skin);
+  diffuseColor.rgb *= mix(1.0, mix(0.55, 1.25, smoothstep(0.32, 0.62, blotch)), skin);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.006, 0.008), 0.65 * vein);
 #endif`;
 
-/** The paint glows a little by itself (0.24 of its colour); the neon adds the light of the pieces and of the veins near them. Its gain makes up for the tinted glass in front (tuning). */
+/** The paint glows a little by itself (0.34 of its colour); the neon adds the light of the pieces and of the veins near them. Its gain makes up for the tinted glass in front (tuning). */
 const GLOW_GLSL = `
 float wave = 0.5 + 0.5 * sin(uBeat - vRest.y * 0.11);
 float lamp = step(0.5, max(vNeon.r, max(vNeon.g, vNeon.b)));
 // A lamp keeps to its hue (a deeper colour, a low gain): any brighter and the tone mapping turns it white.
 vec3 light = mix(vNeon * 2.4, pow(vNeon, vec3(1.7)) * 1.15, lamp);
-totalEmissiveRadiance += diffuseColor.rgb * 0.24 + light * uNeon * (0.7 + 0.9 * wave * wave) * (1.0 + 2.5 * vein);`;
+totalEmissiveRadiance += diffuseColor.rgb * 0.34 + light * uNeon * (0.7 + 0.9 * wave * wave) * (1.0 + 2.5 * vein);`;
 
 function specimenPaint(uniforms: NeonUniforms): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1, side: THREE.DoubleSide });

@@ -3,8 +3,8 @@ import { THREE, taper, osc, mix, bump, type Builder, type Pose } from './rig.ts'
 export const name = 'Worm';
 
 export function build(b: Builder): void {
-  const skin=0x472241, band=0x271d32, steel=0x625472, dark=0x100e20;
-  const pulse=0x4d837d, gold=0x81693f, ivory=0xd5cfb9;
+  const skin=0x732d68, band=0x4e3568, steel=0x77618f, dark=0x100e20;
+  const pulse=0x59b1a8, gold=0xaf8946, ivory=0xfff6d6;
   const points=[[11,17,10],[5,22,2],[-9,23,-3],[-19,16,-3],[-17,7,0],
     [-4,1,3],[13,-3,5],[20,-11,3],[16,-21,0],[5,-25,0],[-12,-25,2]];
   b.chain('spine',points,20);

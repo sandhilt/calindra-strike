@@ -2,12 +2,12 @@ import { THREE, taper, vec, LOOP, osc, mix, bump, type Builder, type Pose, type 
 
 export const name = 'Segfault';
 
-const BODY = 0x151822;
-const ARMOR = 0x2f3748;
-const INNER = 0x22122c;
-const LIGHT = 0x417d81;
-const GLITCH = 0x742e4a;
-const EYE = 0x888257;
+const BODY = 0x262d47;
+const ARMOR = 0x445273;
+const INNER = 0x451f5d;
+const LIGHT = 0x49a9af;
+const GLITCH = 0xa53662;
+const EYE = 0xb4ac66;
 
 const SLICE_REST_X = [4.2, -4.6, 4.8, -3.4, 3.8, -2.6];
 const SLICE_PHASE = [0.0, 0.19, 0.37, 0.56, 0.74, 0.89];

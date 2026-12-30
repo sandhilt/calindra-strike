@@ -2,8 +2,8 @@ import { THREE, taper, osc, mix, bump, LOOP, type Builder, type Pose, type Point
 
 export const name = 'Multithread';
 
-const skin = 0x2b1a2c, ridge = 0x5f3347, ink = 0x100e22;
-const gold = 0x85794f, metal = 0x87939c, circuit = 0x477b70, fleck = 0x7d564c;
+const skin = 0x572f58, ridge = 0x9a466d, ink = 0x100e22;
+const gold = 0xb29e5c, metal = 0x9eb0bd, circuit = 0x53a694, fleck = 0xac6d5d;
 
 /** Mantle profile of the octopus as [radius, y] pairs, bottom to top. */
 const PROFILE = [[0, -2], [6, 0], [7, 4], [11, 9], [14, 15], [14.4, 20], [13, 24], [10, 27], [6, 29], [0, 30]];

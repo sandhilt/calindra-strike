@@ -41,7 +41,7 @@ Decided:
 - A player who turns into a zombie knows where the other players are, as the bots of the horde do: every healthy survivor, through walls.
 - Only bots join the horde. A room full of people opens with one zombie, and the owner chose to judge that by playing.
 
-Chosen: 2000 health. A claw adds 18% to the meter. The antidote cures while the meter is not full. A zombie forces a shut door or grille in 25 s, so a group cannot lock itself in for good. One zombie conversation at a time in the whole map, silent beyond 900 units.
+Chosen: 2000 health, back after 5 s, six in ten of the round, on the Sala de Servidores. The Base Militar horde is lighter (1000 health, back after 30 s, four in ten: `hordeRules`, `ZOMBIE_ESCAPE_*`), because a round there takes minutes of work far from the terminal. In bot-only rounds (2026-12-30, 59 or 60 seeds, about 118 rounds per rule set) the survivors escaped in 40% with these numbers and in 1% with the ones of the Sala; the five sets in between gave 14% to 34%. People have not been measured. A claw adds 18% to the meter. The antidote cures while the meter is not full. A zombie forces a shut door or grille in 25 s, so a group cannot lock itself in for good. One zombie conversation at a time in the whole map, silent beyond 900 units.
 
 ## Looks
 

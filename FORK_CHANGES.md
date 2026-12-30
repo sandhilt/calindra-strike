@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- The Base Militar horde is lighter than the one of the Sala de Servidores: 1000 health, back after 30 s and four in ten of the round (`hordeRules` in `shared/src/zombie.ts`, `ZOMBIE_ESCAPE_HEALTH`, `ZOMBIE_ESCAPE_RESPAWN_TICKS`, `ZOMBIE_ESCAPE_SHARE`). Bot survivors escape in 40% of the rounds instead of 1%.
 - Zombie process texts follow the owner's 2026-12-30 names (texts only, protocol stays 66): Fork Bomb for the Tsunami de zumbis side, `fork() em N% (infecção)` for the meter, `<defunct>` after a zombie's name on the tag and the Tab board (`zombieName`, `render/avatar.ts`, `hud.ts`), `wait() (antídoto)`, KERNEL PANIC for Code Red, the OOM Killer for the turrets, processos órfãos for the civilians, `sudo reboot` at the terminal, the root card, and Ring 3 to Ring 0 for floors S1 to S4 (`maps/base/index.ts`, the door and access names, the lookups by name in tests). The old names are in docs/zombie-mode.md.
 - Base Militar survivor bots clear the landing zone, operate doors and lifts while fighting, share escape work, seek cover and treat radiation sickness, then stay aboard at last call (`server/src/bot.ts`, `bot-escape.ts`).
 - Zombie process's balance scripts (bot rounds, bot trace, tune, sweep) live in `tools/zombie/` with their headers updated, and `docs/bots-and-mcp.md` describes them under Bots in zombie process. Comments that pointed at working notes now name the rule or the approved preview instead. No game behaviour changes.

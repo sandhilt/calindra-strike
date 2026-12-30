@@ -77,7 +77,7 @@ function cover(b: BaseGeometry): void {
     [-900, -420, 40], [-862, -424, 40], [1240, -960, 44],
     [1470, 470, 38], [1512, 476, 38], [1490, 512, 38], [560, -1240, 38],
     [520, -1236, 38], [-1480, -1000, 38], [-1440, -1010, 38],
-  ]) b.box(x - 19, top - 38, z - 19, x + 19, top, z + 19, WOOD, { mat: 'crate' });
+  ]) b.box(x - 19, top - 38, z - 19, x + 19, top, z + 19, WOOD, { mat: 'crate', hidden: true });
 
   for (const [x, z] of [[1570, -500], [-1080, -1180], [-1330, -1180]]) {
     b.box(x - 136, 0, z - 57, x + 136, 132, z + 57, OLIVE, { ghost: true, hidden: true, mat: 'container' });

@@ -74,6 +74,7 @@ Decided:
 - The land mines are a real danger: the gates open and people can walk out to the mines (the owner, 2026-12-30).
 - Lightning hits the lightning rods. Now and then it hits the ground and hurts whoever is near.
 - Light poles stand in the yard, a canopy on posts shades the stair block, and a satellite dish turns on the wall at the roof edge (`base-yard.ts`, look only; the dish is not solid, and nobody can walk under it).
+- The yard crates carry goods on wooden pallets, cartons in stacks (`base-yard.ts`; the crates stay solid and are hidden in `shell.ts`).
 - Four cooling towers, as tall as the base is wide, stand in the desert beyond the walkable edge, with vapour going up from their tops (`base-yard.ts`, look only). Nobody can walk to them.
 - Jets and helicopters pass now and then, and are heard. They are independent and can come together. They can also fall, inside or outside the base.
 

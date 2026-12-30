@@ -18,7 +18,7 @@ function vertices(root: THREE.Object3D, names?: readonly string[]): THREE.Vector
 }
 
 test('the yard is a few draw calls with no coplanar face and no light', (t) => {
-  const view = new BaseYardView();
+  const view = new BaseYardView(map.boxes);
   t.after(() => view.dispose());
   let draws = 0;
   view.group.traverse((o) => {
@@ -30,7 +30,7 @@ test('the yard is a few draw calls with no coplanar face and no light', (t) => {
 });
 
 test('no cooling tower stands where a player can walk: each one is wholly beyond the desert', (t) => {
-  const view = new BaseYardView();
+  const view = new BaseYardView(map.boxes);
   t.after(() => view.dispose());
   const { maxX, maxZ } = map.bounds;
   const towers = vertices(view.group, ['yard-towers']);

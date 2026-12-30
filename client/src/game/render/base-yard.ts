@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DESERT_HALF_X, scale } from '../../../../shared/src/maps/base/geometry.ts';
+import type { Box } from '@calindra-strike/shared';
 import { ColoredBuilder, createPuffTexture } from './base-hazard-shared.ts';
 
 /**
@@ -42,6 +43,12 @@ const BASIN_COLOR = 0x5a605b;
 const MAST_COLOR = 0x8b9490;
 const BEACON_COLOR = 0xc3221a;
 const STEEL_COLOR = 0x3f4541;
+const PALLET_COLOR = 0x8b6a3c;
+const CARTON_COLOR = 0xb98d52;
+const PALLET_HEIGHT_UNITS = 8;
+const CARTON_HEIGHT_UNITS = 16;
+/** Air between cargo and its pallet, and between the cartons: touching faces would z-fight. */
+const CARGO_GAP_UNITS = 1.2;
 const CANOPY_COLOR = 0x5b6b3b;
 const DISH_COLOR = 0xaeb6b0;
 const LAMP_COLOR = 0xdfeaff;
@@ -192,6 +199,31 @@ function addLightPoles(body: ColoredBuilder, lit: ColoredBuilder): void {
   }
 }
 
+/**
+ * The goods on a crate: a wooden pallet under a stack of cartons, filling the crate's footprint and height. The crate itself
+ * is solid and not drawn (`hidden` in `shell.ts`), so this is its only look.
+ */
+function addPalletCargo(b: ColoredBuilder, crate: Box): void {
+  const width = crate.max.x - crate.min.x;
+  const depth = crate.max.z - crate.min.z;
+  const centreX = (crate.min.x + crate.max.x) / 2;
+  const centreZ = (crate.min.z + crate.max.z) / 2;
+  const base = crate.min.y;
+  b.box(width, PALLET_HEIGHT_UNITS, depth, PALLET_COLOR, { x: centreX, y: base + PALLET_HEIGHT_UNITS / 2, z: centreZ });
+  const cargoTop = base + PALLET_HEIGHT_UNITS + CARGO_GAP_UNITS;
+  const layers = Math.max(1, Math.round((crate.max.y - cargoTop) / CARTON_HEIGHT_UNITS));
+  const layerHeight = (crate.max.y - cargoTop) / layers;
+  for (let layer = 0; layer < layers; layer++) {
+    for (const [i, j] of [[0, 0], [0, 1], [1, 0], [1, 1]] as const) {
+      b.box(width / 2 - CARGO_GAP_UNITS, layerHeight - CARGO_GAP_UNITS, depth / 2 - CARGO_GAP_UNITS, CARTON_COLOR, {
+        x: centreX + (i - 0.5) * width / 2,
+        y: cargoTop + (layer + 0.5) * layerHeight,
+        z: centreZ + (j - 0.5) * depth / 2,
+      });
+    }
+  }
+}
+
 /** The canopy on four posts, standing on the stair block's roof: the posts are thin and the roof sits above head height. */
 function addCanopy(body: ColoredBuilder): void {
   for (const side of SIDES) {
@@ -241,7 +273,7 @@ export class BaseYardView {
   private readonly puffTexture = createPuffTexture();
   private readonly geometries: THREE.BufferGeometry[] = [];
 
-  constructor() {
+  constructor(crates: readonly Box[]) {
     this.group.name = 'base-yard';
     const towers = new ColoredBuilder();
     const fixtures = new ColoredBuilder();
@@ -249,6 +281,7 @@ export class BaseYardView {
     for (const [cx, cz] of TOWER_CENTRES) addCoolingTower(towers, lit, cx, cz);
     addLightPoles(fixtures, lit);
     addCanopy(fixtures);
+    for (const crate of crates) if (crate.mat === 'crate' && !crate.visible) addPalletCargo(fixtures, crate);
     const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
     this.addMesh('yard-towers', towers.merge(), painted);
     this.addMesh('yard-fixtures', fixtures.merge(), painted);

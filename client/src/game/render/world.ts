@@ -562,7 +562,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   if (furniture) group.add(furniture.group);
   const dressing = map.id === 'base' ? new BaseDressingView() : undefined;
   if (dressing) group.add(dressing.group);
-  const yard = map.id === 'base' ? new BaseYardView() : undefined;
+  const yard = map.id === 'base' ? new BaseYardView(map.boxes) : undefined;
   if (yard) group.add(yard.group);
   const doorSigns = map.barriers?.some((door) => door.card) ? new DoorSignsView(map.barriers) : undefined;
   if (doorSigns) group.add(doorSigns.mesh);

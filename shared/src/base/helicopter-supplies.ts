@@ -133,7 +133,7 @@ export type TakeWhy = 'not-survivor' | 'held' | 'far';
 
 /** A survivor in reach picks a part up from the floor. A part someone carries is not theirs to take. */
 export function takePart(state: SupplyState, kind: PartKind, by: PresentPerson): Attempt<TakeWhy> {
-  if (!by.survivor) return { kind: 'refused', why: 'not-survivor' };
+  if (!by.survivor || !by.able) return { kind: 'refused', why: 'not-survivor' };
   const holder = state.parts[kind];
   if (holder.kind !== 'floor') return { kind: 'refused', why: 'held' };
   if (!withinReach(holder.at, by.at, PICKUP_UNITS)) return { kind: 'refused', why: 'far' };
@@ -142,7 +142,7 @@ export function takePart(state: SupplyState, kind: PartKind, by: PresentPerson):
 
 /** A survivor in reach picks up a can that was dropped on the floor. Each survivor carries at most one. */
 export function takeCan(state: SupplyState, by: PresentPerson): Attempt<'not-survivor' | 'carrying' | 'far'> {
-  if (!by.survivor) return { kind: 'refused', why: 'not-survivor' };
+  if (!by.survivor || !by.able) return { kind: 'refused', why: 'not-survivor' };
   if (carriesCan(state, by.id)) return { kind: 'refused', why: 'carrying' };
   const can = state.cans.find((c) => c.holder.kind === 'floor' && withinReach(c.holder.at, by.at, PICKUP_UNITS));
   if (!can) return { kind: 'refused', why: 'far' };
@@ -172,7 +172,7 @@ export type FuelWhy = 'not-survivor' | 'busy' | 'carrying' | 'far' | 'no-can' | 
 
 /** A survivor at a tank starts filling a can. Each survivor carries at most one. */
 export function beginFill(state: SupplyState, tank: Vec3, by: PresentPerson): Attempt<FuelWhy> {
-  if (!by.survivor) return { kind: 'refused', why: 'not-survivor' };
+  if (!by.survivor || !by.able) return { kind: 'refused', why: 'not-survivor' };
   if (hasJob(state, by.id)) return { kind: 'refused', why: 'busy' };
   if (carriesCan(state, by.id)) return { kind: 'refused', why: 'carrying' };
   if (!withinReach(tank, by.at, TANK_REACH_UNITS)) return { kind: 'refused', why: 'far' };
@@ -181,7 +181,7 @@ export function beginFill(state: SupplyState, tank: Vec3, by: PresentPerson): At
 
 /** A survivor at the pad pours the can they carry, once the helicopter is ready for it. */
 export function beginPour(state: SupplyState, pad: Vec3, by: PresentPerson, padReady: boolean): Attempt<FuelWhy> {
-  if (!by.survivor) return { kind: 'refused', why: 'not-survivor' };
+  if (!by.survivor || !by.able) return { kind: 'refused', why: 'not-survivor' };
   if (hasJob(state, by.id)) return { kind: 'refused', why: 'busy' };
   if (!carriesCan(state, by.id)) return { kind: 'refused', why: 'no-can' };
   if (!padReady) return { kind: 'refused', why: 'not-ready' };
@@ -214,18 +214,18 @@ function release(state: SupplyState, gone: Departure, events: SupplyEvent[]): Su
 }
 
 /** Why a running job stops this tick, or null when it carries on. */
-function stopReason(job: FuelJob, input: SupplyInput): 'moved' | 'not-ready' | 'stopped' | null {
+function stopReason(state: SupplyState, job: FuelJob, input: SupplyInput): 'moved' | 'not-ready' | 'stopped' | null {
   const person = input.people.find((p) => p.id === job.by);
-  if (!person || !person.able) return 'stopped';
+  if (!person || !person.survivor || !person.able) return 'stopped';
   const reach = job.kind === 'fill' ? TANK_REACH_UNITS : PAD_REACH_UNITS;
   if (!withinReach(job.site, person.at, reach)) return 'moved';
-  if (job.kind === 'pour' && !input.padReady) return 'not-ready';
-  return null;
+  if (job.kind === 'fill') return carriesCan(state, job.by) ? 'stopped' : null;
+  return !input.padReady || fuelReady(state) ? 'not-ready' : null;
 }
 
 /**
  * One tick of the supplies. Players who died or left drop what they carried. Each job runs while its player stays in
- * reach (and the pad stays ready, for a pour); a job that completes makes a can or adds fuel and uses one up.
+ * reach and still has a can to fill or fuel to add. Earlier jobs in the tick can fill the tank before later pours.
  */
 export function stepSupplies(state: SupplyState, input: SupplyInput): SupplyStep {
   const events: SupplyEvent[] = [];
@@ -234,7 +234,7 @@ export function stepSupplies(state: SupplyState, input: SupplyInput): SupplyStep
 
   const jobs: FuelJob[] = [];
   for (const job of next.jobs) {
-    const why = stopReason(job, input);
+    const why = stopReason(next, job, input);
     if (why) {
       events.push({ kind: 'cancelled', by: job.by, job: job.kind, why });
       continue;

@@ -94,6 +94,34 @@ test('one survivor aligns at a time, weak locks reset to axis 1, and restoration
   );
 });
 
+test('each satellite lock gets a fresh sweep, including after a weak attempt', () => {
+  const operator = op();
+  const options = { random: () => 0, helicopterGone: false };
+  const down = dropSatellite(initialSatelliteState(options.random), 'manual').state;
+  const press = (state: typeof down) => {
+    const result = useSatellite(DISH, state, operator, options);
+    assert.equal(result.kind, 'ok');
+    return result.state;
+  };
+  const sweep = (state: typeof down, ticks: number) => {
+    for (let tick = 0; tick < ticks; tick++) {
+      state = stepSatellite(DISH, state, { ...options, tick, active: true, storm: false, actors: [operator] }).state;
+    }
+    return state;
+  };
+
+  const firstLock = press(sweep(press(down), peakPhase));
+  assert.equal(firstLock.axis, 2);
+  assert.equal(satelliteSignal(firstLock), 0);
+  const tooSoon = press(sweep(firstLock, 1));
+  assert.equal(tooSoon.status, 'down');
+  assert.equal(tooSoon.axis, 1);
+  assert.equal(satelliteSignal(tooSoon), 0);
+  const retry = press(sweep(tooSoon, peakPhase));
+  assert.equal(retry.axis, 2);
+  assert.equal(press(sweep(retry, peakPhase)).status, 'ok');
+});
+
 test('alignment cancels if the operator walks away, falls, turns zombie, dies or disconnects', () => {
   const down = dropSatellite(initialSatelliteState(() => 0), 'manual').state;
   const started = useSatellite(DISH, down, op('p1'), { random: () => 0, helicopterGone: false });

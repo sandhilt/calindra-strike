@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mulberry32 } from '../src/math.ts';
 import {
+  AIRCRAFT_DESERT_MARGIN_UNITS,
   AIRCRAFT_FIRE_DAMAGE_PER_TICK,
   AIRCRAFT_FIRE_TICKS,
   AIRCRAFT_IMPACT_PLAYER_DAMAGE,
@@ -93,6 +94,23 @@ test('findCrashSite respects base margins, player spacing, origin spacing and de
   assert.ok(!inBase);
 });
 
+test('desert crashes stay within 900 units of the wall and 420 units away from players', () => {
+  const fromCorner = findCrashSite('desert', BOUNDS, [], null, () => 0);
+  assert.ok(fromCorner);
+  const dx = Math.max(0, BOUNDS.minX - fromCorner.x, fromCorner.x - BOUNDS.maxX);
+  const dz = Math.max(0, BOUNDS.minZ - fromCorner.z, fromCorner.z - BOUNDS.maxZ);
+  assert.ok(Math.hypot(dx, dz) <= AIRCRAFT_DESERT_MARGIN_UNITS);
+
+  const probe = () => 0.05;
+  const site = findCrashSite('desert', BOUNDS, [], null, probe);
+  assert.ok(site);
+  const onlySite = (x: number, z: number) => x === site.x && z === site.z;
+  const tooClose = person('near', site.x + AIRCRAFT_MIN_PLAYER_DIST_UNITS - 1, site.z);
+  assert.equal(findCrashSite('desert', BOUNDS, [tooClose], null, probe, onlySite), null);
+  const farEnough = { ...tooClose, x: tooClose.x + 1 };
+  assert.deepEqual(findCrashSite('desert', BOUNDS, [farEnough], null, probe, onlySite), site);
+});
+
 test('fly-overs follow the schedule and a forced crash warns, impacts, burns, smokes, sinks and clears', () => {
   const start = initialAircraftState();
   const afterJet = runAircraft(start, AIRCRAFT_SPECS.jet.firstTicks + 1, () => 0.9);
@@ -160,6 +178,27 @@ test('fly-overs follow the schedule and a forced crash warns, impacts, burns, sm
   const done = runAircraft(sinking.state, AIRCRAFT_SINK_END_TICKS - AIRCRAFT_SMOKE_END_TICKS, () => 0.5);
   assert.equal(done.state.crashes.heli, null);
   assert.ok(done.events.some((e) => e.type === 'wreckRemoved' && e.kind === 'heli'));
+});
+
+test('wreck fire burns only living survivors within the 110-unit sphere', () => {
+  const state = initialAircraftState();
+  const options = { bounds: BOUNDS, actors: [], random: () => 0 };
+  const first = rollRescueCrash(state, options);
+  const falling = rollRescueCrash(first.state, options).state;
+  const site = falling.crashes.heli;
+  assert.ok(site);
+  const impact = runAircraft(falling, site.fallDurationTicks, () => 0.5);
+  const actors = [
+    person('above', site.x, site.z, { y: 100 }),
+    person('below', site.x, site.z, { y: -100 }),
+    person('outside-sphere', site.x + 105, site.z, { y: 50 }),
+    person('zombie', site.x, site.z, { isZombie: true }),
+    person('dead', site.x, site.z, { alive: false }),
+  ];
+  const burning = runAircraft(impact.state, 1, () => 0.5, { actors });
+  assert.deepEqual(burning.events, ['above', 'below'].map((actorId) => ({
+    type: 'wreckFireDamage', kind: 'heli', actorId, isZombie: false, damage: AIRCRAFT_FIRE_DAMAGE_PER_TICK,
+  })));
 });
 
 test('two runs with the same seed produce the same aircraft schedule', () => {

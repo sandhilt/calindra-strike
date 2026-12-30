@@ -83,6 +83,60 @@ test('a guide who teleports leaves the followers behind', () => {
   assert.equal(out.state.civilians[0].status, 'wait');
 });
 
+test('a follower waits at an empty shaft, rides the cab, and leaves at the trail’s floor', () => {
+  const shaft = { minX: 980, maxX: 1020, minZ: -20, maxZ: 20 };
+  const downstairs = (x: number) => person('a', { x, y: -200, z: 0 });
+  const upstairs = (x: number) => person('a', { x, y: 0, z: 0 });
+  const input = { heli: { ...grounded, ready: false }, zombies: [] };
+  const cab = (y: number, moving: boolean) => [{ ...shaft, y, moving }];
+  let tick = 0;
+  let state = called(startCivilians([downstairs(950).at]), 0, downstairs(965));
+  const advance = (guide: PresentPerson, y: number, moving: boolean, ticks: number) => {
+    state = run(state, ticks, { ...input, people: [guide], cabs: cab(y, moving) }, tick).state;
+    tick += ticks;
+    return state.civilians[0];
+  };
+
+  advance(downstairs(1000), -200, false, 1);
+  advance(person('a', { x: 1000, y: -100, z: 0 }), -100, true, 1);
+  advance(upstairs(1000), 0, false, 1);
+  for (const x of [1030, 1050, 1070, 1090, 1110]) advance(upstairs(x), 0, false, 1);
+  const waiting = advance(upstairs(1110), -200, true, 60);
+  assert.deepEqual(waiting.at, downstairs(shaft.minX).at);
+  const aboard = advance(upstairs(1110), -200, false, 30);
+  assert.ok(aboard.at.x > shaft.minX && aboard.at.x < shaft.maxX);
+  assert.equal(aboard.at.y, -200);
+  assert.equal(advance(upstairs(1110), -100, true, 30).at.y, -100);
+  assert.equal(advance(upstairs(1110), -80, false, 30).at.x, aboard.at.x);
+  const exited = advance(upstairs(1110), 0, false, 60);
+  assert.ok(exited.at.x > shaft.maxX);
+  assert.equal(exited.at.y, 0);
+  assert.equal(exited.status, 'follow');
+});
+
+test('a follower boards beside a waiting guide and stays with them across a large cab step', () => {
+  const shaft = { minX: 980, maxX: 1020, minZ: -20, maxZ: 20 };
+  const at = { x: 1000, y: -200, z: 0 };
+  const guide = person('a', { ...at, x: 965 });
+  const state = called(startCivilians([{ ...at, x: 950 }]), 0, guide);
+  const input = { heli: { ...grounded, ready: false }, zombies: [] };
+  const boarded = run(state, 60, {
+    ...input, people: [person('a', at)], cabs: [{ ...shaft, y: -200, moving: false }],
+  }).state;
+  assert.ok(boarded.civilians[0].at.x > shaft.minX);
+  const arrived = run(boarded, 1, {
+    ...input, people: [person('a', { ...at, y: 0 })], cabs: [{ ...shaft, y: 0, moving: false }],
+  }, 60);
+  assert.deepEqual(arrived.events, []);
+  assert.partialDeepStrictEqual(arrived.state.civilians[0], { status: 'follow', at: { y: 0 } });
+
+  const outside = person('a', { x: 970, y: 0, z: 0 });
+  const exited = run(arrived.state, 60, {
+    ...input, people: [outside], cabs: [{ ...shaft, y: 0, moving: false }],
+  }, 61);
+  assert.ok(exited.state.civilians[0].at.x < shaft.minX, 'the follower exits while its guide waits just past the door');
+});
+
 test('a follower near a grounded, ready helicopter walks to it and boards', () => {
   const guide = person('a', { x: 200, y: 0, z: 20 });
   const state = called(startCivilians([{ x: 200, y: 0, z: 0 }]), 0, guide);
@@ -108,23 +162,23 @@ test('a helicopter that is not ready puts the aboard civilians out round it, and
   assert.equal(allAboard(out.state), false);
 });
 
-test('a zombie that keeps biting a civilian loses it after two and a half seconds; it recovers when the zombie leaves', () => {
+test('a civilian is lost on exactly the 150th bite tick and recovers at half speed between bites', () => {
   // Within reach of the first civilian only.
   const biter: Biter = { at: { x: 1000, y: 0, z: -30 }, biting: true };
   const state = startCivilians(SPOTS);
-  const seconds = BITE_SECONDS * TICK_RATE;
-  const before = run(state, seconds - 1, { people: [], heli: { ready: false, flying: false, at: HELI }, zombies: [biter] });
+  const ticks = BITE_SECONDS * TICK_RATE;
+  assert.equal(ticks, 150);
+  const before = run(state, ticks - 1, { people: [], heli: { ready: false, flying: false, at: HELI }, zombies: [biter] });
   assert.equal(before.state.civilians[0].status, 'wait');
-  const after = run(before.state, 2, { people: [], heli: { ready: false, flying: false, at: HELI }, zombies: [biter] }, seconds - 1);
-  assert.ok(after.events.some((e) => e.kind === 'lost' && e.id === 0));
+  const after = run(before.state, 1, { people: [], heli: { ready: false, flying: false, at: HELI }, zombies: [biter] }, ticks - 1);
+  assert.deepEqual(after.events, [{ kind: 'lost', id: 0 }]);
   assert.equal(after.state.civilians[0].status, 'lost');
   assert.deepEqual(countCivilians(after.state), { living: 1, aboard: 0, following: 0, waiting: 1, lost: 1 });
 
   const bitten = run(startCivilians(SPOTS), TICK_RATE, { people: [], heli: { ready: false, flying: false, at: HELI }, zombies: [biter] });
   assert.deepEqual(bitten.events.filter((e) => e.id === 0), [{ kind: 'bitten', id: 0 }]);
   const recovered = run(bitten.state, TICK_RATE, { people: [], heli: { ready: false, flying: false, at: HELI }, zombies: [] }, TICK_RATE);
-  const bite = recovered.state.civilians[0].bite;
-  assert.ok(bite > 0.4 && bite < 0.6, `a second of bite recovers at 0.5 a second, left ${bite}`);
+  assert.equal(recovered.state.civilians[0].bite, 0.5);
 });
 
 test('a lost civilian no longer counts for the helicopter', () => {

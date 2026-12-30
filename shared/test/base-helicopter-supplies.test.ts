@@ -158,3 +158,51 @@ test('a survivor picks up a can dropped on the floor, one at a time', () => {
   assert.deepEqual(takeCan(taken, person('a', PAD)), { kind: 'refused', why: 'carrying' });
   assert.deepEqual(takeCan(dropped, person('z', PAD, { survivor: false })), { kind: 'refused', why: 'not-survivor' });
 });
+
+test('picking up a dropped can during a fill leaves the survivor with one can', () => {
+  const filler = person('a', TANK);
+  const dropped: SupplyState = { ...startSupplies(spots, FIRST), cans: [{ id: 0, holder: { kind: 'floor', at: TANK } }], nextCanId: 1 };
+  const filling = done(beginFill(dropped, TANK, filler));
+  const almost = run(filling, FUEL_JOB_TICKS - 1, [filler]).state;
+  const took = done(takeCan(almost, filler));
+  const finished = run(took, 1, [filler]);
+  assert.deepEqual(finished.state.cans, took.cans);
+  assert.deepEqual(finished.state.jobs, []);
+  assert.partialDeepStrictEqual(finished.events, [{ kind: 'cancelled', by: filler.id, job: 'fill' }]);
+});
+
+test('simultaneous pours cancel the second pour and keep its can once the tank is full', () => {
+  const first = person('a', PAD);
+  const second = person('b', PAD);
+  const carrying: SupplyState = {
+    ...startSupplies(spots, FIRST),
+    cans: [first, second].map((p, id) => ({ id, holder: { kind: 'carried', by: p.id } })),
+    nextCanId: 2,
+  };
+  const pouring = done(beginPour(done(beginPour(carrying, PAD, first, true)), PAD, second, true));
+  const finished = run(pouring, FUEL_JOB_TICKS, [first, second]);
+  assert.equal(finished.state.percent, FUEL_FULL);
+  assert.deepEqual(finished.state.cans, [carrying.cans[1]]);
+  assert.deepEqual(finished.state.jobs, []);
+  assert.partialDeepStrictEqual(finished.events, [
+    { kind: 'poured', by: first.id, percent: FUEL_FULL },
+    { kind: 'cancelled', by: second.id, job: 'pour' },
+  ]);
+});
+
+test('an unable survivor cannot pick up parts or cans, fill a can, or start pouring', () => {
+  const down = person('a', PAD, { able: false });
+  const dropped: SupplyState = {
+    ...startSupplies(spots, FIRST),
+    cans: [{ id: 0, holder: { kind: 'floor', at: PAD } }],
+    nextCanId: 1,
+  };
+  const carrying = done(takeCan(dropped, person(down.id, PAD)));
+  const attempts = [
+    takePart(dropped, 'pa', { ...down, at: spots.pa[0] }),
+    takeCan(dropped, down),
+    beginFill(dropped, TANK, { ...down, at: TANK }),
+    beginPour(carrying, PAD, down, true),
+  ];
+  assert.deepEqual(attempts.map((attempt) => attempt.kind), ['refused', 'refused', 'refused', 'refused']);
+});

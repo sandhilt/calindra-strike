@@ -1,4 +1,5 @@
 import { TICK_RATE } from '../constants.ts';
+import { LIFT_CARRY_UNITS, type Lift, type LiftCab } from '../lift.ts';
 import type { Vec3 } from '../math.ts';
 import { withinReach, type PresentPerson } from './helicopter-supplies.ts';
 
@@ -42,12 +43,18 @@ export interface Biter {
   readonly biting: boolean;
 }
 
+type CivilianCab = Readonly<Pick<Lift, 'minX' | 'maxX' | 'minZ' | 'maxZ'>> & {
+  readonly y: number;
+  readonly moving: boolean | LiftCab['moving'];
+};
+
 export interface CivilianInput {
   readonly tick: number;
   /** Living players only: a guide missing from here, down or turned is gone. */
   readonly people: readonly PresentPerson[];
   readonly heli: HeliView;
   readonly zombies: readonly Biter[];
+  readonly cabs?: readonly CivilianCab[];
 }
 
 export type CivilianEvent =
@@ -97,9 +104,50 @@ export const BITE_SECONDS = 2.5;
 export const BITE_RECOVER_PER_SECOND = 0.5;
 
 const TICK_SECONDS = 1 / TICK_RATE;
+// Count half-ticks so that both biting and half-speed recovery use whole numbers.
+const BITE_STEPS_PER_TICK = 2;
+const BITE_STEPS_PER_SECOND = TICK_RATE * BITE_STEPS_PER_TICK;
+const BITE_RECOVER_STEPS_PER_TICK = BITE_RECOVER_PER_SECOND * BITE_STEPS_PER_TICK;
+const BITE_LOST_STEPS = BITE_SECONDS * BITE_STEPS_PER_SECOND;
 
 const distance = (a: Vec3, b: Vec3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const sameSpot = (a: Vec3, b: Vec3): boolean => a.x === b.x && a.y === b.y && a.z === b.z;
+const inShaft = (cab: CivilianCab, at: Vec3): boolean =>
+  at.x > cab.minX && at.x < cab.maxX && at.z > cab.minZ && at.z < cab.maxZ;
+const atCabFloor = (cab: CivilianCab, y: number): boolean => Math.abs(cab.y - y) <= LIFT_CARRY_UNITS;
+const lerp = (from: Vec3, to: Vec3, t: number): Vec3 => ({
+  x: from.x + (to.x - from.x) * t,
+  y: from.y + (to.y - from.y) * t,
+  z: from.z + (to.z - from.z) * t,
+});
+
+/** First closed shaft edge that the walk would cross. */
+function closedShaftEdge(from: Vec3, to: Vec3, cabs: readonly CivilianCab[]): { at: Vec3; fraction: number } | undefined {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  let limit = 1;
+  let edge: Vec3 | undefined;
+  for (const cab of cabs) {
+    if (!cab.moving && atCabFloor(cab, from.y)) continue;
+    if (dx === 0 && (from.x <= cab.minX || from.x >= cab.maxX)) continue;
+    if (dz === 0 && (from.z <= cab.minZ || from.z >= cab.maxZ)) continue;
+    const tx1 = dx === 0 ? -Infinity : (cab.minX - from.x) / dx;
+    const tx2 = dx === 0 ? Infinity : (cab.maxX - from.x) / dx;
+    const tz1 = dz === 0 ? -Infinity : (cab.minZ - from.z) / dz;
+    const tz2 = dz === 0 ? Infinity : (cab.maxZ - from.z) / dz;
+    const enterX = Math.min(tx1, tx2);
+    const enterZ = Math.min(tz1, tz2);
+    const enter = Math.max(0, enterX, enterZ);
+    const exit = Math.min(limit, Math.max(tx1, tx2), Math.max(tz1, tz2));
+    if (enter >= exit) continue;
+    limit = enter;
+    edge = lerp(from, to, enter);
+    // A rounded position just inside the edge would be mistaken for a rider next tick.
+    if (enter === enterX) edge.x = dx > 0 ? cab.minX : cab.maxX;
+    if (enter === enterZ) edge.z = dz > 0 ? cab.minZ : cab.maxZ;
+  }
+  return edge && { at: edge, fraction: limit };
+}
 
 /** Civilians start where the map puts them, waiting. */
 export function startCivilians(spots: readonly Vec3[]): CiviliansState {
@@ -149,25 +197,36 @@ export function callCivilian(state: CiviliansState, id: number, by: PresentPerso
 const wait = (c: Civilian, tick: number): Civilian => ({ ...c, status: 'wait', guide: null, since: tick });
 
 /**
- * A follower walks this tick along its guide's trail, no further than `TRAIL_GAP_POINTS` behind the newest point. Its
- * speed grows with how far behind it is, so it catches up. Returns where it is and which point it walks to next.
+ * A follower walks along its guide's trail, leaving a gap on foot and catching up at a cab. Its speed grows with the
+ * backlog. Returns where it is and which point it walks to next.
  */
-function walkTrail(c: Civilian, trail: readonly Vec3[]): { readonly at: Vec3; readonly next: number } {
-  const limit = Math.max(0, trail.length - 1 - TRAIL_GAP_POINTS);
+function walkTrail(c: Civilian, trail: readonly Vec3[], cabs: readonly CivilianCab[]): { readonly at: Vec3; readonly next: number } {
+  const last = trail[trail.length - 1];
+  const riding = cabs.find((cab) => inShaft(cab, c.at));
+  // Close the gap at lift doors so both can board and leave even if the guide stops nearby.
+  const gap = riding || (last && cabs.some((cab) => inShaft(cab, last))) ? 0 : TRAIL_GAP_POINTS;
+  const limit = Math.max(0, trail.length - 1 - gap);
   const backlog = Math.max(0, limit - c.next + 1);
   const speed = Math.min(
     FOLLOW_SPEED_MAX_UNITS_PER_SECOND,
     FOLLOW_SPEED_MIN_UNITS_PER_SECOND + FOLLOW_SPEED_PER_BACKLOG_POINT * backlog,
   );
   let budget = speed * TICK_SECONDS;
-  let at = c.at;
+  let at = riding ? { ...c.at, y: riding.y } : c.at;
   let idx = c.next;
+  if (riding?.moving) return { at, next: idx };
   while (idx <= limit && budget > 0) {
-    const target = trail[idx];
+    const point = trail[idx];
+    const cab = cabs.find((cab) => inShaft(cab, at));
+    const targetCab = cabs.find((candidate) => inShaft(candidate, point));
+    if (cab && cab !== targetCab && !atCabFloor(cab, point.y)) break;
+    // The trail can record this point during the ride. Walking to it does not change floors.
+    const target = targetCab ? { ...point, y: at.y } : point;
     const d = distance(at, target);
+    const edge = closedShaftEdge(at, target, cabs);
+    if (edge && d * edge.fraction <= budget) return { at: edge.at, next: idx };
     if (d > budget) {
-      const t = budget / d;
-      return { at: { x: at.x + (target.x - at.x) * t, y: at.y + (target.y - at.y) * t, z: at.z + (target.z - at.z) * t }, next: idx };
+      return { at: lerp(at, target, budget / d), next: idx };
     }
     at = target;
     budget -= d;
@@ -186,7 +245,7 @@ function ring(c: Civilian, index: number, count: number, heli: HeliView, tick: n
 /** One tick of the civilians: followers walk, boarding and biting are checked, and unused trails are dropped. */
 export function stepCivilians(state: CiviliansState, input: CivilianInput): CivilianStep {
   const events: CivilianEvent[] = [];
-  const { tick, heli } = input;
+  const { tick, heli, cabs = [] } = input;
   // Nobody follows a guide who fell or rose as a zombie.
   const people = new Map(input.people.filter((p) => p.survivor && p.able).map((p) => [p.id, p] as const));
   let next = state;
@@ -198,22 +257,27 @@ export function stepCivilians(state: CiviliansState, input: CivilianInput): Civi
     return wait(c, tick);
   }) };
 
-  // A guide who teleports leaves their followers behind, and their trail with them.
+  // A guide who teleports leaves their followers behind, except those still riding a cab.
+  const teleported = new Set<string>();
   for (const guide of Object.keys(next.trails)) {
     const person = people.get(guide);
     const trail = next.trails[guide];
-    if (!person || trail.length === 0 || distance(trail[trail.length - 1], person.at) <= TELEPORT_UNITS) continue;
+    const last = trail[trail.length - 1];
+    if (!person || !last || distance(last, person.at) <= TELEPORT_UNITS) continue;
+    if (cabs.some((cab) => inShaft(cab, last) && inShaft(cab, person.at) && atCabFloor(cab, person.at.y))) continue;
+    teleported.add(guide);
     next = { ...next, civilians: next.civilians.map((c) => {
       if (c.status !== 'follow' || c.guide !== guide) return c;
+      if (cabs.some((cab) => inShaft(cab, c.at))) return c;
       events.push({ kind: 'waiting', id: c.id, why: 'teleported' });
       return wait(c, tick);
-    }), trails: keepTrails(next.trails, (g) => g !== guide) };
+    }) };
   }
 
   // Each guide with followers keeps a trail, one point each time it has moved on.
   for (const guide of new Set(next.civilians.filter((c) => c.status === 'follow').map((c) => c.guide))) {
     const person = guide === null ? undefined : people.get(guide);
-    if (!person) continue;
+    if (!person || teleported.has(person.id)) continue;
     const trail = next.trails[person.id] ?? [];
     const last = trail[trail.length - 1];
     if (!last || distance(last, person.at) > TRAIL_STEP_UNITS) next = recordPoint(next, person.id, person.at);
@@ -234,9 +298,13 @@ export function stepCivilians(state: CiviliansState, input: CivilianInput): Civi
   next = { ...next, civilians: next.civilians.map((c) => {
     if (c.status === 'aboard') return { ...c, at: { ...heli.at } };
     if (c.status !== 'follow' || c.guide === null) return c;
-    if (heli.ready && !heli.flying && withinReach(heli.at, c.at, BOARD_START_UNITS)) return walkToHeli(c, heli, tick, events);
-    const { at, next: idx } = walkTrail(c, next.trails[c.guide] ?? []);
-    return { ...c, at, next: idx };
+    if (heli.ready && !heli.flying && withinReach(heli.at, c.at, BOARD_START_UNITS)
+      && !cabs.some((cab) => inShaft(cab, c.at)) && !closedShaftEdge(c.at, heli.at, cabs)) {
+      return walkToHeli(c, heli, tick, events);
+    }
+    const { at, next: idx } = walkTrail(c, next.trails[c.guide] ?? [], cabs);
+    const cab = cabs.find((candidate) => inShaft(candidate, at));
+    return { ...c, at: cab && at.y !== cab.y ? { ...at, y: cab.y } : at, next: idx };
   }) };
 
   next = { ...next, civilians: next.civilians.map((c) => bite(c, input, tick, events)) };
@@ -260,11 +328,15 @@ function walkToHeli(c: Civilian, heli: HeliView, tick: number, events: CivilianE
 function bite(c: Civilian, input: CivilianInput, tick: number, events: CivilianEvent[]): Civilian {
   if (c.status !== 'wait' && c.status !== 'follow') return c;
   const biting = input.zombies.some((z) => z.biting && withinReach(z.at, c.at, BITE_REACH_UNITS));
-  if (!biting) return c.bite === 0 ? c : { ...c, bite: Math.max(0, c.bite - BITE_RECOVER_PER_SECOND * TICK_SECONDS) };
-  const seconds = c.bite + TICK_SECONDS;
-  if (seconds < BITE_SECONDS) {
-    if (c.bite === 0) events.push({ kind: 'bitten', id: c.id });
-    return { ...c, bite: seconds };
+  const steps = Math.round(c.bite * BITE_STEPS_PER_SECOND);
+  if (!biting) {
+    if (steps === 0) return c;
+    return { ...c, bite: Math.max(0, steps - BITE_RECOVER_STEPS_PER_TICK) / BITE_STEPS_PER_SECOND };
+  }
+  const next = steps + BITE_STEPS_PER_TICK;
+  if (next < BITE_LOST_STEPS) {
+    if (steps === 0) events.push({ kind: 'bitten', id: c.id });
+    return { ...c, bite: next / BITE_STEPS_PER_SECOND };
   }
   events.push({ kind: 'lost', id: c.id });
   return { ...c, status: 'lost', guide: null, bite: 0, since: tick };

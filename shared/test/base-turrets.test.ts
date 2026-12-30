@@ -122,6 +122,17 @@ test('turrets fire only at active zombies with clear line of sight and never at 
   assert.ok(shots.every((s) => s.targetId === 'z-open' && s.damage === TURRET_DAMAGE));
 });
 
+test('turret range is horizontal even for a zombie below its pivot', () => {
+  const defs = [EAST_TURRET];
+  const armed = armEast(defs, initialTurretsState(defs));
+  const inRange = zombie('below', 0, 1 - EAST_TURRET.range, { y: -420 });
+  const outOfRange = zombie('farther', 0, -1 - EAST_TURRET.range, { y: EAST_TURRET.y - 42 });
+  const { events } = runTurrets(defs, armed, TURRET_ARM_TICKS, 20, { targets: [outOfRange, inRange] });
+  const shots = events.filter((event) => event.type === 'turretFired');
+  assert.ok(shots.length > 0);
+  assert.ok(shots.every((shot) => shot.targetId === inRange.id));
+});
+
 test('frozen zombies take 4x damage and kill counter increments explicitly', () => {
   const armed = armEast([EAST_TURRET], initialTurretsState([EAST_TURRET]));
   const res = runTurrets([EAST_TURRET], armed, TURRET_ARM_TICKS, TURRET_FIRE_COOLDOWN_TICKS + 1, {

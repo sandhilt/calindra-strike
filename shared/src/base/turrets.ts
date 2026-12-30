@@ -283,7 +283,7 @@ function chooseTarget(
     const dx = aim.x - def.x;
     const dy = aim.y - def.y;
     const dz = aim.z - def.z;
-    const distSq = dx * dx + dy * dy + dz * dz;
+    const distSq = dx * dx + dz * dz;
     if (distSq > maxRangeSq) continue;
     const aimYaw = Math.atan2(-dx, -dz);
     if (Math.abs(wrapAngle(aimYaw - def.homeYaw)) > def.halfArc) continue;

@@ -147,7 +147,7 @@ export function useSatellite(
     // A weak lock drops both axes so the operator has to start over at axis 1.
     return {
       kind: 'ok',
-      state: { ...state, axis: 1 },
+      state: { ...state, axis: 1, phaseTicks: 0 },
       events: [{ type: 'lockFailed', actorId: actor.id, signal }],
     };
   }
@@ -155,7 +155,7 @@ export function useSatellite(
   if (state.axis === 1) {
     return {
       kind: 'ok',
-      state: { ...state, axis: 2 },
+      state: { ...state, axis: 2, phaseTicks: 0 },
       events: [{ type: 'axisLocked', actorId: actor.id, axis: 1, signal }],
     };
   }

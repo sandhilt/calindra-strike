@@ -169,7 +169,6 @@ export const AIRCRAFT_IMPACT_ZOMBIE_DAMAGE = 2000;
 export const AIRCRAFT_WRECK_HEIGHT_UNITS = 48;
 export const AIRCRAFT_FIRE_TICKS = 45 * TICK_RATE;
 export const AIRCRAFT_FIRE_RADIUS_UNITS = 110;
-export const AIRCRAFT_FIRE_HEIGHT_UNITS = 60;
 export const AIRCRAFT_FIRE_DAMAGE_PER_TICK = 24 / TICK_RATE;
 export const AIRCRAFT_SMOKE_END_TICKS = 57 * TICK_RATE;
 export const AIRCRAFT_SINK_END_TICKS = 59 * TICK_RATE;
@@ -238,14 +237,17 @@ function validSite(
   isSpotClear?: (x: number, z: number) => boolean,
 ): boolean {
   if (zone === 'base' && !insideBounds(bounds, x, z)) return false;
-  if (zone === 'desert' && insideBounds(bounds, x, z)) return false;
+  if (zone === 'desert') {
+    const dx = Math.max(0, bounds.minX - x, x - bounds.maxX);
+    const dz = Math.max(0, bounds.minZ - z, z - bounds.maxZ);
+    const wallDistance = Math.hypot(dx, dz);
+    if (wallDistance === 0 || wallDistance > AIRCRAFT_DESERT_MARGIN_UNITS) return false;
+  }
   if (otherWreck && Math.hypot(x - otherWreck.x, z - otherWreck.z) < AIRCRAFT_MIN_WRECK_DIST_UNITS) return false;
-  if (zone === 'base') {
-    if (Math.hypot(x, z) < AIRCRAFT_MIN_ORIGIN_DIST_UNITS) return false;
-    for (const actor of actors) {
-      if (!actor.alive || actor.isZombie) continue;
-      if (Math.hypot(x - actor.x, z - actor.z) < AIRCRAFT_MIN_PLAYER_DIST_UNITS) return false;
-    }
+  if (zone === 'base' && Math.hypot(x, z) < AIRCRAFT_MIN_ORIGIN_DIST_UNITS) return false;
+  for (const actor of actors) {
+    if (!actor.alive || actor.isZombie) continue;
+    if (Math.hypot(x - actor.x, z - actor.z) < AIRCRAFT_MIN_PLAYER_DIST_UNITS) return false;
   }
   return isSpotClear ? isSpotClear(x, z) : true;
 }
@@ -390,9 +392,9 @@ function stepCrash(crash: CrashState, actors: readonly AircraftActor[], events: 
 
   if (phase === 'burning') {
     for (const actor of actors) {
-      if (!actor.alive) continue;
-      if (Math.abs(actor.y) < AIRCRAFT_FIRE_HEIGHT_UNITS && Math.hypot(actor.x - crash.x, actor.z - crash.z) < AIRCRAFT_FIRE_RADIUS_UNITS) {
-        events.push({ type: 'wreckFireDamage', kind: crash.kind, actorId: actor.id, isZombie: actor.isZombie, damage: AIRCRAFT_FIRE_DAMAGE_PER_TICK });
+      if (!actor.alive || actor.isZombie) continue;
+      if (Math.hypot(actor.x - crash.x, actor.y, actor.z - crash.z) < AIRCRAFT_FIRE_RADIUS_UNITS) {
+        events.push({ type: 'wreckFireDamage', kind: crash.kind, actorId: actor.id, isZombie: false, damage: AIRCRAFT_FIRE_DAMAGE_PER_TICK });
       }
     }
   }

@@ -223,7 +223,9 @@ export const GLASS_RADIUS = 54;
 export const GLASS_MIDDLE = 78;
 export const GLASS_HEIGHT = 98;
 const VALVE_RED = 0xb8392e;
-const KERB_YELLOW = 0xe2b220;
+const KERB_YELLOW = 0xc49518;
+/** The preview's industrial steel, darker here because the reward paint glows by itself. */
+const VESSEL_STEEL = 0x4a555a;
 const WATER = 0x135351;
 
 /** The far inside wall of the water, whichever side it is seen from, so the tube reads as full without a translucent pass. */
@@ -247,41 +249,41 @@ function vessel(water: number): ColoredBuilder {
   b.box(168, 14, 192, KERB_YELLOW, { x: 0, y: 7, z: 0 });
   b.box(152, 6, 176, 0x0b0d0e, { x: 0, y: 17, z: 0 });
   b.cylinder(64, 67, 10, 28, DARK, { x: 0, y: 22, z: 0 });
-  b.cylinder(66, 66, 4, 28, STEEL, { x: 0, y: 27.5, z: 0 });
+  b.cylinder(66, 66, 4, 28, VESSEL_STEEL, { x: 0, y: 27.5, z: 0 });
   b.cylinder(66, 64, 10, 28, DARK, { x: 0, y: 134, z: 0 });
-  b.cylinder(67, 67, 4, 28, STEEL, { x: 0, y: 129, z: 0 });
+  b.cylinder(67, 67, 4, 28, VESSEL_STEEL, { x: 0, y: 129, z: 0 });
   b.cylinder(48, 60, 8, 24, DARK, { x: 0, y: 143, z: 0 });
-  b.cylinder(36, 44, 3.5, 20, STEEL, { x: 0, y: 148.25, z: 0 });
+  b.cylinder(36, 44, 3.5, 20, VESSEL_STEEL, { x: 0, y: 148.25, z: 0 });
   b.add(waterWall(), water, { x: 0, y: GLASS_MIDDLE, z: 0 });
   for (const [y, radius, count, width, height] of [
     [30.2, 61.5, 20, 1.6, 2.6], [126.4, 61.5, 20, 1.6, 2.6], [140.2, 52, 12, 1.3, 2.2],
   ]) {
     for (let i = 0; i < count; i++) {
       const a = i / count * TAU;
-      b.cylinder(width, width, height, 6, STEEL, { x: Math.cos(a) * radius, y, z: Math.sin(a) * radius });
+      b.cylinder(width, width, height, 6, VESSEL_STEEL, { x: Math.cos(a) * radius, y, z: Math.sin(a) * radius });
     }
   }
   for (let i = 0; i < 6; i++) {
     const a = (i + 0.5) / 6 * TAU;
-    b.cylinder(1.1, 1.1, 102, 6, STEEL, { x: Math.cos(a) * 58.5, y: GLASS_MIDDLE, z: Math.sin(a) * 58.5 });
+    b.cylinder(1.1, 1.1, 102, 6, VESSEL_STEEL, { x: Math.cos(a) * 58.5, y: GLASS_MIDDLE, z: Math.sin(a) * 58.5 });
   }
   for (const end of SIDES) {
     for (const side of SIDES) {
       b.cylinder(4.2, 5.2, 118, 10, DARK, { x: side * 56, y: GLASS_MIDDLE, z: end * 58 });
-      for (const y of [20, 136]) b.cylinder(6.2, y === 20 ? 6.8 : 6.2, 4, 10, STEEL, { x: side * 56, y, z: end * 58 });
-      for (const y of [22, 135]) b.box(14, 5, 5, STEEL, { x: side * 50, y, z: end * 52, ry: -side * end * 0.78 });
+      for (const y of [20, 136]) b.cylinder(6.2, y === 20 ? 6.8 : 6.2, 4, 10, VESSEL_STEEL, { x: side * 56, y, z: end * 58 });
+      for (const y of [22, 135]) b.box(14, 5, 5, VESSEL_STEEL, { x: side * 50, y, z: end * 52, ry: -side * end * 0.78 });
       const x = side * 24;
       const bend = [[x, 16, 74], [x, 34, 74], [x, 126, 74], [x, 140, 66], [x * 0.7, 144, 44]]
         .map(([px, y, z]) => new THREE.Vector3(px, y, end * z));
-      b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bend), 16, 4.2, 8), STEEL);
+      b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bend), 16, 4.2, 8), VESSEL_STEEL);
       for (const y of [42, 110]) b.cylinder(6, 6, 2.4, 10, DARK, { x, y, z: end * 74 });
       b.cylinder(1.4, 1.4, 8, 6, DARK, { x, y: 56, z: end * 79, rx: Math.PI / 2 });
       b.add(new THREE.TorusGeometry(6.8, 1.1, 6, 16), VALVE_RED, { x, y: 56, z: end * 82 });
       for (const rz of [0, Math.PI / 2]) b.box(13, 1.4, 1.4, VALVE_RED, { x, y: 56, z: end * 82, rz });
     }
-    b.cylinder(3.6, 3.6, 56, 8, STEEL, { x: 0, y: 30, z: end * 74, rz: Math.PI / 2 });
+    b.cylinder(3.6, 3.6, 56, 8, VESSEL_STEEL, { x: 0, y: 30, z: end * 74, rz: Math.PI / 2 });
     b.cylinder(4.4, 4.4, 2.6, 14, DARK, { x: 0, y: 38, z: end * 74, rx: Math.PI / 2 });
-    b.cylinder(0.9, 0.9, 6, 6, STEEL, { x: 0, y: 33, z: end * 74 });
+    b.cylinder(0.9, 0.9, 6, 6, VESSEL_STEEL, { x: 0, y: 33, z: end * 74 });
     b.add(new THREE.CircleGeometry(3.8, 14), 0xe6e8df, { x: 0, y: 38, z: end * 75.4, ry: end < 0 ? Math.PI : 0 });
     b.box(0.45, 3, 0.2, VALVE_RED, { x: end * 0.7, y: 39, z: end * 75.6, rz: -end * 0.6 });
   }
@@ -338,19 +340,19 @@ export function coreRods() {
   const fuel = new ColoredBuilder();
   const primary = 0x6ae0ff;
   const hot = 0xd8f8ff;
-  for (const y of [34, 122]) steel.cylinder(44, 44, 3.5, 22, STEEL, { x: 0, y, z: 0 });
-  steel.cylinder(41, 41, 2, 22, STEEL, { x: 0, y: GLASS_MIDDLE, z: 0 });
+  for (const y of [34, 122]) steel.cylinder(44, 44, 3.5, 22, VESSEL_STEEL, { x: 0, y, z: 0 });
+  steel.cylinder(41, 41, 2, 22, VESSEL_STEEL, { x: 0, y: GLASS_MIDDLE, z: 0 });
   fuel.cylinder(5.5, 5.5, 86, 12, hot, { x: 0, y: GLASS_MIDDLE, z: 0 });
-  for (const y of [38, 118]) steel.cylinder(7.2, 7.2, 4.5, 12, STEEL, { x: 0, y, z: 0 });
-  steel.cylinder(3.4, 3.4, 14, 10, STEEL, { x: 0, y: 142, z: 0 });
+  for (const y of [38, 118]) steel.cylinder(7.2, 7.2, 4.5, 12, VESSEL_STEEL, { x: 0, y, z: 0 });
+  steel.cylinder(3.4, 3.4, 14, 10, VESSEL_STEEL, { x: 0, y: 142, z: 0 });
   for (let i = 0; i < ROD_COUNT; i++) {
     const a = i * TAU / ROD_COUNT;
     const x = Math.cos(a) * ROD_ORBIT_UNITS;
     const z = Math.sin(a) * ROD_ORBIT_UNITS;
     fuel.cylinder(4.4, 4.4, 84, 10, i % 2 ? hot : primary, { x, y: GLASS_MIDDLE, z });
-    for (const y of [52, 104]) steel.cylinder(5.6, 5.6, 3.2, 10, STEEL, { x, y, z });
-    steel.cylinder(5.4, 5.4, 5, 10, STEEL, { x, y: 124, z });
-    steel.cylinder(2.6, 2.6, 10, 8, STEEL, { x, y: 145, z });
+    for (const y of [52, 104]) steel.cylinder(5.6, 5.6, 3.2, 10, VESSEL_STEEL, { x, y, z });
+    steel.cylinder(5.4, 5.4, 5, 10, VESSEL_STEEL, { x, y: 124, z });
+    steel.cylinder(2.6, 2.6, 10, 8, VESSEL_STEEL, { x, y: 145, z });
   }
   return { steel: finish(steel), fuel: finish(fuel) };
 }

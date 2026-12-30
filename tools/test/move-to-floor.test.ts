@@ -56,7 +56,7 @@ function moveTo(x: number, z: number, y: number) {
   return { arrived: pilot.arrived, end: { x: self.x, y: self.y, z: self.z } };
 }
 
-const mirante = map.features.filter((f) => f.kind === 'landmark' && f.name.endsWith('(Mirante)'));
+const mirante = map.features.flatMap((f) => (f.kind === 'landmark' && f.name.endsWith('(Mirante)') ? [f] : []));
 
 test('a move_to to a Mirante landmark of Shopping at y=384 ends on the deck, not the ground below', () => {
   assert.ok(mirante.length >= 2, 'Shopping has at least two Mirante landmarks');

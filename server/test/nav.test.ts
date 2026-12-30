@@ -277,7 +277,7 @@ describe('NavGrid.goalNode and the cutoff of the asked floor', () => {
   });
 
   it('a bot goal (+4 on y) on a Mirante landmark of Shopping resolves to the deck at y=384', () => {
-    const landmarks = shoppingMap.features.filter((f) => f.kind === 'landmark' && f.name.endsWith('(Mirante)'));
+    const landmarks = shoppingMap.features.flatMap((f) => (f.kind === 'landmark' && f.name.endsWith('(Mirante)') ? [f] : []));
     assert.ok(landmarks.length > 0);
     for (const f of landmarks) assert.equal(shoppingNav.goalNode(f.x, 388, f.z)?.y, 384, f.name);
   });

@@ -4309,7 +4309,7 @@ export class ClientGame {
     this.myFallAt = this.me.fallen ? this.myFallAt || this.serverNow() : 0;
     const sickness = this.mySickness();
     const view = sickness && sickView(sickness);
-    if (view) this.sickOverlay ??= new SickOverlay(this.renderer.domElement.parentElement ?? document.body);
+    if (view) this.sickOverlay ??= new SickOverlay(this.renderer.domElement);
     this.sickOverlay?.set(view);
     return view;
   }

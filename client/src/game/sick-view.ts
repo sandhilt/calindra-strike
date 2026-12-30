@@ -59,13 +59,12 @@ export class SickOverlay {
   private readonly lids = [document.createElement('div'), document.createElement('div')];
   private written = '';
 
-  constructor(parent: HTMLElement) {
+  /** The layers go right over the canvas, so the HUD stays readable above them. */
+  constructor(canvas: HTMLElement) {
     this.veil.className = 'sick-veil';
     this.lids.forEach((lid, i) => (lid.className = i === 0 ? 'eyelid top' : 'eyelid bottom'));
-    for (const el of [this.veil, ...this.lids]) {
-      el.setAttribute('aria-hidden', 'true');
-      parent.append(el);
-    }
+    for (const el of [this.veil, ...this.lids]) el.setAttribute('aria-hidden', 'true');
+    canvas.after(this.veil, ...this.lids);
   }
 
   set(view: SickView | null): void {

@@ -30,7 +30,7 @@ test('the dressing is a handful of draw calls with no light, no shadow and no co
     if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) draws++;
   });
   assert.ok(draws <= 6, `${draws} draw calls`);
-  assert.deepEqual(coplanarFaces(view.group), []);
+  assert.deepEqual(coplanarFaces(view.group).map(({ a, b, at }) => [a.name, b.name, at]), []);
 });
 
 test('the dressing is the same on both halves of the base', (t) => {
@@ -103,7 +103,7 @@ test('the minefield edge stands outside the walls, clear of every mine', (t) => 
   }
 });
 
-test('the desert floor goes on where the map's own sand ends', (t) => {
+test('the desert floor goes on past the sand of the map', (t) => {
   const view = new BaseDressingView();
   t.after(() => view.dispose());
   const sand = view.group.getObjectByName('dressing-sand')!;

@@ -13,7 +13,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { CollisionWorld, STAND_EYE, buildMaps, type Box, type MapDef } from '../shared/src/index.ts';
+import { CollisionWorld, STAND_EYE, buildMaps, inYard, type Box, type MapDef } from '../shared/src/index.ts';
 import { flatWallPropBoxes, type SpeakerFacing } from '../shared/src/maps/speaker-spots.ts';
 import { NavGrid } from '../server/src/nav.ts';
 import { walkableNodes } from './sightlines.ts';
@@ -143,7 +143,7 @@ function coversFlushDecor(decor: readonly Box[], face: { nx: number; nz: number 
  * gain: one node in earshot, or `MIN_GAIN_SHARE` of the nodes well covered.
  */
 export function chooseSpots(map: MapDef, nav: NavGrid, reach: number, near: number, max: number): { chosen: Chosen[]; silent: number; wellCovered: number } {
-  const nodes = walkableNodes(nav, map);
+  const nodes = walkableNodes(nav, map).filter((n) => inYard(map, n));
   const levels = levelsOf(nodes);
   const speakers = map.props.filter((p) => p.kind === 'speaker');
   const bare = speakers[0]?.station === 'escritorio';

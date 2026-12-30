@@ -18,6 +18,8 @@ export interface RewardPicture extends RewardState {
 
 const RANGE_UNITS = 1400;
 const WARD_RANGE_UNITS = 1100;
+/** The armoury is walled in, so its board and guns need not be drawn as far as the barracks' open bay. */
+const ARMOURY_RANGE_UNITS = 1100;
 const COLORS: Record<BoonKind, number> = {
   ammo: 0xffba44, serum: 0x52ffb5, spring: 0x62ffee, crystal: 0x449aff, dog: 0xffca72,
 };
@@ -214,7 +216,7 @@ export class RewardsView {
     for (let i = 0; i < this.guns.length; i++) {
       const { at, barracks } = this.places.lockers[i];
       const gun = this.guns[i];
-      const near = distance(at, eye) <= RANGE_UNITS;
+      const near = distance(at, eye) <= (barracks ? RANGE_UNITS : ARMOURY_RANGE_UNITS);
       gun.visible = near && (picture.active || !!barracks) && picture.lockers[i] === 0;
       if (!barracks) this.board.visible = near;
       if (!near || !barracks) continue;

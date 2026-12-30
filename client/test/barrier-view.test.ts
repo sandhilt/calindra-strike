@@ -306,20 +306,21 @@ test('Base Militar barriers stay within mesh, sharing, shadow, light and z-fight
   });
   assert.ok(uniqueGeos.size < totalMeshes / 3, `geometries are shared (${uniqueGeos.size} unique for ${totalMeshes} meshes)`);
 
+  // Names, not hits: printing the meshes of a failure takes gigabytes of memory.
   // Check coplanar z-fighting on every kind both shut and open.
   const five = new BarrierView(SAMPLE_DEFS);
   t.after(() => five.dispose());
   const shutStates = SAMPLE_DEFS.map((def): BarrierState => ({ ...restingBarrier(def), open: false, from: 0, since: 0 }));
   five.update(shutStates, 0, true);
   assert.deepEqual(
-    coplanarFaces(five.group).filter((hit) => !hit.pulled),
+    coplanarFaces(five.group).filter((hit) => !hit.pulled).map(({ a, b, at }) => [a.name, b.name, at]),
     [],
     'no coplanar visible faces when shut',
   );
   const openStates = SAMPLE_DEFS.map((def): BarrierState => ({ ...restingBarrier(def), open: true, from: 1, since: 0 }));
   five.update(openStates, 0, true);
   assert.deepEqual(
-    coplanarFaces(five.group).filter((hit) => !hit.pulled),
+    coplanarFaces(five.group).filter((hit) => !hit.pulled).map(({ a, b, at }) => [a.name, b.name, at]),
     [],
     'no coplanar visible faces when open',
   );

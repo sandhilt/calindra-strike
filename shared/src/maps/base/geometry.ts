@@ -8,12 +8,15 @@ export const scale = (units: number): number => units * HORIZONTAL_SCALE;
 const HALF_X = 1728;
 const HALF_Z = 1344;
 const WALL = 32;
-/** The strip of desert people can walk outside the walls (units): the mines reach 690. */
-const DESERT_UNITS = 736;
+/**
+ * The desert people can walk around the yard (units): the mines reach 690 past the walls. A whole number of 48-unit nav cells,
+ * so the server's grid keeps its lines on the doorways inside.
+ */
+const DESERT_UNITS = 17 * 48;
 export const BASE_HALF_X = scale(HALF_X);
 export const BASE_HALF_Z = scale(HALF_Z);
-export const DESERT_HALF_X = scale(HALF_X + WALL) + DESERT_UNITS;
-export const DESERT_HALF_Z = scale(HALF_Z + WALL) + DESERT_UNITS;
+export const DESERT_HALF_X = BASE_HALF_X + DESERT_UNITS;
+export const DESERT_HALF_Z = BASE_HALF_Z + DESERT_UNITS;
 
 /** The vehicle gate in the middle of the east wall's thickness, in world units; the west one mirrors it. */
 export const GATE = { x: scale(HALF_X + WALL / 2), z: scale(800), width: scale(260), height: 244 } as const;

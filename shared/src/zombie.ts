@@ -17,8 +17,8 @@ export interface PreySigns { readonly team: number; readonly alive: boolean; rea
 /** A survivor the infection has not closed on: standing and not coughing. Every zombie, person or bot, knows where these are, through walls and at any distance. */
 export const isHealthyPrey = (p: PreySigns): boolean => p.team === SURVIVOR_TEAM && p.alive && !p.coughing && !p.fallen;
 
-/** The siren and the speech: a round starts, or the terminal unlocks. */
-export interface AlarmEvent { k: 'alarm'; what: 'round' | 'reboot' }
+/** The siren: a round starts, the terminal unlocks, or a Tsunami de Zumbis is on its way. */
+export interface AlarmEvent { k: 'alarm'; what: 'round' | 'reboot' | 'tsunami' }
 
 /**
  * What the survivors must do now: hold out until the terminal unlocks, reboot it, then board at the escape point on a map
@@ -39,6 +39,8 @@ export interface ZombieSnapshot {
   /** Server ms the first zombie rose, when dusk began (`zombieDayCycle`). Absent while the day lasts. */
   dusk?: number;
   reboot?: { by: number; doneAt: number };
+  /** A Tsunami de Zumbis on its way or running: when the wave hits and when it ends, in server ms. */
+  tsunami?: { hitsAt: number; until: number };
 }
 
 /** `byAir`: the round is won when the helicopter takes off, not by reaching the escape point. */

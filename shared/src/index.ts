@@ -74,6 +74,7 @@ export * from './eruption.ts';
 export * from './realms.ts';
 export * from './infection.ts';
 export * from './zombie.ts';
+export * from './zombie-tsunami.ts';
 export * from './zombie-talk.ts';
 export * from './antidote.ts';
 export * from './base/access.ts';

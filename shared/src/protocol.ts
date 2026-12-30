@@ -353,7 +353,8 @@ export type KickReason = 'afk' | 'podium' | 'idle';
 export const KICK_CLOSE_CODE = 4004;
 
 /** The optional last item is the player's outfit (absent on older servers: NO_OUTFIT). */
-export type RosterEntry = [id: number, name: string, color: number, team: number, bot: number, outfit?: OutfitId];
+/** `wave`: a temporary zombie of a Tsunami de Zumbis, which no board, count or result lists. */
+export type RosterEntry = [id: number, name: string, color: number, team: number, bot: number, outfit?: OutfitId, wave?: 1];
 
 /** A spectator on the Tab board: id, name and the side it watches (0 or 1). -1 while it still picks one, or watches free-for-all. Spectators have no token, so none is listed. */
 export type SpectatorEntry = [id: number, name: string, watching: number];

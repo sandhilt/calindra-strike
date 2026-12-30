@@ -4,6 +4,7 @@ import { getMaps } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { FUEL_POOL } from '../../shared/src/maps/base/fuel-pool.ts';
 import { coplanarFaces } from '../src/debug/coplanar-faces.ts';
+import { DoorSignsView, signTitle } from '../src/game/render/base-door-signs.ts';
 import { BaseDressingView } from '../src/game/render/base-dressing.ts';
 
 const map = getMaps().find((candidate) => candidate.id === 'base')!;
@@ -57,4 +58,25 @@ test('a solid kerb closes each fuel pool and holds the water and the rods', (t) 
     assert.ok(inPool.length > 15 * 24);
     assert.ok(inPool.every((p) => Math.abs(p.x - x) <= FUEL_POOL.width / 2 + 0.01 && Math.abs(p.z - z) <= FUEL_POOL.depth / 2 + 0.01));
   }
+});
+
+test('every card door has a sign on both sides, over the doorway and clear of the walls', (t) => {
+  const view = new DoorSignsView(map.barriers!);
+  t.after(() => view.dispose());
+  const doors = map.barriers!.filter((door) => door.card);
+  const at = view.mesh.geometry.getAttribute('position');
+  assert.equal(at.count, doors.length * 2 * 4);
+  for (let i = 0; i < at.count; i += 4) {
+    const sign = new THREE.Box3();
+    for (let k = 0; k < 4; k++) sign.expandByPoint(new THREE.Vector3().fromBufferAttribute(at, i + k));
+    const door = doors[Math.floor(i / 8)];
+    assert.ok(sign.min.y > door.y + door.height);
+    assert.ok(!map.boxes.some((b) => b.visible && b.min.x < sign.max.x + 0.1 && b.max.x > sign.min.x - 0.1
+      && b.min.y < sign.max.y && b.max.y > sign.min.y && b.min.z < sign.max.z + 0.1 && b.max.z > sign.min.z - 0.1), door.name);
+  }
+});
+
+test('a sign writes the room without its article', () => {
+  assert.equal(signTitle('da enfermaria'), 'ENFERMARIA');
+  assert.equal(signTitle('do armazém'), 'ARMAZÉM');
 });

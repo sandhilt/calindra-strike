@@ -1,5 +1,6 @@
 import { BaseCryoView } from './base-cryo.ts';
 import { DoorPanelLamps } from './base-door-lamps.ts';
+import { DoorSignsView } from './base-door-signs.ts';
 import { BaseFurnitureView } from './base-furniture.ts';
 import { BaseDormView } from './base-dorm.ts';
 import { BaseDressingView } from './base-dressing.ts';
@@ -558,6 +559,8 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   if (furniture) group.add(furniture.group);
   const dressing = map.id === 'base' ? new BaseDressingView() : undefined;
   if (dressing) group.add(dressing.group);
+  const doorSigns = map.barriers?.some((door) => door.card) ? new DoorSignsView(map.barriers) : undefined;
+  if (doorSigns) group.add(doorSigns.mesh);
   let cryo: BaseCryoView | undefined;
   function setCryoQuality(quality: QualityProfile): void {
     if (!map.hazards || quality.cryoDetail === (cryo !== undefined)) {
@@ -862,6 +865,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       dorm?.dispose();
       furniture?.dispose();
       dressing?.dispose();
+      doorSigns?.dispose();
       cryo?.dispose();
       signsAndLamps?.dispose();
       baseCards?.dispose();

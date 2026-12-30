@@ -5,9 +5,9 @@ export const name = 'Garbage Collector';
 const SHELL = 0x261d19;
 const RUST = 0x573324;
 const STEEL = 0x4f5a69;
-const HAZARD = 0xf2b729;
-const EYE = 0xff6624;
-const SCRAP = 0x47e88d;
+const HAZARD = 0xa78430;
+const EYE = 0xa94e27;
+const SCRAP = 0x409f6a;
 
 const TAU = Math.PI * 2;
 const GEAR_TILT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.18, 0.38, 0.25));

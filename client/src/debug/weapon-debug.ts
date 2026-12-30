@@ -1,6 +1,7 @@
 import { parseDoors, type DoorsChoice } from './scenario-doors.ts';
 import { parseEscape, type EscapeChoice } from './scenario-escape.ts';
 import { parseHazard, type HazardPick } from './scenario-hazards.ts';
+import { parseReward, type RewardPick } from './scenario-rewards.ts';
 import { CORPSE_LIFE_SECONDS } from '../game/render/corpse-fall.ts';
 import type { AuraMode } from './scenario-aura.ts';
 import { parseBurn, type BurnMoment } from './scenario-burn.ts';
@@ -40,6 +41,7 @@ export interface ViewerRequest {
   escape: EscapeChoice | null;
   /** One hazard of the base held at its height (`hazard=`), in the scenario explorer. */
   hazard: HazardPick | null;
+  reward: RewardPick | null;
   /** Opens the scenario explorer with a held eclipse in the sky (`eclipse=solar` or `eclipse=lunar`); null keeps the clock's sky. */
   eclipse: EclipseChoice | null;
   /** Opens the scenario explorer with this game mode's objective in the scene (`mode=defuse`); null keeps the weapon viewer. */
@@ -89,7 +91,7 @@ export interface ViewerRequest {
 /** Where the scenario explorer opens for a viewer request: the Forja and its climate, or a game mode's objective, when the URL names one. */
 /** Whether the viewer URL asks for the scenario explorer: a climate, a game mode, a spectator camera or something carried. */
 export function opensScenario(request: ViewerRequest | null | undefined): boolean {
-  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.lunch !== null || request.spectate !== null || request.carry !== null || request.vest || request.aura !== null || request.burn !== null || request.fall !== null || request.eruption !== null || request.doors !== null || request.escape !== null || request.hazard !== null || request.studio.scene);
+  return !!request && (request.weather !== null || request.eclipse !== null || request.gameMode !== null || request.lunch !== null || request.spectate !== null || request.carry !== null || request.vest || request.aura !== null || request.burn !== null || request.fall !== null || request.eruption !== null || request.doors !== null || request.escape !== null || request.hazard !== null || request.reward !== null || request.studio.scene);
 }
 
 export function scenarioStartOf(request: ViewerRequest | null | undefined): ExplorerStart {
@@ -127,7 +129,8 @@ export function scenarioStartOf(request: ViewerRequest | null | undefined): Expl
   const doors: ExplorerStart = request.doors ? { map: request.map ?? 'base', doors: request.doors } : {};
   const escape: ExplorerStart = request.escape ? { map: request.map ?? 'base', escape: request.escape } : {};
   const hazard: ExplorerStart = request.hazard ? { map: request.map ?? 'base', hazard: request.hazard } : {};
-  return { ...base, ...standIn, ...eruption, ...doors, ...escape, ...hazard };
+  const reward: ExplorerStart = request.reward ? { map: request.map ?? 'base', reward: request.reward } : {};
+  return { ...base, ...standIn, ...eruption, ...doors, ...escape, ...hazard, ...reward };
 }
 
 export function parseGameMode(tag: string | null): GameMode | null {
@@ -193,6 +196,7 @@ export function viewerRequest(search: string): ViewerRequest | null {
     doors: parseDoors(params.get('doors')),
     escape: parseEscape(params.get('escape')),
     hazard: parseHazard(params.get('hazard')),
+    reward: parseReward(params.get('reward')),
     gameMode: parseGameMode(params.get('mode')),
     laptop: parseLaptopStage(params.get('laptop')),
     story: parseStory(params.get('story')),

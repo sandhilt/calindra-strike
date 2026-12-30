@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-29
 
+- Base Militar rewards have their 3D views (`client/src/game/render/base-rewards.ts`): lockers with the real guns, caches, finds, the being in its tank, the reactor core, patients and the dog. The scenario explorer shows them in the row **recompensas** (`reward=`).
 - `docs/zombie-mode.md` records the owner's decisions about processo zumbi and its two maps, apart from the tuning values.
 - Base Militar, stage 6 visuals. The explorer’s **recompensas** row (`reward=`) previews weapons, caches, finds, patients, reactor supplies, the tank, the core and companion dogs through `client/src/game/render/base-rewards.ts`.
 - Base Militar, stage 6 on the server: `shared/src/base/` and `server/src/rewards-director.ts`. The map locates gun lockers, room caches, underground finds, patient beds and the reactor supplies. A round director owns their restocks and benefits, plus the two-station reactor game. They run in a match, where people start with the sidearm alone and equip in the barracks. The client does not show them yet.

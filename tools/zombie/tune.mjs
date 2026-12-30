@@ -1,4 +1,4 @@
-// node --import ./retomada/tarefas/tune.mjs ... : experiments only. TUNE="ZOMBIE_HEALTH=1000,ZOMBIE_RESPAWN_TICKS=1800" replaces those
+// node --import ./tools/zombie/tune.mjs ... : experiments only. TUNE="ZOMBIE_HEALTH=1000,ZOMBIE_RESPAWN_TICKS=1800" replaces those
 // values of shared/src/constants.ts as it loads, so a balance run never edits the game.
 import { registerHooks } from 'node:module';
 const tune = (process.env.TUNE ?? '').split(',').filter(Boolean).map((pair) => pair.split('='));

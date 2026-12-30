@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- Processo zumbi's balance scripts (bot rounds, bot trace, tune, sweep) live in `tools/zombie/` with their headers updated, and `docs/bots-and-mcp.md` describes them under Bots in processo zumbi. Comments that pointed at working notes now name the rule or the approved preview instead. No game behaviour changes.
 - Base Militar warns players to take cover as hail and radioactive rain build. Hail hits less often and takes less health, including on zombies. Radioactive rain builds dose more slowly so a healthy survivor can cross the yard and recover under a roof (`weather.ts`, `hazard-director.ts`, `weather-call.ts`).
 
 - The Base Militar reactor shares the specimen tank’s containment vessel and plinth. Its seven fuel rods rise and pulse with heat (`base-reward-models.ts`). Both machines have a single 144 × 168 × 150 collision box at their USE point (`maps/base/furniture.ts`).

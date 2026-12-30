@@ -87,21 +87,21 @@ export interface HazardDirectorOptions {
   readonly places: BaseHazards;
 }
 
-/* Tuning and the regras' numbers that have no home in the rule modules. */
+/* Tuning and the owner's rules' numbers that have no home in the rule modules. */
 
-/** The quake crushes whoever stands under the rubble for this much (regras section 5). */
+/** The quake crushes whoever stands under the rubble for this much (owner's rules, section 5). */
 const CRUSH_HP = 45;
 /** Zombies set mines off only beyond the base's walls, on any of the four sides (half sizes, world units). */
 const MINE_WALLS = { halfX: 2459, halfZ: 1922 };
-/** A cask's puddle reaches this far (regras section 3.2). */
+/** A cask's puddle reaches this far (owner's rules, section 3.2). */
 const CASK_RADIUS_UNITS = 150;
-/** The mine's lamps check only for a person on foot below this height (regras section 13, preview `me.y < -800`). */
+/** The mine's lamps check only for a person on foot below this height (owner's rules, section 13; the preview's `me.y < -800`). */
 const MINE_DEPTH_UNITS = -800;
-/** An accident is not picked within this of a hot source, and a source counts when stronger than this (regras section 12). */
+/** An accident is not picked within this of a hot source, and a source counts when stronger than this (owner's rules, section 12). */
 const HOT_MARGIN_UNITS = 80;
 const HOT_LEVEL = 0.05;
 const HOT_HEIGHT_UNITS = 60;
-/** The duct a crouched person sets off lies this far ahead, within this height (regras section 8). */
+/** The duct a crouched person sets off lies this far ahead, within this height (owner's rules, section 8). */
 const DUCT_AHEAD_MIN_UNITS = 95;
 const DUCT_AHEAD_MAX_UNITS = 560;
 const DUCT_AHEAD_HEIGHT_UNITS = 240;

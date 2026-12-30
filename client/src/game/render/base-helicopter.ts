@@ -540,7 +540,7 @@ interface WreckGeometries {
   readonly plate: THREE.BufferGeometry;
 }
 
-/** Downed fighter jet wreck matching `retomada/preview/air/models.txt` (`jetWreck`). */
+/** Downed fighter jet wreck matching the approved preview's jet wreck (`jetWreck`). */
 function buildJetWreckGeometries(): WreckGeometries {
   const b = new ColoredBuilder();
   const glass = new ColoredBuilder();
@@ -604,7 +604,7 @@ function buildJetWreckGeometries(): WreckGeometries {
   return { body: b.merge(), glass: glass.merge(), plate };
 }
 
-/** Downed transport helicopter wreck matching `retomada/preview/air/models.txt` (`heliWreck`). */
+/** Downed transport helicopter wreck matching the approved preview's helicopter wreck (`heliWreck`). */
 function buildHeliWreckGeometries(): WreckGeometries {
   const b = new ColoredBuilder();
   const glass = new ColoredBuilder();

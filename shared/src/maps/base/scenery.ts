@@ -3,7 +3,7 @@ import { scale } from './geometry.ts';
 /** Vehicle archetype placed on the Base Militar yard. */
 export type BaseVehicleKind = 'tank' | 'jeep' | 'truck';
 
-/** Body configuration for the 6x6 army trucks (matches `retomada/preview/veh.js`). */
+/** Body configuration for the 6x6 army trucks (matches the approved preview's vehicles). */
 export type BaseTruckVariant = 'canvas' | 'tank' | 'cargo' | 'radar';
 
 /** Camouflage palette names matching the owner's v19/v21 preview palettes. */

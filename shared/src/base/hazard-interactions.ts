@@ -14,7 +14,7 @@ import type { QuakeState } from './hazards/quake.ts';
 /** The breaker's radius and height, as the preview has them (units). */
 export const BREAKER_REACH_UNITS = 72;
 export const BREAKER_HEIGHT_UNITS = 60;
-/** Tuning: the regras give no reach for digging, so a person digs from the edge of the heap. */
+/** Tuning: the owner's rules give no reach for digging, so a person digs from the edge of the heap. */
 export const RUBBLE_REACH_UNITS = 60;
 
 export type HazardRef =

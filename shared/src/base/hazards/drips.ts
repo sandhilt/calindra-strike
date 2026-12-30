@@ -5,9 +5,9 @@ import type { DripArea } from '../../maps/base/hazards.ts';
 import type { RadSource } from './radiation.ts';
 import { DRIP_PUDDLE_SECONDS, dripLevel } from './radiation.ts';
 
-/* Radioactive drips from the ceiling underground (regras 3.4). The server owns them for everybody: each person on foot below
+/* Radioactive drips from the ceiling underground (owner's rules, section 3.4). The server owns them for everybody: each person on foot below
    DRIP_DEPTH_UNITS has a timer, and a drop lands near them. A drop falls under gravity, passes a person and hits them, or
-   lands and leaves a puddle that fades. Every number is the preview's (`dripTick` in `retomada/preview/base3d.html`). */
+   lands and leaves a puddle that fades. Every number is the approved preview's (`dripTick`). */
 
 const ticks = (seconds: number): number => Math.round(seconds * TICK_RATE);
 

@@ -1,7 +1,7 @@
 import type { BaseEvent, BaseRefusal, CardId, LiftOrder, MapDef } from '@calindra-strike/shared';
 
 /**
- * The base's Portuguese, verbatim from `retomada/regras/access-power-defence.md` (section 15). Placeholders are filled by
+ * The base's Portuguese, verbatim from the owner's access, power and defence rules (section 15). Placeholders are filled by
  * the functions below; the wire carries codes and indices, never these words.
  */
 

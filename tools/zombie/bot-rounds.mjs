@@ -1,9 +1,9 @@
-// node retomada/tarefas/bot-rounds.mjs <seed> [map=base] [safe] : bot-only rounds of processo zumbi, with what happened and how many stood.
+// node tools/zombie/bot-rounds.mjs <seed> [map=base] [safe] : bot-only rounds of processo zumbi, with what happened and how many stood.
 // Survivors and zombies alive every 20 s, deaths by cause and floor, and the milestones of the escape.
 const { Game } = await import('../../server/src/game.ts');
 const { seededRandom } = await import('../../server/test/helpers.ts');
 const seed = Number(process.argv[2] ?? 1), map = process.argv[3] ?? 'base';
-const g = new Game({ maxPlayers: 12, matchMs: 1_800_000, podiumMs: 5000, warmupMinPlayers: 1, modes: 'zumbi', maps: [map], botFill: 12, random: seededRandom(seed) });
+const g = new Game({ maxPlayers: 12, matchMs: 1_800_000, podiumMs: 5000, warmupMinPlayers: 1, modes: 'zumbi', maps: [map], botFill: 12, random: seededRandom(seed), weatherSeed: seed });
 g.join('H', 0, 0, () => {}); // bots fill only while a person is in; this one never moves
 const safe = process.argv[4] === 'safe'; // nobody falls ill or dies: shows whether the bots can finish the escape at all
 if (safe) { g.infect = () => {}; const hurt = g.hurtByBase.bind(g); g.hurtByBase = (id, ...x) => { if (g.players.get(id)?.team !== 0) hurt(id, ...x); }; }

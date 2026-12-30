@@ -1,12 +1,12 @@
 import { BLACKOUT_AMBIENT_SHARE, BLACKOUT_LIGHT_SHARE } from '../base/blackout.ts';
 
-/** Stutter duration when a blackout starts (`stut = 1.3`, preview `base3d.html` line 8179; regras 4.1). */
+/** Stutter duration when a blackout starts (`stut = 1.3`, the approved preview; owner's rules 4.1). */
 export const POWER_DOWN_STUTTER_SECONDS = 1.3;
-/** Stutter duration when power is restored (`stut = 0.8`, preview `base3d.html` line 8179; regras 4.1). */
+/** Stutter duration when power is restored (`stut = 0.8`, the approved preview; owner's rules 4.1). */
 export const POWER_UP_STUTTER_SECONDS = 0.8;
 /** Low power floor during a stutter dip (`power = 0.1`, preview line 8180). */
 export const STUTTER_DIP_POWER = 0.1;
-/** Power threshold below which doors, panels and emergency lamps treat mains as off (`power < 0.5`, regras 4.1). */
+/** Power threshold below which doors, panels and emergency lamps treat mains as off (`power < 0.5`, owner's rules 4.1). */
 export const POWER_ON_THRESHOLD = 0.5;
 /** Dual sine angular frequencies producing the irregular mains flicker (`sin(41t) * sin(17t)`, preview line 8180). */
 export const STUTTER_WAVE_A_RAD_PER_SEC = 41;

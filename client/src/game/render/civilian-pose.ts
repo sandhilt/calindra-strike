@@ -1,4 +1,4 @@
-import type { Box, Vec3 } from '@calindra-strike/shared';
+import { STAND_EYE, type Box, type Vec3 } from '@calindra-strike/shared';
 import { walkYaw } from './walk-facing.ts';
 
 /**
@@ -13,7 +13,7 @@ const CRAWL_ROOF_MAX_Y = 44;
 /** A civilian shows its alert, and turns to the player, within these units (tuning values). */
 export const ALERT_RANGE_UNITS = 170;
 export const TURN_RANGE_UNITS = 240;
-export const TURN_HEIGHT_UNITS = 40;
+export const TURN_HEIGHT_UNITS = 56;
 /** How fast a civilian turns to the player, per second (tuning value). */
 export const TURN_RATE_PER_SECOND = 4;
 /** A lost civilian falls over for this long, then is hidden (seconds, tuning values). */
@@ -47,9 +47,9 @@ export function yawTowards(from: Vec3, to: Vec3): number {
   return walkYaw(to.x - from.x, to.z - from.z);
 }
 
-/** A waiting civilian turns to a player who is near and about the same height. */
+/** A waiting civilian turns to a player who is near and on the same floor: `eye` is the eyes, `at` the feet. */
 export function turnsToPlayer(at: Vec3, eye: Vec3): boolean {
-  return Math.hypot(eye.x - at.x, eye.z - at.z) < TURN_RANGE_UNITS && Math.abs(eye.y - at.y) < TURN_HEIGHT_UNITS;
+  return Math.hypot(eye.x - at.x, eye.z - at.z) < TURN_RANGE_UNITS && Math.abs(eye.y - STAND_EYE - at.y) < TURN_HEIGHT_UNITS;
 }
 
 /** The alert over a waiting civilian shows while the player is about the same height as it. */

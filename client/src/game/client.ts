@@ -148,6 +148,7 @@ import { baseTableOf, baseViewOf, lowestFloorOf, type BaseView } from './base/sy
 import { escapeAnswerLine, missingLine, pickUseLine, type UseLine } from './base/escape-prompts.ts';
 import { fieldRadioLine } from './base/radio-desk.ts';
 import { RadioDeskSync } from './base/radio-desk-sync.ts';
+import { CODE_RED_VOICE, CodeRedVoice } from './base/code-red-voice.ts';
 import { EscapeSync } from './base/escape-sync.ts';
 import { escapeRideCameraPose } from './base/escape-camera.ts';
 import { activeHarms, CrowdGate, crowdShare, escapeNotice, HARM_CAUSE, HARM_SHOW_MS, type HarmIcon, type HarmShown, NOTICE_COLOUR, type EscapeNotice } from './base/escape-texts.ts';
@@ -710,6 +711,8 @@ export class ClientGame {
   private rebuyAsked = false;
   private economyHudAt = 0;
   private readonly speakRadio = createSpeaker(RADIO_VOICE, 'radio');
+  private readonly speakCodeRed = createSpeaker(CODE_RED_VOICE, 'radio');
+  private readonly codeRedVoice = new CodeRedVoice();
   private podiumActive = false;
   /** The graphics card can run the light ray-marched lighting; cleared for good if it ever throws. */
   private lightRtAvailable = false;
@@ -1332,6 +1335,7 @@ export class ClientGame {
     if (this.handProps) this.view.camera.add(this.handProps.group);
     this.escapeScene?.dispose();
     this.escape.clear();
+    this.codeRedVoice.reset();
     this.escapeScene = this.map.rescue ? new EscapeScene(this.map.rescue, QUALITY[this.settings.quality], crawlRoofsOf(this.map.boxes)) : undefined;
     if (this.escapeScene) {
       this.escapeScene.group.visible = false;
@@ -2399,11 +2403,14 @@ export class ClientGame {
       // The round ends on the take-off tick: the helicopter keeps climbing in view through the pause.
       const climbing = this.escape.flying && this.elimination?.kind === 'pause';
       if (!climbing) this.escape.clear();
+      this.codeRedVoice.reset();
       if (this.escapeScene) this.escapeScene.group.visible = climbing;
       this.syncHulks();
       return;
     }
     const view = readEscape(rows, table);
+    const line = this.codeRedVoice.step(view.codeRed.alarmTicks);
+    if (line && this.settings.radioVoice) this.speakCodeRed(line, this.settings.volume);
     this.escape.push(view, this.serverNow());
     if (this.escapeScene) this.escapeScene.group.visible = true;
     this.syncHulks();
@@ -3057,6 +3064,7 @@ export class ClientGame {
    */
   private leaveZombieRound(): void {
     this.zombieRound = null;
+    this.codeRedVoice.reset();
     this.desertWeatherCall.step(null);
     this.rewards.reset();
     this.findChimeIn = 0;

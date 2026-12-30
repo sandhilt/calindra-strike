@@ -313,14 +313,7 @@ function vessel(water: number): ColoredBuilder {
 }
 
 export function tank(): THREE.BufferGeometry {
-  const b = vessel(WATER);
-  for (let i = 0; i < 14; i++) {
-    const a = i * 2.4;
-    const reach = 20 + i % 4 * 7;
-    b.add(new THREE.SphereGeometry(0.8 + i % 3 * 0.5, 6, 5), 0x70bab0,
-      { x: Math.cos(a) * reach, y: 36 + i * 6.2, z: Math.sin(a) * reach });
-  }
-  return finish(b);
+  return finish(vessel(WATER));
 }
 
 export function coreFrame(): THREE.BufferGeometry {

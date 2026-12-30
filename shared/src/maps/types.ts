@@ -161,7 +161,7 @@ export type MapProp =
    * The glass cab and frame of a lift shaft, centred on its footprint. The cabs follow whoever rides (the field is `MapDef.lifts`).
    * `festive` dresses the inside of the cab for Christmas: garlands, wreaths and gifts that ride with it. Look only.
    */
-  | { kind: 'lift'; x: number; z: number; yaw: number; width: number; depth: number; height: number; stops: readonly LiftStopDoor[]; festive?: true };
+  | { kind: 'lift'; x: number; z: number; yaw: number; width: number; depth: number; height: number; stops: readonly LiftStopDoor[]; festive?: true; cage?: true };
 
 export type PropKind = MapProp['kind'];
 

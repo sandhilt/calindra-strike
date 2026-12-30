@@ -4,6 +4,7 @@ import { DoorSignsView } from './base-door-signs.ts';
 import { BaseFurnitureView } from './base-furniture.ts';
 import { BaseDormView } from './base-dorm.ts';
 import { BaseDressingView } from './base-dressing.ts';
+import { BaseYardView } from './base-yard.ts';
 import { PowerStutter } from './base-power-stutter.ts';
 import { TICK_RATE, type NitrogenState } from '@calindra-strike/shared';
 import { createLavaPools } from './lava-pool-view.ts';
@@ -561,6 +562,8 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
   if (furniture) group.add(furniture.group);
   const dressing = map.id === 'base' ? new BaseDressingView() : undefined;
   if (dressing) group.add(dressing.group);
+  const yard = map.id === 'base' ? new BaseYardView(map.boxes) : undefined;
+  if (yard) group.add(yard.group);
   const doorSigns = map.barriers?.some((door) => door.card) ? new DoorSignsView(map.barriers) : undefined;
   if (doorSigns) group.add(doorSigns.mesh);
   let cryo: BaseCryoView | undefined;
@@ -831,6 +834,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     update(dt, serverTick, camera, look) {
       props.update(dt, serverTick);
       if (camera) snow?.update(dt, camera);
+      yard?.update(dt);
       if (camera && weatherLevels) {
         weather?.update(dt, camera, weatherLevels);
         dustDevils?.update(weatherClockMs, weatherLevels.dustDevil);
@@ -868,6 +872,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       dorm?.dispose();
       furniture?.dispose();
       dressing?.dispose();
+      yard?.dispose();
       doorSigns?.dispose();
       cryo?.dispose();
       signsAndLamps?.dispose();

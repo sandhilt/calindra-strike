@@ -458,7 +458,7 @@ function buildGateLeaf(side: -1 | 1, width: number, height: number): THREE.Buffe
   const builder = new ColoredBuilder();
   const w = width - 1;
   const x = side * width / 2;
-  builder.box(w - 2, height - 14, 6, GATE_PLATE_COLOR, { x, y: height / 2, z: 0 });
+  builder.box(w - 4, height - 14, 6, GATE_PLATE_COLOR, { x, y: height / 2, z: 0 });
   for (const y of [10, height / 2, height - 10]) builder.box(w, 14, 14, GATE_FRAME_COLOR, { x, y, z: 0 });
   for (const u of [-1, 0, 1]) builder.box(12, height - 8, 13, GATE_FRAME_COLOR, { x: x + u * (w / 2 - 7), y: height / 2, z: 0 });
   for (const u of [-1, 1]) for (const share of [0.29, 0.73]) {

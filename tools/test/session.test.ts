@@ -2592,9 +2592,11 @@ test('every move_to target around and beyond the map is classified by the rules 
     const walkable = new Set(nav.reachableFrom(from).map((n) => n.id));
     const { session } = await playOnMap(index, { x: flag.x, y: 0, z: flag.z });
     const seen = (counts[map.id] = { snapped: 0, solidRefused: 0, unreachable: 0 });
-    const edge = { x: Math.max(2400, reach.x + 160), z: Math.max(2400, reach.z + 160) };
-    for (let x = -edge.x; x <= edge.x; x += 40) {
-      for (let z = -edge.z; z <= edge.z; z += 40) {
+    // The seal around a map is 256 units thick: the sweep of the large base goes past it too, on a coarser grid to stay quick.
+    const step = map.id === 'base' ? 80 : 40;
+    const edge = { x: Math.max(2400, reach.x + 440), z: Math.max(2400, reach.z + 440) };
+    for (let x = -edge.x; x <= edge.x; x += step) {
+      for (let z = -edge.z; z <= edge.z; z += step) {
         // only targets with no grid node within 72 units, so a plain accept is impossible and any accept is a snap
         if (Math.abs(x) <= reach.x && Math.abs(z) <= reach.z) continue;
         const solid = world.withDoorsOpen(() => world.hullOverlaps(x, 0.1, z, STAND_HEIGHT));
@@ -2635,10 +2637,10 @@ test('every move_to target around and beyond the map is classified by the rules 
     session.close();
   }
   // Measured on the 40-unit sweep: snapped 644, solidRefused 1396, unreachable 6360 on every map but the Escritório (440, 1302,
-  // 9348) and the Base Militar (325, 1127, 1452), which fills most of the sweep. Each minimum is about half of that, so a rule that quietly stops snapping or refusing cannot pass on an empty sweep.
+  // 9348) and the Base Militar (about 230, 550, 1000 on its 80-unit sweep, a quarter of 930, 2200, 4020). Each minimum is about half of that, so a rule that quietly stops snapping or refusing cannot pass on an empty sweep.
   const minimum = { snapped: 320, solidRefused: 690, unreachable: 3180 };
   const office = { snapped: 220, solidRefused: 650, unreachable: 4670 };
-  const base = { snapped: 160, solidRefused: 560, unreachable: 720 };
+  const base = { snapped: 115, solidRefused: 275, unreachable: 500 };
   for (const [id, seen] of Object.entries(counts)) {
     const floor = id === 'escritorio' ? office : id === 'base' ? base : minimum;
     for (const key of ['snapped', 'solidRefused', 'unreachable'] as const) assert.ok(seen[key] >= floor[key], `${id}: ${key} ${seen[key]} < ${floor[key]}`);

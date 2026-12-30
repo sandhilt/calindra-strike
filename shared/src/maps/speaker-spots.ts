@@ -28,8 +28,11 @@ const FLAT_WALL_PROPS: ReadonlySet<MapProp['kind']> = new Set(['adScreen', 'stor
 /** Half the depth given to a flat prop's stand-in box, around its plane (units). */
 const FLAT_PROP_HALF_DEPTH_UNITS = 1;
 
+/** A warning sign's height over its width. */
+const SIGN_HEIGHT_SHARE = 0.75;
+
 /**
- * The flat wall props of a map as thin look-only boxes over their faces, so the speaker generator and its test can treat a
+ * The flat wall props and the warning signs of a map as thin look-only boxes over their faces, so the speaker generator and its test can treat a
  * screen, ribbon, plaque or grille like a sign laid on the wall. A prop faces local -z turned by its yaw, so one with a yaw
  * near 0 or 180 degrees lies along x.
  */
@@ -45,6 +48,14 @@ export function flatWallPropBoxes(map: MapDef): Box[] {
       max: { x: p.x + halfX, y: p.y + p.height / 2, z: p.z + halfZ },
       mat: 'screen', solid: false, shootThrough: true, visible: true,
     });
+  }
+  for (const { x, y, z, yaw, width, onStakes } of map.scenery?.signs ?? []) {
+    if (onStakes) continue;
+    const alongX = Math.abs(Math.cos(yaw)) > Math.SQRT1_2;
+    const halfX = alongX ? width / 2 : FLAT_PROP_HALF_DEPTH_UNITS;
+    const halfZ = alongX ? FLAT_PROP_HALF_DEPTH_UNITS : width / 2;
+    const halfY = width * SIGN_HEIGHT_SHARE / 2;
+    boxes.push({ min: { x: x - halfX, y: y - halfY, z: z - halfZ }, max: { x: x + halfX, y: y + halfY, z: z + halfZ }, mat: 'screen', solid: false, shootThrough: true, visible: true });
   }
   return boxes;
 }

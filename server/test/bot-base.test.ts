@@ -222,6 +222,18 @@ describe('a zombie at a shut card door', () => {
   });
 });
 
+describe('a zombie at the shut east gate', () => {
+  it('claws it down and walks out to somebody on the sand', () => {
+    const gate = barriers.findIndex((def) => def.kind === 'gate' && def.x > 0);
+    const def = barriers[gate];
+    const rig = new Rig(ZOMBIE_TEAM, { x: def.x - 120, y: 0, z: def.z });
+    rig.brain.setDirective({ kind: 'goto', x: def.x + 200, y: 0, z: def.z });
+    assert.ok(rig.until(() => rig.brain.arrived, seconds(60)), 'it gets out');
+    assert.ok(rig.state.x > def.x + 100, `it stands at x ${rig.state.x}`);
+    assert.ok(rig.events.some((e) => e.k === 'door' && e.index === gate), 'the gate gave way to its claws');
+  });
+});
+
 describe('zombies do not ride lifts', () => {
   it('walks no lift edge on a route planned with the lifts closed', () => {
     let crossFloor = 0;

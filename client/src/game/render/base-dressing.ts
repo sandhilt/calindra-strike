@@ -78,7 +78,7 @@ function minefieldEdge(b: ColoredBuilder): void {
       stake(b, sign.x - sin * SIGN_STAKE_BACK_UNITS + cos * side, sign.z - cos * SIGN_STAKE_BACK_UNITS - sin * side, SIGN_STAKE_HEIGHT_UNITS);
     }
   }
-  const spans = Math.round(FENCE_LENGTH_UNITS / FENCE_STAKE_SPACING_UNITS);
+  const spans = Math.ceil(FENCE_LENGTH_UNITS / FENCE_STAKE_SPACING_UNITS);
   const span = FENCE_LENGTH_UNITS / spans;
   for (const z of [GATE_MIDDLE_Z - FENCE_ROAD_HALF_UNITS, GATE_MIDDLE_Z + FENCE_ROAD_HALF_UNITS]) {
     for (let i = 0; i <= spans; i++) stake(b, FENCE_START_X + i * span, z, FENCE_STAKE_HEIGHT_UNITS);

@@ -44,6 +44,7 @@ export * from './base/hazards/lightning.ts';
 export * from './base/hazards/nitrogen.ts';
 export * from './base/hazards/accidents.ts';
 export type { BaseEscape } from './maps/base/escape.ts';
+export type { BaseHazards } from './maps/base/hazards.ts';
 export * from './escalator.ts';
 export * from './supply.ts';
 export * from './idle.ts';

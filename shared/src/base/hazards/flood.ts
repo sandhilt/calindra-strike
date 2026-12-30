@@ -66,11 +66,14 @@ export function isSubmerged(surface: number | null, at: Vec3, crouched: boolean)
   return surface !== null && at.y + (crouched ? EYE_CROUCHED_UNITS : EYE_STANDING_UNITS) < surface;
 }
 
-/** Walking speed in the water at a point: the zone's speed with the feet under the surface, else normal. */
+/** Water no deeper than this over the feet does not slow anybody down (preview), in units. */
+const WADE_DEPTH_UNITS = 18;
+
+/** Walking speed in the water at a point: the zone's speed once the water is deep enough, else normal. */
 export function wadeSpeed(zones: readonly WaterZone[], state: FloodState, at: Vec3): number {
   const zone = zoneAt(zones, at);
   if (!zone) return 1;
-  return at.y < zone.floor + state.level * zone.rise ? zone.speed : 1;
+  return zone.floor + state.level * zone.rise - at.y > WADE_DEPTH_UNITS ? zone.speed : 1;
 }
 
 /** One tick of one person's air. Drowning gives the air back, as the respawn does. */

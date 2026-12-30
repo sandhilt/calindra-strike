@@ -69,6 +69,13 @@ test('the bunker terminal connects to the helipad, team bases and every room and
   }
 });
 
+test('the side rooms of S1, where the red card lies, open to the hall', () => {
+  for (const side of [1, -1]) {
+    const spot = { x: 560 * side, y: -200, z: 154 * side };
+    linked(terminalApproach, target(spot, 60), 'S1 side room');
+  }
+});
+
 test('every zombie duct mouth can spawn a standing zombie on its own floor', () => {
   const mouths = map.ductMouths!;
   assert.ok(mouths.some((mouth) => mouth.y === 0) && mouths.some((mouth) => mouth.y < 0));

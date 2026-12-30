@@ -74,8 +74,7 @@ export const BASE_ESCAPE: BaseEscape = {
   civilians: [
     { x: 1716.08, y: 0, z: -270.27 },
     { x: -1597.37, y: 0, z: 342.66 },
-    // Layout spot (532.6, -334) is inside a clip solid on S1; nearest free standing spot.
-    { x: 292.8, y: -200, z: -321.6 },
+    { x: 532.6, y: -200, z: -334 },
     { x: 84.6, y: 0, z: -1762 },
     { x: -731.27, y: -420, z: 335.67 },
     { x: -116.17, y: 0, z: 1742.66 },

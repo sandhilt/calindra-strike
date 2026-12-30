@@ -119,7 +119,9 @@ function firstFloor(b: BaseGeometry): void {
   const y = UNDERGROUND_FLOORS[0];
   const top = y + WALL_HEIGHT;
   for (const [x1, z1, x2, z2] of [
-    [250, -346, 266, 234], [266, 218, 772, 234], [250, 346, 500, 362], [544, 346, 772, 362],
+    // The side room opens to the hall by the same two doorways as the levels below. The preview walled it in, with the
+    // red card inside.
+    [250, -346, 266, -215], [250, -130, 266, 130], [250, 215, 266, 234], [266, 218, 772, 234], [250, 346, 500, 362], [544, 346, 772, 362],
     [-266, 346, 250, 362], [756, 234, 772, 346],
     // Continue the edges of the slab where the preview's solid perimeter stops.
     [-788, 346, -266, 362], [772, -346, 788, 362],
@@ -134,8 +136,6 @@ function firstFloor(b: BaseGeometry): void {
   for (const [x1, z1, x2, z2] of [[-60, -316, 60, -256], [-40, 270, 60, 320], [596, 236, 646, 270], [330, 296, 390, 345]]) {
     b.box(x1, y, z1, x2, y + 24, z2, '#b98a3e', { mat: 'metal' });
   }
-  // Nothing lies behind these walls. Filled in, so the bots' grid has no floor there.
-  b.builder.add(scale(267), y, scale(-346), scale(771), top, scale(217), 'clip', { visible: false });
   yardDuct(b);
 }
 

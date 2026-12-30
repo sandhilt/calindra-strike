@@ -89,10 +89,6 @@ function skatingRink(b: MapBuilder): void {
   b.prop({ kind: 'plaque', x, y: 74, z: z + 128, yaw: Math.PI, width: 76, height: 44, text: 'ice-rink' });
 }
 
-/**
- * Every piece is `deco` (non-solid, shot through), so nothing changes for movement, bots or the nav grid.
- * The builder is replayed through `mirrored`, so the authored north half and its 180 degree turn match.
- */
 /** Two staggered presents fit between the basin wall and the platform. Their tops line up with adjacent nav cells. */
 function fountainSteps(b: MapBuilder): void {
   const bottom = FOUNTAIN.poolTop;
@@ -107,6 +103,10 @@ function fountainSteps(b: MapBuilder): void {
   }
 }
 
+/**
+ * Every piece is `deco` (non-solid, shot through), so nothing changes for movement, bots or the nav grid.
+ * The builder is replayed through `mirrored`, so the authored north half and its 180 degree turn match.
+ */
 function decorations(b: MapBuilder, base: MapDef): void {
   const box = (x: number, y: number, z: number, w: number, h: number, d: number, tint: number, mat: Mat = 'white') =>
     b.deco(x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, mat, tint);

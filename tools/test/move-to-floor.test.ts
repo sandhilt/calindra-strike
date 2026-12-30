@@ -16,7 +16,7 @@ import {
 } from '../../shared/src/index.ts';
 import { NavGrid } from '../../server/src/nav.ts';
 import { Pilot } from '../mcp/pilot.ts';
-import { judgeMoveTo, snapToStandable } from '../mcp/session.ts';
+import { judgeMoveTo, snapToStandable, targetIsSolid } from '../mcp/session.ts';
 import { welcome } from '../mcp/view.ts';
 
 const SHOPPING = getMaps().findIndex((m) => m.id === 'shopping');
@@ -86,7 +86,9 @@ test('move_to with the y of a landmark resolves to that floor, on every map', ()
       // The Poleiro perches are for skydivers only.
       if (f.kind !== 'landmark' || f.name.startsWith('Poleiro')) continue;
       const verdict = judgeMoveTo(grid, mapWorld, start, f.x, f.z, f.y, f.y);
-      const end = verdict.kind === 'ok' ? verdict.end : snapToStandable(grid, mapWorld, start, f.x, f.z, f.y, f.y)?.node;
+      // As applyIntent does: only a solid point is moved to a spot beside it, any other verdict refuses the call.
+      const solid = targetIsSolid(mapWorld, verdict, f.x, f.z, verdict.kind === 'solid' ? verdict.end.y : f.y);
+      const end = solid ? snapToStandable(grid, mapWorld, start, f.x, f.z, f.y, f.y)?.node : verdict.kind === 'ok' ? verdict.end : undefined;
       assert.ok(end, `${mapDef.id}: ${f.name} at y=${f.y} is refused (${verdict.kind})`);
       assert.ok(Math.abs(end.y - f.y) <= FURNITURE_UNITS, `${mapDef.id}: ${f.name} at y=${f.y} resolves to y=${end.y}`);
     }

@@ -19,7 +19,7 @@ import { describeRewards, rewardChoiceFor, rewardUseOf, type RewardUse } from '.
 type Relative = (p: { x: number; z: number }) => { distance: number | null; bearingDeg: number | null };
 
 /** The card kinds in the words an agent reads: their Portuguese names, as the game's texts say them. */
-const CARD_NAME: Readonly<Record<CardId, string>> = { blue: 'azul', red: 'vermelho', yellow: 'amarelo', master: 'de comando' };
+const CARD_NAME: Readonly<Record<CardId, string>> = { blue: 'azul', red: 'vermelho', yellow: 'amarelo', master: 'root' };
 
 /** The room names in the words the game writes them (the map holds them without accents). */
 const ROOM_NAME: Readonly<Record<string, string>> = { armazem: 'armazém', laboratorio: 'laboratório', necroterio: 'necrotério' };
@@ -56,14 +56,14 @@ function placeOf(map: MapDef, choice: UseChoice): string {
 function escapePlaceOf(table: BaseEscape, ref: EscapeRef): string {
   switch (ref.kind) {
     case 'console': return `console ${SIDE_NAME[table.consoles[ref.index].side]}`;
-    case 'turret': return `torreta ${SIDE_NAME[table.turrets[ref.index].side]}`;
-    case 'code-red': return 'poste do código vermelho';
+    case 'turret': return `torreta do OOM Killer ${SIDE_NAME[table.turrets[ref.index].side]}`;
+    case 'code-red': return 'poste do KERNEL PANIC';
     case 'satellite': return 'antena do satélite';
     case 'part': return `peça ${PART_NAME[ref.part]}`;
     case 'tank': return 'tanque de combustível';
     case 'can': return 'galão';
     case 'pad': return 'heliporto';
-    case 'civilian': return `civil ${ref.id + 1}`;
+    case 'civilian': return `processo órfão ${ref.id + 1}`;
   }
 }
 

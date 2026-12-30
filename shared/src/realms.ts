@@ -30,7 +30,7 @@ export const REALMS = [
  */
 export const FACTIONS = [
   { name: 'Task Manager Force', of: 'da Task Manager Force', color: '#8fe39a' },
-  { name: 'Tsunami de zumbis', of: 'do Tsunami de zumbis', color: '#c93a2e' },
+  { name: 'Fork Bomb', of: 'do Fork Bomb', color: '#c93a2e' },
 ] as const;
 export const FACTION_ID_BASE = 100;
 /** Both sides of every zombie process match, survivors first. */

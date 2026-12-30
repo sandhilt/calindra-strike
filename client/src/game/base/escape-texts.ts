@@ -70,16 +70,16 @@ export function escapeNotice(event: EscapeEvent, viewer: number): EscapeNotice |
     case 'code-red': {
       const tail = event.helicopter === 'calling' ? ', helicóptero a caminho.'
         : event.helicopter === 'waitingForSatellite' ? '. O resgate espera o satélite: alinhe a antena no pátio.' : '.';
-      return sounding(`CÓDIGO VERMELHO! Dutos fechados, torretas armando${tail}`, 'warn', 'siren');
+      return sounding(`KERNEL PANIC! Dutos fechados, OOM Killer armando${tail}`, 'warn', 'siren');
     }
     case 'side-armed':
-      return quiet(`Torretas ${SIDE_NAME[SIDES_ON_WIRE[event.side]]} armadas`, 'info');
+      return quiet(`OOM Killer ${SIDE_NAME[SIDES_ON_WIRE[event.side]]} armado`, 'info');
     case 'console':
-      return quiet(`Console ${SIDE_NAME[SIDES_ON_WIRE[event.side]]}: torretas ${event.wanted ? 'ligadas' : 'desligadas'}`, 'info');
+      return quiet(`Console ${SIDE_NAME[SIDES_ON_WIRE[event.side]]}: OOM Killer ${event.wanted ? 'ligado' : 'desligado'}`, 'info');
     case 'turret-overheated':
-      return quiet('Torreta superaquecida: reinicie-a no painel', 'warn');
+      return quiet('Torreta do OOM Killer superaquecida: reinicie-a no painel', 'warn');
     case 'turret-jam-ready':
-      return quiet('Torreta pronta para reiniciar', 'info');
+      return quiet('Torreta do OOM Killer pronta para reiniciar', 'info');
     case 'satellite-down':
       return sounding(`Satélite fora do ar (${SATELLITE_REASON[event.reason]}). Alinhe a antena no pátio.`, 'warn', 'beep');
     case 'satellite-restored':
@@ -119,13 +119,13 @@ export function escapeNotice(event: EscapeEvent, viewer: number): EscapeNotice |
     case 'escape':
       return sounding('O helicóptero decolou com os sobreviventes', 'good', 'fanfare');
     case 'civilian-called':
-      return event.by === viewer ? quiet('Civil: "Estou com você!" Leve ao heliporto.', 'good') : null;
+      return event.by === viewer ? quiet('Processo órfão: "Estou com você!" Leve ao heliporto.', 'good') : null;
     case 'civilian-boarded':
-      return quiet('Civil a bordo.', 'good');
+      return quiet('Processo órfão a bordo.', 'good');
     case 'civilian-bitten':
-      return quiet('Um zumbi está atacando um civil!', 'warn');
+      return quiet('Um zumbi está atacando um processo órfão!', 'warn');
     case 'civilian-lost':
-      return sounding('Um civil morreu.', 'bad', 'denied');
+      return sounding('Um processo órfão morreu.', 'bad', 'denied');
     case 'crash-started':
       return quiet(`Aeronave atingida. Vai cair ${event.zone === 'base' ? 'dentro da base' : 'no deserto'}!`, 'warn');
     case 'crash-impact':

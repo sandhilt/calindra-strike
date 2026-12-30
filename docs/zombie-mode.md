@@ -8,7 +8,8 @@ Each section separates two kinds of rule. **Decided** came from the owner: ask b
 
 Decided:
 
-- The mode is **zombie process** (the owner asked for an English name on 2026-12-30; it was "processo zumbi"). The id stays `zumbi`, as in `GAME_MODES`. The survivors are the **Task Manager Force** and the zombies are the **Tsunami de zumbis**.
+- The mode is **zombie process** (the owner asked for an English name on 2026-12-30; it was "processo zumbi"). The id stays `zumbi`, as in `GAME_MODES`. The survivors are the **Task Manager Force** and the zombies are the **Fork Bomb**.
+- Names, 2026-12-30 (the owner's list; texts only, the old names in brackets): the side is **Fork Bomb** [Tsunami de zumbis]; the infection meter reads `fork() em N% (infecção)` [`N% infectado`]; a zombie's name carries `<defunct>` on its tag and the Tab board, never in the chat, the wire or the kill feed; the antidote is `wait() (antídoto)` [antídoto]; **KERNEL PANIC** [CÓDIGO VERMELHO] is the Code Red call; the turrets as a system are the **OOM Killer** [torretas], a single one `torreta do OOM Killer`; civilians are **processos órfãos** [civis]; the terminal prompt says `sudo reboot` [reiniciar o sistema]; the master card is the **root** card [cartão de comando]; the floors are **Ring 3** to **Ring 0** for S1 to S4 [S1 to S4], Térreo stays.
 - The goal is to survive and reboot the system.
 - The alarm says that the dog that eats branches is loose.
 - There are two maps: **Sala de Servidores** (a data centre with ducts) and **Base Militar** (a very dark military base).
@@ -51,7 +52,7 @@ Decided:
 - The Eitri mark is on uniforms and vehicles, and its colour follows the role: red on zombies, green on soldiers, white on scientists.
 - Tower searchlights never reach a closed place.
 - Sala de Servidores is closed and dark.
-- Six upright sirens sit on the Base Militar roofs. Their reflectors turn during the round alarm at the first zombie’s rise and again when the reboot terminal unlocks. High and low graphics also show two sweeping red beams per siren. Eight bracket-mounted beacons mark S1–S4.
+- Six upright sirens sit on the Base Militar roofs. Their reflectors turn during the round alarm at the first zombie’s rise and again when the reboot terminal unlocks. High and low graphics also show two sweeping red beams per siren. Eight bracket-mounted beacons mark Ring 3–Ring 0.
 - Assets stand well apart, crates are pallets, and signs mark restricted areas.
 - Wall slime looks liquid, like the lava of Forja: Vulcão.
 - Each kind of damage has its own symbol.
@@ -76,7 +77,7 @@ Decided:
 - Each lift key has one job: the key that goes down always goes down.
 - A good event is hidden in the mines and underground.
 
-Chosen: the lift keys are `Q` up, `E` down and `F` call, as in the preview (the owner found `I`, `,` and `L` bad to reach), all remappable. They work only at a lift (`atLift` in `client/src/game/bindings.ts`). The two side rooms of S1 open to the hall. The preview had left them shut, with the red card inside.
+Chosen: the lift keys are `Q` up, `E` down and `F` call, as in the preview (the owner found `I`, `,` and `L` bad to reach), all remappable. They work only at a lift (`atLift` in `client/src/game/bindings.ts`). The two side rooms of Ring 3 open to the hall. The preview had left them shut, with the red card inside.
 
 ## Doors and cards
 
@@ -93,9 +94,9 @@ Chosen:
 | Card | Opens |
 | --- | --- |
 | Red | infirmary |
-| Yellow | morgue, lift down to S3 |
+| Yellow | morgue, lift down to Ring 1 |
 | Blue | warehouse and armoury |
-| Command | everything, lift down to S4 |
+| Root | everything, lift down to Ring 0 |
 
 One card of each kind is dealt to a new place every round, and each can always be reached. Leaving a room never asks for a card. The reactor, laboratory, barracks and bunker have none. A beam of light marks a card on the floor, because the owner could not find one.
 

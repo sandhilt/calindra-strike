@@ -36,13 +36,13 @@ const noTick = { survivor: true, tick: 0 } as const;
 
 test('the missing line names the first thing the round still needs, in the order of the brief', () => {
   const base = freshState();
-  assert.equal(missingLine(viewOf(base), noTick), 'Falta: reiniciar o sistema no terminal');
+  assert.equal(missingLine(viewOf(base), noTick), 'Falta: sudo reboot no terminal');
 
   const rebooted = viewOf({ ...base, rebooted: true });
-  assert.equal(missingLine(rebooted, noTick), 'Falta: chamar o helicóptero com o código vermelho');
+  assert.equal(missingLine(rebooted, noTick), 'Falta: chamar o helicóptero com o KERNEL PANIC');
 
   const satelliteDown = viewOf({ ...base, rebooted: true, satellite: { ...base.satellite, status: 'down', reason: 'storm' } });
-  assert.equal(missingLine(satelliteDown, noTick), 'Falta: chamar o helicóptero com o código vermelho (o satélite está fora do ar)');
+  assert.equal(missingLine(satelliteDown, noTick), 'Falta: chamar o helicóptero com o KERNEL PANIC (o satélite está fora do ar)');
 
   const called = viewOf({ ...base, rebooted: true, helicopter: { phase: 'called', sinceTick: 4 } });
   assert.equal(missingLine(called, noTick), 'Resgate a caminho');
@@ -63,9 +63,9 @@ test('the repair names the part, the fuel, the civilians, then the boarding and 
   assert.equal(missingLine(fuel, noTick), 'Falta abastecer: tanque em 70%');
 
   const full = { ...base, rebooted: true, supplies: { ...base.supplies, percent: 100 }, helicopter: { phase: 'ok' as const, sinceTick: 0, breakAtTick: 9000, takeOffAtTick: null } };
-  assert.equal(missingLine(viewOf(full), noTick), 'Faltam 8 civis');
+  assert.equal(missingLine(viewOf(full), noTick), 'Faltam 8 processos órfãos');
   const oneLeft = { ...full, civilians: { ...full.civilians, civilians: full.civilians.civilians.map((c, i) => (i === 0 ? c : { ...c, status: 'aboard' as const })) } };
-  assert.equal(missingLine(viewOf(oneLeft), noTick), 'Falta 1 civil');
+  assert.equal(missingLine(viewOf(oneLeft), noTick), 'Falta 1 processo órfão');
 
   const boarding = { ...full, civilians: { ...full.civilians, civilians: full.civilians.civilians.map((c) => ({ ...c, status: 'aboard' as const })) } };
   assert.equal(missingLine(viewOf(boarding), noTick), 'Tudo pronto: embarque no heliporto para decolar');
@@ -102,7 +102,7 @@ test('the escape choice the hint shows is the one USE would make at that spot', 
 
 test('notices: the Code Red line tells where the helicopter stands, own actions only for the viewer, and a crowd is one sound per gap', () => {
   const calling = escapeNotice({ k: 'code-red', by: 1, post: 0, helicopter: 'calling' }, 1);
-  assert.equal(calling?.text, 'CÓDIGO VERMELHO! Dutos fechados, torretas armando, helicóptero a caminho.');
+  assert.equal(calling?.text, 'KERNEL PANIC! Dutos fechados, OOM Killer armando, helicóptero a caminho.');
   assert.equal(calling?.sound, 'siren');
   assert.equal(escapeNotice({ k: 'fuel-filled', by: 2 }, 1), null);
   assert.equal(escapeNotice({ k: 'fuel-filled', by: 1 }, 1)?.text, 'Galão cheio. Leve-o ao helicóptero.');

@@ -64,7 +64,7 @@ describe('the base map runs its doors, cards and lifts through the game', () => 
     const { game, players, run, events } = setup(2);
     const [zombie, other] = players;
     zombie.team = ZOMBIE_TEAM;
-    const index = barriers.findIndex((b) => b.kind === 'grille' && b.name === 'do S2' && b.x > 0);
+    const index = barriers.findIndex((b) => b.kind === 'grille' && b.name === 'do Ring 2' && b.x > 0);
     const def = barriers[index];
     standAt(zombie, def.x + 5, def.y, def.z);
     for (let t = 0; t < BARRIER_HEALTH_SECONDS * TICK_RATE + 20; t++) {

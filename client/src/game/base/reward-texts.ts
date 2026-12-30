@@ -48,7 +48,7 @@ export function rewardNotice(event: RewardEvent, viewer: number): RewardNotice |
         case 'hit': return notice('Acertou o ritmo do reator.', 'good');
         case 'miss': return notice('O ponteiro passou do verde. O reator esquentou.', 'warn');
         case 'sample': return notice('O ser se acalmou. Leve a amostra e o boro ao reator.', 'good');
-        case 'stable': return notice('Reator estável! Torretas sem superaquecer por 120 s e você imune por 60 s.', 'good');
+        case 'stable': return notice('Reator estável! OOM Killer sem superaquecer por 120 s e você imune por 60 s.', 'good');
       }
     default:
       return assertNever(event);

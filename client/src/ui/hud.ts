@@ -17,6 +17,7 @@ import { paintLaptopOverlay, type LaptopOverlayScene } from '../game/laptop/over
 import type { BombActivity } from '../game/spectate/activity.ts';
 import { CAMERA_MODE_LABEL, type CameraMode } from '../game/spectate/camera.ts';
 import type { SpectatorAction } from '../game/spectate/controls.ts';
+import { zombieName } from '../game/zombie.ts';
 import { boardTotals, spectatorStrip, totalsLabel, watchingLabel, watchTint, type SpectatorRow } from '../game/spectate/board.ts';
 import type { ScopeOverlay } from '../game/render/ads-view.ts';
 import { markerLook } from '../game/render/accent.ts';
@@ -55,6 +56,8 @@ export interface ScoreRow {
   bot: boolean;
   /** Out of the round in LMS or Gincana (`isFallen`); the row fades. */
   fallen?: boolean;
+  /** A zombie process zombie: its name carries `<defunct>` on the board. */
+  zombie?: boolean;
 }
 
 /** The custom properties `setMarkerAccent` sets on the markers container; `styles.css` falls back to the lime without them. */
@@ -1248,7 +1251,7 @@ export class Hud {
       const line = (r: ScoreRow, i: number) =>
         h('tr', { class: [r.me ? 'me' : '', r.fallen ? 'fallen' : ''].join(' ').trim() }, [
           h('td', { text: String(i + 1) }),
-          h('td', {}, [h('span', { class: 'pdot', style: `background:${r.color}` }), r.name]),
+          h('td', {}, [h('span', { class: 'pdot', style: `background:${r.color}` }), zombieName(r.name, r.zombie === true)]),
           h('td', { text: String(r.points ?? r.kills) }),
           h('td', { text: String(r.deaths) }),
           h('td', { text: String(r.hs) }),

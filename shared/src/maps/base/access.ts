@@ -7,15 +7,15 @@ import type { BaseAccess, CardSpot } from '../../base/access.ts';
 const CARD_SPOTS: readonly CardSpot[] = [
   { card: 'blue', name: 'no reator', x: 1232, y: 0, z: -366.8, h: 58 },
   { card: 'blue', name: 'no laboratório', x: -1232, y: 0, z: 366.8, h: 58 },
-  { card: 'red', name: 'no S1, lado leste', x: 560, y: -200, z: 154, h: 50 },
-  { card: 'red', name: 'no S1, lado oeste', x: -560, y: -200, z: -154, h: 50 },
+  { card: 'red', name: 'no Ring 3, lado leste', x: 560, y: -200, z: 154, h: 50 },
+  { card: 'red', name: 'no Ring 3, lado oeste', x: -560, y: -200, z: -154, h: 50 },
   { card: 'yellow', name: 'no armazém', x: 2184, y: 0, z: 140, h: 50 },
   { card: 'yellow', name: 'no arsenal', x: -2184, y: 0, z: -140, h: 50 },
-  { card: 'yellow', name: 'no S2, lado leste', x: 420, y: -420, z: -350, h: 50 },
-  { card: 'yellow', name: 'no S2, lado oeste', x: -420, y: -420, z: 350, h: 50 },
+  { card: 'yellow', name: 'no Ring 2, lado leste', x: 420, y: -420, z: -350, h: 50 },
+  { card: 'yellow', name: 'no Ring 2, lado oeste', x: -420, y: -420, z: 350, h: 50 },
   { card: 'master', name: 'no necrotério', x: -168, y: 0, z: 1666, h: 50 },
-  { card: 'master', name: 'no S3, lado leste', x: 490, y: -640, z: 280, h: 50 },
-  { card: 'master', name: 'no S3, lado oeste', x: -490, y: -640, z: -280, h: 50 },
+  { card: 'master', name: 'no Ring 1, lado leste', x: 490, y: -640, z: 280, h: 50 },
+  { card: 'master', name: 'no Ring 1, lado oeste', x: -490, y: -640, z: -280, h: 50 },
 ];
 
 /** Stops of the lift that ask for a card to ride down into them: S3 yellow, S4 master (the comando opens every lift). */

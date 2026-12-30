@@ -11,6 +11,7 @@ import { festiveGeometry, festiveKitFor } from './festive-kits.ts';
 import { outfitKitFor, outfitParts } from './outfit-kits.ts';
 import { clothBox, clothMaterialParams, markTexture, UNIFORMS, type Uniform, uniformGear, type UniformId } from './uniforms.ts';
 import { vestGeometry } from './vest.ts';
+import { zombieName } from '../zombie.ts';
 import { avatarHand } from '../shield-view.ts';
 
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -306,6 +307,7 @@ export class Avatar {
   private readonly knees: THREE.Group[] = [];
   /** Whether this figure is on the viewer's team, which decides the shape of its tag (see `setAlly`). */
   private ally = false;
+  private zombie = false;
 
   readonly name: string;
   readonly color: string;
@@ -623,9 +625,20 @@ export class Avatar {
   setAlly(ally: boolean): void {
     if (ally === this.ally) return;
     this.ally = ally;
+    this.redrawTag();
+  }
+
+  /** Adds `<defunct>` after the name of a zombie process zombie (`zombieName`). Redraws only when it changes. */
+  setZombie(zombie: boolean): void {
+    if (zombie === this.zombie) return;
+    this.zombie = zombie;
+    this.redrawTag();
+  }
+
+  private redrawTag(): void {
     const material = this.tag.material as THREE.SpriteMaterial;
     const replaced = material.map;
-    material.map = nameTexture(this.name, this.color, ally);
+    material.map = nameTexture(zombieName(this.name, this.zombie), this.color, this.ally);
     material.needsUpdate = true;
     replaced?.dispose();
   }

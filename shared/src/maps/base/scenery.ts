@@ -253,7 +253,7 @@ const AUTHORED_SIGNS: readonly AuthoredSign[] = [
     yaw: PI / 2,
     width: 84,
   },
-  { id: 'machine-turrets', kind: 'shock', title: 'PAINEL', subtitle: 'Torretas deste lado', x: scale(1184) - WALL_OFFSET, y: 146, z: scale(237), yaw: -PI / 2, width: 72 },
+  { id: 'machine-turrets', kind: 'shock', title: 'PAINEL', subtitle: 'OOM Killer deste lado', x: scale(1184) - WALL_OFFSET, y: 146, z: scale(237), yaw: -PI / 2, width: 72 },
   { id: 'machine-vent', kind: 'shock', title: 'VENTILAÇÃO', subtitle: 'Zumbi rastejando', x: scale(816) - WALL_OFFSET, y: 68, z: scale(240), yaw: -PI / 2, width: 56 },
 
   // Warehouse (half 0) / Armoury (half 1)
@@ -313,7 +313,7 @@ const AUTHORED_SIGNS: readonly AuthoredSign[] = [
 
   // S2 underground: liquid nitrogen (y = -420..-260)
   { id: 's2-n2', kind: 'restricted', title: 'NITROGÊNIO LÍQUIDO', subtitle: 'Risco de asfixia e congelamento', x: scale(250) - WALL_OFFSET, y: -320, z: scale(40), yaw: -PI / 2, width: 110 },
-  { id: 's2-cool', kind: 'shock', title: 'RESFRIAMENTO', subtitle: 'S2: mantenha a porta fechada', x: scale(266) + WALL_OFFSET, y: -320, z: scale(-40), yaw: PI / 2, width: 96 },
+  { id: 's2-cool', kind: 'shock', title: 'RESFRIAMENTO', subtitle: 'Ring 2: mantenha a porta fechada', x: scale(266) + WALL_OFFSET, y: -320, z: scale(-40), yaw: PI / 2, width: 96 },
 
   // S3 underground: radioactive waste & fuel pool (y = -640..-480)
   { id: 's3-waste', kind: 'radiation', title: 'REJEITOS', subtitle: 'Não abrir, não cheirar', x: scale(250) - WALL_OFFSET, y: -540, z: scale(40), yaw: -PI / 2, width: 110 },

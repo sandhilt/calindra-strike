@@ -75,7 +75,7 @@ test('a card door opens for its card, or the master card, and refuses from outsi
 });
 
 test('a zombie pries a grille but gets nothing from a panel or a card door', () => {
-  const grille = index('grille', 'do S2', 121);
+  const grille = index('grille', 'do Ring 2', 121);
   const def = barriers[grille];
   const pry = useChoice(table, world(), zombie(def.x + 5, def.y, def.z));
   assert.deepEqual(pry?.answer, { kind: 'pry', index: grille });
@@ -97,7 +97,7 @@ test('a lying card is taken on a press, and nothing is taken by a zombie', () =>
 });
 
 test('a rival USE action nearer than the place wins the press', () => {
-  const grille = index('grille', 'do S2', 121);
+  const grille = index('grille', 'do Ring 2', 121);
   const def = barriers[grille];
   const user = zombie(def.x + 20, def.y, def.z);
   assert.ok(useChoice(table, world(), user));

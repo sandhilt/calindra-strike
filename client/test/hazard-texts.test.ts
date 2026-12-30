@@ -39,7 +39,7 @@ test('the flood, the quake, the lava, the duct and the nitrogen leak say their r
   assert.equal(text({ kind: 'lava', phase: 'erupted' }), 'A lava está subindo pelas bocas de lobo! Suba numa plataforma ou no elevador.');
   assert.equal(text({ kind: 'lava', phase: 'cooled' }), 'A água endureceu a lava');
   assert.equal(text({ kind: 'duct', phase: 'started', spot: 0, ductKind: 'steam' }), 'Vapor fervendo no duto! Espere o intervalo para passar');
-  assert.equal(text({ kind: 'nitrogen', phase: 'leaked', room: 0 }), 'VAZAMENTO DE NITROGÊNIO no S2! Saia da sala de resfriamento.');
+  assert.equal(text({ kind: 'nitrogen', phase: 'leaked', room: 0 }), 'VAZAMENTO DE NITROGÊNIO no Ring 2! Saia da sala de resfriamento.');
   assert.equal(text({ kind: 'shock', phase: 'loose', spot: 0 }), 'CABO SOLTO! Saia da poça e desligue a caixa de disjuntores na parede');
   assert.equal(text({ kind: 'shock', phase: 'cut', spot: 0 }), 'Disjuntor desligado. A poça está segura.');
 });

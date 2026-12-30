@@ -7,7 +7,7 @@ import type { Vec3 } from './math.ts';
 import type { PlayerState } from './sim.ts';
 import { WEAPON, type WeaponId } from './weapons.ts';
 
-/** The two sides of zombie process: Task Manager Force and Tsunami de zumbis. */
+/** The two sides of zombie process: Task Manager Force and Fork Bomb. */
 export const SURVIVOR_TEAM = 0;
 export const ZOMBIE_TEAM = 1;
 

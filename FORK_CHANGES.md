@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- Zombie process texts follow the owner's 2026-12-30 names (texts only, protocol stays 66): Fork Bomb for the Tsunami de zumbis side, `fork() em N% (infecção)` for the meter, `<defunct>` after a zombie's name on the tag and the Tab board (`zombieName`, `render/avatar.ts`, `hud.ts`), `wait() (antídoto)`, KERNEL PANIC for Code Red, the OOM Killer for the turrets, processos órfãos for the civilians, `sudo reboot` at the terminal, the root card, and Ring 3 to Ring 0 for floors S1 to S4 (`maps/base/index.ts`, the door and access names, the lookups by name in tests). The old names are in docs/zombie-mode.md.
+
 - The zombie mode is called **zombie process** in the lobby, the vote, the brief and the docs, in place of its Portuguese name. The mode id is still `zumbi` (`MODE_LABEL`, `client/src/game/mode-brief.ts`).
 - Civilians of the Base Militar escape turn to face their walk. The avatar faces (-sin yaw, -cos yaw), so the yaw is `atan2(-dx, -dz)` (`walkYaw` in `render/walk-facing.ts`, tests in `client/test/walk-facing.test.ts`). Client only.
 - Base Militar pumps and drums are solid: the six pumps and all 68 drums, casks included, get invisible boxes sized from their models (`furniture.ts`, `bodySolid`). A tipped cask is drawn by the hazard view with the drum model and lies over its own spot (`caskPose`), so no box stands empty. The two cask spots beside the containers move 4.2 units inwards onto their drums (`hazards.ts`). `base-solids.test.ts` walks into each body from four sides (a pile of casks with no open side has to be boxed in) and checks that spawns, duct mouths, antidote cabinets and the CTF bases stay on one route from the terminal.

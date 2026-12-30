@@ -20,14 +20,14 @@ export function escapeAnswerLine(choice: EscapeChoice, table: BaseEscape, state:
   switch (choice.answer) {
     case 'toggle-console': {
       const side = table.consoles[ref.kind === 'console' ? ref.index : 0].side;
-      return `${key} ${state.turrets.consoles[side].wanted ? 'desliga' : 'liga'} as torretas ${SIDE_NAME[side]}`;
+      return `${key} ${state.turrets.consoles[side].wanted ? 'desliga' : 'liga'} o OOM Killer ${SIDE_NAME[side]}`;
     }
     case 'restart-turret': {
       const side = table.turrets[ref.kind === 'turret' ? ref.index : 0].side;
-      return `${key} reinicia a torreta ${SIDE_NAME[side]}`;
+      return `${key} reinicia a torreta do OOM Killer ${SIDE_NAME[side]}`;
     }
     case 'activate-code-red':
-      return `${key} aciona o CÓDIGO VERMELHO`;
+      return `${key} aciona o KERNEL PANIC`;
     case 'align-satellite':
       return state.satellite.aligningBy === input.viewer
         ? `${key} trava o eixo ${state.satellite.axis}/2`
@@ -48,7 +48,7 @@ export function escapeAnswerLine(choice: EscapeChoice, table: BaseEscape, state:
     case 'last-call':
       return `${key} embarca no helicóptero`;
     case 'call-civilian':
-      return `${key} chama o civil`;
+      return `${key} chama o processo órfão`;
   }
 }
 
@@ -79,11 +79,11 @@ export function missingWords(need: EscapeNeed, survivor: boolean): string | null
   if (!survivor) return null;
   switch (need.kind) {
     case 'reboot':
-      return 'Falta: reiniciar o sistema no terminal';
+      return 'Falta: sudo reboot no terminal';
     case 'call':
       return need.satelliteDown
-        ? 'Falta: chamar o helicóptero com o código vermelho (o satélite está fora do ar)'
-        : 'Falta: chamar o helicóptero com o código vermelho';
+        ? 'Falta: chamar o helicóptero com o KERNEL PANIC (o satélite está fora do ar)'
+        : 'Falta: chamar o helicóptero com o KERNEL PANIC';
     case 'en-route':
       return 'Resgate a caminho';
     case 'satellite':
@@ -95,11 +95,11 @@ export function missingWords(need: EscapeNeed, survivor: boolean): string | null
     case 'explode':
       return 'O helicóptero vai explodir: saia do heliporto';
     case 'burning':
-      return 'Helicóptero em chamas: chame outro com o código vermelho';
+      return 'Helicóptero em chamas: chame outro com o KERNEL PANIC';
     case 'fuel':
       return `Falta abastecer: tanque em ${need.percent}%`;
     case 'civilians':
-      return need.left === 1 ? 'Falta 1 civil' : `Faltam ${need.left} civis`;
+      return need.left === 1 ? 'Falta 1 processo órfão' : `Faltam ${need.left} processos órfãos`;
     case 'last-call':
       return `Decolagem em ${need.secondsLeft} s: fiquem no heliporto`;
     case 'board':

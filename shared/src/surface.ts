@@ -6,6 +6,7 @@ export type Surface = 'ground' | 'concrete' | 'plaster' | 'brick' | 'tile' | 'me
 
 export const SURFACE_OF: Readonly<Record<BaseMat, Surface>> = {
   ground: 'ground',
+  sand: 'ground',
   concrete: 'concrete',
   charcoal: 'concrete',
   basalt: 'concrete',

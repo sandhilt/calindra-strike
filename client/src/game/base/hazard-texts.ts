@@ -1,5 +1,5 @@
 import {
-  SHORT_TIMING, SPILL_TIMING, hazardChoice,
+  MINE_CLOSE_UNITS, SHORT_TIMING, SPILL_TIMING, hazardChoice, minesNear,
   type BarrierBox, type BaseHazards, type BodyHazard, type DuctKind, type HazardChoice, type HazardEvent, type HazardState, type HazardUser,
   type SealTiming, type Vec3,
 } from '@calindra-strike/shared';
@@ -113,6 +113,13 @@ export function hazardCountdownLine(state: HazardState, places: BaseHazards): st
   const spill = state.spill;
   if (spill.phase !== 'idle') return sealCountdown(spill.phase, spill.age, spill.room, places, SPILL_TIMING, 'spill');
   return null;
+}
+
+/** The warning of a mine near the viewer's feet, or null when there is none. It names no direction: the player has to look down. */
+export function mineWarning(state: HazardState, places: BaseHazards, at: Vec3): string | null {
+  const [nearest] = minesNear(places.mines, state.mines, at);
+  if (!nearest) return null;
+  return nearest.distance < MINE_CLOSE_UNITS ? 'MINA NO SEU PÉ!' : 'Mina por perto. Olhe para o chão.';
 }
 
 function sealCountdown(

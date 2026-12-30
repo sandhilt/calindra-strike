@@ -22,6 +22,8 @@ export type BaseMat =
   | 'crate'
   /** Stacked burlap bags, for low field walls. */
   | 'sandbag'
+  /** Open desert: the ground without the slab joints. */
+  | 'sand'
   | 'container'
   | 'lime'
   | 'lamp'
@@ -236,6 +238,8 @@ export interface MapDef {
   name: string;
   subtitle: string;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  /** The part inside the outer walls, on a map whose ground goes on beyond them. Rounds open there and survivor bots stay in it. */
+  yard?: MapDef['bounds'];
   dropArea: { minX: number; maxX: number; minZ: number; maxZ: number };
   /** Debug defusion bases by team, authored at their walking surface. */
   defuseBases?: readonly [BombPoint, BombPoint];

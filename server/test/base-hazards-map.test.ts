@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CollisionWorld, getMaps, type Vec3 } from '@calindra-strike/shared';
+import { CollisionWorld, getMaps, inYard, type Vec3 } from '@calindra-strike/shared';
 import { BASE_HAZARDS, type HazardRoom } from '../../shared/src/maps/base/hazards.ts';
 import { scale } from '../../shared/src/maps/base/geometry.ts';
 import { insideBox, restingBarrier } from '../../shared/src/base/barriers.ts';
@@ -238,11 +238,11 @@ test('every pool rises over a floor people walk on, and the lakes hold water whe
 });
 
 test('each mine lies outside the walls on the sand, and no two overlap', () => {
-  const inside = BASE_HAZARDS.mines.filter((m) => Math.abs(m.x) <= map.bounds.maxX && Math.abs(m.z) <= map.bounds.maxZ);
+  const inside = BASE_HAZARDS.mines.filter((m) => inYard(map, m));
   assert.deepEqual(inside, [], 'mines inside the walls');
   for (const mine of BASE_HAZARDS.mines) {
     assert.equal(mine.y, 0, `mine at ${position(mine)} is not on the sand`);
-    assert.equal(world.groundBelow(mine.x, 1, mine.z, PLAYER_RADIUS), -Infinity, `a structure lies under the mine at ${position(mine)}`);
+    assert.equal(world.groundBelow(mine.x, 1, mine.z, PLAYER_RADIUS), 0, `no open sand under the mine at ${position(mine)}`);
   }
   let closest = Infinity;
   for (let i = 0; i < BASE_HAZARDS.mines.length; i++) {

@@ -6,7 +6,7 @@ import type { Vec3 } from '../math.ts';
  * blocks depends only on its state and the tick, so the server and every client's prediction agree on it, as they do on
  * a lift's doorways.
  */
-export type BarrierKind = 'panel' | 'auto' | 'card' | 'fire' | 'grille';
+export type BarrierKind = 'panel' | 'auto' | 'card' | 'fire' | 'grille' | 'gate';
 export type CardId = 'blue' | 'red' | 'yellow' | 'master';
 
 export interface BarrierDef extends Vec3 {
@@ -59,6 +59,8 @@ export const BARRIER_RULES: Readonly<Record<BarrierKind, BarrierRule>> = {
   card: { speed: 1.6, blocksUpTo: 0.7, startsOpen: false, reach: 112, powered: true, breakable: true, clearance: 24 },
   auto: { speed: 2.6, blocksUpTo: 0.7, startsOpen: false, reach: 0, powered: false, breakable: false, clearance: 0 },
   fire: { speed: 1.6, blocksUpTo: 0.7, startsOpen: true, reach: 0, powered: false, breakable: false, clearance: 0 },
+  // A vehicle gate is wide, so it is worked from further away and moves slowly.
+  gate: { speed: 0.45, blocksUpTo: 0.7, startsOpen: false, reach: 230, powered: true, breakable: true, clearance: 24 },
   grille: { speed: 3, blocksUpTo: 0.4, startsOpen: false, reach: 78, powered: false, breakable: true, clearance: 22 },
 };
 
@@ -145,7 +147,7 @@ export function useBarrier(def: BarrierDef, state: BarrierState, user: BarrierUs
   if (state.sealed) return { kind: 'refused', why: 'sealed' };
   if (rule.powered && !powered) return { kind: 'refused', why: 'power' };
   if (state.open) {
-    if (distance(def, user) < rule.clearance) return { kind: 'refused', why: 'doorway' };
+    if (distance(def, user) < rule.clearance || (def.kind === 'gate' && inDoorway(def, user))) return { kind: 'refused', why: 'doorway' };
     return { kind: 'moved', state: { ...headed(def, state, false, tick), health: BARRIER_HEALTH_SECONDS } };
   }
   const opened = { ...headed(def, state, true, tick), sensed: tick };

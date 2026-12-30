@@ -8,10 +8,10 @@ import { BASE_ESCAPE } from './escape.ts';
 import { BASE_HAZARDS } from './hazards.ts';
 import { BASE_REWARDS } from './rewards.ts';
 import { BASE_SCENERY } from './scenery.ts';
-import { BaseGeometry, scale, tintFor, DARK_CONCRETE } from './geometry.ts';
+import { BASE_HALF_X, BASE_HALF_Z, BaseGeometry, DARK_CONCRETE, DESERT_HALF_X, DESERT_HALF_Z, scale, tintFor } from './geometry.ts';
 import { addMine } from './mine.ts';
 import { addRooms } from './rooms.ts';
-import { addShell, BASE_HALF_X, BASE_HALF_Z } from './shell.ts';
+import { addShell } from './shell.ts';
 import { addUnderground } from './underground.ts';
 
 const STOPS = [-860, -640, -420, -200, 0] as const;
@@ -159,10 +159,10 @@ export function buildBase(): MapDef {
   addFieldRadios(b, BASE_ESCAPE.radios);
   addEquipmentSolids(b);
 
-  const bounds = { minX: -BASE_HALF_X, maxX: BASE_HALF_X, minZ: -BASE_HALF_Z, maxZ: BASE_HALF_Z };
+  const around = (x: number, z: number) => ({ minX: -x, maxX: x, minZ: -z, maxZ: z });
   return {
     id: 'base', name: 'Base Militar', subtitle: 'Quarentena no deserto', onFootOnly: true, weather: 'desert',
-    bounds, dropArea: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }, dropHeight: 0, airdropPoints: [],
+    bounds: around(DESERT_HALF_X, DESERT_HALF_Z), yard: around(BASE_HALF_X, BASE_HALF_Z), dropArea: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }, dropHeight: 0, airdropPoints: [],
     terminal: ORIGIN, escape: { ...ORIGIN, y: HELIPAD_Y }, antidotes: b.antidotes,
     ductMouths: b.props.filter(GRILLE), barriers: BASE_BARRIERS, access: BASE_ACCESS, rescue: BASE_ESCAPE, scenery: BASE_SCENERY, hazards: BASE_HAZARDS, rewards: BASE_REWARDS,
     flagBases: FLAG_BASES, restaurants: b.restaurants, seats: b.seats,

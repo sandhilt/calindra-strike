@@ -8,7 +8,7 @@
  * draws each level as a grid of 128-unit cells: `#` has a speaker within `--near`, `+` one in earshot, `.` none, a space is not walkable.
  */
 import { parseArgs } from 'node:util';
-import { CollisionWorld, STAND_EYE, getMaps, floorAt, type MapDef } from '../shared/src/index.ts';
+import { CollisionWorld, STAND_EYE, getMaps, floorAt, inYard, type MapDef } from '../shared/src/index.ts';
 import { NavGrid } from '../server/src/nav.ts';
 import { walkableNodes } from './sightlines.ts';
 
@@ -43,7 +43,8 @@ export interface Reach {
 
 export function reaches(map: MapDef, nav: NavGrid): Reach[] {
   const speakers = map.props.filter((p) => p.kind === 'speaker');
-  return walkableNodes(nav, map).map((n) => {
+  // Nobody hangs a speaker in the minefield outside the walls.
+  return walkableNodes(nav, map).filter((n) => inYard(map, n)).map((n) => {
     const eye = n.y + EYE_UNITS;
     let nearest = Infinity;
     for (const s of speakers) {

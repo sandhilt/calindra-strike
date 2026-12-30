@@ -512,7 +512,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
         bk.uv.push(u, v);
         // cheap ambient occlusion: darken the bottom of vertical faces
         let ao = 1;
-        if (f.n[1] === 0 && b.mat !== 'ground' && b.mat !== 'carpet') ao = p[1] <= b.min.y + 0.01 ? (h > 120 ? 0.62 : 0.72) : 1;
+        if (f.n[1] === 0 && b.mat !== 'ground' && b.mat !== 'sand' && b.mat !== 'carpet') ao = p[1] <= b.min.y + 0.01 ? (h > 120 ? 0.62 : 0.72) : 1;
         if (f.n[1] === -1) ao = 0.55;
         bk.col.push(ao * tint.r, ao * tint.g, ao * tint.b);
       });

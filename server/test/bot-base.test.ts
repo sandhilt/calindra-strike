@@ -123,6 +123,10 @@ describe('the door toll a route pays', () => {
   it('prices a door a person opens, and a door with no power or sealed shut as impassable', () => {
     const opens = doorToll(panel, closed, person);
     assert.ok(opens > 0 && Number.isFinite(opens), 'a panel a person can open costs a toll');
+    const gate = barriers.find((def) => def.kind === 'gate')!;
+    assert.equal(doorToll(gate, { ...closed, open: true, from: 1 }, { ...person, indoors: true }), Infinity, 'a survivor bot stays out of the minefield');
+    assert.ok(Number.isFinite(doorToll(gate, closed, person)), 'one caught outside can come back in');
+    assert.ok(Number.isFinite(doorToll(gate, closed, { ...person, zombie: true })), 'a zombie follows its prey out');
     assert.equal(doorToll(panel, closed, { ...person, powered: false }), Infinity, 'a panel has no power to open it');
     assert.equal(doorToll(panel, { ...closed, sealed: true }, person), Infinity, 'a sealed door stays shut for everyone');
     assert.equal(doorToll(grille, closed, person), opens, 'a grille a person opens by USE costs the same toll');

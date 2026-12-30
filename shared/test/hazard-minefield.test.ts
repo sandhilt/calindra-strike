@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   MINE_FUSE_PLAYER_TICKS, MINE_FUSE_SHOT_TICKS, MINE_PLAYER_HP, MINE_REARM_TICKS, MINE_ZOMBIE_HP, RESTING_MINE,
-  shootMine, stepMinefield, type MineBody, type MineSpot, type MineState,
+  minesNear, shootMine, stepMinefield, type MineBody, type MineSpot, type MineState,
 } from '../src/base/hazards/minefield.ts';
 
 /** Two mines in the sand 100 apart (so they chain), and one out past the wall, where zombies set it off. */
@@ -79,4 +79,11 @@ test('a zombie sets off the mines on every side of the base, and none within the
   const mines: MineSpot[] = [{ x: 0, y: 0, z: 2200 }, { x: 0, y: 0, z: -2200 }, { x: -2600, y: 0, z: 0 }, { x: 0, y: 0, z: 1500 }];
   const { events } = stepMinefield(mines, mines.map(() => RESTING_MINE), { bodies: mines.map((at) => zombie(at.x, at.z)), walls: WALLS, random: () => 0 });
   assert.deepEqual(events.filter((e) => e.kind === 'fused').map((e) => e.mine), [0, 1, 2]);
+});
+
+test('the mines near somebody are the ones that can still go off, nearest first', () => {
+  const mines = [{ x: 100, y: 0, z: 0 }, { x: 60, y: 0, z: 0 }, { x: 0, y: 0, z: 40 }, { x: 500, y: 0, z: 0 }];
+  const states: MineState[] = [RESTING_MINE, RESTING_MINE, { phase: 'hidden', left: 9 }, RESTING_MINE];
+  assert.deepEqual(minesNear(mines, states, { x: 0, y: 0, z: 0 }).map((m) => m.distance), [60, 100]);
+  assert.deepEqual(minesNear(mines, states, { x: 0, y: -200, z: 0 }), [], 'not from the tunnels under them');
 });

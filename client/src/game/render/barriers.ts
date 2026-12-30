@@ -102,6 +102,14 @@ type BarrierRig =
     lastLamp: LampState | null;
   };
 
+const GATE_PLATE_COLOR = 0x4a5236;
+const GATE_FRAME_COLOR = 0x2f3527;
+const GATE_BAND_COLOR = 0xffd023;
+const GATE_BAND_DARK_COLOR = 0x17170f;
+const GATE_BANDS = 9;
+/** From the middle of the gate to each face of its pillars, where the keypads hang (units). */
+const GATE_PILLAR_HALF_UNITS = 42;
+
 /** Smoothstep easing: accelerates out of the jamb and settles without lagging behind `barrierOpening`. */
 function smooth(u: number): number {
   const t = u < 0 ? 0 : u > 1 ? 1 : u;
@@ -445,6 +453,29 @@ function buildWallBoxPair(w: number, h: number, d: number, y: number, zCenter: n
   return mergePieces(pieces, false);
 }
 
+/** One leaf of a vehicle gate: a plate with beams, posts and braces, and a hazard band on both faces. `side` is -1 for the left leaf. */
+function buildGateLeaf(side: -1 | 1, width: number, height: number): THREE.BufferGeometry {
+  const builder = new ColoredBuilder();
+  const w = width - 1;
+  const x = side * width / 2;
+  builder.box(w, height - 14, 6, GATE_PLATE_COLOR, { x, y: height / 2, z: 0 });
+  for (const y of [10, height / 2, height - 10]) builder.box(w, 14, 14, GATE_FRAME_COLOR, { x, y, z: 0 });
+  for (const u of [-1, 0, 1]) builder.box(12, height - 8, 13, GATE_FRAME_COLOR, { x: x + u * (w / 2 - 7), y: height / 2, z: 0 });
+  for (const u of [-1, 1]) for (const share of [0.29, 0.73]) {
+    builder.box(6, Math.hypot(w / 2, height * 0.4), 9, GATE_FRAME_COLOR, { x: x + u * w / 4, y: height * share, z: 0, rz: Math.atan2(w / 2 - 10, height * 0.4) * -u });
+  }
+  const band = w / GATE_BANDS;
+  for (const face of [-1, 1]) for (let i = 0; i < GATE_BANDS; i++) {
+    builder.box(band, 13, 5, i % 2 === 1 ? GATE_BAND_COLOR : GATE_BAND_DARK_COLOR, { x: x + (i - (GATE_BANDS - 1) / 2) * band, y: 40, z: face * 5.6 });
+  }
+  return builder.merge();
+}
+
+function buildGateMark(side: -1 | 1, width: number, height: number): THREE.BufferGeometry {
+  return mergePieces([0, Math.PI].map((ry) =>
+    transformGeometry(new THREE.PlaneGeometry(46, 46), { x: side * width / 2, y: height * 0.62, z: ry === 0 ? 8.4 : -8.4, ry })), true);
+}
+
 function buildFireShutterGeometry(width: number, height: number): THREE.BufferGeometry {
   const builder = new ColoredBuilder();
   const slatPitch = height / SHUTTER_SLATS;
@@ -600,6 +631,7 @@ export class BarrierView {
     this.group.add(root);
     if (def.kind === 'grille') return this.buildGrille(def, root);
     if (def.kind === 'fire') return this.buildFire(def, root);
+    if (def.kind === 'gate') return this.buildGate(def, root);
     return this.buildSliding(def, root);
   }
 
@@ -758,6 +790,41 @@ export class BarrierView {
       lastOpening: Number.NaN,
       lastLamp: null,
     };
+  }
+
+  private buildGate(def: BarrierDef, root: THREE.Group): BarrierRig {
+    if (def.along === 'z') root.rotation.y = Math.PI / 2;
+    const leafW = def.width / 2;
+    const metal = this.material('gate-metal', () => new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.6 }));
+    const [left, right] = ([-1, 1] as const).map((side) => {
+      const leaf = new THREE.Group();
+      leaf.name = side < 0 ? 'leaf-left' : 'leaf-right';
+      const body = new THREE.Mesh(this.geometry(`gate-leaf:${side}`, () => buildGateLeaf(side, leafW, def.height)), metal);
+      body.name = 'gate-leaf';
+      body.castShadow = true;
+      body.receiveShadow = true;
+      leaf.add(body);
+      if (typeof document !== 'undefined') {
+        const mark = new THREE.Mesh(this.geometry(`gate-mark:${side}`, () => buildGateMark(side, leafW, def.height)),
+          this.material('gate-mark', () => new THREE.MeshStandardMaterial({ map: markTexture(), color: EITRI_LIME_COLOR, roughness: 0.8, alphaTest: 0.5 })));
+        mark.name = 'eitri-mark';
+        leaf.add(mark);
+      }
+      root.add(leaf);
+      return leaf;
+    });
+    const lamp = this.createLampMaterial();
+    const panelX = def.width / 2 + PANEL_SIDE_OFFSET_UNITS;
+    const keypad = new THREE.Mesh(this.geometry('gate-keypad', () => buildKeypadBody(GATE_PILLAR_HALF_UNITS)),
+      this.material('panel-body', () => new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.5, roughness: 0.52 })));
+    keypad.name = 'keypad';
+    const lampMesh = new THREE.Mesh(this.geometry('gate-lamp', () => buildWallBoxPair(2.6, 1.4, 0.6, 7.4, 4.3, GATE_PILLAR_HALF_UNITS)), lamp);
+    lampMesh.name = 'lamp';
+    for (const mesh of [keypad, lampMesh]) {
+      mesh.position.set(panelX, PANEL_HEIGHT_UNITS, 0);
+      root.add(mesh);
+    }
+    return { motion: 'slide', def, left, right, travel: leafW - SLIDE_MARGIN_UNITS, lamp, lastOpening: Number.NaN, lastLamp: null };
   }
 
   private buildFire(def: BarrierDef, root: THREE.Group): BarrierRig {

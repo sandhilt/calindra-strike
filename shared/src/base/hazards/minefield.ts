@@ -70,6 +70,25 @@ export function shootMine(states: readonly MineState[], mine: number): readonly 
   return states.map((state, i) => (i === mine ? { phase: 'fuse', left: MINE_FUSE_SHOT_TICKS } : state));
 }
 
+/** How near an armed mine is when the HUD warns of it, and when it warns that the next step can be the last. Units (preview). */
+export const MINE_NEAR_UNITS = 170;
+export const MINE_CLOSE_UNITS = 75;
+
+export interface NearMine {
+  readonly at: MineSpot;
+  readonly distance: number;
+}
+
+/** The mines that can still go off within `reach` units of somebody on the ground, nearest first. A spent one is no danger. */
+export function minesNear(mines: readonly MineSpot[], states: readonly MineState[], from: Vec3, reach = MINE_NEAR_UNITS): NearMine[] {
+  return mines
+    .flatMap((at, i): NearMine[] => {
+      const distance = Math.hypot(at.x - from.x, at.z - from.z);
+      return states[i].phase !== 'hidden' && distance < reach && atHeight(at, from, MINE_RAISE_UNITS) ? [{ at, distance }] : [];
+    })
+    .toSorted((a, b) => a.distance - b.distance);
+}
+
 const near = (a: Vec3, b: Vec3, units: number): boolean => Math.hypot(a.x - b.x, a.z - b.z) < units;
 const atHeight = (mine: Vec3, at: Vec3, units: number): boolean => Math.abs(at.y - mine.y) < units;
 

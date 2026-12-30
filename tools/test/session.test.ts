@@ -2592,8 +2592,9 @@ test('every move_to target around and beyond the map is classified by the rules 
     const walkable = new Set(nav.reachableFrom(from).map((n) => n.id));
     const { session } = await playOnMap(index, { x: flag.x, y: 0, z: flag.z });
     const seen = (counts[map.id] = { snapped: 0, solidRefused: 0, unreachable: 0 });
-    for (let x = -2400; x <= 2400; x += 40) {
-      for (let z = -2400; z <= 2400; z += 40) {
+    const edge = { x: Math.max(2400, reach.x + 160), z: Math.max(2400, reach.z + 160) };
+    for (let x = -edge.x; x <= edge.x; x += 40) {
+      for (let z = -edge.z; z <= edge.z; z += 40) {
         // only targets with no grid node within 72 units, so a plain accept is impossible and any accept is a snap
         if (Math.abs(x) <= reach.x && Math.abs(z) <= reach.z) continue;
         const solid = world.withDoorsOpen(() => world.hullOverlaps(x, 0.1, z, STAND_HEIGHT));

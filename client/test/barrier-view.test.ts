@@ -55,6 +55,7 @@ const SAMPLE_DEFS: readonly BarrierDef[] = [
   { kind: 'card', name: 'da enfermaria', x: 408.8, y: 0, z: -1646.4, along: 'z', width: 112, height: 112, card: 'red' },
   { kind: 'fire', name: 'do reator', x: 1153.6, y: 0, z: 0, along: 'z', width: 134.4, height: 96 },
   { kind: 'grille', name: 'do subsolo', x: 730.8, y: 0, z: 975.8, along: 'x', width: 60.2, height: 58 },
+  { kind: 'gate', name: 'leste', x: 2441.6, y: 0, z: 1120, along: 'z', width: 364, height: 244 },
 ];
 
 test('sliding door leaves meet when shut, ease mid-travel and part into the wall when open', (t) => {
@@ -291,7 +292,7 @@ test('Base Militar barriers stay within mesh, sharing, shadow, light and z-fight
   assert.equal(lights, 0, 'barriers add no lights');
 
   const uniqueGeos = new Set<THREE.BufferGeometry>();
-  const leafNames = new Set(['leaf-metal', 'shutter-slats', 'grille-frame', 'grille-louvres']);
+  const leafNames = new Set(['leaf-metal', 'gate-leaf', 'shutter-slats', 'grille-frame', 'grille-louvres']);
   let totalMeshes = 0;
   defs.forEach((def, i) => {
     const meshes = meshesOf(view.group.children[i]);
@@ -305,7 +306,7 @@ test('Base Militar barriers stay within mesh, sharing, shadow, light and z-fight
   });
   assert.ok(uniqueGeos.size < totalMeshes / 3, `geometries are shared (${uniqueGeos.size} unique for ${totalMeshes} meshes)`);
 
-  // Check coplanar z-fighting on all five kinds both shut and open.
+  // Check coplanar z-fighting on every kind both shut and open.
   const five = new BarrierView(SAMPLE_DEFS);
   t.after(() => five.dispose());
   const shutStates = SAMPLE_DEFS.map((def): BarrierState => ({ ...restingBarrier(def), open: false, from: 0, since: 0 }));

@@ -132,6 +132,14 @@ export const TEX: Record<string, () => THREE.CanvasTexture> = {
         g.stroke();
       }
     }),
+  sand: () =>
+    canvasTexture(S, (g, s) => {
+      g.fillStyle = '#b8a283';
+      g.fillRect(0, 0, s, s);
+      blotches(g, s, 26, 0.09, 15);
+      speckle(g, s, 5000, 0.18, 16);
+      speckle(g, s, 1500, 0.12, 17, true);
+    }),
   ground: () =>
     canvasTexture(S, (g, s) => {
       g.fillStyle = '#b8a283';
@@ -436,6 +444,7 @@ export const TEX: Record<string, () => THREE.CanvasTexture> = {
 /** Units of world space covered by one texture repeat (0 = stretch once per face). */
 export const TEX_SCALE: Record<string, number> = {
   ground: 512,
+  sand: 512,
   concrete: 256,
   charcoal: 160,
   metal: 128,

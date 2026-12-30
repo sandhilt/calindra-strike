@@ -22,14 +22,14 @@ function world(open: Partial<BaseWorld> = {}): BaseWorld {
 const person = (x: number, y: number, z: number, held: CardId[] = []): BaseUser => ({ x, y, z, zombie: false, held: new Set(held) });
 const zombie = (x: number, y: number, z: number): BaseUser => ({ x, y, z, zombie: true, held: new Set() });
 
-test('the table has the places a person can work: panel and card doors, grilles, the power panels and lying cards', () => {
+test('the table has the places a person can work: panel and card doors, gates, grilles, the power panels and lying cards', () => {
   const places = interactionsOf(table, world());
   const kinds = places.map((p) => p.ref.kind);
   assert.ok(kinds.includes('barrier') && kinds.includes('panel') && kinds.includes('card'));
   for (const place of places) {
     if (place.ref.kind !== 'barrier') continue;
     const kind = barriers[place.ref.index].kind;
-    assert.ok(kind === 'panel' || kind === 'card' || kind === 'grille', `${kind} doors are not worked by USE`);
+    assert.ok(kind === 'panel' || kind === 'card' || kind === 'grille' || kind === 'gate', `${kind} doors are not worked by USE`);
   }
 });
 

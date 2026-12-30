@@ -1,7 +1,7 @@
 import {
   carrapetaEnemies, isEliminationMode, isTeamMode, type CarrapetaState,
   PLANT_HOLD_MARGIN_UNITS, assignedBombSite, inSiteReach,
-  BTN, PLAYER_RADIUS,
+  BTN, inYard, PLAYER_RADIUS,
   DEFUSE_RADIUS_UNITS,
   type BombPlaces,
   type BombState,
@@ -100,6 +100,8 @@ export interface Crosser {
   readonly zombie: boolean;
   readonly held: readonly CardId[];
   readonly powered: boolean;
+  /** A survivor inside the outer walls: a bot never leaves them for the minefield. */
+  readonly indoors?: boolean;
 }
 
 /**
@@ -107,6 +109,7 @@ export interface Crosser {
  * open or claw it, and Infinity when it stays shut for them. Table-driven on the barrier kind.
  */
 export function doorToll(def: BarrierDef, state: BarrierState, who: Crosser): number {
+  if (def.kind === 'gate' && who.indoors) return Infinity;
   if (state.open) return 0;
   if (state.sealed) return Infinity;
   if (def.kind === 'auto') return 0; // it opens for any body that comes near
@@ -1492,7 +1495,8 @@ export class BotBrain {
   private doorTolls(self: BotAgent, env: BotEnv): number[] {
     const base = env.base;
     if (!base) return [];
-    const who: Crosser = { zombie: self.team === ZOMBIE_TEAM, held: base.held(self.id), powered: base.powered };
+    const zombie = self.team === ZOMBIE_TEAM;
+    const who: Crosser = { zombie, indoors: !zombie && inYard(env.world.map, self.state), held: base.held(self.id), powered: base.powered };
     return (env.world.map.barriers ?? []).map((def, index) => {
       if ((this.doorBans.get(index) ?? -Infinity) > env.tick) return Infinity;
       return doorToll(def, base.barrierStates[index], who);

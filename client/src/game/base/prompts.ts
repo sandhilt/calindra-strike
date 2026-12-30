@@ -41,6 +41,8 @@ function latchLine(def: BarrierDef, use: BarrierUse, input: PromptInput): string
     case 'card':
       if (!opening) return `${input.key} fecha a porta ${def.name}`;
       return use.paid ? `${input.key} passa o cartão na porta ${def.name}` : `${input.key} abre a porta ${def.name} por dentro`;
+    case 'gate':
+      return `${input.key} ${verb} o portão ${def.name}`;
     case 'grille':
       return `${input.key} ${verb} a grade ${def.name}`;
     case 'auto':
@@ -54,8 +56,9 @@ function refusedLine(def: BarrierDef, why: Extract<BarrierUse, { kind: 'refused'
     case 'sealed':
       return 'Porta lacrada: sala em contenção';
     case 'power':
-      return `Porta ${def.name} sem energia`;
+      return def.kind === 'gate' ? `Portão ${def.name} sem energia` : `Porta ${def.name} sem energia`;
     case 'doorway':
+      if (def.kind === 'gate') return 'Saia do vão do portão para fechar';
       return def.kind === 'grille' ? 'Saia da frente da grade para fechar' : 'Saia da frente da porta para fechar';
     case 'card':
       return def.card ? missingCardText(def.name, def.card, input.spot(def.card)) : null;

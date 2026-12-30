@@ -1061,7 +1061,7 @@ function applyDustDevilPull(w: CollisionWorld, s: PlayerState, clockMs: number, 
   if (level <= 0 || s.dropping || s.fallen || s.lift >= 0 || isZombieState(s)) return;
   const height = hullHeight(s);
   if (w.trace(s.x, s.y + height, s.z, 0, 1, 0, 10000)) return;
-  const centres = dustDevilCentres(clockMs / 1000, w.map.bounds);
+  const centres = dustDevilCentres(clockMs / 1000, w.map.yard ?? w.map.bounds);
   let dx = 0;
   let dz = 0;
   for (const centre of centres) {

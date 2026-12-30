@@ -1,5 +1,5 @@
 import {
-  type CollisionWorld, eyeHeight, PLAYER_RADIUS, type PlayerState, spawnScore, STANCE, STAND_HEIGHT, STEP_SIZE, type Vec3,
+  type CollisionWorld, eyeHeight, inYard, PLAYER_RADIUS, type PlayerState, spawnScore, STANCE, STAND_HEIGHT, STEP_SIZE, type Vec3,
   ZOMBIE_SCATTER_RELAX, ZOMBIE_SCATTER_UNITS, ZOMBIE_TSUNAMI_CLEAR_UNITS, ZOMBIE_TSUNAMI_MOUTHS,
 } from '@calindra-strike/shared';
 import { hasLineOfSight, sightHeights } from './bot.ts';
@@ -33,14 +33,14 @@ function mouthSpot(world: CollisionWorld, mouth: Mouth): Footing | null {
 /**
  * Opening places for the survivors of a zombie process round: spread over the floor the terminal stands on, outside the
  * ducts and lift shafts. Each place is a random draw among the spots at least `gap` from every place taken, so people
- * land in different parts of the floor; the gap relaxes (ZOMBIE_SCATTER_RELAX) only when none is left, on a crowded map.
+ * land in different parts of the floor, inside the outer walls; the gap relaxes (ZOMBIE_SCATTER_RELAX) only when none is left, on a crowded map.
  */
 export function scatterFootings(nav: NavGrid, terminal: Vec3, count: number, random: () => number): Footing[] {
   const start = nav.nearestOnFloor(terminal.x, terminal.y, terminal.z);
   if (!start) return [];
   // The grid already excludes lava and places a standing hull at every node.
   const candidates = nav.reachableFrom(start)
-    .filter((n) => n.y === start.y && !nav.inDuct[n.id] && !nav.inShaft(n.x, n.z))
+    .filter((n) => n.y === start.y && inYard(nav.map, n) && !nav.inDuct[n.id] && !nav.inShaft(n.x, n.z))
     .map((node) => ({ node, nearest: Infinity }));
   const spots: Footing[] = [];
   let gap = ZOMBIE_SCATTER_UNITS;

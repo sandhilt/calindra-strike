@@ -2,7 +2,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import { FUEL_POOL } from '../../../../shared/src/maps/base/fuel-pool.ts';
 import { BASE_SCENERY } from '../../../../shared/src/maps/base/scenery.ts';
-import { BASE_HALF_X, BASE_HALF_Z } from '../../../../shared/src/maps/base/shell.ts';
+import { BASE_HALF_X, BASE_HALF_Z, DESERT_HALF_X, DESERT_HALF_Z } from '../../../../shared/src/maps/base/geometry.ts';
 import { ColoredBuilder } from './base-hazard-shared.ts';
 
 const HALF_PI = Math.PI / 2;
@@ -58,8 +58,8 @@ const FENCE_STAKE_HEIGHT_UNITS = 38;
 const FENCE_STAKE_SPACING_UNITS = 110;
 const FENCE_WIRE_HEIGHTS = [18, 33] as const;
 /** The fences run out from the wall on both sides of the road, whose middle is the gate's (units). */
-const FENCE_LENGTH_UNITS = 896;
 const FENCE_START_X = BASE_HALF_X + 105;
+const FENCE_LENGTH_UNITS = DESERT_HALF_X - FENCE_START_X;
 const FENCE_ROAD_HALF_UNITS = 420;
 const GATE_MIDDLE_Z = 1120;
 
@@ -84,6 +84,24 @@ function minefieldEdge(b: ColoredBuilder): void {
     for (let i = 0; i <= spans; i++) stake(b, FENCE_START_X + i * span, z, FENCE_STAKE_HEIGHT_UNITS);
     for (const y of FENCE_WIRE_HEIGHTS) b.box(FENCE_LENGTH_UNITS, 1, 1, FENCE_WIRE_COLOR, { x: FENCE_START_X + FENCE_LENGTH_UNITS / 2, y, z });
     for (let i = 0; i < spans; i++) b.box(15, 11, 0.4, FLAG_COLOR, { x: FENCE_START_X + (i + 0.5) * span, y: 27, z });
+  }
+}
+
+const EDGE_STAKE_HEIGHT_UNITS = 72;
+const EDGE_WIRE_HEIGHTS = [16, 34, 52, 68] as const;
+/** The far fence stands this far past the last step a player can take, so nobody walks through it (units). */
+const EDGE_OUT_UNITS = 20;
+
+/** The barbed wire that closes the desert where the map ends, along two sides; the other half has the other two. */
+function desertEdge(b: ColoredBuilder): void {
+  const [x, z] = [DESERT_HALF_X + EDGE_OUT_UNITS, DESERT_HALF_Z + EDGE_OUT_UNITS];
+  const spansX = Math.round(2 * x / FENCE_STAKE_SPACING_UNITS);
+  const spansZ = Math.round(2 * z / FENCE_STAKE_SPACING_UNITS);
+  for (let i = 0; i < spansX; i++) stake(b, -x + 2 * x * i / spansX, -z, EDGE_STAKE_HEIGHT_UNITS);
+  for (let i = 0; i < spansZ; i++) stake(b, x, -z + 2 * z * i / spansZ, EDGE_STAKE_HEIGHT_UNITS);
+  for (const y of EDGE_WIRE_HEIGHTS) {
+    b.box(2 * x, 1, 1, FENCE_WIRE_COLOR, { x: 0, y, z: -z });
+    b.box(1, 1, 2 * z, FENCE_WIRE_COLOR, { x, y, z: 0 });
   }
 }
 
@@ -174,12 +192,12 @@ const SAND_COLOR = 0x9c8b6c;
 const SAND_HALF_UNITS = 4400;
 const SAND_DROP_UNITS = 0.5;
 
-/** The desert floor outside the walls. Without it a view from the helicopter saw the tunnels through the sky. */
+/** The desert floor past the sand people can walk on, which the map builds. Without it a view from the helicopter saw the tunnels through the sky. */
 function desertFloor(): THREE.BufferGeometry {
   const square = (halfX: number, halfZ: number) => [[-halfX, -halfZ], [halfX, -halfZ], [halfX, halfZ], [-halfX, halfZ]]
     .map(([x, z]) => new THREE.Vector2(x, z));
   const sand = new THREE.Shape(square(SAND_HALF_UNITS, SAND_HALF_UNITS));
-  sand.holes.push(new THREE.Path(square(BASE_HALF_X, BASE_HALF_Z)));
+  sand.holes.push(new THREE.Path(square(DESERT_HALF_X, DESERT_HALF_Z)));
   return new THREE.ShapeGeometry(sand).rotateX(-HALF_PI).translate(0, -SAND_DROP_UNITS, 0);
 }
 
@@ -211,7 +229,7 @@ export class BaseDressingView {
   constructor() {
     this.group.name = 'base-dressing';
     this.add('dressing-sand', desertFloor(), new THREE.MeshStandardMaterial({ color: SAND_COLOR, roughness: 1 }));
-    this.add('dressing-body', built(minefieldEdge, fuelCistern), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
+    this.add('dressing-body', built(minefieldEdge, desertEdge, fuelCistern), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
     this.add('dressing-lit', built(fuelRods), new THREE.MeshBasicMaterial({ vertexColors: true }));
     this.add('dressing-water', built(waterSheet),
       new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: WATER_OPACITY, depthWrite: false }));

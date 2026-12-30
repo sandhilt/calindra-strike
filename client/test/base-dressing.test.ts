@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getMaps } from '@calindra-strike/shared';
+import { getMaps, inYard } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { FUEL_POOL } from '../../shared/src/maps/base/fuel-pool.ts';
 import { coplanarFaces } from '../src/debug/coplanar-faces.ts';
@@ -85,7 +85,7 @@ test('razor wire coils along the outer walls, above them, and leaves the gates o
   const view = new BaseDressingView();
   t.after(() => view.dispose());
   const wire = vertices(view.group.getObjectByName('dressing-wire')!);
-  const { maxX, maxZ } = map.bounds;
+  const { maxX, maxZ } = map.yard!;
   assert.ok(wire.every((p) => p.y > 240 && (Math.abs(p.x) > maxX - 3 || Math.abs(p.z) > maxZ - 3)));
   assert.ok(!wire.some((p) => Math.abs(p.x) > maxX && Math.sign(p.x) * p.z > 910 && Math.sign(p.x) * p.z < 1300));
   for (const [x, z] of [[0, -maxZ], [0, maxZ], [maxX, 0], [-maxX, 0]]) {
@@ -96,21 +96,22 @@ test('razor wire coils along the outer walls, above them, and leaves the gates o
 test('the minefield edge stands outside the walls, clear of every mine', (t) => {
   const view = new BaseDressingView();
   t.after(() => view.dispose());
-  const outside = vertices(view.group.getObjectByName('dressing-body')!).filter((p) => p.y < 10 && (Math.abs(p.x) > map.bounds.maxX || Math.abs(p.z) > map.bounds.maxZ));
+  const outside = vertices(view.group.getObjectByName('dressing-body')!).filter((p) => p.y < 10 && !inYard(map, p));
   assert.ok(outside.length > 0);
   for (const mine of map.hazards!.mines) {
     assert.ok(!outside.some((p) => Math.hypot(p.x - mine.x, p.z - mine.z) < 10), `a stake on the mine at ${mine.x}, ${mine.z}`);
   }
 });
 
-test('the desert floor covers the outside and leaves the yard to the map', (t) => {
+test('the desert floor goes on where the map's own sand ends', (t) => {
   const view = new BaseDressingView();
   t.after(() => view.dispose());
   const sand = view.group.getObjectByName('dressing-sand')!;
   const down = new THREE.Vector3(0, -1, 0);
   const covered = (x: number, z: number) => new THREE.Raycaster(new THREE.Vector3(x, 500, z), down).intersectObject(sand).length > 0;
-  for (const mine of map.hazards!.mines) assert.ok(covered(mine.x, mine.z));
-  for (const [x, z] of [[0, 0], [700, 290], [-2300, 1800]]) assert.ok(!covered(x, z));
+  const { maxX, maxZ } = map.bounds;
+  for (const [x, z] of [[maxX + 5, 0], [0, -maxZ - 5], [-4000, 4000]]) assert.ok(covered(x, z));
+  for (const { x, z } of [{ x: 0, z: 0 }, { x: maxX - 5, z: maxZ - 5 }, ...map.hazards!.mines]) assert.ok(!covered(x, z));
 });
 
 test('the fuel cistern fills its solid box and stays inside it', (t) => {

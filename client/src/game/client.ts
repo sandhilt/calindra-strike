@@ -161,7 +161,7 @@ import {
 } from './base/hazard-sync.ts';
 import {
   FIRE_CRACKLE_SECONDS, FLOOD_RUSH_SECONDS, geigerRate, HAZARD_METER_COLOUR, hazardCountdownLine, hazardMeterLabel, hazardNotice,
-  hazardSound, hazardSpot, hazardUseLine, roomSpot, type HazardSound,
+  hazardSound, hazardSpot, hazardUseLine, mineWarning, roomSpot, type HazardSound,
 } from './base/hazard-texts.ts';
 import { RewardSync, rewardHud } from './base/reward-sync.ts';
 import { rewardPrompt } from './base/reward-prompts.ts';
@@ -2456,7 +2456,8 @@ export class ClientGame {
     this.hazardsView?.update(hazardPicturesOf(state, { tick: tickAt(now), powered: (this.base?.blackoutMs ?? 0) === 0 }), dt, this.camera.position);
     const { failure } = state.lamps;
     this.world?.setMineFailure(failure && { startTick: this.liftTick() - failure.age, x: failure.x, z: failure.z, seed: failure.seed });
-    this.hud.setHazardLine(hazardCountdownLine(state, places));
+    const mine = this.alive && !this.spectator ? mineWarning(state, places, this.me) : null;
+    this.hud.setHazardLine(mine ?? hazardCountdownLine(state, places));
     this.hud.setUnderwater(this.alive && !this.spectator && viewerUnderwater(places, state.flood, this.me, this.me.stance !== STANCE.STAND));
     const body = this.alive && !this.spectator ? state.bodies.find((b) => b.id === this.myId) : undefined;
     if (body) {

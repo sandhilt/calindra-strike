@@ -1,4 +1,5 @@
 import type { BarrierDef, CardId } from '../../base/barriers.ts';
+import { GATE } from './geometry.ts';
 
 type Doorway = Omit<BarrierDef, 'y' | 'height' | 'name'> & {
   readonly height?: number;
@@ -46,8 +47,10 @@ const GRILLES: readonly Grille[] = [
   { name: 'da galeria', x: 240.8, y: 0, z: -1509.2, along: 'x', swingYaw: 0, height: VENT_GRILLE_HEIGHT },
 ];
 
-/** Every barrier of the base: the authored half, then its mirror in the same order. */
-export const BASE_BARRIERS: readonly BarrierDef[] = [0, 1].flatMap((half) => {
+const gateOf = (side: 1 | -1, name: string): BarrierDef => ({ ...GATE, kind: 'gate', name, y: 0, along: 'z', x: GATE.x * side, z: GATE.z * side });
+
+/** Every barrier of the base: the authored half, its mirror in the same order, then the two vehicle gates. */
+export const BASE_BARRIERS: readonly BarrierDef[] = [...[0, 1].flatMap((half) => {
   const side = half === 0 ? 1 : -1;
   return [
     ...DOORWAYS.map(({ names, mirroredCard, card, height = DOOR_HEIGHT, ...door }): BarrierDef => ({
@@ -59,4 +62,4 @@ export const BASE_BARRIERS: readonly BarrierDef[] = [0, 1].flatMap((half) => {
       swingYaw: grille.swingYaw + half * Math.PI,
     })),
   ];
-});
+}), gateOf(1, 'leste'), gateOf(-1, 'oeste')];

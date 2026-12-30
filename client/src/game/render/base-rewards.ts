@@ -103,12 +103,8 @@ export class RewardsView {
     this.paint.emissiveIntensity = 0.48;
     this.lockers = batch('reward-lockers', models.locker(), this.paint, places.lockers.filter((locker) => locker.barracks).length);
     const armoury = places.lockers.filter((locker) => !locker.barracks);
-    const board = models.gunBoard(armoury.map(({ at }) => at.z));
-    this.board = mesh('reward-board', board.body, this.paint);
+    this.board = mesh('reward-board', models.gunBoard(armoury.map(({ at }) => at.z)), this.paint);
     this.board.position.set(armoury[0].at.x - BOARD_BACK_UNITS, armoury[0].at.y, 0);
-    const lamp = mesh('reward-board-lamp', board.lamp, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
-    lamp.visible = true;
-    this.board.add(lamp);
     this.group.add(this.board);
     this.patients = batch('reward-patients', models.patient(), this.paint, places.beds.length);
     this.guns = places.lockers.map(({ at, barracks, weapon }, i) => {

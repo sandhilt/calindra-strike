@@ -72,9 +72,9 @@ test('no spare part or civilian stands inside a solid', () => {
 
 test('the table agrees with the map: the pad is the map escape point and the crash box is the walled base', () => {
   assert.deepEqual(BASE_ESCAPE.helicopterPad, map.escape);
-  const { minX, maxX, minZ, maxZ } = map.bounds;
+  const { minX, maxX, minZ, maxZ } = map.yard!;
   const { crashBounds } = BASE_ESCAPE;
   for (const [got, want] of [[crashBounds.minX, minX], [crashBounds.maxX, maxX], [crashBounds.minZ, minZ], [crashBounds.maxZ, maxZ]]) {
-    assert.ok(Math.abs(got - want) < 1e-9, `crash box ${got} differs from the base bounds ${want}`);
+    assert.ok(Math.abs(got - want) < 1e-9, `crash box ${got} differs from the yard ${want}`);
   }
 });

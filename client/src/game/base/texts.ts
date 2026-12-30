@@ -72,6 +72,7 @@ export function askingName(map: MapDef, event: Extract<BaseEvent, { k: 'denied' 
     return floor === undefined ? 'o elevador' : `o elevador para ${stopName(map, floor)}`;
   }
   const def = event.door === undefined ? undefined : map.barriers?.[event.door];
+  if (def?.kind === 'gate') return `o portão ${def.name}`;
   return def ? `a porta ${def.name}` : 'a porta';
 }
 

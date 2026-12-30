@@ -4,7 +4,7 @@ import {
   AIR_MAX_TICKS, SHORT_TIMING, TICK_RATE, getMaps, readHazards, type BaseHazards, type HazardEvent,
 } from '@calindra-strike/shared';
 import { pickUseLine } from '../src/game/base/escape-prompts.ts';
-import { geigerRate, hazardAnswerLine, hazardCountdownLine, hazardMeterLabel, hazardNotice, hazardSound, hazardSpot, hazardUseLine, roomSpot } from '../src/game/base/hazard-texts.ts';
+import { geigerRate, hazardAnswerLine, hazardCountdownLine, hazardMeterLabel, hazardNotice, hazardSound, hazardSpot, hazardUseLine, mineWarning, roomSpot } from '../src/game/base/hazard-texts.ts';
 
 function baseHazards(): BaseHazards {
   const places = getMaps().find((m) => m.id === 'base')?.hazards;
@@ -110,4 +110,15 @@ test('at a place that is both a hazard and a base place, the hazard wins only wh
   assert.equal(pickUseLine(base, null, { distance: 59, line: 'E fecha a válvula' }), 'E fecha a válvula');
   assert.equal(pickUseLine(base, null, { distance: 61, line: 'E fecha a válvula' }), 'E abre a porta');
   assert.equal(pickUseLine(null, null, null), null);
+});
+
+test('a mine near the feet warns twice, and a spent one not at all', () => {
+  const [mine] = places.mines;
+  const state = readHazards({}, places);
+  const alone = { ...places, mines: [mine] };
+  const at = (off: number) => mineWarning(state, alone, { ...mine, x: mine.x + off });
+  assert.equal(at(180), null);
+  assert.equal(at(120), 'Mina por perto. Olhe para o chão.');
+  assert.equal(at(60), 'MINA NO SEU PÉ!');
+  assert.equal(mineWarning({ ...state, mines: [{ phase: 'hidden', left: 60 }] }, alone, mine), null);
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { CollisionWorld, getMaps, ZOMBIE_SCATTER_UNITS } from '@calindra-strike/shared';
+import { CollisionWorld, getMaps, inYard, ZOMBIE_SCATTER_UNITS } from '@calindra-strike/shared';
 import { scatterFootings, type Footing } from '../src/foot-spawn.ts';
 import { NavGrid } from '../src/nav.ts';
 import { seededRandom } from './helpers.ts';
@@ -46,4 +46,11 @@ it('relaxes the gap on a crowded floor until every free spot is taken, and never
   assert.equal(all.length, floor.length, 'the whole floor is used');
   assert.ok(closest(all) < ZOMBIE_SCATTER_UNITS, 'the gap relaxed to fit');
   assert.equal(new Set(all.map((s) => `${s.x},${s.z}`)).size, all.length);
+});
+
+it('nobody opens a round of the base out in the minefield', () => {
+  const map = getMaps().find((m) => m.id === 'base')!;
+  const grid = new NavGrid(new CollisionWorld(map), map);
+  assert.ok(grid.reachableFrom(grid.nearestOnFloor(0, 0, 0)!).some((n) => !inYard(map, n)), 'the grid does reach the sand');
+  for (const spot of scatterFootings(grid, map.terminal!, 40, seededRandom(4))) assert.ok(inYard(map, spot));
 });

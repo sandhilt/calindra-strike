@@ -43,3 +43,8 @@ export function getMap(index: number): MapDef {
   const maps = getMaps();
   return maps[((index % maps.length) + maps.length) % maps.length];
 }
+
+/** Whether a place lies inside the map's outer walls. Everywhere does on a map without ground beyond them. */
+export function inYard({ yard }: MapDef, at: { readonly x: number; readonly z: number }): boolean {
+  return !yard || (at.x >= yard.minX && at.x <= yard.maxX && at.z >= yard.minZ && at.z <= yard.maxZ);
+}

@@ -1,4 +1,4 @@
-import { scale, type BaseGeometry } from './geometry.ts';
+import { BASE_HALF_X, BASE_HALF_Z, DESERT_HALF_X, DESERT_HALF_Z, scale, tintFor, type BaseGeometry } from './geometry.ts';
 
 const HALF_X = 1728;
 const HALF_Z = 1344;
@@ -11,9 +11,7 @@ const DARK_CONCRETE = '#59614f';
 const OLIVE = '#5b6b3b';
 const YELLOW = '#ffd023';
 const WOOD = '#6d5a34';
-
-export const BASE_HALF_X = scale(HALF_X);
-export const BASE_HALF_Z = scale(HALF_Z);
+const SAND = '#9c8b6c';
 
 function floor(b: BaseGeometry): void {
   // Break the slab around the two lift shafts and the two descending ducts.
@@ -30,6 +28,14 @@ function floor(b: BaseGeometry): void {
   ]) b.box(x1, -40, z1, x2, 0, z2, '#4b5248', { mat: 'ground' });
 }
 
+/** The sand outside the walls, where the mines lie. */
+function desert(b: BaseGeometry): void {
+  for (const [x1, z1, x2, z2] of [
+    [-DESERT_HALF_X, -DESERT_HALF_Z, DESERT_HALF_X, -BASE_HALF_Z], [-DESERT_HALF_X, BASE_HALF_Z, DESERT_HALF_X, DESERT_HALF_Z],
+    [-DESERT_HALF_X, -BASE_HALF_Z, -BASE_HALF_X, BASE_HALF_Z], [BASE_HALF_X, -BASE_HALF_Z, DESERT_HALF_X, BASE_HALF_Z],
+  ]) b.builder.add(x1, -40, z1, x2, 0, z2, 'sand', { tint: tintFor('sand', SAND) });
+}
+
 function perimeter(b: BaseGeometry): void {
   const outerX = HALF_X + WALL;
   const outerZ = HALF_Z + WALL;
@@ -42,10 +48,7 @@ function perimeter(b: BaseGeometry): void {
   b.box(HALF_X + 40, 250, 660, HALF_X + 43, 262, 940, YELLOW, { look: true });
   b.box(-HALF_X, 232, -HALF_Z, HALF_X, 240, -HALF_Z + 6, YELLOW, { look: true });
 
-  // These leave the playable perimeter, so both vehicle gates are closed at this stage.
-  b.box(HALF_X + 6, 0, GATE_START_Z, outerX - 6, 244, GATE_END_Z, '#515851', { mat: 'metal' });
-
-  // Keep even a jump off cover on the inside of the perimeter.
+  // Keep even a jump off cover on the inside of the perimeter: the gates are the only way out.
   const clip = { visible: false, shoot: true };
   b.builder.add(-scale(outerX), WALL_TOP, -scale(outerZ), scale(outerX), 3200, -scale(HALF_Z), 'clip', clip);
   b.builder.add(scale(HALF_X), WALL_TOP, -scale(HALF_Z), scale(outerX), 3200, scale(HALF_Z), 'clip', clip);
@@ -103,6 +106,7 @@ function liftCanopy(b: BaseGeometry): void {
 
 export function addShell(b: BaseGeometry): void {
   floor(b);
+  desert(b);
   b.mirrored(() => {
     perimeter(b);
     cover(b);
@@ -111,5 +115,5 @@ export function addShell(b: BaseGeometry): void {
     b.box(1008, 0, -912, 1200, 96, -720, CONCRETE);
     b.stairs(1008, 1104, -720, -528, '-z', 96, 'concrete', 0, DARK_CONCRETE);
   });
-  b.builder.sealOutside(BASE_HALF_X, BASE_HALF_Z, scale(WALL));
+  b.builder.sealOutside(DESERT_HALF_X, DESERT_HALF_Z, 0);
 }

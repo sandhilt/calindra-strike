@@ -1,7 +1,7 @@
 import {
   AIR_MAX_TICKS, CARD_IDS, CARD_REACH_UNITS, PART_KINDS, SHORT_TIMING, SPILL_TIMING, TICK_MS, USE_HEIGHT_UNITS, barriersFromRows, carriedBy,
   civiliansLeft, escapeChoice, escapeNeed, escapeStateOf, hazardChoice, inFootprint, inTerminalReach, insideBox, liftCab, nearestFieldRadio, parkedTrip, readEscape,
-  readHazards, roomsOf, ruleId, ticksToSeconds, useChoice,
+  minesNear, readHazards, roomsOf, ruleId, ticksToSeconds, useChoice,
   type BaseEscape, type BaseHazards, type BaseSnapshot, type BaseTable, type CardId, type CardItem, type EscapeRef, type EscapeRows,
   type HazardChoice, type HazardRows, type HazardState, type LiftTrip, type MapDef, type PartKind, type PlayerState, type RewardRows,
   type RoomSeal, type SealTiming, type UseChoice, type Vec3,
@@ -101,6 +101,9 @@ function sealSeconds(seal: RoomSeal, timing: SealTiming): number | null {
   return ticksToSeconds(seal.phase === 'warning' ? timing.warnTicks - seal.age : timing.endTicks - seal.age);
 }
 
+/** An agent reads the armed mines this near, as a player who looks at the ground sees them (units, tuning value). */
+const MINE_SIGHT_UNITS = 400;
+
 /** One hazard that runs now: where it is, the seconds it has left when it counts, and the place it sits at. */
 interface RunningHazard {
   readonly hazard: string;
@@ -169,6 +172,7 @@ function describeHazards(places: BaseHazards, rows: HazardRows | undefined, self
   const body = self ? state.bodies.find((b) => b.id === selfId) : undefined;
   return {
     running,
+    minesNear: self ? minesNear(places.mines, state.mines, self, MINE_SIGHT_UNITS).map(({ at }) => describeRelative(at)) : [],
     sealedRoom,
     meters: {
       airSeconds: body && body.air < AIR_MAX_TICKS ? ticksToSeconds(body.air) : null,

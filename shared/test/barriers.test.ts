@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AUTO_HOLD_TICKS, BARRIER_HEALTH_SECONDS, BTN, CARD_HOLD_TICKS, CollisionWorld, NO_JAMS, TICK_RATE, WEAPON,
-  applyCmd, barrierBlocks, barrierOpening, barrierRows, barriersFromRows, createPlayerState, getMaps, restingBarrier,
+  AUTO_HOLD_TICKS, BARRIER_HEALTH_SECONDS, BTN, CARD_HOLD_TICKS, CollisionWorld, NO_JAMS, PLAYER_RADIUS, STAND_HEIGHT, TICK_RATE, WEAPON,
+  applyCmd, barrierBlocks, barrierOpening, barrierRows, barriersFromRows, createPlayerState, getMaps, inBarrierReach, inYard, restingBarrier,
   sealBarrier, spawnState, stepBarrier, useBarrier, type BarrierDef, type BarrierState, type BarrierUser, type CardId, type Vec3,
 } from '../src/index.ts';
 
+const BASE = getMaps().find((m) => m.id === 'base')!;
+const BASE_GATES = BASE.barriers!.filter((def) => def.kind === 'gate');
 const door = (kind: BarrierDef['kind'], card?: CardId): BarrierDef =>
   ({ kind, card, name: 'de teste', x: 0, y: 0, z: 0, along: 'x', width: 120, height: 112 });
 const person = (z: number, cards: CardId[] = [], inside = false): BarrierUser => ({ x: 0, y: 0, z, cards: new Set(cards), inside });
@@ -140,4 +142,35 @@ test('a shut door stops a walker and a bullet, an open one neither, and one that
   const caught = walk(def.z + 2, 60, 0, 200);
   assert.ok(caught.z > def.z + 15, `pushed clear of the door: ${caught.z - def.z}`);
   assert.ok(world.withDoorsOpen(() => shot() === null));
+});
+
+test('a vehicle gate is worked from its keypad and never shuts on whoever stands in it', () => {
+  const gate = BASE_GATES[0];
+  const at = (x: number, z: number): BarrierUser => ({ x: gate.x + x, y: 0, z: gate.z + z, cards: new Set(), inside: false });
+  assert.ok(inBarrierReach(gate, at(-60, 197)), 'the keypad on the pillar is in reach');
+  const opened = useBarrier(gate, restingBarrier(gate), at(-60, 197), true, 0);
+  assert.ok(opened.kind === 'moved');
+  assert.ok(barrierBlocks(gate, opened.state, 60), 'it is heavy: still shut after a second');
+  assert.ok(!barrierBlocks(gate, opened.state, 120));
+  assert.deepEqual(useBarrier(gate, opened.state, at(0, 150), true, 200), { kind: 'refused', why: 'doorway' });
+  assert.equal(useBarrier(gate, opened.state, at(-60, 150), true, 200).kind, 'moved');
+  assert.deepEqual(useBarrier(gate, opened.state, at(-60, 150), false, 200), { kind: 'refused', why: 'power' });
+});
+
+test('both gates of the base open onto the desert, and only the gates do', () => {
+  assert.equal(BASE_GATES.length, 2);
+  const map = BASE;
+  const world = new CollisionWorld(map);
+  for (const gate of BASE_GATES) {
+    const side = Math.sign(gate.x);
+    const free = (x: number) => !world.hullOverlaps(x, 0.1, gate.z, STAND_HEIGHT);
+    assert.ok(free(gate.x - side * 60) && free(gate.x + side * 60));
+    assert.ok(!free(gate.x), 'a shut gate blocks');
+    world.withDoorsOpen(() => assert.ok(free(gate.x), 'an open one lets people through'));
+    assert.ok(!inYard(map, { x: gate.x + side * 60, z: gate.z }));
+  }
+  for (const mine of map.hazards!.mines) {
+    assert.ok(!inYard(map, mine));
+    assert.ok(world.groundBelow(mine.x, 40, mine.z, PLAYER_RADIUS) === 0, 'every mine lies on sand people can walk on');
+  }
 });

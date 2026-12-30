@@ -4,6 +4,20 @@ import type { Mat } from '../types.ts';
 const HORIZONTAL_SCALE = 1.4;
 export const scale = (units: number): number => units * HORIZONTAL_SCALE;
 
+/** The base inside its walls, half its width and depth, and the walls' thickness (preview units). */
+const HALF_X = 1728;
+const HALF_Z = 1344;
+const WALL = 32;
+/** The strip of desert people can walk outside the walls (units): the mines reach 690. */
+const DESERT_UNITS = 736;
+export const BASE_HALF_X = scale(HALF_X);
+export const BASE_HALF_Z = scale(HALF_Z);
+export const DESERT_HALF_X = scale(HALF_X + WALL) + DESERT_UNITS;
+export const DESERT_HALF_Z = scale(HALF_Z + WALL) + DESERT_UNITS;
+
+/** The vehicle gate in the middle of the east wall's thickness, in world units; the west one mirrors it. */
+export const GATE = { x: scale(HALF_X + WALL / 2), z: scale(800), width: scale(260), height: 244 } as const;
+
 export const CONCRETE = '#8b9184';
 export const DARK_CONCRETE = '#59614f';
 export const STEEL = '#b98a3e';
@@ -43,7 +57,7 @@ interface PreviewBox {
 
 /** The colour each material's texture is painted on (`client/src/game/render/textures.ts`). A box's tint multiplies it. */
 const TEXTURE_COLOR: Partial<Readonly<Record<Mat, string>>> = {
-  ground: '#b8a283', concrete: '#c4beb3', metal: '#949ca1', container: '#7dbd14', white: '#e8e7e2', crate: '#a3713d', desk: '#d6b892', sandbag: '#a8976a',
+  ground: '#b8a283', sand: '#b8a283', concrete: '#c4beb3', metal: '#949ca1', container: '#7dbd14', white: '#e8e7e2', crate: '#a3713d', desk: '#d6b892', sandbag: '#a8976a',
 };
 
 const channels = (color: string): number[] => [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16) / 255);

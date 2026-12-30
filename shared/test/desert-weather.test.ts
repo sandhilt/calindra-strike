@@ -80,7 +80,7 @@ describe('the desert weather of the Base Militar', () => {
   it('drags a standing survivor caught in a dust devil, and leaves one under no wind where they stand', () => {
     const map = base();
     const open = new CollisionWorld({ ...map, boxes: [], lifts: [] });
-    const [centre] = dustDevilCentres(10, map.bounds);
+    const [centre] = dustDevilCentres(10, map.yard!);
     const drift = (level: number): number => {
       const s = createPlayerState();
       spawnState(s, centre.x + 50, 0, centre.z, 0, WEAPON.RIFLE);

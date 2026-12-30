@@ -228,7 +228,7 @@ export class DustDevilsView {
   }
 
   update(clockMs: number, level: number): void {
-    const centres = dustDevilCentres(clockMs / 1000, this.map.bounds);
+    const centres = dustDevilCentres(clockMs / 1000, this.map.yard ?? this.map.bounds);
     let used = 0;
     for (let devil = 0; devil < centres.length; devil++) {
       const centre = centres[devil];

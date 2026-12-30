@@ -9,7 +9,7 @@ test('the portas row opens and shuts every barrier of the base, each at its own 
   assert.ok(defs.length > 0);
   const shut = explorerDoors(defs, 'shut', 100);
   const opening = explorerDoors(defs, 'open', 100, shut);
-  const later = 100 + 2 * TICK_RATE;
+  const later = 100 + 3 * TICK_RATE;
   defs.forEach((def, i) => {
     assert.equal(barrierOpening(def, shut[i], 100), 0);
     assert.equal(barrierOpening(def, opening[i], 100), 0);

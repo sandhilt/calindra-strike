@@ -1,6 +1,9 @@
+import * as THREE from 'three';
 import {
-  BOON_KINDS, DOG_TICKS, readRewards, SPECIMEN_NAMES, TICK_RATE, type BaseRewards, type BoonKind, type RewardRows, type Vec3,
+  BOON_KINDS, DOG_TICKS, readRewards, SPECIMEN_NAMES, TICK_RATE, type BaseRewards, type BoonKind, type RewardRows, type SandboxState, type Vec3,
 } from '@calindra-strike/shared';
+import { BASE_SANDBOX } from '../../../shared/src/maps/base/sandbox.ts';
+import { SandboxView } from '../game/render/sandbox-view.ts';
 import { RewardsView, type RewardPicture } from '../game/render/base-rewards.ts';
 import type { QualityProfile } from '../game/render/quality.ts';
 import type { FlyPose } from './fly-camera.ts';
@@ -31,9 +34,36 @@ export const REWARD_CHOICES = [
   { v: 'infirmary', label: 'enfermaria' },
   { v: 'morgue', label: 'necrotério' },
   { v: 'companion', label: 'cachorro amigo' },
+  { v: 'sandbox-asleep', label: 'sala: criaturas dormindo' },
+  { v: 'sandbox-game', label: 'sala: lâmpada do jogo' },
+  { v: 'sandbox-awake', label: 'sala: todas acordadas' },
+  { v: 'sandbox-soothed', label: 'sala: acalmadas' },
+  { v: 'sandbox-lamp', label: 'sala: perto da lâmpada' },
+  { v: 'sandbox-broken', label: 'sala: tubo quebrado' },
+  { v: 'sandbox-lying', label: 'sala: tubo deitado' },
 ] as const;
 export type RewardPick = typeof REWARD_CHOICES[number]['v'];
 export const parseReward = (tag: string | null): RewardPick | null => REWARD_CHOICES.find(({ v }) => v === tag)?.v ?? null;
+/** The Sandbox picks by their short name: `?sandbox=asleep` is the pick `sandbox-asleep`. */
+export const parseSandbox = (tag: string | null): RewardPick | null => parseReward(tag === null ? null : `sandbox-${tag}`);
+
+const SANDBOX_STATES: Partial<Record<RewardPick, SandboxState>> = {
+  'sandbox-asleep': { kind: 'asleep' },
+  'sandbox-game': { kind: 'game', player: 1, lamp: 5, stirring: 5, hits: 2, misses: 1 },
+  'sandbox-awake': { kind: 'awake', left: 20 },
+  'sandbox-soothed': { kind: 'soothed', left: 20 },
+  'sandbox-lamp': { kind: 'game', player: 1, lamp: 5, stirring: 5, hits: 2, misses: 1 },
+  'sandbox-broken': { kind: 'asleep' },
+  'sandbox-lying': { kind: 'asleep' },
+};
+/** The room is seen from the aisle, a little above the floor, looking west at the tubes. */
+const SANDBOX_TARGET: Vec3 = { x: -1540, y: BASE_SANDBOX.room.y, z: -40 };
+/** Close-ups: the tube of the game's lamp, the broken tube by the west wall, and a lying tube. */
+const SANDBOX_CLOSE = {
+  lamp: { x: -1630, y: BASE_SANDBOX.room.y, z: -190 },
+  broken: { x: -1668, y: BASE_SANDBOX.room.y, z: 70 },
+  lying: { x: -1270, y: BASE_SANDBOX.room.y, z: 95 },
+} as const;
 
 const FINDS: Partial<Record<RewardPick, BoonKind>> = {
   'find-ammo': 'ammo', 'find-serum': 'serum', spring: 'spring', crystal: 'crystal', dog: 'dog',
@@ -66,6 +96,13 @@ export function rewardCamera(pick: RewardPick, places: BaseRewards): FlyPose | u
     case 'infirmary': return face(places.beds[0].at, 98, 69, 16);
     case 'morgue': return face(places.beds[4].at, 98, 55, 3, Math.PI);
     case 'companion': return face(YARD, STAND_IN_DISTANCE_UNITS, 62, 34);
+    case 'sandbox-asleep':
+    case 'sandbox-game':
+    case 'sandbox-awake':
+    case 'sandbox-soothed': return face(SANDBOX_TARGET, 372, 80, 30, 0.936);
+    case 'sandbox-lamp': return face(SANDBOX_CLOSE.lamp, 130, 60, 44, 0);
+    case 'sandbox-broken': return face(SANDBOX_CLOSE.broken, 98, 60, 10, 2.37);
+    case 'sandbox-lying': return face(SANDBOX_CLOSE.lying, 150, 70, 20, Math.PI);
     default: return face(places.nooks[0], 76, 54, 19);
   }
 }
@@ -94,21 +131,39 @@ export function rewardPicture(pick: RewardPick, places: BaseRewards, seconds: nu
 
 export class ScenarioRewards {
   private readonly view: RewardsView;
+  private readonly sandbox: SandboxView;
   private readonly places: BaseRewards;
+  private readonly root = new THREE.Group();
   private seconds = 0;
 
   constructor(places: BaseRewards, profile: QualityProfile) {
     this.places = places;
     this.view = new RewardsView(places, profile);
+    this.sandbox = new SandboxView(BASE_SANDBOX, profile);
+    this.root.add(this.view.group, this.sandbox.group);
   }
 
-  get group() { return this.view.group; }
+  get group() { return this.root; }
 
   update(pick: RewardPick, dt: number, eye: Vec3, friend?: Vec3, specimen = 0): void {
     this.seconds += dt;
+    const state = SANDBOX_STATES[pick];
+    if (state) {
+      this.view.update(rewardPicture('none', this.places, this.seconds, friend, specimen), dt, eye);
+      this.sandbox.update({ specimen, sandbox: state, seconds: this.seconds }, dt, eye);
+      return;
+    }
+    this.sandbox.group.visible = false;
     this.view.update(rewardPicture(pick, this.places, this.seconds, friend, specimen), dt, eye);
   }
 
-  setQuality(profile: QualityProfile): void { this.view.setQuality(profile); }
-  dispose(): void { this.view.dispose(); }
+  setQuality(profile: QualityProfile): void {
+    this.view.setQuality(profile);
+    this.sandbox.setQuality(profile);
+  }
+
+  dispose(): void {
+    this.view.dispose();
+    this.sandbox.dispose();
+  }
 }

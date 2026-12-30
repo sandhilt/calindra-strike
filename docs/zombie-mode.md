@@ -27,6 +27,14 @@ Decided:
 
 Chosen: 18 s of calm, 12 s of cough, 70 s of dusk. No random accident happens before the first zombie rises. A base round lasts 8 minutes from that rise. A round there starts with the pistol only.
 
+## Tsunami de Zumbis
+
+Decided, 2026-12-30:
+
+- An event with many zombies at once, a sudden wave in the middle of a round, called **Tsunami de Zumbis** on screen. It was once the name of the zombie side; the side keeps Fork Bomb and the event takes the old name.
+
+Chosen: the wave is made of extra bots, `fork() #1` and on, since the horde is only 40 to 60 percent of the roster. 2.5 per standing survivor, 6 to 14, never past 64 bodies in the room. An 8 s warning, one zombie every 0.35 s, all out of one duct mouth and its two nearest neighbours, and the wave ends 40 s after it hits. A wave zombie has 200 health and one life. While it lasts, a dead zombie of the horde is back in 3 s. Base Militar: the first 120 to 180 s after the first rise, then every 150 to 210 s. Sala de Servidores (75 s rounds): half of the rounds get one, 25 to 40 s after the rise, at half the size (4 to 7). None hits in the last 15 s of a round. It ignores the hazards, and the survivor bots do nothing special about it.
+
 ## Zombies and infection
 
 Decided:

@@ -2,8 +2,8 @@ import { THREE, taper, osc, mix, bump, type Builder, type Pose, type Point } fro
 
 export const name = 'Kernel';
 
-const husk=0x1b182a, plate=0x3c3146, bevel=0x8f664d, seed=0x7f344b;
-const pupil=0x100d22, fire=0x837146, spark=0x8a8774;
+const husk=0x332c57, plate=0x5d476e, bevel=0xb57650, seed=0xa73659;
+const pupil=0x100d22, fire=0xb1944f, spark=0xb6b193;
 
 // The front ring has eight petals, the back ring seven, each at its own angle round the core.
 const frontAngle=(i: number)=>(i+0.5)*Math.PI/4;

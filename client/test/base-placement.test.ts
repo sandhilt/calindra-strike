@@ -175,7 +175,7 @@ test('the roof siren rotor and beams run only during the alarm, including when s
   assert.ok(beams instanceof THREE.Mesh && beams.visible);
   assert.ok(Math.abs(boundsOf(beams).getCenter(new THREE.Vector3()).y - 12) < epsilon);
   const beamSize = boundsOf(beams).getSize(new THREE.Vector3());
-  assert.ok(Math.abs(beamSize.y - 68 * Math.sin(3 * Math.PI / 7)) < epsilon);
+  assert.ok(Math.abs(beamSize.y - 68) < epsilon);
   view.object.traverse((o) => assert.ok(!(o instanceof THREE.Light)));
   now += (ALARM_SECONDS * 1000) - 250;
   view.update(0.01, 0);

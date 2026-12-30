@@ -4096,6 +4096,7 @@ export class ClientGame {
         this.world.setBarriers(this.collision.barriers, this.liftTick(), this.base.blackoutMs === 0);
         this.world.setLiftTrips(this.collision.liftTrips);
       }
+      this.world.setAlert(this.zombieRound !== null && this.zombieRound.phase !== 'calm');
       this.world.update(dt, this.liftTick(), this.camera.position, { x: facing.x, z: facing.z, seconds: frameSeconds });
       if (this.world.watching()) this.world.watch(this.watchedPeople(), this.sightLine);
       this.updateDayLight(this.world);

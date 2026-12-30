@@ -2,8 +2,8 @@ import { THREE, taper, vec, osc, mix, bump, type Builder, type Pose, type Point 
 
 export const name = 'Crawler';
 
-const shell=0x17152a, metal=0x454559, rubber=0x0b0917, sac=0x452e56;
-const silk=0x548372, optic=0x773e39, shine=0x89836e;
+const shell=0x252146, metal=0x525270, rubber=0x0b0917, sac=0x6d408c;
+const silk=0x64b194, optic=0xa74c44, shine=0xb5ac8a;
 
 const LEGS=[
   [[8,5,-5],[21,24,-11],[29,14,-15],[28,-2,-16]],

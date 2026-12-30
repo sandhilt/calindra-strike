@@ -1103,6 +1103,7 @@ export function createScenarioExplorer(
     escapeScene = map.rescue ? new ScenarioEscape(map.rescue, escape, QUALITY[quality]) : undefined;
     if (escapeScene) scene.add(escapeScene.group);
     showCardSpots(world, map);
+    world.setAlert(escape !== 'calm');
   }
   selectEscape(escape);
 

@@ -90,6 +90,8 @@ Decided:
 
 Chosen: the lift keys are `Q` up, `E` down and `F` call, as in the preview (the owner found `I`, `,` and `L` bad to reach), all remappable. They work only at a lift (`atLift` in `client/src/game/bindings.ts`). The two side rooms of Ring 3 open to the hall. The preview had left them shut, with the red card inside. The spent-fuel pool of Ring 1 is back from the preview, a blue glow inside a low yellow kerb, over the radiation spot that was already there.
 
+Chosen: the mine tunnels have timber frames, rails, sleepers and ore carts against the walls, with rubble at the dead ends. They are look only, so nobody walks into them (`shared/src/maps/base/mine-dressing.ts`).
+
 ## Doors and cards
 
 Decided:

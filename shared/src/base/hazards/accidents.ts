@@ -67,6 +67,7 @@ export interface AccidentInput {
   readonly active: boolean;
   /** Everybody standing. An accident picks its place near one of them. */
   readonly bodies: readonly Vec3[];
+  /** The landing points of the wrecks: the rule works from the ground, where a wreck comes down. */
   readonly wrecks: readonly Vec3[];
   readonly casks: readonly Vec3[];
   /** Radiation or an active leak here: no fire is started, and no drum tips. */

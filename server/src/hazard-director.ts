@@ -170,6 +170,8 @@ export class HazardDirector {
   botHazards?: BotHazards;
 
   private readonly places: BaseHazards;
+  /** Where each wreck lands: the rule and the blaze work from the ground, not from the pole or the wall. */
+  private readonly wreckLandings: readonly Vec3[];
   private random: () => number = unseeded;
   private flood: FloodState = RESTING_FLOOD;
   private short: RoomSeal = restingSeal(SHORT_TIMING);
@@ -200,6 +202,7 @@ export class HazardDirector {
 
   constructor({ places }: HazardDirectorOptions) {
     this.places = places;
+    this.wreckLandings = places.wrecks.map((wreck) => wreck.at);
     this.mines = places.mines.map(() => RESTING_MINE);
   }
 
@@ -421,7 +424,7 @@ export class HazardDirector {
     const step = stepAccidents(this.accidents, {
       active: onFoot,
       bodies,
-      wrecks: this.places.wrecks,
+      wrecks: this.wreckLandings,
       casks: this.places.casks,
       hot: (at) => this.hot(at, sources),
       random: this.random,
@@ -652,7 +655,7 @@ export class HazardDirector {
   private burn(b: HazardBody, out: Out): void {
     const fire = fireDamage(this.short, this.places.rooms, b, b.crouched && !b.zombie, b.zombie);
     if (fire) this.perTick(out, b.id, fire.hps, 'fire');
-    const blaze = blazeDamage(this.accidents, this.places.wrecks, b, { zombie: b.zombie, awake: b.awake });
+    const blaze = blazeDamage(this.accidents, this.wreckLandings, b, { zombie: b.zombie, awake: b.awake });
     if (blaze) this.perTick(out, b.id, blaze.hps, 'burn');
   }
 

@@ -98,7 +98,7 @@ export function hazardPictures(pick: HazardPick, places: BaseHazards, eye: Vec3,
       return {
         accidents: {
           next,
-          running: [{ kind: 'wreck', spot: nearestPlace(places.wrecks, eye), age: loop }, { kind: 'tip', spot: nearestPlace(places.casks, eye), age: loop }],
+          running: [{ kind: 'wreck', spot: nearestPlace(places.wrecks.map((wreck) => wreck.at), eye), age: loop }, { kind: 'tip', spot: nearestPlace(places.casks, eye), age: loop }],
         },
       };
     case 'mines': {

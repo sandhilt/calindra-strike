@@ -129,7 +129,7 @@ function runningHazards(places: BaseHazards, state: HazardState): RunningHazard[
     out.push({ hazard: 'nitrogen', where: room?.name ?? null, secondsLeft: null, at: room ? centreOf(room) : null });
   }
   for (const accident of state.accidents.running) {
-    const at = accident.kind === 'wreck' ? places.wrecks[accident.spot] : places.casks[accident.spot];
+    const at = accident.kind === 'wreck' ? places.wrecks[accident.spot]?.at : places.casks[accident.spot];
     out.push({ hazard: accident.kind, where: null, secondsLeft: null, at: at ?? null });
   }
   state.mines.forEach((mine, index) => {

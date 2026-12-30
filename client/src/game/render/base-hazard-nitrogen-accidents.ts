@@ -8,6 +8,8 @@ import {
   type BaseHazards,
   type NitrogenState,
   type Vec3,
+  type WallWreck,
+  type WreckSpot,
 } from '@calindra-strike/shared';
 import { FireSheets } from './base-flames.ts';
 import {
@@ -31,26 +33,54 @@ const WRECK_MOUNT_Y = 152;
 const WRECK_FALL_S = 0.65;
 const WRECK_RETURN_START_S = 30;
 const WRECK_RETURN_SPAN_S = 2.2;
+/** A cooling unit hangs with its back this far out from the wall, and lands this far out on the ground. */
+const WALL_UNIT_OUT_UNITS = 11;
+const WALL_UNIT_LANDED_Y = 16;
+const POLE_UNIT_LANDED_Y = 14;
 
 const POLE_WOOD_COLOR = 0x5d4a33;
 const POLE_INSULATOR_COLOR = 0x8b948f;
 const WRECK_STEEL_COLOR = 0x4c544e;
 const WRECK_FIN_COLOR = 0x343a36;
+const WALL_LOUVRE_COLOR = 0x8b948f;
+const WALL_BRACKET_COLOR = 0x3b454a;
 const TANK_STEEL_COLOR = 0xdbe3e6;
 const TANK_BAND_COLOR = 0x1f6fb8;
 const TANK_LEG_COLOR = 0x3b454a;
 const TANK_VALVE_COLOR = 0xc22a1e;
 const TANK_FROST_COLOR = 0xe8f8ff;
 
-/** Adds static utility poles for breakable transformers into the shared static fixtures builder. */
+/** Adds the static fixtures of the wrecks: the utility poles of the transformers, the brackets of the cooling units. */
 export function addAccidentFixtures(b: ColoredBuilder, places: BaseHazards): void {
-  for (const w of places.wrecks) {
+  for (const wreck of places.wrecks) {
+    if (wreck.kind === 'wall') {
+      addWallBracket(b, wreck);
+      continue;
+    }
+    const w = wreck.at;
     b.cylinder(4.8, 6.8, 196, 8, POLE_WOOD_COLOR, { x: w.x, y: w.y + 98, z: w.z });
     b.box(64, 5.6, 5.6, POLE_WOOD_COLOR, { x: w.x, y: w.y + 184, z: w.z });
     for (const dx of [-24, 0, 24] as const) {
       b.cylinder(1.8, 2.2, 6, 6, POLE_INSULATOR_COLOR, { x: w.x + dx, y: w.y + 190, z: w.z });
     }
   }
+}
+
+/**
+ * The bracket of a cooling unit: two plates and a short pipe on the wall, left there when the unit falls. The plates
+ * and the pipe start inside the wall, so no face lies on the wall's own face.
+ */
+function addWallBracket(b: ColoredBuilder, wreck: WallWreck): void {
+  const alongX = wreck.out.x !== 0;
+  const part = (outCentre: number, side: number, depth: number, across: number, height: number, color: number): void => {
+    b.box(alongX ? depth : across, height, alongX ? across : depth, color, {
+      x: wreck.wall.x + (alongX ? wreck.out.x * outCentre : side),
+      y: wreck.wall.y,
+      z: wreck.wall.z + (alongX ? side : wreck.out.z * outCentre),
+    });
+  };
+  for (const side of [-18, 18]) part(0.25, side, 2.5, 4, 26, WALL_BRACKET_COLOR);
+  part(0, 0, 3, 3.6, 3.6, POLE_INSULATOR_COLOR);
 }
 
 function buildNitrogenTankGeometry(): THREE.BufferGeometry {
@@ -82,6 +112,18 @@ function buildNitrogenFrostGeometry(): THREE.BufferGeometry {
   return merged;
 }
 
+/** A cooling unit: a steel box with a round fan grille and louvres on its front, which faces +z. */
+function buildWallUnitGeometry(): THREE.BufferGeometry {
+  const b = new ColoredBuilder();
+  b.box(44, 32, 20, WRECK_STEEL_COLOR, { x: 0, y: 0, z: 0 });
+  b.cylinder(12, 12, 1.5, 20, WRECK_FIN_COLOR, { x: -6, y: 0, z: 10.4, rx: Math.PI / 2 });
+  for (const y of [-5, 5]) b.box(23, 1.4, 1, WALL_LOUVRE_COLOR, { x: -6, y, z: 11.9 });
+  for (let i = 0; i < 5; i++) b.box(10, 1.4, 1, WRECK_FIN_COLOR, { x: 14, y: -8 + i * 4, z: 10.6 });
+  const merged = b.merge();
+  if (!merged) throw new Error('Failed to build wall unit geometry');
+  return merged;
+}
+
 function buildWreckUnitGeometry(): THREE.BufferGeometry {
   const b = new ColoredBuilder();
   b.box(24, 32, 22, WRECK_STEEL_COLOR, { x: 0, y: 0, z: 0 });
@@ -98,9 +140,41 @@ function buildWreckUnitGeometry(): THREE.BufferGeometry {
   return merged;
 }
 
+/** Where a wreck is, as a pose: its centre and the yaw it turns to. */
+interface WreckPose extends Vec3 {
+  readonly yaw: number;
+}
+
+/** Where a wreck hangs while it is up: a transformer high on its pole, a cooling unit off its wall with its fan out. */
+function hungPose(wreck: WreckSpot, spot: number): WreckPose {
+  if (wreck.kind === 'pole') {
+    return { x: wreck.at.x, y: wreck.at.y + WRECK_MOUNT_Y, z: wreck.at.z, yaw: spot * GOLDEN_ANGLE };
+  }
+  return {
+    x: wreck.wall.x + wreck.out.x * WALL_UNIT_OUT_UNITS,
+    y: wreck.wall.y,
+    z: wreck.wall.z + wreck.out.z * WALL_UNIT_OUT_UNITS,
+    yaw: Math.atan2(wreck.out.x, wreck.out.z),
+  };
+}
+
+/** Where a wreck comes down, its centre on the ground, and the yaw it falls with. */
+function fallenPose(wreck: WreckSpot, spot: number): WreckPose {
+  if (wreck.kind === 'wall') {
+    return { x: wreck.at.x, y: WALL_UNIT_LANDED_Y, z: wreck.at.z, yaw: Math.atan2(wreck.out.x, wreck.out.z) };
+  }
+  const dir = spot * GOLDEN_ANGLE;
+  return {
+    x: wreck.at.x + Math.cos(dir) * 20,
+    y: POLE_UNIT_LANDED_Y,
+    z: wreck.at.z + Math.sin(dir) * 20,
+    yaw: dir,
+  };
+}
+
 /**
- * Liquid nitrogen cryo tanks with frost jackets and a low white floor cloud during leaks, plus pole-mounted
- * transformers that break, drop, burn with black-to-white smoke, and return to their place.
+ * Liquid nitrogen cryo tanks with frost jackets and a low white floor cloud during leaks, plus the wrecks: transformers
+ * on their poles and cooling units on outside walls that break, drop, burn with black-to-white smoke, and go back up.
  */
 export class NitrogenAccidentHazards {
   private readonly parent: THREE.Group;
@@ -126,7 +200,8 @@ export class NitrogenAccidentHazards {
   private nitroActive = false;
   private lastFrostRoom = -1;
 
-  private readonly wrecksMesh: THREE.InstancedMesh | null = null;
+  private readonly poleMesh: THREE.InstancedMesh | null = null;
+  private readonly wallMesh: THREE.InstancedMesh | null = null;
   private readonly activeWrecks = new Set<number>();
   private readonly wreckFlames: FireSheets;
   private wreckSmoke: THREE.Points;
@@ -215,19 +290,8 @@ export class NitrogenAccidentHazards {
     this.parent.add(this.nitroCloud);
 
     if (places.wrecks.length > 0) {
-      const wreckGeo = this.trackGeo(buildWreckUnitGeometry());
-      const wreckMat = this.trackMat(new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.55,
-        metalness: 0.5,
-      }));
-      const wrecks = new THREE.InstancedMesh(wreckGeo, wreckMat, places.wrecks.length);
-      wrecks.name = 'hazards-wrecks';
-      wrecks.frustumCulled = false;
-      for (let i = 0; i < places.wrecks.length; i++) this.placeWreckMounted(wrecks, i);
-      wrecks.instanceMatrix.needsUpdate = true;
-      this.wrecksMesh = wrecks;
-      this.parent.add(wrecks);
+      this.poleMesh = this.addWreckMesh('hazards-wrecks', buildWreckUnitGeometry(), 'pole');
+      this.wallMesh = this.addWreckMesh('hazards-wall-units', buildWallUnitGeometry(), 'wall');
     }
 
     this.wreckFlames = new FireSheets('wreck-flames', WRECK_MAX_ACTIVE * WRECK_FLAMES_PER);
@@ -304,9 +368,10 @@ export class NitrogenAccidentHazards {
     this.nitroSheetMesh.removeFromParent();
     this.nitroCloud.removeFromParent();
     this.nitroCloudGeo.dispose();
-    if (this.wrecksMesh) {
-      this.wrecksMesh.removeFromParent();
-      this.wrecksMesh.dispose();
+    for (const mesh of [this.poleMesh, this.wallMesh]) {
+      if (!mesh) continue;
+      mesh.removeFromParent();
+      mesh.dispose();
     }
     this.wreckFlames.dispose();
     this.wreckSmoke.removeFromParent();
@@ -377,8 +442,7 @@ export class NitrogenAccidentHazards {
   }
 
   private updateWrecks(accidents: AccidentState | undefined, eye: Vec3): void {
-    const mesh = this.wrecksMesh;
-    if (!mesh) return;
+    if (!this.poleMesh && !this.wallMesh) return;
 
     const runningWrecks = accidents
       ? accidents.running.filter((a) => a.kind === 'wreck' && a.spot >= 0 && a.spot < this.places.wrecks.length)
@@ -387,9 +451,9 @@ export class NitrogenAccidentHazards {
     if (runningWrecks.length === 0) {
       if (!this.wrecksActive) return;
       this.wrecksActive = false;
-      for (const spot of this.activeWrecks) this.placeWreckMounted(mesh, spot);
+      for (const spot of this.activeWrecks) this.hangWreck(spot);
       this.activeWrecks.clear();
-      mesh.instanceMatrix.needsUpdate = true;
+      this.flagWreckMatrices();
       this.wreckFlames.hide();
       this.wreckSmoke.visible = false;
       return;
@@ -402,7 +466,9 @@ export class NitrogenAccidentHazards {
 
     for (const acc of runningWrecks) {
       currentSpots.add(acc.spot);
-      const at = this.places.wrecks[acc.spot];
+      const wreck = this.places.wrecks[acc.spot];
+      const hung = hungPose(wreck, acc.spot);
+      const fallen = fallenPose(wreck, acc.spot);
       const ageS = acc.age / TICK_RATE;
       const down = ageS < WRECK_FALL_S
         ? (ageS / WRECK_FALL_S) ** 2
@@ -410,21 +476,16 @@ export class NitrogenAccidentHazards {
           ? 1
           : 1 - smoothstep((ageS - WRECK_RETURN_START_S) / WRECK_RETURN_SPAN_S);
 
-      const dir = acc.spot * GOLDEN_ANGLE;
-      const gx = at.x + Math.cos(dir) * 20;
-      const gz = at.z + Math.sin(dir) * 20;
-      this.dummy.position.set(
-        at.x + (gx - at.x) * down,
-        at.y + WRECK_MOUNT_Y + (14 - WRECK_MOUNT_Y) * down,
-        at.z + (gz - at.z) * down,
-      );
-      this.dummy.rotation.set(down * 1.35, dir, down * 0.35);
-      this.dummy.scale.set(1, 1, 1);
-      this.dummy.updateMatrix();
-      mesh.setMatrixAt(acc.spot, this.dummy.matrix);
+      this.setWreckMatrix(acc.spot, {
+        x: hung.x + (fallen.x - hung.x) * down,
+        y: hung.y + (fallen.y - hung.y) * down,
+        z: hung.z + (fallen.z - hung.z) * down,
+      }, { x: down * 1.35, y: fallen.yaw, z: down * 0.35 });
 
+      const gx = fallen.x;
+      const gz = fallen.z;
       if (ageS >= 1 && ageS < WRECK_RETURN_START_S) {
-        this.scorches.add(gx, at.y, gz, 56, dir);
+        this.scorches.add(gx, wreck.at.y, gz, 56, fallen.yaw);
       }
 
       const flame = flameLevel(acc.age);
@@ -434,22 +495,22 @@ export class NitrogenAccidentHazards {
           const ang = i * GOLDEN_ANGLE + acc.spot;
           const dist = i === 0 ? 0 : 12 + (i % 3) * 7;
           const size = (28 + (i % 3) * 8) * (0.45 + 0.55 * flame);
-          this.wreckFlames.add(gx + Math.cos(ang) * dist, at.y + 8, gz + Math.sin(ang) * dist, size);
+          this.wreckFlames.add(gx + Math.cos(ang) * dist, wreck.at.y + 8, gz + Math.sin(ang) * dist, size);
         }
       }
 
       const smoke = smokeLevel(acc.age);
       if (smoke > 0.01) {
-        smokeList.push({ at: { x: gx, y: at.y, z: gz }, ageS, smoke, flame, spot: acc.spot });
+        smokeList.push({ at: { x: gx, y: wreck.at.y, z: gz }, ageS, smoke, flame, spot: acc.spot });
       }
     }
 
     for (const spot of this.activeWrecks) {
-      if (!currentSpots.has(spot)) this.placeWreckMounted(mesh, spot);
+      if (!currentSpots.has(spot)) this.hangWreck(spot);
     }
     this.activeWrecks.clear();
     for (const spot of currentSpots) this.activeWrecks.add(spot);
-    mesh.instanceMatrix.needsUpdate = true;
+    this.flagWreckMatrices();
 
     this.wreckFlames.end(this.seconds);
 
@@ -513,13 +574,53 @@ export class NitrogenAccidentHazards {
     this.frostMesh.instanceMatrix.needsUpdate = true;
   }
 
-  private placeWreckMounted(mesh: THREE.InstancedMesh, index: number): void {
-    const at = this.places.wrecks[index];
-    this.dummy.position.set(at.x, at.y + WRECK_MOUNT_Y, at.z);
-    this.dummy.rotation.set(0, index * GOLDEN_ANGLE, 0);
+  /** The mesh that draws a wreck of this place's kind; the other kind's mesh holds it scaled to nothing. */
+  private wreckMeshOf(spot: number): THREE.InstancedMesh | null {
+    return this.places.wrecks[spot].kind === 'wall' ? this.wallMesh : this.poleMesh;
+  }
+
+  private setWreckMatrix(spot: number, at: Vec3, rotation: { readonly x: number; readonly y: number; readonly z: number }): void {
+    const mesh = this.wreckMeshOf(spot);
+    if (!mesh) return;
+    this.dummy.position.set(at.x, at.y, at.z);
+    this.dummy.rotation.set(rotation.x, rotation.y, rotation.z);
     this.dummy.scale.set(1, 1, 1);
     this.dummy.updateMatrix();
-    mesh.setMatrixAt(index, this.dummy.matrix);
+    mesh.setMatrixAt(spot, this.dummy.matrix);
+  }
+
+  private hangWreck(spot: number): void {
+    const hung = hungPose(this.places.wrecks[spot], spot);
+    this.setWreckMatrix(spot, hung, { x: 0, y: hung.yaw, z: 0 });
+  }
+
+  private flagWreckMatrices(): void {
+    for (const mesh of [this.poleMesh, this.wallMesh]) {
+      if (mesh) mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  private addWreckMesh(name: string, geometry: THREE.BufferGeometry, kind: WreckSpot['kind']): THREE.InstancedMesh {
+    const geo = this.trackGeo(geometry);
+    const mat = this.trackMat(new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.55,
+      metalness: 0.5,
+    }));
+    const mesh = new THREE.InstancedMesh(geo, mat, this.places.wrecks.length);
+    mesh.name = name;
+    mesh.frustumCulled = false;
+    this.places.wrecks.forEach((wreck, spot) => {
+      const hung = hungPose(wreck, spot);
+      const shown = wreck.kind === kind ? 1 : 0;
+      this.dummy.position.set(hung.x, hung.y, hung.z);
+      this.dummy.rotation.set(0, hung.yaw, 0);
+      this.dummy.scale.set(shown, shown, shown);
+      this.dummy.updateMatrix();
+      mesh.setMatrixAt(spot, this.dummy.matrix);
+    });
+    this.parent.add(mesh);
+    return mesh;
   }
 
   private buildPlainPoints(

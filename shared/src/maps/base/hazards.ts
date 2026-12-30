@@ -15,6 +15,28 @@ const REST_LEVEL = 0.12;
 // (see server/test/base-hazards-map.test.ts). The crouched-reach test lists the places that reach no crouched body.
 
 
+/** The height a cooling unit hangs at, on its wall (the preview's 108 units). */
+const WALL_HANG_Y = 108;
+
+/** A transformer on its pole, or a cooling unit hung on an outside wall. */
+export type WreckSpot = PoleWreck | WallWreck;
+
+export interface PoleWreck {
+  readonly kind: 'pole';
+  /** The ground under the pole; the transformer falls out from it. */
+  readonly at: Vec3;
+}
+
+export interface WallWreck {
+  readonly kind: 'wall';
+  /** Where it lands, on the ground in front of its wall. The rule, the damage and the spacing use this point. */
+  readonly at: Vec3;
+  /** The point on the wall face it hangs from, at `WALL_HANG_Y`. */
+  readonly wall: Vec3;
+  /** The way its wall faces out, flat: the unit's fan side turns this way. */
+  readonly out: { readonly x: number; readonly z: number };
+}
+
 export interface HazardRoom extends BarrierBox {
   readonly name: string;
 }
@@ -65,7 +87,7 @@ export interface BaseHazards {
   readonly radiation: readonly RadiationSource[];
   readonly seeps: readonly Seep[];
   readonly casks: readonly Vec3[];
-  readonly wrecks: readonly Vec3[];
+  readonly wrecks: readonly WreckSpot[];
   readonly ducts: readonly DuctSpot[];
   readonly mines: readonly Vec3[];
   readonly rods: readonly Vec3[];
@@ -266,24 +288,41 @@ const SEEPS: readonly Seep[] = [
 ];
 
 // Transformer candidates (preview list, both sides, times K). The preview also filters them at runtime (roomy, not under, not hot), so some may be dropped there.
-const WRECKS: readonly Vec3[] = [
-  { x: 1768.2, y: 0, z: 1344 },
-  { x: -1703.8, y: 0, z: -1344 },
-  { x: -947.8, y: 0, z: 1414 },
-  { x: 1012.2, y: 0, z: -1414 },
+/**
+ * Where a wreck falls, indexed by the `accident` wire index: the first sixteen are transformers on their poles (the
+ * preview's list, filtered at runtime), then the cooling units on outside walls. Only append here, never reorder.
+ */
+const WRECKS: readonly WreckSpot[] = [
+  { kind: 'pole', at: { x: 1768.2, y: 0, z: 1344 } },
+  { kind: 'pole', at: { x: -1703.8, y: 0, z: -1344 } },
+  { kind: 'pole', at: { x: -947.8, y: 0, z: 1414 } },
+  { kind: 'pole', at: { x: 1012.2, y: 0, z: -1414 } },
   // Beside its own frame, as on the west side: the preview's spot is out of reach.
-  { x: 1367.8, y: 0, z: 1652 },
-  { x: -1367.8, y: 0, z: -1652 },
-  { x: -2067.8, y: 0, z: 420 },
-  { x: 2132.2, y: 0, z: -420 },
-  { x: 452.2, y: 0, z: -1400 },
-  { x: -387.8, y: 0, z: 1400 },
-  { x: -1437.8, y: 0, z: -350 },
-  { x: 1502.2, y: 0, z: 350 },
-  { x: 2216.2, y: 0, z: -1260 },
-  { x: -2151.8, y: 0, z: 1260 },
-  { x: -51.8, y: 0, z: 1372 },
-  { x: 116.2, y: 0, z: -1372 },
+  { kind: 'pole', at: { x: 1367.8, y: 0, z: 1652 } },
+  { kind: 'pole', at: { x: -1367.8, y: 0, z: -1652 } },
+  { kind: 'pole', at: { x: -2067.8, y: 0, z: 420 } },
+  { kind: 'pole', at: { x: 2132.2, y: 0, z: -420 } },
+  { kind: 'pole', at: { x: 452.2, y: 0, z: -1400 } },
+  { kind: 'pole', at: { x: -387.8, y: 0, z: 1400 } },
+  { kind: 'pole', at: { x: -1437.8, y: 0, z: -350 } },
+  { kind: 'pole', at: { x: 1502.2, y: 0, z: 350 } },
+  { kind: 'pole', at: { x: 2216.2, y: 0, z: -1260 } },
+  { kind: 'pole', at: { x: -2151.8, y: 0, z: 1260 } },
+  { kind: 'pole', at: { x: -51.8, y: 0, z: 1372 } },
+  { kind: 'pole', at: { x: 116.2, y: 0, z: -1372 } },
+  // Cooling units on outside walls: the preview's rule (a solid wall behind, free floor at the landing, no roof
+  // over it, 420 units from another wreck) run on this layout's solids. server/test/base-wall-units.test.ts checks them.
+  { kind: 'wall', at: { x: -96.1, y: 0, z: -415.6 }, wall: { x: -96.1, y: WALL_HANG_Y, z: -369.6 }, out: { x: 0, z: -1 } },
+  { kind: 'wall', at: { x: 96.1, y: 0, z: 415.6 }, wall: { x: 96.1, y: WALL_HANG_Y, z: 369.6 }, out: { x: 0, z: 1 } },
+  { kind: 'wall', at: { x: 482.8, y: 0, z: -207 }, wall: { x: 436.8, y: WALL_HANG_Y, z: -207 }, out: { x: 1, z: 0 } },
+  { kind: 'wall', at: { x: -1096.4, y: 0, z: 263.4 }, wall: { x: -1142.4, y: WALL_HANG_Y, z: 263.4 }, out: { x: 1, z: 0 } },
+  { kind: 'wall', at: { x: -1096.4, y: 0, z: -991.9 }, wall: { x: -1142.4, y: WALL_HANG_Y, z: -991.9 }, out: { x: 1, z: 0 } },
+  { kind: 'wall', at: { x: 1096.4, y: 0, z: 991.9 }, wall: { x: 1142.4, y: WALL_HANG_Y, z: 991.9 }, out: { x: -1, z: 0 } },
+  { kind: 'wall', at: { x: -1561.7, y: 0, z: 516.4 }, wall: { x: -1561.7, y: WALL_HANG_Y, z: 470.4 }, out: { x: 0, z: 1 } },
+  { kind: 'wall', at: { x: 1947.6, y: 0, z: 282.2 }, wall: { x: 1993.6, y: WALL_HANG_Y, z: 282.2 }, out: { x: -1, z: 0 } },
+  { kind: 'wall', at: { x: -1947.6, y: 0, z: -282.2 }, wall: { x: -1993.6, y: WALL_HANG_Y, z: -282.2 }, out: { x: 1, z: 0 } },
+  { kind: 'wall', at: { x: 2290.6, y: 0, z: 550 }, wall: { x: 2290.6, y: WALL_HANG_Y, z: 504 }, out: { x: 0, z: 1 } },
+  { kind: 'wall', at: { x: -2290.6, y: 0, z: -550 }, wall: { x: -2290.6, y: WALL_HANG_Y, z: -504 }, out: { x: 0, z: -1 } },
 ];
 
 // The spots at x = ±891.8 sit on their drums: furniture.ts moves those drums 4.2 units inwards from the container face.

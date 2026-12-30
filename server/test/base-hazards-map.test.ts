@@ -166,7 +166,7 @@ const areas: Area[] = [
   ...BASE_HAZARDS.casks.map((cask, i) => areaOf(`cask ${i}`, false,
     (at) => flat(at, cask) <= CASK_REACH_UNITS && Math.abs(at.y - cask.y) <= 50)),
   ...BASE_HAZARDS.wrecks.map((wreck, i) => areaOf(`wreck ${i}`, false,
-    (at) => flat(at, wreck) <= BLAZE_UNITS && at.y > -20 && at.y < 60)),
+    (at) => flat(at, wreck.at) <= BLAZE_UNITS && at.y > -20 && at.y < 60)),
   ...BASE_HAZARDS.cables.map((cable, i) => areaOf(`cable ${i}`, false,
     (at) => distance(at, cable.at) <= SHOCK_RADIUS_DRY_UNITS, (at) => distance(at, cable.at) <= SHOCK_RADIUS_WET_UNITS)),
   ...BASE_HAZARDS.ducts.map((duct, i) => areaOf(`duct ${i}`, false, (at) => ventIn(duct, at))),

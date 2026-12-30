@@ -22,6 +22,10 @@ g.emit = (e, ...rest) => {
   }
   return emit(e, ...rest);
 };
+const hits = {}; // who the claws and the base hurt: job of the victim, moving or not
+const jobOf = (id) => { const j = g.escapeDeal?.jobs.get(id); return j ? (j.answer ?? j.kind) + (j.fetch ? '+card' : '') : g.zombieObjective?.phase ?? '-'; };
+const note = (why, id) => { const p = g.players.get(id); if (!p || p.team !== 0) return; const k = why + ' ' + jobOf(id) + (Math.hypot(p.state.vx, p.state.vz) < 60 ? ' still' : ' moving'); hits[k] = (hits[k] ?? 0) + 1; };
+{ const infect = g.infect.bind(g); g.infect = (v, ...x) => { note('claw', v.id); return infect(v, ...x); }; const c = g.contaminate.bind(g); g.contaminate = (id) => { note('RAD', id); return c(id); }; }
 const t0 = performance.now();
 let last = '';
 for (; performance.now() - t0 < 52_000 && tick < 60 * 1800; tick++) {
@@ -40,3 +44,5 @@ if (r) {
   for (const p of g.players.values()) if (p.team === 0 && p.alive) console.log('  ', p.id, p.brain ? 'bot' : 'idle', [p.state.x | 0, p.state.y | 0, p.state.z | 0].join(','), JSON.stringify(g.escapeDeal?.jobs.get(p.id) ?? null).slice(0, 220));
 }
 console.log(`s${seed} ${map} survivors ${wins[0]} zombies ${wins[1]} in ${(tick / 60).toFixed(0)}s`);
+
+if (process.env.HITS) console.log('hits', JSON.stringify(hits));

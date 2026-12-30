@@ -471,6 +471,12 @@ function strandedAtShaft(at: Vec3, env: BotEnv): Lift | undefined {
   });
 }
 
+/** A survivor on an escape job runs: the round is a race against the horde. A guide keeps to the pace of its civilians. */
+function hurries(self: BotAgent, env: BotEnv): boolean {
+  const job = env.escapeJobs?.get(self.id);
+  return job !== undefined && job.kind !== 'guard' && job.kind !== 'stand' && job.kind !== 'escort';
+}
+
 /** The follower of this guide that is farthest behind, or null when all of them keep up (or none is left). */
 function laggingFollower(self: BotAgent, env: BotEnv): Vec3 | null {
   const s = self.state;
@@ -991,6 +997,8 @@ export class BotBrain {
   private escapeKey: string | null = null;
   /** Per path node: the barrier the walk into it crosses, or undefined. */
   private doors: (number | undefined)[] = [];
+  /** Set by `think` for the tick: the bot sprints whenever it walks straight on with its gun down. */
+  private hurrying = false;
   /** Height of the floor the bot last stood on. */
   private landedY = Infinity;
   /** Where the current path starts: the node the bot stood on when it planned it. */
@@ -1425,6 +1433,7 @@ export class BotBrain {
     const s = self.state;
     this.holdingShelter = false;
     if (s.onGround) this.landedY = s.y;
+    this.hurrying = hurries(self, env);
     const erupting = env.eruption !== undefined && env.eruption.kind !== 'quiet';
     if (this.directive?.kind === 'engage') {
       const id = this.directive.targetId;
@@ -2074,6 +2083,7 @@ export class BotBrain {
   }
 
   private cmd(s: PlayerState, buttons: number, weapon: number, env: BotEnv): Cmd {
+    if (this.hurrying && s.onGround && (buttons & BTN.FWD) && !(buttons & (BTN.ATTACK | BTN.ATTACK2 | BTN.USE | BTN.DUCK | BTN.RELOAD))) buttons |= BTN.SPRINT;
     if (this.holdingShelter) {
       buttons &= ~(MOVE_KEYS | BTN.JUMP);
       // Brake landing momentum without turning away from the target.

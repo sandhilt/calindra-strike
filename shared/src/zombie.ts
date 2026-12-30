@@ -10,6 +10,12 @@ import { WEAPON, type WeaponId } from './weapons.ts';
 export const SURVIVOR_TEAM = 0;
 export const ZOMBIE_TEAM = 1;
 
+/** What a zombie reads of another player to tell whether they are still healthy. */
+export interface PreySigns { readonly team: number; readonly alive: boolean; readonly coughing: boolean; readonly fallen: boolean }
+
+/** A survivor the infection has not closed on: standing and not coughing. Every zombie, person or bot, knows where these are, through walls and at any distance. */
+export const isHealthyPrey = (p: PreySigns): boolean => p.team === SURVIVOR_TEAM && p.alive && !p.coughing && !p.fallen;
+
 /** The siren and the speech: a round starts, or the terminal unlocks. */
 export interface AlarmEvent { k: 'alarm'; what: 'round' | 'reboot' }
 

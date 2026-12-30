@@ -95,7 +95,7 @@ export interface Peer {
   pitch: number;
   weapon: number;
   lean: number;
-  via?: 'sight' | 'sound' | 'team';
+  via?: 'sight' | 'sound' | 'sense' | 'team';
 }
 export interface Airdrop {
   id: number;

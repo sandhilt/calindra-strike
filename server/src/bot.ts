@@ -41,7 +41,7 @@ import {
   wrapAngle,
   ERUPTION_FLOOD_HEIGHT_UNITS,
   type EruptionState, distanceFromVolcano, floodStartTick,
-  ANTIDOTE_RADIUS_UNITS, STEP_SIZE, SURVIVOR_TEAM, ZOMBIE_COUGH_AVOID_UNITS, ZOMBIE_ESCAPE_REACH_UNITS, ZOMBIE_TEAM, ZOMBIE_TERMINAL_REACH_UNITS, type Vec3,
+  ANTIDOTE_RADIUS_UNITS, isHealthyPrey, STEP_SIZE, SURVIVOR_TEAM, ZOMBIE_COUGH_AVOID_UNITS, ZOMBIE_ESCAPE_REACH_UNITS, ZOMBIE_TEAM, ZOMBIE_TERMINAL_REACH_UNITS, type Vec3,
   BARRIER_CLAW_REACH_UNITS, BARRIER_HEALTH_SECONDS, BARRIER_RULES, barrierBox, type BarrierBox, type BarrierDef, type BarrierState,
   type CardId, carriedBy, inFootprint, type LiftOrder, type LiftTrip, liftCab, MAX_SPEED, type UseChoice,
   type EscapeChoice, type EscapeState, satelliteSignal,
@@ -392,7 +392,7 @@ const crawlsDucts = (self: BotAgent, env: BotEnv): boolean => env.mode === 'zumb
 /** Who the zombies are after: the survivors still healthy, and the coughing ones, who fall by themselves, only when nobody else is left. */
 function preyOf(env: BotEnv): BotAgent[] {
   const standing = [...env.players].filter((q) => q.team === SURVIVOR_TEAM && q.alive && !q.state.fallen);
-  const healthy = standing.filter((q) => !q.state.coughing);
+  const healthy = standing.filter((q) => isHealthyPrey({ team: q.team, alive: q.alive, coughing: q.state.coughing, fallen: q.state.fallen }));
   return healthy.length > 0 ? healthy : standing;
 }
 

@@ -1,5 +1,5 @@
 import { AVATAR_HEAD_WIDTH, AVATAR_HEAD_Y, AVATAR_HIP_Y, AVATAR_LEG_OFFSET, AVATAR_PACK_DEPTH, AVATAR_PACK_Z, AVATAR_TORSO_DEPTH, AVATAR_TORSO_WIDTH } from './avatar-proportions.ts';
-import { coughOffsetsTicks, NO_OUTFIT, type OutfitId, STANCE, STANCES, type Stance, TICK_MS, WEAPON, type WeaponId } from '@calindra-strike/shared';
+import { coughOffsetsTicks, INFECTION_COUGH_TICKS, NO_OUTFIT, type OutfitId, STANCE, STANCES, type Stance, TICK_MS, WEAPON, type WeaponId } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { smoothBlend, stepBlend } from './movement-pose.ts';
 import { ADS_BLEND_SECONDS } from './ads-view.ts';
@@ -153,12 +153,17 @@ export interface AvatarPose {
   coughFor?: number;
   /** Processo zumbi: down with the infection, limp on the floor until it rises as a zombie. Absent counts as false. */
   fallen?: boolean;
+  /** Processo zumbi: seconds since this player got up as a zombie. Absent: they did not. */
+  risingFor?: number;
 }
 
-/** The cough: how far the torso stays hunched, how far each cough throws it and how long that jerk lasts (radians, seconds, tuning). */
-const COUGH_HUNCH_RAD = 0.4;
-const COUGH_JOLT_RAD = 0.5;
-const COUGH_JOLT_SECONDS = 0.35;
+/** The cough bends the whole body forward: a lean that grows until the fall, and a throw at each cough that lasts the jolt (radians, seconds, from the preview). */
+const COUGH_LEAN_RAD = 0.12;
+const COUGH_THROW_RAD = 0.28;
+const COUGH_JOLT_SECONDS = 0.25;
+const COUGH_SECONDS = (INFECTION_COUGH_TICKS * TICK_MS) / 1000;
+/** A cough this hard shuts the eyes. */
+const COUGH_BLINK_JOLT = 0.4;
 /** The same timeline the server and the cough sounds run on, in seconds from the start of the cough. */
 const COUGH_TIMES_SECONDS: readonly number[] = coughOffsetsTicks().map((ticks) => (ticks * TICK_MS) / 1000);
 
@@ -170,17 +175,19 @@ export function coughJolt(seconds: number): number {
   return since >= COUGH_JOLT_SECONDS ? 0 : 1 - since / COUGH_JOLT_SECONDS;
 }
 
-/** The fall: how long the body takes to go limp, and how it lies once it has (seconds, radians, units, tuning). */
-const FALL_BLEND_SECONDS = 0.45;
-/** Lying on the back, face up: the torso turns flat and the legs stretch the other way, the hip at the height of a prone figure. */
-const FALLEN_BODY_RAD = Math.PI / 2;
-const FALLEN_LEG_RAD = Math.PI / 2;
+/** The hip of a figure lying flat (model units). */
 const LYING_HIP_UNITS = 12;
-/** The arms drop forward along the floor; steeper than this they stand up off the body (measured on the figure). */
-const FALLEN_ARMS_RAD = -1.5;
-const FALLEN_ROLL_RAD = 0.3;
-const FALLEN_SPLAY_RAD = 0.22;
-const FALLEN_HEAD_RAD = -0.45;
+/** The fall and the rise, from the preview: the whole body tips over its heels onto its back, and tips up again as a zombie (seconds). */
+const FALL_SECONDS = 1.6;
+const RISE_SECONDS = 1.8;
+/** What a body on its back is lifted by, so its pack rests on the floor (model units, measured on the figure). */
+const LYING_LIFT_UNITS = 13;
+
+/** How far over the body is: 0 on its feet, 1 on its back. The fall gathers speed, the rise is even. */
+export function tippedOver(fallen: number, risingFor: number | undefined): number {
+  const rising = risingFor === undefined ? 0 : Math.max(0, 1 - risingFor / RISE_SECONDS);
+  return Math.max(fallen * fallen, rising);
+}
 
 /** Hip height of a figure sitting on a food court seat: the chair is 18 units high and the pelvis sits on it (model units, tuning). */
 const SEAT_HIP_UNITS = 19;
@@ -225,6 +232,8 @@ export interface AvatarCorpse {
 /** Stylized soldier sized to the hitboxes: legs 0-32, torso 32-58, head 58-72. */
 export class Avatar {
   readonly root = new THREE.Group();
+  /** The figure without its name tag and canopy: the infection tips it over the heels. */
+  private readonly body = new THREE.Group();
   get backMount(): THREE.Object3D { return this.upper; }
 
   private readonly upper = new THREE.Group();
@@ -319,7 +328,7 @@ export class Avatar {
         if (!parts?.feet) part(leg, 10, 5, 12.8, boots, 0, -29.5, -1.6);
       }
       if (!uniform) part(leg, 9.4, 4, 2, dark, 0, -12, -5.2);
-      this.root.add(leg);
+      this.body.add(leg);
     }
 
     this.upper.position.y = AVATAR_HIP_Y;
@@ -335,7 +344,9 @@ export class Avatar {
     }
     cutPart(this.upper, 7, 7, 8, body, -14, 22, 0);
     cutPart(this.upper, 7, 7, 8, body, 14, 22, 0);
-    this.root.add(this.upper);
+    this.body.name = 'avatar-body';
+    this.body.add(this.upper);
+    this.root.add(this.body);
 
     this.head.position.set(0, AVATAR_HEAD_Y - AVATAR_HIP_Y, 0);
     part(this.head, 7, 4, 7, dark, 0, 1, 0);
@@ -576,11 +587,13 @@ export class Avatar {
 
   update(dt: number, p: AvatarPose): void {
     this.coughT = stepBlend(this.coughT, p.coughFor !== undefined, dt);
-    this.fallT = stepBlend(this.fallT, p.fallen === true, dt, FALL_BLEND_SECONDS);
-    this.crouchT = stepBlend(this.crouchT, p.stance === STANCE.CROUCH, dt);
+    this.fallT = stepBlend(this.fallT, p.fallen === true, dt, FALL_SECONDS);
+    // The server holds a fallen player prone; the figure keeps its standing pose and tips over instead.
+    const stance = p.fallen ? STANCE.STAND : p.stance;
+    this.crouchT = stepBlend(this.crouchT, stance === STANCE.CROUCH, dt);
     this.sprintT = stepBlend(this.sprintT, p.sprinting, dt);
     this.slideT = stepBlend(this.slideT, p.sliding, dt);
-    this.proneT = stepBlend(this.proneT, p.stance === STANCE.PRONE, dt);
+    this.proneT = stepBlend(this.proneT, stance === STANCE.PRONE, dt);
     this.aimT = stepBlend(this.aimT, p.aiming === true, dt, ADS_BLEND_SECONDS);
     this.seatT = stepBlend(this.seatT, p.seated === true, dt, SEAT_BLEND_SECONDS);
     const c = smoothBlend(this.crouchT);
@@ -631,31 +644,19 @@ export class Avatar {
       this.canopy.rotation.z = Math.sin(performance.now() / 400) * 0.06;
     }
 
-    // The infection last: it bends a body the stances have already posed.
-    const hunch = smoothBlend(this.coughT) * (COUGH_HUNCH_RAD + COUGH_JOLT_RAD * coughJolt(p.coughFor ?? 0));
-    if (hunch > 0) {
-      this.upper.rotation.x += hunch;
-      this.head.rotation.x += hunch * 0.6;
-      this.mount.rotation.x += hunch * 0.5;
-    }
-    const limp = smoothBlend(this.fallT);
-    if (limp > 0) {
-      // Down on the floor: the hip sinks and the torso and legs turn flat, as a prone figure's do, the arms drop and the head rolls.
-      this.upper.position.y = this.legL.position.y = this.legR.position.y = THREE.MathUtils.lerp(hip, LYING_HIP_UNITS, limp);
-      this.upper.rotation.x = THREE.MathUtils.lerp(this.upper.rotation.x, FALLEN_BODY_RAD, limp);
-      this.legL.rotation.x = THREE.MathUtils.lerp(this.legL.rotation.x, FALLEN_LEG_RAD, limp);
-      this.legR.rotation.x = THREE.MathUtils.lerp(this.legR.rotation.x, FALLEN_LEG_RAD, limp);
-      this.mount.rotation.x = THREE.MathUtils.lerp(this.mount.rotation.x, FALLEN_ARMS_RAD, limp);
-      this.upper.rotation.z += FALLEN_ROLL_RAD * limp;
-      this.head.rotation.x += FALLEN_HEAD_RAD * limp;
-      this.legL.rotation.z = FALLEN_SPLAY_RAD * limp;
-      this.legR.rotation.z = -FALLEN_SPLAY_RAD * limp;
-    } else if (this.legL.rotation.z !== 0) {
-      this.legL.rotation.z = this.legR.rotation.z = 0;
-    }
-    // The eyes shut the moment the body is down, not when the blend has settled.
-    this.visor.visible = p.fallen !== true;
-    this.closedEyes.visible = p.fallen === true;
+    // The infection last: it tips the body the stances have already posed, forward at a cough and onto its back in the fall.
+    const coughFor = p.coughFor ?? 0;
+    const jolt = p.coughFor === undefined ? 0 : coughJolt(coughFor);
+    const lean = smoothBlend(this.coughT) * (COUGH_LEAN_RAD * Math.min(1, coughFor / COUGH_SECONDS) + COUGH_THROW_RAD * jolt);
+    const over = tippedOver(this.fallT, p.risingFor);
+    this.body.rotation.x = THREE.MathUtils.lerp(-lean, Math.PI / 2, over);
+    this.body.position.y = LYING_LIFT_UNITS * over;
+    // Limp arms hang along the body, so a gun does not point at the sky.
+    if (this.fallT > 0) this.mount.rotation.x = THREE.MathUtils.lerp(this.mount.rotation.x, HANGING_ARMS_RAD, smoothBlend(this.fallT));
+    // The eyes shut at each cough and the moment the body goes down.
+    const eyesShut = p.fallen === true || jolt > COUGH_BLINK_JOLT;
+    this.visor.visible = !eyesShut;
+    this.closedEyes.visible = eyesShut;
 
     const ghost = p.protect && Math.floor(performance.now() / 120) % 2 === 0;
     for (const m of this.materials) {
@@ -673,6 +674,10 @@ export class Avatar {
     c.traverse((o) => {
       if ((o as THREE.Sprite).isSprite) o.visible = false;
     });
+    // The death lays the copy down itself, from its feet.
+    const body = c.getObjectByName(this.body.name);
+    body?.rotation.set(0, 0, 0);
+    body?.position.set(0, 0, 0);
     const canopy = c.children.find((ch) => ch.children.some((k) => (k as THREE.LineSegments).isLineSegments));
     if (canopy) canopy.visible = false;
     function joint(key: keyof CorpseRig): THREE.Object3D {

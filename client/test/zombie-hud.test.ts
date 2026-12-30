@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ZombieSnapshot } from '@calindra-strike/shared';
-import { REBOOT_HOLD_MS, infectionHud, rebootProgress, zombiePrompt, zombieRole, zombieStatus } from '../src/game/zombie.ts';
+import { REBOOT_HOLD_MS, SENSE_FADE_UNITS, infectionHud, rebootProgress, senseFade, zombiePrompt, zombieRole, zombieStatus } from '../src/game/zombie.ts';
 
 const NOW = 100_000;
 const nameOf = (id: number) => `P${id}`;
@@ -102,4 +102,11 @@ describe('the use prompt of processo zumbi', () => {
   it('puts the terminal before the cabinet when both are in reach', () => {
     assert.equal(reach({ atTerminal: true, antidote: { at: 0, ready: true, inMs: 0 }, percent: 36 }), 'E · reiniciar o sistema');
   });
+});
+
+it('the sign of a sensed survivor weakens with distance and never goes out', () => {
+  assert.equal(senseFade(0), 1);
+  assert.ok(senseFade(SENSE_FADE_UNITS / 2) < 1);
+  assert.equal(senseFade(SENSE_FADE_UNITS), senseFade(SENSE_FADE_UNITS * 4));
+  assert.ok(senseFade(SENSE_FADE_UNITS) > 0.3);
 });

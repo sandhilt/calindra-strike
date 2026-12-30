@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  applyCmd, becomeZombie, BTN, CollisionWorld, createPlayerState, drawFirstIll, drawZombieHorde, getMaps, interruptReboot, inTerminalReach, isZombieState, maxSpeedFor, modeFitsMap,
+  applyCmd, becomeZombie, BTN, CollisionWorld, createPlayerState, drawFirstIll, drawZombieHorde, getMaps, interruptReboot, inTerminalReach, isHealthyPrey, isZombieState, maxSpeedFor, modeFitsMap,
   NO_JAMS, packState, riseZombieObjective, spawnState, startZombieObjective, stepZombieObjective, switchWeapon, TICK_MS, unpackState, WEAPON, weaponDef, ZOMBIE_CALM_TICKS,
   ZOMBIE_ESCAPE_ROUND_MS, ZOMBIE_HEALTH, ZOMBIE_REBOOT_HOLD_TICKS, ZOMBIE_REBOOT_MS, ZOMBIE_SPEED_MULT, ZOMBIE_SURVIVE_MS, ZOMBIE_SWING_MULT, zombieCount, zombieOutcome,
   zombieRoundEnd, type SurvivorActor, type ZombieObjective,
@@ -138,4 +138,10 @@ test('a zombie holds the hammer in every slot, walks slower and claws slower, an
   assert.equal(s.rooted, false, 'the rise frees the first ill');
   applyCmd(new CollisionWorld(map), s, { seq: 1, buttons: BTN.ATTACK, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1, NO_JAMS);
   assert.equal(s.nextFire - s.tick, Math.round(weaponDef(WEAPON.HAMMER).fireTicks * ZOMBIE_SWING_MULT));
+});
+
+test('a zombie is after the healthy survivors: not the coughing, the fallen, the dead or its own side', () => {
+  const healthy = { team: 0, alive: true, coughing: false, fallen: false };
+  assert.equal(isHealthyPrey(healthy), true);
+  for (const change of [{ team: 1 }, { alive: false }, { coughing: true }, { fallen: true }]) assert.equal(isHealthyPrey({ ...healthy, ...change }), false);
 });

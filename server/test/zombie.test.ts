@@ -328,7 +328,19 @@ describe('processo zumbi round', () => {
     game['kill'](late, late, WEAPON.RIFLE, false);
     game.leave(late.id);
     const back = game.join('Late', 0, WEAPON.RIFLE, () => {}, late.token);
-    assert.equal(back?.alive ?? false, false, 'a reconnect does not revive them');
+    assert.ok(typeof back === 'string' || !back.alive, 'a reconnect does not revive them');
+  });
+
+  it('takes a third player and more once two have started the round', () => {
+    const { game, join, run } = setup(2);
+    assert.equal(game['zombieObjective'].phase, 'calm', 'two players are enough to start');
+    run(ticks(5000));
+    const late = ['C', 'D', 'E'].map((name) => {
+      const p = join(name);
+      run(ticks(5000));
+      return p;
+    });
+    assert.deepEqual(late.map((p) => p.alive), [true, true, true]);
   });
 
   it('lets a late zombie in after the rise, with nobody changing side', () => {

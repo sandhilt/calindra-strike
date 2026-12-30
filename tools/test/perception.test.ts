@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionWorld, getMap, createPlayerState, RF_ALIVE } from '../../shared/src/index.ts';
+import { becomeZombie, RF_COUGH, CollisionWorld, getMap, createPlayerState, RF_ALIVE } from '../../shared/src/index.ts';
 import { perceive } from '../mcp/perception.ts';
 import type { Peer } from '../mcp/view.ts';
 
@@ -48,4 +48,14 @@ test('memory records perceived positions, expires, prunes missing/dead peers and
   assert.equal(perceive([{ ...enemy, alive: false }], self, world, seen, 200).lastSeen.size, 0);
   const many = Array.from({ length: 80 }, (_, id) => ({ ...enemy, id }));
   assert.equal(perceive(many, self, world, new Map(), 0, true).lastSeen.size, 64);
+});
+
+test('a zombie senses a healthy survivor behind a wall, and not a coughing one; a survivor senses nobody', () => {
+  const { self, enemy } = fixture();
+  const survivor = { ...enemy, team: 0 };
+  assert.deepEqual(perceive([survivor], self, world, new Map(), 0).peers, []);
+  becomeZombie(self);
+  self.health = 100;
+  assert.equal(perceive([survivor], self, world, new Map(), 0).peers[0].via, 'sense');
+  assert.deepEqual(perceive([{ ...survivor, flags: RF_ALIVE | RF_COUGH }], self, world, new Map(), 0).peers, []);
 });

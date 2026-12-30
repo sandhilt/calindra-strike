@@ -73,7 +73,7 @@ export interface QualityProfile {
   envMapPx: number;
   /** Light ray-marched lighting, on only where the graphics card supports it. */
   lightRt: boolean;
-  /** Base Militar's nearby real ceiling lights. High has six; low and performance build none. */
+  /** Base Militar's nearby real ceiling lights. High has four, enough for nearly every spot; low and performance build none. */
   lampLights: number;
   /**
    * Carrapeta holder's floor ring and the dropped beam of light, on for high and low. The dropped spinning top and the
@@ -196,7 +196,7 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     shadowMapPx: 2048,
     envMapPx: 256,
     lightRt: true,
-    lampLights: 6,
+    lampLights: 4,
     carrapetaAura: true,
     carrapetaGlowPulse: true,
     carrapetaBlastParticles: true,

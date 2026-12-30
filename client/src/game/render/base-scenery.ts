@@ -791,7 +791,7 @@ export class SceneryView {
     this.group.add(this.lampLights.group);
   }
 
-  /** The camera is sampled a few times per second; the six physical lights ease between selected lamps each frame. */
+  /** The camera is sampled a few times per second; the lights ease between selected lamps each frame. */
   updateLights(dt: number, eye: Vec3): void {
     this.lampLights?.update(dt, eye);
   }

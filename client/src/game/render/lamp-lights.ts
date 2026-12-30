@@ -4,10 +4,15 @@ import type { LampRgb } from './base-scenery.ts';
 
 // Tuning values: the lamps add depth nearby without replacing the base's dark ambient look.
 const REACH_UNITS = 320;
+/** Lamps stand about 320 units apart, so a lamp is lit from farther than its light reaches: the viewer sees its pool ahead. */
+const SELECT_UNITS = 900;
 const SAME_LEVEL_UNITS = 150;
 const SELECT_SECONDS = 0.3;
 const FADE_PER_SECOND = 5;
-const LIGHT_INTENSITY = 110;
+/** Set against the base's flat ambient light (1.5 to 1.7), which drowns a weaker lamp. */
+const LIGHT_INTENSITY = 16;
+/** A soft falloff: a steeper one burns a white spot into corridor walls 50 units away before it lights the floor. */
+const LIGHT_DECAY = 0.5;
 
 /** A segment from the lamp to the eye crosses a solid map box before reaching the eye. */
 function blocked(box: Box, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
@@ -84,7 +89,7 @@ export class LampLights {
     this.colors = new Float32Array(lamps.length * 3);
     this.levels = new Float32Array(lamps.length);
     for (let i = 0; i < count; i++) {
-      const light = new THREE.PointLight(0xffffff, 0, REACH_UNITS, 1);
+      const light = new THREE.PointLight(0xffffff, 0, REACH_UNITS, LIGHT_DECAY);
       light.castShadow = false;
       this.lights.push(light);
       this.group.add(light);
@@ -102,7 +107,7 @@ export class LampLights {
   private choose(eye: Vec3): void {
     this.best.fill(-1);
     this.bestDistance.fill(Infinity);
-    const maxDistance = REACH_UNITS * REACH_UNITS;
+    const maxDistance = SELECT_UNITS * SELECT_UNITS;
     const eyeFloor = floorIndex(this.floors, eye.y - 20);
     for (let i = 0; i < this.lamps.length; i++) {
       const lamp = this.lamps[i];

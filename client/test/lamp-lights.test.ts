@@ -36,6 +36,15 @@ test('a solid wall and another floor prevent a lamp from lighting the viewer', (
   view.dispose();
 });
 
+test('the next lamp down a corridor is lit before the viewer reaches it', () => {
+  const lamps = [lamp('overhead', 0, 100), lamp('next', 500, 100)];
+  const view = new LampLights(lamps, [], 2, [{ y: 0 }]);
+  for (let i = 0; i < lamps.length; i++) view.setState(i, { r: 1, g: 1, b: 1, halo: 1 });
+  run(view, new THREE.Vector3(0, 64, 0));
+  assert.deepEqual(lightsOf(view).filter((light) => light.intensity > 0).map((light) => light.position.x), [0, 500]);
+  view.dispose();
+});
+
 test('blackout gives the selected lamp its red emergency colour', () => {
   const source = lamp('emergency', 0, 100, 'red');
   const view = new LampLights([source], [], 1, [{ y: 0 }]);
@@ -74,7 +83,7 @@ test('low and performance build no point lights, including after a quality switc
   assert.equal(lightsOf(low).length, 0);
   assert.equal(lightsOf(performance).length, 0);
   low.setQuality(QUALITY.high);
-  assert.equal(lightsOf(low).length, 6);
+  assert.equal(lightsOf(low).length, QUALITY.high.lampLights);
   low.setQuality(QUALITY.low);
   assert.equal(lightsOf(low).length, 0);
   low.dispose();

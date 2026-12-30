@@ -1,4 +1,4 @@
-import { barrierBlocks, barrierBox, restingBarrier, type BarrierDef, type BarrierState } from './base/barriers.ts';
+import { barrierBlocks, barrierBox, restingBarrier, type BarrierBox, type BarrierDef, type BarrierState } from './base/barriers.ts';
 import { PLAYER_RADIUS } from './constants.ts';
 import { LIFT_DOOR_HEIGHT_UNITS, liftCab, liftDoorOpen, parkedTrip, type Lift, type LiftCab, type LiftDoor, type LiftTrip } from './lift.ts';
 import { rayAabb } from './math.ts';
@@ -46,8 +46,11 @@ interface BarrierSlot {
   bulletAt: number;
 }
 
-/** What a shut door or grille is made of, for a bullet. */
+/** What a shut door, a grille, the parked helicopter or a wreck is made of, for a bullet. */
 const BARRIER_MAT: Mat = 'metal';
+
+/** Slots for the parked helicopter and one wreck of each falling aircraft, on a map with an escape by air. */
+const HULK_SLOTS = 3;
 
 /**
  * Static collision world built from the map's boxes. Solids block movement;
@@ -68,6 +71,8 @@ export class CollisionWorld {
   private readonly doors: readonly DoorSlot[];
   private readonly barrierSlots: readonly BarrierSlot[];
   private barrierStates: readonly BarrierState[];
+  /** Offsets of the hulks' slots in the solids and the bullets arrays, and how many there are. */
+  private readonly hulkSlots: { readonly solidAt: number; readonly bulletAt: number; readonly count: number };
   private trips: readonly LiftTrip[];
   private tick = 0;
   /** Snow on the command clock, set alongside liftTick. */
@@ -92,18 +97,21 @@ export class CollisionWorld {
         solidAt: (solid.length + doorways.length + i) * 6, bulletAt: (bullet.length + i) * 6,
       };
     });
-    this.mapSolids = new Float64Array((solid.length + doorways.length + barriers.length) * 6);
-    this.mapBullets = new Float64Array((bullet.length + barriers.length) * 6);
+    const walls = solid.length + doorways.length + barriers.length;
+    this.hulkSlots = { solidAt: walls * 6, bulletAt: (bullet.length + barriers.length) * 6, count: map.rescue ? HULK_SLOTS : 0 };
+    this.mapSolids = new Float64Array((walls + this.hulkSlots.count) * 6);
+    this.mapBullets = new Float64Array((bullet.length + barriers.length + this.hulkSlots.count) * 6);
     solid.forEach((b, i) => this.mapSolids.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6));
     this.solids = this.mapSolids;
     bullet.forEach((b, i) => this.mapBullets.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6));
     this.bullets = this.mapBullets;
-    this.mapBulletMats = [...bullet.map((b) => b.mat), ...barriers.map(() => BARRIER_MAT)];
+    this.mapBulletMats = [...bullet.map((b) => b.mat), ...Array.from({ length: barriers.length + this.hulkSlots.count }, () => BARRIER_MAT)];
     this.bulletMats = this.mapBulletMats;
     const panes = map.boxes.filter((b) => b.visible && b.shootThrough && isPane(surfaceOf(b.mat)));
     this.panes = new Float64Array(panes.length * 6);
     panes.forEach((b, i) => this.panes.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6));
     this.paneMats = panes.map((b) => b.mat);
+    this.setHulks([]);
     this.syncDoors();
   }
 
@@ -192,6 +200,19 @@ export class CollisionWorld {
       this.mapBullets.set(box, bulletAt);
       if (this.solids !== this.mapSolids) this.solids.set(box, solidAt);
       if (this.bullets !== this.mapBullets) this.bullets.set(box, bulletAt);
+    }
+  }
+
+  /** The parked helicopter and the wrecks that block now, replacing the ones before. Ignored on a map without an escape by air. */
+  setHulks(boxes: readonly BarrierBox[]): void {
+    const { solidAt, bulletAt, count } = this.hulkSlots;
+    for (let i = 0; i < count; i++) {
+      const box = boxes[i];
+      const bounds = box ? [box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ] : PARKED;
+      this.mapSolids.set(bounds, solidAt + i * 6);
+      this.mapBullets.set(bounds, bulletAt + i * 6);
+      if (this.solids !== this.mapSolids) this.solids.set(bounds, solidAt + i * 6);
+      if (this.bullets !== this.mapBullets) this.bullets.set(bounds, bulletAt + i * 6);
     }
   }
 

@@ -34,7 +34,8 @@ export interface ZombieSnapshot {
   reboot?: { by: number; doneAt: number };
 }
 
-export interface ZombiePlaces { terminal: Vec3; escape?: Vec3 }
+/** `byAir`: the round is won when the helicopter takes off, not by reaching the escape point. */
+export interface ZombiePlaces { terminal: Vec3; escape?: Vec3; byAir?: boolean }
 /** A survivor who can act: alive and not fallen. */
 export interface SurvivorActor extends Vec3 { id: number; using: boolean; onGround: boolean }
 
@@ -78,8 +79,8 @@ export function stepZombieObjective(objective: ZombieObjective, places: ZombiePl
       return places.escape ? { objective: { phase: 'escape' }, won: false } : { objective: { phase: 'reboot', hold }, won: true };
     }
     case 'escape': {
-      const { escape } = places;
-      return { objective, won: escape !== undefined && survivors.some((a) => inEscapeReach(escape, a)) };
+      const { escape, byAir } = places;
+      return { objective, won: escape !== undefined && !byAir && survivors.some((a) => inEscapeReach(escape, a)) };
     }
   }
 }

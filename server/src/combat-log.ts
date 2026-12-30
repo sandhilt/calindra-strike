@@ -63,7 +63,7 @@ export interface VictimView {
 }
 
 /** Deaths with no killer: the world did it, so the kill line has `by: null` (and `dmg` 0, there is no damage event). */
-export const ENVIRONMENT_CAUSES = ['lava', 'bounds'] as const;
+export const ENVIRONMENT_CAUSES = ['lava', 'bounds', 'base'] as const;
 
 export interface HitFacts {
   by: CombatWho;

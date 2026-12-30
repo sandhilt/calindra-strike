@@ -142,6 +142,14 @@ export const TURRET_RESTART_MIN_Y = -20;
 /** Weather visibility range multipliers for open-air turrets (tuning). */
 export const TURRET_FOG_RANGE_MULT = 0.5;
 export const TURRET_SAND_RANGE_MULT = 0.55;
+/** From this much fog or dust (0..1, `WeatherMix`) the turrets see less far. */
+const TURRET_MURK_SHARE = 0.5;
+
+/** What the weather leaves of the range of a turret in the open. */
+export function turretSightShare(air: { readonly fog: number; readonly dust: number }): number {
+  if (air.fog >= TURRET_MURK_SHARE) return TURRET_FOG_RANGE_MULT;
+  return air.dust >= TURRET_MURK_SHARE ? TURRET_SAND_RANGE_MULT : 1;
+}
 
 const TURN_STEP_RAD = TURRET_TURN_RAD_PER_SEC / TICK_RATE;
 const PITCH_LERP = Math.min(1, TURRET_PITCH_RATE_PER_SEC / TICK_RATE);

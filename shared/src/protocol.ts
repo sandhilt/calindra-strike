@@ -6,7 +6,8 @@ import type { EruptionEvent } from './eruption.ts';
 import type { AntidoteEvent } from './antidote.ts';
 import type { InfectionEvent } from './infection.ts';
 import type { AlarmEvent, ZombieSnapshot } from './zombie.ts';
-import type { BaseEvent, BaseSnapshot, LiftOrder } from './base/events.ts';
+import type { BaseEvent, BaseHarmEvent, BaseHarmCause, BaseSnapshot, LiftOrder } from './base/events.ts';
+import type { EscapeEvent, EscapeRows } from './base/escape-wire.ts';
 import type { LunchEvent } from './lunch.ts';
 import { isBuyableWeapon, isBuyItem, type BuyItem, type BuyRefusal } from './economy.ts';
 import { BTN_MASK, CHAT_MAX_LEN, CMDS_PER_PACKET_MAX, NAME_MAX_LEN, PLAYER_COLORS, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS } from './constants.ts';
@@ -258,7 +259,7 @@ export type GameEvent =
   | { k: 'blast'; by: number; w: WeaponId; at: CarrapetaPosition }
   | { k: 'shot'; id: number; w: number; o: number[]; e: number[]; h: number }
   | { k: 'hit'; by: number; to: number; dmg: number; zone: number; hp: number; from: number[] }
-  | { k: 'kill'; by: number; to: number; w: number; hs: number; streak: number; wait?: number; fb?: 1; lava?: 1 } // wait: the victim's respawn delay in ms, only when it is longer than the mode's usual one. fb: 1 on the round's first blood (first-blood.ts). lava: 1 when lava burned the victim (no killer; by is the victim)
+  | { k: 'kill'; by: number; to: number; w: number; hs: number; streak: number; wait?: number; fb?: 1; lava?: 1; env?: BaseHarmCause } // wait: the victim's respawn delay in ms, only when it is longer than the mode's usual one. fb: 1 on the round's first blood (first-blood.ts). lava: 1 when lava burned the victim (no killer; by is the victim). env: what else of the map killed the victim, in the same way
   | { k: 'drop'; id: number; x: number; z: number; w: number }
   | { k: 'loot'; id: number; drop: number; w: number }
   /** A player restocked at the supply stand with this index in `MapDef.supplies`. bf: 1 when it was the Black Friday box (black and gold, 200 health and 200 armour). */
@@ -282,7 +283,9 @@ export type GameEvent =
   | { k: 'join'; id: number }
   | { k: 'leave'; id: number }
   | { k: 'team'; id: number; team: number; auto: number }
-  | BaseEvent;
+  | BaseEvent
+  | EscapeEvent
+  | BaseHarmEvent;
 
 export type SpectatorInfo =
   | { kind: 'choosing'; pickEndsAt: number }
@@ -320,7 +323,7 @@ export type ServerMsg =
   // rise once fallen, and 0 while the meter fills. The stage itself is in `me` (coughing, fallen). Additive.
   // an (processo zumbi): one entry per antidote cabinet of the map, 0 while it holds a dose or the server ms it holds the next. Additive.
   // ex is the Entrega Expressa deadline in server ms, or 0 while off.
-  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot; zu?: ZombieSnapshot; inf?: [percent: number, until: number]; an?: number[]; ba?: BaseSnapshot; bc?: number[] }
+  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot; zu?: ZombieSnapshot; inf?: [percent: number, until: number]; an?: number[]; ba?: BaseSnapshot; bc?: number[]; es?: EscapeRows }
   | { t: 'ev'; e: GameEvent[] }
   | { t: 'roster'; roster: RosterEntry[] }
   // The spectators the Tab board lists. Sent with the welcome and after every change: a join, a leave, a side picked or moved by the match.

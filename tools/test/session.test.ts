@@ -2448,7 +2448,7 @@ test('move_to still refuses, with the floors it can be asked for, where no stand
   // Poleiro: a perch only a glider lands on; asked at its own floor the grid has no route
   assert.equal(
     refusal(forja.session, { x: 288, z: -1312, y: 232 }),
-    'Target unreachable on navigation grid. Floors with ground near that x,z: [y=232 not reachable on foot from here]',
+    'Target unreachable on navigation grid. Floors with ground near that x,z: [y=232 not reachable on foot from here; y=256 not reachable on foot from here]',
   );
   // a Contêiner roof is a floor of its own
   const accepted104 = forja.session.setIntent({ kind: 'moveTo', x: 1040, z: -512, y: 104 }) as { intent: { y: number } };

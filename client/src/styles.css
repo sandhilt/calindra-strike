@@ -4292,10 +4292,21 @@ input:focus-visible {
   filter: brightness(calc(1 + var(--pulse, 0) * 0.5));
 }
 
-/* What hurt the viewer just now, beside the health bar (`setHarm`). Text and colour only: it costs nothing on the performance tier. */
+/* What hurt the viewer just now, beside the health bar (`setHarms`): one tile per kind of harm. Icons are inline SVG (`ui/harm-icons.ts`), text and colour only otherwise. */
+.harms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.harms.hidden { display: none; }
 .harm {
-  align-self: center;
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
   border-radius: 4px;
   background: rgba(20, 20, 20, 0.7);
   color: #ffb52e;
@@ -4305,23 +4316,23 @@ input:focus-visible {
   text-transform: uppercase;
   white-space: nowrap;
 }
-.harm::before {
-  margin-right: 4px;
-  content: '✚';
-}
+.harm.hidden { display: none; }
+.harm svg { flex: none; width: 14px; height: 14px; }
 .harm-turret { color: #ffb52e; }
-.harm-turret::before { content: '◉'; }
 .harm-crash { color: #ff8a4d; }
-.harm-crash::before { content: '▲'; }
 .harm-fire { color: #ff5b4d; }
-.harm-fire::before { content: '♨'; }
-.harm-blast { color: #ff3b8a; }
-.harm-blast::before { content: '✸'; }
+.harm-explosion { color: #ff3b8a; }
+.harm-burn { color: #ffb27a; }
+.harm-lava { color: #ff7a1f; }
 .harm-radiation { color: #ffe14d; }
-.harm-radiation::before { content: '☢'; }
 .harm-shock { color: #8fd8ff; }
-.harm-shock::before { content: '⚡'; }
+.harm-lightning { color: #d6ecff; }
 .harm-cold { color: #bfe9ff; }
-.harm-cold::before { content: '❄'; }
+.harm-hail { color: #d6f1ff; }
 .harm-air { color: #6fb7ff; }
-.harm-air::before { content: '≈'; }
+.harm-cave-in { color: #b9a58a; }
+.harm-claw { color: #ff4d6d; }
+/* On a phone the words go and the icons stay, so the row fits beside the health bar. */
+@media (max-width: 520px) {
+  .harm .w { display: none; }
+}

@@ -149,7 +149,7 @@ import { fieldRadioLine } from './base/radio-desk.ts';
 import { RadioDeskSync } from './base/radio-desk-sync.ts';
 import { EscapeSync } from './base/escape-sync.ts';
 import { escapeRideCameraPose } from './base/escape-camera.ts';
-import { CrowdGate, crowdShare, escapeNotice, HARM_CAUSE, HARM_SHOW_MS, NOTICE_COLOUR, type EscapeNotice } from './base/escape-texts.ts';
+import { activeHarms, CrowdGate, crowdShare, escapeNotice, HARM_CAUSE, HARM_SHOW_MS, type HarmIcon, type HarmShown, NOTICE_COLOUR, type EscapeNotice } from './base/escape-texts.ts';
 import { viewerUnderwater } from './base/underwater.ts';
 import { BaseHandProps } from './render/base-hand-props.ts';
 import { EscapeScene } from './render/base-escape-scene.ts';
@@ -611,6 +611,8 @@ export class ClientGame {
   private escapeScene?: EscapeScene;
   private readonly escapeCrowd = new CrowdGate();
   private harmShown: { readonly icon: string; readonly word: string; readonly until: number } | null = null;
+  /** Every harm on show, one per icon, so two kinds of harm read together beside the health bar. */
+  private readonly harmsShown = new Map<HarmIcon, HarmShown>();
   /** The base's hazards: the snapshots' rows aged to the clock, their view, the rule state read from them, and the rubble that blocks. */
   private readonly hazards = new HazardSync();
   private hazardsView?: HazardsView;
@@ -2734,7 +2736,9 @@ export class ClientGame {
   /** The base hurt the viewer: its cause shows beside the health bar for a moment. */
   private onHarm(e: BaseHarmEvent): void {
     const { icon, word } = HARM_CAUSE[e.cause];
-    this.harmShown = { icon, word, until: this.serverNow() + HARM_SHOW_MS };
+    const until = this.serverNow() + HARM_SHOW_MS;
+    this.harmShown = { icon, word, until };
+    this.harmsShown.set(icon, { icon, word, until });
   }
 
   /** The escape's press for the viewer, with its distance: the same `escapeChoice` the server runs on the same rule state. */
@@ -4722,7 +4726,7 @@ export class ClientGame {
     // its USE prompt replaces the loot hint, which only one mode can show.
     hud.setLootHint(this.baseHintLine(s) ?? (this.match.mode === 'zumbi' ? this.zombiePromptLine(s, now) : lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', economy: this.match.economy !== undefined, alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots })));
     hud.setBaseStatus(this.baseStatus(now));
-    hud.setHarm(this.harmShown && now < this.harmShown.until ? this.harmShown : null);
+    hud.setHarms(activeHarms(this.harmsShown, now));
     hud.setInfection(this.spectator ? null : infectionHud(this.infection, now, s));
     const showStamina = !this.spectator && this.alive && (s.sprinting || s.winded || s.stamina < STAMINA_MAX);
     hud.setStamina(s.stamina / STAMINA_MAX, showStamina, showStamina && s.winded);

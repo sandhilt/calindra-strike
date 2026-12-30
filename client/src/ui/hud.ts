@@ -24,6 +24,8 @@ import { markerLook } from '../game/render/accent.ts';
 import type { WeaponIcon } from '../game/render/weapon-icons.ts';
 import { MODE_BRIEF_MS, type ModeBrief } from '../game/mode-brief.ts';
 import { ICONS, h, svg } from './dom.ts';
+import { harmIconSvg } from './harm-icons.ts';
+import type { HarmIcon, HarmShown } from '../game/base/escape-texts.ts';
 import { scopeElement } from './scope.ts';
 import { STANCE, type Stance } from '@calindra-strike/shared';
 import { STANCE_VIEWS, leanTilt } from './stance-view.ts';
@@ -225,8 +227,9 @@ export class Hud {
   private readonly hpV = h('div', { class: 'v', text: '100' });
   private readonly hpBar = h('i', { style: 'width:100%' });
   private readonly hp = h('div', { class: 'vital glass' }, [svg(ICONS.heart), h('div', {}, [this.hpV, h('div', { class: 'bar' }, [this.hpBar])])]);
-  /** What hurt the viewer just now (`setHarm`): an icon and its word, beside the health bar. */
-  private readonly harmBadge = h('span', { class: 'harm hidden' });
+  /** What hurt the viewer just now (`setHarms`): one icon and word per kind of harm, beside the health bar. */
+  private readonly harmBox = h('div', { class: 'harms hidden' });
+  private readonly harmTiles = new Map<HarmIcon, { readonly tile: HTMLElement; readonly word: HTMLElement }>();
   private readonly arV = h('div', { class: 'v', text: '0' });
   private readonly arBar = h('i', { style: 'width:0%' });
   private readonly armor = h('div', { class: 'vital armor glass' }, [svg(ICONS.shield), h('div', {}, [this.arV, h('div', { class: 'bar' }, [this.arBar])])]);
@@ -400,7 +403,7 @@ export class Hud {
       this.defuseCanvas,
       this.staminaBar,
       this.infectionBar,
-      h('div', { class: 'vitals' }, [this.teamBadge, this.friendlyFireBadge, this.hp, this.harmBadge, this.armor, this.stanceChip]),
+      h('div', { class: 'vitals' }, [this.teamBadge, this.friendlyFireBadge, this.hp, this.harmBox, this.armor, this.stanceChip]),
       h('div', { class: 'ammo' }, [this.reloadBar, h('div', { class: 'main glass' }, [this.wBox, this.ammoCount]), this.slotsEl]),
       this.ch,
       this.hitm,
@@ -614,14 +617,29 @@ export class Hud {
     this.pushFeed(el);
   }
 
-  /** What hurt the viewer just now, beside the health bar: the icon's class and its word. Null hides it. */
-  setHarm(harm: { readonly icon: string; readonly word: string } | null): void {
-    this.set('harm', JSON.stringify(harm), () => {
-      this.harmBadge.classList.toggle('hidden', harm === null);
-      if (!harm) return;
-      this.harmBadge.className = `harm harm-${harm.icon}`;
-      this.harmBadge.textContent = harm.word;
+  /** What hurt the viewer just now, beside the health bar: each kind of harm with its icon and word, in the order they hit. */
+  setHarms(harms: readonly HarmShown[]): void {
+    this.set('harms', harms.map((harm) => `${harm.icon}:${harm.word}`).join('|'), () => {
+      this.harmBox.classList.toggle('hidden', harms.length === 0);
+      for (const { tile } of this.harmTiles.values()) tile.classList.add('hidden');
+      for (const harm of harms) {
+        const { tile, word } = this.harmTile(harm.icon);
+        word.textContent = harm.word;
+        tile.classList.remove('hidden');
+        this.harmBox.append(tile);
+      }
     });
+  }
+
+  /** One harm's tile, built the first time that icon hurts the viewer and kept after. */
+  private harmTile(icon: HarmIcon): { readonly tile: HTMLElement; readonly word: HTMLElement } {
+    const found = this.harmTiles.get(icon);
+    if (found) return found;
+    const word = h('span', { class: 'w' });
+    const tile = h('span', { class: `harm harm-${icon} hidden` }, [svg(harmIconSvg(icon)), word]);
+    const made = { tile, word };
+    this.harmTiles.set(icon, made);
+    return made;
   }
 
   /** Big centred banner for the moment Black Friday switches on; it restarts its animation if it fires again. */

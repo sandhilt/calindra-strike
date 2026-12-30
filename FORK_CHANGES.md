@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- Damage icons beside the health bar: one tile per kind of harm, several at once, each for 1.5 s (`setHarms` in `ui/hud.ts`, icons in `ui/harm-icons.ts`). The preview's twelve plus the game's turret and crash; the dog bite uses the claw. The words hide under 520 px wide.
 - A frozen zombie is boxed in a translucent ice block, and a zombie or soldier held by a shock trembles (`render/hazard-body.ts`, wired per remote player in `client.ts`). Look only: the server still decides who is frozen, stunned or slowed.
 - Zombie process soldiers wear one of five camouflages (woodland, forest green, desert, white, blue), picked by a hash of the player id so every client sees the same. Each repaints the cloth and the olive and tan gear (`CAMOS`, `camoFor`, `uniformFor` in `render/uniforms.ts`); the Eitri mark and the team colours stay.
 - Civilians of the Base Militar follow the approved preview: a green "!" over each one waiting for the helicopter, they turn to a player who comes near, crawl under the crawl vents' roofs (derived from the map, no protocol change), and tip over and vanish when lost (`render/civilian-pose.ts`, `render/base-escape-scene.ts`).

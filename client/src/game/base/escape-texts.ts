@@ -21,28 +21,41 @@ const SATELLITE_REASON: Readonly<Record<SatelliteDownReason, string>> = {
 };
 
 /** The short word and the icon of what hurt a player near the health bar (`harm`). The hazards of the base share the table. */
-export type HarmIcon = 'turret' | 'crash' | 'fire' | 'blast' | 'radiation' | 'shock' | 'cold' | 'air';
+export type HarmIcon =
+  | 'turret' | 'crash' | 'fire' | 'explosion' | 'burn' | 'lava' | 'radiation' | 'shock' | 'lightning' | 'cold' | 'hail' | 'air' | 'cave-in' | 'claw';
 
 export const HARM_CAUSE: Readonly<Record<BaseHarmCause, { readonly word: string; readonly icon: HarmIcon }>> = {
   turret: { word: 'torreta', icon: 'turret' },
   crash: { word: 'queda', icon: 'crash' },
   fire: { word: 'fogo', icon: 'fire' },
-  blast: { word: 'explosão', icon: 'blast' },
-  explosion: { word: 'explosão', icon: 'blast' },
-  burn: { word: 'queimadura', icon: 'fire' },
-  lava: { word: 'lava', icon: 'fire' },
+  blast: { word: 'explosão', icon: 'explosion' },
+  explosion: { word: 'explosão', icon: 'explosion' },
+  burn: { word: 'queimadura', icon: 'burn' },
+  lava: { word: 'lava', icon: 'lava' },
   radiation: { word: 'radiação', icon: 'radiation' },
   shock: { word: 'choque', icon: 'shock' },
-  lightning: { word: 'raio', icon: 'shock' },
+  lightning: { word: 'raio', icon: 'lightning' },
   cold: { word: 'frio', icon: 'cold' },
-  hail: { word: 'granizo', icon: 'cold' },
+  hail: { word: 'granizo', icon: 'hail' },
   air: { word: 'afogamento', icon: 'air' },
-  'cave-in': { word: 'desabamento', icon: 'crash' },
-  dog: { word: 'cachorro', icon: 'blast' },
+  'cave-in': { word: 'desabamento', icon: 'cave-in' },
+  dog: { word: 'cachorro', icon: 'claw' },
 };
 
-/** How long the cause of the last harm stays beside the health bar, in ms (tuning value). */
+/** How long a cause of harm stays beside the health bar, in ms (tuning value). */
 export const HARM_SHOW_MS = 1500;
+
+/** A harm on show: its icon, its word, and the server ms it stays until. */
+export interface HarmShown {
+  readonly icon: HarmIcon;
+  readonly word: string;
+  readonly until: number;
+}
+
+/** The harms still on show at `now`, in the order they first hit: several can show at once, one per icon. */
+export function activeHarms(shown: ReadonlyMap<HarmIcon, HarmShown>, now: number): readonly HarmShown[] {
+  return [...shown.values()].filter((harm) => now < harm.until);
+}
 
 export type NoticeTone = 'info' | 'good' | 'warn' | 'bad';
 /** The notice's colour in the HUD, by tone. */

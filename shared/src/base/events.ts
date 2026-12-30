@@ -1,4 +1,5 @@
 import type { EscapeHarm } from './escape-wire.ts';
+import type { HazardCause, HazardEvent } from './hazard-wire.ts';
 import type { BarrierRow, CardId } from './barriers.ts';
 
 /** Why a press or a lift order did nothing. Codes only: the client writes the words. */
@@ -15,7 +16,13 @@ export type BaseEvent =
   | { readonly k: 'refused'; readonly id: number; readonly why: BaseRefusal };
 
 /** What of the base hurt somebody, for the damage icon and the kill feed. */
-export type BaseHarmCause = EscapeHarm['cause'];
+export type BaseHarmCause = EscapeHarm['cause'] | HazardCause;
+
+/** What a hazard of the base did, to everybody. */
+export interface BaseHazardEvent {
+  readonly k: 'hazard';
+  readonly ev: HazardEvent;
+}
 
 /** To the hurt player only: what the base did to them, and how many health points it took since the last one. */
 export interface BaseHarmEvent {

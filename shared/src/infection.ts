@@ -23,6 +23,11 @@ export function firstIllness(tick: number): Infection {
   return { kind: 'cough', by: null, endsAtTick: tick + INFECTION_COUGH_TICKS };
 }
 
+/** Radiation makes a healthy survivor ill, with no biter. An illness under way is not changed. */
+export function contaminate(infection: Infection, tick: number): Infection {
+  return infection.kind === 'meter' ? firstIllness(tick) : infection;
+}
+
 /** One claw of zombie `by`. A cough or a fall under way is not changed by more claws. */
 export function clawInfection(infection: Infection, by: number, tick: number, enabled = INFECTION_ENABLED): Infection {
   if (!enabled || infection.kind !== 'meter') return infection;

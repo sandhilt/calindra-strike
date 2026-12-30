@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  BTN, SHORT_TIMING, SNAPSHOT_EVERY_TICKS, TICK_RATE, WEAPON, ZOMBIE_TEAM, barrierBlocks, becomeZombie, getMaps, packState, PACKED_STATE_LEN,
+  readHazards, type BaseHazards, type GameEvent, type MapDef, type ServerMsg, type Vec3,
+} from '@calindra-strike/shared';
+import { Game, type ServerPlayer } from '../src/game.ts';
+import { seededRandom } from './helpers.ts';
+
+type Snap = Extract<ServerMsg, { t: 'snap' }>;
+const baseMap = getMaps().find((m) => m.id === 'base') as MapDef;
+const places = baseMap.hazards as BaseHazards;
+const REACTOR = 0;
+
+/** A round on the base with one survivor and one zombie, past its calm. */
+function outbreak() {
+  const game = new Game({ maxPlayers: 12, matchMs: 900_000, podiumMs: 5000, warmupMinPlayers: 2, modes: 'zumbi', maps: ['base'], random: seededRandom(4) });
+  const inbox: ServerMsg[] = [];
+  const join = (name: string, send: (data: string) => void): ServerPlayer => {
+    const p = game.join(name, 0, WEAPON.RIFLE, send);
+    assert.ok(typeof p !== 'string');
+    return p;
+  };
+  const survivor = join('S', (data) => inbox.push(JSON.parse(data)));
+  const zombie = join('Z', () => {});
+  const run = (n: number): void => { for (let i = 0; i < n; i++) game.update(); };
+  run(1);
+  zombie.team = ZOMBIE_TEAM;
+  becomeZombie(zombie.state);
+  game['startOutbreak']();
+  const hazard = game['hazard'];
+  assert.ok(hazard);
+  const hold = (p: ServerPlayer, at: Vec3, ticks: number): void => {
+    for (let i = 0; i < ticks; i++) {
+      stand(p, at);
+      run(1);
+    }
+  };
+  const press = (p: ServerPlayer, buttons: number, yaw = 0, pitch = 0): void => {
+    game.input(p, [{ seq: p.lastSeq + 1, buttons, yaw, pitch, weapon: 0, interp: game.now() }]);
+    run(1);
+    game.input(p, [{ seq: p.lastSeq + 1, buttons: 0, yaw, pitch, weapon: 0, interp: game.now() }]);
+    run(1);
+  };
+  const events = (): GameEvent[] => inbox.flatMap((m) => (m.t === 'ev' ? m.e : []));
+  const view = () => {
+    run(SNAPSHOT_EVERY_TICKS);
+    const last = inbox.findLast((m): m is Snap => m.t === 'snap');
+    assert.ok(last?.hz, 'the hazards are in the snapshot');
+    return readHazards(last.hz, places);
+  };
+  return { game, hazard, survivor, zombie, run, hold, press, events, view };
+}
+
+function stand(p: ServerPlayer, at: Vec3): void {
+  Object.assign(p.state, { x: at.x, y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, dropping: false, protect: 0 });
+}
+
+const middle = (box: { minX: number; maxX: number; minY: number; minZ: number; maxZ: number }): Vec3 =>
+  ({ x: (box.minX + box.maxX) / 2, y: box.minY, z: (box.minZ + box.maxZ) / 2 });
+
+describe('the hazards of the base in a match', () => {
+  it('a shot at a fuse box seals its room, the fire hurts whoever stayed, and the room opens again', () => {
+    const { game, survivor, run, events, view, hazard, hold } = outbreak();
+    const box = places.breakers.findIndex((b) => b.room === REACTOR);
+    const { at } = places.breakers[box];
+    const inside = { x: at.x - 90, y: 0, z: at.z };
+    stand(survivor, inside);
+    run(2);
+    // Aim at the box from the middle of the room: yaw 0 looks at -z, and -90 degrees looks at +x.
+    stand(survivor, inside);
+    game.input(survivor, [{ seq: survivor.lastSeq + 1, buttons: BTN.ATTACK, yaw: -Math.PI / 2, pitch: 0, weapon: 0, interp: game.now() }]);
+    run(1);
+    assert.equal(view().short.phase, 'warning', 'the bullet starts the short circuit');
+    const ways = [1, 2, 3, 4];
+    hold(survivor, inside, SHORT_TIMING.warnTicks + 2 * TICK_RATE);
+    assert.equal(hazard['short'].phase, 'sealed');
+    const base = game['base'];
+    assert.ok(base);
+    for (const i of ways) assert.ok(base.barrierStates[i].sealed && barrierBlocks(baseMap.barriers![i], base.barrierStates[i], game['tick']), `door ${i} is sealed shut`);
+    hold(survivor, inside, 6 * TICK_RATE);
+    assert.ok(events().some((e) => e.k === 'harm' && e.cause === 'fire'), 'the one inside is told what burns them');
+    run(SHORT_TIMING.endTicks);
+    assert.ok(ways.every((i) => !base.barrierStates[i].sealed), 'the doors work again');
+  });
+
+  it('cold water slows a person, and the pace reaches their own state', () => {
+    const { survivor, hazard, hold } = outbreak();
+    const zone = places.water.findIndex((z) => z.speed < 1 && z.rise > 60);
+    const { box } = places.water[zone];
+    hazard['flood'] = { level: 1, filling: true };
+    hold(survivor, { ...middle(box), y: places.water[zone].floor }, 2);
+    assert.ok(survivor.state.pace > 0 && survivor.state.pace < 1, `pace ${survivor.state.pace}`);
+    const packed = packState(survivor.state);
+    assert.equal(packed.length, PACKED_STATE_LEN);
+    assert.ok(packed.includes(survivor.state.pace));
+  });
+
+  it('a frozen zombie does nothing until it thaws', () => {
+    const { zombie, game, hazard, run } = outbreak();
+    stand(zombie, { x: 0, y: 0, z: 1000 });
+    run(1);
+    hazard['bodies'].set(zombie.id, { id: zombie.id, dose: 0, cold: 0, air: 720, ice: 30, stun: 0, slow: 0 });
+    run(1);
+    const from = zombie.state.x;
+    const walk = (n: number): void => {
+      for (let i = 0; i < n; i++) {
+        game.input(zombie, [{ seq: zombie.lastSeq + 1, buttons: BTN.RIGHT, yaw: 0, pitch: 0, weapon: 0, interp: game.now() }]);
+        run(1);
+      }
+    };
+    walk(15);
+    assert.ok(Math.abs(zombie.state.x - from) < 0.5, 'it stays where it froze');
+    walk(60);
+    assert.ok(Math.abs(zombie.state.x - from) > 20, 'it walks once it thaws');
+  });
+
+  it('too much radiation makes a survivor cough, and nobody infected them', () => {
+    const { game, survivor, events } = outbreak();
+    game['obeyHazard']({ kind: 'contaminate', target: survivor.id });
+    game.update();
+    assert.equal(survivor.state.coughing, true);
+    assert.equal(survivor.state.rooted, false, 'only the first ill is rooted');
+    assert.deepEqual(events().findLast((e) => e.k === 'infection'), { k: 'infection', what: 'cough', id: survivor.id, by: null });
+  });
+
+  it('landed rubble blocks the passage and leaves with the last dig', () => {
+    const { game, hazard, survivor, press, run } = outbreak();
+    const at = middle(places.rubble[0]);
+    const blocked = (): boolean => game['world'].hullOverlaps(at.x, at.y + 2, at.z, 40);
+    assert.equal(blocked(), false);
+    hazard['quake'] = { ...hazard['quake'], rubble: { site: 0, fallAge: 60, solid: true, digs: 0 } };
+    run(1);
+    assert.equal(blocked(), true);
+    for (let i = 0; i < 20 && blocked(); i++) {
+      stand(survivor, { x: places.rubble[0].minX - 24, y: -200, z: at.z });
+      press(survivor, BTN.USE);
+    }
+    assert.equal(blocked(), false, 'digging opens it');
+  });
+
+  it('drowning kills, and the kill names the water', () => {
+    const { game, survivor, events, run } = outbreak();
+    survivor.state.protect = 0;
+    game['hurtByBase'](survivor.id, Infinity, 'air');
+    run(1);
+    assert.equal(survivor.alive, false);
+    const kill = events().findLast((e) => e.k === 'kill');
+    assert.ok(kill?.k === 'kill');
+    assert.equal(kill.env, 'air');
+  });
+
+  it('nothing of it happens in the calm', () => {
+    const game = new Game({ maxPlayers: 12, matchMs: 900_000, podiumMs: 5000, warmupMinPlayers: 2, modes: 'zumbi', maps: ['base'], random: seededRandom(4) });
+    for (const name of ['A', 'B']) game.join(name, 0, WEAPON.RIFLE, () => {});
+    for (let i = 0; i < 5 * TICK_RATE; i++) game.update();
+    assert.equal(game['zombieObjective'].phase, 'calm');
+    assert.deepEqual(game['hazard']?.snapshot(), {});
+  });
+});

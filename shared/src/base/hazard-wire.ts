@@ -32,6 +32,25 @@ export interface BodyHazard {
   readonly slow: number;
 }
 
+/** Why a hazard hurt somebody, for the damage icon and the kill feed. */
+export type HazardCause = 'fire' | 'burn' | 'lava' | 'radiation' | 'shock' | 'lightning' | 'cold' | 'air' | 'explosion' | 'cave-in';
+
+/** Typed events for the wire: codes and numbers only. The client writes the words. */
+export type HazardEvent =
+  | { readonly kind: 'seal'; readonly by: 'short' | 'spill'; readonly room: number; readonly phase: 'warned' | 'sealed' | 'opened' }
+  | { readonly kind: 'shock'; readonly phase: 'loose' | 'cut' | 'ended'; readonly spot: number }
+  | { readonly kind: 'flood'; readonly filling: boolean }
+  | { readonly kind: 'quake'; readonly phase: 'started' | 'ended' }
+  | { readonly kind: 'rubble'; readonly phase: 'fell' | 'dug' | 'cleared'; readonly site: number; readonly left: number }
+  | { readonly kind: 'lava'; readonly phase: 'erupted' | 'cooled' | 'ended' }
+  | { readonly kind: 'duct'; readonly phase: 'started' | 'ended'; readonly spot: number; readonly ductKind: DuctKind }
+  | { readonly kind: 'accident'; readonly phase: 'started' | 'ended'; readonly accident: 'wreck' | 'tip'; readonly spot: number }
+  | { readonly kind: 'nitrogen'; readonly phase: 'leaked' | 'ended'; readonly room: number }
+  | { readonly kind: 'mine'; readonly phase: 'fused' | 'blast' | 'rearmed'; readonly mine: number }
+  | { readonly kind: 'lightning'; readonly phase: 'glow' | 'struck'; readonly x: number; readonly y: number; readonly z: number }
+  | { readonly kind: 'drown'; readonly target: number }
+  | { readonly kind: 'refused'; readonly why: 'busy' | 'idle' };
+
 export interface HazardState {
   readonly flood: FloodState;
   readonly short: RoomSeal;

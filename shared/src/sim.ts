@@ -111,6 +111,8 @@ export interface PlayerState {
   rooted: boolean;
   /** Processo zumbi: down on the floor with the infection. Every command lies still (`applyCmd`). Set by the server. */
   fallen: boolean;
+  /** Share of the walking speed the ground leaves this player: less in deep water, cold or a shock, and 0 for one frozen stiff, who does nothing. Set by the server. */
+  pace: number;
   mag: number[];
   reserve: number[];
   tick: number;
@@ -191,6 +193,7 @@ export function createPlayerState(): PlayerState {
     coughing: false,
     rooted: false,
     fallen: false,
+    pace: 1,
     halvedAmmo: false,
     infiniteMgl: false,
     mag: new Array(WEAPON_COUNT).fill(0),
@@ -281,6 +284,7 @@ export function spawnState(s: PlayerState, x: number, y: number, z: number, yaw:
   s.coughing = false;
   s.rooted = false;
   s.fallen = false;
+  s.pace = 1;
   fillAmmo(s, primary);
   fillAmmo(s, s.secondary);
   s.weapon = primary;
@@ -458,7 +462,7 @@ function wishDir(s: PlayerState, buttons: number): [number, number, boolean] {
 export function maxSpeedFor(s: PlayerState): number {
   const d = weaponDef(s.weapon);
   const speed = s.zoom > 0 ? d.scopedSpeed : s.aiming && d.ads ? d.ads.speed : d.speed;
-  return speed * shieldSpeedMult(s) * carrySpeedMult(s) * infectionSpeedMult(s) * zombieSpeedMult(s);
+  return speed * shieldSpeedMult(s) * carrySpeedMult(s) * infectionSpeedMult(s) * zombieSpeedMult(s) * s.pace;
 }
 
 function skydive(w: CollisionWorld, s: PlayerState, buttons: number, dt: number): void {
@@ -1033,7 +1037,9 @@ function weaponTick(s: PlayerState, buttons: number, seedBase: number, rules: Si
  * runs it for prediction and replays it after every snapshot.
  */
 export function applyCmd(w: CollisionWorld, s: PlayerState, input: Cmd, seedBase: number, rules: SimRules): ShotInfo | null {
-  const cmd = s.fallen ? { ...input, buttons: BTN.PRONE, yaw: s.yaw, pitch: s.pitch, weapon: 0 } : input;
+  const cmd = s.fallen ? { ...input, buttons: BTN.PRONE, yaw: s.yaw, pitch: s.pitch, weapon: 0 }
+    : s.pace === 0 ? { ...input, buttons: 0, yaw: s.yaw, pitch: s.pitch, weapon: 0 }
+    : input;
   s.tick++;
   s.yaw = wrapAngle(cmd.yaw);
   s.pitch = clamp(cmd.pitch, -MAX_PITCH, MAX_PITCH);

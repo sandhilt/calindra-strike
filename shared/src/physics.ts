@@ -50,7 +50,7 @@ interface BarrierSlot {
 const BARRIER_MAT: Mat = 'metal';
 
 /** Slots for the parked helicopter and one wreck of each falling aircraft, on a map with an escape by air. */
-const HULK_SLOTS = 3;
+const HULK_SLOTS = 4;
 
 /**
  * Static collision world built from the map's boxes. Solids block movement;
@@ -203,7 +203,7 @@ export class CollisionWorld {
     }
   }
 
-  /** The parked helicopter and the wrecks that block now, replacing the ones before. Ignored on a map without an escape by air. */
+  /** The parked helicopter, the wrecks and the rubble of a quake that block now, replacing the ones before. Ignored on a map without an escape by air. */
   setHulks(boxes: readonly BarrierBox[]): void {
     const { solidAt, bulletAt, count } = this.hulkSlots;
     for (let i = 0; i < count; i++) {

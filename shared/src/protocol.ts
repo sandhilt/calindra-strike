@@ -6,8 +6,9 @@ import type { EruptionEvent } from './eruption.ts';
 import type { AntidoteEvent } from './antidote.ts';
 import type { InfectionEvent } from './infection.ts';
 import type { AlarmEvent, ZombieSnapshot } from './zombie.ts';
-import type { BaseEvent, BaseHarmEvent, BaseHarmCause, BaseSnapshot, LiftOrder } from './base/events.ts';
+import type { BaseEvent, BaseHarmEvent, BaseHarmCause, BaseHazardEvent, BaseSnapshot, LiftOrder } from './base/events.ts';
 import type { EscapeEvent, EscapeRows } from './base/escape-wire.ts';
+import type { HazardRows } from './base/hazard-wire.ts';
 import type { LunchEvent } from './lunch.ts';
 import { isBuyableWeapon, isBuyItem, type BuyItem, type BuyRefusal } from './economy.ts';
 import { BTN_MASK, CHAT_MAX_LEN, CMDS_PER_PACKET_MAX, NAME_MAX_LEN, PLAYER_COLORS, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS } from './constants.ts';
@@ -285,7 +286,8 @@ export type GameEvent =
   | { k: 'team'; id: number; team: number; auto: number }
   | BaseEvent
   | EscapeEvent
-  | BaseHarmEvent;
+  | BaseHarmEvent
+  | BaseHazardEvent;
 
 export type SpectatorInfo =
   | { kind: 'choosing'; pickEndsAt: number }
@@ -323,7 +325,7 @@ export type ServerMsg =
   // rise once fallen, and 0 while the meter fills. The stage itself is in `me` (coughing, fallen). Additive.
   // an (processo zumbi): one entry per antidote cabinet of the map, 0 while it holds a dose or the server ms it holds the next. Additive.
   // ex is the Entrega Expressa deadline in server ms, or 0 while off.
-  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot; zu?: ZombieSnapshot; inf?: [percent: number, until: number]; an?: number[]; ba?: BaseSnapshot; bc?: number[]; es?: EscapeRows }
+  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot; zu?: ZombieSnapshot; inf?: [percent: number, until: number]; an?: number[]; ba?: BaseSnapshot; bc?: number[]; es?: EscapeRows; hz?: HazardRows }
   | { t: 'ev'; e: GameEvent[] }
   | { t: 'roster'; roster: RosterEntry[] }
   // The spectators the Tab board lists. Sent with the welcome and after every change: a join, a leave, a side picked or moved by the match.
@@ -419,6 +421,7 @@ export function packState(s: PlayerState): number[] {
     s.lift,
     s.jamRapAt,
     s.secondary,
+    s.pace, // exact: the client walks at the same speed the server does
     s.mag[s.primary],
     s.reserve[s.primary],
     s.jam[s.primary],
@@ -430,7 +433,7 @@ export function packState(s: PlayerState): number[] {
   ];
 }
 
-const PACKED_HEAD_LEN = 28;
+const PACKED_HEAD_LEN = 29;
 /** Head, then mag/reserve/jam for each carried gun in slot order, then the gold and shield pose bits. */
 export const PACKED_STATE_LEN = PACKED_HEAD_LEN + 2 * 3 + 2;
 
@@ -481,6 +484,7 @@ export function unpackState(a: number[], s: PlayerState): void {
   s.lift = a[25];
   s.jamRapAt = a[26];
   s.secondary = a[27] as WeaponId;
+  s.pace = a[28];
   s.mag.fill(0);
   s.reserve.fill(0);
   s.jam.fill(0);

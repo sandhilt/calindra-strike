@@ -1,8 +1,8 @@
 import {
   CARD_IDS, TICK_MS, barrierRows, blackoutTicksLeft, cardShownFor, carriedBy, dealCards,
-  dropCards, GRILLE_PRY_HEALTH, heldBy, inFootprint, isPowered, liftCardFor, liftCab, parkedTrip, POWER_ON, pryBarrier, restingBarrier,
-  restorePower, roomsOf, sendLift, shutBarrier, startBlackout, stepBarrier, stepPower, takeCard, useChoice,
-  type BarrierUse, type BaseAccess, type BaseEvent, type BaseRefusal, type BaseSnapshot, type LiftOrder, type BaseTable, type BaseUser, type BaseWorld, type BarrierDef,
+  dropCards, GRILLE_PRY_HEALTH, heldBy, inDoorway, inFootprint, isPowered, liftCardFor, liftCab, opensInto, parkedTrip, POWER_ON, pryBarrier, restingBarrier,
+  restorePower, roomsOf, sealBarrier, sendLift, shutBarrier, startBlackout, stepBarrier, stepPower, takeCard, useChoice,
+  type BarrierUse, type BaseAccess, type BaseEvent, type BaseRefusal, type BaseSnapshot, type LiftOrder, type BaseTable, type BaseUser, type BaseWorld, type BarrierBox, type BarrierDef,
   type BarrierState, type CardId, type CardItem, type FreeFloor, type Lift, type LiftTrip, type MapDef, type PowerState, type UseChoice, type Vec3,
 } from '@calindra-strike/shared';
 
@@ -44,6 +44,8 @@ export class BaseDirector {
   private cards: readonly CardItem[] = [];
   private power: PowerState = POWER_ON;
   private trips: readonly LiftTrip[];
+  /** Barriers of a contained room: each is sealed as soon as nobody stands in its doorway, and held until the room is released. */
+  private contained: ReadonlySet<number> = new Set();
   private tick = 0;
 
   constructor({ map, free }: BaseDirectorOptions) {
@@ -94,6 +96,7 @@ export class BaseDirector {
   reset(random: () => number): void {
     this.barriers = this.defs.map(restingBarrier);
     this.cards = dealCards(this.table.access, random, this.free);
+    this.contained = new Set();
     this.power = POWER_ON;
     this.trips = this.map.lifts.map(parkedTrip);
   }
@@ -106,7 +109,8 @@ export class BaseDirector {
     this.barriers = this.barriers.map((state, index) => {
       const step = stepBarrier(this.defs[index], state, { bodies, clawing, powered, tick });
       if (step.broken) events.push({ k: 'door', index });
-      return step.state;
+      const seals = this.contained.has(index) && !step.state.sealed && !bodies.some((at) => inDoorway(this.defs[index], at));
+      return seals ? sealBarrier(this.defs[index], step.state, true, tick) : step.state;
     });
     const timer = stepPower(this.power, tick);
     this.power = timer.state;
@@ -124,7 +128,18 @@ export class BaseDirector {
     });
   }
 
-  /** Cuts the power for a blackout from the current tick. Nothing calls it yet. */
+  /** Holds the doors and shutters of a room shut, so a fire or a leak stays inside. Its duct grilles still open: they are the way out. */
+  containRoom(room: BarrierBox): void {
+    this.contained = new Set(this.defs.flatMap((def, index) => (def.kind !== 'grille' && opensInto(def, room) ? [index] : [])));
+  }
+
+  /** Lets go of the contained room: its shutters go up, and its doors work again. */
+  releaseRoom(): void {
+    this.barriers = this.barriers.map((state, index) => (this.contained.has(index) ? sealBarrier(this.defs[index], state, false, this.tick) : state));
+    this.contained = new Set();
+  }
+
+  /** Cuts the power for a blackout from the current tick. */
   startBlackout(): BaseEvent[] {
     this.power = startBlackout(this.tick);
     return [{ k: 'power', on: 0 }];

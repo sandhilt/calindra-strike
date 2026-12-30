@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { TICK_RATE } from '@calindra-strike/shared';
+import { TICK_RATE, type HazardEvent } from '@calindra-strike/shared';
 import { BASE_HAZARDS } from '../../shared/src/maps/base/hazards.ts';
-import { HazardDirector, type HazardBody, type HazardEvent, type HazardHarm, type HazardInput, type HazardOrder } from '../src/hazard-director.ts';
+import { HazardDirector, type HazardBody, type HazardHarm, type HazardInput, type HazardOrder } from '../src/hazard-director.ts';
 
 const constant = (value: number): (() => number) => () => value;
 const NO_ROOF = (): boolean => false;

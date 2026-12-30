@@ -309,6 +309,11 @@ export class HazardDirector {
     if (t) this.bodies.set(id, { ...t, dose: 0, cold: 0 });
   }
 
+  clearDose(id: number): void {
+    const t = this.bodies.get(id);
+    if (t) this.bodies.set(id, { ...t, dose: 0 });
+  }
+
   /** A person's forgotten state, when they die or leave: their dose, cold and shock go with them. */
   forget(id: number): void {
     this.bodies.delete(id);
@@ -347,11 +352,10 @@ export class HazardDirector {
 
   private state(): HazardState {
     return {
+      ...this.world(),
       flood: this.flood,
       short: this.short,
       spill: this.spill,
-      shock: this.shock,
-      quake: this.quake,
       lava: this.lava,
       duct: this.duct,
       nitrogen: this.nitrogen,
@@ -365,7 +369,7 @@ export class HazardDirector {
   }
 
   private world(): HazardWorld {
-    return { shock: this.shock, quake: this.quake };
+    return { active: this.activeTicks > 0, shock: this.shock, quake: this.quake };
   }
 
   /* The big events: quake, lava, the fire seal and the valve never start within a second of one another. */

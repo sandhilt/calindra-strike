@@ -48,6 +48,10 @@ test('only the high tier sparkles', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].fx.sparkle), ['high']);
 });
 
+test('the base flyovers run on high and low, never on performance', () => {
+  assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].aircraftFlyovers), ['high', 'low']);
+});
+
 test('lava splashes are full on high, half on low and off on performance', () => {
   assert.deepEqual(QUALITY_TIERS.map((tier) => QUALITY[tier].lavaSplash), [1, 0.5, 0]);
 });

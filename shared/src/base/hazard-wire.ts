@@ -60,6 +60,7 @@ export type HazardEvent =
   | { readonly kind: 'refused'; readonly why: 'busy' | 'idle' };
 
 export interface HazardState {
+  readonly active: boolean;
   readonly flood: FloodState;
   readonly short: RoomSeal;
   readonly spill: RoomSeal;
@@ -81,6 +82,8 @@ export interface HazardState {
 export type BodyRow = readonly [id: number, dose: number, cold: number, air: number, ice: number, stun: number, slow: number];
 
 export interface HazardRows {
+  /** The first zombie has risen and USE can reach hazards. */
+  u?: 1;
   /** Flood: level 0 to 1 (exact), valve open. */
   f?: readonly [level: number, filling: 0 | 1];
   /** Short circuit: room, phase (1 warning, 2 sealed), age in ticks. */
@@ -115,6 +118,7 @@ const KIND_INDEX: Readonly<Record<Accident['kind'], 0 | 1>> = { wreck: 0, tip: 1
 const round2 = (x: number): number => Math.round(x * 100) / 100;
 
 const restingState = (places: BaseHazards): HazardState => ({
+  active: false,
   flood: RESTING_FLOOD,
   short: restingSeal(SHORT_TIMING),
   spill: restingSeal(SPILL_TIMING),
@@ -137,6 +141,7 @@ const isRestBody = (b: BodyHazard): boolean =>
 /** The rows a client needs to draw and predict the hazards: only what is not at rest. */
 export function hazardRows(state: HazardState): HazardRows {
   const rows: { -readonly [K in keyof HazardRows]: HazardRows[K] } = {};
+  if (state.active) rows.u = 1;
   if (state.flood.level > 0 || state.flood.filling) rows.f = [state.flood.level, state.flood.filling ? 1 : 0];
   if (state.short.phase !== 'idle') rows.s = [state.short.room, state.short.phase === 'warning' ? 1 : 2, state.short.age];
   if (state.spill.phase !== 'idle') rows.p = [state.spill.room, state.spill.phase === 'warning' ? 1 : 2, state.spill.age];
@@ -194,6 +199,7 @@ export function readHazards(rows: HazardRows, places: BaseHazards): HazardState 
   const quake = rows.q ? readQuake(rows.q) : base.quake;
   const lightning = rows.l ? readLightning(rows.l) : base.lightning;
   return {
+    active: rows.u === 1,
     flood: rows.f ? { level: rows.f[0], filling: rows.f[1] === 1 } : base.flood,
     short: seal(rows.s, SHORT_TIMING),
     spill: seal(rows.p, SPILL_TIMING),

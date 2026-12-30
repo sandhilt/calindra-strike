@@ -91,6 +91,7 @@ test('a person who stays under the rising flood drowns, and the drowning is a le
   director.reset(constant(0.5));
   const valve = BASE_HAZARDS.valve.at;
   const bodies = [person(1, valve.x, valve.y, valve.z)];
+  run(director, bodies, 1);
   director.use({ id: 1, ...valve, zombie: false });
   const out = run(director, bodies, 3000);
   assert.ok(out.events.some((e) => e.kind === 'drown' && e.target === 1));

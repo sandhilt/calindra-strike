@@ -188,6 +188,12 @@ export class Hud {
   private readonly jamNotice = h('div', { class: 'jam-notice glass', role: 'status', hidden: true });
   /** The base's cards in hand and the blackout countdown: hidden with null (see `setBaseStatus`). */
   private readonly baseStatus = h('div', { class: 'base-status', role: 'status', hidden: true });
+  /** The countdown of a sealed room, in one line (`setHazardLine`). */
+  /** The teal veil over the view while the viewer's head is under water (`setUnderwater`). */
+  private readonly underwater = h('div', { class: 'underwater-veil', hidden: true });
+  private readonly hazardLine = h('div', { class: 'hazard-line', role: 'status', hidden: true });
+  /** The viewer's own air, dose and cold (`setHazardMeters`). */
+  private readonly hazardMeters = h('div', { class: 'hazard-meters', hidden: true });
   private readonly plantFill = h('i', { style: 'width:0%' });
   private readonly plantBar = h('div', { class: 'bomb-bar glass hidden' }, [this.plantFill]);
   private readonly activityLabel = h('span', { class: 'activity-label' });
@@ -332,6 +338,7 @@ export class Hud {
       this.hitm.append(l);
     }
     this.root.append(
+      this.underwater,
       this.vignette,
       this.protect,
       this.scope,
@@ -345,6 +352,8 @@ export class Hud {
       this.bombCarry,
       this.lootHint,
       this.baseStatus,
+      this.hazardLine,
+      this.hazardMeters,
       this.jamNotice,
       this.eventBanner,
       this.lunchBanner,
@@ -791,6 +800,29 @@ export class Hud {
   }
 
   /** The base's row: the cards in hand, each with its name and symbol, and the blackout countdown. Hidden with null. */
+  /** A sealed room's countdown in one line, with the seconds before the doors lock or left inside. Null hides it. */
+  setHazardLine(text: string | null): void {
+    this.set('hazard-line', text ?? '', () => {
+      this.hazardLine.hidden = text === null;
+      this.hazardLine.textContent = text ?? '';
+    });
+  }
+
+  setUnderwater(under: boolean): void {
+    this.underwater.hidden = !under;
+  }
+
+  /** The viewer's own meters, each a label and a bar filled to its share; an empty list hides the row. */
+  setHazardMeters(meters: readonly { readonly label: string; readonly share: number; readonly colour: string }[]): void {
+    this.set('hazard-meters', JSON.stringify(meters), () => {
+      this.hazardMeters.hidden = meters.length === 0;
+      this.hazardMeters.replaceChildren(...meters.map((m) => h('div', { class: 'hz-meter' }, [
+        h('span', { text: m.label }),
+        h('div', { class: 'hz-bar' }, [h('i', { style: `width:${Math.round(m.share * 100)}%;background:${m.colour}` })]),
+      ])));
+    });
+  }
+
   setBaseStatus(view: BaseHud | null): void {
     this.set('base-status', JSON.stringify(view), () => {
       if (!view || (view.cards.length === 0 && view.blackout === null)) {

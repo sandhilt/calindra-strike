@@ -2,17 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Drip, HazardEvent } from '@calindra-strike/shared';
 import { BASE_HAZARDS } from '../../shared/src/maps/base/hazards.ts';
-import { dripNotice, DRIP_CAPTION, DRIP_CAPTION_MS } from '../src/game/base/hazard-texts.ts';
+import { hazardNotice } from '../src/game/base/hazard-texts.ts';
 import { dripPictures } from '../src/game/render/base-hazard-radiation.ts';
 import { hazardPictures } from '../src/debug/scenario-hazards.ts';
 
-test('a drip that hits the viewer says so, with the radiation icon; the others hear nothing', () => {
+test('a drip that hits the viewer says so, and the others hear nothing', () => {
   const hit: HazardEvent = { kind: 'drip', phase: 'hit', target: 4 };
-  assert.deepEqual(dripNotice(hit, 4), { text: 'Pingou radiação em você', ms: 1600, harm: 'radiation' });
-  assert.equal(DRIP_CAPTION, 'Pingou radiação em você');
-  assert.equal(DRIP_CAPTION_MS, 1600);
-  assert.equal(dripNotice(hit, 5), null);
-  assert.equal(dripNotice({ kind: 'drip', phase: 'landed', x: 0, y: -200, z: 0 }, 4), null);
+  assert.equal(hazardNotice(hit, BASE_HAZARDS, 4)?.text, 'Pingou radiação em você');
+  assert.equal(hazardNotice(hit, BASE_HAZARDS, 5), null);
 });
 
 test('a drop from the wire is drawn at its floor spot, with its release height and age', () => {

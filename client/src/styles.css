@@ -3684,6 +3684,41 @@ input:focus-visible {
   pointer-events: none;
 }
 .base-status[hidden] { display: none; }
+.hazard-line {
+  position: absolute;
+  left: 50%;
+  bottom: 40%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  font: 600 13px var(--mono);
+  color: #ffd27a;
+  background: rgba(20, 16, 10, 0.6);
+  border-radius: 4px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.hazard-line[hidden] { display: none; }
+.underwater-veil {
+  position: absolute;
+  inset: 0;
+  background: #0b4a5a99;
+  pointer-events: none;
+}
+.underwater-veil[hidden] { display: none; }
+.hazard-meters {
+  position: absolute;
+  left: 16px;
+  bottom: 22%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 150px;
+  pointer-events: none;
+}
+.hazard-meters[hidden] { display: none; }
+.hz-meter { display: flex; flex-direction: column; gap: 2px; font: 600 11px var(--mono); color: #e8ead8; }
+.hz-bar { height: 5px; background: rgba(255, 255, 255, 0.15); border-radius: 3px; overflow: hidden; }
+.hz-bar i { display: block; height: 100%; }
 .base-card, .base-blackout {
   padding: 4px 10px;
   font: 600 13px var(--mono);

@@ -14,7 +14,7 @@ import { BASE_HAZARDS } from '../../shared/src/maps/base/hazards.ts';
 import { coplanarFaces } from '../src/debug/coplanar-faces.ts';
 import { BarrierView } from '../src/game/render/barriers.ts';
 import { BaseCryoView } from '../src/game/render/base-cryo.ts';
-import { BaseDormView, DORM_PENDING_SOLIDS } from '../src/game/render/base-dorm.ts';
+import { BaseDormView, DORM_FURNITURE_FOOTPRINTS } from '../src/game/render/base-dorm.ts';
 import {
   DOOR_LAMP_COLORS,
   DoorPanelLamps,
@@ -409,10 +409,10 @@ test('BaseDormView packs both barracks into 4 merged draw calls with zero lights
   view.update(false, 0.145);
   assert.ok(bulbMat.emissiveIntensity > dark && bulbMat.emissiveIntensity < lit);
 
-  // Pending open-floor solids list covers card table, 3 footlockers and 2 south bunks per barracks (mirrored).
-  assert.equal(DORM_PENDING_SOLIDS.filter((s) => s.kind === 'cardTable').length, 2);
-  assert.equal(DORM_PENDING_SOLIDS.filter((s) => s.kind === 'footlocker').length, 6);
-  assert.equal(DORM_PENDING_SOLIDS.filter((s) => s.kind === 'bunkSouth').length, 8);
+  // The map has solid footprints for each open-floor item even while detailed dorm-view models remain pending.
+  assert.equal(DORM_FURNITURE_FOOTPRINTS.filter((s) => s.kind === 'cardTable').length, 2);
+  assert.equal(DORM_FURNITURE_FOOTPRINTS.filter((s) => s.kind === 'footlocker').length, 6);
+  assert.equal(DORM_FURNITURE_FOOTPRINTS.filter((s) => s.kind === 'bunkSouth').length, 8);
 });
 
 test('BaseDormView has zero coplanar faces alone and against real barracks walls, floor and existing bunk solids', (t) => {
@@ -482,7 +482,7 @@ test('BaseCryoView and BaseDormView keep every vertex inside their room walls, f
   dorm.dispose();
 });
 
-test('BaseDormView leaves every omitted open-floor pending-solid zone completely clear of drawn vertices', () => {
+test('BaseDormView leaves open-floor furniture zones clear until their detailed models are added', () => {
   const view = new BaseDormView();
   view.group.updateMatrixWorld(true);
   const p = new THREE.Vector3();
@@ -490,7 +490,7 @@ test('BaseDormView leaves every omitted open-floor pending-solid zone completely
     const pos = obj.geometry.getAttribute('position');
     for (let i = 0; i < pos.count; i++) {
       p.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
-      for (const box of DORM_PENDING_SOLIDS) {
+      for (const box of DORM_FURNITURE_FOOTPRINTS) {
         const inside =
           p.x > box.minX && p.x < box.maxX &&
           p.y > box.minY && p.y < box.maxY &&

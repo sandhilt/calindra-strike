@@ -10,6 +10,7 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 Changes made after the baseline, newest day first.
 
 ### 2026-12-29
+- Base Militar collision solids for the barracks card tables, footlockers and south bunks, plus the 22 S2 nitrogen tanks and four freestanding vaporizers (`shared/src/maps/base/rooms.ts`, `underground.ts`); the S2 hidden crystal moves out from behind a tank; the regenerated speaker table restores the map's coverage minimums.
 - Processo zumbi zombie talk and the desert weather of the Base Militar. The zombies of a round talk in pairs, one line at a time for the whole map, with a caption and a babble voice (`shared/src/zombie-talk.ts` rules, `server/src/zombie-talk-director.ts`, the additive snapshot field `zt`, `client/src/game/zombie-talk.ts`, `babble.ts`, `babble-voice.ts`, `render/zombie-talk-bubble.ts`). The Base Militar gets a `desert` pool (`WEATHER_POOLS`: clear, rain, storm, snow, sandstorm, fog), and a calm round is a clear day until the first zombie rises (`roundClimateAt`). The preview's hail, radioactive rain and dust devils are not in the fork yet.
 
 - Base Militar, small looks: fittings, frost and pipes in the nitrogen rooms (`base-cryo.ts`, column `cryoDetail`, high and low only), barracks furniture on the walls and bunks (`base-dorm.ts`), door lamps that show open, shut, refused, sealed and forced (`base-door-lamps.ts`), and lamps that stutter when the power falls and returns (`base-power-stutter.ts`). Sandstorm, fog and wind stay out of closed rooms (`shelterWeather`).

@@ -1,4 +1,5 @@
 import { type BaseGeometry, scale } from './geometry.ts';
+import { BASE_HAZARDS } from './hazards.ts';
 
 export const UNDERGROUND_FLOORS = [-200, -420, -640, -860] as const;
 export const SHAFT = [654, 244, 746, 336] as const;
@@ -157,4 +158,19 @@ export function addUnderground(b: BaseGeometry): void {
     }
     for (const [index, y] of UNDERGROUND_FLOORS.slice(0, -1).entries()) levelDuct(b, y, index === 1 ? -1 : 1);
   });
+
+  // Freestanding equipment uses world coordinates shared with the hazard layout and leaves the surrounding routes open.
+  for (const at of BASE_HAZARDS.nitrogenTanks) {
+    // The S2 tank nearest the lift entrance stops short of the player hull path.
+    const nearLiftEntrance = Math.abs(at.at.x) === 826 && Math.abs(at.at.z) === 420;
+    const halfWidth = nearLiftEntrance ? 26 : 34;
+    b.builder.add(at.at.x - halfWidth, at.at.y, at.at.z - 34, at.at.x + halfWidth, at.at.y + 120, at.at.z + 34, 'metal', { visible: false });
+  }
+  for (const [x, z] of [[658, -182], [826, 168]] as const) {
+    for (const side of [1, -1] as const) {
+      const cx = x * side;
+      const cz = z * side;
+      b.builder.add(cx - 32, -420, cz - 22, cx + 32, -300, cz + 22, 'metal');
+    }
+  }
 }

@@ -316,3 +316,7 @@ To rebuild: `v23.mjs` reads the v22 page (`git show 16750335:retomada/preview/ba
 ## The horde in a match of people only (owner, 2026-12-29)
 
 Only bots join the horde (`drawZombieHorde`), so a full room of people opens with a single zombie, and the zombies grow only by infection. The owner knows and chose to leave it as it is and judge it by playing. Not tested yet with people only. If one zombie proves too weak, the options are: keep places for bots, draw more than one ill player as the room grows, or let people join the horde.
+
+## Salas laterais do S1 (29/12/2026)
+
+Na prévia, as duas salas laterais do S1 não tinham entrada, e os dois lugares do cartão vermelho ficavam dentro delas. No jogo elas abrem para o salão por dois vãos de cada lado, iguais aos do S2 ao S4. Decisão tomada na migração, ainda não vista pelo dono.

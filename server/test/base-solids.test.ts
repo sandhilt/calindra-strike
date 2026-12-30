@@ -86,3 +86,14 @@ test('S4 containment cage blocks the intact sides and rear and allows entry thro
     assert.ok(!world.hullOverlaps(Math.tan(0.12) * z, -859.9, z, STAND_HEIGHT), `front approach at z=${z}`);
   }
 });
+
+test('every fuse cabinet can be reached on the floor where its model hangs', () => {
+  const cabinets = BASE_FURNITURE.filter((place) => place.kind === 'fuseBox');
+  const breakers = baseMap.hazards!.breakers;
+  assert.equal(cabinets.length, breakers.length);
+  for (const [i, { at }] of breakers.entries()) {
+    const cabinet = cabinets[i];
+    assert.equal(at.y, cabinet.y - 56, `floor of cabinet ${i}`);
+    assert.ok(Math.hypot(at.x - cabinet.x, at.z - cabinet.z) < 20, `reach of cabinet ${i}`);
+  }
+});

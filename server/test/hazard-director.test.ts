@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { TICK_RATE } from '@calindra-strike/shared';
+import { BASE_HAZARDS } from '../../shared/src/maps/base/hazards.ts';
+import { HazardDirector, type HazardBody, type HazardEvent, type HazardHarm, type HazardInput, type HazardOrder } from '../src/hazard-director.ts';
+
+const constant = (value: number): (() => number) => () => value;
+const NO_ROOF = (): boolean => false;
+
+const person = (id: number, x: number, y: number, z: number): HazardBody => ({
+  id, x, y, z, zombie: false, awake: true, onFoot: true, crouched: false, sheltered: false, healthy: true,
+});
+const zombie = (id: number, x: number, y: number, z: number): HazardBody => ({ ...person(id, x, y, z), zombie: true, healthy: false });
+
+const input = (bodies: readonly HazardBody[], active = true): HazardInput => ({
+  active, powered: true, storm: false, bodies, roofed: NO_ROOF,
+});
+
+/** Steps the director `ticks` times with the same bodies, and gathers what came out. */
+function run(director: HazardDirector, bodies: readonly HazardBody[], ticks: number, active = true) {
+  const events: HazardEvent[] = [];
+  const harm: HazardHarm[] = [];
+  const orders: HazardOrder[] = [];
+  for (let i = 0; i < ticks; i++) {
+    const step = director.step(input(bodies, active));
+    events.push(...step.events);
+    harm.push(...step.harm);
+    orders.push(...step.orders);
+  }
+  return { events, harm, orders };
+}
+
+const RESTING_ROOM = 0;
+const reator = BASE_HAZARDS.rooms[RESTING_ROOM];
+const reatorCentre = { x: (reator.minX + reator.maxX) / 2, z: (reator.minZ + reator.maxZ) / 2 };
+
+test('before the first zombie rises nothing happens and nothing hurts', () => {
+  const director = new HazardDirector({ places: BASE_HAZARDS });
+  director.reset(constant(0.5));
+  const bodies = [person(1, reatorCentre.x, 0, reatorCentre.z), zombie(2, reatorCentre.x, 0, reatorCentre.z + 100)];
+  const out = run(director, bodies, 5000, false);
+  assert.deepStrictEqual(out.events, []);
+  assert.deepStrictEqual(out.harm, []);
+  assert.deepStrictEqual(out.orders, []);
+  assert.deepStrictEqual(director.snapshot(), {});
+});
+
+test('the first automatic short circuit is warned at 75 s of play', () => {
+  const director = new HazardDirector({ places: BASE_HAZARDS });
+  director.reset(constant(0.5));
+  const bodies = [person(1, -1900, 0, 1500)];
+  let warnedAt = -1;
+  for (let tick = 1; tick <= 6000 && warnedAt < 0; tick++) {
+    const step = director.step(input(bodies));
+    if (step.events.some((e) => e.kind === 'seal' && e.phase === 'warned')) warnedAt = tick;
+  }
+  assert.equal(warnedAt, 75 * TICK_RATE);
+});
+
+test('a short circuit seals its room, burns the zombie and the person inside it, and opens again', () => {
+  const director = new HazardDirector({ places: BASE_HAZARDS });
+  director.reset(constant(0.5));
+  const bodies = [person(1, reatorCentre.x, 0, reatorCentre.z), zombie(2, reatorCentre.x, 0, reatorCentre.z + 100)];
+  run(director, bodies, 1);
+  const warned = director.shootBreaker(0);
+  assert.deepStrictEqual(warned, [{ kind: 'seal', by: 'short', room: RESTING_ROOM, phase: 'warned' }]);
+  const out = run(director, bodies, 30 * TICK_RATE);
+  assert.ok(out.orders.some((o) => o.kind === 'seal-room' && o.room === RESTING_ROOM));
+  assert.ok(out.orders.some((o) => o.kind === 'open-room' && o.room === RESTING_ROOM));
+  const burnedZombie = out.harm.filter((h) => h.target === 2 && h.cause === 'fire').reduce((sum, h) => sum + h.damage, 0);
+  const burnedPerson = out.harm.filter((h) => h.target === 1 && h.cause === 'fire').reduce((sum, h) => sum + h.damage, 0);
+  assert.ok(burnedZombie > burnedPerson && burnedPerson > 0, `zombie ${burnedZombie} person ${burnedPerson}`);
+});
+
+test('the valve will not open within a second of another big start', () => {
+  const director = new HazardDirector({ places: BASE_HAZARDS });
+  director.reset(constant(0.5));
+  const valve = BASE_HAZARDS.valve.at;
+  const bodies = [person(1, valve.x, valve.y, valve.z)];
+  run(director, bodies, 1);
+  director.shootBreaker(0);
+  assert.deepStrictEqual(director.use({ id: 1, ...valve, zombie: false }), [{ kind: 'refused', why: 'busy' }]);
+  run(director, bodies, TICK_RATE);
+  assert.deepStrictEqual(director.use({ id: 1, ...valve, zombie: false }), [{ kind: 'flood', filling: true }]);
+});
+
+test('a person who stays under the rising flood drowns, and the drowning is a lethal blow', () => {
+  const director = new HazardDirector({ places: BASE_HAZARDS });
+  director.reset(constant(0.5));
+  const valve = BASE_HAZARDS.valve.at;
+  const bodies = [person(1, valve.x, valve.y, valve.z)];
+  director.use({ id: 1, ...valve, zombie: false });
+  const out = run(director, bodies, 3000);
+  assert.ok(out.events.some((e) => e.kind === 'drown' && e.target === 1));
+  assert.ok(out.harm.some((h) => h.target === 1 && h.cause === 'air' && h.damage === Number.POSITIVE_INFINITY));
+  assert.ok('b' in director.snapshot(), 'a person still in the water keeps their air count');
+  director.forget(1);
+  assert.ok(!('b' in director.snapshot()), 'a dead or departed person leaves no state behind');
+});
+
+test('a mine that a person stands on blows them up', () => {
+  const director = new HazardDirector({ places: BASE_HAZARDS });
+  director.reset(constant(0.5));
+  const mine = BASE_HAZARDS.mines[0];
+  const bodies = [person(1, mine.x, mine.y, mine.z)];
+  const out = run(director, bodies, 40);
+  assert.ok(out.events.some((e) => e.kind === 'mine' && e.phase === 'blast' && e.mine === 0));
+  assert.deepStrictEqual(out.harm.find((h) => h.cause === 'explosion'), { target: 1, damage: 130, cause: 'explosion' });
+});
+
+test('a shot at a tank leaks into its room: the cloud freezes a zombie there and chills a person', () => {
+  const director = new HazardDirector({ places: BASE_HAZARDS });
+  director.reset(constant(0.5));
+  const tank = BASE_HAZARDS.nitrogenTanks[0];
+  const bodies = [person(1, 800, -350, 0), zombie(2, 700, -350, 50)];
+  run(director, bodies, 1);
+  assert.deepStrictEqual(director.shootTank(0), [{ kind: 'nitrogen', phase: 'leaked', room: tank.room }]);
+  const out = run(director, bodies, 15 * TICK_RATE);
+  assert.ok(out.orders.some((o) => o.kind === 'freeze' && o.target === 2 && o.ticks > 0));
+  assert.ok(out.harm.some((h) => h.target === 1 && h.cause === 'cold'));
+  assert.ok(director.speedShare(1) < 1);
+  assert.ok('b' in director.snapshot() && 'n' in director.snapshot());
+});
+
+test('a blackout starts by itself after 200 s on foot, and the timer waits while the power is out', () => {
+  const director = new HazardDirector({ places: BASE_HAZARDS });
+  director.reset(constant(0.5));
+  const bodies = [person(1, -1900, 0, 1500)];
+  let blackoutAt = -1;
+  for (let tick = 1; tick <= 12000 && blackoutAt < 0; tick++) {
+    const step = director.step(input(bodies));
+    if (step.orders.some((o) => o.kind === 'blackout')) blackoutAt = tick;
+  }
+  assert.equal(blackoutAt, 200 * TICK_RATE);
+  for (let i = 0; i < 3 * TICK_RATE; i++) {
+    const step = director.step({ ...input(bodies), powered: false });
+    assert.ok(!step.orders.some((o) => o.kind === 'blackout'));
+  }
+});
+
+test('reset puts every hazard back at rest', () => {
+  const director = new HazardDirector({ places: BASE_HAZARDS });
+  director.reset(constant(0.5));
+  director.shootTank(0);
+  run(director, [person(1, 800, -350, 0)], 2);
+  director.reset(constant(0.5));
+  assert.deepStrictEqual(director.snapshot(), {});
+});

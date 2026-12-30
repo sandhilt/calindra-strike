@@ -192,6 +192,29 @@ Chosen (tuning, free to change after play): the creature is built the first time
 
 For developers: `rig.ts` is the typed kit of the showcase (`Builder`, `Pose`, `taper`, `osc`, `mix`, `bump`, `LOOP`). One module per creature exports `name`, `build` and `animate`; `index.ts` is the table in wire order and must match `SPECIMEN_NAMES`. `specimen-view.ts` owns the mesh, the plate and the agitation. `neon.ts` pairs the rest colour of each light with its neon, so a light whose constant changes in a module must change there too; `finish()` bakes the neon and the light it throws on the shell nearby into a vertex attribute, `neonLevel` stutters it on, and `scare` adds the jerks and the lunges at the glass. The shader paints a lamp deeper than its colour, since the room's light would wash it out to white. The neon runs on every tier; the faint blotches and the veins need `neonWash` (high and low). `client/test/creature-neon.test.ts` checks all of it, the glass included. `client/test/creatures.test.ts` checks every creature against the budget (9100 triangles, 60 bones, one mesh), the tank bounds and the loop.
 
+## Sandbox
+
+Decided (2026-12-30, the owner):
+
+- The creatures the reactor did not draw sleep in small glass tubes in the Sandbox, a room of the Base Militar behind a door that a special card opens, with a mini game at the console. The room is the Sandbox and the game is the Escalonador.
+- Each tube has a metal base and cap and a name plate with the creature's name. A lamp on the cap shows its state: dim green asleep, red awake, bright green soothed. The game's lamp is a white-violet ring on its tube.
+- The room has props (a console with the process list, a shelf of jars, a tipped chair, a gurney, an autopsy lamp, a warning sign, scratches on the door wall) and broken tubes: jagged glass, empty, a torn cable and a thick green liquid that drips and oozes, with a slime trail to a duct grille on the west wall.
+- The creatures start asleep: eyes shut, slumped, breathing slowly. They wake in stages, eyes first, then the neon, then the agitation.
+- Horror film theme. The creatures keep their own colours: the room does not dim, tint or repaint them.
+
+Chosen (tuning, free to change after play):
+
+- Wake stages in `client/src/game/render/sandbox-motion.ts`: eyes open from wake 0 to 0.35, the neon catches from 0.35, the body is agitated from 0.7. A stirring creature (wake 0.6) has its eyes open and its neon lit, and its body calm.
+- Asleep creatures move at a quarter speed. They animate round-robin: `sandboxSleepersPerFrame` is 6 on high, 4 on low and 2 on performance.
+- One creature is built per frame, nearest first, only within 900 units horizontally and on the room's floor. The built ones are released after 30 s away, or when the reactor's creature changes the tube they sit in.
+- A creature is at most half scale, and smaller when it is taller than 64 or wider than 16 units (`fitScale`).
+- The cold mist on the floor is high and low only (`sandboxMist`).
+- Props stand flush to the walls, never in the aisle (`|z| < 60`, `x > -1360`) and never in front of a standing tube. The cable bundles run overhead, above the glass, because the rows' fronts cover the floor between the tubes. `client/test/sandbox-models.test.ts` checks all of it.
+- Lying tubes have no name plate; the plates are on the front of the standing tubes.
+- The explorer shows the room at `?viewer&map=base&sandbox=<state>`, with `state` one of `asleep`, `game`, `awake`, `soothed`, and the close-ups `lamp`, `broken` and `lying`. It reads `BASE_SANDBOX` from the shared source until the map carries the room.
+- Files: `client/src/game/render/sandbox-view.ts` (the view), `sandbox-models.ts` (the geometry and the props layout), `sandbox-motion.ts` (the rules, pure), `creatures/specimen-paint.ts` (the paint shared with the reactor's tank). Tests are `client/test/sandbox-*.test.ts`.
+- The room's walls, the card and the mini game are not in this branch: they live in `wip/zombie-sandbox`.
+
 ## Status
 
 On the branch `feat/zombie-mode`, 2026-12-29. Update this list as the parts land, and delete it when it is empty.

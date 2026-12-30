@@ -1,4 +1,6 @@
 import { scale, type BaseGeometry } from './geometry.ts';
+import { BASE_HAZARDS } from './hazards.ts';
+import type { Vec3 } from '../../math.ts';
 
 type Kind = 'consoleDesk' | 'serverRack' | 'labBench' | 'hospitalBed' | 'curtain' | 'medicineCabinet'
   | 'morgueTable' | 'morgueDrawers' | 'shelf' | 'pump' | 'fuseBox' | 'rad' | 'toxic';
@@ -13,6 +15,25 @@ export interface FurniturePlace {
   readonly solid?: readonly [halfX: number, height: number, halfZ: number];
 }
 
+// Boxes sized from the drawn models (client/src/game/render/base-furniture.ts). A pump is a 56-unit pedestal under a
+// housing that reaches y 80. A drum is a lathe of radius 15 and 44 tall; the label and straps stick out a unit and stay visual.
+const PUMP_SOLID = [28, 80, 28] as const;
+const DRUM_SOLID = [15, 44, 15] as const;
+/** Casks are the drums an accident tips over. A static box would stay behind as an invisible wall, so they stay walk-through. */
+const CASK_MATCH_UNITS = 1;
+
+function isCask(at: Vec3): boolean {
+  return BASE_HAZARDS.casks.some((cask) => cask.y === at.y
+    && Math.hypot(cask.x - at.x, cask.z - at.z) < CASK_MATCH_UNITS);
+}
+
+/** Pumps and drums block walking, zombies, bots and shots. Other kinds keep the solid a row gives them. */
+function bodySolid(kind: Kind, at: Vec3): FurniturePlace['solid'] {
+  if (kind === 'pump') return PUMP_SOLID;
+  if ((kind === 'rad' || kind === 'toxic') && !isCask(at)) return DRUM_SOLID;
+  return undefined;
+}
+
 // Preview centres stretch with the map. The equipment itself keeps its original dimensions.
 function placements(): FurniturePlace[] {
   const rows: FurniturePlace[] = [
@@ -21,7 +42,8 @@ function placements(): FurniturePlace[] {
   for (const k of [1, -1]) {
     const turn = k === 1 ? 0 : Math.PI;
     function put(kind: Kind, x: number, z: number, solid?: FurniturePlace['solid'], yaw = turn, seed = 0, y = 0): void {
-      rows.push({ kind, x: scale(x * k), y, z: scale(z * k), yaw, seed, solid });
+      const at = { x: scale(x * k), y, z: scale(z * k) };
+      rows.push({ kind, ...at, yaw, seed, solid: solid ?? bodySolid(kind, at) });
     }
     put('consoleDesk', 48, -190, [44, 62, 28], Math.PI - turn);
     for (const x of [-261, -217, -173]) put('serverRack', x, 216, [19, 92, 20], Math.PI - turn);

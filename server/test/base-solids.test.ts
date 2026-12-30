@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CollisionWorld, getMaps, STAND_HEIGHT } from '@calindra-strike/shared';
+import { CollisionWorld, getMaps, PLAYER_RADIUS, STAND_HEIGHT, type Vec3 } from '@calindra-strike/shared';
 import { BASE_FURNITURE } from '../../shared/src/maps/base/furniture.ts';
 import { BARRACKS_OPEN_FURNITURE } from '../../shared/src/maps/base/rooms.ts';
+import { NavGrid, type NavNode } from '../src/nav.ts';
 
 const map = getMaps().find((candidate) => candidate.id === 'base');
 if (!map) throw new Error('the Base Militar map is registered');
@@ -99,5 +100,64 @@ test('every fuse cabinet can be reached on the floor where its model hangs', () 
     const cabinet = cabinets[i];
     assert.equal(at.y, cabinet.y - 56, `floor of cabinet ${i}`);
     assert.ok(Math.hypot(at.x - cabinet.x, at.z - cabinet.z) < 20, `reach of cabinet ${i}`);
+  }
+});
+
+/** How far a walker starts from a body's face; the walk must stop short of the body, leaving this much room. Units. */
+const APPROACH_UNITS = 40;
+
+test('a pump or a drum stops a walker from every side on its floor, a cask included', () => {
+  const world = new CollisionWorld(baseMap);
+  const bodies = BASE_FURNITURE.filter((place) => place.kind === 'pump' || place.kind === 'rad' || place.kind === 'toxic');
+  assert.ok(bodies.some((place) => place.kind === 'pump'), 'the pumps are placed');
+  for (const place of bodies) {
+    const { x, y, z } = place;
+    assert.ok(place.solid, `${place.kind} at ${x}, ${y}, ${z} has a solid`);
+    const [halfX, , halfZ] = place.solid;
+    const reach = Math.max(halfX, halfZ) + PLAYER_RADIUS + APPROACH_UNITS;
+    const walks: readonly [start: Vec3, axis: 0 | 2, delta: number][] = [
+      [{ x: x - reach, y, z }, 0, 2 * reach],
+      [{ x: x + reach, y, z }, 0, -2 * reach],
+      [{ x, y, z: z - reach }, 2, 2 * reach],
+      [{ x, y, z: z + reach }, 2, -2 * reach],
+    ];
+    // A body against a wall has a side with no room for the approach; the other sides must still stop a walk.
+    // Casks in a pile can have no open side at all: every approach must then start inside another solid.
+    const clear = walks.filter(([start]) => !world.hullOverlaps(start.x, start.y, start.z, STAND_HEIGHT));
+    if (clear.length === 0) {
+      for (const [start] of walks) assert.ok(world.hullOverlaps(start.x, start.y, start.z, STAND_HEIGHT), `${place.kind} at ${x}, ${y}, ${z} is boxed in by solids`);
+      continue;
+    }
+    for (const [start, axis, delta] of clear) {
+      const travelled = world.clipAxis(start.x, start.y, start.z, STAND_HEIGHT, axis, delta);
+      assert.ok(Math.abs(travelled) <= APPROACH_UNITS,
+        `the walk stops at the body, not ${travelled} units on: ${place.kind} at ${x}, ${y}, ${z} from ${start.x}, ${start.z}`);
+    }
+  }
+});
+
+test('spawns, duct mouths, antidote cabinets and the CTF bases stay on one walking route from the terminal', () => {
+  const nav = new NavGrid(new CollisionWorld(baseMap), baseMap);
+  const terminal = baseMap.terminal;
+  assert.ok(terminal, 'the terminal is placed');
+  const start = nav.nearestOnFloor(terminal.x, terminal.y, terminal.z);
+  assert.ok(start);
+  const reached = new Set<number>([start.id]);
+  const queue: NavNode[] = [start];
+  for (const node of queue) {
+    for (const { to } of node.edges) {
+      if (reached.has(to)) continue;
+      reached.add(to);
+      queue.push(nav.nodes[to]);
+    }
+  }
+  const spots: [name: string, at: Vec3][] = [
+    ...(baseMap.ductMouths ?? []).map((at, i): [string, Vec3] => [`duct mouth ${i}`, at]),
+    ...(baseMap.antidotes ?? []).map((at, i): [string, Vec3] => [`antidote cabinet ${i}`, at]),
+    ...baseMap.flagBases.map((at, i): [string, Vec3] => [`CTF base ${i}`, { x: at.x, y: 0, z: at.z }]),
+  ];
+  for (const [name, at] of spots) {
+    const node = nav.nearestOnFloor(at.x, at.y, at.z);
+    assert.ok(node && reached.has(node.id), `no walking route from the terminal to ${name}`);
   }
 });

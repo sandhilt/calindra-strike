@@ -1,5 +1,6 @@
 import { BASE_REWARDS } from './rewards.ts';
 import { scale, type BaseGeometry } from './geometry.ts';
+import { BASE_HAZARDS } from './hazards.ts';
 
 type Kind = 'consoleDesk' | 'serverRack' | 'labBench' | 'hospitalBed' | 'curtain' | 'medicineCabinet'
   | 'morgueTable' | 'morgueDrawers' | 'shelf' | 'pump' | 'fuseBox' | 'rad' | 'toxic';
@@ -14,6 +15,18 @@ export interface FurniturePlace {
   readonly solid?: readonly [halfX: number, height: number, halfZ: number];
 }
 
+// Boxes sized from the drawn models (client/src/game/render/base-furniture.ts). A pump is a 56-unit pedestal under a
+// housing that reaches y 80. A drum is a lathe of radius 15 and 44 tall; the label and straps stick out a unit and stay visual.
+const PUMP_SOLID = [28, 80, 28] as const;
+export const DRUM_SOLID = [15, 44, 15] as const;
+
+/** Pumps and drums block walking, zombies, bots and shots, casks included: a tipped cask lies over its own spot. */
+function bodySolid(kind: Kind): FurniturePlace['solid'] {
+  if (kind === 'pump') return PUMP_SOLID;
+  if (kind === 'rad' || kind === 'toxic') return DRUM_SOLID;
+  return undefined;
+}
+
 // Preview centres stretch with the map. The equipment itself keeps its original dimensions.
 function placements(): FurniturePlace[] {
   const rows: FurniturePlace[] = [
@@ -22,7 +35,8 @@ function placements(): FurniturePlace[] {
   for (const k of [1, -1]) {
     const turn = k === 1 ? 0 : Math.PI;
     function put(kind: Kind, x: number, z: number, solid?: FurniturePlace['solid'], yaw = turn, seed = 0, y = 0): void {
-      rows.push({ kind, x: scale(x * k), y, z: scale(z * k), yaw, seed, solid });
+      const at = { x: scale(x * k), y, z: scale(z * k) };
+      rows.push({ kind, ...at, yaw, seed, solid: solid ?? bodySolid(kind) });
     }
     put('consoleDesk', 48, -190, [44, 62, 28], Math.PI - turn);
     for (const x of [-261, -217, -173]) put('serverRack', x, 216, [19, 92, 20], Math.PI - turn);
@@ -102,3 +116,20 @@ function mounts(): FurniturePlace[] {
 
 export const FUSE_MOUNTS: readonly FurniturePlace[] = mounts();
 export const BASE_FURNITURE: readonly FurniturePlace[] = [...placements(), ...FUSE_MOUNTS];
+
+/** Float noise from `scale()` in the placements; a drum and its cask spot are the same place within this. */
+const SAME_SPOT_UNITS = 0.01;
+
+/** The drum on each cask spot, in `BASE_HAZARDS.casks` order. The hazard view draws these so they can tip, and the furniture view leaves them out. */
+export const CASK_DRUMS: readonly FurniturePlace[] = BASE_HAZARDS.casks.map((cask) => {
+  const drum = BASE_FURNITURE.find((place) => (place.kind === 'rad' || place.kind === 'toxic')
+    && place.y === cask.y && Math.hypot(place.x - cask.x, place.z - cask.z) < SAME_SPOT_UNITS);
+  if (!drum) throw new Error('cask at ' + cask.x + ', ' + cask.y + ', ' + cask.z + ' has no drum');
+  return drum;
+});
+const CASK_DRUM_SET: ReadonlySet<FurniturePlace> = new Set(CASK_DRUMS);
+
+/** True for the drums of `CASK_DRUMS`: one drum per spot, drawn by the hazard view. */
+export function isCaskDrum(place: FurniturePlace): boolean {
+  return CASK_DRUM_SET.has(place);
+}

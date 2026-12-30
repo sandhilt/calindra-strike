@@ -25,6 +25,9 @@ import {
   type HazardQuality,
 } from './base-hazard-shared.ts';
 import { LAVA_GLSL } from './volcano-lava.ts';
+import { CASK_DRUMS } from '../../../../shared/src/maps/base/furniture.ts';
+import { furnitureModel } from './base-furniture.ts';
+import { caskPose } from './cask-pose.ts';
 
 /** Falling or landed radioactive ceiling droplet (`radiation.ts` `dripLevel`). */
 export interface RadiationDrip {
@@ -54,11 +57,6 @@ const CASK_UP_S = 32;
 const CASK_STAND_S = 1.6;
 const DRIP_GRAVITY_UNITS_S2 = 520;
 const DRIP_DEFAULT_DROP_UNITS = 150;
-
-const CASK_BODY_COLOR = 0xb8a328;
-const CASK_RIB_COLOR = 0x262925;
-const CASK_BAND_COLOR = 0x191b18;
-const CASK_CAP_COLOR = 0x6f7670;
 
 const SLIME_VERTEX = `
 attribute vec4 aParam;
@@ -153,20 +151,6 @@ void main() {
 }
 `;
 
-function buildCaskGeometry(): THREE.BufferGeometry {
-  const b = new ColoredBuilder();
-  b.cylinder(12.2, 12.2, 43.2, 14, CASK_BODY_COLOR, { x: 0, y: 21.8, z: 0 });
-  b.cylinder(12.6, 12.6, 8.6, 14, CASK_BAND_COLOR, { x: 0, y: 22, z: 0 });
-  for (const y of [1.4, 14.5, 29.5, 42.6] as const) {
-    b.cylinder(13.1, 13.1, 1.8, 14, CASK_RIB_COLOR, { x: 0, y, z: 0 });
-  }
-  b.cylinder(2.1, 2.1, 1.4, 8, CASK_CAP_COLOR, { x: 5.2, y: 44.1, z: 0 });
-  b.cylinder(1.3, 1.3, 1.4, 8, CASK_CAP_COLOR, { x: -4.8, y: 44.1, z: 3.2 });
-  const merged = b.merge();
-  if (!merged) throw new Error('Failed to build cask geometry');
-  return merged;
-}
-
 function seepYaw(at: Vec3): number {
   if (Math.abs(Math.abs(at.z) - 463.56) < 25) return at.z < 0 ? 0 : Math.PI;
   if (Math.abs(at.x) > 800) return at.x > 0 ? -Math.PI / 2 : Math.PI / 2;
@@ -193,14 +177,15 @@ export class RadiationHazards {
   private readonly ownedGeometries: THREE.BufferGeometry[] = [];
   private readonly ownedMaterials: THREE.Material[] = [];
   private readonly dummy = new THREE.Object3D();
-  private readonly quat = new THREE.Quaternion();
-  private readonly axisVec = new THREE.Vector3();
-  private readonly baseQuat = new THREE.Quaternion();
 
   private quality: HazardQuality;
   private seconds = 0;
 
-  private readonly casksMesh: THREE.InstancedMesh | null = null;
+  /** One instanced drum per kind (rad, toxic) for the cask spots; caskSlots[i] is the mesh and instance of cask i. */
+  private caskMeshes: THREE.InstancedMesh[] = [];
+  private caskGeos: THREE.BufferGeometry[] = [];
+  private caskSlots: { mesh: THREE.InstancedMesh; slot: number }[] = [];
+  private readonly drumMat: THREE.MeshStandardMaterial;
   private casksActive = false;
   private readonly tippedSet = new Set<number>();
 
@@ -233,21 +218,8 @@ export class RadiationHazards {
     this.quality = quality;
     this.slimeAnimated.value = quality.lavaAnimated ? 1 : 0;
 
-    if (places.casks.length > 0) {
-      const caskGeo = this.trackGeo(buildCaskGeometry());
-      const caskMat = this.trackMat(new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.52,
-        metalness: 0.42,
-      }));
-      const mesh = new THREE.InstancedMesh(caskGeo, caskMat, places.casks.length);
-      mesh.name = 'hazards-casks';
-      mesh.frustumCulled = false;
-      for (let i = 0; i < places.casks.length; i++) this.placeCaskUpright(mesh, i);
-      mesh.instanceMatrix.needsUpdate = true;
-      this.casksMesh = mesh;
-      this.parent.add(mesh);
-    }
+    this.drumMat = this.trackMat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.67 }));
+    this.buildCasks();
 
     this.wallSlimeMat = this.trackMat(this.makeSlimeMaterial(WALL_SLIME_FRAGMENT, quality.lavaDetail));
     this.puddleSlimeMat = this.trackMat(this.makeSlimeMaterial(PUDDLE_SLIME_FRAGMENT, quality.lavaDetail));
@@ -296,7 +268,9 @@ export class RadiationHazards {
 
   setQuality(quality: HazardQuality): void {
     const prevDetail = this.quality.lavaDetail;
+    const prevDrumDetail = this.quality.drumDetail;
     this.quality = quality;
+    if (quality.drumDetail !== prevDrumDetail) this.buildCasks();
     this.slimeAnimated.value = quality.lavaAnimated ? 1 : 0;
     if (quality.lavaDetail !== prevDetail) {
       this.wallSlimeMat.defines = { LAVA_DETAIL: quality.lavaDetail };
@@ -435,10 +409,7 @@ export class RadiationHazards {
   }
 
   dispose(): void {
-    if (this.casksMesh) {
-      this.casksMesh.removeFromParent();
-      this.casksMesh.dispose();
-    }
+    this.clearCasks();
     this.wallSeeps.removeFromParent();
     this.wallSeeps.dispose();
     this.puddles.removeFromParent();
@@ -473,14 +444,13 @@ export class RadiationHazards {
   }
 
   private updateCasks(accidents: AccidentState | undefined): void {
-    const mesh = this.casksMesh;
-    if (!mesh) return;
+    if (this.caskSlots.length === 0) return;
     if (!accidents) {
       if (!this.casksActive) return;
-      for (const spot of this.tippedSet) this.placeCaskUpright(mesh, spot);
+      for (const spot of this.tippedSet) this.placeCask(spot, 0);
       this.tippedSet.clear();
       this.casksActive = false;
-      mesh.instanceMatrix.needsUpdate = true;
+      this.markCasksChanged();
       return;
     }
 
@@ -495,47 +465,68 @@ export class RadiationHazards {
         : seconds < CASK_UP_S
           ? 1 - Math.max(0, Math.sin(Math.min(1, (seconds - CASK_TIP_S) / 0.35) * Math.PI)) * 0.07
           : 1 - smoothstep((seconds - CASK_UP_S) / CASK_STAND_S);
-      this.placeCaskTipped(mesh, acc.spot, tipFactor);
+      this.placeCask(acc.spot, tipFactor);
       changed = true;
     }
 
     for (const spot of this.tippedSet) {
       if (!currentTips.has(spot)) {
-        this.placeCaskUpright(mesh, spot);
+        this.placeCask(spot, 0);
         changed = true;
       }
     }
     this.tippedSet.clear();
     for (const spot of currentTips) this.tippedSet.add(spot);
     this.casksActive = currentTips.size > 0;
-    if (changed) mesh.instanceMatrix.needsUpdate = true;
+    if (changed) this.markCasksChanged();
   }
 
-  private placeCaskUpright(mesh: THREE.InstancedMesh, index: number): void {
-    const at = this.places.casks[index];
-    this.dummy.position.set(at.x, at.y, at.z);
-    this.dummy.rotation.set(0, index * GOLDEN_ANGLE, 0);
+  /** Writes the pose of cask `index`: upright at tip 0, lying over its own spot at tip 1 (caskPose). */
+  private placeCask(index: number, tip: number): void {
+    const { mesh, slot } = this.caskSlots[index];
+    const pose = caskPose(CASK_DRUMS[index], index * GOLDEN_ANGLE, tip);
+    this.dummy.position.copy(pose.position);
+    this.dummy.quaternion.copy(pose.quaternion);
     this.dummy.scale.set(1, 1, 1);
     this.dummy.updateMatrix();
-    mesh.setMatrixAt(index, this.dummy.matrix);
+    mesh.setMatrixAt(slot, this.dummy.matrix);
   }
 
-  private placeCaskTipped(mesh: THREE.InstancedMesh, index: number, tipFactor: number): void {
-    const at = this.places.casks[index];
-    const dirAngle = index * GOLDEN_ANGLE;
-    this.axisVec.set(-Math.sin(dirAngle), 0, Math.cos(dirAngle));
-    this.quat.setFromAxisAngle(this.axisVec, tipFactor * (Math.PI / 2));
-    this.baseQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, dirAngle);
-    this.quat.multiply(this.baseQuat);
-    this.dummy.position.set(
-      at.x + Math.cos(dirAngle) * 8 * tipFactor,
-      at.y + 13 * Math.sin(tipFactor * (Math.PI / 2)),
-      at.z + Math.sin(dirAngle) * 8 * tipFactor,
-    );
-    this.dummy.quaternion.copy(this.quat);
-    this.dummy.scale.set(1, 1, 1);
-    this.dummy.updateMatrix();
-    mesh.setMatrixAt(index, this.dummy.matrix);
+  private markCasksChanged(): void {
+    for (const mesh of this.caskMeshes) mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Each cask is drawn with the furniture drum model of its own spot, one instanced mesh per kind. */
+  private buildCasks(): void {
+    this.clearCasks();
+    for (const kind of ['rad', 'toxic'] as const) {
+      const members = this.places.casks.flatMap((_, index) => (CASK_DRUMS[index].kind === kind ? [index] : []));
+      if (members.length === 0) continue;
+      const [geo] = furnitureModel({ kind, x: 0, y: 0, z: 0, yaw: 0, seed: 0 }, this.quality.drumDetail);
+      if (!geo) throw new Error('No model for a ' + kind + ' drum');
+      this.caskGeos.push(geo);
+      const mesh = new THREE.InstancedMesh(geo, this.drumMat, members.length);
+      mesh.name = 'hazards-casks-' + kind;
+      mesh.frustumCulled = false;
+      for (const [slot, index] of members.entries()) this.caskSlots[index] = { mesh, slot };
+      this.caskMeshes.push(mesh);
+      this.parent.add(mesh);
+      for (const index of members) this.placeCask(index, 0);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  private clearCasks(): void {
+    for (const mesh of this.caskMeshes) {
+      mesh.removeFromParent();
+      mesh.dispose();
+    }
+    for (const geo of this.caskGeos) geo.dispose();
+    this.caskMeshes = [];
+    this.caskGeos = [];
+    this.caskSlots = [];
+    this.tippedSet.clear();
+    this.casksActive = false;
   }
 
   private writeWallSlime(

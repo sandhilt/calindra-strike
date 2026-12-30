@@ -11,6 +11,8 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- Civilians of the Base Militar escape turn to face their walk. The avatar faces (-sin yaw, -cos yaw), so the yaw is `atan2(-dx, -dz)` (`walkYaw` in `render/walk-facing.ts`, tests in `client/test/walk-facing.test.ts`). Client only.
+- Base Militar pumps and drums are solid: the six pumps and all 68 drums, casks included, get invisible boxes sized from their models (`furniture.ts`, `bodySolid`). A tipped cask is drawn by the hazard view with the drum model and lies over its own spot (`caskPose`), so no box stands empty. The two cask spots beside the containers move 4.2 units inwards onto their drums (`hazards.ts`). `base-solids.test.ts` walks into each body from four sides (a pile of casks with no open side has to be boxed in) and checks that spawns, duct mouths, antidote cabinets and the CTF bases stay on one route from the terminal.
 - Processo zumbi's balance scripts (bot rounds, bot trace, tune, sweep) live in `tools/zombie/` with their headers updated, and `docs/bots-and-mcp.md` describes them under Bots in processo zumbi. Comments that pointed at working notes now name the rule or the approved preview instead. No game behaviour changes.
 - Base Militar warns players to take cover as hail and radioactive rain build. Hail hits less often and takes less health, including on zombies. Radioactive rain builds dose more slowly so a healthy survivor can cross the yard and recover under a roof (`weather.ts`, `hazard-director.ts`, `weather-call.ts`).
 

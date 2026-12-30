@@ -8,6 +8,7 @@ import { Avatar, uniformLook } from './avatar.ts';
 import { EscapePropsView } from './base-escape-props.ts';
 import { CrashWrecksView, FlyoverView, HelicopterView, type HelicopterPose, type HelicopterStatus } from './base-helicopter.ts';
 import { TurretsView } from './base-turrets.ts';
+import { walkYaw } from './walk-facing.ts';
 import type { QualityProfile } from './quality.ts';
 
 /** The rescue helicopter's climb or descent beside the pad, in units, and the seconds a take-off climbs (tuning values). */
@@ -139,7 +140,7 @@ export class EscapeScene {
       const dz = civilian.at.z - previous.z;
       const speed = Math.hypot(dx, dz) / step;
       const walking = speed > WALK_MIN_UNITS_PER_SECOND;
-      if (walking) avatar.root.rotation.y = Math.atan2(dx, dz);
+      if (walking) avatar.root.rotation.y = walkYaw(dx, dz);
       avatar.root.position.set(civilian.at.x, civilian.at.y, civilian.at.z);
       previous.set(civilian.at.x, civilian.at.y, civilian.at.z);
       avatar.update(dt, {

@@ -24,6 +24,8 @@ export interface HazardQuality {
   readonly lavaDetail: LavaDetail;
   /** Whether lava and green radioactive liquid shaders animate. */
   readonly lavaAnimated: boolean;
+  /** Drum models of the casks carry the furniture's detail (vents, straps, label) on high and low. */
+  readonly drumDetail: boolean;
   /** Whether flood water animates flat surface ripples. */
   readonly waterRipples: boolean;
 }
@@ -35,6 +37,7 @@ export function hazardQualityOf(profile: QualityProfile): HazardQuality {
     decorations: fx > 0,
     lavaDetail: profile.lavaDetail,
     lavaAnimated: profile.lavaAnimated,
+    drumDetail: profile.furnitureDetail,
     waterRipples: profile.waterRipples,
   };
 }

@@ -7,7 +7,7 @@ export class RadioCaption {
 
   constructor() {
     this.el = document.createElement('div');
-    this.el.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);max-width:calc(100% - 32px);padding:7px 14px;background:#0b120dd9;border-left:4px solid #63d471;color:#e6f4e6;font-size:16px;pointer-events:none';
+    this.el.style.cssText = 'position:fixed;left:50%;bottom:112px;transform:translateX(-50%);max-width:calc(100% - 32px);padding:7px 14px;background:#0b120dd9;border-left:4px solid #63d471;color:#e6f4e6;font-size:16px;pointer-events:none';
     this.el.hidden = true;
     document.body.append(this.el);
   }

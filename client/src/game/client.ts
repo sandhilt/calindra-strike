@@ -157,9 +157,11 @@ import { crawlRoofsOf } from './render/civilian-pose.ts';
 import { turretRound } from './render/base-turrets.ts';
 import { HazardsView } from './render/base-hazards.ts';
 import { RewardsView } from './render/base-rewards.ts';
+import { HazardBodyLook } from './render/hazard-body.ts';
 import {
   HazardSync, hazardMetersOf, hazardPicturesOf, hazardQuakeOffset, hazardSolidsOf, hazardStateOf, hulksOf, tickAt,
 } from './base/hazard-sync.ts';
+import type { BodyHazard } from '@calindra-strike/shared';
 import {
   FIRE_CRACKLE_SECONDS, FLOOD_RUSH_SECONDS, geigerRate, HAZARD_METER_COLOUR, hazardCountdownLine, hazardMeterLabel, hazardNotice,
   hazardSound, hazardSpot, hazardUseLine, mineWarning, roomSpot, type HazardSound,
@@ -332,6 +334,8 @@ interface Remote {
   burn: number;
   burnTilt: BurnLean;
   burnHeight: number;
+  /** The ice block and the tremble a hazard leaves on the figure (`HazardBodyLook`). */
+  hazardLook: HazardBodyLook;
 }
 
 export interface Welcome {
@@ -1140,11 +1144,13 @@ export class ClientGame {
 
   private createRemote(id: number): Remote {
     const n = this.nameOf(id);
+    const avatar = new Avatar(n.name, n.color, this.lookFor(id));
     const r: Remote = {
-      id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, this.lookFor(id)),
+      id, watchAim: STANCES[STANCE.STAND].aimBody, avatar,
       buf: [], visible: false, last: new THREE.Vector3(), speed: 0, step: 0,
       ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity,
       reload: new ReloadPlayback(), wader: new Wader(), coughAt: 0, burn: 0, burnTilt: { x: 0, z: 0 }, burnHeight: 1,
+      hazardLook: new HazardBodyLook(avatar.root),
     };
     this.scene.add(r.avatar.root);
     this.remotes.set(id, r);
@@ -1162,6 +1168,7 @@ export class ClientGame {
     if (!r) return;
     this.scene.remove(r.avatar.root);
     r.avatar.dispose();
+    r.hazardLook.dispose();
     this.remotes.delete(id);
   }
 
@@ -4483,6 +4490,11 @@ export class ClientGame {
     return distance < 1 || !this.collision.trace(fromX, fromY, fromZ, dx / distance, dy / distance, dz / distance, distance);
   };
 
+  /** The hazard row that holds a player now: frozen, stunned or slowed. */
+  private hazardBodyOf(id: number): BodyHazard | undefined {
+    return this.hazardState?.bodies.find((b) => b.id === id);
+  }
+
   private updateRemotes(dt: number): void {
     const renderT = this.drawTime();
     const camFwd = v3b.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
@@ -4494,6 +4506,7 @@ export class ClientGame {
       if (!visible || !s) {
         r.avatar.root.visible = false;
         r.visible = false;
+        r.hazardLook.update(undefined, 0, 0);
         r.wader.reset();
         r.reload.end();
         r.running = false;
@@ -4574,6 +4587,7 @@ export class ClientGame {
         fallen: (s.flags & RF_FALLEN) !== 0,
         risingFor: this.risingFor(r.id),
       });
+      r.hazardLook.update(this.hazardBodyOf(r.id), this.elapsed, r.id);
       this.stepRemoteBurn(r, s, dt, fromX, fromZ, dropping, stance, sliding);
       // name tags only up close or when aimed at (no wallhack-style radar)
       const to = v3.set(s.x - this.camera.position.x, s.y + STANCES[stance].aimHead - this.camera.position.y, s.z - this.camera.position.z);

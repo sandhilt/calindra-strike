@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-29
 
+- Base Militar, stage 5 in progress: every hazard is drawn (`client/src/game/render/base-hazards.ts`, `base-hazard-*.ts`) and shown by the **perigos** row of the explorer. `HazardDirector` (`server/src/hazard-director.ts`) runs the eleven rules for a round. No match uses either yet. The fires of the base and of the helicopter share the flame of a burning player (`base-flames.ts`).
 - Base Militar scenery (`MapDef.scenery`, `shared/src/maps/base/scenery.ts`): tanks, jeeps and army trucks in five camouflages over undrawn solid boxes, warning signs, ceiling lamps that flicker and turn red in a blackout, and the broken cage of the dog that eats branches (`base-vehicles.ts`, `base-scenery.ts`). About 27 draw calls and no light. The dog's model (`base-dog.ts`) is only in the scenario explorer for now.
 - Base Militar: the two side rooms of S1 open to the hall. They were walled in, and both places of the red card are inside them. The places of every hazard are in `shared/src/maps/base/hazards.ts`.
 - Base Militar, stage 4 in progress: the pure rules of the escape (`shared/src/base/`: turrets, Code Red, satellite, falling aircraft, civilians, spare parts and fuel), its places (`MapDef.rescue`), its models and a **fuga** row in the scenario explorer. The rules of eleven hazards are there too (`shared/src/base/hazards/`: fire seal, flood, quake, lava, radiation, shock, duct events, minefield, lightning, nitrogen and accidents). No match uses any of it yet.

@@ -6,6 +6,7 @@ import type { LaptopStage } from './scenario-mode.ts';
 import type { Carrying, SpectateChoice } from './scenario-spectate.ts';
 import type { DoorsChoice } from './scenario-doors.ts';
 import type { EscapeChoice } from './scenario-escape.ts';
+import type { HazardPick } from './scenario-hazards.ts';
 import { MAX_PITCH_RADIANS } from './fly-camera.ts';
 
 /** The climate the scenario explorer shows: the schedule on the page clock, or one forced. */
@@ -111,6 +112,8 @@ export interface ExplorerStart {
   doors?: DoorsChoice;
   /** The **fuga** row (`escape=red`), on a map with an escape by air. */
   escape?: EscapeChoice;
+  /** The **perigos** row (`hazard=lava`), on a map with hazards. */
+  hazard?: HazardPick;
   /** Hora de almoçar's walk in (`lunch=arrival`): the colleagues come from the far side and sit down one by one. */
   lunch?: 'arrival';
 }

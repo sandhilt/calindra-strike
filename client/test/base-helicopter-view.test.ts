@@ -217,7 +217,7 @@ test('broken, critical and burning states swap charred hull, flames, sinking and
   // Performance tier still shows minimal flames while burning and never builds DenseSmoke.
   perf.update({ status: 'burning', stateSeconds: 8 }, 0.1);
   assert.equal(pointsOf(perf.group).length, 0);
-  const perfFlames = perf.group.getObjectByName('heli-flames-outer');
+  const perfFlames = perf.group.getObjectByName('heli-flames-sheets');
   assert.ok(perfFlames instanceof THREE.InstancedMesh);
   assert.equal(perfFlames.count, QUALITY.performance.burning.sheets * 2);
 

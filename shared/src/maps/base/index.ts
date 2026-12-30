@@ -5,6 +5,7 @@ import { addBunker } from './bunker.ts';
 import { BASE_ACCESS } from './access.ts';
 import { BASE_BARRIERS, DOORWAYS } from './doors.ts';
 import { BASE_ESCAPE } from './escape.ts';
+import { BASE_HAZARDS } from './hazards.ts';
 import { BASE_SCENERY } from './scenery.ts';
 import { BaseGeometry, scale, tintFor, DARK_CONCRETE } from './geometry.ts';
 import { addMine } from './mine.ts';
@@ -138,7 +139,7 @@ export function buildBase(): MapDef {
     id: 'base', name: 'Base Militar', subtitle: 'Quarentena no deserto', onFootOnly: true,
     bounds, dropArea: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }, dropHeight: 0, airdropPoints: [],
     terminal: ORIGIN, escape: { ...ORIGIN, y: HELIPAD_Y }, antidotes: b.antidotes,
-    ductMouths: b.props.filter(GRILLE), barriers: BASE_BARRIERS, access: BASE_ACCESS, rescue: BASE_ESCAPE, scenery: BASE_SCENERY,
+    ductMouths: b.props.filter(GRILLE), barriers: BASE_BARRIERS, access: BASE_ACCESS, rescue: BASE_ESCAPE, scenery: BASE_SCENERY, hazards: BASE_HAZARDS,
     flagBases: FLAG_BASES, restaurants: b.restaurants, seats: b.seats,
     floors: [...STOPS.map((y, i) => ({ y, name: ['S4', 'S3', 'S2', 'S1', 'Térreo'][i] })), { y: HELIPAD_Y, name: 'Heliporto' }],
     deliveries: b.deliveries, interiors: b.interiors, supplies: b.supplies,

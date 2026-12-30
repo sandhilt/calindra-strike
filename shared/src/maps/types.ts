@@ -1,5 +1,6 @@
 import type { BarrierDef } from '../base/barriers.ts';
 import type { BaseEscape } from './base/escape.ts';
+import type { BaseHazards } from './base/hazards.ts';
 import type { BaseScenery } from './base/scenery.ts';
 import type { BaseAccess } from '../base/access.ts';
 import type { SaleBrand } from './sale.ts';
@@ -258,6 +259,8 @@ export interface MapDef {
   rescue?: BaseEscape;
   /** Vehicles, signs, ceiling lamps and the broken cage, all look only: a vehicle stands over an undrawn solid box. */
   scenery?: BaseScenery;
+  /** Where the base's hazards (fire, flood, lava, mines and the rest) can happen. */
+  hazards?: BaseHazards;
   /** The card spots, lift card stops and power panels of a base with barriers. */
   access?: BaseAccess;
   /** Open to the weather (rain, snow, fog, lightning, embers): the look and sound follow the server clock, drawn from this climate pool (`WEATHER_POOLS`). Unset elsewhere. */

@@ -10,9 +10,10 @@ import {
   type AircraftKind,
   type CrashState,
 } from '@calindra-strike/shared';
+import { FireSheets } from './base-flames.ts';
 import { DENSE_CRATER_LIT, DENSE_SHADE_DARK, DENSE_SHADE_LIT, type DenseEye } from './dense-smoke.ts';
 import { DenseSmoke } from './dense-smoke-view.ts';
-import { flamePose, type FlamePose, type SmokeLook } from './prop-motion.ts';
+import type { SmokeLook } from './prop-motion.ts';
 import { DEFAULT_QUALITY, QUALITY, type QualityProfile } from './quality.ts';
 import { markTexture } from './uniforms.ts';
 
@@ -97,8 +98,6 @@ const WRECK_GLASS = 0x2d454b;
 const JET_BODY_GREY = 0x59636b;
 const JET_CANOPY_BLUE = 0x1a2c38;
 
-const FLAME_OUTER_COLOR = 0xff6218;
-const FLAME_CORE_COLOR = 0xffe48a;
 const FLAME_MAX_SLOTS = 6;
 
 const HELI_SMOKE_BASE_SIZE = 74;
@@ -700,68 +699,28 @@ function buildHeliWreckGeometries(): WreckGeometries {
   return { body: b.merge(), glass: glass.merge(), plate };
 }
 
-function buildFlameConeGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.ConeGeometry(0.48, 1, 5, 1, true);
-  geo.translate(0, 0.5, 0);
-  geo.computeBoundingSphere();
-  return geo;
-}
-
-/** Instanced flickering flame cones (outer orange + inner bright core), zero allocations per update. */
+/** The flames on a burning aircraft: as many sheets as the tier's `burning` column gives, two for each. */
 class FlameCluster {
   readonly group = new THREE.Group();
-  private readonly outer: THREE.InstancedMesh;
-  private readonly core: THREE.InstancedMesh;
-  private readonly geometry: THREE.BufferGeometry;
-  private readonly outerMat: THREE.MeshBasicMaterial;
-  private readonly coreMat: THREE.MeshBasicMaterial;
-  private readonly dummy = new THREE.Object3D();
-  private readonly pose: FlamePose = { height: 1, width: 1, swayRadians: 0 };
-  private maxCones: number;
+  private readonly fire: FireSheets;
+  private maxSheets = 0;
 
   constructor(name: string, sheets: number) {
     this.group.name = name;
     this.group.visible = false;
-    this.maxCones = Math.max(0, Math.min(FLAME_MAX_SLOTS, sheets * 2));
-    this.geometry = buildFlameConeGeometry();
-    this.outerMat = new THREE.MeshBasicMaterial({
-      color: FLAME_OUTER_COLOR,
-      transparent: true,
-      opacity: 0.78,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    this.coreMat = new THREE.MeshBasicMaterial({
-      color: FLAME_CORE_COLOR,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    this.outer = new THREE.InstancedMesh(this.geometry, this.outerMat, FLAME_MAX_SLOTS);
-    this.core = new THREE.InstancedMesh(this.geometry, this.coreMat, FLAME_MAX_SLOTS);
-    this.outer.name = `${name}-outer`;
-    this.core.name = `${name}-core`;
-    this.outer.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.core.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.outer.count = 0;
-    this.core.count = 0;
-    this.outer.frustumCulled = false;
-    this.core.frustumCulled = false;
-    this.group.add(this.outer, this.core);
+    this.fire = new FireSheets(`${name}-sheets`, FLAME_MAX_SLOTS);
+    this.group.add(this.fire.mesh);
+    this.setSheets(sheets);
   }
 
   setSheets(sheets: number): void {
-    this.maxCones = Math.max(0, Math.min(FLAME_MAX_SLOTS, sheets * 2));
-    if (this.maxCones === 0) this.hide();
+    this.maxSheets = Math.max(0, Math.min(FLAME_MAX_SLOTS, sheets * 2));
+    if (this.maxSheets === 0) this.hide();
   }
 
   hide(): void {
     this.group.visible = false;
-    this.outer.count = 0;
-    this.core.count = 0;
+    this.fire.hide();
   }
 
   update(
@@ -773,42 +732,20 @@ class FlameCluster {
     originZ: number,
     scale = 1,
   ): void {
-    const count = Math.min(this.maxCones, offsets.length);
-    if (intensity <= 0.01 || count === 0) {
+    const shown = offsets.slice(0, this.maxSheets);
+    if (intensity <= 0.01 || shown.length === 0) {
       this.hide();
       return;
     }
     this.group.visible = true;
-    this.outer.count = count;
-    this.core.count = count;
-    this.outerMat.opacity = 0.78 * intensity;
-    this.coreMat.opacity = 0.9 * intensity;
-
-    for (let i = 0; i < count; i++) {
-      const [ox, oy, oz, size] = offsets[i];
-      flamePose(this.pose, seconds, i + 1);
-      const h = size * scale * intensity * this.pose.height;
-      const w = size * scale * intensity * this.pose.width;
-
-      this.dummy.position.set(originX + ox * scale, originY + oy * scale, originZ + oz * scale);
-      this.dummy.rotation.set(0, i * 1.1, this.pose.swayRadians);
-      this.dummy.scale.set(w, h, w);
-      this.dummy.updateMatrix();
-      this.outer.setMatrixAt(i, this.dummy.matrix);
-
-      this.dummy.scale.set(w * 0.56, h * 0.64, w * 0.56);
-      this.dummy.updateMatrix();
-      this.core.setMatrixAt(i, this.dummy.matrix);
-    }
-    this.outer.instanceMatrix.needsUpdate = true;
-    this.core.instanceMatrix.needsUpdate = true;
+    this.fire.begin();
+    for (const [x, y, z, size] of shown) this.fire.add(originX + x * scale, originY + y * scale, originZ + z * scale, size * scale * intensity);
+    this.fire.end(seconds, Math.min(1, intensity * 2));
   }
 
   dispose(): void {
     this.group.removeFromParent();
-    this.geometry.dispose();
-    this.outerMat.dispose();
-    this.coreMat.dispose();
+    this.fire.dispose();
   }
 }
 

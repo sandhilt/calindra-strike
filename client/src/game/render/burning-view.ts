@@ -88,7 +88,8 @@ void main() {
 }
 `;
 
-const FLAME_FRAGMENT = `
+/** The flame of a burning player. `base-flames.ts` draws fires of rooms and wrecks with it. */
+export const FLAME_FRAGMENT = `
 #include <fog_pars_fragment>
 uniform float uRise;
 uniform float uClearance;

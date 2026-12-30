@@ -3,6 +3,7 @@ import { stationMusicBuffer } from '../game/music/audio-buffer.ts';
 import * as THREE from 'three';
 import { BTN, CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, STANCES, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
+import { HAZARD_CHOICES, ScenarioHazards, type HazardPick } from './scenario-hazards.ts';
 import { ESCAPE_CHOICES, ScenarioEscape, showCardSpots, type EscapeChoice } from './scenario-escape.ts';
 import { DOORS_CHOICES, explorerDoors, type DoorsChoice } from './scenario-doors.ts';
 import { SILENT_WEATHER, weatherBedLevels } from '../game/weather-bed.ts';
@@ -164,6 +165,8 @@ export function createScenarioExplorer(
   let climateAt: ClimateAt = climateFunction(climate, map.weather);
   let escape: EscapeChoice = start.escape ?? 'calm';
   let escapeScene: ScenarioEscape | undefined;
+  let hazard: HazardPick = start.hazard ?? 'none';
+  let hazardScene: ScenarioHazards | undefined;
   let doors: DoorsChoice = start.doors ?? 'rest';
   let doorStates = explorerDoors(map.barriers ?? [], doors, 0);
   const climateCycle: WeatherCycle = createWeatherCycle();
@@ -1097,6 +1100,14 @@ export function createScenarioExplorer(
   }
   selectEscape(escape);
 
+  function selectHazard(next: HazardPick) {
+    hazard = next;
+    hazardScene?.dispose();
+    hazardScene = map.hazards ? new ScenarioHazards(map.hazards, hazard, QUALITY[quality]) : undefined;
+    if (hazardScene) scene.add(hazardScene.group);
+  }
+  selectHazard(hazard);
+
   function selectDoors(next: DoorsChoice) {
     doors = next;
     doorStates = explorerDoors(map.barriers ?? [], doors, Math.round(sceneNow / TICK_MS), doorStates);
@@ -1171,6 +1182,7 @@ export function createScenarioExplorer(
     collision = new CollisionWorld(map);
     doorStates = explorerDoors(map.barriers ?? [], doors, 0);
     selectEscape(escape);
+    selectHazard(hazard);
     dropCarryViews();
     world = buildWorld(map, scene, QUALITY[quality]);
     looks = buildLooks(map.theme);
@@ -1204,6 +1216,7 @@ export function createScenarioExplorer(
     applyShadowQuality(world.sun, QUALITY[quality]);
     world.setQuality(QUALITY[quality]);
     escapeScene?.setQuality(QUALITY[quality]);
+    hazardScene?.setQuality(QUALITY[quality]);
     effects?.setQuality(quality);
     rebuildTierViews();
     activeScene?.setQuality?.();
@@ -1289,6 +1302,9 @@ export function createScenarioExplorer(
   /** The **fuga** row, hidden on a map without an escape by air. */
   const escapeRow = choiceRow<EscapeChoice>('fuga', ESCAPE_CHOICES, () => escape, taking(selectEscape), nothing, 'torretas, helicóptero, antena, tanques, peças e aeronaves caídas em um momento da fuga');
   escapeRow.hidden = !map.rescue;
+  /** The **perigos** row, hidden on a map without hazards. */
+  const hazardRow = choiceRow<HazardPick>('perigos', HAZARD_CHOICES, () => hazard, taking(selectHazard), nothing, 'um perigo da base no auge, no lugar mais perto da câmera; aqui nada machuca');
+  hazardRow.hidden = !map.hazards;
   let climateRow: HTMLElement;
   /** Rebuilds the **clima** row for the map now: the climates of its pool only. */
   function syncClimateRow() {
@@ -1297,6 +1313,7 @@ export function createScenarioExplorer(
     climateRow = next;
     doorsRow.hidden = !map.barriers;
     escapeRow.hidden = !map.rescue;
+    hazardRow.hidden = !map.hazards;
   }
   const fallButton = h('button', {
     class: 'btn', type: 'button', text: 'derrubar o portador', onclick: () => fallCarrier(camera.position),
@@ -1395,6 +1412,7 @@ export function createScenarioExplorer(
       climateRow,
       doorsRow,
       escapeRow,
+      hazardRow,
       choiceRow<SkyChoice>('céu', SKY_CHOICES, () => sky, taking((v) => {
         sky = v;
         skyPickedAt = sceneNow;
@@ -1508,6 +1526,7 @@ export function createScenarioExplorer(
       syncVolcanoLife(now, dt);
       const facing = camera.getWorldDirection(new THREE.Vector3());
       escapeScene?.update(dt, camera.position);
+      hazardScene?.update(dt, camera.position);
       world.setBarriers(doorStates, Math.round(now / TICK_MS), doors !== 'dark');
       world.setBlackout(doors === 'dark' ? 1 : 0);
       world.update(dt, Math.round(now / TICK_MS), camera.position, { x: facing.x, z: facing.z, seconds: dt });
@@ -1587,6 +1606,7 @@ export function createScenarioExplorer(
       sfx?.dispose();
       sfx = undefined;
       escapeScene?.dispose();
+      hazardScene?.dispose();
       disposeWorld();
     },
   };

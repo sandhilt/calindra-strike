@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   CollisionWorld,
   getMap,
+  getMaps,
   createPlayerState,
   spawnState,
   applyCmd,
@@ -20,6 +21,7 @@ import {
 import { NavGrid } from '../../server/src/nav.ts';
 import { ActionOverlay } from '../mcp/actions.ts';
 import { Pilot } from '../mcp/pilot.ts';
+import { shelterSearchCount } from '../../server/src/shelter-field.ts';
 import { decodeSnapshot, welcome } from '../mcp/view.ts';
 
 function fixture() {
@@ -301,3 +303,19 @@ for (const mode of ['lms', 'gincana'] as const) {
     assert.equal(pilot.nextCmd(view, intent, nav, world, 120).buttons, 0);
   });
 }
+
+test('the pilot builds the shelter field only on a map that erupts', () => {
+  const { world, nav, view, pilot } = fixture();
+  const intent = { kind: 'hunt' } as const;
+  const before = shelterSearchCount();
+  pilot.nextCmd(view, intent, nav, world, 1);
+  assert.equal(shelterSearchCount() - before, 0, 'Forja: no volcano, no shelter search');
+
+  const vulcao = getMaps().findIndex((m) => m.id === 'forja-vulcao');
+  const map = getMap(vulcao);
+  const vulcaoWorld = new CollisionWorld(map);
+  const vulcaoNav = new NavGrid(vulcaoWorld, map);
+  view.match.map = vulcao;
+  pilot.nextCmd(view, intent, vulcaoNav, vulcaoWorld, 2);
+  assert.ok(shelterSearchCount() - before > 0, 'Forja: Vulcao builds its shelters');
+});

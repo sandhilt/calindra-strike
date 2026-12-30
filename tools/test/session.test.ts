@@ -2970,11 +2970,6 @@ test('every floor a refusal labels walkable is accepted when move_to is asked fo
           samples.refused++;
           const floors = listedFloors(message);
           samples.listed += floors.length;
-          for (const floor of floors.filter((f) => f.walkable)) {
-            const retry = refusal(session, { x, z, y: floor.y });
-            assert.equal(move(session, { x, z, y: floor.y }).snapped, undefined, 'a floor listed walkable is accepted as it is');
-            assert.equal(retry, '', `${map.id} from ${start.x},${start.y},${start.z} to ${x},${z}: listed y=${floor.y} walkable but the retry says: ${retry}`);
-          }
           // without y a walkable floor is never left as a label: the other floors are tried before the refusal
           assert.equal(floors.filter((f) => f.walkable).length, 0, `${map.id} ${x},${z}: refused with a walkable floor listed (${message})`);
           // with y, a floor the refusal lists walkable is accepted as it is; a named floor move_to accepts here is never the one the cap dropped
@@ -2982,7 +2977,8 @@ test('every floor a refusal labels walkable is accepted when move_to is asked fo
             const byFloor = listedFloors(refusal(session, { x, z, y }));
             for (const floor of byFloor.filter((f) => f.walkable)) {
               samples.walkableWithY++;
-              assert.equal(refusal(session, { x, z, y: floor.y }), '', `${map.id} from ${start.x},${start.y},${start.z} to ${x},${z}: listed y=${floor.y} walkable with y=${y} but the retry says so`);
+              const retry = refusal(session, { x, z, y: floor.y });
+              assert.equal(retry, '', `${map.id} from ${start.x},${start.y},${start.z} to ${x},${z}: listed y=${floor.y} walkable with y=${y} but the retry says: ${retry}`);
             }
             if (moved(session, { x, z, y })) continue;
             assert.notEqual(refusal(session, { x, z, y }), '', `${map.id} ${x},${z}: move_to accepts named floor y=${y} but the refusal does not list it (${message})`);
@@ -2992,10 +2988,21 @@ test('every floor a refusal labels walkable is accepted when move_to is asked fo
       session.close();
     }
   }
-  // Measured with the 56-unit grid: refused 2013, listed 292, and no walkable floor listed without y (before the other-floor
-  // rule: refused 2096, listed 479, walkable 101). The walkable labels left the no-y refusals by design: a walkable floor
-  // is now taken, not listed. The count threshold keeps about half of what is measured now.
+  // Measured with the 56-unit grid after the goal-node fix: refused 2009, listed 310, walkableWithY 0. A walkable floor is
+  // taken by the other-floor rule, not listed, so no walkable floor is listed without y. The thresholds keep about half of
+  // what is measured now; walkableWithY is 0 here, so it has no minimum and its loop checks nothing until a sample reaches it.
   assert.ok(samples.refused > 1000, JSON.stringify(samples));
+  assert.ok(samples.listed >= 150, JSON.stringify(samples));
+});
+
+test('an accepted move_to without y on another floor says which floor it took, on a real map', async () => {
+  // the ground start cannot walk to this point on its own floor, so the walk takes the floor it reaches (judgeOtherFloors)
+  const shopping = getMaps().findIndex((m) => m.id === 'shopping');
+  const { session } = await playOnMap(shopping, { x: -984, y: 0, z: -456 });
+  const reply = move(session, { x: 572, z: 1356 });
+  assert.equal(reply.intent.y, 56);
+  assert.match(reply.note ?? '', /is not reachable from your height y=0: using floor y=56, the nearest other floor the walk reaches/);
+  session.close();
 });
 
 test('wait ends at the volcano warning and reports the warning, not safe, to a player on the floor', async () => {

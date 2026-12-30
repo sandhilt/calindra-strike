@@ -24,6 +24,7 @@ export const MODE_SCENE_HINT: Record<GameMode, string> = {
   almoco: 'o restaurante da rodada marcado e colegas por perto (só em mapas com restaurantes)',
   carrapeta: 'a Carrapeta Dourada caída à frente; a aura do portador fica na linha aura',
   lms: 'sem objetos de cena: só o placar e o HUD da partida',
+  negocio: 'cliente de terno e maleta na sala de assinatura',
   gincana: 'sem objetos de cena: só o placar e o HUD da partida',
 };
 

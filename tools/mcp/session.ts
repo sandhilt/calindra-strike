@@ -346,6 +346,7 @@ export class GameSession {
       const previousWeapon = v.self?.weapon;
       const wasDropping = v.self?.dropping ?? false;
       const before = v.self && v.self.health > 0 ? { weapon: v.self.weapon, mag: v.self.mag[v.self.weapon] } : null;
+      const previousRound = v.elimination?.number;
       const raw = decodeSnapshot(v, m);
       if (v.self?.weapon !== previousWeapon) {
         this.actions.adsZoom = null;
@@ -354,12 +355,12 @@ export class GameSession {
       v.sounds.push(...this.ownShotSounds(v, before));
       this.state.world.setProp(bombProp(v));
       this.actions.ack = m.ack;
-      const perceived = perceive(raw, v.self, this.state.world, v.lastSeen, v.time, this.options.omniscient, isTeamMode(v.match.mode));
+      const perceived = perceive(raw, v.self, this.state.world, v.lastSeen, v.time, this.options.omniscient, isTeamMode(v.match.mode), v.deal?.vip);
       v.peers = perceived.peers;
       v.lastSeen = perceived.lastSeen;
       // reset on the snapshot, not on a tick: a respawn can arrive between two ticks.
-      // Every spawn starts a skydive, including the warmup-to-live respawn of a living player.
-      if (!v.self || v.self.health <= 0 || (v.self.dropping && !wasDropping)) this.actions.reset();
+      // A signing client can start a new life already on foot.
+      if ((v.deal && v.elimination?.number !== previousRound) || !v.self || v.self.health <= 0 || (v.self.dropping && !wasDropping)) this.actions.reset();
       if (this.intent.kind === 'attack') {
         const targetId = this.intent.targetId;
         targetOutOfSight = raw.some((p) => p.id === targetId && p.alive && p.enemy && !(p.flags & RF_DROP));
@@ -386,6 +387,7 @@ export class GameSession {
         this.state.world.setProp(null);
       }
       if (m.match.phase !== 'live') v.elimination = undefined;
+      if (m.match.phase !== 'live' || m.match.mode !== 'negocio' || m.match.map !== v.match.map) v.deal = undefined;
       if (m.match.phase !== 'live' || m.match.mode !== 'ctf' || v.match.mode !== m.match.mode || v.match.map !== m.match.map) v.expressUntil = undefined;
       if (!m.match.economy || m.match.phase === 'podium') v.buyUntil = null;
       const enteringPodium = v.match.phase !== 'podium' && m.match.phase === 'podium';
@@ -442,7 +444,7 @@ export class GameSession {
         } else if (e.k === 'kill')
           v.events.push({ ...e, byName: this.names.get(e.by), toName: this.names.get(e.to), ...(e.fb === 1 ? { firstBlood: true as const } : {}) });
         else if (e.k === 'flag' || e.k === 'bomb') v.events.push({ ...e, byName: this.names.get(e.by) });
-        else if (e.k === 'lead') v.events.push(e);
+        else if (e.k === 'lead' || e.k === 'deal') v.events.push(e);
         else if (e.k === 'carrapeta' || e.k === 'blast') v.events.push({ ...e, byName: this.names.get(e.by) });
         else if (e.k === 'frenzy') v.events.push(e);
         else if (e.k === 'delivery') {
@@ -852,6 +854,7 @@ export class GameSession {
   }
   private useObjective(view: WorldView, self: PlayerState): UseObjective {
     // A bag in reach is one cheap press, so it comes before the bomb and the colleagues: step away from it to plant or call.
+    if (view.deal?.vip === view.id) throw new Error('The VIP cannot take loot');
     const bagInReach = view.loot.some(bag => inLootReach(self, bag));
     if (bagInReach) return 'loot';
     if (isEliminationMode(view.match.mode)) throw new Error('No loot bag within reach; move_to one first');

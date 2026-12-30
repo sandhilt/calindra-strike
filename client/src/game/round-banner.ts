@@ -1,4 +1,4 @@
-import { isEliminationMode, isTeamMode, type EliminationRound, type GameMode } from '@calindra-strike/shared';
+import { lastStandingWins, isTeamMode, type EliminationRound, type GameMode } from '@calindra-strike/shared';
 
 /**
  * The round number that has just ended, when this snapshot is the first one that shows its pause; null otherwise.
@@ -47,7 +47,7 @@ export interface RoundBanner {
  * follows. It only describes the moment; the HUD decides when to show it.
  */
 export function roundBanner(moment: RoundMoment): RoundBanner | null {
-  if (!isEliminationMode(moment.mode) || moment.matchEnds) return null;
+  if (!lastStandingWins(moment.mode) || moment.matchEnds) return null;
   const title = `Rodada ${moment.number}`;
   if (moment.winner === null) return { title, subtitle: 'Rodada empatada', tone: 'draw', color: '' };
   // A spectator (viewer -1) holds no side, so they only ever see the winner's name.

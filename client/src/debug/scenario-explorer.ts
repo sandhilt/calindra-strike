@@ -1,7 +1,7 @@
 import { clearFallSide, fallSpec } from '../game/render/corpse-fall.ts';
 import { stationMusicBuffer } from '../game/music/audio-buffer.ts';
 import * as THREE from 'three';
-import { BTN, CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, bombPlaces, ctfBases, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, STANCES, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
+import { BTN, CollisionWorld, DEG, PLAYER_COLORS, type BombPoint, type GameMode, bombPlaces, ctfBases, pickExit, defuseBases, SPRAY_RAINBOW_CHANCE, STANCE, STANCES, WEAPONS, applyCmd, eyePosition, getMaps, giveWeapon, magCapacity, onDuct, shellsToLoad, switchWeapon, TICK_MS, WEAPON, weaponDef, weaponSlot, type CarrapetaSnapshot, type Cmd, type MapDef, type PlayerState, type ShotInfo, type WeaponId } from '@calindra-strike/shared';
 import { Sfx, type AmbientLoop } from '../game/audio.ts';
 import { SILENT_WEATHER, weatherBedLevels } from '../game/weather-bed.ts';
 import { actionBindingLabel, mouseBinding } from '../game/bindings.ts';
@@ -11,7 +11,8 @@ import { ReloadPlayback } from '../game/reload-playback.ts';
 import { Effects } from '../game/render/effects.ts';
 import { ShotFx } from '../game/render/shot-fx.ts';
 import { SUPPRESSED_FLASH_SCALE } from '../game/render/fx-tuning.ts';
-import { Avatar, type AvatarPose } from '../game/render/avatar.ts';
+import { DeliveryTargetView } from '../game/render/delivery-target.ts';
+import { Avatar, VIP_LOOK, type AvatarPose } from '../game/render/avatar.ts';
 import { CarrapetaView } from '../game/render/carrapeta.ts';
 import { ADS_BLEND_SECONDS, type AimState } from '../game/render/ads-view.ts';
 import { adsView, flyAim, flyShieldUp } from './scenario-ads.ts';
@@ -733,9 +734,29 @@ export function createScenarioExplorer(
     };
   }
 
+  function buildDealScene(): ModeScene {
+    const exit = map.deliveries[pickExit(map, ctfBases(map, floorUnder)[0], 0)];
+    const target = new DeliveryTargetView('deal');
+    target.update(exit);
+    const vip = new Avatar('cliente VIP', SCENARIO_TEAMS[0].color, VIP_LOOK);
+    vip.root.position.set(exit.x, exit.y, exit.z);
+    vip.root.rotation.y = Math.PI;
+    scene.add(target.group, vip.root);
+    return {
+      spot: () => exit,
+      update: (_now, _seconds, dt) => vip.update(dt, STAND_IN_POSE),
+      dispose: () => {
+        vip.root.removeFromParent();
+        vip.dispose();
+        target.dispose();
+      },
+    };
+  }
+
   const MODE_SCENES: Partial<Record<GameMode, () => ModeScene | undefined>> = {
     defuse: buildDefuseScene,
     ctf: buildCtfScene,
+    negocio: buildDealScene,
     almoco: buildLunchScene,
     carrapeta: buildCarrapetaScene,
   };

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { shelterFieldOf } from './shelter-field.ts';
 import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
+  DEAL_VIP_ARMOR, DEAL_WIN_ROUNDS, lastStandingWins, SPAWN_PROTECT_TICKS, dealOutcome, inNoLanding, pickExit, pickVip, type DealRound,
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava, overLift,
   ERUPTIONS_PER_MATCH_MAX, QUIET, eruptionAtTicks, eruptionFits, floodEndTick, floodReaches, mapErupts, stepEruption, type EruptionState,
   ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, PLANT_TICKS,
@@ -384,6 +385,9 @@ export class Game {
   private roundEntry: { startedAt: number; roster: ReadonlySet<string> } = { startedAt: 0, roster: new Set() };
   private lead: LeadState = { announced: null, at: -Infinity };
   readonly teamScores = [0, 0];
+  private deal?: DealRound;
+  private previousExit?: number;
+  private readonly vipTurns = new Map<string | number, number>();
   private deliveryIndex?: number;
   private flags: FlagState[] = [{ kind: 'home' }, { kind: 'home' }];
   private readonly bombBasesByMap = new Map<string, ReturnType<typeof defuseBases>>();
@@ -504,7 +508,8 @@ export class Game {
     if (this.mode === 'ctf') return this.ctfLimit;
     if (this.mode === 'defuse') return this.defuseLimit;
     if (this.mode === 'almoco') return LUNCH_WIN_ROUNDS;
-    if (isEliminationMode(this.mode)) return ELIMINATION_WIN_ROUNDS;
+    if (this.mode === 'negocio') return DEAL_WIN_ROUNDS;
+    if (lastStandingWins(this.mode)) return ELIMINATION_WIN_ROUNDS;
     return MODE_RULES[this.mode].killScore ? this.tdmLimit : 0;
   }
 
@@ -533,6 +538,10 @@ export class Game {
   }
 
   private resetObjectives(): void {
+    this.deal = undefined;
+    this.world.noLanding = undefined;
+    this.previousExit = undefined;
+    this.vipTurns.clear();
     this.deliveryIndex = undefined;
     this.flags = [{ kind: 'home' }, { kind: 'home' }];
     this.express = { kind: 'off' };
@@ -1160,6 +1169,11 @@ export class Game {
       p.wallet = ghost.wallet;
       if (isTeamMode(this.mode) && ghost.team >= 0 && this.teamSize(ghost.team) <= this.teamSize(1 - ghost.team)) p.team = ghost.team;
     }
+    const turns = this.vipTurns.get(token);
+    if (turns !== undefined) {
+      this.vipTurns.delete(token);
+      this.vipTurns.set(p.token, turns);
+    }
     // Round entry follows token rotation even after the score-restoring ghost is consumed.
     if (token && this.liveElimination() && this.elimination.kind === 'playing' && this.roundEntry.roster.has(token)) {
       this.roundEntry.roster = new Set([...this.roundEntry.roster, p.token]);
@@ -1305,8 +1319,10 @@ export class Game {
     while (bots.length > want) {
       const teams = isTeamMode(this.mode);
       const bigger = this.teamSize(0) >= this.teamSize(1) ? 0 : 1;
+      const others = bots.filter(b => b.id !== this.deal?.vip);
       const pick =
-        bots.find((b) => !b.alive && (!teams || b.team === bigger)) ?? bots.find((b) => !teams || b.team === bigger) ?? bots[0];
+        others.find(b => !b.alive && (!teams || b.team === bigger))
+        ?? others.find(b => !teams || b.team === bigger) ?? others[0] ?? bots[0];
       this.removePlayer(pick);
       bots = this.botList();
       changed = true;
@@ -1409,6 +1425,7 @@ export class Game {
       colleagues: this.colleagues,
       restaurants: this.mode === 'almoco' ? this.map.restaurants.slice(this.lunchRound.target, this.lunchRound.target + 1) : this.map.restaurants,
       interiors: this.map.interiors,
+      deal: this.deal,
       roundLive: this.liveElimination() && this.elimination.kind === 'playing',
       supplies: this.map.supplies.map((stand, at) => ({ ...stand, ready: this.supplyReadyAt[at] <= this.tick })),
     };
@@ -1610,6 +1627,47 @@ export class Game {
     this.spawn(p);
   }
 
+  private balanceRound(ready: ServerPlayer[]): void {
+    const delta = ready.reduce((n, p) => n + (p.team === 0 ? 1 : -1), 0);
+    if (lastStandingWins(this.mode) && Math.abs(delta) !== ready.length) return;
+    const move = lastStandingWins(this.mode) ? 1 : Math.floor(Math.abs(delta) / 2);
+    if (!move) return;
+    const larger = delta > 0 ? 0 : 1;
+    for (const player of ready.filter(p => p.team === larger).slice(-move)) {
+      player.team = 1 - larger;
+      this.emit({ k: 'team', id: player.id, team: player.team, auto: 1 });
+    }
+    this.broadcastRoster();
+  }
+
+  private startDeal(ready: ServerPlayer[]): void {
+    const escort = this.attackers;
+    const candidates = ready.filter(p => p.team === escort).map(p => ({
+      id: p.id, bot: !!p.brain, identity: p.token || p.id,
+    }));
+    const vip = pickVip(candidates, this.vipTurns);
+    this.vipTurns.set(vip.identity, (this.vipTurns.get(vip.identity) ?? 0) + 1);
+    const exit = pickExit(this.map, this.ctfBases()[escort], this.random(), this.previousExit);
+    this.previousExit = exit;
+    this.deal = { escort, vip: vip.id, exit };
+    this.world.noLanding = this.map.deliveries[exit];
+    this.emit({ k: 'deal', what: 'start', team: escort, by: vip.id });
+  }
+
+  private finishDeal(deal: DealRound, timedOut: boolean): void {
+    const { escort, vip, exit } = deal;
+    const rivalsAlive = [...this.players.values()].some(p => p.alive && p.team !== escort);
+    const result = dealOutcome(escort, this.players.get(vip), this.map.deliveries[exit], rivalsAlive, timedOut);
+    if (!result) return;
+    this.emit({ k: 'deal', what: result.what, team: result.winner ?? escort, by: vip });
+    if (result.what === 'signed') this.rewardObjective(vip);
+    if (result.winner !== null) {
+      this.payRound(result.winner);
+      this.attackers = escort === 0 ? 1 : 0;
+    }
+    this.pauseRound(result.winner);
+  }
+
   private updateElimination(): void {
     if (!this.liveElimination()) return;
     const round = this.elimination;
@@ -1619,18 +1677,16 @@ export class Game {
       if (round.kind === 'pause' && now < round.nextAt) return;
       const ready = [...this.players.values()].filter(p => !isPending(p));
       if (ready.length < 2) {
+        this.deal = undefined;
+        this.world.noLanding = undefined;
         if (round.kind === 'pause') this.elimination = { kind: 'waiting', number: round.number };
         for (const p of ready) p.alive = false;
         return;
       }
       // A round never opens in a warning or a flood: it waits for the volcano to be quiet.
       if (!canStartEliminationRound(round, ready.length, now) || this.eruption.kind !== 'quiet') return;
-      if (teams && ready.every(p => p.team === ready[0].team)) {
-        const player = ready[ready.length - 1];
-        player.team = 1 - player.team;
-        this.emit({ k: 'team', id: player.id, team: player.team, auto: 1 });
-        this.broadcastRoster();
-      }
+      if (teams) this.balanceRound(ready);
+      if (this.mode === 'negocio') this.startDeal(ready);
       this.elimination = { kind: 'playing', number: round.number + 1, endsAt: eliminationRoundEnd(now, this.phaseEnds) };
       this.roundEntry = { startedAt: now, roster: new Set(ready.map(p => p.token)) };
       this.lootBags = [];
@@ -1644,17 +1700,22 @@ export class Game {
       return;
     }
     const timedOut = now >= round.endsAt;
+    if (this.deal) return this.finishDeal(this.deal, timedOut);
     const aliveGroups = [...this.players.values()].filter(p => p.alive).map(p => teams ? p.team : p.id);
     const outcome = eliminationOutcome(aliveGroups);
     if (outcome === undefined && !timedOut) return;
     const winner = outcome === undefined ? eliminationTimeoutOutcome(aliveGroups) : outcome;
-    this.elimination = { kind: 'pause', number: round.number, winner, nextAt: now + ELIMINATION_PAUSE_MS };
+    this.pauseRound(winner);
+  }
+
+  private pauseRound(winner: number | null): void {
+    this.elimination = { kind: 'pause', number: this.elimination.number, winner, nextAt: this.now() + ELIMINATION_PAUSE_MS };
     this.lootBags = [];
     if (winner === null) return;
     const player = this.players.get(winner);
-    const score = teams ? ++this.teamScores[winner] : player ? ++player.points : 0;
+    const score = isTeamMode(this.mode) ? ++this.teamScores[winner] : player ? ++player.points : 0;
     this.scoreDirty = true;
-    if (score >= ELIMINATION_WIN_ROUNDS) this.endPending = true;
+    if (score >= this.scoreLimit()) this.endPending = true;
   }
 
   private eliminationSnapshot(): EliminationSnapshot | undefined {
@@ -1717,7 +1778,7 @@ export class Game {
       this.frenzyQueue = frenzyAtTicks(this.tick, Math.floor(this.opts.matchMs / TICK_MS), Array.from({ length: BATATA_PER_MATCH }, () => this.random()));
       this.updateCarrapeta();
     }
-    if (mapErupts(this.map)) {
+    if (mapErupts(this.map) && this.mode !== 'negocio') {
       const duration = Math.floor(this.opts.matchMs / TICK_MS);
       this.eruptionEnd = this.tick + duration;
       this.eruptionQueue = eruptionAtTicks(this.tick, duration, this.random(), Array.from({ length: ERUPTIONS_PER_MATCH_MAX }, () => this.random()));
@@ -1827,6 +1888,12 @@ export class Game {
         }
       }
     }
+    if (this.deal?.vip === p.id) {
+      const { x, y, z } = this.ctfBases()[this.deal.escort];
+      spawnState(p.state, x, y, z, Math.atan2(x, z), WEAPON.PISTOL);
+      Object.assign(p.state, { onGround: true, dropping: false, protect: SPAWN_PROTECT_TICKS, pitch: 0, armor: DEAL_VIP_ARMOR });
+      return this.finishSpawn(p);
+    }
     // TDM: each side skydives in over its own half of the map (team 0 north, team 1 south)
     const minZ = teams && p.team === 1 ? 150 : a.minZ;
     const maxZ = teams && p.team === 0 ? -150 : a.maxZ;
@@ -1844,6 +1911,7 @@ export class Game {
       if (i >= 12 && best && (best.score >= 0 || !sites)) break;
       const x = a.minX + this.random() * (a.maxX - a.minX);
       const z = minZ + this.random() * (maxZ - minZ);
+      if (inNoLanding(this.world.noLanding, x, z)) continue;
       // A landing over lava burns, so such a spot is drawn again rather than scored.
       if (overLava(this.map, x, z)) continue;
       // In the flood a landing on the floor burns too, so only a dry spot above the lava is drawn.
@@ -1868,13 +1936,19 @@ export class Game {
       p.respawnAt = this.eruption.kind === 'warning' ? this.eruption.untilTick + ERUPTION_FLOOD_SECONDS * TICK_RATE : this.eruption.kind === 'flood' ? this.eruption.untilTick : this.tick;
       return;
     }
-    const landing = best ?? shelter ?? { x: a.minX, z: minZ };
+    // The two edges are farther apart than the column's diameter on every map.
+    const fallbackX = inNoLanding(this.world.noLanding, a.minX, minZ) ? a.maxX : a.minX;
+    const landing = best ?? shelter ?? { x: fallbackX, z: minZ };
     const yaw = Math.atan2(landing.x, landing.z);
     spawnState(p.state, landing.x, this.map.dropHeight, landing.z, yaw, this.spawnPrimary(p));
+    this.finishSpawn(p);
+  }
+
+  private finishSpawn(p: ServerPlayer): void {
     p.alive = true;
     p.spawnTick = this.tick;
     p.shopped = false;
-    if (this.economyOn()) {
+    if (this.economyOn() && this.deal?.vip !== p.id) {
       p.events.push({ k: 'buyopen', until: this.now() + this.zpc.buyWindowMs });
     }
     p.sprayCharges = SPRAYS_PER_SPAWN;
@@ -2200,7 +2274,7 @@ export class Game {
    * `botPurchase` picks from its balance. A bot that lands after the window is refused there, as a player would be.
    */
   private botShop(p: ServerPlayer): void {
-    if (!p.brain || p.shopped || !p.alive || p.state.dropping || !this.economyOn() || this.phase !== 'live') return;
+    if (this.deal?.vip === p.id || !p.brain || p.shopped || !p.alive || p.state.dropping || !this.economyOn() || this.phase !== 'live') return;
     p.shopped = true;
     const { state } = this.buyContext(p, p.wallet);
     const weapon = botPurchase(state.balance, p.state.primary, state.shieldOn, this.random());
@@ -2215,7 +2289,7 @@ export class Game {
       factor,
       state: {
         serverOn: this.zpc.enabled,
-        modeOn: hasEconomy(this.mode),
+        modeOn: hasEconomy(this.mode) && this.deal?.vip !== p.id,
         phase: this.phase,
         alive: p.alive,
         landed: !p.state.dropping,
@@ -2273,7 +2347,7 @@ export class Game {
    * this player. Bots and the dead cannot, and a cooldown stops a swap from ping-ponging.
    */
   private takeLoot(p: ServerPlayer): void {
-    if (this.lootRule() === 'off' || p.brain || !p.alive || p.state.dropping || this.inCab(p.state) || this.tick < p.lootReadyTick) return;
+    if (this.deal?.vip === p.id || this.lootRule() === 'off' || p.brain || !p.alive || p.state.dropping || this.inCab(p.state) || this.tick < p.lootReadyTick) return;
     const reach = this.lootBags
       .filter((bag) => inLootReach(p.state, bag))
       .sort((a, b) => lootDistance(p.state, a) - lootDistance(p.state, b));
@@ -2329,7 +2403,7 @@ export class Game {
     for (let i = this.airdrops.length - 1; i >= 0; i--) {
       const d = this.airdrops[i];
       for (const p of this.players.values()) {
-        if (!p.alive || p.state.dropping || this.holdsCarrapeta(p)) continue;
+        if (!p.alive || p.state.dropping || this.holdsCarrapeta(p) || this.deal?.vip === p.id) continue;
         const s = p.state;
         // claim from the ground next to it, or by standing on top
         const near = Math.hypot(s.x - d.x, s.z - d.z) < AIRDROP_PICKUP_RADIUS;
@@ -2436,7 +2510,9 @@ export class Game {
     this.syncCarriers();
     this.updateBomb();
     this.updateLunch();
-    this.updateElimination();
+    // A lethal lava batch must precede a signature, just like the last bullet of this tick.
+    const resolvingDeal = this.deal && this.elimination.kind === 'playing';
+    if (!resolvingDeal) this.updateElimination();
     // After the round logic, so a round that ends this tick ends the eruption this tick too. The spawns and the lava below
     // read the phase this step leaves, so one tick's burns, spawns and snapshot agree.
     this.updateEruption();
@@ -2449,6 +2525,7 @@ export class Game {
       this.expireLoot();
       if (this.tick % LAVA_BATCH_TICKS === 0) this.burnInLava();
     }
+    if (resolvingDeal) this.updateElimination();
     this.updateLead();
     this.syncBombStand();
     this.recordHistory();
@@ -2606,12 +2683,13 @@ export class Game {
     const su = this.supplySnapshot();
     const ca = this.carrapetaSnapshot();
     const el = this.eliminationSnapshot();
+    const deal = this.deal ? `,"dn":[${this.deal.escort},${this.deal.vip},${this.deal.exit}]` : '';
     const elimination = el ? `,"el":${JSON.stringify(el)}` : '';
     const objective = ca ? `,"ca":${JSON.stringify(ca)}` : '';
     const express = this.mode === 'ctf' ? `,"ex":${this.express.kind === 'on' ? this.msAt(this.express.untilTick) : 0}` : '';
     const delivery = this.mode === 'ctf' && this.deliveryIndex !== undefined ? `,"dl":${this.deliveryIndex}` : '';
     const eruption = this.eruptionSnapshot();
-    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}}`;
+    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${deal}${elimination}${express}${eruption}${delivery}}`;
     const time = this.now();
     for (const p of this.recipients()) {
       const me = 'alive' in p && p.alive && this.phase !== 'podium' ? JSON.stringify(packState(p.state)) : 'null';

@@ -271,6 +271,31 @@ export function outfitKitFor(id: OutfitId): OutfitKit | null {
   return OUTFIT_KITS[key];
 }
 
+// Two shared meshes replace the chest plates, pack and empty support arm on every tier.
+let suit: { lapels: THREE.BufferGeometry; case: THREE.BufferGeometry } | undefined;
+export function vipKit() {
+  return suit ??= {
+    lapels: mergeKit('VIP jacket', [
+      box(10, 12.6, 1, 0, 18, -7.1, 0xf2f4ef),
+      box(5, 16, 1.6, -5.6, 16.3, -7.6, 0x39435a, [0, 0, 0.36]),
+      box(5, 16, 1.6, 5.6, 16.3, -7.6, 0x39435a, [0, 0, -0.36]),
+      box(3, 3, 1.3, 0, 22, -8.2, 0xe23c43, [0, 0, Math.PI / 4]),
+      box(2.5, 11, 1.2, 0, 15, -8.1, 0xb71e31),
+      box(2, 2, 1, 0, 9.7, -8, 0xb71e31, [0, 0, Math.PI / 4]),
+      box(4, 1.4, 0.9, 8.5, 15, -7.4, 0xf2f4ef),
+    ]),
+    case: mergeKit('VIP briefcase', [
+      box(5.8, 18, 6, -16, -9, 0, 0x192235, [0, 0, -0.18]),
+      box(5.4, 2.2, 5.6, -17.6, -18, 0, 0xf2f4ef),
+      box(2, 5, 8, -18, -23, 0, 0x281b17),
+      box(7, 13, 20, -18, -31, 0, 0x733e24),
+      box(7.6, 5, 20.6, -18, -26.8, 0, 0x512d20),
+      box(1, 3, 3, -21.9, -29, -6, 0xf7c253),
+      box(1, 3, 3, -21.9, -29, 6, 0xf7c253),
+    ]),
+  };
+}
+
 const optional = (label: string, boxes: readonly KitBox[]): THREE.BufferGeometry | null => (boxes.length > 0 ? mergeKit(label, boxes) : null);
 
 /** A colour as the vertex colour a box takes. */

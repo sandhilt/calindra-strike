@@ -20,6 +20,7 @@ export function perceive(
   time: number,
   omniscient = false,
   teamMode = true,
+  sightOnlyId?: number,
 ): { peers: PerceivedPeer[]; lastSeen: Map<number, LastSeen> } {
   const lastSeen = new Map(previous);
   const enemies = new Set(raw.filter((p) => p.enemy && p.alive).map((p) => p.id));
@@ -36,6 +37,8 @@ export function perceive(
     const distance = self ? Math.hypot(peer.x - self.x, peer.z - self.z) : Infinity;
     const sight = self && distance <= VIEW_RANGE
       && hasLineOfSight(world, self.x, self.y + eyeHeight(self), self.z, peer, sightHeights(stanceFromFlags(peer.flags)));
+    // The signing client is marked through cover only for teammates. Sound must not refresh lastSeen either.
+    if (peer.id === sightOnlyId && (!sight || !self || self.health <= 0 || self.dropping || !peer.alive)) continue;
     if (!omniscient && !sight && distance > HEAR_RANGE) continue;
     peers.push({ ...peer, via: omniscient || sight ? 'sight' : 'sound' });
     if (peer.alive) {

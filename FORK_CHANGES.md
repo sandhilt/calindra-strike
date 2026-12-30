@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-29
 
+- Fecha Negócio (`negocio`) is a new team mode: one team escorts a VIP client on foot to a signing room on the map's far deliveries, the other team stops the deal. Round rules are pure in `shared/src/deal.ts`, the server runs them in `Game.startDeal` and `Game.finishDeal`, bots in `pickDealGoal`. It is one life per round, four round wins, and the VIP has a fixed kit with no buying or loot. Drops cannot land in a 400-unit column over the room (`CollisionWorld.noLanding`). The volcano does not erupt in it. Tuning in `DEAL_*` (`shared/src/constants.ts`). Added to `GAME_MODES` in `compose.yaml` and `.env.example`, and to the `docs/hosting.md` table. `PROTOCOL_VERSION` is 64 (`dn` snapshot field and `deal` event, `docs/protocol.md`).
 - A fallen player's gun lies on the floor for 10 seconds by default (was 15): `LOOT_BAG_LIFETIME_SECONDS` and the `LOOT_BAG_SECONDS` default in `.env.example` and `compose.yaml`. An operator's value still wins. The release video's narration script and card say 10 as well; the v13 cut still says 15. Server only, no protocol change.
 - In the 3D inspector, a reloading gun's forearms come from the player's body (behind and below the gun) again, not from the muzzle side (`ArmStance`, `sleeve-anchor.ts`). First person is unchanged.
 - The FAÍSCA, R7, GUNGNIR and BERSERK reloads no longer cross the player's forearms, and the HUGINN is turned less while reloading so the glove stops hiding its slide (`render/reload-moves`). Look only.

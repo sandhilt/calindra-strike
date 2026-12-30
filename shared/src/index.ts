@@ -30,6 +30,7 @@ export * from './idle.ts';
 export * from './carrapeta.ts';
 export * from './blast.ts';
 export * from './elimination.ts';
+export * from './deal.ts';
 export * from './lead.ts';
 export * from './spawn.ts';
 export * from './economy.ts';

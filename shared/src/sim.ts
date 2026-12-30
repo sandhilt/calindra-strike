@@ -1,5 +1,7 @@
+import { inNoLanding } from './deal.ts';
 import {
   ACCELERATE,
+  DEAL_NO_LANDING_RADIUS_UNITS,
   AIR_ACCELERATE,
   AIR_WISHSPEED_CAP,
   BTN,
@@ -411,10 +413,15 @@ function airMove(w: CollisionWorld, s: PlayerState, dt: number): void {
   const h = hullHeight(s);
   const dx = s.vx * dt;
   const mx = w.clipAxis(s.x, s.y, s.z, h, 0, dx);
+  const dz = s.vz * dt;
+  const mz = w.clipAxis(s.x + mx, s.y, s.z, h, 2, dz);
+  // A wall can clip just the outward axis of a tangent glide. Check the clipped step before moving.
+  if (s.dropping && inNoLanding(w.noLanding, s.x + mx, s.z + mz)) {
+    s.vx = s.vz = 0;
+    return;
+  }
   s.x += mx;
   if (mx !== dx) s.vx = 0;
-  const dz = s.vz * dt;
-  const mz = w.clipAxis(s.x, s.y, s.z, h, 2, dz);
   s.z += mz;
   if (mz !== dz) s.vz = 0;
 }
@@ -459,6 +466,17 @@ function skydive(w: CollisionWorld, s: PlayerState, buttons: number, dt: number)
   if (hs > DROP_AIR_SPEED) {
     s.vx *= DROP_AIR_SPEED / hs;
     s.vz *= DROP_AIR_SPEED / hs;
+  }
+  if (w.noLanding) {
+    const x = s.x - w.noLanding.x;
+    const z = s.z - w.noLanding.z;
+    const distance = Math.hypot(x, z);
+    // Keep the tangential velocity, even on a dive. Only the drop is constrained.
+    const radial = (s.vx * x + s.vz * z) / distance;
+    if (radial < 0 && distance + radial * dt < DEAL_NO_LANDING_RADIUS_UNITS) {
+      s.vx -= radial * x / distance;
+      s.vz -= radial * z / distance;
+    }
   }
   const cap = buttons & BTN.DUCK ? DROP_DIVE_SPEED : DROP_FALL_SPEED;
   s.vy -= GRAVITY * dt;
@@ -835,6 +853,8 @@ export type WeaponCycleDirection = 'next' | 'previous';
 
 /** The slot request (1 to 3) that steps the wheel from the weapon in hand, wrapping around. */
 export function cycleWeaponSlot(s: Pick<PlayerState, 'primary' | 'secondary' | 'weapon'>, direction: WeaponCycleDirection): 1 | 2 | 3 {
+  // The VIP carries one pistol in both slots. Skip its duplicate in either direction.
+  if (s.primary === s.secondary) return s.weapon === WEAPON.HAMMER ? 1 : 3;
   const order = [s.primary, s.secondary, WEAPON.HAMMER];
   const here = Math.max(0, order.indexOf(s.weapon));
   const to = (here + (direction === 'next' ? 1 : 2)) % 3;

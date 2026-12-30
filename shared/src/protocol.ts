@@ -1,3 +1,4 @@
+import type { DealEvent, DealSnapshot } from './deal.ts';
 import type { EliminationSnapshot } from './elimination.ts';
 import type { CarrapetaEvent, CarrapetaPosition, FrenzyEvent } from './carrapeta.ts';
 import type { ExpressEvent, FlagEvent } from './ctf.ts';
@@ -138,8 +139,8 @@ export function encodeCmd(c: Cmd): number[] {
 // ------------------------------------------------------------ server -> client
 
 export type MatchPhase = 'warmup' | 'live' | 'podium';
-export type GameMode = 'ffa' | 'tdm' | 'ctf' | 'defuse' | 'almoco' | 'carrapeta' | 'lms' | 'gincana';
-export const GAME_MODES: readonly GameMode[] = ['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana'];
+export type GameMode = 'ffa' | 'tdm' | 'ctf' | 'defuse' | 'almoco' | 'carrapeta' | 'lms' | 'gincana' | 'negocio';
+export const GAME_MODES: readonly GameMode[] = ['tdm', 'ffa', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana', 'negocio'];
 
 export const MODE_LABEL: Record<GameMode, string> = {
   ffa: 'todos contra todos',
@@ -149,16 +150,18 @@ export const MODE_LABEL: Record<GameMode, string> = {
   almoco: 'hora de almoçar',
   carrapeta: 'Carrapeta Dourada',
   lms: 'Último homem a sair do escritório',
+  negocio: 'fecha negócio',
   gincana: 'Gincana da Calindra',
 };
 
 /**
  * Whether a fallen player's gun lies on the floor (shared/src/loot.ts `lootRule`): `round` in the elimination modes, while a
  * round plays; `timed` in the ZupoCoin modes, while the buy menu runs. Each bag goes after a lifetime, or when its round ends;
- * `off` where a death leaves nothing. Every economy mode is `timed` (pinned by a test).
+ * `off` where a death leaves nothing.
  */
 export const MODE_RULES = {
   lms: { label: MODE_LABEL.lms, teams: false, killScore: false, objective: false, economy: false, loot: 'round' },
+  negocio: { label: MODE_LABEL.negocio, teams: true, killScore: false, objective: true, economy: true, loot: 'round' },
   gincana: { label: MODE_LABEL.gincana, teams: true, killScore: false, objective: false, economy: false, loot: 'round' },
   ffa: { label: MODE_LABEL.ffa, teams: false, killScore: false, objective: false, economy: false, loot: 'off' },
   tdm: { label: MODE_LABEL.tdm, teams: true, killScore: true, objective: false, economy: false, loot: 'off' },
@@ -167,7 +170,8 @@ export const MODE_RULES = {
   carrapeta: { label: MODE_LABEL.carrapeta, teams: false, killScore: false, objective: true, economy: false, loot: 'off' },
   almoco: { label: MODE_LABEL.almoco, teams: true, killScore: false, objective: true, economy: true, loot: 'timed' },
 } as const;
-export function isEliminationMode(mode: GameMode): boolean { return mode === 'lms' || mode === 'gincana'; }
+export function isEliminationMode(mode: GameMode): boolean { return lastStandingWins(mode) || mode === 'negocio'; }
+export function lastStandingWins(mode: GameMode): boolean { return mode === 'lms' || mode === 'gincana'; }
 export function hasPlayerPoints(mode: GameMode): boolean { return mode === 'carrapeta' || mode === 'lms'; }
 export function isTeamMode(mode: GameMode): boolean { return MODE_RULES[mode].teams; }
 /** The ZupoCoin buy menu runs in the modes flagged here. The server can still switch it off (ZPC_ENABLED). */
@@ -230,6 +234,7 @@ export type GameEvent =
   | { k: 'spray'; id: number; p: number[]; n: number[]; r: number; left: number; rb?: 1 }
   | { k: 'lead'; what: 'takes' | 'continues'; leader: number; score: number }
   | FlagEvent
+  | DealEvent
   | { k: 'delivery'; index: number }
   | ExpressEvent
   | EruptionEvent
@@ -295,7 +300,7 @@ export type ServerMsg =
   // su: one entry per supply stand of the map, 0 while it is full or the server ms when it fills again.
   // lb: the loot bags on the floor (LMS and Gincana, [] otherwise), one lootRow per bag: [id, x, y, z, w]; decode with lootFromRow. Additive: older clients ignore it.
   // ex is the Entrega Expressa deadline in server ms, or 0 while off.
-  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot }
+  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; dn?: DealSnapshot; el?: EliminationSnapshot }
   | { t: 'ev'; e: GameEvent[] }
   | { t: 'roster'; roster: RosterEntry[] }
   // The spectators the Tab board lists. Sent with the welcome and after every change: a join, a leave, a side picked or moved by the match.

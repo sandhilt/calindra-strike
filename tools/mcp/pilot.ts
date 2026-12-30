@@ -119,6 +119,7 @@ export class Pilot {
       carrapeta: carrapetaState(view),
       flags: flagStates(view),
       delivery: deliveryOf(view),
+      deal: intent.kind === 'hunt' ? view.deal : undefined,
       bomb: bombState(view),
       bombPlaces: view.bomb.length ? bombPlaces(view, world) : undefined,
       lunchPlaces: colleagues ? { attackers: view.lunch[0], hold: flagBases[1 - view.lunch[0]] } : undefined,

@@ -1,7 +1,8 @@
 /**
  * Dev-only: where do server bots spend their time, and do they get stuck?
- *   node tools/bot-floors.ts [--map shopping] [--bots 8] [--seconds 300] [--seeds 3] [--modes tdm,ffa,ctf,defuse,almoco,lms,gincana] [--stuck 5]
+ *   node tools/bot-floors.ts [--map shopping] [--bots 8] [--seconds 300] [--seeds 3] [--modes tdm,ffa,ctf,defuse,almoco,lms,gincana,negocio] [--stuck 5]
  *
+ * Fecha Negócio reserves an extra observer slot and reports all five outcomes from the round events.
  * LMS and Gincana also print one line of round stats: rounds, how many ended by elimination, round length, first contact,
  * kills per round, how long two survivors lasted, respawns inside a round (should be 0) and browsing. The observer of an
  * elimination run waits on "pronto", so it is not a survivor who would keep every round alive.
@@ -12,7 +13,7 @@
  * A bot waiting for a lift cab is stuck like any other: the wait is the bug being counted, not an excuse.
  */
 import { parseArgs } from 'node:util';
-import { type GameMode, type EliminationSnapshot, CollisionWorld, ELIMINATION_ENTRY_MS, bombPlaces, ctfBases, defuseBases, inBombReach, isEliminationMode, PLAYER_RADIUS, TICK_RATE, WEAPON, getMap, getMaps, liftAt, modeFitsMap, mulberry32 } from '../shared/src/index.ts';
+import { GAME_MODES, type GameMode, type ServerMsg, type DealOutcome, type EliminationSnapshot, CollisionWorld, ELIMINATION_ENTRY_MS, bombPlaces, ctfBases, defuseBases, inBombReach, isEliminationMode, PLAYER_RADIUS, TICK_RATE, WEAPON, getMap, getMaps, liftAt, modeFitsMap, mulberry32 } from '../shared/src/index.ts';
 import { Game } from '../server/src/game.ts';
 import type { BotDiagnosis } from '../server/src/bot.ts';
 
@@ -56,6 +57,7 @@ interface RoundTally {
 }
 
 interface Tally {
+  outcomes: Record<DealOutcome['what'], number>;
   botSeconds: number;
   floorSeconds: number[];
   storeSeconds: number;
@@ -71,6 +73,7 @@ const floorOf = (y: number): number => FLOOR_SPLITS_UNITS.filter((split) => y > 
 
 function newTally(): Tally {
   return {
+    outcomes: { signed: 0, secured: 0, lost: 0, late: 0, void: 0 },
     botSeconds: 0, floorSeconds: [0, 0, 0], storeSeconds: 0, browseSeconds: 0, floorChanges: 0, stuckEpisodes: 0, stuckSpots: new Map(), episodes: [],
     rounds: { rounds: 0, endedByElimination: 0, roundSeconds: 0, kills: 0, contactRounds: 0, firstContactSeconds: 0, midRoundSpawns: 0, duels: 0, duelSeconds: 0 },
   };
@@ -137,21 +140,27 @@ interface Trail {
   stuckAt: { x: number; y: number; z: number } | null;
 }
 
-function run(map: string, mode: string, bots: number, seconds: number, seed: number, stuckSeconds: number): Tally {
+function run(map: string, mode: GameMode, bots: number, seconds: number, seed: number, stuckSeconds: number): Tally {
   const random = mulberry32(seed);
   // An elimination round needs every living player to be a fighter: the bench observer waits on "pronto" instead of joining.
-  const elimination = isEliminationMode(mode as GameMode);
+  const elimination = isEliminationMode(mode);
   const game = new Game({
     maxPlayers: 24, matchMs: seconds * 1000 + 60_000, podiumMs: 15_000, warmupMinPlayers: 2, maps: [map], requireReady: elimination,
-    modes: [mode as 'tdm'], botFill: bots, botSkill: 0.5, random, airdropFirstMs: 25_000,
+    modes: [mode], botFill: mode === 'negocio' ? bots + 1 : bots, botSkill: 0.5, random, airdropFirstMs: 25_000,
   });
-  game.join('Observer', 0, WEAPON.RIFLE, () => {});
+  const tally = newTally();
+  game.join('Observer', 0, WEAPON.RIFLE, data => {
+    if (mode !== 'negocio' || !data.includes('"deal"')) return;
+    const message: ServerMsg = JSON.parse(data);
+    if (message.t === 'ev') for (const e of message.e) {
+      if (e.k === 'deal' && e.what !== 'start') tally.outcomes[e.what]++;
+    }
+  });
   const terrain = new CollisionWorld(game.map);
   const bombBases = mode === 'defuse' ? defuseBases(game.map, (x, z) => Math.max(0, terrain.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS))) : undefined;
   const objectiveSpots = bombBases && [...bombBases, ...bombPlaces(game.map, bombBases, 0).sites, ...bombPlaces(game.map, bombBases, 1).sites];
   // Backpacks have walking heights, so guarding needs the base's floor as well as the radius (a bot idle on the ground under the Mirante is not guarding).
   const ctfSpots = mode === 'ctf' ? ctfBases(game.map, (x, z) => Math.max(0, terrain.groundBelow(x, game.map.dropHeight, z, PLAYER_RADIUS))) : undefined;
-  const tally = newTally();
   const trails = new Map<number, Trail>();
   const watch: RoundWatch = { open: false, startTick: 0, kills: 0, contactTick: null, duelTick: null, alive: new Map(), sumKills: 0 };
   for (let tick = 0; tick < seconds * TICK_RATE; tick++) {
@@ -163,7 +172,7 @@ function run(map: string, mode: string, bots: number, seconds: number, seed: num
       const s = p.state;
       const trail = trails.get(p.id) ?? { samples: [], floor: 0, stuckAt: null };
       trails.set(p.id, trail);
-      if (!p.alive || s.dropping) {
+      if (!p.alive || s.dropping || (elimination && !watch.open)) {
         trail.samples.length = 0;
         trail.stuckAt = null;
         continue;
@@ -189,7 +198,10 @@ function run(map: string, mode: string, bots: number, seconds: number, seed: num
         : ctfSpots
           ? ctfSpots.some(spot => Math.abs(spot.y - s.y) <= GUARD_FLOOR_TOLERANCE_UNITS && Math.hypot(spot.x - s.x, spot.z - s.z) < GUARD_RADIUS_UNITS)
           : [...game.map.flagBases, ...game.map.restaurants].some(spot => Math.hypot(spot.x - s.x, spot.z - s.z) < GUARD_RADIUS_UNITS);
-      const busy = p.using || guarding || p.brain.browsing || s.tick - s.lastFire < stuckSeconds * TICK_RATE;
+      const signingRoom = game.world.noLanding;
+      const guardingRoom = signingRoom && Math.abs(signingRoom.y - s.y) <= GUARD_FLOOR_TOLERANCE_UNITS
+        && Math.hypot(signingRoom.x - s.x, signingRoom.z - s.z) < GUARD_RADIUS_UNITS;
+      const busy = guardingRoom || p.using || guarding || p.brain.browsing || s.tick - s.lastFire < stuckSeconds * TICK_RATE;
       if (!near || busy) continue;
       trail.stuckAt = { x: s.x, y: s.y, z: s.z };
       tally.stuckEpisodes++;
@@ -206,6 +218,7 @@ function run(map: string, mode: string, bots: number, seconds: number, seed: num
 }
 
 function add(a: Tally, b: Tally): void {
+  for (const what of ['signed', 'secured', 'lost', 'late', 'void'] as const) a.outcomes[what] += b.outcomes[what];
   a.botSeconds += b.botSeconds;
   b.floorSeconds.forEach((v, i) => (a.floorSeconds[i] += v));
   a.storeSeconds += b.storeSeconds;
@@ -262,12 +275,15 @@ function report(label: string, t: Tally): string {
   return `${label.padEnd(10)} bot-seconds ${t.botSeconds} | ${floors} | in stores ${pct(t.storeSeconds, t.botSeconds)} | floor changes ${perHour(t.floorChanges, t.botSeconds)}/bot-hour | stuck > ${values.stuck}s: ${t.stuckEpisodes} (${perHour(t.stuckEpisodes, t.botSeconds)}/bot-hour)`;
 }
 
-function roundReport(t: Tally): string {
+function roundReport(t: Tally, mode: GameMode): string {
   const r = t.rounds;
   const perRound = (v: number) => (r.rounds ? (v / r.rounds).toFixed(1) : '0.0');
   const avgRound = r.rounds ? (r.roundSeconds / r.rounds).toFixed(1) : '-';
   const contact = r.contactRounds ? (r.firstContactSeconds / r.contactRounds).toFixed(1) : '-';
-  return `           rounds ${r.rounds} | ended by elimination ${pct(r.endedByElimination, r.rounds)} | round ${avgRound} s | first contact ${contact} s (${pct(r.contactRounds, r.rounds)} of rounds) | kills/round ${perRound(r.kills)} | mid-round respawns ${r.midRoundSpawns} | two left for ${r.duels ? (r.duelSeconds / r.duels).toFixed(1) : "-"} s | browsing ${pct(t.browseSeconds, t.botSeconds)}`;
+  const outcomes = Object.entries(t.outcomes);
+  const ends = mode === 'negocio' ? outcomes.map(([what, n]) => `${what} ${n}`).join(' ')
+    : `ended by elimination ${pct(r.endedByElimination, r.rounds)}`;
+  return `           rounds ${r.rounds} | ${ends} | round ${avgRound} s | first contact ${contact} s (${pct(r.contactRounds, r.rounds)} of rounds) | kills/round ${perRound(r.kills)} | mid-round respawns ${r.midRoundSpawns} | two left for ${r.duels ? (r.duelSeconds / r.duels).toFixed(1) : "-"} s | browsing ${pct(t.browseSeconds, t.botSeconds)}`;
 }
 
 const total = newTally();
@@ -278,14 +294,17 @@ if (firstSeed + seeds - 1 > MAX_SEED) {
   process.exit(1);
 }
 const mapDef = getMap(Math.max(0, getMaps().findIndex((m) => m.id === values.map)));
-for (const mode of values.modes.split(',').filter((m) => modeFitsMap(m as GameMode, mapDef))) {
+for (const name of values.modes.split(',')) {
+  const mode = GAME_MODES.find(m => m === name);
+  if (!mode) throw new Error('Unknown mode: ' + name);
+  if (!modeFitsMap(mode, mapDef)) continue;
   const modeTally = newTally();
   for (let seed = firstSeed; seed < firstSeed + seeds; seed++) {
     add(modeTally, run(values.map, mode, Number(values.bots), Number(values.seconds), seed, Number(values.stuck)));
   }
   add(total, modeTally);
   console.log(report(mode, modeTally));
-  if (isEliminationMode(mode as GameMode)) console.log(roundReport(modeTally));
+  if (isEliminationMode(mode)) console.log(roundReport(modeTally, mode));
   if (values.episodes) for (const e of modeTally.episodes) {
     const d = e.diag;
     const next = d.next ? `${Math.round(d.next.x)},${Math.round(d.next.y)},${Math.round(d.next.z)}` : '-';

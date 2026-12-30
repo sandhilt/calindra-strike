@@ -69,7 +69,7 @@ describe('rewards', () => {
 
   it('switches on only in the modes that name the economy', () => {
     const economy = GAME_MODES.filter((mode) => hasEconomy(mode));
-    assert.deepEqual(economy, ['ctf', 'defuse', 'almoco']);
+    assert.deepEqual(economy, ['ctf', 'defuse', 'almoco', 'negocio']);
   });
 });
 

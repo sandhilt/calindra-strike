@@ -8,7 +8,7 @@ import { disposeMeshes } from './dispose-meshes.ts';
 import { firingPistol, type PistolHand } from './dual-pistols.ts';
 import { buildWeapon, SHARED_WEAPON_RESOURCES, type WeaponModel, type WeaponSkin } from './weapons3d.ts';
 import { festiveGeometry, festiveKitFor } from './festive-kits.ts';
-import { outfitKitFor, outfitParts, shirtColorFor } from './outfit-kits.ts';
+import { outfitKitFor, outfitParts, shirtColorFor, vipKit } from './outfit-kits.ts';
 import { vestGeometry } from './vest.ts';
 import { avatarHand } from '../shield-view.ts';
 
@@ -74,6 +74,7 @@ export interface AvatarLook {
   armed: boolean;
   /** A hat, beard, antlers or scarf picked from the name (`festiveKitFor`), drawn as one mesh. Absent counts as false. */
   festive?: boolean;
+  vip?: boolean;
   /** The outfit the player chose, by its index in `OUTFITS`. Absent is the plain soldier. */
   outfit?: OutfitId;
   /** The colour of the head box and the cap when an outfit is worn (the costume is the head). Absent keeps the body colour and the dark cap. */
@@ -87,6 +88,7 @@ export interface AvatarLook {
   sits?: boolean;
 }
 const SOLDIER_LOOK: AvatarLook = { armed: true, trim: '#232322', pants: '#30302e', boots: '#151515' };
+export const VIP_LOOK: AvatarLook = { ...SOLDIER_LOOK, vip: true, shirt: '#192235', pants: '#192235' };
 /** Hora de almoçar colleagues: the same figure, white from head to toe and unarmed. */
 export const COLLEAGUE_LOOK: AvatarLook = { armed: false, trim: '#dcdcd6', pants: '#ecece8', boots: '#d2d2cc', sits: true };
 /** The soldier at Christmas: the same figure with a kit on, for maps flagged `festive`. */
@@ -222,8 +224,8 @@ export class Avatar {
     this.look = look;
     const kit = look.outfit === undefined ? null : outfitKitFor(look.outfit);
     const parts = kit ? outfitParts(kit, look.shirt !== undefined) : null;
-    const body = this.mat({ color, roughness: 0.6 });
-    const headBody = look.helmet === undefined ? body : this.mat({ color: look.helmet, roughness: 0.6 });
+    const body = this.mat({ color: look.vip ? look.shirt : color, roughness: 0.6 });
+    const headBody = look.vip ? this.mat({ color }) : look.helmet === undefined ? body : this.mat({ color: look.helmet, roughness: 0.6 });
     const dark = this.mat({ color: look.trim, roughness: 0.8 });
     const pants = this.mat({ color: look.pants, roughness: 0.9 });
     const lime = this.mat({ color: '#a5fa00', emissive: '#a5fa00', emissiveIntensity: 0.9 });
@@ -266,9 +268,15 @@ export class Avatar {
     part(this.upper, 24, 6, 14, dark, 0, 0.5, 0);
     if (parts) this.upper.add(outfitMesh(parts.playerTorso, body));
     else part(this.upper, AVATAR_TORSO_WIDTH, 21, AVATAR_TORSO_DEPTH, body, 0, 14, 0);
-    part(this.upper, 19, 14, 2.4, dark, 0, 14, -8);
-    part(this.upper, 19.2, 1.8, 2.4, lime, 0, 19, -8.2);
-    part(this.upper, 17, 18, AVATAR_PACK_DEPTH, dark, 0, 14, AVATAR_PACK_Z);
+    if (look.vip) {
+      const fabric = this.mat({ vertexColors: true, roughness: 0.85 });
+      this.upper.add(outfitMesh(vipKit().lapels, fabric));
+      this.supportArm.add(outfitMesh(vipKit().case, fabric));
+    } else {
+      part(this.upper, 19, 14, 2.4, dark, 0, 14, -8);
+      part(this.upper, 19.2, 1.8, 2.4, lime, 0, 19, -8.2);
+      part(this.upper, 17, 18, AVATAR_PACK_DEPTH, dark, 0, 14, AVATAR_PACK_Z);
+    }
     part(this.upper, 7, 7, 8, body, -14, 22, 0);
     part(this.upper, 7, 7, 8, body, 14, 22, 0);
     this.root.add(this.upper);
@@ -324,9 +332,13 @@ export class Avatar {
     this.rightArm.add(this.wrist);
     this.mount.add(this.rightArm);
     this.mount.add(this.supportArm);
-    const armL = part(this.supportArm, 6, 6, 23, body, -SHOULDER_X / 2, -3, -9.5);
-    armL.rotation.y = -LEFT_ARM_TOE_IN_RAD;
-    this.supportFist = part(this.supportArm, 5, 5, 5, dark, 0, -3, -19);
+    if (look.vip) {
+      this.supportFist = part(this.supportArm, 5, 5, 5, dark, -18, -20, 0);
+    } else {
+      const armL = part(this.supportArm, 6, 6, 23, body, -SHOULDER_X / 2, -3, -9.5);
+      armL.rotation.y = -LEFT_ARM_TOE_IN_RAD;
+      this.supportFist = part(this.supportArm, 5, 5, 5, dark, 0, -3, -19);
+    }
     this.upper.add(this.mount);
 
     // skydive canopy
@@ -357,7 +369,7 @@ export class Avatar {
     this.tag.renderOrder = 10;
     this.root.add(this.tag);
 
-    if (look.armed) this.setWeapon(WEAPON.RIFLE);
+    if (look.armed) this.setWeapon(look.vip ? WEAPON.PISTOL : WEAPON.RIFLE);
     else this.supportArm.visible = false;
   }
 
@@ -392,7 +404,7 @@ export class Avatar {
       this.holdOnLeftArm(this.shieldProp.group);
     } else {
       this.supportArm.rotation.x = melee ? -0.9 : 0;
-      this.supportArm.position.x = melee ? -4 : this.weapon.pistols ? DUAL_SUPPORT_ARM_OFFSET_UNITS : 0;
+      this.supportArm.position.x = melee && !this.look.vip ? -4 : this.weapon.pistols ? DUAL_SUPPORT_ARM_OFFSET_UNITS : 0;
     }
     if (melee) {
       g.rotation.set(0.15, -0.2, 0.2);
@@ -420,6 +432,7 @@ export class Avatar {
 
   /** Puts the vest on or takes it off: a player wears one while it has armour left. */
   setVest(worn: boolean): void {
+    if (this.look.vip) return; // The vest stays under the suit so the tie remains visible.
     if (worn === (this.vest?.visible ?? false)) return;
     if (!this.vest) {
       this.vest = outfitMesh(vestGeometry(), this.mat({ vertexColors: true, roughness: 0.85 }));
@@ -503,7 +516,7 @@ export class Avatar {
     this.head.rotation.x = p.pitch * 0.5 + 1.35 * prone;
     this.shieldT = stepBlend(this.shieldT, p.shieldUp === true, dt, ADS_BLEND_SECONDS);
     const raised = smoothBlend(this.shieldT);
-    this.supportArm.rotation.x = -0.34 * stride * sprint + AIM_LIFT_RAD * raised;
+    this.supportArm.rotation.x = this.look.vip ? -this.mount.rotation.x : -0.34 * stride * sprint + AIM_LIFT_RAD * raised;
     this.supportArm.position.z = -RAISED_SHIELD_REACH_UNITS * raised;
     const blow = this.swing.step(dt);
     this.rightArm.rotation.set(...blow.arm);

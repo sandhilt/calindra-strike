@@ -55,6 +55,7 @@ export class CollisionWorld {
   private tick = 0;
   /** Snow on the command clock, set alongside liftTick. */
   snowCover = 0;
+  noLanding?: { x: number; y: number; z: number };
   private snowReach?: RainReach;
   private doorsHeldOpen = false;
 

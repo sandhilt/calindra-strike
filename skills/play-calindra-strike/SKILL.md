@@ -70,6 +70,7 @@ You respawn about 5 seconds after dying (12 s in the objective modes, `RESPAWN_O
 - **defuse** (debug defusion): plant or defuse the bug, see below.
 - **almoco**: Hora de almoçar, see below.
 - **lms**, **gincana**: elimination, see below.
+- **negocio**: Fecha Negócio, see below.
 - **carrapeta**: Carrapeta Dourada, see below.
 
 ## Counting matches
@@ -93,6 +94,7 @@ You respawn about 5 seconds after dying (12 s in the objective modes, `RESPAWN_O
 
 - In `lms`, `gincana` and the ZupoCoin modes (Eu Entrego, debug defusion, hora de almoçar), a fallen player leaves a loot bag where they fell. It lies 10 seconds by default (the server sets it), less if an `lms` or `gincana` round ends first, holds the standard gun (never gold), and `use` takes a bag in reach before any bomb or colleague objective. `get_state.loot` lists the bags on your floor (`id`, `weapon`, `distance`, `reachable`). Stand in reach and call `use` once: it takes the rounds your primary has room for, or swaps your gun for the bag's gun (your old gun stays in the bag). The answer is `took` or `interrupted`; a take has a short cooldown, so a second one needs a new call.
 - In `lms`, every other player is a rival. In `gincana`, hunt the opposing team. Use `get_state.elimination` for the round number, state and alive counts. While waiting, the round starts as soon as two players are ready. While playing, `endsAt` is the round deadline in server milliseconds. At timeout the group with strictly the most survivors wins, and a tie is a draw. While paused, `nextAt` is the next round deadline. Once eliminated, wait for the next round. `hunt` resumes when you return. Lead announcements appear in recent events.
+- In `negocio` (Fecha Negócio), `get_state.deal` gives your `role` (`vip`, `escort` or `rival`), the escort side, the `vip` (id, name, and `pos` only for the escort side or for a rival who sees the client by the enemy sight rule), and the `exit` (the signing room: name, floor, position, distance). The VIP walks to the room on foot with a pistol, 200 armour and no shop or loot: do not `buy`, `use` a bag or `choose_loadout` there. Escorts keep with the VIP, and rivals guard the room or hunt the client. A round is one life. The VIP signs by standing on the ground inside the room's ring, and four round wins close the match.
 
 ## Carrapeta Dourada
 

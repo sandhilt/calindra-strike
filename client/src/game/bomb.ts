@@ -1,4 +1,4 @@
-import { BLACK_FRIDAY_DISCOUNT_PERCENT, BLACK_FRIDAY_FUSE_MS, DEFUSE_MS, DEFUSE_RADIUS_UNITS, PLANT_MS, BOMB_SITE_LABELS, fuseMs, inBombReach, siteAt, type BombAction, type BombPlaces, type BombPoint, type BombSiteLabel, type GameMode, type TeamIdentity } from '@calindra-strike/shared';
+import { isEliminationMode, BLACK_FRIDAY_DISCOUNT_PERCENT, BLACK_FRIDAY_FUSE_MS, DEFUSE_MS, DEFUSE_RADIUS_UNITS, PLANT_MS, BOMB_SITE_LABELS, fuseMs, inBombReach, siteAt, type BombAction, type BombPlaces, type BombPoint, type BombSiteLabel, type GameMode, type TeamIdentity } from '@calindra-strike/shared';
 import { actionBindingLabel } from './bindings.ts';
 
 const DEFAULT_USE_LABEL = actionBindingLabel({}, 'use');
@@ -144,7 +144,7 @@ export function bombMessage(what: BombAction, team: TeamIdentity, name: string, 
 export function scoreUnit(mode: GameMode): string {
   if (mode === 'ctf') return 'pontos';
   if (mode === 'defuse' || mode === 'carrapeta') return 'pontos';
-  if (mode === 'almoco' || mode === 'lms' || mode === 'gincana') return 'rodadas';
+  if (mode === 'almoco' || isEliminationMode(mode)) return 'rodadas';
   return 'kills';
 }
 

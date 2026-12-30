@@ -1,5 +1,5 @@
 import {
-  carrapetaEnemies, isEliminationMode, isTeamMode, type CarrapetaState,
+  carrapetaEnemies, lastStandingWins, type DealRound, isTeamMode, type CarrapetaState,
   PLANT_HOLD_MARGIN_UNITS, assignedBombSite, inSiteReach,
   BTN, PLAYER_RADIUS,
   DEFUSE_RADIUS_UNITS,
@@ -84,6 +84,7 @@ export interface BotEnv {
   carrapeta?: CarrapetaState;
   flags?: readonly FlagState[];
   delivery?: FlagBase;
+  deal?: DealRound;
   ctfBases?: readonly FlagBase[];
   bomb?: BombState;
   bombPlaces?: BombPlaces;
@@ -107,6 +108,23 @@ export interface BotEnv {
   shelterField?: ShelterField;
   /** Shelter index -> the bot that claimed it for this eruption; the game clears it when the eruption ends. */
   shelterClaims?: Map<number, number>;
+}
+
+export function pickDealGoal(self: BotAgent, env: BotEnv): FlagBase | null {
+  const deal = env.deal;
+  if (!deal) return null;
+  const exit = env.world.map.deliveries[deal.exit];
+  if (deal.vip === self.id) return exit;
+  // Alternate within each side, even when the team assignment itself alternates by id.
+  let rank = 0;
+  let vip: BotAgent | undefined;
+  for (const p of env.players) {
+    if (p.id === deal.vip && p.alive) vip = p;
+    else if (p.team === self.team && p.id < self.id) rank++;
+  }
+  if (!vip || rank % 2 === 1) return exit;
+  const { x, y, z } = vip.state;
+  return { x, y, z };
 }
 
 function pickCarrapetaGoal(self: BotAgent, env: BotEnv): FlagBase | null {
@@ -243,7 +261,7 @@ function nearestHittable(from: { x: number; z: number }, candidates: readonly Bo
  * is decided by fights, so a bot hunts instead of roaming shops, airdrops or random nodes. Null outside a live round.
  */
 export function pickEliminationGoal(self: BotAgent, env: BotEnv): { x: number; y: number; z: number } | null {
-  if (!env.roundLive || !isEliminationMode(env.mode)) return null;
+  if (!env.roundLive || !lastStandingWins(env.mode)) return null;
   const rivals = [...env.players].filter((q) => q !== self && q.alive && !q.state.dropping && !(isTeamMode(env.mode) && q.team === self.team));
   const best = nearestHittable(self.state, rivals, env);
   if (!best) return null;
@@ -763,9 +781,9 @@ export class BotBrain {
         return;
       }
     }
-    const objective = pickCarrapetaGoal(self, env) ?? pickCtfGoal(self, env) ?? pickBombGoal(self, env) ?? pickLunchGoal(self, env) ?? pickEliminationGoal(self, env);
+    const objective = pickDealGoal(self, env) ?? pickCarrapetaGoal(self, env) ?? pickCtfGoal(self, env) ?? pickBombGoal(self, env) ?? pickLunchGoal(self, env) ?? pickEliminationGoal(self, env);
     const holdsCarrapeta = env.carrapeta?.kind === 'held' && env.carrapeta.holder === self.id;
-    const carrying = holdsCarrapeta || (env.mode === 'ctf' ? ctfRole(self, env) === 'carrier' : bombRole(self, env) === 'carrier');
+    const carrying = env.deal?.vip === self.id || holdsCarrapeta || (env.mode === 'ctf' ? ctfRole(self, env) === 'carrier' : bombRole(self, env) === 'carrier');
     const restock = carrying ? null : pickSupplyGoal(self, env, objective !== null);
     if (restock && !this.noRouteTo(restock, env)) {
       this.goal = { x: restock.x, y: restock.y, z: restock.z };
@@ -988,7 +1006,7 @@ export class BotBrain {
         && !overLava(env.world.map, s.x, s.z)) return this.cmd(s, BTN.DUCK, weapon, env);
       // glide toward the action and dive once roughly above it
       const enemy = this.nearestEnemy(self, env);
-      const objective = pickCarrapetaGoal(self, env) ?? pickCtfGoal(self, env) ?? pickBombGoal(self, env) ?? pickLunchGoal(self, env) ?? pickEliminationGoal(self, env);
+      const objective = pickDealGoal(self, env) ?? pickCarrapetaGoal(self, env) ?? pickCtfGoal(self, env) ?? pickBombGoal(self, env) ?? pickLunchGoal(self, env) ?? pickEliminationGoal(self, env);
       let tx = objective?.x ?? (enemy ? enemy.state.x : 0);
       let tz = objective?.z ?? (enemy ? enemy.state.z : 0);
       // A dive onto lava burns, and the default aim is the map centre (the crater on Vulcão): glide to a dry node instead,
@@ -1078,8 +1096,9 @@ export class BotBrain {
     const rushing = this.hammerRush !== null;
     let rushForward = false;
     let returning = false;
+    const vip = env.deal?.vip === self.id;
     if (holding) weapon = 0;
-    else if (!this.sheltering && !env.manualWeaponControl && (rushing || this.temper.kind === 'angry')) {
+    else if (!vip && !this.sheltering && !env.manualWeaponControl && (rushing || this.temper.kind === 'angry')) {
       const distanceUnits = target ? distance3(s, target.state) : null;
       if (this.hammerRush && distanceUnits !== null) {
         this.hammerRush.tick = env.tick;
@@ -1173,6 +1192,7 @@ export class BotBrain {
         buttons &= ~(BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT);
         return this.cmd(s, buttons | BTN.USE, weapon, env);
       }
+      if (vip) return this.cmd(s, (buttons & ~MOVE_KEYS) | this.advanceWhileAiming(self, env), weapon, env);
       if (ready && weaponSlot(cur) !== 3 && crouchesToShoot(this.aim, dist, s.weapon, this.crouchRoll)) {
         buttons &= ~(BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT);
         return this.cmd(s, buttons | BTN.DUCK, weapon, env);

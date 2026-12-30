@@ -1,4 +1,4 @@
-import { eruptionField, realmsField, type ClientMsg, type ServerMsg } from '@calindra-strike/shared';
+import { dealField, eruptionField, realmsField, type ClientMsg, type ServerMsg } from '@calindra-strike/shared';
 
 /** Thin WebSocket wrapper with defensive JSON parsing. */
 export class Connection {
@@ -26,6 +26,7 @@ export class Connection {
       if (!m || typeof m !== 'object' || typeof (m as { t?: unknown }).t !== 'string') return;
       // The volcano's field is checked here: a malformed one is dropped, so it reads as no eruption rather than a broken one.
       if (m.t === 'snap' && 'er' in m && eruptionField(m.er) === undefined) delete (m as { er?: unknown }).er;
+      if (m.t === 'snap' && 'dn' in m && !dealField(m.dn)) delete m.dn;
       // The realms name and colour the teams: a malformed pair is dropped, so the match shows the legacy names.
       if ((m.t === 'welcome' || m.t === 'match') && m.match && realmsField(m.match.realms) === undefined) delete m.match.realms;
       for (const h of this.handlers) h(m);

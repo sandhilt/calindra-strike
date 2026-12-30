@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  BTN, DEAL_WIN_ROUNDS, ELIMINATION_PAUSE_MS, ELIMINATION_ROUND_MS, SNAPSHOT_EVERY_TICKS,
+  SPAWN_PROTECT_TICKS, TICK_MS, WEAPON, ZPC_OBJECTIVE_REWARD, getMaps, inNoLanding, mulberry32, roundReward,
+  type DealEvent, type ServerMsg,
+} from '@calindra-strike/shared';
+import { Game, type GameOptions, type ServerPlayer } from '../src/game.ts';
+
+function setup(options: Partial<GameOptions> = {}) {
+  const game = new Game({
+    modes: 'negocio', maps: ['forja'], maxPlayers: 16, warmupMinPlayers: 4, matchMs: 900_000,
+    podiumMs: 15_000, random: mulberry32(4), ...options,
+  });
+  const events: DealEvent[] = [];
+  let snap: Extract<ServerMsg, { t: 'snap' }> | undefined;
+  function join(name: string, token = '') {
+    const player = game.join(name, 0, WEAPON.RIFLE, data => {
+      const m: ServerMsg = JSON.parse(data);
+      if (m.t === 'snap') snap = m;
+      if (m.t === 'ev') for (const e of m.e) if (e.k === 'deal') events.push(e);
+    }, token);
+    assert.notEqual(typeof player, 'string');
+    return player as ServerPlayer;
+  }
+  function run(ticks: number) {
+    for (let i = 0; i < ticks; i++) game.update();
+  }
+  function round() {
+    run(SNAPSHOT_EVERY_TICKS);
+    assert.ok(snap?.dn);
+    const [escort, id, exit] = snap.dn;
+    const vip = game.players.get(id);
+    assert.ok(vip);
+    return { escort, vip, exit, room: game.map.deliveries[exit] };
+  }
+  for (const name of ['Ana', 'Bia', 'Caio', 'Dan']) join(name);
+  return { game, events, join, run, round, snapshot: () => snap };
+}
+
+const pause = Math.ceil(ELIMINATION_PAUSE_MS / TICK_MS);
+
+for (const ending of ['signed', 'lost', 'secured', 'late', 'void'] as const) {
+  test(ending + ' through the podium, one event per player and the correct side each round', () => {
+    const { game, events, join, round, run, snapshot } = setup();
+    let previous: number | undefined;
+    let escort = 0;
+    const scores = [0, 0];
+    for (let i = 0; i < 8; i++) {
+      const r = round();
+      assert.equal(r.escort, escort);
+      assert.notEqual(r.exit, previous);
+      previous = r.exit;
+      const what = ending === 'void' && i > 0 ? 'signed' : ending;
+      const before = r.vip.wallet;
+      const count = game.players.size;
+      events.length = 0;
+      if (what === 'signed') Object.assign(r.vip.state, r.room);
+      if (what === 'lost') game['kill'](r.vip, r.vip, WEAPON.PISTOL, false, 'bounds');
+      if (what === 'secured') for (const p of game.players.values()) {
+        if (p.team !== escort) game['kill'](p, p, WEAPON.RIFLE, false, 'bounds');
+      }
+      if (what === 'void') game.leave(r.vip.id);
+      if (what === 'late') game.tick += Math.floor(ELIMINATION_ROUND_MS / TICK_MS) - SNAPSHOT_EVERY_TICKS;
+      game.update();
+      const winner = what === 'lost' || what === 'late' ? 1 - escort : escort;
+      assert.equal(events.length, game.players.size);
+      assert.deepEqual(events[0], { k: 'deal', what, team: winner, by: r.vip.id });
+      if (what === 'void') {
+        const back = join('back', r.vip.token);
+        assert.equal(back.alive, false);
+        assert.equal(back.wallet, before);
+      } else {
+        scores[winner]++;
+        if (i === 0) assert.equal(r.vip.wallet, before + roundReward(escort === winner) + (what === 'signed' ? ZPC_OBJECTIVE_REWARD : 0));
+        escort = 1 - escort;
+      }
+      assert.equal(game.players.size, count);
+      assert.deepEqual(game.teamScores, scores);
+      if (scores[winner] === DEAL_WIN_ROUNDS) break;
+      run(SNAPSHOT_EVERY_TICKS);
+      assert.equal(snapshot()?.el?.kind, 'pause');
+      assert.equal(snapshot()?.dn?.[1], r.vip.id);
+      run(pause);
+    }
+    run(SNAPSHOT_EVERY_TICKS);
+    assert.equal(game.phase, 'podium');
+    assert.equal(snapshot()?.dn, undefined);
+    assert.equal(game.world.noLanding, undefined);
+  });
+}
+
+test('late joins never take over, a reconnect has no second life and keeps the VIP turn across token changes', () => {
+  const { game, round, join, run } = setup();
+  const first = round();
+  const other = [...game.players.values()].find(p => p.team === first.escort && p !== first.vip)!;
+  const late = join('Late');
+  assert.ok(late.alive && late.state.dropping);
+  assert.equal(round().vip, first.vip);
+  game.leave(late.id);
+  game.leave(first.vip.id);
+  const back = join('Back', first.vip.token);
+  assert.equal(back.alive, false);
+  assert.equal(back.team, first.escort);
+  game.update();
+  run(pause);
+  const next = round();
+  assert.equal(next.escort, first.escort);
+  assert.equal(next.vip, other);
+  game.leave(next.vip.id);
+  const again = join('Again', next.vip.token);
+  run(pause + 1);
+  assert.equal(round().vip, back);
+  assert.ok(again.alive);
+  game.tick += Math.ceil(31_000 / TICK_MS);
+  assert.equal(join('Later').alive, false);
+});
+
+test('a match timeout preempts even a signing tick', () => {
+  const { game, round, run, snapshot } = setup({ matchMs: 1000 });
+  const { vip, room } = round();
+  Object.assign(vip.state, room);
+  game.tick = 59;
+  run(SNAPSHOT_EVERY_TICKS);
+  assert.equal(game.phase, 'podium');
+  assert.deepEqual(game.teamScores, [0, 0]);
+  assert.equal(snapshot()?.dn, undefined);
+});
+
+test('a lone VIP continues, cannot shop or take loot, and a stand heals without removing armour', () => {
+  const { game, round } = setup({ maps: ['shopping'] });
+  const { vip, escort } = round();
+  const guard = [...game.players.values()].find(p => p.team === escort && p !== vip)!;
+  Object.assign(guard.state, { x: vip.state.x, y: vip.state.y, z: vip.state.z, dropping: false });
+  game['kill'](guard, guard, WEAPON.RIFLE, false);
+  vip.wallet = 10_000;
+  const wallet = vip.wallet;
+  vip.state.armor = 0;
+  game.buyItem(vip, 'armor');
+  game.buy(vip, WEAPON.RIFLE);
+  assert.equal(vip.state.armor, 0);
+  assert.equal(vip.wallet, wallet);
+  assert.ok(vip.events.some(e => e.k === 'buy' && !e.ok && e.why === 'mode'));
+  game.input(vip, [{ seq: 1, yaw: 0, pitch: 0, buttons: BTN.USE, interp: 0, weapon: 0 }]);
+  game.update();
+  assert.equal(game['elimination'].kind, 'playing');
+  assert.equal(vip.state.primary, WEAPON.PISTOL);
+  assert.equal(game['lootBags'].length, 1);
+  const stand = game.map.supplies[0];
+  Object.assign(vip.state, { ...stand, health: 25, armor: 200 });
+  game.update();
+  assert.equal(vip.state.health, 100);
+  assert.equal(vip.state.armor, 200);
+});
+
+test('an economy-off airdrop cannot replace the client kit', () => {
+  const { game, round } = setup({ zpc: { enabled: false, start: 0, cap: 1000, buyWindowMs: 0, balanceStepMs: 5000 } });
+  const { vip } = round();
+  const { x, y, z } = vip.state;
+  game['airdrops'].push({ id: 1, x, y, z, landY: y, w: WEAPON.SNIPER, landed: true });
+  game.update();
+  assert.equal(game['airdrops'].length, 1);
+  assert.equal(vip.state.primary, WEAPON.PISTOL);
+});
+
+test('ready sides rebalance before drawing the client, never during a round', () => {
+  const { game, round, run, join } = setup();
+  const { vip, room } = round();
+  game.switchTeam(vip, 1 - vip.team);
+  assert.equal(vip.team, 0);
+  for (const name of ['E', 'F']) join(name);
+  for (const p of game.players.values()) p.team = p.id === 6 ? 1 : 0;
+  Object.assign(vip.state, room);
+  run(pause + 1);
+  assert.equal(round().vip.team, 1);
+  assert.equal([...game.players.values()].filter(p => p.team === 0).length, 3);
+});
+
+for (const map of getMaps()) test(map.id + ' puts only the protected VIP on foot and keeps drops out of the column', () => {
+  const { game, round } = setup({ maps: [map.id] });
+  const { vip, escort, room } = round();
+  const base = game['ctfBases']()[escort];
+  assert.partialDeepStrictEqual(vip.state, {
+    ...base, onGround: true, dropping: false, health: 100, armor: 200, protect: SPAWN_PROTECT_TICKS,
+    primary: WEAPON.PISTOL, secondary: WEAPON.PISTOL, weapon: WEAPON.PISTOL, yaw: Math.atan2(base.x, base.z),
+  });
+  assert.equal(game.world.noLanding, room);
+  for (const p of game.players.values()) if (p !== vip) {
+    assert.ok(p.state.dropping);
+    assert.equal(inNoLanding(room, p.state.x, p.state.z), false);
+  }
+  assert.deepEqual(game['eruptionQueue'], []);
+});

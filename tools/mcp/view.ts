@@ -3,6 +3,7 @@ import { NO_ACTIONS, weaponSlots, type ActionEcho } from './actions.ts';
 import type { LastSeen } from './perception.ts';
 import {
   BUY_ITEMS,
+  dealField, dealRole, DEAL_EXIT_RADIUS_UNITS, DEAL_NO_LANDING_RADIUS_UNITS, type DealRound,
   BUY_MENU_WEAPONS,
   type BuyItem,
   EXPRESS_CAPTURE_POINTS,
@@ -100,7 +101,7 @@ export type ViewEvent =
   | (Extract<GameEvent, { k: 'flag' | 'bomb' }> & { byName?: string })
   | Extract<GameEvent, { k: 'lead' }>
   | (Extract<GameEvent, { k: 'carrapeta' | 'blast' }> & { byName?: string })
-  | Extract<GameEvent, { k: 'frenzy' | 'express' | 'delivery' | 'eruption' }>
+  | Extract<GameEvent, { k: 'frenzy' | 'express' | 'delivery' | 'eruption' | 'deal' }>
   | (LunchEvent & { byName?: string; colleague?: string })
   | (Extract<GameEvent, { k: 'supply' }> & { name?: string })
   | Extract<GameEvent, { k: 'take' }>
@@ -149,6 +150,7 @@ export interface WorldView {
   /** The volcano's snapshot field: [flood 0 or 1, server ms the phase ends]; undefined while it is quiet or the map does not erupt. */
   eruption?: number[];
   deliveryIndex?: number;
+  deal?: DealRound;
   bomb: number[];
   /** Hora de almoçar header `[attackers, endsAt]` and one row per colleague, empty in other modes. */
   lunch: number[];
@@ -202,6 +204,9 @@ export function decodeSnapshot(v: WorldView, m: Extract<ServerMsg, { t: 'snap' }
   }
   v.carrapeta = m.ca;
   v.elimination = m.el;
+  v.deal = v.match.mode === 'negocio' && (m.el?.kind === 'playing' || m.el?.kind === 'pause')
+    ? dealField(m.dn, getMap(v.match.map).deliveries.length) : undefined;
+  if (v.deal?.vip === v.id) v.buyUntil = null;
   const carrapeta = carrapetaState(v);
   const team = v.roster.find((r) => r[0] === v.id)?.[3];
   const peers = m.ps
@@ -330,6 +335,7 @@ export function renderView(
       })),
     phase: v.match.phase,
     mode: v.match.mode,
+    deal: describeDeal(v, me?.[3] ?? -1),
     elimination: v.elimination ?? null,
     map: getMap(v.match.map).name,
     timeOfDay: timeOfDay(v.time),
@@ -409,7 +415,7 @@ export function renderView(
       }))
       .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity)),
     airdrops: v.airdrops.map((p) => ({ x: p.x, z: p.z, weapon: weaponDef(p.weapon).name, landed: p.landed, ...describeRelative(p) })),
-    loot: describeLoot(v, describeRelative),
+    loot: v.deal?.vip === v.id ? [] : describeLoot(v, describeRelative),
     lifts: describeLifts(v, describeRelative),
     supplies: describeSupplies(v, describeRelative),
     bomb: describeBomb(v, world),
@@ -553,6 +559,21 @@ function describeCarrapeta(v: WorldView, describeRelative: Relative) {
 export function deliveryOf(v: WorldView) {
   if (v.match.mode !== 'ctf' || v.deliveryIndex === undefined) return undefined;
   return getMap(v.match.map).deliveries[v.deliveryIndex];
+}
+
+function describeDeal(v: WorldView, team: number) {
+  const deal = v.deal;
+  if (!deal) return null;
+  const map = getMap(v.match.map);
+  const exit = map.deliveries[deal.exit];
+  const role = dealRole(deal, v.id, team);
+  const client = role === 'vip' ? v.self : v.peers.find(p => p.id === deal.vip && p.alive && (role === 'escort' || p.via === 'sight'));
+  return {
+    role, escort: deal.escort,
+    vip: { id: deal.vip, name: v.roster.find(r => r[0] === deal.vip)?.[1], pos: client ? [client.x, client.y, client.z] : null },
+    exit: { ...exit, floor: floorAt(map.floors, exit.y)?.name ?? null, ...relative(v.self)(exit),
+      radius: DEAL_EXIT_RADIUS_UNITS, noLandingRadius: DEAL_NO_LANDING_RADIUS_UNITS },
+  };
 }
 
 function describeDelivery(v: WorldView) {

@@ -66,13 +66,13 @@ describe('lootRule', () => {
   const ctx = { live: true, roundPlaying: true, economyOn: true };
 
   it('is round in the elimination modes, only while a round plays', () => {
-    for (const mode of ['lms', 'gincana'] as const) {
+    for (const mode of ['lms', 'gincana', 'negocio'] as const) {
       assert.equal(lootRule({ ...ctx, mode }), 'round');
       assert.equal(lootRule({ ...ctx, mode, roundPlaying: false }), 'off', 'a pause or a wait');
     }
   });
 
-  it('is timed in the ZupoCoin modes, only while the economy runs', () => {
+  it('is timed in the respawning ZupoCoin modes, only while the economy runs', () => {
     for (const mode of ['ctf', 'defuse', 'almoco'] as const) {
       assert.equal(lootRule({ ...ctx, mode, roundPlaying: false }), 'timed');
       assert.equal(lootRule({ ...ctx, mode, economyOn: false }), 'off', 'the server switched ZPC off');
@@ -84,8 +84,9 @@ describe('lootRule', () => {
     for (const mode of GAME_MODES) assert.equal(lootRule({ ...ctx, mode, live: false }), 'off');
   });
 
-  it('gives every economy mode a timed rule, so a new one cannot be left without bags', () => {
-    for (const mode of GAME_MODES) if (hasEconomy(mode)) assert.equal(MODE_RULES[mode].loot, 'timed', mode);
+  it('gives every economy mode a loot rule, so a new one cannot be left without bags', () => {
+    // Fecha Negócio is one life per round, so its bags follow the round like LMS and Gincana, not the respawning modes.
+    for (const mode of GAME_MODES) if (hasEconomy(mode)) assert.equal(MODE_RULES[mode].loot, mode === 'negocio' ? 'round' : 'timed', mode);
   });
 });
 

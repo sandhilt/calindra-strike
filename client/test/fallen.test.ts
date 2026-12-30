@@ -7,10 +7,10 @@ const playing: EliminationRound = { number: 2, kind: 'playing', endsAt: 90_000 }
 const pause: EliminationRound = { number: 2, kind: 'pause', nextAt: 4_000, winner: 7 };
 const waiting: EliminationRound = { number: 0, kind: 'waiting' };
 
-test('only LMS and Gincana fade anyone', () => {
-  const modes: GameMode[] = ['ffa', 'tdm', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana'];
+test('only one-life rounds fade fallen players', () => {
+  const modes: GameMode[] = ['ffa', 'tdm', 'ctf', 'defuse', 'almoco', 'carrapeta', 'lms', 'gincana', 'negocio'];
   const faded = modes.filter(mode => isFallen(mode, 'live', playing, false));
-  assert.deepEqual(faded, ['lms', 'gincana']);
+  assert.deepEqual(faded, ['lms', 'gincana', 'negocio']);
 });
 
 test('fading needs a live match', () => {

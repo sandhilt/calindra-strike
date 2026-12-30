@@ -301,3 +301,22 @@ for (const mode of ['lms', 'gincana'] as const) {
     assert.equal(pilot.nextCmd(view, intent, nav, world, 120).buttons, 0);
   });
 }
+
+test('hunt walks a VIP from the Forja base into the designated signing room', () => {
+  const { world, nav, view, s, pilot } = fixture();
+  view.match.mode = 'negocio';
+  view.deal = { escort: 0, vip: 1, exit: 0 };
+  view.elimination = { kind: 'playing', number: 1, alive: 2, teamsAlive: [1, 1], endsAt: 90_000 };
+  const base = world.map.flagBases[0];
+  spawnState(s, base.x, 0, base.z, Math.PI, WEAPON.PISTOL);
+  s.dropping = false;
+  s.onGround = true;
+  const room = world.map.deliveries[0];
+  const signed = () => s.onGround && Math.hypot(s.x - room.x, s.z - room.z) <= 96 && Math.abs(s.y - room.y) <= 18;
+  const intent = { kind: 'hunt' } as const;
+  pilot.setIntent(intent, 0);
+  for (let seq = 1; seq <= 1800 && !signed(); seq++) {
+    applyCmd(world, s, pilot.nextCmd(view, intent, nav, world, seq), 1, NO_JAMS);
+  }
+  assert.ok(signed());
+});

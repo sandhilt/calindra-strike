@@ -15,8 +15,8 @@ export const MODE_BRIEF_MS = 5000;
  * Whether the brief may stay on screen: a spectator keeps it for its whole time, a player only while still in the drop,
  * so it is gone the moment they land and the fight can start.
  */
-export function keepsModeBrief(viewer: { readonly spectator: boolean; readonly dropping: boolean }): boolean {
-  return viewer.spectator || viewer.dropping;
+export function keepsModeBrief(viewer: { readonly spectator: boolean; readonly dropping: boolean; readonly vip?: boolean }): boolean {
+  return viewer.spectator || viewer.dropping || viewer.vip === true;
 }
 
 /**
@@ -58,6 +58,11 @@ export const MODE_BRIEFS: Record<GameMode, ModeBrief> = {
     icon: 'eye',
     title: 'Último homem a sair do escritório',
     text: 'Cada um por si, uma vida por rodada. O último vivo vence a rodada; se o tempo acabar com mais de um vivo, empata. Quem cai assiste até a próxima.',
+  },
+  negocio: {
+    icon: 'briefcase',
+    title: 'Fecha Negócio',
+    text: 'Escolte o cliente até a sala de assinatura ou elimine todos os rivais. Os rivais vencem se o cliente morrer ou o tempo acabar. Uma vida por rodada, quatro vitórias para fechar.',
   },
   gincana: {
     icon: 'users',

@@ -3,7 +3,7 @@ import { stationMusicBuffer } from './music/audio-buffer.ts';
 import {
   BTN,
   IDLE_WARNING_LEAD_MS,
-  isActiveCommand, waitsOutRound,
+  isActiveCommand, waitsOutRound, isEliminationMode, dealField, type DealRound,
   type Readiness,
   isTeamMode,
   PLAYER_RADIUS,
@@ -143,6 +143,7 @@ import { roundBanner, roundEndsMatch, roundJustEnded } from './round-banner.ts';
 import { isFallen } from './fallen.ts';
 import { roundClockSeconds } from './round-clock.ts';
 import { BombRenderer, type CarrierPose } from './render/bomb.ts';
+import { dealBanner, dealLine, seesVipMarker, VIP_BUY_NOTICE } from './deal.ts';
 import { DeliveryTargetView } from './render/delivery-target.ts';
 import { FlagsView, paintsSides } from './render/flags.ts';
 import { ColleaguesView } from './render/colleagues.ts';
@@ -166,7 +167,7 @@ import { SHIELD_SPARK_HEIGHT_UNITS, blockCue, shieldSpark } from './shield-view.
 import { sinceRap } from './render/jam-anim.ts';
 import { SuppliesView } from './render/supply.ts';
 import { SUPPLY_LOOKS, supplyKindOfEvent } from './render/supply-look.ts';
-import { Avatar, playerLook } from './render/avatar.ts';
+import { Avatar, playerLook, VIP_LOOK } from './render/avatar.ts';
 import type { GroundAt } from './render/debris-sim.ts';
 import { Wader } from './wading.ts';
 import { Effects } from './render/effects.ts';
@@ -449,6 +450,8 @@ export class ClientGame {
   private smallHeard = -1;
   private readonly reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
   private flagRenderer?: FlagsView;
+  private deal?: DealRound;
+  private signingRoom?: DeliveryTargetView;
   private deliveryIndex?: number;
   private readonly deliveryView = new DeliveryTargetView();
   private flagBaseSpots: readonly { x: number; y: number; z: number }[] = [];
@@ -953,7 +956,7 @@ export class ClientGame {
       if (t === this.myTeam) mine++;
       else if (t === 1 - this.myTeam) other++;
     }
-    return { kind: 'player', team: this.myTeam, canSwitch: this.match.phase !== 'podium' && !(this.match.phase === 'live' && this.match.mode === 'gincana') && other < mine, sides: this.teams() };
+    return { kind: 'player', team: this.myTeam, canSwitch: this.match.phase !== 'podium' && !(this.match.phase === 'live' && isEliminationMode(this.match.mode)) && other < mine, sides: this.teams() };
   }
 
   switchTeam(): void {
@@ -1214,7 +1217,9 @@ export class ClientGame {
   }
 
   private onSnap(m: Extract<ServerMsg, { t: 'snap' }>): void {
-    this.briefMode();
+    const deal = this.match.mode === 'negocio' && (m.el?.kind === 'playing' || m.el?.kind === 'pause')
+      ? dealField(m.dn, this.map.deliveries.length) : undefined;
+    this.setDeal(deal);
     const wasWatchingRound = this.deadWatchingRound();
     if (m.el?.kind === 'playing' && m.el.number !== this.elimination?.number) {
       this.alive = false;
@@ -1275,7 +1280,7 @@ export class ClientGame {
         this.correction.set(0, 0, 0);
         // Skydivers face the centre of the arena below.
         this.input.yaw = Math.atan2(this.me.x, this.me.z);
-        this.input.pitch = -0.55;
+        this.input.pitch = this.isVip() ? 0 : -0.55;
         this.hud.setDeath(null);
         this.setViewWeapon(this.me.weapon);
       } else {
@@ -1302,6 +1307,7 @@ export class ClientGame {
       this.input.clearProne();
     }
 
+    this.briefMode();
     this.dropBriefOnLanding();
     if (this.alive !== wasAlive || this.serverState.primary !== previousPrimary || this.serverState.gold !== previousGold) this.refreshBuy();
     if (!wasWatchingRound && this.deadWatchingRound()) this.enterRoundWatch();
@@ -1315,7 +1321,7 @@ export class ClientGame {
       let r = this.remotes.get(id);
       if (!r) {
         const n = this.nameOf(id);
-        r = { id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode))), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader(), burn: 0, burnTilt: { x: 0, z: 0 }, burnHeight: 1 };
+        r = { id, watchAim: STANCES[STANCE.STAND].aimBody, avatar: new Avatar(n.name, n.color, this.deal?.vip === id ? VIP_LOOK : playerLook(this.names.get(id)?.outfit ?? NO_OUTFIT, this.map.festive === true, isTeamMode(this.match.mode))), buf: [], visible: false, last: new THREE.Vector3(x, y, z), speed: 0, step: 0, ground: true, dropping: false, sliding: false, running: false, firedAt: -Infinity, reload: new ReloadPlayback(), wader: new Wader(), burn: 0, burnTilt: { x: 0, z: 0 }, burnHeight: 1 };
         this.scene.add(r.avatar.root);
         this.remotes.set(id, r);
       }
@@ -1360,6 +1366,16 @@ export class ClientGame {
           e.rb ? RAINBOW_PAINT : this.names.get(e.id)?.personal ?? '#9b9b94');
         this.sfx.spray({ x: e.p[0], y: e.p[1], z: e.p[2] }, e.left === 0);
         break;
+      case 'deal': {
+        const side = this.teams()[e.team];
+        if (!side) break;
+        const banner = dealBanner(e, this.spectator ? -1 : this.myTeam, side.name, side.color);
+        if (banner) {
+          this.hud.announceRound(banner);
+          this.sfx.flag('capture', e.what !== 'void' && e.team === this.myTeam);
+        }
+        break;
+      }
       case 'delivery':
         this.setDelivery(e.index);
         break;
@@ -1488,6 +1504,7 @@ export class ClientGame {
         break;
       }
       case 'drop': {
+        if (this.isVip()) break;
         this.sfx.airdrop();
         const d = weaponDef(e.w);
         this.hud.announce('suprimento a caminho', `${d.name} (${d.tag}) · siga o feixe verde`);
@@ -1934,6 +1951,7 @@ export class ClientGame {
     if (!bomb) {
       const lunch = this.lunch;
       const role = this.spectator ? null
+        : this.deal ? dealLine(this.deal, this.myId, this.myTeam)
         : lunch ? lunchRole(lunch.attackers, this.myTeam, lunch.rush)
           : this.alive ? carrapetaRole(this.carrapeta, this.myId, now) : null;
       hud.setBomb({ text: null, plant: -1, role, blackFriday: false, carry: null, activity: null });
@@ -1969,8 +1987,8 @@ export class ClientGame {
     else this.hud.clearModeBrief();
   }
 
-  private briefViewer(): { spectator: boolean; dropping: boolean } {
-    return { spectator: this.spectator !== null, dropping: this.alive && this.serverState.dropping };
+  private briefViewer() {
+    return { vip: this.isVip(), spectator: this.spectator !== null, dropping: this.alive && this.serverState.dropping };
   }
 
   /**
@@ -1981,6 +1999,33 @@ export class ClientGame {
     if (!this.briefed || keepsModeBrief(this.briefViewer())) return;
     if (this.hud.modeBriefQueued()) this.briefed = null;
     this.hud.clearModeBrief();
+  }
+
+  private isVip(): boolean {
+    return !this.spectator && this.deal?.vip === this.myId;
+  }
+
+  private setDeal(deal?: DealRound): void {
+    if (!deal && !this.deal) return;
+    if (deal?.vip !== this.deal?.vip) {
+      if (this.deal) this.dropAvatar(this.deal.vip);
+      if (deal) this.dropAvatar(deal.vip);
+    }
+    this.deal = deal;
+    this.collision.noLanding = deal ? this.map.deliveries[deal.exit] : undefined;
+    if (!deal) {
+      this.signingRoom?.dispose();
+      this.signingRoom = undefined;
+      return;
+    }
+    if (!this.signingRoom) {
+      this.signingRoom = new DeliveryTargetView('deal');
+      this.scene.add(this.signingRoom.group);
+    }
+    if (this.isVip()) {
+      this.buyUntil = null;
+      if (this.buyOpen) this.closeBuy();
+    }
   }
 
   private deliveryTarget() {
@@ -2045,6 +2090,7 @@ export class ClientGame {
       this.shotFx.clear();
       this.leadHolder = null;
       this.hud.clearEventBanner('lead');
+      this.setDeal();
       this.roundWins.clear();
       this.hud.clearEventBanner('round');
     }
@@ -2139,6 +2185,7 @@ export class ClientGame {
   /** The buy key opens the menu in a match with the economy. The pointer is freed, as the pause menu frees it. */
   private openBuy(): void {
     if (!this.match.economy || this.buyOpen || this.chatOpen || this.menuOpen || this.podiumActive || this.spectator) return;
+    if (this.isVip()) return this.hud.info(VIP_BUY_NOTICE);
     this.buyOpen = true;
     this.buyNotice = '';
     this.buyCategory = null;
@@ -2198,6 +2245,7 @@ export class ClientGame {
    * shows the server's reason text; the checks below are the server's own rules, so the line reads the same.
    */
   private rebuy(): void {
+    if (this.isVip()) return this.hud.info(VIP_BUY_NOTICE);
     if (!this.match.economy) return;
     const choice: BuyChoice = this.lastBought ?? { weapon: this.serverState.primary, gold: this.serverState.gold };
     const now = this.serverNow();
@@ -2294,7 +2342,7 @@ export class ClientGame {
     }
     if (now < this.economyHudAt) return;
     this.economyHudAt = now + ZPC_HUD_REFRESH_MS;
-    const hint = this.alive && !this.serverState.dropping && !this.buyOpen && this.match.phase === 'live'
+    const hint = !this.isVip() && this.alive && !this.serverState.dropping && !this.buyOpen && this.match.phase === 'live'
       ? buyHint(now, this.buyUntil, actionBindingLabel(this.settings.bindings, 'buy'), actionBindingLabel(this.settings.bindings, 'rebuy'))
       : null;
     this.hud.setEconomy({
@@ -2886,6 +2934,7 @@ export class ClientGame {
     this.updateRemotes(dt);
     this.updateCarrapetaView();
     this.updateBurn(dt);
+    if (this.deal) this.signingRoom?.update(this.map.deliveries[this.deal.exit], this.alive && this.me.dropping);
     for (const a of this.airdrops.values()) a.update(dt, this.elapsed, this.camera.position);
     this.suppliesView?.update(this.supplyFull, this.serverNow(), this.elapsed);
     this.lootView?.update(this.elapsed);
@@ -3304,7 +3353,7 @@ export class ClientGame {
       const to = v3.set(s.x - this.camera.position.x, s.y + STANCES[stance].aimHead - this.camera.position.y, s.z - this.camera.position.z);
       const dist = to.length();
       const aim = to.divideScalar(dist || 1).dot(camFwd);
-      r.avatar.showTag(this.isTeammate(r.id) || dist < 380 || aim > 0.9985 || dropping);
+      r.avatar.showTag(this.deal?.vip !== r.id && (this.isTeammate(r.id) || dist < 380 || aim > 0.9985 || dropping));
       r.avatar.setTagFade(this.fogVisibilityAt(fogDepthV.set(s.x, s.y, s.z)));
     }
   }
@@ -3373,7 +3422,7 @@ export class ClientGame {
     hud.setLunchFollowers(following, this.lunch?.colleagues.length ?? 0, followersText(following, this.lunch?.colleagues.length ?? 0));
     this.updateEconomyHud(now);
     hud.setJamNotice(jamNotice(this.settings.bindings, { weaponJam: this.match.weaponJam, alive: this.alive && this.spectator === null, raps: s.jam[s.weapon] }));
-    hud.setLootHint(lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', economy: this.match.economy !== undefined, alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots }));
+    hud.setLootHint(this.isVip() ? null : lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', economy: this.match.economy !== undefined, alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots }));
     const showStamina = !this.spectator && this.alive && (s.sprinting || s.winded || s.stamina < STAMINA_MAX);
     hud.setStamina(s.stamina / STAMINA_MAX, showStamina, showStamina && s.winded);
     hud.setStance(s.stance, this.alive, s.lean);
@@ -3469,7 +3518,16 @@ export class ClientGame {
     const w = this.renderer.domElement.clientWidth;
     const h = this.renderer.domElement.clientHeight;
     const targets: { x: number; y: number; z: number; label: string; fogged?: boolean }[] = [];
-    for (const a of this.airdrops.values()) targets.push({ x: a.x, y: a.group.position.y + 70, z: a.z, label: a.label });
+    const deal = this.deal;
+    if (deal) {
+      const exit = this.map.deliveries[deal.exit];
+      targets.push({ ...exit, label: 'assinatura · ' + exit.name });
+      if (seesVipMarker(deal, this.myId, this.myTeam, this.spectator !== null)) {
+        const vip = this.carrierPose(deal.vip);
+        if (vip && !vip.firstPerson) targets.push({ ...vip, y: vip.y + 90, label: '💼 ' + this.nameOf(deal.vip).name });
+      }
+    }
+    if (!this.isVip()) for (const a of this.airdrops.values()) targets.push({ x: a.x, y: a.group.position.y + 70, z: a.z, label: a.label });
     const carrying = !this.spectator && this.flags.some(f => f.state === 'carried' && f.carrier === this.myId);
     for (const flag of this.flags) {
       if (flag.team !== this.myTeam || flag.state === 'dropped') {
@@ -3564,6 +3622,7 @@ export class ClientGame {
     this.flagRenderer?.dispose();
     this.colleaguesView?.dispose();
     this.lunchTargetView?.dispose();
+    this.signingRoom?.dispose();
     this.deliveryView.dispose();
     this.bombRenderer?.dispose();
     this.lootView?.dispose();

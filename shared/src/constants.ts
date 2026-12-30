@@ -2,7 +2,7 @@
  * World units follow the GoldSrc convention (1 unit ~ 1 inch) so movement
  * numbers read like a CS 1.6 server config.
  */
-export const PROTOCOL_VERSION = 62;
+export const PROTOCOL_VERSION = 64;
 
 export const TICK_RATE = 60;
 export const TICK_DT = 1 / TICK_RATE;
@@ -345,6 +345,13 @@ export const BATATA_DOUBLE_EVERY_SECONDS = 5;
 export const BATATA_MAX_MULTIPLIER = 8;
 export const BATATA_KILL_POINTS = 3;
 export const BATATA_BOUNTY_POINTS = 5;
+
+// Fecha Negócio tuning values. Distances are horizontal, even on multi-floor maps.
+export const DEAL_WIN_ROUNDS = 4;
+export const DEAL_VIP_ARMOR = 200;
+export const DEAL_EXIT_RADIUS_UNITS = 96;
+export const DEAL_EXIT_MIN_SHARE = 0.6;
+export const DEAL_NO_LANDING_RADIUS_UNITS = 400;
 
 export const ELIMINATION_WIN_ROUNDS = 5;
 export const ELIMINATION_ENTRY_MS = 30_000; // tuning value: how long a round stays open to players who arrive after it began

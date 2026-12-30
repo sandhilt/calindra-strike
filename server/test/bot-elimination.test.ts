@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { CollisionWorld, MapBuilder, TICK_RATE, WEAPON, createPlayerState, getMaps, mulberry32, spawnState, type GameMode } from '@calindra-strike/shared';
-import { BotBrain, pickEliminationGoal, type BotAgent, type BotEnv } from '../src/bot.ts';
+import { BotBrain, pickDealGoal, pickEliminationGoal, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { Game } from '../src/game.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -26,6 +26,16 @@ function env(players: BotAgent[], mode: GameMode, roundLive: boolean, extra: Par
 }
 
 describe('bots in an elimination round', () => {
+  it('splits the guards and hunters by side in a deal, leaving the VIP to advance', () => {
+    const client = agent(1, 0, 40, 0);
+    const players = [client, agent(2, 1, 0, 0), agent(3, 0, 0, 0), agent(4, 1, 0, 0), agent(5, 0, 0, 0)];
+    const state = env(players, 'negocio', true, { deal: { escort: 0, vip: 1, exit: 0 } });
+    const room = state.world.map.deliveries[0];
+    const vip = { x: 40, y: 0, z: 0 };
+    assert.deepEqual(players.map(p => pickDealGoal(p, state)), [room, vip, vip, room, room]);
+    assert.equal(pickEliminationGoal(client, state), null);
+  });
+
   it('hunt the nearest living rival in LMS, whatever team it is on', () => {
     const self = agent(1, -1, 0, 0);
     const near = agent(2, -1, 0, -200);

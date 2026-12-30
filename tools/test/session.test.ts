@@ -2964,3 +2964,35 @@ test('wait ends at the volcano warning and reports the warning, not safe, to a p
   assert.equal(state.eruption.phase, 'warning');
   assert.equal(state.eruption.safe, false);
 });
+
+test('deal view names the room for both teams and never tracks a rival client through cover by sound', async () => {
+  const { session, socket } = setup();
+  const joined = session.join(args);
+  socket.message({ ...welcome, match: { ...welcome.match, mode: 'negocio' } });
+  await joined;
+  const self = createPlayerState();
+  self.health = 100;
+  self.onGround = true;
+  self.x = 250;
+  self.z = -250;
+  const snap = (escort: number, vip: number, z: number) => socket.message({
+    t: 'snap', time: 200, ack: 0, me: packState(self), ps: [[2, 250, 0, z, 0, 0, RF_ALIVE, WEAPON.PISTOL]],
+    ad: [], dn: [escort, vip, 0], el: { number: 1, kind: 'playing', endsAt: 90_000 },
+  });
+  snap(1, 2, 100);
+  const hidden = session.getState();
+  assert.equal(hidden.deal?.role, 'rival');
+  assert.equal(hidden.deal?.exit.name, getMap(0).deliveries[0].name);
+  assert.equal(hidden.deal?.vip.pos, null);
+  assert.equal(hidden.others.length, 0);
+  assert.equal(hidden.lastSeen.length, 0);
+  snap(1, 2, -310);
+  assert.deepEqual(session.getState().deal?.vip.pos, [250, 0, -310]);
+  socket.message({ t: 'roster', roster: [welcome.roster[0], [2, 'client', 1, 0, 0]] });
+  snap(0, 2, 100);
+  assert.equal(session.getState().deal?.role, 'escort');
+  assert.deepEqual(session.getState().deal?.vip.pos, [250, 0, 100]);
+  snap(0, 1, 100);
+  assert.equal(session.getState().deal?.role, 'vip');
+  session.close();
+});

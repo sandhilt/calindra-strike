@@ -1,12 +1,13 @@
 import {
-  CACHE_RESTOCK_TICKS, LOCKER_RESTOCK_TICKS, NO_BUFFS, drawSpecimen, specimenIndex, RESTING_BOONS, RESTING_REACTOR, WEAPON,
+  CACHE_RESTOCK_TICKS, LOCKER_RESTOCK_TICKS, NO_BUFFS, RESTING_SANDBOX, SANDBOX_IDLE, SANDBOX_LEAVE_UNITS, SANDBOX_LOSS_HEAT,
+  agitateReactor, calmReactor, drawSpecimen, pressSandbox, sandboxView, startSandbox, stepSandbox, specimenIndex, RESTING_BOONS, RESTING_REACTOR, WEAPON,
   REACTOR_BLACKOUT_TICKS, REACTOR_IMMUNE_TICKS, REACTOR_LEAVE_UNITS, REACTOR_REACH_UNITS,
   atReactorPlace, callDog, canUseRewards, dealPatients, disasterPace, dropReactorItems, grantBuff, hasBuffs, pressReactor, rewardChoice,
   rewardDamageShare, rewardPaceShare, rewardRows, rewardTakenShare, startReactorGame, stepBoons, stepBuffs, stepDog,
   stepGear, stepReactor, takeBoon, takeGear, takeReactorItem,
   type BaseRewards, type BoonKind, type Boons, type BuffKind, type Buffs, type CacheKind, type Dog, type DogBite,
   type DogSight, type ItemHolding, type ReactorState, type RewardChoice, type RewardEvent, type RewardRows,
-  type RewardUser, type RewardWorld, type Vec3, type WeaponId,
+  type RewardUser, type RewardWorld, type SandboxClock, type SandboxResult, type Vec3, type WeaponId,
 } from '@calindra-strike/shared';
 
 export interface RewardBody extends RewardUser {
@@ -69,6 +70,7 @@ export class RewardsDirector {
   private caches: readonly number[];
   private boons: Boons = RESTING_BOONS;
   private reactor: ReactorState = RESTING_REACTOR;
+  private sandbox: SandboxClock = SANDBOX_IDLE;
   private patients = 0;
   /** The creature of this round; -1 before the first round. */
   private specimen = -1;
@@ -90,6 +92,7 @@ export class RewardsDirector {
     this.caches = cooldowns(this.places.caches);
     this.boons = RESTING_BOONS;
     this.reactor = RESTING_REACTOR;
+    this.sandbox = SANDBOX_IDLE;
     this.patients = dealPatients(this.places.beds, random);
     this.specimen = drawSpecimen(random, this.specimen);
     this.buffs.clear();
@@ -111,6 +114,7 @@ export class RewardsDirector {
     this.stepFinds(survivors, living, out);
     if (this.dogs.size) this.stepDogs(living.filter((body) => body.zombie && body.awake), out);
     this.stepCore(out);
+    this.stepScheduler(out);
     return out;
   }
 
@@ -159,6 +163,16 @@ export class RewardsDirector {
         if (press.result === 'stable') this.grant(player.id, 'immune', REACTOR_IMMUNE_TICKS);
         break;
       }
+      case 'sandbox-start':
+        this.sandbox = startSandbox(this.sandbox, player.id, this.random);
+        out.events.push({ kind: 'sandbox', target: player.id, phase: 'started' });
+        break;
+      case 'sandbox-press': {
+        const press = pressSandbox(this.sandbox, player.id, this.random);
+        this.sandbox = press.state;
+        if (press.result) this.settleScheduler(player.id, press.result, out);
+        break;
+      }
     }
     return out;
   }
@@ -167,6 +181,7 @@ export class RewardsDirector {
   forget(id: number, at?: Vec3): void {
     const body = this.bodies.get(id);
     if (body) this.reactor = dropReactorItems(this.reactor, id, at ?? body);
+    if (this.sandbox.kind === 'game' && this.sandbox.player === id) this.sandbox = SANDBOX_IDLE;
     this.bodies.delete(id);
     this.buffs.delete(id);
     this.dogs.delete(id);
@@ -195,8 +210,36 @@ export class RewardsDirector {
       active: this.active, lockers: this.lockers, caches: this.caches,
       boon: this.active ? this.boons.find : null,
       reactor: this.active ? this.reactor : RESTING_REACTOR,
+      sandbox: this.active ? sandboxView(this.sandbox) : RESTING_SANDBOX,
       coreReady: this.active && this.coreSupplied(REACTOR_REACH_UNITS, user),
     };
+  }
+
+  /** Whether the body still stands at the console, fit to play the Escalonador. */
+  private atConsole(body: RewardBody): boolean {
+    return canUseRewards(body) && !body.ill && atReactorPlace(body, this.places.sandbox.console, SANDBOX_LEAVE_UNITS);
+  }
+
+  private stepScheduler(out: RewardOutput): void {
+    const player = this.sandbox.kind === 'game' ? this.sandbox.player : null;
+    const operator = player === null ? undefined : this.bodies.get(player);
+    const step = stepSandbox(this.sandbox, operator !== undefined && this.atConsole(operator));
+    this.sandbox = step.state;
+    if (player !== null && step.result) this.settleScheduler(player, step.result, out);
+  }
+
+  /** What a press or a lap did: a win calms the reactor's creature and rewards the player, a loss shakes it. */
+  private settleScheduler(player: number, result: SandboxResult, out: RewardOutput): void {
+    out.events.push({ kind: 'sandbox', target: player, phase: result });
+    if (result === 'won') {
+      this.grant(player, 'immune', REACTOR_IMMUNE_TICKS);
+      this.grant(player, 'ammo');
+      this.reactor = calmReactor(this.random);
+    }
+    if (result !== 'lost') return;
+    const shaken = agitateReactor(this.reactor, this.places, SANDBOX_LOSS_HEAT);
+    this.reactor = shaken.state;
+    if (shaken.event) out.events.push({ kind: 'reactor', phase: shaken.event });
   }
 
   private grant(id: number, kind: BuffKind, ticks?: number): void {

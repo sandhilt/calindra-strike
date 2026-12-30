@@ -23,8 +23,8 @@ export interface BaseAccess {
   readonly powerPanels: readonly Vec3[];
 }
 
-/** One card per kind, in the order the wire and the client list them. */
-export const CARD_IDS: readonly CardId[] = ['blue', 'red', 'yellow', 'master'];
+/** One card per kind, in the order the wire and the client list them. The wire sends indices: a new kind goes last. */
+export const CARD_IDS: readonly CardId[] = ['blue', 'red', 'yellow', 'master', 'sandbox'];
 
 /** A card at this height above its spot may sit on a prop, so it is moved to a free point (preview's rule). */
 const LOOSE_CARD_HEIGHT_UNITS = 50;

@@ -116,6 +116,10 @@ export function doorToll(def: BarrierDef, state: BarrierState, who: Crosser): nu
   return DOOR_OPEN_TOLL_UNITS;
 }
 
+/** Whether a walker stands on a door's floor and on the side of the room it closes. */
+const standsInRoom = (def: BarrierDef, at: Vec3): boolean =>
+  def.room !== undefined && Math.abs(at.y - def.y) < DOOR_FLOOR_UNITS && insideRoom(def, def.room, at);
+
 /** The distance from a point to a box on the plan (0 inside it). */
 function distanceToBox(box: BarrierBox, at: Vec3): number {
   const dx = Math.max(box.minX - at.x, 0, at.x - box.maxX);
@@ -1495,7 +1499,10 @@ export class BotBrain {
     const who: Crosser = { zombie: self.team === ZOMBIE_TEAM, held: base.held(self.id), powered: base.powered };
     return (env.world.map.barriers ?? []).map((def, index) => {
       if ((this.doorBans.get(index) ?? -Infinity) > env.tick) return Infinity;
-      return doorToll(def, base.barrierStates[index], who);
+      const state = base.barrierStates[index];
+      // Bots leave the Sandbox alone: to a survivor bot its shut door is a wall, unless it has to get out.
+      if (def.card === 'sandbox' && !who.zombie && !state.open && !standsInRoom(def, self.state)) return Infinity;
+      return doorToll(def, state, who);
     });
   }
 

@@ -102,6 +102,25 @@ function settle(heat: number, cool: number, random: () => number): ReactorState 
   return { kind: 'calm', heat, cool, next: Math.ceil((REACTOR_REST_SECONDS + random() * 60) * TICK_RATE) };
 }
 
+/** The creature calms at once, and stays cool for a while. */
+export const calmReactor = (random: () => number): ReactorState => settle(0, REACTOR_COOL_TICKS, random);
+
+/** The creature wakes hot, with its items on their spots. */
+function wake(heat: number, places: BaseRewards): ReactorState {
+  return {
+    kind: 'hot', heat: Math.max(HEAT_START, heat), game: null,
+    items: { boron: { kind: 'floor', at: places.boron }, reagent: { kind: 'floor', at: places.reagent }, sample: null },
+  };
+}
+
+/** Something shakes the creature: calm, it wakes hot at once; hot, it gains `heat`, short of overheating by it alone. */
+export function agitateReactor(
+  state: ReactorState, places: BaseRewards, heat: number,
+): { readonly state: ReactorState; readonly event: 'hot' | null } {
+  if (state.kind === 'calm') return { state: wake(state.heat, places), event: 'hot' };
+  return { state: { ...state, heat: Math.min(HEAT_MAX - 1, state.heat + heat) }, event: null };
+}
+
 export type ReactorPress = 'hit' | 'miss' | 'sample' | 'stable';
 
 export function pressReactor(
@@ -117,7 +136,7 @@ export function pressReactor(
       result: hit ? 'hit' : 'miss',
     };
   }
-  if (game.station === 'core') return { state: settle(0, REACTOR_COOL_TICKS, random), result: 'stable' };
+  if (game.station === 'core') return { state: calmReactor(random), result: 'stable' };
   return {
     state: {
       ...state, heat: Math.max(5, state.heat - 25), game: null,
@@ -134,13 +153,7 @@ export function stepReactor(
     if (state.next > 1) {
       return { state: { ...state, next: state.next - 1, cool: Math.max(0, state.cool - 1), heat: Math.max(0, state.heat - HEAT_COOL_PER_SECOND / TICK_RATE) }, event: null };
     }
-    return {
-      state: {
-        kind: 'hot', heat: Math.max(HEAT_START, state.heat), game: null,
-        items: { boron: { kind: 'floor', at: places.boron }, reagent: { kind: 'floor', at: places.reagent }, sample: null },
-      },
-      event: 'hot',
-    };
+    return { state: wake(state.heat, places), event: 'hot' };
   }
   const game = keepGame ? state.game : null;
   const heat = state.heat + HEAT_RISE_PER_SECOND * (game ? HEAT_PLAY_SHARE : 1) / TICK_RATE;

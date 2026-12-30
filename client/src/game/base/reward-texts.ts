@@ -7,8 +7,8 @@ export interface RewardNotice {
   readonly tone: 'info' | 'good' | 'warn' | 'bad';
 }
 
-/** Portuguese notice for a reward event, or null when it belongs to another player. */
-export function rewardNotice(event: RewardEvent, viewer: number): RewardNotice | null {
+/** Portuguese notice for a reward event, or null when it belongs to another player. `specimen` names the reactor's creature. */
+export function rewardNotice(event: RewardEvent, viewer: number, specimen: string): RewardNotice | null {
   switch (event.kind) {
     case 'armed':
       return event.target === viewer ? notice(`Arma: ${WEAPONS[event.weapon].name}`, 'good') : null;
@@ -37,21 +37,36 @@ export function rewardNotice(event: RewardEvent, viewer: number): RewardNotice |
       return event.target === viewer ? notice('O cachorro farejou outra branch e foi embora', 'warn') : null;
     case 'reactor':
       return event.phase === 'hot'
-        ? notice('O reator está esquentando e o ser acordou! Pegue boro e reagente. Agitado, ele traz desastres mais rápidos.', 'warn')
+        ? notice(`${specimen} acordou no reator! Pegue boro e reagente. Agitado, ele traz desastres mais rápidos.`, 'warn')
         : notice('O reator passou do limite! Blackout e vazamento radioativo.', 'bad');
     case 'reactor-item':
       return event.target === viewer ? notice(`Você pegou: ${itemName(event.item)}`, 'good') : null;
     case 'reactor-game':
       if (event.target !== viewer) return null;
       switch (event.phase) {
-        case 'started': return notice(event.station === 'tank' ? 'Injete no ritmo do ser' : 'Desça as barras de controle', 'info');
+        case 'started': return notice(event.station === 'tank' ? `Injete no ritmo de ${specimen}` : 'Desça as barras de controle', 'info');
         case 'hit': return notice('Acertou o ritmo do reator.', 'good');
         case 'miss': return notice('O ponteiro passou do verde. O reator esquentou.', 'warn');
-        case 'sample': return notice('O ser se acalmou. Leve a amostra e o boro ao reator.', 'good');
+        case 'sample': return notice(`${specimen} se acalmou. Leve a amostra e o boro ao reator.`, 'good');
         case 'stable': return notice('Reator estável! OOM Killer sem superaquecer por 120 s e você imune por 60 s. Os desastres voltam ao ritmo normal.', 'good');
       }
+    case 'sandbox':
+      return sandboxNotice(event.phase, event.target === viewer, specimen);
     default:
       return assertNever(event);
+  }
+}
+
+/** The Escalonador: everybody hears how it ended, only the player how it goes. */
+function sandboxNotice(phase: Extract<RewardEvent, { kind: 'sandbox' }>['phase'], own: boolean, specimen: string): RewardNotice | null {
+  switch (phase) {
+    case 'won': return notice(own
+      ? `Sandbox em sono profundo e ${specimen} se acalmou no reator. Você está imune por 60 s, com munição perfurante.`
+      : `A Sandbox dorme fundo e ${specimen} se acalmou no reator.`, 'good');
+    case 'lost': return notice(`Os processos da Sandbox acordaram! ${specimen} se agitou no reator.`, 'bad');
+    case 'started': return own ? notice('Escalonador: aperte na lâmpada sobre quem está acordando', 'info') : null;
+    case 'hit': return own ? notice('Voltou a dormir. Outro está acordando e a lâmpada acelerou.', 'good') : null;
+    case 'miss': return own ? notice('Errou o processo. No terceiro erro todos acordam.', 'warn') : null;
   }
 }
 
@@ -66,8 +81,27 @@ function assertNever(value: never): never {
 /** How near the hidden find must be, horizontally, before its soft chime plays once (a tuning value, in units). */
 export const FIND_CHIME_UNITS = 220;
 
+export interface SandboxBanner {
+  readonly title: string;
+  readonly subtitle: string;
+  /** A win, or the loss that everybody pays. */
+  readonly tone: 'gain' | 'other';
+}
+
+/** The big banner for how the Escalonador ended, or null for every other reward event. */
+export function sandboxBanner(event: RewardEvent, specimen: string): SandboxBanner | null {
+  if (event.kind !== 'sandbox') return null;
+  if (event.phase === 'won') return { title: 'Processos em suspensão', subtitle: `Sandbox em sono profundo, ${specimen} se acalmou`, tone: 'gain' };
+  if (event.phase === 'lost') return { title: 'A Sandbox acordou', subtitle: `${specimen} se agitou no reator`, tone: 'other' };
+  return null;
+}
+
 /** Sounds the rewards make, as the client's `Sfx` plays them. */
 export type RewardSound = 'deploy' | 'loot' | 'pickup' | 'rumble' | 'boom' | 'beep' | 'denied' | 'click' | 'fanfare';
+
+const SANDBOX_SOUND: Record<Extract<RewardEvent, { kind: 'sandbox' }>['phase'], RewardSound> = {
+  started: 'click', hit: 'beep', miss: 'denied', won: 'fanfare', lost: 'boom',
+};
 
 /** The sound an event makes for everybody near it, or null for the events that only write a notice. */
 export function rewardSound(event: RewardEvent): RewardSound | null {
@@ -78,6 +112,7 @@ export function rewardSound(event: RewardEvent): RewardSound | null {
     case 'dog-left': return null;
     case 'reactor': return event.phase === 'hot' ? 'rumble' : 'boom';
     case 'reactor-item': return 'pickup';
+    case 'sandbox': return SANDBOX_SOUND[event.phase];
     case 'reactor-game':
       switch (event.phase) {
         case 'started': return 'click';
@@ -96,6 +131,7 @@ export function rewardSpot(event: RewardEvent, places: BaseRewards): Vec3 | null
     case 'cache': return places.caches[event.cache]?.at ?? null;
     case 'reactor': return places.core;
     case 'reactor-game': return places[event.station];
+    case 'sandbox': return places.sandbox.console;
     default: return null;
   }
 }

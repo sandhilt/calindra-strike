@@ -9,6 +9,7 @@ import * as models from './base-reward-models.ts';
 import { disposeMeshes } from './dispose-meshes.ts';
 import { glowMaterial } from './glow.ts';
 import { DEFAULT_QUALITY, QUALITY, type QualityProfile } from './quality.ts';
+import { SandboxView } from './sandbox-view.ts';
 import { SpecimenView, agitation } from './creatures/specimen-view.ts';
 
 /** A decoded snapshot. An optional scene age in seconds also permits a paused first frame. */
@@ -86,6 +87,7 @@ export class RewardsView {
   private readonly glow = mesh('reward-core-glow', this.assembly.fuel, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
   private readonly dogs: RewardDogs;
   private readonly specimen: SpecimenView;
+  private readonly sandbox: SandboxView;
   private readonly pose = new THREE.Object3D();
   private glass?: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>;
   private coreGlass?: ReturnType<typeof reactorGlass>;
@@ -146,13 +148,15 @@ export class RewardsView {
       this.tank, this.core, this.rods);
     this.dogs = new RewardDogs(this.group, this.paint);
     this.specimen = new SpecimenView(places.tank);
-    this.group.add(this.specimen.group);
+    this.sandbox = new SandboxView(places.sandbox, profile);
+    this.group.add(this.specimen.group, this.sandbox.group);
     this.setQuality(profile);
   }
 
   /** Share the scenery's neon wash budget. Performance uses the opaque inner walls and luminous fuel. */
   setQuality(profile: QualityProfile): void {
     this.specimen.setSkin(profile.neonWash);
+    this.sandbox.setQuality(profile);
     if (this.disposed || profile.neonWash === !!this.glass) return;
     if (!profile.neonWash) {
       this.dropLayers();
@@ -190,6 +194,7 @@ export class RewardsView {
     this.wards(picture.patients, eye);
     this.machines(picture.reactor, heat, eye);
     this.creature(picture, step, heat, eye);
+    this.sandbox.update({ specimen: picture.specimen, sandbox: picture.sandbox, seconds: this.seconds }, step, eye);
     const waiting = this.find(picture.boon, eye);
     this.dogs.update(picture.dogs, waiting, step, this.seconds, eye, RANGE_UNITS);
   }
@@ -327,6 +332,7 @@ export class RewardsView {
     if (this.disposed) return;
     this.disposed = true;
     this.specimen.dispose();
+    this.sandbox.dispose();
     this.group.removeFromParent();
     this.dropLayers();
     this.group.traverse((obj) => {

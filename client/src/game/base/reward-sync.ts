@@ -1,5 +1,5 @@
 import {
-  needlePosition, readRewards, REACTOR_HITS, REACTOR_ZONE, TICK_RATE,
+  needlePosition, readRewards, sandboxOccupants, REACTOR_HITS, REACTOR_ZONE, SANDBOX_HITS, SANDBOX_MISSES, SPECIMEN_NAMES, TICK_RATE,
   type BaseRewards, type RewardEvent, type RewardRows, type RewardState,
 } from '@calindra-strike/shared';
 
@@ -61,10 +61,11 @@ export class RewardSync {
 
 /**
  * What the viewer sees of the rewards: their buffs in whole remaining seconds (rounded up, so an active buff never shows
- * zero), the reactor's heat while hot, the items they carry, and the needle only while they play it. Empty at rest.
+ * zero), the reactor's heat while hot, the items they carry, and the needle or the Escalonador's counts only while they
+ * play. Empty at rest.
  */
 export function rewardHud(state: RewardState | null, viewer: number): RewardHudData {
-  if (!state?.active) return { buffs: [], heat: null, carrying: [], needle: null };
+  if (!state?.active) return { buffs: [], heat: null, carrying: [], needle: null, scheduler: null };
   const buffs = state.buffs.find((entry) => entry.id === viewer)?.time;
   const activeBuffs = buffs ? (Object.entries(buffs) as [keyof typeof buffs, number][])
     .filter(([, ticks]) => ticks > 0)
@@ -78,7 +79,24 @@ export function rewardHud(state: RewardState | null, viewer: number): RewardHudD
   const needle = game?.player === viewer
     ? { at: needlePosition(game.phase), green: game.green, zone: REACTOR_ZONE, hits: game.hits, needed: REACTOR_HITS }
     : null;
-  return { buffs: activeBuffs, heat: state.reactor.kind === 'hot' ? state.reactor.heat : null, carrying, needle };
+  const { sandbox } = state;
+  // Which creature sleeps in the tube under the lamp; whether it is the one stirring is for the eyes, in the room.
+  const scheduler = sandbox.kind === 'game' && sandbox.player === viewer
+    ? {
+        creature: SPECIMEN_NAMES[sandboxOccupants(state.specimen)[sandbox.lamp]],
+        hits: sandbox.hits, needed: SANDBOX_HITS, misses: sandbox.misses, allowed: SANDBOX_MISSES,
+      }
+    : null;
+  return { buffs: activeBuffs, heat: state.reactor.kind === 'hot' ? state.reactor.heat : null, carrying, needle, scheduler };
+}
+
+export interface SchedulerHud {
+  /** The creature of the tube under the lamp. */
+  readonly creature: string;
+  readonly hits: number;
+  readonly needed: number;
+  readonly misses: number;
+  readonly allowed: number;
 }
 
 export interface RewardNeedleHud {
@@ -96,4 +114,5 @@ export interface RewardHudData {
   readonly heat: number | null;
   readonly carrying: readonly ('boron' | 'reagent' | 'sample')[];
   readonly needle: RewardNeedleHud | null;
+  readonly scheduler: SchedulerHud | null;
 }

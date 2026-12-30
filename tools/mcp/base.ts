@@ -19,7 +19,7 @@ import { describeRewards, rewardChoiceFor, rewardUseOf, type RewardUse } from '.
 type Relative = (p: { x: number; z: number }) => { distance: number | null; bearingDeg: number | null };
 
 /** The card kinds in the words an agent reads: their Portuguese names, as the game's texts say them. */
-const CARD_NAME: Readonly<Record<CardId, string>> = { blue: 'azul', red: 'vermelho', yellow: 'amarelo', master: 'root' };
+const CARD_NAME: Readonly<Record<CardId, string>> = { blue: 'azul', red: 'vermelho', yellow: 'amarelo', master: 'root', sandbox: 'Sandbox' };
 
 /** The room names in the words the game writes them (the map holds them without accents). */
 const ROOM_NAME: Readonly<Record<string, string>> = { armazem: 'armazém', laboratorio: 'laboratório', necroterio: 'necrotério' };

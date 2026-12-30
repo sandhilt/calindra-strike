@@ -61,6 +61,7 @@ function restingState(map: MapDef, over: Partial<RewardState> = {}): RewardState
     caches: rewards.caches.map(() => 0),
     boon: null,
     reactor: { kind: 'calm', heat: 0, cool: 0 },
+    sandbox: { kind: 'asleep' },
     coreReady: false,
     patients: 0,
     buffs: [],
@@ -154,7 +155,7 @@ describe('base.rewards perception', () => {
     assert.equal(view.carried, undefined);
     assert.equal(view.reactor, undefined);
 
-    const expected = rewardChoice(places, state, { id: 1, x: self.x, y: self.y, z: self.z, alive: true, zombie: false, onFoot: true });
+    const expected = rewardChoice(places, state, { id: 1, x: self.x, y: self.y, z: self.z, alive: true, zombie: false, onFoot: true, ill: false });
     assert.equal(expected?.answer.kind, 'arm');
 
     // A locker on cooldown is no longer the answer: the next locker in reach (50 units away here) takes its place.

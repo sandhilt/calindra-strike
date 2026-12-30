@@ -3,7 +3,6 @@ import {
   BOON_KINDS, DOG_TICKS, readRewards, SPECIMEN_NAMES, TICK_RATE, type BaseRewards, type BoonKind, type RewardRows, type SandboxState, type Vec3,
 } from '@calindra-strike/shared';
 import { BASE_SANDBOX } from '../../../shared/src/maps/base/sandbox.ts';
-import { SandboxView } from '../game/render/sandbox-view.ts';
 import { RewardsView, type RewardPicture } from '../game/render/base-rewards.ts';
 import type { QualityProfile } from '../game/render/quality.ts';
 import type { FlyPose } from './fly-camera.ts';
@@ -126,44 +125,32 @@ export function rewardPicture(pick: RewardPick, places: BaseRewards, seconds: nu
     const t = Math.floor(seconds * 10) / 10;
     rows.d = [[STAND_IN_ID, friend.x + 42, friend.y, friend.z + 18 * Math.sin(t * 2), DOG_TICKS]];
   }
-  return { ...readRewards(rows, places), seconds };
+  const picture = readRewards(rows, places);
+  return { ...picture, sandbox: SANDBOX_STATES[pick] ?? picture.sandbox, seconds };
 }
 
 export class ScenarioRewards {
   private readonly view: RewardsView;
-  private readonly sandbox: SandboxView;
   private readonly places: BaseRewards;
-  private readonly root = new THREE.Group();
   private seconds = 0;
 
   constructor(places: BaseRewards, profile: QualityProfile) {
     this.places = places;
     this.view = new RewardsView(places, profile);
-    this.sandbox = new SandboxView(BASE_SANDBOX, profile);
-    this.root.add(this.view.group, this.sandbox.group);
   }
 
-  get group() { return this.root; }
+  get group() { return this.view.group; }
 
   update(pick: RewardPick, dt: number, eye: Vec3, friend?: Vec3, specimen = 0): void {
     this.seconds += dt;
-    const state = SANDBOX_STATES[pick];
-    if (state) {
-      this.view.update(rewardPicture('none', this.places, this.seconds, friend, specimen), dt, eye);
-      this.sandbox.update({ specimen, sandbox: state, seconds: this.seconds }, dt, eye);
-      return;
-    }
-    this.sandbox.group.visible = false;
     this.view.update(rewardPicture(pick, this.places, this.seconds, friend, specimen), dt, eye);
   }
 
   setQuality(profile: QualityProfile): void {
     this.view.setQuality(profile);
-    this.sandbox.setQuality(profile);
   }
 
   dispose(): void {
     this.view.dispose();
-    this.sandbox.dispose();
   }
 }

@@ -142,6 +142,7 @@ import {
   type Lift,
   type LiftOrder,
   type UseChoice,
+  SPECIMEN_NAMES,
 } from '@calindra-strike/shared';
 import { baseTableOf, baseViewOf, lowestFloorOf, type BaseView } from './base/sync.ts';
 import { escapeAnswerLine, missingLine, pickUseLine, type UseLine } from './base/escape-prompts.ts';
@@ -164,7 +165,7 @@ import {
 import { RewardSync, rewardHud } from './base/reward-sync.ts';
 import { rewardPrompt } from './base/reward-prompts.ts';
 import {
-  armingLine, findChime, rewardChips, rewardNotice, rewardSound, rewardSpot, type RewardSound,
+  armingLine, findChime, rewardChips, rewardNotice, rewardSound, rewardSpot, sandboxBanner, type RewardSound,
 } from './base/reward-texts.ts';
 import { CAB_NOTICE_MS, cabLine, callLine, canCallCab, inCabOf, LIFT_ANSWER_WINDOW_MS, LIFT_CALL_REACH_UNITS, usePrompt, zombiePanelLine, type CallState } from './base/prompts.ts';
 import { accessGranted, askingName, BLACKOUT_CAPTION, blackoutCountdown, CARD_META, cardPicked, deniedText, liftRefusalText, POWER_BACK_CAPTION, spotName, stopName } from './base/texts.ts';
@@ -2573,6 +2574,7 @@ export class ClientGame {
     if (!places || !state || !this.rewardsView) {
       if (this.rewardsView) this.rewardsView.group.visible = false;
       this.hud.setRewardNeedle(null);
+      this.hud.setSchedulerPanel(null);
       this.hud.setRewardChips([]);
       this.hud.setObjective(null);
       return;
@@ -2581,6 +2583,7 @@ export class ClientGame {
     this.rewardsView.update(state, dt, this.camera.position);
     const hud = rewardHud(state, this.alive && !this.spectator ? this.myId : -1);
     this.hud.setRewardNeedle(hud.needle);
+    this.hud.setSchedulerPanel(hud.scheduler);
     this.hud.setRewardChips(rewardChips(hud));
     this.hud.setObjective(armingLine({
       survivor: this.survivorOnBase(), pistolOnly: this.me.primary === WEAPON.HAMMER, active: state.active,
@@ -2603,8 +2606,11 @@ export class ClientGame {
   private onRewardEvent(ev: RewardEvent): void {
     const places = this.map.rewards;
     if (!places) return;
-    const notice = rewardNotice(ev, this.myId);
+    const specimen = SPECIMEN_NAMES[this.rewards.latest?.specimen ?? 0];
+    const notice = rewardNotice(ev, this.myId, specimen);
     if (notice) this.hud.info(notice.text, NOTICE_COLOUR[notice.tone]);
+    const banner = sandboxBanner(ev, specimen);
+    if (banner) this.hud.announceSandbox(banner);
     const sound = rewardSound(ev);
     const own = 'target' in ev && ev.target === this.myId;
     if (sound && (own || !OWN_REWARD_SOUNDS.has(sound))) this.playRewardSound(sound, rewardSpot(ev, places), this.serverNow());
@@ -2634,6 +2640,7 @@ export class ClientGame {
     if (!places || !state || !this.alive || this.spectator) return null;
     const user = {
       id: this.myId, x: s.x, y: s.y, z: s.z, alive: true, zombie: this.myTeam === ZOMBIE_TEAM, onFoot: !s.fallen && !s.dropping,
+      ill: s.coughing,
     };
     return rewardPrompt(places, state, user, this.controlLabels.use);
   }

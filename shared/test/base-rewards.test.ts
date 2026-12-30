@@ -14,7 +14,7 @@ import { rewardChoice } from '../src/base/rewards-interactions.ts';
 import { readRewards, rewardRows, type RewardRows } from '../src/base/rewards-wire.ts';
 
 const origin = { x: 0, y: 0, z: 0 };
-const player = { ...origin, id: 1, alive: true, onFoot: true, zombie: false };
+const player = { ...origin, id: 1, alive: true, onFoot: true, zombie: false, ill: false };
 const clear = () => true;
 const first = () => 0;
 const last = () => 0.999;

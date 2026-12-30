@@ -1,5 +1,0 @@
-export default [['keep',"p.spill.next=p.zap.next=p.vent.next=p.gas.next=p.core.next=1e9;p.zs.forEach(z=>z.wait=1e9);p.boon.next=1e9;p.air1.jet.next=p.air1.heli.next=1e9;"+`const f=p.tankF;f.v=100;p.HC.s='called';p.HC.t=0;put('patio',-540,700,0,0);p.run(.2);const a=f.v;for(let i=0;i<60&&p.HC.s!=='ok';i++){p.crash.heli.phase=0;if(p.HC.s==='gone')p.HC.s='called';p.run(1)}return [a,p.HC.s,f.v]`],
-['first',`let bad=0,later=0;const ride=()=>{p.crash.heli.phase=0;p.HC.s='called';p.HC.t=12;p.run(.1);p.run(.05);return p.HC.s==='gone'};
- for(let i=0;i<25;i++){p.roundStart();if(ride())bad++;if(ride())later++}return {bad,later,of:25}`],
-['blast',"p.spill.next=p.zap.next=p.vent.next=p.gas.next=p.core.next=1e9;p.zs.forEach(z=>z.wait=1e9);p.boon.next=1e9;p.air1.jet.next=p.air1.heli.next=1e9;"+`let boom=0,n=0;Math.imul;put('patio',-540,700,0,0);for(let i=0;i<200;i++){p.HC.s='ok';p.HC.next=0;p.run(1/60);if(p.HC.s==='critical')boom++;if(p.HC.s!=='ok')n++}return [boom,n]`],
-['sat',`return [p.SAT.MIN,p.SAT.MAX]`]];

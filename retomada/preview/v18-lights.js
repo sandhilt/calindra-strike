@@ -1,7 +1,0 @@
-// mine lanterns on old wiring: some hold, some stutter, some die for a while, and now and then a whole stretch goes out
-const mineOut={next:40,on:false};lanterns.forEach((q,i)=>{const h=(i*.618)%1;Object.assign(q,{kind:h<.25?0:h<.65?1:2,st:'on',n:1+h*9,v:1,i:q.l.intensity,z0:q.l.p.z,x0:q.l.p.x})});
-const mineFail=()=>{const p=walk&&me.y<-800?me:cam.position;let n=0;for(const q of lanterns){const d=Math.hypot(q.x0-p.x,q.z0-p.z);if(d<1100){q.st='wait';q.n=.15+d/520;q.off=6+Math.random()*3;n++}}if(n)play('powerDown',.35);return n};
-const mineLight=(dt,t)=>{const here=walk&&me.y<-800&&MINE.some(q=>me.x>q[0]*K&&me.x<q[2]*K&&me.z>q[1]*K&&me.z<q[3]*K);if(here&&(mineOut.next-=dt)<=0){mineOut.next=35+Math.random()*40;mineFail()}
- for(const q of lanterns){if((q.n-=dt)<=0){if(q.st==='wait'){q.st='off';q.n=q.off}else if(q.st==='off'){q.st='back';q.n=.5+Math.random()*1.1;if(here&&Math.hypot(q.x0-me.x,q.z0-me.z)<330)play('spark',.12)}else if(q.st==='on'){q.st='stut';q.n=q.kind?.35+Math.random()*1.3:.12}else if(q.st==='stut'&&q.kind===2&&Math.random()<.7){q.st='off';q.n=3+Math.random()*8}else{q.st='on';q.n=(q.kind?2.5:12)+Math.random()*(q.kind===1?6:12)}}
-  const shaky=q.st==='stut'||q.st==='back',w=q.st==='off'?0:shaky?(Math.sin(t*(31+q.x0%7)+q.z0)+Math.sin(t*53+q.x0)>.1?.95:.08):.93+.07*Math.sin(t*2.3+q.x0);q.v+=(w-q.v)*Math.min(1,dt*30);q.l.intensity=q.i*q.v;q.m.color.setRGB(.045+.955*q.v,.04+.72*q.v,.035+.38*q.v)}};
-btn('opts','Falhar luzes da mina',()=>say(mineFail()?'As luzes da mina falharam':'Vá até a mina para ver as luzes falharem',3));

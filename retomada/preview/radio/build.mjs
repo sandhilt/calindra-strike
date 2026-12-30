@@ -1,3 +1,0 @@
-import { createRequire } from 'node:module';import { pathToFileURL } from 'node:url';
-const root='/home/sandhilt/workspace/calindra-strike-zombie/client/',req=createRequire(root+'package.json'),{build}=await import(pathToFileURL(req.resolve('vite')).href),here=import.meta.dirname;
-await build({configFile:false,root:here,logLevel:'warn',publicDir:false,resolve:{alias:[{find:'@calindra-strike/shared',replacement:'/home/sandhilt/workspace/calindra-strike-zombie/shared/src/index.ts'}]},build:{outDir:here+'/out',emptyOutDir:false,minify:true,lib:{entry:here+'/song-entry.ts',name:'BaseSong',formats:['iife'],fileName:()=>'song.js'}}});

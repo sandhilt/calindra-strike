@@ -112,3 +112,16 @@ test('the desert floor covers the outside and leaves the yard to the map', (t) =
   for (const mine of map.hazards!.mines) assert.ok(covered(mine.x, mine.z));
   for (const [x, z] of [[0, 0], [700, 290], [-2300, 1800]]) assert.ok(!covered(x, z));
 });
+
+test('the fuel cistern fills its solid box and stays inside it', (t) => {
+  const view = new BaseDressingView();
+  t.after(() => view.dispose());
+  for (const side of [1, -1]) {
+    const [x, z] = [-931 * side, -1092 * side];
+    const solid = map.boxes.find((b) => b.solid && !b.visible && b.mat === 'metal' && b.min.x < x && b.max.x > x && b.min.z < z && b.max.z > z)!;
+    const bounds = new THREE.Box3().setFromPoints(vertices(view.group).filter((p) => p.y >= 0 && Math.hypot(p.x - x, p.z - z) < 120));
+    assert.ok(bounds.min.y === 0 && bounds.max.y > solid.max.y);
+    assert.ok(bounds.min.x > solid.min.x - 1 && bounds.max.x < solid.max.x + 1);
+    assert.ok(bounds.min.z > solid.min.z - 1 && bounds.max.z < solid.max.z + 1);
+  }
+});

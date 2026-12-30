@@ -66,7 +66,8 @@ function cover(b: BaseGeometry): void {
     [-565, -458, -295, -322, 74], [-1247, -616, -1133, -344, 132],
     [796, -640, 944, -560, 64], [1210, -1264, 1290, -1116, 64],
   ]) b.box(x1, 0, z1, x2, height, z2, OLIVE, { ghost: true, hidden: true, mat: 'metal' });
-  b.box(-740, 0, -812, -590, 78, -748, OLIVE, { ghost: true, mat: 'metal' });
+  // The fuel cistern: the client's base dressing draws it.
+  b.box(-740, 0, -812, -590, 78, -748, OLIVE, { ghost: true, hidden: true, mat: 'metal' });
 
   for (const [x, z, top] of [
     [92, -600, 40], [134, -596, 40], [112, -598, 78], [620, -700, 40],

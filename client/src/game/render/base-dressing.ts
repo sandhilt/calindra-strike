@@ -118,6 +118,57 @@ function razorWire(): THREE.BufferGeometry {
   return wire;
 }
 
+const CISTERN = { x: -931, z: -1092, axisY: 46, radius: 28, length: 132 } as const;
+const TANK_PAINT = 0xa9aca0;
+const CRADLE_COLOR = 0x3f4a2e;
+const BAND_COLOR = 0x2b2e2a;
+const PIPE_COLOR = 0xc8472f;
+const STENCIL_COLOR = '#a3201a';
+const STENCIL_WIDTH_UNITS = 84;
+const STENCIL_HEIGHT_UNITS = 20;
+
+/** A fuel cistern lying on two cradles in the yard, over its solid box: domed ends, bands, a filler cap and an outlet pipe. */
+function fuelCistern(b: ColoredBuilder): void {
+  const { x, z, axisY, radius, length } = CISTERN;
+  b.cylinder(radius, radius, length, 26, TANK_PAINT, { x, y: axisY, z, rz: HALF_PI });
+  for (const end of [-1, 1]) {
+    b.add(new THREE.SphereGeometry(radius, 20, 12).scale(0.32, 1, 1), TANK_PAINT, { x: x + end * length / 2, y: axisY, z });
+    b.box(10, 24, 50, CRADLE_COLOR, { x: x + end * 44, y: 12, z });
+    b.cylinder(radius + 1, radius + 1, 4, 26, BAND_COLOR, { x: x + end * 44, y: axisY, z, rz: HALF_PI });
+  }
+  b.cylinder(8, 8, 10, 16, BAND_COLOR, { x, y: 76, z });
+  b.cylinder(2.5, 2.5, 60, 10, PIPE_COLOR, { x: x + 60, y: 30, z: z + 27 });
+}
+
+/** The word on both flanks of the cistern. The plane touches the round tank only along its middle, so it never fights it. */
+function cisternStencil(): THREE.BufferGeometry {
+  const { x, z, axisY, radius } = CISTERN;
+  const flank = (turn: number) => new THREE.PlaneGeometry(STENCIL_WIDTH_UNITS, STENCIL_HEIGHT_UNITS)
+    .translate(0, 0, radius + 1.6).rotateY(turn).translate(x, axisY, z);
+  const flanks = [flank(0), flank(Math.PI)];
+  const both = mergeGeometries(flanks, false);
+  for (const each of flanks) each.dispose();
+  if (!both) throw new Error('Cannot merge the cistern stencil');
+  return onBothHalves(both);
+}
+
+function stencilTexture(text: string): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 122;
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = STENCIL_COLOR;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = '700 98px "Saira Condensed", "Arial Narrow", Arial, sans-serif';
+  g.fillText(text, 256, 61, 500);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 const SAND_COLOR = 0x9c8b6c;
 /** The sand runs under the feet of the nearest mountains, which stand on a circle of 4300 units. */
 const SAND_HALF_UNITS = 4400;
@@ -160,10 +211,12 @@ export class BaseDressingView {
   constructor() {
     this.group.name = 'base-dressing';
     this.add('dressing-sand', desertFloor(), new THREE.MeshStandardMaterial({ color: SAND_COLOR, roughness: 1 }));
-    this.add('dressing-body', built(minefieldEdge), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
+    this.add('dressing-body', built(minefieldEdge, fuelCistern), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
     this.add('dressing-lit', built(fuelRods), new THREE.MeshBasicMaterial({ vertexColors: true }));
     this.add('dressing-water', built(waterSheet),
       new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: WATER_OPACITY, depthWrite: false }));
+    this.add('dressing-stencil', cisternStencil(),
+      new THREE.MeshStandardMaterial({ map: stencilTexture('INFLAMÁVEL'), transparent: true, depthWrite: false, roughness: 0.9 }));
     const wire = new THREE.LineSegments(onBothHalves(razorWire()), new THREE.MeshStandardMaterial({ color: WIRE_COLOR, metalness: 0.3, roughness: 0.6 }));
     wire.name = 'dressing-wire';
     this.group.add(wire);
@@ -172,6 +225,7 @@ export class BaseDressingView {
   dispose(): void {
     for (const mesh of this.group.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) {
       mesh.geometry.dispose();
+      if (mesh.material instanceof THREE.MeshStandardMaterial) mesh.material.map?.dispose();
       mesh.material.dispose();
     }
     this.group.clear();

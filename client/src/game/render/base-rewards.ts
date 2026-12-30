@@ -16,6 +16,9 @@ export interface RewardPicture extends RewardState {
   readonly seconds?: number;
 }
 
+/** The tinted glass of the specimen tank, and how thin its tint gets when the creature lights up, so the neon shows through (tuning). */
+const TANK_GLASS_OPACITY = 0.29;
+const TANK_GLASS_LIT_OPACITY = 0.12;
 const RANGE_UNITS = 1400;
 const WARD_RANGE_UNITS = 1100;
 const COLORS: Record<BoonKind, number> = {
@@ -162,7 +165,7 @@ export class RewardsView {
     this.core.add(this.coreGlass);
     const radius = models.GLASS_RADIUS;
     this.glass = mesh('reward-glass', new THREE.CylinderGeometry(radius, radius, models.GLASS_HEIGHT, 32, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0x64cbae, roughness: 0.18, transparent: true, opacity: 0.29, depthWrite: false }));
+      new THREE.MeshStandardMaterial({ color: 0x64cbae, roughness: 0.18, transparent: true, opacity: TANK_GLASS_OPACITY, depthWrite: false }));
     this.glass.position.copy(this.places.tank);
     this.glass.position.y += models.GLASS_MIDDLE;
     const geo = new THREE.BufferGeometry();
@@ -303,6 +306,7 @@ export class RewardsView {
     if (!near) return;
     this.specimen.show(picture.specimen);
     this.specimen.update(this.seconds, dt, agitation(picture.reactor.kind === 'hot', heat));
+    if (this.glass) this.glass.material.opacity = TANK_GLASS_OPACITY + (TANK_GLASS_LIT_OPACITY - TANK_GLASS_OPACITY) * this.specimen.glow;
   }
 
   private dropLayers(): void {

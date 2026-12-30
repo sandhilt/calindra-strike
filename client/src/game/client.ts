@@ -151,6 +151,7 @@ import { escapeRideCameraPose } from './base/escape-camera.ts';
 import { CrowdGate, crowdShare, escapeNotice, HARM_CAUSE, HARM_SHOW_MS, NOTICE_COLOUR, type EscapeNotice } from './base/escape-texts.ts';
 import { viewerUnderwater } from './base/underwater.ts';
 import { EscapeScene } from './render/base-escape-scene.ts';
+import { turretRound } from './render/base-turrets.ts';
 import { HazardsView } from './render/base-hazards.ts';
 import { RewardsView } from './render/base-rewards.ts';
 import {
@@ -239,7 +240,7 @@ import type { GroundAt } from './render/debris-sim.ts';
 import { Wader } from './wading.ts';
 import { Effects } from './render/effects.ts';
 import { remoteShotOrigin, ShotFx } from './render/shot-fx.ts';
-import { SUPPRESSED_FLASH_SCALE } from './render/fx-tuning.ts';
+import { SUPPRESSED_FLASH_SCALE, TURRET_ROUND } from './render/fx-tuning.ts';
 import { FPS_HINT_TEXT, FpsHintWatch } from './fps-hint.ts';
 import { LightRt, readGpuFacts } from './render/light-rt.ts';
 import { QUALITY, renderPixelRatio, type Quality } from './render/quality.ts';
@@ -2641,7 +2642,7 @@ export class ClientGame {
     const now = this.serverNow();
     if (e.k === 'escape') this.escape.takeOff(now, e.ids.includes(this.myId));
     if (e.k === 'turret-fired') {
-      this.playTurretShot(e.index, now);
+      this.playTurretShot(e.index, e.target, now);
       return;
     }
     const notice: EscapeNotice | null = escapeNotice(e, this.myId);
@@ -2674,10 +2675,17 @@ export class ClientGame {
     }
   }
 
-  /** A turret's shot, heard where the turret stands and quieter the farther the viewer is from it. */
-  private playTurretShot(index: number, now: number): void {
+  /** A turret's shot: a tracer to the zombie it hit, and its sound, quieter the farther the viewer is from the turret. */
+  private playTurretShot(index: number, target: number, now: number): void {
     const at = this.map.rescue?.turrets[index];
-    if (!at || !this.escapeCrowd.allow('turret', now)) return;
+    if (!at) return;
+    const feet = this.bodyFeet(target);
+    if (feet) {
+      const { muzzle, end } = turretRound(at, feet);
+      shotMuzzle.copy(muzzle);
+      this.effects.projectile(shotMuzzle, shotEnd.copy(end), shotMuzzle, TURRET_ROUND, this.fogVisibilityAt(shotMuzzle));
+    }
+    if (!this.escapeCrowd.allow('turret', now)) return;
     this.sfx.turretFire(at, crowdShare(Math.hypot(this.me.x - at.x, this.me.z - at.z)));
   }
 

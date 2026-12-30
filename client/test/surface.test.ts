@@ -52,6 +52,10 @@ test('roof siren beams are available on high and low only', () => {
   assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].fx.sirenBeams), ['high', 'low']);
 });
 
+test('turret fans are available on high and low only', () => {
+  assert.deepEqual(QUALITY_TIERS.filter((tier) => QUALITY[tier].fx.turretFan), ['high', 'low']);
+});
+
 test('hail particles are halved on low and absent on performance', () => {
   assert.deepEqual(QUALITY_TIERS.map((tier) => QUALITY[tier].hailParticles), [1, 0.5, 0]);
 });

@@ -215,7 +215,10 @@ export const SNIPER_VAPOR: ProjectileStyle = {
 
 export const SUPPRESSED_TRACER: ProjectileStyle = { ...TRACER, opacity: 0.3 };
 
-export const PROJECTILE_STYLES = [TRACER, SUPPRESSED_TRACER, BUCKSHOT, BELT_TRACER, BELT_ROUND, SNIPER_ROUND, SNIPER_VAPOR];
+/** A round of the base's turrets: the preview's yellow line, thicker than a rifle's because it is seen from across the yard. */
+export const TURRET_TRACER: ProjectileStyle = { ...TRACER, lengthUnits: 170, widthScale: 1.8, color: '#ffe680', opacity: 1 };
+
+export const PROJECTILE_STYLES = [TRACER, SUPPRESSED_TRACER, TURRET_TRACER, BUCKSHOT, BELT_TRACER, BELT_ROUND, SNIPER_ROUND, SNIPER_VAPOR];
 
 export interface ProjectilePattern {
   pelletsPerShot: number;
@@ -230,4 +233,5 @@ export interface ProjectileRule {
   accent?: { everyNthShot: number; pattern: ProjectilePattern };
 }
 
+export const TURRET_ROUND: ProjectilePattern = { pelletsPerShot: 1, style: TURRET_TRACER, aim: 'muzzle' };
 export const SINGLE_TRACER: ProjectilePattern = { pelletsPerShot: 1, style: TRACER, aim: 'muzzle' };

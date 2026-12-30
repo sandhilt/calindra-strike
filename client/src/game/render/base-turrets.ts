@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
+  TURRET_AIM_HEIGHT_UNITS,
   TURRET_ARM_TICKS,
   TURRET_FIRE_COOLDOWN_TICKS,
   TURRET_HEAT_MAX,
@@ -12,6 +13,7 @@ import {
   type TurretSide,
   type TurretState,
   type TurretsState,
+  type Vec3,
 } from '@calindra-strike/shared';
 import { DENSE_SHADE_DARK, DENSE_SHADE_LIT, type DenseEye, type DenseSource } from './dense-smoke.ts';
 import { DenseSmoke } from './dense-smoke-view.ts';
@@ -79,6 +81,14 @@ const BARREL_OFFSET_X = 5.2;
 const BARREL_OFFSET_Y = 1.5;
 const MUZZLE_FLASH_Z = -62.2;
 
+const MUZZLE_REACH_UNITS = 62;
+const FAN_COLOR = 0xff4b30;
+const FAN_OPACITY = 0.1;
+const FAN_Y_UNITS = 3;
+/** Two fans can cross, so each lies a little above the one before (units). */
+const FAN_STEP_UNITS = 0.4;
+const FAN_SEGMENTS = 20;
+
 const TURRET_SMOKE_BASE_SIZE = 32;
 const TURRET_SMOKE_RADIUS = 11;
 const TURRET_SMOKE_LOOK: SmokeLook = { rise: 95, maxAlpha: 0.62 };
@@ -111,6 +121,29 @@ interface TurretRig {
   flashLeft: number;
   hotLeft: number;
   barrelSign: -1 | 1;
+}
+
+/** One round of a turret, from the mouth of its barrels to the chest of the player whose feet are given. */
+export function turretRound(turret: TurretDef, feet: Vec3): { readonly muzzle: Vec3; readonly end: Vec3 } {
+  const end = { x: feet.x, y: feet.y + TURRET_AIM_HEIGHT_UNITS, z: feet.z };
+  const [dx, dy, dz] = [end.x - turret.x, end.y - turret.y, end.z - turret.z];
+  const share = MUZZLE_REACH_UNITS / Math.max(MUZZLE_REACH_UNITS, Math.hypot(dx, dy, dz));
+  return { muzzle: { x: turret.x + dx * share, y: turret.y + dy * share, z: turret.z + dz * share }, end };
+}
+
+/** The ground a turret covers: a fan of its firing arc and range, flat, with its point under the turret. */
+function buildFan({ homeYaw, halfArc, range }: TurretDef): THREE.BufferGeometry {
+  const points = [0, 0, 0];
+  const faces: number[] = [];
+  for (let i = 0; i <= FAN_SEGMENTS; i++) {
+    const yaw = homeYaw - halfArc + (2 * halfArc * i) / FAN_SEGMENTS;
+    points.push(-Math.sin(yaw) * range, 0, -Math.cos(yaw) * range);
+    if (i > 0) faces.push(0, i, i + 1);
+  }
+  const fan = new THREE.BufferGeometry();
+  fan.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  fan.setIndex(faces);
+  return fan;
 }
 
 interface ConsoleRig {
@@ -705,6 +738,8 @@ export class TurretsView {
   private readonly ownedMaterials: THREE.Material[] = [];
   private readonly ownedTextures: THREE.Texture[] = [];
   private smokeEnabled: boolean;
+  /** One fan per turret, empty on a tier without them. */
+  private readonly fans: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   private seconds = 0;
   private disposed = false;
 
@@ -717,10 +752,39 @@ export class TurretsView {
     this.smokeEnabled = profile.ventSmoke;
     this.turretRigs = turrets.map((def, index) => this.buildTurret(def, index));
     this.consoleRigs = consoles.map((def, index) => this.buildConsole(def, index, turrets));
+    this.setFans(profile.fx.turretFan);
+  }
+
+  private setFans(on: boolean): void {
+    if (on === this.fans.length > 0) return;
+    if (!on) {
+      this.dropFans();
+      return;
+    }
+    for (const { def } of this.turretRigs) {
+      const fan = new THREE.Mesh(buildFan(def), new THREE.MeshBasicMaterial({
+        color: FAN_COLOR, transparent: true, opacity: FAN_OPACITY, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      }));
+      fan.name = 'turret-fan';
+      fan.position.set(def.x, FAN_Y_UNITS + this.fans.length * FAN_STEP_UNITS, def.z);
+      fan.visible = false;
+      this.fans.push(fan);
+      this.group.add(fan);
+    }
+  }
+
+  private dropFans(): void {
+    for (const fan of this.fans) {
+      fan.removeFromParent();
+      fan.geometry.dispose();
+      fan.material.dispose();
+    }
+    this.fans.length = 0;
   }
 
   /** Switches smoke budgeting when the graphics tier changes, disposing active puffs immediately when off. */
   setQuality(profile: QualityProfile): void {
+    this.setFans(profile.fx.turretFan);
     this.smokeEnabled = profile.ventSmoke;
     if (!this.smokeEnabled) {
       for (const rig of this.turretRigs) this.dropSmoke(rig);
@@ -761,6 +825,9 @@ export class TurretsView {
         if (rig.hotLeft > 0) rig.hotLeft = Math.max(0, rig.hotLeft - step);
       }
       rig.flash.visible = rig.flashLeft > 0 || t.cooldownTicks >= TURRET_FIRE_COOLDOWN_TICKS;
+
+      const fan = this.fans[i];
+      if (fan) fan.visible = powered && t.live && t.jam === 'ok';
 
       const eyeHex = eyeHexOf(t, powered, this.seconds);
       if (eyeHex !== rig.lastEyeHex) {
@@ -817,6 +884,7 @@ export class TurretsView {
     this.disposed = true;
     this.group.removeFromParent();
     for (const rig of this.turretRigs) this.dropSmoke(rig);
+    this.dropFans();
     for (const geo of this.sharedGeometries.values()) geo.dispose();
     this.sharedGeometries.clear();
     for (const mat of this.sharedMaterials.values()) mat.dispose();

@@ -11,7 +11,7 @@ import {
   type TurretsState,
 } from '@calindra-strike/shared';
 import { coplanarFaces } from '../src/debug/coplanar-faces.ts';
-import { TURRET_HEAD_HEIGHT_UNITS, TurretsView } from '../src/game/render/base-turrets.ts';
+import { TURRET_HEAD_HEIGHT_UNITS, TurretsView, turretRound } from '../src/game/render/base-turrets.ts';
 import { QUALITY, QUALITY_TIERS } from '../src/game/render/quality.ts';
 
 function stubCanvas(t: TestContext): void {
@@ -288,4 +288,42 @@ test('TurretsView works without a DOM document and disposes cleanly', () => {
   for (const r of resources) r.addEventListener('dispose', () => { disposed++; });
   view.dispose();
   assert.equal(disposed, resources.size);
+});
+
+test('a turret round leaves the barrels and ends on the chest of its target', () => {
+  const turret = BASE_TURRETS[0];
+  const feet = { x: turret.x - 300, y: 0, z: turret.z + 120 };
+  const { muzzle, end } = turretRound(turret, feet);
+  assert.deepEqual(end, { ...feet, y: 42 });
+  const reach = Math.hypot(muzzle.x - turret.x, muzzle.y - turret.y, muzzle.z - turret.z);
+  assert.ok(Math.abs(reach - 62) < 0.01);
+  assert.ok(muzzle.y < turret.y && muzzle.x < turret.x);
+});
+
+test('the red fan shows what a live turret covers, on high and low only', (t) => {
+  stubCanvas(t);
+  const initial = initialTurretsState(BASE_TURRETS);
+  const live = { ...initial, turrets: initial.turrets.map((state) => ({ ...state, live: true })) };
+  for (const tier of QUALITY_TIERS) {
+    const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY[tier]);
+    t.after(() => view.dispose());
+    const fans = view.group.children.filter((o) => o.name === 'turret-fan') as THREE.Mesh[];
+    assert.equal(fans.length, tier === 'performance' ? 0 : BASE_TURRETS.length);
+    const shown = () => fans.filter((fan) => fan.visible).length;
+    view.update(initial, true, 0);
+    assert.equal(shown(), 0, 'dark while the turrets are off');
+    view.update(live, true, 0);
+    assert.equal(shown(), fans.length);
+    view.update(live, false, 0);
+    assert.equal(shown(), 0, 'dark in a blackout');
+    fans.forEach((fan, i) => {
+      const { range } = BASE_TURRETS[i];
+      const at = fan.geometry.getAttribute('position');
+      for (let k = 1; k < at.count; k++) assert.ok(Math.abs(Math.hypot(at.getX(k), at.getZ(k)) - range) < 0.01);
+    });
+  }
+  const view = new TurretsView(BASE_TURRETS, BASE_CONSOLES, QUALITY.high);
+  t.after(() => view.dispose());
+  view.setQuality(QUALITY.performance);
+  assert.ok(!view.group.getObjectByName('turret-fan'));
 });

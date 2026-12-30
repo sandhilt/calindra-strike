@@ -65,7 +65,7 @@ import {
   effectiveBalance, priceOf, quoteFactor, zpcQuoteAt,
   LOOT_LIST_RANGE_UNITS, inLootReach, lootDistance, lootFromRow, type LootSpot,
 } from '../../shared/src/index.ts';
-import type { BaseSnapshot } from '../../shared/src/index.ts';
+import type { BaseSnapshot, EscapeRows } from '../../shared/src/index.ts';
 import { describeBaseState } from './base.ts';
 import type { Intent } from './pilot.ts';
 const STANCE_NAMES: Readonly<Record<Stance, 'stand' | 'crouch' | 'prone'>> = {
@@ -167,6 +167,8 @@ export interface WorldView {
   zombie?: ZombieSnapshot;
   /** The base's snapshot field `ba` and the cards the viewer holds (`bc`); absent on the maps without base systems. */
   base?: BaseSnapshot;
+  /** The escape's snapshot field `es`, while a zombie round is live on a map with an escape. */
+  escape?: EscapeRows;
   held: number[];
   scores: number[][];
   events: ViewEvent[];
@@ -215,6 +217,7 @@ export function decodeSnapshot(v: WorldView, m: Extract<ServerMsg, { t: 'snap' }
   v.elimination = m.el;
   v.zombie = m.zu;
   v.base = m.ba;
+  v.escape = m.es;
   v.held = m.bc ?? [];
   const carrapeta = carrapetaState(v);
   const team = v.roster.find((r) => r[0] === v.id)?.[3];
@@ -428,7 +431,7 @@ export function renderView(
     airdrops: v.airdrops.map((p) => ({ x: p.x, z: p.z, weapon: weaponDef(p.weapon).name, landed: p.landed, ...describeRelative(p) })),
     loot: describeLoot(v, describeRelative),
     lifts: describeLifts(v, describeRelative),
-    base: describeBaseState(getMap(v.match.map), v.base, v.held, s, v.time, describeRelative),
+    base: describeBaseState(getMap(v.match.map), v.base, v.held, s, v.time, describeRelative, v.escape, v.id),
     supplies: describeSupplies(v, describeRelative),
     bomb: describeBomb(v, world),
     lunch: describeLunch(v, describeRelative),

@@ -198,6 +198,8 @@ export class Hud {
   private readonly hpV = h('div', { class: 'v', text: '100' });
   private readonly hpBar = h('i', { style: 'width:100%' });
   private readonly hp = h('div', { class: 'vital glass' }, [svg(ICONS.heart), h('div', {}, [this.hpV, h('div', { class: 'bar' }, [this.hpBar])])]);
+  /** What hurt the viewer just now (`setHarm`): an icon and its word, beside the health bar. */
+  private readonly harmBadge = h('span', { class: 'harm hidden' });
   private readonly arV = h('div', { class: 'v', text: '0' });
   private readonly arBar = h('i', { style: 'width:0%' });
   private readonly armor = h('div', { class: 'vital armor glass' }, [svg(ICONS.shield), h('div', {}, [this.arV, h('div', { class: 'bar' }, [this.arBar])])]);
@@ -356,7 +358,7 @@ export class Hud {
       this.defuseCanvas,
       this.staminaBar,
       this.infectionBar,
-      h('div', { class: 'vitals' }, [this.teamBadge, this.friendlyFireBadge, this.hp, this.armor, this.stanceChip]),
+      h('div', { class: 'vitals' }, [this.teamBadge, this.friendlyFireBadge, this.hp, this.harmBadge, this.armor, this.stanceChip]),
       h('div', { class: 'ammo' }, [this.reloadBar, h('div', { class: 'main glass' }, [this.wBox, this.ammoCount]), this.slotsEl]),
       this.ch,
       this.hitm,
@@ -559,6 +561,25 @@ export class Hud {
       h('span', { class: 'w', text: LAVA_FEED_VERB }),
     ]);
     this.pushFeed(el);
+  }
+
+  /** A death with no killer, by the base's own harm (`env` on the kill): the victim, then the cause where the weapon goes. */
+  envFeed(victim: string, vc: string, cause: string, involvement: FeedInvolvement): void {
+    const el = h('div', { class: `kf glass${involvement ? ` mine-${involvement}` : ''}` }, [
+      h('span', { style: `color:${vc}`, text: victim }),
+      h('span', { class: 'w', text: cause }),
+    ]);
+    this.pushFeed(el);
+  }
+
+  /** What hurt the viewer just now, beside the health bar: the icon's class and its word. Null hides it. */
+  setHarm(harm: { readonly icon: string; readonly word: string } | null): void {
+    this.set('harm', JSON.stringify(harm), () => {
+      this.harmBadge.classList.toggle('hidden', harm === null);
+      if (!harm) return;
+      this.harmBadge.className = `harm harm-${harm.icon}`;
+      this.harmBadge.textContent = harm.word;
+    });
   }
 
   /** Big centred banner for the moment Black Friday switches on; it restarts its animation if it fires again. */

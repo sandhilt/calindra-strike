@@ -113,6 +113,13 @@ import {
   USE_HEIGHT_UNITS,
   liftCab,
   type BaseEvent,
+  type BaseHarmEvent,
+  type EscapeEvent,
+  type EscapeRows,
+  escapeChoice,
+  escapeStateOf,
+  readEscape,
+  ruleId,
   type BaseRefusal,
   type BaseSnapshot,
   type BaseTable,
@@ -124,6 +131,10 @@ import {
   type UseChoice,
 } from '@calindra-strike/shared';
 import { baseTableOf, baseViewOf, lowestFloorOf, type BaseView } from './base/sync.ts';
+import { escapeAnswerLine, missingLine, pickUseLine, type UseLine } from './base/escape-prompts.ts';
+import { EscapeSync } from './base/escape-sync.ts';
+import { CrowdGate, crowdShare, escapeNotice, HARM_CAUSE, HARM_SHOW_MS, NOTICE_COLOUR, type EscapeNotice } from './base/escape-texts.ts';
+import { EscapeScene } from './render/base-escape-scene.ts';
 import { CAB_NOTICE_MS, cabLine, callLine, inCabOf, LIFT_ANSWER_WINDOW_MS, LIFT_CALL_REACH_UNITS, usePrompt, zombiePanelLine, type CabKeys } from './base/prompts.ts';
 import { accessGranted, askingName, BLACKOUT_CAPTION, blackoutCountdown, CARD_META, cardPicked, deniedText, liftRefusalText, POWER_BACK_CAPTION, spotName, stopName } from './base/texts.ts';
 import * as THREE from 'three';
@@ -547,6 +558,11 @@ export class ClientGame {
   private cabRefusal: { text: string; until: number } | null = null;
   /** Server ms the blackout ends at, from the last snapshot's countdown; 0 while the power is on. */
   private blackoutEndsAt = 0;
+  /** The escape by helicopter on the base: its snapshots, its scene, the crowd rule of its sounds, and the harm shown last. */
+  private readonly escape = new EscapeSync();
+  private escapeScene?: EscapeScene;
+  private readonly escapeCrowd = new CrowdGate();
+  private harmShown: { readonly icon: string; readonly word: string; readonly until: number } | null = null;
   /** Processo zumbi: the server ms the viewer's own cough began, 0 while they are not coughing. */
   private myCoughAt = 0;
   private readonly choir = new CoughChoir();
@@ -825,6 +841,7 @@ export class ClientGame {
     this.applyLightRt(this.wantedRtLevel());
     this.effects.setQuality(quality);
     this.view.setQuality(quality);
+    this.escapeScene?.setQuality(profile);
     if (this.world) {
       applyShadowQuality(this.world.sun, profile);
       this.world.setQuality(profile);
@@ -1159,6 +1176,13 @@ export class ClientGame {
     this.spectatorPose = overviewPose(this.map.bounds);
     this.world?.dispose();
     this.world = buildWorld(this.map, this.scene, QUALITY[this.settings.quality]);
+    this.escapeScene?.dispose();
+    this.escape.clear();
+    this.escapeScene = this.map.rescue ? new EscapeScene(this.map.rescue, QUALITY[this.settings.quality]) : undefined;
+    if (this.escapeScene) {
+      this.escapeScene.group.visible = false;
+      this.scene.add(this.escapeScene.group);
+    }
     this.burnView?.dispose();
     this.burnView = undefined;
     this.burnEdge?.dispose();
@@ -1440,6 +1464,7 @@ export class ClientGame {
     this.antidoteAgainAt = m.an ?? [];
     this.antidoteReady = (this.map.antidotes ?? []).map((_, at) => (m.an?.[at] ?? 0) === 0);
     this.onBase(m.ba, m.bc);
+    this.onEscape(m.es);
     this.zombieRound = this.match.mode === 'zumbi' && this.match.phase === 'live' ? m.zu ?? null : null;
     this.infection = this.zombieRound ? m.inf : undefined;
     this.lootSpots = m.lb.flatMap((row) => { const spot = lootFromRow(row); return spot ? [spot] : []; });
@@ -1567,6 +1592,7 @@ export class ClientGame {
         // Lava has no killer, so its feed line and death panel carry no weapon, icon or killer.
         const lava = isLavaKill(e);
         if (lava) this.hud.lavaFeed(v.name, v.color, this.feedInvolvement(e.by, e.to));
+        else if (e.env) this.hud.envFeed(v.name, v.color, HARM_CAUSE[e.env].word, this.feedInvolvement(e.by, e.to));
         else {
           const def = weaponDef(e.w);
           this.hud.killfeed(k.name, k.color, v.name, v.color, def.tag, weaponIcon(def.id), e.hs === 1, this.feedInvolvement(e.by, e.to));
@@ -1710,6 +1736,21 @@ export class ClientGame {
         else this.hud.info(`${this.nameOf(e.id).name} foi para ${t.name}${e.auto ? ' (balanceamento)' : ''}`);
         break;
       }
+      case 'harm':
+        this.onHarm(e);
+        break;
+      case 'turret-fired': case 'turret-overheated': case 'turret-jam-ready': case 'turret-restarted': case 'console':
+      case 'side-armed': case 'turrets-armed': case 'code-red': case 'code-red-ended': case 'satellite-down': case 'call-queued':
+      case 'call-released': case 'satellite-align': case 'satellite-cancel': case 'satellite-axis': case 'satellite-restored':
+      case 'part-taken': case 'part-dropped': case 'part-fitted': case 'can-taken': case 'can-dropped': case 'fuel-filled':
+      case 'fuel-poured': case 'fuel-stopped': case 'civilian-called': case 'civilian-waiting': case 'civilian-boarded':
+      case 'civilian-bitten': case 'civilian-lost': case 'heli-called': case 'heli-landing': case 'heli-landed':
+      case 'heli-landing-crashed': case 'heli-broke': case 'repair-started': case 'repair-cancelled': case 'heli-repaired':
+      case 'heli-critical': case 'heli-exploded': case 'heli-wreck-gone': case 'pad-refused': case 'last-call':
+      case 'last-call-cancelled': case 'escape': case 'flyover': case 'crash-started': case 'crash-warning': case 'crash-impact':
+      case 'crash-phase': case 'wreck-gone':
+        this.onEscapeEvent(e);
+        break;
     }
   }
 
@@ -2060,7 +2101,7 @@ export class ClientGame {
     const bomb = this.bomb;
     if (this.match.mode === 'zumbi') {
       hud.setBomb({
-        text: zombieStatus(this.zombieRound, now, this.myId, (id) => this.nameOf(id).name, this.controlLabels.use),
+        text: this.survivorLine() ?? zombieStatus(this.zombieRound, now, this.myId, (id) => this.nameOf(id).name, this.controlLabels.use),
         plant: rebootProgress(this.zombieRound, now),
         role: this.spectator ? null : zombieRole(this.zombieRound, this.myTeam),
         blackFriday: false, carry: null, activity: null,
@@ -2121,6 +2162,108 @@ export class ClientGame {
     again[e.at] = this.serverNow() + ANTIDOTE_COOLDOWN_SECONDS * 1000;
     this.antidoteAgainAt = again;
     if (e.id === this.myId) this.hud.info('Antídoto tomado: infecção zerada', '#2fd16a');
+  }
+
+  // ------------------------------------------------------------ escape: the helicopter, turrets, civilians
+
+  /** The escape's snapshot: what collision predicts with (the parked helicopter and the wrecks) and what the scene draws next. */
+  private onEscape(rows: EscapeRows | undefined): void {
+    const table = this.map.rescue;
+    if (!rows || !table) {
+      if (this.escape.latest) this.collision.setHulks([]);
+      this.escape.clear();
+      if (this.escapeScene) this.escapeScene.group.visible = false;
+      return;
+    }
+    const view = readEscape(rows, table);
+    this.escape.push(view, this.serverNow());
+    this.collision.setHulks(view.solids);
+    if (this.escapeScene) this.escapeScene.group.visible = true;
+  }
+
+  /** Each frame: the escape as the snapshots blend to, with the rule state beside it for the parts and the satellite. */
+  private updateEscape(dt: number): void {
+    const table = this.map.rescue;
+    const view = this.escape.sample(this.serverNow());
+    if (!table || !view || !this.escapeScene) return;
+    const powered = (this.base?.blackoutMs ?? 0) === 0;
+    this.escapeScene.update(view, escapeStateOf(view, table, { powered, tick: this.liftTick() }), dt, this.camera.position);
+  }
+
+  /** The escape's events: a notice for the viewer, and its sound through the crowd rule. Shots are sounds only. */
+  private onEscapeEvent(e: EscapeEvent): void {
+    const now = this.serverNow();
+    if (e.k === 'turret-fired') {
+      this.playTurretShot(e.index, now);
+      return;
+    }
+    const notice: EscapeNotice | null = escapeNotice(e, this.myId);
+    if (!notice) return;
+    this.hud.info(notice.text, NOTICE_COLOUR[notice.tone]);
+    if (notice.sound) this.playEscapeSound(notice.sound, notice.at ? { x: notice.at.x, y: 0, z: notice.at.z } : this.escapeSpot(), now);
+  }
+
+  private playEscapeSound(sound: NonNullable<EscapeNotice['sound']>, at: Vec3, now: number): void {
+    if (!this.escapeCrowd.allow(sound, now)) return;
+    switch (sound) {
+      case 'siren':
+        this.sfx.siren(ALARM_SECONDS, ALARM_WAILS);
+        break;
+      case 'boom':
+        this.sfx.boom(at);
+        break;
+      case 'beep':
+        this.sfx.beep(true);
+        break;
+      case 'fanfare':
+        this.sfx.fanfare();
+        break;
+      case 'denied':
+        this.sfx.denied();
+        break;
+      case 'click':
+        this.sfx.click();
+        break;
+    }
+  }
+
+  /** A turret's shot, heard where the turret stands and quieter the farther the viewer is from it. */
+  private playTurretShot(index: number, now: number): void {
+    const at = this.map.rescue?.turrets[index];
+    if (!at || !this.escapeCrowd.allow('turret', now)) return;
+    this.sfx.turretFire(at, crowdShare(Math.hypot(this.me.x - at.x, this.me.z - at.z)));
+  }
+
+  /** Where an escape sound with no place of its own comes from: the helicopter's pad. */
+  private escapeSpot(): Vec3 {
+    return this.map.rescue?.helicopterPad ?? { x: 0, y: 0, z: 0 };
+  }
+
+  /** The base hurt the viewer: its cause shows beside the health bar for a moment. */
+  private onHarm(e: BaseHarmEvent): void {
+    const { icon, word } = HARM_CAUSE[e.cause];
+    this.harmShown = { icon, word, until: this.serverNow() + HARM_SHOW_MS };
+  }
+
+  /** The escape's press for the viewer, with its distance: the same `escapeChoice` the server runs on the same rule state. */
+  private escapeUseLine(s: PlayerState): UseLine | null {
+    const table = this.map.rescue;
+    const view = this.escape.latest;
+    if (!table || !view || !this.alive || this.spectator) return null;
+    const user = { id: ruleId(this.myId), x: s.x, y: s.y, z: s.z, zombie: this.myTeam === ZOMBIE_TEAM, alive: true, able: !s.fallen && !s.dropping };
+    const state = escapeStateOf(view, table, { powered: (this.base?.blackoutMs ?? 0) === 0, tick: this.liftTick() });
+    const choice = escapeChoice(table, state, user, this.rivalDistance(s));
+    if (!choice) return null;
+    return { distance: choice.distance, line: escapeAnswerLine(choice, table, state, { key: this.controlLabels.use, viewer: user.id }) };
+  }
+
+  /** The one line a survivor reads in the reboot and the escape: what is still missing. Null for zombies and the rest. */
+  private survivorLine(): string | null {
+    const view = this.escape.latest;
+    const round = this.zombieRound;
+    if (!view || !round || (round.phase !== 'reboot' && round.phase !== 'escape')) return null;
+    if (this.spectator || !this.alive || this.myTeam === ZOMBIE_TEAM) return null;
+    return missingLine(view, { survivor: true, tick: this.liftTick() });
   }
 
   // ------------------------------------------------------------ base: doors, cards, power and lifts
@@ -2274,7 +2417,10 @@ export class ClientGame {
       });
     }
     const choice = this.baseChoice(s);
-    const line = choice ? usePrompt(choice, this.baseTable, { key: this.controlLabels.use, spot: (card) => this.spotOf(card) }) : null;
+    const baseLine: UseLine | null = choice
+      ? { distance: choice.distance, line: usePrompt(choice, this.baseTable, { key: this.controlLabels.use, spot: (card) => this.spotOf(card) }) }
+      : null;
+    const line = pickUseLine(baseLine, this.escapeUseLine(s));
     if (line) return line;
     if (user.zombie) return zombiePanelLine(this.baseTable, this.baseWorld(view), user);
     return this.callLineAt(s, view, keys);
@@ -3302,6 +3448,7 @@ export class ClientGame {
     this.flagRenderer?.update(this.flags, flagNow, this.carrierBack, this.expressUntil > flagNow);
     this.colleaguesView?.update(this.lunch?.colleagues ?? [], dt);
     this.lunchTargetView?.update(this.lunchTarget(), this.elapsed);
+    this.updateEscape(dt);
     const places = this.bomb ? bombPlaces(this.map, this.bombBases, this.bomb.attackers) : undefined;
     this.bombRenderer?.update(this.bomb, this.serverNow(), this.elapsed, this.camera.position, this.carrierPose,
       places);
@@ -3820,6 +3967,7 @@ export class ClientGame {
     // its USE prompt replaces the loot hint, which only one mode can show.
     hud.setLootHint(this.baseHintLine(s) ?? (this.match.mode === 'zumbi' ? this.zombiePromptLine(s, now) : lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', economy: this.match.economy !== undefined, alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots })));
     hud.setBaseStatus(this.baseStatus(now));
+    hud.setHarm(this.harmShown && now < this.harmShown.until ? this.harmShown : null);
     hud.setInfection(this.spectator ? null : infectionHud(this.infection, now, s));
     const showStamina = !this.spectator && this.alive && (s.sprinting || s.winded || s.stamina < STAMINA_MAX);
     hud.setStamina(s.stamina / STAMINA_MAX, showStamina, showStamina && s.winded);

@@ -39,6 +39,8 @@ export interface RewardsView {
 
 const STATION_NAME: Readonly<Record<ReactorStation, string>> = { tank: 'tanque do reator', core: 'núcleo do reator' };
 
+const SANDBOX_PLACE = 'console do Escalonador';
+
 /** The words for what a reward USE press does: the place, named as the game names it. */
 export function rewardUseOf(choice: RewardChoice): RewardUse {
   const { answer, distance } = choice;
@@ -49,6 +51,8 @@ export function rewardUseOf(choice: RewardChoice): RewardUse {
     case 'take': return { place: `peça do reator (${answer.item})`, answer: 'take', distance };
     case 'start':
     case 'press': return { place: STATION_NAME[answer.station], answer: answer.kind, distance };
+    case 'sandbox-start': return { place: SANDBOX_PLACE, answer: 'start', distance };
+    case 'sandbox-press': return { place: SANDBOX_PLACE, answer: 'press', distance };
   }
 }
 
@@ -64,6 +68,7 @@ function rewardUser(self: PlayerState, selfId: number, zombie: boolean): RewardU
     alive: self.health > 0,
     zombie,
     onFoot: !self.dropping && !self.fallen,
+    ill: self.coughing,
   };
 }
 

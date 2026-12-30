@@ -8,7 +8,7 @@ import {
   REACTOR_ITEMS, type ItemHolding, type ReactorItem, type ReactorPress, type ReactorStation,
 } from './reactor.ts';
 import type { RewardWorld } from './rewards-interactions.ts';
-import { SANDBOX_HITS, SANDBOX_MISSES, SANDBOX_TUBES, type SandboxState } from './sandbox.ts';
+import { SANDBOX_HITS, SANDBOX_MISSES, SANDBOX_TUBES, type SandboxResult, type SandboxState } from './sandbox.ts';
 import { specimenIndex } from './specimens.ts';
 
 export type RewardEvent =
@@ -19,6 +19,8 @@ export type RewardEvent =
   | { readonly kind: 'dog-left'; readonly target: number }
   | { readonly kind: 'reactor'; readonly phase: 'hot' | 'overheated' }
   | { readonly kind: 'reactor-item'; readonly target: number; readonly item: ReactorItem }
+  /** The Escalonador of the Sandbox. Everybody acts on `won` and `lost`; the rest is the player's own. */
+  | { readonly kind: 'sandbox'; readonly target: number; readonly phase: 'started' | SandboxResult }
   | { readonly kind: 'reactor-game'; readonly target: number; readonly station: ReactorStation; readonly phase: 'started' | ReactorPress };
 
 export interface RewardState extends RewardWorld {

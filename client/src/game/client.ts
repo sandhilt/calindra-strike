@@ -142,6 +142,7 @@ import {
   type Lift,
   type LiftOrder,
   type UseChoice,
+  SPECIMEN_NAMES,
 } from '@calindra-strike/shared';
 import { baseTableOf, baseViewOf, lowestFloorOf, type BaseView } from './base/sync.ts';
 import { escapeAnswerLine, missingLine, pickUseLine, type UseLine } from './base/escape-prompts.ts';
@@ -2603,7 +2604,7 @@ export class ClientGame {
   private onRewardEvent(ev: RewardEvent): void {
     const places = this.map.rewards;
     if (!places) return;
-    const notice = rewardNotice(ev, this.myId);
+    const notice = rewardNotice(ev, this.myId, SPECIMEN_NAMES[this.rewards.latest?.specimen ?? 0]);
     if (notice) this.hud.info(notice.text, NOTICE_COLOUR[notice.tone]);
     const sound = rewardSound(ev);
     const own = 'target' in ev && ev.target === this.myId;
@@ -2634,6 +2635,7 @@ export class ClientGame {
     if (!places || !state || !this.alive || this.spectator) return null;
     const user = {
       id: this.myId, x: s.x, y: s.y, z: s.z, alive: true, zombie: this.myTeam === ZOMBIE_TEAM, onFoot: !s.fallen && !s.dropping,
+      ill: s.coughing,
     };
     return rewardPrompt(places, state, user, this.controlLabels.use);
   }

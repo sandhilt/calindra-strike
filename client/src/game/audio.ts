@@ -491,7 +491,7 @@ export class Sfx {
     this.announcer = on ? (this.announcer ?? browserSpeaker()) : null;
   }
 
-  /** A kill by the local player: the pack's stinger for the tier, and the announcer says `voice` (the streak call), or the headshot line. */
+  /** A kill by the local player: the pack's stinger for the tier, and the announcer says `voice` (the no-scope or streak call), or the headshot line. */
   kill(streak: number, sound: StreakSound, voice: string | null, headshot = false): void {
     this.killSound(streak, sound);
     if (this.announcer) announceStreak(voice, this.announcer, Math.min(1, this.master.gain.value / MASTER_GAIN_PER_VOLUME), headshot);

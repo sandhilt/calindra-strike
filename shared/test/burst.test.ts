@@ -27,7 +27,9 @@ test('legacy trigger pulls preserve their exact shot output', () => {
     return [pull(state), pull(armed(id), 42, BTN.ATTACK | BTN.ATTACK2, NO_JAMS, 0.2)];
   });
   assert.ok(shots.every((pair) => pair.every(Boolean)));
-  const hash = createHash('sha256').update(JSON.stringify(shots)).digest('hex');
+  // The no-scope mark is newer than the hash, which pins where the rounds go.
+  const flight = JSON.stringify(shots, (key, value) => (key === 'noScope' ? undefined : value));
+  const hash = createHash('sha256').update(flight).digest('hex');
   assert.equal(hash, '0703149e5e7b56c40f889850bac37e54175036fc677f7406be2d230e3eb9eec3');
 });
 

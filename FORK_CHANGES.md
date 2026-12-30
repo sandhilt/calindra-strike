@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-30
+
+- An enemy killed with a sniper rifle and no scope gets its own banner, **no scope**, and announcer line, "Sem mira, na raça!", ahead of the streak and headshot lines (`NO_SCOPE_LINE` in `client/src/game/streak-tier.ts`). The `kill` event carries the additive `ns: 1`, and MCP kill entries `noScope: true`.
+
 ### 2026-12-29
 
 - Debug mode has a fourth view, **trajes**, with every outfit side by side in the colours of two teams or of free-for-all (`client/src/debug/outfit-gallery.ts`, `?viewer&outfits=1`).

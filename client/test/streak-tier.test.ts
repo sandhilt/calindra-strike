@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { STREAKS, streakCallOf } from '../src/game/streak-tier.ts';
+import { NO_SCOPE_LINE, STREAKS, killCallOf, streakCallOf } from '../src/game/streak-tier.ts';
 
 test('a single kill has no streak title', () => {
   assert.equal(streakCallOf(0), undefined);
@@ -53,4 +53,15 @@ test('every spoken call fits the announcer and every title is unique', () => {
   const lines = Object.values(STREAKS).flatMap((tier) => tier.lines);
   assert.ok(lines.every((l) => l.voice.length <= 24), 'voice lines are 24 characters at most');
   assert.equal(new Set(lines.map((l) => l.text)).size, lines.length);
+});
+
+test('a no-scope kill says its own line at any streak and keeps the stinger of the streak', () => {
+  assert.deepEqual(killCallOf(1, true), { sound: 'kill', line: NO_SCOPE_LINE });
+  assert.deepEqual(killCallOf(5, true), { sound: 'rampage', line: NO_SCOPE_LINE });
+  assert.ok(NO_SCOPE_LINE.voice.length <= 24);
+});
+
+test('any other kill keeps the streak call, and a first kill has no line', () => {
+  assert.deepEqual(killCallOf(1, false), { sound: 'kill', line: undefined });
+  assert.equal(killCallOf(3, false).line?.text, 'triple kill');
 });

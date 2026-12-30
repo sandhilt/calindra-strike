@@ -32,13 +32,13 @@ export interface RoundMoment {
 }
 
 export interface RoundBanner {
-  /** The round that ended, e.g. "Rodada 3". */
+  /** Who won, by name, e.g. "Jotunheim venceu". */
   title: string;
-  /** Who won it, from the viewer's side. */
+  /** Which round it was and, for the viewer's own team, that it was theirs. */
   subtitle: string;
   /** A win for the viewer, a draw, or anyone else's win (which takes the winner's colour). */
   tone: 'gain' | 'draw' | 'other';
-  /** The winner's colour for the subtitle, empty when the tone colours it. */
+  /** The winner's colour for the title, empty when the tone colours it. */
   color: string;
 }
 
@@ -48,12 +48,14 @@ export interface RoundBanner {
  */
 export function roundBanner(moment: RoundMoment): RoundBanner | null {
   if (!isEliminationMode(moment.mode) || moment.matchEnds) return null;
-  const title = `Rodada ${moment.number}`;
-  if (moment.winner === null) return { title, subtitle: 'Rodada empatada', tone: 'draw', color: '' };
+  const round = `Rodada ${moment.number}`;
+  if (moment.winner === null) return { title: 'Empate', subtitle: round, tone: 'draw', color: '' };
   // A spectator (viewer -1) holds no side, so they only ever see the winner's name.
   const seated = moment.viewer >= 0;
-  if (seated && moment.winner === moment.viewer) {
-    return { title, subtitle: isTeamMode(moment.mode) ? 'Sua equipe venceu a rodada' : 'Você venceu a rodada', tone: 'gain', color: '' };
-  }
-  return { title, subtitle: `${moment.winnerName} venceu a rodada`, tone: 'other', color: moment.winnerColor };
+  const mine = seated && moment.winner === moment.viewer;
+  if (mine && !isTeamMode(moment.mode)) return { title: 'Você venceu', subtitle: round, tone: 'gain', color: '' };
+  return {
+    title: `${moment.winnerName} venceu`, subtitle: mine ? `${round} · sua equipe` : round,
+    tone: mine ? 'gain' : 'other', color: moment.winnerColor,
+  };
 }

@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-30
+
+- The round-end banner of Gincana and LMS always names who won, also when it is the viewer's own team (`roundBanner`). The first blood, streak and lead lines no longer cover it, and it shows at once during an eruption (`client/src/game/event-banner.ts`, `Hud.playEvent`). Client only.
+
 ### 2026-12-29
 
 - Debug mode has a fourth view, **trajes**, with every outfit side by side in the colours of two teams or of free-for-all (`client/src/debug/outfit-gallery.ts`, `?viewer&outfits=1`).

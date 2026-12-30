@@ -42,7 +42,7 @@ test('every container and the console block the way, one tube for each creature 
   assert.equal(tubes.length, SPECIMEN_NAMES.length - 1);
   for (const { x, z } of [...tubes, ...broken, desk]) assert.ok(solidAt(x, room.y + 20, z), `solid at ${x} ${z}`);
   // Up to the top of the drawn glass, so nobody stands inside it or shoots through it.
-  for (const tube of tubes) assert.ok(solidAt(tube.x, room.y + (tube.lying ? 50 : 87), tube.z), `glass at ${tube.x} ${tube.z}`);
+  for (const tube of tubes) assert.ok(solidAt(tube.x, room.y + (tube.lying ? 41 : 57), tube.z), `glass at ${tube.x} ${tube.z}`);
   // The walk from the door to the console stays clear.
   for (let x = desk.x + 40; x < room.maxX; x += 20) {
     for (const z of [-30, 0, 30]) assert.ok(!solidAt(x, room.y + 20, z), `aisle at ${x} ${z}`);

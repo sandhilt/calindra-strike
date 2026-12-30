@@ -15,10 +15,10 @@ const AGITATED_FROM = 0.7;
 /** Asleep creatures breathe at this share of the speed (tuning). */
 const SLEEP_SPEED = 0.25;
 /** Creature size limits in its tube: the largest scale under FIT_SCALE and both limits (units). */
-const TUBE_INNER_RADIUS = 24.5;
+const TUBE_INNER_RADIUS = 18;
 const FIT_SCALE = 0.72;
-const FIT_HEIGHT = 60;
-const FIT_RADIUS = 21;
+const FIT_HEIGHT = 40;
+const FIT_RADIUS = 17;
 /** A room within this distance of the eye, horizontally, on the same floor, is worth drawing (units). */
 export const RANGE_UNITS = 900;
 

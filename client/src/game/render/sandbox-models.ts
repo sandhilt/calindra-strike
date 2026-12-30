@@ -8,15 +8,15 @@ import { canvasTexture } from './textures.ts';
  */
 
 /** A tube, standing on the floor: the glass is centred on the tube's frame, the base sits below it. */
-export const TUBE = { glassRadius: 25, glassHeight: 74, baseTop: 27, baseBottom: 29, baseHeight: 8, capRadius: 26.5, capHeight: 6 } as const;
+export const TUBE = { glassRadius: 18.5, glassHeight: 48, baseTop: 20, baseBottom: 21.5, baseHeight: 6, capRadius: 20, capHeight: 5 } as const;
 /** The frame's height above the floor: the glass centre of a standing tube, and of a lying one (its base disc clears the floor). */
-const STANDING_CENTRE = 45;
-const LYING_CENTRE = TUBE.baseTop;
-const BASE_Y = -41;
-const CAP_Y = 41;
+const STANDING_CENTRE = TUBE.glassHeight / 2 + TUBE.baseHeight;
+const LYING_CENTRE = TUBE.baseBottom;
+const BASE_Y = -(TUBE.glassHeight + TUBE.baseHeight) / 2;
+const CAP_Y = (TUBE.glassHeight + TUBE.capHeight) / 2;
 /** The status lamp sits on top of the cap. */
-export const STATUS_LAMP_Y = 47;
-const PLATE = { width: 44, height: 11, y: -38.5, z: 29.6 } as const;
+export const STATUS_LAMP_Y = TUBE.glassHeight / 2 + TUBE.capHeight + 1;
+const PLATE = { width: 34, height: 8.5, y: BASE_Y + 1.5, z: 22 } as const;
 /** The name atlas: one canvas with a cell per creature name, four across. */
 export const ATLAS = { cols: 4, rows: 5, width: 1024, height: 320 } as const;
 
@@ -134,9 +134,9 @@ export function shardParts(tube: SandboxTube, floorY: number, index: number): Pa
   const bottom = -TUBE.glassHeight / 2;
   return Array.from({ length: SHARDS }, (_, k) => {
     const angle = (k / SHARDS) * Math.PI * 2;
-    const h1 = 8 + 30 * hash01(index * 100 + k);
-    const h2 = 8 + 30 * hash01(index * 100 + k + 50);
-    const half = 6;
+    const h1 = 7 + 24 * hash01(index * 100 + k);
+    const h2 = 7 + 24 * hash01(index * 100 + k + 50);
+    const half = 5;
     const positions = [-half, bottom, 0, half, bottom, 0, half, bottom + h2, 0, -half, bottom + h1, 0];
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -152,7 +152,7 @@ export function shardParts(tube: SandboxTube, floorY: number, index: number): Pa
 export function tornCable(tube: SandboxTube, floorY: number): Part {
   const frame = tubeFrame(tube, floorY);
   const path = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 28, 25), new THREE.Vector3(3, 10, 27), new THREE.Vector3(6, -30, 29), new THREE.Vector3(8, -44, 33),
+    new THREE.Vector3(0, 21, 18.5), new THREE.Vector3(2, 6, 20.5), new THREE.Vector3(5, -20, 23), new THREE.Vector3(7, -29, 27),
   ]);
   return { key: 'cable', geometry: new THREE.TubeGeometry(path, 16, 0.9, 5), matrix: frame };
 }
@@ -176,10 +176,10 @@ export function puddleGeometry(radius: number, index: number): THREE.BufferGeome
 export function slimeRuns(tube: SandboxTube, floorY: number, index: number): Part[] {
   if (tube.lying) return [];
   const frame = tubeFrame(tube, floorY);
-  const runs: Part[] = [{ key: 'liquid', geometry: cylinder(TUBE.glassRadius - 1, TUBE.glassRadius - 1, 3, 20), matrix: frame.clone().multiply(at(0, BASE_Y + 5, 0)) }];
+  const runs: Part[] = [{ key: 'liquid', geometry: cylinder(TUBE.glassRadius - 1, TUBE.glassRadius - 1, 3, 20), matrix: frame.clone().multiply(at(0, BASE_Y + 4, 0)) }];
   for (let k = 0; k < 9; k++) {
     const angle = (k / 9) * Math.PI * 2 + hash01(index * 10 + k);
-    const length = 5 + 4 * hash01(index * 20 + k);
+    const length = 3 + 3 * hash01(index * 20 + k);
     const geometry = new THREE.CapsuleGeometry(1.8 + 1.4 * hash01(index * 30 + k), length, 3, 6);
     runs.push({ key: 'liquid', geometry, matrix: frame.clone().multiply(at(Math.sin(angle) * TUBE.baseTop, BASE_Y + 4 - length / 2, Math.cos(angle) * TUBE.baseTop)) });
   }
@@ -189,7 +189,7 @@ export function slimeRuns(tube: SandboxTube, floorY: number, index: number): Par
 /** The slime trail on the floor, from a broken tube to the grille: something wet was dragged out, wide at the tube and thinner on the way. */
 export function slimeTrail(from: Vec3, to: Vec3, floorY: number, index: number): THREE.BufferGeometry {
   const segments = 36;
-  const halfWidth = 13;
+  const halfWidth = 10;
   const y = floorY + 0.9;
   const length = Math.hypot(to.x - from.x, to.z - from.z);
   const along = { x: (to.x - from.x) / length, z: (to.z - from.z) / length };

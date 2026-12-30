@@ -23,13 +23,13 @@ export interface SandboxPicture {
 const ASLEEP_BELOW = 0.02;
 /** Seconds away before the built creatures are released; they are built again on the way back. */
 const AWAY_RELEASE_SECONDS = 30;
-/** Where the body rests in its tube, asleep and awake (tube units, the glass bottom is at -37). */
-const SLEEP_Y = -34;
-const AWAKE_Y = -27;
+/** Where the body rests in its tube, asleep and awake (tube units, the glass bottom is at -24). */
+const SLEEP_Y = -22;
+const AWAKE_Y = -19;
 const EYE_SHUT_Y = 0.08;
 const BOB_UNITS = 1.5;
 /** Mean radius of the puddle round a broken tube. */
-const PUDDLE_UNITS = 56;
+const PUDDLE_UNITS = 44;
 const LAMP_POOL = 'sandbox-lamp-glow';
 const MIST_SPOTS = [{ x: -1560, z: -120 }, { x: -1420, z: 150 }, { x: -1640, z: 20 }, { x: -1500, z: 60 }] as const;
 
@@ -206,7 +206,7 @@ export class SandboxView {
       add([models.tornCable(tube, floorY)]);
       add(models.slimeRuns(tube, floorY, index));
       const frame = models.tubeFrame(tube, floorY);
-      this.dripOrigins.push(new THREE.Vector3(0, 20, 26).applyMatrix4(frame), new THREE.Vector3(0, 20, 26).applyMatrix4(frame));
+      this.dripOrigins.push(new THREE.Vector3(0, 14, 19.5).applyMatrix4(frame), new THREE.Vector3(0, 14, 19.5).applyMatrix4(frame));
       this.buildPuddle(tube, floorY, index);
       this.buildTrail(tube, trailEnd, floorY, index);
     });
@@ -229,7 +229,7 @@ export class SandboxView {
       anchor.matrix.copy(models.tubeFrame(tube, this.places.room.y));
       anchor.name = `sandbox-tube-${i}`;
       this.anchors.push(anchor);
-      const ring = new THREE.Mesh(this.own(new THREE.CylinderGeometry(27.5, 27.5, 3, 24, 1, true)), this.own(new THREE.MeshBasicMaterial({ color: COLOUR.lamp, toneMapped: false, side: THREE.DoubleSide })));
+      const ring = new THREE.Mesh(this.own(new THREE.CylinderGeometry(20.5, 20.5, 2.4, 24, 1, true)), this.own(new THREE.MeshBasicMaterial({ color: COLOUR.lamp, toneMapped: false, side: THREE.DoubleSide })));
       ring.visible = false;
       ring.name = 'sandbox-lamp-ring';
       anchor.add(ring);
@@ -297,7 +297,7 @@ export class SandboxView {
     shards.name = 'sandbox-broken-glass';
     const jars = new THREE.Mesh(models.union(models.propParts(room.y).filter(({ key }) => key === 'jar')), this.materials.jar);
     jars.name = 'sandbox-jar';
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(60, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: COLOUR.lamp, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(46, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: COLOUR.lamp, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     pool.visible = false;
     pool.name = LAMP_POOL;
     const meshes = [glass, shards, jars, pool];
@@ -344,7 +344,7 @@ export class SandboxView {
     const geometry = new THREE.PlaneGeometry(260, 120).rotateX(-Math.PI / 2);
     const meshes = MIST_SPOTS.map(({ x, z }, k) => {
       const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(x, this.places.room.y + 6 + k * 0.5, z);
+      mesh.position.set(x, this.places.room.y + 7.3 + k * 0.5, z);
       mesh.name = 'sandbox-mist';
       return mesh;
     });

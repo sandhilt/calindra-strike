@@ -153,7 +153,7 @@ Chosen: every civilian still alive must be aboard. A repair needs one specific p
 Decided:
 
 - The infirmary and the morgue have a random number of patients in the beds.
-- The reactor reacts, and a mini game links it to the being in the laboratory, with items from the laboratory and the warehouse.
+- The reactor reacts, and a mini game links it to the specimen tank in the laboratory, with items from the laboratory and the warehouse.
 - The barracks have more furniture and something important inside.
 Chosen: the mini game stops a needle in the green three times. Winning keeps the turrets cool for 120 s and the player immune for 60 s. Losing brings a blackout and a spill. Patients are scenery, 0 to 4 in each room.
 
@@ -165,6 +165,20 @@ Decided:
 - The same speakers of the other maps play the ambient music.
 
 Chosen: the voice is synthetic babble with a caption, one at a time. The station is "Rádio Quarentena". It goes quiet in a blackout and lower while the radio talks.
+
+## Specimen tank
+
+Decided (2026-12-30, the owner):
+
+- The glass tank of the Base Militar reactor room holds one creature of the round, drawn at random at each round start. It is never the creature of the round before. A player who arrives later sees the same one: the index travels in the rewards snapshot as `s` (additive, protocol 66).
+- The eighteen names, in wire order (`SPECIMEN_NAMES` in `shared/src/base/specimens.ts`): Octa-core, Multithread, System Bug, Daemon, Rogue Process, Trojan, Worm, Watchdog, Botnet, Kernel, Crawler, Rootkit, Deadlock, Segfault, Null Pointer, Garbage Collector, Heisenbug, Fiber. The names are English, as the owner asked.
+- The name shows on a plate on the tank's base, facing front and back: `SPECIMEN` small above, the name large, mint letters on a dark plate.
+- Each creature keeps the looks and movements of the approved showcase (`.handoff/criaturas/anim`). It drifts and turns slowly inside the glass, and it agitates with the reactor's heat: calm at 0, about 0.55 when the reactor turns hot, up to 1 with the heat, easing over about one second.
+- The owner's later decisions: "Alien Process" became **Rogue Process** (`rogue-process.ts`), and **Fiber** is the eighteenth. The owner asked for darker colours on all of them; they are the colour constants at the top of each module in `client/src/game/render/creatures/`, the place to change them.
+
+Chosen (tuning, free to change after play): the creature is built the first time the tank is in range, once per round, and disposed when the round draws another. Measured in node: 7 to 41 ms to build, and 7 to 30 µs per frame for `animate` and the skeleton update, so the performance tier keeps the full motion.
+
+For developers: `rig.ts` is the typed kit of the showcase (`Builder`, `Pose`, `taper`, `osc`, `mix`, `bump`, `LOOP`). One module per creature exports `name`, `build` and `animate`; `index.ts` is the table in wire order and must match `SPECIMEN_NAMES`. `specimen-view.ts` owns the mesh, the plate and the agitation. `client/test/creatures.test.ts` checks every creature against the budget (9100 triangles, 60 bones, one mesh), the tank bounds and the loop.
 
 ## Status
 

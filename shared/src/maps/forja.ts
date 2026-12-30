@@ -99,7 +99,8 @@ export function buildForja({ volcano: withVolcano = false, neon: neonTint = FORJ
     for (const x of PERIMETER_SPEAKER_XS) b.prop({ kind: 'speaker', x, y: PERIMETER_SPEAKER_Y_UNITS, z: -H + SPEAKER_STANDOFF_UNITS, yaw: 0, station: 'forja' });
   });
 
-  b.landmark('Bigorna', 0, 0);
+  // The core stands on the centre: the floor beside it is the anvil's platform step.
+  b.landmark('Bigorna', 0, 0, 96);
   // the anvil's base carries a speaker either side of each stair
   b.rotated(() => {
     for (const x of [-ANVIL_SPEAKER_X_UNITS, ANVIL_SPEAKER_X_UNITS]) b.prop({ kind: 'speaker', x, y: ANVIL_SPEAKER_Y_UNITS, z: -224 - SPEAKER_STANDOFF_UNITS, yaw: Math.PI, station: 'forja' });
@@ -126,7 +127,7 @@ export function buildForja({ volcano: withVolcano = false, neon: neonTint = FORJ
   b.rotated(() => {
     b.landmark('Armazém', 960, -992);
     b.landmark('Contêiner', 1040, -512);
-    b.landmark('Poleiro', 288, -1312);
+    b.landmark('Poleiro', 288, -1312, 232);
     // Warehouse
     const x1 = 704;
     const x2 = 1216;

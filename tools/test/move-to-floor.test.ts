@@ -16,7 +16,7 @@ import {
 } from '../../shared/src/index.ts';
 import { NavGrid } from '../../server/src/nav.ts';
 import { Pilot } from '../mcp/pilot.ts';
-import { judgeMoveTo } from '../mcp/session.ts';
+import { judgeMoveTo, snapToStandable } from '../mcp/session.ts';
 import { welcome } from '../mcp/view.ts';
 
 const SHOPPING = getMaps().findIndex((m) => m.id === 'shopping');
@@ -71,4 +71,41 @@ test('a move_to to (-600, -600) at y=192 on Shopping ends on the deck at 192, no
   const walk = moveTo(-600, -600, 192);
   assert.ok(walk.arrived, `did not arrive, stopped at ${JSON.stringify(walk.end)}`);
   assert.ok(Math.abs(walk.end.y - 192) <= 24, `arrived at y=${walk.end.y}, asked for 192`);
+});
+
+/** A landmark on a desk or a kitchen island resolves to its top, which is still that floor. */
+const FURNITURE_UNITS = 40;
+
+test('move_to with the y of a landmark resolves to that floor, on every map', () => {
+  for (const mapDef of getMaps()) {
+    const mapWorld = new CollisionWorld(mapDef);
+    const grid = new NavGrid(mapWorld, mapDef);
+    const start = grid.nodes.find((node) => node.y === 0);
+    assert.ok(start, `${mapDef.id}: a ground floor start`);
+    for (const f of mapDef.features) {
+      // The Poleiro perches are for skydivers only.
+      if (f.kind !== 'landmark' || f.name.startsWith('Poleiro')) continue;
+      const verdict = judgeMoveTo(grid, mapWorld, start, f.x, f.z, f.y, f.y);
+      const end = verdict.kind === 'ok' ? verdict.end : snapToStandable(grid, mapWorld, start, f.x, f.z, f.y, f.y)?.node;
+      assert.ok(end, `${mapDef.id}: ${f.name} at y=${f.y} is refused (${verdict.kind})`);
+      assert.ok(Math.abs(end.y - f.y) <= FURNITURE_UNITS, `${mapDef.id}: ${f.name} at y=${f.y} resolves to y=${end.y}`);
+    }
+  }
+});
+
+test('the landmarks of the upper floors name their floor', () => {
+  const floorOf = (id: string, name: string) => {
+    const floors = new Set(getMaps().find((m) => m.id === id)?.features
+      .flatMap((f) => (f.kind === 'landmark' && f.name.startsWith(name) ? [f.y] : [])));
+    return [...floors];
+  };
+  for (const id of ['shopping', 'shopping-natal']) {
+    const shops = getMaps().find((m) => m.id === id)!.features.flatMap((f) => (f.kind === 'landmark' && f.name.endsWith('(Mirante)') ? [f.y] : []));
+    assert.ok(shops.length > 0 && shops.every((y) => y === 384), `${id}: Mirante shops`);
+    assert.deepEqual(floorOf(id, 'Suprimentos do Mirante'), [384]);
+    assert.deepEqual(floorOf(id, 'Praça de alimentação'), [192]);
+    assert.deepEqual(floorOf(id, 'Burguer Rei'), [192]);
+    assert.deepEqual(floorOf(id, 'Escada rolante para o Mirante'), [192]);
+  }
+  assert.deepEqual(floorOf('escritorio', 'Mezanino'), [128]);
 });

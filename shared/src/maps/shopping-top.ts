@@ -74,7 +74,7 @@ function supplyStand(b: MapBuilder): void {
   for (const [dx, dz] of [[-96, -40], [96, -40], [-96, 40], [96, 40]] as const) planter(b, x + dx, z + dz, 40, 80, LOW_HEDGE);
   b.supply(x, DECK3, z);
   b.light(x, DECK3 + 120, z, '#b6ff4a');
-  b.landmark('Suprimentos do Mirante', x, z);
+  b.landmark('Suprimentos do Mirante', x, z, DECK3);
 }
 
 /** Full-length corner mirrors on the back wall: the glass stops this far (units, tuning value) short of each stretch's ends. */
@@ -132,12 +132,15 @@ function pillars(b: MapBuilder): void {
   }
 }
 
+/** The landmark stands on the deck in front of the foot: on the ramp itself no floor is near its x,z. */
+const BAY_LANDMARK_AHEAD_UNITS = 48;
+
 function bay(b: MapBuilder, x1: number, x2: number, travel: EscalatorTravel, sign: 1 | -1): void {
   bayEscalator(b, x1, x2, travel);
   const inner = sign * TOP_X;
   const wall = sign * X;
   b.add(Math.min(inner, wall), DECK, -Z, Math.max(inner, wall), DECK3, BAY_TOP_Z, 'tile', { tint: 0xd8d2c4 });
-  b.landmark(sign > 0 ? 'Escada rolante para o Mirante' : 'Escada rolante do Mirante', (x1 + x2) / 2, BAY_FOOT_Z - 104);
+  b.landmark(sign > 0 ? 'Escada rolante para o Mirante' : 'Escada rolante do Mirante', (x1 + x2) / 2, BAY_FOOT_Z + BAY_LANDMARK_AHEAD_UNITS, DECK);
   const [lo, hi] = sign > 0 ? [inner - 4, inner] : [inner, inner + 4];
   glassRail(b, lo, GALLERY_Z, hi, BAY_TOP_Z);
   for (const [a, c] of sign > 0 ? [[TOP_X, x1 - 6], [x2 + 6, X]] as const : [[-X, x1 - 6], [x2 + 6, -TOP_X]] as const) {
@@ -319,7 +322,7 @@ function pharmacyShop(b: MapBuilder, brand: ShopBrand): void {
   pharmacyFloor(b, cx);
   b.interior(cx, DECK3, -Z + 142);
   b.delivery(cx, DECK3, -Z + 142, STORE_BRANDS[brand].name);
-  b.landmark(`${STORE_BRANDS[brand].name} (Mirante)`, cx, -Z + 152);
+  b.landmark(`${STORE_BRANDS[brand].name} (Mirante)`, cx, -Z + 152, DECK3);
 }
 
 function boutiques(b: MapBuilder, shops: MiranteShops): void {

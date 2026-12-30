@@ -150,6 +150,7 @@ import { EscapeSync } from './base/escape-sync.ts';
 import { escapeRideCameraPose } from './base/escape-camera.ts';
 import { CrowdGate, crowdShare, escapeNotice, HARM_CAUSE, HARM_SHOW_MS, NOTICE_COLOUR, type EscapeNotice } from './base/escape-texts.ts';
 import { viewerUnderwater } from './base/underwater.ts';
+import { BaseHandProps } from './render/base-hand-props.ts';
 import { EscapeScene } from './render/base-escape-scene.ts';
 import { turretRound } from './render/base-turrets.ts';
 import { HazardsView } from './render/base-hazards.ts';
@@ -629,6 +630,8 @@ export class ClientGame {
   private readonly risenAt = new Map<number, number>();
   private sickOverlay?: SickOverlay;
   private hazardEdgeOverlay?: HazardEdgeOverlay;
+  /** What the free hand shows on a map with card doors: built with the map. */
+  private handProps?: BaseHandProps;
   private readonly choir = new CoughChoir();
   /** Zombie process: the line on the air (`zt`), its cues, and the caption that shows it over the speaker. */
   private talkRow: ZombieTalkRow | null = null;
@@ -1301,6 +1304,9 @@ export class ClientGame {
     this.spectatorPose = overviewPose(this.map.bounds);
     this.world?.dispose();
     this.world = buildWorld(this.map, this.scene, QUALITY[this.settings.quality]);
+    this.handProps?.dispose();
+    this.handProps = this.map.access ? new BaseHandProps() : undefined;
+    if (this.handProps) this.view.camera.add(this.handProps.group);
     this.escapeScene?.dispose();
     this.escape.clear();
     this.escapeScene = this.map.rescue ? new EscapeScene(this.map.rescue, QUALITY[this.settings.quality]) : undefined;
@@ -2885,6 +2891,7 @@ export class ClientGame {
     const choice = this.baseChoice(this.me);
     if (choice?.answer.kind !== 'latch' || choice.answer.use.kind !== 'moved' || !choice.answer.use.paid) return;
     this.sfx.cardAccepted();
+    this.handProps?.swipeCard(choice.answer.use.paid);
     this.hud.info(accessGranted(choice.answer.use.paid), CARD_META[choice.answer.use.paid].colour);
   }
 
@@ -4118,6 +4125,7 @@ export class ClientGame {
       });
     }
 
+    this.updateHandProps(dt);
     if (showView) this.view.renderScopeLens(this.renderer, this.scene, this.camera);
     this.drawScene();
     if (showView) this.view.render(this.renderer);
@@ -4129,6 +4137,12 @@ export class ClientGame {
     this.nearbyLoops?.update(dt, this.camera.position);
     this.updateTrainHorn();
   };
+
+  /** The free hand is the viewer's own: it is empty while they are dead or watch somebody else. */
+  private updateHandProps(dt: number): void {
+    if (this.alive && !this.usingWatchCamera()) this.handProps?.update(dt);
+    else this.handProps?.clear();
+  }
 
   /** Holds the followed player's weapon in the viewmodel; false when there is nothing to draw. */
   private updateFollowedView(dt: number): boolean {
@@ -4906,6 +4920,7 @@ export class ClientGame {
     this.burnEdge?.dispose();
     this.sickOverlay?.dispose();
     this.hazardEdgeOverlay?.dispose();
+    this.handProps?.dispose();
     this.burnView?.dispose();
     this.disposeVolcano();
     this.world?.dispose();

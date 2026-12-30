@@ -1,4 +1,4 @@
-// node retomada/tarefas/bot-sweep.mjs <out dir> <first seed> <seeds> <jobs> <variant>... : whole rounds of the Base Militar per rule set, in parallel.
+// node tools/zombie/bot-sweep.mjs <out dir> <first seed> <seeds> <jobs> <variant>... : whole rounds of the Base Militar per rule set, in parallel.
 // A variant is name:CONST=value,CONST=value (see tune.mjs); "base:" is the game as it is. Every variant plays the same seeds.
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync } from 'node:fs';

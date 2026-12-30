@@ -44,7 +44,7 @@ const FORGE_CLIMATES: readonly WeatherId[] = WEATHER_IDS.filter((id) => !DESERT_
 const OFFICE_POOL: readonly WeatherId[] = OFFICE_CLIMATES.filter((id) => !DESERT_ONLY.has(id));
 const VOLCANO_CLIMATES: readonly WeatherId[] = FORGE_CLIMATES.filter((id) => !SNOWY.has(id));
 /**
- * The Base Militar's desert (`retomada/design.md`): clear, rain, a storm with lightning, snow that lies on the sand, a
+ * The Base Militar's desert (docs/zombie-mode.md): clear, rain, a storm with lightning, snow that lies on the sand, a
  * sandstorm that cuts sight, and fog.
  */
 const DESERT_CLIMATES: readonly WeatherId[] = ['clear', 'rain', 'storm', 'snow', 'sandstorm', 'fog', 'hail', 'radioactiveRain', 'dustDevil'];
@@ -493,7 +493,7 @@ const CLEAR_CLIMATE: ClimateAt = (_serverMs, into) => {
 
 /**
  * The climate of a map while a processo zumbi round is still calm, before the first zombie rises: the calm start is a
- * clear day (`retomada/design.md`), whatever the pool says. Server and client read the same function.
+ * clear day (docs/zombie-mode.md), whatever the pool says. Server and client read the same function.
  */
 export function roundClimateAt(climateAt: ClimateAt, calm: boolean): ClimateAt {
   return calm ? CLEAR_CLIMATE : climateAt;

@@ -1,4 +1,4 @@
-// node retomada/tarefas/bot-trace.mjs <seed> [everySeconds=10] [safe] : the first round of the base, one line per survivor bot every few seconds: place, job, goal, cards, errand.
+// node tools/zombie/bot-trace.mjs <seed> [everySeconds=10] [safe] : the first round of the base, one line per survivor bot every few seconds: place, job, goal, cards, errand.
 const { Game } = await import('../../server/src/game.ts');
 const { jobKeyOf } = await import('../../server/src/bot-escape.ts');
 const { seededRandom } = await import('../../server/test/helpers.ts');

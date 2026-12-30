@@ -8,7 +8,7 @@ import { secondsLeft } from './hazard-sync.ts';
 import type { HazardMeter } from './hazard-sync.ts';
 
 /**
- * The base's hazards in words: the notices of what they did (the texts of `retomada/regras/hazards.md`, verbatim), the
+ * The base's hazards in words: the notices of what they did (the owner's hazard rules, verbatim), the
  * countdown to a sealed room, and the prompt of the place USE would act on. The wire carries codes and numbers only; the
  * room names and the duct labels are written here, once. Game text is Portuguese; a key is the viewer's own binding.
  */

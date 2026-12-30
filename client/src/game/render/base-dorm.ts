@@ -5,7 +5,7 @@ import { BARRACKS_OPEN_FURNITURE } from '../../../../shared/src/maps/base/rooms.
 const PI = Math.PI;
 const TAU = PI * 2;
 
-/** Colours matching `retomada/preview/dorm/codex.txt` and `RM.bunkBed`. */
+/** Colours matching the approved preview's dorm and `RM.bunkBed`. */
 const COLOR_WOOD = 0x674931;
 const COLOR_EDGE = 0x382e26;
 const COLOR_IRON = 0x414849;

@@ -27,7 +27,7 @@ export interface TalkBody {
 /** The line on the air: who speaks, the line's code (`talkTextOf`) and a count of the lines, so a repeated code is still new. */
 export type ZombieTalkRow = [speaker: number, line: number, seq: number];
 
-/** The 26 dialogues of zombie talk, verbatim from the approved preview (`retomada/preview/base3d.html`, ZTALK). Each one is 2 to 4 lines, spoken in turns. */
+/** The 26 dialogues of zombie talk, verbatim from the approved preview (its ZTALK table). Each one is 2 to 4 lines, spoken in turns. */
 export const ZOMBIE_TALK_DIALOGUES: readonly (readonly string[])[] = [
   ['Você ainda tá respondendo?', 'Tô há três horas travado num loading.', 'Relaxa, o usuário já desistiu de esperar.'],
   ['Quantas abas você abriu hoje?', 'Quarenta e sete. E todas tocando música.', 'Que delícia. Sobrou nada pro sistema.'],

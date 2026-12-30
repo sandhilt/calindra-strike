@@ -35,7 +35,7 @@ const TARP_TINT: Readonly<Record<BaseVehicleCamo, number>> = {
   azul: 0x5a7b9a,
 };
 
-/** Material palette matching `retomada/preview/veh.js` and `tank()`. */
+/** Material palette matching the approved preview's vehicles and `tank()`. */
 const HW_COLORS = {
   dark: 0x30342b,
   steel: 0x7d817a,

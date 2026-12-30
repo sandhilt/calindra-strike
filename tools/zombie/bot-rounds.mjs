@@ -1,4 +1,4 @@
-// node retomada/tarefas/bot-rounds.mjs <seed> [map=base] [safe] : bot-only rounds of processo zumbi, with what happened and how many stood.
+// node tools/zombie/bot-rounds.mjs <seed> [map=base] [safe] : bot-only rounds of processo zumbi, with what happened and how many stood.
 // Survivors and zombies alive every 20 s, deaths by cause and floor, and the milestones of the escape.
 const { Game } = await import('../../server/src/game.ts');
 const { seededRandom } = await import('../../server/test/helpers.ts');

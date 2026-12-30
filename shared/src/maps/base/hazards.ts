@@ -4,8 +4,8 @@ import type { WaterZone } from '../../base/hazards/flood.ts';
 import type { Vec3 } from '../../math.ts';
 
 /**
- * Where each base hazard happens, in world units. Built from the oracle layout (`retomada/oracle/layout.json`) and the
- * regras for the places the layout does not hold. Read by the hazard modules and by the map test; nothing here runs.
+ * Where each base hazard happens, in world units. Built from the oracle layout and the
+ * owner's rules for the places the layout does not hold. Read by the hazard modules and by the map test; nothing here runs.
  */
 
 /** The weak radiation level at rest (tuning: the preview's weak zones are 0.12). */
@@ -218,7 +218,7 @@ const RUBBLE: readonly BarrierBox[] = [
   { minX: -520.8, minY: -200, minZ: -484.4, maxX: -366.8, maxY: -58, maxZ: -327.6 },
 ];
 
-// Lava drains (layout drains, the regras list), floor -200. Lift shelters stand in for platforms (height assumed 150).
+// Lava drains (layout drains, the owner's list), floor -200. Lift shelters stand in for platforms (height assumed 150).
 const LAVA_DRAINS: readonly Vec3[] = [
   { x: 658, y: -200, z: 406 },
   { x: -658, y: -200, z: -406 },

@@ -29,8 +29,9 @@ export const SANDBOX_DOOR: BarrierDef = {
 };
 
 /** Footprints of the solids, in units: a standing container, one lying on its side (long across its yaw), the console. */
-const STANDING = { width: 48, depth: 48, height: 84 } as const;
-const LYING = { width: 90, depth: 44, height: 40 } as const;
+// The containers are the client's glass tubes (radius 25, top of the cap at 89, or 52 lying on its side).
+const STANDING = { width: 50, depth: 50, height: 89 } as const;
+const LYING = { width: 90, depth: 50, height: 52 } as const;
 const CONSOLE = { width: 72, depth: 36, height: 52 } as const;
 
 /** Dim lamps, look only: violet over the console, a sick green over the broken containers. */

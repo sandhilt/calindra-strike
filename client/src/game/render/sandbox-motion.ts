@@ -1,4 +1,4 @@
-import { wakefulness, type SandboxState, type Vec3 } from '@calindra-strike/shared';
+import { SANDBOX_TUBES, wakefulness, type SandboxState, type Vec3 } from '@calindra-strike/shared';
 
 /**
  * The rules of the Sandbox view, without THREE: how a creature wakes, which ones animate this frame, which one is built,
@@ -102,13 +102,16 @@ export function lampOf(state: SandboxState): number {
   return state.kind === 'game' ? state.lamp : -1;
 }
 
-/** One line of the console's process list: the name of the creature and whether it runs. */
+/** How `ps` names a dead process nobody collected: a zombie. */
+export const DEFUNCT = '<defunct>';
+
+/** One line of the console's process list: the tube and what its creature does. */
 export interface ProcessLine {
   readonly tube: number;
-  readonly running: boolean;
+  readonly status: 'zzz' | 'RUNNING' | typeof DEFUNCT;
 }
 
-/** The lines the console lists, one per tube: a process runs once its creature is awake enough to be stirring or more. */
+/** The lines the console lists, one per tube: a process runs once its creature is awake enough to be stirring or more, and the dead are defunct. */
 export function processLines(state: SandboxState, tubes: number): readonly ProcessLine[] {
-  return Array.from({ length: tubes }, (_, tube) => ({ tube, running: wakefulness(state, tube) > 0.5 }));
+  return Array.from({ length: tubes }, (_, tube) => ({ tube, status: tube >= SANDBOX_TUBES ? DEFUNCT : wakefulness(state, tube) > 0.5 ? 'RUNNING' : 'zzz' }));
 }

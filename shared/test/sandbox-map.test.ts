@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CARD_IDS, dealCards } from '../src/base/access.ts';
 import { insideRoom, roomsOf } from '../src/base/interactions.ts';
-import { sandboxOccupants } from '../src/base/sandbox.ts';
+import { sandboxOccupants, SANDBOX_TUBES } from '../src/base/sandbox.ts';
 import { SPECIMEN_NAMES } from '../src/base/specimens.ts';
 import { buildBase } from '../src/maps/base/index.ts';
 import { BASE_SANDBOX } from '../src/maps/base/sandbox.ts';
@@ -41,6 +41,8 @@ test('every container and the console block the way, one tube for each creature 
   assert.equal(tubes.length, sandboxOccupants(0).length);
   assert.equal(tubes.length, SPECIMEN_NAMES.length - 1);
   for (const { x, z } of [...tubes, ...broken, desk]) assert.ok(solidAt(x, room.y + 20, z), `solid at ${x} ${z}`);
+  // The living stand first, the dead lie last: the rules count on it.
+  assert.deepEqual(tubes.map(({ lying }) => lying), tubes.map((_, i) => i >= SANDBOX_TUBES));
   // Up to the top of the drawn glass, so nobody stands inside it or shoots through it.
   for (const tube of tubes) assert.ok(solidAt(tube.x, room.y + (tube.lying ? 41 : 57), tube.z), `glass at ${tube.x} ${tube.z}`);
   // The walk from the door to the console stays clear.

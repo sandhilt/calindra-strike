@@ -357,7 +357,7 @@ describe('the Sandbox in get_state', () => {
       state: 'game', consoleDistance: 50,
       game: {
         hits: 2, hitsNeeded: 4, misses: 1, missesAllowed: 3,
-        stirring: { tube: 1, creature: 'System Bug' }, lamp: { tube: 1, creature: 'System Bug' },
+        stirring: { tube: 1, creature: 'Daemon' }, lamp: { tube: 1, creature: 'Daemon' },
       },
     });
     assert.deepEqual(timedPressFor(map, rows, 7), { kind: 'lamp', due: true });

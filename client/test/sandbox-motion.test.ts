@@ -82,7 +82,9 @@ test('the lamp is on the tube of the game and nowhere else', () => {
 
 test('the console lists every tube, running once its creature is stirring or awake', () => {
   const lines = processLines({ kind: 'game', player: 1, lamp: 2, stirring: 2, hits: 0, misses: 0 }, 4);
-  assert.deepEqual(lines.map((line) => line.running), [false, false, true, false]);
-  assert.ok(processLines({ kind: 'awake', left: 2 }, 3).every((line) => line.running));
-  assert.ok(processLines({ kind: 'soothed', left: 2 }, 3).every((line) => !line.running));
+  assert.deepEqual(lines.map((line) => line.status === 'RUNNING'), [false, false, true, false]);
+  assert.ok(processLines({ kind: 'awake', left: 2 }, 3).every((line) => line.status === 'RUNNING'));
+  assert.ok(processLines({ kind: 'soothed', left: 2 }, 3).every((line) => line.status === 'zzz'));
+  const all = processLines({ kind: 'awake', left: 2 }, 17);
+  assert.deepEqual(all.filter((line) => line.status === '<defunct>').map((line) => line.tube), [13, 14, 15, 16], 'the dead on the floor stay dead');
 });

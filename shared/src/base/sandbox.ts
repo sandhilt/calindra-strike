@@ -43,8 +43,10 @@ export const RESTING_SANDBOX: SandboxState = { kind: 'asleep' };
  */
 export const SANDBOX_HITS = 4;
 export const SANDBOX_MISSES = 3;
-/** One tube for each creature but the reactor's. */
-export const SANDBOX_TUBES = SPECIMEN_NAMES.length - 1;
+/** The last tubes of the room lie on the floor, dry, and what is in them is dead: it never wakes and is not in the game. */
+export const SANDBOX_DEAD = 4;
+/** The living, one tube each, standing and full of liquid: what the lamp visits. */
+export const SANDBOX_TUBES = SPECIMEN_NAMES.length - 1 - SANDBOX_DEAD;
 /** Ticks the lamp stays on a tube, by the hits so far: 0.45 s down to 0.25 s. */
 export const SANDBOX_LAMP_TICKS = [27, 23, 19, 15] as const;
 /**
@@ -88,9 +90,11 @@ export function startSandbox(state: SandboxClock, player: number, random: () => 
   return { kind: 'game', player, lamp: 0, stirring: stirAhead(0, random), hits: 0, misses: 0, ticks: 0, lap: 0 };
 }
 
+const LOST: SandboxStep = { state: { kind: 'awake', left: SANDBOX_AWAKE_TICKS }, result: 'lost' };
+
 function missed(state: Extract<SandboxClock, SandboxGame>): SandboxStep {
   const misses = state.misses + 1;
-  if (misses >= SANDBOX_MISSES) return { state: { kind: 'awake', left: SANDBOX_AWAKE_TICKS }, result: 'lost' };
+  if (misses >= SANDBOX_MISSES) return LOST;
   return { state: { ...state, misses }, result: 'miss' };
 }
 
@@ -104,13 +108,14 @@ export function pressSandbox(state: SandboxClock, player: number, random: () => 
   return { state: { ...state, hits, stirring: stirAhead(state.lamp, random), lap: 0 }, result: 'hit' };
 }
 
-/** One tick. `playing` is whether the player still stands at the console, fit to play: else the game ends with no penalty. */
+/** One tick. `playing` is whether the player still stands at the console, fit to play: else the game ends, with no penalty while there was no miss. */
 export function stepSandbox(state: SandboxClock, playing: boolean): SandboxStep {
   if (state.kind === 'asleep') return { state, result: null };
   if (state.kind !== 'game') {
     return { state: state.left > 1 ? { ...state, left: state.left - 1 } : SANDBOX_IDLE, result: null };
   }
-  if (!playing) return { state: SANDBOX_IDLE, result: null };
+  // Leaving after a miss is a loss, or stepping back would wipe the misses for free.
+  if (!playing) return state.misses > 0 ? LOST : { state: SANDBOX_IDLE, result: null };
   const ticks = state.ticks + 1;
   if (ticks < SANDBOX_LAMP_TICKS[state.hits]) return { state: { ...state, ticks }, result: null };
   const moved = { ...state, ticks: 0, lamp: (state.lamp + 1) % SANDBOX_TUBES, lap: state.lap + 1 };
@@ -124,14 +129,15 @@ export function sandboxView(state: SandboxClock): SandboxState {
   return { kind: 'game', player, lamp, stirring, hits, misses };
 }
 
-/** The creatures of the room, by tube: every specimen but the one in the reactor's tank, in wire order. */
+/** The creatures of the room, by tube: every specimen but the one in the reactor's tank. They start after it in wire order, so each round leaves other ones dead on the floor. */
 export function sandboxOccupants(inReactor: number): readonly number[] {
   const drawn = specimenIndex(inReactor);
-  return SPECIMEN_NAMES.map((_, index) => index).filter((index) => index !== drawn);
+  return Array.from({ length: SPECIMEN_NAMES.length - 1 }, (_, step) => (drawn + 1 + step) % SPECIMEN_NAMES.length);
 }
 
 /** Share a creature is awake, 0 to 1, for its tube: what the view eases toward. */
 export function wakefulness(state: SandboxState, tube: number): number {
+  if (tube >= SANDBOX_TUBES) return 0;
   switch (state.kind) {
     case 'awake': return 1;
     case 'game': return state.stirring === tube ? 0.6 : 0;

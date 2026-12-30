@@ -145,7 +145,9 @@ export const inBarrierReach = (def: BarrierDef, at: Vec3): boolean => near(def, 
 export function useBarrier(def: BarrierDef, state: BarrierState, user: BarrierUser, powered: boolean, tick: number): BarrierUse {
   const rule = BARRIER_RULES[def.kind];
   if (state.sealed) return { kind: 'refused', why: 'sealed' };
-  if (rule.powered && !powered) return { kind: 'refused', why: 'power' };
+  // A blackout shuts nobody in: from the inside, a card door has a mechanical handle.
+  const handle = def.kind === 'card' && user.inside;
+  if (rule.powered && !powered && !handle) return { kind: 'refused', why: 'power' };
   if (state.open) {
     if (distance(def, user) < rule.clearance) return { kind: 'refused', why: 'doorway' };
     return { kind: 'moved', state: { ...headed(def, state, false, tick), health: BARRIER_HEALTH_SECONDS } };

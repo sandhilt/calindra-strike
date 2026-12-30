@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { agitateReactor, calmReactor, REACTOR_COOL_TICKS, RESTING_REACTOR } from '../src/base/reactor.ts';
 import {
   pressSandbox, RESTING_SANDBOX, sandboxOccupants, SANDBOX_IDLE, sandboxView, startSandbox, stepSandbox, wakefulness,
-  SANDBOX_AWAKE_TICKS, SANDBOX_HITS, SANDBOX_LAMP_TICKS, SANDBOX_MISSES, SANDBOX_SOOTHED_TICKS, SANDBOX_TUBES,
+  SANDBOX_AWAKE_TICKS, SANDBOX_DEAD, SANDBOX_HITS, SANDBOX_LAMP_TICKS, SANDBOX_MISSES, SANDBOX_SOOTHED_TICKS, SANDBOX_TUBES,
   type SandboxClock, type SandboxResult,
 } from '../src/base/sandbox.ts';
 import { SPECIMEN_NAMES } from '../src/base/specimens.ts';
@@ -161,4 +161,17 @@ test('they start asleep, one stirs in the game, and a lost game wakes them all',
   assert.equal(wakefulness(game, 4), 0);
   assert.equal(wakefulness({ kind: 'awake', left: 10 }, 4), 1);
   assert.equal(wakefulness({ kind: 'soothed', left: 10 }, 4), 0);
+});
+
+test('the dead on the floor never wake, and each round leaves other ones dead', () => {
+  for (let tube = SANDBOX_TUBES; tube < SANDBOX_TUBES + SANDBOX_DEAD; tube++) assert.equal(wakefulness({ kind: 'awake', left: 10 }, tube), 0);
+  assert.equal(SANDBOX_TUBES + SANDBOX_DEAD, SPECIMEN_NAMES.length - 1);
+  const dead = (drawn: number) => sandboxOccupants(drawn).slice(SANDBOX_TUBES);
+  assert.notDeepEqual(dead(0), dead(5));
+});
+
+test('leaving after a miss wakes them all: stepping back does not wipe the misses', () => {
+  const miss = pressSandbox(startSandbox(SANDBOX_IDLE, PLAYER, seeded(4)), PLAYER, seeded(1));
+  assert.equal(miss.result, 'miss');
+  assert.deepEqual(stepSandbox(miss.state, false), { state: { kind: 'awake', left: SANDBOX_AWAKE_TICKS }, result: 'lost' });
 });

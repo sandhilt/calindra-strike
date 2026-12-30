@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SPECIMEN_NAMES, type BaseSandbox, type SandboxTube, type Vec3 } from '@calindra-strike/shared';
 import { canvasTexture } from './textures.ts';
+import type { ProcessLine } from './sandbox-motion.ts';
 
 /**
  * The Sandbox's geometry: the tubes, the broken ones, the props and the atlas of the name plates, all in world units.
@@ -14,6 +15,7 @@ const STANDING_CENTRE = TUBE.glassHeight / 2 + TUBE.baseHeight;
 const LYING_CENTRE = TUBE.baseBottom;
 const BASE_Y = -(TUBE.glassHeight + TUBE.baseHeight) / 2;
 const CAP_Y = (TUBE.glassHeight + TUBE.capHeight) / 2;
+export const LIQUID_HEIGHT = TUBE.glassHeight - 3;
 /** The status lamp sits on top of the cap. */
 export const STATUS_LAMP_Y = TUBE.glassHeight / 2 + TUBE.capHeight + 1;
 const PLATE = { width: 34, height: 8.5, y: BASE_Y + 1.5, z: 22 } as const;
@@ -52,6 +54,11 @@ export function cylinder(top: number, bottom: number, height: number, segments: 
 /** A glass tube's glass: an open cylinder, drawn on both sides. */
 export function glassGeometry(): THREE.CylinderGeometry {
   return cylinder(TUBE.glassRadius, TUBE.glassRadius, TUBE.glassHeight, 20, true);
+}
+
+/** The liquid of a standing tube, up to a little under the cap. */
+export function liquidGeometry(): THREE.BufferGeometry {
+  return cylinder(TUBE.glassRadius - 0.7, TUBE.glassRadius - 0.7, LIQUID_HEIGHT, 20).translate(0, (LIQUID_HEIGHT - TUBE.glassHeight) / 2, 0);
 }
 
 /** Parts of one tube's metal: the base always, the cap while it is closed (a lying one has its cap tilted). */
@@ -170,6 +177,12 @@ export function puddleGeometry(radius: number, index: number): THREE.BufferGeome
     return new THREE.Vector2(Math.cos(angle) * reach, Math.sin(angle) * reach);
   }));
   return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
+}
+
+/** What a tube that fell has spilled: a puddle round its open end. */
+export function spilled(tube: SandboxTube, floorY: number, index: number): Part {
+  const end = new THREE.Vector3(0, TUBE.glassHeight / 2, 0).applyMatrix4(tubeFrame(tube, floorY));
+  return { key: 'slime', geometry: puddleGeometry(24, index + 7), matrix: at(end.x, floorY + 1.05, end.z) };
 }
 
 /** Slime of a broken tube that stands: what is left inside, and the runs down its base. */
@@ -314,8 +327,10 @@ export function warningSign(): THREE.CanvasTexture {
   }, false, 512, 128);
 }
 
-/** The monitor's screen: a process per line, zzz while asleep and RUNNING once awake. */
-export function consoleTexture(rows: readonly { readonly name: string; readonly running: boolean }[]): THREE.CanvasTexture {
+const STATUS_INK: Record<ProcessLine['status'], string> = { zzz: '#7dffb0', RUNNING: '#ffd21f', '<defunct>': '#a34a4a' };
+
+/** The monitor's screen: a process per line, zzz while asleep, RUNNING once awake and <defunct> when dead. */
+export function consoleTexture(rows: readonly { readonly name: string; readonly status: ProcessLine['status'] }[]): THREE.CanvasTexture {
   return canvasTexture(512, (g) => {
     g.fillStyle = '#04120c';
     g.fillRect(0, 0, 512, 320);
@@ -325,10 +340,10 @@ export function consoleTexture(rows: readonly { readonly name: string; readonly 
     g.fillText('SANDBOX  ps --all', 14, 10);
     rows.forEach((row, i) => {
       const y = 44 + i * 16;
-      g.fillStyle = row.running ? '#ffd21f' : '#7dffb0';
+      g.fillStyle = STATUS_INK[row.status];
       g.font = '700 13px "Consolas", monospace';
       g.fillText(row.name.padEnd(20, '.'), 14, y);
-      g.fillText(row.running ? 'RUNNING' : 'zzz', 330, y);
+      g.fillText(row.status, 330, y);
     });
   }, false, 512, 320);
 }

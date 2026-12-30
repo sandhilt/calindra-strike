@@ -91,3 +91,34 @@ test('a stirring creature keeps its tube lamp lit: only the lamp tube shows its 
   assert.equal(rings[4], true);
   view.dispose();
 });
+
+/** The box a creature fills in the room as it is posed now. */
+function bodyBox(view: SandboxView, tube: number): THREE.Box3 {
+  view.group.updateMatrixWorld(true);
+  const body = view.group.getObjectByName(`sandbox-tube-${tube}`);
+  assert.ok(body);
+  const mesh = body.getObjectByName('sandbox-creature');
+  assert.ok(mesh instanceof THREE.SkinnedMesh);
+  mesh.skeleton.update();
+  const box = new THREE.Box3(), v = new THREE.Vector3();
+  for (let i = 0; i < mesh.geometry.getAttribute('position').count; i += 3) box.expandByPoint(mesh.localToWorld(mesh.getVertexPosition(i, v)));
+  return box;
+}
+
+test('the living float in their liquid off the bottom, and the dead lie still on the low side of a tube on the floor', () => {
+  const { room, tubes } = BASE_SANDBOX;
+  for (const drawn of [0, 9]) {
+    const view = new SandboxView(BASE_SANDBOX, QUALITY.high);
+    const states: SandboxState[] = [ASLEEP, { kind: 'awake', left: 100 }];
+    for (let frame = 0; frame < 20; frame++) view.update(picture(drawn, ASLEEP, frame / 60), 1 / 60, NEAR);
+    const rest = tubes.map((_, tube) => bodyBox(view, tube));
+    for (const state of states) for (let frame = 0; frame < 90; frame++) view.update(picture(drawn, state, frame / 30), 1 / 30, NEAR);
+    tubes.forEach((tube, index) => {
+      const box = bodyBox(view, index);
+      if (!tube.lying) return assert.ok(box.min.y > room.y + 6, `tube ${index} touches the bottom: ${box.min.y - room.y}`);
+      assert.deepEqual(box, rest[index], 'a dead one never moves');
+      assert.ok(box.min.y - room.y < 14, `tube ${index} hovers: ${box.min.y - room.y}`);
+    });
+    view.dispose();
+  }
+});

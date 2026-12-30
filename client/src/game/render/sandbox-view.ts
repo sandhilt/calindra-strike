@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SPECIMEN_NAMES, sandboxOccupants, wakefulness, type BaseSandbox, type SandboxState, type Vec3 } from '@calindra-strike/shared';
+import { SPECIMEN_NAMES, sandboxOccupants, wakefulness, type BaseSandbox, type SandboxState, type SandboxTube, type Vec3 } from '@calindra-strike/shared';
 import { disposeMeshes } from './dispose-meshes.ts';
 import { NEON, neonLevel, scare } from './creatures/neon.ts';
 import { CreatureHalo } from './creatures/neon-halo.ts';
@@ -24,11 +24,17 @@ export interface SandboxPicture {
 const ASLEEP_BELOW = 0.02;
 /** Seconds away before the built creatures are released; they are built again on the way back. */
 const AWAY_RELEASE_SECONDS = 30;
-/** Where the body rests in its tube, asleep and awake (tube units, the glass bottom is at -24). */
-const SLEEP_Y = -22;
-const AWAKE_Y = -19;
+/** How far under the middle of the liquid a body hangs asleep (units). It never touches the bottom: what lives, floats. */
+const SLEEP_SINK = 1.5;
+/** The moment of its loop a dead one is frozen in, in seconds. */
+const DEAD_POSE_SECONDS = 1.7;
+/** Inner side of a lying glass, where a dead body rests, a little sunk in so no limb hovers. */
+const LYING_REST = 16.5;
 const EYE_SHUT_Y = 0.08;
-const BOB_UNITS = 1.5;
+/** Bones that shut when a creature sleeps, by the names the modules use; a lid or a rig is no eye. */
+const EYE_BONES = /^(eye(?!Lid|Rig|Blink)|iris|pupil|lens|mEye|mPupil|optic)/;
+const BOB_UNITS = 1.2;
+const SLEEP_SWAY_RAD = 0.07;
 /** Mean radius of the puddle round a broken tube. */
 const PUDDLE_UNITS = 44;
 const LAMP_POOL = 'sandbox-lamp-glow';
@@ -39,12 +45,34 @@ const COLOUR = {
   awake: 0xff3030,
   soothed: 0x39ff8a,
   lamp: 0xf2eaff,
+  dead: 0x101414,
 } as const;
 
 /** Meshes a tier may have or not, with what they own. */
 interface Layers {
   readonly meshes: readonly THREE.Mesh[];
   readonly owned: readonly { dispose(): void }[];
+}
+
+const BUBBLES = 'sandbox-bubbles';
+const BUBBLES_PER_TUBE = 4;
+
+/** Bubbles rise through the liquid of each standing tube, each at its own pace, and start again at the bottom. */
+function placeBubbles(bubbles: THREE.InstancedMesh, tubes: readonly SandboxTube[], floorY: number, seconds: number): void {
+  const matrix = new THREE.Matrix4();
+  tubes.forEach((tube, i) => {
+    const middle = floorY + models.tubeCentreHeight(tube);
+    for (let k = 0; k < BUBBLES_PER_TUBE; k++) {
+      const n = i * BUBBLES_PER_TUBE + k;
+      const angle = models.hash01(n) * Math.PI * 2;
+      const reach = 6 + 9 * models.hash01(n + 100);
+      const risen = (seconds * (0.1 + 0.08 * models.hash01(n + 200)) + models.hash01(n + 300)) % 1;
+      const size = 0.7 + 0.9 * models.hash01(n + 400);
+      matrix.makeScale(size, size, size).setPosition(tube.x + Math.cos(angle) * reach, middle + (risen - 0.5) * (models.LIQUID_HEIGHT - 3), tube.z + Math.sin(angle) * reach);
+      bubbles.setMatrixAt(n, matrix);
+    }
+  });
+  bubbles.instanceMatrix.needsUpdate = true;
 }
 
 function dropLayers(layers: Layers): void {
@@ -63,9 +91,10 @@ interface Sleeper {
   readonly halo: CreatureHalo;
   readonly fit: number;
   readonly radius: number;
-  readonly minY: number;
   readonly midY: number;
-  readonly lying: boolean;
+  readonly minX: number;
+  /** In a tube on the floor: it lies on the glass and never moves again. */
+  readonly dead: boolean;
   readonly eyes: readonly string[];
   /** Phase of the creature's own loop, in seconds of its motion. */
   phase: number;
@@ -138,7 +167,7 @@ export class SandboxView {
     for (const sleeper of this.sleepers) {
       if (!sleeper) continue;
       setSpecimenSkin(sleeper.paint, profile.neonWash);
-      sleeper.halo.setShells(profile.sandboxHaloShells);
+      sleeper.halo.setShells(sleeper.dead ? 0 : profile.sandboxHaloShells);
     }
     if (profile.neonWash !== (this.layers !== null)) this.setLayers(profile.neonWash);
     if (profile.sandboxMist !== (this.mist !== null)) this.setMist(profile.sandboxMist);
@@ -216,6 +245,7 @@ export class SandboxView {
       this.buildPuddle(tube, floorY, index);
       this.buildTrail(tube, trailEnd, floorY, index);
     });
+    add(tubes.filter(({ lying }) => lying).map((tube, index) => models.spilled(tube, floorY, index)));
     add(models.propParts(floorY));
     add(models.ductGrille(trailEnd, floorY));
     for (const [key, parts] of byKey) {
@@ -299,6 +329,14 @@ export class SandboxView {
     const glass = new THREE.InstancedMesh(models.glassGeometry(), this.materials.tubeGlass, tubes.length);
     glass.name = 'sandbox-glass';
     tubes.forEach((tube, i) => glass.setMatrixAt(i, models.tubeFrame(tube, room.y)));
+    const standing = tubes.filter(({ lying }) => !lying);
+    const liquid = new THREE.InstancedMesh(models.liquidGeometry(), new THREE.MeshStandardMaterial({ color: 0x1fa88a, emissive: 0x0d5a48, emissiveIntensity: 0.4, roughness: 0.2, transparent: true, opacity: 0.17, depthWrite: false }), standing.length);
+    liquid.name = 'sandbox-tank-liquid';
+    standing.forEach((tube, i) => liquid.setMatrixAt(i, models.tubeFrame(tube, room.y)));
+    const bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(0.55, 6, 4), new THREE.MeshBasicMaterial({ color: 0x9ff0dc, transparent: true, opacity: 0.55, depthWrite: false }), standing.length * BUBBLES_PER_TUBE);
+    bubbles.name = BUBBLES;
+    bubbles.frustumCulled = false;
+    placeBubbles(bubbles, standing, room.y, 0);
     const shards = new THREE.Mesh(models.union(broken.flatMap((tube, index) => models.shardParts(tube, room.y, index))), this.materials.tubeGlass);
     shards.name = 'sandbox-broken-glass';
     const jars = new THREE.Mesh(models.union(models.propParts(room.y).filter(({ key }) => key === 'jar')), this.materials.jar);
@@ -306,8 +344,8 @@ export class SandboxView {
     const pool = new THREE.Mesh(new THREE.CircleGeometry(46, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: COLOUR.lamp, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     pool.visible = false;
     pool.name = LAMP_POOL;
-    const meshes = [glass, shards, jars, pool];
-    this.layers = { meshes, owned: [glass, pool.material, ...meshes.map(({ geometry }) => geometry)] };
+    const meshes = [liquid, bubbles, glass, shards, jars, pool];
+    this.layers = { meshes, owned: [glass, liquid, bubbles, liquid.material, bubbles.material, pool.material, ...meshes.map(({ geometry }) => geometry)] };
     this.group.add(...meshes);
   }
 
@@ -395,7 +433,9 @@ export class SandboxView {
     if (!specimen) return;
     const builder = new Builder();
     specimen.build(builder);
+    const dead = this.places.tubes[tube]?.lying ?? false;
     const neon = newNeonUniforms();
+    neon.uLife.value = dead ? 0 : 1;
     const paint = specimenPaint(neon);
     setSpecimenSkin(paint, this.profile.neonWash);
     const built = builder.finish(paint, NEON[specimen.name]);
@@ -413,22 +453,24 @@ export class SandboxView {
     body.add(built.mesh);
     this.anchors[tube]?.add(body);
     const halo = new CreatureHalo(built.mesh);
-    halo.setShells(this.profile.sandboxHaloShells);
-    this.sleepers[tube] = {
+    halo.setShells(dead ? 0 : this.profile.sandboxHaloShells);
+    const sleeper: Sleeper = {
       wire, specimen, built, body, paint, neon, halo, fit, radius,
-      minY: box.min.y,
       midY: (box.min.y + box.max.y) / 2,
-      lying: this.places.tubes[tube]?.lying ?? false,
-      eyes: built.pose.names().filter((name) => /^(eye|iris|pupil)/.test(name)),
+      minX: box.min.x,
+      dead,
+      eyes: built.pose.names().filter((name) => EYE_BONES.test(name)),
       phase: 0,
       idle: 0,
     };
+    this.sleepers[tube] = sleeper;
+    if (dead) this.layDead(sleeper);
   }
 
   private animate(dt: number): void {
     const asleep: number[] = [];
     this.sleepers.forEach((sleeper, tube) => {
-      if (!sleeper) return;
+      if (!sleeper || sleeper.dead) return;
       if (this.wake[tube] > ASLEEP_BELOW) this.pose(tube, dt);
       else asleep.push(tube);
     });
@@ -448,9 +490,9 @@ export class SandboxView {
     const room = lungeRoom(sleeper.radius, sleeper.fit);
     const push = (value: number) => Math.min(room, Math.max(-room, value * sleeper.fit));
     const bob = Math.sin((2 * Math.PI * sleeper.phase) / LOOP) * BOB_UNITS;
-    const sink = mix(SLEEP_Y, AWAKE_Y, wake);
-    sleeper.body.position.set(push(jolt.x), sleeper.lying ? -sleeper.midY * sleeper.fit : sink - sleeper.minY * sleeper.fit + bob, push(jolt.z));
-    sleeper.body.rotation.set(jolt.pitch + 0.12 * (1 - wake), jolt.yaw, jolt.roll);
+    const sway = Math.sin((2 * Math.PI * sleeper.phase) / LOOP + tube) * SLEEP_SWAY_RAD * (1 - wake);
+    sleeper.body.position.set(push(jolt.x), -SLEEP_SINK * (1 - wake) - sleeper.midY * sleeper.fit + bob, push(jolt.z));
+    sleeper.body.rotation.set(jolt.pitch + 0.12 * (1 - wake), jolt.yaw + 2 * sway, jolt.roll + sway);
     const pose = sleeper.built.pose;
     pose.reset();
     sleeper.specimen.animate(pose, sleeper.phase, hot);
@@ -459,6 +501,16 @@ export class SandboxView {
     sleeper.neon.uNeon.value = neonLevel(neonHot(wake), this.seconds);
     sleeper.neon.uBeat.value = 2 * Math.PI * (this.seconds % LOOP);
     sleeper.halo.update(sleeper.neon.uNeon.value, sleeper.neon.uBeat.value);
+  }
+
+  /** Lays a dead creature on the low side of its glass, once: eyes shut, lights out, still. */
+  private layDead(sleeper: Sleeper): void {
+    const { body, built, specimen, fit, minX, midY, eyes } = sleeper;
+    // The tube lies along its own y, so its -x side is the floor.
+    body.position.set(-LYING_REST - minX * fit, -midY * fit, 0);
+    built.pose.reset();
+    specimen.animate(built.pose, DEAD_POSE_SECONDS, 0);
+    for (const name of eyes) built.pose.size(name, 1, EYE_SHUT_Y, 1);
   }
 
   private release(tube: number): void {
@@ -475,6 +527,7 @@ export class SandboxView {
   }
 
   private statusColour(state: SandboxState, tube: number): THREE.Color {
+    if (this.places.tubes[tube]?.lying) return new THREE.Color(COLOUR.dead);
     if (lampOf(state) === tube) return new THREE.Color(COLOUR.lamp);
     switch (state.kind) {
       case 'awake': return new THREE.Color(COLOUR.awake);
@@ -504,8 +557,8 @@ export class SandboxView {
   }
 
   private updateScreen(state: SandboxState): void {
-    const rows = processLines(state, this.places.tubes.length).map(({ tube, running }) => ({ name: SPECIMEN_NAMES[this.occupants[tube] ?? 0] ?? '', running }));
-    const key = rows.map((row) => `${row.name}${row.running ? '*' : ''}`).join('|');
+    const rows = processLines(state, this.places.tubes.length).map(({ tube, status }) => ({ name: SPECIMEN_NAMES[this.occupants[tube] ?? 0] ?? '', status }));
+    const key = rows.map((row) => `${row.name} ${row.status}`).join('|');
     if (key === this.screenKey) return;
     this.screenKey = key;
     const next = models.consoleTexture(rows);
@@ -533,6 +586,8 @@ export class SandboxView {
       puddle.scale.set(breath, 1, breath);
     });
     this.pendulum.rotation.z = 0.05 * Math.sin(seconds * 0.9);
+    const bubbles = this.layers?.meshes.find(({ name }) => name === BUBBLES);
+    if (bubbles instanceof THREE.InstancedMesh) placeBubbles(bubbles, this.places.tubes.filter(({ lying }) => !lying), this.places.room.y, seconds);
     this.mist?.meshes.forEach((mesh, k) => {
       mesh.position.x = MIST_SPOTS[k].x + Math.sin(seconds * 0.07 + k) * 14;
     });

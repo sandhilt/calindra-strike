@@ -47,6 +47,6 @@ test('only the player of the Escalonador gets its panel: the creature under the 
   const places = getMaps().find((map) => map.id === 'base')?.rewards;
   if (!places) throw new Error('Base Militar has reward places');
   const state = readRewards({ a: 1, s: 1, q: [0, 3, 1, 9, 2, 1] }, places);
-  assert.deepEqual(rewardHud(state, 3).scheduler, { creature: 'System Bug', hits: 2, needed: 4, misses: 1, allowed: 3 });
+  assert.deepEqual(rewardHud(state, 3).scheduler, { creature: 'Daemon', hits: 2, needed: 4, misses: 1, allowed: 3 });
   assert.equal(rewardHud(state, 4).scheduler, null);
 });

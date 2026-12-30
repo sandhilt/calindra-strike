@@ -76,7 +76,7 @@ const below = (value: number, limit: number): boolean => Number.isInteger(value)
 /** The Sandbox of a row; asleep when the row is missing or names what does not exist. */
 function readSandbox(row: SandboxRow | undefined): SandboxState {
   const asleep: SandboxState = { kind: 'asleep' };
-  if (!row) return asleep;
+  if (!Array.isArray(row)) return asleep;
   if (row[0] === 0) {
     const [, player, lamp, stirring, hits, misses] = row;
     const valid = Number.isSafeInteger(player) && below(lamp, SANDBOX_TUBES) && below(stirring, SANDBOX_TUBES)

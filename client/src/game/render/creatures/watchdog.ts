@@ -3,8 +3,8 @@ import { THREE, taper, osc, mix, bump, type Builder, type Pose, type Point } fro
 export const name = 'Watchdog';
 
 export function build(b: Builder): void {
-  const fur=0x59386b, pad=0x9a4e76, black=0x100f22, alloy=0x687896;
-  const amber=0xae7f3c, lens=0x57afb1, white=0xfff4d7;
+  const fur=0x372441, pad=0x965075, black=0x100f22, alloy=0x697894;
+  const amber=0xffae39, lens=0x63fcff, white=0xfff4d9;
   const oval=(color: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, rz = 0) =>
     b.add(new THREE.SphereGeometry(1,10,7),color,{x,y,z,sx,sy,sz,rz});
 
@@ -42,7 +42,7 @@ export function build(b: Builder): void {
   }
   b.along('tail',1,() => {
     oval(alloy,-23,-6,10,3,3,3);
-    oval(amber,-21.4,-4.4,11.8,1.5,1.5,1.5);
+    oval(amber,-22,-5,11,2.6,2.6,2.6);
   });
 
   b.on(b.bone('head',[-7,5,5]),() => {
@@ -56,7 +56,7 @@ export function build(b: Builder): void {
         oval(pad,x+2*s,17,9,3.3,6.2,2,-s*0.55);
         b.on(b.bone('aerial'+s,[x+3*s,18,6],'ear'+s),() => {
           b.add(taper([[x+3*s,18,6],[tip,y-4,5],[tip+s*3,y,6]],1.4,0.55,7,6),alloy);
-          oval(amber,tip+s*3,y,6,1.1,1.1,1.1);
+          oval(amber,tip+s*3,y,6,1.8,1.8,1.8);
         });
       });
       oval(alloy,x,4,12,3,4,3);
@@ -64,7 +64,7 @@ export function build(b: Builder): void {
       oval(amber,x,4,15.3,0.9,0.9,0.6);
     }
 
-    // A single big camera with a focus ring: a dark lens, a lit iris and a small catchlight.
+    // A single big camera with a focus ring and a pair of catchlights.
     for (const [r,z,h,c] of [[8.8,17,4,black],[8.1,19,2.5,alloy],[7.4,20.6,1.2,black]]) {
       b.cylinder(r,r,h,20,c,{x:-7,y:10,z,rx:Math.PI/2});
     }
@@ -73,11 +73,11 @@ export function build(b: Builder): void {
       b.box(0.65,1,0.5,i===0 ? amber : black,{x:-7-7.7*Math.sin(a),y:10+7.7*Math.cos(a),z:20.35,rz:a});
     }
     b.on(b.bone('lens',[-7,10,21],'head'),() => {
-      oval(black,-7,10,21,6.3,6.3,3);
+      oval(lens,-7,10,21,6.3,6.3,3);
       b.on(b.bone('gaze',[-7,10,21],'lens'),() => {
-        oval(lens,-7,10,22.6,3.9,3.9,2.4);
-        oval(black,-7,10,24.5,1.3,1.3,0.9);
-        oval(white,-8.7,11.8,24.3,0.5,0.5,0.35);
+        oval(black,-7,10,23,4.3,4.3,2.1);
+        oval(white,-8.8,11.8,24.8,1.35,1.35,0.6);
+        oval(lens,-5.3,9,25,0.7,0.7,0.45);
       });
     });
 

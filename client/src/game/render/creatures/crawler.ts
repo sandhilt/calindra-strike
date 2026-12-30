@@ -2,8 +2,8 @@ import { THREE, taper, vec, osc, mix, bump, type Builder, type Pose, type Point 
 
 export const name = 'Crawler';
 
-const shell=0x252146, metal=0x525270, rubber=0x0b0917, sac=0x6d408c;
-const silk=0x64b194, optic=0xa74c44, shine=0xb5ac8a;
+const shell=0x17152a, metal=0x52526e, rubber=0x0b0917, sac=0x55346c;
+const silk=0x63b294, optic=0xa94b43, shine=0xb5ac8a;
 
 const LEGS=[
   [[8,5,-5],[21,24,-11],[29,14,-15],[28,-2,-16]],
@@ -44,7 +44,7 @@ export function build(b: Builder): void {
   // A translucent-looking brood sac framed by dark longitudinal ribs.
   b.on('abdomen',() => {
     oval(sac,0,12,-7,15,17,13);
-    oval(0x2d6452,0,15,-5,13.6,14.6,12.4);
+    oval(silk,0,15,-5,13.6,14.6,12.4);
     for (const s of [-1,1]) {
       for (const x of [4,10]) {
         b.add(taper([[s*3,28,-10],[s*x,25,-1],[s*x*1.25,17,x===4 ? 6.6 : 0],
@@ -101,8 +101,8 @@ export function build(b: Builder): void {
       b.on(b.bone('e'+si+ei,[x,y,z],'head'),() => {
         b.cylinder(r,r*1.12,3,12,metal,{x,y,z:z-0.8,rx:Math.PI/2});
         b.add(new THREE.TorusGeometry(r*0.87,r*0.16,4,12),rubber,{x,y,z:z+0.8});
-        b.add(new THREE.SphereGeometry(r*0.79,10,6),rubber,{x,y,z:z+1,sz:0.7});
-        b.add(new THREE.SphereGeometry(r*0.36,8,6),optic,{x,y,z:z+1+r*0.4,sz:0.7});
+        b.add(new THREE.SphereGeometry(r*0.79,10,6),optic,{x,y,z:z+1,sz:0.7});
+        b.add(new THREE.IcosahedronGeometry(r*0.23,1),shine,{x:x-r*0.25,y:y+r*0.28,z:z+1+r*0.5});
       });
     }
     b.on(b.bone('f'+si,[s*5,-11,15],'head'),() => {

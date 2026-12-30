@@ -2,12 +2,12 @@ import { THREE, taper, vec, osc, mix, bump, type Builder, type Pose, type Point 
 
 export const name = 'Rootkit';
 
-const BULB = 0x293d30;
-const FLESH = 0x3a4f34;
-const METAL = 0x566578;
-const CABLE = 0x202636;
-const EYE = 0x78b03f;
-const COPPER = 0xde8935;
+const BULB = 0x1a261e;
+const FLESH = 0x2f3e2a;
+const METAL = 0x45505e;
+const CABLE = 0x141821;
+const EYE = 0x9eff3b;
+const COPPER = 0xd98a3c;
 
 const HINGE_Y = 13.3;
 const HINGE_Z = -9.8;
@@ -239,8 +239,8 @@ export function build(b: Builder): void {
 
   // --- Hidden sly alien-camera eye peeking from under the lid (+z) ---
   b.on('eyeBlink', () => {
-    // Dark eyeball
-    b.add(new THREE.SphereGeometry(4.15, 14, 10), CABLE, {
+    // Main glowing eyeball
+    b.add(new THREE.SphereGeometry(4.15, 14, 10), EYE, {
       y: eyeY,
       z: eyeZ,
       sx: 1.08,
@@ -255,8 +255,8 @@ export function build(b: Builder): void {
     });
   });
   b.on('pupil', () => {
-    // Lit vertical slit
-    b.add(new THREE.SphereGeometry(1.7, 10, 8), EYE, {
+    // Sharp vertical slit pupil
+    b.add(new THREE.SphereGeometry(1.7, 10, 8), CABLE, {
       y: eyeY - 0.05,
       z: eyeZ + 3.15,
       sx: 0.36,

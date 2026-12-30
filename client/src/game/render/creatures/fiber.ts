@@ -2,10 +2,10 @@ import { THREE, taper, osc, mix, bump, LOOP, type Builder, type Pose, type Point
 
 export const name = 'Fiber';
 
-const bell = 0x20393f, bellDark = 0x0c1518, bone = 0x74887a, rim = 0x3a655c, ink = 0x040607, steel = 0x2a3436;
+const bell = 0x1a2426, bellDark = 0x0a0f11, bone = 0x59675f, rim = 0x2e4a45, ink = 0x040607, steel = 0x2a3436;
 /** The only lights: a sick pale green in the fibres and eyes, and the dull red of the processor inside the ribs. */
 const pale = 0xa9d8b4, eyeLight = 0xe2e8a0, ember = 0x9c2018, emberDim = 0x4a120f;
-const FIBRE = [0x1a2f33, 0x2b484b, 0x1f3a40];
+const FIBRE = [0x141d1f, 0x223032, 0x182325];
 const THREADS = 9, JOINTS = 5, WINDOWS = 9;
 /** Two pairs of small eyes, sunk in the brow at uneven heights: [yaw, y, size]. */
 const EYES = [[-0.62, 6.6, 0.75], [-0.25, 7.8, 1], [0.25, 7.8, 1], [0.62, 6.6, 0.75]];

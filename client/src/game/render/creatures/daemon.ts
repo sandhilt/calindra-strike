@@ -3,19 +3,19 @@ import { THREE, osc, mix, bump, markTube, vec, type Builder, type Placement, typ
 export const name = 'Daemon';
 
 // Palette: dark violet flesh, gunmetal, dark PCB, hot ember accent, crisp cyan LEDs
-const FLESH = 0x4c2b6b;
-const FLESH_HI = 0x643f7f;
+const FLESH = 0x3b2352;
+const FLESH_HI = 0x63407c;
 const VOID = 0x08050d;
-const GUNMETAL = 0x55637c;
-const METAL_DK = 0x374359;
-const METAL_HI = 0x92a4bd;
-const PCB = 0x205f4e;
-const RIBBON = 0x373f4d;
-const EMBER = 0xa64723;
-const EMBER_HI = 0xab6738;
-const EMBER_DIM = 0x762813;
-const CYAN = 0x35a6ad;
-const CYAN_DIM = 0x117384;
+const GUNMETAL = 0x56637a;
+const METAL_DK = 0x2c3545;
+const METAL_HI = 0x93a4bb;
+const PCB = 0x1c4a3e;
+const RIBBON = 0x2c323c;
+const EMBER = 0xff5a1c;
+const EMBER_HI = 0xff8a38;
+const EMBER_DIM = 0xb8300c;
+const CYAN = 0x2ef2ff;
+const CYAN_DIM = 0x125a66;
 
 type Point2 = readonly [number, number];
 

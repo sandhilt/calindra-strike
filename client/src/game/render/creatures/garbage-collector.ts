@@ -2,12 +2,12 @@ import { THREE, taper, vec, osc, mix, bump, LOOP, type Builder, type Pose, type 
 
 export const name = 'Garbage Collector';
 
-const SHELL = 0x3e2e27;
-const RUST = 0x703f2b;
-const STEEL = 0x4e5a6a;
-const HAZARD = 0xa68432;
-const EYE = 0xa74f29;
-const SCRAP = 0x429f6a;
+const SHELL = 0x261d19;
+const RUST = 0x573324;
+const STEEL = 0x4f5a69;
+const HAZARD = 0xa78430;
+const EYE = 0xa94e27;
+const SCRAP = 0x409f6a;
 
 const TAU = Math.PI * 2;
 const GEAR_TILT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.18, 0.38, 0.25));
@@ -56,10 +56,10 @@ function addStalkEye(b: Builder, S: string, basePts: readonly Point[], headPos: 
     b.add(new THREE.SphereGeometry(0.45, 6, 5), SCRAP, { x: hx, y: hy + radius * 1.25, z: hz + 0.6 });
   });
   b.on('lens' + S, () => {
-    // Dark lens
-    b.add(new THREE.SphereGeometry(radius * 0.96, 12, 8), SHELL, { x: hx, y: hy, z: hz + 1.35, sz: 0.7 });
-    // Small ember pupil
-    b.add(new THREE.SphereGeometry(radius * 0.38, 8, 6), EYE, { x: hx, y: hy, z: hz + 1.35 + radius * 0.58, sz: 0.45 });
+    // Glowing fiery-orange camera lens
+    b.add(new THREE.SphereGeometry(radius * 0.96, 12, 8), EYE, { x: hx, y: hy, z: hz + 1.35, sz: 0.7 });
+    // Dark aperture pupil
+    b.add(new THREE.SphereGeometry(radius * 0.38, 8, 6), SHELL, { x: hx, y: hy, z: hz + 1.35 + radius * 0.58, sz: 0.45 });
   });
 }
 

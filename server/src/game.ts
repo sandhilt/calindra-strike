@@ -1724,21 +1724,40 @@ export class Game {
     return this.phase === 'live' && isEliminationMode(this.mode);
   }
 
-  /** The calm of processo zumbi takes arrivals from start to end: nothing has begun, and the round after it can last eight minutes. */
+  /**
+   * Who may take a place in the round now. In processo zumbi the calm takes arrivals from start to end, as survivors, and
+   * once the first zombie rose anyone new joins the horde (see `spawnOnEntry`) at any moment, since the round can last eight minutes.
+   */
   private mayEnterRound(p: ServerPlayer): boolean {
     if (!this.liveElimination() || this.elimination.kind !== 'playing' || this.roundEntry.roster.has(p.token)) return false;
-    const calm = this.mode === 'zumbi' && this.zombieObjective.phase === 'calm';
-    return calm || lateJoinOpen(this.roundEntry.startedAt, this.now());
+    if (this.mode === 'zumbi') return true;
+    return lateJoinOpen(this.roundEntry.startedAt, this.now());
   }
 
   private spawnOnEntry(p: ServerPlayer): void {
     if (this.phase === 'podium' || isPending(p)) return;
     if (this.liveElimination()) {
-      if (!this.mayEnterRound(p)) return;
+      if (!this.mayEnterRound(p)) {
+        this.waitOutRespawn(p);
+        return;
+      }
       this.roundEntry.roster = new Set([...this.roundEntry.roster, p.token]);
       p.lastActiveAt = this.now();
+      if (this.mode === 'zumbi' && !this.zombieCalm()) this.joinHorde(p);
     }
     this.spawn(p);
+  }
+
+  /** Someone who was in this round and comes back is not spawned by the entry. A zombie respawn is the only way back, so they wait it out. */
+  private waitOutRespawn(p: ServerPlayer): void {
+    if (this.elimination.kind !== 'playing' || !this.roundEntry.roster.has(p.token)) return;
+    p.respawnAt = this.tick + this.respawnTicks();
+  }
+
+  /** A newcomer after the first rise joins the horde at once: the same side and spawn as a zombie released from it. */
+  private joinHorde(p: ServerPlayer): void {
+    p.team = ZOMBIE_TEAM;
+    this.broadcastRoster();
   }
 
   private updateElimination(): void {

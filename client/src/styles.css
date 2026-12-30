@@ -951,11 +951,11 @@ input:focus-visible {
 
 .stamina.level-winded .stamina-track { animation: stamina-pulse 0.55s ease-in-out infinite alternate; }
 
-/* The viewer's own infection in processo zumbi: over the stamina bar, hidden until a claw lands. */
+/* The viewer's own infection in processo zumbi: over the stamina bar and the line of the use key, hidden until a claw lands. */
 .infection {
   --level: #ffb020;
   position: absolute;
-  bottom: 140px;
+  bottom: 190px;
   left: 0;
   right: 0;
   width: 280px;

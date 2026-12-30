@@ -7,6 +7,9 @@ const g = new Game({ maxPlayers: 12, matchMs: 1_800_000, podiumMs: 5000, warmupM
 g.join('H', 0, 0, () => {}); // bots fill only while a person is in; this one never moves
 const safe = process.argv[4] === 'safe'; // nobody falls ill or dies: shows whether the bots can finish the escape at all
 if (safe) { g.infect = () => {}; const hurt = g.hurtByBase.bind(g); g.hurtByBase = (id, ...x) => { if (g.players.get(id)?.team !== 0) hurt(id, ...x); }; }
+const { aimSkill } = await import('../../server/src/bot.ts');
+const SKILL = Number(process.env.SKILL ?? NaN); // experiments: the aim of every survivor bot, and no harm from the base
+if (process.env.NOHAZARD) { const hurt = g.hurtByBase.bind(g); g.hurtByBase = (id, ...x) => { if (g.players.get(id)?.team !== 0) hurt(id, ...x); }; }
 let r = null, tick = 0; const wins = [0, 0];
 const at = () => ((tick - r.start) / 60).toFixed(0);
 const emit = g.emit.bind(g);
@@ -22,7 +25,8 @@ g.emit = (e, ...rest) => {
 const t0 = performance.now();
 let last = '';
 for (; performance.now() - t0 < 52_000 && tick < 60 * 1800; tick++) {
-  if (safe) for (const p of g.players.values()) if (p.team === 0 && p.alive) p.state.health = 100;
+  if (safe) for (const p of g.players.values()) if (p.team === 0 && p.alive) { p.state.health = 100; if (!['calm', 'pause'].includes(g.zombieObjective?.phase)) { p.state.coughing = false; g.infections.delete(p.id); } }
+  if (SKILL >= 0) for (const p of g.players.values()) if (p.brain) p.brain.aim = aimSkill(p.team === 0 ? SKILL : 0.5);
   g.update();
   const ph = g.elimination.kind === 'playing' ? g.zombieObjective.phase : g.elimination.kind;
   if (ph === 'survive' && !r) r = { start: tick, ev: [], alive: [], why: {}, falls: [], zk: 0 };

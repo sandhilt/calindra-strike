@@ -140,9 +140,10 @@ import {
   ANTIDOTE_COOLDOWN_TICKS, antidoteAt, spawnsOnFoot, takesAntidote, type AntidotePoint,
   becomeZombie, clawInfection, contaminate, hazardShot, type HazardEvent, type HazardTarget, drawFirstIll, drawZombieHorde, firstIllness, HEALTHY, infectionPercent, interruptReboot, riseZombieObjective, startZombieObjective, stepInfection, stepZombieObjective,
   SURVIVOR_TEAM, ZOMBIE_CLAW_DAMAGE, ZOMBIE_FACTIONS, ZOMBIE_HORDE_GAP_TICKS, ZOMBIE_RESPAWN_TICKS, ZOMBIE_TEAM, zombieCount, zombieOutcome, zombieRoundEnd, RF_COUGH, RF_FALLEN,
-  type Infection, type ZombieObjective, type ZombieSnapshot,
+  type BarrierBox, type Infection, type ZombieObjective, type ZombieSnapshot,
 } from '@calindra-strike/shared';
 import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, pickRebooter, sightHeights } from './bot.ts';
+import { type CardAccess, readOpeners } from './bot-access.ts';
 import { dealEscapeJobs, NO_ESCAPE_DEAL, type EscapeDeal } from './bot-escape.ts';
 import { liftSafeDropSpot, reachableDropSpot } from './drop-spot.ts';
 import { BaseDirector, type BasePlayer } from './base-director.ts';
@@ -193,6 +194,16 @@ function navFor(map: MapDef): NavGrid {
     navCache.set(map.id, n);
   }
   return n;
+}
+
+const openersCache = new Map<string, CardAccess['openers']>();
+function openersFor(map: MapDef): CardAccess['openers'] {
+  let openers = openersCache.get(map.id);
+  if (!openers) {
+    openers = readOpeners(map, navFor(map));
+    openersCache.set(map.id, openers);
+  }
+  return openers;
 }
 
 /** Why a player died: a shot from another player, or lava (no killer). */
@@ -489,6 +500,8 @@ export class Game {
   /** The zombie talk of the round (`stepZombieTalk`), and whether a round was live when it last ran. */
   private readonly talk: ZombieTalkDirector;
   private zombieTalkOn = false;
+  /** The solids of the escape and the hazards now: the same boxes the world has as hulks. The bots walk round them. */
+  private hulks: readonly BarrierBox[] = [];
   /** The escape's jobs for the survivor bots, dealt each tick and carried to the next (`dealEscapeJobs`). */
   private escapeDeal: EscapeDeal = NO_ESCAPE_DEAL;
   /** The helicopter left with somebody aboard in this round. */
@@ -1463,7 +1476,7 @@ export class Game {
     const process = this.zombieBotEnv(list);
     const escape = this.botEscape();
     this.escapeDeal = escape
-      ? dealEscapeJobs({ state: escape.state, places: escape.places(), bots: list.filter(p => p.brain), tick: this.tick, operator: process?.operator ?? null }, this.escapeDeal)
+      ? dealEscapeJobs({ state: escape.state, places: escape.places(), bots: list.filter(p => p.brain), tick: this.tick, operator: process?.operator ?? null, access: this.botCardAccess(), panels: this.map.access?.powerPanels ?? [] }, this.escapeDeal)
       : NO_ESCAPE_DEAL;
     const env: BotEnv = {
       world: this.world,
@@ -1492,6 +1505,7 @@ export class Game {
       process,
       escape: escape ?? undefined,
       escapeJobs: this.escapeDeal.jobs,
+      solids: this.hulks,
       base: this.base ?? undefined,
       calm: this.zombieRoundLive() && this.zombieObjective.phase === 'calm'
         ? { cougher: this.firstCougher()?.state } : undefined,
@@ -2738,13 +2752,20 @@ export class Game {
   }
 
   /** The escape the survivor bots read: only while a processo zumbi round plays past its calm, with the first zombie up. */
+  /** What the bots know of the cards: which one each place asks for, who holds one, and where the others lie. */
+  private botCardAccess(): CardAccess {
+    const base = this.base;
+    return { openers: openersFor(this.map), held: (id) => base?.held(id) ?? [], lying: base?.cardsOnFloor() ?? [] };
+  }
+
   private botEscape(): EscapeDirector | null {
     if (!this.zombieRoundLive() || this.elimination.kind !== 'playing' || this.zombieObjective.phase === 'calm') return null;
     return this.escape;
   }
 
   private resetBase(): void {
-    if (this.escape || this.hazard) this.world.setHulks([]);
+    this.hulks = [];
+    if (this.escape || this.hazard) this.world.setHulks(this.hulks);
     this.base?.reset(this.random);
     this.escape?.reset(this.random);
     this.hazard?.reset(this.random);
@@ -2837,7 +2858,9 @@ export class Game {
   }
 
   private syncEscape(): void {
-    if (this.escape) this.world.setHulks([...this.escape.solids(), ...(this.hazard?.solids() ?? [])]);
+    if (!this.escape) return;
+    this.hulks = [...this.escape.solids(), ...(this.hazard?.solids() ?? [])];
+    this.world.setHulks(this.hulks);
   }
 
   private rewardBody(p: ServerPlayer): RewardBody {

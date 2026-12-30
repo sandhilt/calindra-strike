@@ -6,6 +6,8 @@ export interface NavEdge {
   to: number;
   cost: number;
   jump: boolean;
+  /** The ledge is over a plain jump: duck in the air to clear it. */
+  duck?: true;
   /** Ride a lift to the node: stand still in the cab (crouch to go down) until the floor is level with it. */
   lift?: true;
   /** Index of the barrier (door, shutter or grille) whose threshold this walk crosses, on a map that has barriers. */
@@ -21,6 +23,8 @@ export interface Route {
   readonly doors?: readonly number[];
   readonly lifts?: boolean;
   readonly lockedFloors?: readonly number[];
+  /** Boxes that stand in the way now and are not in the grid: a parked helicopter, a wreck. No walk enters one. */
+  readonly solids?: readonly BarrierBox[];
 }
 
 export interface NavNode {
@@ -37,6 +41,9 @@ export const CELL = 48;
 export const NAV_SNAP_UNITS = 72;
 const MAX_STEP = 18; // walkable without jumping (stairs)
 const MAX_JUMP = 40; // plain jump reaches 45
+const PIT_JUMP = 44; // the way out of a place with no other one: a jump, ducked in the air
+const PIT_MAX_NODES = 60; // a place with more room than this is a storey, not a pit
+const BODY_HALF_UNITS = 16;
 const MAX_DROP = 300; // roofs and perches: bots jump off
 const DUCT_ROOF_MAX_UNITS = 132; // a duct roof hangs at most this far over its floor (its stairs included)
 const MAX_SURFACE = 600; // ignore the sky clip
@@ -55,12 +62,17 @@ const DIRS = [
 
 /** Extra cost of an edge on a route, or null when the route may not take it. */
 function tollOf(e: NavEdge, route: Route, from: NavNode, to: NavNode): number | null {
+  if (route.solids?.some((box) => standsIn(box, to))) return null;
   if (e.lift && route.lifts === false) return null;
   if (e.lift && to.y < from.y && route.lockedFloors?.includes(to.y)) return null;
   if (e.barrier === undefined || route.doors === undefined) return 0;
   const toll = route.doors[e.barrier] ?? 0;
   return Number.isFinite(toll) ? toll : null;
 }
+
+const standsIn = (box: BarrierBox, at: NavNode): boolean =>
+  at.x > box.minX - BODY_HALF_UNITS && at.x < box.maxX + BODY_HALF_UNITS && at.z > box.minZ - BODY_HALF_UNITS && at.z < box.maxZ + BODY_HALF_UNITS
+  && at.y < box.maxY && at.y + STAND_HEIGHT > box.minY;
 
 /** Both ends on the barrier's floor band: a stair that passes a door is not a walk through it. */
 function onBarrierFloor(box: BarrierBox, ya: number, yb: number): boolean {
@@ -148,6 +160,7 @@ export class NavGrid {
     const world = this.world;
     const solids = map.boxes.filter((bx) => bx.solid && bx.max.y < MAX_SURFACE);
     const cabNodes = new Map<number, Lift>();
+    const ledges: { from: number; edge: NavEdge }[] = [];
     for (let i = 0; i < this.nx; i++) {
       for (let j = 0; j < this.nz; j++) {
         const x = this.minX + i * CELL;
@@ -182,14 +195,16 @@ export class NavGrid {
             for (const mid of this.columns[ii * this.nz + jj]) {
               const m = this.nodes[mid];
               const dy = m.y - n.y;
-              if (dy > MAX_JUMP || dy < -MAX_DROP) continue;
+              if (dy > PIT_JUMP || dy < -MAX_DROP) continue;
               // the cab holds a rider: into or out of the shaft is a walk across a doorway, never a jump or a drop
               if ((cabNodes.has(id) || cabNodes.has(mid)) && Math.abs(dy) > MAX_STEP) continue;
               if (!this.clear(n, m) || this.crossesLava(n, m)) continue;
               const dist = Math.hypot(m.x - n.x, m.z - n.z);
               const jump = dy > MAX_STEP;
               const drop = dy < -MAX_STEP;
-              n.edges.push({ to: mid, cost: dist * (jump ? 1.8 : drop ? 1.3 : 1) + (jump ? 30 : 0), jump });
+              const edge: NavEdge = { to: mid, cost: dist * (jump ? 1.8 : drop ? 1.3 : 1) + (jump ? 30 : 0), jump };
+              if (dy > MAX_JUMP) ledges.push({ from: id, edge: { ...edge, duck: true } });
+              else n.edges.push(edge);
             }
           }
         }
@@ -204,6 +219,32 @@ export class NavGrid {
         n.edges.push({ to: other, cost: liftRideSeconds(lift, n.y, m.y) * MAX_SPEED, jump: false, lift: true });
       }
     }
+    this.openPits(ledges);
+  }
+
+  /**
+   * A walker can drop into a pit whose every ledge is a little over a comfortable jump, and stand there for good. Such a
+   * ledge is a way out for whoever is in the pit, and stays unused everywhere else.
+   */
+  private openPits(ledges: readonly { from: number; edge: NavEdge }[]): void {
+    const roomy = new Set<number>();
+    for (const { from, edge } of ledges) {
+      const pit = this.pitAround(from, roomy);
+      if (pit && !pit.has(edge.to)) this.nodes[from].edges.push(edge);
+    }
+  }
+
+  /** The nodes a walker at `from` can reach when they are few, or null when the place is roomy (remembered in `roomy`). */
+  private pitAround(from: number, roomy: Set<number>): ReadonlySet<number> | null {
+    const seen = new Set([from]);
+    for (const id of seen) {
+      if (roomy.has(id) || seen.size >= PIT_MAX_NODES) {
+        roomy.add(from);
+        return null;
+      }
+      for (const e of this.nodes[id].edges) seen.add(e.to);
+    }
+    return seen;
   }
 
   /**
@@ -285,6 +326,38 @@ export class NavGrid {
   }
 
   /**
+   * Where a walk from the point starts: the closest node a body can step to, on the floor it stands on. The plain nearest
+   * one can lie behind a thin wall, and a walker sent there pushes at the wall for good.
+   */
+  nearestInReach(x: number, y: number, z: number, minY: number): NavNode | null {
+    const nearest = this.nearest(x, y, z, minY);
+    if (!nearest || this.steppable(x, y, z, nearest)) return nearest;
+    const ci = Math.round((x - this.minX) / CELL);
+    const cj = Math.round((z - this.minZ) / CELL);
+    const near: { node: NavNode; distance: number }[] = [];
+    for (let i = Math.max(0, ci - 3); i <= Math.min(this.nx - 1, ci + 3); i++) {
+      for (let j = Math.max(0, cj - 3); j <= Math.min(this.nz - 1, cj + 3); j++) {
+        for (const id of this.columns[i * this.nz + j]) {
+          const node = this.nodes[id];
+          if (node.y <= y + 24 && node.y >= minY) near.push({ node, distance: Math.hypot(node.x - x, node.z - z) + Math.abs(y - node.y) * 2 });
+        }
+      }
+    }
+    return near.toSorted((a, b) => a.distance - b.distance).find(({ node }) => this.steppable(x, y, z, node))?.node ?? nearest;
+  }
+
+  /** Whether a body gets from the point to the node in a straight line, a step up included. */
+  private steppable(x: number, y: number, z: number, node: NavNode): boolean {
+    const feet = Math.max(y, node.y) + 0.5;
+    const steps = Math.ceil(Math.hypot(node.x - x, node.z - z) / 12);
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      if (this.world.hullOverlaps(x + (node.x - x) * t, feet, z + (node.z - z) * t, STAND_HEIGHT)) return false;
+    }
+    return true;
+  }
+
+  /**
    * The node for a point authored on a floor (an objective, a base): one on that floor when there is one near, else
    * `nearest`. A desk standing on the point would otherwise hand it to the storey below.
    */
@@ -309,13 +382,13 @@ export class NavGrid {
     return [...floors].toSorted((a, b) => a - b);
   }
 
-  /** Every node a player can reach on foot from `start`, walking, stepping, jumping up and dropping down. */
-  reachableFrom(start: NavNode): NavNode[] {
+  /** Every node a player can reach on foot from `start`, walking, stepping, jumping up and dropping down, on a route's terms. */
+  reachableFrom(start: NavNode, route: Route = {}): NavNode[] {
     const seen = new Set<number>([start.id]);
     const queue = [start];
     for (let i = 0; i < queue.length; i++) {
       for (const e of queue[i].edges) {
-        if (seen.has(e.to)) continue;
+        if (seen.has(e.to) || tollOf(e, route, queue[i], this.nodes[e.to]) === null) continue;
         seen.add(e.to);
         queue.push(this.nodes[e.to]);
       }

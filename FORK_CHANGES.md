@@ -9,6 +9,9 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2026-12-30
+- Survivor bots can finish the escape of the Base Militar. The deal of jobs knows which card each place asks for, who holds it and where it lies (`server/src/bot-access.ts`, `dealEscapeJobs`), a guide calls more civilians on its way, one bot restores the power in a blackout, and a bot on a job shoots as it walks. Their walks go round the parked helicopter and other fresh solids (`Route.solids`), leave the two pits beside the ducts with a ducked jump (`NavEdge.duck`), never start behind a wall (`NavGrid.nearestInReach`) and plan a lift ride from the stop the cab goes to. A guide calls the cab back for a follower left at a shaft.
+
 ### 2026-12-29
 - Base Militar client models the solid open-floor barracks furniture from the shared footprint table; detailed S2 wall coolers stay on high and low graphics tiers with a simple visible silhouette on performance, and survivors aboard the rescue helicopter ride a take-off chase camera through the pause after the round (`EscapeSync.takeOff`).
 - Processo zumbi zombie talk and the desert weather of the Base Militar. The zombies of a round talk in pairs, one line at a time for the whole map, with a caption and a babble voice (`shared/src/zombie-talk.ts` rules, `server/src/zombie-talk-director.ts`, the additive snapshot field `zt`, `client/src/game/zombie-talk.ts`, `babble.ts`, `babble-voice.ts`, `render/zombie-talk-bubble.ts`). The Base Militar desert pool includes the preview's hail, radioactive rain and dust devils: hail hits exposed survivors for 5 HP (or 3 while crouched) every 0.55–1.25 s, toxic rain feeds the existing dose meter, and three bounded dust devils are visible on every tier and pull through the shared collision-aware movement step. The calm round remains a clear day until the first zombie rises (`roundClimateAt`).

@@ -43,7 +43,7 @@ import {
   type EruptionState, distanceFromVolcano, floodStartTick,
   ANTIDOTE_RADIUS_UNITS, STEP_SIZE, SURVIVOR_TEAM, ZOMBIE_COUGH_AVOID_UNITS, ZOMBIE_ESCAPE_REACH_UNITS, ZOMBIE_TEAM, ZOMBIE_TERMINAL_REACH_UNITS, type Vec3,
   BARRIER_CLAW_REACH_UNITS, BARRIER_HEALTH_SECONDS, BARRIER_RULES, barrierBox, type BarrierBox, type BarrierDef, type BarrierState,
-  type CardId, carriedBy, inFootprint, type LiftOrder, type LiftTrip, liftCab, MAX_SPEED, type UseChoice,
+  type CardId, carriedBy, inFootprint, type Lift, type LiftOrder, type LiftTrip, liftCab, MAX_SPEED, type UseChoice,
   type EscapeChoice, type EscapeState, satelliteSignal,
 } from '@calindra-strike/shared';
 import type { EscapePlayer } from './escape-director.ts';
@@ -86,6 +86,8 @@ const DOOR_FLOOR_UNITS = 40;
 const CAB_ORDER_RETRY_TICKS = 45;
 /** A bot waits this long for a called cab, then takes the stairs for a while. */
 const CAB_GIVE_UP_TICKS = 15 * TICK_RATE;
+/** A guide in the cab holds it this long for a follower who is still on the way to it (ticks, tuning value). */
+const CAB_FOLLOWER_WAIT_TICKS = 6 * TICK_RATE;
 const STAIRS_ONLY_TICKS = 60 * TICK_RATE;
 /** A bot walks to the boarding floor from this close to start calling the cab (units, tuning value). */
 const CAB_BOARD_UNITS = 2 * CELL;
@@ -123,6 +125,17 @@ function distanceToBox(box: BarrierBox, at: Vec3): number {
 /** Whether a walker is near enough to a shaft's centre to call its cab: the reach the server answers a call with. */
 const withinCallReach = (lift: { minX: number; maxX: number; minZ: number; maxZ: number }, at: Vec3): boolean =>
   Math.hypot(at.x - (lift.minX + lift.maxX) / 2, at.z - (lift.minZ + lift.maxZ) / 2) < LIFT_CALL_REACH_UNITS;
+
+/** The floor a called cab is carrying this walker to, or null when it rides none. */
+function ridingTo(s: Vec3, env: BotEnv): number | null {
+  const index = env.world.map.lifts.findIndex((lift) => lift.called && inFootprint(lift, s.x, s.z));
+  const trip = env.base?.liftTrips[index];
+  return trip && carriedBy(liftCab(env.world.map.lifts[index], env.tick, trip), s.y) ? trip.to : null;
+}
+
+/** Whether somebody stands in the shaft's footprint or at its door. */
+const atShaft = (lift: Lift, at: Vec3): boolean =>
+  at.x > lift.minX - CELL && at.x < lift.maxX + CELL && at.z > lift.minZ - CELL && at.z < lift.maxZ + CELL;
 
 /** Whether a walker is at the escape point, close enough that the round counts it. */
 const atEscapePoint = (s: Vec3, escape: Vec3): boolean => Math.hypot(s.x - escape.x, s.y - escape.y, s.z - escape.z) <= ESCAPE_SETTLE_UNITS;
@@ -221,6 +234,8 @@ export interface BotEnv {
   shelterClaims?: Map<number, number>;
   /** The escape of the Base Militar, while a processo zumbi round has its first zombie up. */
   escape?: EscapeView;
+  /** Boxes the grid does not know: the parked helicopter and the wrecks. */
+  solids?: readonly BarrierBox[];
   /** Each survivor bot's job in the escape this tick (`dealEscapeJobs`). */
   escapeJobs?: ReadonlyMap<number, EscapeJob>;
 }
@@ -446,6 +461,16 @@ function padStandPoint(pad: Vec3, id: number, ringUnits: number): Vec3 {
   return { x: pad.x + Math.cos(angle) * ringUnits, y: pad.y, z: pad.z + Math.sin(angle) * ringUnits };
 }
 
+/** The shaft this civilian stands at while its cab is away from their floor, or undefined. */
+function strandedAtShaft(at: Vec3, env: BotEnv): Lift | undefined {
+  return env.world.map.lifts.find((lift, i) => {
+    const trip = env.base?.liftTrips[i];
+    if (!lift.called || !trip || !atShaft(lift, at)) return false;
+    const cab = liftCab(lift, env.tick, trip);
+    return cab.moving !== 0 ? !carriedBy(cab, at.y) : Math.abs(cab.y - at.y) >= DOOR_FLOOR_UNITS;
+  });
+}
+
 /** The follower of this guide that is farthest behind, or null when all of them keep up (or none is left). */
 function laggingFollower(self: BotAgent, env: BotEnv): Vec3 | null {
   const s = self.state;
@@ -453,8 +478,9 @@ function laggingFollower(self: BotAgent, env: BotEnv): Vec3 | null {
   let worstD = ESCORT_WAIT_UNITS;
   for (const c of env.escape?.state.civilians.civilians ?? []) {
     if (c.status !== 'follow' || c.guide !== String(self.id)) continue;
-    // Another floor is no distance at all: the follower waits at a shaft for a cab, and the guide must go back for it.
-    const d = Math.abs(c.at.y - s.y) > ESCORT_FLOOR_UNITS ? Infinity : Math.hypot(c.at.x - s.x, c.at.z - s.z);
+    // Another floor is no distance at all: the follower waits at a shaft for a cab, and the guide must go back for it. So
+    // must it for one at a shaft whose cab has left, however near.
+    const d = Math.abs(c.at.y - s.y) > ESCORT_FLOOR_UNITS || strandedAtShaft(c.at, env) ? Infinity : Math.hypot(c.at.x - s.x, c.at.z - s.z);
     if (d > worstD) {
       worst = c.at;
       worstD = d;
@@ -463,11 +489,20 @@ function laggingFollower(self: BotAgent, env: BotEnv): Vec3 | null {
   return worst;
 }
 
+/** Whether a civilian who follows this guide is on the guide's floor and not in the cab yet. */
+function followerBoarding(guide: BasePlayer, lift: Lift, env: BotEnv): boolean {
+  return (env.escape?.state.civilians.civilians ?? []).some((c) => c.status === 'follow' && c.guide === String(guide.id)
+    && Math.abs(c.at.y - guide.y) < ESCORT_FLOOR_UNITS && !inFootprint(lift, c.at.x, c.at.z));
+}
+
 /** Where a survivor bot walks for its escape job. A guide walks back to a lagging civilian before it goes on to the pad. */
 function escapePoint(self: BotAgent, env: BotEnv, job: EscapeJob): Vec3 {
   switch (job.kind) {
     case 'use':
+      if (job.fetch) return job.fetch.at;
       return job.place.ref.kind === 'pad' ? padStandPoint(job.place.at, self.id, PAD_STAND_RING_UNITS) : job.place.at;
+    case 'power':
+      return job.panel;
     case 'escort':
       return laggingFollower(self, env) ?? padStandPoint(job.pad, self.id, PAD_STAND_RING_UNITS);
     case 'stand':
@@ -481,6 +516,11 @@ function escapeGoal(self: BotAgent, env: BotEnv, job: EscapeJob): BombGoal {
   const at = escapePoint(self, env, job);
   return { x: at.x, y: at.y, z: at.z, holdRadiusUnits: null };
 }
+
+const personOf = (self: BotAgent): BasePlayer => {
+  const { x, y, z } = self.state;
+  return { id: self.id, x, y, z, zombie: self.team === ZOMBIE_TEAM };
+};
 
 /** What a press of USE would do for this bot now, as the escape's table reads it (a person, not a bot, in the rules). */
 function escapePersonOf(self: BotAgent): EscapePlayer {
@@ -653,6 +693,8 @@ export function clearCharge(world: CollisionWorld, from: Vec3, to: Vec3): boolea
 
 /** A survivor backs off from a zombie this near, still shooting (units, tuning value). */
 const KITE_UNITS = 420;
+/** A bot on an escape job backs off only from a zombie nearer than this (units, tuning value). */
+const JOB_FIGHT_UNITS = 150;
 /** How far ahead a retreating bot looks for a way out, and in what steps (units). */
 const KITE_LOOK_UNITS = 240;
 const KITE_STEP_UNITS = 40;
@@ -902,6 +944,8 @@ export class BotBrain {
   private strafeUntil = 0;
   private path: NavNode[] = [];
   private jumps: boolean[] = [];
+  /** Per path node: the ledge before it takes a ducked jump. */
+  private ducks: boolean[] = [];
   /** Per path node: the way there from the node before it is a lift ride. */
   private lifts: boolean[] = [];
   /** The roaming goal is a shop or room interior, where the bot browses on arrival. */
@@ -947,6 +991,8 @@ export class BotBrain {
   private escapeKey: string | null = null;
   /** Per path node: the barrier the walk into it crosses, or undefined. */
   private doors: (number | undefined)[] = [];
+  /** Height of the floor the bot last stood on. */
+  private landedY = Infinity;
   /** Where the current path starts: the node the bot stood on when it planned it. */
   private origin: NavNode | null = null;
   /** Barriers this bot gave up on, by index, until the tick given. */
@@ -954,7 +1000,7 @@ export class BotBrain {
   private pressedAt = -Infinity;
   private doorWait: { index: number; since: number } | null = null;
   /** A card errand: the card the bot walks to, the door it is needed at, and when it began. */
-  private errand: { card: CardId; at: Vec3; door: number | null; since: number } | null = null;
+  private errand: { card: CardId; at: Vec3; door: number; since: number } | null = null;
   /** Tick until which the bot takes the stairs rather than a called cab. */
   private stairsOnlyUntil = -Infinity;
   /** A cab order this bot gives this tick, taken by the game after `think`. */
@@ -1025,7 +1071,12 @@ export class BotBrain {
    * tick, or null when the bot is not yet at the place and walks on.
    */
   private escapeHold(self: BotAgent, env: BotEnv, job: EscapeJob): number | null {
+    if (job.kind === 'power') return env.base?.interactionFor(personOf(self))?.answer.kind === 'restore' ? this.press(env) : null;
     if (job.kind !== 'use' || !env.escape) return null;
+    if (job.fetch) {
+      const take = env.base?.interactionFor(personOf(self))?.answer;
+      return take?.kind === 'take' ? this.press(env) : null;
+    }
     const choice = env.escape.interactionFor(escapePersonOf(self));
     if (choice?.answer !== job.answer || refKey(choice.ref) !== refKey(job.place.ref)) return null;
     const satellite = env.escape.state.satellite;
@@ -1124,8 +1175,6 @@ export class BotBrain {
       this.repathAt = 0;
       return;
     }
-    // An escape place below a lift stop that the walker holds no card for has no walk: the card comes first.
-    if (objective && this.noRouteTo(objective, env) && env.escapeJobs?.has(self.id) && this.startCardErrand(self, env, objective)) return;
     if (objective && !this.noRouteTo(objective, env)) {
       this.goal = { x: objective.x, y: objective.y, z: objective.z };
       // An escort's goal is the carrier, which moves every tick: replanning each time restarted the path from the nearest
@@ -1274,11 +1323,19 @@ export class BotBrain {
     const s = self.state;
     this.repathAt = env.tick + 90;
     if (!this.goal) return;
+    // In the air the nearest node can be the top of a crate the walker only jumped at, and the walk would start up there.
+    if (!s.onGround && s.y > this.landedY && !liftAt(env.world.map.lifts, s.x, s.y, s.z)) {
+      this.repathAt = env.tick + 1;
+      return;
+    }
     this.pathGoal = this.goal;
     // A walker on the ground keeps to the floor under it: the nearest node 192 units below (the food court under the
     // Mirante) must not stand in for the Mirante node a column away, or the path starts on the wrong level.
     // Nothing within reach of a floor the walker stands on (a cab between stops) falls back to the nearest node of any floor.
-    const a = (s.onGround && env.nav.nearest(s.x, s.y, s.z, s.y - REACH_MAX_HEIGHT_UNITS)) || env.nav.nearest(s.x, s.y, s.z);
+    // A rider plans from the stop the cab is going to: that is the first floor it can leave at.
+    const stop = ridingTo(s, env);
+    const a = stop !== null ? env.nav.nearest(s.x, stop, s.z, stop - REACH_MAX_HEIGHT_UNITS)
+      : (s.onGround && env.nav.nearestInReach(s.x, s.y, s.z, s.y - REACH_MAX_HEIGHT_UNITS)) || env.nav.nearest(s.x, s.y, s.z);
     const b = env.nav.nearestOnFloor(this.goal.x, this.goal.y + 4, this.goal.z);
     const p = a && b ? env.nav.findPath(a, b, undefined, crawlsDucts(self, env) ? ZOMBIE_DUCT_COST : 1, this.routeFor(self, env)) : null;
     // On the base a goal on another floor can share the walker's node (the nearest one under it): the walk is empty and
@@ -1288,7 +1345,7 @@ export class BotBrain {
       // No walk leads there (a roof with no stair, a spot off the walkable grid): drop the goal and pick another next tick.
       if (this.errand) {
         // A card no walk reaches is not worth the errand: its door is avoided instead.
-        if (this.errand.door !== null) this.banDoor(this.errand.door, env);
+        this.banDoor(this.errand.door, env);
         this.endErrand(env);
       }
       this.noRoute = b ? { node: b, until: env.tick + NO_ROUTE_TICKS } : null;
@@ -1302,6 +1359,7 @@ export class BotBrain {
       const prev = i === 0 ? a : p[i - 1];
       return env.nav.edgeBetween(prev, n)?.jump ?? false;
     });
+    this.ducks = p.map((n, i) => env.nav.edgeBetween(i === 0 ? a : p[i - 1], n)?.duck ?? false);
     this.lifts = p.map((n, i) => {
       const prev = i === 0 ? a : p[i - 1];
       return env.nav.edgeBetween(prev, n)?.lift ?? false;
@@ -1327,6 +1385,7 @@ export class BotBrain {
       doors: this.doorTolls(self, env),
       lifts: !(calledCabs && (zombie || env.tick < this.stairsOnlyUntil)),
       lockedFloors: zombie ? [] : this.cardLockedFloors(self, env),
+      solids: env.solids,
     };
   }
 
@@ -1365,6 +1424,7 @@ export class BotBrain {
   think(self: BotAgent, env: BotEnv): Cmd {
     const s = self.state;
     this.holdingShelter = false;
+    if (s.onGround) this.landedY = s.y;
     const erupting = env.eruption !== undefined && env.eruption.kind !== 'quiet';
     if (this.directive?.kind === 'engage') {
       const id = this.directive.targetId;
@@ -1592,6 +1652,12 @@ export class BotBrain {
         return this.cmd(s, buttons | BTN.USE, weapon, env);
       }
       if (env.process?.operator === self.id) return this.cmd(s, (buttons & ~MOVE_KEYS) | this.advanceWhileAiming(self, env), weapon, env);
+      // The escape does not wait for a won fight: a bot on a job shoots as it walks, and backs off only from a zombie in reach.
+      const errand = env.escapeJobs?.get(self.id);
+      if (errand && errand.kind !== 'guard' && dist > JOB_FIGHT_UNITS) {
+        const hold = this.escapeHold(self, env, errand);
+        return this.cmd(s, (buttons & ~MOVE_KEYS) | (hold ?? this.advanceWhileAiming(self, env)), weapon, env);
+      }
       if (env.mode === 'zumbi' && self.team === SURVIVOR_TEAM && dist < KITE_UNITS) {
         const zombies = [...env.players].filter((q) => this.isEnemy(self, q, env)).map((q) => q.state);
         const heading = kiteHeading(env.world, s, zombies);
@@ -1706,6 +1772,7 @@ export class BotBrain {
       this.lastCheck = { x: s.x, y: s.y, z: s.z, tick: env.tick };
     }
     if (this.stuck > 0 && s.onGround && !s.jumpHeld) buttons |= BTN.JUMP;
+    if (!s.onGround && this.ducks[this.pathIdx]) buttons |= BTN.DUCK;
     if (this.wantsReload(s, def)) buttons |= BTN.RELOAD;
 
     return this.cmd(s, buttons, weapon, env);
@@ -1737,7 +1804,7 @@ export class BotBrain {
     const base = env.base;
     if (!base) return null;
     const s = self.state;
-    const me: BasePlayer = { id: self.id, x: s.x, y: s.y, z: s.z, zombie: self.team === ZOMBIE_TEAM };
+    const me = personOf(self);
     const door = this.doors[this.pathIdx];
     if (door !== undefined) {
       const hold = this.doorStep(me, base, env, door);
@@ -1748,7 +1815,8 @@ export class BotBrain {
       const hold = this.errandStep(me, base, env);
       if (hold !== null) return hold;
     }
-    return me.zombie ? null : this.liftStep(me, base, env);
+    if (me.zombie) return null;
+    return this.recallForFollower(me, env) ?? this.liftStep(me, base, env);
   }
 
   /** The next barrier of the walk: a zombie claws it, a survivor presses USE when the table says a press opens it, or fetches a card. */
@@ -1815,27 +1883,6 @@ export class BotBrain {
     return null;
   }
 
-  /**
-   * An escape place below a lift stop this walker holds no card for has no walk (`cardLockedFloors`): the errand fetches
-   * the first such card lying on the floor. Returns false when there is nothing to fetch.
-   */
-  private startCardErrand(self: BotAgent, env: BotEnv, at: Vec3): boolean {
-    const base = env.base;
-    if (!base) return false;
-    const held = base.held(self.id);
-    if (held.includes('master')) return false;
-    const rule = base.liftCards.find((r) => !held.includes(r.card) && at.y <= r.floor);
-    const item = rule && base.cardsOnFloor().find((c) => c.card === rule.card);
-    if (!item) return false;
-    this.errand = { card: item.card, at: item.at, door: null, since: env.tick };
-    this.goal = { x: item.at.x, y: item.at.y, z: item.at.z };
-    this.goalUntil = Infinity;
-    this.doorWait = null;
-    this.repathAt = 0;
-    this.path = [];
-    return true;
-  }
-
   /** On an errand: walks to the card and takes it, then goes back to choosing goals. A card that is gone ends it, and so does a long walk. */
   private errandStep(me: BasePlayer, base: BaseSystems, env: BotEnv): number | null {
     const errand = this.errand;
@@ -1843,7 +1890,7 @@ export class BotBrain {
     if (base.held(me.id).includes(errand.card)) return this.endErrand(env);
     const lying = base.cardsOnFloor().some((c) => c.card === errand.card);
     if (!lying || env.tick - errand.since > ERRAND_GIVE_UP_TICKS) {
-      if (errand.door !== null) this.banDoor(errand.door, env);
+      this.banDoor(errand.door, env);
       this.endErrand(env);
       return 0;
     }
@@ -1871,7 +1918,10 @@ export class BotBrain {
     const k = this.lifts.indexOf(true, this.pathIdx);
     const arrival = k >= 0 ? this.path[k] : undefined;
     const departure = k === 0 ? this.origin : k > 0 ? this.path[k - 1] : undefined;
-    if (!arrival || !departure) return null;
+    if (!arrival || !departure) {
+      this.cabWait = null;
+      return null;
+    }
     const lifts = env.world.map.lifts;
     const index = lifts.findIndex((lift) => inFootprint(lift, arrival.x, arrival.z));
     const lift = lifts[index];
@@ -1885,12 +1935,19 @@ export class BotBrain {
         this.cabWait = null;
         return null;
       }
+      if (followerBoarding(me, lift, env) && env.tick - (this.cabWait ?? env.tick) < CAB_FOLLOWER_WAIT_TICKS) {
+        this.cabWait ??= env.tick;
+        return null;
+      }
       this.orderCab(env, trip.to < arrival.y ? 'up' : 'down');
       this.cabWait ??= env.tick;
       if (env.tick - this.cabWait > CAB_GIVE_UP_TICKS) this.giveUpCab(env);
       return null;
     }
-    if (Math.hypot(departure.x - me.x, departure.z - me.z) > CAB_BOARD_UNITS) return null;
+    if (Math.hypot(departure.x - me.x, departure.z - me.z) > CAB_BOARD_UNITS) {
+      this.cabWait = null; // not at the shaft yet: a wait left over from another walk must not count
+      return null;
+    }
     if (arrived && trip.to === departure.y) {
       this.cabWait = null;
       return null;
@@ -1902,6 +1959,22 @@ export class BotBrain {
       return null;
     }
     return 0;
+  }
+
+  /**
+   * A follower at a shaft whose cab somebody else sent away stands at the shut door for good. The guide who came back for it
+   * calls the cab to that floor and waits there. Null when nobody is stranded.
+   */
+  private recallForFollower(me: BasePlayer, env: BotEnv): number | null {
+    if (env.escapeJobs?.get(me.id)?.kind !== 'escort') return null;
+    for (const c of env.escape?.state.civilians.civilians ?? []) {
+      if (c.status !== 'follow' || c.guide !== String(me.id) || Math.abs(c.at.y - me.y) > ESCORT_FLOOR_UNITS) continue;
+      const lift = strandedAtShaft(c.at, env);
+      if (!lift || !withinCallReach(lift, me) || ridingTo(me, env) !== null) continue;
+      this.orderCab(env, 'call');
+      return 0;
+    }
+    return null;
   }
 
   /** The cab does not come, or will not go where the bot needs: the stairs are taken for a while, and the walk is planned again. */

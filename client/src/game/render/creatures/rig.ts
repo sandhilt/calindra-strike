@@ -148,8 +148,8 @@ export class Builder {
     this.add(new THREE.CylinderGeometry(top, bottom, h, segments), color, at);
   }
 
-  /** Merges every piece into one SkinnedMesh with the given material and returns it with its Pose. `neon` pairs a light's rest colour with the colour it glows in, baked into the `neon` attribute; `spill` is the share of it that lands on the shell nearby. */
-  finish(material: THREE.Material, neon: readonly (readonly [number, number])[] = [], spill = SPILL_SHARE): Built {
+  /** Merges every piece into one SkinnedMesh with the given material and returns it with its Pose. `neon` pairs a light's rest colour with the colour it glows in, baked into the `neon` attribute; the shell between the lights stays dark. */
+  finish(material: THREE.Material, neon: readonly (readonly [number, number])[] = []): Built {
     const lit = new Map(neon.map(([rest, on]) => [rest, new THREE.Color(on)]));
     const pos: number[] = [], nor: number[] = [], col: number[] = [], si: number[] = [], sw: number[] = [], idx: number[] = [];
     this.group.updateMatrix();
@@ -174,7 +174,7 @@ export class Builder {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.setAttribute('neon', new THREE.Float32BufferAttribute(bakeNeon(this.parts, lit, spill), 3));
+    geo.setAttribute('neon', new THREE.Float32BufferAttribute(bakeNeon(this.parts, lit), 3));
     geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
     geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
     geo.setIndex(idx);
@@ -200,48 +200,12 @@ export class Builder {
   }
 }
 
-/** How far a light reaches the shell around it (units), and the most of its colour that lands there (tuning). */
-const SPILL_UNITS = 9;
-const SPILL_SHARE = 0.24;
-/** Points taken on each light to stand for its shape. */
-const SPILL_SAMPLES = 4;
-
-/** Neon colour of every vertex: its own when the piece is a light, else what the lights nearby throw on it. Baked in the rest pose, so it costs nothing per frame. */
-function bakeNeon(parts: readonly Part[], lit: ReadonlyMap<number, THREE.Color>, spill: number): number[] {
-  const lamps: { x: number; y: number; z: number; on: THREE.Color }[] = [];
-  for (const { g, color } of parts) {
+/** Neon colour of every vertex: its own when the piece is a light, else black. */
+function bakeNeon(parts: readonly Part[], lit: ReadonlyMap<number, THREE.Color>): number[] {
+  return parts.flatMap(({ g, color }) => {
     const on = lit.get(color.getHex());
-    if (!on) continue;
-    const p = g.getAttribute('position');
-    for (let k = 0; k < SPILL_SAMPLES; k++) {
-      const i = Math.floor((k + 0.5) * p.count / SPILL_SAMPLES);
-      lamps.push({ x: p.getX(i), y: p.getY(i), z: p.getZ(i), on });
-    }
-  }
-  const out: number[] = [];
-  for (const { g, color } of parts) {
-    const on = lit.get(color.getHex());
-    const p = g.getAttribute('position');
-    // Dark paint returns little light, so a black eye socket stays black around its lit iris.
-    const paint = Math.min(1, 0.12 + 5 * (0.3 * color.r + 0.6 * color.g + 0.1 * color.b));
-    for (let i = 0; i < p.count; i++) {
-      if (on) {
-        out.push(on.r, on.g, on.b);
-        continue;
-      }
-      let r = 0, green = 0, b = 0;
-      for (const lamp of lamps) {
-        const d2 = (p.getX(i) - lamp.x) ** 2 + (p.getY(i) - lamp.y) ** 2 + (p.getZ(i) - lamp.z) ** 2;
-        if (d2 >= SPILL_UNITS ** 2) continue;
-        const share = paint * spill * (1 - Math.sqrt(d2) / SPILL_UNITS) ** 2;
-        r = Math.max(r, lamp.on.r * share);
-        green = Math.max(green, lamp.on.g * share);
-        b = Math.max(b, lamp.on.b * share);
-      }
-      out.push(r, green, b);
-    }
-  }
-  return out;
+    return Array.from({ length: g.getAttribute('position').count }, () => (on ? [on.r, on.g, on.b] : [0, 0, 0])).flat();
+  });
 }
 
 /** What animate(pose, t, hot) moves. All bones are back at rest before each call; axes are the creature's own (x right, y up, z to the viewer). */
@@ -288,6 +252,11 @@ export class Pose {
   /** Children scale too. Use it to blink an eye (y near 0.1), pulse a light, breathe. */
   size(name: string, x = 1, y = x, z = x): void {
     this.bone(name).scale.set(Math.max(0.001, x), Math.max(0.001, y), Math.max(0.001, z));
+  }
+
+  /** Every bone's name: the Sandbox closes the eyes of a creature by name (`eye`, `iris`, `pupil`). */
+  names(): string[] {
+    return [...this.index.keys()];
   }
 
   /** fn(i, k) returns [rx, ry, rz] of joint i, with k = 0 at the base and 1 at the tip. Rotations add up along the chain, so keep each small. */

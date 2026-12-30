@@ -73,6 +73,7 @@ function restingRewards(map: MapDef, over: Partial<RewardState> = {}): RewardRow
     caches: rewards.caches.map(() => 0),
     boon: null,
     reactor: { kind: 'calm', heat: 0, cool: 0 },
+    sandbox: { kind: 'asleep' },
     coreReady: false,
     patients: 0,
     buffs: [],

@@ -56,6 +56,13 @@ test('nobody shuts a door from its doorway, works one without power, or moves a 
   assert.equal(useBarrier(door('grille'), restingBarrier(door('grille')), person(40), false, 0).kind, 'moved', 'a grille has a latch, not a motor');
 });
 
+test('a blackout shuts nobody in: a card door opens by hand from the inside only', () => {
+  const def = door('card', 'red');
+  const shut = restingBarrier(def);
+  assert.equal(useBarrier(def, shut, { ...person(60), inside: true }, false, 0).kind, 'moved');
+  assert.deepEqual(useBarrier(def, shut, person(60, ['red']), false, 0), { kind: 'refused', why: 'power' });
+});
+
 test('a card door takes its card or the master card, and none from inside', () => {
   const def = door('card', 'red');
   const shut = restingBarrier(def);

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { shelterFieldOf } from './shelter-field.ts';
-import { WEATHER_VOLUME_MAX_DEFAULT, inTerminalReach, STAND_HEIGHT, type BaseEvent, type LiftOrder } from '@calindra-strike/shared';
+import { WEATHER_VOLUME_MAX_DEFAULT, inTerminalReach, isGamePress, STAND_HEIGHT, type BaseEvent, type LiftOrder } from '@calindra-strike/shared';
 import { EscapeDirector, type EscapePlayer } from './escape-director.ts';
 import { HazardDirector, type HazardOrder } from './hazard-director.ts';
 import { ZombieTalkDirector } from './zombie-talk-director.ts';
@@ -3276,8 +3276,9 @@ export class Game {
     const hazard = this.zombieRoundLive() ? this.hazard : null;
     const { rewards } = this;
     const body = this.rewardPlayer(p);
-    // Whoever plays the reactor's needle plays it: nothing nearer takes the press.
-    if (rewards?.interactionFor(body)?.answer.kind === 'press') {
+    // Whoever is in a game of the rewards plays it: nothing nearer takes the press.
+    const playing = rewards?.interactionFor(body);
+    if (rewards && playing && isGamePress(playing.answer)) {
       this.routeRewards(rewards.use(body));
       return;
     }

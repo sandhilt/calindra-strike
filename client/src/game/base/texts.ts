@@ -11,6 +11,7 @@ export const CARD_META: Readonly<Record<CardId, { readonly name: string; readonl
   red: { name: 'vermelho', colour: '#e8352a', symbol: '✚', opens: 'enfermaria' },
   yellow: { name: 'amarelo', colour: '#e0a800', symbol: '▲', opens: 'necrotério e elevador até o Ring 1' },
   master: { name: 'root', colour: '#a35bff', symbol: '★', opens: 'todas as portas e o elevador até o Ring 0' },
+  sandbox: { name: 'Sandbox', colour: '#e05cf0', symbol: '◆', opens: 'a sala Sandbox, no Ring 1' },
 };
 
 /** The place a card was last seen, from the map's card spots; null while the spot is not known. */

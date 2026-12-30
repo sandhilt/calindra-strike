@@ -236,12 +236,13 @@ test('every reward URL opens its preview on the base, including a paused first f
     assert.ok(eye);
     view.update(rewardPicture(v, places, 0), 0, eye);
     assert.ok(drawn(view).length, v);
-    const hits = coplanarFaces(view.group).map((h) => [h.a.name, h.b.name, h.at]);
+    // A creature's own pieces are the approved model's business, and move on their bones; the room round it is checked.
+    const hits = coplanarFaces(view.group).filter((h) => h.a.name !== 'sandbox-creature').map((h) => [h.a.name, h.b.name, h.at]);
     assert.deepEqual(hits, [], v);
   }
 });
 
-test('whole rooms stay within 25 visible draws, with no distant draws or lights and no performance layers', (t) => {
+test('whole rooms stay within 26 visible draws, with no distant draws or lights and no performance layers', (t) => {
   const state = decode({
     a: 1, p: 255, f: [3, 0, 45], h: [78, 0], d: [[1, -1200, 0, -450, 120], [2, -1100, 0, -420, 100]],
     i: [[0, -1200, 0, -400], [1, -1200, 0, -400], [2, -1200, 0, -400]],
@@ -272,7 +273,8 @@ test('whole rooms stay within 25 visible draws, with no distant draws or lights 
     for (const at of [places.core, places.tank, near, { x: -1140, y: 0, z: -480 }, ...places.lockers.map((l) => l.at)]) {
       view.update(state, frame, at);
       const count = drawn(view).length;
-      assert.ok(count > 0 && count <= 25, tier + ' ' + count);
+      // The 26th is the glow of the agitated creature, on high and low only.
+      assert.ok(count > 0 && count <= (QUALITY[tier].tankHaloShells ? 26 : 25), tier + ' ' + count);
       assert.equal(drawn(view).includes('reward-glass'), tier !== 'performance' && drawn(view).includes('reward-tank'));
     }
     view.update(state, frame, { ...near, y: 1800 });

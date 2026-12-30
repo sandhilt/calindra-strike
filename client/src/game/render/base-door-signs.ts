@@ -7,6 +7,8 @@ const SIGN_WIDTH_UNITS = 80;
 const SIGN_HEIGHT_UNITS = 16;
 /** From the top of the doorway to the middle of the sign: over the hazard stripe and under the roof (units). */
 const SIGN_RISE_UNITS = 24;
+/** The Sandbox ceiling is 18 units over its doorway, so its sign hangs right on the edge (units). */
+const LOW_CEILING_RISE_UNITS: Partial<Record<CardId, number>> = { sandbox: 9.5 };
 /** From the middle of the wall, 11.2 units thick each way, to the face of the sign (units). */
 const SIGN_OUT_UNITS = 13;
 const TILE_WIDTH_PX = 640;
@@ -69,7 +71,7 @@ export class DoorSignsView {
         const uv = face.getAttribute('uv');
         for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (tile + 1 - uv.getY(i)) / tiles.length);
         return face.rotateY(yaw).translate(
-          door.x + Math.sin(yaw) * SIGN_OUT_UNITS, door.y + door.height + SIGN_RISE_UNITS, door.z + Math.cos(yaw) * SIGN_OUT_UNITS,
+          door.x + Math.sin(yaw) * SIGN_OUT_UNITS, door.y + door.height + (LOW_CEILING_RISE_UNITS[door.card] ?? SIGN_RISE_UNITS), door.z + Math.cos(yaw) * SIGN_OUT_UNITS,
         );
       });
     });

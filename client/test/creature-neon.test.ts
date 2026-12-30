@@ -5,7 +5,7 @@ import { SPECIMEN_NAMES } from '../../shared/src/base/specimens.ts';
 import { BASE_REWARDS as places } from '../../shared/src/maps/base/rewards.ts';
 import { GLASS_RADIUS } from '../src/game/render/base-reward-models.ts';
 import { SPECIMENS } from '../src/game/render/creatures/index.ts';
-import { NEON, NEON_SPILL, neonLevel, scare } from '../src/game/render/creatures/neon.ts';
+import { NEON, neonLevel, scare } from '../src/game/render/creatures/neon.ts';
 import { Builder, LOOP } from '../src/game/render/creatures/rig.ts';
 import { SpecimenView } from '../src/game/render/creatures/specimen-view.ts';
 import { QUALITY } from '../src/game/render/quality.ts';
@@ -25,7 +25,10 @@ test('every light of every creature is a colour that creature really has, and mo
     let lit = 0;
     for (let i = 0; i < color.count; i++) {
       const pair = NEON[specimen.name].find(([rest]) => rest === at(color, i));
-      if (!pair) continue;
+      if (!pair) {
+        assert.equal(at(neon, i), 0, `${specimen.name}: the body between the lights stays dark`);
+        continue;
+      }
       lit++;
       seen.add(String(pair[0]));
       assert.equal(at(neon, i), pair[1], `${specimen.name}: a light glows in its own neon`);
@@ -33,17 +36,6 @@ test('every light of every creature is a colour that creature really has, and mo
     assert.equal(seen.size, NEON[specimen.name].length, `${specimen.name}: a listed light is on no piece`);
     assert.ok(lit > 0 && lit < color.count * 0.7, `${specimen.name}: ${lit} of ${color.count} vertices are lights`);
   }
-});
-
-test('the System Bug keeps a dark body: no light lands on its shell, while others spill', () => {
-  const spilled = (name: string) => {
-    const builder = new Builder();
-    SPECIMENS.find((specimen) => specimen.name === name)?.build(builder);
-    const neon = builder.finish(new THREE.MeshBasicMaterial(), NEON[name], NEON_SPILL[name]).mesh.geometry.getAttribute('neon');
-    return Array.from({ length: neon.count }, (_, i) => Math.max(neon.getX(i), neon.getY(i), neon.getZ(i))).filter((v) => v > 0 && v < 0.4).length;
-  };
-  assert.equal(spilled('System Bug'), 0);
-  assert.ok(spilled('Crawler') > 0);
 });
 
 test('the neon is off when calm, stutters while it catches and is steady at the agitation a hot reactor starts with', () => {

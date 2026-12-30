@@ -7,7 +7,7 @@ import type { Vec3 } from '../math.ts';
  * a lift's doorways.
  */
 export type BarrierKind = 'panel' | 'auto' | 'card' | 'fire' | 'grille' | 'gate';
-export type CardId = 'blue' | 'red' | 'yellow' | 'master';
+export type CardId = 'blue' | 'red' | 'yellow' | 'master' | 'sandbox';
 
 export interface BarrierDef extends Vec3 {
   readonly kind: BarrierKind;
@@ -21,6 +21,8 @@ export interface BarrierDef extends Vec3 {
   readonly height: number;
   /** The card that opens it from outside; only on `card` barriers. */
   readonly card?: CardId;
+  /** A point inside the room it closes, for a card door whose room no ground floor interior of the map marks. */
+  readonly room?: Vec3;
 }
 
 export interface BarrierState {
@@ -145,7 +147,9 @@ export const inBarrierReach = (def: BarrierDef, at: Vec3): boolean => near(def, 
 export function useBarrier(def: BarrierDef, state: BarrierState, user: BarrierUser, powered: boolean, tick: number): BarrierUse {
   const rule = BARRIER_RULES[def.kind];
   if (state.sealed) return { kind: 'refused', why: 'sealed' };
-  if (rule.powered && !powered) return { kind: 'refused', why: 'power' };
+  // A blackout shuts nobody in: from the inside, a card door has a mechanical handle.
+  const handle = def.kind === 'card' && user.inside;
+  if (rule.powered && !powered && !handle) return { kind: 'refused', why: 'power' };
   if (state.open) {
     if (distance(def, user) < rule.clearance || (def.kind === 'gate' && inDoorway(def, user))) return { kind: 'refused', why: 'doorway' };
     return { kind: 'moved', state: { ...headed(def, state, false, tick), health: BARRIER_HEALTH_SECONDS } };

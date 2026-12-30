@@ -6,7 +6,7 @@ import {
   type BaseSnapshot, type MapDef, type RewardRows, type RewardState,
 } from '../../shared/src/index.ts';
 import { describeBaseState } from '../mcp/base.ts';
-import { describeRewards, needleInGreen, type RewardsView } from '../mcp/rewards.ts';
+import { describeRewards, needleInGreen, timedPressFor, type RewardsView } from '../mcp/rewards.ts';
 import { GameSession, type Clock, type SocketLike } from '../mcp/session.ts';
 import { createTools } from '../mcp/tools.ts';
 
@@ -51,6 +51,10 @@ function survivorAt(x: number, y: number, z: number) {
   return s;
 }
 
+function restingRewards(map: MapDef, over: Partial<RewardState> = {}): RewardRows {
+  return rewardRows(restingState(map, over));
+}
+
 function restingState(map: MapDef, over: Partial<RewardState> = {}): RewardState {
   const rewards = map.rewards;
   if (!rewards) throw new Error('map has no rewards');
@@ -61,6 +65,7 @@ function restingState(map: MapDef, over: Partial<RewardState> = {}): RewardState
     caches: rewards.caches.map(() => 0),
     boon: null,
     reactor: { kind: 'calm', heat: 0, cool: 0 },
+    sandbox: { kind: 'asleep' },
     coreReady: false,
     patients: 0,
     buffs: [],
@@ -154,7 +159,7 @@ describe('base.rewards perception', () => {
     assert.equal(view.carried, undefined);
     assert.equal(view.reactor, undefined);
 
-    const expected = rewardChoice(places, state, { id: 1, x: self.x, y: self.y, z: self.z, alive: true, zombie: false, onFoot: true });
+    const expected = rewardChoice(places, state, { id: 1, x: self.x, y: self.y, z: self.z, alive: true, zombie: false, onFoot: true, ill: false });
     assert.equal(expected?.answer.kind, 'arm');
 
     // A locker on cooldown is no longer the answer: the next locker in reach (50 units away here) takes its place.
@@ -236,7 +241,7 @@ describe('reactor needle via use tool', () => {
     socket.message({ ...needleSnap(0), rw: { a: 1, h: [25, 0] } });
     const res = await createTools(session).find((t) => t.name === 'use')!.call({ green: true });
     assert.equal(res.isError, true);
-    assert.match(res.content[0].text, /No active reactor needle/);
+    assert.match(res.content[0].text, /No game of yours to time/);
     session.close();
   });
 
@@ -267,7 +272,7 @@ describe('reactor needle via use tool', () => {
     const pending = session.use(200, true);
     assert.ok(tickCmds().every((c) => (c[1] & BTN.USE) === 0));
     advance(200);
-    assert.deepEqual(await pending, { outcome: 'interrupted', reason: 'Needle did not reach the green zone in time' });
+    assert.deepEqual(await pending, { outcome: 'interrupted', reason: 'The moment to press did not come in time' });
     session.close();
   });
 
@@ -278,7 +283,26 @@ describe('reactor needle via use tool', () => {
     const pending = session.use(2000, true);
     assert.ok(tickCmds().some((c) => (c[1] & BTN.USE) !== 0));
     socket.message({ ...needleSnap(0), rw: { a: 1, h: [25, 0] } });
-    assert.deepEqual(await pending, { outcome: 'interrupted', reason: 'Reactor game ended' });
+    assert.deepEqual(await pending, { outcome: 'interrupted', reason: 'The game ended' });
+    session.close();
+  });
+
+  it('waits for the lamp of the Escalonador to reach the stirring tube before pressing', async () => {
+    const { session, socket, start, tickCmds } = setupBase();
+    await start();
+    const desk = places.sandbox.console;
+    const s = survivorAt(desk.x + 50, desk.y, desk.z);
+    const lampSnap = (lamp: number) => ({
+      t: 'snap', time: 1000, ack: 0, me: packState(s), ps: [[1, s.x, s.y, s.z, 0, 0, RF_ALIVE, WEAPON.RIFLE]], ad: [],
+      rw: { a: 1, q: [0, 1, lamp, 5, 0, 0] } satisfies RewardRows,
+    });
+    socket.message(lampSnap(4));
+    const pending = session.use(2000, true);
+    assert.ok(tickCmds().every((c) => (c[1] & BTN.USE) === 0), 'not before the lamp arrives');
+    socket.message(lampSnap(5));
+    assert.ok(tickCmds().some((c) => (c[1] & BTN.USE) !== 0));
+    socket.message({ t: 'ev', e: [{ k: 'reward', ev: { kind: 'sandbox', target: 1, phase: 'hit' } }] });
+    assert.deepEqual(await pending, { outcome: 'hit', reason: 'Escalonador hit' });
     session.close();
   });
 
@@ -319,5 +343,31 @@ describe('reactor needle via use tool', () => {
     });
     assert.throws(() => session.use(1000), /No loot bag within reach/);
     session.close();
+  });
+});
+
+describe('the Sandbox in get_state', () => {
+  const { map } = baseMap();
+  const desk = map.rewards!.sandbox.console;
+  const self = survivorAt(desk.x + 50, desk.y, desk.z);
+  const rows = restingRewards(map, { active: true, specimen: 1, sandbox: { kind: 'game', player: 7, lamp: 1, stirring: 1, hits: 2, misses: 1 } });
+
+  it('gives the player of the Escalonador the lamp, the stirring creature and the counts', () => {
+    assert.deepEqual(describeRewards(map, rows, self, 7, false)?.sandbox, {
+      state: 'game', consoleDistance: 50,
+      game: {
+        hits: 2, hitsNeeded: 4, misses: 1, missesAllowed: 3,
+        stirring: { tube: 1, creature: 'Daemon' }, lamp: { tube: 1, creature: 'Daemon' },
+      },
+    });
+    assert.deepEqual(timedPressFor(map, rows, 7), { kind: 'lamp', due: true });
+  });
+
+  it('shows anybody else only that a game is on, and nothing of a sleeping room from another floor', () => {
+    assert.deepEqual(describeRewards(map, rows, self, 8, false)?.sandbox, { state: 'game', consoleDistance: 50 });
+    assert.equal(timedPressFor(map, rows, 8), null);
+    const asleep = restingRewards(map, { active: true });
+    assert.equal(describeRewards(map, asleep, survivorAt(0, 0, 0), 7, false)?.sandbox, undefined);
+    assert.deepEqual(describeRewards(map, asleep, self, 7, false)?.sandbox, { state: 'asleep', consoleDistance: 50 });
   });
 });

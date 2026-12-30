@@ -123,7 +123,7 @@ Chosen:
 | Blue | warehouse and armoury |
 | Root | everything, lift down to Ring 0 |
 
-One card of each kind is dealt to a new place every round, and each can always be reached. Leaving a room never asks for a card. The reactor, laboratory, barracks and bunker have none. A beam of light marks a card on the floor, because the owner could not find one.
+One card of each kind is dealt to a new place every round, and each can always be reached. Leaving a room never asks for a card. The reactor, laboratory, barracks and bunker have none. A beam of light marks a card on the floor, because the owner could not find one. The fifth card, the Sandbox one, is under [Sandbox](#sandbox).
 
 ## Hazards
 
@@ -223,11 +223,46 @@ Decided (2026-12-30, the owner):
 - The eighteen names, in wire order (`SPECIMEN_NAMES` in `shared/src/base/specimens.ts`): Octa-core, Multithread, System Bug, Daemon, Rogue Process, Trojan, Worm, Watchdog, Botnet, Kernel, Crawler, Rootkit, Deadlock, Segfault, Null Pointer, Garbage Collector, Heisenbug, Fiber. The names are English, as the owner asked.
 - The name shows on a plate on the tank's base, facing front and back: `SPECIMEN` small above, the name large, mint letters on a dark plate.
 - Each creature keeps the looks and movements of the approved showcase (`.handoff/criaturas/anim`). It drifts and turns slowly inside the glass, and it agitates with the reactor's heat: calm at 0, about 0.55 when the reactor turns hot, up to 1 with the heat, easing over about one second.
-- The owner's later decisions: "Alien Process" became **Rogue Process** (`rogue-process.ts`), and **Fiber** is the eighteenth. The theme is a horror film, not plain darkness (the owner, after a near-black version lost their identity): each keeps the vivid colours and the eyes of the approved showcase. The owner turned down a dimmed palette with small eyes, and then a lighter one that made too many of them purple: do not repaint them. Blotches and veins mark every skin, calm or not (the owner missed them when they were gone), and at the owner's request the Kernel, Crawler, Botnet, Garbage Collector and Segfault rest with their lights turned down (18% less saturated, 28% darker). On the System Bug only the circuits on its back and its eyes shine, never the shell round them (`NEON_SPILL`). Their lights turn **neon** when the creature is agitated, each in its own colours (the System Bug: green circuits and yellow eyes).
+- The owner's later decisions: "Alien Process" became **Rogue Process** (`rogue-process.ts`), and **Fiber** is the eighteenth. The theme is a horror film, not plain darkness (the owner, after a near-black version lost their identity): each keeps the vivid colours and the eyes of the approved showcase. The owner turned down a dimmed palette with small eyes, and then a lighter one that made too many of them purple: do not repaint them. Blotches and veins mark every skin, calm or not (the owner missed them when they were gone), and at the owner's request the Kernel, Crawler, Botnet, Garbage Collector and Segfault rest with their lights turned down (18% less saturated, 28% darker). Only the lights and the eyes shine, with a glow in the air round them, and never the body: the owner asked for it on the System Bug, then on all of them. Their lights turn **neon** when the creature is agitated, each in its own colours (the System Bug: green circuits and yellow eyes).
 
 Chosen (tuning, free to change after play): the creature is built the first time the tank is in range, once per round, and disposed when the round draws another. Measured in node: 7 to 41 ms to build, and 7 to 30 µs per frame for `animate` and the skeleton update, so the performance tier keeps the full motion.
 
-For developers: `rig.ts` is the typed kit of the showcase (`Builder`, `Pose`, `taper`, `osc`, `mix`, `bump`, `LOOP`). One module per creature exports `name`, `build` and `animate`; `index.ts` is the table in wire order and must match `SPECIMEN_NAMES`. `specimen-view.ts` owns the mesh, the plate and the agitation. `neon.ts` pairs the rest colour of each light with its neon, so a light whose constant changes in a module must change there too; `finish()` bakes the neon and the light it throws on the shell nearby into a vertex attribute, `neonLevel` stutters it on, and `scare` adds the jerks and the lunges at the glass. The shader paints a lamp deeper than its colour, since the room's light would wash it out to white. The neon runs on every tier; the blotches and the veins need `neonWash` (high and low). `client/test/creature-neon.test.ts` checks all of it, the glass included. `client/test/creatures.test.ts` checks every creature against the budget (9100 triangles, 60 bones, one mesh), the tank bounds and the loop.
+For developers: `rig.ts` is the typed kit of the showcase (`Builder`, `Pose`, `taper`, `osc`, `mix`, `bump`, `LOOP`). One module per creature exports `name`, `build` and `animate`; `index.ts` is the table in wire order and must match `SPECIMEN_NAMES`. `specimen-view.ts` owns the mesh, the plate and the agitation. `neon.ts` pairs the rest colour of each light with its neon, so a light whose constant changes in a module must change there too; `finish()` bakes the neon into a vertex attribute, `neonLevel` stutters it on, and `scare` adds the jerks and the lunges at the glass. The shader paints a lamp deeper than its colour, since the room's light would wash it out to white. `neon-halo.ts` draws the glow: shells round the lights on the same skeleton, where a pixel takes the strongest shell and not their sum, so packed lights never burn out to white. `tankHaloShells` and `sandboxHaloShells` set how many (none on performance). The neon runs on every tier; the blotches and the veins need `neonWash` (high and low). `client/test/creature-neon.test.ts` checks all of it, the glass included. `client/test/creatures.test.ts` checks every creature against the budget (9100 triangles, 60 bones, one mesh), the tank bounds and the loop.
+
+## Sandbox
+
+Decided (2026-12-30, the owner):
+
+- The creatures that are not in the reactor's tank are in an underground room, locked by a special card, with a mini game.
+- They are in small containers. The room has several props, some containers lie on the floor and some broken ones ooze a viscous liquid.
+- The creatures of the room start asleep. The theme is a horror film.
+- The living ones float in the liquid of a standing tube. Whatever lies on the floor is dead.
+- Horror film theme. The creatures keep their own colours: the room does not dim, tint or repaint them.
+
+Chosen (free to change after play):
+
+- The room is the **Sandbox**, dug out behind the west wall of Ring 1 (one side only), and the game is the **Escalonador**. The seventeen creatures of the room are the specimen list without the one of the tank (`sandboxOccupants`): thirteen alive in the standing tubes, and four dead (`SANDBOX_DEAD`) in the tubes on the floor, dry, with their liquid spilled. The list turns with the creature of the tank, so other ones are dead each round. The dead never wake or move, their lights are out (`uLife`) and the console lists them as `<defunct>`.
+- Its door asks for the **cartão Sandbox** (violet), dealt each round to one of four spots behind no card door: the two barracks, the bunker and Ring 2 west. The root card opens it too. Leaving never asks, not even in a blackout: from the inside a card door opens by hand (`useBarrier`). The ride down to Ring 1 still asks for the yellow card (or the ducts).
+- Survivor bots leave the room alone: its shut door is a wall to them. Zombies claw the door as any other.
+- The Escalonador: after the first zombie rises, one survivor on foot and not ill presses USE at the console. A lamp visits the thirteen standing tubes in order while one creature stirs. USE with the lamp on it is a hit: it sleeps, another stirs ahead of the lamp and the lamp speeds up (0.45, 0.38, 0.32 and 0.25 s a tube). The press also counts on the tube right after, because at 0.25 s a 250 ms reaction lands there (`shared/test/sandbox.test.ts`).
+- A press anywhere else, or a whole lap without one, is a miss. 4 hits win, 3 misses lose. Walking more than 150 units away, dying, falling ill or turning ends it, with no penalty before the first miss. After a miss it is a loss, or stepping back would wipe the misses.
+- Win: deep sleep for 120 s, the player immune for 60 s with the ammo buff, and the reactor's creature calms as if its own game were won.
+- Lose: all awake for 45 s, everybody is told, and the reactor's creature turns hot, or gains 20 heat if it was hot. Nobody takes direct damage.
+- The panel shows the creature under the lamp and the counts. Which tube stirs is seen only in the room.
+- Each tube has a metal base and cap and a name plate with the creature's name. A lamp on the cap shows its state: dim green asleep, red awake, bright green soothed. The game's lamp is a white-violet ring on its tube.
+- The room has props (a console with the process list, a shelf of jars, a tipped chair, a gurney, an autopsy lamp, a warning sign, scratches on the door wall) and broken tubes: jagged glass, empty, a torn cable and a thick green liquid that drips and oozes, with a slime trail to a duct grille on the west wall.
+- The creatures start asleep: eyes shut, hanging low in the liquid, breathing slowly. They wake in stages, eyes first, then the neon, then the agitation.
+- Wake stages in `client/src/game/render/sandbox-motion.ts`: eyes open from wake 0 to 0.35, the neon catches from 0.35, the body is agitated from 0.7. A stirring creature (wake 0.6) has its eyes open and its neon lit, and its body calm.
+- Asleep creatures move at a quarter speed. They animate round-robin: `sandboxSleepersPerFrame` is 6 on high, 4 on low and 2 on performance.
+- One creature is built per frame, nearest first, only within 900 units horizontally and on the room's floor. The built ones are released after 30 s away, or when the reactor's creature changes the tube they sit in.
+- The containers are small (the owner, after a first pass with big glass): the creature fills its glass (`fitScale`, `TUBE` in `sandbox-models.ts`). The solids in `sandbox-room.ts` follow the drawn size.
+- The cold mist on the floor is high and low only (`sandboxMist`). So are the glass, the liquid and its bubbles.
+- Props stand flush to the walls, never in the aisle (`|z| < 60`, `x > -1360`) and never in front of a standing tube. The cable bundles run overhead, above the glass, because the rows' fronts cover the floor between the tubes. `client/test/sandbox-models.test.ts` checks all of it.
+- Lying tubes have no name plate; the plates are on the front of the standing tubes.
+- Files: `client/src/game/render/sandbox-view.ts` (the view), `sandbox-models.ts` (the geometry and the props layout), `sandbox-motion.ts` (the rules, pure), `creatures/specimen-paint.ts` (the paint shared with the reactor's tank). Tests are `client/test/sandbox-*.test.ts`.
+- The explorer shows the room at `?viewer&map=base&sandbox=<state>`, with `state` one of `asleep`, `game`, `awake`, `soothed`, and the close-ups `lamp`, `broken` and `lying`.
+
+For developers: the places are `BASE_SANDBOX` (`shared/src/maps/base/sandbox.ts`), the shell and solids `sandbox-room.ts`, the rules `shared/src/base/sandbox.ts` (pure, the random source injected), run by `RewardsDirector` and sent as `q` in the reward rows.
 
 ## Status
 

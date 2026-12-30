@@ -4,7 +4,8 @@ import { BLACK_FRIDAY_PITCH, type BombRole, type CarryNotice } from '../game/bom
 import { CARRAPETA_BANNERS, CARRAPETA_SYMBOL, type CarrapetaBanner } from '../game/carrapeta.ts';
 import type { FlagAlert } from '../game/flags.ts';
 import type { ExpressTag } from '../game/express.ts';
-import type { RewardNeedleHud } from '../game/base/reward-sync.ts';
+import type { RewardNeedleHud, SchedulerHud } from '../game/base/reward-sync.ts';
+import type { SandboxBanner } from '../game/base/reward-texts.ts';
 import { FRIENDLY_FIRE_HINT, FRIENDLY_FIRE_LABEL } from '../game/friendly-fire.ts';
 import { LAVA_DEATH_BY, LAVA_FEED_VERB } from '../game/lava-kill.ts';
 import { dropEventBanner, emptyEventSlot, finishEventBanner, offerEventBanner, type EventBannerSlot, type EventSkin } from '../game/event-banner.ts';
@@ -118,6 +119,7 @@ interface EventBanner {
   nodes: Node[];
 }
 
+const SANDBOX_BANNER_MS = 4500;
 /** How long the lunch round banner stays on screen, in ms. */
 const LUNCH_BANNER_MS = 4500;
 const RANK_COLORS = ['#ffd23f', '#dfe4ea', '#e8a066'];
@@ -214,6 +216,12 @@ export class Hud {
   private readonly needleLabel = h('span', { class: 'reward-needle-label' });
   private readonly rewardNeedle = h('div', { class: 'reward-needle glass', role: 'status', hidden: true }, [
     this.needleLabel, h('div', { class: 'reward-needle-track' }, [this.needleZone, this.needlePointer]),
+  ]);
+  /** The Escalonador's counts for who plays it (`setSchedulerPanel`); the lamp itself is watched in the room. */
+  private readonly schedulerName = h('strong', {});
+  private readonly schedulerCounts = h('span', {});
+  private readonly schedulerPanel = h('div', { class: 'reward-needle scheduler-panel glass', role: 'status', hidden: true }, [
+    this.schedulerName, this.schedulerCounts,
   ]);
   /** The viewer's active buffs, heat and items in hand (`setRewardChips`). */
   private readonly rewardChips = h('div', { class: 'reward-chips', role: 'status', hidden: true });
@@ -389,6 +397,7 @@ export class Hud {
       this.hazardMeters,
       this.objectiveLine,
       this.rewardNeedle,
+      this.schedulerPanel,
       this.rewardChips,
       this.jamNotice,
       this.eventBanner,
@@ -893,6 +902,24 @@ export class Hud {
       this.needleZone.style.width = `${Math.round(needle.zone * 100)}%`;
       this.needlePointer.style.left = `${Math.round(needle.at * 100)}%`;
     });
+  }
+
+  /** The Escalonador's panel for the one who plays it; null hides it. */
+  setSchedulerPanel(game: SchedulerHud | null): void {
+    this.set('scheduler', JSON.stringify(game), () => {
+      this.schedulerPanel.hidden = game === null;
+      if (!game) return;
+      this.schedulerName.textContent = game.creature;
+      this.schedulerCounts.textContent = `Escalonador: acertos ${game.hits}/${game.needed}, erros ${game.misses}/${game.allowed}`;
+    });
+  }
+
+  /** How the Escalonador ended, in the big banner. */
+  announceSandbox(banner: SandboxBanner, durationMs = SANDBOX_BANNER_MS): void {
+    this.offerEvent({ skin: 'sandbox', durationMs, tone: banner.tone, nodes: [
+      h('b', { class: 'round-big', text: banner.title }),
+      h('span', { class: 'round-verb', text: banner.subtitle }),
+    ] });
   }
 
   /** The viewer's reward chips, one text each; an empty list hides the row. */

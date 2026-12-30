@@ -1,5 +1,6 @@
 import type { BarrierDef, CardId } from '../../base/barriers.ts';
 import { GATE } from './geometry.ts';
+import { SANDBOX_DOOR } from './sandbox-room.ts';
 
 type Doorway = Omit<BarrierDef, 'y' | 'height' | 'name'> & {
   readonly height?: number;
@@ -49,8 +50,7 @@ const GRILLES: readonly Grille[] = [
 
 const gateOf = (side: 1 | -1, name: string): BarrierDef => ({ ...GATE, kind: 'gate', name, y: 0, along: 'z', x: GATE.x * side, z: GATE.z * side });
 
-/** Every barrier of the base: the authored half, its mirror in the same order, then the two vehicle gates. */
-export const BASE_BARRIERS: readonly BarrierDef[] = [...[0, 1].flatMap((half) => {
+const HALVES: readonly BarrierDef[] = [0, 1].flatMap((half) => {
   const side = half === 0 ? 1 : -1;
   return [
     ...DOORWAYS.map(({ names, mirroredCard, card, height = DOOR_HEIGHT, ...door }): BarrierDef => ({
@@ -62,4 +62,10 @@ export const BASE_BARRIERS: readonly BarrierDef[] = [...[0, 1].flatMap((half) =>
       swingYaw: grille.swingYaw + half * Math.PI,
     })),
   ];
-}), gateOf(1, 'leste'), gateOf(-1, 'oeste')];
+});
+
+/**
+ * Every barrier of the base: the authored half, its mirror in the same order, then the doors only one side has and the
+ * two vehicle gates. The wire sends indices, so a new one goes last.
+ */
+export const BASE_BARRIERS: readonly BarrierDef[] = [...HALVES, SANDBOX_DOOR, gateOf(1, 'leste'), gateOf(-1, 'oeste')];

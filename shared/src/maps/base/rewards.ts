@@ -1,4 +1,6 @@
 import type { GunLocker, RewardCache } from '../../base/gear.ts';
+import type { BaseSandbox } from '../../base/sandbox.ts';
+import { BASE_SANDBOX } from './sandbox.ts';
 import type { PatientBed } from '../../base/patients.ts';
 import type { Vec3 } from '../../math.ts';
 import { WEAPON } from '../../weapons.ts';
@@ -14,6 +16,8 @@ export interface BaseRewards {
   readonly reagent: Vec3;
   /** Index in the map's hazard rooms for a reactor leak. */
   readonly reactorRoom: number;
+  /** The locked room and the console of its game. */
+  readonly sandbox: BaseSandbox;
 }
 
 const at = (x: number, z: number, y = 0): Vec3 => ({ x, y, z });
@@ -58,4 +62,5 @@ export const BASE_REWARDS: BaseRewards = {
   boron: at(2181.7, -205.5), // Off the shelf at the preview's (2184, -200).
   reagent: at(-1260, -330),
   reactorRoom: 0,
+  sandbox: BASE_SANDBOX,
 };

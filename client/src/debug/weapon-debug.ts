@@ -1,7 +1,7 @@
 import { parseDoors, type DoorsChoice } from './scenario-doors.ts';
 import { parseEscape, type EscapeChoice } from './scenario-escape.ts';
 import { parseHazard, type HazardPick } from './scenario-hazards.ts';
-import { parseReward, type RewardPick } from './scenario-rewards.ts';
+import { parseReward, parseSandbox, type RewardPick } from './scenario-rewards.ts';
 import { specimenIndex } from '@calindra-strike/shared';
 import { CORPSE_LIFE_SECONDS } from '../game/render/corpse-fall.ts';
 import type { AuraMode } from './scenario-aura.ts';
@@ -203,7 +203,7 @@ export function viewerRequest(search: string): ViewerRequest | null {
     doors: parseDoors(params.get('doors')),
     escape: parseEscape(params.get('escape')),
     hazard: parseHazard(params.get('hazard')),
-    reward: parseReward(params.get('reward')),
+    reward: parseReward(params.get('reward')) ?? parseSandbox(params.get('sandbox')),
     specimen: specimenIndex(Number(params.get('creature') ?? 0)),
     gameMode: parseGameMode(params.get('mode')),
     laptop: parseLaptopStage(params.get('laptop')),

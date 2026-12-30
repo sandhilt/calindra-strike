@@ -35,5 +35,5 @@ test('the explorer lays one card of each colour on one of its spots', () => {
   assert.ok(map);
   const laid: CardItem[] = [];
   showCardSpots({ setLyingCards: (items) => laid.push(...items) }, map);
-  assert.deepEqual(laid.map(({ card }) => card).sort(), ['blue', 'master', 'red', 'yellow']);
+  assert.deepEqual(laid.map(({ card }) => card).sort(), ['blue', 'master', 'red', 'sandbox', 'yellow']);
 });

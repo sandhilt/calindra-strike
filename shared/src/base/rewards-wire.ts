@@ -8,6 +8,7 @@ import {
   REACTOR_ITEMS, type ItemHolding, type ReactorItem, type ReactorPress, type ReactorStation,
 } from './reactor.ts';
 import type { RewardWorld } from './rewards-interactions.ts';
+import { SANDBOX_HITS, SANDBOX_MISSES, SANDBOX_TUBES, type SandboxResult, type SandboxState } from './sandbox.ts';
 import { specimenIndex } from './specimens.ts';
 
 export type RewardEvent =
@@ -18,6 +19,8 @@ export type RewardEvent =
   | { readonly kind: 'dog-left'; readonly target: number }
   | { readonly kind: 'reactor'; readonly phase: 'hot' | 'overheated' }
   | { readonly kind: 'reactor-item'; readonly target: number; readonly item: ReactorItem }
+  /** The Escalonador of the Sandbox. Everybody acts on `won` and `lost`; the rest is the player's own. */
+  | { readonly kind: 'sandbox'; readonly target: number; readonly phase: 'started' | SandboxResult }
   | { readonly kind: 'reactor-game'; readonly target: number; readonly station: ReactorStation; readonly phase: 'started' | ReactorPress };
 
 export interface RewardState extends RewardWorld {
@@ -48,6 +51,42 @@ export interface RewardRows {
   g?: readonly [station: 0 | 1, player: number, hits: number, green: number, phase: number];
   /** Specimen index; omitted means the first one. */
   s?: number;
+  /** The Sandbox; omitted while they sleep. */
+  q?: SandboxRow;
+}
+
+/** A game, or the ticks left of them awake or deep asleep. */
+type SandboxRow =
+  | readonly [kind: 0, player: number, lamp: number, stirring: number, hits: number, misses: number]
+  | readonly [kind: 1 | 2, left: number];
+
+const SANDBOX_REST_KIND = { awake: 1, soothed: 2 } as const;
+
+function sandboxRow(state: SandboxState): SandboxRow | null {
+  switch (state.kind) {
+    case 'asleep': return null;
+    case 'game': return [0, state.player, state.lamp, state.stirring, state.hits, state.misses];
+    case 'awake':
+    case 'soothed': return [SANDBOX_REST_KIND[state.kind], state.left];
+  }
+}
+
+const below = (value: number, limit: number): boolean => Number.isInteger(value) && value >= 0 && value < limit;
+
+/** The Sandbox of a row; asleep when the row is missing or names what does not exist. */
+function readSandbox(row: SandboxRow | undefined): SandboxState {
+  const asleep: SandboxState = { kind: 'asleep' };
+  if (!Array.isArray(row)) return asleep;
+  if (row[0] === 0) {
+    const [, player, lamp, stirring, hits, misses] = row;
+    const valid = Number.isSafeInteger(player) && below(lamp, SANDBOX_TUBES) && below(stirring, SANDBOX_TUBES)
+      && below(hits, SANDBOX_HITS) && below(misses, SANDBOX_MISSES);
+    return valid ? { kind: 'game', player, lamp, stirring, hits, misses } : asleep;
+  }
+  const [kind, left] = row;
+  if (!Number.isSafeInteger(left) || left <= 0) return asleep;
+  if (kind === SANDBOX_REST_KIND.awake) return { kind: 'awake', left };
+  return kind === SANDBOX_REST_KIND.soothed ? { kind: 'soothed', left } : asleep;
 }
 
 function gearRows(clocks: readonly number[]): GearRow[] {
@@ -72,6 +111,8 @@ export function rewardRows(state: RewardState): RewardRows {
   if (state.boon) rows.f = [BOON_KINDS.indexOf(state.boon.kind), state.boon.nook, state.boon.age];
   if (state.patients) rows.p = state.patients;
   if (state.specimen) rows.s = state.specimen;
+  const sandbox = sandboxRow(state.sandbox);
+  if (sandbox) rows.q = sandbox;
   if (state.buffs.length) rows.b = state.buffs.map(({ id, time }) => [id, time.ammo, time.immune, time.vest, time.pace]);
   if (state.dogs.length) rows.d = state.dogs.map(({ owner, at, left }) => [owner, at.x, at.y, at.z, left]);
 
@@ -112,6 +153,7 @@ export function readRewards(rows: RewardRows, places: BaseRewards): RewardState 
     caches: readGear(places.caches.length, rows.c),
     boon: kind && places.nooks[nook] ? { kind, nook, age } : null,
     specimen: specimenIndex(rows.s),
+    sandbox: readSandbox(rows.q),
     patients: rows.p ?? 0,
     buffs: (rows.b ?? []).map(([id, ammo, immune, vest, pace]) => ({ id, time: { ammo, immune, vest, pace } })),
     dogs: (rows.d ?? []).map(([owner, x, y, z, left]) => ({ owner, at: { x, y, z }, left })),

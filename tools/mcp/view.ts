@@ -353,6 +353,14 @@ function describeRadio(v: WorldView) {
   return { supportDesk, interferencePercent: v.radioInterference ?? 0 };
 }
 
+/** A Tsunami de Zumbis on its way (`warning`) or running (`wave`), with the seconds until it hits or ends; null with none. */
+export function tsunamiState(serverMs: number, zombie?: ZombieSnapshot): { state: 'warning' | 'wave'; secondsLeft: number } | null {
+  const wave = zombie?.tsunami;
+  if (!wave || serverMs >= wave.until) return null;
+  const warning = serverMs < wave.hitsAt;
+  return { state: warning ? 'warning' : 'wave', secondsLeft: Math.ceil(((warning ? wave.hitsAt : wave.until) - serverMs) / 1000) };
+}
+
 function describeZombieTalk(v: WorldView) {
   const row = v.zombieTalk;
   const listener = v.self;
@@ -478,6 +486,7 @@ export function renderView(
     base: describeBaseState(getMap(v.match.map), v.base, v.held, s, v.time, describeRelative, v.escape, v.hazards, v.id, v.rewards, v.match.mode === 'zumbi' && me?.[3] === ZOMBIE_TEAM, v.zombie?.phase === 'reboot'),
     radio: describeRadio(v),
     zombieTalk: describeZombieTalk(v),
+    tsunami: tsunamiState(v.time, v.zombie),
     supplies: describeSupplies(v, describeRelative),
     bomb: describeBomb(v, world),
     lunch: describeLunch(v, describeRelative),

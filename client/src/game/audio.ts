@@ -7,6 +7,7 @@ import { playReloadCue } from './reload-sounds.ts';
 import { announceFirstBlood, announceLine, announceStreak, browserSpeaker } from './sound-packs/announcer.ts';
 import { GALE_CALL } from './weather-call.ts';
 import { JAM_TAUNT } from './jam-notice.ts';
+import { TSUNAMI_CALL } from './alarm.ts';
 import { DEFAULT_SOUND_PACK, findSoundPack } from './sound-packs/index.ts';
 import type { Speak } from './speech.ts';
 import type { Pos, SoundKit, Sounds, StreakSound } from './sound-packs/types.ts';
@@ -40,6 +41,9 @@ const SIREN_LOW_HZ = 440;
 const SIREN_HIGH_HZ = 880;
 const SIREN_HUM_HZ = 110;
 const SIREN_GAIN = 0.12;
+/** The roar of a Tsunami de Zumbis: swells of low noise that climb to this level over a rising drone (tuning values). */
+const TSUNAMI_SWELLS = 5;
+const TSUNAMI_ROAR_GAIN = 0.55;
 /** A cough is at full level this close and falls off beyond it (units). */
 const COUGH_FULL_LEVEL_UNITS = 160;
 /** A zombie's babble is at full level this close and falls off with distance, the preview's reference distance (units). */
@@ -562,6 +566,20 @@ export class Sfx {
       this.tone(this.master, at + step * 0.5, 'sawtooth', SIREN_HIGH_HZ, SIREN_LOW_HZ, step * 0.5, SIREN_GAIN, 0.04);
     }
     this.tone(this.master, t, 'sine', SIREN_HUM_HZ, SIREN_HUM_HZ, seconds, SIREN_GAIN * 0.5, 0.2);
+  }
+
+  /**
+   * A Tsunami de Zumbis on its way: a low roar that grows for `seconds` under the siren, then the announcer's call. The
+   * roar is several swells, since one noise burst is cut at the end of the shared buffer.
+   */
+  tsunami(seconds: number): void {
+    const t = this.ctx.currentTime;
+    const step = seconds / TSUNAMI_SWELLS;
+    for (let i = 0; i < TSUNAMI_SWELLS; i++) {
+      this.noiseBurst(this.master, t + i * step, 150 + i * 25, 0.6, step * 0.5, step * 0.6, (TSUNAMI_ROAR_GAIN * (i + 1)) / TSUNAMI_SWELLS, 'lowpass');
+    }
+    this.tone(this.master, t, 'sawtooth', 38, 86, seconds, TSUNAMI_ROAR_GAIN * 0.25, seconds * 0.8);
+    if (this.announcer) announceLine(this.announcer, Math.min(1, this.master.gain.value / MASTER_GAIN_PER_VOLUME), TSUNAMI_CALL);
   }
 
   /** One human cough: two bursts, the second weaker. `speaker` sets the voice's pitch and formants, so people differ. */

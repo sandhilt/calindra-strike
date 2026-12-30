@@ -3,7 +3,7 @@
 What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabriel-accetta/calindra-strike`). Kept up to date by the project skill `.claude/skills/record-fork-changes`. This file says what differs and since when. How each feature works is in `README.md`, `AGENTS.md` and `docs/`.
 
 - Upstream compared: `310567f` (`upstream/main`)
-- Covered through: `1065d410`
+- Covered through: `8e543e9d`
 
 ## Log
 
@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2026-12-30
 
+- A bot whose shop or room browse window ends while it stands just outside the arrival radius picks a new goal (`navigationNode`, `server/src/bot.ts`). Before, `browsing` stayed set, no path was left, and the bot stood still for minutes in a Shopping Natal interior.
 - The MCP pilot builds its volcano shelter field only on maps that erupt, as `Game` does (`mapErupts` in `tools/mcp/pilot.ts`). The first pilot steps on Shopping and Natal used to search the shelters for 15 to 23 s and block the server's heartbeat. `tools/test/pilot.test.ts` pins the gate.
 - `NavGrid.standTarget` takes the node on the asked floor (within 24 units of `y`) before the nearest node of any floor, so the Mirante landmarks of Shopping and Natal resolve to y=384 (`server/src/nav.ts`). Bots never call it, so they are unchanged.
 - Without `y`, `move_to` tries the other floors of the target's x,z that the walk reaches, nearest height first, before it refuses; the reply's `note` names the floor taken (`judgeOtherFloors` in `tools/mcp/session.ts`). A roof the walk cannot reach stays refused.

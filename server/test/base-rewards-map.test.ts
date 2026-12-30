@@ -50,6 +50,17 @@ test('every reward has standing room in reach on a route inside the base', () =>
     assert.ok(near, `no standing route to ${name}`);
   }
 
+  const { core } = places;
+  for (const side of [-1, 1]) {
+    for (const axis of ['x', 'z'] as const) {
+      const across = axis === 'x' ? 'z' : 'x';
+      const approach = reachable.some((node) => node.y === core.y && (node[axis] - core[axis]) * side > 0
+        && Math.abs(node[across] - core[across]) < 72 && atReactorPlace(node, core, REACTOR_REACH_UNITS)
+        && !world.hullOverlaps(node.x, node.y, node.z, STAND_HEIGHT));
+      assert.ok(approach, 'standing USE route to reactor from ' + side + axis);
+    }
+  }
+
   const serum = places.caches.find((cache) => cache.kind === 'serum');
   assert.ok(serum);
   assert.ok(insideBox(rooms[4], serum.at));

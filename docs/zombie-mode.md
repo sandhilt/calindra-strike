@@ -22,6 +22,7 @@ Decided:
 - On the Base Militar, the survivors finish the mission and leave by helicopter.
 - Civilians must be evacuated too, and some of them are underground.
 - Everybody goes to the barracks to equip.
+- Who arrives after the first zombie rises enters as a zombie. (2026-12-30)
 
 Chosen: 18 s of calm, 12 s of cough, 70 s of dusk. No random accident happens before the first zombie rises. A base round lasts 8 minutes from that rise. A round there starts with the pistol only.
 

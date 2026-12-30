@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  applyCmd, becomeZombie, BTN, CollisionWorld, createPlayerState, drawFirstIll, drawZombieHorde, getMaps, interruptReboot, inTerminalReach, isHealthyPrey, isZombieState, maxSpeedFor, modeFitsMap,
+  applyCmd, becomeZombie, BTN, CollisionWorld, createPlayerState, drawFirstIll, drawZombieHorde, getMaps, hordeRules, interruptReboot, inTerminalReach, isHealthyPrey, isZombieState, maxSpeedFor, modeFitsMap,
   NO_JAMS, packState, riseZombieObjective, spawnState, startZombieObjective, stepZombieObjective, switchWeapon, TICK_MS, unpackState, WEAPON, weaponDef, ZOMBIE_CALM_TICKS,
   ZOMBIE_ESCAPE_ROUND_MS, ZOMBIE_HEALTH, ZOMBIE_REBOOT_HOLD_TICKS, ZOMBIE_REBOOT_MS, ZOMBIE_SPEED_MULT, ZOMBIE_SURVIVE_MS, ZOMBIE_SWING_MULT, zombieCount, zombieOutcome,
   zombieRoundEnd, type SurvivorActor, type ZombieObjective,
@@ -92,8 +92,19 @@ test('the round runs out 75 seconds after the rise, or 8 minutes after it on a m
   assert.equal(ZOMBIE_ESCAPE_ROUND_MS, 8 * 60_000);
 });
 
+const TERMINAL = hordeRules({});
+const ESCAPE = hordeRules({ escape: { x: 0, y: 0, z: 0 } });
+
+test('a map with an escape gets a lighter horde: fewer zombies, half the health, a longer way back', () => {
+  assert.deepEqual([1, 2, 4, 5, 12].map((n) => zombieCount(n, ESCAPE)), [0, 1, 1, 2, 4]);
+  assert.ok(ESCAPE.health < TERMINAL.health && ESCAPE.respawnTicks > TERMINAL.respawnTicks);
+  const s = createPlayerState();
+  becomeZombie(s, ESCAPE);
+  assert.equal(s.health, ESCAPE.health);
+});
+
 test('six in ten are zombies, one at least from two players on', () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 10, 24].map(zombieCount), [0, 1, 1, 2, 3, 6, 14]);
+  assert.deepEqual([1, 2, 3, 4, 5, 10, 24].map((n) => zombieCount(n, TERMINAL)), [0, 1, 1, 2, 3, 6, 14]);
 });
 
 test('the first ill is drawn with the injected random from those standing', () => {
@@ -106,12 +117,12 @@ test('the first ill is drawn with the injected random from those standing', () =
 test('the horde is the other zombies of the head count, drawn from bots only, and empty without bots', () => {
   const player = (id: number, bot: boolean) => ({ id, bot });
   const random = () => 0.5;
-  assert.deepEqual(drawZombieHorde([player(1, false), player(2, false), player(3, false), player(4, false), player(5, true)], random), [5], 'three zombies: the first ill and two more, one bot exists');
-  assert.deepEqual(drawZombieHorde([player(1, false), player(2, false)], random), [], 'one zombie alone');
-  assert.deepEqual(drawZombieHorde([player(1, true), player(2, true)], random), [], 'the first ill starts alone even with bots');
+  assert.deepEqual(drawZombieHorde([player(1, false), player(2, false), player(3, false), player(4, false), player(5, true)], TERMINAL, random), [5], 'three zombies: the first ill and two more, one bot exists');
+  assert.deepEqual(drawZombieHorde([player(1, false), player(2, false)], TERMINAL, random), [], 'one zombie alone');
+  assert.deepEqual(drawZombieHorde([player(1, true), player(2, true)], TERMINAL, random), [], 'the first ill starts alone even with bots');
   const crowd = [player(1, false), player(2, false), ...Array.from({ length: 8 }, (_, i) => player(10 + i, true))];
-  const horde = drawZombieHorde(crowd, random);
-  assert.equal(horde.length, zombieCount(crowd.length) - 1);
+  const horde = drawZombieHorde(crowd, TERMINAL, random);
+  assert.equal(horde.length, zombieCount(crowd.length, TERMINAL) - 1);
   assert.equal(new Set(horde).size, horde.length, 'no bot twice');
   assert.ok(horde.every((id) => id >= 10), 'people are never in the horde');
 });

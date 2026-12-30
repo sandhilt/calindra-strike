@@ -57,8 +57,12 @@ test('furniture, both barracks, the reactor and specimen tank have collision-onl
   for (const k of [-1, 1]) for (const { x, z, minY, maxY, halfX, halfZ } of BARRACKS_OPEN_FURNITURE) {
     proxy(x * k, minY, z * k, halfX, maxY - minY, halfZ);
   }
-  proxy(1411.2, 0, 0, 100, 150, 100);
-  proxy(-1411.2, 0, 0, 68, 150, 84);
+  for (const x of [1411.2, -1411.2]) {
+    proxy(x, 0, 0, 72, 150, 84);
+    const touching = baseMap.boxes.filter((b) => b.min.y < 150 && b.max.y > 0
+      && b.min.x < x + 72 && b.max.x > x - 72 && b.min.z < 84 && b.max.z > -84);
+    assert.equal(touching.length, 1, 'one vessel without overlapping props or duplicate solids');
+  }
 });
 
 test('escape equipment blocks a standing hull with a collision-only footprint', () => {

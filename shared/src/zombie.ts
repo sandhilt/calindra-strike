@@ -1,5 +1,6 @@
 import {
-  TICK_MS, ZOMBIE_CALM_TICKS, ZOMBIE_ESCAPE_REACH_UNITS, ZOMBIE_ESCAPE_ROUND_MS, ZOMBIE_HEALTH, ZOMBIE_REBOOT_HOLD_TICKS, ZOMBIE_REBOOT_MS, ZOMBIE_SHARE, ZOMBIE_SURVIVE_MS, ZOMBIE_SWING_MULT,
+  TICK_MS, ZOMBIE_CALM_TICKS, ZOMBIE_ESCAPE_HEALTH, ZOMBIE_ESCAPE_REACH_UNITS, ZOMBIE_ESCAPE_RESPAWN_TICKS, ZOMBIE_ESCAPE_ROUND_MS, ZOMBIE_ESCAPE_SHARE,
+  ZOMBIE_HEALTH, ZOMBIE_REBOOT_HOLD_TICKS, ZOMBIE_REBOOT_MS, ZOMBIE_RESPAWN_TICKS, ZOMBIE_SHARE, ZOMBIE_SURVIVE_MS, ZOMBIE_SWING_MULT,
   ZOMBIE_SPEED_MULT, ZOMBIE_TERMINAL_HEIGHT_UNITS, ZOMBIE_TERMINAL_REACH_UNITS,
 } from './constants.ts';
 import type { Vec3 } from './math.ts';
@@ -108,9 +109,24 @@ export function zombieOutcome(round: { phase: ZombieObjective['phase']; survivor
   return round.timedOut ? ZOMBIE_TEAM : undefined;
 }
 
+/** How hard the horde of a map is. */
+export interface HordeRules {
+  /** Share of the round roster to seed with zombies. */
+  readonly share: number;
+  readonly health: number;
+  readonly respawnTicks: number;
+}
+
+const TERMINAL_HORDE: HordeRules = { share: ZOMBIE_SHARE, health: ZOMBIE_HEALTH, respawnTicks: ZOMBIE_RESPAWN_TICKS };
+const ESCAPE_HORDE: HordeRules = { share: ZOMBIE_ESCAPE_SHARE, health: ZOMBIE_ESCAPE_HEALTH, respawnTicks: ZOMBIE_ESCAPE_RESPAWN_TICKS };
+
+export function hordeRules(map: { readonly escape?: unknown }): HordeRules {
+  return map.escape ? ESCAPE_HORDE : TERMINAL_HORDE;
+}
+
 /** The target number of seeded zombies. One player alone is a survivor. */
-export function zombieCount(players: number): number {
-  return players < 2 ? 0 : Math.max(1, Math.floor(ZOMBIE_SHARE * players));
+export function zombieCount(players: number, horde: HordeRules): number {
+  return players < 2 ? 0 : Math.max(1, Math.floor(horde.share * players));
 }
 
 export function drawFirstIll<T>(standing: readonly T[], random: () => number): T | undefined {
@@ -118,9 +134,9 @@ export function drawFirstIll<T>(standing: readonly T[], random: () => number): T
 }
 
 /** Leave one place for the first ill. Only bots may fill the rest of the horde. */
-export function drawZombieHorde(players: readonly { id: number; bot: boolean }[], random: () => number): number[] {
+export function drawZombieHorde(players: readonly { id: number; bot: boolean }[], horde: HordeRules, random: () => number): number[] {
   const bots = players.filter((p) => p.bot);
-  const count = Math.min(bots.length, Math.max(0, zombieCount(players.length) - 1));
+  const count = Math.min(bots.length, Math.max(0, zombieCount(players.length, horde) - 1));
   return Array.from({ length: count }, () => bots.splice(Math.floor(random() * bots.length), 1)[0].id);
 }
 
@@ -143,8 +159,8 @@ export function zombieSwingMult(s: { secondary: WeaponId }): number {
 }
 
 /** Makes a standing player a zombie: the hammer in every slot, a zombie's health, no armour and nothing left of the infection. */
-export function becomeZombie(s: PlayerState): void {
-  s.health = ZOMBIE_HEALTH;
+export function becomeZombie(s: PlayerState, horde: HordeRules = TERMINAL_HORDE): void {
+  s.health = horde.health;
   s.armor = 0;
   s.primary = WEAPON.HAMMER;
   s.secondary = WEAPON.HAMMER;

@@ -4,7 +4,7 @@ import {
   BTN, ELIMINATION_ENTRY_MS, ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, INFECTION_COUGH_TICKS, INFECTION_FALLEN_TICKS, RF_COUGH, RF_FALLEN, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON,
   ZOMBIE_CALM_TICKS, ZOMBIE_CLAW_DAMAGE, ZOMBIE_ESCAPE_ROUND_MS, ZOMBIE_HEALTH, ZOMBIE_HORDE_GAP_TICKS, ZOMBIE_REBOOT_HOLD_TICKS, ZOMBIE_REBOOT_MS, ZOMBIE_RESPAWN_TICKS,
   ZOMBIE_SCATTER_UNITS, ZOMBIE_SURVIVE_MS, zombieCount, type GameEvent, type ServerMsg,
-  ANTIDOTE_COOLDOWN_TICKS,
+  ANTIDOTE_COOLDOWN_TICKS, SURVIVOR_TEAM, ZOMBIE_TEAM,
 } from '@calindra-strike/shared';
 import { Game, type GameOptions, type ServerPlayer } from '../src/game.ts';
 import { seededRandom } from './helpers.ts';
@@ -329,6 +329,62 @@ describe('processo zumbi round', () => {
     game.leave(late.id);
     const back = game.join('Late', 0, WEAPON.RIFLE, () => {}, late.token);
     assert.ok(typeof back === 'string' || !back.alive, 'a reconnect does not revive them');
+  });
+
+  it('lets a player who arrives after the first zombie rose join the horde at once, as a zombie', () => {
+    const { game, join, run, side } = setup(4);
+    untilRise(game, run);
+    run(ticks(ELIMINATION_ENTRY_MS));
+    const zombies = game['teamSize'](ZOMBIE_TEAM);
+    const late = join('Late');
+    assert.deepEqual([late.team, late.alive], [ZOMBIE_TEAM, true]);
+    assert.equal(late.state.health, ZOMBIE_HEALTH, 'a zombie health, not a survivor one');
+    assert.equal(game['teamSize'](ZOMBIE_TEAM), zombies + 1, 'the side count takes them');
+    assert.equal(game['elimination'].kind, 'playing', 'the arrival does not end the round');
+  });
+
+  it('keeps the survivors alive and the round running when a zombie arrives', () => {
+    const { game, join, run, side } = setup(4);
+    untilRise(game, run);
+    const survivors = side(SURVIVOR_TEAM).filter((p) => p.alive).length;
+    join('Late');
+    run(ticks(5000));
+    assert.equal(side(SURVIVOR_TEAM).filter((p) => p.alive).length, survivors);
+    assert.equal(game['elimination'].kind, 'playing');
+  });
+
+  it('still ends a round whose survivors are all gone, when a zombie arrives first', () => {
+    const { game, join, run, side } = setup(3);
+    untilRise(game, run);
+    const late = join('Late');
+    for (const p of side(SURVIVOR_TEAM)) game['kill'](p, late, WEAPON.HAMMER, false);
+    run(1);
+    assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { kind: 'pause', winner: 1 });
+  });
+
+  it('does not bring a survivor back at once when they leave and return after the rise', () => {
+    const { game, run, everyone } = setup(4);
+    untilRise(game, run);
+    const survivor = everyone.find((p) => p.team === SURVIVOR_TEAM && p.alive);
+    assert.ok(survivor);
+    game.leave(survivor.id);
+    const back = game.join(survivor.name, 0, WEAPON.RIFLE, () => {}, survivor.token);
+    assert.ok(typeof back !== 'string');
+    run(1);
+    assert.equal(back.alive, false, 'no survivor comes back, and a zombie waits out its respawn');
+    run(ZOMBIE_RESPAWN_TICKS);
+    if (back.alive) assert.deepEqual([back.team, back.state.health], [ZOMBIE_TEAM, ZOMBIE_HEALTH], 'a return is only ever a zombie');
+  });
+
+  it('keeps a player on the ready screen out of the horde until they confirm', () => {
+    const { game, run } = setup(3);
+    untilRise(game, run);
+    Object.assign(game['opts'], { requireReady: true });
+    const late = game.join('Late', 0, WEAPON.RIFLE, () => {}, undefined);
+    assert.ok(typeof late !== 'string');
+    assert.equal(late.alive, false);
+    game.ready(late);
+    assert.deepEqual([late.team, late.alive], [ZOMBIE_TEAM, true]);
   });
 
   it('takes a third player and more once two have started the round', () => {

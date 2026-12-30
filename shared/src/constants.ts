@@ -382,6 +382,10 @@ export const ZOMBIE_SWING_MULT = 1.5;
 export const ZOMBIE_RESPAWN_TICKS = 5 * TICK_RATE; // 5 s
 /** Share of the round roster to seed with zombies, including the first ill (at least one from two players on). */
 export const ZOMBIE_SHARE = 0.6;
+/** The horde of a map with an escape is lighter: a round there takes minutes of work far from the terminal (`hordeRules`). */
+export const ZOMBIE_ESCAPE_HEALTH = 1000;
+export const ZOMBIE_ESCAPE_RESPAWN_TICKS = 30 * TICK_RATE; // 30 s
+export const ZOMBIE_ESCAPE_SHARE = 0.4;
 /** Health a claw takes from a survivor before armour: low, so the infection (six claws) usually fills before the health runs out. */
 export const ZOMBIE_CLAW_DAMAGE = 12;
 /** Zombie talk (`zombie-talk.ts`): a line speaks for its length, between the min and max, then a pause before the next. Tuning values from the preview. */

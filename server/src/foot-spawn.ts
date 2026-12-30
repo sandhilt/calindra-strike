@@ -1,4 +1,7 @@
-import { type CollisionWorld, eyeHeight, PLAYER_RADIUS, type PlayerState, spawnScore, STANCE, STAND_HEIGHT, STEP_SIZE, type Vec3 } from '@calindra-strike/shared';
+import {
+  type CollisionWorld, eyeHeight, PLAYER_RADIUS, type PlayerState, spawnScore, STANCE, STAND_HEIGHT, STEP_SIZE, type Vec3,
+  ZOMBIE_SCATTER_RELAX, ZOMBIE_SCATTER_UNITS,
+} from '@calindra-strike/shared';
 import { hasLineOfSight, sightHeights } from './bot.ts';
 import type { NavGrid } from './nav.ts';
 
@@ -12,6 +15,35 @@ const MOUTH_DEPTH_UNITS = 24;
 
 const taken = (at: Vec3, others: readonly Vec3[]): boolean =>
   others.some((o) => Math.hypot(o.x - at.x, o.z - at.z) < FOOTING_CLEARANCE_UNITS && Math.abs(o.y - at.y) < FOOTING_CLEARANCE_UNITS);
+
+/**
+ * Opening places for the survivors of a processo zumbi round: spread over the floor the terminal stands on, outside the
+ * ducts and lift shafts. Each place is a random draw among the spots at least `gap` from every place taken, so people
+ * land in different parts of the floor; the gap relaxes (ZOMBIE_SCATTER_RELAX) only when none is left, on a crowded map.
+ */
+export function scatterFootings(nav: NavGrid, terminal: Vec3, count: number, random: () => number): Footing[] {
+  const start = nav.nearestOnFloor(terminal.x, terminal.y, terminal.z);
+  if (!start) return [];
+  // The grid already excludes lava and places a standing hull at every node.
+  const candidates = nav.reachableFrom(start)
+    .filter((n) => n.y === start.y && !nav.inDuct[n.id] && !nav.inShaft(n.x, n.z))
+    .map((node) => ({ node, nearest: Infinity }));
+  const spots: Footing[] = [];
+  let gap = ZOMBIE_SCATTER_UNITS;
+  while (spots.length < count && candidates.length > 0) {
+    let eligible = candidates.filter((p) => p.nearest >= gap);
+    while (eligible.length === 0) {
+      gap *= ZOMBIE_SCATTER_RELAX;
+      eligible = candidates.filter((p) => p.nearest >= gap);
+    }
+    const choice = eligible[Math.floor(random() * eligible.length)];
+    candidates.splice(candidates.indexOf(choice), 1);
+    const { x, y, z } = choice.node;
+    spots.push({ x, y, z, yaw: random() * 2 * Math.PI });
+    for (const p of candidates) p.nearest = Math.min(p.nearest, Math.hypot(p.node.x - x, p.node.z - z));
+  }
+  return spots;
+}
 
 /** The free standing spot the fewest steps from a base, looking at `lookAt`. Null when no node lies near the base. */
 export function baseFooting(nav: NavGrid, base: Vec3, lookAt: Vec3, others: readonly Vec3[]): Footing | null {

@@ -6,6 +6,7 @@ import type { EruptionEvent } from './eruption.ts';
 import type { AntidoteEvent } from './antidote.ts';
 import type { InfectionEvent } from './infection.ts';
 import type { AlarmEvent, ZombieSnapshot } from './zombie.ts';
+import type { BaseEvent, BaseSnapshot, LiftOrder } from './base/events.ts';
 import type { LunchEvent } from './lunch.ts';
 import { isBuyableWeapon, isBuyItem, type BuyItem, type BuyRefusal } from './economy.ts';
 import { BTN_MASK, CHAT_MAX_LEN, CMDS_PER_PACKET_MAX, NAME_MAX_LEN, PLAYER_COLORS, RESPAWN_OBJECTIVE_TICKS, RESPAWN_TICKS } from './constants.ts';
@@ -36,7 +37,9 @@ export type ClientMsg =
   | { t: 'chat'; text: string }
   | { t: 'radio'; line: number }
   | { t: 'team'; team: number }
-  | { t: 'vote'; option: number };
+  | { t: 'vote'; option: number }
+  /** A cab order in processo zumbi's base: up or down one stop from inside the cab, or a call to the caller's stop. */
+  | { t: 'lift'; order: LiftOrder };
 
 const isInt = (v: unknown, lo: number, hi: number): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
@@ -107,6 +110,8 @@ export function parseClientMessage(raw: string): ClientMsg | null {
       return o.team === 0 || o.team === 1 ? { t: 'watch', team: o.team } : null;
     case 'team':
       return isInt(o.team, 0, 1) ? { t: 'team', team: o.team } : null;
+    case 'lift':
+      return (o.order === 'up' || o.order === 'down' || o.order === 'call') && Object.keys(o).length === 2 ? { t: 'lift', order: o.order } : null;
     case 'vote':
       return isInt(o.option, 0, 7) ? { t: 'vote', option: o.option } : null;
     default:
@@ -276,7 +281,8 @@ export type GameEvent =
   | { k: 'block'; id: number; by: number; w: WeaponId }
   | { k: 'join'; id: number }
   | { k: 'leave'; id: number }
-  | { k: 'team'; id: number; team: number; auto: number };
+  | { k: 'team'; id: number; team: number; auto: number }
+  | BaseEvent;
 
 export type SpectatorInfo =
   | { kind: 'choosing'; pickEndsAt: number }
@@ -314,7 +320,7 @@ export type ServerMsg =
   // rise once fallen, and 0 while the meter fills. The stage itself is in `me` (coughing, fallen). Additive.
   // an (processo zumbi): one entry per antidote cabinet of the map, 0 while it holds a dose or the server ms it holds the next. Additive.
   // ex is the Entrega Expressa deadline in server ms, or 0 while off.
-  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot; zu?: ZombieSnapshot; inf?: [percent: number, until: number]; an?: number[] }
+  | { t: 'snap'; time: number; ack: number; me: number[] | null; ps: number[][]; ad: number[][]; fl: number[][]; bm: number[]; lu: number[]; lc: number[][]; su: number[]; lb: number[][]; ca?: CarrapetaSnapshot; ex?: number; er?: [flood: 0 | 1, until: number]; dl?: number; el?: EliminationSnapshot; zu?: ZombieSnapshot; inf?: [percent: number, until: number]; an?: number[]; ba?: BaseSnapshot; bc?: number[] }
   | { t: 'ev'; e: GameEvent[] }
   | { t: 'roster'; roster: RosterEntry[] }
   // The spectators the Tab board lists. Sent with the welcome and after every change: a join, a leave, a side picked or moved by the match.
@@ -360,6 +366,7 @@ const F_INFINITE_MGL = 4096;
 const F_CARRYING = 8192;
 const F_COUGHING = 16384;
 const F_FALLEN = 32768;
+const F_ROOTED = 65536;
 
 export function packState(s: PlayerState): number[] {
   const flags =
@@ -378,7 +385,8 @@ export function packState(s: PlayerState): number[] {
     (s.infiniteMgl ? F_INFINITE_MGL : 0) |
     (s.carrying ? F_CARRYING : 0) |
     (s.coughing ? F_COUGHING : 0) |
-    (s.fallen ? F_FALLEN : 0);
+    (s.fallen ? F_FALLEN : 0) |
+    (s.rooted ? F_ROOTED : 0);
   return [
     round(s.x, 1e3),
     round(s.y, 1e3),
@@ -445,6 +453,7 @@ export function unpackState(a: number[], s: PlayerState): void {
   s.infiniteMgl = (f & F_INFINITE_MGL) !== 0;
   s.carrying = (f & F_CARRYING) !== 0;
   s.coughing = (f & F_COUGHING) !== 0;
+  s.rooted = (f & F_ROOTED) !== 0;
   s.fallen = (f & F_FALLEN) !== 0;
   s.health = a[7];
   s.armor = a[8];

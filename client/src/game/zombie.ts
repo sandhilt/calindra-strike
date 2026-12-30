@@ -1,5 +1,5 @@
 import {
-  SURVIVOR_TEAM, ZOMBIE_REBOOT_HOLD_TICKS, TICK_MS, ZOMBIE_TEAM, type ZombieSnapshot,
+  SURVIVOR_TEAM, ZOMBIE_REBOOT_HOLD_TICKS, TICK_MS, ZOMBIE_TEAM, zombieDayCycle, type DayCycle, type MoonPhase, type ZombieSnapshot,
 } from '@calindra-strike/shared';
 import type { BombRole } from './bomb.ts';
 
@@ -15,15 +15,20 @@ export function zombieRole(round: ZombieSnapshot | null, team: number): BombRole
     return { side: 'attack', label: 'Tsunami de zumbis', goal: 'Infecte todos antes do reinício' };
   }
   if (team !== SURVIVOR_TEAM) return null;
-  const goal = round.phase === 'survive' ? 'Sobreviva até o terminal abrir'
-    : round.phase === 'reboot' ? 'Reinicie o sistema no terminal'
-      : 'Vá até o ponto de saída';
+  const goal = round.phase === 'calm' ? 'Fique atento'
+    : round.phase === 'survive' ? 'Sobreviva até o terminal abrir'
+      : round.phase === 'reboot' ? 'Reinicie o sistema no terminal'
+        : 'Vá até o ponto de saída';
   return { side: 'defend', label: 'Task Manager Force', goal };
 }
 
-/** The status line over the HUD: the phase, its clock and who is at the terminal. Null while no round plays. */
+/**
+ * The status line over the HUD: the phase, its clock and who is at the terminal. Null while no round plays. The calm
+ * shows no clock, because nothing is set to count down to yet.
+ */
 export function zombieStatus(round: ZombieSnapshot | null, now: number, viewerId: number, nameOf: (id: number) => string, useKey: string): string | null {
   if (!round) return null;
+  if (round.phase === 'calm') return round.coughing ? 'Alguém está tossindo' : 'Tudo calmo por aqui';
   if (round.phase === 'survive') return `Terminal trancado · abre em ${seconds(round.until - now)} s`;
   if (round.phase === 'escape') return 'Sistema reiniciado · corra para a saída';
   const left = `${seconds(round.until - now)} s`;
@@ -60,11 +65,23 @@ export function infectionHud(inf: readonly [number, number] | undefined, now: nu
   return { percent, stage: 'meter', label: `${Math.round(percent)}% infectado` };
 }
 
+/**
+ * The sky of a processo zumbi round: the day wears down to night from the first rise (`zombieDayCycle`), with no
+ * eclipse and this full moon, since the server draws no eclipse in this mode.
+ */
+export const ZOMBIE_MOON: MoonPhase = 'full';
+
+export function zombieSkyCycle(round: ZombieSnapshot, now: number): DayCycle {
+  return zombieDayCycle(round.dusk ?? null, now);
+}
+
 /** What the player is standing at in processo zumbi, as the client reads it from its own copy of the map. */
 export interface ZombieReach {
   readonly alive: boolean;
   readonly zombie: boolean;
   readonly fallen: boolean;
+  /** The first ill: the cough roots them where they stand (`rooted` in the player's own state). */
+  readonly rooted: boolean;
   readonly round: ZombieSnapshot | null;
   /** The viewer stands within reach of the reboot terminal. */
   readonly atTerminal: boolean;
@@ -81,6 +98,7 @@ export interface ZombieReach {
  */
 export function zombiePrompt(reach: ZombieReach): string | null {
   if (!reach.round || !reach.alive || reach.zombie || reach.fallen) return null;
+  if (reach.rooted) return 'Você está tossindo e não consegue sair do lugar';
   if (reach.atTerminal) {
     if (reach.round.phase === 'survive') return 'Terminal trancado · aguarde o alarme';
     if (reach.round.phase === 'reboot') return `${reach.useKey} · reiniciar o sistema`;

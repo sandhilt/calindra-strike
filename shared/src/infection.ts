@@ -6,17 +6,22 @@ import { STANCE, type Stance } from './stance.ts';
 
 /**
  * A survivor's infection in processo zumbi: claws fill the meter, the full meter starts a cough, the cough ends in a fall
- * and the fallen rises on the zombie team. `by` is the zombie whose claw filled the meter.
+ * and the fallen rises on the zombie team. `by` is the zombie whose claw filled the meter, null for the first ill of the round.
  */
 export type Infection =
   | { kind: 'meter'; percent: number }
-  | { kind: 'cough'; by: number; endsAtTick: number }
-  | { kind: 'fallen'; by: number; risesAtTick: number };
+  | { kind: 'cough'; by: number | null; endsAtTick: number }
+  | { kind: 'fallen'; by: number | null; risesAtTick: number };
 
 /** `cough` when the meter fills, `fall` when the cough ends, `rise` when `id` stands up on the zombie team. */
-export interface InfectionEvent { k: 'infection'; what: 'cough' | 'fall' | 'rise'; id: number; by: number }
+export interface InfectionEvent { k: 'infection'; what: 'cough' | 'fall' | 'rise'; id: number; by: number | null }
 
 export const HEALTHY: Infection = { kind: 'meter', percent: 0 };
+
+/** The first illness of the round starts without a claw or a biter. */
+export function firstIllness(tick: number): Infection {
+  return { kind: 'cough', by: null, endsAtTick: tick + INFECTION_COUGH_TICKS };
+}
 
 /** One claw of zombie `by`. A cough or a fall under way is not changed by more claws. */
 export function clawInfection(infection: Infection, by: number, tick: number, enabled = INFECTION_ENABLED): Infection {

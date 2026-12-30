@@ -1508,6 +1508,7 @@ export function createScenarioExplorer(
       const facing = camera.getWorldDirection(new THREE.Vector3());
       escapeScene?.update(dt, camera.position);
       world.setBarriers(doorStates, Math.round(now / TICK_MS), doors !== 'dark');
+      world.setBlackout(doors === 'dark' ? 1 : 0);
       world.update(dt, Math.round(now / TICK_MS), camera.position, { x: facing.x, z: facing.z, seconds: dt });
       if (world.watching()) {
         // Walking, the visitor is the walker in their own stance; flying, a standing figure under the camera.

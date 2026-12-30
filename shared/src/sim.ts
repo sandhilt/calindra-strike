@@ -107,6 +107,8 @@ export interface PlayerState {
   carrying: boolean;
   /** Processo zumbi: the infection meter is full, so this player coughs and walks slower (`infectionSpeedMult`). Set by the server. */
   coughing: boolean;
+  /** The first illness roots the player while leaving view and weapons under their control. */
+  rooted: boolean;
   /** Processo zumbi: down on the floor with the infection. Every command lies still (`applyCmd`). Set by the server. */
   fallen: boolean;
   mag: number[];
@@ -187,6 +189,7 @@ export function createPlayerState(): PlayerState {
     gold: false,
     carrying: false,
     coughing: false,
+    rooted: false,
     fallen: false,
     halvedAmmo: false,
     infiniteMgl: false,
@@ -276,6 +279,7 @@ export function spawnState(s: PlayerState, x: number, y: number, z: number, yaw:
   s.gold = false;
   s.carrying = false;
   s.coughing = false;
+  s.rooted = false;
   s.fallen = false;
   fillAmmo(s, primary);
   fillAmmo(s, s.secondary);
@@ -663,6 +667,12 @@ function updateLean(w: CollisionWorld, s: PlayerState, buttons: number): void {
 }
 
 export function playerMove(w: CollisionWorld, s: PlayerState, buttons: number, dt: number): void {
+  if (s.rooted) {
+    buttons &= ~(BTN.FWD | BTN.BACK | BTN.LEFT | BTN.RIGHT | BTN.JUMP | BTN.SPRINT | BTN.DUCK);
+    s.vx = 0;
+    s.vz = 0;
+    s.slide = 0;
+  }
   const duckDown = (buttons & BTN.DUCK) !== 0;
   const duckPressed = duckDown && !s.duckHeld;
   s.duckHeld = duckDown;
@@ -739,7 +749,7 @@ export function playerMove(w: CollisionWorld, s: PlayerState, buttons: number, d
   s.vy = clamp(s.vy, -MAX_VELOCITY, MAX_VELOCITY);
 
   if (s.onGround) {
-    const [driftX, driftZ] = escalatorDrift(w.map, s) ?? [0, 0];
+    const [driftX, driftZ] = (s.rooted ? undefined : escalatorDrift(w.map, s)) ?? [0, 0];
     walkMove(w, s, dt, driftX, driftZ);
   } else airMove(w, s, dt);
   const ride = riding ?? ridden(w, s); // boarded on this command's step through an open doorway

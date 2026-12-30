@@ -1,5 +1,7 @@
 import type { BarrierDef } from '../base/barriers.ts';
 import type { BaseEscape } from './base/escape.ts';
+import type { BaseScenery } from './base/scenery.ts';
+import type { BaseAccess } from '../base/access.ts';
 import type { SaleBrand } from './sale.ts';
 import type { BombPoint, BombSite } from '../defuse.ts';
 import type { Lift } from '../lift.ts';
@@ -254,6 +256,10 @@ export interface MapDef {
   barriers?: readonly BarrierDef[];
   /** The turrets, posts, helicopter and civilians of an escape by air; unset where there is none. */
   rescue?: BaseEscape;
+  /** Vehicles, signs, ceiling lamps and the broken cage, all look only: a vehicle stands over an undrawn solid box. */
+  scenery?: BaseScenery;
+  /** The card spots, lift card stops and power panels of a base with barriers. */
+  access?: BaseAccess;
   /** Open to the weather (rain, snow, fog, lightning, embers): the look and sound follow the server clock, drawn from this climate pool (`WEATHER_POOLS`). Unset elsewhere. */
   weather?: WeatherPoolId;
   /** Places inside shops and rooms that roaming bots walk to now and then, so interiors are not left empty; empty where there are none. */

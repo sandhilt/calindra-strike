@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  applyCmd, assignZombieSides, becomeZombie, BTN, CollisionWorld, createPlayerState, getMaps, interruptReboot, inTerminalReach, isZombieState, maxSpeedFor, modeFitsMap,
-  NO_JAMS, packState, spawnState, startZombieObjective, stepZombieObjective, switchWeapon, TICK_MS, unpackState, WEAPON, weaponDef, ZOMBIE_HEALTH,
-  ZOMBIE_REBOOT_HOLD_TICKS, ZOMBIE_SPEED_MULT, ZOMBIE_SURVIVE_MS, ZOMBIE_SWING_MULT, zombieCount, zombieOutcome, type SurvivorActor, type ZombieObjective,
+  applyCmd, becomeZombie, BTN, CollisionWorld, createPlayerState, drawFirstIll, drawZombieHorde, getMaps, interruptReboot, inTerminalReach, isZombieState, maxSpeedFor, modeFitsMap,
+  NO_JAMS, packState, riseZombieObjective, spawnState, startZombieObjective, stepZombieObjective, switchWeapon, TICK_MS, unpackState, WEAPON, weaponDef, ZOMBIE_CALM_TICKS,
+  ZOMBIE_ESCAPE_ROUND_MS, ZOMBIE_HEALTH, ZOMBIE_REBOOT_HOLD_TICKS, ZOMBIE_REBOOT_MS, ZOMBIE_SPEED_MULT, ZOMBIE_SURVIVE_MS, ZOMBIE_SWING_MULT, zombieCount, zombieOutcome,
+  zombieRoundEnd, type SurvivorActor, type ZombieObjective,
 } from '../src/index.ts';
 
 const terminal = { x: 0, y: 0, z: 0 };
@@ -14,9 +15,16 @@ test('only a map with a terminal plays processo zumbi', () => {
   assert.deepEqual(getMaps().filter((m) => modeFitsMap('zumbi', m)).map((m) => m.id), ['servidores', 'base']);
 });
 
-test('the terminal unlocks 45 seconds into the round, and holding it earlier does nothing', () => {
+test('the round opens calm for 18 seconds, with no unlock and no outcome until the first zombie rises', () => {
+  assert.equal(ZOMBIE_CALM_TICKS, Math.round(18_000 / TICK_MS));
+  const calm = startZombieObjective(100);
+  assert.deepEqual(calm, { phase: 'calm', illAtTick: 100 + ZOMBIE_CALM_TICKS, ill: null });
+  assert.deepEqual(stepZombieObjective(calm, { terminal }, [operator], 100 + 10 * ZOMBIE_CALM_TICKS), { objective: calm, won: false });
+});
+
+test('the terminal unlocks 45 seconds after the rise, and holding it earlier does nothing', () => {
   const unlock = Math.round(ZOMBIE_SURVIVE_MS / TICK_MS);
-  const start = startZombieObjective(0);
+  const start = riseZombieObjective(0);
   assert.deepEqual(stepZombieObjective(start, { terminal }, [operator], unlock - 1), { objective: start, won: false });
   assert.deepEqual(stepZombieObjective(start, { terminal }, [operator], unlock), { objective: open, won: false });
 });
@@ -61,8 +69,14 @@ test('every corner of the solid desk is in reach, the top of it is not', () => {
   assert.equal(inTerminalReach(terminal, { x: 0, y: 46, z: 0 }), false);
 });
 
-test('no zombie voids the round, then the last survivor, then the reboot, then the clock', () => {
-  const round = { survivors: 2, zombiesConnected: 3, won: false, timedOut: false };
+test('no zombie yet means no outcome in calm, whatever the head count says', () => {
+  const calm = { phase: 'calm' as const, survivors: 3, zombiesConnected: 0, won: false, timedOut: true };
+  assert.equal(zombieOutcome(calm), undefined);
+  assert.equal(zombieOutcome({ ...calm, survivors: 0, won: true }), undefined, 'no survivor left is no zombie win before a zombie exists');
+});
+
+test('after the rise: no zombie voids the round, then the last survivor, then the reboot, then the clock', () => {
+  const round = { phase: 'survive' as const, survivors: 2, zombiesConnected: 3, won: false, timedOut: false };
   assert.equal(zombieOutcome(round), undefined);
   assert.equal(zombieOutcome({ ...round, zombiesConnected: 0, won: true }), null);
   assert.equal(zombieOutcome({ ...round, survivors: 0, won: true, timedOut: true }), 1);
@@ -70,16 +84,36 @@ test('no zombie voids the round, then the last survivor, then the reboot, then t
   assert.equal(zombieOutcome({ ...round, timedOut: true }), 1);
 });
 
+test('the round runs out 75 seconds after the rise, or 8 minutes after it on a map with an escape', () => {
+  const rise = 1_000_000;
+  assert.equal(zombieRoundEnd(rise, undefined), rise + ZOMBIE_SURVIVE_MS + ZOMBIE_REBOOT_MS);
+  assert.equal(ZOMBIE_SURVIVE_MS + ZOMBIE_REBOOT_MS, 75_000);
+  assert.equal(zombieRoundEnd(rise, { x: 500, y: 200, z: 0 }), rise + ZOMBIE_ESCAPE_ROUND_MS);
+  assert.equal(ZOMBIE_ESCAPE_ROUND_MS, 8 * 60_000);
+});
+
 test('six in ten are zombies, one at least from two players on', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 10, 24].map(zombieCount), [0, 1, 1, 2, 3, 6, 14]);
 });
 
-test('bots become zombies before people, and nobody changes side without need', () => {
-  const player = (id: number, bot: boolean, team = -1) => ({ id, bot, team });
-  const zombies = (sides: Map<number, number>) => [...sides].filter(([, team]) => team === 1).map(([id]) => id);
-  assert.deepEqual(zombies(assignZombieSides([player(1, false), player(2, false), player(3, true), player(4, true), player(5, true)])), [3, 4, 5]);
-  assert.deepEqual(zombies(assignZombieSides([player(1, false), player(2, false), player(3, false), player(4, false), player(5, true)])), [1, 2, 5]);
-  assert.deepEqual(zombies(assignZombieSides([player(1, false, 0), player(2, false, 1), player(3, false, 0)])), [2]);
+test('the first ill is drawn with the injected random from those standing', () => {
+  const standing = ['a', 'b', 'c', 'd'];
+  assert.equal(drawFirstIll(standing, () => 0), 'a');
+  assert.equal(drawFirstIll(standing, () => 0.999), 'd');
+  assert.equal(drawFirstIll([], () => 0.5), undefined);
+});
+
+test('the horde is the other zombies of the head count, drawn from bots only, and empty without bots', () => {
+  const player = (id: number, bot: boolean) => ({ id, bot });
+  const random = () => 0.5;
+  assert.deepEqual(drawZombieHorde([player(1, false), player(2, false), player(3, false), player(4, false), player(5, true)], random), [5], 'three zombies: the first ill and two more, one bot exists');
+  assert.deepEqual(drawZombieHorde([player(1, false), player(2, false)], random), [], 'one zombie alone');
+  assert.deepEqual(drawZombieHorde([player(1, true), player(2, true)], random), [], 'the first ill starts alone even with bots');
+  const crowd = [player(1, false), player(2, false), ...Array.from({ length: 8 }, (_, i) => player(10 + i, true))];
+  const horde = drawZombieHorde(crowd, random);
+  assert.equal(horde.length, zombieCount(crowd.length) - 1);
+  assert.equal(new Set(horde).size, horde.length, 'no bot twice');
+  assert.ok(horde.every((id) => id >= 10), 'people are never in the horde');
 });
 
 test('a zombie holds the hammer in every slot, walks slower and claws slower, and the packed state keeps it so', () => {
@@ -99,7 +133,9 @@ test('a zombie holds the hammer in every slot, walks slower and claws slower, an
   const map = getMaps().find((m) => m.id === 'servidores')!;
   spawnState(s, -864, 0, -672, 0, WEAPON.RIFLE);
   s.dropping = false;
+  s.rooted = true;
   becomeZombie(s);
+  assert.equal(s.rooted, false, 'the rise frees the first ill');
   applyCmd(new CollisionWorld(map), s, { seq: 1, buttons: BTN.ATTACK, yaw: 0, pitch: 0, weapon: 0, interp: 0 }, 1, NO_JAMS);
   assert.equal(s.nextFire - s.tick, Math.round(weaponDef(WEAPON.HAMMER).fireTicks * ZOMBIE_SWING_MULT));
 });

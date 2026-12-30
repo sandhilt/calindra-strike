@@ -64,8 +64,9 @@ function cover(b: BaseGeometry): void {
   }
   for (const [x1, z1, x2, z2, height] of [
     [-565, -458, -295, -322, 74], [-1247, -616, -1133, -344, 132],
-    [796, -640, 944, -560, 64], [1210, -1264, 1290, -1116, 64], [-740, -812, -590, -748, 78],
-  ]) b.box(x1, 0, z1, x2, height, z2, OLIVE, { ghost: true, mat: 'metal' });
+    [796, -640, 944, -560, 64], [1210, -1264, 1290, -1116, 64],
+  ]) b.box(x1, 0, z1, x2, height, z2, OLIVE, { ghost: true, hidden: true, mat: 'metal' });
+  b.box(-740, 0, -812, -590, 78, -748, OLIVE, { ghost: true, mat: 'metal' });
 
   for (const [x, z, top] of [
     [92, -600, 40], [134, -596, 40], [112, -598, 78], [620, -700, 40],
@@ -75,7 +76,7 @@ function cover(b: BaseGeometry): void {
   ]) b.box(x - 19, top - 38, z - 19, x + 19, top, z + 19, WOOD, { mat: 'crate' });
 
   for (const [x, z] of [[1570, -500], [-1080, -1180], [-1330, -1180]]) {
-    b.box(x - 136, 0, z - 57, x + 136, 132, z + 57, OLIVE, { ghost: true, mat: 'container' });
+    b.box(x - 136, 0, z - 57, x + 136, 132, z + 57, OLIVE, { ghost: true, hidden: true, mat: 'container' });
   }
 }
 

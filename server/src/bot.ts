@@ -41,7 +41,7 @@ import {
   wrapAngle,
   ERUPTION_FLOOD_HEIGHT_UNITS,
   type EruptionState, distanceFromVolcano, floodStartTick,
-  ANTIDOTE_RADIUS_UNITS, STEP_SIZE, SURVIVOR_TEAM, ZOMBIE_TEAM, ZOMBIE_TERMINAL_REACH_UNITS, type Vec3,
+  ANTIDOTE_RADIUS_UNITS, STEP_SIZE, SURVIVOR_TEAM, ZOMBIE_COUGH_AVOID_UNITS, ZOMBIE_TEAM, ZOMBIE_TERMINAL_REACH_UNITS, type Vec3,
 } from '@calindra-strike/shared';
 import { BOT_TEMPER, calmTemper, meleeChoice, stepTemper, type Temper } from './bot-temper.ts';
 import { SHELTER_SPACING_UNITS, siteFacts, walkTo, type ShelterField } from './shelter-field.ts';
@@ -101,6 +101,11 @@ export interface BotEnv {
    * unlocks), the antidote cabinets that hold a dose now, and the meter of everyone a claw has touched.
    */
   process?: { terminal: Vec3; operator: number | null; doses: readonly Vec3[]; infected: ReadonlyMap<number, number> };
+  /**
+   * Processo zumbi, before the first zombie rises: nobody is shot at or hunted, and a bot steps away from `cougher`, the
+   * first ill, who is rooted. Unset once the outbreak has begun.
+   */
+  calm?: { cougher?: PlayerState };
   /** An elimination round is being fought now (LMS or Gincana). Bots hunt the nearest rival instead of roaming. */
   roundLive?: boolean;
   airdrops: { x: number; y: number; z: number; landed: boolean }[];
@@ -823,6 +828,7 @@ export class BotBrain {
   }
 
   private scan(self: BotAgent, env: BotEnv): BotAgent | null {
+    if (env.calm) return null;
     const s = self.state;
     const ex = s.x;
     const ey = s.y + eyeHeight(s);
@@ -869,7 +875,7 @@ export class BotBrain {
       this.repathAt = 0;
       return;
     }
-    if (this.directive?.kind === 'engage') {
+    if (this.directive?.kind === 'engage' && !env.calm) {
       const id = this.directive.targetId;
       const target = [...env.players].find(p => p.id === id);
       const engageGoal = target ? { x: target.state.x, y: target.state.y, z: target.state.z } : null;
@@ -901,7 +907,7 @@ export class BotBrain {
     }
     const r = env.random();
     const drop = env.airdrops.find((d) => d.landed && Math.hypot(d.x - s.x, d.z - s.z) < 1600);
-    const enemy = this.nearestEnemy(self, env);
+    const enemy = env.calm ? null : this.nearestEnemy(self, env);
     const interior = env.interiors?.length && r > INTERIOR_ROAM_FROM ? env.interiors[Math.floor(env.random() * env.interiors.length)] : null;
     if (drop && !holdsCarrapeta && r < 0.6) this.goal = { x: drop.x, y: drop.y, z: drop.z };
     else if (interior) {
@@ -919,6 +925,18 @@ export class BotBrain {
     }
     this.goalUntil = env.tick + (this.goalIsInterior ? INTERIOR_GOAL_TICKS : 180 + Math.floor(env.random() * 180));
     this.repathAt = 0;
+  }
+
+  /**
+   * Before the rise, a bot closer than `ZOMBIE_COUGH_AVOID_UNITS` to the first ill backs away from them, along the
+   * heading that gains the most room. Boxed in, it stands still rather than walk toward them.
+   */
+  private stepAwayFromCougher(self: BotAgent, cougher: PlayerState, env: BotEnv): Cmd {
+    const s = self.state;
+    this.path = [];
+    this.repathAt = 0;
+    const heading = kiteHeading(env.world, s, [cougher]);
+    return this.cmd(s, heading === null ? 0 : moveButtons(wrapAngle(heading - this.yaw)), 0, env);
   }
 
   /** Standing on the floor above the flood line, out of the rock: where a bot waits out the eruption. */
@@ -1093,7 +1111,8 @@ export class BotBrain {
     }
     let buttons = 0;
     let weapon = 0;
-    if (s.fallen) return this.cmd(s, 0, 0, env);
+    // A fallen player lies still, and a rooted one (the first ill, before the rise) stands still: neither decides anything.
+    if (s.fallen || s.rooted) return this.cmd(s, 0, 0, env);
 
     // out of ammo on the primary: fall back like a player would
     const def = weaponDef(s.weapon);
@@ -1136,6 +1155,8 @@ export class BotBrain {
     // Lava comes before everything else, combat included: a burning bot walks out first.
     const escape = this.leaveLava(self, env);
     if (escape) return escape;
+    const cougher = env.calm?.cougher;
+    if (cougher && Math.hypot(cougher.x - s.x, cougher.z - s.z) < ZOMBIE_COUGH_AVOID_UNITS) return this.stepAwayFromCougher(self, cougher, env);
 
     // While the volcano runs, a bot on foot walks to a shelter above the flood, and fights from there.
     const dry = erupting && this.onShelter(s, env);

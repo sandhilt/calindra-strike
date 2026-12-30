@@ -3672,6 +3672,28 @@ input:focus-visible {
   pointer-events: none;
 }
 .loot-hint[hidden] { display: none; }
+
+/* The base's row: cards in hand (bordered in their colour, named) and the blackout countdown, above the hint line. */
+.base-status {
+  position: absolute;
+  left: 50%;
+  bottom: 34%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+.base-status[hidden] { display: none; }
+.base-card, .base-blackout {
+  padding: 4px 10px;
+  font: 600 13px var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--text);
+  background: rgba(10, 12, 18, 0.72);
+  border: 2px solid var(--text);
+  white-space: nowrap;
+}
+.base-blackout { border-color: #ff5b4d; color: #ff5b4d; }
 /* A jammed gun: amber, one line just above the bag hint's place, so it reads as a warning and never covers the crosshair. */
 .jam-notice {
   position: absolute;

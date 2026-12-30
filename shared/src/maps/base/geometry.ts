@@ -37,6 +37,8 @@ interface PreviewBox {
   roof?: boolean;
   ghost?: boolean;
   duct?: boolean;
+  /** Solid but not drawn: a model stands in its place. */
+  hidden?: boolean;
 }
 
 /** The colour each material's texture is painted on (`client/src/game/render/textures.ts`). A box's tint multiplies it. */
@@ -70,7 +72,7 @@ export class BaseGeometry {
       this.builder.deco(a, y1, c, d, y2, f, mat, tintFor(mat, color));
       return;
     }
-    this.builder.add(a, y1, c, d, y2, f, mat, { tint: tintFor(mat, color), duct: options.duct });
+    this.builder.add(a, y1, c, d, y2, f, mat, { tint: tintFor(mat, color), duct: options.duct, visible: !options.hidden });
   }
 
   stairs(x1: number, x2: number, z1: number, z2: number, dir: '+x' | '-x' | '+z' | '-z', height: number, mat: Mat, y0: number, tint: string): void {

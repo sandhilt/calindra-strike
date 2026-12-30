@@ -463,6 +463,7 @@ export class GameSession {
         else if (e.k === 'join' || e.k === 'leave') v.events.push({ ...e, name: this.names.get(e.id) });
         else if (e.k === 'supply') v.events.push({ ...e, name: this.names.get(e.id) });
         else if (e.k === 'take') v.events.push(e);
+        else if (e.k === 'door' || e.k === 'power' || e.k === 'denied' || e.k === 'refused') v.events.push(e);
       }
     if (this.using) {
       const self = v.self;

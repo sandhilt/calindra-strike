@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { EscapePropsView, type EscapePropsState } from '../game/render/base-escape-props.ts';
 import { CrashWrecksView, HelicopterView, type HelicopterPose } from '../game/render/base-helicopter.ts';
 import { TurretsView } from '../game/render/base-turrets.ts';
+import { DogView } from '../game/render/base-dog.ts';
 import type { QualityProfile } from '../game/render/quality.ts';
 
 /** The **fuga** row: one moment of the escape held on the map, with everything that shows it. */
@@ -64,12 +65,18 @@ export function explorerHelicopter(choice: EscapeChoice, pad: Vec3, seconds: num
   }
 }
 
+/** Where the explorer stands the dog: on S4, in front of its broken cage. It bites, runs or waits with the choice. */
+const DOG_AT: Vec3 = { x: 0, y: -860, z: 110 };
+const DOG_YAW_RAD = Math.PI + 0.7;
+const DOG_POSE = { calm: 'idle', red: 'run', broken: 'bite', fire: 'run', takeoff: 'idle' } as const satisfies Record<EscapeChoice, string>;
+
 export class ScenarioEscape {
   readonly group = new THREE.Group();
   private readonly turrets: TurretsView;
   private readonly helicopter: HelicopterView;
   private readonly wrecks: CrashWrecksView;
   private readonly props: EscapePropsView;
+  private readonly dog: DogView;
   private readonly places: BaseEscape;
   private readonly choice: EscapeChoice;
   private readonly turretsState: TurretsState;
@@ -83,7 +90,8 @@ export class ScenarioEscape {
     this.helicopter = new HelicopterView(places.helicopterPad, profile);
     this.wrecks = new CrashWrecksView(profile);
     this.props = new EscapePropsView(places);
-    this.group.add(this.turrets.group, this.helicopter.group, this.wrecks.group, this.props.group);
+    this.dog = new DogView(undefined, profile);
+    this.group.add(this.turrets.group, this.helicopter.group, this.wrecks.group, this.props.group, this.dog.group);
     this.turretsState = turretsOf(places, choice);
     this.propsState = {
       satellite: { ...initialSatelliteState(MIDDLE), ...(choice === 'broken' ? { status: 'down' as const, reason: 'storm' as const } : {}) },
@@ -100,12 +108,14 @@ export class ScenarioEscape {
     this.helicopter.update(explorerHelicopter(this.choice, this.places.helicopterPad, this.seconds), dt, eye);
     this.wrecks.update({ jet: burning ? crashAt('jet', 'burning', this.seconds % 45) : null, heli: burning ? crashAt('heli', 'burning', this.seconds % 45) : null }, dt, eye);
     this.props.update({ ...this.propsState, eye }, dt);
+    this.dog.update({ pose: DOG_POSE[this.choice], position: DOG_AT, yaw: DOG_YAW_RAD, tick: Math.round(this.seconds * TICK_RATE) }, dt);
   }
 
   setQuality(profile: QualityProfile): void {
     this.turrets.setQuality(profile);
     this.helicopter.setQuality(profile);
     this.wrecks.setQuality(profile);
+    this.dog.setQuality(profile);
   }
 
   dispose(): void {
@@ -114,5 +124,6 @@ export class ScenarioEscape {
     this.helicopter.dispose();
     this.wrecks.dispose();
     this.props.dispose();
+    this.dog.dispose();
   }
 }

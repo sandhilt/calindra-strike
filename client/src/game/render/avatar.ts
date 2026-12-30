@@ -170,9 +170,14 @@ export function coughJolt(seconds: number): number {
   return since >= COUGH_JOLT_SECONDS ? 0 : 1 - since / COUGH_JOLT_SECONDS;
 }
 
-/** The fall: how long the body takes to go limp, and how it lies once it has (seconds, radians, tuning). */
+/** The fall: how long the body takes to go limp, and how it lies once it has (seconds, radians, units, tuning). */
 const FALL_BLEND_SECONDS = 0.45;
-const FALLEN_ARMS_RAD = -1.1;
+/** Lying on the back, face up: the torso turns flat and the legs stretch the other way, the hip at the height of a prone figure. */
+const FALLEN_BODY_RAD = Math.PI / 2;
+const FALLEN_LEG_RAD = Math.PI / 2;
+const LYING_HIP_UNITS = 12;
+/** The arms drop forward along the floor; steeper than this they stand up off the body (measured on the figure). */
+const FALLEN_ARMS_RAD = -1.5;
 const FALLEN_ROLL_RAD = 0.3;
 const FALLEN_SPLAY_RAD = 0.22;
 const FALLEN_HEAD_RAD = -0.45;
@@ -226,6 +231,9 @@ export class Avatar {
   private readonly legL = new THREE.Group();
   private readonly legR = new THREE.Group();
   private readonly head = new THREE.Group();
+  /** The visor is the face: a fallen figure has its eyes shut, so the visor gives way to two closed-eye slits. */
+  private readonly visor: THREE.Mesh;
+  private readonly closedEyes = new THREE.Group();
   private readonly mount = new THREE.Group();
   private readonly supportArm = new THREE.Group();
   private readonly supportFist: THREE.Mesh;
@@ -337,7 +345,13 @@ export class Avatar {
       part(this.head, AVATAR_HEAD_WIDTH, 12, AVATAR_HEAD_WIDTH, headBody, 0, 8.5, 0);
       if (!uniform) part(this.head, 15, 3, 15, dark, 0, 13.5, 0);
     }
-    part(this.head, 12, 5, 2, visor, 0, 8, -7.4);
+    this.visor = part(this.head, 12, 5, 2, visor, 0, 8, -7.4);
+    this.closedEyes.name = 'avatar-eyes-closed';
+    this.closedEyes.visible = false;
+    const lid = this.mat({ color: '#1b1210', roughness: 0.8 });
+    part(this.closedEyes, 3.6, 0.9, 0.8, lid, -3, 8, -8.6);
+    part(this.closedEyes, 3.6, 0.9, 0.8, lid, 3, 8, -8.6);
+    this.head.add(this.closedEyes);
     if (uniform && look.uniform) this.wear(uniform, look.uniform);
     else part(this.head, 12.2, 0.8, 2.0, lime, 0, 5.4, -7.5);
     if (look.festive) {
@@ -574,7 +588,7 @@ export class Avatar {
     const slide = smoothBlend(this.slideT);
     const prone = smoothBlend(this.proneT);
     const seat = smoothBlend(this.seatT);
-    const hip = THREE.MathUtils.lerp(THREE.MathUtils.lerp(32 - 24 * c, 12, prone), SEAT_HIP_UNITS, seat);
+    const hip = THREE.MathUtils.lerp(THREE.MathUtils.lerp(32 - 24 * c, LYING_HIP_UNITS, prone), SEAT_HIP_UNITS, seat);
     this.upper.position.y = this.legL.position.y = this.legR.position.y = hip;
     this.upper.rotation.x = THREE.MathUtils.lerp(-0.35 * c - 0.28 * sprint + 0.85 * slide, -Math.PI / 2, prone);
     this.upper.rotation.z = -LEAN_BODY_TILT_RAD * p.lean;
@@ -626,6 +640,11 @@ export class Avatar {
     }
     const limp = smoothBlend(this.fallT);
     if (limp > 0) {
+      // Down on the floor: the hip sinks and the torso and legs turn flat, as a prone figure's do, the arms drop and the head rolls.
+      this.upper.position.y = this.legL.position.y = this.legR.position.y = THREE.MathUtils.lerp(hip, LYING_HIP_UNITS, limp);
+      this.upper.rotation.x = THREE.MathUtils.lerp(this.upper.rotation.x, FALLEN_BODY_RAD, limp);
+      this.legL.rotation.x = THREE.MathUtils.lerp(this.legL.rotation.x, FALLEN_LEG_RAD, limp);
+      this.legR.rotation.x = THREE.MathUtils.lerp(this.legR.rotation.x, FALLEN_LEG_RAD, limp);
       this.mount.rotation.x = THREE.MathUtils.lerp(this.mount.rotation.x, FALLEN_ARMS_RAD, limp);
       this.upper.rotation.z += FALLEN_ROLL_RAD * limp;
       this.head.rotation.x += FALLEN_HEAD_RAD * limp;
@@ -634,6 +653,9 @@ export class Avatar {
     } else if (this.legL.rotation.z !== 0) {
       this.legL.rotation.z = this.legR.rotation.z = 0;
     }
+    // The eyes shut the moment the body is down, not when the blend has settled.
+    this.visor.visible = p.fallen !== true;
+    this.closedEyes.visible = p.fallen === true;
 
     const ghost = p.protect && Math.floor(performance.now() / 120) % 2 === 0;
     for (const m of this.materials) {

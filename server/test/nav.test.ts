@@ -239,3 +239,19 @@ for (const map of getMaps().filter(map => !map.id.startsWith('shopping') && mode
     }
   });
 }
+
+describe('NavGrid.nearestOnFloor', () => {
+  it('answers the floor the point stands on, not the storey above or below it', () => {
+    // The Mirante deck and the food court under it, at the same column (see the walker test above).
+    assert.equal(navS.nearestOnFloor(543.97, 384, 862.3)?.y, 384);
+    assert.equal(navS.nearestOnFloor(543.97, 192, 862.3)?.y, 192);
+  });
+
+  it('falls back to the nearest node of any floor when the point floor has none near', () => {
+    assert.deepEqual(navS.nearestOnFloor(543.97, 1000, 862.3), navS.nearest(543.97, 1000, 862.3));
+  });
+
+  it('is null where no node lies near', () => {
+    assert.equal(navS.nearestOnFloor(1e6, 0, 1e6), null);
+  });
+});

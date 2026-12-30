@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   BTN, ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, INFECTION_COUGH_TICKS, INFECTION_FALLEN_TICKS, RF_COUGH, RF_FALLEN, SNAPSHOT_EVERY_TICKS, TICK_MS, WEAPON,
-  ZOMBIE_CLAW_DAMAGE, ZOMBIE_HEALTH, ZOMBIE_REBOOT_HOLD_TICKS, ZOMBIE_REBOOT_MS, ZOMBIE_RESPAWN_TICKS, ZOMBIE_SURVIVE_MS, type GameEvent, type ServerMsg,
+  ZOMBIE_CALM_TICKS, ZOMBIE_CLAW_DAMAGE, ZOMBIE_ESCAPE_ROUND_MS, ZOMBIE_HEALTH, ZOMBIE_HORDE_GAP_TICKS, ZOMBIE_REBOOT_HOLD_TICKS, ZOMBIE_REBOOT_MS, ZOMBIE_RESPAWN_TICKS,
+  ZOMBIE_SCATTER_UNITS, ZOMBIE_SURVIVE_MS, zombieCount, type GameEvent, type ServerMsg,
   ANTIDOTE_COOLDOWN_TICKS,
 } from '@calindra-strike/shared';
 import { Game, type GameOptions, type ServerPlayer } from '../src/game.ts';
@@ -36,6 +37,40 @@ function setup(people: number, options: Partial<GameOptions> = {}) {
   return { game, join, run, events, snap, everyone, inbox, side };
 }
 
+/** Runs the calm to the first rise: the cough from 18 s, the 12 s fall and the 4 s on the floor. */
+function untilRise(game: Game, run: (n: number) => void): void {
+  for (let i = 0; i < ticks(120_000) && game['zombieObjective'].phase === 'calm'; i++) run(1);
+  assert.notEqual(game['zombieObjective'].phase, 'calm');
+}
+
+/** The first ill of the calm, or null while none is drawn (and after the rise, when there is no calm to draw in). */
+function drawnIll(game: Game): number | null {
+  const objective = game['zombieObjective'];
+  return objective.phase === 'calm' ? objective.ill : null;
+}
+
+/** Runs the calm until the first ill is drawn, then returns that player. */
+function untilIll(game: Game, run: (n: number) => void): ServerPlayer {
+  for (let i = 0; i < ticks(ZOMBIE_CALM_TICKS * TICK_MS) && drawnIll(game) === null; i++) run(1);
+  const p = game.players.get(drawnIll(game) ?? -1);
+  assert.ok(p, 'the first ill is drawn at 18 seconds');
+  return p;
+}
+
+/** Every player on the zombie side, bots included (`side` in a test only lists the people it set up). */
+const zombiesOf = (game: Game): ServerPlayer[] => [...game.players.values()].filter((p) => p.team === 1 && p.alive);
+
+/** Runs until the match reaches its podium, or `limitMs` passes. */
+function untilPodium(game: Game, run: (n: number) => void, limitMs: number): void {
+  for (let i = 0; i < ticks(limitMs) && game.phase !== 'podium'; i++) run(1);
+}
+
+/** Server ms the round runs out, or undefined outside a round. */
+function roundEnd(game: Game): number | undefined {
+  const round = game['elimination'];
+  return round.kind === 'playing' ? round.endsAt : undefined;
+}
+
 /** Puts the zombie in reach of the victim and swings once. */
 function claw(game: Game, zombie: ServerPlayer, victim: ServerPlayer): void {
   Object.assign(zombie.state, { x: victim.state.x, y: victim.state.y, z: victim.state.z + 40, yaw: 0, pitch: 0 });
@@ -56,30 +91,166 @@ function holdTerminal(game: Game, p: ServerPlayer, count: number, buttons: numbe
 
 const atTerminal = (p: ServerPlayer) => Object.assign(p.state, { x: 0, y: 0, z: 60, vx: 0, vz: 0, onGround: true });
 
-describe('processo zumbi round', () => {
-  it('splits the sides, puts both on foot at their base with their kit, and sounds the alarm', () => {
-    const { game, side, events, everyone } = setup(5);
-    assert.deepEqual([side(0).length, side(1).length], [2, 3]);
-    assert.deepEqual(game['matchInfo']().realms, [100, 101]);
+describe('processo zumbi calm', () => {
+  it('opens calm: everyone on foot as a survivor, scattered over the floor, with no alarm and no zombie', () => {
+    const { game, side, events, everyone, snap } = setup(5);
+    assert.equal(game['zombieObjective'].phase, 'calm');
+    assert.deepEqual([side(0).length, side(1).length], [5, 0]);
     for (const p of everyone) {
-      const base = game.map.flagBases[p.team];
-      assert.ok(p.alive && !p.state.dropping && p.state.onGround);
-      assert.ok(Math.hypot(p.state.x - base.x, p.state.z - base.z) < 200, `${p.name} is far from its base`);
-      assert.equal(p.state.health, p.team === 1 ? ZOMBIE_HEALTH : 100);
-      assert.equal(p.state.primary, p.team === 1 ? WEAPON.HAMMER : WEAPON.RIFLE);
+      assert.ok(p.alive && !p.state.dropping && p.state.onGround, `${p.name} is on foot`);
+      assert.deepEqual([p.state.health, p.state.primary], [100, WEAPON.RIFLE]);
     }
-    assert.equal(new Set(everyone.map((p) => `${p.state.x},${p.state.z}`)).size, 5, 'nobody stands inside another');
-    assert.ok(events(everyone[0]).some((e) => e.k === 'alarm' && e.what === 'round'));
+    const gaps = everyone.flatMap((a, i) => everyone.slice(i + 1).map((b) => Math.hypot(a.state.x - b.state.x, a.state.z - b.state.z)));
+    assert.ok(Math.min(...gaps) >= ZOMBIE_SCATTER_UNITS, `closest pair ${Math.min(...gaps)} units`);
+    assert.ok(!events(everyone[0]).some((e) => e.k === 'alarm'), 'no siren before the rise');
+    assert.partialDeepStrictEqual(snap(everyone[0]).zu, { phase: 'calm', until: 0 });
+    assert.equal(snap(everyone[0]).zu?.dusk, undefined, 'the day lasts until the rise');
   });
 
-  it('gives people the survivors when bots are there', () => {
-    const { game, side } = setup(2, { botFill: 6 });
-    assert.equal(side(0).length, 2);
-    assert.equal([...game.players.values()].filter((p) => p.team === 1).length, 3);
+  it('draws the first ill after 18 seconds, who coughs rooted, and nobody else', () => {
+    const { game, run, everyone, snap } = setup(3);
+    run(ticks(17_000));
+    assert.equal(drawnIll(game), null);
+    const ill = untilIll(game, run);
+    assert.ok(ill.alive && ill.state.coughing && ill.state.rooted);
+    assert.equal(everyone.filter((p) => p.state.coughing).length, 1);
+    assert.partialDeepStrictEqual(snap(everyone[0]).zu, { phase: 'calm', coughing: true });
   });
 
+  it('the horde waits out of the world until the first zombie rises, then comes out 2.5 seconds apart', () => {
+    const { game, run } = setup(2, { botFill: 6 });
+    const size = game['zombieHorde'].length;
+    assert.ok(size >= 1, 'bots wait in the horde');
+    for (const id of game['zombieHorde']) {
+      const p = game.players.get(id);
+      assert.ok(p && p.brain && !p.alive && p.team === 0, 'a bot, out of the world, not a survivor standing');
+    }
+    const standing = [...game.players.values()].filter((p) => p.alive).length;
+    assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { alive: standing, teamsAlive: [standing, 0] }, 'the bench is not alive');
+    untilRise(game, run);
+    assert.equal(zombiesOf(game).length, 1, 'only the first ill is out');
+    assert.equal(game['zombieHorde'].length, size);
+    run(ZOMBIE_HORDE_GAP_TICKS - 1);
+    assert.equal(game['zombieHorde'].length, size, 'not before 2.5 seconds');
+    run(1);
+    assert.equal(game['zombieHorde'].length, size - 1);
+    run(ZOMBIE_HORDE_GAP_TICKS);
+    assert.equal(game['zombieHorde'].length, Math.max(0, size - 2));
+  });
+
+  it('people are never in the horde, and with no bots the first zombie starts alone', () => {
+    const bots = setup(2, { botFill: 6 });
+    assert.ok((bots.game['zombieHorde'] as number[]).every((id) => bots.game.players.get(id)?.brain));
+    const humans = setup(5);
+    assert.deepEqual(humans.game['zombieHorde'], []);
+    untilRise(humans.game, humans.run);
+    assert.equal(humans.side(1).length, 1);
+  });
+
+  it('the first zombie rises to the siren and the survive clock, and dusk starts from that tick', () => {
+    const { game, run, events, everyone, snap } = setup(3);
+    untilRise(game, run);
+    assert.equal(game['zombieObjective'].phase, 'survive');
+    assert.ok(events(everyone[0]).some((e) => e.k === 'alarm' && e.what === 'round'), 'the siren sounds at the rise');
+    assert.equal(game['duskAt'], game.now());
+    assert.partialDeepStrictEqual(snap(everyone[0]).zu, { phase: 'survive', dusk: game['duskAt'] });
+  });
+
+  it('the first ill falls and rises with nobody credited, and no death is counted for them', () => {
+    const { game, run, events, everyone } = setup(3);
+    const ill = untilIll(game, run);
+    const before = everyone.map((p) => [p.kills, p.deaths]);
+    run(INFECTION_COUGH_TICKS + 1);
+    assert.deepEqual([ill.state.fallen, ill.alive, ill.team, ill.deaths], [true, true, 0, 0]);
+    assert.deepEqual(everyone.map((p) => [p.kills, p.deaths]), before, 'the fall is nobody\'s kill');
+    run(INFECTION_FALLEN_TICKS);
+    assert.deepEqual([ill.state.fallen, ill.team, ill.deaths, ill.kills], [false, 1, 0, 0]);
+    assert.deepEqual(events(everyone[0]).flatMap((e) => (e.k === 'infection' ? [[e.what, e.by]] : [])), [['cough', null], ['fall', null], ['rise', null]]);
+  });
+
+  it('a first ill who leaves is replaced at once, and the one who leaves takes their cough with them', () => {
+    const { game, run, join } = setup(3);
+    const first = untilIll(game, run);
+    game.leave(first.id);
+    run(1);
+    const next = game.players.get(drawnIll(game) ?? -1);
+    assert.ok(next && next !== first && next.state.coughing && next.state.rooted, 'another survivor coughs');
+    assert.equal(game['infections'].has(first.id), false);
+    join('Late');
+    run(1);
+    assert.equal(drawnIll(game), next.id, 'the cough stays with the one drawn');
+  });
+
+  it('a first ill killed in calm is replaced, and that death is a plain death', () => {
+    const { game, run, side } = setup(3);
+    const first = untilIll(game, run);
+    const other = side(0).find((p) => p !== first) ?? side(0)[0];
+    game['kill'](first, other, WEAPON.RIFLE, false);
+    assert.equal(first.deaths, 1);
+    run(1);
+    const next = drawnIll(game);
+    assert.ok(next !== null && next !== first.id, 'another is drawn');
+  });
+
+  it('the rooted first ill cannot move or jump, but turns and shoots, with real commands', () => {
+    const { game, run } = setup(3);
+    const ill = untilIll(game, run);
+    const at = [ill.state.x, ill.state.y, ill.state.z];
+    const rounds = ill.state.mag[ill.state.weapon];
+    for (let i = 0; i < 60; i++) {
+      game.input(ill, [{ seq: ill.lastSeq + 1, buttons: BTN.FWD | BTN.JUMP | BTN.SPRINT, yaw: 1.2, pitch: 0, weapon: 0, interp: game.now() }]);
+      game.update();
+    }
+    assert.deepEqual([ill.state.x, ill.state.y, ill.state.z], at);
+    assert.ok(Math.abs(ill.state.yaw - 1.2) < 0.01, 'the view turns');
+    game.input(ill, [{ seq: ill.lastSeq + 1, buttons: BTN.ATTACK, yaw: 1.2, pitch: 0, weapon: 0, interp: game.now() }]);
+    for (let i = 0; i < 30; i++) game.update();
+    assert.ok(ill.state.mag[ill.state.weapon] < rounds, 'the rifle fires');
+  });
+
+  it('a round the match clock passes is not cut while it is under way, and the match ends once it is over', () => {
+    const { game, run } = setup(3, { matchMs: 60_000 });
+    run(ticks(60_000) + 1);
+    assert.equal(game.phase, 'live');
+    assert.equal(game['eliminationSnapshot']()?.kind, 'playing');
+    untilPodium(game, run, 120_000);
+    assert.equal(game.phase, 'podium', 'the match ends as soon as the round is over');
+    assert.deepEqual(game.teamScores, [0, 1], 'the clock ran out on the survivors after the rise');
+  });
+
+  it('no round is void while a zombie can still rise, and a round left with one player is void', () => {
+    const { game, run, everyone } = setup(3);
+    game.leave(everyone[0].id);
+    run(1);
+    assert.equal(game['eliminationSnapshot']()?.kind, 'playing', 'two players left is still a round');
+    game.leave(everyone[1].id);
+    run(1);
+    assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { kind: 'pause', winner: null });
+    assert.deepEqual(game.teamScores, [0, 0]);
+  });
+
+  it('a calm round with nobody left alive is void, not a zombie win', () => {
+    const { game, run, side } = setup(2);
+    for (const p of side(0)) game['kill'](p, p, WEAPON.RIFLE, false);
+    run(1);
+    assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { kind: 'pause', winner: null });
+  });
+
+  it('the horde still in the bench is not a survivor: the last people standing lose the round', () => {
+    const { game, run } = setup(2, { botFill: 6 });
+    untilRise(game, run);
+    assert.ok(game['zombieHorde'].length > 0, 'the horde has not come out yet');
+    const [zombie] = zombiesOf(game);
+    for (const p of [...game.players.values()].filter((q) => q.team === 0 && q.alive)) game['kill'](p, zombie, WEAPON.HAMMER, false);
+    run(1);
+    assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { kind: 'pause', winner: 1 });
+  });
+});
+
+describe('processo zumbi round', () => {
   it('brings a dead zombie back out of a duct mouth after 5 seconds, and never a dead survivor', () => {
     const { game, run, side } = setup(5);
+    untilRise(game, run);
     const [survivor, other] = side(0);
     const [zombie] = side(1);
     game['kill'](zombie, survivor, WEAPON.RIFLE, false);
@@ -94,8 +265,9 @@ describe('processo zumbi round', () => {
     assert.equal(other.alive, false);
   });
 
-  it('unlocks the terminal after 45 seconds, and three seconds of USE win the round', () => {
+  it('unlocks the terminal 45 seconds after the rise, and three seconds of USE win the round', () => {
     const { game, run, side, events, snap } = setup(3);
+    untilRise(game, run);
     const [survivor] = side(0);
     assert.partialDeepStrictEqual(snap(survivor).zu, { phase: 'survive' });
     run(ticks(ZOMBIE_SURVIVE_MS));
@@ -113,6 +285,7 @@ describe('processo zumbi round', () => {
 
   it('starts the hold again when the operator is hurt', () => {
     const { game, run, side } = setup(3);
+    untilRise(game, run);
     const [survivor] = side(0);
     run(ticks(ZOMBIE_SURVIVE_MS));
     atTerminal(survivor);
@@ -122,56 +295,46 @@ describe('processo zumbi round', () => {
     assert.equal(game['eliminationSnapshot']()?.kind, 'playing');
   });
 
-  it('gives the round to the zombies when the clock runs out or no survivor is left', () => {
+  it('gives the round to the zombies when the clock runs out 75 seconds after the rise, or no survivor is left', () => {
     const late = setup(3);
-    late.run(ticks(ZOMBIE_SURVIVE_MS + ZOMBIE_REBOOT_MS));
+    untilRise(late.game, late.run);
+    late.run(ticks(ZOMBIE_SURVIVE_MS + ZOMBIE_REBOOT_MS) + 1);
     assert.partialDeepStrictEqual(late.game['eliminationSnapshot'](), { kind: 'pause', winner: 1 });
 
     const wiped = setup(3);
+    untilRise(wiped.game, wiped.run);
     for (const p of wiped.side(0)) wiped.game['kill'](p, wiped.side(1)[0], WEAPON.HAMMER, false);
     wiped.run(1);
     assert.partialDeepStrictEqual(wiped.game['eliminationSnapshot'](), { kind: 'pause', winner: 1 });
   });
 
-  it('voids a round whose last zombie leaves, then makes a new one', () => {
-    const { game, run, side } = setup(3);
-    game.leave(side(1)[0].id);
-    run(1);
-    assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { kind: 'pause', winner: null });
-    assert.deepEqual(game.teamScores, [0, 0]);
-    run(ticks(ELIMINATION_PAUSE_MS) + 1);
-    assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { kind: 'playing', teamsAlive: [1, 1] });
+  it('runs the round 75 seconds after the rise, or 8 minutes on a map with an escape point', () => {
+    const plain = setup(3);
+    untilRise(plain.game, plain.run);
+    assert.equal(roundEnd(plain.game), plain.game.now() + ZOMBIE_SURVIVE_MS + ZOMBIE_REBOOT_MS);
+    const escape = setup(3);
+    Object.assign(escape.game, { map: { ...escape.game.map, escape: { x: 500, y: 200, z: 0 } } });
+    untilRise(escape.game, escape.run);
+    assert.equal(roundEnd(escape.game), escape.game.now() + ZOMBIE_ESCAPE_ROUND_MS);
   });
 
-  it('scores nobody for a round the match clock cuts', () => {
-    const { game, run } = setup(3, { matchMs: 60_000 });
-    run(ticks(60_000));
-    assert.equal(game.phase, 'podium');
-    assert.deepEqual(game.teamScores, [0, 0]);
-  });
-
-  it('ends the match at five rounds', () => {
-    const { game, run, side } = setup(3);
-    game.teamScores[1] = ELIMINATION_WIN_ROUNDS - 1;
-    for (const p of side(0)) game['kill'](p, side(1)[0], WEAPON.HAMMER, false);
-    run(2);
-    assert.equal(game.phase, 'podium');
-    assert.equal(game['winner'], 1);
-  });
-
-  it('lets a late zombie in at any time and nobody change side', () => {
+  it('lets a late player wait out the calm, and a late zombie in after the rise, with nobody changing side', () => {
     const { game, join, run, side } = setup(4);
-    run(ticks(40_000));
+    const waiting = join('Waiting');
+    run(1);
+    assert.equal(waiting.alive, false, 'a late player waits out the calm');
+    untilRise(game, run);
     const late = join('Late');
     run(1);
     assert.deepEqual([late.team, late.alive], [1, true]);
     game.switchTeam(late, 0);
     assert.equal(late.team, 1);
-    assert.equal(side(0).length, 2);
+    assert.equal(side(0).length, 3, 'the four who started, less the first ill');
   });
 
   it('drops no crates and keeps the supply stands from the zombies', () => {
     const { game, run, side } = setup(3);
+    untilRise(game, run);
     run(ticks(40_000));
     assert.equal(game['airdrops'].length, 0);
     const [stand] = game.map.supplies;
@@ -185,8 +348,11 @@ describe('processo zumbi round', () => {
 describe('infection', () => {
   it('fills six claws deep, coughs, falls, and rises on the zombie side', () => {
     const { game, run, side, events, snap } = setup(5);
+    untilRise(game, run);
     const [victim, other] = side(0);
     const [zombie] = side(1);
+    const seen = events(other).length;
+    const standing = game['eliminationSnapshot']()?.teamsAlive?.[0] ?? 0;
     claw(game, zombie, victim);
     assert.equal(victim.state.health, 100 - ZOMBIE_CLAW_DAMAGE);
     assert.deepEqual(snap(victim).inf, [18, 0]);
@@ -201,7 +367,7 @@ describe('infection', () => {
     run(started + INFECTION_COUGH_TICKS - game.tick);
     assert.deepEqual([victim.state.fallen, victim.alive, victim.team], [true, true, 0]);
     assert.ok(row(victim) & RF_FALLEN);
-    assert.equal(game['eliminationSnapshot']()?.teamsAlive?.[0], 1, 'the fallen no longer count');
+    assert.equal(game['eliminationSnapshot']()?.teamsAlive?.[0], standing - 1, 'the fallen no longer count');
     assert.equal(zombie.kills, 1);
     const { health } = victim.state;
     claw(game, zombie, victim);
@@ -209,11 +375,12 @@ describe('infection', () => {
 
     run(started + INFECTION_COUGH_TICKS + INFECTION_FALLEN_TICKS - game.tick);
     assert.deepEqual([victim.state.fallen, victim.team, victim.state.health, victim.state.weapon], [false, 1, ZOMBIE_HEALTH, WEAPON.HAMMER]);
-    assert.deepEqual(events(other).flatMap((e) => (e.k === 'infection' ? [e.what] : [])), ['cough', 'fall', 'rise']);
+    assert.deepEqual(events(other).slice(seen).flatMap((e) => (e.k === 'infection' ? [e.what] : [])), ['cough', 'fall', 'rise']);
   });
 
   it('wins the round for the zombies when the last survivor falls, and gives the infected back to their side', () => {
     const { game, run, side } = setup(3);
+    untilRise(game, run);
     const [first, second] = side(0);
     const [zombie] = side(1);
     for (let i = 0; i < 6; i++) claw(game, zombie, first);
@@ -223,12 +390,13 @@ describe('infection', () => {
     run(INFECTION_COUGH_TICKS);
     assert.partialDeepStrictEqual(game['eliminationSnapshot'](), { kind: 'pause', winner: 1 });
     run(ticks(ELIMINATION_PAUSE_MS) + 1);
-    assert.deepEqual([first.team, second.team, zombie.team], [0, 0, 1]);
+    assert.deepEqual([first.team, second.team, zombie.team], [0, 0, 0], 'the risen go back to their side, the first ill too');
     assert.deepEqual([second.state.fallen, second.state.health], [false, 100]);
   });
 
   it('shows the infected on their own side on the podium', () => {
     const { game, run, side } = setup(3);
+    untilRise(game, run);
     const [victim] = side(0);
     for (let i = 0; i < 6; i++) claw(game, side(1)[0], victim);
     run(INFECTION_COUGH_TICKS + INFECTION_FALLEN_TICKS);
@@ -239,6 +407,7 @@ describe('infection', () => {
 
   it('is over for somebody killed while coughing', () => {
     const { game, run, side } = setup(5);
+    untilRise(game, run);
     const [victim] = side(0);
     for (let i = 0; i < 6; i++) claw(game, side(1)[0], victim);
     game['kill'](victim, side(1)[0], WEAPON.HAMMER, false);
@@ -257,6 +426,7 @@ describe('antidote', () => {
 
   it('washes a started meter out, empties the cabinet and refills it', () => {
     const { game, run, side, events, snap } = setup(3);
+    untilRise(game, run);
     const [survivor] = side(0);
     claw(game, side(1)[0], survivor);
     assert.equal(snap(survivor).inf?.[0], 18);
@@ -269,7 +439,8 @@ describe('antidote', () => {
   });
 
   it('gives nothing to a zombie, to a full meter or to a clean one', () => {
-    const { game, side, snap } = setup(3);
+    const { game, run, side, snap } = setup(3);
+    untilRise(game, run);
     const [survivor] = side(0);
     const [zombie] = side(1);
     dose(game, survivor);
@@ -283,8 +454,18 @@ describe('antidote', () => {
     assert.equal((snap(survivor).an ?? [])[0], 0);
   });
 
+  it('gives the first ill no dose: a drawn cough is past curing', () => {
+    const { game, run, snap } = setup(3);
+    const ill = untilIll(game, run);
+    dose(game, ill);
+    assert.equal(ill.state.coughing, true);
+    assert.equal(game['infections'].get(ill.id)?.kind, 'cough');
+    assert.equal((snap(ill).an ?? [])[0], 0, 'the cabinet serves nobody');
+  });
+
   it('serves nobody who walks past without pressing use', () => {
     const { game, run, side, snap } = setup(3);
+    untilRise(game, run);
     const [survivor] = side(0);
     claw(game, side(1)[0], survivor);
     const cabinet = game.map.antidotes![0];

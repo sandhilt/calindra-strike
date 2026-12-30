@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { CollisionWorld, createPlayerState, getMaps, mulberry32, WEAPON, type PlayerState } from '@calindra-strike/shared';
-import { clearCharge, kiteHeading, pickProcessGoal, pickRebooter, type BotAgent, type BotEnv } from '../src/bot.ts';
+import { applyCmd, BTN, CollisionWorld, createPlayerState, getMaps, mulberry32, NO_JAMS, spawnState, TICK_MS, WEAPON, type PlayerState } from '@calindra-strike/shared';
+import { BotBrain, clearCharge, kiteHeading, pickProcessGoal, pickRebooter, type BotAgent, type BotEnv } from '../src/bot.ts';
 import { Game } from '../src/game.ts';
 import { NavGrid } from '../src/nav.ts';
 
@@ -98,4 +98,58 @@ it('plays whole matches with bots on both sides: rounds end, zombies leave the d
   assert.ok(wins[0] + wins[1] >= 10, `only ${wins} rounds`);
   assert.ok(wins[0] > 0 && wins[1] > 0, `one side won everything: ${wins}`);
   assert.ok(holds > 0 && turned > 0);
+});
+
+/** The yaw that looks from `from` at `to`, in the game's convention (see `anglesTo`). */
+const facing = (from: { x: number; z: number }, to: { x: number; z: number }) => Math.atan2(from.x - to.x, from.z - to.z);
+
+/** Processo zumbi with the first ill rising or not: `calm` is the bots' view of the round before the rise. */
+const navGrid = new NavGrid(world, map);
+const roundEnv = (players: BotAgent[], tick: number, calm: BotEnv['calm']): BotEnv => ({
+  world, nav: navGrid, tick, now: Math.round(tick * TICK_MS), mode: 'zumbi', random: () => 0.5, players, airdrops: [],
+  process: { terminal, operator: null, doses: [], infected: new Map() }, calm,
+});
+
+it('a calm bot holds fire even at a zombie in plain view, and fires once the outbreak has begun', () => {
+  const survivor = agent(2, 0, {});
+  spawnState(survivor.state, -864, 0, -672, 0, WEAPON.RIFLE);
+  survivor.state.dropping = false;
+  const zombie = agent(3, 1, { x: -714, y: 0, z: -672, onGround: true, dropping: false });
+  survivor.state.yaw = facing(survivor.state, zombie.state);
+  const brain = new BotBrain(0.5);
+  const fires = (calm: BotEnv['calm'], from: number, to: number): boolean => {
+    let fired = false;
+    for (let tick = from; tick < to; tick++) {
+      const cmd = brain.think(survivor, roundEnv([survivor, zombie], tick, calm));
+      fired ||= (cmd.buttons & BTN.ATTACK) !== 0;
+      applyCmd(world, survivor.state, cmd, survivor.id, NO_JAMS);
+    }
+    return fired;
+  };
+  assert.equal(fires({}, 1, 300), false, 'calm');
+  // The calm roaming walked the bot off; put it back facing the zombie for the fight.
+  Object.assign(survivor.state, { x: -864, z: -672, yaw: facing(survivor.state, zombie.state) });
+  assert.equal(fires(undefined, 300, 600), true, 'after the rise');
+});
+
+it('a calm bot steps away from the first ill, and does not walk back at once', () => {
+  const cougher = agent(4, 0, { x: -864, y: 0, z: -672, onGround: true, dropping: false, coughing: true, rooted: true });
+  const bot = agent(5, 0, { x: -800, y: 0, z: -672, onGround: true, dropping: false });
+  const brain = new BotBrain(0.5);
+  const gap = () => Math.hypot(bot.state.x - cougher.state.x, bot.state.z - cougher.state.z);
+  const start = gap();
+  for (let tick = 1; tick <= 60; tick++) {
+    applyCmd(world, bot.state, brain.think(bot, roundEnv([bot, cougher], tick, { cougher: cougher.state })), bot.id, NO_JAMS);
+  }
+  assert.ok(gap() > start + 60, `${start} then ${gap()}`);
+});
+
+it('a rooted bot stands still and decides nothing', () => {
+  const bot = agent(6, 0, { x: -864, y: 0, z: -672, onGround: true, dropping: false, rooted: true });
+  const zombie = agent(7, 1, { x: -714, y: 0, z: -672, onGround: true, dropping: false });
+  const brain = new BotBrain(0.5);
+  for (let tick = 1; tick <= 120; tick++) {
+    const cmd = brain.think(bot, roundEnv([bot, zombie], tick, undefined));
+    assert.equal(cmd.buttons, 0, `tick ${tick}`);
+  }
 });

@@ -82,6 +82,7 @@ import {
   type MoonPhase,
   dayCycleTarget,
   cycleWeaponSlot,
+  ANTIDOTE_COOLDOWN_SECONDS,
   TICK_MS,
   TICK_RATE,
   WEAPON,
@@ -108,11 +109,27 @@ import {
   unpackState,
   weaponDef,
   weaponSlot,
+  useChoice,
+  USE_HEIGHT_UNITS,
+  liftCab,
+  type BaseEvent,
+  type BaseRefusal,
+  type BaseSnapshot,
+  type BaseTable,
+  type BaseUser,
+  type BaseWorld,
+  type CardId,
+  type Lift,
+  type LiftOrder,
+  type UseChoice,
 } from '@calindra-strike/shared';
+import { baseTableOf, baseViewOf, lowestFloorOf, type BaseView } from './base/sync.ts';
+import { CAB_NOTICE_MS, cabLine, callLine, inCabOf, LIFT_ANSWER_WINDOW_MS, LIFT_CALL_REACH_UNITS, usePrompt, zombiePanelLine, type CabKeys } from './base/prompts.ts';
+import { accessGranted, askingName, BLACKOUT_CAPTION, blackoutCountdown, CARD_META, cardPicked, deniedText, liftRefusalText, POWER_BACK_CAPTION, spotName, stopName } from './base/texts.ts';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Settings } from '../settings.ts';
-import { Hud, type FeedInvolvement, type LeaderRow, type Marker, type ScoreRow, type SpectatorBar } from '../ui/hud.ts';
+import { Hud, type BaseHud, type FeedInvolvement, type LeaderRow, type Marker, type ScoreRow, type SpectatorBar } from '../ui/hud.ts';
 import { formatCountdown } from '../ui/countdown.ts';
 import { AMBIENT_VOICES, Sfx } from './audio.ts';
 import { trainHornAt, trainPose, TRAIN_ENGINE_OFFSET_UNITS, type ToyTrain, type TrainPose } from './render/toy-train.ts';
@@ -200,7 +217,7 @@ import { avatarsNeedRebuild, sidesRepainted } from './look-rebuild.ts';
 import { AntidoteView } from './render/antidote.ts';
 import { CoughChoir, type Cougher } from './cough-choir.ts';
 import { spawnsOnFoot } from '@calindra-strike/shared';
-import { infectionHud, rebootProgress, zombiePrompt, zombieRole, zombieStatus } from './zombie.ts';
+import { infectionHud, rebootProgress, ZOMBIE_MOON, zombiePrompt, zombieRole, zombieSkyCycle, zombieStatus } from './zombie.ts';
 import { ALARM_CAPTION, ALARM_SECONDS, ALARM_SPEECH, ALARM_WAILS, alarmTitle } from './alarm.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, thunderDelaySeconds, weatherAt, weatherMix, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { lootFromRow, type LootSpot } from '@calindra-strike/shared';
@@ -379,6 +396,8 @@ export class ClientGame {
   private dayLooks: Record<DayPhase, DayLook> | null = null;
   private readonly dayLook = createLook();
   private readonly dayCycle: DayCycle = { phase: 'day', next: 'afternoon', blend: 0 };
+  /** Processo zumbi: the sky last lit was a round's, so the pause after it holds that look (`updateDayLight`). */
+  private zombieSky = false;
   private dayLit = false;
   private readonly eclipse: Eclipse = { kind: null, depth: 0, progress: 0 };
   private readonly cloudDrift = createCloudDrift();
@@ -515,6 +534,19 @@ export class ClientGame {
   private zombieRound: ZombieSnapshot | null = null;
   /** Processo zumbi: the viewer's own meter (`inf`), absent until a claw lands. */
   private infection: [percent: number, until: number] | undefined;
+  /** The base's places and state, from each snapshot; null on a map without base systems (see `base/sync.ts`). */
+  private baseTable: BaseTable | null = null;
+  private base: BaseView | null = null;
+  /** The floor under the whole map, the clamp for bodies and debris (`lowestFloorOf`). */
+  private lowestFloor = 0;
+  /** Where each card kind was last seen, from the cards on the floor and from denials: the spot a missing card names. */
+  private readonly cardSeen = new Map<CardId, number>();
+  /** The last lift order the player sent and when: a refusal that follows it is the cab's, not a door's. */
+  private liftOrder: { order: LiftOrder; at: number } | null = null;
+  /** The refusal of the last lift order, shown in the cab for a while. */
+  private cabRefusal: { text: string; until: number } | null = null;
+  /** Server ms the blackout ends at, from the last snapshot's countdown; 0 while the power is on. */
+  private blackoutEndsAt = 0;
   /** Processo zumbi: the server ms the viewer's own cough began, 0 while they are not coughing. */
   private myCoughAt = 0;
   private readonly choir = new CoughChoir();
@@ -800,10 +832,10 @@ export class ClientGame {
     this.bombRenderer?.setScreenRefreshMs(profile.laptopScreenRefreshMs);
   }
 
-  /** Says how to ride once on entering a lift: it climbs by itself and only goes down while crouch is held. */
-  private hintLift(hud: Hud, inside: boolean): void {
-    if (inside && !this.inLift) hud.info('elevador: espere no vão, ele sobe e desce sozinho e para em cada andar');
-    this.inLift = inside;
+  /** Says how to ride once on entering a lift that moves by itself; a called one names its keys on the hint line. */
+  private hintLift(hud: Hud, lift: Lift | undefined): void {
+    if (lift && !lift.called && !this.inLift) hud.info('elevador: espere no vão, ele sobe e desce sozinho e para em cada andar');
+    this.inLift = lift !== undefined;
   }
 
   /** Once per session, when frames are slow on an integrated card: the discrete one is usually a setting away. */
@@ -856,16 +888,32 @@ export class ClientGame {
       if (!this.dayLit) this.lightIndoors(world, looks.day);
       return;
     }
+    const now = this.serverNow();
+    const round = this.zombieRound;
+    // Between two rounds of processo zumbi the sky keeps the last round's look, so it does not jump back to the clock.
+    if (!round && this.zombieSky && this.match.mode === 'zumbi' && this.match.phase === 'live') return;
     const cycle = this.dayCycle;
     const settled = this.dayLit && cycle.blend === 0;
     const before = cycle.phase;
-    const now = this.serverNow();
-    dayCycleAt(now, cycle);
-    this.announceDayPhase(dayCycleTarget(cycle));
     const eclipse = this.eclipse;
     const wasEclipsed = eclipse.depth > 0;
-    eclipseAt(now, eclipse);
-    const moon = moonPhaseAt(now);
+    let moon: MoonPhase;
+    if (round) {
+      Object.assign(cycle, zombieSkyCycle(round, now));
+      eclipse.kind = null;
+      eclipse.depth = 0;
+      eclipse.progress = 0;
+      moon = ZOMBIE_MOON;
+    } else {
+      dayCycleAt(now, cycle);
+      eclipseAt(now, eclipse);
+      moon = moonPhaseAt(now);
+    }
+    // The round's own alarm tells the dusk, so the clock's phase is not announced over it. Leaving the round resets the
+    // announcer silently, so the clock's current phase is not announced as news either.
+    if (this.zombieSky && !round) this.dayAnnounced = null;
+    this.zombieSky = round !== null;
+    if (!round) this.announceDayPhase(dayCycleTarget(cycle));
     const mood = eruptionMood(this.eruption, now, this.lastFloodEndMs);
     if (settled && cycle.blend === 0 && cycle.phase === before && !wasEclipsed && eclipse.depth === 0 && moon === this.moonShown && !this.map.weather && eruptionIdle(mood)) return;
     this.moonShown = moon;
@@ -1103,6 +1151,11 @@ export class ClientGame {
     this.mapIndex = index;
     this.map = getMap(index);
     this.collision = new CollisionWorld(this.map);
+    this.baseTable = baseTableOf(this.map);
+    this.base = null;
+    this.cardSeen.clear();
+    this.cabRefusal = null;
+    this.lowestFloor = lowestFloorOf(this.map);
     this.spectatorPose = overviewPose(this.map.bounds);
     this.world?.dispose();
     this.world = buildWorld(this.map, this.scene, QUALITY[this.settings.quality]);
@@ -1143,6 +1196,7 @@ export class ClientGame {
     this.supplyFull = this.map.supplies.map(() => true);
     this.antidoteView = new AntidoteView(this.map.antidotes ?? []);
     this.scene.add(this.antidoteView.group);
+    this.showAntidotes();
     this.antidoteReady = (this.map.antidotes ?? []).map(() => true);
     this.flags = [];
     this.deliveryIndex = undefined;
@@ -1153,7 +1207,7 @@ export class ClientGame {
     this.announcedBombRound = '';
     const groundY = (x: number, z: number) => this.collision.groundBelow(x, this.map.dropHeight, z, PLAYER_RADIUS);
     const bases = [...ctfBases(this.map, groundY)];
-    this.bombBases = defuseBases(this.map, (x, z) => Math.max(0, groundY(x, z)));
+    this.bombBases = defuseBases(this.map, (x, z) => Math.max(this.lowestFloor, groundY(x, z)));
     this.flagRenderer?.dispose();
     this.flagRenderer = undefined;
     this.flagBaseSpots = bases;
@@ -1385,6 +1439,7 @@ export class ClientGame {
     this.supplyFull = m.su.map((readyAt) => readyAt === 0);
     this.antidoteAgainAt = m.an ?? [];
     this.antidoteReady = (this.map.antidotes ?? []).map((_, at) => (m.an?.[at] ?? 0) === 0);
+    this.onBase(m.ba, m.bc);
     this.zombieRound = this.match.mode === 'zumbi' && this.match.phase === 'live' ? m.zu ?? null : null;
     this.infection = this.zombieRound ? m.inf : undefined;
     this.lootSpots = m.lb.flatMap((row) => { const spot = lootFromRow(row); return spot ? [spot] : []; });
@@ -1395,7 +1450,7 @@ export class ClientGame {
       let a = this.airdrops.get(id);
       if (!a) {
         a = new AirdropView(id, x, z, y, w as WeaponId, this.map.theme.accent);
-        a.groundY = Math.max(0, this.collision.groundBelow(x, this.map.dropHeight + 300, z, 22));
+        a.groundY = Math.max(this.lowestFloor, this.collision.groundBelow(x, this.map.dropHeight + 300, z, 22));
         this.scene.add(a.group);
         this.airdrops.set(id, a);
       }
@@ -1434,6 +1489,12 @@ export class ClientGame {
         break;
       case 'infection':
         this.onInfection(e);
+        break;
+      case 'door':
+      case 'power':
+      case 'denied':
+      case 'refused':
+        this.onBaseEvent(e);
         break;
       case 'antidote':
         this.onAntidote(e);
@@ -2055,7 +2116,217 @@ export class ClientGame {
   private onAntidote(e: { id: number; at: number }): void {
     this.sfx.antidote(this.playerPosition(e.id));
     this.antidoteReady = this.antidoteReady.map((ready, at) => (at === e.at ? false : ready));
+    // The cooldown starts now, so the prompt counts it down from this frame; the next snapshot replaces the estimate.
+    const again = this.antidoteAgainAt.slice();
+    again[e.at] = this.serverNow() + ANTIDOTE_COOLDOWN_SECONDS * 1000;
+    this.antidoteAgainAt = again;
     if (e.id === this.myId) this.hud.info('Antídoto tomado: infecção zerada', '#2fd16a');
+  }
+
+  // ------------------------------------------------------------ base: doors, cards, power and lifts
+
+  /** The base's state from a snapshot: what collision predicts with, the cards on the floor and the sounds of what moved. */
+  private onBase(ba: BaseSnapshot | undefined, bc: readonly number[] | undefined): void {
+    if (!ba || !this.baseTable) return;
+    const previous = this.base;
+    const view = baseViewOf(this.map, ba, bc);
+    this.base = view;
+    this.blackoutEndsAt = this.serverNow() + view.blackoutMs;
+    this.collision.barriers = view.barriers;
+    this.collision.liftTrips = view.trips;
+    this.world?.setLyingCards(view.lying);
+    for (const item of view.lying) this.cardSeen.set(item.card, item.seen);
+    const held = new Set(previous?.held ?? []);
+    for (const card of view.held) {
+      if (!held.has(card)) this.onCardPicked(card);
+    }
+    // The first snapshot only says where things stand: nothing moved in front of the player yet.
+    if (previous) this.onBaseMoved(previous, view);
+  }
+
+  private onCardPicked(card: CardId): void {
+    this.sfx.cardPicked();
+    this.hud.info(cardPicked(card), CARD_META[card].colour);
+  }
+
+  /** A door or grille that started to move, and a called cab that was sent: one sound each, where it is. */
+  private onBaseMoved(previous: BaseView, view: BaseView): void {
+    const defs = this.map.barriers ?? [];
+    view.barriers.forEach((state, index) => {
+      const before = previous.barriers[index];
+      // A snapshot leaves a barrier at rest out of its rows, so `since` is 0 there and a fresh movement has a later tick.
+      if (state.since === 0 || state.since === before?.since) return;
+      const def = defs[index];
+      this.sfx.barrierMoved(def.kind, def);
+    });
+    this.map.lifts.forEach((lift, index) => {
+      const trip = view.trips[index];
+      if (trip.departs === 0 || trip.departs === previous.trips[index]?.departs) return;
+      this.sfx.liftMotor({ x: (lift.minX + lift.maxX) / 2, y: trip.from, z: (lift.minZ + lift.maxZ) / 2 });
+    });
+  }
+
+  /** The base's events: power, a clawed door, a denied card and a refusal of a lift order. */
+  private onBaseEvent(e: BaseEvent): void {
+    switch (e.k) {
+      case 'power':
+        if (e.on === 0) {
+          this.sfx.powerDown();
+          this.hud.info(BLACKOUT_CAPTION, '#ff5b4d');
+        } else {
+          this.sfx.powerUp();
+          this.hud.info(POWER_BACK_CAPTION, '#2fd16a');
+        }
+        return;
+      case 'door': {
+        const def = this.map.barriers?.[e.index];
+        if (!def) return;
+        const text = def.kind === 'grille' ? `Os zumbis arrombaram a grade ${def.name}` : `Os zumbis arrombaram a porta ${def.name}`;
+        this.hud.info(text, '#ff5b4d');
+        this.sfx.barrierBroken(def);
+        return;
+      }
+      case 'denied':
+        if (e.id !== this.myId) return;
+        this.onDenied(e);
+        return;
+      case 'refused':
+        if (e.id === this.myId) this.onLiftRefused(e.why);
+        return;
+    }
+  }
+
+  private onDenied(e: Extract<BaseEvent, { k: 'denied' }>): void {
+    if (e.seen >= 0) this.cardSeen.set(e.card, e.seen);
+    const text = deniedText(askingName(this.map, e), e.card, spotName(this.map, e.seen));
+    this.sfx.cardDenied();
+    if (e.lift !== undefined) this.cabRefusal = { text, until: this.serverNow() + CAB_NOTICE_MS };
+    this.hud.info(text, '#ff5b4d');
+  }
+
+  /** A refusal follows a lift order only when it comes soon after it; a door's refusal is shown by the press itself. */
+  private onLiftRefused(why: BaseRefusal): void {
+    const order = this.liftOrder;
+    if (!order || this.serverNow() - order.at > LIFT_ANSWER_WINDOW_MS) return;
+    const text = liftRefusalText(why, order.order);
+    this.cabRefusal = { text, until: this.serverNow() + CAB_NOTICE_MS };
+    this.sfx.denied();
+    this.hud.info(text);
+  }
+
+  /** A cab order from a key: one stop up or down from inside, or a call. The server answers, and refuses with a reason. */
+  private pressLift(order: LiftOrder): void {
+    if (!this.base || !this.alive || this.spectator || !this.map.lifts.some((lift) => lift.called)) return;
+    this.liftOrder = { order, at: this.serverNow() };
+    this.net.send({ t: 'lift', order });
+  }
+
+  /** USE at a place that takes a card: the card that opens it is accepted here, so the sound and the caption come at once. */
+  private pressBaseUse(): void {
+    const choice = this.baseChoice(this.me);
+    if (choice?.answer.kind !== 'latch' || choice.answer.use.kind !== 'moved' || !choice.answer.use.paid) return;
+    this.sfx.cardAccepted();
+    this.hud.info(accessGranted(choice.answer.use.paid), CARD_META[choice.answer.use.paid].colour);
+  }
+
+  /** What USE does for the viewer at the base now, nearest place first (the terminal and a cabinet count as rivals). */
+  private baseChoice(s: PlayerState): UseChoice | null {
+    const view = this.base;
+    if (!this.baseTable || !view || !this.alive || this.spectator) return null;
+    return useChoice(this.baseTable, this.baseWorld(view), this.baseUser(view, s), this.rivalDistance(s));
+  }
+
+  private baseWorld(view: BaseView): BaseWorld {
+    return { barriers: view.barriers, cards: view.lying, powered: view.blackoutMs === 0, tick: this.liftTick() };
+  }
+
+  private baseUser(view: BaseView, s: PlayerState): BaseUser {
+    return { x: s.x, y: s.y, z: s.z, zombie: this.match.mode === 'zumbi' && this.myTeam === ZOMBIE_TEAM, held: new Set(view.held) };
+  }
+
+  /** The distance to the zombie terminal or cabinet the viewer stands at, which a base place must beat to take the hint line. */
+  private rivalDistance(s: PlayerState): number {
+    let nearest = Infinity;
+    const terminal = this.map.terminal;
+    if (terminal && this.zombieRound?.phase === 'reboot' && this.myTeam !== ZOMBIE_TEAM && inTerminalReach(terminal, s)) {
+      nearest = Math.min(nearest, Math.hypot(s.x - terminal.x, s.z - terminal.z));
+    }
+    const at = antidoteAt(this.map.antidotes ?? [], s);
+    const cabinet = this.map.antidotes?.[at];
+    if (cabinet) nearest = Math.min(nearest, Math.hypot(s.x - cabinet.x, s.z - cabinet.z));
+    return nearest;
+  }
+
+  /** The base's line for the hint: the cab's buttons inside a called cab, else the nearest place's prompt, else the call. */
+  private baseHintLine(s: PlayerState): string | null {
+    const view = this.base;
+    if (!this.baseTable || !view || !this.alive || this.spectator) return null;
+    const tick = this.liftTick();
+    const keys = { up: this.controlLabels.liftUp, down: this.controlLabels.liftDown, call: this.controlLabels.liftCall };
+    const user = this.baseUser(view, s);
+    const inside = user.zombie ? -1 : this.map.lifts.findIndex((lift, i) => lift.called && inCabOf(lift, view.trips[i], tick, s.x, s.y, s.z));
+    if (inside >= 0) {
+      const refusal = this.cabRefusal && this.cabRefusal.until > this.serverNow() ? this.cabRefusal.text : null;
+      return cabLine({
+        lifts: this.map.lifts, floors: (y) => stopName(this.map, y), lift: inside, trip: view.trips[inside], tick,
+        x: s.x, y: s.y, z: s.z, held: new Set(view.held), cardRules: this.map.access?.liftCards ?? [], keys,
+        powered: view.blackoutMs === 0, refusal,
+      });
+    }
+    const choice = this.baseChoice(s);
+    const line = choice ? usePrompt(choice, this.baseTable, { key: this.controlLabels.use, spot: (card) => this.spotOf(card) }) : null;
+    if (line) return line;
+    if (user.zombie) return zombiePanelLine(this.baseTable, this.baseWorld(view), user);
+    return this.callLineAt(s, view, keys);
+  }
+
+  /** The call button's line for the nearest shaft in reach, or null when no shaft is near. */
+  private callLineAt(s: PlayerState, view: BaseView, keys: CabKeys): string | null {
+    const tick = this.liftTick();
+    const near = this.map.lifts.findIndex((lift, i) => lift.called && Math.hypot(s.x - (lift.minX + lift.maxX) / 2, s.z - (lift.minZ + lift.maxZ) / 2) < LIFT_CALL_REACH_UNITS);
+    if (near < 0) return null;
+    const cab = liftCab(this.map.lifts[near], tick, view.trips[near]);
+    return callLine({
+      powered: view.blackoutMs === 0,
+      cabBusy: cab.moving !== 0 || tick < view.trips[near].departs,
+      atFloor: cab.moving === 0 && Math.abs(cab.y - s.y) < USE_HEIGHT_UNITS,
+      keys,
+    });
+  }
+
+  /** Where the card kind was last seen, for a missing card's line. */
+  private spotOf(card: CardId): string | null {
+    return spotName(this.map, this.cardSeen.get(card));
+  }
+
+  /** The viewer's cards and the blackout countdown, for the HUD row; null where there is no base. */
+  private baseStatus(now: number): BaseHud | null {
+    const view = this.base;
+    if (!view || !this.baseTable || this.spectator) return null;
+    const left = Math.max(0, this.blackoutEndsAt - now);
+    return {
+      cards: view.held.map((card) => ({ card, name: CARD_META[card].name, symbol: CARD_META[card].symbol, colour: CARD_META[card].colour })),
+      blackout: left > 0 ? blackoutCountdown(left) : null,
+    };
+  }
+
+  /** Cabinets stand only in processo zumbi, the one mode that serves doses; another mode on the same map hides them. */
+  private showAntidotes(): void {
+    if (this.antidoteView) this.antidoteView.group.visible = this.match.mode === 'zumbi';
+  }
+
+  /**
+   * Forgets the processo zumbi round the viewer was in, so nothing of it leaks into the next mode or match: the snapshot,
+   * the infection and cough, the cabinets' cooldowns and the alarm still on screen.
+   */
+  private leaveZombieRound(): void {
+    this.zombieRound = null;
+    this.infection = undefined;
+    this.myCoughAt = 0;
+    this.choir.clear();
+    this.antidoteAgainAt = [];
+    this.antidoteReady = [];
+    this.hud.clearEventBanner('alarm');
   }
 
   /** Where a player is now, as the client last saw them; null for one it does not draw, so the sound plays flat. */
@@ -2074,6 +2345,7 @@ export class ClientGame {
       alive: this.alive && this.spectator === null,
       zombie: this.myTeam === ZOMBIE_TEAM,
       fallen: s.fallen,
+      rooted: s.rooted,
       round: this.zombieRound,
       atTerminal: terminal !== undefined && inTerminalReach(terminal, s),
       antidote: { at, ready: this.antidoteReady[at] ?? false, inMs: next },
@@ -2168,6 +2440,7 @@ export class ClientGame {
     this.briefMode();
     // The rebuy memory is per match: a new match going live forgets the last purchase.
     if (info.phase === 'live' && before.phase !== 'live') this.lastBought = null;
+    if (info.mode !== 'zumbi' || info.phase !== 'live') this.leaveZombieRound();
     this.syncLoadoutLock();
     if (info.phase !== 'live' || info.mode !== before.mode || info.map !== before.map) this.elimination = undefined;
     if (info.phase !== before.phase || info.mode !== before.mode || info.map !== before.map) {
@@ -2209,6 +2482,7 @@ export class ClientGame {
       this.viewColorFor = -1; // a followed player's sleeves are painted again on the next frame
     }
     if (info.map !== this.mapIndex) this.loadMap(info.map);
+    this.showAntidotes();
     this.syncFlagView();
     if (info.phase === 'podium') {
       this.enterPodium(info);
@@ -2493,6 +2767,10 @@ export class ClientGame {
     if (this.input.matches('rebuy', code)) this.rebuy();
     if (this.input.matches('screenshot', code)) this.screenshotPending = true;
     if (this.input.matches('chat', code)) this.openChat();
+    if (this.input.matches('use', code)) this.pressBaseUse();
+    if (this.input.matches('liftUp', code)) this.pressLift('up');
+    if (this.input.matches('liftDown', code)) this.pressLift('down');
+    if (this.input.matches('liftCall', code)) this.pressLift('call');
   }
 
   private canUseRadio(): boolean {
@@ -2724,7 +3002,7 @@ export class ClientGame {
     }
   }
 
-  private readonly debrisGround: GroundAt = (x, y, z) => Math.max(0, this.collision.groundBelow(x, y, z, DEBRIS_PROBE_HALF_SIZE_UNITS));
+  private readonly debrisGround: GroundAt = (x, y, z) => Math.max(this.lowestFloor, this.collision.groundBelow(x, y, z, DEBRIS_PROBE_HALF_SIZE_UNITS));
 
   /** A viewmodel point as it appears on screen, re-created in the world `distance` units in front of the camera. */
   private viewmodelPointInWorld(point: THREE.Vector3, distance: number): THREE.Vector3 {
@@ -3036,6 +3314,12 @@ export class ClientGame {
     this.muzzleLight.position.copy(this.camera.position).add(v3.set(0, 0, -40).applyQuaternion(this.camera.quaternion));
     if (this.world) {
       const facing = this.camera.getWorldDirection(v3b);
+      if (this.base) {
+        // The doors and the called cabs are drawn where the prediction has them, so what a player sees is what they walk into.
+        this.world.setBarriers(this.collision.barriers, this.liftTick(), this.base.blackoutMs === 0);
+        this.world.setLiftTrips(this.collision.liftTrips);
+        this.world.setBlackout(this.base.blackoutMs);
+      }
       this.world.update(dt, this.liftTick(), this.camera.position, { x: facing.x, z: facing.z, seconds: frameSeconds });
       if (this.world.watching()) this.world.watch(this.watchedPeople(), this.sightLine);
       this.updateDayLight(this.world);
@@ -3361,6 +3645,8 @@ export class ClientGame {
         r.reload.end();
         r.running = false;
         r.burn = 0;
+        // A body out of sight stops coughing, or the choir keeps it going from the snapshot it last drew.
+        r.coughAt = 0;
         continue;
       }
       const pos = r.avatar.root.position;
@@ -3530,13 +3816,15 @@ export class ClientGame {
     hud.setLunchFollowers(following, this.lunch?.colleagues.length ?? 0, followersText(following, this.lunch?.colleagues.length ?? 0));
     this.updateEconomyHud(now);
     hud.setJamNotice(jamNotice(this.settings.bindings, { weaponJam: this.match.weaponJam, alive: this.alive && this.spectator === null, raps: s.jam[s.weapon] }));
-    hud.setLootHint(lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', economy: this.match.economy !== undefined, alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots }));
+    // The base's line comes first (a called cab, the nearest door or card); processo zumbi owns the rest of the hint line:
+    // its USE prompt replaces the loot hint, which only one mode can show.
+    hud.setLootHint(this.baseHintLine(s) ?? (this.match.mode === 'zumbi' ? this.zombiePromptLine(s, now) : lootHint(this.settings.bindings, { mode: this.match.mode, live: this.match.phase === 'live', economy: this.match.economy !== undefined, alive: this.alive && this.spectator === null, dropping: s.dropping, inCab: s.lift >= 0 || liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined, me: s, bags: this.lootSpots })));
+    hud.setBaseStatus(this.baseStatus(now));
     hud.setInfection(this.spectator ? null : infectionHud(this.infection, now, s));
-    if (this.match.mode === 'zumbi') hud.setLootHint(this.zombiePromptLine(s, now));
     const showStamina = !this.spectator && this.alive && (s.sprinting || s.winded || s.stamina < STAMINA_MAX);
     hud.setStamina(s.stamina / STAMINA_MAX, showStamina, showStamina && s.winded);
     hud.setStance(s.stance, this.alive, s.lean);
-    this.hintLift(hud, !this.spectator && this.alive && liftAt(this.map.lifts, s.x, s.y, s.z) !== undefined);
+    this.hintLift(hud, !this.spectator && this.alive ? liftAt(this.map.lifts, s.x, s.y, s.z) : undefined);
 
     hud.setDeathFaded(deathBannerFaded(this.deathAt, performance.now(), this.match.deathBannerMs ?? DEATH_BANNER_MS, !this.deadWatchingRound()));
     if (this.watching()) {
@@ -3560,7 +3848,10 @@ export class ClientGame {
       const left = Math.max(0, (this.deathWaitMs ?? this.match.respawnMs ?? respawnTicksOf(this.match.mode) * TICK_MS) - (performance.now() - this.deathAt));
       if (this.deathAt > 0) {
         const followed = this.followedId >= 0 ? this.nameOf(this.followedId).name : null;
-        hud.setRespawn(left > 0 ? `voltando do céu em ${(left / 1000).toFixed(1)} s` : 'saltando…', followed);
+        // A mode that spawns on foot brings the dead back out of the air ducts, not by parachute.
+        const onFoot = spawnsOnFoot(this.match.mode);
+        const back = onFoot ? 'voltando pelos dutos em' : 'voltando do céu em';
+        hud.setRespawn(left > 0 ? `${back} ${(left / 1000).toFixed(1)} s` : onFoot ? 'voltando…' : 'saltando…', followed);
       }
       hud.setCrosshair(0, 0, '', false);
       hud.setDrop(null);
@@ -3596,7 +3887,7 @@ export class ClientGame {
 
     if (s.dropping) {
       const ground = this.collision.groundBelow(s.x, s.y, s.z, 16);
-      hud.setDrop(dropPanelAltitude(s.y - Math.max(0, ground), this.input.locked, this.buyOpen));
+      hud.setDrop(dropPanelAltitude(s.y - Math.max(this.lowestFloor, ground), this.input.locked, this.buyOpen));
       this.sfx.setWind(clamp(-s.vy / 950, 0, 1));
     } else {
       hud.setDrop(null);
@@ -3754,5 +4045,8 @@ function matchControlLabels(bindings: Bindings) {
     primary: actionBindingLabel(bindings, 'primary'),
     secondary: actionBindingLabel(bindings, 'secondary'),
     melee: actionBindingLabel(bindings, 'melee'),
+    liftUp: actionBindingLabel(bindings, 'liftUp'),
+    liftDown: actionBindingLabel(bindings, 'liftDown'),
+    liftCall: actionBindingLabel(bindings, 'liftCall'),
   };
 }

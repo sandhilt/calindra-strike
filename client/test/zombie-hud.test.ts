@@ -7,6 +7,33 @@ const NOW = 100_000;
 const nameOf = (id: number) => `P${id}`;
 const round = (over: Partial<ZombieSnapshot> = {}): ZombieSnapshot => ({ phase: 'survive', until: NOW + 12_000, ...over });
 
+describe('processo zumbi calm', () => {
+  const calm = round({ phase: 'calm', until: 0 });
+
+  it('tells the survivors to stay alert, with no clock', () => {
+    assert.partialDeepStrictEqual(zombieRole(calm, 0), { side: 'defend', label: 'Task Manager Force', goal: 'Fique atento' });
+    assert.equal(zombieStatus(calm, NOW, 1, nameOf, 'E'), 'Tudo calmo por aqui');
+  });
+
+  it('says when somebody coughs, and that is all it says', () => {
+    assert.equal(zombieStatus(round({ phase: 'calm', until: 0, coughing: true }), NOW, 1, nameOf, 'E'), 'Alguém está tossindo');
+  });
+
+  it('keeps the zombie badge for a zombie even before the first rise', () => {
+    assert.partialDeepStrictEqual(zombieRole(calm, 1), { side: 'attack', label: 'Tsunami de zumbis' });
+  });
+
+  it('tells the first ill they cannot leave the spot, and nobody else', () => {
+    const reach = (over: Partial<Parameters<typeof zombiePrompt>[0]> = {}) => zombiePrompt({
+      alive: true, zombie: false, fallen: false, rooted: false, round: calm, atTerminal: false,
+      antidote: { at: -1, ready: true, inMs: 0 }, percent: 100, useKey: 'E', ...over,
+    });
+    assert.equal(reach({ rooted: true }), 'Você está tossindo e não consegue sair do lugar');
+    assert.equal(reach({ rooted: false }), null, 'a healthy survivor in the calm has no prompt');
+    assert.equal(reach({ rooted: true, alive: false }), null, 'the dead are told nothing');
+  });
+});
+
 describe('processo zumbi HUD', () => {
   it('names each side and what it must do now', () => {
     assert.partialDeepStrictEqual(zombieRole(round(), 0), { side: 'defend', label: 'Task Manager Force' });
@@ -47,7 +74,7 @@ describe('processo zumbi HUD', () => {
 
 describe('the use prompt of processo zumbi', () => {
   const reach = (over: Partial<Parameters<typeof zombiePrompt>[0]> = {}) => zombiePrompt({
-    alive: true, zombie: false, fallen: false, round: round({ phase: 'reboot' }), atTerminal: false,
+    alive: true, zombie: false, fallen: false, rooted: false, round: round({ phase: 'reboot' }), atTerminal: false,
     antidote: { at: -1, ready: true, inMs: 0 }, percent: 0, useKey: 'E', ...over,
   });
 

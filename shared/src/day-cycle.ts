@@ -1,4 +1,4 @@
-import { DAY_PHASES, MOON_ECLIPSE_CHANCE, MOON_PHASES, SOLAR_ECLIPSE_MS, type MoonPhase, DAY_SLOT_MS, DAY_TRANSITION_MS, type DayPhase } from './constants.ts';
+import { DAY_PHASES, MOON_ECLIPSE_CHANCE, MOON_PHASES, SOLAR_ECLIPSE_MS, ZOMBIE_DUSK_MS, type MoonPhase, DAY_SLOT_MS, DAY_TRANSITION_MS, type DayPhase } from './constants.ts';
 
 /** Where the day cycle is: `phase` has the floor, and `blend` (0..1) is how far it has already handed over to `next`. */
 export interface DayCycle {
@@ -36,6 +36,14 @@ export function dayCycleAt(serverMs: number, into: DayCycle = { phase: 'day', ne
 /** The phase the light is heading for: the next one once the transition has begun. */
 export function dayCycleTarget(c: DayCycle): DayPhase {
   return c.blend > 0 ? c.next : c.phase;
+}
+
+/** An outbreak starts at full day, passes through afternoon and holds at night. */
+export function zombieDayCycle(duskAt: number | null, now: number): DayCycle {
+  const progress = duskAt === null ? 0 : Math.max(0, (now - duskAt) / ZOMBIE_DUSK_MS);
+  if (progress < 0.5) return { phase: 'day', next: 'afternoon', blend: 2 * progress };
+  if (progress < 1) return { phase: 'afternoon', next: 'night', blend: 2 * progress - 1 };
+  return { phase: 'night', next: 'night', blend: 0 };
 }
 
 function cycleIndex(serverMs: number): number {

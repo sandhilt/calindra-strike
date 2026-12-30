@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { shelterFieldOf } from './shelter-field.ts';
-import { WEATHER_VOLUME_MAX_DEFAULT } from '@calindra-strike/shared';
+import { WEATHER_VOLUME_MAX_DEFAULT, inTerminalReach, STAND_HEIGHT, type BaseEvent, type LiftOrder } from '@calindra-strike/shared';
 import { CombatLog, ENVIRONMENT_CAUSES, type CombatWho, type HitFacts, type ShotTarget } from './combat-log.ts';
 import {
   LAVA_BATCH_TICKS, burnsInLava, lavaBatchDamage, overLava, overLift,
@@ -131,13 +131,14 @@ import {
   ZPC_START_BALANCE,
   realmPairFor, weatherSightUnits,
   ANTIDOTE_COOLDOWN_TICKS, antidoteAt, spawnsOnFoot, takesAntidote, type AntidotePoint,
-  assignZombieSides, becomeZombie, clawInfection, HEALTHY, infectionPercent, interruptReboot, startZombieObjective, stepInfection, stepZombieObjective,
-  SURVIVOR_TEAM, ZOMBIE_CLAW_DAMAGE, ZOMBIE_FACTIONS, ZOMBIE_RESPAWN_TICKS, ZOMBIE_TEAM, zombieCount, zombieOutcome, zombieRoundEnd, RF_COUGH, RF_FALLEN,
+  becomeZombie, clawInfection, drawFirstIll, drawZombieHorde, firstIllness, HEALTHY, infectionPercent, interruptReboot, riseZombieObjective, startZombieObjective, stepInfection, stepZombieObjective,
+  SURVIVOR_TEAM, ZOMBIE_CLAW_DAMAGE, ZOMBIE_FACTIONS, ZOMBIE_HORDE_GAP_TICKS, ZOMBIE_RESPAWN_TICKS, ZOMBIE_TEAM, zombieCount, zombieOutcome, zombieRoundEnd, RF_COUGH, RF_FALLEN,
   type Infection, type ZombieObjective, type ZombieSnapshot,
 } from '@calindra-strike/shared';
 import { BOT_NAMES, type BotEnv, BotBrain, botSkill, hasLineOfSight, pickRebooter, sightHeights } from './bot.ts';
 import { liftSafeDropSpot, reachableDropSpot } from './drop-spot.ts';
-import { baseFooting, mouthFooting, type Footing } from './foot-spawn.ts';
+import { BaseDirector, type BasePlayer } from './base-director.ts';
+import { baseFooting, mouthFooting, scatterFootings, type Footing } from './foot-spawn.ts';
 import { NavGrid } from './nav.ts';
 
 const CONFIRMED: Readiness = { kind: 'confirmed' };
@@ -391,7 +392,10 @@ export class Game {
   private roundEntry: { startedAt: number; roster: ReadonlySet<string> } = { startedAt: 0, roster: new Set() };
   /** Processo zumbi: what the survivors must do now, stepped only while a round plays. */
   private zombieObjective: ZombieObjective = startZombieObjective(0);
-  /** Processo zumbi: every player a claw has touched this round. */
+  private zombieHorde: number[] = [];
+  private nextHordeTick = 0;
+  private duskAt: number | null = null;
+  /** Processo zumbi: the first illness and infections passed by claws this round. */
   private readonly infections = new Map<number, Infection>();
   /** Processo zumbi: survivors who rose as zombies this round. They go back to their side when the round or the match ends. */
   private readonly risen = new Set<number>();
@@ -459,6 +463,10 @@ export class Game {
   private results: ResultRow[] = [];
   private readonly random: () => number;
   private readonly worlds: CollisionWorld[];
+  /** Per map, parallel to `worlds`: the base systems of a map with barriers, null on the rest. */
+  private readonly bases: (BaseDirector | null)[];
+  /** The zombies holding FIRE this tick, by id: they claw the doors and grilles in reach. Read and cleared by the next tick's systems step. */
+  private baseClaws = new Map<number, Vec3>();
 
   private readonly opts: GameOptions;
   private readonly rules: SimRules;
@@ -479,6 +487,8 @@ export class Game {
           return i;
         })
       : all.map((_, i) => i);
+    this.bases = all.map((m, i) => (m.barriers ? new BaseDirector({ map: m, free: (x, y, z, clearance) => !this.worlds[i].overlaps(x - clearance, y, z - clearance, x + clearance, y + STAND_HEIGHT, z + clearance) }) : null));
+    for (const base of this.bases) base?.reset(this.random);
     const modes = resolveModes(opts.modes);
     this.rotation = rotationFor([...new Set(mapIdx)], modes);
     this.combos = this.rotation;
@@ -570,6 +580,7 @@ export class Game {
     this.eruptionQuietUntil = 0;
     this.shelterClaims.clear();
     this.infections.clear();
+    this.zombieHorde = [];
   }
 
   private updateCarrapeta(): void {
@@ -1024,12 +1035,14 @@ export class Game {
       const j = Math.floor(this.random() * (i + 1));
       [list[i], list[j]] = [list[j], list[i]];
     }
+    // A processo zumbi round sets its own sides when it opens (`openZombieRound`), so everybody starts on the survivors' side.
+    if (this.mode === 'zumbi') {
+      for (const p of list) p.team = SURVIVOR_TEAM;
+      return;
+    }
     list.forEach((p, i) => {
       p.team = isTeamMode(this.mode) ? i % 2 : -1;
     });
-    if (this.mode !== 'zumbi') return;
-    const sides = assignZombieSides(list.map((p) => ({ id: p.id, team: -1, bot: p.brain !== null })));
-    for (const p of list) p.team = sides.get(p.id) ?? SURVIVOR_TEAM;
   }
 
   switchTeam(p: ServerPlayer, team: number): void {
@@ -1289,8 +1302,10 @@ export class Game {
   /** The one way a player leaves the table (a human leaving or a bot culled): objective dropped, per-player state cleared, everyone told. */
   private removePlayer(p: ServerPlayer): void {
     this.dropObjective(p);
+    this.dropBaseCards(p);
     this.players.delete(p.id);
     this.infections.delete(p.id);
+    this.zombieHorde = this.zombieHorde.filter((id) => id !== p.id);
     this.risen.delete(p.id);
     this.combat?.forget(p.id);
     this.votes.delete(p.id);
@@ -1435,6 +1450,8 @@ export class Game {
       restaurants: this.mode === 'almoco' ? this.map.restaurants.slice(this.lunchRound.target, this.lunchRound.target + 1) : this.map.restaurants,
       interiors: this.map.interiors,
       process: this.zombieBotEnv(list),
+      calm: this.zombieRoundLive() && this.zombieObjective.phase === 'calm'
+        ? { cougher: this.firstCougher()?.state } : undefined,
       roundLive: this.liveElimination() && this.elimination.kind === 'playing',
       supplies: this.map.supplies.map((stand, at) => ({ ...stand, ready: this.supplyReadyAt[at] <= this.tick })),
     };
@@ -1623,6 +1640,7 @@ export class Game {
 
   private mayEnterRound(p: ServerPlayer): boolean {
     return this.liveElimination() && this.elimination.kind === 'playing'
+      && !(this.mode === 'zumbi' && this.zombieObjective.phase === 'calm')
       && lateJoinOpen(this.roundEntry.startedAt, this.now()) && !this.roundEntry.roster.has(p.token);
   }
 
@@ -1651,17 +1669,17 @@ export class Game {
       }
       // A round never opens in a warning or a flood: it waits for the volcano to be quiet.
       if (!canStartEliminationRound(round, ready.length, now) || this.eruption.kind !== 'quiet') return;
-      if (this.mode === 'zumbi') this.splitZombieSides(ready);
-      else if (teams && ready.every(p => p.team === ready[0].team)) {
+      if (this.mode === 'zumbi') {
+        this.openZombieRound(round.number + 1, ready);
+        return;
+      }
+      if (teams && ready.every(p => p.team === ready[0].team)) {
         const player = ready[ready.length - 1];
         player.team = 1 - player.team;
         this.emit({ k: 'team', id: player.id, team: player.team, auto: 1 });
         this.broadcastRoster();
       }
-      this.elimination = { kind: 'playing', number: round.number + 1, endsAt: this.mode === 'zumbi' ? zombieRoundEnd(now) : eliminationRoundEnd(now, this.phaseEnds) };
-      this.zombieObjective = startZombieObjective(this.tick);
-      this.infections.clear();
-      this.antidoteReadyAt = this.antidotes().map(() => 0);
+      this.elimination = { kind: 'playing', number: round.number + 1, endsAt: eliminationRoundEnd(now, this.phaseEnds) };
       this.roundEntry = { startedAt: now, roster: new Set(ready.map(p => p.token)) };
       this.lootBags = [];
       this.firstBloodOpen = true;
@@ -1671,15 +1689,14 @@ export class Game {
         p.lastActiveAt = now; // the join window and the pause between rounds are not idle time
         this.spawn(p);
       }
-      if (this.mode === 'zumbi') this.emit({ k: 'alarm', what: 'round' });
       return;
     }
-    const timedOut = now >= round.endsAt;
     if (this.mode === 'zumbi') {
-      const winner = this.stepZombieRound(timedOut);
+      const winner = this.stepZombieRound();
       if (winner !== undefined) this.closeRound(round.number, winner);
       return;
     }
+    const timedOut = now >= round.endsAt;
     const aliveGroups = [...this.players.values()].filter(p => p.alive).map(p => teams ? p.team : p.id);
     const outcome = eliminationOutcome(aliveGroups);
     if (outcome === undefined && !timedOut) return;
@@ -1692,7 +1709,11 @@ export class Game {
     this.elimination = { kind: 'pause', number, winner, nextAt: this.now() + ELIMINATION_PAUSE_MS };
     this.lootBags = [];
     this.infections.clear();
-    for (const p of this.players.values()) p.state.coughing = false;
+    this.zombieHorde = [];
+    for (const p of this.players.values()) {
+      p.state.coughing = false;
+      p.state.rooted = false;
+    }
     if (winner === null) return;
     const player = this.players.get(winner);
     const score = isTeamMode(this.mode) ? ++this.teamScores[winner] : player ? ++player.points : 0;
@@ -1712,7 +1733,9 @@ export class Game {
 
   /** The side of one more player: a zombie while the head count asks for one, unless this player must fill the survivors. */
   private zombieSideFor(survivorFirst: boolean): number {
-    return !survivorFirst && this.teamSize(ZOMBIE_TEAM) < zombieCount(this.players.size + 1) ? ZOMBIE_TEAM : SURVIVOR_TEAM;
+    if (this.zombieRoundLive() && this.zombieObjective.phase === 'calm') return SURVIVOR_TEAM;
+    const zombies = this.teamSize(ZOMBIE_TEAM) + this.zombieHorde.length;
+    return !survivorFirst && zombies < zombieCount(this.players.size + 1) ? ZOMBIE_TEAM : SURVIVOR_TEAM;
   }
 
   /** The side a leaving bot is taken from, so the head count still holds without it. */
@@ -1720,12 +1743,31 @@ export class Game {
     return this.teamSize(ZOMBIE_TEAM) > zombieCount(this.players.size - 1) ? ZOMBIE_TEAM : SURVIVOR_TEAM;
   }
 
-  /** The infected of the last round are survivors again, then the head count is made up between the players of the new round. */
-  private splitZombieSides(ready: readonly ServerPlayer[]): void {
+  private openZombieRound(number: number, ready: readonly ServerPlayer[]): void {
+    const now = this.now();
+    this.elimination = { kind: 'playing', number, endsAt: 0 };
+    this.zombieObjective = startZombieObjective(this.tick);
+    this.duskAt = null;
+    this.infections.clear();
     this.cureRisen();
-    const sides = assignZombieSides(ready.map((p) => ({ id: p.id, team: p.team, bot: p.brain !== null })));
-    for (const p of ready) p.team = sides.get(p.id) ?? SURVIVOR_TEAM;
+    this.zombieHorde = drawZombieHorde(ready.map((p) => ({ id: p.id, bot: p.brain !== null })), this.random);
+    this.antidoteReadyAt = this.antidotes().map(() => 0);
+    this.base?.reset(this.random);
+    this.roundEntry = { startedAt: now, roster: new Set(ready.map((p) => p.token)) };
+    this.lootBags = [];
+    this.firstBloodOpen = true;
+    const opening = ready.filter((p) => !this.zombieHorde.includes(p.id));
+    const { terminal } = this.map;
+    const spots = terminal ? scatterFootings(navFor(this.map), terminal, opening.length, this.random) : [];
+    for (const p of ready) {
+      p.team = SURVIVOR_TEAM;
+      p.alive = false;
+      p.queue.length = 0;
+      p.using = false;
+      p.lastActiveAt = now;
+    }
     this.broadcastRoster();
+    opening.forEach((p, index) => this.spawn(p, spots[index]));
   }
 
   private cureRisen(): void {
@@ -1736,9 +1778,59 @@ export class Game {
     this.risen.clear();
   }
 
+  private firstCougher(): ServerPlayer | undefined {
+    const objective = this.zombieObjective;
+    const p = objective.phase === 'calm' && objective.ill !== null ? this.players.get(objective.ill) : undefined;
+    return p?.alive ? p : undefined;
+  }
+
+  private stepCalm(): void {
+    const objective = this.zombieObjective;
+    if (objective.phase !== 'calm' || this.tick < objective.illAtTick || this.firstCougher()) return;
+    const p = drawFirstIll([...this.players.values()].filter((p) => p.alive), this.random);
+    if (!p) return;
+    this.zombieObjective = { ...objective, ill: p.id };
+    this.infections.set(p.id, firstIllness(this.tick));
+    p.state.coughing = true;
+    p.state.rooted = true;
+    this.emit({ k: 'infection', what: 'cough', id: p.id, by: null });
+  }
+
+  private startOutbreak(): void {
+    if (this.elimination.kind !== 'playing') return;
+    const now = this.now();
+    this.zombieObjective = riseZombieObjective(this.tick);
+    this.elimination = { ...this.elimination, endsAt: zombieRoundEnd(now, this.map.escape) };
+    this.roundEntry.startedAt = now;
+    this.duskAt = now;
+    this.nextHordeTick = this.tick + ZOMBIE_HORDE_GAP_TICKS;
+    for (const p of this.players.values()) p.brain?.reset();
+    this.emit({ k: 'alarm', what: 'round' });
+  }
+
+  private releaseHorde(): void {
+    if (this.tick < this.nextHordeTick) return;
+    const id = this.zombieHorde.shift();
+    const p = id === undefined ? undefined : this.players.get(id);
+    if (!p) return;
+    this.nextHordeTick = this.tick + ZOMBIE_HORDE_GAP_TICKS;
+    p.team = ZOMBIE_TEAM;
+    this.broadcastRoster();
+    this.spawn(p);
+  }
+
   /** One tick of a playing round. Answers its winner, null for a void round, or undefined while it goes on. */
-  private stepZombieRound(timedOut: boolean): number | null | undefined {
+  private stepZombieRound(): number | null | undefined {
+    if (this.zombieObjective.phase === 'calm') {
+      // Calm has no zombie yet, so the round can only be void: with fewer than two players, or nobody left alive who
+      // could fall ill and rise. Nobody can win it as a zombie before a zombie exists.
+      const connected = [...this.players.values()].filter((p) => !isPending(p));
+      if (connected.length < 2 || !connected.some((p) => p.alive)) return null;
+      this.stepCalm();
+    }
     this.stepInfections();
+    if (this.zombieObjective.phase === 'calm' || this.elimination.kind !== 'playing') return undefined;
+    this.releaseHorde();
     const survivors = [...this.players.values()].filter((p) => p.team === SURVIVOR_TEAM && p.alive && !p.state.fallen);
     const { terminal, escape } = this.map;
     if (!terminal) return null;
@@ -1748,7 +1840,11 @@ export class Game {
     })), this.tick);
     this.zombieObjective = step.objective;
     if (before === 'survive' && step.objective.phase === 'reboot') this.emit({ k: 'alarm', what: 'reboot' });
-    return zombieOutcome({ survivors: survivors.length, zombiesConnected: this.teamSize(ZOMBIE_TEAM), won: step.won, timedOut });
+    return zombieOutcome({
+      phase: step.objective.phase, survivors: survivors.length,
+      zombiesConnected: this.teamSize(ZOMBIE_TEAM) + this.zombieHorde.length, won: step.won,
+      timedOut: this.now() >= this.elimination.endsAt,
+    });
   }
 
   private stepInfections(): void {
@@ -1763,9 +1859,12 @@ export class Game {
     }
   }
 
-  private fallInfected(p: ServerPlayer, by: number): void {
+  /** The first ill (`by` null) was drawn, not beaten: their fall is nobody's kill and no death of theirs. */
+  private fallInfected(p: ServerPlayer, by: number | null): void {
     p.state.coughing = false;
     p.state.fallen = true;
+    this.emit({ k: 'infection', what: 'fall', id: p.id, by });
+    if (by === null) return;
     p.deaths++;
     p.streak = 0;
     const biter = this.players.get(by);
@@ -1775,17 +1874,18 @@ export class Game {
       biter.bestStreak = Math.max(biter.bestStreak, biter.streak);
     }
     this.scoreDirty = true;
-    this.emit({ k: 'infection', what: 'fall', id: p.id, by });
   }
 
-  private riseAsZombie(p: ServerPlayer, by: number): void {
+  private riseAsZombie(p: ServerPlayer, by: number | null): void {
     this.infections.delete(p.id);
     this.risen.add(p.id);
     p.team = ZOMBIE_TEAM;
     becomeZombie(p.state);
+    this.dropBaseCards(p);
     p.brain?.reset();
     this.broadcastRoster();
     this.emit({ k: 'infection', what: 'rise', id: p.id, by });
+    if (this.zombieObjective.phase === 'calm') this.startOutbreak();
   }
 
   /** A claw that left its victim standing passes the infection on. */
@@ -1802,7 +1902,7 @@ export class Game {
   /** What the bots read of the round. While nobody holds the terminal, one survivor bot is told to. */
   private zombieBotEnv(players: readonly ServerPlayer[]): BotEnv['process'] {
     const { terminal } = this.map;
-    if (!terminal || !this.zombieRoundLive()) return undefined;
+    if (!terminal || !this.zombieRoundLive() || this.zombieObjective.phase === 'calm') return undefined;
     const objective = this.zombieObjective;
     const operator = objective.phase === 'reboot'
       ? objective.hold?.by ?? pickRebooter(players.filter((p) => p.brain && p.team === SURVIVOR_TEAM && p.alive), terminal)
@@ -1819,6 +1919,8 @@ export class Game {
     return {
       phase: objective.phase,
       until: objective.phase === 'survive' ? this.msAt(objective.unlocksAtTick) : this.elimination.endsAt,
+      ...(this.duskAt === null ? {} : { dusk: this.duskAt }),
+      ...(this.firstCougher() ? { coughing: true } : {}),
       ...(hold ? { reboot: { by: hold.by, doneAt: this.msAt(hold.doneAtTick) } } : {}),
     };
   }
@@ -1860,12 +1962,11 @@ export class Game {
     return `,"inf":[${infectionPercent(infection)},${this.msAt(until)}]`;
   }
 
-  /** Both sides open a round on foot at their base. A zombie who comes in later steps out of a duct mouth. */
+  /** Zombies entering the world step out of a duct mouth. */
   private zombieFooting(p: ServerPlayer): Footing | null {
     const others = [...this.players.values()].filter((q) => q !== p && q.alive);
     const states = others.map((q) => q.state);
-    const opening = this.zombieRoundLive() && this.now() === this.roundEntry.startedAt;
-    const mouth = this.isZombie(p) && !opening
+    const mouth = this.isZombie(p)
       ? mouthFooting(this.world, this.map.ductMouths ?? [], others.filter((q) => q.team === SURVIVOR_TEAM && !q.state.fallen).map((q) => q.state), states)
       : null;
     return mouth ?? baseFooting(navFor(this.map), this.flagBases()[p.team], this.map.terminal ?? { x: 0, y: 0, z: 0 }, states);
@@ -1907,6 +2008,7 @@ export class Game {
     this.lootBags = [];
     this.supplyReadyAt = this.map.supplies.map(() => 0);
     this.antidoteReadyAt = this.antidotes().map(() => 0);
+    this.base?.reset(this.random);
     this.nextAirdropAt = this.now() + (this.opts.airdropFirstMs ?? 25_000);
     this.nextExtraAirdropAt = this.nextAirdropAt + AIRDROP_EXTRA_FIRST_DELAY_MS;
     for (const p of this.players.values()) this.setWallet(p, this.zpc.start);
@@ -2029,11 +2131,11 @@ export class Game {
 
   // ------------------------------------------------------------ spawning
 
-  private spawn(p: ServerPlayer): void {
+  private spawn(p: ServerPlayer, opening?: Footing): void {
     if (isPending(p)) return;
     this.releaseShelter(p.id);
     this.dropObjective(p);
-    const footing = spawnsOnFoot(this.mode) ? this.zombieFooting(p) : null;
+    const footing = opening ?? (spawnsOnFoot(this.mode) ? this.zombieFooting(p) : null);
     if (footing) {
       spawnState(p.state, footing.x, footing.y, footing.z, footing.yaw, this.spawnPrimary(p));
       p.state.dropping = false;
@@ -2323,6 +2425,7 @@ export class Game {
     const respawnTicks = this.respawnTicks() + (looseDeath ? CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS : 0);
     this.dropObjective(victim);
     this.dropLootBag(victim);
+    this.dropBaseCards(victim);
     this.infections.delete(victim.id);
     victim.alive = false;
     victim.deaths++;
@@ -2527,6 +2630,79 @@ export class Game {
     }
   }
 
+  // ------------------------------------------------------------ base
+
+  /** The base systems of the map being played: null on a map without barriers. */
+  private get base(): BaseDirector | null {
+    return this.bases[this.worlds.indexOf(this.world)] ?? null;
+  }
+
+  private basePlayer(p: ServerPlayer): BasePlayer {
+    return { id: p.id, x: p.state.x, y: p.state.y, z: p.state.z, zombie: this.isZombie(p) };
+  }
+
+  /** First in a tick: the systems see where everybody stood, and the world gets its doors before any command runs. */
+  private stepBase(): void {
+    const base = this.base;
+    if (!base) return;
+    const bodies = [...this.players.values()].filter((p) => p.alive).map((p) => ({ x: p.state.x, y: p.state.y, z: p.state.z }));
+    const events = base.step({ tick: this.tick, bodies, clawing: [...this.baseClaws.values()] });
+    this.baseClaws.clear();
+    this.routeBase(events);
+    this.syncBase();
+  }
+
+  /** Hands the world the doors and the cab trips the systems hold, so collision and riding agree with them. */
+  private syncBase(): void {
+    const base = this.base;
+    if (!base) return;
+    this.world.barriers = base.barrierStates;
+    this.world.liftTrips = base.liftTrips;
+  }
+
+  /** A fresh USE press: the nearest place that applies, unless the reboot terminal is nearer and being worked. */
+  private useBase(p: ServerPlayer): void {
+    const base = this.base;
+    if (!base || !p.alive || p.state.dropping) return;
+    this.routeBase(base.use(this.basePlayer(p), this.terminalRival(p)));
+    this.syncBase();
+  }
+
+  /** The distance to the reboot terminal while a survivor stands at it in the reboot phase, else Infinity. */
+  private terminalRival(p: ServerPlayer): number {
+    const { terminal } = this.map;
+    if (!terminal || this.isZombie(p) || this.zombieObjective.phase !== 'reboot' || !inTerminalReach(terminal, p.state)) return Infinity;
+    return Math.hypot(p.state.x - terminal.x, p.state.z - terminal.z);
+  }
+
+  /** A cab order from a player. Its refusals and denied cards go back to that player only. */
+  lift(p: ServerPlayer, order: LiftOrder): void {
+    const base = this.base;
+    if (!base || !p.alive) return;
+    this.routeBase(base.order(this.basePlayer(p), order));
+  }
+
+  /** Doors and power go to everybody; refusals and denied cards go to the player they name. */
+  private routeBase(events: readonly BaseEvent[]): void {
+    for (const ev of events) {
+      if (ev.k === 'door' || ev.k === 'power') this.emit(ev);
+      else this.players.get(ev.id)?.events.push(ev);
+    }
+  }
+
+  /** A player's cards fall where they stood, so a round can always be finished. A lift shaft's cab would carry them off, so they lie outside it. */
+  private dropBaseCards(p: ServerPlayer): void {
+    const base = this.base;
+    if (!base) return;
+    base.dropCards(p.id, liftSafeDropSpot(navFor(this.map), this.map, p.state) ?? p.state);
+  }
+
+  /** The cards a player holds, in their own part of the snapshot only. */
+  private baseOwnSnapshot(p: ServerPlayer | Spectator): string {
+    const held = this.base && 'alive' in p ? this.base.heldIndices(p.id) : [];
+    return held.length > 0 ? `,"bc":${JSON.stringify(held)}` : '';
+  }
+
   // ------------------------------------------------------------ airdrops
 
   private spawnAirdrop(extra = false): void {
@@ -2627,13 +2803,18 @@ export class Game {
     this.kickIdle(now);
 
     // phase transitions
-    if (this.phase === 'live' && (now >= this.phaseEnds || this.endPending)) this.endMatch();
+    // The scheduled match deadline closes entry to another round. The one under way keeps its own clock.
+    const finishingOutbreak = this.zombieRoundLive()
+      && (this.zombieObjective.phase !== 'calm' || [...this.players.values()].some((p) => p.alive));
+    if (this.phase === 'live' && (this.endPending || (now >= this.phaseEnds && !finishingOutbreak))) this.endMatch();
     else if (this.phase === 'podium' && now >= this.phaseEnds) this.nextMap();
 
     this.updateCarrapeta();
     this.syncBombStand();
     this.runBots();
     if (this.tick % 600 === 0) for (const [k, g] of this.ghosts) if (g.expires < this.tick) this.ghosts.delete(k);
+
+    this.stepBase();
 
     // commands
     for (const p of this.players.values()) {
@@ -2661,8 +2842,10 @@ export class Game {
             this.combat.command(this.combatWho(p), cmdBefore, p.state, [p.state.x, p.state.y, p.state.z], shot ? weaponDef(shot.weapon).tag : null, shot ? this.combatTarget(p) : null);
           }
           if (shot) this.handleShot(p, shot, cmd.interp);
+          if ((cmd.buttons & BTN.ATTACK) !== 0 && this.isZombie(p)) this.baseClaws.set(p.id, { x: p.state.x, y: p.state.y, z: p.state.z });
           this.keepInBounds(p);
           if (freshUse) this.takeLoot(p);
+          if (freshUse) this.useBase(p);
         } else {
           p.state.yaw = cmd.yaw;
           p.state.pitch = cmd.pitch;
@@ -2860,11 +3043,12 @@ export class Game {
     const zu = this.zombieSnapshot();
     const antidotes = this.antidoteReadyAt.length > 0 ? `,"an":${JSON.stringify(this.antidoteSnapshot())}` : '';
     const zombie = zu ? `,"zu":${JSON.stringify(zu)}` : '';
-    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}${zombie}${antidotes}`;
+    const base = this.base ? `,"ba":${JSON.stringify(this.base.snapshot((tick) => this.msAt(tick)))}` : '';
+    const shared = `,"ps":${JSON.stringify(ps)},"ad":${JSON.stringify(ad)},"fl":${JSON.stringify(fl)},"bm":${JSON.stringify(bm)},"lu":${JSON.stringify(lu)},"lc":${JSON.stringify(lc)},"su":${JSON.stringify(su)},"lb":${JSON.stringify(lb)}${objective}${elimination}${express}${eruption}${delivery}${zombie}${antidotes}${base}`;
     const time = this.now();
     for (const p of this.recipients()) {
       const me = 'alive' in p && p.alive && this.phase !== 'podium' ? JSON.stringify(packState(p.state)) : 'null';
-      p.send(`{"t":"snap","time":${time},"ack":${'lastSeq' in p ? p.lastSeq : -1},"me":${me}${shared}${this.infectionSnapshot(p.id)}}`);
+      p.send(`{"t":"snap","time":${time},"ack":${'lastSeq' in p ? p.lastSeq : -1},"me":${me}${shared}${this.infectionSnapshot(p.id)}${this.baseOwnSnapshot(p)}}`);
     }
   }
 

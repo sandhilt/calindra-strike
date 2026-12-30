@@ -1,6 +1,6 @@
 import { buildLavaDrains } from './lava-drains-view.ts';
 import type { DrainClock } from './lava-drain-look.ts';
-import { LIFT_DOOR_CLOSE_TICKS, LIFT_DOOR_HEIGHT_UNITS, liftCab, STORE_SCREEN_CONTENT, type Lift, type MapProp, type Mat, type PropKind, type StationId, type StoreBrand, staffOutfit } from '@calindra-strike/shared';
+import { LIFT_DOOR_CLOSE_TICKS, LIFT_DOOR_HEIGHT_UNITS, liftCab, STORE_SCREEN_CONTENT, type Lift, type LiftCab, type LiftTrip, type MapProp, type Mat, type PropKind, type StationId, type StoreBrand, staffOutfit } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ceilingBlades, CEILING_BLADE_RADIUS, rotorBlades, ventLayout } from './fan-layout.ts';
@@ -90,6 +90,9 @@ export interface PropContext {
   readonly profile: QualityProfile;
   /** The clock every scene motion shares, so a fry cook's hand and its basket move in step. */
   readonly sceneClock: FryerClock;
+  /** The map's lifts, and the trips of its called ones, which the cabs of those shafts are drawn on. */
+  readonly lifts: readonly Lift[];
+  readonly trips: { current: readonly LiftTrip[] };
 }
 
 type Builder<K extends PropKind> = (props: readonly PropOf<K>[], ctx: PropContext) => PropGroup | null;
@@ -921,10 +924,28 @@ interface Cab {
   readonly lamps: THREE.MeshBasicMaterial[];
 }
 
+/** A called lift's props are paired with it by the centre of the shaft, where the props are placed (checked by a test). */
+const CALLED_SHAFT_MATCH_UNITS = 2;
+
+export function calledShaftOf(prop: PropOf<'lift'>, lifts: readonly Lift[]): number {
+  return lifts.findIndex((lift) => lift.called && Math.hypot(prop.x - (lift.minX + lift.maxX) / 2, prop.z - (lift.minZ + lift.maxZ) / 2) < CALLED_SHAFT_MATCH_UNITS);
+}
+
+function asCalled(lift: Lift): Lift {
+  return { ...lift, called: true };
+}
+
+/** One shaft as the cab poses it: its clock schedule, the same shaft as a called lift, and its index among the called lifts (-1 on the clock). */
+interface CabShaft {
+  readonly schedule: Lift;
+  readonly cabLift: Lift;
+  readonly called: number;
+}
+
 /**
  * The one cab of every lift shaft, drawn where the server clock puts it (see `liftCab` in `lift.ts`), doors open
  * while it waits at a stop and shut between them. A lamp over each doorway shows whether the cab is standing there.
- * Cheap on every tier: a handful of meshes.
+ * A called lift's cab is drawn on its last trip instead (`setLiftTrips`). Cheap on every tier: a handful of meshes.
  */
 function buildLifts(items: readonly PropOf<'lift'>[], ctx: PropContext): PropGroup {
   if (items.length === 0) return still();
@@ -1008,13 +1029,18 @@ function buildLifts(items: readonly PropOf<'lift'>[], ctx: PropContext): PropGro
       group.position.set(0, 0, 0);
       return { group, doors, lamps };
     });
-    return { lift, schedule, cabs, lintels, stopDoors };
+    return { lift, schedule, cabLift: asCalled(schedule), called: calledShaftOf(lift, ctx.lifts), cabs, lintels, stopDoors };
   });
+  /** Where a shaft's cab is: on the clock, or on its last trip when the shaft is a called lift. */
+  const cabAt = (shaft: CabShaft, tick: number): LiftCab => (shaft.called < 0
+    ? liftCab(shaft.schedule, tick)
+    : liftCab(shaft.cabLift, tick, ctx.trips.current[shaft.called]));
   const pose = (serverTick: number): void => {
-    for (const { lift, schedule, cabs, lintels, stopDoors } of shafts) {
-      const { y } = liftCab(schedule, serverTick);
+    for (const shaft of shafts) {
+      const { lift, cabs, lintels, stopDoors } = shaft;
+      const { y } = cabAt(shaft, serverTick);
       /** The collision shuts the doors before the cab leaves, so the drawn doors are open only while the cab is at the stop now and still will be then. */
-      const departing = liftCab(schedule, serverTick + LIFT_DOOR_CLOSE_TICKS).y;
+      const departing = cabAt(shaft, serverTick + LIFT_DOOR_CLOSE_TICKS).y;
       const opening = (stopY: number): number => Math.min(doorOpening(Math.abs(y - stopY)), doorOpening(Math.abs(departing - stopY)));
       stopDoors.forEach((panes, k) => {
         const shut = Math.max(1 - opening(lift.stops[k].y), MIN_PANE_SCALE);
@@ -1302,6 +1328,8 @@ function buildKind<K extends PropKind>(kind: K, props: readonly MapProp[], ctx: 
 export interface PropsView {
   readonly group: THREE.Group;
   update(dt: number, serverTick: number): void;
+  /** The trips of the called lifts, in the order of `MapDef.lifts`: a called lift's cab is drawn on its trip. */
+  setLiftTrips(trips: readonly LiftTrip[]): void;
   setQuality(profile: QualityProfile): void;
   /** Dims every prop's additive light (0..1), as the look asks. */
   setLight(level: number): void;
@@ -1317,10 +1345,11 @@ export interface PropsView {
   watching(): boolean;
 }
 
-export function buildProps(props: readonly MapProp[], materialOf: PropContext['materialOf'], profile: QualityProfile): PropsView {
+export function buildProps(props: readonly MapProp[], materialOf: PropContext['materialOf'], profile: QualityProfile, lifts: readonly Lift[] = []): PropsView {
   const statics = new Parts();
   const sceneClock = { seconds: 0 };
-  const ctx: PropContext = { statics, materialOf, profile, sceneClock };
+  const trips: { current: readonly LiftTrip[] } = { current: [] };
+  const ctx: PropContext = { statics, materialOf, profile, sceneClock, lifts, trips };
   const groups = Object.keys(PROP_BUILDERS).filter(isPropKind).map((kind) => buildKind(kind, props, ctx)).filter((group) => group !== null);
   const group = new THREE.Group();
   const geometry = statics.merge();
@@ -1333,6 +1362,9 @@ export function buildProps(props: readonly MapProp[], materialOf: PropContext['m
   for (const g of groups) group.add(g.object);
   return {
     group,
+    setLiftTrips(next) {
+      trips.current = next;
+    },
     setDrains(clock) {
       for (const g of groups) g.setDrains?.(clock);
     },

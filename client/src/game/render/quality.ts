@@ -138,6 +138,10 @@ export interface QualityProfile {
   twinkleLights: boolean;
   /** The neon light washing over a lit baseboard's wall and floor (one blended mesh). On for high and low; off for performance, where it is not built. */
   neonWash: boolean;
+  /** The Sandbox's sleeping creatures that animate each frame, round-robin: the rest hold their last pose. Lowest on performance. */
+  sandboxSleepersPerFrame: number;
+  /** Cold mist on the Sandbox floor, drifting. On for high and low; performance does not build it. */
+  sandboxMist: boolean;
   /**
    * The lava running off after a flood: the sheet drawing back to the grates, the streams falling through them and the glow
    * sinking into the shaft. On for high and low; performance fades the sheet and keeps the static grate, which only changes colour.
@@ -201,6 +205,8 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     wetPuddles: true,
     twinkleLights: true,
     neonWash: true,
+    sandboxSleepersPerFrame: 6,
+    sandboxMist: true,
     lavaDrainFlow: true,
     lavaDrainSmoke: true,
     aircraftFlyovers: true,
@@ -246,6 +252,8 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     wetPuddles: false,
     twinkleLights: false,
     neonWash: true,
+    sandboxSleepersPerFrame: 4,
+    sandboxMist: true,
     lavaDrainFlow: true,
     lavaDrainSmoke: false,
     aircraftFlyovers: true,
@@ -291,6 +299,8 @@ export const QUALITY: Readonly<Record<Quality, QualityProfile>> = {
     wetPuddles: false,
     twinkleLights: false,
     neonWash: false,
+    sandboxSleepersPerFrame: 2,
+    sandboxMist: false,
     lavaDrainFlow: false,
     lavaDrainSmoke: false,
     aircraftFlyovers: false,

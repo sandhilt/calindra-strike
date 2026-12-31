@@ -13,6 +13,7 @@ Decided:
 - The goal is to survive and reboot the system.
 - The alarm says that the dog that eats branches is loose.
 - There are two maps: **Sala de Servidores** (a data centre with ducts) and **Base Militar** (a very dark military base).
+- The Base Militar ceiling lamps cast short pools of real light on high graphics, as in the approved preview. The base remains dark; low and performance keep the lamp glow without point lights. They are kept weak so that high graphics gives no real advantage in the dark. The four-light pool and its reach are tuning values (`LampLights`, `QualityProfile.lampLights`).
 
 ## Round
 

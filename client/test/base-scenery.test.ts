@@ -131,7 +131,7 @@ test('lamp halos are gated at the source on neonWash (high & low only, never bui
   assert.equal(pointsOf(high.group).length, 1);
 });
 
-test('SceneryView packs all signs, lamps and S4 broken cage into minimal draw calls with zero lights and zero coplanar faces', (t) => {
+test('SceneryView packs all signs, lamps and S4 broken cage into minimal draw calls and zero coplanar faces', (t) => {
   stubCanvas(t);
   const parent = new THREE.Group();
   const view = new SceneryView(BASE_SCENERY, QUALITY.high);
@@ -142,7 +142,7 @@ test('SceneryView packs all signs, lamps and S4 broken cage into minimal draw ca
   view.group.traverse((obj) => {
     if (obj instanceof THREE.Light) lights++;
   });
-  assert.equal(lights, 0, 'scenery adds zero lights');
+  assert.equal(lights, QUALITY.high.lampLights, 'high tier has the fixed lamp pool');
 
   const meshes = meshesOf(view.group);
   const points = pointsOf(view.group);

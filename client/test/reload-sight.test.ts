@@ -21,6 +21,8 @@ const ASPECT = 16 / 9;
 const WRIST_UNITS = 6;
 /** How near the gun the middle of a glove is when the hand is on it, in view units (tuning value: half a glove and a little). */
 const ON_GUN_UNITS = 2;
+/** No hand climbs past this height on the screen (0 the crosshair, 1 the top edge; tuning value): higher, its arm reads too long. */
+const HIGHEST_HAND = 0.1;
 /** Where the glove of the hand that holds a gun is built, in the gun's frame (`GRIP_HAND` in `viewmodel.ts`). */
 const GRIP = new THREE.Vector3(0.2, -2, 0.6);
 
@@ -171,6 +173,15 @@ test('no glove, magazine or forearm comes up to the eye', (t) => {
       const at = nearest(view, object);
       const what = object.userData.magazine ? 'magazine' : object.name || 'glove';
       assert.ok(at >= NEAREST_UNITS, `${def.tag} moment ${moment}: a ${what} is ${at.toFixed(1)} units from the eye`);
+    }
+  });
+});
+
+test('no hand climbs over the middle of the view, whatever its reload does', (t) => {
+  everyReload(t, (def, moment, view) => {
+    for (const arm of forearms(view)) {
+      const at = onScreen(view, inEye(view, (arm.userData.glove as THREE.Object3D).getWorldPosition(new THREE.Vector3())));
+      assert.ok(at.y <= HIGHEST_HAND, `${def.tag} moment ${moment}: a hand is at ${at.y.toFixed(2)}`);
     }
   });
 });

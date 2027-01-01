@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2027-01-01
+
+- Último homem a sair do escritório and Gincana ask for the weapon once, as the match starts. Before, every player who had died got the "pronto?" weapon list again at each new round (`ClientGame.returnToRound`, `Overlays.showReturn`). Client only.
+
 ### 2026-12-30
 
 - Map landmarks carry their authored floor `y` into MCP `get_state.scene.landmarks`, so agents can pass it to `move_to` and reach the right floor; map authoring, the MCP descriptions and navigation guidance document the field. This is additive MCP scene data, not a wire protocol change.

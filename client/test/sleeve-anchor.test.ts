@@ -3,7 +3,7 @@ import { test, type TestContext } from 'node:test';
 import * as THREE from 'three';
 import { STANCE, WEAPONS, reloadTotalTicks } from '@calindra-strike/shared';
 import { ViewModel, type ViewPose } from '../src/game/render/viewmodel.ts';
-import { armShare, elbowInView, lowerEdgeY, reloadTurn, sleevePose, type SleeveRest } from '../src/game/render/sleeve-anchor.ts';
+import { HAND_CEILING, HAND_KNEE, handDrop, armShare, elbowInView, lowerEdgeY, reloadTurn, sleevePose, type SleeveRest } from '../src/game/render/sleeve-anchor.ts';
 
 /** Moments of a reload every gun is held to (tuning value, spread evenly over the reload). */
 const MOMENTS = 40;
@@ -138,5 +138,18 @@ test('seen from outside, every gun of WEAPONS keeps both elbows on the player\'s
         assert.ok(elbow.z > wrist.z, `${def.tag} tick ${tick}: elbow at z ${elbow.z.toFixed(1)} is toward the muzzle from its wrist at ${wrist.z.toFixed(1)}`);
       });
     }
+  }
+});
+
+test('a hand that climbs too high is lowered under the ceiling, still rising and falling with its reload', () => {
+  const depth = 20;
+  const edge = -lowerEdgeY(depth);
+  const shown = (height: number): number => height - handDrop(height * edge, depth) / edge;
+  assert.equal(shown(HAND_KNEE - 0.1), HAND_KNEE - 0.1, 'a low hand stays where it is');
+  let before = shown(HAND_KNEE);
+  for (let height = HAND_KNEE + 0.05; height < 1; height += 0.05) {
+    const now = shown(height);
+    assert.ok(now > before && now < HAND_CEILING, `${height.toFixed(2)} shows at ${now.toFixed(3)}`);
+    before = now;
   }
 });

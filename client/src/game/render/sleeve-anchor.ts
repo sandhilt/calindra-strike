@@ -29,6 +29,24 @@ export function lowerEdgeY(depth: number): number {
 }
 
 /**
+ * The height of a hand on the screen, as a share of the half view (0 the crosshair, 1 the top edge): from the knee up its climb
+ * is pressed down, and it never passes the ceiling (tuning values). A hand held higher shows so much forearm that the arm reads as
+ * longer than the body it belongs to.
+ */
+export const HAND_KNEE = -0.45;
+export const HAND_CEILING = -0.14;
+
+/** How far to lower a hand at height `y` and `depth` in front of the eye so it stays under the ceiling, in view units. 0 below the knee. */
+export function handDrop(y: number, depth: number): number {
+  const edge = EDGE_PER_DEPTH * depth;
+  const over = y / edge - HAND_KNEE;
+  if (over <= 0) return 0;
+  const room = HAND_CEILING - HAND_KNEE;
+  // Eased, so the hand still rises and falls where the reload moves it instead of sliding along a flat limit.
+  return (over - room * (1 - Math.exp(-over / room))) * edge;
+}
+
+/**
  * The view-space point a forearm aims at, in camera units (x right, y up, the eye looks down -z). `side` is +1 for the arm on the
  * right of the view and -1 for the left (in between while two hands trade places); the caller passes the handedness with it. The point is out to that side, part of the way
  * after the wrist, under it and below the lower edge, and no nearer the eye than the wrist, so the forearm always leaves the frame

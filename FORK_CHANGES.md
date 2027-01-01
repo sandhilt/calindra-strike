@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2027-01-01
+
+- No reload lifts a hand over the middle of the screen. Fourteen guns did, the Loki M10 and the Odin SG half way to the top edge, which made the arms read as too long for the body. The weapon now comes down with the climbing hand (`handDrop`, `ViewModel.keepInFrame`); the reload motions, times and cues are the same. Client only.
+
 ### 2026-12-30
 
 - Map landmarks carry their authored floor `y` into MCP `get_state.scene.landmarks`, so agents can pass it to `move_to` and reach the right floor; map authoring, the MCP descriptions and navigation guidance document the field. This is additive MCP scene data, not a wire protocol change.

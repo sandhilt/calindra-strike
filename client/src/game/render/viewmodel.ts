@@ -1,6 +1,6 @@
 import { STANCE, type Stance, TICK_MS, WEAPON, type WeaponId, reloadCursor, weaponDef } from '@calindra-strike/shared';
 import * as THREE from 'three';
-import { FIRST_PERSON_ARMS, FOREARM_UNITS, OUTSIDE_ARMS, armShare, lowerEdgeY, reloadTurn, sleevePose, type SleeveRest } from './sleeve-anchor.ts';
+import { FIRST_PERSON_ARMS, FOREARM_UNITS, OUTSIDE_ARMS, armShare, handDrop, lowerEdgeY, reloadTurn, sleevePose, type SleeveRest } from './sleeve-anchor.ts';
 import { LONG_GUN } from './weapon-render-spec.ts';
 import { runPoseHeld, smoothBlend, stepBlend } from './movement-pose.ts';
 import { raisedShieldPose } from './shield-pose.ts';
@@ -848,20 +848,25 @@ export class ViewModel {
 
   /**
    * Keeps a hand on the gun inside the view and every glove and magazine at least `MIN_EYE_UNITS` from the eye, by moving the
-   * whole weapon: up for the first, away along its line of sight for the second. Both grow from nothing with the reload's tilt.
+   * whole weapon: up for the first, away along its line of sight for the second. A hand that climbs too high brings the weapon down
+   * with it (`handDrop`), as far as the gun hand stays in the view. The first two grow from nothing with the reload's tilt.
    */
   private keepInFrame(tilt: number): void {
     const weight = THREE.MathUtils.clamp(tilt / FRAMING_TILT, 0, 1);
-    if (weight === 0 || !this.model || this.model.family === 'melee') return;
+    if (!this.model || this.model.family === 'melee') return;
     this.camera.updateMatrixWorld(true);
     let lift = Infinity;
+    let drop = 0;
     let nearest = Infinity;
     for (const s of this.sleeves) {
       s.glove.updateWorldMatrix(true, false);
       FRAMED.setFromMatrixPosition(s.glove.matrixWorld).applyMatrix4(this.camera.matrixWorldInverse);
       // Half the glove box's diagonal, so a turned glove's near corner counts too.
       const half = s.glove.getWorldScale(FRAMED_SCALE).length() / 2;
-      if (isDrawn(s.glove)) nearest = Math.min(nearest, -FRAMED.z - half);
+      if (isDrawn(s.glove)) {
+        nearest = Math.min(nearest, -FRAMED.z - half);
+        drop = Math.max(drop, handDrop(FRAMED.y, -FRAMED.z));
+      }
       // The gun hand is the first of each gun; the loading hand may leave the view to fetch.
       if (s.gunHand && isDrawn(s.glove)) lift = Math.min(lift, lowerEdgeY(-FRAMED.z) * GRIP_HAND_IN_VIEW - FRAMED.y);
     }
@@ -871,7 +876,8 @@ export class ViewModel {
       // Only what is in the view: a magazine far out to the side or below is not seen, however near.
       if (FRAMED_BOX.max.y > lowerEdgeY(-FRAMED_BOX.min.z)) nearest = Math.min(nearest, -FRAMED_BOX.max.z);
     }
-    if (Number.isFinite(lift) && lift > 0) this.holder.position.y += lift * weight;
+    // The drop is zero until a hand climbs, so it needs no easing in; the lift does.
+    if (Number.isFinite(lift)) this.holder.position.y += lift > 0 ? lift * weight : Math.max(lift, -drop);
     if (nearest < MIN_EYE_UNITS) this.holder.position.z -= (MIN_EYE_UNITS - nearest) * weight;
   }
 

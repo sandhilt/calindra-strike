@@ -1,5 +1,6 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
+import { CISTERN } from '../../../../shared/src/maps/base/cistern.ts';
 import { FUEL_POOL } from '../../../../shared/src/maps/base/fuel-pool.ts';
 import { BASE_SCENERY } from '../../../../shared/src/maps/base/scenery.ts';
 import { BASE_HALF_X, BASE_HALF_Z, DESERT_HALF_X, DESERT_HALF_Z } from '../../../../shared/src/maps/base/geometry.ts';
@@ -136,7 +137,6 @@ function razorWire(): THREE.BufferGeometry {
   return wire;
 }
 
-const CISTERN = { x: -931, z: -1092, axisY: 46, radius: 28, length: 132 } as const;
 const TANK_PAINT = 0xa9aca0;
 const CRADLE_COLOR = 0x3f4a2e;
 const BAND_COLOR = 0x2b2e2a;
@@ -145,14 +145,14 @@ const STENCIL_COLOR = '#a3201a';
 const STENCIL_WIDTH_UNITS = 84;
 const STENCIL_HEIGHT_UNITS = 20;
 
-/** A fuel cistern lying on two cradles in the yard, over its solid box: domed ends, bands, a filler cap and an outlet pipe. */
+/** A fuel cistern lying on two cradles in the yard, over its solids (`maps/base/cistern.ts`): domed ends, bands, a filler cap and an outlet pipe. */
 function fuelCistern(b: ColoredBuilder): void {
-  const { x, z, axisY, radius, length } = CISTERN;
+  const { x, z, axisY, radius, length, domeLength, cradle } = CISTERN;
   b.cylinder(radius, radius, length, 26, TANK_PAINT, { x, y: axisY, z, rz: HALF_PI });
   for (const end of [-1, 1]) {
-    b.add(new THREE.SphereGeometry(radius, 20, 12).scale(0.32, 1, 1), TANK_PAINT, { x: x + end * length / 2, y: axisY, z });
-    b.box(10, 24, 50, CRADLE_COLOR, { x: x + end * 44, y: 12, z });
-    b.cylinder(radius + 1, radius + 1, 4, 26, BAND_COLOR, { x: x + end * 44, y: axisY, z, rz: HALF_PI });
+    b.add(new THREE.SphereGeometry(radius, 20, 12).scale(domeLength / radius, 1, 1), TANK_PAINT, { x: x + end * length / 2, y: axisY, z });
+    b.box(cradle.width, cradle.height, cradle.depth, CRADLE_COLOR, { x: x + end * cradle.offset, y: cradle.height / 2, z });
+    b.cylinder(radius + 1, radius + 1, 4, 26, BAND_COLOR, { x: x + end * cradle.offset, y: axisY, z, rz: HALF_PI });
   }
   b.cylinder(8, 8, 10, 16, BAND_COLOR, { x, y: 76, z });
   b.cylinder(2.5, 2.5, 60, 10, PIPE_COLOR, { x: x + 60, y: 30, z: z + 27 });

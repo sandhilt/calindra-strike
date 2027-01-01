@@ -11,6 +11,7 @@ Changes made after the baseline, newest day first.
 
 ### 2027-01-01
 
+- The fuel cistern in the yard of the Base Militar no longer stops shots in the open gap under it: its solids are the tank and its two cradles (`shared/src/maps/base/cistern.ts`), from the same numbers as the drawing. `PROTOCOL_VERSION` is 70.
 - Reaching the Sandbox of the Base Militar no longer freezes the game for half a second: its seventeen creatures are built one every 0.1 s, nearest first, where it was one on every frame, and each costs about a quarter less (`mergeParts` in `client/src/game/render/creatures/rig.ts` writes straight into the final arrays). Same geometry. Client only.
 - A Base Militar mine's blast hurts a body only through a clear sight line from just above the mine to its feet or its head (`blastReaches` in `shared/src/base/hazards/minefield.ts`, `HazardInput.clear` from `Game.clearBetween`), so the outer wall and a shut gate keep it off the yard while low cover does not. Server only; the heights are tuning values.
 - The vehicle gates of the Base Militar block people and shots where their two leaves are drawn, instead of the whole opening until 70 percent open and then nothing. A gate that is shutting opens again before it reaches a person, whoever pressed it; a zombie in the gap does not hold it. The leaf travel is one shared formula (`slideShift`, `gateLeaves` in `shared/src/base/barriers.ts`). `PROTOCOL_VERSION` is 69.

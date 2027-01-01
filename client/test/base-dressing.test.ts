@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getMaps, inYard } from '@calindra-strike/shared';
+import { CollisionWorld, getMaps, inYard } from '@calindra-strike/shared';
 import * as THREE from 'three';
+import { CISTERN } from '../../shared/src/maps/base/cistern.ts';
 import { FUEL_POOL } from '../../shared/src/maps/base/fuel-pool.ts';
 import { coplanarFaces } from '../src/debug/coplanar-faces.ts';
 import { DoorSignsView, signTitle } from '../src/game/render/base-door-signs.ts';
@@ -114,15 +115,19 @@ test('the desert floor goes on past the sand of the map', (t) => {
   for (const { x, z } of [{ x: 0, z: 0 }, { x: maxX - 5, z: maxZ - 5 }, ...map.hazards!.mines]) assert.ok(!covered(x, z));
 });
 
-test('the fuel cistern fills its solid box and stays inside it', (t) => {
+test('the fuel cistern stops a shot where it is drawn, and lets one pass under the tank', (t) => {
   const view = new BaseDressingView();
   t.after(() => view.dispose());
+  const world = new CollisionWorld(map);
   for (const side of [1, -1]) {
-    const [x, z] = [-931 * side, -1092 * side];
-    const solid = map.boxes.find((b) => b.solid && !b.visible && b.mat === 'metal' && b.min.x < x && b.max.x > x && b.min.z < z && b.max.z > z)!;
-    const bounds = new THREE.Box3().setFromPoints(vertices(view.group).filter((p) => p.y >= 0 && Math.hypot(p.x - x, p.z - z) < 120));
-    assert.ok(bounds.min.y === 0 && bounds.max.y > solid.max.y);
-    assert.ok(bounds.min.x > solid.min.x - 1 && bounds.max.x < solid.max.x + 1);
-    assert.ok(bounds.min.z > solid.min.z - 1 && bounds.max.z < solid.max.z + 1);
+    const [x, z] = [CISTERN.x * side, CISTERN.z * side];
+    const passes = (along: number, y: number, across = 0) => world.trace(x + along, y, z + across + 62, 0, 0, -1, 124) === null;
+    assert.ok(passes(0, 8) && passes(30, 8) && passes(-60, 8), 'the gaps under the tank are open');
+    assert.ok(!passes(CISTERN.cradle.offset, 8) && !passes(-CISTERN.cradle.offset, 8), 'the cradles stop it');
+    assert.ok(!passes(0, 22) && !passes(0, CISTERN.axisY) && !passes(60, 70), 'the tank stops it');
+    const drawn = new THREE.Box3().setFromPoints(vertices(view.group).filter((p) => p.y >= 0 && Math.hypot(p.x - x, p.z - z) < 120));
+    const solids = map.boxes.filter((b) => b.solid && !b.visible && b.mat === 'metal' && Math.hypot((b.min.x + b.max.x) / 2 - x, (b.min.z + b.max.z) / 2 - z) < 60);
+    assert.equal(solids.length, 4);
+    for (const { min, max } of solids) assert.ok(drawn.containsBox(new THREE.Box3(new THREE.Vector3(min.x, min.y, min.z), new THREE.Vector3(max.x, max.y, max.z)).expandByScalar(-0.01)));
   }
 });

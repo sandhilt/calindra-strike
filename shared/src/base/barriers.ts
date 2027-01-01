@@ -1,4 +1,4 @@
-import { TICK_RATE } from '../constants.ts';
+import { PLAYER_RADIUS, STAND_HEIGHT, TICK_RATE } from '../constants.ts';
 import type { Vec3 } from '../math.ts';
 
 /**
@@ -42,8 +42,8 @@ export interface BarrierState {
 interface BarrierRule {
   /** Shares of its full travel per second. */
   readonly speed: number;
-  /** It blocks while it is open this much or less. */
-  readonly blocksUpTo: number;
+  /** It blocks while it is open this much or less, or null when its two leaves block wherever they are (`gateLeaves`). */
+  readonly blocksUpTo: number | null;
   readonly startsOpen: boolean;
   /** How far away a person works it, in units; 0 when nobody does. */
   readonly reach: number;
@@ -62,7 +62,7 @@ export const BARRIER_RULES: Readonly<Record<BarrierKind, BarrierRule>> = {
   auto: { speed: 2.6, blocksUpTo: 0.7, startsOpen: false, reach: 0, powered: false, breakable: false, clearance: 0 },
   fire: { speed: 1.6, blocksUpTo: 0.7, startsOpen: true, reach: 0, powered: false, breakable: false, clearance: 0 },
   // A vehicle gate is wide, so it is worked from further away and moves slowly.
-  gate: { speed: 0.45, blocksUpTo: 0.7, startsOpen: false, reach: 230, powered: true, breakable: true, clearance: 24 },
+  gate: { speed: 0.45, blocksUpTo: null, startsOpen: false, reach: 230, powered: true, breakable: true, clearance: 24 },
   grille: { speed: 3, blocksUpTo: 0.4, startsOpen: false, reach: 78, powered: false, breakable: true, clearance: 22 },
 };
 
@@ -117,8 +117,39 @@ export function barrierOpening(def: BarrierDef, state: BarrierState, tick: numbe
   return state.open ? Math.min(1, state.from + travelled) : Math.max(0, state.from - travelled);
 }
 
-export const barrierBlocks = (def: BarrierDef, state: BarrierState, tick: number): boolean =>
-  barrierOpening(def, state, tick) <= BARRIER_RULES[def.kind].blocksUpTo;
+/** What stays of a sliding leaf in the opening when it is all the way open, in units. */
+const SLIDE_MARGIN_UNITS = 1;
+
+/** How far each leaf of a sliding door stands from shut, in units: what the client draws and where a gate's leaves block. */
+export function slideShift(def: BarrierDef, opening: number): number {
+  const eased = opening * opening * (3 - 2 * opening);
+  return eased * (def.width / 2 - SLIDE_MARGIN_UNITS);
+}
+
+/** The two leaves of a vehicle gate at a tick. It is wide and slow, so people see and use the gap long before it is open. */
+export function gateLeaves(def: BarrierDef, state: BarrierState, tick: number): readonly [BarrierBox, BarrierBox] {
+  const shift = slideShift(def, barrierOpening(def, state, tick));
+  const box = barrierBox(def);
+  return def.along === 'x'
+    ? [{ ...box, minX: box.minX - shift, maxX: def.x - shift }, { ...box, minX: def.x + shift, maxX: box.maxX + shift }]
+    : [{ ...box, minZ: box.minZ - shift, maxZ: def.z - shift }, { ...box, minZ: def.z + shift, maxZ: box.maxZ + shift }];
+}
+
+/** Whether nobody can get through it at a tick. */
+export function barrierBlocks(def: BarrierDef, state: BarrierState, tick: number): boolean {
+  const { blocksUpTo } = BARRIER_RULES[def.kind];
+  const opening = barrierOpening(def, state, tick);
+  return blocksUpTo === null ? slideShift(def, opening) <= PLAYER_RADIUS : opening <= blocksUpTo;
+}
+
+/** A shutting gate opens again when its leaves would meet a person within this time, before a client can predict the contact (tuning). */
+const GATE_SENSE_TICKS = Math.round(0.25 * TICK_RATE);
+
+const meets = (box: BarrierBox, at: Vec3): boolean => at.x + PLAYER_RADIUS > box.minX && at.x - PLAYER_RADIUS < box.maxX
+  && at.z + PLAYER_RADIUS > box.minZ && at.z - PLAYER_RADIUS < box.maxZ && at.y + STAND_HEIGHT > box.minY && at.y < box.maxY;
+
+const shutsOn = (def: BarrierDef, state: BarrierState, people: readonly Vec3[], tick: number): boolean =>
+  barrierOpening(def, state, tick) > 0 && gateLeaves(def, state, tick + GATE_SENSE_TICKS).some((leaf) => people.some((at) => meets(leaf, at)));
 
 /** Turns it towards open or shut from wherever it is now. */
 function headed(def: BarrierDef, state: BarrierState, open: boolean, tick: number): BarrierState {
@@ -175,6 +206,8 @@ export function sealBarrier(def: BarrierDef, state: BarrierState, sealed: boolea
 export interface BarrierInput {
   /** Everybody standing, people and zombies. */
   readonly bodies: readonly Vec3[];
+  /** The people among them. A gate never shuts on one; a zombie in the gap does not hold it open. */
+  readonly people: readonly Vec3[];
   /** Zombies clawing this tick. */
   readonly clawing: readonly Vec3[];
   readonly powered: boolean;
@@ -197,6 +230,7 @@ export function stepBarrier(def: BarrierDef, state: BarrierState, input: Barrier
     return { state: state.open && tick - state.sensed > AUTO_HOLD_TICKS ? headed(def, state, false, tick) : state, broken: false };
   }
   if (!state.open) {
+    if (def.kind === 'gate' && shutsOn(def, state, input.people, tick)) return { state: headed(def, state, true, tick), broken: false };
     if (!BARRIER_RULES[def.kind].breakable) return { state, broken: false };
     const box = barrierBox(def);
     const hands = input.clawing.filter((at) => claws(box, def, at)).length;

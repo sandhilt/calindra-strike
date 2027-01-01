@@ -1,4 +1,4 @@
-import { barrierBlocks, barrierBox, restingBarrier, type BarrierBox, type BarrierDef, type BarrierState } from './base/barriers.ts';
+import { barrierBlocks, barrierBox, gateLeaves, restingBarrier, type BarrierBox, type BarrierDef, type BarrierState } from './base/barriers.ts';
 import { PLAYER_RADIUS } from './constants.ts';
 import { LIFT_DOOR_HEIGHT_UNITS, liftCab, liftDoorOpen, parkedTrip, type Lift, type LiftCab, type LiftDoor, type LiftTrip } from './lift.ts';
 import { rayAabb } from './math.ts';
@@ -38,13 +38,21 @@ interface DoorSlot {
   at: number;
 }
 
+type Bounds = readonly number[];
+
 interface BarrierSlot {
   def: BarrierDef;
-  bounds: readonly number[];
+  /** Its place in `MapDef.barriers`. */
+  index: number;
+  /** Which leaf of a gate it is, or null for a barrier that is one box. */
+  leaf: 0 | 1 | null;
+  bounds: Bounds;
   /** Offsets of its six numbers in the solids and the bullets arrays. */
   solidAt: number;
   bulletAt: number;
 }
+
+const boundsOf = (box: BarrierBox): Bounds => [box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ];
 
 /** What a shut door, a grille, the parked helicopter or a wreck is made of, for a bullet. */
 const BARRIER_MAT: Mat = 'metal';
@@ -90,22 +98,19 @@ export class CollisionWorld {
     this.trips = map.lifts.map(parkedTrip);
     const barriers = map.barriers ?? [];
     this.barrierStates = barriers.map(restingBarrier);
-    this.barrierSlots = barriers.map((def, i) => {
-      const { minX, minY, minZ, maxX, maxY, maxZ } = barrierBox(def);
-      return {
-        def, bounds: [minX, minY, minZ, maxX, maxY, maxZ],
-        solidAt: (solid.length + doorways.length + i) * 6, bulletAt: (bullet.length + i) * 6,
-      };
-    });
-    const walls = solid.length + doorways.length + barriers.length;
-    this.hulkSlots = { solidAt: walls * 6, bulletAt: (bullet.length + barriers.length) * 6, count: map.rescue ? HULK_SLOTS : 0 };
+    this.barrierSlots = barriers
+      .flatMap((def, index) => (def.kind === 'gate' ? [0, 1] as const : [null]).map((leaf) => ({ def, index, leaf, bounds: boundsOf(barrierBox(def)) })))
+      .map((slot, i) => ({ ...slot, solidAt: (solid.length + doorways.length + i) * 6, bulletAt: (bullet.length + i) * 6 }));
+    const slots = this.barrierSlots.length;
+    const walls = solid.length + doorways.length + slots;
+    this.hulkSlots = { solidAt: walls * 6, bulletAt: (bullet.length + slots) * 6, count: map.rescue ? HULK_SLOTS : 0 };
     this.mapSolids = new Float64Array((walls + this.hulkSlots.count) * 6);
-    this.mapBullets = new Float64Array((bullet.length + barriers.length + this.hulkSlots.count) * 6);
+    this.mapBullets = new Float64Array((bullet.length + slots + this.hulkSlots.count) * 6);
     solid.forEach((b, i) => this.mapSolids.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6));
     this.solids = this.mapSolids;
     bullet.forEach((b, i) => this.mapBullets.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6));
     this.bullets = this.mapBullets;
-    this.mapBulletMats = [...bullet.map((b) => b.mat), ...Array.from({ length: barriers.length + this.hulkSlots.count }, () => BARRIER_MAT)];
+    this.mapBulletMats = [...bullet.map((b) => b.mat), ...Array.from({ length: slots + this.hulkSlots.count }, () => BARRIER_MAT)];
     this.bulletMats = this.mapBulletMats;
     const panes = map.boxes.filter((b) => b.visible && b.shootThrough && isPane(surfaceOf(b.mat)));
     this.panes = new Float64Array(panes.length * 6);
@@ -169,10 +174,19 @@ export class CollisionWorld {
   }
 
   /** The boxes of the barriers that block right now. */
-  *shutBarriers(): Generator<readonly number[]> {
-    for (const [i, { def, bounds }] of this.barrierSlots.entries()) {
-      if (!this.doorsHeldOpen && barrierBlocks(def, this.barrierStates[i], this.tick)) yield bounds;
+  *shutBarriers(): Generator<Bounds> {
+    for (const slot of this.barrierSlots) {
+      const bounds = this.blockedBy(slot);
+      if (bounds) yield bounds;
     }
+  }
+
+  /** Where a barrier's box blocks right now, or null when it lets people and shots through. */
+  private blockedBy({ def, index, leaf, bounds }: BarrierSlot): Bounds | null {
+    if (this.doorsHeldOpen) return null;
+    const state = this.barrierStates[index];
+    if (leaf !== null) return boundsOf(gateLeaves(def, state, this.tick)[leaf]);
+    return barrierBlocks(def, state, this.tick) ? bounds : null;
   }
 
   /** Runs `build` with every doorway open, for code that maps the walkable space (the bots' grid) rather than moving in it. */
@@ -194,8 +208,9 @@ export class CollisionWorld {
       this.mapSolids.set(bounds, at);
       if (this.solids !== this.mapSolids) this.solids.set(bounds, at);
     }
-    for (const [i, { def, bounds, solidAt, bulletAt }] of this.barrierSlots.entries()) {
-      const box = !this.doorsHeldOpen && barrierBlocks(def, this.barrierStates[i], this.tick) ? bounds : PARKED;
+    for (const slot of this.barrierSlots) {
+      const { solidAt, bulletAt } = slot;
+      const box = this.blockedBy(slot) ?? PARKED;
       this.mapSolids.set(box, solidAt);
       this.mapBullets.set(box, bulletAt);
       if (this.solids !== this.mapSolids) this.solids.set(box, solidAt);

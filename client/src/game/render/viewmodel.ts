@@ -65,6 +65,8 @@ const KNOB = new THREE.Vector3();
 const GRIP_HAND = new THREE.Vector3(0.2, -2, 0.6);
 const HAND_OFFSET = new THREE.Vector3();
 const LOADER_AT = new THREE.Vector3();
+/** How fast a gun lowered for a high hand comes back once the hand is down (tuning value). */
+const HAND_DROP_RELEASE_UNITS_PER_S = 18;
 /** How far a bolt-action gun is brought toward the centre while its bolt is worked, so the hand on the handle is in view. */
 const BOLT_PRESENT = { leftUnits: 3.5, upUnits: 3 } as const;
 /** The right shoulder, in hammer units from the fist, out along the forearm: the hammer arm swings about it. */
@@ -836,7 +838,8 @@ export class ViewModel {
       // Both guns of a pair show their own magazine, so each indicator follows the same rounds.
       if (this.model.pistols) for (const gun of this.model.pistols) this.lightAmmo(gun.rig);
       else this.lightAmmo(this.model.rig);
-      if (p.reloadElapsed >= 0 && this.stance.framesView) this.keepInFrame(Math.max(reload.tilt, riseTilt));
+      if (p.reloadElapsed >= 0 && this.stance.framesView) this.keepInFrame(Math.max(reload.tilt, riseTilt), dt);
+      else this.handDropNow = 0;
       this.poseSleeves();
     }
 
@@ -846,12 +849,15 @@ export class ViewModel {
     }
   }
 
+  /** How far the gun is lowered for a high hand in this reload, in view units. */
+  private handDropNow = 0;
+
   /**
    * Keeps a hand on the gun inside the view and every glove and magazine at least `MIN_EYE_UNITS` from the eye, by moving the
    * whole weapon: up for the first, away along its line of sight for the second. A hand that climbs too high brings the weapon down
    * with it (`handDrop`), as far as the gun hand stays in the view. The first two grow from nothing with the reload's tilt.
    */
-  private keepInFrame(tilt: number): void {
+  private keepInFrame(tilt: number, dt: number): void {
     const weight = THREE.MathUtils.clamp(tilt / FRAMING_TILT, 0, 1);
     if (!this.model || this.model.family === 'melee') return;
     this.camera.updateMatrixWorld(true);
@@ -876,8 +882,10 @@ export class ViewModel {
       // Only what is in the view: a magazine far out to the side or below is not seen, however near.
       if (FRAMED_BOX.max.y > lowerEdgeY(-FRAMED_BOX.min.z)) nearest = Math.min(nearest, -FRAMED_BOX.max.z);
     }
+    // A hand that falls away at once would let the gun bounce back up, so the drop wears off at its own pace.
+    this.handDropNow = Math.max(drop, this.handDropNow - HAND_DROP_RELEASE_UNITS_PER_S * dt);
     // The drop is zero until a hand climbs, so it needs no easing in; the lift does.
-    if (Number.isFinite(lift)) this.holder.position.y += lift > 0 ? lift * weight : Math.max(lift, -drop);
+    if (Number.isFinite(lift)) this.holder.position.y += lift > 0 ? lift * weight : Math.max(lift, -this.handDropNow);
     if (nearest < MIN_EYE_UNITS) this.holder.position.z -= (MIN_EYE_UNITS - nearest) * weight;
   }
 

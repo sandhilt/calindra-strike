@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AUTO_HOLD_TICKS, BARRIER_HEALTH_SECONDS, BTN, CARD_HOLD_TICKS, CollisionWorld, NO_JAMS, PLAYER_RADIUS, STAND_HEIGHT, TICK_RATE, WEAPON,
-  applyCmd, barrierBlocks, barrierOpening, barrierRows, barriersFromRows, createPlayerState, getMaps, inBarrierReach, inYard, restingBarrier,
+  applyCmd, barrierBlocks, barrierOpening, barrierRows, barriersFromRows, createPlayerState, gateLeaves, getMaps, inBarrierReach, inYard, restingBarrier,
   sealBarrier, spawnState, stepBarrier, useBarrier, type BarrierDef, type BarrierState, type BarrierUser, type CardId, type Vec3,
 } from '../src/index.ts';
 
@@ -207,6 +207,14 @@ test('a gate opens again instead of shutting on a person, and a zombie does not 
   const late = { x: gate.x, y: 0, z: gate.z };
   const halfway = run(gate, shutting, 0, 60, {}).state;
   assert.ok(run(gate, halfway, 60, shutFully, { people: [late] }).state.open, 'somebody who walks in while it shuts');
+});
+
+test('a client puts the leaves of a turned-back gate where the server has them', () => {
+  const gate = BASE_GATES[0];
+  const turned: BarrierState = { ...restingBarrier(gate), open: false, since: 0, from: 0.50499 };
+  const [seen] = barriersFromRows([gate], JSON.parse(JSON.stringify(barrierRows([gate], [turned], 10))));
+  const gap = Math.abs(gateLeaves(gate, turned, 10)[0].maxZ - gateLeaves(gate, seen, 10)[0].maxZ);
+  assert.ok(gap < 0.01, `${gap} units apart`);
 });
 
 test('both gates of the base open onto the desert, and only the gates do', () => {

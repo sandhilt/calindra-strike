@@ -250,13 +250,15 @@ export function stepBarrier(def: BarrierDef, state: BarrierState, input: Barrier
 export type BarrierRow = readonly [index: number, flags: number, since: number, from: number];
 const ROW_OPEN = 1;
 const ROW_SEALED = 2;
+/** Steps of `from` on the wire. A hundredth put a turned-back gate leaf over a unit away from the server's, which the client collides with. */
+const FROM_STEPS = 1e5;
 
 export function barrierRows(defs: readonly BarrierDef[], states: readonly BarrierState[], tick: number): BarrierRow[] {
   return defs.flatMap((def, i): BarrierRow[] => {
     const state = states[i];
     const settled = barrierOpening(def, state, tick) === (BARRIER_RULES[def.kind].startsOpen ? 1 : 0);
     if (settled && state.open === BARRIER_RULES[def.kind].startsOpen && !state.sealed) return [];
-    return [[i, (state.open ? ROW_OPEN : 0) | (state.sealed ? ROW_SEALED : 0), state.since, Math.round(state.from * 100) / 100]];
+    return [[i, (state.open ? ROW_OPEN : 0) | (state.sealed ? ROW_SEALED : 0), state.since, Math.round(state.from * FROM_STEPS) / FROM_STEPS]];
   });
 }
 

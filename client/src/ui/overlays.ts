@@ -744,6 +744,7 @@ export class Overlays {
 
   /** Small "reconnecting" panel while the client retries on its own. */
   reconnecting(text: string | null, onBack?: () => void): void {
+    this.hideReturn();
     if (!text) {
       this.reconnectEl?.remove();
       this.reconnectEl = null;
@@ -764,6 +765,7 @@ export class Overlays {
   }
 
   disconnected(reason: string, onBack: () => void): void {
+    this.hideReturn();
     this.menu.querySelector<HTMLDialogElement>('.binding-capture[open]')?.close();
     this.root.append(
       h('div', { class: 'overlay' }, [

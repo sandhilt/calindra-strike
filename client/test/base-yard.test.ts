@@ -37,3 +37,16 @@ test('no cooling tower stands where a player can walk: each one is wholly beyond
   assert.ok(towers.length > 0);
   assert.equal(towers.filter((p) => Math.abs(p.x) > maxX || Math.abs(p.z) > maxZ).length, towers.length);
 });
+
+test('disposal frees each material once, the one two meshes share included', () => {
+  const view = new BaseYardView(map.boxes);
+  const freed = new Map<THREE.Material, number>();
+  view.group.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || freed.has(o.material)) return;
+    freed.set(o.material, 0);
+    o.material.addEventListener('dispose', () => freed.set(o.material, freed.get(o.material)! + 1));
+  });
+  view.dispose();
+  assert.ok(freed.size > 0);
+  assert.deepEqual([...freed.values()], [...freed.values()].map(() => 1));
+});

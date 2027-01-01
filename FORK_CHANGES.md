@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2027-01-01
+
+- The hazard loops (leak, sprinkler, cable) and the cold, fire and shock screen edges of the Base Militar stop on the podium. The armoury board stays drawn while any of its guns is, and the yard view frees its shared material once. Client only.
+
 ### 2026-12-30
 
 - The zombie line and `main` are joined. `PROTOCOL_VERSION` is 68: the zombie maps and mode had 66 and the frozen fountain steps of `main` had 67, and a client of either one lacks what the other added. Bots and `move_to` pick the floor of a goal with `NavGrid.goalNode`; a bot goal with no node within 72 units on its floor still looks farther on that floor (`nearestOnFloor`) before it takes another one.

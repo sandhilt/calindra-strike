@@ -353,7 +353,7 @@ interface SteamPuff {
 export class BaseYardView {
   readonly group = new THREE.Group();
   private readonly puffs: SteamPuff[] = [];
-  private readonly materials: THREE.Material[] = [];
+  private readonly materials = new Set<THREE.Material>();
   private readonly dishes: THREE.Mesh[] = [];
   private readonly puffTexture = createPuffTexture();
   private readonly geometries: THREE.BufferGeometry[] = [];
@@ -429,7 +429,7 @@ export class BaseYardView {
   private addDishes(): void {
     const geometry = dishGeometry();
     const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.3, side: THREE.DoubleSide });
-    this.materials.push(material);
+    this.materials.add(material);
     for (const side of SIDES) {
       const place = placeOn(side, 1000, 330, -240);
       const dish = new THREE.Mesh(geometry, material);
@@ -447,7 +447,7 @@ export class BaseYardView {
     this.geometries.push(geometry);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
-    this.materials.push(material);
+    this.materials.add(material);
     this.group.add(mesh);
   }
 }

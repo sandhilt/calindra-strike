@@ -325,3 +325,20 @@ test('quality changes drop all transparent layers, disposal frees owned resource
     assert.equal(count, 1, String(resource.type));
   }
 });
+
+test('the armoury board stays while any of its guns shows', (t) => {
+  const view = new RewardsView(places);
+  t.after(() => view.dispose());
+  const armoury = places.lockers.filter((locker) => !locker.barracks);
+  const { x, y } = armoury[0].at;
+  const ends = [Math.min(...armoury.map(({ at }) => at.z)), Math.max(...armoury.map(({ at }) => at.z))];
+  let some = 0;
+  for (let z = ends[0] - 1300; z <= ends[1] + 1300; z += 20) {
+    view.update(decode({ a: 1 }), frame, { x, y, z });
+    const names = drawn(view);
+    const guns = places.lockers.filter((locker, i) => !locker.barracks && names.includes(`reward-gun-${i}-${locker.weapon}`)).length;
+    assert.equal(names.includes('reward-board'), guns > 0, `z ${z}, ${guns} guns`);
+    if (guns > 0 && guns < armoury.length) some++;
+  }
+  assert.ok(some > 0, 'some eyes see only part of the guns');
+});

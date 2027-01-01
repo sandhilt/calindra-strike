@@ -93,6 +93,7 @@ export class HazardLoops {
     }
   }
 
+  /** Stops every loop. A later `update` starts them again, so the podium uses it too. */
   dispose(): void {
     for (const loop of this.loops.values()) loop.stop();
     this.loops.clear();

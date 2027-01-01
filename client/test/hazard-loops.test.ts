@@ -63,3 +63,19 @@ test('a loop starts for each source in reach and stops when its hazard ends', ()
   assert.deepEqual(stopped.sort(), ['a', 'b']);
   loops.dispose();
 });
+
+test('a stopped set of loops starts again on the next match', () => {
+  const started: string[] = [];
+  const stopped: string[] = [];
+  const loops = new HazardLoops((s) => {
+    started.push(s.id);
+    return { stop: () => stopped.push(s.id) };
+  });
+  const listener = { x: 0, y: 0, z: 0 };
+  loops.update(1, listener, [source('a', 10)]);
+  loops.dispose();
+  assert.deepEqual(stopped, ['a']);
+  loops.update(1, listener, [source('a', 10)]);
+  assert.deepEqual(started, ['a', 'a']);
+  loops.dispose();
+});

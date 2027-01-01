@@ -3276,6 +3276,7 @@ export class ClientGame {
     this.sfx.fanfare();
     this.sfx.setWind(0);
     this.sfx.silenceWeather();
+    this.hazardLoops.dispose();
     // The podium stops the per-frame updates, so a match that ends mid eruption must give the song its usual pace here.
     this.sfx.setEruptionTension(0);
     const next = info.next ? `${getMap(info.next.map).name} · ${MODE_LABEL[info.next.mode]}` : '';
@@ -4103,6 +4104,7 @@ export class ClientGame {
     if (this.podiumActive) {
       this.burnEdge?.set(0, 0);
       this.sickOverlay?.set(null);
+      this.hazardEdgeOverlay?.set(NO_EDGES);
       this.podium.update(dt);
       this.podium.render(this.renderer);
       const left = Math.max(0, Math.ceil((this.match.endsAt - this.serverNow()) / 1000));

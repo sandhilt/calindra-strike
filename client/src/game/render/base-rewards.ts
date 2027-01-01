@@ -228,12 +228,13 @@ export class RewardsView {
     let count = 0;
     const pose = this.pose;
     pose.scale.setScalar(1);
+    let boardNear = false;
     for (let i = 0; i < this.guns.length; i++) {
       const { at, barracks } = this.places.lockers[i];
       const gun = this.guns[i];
       const near = distance(at, eye) <= (barracks ? RANGE_UNITS : ARMOURY_RANGE_UNITS);
       gun.visible = near && (picture.active || !!barracks) && picture.lockers[i] === 0;
-      if (!barracks) this.board.visible = near;
+      if (!barracks && near) boardNear = true;
       if (!near || !barracks) continue;
       pose.rotation.y = gun.rotation.y;
       pose.position.copy(at);
@@ -242,6 +243,7 @@ export class RewardsView {
       this.lockers.setMatrixAt(count++, pose.matrix);
     }
     showBatch(this.lockers, count);
+    this.board.visible = boardNear;
     for (let i = 0; i < this.caches.length; i++) {
       const { open, closed } = this.caches[i];
       const { at, kind } = this.places.caches[i];

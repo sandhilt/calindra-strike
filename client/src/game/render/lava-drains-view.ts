@@ -43,7 +43,8 @@ interface Smoke {
 
 interface Flow {
   readonly streams: THREE.InstancedMesh;
-  readonly streamList: readonly DrainStream[];
+  /** Each stream with the index of its grate. */
+  readonly streamList: readonly { readonly stream: DrainStream; readonly drain: number }[];
   readonly material: THREE.Material;
 }
 
@@ -181,14 +182,14 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
   const ironCounts = layouts.map((l) => l.rim.length + l.bars.length);
   const quiet: DrainClock = { floodMs: null, sinceFloodMs: Infinity, ranMs: 0, nowMs: 0 };
   const looks: DrainLook[] = drains.map(() => drainLookInto({ heat: 0, falling: 0, sink: 1, smoke: 0, glow: 0 }, quiet, 0));
-  // The fall and the soot run on the flood's end, the same for every grate, so any one look serves them.
+  // The soot shares one material, so the first grate's look serves every grate.
   const look = looks[0];
   let moves = false;
   let flow: Flow | null = null;
   let smoke: Smoke | null = null;
 
   const makeFlow = (): Flow => {
-    const streamList = layouts.flatMap((layout) => drainStreams(layout));
+    const streamList = layouts.flatMap((layout, drain) => drainStreams(layout).map((stream) => ({ stream, drain })));
     const streamMaterial = new THREE.ShaderMaterial({
       uniforms: { uTop: { value: DRAIN_STREAM_TOP_UNITS } },
       vertexShader: STREAM_VERTEX,
@@ -221,9 +222,10 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
   };
 
   // Each stream is written from the fall's share, so it breaks and ends at its own moment.
-  const writeStreams = (flowing: Flow, sink: number): void => {
-    flowing.streamList.forEach((stream, i) => {
-      const shape = streamShape(stream, sink);
+  const writeStreams = (flowing: Flow): void => {
+    flowing.streamList.forEach(({ stream, drain }, i) => {
+      // A grate the flood never reached has nothing to drain.
+      const shape = looks[drain].falling > 0 ? streamShape(stream, looks[drain].sink) : null;
       if (!shape) place(flowing.streams, i, 0, 0, 0, 0, 0, 0);
       else place(flowing.streams, i, stream.x, (shape.bottom + DRAIN_STREAM_TOP_UNITS) / 2, stream.z, stream.sx * shape.scale, DRAIN_STREAM_TOP_UNITS - shape.bottom, stream.sz * shape.scale);
     });
@@ -255,10 +257,10 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
     object,
     update() {
       if (!flow) return;
-      const falling = look.falling > 0;
+      const falling = looks.some((each) => each.falling > 0);
       flow.streams.visible = falling;
       if (!falling) return;
-      writeStreams(flow, look.sink);
+      writeStreams(flow);
     },
     setQuality(next) {
       applyQuality(next);

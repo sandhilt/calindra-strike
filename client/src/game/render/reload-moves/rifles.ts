@@ -5,7 +5,7 @@ import type { GunMove, MoveKey, MovesTrack, PartMove } from '../reload-track.ts'
  * Rifle choreography, keyed by reload style. Look only: the reload time, the cues and every rule stay as `reload-style.ts` and
  * `reload-anim.ts` have them. Gun angles are radians (pitch +: muzzle up, roll about the barrel), lengths model units (see `reload-track.ts`).
  *
- * Each track says what makes its gun's reload its own: the Forja rolls left and punches its side handle, the Berserker knocks the
+ * Each track says what makes its gun's reload its own: the Forja stays low and has the pin on its left drawn to the rear, the Berserker knocks the
  * empty out forward and racks from under the gun, the Heimdall throws the magazine with a wrist jerk and slaps the bolt catch,
  * the Tyr sets the barrel on the shoulder and racks from above, the Freyr lies on its side and has its top handle pulled, the Vidar
  * points up and has the magazine slapped in from behind, the Odin flips a clamped pair of magazines.
@@ -17,22 +17,26 @@ const key = (k: MoveKey): MoveKey => k;
 const SEATED: PartMove = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
 const LEVEL: GunMove = { roll: 0, pitch: 0, yaw: 0, side: 0, up: 0, toward: 0 };
 
-/** Forja R7: the gun rolls left so the well turns to the hand, and a fist strikes the side handle once the fresh magazine is in. */
+/** Forja R7: held low, out to its own side and a little farther from the eye, so the middle of the view stays clear. */
+const R7_LOW: GunMove = { up: -3, side: -4, toward: -6 };
+/**
+ * Forja R7: the gun rolls left so the well turns to the hand. Once the fresh magazine is in, it turns its left side to the eye and
+ * the hand takes the pin there, draws it all the way back and lets it fly home.
+ */
 const r7: MovesTrack = {
   keys: [
-    key({ phase: 'out', at: 0.15, gun: { roll: 0.35, side: 2 } }),
-    key({ phase: 'out', at: 0.6, gun: { roll: 0.35, side: 2 } }),
-    key({ phase: 'in', at: 0.2, gun: { roll: 0.35, side: 2 } }),
-    key({ phase: 'in', at: 0.5, gun: { roll: 0, side: 0 } }),
-    // The handle side turns to the eye for the strike, which also keeps the striking forearm clear of the other one.
-    key({ phase: 'in', at: 0.9, gun: { yaw: 0 } }),
-    key({ phase: 'bolt', at: 0.3, gun: { yaw: 0.9 } }),
-    key({ phase: 'bolt', at: 0.7, gun: { yaw: 0.9 } }),
-    key({ phase: 'bolt', at: 0.95, gun: { yaw: 0 } }),
-    key({ phase: 'bolt', at: 0.42, support: { x: 0, y: 0, z: 0 } }),
-    key({ phase: 'bolt', at: 0.6, support: { x: 4.5, y: -1, z: 11 } }),
-    key({ phase: 'bolt', at: 0.68, support: { x: 4.5, y: -1, z: 11 } }),
-    key({ phase: 'bolt', at: 0.9, support: { x: 0, y: 0, z: 0 } }),
+    key({ phase: 'out', at: 0.15, gun: { roll: 0.35 } }),
+    key({ phase: 'out', at: 0.16, gun: R7_LOW }),
+    key({ phase: 'in', at: 0.2, gun: { roll: 0.35 } }),
+    key({ phase: 'in', at: 0.5, gun: { roll: 0 } }),
+    key({ phase: 'in', at: 0.8, gun: { roll: 0, yaw: 0 } }),
+    key({ phase: 'bolt', at: 0.26, gun: { yaw: 0.56, roll: -0.06 } }),
+    // The gun leans into the pull and rocks back as the pin is let go.
+    key({ phase: 'bolt', at: 0.52, gun: { yaw: 0.59, roll: -0.16 } }),
+    key({ phase: 'bolt', at: 0.63, gun: { yaw: 0.53, roll: 0.02 } }),
+    key({ phase: 'bolt', at: 0.68, gun: R7_LOW }),
+    key({ phase: 'bolt', at: 0.72, gun: { yaw: 0.53 } }),
+    key({ phase: 'bolt', at: 0.98, gun: LEVEL }),
   ],
 };
 

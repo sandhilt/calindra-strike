@@ -225,3 +225,27 @@ test('a grate a cut short flood never reached stays cold', () => {
   assert.deepEqual(at({ sinceFloodMs: 1000, ranMs: ARRIVAL_MS - 1 }), at({}));
   assert.equal(at({ sinceFloodMs: 1000, ranMs: ARRIVAL_MS }).heat, 1);
 });
+
+test('lava falls only through the grates a cut short flood had reached', () => {
+  const map = getMaps().find((m) => lavaDrains(m).length > 0)!;
+  const drains = lavaDrains(map);
+  const view = buildLavaDrains(drains, QUALITY.high, undefined)!;
+  const streams = view.object.getObjectByName('lavaDrainStream') as THREE.InstancedMesh;
+  const drawn = (i: number) => {
+    const matrix = new THREE.Matrix4();
+    streams.getMatrixAt(i, matrix);
+    return matrix.elements[0] !== 0;
+  };
+  const firstGrate = drainStreams(drainLayout(drains[0])).length;
+  const near = (x: number, z: number) => Math.hypot(x - drains[0].x, z - drains[0].z) < 200;
+  const ended = { floodMs: null, sinceFloodMs: DRAIN_HOLD_MS + 100, ranMs: 3600, nowMs: 0 };
+  view.setDrains(ended, (x, z) => (near(x, z) ? 1000 : 5000));
+  view.update(1 / 60);
+  assert.ok(streams.visible && drawn(0) && drawn(firstGrate - 1));
+  assert.equal(drawn(streams.count - 1), false, 'the far grate stays dry');
+  // The other way round: the first grate dry, the far one draining.
+  view.setDrains(ended, (x, z) => (near(x, z) ? 5000 : 1000));
+  view.update(1 / 60);
+  assert.ok(streams.visible && drawn(streams.count - 1));
+  assert.equal(drawn(0), false);
+});

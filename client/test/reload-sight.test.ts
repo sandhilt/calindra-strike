@@ -23,6 +23,8 @@ const WRIST_UNITS = 6;
 const ON_GUN_UNITS = 2;
 /** No hand climbs past this height on the screen (0 the crosshair, 1 the top edge; tuning value): higher, its arm reads too long. */
 const HIGHEST_HAND = 0.1;
+/** The most a gun rises in one tick of its reload, in view units (tuning value). */
+const HIGHEST_RISE_UNITS = 0.8;
 /** Where the glove of the hand that holds a gun is built, in the gun's frame (`GRIP_HAND` in `viewmodel.ts`). */
 const GRIP = new THREE.Vector3(0.2, -2, 0.6);
 
@@ -184,6 +186,18 @@ test('no hand climbs over the middle of the view, whatever its reload does', (t)
       assert.ok(at.y <= HIGHEST_HAND, `${def.tag} moment ${moment}: a hand is at ${at.y.toFixed(2)}`);
     }
   });
+});
+
+test('a gun lowered for a high hand does not bounce back when the hand drops away', (t) => {
+  const last = new Map<string, number>();
+  everyReload(t, (def, moment, view) => {
+    if (def.tag !== 'CORVOS') return;
+    const height = view['holder'].position.y;
+    const rise = height - (last.get(def.tag) ?? height);
+    assert.ok(rise <= HIGHEST_RISE_UNITS, `${def.tag} tick ${moment}: the gun rises ${rise.toFixed(2)} units at once`);
+    last.set(def.tag, height);
+  }, (total) => total);
+  assert.ok(last.has('CORVOS'));
 });
 
 test('a hand stays on the gun, in the view, through the whole reload', (t) => {

@@ -47,6 +47,8 @@ const mats = {
   // Glossy toy plastic of the squeaky hammer the Carrapeta Dourada skin swings.
   toyRed: new THREE.MeshStandardMaterial({ color: '#e0261b', roughness: 0.35 }),
   toyYellow: new THREE.MeshStandardMaterial({ color: '#ffd21f', roughness: 0.35 }),
+  // The inside of a slot cut in a receiver: near black, so it reads as a hole on the gunmetal and on the gold.
+  slot: new THREE.MeshStandardMaterial({ color: '#07080a', roughness: 0.9 }),
   pipOff: new THREE.MeshStandardMaterial({ color: '#17191c', roughness: 0.6 }),
   // The ammo indicator: a dark track with lit pips on its top face. The pips and the track share that plane with the receiver, so they
   // pull toward the eye the way the rune engravings do.
@@ -1307,6 +1309,19 @@ function clampPair(mag: THREE.Group): void {
 const TOP_HANDLE_WIDTH_UNITS = 5.6;
 const TOP_HANDLE_RISE_UNITS = 0.25;
 
+/** How far a rifle's charging handle travels, in model units (tuning value). */
+const HANDLE_PULL_UNITS = 4.5;
+/** Where the Forja R7's pin rests and how far its slot reaches round it, in model units (tuning values). */
+const PIN_REST_Z = -5.4;
+const PIN_SLOT_EDGE_UNITS = 0.55;
+
+/** A round pin with a knob, standing out of a dark slot on the left face of the receiver. The slot is as long as its travel. */
+function leftPin(g: THREE.Group, handle: THREE.Group, face: number, y: number): void {
+  bx(g, 0.1, PIN_SLOT_EDGE_UNITS * 2, HANDLE_PULL_UNITS + PIN_SLOT_EDGE_UNITS * 2, mats.slot, face - 0.02, y, PIN_REST_Z + HANDLE_PULL_UNITS / 2);
+  cyl(handle, 0.42, 2.2, mats.steel, face - 0.8, y, PIN_REST_Z).rotation.set(0, 0, Math.PI / 2);
+  cyl(handle, 0.72, 0.8, mats.steel, face - 1.7, y, PIN_REST_Z).rotation.set(0, 0, Math.PI / 2);
+}
+
 function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['rifle']): void {
   modelBox(g, geometry.receiver, mats.gun);
   modelBox(g, geometry.handguard, mats[geometry.furniture]);
@@ -1352,20 +1367,23 @@ function buildRifle(g: THREE.Group, rig: ReloadRig, geometry: GeometryByFamily['
     else carryHandle(g, optic, [geometry.receiver, geometry.handguard], rig.sightTop);
   }
   const rifleHandle = part(g, 0, 0, 0);
-  const { topHandle } = geometry;
-  const [, receiverHeight, , receiverY] = geometry.receiver;
+  const { topHandle, leftPinY } = geometry;
+  const [receiverWidth, receiverHeight, , receiverY] = geometry.receiver;
   // Kept below the sight line: it rests on the receiver's top, sunk a little so no face is shared.
   const handleY = receiverY + receiverHeight / 2 + TOP_HANDLE_RISE_UNITS;
-  if (topHandle === undefined) bx(rifleHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
+  if (leftPinY !== undefined) leftPin(g, rifleHandle, -receiverWidth / 2, leftPinY);
+  else if (topHandle === undefined) bx(rifleHandle, 1.3, 1.1, 3, mats.steel, 1.9, 2.6, -5);
   else bx(rifleHandle, TOP_HANDLE_WIDTH_UNITS, 0.7, 1.8, mats.lime, 0, handleY, topHandle);
   rig.bolt = rifleHandle;
   // The handle sits between both hands: the supporting hand reaches it over the magazine well, and a bullpup's shooting hand
   // can come off the grip for it instead. It lifts into its notch on the guns whose style draws it that way.
-  const grip = topHandle === undefined ? [2.4, 2.6, -5] as const : [-TOP_HANDLE_WIDTH_UNITS / 2 - 0.8, handleY, topHandle] as const;
+  // The glove takes the pin from under it, so the pin shows above the hand from the eye.
+  const grip = leftPinY !== undefined ? [-receiverWidth / 2 - 1.2, leftPinY - 2.5, PIN_REST_Z + 0.8] as const
+    : topHandle === undefined ? [2.4, 2.6, -5] as const : [-TOP_HANDLE_WIDTH_UNITS / 2 - 0.8, handleY, topHandle] as const;
   rig.supportBoltGrip = new THREE.Vector3(...grip);
   rig.boltGrip = new THREE.Vector3(...grip);
   rig.boltLift = HANDLE_NOTCH_UNITS;
-  rig.boltPull.set(0, 0, 4.5);
+  rig.boltPull.set(0, 0, HANDLE_PULL_UNITS);
 }
 
 export function buildWeapon(id: WeaponId, beltLinks = 0, skin: WeaponSkin = 'standard'): WeaponModel {

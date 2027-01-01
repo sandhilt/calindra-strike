@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RELOAD_CUE_AT, WEAPON, WEAPONS, reloadCursor, reloadTotalTicks, weaponDef } from '@calindra-strike/shared';
+import { RELOAD_CUE_AT, WEAPON, WEAPONS, type WeaponId, reloadCursor, reloadTotalTicks, weaponDef } from '@calindra-strike/shared';
 import { ReloadPlayback } from '../src/game/reload-playback.ts';
 import { RESTING_RELOAD_POSE, type ReloadPose, boltCyclePose, reloadMechanism, reloadPose, shellPickupOf } from '../src/game/render/reload-anim.ts';
 import { playReloadCue } from '../src/game/reload-sounds.ts';
@@ -15,6 +15,25 @@ test('a rifle reload fires clip out, clip in and bolt once each, in order', () =
   for (let tick = 1000; tick <= 1000 + def.reloadTicks; tick++) heard.push(...playback.due(tick));
   assert.deepEqual(heard, ['out', 'in', 'bolt']);
   assert.deepEqual(playback.due(5000), []);
+});
+
+test('the Forja R7 sounds its pin as the hand draws it, and a gun without a time of its own keeps the shared one', () => {
+  const boltShareOf = (id: WeaponId): number => {
+    const def = weaponDef(id);
+    const timing = def.reloadTiming;
+    assert.ok(timing?.kind === 'magazine');
+    const playback = new ReloadPlayback();
+    playback.begin(def, 0, 0);
+    let tick = 0;
+    while (!playback.due(tick).includes('bolt')) tick++;
+    return (tick - timing.outTicks - timing.inTicks) / timing.boltTicks;
+  };
+  const style = reloadMechanism(WEAPON.RIFLE);
+  assert.ok(style.kind === 'magazine');
+  const [drawFrom, drawTo] = style.action.work;
+  const heard = boltShareOf(WEAPON.RIFLE);
+  assert.ok(heard > drawFrom && heard < drawTo, `heard at ${heard}`);
+  assert.ok(boltShareOf(WEAPON.SMG) < 0.12);
 });
 
 test('the Azeitadora drum opens, stays open while loading and closes to lock', () => {
@@ -93,7 +112,9 @@ test('the pose is at rest outside a reload and moves the magazine and bolt insid
   assert.ok(at(timing.outTicks * 0.8).magDrop > 0.5);
   const seated = at(timing.outTicks + timing.inTicks - 1);
   assert.ok(seated.spareLift < 0.05);
-  const racking = at(timing.outTicks + timing.inTicks + timing.boltTicks * 0.35);
+  const style = reloadMechanism(WEAPON.RIFLE);
+  assert.ok(style.kind === 'magazine');
+  const racking = at(timing.outTicks + timing.inTicks + timing.boltTicks * style.action.work[1]);
   assert.ok(racking.boltPull > 0.9);
   assert.equal(at(timing.outTicks + timing.inTicks + timing.boltTicks - 1).boltPull < 0.01, true);
 });

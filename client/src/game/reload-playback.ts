@@ -1,6 +1,19 @@
-import { type ReloadCue, type ReloadCueAt, type WeaponDef, reloadCues, reloadTotalTicks } from '@calindra-strike/shared';
+import { type ReloadCue, type ReloadCueAt, type ReloadTiming, type WeaponDef, reloadCues, reloadTotalTicks } from '@calindra-strike/shared';
 import { pairCues } from './render/dual-pistols.ts';
+import { reloadStyle } from './render/reload-style.ts';
 import { renderSpec } from './render/weapon-render-spec.ts';
+
+/** The sounds of a reload, with the action's own moved to where its style has the hand reach it. */
+function playedCues(def: WeaponDef, timing: ReloadTiming, shells: number): ReloadCueAt[] {
+  const spec = renderSpec(def.id);
+  if (spec.dual) return pairCues(timing);
+  const cues = reloadCues(timing, shells);
+  const style = reloadStyle(spec.reload);
+  const soundAt = style.kind === 'magazine' ? style.action.soundAt : undefined;
+  if (soundAt === undefined || timing.kind !== 'magazine') return cues;
+  const boltFrom = timing.outTicks + timing.inTicks;
+  return cues.map((at) => (at.cue === 'bolt' ? { ...at, tick: boltFrom + timing.boltTicks * soundAt } : at));
+}
 
 /**
  * One reload as the client plays it: when it began, how many rounds it loads
@@ -28,7 +41,7 @@ export class ReloadPlayback {
     if (!def.reloadTiming) return;
     this.def = def;
     this.plannedShells = shells;
-    this.cues = renderSpec(def.id).dual ? pairCues(def.reloadTiming) : reloadCues(def.reloadTiming, shells);
+    this.cues = playedCues(def, def.reloadTiming, shells);
     this.nextCue = 0;
     this.origin = nowTicks;
   }

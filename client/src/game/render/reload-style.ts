@@ -23,6 +23,8 @@ export interface ActionClose {
   hand: 'support' | 'shooting';
   /** Shares of the phase: drawn back over the first pair, home over the second. A short way home reads as a slap. */
   work: readonly [drawFrom: number, drawTo: number, homeFrom: number, homeTo: number];
+  /** Share of the bolt phase at which the action sounds, for a hand that reaches it later than `RELOAD_CUE_AT.bolt`. */
+  soundAt?: number;
 }
 
 /** A gun fed by a box magazine: the empty one leaves, a fresh one goes in, the action is closed. */
@@ -163,11 +165,11 @@ export const RELOAD_STYLES = {
   }),
 
   // Rifles. All seven take a box magazine in front of the grip or behind it, so the rock, the hand and the stroke tell them apart.
-  /** Forja R7: the magazine is stripped and rocked out, and the handle on the right is run by the support hand. */
+  /** Forja R7: the magazine is stripped and rocked out, and the pin on the left is drawn and let go last, well after the magazine. */
   rifleSideHandle: exchange({ moves: RIFLE_MOVES.rifleSideHandle,
     release: 'stripped', clearAt: 0.69, approach: 0.46, rockRad: 0.55, spareFrom: [0, 0],
-    seat: [-0.02, 0.15], seatTaps: 1, dip: 0, settle: [0.52, 1],
-    action: { pull: 1, lift: false, hand: 'support', work: [0.08, 0.39, 0.42, 0.54] },
+    seat: [-0.02, 0.15], seatTaps: 1, dip: 0, settle: [0.66, 1],
+    action: { pull: 1, lift: false, hand: 'support', work: [0.3, 0.52, 0.56, 0.62], soundAt: 0.34 },
   }),
   /** Berserker AK: the empty is rocked out nose first, the fresh one hooked on the front lug and rocked back hard. */
   rifleRockLock: exchange({ moves: RIFLE_MOVES.rifleRockLock,

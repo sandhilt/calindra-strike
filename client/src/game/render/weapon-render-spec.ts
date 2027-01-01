@@ -90,6 +90,8 @@ export interface GeometryByFamily {
     clip?: [number, number, number];
     /** A T-shaped charging handle on top of the receiver at this z, instead of the side handle (the Freyr's). */
     topHandle?: number;
+    /** A round pin in a slot on the left of the receiver at this height, instead of the side handle (the Forja R7's). */
+    leftPinY?: number;
   };
   shotgun: { receiver: Box; barrel: Box; stock: Stock | { kind: 'folded' }; handguard: Box; furniture: Furniture; magazine: Box; /** A side-loading port under the receiver, fed two shells at a time. */ loadingPort?: boolean };
   sniper: {
@@ -229,6 +231,8 @@ const burstKick = (thumpPerShot: number, pushPerShot: number, pushMax: number): 
 export const DEFAULT_KICK = jolt(0.7);
 const HEAVY_KICK = jolt(1.6);
 const LONG_GUN_EXCHANGE = { left: 0.5, up: 3, yaw: 0.5, roll: 0.3 };
+/** The Forja R7 is not raised for its reload, so it stays out of the middle of the view (tuning values). */
+const LOW_EXCHANGE = { left: -1, up: 0, yaw: 0.3, roll: 0.3 };
 export const RIFLE_DOT_HEIGHT_UNITS = 4 + REFLEX_RISE_UNITS;
 /** The ring sight is a little smaller on a submachine gun than on the rifle (scale 1). Tuning value. */
 const SMG_REFLEX_SCALE = 0.9;
@@ -426,9 +430,10 @@ const RENDER_SPECS: Record<WeaponId, RenderSpec> = {
       handguard: [3.2, 4, 10, 1.5, -17],
       handguardTrim: [3.3, 0.6, 8, 2.7, -17],
       optic: 'none',
+      leftPinY: 1.8,
       magazine: { kind: 'curved', y: -0.9, z: -8, pitch: 0.16, curve: 1 },
     },
-    exchangeFraming: LONG_GUN_EXCHANGE,
+    exchangeFraming: LOW_EXCHANGE,
     magazineGrip: [-0.4, -7.2, -0.9],
     placement: LONG_GUN,
     kick: DEFAULT_KICK,

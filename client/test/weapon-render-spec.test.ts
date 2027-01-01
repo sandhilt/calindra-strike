@@ -30,7 +30,7 @@ const BASELINE: Readonly<Record<string, ReturnType<typeof measurements>[]>> = {
   ],
   // The R7's red dot optic tops out at 7.9 (its upper frame bar over the dot, 6.2 up).
   rifle: [
-    [[-1.65,-9.65446,-33.8],[2.55,7.9,14.5],[0,1.8,-34],[0,-0.9,-8],[0,-0.98723,-0.15932],[0,0,0],[0,0,4.5],[2.4,2.6,-5],[2.4,2.6,-5],[0,-4.1,-8],null,null,null,null,null],
+    [[-3.6,-9.65446,-33.8],[1.65,7.9,14.5],[0,1.8,-34],[0,-0.9,-8],[0,-0.98723,-0.15932],[0,0,0],[0,0,4.5],[-2.7,-0.7,-4.6],[-2.7,-0.7,-4.6],[0,-4.1,-8],null,null,null,null,null],
   ],
   smg: [
     [[-2.85,-8.99621,-14],[1.55,5.3,11.5],[0,1.6,-14.5],[0,-4,-5.5],[0,-0.9968,-0.07991],[0,0,0],[0,0,4.5],null,[-2.65,3.3,-2],[0,-7.2,-5.5],null,null,null,null,null],
@@ -153,7 +153,7 @@ test('an unregistered weapon cannot build an icon using another weapon model', (
 const ANIMATION_BASELINE: Readonly<Record<string, string>> = {
   hammer: 'd026c23ff3f25a61001df3b89654709875e356ed9f9fd02238285f333ba1b164',
   pistol: '4faddc603f69c6a8d2563f44f4c78b8cce68fa1ab0a36d9dff013352981fe743',
-  rifle: 'f19ae20968b4394e0bfe4d22cd1b8b75e191f8991e3861cd0c83e2ae1ec85d70',
+  rifle: '301ebd2743cd71db4535759f16dab67aa53f7e8b658abb6bd6e8b7e7d72674f1',
   smg: '3fb045f6f0902141be75d13caf0d268370c566a4c6bf48439b5e27c16fb1a70d',
   shotgun: '522ea7360f4e4c0c3ee8b9466dc6cba0a683cc3f95f187185c527b22c1f21848',
   sniper: '214543588ef87565fe8f39985e61a5eb9b2090c60a943e45521b871cfbbff0c1',

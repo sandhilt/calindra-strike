@@ -27,11 +27,11 @@ function harness() {
   const director = new BaseDirector({ map, free: () => true });
   director.reset(noCards);
   let tick = 0;
-  const advance = (ticks: number, input: { bodies?: Vec3[]; clawing?: Vec3[] } = {}): BaseEvent[] => {
+  const advance = (ticks: number, input: { bodies?: Vec3[]; people?: Vec3[]; clawing?: Vec3[] } = {}): BaseEvent[] => {
     const events: BaseEvent[] = [];
     for (let i = 0; i < ticks; i++) {
       tick++;
-      events.push(...director.step({ tick, bodies: input.bodies ?? [], clawing: input.clawing ?? [] }));
+      events.push(...director.step({ tick, bodies: input.bodies ?? [], people: input.people ?? [], clawing: input.clawing ?? [] }));
     }
     return events;
   };

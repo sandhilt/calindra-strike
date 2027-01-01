@@ -1,4 +1,4 @@
-import { barrierOpening, restingBarrier, type BarrierDef, type BarrierState, type CardId } from '@calindra-strike/shared';
+import { barrierOpening, restingBarrier, slideShift, type BarrierDef, type BarrierState, type CardId } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { markTexture } from './uniforms.ts';
@@ -44,7 +44,6 @@ const LAMP_COLORS: Readonly<Record<LampState, number>> = {
 /** Leaves sit inside 22.4-unit room walls (and 33.6-unit bunker walls for `panel`). */
 const LEAF_THICKNESS_UNITS = 6;
 const LEAF_CLEARANCE_UNITS = 0.5;
-const SLIDE_MARGIN_UNITS = 1;
 const ROOM_WALL_HALF_UNITS = 11.2;
 const BUNKER_WALL_HALF_UNITS = 16.8;
 const PANEL_SIDE_OFFSET_UNITS = 15;
@@ -80,7 +79,6 @@ type BarrierRig =
     readonly def: BarrierDef;
     readonly left: THREE.Group;
     readonly right: THREE.Group;
-    readonly travel: number;
     readonly lamp: THREE.MeshBasicMaterial;
     lastOpening: number;
     lastLamp: LampState | null;
@@ -126,13 +124,15 @@ function lampState(def: BarrierDef, state: BarrierState, powered: boolean): Lamp
   return 'ready';
 }
 
-function applyOpening(rig: BarrierRig, eased: number): void {
+/** Poses it `opening` of the way, 0 to 1. Sliding leaves use the shared formula, which is also where a gate blocks. */
+function applyOpening(rig: BarrierRig, opening: number): void {
   if (rig.motion === 'slide') {
-    const offset = eased * rig.travel;
+    const offset = slideShift(rig.def, opening);
     rig.left.position.x = offset === 0 ? 0 : -offset;
     rig.right.position.x = offset;
     return;
   }
+  const eased = smooth(opening);
   if (rig.motion === 'roll') {
     rig.shutter.position.y = eased * rig.travel;
     return;
@@ -558,7 +558,7 @@ export class BarrierView {
     // Place every barrier in its resting pose before the first snapshot arrives, while leaving caches cold for `update`.
     for (const rig of this.rigs) {
       const rest = restingBarrier(rig.def);
-      applyOpening(rig, smooth(barrierOpening(rig.def, rest, 0)));
+      applyOpening(rig, barrierOpening(rig.def, rest, 0));
       rig.lamp.color.setHex(LAMP_COLORS[lampState(rig.def, rest, true)]);
     }
   }
@@ -574,7 +574,7 @@ export class BarrierView {
       if (opening === rig.lastOpening && lamp === rig.lastLamp) continue;
       if (opening !== rig.lastOpening) {
         rig.lastOpening = opening;
-        applyOpening(rig, smooth(opening));
+        applyOpening(rig, opening);
       }
       if (lamp !== rig.lastLamp) {
         rig.lastLamp = lamp;
@@ -786,7 +786,6 @@ export class BarrierView {
       def,
       left,
       right,
-      travel: Math.max(0, def.width / 2 - SLIDE_MARGIN_UNITS),
       lamp,
       lastOpening: Number.NaN,
       lastLamp: null,
@@ -825,7 +824,7 @@ export class BarrierView {
       mesh.position.set(panelX, PANEL_HEIGHT_UNITS, 0);
       root.add(mesh);
     }
-    return { motion: 'slide', def, left, right, travel: leafW - SLIDE_MARGIN_UNITS, lamp, lastOpening: Number.NaN, lastLamp: null };
+    return { motion: 'slide', def, left, right, lamp, lastOpening: Number.NaN, lastLamp: null };
   }
 
   private buildFire(def: BarrierDef, root: THREE.Group): BarrierRig {

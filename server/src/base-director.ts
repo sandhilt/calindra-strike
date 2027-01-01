@@ -22,6 +22,8 @@ export interface BaseInput {
   readonly tick: number;
   /** Every standing player and zombie, for the sensors of automatic doors and the holding of card doors. */
   readonly bodies: readonly Vec3[];
+  /** The people among them: a vehicle gate never shuts on one. */
+  readonly people: readonly Vec3[];
   /** The zombies that clawed this tick: a shut door or grille in reach of one of them gives way over time. */
   readonly clawing: readonly Vec3[];
 }
@@ -102,12 +104,12 @@ export class BaseDirector {
   }
 
   /** One tick of the systems that run on their own: barriers that sense or get clawed, and the end of a blackout. */
-  step({ tick, bodies, clawing }: BaseInput): BaseEvent[] {
+  step({ tick, bodies, people, clawing }: BaseInput): BaseEvent[] {
     this.tick = tick;
     const events: BaseEvent[] = [];
     const powered = isPowered(this.power);
     this.barriers = this.barriers.map((state, index) => {
-      const step = stepBarrier(this.defs[index], state, { bodies, clawing, powered, tick });
+      const step = stepBarrier(this.defs[index], state, { bodies, people, clawing, powered, tick });
       if (step.broken) events.push({ k: 'door', index });
       const seals = this.contained.has(index) && !step.state.sealed && !bodies.some((at) => inDoorway(this.defs[index], at));
       return seals ? sealBarrier(this.defs[index], step.state, true, tick) : step.state;

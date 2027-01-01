@@ -64,7 +64,7 @@ class Rig {
   step(): Cmd {
     this.tick++;
     const s = this.state;
-    this.events.push(...this.director.step({ tick: this.tick, bodies: [s], clawing: this.claws }));
+    this.events.push(...this.director.step({ tick: this.tick, bodies: [s], people: this.bot.team === ZOMBIE_TEAM ? [] : [s], clawing: this.claws }));
     this.claws = [];
     this.sync();
     const env: BotEnv = {

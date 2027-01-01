@@ -2891,8 +2891,9 @@ export class Game {
   private stepBase(): void {
     const base = this.base;
     if (!base) return;
-    const bodies = [...this.players.values()].filter((p) => p.alive).map((p) => ({ x: p.state.x, y: p.state.y, z: p.state.z }));
-    const events = base.step({ tick: this.tick, bodies, clawing: [...this.baseClaws.values()] });
+    const standing = [...this.players.values()].filter((p) => p.alive);
+    const placeOf = ({ state }: ServerPlayer): Vec3 => ({ x: state.x, y: state.y, z: state.z });
+    const events = base.step({ tick: this.tick, bodies: standing.map(placeOf), people: standing.filter((p) => !this.isZombie(p)).map(placeOf), clawing: [...this.baseClaws.values()] });
     this.baseClaws.clear();
     this.routeBase(events);
     this.syncBase();

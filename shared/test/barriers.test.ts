@@ -11,7 +11,7 @@ const BASE_GATES = BASE.barriers!.filter((def) => def.kind === 'gate');
 const door = (kind: BarrierDef['kind'], card?: CardId): BarrierDef =>
   ({ kind, card, name: 'de teste', x: 0, y: 0, z: 0, along: 'x', width: 120, height: 112 });
 const person = (z: number, cards: CardId[] = [], inside = false): BarrierUser => ({ x: 0, y: 0, z, cards: new Set(cards), inside });
-const quiet = { bodies: [], clawing: [], powered: true };
+const quiet = { bodies: [], people: [], clawing: [], powered: true };
 
 /** The state after a press, which must have worked. */
 function pressed(def: BarrierDef, state: BarrierState, user: BarrierUser, tick: number): BarrierState {
@@ -19,7 +19,7 @@ function pressed(def: BarrierDef, state: BarrierState, user: BarrierUser, tick: 
   assert.equal(use.kind, 'moved');
   return use.kind === 'moved' ? use.state : state;
 }
-function run(def: BarrierDef, state: BarrierState, from: number, ticks: number, input: { bodies?: Vec3[]; clawing?: Vec3[]; powered?: boolean }) {
+function run(def: BarrierDef, state: BarrierState, from: number, ticks: number, input: { bodies?: Vec3[]; people?: Vec3[]; clawing?: Vec3[]; powered?: boolean }) {
   let broken = false;
   for (let tick = from; tick < from + ticks; tick++) {
     const step = stepBarrier(def, state, { ...quiet, ...input, tick });
@@ -157,11 +157,56 @@ test('a vehicle gate is worked from its keypad and never shuts on whoever stands
   assert.ok(inBarrierReach(gate, at(-60, 197)), 'the keypad on the pillar is in reach');
   const opened = useBarrier(gate, restingBarrier(gate), at(-60, 197), true, 0);
   assert.ok(opened.kind === 'moved');
-  assert.ok(barrierBlocks(gate, opened.state, 60), 'it is heavy: still shut after a second');
-  assert.ok(!barrierBlocks(gate, opened.state, 120));
+  assert.ok(barrierBlocks(gate, opened.state, 20), 'it is heavy: nobody fits after a third of a second');
+  assert.ok(!barrierBlocks(gate, opened.state, 60));
   assert.deepEqual(useBarrier(gate, opened.state, at(0, 150), true, 200), { kind: 'refused', why: 'doorway' });
   assert.equal(useBarrier(gate, opened.state, at(-60, 150), true, 200).kind, 'moved');
   assert.deepEqual(useBarrier(gate, opened.state, at(-60, 150), false, 200), { kind: 'refused', why: 'power' });
+});
+
+test('a gate blocks people and shots where its leaves stand, not across the whole opening', () => {
+  const world = new CollisionWorld(BASE);
+  const index = BASE.barriers!.indexOf(BASE_GATES[0]);
+  const gate = BASE_GATES[0];
+  const show = (state: BarrierState, tick: number) => {
+    world.barriers = BASE.barriers!.map((def, i) => (i === index ? state : restingBarrier(def)));
+    world.liftTick = tick;
+  };
+  const standsAt = (along: number) => !world.hullOverlaps(gate.x, 0.1, gate.z + along, STAND_HEIGHT);
+  const shotAt = (along: number) => world.trace(gate.x - 30, 50, gate.z + along, 1, 0, 0, 60) === null;
+  const opening: BarrierState = { ...restingBarrier(gate), open: true };
+  show(restingBarrier(gate), 0);
+  assert.ok(!standsAt(0) && !shotAt(0), 'shut, it blocks in the middle');
+  show(opening, 60);
+  assert.ok(standsAt(0) && shotAt(0), 'a second in, the gap in the middle is free');
+  assert.ok(!standsAt(155) && !shotAt(155) && !shotAt(-155), 'and the leaves still block at the sides');
+  // 72 percent open: the old rule let everything through here.
+  show(opening, Math.round((0.72 / 0.45) * 60));
+  assert.ok(!shotAt(155) && !shotAt(-155));
+  show(opening, 200);
+  assert.ok(standsAt(0) && shotAt(155) && shotAt(-155), 'open, the whole way is free');
+});
+
+test('a gate opens again instead of shutting on a person, and a zombie does not hold it', () => {
+  const gate = BASE_GATES[0];
+  const shutting: BarrierState = { ...restingBarrier(gate), open: false, from: 1 };
+  const shutFully = 3 * 60;
+  const inTheGap = { x: gate.x, y: 0, z: gate.z + 10 };
+  const world = new CollisionWorld(BASE);
+  let state = shutting;
+  for (let tick = 0; tick < shutFully; tick++) {
+    state = stepBarrier(gate, state, { ...quiet, bodies: [inTheGap], people: [inTheGap], tick }).state;
+    world.barriers = BASE.barriers!.map((def) => (def === gate ? state : restingBarrier(def)));
+    world.liftTick = tick;
+    assert.ok(!world.hullOverlaps(inTheGap.x, 0.1, inTheGap.z, STAND_HEIGHT), `a leaf is in the person at tick ${tick}`);
+  }
+  assert.ok(state.open);
+  assert.ok(!run(gate, shutting, 0, shutFully, { bodies: [inTheGap] }).state.open, 'a zombie in the gap');
+  const outside = { x: gate.x + 21, y: 0, z: gate.z };
+  assert.ok(!run(gate, shutting, 0, shutFully, { bodies: [outside], people: [outside] }).state.open, 'somebody standing against its face');
+  const late = { x: gate.x, y: 0, z: gate.z };
+  const halfway = run(gate, shutting, 0, 60, {}).state;
+  assert.ok(run(gate, halfway, 60, shutFully, { people: [late] }).state.open, 'somebody who walks in while it shuts');
 });
 
 test('both gates of the base open onto the desert, and only the gates do', () => {

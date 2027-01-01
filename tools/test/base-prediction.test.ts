@@ -75,7 +75,7 @@ function replay(map: MapDef, plan: Plan): Trace {
 
   for (let tick = 0; tick < plan.ticks; tick++) {
     const player: BasePlayer = { id: PLAYER_ID, zombie: false, x: server.s.x, y: server.s.y, z: server.s.z };
-    events.push(...director.step({ tick, bodies: [player], clawing: [] }));
+    events.push(...director.step({ tick, bodies: [player], people: [player], clawing: [] }));
     if (plan.order?.tick === tick) events.push(...director.order(player, plan.order.order));
 
     if (tick % SNAPSHOT_EVERY_TICKS === 0) {

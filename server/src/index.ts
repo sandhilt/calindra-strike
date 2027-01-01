@@ -45,6 +45,8 @@ const game = new Game({
     playerSockets.get(id)?.close(KICK_CLOSE_CODE, reason);
   },
 });
+// Before the server listens, so the first tick of the first match never builds a nav grid.
+game.warmNavGrids();
 
 const sockets = new Set<WebSocket>();
 

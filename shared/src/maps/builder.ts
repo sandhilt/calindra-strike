@@ -60,9 +60,9 @@ export class MapBuilder {
       ? { ...f, name: f.name + ' (' + (f.z < 0 ? 'N' : 'S') + (f.x > 0 ? 'E' : 'O') + ')' } : { ...f });
   }
 
-  landmark(name: string, x: number, z: number): void {
+  landmark(name: string, x: number, z: number, y = 0): void {
     const [ax, az] = this.rotXZ(x, z);
-    this.authoredFeatures.push({ kind: 'landmark', name, x: ax, z: az });
+    this.authoredFeatures.push({ kind: 'landmark', name, x: ax, y, z: az });
   }
 
   /** Marks a doorway whose wall was not built with `wallX` or `wallZ`, so agents still read it. */

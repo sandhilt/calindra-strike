@@ -79,6 +79,8 @@ function reachableIds(nav: NavGrid, start: NavNode): ReadonlySet<number> {
   }
   return ids;
 }
+/** A verdict that accepts the goal: the node the walker stands on. */
+type OkVerdict = Extract<MoveToVerdict, { kind: 'ok' }>;
 /**
  * The one acceptance rule of move_to, in the order the call checks it: ground within 72 units (`NavGrid.standTarget`, which
  * also moves a point in or beside a lift shaft to the floor's doorway, since the cab would carry anyone in the shaft away),
@@ -87,8 +89,7 @@ function reachableIds(nav: NavGrid, start: NavNode): ReadonlySet<number> {
  */
 export function judgeMoveTo(nav: NavGrid, world: CollisionWorld, start: NavNode | null, x: number, z: number, floorY: number, askedY: number | undefined): MoveToVerdict {
   if (!start) return { kind: 'no-start' };
-  // With no explicit floor, use the global nearest surface; the player's current floor must not hide a solid on another level.
-  const stand = nav.standTarget(x, floorY, z, askedY !== undefined);
+  const stand = nav.standTarget(x, floorY, z);
   if (!stand) return { kind: 'no-ground' };
   if (!stand.node) return { kind: 'trapped', trappedAtY: stand.trappedAtY };
   const end = stand.node;
@@ -99,6 +100,18 @@ export function judgeMoveTo(nav: NavGrid, world: CollisionWorld, start: NavNode 
   const [px, pz] = stand.moved ? [end.x, end.z] : [x, z];
   if (world.withDoorsOpen(() => world.hullOverlaps(px, end.y + 0.1, pz, STAND_HEIGHT))) return { kind: 'solid', end, ...shaft };
   return { kind: 'ok', end, ...shaft };
+}
+/**
+ * Without y, a goal the agent's own floor cannot reach may stand on another floor of the same x,z. Those floors are
+ * tried nearest to the agent's height first (ties to the lower) and the first that judges ok is the answer.
+ */
+export function judgeOtherFloors(nav: NavGrid, world: CollisionWorld, start: NavNode, x: number, z: number, fromY: number): OkVerdict | undefined {
+  const floors = nav.floorsAt(x, z).filter((y) => y !== fromY).toSorted((a, b) => Math.abs(a - fromY) - Math.abs(b - fromY) || a - b);
+  for (const y of floors) {
+    const verdict = judgeMoveTo(nav, world, start, x, z, y, y);
+    if (verdict.kind === 'ok') return verdict;
+  }
+  return undefined;
 }
 /** A standable node a move_to target was moved to, and how far (horizontally, units) it lies from the asked x,z. */
 export interface MoveToSnap {
@@ -129,7 +142,7 @@ export function snapToStandable(nav: NavGrid, world: Pick<CollisionWorld, 'map' 
   return best && { node: best.node, offsetUnits: Math.round(best.horizontal) };
 }
 /** Whether a refused target is refused because its spot is inside solid geometry: the same test for the snap and the "solid" refusal. */
-function targetIsSolid(world: CollisionWorld, verdict: MoveToVerdict, x: number, z: number, floorY: number): boolean {
+export function targetIsSolid(world: CollisionWorld, verdict: MoveToVerdict, x: number, z: number, floorY: number): boolean {
   if (verdict.kind === 'solid') return true;
   return (verdict.kind === 'no-ground' || verdict.kind === 'no-path') && world.withDoorsOpen(() => world.hullOverlaps(x, floorY + 0.1, z, STAND_HEIGHT));
 }
@@ -703,11 +716,16 @@ export class GameSession {
       const floorY = intent.y ?? s.y;
       const start = nav.nearest(s.x, s.y, s.z);
       const { x: targetX, z: targetZ } = intent;
-      const verdict = judgeMoveTo(nav, world, start, targetX, targetZ, floorY, intent.y);
+      let verdict = judgeMoveTo(nav, world, start, targetX, targetZ, floorY, intent.y);
       if (verdict.kind === 'no-start')
         throw new Error('No standing spot found for you on the navigation grid (you are not on walkable ground yet); retry after landing');
       // in the skydive the floor is the air, so a floor list measured from there would only mislead
       const inAir = s.dropping && intent.y === undefined;
+      // without y, a goal this height cannot reach may stand on another floor of x,z (a roof, the anvil); never while skydiving
+      const askedY = intent.y;
+      const otherFloor = (): OkVerdict | undefined =>
+        askedY === undefined && !inAir ? judgeOtherFloors(nav, world, start!, targetX, targetZ, s.y) : undefined;
+      let altFloor: OkVerdict | undefined;
       // built only for a refusal
       const floorList = () => (inAir ? '' : floorsNear(nav, world, start, targetX, targetZ));
       const solid = (y: number) => {
@@ -725,11 +743,18 @@ export class GameSession {
       };
       // the sky over a roof is a solid clip column, so a skydiving goal is judged on the ground it will land on, not here
       const inSolid = !inAir && targetIsSolid(world, verdict, targetX, targetZ, verdict.kind === 'solid' ? verdict.end.y : floorY);
-      if (inSolid) {
-        const solidY = verdict.kind === 'solid' ? verdict.end.y : floorY;
-        const [fromX, fromZ] = shaftMove && verdict.kind === 'solid' ? [verdict.end.x, verdict.end.z] : [targetX, targetZ];
-        const snap = snapToStandable(nav, world, start!, fromX, fromZ, shaftMove && verdict.kind === 'solid' ? verdict.end.y : floorY, intent.y);
-        if (!snap) throw solid(solidY);
+      const solidY = verdict.kind === 'solid' ? verdict.end.y : floorY;
+      const [fromX, fromZ] = shaftMove && verdict.kind === 'solid' ? [verdict.end.x, verdict.end.z] : [targetX, targetZ];
+      const snap = inSolid ? snapToStandable(nav, world, start!, fromX, fromZ, shaftMove && verdict.kind === 'solid' ? verdict.end.y : floorY, intent.y) : null;
+      // a solid point is snapped first, as before; the other floors get the points the walk cannot reach with no solid
+      // in them, and the solid ones that no spot on this floor is near enough for
+      const walkFailed = verdict.kind === 'no-ground' || verdict.kind === 'no-path';
+      if (!snap && (inSolid || walkFailed)) {
+        altFloor = otherFloor();
+        if (altFloor) verdict = altFloor;
+        else if (inSolid) throw solid(solidY);
+      }
+      if (snap) {
         const { node, offsetUnits } = snap;
         if (shaftMove && verdict.kind === 'solid') note = shaftNote(verdict.end, shaftMove);
         const next = `target (${Math.round(fromX)}, ${Math.round(fromZ)}) is inside solid geometry at y=${Math.round(solidY)}: moved to the nearest reachable standable spot, (${Math.round(node.x)}, ${Math.round(node.z)}) at y=${Math.round(node.y)}, ${offsetUnits} units away`;
@@ -745,13 +770,16 @@ export class GameSession {
         }
         if (verdict.kind === 'wrong-floor')
           throw new Error('No floor near y=' + intent.y + ' at that x,z (the nearest is at y=' + verdict.end.y + ')');
+        const notes: string[] = [];
         if (verdict.shaft) {
-          note = shaftNote(verdict.end, verdict.shaft);
+          notes.push(shaftNote(verdict.end, verdict.shaft));
           intent = { ...intent, x: verdict.end.x, z: verdict.end.z };
         }
+        if (altFloor) notes.push(`target (${targetX}, ${targetZ}) is not reachable from your height y=${Math.round(s.y)}: using floor y=${verdict.end.y}, the nearest other floor the walk reaches`);
+        if (notes.length) note = notes.join('; ');
         // the pilot arrives at a walkable height, so a floor the agent asked for is the one the grid has there; a target
-        // moved out of the shaft carries the exit's floor even with no y asked, or the pilot would aim at the cab's height
-        if (intent.y !== undefined || verdict.shaft) intent = { ...intent, y: verdict.end.y };
+        // moved out of the shaft or onto another floor carries that floor's y, or the pilot would aim at the wrong height
+        if (intent.y !== undefined || verdict.shaft || altFloor) intent = { ...intent, y: verdict.end.y };
       }
       distance = Math.hypot(intent.x - s.x, intent.z - s.z);
     }

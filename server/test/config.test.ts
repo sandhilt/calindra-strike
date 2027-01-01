@@ -309,3 +309,12 @@ describe('weather volume ceiling', () => {
     }
   });
 });
+
+describe('team deathmatch kill limit', () => {
+  it('ends a TDM match at 120 kills unless TDM_SCORE_LIMIT says otherwise', () => {
+    if (!originalEnv.has('TDM_SCORE_LIMIT')) originalEnv.set('TDM_SCORE_LIMIT', process.env.TDM_SCORE_LIMIT);
+    delete process.env.TDM_SCORE_LIMIT;
+    assert.equal(loadConfig().tdmLimit, 120);
+    assert.equal(new Game({ ...base, modes: ['tdm'], maps: ['forja'] }).tdmLimit, 120);
+  });
+});

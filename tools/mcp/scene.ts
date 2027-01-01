@@ -65,8 +65,8 @@ export function scene(world: CollisionWorld, map: MapDef, self: PlayerState, spr
   const doors = nearest(features.filter((f) => f.feature.kind !== 'landmark' && (f.distance ?? Infinity) <= FEATURE_RANGE))
     .filter((f, i, all) => all.slice(0, i).filter((p) => (p.feature.kind === 'stairs') === (f.feature.kind === 'stairs')).length < (f.feature.kind === 'stairs' ? 2 : 4))
     .map(({ feature: f, ...rel }) => ({ kind: f.kind, pos: [f.x, f.z], ...('width' in f ? { width: f.width } : {}), ...('height' in f ? { height: f.height } : {}), ...rel }));
-  const landmarks = nearest(features.filter((f) => f.feature.kind === 'landmark')).slice(0, 6)
-    .map(({ feature: f, ...rel }) => ({ ...('name' in f ? { name: f.name } : {}), pos: [f.x, f.z], ...rel }));
+  const landmarks = nearest(map.features.flatMap((f) => (f.kind === 'landmark' ? [{ feature: f, ...relative(f) }] : []))).slice(0, 6)
+    .map(({ feature: f, ...rel }) => ({ name: f.name, pos: [f.x, f.z], y: f.y, ...rel }));
   return { facing, cover, doors, landmarks, sprays: nearest(sprays.map((s) => ({ by: s.by, pos: [s.x, s.y, s.z], normal: [s.nx, s.ny, s.nz], ...(s.rainbow ? { rainbow: true } : {}), ...relative(s) })))
     .filter((s) => (s.distance ?? Infinity) <= FEATURE_RANGE).slice(0, 6) };
 }

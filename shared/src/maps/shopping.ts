@@ -119,7 +119,7 @@ function fountain(b: MapBuilder, frozen: boolean): void {
   b.deco(-R, 36, -R, R, 38, -R + 3, 'lime');
   b.deco(-R, 36, R - 3, R, 38, R, 'lime');
   b.light(0, 220, 0, '#8fe3ff');
-  b.landmark('Chafariz', 0, 0);
+  b.landmark('Chafariz', 0, 0, frozen ? poolTop : 0);
 }
 
 function storefronts(b: MapBuilder, brands: readonly ShopBrand[]): void {
@@ -172,7 +172,7 @@ function booth(b: MapBuilder, x: number, tint: number): void {
 }
 
 function foodCourt(b: MapBuilder, brands: readonly FoodBrand[]): void {
-  b.landmark('Praça de alimentação', 0, -1072);
+  b.landmark('Praça de alimentação', 0, -1072, DECK);
   STORE_XS.forEach((cx, i) => {
     const brand = brands[i];
     b.add(cx - KITCHEN_WIDTH / 2, DECK, -Z, cx + KITCHEN_WIDTH / 2, DECK + KITCHEN_HEIGHT, -Z + KITCHEN_DEPTH, 'clip', { visible: false, shoot: true });
@@ -183,7 +183,7 @@ function foodCourt(b: MapBuilder, brands: readonly FoodBrand[]): void {
     for (const side of [-1, 1]) b.deco(cx + side * 80, DECK + 146, -Z + KITCHEN_DEPTH, cx + side * 160, DECK + 150, -Z + 99);
     b.deco(cx - FOOD_LAMP_HALF_LENGTH_UNITS, FOOD_CEILING - FOOD_LAMP_THICKNESS_UNITS, -Z + FOOD_LAMP_Z - 3, cx + FOOD_LAMP_HALF_LENGTH_UNITS, FOOD_CEILING, -Z + FOOD_LAMP_Z + 3, 'lamp');
     b.light(cx, FOOD_CEILING - FOOD_LAMP_THICKNESS_UNITS, -Z + FOOD_LAMP_Z, FOOD_LAMP_COLOR);
-    b.landmark(STORE_BRANDS[brand].name, cx, -Z + 152);
+    b.landmark(STORE_BRANDS[brand].name, cx, -Z + 152, DECK);
     b.restaurant(cx, DECK, -Z + 162, brand);
     b.delivery(cx, DECK, -Z + 162, STORE_BRANDS[brand].name);
   });

@@ -14,7 +14,7 @@ import {
   ERUPTION_SCORE_SHARES, QUIET, eruptionAtTicks, eruptionFits, eruptionsOwed, floodEndTick, floodReaches, mapErupts, stepEruption, type EruptionState,
   ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_MIN_GAP_SECONDS, ERUPTION_SPREAD_SECONDS, PLANT_TICKS,
   LOOT_BAG_CAP, LOOT_COOLDOWN_TICKS, bagFromPlayer, inLootReach, lootDistance, lootExpired, lootRow, lootRule, takeFromBag, type LootBag, type LootRule,
-  BATATA_PER_MATCH, CARRAPETA_ARMOR, CARRAPETA_HEALTH, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, DEATH_BANNER_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY, LOOT_BAG_LIFETIME_SECONDS,
+  BATATA_PER_MATCH, TDM_SCORE_LIMIT_DEFAULT, CARRAPETA_ARMOR, CARRAPETA_HEALTH, CARRAPETA_AIRDROP_CHANCE, CARRAPETA_LOOSE_RESPAWN_EXTRA_TICKS, CARRAPETA_PICKUP_TIMEOUT_SECONDS, DEATH_BANNER_SECONDS, CARRAPETA_REDRAW_WAIT_SECONDS, TICK_RATE, ZONE_BODY, LOOT_BAG_LIFETIME_SECONDS,
   ELIMINATION_PAUSE_MS, ELIMINATION_WIN_ROUNDS, canStartEliminationRound, eliminationOutcome, eliminationRoundEnd, eliminationTimeoutOutcome, hasPlayerPoints, isEliminationMode, lateJoinOpen, leadAnnouncement, outrightLeader,
   type EliminationRound, type EliminationSnapshot, type LeadState,
   eyeHeight, blastDamage, carrapetaEnemies, carrapetaKillPoints, carrapetaPointsPerSecond,
@@ -206,6 +206,11 @@ function openersFor(map: MapDef): CardAccess['openers'] {
     openersCache.set(map.id, openers);
   }
   return openers;
+}
+
+/** Whether the map's nav grid is already built, so a test can tell a tick that builds one from one that does not. */
+export function hasNavGrid(map: MapDef): boolean {
+  return navCache.has(map.id);
 }
 
 /** Why a player died: a shot from another player, or lava (no killer). */
@@ -554,13 +559,19 @@ export class Game {
     this.world = this.worlds[0];
     this.applyRotation();
     this.resetObjectives();
-    // build bot navigation up front so the first bot never causes a hitch mid-game, only for the maps this server plays: each grid delays the start
-    if ((opts.botFill ?? 0) > 0) for (const map of new Set(this.rotation.map((r) => r.map))) navFor(getMap(map));
-    for (const map of new Set(this.rotation.map((r) => r.map))) if (mapErupts(getMap(map))) shelterFieldOf(navFor(getMap(map)));
+  }
+
+  /** Builds the nav grids of this server's maps, and their volcano shelter fields, before the first tick. The composition root calls it at boot: a grid takes up to ~2.5 s, which would otherwise land on the first tick of a match. */
+  warmNavGrids(): void {
+    for (const map of new Set(this.rotation.map((r) => r.map))) {
+      const m = getMap(map);
+      const nav = navFor(m);
+      if (mapErupts(m)) shelterFieldOf(nav);
+    }
   }
 
   get tdmLimit(): number {
-    return this.opts.tdmLimit ?? 50;
+    return this.opts.tdmLimit ?? TDM_SCORE_LIMIT_DEFAULT;
   }
 
   private applyRotation(): void {
@@ -1515,6 +1526,11 @@ export class Game {
   private runBots(): void {
     if (this.phase === 'podium') return;
     const list = [...this.players.values()];
+    // Building the env asks for the nav grid, which a room with no bot must not pay for on its first tick.
+    if (!list.some((p) => p.brain)) {
+      this.escapeDeal = NO_ESCAPE_DEAL;
+      return;
+    }
     const process = this.zombieBotEnv(list);
     const escape = this.botEscape();
     this.escapeDeal = escape
@@ -2832,7 +2848,7 @@ export class Game {
   private dropLootBag(victim: ServerPlayer): void {
     if (this.lootRule() === 'off' || this.outOfPlayableVolume(victim.state)) return;
     // A bag in a lift shaft rides the shared cab away, so it lies outside the shaft on the floor the victim fell on.
-    // `runBots` builds the map's nav grid on the first tick of every match, so this never pays for one.
+    // `warmNavGrids` builds the rotation's nav grids at boot, so a bag drop never pays for one.
     const at = liftSafeDropSpot(navFor(this.map), this.map, victim.state) ?? victim.state;
     const bag = bagFromPlayer(this.lootSeq, victim.state, at, this.tick);
     if (!bag) return;

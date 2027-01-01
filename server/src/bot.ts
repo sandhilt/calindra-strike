@@ -1413,7 +1413,7 @@ export class BotBrain {
   private noRouteTo(goal: { x: number; y: number; z: number }, env: BotEnv): boolean {
     if (lavaAt(env.world.map, goal.x, goal.y, goal.z)) return true;
     if (!this.noRoute || env.tick >= this.noRoute.until) return false;
-    return env.nav.nearestOnFloor(goal.x, goal.y + 4, goal.z) === this.noRoute.node;
+    return env.nav.goalNode(goal.x, goal.y + 4, goal.z) === this.noRoute.node;
   }
 
   private repath(self: BotAgent, env: BotEnv): void {
@@ -1433,7 +1433,8 @@ export class BotBrain {
     const stop = ridingTo(s, env);
     const a = stop !== null ? env.nav.nearest(s.x, stop, s.z, stop - REACH_MAX_HEIGHT_UNITS)
       : (s.onGround && env.nav.nearestInReach(s.x, s.y, s.z, s.y - REACH_MAX_HEIGHT_UNITS)) || env.nav.nearest(s.x, s.y, s.z);
-    const b = env.nav.nearestOnFloor(this.goal.x, this.goal.y + 4, this.goal.z);
+    // The goal names its floor: the nearest node of any floor would answer the ground under a Mirante deck.
+    const b = env.nav.goalNode(this.goal.x, this.goal.y + 4, this.goal.z);
     const p = a && b ? env.nav.findPath(a, b, undefined, crawlsDucts(self, env) ? ZOMBIE_DUCT_COST : 1, this.routeFor(self, env)) : null;
     // On the base a goal on another floor can share the walker's node (the nearest one under it): the walk is empty and
     // nothing would move the walker, so that is no route.
@@ -2108,6 +2109,8 @@ export class BotBrain {
     const s = self.state;
     // A shelter walk follows the path the field gave it: no goal is picked and no search runs.
     if (!this.sheltering) {
+      // A browse window that ran out re-picks the goal: `browsing` otherwise stays set and blocks the re-pick below.
+      if (this.browseUntil > 0 && env.tick >= this.browseUntil) this.pickGoal(self, env);
       if (!this.goal || (env.tick >= this.goalUntil && !this.browsing)) this.pickGoal(self, env);
       if (env.tick >= this.repathAt) this.repath(self, env);
     }

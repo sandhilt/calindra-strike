@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { getMaps, LIFT_DOOR_HEIGHT_UNITS, strandBulbs, strandPoint } from '../src/index.ts';
+import { getMaps, LIFT_DOOR_HEIGHT_UNITS, PLAYER_RADIUS, strandBulbs, strandPoint } from '../src/index.ts';
 import { brandMat, isBrandMat } from '../src/maps/brands.ts';
-import { buildShopping } from '../src/maps/shopping.ts';
+import { buildShopping, FOUNTAIN } from '../src/maps/shopping.ts';
 import { buildShoppingNatal, covers, GARLAND_TINTS, SNOWMAN_EXIT_CLEARANCE, TREE_TINTS } from '../src/maps/shopping-natal.ts';
 import { coplanarOverlaps } from '../src/maps/coplanar.ts';
 import { BAY_ESCALATORS, BAY_TOP_Z, CANOPY_BOTTOM, DECK, DECK3, FACADE_Z, GALLERY_Z, RAIL, TOP_X, X, Z } from '../src/maps/shopping-levels.ts';
@@ -90,13 +90,32 @@ describe('Shopping Valhalla: Natal', () => {
     assert.ok(decor.length > 0);
   });
 
-  it('adds exactly two ice slabs and four rails as solids, with shot-through decoration', () => {
+  it('adds two solid rinks and four solid present steps, with shot-through decoration', () => {
     const solids = decor.filter((b) => b.solid);
-    assert.deepEqual(solids.map((b) => b.mat), ['ice', 'white', 'white', 'ice', 'white', 'white']);
+    assert.deepEqual(solids.map((b) => b.mat), ['ice', 'white', 'white', 'ice', 'white', 'white', 'white', 'white', 'white', 'white']);
     for (const box of decor) {
       assert.equal(box.visible, true);
       assert.equal(box.shootThrough, !box.solid || box.mat === 'ice');
     }
+  });
+
+  it('fits mirrored present steps and their ribbons inside the frozen basin without coplanar faces', () => {
+    const { basinHalf, poolTop } = FOUNTAIN;
+    const presents = decor.filter((b) => b.min.y >= poolTop && b.min.y <= poolTop + 0.5
+      && Math.max(Math.abs(b.min.x), Math.abs(b.max.x), Math.abs(b.min.z), Math.abs(b.max.z)) < basinHalf);
+    const steps = presents.filter((b) => b.solid);
+    assert.equal(steps.length, 4);
+    assert.equal(presents.length, 12, 'each solid present has two decorative ribbons');
+    const baseSolids = buildShopping().boxes.filter((b) => b.solid);
+    for (const step of steps) {
+      const { x, z } = extentOf(step);
+      assert.ok(x >= 2 * PLAYER_RADIUS && z >= 2 * PLAYER_RADIUS, 'the standing hull fits');
+      assert.equal(step.min.y, poolTop);
+      assert.ok(baseSolids.every((b) => !overlaps(b, step)));
+    }
+    for (const present of presents) assert.ok(presents.some((b) => ownKey(b) === mirroredKey(present)));
+    const faces = coplanarOverlaps(natal.boxes).filter(({ boxes }) => boxes.some((b) => presents.includes(b)));
+    assert.deepEqual(faces, []);
   });
 
   it('lights one reindeer nose red and gives the other reindeer a dark one', () => {

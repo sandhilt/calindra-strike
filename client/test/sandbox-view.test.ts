@@ -25,6 +25,11 @@ function count(root: THREE.Object3D, name: string): number {
   return n;
 }
 
+/** Stands near the sleeping room until every creature that is coming has been built. */
+function settle(view: SandboxView, specimen: number): void {
+  for (let step = 0; step < BASE_SANDBOX.tubes.length; step++) view.update(picture(specimen, ASLEEP, step / 10), 0.1, NEAR);
+}
+
 test('the room is hidden and builds nothing while the eye is far away', () => {
   const view = new SandboxView(BASE_SANDBOX, QUALITY.high);
   view.update(picture(3, ASLEEP, 0), 1 / 60, FAR);
@@ -33,19 +38,23 @@ test('the room is hidden and builds nothing while the eye is far away', () => {
   view.dispose();
 });
 
-test('a near eye builds one creature per frame, so the room appears one tube at a time', () => {
+test('a near eye builds one creature every tenth of a second, so no two long frames touch', () => {
   const view = new SandboxView(BASE_SANDBOX, QUALITY.high);
   view.update(picture(3, ASLEEP, 0), 1 / 60, NEAR);
   assert.equal(view.group.visible, true);
   assert.equal(count(view.group, 'sandbox-creature-body'), 1);
-  view.update(picture(3, ASLEEP, 0.02), 1 / 60, NEAR);
+  for (let frame = 1; frame <= 5; frame++) view.update(picture(3, ASLEEP, frame / 60), 1 / 60, NEAR);
+  assert.equal(count(view.group, 'sandbox-creature-body'), 1);
+  view.update(picture(3, ASLEEP, 0.1), 1 / 50, NEAR);
   assert.equal(count(view.group, 'sandbox-creature-body'), 2);
+  view.update(picture(3, ASLEEP, 1), 0.9, NEAR);
+  assert.equal(count(view.group, 'sandbox-creature-body'), 3, 'a slow frame still builds only one');
   view.dispose();
 });
 
-test('every tube gets its creature within seventeen frames, the specimen of the reactor excluded', () => {
+test('every tube gets its creature within two seconds, the specimen of the reactor excluded', () => {
   const view = new SandboxView(BASE_SANDBOX, QUALITY.high);
-  for (let frame = 0; frame < BASE_SANDBOX.tubes.length; frame++) view.update(picture(3, ASLEEP, frame / 60), 1 / 60, NEAR);
+  for (let frame = 0; frame < 120; frame++) view.update(picture(3, ASLEEP, frame / 60), 1 / 60, NEAR);
   assert.equal(count(view.group, 'sandbox-creature-body'), BASE_SANDBOX.tubes.length);
   view.dispose();
 });
@@ -121,7 +130,7 @@ test('a round with nobody dead shows a clean room: no puddle, no trail, no broke
 
 test('in a clean round every creature floats and wakes', () => {
   const view = new SandboxView(BASE_SANDBOX, QUALITY.high);
-  for (let frame = 0; frame < 20; frame++) view.update(picture(2, ASLEEP, frame / 60), 1 / 60, NEAR);
+  settle(view, 2);
   const rest = BASE_SANDBOX.tubes.map((_, tube) => bodyBox(view, tube));
   for (let frame = 0; frame < 90; frame++) view.update(picture(2, { kind: 'awake', left: 100 }, frame / 30), 1 / 30, NEAR);
   BASE_SANDBOX.tubes.forEach((_, tube) => {
@@ -181,7 +190,7 @@ test('the living float in their liquid off the bottom, and the dead lie still on
   for (const drawn of [0, 9]) {
     const view = new SandboxView(BASE_SANDBOX, QUALITY.high);
     const states: SandboxState[] = [ASLEEP, { kind: 'awake', left: 100 }];
-    for (let frame = 0; frame < 20; frame++) view.update(picture(drawn, ASLEEP, frame / 60), 1 / 60, NEAR);
+    settle(view, drawn);
     const rest = tubes.map((_, tube) => bodyBox(view, tube));
     for (const state of states) for (let frame = 0; frame < 90; frame++) view.update(picture(drawn, state, frame / 30), 1 / 30, NEAR);
     tubes.forEach((tube, index) => {

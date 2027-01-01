@@ -260,7 +260,7 @@ Chosen (free to change after play):
 - The creatures start asleep: eyes shut, hanging low in the liquid, breathing slowly. They wake in stages, eyes first, then the neon, then the agitation.
 - Wake stages in `client/src/game/render/sandbox-motion.ts`: eyes open from wake 0 to 0.35, the neon catches from 0.35, the body is agitated from 0.7. A stirring creature (wake 0.6) has its eyes open and its neon lit, and its body calm.
 - Asleep creatures move at a quarter speed on every tier; skipped sleepers catch up their elapsed time on their next pose. They animate round-robin: `sandboxSleepersPerFrame` is 6 on high, 4 on low and 2 on performance.
-- One creature is built per frame, nearest first, only within 900 units horizontally and on the room's floor. The built ones are released after 30 s away, or when the reactor's creature changes the tube they sit in.
+- One creature is built every 0.1 s (`BUILD_GAP_SECONDS`, tuning), nearest first, only within 900 units horizontally and on the room's floor. The built ones are released after 30 s away, or when the reactor's creature changes the tube they sit in.
 - The containers are small (the owner, after a first pass with big glass): the creature fills its glass (`fitScale`, `TUBE` in `sandbox-models.ts`). The solids in `sandbox-room.ts` follow the drawn size.
 - The cold mist on the floor is high and low only (`sandboxMist`). So are the glass, the liquid and its bubbles.
 - Props stand flush to the walls, never in the aisle (`|z| < 60`, `x > -1360`) and never in front of a standing tube. The cable bundles run overhead, above the glass, because the rows' fronts cover the floor between the tubes. `client/test/sandbox-models.test.ts` checks all of it.

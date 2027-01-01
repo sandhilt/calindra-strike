@@ -151,33 +151,9 @@ export class Builder {
   /** Merges every piece into one SkinnedMesh with the given material and returns it with its Pose. `neon` pairs a light's rest colour with the colour it glows in, baked into the `neon` attribute; the shell between the lights stays dark. */
   finish(material: THREE.Material, neon: readonly (readonly [number, number])[] = []): Built {
     const lit = new Map(neon.map(([rest, on]) => [rest, new THREE.Color(on)]));
-    const pos: number[] = [], nor: number[] = [], col: number[] = [], si: number[] = [], sw: number[] = [], idx: number[] = [];
     this.group.updateMatrix();
     const bonesAt = this.bones.map((spec) => spec.at.clone().applyMatrix4(this.group.matrix));
-    for (const part of this.parts) {
-      const { color, weights } = part;
-      const g = part.g.applyMatrix4(this.group.matrix);
-      const base = pos.length / 3;
-      const p = g.getAttribute('position'), m = g.getAttribute('normal');
-      for (let i = 0; i < p.count; i++) {
-        pos.push(p.getX(i), p.getY(i), p.getZ(i));
-        nor.push(m.getX(i), m.getY(i), m.getZ(i));
-        col.push(color.r, color.g, color.b);
-        const [a, b, f] = weights[i];
-        si.push(a, b, 0, 0);
-        sw.push(1 - f, f, 0, 0);
-      }
-      if (g.index) for (const i of g.index.array) idx.push(base + i);
-      else for (let i = 0; i < p.count; i++) idx.push(base + i);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.setAttribute('neon', new THREE.Float32BufferAttribute(bakeNeon(this.parts, lit), 3));
-    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
-    geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-    geo.setIndex(idx);
+    const geo = mergeParts(this.parts, this.group.matrix, lit);
     const bones = this.bones.map((spec) => {
       const o = new THREE.Bone();
       o.name = spec.name;
@@ -196,16 +172,53 @@ export class Builder {
     mesh.updateMatrixWorld(true);
     mesh.bind(new THREE.Skeleton(bones));
     mesh.frustumCulled = false;
-    return { mesh, pose: new Pose(bones, this.index, this.chains), tris: idx.length / 3 };
+    return { mesh, pose: new Pose(bones, this.index, this.chains), tris: (geo.index?.count ?? 0) / 3 };
   }
 }
 
-/** Neon colour of every vertex: its own when the piece is a light, else black. */
-function bakeNeon(parts: readonly Part[], lit: ReadonlyMap<number, THREE.Color>): number[] {
-  return parts.flatMap(({ g, color }) => {
-    const on = lit.get(color.getHex());
-    return Array.from({ length: g.getAttribute('position').count }, () => (on ? [on.r, on.g, on.b] : [0, 0, 0])).flat();
+const BLACK = new THREE.Color(0, 0, 0);
+
+/**
+ * Every piece in one indexed geometry. The `neon` of a vertex is its light's glow, or black for the shell between the lights.
+ * It writes straight into arrays of the final size: a creature is built in the middle of a game, so its cost is a longer frame.
+ */
+function mergeParts(parts: readonly Part[], matrix: THREE.Matrix4, lit: ReadonlyMap<number, THREE.Color>): THREE.BufferGeometry {
+  const sizes = parts.map(({ g }) => ({ vertices: g.getAttribute('position').count, corners: g.index?.count ?? g.getAttribute('position').count }));
+  const vertices = sizes.reduce((sum, size) => sum + size.vertices, 0);
+  const position = new Float32Array(vertices * 3), normal = new Float32Array(vertices * 3);
+  const colour = new Float32Array(vertices * 3), neon = new Float32Array(vertices * 3);
+  const skinIndex = new Uint16Array(vertices * 4), skinWeight = new Float32Array(vertices * 4);
+  const index = new Uint32Array(sizes.reduce((sum, size) => sum + size.corners, 0));
+  let base = 0;
+  let corner = 0;
+  parts.forEach(({ g, color, weights }, part) => {
+    g.applyMatrix4(matrix);
+    const { vertices: count, corners } = sizes[part];
+    position.set(g.getAttribute('position').array, base * 3);
+    normal.set(g.getAttribute('normal').array, base * 3);
+    const glow = lit.get(color.getHex()) ?? BLACK;
+    for (let i = 0; i < count; i++) {
+      color.toArray(colour, (base + i) * 3);
+      glow.toArray(neon, (base + i) * 3);
+      const [first, second, share] = weights[i];
+      skinIndex[(base + i) * 4] = first;
+      skinIndex[(base + i) * 4 + 1] = second;
+      skinWeight[(base + i) * 4] = 1 - share;
+      skinWeight[(base + i) * 4 + 1] = share;
+    }
+    for (let i = 0; i < corners; i++) index[corner + i] = base + (g.index ? g.index.array[i] : i);
+    base += count;
+    corner += corners;
   });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+  geo.setAttribute('neon', new THREE.BufferAttribute(neon, 3));
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(skinIndex, 4));
+  geo.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
+  geo.setIndex(new THREE.BufferAttribute(vertices > 65535 ? index : new Uint16Array(index), 1));
+  return geo;
 }
 
 /** What animate(pose, t, hot) moves. All bones are back at rest before each call; axes are the creature's own (x right, y up, z to the viewer). */

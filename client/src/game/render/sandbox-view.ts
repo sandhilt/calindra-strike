@@ -24,6 +24,11 @@ export interface SandboxPicture {
 const ASLEEP_BELOW = 0.02;
 /** Seconds away before the built creatures are released; they are built again on the way back. */
 const AWAY_RELEASE_SECONDS = 30;
+/**
+ * Seconds between two creatures built on arrival. Each costs one long frame, so a few a second read as a passing hitch where
+ * one on every frame froze the game. All seventeen stand before a walker reaches the door from the edge of the range (tuning).
+ */
+const BUILD_GAP_SECONDS = 0.1;
 /** How far under the middle of the liquid a body hangs asleep (units). It never touches the bottom: what lives, floats. */
 const SLEEP_SINK = 1.5;
 /** The moment of its loop a dead one is frozen in, in seconds. */
@@ -151,7 +156,7 @@ export class SandboxView {
 
 /**
  * The room of one kind of round: the tubes with their glass, bases and name plates, the broken ones with their glass and slime, the
- * props and the console, and the creatures that sleep in the tubes. Creatures are built one per frame, nearest first, and
+ * props and the console, and the creatures that sleep in the tubes. Creatures are built one at a time, nearest first, and
  * only while the eye is near the room on its floor. Nothing is built or animated while the eye is far.
  */
 class SandboxRoom {
@@ -183,6 +188,7 @@ class SandboxRoom {
   private seconds = 0;
   private frame = 0;
   private away = 0;
+  private sinceBuild = BUILD_GAP_SECONDS;
   private disposed = false;
 
   constructor(places: BaseSandbox, profile: QualityProfile) {
@@ -229,6 +235,7 @@ class SandboxRoom {
     this.group.visible = near;
     if (!near) {
       this.away += dt;
+      this.sinceBuild = BUILD_GAP_SECONDS;
       if (this.away >= AWAY_RELEASE_SECONDS) this.releaseAll();
       return;
     }
@@ -237,7 +244,7 @@ class SandboxRoom {
     this.seconds = picture.seconds;
     this.syncOccupants(picture.specimen, picture.sandbox);
     this.easeWakes(dt, picture.sandbox);
-    this.buildNearest(eye);
+    this.buildNearest(eye, dt);
     this.animate(dt);
     this.updateLamps(picture.sandbox);
     this.updateScreen(picture.sandbox);
@@ -470,14 +477,17 @@ class SandboxRoom {
     });
   }
 
-  /** At most one creature is built per frame: the nearest that still needs its body. */
-  private buildNearest(eye: Vec3): void {
+  /** Builds the nearest creature that still needs its body, one every `BUILD_GAP_SECONDS` and never two in a frame. */
+  private buildNearest(eye: Vec3, dt: number): void {
+    this.sinceBuild += dt;
+    if (this.sinceBuild < BUILD_GAP_SECONDS) return;
     const needs = this.places.tubes.map((_, tube) => this.occupants[tube] !== undefined && this.sleepers[tube] === null);
     const tube = pickToBuild(this.places.tubes, needs, eye);
     if (tube < 0) return;
     const wire = this.occupants[tube];
     if (wire === undefined) return;
     this.build(tube, wire);
+    this.sinceBuild = 0;
   }
 
   private build(tube: number, wire: number): void {
@@ -492,10 +502,9 @@ class SandboxRoom {
     setSpecimenSkin(paint, this.profile.neonWash);
     const built = builder.finish(paint, NEON[specimen.name]);
     built.mesh.name = 'sandbox-creature';
-    const position = built.mesh.geometry.getAttribute('position');
-    const box = new THREE.Box3();
-    const corner = new THREE.Vector3();
-    for (let i = 0; i < position.count; i++) box.expandByPoint(corner.fromBufferAttribute(position, i));
+    const { geometry } = built.mesh;
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox ?? new THREE.Box3();
     const height = box.max.y - box.min.y;
     const radius = Math.hypot(Math.max(-box.min.x, box.max.x), Math.max(-box.min.z, box.max.z));
     const fit = fitScale(height, radius);

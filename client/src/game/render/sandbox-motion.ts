@@ -64,7 +64,7 @@ export function sleepersThisFrame(frame: number, sleepers: readonly number[], pe
   return Array.from({ length: count }, (_, step) => sleepers[(start + step) % sleepers.length]);
 }
 
-/** Index of the nearest point that still needs building, or -1 when none does: at most one creature is built per frame. */
+/** Index of the nearest point that still needs building, or -1 when none does. */
 export function pickToBuild(points: readonly Vec3[], needs: readonly boolean[], eye: Vec3): number {
   let best = -1;
   let bestDistance = Infinity;

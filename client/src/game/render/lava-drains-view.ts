@@ -139,6 +139,15 @@ function heatPerInstance(material: THREE.MeshStandardMaterial): void {
   material.customProgramCacheKey = () => 'lava-drain-heat';
 }
 
+/** When the whole grate is under the lava: the front's arrival at its farthest corner. */
+function coveredMs(drain: LavaDrain, arrivalMsAt: ArrivalAt): number {
+  const [x, z] = [drain.width / 2, drain.depth / 2];
+  return Math.max(
+    arrivalMsAt(drain.x - x, drain.z - z), arrivalMsAt(drain.x + x, drain.z - z),
+    arrivalMsAt(drain.x - x, drain.z + z), arrivalMsAt(drain.x + x, drain.z + z),
+  );
+}
+
 function instanceAttribute(mesh: THREE.InstancedMesh, name: string, size: number): THREE.InstancedBufferAttribute {
   const attribute = new THREE.InstancedBufferAttribute(new Float32Array(mesh.count * size), size);
   attribute.setUsage(THREE.DynamicDrawUsage);
@@ -170,7 +179,7 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
   const heats = instanceAttribute(iron, 'aHeat', 1);
   const glows = instanceAttribute(openings, 'aLook', 2);
   const ironCounts = layouts.map((l) => l.rim.length + l.bars.length);
-  const quiet: DrainClock = { floodMs: null, sinceFloodMs: Infinity, nowMs: 0 };
+  const quiet: DrainClock = { floodMs: null, sinceFloodMs: Infinity, ranMs: 0, nowMs: 0 };
   const looks: DrainLook[] = drains.map(() => drainLookInto({ heat: 0, falling: 0, sink: 1, smoke: 0, glow: 0 }, quiet, 0));
   // The fall and the soot run on the flood's end, the same for every grate, so any one look serves them.
   const look = looks[0];
@@ -256,7 +265,7 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
       applyLook();
     },
     setDrains(clock, arrivalMsAt) {
-      looks.forEach((each, i) => drainLookInto(each, clock, arrivalMsAt(drains[i].x, drains[i].z)));
+      looks.forEach((each, i) => drainLookInto(each, clock, coveredMs(drains[i], arrivalMsAt)));
       applyLook();
     },
   };

@@ -1,5 +1,5 @@
 import { ERUPTION_FLOOD_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
-import { DRAIN_COOL_MS, DRAIN_SHEET_MS } from './render/lava-drain-look.ts';
+import { DRAIN_COOL_MS, DRAIN_FALL_MS, DRAIN_HOLD_MS, DRAIN_SHEET_MS } from './render/lava-drain-look.ts';
 
 /** The banner moves up and shrinks once it has been up this long in its phase, so it stops covering the aim (ms, tuning value). */
 export const BANNER_COMPACT_AFTER_MS = 2000;
@@ -90,25 +90,38 @@ export const VOLCANO_SOOT_BASE = 0.45;
 
 /**
  * What the lava does to the scenery it passes: `ahead` and `behind` are the soot (0..1) before and behind the flood's front,
- * `heat` (0..1) is how hot the floor behind it is, and `floodSeconds` places the front (null: no flood, the whole yard is behind).
+ * `heat` (0..1) is how hot the floor behind it is, and `floodSeconds` places the front: where it is, or how far the last flood got.
  */
 export interface GroundScorch {
   readonly ahead: number;
   readonly behind: number;
   readonly heat: number;
-  readonly floodSeconds: number | null;
+  readonly floodSeconds: number;
+}
+
+/** The last flood that ended: the server time, and the seconds it ran, which a round's end can cut short. */
+export interface PastFlood {
+  readonly endMs: number;
+  readonly ranSeconds: number;
+}
+
+/** The flood `view` as it ended at `endMs`. */
+export function pastFlood(view: EruptionView, endMs: number): PastFlood {
+  return { endMs, ranSeconds: floodSecondsOf(view, endMs) ?? 0 };
 }
 
 /**
  * The floor changes only once the lava has been on it. Hot under the lava, it shows as the sheet runs off, then cools with
- * the grates; the soot stays longer. The soot is never below the base. For the map that erupts only.
+ * the grates; the soot stays longer. Floor a cut short flood never reached does not change. The soot is never below the base. For the map that
+ * erupts only.
  */
-export function groundScorch(view: EruptionView | null, nowMs: number, lastFloodEndMs: number): GroundScorch {
-  const left = Math.max(VOLCANO_SOOT_BASE, sootLeft(nowMs, lastFloodEndMs));
+export function groundScorch(view: EruptionView | null, nowMs: number, last: PastFlood | null): GroundScorch {
+  const left = Math.max(VOLCANO_SOOT_BASE, sootLeft(nowMs, last?.endMs ?? 0));
   const floodSeconds = floodSecondsOf(view, nowMs);
   if (floodSeconds !== null) return { ahead: left, behind: 1, heat: 1, floodSeconds };
-  const cooling = (nowMs - lastFloodEndMs - DRAIN_SHEET_MS) / DRAIN_COOL_MS;
-  return { ahead: left, behind: left, heat: lastFloodEndMs > 0 ? clamp01(1 - cooling) : 0, floodSeconds };
+  if (!last) return { ahead: left, behind: left, heat: 0, floodSeconds: 0 };
+  const cooling = (nowMs - last.endMs - DRAIN_HOLD_MS - DRAIN_FALL_MS) / DRAIN_COOL_MS;
+  return { ahead: last.ranSeconds < ERUPTION_SPREAD_SECONDS ? VOLCANO_SOOT_BASE : left, behind: left, heat: clamp01(1 - cooling), floodSeconds: last.ranSeconds };
 }
 
 /** Whether the mood changes nothing on screen, so the day look can keep its cheap path. */

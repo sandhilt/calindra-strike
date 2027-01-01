@@ -190,7 +190,8 @@ export interface VolcanoFrame {
   readonly time: number;
   readonly flood: number;
   readonly glow: number;
-  readonly scorch: GroundScorch;
+  /** Null on a map with no volcano. */
+  readonly scorch: GroundScorch | null;
   /** The eruption's dense soot over the crater and the smokestacks, 0..1 (`eruptionSmoke`). */
   readonly smoke: number;
   /** The neon's light, 0..1 of its usual level (`neonLevel`): it blinks as the eruption warns and breathes in the flood. */
@@ -198,6 +199,7 @@ export interface VolcanoFrame {
   readonly viewportHeightPx: number;
 }
 
+const NO_SCORCH: GroundScorch = { ahead: 0, behind: 0, heat: 0, floodSeconds: 0 };
 const WHITE = new THREE.Color(1, 1, 1);
 const TINT = new THREE.Color();
 
@@ -698,9 +700,10 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       props.setNeon(frame.neon);
       const vent = map.props.find((prop) => prop.kind === 'volcanoSmoke');
       const { minX, maxX, minZ, maxZ } = map.bounds;
-      // After the flood the whole yard is behind the front.
-      const front = floodFrontUnits(map.bounds, frame.scorch.floodSeconds ?? ERUPTION_SPREAD_SECONDS) + (frame.scorch.floodSeconds === null ? SCORCH_LAG_UNITS : 0);
-      wet?.setScorch(frame.scorch, { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, front }, vent?.kind === 'volcanoSmoke' ? { x: vent.x, y: vent.y, z: vent.z } : undefined);
+      const ranSeconds = frame.scorch?.floodSeconds ?? 0;
+      // A front that has covered the yard is past its last corner too.
+      const front = floodFrontUnits(map.bounds, ranSeconds) + (ranSeconds >= ERUPTION_SPREAD_SECONDS ? SCORCH_LAG_UNITS : 0);
+      wet?.setScorch(frame.scorch ?? NO_SCORCH, { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, front }, vent?.kind === 'volcanoSmoke' ? { x: vent.x, y: vent.y, z: vent.z } : undefined);
       props.setEruptionSmoke(frame.smoke, camera.position);
     },
     setDrains: (clock) => props.setDrains(clock, lavaArrivalMs),

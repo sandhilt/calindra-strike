@@ -20,7 +20,7 @@ describe('the explorer eruption row', () => {
   });
 
   it('quiets the grates when there is no eruption', () => {
-    assert.deepEqual(explorerDrainClock(null, 5000), { floodMs: null, sinceFloodMs: Infinity, nowMs: 5000 });
+    assert.deepEqual(explorerDrainClock(null, 5000), { floodMs: null, sinceFloodMs: Infinity, ranMs: 0, nowMs: 5000 });
   });
 
   it('shows nothing for none, whatever the clock says', () => {

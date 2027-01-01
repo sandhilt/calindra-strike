@@ -38,9 +38,9 @@ const STILL_MS: Record<Exclude<EruptionChoice, 'none' | 'cycle'>, number> = {
 
 /** The look clock the lava grates read at this eruption moment, as a match's client would give them. */
 export function explorerDrainClock(eruption: ExplorerEruption | null, nowMs = 0): DrainClock {
-  if (!eruption) return { floodMs: null, sinceFloodMs: Infinity, nowMs };
+  if (!eruption) return { floodMs: null, sinceFloodMs: Infinity, ranMs: 0, nowMs };
   const floodSeconds = floodSecondsOf(eruption.view, eruption.at);
-  return { floodMs: floodSeconds === null ? null : floodSeconds * 1000, sinceFloodMs: eruption.at >= FLOOD_END_MS ? eruption.at - FLOOD_END_MS : Infinity, nowMs: eruption.at };
+  return { floodMs: floodSeconds === null ? null : floodSeconds * 1000, sinceFloodMs: eruption.at >= FLOOD_END_MS ? eruption.at - FLOOD_END_MS : Infinity, ranMs: FLOOD_MS, nowMs: eruption.at };
 }
 
 export interface ExplorerEruption {

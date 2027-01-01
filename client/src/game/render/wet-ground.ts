@@ -79,7 +79,7 @@ export const FRAGMENT_COLOR = /* glsl */ `
   float hot = wetLava.w;
   // Floor only: flat and under the height the lava reaches.
   float lavaFloor = smoothstep(0.6, 0.95, normalize(vWetNormal).y) * (1.0 - step(${ERUPTION_FLOOD_HEIGHT_UNITS.toFixed(1)}, vWetPosition.y));
-  if (hot > 0.0) {
+  if (hot > 0.0 || wetSoot.x != wetSoot.y) {
     // The same distance as distanceFromVolcano in shared/src/eruption.ts.
     float run = length(max(abs(vWetPosition.xz - wetLava.xy) - ${ERUPTION_BASE_HALF_UNITS.toFixed(1)}, 0.0));
     float passed = smoothstep(0.0, ${SCORCH_LAG_UNITS.toFixed(1)}, wetLava.z - run);

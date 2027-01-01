@@ -12,9 +12,10 @@ export interface EruptionLava {
   readonly mesh: THREE.Mesh;
   /**
    * Shows the flood from its start: `seconds` since the flood began, or null while no flood runs. `drained` (0..1) is how much of
-   * the sheet has run off into the grates after it, or null; with both null the plane is hidden.
+   * the sheet has run off into the grates after it, or null; with both null the plane is hidden. `ranSeconds` is how long the flood
+   * that drains had run, so a flood cut short drains from where it got to.
    */
-  setFlood(seconds: number | null, drained?: number | null): void;
+  setFlood(seconds: number | null, drained?: number | null, ranSeconds?: number): void;
   dispose(): void;
 }
 
@@ -93,11 +94,11 @@ export function createEruptionLava(map: Pick<MapDef, 'bounds' | 'props'>, qualit
   mesh.visible = false;
   return {
     mesh,
-    setFlood(seconds, drained = null) {
+    setFlood(seconds, drained = null, ranSeconds = ERUPTION_FLOOD_SECONDS) {
       const draining = seconds === null && drained !== null && drains.length > 0;
       mesh.visible = seconds !== null || draining;
       if (!mesh.visible) return;
-      const at = seconds ?? ERUPTION_FLOOD_SECONDS;
+      const at = seconds ?? ranSeconds;
       uniforms.uFront.value = floodFrontUnits(map.bounds, at);
       uniforms.uFlowPhase.value = FLOW_UNITS_PER_SECOND * at;
       uniforms.uDrain.value = draining ? drained : 0;

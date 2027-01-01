@@ -7,9 +7,9 @@ import { createLook, type DayLook } from '../src/game/render/day-look.ts';
 import {
   CALM_TITLE, FLOOD_TITLE, LAVA_RISE_MS, floodSecondsOf, SOOT_CLEAR_MS, WARNING_TITLE, eruptionBanner, eruptionBannerMs,
   eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, floodShare, quakeOffset, type EruptionView,
-  groundScorch,
+  groundScorch, pastFlood,
 } from '../src/game/eruption.ts';
-import { DRAIN_COOL_MS, DRAIN_SHEET_MS } from '../src/game/render/lava-drain-look.ts';
+import { DRAIN_COOL_MS, DRAIN_FALL_MS, DRAIN_HOLD_MS } from '../src/game/render/lava-drain-look.ts';
 
 // The server's clock in ms: a flood that ends at FLOOD_END, its warning ended FLOOD_SECONDS before.
 const FLOOD_END = 100_000;
@@ -194,28 +194,38 @@ describe('the shake', () => {
 });
 
 describe('the floor the lava passes', () => {
-  const sheetGone = FLOOD_END + DRAIN_SHEET_MS;
+  const ended = { endMs: FLOOD_END, ranSeconds: ERUPTION_FLOOD_SECONDS };
+  const cooling = FLOOD_END + DRAIN_HOLD_MS + DRAIN_FALL_MS;
 
   it('keeps its light soot ahead of the front and turns black and hot only behind it', () => {
-    const quiet = groundScorch(null, 5000, 0);
+    const quiet = groundScorch(null, 5000, null);
     assert.ok(quiet.ahead > 0 && quiet.ahead < 1);
-    assert.deepEqual(quiet, { ahead: quiet.ahead, behind: quiet.ahead, heat: 0, floodSeconds: null });
-    assert.deepEqual(groundScorch(warning, WARNING_END - 1, 0), quiet);
-    assert.deepEqual(groundScorch(flood, FLOOD_START + 2000, 0), { ahead: quiet.ahead, behind: 1, heat: 1, floodSeconds: 2 });
+    assert.deepEqual(quiet, { ahead: quiet.ahead, behind: quiet.ahead, heat: 0, floodSeconds: 0 });
+    assert.deepEqual(groundScorch(warning, WARNING_END - 1, null), quiet);
+    assert.deepEqual(groundScorch(flood, FLOOD_START + 2000, null), { ahead: quiet.ahead, behind: 1, heat: 1, floodSeconds: 2 });
   });
 
-  it('is still hot when the sheet has run off, then cools with the grates while the soot stays', () => {
-    assert.equal(groundScorch(null, sheetGone, FLOOD_END).heat, 1);
-    assert.equal(groundScorch(null, sheetGone + DRAIN_COOL_MS / 2, FLOOD_END).heat, 0.5);
-    const cold = groundScorch(null, sheetGone + DRAIN_COOL_MS, FLOOD_END);
+  it('is still hot when the lava has run off, then cools with the grates while the soot stays', () => {
+    assert.equal(groundScorch(null, cooling, ended).heat, 1);
+    assert.equal(groundScorch(null, cooling + DRAIN_COOL_MS / 2, ended).heat, 0.5);
+    const cold = groundScorch(null, cooling + DRAIN_COOL_MS, ended);
     assert.equal(cold.heat, 0);
-    assert.ok(cold.ahead > groundScorch(null, 5000, 0).ahead);
+    assert.ok(cold.ahead > groundScorch(null, 5000, null).ahead);
+  });
+
+  it('changes only the floor a flood cut short by a round end had reached', () => {
+    const cut = pastFlood(flood, FLOOD_START + 2000);
+    assert.deepEqual(cut, { endMs: FLOOD_START + 2000, ranSeconds: 2 });
+    const after = groundScorch(null, cut.endMs + 1000, cut);
+    assert.equal(after.floodSeconds, 2);
+    assert.ok(after.behind > after.ahead);
+    assert.equal(after.ahead, groundScorch(null, 5000, null).ahead);
   });
 
   it('does not clean the last flood\'s soot at once when the next eruption warns', () => {
     const now = FLOOD_END + 20_000;
     const again: EruptionView = { phase: 'warning', untilMs: now + 5000 };
-    assert.equal(groundScorch(again, now, FLOOD_END).ahead, groundScorch(null, now, FLOOD_END).ahead);
+    assert.equal(groundScorch(again, now, ended).ahead, groundScorch(null, now, ended).ahead);
     assert.equal(eruptionMood(again, now, FLOOD_END).soot, eruptionMood(null, now, FLOOD_END).soot);
   });
 });

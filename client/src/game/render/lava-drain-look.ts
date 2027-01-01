@@ -11,6 +11,8 @@ export interface DrainClock {
   readonly floodMs: number | null;
   /** Milliseconds since the last flood ended, Infinity before any flood. */
   readonly sinceFloodMs: number;
+  /** How long that flood ran in ms: a grate it never reached does not heat up. */
+  readonly ranMs: number;
   /** The client clock in milliseconds, for the wisps of heat. */
   readonly nowMs: number;
 }
@@ -80,7 +82,8 @@ export class DrainCue {
  * `arrivalMs` is when the front reaches this grate, counted from the flood's start: before it the grate reads as quiet.
  */
 export function drainLookInto(out: DrainLook, clock: DrainClock, arrivalMs: number): DrainLook {
-  const { floodMs, sinceFloodMs: since, nowMs } = clock;
+  const { floodMs, ranMs, nowMs } = clock;
+  const since = ranMs >= arrivalMs ? clock.sinceFloodMs : Infinity;
   if (floodMs !== null && floodMs >= arrivalMs) {
     const warm = Math.min(1, (floodMs - arrivalMs) / DRAIN_WARM_MS);
     return set(out, warm, 0, 1 - warm, 0, DRAIN_QUIET_GLOW + (1 - DRAIN_QUIET_GLOW) * warm);

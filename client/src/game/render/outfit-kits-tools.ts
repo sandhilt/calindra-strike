@@ -24,6 +24,46 @@ function lens(radius: number): KitBox[] {
   });
 }
 
+/** Flat pixel art facing the front, in rows from the top: runs of one colour become one box. `null` leaves a hole. */
+function pixels(columns: number, rows: number, cell: number, at: { x: number; y: number; z: number; depth: number }, colorAt: (column: number, row: number) => number | null): KitBox[] {
+  const boxes: KitBox[] = [];
+  for (let row = 0; row < rows; row++) {
+    for (let start = 0, column = 1; column <= columns; column++) {
+      const color = colorAt(start, row);
+      if (column < columns && colorAt(column, row) === color) continue;
+      // The front is -z, so the reader's left is +x.
+      const x = at.x + (columns / 2 - (start + column) / 2) * cell;
+      if (color !== null) boxes.push(box((column - start) * cell, cell, at.depth, x, at.y + (rows / 2 - row - 0.5) * cell, at.z, color));
+      start = column;
+    }
+  }
+  return boxes;
+}
+
+const WHEEL_CELL = 1;
+const WHEEL_CELLS = 26;
+const WHEEL_RADIUS = 12.6;
+const WHEEL_HUB_RADIUS = 6.9;
+const WHEEL_EYE_RADIUS = 5.7;
+const [WHEEL_RED, WHEEL_YELLOW, WHEEL_GREEN, WHEEL_BLUE] = [0xe5392c, 0xf9bb0a, 0x2f9e4c, 0x3f82f2];
+
+/** Three coloured blades turn round a white ring and a blue eye, whose pupil is the visor. */
+function wheelColor(column: number, row: number): number | null {
+  const right = (column + 0.5) * WHEEL_CELL - WHEEL_CELLS * WHEEL_CELL / 2;
+  const down = (row + 0.5) * WHEEL_CELL - WHEEL_CELLS * WHEEL_CELL / 2;
+  const radius = Math.hypot(right, down);
+  if (radius > WHEEL_RADIUS || (Math.abs(right) <= 3.5 && Math.abs(down) <= 2.5)) return null;
+  if (radius < WHEEL_EYE_RADIUS) return WHEEL_BLUE;
+  if (radius < WHEEL_HUB_RADIUS) return WHITE;
+  // Each blade starts on a line tangent to the hub.
+  const turn = Math.atan2(down, right) - Math.acos(WHEEL_HUB_RADIUS / radius) - Math.PI / 6;
+  const blade = Math.floor((((turn / (2 * Math.PI)) % 1) + 1) % 1 * 3);
+  return [WHEEL_GREEN, WHEEL_RED, WHEEL_YELLOW][blade];
+}
+
+const CLAY = 0xd97757;
+const CLAY_DARK = 0xb85c3f;
+
 const headset = [
   box(18, 1.5, 4, 0, 15.6, 0, INK),
   ...sides.flatMap(s => [
@@ -39,20 +79,30 @@ const shell = { trim: '#303442', pants: '#414957', boots: '#20222b', body: [], s
 
 export const TOOL_OUTFIT_KITS = {
   'browser-orb': {
-    ...shell, key: 'browser-orb', helmet: '#afb8bd',
+    ...shell, key: 'browser-orb', helmet: '#dfe3e8', pants: '#3b4a63', boots: '#25344d',
     head: [
-      ...lens(7.5),
+      ...pixels(WHEEL_CELLS, WHEEL_CELLS, WHEEL_CELL, { x: 0, y: 8, z: -9, depth: 3 }, wheelColor),
+      // The ball behind the wheel, in the colour of the blade in front of it.
+      box(21, 8, 5, 0, 14.6, -5, WHEEL_RED),
+      box(17, 6, 13, 0, 14, 1, WHEEL_RED),
+      box(15.4, 6.6, 4, 0, 12.3, 8.7, WHEEL_RED),
       ...sides.flatMap(s => [
-        box(3, 9, 11, s * 7.4, 8, 0, STEEL),
-        box(2, 6, 7, s * 8.6, 8, 0, WHITE),
-        box(2, 4, 1, s * 4.6, 8, -8.6, SEA),
+        box(4, 12, 12, s * 9.4, 4.6, 0, s > 0 ? WHEEL_GREEN : WHEEL_YELLOW),
+        box(7, 9, 4, s * 4.2, 4.5, 8.6, s > 0 ? WHEEL_GREEN : WHEEL_YELLOW),
       ]),
-      box(2, 1.6, 1, -4, 9, -9.2, WHITE),
     ],
     torso: [
-      box(12, 10, 2, 0, 14, 14, STEEL),
-      box(8, 8, 1, 0, 14, 15.2, INK, [0, 0, Math.PI / 4]),
-      box(4, 4, 1, 0, 14, 16, SEA),
+      // A browser window: the open tab, one more behind it, the address bar and a page.
+      box(17, 14, 2, 0, 13, 14, WHITE),
+      box(17.4, 3, 2.4, 0, 20.6, 14, SLATE),
+      box(6, 2.4, 1, -4.6, 20.2, 15.3, WHITE),
+      box(5, 1.8, 1, 1.8, 20.1, 15.1, STEEL),
+      box(1.2, 1.2, 1, -6.4, 20.3, 15.6, WHEEL_RED),
+      box(13, 1.8, 1, 0, 17.3, 15, 0xd5dbe3),
+      box(1.4, 1, 1, -5.2, 17.3, 15.3, WHEEL_GREEN),
+      ...[WHEEL_RED, WHEEL_YELLOW, WHEEL_GREEN, WHEEL_BLUE].map((color, i) => box(2.4, 2.4, 1, -5.1 + i * 3.4, 13.2, 15.1, color)),
+      box(11, 1, 1, 0, 9.8, 15, STEEL),
+      box(7, 1, 1, -2, 7.9, 15, STEEL),
     ],
   },
   'fire-fox': {
@@ -91,23 +141,26 @@ export const TOOL_OUTFIT_KITS = {
     ],
   },
   'code-critter': {
-    ...shell, key: 'code-critter', helmet: '#985841',
+    ...shell, key: 'code-critter', helmet: '#d97757', pants: '#3a332f', boots: '#b85c3f',
     head: [
+      // A wide clay block with two tall eyes, stub arms and four legs. The visor looks out of its mouth.
+      box(24, 11, 16, 0, 16.2, -1, CLAY),
       ...sides.flatMap(s => [
-        box(1, 9, 1, s * 5, 18, 0, INK, [0, 0, -s * 0.4]),
-        box(3, 3, 3, s * 7, 22, 0, BRASS),
-        box(3, 3, 9, s * 8, 5, -3, RUSSET),
-        box(5, 4, 5, s * 10, 5, -9, 0xdb7047),
-        box(2, 5, 4, s * 12, 8, -9, 0xf39567, [0, 0, s * 0.3]),
-        box(2, 3, 3, s * 8.8, 8, -9, 0xf39567),
-        box(2, 3, 1, s * 4, 8, -8.8, WHITE),
+        box(9, 7.5, 16, s * 7.5, 7, -1, CLAY),
+        box(2.6, 5.4, 1, s * 6, 15.6, -9.3, INK),
+        box(4, 4.6, 6, s * 13.9, 10.2, -1, CLAY),
+        box(2.6, 4.4, 4, s * 9.6, 1.1, -5.6, CLAY_DARK),
+        box(2.6, 4.4, 4, s * 5.2, 1.1, -5.6, CLAY_DARK),
       ]),
-      box(5, 1, 2, 0, 3.1, -7, INK),
     ],
     torso: [
-      box(15, 10, 2, 0, 14, 14, INK),
-      ...sides.map(s => box(4, 1.2, 1, -3, 14 + s * 1.2, 15.4, MINT, [0, 0, -s * 0.7])),
-      box(5, 1, 1, 3, 12, 15.4, MINT),
+      // A terminal with the spark and a prompt.
+      box(17, 15, 2, 0, 13.4, 14, INK),
+      box(17.4, 2.2, 2.4, 0, 21.4, 14, 0x3a3f4a),
+      ...[0, 1, 2, 3].map(i => box(1.3, 9 - (i % 2), 1, -3, 14.6, 15.2 + i * 0.05, CLAY, [0, 0, i * Math.PI / 4])),
+      ...sides.map(s => box(3, 0.9, 1, 3, 15.6 + s * 0.9, 15.2, WHITE, [0, 0, -s * 0.65])),
+      box(3.4, 1, 1, 5.8, 14, 15.3, CLAY),
+      box(12, 0.8, 1, 0, 8, 15.2, CLAY_DARK),
     ],
   },
   'codex-scribe': {

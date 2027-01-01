@@ -40,7 +40,8 @@ function pixels(columns: number, rows: number, cell: number, at: { x: number; y:
   return boxes;
 }
 
-const WHEEL_CELL = 1;
+/** A little under one unit, so no cell edge falls on a face of the visor. */
+const WHEEL_CELL = 0.98;
 const WHEEL_CELLS = 26;
 const WHEEL_RADIUS = 12.6;
 const WHEEL_HUB_RADIUS = 6.9;
@@ -83,8 +84,8 @@ export const TOOL_OUTFIT_KITS = {
     head: [
       ...pixels(WHEEL_CELLS, WHEEL_CELLS, WHEEL_CELL, { x: 0, y: 8, z: -9, depth: 3 }, wheelColor),
       // The ball behind the wheel, in the colour of the blade in front of it.
-      box(21, 8, 5, 0, 14.6, -5, WHEEL_RED),
-      box(17, 6, 13, 0, 14, 1, WHEEL_RED),
+      box(21, 8, 5.2, 0, 14.6, -5, WHEEL_RED),
+      box(17, 6, 13, 0, 14, 0.9, WHEEL_RED),
       box(15.4, 6.6, 4, 0, 12.3, 8.7, WHEEL_RED),
       ...sides.flatMap(s => [
         box(4, 12, 12, s * 9.4, 4.6, 0, s > 0 ? WHEEL_GREEN : WHEEL_YELLOW),
@@ -93,7 +94,7 @@ export const TOOL_OUTFIT_KITS = {
     ],
     torso: [
       // A browser window: the open tab, one more behind it, the address bar and a page.
-      box(17, 14, 2, 0, 13, 14, WHITE),
+      box(17.2, 14, 2, 0, 13, 14, WHITE),
       box(17.4, 3, 2.4, 0, 20.6, 14, SLATE),
       box(6, 2.4, 1, -4.6, 20.2, 15.3, WHITE),
       box(5, 1.8, 1, 1.8, 20.1, 15.1, STEEL),
@@ -144,9 +145,9 @@ export const TOOL_OUTFIT_KITS = {
     ...shell, key: 'code-critter', helmet: '#d97757', pants: '#3a332f', boots: '#b85c3f',
     head: [
       // A wide clay block with two tall eyes, stub arms and four legs. The visor looks out of its mouth.
-      box(24, 11, 16, 0, 16.2, -1, CLAY),
+      box(24, 11, 15.8, 0, 16.2, -1, CLAY),
       ...sides.flatMap(s => [
-        box(9, 7.5, 16, s * 7.5, 7, -1, CLAY),
+        box(9, 7.5, 15.8, s * 7.5, 7, -1, CLAY),
         box(2.6, 5.4, 1, s * 6, 15.6, -9.3, INK),
         box(4, 4.6, 6, s * 13.9, 10.2, -1, CLAY),
         box(2.6, 4.4, 4, s * 9.6, 1.1, -5.6, CLAY_DARK),
@@ -155,7 +156,7 @@ export const TOOL_OUTFIT_KITS = {
     ],
     torso: [
       // A terminal with the spark and a prompt.
-      box(17, 15, 2, 0, 13.4, 14, INK),
+      box(17.2, 15, 2, 0, 13.4, 14, INK),
       box(17.4, 2.2, 2.4, 0, 21.4, 14, 0x3a3f4a),
       ...[0, 1, 2, 3].map(i => box(1.3, 9 - (i % 2), 1, -3, 14.6, 15.2 + i * 0.05, CLAY, [0, 0, i * Math.PI / 4])),
       ...sides.map(s => box(3, 0.9, 1, 3, 15.6 + s * 0.9, 15.2, WHITE, [0, 0, -s * 0.65])),

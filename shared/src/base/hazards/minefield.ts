@@ -12,7 +12,7 @@ const MINE_BLAST_RAISE_UNITS = 80;
 /** A blast's sight lines start this far above the mine, and end this far above the body's feet. Units (tuning). */
 const MINE_BLAST_SOURCE_UNITS = 8;
 const MINE_BLAST_FEET_SIGHT_UNITS = 8;
-const MINE_BLAST_CHEST_SIGHT_UNITS = 40;
+const MINE_BLAST_HEAD_SIGHT_UNITS = 64;
 /** Damage at the centre of the blast; it falls off linearly to nothing at the edge (preview). */
 export const MINE_PLAYER_HP = 130;
 export const MINE_ZOMBIE_HP = 1500;
@@ -155,8 +155,8 @@ function blastHits(mine: MineSpot, input: MineInput): MineHit[] {
   });
 }
 
-/** A blast reaches a body when one sight line from just above the mine is clear: to its feet or to its chest. Low cover does not stop it, a wall does. */
+/** A blast reaches a body when one sight line from just above the mine is clear: to its feet or to its head. Low cover does not stop it, a wall does. */
 function blastReaches(mine: MineSpot, body: MineBody, clear: MineInput['clear']): boolean {
   const from = { x: mine.x, y: mine.y + MINE_BLAST_SOURCE_UNITS, z: mine.z };
-  return [MINE_BLAST_FEET_SIGHT_UNITS, MINE_BLAST_CHEST_SIGHT_UNITS].some((height) => clear(from, { x: body.x, y: body.y + height, z: body.z }));
+  return [MINE_BLAST_FEET_SIGHT_UNITS, MINE_BLAST_HEAD_SIGHT_UNITS].some((height) => clear(from, { x: body.x, y: body.y + height, z: body.z }));
 }

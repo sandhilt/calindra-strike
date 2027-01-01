@@ -102,16 +102,19 @@ const blastFrom = (body: MineBody, clear: MineInput['clear']) =>
   stepMinefield([{ x: 0, y: 0, z: 0 }], shootMine([RESTING_MINE], 0), { bodies: [body], walls: WALLS, clear, random: () => 0 }).hits;
 
 const BEHIND_WALL_UNITS = 150;
+/** The height of the sandbags of the base, and of a wall a person cannot see over. */
+const SANDBAG_UNITS = 44;
+const WALL_UNITS = 72;
 const shareAt = (distance: number): number => 1 - distance / MINE_BLAST_UNITS;
 
 test('a wall above both sight lines keeps the blast off a person and a zombie behind it', () => {
-  assert.deepEqual(blastFrom(person(0, BEHIND_WALL_UNITS), wallOf(60)), []);
-  assert.deepEqual(blastFrom(zombie(0, BEHIND_WALL_UNITS), wallOf(60)), []);
+  assert.deepEqual(blastFrom(person(0, BEHIND_WALL_UNITS), wallOf(WALL_UNITS)), []);
+  assert.deepEqual(blastFrom(zombie(0, BEHIND_WALL_UNITS), wallOf(WALL_UNITS)), []);
 });
 
 test('low cover does not save anybody: the sight line over it still reaches', () => {
-  assert.deepEqual(blastFrom(person(0, BEHIND_WALL_UNITS), wallOf(20)), [{ body: 0, hp: MINE_PLAYER_HP * shareAt(BEHIND_WALL_UNITS) }]);
-  assert.deepEqual(blastFrom(zombie(0, BEHIND_WALL_UNITS), wallOf(20)), [{ body: 0, hp: MINE_ZOMBIE_HP * shareAt(BEHIND_WALL_UNITS) }]);
+  assert.deepEqual(blastFrom(person(0, BEHIND_WALL_UNITS), wallOf(SANDBAG_UNITS)), [{ body: 0, hp: MINE_PLAYER_HP * shareAt(BEHIND_WALL_UNITS) }]);
+  assert.deepEqual(blastFrom(zombie(0, BEHIND_WALL_UNITS), wallOf(SANDBAG_UNITS)), [{ body: 0, hp: MINE_ZOMBIE_HP * shareAt(BEHIND_WALL_UNITS) }]);
 });
 
 test('a blast does not trace a body it cannot reach by distance, height or a fall', () => {

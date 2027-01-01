@@ -6,6 +6,7 @@ import { HazardDirector, type HazardBody, type HazardInput } from '../src/hazard
 
 const constant = (value: number): (() => number) => () => value;
 const NO_ROOF = (): boolean => false;
+const NO_WALL = (): boolean => true;
 const NO_SOLID = (): boolean => false;
 
 const person = (id: number, x: number, y: number, z: number): HazardBody => ({
@@ -13,7 +14,7 @@ const person = (id: number, x: number, y: number, z: number): HazardBody => ({
 });
 
 const input = (bodies: readonly HazardBody[]): HazardInput => ({
-  active: true, powered: true, storm: false, bodies, roofed: NO_ROOF, solidAbove: NO_SOLID,
+  active: true, powered: true, storm: false, bodies, roofed: NO_ROOF, solidAbove: NO_SOLID, clear: NO_WALL,
 });
 
 const UNDERGROUND = -420;

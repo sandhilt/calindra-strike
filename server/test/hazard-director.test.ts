@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { TICK_RATE, WEATHERS, type HazardEvent } from '@calindra-strike/shared';
+import { CollisionWorld, getMaps, TICK_RATE, WEATHERS, type BaseHazards, type HazardEvent, type MapDef, type Vec3 } from '@calindra-strike/shared';
 import { BASE_HAZARDS } from '../../shared/src/maps/base/hazards.ts';
 import { HazardDirector, type HazardBody, type HazardHarm, type HazardInput, type HazardOrder } from '../src/hazard-director.ts';
 
 const constant = (value: number): (() => number) => () => value;
 const NO_ROOF = (): boolean => false;
+const NO_WALL = (): boolean => true;
 
 const person = (id: number, x: number, y: number, z: number): HazardBody => ({
   id, x, y, z, zombie: false, awake: true, onFoot: true, crouched: false, sheltered: false, healthy: true,
@@ -15,7 +16,7 @@ const zombie = (id: number, x: number, y: number, z: number): HazardBody => ({ .
 const NO_SOLID = (): boolean => false;
 
 const input = (bodies: readonly HazardBody[], active = true): HazardInput => ({
-  active, powered: true, storm: false, bodies, roofed: NO_ROOF, solidAbove: NO_SOLID,
+  active, powered: true, storm: false, bodies, roofed: NO_ROOF, solidAbove: NO_SOLID, clear: NO_WALL,
 });
 
 /** Steps the director `ticks` times with the same bodies, and gathers what came out. */
@@ -217,4 +218,30 @@ test('reset puts every hazard back at rest', () => {
   run(director, [person(1, 800, -350, 0)], 2);
   director.reset(constant(0.5));
   assert.deepStrictEqual(director.snapshot(), {});
+});
+
+test('a mine of the Base Militar hurts nobody in the yard through the outer wall, but the same distance on the open sand does', () => {
+  const base = getMaps().find((m) => m.id === 'base') as MapDef;
+  const world = new CollisionWorld(base);
+  const places = base.hazards as BaseHazards;
+  const mine = places.mines.findIndex((at) => at.x === 1121.71 && at.z === 2027.88);
+  assert.notEqual(mine, -1);
+  const traced = (from: Vec3, to: Vec3): boolean => {
+    const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z];
+    const distance = Math.hypot(dx, dy, dz);
+    return distance < 1 || world.trace(from.x, from.y, from.z, dx / distance, dy / distance, dz / distance, distance) === null;
+  };
+  const blastOn = (body: HazardBody, clear: HazardInput['clear']): number => {
+    const director = new HazardDirector({ places });
+    director.reset(constant(0.5));
+    const round = { active: true, powered: true, storm: false, roofed: NO_ROOF, solidAbove: NO_SOLID, clear };
+    director.step({ ...round, bodies: [] });
+    director.shootMine(mine);
+    const { harm } = director.step({ ...round, bodies: [body] });
+    return harm.filter((h) => h.cause === 'explosion').reduce((sum, h) => sum + h.damage, 0);
+  };
+  const yard = person(1, 1121.71, 0, 1860);
+  assert.ok(blastOn(yard, () => true) > 0, 'without the walls the yard takes the blast');
+  assert.equal(blastOn(yard, traced), 0, 'the outer wall stops it');
+  assert.ok(blastOn(person(2, 1121.71, 0, 2195.76), traced) > 0, 'the open sand at the same distance takes it');
 });

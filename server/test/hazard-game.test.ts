@@ -11,6 +11,7 @@ type Snap = Extract<ServerMsg, { t: 'snap' }>;
 const baseMap = getMaps().find((m) => m.id === 'base') as MapDef;
 const places = baseMap.hazards as BaseHazards;
 const REACTOR = 0;
+const NO_WALL = (): boolean => true;
 
 /** A round on the base with one survivor and one zombie, past its calm. */
 function outbreak(awake = true) {
@@ -68,7 +69,7 @@ describe('the hazards of the base in a match', () => {
     const body = { id: survivor.id, x: 0, y: 0, z: 1600, zombie: false, awake: true, onFoot: true, crouched: false, sheltered: false, healthy: true };
     const step = (roofed: boolean) => hazard.step({
       active: true, powered: true, storm: false, weatherRadiation: WEATHERS.radioactiveRain.radiation ?? 0, weatherHail: 1, bodies: [body],
-      roofed: () => roofed, solidAbove: () => false,
+      roofed: () => roofed, solidAbove: () => false, clear: NO_WALL,
     });
     const exposed = step(false);
     assert.ok(exposed.harm.some((harm) => harm.target === survivor.id && harm.cause === 'hail' && harm.damage === 2));

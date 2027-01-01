@@ -9,6 +9,10 @@ const MINE_RAISE_UNITS = 14;
 /** The blast reaches this far, and hurts a body only within this height of the mine. Units. */
 export const MINE_BLAST_UNITS = 190;
 const MINE_BLAST_RAISE_UNITS = 80;
+/** A blast's sight lines start this far above the mine, and end this far above the body's feet. Units (tuning). */
+const MINE_BLAST_SOURCE_UNITS = 8;
+const MINE_BLAST_FEET_SIGHT_UNITS = 8;
+const MINE_BLAST_CHEST_SIGHT_UNITS = 40;
 /** Damage at the centre of the blast; it falls off linearly to nothing at the edge (preview). */
 export const MINE_PLAYER_HP = 130;
 export const MINE_ZOMBIE_HP = 1500;
@@ -55,6 +59,8 @@ export interface MineInput {
   readonly bodies: readonly MineBody[];
   /** The base walls: half its width and depth around the origin, in units. Zombies set mines off only beyond them. */
   readonly walls: { readonly halfX: number; readonly halfZ: number };
+  /** Whether nothing solid stands between two points. A blast does not reach a body behind a wall. */
+  readonly clear: (from: Vec3, to: Vec3) => boolean;
   readonly random: () => number;
 }
 
@@ -126,7 +132,7 @@ export function stepMinefield(mines: readonly MineSpot[], states: readonly MineS
   const blasting = states.flatMap((state, i) => (state.phase === 'fuse' && state.left <= 1 ? [i] : []));
   for (const i of blasting) {
     events.push({ kind: 'blast', mine: i, at: mines[i] });
-    hits.push(...blastHits(mines[i], input.bodies));
+    hits.push(...blastHits(mines[i], input));
     for (let j = 0; j < mines.length; j++) {
       const neighbour = next[j];
       if (blasting.includes(j) || neighbour.phase !== 'armed' || !near(mines[i], mines[j], CHAIN_UNITS)) continue;
@@ -138,13 +144,19 @@ export function stepMinefield(mines: readonly MineSpot[], states: readonly MineS
   return { states: next, events, hits };
 }
 
-/** Damage each body takes from a blast: people on foot, zombies that are awake, within the blast and its height. */
-function blastHits(mine: MineSpot, bodies: readonly MineBody[]): MineHit[] {
-  return bodies.flatMap((body, index): MineHit[] => {
+/** Damage each body takes from a blast: people on foot, zombies that are awake, within the blast, its height and a sight line. */
+function blastHits(mine: MineSpot, input: MineInput): MineHit[] {
+  return input.bodies.flatMap((body, index): MineHit[] => {
     const distance = Math.hypot(body.x - mine.x, body.z - mine.z);
     if (distance >= MINE_BLAST_UNITS || !atHeight(mine, body, MINE_BLAST_RAISE_UNITS)) return [];
     const share = 1 - distance / MINE_BLAST_UNITS;
-    if (body.zombie) return body.awake ? [{ body: index, hp: MINE_ZOMBIE_HP * share }] : [];
-    return body.onFoot ? [{ body: index, hp: MINE_PLAYER_HP * share }] : [];
+    if (body.zombie) return body.awake && blastReaches(mine, body, input.clear) ? [{ body: index, hp: MINE_ZOMBIE_HP * share }] : [];
+    return body.onFoot && blastReaches(mine, body, input.clear) ? [{ body: index, hp: MINE_PLAYER_HP * share }] : [];
   });
+}
+
+/** A blast reaches a body when one sight line from just above the mine is clear: to its feet or to its chest. Low cover does not stop it, a wall does. */
+function blastReaches(mine: MineSpot, body: MineBody, clear: MineInput['clear']): boolean {
+  const from = { x: mine.x, y: mine.y + MINE_BLAST_SOURCE_UNITS, z: mine.z };
+  return [MINE_BLAST_FEET_SIGHT_UNITS, MINE_BLAST_CHEST_SIGHT_UNITS].some((height) => clear(from, { x: body.x, y: body.y + height, z: body.z }));
 }

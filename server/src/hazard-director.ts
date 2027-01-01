@@ -54,6 +54,8 @@ export interface HazardInput {
   readonly roofed: (at: Vec3) => boolean;
   /** Whether a solid stands within `units` above a point: a drip spot under one is refused. */
   readonly solidAbove: (at: Vec3, units: number) => boolean;
+  /** Whether nothing solid stands between two points: a mine's blast stops at a wall. */
+  readonly clear: (from: Vec3, to: Vec3) => boolean;
 }
 
 export interface HazardPlayer extends Vec3 {
@@ -269,7 +271,7 @@ export class HazardDirector {
     this.stepShock(bodies, onFoot, out);
     this.stepDuctEvents(bodies, active, out);
     this.stepNitrogen(bodies, active, out);
-    this.stepMines(bodies, active, out);
+    this.stepMines(input, out);
     this.stepLightning(input, out);
     this.stepBlackout(onFoot, out);
     const seal = this.short.phase === 'warning' ? this.short : this.spill;
@@ -577,8 +579,9 @@ export class HazardDirector {
     }
   }
 
-  private stepMines(bodies: readonly HazardBody[], active: boolean, out: Out): void {
-    const step = stepMinefield(this.places.mines, this.mines, { bodies: active ? bodies : [], walls: MINE_WALLS, random: this.random });
+  private stepMines(input: HazardInput, out: Out): void {
+    const { bodies, active } = input;
+    const step = stepMinefield(this.places.mines, this.mines, { bodies: active ? bodies : [], walls: MINE_WALLS, random: this.random, clear: input.clear });
     this.mines = step.states;
     for (const e of step.events) {
       if (e.kind === 'fused' || e.kind === 'blast' || e.kind === 'rearmed') {

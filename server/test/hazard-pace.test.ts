@@ -5,6 +5,7 @@ import { BASE_HAZARDS } from '../../shared/src/maps/base/hazards.ts';
 import { HazardDirector, type HazardBody, type HazardHarm, type HazardInput, type HazardOrder } from '../src/hazard-director.ts';
 
 const NO_ROOF = (): boolean => false;
+const NO_WALL = (): boolean => true;
 const NO_SOLID = (): boolean => false;
 /** Out in the open of the Base Militar, far from its rooms, so nothing but the timers decides what happens. */
 const bodies: readonly HazardBody[] = [{
@@ -13,7 +14,7 @@ const bodies: readonly HazardBody[] = [{
 const TWENTY_MINUTES = 20 * 60 * TICK_RATE;
 
 const roundInput = (pace: number | undefined): HazardInput => ({
-  active: true, powered: true, storm: false, bodies, roofed: NO_ROOF, solidAbove: NO_SOLID, pace,
+  active: true, powered: true, storm: false, bodies, roofed: NO_ROOF, solidAbove: NO_SOLID, clear: NO_WALL, pace,
 });
 
 interface Run {

@@ -483,7 +483,8 @@ describe('survivors on helicopter jobs', () => {
     assert.equal(brain['landedY'], Infinity);
   });
 
-  const air = { active: true, powered: true, storm: false, bodies: [], solidAbove: () => false, roofed: (at: Vec3) => at.x < -100 };
+  const NO_WALL = (): boolean => true;
+  const air = { active: true, powered: true, storm: false, bodies: [], solidAbove: () => false, roofed: (at: Vec3) => at.x < -100, clear: NO_WALL };
   for (const weather of [{ weatherRadiation: WEATHERS.radioactiveRain.radiation }, { weatherHail: WEATHERS.hail.hail }]) {
     it(`shelters a free guard from ${Object.keys(weather)[0]} and keeps it there`, () => {
       const hazards = new HazardDirector({ places: map.hazards! });

@@ -12,6 +12,7 @@ Changes made after the baseline, newest day first.
 ### 2027-01-01
 
 - Two tool outfits are redrawn to look like the tool they stand for. *Cromado* is now the Chrome browser: a wheel of red, yellow and green blades round a blue eye, and a browser window on the back. *Cláudio* is now Claude Code: a clay block creature with tall eyes, stub arms and legs, and a terminal with a spark on the back (`outfit-kits-tools.ts`). Names, keys and ids stay (`browser-orb`, `code-critter`), so the wire does not change.
+- On the Vulcão the floor and the grates change only after the lava has passed them. Before, the whole yard turned sooty, the sun dimmed and every grate went red hot the moment the flood began. Now the floor the lava leaves is black with glowing cracks and cools together with the grates (`groundScorch`, `WetGround.setScorch`, `drainLookInto`). Client only, no protocol change.
 
 ### 2026-12-30
 

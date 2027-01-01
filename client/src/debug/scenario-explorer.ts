@@ -50,7 +50,7 @@ import { paintLaptopOverlay } from '../game/laptop/overlay.ts';
 import { SCENARIOS } from '../game/laptop/scenarios.ts';
 import { createLightning, createWeatherCycle, createWeatherMix, lightningAt, scheduledClimateOf, snowCoverAt, stepSnowCover, thunderDelaySeconds, weatherMix, type ClimateAt, type Lightning, type WeatherCycle, type WeatherMix, type WeatherPoolId } from '@calindra-strike/shared';
 import { SKY_CHOICES, climateChoicesOf, climateFunction, climateOnMap, eclipseFormed, skyStateOf, skyViewAngles, type ClimateChoice, type ExplorerStart, type SkyChoice, type SkyState } from './climate.ts';
-import { dayCycleAt, distanceFromVolcano, floodFrontUnits, type DayCycle } from '@calindra-strike/shared';
+import { ERUPTION_FLOOD_SECONDS, dayCycleAt, distanceFromVolcano, floodFrontUnits, type DayCycle } from '@calindra-strike/shared';
 import { DAY_EXPOSURE, buildLooks, createLook, dimForSolarEclipse, mixLooks, type DayLook } from '../game/render/day-look.ts';
 import { advanceCloudDrift, createCloudDrift } from '../game/render/cloud-drift.ts';
 import { gradeForWeather } from '../game/render/weather-look.ts';
@@ -61,7 +61,7 @@ import { SmallEruptions } from '../game/render/volcano-life.ts';
 import { ashSpot, eruptionBursts } from '../game/eruption-fx.ts';
 import { LavaSplashes } from '../game/render/lava-splash-view.ts';
 import { lavaBoxesOf, type LavaBox } from '../game/lava-splash.ts';
-import { drainShareOf, floodSecondsOf, floodShare, eruptionBanner, sootCover } from '../game/eruption.ts';
+import { drainShareOf, floodSecondsOf, floodShare, eruptionBanner, groundScorch } from '../game/eruption.ts';
 import { FLOOD_END_MS, ERUPTION_CHOICES, explorerDrainClock, explorerEruption, explorerNeon, explorerSmokeShare, explorerTension, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
 
@@ -1128,7 +1128,7 @@ export function createScenarioExplorer(
       const at = eruptionState?.at ?? 0;
       world.setVolcano({
         eruption: eruptionState?.view ?? null, nowMs: at, lastFloodEndMs: at >= FLOOD_END_MS ? FLOOD_END_MS : 0,
-        time: now / 1000, flood: mood?.flood ?? 0, glow: mood?.glow ?? 0, soot: sootCover(true, mood), neon: explorerNeon(eruptionState, reducedMotion), smoke: explorerSmokeShare(eruptionState), viewportHeightPx: renderer.domElement.height }, camera);
+        time: now / 1000, flood: mood?.flood ?? 0, glow: mood?.glow ?? 0, scorch: groundScorch(eruptionState?.view ?? null, at, at >= FLOOD_END_MS ? { endMs: FLOOD_END_MS, ranSeconds: ERUPTION_FLOOD_SECONDS } : null), neon: explorerNeon(eruptionState, reducedMotion), smoke: explorerSmokeShare(eruptionState), viewportHeightPx: renderer.domElement.height }, camera);
     }
     world.setSky(skyState.moon, skyState.lunar, skyState.solar, skyState.progress);
     world.applyLook(graded);

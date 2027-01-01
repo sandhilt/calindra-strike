@@ -126,7 +126,7 @@ import { leadBanner } from './lead-banner.ts';
 import { EXPRESS_BANNER, expressStatus, expressTag } from './express.ts';
 import { ERUPTION_FLOOD_HEIGHT_UNITS } from '@calindra-strike/shared';
 import { eruptionTension, floodEndedAt, neonLevel } from './eruption-timeline.ts';
-import { eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, drainShareOf, floodSecondsOf, floodShare, quakeOffset, sootCover, type EruptionMood, type EruptionView } from './eruption.ts';
+import { eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, drainShareOf, floodSecondsOf, floodShare, groundScorch, pastFlood, quakeOffset, type PastFlood, type EruptionMood, type EruptionView } from './eruption.ts';
 import { SHEET_UNITS, createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from './render/eruption-lava.ts';
 import { VolcanoLife } from './render/volcano-life-view.ts';
 import { LavaSplashes } from './render/lava-splash-view.ts';
@@ -424,7 +424,12 @@ export class ClientGame {
   /** The volcano now: its phase and the server time it ends, or null while quiet (`er` and the eruption events). */
   private eruption: EruptionView | null = null;
   /** The server time the last flood ended, so the soot clears from it. 0 before any flood on this map. */
-  private lastFloodEndMs = 0;
+  private get lastFloodEndMs(): number {
+    return this.lastFlood?.endMs ?? 0;
+  }
+
+  /** The flood that ended last on this map, and how long it ran. */
+  private lastFlood: PastFlood | null = null;
   /** Whether the lava grates' hiss has played for the current flood's end. */
   private readonly drainCue = new DrainCue();
   private eruptionKey = '';
@@ -1096,7 +1101,7 @@ export class ClientGame {
     this.buildVolcano();
     this.smallHeard = -1;
     this.eruption = null;
-    this.lastFloodEndMs = 0;
+    this.lastFlood = null;
     this.drainCue.clear();
     this.eruptionKey = '';
     this.toyTrain = this.map.props.find((prop) => prop.kind === 'toyTrain');
@@ -1719,14 +1724,14 @@ export class ClientGame {
     const current = this.eruption;
     if (next?.phase === current?.phase && next?.untilMs === current?.untilMs) return;
     if (current?.phase === 'flood' && next?.phase !== 'flood') {
-      this.lastFloodEndMs = floodEndedAt(current.untilMs, this.serverNow());
+      this.lastFlood = pastFlood(current, floodEndedAt(current.untilMs, this.serverNow()));
       this.drainCue.arm(this.lastFloodEndMs);
     }
     this.eruption = next;
     if (!next) this.eruptionKey = '';
   }
 
-  /** The volcano's frame: the flood and glow, the soot (its base on the Vulcão all match, full in the flood) and the viewport. */
+  /** The volcano's frame: the flood and glow, what the lava did to the floor and the viewport. */
   private volcanoFrame(now: number): VolcanoFrame {
     const mood = this.moodAt(now);
     return {
@@ -1734,7 +1739,8 @@ export class ClientGame {
       time: this.elapsed,
       flood: mood.flood,
       glow: mood.glow,
-      soot: sootCover(this.map.erupts === true, mood),
+      // A running flood is drawn on the scene clock and the run-off on the server's (`updateEruption`), so the floor follows them.
+      scorch: this.map.erupts === true ? groundScorch(this.eruption, this.eruption?.phase === 'flood' ? this.sceneTime() : now, this.lastFlood) : null,
       smoke: eruptionSmoke(this.eruption, now, this.lastFloodEndMs),
       neon: neonLevel(this.eruption, now, this.reducedMotion),
       viewportHeightPx: this.renderer.domElement.height,
@@ -1752,8 +1758,9 @@ export class ClientGame {
     this.sfx.setEruptionTension(eruptionTension(this.eruption, now, this.lastFloodEndMs));
     if (!this.lava) return;
     const sinceFloodMs = this.lastFloodEndMs > 0 ? now - this.lastFloodEndMs : Infinity;
-    this.lava.setFlood(floodSecondsOf(this.eruption, this.sceneTime()), drainShareOf(sinceFloodMs));
-    this.world?.setDrains({ phase: this.eruption?.phase ?? 'quiet', sinceFloodMs, nowMs: now });
+    const floodSeconds = floodSecondsOf(this.eruption, this.sceneTime());
+    this.lava.setFlood(floodSeconds, drainShareOf(sinceFloodMs), this.lastFlood?.ranSeconds);
+    this.world?.setDrains({ floodMs: floodSeconds === null ? null : floodSeconds * 1000, sinceFloodMs, ranMs: (this.lastFlood?.ranSeconds ?? 0) * 1000, nowMs: now });
     if (this.drainCue.take(now)) {
       this.sfx.eruptionHiss();
       this.sfx.eruptionGurgle(lavaDrains(this.map).map((d) => ({ x: d.x, y: 0, z: d.z })));

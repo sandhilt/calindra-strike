@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { RAIN_CELL_UNITS, SNOW_EDGE, SNOW_LINE_FULL, SNOW_LINE_THIN, type RainReach } from '@calindra-strike/shared';
+import { ERUPTION_BASE_HALF_UNITS, ERUPTION_FLOOD_HEIGHT_UNITS, RAIN_CELL_UNITS, SNOW_EDGE, SNOW_LINE_FULL, SNOW_LINE_THIN, type RainReach } from '@calindra-strike/shared';
+import { VOLCANO_SOOT_BASE } from '../eruption.ts';
 import { stepWetness } from './rain-wet.ts';
 
 // Tuning values of the wet look.
@@ -18,6 +19,11 @@ const SNOW_ROUGHNESS = 0.95;
 const SNOW_COLOR = '1.3, 1.16, 0.96';
 /** Soot is a dark grey dust on the scenery; it is one more share of this hook, not a second system. */
 const SOOT_COLOR = '0.045, 0.04, 0.038';
+/** How far behind the lava's front the floor turns to scorched, hidden under the lava (units, tuning value). */
+export const SCORCH_LAG_UNITS = 60;
+/** How black the lava leaves the floor, 0..1 (tuning value). It must not be taken for lava: it is dark, with thin dull cracks. */
+const CHAR_MAX = 0.82;
+const CHAR_COLOR = '0.022, 0.017, 0.016';
 
 const VERTEX_HEAD = /* glsl */ `
 varying vec3 vWetPosition;
@@ -37,7 +43,10 @@ export const FRAGMENT_HEAD = /* glsl */ `
 uniform float wetness;
 uniform float wetPuddles;
 uniform float snowCover;
-uniform float wetSoot;
+// The soot ahead of the lava's front and behind it.
+uniform vec2 wetSoot;
+// The volcano's centre, how far its lava has run, and the heat of the floor behind the front.
+uniform vec4 wetLava;
 uniform vec3 wetVent;
 uniform sampler2D wetReach;
 uniform vec4 wetGrid;
@@ -65,7 +74,31 @@ export const FRAGMENT_COLOR = /* glsl */ `
   float wetPuddle = 0.0;
   float snowAmount = 0.0;
   float sootAmount = 0.0;
-  if (wetness > 0.0 || snowCover > 0.0 || wetSoot > 0.0) {
+  float sootLevel = wetSoot.x;
+  vec3 wetEmber = vec3(0.0);
+  float hot = wetLava.w;
+  // Floor only: flat and under the height the lava reaches.
+  float lavaFloor = smoothstep(0.6, 0.95, normalize(vWetNormal).y) * (1.0 - step(${ERUPTION_FLOOD_HEIGHT_UNITS.toFixed(1)}, vWetPosition.y));
+  if (hot > 0.0 || wetSoot.x != wetSoot.y) {
+    // The same distance as distanceFromVolcano in shared/src/eruption.ts.
+    float run = length(max(abs(vWetPosition.xz - wetLava.xy) - ${ERUPTION_BASE_HALF_UNITS.toFixed(1)}, 0.0));
+    float passed = smoothstep(0.0, ${SCORCH_LAG_UNITS.toFixed(1)}, wetLava.z - run);
+    sootLevel = mix(wetSoot.x, wetSoot.y, passed);
+    hot *= passed * lavaFloor;
+  }
+  // The crust the lava leaves, cleared with the soot, and its cracks, which cool from a dull orange to black.
+  float charred = lavaFloor * clamp((sootLevel - ${VOLCANO_SOOT_BASE.toFixed(2)}) / ${(1 - VOLCANO_SOOT_BASE).toFixed(2)}, 0.0, 1.0);
+  if (charred > 0.0 || hot > 0.0) {
+    vec2 spot = vWetPosition.xz;
+    float grain = wetNoise(spot * 0.03 + 11.0) * 0.6 + wetNoise(spot * 0.2) * 0.4;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${CHAR_COLOR}), ${CHAR_MAX.toFixed(2)} * smoothstep(0.0, 0.35, charred - 0.35 * grain * (1.0 - charred)));
+    if (hot > 0.0) {
+      float vein = abs(wetNoise(spot * 0.045) * 0.65 + wetNoise(spot * 0.13 + 4.7) * 0.35 - 0.5);
+      float crack = 1.0 - smoothstep(0.0, 0.006 + 0.016 * hot, vein);
+      wetEmber = vec3(0.6, 0.09, 0.01) * crack * hot * smoothstep(0.25, 0.6, grain) + vec3(0.06, 0.005, 0.001) * hot * hot * grain;
+    }
+  }
+  if (wetness > 0.0 || snowCover > 0.0 || sootLevel > 0.0) {
     vec3 wetUp = normalize(vWetNormal);
     // A wall asks about the open cell in front of it, not about the one it stands in.
     vec2 cell = (vWetPosition.xz + wetUp.xz * ${RAIN_CELL_UNITS.toFixed(1)} - wetGrid.xy) / ${RAIN_CELL_UNITS.toFixed(1)} - 0.5;
@@ -90,12 +123,12 @@ export const FRAGMENT_COLOR = /* glsl */ `
     }
     snowAmount = ${SNOW_MAX.toFixed(2)} * snowShare;
     // Soot lies thin and uneven on flat open ground, streaks down walls, and thins with distance from the volcano's vent.
-    if (wetSoot > 0.0 && open > 0.0) {
+    if (sootLevel > 0.0 && open > 0.0) {
       float sootPatch = wetNoise(vWetPosition.xz * 0.04) * 0.6 + wetNoise(vWetPosition.xz * 0.18) * 0.4;
       float sootStreak = wetNoise(vec2((vWetPosition.x + vWetPosition.z) * 0.35, vWetPosition.y * 0.03));
       float sootCover = mix(smoothstep(0.25, 0.62, sootPatch), smoothstep(0.4, 0.8, sootStreak) * 0.7, 1.0 - flatness);
       float far = mix(1.0, 0.6, smoothstep(300.0, 1400.0, distance(vWetPosition, wetVent)));
-      sootAmount = wetSoot * open * far * sootCover * 0.85;
+      sootAmount = sootLevel * open * far * sootCover * 0.85;
     }
     if (wetPuddles > 0.0 && wetShare > 0.0 && flatness > 0.0) {
       vec2 pool = vWetPosition.xz * ${PUDDLE_SCALE_PER_UNIT.toFixed(4)};
@@ -112,6 +145,10 @@ const FRAGMENT_ROUGHNESS = /* glsl */ `
   roughnessFactor = mix(roughnessFactor, ${PUDDLE_ROUGHNESS.toFixed(2)}, wetPuddle);
   roughnessFactor = mix(roughnessFactor, ${SNOW_ROUGHNESS.toFixed(2)}, snowAmount);
   roughnessFactor = mix(roughnessFactor, 0.95, sootAmount);
+`;
+
+const FRAGMENT_EMBER = /* glsl */ `
+  totalEmissiveRadiance += wetEmber;
 `;
 
 function after(shader: string, chunk: string, code: string): string {
@@ -144,7 +181,8 @@ export class WetGround {
   private readonly reach: THREE.DataTexture;
   private readonly wetness = { value: 0 };
   private readonly snow = { value: 0 };
-  private readonly soot = { value: 0 };
+  private readonly soot = { value: new THREE.Vector2() };
+  private readonly lava = { value: new THREE.Vector4() };
   private readonly sootVent = { value: new THREE.Vector3() };
   private readonly puddles: { value: number };
   private started = false;
@@ -159,6 +197,7 @@ export class WetGround {
       wetPuddles: this.puddles,
       snowCover: this.snow,
       wetSoot: this.soot,
+      wetLava: this.lava,
       wetVent: this.sootVent,
       wetReach: { value: this.reach },
       wetGrid: { value: new THREE.Vector4(minX, minZ, columns, rows) },
@@ -172,7 +211,7 @@ export class WetGround {
         before.onBeforeCompile.call(material, shader, renderer);
         Object.assign(shader.uniforms, uniforms);
         shader.vertexShader = VERTEX_HEAD + after(shader.vertexShader, 'project_vertex', VERTEX_BODY);
-        shader.fragmentShader = FRAGMENT_HEAD + after(after(shader.fragmentShader, 'color_fragment', FRAGMENT_COLOR), 'roughnessmap_fragment', FRAGMENT_ROUGHNESS);
+        shader.fragmentShader = FRAGMENT_HEAD + after(after(after(shader.fragmentShader, 'color_fragment', FRAGMENT_COLOR), 'roughnessmap_fragment', FRAGMENT_ROUGHNESS), 'emissivemap_fragment', FRAGMENT_EMBER);
       };
       material.customProgramCacheKey = () => `${before.customProgramCacheKey.call(material)}|wet-ground-${key}`;
       material.dispose();
@@ -180,9 +219,17 @@ export class WetGround {
     }
   }
 
-  /** The soot on the scenery 0..1 (a light cover on the volcano's ground, full in the flood) and the vent it thins from. */
-  setSoot(level: number, vent?: { readonly x: number; readonly y: number; readonly z: number }): void {
-    this.soot.value = level;
+  /**
+   * The soot (0..1) ahead of the lava's front and behind it, the heat of the floor behind it, and the vent the soot thins
+   * from. `lava` is the volcano's centre and how far the lava has run from its foot.
+   */
+  setScorch(
+    scorch: { readonly ahead: number; readonly behind: number; readonly heat: number },
+    lava: { readonly x: number; readonly z: number; readonly front: number },
+    vent?: { readonly x: number; readonly y: number; readonly z: number },
+  ): void {
+    this.soot.value.set(scorch.ahead, scorch.behind);
+    this.lava.value.set(lava.x, lava.z, lava.front, scorch.heat);
     if (vent) this.sootVent.value.set(vent.x, vent.y, vent.z);
   }
 

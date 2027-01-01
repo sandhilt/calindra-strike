@@ -3,7 +3,7 @@ import type { LavaDrain } from '@calindra-strike/shared';
 import type { QualityProfile } from './quality.ts';
 import { softSpriteTexture } from './soft-sprite.ts';
 import { DRAIN_WELL_UNITS, drainLayout, type DrainBox } from './lava-drain-layout.ts';
-import { drainLookInto, type DrainClock, type DrainLook } from './lava-drain-look.ts';
+import { drainLookInto, type ArrivalAt, type DrainClock, type DrainLook } from './lava-drain-look.ts';
 import {
   DRAIN_OPENING_UNITS,
   DRAIN_STREAM_TOP_UNITS,
@@ -24,7 +24,7 @@ export interface LavaDrainsView {
   readonly object: THREE.Group;
   update(dt: number): void;
   setQuality(profile: QualityProfile): void;
-  setDrains(clock: DrainClock): void;
+  setDrains(clock: DrainClock, arrivalMsAt: ArrivalAt): void;
 }
 
 /** Tuning values, units and cycles per second. */
@@ -50,9 +50,13 @@ interface Flow {
 // The shaft is seen as a box under the opening: each pixel's view ray goes down into it and shows the wall or the floor it
 // reaches, lit by the glow at that depth. The glow sinks as the lava runs off, and stays faint and deep when quiet.
 const WELL_VERTEX = `
+// The grate's own glow and sink.
+attribute vec2 aLook;
 varying vec3 vWorld;
 varying vec4 vBounds;
+varying vec2 vLook;
 void main() {
+  vLook = aLook;
   vec4 centre = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
   vec3 ax = (modelMatrix * instanceMatrix * vec4(1.0, 0.0, 0.0, 1.0)).xyz - centre.xyz;
   vec3 az = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 1.0, 1.0)).xyz - centre.xyz;
@@ -65,10 +69,9 @@ void main() {
 
 const WELL_FRAGMENT = `
 uniform float uDepth;
-uniform float uGlow;
-uniform float uSink;
 varying vec3 vWorld;
 varying vec4 vBounds;
+varying vec2 vLook;
 
 float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -82,6 +85,8 @@ float noise(vec2 p) {
 }
 
 void main() {
+  float uGlow = vLook.x;
+  float uSink = vLook.y;
   vec3 dir = normalize(vWorld - cameraPosition);
   vec3 safeDir = dir + vec3(equal(dir, vec3(0.0))) * 1e-5;
   vec3 lo = vec3(vBounds.x, -uDepth, vBounds.y);
@@ -125,16 +130,41 @@ void main() {
 }
 `;
 
+/** The iron's heat is per instance, so each grate reddens when the lava is on it, in the one draw call they share. */
+function heatPerInstance(material: THREE.MeshStandardMaterial): void {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = `attribute float aHeat;\nvarying float vHeat;\n${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeat = aHeat;');
+    shader.fragmentShader = `varying float vHeat;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vHeat;');
+  };
+  material.customProgramCacheKey = () => 'lava-drain-heat';
+}
+
+/** When the whole grate is under the lava: the front's arrival at its farthest corner. */
+function coveredMs(drain: LavaDrain, arrivalMsAt: ArrivalAt): number {
+  const [x, z] = [drain.width / 2, drain.depth / 2];
+  return Math.max(
+    arrivalMsAt(drain.x - x, drain.z - z), arrivalMsAt(drain.x + x, drain.z - z),
+    arrivalMsAt(drain.x - x, drain.z + z), arrivalMsAt(drain.x + x, drain.z + z),
+  );
+}
+
+function instanceAttribute(mesh: THREE.InstancedMesh, name: string, size: number): THREE.InstancedBufferAttribute {
+  const attribute = new THREE.InstancedBufferAttribute(new Float32Array(mesh.count * size), size);
+  attribute.setUsage(THREE.DynamicDrawUsage);
+  mesh.geometry.setAttribute(name, attribute);
+  return attribute;
+}
+
 export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityProfile, lava: THREE.Material | undefined): LavaDrainsView | null {
   if (drains.length === 0) return null;
   const layouts = drains.map(drainLayout);
   const floors: DrainBox[] = layouts.map((layout) => layout.floor);
 
   // Cold iron is grey with lighter edges, so the bars read apart from the black opening; the heat only adds to it.
-  const ironMaterial = new THREE.MeshStandardMaterial({ color: 0x6a6a70, roughness: 0.45, metalness: 0.6, emissive: 0xff4a12, emissiveIntensity: 0 });
+  const ironMaterial = new THREE.MeshStandardMaterial({ color: 0x6a6a70, roughness: 0.45, metalness: 0.6, emissive: 0xff4a12, emissiveIntensity: IRON_HEAT_EMISSIVE });
+  heatPerInstance(ironMaterial);
   const collarMaterial = new THREE.MeshStandardMaterial({ color: 0x7d786e, roughness: 1 });
-  const wellUniforms = { uDepth: { value: DRAIN_WELL_UNITS }, uGlow: { value: 0 }, uSink: { value: 1 } };
-  const openingMaterial = new THREE.ShaderMaterial({ uniforms: wellUniforms, vertexShader: WELL_VERTEX, fragmentShader: WELL_FRAGMENT });
+  const openingMaterial = new THREE.ShaderMaterial({ uniforms: { uDepth: { value: DRAIN_WELL_UNITS } }, vertexShader: WELL_VERTEX, fragmentShader: WELL_FRAGMENT });
 
   const object = new THREE.Group();
   const iron = instanced('lavaDrainIron', layouts.reduce((n, l) => n + l.rim.length + l.bars.length, 0), ironMaterial);
@@ -146,7 +176,13 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
 
   object.add(iron, collars, openings);
 
-  const look: DrainLook = drainLookInto({ heat: 0, falling: 0, sink: 1, smoke: 0, glow: 0 }, { phase: 'quiet', sinceFloodMs: Infinity, nowMs: 0 });
+  const heats = instanceAttribute(iron, 'aHeat', 1);
+  const glows = instanceAttribute(openings, 'aLook', 2);
+  const ironCounts = layouts.map((l) => l.rim.length + l.bars.length);
+  const quiet: DrainClock = { floodMs: null, sinceFloodMs: Infinity, ranMs: 0, nowMs: 0 };
+  const looks: DrainLook[] = drains.map(() => drainLookInto({ heat: 0, falling: 0, sink: 1, smoke: 0, glow: 0 }, quiet, 0));
+  // The fall and the soot run on the flood's end, the same for every grate, so any one look serves them.
+  const look = looks[0];
   let moves = false;
   let flow: Flow | null = null;
   let smoke: Smoke | null = null;
@@ -196,10 +232,20 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
 
   // The grate is quiet until the volcano says otherwise: its glow sits deep down from the start, so the shaft reads as a well.
   const applyLook = (): void => {
-    ironMaterial.emissiveIntensity = look.heat * IRON_HEAT_EMISSIVE;
-    wellUniforms.uGlow.value = look.glow;
-    // Without the flow the glow stays deep, as on a quiet grate.
-    wellUniforms.uSink.value = moves ? look.sink : 1;
+    let bar = 0;
+    looks.forEach((each, i) => {
+      // Without the flow the glow stays deep, as on a quiet grate.
+      const sink = moves ? each.sink : 1;
+      // Quiet grates change nothing, so their buffers are not sent again. The arrays hold 32-bit floats.
+      if (heats.getX(bar) !== Math.fround(each.heat)) {
+        heats.array.fill(each.heat, bar, bar + ironCounts[i]);
+        heats.needsUpdate = true;
+      }
+      bar += ironCounts[i];
+      if (glows.getX(i) === Math.fround(each.glow) && glows.getY(i) === Math.fround(sink)) return;
+      glows.setXY(i, each.glow, sink);
+      glows.needsUpdate = true;
+    });
     if (smoke) smoke.material.opacity = look.smoke;
   };
   applyQuality(profile);
@@ -218,8 +264,8 @@ export function buildLavaDrains(drains: readonly LavaDrain[], profile: QualityPr
       applyQuality(next);
       applyLook();
     },
-    setDrains(clock) {
-      drainLookInto(look, clock);
+    setDrains(clock, arrivalMsAt) {
+      looks.forEach((each, i) => drainLookInto(each, clock, coveredMs(drains[i], arrivalMsAt)));
       applyLook();
     },
   };

@@ -189,6 +189,7 @@ class SandboxRoom {
   private frame = 0;
   private away = 0;
   private sinceBuild = BUILD_GAP_SECONDS;
+  private builtLastFrame = false;
   private disposed = false;
 
   constructor(places: BaseSandbox, profile: QualityProfile) {
@@ -477,9 +478,10 @@ class SandboxRoom {
     });
   }
 
-  /** Builds the nearest creature that still needs its body, one every `BUILD_GAP_SECONDS` and never two in a frame. */
+  /** Builds the nearest creature that still needs its body, one every `BUILD_GAP_SECONDS`. The long frame a build makes is no rest, so it does not count. */
   private buildNearest(eye: Vec3, dt: number): void {
-    this.sinceBuild += dt;
+    if (!this.builtLastFrame) this.sinceBuild += dt;
+    this.builtLastFrame = false;
     if (this.sinceBuild < BUILD_GAP_SECONDS) return;
     const needs = this.places.tubes.map((_, tube) => this.occupants[tube] !== undefined && this.sleepers[tube] === null);
     const tube = pickToBuild(this.places.tubes, needs, eye);
@@ -488,6 +490,7 @@ class SandboxRoom {
     if (wire === undefined) return;
     this.build(tube, wire);
     this.sinceBuild = 0;
+    this.builtLastFrame = true;
   }
 
   private build(tube: number, wire: number): void {

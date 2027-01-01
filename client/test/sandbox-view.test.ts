@@ -27,7 +27,7 @@ function count(root: THREE.Object3D, name: string): number {
 
 /** Stands near the sleeping room until every creature that is coming has been built. */
 function settle(view: SandboxView, specimen: number): void {
-  for (let step = 0; step < BASE_SANDBOX.tubes.length; step++) view.update(picture(specimen, ASLEEP, step / 10), 0.1, NEAR);
+  for (let step = 0; step < 2 * BASE_SANDBOX.tubes.length; step++) view.update(picture(specimen, ASLEEP, step / 10), 0.1, NEAR);
 }
 
 test('the room is hidden and builds nothing while the eye is far away', () => {
@@ -43,18 +43,20 @@ test('a near eye builds one creature every tenth of a second, so no two long fra
   view.update(picture(3, ASLEEP, 0), 1 / 60, NEAR);
   assert.equal(view.group.visible, true);
   assert.equal(count(view.group, 'sandbox-creature-body'), 1);
-  for (let frame = 1; frame <= 5; frame++) view.update(picture(3, ASLEEP, frame / 60), 1 / 60, NEAR);
+  for (let frame = 1; frame <= 6; frame++) view.update(picture(3, ASLEEP, frame / 60), 1 / 60, NEAR);
   assert.equal(count(view.group, 'sandbox-creature-body'), 1);
-  view.update(picture(3, ASLEEP, 0.1), 1 / 50, NEAR);
+  for (let frame = 7; frame <= 8; frame++) view.update(picture(3, ASLEEP, frame / 60), 1 / 60, NEAR);
   assert.equal(count(view.group, 'sandbox-creature-body'), 2);
-  view.update(picture(3, ASLEEP, 1), 0.9, NEAR);
-  assert.equal(count(view.group, 'sandbox-creature-body'), 3, 'a slow frame still builds only one');
+  view.update(picture(3, ASLEEP, 1), 0.12, NEAR);
+  assert.equal(count(view.group, 'sandbox-creature-body'), 2, 'a slow machine still rests after a build');
+  view.update(picture(3, ASLEEP, 1.2), 0.12, NEAR);
+  assert.equal(count(view.group, 'sandbox-creature-body'), 3);
   view.dispose();
 });
 
-test('every tube gets its creature within two seconds, the specimen of the reactor excluded', () => {
+test('every tube gets its creature within three seconds, the specimen of the reactor excluded', () => {
   const view = new SandboxView(BASE_SANDBOX, QUALITY.high);
-  for (let frame = 0; frame < 120; frame++) view.update(picture(3, ASLEEP, frame / 60), 1 / 60, NEAR);
+  for (let frame = 0; frame < 180; frame++) view.update(picture(3, ASLEEP, frame / 60), 1 / 60, NEAR);
   assert.equal(count(view.group, 'sandbox-creature-body'), BASE_SANDBOX.tubes.length);
   view.dispose();
 });

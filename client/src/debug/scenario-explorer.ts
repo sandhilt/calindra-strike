@@ -61,7 +61,7 @@ import { SmallEruptions } from '../game/render/volcano-life.ts';
 import { ashSpot, eruptionBursts } from '../game/eruption-fx.ts';
 import { LavaSplashes } from '../game/render/lava-splash-view.ts';
 import { lavaBoxesOf, type LavaBox } from '../game/lava-splash.ts';
-import { drainShareOf, floodSecondsOf, floodShare, eruptionBanner, sootCover } from '../game/eruption.ts';
+import { drainShareOf, floodSecondsOf, floodShare, eruptionBanner, groundScorch } from '../game/eruption.ts';
 import { FLOOD_END_MS, ERUPTION_CHOICES, explorerDrainClock, explorerEruption, explorerNeon, explorerSmokeShare, explorerTension, type EruptionChoice, type ExplorerEruption } from './scenario-eruption.ts';
 import { flashLevel } from '../game/render/weather-motion.ts';
 
@@ -1128,7 +1128,7 @@ export function createScenarioExplorer(
       const at = eruptionState?.at ?? 0;
       world.setVolcano({
         eruption: eruptionState?.view ?? null, nowMs: at, lastFloodEndMs: at >= FLOOD_END_MS ? FLOOD_END_MS : 0,
-        time: now / 1000, flood: mood?.flood ?? 0, glow: mood?.glow ?? 0, soot: sootCover(true, mood), neon: explorerNeon(eruptionState, reducedMotion), smoke: explorerSmokeShare(eruptionState), viewportHeightPx: renderer.domElement.height }, camera);
+        time: now / 1000, flood: mood?.flood ?? 0, glow: mood?.glow ?? 0, scorch: groundScorch(eruptionState?.view ?? null, at, at >= FLOOD_END_MS ? FLOOD_END_MS : 0), neon: explorerNeon(eruptionState, reducedMotion), smoke: explorerSmokeShare(eruptionState), viewportHeightPx: renderer.domElement.height }, camera);
     }
     world.setSky(skyState.moon, skyState.lunar, skyState.solar, skyState.progress);
     world.applyLook(graded);

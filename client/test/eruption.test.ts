@@ -1,14 +1,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
+import { ERUPTION_FLOOD_HEIGHT_UNITS, ERUPTION_FLOOD_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
 import { QUALITY } from '../src/game/render/quality.ts';
 import { gradeForEruption } from '../src/game/render/eruption-look.ts';
 import { createLook, type DayLook } from '../src/game/render/day-look.ts';
 import {
   CALM_TITLE, FLOOD_TITLE, LAVA_RISE_MS, floodSecondsOf, SOOT_CLEAR_MS, WARNING_TITLE, eruptionBanner, eruptionBannerMs,
   eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, floodShare, quakeOffset, type EruptionView,
-  sootCover,
+  groundScorch,
 } from '../src/game/eruption.ts';
+import { DRAIN_COOL_MS, DRAIN_SHEET_MS } from '../src/game/render/lava-drain-look.ts';
 
 // The server's clock in ms: a flood that ends at FLOOD_END, its warning ended FLOOD_SECONDS before.
 const FLOOD_END = 100_000;
@@ -50,8 +51,9 @@ describe('the look levels', () => {
     assert.deepEqual(eruptionMood(warning, WARNING_END - 1, 0), { glow: 1 - 1 / warningMs, flood: 0, soot: 0 });
   });
 
-  it('is fully sooted through the flood and clears the soot over SOOT_CLEAR_MS after it', () => {
-    assert.equal(eruptionMood(flood, FLOOD_START + 1, 0).soot, 1);
+  it('is fully sooted once the lava has spread and clears the soot over SOOT_CLEAR_MS after it', () => {
+    assert.ok(eruptionMood(flood, FLOOD_START + 1, 0).soot < 0.01, 'the light does not drop before the lava has run');
+    assert.equal(eruptionMood(flood, FLOOD_START + ERUPTION_SPREAD_SECONDS * 1000, 0).soot, 1);
     assert.equal(eruptionMood(null, FLOOD_END, FLOOD_END).soot, 1);
     assert.equal(eruptionMood(null, FLOOD_END + SOOT_CLEAR_MS / 2, FLOOD_END).soot, 0.5);
     assert.equal(eruptionMood(null, FLOOD_END + SOOT_CLEAR_MS, FLOOD_END).soot, 0);
@@ -191,10 +193,29 @@ describe('the shake', () => {
   });
 });
 
-it('soot lies on the volcano all match, fills in the flood and never on another map', () => {
-  const base = sootCover(true, null);
-  assert.ok(base > 0 && base < 1);
-  assert.equal(sootCover(true, { soot: 0 }), base);
-  assert.equal(sootCover(true, { soot: 1 }), 1);
-  assert.equal(sootCover(false, { soot: 1 }), 0);
+describe('the floor the lava passes', () => {
+  const sheetGone = FLOOD_END + DRAIN_SHEET_MS;
+
+  it('keeps its light soot ahead of the front and turns black and hot only behind it', () => {
+    const quiet = groundScorch(null, 5000, 0);
+    assert.ok(quiet.ahead > 0 && quiet.ahead < 1);
+    assert.deepEqual(quiet, { ahead: quiet.ahead, behind: quiet.ahead, heat: 0, floodSeconds: null });
+    assert.deepEqual(groundScorch(warning, WARNING_END - 1, 0), quiet);
+    assert.deepEqual(groundScorch(flood, FLOOD_START + 2000, 0), { ahead: quiet.ahead, behind: 1, heat: 1, floodSeconds: 2 });
+  });
+
+  it('is still hot when the sheet has run off, then cools with the grates while the soot stays', () => {
+    assert.equal(groundScorch(null, sheetGone, FLOOD_END).heat, 1);
+    assert.equal(groundScorch(null, sheetGone + DRAIN_COOL_MS / 2, FLOOD_END).heat, 0.5);
+    const cold = groundScorch(null, sheetGone + DRAIN_COOL_MS, FLOOD_END);
+    assert.equal(cold.heat, 0);
+    assert.ok(cold.ahead > groundScorch(null, 5000, 0).ahead);
+  });
+
+  it('does not clean the last flood\'s soot at once when the next eruption warns', () => {
+    const now = FLOOD_END + 20_000;
+    const again: EruptionView = { phase: 'warning', untilMs: now + 5000 };
+    assert.equal(groundScorch(again, now, FLOOD_END).ahead, groundScorch(null, now, FLOOD_END).ahead);
+    assert.equal(eruptionMood(again, now, FLOOD_END).soot, eruptionMood(null, now, FLOOD_END).soot);
+  });
 });

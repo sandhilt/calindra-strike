@@ -1,8 +1,8 @@
 import { createLavaPools } from './lava-pool-view.ts';
 import { PLATFORM_TOP } from './lava-pool.ts';
-import type { EruptionView } from '../eruption.ts';
+import type { EruptionView, GroundScorch } from '../eruption.ts';
 import type { DrainClock } from './lava-drain-look.ts';
-import { brandOfMat, HALO_REACH_UNITS, isBrandMat, lightBand, rainReach, type RainReach, type Box, type MapDef, type Mat, type MoonPhase, type Vec3, type WeatherMix } from '@calindra-strike/shared';
+import { ERUPTION_SPREAD_SECONDS, brandOfMat, distanceFromVolcano, floodArrivalSeconds, floodFrontUnits, HALO_REACH_UNITS, isBrandMat, lightBand, rainReach, type RainReach, type Box, type MapDef, type Mat, type MoonPhase, type Vec3, type WeatherMix } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import type { DayLook } from './day-look.ts';
 import type { QualityProfile } from './quality.ts';
@@ -16,7 +16,7 @@ import { buildProps } from './props.ts';
 import type { SightLine, Watched } from './security-cameras.ts';
 import { SnowView } from './snow.ts';
 import { WeatherView } from './weather-view.ts';
-import { WetGround } from './wet-ground.ts';
+import { SCORCH_LAG_UNITS, WetGround } from './wet-ground.ts';
 import { GroundHitsView } from './ground-hits-view.ts';
 import { needsRainReach } from './rain-wet.ts';
 import { lavaMaterial, pixelScaleOf, setVolcanoFrame } from './volcano-lava.ts';
@@ -178,7 +178,7 @@ export interface WorldView {
   setQuality(profile: QualityProfile): void;
   /** The current weather levels and the cover on the ground. The levels are read each frame. */
   setWeather(mix: WeatherMix, snowCover: number): void;
-  /** The volcano's frame: its clock, the flood and glow levels, the soot (the cover on the scenery), and the viewport's height. Writes uniforms only. */
+  /** The volcano's frame: its clock, the flood and glow levels, what the lava does to the floor it passes, and the viewport's height. Writes uniforms only. */
   setVolcano(frame: VolcanoFrame, camera: THREE.PerspectiveCamera): void;
   dispose(): void;
 }
@@ -190,7 +190,7 @@ export interface VolcanoFrame {
   readonly time: number;
   readonly flood: number;
   readonly glow: number;
-  readonly soot: number;
+  readonly scorch: GroundScorch;
   /** The eruption's dense soot over the crater and the smokestacks, 0..1 (`eruptionSmoke`). */
   readonly smoke: number;
   /** The neon's light, 0..1 of its usual level (`neonLevel`): it blinks as the eruption warns and breathes in the flood. */
@@ -508,6 +508,7 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
     group.add(mesh);
   }
 
+  const lavaArrivalMs = (x: number, z: number): number => 1000 * floodArrivalSeconds(map.bounds, distanceFromVolcano(map.bounds, x, z));
   const props = buildProps(map.props, (mat) => materials.get(mat), profile);
   group.add(props.group);
 
@@ -696,10 +697,13 @@ export function buildWorld(map: MapDef, scene: THREE.Scene, profile: QualityProf
       for (const strip of neonStrips) lightNeon(strip, glowLook, neonScale);
       props.setNeon(frame.neon);
       const vent = map.props.find((prop) => prop.kind === 'volcanoSmoke');
-      wet?.setSoot(frame.soot, vent?.kind === 'volcanoSmoke' ? { x: vent.x, y: vent.y, z: vent.z } : undefined);
+      const { minX, maxX, minZ, maxZ } = map.bounds;
+      // After the flood the whole yard is behind the front.
+      const front = floodFrontUnits(map.bounds, frame.scorch.floodSeconds ?? ERUPTION_SPREAD_SECONDS) + (frame.scorch.floodSeconds === null ? SCORCH_LAG_UNITS : 0);
+      wet?.setScorch(frame.scorch, { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, front }, vent?.kind === 'volcanoSmoke' ? { x: vent.x, y: vent.y, z: vent.z } : undefined);
       props.setEruptionSmoke(frame.smoke, camera.position);
     },
-    setDrains: (clock) => props.setDrains(clock),
+    setDrains: (clock) => props.setDrains(clock, lavaArrivalMs),
     watching: () => props.watching(),
     watch(people, clear) {
       props.watch(people, clear);

@@ -1,20 +1,22 @@
 /**
- * Pure look of the lava grates over one eruption, with no three import. The bars glow red hot while the flood runs and
- * for a short hold after it. Then the lava falls through them and the glow sinks into the shaft, and the iron cools from
+ * Pure look of the lava grates over one eruption, with no three import. A grate stays as it was until the lava's front
+ * reaches it, then its bars heat up under the lava and stay red hot for a short hold after the flood. Then the lava falls through them and the glow sinks into the shaft, and the iron cools from
  * orange to black with a little soot. Quiet, the shaft keeps a faint red glow deep down and now and then a wisp of heat,
  * so players learn where the lava goes. While it falls, the yard's lava runs in from the ground (`eruption-lava.ts`) and streams drop
  * through the gaps, each breaking off on its own. The warning changes nothing: it reads as quiet.
  */
 
-export type DrainPhase = 'quiet' | 'warning' | 'flood';
-
 export interface DrainClock {
-  readonly phase: DrainPhase;
+  /** Milliseconds since the running flood began, or null while none runs. */
+  readonly floodMs: number | null;
   /** Milliseconds since the last flood ended, Infinity before any flood. */
   readonly sinceFloodMs: number;
   /** The client clock in milliseconds, for the wisps of heat. */
   readonly nowMs: number;
 }
+
+/** When the flood's front reaches a spot of the floor, in ms from the flood's start. */
+export type ArrivalAt = (x: number, z: number) => number;
 
 export interface DrainLook {
   /** Red heat of the iron: 0 cold, 1 red hot. */
@@ -29,6 +31,8 @@ export interface DrainLook {
   glow: number;
 }
 
+/** How long the iron takes to go red hot once the lava is on it (tuning value, ms). */
+export const DRAIN_WARM_MS = 900;
 /** The timeline after a flood ends (tuning values, ms): the hold, the fall of the lava, then the cooling. */
 export const DRAIN_HOLD_MS = 400;
 export const DRAIN_FALL_MS = 5200;
@@ -71,10 +75,17 @@ export class DrainCue {
   }
 }
 
-/** Writes the look for `clock` into `out` and returns it, so the caller keeps one object and allocates nothing per frame. */
-export function drainLookInto(out: DrainLook, clock: DrainClock): DrainLook {
-  const { phase, sinceFloodMs: since, nowMs } = clock;
-  if (phase === 'flood' || since < DRAIN_HOLD_MS) return set(out, 1, 0, 0, 0, 1);
+/**
+ * Writes the look for `clock` into `out` and returns it, so the caller keeps one object and allocates nothing per frame.
+ * `arrivalMs` is when the front reaches this grate, counted from the flood's start: before it the grate reads as quiet.
+ */
+export function drainLookInto(out: DrainLook, clock: DrainClock, arrivalMs: number): DrainLook {
+  const { floodMs, sinceFloodMs: since, nowMs } = clock;
+  if (floodMs !== null && floodMs >= arrivalMs) {
+    const warm = Math.min(1, (floodMs - arrivalMs) / DRAIN_WARM_MS);
+    return set(out, warm, 0, 1 - warm, 0, DRAIN_QUIET_GLOW + (1 - DRAIN_QUIET_GLOW) * warm);
+  }
+  if (since < DRAIN_HOLD_MS) return set(out, 1, 0, 0, 0, 1);
   const fall = since - DRAIN_HOLD_MS;
   if (fall < DRAIN_FALL_MS) {
     const u = fall / DRAIN_FALL_MS;

@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2027-01-01
+
+- On the Vulcão the floor and the grates change only after the lava has passed them. Before, the whole yard turned sooty, the sun dimmed and every grate went red hot the moment the flood began. Now the floor the lava leaves is black with glowing cracks and cools together with the grates (`groundScorch`, `WetGround.setScorch`, `drainLookInto`). Client only, no protocol change.
+
 ### 2026-12-30
 
 - Map landmarks carry their authored floor `y` into MCP `get_state.scene.landmarks`, so agents can pass it to `move_to` and reach the right floor; map authoring, the MCP descriptions and navigation guidance document the field. This is additive MCP scene data, not a wire protocol change.

@@ -1,6 +1,6 @@
 import type { DrainClock } from '../game/render/lava-drain-look.ts';
 import { ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
-import { LAVA_RISE_MS, SOOT_CLEAR_MS, eruptionMood, type EruptionMood, type EruptionView } from '../game/eruption.ts';
+import { floodSecondsOf, LAVA_RISE_MS, SOOT_CLEAR_MS, eruptionMood, type EruptionMood, type EruptionView } from '../game/eruption.ts';
 import { eruptionSmoke, eruptionTension, neonLevel } from '../game/eruption-timeline.ts';
 
 /**
@@ -38,8 +38,9 @@ const STILL_MS: Record<Exclude<EruptionChoice, 'none' | 'cycle'>, number> = {
 
 /** The look clock the lava grates read at this eruption moment, as a match's client would give them. */
 export function explorerDrainClock(eruption: ExplorerEruption | null, nowMs = 0): DrainClock {
-  if (!eruption) return { phase: 'quiet', sinceFloodMs: Infinity, nowMs };
-  return { phase: eruption.view?.phase ?? 'quiet', sinceFloodMs: eruption.at >= FLOOD_END_MS ? eruption.at - FLOOD_END_MS : Infinity, nowMs: eruption.at };
+  if (!eruption) return { floodMs: null, sinceFloodMs: Infinity, nowMs };
+  const floodSeconds = floodSecondsOf(eruption.view, eruption.at);
+  return { floodMs: floodSeconds === null ? null : floodSeconds * 1000, sinceFloodMs: eruption.at >= FLOOD_END_MS ? eruption.at - FLOOD_END_MS : Infinity, nowMs: eruption.at };
 }
 
 export interface ExplorerEruption {

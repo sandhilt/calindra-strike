@@ -1,5 +1,5 @@
-import { ERUPTION_FLOOD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
-import { DRAIN_SHEET_MS } from './render/lava-drain-look.ts';
+import { ERUPTION_FLOOD_SECONDS, ERUPTION_SPREAD_SECONDS, ERUPTION_WARNING_SECONDS } from '@calindra-strike/shared';
+import { DRAIN_COOL_MS, DRAIN_SHEET_MS } from './render/lava-drain-look.ts';
 
 /** The banner moves up and shrinks once it has been up this long in its phase, so it stops covering the aim (ms, tuning value). */
 export const BANNER_COMPACT_AFTER_MS = 2000;
@@ -59,8 +59,8 @@ export function drainShareOf(sinceFloodMs: number): number | null {
 
 /**
  * The look's three levels, each 0..1: `glow` is the warning's build-up (the crater glows and smokes harder), `flood` is the
- * lava's rise and fall (the sky and the fog go dark red), and `soot` is the ash on the scenery, full through the flood and
- * clearing over `SOOT_CLEAR_MS` after it.
+ * lava's rise and fall (the sky and the fog go dark red), and `soot` is the ash in the air. It thickens while the lava spreads,
+ * so the light does not drop at once over floor the lava has not reached, and clears over `SOOT_CLEAR_MS` after the flood.
  */
 export interface EruptionMood {
   readonly glow: number;
@@ -71,19 +71,44 @@ export interface EruptionMood {
 export function eruptionMood(view: EruptionView | null, nowMs: number, lastFloodEndMs: number): EruptionMood {
   if (view?.phase === 'warning') {
     const warningMs = ERUPTION_WARNING_SECONDS * 1000;
-    return { glow: clamp01(1 - (view.untilMs - nowMs) / warningMs), flood: 0, soot: 0 };
+    return { glow: clamp01(1 - (view.untilMs - nowMs) / warningMs), flood: 0, soot: sootLeft(nowMs, lastFloodEndMs) };
   }
-  if (view?.phase === 'flood') return { glow: 1, flood: floodShare(view, nowMs), soot: 1 };
-  const sinceMs = nowMs - lastFloodEndMs;
-  return { glow: 0, flood: 0, soot: lastFloodEndMs > 0 ? clamp01(1 - sinceMs / SOOT_CLEAR_MS) : 0 };
+  if (view?.phase === 'flood') {
+    const spread = clamp01((floodSecondsOf(view, nowMs) ?? 0) / ERUPTION_SPREAD_SECONDS);
+    return { glow: 1, flood: floodShare(view, nowMs), soot: Math.max(spread, sootLeft(nowMs, lastFloodEndMs)) };
+  }
+  return { glow: 0, flood: 0, soot: sootLeft(nowMs, lastFloodEndMs) };
+}
+
+/** What is left of the last flood's soot, 0..1: it goes on clearing through the next eruption's warning. */
+function sootLeft(nowMs: number, lastFloodEndMs: number): number {
+  return lastFloodEndMs > 0 ? clamp01(1 - (nowMs - lastFloodEndMs) / SOOT_CLEAR_MS) : 0;
 }
 
 /** The soot that lies on the volcano's ground all match, 0..1 (tuning value). The flood takes it to full. */
-const VOLCANO_SOOT_BASE = 0.45;
+export const VOLCANO_SOOT_BASE = 0.45;
 
-/** The soot on the scenery 0..1: never below the base on a map that erupts, none on any other. */
-export function sootCover(erupts: boolean, mood: Pick<EruptionMood, 'soot'> | null): number {
-  return erupts ? Math.max(VOLCANO_SOOT_BASE, mood?.soot ?? 0) : 0;
+/**
+ * What the lava does to the scenery it passes: `ahead` and `behind` are the soot (0..1) before and behind the flood's front,
+ * `heat` (0..1) is how hot the floor behind it is, and `floodSeconds` places the front (null: no flood, the whole yard is behind).
+ */
+export interface GroundScorch {
+  readonly ahead: number;
+  readonly behind: number;
+  readonly heat: number;
+  readonly floodSeconds: number | null;
+}
+
+/**
+ * The floor changes only once the lava has been on it. Hot under the lava, it shows as the sheet runs off, then cools with
+ * the grates; the soot stays longer. The soot is never below the base. For the map that erupts only.
+ */
+export function groundScorch(view: EruptionView | null, nowMs: number, lastFloodEndMs: number): GroundScorch {
+  const left = Math.max(VOLCANO_SOOT_BASE, sootLeft(nowMs, lastFloodEndMs));
+  const floodSeconds = floodSecondsOf(view, nowMs);
+  if (floodSeconds !== null) return { ahead: left, behind: 1, heat: 1, floodSeconds };
+  const cooling = (nowMs - lastFloodEndMs - DRAIN_SHEET_MS) / DRAIN_COOL_MS;
+  return { ahead: left, behind: left, heat: lastFloodEndMs > 0 ? clamp01(1 - cooling) : 0, floodSeconds };
 }
 
 /** Whether the mood changes nothing on screen, so the day look can keep its cheap path. */

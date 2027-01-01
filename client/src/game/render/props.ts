@@ -1,5 +1,5 @@
 import { buildLavaDrains } from './lava-drains-view.ts';
-import type { DrainClock } from './lava-drain-look.ts';
+import type { ArrivalAt, DrainClock } from './lava-drain-look.ts';
 import { LIFT_DOOR_CLOSE_TICKS, LIFT_DOOR_HEIGHT_UNITS, liftCab, STORE_SCREEN_CONTENT, type Lift, type MapProp, type Mat, type PropKind, type StationId, type StoreBrand, staffOutfit } from '@calindra-strike/shared';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -78,7 +78,7 @@ export interface PropGroup {
   /** Whether `watch` has any use now, so the caller skips building its list when no group needs it. */
   watching?(): boolean;
   /** The volcano's state for the groups that follow it (the lava grates): their heat, falling lava and soot. */
-  setDrains?(clock: DrainClock): void;
+  setDrains?(clock: DrainClock, arrivalMsAt: ArrivalAt): void;
   /** The eruption's dense soot: its density (0..1) and the eye it fades away from. Only the groups with a volcano's soot have it. */
   setEruptionSmoke?(share: number, eye: DenseEye): void;
 }
@@ -1282,7 +1282,7 @@ export interface PropsView {
   /** Blinks the neon washes by the eruption (0..1 of usual). */
   setNeon(level: number): void;
   /** Hands the volcano's state to the groups that follow it. */
-  setDrains(clock: DrainClock): void;
+  setDrains(clock: DrainClock, arrivalMsAt: ArrivalAt): void;
   /** Hands the eruption's soot density (0..1) and the eye to the soot columns. */
   setEruptionSmoke(share: number, eye: DenseEye): void;
   /** Hands the people in the world to the cameras that watch them. */
@@ -1307,8 +1307,8 @@ export function buildProps(props: readonly MapProp[], materialOf: PropContext['m
   for (const g of groups) group.add(g.object);
   return {
     group,
-    setDrains(clock) {
-      for (const g of groups) g.setDrains?.(clock);
+    setDrains(clock, arrivalMsAt) {
+      for (const g of groups) g.setDrains?.(clock, arrivalMsAt);
     },
     setEruptionSmoke(share, eye) {
       for (const g of groups) g.setEruptionSmoke?.(share, eye);

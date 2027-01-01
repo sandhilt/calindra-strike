@@ -9,6 +9,7 @@ import {
   DRAIN_FALL_MS,
   DRAIN_HOLD_MS,
   DRAIN_QUIET_GLOW,
+  DRAIN_WARM_MS,
   DRAIN_WISP_MS,
   DRAIN_WISP_PEAK,
   DrainCue,
@@ -20,11 +21,21 @@ import { DRAIN_BAR_UNITS, DRAIN_RIM_UNITS, drainLayout } from '../src/game/rende
 import { DRAIN_SHEET_MS } from '../src/game/render/lava-drain-look.ts';
 import { DRAIN_OPENING_UNITS, DRAIN_STREAM_TOP_UNITS, drainStreams, streamShape } from '../src/game/render/lava-drain-streams.ts';
 
+/** When the front reaches the grate of these tests, ms into the flood. */
+const ARRIVAL_MS = 4000;
 const fresh = (): DrainLook => ({ heat: 0, falling: 0, sink: 0, smoke: 0, glow: 0 });
-const at = (clock: Partial<DrainClock>): DrainLook => drainLookInto(fresh(), { phase: 'quiet', sinceFloodMs: Infinity, nowMs: 0, ...clock });
+const at = (clock: Partial<DrainClock>): DrainLook => drainLookInto(fresh(), { floodMs: null, sinceFloodMs: Infinity, nowMs: 0, ...clock }, ARRIVAL_MS);
+
+test('a grate does not change until the lava reaches it, then it heats up under the lava', () => {
+  assert.deepEqual(at({ floodMs: 0 }), at({}));
+  assert.deepEqual(at({ floodMs: ARRIVAL_MS - 1 }), at({}));
+  assert.ok(at({ floodMs: ARRIVAL_MS }).heat === 0);
+  const half = at({ floodMs: ARRIVAL_MS + DRAIN_WARM_MS / 2 });
+  assert.ok(half.heat > 0 && half.heat < 1 && half.glow > DRAIN_QUIET_GLOW && half.glow < 1);
+});
 
 test('the flood keeps the bars red hot and the lava off the grate', () => {
-  assert.deepEqual(at({ phase: 'flood', sinceFloodMs: 0 }), { heat: 1, falling: 0, sink: 0, smoke: 0, glow: 1 });
+  assert.deepEqual(at({ floodMs: ARRIVAL_MS + DRAIN_WARM_MS }), { heat: 1, falling: 0, sink: 0, smoke: 0, glow: 1 });
 });
 
 test('the bars stay red hot through the hold, and the lava falls only after it', () => {
@@ -101,15 +112,10 @@ test('the streams are placed in the gaps, one row across each, and each breaks a
   }
 });
 
-test('the warning changes nothing: it reads as quiet', () => {
-  const quiet = at({ phase: 'quiet', sinceFloodMs: 1000, nowMs: 400 });
-  assert.deepEqual(at({ phase: 'warning', sinceFloodMs: 1000, nowMs: 400 }), quiet);
-});
-
 test('the grates keep one look object: writing it again overwrites every field', () => {
   const out = fresh();
-  assert.equal(drainLookInto(out, { phase: 'flood', sinceFloodMs: 0, nowMs: 0 }), out);
-  drainLookInto(out, { phase: 'quiet', sinceFloodMs: Infinity, nowMs: 0 });
+  assert.equal(drainLookInto(out, { floodMs: 9000, sinceFloodMs: Infinity, nowMs: 0 }, ARRIVAL_MS), out);
+  drainLookInto(out, { floodMs: null, sinceFloodMs: Infinity, nowMs: 0 }, ARRIVAL_MS);
   assert.equal(out.heat, 0);
   assert.equal(out.glow, DRAIN_QUIET_GLOW);
 });
@@ -187,9 +193,9 @@ test('the shaft glow sinks with the lava on high and low and stays deep on perfo
   const map = getMaps().find((m) => lavaDrains(m).length > 0)!;
   const sink = (tier: 'high' | 'low' | 'performance') => {
     const view = buildLavaDrains(lavaDrains(map), QUALITY[tier], undefined)!;
-    view.setDrains({ phase: 'flood', sinceFloodMs: Infinity, nowMs: 0 });
+    view.setDrains({ floodMs: 9000, sinceFloodMs: Infinity, nowMs: 0 }, () => 0);
     const opening = view.object.getObjectByName('lavaDrainOpening') as THREE.InstancedMesh;
-    return (opening.material as THREE.ShaderMaterial).uniforms.uSink.value;
+    return opening.geometry.getAttribute('aLook').getY(0);
   };
   assert.deepEqual([sink('high'), sink('low'), sink('performance')], [0, 0, 1]);
 });
@@ -199,4 +205,18 @@ test('the shaft shader never raises a signed distance with pow', () => {
   const view = buildLavaDrains(lavaDrains(map), QUALITY.high, undefined)!;
   const opening = view.object.getObjectByName('lavaDrainOpening') as THREE.InstancedMesh;
   assert.doesNotMatch((opening.material as THREE.ShaderMaterial).fragmentShader, /pow\(\(/);
+});
+
+test('each grate reddens when the lava is on it, not all at once', () => {
+  const map = getMaps().find((m) => lavaDrains(m).length > 0)!;
+  const drains = lavaDrains(map);
+  const view = buildLavaDrains(drains, QUALITY.performance, undefined)!;
+  const iron = view.object.getObjectByName('lavaDrainIron') as THREE.InstancedMesh;
+  const heat = iron.geometry.getAttribute('aHeat');
+  const arrivalMsAt = (x: number, z: number) => (x === drains[0].x && z === drains[0].z ? 1000 : 5000);
+  view.setDrains({ floodMs: 3000, sinceFloodMs: Infinity, nowMs: 0 }, arrivalMsAt);
+  assert.equal(heat.getX(0), 1);
+  assert.equal(heat.getX(iron.count - 1), 0);
+  view.setDrains({ floodMs: 7000, sinceFloodMs: Infinity, nowMs: 0 }, arrivalMsAt);
+  assert.equal(heat.getX(iron.count - 1), 1);
 });

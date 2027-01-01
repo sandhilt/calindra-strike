@@ -126,7 +126,7 @@ import { leadBanner } from './lead-banner.ts';
 import { EXPRESS_BANNER, expressStatus, expressTag } from './express.ts';
 import { ERUPTION_FLOOD_HEIGHT_UNITS } from '@calindra-strike/shared';
 import { eruptionTension, floodEndedAt, neonLevel } from './eruption-timeline.ts';
-import { eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, drainShareOf, floodSecondsOf, floodShare, quakeOffset, sootCover, type EruptionMood, type EruptionView } from './eruption.ts';
+import { eruptionBanner, eruptionBannerMs, eruptionCalmBanner, eruptionIdle, eruptionMood, eruptionViewOf, drainShareOf, floodSecondsOf, floodShare, groundScorch, quakeOffset, type EruptionMood, type EruptionView } from './eruption.ts';
 import { SHEET_UNITS, createCraterGlow, createEruptionLava, type CraterGlow, type EruptionLava } from './render/eruption-lava.ts';
 import { VolcanoLife } from './render/volcano-life-view.ts';
 import { LavaSplashes } from './render/lava-splash-view.ts';
@@ -1726,7 +1726,7 @@ export class ClientGame {
     if (!next) this.eruptionKey = '';
   }
 
-  /** The volcano's frame: the flood and glow, the soot (its base on the Vulcão all match, full in the flood) and the viewport. */
+  /** The volcano's frame: the flood and glow, what the lava did to the floor and the viewport. */
   private volcanoFrame(now: number): VolcanoFrame {
     const mood = this.moodAt(now);
     return {
@@ -1734,7 +1734,8 @@ export class ClientGame {
       time: this.elapsed,
       flood: mood.flood,
       glow: mood.glow,
-      soot: sootCover(this.map.erupts === true, mood),
+      // On the scene clock, as the lava's front is drawn.
+      scorch: groundScorch(this.eruption, this.sceneTime(), this.lastFloodEndMs),
       smoke: eruptionSmoke(this.eruption, now, this.lastFloodEndMs),
       neon: neonLevel(this.eruption, now, this.reducedMotion),
       viewportHeightPx: this.renderer.domElement.height,
@@ -1752,8 +1753,9 @@ export class ClientGame {
     this.sfx.setEruptionTension(eruptionTension(this.eruption, now, this.lastFloodEndMs));
     if (!this.lava) return;
     const sinceFloodMs = this.lastFloodEndMs > 0 ? now - this.lastFloodEndMs : Infinity;
-    this.lava.setFlood(floodSecondsOf(this.eruption, this.sceneTime()), drainShareOf(sinceFloodMs));
-    this.world?.setDrains({ phase: this.eruption?.phase ?? 'quiet', sinceFloodMs, nowMs: now });
+    const floodSeconds = floodSecondsOf(this.eruption, this.sceneTime());
+    this.lava.setFlood(floodSeconds, drainShareOf(sinceFloodMs));
+    this.world?.setDrains({ floodMs: floodSeconds === null ? null : floodSeconds * 1000, sinceFloodMs, nowMs: now });
     if (this.drainCue.take(now)) {
       this.sfx.eruptionHiss();
       this.sfx.eruptionGurgle(lavaDrains(this.map).map((d) => ({ x: d.x, y: 0, z: d.z })));

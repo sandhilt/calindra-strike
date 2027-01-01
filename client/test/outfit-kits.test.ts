@@ -183,3 +183,12 @@ test('the forge dwarf belt is as wide as the body, so the waist line is straight
   assert.ok(belt, 'the forge dwarf has a belt');
   assert.ok(belt.w <= TORSO_HALF_WIDTH * 2 + 0.6, `the belt (${belt.w} wide) does not stick out past the body`);
 });
+
+test('the browser wheel shows its blades in three colours round a white ring and a blue eye', () => {
+  const front = kitNamed('browser-orb').head.filter((b) => b.z - b.d / 2 <= -10);
+  const colorAt = (x: number, y: number) => front.find((b) => Math.abs(x - b.x) < b.w / 2 && Math.abs(y - b.y) < b.h / 2)?.color;
+  // Seen from the front, +x is on the left.
+  const [top, right, left] = [colorAt(0.1, 18.1), colorAt(-9.1, 5.1), colorAt(9.1, 5.1)];
+  assert.equal(new Set([top, right, left, colorAt(0.1, 14.3), colorAt(0.1, 12.3)]).size, 5);
+  assert.equal(colorAt(0.1, 8.1), undefined, 'the visor is the pupil');
+});

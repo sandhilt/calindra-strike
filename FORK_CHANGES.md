@@ -9,6 +9,10 @@ What this fork (`sandhilt/calindra-strike`) changed relative to upstream (`gabri
 
 Changes made after the baseline, newest day first.
 
+### 2027-01-01
+
+- Two tool outfits are redrawn to look like the tool they stand for. *Cromado* is now the Chrome browser: a wheel of red, yellow and green blades round a blue eye, and a browser window on the back. *Cláudio* is now Claude Code: a clay block creature with tall eyes, stub arms and legs, and a terminal with a spark on the back (`outfit-kits-tools.ts`). Names, keys and ids stay (`browser-orb`, `code-critter`), so the wire does not change.
+
 ### 2026-12-30
 
 - Map landmarks carry their authored floor `y` into MCP `get_state.scene.landmarks`, so agents can pass it to `move_to` and reach the right floor; map authoring, the MCP descriptions and navigation guidance document the field. This is additive MCP scene data, not a wire protocol change.

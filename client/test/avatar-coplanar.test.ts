@@ -27,7 +27,8 @@ test('no two parts of a figure share a plane where they overlap, for the soldier
   for (const id of figures()) {
     const avatar = new Avatar('check', '#3d7a6b', { ...playerLook(id, false), armed: false });
     avatar.root.updateMatrixWorld(true);
-    assert.deepEqual(coplanarFaces(avatar.root), [], `${OUTFITS[id].key} has coplanar faces`);
+    // Only where they meet: a failed comparison of whole meshes takes gigabytes to print.
+    assert.deepEqual(coplanarFaces(avatar.root).map((hit) => hit.at), [], `${OUTFITS[id].key} has coplanar faces`);
     avatar.dispose();
   }
 });

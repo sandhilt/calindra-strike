@@ -23,7 +23,7 @@ export interface ActionClose {
   hand: 'support' | 'shooting';
   /** Shares of the phase: drawn back over the first pair, home over the second. A short way home reads as a slap. */
   work: readonly [drawFrom: number, drawTo: number, homeFrom: number, homeTo: number];
-  /** Share of the bolt phase at which the action sounds, for a hand that reaches it later than `RELOAD_CUE_AT.bolt`. */
+  /** Share of the bolt phase at which the action sounds, for a handle that is drawn later than `RELOAD_CUE_AT.bolt`. */
   soundAt?: number;
 }
 

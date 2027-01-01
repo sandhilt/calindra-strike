@@ -3,7 +3,7 @@ import { pairCues } from './render/dual-pistols.ts';
 import { reloadStyle } from './render/reload-style.ts';
 import { renderSpec } from './render/weapon-render-spec.ts';
 
-/** The sounds of a reload, with the action's own moved to where its style has the hand reach it. */
+/** The sounds of a reload, with the action's own moved to where its style draws the handle. */
 function playedCues(def: WeaponDef, timing: ReloadTiming, shells: number): ReloadCueAt[] {
   const spec = renderSpec(def.id);
   if (spec.dual) return pairCues(timing);

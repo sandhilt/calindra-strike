@@ -284,7 +284,10 @@ export type TeamPanel =
 export interface UiHooks {
   /** Asks the shell to swap this spectator connection for a player one. */
   joinGame(): void;
+  /** The "pronto?" screen with its weapon list: when a player enters a match. Hiding it also hides the round's screen. */
   showClickToPlay(show: boolean): void;
+  /** A new round revived the player and the browser kept the mouse: asks for a click, with no weapon list. */
+  showClickToReturn(): void;
   showMenu(show: boolean, panel?: TeamPanel | null): void;
   showPodium(data: PodiumData | null, next: string): void;
   /** The ZupoCoin buy menu, or null to hide it. */
@@ -302,6 +305,8 @@ const v3 = new THREE.Vector3();
 const v3b = new THREE.Vector3();
 /** How long the calm line stays on the banner once the flood is over, in ms (tuning value). */
 const ERUPTION_CALM_MS = 4000;
+/** How long the browser gets to give the mouse back in a new round before the game asks for a click (ms, tuning value). */
+const RELOCK_WAIT_MS = 250;
 const fogDepthV = new THREE.Vector3();
 const fogFwdV = new THREE.Vector3();
 const paneAt = new THREE.Vector3();
@@ -1314,7 +1319,7 @@ export class ClientGame {
         this.alive = true;
         this.deathAt = 0;
         this.resetRoundWatch();
-        if (wasWatchingRound && !this.input.locked && !this.menuOpen) this.ui.showClickToPlay(true);
+        if (wasWatchingRound && !this.input.locked && !this.menuOpen) void this.returnToRound();
         this.input.clearProne();
         copyState(this.me, this.serverState);
         for (const c of this.pending) this.predict(this.me, c);
@@ -3145,6 +3150,19 @@ export class ClientGame {
     this.setRadioMenu(null);
     if (this.input.locked) document.exitPointerLock();
     if (this.ready.kind === 'confirmed') this.ui.showClickToPlay(false);
+  }
+
+  /**
+   * A revived player plays on with the gun they have: the weapon is asked once, as the match starts, and the pause menu
+   * changes it later. The game freed the mouse itself as they died, so browsers give it back without a click; when one
+   * refuses (the window lost the focus), a click does it.
+   */
+  private async returnToRound(): Promise<void> {
+    await this.input.lock();
+    await new Promise((resolve) => setTimeout(resolve, RELOCK_WAIT_MS));
+    const busy = this.menuOpen || this.chatOpen || this.buyOpen || this.podiumActive;
+    if (!this.running || !this.alive || this.input.locked || busy) return;
+    this.ui.showClickToReturn();
   }
 
   private resetRoundWatch(): void {

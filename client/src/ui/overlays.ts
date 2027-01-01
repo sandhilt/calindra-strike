@@ -190,6 +190,8 @@ let lastMenuTab: MenuTabId = FIRST_MENU_TAB;
 /** Click-to-play, pause/settings menu, podium results and disconnect overlays. */
 export class Overlays {
   private readonly click: HTMLElement;
+  /** A new round whose mouse the browser kept: one click back to the match, and no weapon list. */
+  private readonly back: HTMLElement;
   private readonly loadoutRows = h('div', { class: 'loadout-rows' });
   private loadoutCategory: WeaponCategory | null = null;
   private loadoutPage = 0;
@@ -264,6 +266,12 @@ export class Overlays {
         h('p', { class: 'label', text: 'esc solta o mouse' }),
       ]),
     ]);
+    this.back = h('div', { class: 'overlay hidden', onclick: () => hooks.resume() }, [
+      h('div', { class: 'click-to-play' }, [
+        h('h2', { class: 'wordmark', text: 'nova rodada' }),
+        h('p', { text: 'Clique ou aperte Enter para voltar ao jogo.' }),
+      ]),
+    ]);
     this.menu = h('div', { class: 'overlay hidden' }, [this.buildMenu()]);
     this.menu.querySelector('.primary-settings')?.append(this.menuLockNote);
     this.podium = h('div', { class: 'podium-ui hidden' }, [
@@ -272,7 +280,7 @@ export class Overlays {
       this.voteBox,
       this.finalScoreboard,
     ]);
-    root.append(this.podium, this.click, this.menu, this.buyBox);
+    root.append(this.podium, this.click, this.back, this.menu, this.buyBox);
   }
 
   private buildMenu(): HTMLElement {
@@ -455,9 +463,32 @@ export class Overlays {
   showClick(v: boolean): void {
     if (v) this.renderPrimaryChoice();
     this.click.classList.toggle('hidden', !v);
+    this.hideReturn();
     document.removeEventListener('keydown', this.onMenuKey, true);
     if (v) document.addEventListener('keydown', this.onMenuKey, true);
   }
+
+  showReturn(): void {
+    this.back.classList.remove('hidden');
+    document.addEventListener('keydown', this.onReturnKey, true);
+  }
+
+  private hideReturn(): void {
+    this.back.classList.add('hidden');
+    document.removeEventListener('keydown', this.onReturnKey, true);
+  }
+
+  private readonly onReturnKey = (e: KeyboardEvent): void => {
+    // The match was left or rejoined with the screen up: its key goes with it.
+    if (!this.back.isConnected) {
+      this.hideReturn();
+      return;
+    }
+    if (e.repeat || !isReadyKey(e.code)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.hooks.resume();
+  };
 
   /** Keeps the offer buttons mounted while the quote changes. */
   showBuy(view: BuyMenuView | null): void {
@@ -571,7 +602,10 @@ export class Overlays {
   showMenu(v: boolean, team: TeamPanel | null = null): void {
     if (!v) this.menu.querySelector<HTMLDialogElement>('.binding-capture[open]')?.close();
     this.menu.classList.toggle('hidden', !v);
-    if (v) this.click.classList.add('hidden');
+    if (v) {
+      this.click.classList.add('hidden');
+      this.hideReturn();
+    }
     const spectating = team?.kind === 'spectator';
     this.menu.classList.toggle('spectator-menu', spectating);
     this.menuTitle.textContent = spectating ? 'assistindo' : 'pausado';
@@ -602,6 +636,7 @@ export class Overlays {
   showPodium(data: PodiumData | null, next: string): void {
     this.podium.classList.toggle('hidden', !data);
     if (!data) return;
+    this.hideReturn();
     this.vote = data.vote;
     this.updateVotes(data.vote?.counts ?? [], -1);
     this.nextMap = next;

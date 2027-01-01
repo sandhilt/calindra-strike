@@ -340,6 +340,7 @@ function start(net: Connection, s: Settings, welcome: Welcome): void {
   game = new ClientGame(root, net, s, welcome, {
     joinGame: () => void join(),
     showClickToPlay: (v) => overlays.showClick(v),
+    showClickToReturn: () => overlays.showReturn(),
     showMenu: (v, panel) => overlays.showMenu(v, panel ?? game?.teamPanel() ?? null),
     showPodium: (r, next) => overlays.showPodium(r, next),
     showBuy: (v) => overlays.showBuy(v),
